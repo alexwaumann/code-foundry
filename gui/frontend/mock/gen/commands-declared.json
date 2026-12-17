@@ -760,10 +760,10 @@
         "action": {
           "required": true
         },
-        "path": {
+        "etag": {
           "required": true
         },
-        "revision": {
+        "path": {
           "required": true
         }
       }
@@ -2082,7 +2082,7 @@
     "theme.check": {
       "noKeybinding": true,
       "args": {
-        "theme": {
+        "id": {
           "required": true,
           "enumFunc": true,
           "enumMiss": true

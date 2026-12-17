@@ -21,7 +21,7 @@ import { removeSpaceArgs, spaceAtIndex, type RemoveChoice } from "./spaces";
 /** After a commit that showed another space, the keyboard goes into its focused pane. */
 async function keyboardInto(res: LayoutCommandResult | null): Promise<void> {
   if (!res) return;
-  await afterRev(res.rev);
+  await afterRev(res.revision);
   keyboardIntoFocusedPane();
 }
 
@@ -41,8 +41,8 @@ export function switchSpaceAt(n: number): void {
 export async function newSpace(): Promise<string> {
   const res = await runLayoutCommand("space.new", { focus: "true" });
   if (!res) return "";
-  await afterRev(res.rev);
-  return res.space ?? "";
+  await afterRev(res.revision);
+  return res.spaceId ?? "";
 }
 
 /**
@@ -74,9 +74,9 @@ function noticeMoved(space: string): void {
 /** Move to space ▸ New space: a new space after the others (not shown), then the thread moves there with its linked tabs (moveThreadToSpace). */
 export async function moveToNewSpace(thread: string, source: CommandSource = {}): Promise<void> {
   const made = await runLayoutCommand("space.new", { focus: "false" });
-  if (!made?.space) return;
-  await afterRev(made.rev);
-  await moveThreadToSpace(thread, made.space, source);
+  if (!made?.spaceId) return;
+  await afterRev(made.revision);
+  await moveThreadToSpace(thread, made.spaceId, source);
 }
 
 /** Renames a space (space.rename); an empty or unchanged name does nothing. */
@@ -120,8 +120,8 @@ export async function runSpaceDrop({ space, commands }: DropPlan): Promise<boole
     const ids = command.name === "thread.space.move" && command.args.ids;
     const result = ids ? await moveThreadGroup(ids.split(","), space) : await runLayoutCommand(command.name, command.args);
     if (!result) return false;
-    if (!ids) await afterRev(result.rev);
-    received = result.changed && landed(useLayoutStore.getState(), command, result.rev);
+    if (!ids) await afterRev(result.revision);
+    received = result.changed && landed(useLayoutStore.getState(), command, result.revision);
     return received;
   } finally {
     finish(received);
@@ -137,7 +137,7 @@ export async function runGridDrop(cmds: readonly DropStep[]): Promise<boolean> {
     if (!c) return false;
     const res = await runLayoutCommand(c.name, c.args);
     if (!res) return false;
-    await afterRev(res.rev);
+    await afterRev(res.revision);
   }
   keyboardIntoFocusedPane();
   return true;

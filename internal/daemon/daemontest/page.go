@@ -37,12 +37,12 @@ func openPage(t *testing.T, d *Daemon) *page {
 	path := d.Root + "/page.html"
 	p := &page{d: d, shows: map[string]string{}, messages: make(chan *v1.WatchArtifactResourcesResponse)}
 	var seen struct {
-		TrustRevision string `json:"trust_revision"`
+		ETag string `json:"etag"`
 	}
 	if err := json.Unmarshal([]byte(d.command(t, true, "page.get", map[string]any{"path": path})), &seen); err != nil {
 		t.Fatal(err)
 	}
-	d.command(t, true, "page.trust.set", map[string]any{"path": path, "revision": seen.TrustRevision, "action": "trust"})
+	d.command(t, true, "page.trust.set", map[string]any{"path": path, "etag": seen.ETag, "action": "trust"})
 	res, err := d.Page.GetPage(t.Context(), connect.NewRequest(&v1.GetPageRequest{Path: path}))
 	if err != nil {
 		t.Fatal(err)

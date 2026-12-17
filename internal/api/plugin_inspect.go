@@ -27,55 +27,13 @@ func (h *Plugin) OpenPluginTab(ctx context.Context, ref *v1.SurfaceRef, pane str
 	if err != nil {
 		return command.Result{}, pluginError(err)
 	}
-	return result.CommandResult(ref.Surface), nil
+	return plugin.ShowCommandResult(result, ref.Surface), nil
 }
 
-// A safe projection of what the page can see. Keep the model as JSON, even
+// inspectPage is a safe projection of what the page can see. Keep the model as JSON, even
 // for scalar models and integers outside JavaScript's safe integer range.
 // No HTML, files, preferences, draft, or live document handle goes out.
-type inspectedPage struct {
-	Details *pageDetails `json:"details,omitempty"`
-	// Kind is "packaged" for a page with an executable, "frontend" for one without.
-	Kind      string              `json:"kind"`
-	Key       string              `json:"key,omitempty"`
-	Entry     string              `json:"entry,omitempty"`
-	Title     string              `json:"title,omitempty"`
-	Model     json.RawMessage     `json:"model"`
-	Actions   []string            `json:"actions,omitempty"`
-	Requests  []string            `json:"requests,omitempty"`
-	Reads     []string            `json:"reads,omitempty"`
-	Commands  []string            `json:"commands,omitempty"`
-	Arguments map[string][]string `json:"arguments,omitempty"`
-}
-
-// pageDetails is what the app shows of a page outside its document.
-type pageDetails struct {
-	Summary string            `json:"summary,omitempty"`
-	Labels  map[string]string `json:"labels"`
-}
-
-type pageReport struct {
-	Instance string `json:"instance"`
-	Version  uint64 `json:"version"`
-	// PageErrors is what the page that the app shows did not catch.
-	PageErrors []uncaughtError `json:"pageErrors,omitempty"`
-	*inspectedPage
-	Read     string          `json:"read,omitempty"`
-	Invoke   string          `json:"invoke,omitempty"`
-	Request  string          `json:"request,omitempty"`
-	Data     json.RawMessage `json:"data,omitempty"`
-	Asked    bool            `json:"asked,omitempty"`
-	Message  string          `json:"message,omitempty"`
-	ExitCode int             `json:"exitCode,omitempty"`
-}
-
-type uncaughtError struct {
-	Message string `json:"message"`
-	Failed  bool   `json:"failed,omitempty"`
-	Count   int32  `json:"count"`
-}
-
-func inspectPage(v *plugin.SurfaceView) (*inspectedPage, error) {
+func inspectPage(v *plugin.SurfaceView) (*command.SurfacePageModel, error) {
 	var page struct {
 		Key, Title, Summary string
 		Model               json.RawMessage
@@ -85,29 +43,33 @@ func inspectPage(v *plugin.SurfaceView) (*inspectedPage, error) {
 	if err := json.Unmarshal(v.JSON, &page); err != nil {
 		return nil, fmt.Errorf("read page model: %w", err)
 	}
-	p := &inspectedPage{Kind: "packaged", Requests: page.Requests}
-	labels := make(map[string]string, len(page.Actions))
+	p := &command.SurfacePageModel{Kind: "packaged", Actions: []command.SurfaceAction{}, Requests: []string{},
+		Reads: []command.SurfaceOperation{}, Commands: []command.SurfaceOperation{}}
 	for _, a := range page.Actions {
-		p.Actions = append(p.Actions, a.Key)
-		labels[a.Key] = a.Label
+		p.Actions = append(p.Actions, command.SurfaceAction{Key: a.Key, Label: a.Label})
 	}
 	f := v.Frontend
 	if f == nil {
-		p.Key, p.Title, p.Model = page.Key, page.Title, page.Model
-		p.Details = &pageDetails{Summary: page.Summary, Labels: labels}
+		p.Requests = append(p.Requests, page.Requests...)
+		p.Key, p.Title, p.Summary, p.Model = page.Key, page.Title, page.Summary, page.Model
 		if v.PageAssets != nil {
 			p.Entry = v.PageAssets.Entry
 		}
 		return p, nil
 	}
-	p.Kind, p.Entry, p.Model, p.Reads, p.Commands, p.Arguments = "frontend", f.Entry, f.Context, f.Reads, f.Commands, map[string][]string{}
-	for _, names := range [][]string{f.Reads, f.Commands} {
+	p.Kind, p.Entry, p.Model = "frontend", f.Entry, f.Context
+	operations := func(names []string) []command.SurfaceOperation {
+		out := make([]command.SurfaceOperation, 0, len(names))
 		for _, name := range names {
-			if op, ok := pageapi.Lookup(name); ok && len(op.Args()) > 0 {
-				p.Arguments[name] = pageapi.Names(op.Args())
+			o := command.SurfaceOperation{Name: name, Args: []string{}}
+			if op, ok := pageapi.Lookup(name); ok {
+				o.Args = append(o.Args, pageapi.Names(op.Args())...)
 			}
+			out = append(out, o)
 		}
+		return out
 	}
+	p.Reads, p.Commands = operations(f.Reads), operations(f.Commands)
 	return p, nil
 }
 
@@ -115,8 +77,9 @@ func inspectPage(v *plugin.SurfaceView) (*inspectedPage, error) {
 // inspection flags and plugin act --invoke or --request. Keep the watch alive until the
 // request completes, including for a surface no window has ever opened.
 func (h *Plugin) RunPluginPage(ctx context.Context, q command.PluginPageRequest) (command.Result, error) {
-	var out pageReport
+	var out command.PluginSurface
 	_, err := h.getSurface(ctx, connect.NewRequest(q.Surface), func(state *v1.SurfaceState, v *plugin.SurfaceView) error {
+		out = command.SurfaceStateOf(state)
 		if v == nil || state.GetPhase() != v1.SurfacePhase_SURFACE_PHASE_LIVE || state.GetInstance() != v.Instance {
 			return command.Failed(errors.New(cmp.Or(state.GetMessage(), "the plugin has no live page")))
 		}
@@ -137,11 +100,8 @@ func (h *Plugin) RunPluginPage(ctx context.Context, q command.PluginPageRequest)
 			return nil
 		}
 		if q.Read == "" && q.Invoke == "" {
-			for _, e := range state.GetPageErrors() {
-				out.PageErrors = append(out.PageErrors, uncaughtError{Message: e.GetMessage(), Failed: e.GetFailed(), Count: e.GetCount()})
-			}
 			page, err := inspectPage(v)
-			out.inspectedPage = page
+			out.Model = page
 			return err
 		}
 		if v.Frontend == nil || v.PreferencesID == "" {

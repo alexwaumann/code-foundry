@@ -660,7 +660,7 @@ class PrWorld {
         this.dashboard = { ...this.dashboard, authored: [pr, ...this.dashboard.authored] };
       }
       const url = `https://github.com/${slug}/pull/${String(made)}`;
-      return { message: `Opened #${String(made)} to revert #${String(n)}: ${url}`, resultJson: JSON.stringify({ number: made, url }) };
+      return { message: `Opened #${String(made)} to revert #${String(n)}: ${url}`, resultJson: JSON.stringify({ number: made }) };
     });
     h.set("pr.merge", async (inv) => {
       const [slug, n, d] = this.target(inv);
@@ -683,7 +683,7 @@ class PrWorld {
       this.dashboard = { ...dash, authored: dash.authored.filter((p) => !(p.repoSlug === slug && p.number === n)), recentlyMerged: [merged, ...dash.recentlyMerged] };
       let message = `Merged #${String(n)} (${sha.slice(0, 7)})`;
       if (inv.args["delete-branch"] === "true") message += pr.isCrossRepository ? `; kept ${pr.headRef}: it is in a fork` : `; deleted origin/${pr.headRef}`;
-      return { message, resultJson: JSON.stringify({ merged: true, sha, message, branchDeleted: !pr.isCrossRepository && inv.args["delete-branch"] === "true" }) };
+      return { message, resultJson: JSON.stringify({ merged: true, branchDeleted: !pr.isCrossRepository && inv.args["delete-branch"] === "true" }) };
     });
     h.set("pr.review", async (inv) => {
       const [slug, n, d] = this.target(inv);
@@ -710,7 +710,7 @@ class PrWorld {
       const reviewers = [...rest.filter((r) => r.requested), reviewer(VIEWER, { state: v.state, submittedAtMs: now }), ...rest.filter((r) => !r.requested)];
       this.details.set(key(slug, n), { ...d, comments: [...d.comments, added], reviewers, fetchedAtMs: now });
       this.memos.set(memo, true);
-      return { message: v.done.replace("%d", String(n)), resultJson: "" };
+      return { message: v.done.replace("%d", String(n)), resultJson: JSON.stringify({ commitSha: head }) };
     });
     const startThread = (kind: "pr.ask" | "pr.explain" | "pr.fix.findings") => async (inv: Invocation) => {
       const [slug, n] = this.target(inv);
@@ -732,7 +732,7 @@ class PrWorld {
       await this.gate("pr.task");
       if (this.failNext.delete("pr.task")) throw this.refuse(`#${String(n)} comes from a fork and no worktree of ${slug} has its head checked out: check it out and pass --worktree`);
       const to = inv.args.thread ?? "";
-      if (this.removedThreads.has(to)) return { message: `thread ${to} was removed at 2026-11-03 10:00\ncost: $0.42`, resultJson: JSON.stringify({ id: to, status: "removed", removed: true }) };
+      if (this.removedThreads.has(to)) return { message: `thread ${to} was removed at 2026-11-03 10:00\ncost: $0.42`, resultJson: "" };
       const owner = this.forwards.get(to);
       if (owner) return { message: `Sent to ${owner} for ${to} (#7); wait with: code-foundry thread wait ${owner} --after 7`, resultJson: JSON.stringify({ threadId: owner, viaThreadId: to, sent: true, ordinal: 7 }) };
       if (to) return { message: `Sent to ${to} (#7); wait with: code-foundry thread wait ${to} --after 7`, resultJson: JSON.stringify({ threadId: to, sent: true, ordinal: 7 }) };

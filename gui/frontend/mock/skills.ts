@@ -34,9 +34,9 @@ import {
 } from "../src/gen/codefoundry/v1/skill_pb";
 import { type CommandEntry, verb } from "./command";
 import { CommandError } from "./errors";
-import { goJSON } from "./goJson";
 import type { InvokeOut } from "./gitops";
 import { table } from "./tabwriter";
+import type { World } from "./world";
 
 type EntryInit = MessageInitShape<typeof SkillEntrySchema>;
 type InstalledInit = MessageInitShape<typeof InstalledSkillSchema>;
@@ -571,8 +571,10 @@ export class MockSkills {
     return i.kind === "plugin" && i.registry ? `plugin ${i.name}@${i.registry}` : `${i.kind} ${i.name}`;
   }
 
+  /** SkillChange: what a skill verb did; an empty or false field is left out, as the daemon's omitempty does. */
   private change(op: string, i: Inst, extra: Record<string, unknown> = {}): string {
-    return JSON.stringify({ op, kind: i.kind, name: i.name, ...(i.registry ? { registry: i.registry } : {}), ...(i.version ? { version: i.version } : {}), dir: this.dirOf(i), ...extra });
+    const all: Record<string, unknown> = { op, kind: i.kind, name: i.name, registry: i.registry, version: i.version, dir: this.dirOf(i), ...extra };
+    return JSON.stringify(Object.fromEntries(Object.entries(all).filter(([, v]) => v !== undefined && v !== "" && v !== false)));
   }
 
   private record(name: string, args: Record<string, string>, allowed: string[]): void {
@@ -631,15 +633,19 @@ export class MockSkills {
     return { total, entries, registries, ...(error ? { error } : {}), ...(refreshError ? { refreshError } : {}) };
   }
 
-  commands(): CommandEntry[] {
+  commands(world: World): CommandEntry[] {
     return [
       verb("skill.browse", {
-        run: (_c, a) => {
+        run: async (_c, a) => {
           this.record("skill.browse", a, ["query", "tier", "kind", "limit", "offset", "refresh"]);
           const refreshError = a.refresh === "true" ? this.refreshNow() : "";
           const { hits, total } = searchEntries(this.catalogue(), { text: a.query ?? "", tier: (a.tier ?? "") as Tier | "", kind: (a.kind ?? "") as Kind | "", limit: Number(a.limit ?? 50), offset: Number(a.offset ?? 0) });
           const v = this.browseView(hits, total, refreshError);
-          return Promise.resolve({ message: formatSkillBrowse(v), resultJson: goJSON(v) });
+          const found = await world.operationResult("skill.search", {
+            ...(a.query ? { query: a.query } : {}), ...(a.kind ? { kind: a.kind } : {}), ...(a.tier ? { tier: a.tier } : {}), limit: Number(a.limit ?? 50), offset: Number(a.offset ?? 0),
+          });
+          const warnings = refreshError ? [`the marketplaces were not updated: ${refreshError}`] : [];
+          return { message: formatSkillBrowse(v), resultJson: JSON.stringify(found), ...(warnings.length ? { warnings } : {}) };
         },
       }),
       verb("skill.install", {
@@ -667,7 +673,9 @@ export class MockSkills {
             const views = sorted
               .filter((i) => this.offer(i) !== "" && (!a.kind || i.kind === a.kind) && (!a.name || i.name === a.name || installedId(i) === a.name))
               .map((i) => ({ kind: i.kind, name: i.name, ...(i.registry ? { registry: i.registry } : {}), ...(i.version ? { version: i.version } : {}), update: this.offer(i), enabled: i.enabled }));
-            return { message: formatSkillUpdates(views), resultJson: goJSON(views) };
+            // Each offer: the version on offer, and the one installed as previousVersion.
+            const offers = views.map((v) => ({ op: "update", kind: v.kind, name: v.name, ...(v.registry ? { registry: v.registry } : {}), version: v.update, ...(v.version ? { previousVersion: v.version } : {}) }));
+            return { message: formatSkillUpdates(views), resultJson: JSON.stringify(offers) };
           }
           const targets = a.name ? [this.inst(a.name, a.kind ?? "")] : [...this.installed.values()].filter((i) => this.offer(i) !== "" && (!a.kind || i.kind === a.kind));
           const changes: string[] = [];
@@ -742,7 +750,7 @@ export class MockSkills {
           await this.step("skill.setup", 1);
           const t = this.deps.startSetup(ctx, i.name, this.dirOf(i), script);
           if (!t) throw new CommandError("invalid", "select a thread or project first");
-          return { message: `running ${i.name}'s setup (${script}) in terminal ${t.id}`, resultJson: JSON.stringify(t) };
+          return { message: `running ${i.name}'s setup (${script}) in terminal ${t.id}`, resultJson: JSON.stringify(await world.operationResult("terminal.get", { id: t.id })) };
         },
       }),
       verb("skill.refresh", {
@@ -755,7 +763,7 @@ export class MockSkills {
           if (err && registries.length === 0) throw new CommandError("unavailable", err, true);
           let msg = formatRegistries(registries, error);
           if (err) msg += `\nerror: ${err}`;
-          return { message: msg, resultJson: goJSON(registries) };
+          return { message: msg, resultJson: JSON.stringify(await world.operationResult("skill.registries")) };
         },
       }),
     ];

@@ -13,6 +13,7 @@ const ViewFileFindText = "file.find.text"
 func (d ViewDeps) fileFindTextCommand() Command {
 	return Command{
 		Name:        "file.find.text",
+		JSON:        emitJSON,
 		Title:       "Search in Files…",
 		Description: "Search the text of the thread's checkouts' files and open a match as a tab beside the thread at its line (⌘⏎ puts the file and line in the prompt as an @ file instead).",
 		Category:    "View",

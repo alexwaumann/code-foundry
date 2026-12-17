@@ -47,7 +47,7 @@ function focusedPane(): string {
 async function run(paneId: string, collapse: boolean): Promise<void> {
   const res = await runLayoutCommand("pane.collapse", { pane: paneId, [collapse ? "on" : "off"]: "true" });
   if (!res) return;
-  await afterRev(res.rev);
+  await afterRev(res.revision);
   const pane = focusedPane();
   if (pane) requestPaneFocus(pane);
 }

@@ -23,6 +23,7 @@ type prThreadFixture struct {
 	thread  *commandtest.Thread
 	gitops  *commandtest.GitOps
 	emit    *commandtest.Emitter
+	data    *commandtest.Data
 	// cloned are the refs pr.task cloned; clone is what the clone returns (cloneErr
 	// fails it).
 	cloned   []string
@@ -33,7 +34,7 @@ type prThreadFixture struct {
 func newPRThreadFixture(t *testing.T) *prThreadFixture {
 	t.Helper()
 	f := &prThreadFixture{
-		reg: command.NewRegistry(),
+		reg: newRegistry(),
 		gh: &commandtest.Gh{Detail: &v1.PullRequestDetail{PullRequest: &v1.PullRequest{
 			Number: 7, Title: "Fix it", Url: "https://github.com/o/r/pull/7", HeadRef: "fix/it", BaseRef: "main",
 		}}},
@@ -45,6 +46,7 @@ func newPRThreadFixture(t *testing.T) *prThreadFixture {
 		gitops: &commandtest.GitOps{},
 		emit:   &commandtest.Emitter{},
 	}
+	f.data = commandtest.WithData(f.reg)
 	f.log = &commandtest.Calls{}
 	f.gh.Shared, f.project.Shared, f.gitops.Shared = f.log, f.log, f.log
 	if err := command.RegisterPullRequestThreads(f.reg, command.PullRequestThreadDeps{
@@ -70,7 +72,7 @@ func TestPullRequestThreadCommandsRegistered(t *testing.T) {
 			t.Errorf("%s: category %q, confirm %q, available %v", name, c.Category, c.Confirm, c.Available(command.Context{}))
 		}
 	}
-	if err := command.RegisterPullRequestThreads(command.NewRegistry(), command.PullRequestThreadDeps{}); err == nil {
+	if err := command.RegisterPullRequestThreads(newRegistry(), command.PullRequestThreadDeps{}); err == nil {
 		t.Error("registered without an Emitter")
 	}
 }
@@ -305,8 +307,8 @@ func TestPullRequestThreadCommands(t *testing.T) {
 			if res.Message != tt.wantMsg {
 				t.Errorf("message = %q, want %q", res.Message, tt.wantMsg)
 			}
-			if s, ok := res.JSON.(*v1.Thread); !ok || s.GetId() != "s1" {
-				t.Errorf("JSON = %v, want the thread", res.JSON)
+			if asked := f.data.Asked(); len(asked) != 1 || asked[0].Resource != "thread.get" || asked[0].ArgsJSON != `{"id":"s1"}` {
+				t.Errorf("JSON read %v, want the thread s1", asked)
 			}
 			intents := f.emit.Intents()
 			if len(intents) != 1 || intents[0].GetFocusThread().GetThreadId() != "s1" {

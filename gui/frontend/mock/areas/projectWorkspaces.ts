@@ -4,9 +4,8 @@
  * over World's workspace store (its rules: mock/areas/projectRules.ts).
  */
 import { Code, ConnectError } from "@connectrpc/connect";
-import { create, toJsonString } from "@bufbuild/protobuf";
 import type { UiContext } from "../../src/gen/codefoundry/v1/command_pb";
-import { ListWorkspacesResponseSchema, WorkspaceSchema, type WorkspaceService } from "../../src/gen/codefoundry/v1/workspace_pb";
+import type { WorkspaceService } from "../../src/gen/codefoundry/v1/workspace_pb";
 import { verb, type CommandEntry } from "../command";
 import { CommandError } from "../errors";
 import type { InvokeOut } from "../gitops";
@@ -26,9 +25,9 @@ export function describe(world: World, w: MockWorkspace): string {
   return describeWorkspace({ id: w.id, name: w.name, members: m.members ?? [], defaultPrimary: w.defaultPrimary, rootPath: w.rootPath, rootMissing: w.rootMissing ?? false, managedDir: world.managedDirOf(w) }, projectNamer(world));
 }
 
-/** A command's answer: the message and the Workspace as JSON. */
-export function workspaceOut(world: World, message: string, w: MockWorkspace): InvokeOut {
-  return { message, resultJson: toJsonString(WorkspaceSchema, create(WorkspaceSchema, world.workspaceMsg(w))) };
+/** A command's answer: the message and the workspace as workspace.get has it now. */
+export async function workspaceOut(world: World, message: string, w: MockWorkspace): Promise<InvokeOut> {
+  return { message, resultJson: JSON.stringify(await world.operationResult("workspace.get", { id: w.id })) };
 }
 
 /** findWorkspace (the reveal and open commands' lookup): id, or name in any case. */
@@ -60,20 +59,20 @@ export function workspaceCommands(world: World): CommandEntry[] {
         const members = splitList(a.projects ?? "");
         if (members.length === 0 && !(a.root ?? "")) throw new CommandError("invalid", 'argument "projects": name at least one project (or a root)');
         const w = world.addWorkspace(a.name ?? "", members, { root: a.root ?? "", primary: a.primary ?? "" });
-        return Promise.resolve(workspaceOut(world, `created workspace ${describe(world, w)}`, w));
+        return workspaceOut(world, `created workspace ${describe(world, w)}`, w);
       },
     }),
     verb("workspace.list", {
-      run: () => {
+      run: async () => {
         const list = world.workspaceList();
-        const json = toJsonString(ListWorkspacesResponseSchema, create(ListWorkspacesResponseSchema, { workspaces: list.map((w) => world.workspaceMsg(w)) }));
-        return Promise.resolve({ message: list.length === 0 ? "no workspaces" : list.map((w) => describe(world, w)).join("\n"), resultJson: json });
+        const json = JSON.stringify(await world.operationResult("workspace.list"));
+        return { message: list.length === 0 ? "no workspaces" : list.map((w) => describe(world, w)).join("\n"), resultJson: json };
       },
     }),
     verb("workspace.add-project", {
       run: (ctx, a) => {
         const w = world.addWorkspaceProject(wsRef(ctx, a), a.project ?? "");
-        return Promise.resolve(workspaceOut(world, `added ${name(a.project ?? "")} to workspace ${describe(world, w)}`, w));
+        return workspaceOut(world, `added ${name(a.project ?? "")} to workspace ${describe(world, w)}`, w);
       },
     }),
     verb("workspace.remove-project", {
@@ -85,25 +84,25 @@ export function workspaceCommands(world: World): CommandEntry[] {
       },
       run: (ctx, a) => {
         const w = world.removeWorkspaceProject(wsRef(ctx, a), a.project ?? "");
-        return Promise.resolve(workspaceOut(world, `removed ${name(a.project ?? "")} from workspace ${describe(world, w)}`, w));
+        return workspaceOut(world, `removed ${name(a.project ?? "")} from workspace ${describe(world, w)}`, w);
       },
     }),
     verb("workspace.rename", {
       run: (ctx, a) => {
         const w = world.renameWorkspace(wsRef(ctx, a), a.name ?? "");
-        return Promise.resolve(workspaceOut(world, `renamed workspace ${describe(world, w)}`, w));
+        return workspaceOut(world, `renamed workspace ${describe(world, w)}`, w);
       },
     }),
     verb("workspace.set-primary", {
       run: (ctx, a) => {
         const w = world.setWorkspacePrimary(wsRef(ctx, a), a.primary ?? "");
-        return Promise.resolve(workspaceOut(world, `workspace ${describe(world, w)}`, w));
+        return workspaceOut(world, `workspace ${describe(world, w)}`, w);
       },
     }),
     verb("workspace.set-root", {
       run: (ctx, a) => {
         const w = world.setWorkspaceRoot(wsRef(ctx, a), a.root ?? "");
-        return Promise.resolve(workspaceOut(world, `workspace ${describe(world, w)}`, w));
+        return workspaceOut(world, `workspace ${describe(world, w)}`, w);
       },
     }),
     verb("workspace.remove", {

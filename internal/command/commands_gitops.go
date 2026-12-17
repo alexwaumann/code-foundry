@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"reflect"
 	"strings"
 	"text/tabwriter"
 
@@ -11,6 +12,7 @@ import (
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // GitOpsBackend is the slice of GitOpsService the git.*, pr.*, worktree.open.* and
@@ -190,6 +192,7 @@ func RegisterGitOps(r *Registry, d GitOpsDeps) error {
 	return r.RegisterAll(
 		Command{
 			Name:           "git.fetch",
+			JSON:           gitOperationJSON,
 			Title:          "Git: Fetch",
 			Description:    "Fetch from the remote and prune deleted branches (git fetch --prune).",
 			Category:       "Git",
@@ -198,11 +201,12 @@ func RegisterGitOps(r *Registry, d GitOpsDeps) error {
 			WhyUnavailable: whyNoRemote,
 			Run: guard(func(ctx context.Context, _ Context, a Args) (Result, error) {
 				res, err := b.Fetch(ctx, connect.NewRequest(&v1.GitFetchRequest{WorktreePath: a.Path("worktree")}))
-				return opResult(res, err)
+				return gitOperation(opResult(res, err))
 			}),
 		},
 		Command{
 			Name:        "git.pull",
+			JSON:        gitOperationJSON,
 			Title:       "Git: Pull",
 			Description: "Pull the upstream branch, fast-forward only unless --rebase. A conflicting rebase is aborted.",
 			Category:    "Git",
@@ -213,11 +217,12 @@ func RegisterGitOps(r *Registry, d GitOpsDeps) error {
 			WhyUnavailable: whyNoRemote,
 			Run: guard(func(ctx context.Context, _ Context, a Args) (Result, error) {
 				res, err := b.Pull(ctx, connect.NewRequest(&v1.GitPullRequest{WorktreePath: a.Path("worktree"), Rebase: a.Bool("rebase")}))
-				return opResult(res, err)
+				return gitOperation(opResult(res, err))
 			}),
 		},
 		Command{
 			Name:        "git.push",
+			JSON:        gitOperationJSON,
 			Title:       "Git: Push",
 			Description: "Push the current branch; a branch without upstream is pushed to origin and tracks it.",
 			Category:    "Git",
@@ -228,11 +233,12 @@ func RegisterGitOps(r *Registry, d GitOpsDeps) error {
 			WhyUnavailable: whyNoRemote,
 			Run: guard(func(ctx context.Context, _ Context, a Args) (Result, error) {
 				res, err := b.Push(ctx, connect.NewRequest(&v1.GitPushRequest{WorktreePath: a.Path("worktree"), ForceWithLease: a.Bool("force-with-lease")}))
-				return opResult(res, err)
+				return gitOperation(opResult(res, err))
 			}),
 		},
 		Command{
 			Name:        "pr.create",
+			JSON:        reflect.TypeFor[PullRequestCreated](),
 			Title:       "Create Pull Request",
 			Description: "Push the branch and open a GitHub pull request for it (gh pr create). The pull request (or the branch's open one) is linked to the thread that ran it, as thread.pr.link.",
 			Category:    "Pull Request",
@@ -248,16 +254,20 @@ func RegisterGitOps(r *Registry, d GitOpsDeps) error {
 				res, err := b.CreatePullRequest(ctx, connect.NewRequest(&v1.CreatePullRequestRequest{
 					WorktreePath: a.Path("worktree"), Title: a.String("title"), Body: a.String("body"), Draft: a.Bool("draft"), Base: a.String("base"),
 				}))
-				r, err := opResult(res, err)
+				r, err := gitOperation(opResult(res, err))
 				if err != nil {
 					return r, err
 				}
 				line, link := linkCallerPR(ctx, d.Link, uctx, res.Msg.GetOp().GetUrl())
+				if op, ok := r.JSON.(GitOperation); ok {
+					r.JSON = PullRequestCreated{GitOperation: op, ThreadLink: link}
+				}
 				return withThreadLink(r, line, link), nil
 			}),
 		},
 		Command{
 			Name:           "pr.open",
+			JSON:           gitOperationJSON,
 			Title:          "Open Pull Request in Browser",
 			Description:    "Open the current branch's pull request on GitHub.",
 			Category:       "Pull Request",
@@ -266,11 +276,12 @@ func RegisterGitOps(r *Registry, d GitOpsDeps) error {
 			WhyUnavailable: whyNoGitHub,
 			Run: guard(func(ctx context.Context, _ Context, a Args) (Result, error) {
 				res, err := b.OpenPullRequest(ctx, connect.NewRequest(&v1.OpenPullRequestRequest{WorktreePath: a.Path("worktree")}))
-				return opResult(res, err)
+				return gitOperation(opResult(res, err))
 			}),
 		},
 		Command{
 			Name:        "worktree.open.editor",
+			JSON:        gitOperationJSON,
 			Title:       "Open Worktree in Editor",
 			Description: "Open the worktree, or one file of it, in the configured editor (default: $VISUAL/$EDITOR if it is a GUI editor, else Cursor, VS Code, Zed, or Sublime Text).",
 			Category:    "Worktree",
@@ -285,11 +296,12 @@ func RegisterGitOps(r *Registry, d GitOpsDeps) error {
 				res, err := b.OpenEditor(ctx, connect.NewRequest(&v1.OpenEditorRequest{
 					WorktreePath: a.Path("worktree"), File: a.Path("file"), Line: uint32(a.Int("line")), App: strings.TrimSpace(a.String("app")),
 				}))
-				return opResult(res, err)
+				return gitOperation(opResult(res, err))
 			},
 		},
 		Command{
 			Name:         "worktree.editors",
+			JSON:         reflect.TypeFor[pageapi.EditorListResult](),
 			NoIndex:      true,
 			NoPalette:    true,
 			ReadOnly:     true,
@@ -303,11 +315,17 @@ func RegisterGitOps(r *Registry, d GitOpsDeps) error {
 				if err != nil {
 					return Result{}, err
 				}
-				return Result{Message: formatEditorApps(res.Msg.GetApps()), JSON: res.Msg}, nil
+				// After the call above, which looked again if asked to.
+				list, err := readOperation[pageapi.EditorListResult](ctx, r, "editor.list", nil)
+				if err != nil {
+					return Result{}, err
+				}
+				return Result{Message: formatEditorApps(res.Msg.GetApps()), JSON: list}, nil
 			},
 		},
 		Command{
 			Name:        "worktree.reveal",
+			JSON:        gitOperationJSON,
 			Title:       "Open Worktree in Finder",
 			Description: "Show the worktree folder, or one file of it, in Finder.",
 			Category:    "Worktree",
@@ -315,11 +333,12 @@ func RegisterGitOps(r *Registry, d GitOpsDeps) error {
 			When:        hasActiveWorktree,
 			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
 				res, err := b.Reveal(ctx, connect.NewRequest(&v1.RevealRequest{WorktreePath: a.Path("worktree"), File: a.Path("file")}))
-				return opResult(res, err)
+				return gitOperation(opResult(res, err))
 			},
 		},
 		Command{
 			Name:         "view.open.url",
+			JSON:         gitOperationJSON,
 			NoPalette:    true,
 			Title:        "Open URL in Browser",
 			Description:  "Open an http(s) URL in the default browser.",
@@ -328,7 +347,7 @@ func RegisterGitOps(r *Registry, d GitOpsDeps) error {
 			Args:         []ArgSpec{{Name: "url", Type: String, Required: true, Description: "http or https URL"}},
 			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
 				res, err := b.OpenUrl(ctx, connect.NewRequest(&v1.OpenUrlRequest{Url: a.String("url")}))
-				return opResult(res, err)
+				return gitOperation(opResult(res, err))
 			},
 		},
 	)

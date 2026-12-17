@@ -36,6 +36,14 @@ export async function pageResource(world: World, caller: PageCaller, { resource,
   return prefetch ? "" : JSON.stringify(selected(value));
 }
 
+/**
+ * An operation's result as a command that shares its name prints it with --json
+ * (internal/command operation_read.go): the same read a page makes, without a page.
+ */
+export function operationResult(world: World, resource: string, args: Record<string, unknown> = {}, signal: AbortSignal = new AbortController().signal): Promise<unknown> {
+  return wholeValue(world, { path: "", view: "", check: () => undefined }, { resource, argsJson: JSON.stringify(args) }, signal);
+}
+
 async function wholeValue(world: World, { path, view, check, thread }: PageCaller, { resource, argsJson }: Query, signal: AbortSignal): Promise<unknown> {
   const args = declaredArgs(resource, argsJson, thread);
   const answer = pageReads.get(resource);

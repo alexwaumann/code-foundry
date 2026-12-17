@@ -45,7 +45,7 @@ func cleanupFixture(t *testing.T, dry, real *v1.CleanupWorktreesResponse) (*comm
 		},
 	}
 	ops := &commandtest.GitOps{Calls: commandtest.Calls{Shared: shared}}
-	reg := command.NewRegistry()
+	reg := newRegistry()
 	if err := command.RegisterProjectCleanup(reg, command.ProjectCleanupDeps{
 		Project: project, GitOps: ops,
 		NotGit: func(c command.Context) bool { return c.ActiveProjectID == "plain" },
@@ -135,7 +135,7 @@ func TestProjectCleanupArgsAndFlow(t *testing.T) {
 // every other project arg; the cleanup gets its id.
 func TestProjectCleanupTakesAPath(t *testing.T) {
 	project := &commandtest.Project{Projects: []*v1.Project{{Id: "135656834808", Name: "repo", Path: "/src/repo", Worktrees: []*v1.Worktree{{Path: "/src/repo", IsMain: true}}}}}
-	reg := command.NewRegistry()
+	reg := newRegistry()
 	if err := errors.Join(
 		command.RegisterProject(reg, project, nil),
 		command.RegisterProjectCleanup(reg, command.ProjectCleanupDeps{Project: project, GitOps: &commandtest.GitOps{}}),

@@ -53,6 +53,7 @@ func RegisterProjectAddWorkspace(r *Registry, projects FolderBackend, workspaces
 	}
 	return r.Register(Command{
 		Name:  "project.add-workspace",
+		JSON:  workspaceJSON,
 		Title: "Add Folder as Workspace",
 		Description: "Add a folder of git repositories: every repository directly inside it becomes a project (ones already added are reused), " +
 			"and a workspace named after the folder holds them, with the folder as its root (its CLAUDE.md, AGENTS.md and .claude reach " +
@@ -64,7 +65,11 @@ func RegisterProjectAddWorkspace(r *Registry, projects FolderBackend, workspaces
 				Description: "A folder under home whose immediate subfolders are git repositories"},
 		},
 		Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
-			return addFolderAsWorkspace(ctx, projects, workspaces, a.Path("folder"), r.projectNamer(ctx))
+			res, err := addFolderAsWorkspace(ctx, projects, workspaces, a.Path("folder"), r.projectNamer(ctx))
+			if w, ok := res.JSON.(*v1.Workspace); err == nil && ok {
+				return workspaceResult(ctx, r, res.Message, w.GetId())
+			}
+			return res, err
 		},
 	})
 }

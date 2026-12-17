@@ -71,6 +71,7 @@ func RegisterProjectAdd(r *Registry, projects ProjectRegistrar, clone CloneFunc,
 	return r.RegisterAll(
 		Command{
 			Name:  "project.add",
+			JSON:  projectJSON,
 			Title: "Add Project",
 			Description: "Add a project: start a new one, add a folder on this Mac, or clone a repository from GitHub. " +
 				"Opens the Add Project dialog in the app.",
@@ -86,6 +87,8 @@ func RegisterProjectAdd(r *Registry, projects ProjectRegistrar, clone CloneFunc,
 				path := a.Path("path")
 				if path == "" {
 					if res, ok := dialog.open(uctx); ok {
+						// The dialog adds the project, if the user goes on: nothing yet to print.
+						res.JSON = nil
 						return res, nil
 					}
 					return Result{Message: AddProjectHint}, nil
@@ -95,11 +98,12 @@ func RegisterProjectAdd(r *Registry, projects ProjectRegistrar, clone CloneFunc,
 					return Result{}, err
 				}
 				project := res.Msg.GetProject()
-				return Result{Message: "registered " + project.GetName() + " (" + project.GetId() + ")", JSON: project}, nil
+				return projectResult(ctx, r, "registered "+project.GetName()+" ("+project.GetId()+")", project.GetId())
 			},
 		},
 		Command{
 			Name:  "project.clone",
+			JSON:  projectJSON,
 			Title: "Clone from GitHub",
 			Description: "Clone a github.com repository with `gh repo clone` into ~/.code-foundry/projects/<owner>/<repo> " +
 				"and add it as a project. Refuses when that folder exists.",
@@ -112,7 +116,7 @@ func RegisterProjectAdd(r *Registry, projects ProjectRegistrar, clone CloneFunc,
 				if err != nil {
 					return Result{}, err
 				}
-				return Result{Message: "cloned " + project.GetName() + " into " + project.GetPath() + " (" + project.GetId() + ")", JSON: project}, nil
+				return projectResult(ctx, r, "cloned "+project.GetName()+" into "+project.GetPath()+" ("+project.GetId()+")", project.GetId())
 			},
 		},
 	)

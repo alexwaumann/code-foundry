@@ -24,7 +24,7 @@ func newMcpRegistry(t *testing.T) (*command.Registry, *threadtest.Fake, *command
 	t.Helper()
 	b := bus.New()
 	fake := threadtest.New(b)
-	reg := command.NewRegistry()
+	reg := newRegistry()
 	emit := &commandtest.Emitter{Delivered: 1, OpenWindows: 1}
 	if err := command.RegisterMcp(reg, api.NewThread(fake, b), emit, command.WithMcpLayout(layouttest.New(nil))); err != nil {
 		t.Fatal(err)

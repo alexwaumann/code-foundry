@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"reflect"
 	"strings"
 
 	"connectrpc.com/connect"
@@ -16,7 +17,7 @@ import (
 // directory that did not load (--file, or the id of its name; docs/notes/theme-fuzz-daemon.md).
 // Only those ask first: a curated or unknown id is refused without a confirmation.
 func themeDeleteCommand(d ThemeDeps, values func(context.Context) (map[string]string, error), set func() theme.Set,
-	setSlot func(context.Context, string, string) (string, ThemeSet, error)) Command {
+	setSlot func(context.Context, string, string) (string, string, error)) Command {
 	themes := d.Themes
 	// target is what a call names: a user theme, a file that did not load, or neither.
 	type target struct {
@@ -43,6 +44,7 @@ func themeDeleteCommand(d ThemeDeps, values func(context.Context) (map[string]st
 	}
 	return Command{
 		Name:  "theme.delete",
+		JSON:  reflect.TypeFor[ThemeDeleted](),
 		Title: "Delete Theme",
 		Description: "Delete one of your themes. A slot that used it shows the theme it was copied from, else the default. " +
 			"--file removes a file of the themes directory that did not load (theme list names them).",
@@ -99,25 +101,25 @@ func themeDeleteCommand(d ThemeDeps, values func(context.Context) (map[string]st
 					return Result{}, themeErr("file", err)
 				}
 				return Result{Message: fmt.Sprintf("deleted the file %s (it did not load: %s)", is.File, is.Message),
-					JSON: ThemeFileDeleted{File: is.File, Message: is.Message}}, nil
+					JSON: ThemeDeleted{File: is.File}}, nil
 			}
 			f := t.theme
 			vals, err := values(ctx)
 			if err != nil {
 				return Result{}, err
 			}
-			out := ThemeDeleted{ID: f.ID, Name: f.Name, Scheme: f.Scheme}
+			out := ThemeDeleted{ID: f.ID}
 			lines := []string{fmt.Sprintf("deleted %s (%s)", f.Name, f.ID)}
 			// The slot moves first, so the settings never name a theme that is gone.
 			key := themeSlotKey[f.Scheme]
 			moved := vals[key] == f.ID
 			if moved {
 				next := themeAfterDelete(set(), f)
-				msg, js, err := setSlot(ctx, f.Scheme, next.ID)
+				msg, id, err := setSlot(ctx, f.Scheme, next.ID)
 				if err != nil {
 					return Result{}, fmt.Errorf("move the %s theme off %s first: %w", f.Scheme, f.ID, err)
 				}
-				out.Slots = map[string]string{key: js.ID}
+				out.ReplacedBy = id
 				lines = append(lines, "now "+msg)
 			}
 			if _, err := themes.Delete(f.ID); err != nil {

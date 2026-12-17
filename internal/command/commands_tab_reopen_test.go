@@ -108,7 +108,7 @@ func TestReopenRoundTrip(t *testing.T) {
 	res := f.must(t, fromApp, "tab.reopen", nil)
 	b, _ := json.Marshal(res.JSON)
 	var lr command.LayoutResult
-	if err := json.Unmarshal(b, &lr); err != nil || lr.Tab != "t-prs" || lr.Pane != "p-left" || !lr.Changed {
+	if err := json.Unmarshal(b, &lr); err != nil || lr.TabID != "t-prs" || lr.PaneID != "p-left" || !lr.Changed {
 		t.Errorf("result %s (%v)", b, err)
 	}
 	if f.focus() != "sp-main/p-left/t-prs" {

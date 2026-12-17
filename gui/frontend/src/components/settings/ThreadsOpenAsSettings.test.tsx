@@ -135,7 +135,7 @@ describe("Threads open as", () => {
   });
 
   it("a switch that closes tabs asks with the counts; Switch saves it", async () => {
-    preview.json = JSON.stringify({ to: "panes", thread_tabs: 3, composers: 0, panes: 0, moved: 0, spaces: 2 });
+    preview.json = JSON.stringify({ to: "panes", threadTabs: 3, composers: 0, panes: 0, moved: 0, spaces: 2 });
     render(<SettingRow field={openAs} />);
     pick(/^Panes/);
     await waitFor(() => {
@@ -152,7 +152,7 @@ describe("Threads open as", () => {
   });
 
   it("Cancel saves nothing and the dropdown stays on its old value", async () => {
-    preview.json = JSON.stringify({ thread_tabs: 0, composers: 0, panes: 2, moved: 0, spaces: 1 });
+    preview.json = JSON.stringify({ threadTabs: 0, composers: 0, panes: 2, moved: 0, spaces: 1 });
     render(<SettingRow field={openAs} />);
     pick(/^Single/);
     await waitFor(() => {

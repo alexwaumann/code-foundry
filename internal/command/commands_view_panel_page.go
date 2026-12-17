@@ -25,6 +25,7 @@ import (
 func (d ViewDeps) panelPageCommand() Command {
 	return Command{
 		Name:      "view.open.page",
+		JSON:      panelJSON,
 		NoPalette: true,
 		Title:     "Open HTML Page Tab",
 		Description: "Open an HTML page in a File tab " + openLead +

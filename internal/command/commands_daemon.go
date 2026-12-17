@@ -3,9 +3,11 @@ package command
 import (
 	"context"
 	"fmt"
+	"reflect"
 	"time"
 
 	"github.com/alexwaumann/code-foundry/internal/version"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // DaemonInfo is what the daemon.* commands report.
@@ -21,24 +23,14 @@ type DaemonInfo struct {
 
 // DaemonStatus is daemon.status's JSON result.
 type DaemonStatus struct {
-	PID           int     `json:"pid"`
-	Version       string  `json:"version"`
-	Commit        string  `json:"commit,omitempty"`
-	UptimeSeconds float64 `json:"uptime_seconds"`
-	Home          string  `json:"home"`
-	Socket        string  `json:"socket"`
-}
-
-// DaemonVersion is daemon.version's JSON result.
-type DaemonVersion struct {
-	Version   string `json:"version"`
-	Commit    string `json:"commit,omitempty"`
-	GoVersion string `json:"go_version"`
-	// SourceURL is this build's source tree (version.Info.Source: a stable release tag's,
-	// else the commit's, else the repository's; a tip's tag only when its commit is
-	// unknown, since tip tags are pruned); SourceRef is that tag or commit.
-	SourceURL string `json:"source_url"`
-	SourceRef string `json:"source_ref,omitempty"`
+	PID     int    `json:"pid"`
+	Version string `json:"version" doc:"dev for a build from source."`
+	Commit  string `json:"commit,omitempty"`
+	// StartedAt is when this daemon started; uptimeSeconds is how long ago, in whole seconds.
+	StartedAt     time.Time `json:"startedAt"`
+	UptimeSeconds int64     `json:"uptimeSeconds"`
+	Home          string    `json:"home" doc:"The directory of the app's settings and data."`
+	Socket        string    `json:"socket" doc:"The Unix socket the CLI and the app talk to it on."`
 }
 
 // RegisterDaemon registers daemon.status and daemon.version.
@@ -55,6 +47,7 @@ func RegisterDaemon(r *Registry, info DaemonInfo) error {
 			Description:  "Show the daemon's pid, version, uptime, and config home.",
 			Category:     "Daemon",
 			NoKeybinding: true,
+			JSON:         reflect.TypeFor[DaemonStatus](),
 			Run: func(context.Context, Context, Args) (Result, error) {
 				up := info.Now().Sub(info.Started).Round(time.Second)
 				return Result{
@@ -64,7 +57,8 @@ func RegisterDaemon(r *Registry, info DaemonInfo) error {
 						PID:           info.PID,
 						Version:       info.Version.Version,
 						Commit:        info.Version.Commit,
-						UptimeSeconds: up.Seconds(),
+						StartedAt:     info.Started,
+						UptimeSeconds: int64(up / time.Second),
 						Home:          info.Home,
 						Socket:        info.Socket,
 					},
@@ -79,18 +73,18 @@ func RegisterDaemon(r *Registry, info DaemonInfo) error {
 			Description:  "Show the daemon's build version and commit; --json adds the URL of its source at that build.",
 			Category:     "Daemon",
 			NoKeybinding: true,
-			Run: func(context.Context, Context, Args) (Result, error) {
+			JSON:         reflect.TypeFor[pageapi.DaemonVersion](),
+			Run: func(ctx context.Context, _ Context, _ Args) (Result, error) {
 				v := info.Version
-				src := v.Source()
 				msg := "code-foundry " + v.Version
 				if v.Commit != "" {
 					msg += " (" + v.Commit + ")"
 				}
-				return Result{
-					Message: msg + " " + v.GoVersion,
-					JSON: DaemonVersion{Version: v.Version, Commit: v.Commit, GoVersion: v.GoVersion,
-						SourceURL: src.URL, SourceRef: src.Ref},
-				}, nil
+				js, err := readOperation[pageapi.DaemonVersion](ctx, r, "daemon.version", nil)
+				if err != nil {
+					return Result{}, err
+				}
+				return Result{Message: msg + " " + v.GoVersion, JSON: js}, nil
 			},
 		},
 	)

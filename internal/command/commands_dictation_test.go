@@ -11,6 +11,7 @@ import (
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 func dictationSnapshot(state v1.DictationState, mut func(*v1.DictationSnapshot)) *v1.DictationSnapshot {
@@ -27,7 +28,7 @@ func dictationSnapshot(state v1.DictationState, mut func(*v1.DictationSnapshot))
 
 func newDictationRegistry(t *testing.T, b *commandtest.Dictation, snap *v1.DictationSnapshot, e command.Emitter) *command.Registry {
 	t.Helper()
-	reg := command.NewRegistry()
+	reg := newRegistry()
 	if err := command.RegisterDictation(reg, command.DictationDeps{
 		Dictation: b, Status: func() *v1.DictationSnapshot { return snap }, Emitter: e,
 	}); err != nil {
@@ -168,6 +169,7 @@ func TestDictationStatus(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			reg := newDictationRegistry(t, &commandtest.Dictation{}, tc.snap, &commandtest.Emitter{})
+			data := commandtest.WithData(reg)
 			res, err := reg.Invoke(context.Background(), command.Context{}, "dictation.status", nil)
 			if err != nil {
 				t.Fatal(err)
@@ -175,8 +177,9 @@ func TestDictationStatus(t *testing.T) {
 			if res.Message != tc.want {
 				t.Errorf("message\n%q\nwant\n%q", res.Message, tc.want)
 			}
-			if res.JSON != tc.snap {
-				t.Error("JSON is not the snapshot")
+			// --json is the read dictation.status, as a page has it.
+			if _, ok := res.JSON.(pageapi.DictationSummary); !ok || len(data.Asked()) != 1 || data.Asked()[0].Resource != "dictation.status" {
+				t.Errorf("JSON = %T after reading %v", res.JSON, data.Asked())
 			}
 		})
 	}

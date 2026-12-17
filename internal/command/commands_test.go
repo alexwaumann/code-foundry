@@ -2,6 +2,7 @@ package command_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"strings"
 	"testing"
@@ -28,7 +29,7 @@ type fixture struct {
 func newFixture(t *testing.T) fixture {
 	t.Helper()
 	f := fixture{
-		reg:     command.NewRegistry(),
+		reg:     newRegistry(),
 		emit:    &commandtest.Emitter{Delivered: 3, OpenWindows: 2},
 		term:    &commandtest.Terminal{Terminals: []*v1.Terminal{{Id: "t9"}}},
 		project: &commandtest.Project{},
@@ -49,6 +50,15 @@ func newFixture(t *testing.T) fixture {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// A worktree that project.worktree.new made reads as git.worktree has it: a checkout
+	// whose status is current.
+	f.reg.SetData(commandtest.NewData().AnswerFunc("git.worktree", func(args json.RawMessage) (any, error) {
+		var a struct {
+			Worktree string `json:"worktree"`
+		}
+		err := json.Unmarshal(args, &a)
+		return map[string]any{"path": a.Worktree, "state": "current"}, err
+	}))
 	return f
 }
 
@@ -133,9 +143,9 @@ func TestBuiltinCommands(t *testing.T) {
 	}{
 		{name: "daemon.status", cmd: "daemon.status",
 			wantMsg:  "daemon pid 42, version 1.2.3, up 1m30s, home /h",
-			wantJSON: `"uptime_seconds":90`},
+			wantJSON: `"uptimeSeconds":90`},
 		{name: "daemon.version", cmd: "daemon.version",
-			wantMsg: "code-foundry 1.2.3 (abc) go1.26", wantJSON: `"go_version":"go1.26","source_url":"https://github.com/alexwaumann/code-foundry"}`},
+			wantMsg: "code-foundry 1.2.3 (abc) go1.26"},
 		{name: "ui.notify", cmd: "ui.notify", args: map[string]string{"title": "hi", "body": "there", "level": "warning"},
 			wantMsg: "windows=2", wantJSON: `{"windows":2,"receivers":3}`,
 			wantReq: &v1.UiIntent{Intent: &v1.UiIntent_Notify_{Notify: &v1.UiIntent_Notify{
@@ -172,7 +182,7 @@ func TestBuiltinCommands(t *testing.T) {
 		{name: "terminal.remove from context", cmd: "terminal.remove", ctx: command.Context{ActiveTerminalID: "t4"},
 			wantMsg: "removed terminal t4", wantReq: &v1.RemoveTerminalRequest{Id: "t4"}},
 		{name: "project.add with a folder registers it", cmd: "project.add", args: map[string]string{"path": "~/src/app"},
-			wantMsg: "registered repo (r1)", wantJSON: `"path":"/Users/me/src/app"`,
+			wantMsg: "registered repo (r1)", wantJSON: `"id":"r1"`,
 			wantReq: &v1.RegisterProjectRequest{Path: "/Users/me/src/app"}},
 		{name: "project.add without a folder opens the dialog in the windows", cmd: "project.add", wantMsg: "windows=2"},
 		{name: "project.list without projects", cmd: "project.list", wantMsg: "no projects", wantReq: &v1.ListProjectsRequest{}},
@@ -202,7 +212,7 @@ func TestBuiltinCommands(t *testing.T) {
 		{name: "project.refresh active", cmd: "project.refresh", ctx: command.Context{ActiveProjectID: "r1"}, wantMsg: "refreshed r1",
 			wantReq: &v1.RefreshProjectRequest{Id: "r1"}},
 		{name: "project.git.init from context", cmd: "project.git.init", ctx: command.Context{ActiveProjectID: "plain"},
-			wantMsg: "initialized git in notes on main", wantJSON: `"git":true`, wantReq: &v1.InitGitRequest{Id: "plain"}},
+			wantMsg: "initialized git in notes on main", wantJSON: `"id":"plain"`, wantReq: &v1.InitGitRequest{Id: "plain"}},
 		{name: "project.git.init with an explicit project", cmd: "project.git.init", args: map[string]string{"project": "plain"},
 			wantReq: &v1.InitGitRequest{Id: "plain"}},
 		{name: "project.git.init in a git project", cmd: "project.git.init", ctx: command.Context{ActiveProjectID: "r1"}, wantErr: command.ErrUnavailable},

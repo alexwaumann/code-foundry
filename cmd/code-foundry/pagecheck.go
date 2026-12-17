@@ -1,10 +1,9 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
-
-	"google.golang.org/protobuf/encoding/protojson"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/command"
@@ -27,19 +26,19 @@ func writePageCheckShot(cl *cli, vals map[string]string, res *v1.InvokeCommandRe
 	if path == "" || res.GetResultJson() == "" {
 		return nil
 	}
-	var got v1.CheckPageResponse
-	if err := protojson.Unmarshal([]byte(res.GetResultJson()), &got); err != nil {
+	var got command.PageCheck
+	if err := json.Unmarshal([]byte(res.GetResultJson()), &got); err != nil {
 		return fmt.Errorf("page.check: the result is not a check: %w", err)
 	}
-	if len(got.GetPng()) == 0 {
+	if got.Shot == nil {
 		return nil
 	}
-	if err := os.WriteFile(path, got.GetPng(), 0o644); err != nil {
+	if err := os.WriteFile(path, got.Shot.Contents, 0o644); err != nil {
 		fmt.Fprintf(cl.stderr, "code-foundry page.check: no screenshot: %v\n", err)
 		return errReported
 	}
-	got.Png = nil
-	js, err := protojson.Marshal(&got)
+	got.Shot = nil
+	js, err := json.Marshal(got)
 	if err != nil {
 		return err
 	}

@@ -101,26 +101,40 @@ func TestPluginLogIsReadInParts(t *testing.T) {
 	store.Put(plugin.Plugin{Name: "long"})
 	store.AddLog("long", long...)
 	for _, tc := range []struct {
-		args        string
-		first, last int32
-		earlier     bool
+		args          string
+		first, last   int32
+		before, after string
 	}{
-		{`{"name":"demo"}`, 701, 900, true},
-		{`{"name":"demo","limit":10}`, 891, 900, true},
-		{`{"name":"demo","limit":1000}`, 1, 900, false},
-		{`{"name":"demo","limit":10,"before":891}`, 881, 890, true},
-		{`{"name":"demo","limit":10,"before":6}`, 1, 5, false},
-		{`{"name":"demo","limit":10,"before":2000}`, 891, 900, true}, // from before the daemon started again
-		{`{"name":"demo","before":1}`, 0, 0, false},
-		{`{"name":"long"}`, 937, 1000, true}, // 64 lines of 8 KiB
+		{`{"name":"demo"}`, 701, 900, "701", ""},
+		{`{"name":"demo","limit":10}`, 891, 900, "891", ""},
+		{`{"name":"demo","limit":1000}`, 1, 900, "", ""},
+		{`{"name":"demo","limit":10,"before":"891"}`, 881, 890, "881", "890"},
+		{`{"name":"demo","limit":10,"before":"6"}`, 1, 5, "", "5"},
+		{`{"name":"demo","limit":10,"before":"2000"}`, 891, 900, "891", ""}, // from before the daemon started again
+		{`{"name":"demo","before":"1"}`, 0, 0, "", ""},
+		{`{"name":"demo","limit":10,"after":"880"}`, 881, 890, "881", "890"},
+		{`{"name":"demo","limit":10,"after":"895"}`, 896, 900, "896", ""},
+		{`{"name":"demo","after":"900"}`, 0, 0, "", ""},
+		{`{"name":"long"}`, 937, 1000, "937", ""}, // 64 lines of 8 KiB
 	} {
 		got := read[pageapi.PluginLog](t, m, "plugin.logs", tc.args)
 		first, last := int32(0), int32(0)
-		if n := len(got.Lines); n > 0 {
-			first, last = got.Lines[0].Seq, got.Lines[n-1].Seq
+		if n := len(got.Items); n > 0 {
+			first, last = got.Items[0].Seq, got.Items[n-1].Seq
 		}
-		if first != tc.first || last != tc.last || got.Earlier != tc.earlier {
-			t.Errorf("%s: lines %d to %d, earlier %t, want %d to %d, %t", tc.args, first, last, got.Earlier, tc.first, tc.last, tc.earlier)
+		if first != tc.first || last != tc.last || got.Before != tc.before || got.After != tc.after {
+			t.Errorf("%s: lines %d to %d, before %q, after %q, want %d to %d, %q, %q", tc.args, first, last, got.Before, got.After, tc.first, tc.last, tc.before, tc.after)
+		}
+	}
+}
+
+// before and after go one at a time, and only as plugin.logs gave them.
+func TestPluginLogRefusesOtherCursors(t *testing.T) {
+	m, store := withPlugins(t)
+	store.Put(plugin.Plugin{Name: "demo"})
+	for _, args := range []string{`{"name":"demo","before":"5","after":"2"}`, `{"name":"demo","before":"x"}`, `{"name":"demo","after":"0"}`} {
+		if got := m.ReadData(t.Context(), plugin.DataCall{Resource: "plugin.logs", Args: args}); plugin.ReadErrorCode(got.Err) != pageapi.Invalid {
+			t.Errorf("%s: %v, want invalid", args, got.Err)
 		}
 	}
 }
@@ -132,7 +146,7 @@ func TestPluginLogIsWatched(t *testing.T) {
 		m, store := withPlugins(t)
 		ctx, leave := context.WithCancel(t.Context())
 		defer leave()
-		ch, err := m.WatchData(ctx, plugin.DataCall{Resource: "plugin.logs", Args: `{"name":"demo","limit":2}`, Select: []string{"lines.seq"}})
+		ch, err := m.WatchData(ctx, plugin.DataCall{Resource: "plugin.logs", Args: `{"name":"demo","limit":2}`, Select: []string{"items.seq"}})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -152,9 +166,9 @@ func TestPluginLogIsWatched(t *testing.T) {
 		}
 		want("no such plugin", `not-found: no plugin "demo"`)
 		store.Put(plugin.Plugin{Name: "demo"})
-		want("installed", `{"lines":[]}`)
+		want("installed", `{"items":[]}`)
 		store.AddLog("demo", logLines(1, 3)...)
-		want("three lines", `{"lines":[{"seq":2},{"seq":3}]}`)
+		want("three lines", `{"items":[{"seq":2},{"seq":3}]}`)
 		store.Put(plugin.Plugin{Name: "demo", Enabled: true})
 		want("turned on", "")
 
@@ -177,7 +191,7 @@ func TestPluginLogIsWatched(t *testing.T) {
 		want("removed", `not-found: no plugin "demo"`)
 		store.Put(plugin.Plugin{Name: "demo"})
 		store.AddLog("demo", logLines(504, 504)...)
-		want("installed again", `{"lines":[{"seq":503},{"seq":504}]}`)
+		want("installed again", `{"items":[{"seq":503},{"seq":504}]}`)
 		equal(t, "readers of the log", store.Follows("demo"), 1)
 		leave()
 		synctest.Wait()

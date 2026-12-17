@@ -27,6 +27,7 @@ import { CommandError } from "./errors";
 import { Hub } from "./hub";
 import { type CommandEntry, verb } from "./command";
 import { goQuote } from "./invoke";
+import type { World } from "./world";
 import { isThemeSlot } from "./theme";
 
 export type ThemeEventInit = MessageInitShape<typeof ThemeEventSchema>;
@@ -200,14 +201,6 @@ const NOT_OPEN = "the app is not open";
 const NOT_YET = "the app has not reported on this version yet";
 /** themeFromTheApp: a save from the app's editor waits for no report, the editor shows one. */
 const FROM_APP = "saved from the app, whose editor shows it";
-
-/** The daemon's ThemeCheck as JSON: the report on t's version, or why there is none. */
-const checkJson = (t: MockUserTheme, r: MockReport | string) => ({
-  id: t.id,
-  version: versionOf(t),
-  checked: typeof r !== "string",
-  ...(typeof r === "string" ? { reason: r } : { ...(r.issues.length ? { issues: r.issues } : {}), ...(r.stale.length ? { stale: r.stale } : {}) }),
-});
 
 function reportLines(id: string, r: MockReport | string, full: boolean): string[] {
   if (r === FROM_APP) return ["contrast: shown in the Themes page's editor"];
@@ -522,22 +515,14 @@ export class MockThemes {
     return this.user.some((u) => u.id === id);
   }
 
-  private savedJson(t: MockUserTheme, replaced: boolean, contrast: MockReport | string, applied = ""): string {
-    return JSON.stringify({
-      id: t.id,
-      name: t.name,
-      scheme: t.scheme,
-      ...(t.from ? { from: t.from } : {}),
-      ...(t.createdBy ? { created_by: t.createdBy } : {}),
-      pinned: Object.keys(t.overrides ?? {}).length,
-      path: `${DIR}/${t.id}.json`,
-      replaced,
-      ...(applied ? { applied } : {}),
-      contrast: checkJson(t, contrast),
-    });
+  /** ThemeSaved: the theme and the app's check of it, as theme.get and theme.check have them now. */
+  private async savedJson(world: World, id: string, replaced: boolean, applied = false): Promise<string> {
+    const theme = await world.operationResult("theme.get", { id });
+    const contrast = await world.operationResult("theme.check", { id });
+    return JSON.stringify({ theme, replaced, ...(applied ? { applied } : {}), contrast });
   }
 
-  commands(): CommandEntry[] {
+  commands(world: World): CommandEntry[] {
     const thread = (c: UiContext | undefined) => (c?.activeView ? "" : (c?.activeThreadId ?? ""));
     const userIds = () => this.sorted().map((t) => t.id);
     // userThemeMiss: a curated theme says so; anything else is not one of the user's.
@@ -549,10 +534,10 @@ export class MockThemes {
     return [
       verb("theme.show", {
         enums: { theme: { values: allIds, miss: (v) => `no theme ${goQuote(v)} (theme list prints the ids)` } },
-        run: (_c, a) => {
+        run: async (_c, a) => {
           const { file, user } = this.find(a.theme ?? "");
           const json = user ? fileJson(file as MockUserTheme) : { id: file.id, name: file.name, scheme: file.scheme, ...(file.pair ? { pair: file.pair } : {}), source: file.source, base: file.base, ...(file.overrides ? { overrides: file.overrides } : {}) };
-          return Promise.resolve({ message: JSON.stringify(json, null, 2), resultJson: JSON.stringify(json) });
+          return { message: JSON.stringify(json, null, 2), resultJson: JSON.stringify(await world.operationResult("theme.get", { id: file.id })) };
         },
       }),
       verb("theme.save", {
@@ -587,7 +572,7 @@ export class MockThemes {
           if (by) this.fromThread(by, t, a.apply === "true", before, was, previousVersion);
           const contrast = await this.contrastOf(c, t);
           const lines = [...this.lines(t, replaced, reportLines(t.id, contrast, false)), ...after];
-          return { message: lines.join("\n"), resultJson: this.savedJson(t, replaced, contrast, applied) };
+          return { message: lines.join("\n"), resultJson: await this.savedJson(world, t.id, replaced, applied !== "") };
         },
       }),
       verb("theme.duplicate", {
@@ -612,7 +597,7 @@ export class MockThemes {
           };
           this.save(t);
           const contrast = await this.contrastOf(c, t);
-          return { message: this.lines(t, false, reportLines(t.id, contrast, false)).join("\n"), resultJson: this.savedJson(t, false, contrast) };
+          return { message: this.lines(t, false, reportLines(t.id, contrast, false)).join("\n"), resultJson: await this.savedJson(world, t.id, false) };
         },
       }),
       verb("theme.restore", {
@@ -626,17 +611,17 @@ export class MockThemes {
           const contrast = await this.contrastOf(c, kept);
           const lines = this.lines(kept, replaced, reportLines(kept.id, contrast, false));
           lines[0] = `restored ${kept.name} (${kept.id}) to an earlier version`;
-          return { message: lines.join("\n"), resultJson: this.savedJson(kept, replaced, contrast) };
+          return { message: lines.join("\n"), resultJson: await this.savedJson(world, kept.id, replaced) };
         },
       }),
       verb("theme.check", {
-        enums: { theme: { values: userIds, miss: (v) => userThemeMiss(v) } },
+        enums: { id: { values: userIds, miss: (v) => userThemeMiss(v) } },
         run: async (_c, a) => {
-          const t = this.user.find((u) => u.id === a.theme);
-          if (!t) throw new CommandError("invalid", `argument "theme": "${a.theme ?? ""}" is not one of your themes`);
+          const t = this.user.find((u) => u.id === a.id);
+          if (!t) throw new CommandError("invalid", `argument "id": "${a.id ?? ""}" is not one of your themes`);
           const r = await this.reportOn(t);
           const message = [`${t.name} (${t.id}), a ${t.scheme} theme`, ...reportLines(t.id, r, true)].join("\n");
-          return { message, resultJson: JSON.stringify(checkJson(t, r)) };
+          return { message, resultJson: JSON.stringify(await world.operationResult("theme.check", { id: t.id })) };
         },
       }),
       verb("theme.delete", {
@@ -658,7 +643,7 @@ export class MockThemes {
           if (issue) {
             this.issues = this.issues.filter((i) => i.file !== issue.file);
             this.changed();
-            return Promise.resolve({ message: `deleted the file ${issue.file} (it did not load: ${issue.message})`, resultJson: JSON.stringify(issue) });
+            return Promise.resolve({ message: `deleted the file ${issue.file} (it did not load: ${issue.message})`, resultJson: JSON.stringify({ file: issue.file }) });
           }
           if (a.file) throw new CommandError("invalid", `no file ${goQuote(a.file)} among those that did not load (theme list names them)`);
           const id = a.theme ?? "";
@@ -666,18 +651,18 @@ export class MockThemes {
           const t = this.user.find((u) => u.id === id);
           if (!t) throw new CommandError("invalid", `no theme ${goQuote(id)} among yours (theme list marks them)`);
           const lines = [`deleted ${t.name} (${t.id})`];
-          const slots: Record<string, string> = {};
+          let replacedBy = "";
           if (this.deps.slot(t.scheme) === t.id) {
             const next = this.fallbackOf(t);
             this.deps.setSlot(t.scheme, next.id);
-            slots[`appearance.theme_${t.scheme}`] = next.id;
+            replacedBy = next.id;
             lines.push(`now ${t.scheme} theme = ${next.name} (${next.id})${this.deps.slotNote?.(t.scheme) ?? ""}`);
           }
           this.user = this.user.filter((u) => u.id !== id);
           this.gone.set(id, t.from);
           this.history.delete(id);
           this.changed();
-          return Promise.resolve({ message: lines.join("\n"), resultJson: JSON.stringify({ id: t.id, name: t.name, scheme: t.scheme, ...(Object.keys(slots).length ? { slots } : {}) }) });
+          return Promise.resolve({ message: lines.join("\n"), resultJson: JSON.stringify({ id: t.id, ...(replacedBy ? { replacedBy } : {}) }) });
         },
       }),
     ];

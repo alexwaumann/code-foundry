@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"reflect"
@@ -162,7 +163,8 @@ func (l *loader) command(c command.Command) {
 		switch {
 		case a.Repeatable || a.IDList:
 			m.kind = list
-		case m.kind == "":
+		case m.kind == "", a.EnumFunc != nil:
+			// The values of an EnumFunc are the user's (their themes): to a caller, any text.
 			m.kind = text
 		}
 		v.args = append(v.args, flagged{
@@ -240,6 +242,9 @@ func kindOf(t reflect.Type) kind {
 		return kindOf(t.Elem())
 	case t == reflect.TypeFor[time.Time]():
 		return moment
+	case t == reflect.TypeFor[json.RawMessage]():
+		// JSON whose shape a plugin's page declares, as it is: no bytes, and nothing to name.
+		return other
 	case pageapi.Values(t) != nil:
 		return oneOf
 	}

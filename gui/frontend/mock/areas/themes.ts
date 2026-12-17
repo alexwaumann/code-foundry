@@ -6,7 +6,6 @@
 import { themeById, themesFor } from "../../src/themes";
 import { type CommandEntry, verb } from "../command";
 import { CommandError } from "../errors";
-import { goJSON } from "../goJson";
 import { goQuote } from "../invoke";
 import { themeShowing, themeSchemeNote } from "../themeSlots";
 import { themeCheck } from "../settingsRules";
@@ -36,17 +35,22 @@ function themeName(world: World, id: string): string {
 /** themeShowing of the settings now. */
 const showing = (world: World) => themeShowing(world.settings.value("appearance.theme"));
 
+/** themeResult: msg, and the theme as theme.get has it now. */
+async function themeResult(world: World, message: string, id: string): Promise<{ message: string; resultJson: string }> {
+  return { message, resultJson: JSON.stringify(await world.operationResult("theme.get", { id })) };
+}
+
 /** setSlot: writes a scheme's slot and says what it shows now. */
-function setSlot(world: World, scheme: Scheme, id: string): { message: string; resultJson: string } {
+function setSlot(world: World, scheme: Scheme, id: string): Promise<{ message: string; resultJson: string }> {
   const key = SLOT_KEY[scheme];
   world.settings.update({ [key]: id });
   const t = byId(world, world.settings.value(key));
   const message = `${scheme} theme = ${t?.name ?? ""} (${t?.id ?? ""})` + themeSchemeNote(world.settings.value("appearance.theme"), showing(world), scheme);
-  return { message, resultJson: goJSON({ key, id: t?.id ?? "", name: t?.name ?? "", scheme: t?.scheme ?? "" }) };
+  return themeResult(world, message, t?.id ?? "");
 }
 
 /** themeList: the scheme, then each scheme's themes (the user's first, marked), then the files that did not load. */
-function themeList(world: World): { message: string; resultJson: string } {
+async function themeList(world: World): Promise<{ message: string; resultJson: string }> {
   const pref = world.settings.value("appearance.theme");
   const shows = showing(world);
   const slot: Record<Scheme, string> = { dark: world.settings.value(SLOT_KEY.dark), light: world.settings.value(SLOT_KEY.light) };
@@ -55,7 +59,6 @@ function themeList(world: World): { message: string; resultJson: string } {
   let sb = `scheme: ${pref} (appearance.theme)`;
   if (pref === "system" && shows !== "") sb += `, currently ${shows}`;
   sb += "\n";
-  const entries: Record<string, unknown>[] = [];
   for (const scheme of ["dark", "light"] as const) {
     sb += `\n${scheme} themes (${SLOT_KEY[scheme]}):\n`;
     const ts = [
@@ -68,7 +71,6 @@ function themeList(world: World): { message: string; resultJson: string } {
       let line = `${sel ? "*" : " "} ${t.id.padEnd(w)}  ${t.name}`;
       if (t.user) line += `  [yours${t.from ? `, from ${t.from}` : ""}${t.createdBy ? `, by thread ${t.createdBy}` : ""}]`;
       sb += `${line}\n`;
-      entries.push({ id: t.id, name: t.name, scheme, ...(t.pair ? { pair: t.pair } : {}), user: t.user, ...(t.from ? { from: t.from } : {}), ...(t.createdBy ? { created_by: t.createdBy } : {}), selected: sel });
     }
   }
   sb += "\nchange one of yours with theme edit <id> (the app's editor), or save a new version with theme save (theme show <id> prints the file to start from)\n";
@@ -77,15 +79,14 @@ function themeList(world: World): { message: string; resultJson: string } {
     sb += `not loaded (fix the file in ${snap.dir ?? ""}, or remove it with theme delete --file <name>):\n`;
     for (const i of issues) sb += `  ${i.file}: ${i.message}\n`;
   }
-  const json = { scheme: pref, ...(shows ? { showing: shows } : {}), dark: slot.dark, light: slot.light, themes: entries, dir: snap.dir ?? "", ...(issues.length ? { issues } : {}) };
-  return { message: sb.trimEnd(), resultJson: goJSON(json) };
+  return { message: sb.trimEnd(), resultJson: JSON.stringify(await world.operationResult("theme.list")) };
 }
 
 export function commands(world: World): CommandEntry[] {
   const ids = (scheme: Scheme) => world.settings.themeSet().themes.filter((t) => t.scheme === scheme).map((t) => t.id);
   const userIds = () => (world.themes.snapshot().user ?? []).map((t) => t.id ?? "");
   return [
-    verb("theme.list", { run: () => Promise.resolve(themeList(world)) }),
+    verb("theme.list", { run: () => themeList(world) }),
     // commands_theme_edit.go: the Themes page editing one of the user's themes.
     verb("theme.edit", {
       enums: {
@@ -107,7 +108,7 @@ export function commands(world: World): CommandEntry[] {
     ...(["dark", "light"] as const).map((scheme) =>
       verb(`theme.set-${scheme}`, {
         enums: { theme: { values: () => ids(scheme), miss: (v) => themeCheck(world.settings.themeSet(), v, scheme)?.message ?? "" } },
-        run: (_c, a) => Promise.resolve(setSlot(world, scheme, a.theme ?? "")),
+        run: (_c, a) => setSlot(world, scheme, a.theme ?? ""),
       }),
     ),
     verb("theme.set-scheme", {
@@ -117,11 +118,12 @@ export function commands(world: World): CommandEntry[] {
         const name = (scheme: Scheme) => themeName(world, world.settings.value(SLOT_KEY[scheme]));
         let msg = `scheme = ${pref} (appearance.theme): `;
         msg += pref === "dark" || pref === "light" ? `the app shows ${name(pref)}` : `the app follows the Mac: ${name("dark")} when dark, ${name("light")} when light`;
-        return Promise.resolve({ message: msg, resultJson: goJSON({ key: "appearance.theme", scheme: pref }) });
+        const slots = { scheme: pref, dark: world.settings.value(SLOT_KEY.dark), light: world.settings.value(SLOT_KEY.light) };
+        return Promise.resolve({ message: msg, resultJson: JSON.stringify(slots) });
       },
     }),
     verb("theme.reset", {
-      run: (_c, a) => {
+      run: async (_c, a) => {
         let scheme = a.slot ?? "";
         if (!scheme) scheme = showing(world);
         if (scheme !== "dark" && scheme !== "light") throw new CommandError("invalid", "the scheme is system and no app window says which the Mac shows: pass --slot dark or --slot light");
@@ -133,7 +135,7 @@ export function commands(world: World): CommandEntry[] {
         let msg = `${scheme} theme = ${t?.name ?? ""} (${t?.id ?? ""}), the default`;
         if (was !== "" && was !== t?.id) msg += `, was ${themeName(world, was)}`;
         msg += themeSchemeNote(world.settings.value("appearance.theme"), showing(world), scheme);
-        return Promise.resolve({ message: msg, resultJson: goJSON({ key, id: t?.id ?? "", name: t?.name ?? "", scheme, previous: was }) });
+        return await themeResult(world, msg, t?.id ?? "");
       },
     }),
     verb("theme.ask", {
@@ -160,7 +162,7 @@ export function commands(world: World): CommandEntry[] {
         const id = (JSON.parse(out.resultJson) as { id: string }).id;
         const th = world.threads.get(id);
         const label = th?.name ? `${th.name} (${id})` : id;
-        return { message: `started thread ${label} to make the theme (no project)`, resultJson: out.resultJson };
+        return { message: `started thread ${label} to make the theme (no project)`, resultJson: JSON.stringify(await world.operationResult("thread.get", { id })) };
       },
     }),
   ];

@@ -7,9 +7,9 @@ import (
 
 	"connectrpc.com/connect"
 
-	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	core "github.com/alexwaumann/code-foundry/internal/layout"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // tab.closes-with-thread sets or toggles a linked tab's switch (docs/notes/tab-closes-with-thread.md);
@@ -64,7 +64,7 @@ func TestClosesWithThreadStartingValue(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			id := res.JSON.(*v1.Terminal).GetId()
+			id := res.JSON.(pageapi.Terminal).ID
 			var got *core.Tab
 			for _, sp := range f.state().Spaces {
 				for _, p := range core.Panes(sp.Root) {

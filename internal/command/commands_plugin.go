@@ -5,13 +5,16 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"text/tabwriter"
+	"time"
 
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // PluginBackend is the slice of PluginService the plugin.* commands need, in generated
@@ -70,16 +73,22 @@ func RegisterPlugin(r *Registry, b PluginBackend) error {
 				"available in the context (--context-thread, --context-project).",
 			Category:     "Plugin",
 			NoKeybinding: true,
+			JSON:         reflect.TypeFor[pageapi.Plugins](),
 			Run: func(ctx context.Context, uctx Context, _ Args) (Result, error) {
 				res, err := b.List(ctx, connect.NewRequest(&v1.ListPluginsRequest{Context: UiContextToProto(uctx)}))
 				if err != nil {
 					return Result{}, err
 				}
-				return Result{Message: formatPlugins(res.Msg.GetPlugins(), res.Msg.GetPluginsDir()), JSON: res.Msg}, nil
+				list, err := readOperation[pageapi.Plugins](ctx, r, "plugin.list", nil)
+				if err != nil {
+					return Result{}, err
+				}
+				return Result{Message: formatPlugins(res.Msg.GetPlugins(), res.Msg.GetPluginsDir()), JSON: list}, nil
 			},
 		},
 		Command{
 			Name:      "plugin.enable",
+			JSON:      pluginJSON,
 			NoPalette: true,
 			Title:     "Enable Plugin",
 			Description: "Enable a plugin: start it and register its commands. The first time it says where the " +
@@ -105,26 +114,27 @@ func RegisterPlugin(r *Registry, b PluginBackend) error {
 				if err != nil {
 					return Result{}, err
 				}
-				return Result{Message: enabledMessage(res.Msg.GetPlugin()), JSON: res.Msg}, nil
+				return pluginResult(ctx, r, enabledMessage(res.Msg.GetPlugin()), a.String("name"))
 			},
 		},
 		Command{
 			Name:        "plugin.disable",
+			JSON:        pluginJSON,
 			NoPalette:   true,
 			Title:       "Disable Plugin",
 			Description: "Stop a plugin and remove its commands. Its secrets and the consent given stay.",
 			Category:    "Plugin",
 			Args:        []ArgSpec{nameArg},
 			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
-				res, err := b.Disable(ctx, connect.NewRequest(&v1.DisablePluginRequest{Name: a.String("name")}))
-				if err != nil {
+				if _, err := b.Disable(ctx, connect.NewRequest(&v1.DisablePluginRequest{Name: a.String("name")})); err != nil {
 					return Result{}, err
 				}
-				return Result{Message: "disabled " + a.String("name"), JSON: res.Msg}, nil
+				return pluginResult(ctx, r, "disabled "+a.String("name"), a.String("name"))
 			},
 		},
 		Command{
 			Name:        "plugin.restart",
+			JSON:        pluginJSON,
 			NoPalette:   true,
 			Title:       "Restart Plugin",
 			Description: "Re-read a plugin's manifest and start it afresh, also after it failed.",
@@ -135,11 +145,12 @@ func RegisterPlugin(r *Registry, b PluginBackend) error {
 				if err != nil {
 					return Result{}, err
 				}
-				return Result{Message: "restarted " + a.String("name") + " (" + pluginState(res.Msg.GetPlugin().GetState()) + ")", JSON: res.Msg}, nil
+				return pluginResult(ctx, r, "restarted "+a.String("name")+" ("+pluginState(res.Msg.GetPlugin().GetState())+")", a.String("name"))
 			},
 		},
 		Command{
 			Name:         "plugin.reload",
+			JSON:         NoJSON,
 			Title:        "Reload Plugins",
 			Description:  "Rescan ~/.code-foundry/plugins for added, changed and removed plugins.",
 			Category:     "Plugin",
@@ -157,24 +168,34 @@ func RegisterPlugin(r *Registry, b PluginBackend) error {
 			ReadOnly:  true,
 			Title:     "Show Plugin Log",
 			Description: "Print the end of a plugin's log: its stderr, its log messages and the daemon's lines about it " +
-				"(starts, exits, refused calls), and the log file's path. --follow keeps printing (CLI).",
+				"(starts, exits, refused calls), and the log file's path. --before reads further back, --after on; --follow keeps printing (CLI).",
 			Category:     "Plugin",
 			NoKeybinding: true,
-			Args:         []ArgSpec{nameArg, withDefault(ArgSpec{Name: "lines", Type: Int, Description: "How many lines"}, "50"), followArg},
+			JSON:         reflect.TypeFor[pageapi.PluginLog](),
+			Args: []ArgSpec{
+				nameArg,
+				withDefault(ArgSpec{Name: "limit", Type: Int, Description: "How many lines, 1000 at most"}, "200"),
+				{Name: "before", Type: String, Description: "The before of an earlier --json: the lines before those"},
+				{Name: "after", Type: String, Description: "The after of an earlier --json: the lines after those"},
+				followArg,
+			},
 			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
-				res, err := b.Logs(ctx, connect.NewRequest(&v1.PluginLogsRequest{Name: a.String("name"), Lines: int32(a.Int("lines"))}))
+				log, err := readOperation[pageapi.PluginLog](ctx, r, "plugin.logs", pageapi.PluginLogsArgs{
+					Name: a.String("name"), Limit: a.Int("limit"), Before: a.String("before"), After: a.String("after"),
+				})
 				if err != nil {
 					return Result{}, err
 				}
 				if a.Bool("follow") {
 					// The CLI streams the tail itself (PluginService.FollowLogs).
-					return Result{JSON: res.Msg}, nil
+					return Result{JSON: log}, nil
 				}
-				return Result{Message: formatPluginLog(res.Msg), JSON: res.Msg}, nil
+				return Result{Message: formatPluginLog(log), JSON: log}, nil
 			},
 		},
 		Command{
 			Name:      "plugin.dev",
+			JSON:      reflect.TypeFor[DevPlugin](),
 			NoPalette: true,
 			Title:     "Develop Plugin",
 			Description: "Link a plugin folder (with its plugin.json) into ~/.code-foundry/plugins under the manifest's name " +
@@ -232,11 +253,16 @@ func RegisterPlugin(r *Registry, b PluginBackend) error {
 				if ids := res.Msg.GetRemovedThreadIds(); len(ids) > 0 {
 					msg += "\nremoved the replaced plugin's threads: " + strings.Join(ids, ", ")
 				}
-				return Result{Message: msg, JSON: res.Msg}, nil
+				details, err := readOperation[pageapi.PluginDetails](ctx, r, "plugin.get", pageapi.PluginArgs{Name: p.GetName()})
+				if err != nil {
+					return Result{}, err
+				}
+				return Result{Message: msg, JSON: DevPlugin{Plugin: details, RemovedThreadIDs: append([]string{}, res.Msg.GetRemovedThreadIds()...)}}, nil
 			},
 		},
 		Command{
 			Name:         "plugin.secrets.list",
+			JSON:         reflect.TypeFor[[]PluginSecret](),
 			NoPalette:    true,
 			ReadOnly:     true,
 			Title:        "List Plugin Secrets",
@@ -249,8 +275,12 @@ func RegisterPlugin(r *Registry, b PluginBackend) error {
 				if err != nil {
 					return Result{}, err
 				}
-				if len(res.Msg.GetSecrets()) == 0 {
-					return Result{Message: "plugin " + a.String("name") + " has no secrets", JSON: res.Msg}, nil
+				secrets := []PluginSecret{}
+				for _, s := range res.Msg.GetSecrets() {
+					secrets = append(secrets, PluginSecret{Key: s.GetKey(), UpdatedAt: s.GetUpdatedAt().AsTime()})
+				}
+				if len(secrets) == 0 {
+					return Result{Message: "plugin " + a.String("name") + " has no secrets", JSON: secrets}, nil
 				}
 				var sb strings.Builder
 				tw := tabwriter.NewWriter(&sb, 0, 4, 2, ' ', 0)
@@ -259,11 +289,12 @@ func RegisterPlugin(r *Registry, b PluginBackend) error {
 					_, _ = fmt.Fprintf(tw, "%s\t%s\n", s.GetKey(), s.GetUpdatedAt().AsTime().Local().Format("2006-01-02 15:04"))
 				}
 				_ = tw.Flush()
-				return Result{Message: strings.TrimRight(sb.String(), "\n"), JSON: res.Msg}, nil
+				return Result{Message: strings.TrimRight(sb.String(), "\n"), JSON: secrets}, nil
 			},
 		},
 		Command{
 			Name:         "plugin.secrets.delete",
+			JSON:         NoJSON,
 			NoPalette:    true,
 			Title:        "Delete Plugin Secret",
 			Description:  "Delete one of a plugin's secrets from the Keychain.",
@@ -278,10 +309,35 @@ func RegisterPlugin(r *Registry, b PluginBackend) error {
 				return Result{Message: "deleted secret " + a.String("key") + " of plugin " + a.String("name")}, nil
 			},
 		},
-		pluginEnvCmd(b),
-		pluginWakesCmd(b),
+		pluginEnvCmd(r, b),
+		pluginWakesCmd(r),
 	)
 }
+
+// DevPlugin is plugin.dev's JSON: the plugin as plugin.get has it, and the threads of the one it
+// replaced, which went with it.
+type DevPlugin struct {
+	Plugin           pageapi.PluginDetails `json:"plugin"`
+	RemovedThreadIDs []string              `json:"removedThreadIds" doc:"The threads of the plugin it replaced (--force), which were removed."`
+}
+
+// PluginSecret is one of a plugin's secrets, without its value.
+type PluginSecret struct {
+	Key       string    `json:"key"`
+	UpdatedAt time.Time `json:"updatedAt,omitzero"`
+}
+
+// pluginResult is a change to plugin name: msg, and the plugin as plugin.get has it now.
+func pluginResult(ctx context.Context, r *Registry, msg, name string) (Result, error) {
+	p, err := readOperation[pageapi.PluginDetails](ctx, r, "plugin.get", pageapi.PluginArgs{Name: name})
+	if err != nil {
+		return Result{}, err
+	}
+	return Result{Message: msg, JSON: p}, nil
+}
+
+// pluginJSON is the --json of a verb that changes one plugin.
+var pluginJSON = reflect.TypeFor[pageapi.PluginDetails]()
 
 // pluginState is a plugin's state in a word ("running"), "unknown" when unspecified.
 func pluginState(s v1.PluginState) string {
@@ -397,15 +453,25 @@ func FormatPluginLogLine(l *v1.PluginLogLine) string {
 	return fmt.Sprintf("%s %-10s %s", l.GetTime().AsTime().Local().Format("15:04:05.000"), tag, l.GetText())
 }
 
-func formatPluginLog(res *v1.PluginLogsResponse) string {
+func formatPluginLog(log pageapi.PluginLog) string {
 	var sb strings.Builder
-	for _, l := range res.GetLines() {
-		sb.WriteString(FormatPluginLogLine(l) + "\n")
+	if log.Before != "" {
+		sb.WriteString("(earlier lines: --before " + log.Before + ")\n")
 	}
-	if len(res.GetLines()) == 0 {
+	for _, l := range log.Items {
+		tag := string(l.Source)
+		if l.Level != "" {
+			tag += " " + string(l.Level)
+		}
+		fmt.Fprintf(&sb, "%s %-10s %s\n", l.At.Local().Format("15:04:05.000"), tag, l.Text)
+	}
+	if len(log.Items) == 0 {
 		sb.WriteString("(nothing logged yet)\n")
 	}
-	sb.WriteString("log file: " + res.GetPath())
+	if log.After != "" {
+		sb.WriteString("(later lines: --after " + log.After + ")\n")
+	}
+	sb.WriteString("log file: " + log.Path)
 	return sb.String()
 }
 

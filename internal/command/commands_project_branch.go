@@ -2,6 +2,7 @@ package command
 
 import (
 	"context"
+	"reflect"
 	"strings"
 
 	"connectrpc.com/connect"
@@ -17,6 +18,7 @@ import (
 func branchDeleteCommand(r *Registry, b ProjectBackend, notGit NotGitFunc) Command {
 	return Command{
 		Name:      "project.branch.delete",
+		JSON:      reflect.TypeFor[DeletedBranch](),
 		NoPalette: true,
 		Title:     "Delete Branch",
 		Description: "Delete a branch no worktree has checked out (its worktree removed); remote: origin's too. " +
@@ -64,7 +66,7 @@ func branchDeleteCommand(r *Registry, b ProjectBackend, notGit NotGitFunc) Comma
 			if a.Bool("remote") && !res.Msg.GetRemoteDeleted() {
 				msg += " (origin did not have it)"
 			}
-			return Result{Message: msg, JSON: res.Msg}, nil
+			return Result{Message: msg, JSON: DeletedBranch{Branch: branch, Local: res.Msg.GetLocalDeleted(), Remote: res.Msg.GetRemoteDeleted()}}, nil
 		},
 	}
 }

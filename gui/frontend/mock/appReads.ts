@@ -175,13 +175,32 @@ function installed(world: World, name: string): Json {
 }
 
 function pluginLogs(world: World, args: Args) {
-  const name = pluginName(args), before = Number(args.before ?? 0), limit = limited(args.limit, 200, 1000);
+  const name = pluginName(args), limit = limited(args.limit, 200, 1000);
+  const [before, after] = [logCursor(args.before), logCursor(args.after)];
+  if (before && after) throw pageReadRefused("before and after together: give one");
   installed(world, name);
   const log = message(PluginLogsResponseSchema, world.plugins.logs(name));
-  const lines = list(log.lines).map((l) => ({ ...l, seq: Number(l.seq) }));
-  const at = before ? lines.findIndex((l) => l.seq >= before) : -1;
-  const older = at < 0 ? lines : lines.slice(0, at);
-  return { path: log.path, lines: older.slice(-limit), earlier: older.length > limit };
+  const lines = list(log.lines).map(({ time, ...l }) => ({ ...l, seq: Number(l.seq), ...(time ? { at: time } : {}) }));
+  // From after on, the first lines; else the last, before before when it is given.
+  let first = after ? lines.findIndex((l) => l.seq > after) : 0, end = before ? lines.findIndex((l) => l.seq >= before) : lines.length;
+  if (first < 0) first = lines.length;
+  if (end < 0) end = lines.length;
+  if (after) end = Math.min(end, first + limit);
+  else first = Math.max(first, end - limit);
+  const items = lines.slice(first, end);
+  return {
+    items, path: log.path,
+    ...(first > 0 && first < end ? { before: String(lines[first]?.seq) } : {}),
+    ...(end < lines.length && first < end ? { after: String(lines[end - 1]?.seq) } : {}),
+  };
+}
+
+/** The seq of a line that before or after names, 0 for none: the seq written out, which a page only gives back. */
+function logCursor(cursor: unknown): number {
+  if (cursor === undefined || cursor === "") return 0;
+  const seq = typeof cursor === "string" && /^\d+$/.test(cursor) ? Number(cursor) : 0;
+  if (!seq) throw pageReadRefused(`${goQuote(typeof cursor === "string" ? cursor : JSON.stringify(cursor))} is no before or after of plugin.logs`);
+  return seq;
 }
 
 function pluginEnvironment(world: World, args: Args) {
@@ -210,18 +229,10 @@ export const appReads: Record<string, (read: { world: World; args: Args }) => un
   "theme.get": ({ world, args }) => themeRecord(world, themeGet(world, args)),
   "theme.check": ({ world, args }) => themeCheck(world, args),
 
-  "daemon.version": () => {
-    const { go_version: goVersion, source_url: sourceUrl, source_ref: sourceRef, ...v } = daemonVersionJson();
-    return { commit: "", ...v, goVersion, sourceUrl, sourceRef, welcomePage: WELCOME_PAGE };
-  },
+  "daemon.version": () => ({ ...daemonVersionJson(), welcomePage: WELCOME_PAGE }),
   "daemon.capabilities": ({ world }) => {
-    const { pages, panel, rendering, skills } = CAPABILITIES.details as {
-      pages: { pages: unknown }; panel: { surfaces: unknown }; rendering: { renderings: { name: string; what: string }[] }; skills: { shipped: unknown };
-    };
-    return {
-      commands: world.listCommands(undefined, true), pages: pages.pages, panels: panel.surfaces,
-      rendering: rendering.renderings.map(({ name, what }) => ({ name, description: what })), skills: skills.shipped,
-    };
+    const commands = world.listCommands(undefined, true).map(({ name, title, category }) => ({ name, title, category }));
+    return { ...CAPABILITIES.read, commands };
   },
   "update.get": ({ world }) => {
     const { checking, lastCheckedAt, lastCheckError, ...status } = message(GetUpdateStatusResponseSchema, { status: world.update.msg() }).status as Json;

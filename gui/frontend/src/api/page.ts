@@ -134,11 +134,11 @@ export interface PageKeys {
 /** The page's saved keys (page.get), never a secret. */
 export async function getPageKeys(identity: ArtifactIdentity, ctx: UiContextView, signal: AbortSignal): Promise<PageKeys> {
   const res = await invokeCommand("page.get", ctx, { path: identity.path }, undefined, { signal });
-  const page = JSON.parse(res.resultJson) as { path?: string; artifact_id?: string; trust_revision?: string; credentials?: PageKeys["keys"] };
-  if (page.path !== identity.path || page.artifact_id !== identity.artifactId || !page.trust_revision) {
+  const page = JSON.parse(res.resultJson) as { path?: string; artifactId?: string; etag?: string; credentials?: { key: string; service?: string }[] };
+  if (page.path !== identity.path || page.artifactId !== identity.artifactId || !page.etag) {
     throw new Error("This page has changed. Reopen it and try again.");
   }
-  return { revision: page.trust_revision, keys: page.credentials ?? [] };
+  return { revision: page.etag, keys: (page.credentials ?? []).map((c) => ({ key: c.key, service: c.service ?? "" })) };
 }
 
 /** Ask for the entry the host verified, never the contents of a navigable

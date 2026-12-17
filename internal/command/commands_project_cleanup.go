@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 
@@ -70,6 +71,7 @@ func RegisterProjectCleanup(r *Registry, d ProjectCleanupDeps) error {
 	}
 	return r.Register(Command{
 		Name:  "project.worktree.cleanup",
+		JSON:  reflect.TypeFor[WorktreeCleanup](),
 		Title: "Clean Up Merged Worktrees",
 		Description: "Fetch, then remove the project's worktrees (or one) whose work is in origin/<default>: " +
 			"made by Code Foundry (not by hand), clean, merged (or a rebased/squashed copy), not new and empty (10 min), " +
@@ -116,7 +118,7 @@ func RegisterProjectCleanup(r *Registry, d ProjectCleanupDeps) error {
 			if err != nil {
 				return Result{}, err
 			}
-			return Result{Message: cleanupMessage(res), JSON: res}, nil
+			return Result{Message: cleanupMessage(res), JSON: worktreeCleanupOf(res)}, nil
 		},
 	})
 }

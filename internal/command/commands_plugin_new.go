@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"reflect"
 	"regexp"
 	"strings"
 
@@ -27,6 +28,7 @@ var errNoScaffolder = connect.NewError(connect.CodeUnimplemented, errors.New("pl
 func RegisterPluginNew(r *Registry, s PluginScaffolder) error {
 	return r.Register(Command{
 		Name:      "plugin.new",
+		JSON:      reflect.TypeFor[pluginscaffold.Result](),
 		NoPalette: true,
 		Title:     "New Plugin",
 		Description: "Start a plugin repository: <dir>/" + pluginscaffold.DirPrefix + "<name> from the minimal example " +

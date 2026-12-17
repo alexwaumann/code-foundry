@@ -1,4 +1,3 @@
-import { fromJsonString } from "@bufbuild/protobuf";
 import { ConnectError } from "@connectrpc/connect";
 import { GitOpKind, GitOpSchema, GitOpState, GitOpsService, type EditorApp, type GitOp, type GitOpsEvent } from "@/gen/codefoundry/v1/gitops_pb";
 import { daemon, type DaemonConnection } from "./endpoint";
@@ -75,16 +74,19 @@ export function toGitOpsEventView(e: GitOpsEvent): GitOpsEventView | null {
   }
 }
 
+/** The kinds a git verb's GitOperation result has (pageapi.GitOpKind). */
+const GIT_OP_KINDS: ReadonlySet<string> = new Set(["fetch", "pull", "push", "pr-create", "pr-open"]);
+
 /**
- * True when a command's result is a git operation (its result_json is a GitOp). The
- * operation's own toast (from gitops events) reports it, so the generic command toast
- * would be a duplicate.
+ * True when a command's result is a git operation (git.push, pr.create and the like print a
+ * GitOperation). The operation's own toast (from gitops events) reports it, so the generic
+ * command toast would be a duplicate.
  */
 export function isGitOpResult(resultJson: string): boolean {
   if (!resultJson) return false;
   try {
-    const op = fromJsonString(GitOpSchema, resultJson);
-    return op.id !== "" && op.kind !== GitOpKind.UNSPECIFIED;
+    const op = JSON.parse(resultJson) as { id?: unknown; kind?: unknown } | null;
+    return typeof op?.id === "string" && op.id !== "" && typeof op.kind === "string" && GIT_OP_KINDS.has(op.kind);
   } catch {
     return false;
   }

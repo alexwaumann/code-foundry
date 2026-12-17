@@ -10,9 +10,11 @@ import (
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 func TestPluginWakes(t *testing.T) {
+	// The text of plugin.list is the service's; the wake sources are the read plugin.list.
 	b := &commandtest.Plugin{Plugins: []*v1.Plugin{
 		{Name: "gh", DisplayName: "GitHub", Version: "0.1.0", State: v1.PluginState_PLUGIN_STATE_RUNNING, Enabled: true,
 			Wakes: []*v1.PluginWake{{Name: "checks-done", Title: "Checks done", Description: "Every check on the head completed.", Scope: "pr",
@@ -26,7 +28,20 @@ func TestPluginWakes(t *testing.T) {
 				Args: []*v1.PluginWakeArg{{Name: "every", Type: "duration", DefaultValue: "10s", Description: "How often"}}}}},
 		{Name: "quiet", Version: "1.0.0", State: v1.PluginState_PLUGIN_STATE_RUNNING, Enabled: true},
 	}}
-	reg := command.NewRegistry()
+	reg := newRegistry()
+	commandtest.WithData(reg).Answer("plugin.list", pageapi.Plugins{Plugins: []pageapi.PluginDetails{
+		{Name: "gh", DisplayName: "GitHub", Version: "0.1.0", State: "running", Enabled: true,
+			Wakes: []pageapi.PluginWake{{Name: "checks-done", Title: "Checks done", Description: "Every check on the head completed.", Scope: "pr",
+				SubscribeLine: "code-foundry thread subscribe --plugin gh/checks-done",
+				Args: []pageapi.PluginWakeArg{
+					{Name: "pr", Type: "string", Required: true, Context: "pr", Description: "owner/name#123"},
+					{Name: "conclusion", Type: "enum", EnumValues: []string{"success", "failure"}},
+				}}}},
+		{Name: "hello", Version: "0.1.0", State: "disabled",
+			Wakes: []pageapi.PluginWake{{Name: "tick", Title: "Tick", Scope: "global", SubscribeLine: "code-foundry thread subscribe --plugin hello/tick",
+				Args: []pageapi.PluginWakeArg{{Name: "every", Type: "duration", DefaultValue: "10s", Description: "How often"}}}}},
+		{Name: "quiet", Version: "1.0.0", State: "running", Enabled: true},
+	}})
 	if err := command.RegisterPlugin(reg, b); err != nil {
 		t.Fatal(err)
 	}
@@ -53,11 +68,9 @@ func TestPluginWakes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var out struct {
-		Sources []command.WakeSourceJSON `json:"sources"`
-	}
-	if err := json.Unmarshal([]byte(js), &out); err != nil || len(out.Sources) != 2 || out.Sources[0].Target != "gh/checks-done" ||
-		out.Sources[0].Args[0].Context != "pr" || out.Sources[1].Enabled || out.Sources[1].State != "disabled" {
+	var out []command.WakeSource
+	if err := json.Unmarshal([]byte(js), &out); err != nil || len(out) != 2 || out[0].Target != "gh/checks-done" ||
+		out[0].Args[0].Context != "pr" || out[1].Enabled || out[1].State != "disabled" {
 		t.Errorf("json = %s (%v)", js, err)
 	}
 
@@ -75,7 +88,7 @@ func TestPluginWakes(t *testing.T) {
 		t.Errorf("plugin list =\n%s\n%v", list.Message, err)
 	}
 	empty := &commandtest.Plugin{}
-	reg = command.NewRegistry()
+	reg = newRegistry()
 	if err := command.RegisterPlugin(reg, empty); err != nil {
 		t.Fatal(err)
 	}

@@ -151,8 +151,10 @@ func TestReviewCommands(t *testing.T) {
 				t.Fatal(err)
 			case res.Message != tt.wantMsg:
 				t.Errorf("message = %q, want %q", res.Message, tt.wantMsg)
-			case res.JSON == nil:
+			case tt.cmd == "pr.review" && res.JSON == nil:
 				t.Error("no JSON result")
+			case tt.cmd == "pr.comment" && res.JSON != nil:
+				t.Errorf("JSON = %v, want none", res.JSON)
 			}
 		})
 	}

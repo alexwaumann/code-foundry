@@ -2,10 +2,11 @@
  * In-memory fake daemon state: projects, worktrees, threads (mock/thread.ts), shells with
  * scripted output, the command registry, and intent fan-out. Deterministic initial state; reset() restores it.
  */
-import { create, toJson, type MessageInitShape } from "@bufbuild/protobuf";
+import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { randomBytes } from "node:crypto";
+import { operationResult } from "./pageResources";
 import { detectContentType } from "./sniff";
 import { ArgType, UiContextSchema, type UiContext } from "../src/gen/codefoundry/v1/command_pb";
 import { daemonCommand, declaredCommand } from "./gen";
@@ -3515,6 +3516,15 @@ export class World {
     return { event: { case: "snapshot", value: { threads: [...this.threads.values()].map((s) => this.threadMsg(s)), retiredUsage: retiredUsage(this.retired) } } };
   }
 
+  /**
+   * An operation's result, as a command named like it prints it with --json (internal/command
+   * operation_read.go). A method here, so the command areas reach the page reads without
+   * importing them: the reads import some of those areas.
+   */
+  operationResult(resource: string, args: Record<string, unknown> = {}, signal?: AbortSignal): Promise<unknown> {
+    return operationResult(this, resource, args, signal);
+  }
+
   /** The store's lookup: a removed thread (a day's tombstone) is NotFound with its RemovedThread, any other unknown id "thread not found: <id>". */
   thread(id: string): MockThread {
     const s = this.threads.get(id);
@@ -3816,7 +3826,7 @@ export class World {
       const s = this.thread(id);
       const label = s.name ? `${s.name} (${s.id})` : s.id;
       const pr = `${r.link.slug}#${String(r.link.number)}`;
-      const link = { threadId: id, linked: r.linked, slug: r.link.slug, number: r.link.number, url: r.link.url };
+      const link = { threadId: id, linked: r.linked, repo: r.link.slug, number: r.link.number, url: r.link.url };
       return { line: r.linked ? `linked ${pr} to thread ${label}` : `thread ${label} already has ${pr} linked`, link };
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
@@ -6343,7 +6353,7 @@ export class World {
       defaults: () => this.threadDefaults(),
       failNext: this.gh.prDetails.failNext,
       delayMs: () => this.gh.prDetails.threadDelayMs,
-      threadJson: (id) => toJson(ThreadSchema, create(ThreadSchema, this.threadMsg(this.thread(id)))),
+      threadJson: (id) => this.operationResult("thread.get", { id }),
     };
     return [...prThreadCommands(d), prTaskCommand(d)];
   }
@@ -6351,11 +6361,11 @@ export class World {
   /** The registry: definitions plus a `when` predicate over the caller's context. */
   private registry(): CommandEntry[] {
     return [
-      ...this.actions.commands(),
-      ...this.skills.commands(),
+      ...this.actions.commands(this),
+      ...this.skills.commands(this),
       ...this.memory.commands(),
       ...this.notifications.commands(),
-      ...this.themes.commands(),
+      ...this.themes.commands(this),
       verb("thread.move.open", {
         // Like the daemon (canOpenMove): a thread without a project or workspace.
         when: (ctx) => Boolean(ctx?.activeThreadId) && !ctx?.activeProjectId && !ctx?.activeWorkspaceId,
@@ -6407,8 +6417,8 @@ export class World {
       verb("composer.history", { run: (ctx) => this.emitTo({ intent: { case: "showView", value: { name: "composer.history" } } }).cliResult(ctx) }),
       // Like internal/command/commands_theme_pick.go: the Themes page, optionally on a slot.
       verb("theme.pick", { run: (ctx, args) => this.emitTo({ intent: { case: "showView", value: { name: args.slot ? `themes.${args.slot}` : "themes" } } }).cliResult(ctx) }),
-      ...this.update.commands(),
-      ...this.dictation.commands(),
+      ...this.update.commands(this),
+      ...this.dictation.commands(this),
       ...this.searches.commands(),
     ];
   }

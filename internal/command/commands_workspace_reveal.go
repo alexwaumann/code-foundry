@@ -3,6 +3,7 @@ package command
 import (
 	"context"
 	"fmt"
+	"reflect"
 	"strings"
 
 	"connectrpc.com/connect"
@@ -21,6 +22,7 @@ func RegisterWorkspaceReveal(r *Registry, b WorkspaceBackend, reveal RevealFunc)
 	}
 	return r.RegisterAll(Command{
 		Name:  "workspace.reveal",
+		JSON:  reflect.TypeFor[OpenedFolder](),
 		Title: "Open Workspace in Finder",
 		Description: "Show a workspace's folder in Finder: its root when it has one, else its own folder " +
 			"(where its CLAUDE.md, AGENTS.md and .claude/skills live).",
@@ -47,7 +49,7 @@ func RegisterWorkspaceReveal(r *Registry, b WorkspaceBackend, reveal RevealFunc)
 			if err := reveal(ctx, dir); err != nil {
 				return Result{}, err
 			}
-			return Result{Message: "revealed " + dir, JSON: map[string]string{"path": dir}}, nil
+			return Result{Message: "revealed " + dir, JSON: OpenedFolder{Path: dir}}, nil
 		},
 	})
 }

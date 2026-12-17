@@ -78,7 +78,8 @@ type Deps struct {
 	Plugin command.PluginBackend
 	// PluginSurface backs plugin.surface and plugin.act. Nil works like Terminal.
 	PluginSurface command.PluginSurfaceBackend
-	// Data backs data.read. Nil makes it fail; data.list needs nothing.
+	// Data backs data.read, and what the commands print of the app's resources. Nil makes
+	// those fail; data.list needs nothing.
 	Data command.DataBackend
 	// PluginRegistry backs plugin.browse, plugin.install, plugin.update and
 	// plugin.uninstall. Nil works like Terminal.
@@ -199,6 +200,7 @@ func Register(r *command.Registry, d Deps) error {
 	if d.NewProjects.NotGit == nil {
 		d.NewProjects.NotGit = d.NotGit
 	}
+	r.SetData(d.Data)
 	return errors.Join(
 		command.RegisterDaemon(r, d.Daemon),
 		command.RegisterUI(r, d.Emitter, command.WithTerminalTabs(d.Layout, d.Terminal)),

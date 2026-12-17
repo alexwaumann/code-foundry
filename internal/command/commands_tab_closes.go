@@ -12,6 +12,7 @@ import (
 func (l layout) closesWithThreadCommand() Command {
 	return Command{
 		Name: "tab.closes-with-thread", Title: "Closes with Thread", Category: layoutCategory,
+		JSON: layoutJSON,
 		Description: "Set whether a tab linked to a thread closes and comes back with that thread (on, the default for a " +
 			"tab opened while its thread is open) or stays where it is when the thread closes (off: still linked). " +
 			"Without --on it toggles. A thread's own tab and an unlinked tab have no such switch.",

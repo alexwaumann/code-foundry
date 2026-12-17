@@ -68,7 +68,7 @@ needing an update. See "A plugin made for an older Code Foundry" in `reference/m
    The first time it prints a question (what is enabled and from where) and exits 2: show
    the user that text and re-run with `--yes` once they say yes. Later edits never ask again. `plugin list` must say
    `running (dev, watching)`.
-6. **Check** stderr, refusals and page errors with `code-foundry plugin logs <name> --lines 50`.
+6. **Check** stderr, refusals and page errors with `code-foundry plugin logs <name> --limit 50`.
    Drive `plugin <name> <command>`, `plugin surface` and `plugin act`
    (`reference/testing.md`). Inspect pages with `--model --json` and
    check schemes and widths with `--design <new-dir>`.

@@ -4,12 +4,14 @@ import (
 	"cmp"
 	"context"
 	"fmt"
+	"reflect"
 	"strings"
 
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // WorkspaceBackend is the slice of WorkspaceService the workspace.* commands need, in
@@ -53,6 +55,7 @@ func RegisterWorkspace(r *Registry, b WorkspaceBackend) error {
 	return r.RegisterAll(
 		Command{
 			Name:  "workspace.new",
+			JSON:  workspaceJSON,
 			Title: "New Workspace",
 			Description: "Save a set of projects as a workspace, with a folder of its own for the instructions and skills that span them " +
 				"(with root: links to the root's CLAUDE.md, AGENTS.md and .claude). Nothing else is created.",
@@ -74,11 +77,12 @@ func RegisterWorkspace(r *Registry, b WorkspaceBackend) error {
 					return Result{}, err
 				}
 				w := res.Msg.GetWorkspace()
-				return Result{Message: "created workspace " + describeWorkspace(w, r.projectNamer(ctx)), JSON: w}, nil
+				return workspaceResult(ctx, r, "created workspace "+describeWorkspace(w, r.projectNamer(ctx)), w.GetId())
 			},
 		},
 		Command{
 			Name:         "workspace.list",
+			JSON:         reflect.TypeFor[pageapi.WorkspaceListResult](),
 			NoPalette:    true,
 			ReadOnly:     true,
 			Title:        "List Workspaces",
@@ -86,24 +90,29 @@ func RegisterWorkspace(r *Registry, b WorkspaceBackend) error {
 			Category:     "Workspace",
 			NoKeybinding: true,
 			Run: func(ctx context.Context, _ Context, _ Args) (Result, error) {
+				list, err := readOperation[pageapi.WorkspaceListResult](ctx, r, "workspace.list", nil)
+				if err != nil {
+					return Result{}, err
+				}
 				res, err := b.List(ctx, connect.NewRequest(&v1.ListWorkspacesRequest{}))
 				if err != nil {
 					return Result{}, err
 				}
 				ws := res.Msg.GetWorkspaces()
 				if len(ws) == 0 {
-					return Result{Message: "no workspaces", JSON: res.Msg}, nil
+					return Result{Message: "no workspaces", JSON: list}, nil
 				}
 				lines := make([]string, len(ws))
 				name := r.projectNamer(ctx)
 				for i, w := range ws {
 					lines[i] = describeWorkspace(w, name)
 				}
-				return Result{Message: strings.Join(lines, "\n"), JSON: res.Msg}, nil
+				return Result{Message: strings.Join(lines, "\n"), JSON: list}, nil
 			},
 		},
 		Command{
 			Name:        "workspace.add-project",
+			JSON:        workspaceJSON,
 			NoPalette:   true,
 			Title:       "Add Project to Workspace",
 			Description: "Add a project to a workspace. Nothing on disk changes.",
@@ -122,11 +131,12 @@ func RegisterWorkspace(r *Registry, b WorkspaceBackend) error {
 					return Result{}, err
 				}
 				name := r.projectNamer(ctx)
-				return Result{Message: "added " + name(a.String("project")) + " to workspace " + describeWorkspace(res.Msg.GetWorkspace(), name), JSON: res.Msg.GetWorkspace()}, nil
+				return workspaceResult(ctx, r, "added "+name(a.String("project"))+" to workspace "+describeWorkspace(res.Msg.GetWorkspace(), name), res.Msg.GetWorkspace().GetId())
 			},
 		},
 		Command{
 			Name:        "workspace.remove-project",
+			JSON:        workspaceJSON,
 			NoPalette:   true,
 			Title:       "Remove Project from Workspace",
 			Description: "Drop a project from a workspace. Nothing on disk changes; threads keep their projects.",
@@ -151,11 +161,12 @@ func RegisterWorkspace(r *Registry, b WorkspaceBackend) error {
 					return Result{}, err
 				}
 				name := r.projectNamer(ctx)
-				return Result{Message: "removed " + name(a.String("project")) + " from workspace " + describeWorkspace(res.Msg.GetWorkspace(), name), JSON: res.Msg.GetWorkspace()}, nil
+				return workspaceResult(ctx, r, "removed "+name(a.String("project"))+" from workspace "+describeWorkspace(res.Msg.GetWorkspace(), name), res.Msg.GetWorkspace().GetId())
 			},
 		},
 		Command{
 			Name:        "workspace.rename",
+			JSON:        workspaceJSON,
 			Title:       "Rename Workspace",
 			Description: "Rename a workspace (names are unique, whatever their case).",
 			Category:    "Workspace",
@@ -172,11 +183,12 @@ func RegisterWorkspace(r *Registry, b WorkspaceBackend) error {
 				if err != nil {
 					return Result{}, err
 				}
-				return Result{Message: "renamed workspace " + describeWorkspace(res.Msg.GetWorkspace(), r.projectNamer(ctx)), JSON: res.Msg.GetWorkspace()}, nil
+				return workspaceResult(ctx, r, "renamed workspace "+describeWorkspace(res.Msg.GetWorkspace(), r.projectNamer(ctx)), res.Msg.GetWorkspace().GetId())
 			},
 		},
 		Command{
 			Name:        "workspace.set-primary",
+			JSON:        workspaceJSON,
 			NoPalette:   true,
 			Title:       "Set Workspace Default Primary",
 			Description: "Set where new threads in a workspace start: one of its projects, or workspace (its folder). A project named workspace wins over the keyword.",
@@ -194,11 +206,12 @@ func RegisterWorkspace(r *Registry, b WorkspaceBackend) error {
 				if err != nil {
 					return Result{}, err
 				}
-				return Result{Message: "workspace " + describeWorkspace(res.Msg.GetWorkspace(), r.projectNamer(ctx)), JSON: res.Msg.GetWorkspace()}, nil
+				return workspaceResult(ctx, r, "workspace "+describeWorkspace(res.Msg.GetWorkspace(), r.projectNamer(ctx)), res.Msg.GetWorkspace().GetId())
 			},
 		},
 		Command{
 			Name:        "workspace.set-root",
+			JSON:        workspaceJSON,
 			Title:       "Set Workspace Root",
 			Description: "Point a workspace with a root at the folder it moved to; its links are made again.",
 			Category:    "Workspace",
@@ -215,11 +228,12 @@ func RegisterWorkspace(r *Registry, b WorkspaceBackend) error {
 				if err != nil {
 					return Result{}, err
 				}
-				return Result{Message: "workspace " + describeWorkspace(res.Msg.GetWorkspace(), r.projectNamer(ctx)), JSON: res.Msg.GetWorkspace()}, nil
+				return workspaceResult(ctx, r, "workspace "+describeWorkspace(res.Msg.GetWorkspace(), r.projectNamer(ctx)), res.Msg.GetWorkspace().GetId())
 			},
 		},
 		Command{
 			Name:      "workspace.remove",
+			JSON:      NoJSON,
 			NoPalette: true,
 			Title:     "Remove Workspace",
 			Description: "Forget a workspace. Its folder goes with its instructions and skills; for a workspace with a root, only the links " +

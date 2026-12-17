@@ -53,6 +53,7 @@ func (l layout) paneCommands() []Command {
 	cmds := []Command{
 		{
 			Name: "pane.focus", Title: "Focus Pane", Category: layoutCategory,
+			JSON:        layoutJSON,
 			Description: "Give a pane the focus (its active tab takes the keyboard).",
 			Args:        []ArgSpec{func() ArgSpec { s := paneIDArg("pane", "The pane"); s.Required = true; return s }(), focusArg},
 			NoPalette:   true, NoKeybinding: true, NoIndex: true,
@@ -69,6 +70,7 @@ func (l layout) paneCommands() []Command {
 		},
 		{
 			Name: "pane.move", Title: "Move Pane", Category: layoutCategory,
+			JSON: layoutJSON,
 			Description: "Move a whole pane: beside another pane (--beside with --edge), into another pane's strip (--into, " +
 				"its tabs join at --index), onto an edge of the whole pane area (--outer), or to another space (--space). " +
 				"A pane moved to another space goes whole: each thread whose tab it holds moves there too, with its " +
@@ -92,6 +94,7 @@ func (l layout) paneCommands() []Command {
 		},
 		{
 			Name: "pane.split", Title: "Split Pane", Category: layoutCategory,
+			JSON:        layoutJSON,
 			Description: "Split a tab off a pane (default: the focused pane's active tab) into a new pane on an edge of it.",
 			Args: []ArgSpec{
 				paneIDArg("pane", "The pane (default: the focused one; from inside a thread, required)"),
@@ -131,6 +134,7 @@ func (l layout) paneCommands() []Command {
 		},
 		{
 			Name: "pane.close", Title: "Close Pane", Category: layoutCategory,
+			JSON: layoutJSON,
 			Description: "Close a pane and its tabs (default: the focused pane). Each thread in it closes as thread.close closes " +
 				"it: its linked tabs are remembered and come back when it opens again. Closed by the user, the pane goes in its " +
 				"space's reopen history (tab.reopen).",
@@ -155,6 +159,7 @@ func (l layout) paneCommands() []Command {
 		},
 		{
 			Name: "pane.resize", Title: "Resize Panes", Category: layoutCategory,
+			JSON: layoutJSON,
 			Description: "Set the shares of a split's children (layout show prints split ids and their sizes), e.g. " +
 				"--split s-3k2j --sizes 0.6,0.4. Each is positive; they are scaled to sum to 1.",
 			Args: []ArgSpec{
@@ -216,6 +221,7 @@ var sideWords = map[core.Edge]string{core.Left: "left of", core.Right: "right of
 func (l layout) paneFocusDir(name, title string, side core.Edge) Command {
 	return Command{
 		Name: "pane.focus." + name, Title: "Focus Pane " + title, Category: layoutCategory,
+		JSON:        layoutJSON,
 		Description: "Give the focus to the pane " + sideWords[side] + " the focused pane (of several, the one focused last).",
 		Args:        append(dirArgs("look"), focusArg),
 		NoIndex:     true,
@@ -246,6 +252,7 @@ func (l layout) paneFocusDir(name, title string, side core.Edge) Command {
 func (l layout) paneMoveDir(name, title string, side core.Edge) Command {
 	return Command{
 		Name: "pane.move." + name, Title: "Move Pane " + title, Category: layoutCategory,
+		JSON:        layoutJSON,
 		Description: "Swap the focused pane with the pane " + sideWords[side] + " it: each takes the other's place and size.",
 		Args:        dirArgs("move"),
 		NoIndex:     true,

@@ -13,6 +13,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/api"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
+	"github.com/alexwaumann/code-foundry/internal/pageop/pageoptest"
 	"github.com/alexwaumann/code-foundry/internal/store/settings"
 	"github.com/alexwaumann/code-foundry/internal/store/settings/settingstest"
 )
@@ -27,12 +28,15 @@ func newSettingsRegistry(t *testing.T) (*command.Registry, *commandtest.Emitter,
 	}
 	t.Cleanup(func() { _ = store.Close() })
 	var revealed []string
-	reg := command.NewRegistry()
+	reg := newRegistry()
 	e := &commandtest.Emitter{Delivered: 1, OpenWindows: 1}
 	if err := command.RegisterView(reg, command.ViewDeps{Emitter: e}); err != nil {
 		t.Fatal(err)
 	}
-	if err := command.RegisterSettings(reg, api.NewSettings(store), func(_ context.Context, p string) error {
+	d := pageoptest.Deps()
+	d.Settings = api.NewSettings(store)
+	reg.SetData(pageData(t, d))
+	if err := command.RegisterSettings(reg, d.Settings, func(_ context.Context, p string) error {
 		revealed = append(revealed, p)
 		return nil
 	}); err != nil {
@@ -51,15 +55,15 @@ func TestSettingsCommands(t *testing.T) {
 		wantErr  error
 		wantCode connect.Code
 	}{
-		{name: "get one", cmd: "settings.get", args: map[string]string{"key": "appearance.font_size"}, wantMsg: "13",
-			wantJSON: `{"key":"appearance.font_size","value":"13","default":"13","title":"Font size","description":"Size of terminal text, before zoom.","type":"int"}`},
+		{name: "get one", cmd: "settings.get", args: map[string]string{"keys": "appearance.font_size"}, wantMsg: "13",
+			wantJSON: `{"values":[{"key":"appearance.font_size","value":"13"}]}`},
 		{name: "get all", cmd: "settings.get", wantMsg: `appearance.theme = "system"`,
-			wantJSON: `{"key":"keybindings.thread.new","value":"cmd+n","default":"cmd+n","title":"New Thread","description":"","type":"keybinding"}`},
+			wantJSON: `{"key":"keybindings.thread.new","value":"cmd+n"}`},
 		{name: "get all: an enum", cmd: "settings.get",
-			wantJSON: `{"key":"appearance.theme","value":"system","default":"system","title":"Scheme","description":"Dark or light. System follows the macOS appearance.","type":"enum"}`},
-		{name: "get unknown", cmd: "settings.get", args: map[string]string{"key": "nope.nope"}, wantErr: command.ErrInvalidArgs},
+			wantJSON: `{"key":"appearance.theme","value":"system"}`},
+		{name: "get unknown", cmd: "settings.get", args: map[string]string{"keys": "nope.nope"}, wantErr: command.ErrInvalidArgs},
 		{name: "set", cmd: "settings.set", args: map[string]string{"key": "appearance.font_size", "value": "15"},
-			wantMsg: `appearance.font_size = "15"`, wantJSON: `"value":"15","default":"13","title":"Font size"`},
+			wantMsg: `appearance.font_size = "15"`, wantJSON: `{"key":"appearance.font_size","value":"15"}`},
 		{name: "set restart field notes it", cmd: "settings.set", args: map[string]string{"key": "appearance.scrollback_lines", "value": "20000"},
 			wantMsg: "(applies after a daemon restart)"},
 		{name: "set keybinding", cmd: "settings.set", args: map[string]string{"key": "keybindings.thread.new", "value": "Shift+Cmd+N"},
@@ -136,12 +140,12 @@ func TestSettingsWarnings(t *testing.T) {
 		want  []string // substrings, one per warning
 		value string   // the message, when set
 	}{
-		{name: "clean file", file: "[appearance]\nfont_size = 15\n", cmd: "settings.get", args: map[string]string{"key": "appearance.font_size"}, value: "15"},
-		{name: "does not parse", file: "[advanced]\n[advanced]\n", cmd: "settings.get", args: map[string]string{"key": "appearance.font_size"},
+		{name: "clean file", file: "[appearance]\nfont_size = 15\n", cmd: "settings.get", args: map[string]string{"keys": "appearance.font_size"}, value: "15"},
+		{name: "does not parse", file: "[advanced]\n[advanced]\n", cmd: "settings.get", args: map[string]string{"keys": "appearance.font_size"},
 			want: []string{"does not parse", "the last settings that loaded are in effect"}, value: "13"},
-		{name: "ignored value of the key", file: "[appearance]\nfont_size = 30000\n", cmd: "settings.get", args: map[string]string{"key": "appearance.font_size"},
+		{name: "ignored value of the key", file: "[appearance]\nfont_size = 30000\n", cmd: "settings.get", args: map[string]string{"keys": "appearance.font_size"},
 			want: []string{"appearance.font_size in ", "is ignored: want 9 to 28, got 30000"}, value: "13"},
-		{name: "ignored value of another key", file: "[appearance]\nfont_size = 30000\n", cmd: "settings.get", args: map[string]string{"key": "appearance.zoom"}, value: "100"},
+		{name: "ignored value of another key", file: "[appearance]\nfont_size = 30000\n", cmd: "settings.get", args: map[string]string{"keys": "appearance.zoom"}, value: "100"},
 		{name: "get all lists them", file: "[appearance]\nfont_size = 30000\n[threads]\nnope = 1\n", cmd: "settings.get",
 			want: []string{"2 values are ignored", "appearance.font_size, threads.nope"}},
 		{name: "set keeps them and says so", file: "[appearance]\nfont_size = 30000\n", cmd: "settings.set", args: map[string]string{"key": "appearance.zoom", "value": "110"},
@@ -160,8 +164,11 @@ func TestSettingsWarnings(t *testing.T) {
 				t.Fatal(err)
 			}
 			t.Cleanup(func() { _ = store.Close() })
-			reg := command.NewRegistry()
-			if err := command.RegisterSettings(reg, api.NewSettings(store), nil); err != nil {
+			reg := newRegistry()
+			d := pageoptest.Deps()
+			d.Settings = api.NewSettings(store)
+			reg.SetData(pageData(t, d))
+			if err := command.RegisterSettings(reg, d.Settings, nil); err != nil {
 				t.Fatal(err)
 			}
 			res, err := reg.Invoke(context.Background(), command.Context{}, tt.cmd, tt.args)
@@ -292,15 +299,12 @@ func TestSettingChangeCallers(t *testing.T) {
 	}
 }
 
-// settings.get says which settings are the user's, and asking does not need --yes.
+// A thread reads a user-only setting without --yes (settings.schema says which are the
+// user's), and changing one never asks: it is refused.
 func TestSettingUserOnlyListed(t *testing.T) {
 	reg, _, _, _ := newSettingsRegistry(t)
-	res, err := reg.Invoke(context.Background(), command.Context{ActiveThreadID: "s-1"}, "settings.get", map[string]string{"key": "advanced.claude_path"})
-	if err != nil {
+	if _, err := reg.Invoke(context.Background(), command.Context{ActiveThreadID: "s-1"}, "settings.get", map[string]string{"keys": "advanced.claude_path"}); err != nil {
 		t.Fatal(err)
-	}
-	if js, _ := res.EncodeJSON(); !strings.Contains(js, `"userOnly":true`) {
-		t.Errorf("json %s", js)
 	}
 	for _, name := range []string{"settings.set", "settings.reset"} {
 		if c, ok := reg.Get(name); !ok || c.Confirm != "" {

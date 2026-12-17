@@ -120,6 +120,7 @@ func RegisterMcp(r *Registry, b McpBackend, e Emitter, opts ...McpOption) error 
 func mcpOpenCommand(o tabs, b McpBackend, e Emitter) Command {
 	return Command{
 		Name:  "view.open.mcp",
+		JSON:  panelJSON,
 		Title: "Show MCP Servers",
 		Description: "Open the MCP surface " + openLead +
 			"the thread's MCP servers with status, errors and tools, and Reconnect.",

@@ -14,10 +14,11 @@ import (
 // git-ignored files its file search lists too on top of the files.include_ignored
 // setting's (docs/notes/file-search-1-includes.md). The whole list at once, like the
 // setting: comma-separated, none to clear.
-func includeCommand(b ProjectBackend, projectArg ArgSpec) Command {
+func includeCommand(r *Registry, b ProjectBackend, projectArg ArgSpec) Command {
 	projectArg.Positional = true
 	return Command{
 		Name:  "project.files.include",
+		JSON:  projectJSON,
 		Title: "Include Ignored Files in Search",
 		Description: "Set the git-ignored files a project's Go to File, @ completion and text search find too, on top of the files.include_ignored setting's: " +
 			".gitignore-style patterns separated by commas (.env*, docs/scratch/), replacing the project's list; none clears it. " +
@@ -39,7 +40,7 @@ func includeCommand(b ProjectBackend, projectArg ArgSpec) Command {
 			if ps := p.GetIncludeIgnored(); len(ps) > 0 {
 				msg = "project " + p.GetName() + " includes ignored files matching " + strings.Join(ps, ", ")
 			}
-			return Result{Message: msg, JSON: p}, nil
+			return projectResult(ctx, r, msg, p.GetId())
 		},
 	}
 }

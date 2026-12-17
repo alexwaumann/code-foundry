@@ -24,7 +24,7 @@ func newTerminalRegistry(t *testing.T, term *commandtest.Terminal, thread *comma
 	if thread == nil {
 		thread = &commandtest.Thread{}
 	}
-	reg := command.NewRegistry()
+	reg := newRegistry()
 	if err := command.RegisterTerminal(reg, command.TerminalDeps{
 		Terminal: term,
 		Project:  &commandtest.Project{},
@@ -171,7 +171,7 @@ func TestTerminalNewQuick(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			term := &commandtest.Terminal{Terminals: tt.terminals}
-			reg := command.NewRegistry()
+			reg := newRegistry()
 			if err := command.RegisterTerminal(reg, command.TerminalDeps{
 				Terminal: term, Project: &commandtest.Project{}, Thread: &commandtest.Thread{Current: thread}, AtPrompt: tt.atPrompt,
 			}); err != nil {
@@ -243,7 +243,7 @@ func (l *listing) List(context.Context, *connect.Request[v1.ListTerminalsRequest
 func TestTerminalNewQuickIsOnePerThread(t *testing.T) {
 	t.Setenv("SHELL", "/bin/fish")
 	term := &listing{Terminal: &commandtest.Terminal{}}
-	reg := command.NewRegistry()
+	reg := newRegistry()
 	if err := command.RegisterTerminal(reg, command.TerminalDeps{
 		Terminal: term, Project: &commandtest.Project{},
 		Thread: &commandtest.Thread{Current: &v1.Thread{Id: "s1", ProjectId: "r1", WorktreePath: "/w"}},
@@ -325,7 +325,7 @@ func TestTerminalReset(t *testing.T) {
 			if th == nil {
 				th = thread
 			}
-			reg := command.NewRegistry()
+			reg := newRegistry()
 			if err := command.RegisterTerminal(reg, command.TerminalDeps{Terminal: term, Project: &commandtest.Project{},
 				Thread: &commandtest.Thread{Current: th, Err: tt.threadErr}}); err != nil {
 				t.Fatal(err)

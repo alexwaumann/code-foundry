@@ -32,7 +32,7 @@ type skillFixture struct {
 // marketplace and a fake claude (enterprise-data 1.4.0 installable).
 func newSkillFixture(t *testing.T) skillFixture {
 	t.Helper()
-	f := skillFixture{reg: command.NewRegistry(), claude: skilltest.New(), term: &commandtest.Terminal{},
+	f := skillFixture{reg: newRegistry(), claude: skilltest.New(), term: &commandtest.Terminal{},
 		skillsDir: filepath.Join(t.TempDir(), "skills")}
 	f.claude.Set([]skilltest.Marketplace{{Name: "ai-marketplace", Source: "github", Repo: "acme/ai-marketplace", InstallLocation: marketplacetest.Checkout(t)}}, nil)
 	f.claude.SetAvailable("enterprise-data@ai-marketplace", "1.4.0")
@@ -219,7 +219,7 @@ func TestSkillSetupCommand(t *testing.T) {
 
 // Without a skill store the commands list but fail.
 func TestSkillCommandsWithoutStore(t *testing.T) {
-	r := command.NewRegistry()
+	r := newRegistry()
 	if err := command.RegisterSkill(r, command.SkillDeps{}); err != nil {
 		t.Fatal(err)
 	}

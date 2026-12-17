@@ -2127,7 +2127,8 @@ export class MockPlugins {
     const where = r.pane ? `in pane ${r.pane}` : `beside thread ${thread}`;
     let msg = thread && r.pane ? `${verb} ${s.title} for thread ${thread} as tab ${r.tab ?? ""} ${where}` : `${verb} ${s.title} as tab ${r.tab ?? ""} ${where}`;
     if (!focus) msg += " (the user's focus did not move)";
-    const json = { thread_id: thread, space_id: r.space ?? "", pane_id: r.pane ?? "", tab_id: r.tab ?? "", ...(r.existing ? { existing: true } : {}), ...(focus ? { focused: true } : {}) };
+    // plugin.ShowResult (command.PluginTab): the pane left out while the tab waits beside a thread no window shows.
+    const json = { ...(thread ? { threadId: thread } : {}), spaceId: r.space ?? "", ...(r.pane ? { paneId: r.pane } : {}), tabId: r.tab ?? "", ...(r.existing ? { existing: true } : {}), ...(focus ? { focused: true } : {}) };
     return { message: msg, resultJson: JSON.stringify(json) };
   }
 

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"reflect"
 	"strings"
 
 	"connectrpc.com/connect"
@@ -11,6 +12,7 @@ import (
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/internal/store/update"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // UpdateBackend is the slice of UpdateService the app.* commands need, in generated
@@ -42,31 +44,37 @@ type UpdateDeps struct {
 
 // AppVersion is app.version's JSON result.
 type AppVersion struct {
-	Version     string `json:"version"`
-	Commit      string `json:"commit,omitempty"`
-	ReleaseRepo string `json:"release_repo,omitempty"`
-	// Channel is the release channel the updater follows: "stable" or "tip".
-	Channel string `json:"channel,omitempty"`
-	Update  string `json:"update"`
-	Latest  string `json:"latest,omitempty"`
-	Target  string `json:"target,omitempty"`
+	Version string `json:"version" doc:"dev for a build from source."`
+	Commit  string `json:"commit,omitempty"`
+	// Summary is the update's state in a line, as the text has it ("up to date", "v0.2.0
+	// available").
+	Summary string `json:"summary"`
+	// Update is the updater's status, as the read update.get has it; left out when the
+	// updater cannot be read.
+	Update *pageapi.UpdateStatus `json:"update,omitempty"`
 }
 
-// DaemonRestart is daemon.restart's JSON result. ThreadsInterrupted counts the threads
-// the restart cut off (ActiveThread).
+// DaemonRestart is daemon.restart's JSON result.
 type DaemonRestart struct {
-	ThreadsInterrupted int `json:"threads_interrupted"`
+	// ThreadsInterrupted counts the threads the restart cut off (ActiveThread).
+	ThreadsInterrupted int `json:"threadsInterrupted"`
 }
 
 // AppRestart is app.restart's JSON result.
 type AppRestart struct {
-	ThreadsInterrupted int `json:"threads_interrupted"` // as DaemonRestart's
-	// GUINotified is how many GUI listeners received the restart request; 0 when no
-	// window is connected (nothing relaunches; `code-foundry gui` opens one).
-	GUINotified int `json:"gui_notified"`
-	// Installed is the downloaded version the restart installed first ("" when nothing
-	// was downloaded).
+	ThreadsInterrupted int `json:"threadsInterrupted" doc:"The threads the restart cut off."`
+	// Windows is how many app windows heard the restart and relaunch; 0 when none is
+	// connected (nothing relaunches; `code-foundry gui` opens one).
+	Windows int `json:"windows"`
+	// Installed is the downloaded version the restart installed first; left out when
+	// nothing was downloaded.
 	Installed string `json:"installed,omitempty"`
+}
+
+// updateStatusJSON is the updater's status as the read update.get has it, read after the
+// command has changed it.
+func updateStatusJSON(ctx context.Context, r *Registry) (pageapi.UpdateStatus, error) {
+	return readOperation[pageapi.UpdateStatus](ctx, r, "update.get", nil)
 }
 
 // updateStatus reads the updater's status; nil when the service is unavailable.
@@ -271,6 +279,7 @@ func RegisterUpdate(r *Registry, d UpdateDeps) error {
 			Description:  "Show the running version and whether an update is available.",
 			Category:     "App",
 			NoKeybinding: true,
+			JSON:         reflect.TypeFor[AppVersion](),
 			Run: func(ctx context.Context, _ Context, _ Args) (Result, error) {
 				v := d.Daemon.Version
 				st := updateStatus(ctx, d.Update)
@@ -279,13 +288,13 @@ func RegisterUpdate(r *Registry, d UpdateDeps) error {
 					msg += " (" + v.Commit + ")"
 				}
 				summary := UpdateSummary(st)
-				return Result{
-					Message: msg + "; " + summary + channelSuffix(st),
-					JSON: AppVersion{
-						Version: v.Version, Commit: v.Commit, ReleaseRepo: st.GetReleaseRepo(), Channel: st.GetChannel(),
-						Update: summary, Latest: st.GetLatestVersion(), Target: st.GetTargetVersion(),
-					},
-				}, nil
+				js := AppVersion{Version: v.Version, Commit: v.Commit, Summary: summary}
+				if st != nil {
+					if u, err := updateStatusJSON(ctx, r); err == nil {
+						js.Update = &u
+					}
+				}
+				return Result{Message: msg + "; " + summary + channelSuffix(st), JSON: js}, nil
 			},
 		},
 		Command{
@@ -293,6 +302,7 @@ func RegisterUpdate(r *Registry, d UpdateDeps) error {
 			Title:       "Check for Updates",
 			Description: "Ask GitHub for the latest release now and download it if it is newer (the daemon also checks every hour).",
 			Category:    "App",
+			JSON:        reflect.TypeFor[pageapi.UpdateStatus](),
 			Run: func(ctx context.Context, _ Context, _ Args) (Result, error) {
 				res, err := d.Update.Check(ctx, connect.NewRequest(&v1.CheckForUpdateRequest{}))
 				if err != nil {
@@ -307,7 +317,11 @@ func RegisterUpdate(r *Registry, d UpdateDeps) error {
 					}
 				}
 				msg += channelSuffix(st)
-				return Result{Message: msg, JSON: st}, nil
+				js, err := updateStatusJSON(ctx, r)
+				if err != nil {
+					return Result{}, err
+				}
+				return Result{Message: msg, JSON: js}, nil
 			},
 		},
 		Command{
@@ -316,6 +330,7 @@ func RegisterUpdate(r *Registry, d UpdateDeps) error {
 			Description: "Download the available update in the background. Nothing changes on disk until `app.restart` installs it and restarts; " +
 				"until then the app and daemon keep running the current version.",
 			Category: "App",
+			JSON:     reflect.TypeFor[pageapi.UpdateStatus](),
 			When:     func(Context) bool { return installable(updateStatus(context.Background(), d.Update)) },
 			DynamicTitle: func(Context) string {
 				if st := updateStatus(context.Background(), d.Update); installable(st) {
@@ -328,8 +343,11 @@ func RegisterUpdate(r *Registry, d UpdateDeps) error {
 				if err != nil {
 					return Result{}, err
 				}
-				st := res.Msg.GetStatus()
-				return Result{Message: "downloading " + st.GetTargetVersion(), JSON: st}, nil
+				js, err := updateStatusJSON(ctx, r)
+				if err != nil {
+					return Result{}, err
+				}
+				return Result{Message: "downloading " + res.Msg.GetStatus().GetTargetVersion(), JSON: js}, nil
 			},
 		},
 		Command{
@@ -337,6 +355,7 @@ func RegisterUpdate(r *Registry, d UpdateDeps) error {
 			Title:       "Relaunch App",
 			Description: "Quit and reopen the app window, picking up an installed update. Threads keep running in the daemon.",
 			Category:    "App",
+			JSON:        NoJSON,
 			Run: func(ctx context.Context, _ Context, _ Args) (Result, error) {
 				res, err := d.Update.Relaunch(ctx, connect.NewRequest(&v1.RelaunchAppRequest{}))
 				if err != nil {
@@ -360,6 +379,7 @@ func RegisterUpdate(r *Registry, d UpdateDeps) error {
 				}
 				return ""
 			},
+			JSON:         reflect.TypeFor[AppRestart](),
 			Confirm:      restartConfirm("Restart Code Foundry", RestartCost{}),
 			ConfirmLabel: "Restart",
 			DynamicConfirmLabel: func(ctx context.Context, _ Context, _ Args) string {
@@ -404,7 +424,7 @@ func RegisterUpdate(r *Registry, d UpdateDeps) error {
 				if installed != "" {
 					msg = "installed " + installed + "; " + msg
 				}
-				return Result{Message: msg, JSON: AppRestart{ThreadsInterrupted: n.Threads, GUINotified: notified, Installed: installed}}, nil
+				return Result{Message: msg, JSON: AppRestart{ThreadsInterrupted: n.Threads, Windows: notified, Installed: installed}}, nil
 			},
 		},
 		Command{
@@ -413,6 +433,7 @@ func RegisterUpdate(r *Registry, d UpdateDeps) error {
 			Description: "Restart the daemon, so it runs the installed version. " +
 				"Threads keep their history and a message starts each again; a turn or background work running is cut off.",
 			Category:     "Daemon",
+			JSON:         reflect.TypeFor[DaemonRestart](),
 			Confirm:      restartConfirm("Restart the daemon", RestartCost{}),
 			ConfirmLabel: "Restart",
 			DynamicConfirm: func(ctx context.Context, _ Context, _ Args) string {

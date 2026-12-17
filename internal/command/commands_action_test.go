@@ -32,7 +32,7 @@ var actionProjects = []*v1.Project{
 
 func actionRegistry(t *testing.T, act *commandtest.Action, th *v1.Thread) *command.Registry {
 	t.Helper()
-	reg := command.NewRegistry()
+	reg := newRegistry()
 	if err := command.RegisterAction(reg, command.ActionDeps{
 		Action:  act,
 		Project: &commandtest.Project{Projects: actionProjects},
@@ -429,7 +429,7 @@ func TestActionRunOpensItsTerminalsTab(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			store := layouttest.New(nil)
 			store.Put(seeded())
-			reg := command.NewRegistry()
+			reg := newRegistry()
 			if err := command.RegisterAction(reg, command.ActionDeps{
 				Action:  &commandtest.Action{},
 				Project: &commandtest.Project{Projects: actionProjects},

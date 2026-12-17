@@ -74,14 +74,14 @@ it("ignores the stale installed state when a removal overtakes a catalog read", 
 
 describe("installPlugin", () => {
   it("restores a bundled package without starting it or reusing its consent", async () => {
-    m.runCommandForResult.mockResolvedValue({ message: "", resultJson: JSON.stringify({ kind: "bundled", plugin: { name: "sample" }, changed: true }) });
+    m.runCommandForResult.mockResolvedValue({ message: "", resultJson: JSON.stringify({ plugin: { name: "sample", install: { kind: "bundled" } }, changed: true }) });
     await installPlugin("sample");
     expect(m.runCommandForResult).toHaveBeenCalledWith("plugin.install", { ref: "sample" }, expect.objectContaining({ quiet: true }));
     expect(m.runCommand).not.toHaveBeenCalled();
     expect(m.browse).toHaveBeenCalled();
   });
 
-  const installed = (enabled: boolean) => ({ message: "", resultJson: JSON.stringify({ plugin: { name: "gh-actions", enabled }, version: "0.1.0", changed: true }) });
+  const installed = (enabled: boolean) => ({ message: "", resultJson: JSON.stringify({ plugin: { name: "gh-actions", version: "0.1.0", enabled }, changed: true }) });
 
   it("runs plugin.install for the ref, clears the row's progress, then enables it (whose consent asks first)", async () => {
     let during: InstallProgressView | undefined;

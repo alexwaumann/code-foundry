@@ -23,7 +23,7 @@ func newAgentsRegistry(t *testing.T) (*command.Registry, *threadtest.Fake, *comm
 	t.Helper()
 	b := bus.New()
 	fake := threadtest.New(b)
-	reg := command.NewRegistry()
+	reg := newRegistry()
 	emit := &commandtest.Emitter{Delivered: 1, OpenWindows: 1}
 	if err := command.RegisterAgents(reg, api.NewThread(fake, b), emit); err != nil {
 		t.Fatal(err)

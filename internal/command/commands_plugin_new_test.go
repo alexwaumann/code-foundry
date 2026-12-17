@@ -84,7 +84,7 @@ func TestPluginNew(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			f := &commandtest.PluginScaffolder{Res: tt.res, Err: tt.err}
-			reg := command.NewRegistry()
+			reg := newRegistry()
 			if err := command.RegisterPluginNew(reg, f); err != nil {
 				t.Fatal(err)
 			}
@@ -122,7 +122,7 @@ func TestPluginNew(t *testing.T) {
 }
 
 func TestPluginNewUnwired(t *testing.T) {
-	reg := command.NewRegistry()
+	reg := newRegistry()
 	if err := command.RegisterPluginNew(reg, nil); err != nil {
 		t.Fatal(err)
 	}

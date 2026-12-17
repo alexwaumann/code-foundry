@@ -51,7 +51,7 @@ func TestRemovalsAskBeforeDeletingUncommittedWork(t *testing.T) {
 						return uncommittedErr(&v1.Worktree{ProjectId: "r1", Path: "/wt/app-fix", Branch: "cf/fix", Status: &v1.GitStatus{Dirty: true, Modified: 2, Untracked: 1}})
 					},
 				}
-				reg := command.NewRegistry()
+				reg := newRegistry()
 				if err := command.RegisterProject(reg, p, nil); err != nil {
 					t.Fatal(err)
 				}
@@ -114,7 +114,7 @@ func TestRemovalOtherRefusalStaysAnError(t *testing.T) {
 			return connect.NewError(connect.CodeFailedPrecondition, errors.New("worktree is locked"))
 		},
 	}
-	reg := command.NewRegistry()
+	reg := newRegistry()
 	if err := command.RegisterProject(reg, p, nil); err != nil {
 		t.Fatal(err)
 	}

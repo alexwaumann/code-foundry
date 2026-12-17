@@ -29,7 +29,7 @@ func (f *fakeChecker) CheckPage(_ context.Context, req *connect.Request[v1.Check
 
 func checkRegistry(t *testing.T, b command.PageChecker) *command.Registry {
 	t.Helper()
-	reg := command.NewRegistry()
+	reg := newRegistry()
 	if err := command.RegisterPageCheck(reg, b); err != nil {
 		t.Fatal(err)
 	}

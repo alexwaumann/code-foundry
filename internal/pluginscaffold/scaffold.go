@@ -60,15 +60,15 @@ type Request struct {
 
 // Result is what Scaffold made.
 type Result struct {
-	// Dir is the repository folder, Module its module path.
+	// Dir is the repository folder, Module its module path ("" for a frontend plugin).
 	Dir    string `json:"dir"`
-	Module string `json:"module"`
+	Module string `json:"module,omitempty" doc:"The Go module's path. A frontend plugin has none."`
 	// Files are the files written, relative to Dir.
 	Files []string `json:"files"`
 	// GoError is why the go step failed ("" when it ran); the files stay.
 	GoError string `json:"goError,omitempty"`
 	// Finish are the commands that finish the module by hand when GoError is set.
-	Finish []string `json:"finish,omitempty"`
+	Finish []string `json:"finish" doc:"The commands that finish the module by hand when the go step failed; empty when it ran."`
 }
 
 // Module is the module path for a plugin: github.com/<owner>/code-foundry-plugin-<name>,
@@ -150,7 +150,7 @@ func Scaffold(ctx context.Context, req Request) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
-	res := Result{Dir: dir, Module: Module(req.Name, req.Owner)}
+	res := Result{Dir: dir, Module: Module(req.Name, req.Owner), Files: []string{}, Finish: []string{}}
 	for _, f := range files {
 		if err := write(dir, f); err != nil {
 			undo(dir, created)

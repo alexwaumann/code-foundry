@@ -47,7 +47,7 @@ func TestWorkspaceOpenEditor(t *testing.T) {
 			if _, err := fake.Create(ctx, workspace.CreateOptions{Name: "mono", RootPath: "/Users/me/mono"}); err != nil {
 				t.Fatal(err)
 			}
-			reg := command.NewRegistry()
+			reg := newRegistry()
 			editors := &commandtest.GitOps{Apps: []*v1.EditorApp{{Name: "VS Code", BundleId: vscode}}, Op: tt.op}
 			if err := command.RegisterWorkspaceOpen(reg, command.WorkspaceOpenDeps{Workspace: api.NewWorkspace(fake), Editors: editors}); err != nil {
 				t.Fatal(err)

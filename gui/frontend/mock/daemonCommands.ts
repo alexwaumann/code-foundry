@@ -39,10 +39,10 @@ export function goSeconds(total: number): string {
   return `${String(s)}s`;
 }
 
-/** daemon.version's JSON (DaemonVersion): commit and source_ref left out when empty. */
+/** The page read daemon.version (pageapi.DaemonVersion) but its welcome page: commit and sourceRef left out when empty. */
 export function daemonVersionJson(): Record<string, string> {
   const src = source();
-  return { version: MOCK_BUILD.version, ...(MOCK_BUILD.commit ? { commit: MOCK_BUILD.commit } : {}), go_version: MOCK_BUILD.goVersion, source_url: src.url, ...(src.ref ? { source_ref: src.ref } : {}) };
+  return { version: MOCK_BUILD.version, ...(MOCK_BUILD.commit ? { commit: MOCK_BUILD.commit } : {}), goVersion: MOCK_BUILD.goVersion, sourceUrl: src.url, ...(src.ref ? { sourceRef: src.ref } : {}) };
 }
 
 export function daemonCommands(world: World): CommandEntry[] {
@@ -52,14 +52,17 @@ export function daemonCommands(world: World): CommandEntry[] {
         const up = Math.round((Date.now() - world.startedAt) / 1000);
         return Promise.resolve({
           message: `daemon pid ${String(world.pid)}, version ${MOCK_BUILD.version}, up ${goSeconds(up)}, home ${CONFIG_HOME}`,
-          resultJson: JSON.stringify({ pid: world.pid, version: MOCK_BUILD.version, ...(MOCK_BUILD.commit ? { commit: MOCK_BUILD.commit } : {}), uptime_seconds: up, home: CONFIG_HOME, socket: SOCKET }),
+          resultJson: JSON.stringify({
+            pid: world.pid, version: MOCK_BUILD.version, ...(MOCK_BUILD.commit ? { commit: MOCK_BUILD.commit } : {}),
+            startedAt: new Date(world.startedAt).toISOString(), uptimeSeconds: up, home: CONFIG_HOME, socket: SOCKET,
+          }),
         });
       },
     }),
     verb("daemon.version", {
-      run: () => {
+      run: async () => {
         const msg = `code-foundry ${MOCK_BUILD.version}${MOCK_BUILD.commit ? ` (${MOCK_BUILD.commit})` : ""}`;
-        return Promise.resolve({ message: `${msg} ${MOCK_BUILD.goVersion}`, resultJson: JSON.stringify(daemonVersionJson()) });
+        return { message: `${msg} ${MOCK_BUILD.goVersion}`, resultJson: JSON.stringify(await world.operationResult("daemon.version")) };
       },
     }),
   ];

@@ -205,7 +205,7 @@ describe("the other terminal keys", () => {
 
   it("a code block's Run: the thread's quick terminal types it (terminal.new --quick --run), then opens with the keyboard in it", async () => {
     await seed("p-2", "t-prs");
-    results.set("terminal.new", JSON.stringify({ id: "term-q", labels: { kind: "shell", thread: "s-1", slot: "quick" } }));
+    results.set("terminal.new", JSON.stringify({ id: "term-q", kind: "shell", threadId: "s-1", quick: true }));
     await actions.runInQuickTerminal("s-1", "make test");
     expect(runs).toEqual([
       { name: "terminal.new", args: { quick: "true", run: "make test" }, thread: "s-1", terminal: "" },
@@ -219,7 +219,7 @@ describe("the other terminal keys", () => {
   it("a code block's Run while the quick terminal is busy: the daemon's new linked terminal ran it, its tab takes the keyboard, the quick terminal stays as it was", async () => {
     await seed("p-1");
     resetShellView();
-    results.set("terminal.new", JSON.stringify({ id: "term-1", labels: { kind: "shell", thread: "s-1" } }));
+    results.set("terminal.new", JSON.stringify({ id: "term-1", kind: "shell", threadId: "s-1", quick: false }));
     await actions.runInQuickTerminal("s-1", "make test");
     expect(names()).toEqual([["terminal.new", { quick: "true", run: "make test" }]]);
     expect(useShellViewStore.getState().focusRequest.paneId).toBe("p-2");

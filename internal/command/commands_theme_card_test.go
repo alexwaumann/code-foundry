@@ -37,7 +37,7 @@ func newCardEnv(t *testing.T) cardEnv {
 	themes.Load()
 	themes.OnChange(func(s *usertheme.Snapshot) { store.SetThemes(s.Set()) })
 	cards, emit := &commandtest.Thread{}, &commandtest.Emitter{}
-	reg := command.NewRegistry()
+	reg := newRegistry()
 	if err := command.RegisterTheme(reg, command.ThemeDeps{Settings: api.NewSettings(store), Themes: themes, Cards: cards, Emitter: emit}); err != nil {
 		t.Fatal(err)
 	}

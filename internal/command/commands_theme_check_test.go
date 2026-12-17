@@ -12,6 +12,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/api"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
+	"github.com/alexwaumann/code-foundry/internal/pageop/pageoptest"
 	"github.com/alexwaumann/code-foundry/internal/store/settings/settingstest"
 	"github.com/alexwaumann/code-foundry/internal/store/usertheme"
 	"github.com/alexwaumann/code-foundry/internal/theme"
@@ -66,9 +67,12 @@ func newCheckEnv(t *testing.T, windows int) (themeEnv, *theme.Reports) {
 	themes.Load()
 	themes.OnChange(func(s *usertheme.Snapshot) { store.SetThemes(s.Set()) })
 	reports := theme.NewReports()
-	reg := command.NewRegistry()
+	reg := newRegistry()
+	d := pageoptest.Deps()
+	d.Settings, d.Themes, d.ThemeReports = api.NewSettings(store), themes, reports
+	reg.SetData(pageData(t, d))
 	if err := command.RegisterTheme(reg, command.ThemeDeps{
-		Settings: api.NewSettings(store), Themes: themes, Emitter: &commandtest.Emitter{OpenWindows: windows},
+		Settings: d.Settings, Themes: themes, Emitter: &commandtest.Emitter{OpenWindows: windows},
 		Reports: reports, ReportWait: 300 * time.Millisecond,
 	}); err != nil {
 		t.Fatal(err)
@@ -144,7 +148,7 @@ func TestThemeCheck(t *testing.T) {
 	if err := reports.Publish(theme.Report{ID: "ocean-dusk", Version: f.Version(), Issues: []theme.ContrastIssue{warningOnTint, second}}); err != nil {
 		t.Fatal(err)
 	}
-	res, err := env.invoke(t, command.Context{ActiveThreadID: "s-1"}, "theme.check", map[string]string{"theme": "ocean-dusk"})
+	res, err := env.invoke(t, command.Context{ActiveThreadID: "s-1"}, "theme.check", map[string]string{"id": "ocean-dusk"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -159,12 +163,12 @@ func TestThemeCheck(t *testing.T) {
 	if _, err := env.invoke(t, command.Context{}, "theme.save", map[string]string{"data": strings.Replace(string(oceanDusk(t)), `"#5fb3b3"`, `"#6fc3c3"`, 1)}); err != nil {
 		t.Fatal(err)
 	}
-	res, err = env.invoke(t, command.Context{}, "theme.check", map[string]string{"theme": "ocean-dusk"})
+	res, err = env.invoke(t, command.Context{}, "theme.check", map[string]string{"id": "ocean-dusk"})
 	if err != nil || !strings.Contains(res.Message, "contrast: not checked yet") {
 		t.Errorf("after an edit: %q, %v", res.Message, err)
 	}
 	// Only the user's themes.
-	if _, err := env.invoke(t, command.Context{}, "theme.check", map[string]string{"theme": "nord"}); err == nil {
+	if _, err := env.invoke(t, command.Context{}, "theme.check", map[string]string{"id": "nord"}); err == nil {
 		t.Error("checked a curated theme")
 	}
 }
@@ -177,9 +181,9 @@ func TestThemeCheckRefusals(t *testing.T) {
 		saved       bool
 		want        string
 	}{
-		{name: "no themes of your own", theme: "ocean-dusk", want: `argument "theme": no theme "ocean-dusk" among yours (theme list marks them)`},
-		{name: "a curated theme, none of your own", theme: "nord", want: `argument "theme": Nord ("nord") is a curated theme; copy it first (theme duplicate nord)`},
-		{name: "an unknown theme beside yours", theme: "dawn", saved: true, want: `argument "theme": no theme "dawn" among yours (theme list marks them)`},
+		{name: "no themes of your own", theme: "ocean-dusk", want: `argument "id": no theme "ocean-dusk" among yours (theme list marks them)`},
+		{name: "a curated theme, none of your own", theme: "nord", want: `argument "id": Nord ("nord") is a curated theme; copy it first (theme duplicate nord)`},
+		{name: "an unknown theme beside yours", theme: "dawn", saved: true, want: `argument "id": no theme "dawn" among yours (theme list marks them)`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -189,7 +193,7 @@ func TestThemeCheckRefusals(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			_, err := env.invoke(t, command.Context{}, "theme.check", map[string]string{"theme": tt.theme})
+			_, err := env.invoke(t, command.Context{}, "theme.check", map[string]string{"id": tt.theme})
 			if err == nil || !strings.HasSuffix(err.Error(), tt.want) {
 				t.Errorf("err = %v, want it to end %q", err, tt.want)
 			}

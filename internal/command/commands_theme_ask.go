@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"reflect"
 	"strconv"
 	"strings"
 
@@ -12,6 +13,7 @@ import (
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/internal/theme"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // theme.ask (docs/notes/theme-model-flow.md): "Ask the model" on the Themes page. It
@@ -113,6 +115,7 @@ func RegisterThemeAsk(r *Registry, d ThemeAskDeps) error {
 	userIDs, set := userThemeIDs(d.Themes), themeSet(d.Themes)
 	return r.Register(Command{
 		Name:  "theme.ask",
+		JSON:  reflect.TypeFor[pageapi.ThreadSummary](),
 		Title: "Ask the Model for a Theme…",
 		Description: "Start a thread that makes the color theme you describe: the model saves and applies it, and the thread shows it as a card " +
 			"with Undo and Edit. Keep refining it there. --pair asks for the other scheme's pair of one of your themes.",
@@ -181,7 +184,11 @@ func RegisterThemeAsk(r *Registry, d ThemeAskDeps) error {
 			}
 			th := created.Msg.GetThread()
 			focusCreated(d.Emitter, a, th)
-			return Result{Message: fmt.Sprintf("started thread %s to make the theme (no project)", threadLabel(th)), JSON: th}, nil
+			out, err := readOperation[pageapi.ThreadSummary](ctx, r, "thread.get", pageapi.ThreadGetArgs{ID: pageapi.Thread(th.GetId())})
+			if err != nil {
+				return Result{}, err
+			}
+			return Result{Message: fmt.Sprintf("started thread %s to make the theme (no project)", threadLabel(th)), JSON: out}, nil
 		},
 	})
 }

@@ -16,7 +16,7 @@ import (
 
 func pageRegistry(t *testing.T, b command.PageBackend) *command.Registry {
 	t.Helper()
-	reg := command.NewRegistry()
+	reg := newRegistry()
 	if err := command.RegisterPage(reg, b); err != nil {
 		t.Fatal(err)
 	}
@@ -38,15 +38,18 @@ func TestPageGet(t *testing.T) {
 		want command.PageView
 		msg  string
 	}{
-		"/h/made.html": {command.PageView{Trusted: true, ArtifactID: "abc", TrustRevision: "r", OwnerThread: "t-1", OwnerSource: "written", Owners: owners("t-1", "written"),
+		"/h/made.html": {command.PageView{Trusted: true, ArtifactID: "abc", ETag: "r", Owners: owners("t-1", "written"),
 			Credentials: []command.PageCredentialView{{Key: "api"}, {Key: "token", Service: "https://api.test"}}},
 			"Trusted, created in Code Foundry: it may use Code Foundry\nowner: thread t-1 (it wrote the page)\nsaved key: api\nsaved key: token (only for https://api.test)"},
 		"/h/mine.html": {command.PageView{Trusted: true, TrustedByUser: true, Owners: owners()}, "Trusted by you: it may use Code Foundry\nowner: none"},
-		"/h/many.html": {command.PageView{OwnerThread: "t-2", OwnerSource: "pages-directory", Owners: owners("t-2", "pages-directory", "t-1", "shown")},
+		"/h/many.html": {command.PageView{Owners: owners("t-2", "pages-directory", "t-1", "shown")},
 			"Not trusted: shown in a sandbox, without Code Foundry\nowners: thread t-2 (its pages directory), thread t-1 (it showed the page): a view of one of them acts for that thread, any other for t-2"},
-		"/h/new.html": {command.PageView{TrustHistory: "restore", Owners: owners()}, "Not trusted: shown in a sandbox, without Code Foundry\nowner: none"},
+		"/h/new.html": {command.PageView{RestoresKeys: true, Owners: owners()}, "Not trusted: shown in a sandbox, without Code Foundry\nowner: none"},
 	} {
 		tt.want.Path = path
+		if tt.want.Credentials == nil {
+			tt.want.Credentials = []command.PageCredentialView{}
+		}
 		for _, uctx := range []command.Context{{ActiveView: "thread"}, {Origin: command.OriginCLI}, {Origin: command.OriginPage, ActiveThreadID: "t-1"}, {Origin: command.OriginUnknown}} {
 			res, err := reg.Invoke(t.Context(), uctx, "page.get", map[string]string{"path": path})
 			if err != nil {
@@ -65,7 +68,7 @@ func TestPageGet(t *testing.T) {
 // Only the user changes a page's trust, or says that it needs no update: not a page, a plugin, an
 // agent or an unnamed caller.
 func TestPageTrustCommand(t *testing.T) {
-	args := map[string]string{"path": "/board.html", "revision": "seen", "action": "trust"}
+	args := map[string]string{"path": "/board.html", "etag": "seen", "action": "trust"}
 	b := &pagetest.Backend{}
 	r := pageRegistry(t, b)
 	for _, tt := range []struct {
@@ -100,11 +103,11 @@ func TestPageTrustCommand(t *testing.T) {
 	if _, err := r.Invoke(t.Context(), command.Context{ActiveView: "file"}, "page.update.dismiss", map[string]string{"path": "/board.html"}); connect.CodeOf(err) != connect.CodePermissionDenied {
 		t.Fatalf("dismiss for an untrusted page: %v", err)
 	}
-	args["revision"] = "stale"
+	args["etag"] = "stale"
 	if _, err := r.Invoke(t.Context(), command.Context{ActiveView: "file"}, "page.trust.set", args); connect.CodeOf(err) != connect.CodeAborted {
 		t.Fatalf("stale: %v", err)
 	}
-	args["revision"], args["action"] = "seen", "allow-bridge"
+	args["etag"], args["action"] = "seen", "allow-bridge"
 	if _, err := r.Invoke(t.Context(), command.Context{ActiveView: "file"}, "page.trust.set", args); err == nil {
 		t.Fatal("a third kind of trust")
 	}
@@ -114,7 +117,7 @@ func TestPageTrustCommand(t *testing.T) {
 func owners(pairs ...string) []command.PageOwnerView {
 	out := []command.PageOwnerView{}
 	for i := 0; i+1 < len(pairs); i += 2 {
-		out = append(out, command.PageOwnerView{Thread: pairs[i], Source: pairs[i+1]})
+		out = append(out, command.PageOwnerView{ThreadID: pairs[i], Source: command.PageOwnerSource(pairs[i+1])})
 	}
 	return out
 }

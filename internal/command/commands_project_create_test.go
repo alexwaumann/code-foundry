@@ -63,7 +63,7 @@ func TestProjectCreateAndPublish(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			b := &commandtest.NewProjects{Err: tt.err}
-			reg := command.NewRegistry()
+			reg := newRegistry()
 			if err := command.RegisterNewProjects(reg, command.NewProjectDeps{Backend: b, NotGit: notGit, HasOrigin: hasOrigin, Deletable: deletable}); err != nil {
 				t.Fatal(err)
 			}
@@ -93,7 +93,7 @@ func TestProjectCreateAndPublish(t *testing.T) {
 }
 
 func TestProjectCreateUnconfigured(t *testing.T) {
-	reg := command.NewRegistry()
+	reg := newRegistry()
 	if err := command.RegisterNewProjects(reg, command.NewProjectDeps{}); err != nil {
 		t.Fatal(err)
 	}
@@ -139,7 +139,7 @@ func TestProjectPublishFromWorkingDirectory(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			reg := command.NewRegistry()
+			reg := newRegistry()
 			b := &commandtest.NewProjects{}
 			hasOrigin := func(c command.Context) bool { return c.ActiveProjectID == "r-origin" }
 			if err := command.RegisterProject(reg, &commandtest.Project{Projects: projects}, nil); err != nil {
@@ -174,7 +174,7 @@ func TestProjectPublishFromWorkingDirectory(t *testing.T) {
 // Only project.github.publish defaults to the working directory: the other project verbs
 // change or remove what they name, and take it explicitly.
 func TestOnlyPublishDefaultsToTheWorkingDirectory(t *testing.T) {
-	reg := command.NewRegistry()
+	reg := newRegistry()
 	if err := command.RegisterProject(reg, &commandtest.Project{}, nil); err != nil {
 		t.Fatal(err)
 	}

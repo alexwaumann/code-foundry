@@ -178,8 +178,8 @@ async function run(action: RouteAction): Promise<number | null> {
     case "command": {
       const res = await runLayoutCommand(action.name, action.args);
       // New thread focuses the space's empty composer: it now starts from what was picked.
-      if (res?.tab && action.params) return (await applyLayoutOp({ op: "set_tab_params", tab: res.tab, params: action.params })).rev;
-      return res?.rev ?? null;
+      if (res?.tabId && action.params) return (await applyLayoutOp({ op: "set_tab_params", tab: res.tabId, params: action.params })).rev;
+      return res?.revision ?? null;
     }
     case "focus":
       await focusTabNow(action.tab);

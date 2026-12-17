@@ -252,7 +252,7 @@ export async function previewCleanup(project: string, path = "", conn: DaemonCon
   });
 }
 
-/** The branches (else directory names) a project.worktree.cleanup result removed, from its JSON (CleanupWorktreesResponse). */
+/** The branches (else directory names) a project.worktree.cleanup result removed, from its JSON. */
 export function removedByCleanup(resultJson: string): string[] {
   let v: unknown;
   try {
@@ -260,11 +260,11 @@ export function removedByCleanup(resultJson: string): string[] {
   } catch {
     return [];
   }
-  const removed = (v as { removed?: { worktree?: { branch?: unknown; path?: unknown } }[] } | null)?.removed;
+  const removed = (v as { removed?: { branch?: unknown; path?: unknown }[] } | null)?.removed;
   if (!Array.isArray(removed)) return [];
   return removed.map((r) => {
-    const branch = typeof r.worktree?.branch === "string" ? r.worktree.branch : "";
-    const path = typeof r.worktree?.path === "string" ? r.worktree.path : "";
+    const branch = typeof r.branch === "string" ? r.branch : "";
+    const path = typeof r.path === "string" ? r.path : "";
     return branch || path.slice(path.lastIndexOf("/") + 1);
   });
 }

@@ -21,7 +21,7 @@ export function takeClosedFromMenu(tabId: string): boolean {
 async function follow(r: Promise<LayoutCommandResult | null>): Promise<void> {
   const res = await r;
   if (!res) return;
-  await afterRev(res.rev);
+  await afterRev(res.revision);
   const s = useLayoutStore.getState();
   const pane = s.spaces[s.currentSpaceId]?.focus ?? "";
   if (pane) requestPaneFocus(pane);

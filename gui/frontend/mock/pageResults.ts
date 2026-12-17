@@ -149,7 +149,7 @@ function only(fields: Selected | true | undefined, value: unknown): unknown {
 const empty = (v: unknown) => v === undefined || v === null || v === "" || v === 0 || v === false || (Array.isArray(v) && !v.length);
 
 /** A time as protobuf's JSON spells it: no fraction, or 3, 6 or 9 digits. */
-function wireTime(text: string): string {
+export function wireTime(text: string): string {
   return text.replace(/\.(\d+)(?=Z$)/, (_, digits: string) => {
     const kept = digits.replace(/0+$/, "");
     return kept && "." + kept.padEnd(Math.ceil(kept.length / 3) * 3, "0");

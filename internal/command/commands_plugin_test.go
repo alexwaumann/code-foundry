@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -12,6 +13,7 @@ import (
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 func pluginFixture(t *testing.T) (*command.Registry, *commandtest.Plugin) {
@@ -24,7 +26,7 @@ func pluginFixture(t *testing.T) (*command.Registry, *commandtest.Plugin) {
 			UpdateAvailable: true, UpdateVersion: "1.1.0",
 			Surfaces: []*v1.PluginSurface{{Id: "runs", Available: true}, {Id: "checks", Unknown: true}, {Id: "logs"}}},
 	}}
-	reg := command.NewRegistry()
+	reg := newRegistry()
 	if err := command.RegisterPlugin(reg, b); err != nil {
 		t.Fatal(err)
 	}
@@ -53,8 +55,7 @@ func TestPluginCommands(t *testing.T) {
 		{name: "enable unknown runs and fails", cmd: "plugin.enable", args: map[string]string{"name": "nope"}, wantErr: "not_found"},
 		{name: "disable", cmd: "plugin.disable", args: map[string]string{"name": "hello"}, wantMsg: "disabled hello", want: &v1.DisablePluginRequest{Name: "hello"}},
 		{name: "restart", cmd: "plugin.restart", args: map[string]string{"name": "hello"}, wantMsg: "restarted hello (running)"},
-		{name: "logs", cmd: "plugin.logs", args: map[string]string{"name": "hello"}, wantMsg: "stderr     boom\nlog file: /logs/hello.log",
-			want: &v1.PluginLogsRequest{Name: "hello", Lines: 50}},
+		{name: "logs", cmd: "plugin.logs", args: map[string]string{"name": "hello"}, wantMsg: "stderr     boom\nlog file: /logs/hello.log"},
 		{name: "logs follow prints nothing", cmd: "plugin.logs", args: map[string]string{"name": "hello", "follow": "true"}},
 		{name: "dev asks", cmd: "plugin.dev", args: map[string]string{"path": "/src/hello"}, wantErr: "Enable Hello 0.1.0?"},
 		{name: "dev", cmd: "plugin.dev", args: map[string]string{"path": "/src/hello"}, confirmed: true,
@@ -70,6 +71,8 @@ func TestPluginCommands(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			reg, b := pluginFixture(t)
 			b.Lines = []*v1.PluginLogLine{{Seq: 1, Time: timestamppb.Now(), Source: "stderr", Text: "boom"}}
+			commandtest.WithData(reg).Answer("plugin.logs", pageapi.PluginLog{
+				Items: []pageapi.PluginLogLine{{Seq: 1, At: time.Now(), Source: "stderr", Text: "boom"}}, Path: "/logs/hello.log"})
 			b.Secrets = []*v1.PluginSecret{{Key: "token", UpdatedAt: timestamppb.Now()}}
 			var opts []command.InvokeOption
 			if tt.confirmed {
@@ -164,7 +167,7 @@ func TestPluginListNone(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			r := command.NewRegistry()
+			r := newRegistry()
 			if err := command.RegisterPlugin(r, &commandtest.Plugin{PluginsDir: tt.dir}); err != nil {
 				t.Fatal(err)
 			}
@@ -177,7 +180,7 @@ func TestPluginListNone(t *testing.T) {
 }
 
 func TestPluginListIssues(t *testing.T) {
-	r := command.NewRegistry()
+	r := newRegistry()
 	if err := command.RegisterPlugin(r, &commandtest.Plugin{Plugins: []*v1.Plugin{{Name: "counter", Issues: []string{"Unknown icon"}}}}); err != nil {
 		t.Fatal(err)
 	}

@@ -29,8 +29,8 @@ description: "Answer how-to questions about Code Foundry, the app this thread ru
 ## Settings
 
 - `code-foundry settings set <key> <value>` validates and writes a value; `settings reset <key>`
-  restores the default; `settings get [<key>] --json` reads values with each one's title,
-  description, type and default.
+  restores the default; `settings get [--keys <key>]` reads values, and `code-foundry data read
+  settings.schema` says each one's title, description, type and default.
 - Values: an enum takes one of the values in `reference/settings.md` (quote model ids in the
   shell: `'claude-opus-5-5[1m]'`); a bool `true` or `false`; an int within its bounds; a
   keybinding a chord such as `cmd+shift+n`, or `none` to unbind (`keybindings.thread.new`).

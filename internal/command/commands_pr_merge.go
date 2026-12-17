@@ -3,11 +3,13 @@ package command
 import (
 	"context"
 	"fmt"
+	"reflect"
 	"strings"
 
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // mergeMethods maps pr.merge's method arg to GhService's enum, and mergeMethodWords
@@ -31,6 +33,7 @@ func mergeCommand(b GhBackend, slug, number ArgSpec) Command {
 		Title:       "Merge Pull Request",
 		Description: "Merge an open pull request with a merge commit, squash, or rebase (GitHub's merge button); --delete-branch deletes its branch on GitHub afterwards (never local branches or worktrees).",
 		Category:    "Pull Request",
+		JSON:        reflect.TypeFor[*pageapi.MergeOutcome](),
 		Args: []ArgSpec{slug, number,
 			{Name: "method", Type: Enum, Enum: []string{"merge", "squash", "rebase"}, Required: true, Description: "How to merge: a merge commit, squash, or rebase"},
 			{Name: "delete-branch", Type: Bool, Description: "Delete the head branch on GitHub (origin) after the merge; never a fork's, the default or the base branch, nor local branches or worktrees"},
@@ -71,7 +74,7 @@ func mergeCommand(b GhBackend, slug, number ArgSpec) Command {
 					msg += fmt.Sprintf(" (%s)", sha[:min(7, len(sha))])
 				}
 			}
-			return Result{Message: msg, JSON: res.Msg}, nil
+			return Result{Message: msg, JSON: &pageapi.MergeOutcome{Merged: res.Msg.GetMerged(), BranchDeleted: res.Msg.GetBranchDeleted()}}, nil
 		},
 	}
 }

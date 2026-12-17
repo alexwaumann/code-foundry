@@ -138,7 +138,9 @@ reports it sensibly.
 
 **Events**: feed the JSON `code-foundry events --json --source <source>` printed (a
 snapshot first, `Snapshot: true`), then `WaitFor` the effect (a flag, a view, a log
-line). Wait on the last thing the plugin does, not an intermediate counter.
+line). Wait on the last thing the plugin does, not an intermediate counter. That JSON is
+diagnostic output with no promise about its shape: capture it again when a release
+changes it, and never parse it in the plugin itself.
 
 **Secrets**: assert no log line, toast or page contains a secret's value
 (`strings.Contains(fmt.Sprint(h.Logs()), value)`).
@@ -334,7 +336,7 @@ home directory; so must an unpacked release tarball you try):
   <owner>/<repo> <number>` fetches the pull request and its checks now.
 - `code-foundry thread new --no-project --name test --created-by=` makes a thread to
   test against (no prompt: nothing is sent to Claude). Never send a prompt just to test.
-- `code-foundry plugin logs <name> --lines 50` after each step: refused pages and calls,
+- `code-foundry plugin logs <name> --limit 50` after each step: refused pages and calls,
   errors of your pages, your own log lines.
 - **Wake sources**: `code-foundry plugin wakes <name>` lists them with the line that
   subscribes. Subscribe a test thread (`thread new --no-project --created-by=` as above):

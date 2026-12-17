@@ -11,7 +11,7 @@ import (
 )
 
 func TestRegisterRefusesDynamicConfirmLabelWithoutConfirmLabel(t *testing.T) {
-	err := command.NewRegistry().Register(command.Command{
+	err := newRegistry().Register(command.Command{
 		Name: "x.y", Title: "X", Category: "X", Confirm: "Go?",
 		DynamicConfirmLabel: func(context.Context, command.Context, command.Args) string { return "Go" },
 		Run: func(context.Context, command.Context, command.Args) (command.Result, error) {

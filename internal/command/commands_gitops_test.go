@@ -17,7 +17,7 @@ import (
 
 func newGitOpsRegistry(t *testing.T) (*command.Registry, *commandtest.GitOps) {
 	t.Helper()
-	reg := command.NewRegistry()
+	reg := newRegistry()
 	be := &commandtest.GitOps{}
 	slugs := map[string]string{"/gh": "me/repo"}
 	// A project without git has no remotes either, so LocalOnly reports it too.
@@ -110,7 +110,7 @@ func TestGitOpsAvailability(t *testing.T) {
 
 // Without a LocalOnly dependency every worktree is assumed to have a remote.
 func TestGitOpsAvailabilityWithoutLocalOnly(t *testing.T) {
-	reg := command.NewRegistry()
+	reg := newRegistry()
 	if err := command.RegisterGitOps(reg, command.GitOpsDeps{Backend: &commandtest.GitOps{}}); err != nil {
 		t.Fatal(err)
 	}
@@ -282,7 +282,7 @@ func TestGitOpsResults(t *testing.T) {
 	wt := command.Context{ActiveWorktreePath: "/gh"}
 	t.Run("success with URL", func(t *testing.T) {
 		reg, be := newGitOpsRegistry(t)
-		be.Op = &v1.GitOp{State: v1.GitOpState_GIT_OP_STATE_SUCCEEDED, Summary: "created pull request #4", Url: "https://github.com/me/repo/pull/4"}
+		be.Op = &v1.GitOp{Kind: v1.GitOpKind_GIT_OP_KIND_PR_CREATE, State: v1.GitOpState_GIT_OP_STATE_SUCCEEDED, Summary: "created pull request #4", Url: "https://github.com/me/repo/pull/4"}
 		res, err := reg.Invoke(context.Background(), wt, "pr.create", nil)
 		if err != nil {
 			t.Fatal(err)

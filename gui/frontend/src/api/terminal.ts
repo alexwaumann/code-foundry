@@ -127,8 +127,8 @@ export async function resizeTerminal(id: string, cols: number, rows: number, con
 }
 
 /**
- * The terminal id in a command result's JSON (terminal.new returns the created Terminal,
- * protojson), or null when there is none.
+ * The terminal id in a command result's JSON (terminal.new prints the terminal as
+ * terminal.get has it), or null when there is none.
  */
 export function terminalIdFromResult(resultJson: string): string | null {
   if (!resultJson) return null;
@@ -140,12 +140,12 @@ export function terminalIdFromResult(resultJson: string): string | null {
   }
 }
 
-/** Whether the Terminal in a command result's JSON (terminalIdFromResult's) is a thread's quick terminal (labels slot=quick). */
+/** Whether the terminal in a command result's JSON (terminalIdFromResult's) is a thread's quick terminal. */
 export function isQuickTerminalResult(resultJson: string): boolean {
   if (!resultJson) return false;
   try {
-    const v = JSON.parse(resultJson) as { labels?: Record<string, unknown> };
-    return v.labels?.slot === "quick";
+    const v = JSON.parse(resultJson) as { quick?: unknown };
+    return v.quick === true;
   } catch {
     return false;
   }

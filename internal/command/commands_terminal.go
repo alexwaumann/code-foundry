@@ -9,6 +9,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"reflect"
 	"runtime"
 	"slices"
 	"strings"
@@ -22,6 +23,7 @@ import (
 	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	layoutstore "github.com/alexwaumann/code-foundry/internal/store/layout"
 	"github.com/alexwaumann/code-foundry/internal/termlabel"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // TerminalBackend is the slice of TerminalService the terminal.* commands need. It is
@@ -110,6 +112,7 @@ func RegisterTerminal(r *Registry, d TerminalDeps) error {
 	return r.RegisterAll(append([]Command{
 		Command{
 			Name:  "terminal.new",
+			JSON:  terminalJSON,
 			Title: "New Terminal",
 			Description: "Start a shell (or argv) that belongs to the active thread, else to the active worktree, " +
 				"else to the registered worktree containing --cwd (from the CLI: the working directory). " +
@@ -172,7 +175,7 @@ func RegisterTerminal(r *Registry, d TerminalDeps) error {
 							}
 							msg += "; ran the command in it"
 						}
-						return Result{Message: msg, JSON: running}, nil
+						return terminalResult(ctx, r, msg, running.GetId())
 					}
 				}
 				owner, err := shellOwner(ctx, d.Project, d.Thread, c, a.Path("cwd"), a.Path("here"),
@@ -207,11 +210,12 @@ func RegisterTerminal(r *Registry, d TerminalDeps) error {
 					}
 					msg += " and ran the command in it"
 				}
-				return Result{Message: msg, JSON: t}, nil
+				return terminalResult(ctx, r, msg, t.GetId())
 			},
 		},
 		Command{
 			Name:         "terminal.list",
+			JSON:         reflect.TypeFor[pageapi.TerminalListResult](),
 			NoPalette:    true,
 			ReadOnly:     true,
 			Title:        "List Terminals",
@@ -233,11 +237,16 @@ func RegisterTerminal(r *Registry, d TerminalDeps) error {
 						cmp.Or(t.GetForeground(), "-"), formatLabels(t.GetLabels()))
 				}
 				_ = tw.Flush()
-				return Result{Message: strings.TrimRight(sb.String(), "\n"), JSON: res.Msg}, nil
+				list, err := readOperation[pageapi.TerminalListResult](ctx, r, "terminal.list", nil)
+				if err != nil {
+					return Result{}, err
+				}
+				return Result{Message: strings.TrimRight(sb.String(), "\n"), JSON: list}, nil
 			},
 		},
 		Command{
 			Name:        "terminal.close",
+			JSON:        NoJSON,
 			Title:       "Close Terminal",
 			Description: "Terminate the terminal's process (SIGHUP, then SIGKILL after a grace period) and remove it once it has exited.",
 			Category:    "Terminal",
@@ -266,6 +275,7 @@ func RegisterTerminal(r *Registry, d TerminalDeps) error {
 		},
 		Command{
 			Name:         "terminal.kill",
+			JSON:         NoJSON,
 			Title:        "Kill Terminal",
 			Description:  "Terminate the terminal's process (SIGHUP, then SIGKILL after a grace period).",
 			Category:     "Terminal",
@@ -286,6 +296,7 @@ func RegisterTerminal(r *Registry, d TerminalDeps) error {
 		},
 		Command{
 			Name:        "terminal.remove",
+			JSON:        NoJSON,
 			Title:       "Remove Terminal",
 			Description: "Forget an exited terminal.",
 			Category:    "Terminal",
@@ -299,7 +310,7 @@ func RegisterTerminal(r *Registry, d TerminalDeps) error {
 				return Result{Message: "removed terminal " + id}, nil
 			},
 		},
-	}, append(shellWindowTerminalCommands(d, idArg, quick), terminalLayoutCommands(d, quick)...)...)...)
+	}, append(shellWindowTerminalCommands(r, d, idArg, quick), terminalLayoutCommands(d, quick)...)...)...)
 }
 
 // atPrompt is whether running quick terminal id may be typed into: its shell is at its

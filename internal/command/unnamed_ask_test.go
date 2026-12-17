@@ -33,7 +33,7 @@ func askRegistry(t *testing.T) (*command.Registry, *[]string) {
 			return command.Result{}, nil
 		}
 	}
-	reg := command.NewRegistry()
+	reg := newRegistry()
 	err := reg.RegisterAll(
 		command.Command{Name: "x.read", Title: "Read", Category: "X", ReadOnly: true, Run: run("x.read")},
 		command.Command{Name: "x.write", Title: "Write", Category: "X", Run: run("x.write"), Args: []command.ArgSpec{
@@ -193,7 +193,7 @@ func TestUnnamedQuestionShowsAFalseFlag(t *testing.T) {
 // adds the call, with the same quoting and the same limit. Other callers see the words alone.
 func TestUnnamedConfirmShowsTheCall(t *testing.T) {
 	var ran int
-	reg := command.NewRegistry()
+	reg := newRegistry()
 	err := reg.RegisterAll(
 		command.Command{Name: "x.remove", Title: "Remove", Category: "X",
 			Confirm: "Remove {path}?", ConfirmLabel: "Remove",
@@ -266,7 +266,7 @@ func TestUnnamedQuestionShowsAnActionsCommand(t *testing.T) {
 		{Id: "a-2", ProjectId: "r2", Name: "test", Command: "npm test\nrm x"},
 		{Id: "a-3", ProjectId: "r1", Name: "Lint", Command: "make lint"},
 	}}
-	reg := command.NewRegistry()
+	reg := newRegistry()
 	if err := command.RegisterAction(reg, command.ActionDeps{Action: act, Project: &commandtest.Project{}, Thread: &commandtest.Thread{}}); err != nil {
 		t.Fatal(err)
 	}
@@ -312,7 +312,7 @@ func TestPluginActCallers(t *testing.T) {
 		State: &v1.SurfaceState{Instance: "hello/demo/thread:s-1", Phase: v1.SurfacePhase_SURFACE_PHASE_LIVE},
 		View:  &v1.SurfaceView{Instance: "hello/demo/thread:s-1", Version: 4, PageJson: `{"key":"board","title":"Board","actions":[{"key":"deploy","label":"Deploy"}]}`},
 	}}
-	reg := command.NewRegistry()
+	reg := newRegistry()
 	if err := command.RegisterPluginSurface(reg, b); err != nil {
 		t.Fatal(err)
 	}
@@ -408,7 +408,7 @@ func TestPluginActYesCoversWhatWasAsked(t *testing.T) {
 				State: &v1.SurfaceState{Instance: "hello/demo/thread:s-1", Phase: v1.SurfacePhase_SURFACE_PHASE_LIVE},
 				View:  &v1.SurfaceView{Instance: "hello/demo/thread:s-1", Version: 4, PageJson: `{"key":"board","title":"Board"}`},
 			}}
-			reg := command.NewRegistry()
+			reg := newRegistry()
 			if err := command.RegisterPluginSurface(reg, b); err != nil {
 				t.Fatal(err)
 			}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"reflect"
 	"strconv"
 	"strings"
 	"time"
@@ -74,6 +75,7 @@ func RegisterPageCheck(r *Registry, b PageChecker) error {
 			"found a problem. --shot out.png also writes a PNG of the card (CLI).",
 		Category:     pageCategory,
 		NoKeybinding: true,
+		JSON:         reflect.TypeFor[PageCheck](),
 		Args: []ArgSpec{
 			{Name: "path", Type: Path, Required: true, Positional: true,
 				Description: "The page: an .html or .htm file under the home directory"},
@@ -114,7 +116,7 @@ func RegisterPageCheck(r *Registry, b PageChecker) error {
 				}
 				return Result{}, err
 			}
-			out := Result{Message: FormatPageCheck(res.Msg, shotPath), JSON: res.Msg}
+			out := Result{Message: FormatPageCheck(res.Msg, shotPath), JSON: pageCheckOf(res.Msg)}
 			if PageCheckFailed(res.Msg.GetReport()) {
 				out.ExitCode = 1
 			}

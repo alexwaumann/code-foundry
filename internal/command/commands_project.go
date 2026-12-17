@@ -3,12 +3,14 @@ package command
 import (
 	"context"
 	"fmt"
+	"reflect"
 	"strings"
 
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // ProjectBackend is the slice of ProjectService the project.* commands need, in generated
@@ -93,6 +95,7 @@ func RegisterProject(r *Registry, b ProjectBackend, notGit NotGitFunc) error {
 	return r.RegisterAll(
 		Command{
 			Name:         "project.list",
+			JSON:         reflect.TypeFor[pageapi.ProjectListResult](),
 			NoPalette:    true,
 			ReadOnly:     true,
 			Title:        "List Projects",
@@ -100,13 +103,17 @@ func RegisterProject(r *Registry, b ProjectBackend, notGit NotGitFunc) error {
 			Category:     "Project",
 			NoKeybinding: true,
 			Run: func(ctx context.Context, _ Context, _ Args) (Result, error) {
+				list, err := readOperation[pageapi.ProjectListResult](ctx, r, "project.list", nil)
+				if err != nil {
+					return Result{}, err
+				}
 				res, err := b.List(ctx, connect.NewRequest(&v1.ListProjectsRequest{}))
 				if err != nil {
 					return Result{}, err
 				}
 				ps := res.Msg.GetProjects()
 				if len(ps) == 0 {
-					return Result{Message: "no projects", JSON: res.Msg}, nil
+					return Result{Message: "no projects", JSON: list}, nil
 				}
 				lines := make([]string, len(ps))
 				for i, p := range ps {
@@ -115,11 +122,12 @@ func RegisterProject(r *Registry, b ProjectBackend, notGit NotGitFunc) error {
 						lines[i] += " (no git)"
 					}
 				}
-				return Result{Message: strings.Join(lines, "\n"), JSON: res.Msg}, nil
+				return Result{Message: strings.Join(lines, "\n"), JSON: list}, nil
 			},
 		},
 		Command{
 			Name:         "project.unregister",
+			JSON:         NoJSON,
 			Title:        "Remove Project",
 			Description:  "Stop tracking a project. The worktrees Code Foundry made for it that no thread uses and that are clean are removed (never a branch); nothing else on disk is touched.",
 			Category:     "Project",
@@ -141,6 +149,7 @@ func RegisterProject(r *Registry, b ProjectBackend, notGit NotGitFunc) error {
 		},
 		Command{
 			Name:        "project.worktree.new",
+			JSON:        worktreeJSON,
 			Title:       "New Worktree",
 			Description: "Create a worktree for a branch, creating the branch from base when it does not exist.",
 			Category:    "Project",
@@ -169,11 +178,12 @@ func RegisterProject(r *Registry, b ProjectBackend, notGit NotGitFunc) error {
 					return Result{}, err
 				}
 				wt := res.Msg.GetWorktree()
-				return Result{Message: "created worktree " + wt.GetPath() + " on " + wt.GetBranch(), JSON: wt}, nil
+				return worktreeResult(ctx, r, "created worktree "+wt.GetPath()+" on "+wt.GetBranch(), a.String("project"), wt.GetPath())
 			},
 		},
 		Command{
 			Name:  "project.worktree.remove",
+			JSON:  NoJSON,
 			Title: "Remove Worktree",
 			Description: "Remove a worktree from disk, optionally deleting its branch (only when merged into the default branch; " +
 				"an unmerged one is kept and the command says so). Refused while a thread is on it, a terminal is open in it or a " +
@@ -220,6 +230,7 @@ func RegisterProject(r *Registry, b ProjectBackend, notGit NotGitFunc) error {
 		},
 		Command{
 			Name:        "project.refresh",
+			JSON:        NoJSON,
 			Title:       "Refresh Project Status",
 			Description: "Re-read git status now, for one project or all of them.",
 			Category:    "Project",
@@ -237,9 +248,9 @@ func RegisterProject(r *Registry, b ProjectBackend, notGit NotGitFunc) error {
 				return Result{Message: "refreshed " + id}, nil
 			},
 		},
-		gitInitCommand(b, projectArg, notGit),
+		gitInitCommand(r, b, projectArg, notGit),
 		branchDeleteCommand(r, b, notGit),
-		renameCommand(b, projectArg),
-		includeCommand(b, projectArg),
+		renameCommand(r, b, projectArg),
+		includeCommand(r, b, projectArg),
 	)
 }

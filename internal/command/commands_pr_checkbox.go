@@ -20,6 +20,7 @@ func checkboxCommand(b GhBackend, slug, number ArgSpec) Command {
 		Title:       "Set Pull Request Task",
 		Description: "Tick or untick one task-list item of a pull request's description, as on GitHub. Refused if the item moved or changed since it was read.",
 		Category:    "Pull Request",
+		JSON:        NoJSON,
 		Args: []ArgSpec{slug, number,
 			{Name: "index", Type: Int, Required: true, Description: "Which task-list item, counted from 0 in the order they are written (nested ones too)"},
 			{Name: "checked", Type: Bool, Required: true, Description: "Tick it (--checked=false: untick it)"},
@@ -40,7 +41,7 @@ func checkboxCommand(b GhBackend, slug, number ArgSpec) Command {
 			if err != nil {
 				return Result{}, err
 			}
-			return Result{Message: res.Msg.GetMessage(), JSON: res.Msg}, nil
+			return Result{Message: res.Msg.GetMessage()}, nil
 		},
 	}
 }

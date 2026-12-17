@@ -165,7 +165,7 @@ func TestYesLeavesUncommittedWorkAsked(t *testing.T) {
 			return uncommittedErr(&v1.Worktree{ProjectId: "r1", Path: "/wt/app-fix", Branch: "cf/fix", Status: &v1.GitStatus{Dirty: true, Modified: 2}})
 		},
 	}
-	reg := command.NewRegistry()
+	reg := newRegistry()
 	if err := command.RegisterProject(reg, p, nil); err != nil {
 		t.Fatal(err)
 	}
@@ -250,7 +250,7 @@ func TestYesThroughANotificationsButton(t *testing.T) {
 // Trust in a page is the user's alone: no yes makes it a page's or a plugin's to give.
 func TestYesDoesNotTrustAPage(t *testing.T) {
 	f := newFixture(t)
-	args := map[string]string{"path": "/w/page.html", "revision": "r1", "action": "trust"}
+	args := map[string]string{"path": "/w/page.html", "etag": "r1", "action": "trust"}
 	for name, ctx := range map[string]command.Context{"page": fromPage, "plugin": fromPlugin, "thread CLI": {CallerThreadID: "s-1", ActiveThreadID: "s-1", Origin: command.OriginCLI}} {
 		_, err := f.reg.Invoke(context.Background(), ctx, "page.trust.set", args, command.Yes(name))
 		if connect.CodeOf(err) != connect.CodePermissionDenied {

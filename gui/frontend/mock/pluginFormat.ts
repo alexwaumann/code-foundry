@@ -6,7 +6,8 @@
  */
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import { HOME } from "./filesystem";
-import { timestampDate, type Timestamp, type TimestampSchema } from "@bufbuild/protobuf/wkt";
+import { timestampDate, timestampFromDate, type Timestamp, type TimestampSchema } from "@bufbuild/protobuf/wkt";
+import type { PluginDetails, PluginLog, PluginWake } from "../src/pagelib/operations";
 import { ThreadKind, ThreadState, ThreadStatus, type ThreadSchema } from "../src/gen/codefoundry/v1/thread_lifecycle_pb";
 import { TerminalState, type TerminalSchema } from "../src/gen/codefoundry/v1/terminal_pb";
 import {
@@ -18,14 +19,12 @@ import {
   type GetSurfaceResponseSchema,
   type InstallPluginResponseSchema,
   type PluginEnvironmentSchema,
-  type PluginLogsResponseSchema,
   type PluginSchema,
   type PluginUpdateSchema,
   type SurfaceStateSchema,
 } from "../src/gen/codefoundry/v1/plugin_pb";
 
 type PluginInit = MessageInitShape<typeof PluginSchema>;
-type LogsInit = MessageInitShape<typeof PluginLogsResponseSchema>;
 type EnvInit = MessageInitShape<typeof PluginEnvironmentSchema>;
 type SurfaceInit = MessageInitShape<typeof GetSurfaceResponseSchema>;
 type StateInit = MessageInitShape<typeof SurfaceStateSchema>;
@@ -154,12 +153,13 @@ export function formatPluginLogLine(l: { time?: Timestamp | undefined; source?: 
   return `${t} ${tag.padEnd(10)} ${l.text ?? ""}`;
 }
 
-/** formatPluginLog: plugin.logs' text. */
-export function formatPluginLog(res: LogsInit): string {
-  let out = "";
-  for (const l of res.lines ?? []) out += `${formatPluginLogLine(l as Parameters<typeof formatPluginLogLine>[0])}\n`;
-  if ((res.lines ?? []).length === 0) out += "(nothing logged yet)\n";
-  return `${out}log file: ${res.path ?? ""}`;
+/** formatPluginLog: plugin.logs' text, with where the lines before and after them are. */
+export function formatPluginLog(log: PluginLog): string {
+  let out = log.before ? `(earlier lines: --before ${log.before})\n` : "";
+  for (const l of log.items) out += `${formatPluginLogLine({ time: l.at ? timestampFromDate(new Date(l.at)) : undefined, source: l.source, level: l.level, text: l.text })}\n`;
+  if (log.items.length === 0) out += "(nothing logged yet)\n";
+  if (log.after) out += `(later lines: --after ${log.after})\n`;
+  return `${out}log file: ${log.path}`;
 }
 
 /** pluginEnvApplies. */
@@ -185,50 +185,12 @@ export function formatPluginEnvs(name: string, envs: EnvInit[]): string {
   return [...blocks, PLUGIN_ENV_APPLIES].join("\n\n");
 }
 
-/** WakeSourceJSON: one wake source in plugin.wakes --json. */
-export interface WakeSourceJson {
-  plugin: string;
-  displayName: string;
-  enabled: boolean;
-  state: string;
-  target: string;
-  name: string;
-  title: string;
-  description?: string;
-  scope: string;
-  args: { name: string; type: string; description?: string; required?: boolean; enum?: string[]; default?: string; context?: string }[];
-  subscribe: string;
-}
+/** WakeSource: one wake source in plugin.wakes --json, the plugin's event as plugin.list has it with the plugin it is of. */
+export type WakeSourceJson = PluginWake & { plugin: string; displayName: string; enabled: boolean; state: string; target: string };
 
-/** wakeSourceJSON. */
-export function wakeSourceJson(p: PluginInit): WakeSourceJson[] {
-  return (p.wakes ?? []).map((w) => {
-    const s: WakeSourceJson = {
-      plugin: p.name ?? "",
-      displayName: p.displayName ?? "",
-      enabled: p.enabled ?? false,
-      state: pluginStateWord(p.state),
-      target: `${p.name ?? ""}/${w.name ?? ""}`,
-      name: w.name ?? "",
-      title: w.title ?? "",
-      ...(w.description ? { description: w.description } : {}),
-      scope: w.scope ?? "",
-      args: [],
-      subscribe: w.subscribeLine ?? "",
-    };
-    for (const a of w.args ?? []) {
-      s.args.push({
-        name: a.name ?? "",
-        type: a.type ?? "",
-        ...(a.description ? { description: a.description } : {}),
-        ...(a.required ? { required: true } : {}),
-        ...((a.enumValues ?? []).length > 0 ? { enum: [...(a.enumValues ?? [])] } : {}),
-        ...(a.defaultValue ? { default: a.defaultValue } : {}),
-        ...(a.context ? { context: a.context } : {}),
-      });
-    }
-    return s;
-  });
+/** plugin.wakes' JSON from plugin.list's plugins. */
+export function wakeSourceJson(p: PluginDetails): WakeSourceJson[] {
+  return p.wakes.map((w) => ({ plugin: p.name, displayName: p.displayName, enabled: p.enabled, state: p.state, target: `${p.name}/${w.name}`, ...w }));
 }
 
 const WAKE_CONTEXT_WORDS: Record<string, string> = { thread: "this thread's id", pr: "this thread's pull request", project: "this thread's project" };
@@ -245,17 +207,17 @@ export function formatWakeSources(sources: WakeSourceJson[]): string {
     for (const a of s.args) {
       const notes: string[] = [];
       let typ = a.type;
-      if ((a.enum ?? []).length > 0) typ += ` ${(a.enum ?? []).join("|")}`;
+      if (a.enumValues.length > 0) typ += ` ${a.enumValues.join("|")}`;
       notes.push(typ);
       if (a.required) notes.push("required");
       const ctx = a.context ? WAKE_CONTEXT_WORDS[a.context] : undefined;
       if (ctx) notes.push(`default ${ctx}`);
-      else if (a.default) notes.push(`default ${a.default}`);
+      else if (a.defaultValue) notes.push(`default ${a.defaultValue}`);
       let line = `  --arg ${a.name}=… (${notes.join(", ")})`;
       if (a.description) line += `: ${a.description}`;
       out += `${line}\n`;
     }
-    out += `  ${s.subscribe}\n`;
+    out += `  ${s.subscribeLine}\n`;
   });
   return out.replace(/\n+$/, "");
 }

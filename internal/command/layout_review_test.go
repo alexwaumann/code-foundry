@@ -30,8 +30,8 @@ func TestThreadOpenArchivedOpensInTheCurrentSpace(t *testing.T) {
 	}
 	f.must(t, fromApp, "space.switch", map[string]string{"space": "Two"})
 	res := f.must(t, fromApp, "thread.open", map[string]string{"id": "s-arch00000001"}).JSON.(command.LayoutResult)
-	if st := f.state(); res.Space != "sp-two" || st.CurrentSpace != "sp-two" || st.SpaceOf("s-arch00000001") != "sp-two" {
-		t.Fatalf("archived thread opened in %s, current %s, lives in %s; want all sp-two", res.Space, st.CurrentSpace, st.SpaceOf("s-arch00000001"))
+	if st := f.state(); res.SpaceID != "sp-two" || st.CurrentSpace != "sp-two" || st.SpaceOf("s-arch00000001") != "sp-two" {
+		t.Fatalf("archived thread opened in %s, current %s, lives in %s; want all sp-two", res.SpaceID, st.CurrentSpace, st.SpaceOf("s-arch00000001"))
 	}
 	f.must(t, fromApp, "thread.open", map[string]string{"id": "s-live00000002"})
 	if st := f.state(); st.SpaceOf("s-live00000002") != "sp-main" || st.CurrentSpace != "sp-main" {
@@ -91,7 +91,7 @@ func TestThreadOpenAtADropPlace(t *testing.T) {
 			if got := f.store.Snapshot().Rev; got != rev+1 {
 				t.Errorf("%d commits; want one", got-rev)
 			}
-			tab := res.JSON.(command.LayoutResult).Tab
+			tab := res.JSON.(command.LayoutResult).TabID
 			if f.focus() != "sp-main/"+paneOfTab(f.state(), tab)+"/"+tab {
 				t.Errorf("focus %s; want the new tab %s", f.focus(), tab)
 			}
@@ -107,8 +107,8 @@ func TestDraftsAreTheUsers(t *testing.T) {
 		t.Run(verb, func(t *testing.T) {
 			f := newLayoutFixture(t)
 			draft := func() string {
-				tab := f.must(t, fromApp, "composer.new", nil).JSON.(command.LayoutResult).Tab
-				return f.must(t, fromApp, "composer.draft.start", map[string]string{"tab": tab, "label": "Fix the login"}).JSON.(command.LayoutResult).Draft
+				tab := f.must(t, fromApp, "composer.new", nil).JSON.(command.LayoutResult).TabID
+				return f.must(t, fromApp, "composer.draft.start", map[string]string{"tab": tab, "label": "Fix the login"}).JSON.(command.LayoutResult).DraftID
 			}
 			drafts := func() int { return len(f.state().Space("sp-main").Drafts) }
 			d := draft()
@@ -150,7 +150,7 @@ func TestTerminalResetShowsItsCommandLine(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			term := &commandtest.Terminal{Terminals: []*v1.Terminal{{Id: "t-old", Argv: tt.argv, Cwd: "/w",
 				State: v1.TerminalState_TERMINAL_STATE_RUNNING, Labels: termlabel.Free()}}}
-			reg := command.NewRegistry()
+			reg := newRegistry()
 			if err := command.RegisterTerminal(reg, command.TerminalDeps{Terminal: term, Project: &commandtest.Project{}, Thread: &commandtest.Thread{}}); err != nil {
 				t.Fatal(err)
 			}

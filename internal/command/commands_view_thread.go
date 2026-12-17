@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"reflect"
 
 	"connectrpc.com/connect"
 
@@ -55,8 +56,8 @@ var inWorktree = placed(func(t *v1.Thread) bool { return t.GetProjectId() != "" 
 type PanelResult struct {
 	// Windows is the number of app windows connected (0: the layout keeps the tab for the
 	// next window that opens).
-	Windows int    `json:"windows"`
-	Thread  string `json:"thread"`
+	Windows int    `json:"windows" doc:"The app windows that are open. With none, the layout keeps the tab for the next one."`
+	Thread  string `json:"threadId,omitempty" doc:"The thread that the tab is for."`
 	// Tab, Pane and Space are where the layout has the verb's tab (commands_view_open.go):
 	// Rule says how placement chose the pane, Existing that a tab of the same identity was
 	// open and is used, TabFocused that it took the user's focus. TabThread is the thread the
@@ -69,18 +70,21 @@ type PanelResult struct {
 	// there, OtherSpace when that space is not the one the user is in. JoinsSet: no window has
 	// loaded the layout yet, and the first load takes the tab into the thread's remembered set
 	// (it shows when the thread is opened).
-	Tab           string `json:"tab,omitempty"`
-	Pane          string `json:"pane,omitempty"`
-	Space         string `json:"space,omitempty"`
-	Rule          string `json:"rule,omitempty"`
-	Existing      bool   `json:"existing,omitempty"`
-	TabThread     string `json:"tab_thread,omitempty"`
-	ThreadNotOpen bool   `json:"thread_not_open,omitempty"`
-	Behind        bool   `json:"behind,omitempty"`
-	OtherSpace    bool   `json:"other_space,omitempty"`
-	JoinsSet      bool   `json:"joins_set,omitempty"`
-	TabFocused    bool   `json:"tab_focused,omitempty"`
+	Tab           string `json:"tabId,omitempty"`
+	Pane          string `json:"paneId,omitempty" doc:"Left out while the tab waits for its thread's tab to open."`
+	Space         string `json:"spaceId,omitempty"`
+	rule          string
+	Existing      bool   `json:"existing,omitempty" doc:"A tab that showed the same was open already, and was used."`
+	TabThread     string `json:"tabThreadId,omitempty" doc:"The thread that the tab belongs to: another one when an open tab of another thread was used."`
+	ThreadNotOpen bool   `json:"threadNotOpen,omitempty" doc:"The thread's own tab is open nowhere, so the tab opened in the focused pane of its space, or with the open tabs of its kind."`
+	Behind        bool   `json:"behind,omitempty" doc:"It waits behind the tab that its pane shows."`
+	OtherSpace    bool   `json:"otherSpace,omitempty" doc:"It is in another space than the one the user is in."`
+	JoinsSet      bool   `json:"joinsSet,omitempty" doc:"No app window has loaded the layout yet: it shows beside the thread once the thread is opened."`
+	TabFocused    bool   `json:"tabFocused,omitempty" doc:"It took the user's focus."`
 }
+
+// panelJSON is the --json of the verbs that open an item's tab.
+var panelJSON = reflect.TypeFor[PanelResult]()
 
 // showViewIntent is a ShowView of name with params.
 func showViewIntent(name string, params map[string]string) *v1.UiIntent {

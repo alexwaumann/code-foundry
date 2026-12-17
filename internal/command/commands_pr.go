@@ -3,12 +3,14 @@ package command
 import (
 	"context"
 	"fmt"
+	"reflect"
 	"strings"
 
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // GhBackend is the slice of GhService the pull request detail panel's commands need
@@ -64,6 +66,7 @@ func RegisterPullRequest(r *Registry, b GhBackend, link PullRequestLinkBackend) 
 			Title:        "Revert Pull Request",
 			Description:  "Open a pull request that reverses a merged one (GitHub's Revert button). It is linked to the thread that ran it, as thread.pr.link.",
 			Category:     "Pull Request",
+			JSON:         reflect.TypeFor[*pageapi.RevertOutcome](),
 			Args:         []ArgSpec{slug, number},
 			Confirm:      "Open a pull request that reverts #{number} in {repo}?",
 			ConfirmLabel: "Revert",
@@ -79,7 +82,7 @@ func RegisterPullRequest(r *Registry, b GhBackend, link PullRequestLinkBackend) 
 				}
 				r := Result{
 					Message: fmt.Sprintf("Opened #%d to revert #%d: %s", res.Msg.GetNumber(), a.Int("number"), res.Msg.GetUrl()),
-					JSON:    res.Msg,
+					JSON:    &pageapi.RevertOutcome{Number: res.Msg.GetNumber()},
 				}
 				line, l := linkCallerPR(ctx, link, uctx, res.Msg.GetUrl())
 				return withThreadLink(r, line, l), nil
@@ -91,6 +94,7 @@ func RegisterPullRequest(r *Registry, b GhBackend, link PullRequestLinkBackend) 
 			Title:       "Request Review",
 			Description: "Request a review on a pull request from a user or team, or withdraw the request (--requested=false).",
 			Category:    "Pull Request",
+			JSON:        NoJSON,
 			Args: []ArgSpec{slug, number,
 				{Name: "login", Type: String, Required: true, Positional: true, Description: `User login, or a team as "org/team" (or its slug)`},
 				{Name: "kind", Type: Enum, Enum: []string{"user", "team"}, Default: "user", Description: "Whether login is a user or a team"},
@@ -109,7 +113,7 @@ func RegisterPullRequest(r *Registry, b GhBackend, link PullRequestLinkBackend) 
 					kind = v1.ReviewerKind_REVIEWER_KIND_TEAM
 				}
 				n, requested := a.Int("number"), a.Bool("requested")
-				res, err := b.SetReviewRequest(ctx, connect.NewRequest(&v1.SetReviewRequestRequest{
+				_, err := b.SetReviewRequest(ctx, connect.NewRequest(&v1.SetReviewRequestRequest{
 					RepoSlug: a.String("repo"), Number: int32(n), Login: login, Kind: kind, Requested: requested,
 				}))
 				if err != nil {
@@ -119,7 +123,7 @@ func RegisterPullRequest(r *Registry, b GhBackend, link PullRequestLinkBackend) 
 				if !requested {
 					msg = fmt.Sprintf("Withdrew the review request for %s on #%d", login, n)
 				}
-				return Result{Message: msg, JSON: res.Msg}, nil
+				return Result{Message: msg}, nil
 			},
 		},
 		Command{
@@ -128,6 +132,7 @@ func RegisterPullRequest(r *Registry, b GhBackend, link PullRequestLinkBackend) 
 			Title:       "Refresh Pull Request",
 			Description: "Fetch a pull request's detail from GitHub now instead of from the daemon's cache.",
 			Category:    "Pull Request",
+			JSON:        NoJSON,
 			Args:        []ArgSpec{slug, number},
 			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
 				if err := checkPullRequestArgs(a); err != nil {
@@ -146,7 +151,7 @@ func RegisterPullRequest(r *Registry, b GhBackend, link PullRequestLinkBackend) 
 					return Result{}, connect.NewError(connect.CodeUnavailable,
 						fmt.Errorf("refresh #%d failed, the cached copy is unchanged: %s", n, e))
 				}
-				return Result{Message: fmt.Sprintf("Refreshed #%d: %s", n, d.GetPullRequest().GetTitle()), JSON: d}, nil
+				return Result{Message: fmt.Sprintf("Refreshed #%d: %s", n, d.GetPullRequest().GetTitle())}, nil
 			},
 		},
 	)

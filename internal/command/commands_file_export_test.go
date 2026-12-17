@@ -64,7 +64,7 @@ func newExportHome(t *testing.T, noProject bool) exportHome {
 	}
 	grants := preview.NewGrants(preview.NewFloor(root, paths.New(filepath.Join(root, ".code-foundry"))))
 	fs := api.NewFilesystem(root, projecttest.New(nil), grants)
-	h.reg = command.NewRegistry()
+	h.reg = newRegistry()
 	err = command.RegisterFileExport(h.reg, command.FileExportDeps{
 		Thread: &commandtest.Thread{Current: &v1.Thread{Id: "s-1", WorktreePath: cwd}},
 		Files:  fs,
@@ -333,7 +333,7 @@ func TestFileExportNewFile(t *testing.T) {
 
 // A thread whose checkout is not made yet has nowhere to save.
 func TestFileExportNoCheckoutYet(t *testing.T) {
-	reg := command.NewRegistry()
+	reg := newRegistry()
 	if err := command.RegisterFileExport(reg, command.FileExportDeps{
 		Thread: &commandtest.Thread{Current: &v1.Thread{Id: "s-1"}},
 	}); err != nil {

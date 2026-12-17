@@ -3,6 +3,7 @@ package command
 import (
 	"context"
 	"fmt"
+	"reflect"
 	"strings"
 
 	"connectrpc.com/connect"
@@ -29,20 +30,25 @@ type PresenceDeps struct {
 
 // PresenceResult is ui.presence's JSON result.
 type PresenceResult struct {
-	// State is presence.State.String(): "none" (no window), "background" (every window
+	// State is how present the app is: "none" (no window), "background" (every window
 	// hidden: minimized, on another desktop or fully covered by other windows),
-	// "foreground" (a window is at least partly visible but none has focus: another app
-	// is in front), "foreground+attended" (a visible window has focus).
-	State string `json:"state"`
+	// "foreground" (a window is at least partly visible).
+	State PresenceState `json:"state"`
 	// Attended: a visible window has focus; the user is looking at the app.
 	Attended bool `json:"attended"`
 	// Windows is the number of GUI windows connected.
 	Windows int `json:"windows"`
-	// Thread is the thread Viewed is about; omitted with none.
-	Thread string `json:"thread,omitempty"`
-	// Viewed: a window has Thread open now, attended or not, on screen or not (see State).
+	// ThreadID is the thread Viewed is about; left out with none.
+	ThreadID string `json:"threadId,omitempty"`
+	// Viewed: a window has the thread open now, attended or not, on screen or not (see State).
 	Viewed bool `json:"viewed"`
 }
+
+// PresenceState is how present the app is.
+type PresenceState string
+
+// Values are a PresenceState's words, least present first.
+func (PresenceState) Values() []string { return []string{"none", "background", "foreground"} }
 
 // presenceWords say what each presence kind means, for the text output.
 var presenceWords = map[presence.Kind]string{
@@ -65,6 +71,7 @@ func RegisterPresence(r *Registry, d PresenceDeps) error {
 			"how many windows are open, and whether one shows a thread (viewed; default: the thread this runs in).",
 		Category:     "View",
 		NoKeybinding: true,
+		JSON:         reflect.TypeFor[PresenceResult](),
 		Args: []ArgSpec{
 			{Name: "thread", Type: String, Context: ContextThread, ID: ThreadID, Description: "Thread to report viewed for (default: the thread this runs in, $CODE_FOUNDRY_THREAD)" + IDHelp},
 		},
@@ -78,12 +85,12 @@ func RegisterPresence(r *Registry, d PresenceDeps) error {
 			if d.Presence != nil {
 				st = d.Presence()
 			}
-			res := PresenceResult{State: st.String(), Attended: st.Attended, Thread: a.String("thread")}
+			res := PresenceResult{State: PresenceState(st.Kind.String()), Attended: st.Attended, ThreadID: a.String("thread")}
 			if d.Windows != nil {
 				res.Windows = d.Windows()
 			}
-			if res.Thread != "" && d.Viewed != nil {
-				res.Viewed = d.Viewed(res.Thread)
+			if res.ThreadID != "" && d.Viewed != nil {
+				res.Viewed = d.Viewed(res.ThreadID)
 			}
 			return Result{Message: formatPresence(st, res), JSON: res}, nil
 		},
@@ -104,15 +111,15 @@ func formatPresence(st presence.State, r PresenceResult) string {
 		what = "the user is looking at the app"
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "presence: %s (%s)\nwindows: %d", r.State, what, r.Windows)
+	fmt.Fprintf(&b, "presence: %s (%s)\nwindows: %d", st, what, r.Windows)
 	switch {
-	case r.Thread == "":
+	case r.ThreadID == "":
 	case r.Viewed && st.Kind == presence.Foreground:
-		fmt.Fprintf(&b, "\nthread %s: viewed (a window shows it)", r.Thread)
+		fmt.Fprintf(&b, "\nthread %s: viewed (a window shows it)", r.ThreadID)
 	case r.Viewed:
-		fmt.Fprintf(&b, "\nthread %s: viewed (a window has it open; the window is hidden or covered)", r.Thread)
+		fmt.Fprintf(&b, "\nthread %s: viewed (a window has it open; the window is hidden or covered)", r.ThreadID)
 	default:
-		fmt.Fprintf(&b, "\nthread %s: not viewed (no window shows it)", r.Thread)
+		fmt.Fprintf(&b, "\nthread %s: not viewed (no window shows it)", r.ThreadID)
 	}
 	return b.String()
 }

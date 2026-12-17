@@ -40,9 +40,10 @@ func worktreeProject(ctx context.Context, b ProjectLister, project, path string)
 
 // gitInitCommand is project.git.init: make a project without git a git repository
 // (ProjectService.InitGit). Available only for such a project.
-func gitInitCommand(b ProjectBackend, projectArg ArgSpec, notGit NotGitFunc) Command {
+func gitInitCommand(r *Registry, b ProjectBackend, projectArg ArgSpec, notGit NotGitFunc) Command {
 	return Command{
 		Name:  "project.git.init",
+		JSON:  projectJSON,
 		Title: "Initialize Git",
 		Description: "Make a project without git a git repository: git init on the default branch " +
 			"(init.defaultBranch, else main) and an empty initial commit, so worktrees can branch from it.",
@@ -65,7 +66,7 @@ func gitInitCommand(b ProjectBackend, projectArg ArgSpec, notGit NotGitFunc) Com
 			if b := project.GetDefaultBranch(); b != "" {
 				msg += " on " + b
 			}
-			return Result{Message: msg, JSON: project}, nil
+			return projectResult(ctx, r, msg, project.GetId())
 		},
 	}
 }

@@ -34,7 +34,7 @@ func TestThemeAsk(t *testing.T) {
 	if _, err := themes.Save(f); err != nil {
 		t.Fatal(err)
 	}
-	reg := command.NewRegistry()
+	reg := newRegistry()
 	settingsAPI := api.NewSettings(store)
 	thr, emit := &commandtest.Thread{Current: &v1.Thread{Id: "s1", Name: "Tide pool"}}, &commandtest.Emitter{}
 	if err := command.RegisterTheme(reg, command.ThemeDeps{Settings: settingsAPI, Themes: themes}); err != nil {

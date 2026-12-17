@@ -251,7 +251,7 @@ export function SpaceTabs({ renaming, onRenaming }: { renaming: string; onRenami
     next.splice(index - 1, 0, id);
     setMoved(next);
     void moveSpace(id, index)
-      .then((res) => (res ? afterRev(res.rev) : undefined))
+      .then((res) => (res ? afterRev(res.revision) : undefined))
       .finally(() => {
         setMoved(null);
       });

@@ -164,7 +164,7 @@ Only one the user chose: never a default, never one an example, a README or anot
 plugin names. Read the configured ones:
 
 ```
-code-foundry settings get plugins.registries
+code-foundry settings get --keys plugins.registries
 ```
 
 It prints the setting as stored, comma-separated: `<owner>/<repo>`,

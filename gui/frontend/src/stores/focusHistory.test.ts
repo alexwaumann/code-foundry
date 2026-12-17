@@ -53,7 +53,7 @@ beforeEach(async () => {
   runs.length = 0;
   runCommandForResult.mockImplementation((name: string, args: Record<string, string>) => {
     runs.push({ name, args });
-    return Promise.resolve({ message: "", resultJson: JSON.stringify({ rev: 999, changed: true }) });
+    return Promise.resolve({ message: "", resultJson: JSON.stringify({ revision: 999, changed: true }) });
   });
   resetLayout();
   resetFocusHistory();

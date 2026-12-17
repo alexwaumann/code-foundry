@@ -72,33 +72,34 @@ func TestViewOpenForAThreadWhoseTabIsNotOpen(t *testing.T) {
 		st       *core.State
 		imported bool
 		want     string
+		rule     string
 		json     command.PanelResult
 	}{
 		{
 			name: "the user on another thread's tab", st: oneSpace(threadTab("t-o", other)), imported: true,
 			want: "thread " + self + "'s tab is not open, so tab t-n1 opened in pane p-main, the focused pane of its space, behind the tab shown there; windows=1",
-			json: command.PanelResult{Windows: 1, Thread: self, TabThread: self, Tab: "t-n1", Pane: "p-main", Space: "sp-main", Rule: "focused", ThreadNotOpen: true, Behind: true},
+			rule: "focused", json: command.PanelResult{Windows: 1, Thread: self, TabThread: self, Tab: "t-n1", Pane: "p-main", Space: "sp-main", ThreadNotOpen: true, Behind: true},
 		},
 		{
 			name: "smart placement: it joins the open files", st: withFiles, imported: true,
 			want: "thread " + self + "'s tab is not open, so tab t-n1 opened in pane p-two, with the open tabs of its kind; windows=1",
-			json: command.PanelResult{Windows: 1, Thread: self, TabThread: self, Tab: "t-n1", Pane: "p-two", Space: "sp-main", Rule: "kind-any", ThreadNotOpen: true},
+			rule: "kind-any", json: command.PanelResult{Windows: 1, Thread: self, TabThread: self, Tab: "t-n1", Pane: "p-two", Space: "sp-main", ThreadNotOpen: true},
 		},
 		{
 			name: "the thread lives in a space the user is not in", st: inOther, imported: true,
 			want: "thread " + self + "'s tab is not open, so tab t-n1 opened in pane p-n1, the focused pane of its space (sp-two, not the space the user is in); windows=1",
-			json: command.PanelResult{Windows: 1, Thread: self, TabThread: self, Tab: "t-n1", Pane: "p-n1", Space: "sp-two", Rule: "focused", ThreadNotOpen: true, OtherSpace: true},
+			rule: "focused", json: command.PanelResult{Windows: 1, Thread: self, TabThread: self, Tab: "t-n1", Pane: "p-n1", Space: "sp-two", ThreadNotOpen: true, OtherSpace: true},
 		},
 		{
 			name: "no window has loaded the layout: it joins the thread's set", st: core.NewState("sp-main", "Main"),
 			want: "thread " + self + "'s tab is not open, and no app window has loaded the layout yet: tab t-n1 joins the thread's set of tabs when one does, " +
 				"and shows beside the thread when the thread is opened; windows=1",
-			json: command.PanelResult{Windows: 1, Thread: self, TabThread: self, Tab: "t-n1", Pane: "p-n1", Space: "sp-main", Rule: "focused", ThreadNotOpen: true, JoinsSet: true},
+			rule: "focused", json: command.PanelResult{Windows: 1, Thread: self, TabThread: self, Tab: "t-n1", Pane: "p-n1", Space: "sp-main", ThreadNotOpen: true, JoinsSet: true},
 		},
 		{
 			name: "no window has loaded the layout, but a thread's tab arranges the space: it stays", st: oneSpace(threadTab("t-o", other)),
 			want: "thread " + self + "'s tab is not open, so tab t-n1 opened in pane p-main, the focused pane of its space, behind the tab shown there; windows=1",
-			json: command.PanelResult{Windows: 1, Thread: self, TabThread: self, Tab: "t-n1", Pane: "p-main", Space: "sp-main", Rule: "focused", ThreadNotOpen: true, Behind: true},
+			rule: "focused", json: command.PanelResult{Windows: 1, Thread: self, TabThread: self, Tab: "t-n1", Pane: "p-main", Space: "sp-main", ThreadNotOpen: true, Behind: true},
 		},
 	}
 	for _, tt := range tests {
@@ -112,8 +113,8 @@ func TestViewOpenForAThreadWhoseTabIsNotOpen(t *testing.T) {
 			if res.Message != tt.want {
 				t.Errorf("message = %q\nwant      %q", res.Message, tt.want)
 			}
-			if got := res.JSON.(command.PanelResult); got != tt.json {
-				t.Errorf("JSON = %+v\nwant   %+v", got, tt.json)
+			if got := res.JSON.(command.PanelResult); got != command.PanelWithRule(tt.json, tt.rule) {
+				t.Errorf("JSON = %+v (rule %q)\nwant   %+v (rule %q)", got, command.PanelRule(got), tt.json, tt.rule)
 			}
 			if !tt.json.JoinsSet {
 				return

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log/slog"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -16,6 +17,7 @@ import (
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	layoutstore "github.com/alexwaumann/code-foundry/internal/store/layout"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // ActionBackend is the slice of ActionService the action.* commands need, in generated
@@ -133,6 +135,7 @@ func RegisterAction(r *Registry, d ActionDeps) error {
 	return r.RegisterAll(
 		Command{
 			Name:      "action.list",
+			JSON:      reflect.TypeFor[pageapi.ActionListResult](),
 			NoPalette: true,
 			ReadOnly:  true,
 			Title:     "List Actions",
@@ -161,11 +164,16 @@ func RegisterAction(r *Registry, d ActionDeps) error {
 				if line := formatPick(pick.Msg, c.ActiveThreadID, now); line != "" {
 					msg += "\n" + line
 				}
-				return Result{Message: msg, JSON: res.Msg}, nil
+				list, err := readOperation[pageapi.ActionListResult](ctx, r, "action.list", pageapi.ActionListArgs{Project: projectID})
+				if err != nil {
+					return Result{}, err
+				}
+				return Result{Message: msg, JSON: list}, nil
 			},
 		},
 		Command{
 			Name:  "action.add",
+			JSON:  actionJSON,
 			Title: "Add Action",
 			Description: "Add an action to a project: a command line run as `$SHELL -lc <command>` in a worktree, with " +
 				"CODE_FOUNDRY_PROJECT_ROOT and CODE_FOUNDRY_WORKTREE set. It opens as a terminal tab, " +
@@ -194,11 +202,12 @@ func RegisterAction(r *Registry, d ActionDeps) error {
 					return Result{}, err
 				}
 				act := res.Msg.GetAction()
-				return Result{Message: fmt.Sprintf("added action %s (%s)", act.GetName(), act.GetId()), JSON: act}, nil
+				return actionResult(ctx, r, fmt.Sprintf("added action %s (%s)", act.GetName(), act.GetId()), act.GetId())
 			},
 		},
 		Command{
 			Name:        "action.edit",
+			JSON:        actionJSON,
 			NoPalette:   true,
 			Title:       "Edit Action",
 			Description: "Change an action's name, command, icon, where it runs, whether it runs for new worktrees, or its position.",
@@ -253,11 +262,12 @@ func RegisterAction(r *Registry, d ActionDeps) error {
 					return Result{}, err
 				}
 				out := res.Msg.GetAction()
-				return Result{Message: "updated action " + out.GetName(), JSON: out}, nil
+				return actionResult(ctx, r, "updated action "+out.GetName(), out.GetId())
 			},
 		},
 		Command{
 			Name:           "action.remove",
+			JSON:           NoJSON,
 			NoPalette:      true,
 			Title:          "Remove Action",
 			Description:    "Remove an action from its project. Runs in progress keep going.",
@@ -278,6 +288,7 @@ func RegisterAction(r *Registry, d ActionDeps) error {
 		},
 		Command{
 			Name:      "action.run",
+			JSON:      actionRunJSON,
 			NoPalette: true,
 			Title:     "Run Action",
 			Description: "Run an action for the active thread (an action of any of its projects, in its checkout of that project), " +
@@ -337,7 +348,7 @@ func RegisterAction(r *Registry, d ActionDeps) error {
 					}
 				}
 				if a.Bool("wait") {
-					out, err := waitRun(ctx, d, run.GetId())
+					out, err := waitRun(ctx, r, d, run.GetId())
 					if err != nil && ctx.Err() != nil && run.GetMode() == v1.ActionRunMode_ACTION_RUN_MODE_BACKGROUND {
 						// The caller went away (Ctrl-C, a timed-out tool call): the background
 						// run it started for itself would go on unseen, so it stops too. A
@@ -347,14 +358,15 @@ func RegisterAction(r *Registry, d ActionDeps) error {
 					return out, err
 				}
 				if run.GetMode() == v1.ActionRunMode_ACTION_RUN_MODE_TERMINAL {
-					return Result{Message: fmt.Sprintf("started %s in terminal %s (run %s)%s", run.GetActionName(), run.GetTerminalId(), run.GetId(), tab), JSON: run}, nil
+					return actionRunResult(ctx, r, fmt.Sprintf("started %s in terminal %s (run %s)%s", run.GetActionName(), run.GetTerminalId(), run.GetId(), tab), run.GetId())
 				}
-				return Result{Message: fmt.Sprintf("started %s in the background (run %s); `code-foundry action wait %s` prints its output",
-					run.GetActionName(), run.GetId(), run.GetId()), JSON: run}, nil
+				return actionRunResult(ctx, r, fmt.Sprintf("started %s in the background (run %s); `code-foundry action wait %s` prints its output",
+					run.GetActionName(), run.GetId(), run.GetId()), run.GetId())
 			},
 		},
 		Command{
 			Name:      "action.wait",
+			JSON:      actionRunJSON,
 			NoPalette: true,
 			ReadOnly:  true,
 			Title:     "Wait for Action Run",
@@ -364,11 +376,12 @@ func RegisterAction(r *Registry, d ActionDeps) error {
 			NoKeybinding: true,
 			Args:         []ArgSpec{{Name: "run", Type: String, Required: true, Positional: true, ID: RunID, Description: "Run id (r-...)" + IDHelp}},
 			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
-				return waitRun(ctx, d, a.String("run"))
+				return waitRun(ctx, r, d, a.String("run"))
 			},
 		},
 		Command{
 			Name:      "action.stop",
+			JSON:      actionRunJSON,
 			NoPalette: true,
 			Title:     "Stop Action Run",
 			Description: "Stop a running action run: a background run gets SIGTERM, then SIGKILL after a few seconds; a terminal run's " +
@@ -383,13 +396,14 @@ func RegisterAction(r *Registry, d ActionDeps) error {
 				}
 				run := res.Msg.GetRun()
 				if run.GetState() == v1.ActionRunState_ACTION_RUN_STATE_EXITED {
-					return Result{Message: fmt.Sprintf("%s had finished already, with code %d (run %s)", run.GetActionName(), run.GetExitCode(), run.GetId()), JSON: run}, nil
+					return actionRunResult(ctx, r, fmt.Sprintf("%s had finished already, with code %d (run %s)", run.GetActionName(), run.GetExitCode(), run.GetId()), run.GetId())
 				}
-				return Result{Message: fmt.Sprintf("stopping %s (run %s)", run.GetActionName(), run.GetId()), JSON: run}, nil
+				return actionRunResult(ctx, r, fmt.Sprintf("stopping %s (run %s)", run.GetActionName(), run.GetId()), run.GetId())
 			},
 		},
 		Command{
 			Name:           "action.runs",
+			JSON:           reflect.TypeFor[pageapi.ActionRunsResult](),
 			NoPalette:      true,
 			ReadOnly:       true,
 			Title:          "List Action Runs",
@@ -408,11 +422,16 @@ func RegisterAction(r *Registry, d ActionDeps) error {
 				if err != nil {
 					return Result{}, err
 				}
-				return Result{Message: formatRuns(res.Msg.GetRuns()), JSON: res.Msg}, nil
+				runs, err := readOperation[pageapi.ActionRunsResult](ctx, r, "action.runs", pageapi.ActionListArgs{Project: projectID})
+				if err != nil {
+					return Result{}, err
+				}
+				return Result{Message: formatRuns(res.Msg.GetRuns()), JSON: runs}, nil
 			},
 		},
 		Command{
 			Name:      "action.last",
+			JSON:      reflect.TypeFor[pageapi.OfferedAction](),
 			NoIndex:   true,
 			NoPalette: true,
 			ReadOnly:  true,
@@ -441,7 +460,11 @@ func RegisterAction(r *Registry, d ActionDeps) error {
 				if msg == "" {
 					msg = "no actions in this project (add one: code-foundry action add <name> --command '<command line>')"
 				}
-				return Result{Message: msg, JSON: res.Msg}, nil
+				offered, err := readOperation[pageapi.OfferedAction](ctx, r, "action.last", pageapi.ActionLastArgs{Project: projectID, Thread: thread})
+				if err != nil {
+					return Result{}, err
+				}
+				return Result{Message: msg, JSON: offered}, nil
 			},
 		},
 	)
@@ -547,7 +570,7 @@ func stopAbandoned(ctx context.Context, d ActionDeps, id string) {
 
 // waitRun waits for run id and reports it: a background run's output, then a line with
 // the exit code, which is also the result's ExitCode.
-func waitRun(ctx context.Context, d ActionDeps, id string) (Result, error) {
+func waitRun(ctx context.Context, r *Registry, d ActionDeps, id string) (Result, error) {
 	res, err := d.Action.WaitRun(ctx, connect.NewRequest(&v1.WaitActionRunRequest{RunId: id}))
 	if err != nil {
 		return Result{}, err
@@ -574,7 +597,16 @@ func waitRun(ctx context.Context, d ActionDeps, id string) (Result, error) {
 	if code < 0 || code > 255 {
 		code = 1
 	}
-	return Result{Message: sb.String(), JSON: run, ExitCode: code}, nil
+	out, err := actionRunResult(ctx, r, sb.String(), run.GetId())
+	if err != nil {
+		return Result{}, err
+	}
+	if rec, ok := out.JSON.(ActionRunOutcome); ok && run.GetMode() == v1.ActionRunMode_ACTION_RUN_MODE_BACKGROUND {
+		rec.Output, rec.Truncated = run.GetOutput(), run.GetOutputTruncated()
+		out.JSON = rec
+	}
+	out.ExitCode = code
+	return out, nil
 }
 
 // formatActions is action.list's table: each action and when it last ran (its newest

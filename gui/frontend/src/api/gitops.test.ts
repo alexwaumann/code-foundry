@@ -18,7 +18,7 @@ const op = create(GitOpSchema, {
 
 describe("gitops mapping", () => {
   it("recognizes a command result that is a GitOp", () => {
-    expect(isGitOpResult(toJsonString(GitOpSchema, op))).toBe(true);
+    expect(isGitOpResult(JSON.stringify({ id: "op-3", kind: "pr-create", title: "Create PR for feat", summary: "created pull request #4", output: "" }))).toBe(true);
     expect(isGitOpResult("")).toBe(false);
     expect(isGitOpResult('{"delivered":2}')).toBe(false);
     expect(isGitOpResult(toJsonString(ThreadSchema, create(ThreadSchema, { id: "s-1", name: "x" })))).toBe(false);

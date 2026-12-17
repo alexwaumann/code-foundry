@@ -15,15 +15,15 @@ import (
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/bus"
-	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/db"
 	"github.com/alexwaumann/code-foundry/internal/db/dbtest"
 	"github.com/alexwaumann/code-foundry/internal/store/project"
 )
 
 // What project.GitStatusReader adds to a Worktree (where its counts came from, that its
-// upstream is gone) reaches none of the project payloads: ProjectService, the project.list
-// command, and the event feed plugins and the GUI read. Checked on a real store, so the
+// upstream is gone) reaches none of the project payloads: ProjectService and the event feed
+// plugins and the GUI read. The project.list command prints the page read, which declares its
+// fields. Checked on a real store, so the
 // fields are filled, against the field names each record had before them.
 func TestGitStatusFieldsStayInternal(t *testing.T) {
 	if _, err := exec.LookPath("git"); err != nil {
@@ -144,19 +144,5 @@ func TestGitStatusFieldsStayInternal(t *testing.T) {
 			t.Errorf("checkout %d is at %s, ListProjects says %s", i, got, w.GetPath())
 		}
 	}
-
-	reg := command.NewRegistry()
-	if err := command.RegisterProject(reg, h, nil); err != nil {
-		t.Fatal(err)
-	}
-	res, err := reg.Invoke(ctx, command.Context{}, "project.list", nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	text, err := res.EncodeJSON()
-	if err != nil {
-		t.Fatal(err)
-	}
-	check("project.list", []byte(text))
 
 }

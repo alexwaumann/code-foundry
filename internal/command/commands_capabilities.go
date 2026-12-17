@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"reflect"
 	"slices"
 	"strings"
 
@@ -16,6 +17,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/memory"
 	"github.com/alexwaumann/code-foundry/internal/store/skill"
 	"github.com/alexwaumann/code-foundry/internal/version"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // SettingsSchemaReader is SettingsService.GetSchema: daemon.capabilities counts the
@@ -81,9 +83,8 @@ type capDetail struct {
 	Count *int
 	// Summary replaces the group's about in the index when set.
 	Summary string
-	// Text is --group's text; JSON its --json.
+	// Text is --group's text.
 	Text string
-	JSON any
 }
 
 func count(n int) *int { return &n }
@@ -111,7 +112,7 @@ func CapabilityGroups() []string {
 	return out
 }
 
-// CapabilitiesIndex is daemon.capabilities' JSON without --group.
+// CapabilitiesIndex is daemon.capabilities' index: a line for each group.
 type CapabilitiesIndex struct {
 	Version string          `json:"version"`
 	Groups  []CapabilityRow `json:"groups"`
@@ -130,6 +131,9 @@ type CapabilityRow struct {
 // of groups and one group in detail, read from r and the stores at the call so it is
 // never stale (docs/notes/control-4-capabilities.md).
 func RegisterCapabilities(r *Registry, d CapabilitiesDeps) error {
+	r.mu.Lock()
+	r.capDeps = &d
+	r.mu.Unlock()
 	return r.Register(Command{
 		Name:      "daemon.capabilities",
 		NoPalette: true,
@@ -139,35 +143,59 @@ func RegisterCapabilities(r *Registry, d CapabilitiesDeps) error {
 			"skills, plugins, settings, memory, presence); --group <name> shows one group in detail.",
 		Category:     "Daemon",
 		NoKeybinding: true,
+		JSON:         reflect.TypeFor[pageapi.Capabilities](),
 		Args: []ArgSpec{
-			{Name: "group", Type: Enum, Enum: CapabilityGroups(), Description: "Show this group in detail"},
+			{Name: "group", Type: Enum, Enum: CapabilityGroups(), CLIOnly: true, Description: "Show this group in detail (the text; --json is the same whatever the group)"},
 		},
 		Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
-			env := capEnv{r: r, d: d, uctx: uctx}
-			if name := a.String("group"); name != "" {
-				g := capGroups[slices.IndexFunc(capGroups, func(g capGroup) bool { return g.name == name })]
-				det, err := g.load(ctx, env)
-				if err != nil {
-					return Result{}, fmt.Errorf("capabilities %s: %w", name, err)
-				}
-				return Result{Message: det.Text, JSON: det.JSON}, nil
+			msg, err := capText(ctx, capEnv{r: r, d: d, uctx: uctx}, a.String("group"))
+			if err != nil {
+				return Result{}, err
 			}
-			return capIndex(ctx, env), nil
+			caps, err := readOperation[pageapi.Capabilities](ctx, r, "daemon.capabilities", nil)
+			if err != nil {
+				return Result{}, err
+			}
+			return Result{Message: msg, JSON: caps}, nil
 		},
 	})
 }
 
+// capText is daemon.capabilities' text: group in detail, or the index for none.
+func capText(ctx context.Context, env capEnv, group string) (string, error) {
+	if group == "" {
+		return capIndexText(capIndex(ctx, env), env.d.Version), nil
+	}
+	i := slices.IndexFunc(capGroups, func(g capGroup) bool { return g.name == group })
+	if i < 0 {
+		return "", fmt.Errorf("capabilities: no group %q", group)
+	}
+	det, err := capGroups[i].load(ctx, env)
+	if err != nil {
+		return "", fmt.Errorf("capabilities %s: %w", group, err)
+	}
+	return det.Text, nil
+}
+
+// Capabilities is daemon.capabilities' text without its --json: its index of groups (each
+// group's line) and group's text, or the index's for "". ok is false when daemon.capabilities is
+// not registered. cmd/mockgen reads it on a registry with no data.
+func (r *Registry) Capabilities(ctx context.Context, group string) (idx CapabilitiesIndex, text string, ok bool, err error) {
+	r.mu.RLock()
+	d := r.capDeps
+	r.mu.RUnlock()
+	if d == nil {
+		return CapabilitiesIndex{}, "", false, nil
+	}
+	env := capEnv{r: r, d: *d}
+	text, err = capText(ctx, env, group)
+	return capIndex(ctx, env), text, true, err
+}
+
 // capIndex loads every group for its index line. A group that fails says why on its
 // line instead of failing the index.
-func capIndex(ctx context.Context, env capEnv) Result {
-	v := env.d.Version
-	idx := CapabilitiesIndex{Version: v.Version}
-	var b strings.Builder
-	head := "Code Foundry " + v.Version
-	if c := v.ShortCommit(); c != "" {
-		head += " (commit " + c + ")"
-	}
-	fmt.Fprintf(&b, "%s: what this app can do, by group.\n", head)
+func capIndex(ctx context.Context, env capEnv) CapabilitiesIndex {
+	idx := CapabilitiesIndex{Version: env.d.Version.Version}
 	for _, g := range capGroups {
 		row := CapabilityRow{Name: g.name, Description: g.about}
 		det, err := g.load(ctx, env)
@@ -181,21 +209,33 @@ func capIndex(ctx context.Context, env capEnv) Result {
 				row.Description = det.Summary
 			}
 		}
+		idx.Groups = append(idx.Groups, row)
+	}
+	return idx
+}
+
+// capIndexText is daemon.capabilities' text without --group: a line for each group.
+func capIndexText(idx CapabilitiesIndex, v version.Info) string {
+	var b strings.Builder
+	head := "Code Foundry " + v.Version
+	if c := v.ShortCommit(); c != "" {
+		head += " (commit " + c + ")"
+	}
+	fmt.Fprintf(&b, "%s: what this app can do, by group.\n", head)
+	for _, row := range idx.Groups {
 		n := ""
 		if row.Count != nil {
 			n = fmt.Sprint(*row.Count)
 		}
 		fmt.Fprintf(&b, "%-10s %4s  %s\n", row.Name, n, row.Description)
-		idx.Groups = append(idx.Groups, row)
 	}
-	b.WriteString("Details: code-foundry daemon.capabilities --group <name> (--json for either).")
-	return Result{Message: b.String(), JSON: idx}
+	b.WriteString("Details: code-foundry daemon.capabilities --group <name>. --json gives what the page read daemon.capabilities does.")
+	return b.String()
 }
 
 func capBuild(_ context.Context, env capEnv) (capDetail, error) {
 	v := env.d.Version
 	src := v.Source()
-	js := DaemonVersion{Version: v.Version, Commit: v.Commit, GoVersion: v.GoVersion, SourceURL: src.URL, SourceRef: src.Ref}
 	var b strings.Builder
 	fmt.Fprintf(&b, "build: Code Foundry %s\n", v.Version)
 	if v.Commit != "" {
@@ -211,10 +251,10 @@ func capBuild(_ context.Context, env capEnv) (capDetail, error) {
 	}
 	b.WriteString("Read the source at that ref for how something works inside (the code-foundry-help skill's reference/reading-the-source.md).")
 	sum := v.Version + ", source " + src.URL
-	return capDetail{Summary: sum, Text: b.String(), JSON: js}, nil
+	return capDetail{Summary: sum, Text: b.String()}, nil
 }
 
-// CapabilityCommands is --group commands' JSON.
+// CapabilityCommands is what --group commands' text is written from.
 type CapabilityCommands struct {
 	Count      int                  `json:"count"`
 	Categories []CapabilityCategory `json:"categories"`
@@ -257,7 +297,7 @@ func capCommands(_ context.Context, env capEnv) (capDetail, error) {
 		writeWrapped(&b, fmt.Sprintf("%s (%d): ", cat.Name, cat.Count), items, capWidth)
 	}
 	sum := fmt.Sprintf("commands in %d categories: the CLI verbs, which most buttons and menu items run too", len(js.Categories))
-	return capDetail{Count: count(js.Count), Summary: sum, Text: strings.TrimSuffix(b.String(), "\n"), JSON: js}, nil
+	return capDetail{Count: count(js.Count), Summary: sum, Text: strings.TrimSuffix(b.String(), "\n")}, nil
 }
 
 // capWidth is where --group commands wraps.
@@ -310,11 +350,6 @@ func pageCommands(r *Registry) []CapabilityView {
 	return out
 }
 
-// CapabilityViews is --group pages' JSON.
-type CapabilityViews struct {
-	Pages []CapabilityView `json:"pages"`
-}
-
 func capPages(_ context.Context, env capEnv) (capDetail, error) {
 	pages := pageCommands(env.r)
 	var b strings.Builder
@@ -327,7 +362,7 @@ func capPages(_ context.Context, env capEnv) (capDetail, error) {
 	b.WriteString("Pages with no view verb, which the user reaches from the sidebar: Ember (the flame above New thread) " +
 		"and Themes (theme.pick opens it; also Settings, Appearance).\n")
 	b.WriteString("Back and forward through what a window showed: view.back, view.forward.")
-	return capDetail{Count: count(len(pages)), Text: b.String(), JSON: CapabilityViews{Pages: pages}}, nil
+	return capDetail{Count: count(len(pages)), Text: b.String()}, nil
 }
 
 // panelItems is how the item verbs (commands_view_items.go) and replies open one file or
@@ -370,7 +405,7 @@ const presenceRule = "From a thread: when the user asks to see something, open i
 	"(no ui.notify: the turn's end alerts). `code-foundry ui.presence --json` only tells you whether to mention that the window " +
 	"is in the background. Pass --focus only when the user asks to be taken there."
 
-// CapabilityPanel is --group panel's JSON.
+// CapabilityPanel is what --group panel's text is written from.
 type CapabilityPanel struct {
 	Surfaces       []CapabilityView `json:"surfaces"`
 	PluginSurfaces []CapabilityView `json:"plugin_surfaces"`
@@ -442,12 +477,7 @@ func capPanel(ctx context.Context, env capEnv) (capDetail, error) {
 	if len(js.PluginSurfaces) > 0 {
 		sum = fmt.Sprintf("surfaces (%d from plugins) and the verb that opens each as a tab beside a thread", len(js.PluginSurfaces))
 	}
-	return capDetail{Count: count(n), Summary: sum, Text: b.String(), JSON: js}, nil
-}
-
-// CapabilityRendering is --group rendering's JSON.
-type CapabilityRendering struct {
-	Renderings []Rendering `json:"renderings"`
+	return capDetail{Count: count(n), Summary: sum, Text: b.String()}, nil
 }
 
 func capRendering(context.Context, capEnv) (capDetail, error) {
@@ -456,10 +486,10 @@ func capRendering(context.Context, capEnv) (capDetail, error) {
 	for _, r := range Renderings {
 		fmt.Fprintf(&b, "  %-13s %s\n", r.Name, r.What)
 	}
-	return capDetail{Count: count(len(Renderings)), Text: strings.TrimSuffix(b.String(), "\n"), JSON: CapabilityRendering{Renderings: Renderings}}, nil
+	return capDetail{Count: count(len(Renderings)), Text: strings.TrimSuffix(b.String(), "\n")}, nil
 }
 
-// CapabilitySkills is --group skills' JSON.
+// CapabilitySkills is what --group skills' text is written from.
 type CapabilitySkills struct {
 	Shipped   []ShippedSkill        `json:"shipped"`
 	Installed []CapabilityInstalled `json:"installed"`
@@ -522,7 +552,7 @@ func capSkills(_ context.Context, env capEnv) (capDetail, error) {
 	}
 	b.WriteString(skillsNotAll + "\n")
 	sum := fmt.Sprintf("skills every thread gets, %d more installed for Claude Code", len(js.Installed))
-	return capDetail{Count: count(len(js.Shipped)), Summary: sum, Text: strings.TrimSuffix(b.String(), "\n"), JSON: js}, nil
+	return capDetail{Count: count(len(js.Shipped)), Summary: sum, Text: strings.TrimSuffix(b.String(), "\n")}, nil
 }
 
 // skillsNotAll says what --group skills leaves out: it lists what Code Foundry ships and
@@ -555,7 +585,7 @@ func listPlugins(ctx context.Context, l PluginLister) ([]*v1.Plugin, error) {
 	return res.Msg.GetPlugins(), nil
 }
 
-// CapabilityPlugins is --group plugins' JSON.
+// CapabilityPlugins is what --group plugins' text is written from.
 type CapabilityPlugins struct {
 	Plugins []CapabilityPlugin `json:"plugins"`
 }
@@ -605,10 +635,10 @@ func capPlugins(ctx context.Context, env capEnv) (capDetail, error) {
 			fmt.Fprintf(&b, "  surfaces: %s\n", strings.Join(surfs, ", "))
 		}
 	}
-	return capDetail{Count: count(len(plugins)), Text: strings.TrimSuffix(b.String(), "\n"), JSON: js}, nil
+	return capDetail{Count: count(len(plugins)), Text: strings.TrimSuffix(b.String(), "\n")}, nil
 }
 
-// CapabilitySettings is --group settings' JSON.
+// CapabilitySettings is what --group settings' text is written from.
 type CapabilitySettings struct {
 	Count  int                    `json:"count"`
 	Groups []CapabilitySettingSet `json:"groups"`
@@ -642,17 +672,17 @@ func capSettings(ctx context.Context, env capEnv) (capDetail, error) {
 		js.Groups = append(js.Groups, CapabilitySettingSet{ID: g.GetId(), Title: g.GetTitle(), Description: g.GetDescription(), Count: n})
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "settings: %d in %d groups. `code-foundry settings get --json` gives each one's value, title, description, "+
-		"type and default; `settings set <key> <value>` changes one (the code-foundry-help skill's reference/settings.md "+
+	fmt.Fprintf(&b, "settings: %d in %d groups. `code-foundry settings get --json` gives their values and `code-foundry data read "+
+		"settings.schema` each one's title, description, type and default; `settings set <key> <value>` changes one (the code-foundry-help skill's reference/settings.md "+
 		"describes them all).\n", js.Count, len(js.Groups))
 	for _, g := range js.Groups {
 		fmt.Fprintf(&b, "  %-14s %3d  %s\n", g.ID, g.Count, cmp.Or(g.Description, g.Title))
 	}
 	sum := fmt.Sprintf("settings in %d groups; values with code-foundry settings get --json", len(js.Groups))
-	return capDetail{Count: count(js.Count), Summary: sum, Text: strings.TrimSuffix(b.String(), "\n"), JSON: js}, nil
+	return capDetail{Count: count(js.Count), Summary: sum, Text: strings.TrimSuffix(b.String(), "\n")}, nil
 }
 
-// CapabilityMemory is --group memory's JSON.
+// CapabilityMemory is what --group memory's text is written from.
 type CapabilityMemory struct {
 	Count    int             `json:"count"`
 	Commands []CapabilityCmd `json:"commands"`
@@ -678,7 +708,7 @@ func capMemory(_ context.Context, env capEnv) (capDetail, error) {
 	for _, c := range js.Commands {
 		fmt.Fprintf(&b, "  %-14s %s\n", c.Name, c.Title)
 	}
-	return capDetail{Count: count(js.Count), Text: strings.TrimSuffix(b.String(), "\n"), JSON: js}, nil
+	return capDetail{Count: count(js.Count), Text: strings.TrimSuffix(b.String(), "\n")}, nil
 }
 
 func capPresence(_ context.Context, env capEnv) (capDetail, error) {
@@ -687,14 +717,14 @@ func capPresence(_ context.Context, env capEnv) (capDetail, error) {
 	if p.Presence != nil {
 		st = p.Presence()
 	}
-	res := PresenceResult{State: st.String(), Attended: st.Attended, Thread: env.uctx.ActiveThreadID}
+	res := PresenceResult{State: PresenceState(st.Kind.String()), Attended: st.Attended, ThreadID: env.uctx.ActiveThreadID}
 	if p.Windows != nil {
 		res.Windows = p.Windows()
 	}
-	if res.Thread != "" && p.Viewed != nil {
-		res.Viewed = p.Viewed(res.Thread)
+	if res.ThreadID != "" && p.Viewed != nil {
+		res.Viewed = p.Viewed(res.ThreadID)
 	}
 	text := formatPresence(st, res)
 	sum, _, _ := strings.Cut(strings.TrimPrefix(text, "presence: "), "\n")
-	return capDetail{Summary: sum, Text: text + "\nThe same as `code-foundry ui.presence`.", JSON: res}, nil
+	return capDetail{Summary: sum, Text: text + "\nThe same as `code-foundry ui.presence`."}, nil
 }

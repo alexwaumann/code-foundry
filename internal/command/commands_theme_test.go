@@ -14,6 +14,7 @@ import (
 
 	"github.com/alexwaumann/code-foundry/internal/api"
 	"github.com/alexwaumann/code-foundry/internal/command"
+	"github.com/alexwaumann/code-foundry/internal/pageop/pageoptest"
 	"github.com/alexwaumann/code-foundry/internal/store/settings/settingstest"
 	"github.com/alexwaumann/code-foundry/internal/store/usertheme"
 	"github.com/alexwaumann/code-foundry/internal/theme"
@@ -40,8 +41,11 @@ func newThemeEnv(t *testing.T) themeEnv {
 	themes := usertheme.New(usertheme.Options{Dir: dir, Log: slog.New(slog.DiscardHandler)})
 	themes.Load()
 	themes.OnChange(func(s *usertheme.Snapshot) { store.SetThemes(s.Set()) })
-	reg := command.NewRegistry()
-	if err := command.RegisterTheme(reg, command.ThemeDeps{Settings: api.NewSettings(store), Themes: themes}); err != nil {
+	reg := newRegistry()
+	d := pageoptest.Deps()
+	d.Settings, d.Themes = api.NewSettings(store), themes
+	reg.SetData(pageData(t, d))
+	if err := command.RegisterTheme(reg, command.ThemeDeps{Settings: d.Settings, Themes: themes}); err != nil {
 		t.Fatal(err)
 	}
 	return themeEnv{reg: reg, settings: store, themes: themes, dir: dir}
@@ -66,11 +70,11 @@ func TestThemeCommands(t *testing.T) {
 			wantMsg:  []string{"scheme: system (appearance.theme)", "dark themes (appearance.theme_dark):\n* github-dark ", "  dracula ", "light themes (appearance.theme_light):\n* github-light ", "change one of yours with theme edit <id>"},
 			wantJSON: `"scheme":"system","dark":"github-dark","light":"github-light"`},
 		{name: "set dark", cmd: "theme.set-dark", args: map[string]string{"theme": "dracula"},
-			wantMsg: []string{"dark theme = Dracula (dracula)"}, wantJSON: `{"key":"appearance.theme_dark","id":"dracula","name":"Dracula","scheme":"dark"}`},
+			wantMsg: []string{"dark theme = Dracula (dracula)"}, wantJSON: `{"id":"dracula","name":"Dracula","scheme":"dark","selected":true,`},
 		{name: "set light", cmd: "theme.set-light", args: map[string]string{"theme": "rose-pine-dawn"},
 			wantMsg: []string{"light theme = Rosé Pine Dawn (rose-pine-dawn)"}},
 		{name: "list follows", cmd: "theme.list", wantMsg: []string{"* dracula ", "* rose-pine-dawn ", "  github-dark "},
-			wantJSON: `{"id":"dracula","name":"Dracula","scheme":"dark","user":false,"selected":true}`},
+			wantJSON: `{"id":"dracula","name":"Dracula","scheme":"dark","selected":true,`},
 		{name: "light id in the dark slot", cmd: "theme.set-dark", args: map[string]string{"theme": "catppuccin-latte"},
 			wantErr: `argument "theme": Catppuccin Latte ("catppuccin-latte") is a light theme; the dark theme must be one of "github-dark", "catppuccin-mocha"`},
 		{name: "unknown id", cmd: "theme.set-light", args: map[string]string{"theme": "sepia"}, wantErr: `unknown theme "sepia"; light themes are "github-light"`},
@@ -233,7 +237,7 @@ func TestThemeCommandsWithoutThemes(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = store.Close() })
-	reg := command.NewRegistry()
+	reg := newRegistry()
 	if err := command.RegisterTheme(reg, command.ThemeDeps{Settings: api.NewSettings(store)}); err != nil {
 		t.Fatal(err)
 	}

@@ -54,7 +54,7 @@ describe("mergePullRequest", () => {
     expect(name).toBe("pr.merge");
     expect(args).toEqual({ repo: "acme/repo", number: "142", method: "squash", "delete-branch": "true", "head-sha": HEAD });
 
-    answer.resolve({ message: "ignored", resultJson: JSON.stringify({ merged: true, sha: "abc", message: "Merged #142 (abc1234); deleted origin/feat/x", branchDeleted: true }) });
+    answer.resolve({ message: "Merged #142 (abc1234); deleted origin/feat/x", resultJson: JSON.stringify({ merged: true, branchDeleted: true }) });
     await expect(run).resolves.toBe(true);
     expect(notify).toHaveBeenCalledWith({ level: "success", title: "Merged #142 (abc1234)", description: "deleted origin/feat/x" });
     expect(invalidate).toHaveBeenCalledWith(KEY);

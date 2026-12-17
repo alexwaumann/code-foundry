@@ -3,7 +3,6 @@ package command_test
 import (
 	"context"
 	"errors"
-	"strings"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -16,7 +15,7 @@ import (
 
 func newPullRequestRegistry(t *testing.T) (*command.Registry, *commandtest.Gh) {
 	t.Helper()
-	reg := command.NewRegistry()
+	reg := newRegistry()
 	be := &commandtest.Gh{}
 	if err := command.RegisterPullRequest(reg, be, nil); err != nil {
 		t.Fatal(err)
@@ -158,7 +157,8 @@ func TestPullRequestRevertJSON(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if js, _ := res.EncodeJSON(); !strings.Contains(js, `"url":"https://github.com/o/r/pull/99"`) || !strings.Contains(js, `"number":99`) {
+	// The page action's result: the pull request it opened.
+	if js, _ := res.EncodeJSON(); js != `{"number":99}` {
 		t.Errorf("json = %s", js)
 	}
 }
