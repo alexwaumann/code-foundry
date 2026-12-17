@@ -2,11 +2,10 @@
   "name": "hello",
   "displayName": "Hello",
   "version": "0.1.0",
-  "description": "The example plugin with a Go backend: greets, sends a message to a thread, keeps a word in the Keychain, follows the thread list, marks threads with a notification, gives new threads CF_HELLO=1, runs a Claude thread and a terminal of its own, and ticks for subscribed threads.",
-  "protocol": 1,
-  "uiVersion": 2,
+  "description": "The example plugin with a Go backend: greets, sends a message to a thread, keeps a word in the Keychain, watches the thread list, marks threads with a notification, gives new threads CF_HELLO=1, runs a Claude thread and a terminal of its own, and ticks for subscribed threads.",
+  "protocol": 2,
   "exec": ["bin/hello"],
-  "permissions": {"sessionEnv": true},
+  "sessionEnv": true,
   "commands": [
     {
       "name": "greet",
@@ -63,9 +62,9 @@
       "description": "Print the whole output of the clock terminal: its scrollback and its screen. Starts the clock when it is not running."
     },
     {
-      "name": "events",
-      "title": "Count Thread Events",
-      "description": "Say how many thread list events the plugin received since it started."
+      "name": "threads",
+      "title": "Count Threads",
+      "description": "Say how many threads you have, as the plugin's watch of thread.list hears it."
     },
     {
       "name": "fire-tick",

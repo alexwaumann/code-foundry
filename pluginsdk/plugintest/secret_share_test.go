@@ -14,9 +14,6 @@ func TestSharedSecrets(t *testing.T) {
 	s := plugintest.SharedSecret{Owner: "notes", Key: "token", Value: "fixture", Replace: pluginsdk.SecretAllowed}
 	h := plugintest.Start(t, p, plugintest.Options{SharedSecrets: []plugintest.SharedSecret{s}})
 	backend := <-started
-	if !backend.HasCapability(pluginsdk.SecretSharingCapability) {
-		t.Fatal("capability missing")
-	}
 	secrets := backend.Secrets()
 	ctx := t.Context()
 	if d, err := secrets.RequestAccess(ctx, "notes", "token", pluginsdk.SecretRead); err != nil || d != pluginsdk.SecretPending {

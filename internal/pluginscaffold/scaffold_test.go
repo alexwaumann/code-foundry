@@ -308,7 +308,7 @@ func TestStandaloneStarter(t *testing.T) {
 	}
 	m, err := pack.Check(res.Dir)
 	if err != nil || !m.FrontendOnly() || m.DisplayName != "Release Review" || len(m.Surfaces) != 1 ||
-		m.Surfaces[0].Scope != pluginsdk.ScopeGlobal || len(m.Permissions.Commands) != 0 || len(m.Permissions.Events) != 0 {
+		m.Surfaces[0].Scope != pluginsdk.ScopeGlobal {
 		t.Fatalf("standalone: %+v %v", m, err)
 	}
 	readme, err := os.ReadFile(filepath.Join(res.Dir, "README.md"))

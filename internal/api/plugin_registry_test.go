@@ -67,15 +67,15 @@ func TestPluginRegistryService(t *testing.T) {
 	installed.Update = &plugin.UpdateOffer{Version: "0.2.0", Registry: "https://github.com/o/reg"}
 	f := &installFake{Fake: plugintest.New(nil), browse: plugin.BrowseResult{
 		Entries: []plugin.BrowseEntry{{Entry: registry.Entry{
-			Name: "hello", DisplayName: "Hello", Version: "0.2.0", Repo: "o/hello", Protocol: 1, Registry: "https://github.com/o/reg",
+			Name: "hello", DisplayName: "Hello", Version: "0.2.0", Repo: "o/hello", Protocol: 2, Registry: "https://github.com/o/reg",
 			Artifacts: map[string]registry.Artifact{registry.Platform(): {URL: "https://x/h.tgz", SHA256: "s"}, "linux/riscv": {URL: "u", SHA256: "t"}},
 		}, Installed: &installed, Relation: plugin.RelationUpdate}, {Entry: registry.Entry{
 			// Newer than what is installed, but another registry's: no update.
-			Name: "other", Version: "9.0.0", Protocol: 1, Registry: "http://127.0.0.1:9/index.json",
+			Name: "other", Version: "9.0.0", Protocol: 2, Registry: "http://127.0.0.1:9/index.json",
 		}, Installed: &installed, Relation: plugin.RelationOtherSource, InstalledFrom: "o/reg"}, {Entry: registry.Entry{
 			// Its own source's update, but it needs a newer Code Foundry: no update.
-			Name: "needy", Version: "1.4.0", MinHostVersion: "0.31.0", Protocol: 1, Registry: "https://github.com/o/reg",
-		}, Installed: &installed, Relation: plugin.RelationUpdate, NeedsHost: true, Host: "0.29.2"}},
+			Name: "needy", Version: "1.4.0", MinHostVersion: "0.31.0", Protocol: 2, Registry: "https://github.com/o/reg",
+		}, Installed: &installed, Relation: plugin.RelationUpdate, NeedsUpdate: plugin.NeedsAppUpdate, NeedsHost: "0.31.0", Host: "0.29.2"}},
 		Registries: []registry.Status{{URL: "https://github.com/o/reg", Plugins: 1, Cached: true, FetchedAt: time.Unix(20, 0)}},
 	}}
 	f.Put(installed)
@@ -97,11 +97,11 @@ func TestPluginRegistryService(t *testing.T) {
 		o.GetUpdateAvailable() || o.GetInstalledFrom() != "o/reg" {
 		t.Errorf("other source entry = %v", o)
 	}
-	if n := br.Msg.GetEntries()[2]; n.GetUpdateAvailable() || n.GetMinHostVersion() != "0.31.0" ||
+	if n := br.Msg.GetEntries()[2]; n.GetUpdateAvailable() || n.GetMinHostVersion() != "0.31.0" || n.GetNeedsUpdate() != v1.PluginUpdateNeed_PLUGIN_UPDATE_NEED_APP ||
 		n.GetNeedsHost().GetVersion() != "1.4.0" || n.GetNeedsHost().GetMinHostVersion() != "0.31.0" || n.GetNeedsHost().GetHostVersion() != "0.29.2" {
 		t.Errorf("entry needing a newer Code Foundry = %v", n)
 	}
-	if br.Msg.GetEntries()[0].GetNeedsHost() != nil {
+	if br.Msg.GetEntries()[0].GetNeedsHost() != nil || br.Msg.GetEntries()[0].GetNeedsUpdate() != v1.PluginUpdateNeed_PLUGIN_UPDATE_NEED_UNSPECIFIED {
 		t.Errorf("entry needs host = %v", br.Msg.GetEntries()[0].GetNeedsHost())
 	}
 	if r := br.Msg.GetRegistries()[0]; !r.GetCached() || r.GetPlugins() != 1 || r.GetFetchedAt().AsTime().Unix() != 20 {
@@ -151,7 +151,7 @@ func TestRegistryEventsToProto(t *testing.T) {
 func TestHeldUpdateToProto(t *testing.T) {
 	p := helloPlugin()
 	p.Manifest.MinHostVersion = "0.20.0"
-	p.HeldUpdate = &plugin.HeldUpdate{UpdateOffer: plugin.UpdateOffer{Version: "1.4.0", Registry: "r", MinHost: "0.31.0"}, Host: "0.29.2"}
+	p.HeldUpdate = &plugin.HeldUpdate{UpdateOffer: plugin.UpdateOffer{Version: "1.4.0", Registry: "r", MinHost: "0.31.0"}, Host: "0.29.2", NeedsHost: "0.31.0"}
 	out := pluginToProto(p)
 	h := out.GetHeldUpdate()
 	if out.GetUpdateAvailable() || out.GetMinHostVersion() != "0.20.0" || h.GetVersion() != "1.4.0" || h.GetMinHostVersion() != "0.31.0" || h.GetHostVersion() != "0.29.2" {

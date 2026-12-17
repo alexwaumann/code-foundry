@@ -155,7 +155,7 @@ func wrongIDsPlugin() int {
 		if m.Method != pluginsdk.MethodInitialize {
 			id = "1" + id + "0"
 		}
-		fmt.Printf(`{"jsonrpc":"2.0","id":%s,"result":{"protocol":1}}`+"\n", id)
+		fmt.Printf(`{"jsonrpc":"2.0","id":%s,"result":{"protocol":2}}`+"\n", id)
 	}
 }
 
@@ -167,7 +167,7 @@ func closeStdoutPlugin() int {
 		ID json.RawMessage `json:"id"`
 	}
 	_ = json.Unmarshal(line, &m)
-	fmt.Printf(`{"jsonrpc":"2.0","id":%s,"result":{"protocol":1}}`+"\n", m.ID)
+	fmt.Printf(`{"jsonrpc":"2.0","id":%s,"result":{"protocol":2}}`+"\n", m.ID)
 	time.Sleep(100 * time.Millisecond)
 	_ = os.Stdout.Close()
 	for {

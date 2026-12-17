@@ -1154,40 +1154,6 @@ export function label(w: World, id: string, add: readonly string[], removeLabels
   return s;
 }
 
-/** A plugin's flag on a thread: an active notification keyed flag:<thread>[:until-seen]. */
-export interface Flag {
-  id: string;
-  source: string;
-  level: string;
-  title: string;
-  updatedAt: Date;
-  untilSeen: boolean;
-  status: string;
-}
-
-/** FlagsOn. */
-export function flagsOn(w: World, threadId: string, source: string): Flag[] {
-  return w.notifications
-    .json()
-    .notifications.filter((n) => n.state === "active" && n.source !== "command" && (source === "" || n.source === source))
-    .flatMap((n) => {
-      if (!n.key.startsWith("flag:")) return [];
-      const rest = n.key.slice("flag:".length);
-      const untilSeen = rest.endsWith(":until-seen");
-      const tid = untilSeen ? rest.slice(0, -":until-seen".length) : rest;
-      return tid === threadId && tid !== "" ? [{ id: n.id, source: n.source, level: n.level, title: n.title, updatedAt: n.arrivedAt ?? new Date(0), untilSeen, status: n.status }] : [];
-    });
-}
-
-/** ClearFlags: dismisses them as the user would. */
-export async function clearFlags(w: World, id: string, plugin: string): Promise<{ s: MockThread; cleared: number }> {
-  const s = w.thread(id);
-  const flags = flagsOn(w, s.id, plugin);
-  if (flags.length === 0) throw notFound(`thread ${id} has ${plugin ? `no flag of plugin ${plugin}` : "no flags"}`);
-  for (const f of flags) await Promise.resolve(w.invoke("notification.dismiss", undefined, { id: f.id }, true));
-  return { s, cleared: flags.length };
-}
-
 /** Reseed (resident.go): a new session from the next message. */
 /** cleanSeed (resident.go): the append and prefix within their bounds and without NUL, the add-dirs absolute. */
 export function cleanSeed(prompt: string, dirs: readonly string[], prefix: string): void {

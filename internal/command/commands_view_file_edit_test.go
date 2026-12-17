@@ -115,7 +115,7 @@ func TestPanelFileEdit(t *testing.T) {
 				args[k] = v
 			}
 			args["path"] = filepath.Join(home, tt.args["path"])
-			res, err := reg.Invoke(context.Background(), inThread, "view.panel.file", args)
+			res, err := reg.Invoke(context.Background(), inThread, "view.open.file", args)
 			if err != nil && strings.Contains(err.Error(), secret) {
 				t.Errorf("err = %q holds the file's contents", err)
 			}
@@ -159,7 +159,7 @@ func TestPanelFileEditOutsideHome(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			files := &commandtest.Files{Files: []string{path}, OutsideHome: tt.outside}
 			reg, emit := panelRegistryWith(t, &commandtest.Thread{Current: richThread()}, panelDeps{windows: 1, files: files, edits: fixedEdits{}})
-			res, err := reg.Invoke(context.Background(), command.Context{ActiveThreadID: "s-aaaaaaaaaaa1"}, "view.panel.file", map[string]string{"path": path, "edit": "true"})
+			res, err := reg.Invoke(context.Background(), command.Context{ActiveThreadID: "s-aaaaaaaaaaa1"}, "view.open.file", map[string]string{"path": path, "edit": "true"})
 			if checkItemErr(t, err, 0, tt.argErr) {
 				if !strings.Contains(err.Error(), "temp folder") {
 					t.Errorf("err = %v, want it to say why", err)
@@ -191,7 +191,7 @@ func TestPlainNote(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			reg, emit := panelRegistryWith(t, &commandtest.Thread{Current: richThread()}, panelDeps{windows: 1, edits: fixedEdits{}})
-			res, err := reg.Invoke(context.Background(), command.Context{ActiveThreadID: "s-aaaaaaaaaaa1"}, "view.panel.file", map[string]string{"path": "/wt/.env", "edit": "true", "note": tt.in})
+			res, err := reg.Invoke(context.Background(), command.Context{ActiveThreadID: "s-aaaaaaaaaaa1"}, "view.open.file", map[string]string{"path": "/wt/.env", "edit": "true", "note": tt.in})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -214,11 +214,11 @@ func TestPanelFileEditThreads(t *testing.T) {
 	path := filepath.Join(home, "wt", ".env")
 	reg, emit := panelRegistryWith(t, &commandtest.Thread{Current: richThread()}, panelDeps{windows: 1, edits: edits})
 
-	if _, err := reg.Invoke(context.Background(), command.Context{}, "view.panel.file", map[string]string{"path": path, "edit": "true"}); err == nil {
+	if _, err := reg.Invoke(context.Background(), command.Context{}, "view.open.file", map[string]string{"path": path, "edit": "true"}); err == nil {
 		t.Error("--edit with no thread was not refused")
 	}
 	caller := command.Context{ActiveThreadID: "s-bbbbbbbbbbb2"}
-	asked, err := reg.Invoke(context.Background(), caller, "view.panel.file", map[string]string{"path": path, "edit": "true", "focus": "true", "thread": "s-aaaaaaaaaaa1"})
+	asked, err := reg.Invoke(context.Background(), caller, "view.open.file", map[string]string{"path": path, "edit": "true", "focus": "true", "thread": "s-aaaaaaaaaaa1"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -227,7 +227,7 @@ func TestPanelFileEditThreads(t *testing.T) {
 		t.Errorf("tab = %+v, want the thread's tab, the caller as the asker, a request id, and focus", tb)
 	}
 	first := tb.Params["askId"]
-	res, err := reg.Invoke(context.Background(), command.Context{ActiveThreadID: "s-aaaaaaaaaaa1"}, "view.panel.file", map[string]string{"path": path, "edit": "true"})
+	res, err := reg.Invoke(context.Background(), command.Context{ActiveThreadID: "s-aaaaaaaaaaa1"}, "view.open.file", map[string]string{"path": path, "edit": "true"})
 	if err != nil {
 		t.Fatal(err)
 	}

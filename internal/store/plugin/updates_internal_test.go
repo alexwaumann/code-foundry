@@ -36,7 +36,7 @@ func TestRelationAndOffer(t *testing.T) {
 	}{
 		{name: "not installed", e: entry("0.2.0", regA, "o/hello"), want: RelationNotInstalled},
 		{name: "same registry, newer", p: installed("0.1.0", KindRegistry, regA), e: entry("0.2.0", regA, "o/hello"),
-			want: RelationUpdate, offer: &UpdateOffer{Version: "0.2.0", Registry: regA}},
+			want: RelationUpdate, offer: &UpdateOffer{Version: "0.2.0", Registry: regA, Protocol: pluginsdk.ProtocolVersion}},
 		{name: "same registry, same version", p: installed("0.2.0", KindRegistry, regA), e: entry("0.2.0", regA, "o/hello"), want: RelationInstalled},
 		{name: "same registry, installed newer", p: installed("0.3.0", KindRegistry, regA), e: entry("0.2.0", regA, "o/hello"), want: RelationInstalled},
 		{name: "other registry, newer", p: installed("0.1.0", KindRegistry, regB), e: entry("0.2.0", regA, "evil/hello"),
@@ -45,7 +45,7 @@ func TestRelationAndOffer(t *testing.T) {
 		{name: "other registry, same repo", p: installed("0.1.0", KindRegistry, regB), e: entry("0.2.0", regA, "o/hello"),
 			want: RelationOtherSource, from: "127.0.0.1:8765/index.json"},
 		{name: "release, registry entry of that repo", p: installed("0.1.0", KindGitHub, "O/Hello"), e: entry("0.2.0", regA, "o/hello"),
-			want: RelationUpdate, offer: &UpdateOffer{Version: "0.2.0", Registry: regA, Ref: "O/Hello@v0.2.0"}},
+			want: RelationUpdate, offer: &UpdateOffer{Version: "0.2.0", Registry: regA, Ref: "O/Hello@v0.2.0", Protocol: pluginsdk.ProtocolVersion}},
 		{name: "release, registry entry of that repo, current", p: installed("0.2.0", KindGitHub, "o/hello"), e: entry("0.2.0", regA, "o/hello"),
 			want: RelationInstalled, releases: map[string]UpdateOffer{"hello": {Version: "0.3.0", Registry: "https://github.com/o/hello", Ref: "o/hello@v0.3.0"}}},
 		{name: "release, registry entry of another repo", p: installed("0.1.0", KindGitHub, "o/hello"), e: entry("0.2.0", regA, "evil/hello"),

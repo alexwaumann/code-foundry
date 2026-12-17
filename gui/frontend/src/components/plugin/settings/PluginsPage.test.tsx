@@ -83,6 +83,7 @@ function plugin(o: Partial<PluginView> & { name: string }): PluginView {
     updateRegistry: "",
     heldUpdate: null,
     wakes: [],
+    needsUpdate: null,
     ...o,
   };
 }
@@ -139,6 +140,7 @@ const entry = (o: Partial<IndexEntryView>): IndexEntryView => ({
   relation: "not-installed",
   installedFrom: "",
   needsHost: null,
+  needsUpdate: null,
   ...o,
 });
 const FIXTURE = "https://github.com/alexwaumann/code-foundry-plugins";
@@ -593,8 +595,8 @@ describe("Settings → Plugins: searching and Browse all", () => {
     const needsHost = { version: "1.0.0", minHostVersion: "0.31.0", hostVersion: "0.29.2" };
     setBrowse({
       entries: [
-        entry({ name: "deploy-board", displayName: "Deploy board", needsHost }),
-        entry({ name: "test-watcher", displayName: "Test Watcher", version: "1.0.0", installedVersion: "0.0.9", relation: "update", needsHost }),
+        entry({ name: "deploy-board", displayName: "Deploy board", needsHost, needsUpdate: "app" }),
+        entry({ name: "test-watcher", displayName: "Test Watcher", version: "1.0.0", installedVersion: "0.0.9", relation: "update", needsHost, needsUpdate: "app" }),
       ],
     });
     show();

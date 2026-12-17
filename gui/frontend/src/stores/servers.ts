@@ -2,7 +2,7 @@
  * The thread info card's server rows (lib/servers, docs/notes/server-rollup.md): narrow
  * selectors over the thread list and the action runs, and what a row's click and its two
  * buttons do. Everything a row runs is a registry command (view.open.url, thread.shell.stop,
- * terminal.kill, action.stop, ui.focus.terminal).
+ * terminal.kill, action.stop, terminal.open).
  */
 import { useMemo } from "react";
 import { useShallow } from "zustand/react/shallow";

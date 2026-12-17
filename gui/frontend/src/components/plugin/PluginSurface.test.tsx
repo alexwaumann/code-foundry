@@ -580,7 +580,7 @@ describe("custom plugin pages", () => {
     expect(screen.getByText("One queued run")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Start run" }));
     await tick();
-    expect(surfaces.acts).toMatchObject([{ key: "start", instance: INSTANCE, version: 2 }]);
+    expect(surfaces.acts).toMatchObject([{ action: "start", instance: INSTANCE, version: 2 }]);
     await send(packet(3, []));
     expect(screen.queryByRole("button", { name: "Start run" })).toBeNull();
   });
@@ -630,7 +630,7 @@ describe("custom plugin pages", () => {
     expect(screen.getByText("Compare")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Click me" }));
     await tick();
-    expect(surfaces.acts).toMatchObject([{ instance: INSTANCE, version: 2, key: "click", context: { activeThreadId: "s-3" } }]);
+    expect(surfaces.acts).toMatchObject([{ instance: INSTANCE, version: 2, action: "click", context: { activeThreadId: "s-3" } }]);
     expect(document.querySelector("iframe")).toBeNull();
   });
 
@@ -660,8 +660,7 @@ describe("custom plugin pages", () => {
     expect(invocationsOf("plugin.hello.greet")).toHaveLength(0);
     receive(id, { ...click, action: "forget", value: "bad", context: {} }, true);
     await tick();
-    expect(surfaces.acts).toMatchObject([{ key: "click", instance: INSTANCE, version: 2, context: { activeThreadId: "s-3" } }]);
-    expect(surfaces.acts[0]).not.toHaveProperty("action");
+    expect(surfaces.acts).toMatchObject([{ action: "click", instance: INSTANCE, version: 2, context: { activeThreadId: "s-3" } }]);
     expect(surfaces.acts[0]).not.toHaveProperty("value");
     expect(messages).toContainEqual({ type: "post", target: "*", id, data: { type: "cf:view:result", id: 7, ok: true } });
     await send(update(3));
@@ -887,7 +886,8 @@ describe("custom plugin pages", () => {
     receive(doc, msg, true);
     await tick();
     expect(backend).toHaveBeenCalledTimes(1);
-    expect(backend).toHaveBeenCalledWith({ instance: INSTANCE, binding: "bound", version: 2, name: "set-count", inputJson: '{"count":0}' }, expect.any(AbortSignal));
+    // The request carries its tab's context, as an act does.
+    expect(backend).toHaveBeenCalledWith({ instance: INSTANCE, binding: "bound", version: 2, name: "set-count", inputJson: '{"count":0}', context: expect.objectContaining({ activeThreadId: "s-3" }) as unknown }, expect.any(AbortSignal));
     expect(lastPost()?.data).toEqual({ type: "cf:view:response", id: 1, result: { ok: true, data: { previous: 3 } } });
     backend.mockImplementationOnce(() => new Promise(() => {}));
     receive(doc, { ...msg, id: 2 }, true);

@@ -10,8 +10,6 @@ import (
 	"github.com/alexwaumann/code-foundry/pluginsdk"
 )
 
-func init() { hostCapabilities = append(hostCapabilities, pluginsdk.SecretSharingCapability) }
-
 func (a *actor) requestSecretAccess(ctx context.Context, raw json.RawMessage) (any, error) {
 	p, err := decodeParams[pluginsdk.SecretAccessParams](pluginsdk.MethodSecretRequestAccess, raw)
 	if err != nil {

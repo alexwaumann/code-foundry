@@ -19,7 +19,6 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin/registry"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin/registry/registrytest"
-	"github.com/alexwaumann/code-foundry/pluginsdk"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pack"
 )
 
@@ -56,12 +55,12 @@ func newRegRig(t *testing.T) *regRig {
 	return g
 }
 
-// build makes a package of name at version (the "ok" test plugin) with perms and packs
+// build makes a package of name at version (the "ok" test plugin) and packs
 // it into the served directory.
-func (g *regRig) build(name, version string, perms pluginsdk.Permissions) pack.Result {
+func (g *regRig) build(name, version string) pack.Result {
 	g.t.Helper()
 	mf := testManifest(name)
-	mf.Version, mf.Permissions = version, perms
+	mf.Version = version
 	dir := g.install(filepath.Join(g.src, version), name, "ok", mf)
 	r, err := pack.Tarball(dir, g.served, registry.Platform())
 	if err != nil {
@@ -70,14 +69,13 @@ func (g *regRig) build(name, version string, perms pluginsdk.Permissions) pack.R
 	return r
 }
 
-// publish lists r in the index, with the entry's permissions perms.
-func (g *regRig) publish(r pack.Result, perms pluginsdk.Permissions) {
+// publish lists r in the index.
+func (g *regRig) publish(r pack.Result) {
 	g.t.Helper()
 	e, err := pack.MakeEntry("o/"+r.Name, []pack.Result{r}, func(r pack.Result) string { return g.srv.URL + "/" + r.Base })
 	if err != nil {
 		g.t.Fatal(err)
 	}
-	e.Permissions = perms
 	g.entries[r.Name] = e
 	g.writeIndex()
 }
@@ -93,12 +91,10 @@ func (g *regRig) writeIndex() {
 	}
 }
 
-var basePerms = pluginsdk.Permissions{Commands: []string{"thread.send"}, Secrets: true}
-
 func TestRegistryInstallUpdateUninstall(t *testing.T) {
 	g := newRegRig(t)
 	ctx := context.Background()
-	g.publish(g.build("hello", "0.1.0", basePerms), basePerms)
+	g.publish(g.build("hello", "0.1.0"))
 	m := g.start()
 	sub := bus.Subscribe[plugin.Event](m.Bus(), 256)
 	defer sub.Close()
@@ -145,7 +141,7 @@ func TestRegistryInstallUpdateUninstall(t *testing.T) {
 	}
 
 	// 0.1.1 appears: the check offers it, the snapshot carries it, nothing installs.
-	g.publish(g.build("hello", "0.1.1", basePerms), basePerms)
+	g.publish(g.build("hello", "0.1.1"))
 	ups, err := m.CheckUpdates(ctx, true)
 	if err != nil || len(ups) != 1 || ups[0].Version != "0.1.1" || ups[0].Current != "0.1.0" {
 		t.Fatalf("check = %+v, %v", ups, err)
@@ -178,24 +174,22 @@ func TestRegistryInstallUpdateUninstall(t *testing.T) {
 		t.Errorf("log:\n%s", g.logText("hello"))
 	}
 
-	// 0.1.2 declares more than the registry lists: updated and still enabled, nothing asked.
-	more := basePerms
-	more.ThreadStatus = true
-	g.publish(g.build("hello", "0.1.2", more), basePerms)
+	// Update all: updated and still enabled, nothing asked.
+	g.publish(g.build("hello", "0.1.2"))
 	ups, err = m.Update(ctx, "", false, true)
 	if err != nil || len(ups) != 1 || !ups[0].Updated || ups[0].Error != "" {
-		t.Fatalf("update with more permissions = %+v, %v", ups, err)
+		t.Fatalf("update all = %+v, %v", ups, err)
 	}
 	p = g.wait("hello", "0.1.2 running", func(p plugin.Plugin) bool {
 		return p.Manifest.Version == "0.1.2" && p.State == plugin.StateRunning
 	})
 	if !p.Enabled || p.NeedsConsent {
-		t.Fatalf("after growing update: %+v", p)
+		t.Fatalf("after update all: %+v", p)
 	}
 
 	// A tampered tarball is refused and the installed package stays.
-	r3 := g.build("hello", "0.1.3", more)
-	g.publish(r3, more)
+	r3 := g.build("hello", "0.1.3")
+	g.publish(r3)
 	e := g.entries["hello"]
 	a := e.Artifacts[registry.Platform()]
 	a.SHA256 = strings.Repeat("0", 64)
@@ -240,7 +234,7 @@ func TestRegistryInstallUpdateUninstall(t *testing.T) {
 		t.Errorf("second uninstall err = %v", err)
 	}
 	// Reinstalled, it needs consent again: the purge forgot it.
-	g.publish(g.build("hello", "0.1.4", basePerms), basePerms)
+	g.publish(g.build("hello", "0.1.4"))
 	res, err = m.Install(ctx, plugin.InstallRequest{Ref: "hello", Enable: true, Refresh: true})
 	if err != nil || !res.NeedsConsent || res.Plugin.Enabled || !strings.Contains(res.Consent, "Enable Test hello 0.1.4? It comes from the registry ") {
 		t.Fatalf("reinstall after purge = %+v, %v", res, err)
@@ -284,10 +278,10 @@ func progressPhases(sub *bus.Subscription[plugin.Event], name string) string {
 func TestInstallRefusals(t *testing.T) {
 	g := newRegRig(t)
 	ctx := context.Background()
-	g.publish(g.build("listed", "1.0.0", basePerms), basePerms)
+	g.publish(g.build("listed", "1.0.0"))
 	// The tarball's manifest is another plugin.
-	other := g.build("imposter", "1.0.0", basePerms)
-	g.publish(other, basePerms)
+	other := g.build("imposter", "1.0.0")
+	g.publish(other)
 	e := g.entries["imposter"]
 	e.Name = "victim"
 	g.entries["victim"] = e
@@ -328,7 +322,7 @@ func TestInstallRefusals(t *testing.T) {
 func TestInstallFromGitHubRelease(t *testing.T) {
 	g := newRegRig(t)
 	ctx := context.Background()
-	r := g.build("gh-plugin", "0.2.0", basePerms)
+	r := g.build("gh-plugin", "0.2.0")
 	rel := func(tag string, assets ...string) string {
 		var parts []string
 		for _, a := range assets {
@@ -363,13 +357,13 @@ func TestInstallFromGitHubRelease(t *testing.T) {
 	}
 	// A registry entry of another repository with the same name is no update for it: the
 	// check names it as installed from o/ghp.
-	g.publish(g.build("gh-plugin", "0.3.0", basePerms), basePerms) // repo o/gh-plugin
+	g.publish(g.build("gh-plugin", "0.3.0")) // repo o/gh-plugin
 	if ups, err := m.CheckUpdates(ctx, true); err != nil || len(ups) != 1 || ups[0].InstalledFrom != "o/ghp" || ups[0].Version != "0.3.0" {
 		t.Errorf("updates = %+v, %v", ups, err)
 	}
 
 	// Its own repository's newer release is its update: one `gh release view` per check.
-	r4 := g.build("gh-plugin", "0.4.0", basePerms)
+	r4 := g.build("gh-plugin", "0.4.0")
 	g.gh.Releases["o/ghp@"] = rel("v0.4.0", r4.Base)
 	g.gh.Releases["o/ghp@v0.4.0"] = rel("v0.4.0", r4.Base)
 	g.gh.Assets["o/ghp/v0.4.0/"+r4.Base] = r4.File
@@ -418,7 +412,7 @@ func TestInstallFromGitHubRelease(t *testing.T) {
 func TestInstallLinksAndDevConflicts(t *testing.T) {
 	g := newRegRig(t)
 	ctx := context.Background()
-	g.publish(g.build("linked", "1.0.0", basePerms), basePerms)
+	g.publish(g.build("linked", "1.0.0"))
 	m := g.start()
 	src := g.install(t.TempDir(), "linked", "ok", testManifest("linked"))
 
@@ -461,12 +455,12 @@ func TestInstallLinksAndDevConflicts(t *testing.T) {
 func TestRegistriesSettingAndCachedOffers(t *testing.T) {
 	g := newRegRig(t)
 	ctx := context.Background()
-	g.publish(g.build("hello", "0.1.0", basePerms), basePerms)
+	g.publish(g.build("hello", "0.1.0"))
 	m := g.start()
 	if _, err := m.Install(ctx, plugin.InstallRequest{Ref: "hello"}); err != nil {
 		t.Fatal(err)
 	}
-	g.publish(g.build("hello", "0.2.0", basePerms), basePerms)
+	g.publish(g.build("hello", "0.2.0"))
 	if _, err := m.Browse(ctx, true); err != nil {
 		t.Fatal(err)
 	}

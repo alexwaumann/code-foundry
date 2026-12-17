@@ -55,7 +55,7 @@ func TestPrefetchable(t *testing.T) {
 		"ember.archive.read", "ember.recall", "ember.reset.review", "ember.task.version", "ember.task.version.file",
 		"file.directories", "file.ignored", "file.infer", "file.match", "file.match.text", "file.read", "file.url",
 		"git.compare", "git.file", "git.log",
-		"plugin.removals", "pr.image", "project.inspect", "project.publish-owners", "repo.get", "repo.search",
+		"pr.image", "project.inspect", "project.publish-owners", "repo.get", "repo.search",
 		"thread.attachment", "thread.commands.builtin", "thread.item", "thread.placement", "thread.prompts", "thread.pull-request-owner", "thread.search", "thread.snooze-events",
 	}
 	if !slices.Equal(not, want) {

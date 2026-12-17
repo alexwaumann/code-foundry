@@ -11,7 +11,7 @@ import (
 )
 
 // The minimal example's registry-entry script turns plugin.json and a release's
-// SHA256SUMS into a registry entry with every permission key and both artifacts.
+// SHA256SUMS into a registry entry with both artifacts.
 func TestRegistryEntryScript(t *testing.T) {
 	if testing.Short() {
 		t.Skip("builds the script")
@@ -35,17 +35,16 @@ func TestRegistryEntryScript(t *testing.T) {
 	var e struct {
 		Name, DisplayName, Repo, Version string
 		Protocol                         int
-		Permissions                      map[string]any
 		Artifacts                        map[string]struct{ URL, SHA256 string }
 	}
 	if err := json.Unmarshal(raw, &e); err != nil {
 		t.Fatal(err)
 	}
-	if e.Name != "minimal" || e.DisplayName != "Minimal" || e.Version != "0.1.0" || e.Protocol != 1 || e.Repo != "octo/code-foundry-plugin-minimal" {
+	if e.Name != "minimal" || e.DisplayName != "Minimal" || e.Version != "0.1.0" || e.Protocol != 2 || e.Repo != "octo/code-foundry-plugin-minimal" {
 		t.Errorf("entry %+v", e)
 	}
-	if len(e.Permissions) != 8 {
-		t.Errorf("permissions %v: want all eight keys", e.Permissions)
+	if strings.Contains(string(raw), "permissions") {
+		t.Errorf("an entry with permissions:\n%s", raw)
 	}
 	arm := e.Artifacts["darwin/arm64"]
 	if arm.SHA256 != a || arm.URL != "https://github.com/octo/code-foundry-plugin-minimal/releases/download/v0.1.0/minimal-0.1.0-darwin-arm64.tar.gz" || e.Artifacts["darwin/amd64"].SHA256 != b {
@@ -61,7 +60,7 @@ func TestRegistryEntryScript(t *testing.T) {
 		t.Fatal(err)
 	}
 	needs := filepath.Join(dir, "plugin.json")
-	if err := os.WriteFile(needs, []byte(strings.Replace(string(mf), `"protocol": 1,`, `"protocol": 1, "minHostVersion": "0.31.0",`, 1)), 0o644); err != nil {
+	if err := os.WriteFile(needs, []byte(strings.Replace(string(mf), `"protocol": 2,`, `"protocol": 2, "minHostVersion": "0.31.0",`, 1)), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	cmd = exec.Command("go", "run", "scripts/registry-entry.go", "-manifest", needs, "-repo", "octo/code-foundry-plugin-minimal", "-sums", sums)

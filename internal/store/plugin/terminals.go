@@ -73,7 +73,6 @@ func init() {
 	} {
 		hostMethods[method] = fn
 	}
-	hostCapabilities = append(hostCapabilities, "terminals", "terminal.read", "terminal.exited", "terminal.scrollback")
 }
 
 // terminalCreate serves terminal/create.
@@ -132,9 +131,9 @@ func (a *actor) terminalCreate(ctx context.Context, params json.RawMessage) (any
 		a.hostLog("refused terminal/create: %v", err)
 		return nil, ownedError(method, err)
 	}
-	a.hostLog("terminal created: %s %q (%s) in %s", t.TerminalID, title, p.Argv[0], cwd)
-	a.m.log.Info("plugin terminal created", "plugin", a.name, "terminal", t.TerminalID, "argv0", p.Argv[0])
-	return pluginsdk.TerminalCreateResult{TerminalID: t.TerminalID}, nil
+	a.hostLog("terminal created: %s %q (%s) in %s", t.ID, title, p.Argv[0], cwd)
+	a.m.log.Info("plugin terminal created", "plugin", a.name, "terminal", t.ID, "argv0", p.Argv[0])
+	return pluginsdk.TerminalCreateResult{TerminalID: t.ID}, nil
 }
 
 // terminalClose serves terminal/close.
@@ -302,8 +301,8 @@ func (m *Manager) closeTerminals(ctx context.Context, name string, logs *logBuff
 	var wg sync.WaitGroup
 	for _, t := range list {
 		wg.Go(func() {
-			if err := terms.Close(ctx, t.TerminalID); err != nil {
-				m.log.Warn("plugin: close its terminal", "plugin", name, "terminal", t.TerminalID, "err", err)
+			if err := terms.Close(ctx, t.ID); err != nil {
+				m.log.Warn("plugin: close its terminal", "plugin", name, "terminal", t.ID, "err", err)
 			}
 		})
 	}

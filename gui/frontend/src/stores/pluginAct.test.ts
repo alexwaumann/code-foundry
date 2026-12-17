@@ -16,6 +16,6 @@ describe("runPageAction", () => {
       },
     });
     expect(await runPageAction("w", "ask-main")).toBe(true);
-    expect(actOnSurface).toHaveBeenCalledWith({ instance: "hello/demo/pr:o/r#1", version: 2, key: "ask-main", context });
+    expect(actOnSurface).toHaveBeenCalledWith({ instance: "hello/demo/pr:o/r#1", version: 2, action: "ask-main", context });
   });
 });

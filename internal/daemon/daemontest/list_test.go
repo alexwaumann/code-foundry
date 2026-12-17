@@ -29,15 +29,14 @@ var nothing = map[reason]string{
 		plugin.open pr.goto search.open
 		space.move space.new space.rename space.switch
 		tab.close tab.close-others tab.closes-with-thread tab.focus tab.keep tab.move tab.next tab.previous tab.reopen
-		terminal.cycle terminal.find terminal.find.next terminal.find.previous
+		terminal.cycle terminal.find terminal.find.next terminal.find.previous terminal.open
 		theme.edit theme.pick
 		thread.agent.open thread.agent.up thread.close thread.find thread.find.next thread.find.previous thread.finished.next
 		thread.focus thread.goto thread.info thread.move.open thread.needs.next thread.next thread.open thread.previous
 		thread.space.move
-		ui.focus.project ui.focus.terminal ui.notify ui.palette.open
+		ui.focus.project ui.notify ui.palette.open
 		view.back view.forward view.help view.open.diff view.open.file view.open.gallery view.open.mcp view.open.page
-		view.open.pr view.panel.diff view.panel.file view.panel.gallery view.panel.mcp view.panel.page view.panel.pr
-		view.projects view.pullrequests view.settings view.thread-diff view.thread-info view.usage`,
+		view.open.pr view.projects view.pullrequests view.settings view.thread-diff view.thread-info view.usage`,
 	outside: `
 		editor.open file.reveal notifications.test plugin.new pr.open settings.reveal url.open view.open.url
 		workspace.open.editor workspace.reveal worktree.open.editor worktree.reveal`,
@@ -57,8 +56,6 @@ var elsewhere = []covered{
 		"file.stat git.changes thread.checkouts", "internal/store/project.TestWrittenFileIsShown"},
 	{"plugin.browse plugin.install plugin.update", "a plugin registry",
 		"plugin.browse plugin.get plugin.installs plugin.list", "internal/store/plugin.TestRegistryInstallUpdateUninstall internal/pageop.TestPluginInstalls"},
-	{"thread.flag.clear", "a plugin's backend that has raised a flag",
-		"notification.get notification.list", "internal/daemon.TestFlagNotificationsGlue"},
 	{"thread.shell.stop", "a process that Claude has left running",
 		"thread.get thread.list thread.transcript", "internal/store/thread.TestServerPortsAndStopThroughTheStream"},
 }

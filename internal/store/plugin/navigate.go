@@ -2,7 +2,10 @@ package plugin
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
+	"maps"
+	"strconv"
 
 	"github.com/alexwaumann/code-foundry/internal/layout"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
@@ -68,6 +71,40 @@ func (m *Manager) openedTab(ctx context.Context, op pageapi.Operation, by action
 	return stepResult{ActionResult: ActionResult{Data: m.actionData(op, func() (any, error) {
 		return pageapi.NavigationResult{Existing: out.Existing, Focused: out.Focused}, nil
 	})}}, nil
+}
+
+// ToOwnTab provides a navigation to what has a tab of its own, a thread or a terminal, with the
+// app's command of the same name. Unlike ToTab's, the tab is never the page's thread's.
+// normalize is a Reader's, and nil if the declaration says it all.
+func ToOwnTab[A any](op pageapi.NavigationOp[A, pageapi.NavigationResult], normalize func(*A) error) Provider {
+	return Provider{op: op.Operation, command: true, act: func(m *Manager, call pageCall) (*PageAction, error) {
+		args, err := checkedArgs(op.Operation, call, normalize)
+		if err != nil {
+			return nil, err
+		}
+		given, err := commandArgs(args)
+		if err != nil {
+			return nil, err
+		}
+		step := func(ctx context.Context, by actionCaller) (stepResult, error) {
+			given := maps.Clone(given)
+			given["focus"] = strconv.FormatBool(by.window)
+			res, err := m.invoke(ctx, by, op.Name, given, false)
+			if err != nil {
+				m.invokeFailed(by, op.Name, err)
+				return stepResult{}, invokeError(err)
+			}
+			return stepResult{ActionResult: ActionResult{Data: m.actionData(op.Operation, func() (any, error) {
+				var tab struct{ Existing bool }
+				raw, err := json.Marshal(res.JSON)
+				if err == nil {
+					err = json.Unmarshal(raw, &tab)
+				}
+				return pageapi.NavigationResult{Existing: tab.Existing, Focused: by.window}, err
+			})}}, nil
+		}
+		return &PageAction{key: keyOf(op.Operation, args), step: step}, nil
+	}}
 }
 
 // InWindow provides a navigation that the app's window ends.

@@ -66,12 +66,11 @@ var (
 	_ ProjectLister    = codefoundryv1connect.ProjectServiceHandler(nil)
 )
 
-// itemCommands are view.open.file, view.open.diff and view.open.pr, each with its classic
-// view.panel.<item> alias (commands_view_open.go).
+// itemCommands are view.open.file, view.open.diff and view.open.pr.
 func (d ViewDeps) itemCommands() []Command {
 	thread := openThreadArg
-	return withAliases(
-		Command{
+	return []Command{
+		{
 			Name:      "view.open.file",
 			NoPalette: true,
 			Title:     "Open File Tab",
@@ -93,7 +92,7 @@ func (d ViewDeps) itemCommands() []Command {
 			},
 			Run: d.runPanelFile,
 		},
-		Command{
+		{
 			Name:      "view.open.diff",
 			NoPalette: true,
 			Title:     "Open Diff Tab",
@@ -107,7 +106,7 @@ func (d ViewDeps) itemCommands() []Command {
 			Args:         append(diffArgs(), thread, openFocusArg, openPaneArg),
 			Run:          d.runPanelDiff,
 		},
-		Command{
+		{
 			Name:      "view.open.pr",
 			NoPalette: true,
 			Title:     "Open Pull Request Tab",
@@ -126,7 +125,7 @@ func (d ViewDeps) itemCommands() []Command {
 			},
 			Run: d.runPanelPR,
 		},
-	)
+	}
 }
 
 // maxEditNote is the longest --note, in characters: a band above a file, not a message.

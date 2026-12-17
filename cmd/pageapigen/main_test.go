@@ -28,7 +28,7 @@ func TestWrite(t *testing.T) {
 	if err := write(dir, source); err != nil {
 		t.Fatal(err)
 	}
-	types, table := out(typesFile), out(tableFile)
+	types := out(typesFile)
 
 	// A type's comment comes along, in one line and in several.
 	for _, want := range []string{
@@ -41,18 +41,10 @@ func TestWrite(t *testing.T) {
 		}
 	}
 
-	// The old name of an argument is the mock's to know, and nobody else's.
-	if strings.Contains(types+table, "repo-slug") {
-		t.Error("the types or the table have an argument's old name")
-	}
 	var mock mockFileContent
 	if err := json.Unmarshal([]byte(out(mockFile)), &mock); err != nil {
 		t.Fatal(err)
 	}
-	if got := mock.Operations["pr.checks"].Was["repo-slug"]; got != "repo" {
-		t.Errorf("the mock takes pr.checks's repo-slug for %q", got)
-	}
-
 	// The mock knows the whole of each read's result.
 	known := func(typ string) bool {
 		typ = strings.TrimSuffix(typ, "[]")

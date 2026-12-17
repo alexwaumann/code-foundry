@@ -210,7 +210,7 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 	pageFetch := proxyfetch.New(proxyfetch.Options{UserAgent: "code-foundry/" + opts.Version.Version, OwnPorts: []int{port, pagesPort},
 		Log: log.With("component", "page-fetch")})
 	defer pageFetch.Close()
-	threadAPI := api.NewThread(st.thread, events).WithNotifications(st.notification)
+	threadAPI := api.NewThread(st.thread, events)
 	gitopsAPI := api.NewGitOps(st.gitops, st.prs, st.desktop)
 	ghAPI := api.NewGh(st.gh)
 	settingsAPI := api.NewSettings(st.settings).WithBackdrops(st.backdrops)
@@ -288,10 +288,9 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 		Bundled:  packages.Bundled,
 		Dir:      p.Plugins(), DataDir: p.PluginData(), LogDir: p.PluginLogs(),
 		DB: st.db, Commands: settingsCommandHost{Registry: commands, settings: st.settings}, Bus: events, Log: log.With("component", "plugins"),
-		Home: st.home, HostVersion: opts.Version.Version, APIEnv: threadEnv(port, token),
+		Home: st.home, HostVersion: opts.Version.Version,
 		Providers: pageReads, FileRefused: pageFiles.Refused, Facts: facts, Emitter: pluginEmitter, Tabs: pluginTabs{layout: st.layout},
 		Companions: &pluginCompanions{emitter: pluginEmitter, layout: st.layout, terminals: st.terminal, threads: st.thread.Snapshot},
-		Flags:      st.flags,
 		// Wake sources: the thread store keeps the subscriptions (plugin_wakes.go).
 		Wakes: pluginWakeSink{threads: st.thread},
 		// Their notifications are the bell's, under source = the plugin's name
@@ -316,8 +315,6 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 	st.thread.SetPluginWakes(threadPluginWakes{plugins: plugins})
 	st.terminal.SetSpawnExtras(pluginShellExtras(plugins, st.thread))
 	eventsAPI := api.NewEvents(api.EventsDeps{Bus: events, Project: st.project, Terminal: st.terminal, Thread: st.thread, Gh: st.gh, Operations: st.operations, Settings: st.settings, Update: st.update, Workspace: st.workspace, Action: st.action, Plugin: plugins, Skill: st.skills, Memory: st.memory, Themes: st.themes, Search: st.search, Layout: st.layout, Notification: st.notification, Pages: pages, Done: ctx.Done(), Clients: clients})
-	// Plugins subscribe to the same events (events/subscribe).
-	plugins.SetEvents(api.NewPluginFeed(eventsAPI, log.With("component", "plugins")))
 	// page.check renders a page in the app's hidden shot window (docs/notes/page-self-check.md).
 	pageAPI := api.NewPage(pages, st.home, pageFetch).WithChecks(shots).WithResources(plugins).WithArtifactActions(plugins)
 	if err := all.Register(commands, all.Deps{

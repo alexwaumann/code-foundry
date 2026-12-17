@@ -111,17 +111,13 @@ func writeThreadConventions(w io.Writer) {
 	p("  When the user should take its work, tell them to fork it (`thread fork --id <id>`).")
 }
 
-// InPluginNamespace reports whether c is a plugin.* command (the plugin management verbs
-// and every installed plugin's own plugin.<name>.<command>) or a thread command about
-// plugins' flags (thread.flags, thread.flag.clear). The guide leaves them out (Discover
+// InPluginNamespace reports whether c is a plugin.* command: the plugin management verbs
+// and every installed plugin's own plugin.<name>.<command>. The guide leaves them out (Discover
 // more points at `plugin list`): agents rarely need them, and
 // installed plugins would grow the guide past what an agent reads whole.
 func InPluginNamespace(c *v1.Command) bool {
-	return strings.HasPrefix(c.GetName(), "plugin.") || slices.Contains(pluginThreadCommands, c.GetName())
+	return strings.HasPrefix(c.GetName(), "plugin.")
 }
-
-// pluginThreadCommands are the thread.* commands about plugins.
-var pluginThreadCommands = []string{"thread.flags", "thread.flag.clear"}
 
 // LeftOut reports whether the guide leaves c out: the plugin namespace, the Skills
 // marketplace (skill.*: the user's settings, not an agent's work; docs/notes/

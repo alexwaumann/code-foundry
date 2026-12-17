@@ -34,8 +34,6 @@ const (
 	// MethodSurfaceAct (request, 10 s): SurfaceAct → {}. An error's message is shown to
 	// the user.
 	MethodSurfaceAct = "surface/act"
-	// MethodEventsEvent (notification): Event, one subscribed event (Plugin.OnEvent).
-	MethodEventsEvent = "events/event"
 	// MethodTerminalExited (notification): TerminalExited, when the process of one of the
 	// plugin's terminals exits (Plugin.OnTerminalExit). The terminal stays, its screen
 	// readable with terminal/read, until the plugin closes it.
@@ -60,8 +58,8 @@ const (
 	// MethodLog (notification): LogParams, into the plugin's log.
 	MethodLog = "log"
 	// MethodSecretGet, MethodSecretSet, MethodSecretDelete, MethodSecretList (requests)
-	// reach the plugin's own Keychain namespace. The first three reach another plugin's secret, once the user has allowed this
-	// plugin that operation on it.
+	// reach the plugin's own Keychain namespace. The first three of these constants reach
+	// another plugin's secret, once the user has allowed this plugin that operation on it.
 	MethodSecretRequestAccess = "secret/requestAccess"
 	MethodSecretGetShared     = "secret/getShared"
 	MethodSecretReplaceShared = "secret/replaceShared"
@@ -69,8 +67,7 @@ const (
 	MethodSecretSet           = "secret/set"
 	MethodSecretDelete        = "secret/delete"
 	MethodSecretList          = "secret/list"
-	// A method a host does not support (yet) answers CodeMethodNotFound; the host's
-	// initialize capabilities say what it supports.
+	// A method that the host does not know answers CodeMethodNotFound.
 	//
 	// MethodViewUpdate (request): ViewUpdateParams → ViewUpdateResult. The whole Page
 	// of an open instance; the host validates it (an invalid page is refused with
@@ -84,20 +81,10 @@ const (
 	// <plugin>.<key> (global, or for one thread or project) the host's when clauses
 	// read. A null value removes it. Facts last until the plugin process ends.
 	MethodContextSet = "context/set"
-	// MethodThreadSetFlag (request): Flag → FlagResult (Host.SetFlag). The host turns it
-	// into a notification naming the thread (removals.go).
-	//
-	// Deprecated: post a notification with MethodNotificationPost (Host.Notify).
-	MethodThreadSetFlag = "thread/setFlag"
-	// MethodEventsSubscribe (request): SubscribeParams → SubscribeResult; the events
-	// arrive as events/event. MethodEventsUnsubscribe ends one.
-	MethodEventsSubscribe   = "events/subscribe"
-	MethodEventsUnsubscribe = "events/unsubscribe"
 	// MethodSetEnvironment (request): Environment → EnvironmentResult
 	// (Host.SetEnvironment).
 	MethodSetEnvironment = "session/setEnvironment"
-	// Plugin threads (capability "threads"): Claude threads the plugin owns, hidden
-	// from the user's thread list.
+	// Plugin threads: Claude threads the plugin owns, hidden from the user's thread list.
 	//
 	// MethodThreadCreate (request): ThreadCreateParams → ThreadCreateResult.
 	MethodThreadCreate = "thread/create"
@@ -108,7 +95,7 @@ const (
 	MethodThreadArchive = "thread/archive"
 	// MethodThreadList (request): {} → ThreadListResult, the plugin's own threads.
 	MethodThreadList = "thread/list"
-	// Plugin terminals (capability "terminals").
+	// Plugin terminals.
 	//
 	// MethodTerminalCreate (request): TerminalCreateParams → TerminalCreateResult.
 	MethodTerminalCreate = "terminal/create"
@@ -118,8 +105,7 @@ const (
 	// MethodTerminalList (request): {} → TerminalListResult, the plugin's own terminals.
 	MethodTerminalList = "terminal/list"
 	// MethodTerminalRead (request): TerminalReadParams → TerminalReadResult, the plain
-	// text on one of its terminals' screen, with Scrollback the history above it too
-	// (capability terminal.scrollback).
+	// text on one of its terminals' screen, with Scrollback the history above it too.
 	MethodTerminalRead = "terminal/read"
 )
 
@@ -164,25 +150,18 @@ type HostInfo struct {
 
 // PluginInfo is what the host tells the plugin about itself.
 type PluginInfo struct {
-	Name    string      `json:"name"`
-	Dir     string      `json:"dir"`
-	DataDir string      `json:"dataDir"`
-	Granted Permissions `json:"granted"`
-	Dev     bool        `json:"dev,omitempty"`
+	Name    string `json:"name"`
+	Dir     string `json:"dir"`
+	DataDir string `json:"dataDir"`
+	Dev     bool   `json:"dev,omitempty"`
 }
 
 // InitializeParams opens the session.
 type InitializeParams struct {
+	// Protocol is ProtocolVersion, which the plugin answers with its own.
 	Protocol int        `json:"protocol"`
 	Host     HostInfo   `json:"host"`
 	Plugin   PluginInfo `json:"plugin"`
-	// Flags are the plugin's live flags on threads (kept across its restarts and the
-	// daemon's), so it can reconcile them: clear what no longer holds. Since flags are
-	// notifications, a flag the user dismissed is not among them.
-	//
-	// Deprecated: a notification's key is its own reconciliation: post what holds,
-	// withdraw what no longer does (Host.Notify, Host.WithdrawNotification).
-	Flags []Flag `json:"flags,omitempty"`
 }
 
 // Narrowing drops manifest contributions the plugin cannot serve right now.
@@ -234,12 +213,12 @@ const (
 	ConfirmNever = "never"
 	// ConfirmAsk: the host hands it to the GUI, which runs it through its own confirm dialog,
 	// and answers at once with AskedResult as JSON (still CodeConfirmationRequired when no GUI
-	// is connected). The plugin learns the outcome from events.
+	// is connected). The command runs once the user says yes. A plugin that has to know follows
+	// what the command changes with Watch: nothing tells it of a user who says no.
 	ConfirmAsk = "ask"
 	// ConfirmYes: the plugin answers it, as the CLI's --yes does, and the command runs without
 	// a question. A second question, about uncommitted work that a removal would delete, still
-	// fails with CodeConfirmationRequired: only the argument it names (force) answers that. An
-	// older host takes it for ConfirmNever (HasCapability("invoke.yes")).
+	// fails with CodeConfirmationRequired: only the argument it names (force) answers that.
 	ConfirmYes = "yes"
 )
 
@@ -252,11 +231,8 @@ type AskedResult struct {
 	// call fails with CodeConfirmationRequired).
 	Windows int `json:"windows"`
 	// Receivers is how many event streams got the request: the windows, but also CLI
-	// events streams and plugins. Not a window count.
+	// events streams. Not a window count.
 	Receivers int `json:"receivers"`
-	// Delivered is Receivers under its old name, kept for plugins that read it: read
-	// Windows (or Receivers) instead.
-	Delivered int `json:"delivered"`
 }
 
 // LogParams is the log notification's params.
@@ -279,9 +255,6 @@ func (p *LogParams) UnmarshalJSON(b []byte) error {
 	*p = LogParams(v)
 	return nil
 }
-
-// SecretSharingCapability advertises the backend's cross-plugin credential methods.
-const SecretSharingCapability = "secrets.share.v1"
 
 // SecretAccess is one independently revocable permission on a named key.
 type SecretAccess string
@@ -344,47 +317,6 @@ type SecretListResult struct {
 	Secrets []SecretInfo `json:"secrets"`
 }
 
-// Flag levels for Host.SetFlag.
-const (
-	// FlagAttention becomes a warning notification.
-	//
-	// Deprecated: use NotifyWarning in a Notification (Host.Notify).
-	FlagAttention = "attention"
-	// FlagError becomes an error notification.
-	//
-	// Deprecated: use NotifyError in a Notification (Host.Notify).
-	FlagError = "error"
-	// FlagNone withdraws the flag's notification.
-	//
-	// Deprecated: use Host.WithdrawNotification.
-	FlagNone = "none"
-)
-
-// Flag raises (or with FlagNone clears) the plugin's flag on a thread. A thread has at
-// most one flag per plugin; setting another replaces it. The host shows it as a
-// notification naming the thread, from the plugin, with the reason as its title (an
-// empty reason reads "<display name> flagged this thread"), warning for attention and
-// error for error. An until-seen one is cleared when the user opens the thread.
-//
-// Deprecated: post a Notification with ThreadID set (Host.Notify).
-type Flag struct {
-	ThreadID string `json:"threadId"`
-	Level    string `json:"level"`
-	// Reason is one line, at most 80 characters ("deploy stage failed").
-	Reason string `json:"reason,omitempty"`
-	// UntilSeen clears the flag when the user opens the thread (at once when it is open).
-	UntilSeen bool `json:"untilSeen,omitempty"`
-	// SetAt is when the host recorded it (in InitializeParams.Flags; ignored on set).
-	SetAt time.Time `json:"setAt,omitzero"`
-}
-
-// FlagResult is thread/setFlag's answer: whether anything changed.
-//
-// Deprecated: Host.Notify answers a NotifyResult.
-type FlagResult struct {
-	Changed bool `json:"changed"`
-}
-
 // ContextParams is context/set's params: a predicate key under "<plugin>.", global or
 // for one thread or project.
 type ContextParams struct {
@@ -415,28 +347,7 @@ type EnvironmentResult struct {
 	Issues  []string `json:"issues,omitempty"`
 }
 
-// SubscribeParams is events/subscribe's params.
-type SubscribeParams struct {
-	Sources []string `json:"sources"`
-}
-
-// SubscribeResult names the subscription events/event carries.
-type SubscribeResult struct {
-	Subscription string `json:"subscription"`
-}
-
-// Event is one subscribed event (events/event). Event is the protojson of
-// codefoundry.v1.Event, the shape the GUI's client sees. Snapshot marks the frames that
-// bring the plugin to a source's current state: right after Subscribe, and again when
-// the plugin fell behind and the host dropped events of the source.
-type Event struct {
-	Subscription string          `json:"subscription"`
-	Snapshot     bool            `json:"snapshot,omitempty"`
-	Event        json.RawMessage `json:"event"`
-}
-
-// Toast levels. ToastSuccess needs a host announcing ToastDescriptionCapability; an older
-// host shows it as ToastInfo.
+// Toast levels.
 const (
 	ToastSuccess   = "success"
 	ToastInfo      = "info"
@@ -444,18 +355,13 @@ const (
 	ToastError     = "error"
 )
 
-// ToastDescriptionCapability is announced by a host that knows ToastSuccess and
-// ToastParams.Description. An older host shows a success toast as info and drops the
-// description, so a toast must read right from its text alone.
-const ToastDescriptionCapability = "view.toast.description"
-
 // ToastParams is view/toast's params.
 type ToastParams struct {
 	Instance string `json:"instance,omitempty"`
 	Level    string `json:"level"`
 	// Text is the toast's title: short ("Note saved", "Build #42 queued again").
 	Text string `json:"text"`
-	// Description is optional detail under the title (ToastDescriptionCapability).
+	// Description is optional detail under the title.
 	Description string `json:"description,omitempty"`
 }
 
@@ -515,16 +421,13 @@ type SurfaceAct struct {
 	Context UiContext `json:"context"`
 	// Version is the revision the user acted on (it may be older than the latest).
 	Version uint64 `json:"version"`
-	// Action is the PageAction's key, and so is Key.
+	// Action is the PageAction's key.
 	Action string `json:"action"`
-	Key    string `json:"key,omitempty"`
 }
 
 // ViewUpdateParams is view/update's params.
 type ViewUpdateParams struct {
-	// UIVersion is the version of the page contract, as in the manifest.
-	UIVersion int    `json:"uiVersion"`
-	Instance  string `json:"instance"`
+	Instance string `json:"instance"`
 	// View is the Page.
 	View json.RawMessage `json:"view"`
 }
@@ -592,7 +495,7 @@ type ThreadRef struct {
 
 // PluginThread is one of the plugin's threads (thread/list).
 type PluginThread struct {
-	ThreadID  string `json:"threadId"`
+	ID        string `json:"id"`
 	Title     string `json:"title"`
 	Cwd       string `json:"cwd"`
 	ProjectID string `json:"projectId,omitempty"`
@@ -616,7 +519,7 @@ type ThreadListResult struct {
 }
 
 // TerminalCreateParams is terminal/create's params: a terminal the plugin owns, which
-// ui.focus.terminal shows in a terminal tab.
+// terminal.open shows in a tab.
 type TerminalCreateParams struct {
 	// Argv is the program and its arguments (argv[0] is looked up on PATH). For the
 	// user's own tools and aliases run "$SHELL", "-lc", "…".
@@ -641,10 +544,10 @@ type TerminalRef struct {
 
 // PluginTerminal is one of the plugin's terminals (terminal/list).
 type PluginTerminal struct {
-	TerminalID string   `json:"terminalId"`
-	Title      string   `json:"title"`
-	Argv       []string `json:"argv"`
-	Cwd        string   `json:"cwd"`
+	ID    string   `json:"id"`
+	Title string   `json:"title"`
+	Argv  []string `json:"argv"`
+	Cwd   string   `json:"cwd"`
 	// State is running or exited; an exited terminal stays (its output readable) until
 	// the plugin closes it.
 	State     string    `json:"state"`
@@ -665,7 +568,7 @@ type TerminalReadParams struct {
 // scrollback above them) as plain text, one line per row, trailing spaces trimmed, no
 // escape sequences, no newline after the last line (blank rows below it are dropped).
 // Truncated: only its last MaxBytes, from a line start. Lines is how many lines Text
-// has (0 for none; a host before pluginsdk v0.2.1 sets it with Scrollback only).
+// has (0 for none).
 //
 // With Scrollback, Text is the scrollback the terminal kept (its last 30,000 rows by
 // default, the scrollback rows setting) and the screen below it, oldest line first, a

@@ -12,7 +12,6 @@ import (
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
-	"github.com/alexwaumann/code-foundry/pluginsdk"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
@@ -23,7 +22,6 @@ func init() {
 	provide(func(d Deps) plugin.Provider { return plugin.Watched(pageapi.PluginEnvironments, pluginEnvironment{d}) })
 	provide(func(d Deps) plugin.Provider { return plugin.Watched(pageapi.PluginInstalls, pluginInstalls{d}) })
 	provide(func(d Deps) plugin.Provider { return plugin.Watched(pageapi.PluginBrowse, pluginBrowse{d}) })
-	provide(func(d Deps) plugin.Provider { return plugin.OneShot(pageapi.PluginRemovals, pluginRemovals{}) })
 }
 
 // Plugins is the plugin store, as the app's windows ask it and itself.
@@ -166,7 +164,7 @@ func (p pluginLogs) Read(ctx context.Context, a pageapi.PluginLogsArgs) (out pag
 	out = pageapi.PluginLog{Path: res.GetPath(), Earlier: first > 0}
 	for _, l := range lines[first:] {
 		out.Lines = append(out.Lines, pageapi.PluginLogLine{
-			Seq: int32(l.GetSeq()), Time: timeOf(l.GetTime()), Source: closed[pageapi.PluginLogSource](l.GetSource()), Level: closed[pageapi.PluginLogLevel](l.GetLevel()), Text: l.GetText(),
+			Seq: int32(l.GetSeq()), At: timeOf(l.GetTime()), Source: closed[pageapi.PluginLogSource](l.GetSource()), Level: closed[pageapi.PluginLogLevel](l.GetLevel()), Text: l.GetText(),
 		})
 	}
 	return out, nil
@@ -319,19 +317,4 @@ func (p pluginBrowse) Changes(pageapi.None) []plugin.Change {
 		_, read := e.(plugin.RegistryChanged)
 		return read || installedChanged("")(e)
 	}))}
-}
-
-// pluginRemovals is the calls of the SDK that are on their way out.
-type pluginRemovals struct{}
-
-func (pluginRemovals) Normalize(*pageapi.None) error { return nil }
-
-func (pluginRemovals) Read(context.Context, pageapi.None) (out pageapi.SDKRemovals, err error) {
-	for _, r := range pluginsdk.Removals {
-		out.Removals = append(out.Removals, pageapi.SDKRemoval{
-			Symbols: r.Symbols, Method: r.Method, Replacement: r.Replacement, Hint: r.Hint, Stage: pageapi.SDKRemovalStage(r.Stage),
-			Deprecated: r.Deprecated, Retired: r.Retired,
-		})
-	}
-	return out, nil
 }

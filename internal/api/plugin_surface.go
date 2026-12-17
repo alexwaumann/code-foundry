@@ -189,8 +189,8 @@ loop:
 					break loop
 				case surfacePending(u.State):
 					settle = nil
-				case view != nil, u.State.PluginState == plugin.StateFailed:
-					// Of a plugin that failed there is at most a cached view still to come.
+				case view != nil, u.State.PluginState == plugin.StateFailed, u.State.PluginState == plugin.StateIncompatible:
+					// Of a plugin that does not run there is at most a cached view still to come.
 					settle = time.After(getSurfaceSettle)
 				}
 			case u.View != nil:
@@ -284,7 +284,7 @@ func (h *Plugin) Act(ctx context.Context, req *connect.Request[v1.SurfaceActRequ
 	if err := h.surfaces.DevSettle(ctx, surfacePlugin(m.GetRef().GetPlugin(), inst)); err != nil {
 		return nil, pluginError(err)
 	}
-	ar := plugin.ActRequest{Instance: m.GetInstance(), Version: m.GetVersion(), Key: m.GetKey(), Action: m.GetAction()}
+	ar := plugin.ActRequest{Instance: m.GetInstance(), Version: m.GetVersion(), Action: m.GetAction()}
 	if m.GetContext() != nil {
 		ar.Context = contextFromProto(m.GetContext())
 	}

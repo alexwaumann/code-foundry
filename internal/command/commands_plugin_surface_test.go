@@ -63,7 +63,7 @@ func TestPluginSurfaceCommands(t *testing.T) {
 	}
 	reqs := b.Requests()[n:]
 	act := reqs[1].(*v1.SurfaceActRequest)
-	if act.GetInstance() != "hello/demo/thread:s-1" || act.GetVersion() != 4 || act.GetKey() != "save" {
+	if act.GetInstance() != "hello/demo/thread:s-1" || act.GetVersion() != 4 || act.GetAction() != "save" {
 		t.Errorf("act request %v", act)
 	}
 	if after := reqs[2].(*v1.GetSurfaceRequest); after.GetRef().GetInstance() != "hello/demo/thread:s-1" || after.GetSettleMs() != 500 {
@@ -73,22 +73,19 @@ func TestPluginSurfaceCommands(t *testing.T) {
 		t.Errorf("act --json %s", js)
 	}
 	n = len(b.Requests())
-	res, err = reg.Invoke(ctx, uctx, "plugin.act", map[string]string{"name": "hello", "surface": "demo", "key": "click", "quiet": "true"})
+	res, err = reg.Invoke(ctx, uctx, "plugin.act", map[string]string{"name": "hello", "surface": "demo", "action": "click", "quiet": "true"})
 	if err != nil || res.Message != "acted on click (view version 4)" || len(b.Requests()) != n+2 {
 		t.Errorf("act --quiet = %q, %v (%d requests)", res.Message, err, len(b.Requests())-n)
 	}
 	if _, err := reg.Invoke(ctx, uctx, "plugin.act", map[string]string{"name": "hello", "surface": "demo"}); err == nil || !strings.Contains(err.Error(), "name the action") {
 		t.Errorf("act without an action: %v", err)
 	}
-	if _, err := reg.Invoke(ctx, uctx, "plugin.act", map[string]string{"name": "hello", "surface": "demo", "key": "x", "action": "y"}); err == nil || !strings.Contains(err.Error(), "two actions") {
-		t.Errorf("two actions: %v", err)
-	}
-	res, err = reg.Invoke(ctx, uctx, "plugin.act", map[string]string{"name": "hello", "surface": "demo", "key": "open", "version": "2", "quiet": "true"})
+	res, err = reg.Invoke(ctx, uctx, "plugin.act", map[string]string{"name": "hello", "surface": "demo", "action": "open", "version": "2", "quiet": "true"})
 	if err != nil || res.Message != "acted on open (view version 2)" {
 		t.Errorf("act with version = %q, %v", res.Message, err)
 	}
 	b.Got = &v1.GetSurfaceResponse{State: &v1.SurfaceState{Phase: v1.SurfacePhase_SURFACE_PHASE_NOT_RESPONDING, Message: "no view 10s after opening"}}
-	if _, err := reg.Invoke(ctx, uctx, "plugin.act", map[string]string{"name": "hello", "surface": "demo", "key": "x"}); err == nil ||
+	if _, err := reg.Invoke(ctx, uctx, "plugin.act", map[string]string{"name": "hello", "surface": "demo", "action": "x"}); err == nil ||
 		!strings.Contains(err.Error(), "sent no view yet (not responding: no view 10s after opening)") {
 		t.Errorf("no view: %v", err)
 	}
@@ -194,12 +191,11 @@ func TestHeadlessPageFlags(t *testing.T) {
 		{"surface", map[string]string{"args": "{}"}},
 		{"act", map[string]string{"invoke": "thread.pin", "args": "[]"}},
 		{"act", map[string]string{"request": "save", "args": "[]"}},
-		{"act", map[string]string{"request": "save", "key": "reset"}},
+		{"act", map[string]string{"request": "save", "action": "reset"}},
 		{"act", map[string]string{"request": "save", "invoke": "thread.pin"}},
 		{"act", map[string]string{"invoke": "thread.pin", "args": strings.Repeat(" ", 8192) + "{}"}},
-		{"act", map[string]string{"invoke": "thread.pin", "key": "open-thread"}},
 		{"act", map[string]string{"invoke": "thread.pin", "action": "submit"}},
-		{"act", map[string]string{"args": "{}", "key": "foo"}},
+		{"act", map[string]string{"args": "{}", "action": "foo"}},
 	} {
 		tc.flags["name"], tc.flags["surface"] = "demo", "main"
 		if _, err := r.Invoke(t.Context(), command.Context{Origin: command.OriginCLI}, "plugin."+tc.verb, tc.flags); !errors.Is(err, command.ErrInvalidArgs) {

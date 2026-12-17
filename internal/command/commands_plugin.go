@@ -326,7 +326,8 @@ func formatPlugins(ps []*v1.Plugin, dir string) string {
 			state += " (dev)"
 		}
 		note := ""
-		if p.GetState() == v1.PluginState_PLUGIN_STATE_CRASHED || p.GetState() == v1.PluginState_PLUGIN_STATE_FAILED {
+		switch p.GetState() {
+		case v1.PluginState_PLUGIN_STATE_CRASHED, v1.PluginState_PLUGIN_STATE_FAILED, v1.PluginState_PLUGIN_STATE_INCOMPATIBLE:
 			note = p.GetLastError()
 		}
 		if b := p.GetDevBuild(); p.GetDevWatch() && b.GetState() == v1.PluginDevBuildState_PLUGIN_DEV_BUILD_STATE_FAILED && note == "" {
@@ -337,11 +338,13 @@ func formatPlugins(ps []*v1.Plugin, dir string) string {
 			note = "new: code-foundry plugin enable " + p.GetName()
 		case p.GetState() == v1.PluginState_PLUGIN_STATE_CRASHED && p.GetNextRestartAt() != nil:
 			note = fmt.Sprintf("%s (restart %d)", note, p.GetRestarts())
+		case p.GetState() == v1.PluginState_PLUGIN_STATE_INCOMPATIBLE && p.GetUpdateAvailable():
+			note += ": code-foundry plugin update " + p.GetName()
 		case p.GetUpdateAvailable() && note == "":
 			note = p.GetUpdateVersion() + " available: code-foundry plugin update " + p.GetName()
 		case p.GetHeldUpdate() != nil && note == "":
 			h := p.GetHeldUpdate()
-			note = h.GetVersion() + " needs Code Foundry " + h.GetMinHostVersion() + " (this is " + h.GetHostVersion() + ")"
+			note = h.GetVersion() + " needs " + hostWords(h.GetMinHostVersion()) + " (this is " + h.GetHostVersion() + ")"
 		case note == "" && len(p.GetIssues()) > 0:
 			note = p.GetIssues()[0]
 		}

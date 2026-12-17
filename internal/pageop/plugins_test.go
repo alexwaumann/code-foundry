@@ -67,7 +67,7 @@ func TestPluginReadsGiveNoSecret(t *testing.T) {
 	}})
 	all := ""
 	for op, args := range map[string]string{
-		"plugin.list": `{}`, "plugin.get": `{"name":"demo"}`, "plugin.environment": `{}`, "plugin.logs": `{"name":"demo"}`, "plugin.installs": `{}`, "plugin.removals": `{}`,
+		"plugin.list": `{}`, "plugin.get": `{"name":"demo"}`, "plugin.environment": `{}`, "plugin.logs": `{"name":"demo"}`, "plugin.installs": `{}`,
 	} {
 		res := told(m.ReadArtifactResource(t.Context(), op, args))
 		if !strings.HasPrefix(res, "{") {
@@ -205,11 +205,4 @@ func TestPluginInstalls(t *testing.T) {
 			}
 		}
 	})
-}
-
-func TestPluginRemovals(t *testing.T) {
-	m, _ := withPlugins(t)
-	if got := read[pageapi.SDKRemovals](t, m, "plugin.removals", `{}`).Removals; len(got) != len(pluginsdk.Removals) {
-		t.Errorf("%d removals, want %d", len(got), len(pluginsdk.Removals))
-	}
 }

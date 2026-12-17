@@ -23,7 +23,6 @@ type CompanionHost interface {
 
 func init() {
 	hostMethods[pluginsdk.MethodSurfaceCompanion] = (*actor).surfaceCompanion
-	hostCapabilities = append(hostCapabilities, pluginsdk.CompanionCapability)
 }
 
 var taskKey = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$`)

@@ -12,7 +12,6 @@ import (
 // view/toast (registered with the surface methods in surface_act.go). The host announces
 // the success level and the description (docs/notes/toast-plugin-levels.md): an older host
 // shows success as info and drops the description.
-func init() { hostCapabilities = append(hostCapabilities, pluginsdk.ToastDescriptionCapability) }
 
 // maxToastsPerSecond bounds a plugin's toasts.
 const maxToastsPerSecond = 1

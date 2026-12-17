@@ -1,5 +1,5 @@
 /**
- * Thread lifecycle and placement: creating, forking, naming, moving, setup, checkouts, pins, archive, snooze, unread, labels, flags, restart and removal.
+ * Thread lifecycle and placement: creating, forking, naming, moving, setup, checkouts, pins, archive, snooze, unread, labels, restart and removal.
  *
  * This area's commands and RPCs, laid over what mock/world.ts and mock/server.ts serve
  * (mock/areas/index.ts). A command is an entry of `commands`; one named like an entry of
@@ -63,7 +63,6 @@ import {
   snoozeEventsText,
   SNOOZE_UNTIL_HELP,
   subtreeConfirmText,
-  tabwrite,
   threadDetail,
   threadLabel,
   threadNameOrId,
@@ -766,29 +765,6 @@ function runGet(w: World, a: Args): InvokeResult {
   return result(threadDetail(t, names), json(t));
 }
 
-// ---- Flags ----------------------------------------------------------------------------------------
-
-/** The flags' rows (flagViews): errors first, newest first, then by plugin. */
-function flagViews(flags: B.Flag[]) {
-  const level = (l: string) => (l === "warning" ? "attention" : l === "error" ? "error" : "");
-  return flags
-    .map((f) => ({ plugin: f.source, level: level(f.level), reason: f.title, setAt: f.updatedAt, untilSeen: f.untilSeen, notificationId: f.id, status: f.status }))
-    .sort((x, y) => (x.level === "error") !== (y.level === "error") ? (x.level === "error" ? -1 : 1) : y.setAt.getTime() - x.setAt.getTime() || (x.plugin < y.plugin ? -1 : x.plugin > y.plugin ? 1 : 0));
-}
-
-/** time.DateTime in local time. */
-function dateTime(d: Date): string {
-  const p = (n: number) => String(n).padStart(2, "0");
-  return `${String(d.getFullYear())}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
-}
-
-/** formatFlags. */
-function formatFlags(s: Thread, flags: ReturnType<typeof flagViews>): string {
-  if (flags.length === 0) return `thread ${threadLabel(s)} has no flags`;
-  const lines = ["PLUGIN\tLEVEL\tREASON\tSET\tUNTIL SEEN\tNOTIFICATION", ...flags.map((f) => `${f.plugin}\t${f.level}\t${f.reason}\t${dateTime(f.setAt)}\t${f.untilSeen ? "yes" : "no"}\t${f.notificationId} (${f.status})`)];
-  return tabwrite(lines, 0, 2).replace(/\n+$/, "");
-}
-
 // ---- Commands -----------------------------------------------------------------------------------
 
 /** A command's run that awaits nothing, as an InvokeOut. */
@@ -1080,22 +1056,6 @@ export const commands: AreaCommands = (w) => {
         return out(result(`labels of thread ${threadLabel(s)}: ${s.labels.length === 0 ? "none" : s.labels.join(", ")}`, json(s)));
       },
     }),
-    verb("thread.flags", {
-      when: hasThread,
-      run: (_c, a) => {
-        const s = msg(w, w.thread(a.id ?? ""));
-        const flags = flagViews(B.flagsOn(w, s.id, ""));
-        return out(result(formatFlags(s, flags), { threadId: s.id, flags: flags.map((f) => ({ ...f, setAt: f.setAt.toISOString() })) }));
-      },
-    }),
-    verb("thread.flag.clear", {
-      when: hasThread,
-      run: async (_c, a) => {
-        const { s, cleared } = await B.clearFlags(w, a.id ?? "", a.plugin ?? "");
-        const t = msg(w, s);
-        return result(`cleared ${String(cleared)} ${cleared === 1 ? "flag" : "flags"} on thread ${threadLabel(t)}`, JSON.stringify({ thread: toJson(ThreadSchema, t), cleared }));
-      },
-    }),
     verb("thread.checkouts", {
       run: (c, a) => {
         // No id and no cwd: the active thread (the palette's, or a thread's own CLI).
@@ -1340,11 +1300,6 @@ export const threadService: AreaService<typeof ThreadService> = (w) => ({
   checkouts: (req) => guard(() => B.checkouts(w, req.id, req.cwd)),
   checkPlacement: (req) => guard(() => B.checkPlacement(w, req.projectIds, req.branch, req.checkoutMode)),
   label: (req) => guard(() => ({ thread: w.threadMsg(B.label(w, req.id, req.add, req.remove, req.clear)) })),
-  clearFlags: (req) =>
-    guard(async () => {
-      const r = await B.clearFlags(w, req.id, req.plugin);
-      return { thread: w.threadMsg(r.s), cleared: r.cleared };
-    }),
   reseed: (req) =>
     guard(() => {
       B.cleanSeed(req.systemPromptAppend, req.addDirs, req.prefix);

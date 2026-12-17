@@ -123,12 +123,12 @@ var openVerbs = []struct {
 	{"mcp", map[string]string{}, "mcp"},
 }
 
-// Each view.open verb and its view.panel alias, from the thread's CLI: one open_surface of a
+// Each view.open verb, from the thread's CLI: one open_surface of a
 // tab linked to the thread, placed beside it (a new pane on its right: there is room), the
 // user's focus where it was, and no intent: the tab is the whole effect.
 func TestViewOpenPlacesALinkedTab(t *testing.T) {
 	for _, v := range openVerbs {
-		for _, name := range []string{"view.open." + v.item, "view.panel." + v.item} {
+		for _, name := range []string{"view.open." + v.item} {
 			t.Run(name, func(t *testing.T) {
 				f := newOpenFixture(t)
 				res := f.run(t, selfCLI, name, v.args)
@@ -229,19 +229,19 @@ func TestViewOpenIdentity(t *testing.T) {
 		kind  string
 		tabs  int
 	}{
-		{name: "the same diff twice", kind: "diff", tabs: 1, calls: []call{{"view.open.diff", nil}, {"view.panel.diff", map[string]string{"path": "/wt/a.go"}}}},
+		{name: "the same diff twice", kind: "diff", tabs: 1, calls: []call{{"view.open.diff", nil}, {"view.open.diff", map[string]string{"path": "/wt/a.go"}}}},
 		{name: "a diff of another checkout", kind: "diff", tabs: 2, calls: []call{{"view.open.diff", nil}, {"view.open.diff", map[string]string{"path": "/api/x.go"}}}},
 		{name: "a titled diff", kind: "diff", tabs: 2, calls: []call{{"view.open.diff", nil}, {"view.open.diff", map[string]string{"title": "The fix"}}}},
 		{name: "a diff a thread framed with a side", kind: "diff", tabs: 2, calls: []call{{"view.open.diff", nil}, {"view.open.diff", map[string]string{"base": "main"}}}},
 		{name: "a diff a thread framed with a note", kind: "diff", tabs: 2, calls: []call{{"view.open.diff", nil}, {"view.open.diff", map[string]string{"path": "/wt/a.go", "note": "Why"}}}},
-		{name: "the same pull request twice", kind: "pullrequest", tabs: 1, calls: []call{{"view.open.pr", map[string]string{"number": "7"}}, {"view.panel.pr", map[string]string{"number": "7"}}}},
+		{name: "the same pull request twice", kind: "pullrequest", tabs: 1, calls: []call{{"view.open.pr", map[string]string{"number": "7"}}, {"view.open.pr", map[string]string{"number": "7"}}}},
 		{name: "another pull request", kind: "pullrequest", tabs: 2, calls: []call{{"view.open.pr", map[string]string{"number": "7"}}, {"view.open.pr", map[string]string{"number": "12"}}}},
 		{name: "the same file twice", kind: "file", tabs: 1, calls: []call{{"view.open.file", map[string]string{"path": "/wt/a.go"}}, {"view.open.file", map[string]string{"path": "/wt/a.go", "line": "3"}}}},
 		{name: "another file", kind: "file", tabs: 2, calls: []call{{"view.open.file", map[string]string{"path": "/wt/a.go"}}, {"view.open.file", map[string]string{"path": "/wt/b.go"}}}},
 		{name: "the same gallery title twice", kind: "gallery", tabs: 1, calls: []call{
 			{"view.open.gallery", map[string]string{"title": "Shots", "images": `[{"path":"/wt/shot.png"}]`}},
 			{"view.open.gallery", map[string]string{"title": "Shots", "images": `[{"path":"/wt/shot.png","caption":"Now"}]`}}}},
-		{name: "mcp twice", kind: "mcp", tabs: 1, calls: []call{{"view.open.mcp", nil}, {"view.panel.mcp", nil}}},
+		{name: "mcp twice", kind: "mcp", tabs: 1, calls: []call{{"view.open.mcp", nil}, {"view.open.mcp", nil}}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -478,7 +478,7 @@ func TestThreadFocusOpensItsTab(t *testing.T) {
 	}
 }
 
-// ui.focus.terminal focuses the terminal's tab, opening it by the rules when it has none: a
+// terminal.open focuses the terminal's tab, opening it by the rules when it has none: a
 // thread's shell linked to the thread, a project's unlinked; a quick terminal opens under its
 // thread, whose tab takes the focus.
 func TestFocusTerminalOpensItsTab(t *testing.T) {
@@ -487,23 +487,23 @@ func TestFocusTerminalOpensItsTab(t *testing.T) {
 	free := &v1.Terminal{Id: "t-fr1", Labels: termlabel.Free()}
 
 	f := newOpenFixture(t, shell, quick, free)
-	f.run(t, fromCLI, "ui.focus.terminal", map[string]string{"id": "t-sh1"})
+	f.run(t, fromCLI, "terminal.open", map[string]string{"id": "t-sh1"})
 	tabs := f.tabsOf("terminal")
 	if len(tabs) != 1 || tabs[0].Thread != self || tabs[0].Params[core.TerminalParam] != "t-sh1" || !strings.HasSuffix(f.focus(), "/"+tabs[0].ID) {
 		t.Fatalf("terminal tabs %+v, focus %s: want t-sh1's, linked to the thread and focused", tabs, f.focus())
 	}
 	// Again: the same tab.
-	f.run(t, fromCLI, "ui.focus.terminal", map[string]string{"id": "t-sh1"})
+	f.run(t, fromCLI, "terminal.open", map[string]string{"id": "t-sh1"})
 	if n := len(f.tabsOf("terminal")); n != 1 {
 		t.Errorf("%d terminal tabs after a second focus, want 1", n)
 	}
 
-	f.run(t, fromCLI, "ui.focus.terminal", map[string]string{"id": "t-fr1"})
+	f.run(t, fromCLI, "terminal.open", map[string]string{"id": "t-fr1"})
 	if tabs := f.tabsOf("terminal"); len(tabs) != 2 || tabs[1].Thread != "" {
 		t.Errorf("terminal tabs %+v, want the free shell's, unlinked", tabs)
 	}
 
-	f.run(t, fromCLI, "ui.focus.terminal", map[string]string{"id": "t-qk1"})
+	f.run(t, fromCLI, "terminal.open", map[string]string{"id": "t-qk1"})
 	if ts := f.state().Threads[self]; ts == nil || ts.Quick == nil || !ts.Quick.Open {
 		t.Errorf("thread state %+v, want the quick terminal open", ts)
 	}
@@ -594,7 +594,7 @@ func withParam(st *core.State, id, k, v string) *core.State {
 	return st
 }
 
-// ui.focus.terminal --pane (a pane's "+" menu): a running terminal with no tab gets one in that
+// terminal.open --pane (a pane's "+" menu): a running terminal with no tab gets one in that
 // pane, even another space's; one that has a tab is focused where it is.
 func TestFocusTerminalInAPane(t *testing.T) {
 	free := &v1.Terminal{Id: "t-fr1", Labels: termlabel.Free()}
@@ -611,11 +611,11 @@ func TestFocusTerminalInAPane(t *testing.T) {
 		}
 		return ""
 	}
-	f.run(t, fromCLI, "ui.focus.terminal", map[string]string{"id": "t-fr1", "pane": "p-two"})
+	f.run(t, fromCLI, "terminal.open", map[string]string{"id": "t-fr1", "pane": "p-two"})
 	if got := paneOf("t-fr1"); got != "p-two" {
 		t.Fatalf("the free shell's tab is in %q, want p-two", got)
 	}
-	f.run(t, fromCLI, "ui.focus.terminal", map[string]string{"id": "t-fr1", "pane": "p-main"})
+	f.run(t, fromCLI, "terminal.open", map[string]string{"id": "t-fr1", "pane": "p-main"})
 	if got, n := paneOf("t-fr1"), len(f.tabsOf("terminal")); got != "p-two" || n != 1 {
 		t.Errorf("after a second call: in %q with %d terminal tabs, want the one tab still in p-two", got, n)
 	}

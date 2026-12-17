@@ -271,8 +271,7 @@ type WakeFire struct {
 	Title string `json:"title"`
 	// Payload is any JSON (at most MaxWakePayload bytes), handed to the agent as is.
 	Payload json.RawMessage `json:"payload,omitempty"`
-	// Notification, when set, is the event's notification (NotificationsCapability): raised
-	// only when no subscribed thread got the wake, unless it is time-sensitive (FireWakeNotify).
+	// Notification, when set, is the event's notification: raised only when no subscribed thread got the wake, unless it is time-sensitive (FireWakeNotify).
 	Notification *Notification `json:"notification,omitempty"`
 }
 

@@ -189,7 +189,6 @@ func pageReads() []pageReadCase {
 		}},
 		{op: "pr.image", name: "photo", args: `{"repo":"O/R","number":7,"url":"` + readPhoto + `"}`, set: detail},
 		{op: "pr.checks", name: "named", args: `{"repo":"O/R","number":7}`, watch: true, set: checks},
-		{op: "pr.checks", name: "named", args: `{"repo-slug":"O/R","number":7}`, set: checks}, // as pages spelled it once
 		{op: "pr.checks", name: "thread", args: `{"repo":"o/r","number":7}`, plugin: `{}`, inThread: true, set: checks},
 		{op: "pr.checks", name: "truncated", args: `{"repo":"o/r","number":7}`, set: truncatedChecks},
 		{op: "project.list", name: "full", args: `{}`, watch: true, set: func(p *operationPages) {

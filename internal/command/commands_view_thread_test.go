@@ -180,7 +180,7 @@ func sameIntents(t *testing.T, got, want []*v1.UiIntent) {
 	}
 }
 
-// view.open.mcp and its alias, from the app and the CLI: the tab of the thread --thread names
+// view.open.mcp, from the app and the CLI: the tab of the thread --thread names
 // (the app's selected thread, the CLI's own), and no intent. --focus takes the user there.
 func TestItemVerbThreadScope(t *testing.T) {
 	gui := command.Context{ActiveThreadID: "s-aaaaaaaaaaa1", ActiveWorkspaceID: "w1", ActiveProjectID: "r1", ActiveWorktreePath: "/wt", ActiveView: "thread"}
@@ -203,26 +203,24 @@ func TestItemVerbThreadScope(t *testing.T) {
 			wantMsg: "thread s-aaaaaaaaaaa1's tab is not open, so tab t-n1 opened in pane p-n1, the focused pane of its space; it has the user's focus; windows=1"},
 	}
 	th := &commandtest.Thread{Current: richThread()}
-	for _, verb := range []string{"view.open.mcp", "view.panel.mcp"} {
-		for _, tt := range tests {
-			t.Run(verb+"/"+tt.name, func(t *testing.T) {
-				reg, emit := panelRegistry(t, th)
-				res, err := reg.Invoke(context.Background(), tt.ctx, verb, tt.args)
-				if err != nil {
-					t.Fatal(err)
-				}
-				sameIntents(t, emit.Intents(), nil)
-				if tb := opened(t, reg, res); tb.Kind != "mcp" || tb.Thread != tt.wantThread {
-					t.Errorf("tab = %+v, want mcp of %s", tb, tt.wantThread)
-				}
-				if out := res.JSON.(command.PanelResult); out.Thread != tt.wantThread || out.TabFocused != tt.wantFocus || out.Windows != 1 {
-					t.Errorf("JSON = %+v, want thread %s, focused %v, windows 1", out, tt.wantThread, tt.wantFocus)
-				}
-				if res.Message != tt.wantMsg {
-					t.Errorf("message = %q, want %q", res.Message, tt.wantMsg)
-				}
-			})
-		}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			reg, emit := panelRegistry(t, th)
+			res, err := reg.Invoke(context.Background(), tt.ctx, "view.open.mcp", tt.args)
+			if err != nil {
+				t.Fatal(err)
+			}
+			sameIntents(t, emit.Intents(), nil)
+			if tb := opened(t, reg, res); tb.Kind != "mcp" || tb.Thread != tt.wantThread {
+				t.Errorf("tab = %+v, want mcp of %s", tb, tt.wantThread)
+			}
+			if out := res.JSON.(command.PanelResult); out.Thread != tt.wantThread || out.TabFocused != tt.wantFocus || out.Windows != 1 {
+				t.Errorf("JSON = %+v, want thread %s, focused %v, windows 1", out, tt.wantThread, tt.wantFocus)
+			}
+			if res.Message != tt.wantMsg {
+				t.Errorf("message = %q, want %q", res.Message, tt.wantMsg)
+			}
+		})
 	}
 }
 
@@ -347,7 +345,7 @@ func TestPanelFile(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			reg, emit := panelRegistryWith(t, &commandtest.Thread{Current: richThread()}, panelDeps{windows: 1, files: tt.files})
-			res, err := reg.Invoke(context.Background(), inThread, "view.panel.file", tt.args)
+			res, err := reg.Invoke(context.Background(), inThread, "view.open.file", tt.args)
 			if checkItemErr(t, err, tt.code, tt.argErr) {
 				openedNothing(t, reg, emit)
 				return
@@ -406,7 +404,7 @@ func TestPanelPR(t *testing.T) {
 			if tt.repo != "" {
 				args["repo-slug"] = tt.repo
 			}
-			res, err := reg.Invoke(context.Background(), inThread, "view.panel.pr", args)
+			res, err := reg.Invoke(context.Background(), inThread, "view.open.pr", args)
 			if checkItemErr(t, err, tt.code, tt.argErr) {
 				openedNothing(t, reg, emit)
 				return
@@ -430,12 +428,12 @@ func TestPanelPR(t *testing.T) {
 func TestPanelItemVerbsScope(t *testing.T) {
 	files := &commandtest.Files{Files: []string{"/wt/a.go"}}
 	reg, emit := panelRegistryWith(t, &commandtest.Thread{Current: richThread()}, panelDeps{windows: 1, files: files})
-	_, err := reg.Invoke(context.Background(), command.Context{}, "view.panel.file", map[string]string{"path": "/wt/a.go"})
+	_, err := reg.Invoke(context.Background(), command.Context{}, "view.open.file", map[string]string{"path": "/wt/a.go"})
 	if !errors.Is(err, command.ErrUnavailable) {
 		t.Errorf("outside a thread: err = %v, want ErrUnavailable", err)
 	}
 	gui := command.Context{ActiveThreadID: "s-aaaaaaaaaaa1", ActiveView: "thread"}
-	res, err := reg.Invoke(context.Background(), gui, "view.panel.file", map[string]string{"path": "/wt/a.go"})
+	res, err := reg.Invoke(context.Background(), gui, "view.open.file", map[string]string{"path": "/wt/a.go"})
 	if err != nil {
 		t.Fatal(err)
 	}

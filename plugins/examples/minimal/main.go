@@ -77,10 +77,7 @@ type statusModel struct {
 func (s *status) render() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	var requests []string
-	if s.h.HasCapability(pluginsdk.PageRequestCapability) {
-		requests = []string{"set-count"}
-	}
+	requests := []string{"set-count"}
 	actions := []pluginsdk.PageAction{{Key: "count", Label: "Count"}}
 	if s.count > 0 {
 		actions = append(actions, pluginsdk.PageAction{Key: "reset", Label: "Reset"})

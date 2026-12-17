@@ -63,7 +63,7 @@ func RegisterPluginOwned(r *Registry, d PluginOwnedDeps) error {
 			ReadOnly:  true,
 			Title:     "List Plugin Terminals",
 			Description: "List the terminals a plugin owns (terminal/create): id, state, title, program and directory. " +
-				"terminal kill and terminal close take their ids, and ui focus terminal shows " +
+				"terminal kill and terminal close take their ids, and terminal open shows " +
 				"one in a tab; the plugin closes them, and disabling it does too.",
 			Category:     "Plugin",
 			NoKeybinding: true,

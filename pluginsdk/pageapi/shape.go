@@ -21,9 +21,6 @@ type Field struct {
 	// Max is its max tag, the most characters a text may have: 0 without one. The text may
 	// then take more room than the arguments share (Operation.ArgsLimit).
 	Max int
-	// Was is its was tag: the name of an argument in a version that pages were written for.
-	// The host takes it for Name. The generated types and the docs do not have it.
-	Was string
 }
 
 // Fields are the members of the JSON object a struct type is written as. An embedded
@@ -39,7 +36,7 @@ func Fields(t reflect.Type) []Field {
 		}
 		name, options, _ := strings.Cut(tag, ",")
 		out = append(out, Field{
-			Name: name, Type: f.Type, Doc: f.Tag.Get("doc"), Was: f.Tag.Get("was"), Min: MinOf(f.Tag), Max: maxOf(f.Tag),
+			Name: name, Type: f.Type, Doc: f.Tag.Get("doc"), Min: MinOf(f.Tag), Max: maxOf(f.Tag),
 			Optional: strings.Contains(options, "omitempty") || strings.Contains(options, "omitzero"),
 			Text:     strings.Contains(options, "string"),
 		})

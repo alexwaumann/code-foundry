@@ -134,29 +134,29 @@ func TestGetSurfaceAndAct(t *testing.T) {
 		t.Errorf("get %v", res.Msg)
 	}
 
-	act, err := c.Act(ctx, connect.NewRequest(&v1.SurfaceActRequest{Instance: key, Version: 2, Key: "go", Action: "go"}))
+	act, err := c.Act(ctx, connect.NewRequest(&v1.SurfaceActRequest{Instance: key, Version: 2, Action: "go"}))
 	if err != nil || act.Msg.GetVersion() != 2 {
 		t.Fatalf("act %v %v", act, err)
 	}
 	got := surfaces.Acts()[0]
-	if got.Instance != key || got.Key != "go" || got.Version != 2 {
+	if got.Instance != key || got.Action != "go" || got.Version != 2 {
 		t.Errorf("act request %+v", got)
 	}
 	surfaces.ActErr = fmt.Errorf("%w: it broke", plugin.ErrPluginRefused)
-	if _, err := c.Act(ctx, connect.NewRequest(&v1.SurfaceActRequest{Instance: key, Key: "go"})); connect.CodeOf(err) != connect.CodeAborted {
+	if _, err := c.Act(ctx, connect.NewRequest(&v1.SurfaceActRequest{Instance: key, Action: "go"})); connect.CodeOf(err) != connect.CodeAborted {
 		t.Errorf("plugin error: %v", err)
 	}
 	surfaces.ActErr = fmt.Errorf("%w: gone", plugin.ErrFailedPrecondition)
-	if _, err := c.Act(ctx, connect.NewRequest(&v1.SurfaceActRequest{Instance: key, Key: "go"})); connect.CodeOf(err) != connect.CodeFailedPrecondition {
+	if _, err := c.Act(ctx, connect.NewRequest(&v1.SurfaceActRequest{Instance: key, Action: "go"})); connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Errorf("precondition: %v", err)
 	}
 	// The plugin did not answer in time, or stopped while it had the act.
 	surfaces.ActErr = fmt.Errorf("plugin hello did not answer within 10s: %w", context.DeadlineExceeded)
-	if _, err := c.Act(ctx, connect.NewRequest(&v1.SurfaceActRequest{Instance: key, Key: "go"})); connect.CodeOf(err) != connect.CodeDeadlineExceeded {
+	if _, err := c.Act(ctx, connect.NewRequest(&v1.SurfaceActRequest{Instance: key, Action: "go"})); connect.CodeOf(err) != connect.CodeDeadlineExceeded {
 		t.Errorf("timeout: %v", err)
 	}
 	surfaces.ActErr = fmt.Errorf("plugin hello stopped while handling the action: %w", plugin.ErrUnavailable)
-	if _, err := c.Act(ctx, connect.NewRequest(&v1.SurfaceActRequest{Instance: key, Key: "go"})); connect.CodeOf(err) != connect.CodeUnavailable {
+	if _, err := c.Act(ctx, connect.NewRequest(&v1.SurfaceActRequest{Instance: key, Action: "go"})); connect.CodeOf(err) != connect.CodeUnavailable {
 		t.Errorf("stopped: %v", err)
 	}
 }
@@ -271,7 +271,7 @@ func TestSurfaceDevSettle(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "build failed: code-foundry plugin logs hello") {
 		t.Errorf("get: %v", err)
 	}
-	if _, err := c.Act(ctx, connect.NewRequest(&v1.SurfaceActRequest{Instance: "hello/main/thread:s-1", Key: "go"})); connect.CodeOf(err) != connect.CodeFailedPrecondition {
+	if _, err := c.Act(ctx, connect.NewRequest(&v1.SurfaceActRequest{Instance: "hello/main/thread:s-1", Action: "go"})); connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Errorf("act: %v", err)
 	}
 	if got := surfaces.Settles(); fmt.Sprint(got) != "[hello hello]" || surfaces.Watches() != 0 || len(surfaces.Acts()) != 0 {
@@ -479,13 +479,16 @@ func TestCallFrontend(t *testing.T) {
 func TestRequestPageBackend(t *testing.T) {
 	_, surfaces, c := newSurfaceServer(t)
 	surfaces.Backend = func(_ context.Context, binding string, r pluginsdk.PageRequest) (json.RawMessage, error) {
-		if binding != "document" || r.Instance != "demo/main/global" || r.Version != 7 || r.Name != "set-count" || string(r.Input) != `{"count":0}` {
+		// The backend hears which thread the page that asks is about, as with an action.
+		if binding != "document" || r.Instance != "demo/main/global" || r.Version != 7 || r.Name != "set-count" || string(r.Input) != `{"count":0}` ||
+			r.Context.ThreadID != "s-1" || r.Context.ProjectID != "p-1" {
 			return nil, plugin.ErrFailedPrecondition
 		}
 		return json.RawMessage(`{"previous":42}`), nil
 	}
 	req := &v1.RequestPageBackendRequest{
 		Instance: "demo/main/global", Binding: "document", Version: 7, Name: "set-count", InputJson: `{"count":0}`,
+		Context: &v1.UiContext{ActiveThreadId: "s-1", ActiveProjectId: "p-1"},
 	}
 	got, err := c.RequestPageBackend(t.Context(), connect.NewRequest(req))
 	if err != nil || got.Msg.DataJson != `{"previous":42}` {

@@ -272,7 +272,7 @@ func decodeArgs[A any](op pageapi.Operation, call pageCall) (A, error) {
 	case call.pageless:
 		declared = op.CallerArgs()
 	}
-	raw := presentNames(call.args, declared)
+	raw := call.args
 	fields, err := argFields(op.Name, raw, declared)
 	if err != nil {
 		return args, err
@@ -301,27 +301,6 @@ func decodeArgs[A any](op pageapi.Operation, call pageCall) (A, error) {
 		return args, fmt.Errorf("%w: %s needs a thread", ErrInvalidArgument, op.Name)
 	}
 	return args, nil
-}
-
-// presentNames is raw with the names its arguments have today, for a page written when one
-// had another (pageapi.Field.Was). A page that gives both names gets the refusal of any
-// name that is not declared.
-func presentNames(raw string, declared []pageapi.Field) string {
-	for _, f := range declared {
-		if f.Was == "" || len(raw) > pageapi.SharedArgs {
-			continue
-		}
-		var fields map[string]json.RawMessage
-		if json.Unmarshal([]byte(raw), &fields) != nil || fields[f.Was] == nil || fields[f.Name] != nil {
-			continue
-		}
-		fields[f.Name] = fields[f.Was]
-		delete(fields, f.Was)
-		if renamed, err := json.Marshal(fields); err == nil {
-			raw = string(renamed)
-		}
-	}
-	return raw
 }
 
 // argFields are the members of a page's argument object, all of them declared. Together they
@@ -512,7 +491,8 @@ func byName(ops map[string]pageapi.Operation, providers []Provider) (map[string]
 		if op, ok := ops[p.op.Name]; !ok || op != p.op {
 			return nil, fmt.Errorf("a provider for %q, which is not declared", p.op.Name)
 		}
-		if t := p.op.Result(); p.command && t != reflect.TypeFor[pageapi.None]() && t.Kind() != reflect.Pointer {
+		// A navigation's result is the navigation's own (ToOwnTab), whatever its command gives.
+		if t := p.op.Result(); p.command && p.op.Kind != pageapi.Navigation && t != reflect.TypeFor[pageapi.None]() && t.Kind() != reflect.Pointer {
 			return nil, fmt.Errorf("the command %s may have no such result to give: declare it as a pointer", p.op.Name)
 		}
 		if p.op.Needs == pageapi.InstalledPlugin {

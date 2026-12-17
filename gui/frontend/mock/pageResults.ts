@@ -30,12 +30,6 @@ export function declaredArgs(name: string, json: string, thread = ""): Record<st
   if (own.length && Buffer.byteLength(JSON.stringify(Object.fromEntries(rest))) > sharedArgs) {
     throw pageReadRefused(`the arguments other than ${own.join(" and ")} exceed ${String(sharedArgs >> 10)} KiB`);
   }
-  // A page may be from before an argument had its name.
-  for (const [was, now] of Object.entries(declared.operations[name]?.was ?? {})) {
-    if (given[was] === undefined || given[now] !== undefined) continue;
-    given[now] = given[was];
-    Reflect.deleteProperty(given, was);
-  }
   onlyDeclared(name, given, args);
   for (const [key, arg] of Object.entries(args)) {
     if (given[key] !== undefined) checkArg(name, key, given[key], arg);

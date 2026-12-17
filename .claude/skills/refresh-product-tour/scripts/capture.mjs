@@ -131,7 +131,7 @@ async function openDashboard(scene) {
   const path = "/Users/dev/.code-foundry/pages/lead/rollout.html";
   w.files.write(path, readFileSync("./rollout.html", "utf8"));
   w.pages.script(path, { owner: "lead", how: "written", consent: "allowed", unavailable: null, at: null });
-  const result = await invokeAs("lead", "view.panel.page", { path, title: "CSV rollout" });
+  const result = await invokeAs("lead", "view.open.page", { path, title: "CSV rollout" });
   assert(result.ok, result.message);
   return page.frameLocator('[data-testid="file-html-frame"]');
 }

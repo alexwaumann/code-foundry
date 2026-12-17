@@ -22,8 +22,7 @@ The copy has independent settings and data. App upgrades leave your files alone.
   "displayName": "GitHub Actions",
   "version": "0.1.0",
   "description": "Runs, jobs and failed-step logs for the selected thread's pull request.",
-  "protocol": 1,
-  "uiVersion": 2,
+  "protocol": 2,
   "exec": ["bin/gh-actions"],
   "commands": [
     {
@@ -62,11 +61,11 @@ The copy has independent settings and data. App upgrades leave your files alone.
 | `displayName` | Up to 60 characters; shown in lists, as the palette group of its commands and as the source of its notifications. Default: `name`. |
 | `version` | Required. Strict semantic version without a leading `v`: `0.1.0`, `1.0.0-rc.1`. The release tag is `v<version>`. |
 | `description` | Up to 300 characters; shown in Settings and the registry. |
-| `protocol` | Required. Keep it at `1`. |
-| `uiVersion` | `2`, required with `surfaces`: each one is an HTML page of the package. Omit it for a backend-only package. A package with surfaces and any other value does not run (`pages.md`, "A plugin whose surfaces are not pages"). |
+| `protocol` | Required: `2`, the version of Code Foundry's plugin API the package was made for (`pluginsdk.ProtocolVersion`). Another number, or none, does not run (below, "A plugin made for an older Code Foundry"). |
 | `minHostVersion` | Optional. The oldest Code Foundry this version runs on, strict semver without a `v`: `"0.31.0"`. Set it when the version uses something a Code Foundry release added (a host command, a page operation, an SDK call). An older Code Foundry does not install it, does not offer it as an update (the plugin's row says what it needs) and does not start it. A development build of Code Foundry runs anything; a tip build (`v0.31.0-tip.4`) counts as the release it is built towards (`0.31.0`). Absent: any. `code-foundry version` prints the running one. |
 | `exec` | Omit for frontend-only packages and set `entry` on every surface. Otherwise give the argv the host starts. A path like `bin/gh-actions` must stay inside the package. A bare word like `python3` is looked up on PATH. |
-| `permissions` | Optional, and almost never needed: three things the host sets up for a plugin (below). It limits nothing. |
+| `sessionEnv` | `true` makes a new thread wait up to 2 s, while the plugin starts, for its first `Host.SetEnvironment`, and keeps its last one across a restart. Without it the call works, for threads that start after it. |
+| `background` | `true` lets a frontend-only tab keep its watches and reads while hidden. A limited number of tabs can; hidden tabs cannot invoke actions; the user can pause a plugin, and memory pressure can discard its document. Reconcile from current snapshots on resume. Use a Go backend for independent jobs or reliable scheduling. |
 | `commands` | Up to 100 (below). |
 | `surfaces` | Up to 20 (below). |
 | `wakes` | Up to 50 wake sources (`wakes.md`). |
@@ -86,27 +85,39 @@ drives the threads and terminals it made; another plugin's saved key needs the u
 yes, `host-api.md`).
 
 An executable runs any host command in `reference/host-commands.md` and
-`reference/host-commands-thread-view.md` with `Host.Invoke`, and subscribes to any of
-{{cf.eventSources}}. Only the `plugin.<verb>` management commands are refused. A
-frontend-only package has no events: it watches what it reads (`reads.md`), and has these
-operations (`pages.md`, `navigation.md`):
+`reference/host-commands-thread-view.md` with `Host.Invoke`. Only the `plugin.<verb>`
+management commands are refused. Pages and executables alike follow the app through the
+page operations, which they read and watch (`reads.md`, `pages.md`, `navigation.md`):
 
 {{cf.pageOperations}}
 
-### The `permissions` block
+A plugin gets no token for the daemon and no other way in: what it needs is one of these.
 
-Leave it out. Older manifests carried a list of permissions here; any content still
-loads and does not change what the plugin may do. Three keys remain, because they ask the
-host to set something up:
+## A plugin made for an older Code Foundry
 
-| Key | What the host does |
-|---|---|
-| `"sessionEnv": true` | A new thread waits up to 2 s for this plugin's first `Host.SetEnvironment` while it starts, and keeps its last one across a restart. Without it the call works, for threads that start after it. |
-| `"capabilities": ["background.active"]` | A frontend-only tab keeps its subscriptions and reads while hidden. A limited number of tabs can; hidden tabs cannot invoke actions; the user can pause a plugin, and memory pressure can discard its document. Reconcile from current snapshots on resume. Use a Go backend for independent jobs or reliable scheduling. |
-| `"api": true` | Puts the daemon's endpoint and token in `CODE_FOUNDRY_ENDPOINT` / `CODE_FOUNDRY_TOKEN`: full control of Code Foundry. Prefer `Host.Invoke`. |
+A Code Foundry runs only packages made for its `protocol`. One whose plugin.json has another
+number, or none, stays installed with its data, secrets, settings, trust, switch, tabs and
+threads, and is not started: Settings, `plugin list` and its tabs say "<name> needs an update"
+(or, for a newer protocol, that it needs a newer Code Foundry), with Update where the registry
+has a version that runs. Its threads keep working; a file, diff or pull request view it
+provides falls back to the app's own. `plugin enable` and `plugin restart` refuse it and say
+why, and `plugin dev` and `plugin install <folder>` refuse to load it. The rest of the
+manifest is read only as far as its name, version and display name, so fields that no longer
+exist do no harm.
 
-A plugin that must also run on a Code Foundry from before this change keeps its old
-block: those versions still enforce it. Otherwise set `minHostVersion`.
+To move such a plugin to this Code Foundry:
+
+1. Set `"protocol": 2` and take out `uiVersion` and `permissions`. Where `permissions` had
+   `sessionEnv` or `capabilities: ["background.active"]`, set `"sessionEnv": true` or
+   `"background": true`. Each surface needs an HTML `entry` (`pages.md`).
+2. Take the SDK of this build (`go get github.com/alexwaumann/code-foundry/pluginsdk@{{cf.sdkPin}}`)
+   and fix what no longer compiles: `go doc` names what each type has now. Events are gone:
+   watch the resource instead (`pluginsdk.Watch`, `reads.md`); a flag on a thread is a
+   notification about it (`Host.Notify` with `ThreadID`, `host-api.md`); the action of a
+   `SurfaceAct` is in `Action`; `PluginThread` and `PluginTerminal` have `ID`.
+3. A program that used `CODE_FOUNDRY_ENDPOINT` and `CODE_FOUNDRY_TOKEN` calls `Host.Invoke`,
+   `Read` or `Watch` instead.
+4. Bump `version`, run `go test ./...` and `plugin dev`, and release it (`publishing.md`).
 
 ## Commands
 

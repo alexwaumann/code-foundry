@@ -22,7 +22,7 @@ const oldHost = "v0.29.2"
 func (g *regRig) buildNeeding(name, version, minHost string) pack.Result {
 	g.t.Helper()
 	mf := testManifest(name)
-	mf.Version, mf.Permissions, mf.MinHostVersion = version, basePerms, minHost
+	mf.Version, mf.MinHostVersion = version, minHost
 	dir := g.install(filepath.Join(g.src, version+"-"+minHost), name, "ok", mf)
 	r, err := pack.Tarball(dir, g.served, registry.Platform())
 	if err != nil {
@@ -49,8 +49,8 @@ func TestMinHostRegistryEntry(t *testing.T) {
 	g := newRegRig(t)
 	g.opts.HostVersion = oldHost
 	ctx := context.Background()
-	g.publish(g.buildNeeding("needy", "1.0.0", "0.31.0"), basePerms)
-	g.publish(g.build("hello", "0.1.0", basePerms), basePerms)
+	g.publish(g.buildNeeding("needy", "1.0.0", "0.31.0"))
+	g.publish(g.build("hello", "0.1.0"))
 	m := g.start()
 	sub := bus.Subscribe[plugin.Event](m.Bus(), 256)
 	defer sub.Close()
@@ -61,9 +61,12 @@ func TestMinHostRegistryEntry(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, e := range br.Entries {
-		want := e.Name == "needy"
-		if e.NeedsHost != want || e.Host != "0.29.2" {
-			t.Errorf("%s: NeedsHost %v (host %q), want %v", e.Name, e.NeedsHost, e.Host, want)
+		want := plugin.UpdateNeed("")
+		if e.Name == "needy" {
+			want = plugin.NeedsAppUpdate
+		}
+		if e.NeedsUpdate != want || e.Host != "0.29.2" || (want != "") != (e.NeedsHost == "0.31.0") {
+			t.Errorf("%s: needs %q %q (host %q), want %q", e.Name, e.NeedsUpdate, e.NeedsHost, e.Host, want)
 		}
 	}
 
@@ -88,7 +91,7 @@ func TestMinHostRegistryEntry(t *testing.T) {
 	if _, err := m.Install(ctx, plugin.InstallRequest{Ref: "hello"}); err != nil {
 		t.Fatal(err)
 	}
-	g.publish(g.buildNeeding("hello", "0.2.0", "0.31.0"), basePerms)
+	g.publish(g.buildNeeding("hello", "0.2.0", "0.31.0"))
 	ups, err := m.CheckUpdates(ctx, true)
 	want := plugin.PluginUpdate{Name: "hello", Current: "0.1.0", Version: "0.2.0", Registry: g.srv.URL + "/index.json", NeedsHost: "0.31.0", Host: "0.29.2"}
 	if err != nil || len(ups) != 1 || ups[0] != want {
@@ -107,13 +110,13 @@ func TestMinHostRegistryEntry(t *testing.T) {
 	}
 	br, _ = m.Browse(ctx, false)
 	for _, e := range br.Entries {
-		if e.Name == "hello" && (e.Relation != plugin.RelationUpdate || !e.NeedsHost) {
+		if e.Name == "hello" && (e.Relation != plugin.RelationUpdate || e.NeedsUpdate != plugin.NeedsAppUpdate) {
 			t.Errorf("browse hello: %+v", e)
 		}
 	}
 
 	// A version this Code Foundry runs is an update again.
-	g.publish(g.buildNeeding("hello", "0.2.1", "0.29.0"), basePerms)
+	g.publish(g.buildNeeding("hello", "0.2.1", "0.29.0"))
 	ups, err = m.CheckUpdates(ctx, true)
 	if err != nil || len(ups) != 1 || ups[0].Version != "0.2.1" || ups[0].NeedsHost != "" {
 		t.Fatalf("check = %+v, %v", ups, err)
@@ -197,7 +200,7 @@ func TestMinHostGitHubRelease(t *testing.T) {
 }
 
 // A package already on disk that needs a newer Code Foundry (a dev link, or one
-// installed before a downgrade) does not start: a permanent failure saying why.
+// installed before a downgrade) does not start, and says why.
 func TestMinHostRefusesStart(t *testing.T) {
 	for _, tt := range []struct {
 		name, host string
@@ -214,15 +217,20 @@ func TestMinHostRefusesStart(t *testing.T) {
 			mf.MinHostVersion = "0.31.0"
 			e.install(e.opts.Dir, "hello", "ok", mf)
 			m := e.start()
-			if _, err := m.Enable(context.Background(), "hello", true); err != nil {
-				t.Fatal(err)
-			}
+			_, err := m.Enable(context.Background(), "hello", true)
 			if tt.starts {
+				if err != nil {
+					t.Fatal(err)
+				}
 				e.waitState("hello", plugin.StateRunning)
 				return
 			}
-			p := e.waitState("hello", plugin.StateFailed)
-			if !strings.Contains(p.LastError, "hello 0.1.0 needs Code Foundry 0.31.0 or newer; this is 0.29.2") || p.Restarts != 1 {
+			const says = "Test hello 0.1.0 needs Code Foundry 0.31.0 or newer; this is 0.29.2"
+			if !errors.Is(err, plugin.ErrFailedPrecondition) || !strings.Contains(err.Error(), says) {
+				t.Fatalf("enable: %v", err)
+			}
+			p := e.waitState("hello", plugin.StateIncompatible)
+			if p.LastError != says || p.NeedsUpdate != plugin.NeedsAppUpdate || p.Restarts != 0 {
 				t.Fatalf("%+v", p)
 			}
 		})

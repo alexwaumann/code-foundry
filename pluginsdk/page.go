@@ -9,9 +9,6 @@ import (
 	"unicode/utf8"
 )
 
-// PageCapability is the model and action contract carried by view/update.
-const PageCapability = "view.page.v2"
-
 // Page describes one revision of a packaged surface. The document comes
 // from the manifest. Keep Key stable across model updates to preserve
 // focus and local state. Summary is plain text for the host's Details view.
@@ -26,8 +23,8 @@ type Page struct {
 	Requests []string `json:"requests,omitempty"`
 }
 
-// PageAction is an enabled operation. Its key becomes SurfaceAct.Action
-// and SurfaceAct.Key. Omit actions that are unavailable in this revision.
+// PageAction is an enabled operation. Its key becomes SurfaceAct.Action.
+// Omit actions that are unavailable in this revision.
 // The host uses Label for inspection and recovery outside the document.
 type PageAction struct {
 	Key   string `json:"key"`
@@ -82,12 +79,6 @@ const updateTimeout = 10 * time.Second
 // surface instance. It waits for the host's answer, so calls from one goroutine arrive in
 // order, and returns the host's refusal.
 func (h *Host) UpdatePage(instance string, page Page) error {
-	if !h.HasCapability(PageCapability) {
-		return fmt.Errorf("this page requires UI %d. Update Code Foundry", UIVersion)
-	}
-	if len(page.Requests) != 0 && !h.HasCapability(PageRequestCapability) {
-		return fmt.Errorf("this page requires %s. Update Code Foundry", PageRequestCapability)
-	}
 	if err := page.Validate(); err != nil {
 		return fmt.Errorf("pluginsdk: page for %s: %w", instance, err)
 	}
@@ -97,5 +88,5 @@ func (h *Host) UpdatePage(instance string, page Page) error {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), updateTimeout)
 	defer cancel()
-	return h.conn.Call(ctx, MethodViewUpdate, ViewUpdateParams{Instance: instance, View: raw, UIVersion: UIVersion}, nil)
+	return h.conn.Call(ctx, MethodViewUpdate, ViewUpdateParams{Instance: instance, View: raw}, nil)
 }

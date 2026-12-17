@@ -5,12 +5,12 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/alexwaumann/code-foundry/pluginsdk"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 	"github.com/alexwaumann/code-foundry/pluginsdk/plugintest"
 )
 
@@ -52,6 +52,7 @@ func TestCommands(t *testing.T) {
 		Invoke: func(_ context.Context, p pluginsdk.InvokeParams) (pluginsdk.CommandResult, error) {
 			return pluginsdk.CommandResult{Message: "to " + p.Context.ThreadID + ": " + p.Args["text"]}, nil
 		},
+		Data: []plugintest.Data{plugintest.DataOf(pageapi.ThreadList, pageapi.ThreadFilter{}, pageapi.ThreadListResult{Total: 2})},
 	})
 	h.WaitFor(5*time.Second, func(h *plugintest.Host) bool { return len(h.Logs()) > 0 })
 	if l := h.Logs()[0]; l.Msg != "hello is up" {
@@ -86,30 +87,23 @@ func TestCommands(t *testing.T) {
 			t.Errorf("the secret was logged: %+v", l)
 		}
 	}
-	// Init pushed CF_HELLO=1 and subscribed to the thread list.
+	// Init pushed CF_HELLO=1 and watches the thread list's total.
 	if envs := h.Environments(); len(envs) != 1 || envs[0].Env["CF_HELLO"] != "1" || envs[0].Scope == nil || !envs[0].Scope.NoProject {
 		t.Errorf("environments = %+v", envs)
 	}
-	if subs := h.Subscriptions(); len(subs) != 1 || len(subs[0]) != 1 || subs[0][0] != "threads" {
-		t.Errorf("subscriptions = %v", subs)
-	}
-	for _, ev := range []string{`{"threadList":{"snapshot":{}}}`, `{"threadList":{"updated":{"id":"s-1"}},"seq":"4"}`} {
-		if err := h.Event(pluginsdk.Event{Subscription: "sub-1", Event: json.RawMessage(ev)}); err != nil {
-			t.Fatal(err)
+	threads := func(want string) {
+		t.Helper()
+		h.WaitFor(5*time.Second, func(h *plugintest.Host) bool {
+			res, err := h.Command(ctx, "threads", nil, pluginsdk.UiContext{})
+			return err == nil && res.Message == want
+		})
+		if res, err := h.Command(ctx, "threads", nil, pluginsdk.UiContext{}); err != nil || res.Message != want {
+			t.Errorf("threads = %+v, %v; want %q", res, err, want)
 		}
 	}
-	// The plugin counts, answers the command, then logs: wait on the log line, which
-	// comes last, before checking either.
-	logged := func(h *plugintest.Host) bool {
-		return slices.ContainsFunc(h.Logs(), func(l pluginsdk.LogParams) bool { return l.Msg == "event" && l.Attrs["kind"] == "threadList.updated" })
-	}
-	h.WaitFor(5*time.Second, logged)
-	if !logged(h) {
-		t.Errorf("no event logged: %+v", h.Logs())
-	}
-	if res, err := h.Command(ctx, "events", nil, pluginsdk.UiContext{}); err != nil || res.Message != "2 thread list events" {
-		t.Errorf("events = %+v, %v", res, err)
-	}
+	threads("2 threads")
+	h.SetData(plugintest.DataOf(pageapi.ThreadList, pageapi.ThreadFilter{}, pageapi.ThreadListResult{Total: 3}))
+	threads("3 threads")
 	// mark posts a notification about the thread, once per thread, and withdraws it.
 	if res, err := h.Command(ctx, "mark", map[string]string{"level": "warning", "reason": "look"}, pluginsdk.UiContext{ThreadID: "t-1"}); err != nil || res.Message != "warning mark on t-1: look (posted, shown)" {
 		t.Errorf("mark = %+v, %v", res, err)
@@ -172,7 +166,7 @@ func TestDemo(t *testing.T) {
 		t.Fatalf("%d threads and %d terminals, want one of each", len(threads), len(terms))
 	}
 	inv := h.Invocations()
-	if len(inv) != 3 || inv[0].Command != "thread.open" || inv[0].Args["id"] != threads[0].ThreadID || inv[2].Command != "ui.focus.terminal" || inv[2].Args["id"] != terms[0].TerminalID {
+	if len(inv) != 3 || inv[0].Command != "thread.open" || inv[0].Args["id"] != threads[0].ID || inv[2].Command != "terminal.open" || inv[2].Args["id"] != terms[0].ID {
 		t.Errorf("invocations %+v", inv)
 	}
 	for input, want := range map[string]string{`{"text":"say hello"}`: "", `{"text":" "}`: "write a message first"} {

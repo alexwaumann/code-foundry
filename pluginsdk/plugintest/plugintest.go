@@ -1,6 +1,6 @@
 // Package plugintest is a fake Code Foundry host for plugin unit tests. Start runs a
 // pluginsdk.Plugin over in-memory pipes, performs the handshake, and records what the
-// plugin asks of the host; the test drives it with Command, Event and Shutdown.
+// plugin asks of the host; the test drives it with Command, Act and Shutdown.
 //
 //	h := plugintest.Start(t, myPlugin(), plugintest.Options{Secrets: map[string]string{"token": "x"}})
 //	res, err := h.Command(ctx, "greet", map[string]string{"name": "Ada"}, pluginsdk.UiContext{})
@@ -10,21 +10,16 @@
 // SubscribeWake sends wake/subscribed as an agent's subscription would, WakeFires records
 // wake/fire. Notifications (notify.go) follow the host's key rules and routing;
 // Notifications reads what the plugin posted, PressAction presses a button. The app's
-// resources (data.go) answer what Options.Data and SetData say. Start announces the real
-// host's capabilities (HostCapabilities) unless Options lists others. It does not
-// evaluate when clauses, or check pages beyond what Host.UpdatePage did.
+// resources (data.go) answer what Options.Data and SetData say. It does not evaluate when
+// clauses, or check pages beyond what Host.UpdatePage did.
 package plugintest
 
-//lint:file-ignore SA1019 the fake host serves the deprecated thread/setFlag as the host does (pluginsdk/removals.go)
-
 import (
-	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
 	"io"
 	"slices"
-	"strconv"
 	"sync"
 	"testing"
 	"time"
@@ -32,47 +27,24 @@ import (
 	"github.com/alexwaumann/code-foundry/pluginsdk"
 )
 
-// HostCapabilities are what Code Foundry's host announces in initialize, and what Start
-// announces when Options.Capabilities is nil (a test of a plugin's fallback for an older
-// host passes its own list; an empty one announces none). A test in the host keeps the
-// two lists equal.
-var HostCapabilities = []string{
-	"invoke", "secrets", pluginsdk.SecretSharingCapability, "log", "sessionEnv", "events", "flags",
-	"surfaces", pluginsdk.CompanionCapability, pluginsdk.PageCapability, pluginsdk.PageRequestCapability,
-	"context", "invoke.ask", "invoke.yes",
-	"terminals", "terminal.read", "terminal.exited", "terminal.scrollback",
-	"threads", "act.context", "wakes",
-}
-
 // Options configures Start.
 type Options struct {
 	// Name is the plugin's name (default "test").
 	Name string
 	// DataDir is the plugin's data dir (default t.TempDir()).
 	DataDir string
-	// Granted does nothing: every plugin may use the whole host API.
-	Granted pluginsdk.Permissions
 	// Invoke answers host/invoke calls. Nil answers
 	// CodeNotFound ("unknown command").
 	Invoke func(ctx context.Context, p pluginsdk.InvokeParams) (pluginsdk.CommandResult, error)
 	// Companion answers surface/companion requests.
 	Companion func(context.Context, pluginsdk.CompanionParams) (pluginsdk.CompanionState, error)
-	// Capabilities are the host capabilities announced in initialize: nil announces
-	// HostCapabilities (the real host's), an empty list none.
-	Capabilities []string
 	// Secrets are stored before the plugin starts (so Init can read them).
 	Secrets map[string]string
 	// SharedSecrets simulates other plugins' credentials and host decisions.
 	SharedSecrets []SharedSecret
-	// Flags are the plugin's live flags as initialize reports them (Host.Flags in Init),
-	// for testing that Init reconciles them. Each is also an active notification, as on
-	// the host (flags.go).
-	//
-	// Deprecated: flags are notifications (pluginsdk.Removals); test Host.Notify instead.
-	Flags []pluginsdk.Flag
 	// NoInitWait makes Start return right after the handshake instead of waiting (up to
 	// 5 s) for Plugin.Init to return; for a plugin whose Init blocks. Serve holds back
-	// commands, surfaces, events and wake subscriptions until Init returns, so those
+	// commands, surfaces and wake subscriptions until Init returns, so those
 	// wait too.
 	NoInitWait bool
 	// Wakes are the manifest's wake sources: wake/fire is refused for another source or
@@ -106,13 +78,11 @@ type Host struct {
 	secrets     map[string]pluginsdk.SecretInfo
 	values      map[string]string
 	shared      map[[2]string]SharedSecret
-	flags       []pluginsdk.Flag
 	toasts      []pluginsdk.ToastParams
 	contexts    []pluginsdk.ContextParams
 	views       map[string]json.RawMessage
 	versions    map[string]uint64
 	envs        []pluginsdk.Environment
-	subs        [][]string
 	own         owned
 	wakes       wakeState
 	notes       noteState
@@ -131,9 +101,6 @@ func Start(t testing.TB, p pluginsdk.Plugin, opts Options) *Host {
 	if opts.DataDir == "" {
 		opts.DataDir = t.TempDir()
 	}
-	if opts.Capabilities == nil {
-		opts.Capabilities = HostCapabilities
-	}
 	h := &Host{t: t, opts: opts, done: make(chan error, 1), changed: make(chan struct{}),
 		secrets: map[string]pluginsdk.SecretInfo{}, values: map[string]string{}, views: map[string]json.RawMessage{}, versions: map[string]uint64{}}
 	h.shared = make(map[[2]string]SharedSecret)
@@ -147,7 +114,6 @@ func Start(t testing.TB, p pluginsdk.Plugin, opts Options) *Host {
 	for _, d := range opts.Data {
 		h.SetData(d)
 	}
-	h.seedFlags(opts.Flags)
 	initDone := make(chan error, 1)
 	if init := p.Init; init != nil && !opts.NoInitWait {
 		p.Init = func(ctx context.Context, ph *pluginsdk.Host) error {
@@ -179,9 +145,8 @@ func Start(t testing.TB, p pluginsdk.Plugin, opts Options) *Host {
 	var res pluginsdk.InitializeResult
 	if err := h.conn.Call(ctx, pluginsdk.MethodInitialize, pluginsdk.InitializeParams{
 		Protocol: pluginsdk.ProtocolVersion,
-		Host:     pluginsdk.HostInfo{Version: "test", Capabilities: opts.Capabilities},
-		Plugin:   pluginsdk.PluginInfo{Name: opts.Name, DataDir: opts.DataDir, Granted: pluginsdk.AllPermissions()},
-		Flags:    opts.Flags,
+		Host:     pluginsdk.HostInfo{Version: "test"},
+		Plugin:   pluginsdk.PluginInfo{Name: opts.Name, DataDir: opts.DataDir},
 	}, &res); err != nil {
 		t.Fatalf("plugintest: initialize: %v", err)
 	}
@@ -261,15 +226,13 @@ func (h *Host) RequestPage(ctx context.Context, req pluginsdk.PageRequest, out a
 	return h.conn.Call(ctx, pluginsdk.MethodPageRequest, req, out)
 }
 
-// Act sends surface/act: the user ran the page action act.Action (or act.Key, the same). A
+// Act sends surface/act: the user ran the page action act.Action. A
 // zero act.Version is the instance's latest. It also sends one that the current revision
 // does not have, which the real host refuses.
 func (h *Host) Act(ctx context.Context, act pluginsdk.SurfaceAct) error {
 	if act.Version == 0 {
 		act.Version = h.Version(act.Instance)
 	}
-	act.Action = cmp.Or(act.Action, act.Key)
-	act.Key = act.Action
 	return h.conn.Call(ctx, pluginsdk.MethodSurfaceAct, act, nil)
 }
 
@@ -292,11 +255,6 @@ func (h *Host) CloseSurfaceFor(instance string, reason pluginsdk.CloseReason) er
 // Ping pings the plugin.
 func (h *Host) Ping(ctx context.Context) error {
 	return h.conn.Call(ctx, pluginsdk.MethodPing, struct{}{}, nil)
-}
-
-// Event delivers an events/event notification.
-func (h *Host) Event(ev pluginsdk.Event) error {
-	return h.conn.Notify(pluginsdk.MethodEventsEvent, ev)
 }
 
 // Shutdown asks the plugin to stop and returns what Serve returned.
@@ -395,16 +353,6 @@ func (h *Host) DeleteSecret(key string) error {
 	return h.conn.Notify(pluginsdk.MethodSecretChanged, pluginsdk.SecretChanged{Key: key, Deleted: true})
 }
 
-// Flags returns the thread/setFlag calls. Each also shows as a notification
-// (Notification, ActiveNotifications), as on the host.
-//
-// Deprecated: flags are notifications (pluginsdk.Removals); read Notifications.
-func (h *Host) Flags() []pluginsdk.Flag {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	return slices.Clone(h.flags)
-}
-
 // Toasts returns the view/toast notifications.
 func (h *Host) Toasts() []pluginsdk.ToastParams {
 	h.mu.Lock()
@@ -439,13 +387,6 @@ func (h *Host) Environments() []pluginsdk.Environment {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	return slices.Clone(h.envs)
-}
-
-// Subscriptions returns the events/subscribe calls' sources.
-func (h *Host) Subscriptions() [][]string {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	return slices.Clone(h.subs)
 }
 
 func decode[T any](params json.RawMessage) (T, error) {
@@ -500,12 +441,6 @@ func (h *Host) handle(ctx context.Context, method string, params json.RawMessage
 		return h.sharedSecret(method, params)
 	case pluginsdk.MethodSecretGet, pluginsdk.MethodSecretSet, pluginsdk.MethodSecretDelete, pluginsdk.MethodSecretList:
 		return h.secret(method, params)
-	case pluginsdk.MethodThreadSetFlag:
-		f, err := decode[pluginsdk.Flag](params)
-		if err != nil {
-			return nil, err
-		}
-		return h.setFlag(f)
 	case pluginsdk.MethodSetEnvironment:
 		e, err := decode[pluginsdk.Environment](params)
 		if err != nil {
@@ -513,24 +448,6 @@ func (h *Host) handle(ctx context.Context, method string, params json.RawMessage
 		}
 		h.record(func() { h.envs = append(h.envs, e) })
 		return pluginsdk.EnvironmentResult{Applied: true}, nil
-	case pluginsdk.MethodEventsSubscribe:
-		p, err := decode[pluginsdk.SubscribeParams](params)
-		if err != nil {
-			return nil, err
-		}
-		for _, s := range p.Sources {
-			if !slices.Contains(pluginsdk.EventSources, s) {
-				return nil, pluginsdk.NewError(pluginsdk.CodeInvalidParams, "unknown event source %q", s)
-			}
-		}
-		var id string
-		h.record(func() {
-			h.subs = append(h.subs, p.Sources)
-			id = "sub-" + strconv.Itoa(len(h.subs))
-		})
-		return pluginsdk.SubscribeResult{Subscription: id}, nil
-	case pluginsdk.MethodEventsUnsubscribe:
-		return struct{}{}, nil
 	case pluginsdk.MethodViewUpdate:
 		p, err := decode[pluginsdk.ViewUpdateParams](params)
 		if err != nil {

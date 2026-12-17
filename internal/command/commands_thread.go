@@ -68,8 +68,6 @@ type ThreadBackend interface {
 	// SubscriptionBackend backs thread.subscribe, thread.unsubscribe and
 	// thread.subscriptions (commands_thread_subscribe.go).
 	SubscriptionBackend
-	// FlagsBackend backs thread.flag.clear (commands_thread_flags.go).
-	FlagsBackend
 	// RestartBackend backs thread.restart (commands_thread_restart.go).
 	RestartBackend
 	// ShellBackend backs thread.shell.stop (commands_thread_shell.go).

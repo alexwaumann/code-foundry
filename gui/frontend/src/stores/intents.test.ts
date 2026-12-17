@@ -67,7 +67,7 @@ describe("focusTerminal", () => {
     focusTerminal("unknown");
     await new Promise((r) => setTimeout(r, 0));
     expect(useShellViewStore.getState().focusRequest.seq).toBe(0);
-    // ui.focus.terminal's commit: the tab active, its pane focused.
+    // terminal.open's commit: the tab active, its pane focused.
     await seedLayout(grid("t-sh", "p-2", 2));
     await vi.waitFor(() => {
       expect(useShellViewStore.getState().focusRequest).toEqual({ paneId: "p-2", seq: 1 });

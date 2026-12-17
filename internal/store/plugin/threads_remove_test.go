@@ -28,17 +28,17 @@ func newThreadsRig(t *testing.T) *threadsRig {
 	g := newRegRig(t)
 	owned := newFakeOwned()
 	g.opts.Threads, g.opts.Terminals = owned, fakeTerms{owned}
-	g.publish(g.build("hello", "0.1.0", basePerms), basePerms)
-	g.ghRelease("evil/hello", g.build("hello", "0.9.0", basePerms))
+	g.publish(g.build("hello", "0.1.0"))
+	g.ghRelease("evil/hello", g.build("hello", "0.9.0"))
 	m := g.start()
 	ctx := context.Background()
 	if _, err := m.Install(ctx, plugin.InstallRequest{Ref: "hello", Enable: true, Consent: true}); err != nil {
 		t.Fatal(err)
 	}
 	g.waitState("hello", plugin.StateRunning)
-	owned.add("plugin:hello", pluginsdk.PluginThread{ThreadID: "s-h1", Title: "mid-turn", State: "connected", Status: "busy"})
-	owned.add("plugin:hello", pluginsdk.PluginThread{ThreadID: "s-h2", Title: "old", State: "disconnected", Archived: true})
-	owned.add("plugin:other", pluginsdk.PluginThread{ThreadID: "s-o1", Title: "another plugin's"})
+	owned.add("plugin:hello", pluginsdk.PluginThread{ID: "s-h1", Title: "mid-turn", State: "connected", Status: "busy"})
+	owned.add("plugin:hello", pluginsdk.PluginThread{ID: "s-h2", Title: "old", State: "disconnected", Archived: true})
+	owned.add("plugin:other", pluginsdk.PluginThread{ID: "s-o1", Title: "another plugin's"})
 	if _, err := (fakeTerms{owned}).Create(ctx, "hello", plugin.TerminalSpec{Argv: []string{"sh"}, Title: "Shell"}); err != nil {
 		t.Fatal(err)
 	}
@@ -49,7 +49,7 @@ func newThreadsRig(t *testing.T) *threadsRig {
 func (r *threadsRig) hello() map[string]bool {
 	out := map[string]bool{}
 	for _, t := range r.owned.Owned("plugin:hello") {
-		out[t.ThreadID] = t.Archived
+		out[t.ID] = t.Archived
 	}
 	return out
 }
@@ -187,7 +187,7 @@ func TestThreadsAloneAreInherited(t *testing.T) {
 	}
 	// Threads tagged hello again (as if left by an older daemon), and a row for its
 	// origin without consent, secrets or data.
-	r.owned.add("plugin:hello", pluginsdk.PluginThread{ThreadID: "s-h3", Archived: true})
+	r.owned.add("plugin:hello", pluginsdk.PluginThread{ID: "s-h3", Archived: true})
 	if _, err := r.m.Install(ctx, plugin.InstallRequest{Ref: "hello"}); err != nil {
 		t.Fatal(err)
 	}

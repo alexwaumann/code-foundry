@@ -10,10 +10,9 @@ import (
 )
 
 const (
-	PageRequestCapability = "view.page.request.v1"
-	MethodPageRequest     = "surface/request"
-	MaxPageInput          = 8 << 10
-	MaxPageReply          = 256 << 10
+	MethodPageRequest = "surface/request"
+	MaxPageInput      = 8 << 10
+	MaxPageReply      = 256 << 10
 )
 
 // PageRequester is optional on a Surface. Only names in the current
@@ -26,10 +25,13 @@ type PageRequester interface {
 // PageRequest carries input from one document. The host binds Instance
 // and Version. Use the surface's own state for any target or credentials.
 type PageRequest struct {
-	Instance string          `json:"instance"`
-	Version  uint64          `json:"version"`
-	Name     string          `json:"name"`
-	Input    json.RawMessage `json:"input"`
+	Instance string `json:"instance"`
+	// Context is what the tab with the document shows, as SurfaceAct has it: a shared
+	// instance learns from it which thread a request came from.
+	Context UiContext       `json:"context"`
+	Version uint64          `json:"version"`
+	Name    string          `json:"name"`
+	Input   json.RawMessage `json:"input"`
 }
 
 // Validate checks the envelope shared by the SDK, daemon and test host.

@@ -43,6 +43,12 @@ func withdrawLook(ctx context.Context, log *slog.Logger, notes lookNotes, id, wh
 	return true
 }
 
+// seenHooks is where the thread store reports the user seeing a thread. *thread.Manager
+// implements it.
+type seenHooks interface {
+	AddSeenHook(func(threadID string)) (remove func())
+}
+
 // lookStatus follows each thread's status and reports the ones that just turned to needs
 // attention. Not safe for concurrent use: the glue's goroutine owns it.
 type lookStatus map[string]thread.Status

@@ -1,13 +1,13 @@
 ---
 name: code-foundry-plugin
-description: "Build, debug and publish a Code Foundry plugin. Use for packaged HTML, CSS and JavaScript, Go plugins, tabs, commands, event subscriptions, plugin.json, cfView, pluginsdk or plugintest, for the code-foundry plugin dev, logs, surface or act commands, or for a plugin registry."
+description: "Build, debug and publish a Code Foundry plugin. Use for packaged HTML, CSS and JavaScript, Go plugins, tabs, commands, watches, plugin.json, cfView, pluginsdk or plugintest, for the code-foundry plugin dev, logs, surface or act commands, or for a plugin registry."
 ---
 
 # Building a Code Foundry plugin
 
 {{cf.provenance}}
 
-Every surface is an HTML page of the package (`uiVersion: 2`). Standalone (`global`) and
+Every surface is an HTML page of the package. Standalone (`global`) and
 linked (`thread`) surfaces can coexist. Read `reference/pages.md` before building a page.
 
 - **Frontend only.** Start with `code-foundry plugin new <name> <dir> --template checklist`
@@ -33,7 +33,7 @@ linked (`thread`) surfaces can coexist. Read `reference/pages.md` before buildin
 | Git, threads | `git.md`, `threads.md` |
 | Settings, plugins, themes, updates | `app.md` |
 | Call the host: `h.Log`, `h.DataDir`, Invoke, notifications, context facts, session env, secrets, toasts | `host-api.md` |
-| React to daemon events | `events.md` |
+| Follow what changes in the app | `reads.md` (Watch) |
 | Let agents wait on the plugin | `wakes.md` |
 | Run its own Claude threads or terminals | `owned.md` |
 | Debug the wire: lifecycle, errors, crashes | `protocol.md` |
@@ -46,12 +46,8 @@ linked (`thread`) surfaces can coexist. Read `reference/pages.md` before buildin
 
 ## Before changing a plugin
 
-If it has surfaces but no `uiVersion` 2, this Code Foundry does not run it: see
-"A plugin whose surfaces are not pages" in `reference/pages.md`.
-
-Check its code against `reference/removals.md` (`code-foundry plugin removals`). For each
-deprecated or retired call, tell the user which, since when and what
-replaces it, and offer to move it to the new path.
+If its plugin.json has no `"protocol": 2`, this Code Foundry does not run it: it is listed as
+needing an update. See "A plugin made for an older Code Foundry" in `reference/manifest.md`.
 
 ## The executable workflow
 
@@ -64,8 +60,8 @@ replaces it, and offer to move it to the new path.
 3. **SDK**: `plugin new` pins this build's; an existing plugin takes it with
    `go get github.com/alexwaumann/code-foundry/pluginsdk@{{cf.sdkPin}}`.
 4. **Serve**: in `main.go`, `pluginsdk.Serve(pluginsdk.Plugin{...})` with a handler for each
-   manifest command (`Commands`, by name) and surface (`Surfaces`, by id), plus `Init`,
-   `OnEvent` and `Shutdown` as needed.
+   manifest command (`Commands`, by name) and surface (`Surfaces`, by id), plus `Init`
+   and `Shutdown` as needed.
 5. **Run**: `code-foundry plugin dev "$PWD" --watch --follow=false` builds (`make build`)
    and restarts it after source edits. Edits to `ui/` files reload
    the page in place (`reference/pages.md`).
@@ -91,6 +87,6 @@ replaces it, and offer to move it to the new path.
 - **Secrets** stay in the host's credential store. Read them from the
   backend with `h.Secrets().Get`. Keep them out of models, logs and arguments.
 - **Handlers**: requests run concurrently, so guard state with a mutex; notifications run in
-  order on one goroutine, so `OnEvent` returns quickly; none run before `Init` has returned.
+  order on one goroutine, so they return quickly; none run before `Init` has returned.
 - **Tools**: the plugin's environment is minimal, so run the user's own tools through
   `$SHELL -lc "<cmd>"`. stdout is the protocol; `h.DataDir()` is its state folder.

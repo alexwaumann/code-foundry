@@ -61,9 +61,6 @@ func (p *panel) show() error {
 }
 
 func (p *panel) Act(ctx context.Context, act pluginsdk.SurfaceAct) error {
-	if act.Key != act.Action {
-		return fmt.Errorf("key %q, action %q", act.Key, act.Action)
-	}
 	if act.Context.ThreadID != "" {
 		p.h.Log().Info("act", "viewer", act.Context.ThreadID)
 	}
@@ -208,7 +205,7 @@ func surfacePlugin() pluginsdk.Plugin {
 
 func surfaceManifest() pluginsdk.Manifest {
 	mf := pluginsdk.Manifest{
-		Name: "surf", DisplayName: "Surf", Version: "0.1.0", Protocol: 1, UIVersion: 2, Exec: []string{"bin/plugin"},
+		Name: "surf", DisplayName: "Surf", Version: "0.1.0", Protocol: pluginsdk.ProtocolVersion, Exec: []string{"bin/plugin"},
 		Commands: []pluginsdk.CommandSpec{
 			{Name: "on", Title: "On"}, {Name: "off", Title: "Off"}, {Name: "ask", Title: "Ask"},
 			{Name: "toast", Title: "Toast", Args: []pluginsdk.ArgSpec{{Name: "instance"}, {Name: "description"}}},
@@ -415,7 +412,7 @@ func TestSurfaceLifecycle(t *testing.T) {
 	e.waitLog("log info open facts=0 instance=surf/panel/thread:s-1 project=p-1 thread=s-1")
 	e.waitLog("visible=true")
 
-	if _, err := e.act(w.key, plugin.ActRequest{Key: "inc"}); err != nil {
+	if _, err := e.act(w.key, plugin.ActRequest{Action: "inc"}); err != nil {
 		t.Fatal(err)
 	}
 	v2 := w.view("after inc", contains("count 1"))
@@ -423,7 +420,7 @@ func TestSurfaceLifecycle(t *testing.T) {
 		t.Errorf("versions %d then %d", v1v.Version, v2.Version)
 	}
 	// The act carries the acting panel's context (the plugin's SurfaceAct.Context).
-	if _, err := e.act(w.key, plugin.ActRequest{Key: "inc", Context: command.Context{ActiveThreadID: "s-viewer"}}); err != nil {
+	if _, err := e.act(w.key, plugin.ActRequest{Action: "inc", Context: command.Context{ActiveThreadID: "s-viewer"}}); err != nil {
 		t.Fatal(err)
 	}
 	e.waitLog("act viewer=s-viewer")
@@ -467,7 +464,7 @@ func TestSurfaceLifecycle(t *testing.T) {
 		t.Errorf("unknown surface: %v", err)
 	}
 	// An act by ref on a context nobody watches makes no instance.
-	if _, err := e.m.Act(context.Background(), plugin.ActRequest{Ref: plugin.SurfaceRef{Plugin: "surf", Surface: "proj", Context: command.Context{ActiveThreadID: "s-2"}}, Key: "inc"}); !errors.Is(err, plugin.ErrNotFound) {
+	if _, err := e.m.Act(context.Background(), plugin.ActRequest{Ref: plugin.SurfaceRef{Plugin: "surf", Surface: "proj", Context: command.Context{ActiveThreadID: "s-2"}}, Action: "inc"}); !errors.Is(err, plugin.ErrNotFound) {
 		t.Errorf("act on an unwatched instance: %v", err)
 	}
 	if w5 := e.watch("proj", s1); w5.key != "surf/proj/project:p-1" {
@@ -480,7 +477,7 @@ func TestSurfaceCompanions(t *testing.T) {
 	e := newSurfEnv(t, func(o *plugin.Options) { o.Companions = calls })
 	w := e.watch("panel", s1)
 	w.view("first", contains("count 0"))
-	if _, err := e.act(w.key, plugin.ActRequest{Key: "companion", Context: command.Context{ActiveThreadID: "s-2"}}); err != nil {
+	if _, err := e.act(w.key, plugin.ActRequest{Action: "companion", Context: command.Context{ActiveThreadID: "s-2"}}); err != nil {
 		t.Fatal(err)
 	}
 	w.view("companion", contains("got open"))
@@ -503,10 +500,9 @@ func TestSurfaceActs(t *testing.T) {
 		msg  string
 	}{
 		{"no action", plugin.ActRequest{}, plugin.ErrInvalidArgument, "name the action"},
-		{"unknown action", plugin.ActRequest{Key: "zz"}, plugin.ErrInvalidArgument, `no action "zz"`},
-		{"two actions", plugin.ActRequest{Key: "inc", Action: "fail"}, plugin.ErrInvalidArgument, "two actions"},
-		{"plugin error", plugin.ActRequest{Key: "fail"}, plugin.ErrPluginRefused, "it broke"},
-		{"another version", plugin.ActRequest{Key: "inc", Version: 999}, plugin.ErrFailedPrecondition, "the page changed"},
+		{"unknown action", plugin.ActRequest{Action: "zz"}, plugin.ErrInvalidArgument, `no action "zz"`},
+		{"plugin error", plugin.ActRequest{Action: "fail"}, plugin.ErrPluginRefused, "it broke"},
+		{"another version", plugin.ActRequest{Action: "inc", Version: 999}, plugin.ErrFailedPrecondition, "the page changed"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -519,7 +515,7 @@ func TestSurfaceActs(t *testing.T) {
 	if ver, err := e.act(w.key, plugin.ActRequest{Action: "inc", Version: first.Version}); err != nil || ver != first.Version {
 		t.Errorf("act on version %d: %d, %v", first.Version, ver, err)
 	}
-	if _, err := e.m.Act(context.Background(), plugin.ActRequest{Instance: "surf/panel/thread:nope", Key: "inc"}); !errors.Is(err, plugin.ErrNotFound) {
+	if _, err := e.m.Act(context.Background(), plugin.ActRequest{Instance: "surf/panel/thread:nope", Action: "inc"}); !errors.Is(err, plugin.ErrNotFound) {
 		t.Errorf("unknown instance: %v", err)
 	}
 }
@@ -529,8 +525,8 @@ func TestSurfaceCoalescing(t *testing.T) {
 	w := e.watch("panel", s1)
 	w.view("first", contains("count 0"))
 	// 100 pages in a burst reach a watcher coalesced, ending with the last.
-	before, _ := e.act(w.key, plugin.ActRequest{Key: "inc"})
-	if _, err := e.act(w.key, plugin.ActRequest{Key: "flood"}); err != nil {
+	before, _ := e.act(w.key, plugin.ActRequest{Action: "inc"})
+	if _, err := e.act(w.key, plugin.ActRequest{Action: "flood"}); err != nil {
 		t.Fatal(err)
 	}
 	seen := 0
@@ -568,7 +564,7 @@ func TestSurfaceNotRespondingAndPluginDown(t *testing.T) {
 	}
 	p.state("reopened", plugin.PhaseLive)
 	// The new process sent the same view (no new version); it acts on it.
-	if _, err := e.act(p.key, plugin.ActRequest{Key: "inc"}); err != nil {
+	if _, err := e.act(p.key, plugin.ActRequest{Action: "inc"}); err != nil {
 		t.Fatal(err)
 	}
 	p.view("after the restart", contains("count 1"))
@@ -731,7 +727,7 @@ func TestInvokeAskAndToasts(t *testing.T) {
 		t.Errorf("origin = %v, want the plugin's", got)
 	}
 	// The plugin returns the host's result as is: windows and receivers counted apart.
-	if want := `{"asked":true,"windows":1,"receivers":1,"delivered":1}`; mustJSON(t, r) != want {
+	if want := `{"asked":true,"windows":1,"receivers":1}`; mustJSON(t, r) != want {
 		t.Errorf("ask JSON = %s, want %s", mustJSON(t, r), want)
 	}
 	// No window to ask in, though a stream (a CLI events stream) receives intents: the
@@ -832,7 +828,7 @@ func TestSurfaceActWhileOpening(t *testing.T) {
 	e := newSurfEnv(t, nil)
 	w := e.watch("slowopen", s1)
 	w.view("the view sent while opening", contains("count 0"))
-	if _, err := e.act(w.key, plugin.ActRequest{Key: "inc"}); err != nil {
+	if _, err := e.act(w.key, plugin.ActRequest{Action: "inc"}); err != nil {
 		t.Fatal(err)
 	}
 	w.view("after the act", contains("count 1"))

@@ -20,7 +20,7 @@ func TestPackagedWatch(t *testing.T) {
 	}
 	const entry = "ui/dist/index.html"
 	write(t, filepath.Join(r.dir, entry), "<main>First</main>")
-	edit("plugin.json", `{"name":"w","protocol":1,"uiVersion":2,"version":"0.1.0","exec":["bin/plugin"],"surfaces":[
+	edit("plugin.json", `{"name":"w","protocol":2,"version":"0.1.0","exec":["bin/plugin"],"surfaces":[
 		{"id":"board","title":"Board","scope":"global","entry":"ui/dist/index.html"}]}`)
 	r.waitState(StateRunning)
 	r.m.mu.Lock()
@@ -40,7 +40,7 @@ func TestPackagedWatch(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		params, err := json.Marshal(pluginsdk.ViewUpdateParams{Instance: in.key, UIVersion: pluginsdk.UIVersion, View: raw})
+		params, err := json.Marshal(pluginsdk.ViewUpdateParams{Instance: in.key, View: raw})
 		if err != nil {
 			t.Fatal(err)
 		}

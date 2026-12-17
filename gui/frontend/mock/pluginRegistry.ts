@@ -15,6 +15,7 @@ import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import {
   PluginIndexRelation,
   PluginInstallPhase,
+  PluginUpdateNeed,
   type BrowsePluginsResponseSchema,
   type PluginEventSchema,
   type PluginHostNeedSchema,
@@ -22,6 +23,8 @@ import {
   type PluginSchema,
 } from "../src/gen/codefoundry/v1/plugin_pb";
 import { manifest, type Manifest } from "./pluginManifests";
+import { protocolError, type UpdateNeed } from "./pluginSource";
+import { PROTOCOL } from "./pluginValidate";
 
 type EntryInit = MessageInitShape<typeof PluginIndexEntrySchema>;
 type BrowseInit = MessageInitShape<typeof BrowsePluginsResponseSchema>;
@@ -97,7 +100,7 @@ function seedEntries(): Entry[] {
         name: "test-watcher",
         displayName: "Test Watcher",
         version: "0.1.0",
-        description: "Runs the project's tests in a thread's worktree whenever files change, shows failures and output in a tab beside the thread, flags the thread while tests fail, and sends failures to Claude.",
+        description: "Runs the project's tests in a thread's worktree whenever files change, shows failures and output in a tab beside the thread, tells the thread while tests fail, and sends failures to Claude.",
         surfaces: [{ id: "runs", title: "Test runs", icon: "flask-conical", scope: "global" }],
         wakes: [{ name: "tests-finished", title: "Tests finished" }],
       },
@@ -153,7 +156,7 @@ function loopbackEntries(): Entry[] {
         displayName: "Acme Data",
         version: "1.3.0",
         description: "Signs you in to Acme's data warehouse and gives new threads a read-only token.",
-        permissions: { sessionEnv: true },
+        sessionEnv: true,
         surfaces: [{ id: "access", title: "Data access", icon: "database", scope: "global" }],
       },
       "acme-corp/code-foundry-plugin-acme-data",
@@ -317,15 +320,35 @@ export class MockRegistry {
     return { version: e.manifest.version, minHostVersion: min, hostVersion: this.host() };
   }
 
+  /** entryCompatible's error: why this Code Foundry does not install e, "" when it does. */
+  refusal(e: Entry): string {
+    const name = e.manifest.displayName || e.manifest.name, protocol = e.manifest.protocol || PROTOCOL;
+    const host = this.needsHost(e);
+    if (host && protocol >= PROTOCOL) return `${name} ${e.manifest.version} needs Code Foundry ${host.minHostVersion ?? ""} or newer; this is ${this.host()}`;
+    return protocol === PROTOCOL ? "" : protocolError(name, e.manifest.version, protocol).err;
+  }
+
+  /**
+   * entryCompatible: what has to be updated before this Code Foundry runs e, undefined when
+   * nothing. An entry that names no protocol is taken to be made for this one.
+   */
+  needsUpdate(e: Entry): UpdateNeed | undefined {
+    const protocol = e.manifest.protocol || PROTOCOL;
+    if (this.needsHost(e) && protocol >= PROTOCOL) return "app";
+    if (protocol !== PROTOCOL) return protocol > PROTOCOL ? "app" : "plugin";
+    return undefined;
+  }
+
   /**
    * The update fields of a Plugin message: an offer only from the source it was installed from (the daemon's offerFor),
-   * held when it needs a newer Code Foundry.
+   * held when it needs a newer Code Foundry, and none when it was made for an older one.
    */
   offer(name: string): { updateAvailable?: boolean; updateVersion?: string; updateRegistry?: string; heldUpdate?: HostNeedInit } {
     const e = this.listed().find((x) => x.manifest.name === name);
     if (!e || relate(this.deps.installed(name), e) !== "update") return {};
-    const held = this.needsHost(e);
-    if (held) return { heldUpdate: held };
+    const needs = this.needsUpdate(e);
+    if (needs === "plugin") return {};
+    if (needs === "app") return { heldUpdate: this.needsHost(e) ?? { version: e.manifest.version, minHostVersion: "", hostVersion: this.host() } };
     return { updateAvailable: true, updateVersion: e.manifest.version, updateRegistry: e.registry };
   }
 
@@ -342,7 +365,8 @@ export class MockRegistry {
     const entries: EntryInit[] = this.listed().map((e) => {
       const m = e.manifest;
       const inst = this.deps.installed(m.name);
-      const needsHost = this.needsHost(e);
+      const needs = this.needsUpdate(e);
+      const needsHost = needs === "app" ? (this.needsHost(e) ?? { version: m.version, minHostVersion: "", hostVersion: this.host() }) : undefined;
       const plugin = inst ? this.deps.plugin(m.name) : undefined;
       return {
         name: m.name,
@@ -350,7 +374,7 @@ export class MockRegistry {
         description: m.description,
         repo: e.repo,
         version: m.version,
-        protocol: m.protocol ?? 1,
+        protocol: m.protocol ?? 0,
         artifacts: ["darwin/arm64", "darwin/amd64"].map((platform) => ({
           platform,
           url: artifactUrl(e, platform),
@@ -360,10 +384,11 @@ export class MockRegistry {
         available: true,
         ...(plugin ? { installed: plugin } : {}),
         relation: relations[relate(inst, e)],
-        updateAvailable: relate(inst, e) === "update" && !needsHost,
+        updateAvailable: relate(inst, e) === "update" && !needs,
         installedFrom: inst && relate(inst, e) === "other_source" ? sourceLabel(inst) : "",
         minHostVersion: m.minHostVersion ?? "",
         ...(needsHost ? { needsHost } : {}),
+        needsUpdate: needs === "plugin" ? PluginUpdateNeed.PLUGIN : needs === "app" ? PluginUpdateNeed.APP : PluginUpdateNeed.UNSPECIFIED,
       };
     });
     return {

@@ -108,7 +108,7 @@ func TestFilesystemWriteFileReach(t *testing.T) {
 	}
 }
 
-// view.panel.file --edit asks the same reach as WriteFile, with the real config home rule.
+// view.open.file --edit asks the same reach as WriteFile, with the real config home rule.
 func TestFilesystemCheckEdit(t *testing.T) {
 	tests := []struct {
 		name, path string

@@ -67,7 +67,7 @@ export interface DiffTarget {
   commitsOpen?: boolean;
 }
 
-/** The parts of the tab a thread can hide (view.panel.diff --hide). */
+/** The parts of the tab a thread can hide (view.open.diff --hide). */
 export type DiffPart = "compare" | "files";
 
 const PARTS: readonly string[] = ["compare", "files"] satisfies DiffPart[];

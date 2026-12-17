@@ -3,8 +3,7 @@
   "displayName": "Reader",
   "version": "0.1.0",
   "description": "Draws code and Markdown as the app does, from text that ships with it.",
-  "protocol": 1,
-  "uiVersion": 2,
+  "protocol": 2,
   "surfaces": [
     { "id": "files", "title": "Reader", "icon": "file-text", "scope": "global", "entry": "ui/index.html" }
   ]

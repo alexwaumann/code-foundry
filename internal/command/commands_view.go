@@ -128,8 +128,8 @@ func (d ViewDeps) refusePage(uctx Context, a Args) error {
 //   - actions on each window's state (ShowView): view.back, view.forward, thread.previous
 //     and thread.next, and thread.needs.next (commands_view_needs.go);
 //   - the item verbs (commands_view_items.go): view.open.file, view.open.diff and
-//     view.open.pr, each a tab of the layout (commands_view_open.go), with its old
-//     view.panel.<item> name as an unlisted alias (view.open.mcp lives with its domain);
+//     view.open.pr, each a tab of the layout (commands_view_open.go) (view.open.mcp lives
+//     with its domain);
 //   - view.inline (commands_view_inline.go), which shows an HTML page in a thread's
 //     conversation (category Thread), and view.open.page (commands_view_panel_page.go),
 //     which shows one in a tab only, and view.open.gallery
@@ -240,7 +240,7 @@ func RegisterView(r *Registry, d ViewDeps) error {
 			Run: show(ViewThreadNext),
 		},
 	}
-	cmds = append(append(cmds, d.itemCommands()...), withAliases(d.panelPageCommand(), d.panelGalleryCommand())...)
+	cmds = append(append(cmds, d.itemCommands()...), d.panelPageCommand(), d.panelGalleryCommand())
 	cmds = append(cmds, d.threadDiffCommand(), d.inlineCommand(), d.visualCommand(), d.composerHistoryCommand(), d.composerStageCommand(), d.threadInfoCommand(), d.needsNextCommand(), d.finishedNextCommand(), d.paneFullscreenCommand(), d.fileFindCommand(), d.fileFindTextCommand(), d.fileSaveCommand(), d.searchOpenCommand(), d.threadGotoCommand(), d.prGotoCommand())
 	return r.RegisterAll(append(append(append(cmds, d.threadFindCommands()...), d.terminalFindCommands()...), d.fileSearchCommands()...)...)
 }

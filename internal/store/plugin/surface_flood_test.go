@@ -25,7 +25,7 @@ func TestSurfaceFloodThrottleLifts(t *testing.T) {
 	w.view("first view", contains("count 0"))
 	act := func(key string) {
 		t.Helper()
-		if _, err := e.act(w.key, plugin.ActRequest{Key: key}); err != nil {
+		if _, err := e.act(w.key, plugin.ActRequest{Action: key}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -77,7 +77,7 @@ func TestSurfaceFloodThrottleLiftsWhenSilent(t *testing.T) {
 			w.view("first view", contains("count 0"))
 			act := func(key string) {
 				t.Helper()
-				if _, err := e.act(w.key, plugin.ActRequest{Key: key}); err != nil {
+				if _, err := e.act(w.key, plugin.ActRequest{Action: key}); err != nil {
 					t.Fatal(err)
 				}
 			}

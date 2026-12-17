@@ -1,7 +1,7 @@
 /**
  * The Gallery surface's tabs (docs/notes/gallery-surface.md). One tab per title: the id comes
  * from the title alone, so opening a title again finds its tab and openTab (shell/host.ts)
- * hands it the new images. The images are the daemon's JSON (view.panel.gallery) kept as it
+ * hands it the new images. The images are the daemon's JSON (view.open.gallery) kept as it
  * came, since a tab's params are strings. Pure.
  */
 import { fileName } from "@/lib/filePath";
@@ -20,7 +20,7 @@ export interface GalleryImage {
   stamp: number;
 }
 
-/** The tab view.panel.gallery's params open: { title, images, project, base }. Null when they name no images. */
+/** The tab view.open.gallery's params open: { title, images, project, base }. Null when they name no images. */
 export function galleryTab(p: Readonly<Record<string, string>>): Tab | null {
   const title = p.title ?? "";
   const images = p.images ?? "";

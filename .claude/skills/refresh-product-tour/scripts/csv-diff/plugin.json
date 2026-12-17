@@ -3,7 +3,7 @@
   "displayName": "CSV diff",
   "version": "0.1.0",
   "description": "Compare two exports by row or transaction ID.",
-  "protocol": 1,
+  "protocol": 2,
   "surfaces": [
     { "id": "compare", "title": "Compare CSVs", "icon": "table", "scope": "global", "entry": "ui/index.html" }
   ]

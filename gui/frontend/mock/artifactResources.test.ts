@@ -209,8 +209,6 @@ it("reads threads, checks and patches of the mock's world", async () => {
   const checks = await read<PullRequestChecks>("pr.checks", { ...withChecks, repo: repo.toUpperCase() });
   expect(checks).toMatchObject(withChecks);
   expect(checks.checks).toHaveLength(7);
-  // A page from before the argument had its name.
-  expect(await read("pr.checks", { "repo-slug": repo, number: withChecks.number })).toEqual(checks);
 
   const whole = await read<DiffPart>("pr.diff", { repo, number, headSha });
   expect(whole).toMatchObject({ headSha, more: false });

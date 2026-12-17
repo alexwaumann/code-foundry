@@ -1593,7 +1593,7 @@ function itemCommands(world: World): CommandEntry[] {
         return Promise.resolve({ ...res, ...(warnings.length > 0 ? { warnings } : {}) });
       },
     });
-  return [file("view.open.file"), file("view.panel.file"), diff("view.open.diff"), diff("view.panel.diff"), pr("view.open.pr"), pr("view.panel.pr"), page("view.open.page"), page("view.panel.page"), gallery("view.open.gallery"), gallery("view.panel.gallery")];
+  return [file("view.open.file"), diff("view.open.diff"), pr("view.open.pr"), page("view.open.page"), gallery("view.open.gallery")];
 }
 
 /** settingsPageIDs: the schema's pages, with the window's own pages put after the one before them. */

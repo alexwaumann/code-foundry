@@ -10,9 +10,6 @@ import (
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
-// DataCapability is announced by a host that answers the requests below.
-const DataCapability = "data"
-
 // The app's data for a plugin's backend (Read, Watch): the same resources, arguments and
 // values as a page's, by the declarations in pageapi.
 const (
@@ -82,7 +79,7 @@ func Read[A, R any](ctx context.Context, h *Host, resource pageapi.Readable[A, R
 	}
 	var res DataValue
 	if err := h.conn.Call(ctx, MethodDataRead, params, &res); err != nil {
-		return out, h.dataError(op, err)
+		return out, dataError(err)
 	}
 	return dataValue[R](op, res)
 }
@@ -96,8 +93,7 @@ type Update[R any] struct {
 	Err error
 	// Kept, beside an Err: Value is the last one that was read, and nothing says that it is wrong,
 	// as while the user is offline. Show it. Without it there is nothing to show, also not what an
-	// earlier update had: it is gone, or not for this user any more. A Code Foundry from before
-	// this never sets it, and gives no Value with an Err.
+	// earlier update had: it is gone, or not for this user any more.
 	Kept bool
 }
 
@@ -128,7 +124,7 @@ func Watch[A, R any](ctx context.Context, h *Host, resource pageapi.WatchOp[A, R
 	calls := context.WithoutCancel(ctx)
 	var ref DataWatchRef
 	if err := h.conn.Call(calls, MethodDataWatch, params, &ref); err != nil {
-		return nil, h.dataError(op, err)
+		return nil, dataError(err)
 	}
 	out := make(chan Update[R], 1)
 	// The host answers the data/next that waits once the watch is over.
@@ -201,7 +197,7 @@ func dataValue[R any](op pageapi.Operation, v DataValue) (R, error) {
 
 // dataError gives the failure of a call its code: the host's, or one that says that the call
 // did not get that far.
-func (h *Host) dataError(op pageapi.Operation, err error) error {
+func dataError(err error) error {
 	var e *Error
 	switch {
 	case errors.Is(err, ErrClosed):
@@ -212,8 +208,6 @@ func (h *Host) dataError(op pageapi.Operation, err error) error {
 		return &pageapi.Error{Code: pageapi.Invalid, Err: err}
 	case !errors.As(err, &e):
 		return err
-	case e.Code == CodeMethodNotFound && !h.HasCapability(DataCapability):
-		return pageapi.Errorf(pageapi.Unavailable, "%s: this Code Foundry is too old to give a plugin's backend its data: %w", op.Name, err)
 	case e.Code == CodeRateLimited:
 		return &pageapi.Error{Code: pageapi.Unavailable, Err: err}
 	}

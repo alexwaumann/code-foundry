@@ -46,17 +46,14 @@ func (h *Host) Dir() string { return h.info().Plugin.Dir }
 // DataDir is the plugin's own state directory (0700), kept across updates.
 func (h *Host) DataDir() string { return h.info().Plugin.DataDir }
 
-// Granted is no longer needed: every plugin may use the whole host API, and the host
-// reports every permission as granted. An older host still reports what the user allowed.
-func (h *Host) Granted() Permissions { return h.info().Plugin.Granted }
-
 // Dev reports whether the plugin runs in dev mode (plugin dev).
 func (h *Host) Dev() bool { return h.info().Plugin.Dev }
 
 // HostVersion is the Code Foundry version.
 func (h *Host) HostVersion() string { return h.info().Host.Version }
 
-// HasCapability reports whether the host announced a capability ("surfaces", …).
+// HasCapability reports whether the host announced a capability: what it can do that not
+// every host of this ProtocolVersion can.
 func (h *Host) HasCapability(c string) bool {
 	return slices.Contains(h.info().Host.Capabilities, c)
 }
@@ -66,8 +63,8 @@ func (h *Host) HasCapability(c string) bool {
 func (h *Host) Log() *slog.Logger { return h.log }
 
 // Invoke runs a Code Foundry command as the plugin: `thread.send` with
-// UiContext{ThreadID: id} and args {"text": "…"}. A shared capability or a command glob
-// must grant the operation. A command that asks the user first fails with
+// UiContext{ThreadID: id} and args {"text": "…"}. Every command but those that manage
+// plugins is the plugin's to run. One that asks the user first fails with
 // CodeConfirmationRequired: InvokeAsk has the app ask, and InvokeYes says yes.
 func (h *Host) Invoke(ctx context.Context, command string, args map[string]string, uctx UiContext) (CommandResult, error) {
 	var res CommandResult
@@ -77,9 +74,10 @@ func (h *Host) Invoke(ctx context.Context, command string, args map[string]strin
 
 // InvokeAsk runs a command that may ask the user first (Confirm): instead of failing
 // with CodeConfirmationRequired, the host hands it to the GUI, which shows the
-// command's own confirm dialog. The result's JSON is then an AskedResult; the plugin
-// learns what the user chose from events. Without a GUI connected it fails like
-// Invoke.
+// command's own confirm dialog. The result's JSON is then an AskedResult, and the command
+// runs once the user says yes. A plugin that has to know follows what the command changes
+// with Watch (thread.get for thread.archive): nothing tells it of a user who says no.
+// Without a GUI connected it fails like Invoke.
 func (h *Host) InvokeAsk(ctx context.Context, command string, args map[string]string, uctx UiContext) (CommandResult, error) {
 	var res CommandResult
 	err := h.conn.Call(ctx, MethodHostInvoke, InvokeParams{Command: command, Args: args, Context: uctx, Confirm: ConfirmAsk}, &res)
@@ -94,22 +92,6 @@ func (h *Host) InvokeYes(ctx context.Context, command string, args map[string]st
 	err := h.conn.Call(ctx, MethodHostInvoke, InvokeParams{Command: command, Args: args, Context: uctx, Confirm: ConfirmYes}, &res)
 	return res, err
 }
-
-// SetFlag raises or clears the plugin's flag on a thread. The
-// host shows it as a notification naming the thread (Flag).
-//
-// Deprecated: use Host.Notify with ThreadID and a key of your own, and
-// Host.WithdrawNotification to clear it (removals.go).
-func (h *Host) SetFlag(ctx context.Context, f Flag) error {
-	return h.conn.Call(ctx, MethodThreadSetFlag, f, nil)
-}
-
-// Flags are the plugin's flags on threads as the host had them at initialize (they
-// outlive restarts): reconcile them in Init.
-//
-// Deprecated: notifications need no reconciling: post what holds (the same content is
-// no change) and withdraw what no longer does.
-func (h *Host) Flags() []Flag { return slices.Clone(h.info().Flags) }
 
 // SetContext sets a predicate fact the host's when clauses read as <plugin>.<key>
 // (p.Key without the plugin's name), globally or, with ThreadID or ProjectID, for one
@@ -127,21 +109,6 @@ func (h *Host) SetEnvironment(ctx context.Context, env Environment) (Environment
 	return res, err
 }
 
-// Subscribe asks for events from sources; they arrive in
-// Plugin.OnEvent, each source's snapshot first. It returns the subscription id (the
-// first events may reach OnEvent before Subscribe returns). Subscriptions end with the
-// plugin's process.
-func (h *Host) Subscribe(ctx context.Context, sources ...string) (string, error) {
-	var res SubscribeResult
-	err := h.conn.Call(ctx, MethodEventsSubscribe, SubscribeParams{Sources: sources}, &res)
-	return res.Subscription, err
-}
-
-// Unsubscribe ends a subscription.
-func (h *Host) Unsubscribe(ctx context.Context, subscription string) error {
-	return h.conn.Call(ctx, MethodEventsUnsubscribe, SubscribeResult{Subscription: subscription}, nil)
-}
-
 // Toast shows a short message (ToastSuccess, ToastInfo, ToastAttention, ToastError) in
 // the app's toaster, in every window. The text is the toast's title: keep it short.
 func (h *Host) Toast(level, text string) error {
@@ -156,16 +123,15 @@ func (h *Host) ToastIn(instance, level, text string) error {
 }
 
 // ToastWith shows a toast from its params: ToastIn's when Instance is set, else Toast's.
-// Text is the title and the Description goes under it. A host
-// without ToastDescriptionCapability drops the description and shows ToastSuccess as info.
+// Text is the title and the Description goes under it.
 func (h *Host) ToastWith(p ToastParams) error {
 	return h.conn.Notify(MethodViewToast, p)
 }
 
 // CreateThread makes a Claude thread the plugin owns and returns
 // its id: hidden from the user's thread list, archived when the plugin is disabled or
-// uninstalled. To show it in a tab, Invoke thread.open with its id. It runs like any thread: a message starts its
-// Claude, which stops again once its prompt cache expires, and its cost counts.
+// uninstalled. To show it in a tab, Invoke thread.open with its id. It runs
+// like any thread: a message starts its Claude, which stops again once its prompt cache expires, and its cost counts.
 func (h *Host) CreateThread(ctx context.Context, p ThreadCreateParams) (string, error) {
 	var res ThreadCreateResult
 	err := h.conn.Call(ctx, MethodThreadCreate, p, &res)
@@ -195,7 +161,7 @@ func (h *Host) Threads(ctx context.Context) ([]PluginThread, error) {
 }
 
 // CreateTerminal starts a terminal the plugin owns and returns
-// its id. To show it in a tab, Invoke ui.focus.terminal with its id. It is closed when
+// its id. To show it in a tab, Invoke terminal.open with its id. It is closed when
 // the plugin is disabled or uninstalled and does not outlive the daemon.
 func (h *Host) CreateTerminal(ctx context.Context, p TerminalCreateParams) (string, error) {
 	var res TerminalCreateResult

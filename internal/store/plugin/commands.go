@@ -180,6 +180,9 @@ func (pluginDown) Unwrap() error { return command.ErrUnavailable }
 // commandDownLocked is why a plugin's command cannot run now, with what to do about it:
 // "plugin X is <state>; run `code-foundry plugin restart X`". m.mu held.
 func (m *Manager) commandDownLocked(e *entry) string {
+	if e.state == StateIncompatible {
+		return e.loadErr
+	}
 	restart := fmt.Sprintf("run `code-foundry plugin restart %s`", e.name)
 	switch e.state {
 	case StateStarting:
@@ -198,7 +201,7 @@ func (m *Manager) commandDownLocked(e *entry) string {
 // whyDownLocked explains why a plugin cannot show a surface now: the surface's
 // unavailable text, shorter than commandDownLocked's error. m.mu held.
 func (m *Manager) whyDownLocked(e *entry) string {
-	if e.loadErr != "" && e.row.Enabled {
+	if e.loadErr != "" && (e.row.Enabled || e.needs != "") {
 		return e.loadErr
 	}
 	switch e.state {

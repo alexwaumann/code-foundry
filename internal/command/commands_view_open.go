@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"maps"
 	"path/filepath"
-	"strings"
 
 	"connectrpc.com/connect"
 
@@ -21,8 +20,7 @@ import (
 // Each verb checks its item as it always has, then opens a tab linked to the thread through the
 // layout's open_surface, placed by the rules (or focused where it is, when a tab of the same
 // identity is open). The tab is the whole effect: no intent goes to the windows
-// (docs/notes/shell-22-retire-verbs.md). The view.panel.<item> names stay registered as unlisted
-// aliases of the same command for one stable release.
+// (docs/notes/shell-22-retire-verbs.md).
 //
 // Focus follows the layout verbs' rule: the user's call (the app, the CLI outside a thread)
 // focuses the tab; a thread's never does without --focus.
@@ -239,25 +237,6 @@ func (r PanelResult) tabMessage() string {
 		return msg + "; no app window is open"
 	}
 	return msg + fmt.Sprintf("; windows=%d", r.Windows)
-}
-
-// openAlias is the classic name of a view.open verb: the same command, kept for the threads and
-// pages that know it, out of the palette and the agents' index.
-func openAlias(c Command) Command {
-	a := c
-	a.Name = "view.panel." + strings.TrimPrefix(c.Name, "view.open.")
-	a.NoIndex, a.NoPalette = true, true
-	a.Description = "The old name of " + c.Name + ", kept for one stable release. " + c.Description
-	return a
-}
-
-// withAliases is cmds, each followed by its classic alias.
-func withAliases(cmds ...Command) []Command {
-	out := make([]Command, 0, 2*len(cmds))
-	for _, c := range cmds {
-		out = append(out, c, openAlias(c))
-	}
-	return out
 }
 
 // pageTab opens a page's tab (the Pull Requests or Projects page, one per space) in the current

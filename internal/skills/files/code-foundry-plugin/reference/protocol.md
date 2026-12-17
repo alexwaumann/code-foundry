@@ -17,7 +17,7 @@ and result type is a Go type there (`go doc github.com/alexwaumann/code-foundry/
   the other: a plugin that stops reading its stdin is restarted.
 - Both sides send requests and notifications. The SDK runs each incoming request on its
   own goroutine (handlers run concurrently) and the notifications in order on one
-  goroutine (`OnEvent`, visibility, close: return quickly). A panicking handler answers
+  goroutine (visibility, close, terminal exits, wakes: return quickly). A panicking handler answers
   -32603 and the plugin keeps running.
 
 ## The process
@@ -27,9 +27,9 @@ and result type is a Go type there (`go doc github.com/alexwaumann/code-foundry/
   `SSH_AUTH_SOCK`, plus `CODE_FOUNDRY_PLUGIN` (its name), `CODE_FOUNDRY_PLUGIN_DIR` (the
   package folder) and `CODE_FOUNDRY_PLUGIN_DATA` (its own state folder,
   `<Code Foundry home>/plugin-data/<name>`, usually `~/.code-foundry/plugin-data/<name>`,
-  0700, kept across updates; `h.DataDir()`). With
-  `"permissions": {"api": true}` in the manifest also `CODE_FOUNDRY_ENDPOINT` and `CODE_FOUNDRY_TOKEN`. Never a thread id: the
-  thread comes with each call's context.
+  0700, kept across updates; `h.DataDir()`). No token or address of the daemon: the
+  plugin reaches the app through this protocol only. Never a thread id: the thread comes
+  with each call's context.
 - A tool the plugin runs (`gh`, `git`) is found on that PATH; it inherits the user's `gh`
   login through HOME. That PATH is the daemon's: when the app started the daemon it may
   lack Homebrew or a language version manager, so run the user's project tools (`go test`,
@@ -38,20 +38,19 @@ and result type is a Go type there (`go doc github.com/alexwaumann/code-foundry/
 ## Lifecycle
 
 1. The host starts the process and sends `initialize` (request, 5 s):
-   `{protocol: 1, host: {version, capabilities}, plugin: {name, dir, dataDir, granted, dev}, flags}`.
-   The plugin answers `{protocol: 1, capabilities: [...]}`. `granted` has every permission
-   set, for plugins that still read it. `Host.Name()`, `Dir()`,
-   `DataDir()`, `Dev()`, `HostVersion()`, `HasCapability()` and `Flags()`
-   (deprecated) read it.
+   `{protocol: 2, host: {version, capabilities}, plugin: {name, dir, dataDir, dev}}`.
+   The plugin answers `{protocol: 2, capabilities: [...]}`, the protocol its manifest names.
+   `Host.Name()`, `Dir()`, `DataDir()`, `Dev()`, `HostVersion()` and `HasCapability()`
+   read it.
 2. `initialized` (notification): the plugin is running. `Plugin.Init` runs now, on its own
-   goroutine: subscribe, push the session environment, set context facts. An error from
+   goroutine: start watches, push the session environment, set context facts. An error from
    Init ends `Serve`, which the host counts as a crash. Until Init returns, `Serve` holds
    back everything else the host sends but `ping` and `shutdown`: the wake replay,
-   `wake/armed`, events, terminal exits, commands, surface opens and acts wait and then
+   `wake/armed`, terminal exits, commands, surface opens and acts wait and then
    reach their handlers, the notifications in the order they came. So Init must not wait
-   for one of them (a command, an event, a terminal's exit). A plugin speaking the
+   for one of them (a command, a terminal's exit). A plugin speaking the
    protocol without the SDK should do the same.
-3. Commands, surfaces, acts and events arrive while it runs. `ping` every 30 s (5 s to
+3. Commands, surfaces and acts arrive while it runs. `ping` every 30 s (5 s to
    answer); two missed pings and the host restarts it.
 4. `shutdown` (request, 2 s; `Plugin.Shutdown` gets 1.5 s), then the plugin exits. If it
    does not: stdin closed, then SIGTERM to its process group, then SIGKILL, 2 s apart.
@@ -60,8 +59,10 @@ and result type is a Go type there (`go doc github.com/alexwaumann/code-foundry/
 answering `initialize` in 5 s, two missed pings, or a full stdin queue is a crash. The
 host restarts it after 1, 2, 4, … up to 60 s; 5 crashes within 10 minutes and it is
 **failed** until `code-foundry plugin restart <name>` (10 minutes of running forgives
-the count). A dev plugin (`plugin dev`) restarts within 2 s and never fails. A protocol
-the host does not speak or a missing or non-executable `exec[0]` fails at once (a dev
+the count). A dev plugin (`plugin dev`) restarts within 2 s and never fails. A manifest
+of another `protocol` is never started (`manifest.md`, "A plugin made for an older Code
+Foundry"); an answer to `initialize` with another one, or a missing or non-executable
+`exec[0]`, fails at once (a dev
 plugin keeps retrying: you are about to build it). While it is down its commands stay
 listed and fail with the reason; its surfaces say so.
 
@@ -83,9 +84,8 @@ nothing: the old process keeps running.
 | `surface/open` | request (5 s) | `SurfaceOpen{instance, surface, context, facts}` → `{}` | `Plugin.Surfaces[surface]` |
 | `surface/visibility` | notification | `{instance, visible}`: viewers went from none to some (also right after open) or back | `Surface.Visibility` |
 | `surface/close` | notification | `{instance, reason}`: `idle` (no viewer for 10 minutes), `context-gone` (thread archived or removed, project removed), `unavailable` (the `when` stopped holding) | `Surface.Close(reason)`; the SDK adds `shutdown` and `reopened` |
-| `surface/act` | request (10 s) | `SurfaceAct{instance, context, version, action, key}`: one of the page's actions → `{}` | `Surface.Act` |
-| `surface/request` | request (10 s) | `PageRequest{instance, version, name, input}` → the reply, for a request that the page named | `PageRequester.Request` |
-| `events/event` | notification | `Event{subscription, snapshot, event}` | `Plugin.OnEvent` |
+| `surface/act` | request (10 s) | `SurfaceAct{instance, context, version, action}`: one of the page's actions → `{}` | `Surface.Act` |
+| `surface/request` | request (10 s) | `PageRequest{instance, context, version, name, input}` → the reply, for a request that the page named | `PageRequester.Request` |
 | `terminal/exited` | notification | `{terminalId, exitCode}`: one of its terminals' process exited | `Plugin.OnTerminalExit` |
 | `secret/changed` | notification | `{key, deleted: true}`: the user deleted one of its secrets | `Plugin.OnSecretChanged` |
 | `wake/subscribed` | notification | `{subscription, source, args, context, repeat, rearm}`: a thread subscribed to a wake source; every live one again after each `initialized`, with `rearm: true` | `Plugin.OnWakeSubscribed` |
@@ -107,13 +107,10 @@ first. An error from the factory or from `Act` is shown to the user
 | `host/invoke` | request | `{command, args, context, confirm: never\|ask\|yes}` → `CommandResult` | `Invoke`, `InvokeAsk`, `InvokeYes` |
 | `secret/get` / `set` / `delete` / `list` | request | `{key}` → `{value, found}`; `{key, value}`; `{key}`; → `{secrets: [{key, updatedAt}]}` | `h.Secrets()` |
 | `surface/companion` | request | `{instance, op, task}` → `{state, retained}` | `h.Companion(ctx, instance, op, task)` |
-| `view/update` | request (or notification) | `{instance, uiVersion: 2, view: Page}` → `{version}` | `UpdatePage` |
-| `view/toast` | notification | `{instance?, level: success\|info\|attention\|error, text, description?}`: text is the title; success and description need capability `view.toast.description` (an older host shows success as info, drops description) | `Toast`, `ToastIn`, `ToastWith` |
+| `view/update` | request (or notification) | `{instance, view: Page}` → `{version}` | `UpdatePage` |
+| `view/toast` | notification | `{instance?, level: success\|info\|attention\|error, text, description?}`: text is the title | `Toast`, `ToastIn`, `ToastWith` |
 | `context/set` | notification | `{key, value, threadId? \| projectId?}` | `SetContext` |
-| `thread/setFlag` (deprecated: a notification naming the thread; `removals.md`) | request | `{threadId, level, reason, untilSeen}` → `{changed}` | `SetFlag` |
-| `events/subscribe` | request | `{sources}` → `{subscription}` | `Subscribe` |
-| `events/unsubscribe` | request | `{subscription}` → `{}` | `Unsubscribe` |
-| `data/read` | request | `{resource, args, select}` → `{data}` (capability `data`, as the next three; `reads.md`) | `Read` |
+| `data/read` | request | `{resource, args, select}` → `{data}` (`reads.md`) | `Read` |
 | `data/watch` / `unwatch` | request | `{resource, args, select}` → `{watch}`; `{watch}` → `{}` | `Watch` |
 | `data/next` | request | `{watch}` → `{data}` or `{error, code, data?}` (`data` is then the last good value, still to be shown): answered once the watch has a value it has not given yet, with the newest. Ask again after each | `Watch` |
 | `session/setEnvironment` | request | `{env, pathPrepend, addDirs, scope}` → `{applied, issues}` | `SetEnvironment` |
@@ -121,12 +118,12 @@ first. An error from the factory or from `Act` is shown to the user
 | `thread/send` / `archive` / `list` | request | `{threadId, text}`; `{threadId}`; `{}` → `{threads: [PluginThread]}` | `SendThread`, `ArchiveThread`, `Threads` |
 | `terminal/create` | request | `{argv, cwd, env, title}` → `{terminalId}` | `CreateTerminal` |
 | `terminal/close` / `list` | request | `{terminalId}`; `{}` → `{terminals: [PluginTerminal]}` | `CloseTerminal`, `Terminals` |
-| `terminal/read` | request | `{terminalId, maxBytes, scrollback}` → `{text, truncated, lines}`: its screen as plain text, with `scrollback` the scrollback and the screen (capability `terminal.scrollback`); no trailing newline, `lines` counted (screen reads too since pluginsdk v0.2.1) | `ReadTerminal`, `ReadTerminalWith` |
+| `terminal/read` | request | `{terminalId, maxBytes, scrollback}` → `{text, truncated, lines}`: its screen as plain text, with `scrollback` the scrollback and the screen; no trailing newline, `lines` counted | `ReadTerminal`, `ReadTerminalWith` |
 | `wake/fire` | request | `{source, match, title, payload, notification?}` → `{delivered, notification?}`: an attached notification is raised only when no thread got the wake, unless time-sensitive (its outcome is `routed` when not raised) | `FireWake`, `FireWakeNotify` |
-| `notification/post` | request | `{key?, level?, timeSensitive?, title, body?, threadId?, showAt?, actions?}` → `{id, key, outcome, status}` (capability `notifications`) | `Notify` |
+| `notification/post` | request | `{key?, level?, timeSensitive?, title, body?, threadId?, showAt?, actions?}` → `{id, key, outcome, status}` | `Notify` |
 | `notification/withdraw` | request | `{key}` → `{withdrawn}` | `WithdrawNotification` |
 
-What each does and its limits: `host-api.md`, `events.md`, `wakes.md`, `owned.md`. A method this host does not
+What each does and its limits: `host-api.md`, `reads.md`, `wakes.md`, `owned.md`. A method this host does not
 serve answers -32601.
 
 ## Errors
@@ -141,7 +138,7 @@ serve answers -32601.
 | -32002 | `CodeUnavailable` | not available in that context (the message says why), an archived thread |
 | -32003 | `CodeConfirmationRequired` | the command asks the user first (`data.message`); use `InvokeAsk`, or `InvokeYes` (`host-api.md`). With `data.args`, only those arguments answer it |
 | -32004 | `CodeNotFound` | no such command, surface, instance or thread |
-| -32005 | `CodeRateLimited` | too fast (flags, toasts) |
+| -32005 | `CodeRateLimited` | too fast (notifications, toasts) |
 
 The error of a `data/read` or `data/watch` has the resource's own `code` in its data (`reads.md`).
 
@@ -153,21 +150,17 @@ code; `pluginsdk.ErrClosed` means the host went away (Serve is ending).
 
 ## Capabilities
 
-`initialize` lists what the host supports, so a plugin can tell an older host from a newer
-one: `invoke`, `invoke.ask`, `invoke.yes`, `secrets`, `secrets.share.v1`, `log`, `surfaces`,
-`surface.companion.v1`, `view.page.v2`, `view.page.request.v1`, `view.toast.description`,
-`context`, `act.context`, `events`, `notifications`, `flags`, `sessionEnv`, `threads`,
-`terminals`, `terminal.read`, `terminal.exited`, `terminal.scrollback`, `wakes`, `data`. Check
-`h.HasCapability("view.page.request.v1")` before relying on something newer than protocol 1's
-first release.
+Everything above is protocol 2: a Code Foundry that runs the plugin serves all of it.
+`initialize` lists the host's capabilities, for what a later release adds to protocol 2
+(`h.HasCapability`); this one adds none.
 
 ## Without the SDK
 
 Any language works: the handshake as the host sends it, then one command.
 
 ```
-→ {"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocol":1,"host":{"version":"v0.20.0","capabilities":["invoke","log"]},"plugin":{"name":"echo","dir":"/Users/a/.code-foundry/plugins/echo","dataDir":"/Users/a/.code-foundry/plugin-data/echo","granted":{}}}}
-← {"jsonrpc":"2.0","id":1,"result":{"protocol":1,"capabilities":["ping"]}}
+→ {"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocol":2,"host":{"version":"v0.31.0"},"plugin":{"name":"echo","dir":"/Users/a/.code-foundry/plugins/echo","dataDir":"/Users/a/.code-foundry/plugin-data/echo"}}}
+← {"jsonrpc":"2.0","id":1,"result":{"protocol":2}}
 → {"jsonrpc":"2.0","method":"initialized","params":{}}
 → {"jsonrpc":"2.0","id":2,"method":"command/invoke","params":{"command":"say","args":{"text":"hi"},"context":{"threadId":"s-1f2e3d4c5b6a"}}}
 ← {"jsonrpc":"2.0","method":"log","params":{"level":"info","msg":"said","attrs":{"n":1}}}

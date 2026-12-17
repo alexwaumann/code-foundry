@@ -42,17 +42,11 @@ type actor struct {
 	conn      *pluginsdk.Conn
 	logs      *logBuffer
 	ignored   map[string]bool // unknown notifications already logged this run
-	// removalsLogged are the deprecated or retired methods logged this run (removals.go).
-	removalsLogged map[string]bool
-	echo           rateLimiter
+	echo      rateLimiter
 
-	// flagRate limits thread/setFlag per thread (flags.go).
-	flagRate flagLimiter
 	// ownedMu serializes thread/create and terminal/create, so the limits on how many a
 	// plugin has hold under concurrent calls (threads.go, terminals.go).
 	ownedMu sync.Mutex
-	// events is the run's subscriptions (events.go); nil until the first subscribe.
-	events *eventPump
 	// data is what the run's process reads and watches (data.go); nil without one.
 	data *backendData
 	// envReady closes when the run first pushes its session environment, settles
@@ -213,12 +207,6 @@ func (a *actor) once(info spawnInfo) (err error) {
 	}
 	a.mu.Unlock()
 	defer closeOnce(envReady)
-	if mf.Protocol != pluginsdk.ProtocolVersion {
-		return fmt.Errorf("%w: it speaks protocol %d, this Code Foundry speaks %d", errPermanent, mf.Protocol, pluginsdk.ProtocolVersion)
-	}
-	if err := a.m.needsHost(mf.Name, mf.Version, mf.MinHostVersion); err != nil {
-		return fmt.Errorf("%w: %w", errPermanent, err)
-	}
 	if mf.FrontendOnly() {
 		closeOnce(envReady)
 		return a.runFrontend(info)
@@ -237,7 +225,7 @@ func (a *actor) once(info spawnInfo) (err error) {
 		return fmt.Errorf("data dir: %w", err)
 	}
 	a.mu.Lock()
-	a.logs, a.ignored, a.removalsLogged = info.logs, map[string]bool{}, map[string]bool{}
+	a.logs, a.ignored = info.logs, map[string]bool{}
 	a.mu.Unlock()
 	a.m.update(a.name, a, func(e *entry) { e.state = StateStarting })
 
@@ -275,13 +263,10 @@ func (a *actor) once(info spawnInfo) (err error) {
 	a.mu.Unlock()
 	a.startData(data, conn)
 	defer func() {
-		// conn goes first, so an events/subscribe still in flight cannot start a pump
-		// for this run after closeEvents.
 		a.mu.Lock()
 		a.conn = nil
 		a.mu.Unlock()
 		a.disarmWakes()
-		a.closeEvents()
 		a.endData()
 		_ = conn.Close()
 		_ = proc.Signal(syscall.SIGKILL)
@@ -299,9 +284,7 @@ func (a *actor) once(info spawnInfo) (err error) {
 	err = conn.Call(ictx, pluginsdk.MethodInitialize, pluginsdk.InitializeParams{
 		Protocol: pluginsdk.ProtocolVersion,
 		Host:     pluginsdk.HostInfo{Version: o.HostVersion, Capabilities: hostCapabilities},
-		Plugin:   pluginsdk.PluginInfo{Name: a.name, Dir: info.dir, DataDir: dataDir, Granted: pluginsdk.AllPermissions(), Dev: info.dev},
-		//lint:ignore SA1019 the host still reports the deprecated flags (pluginsdk/removals.go)
-		Flags: a.m.liveFlags(a.name),
+		Plugin:   pluginsdk.PluginInfo{Name: a.name, Dir: info.dir, DataDir: dataDir, Dev: info.dev},
 	}, &res)
 	cancel()
 	if err != nil {
@@ -313,7 +296,7 @@ func (a *actor) once(info spawnInfo) (err error) {
 		return a.exitError(proc, fmt.Sprintf("did not answer initialize: %v", err))
 	}
 	if res.Protocol != pluginsdk.ProtocolVersion {
-		return fmt.Errorf("%w: initialize answered protocol %d, this Code Foundry speaks %d", errPermanent, res.Protocol, pluginsdk.ProtocolVersion)
+		return fmt.Errorf("%w: its program was built with a pluginsdk for protocol %d, and plugin.json says %d: build it again", errPermanent, res.Protocol, mf.Protocol)
 	}
 	if err := conn.Notify(pluginsdk.MethodInitialized, struct{}{}); err != nil {
 		return a.exitError(proc, err.Error())
@@ -373,8 +356,9 @@ func (a *actor) once(info spawnInfo) (err error) {
 // that died on start reports its exit and last stderr line.
 const stderrSettle = 300 * time.Millisecond
 
-// hostCapabilities are what this host announces in initialize.
-var hostCapabilities = []string{"invoke", "secrets", "log"}
+// hostCapabilities are what this host announces in initialize: what came into the protocol
+// since its version was last raised, for a plugin that also runs on a Code Foundry without it.
+var hostCapabilities = []string{}
 
 // exitError describes how the process ended (or why it is being ended).
 func (a *actor) exitError(proc *childproc.Process, why string) error {
@@ -451,9 +435,8 @@ func resolveExec(dir string, exec []string) ([]string, error) {
 	return argv, nil
 }
 
-// minimalEnv are the daemon's variables a plugin inherits; everything else is left out
-// (never a thread's endpoint, and the daemon's only for a manifest declaring
-// permissions.api).
+// minimalEnv are the daemon's variables a plugin inherits; everything else is left out, such
+// as the daemon's endpoint and token: a plugin reaches the app through its pipe.
 var minimalEnv = []string{"PATH", "HOME", "USER", "LOGNAME", "SHELL", "TMPDIR", "LANG", "TZ", "SSH_AUTH_SOCK", "__CF_USER_TEXT_ENCODING"}
 
 func isMinimalEnv(k string) bool {
@@ -462,15 +445,11 @@ func isMinimalEnv(k string) bool {
 
 // pluginEnv is the plugin process's whole environment.
 func (m *Manager) pluginEnv(name string, info spawnInfo, dataDir string) []string {
-	env := append(m.minimalEnviron(),
+	return append(m.minimalEnviron(),
 		pluginsdk.EnvPlugin+"="+name,
 		pluginsdk.EnvPluginDir+"="+info.dir,
 		pluginsdk.EnvPluginData+"="+dataDir,
 	)
-	if info.manifest.Permissions.API {
-		env = append(env, m.opts.APIEnv...)
-	}
-	return env
 }
 
 // rateLimiter allows n events per second.

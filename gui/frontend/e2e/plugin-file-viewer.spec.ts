@@ -18,8 +18,7 @@ const MANIFEST = JSON.stringify({
   name: "place-viewer",
   displayName: "Place Viewer",
   version: "0.1.0",
-  protocol: 1,
-  uiVersion: 2,
+  protocol: 2,
   surfaces: [{ id: "file", title: "File", icon: "file", scope: "file", provides: "file", entry: "ui/index.html" }],
 });
 const PAGE = `<p id="path"></p><p id="thread"></p><p id="place"></p><script>
@@ -58,7 +57,7 @@ test("the chosen plugin draws a file, and a transcript link moves it to a line i
   const pages = await nativePages(page);
   await openApp(page);
   await row(page, "s:s-r1").click();
-  await run("s-r1", "view.panel.file", { path: FILE });
+  await run("s-r1", "view.open.file", { path: FILE });
 
   await expect(viewer(page).locator("#path")).toHaveText(FILE);
   await expect(viewer(page).locator("#thread")).toHaveText("s-r1");
@@ -91,7 +90,7 @@ test("the original takes the tab while the plugin fails and for a thread's edit 
   await expect(viewer(page).locator("#place")).toHaveText("line 12, jumps 1");
   await expect(file(page)).toHaveCount(0);
 
-  await run("s-r1", "view.panel.file", { path: FILE, edit: "true", line: "3", note: "Name it" });
+  await run("s-r1", "view.open.file", { path: FILE, edit: "true", line: "3", note: "Name it" });
   await expect(page.getByTestId("file-request")).toContainText("Name it");
   await expect(page.getByTestId("native-page")).toHaveCount(0);
 });
@@ -127,12 +126,12 @@ test("the files of a pane share two documents, and none is seen with another's t
   const at = (name: string) => `${CF}/src/${name}.ts`;
   const tab = (name: string) => page.getByRole("tab", { name: `${name}.ts` });
   for (const name of ["one", "two"]) {
-    await run("s-r1", "view.panel.file", { path: at(name) });
+    await run("s-r1", "view.open.file", { path: at(name) });
     await expect(viewer(page).locator("#path")).toHaveText(at(name));
   }
   const documents = await pages.documents();
   for (const name of ["three", "four"]) {
-    await run("s-r1", "view.panel.file", { path: at(name) });
+    await run("s-r1", "view.open.file", { path: at(name) });
     await expect(viewer(page).locator("#path")).toHaveText(at(name));
   }
   await expect(page.getByTestId("native-page")).toHaveCount(2);
@@ -152,7 +151,7 @@ test("the files of a pane share two documents, and none is seen with another's t
   expect(await oldFiles()).toEqual([]);
 
   // A file that the page cannot show is the viewer's, and the next one is the page's again.
-  await run("s-r1", "view.panel.file", { path: at("bad") });
+  await run("s-r1", "view.open.file", { path: at("bad") });
   await tab("bad").click();
   await expect(page.getByTestId("page-failure")).toContainText("no such grammar");
   await expect(file(page)).toHaveAttribute("data-path", at("bad"));

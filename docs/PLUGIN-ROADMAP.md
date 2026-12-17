@@ -135,7 +135,7 @@ future initiatives. Neither is required to decide how to render plugin pages.
   Authors control their CSS.
 - Frontend-only code can persist data across visits. Add an executable for
   work that must continue independently of open tabs or integrations that
-  need native code. Keep Go SDK support for backend work, commands, events
+  need native code. Keep Go SDK support for backend work, commands, watches
   and background tasks. A backend-only plugin needs no UI.
 - Scope belongs to each surface. A plugin can have a general view, linked views
   and several different views of one resource. A thread is optional.
@@ -144,16 +144,18 @@ future initiatives. Neither is required to decide how to render plugin pages.
   the command registry and the event infrastructure in core. Host operations
   remain authoritative. Plugins build views and workflows around them.
 
-## The UI version
+## The protocol version
 
-The manifest field `uiVersion` is independent of the executable communication `protocol`, the
-plugin release `version`, `minHostVersion` and the preference schema. The
-[page contract](notes/plugin-ui-contract.md) is 2, and a plugin with surfaces needs it. The
-host validates the number and the actual contract.
+One number says which Code Foundry a plugin was made for: the manifest's required `protocol`,
+2 today. It covers the executable's messages and the page contract alike, since a
+frontend-only plugin has no handshake. It is independent of the plugin release `version`,
+`minHostVersion` and the preference schema.
 
-A plugin with surfaces and another `uiVersion` stays installed, with its data and its place in
-the layout, and nothing of it starts. Settings, `plugin list` and its open tabs say that it was
-made for an older Code Foundry and needs an update. Backend-only plugins need no `uiVersion`.
+A plugin with another `protocol`, or none, stays installed with its data, secrets, settings,
+trust, switch and its place in the layout, and nothing of it starts. Settings, `plugin list`,
+the bell and its open tabs say that it was made for an older (or newer) Code Foundry and needs
+an update, with Update where the registry has one. A view it provided falls back to the app's
+own.
 
 ## What the PR audit found
 

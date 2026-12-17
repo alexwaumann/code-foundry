@@ -41,7 +41,7 @@ func oneFile(path string) *commandtest.FileDiffs {
 	return &commandtest.FileDiffs{Res: res}
 }
 
-// view.panel.diff: the thread must run in a worktree holding its paths, and the sides must
+// view.open.diff: the thread must run in a worktree holding its paths, and the sides must
 // differ. What it shows goes to the tab as params; what it asked of the daemon, as sources.
 func TestPanelDiff(t *testing.T) {
 	const (
@@ -186,7 +186,7 @@ func TestPanelDiff(t *testing.T) {
 			}
 			reg, emit := panelRegistryWith(t, &commandtest.Thread{Current: tt.thread}, panelDeps{windows: 1, diffs: tt.diffs})
 			inThread := command.Context{ActiveThreadID: "s-aaaaaaaaaaa1"}
-			res, err := reg.Invoke(context.Background(), inThread, "view.panel.diff", tt.args)
+			res, err := reg.Invoke(context.Background(), inThread, "view.open.diff", tt.args)
 			if !slices.Equal(res.Warnings, tt.wantWarn) {
 				t.Errorf("warnings = %q, want %q", res.Warnings, tt.wantWarn)
 			}
@@ -243,7 +243,7 @@ func TestPanelDiffAsker(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			reg, emit := panelRegistryWith(t, &commandtest.Thread{Current: richThread()}, panelDeps{windows: 1, diffs: &commandtest.FileDiffs{}})
 			args := map[string]string{"note": "Look here", "thread": "s-aaaaaaaaaaa1"}
-			res, err := reg.Invoke(context.Background(), tt.uctx, "view.panel.diff", args)
+			res, err := reg.Invoke(context.Background(), tt.uctx, "view.open.diff", args)
 			if err != nil {
 				t.Fatal(err)
 			}

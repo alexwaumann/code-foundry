@@ -16,7 +16,7 @@ function thread(sel: Selection): string | null {
  * their hints, and Reconnect (docs/sketches/mcp-panel variant B, docs/notes/mcp-panel.md).
  * One tab per panel, no params: the body shows a linked tab's own thread, else follows the
  * selection's thread. Never listed and
- * no hotkey: the thread info card's MCP row and view.panel.mcp open it (stores/mcpPanel.ts).
+ * no hotkey: the thread info card's MCP row and view.open.mcp open it (stores/mcpPanel.ts).
  */
 export const mcpSurface: SurfaceSpec = {
   kind: MCP_KIND,

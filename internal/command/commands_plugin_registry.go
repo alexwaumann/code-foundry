@@ -287,13 +287,21 @@ func relationNote(e *v1.PluginIndexEntry) string {
 }
 
 // needsHostWords is why a plugin version is not offered: "linear 1.4.0 needs Code
-// Foundry 0.31.0 or newer; this is 0.29.2" (the daemon's install refusal, word for word).
+// Foundry 0.31.0 or newer; this is 0.29.2".
 func needsHostWords(name, version, minHost, host string) string {
-	return fmt.Sprintf("%s %s needs Code Foundry %s or newer; this is %s", name, version, minHost, host)
+	return fmt.Sprintf("%s %s needs %s; this is %s", name, version, hostWords(minHost), host)
+}
+
+// hostWords is the Code Foundry that a version needs, where minHost may not be known.
+func hostWords(minHost string) string {
+	if minHost == "" {
+		return "a newer Code Foundry"
+	}
+	return "Code Foundry " + minHost + " or newer"
 }
 
 // heldOffer is the line for an update that needs a newer Code Foundry
-// (PluginUpdate.needs_host): no offer, and how to get it.
+// (PluginUpdate.host_version): no offer, and how to get it.
 func heldOffer(u *v1.PluginUpdate) string {
 	return "not offered: " + needsHostWords(u.GetName(), u.GetVersion(), u.GetNeedsHost(), u.GetHostVersion()) +
 		" (update Code Foundry first: code-foundry update)"
@@ -310,7 +318,7 @@ func formatUpdates(ups []*v1.PluginUpdate, check bool) string {
 	var offers, held, others []*v1.PluginUpdate
 	for _, u := range ups {
 		switch {
-		case u.GetNeedsHost() != "":
+		case u.GetHostVersion() != "":
 			held = append(held, u)
 		case u.GetInstalledFrom() != "":
 			others = append(others, u)
@@ -382,8 +390,11 @@ func formatBrowse(r *v1.BrowsePluginsResponse) string {
 			if !e.GetAvailable() {
 				version += " (no " + r.GetPlatform() + " build)"
 			}
-			if n := e.GetNeedsHost(); n != nil {
-				version += " (needs Code Foundry " + n.GetMinHostVersion() + ")"
+			switch {
+			case e.GetNeedsHost() != nil:
+				version += " (needs " + hostWords(e.GetNeedsHost().GetMinHostVersion()) + ")"
+			case e.GetNeedsUpdate() != v1.PluginUpdateNeed_PLUGIN_UPDATE_NEED_UNSPECIFIED:
+				version += " (for an older Code Foundry)"
 			}
 			desc := truncateRunes(e.GetDescription(), 60)
 			_, _ = fmt.Fprintf(tw, "%s\t%s\t%s\t%s\n", e.GetName(), version, inst, desc)

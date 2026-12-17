@@ -2,8 +2,8 @@
  * Files each thread showed in a File tab, most recent first: the file finder's
  * "Recently opened" group (lib/fileFinder.ts emptyGroups). A file counts when its tab
  * becomes the active tab of one of the panel's groups (opened, or switched to), however
- * that happened (a path chip, the finder, view.panel.file), and stays after its tab
- * closes. A tab that is its thread's page (view.panel.page) does not count. Keyed by the
+ * that happened (a path chip, the finder, view.open.file), and stays after its tab
+ * closes. A tab that is its thread's page (view.open.page) does not count. Keyed by the
  * panel's key (shell/host.ts targetOf), RECENT_FILES_MAX per panel, persisted beside the
  * panel's state (localStorage "code-foundry.recent-files"); a removed thread's list is
  * dropped with its panel (stores/archiveCleanup.ts).

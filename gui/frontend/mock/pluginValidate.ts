@@ -14,7 +14,6 @@
 import { viewRoles } from "../src/api/viewRoles";
 import { goQuote } from "./invoke";
 import { frontendOnly } from "./pluginPages";
-import type { Perms } from "./pluginManifests";
 
 type J = { k: "null" } | { k: "bool"; v: boolean } | { k: "number"; lit: string } | { k: "string"; v: string } | { k: "array"; v: J[] } | { k: "object"; v: [string, J][] };
 
@@ -91,23 +90,25 @@ function readJSON(text: string): J {
 // -------------------------------------------------------------------------------------
 // The Manifest struct as encoding/json sees it
 
-type Ty = "string" | "int" | "bool" | "permissions" | { list: Ty } | { struct: string };
+type Ty = "string" | "int" | "bool" | { list: Ty } | { struct: string };
 
 const S = (s: string): Ty => ({ struct: s });
 const L = (t: Ty): Ty => ({ list: t });
 
 /** Each struct's fields: JSON name and type, in declaration order. */
 const STRUCTS: Record<string, [string, Ty][]> = {
+  // What foreignManifest reads first.
+  Protocol: [["protocol", "int"]],
   Manifest: [
     ["name", "string"],
     ["displayName", "string"],
     ["version", "string"],
     ["description", "string"],
     ["protocol", "int"],
-    ["uiVersion", "int"],
     ["minHostVersion", "string"],
     ["exec", L("string")],
-    ["permissions", "permissions"],
+    ["sessionEnv", "bool"],
+    ["background", "bool"],
     ["commands", L(S("CommandSpec"))],
     ["surfaces", L(S("SurfaceSpec"))],
     ["wakes", L(S("WakeSpec"))],
@@ -180,13 +181,13 @@ class TypeError_ extends Error {}
 /**
  * decode of v into t: the value with the struct's JSON names, or the first
  * UnmarshalTypeError. where is "Go value" at the top, else "Go struct field <Struct>.<path>".
+ * lenient leaves out a field of another type instead, as json.Unmarshal goes on past one.
  */
-function decode(v: J, t: Ty, where: string): unknown {
+function decode(v: J, t: Ty, where: string, lenient = false): unknown {
   const fail = (what: string): never => {
     throw new TypeError_(`json: cannot unmarshal ${what} into ${where} of type ${goType(t)}`);
   };
   if (v.k === "null") return undefined;
-  if (t === "permissions") return permissions(v);
   if (t === "string") return v.k === "string" ? v.v : fail(v.k);
   if (t === "bool") return v.k === "bool" ? v.v : fail(v.k);
   if (t === "int") {
@@ -199,7 +200,7 @@ function decode(v: J, t: Ty, where: string): unknown {
   if ("list" in t) {
     if (v.k !== "array") return fail(v.k);
     // An element's error names the list's field, with the element's type.
-    return v.v.map((e) => (e.k === "null" ? zero(t.list) : decode(e, t.list, where)));
+    return v.v.map((e) => (e.k === "null" ? zero(t.list) : decode(e, t.list, where, lenient)));
   }
   if (v.k !== "object") return fail(v.k);
   const fields = STRUCTS[t.struct] ?? [];
@@ -210,21 +211,16 @@ function decode(v: J, t: Ty, where: string): unknown {
   for (const [key, val] of v.v) {
     const f = fields.find(([n]) => n === key) ?? fields.find(([n]) => fold(n) === fold(key));
     if (!f) continue;
-    const got = decode(val, f[1], `Go struct field ${struct}.${path}${f[0]}`);
+    let got: unknown;
+    try {
+      got = decode(val, f[1], `Go struct field ${struct}.${path}${f[0]}`, lenient);
+    } catch (e) {
+      if (lenient && e instanceof TypeError_) continue;
+      throw e;
+    }
     if (got !== undefined) out[f[0]] = got;
   }
   return out;
-}
-
-/** Permissions.UnmarshalJSON: what still means something; any other content is skipped, never an error. */
-function permissions(v: J): Perms {
-  const raw = rawMap(v);
-  const caps = raw?.get("capabilities");
-  const env = raw?.get("sessionEnv");
-  return {
-    capabilities: caps?.k === "array" ? caps.v.flatMap((c) => (c.k === "string" ? [c.v] : [])) : [],
-    sessionEnv: env?.k === "bool" && env.v,
-  };
 }
 
 /** The type's zero value (a nil list reads as an empty one). */
@@ -232,7 +228,6 @@ function zero(t: Ty): unknown {
   if (t === "string") return "";
   if (t === "int") return 0;
   if (t === "bool") return false;
-  if (t === "permissions") return {};
   if ("list" in t) return [];
   return Object.fromEntries((STRUCTS[t.struct] ?? []).map(([n, ft]) => [n, zero(ft)]));
 }
@@ -334,10 +329,10 @@ export interface DecodedManifest {
   version?: string;
   description?: string;
   protocol?: number;
-  uiVersion?: number;
   minHostVersion?: string;
   exec?: string[];
-  permissions?: Perms;
+  sessionEnv?: boolean;
+  background?: boolean;
   commands?: Cmd[];
   surfaces?: Surf[];
   wakes?: Wake[];
@@ -350,8 +345,10 @@ const CMD_NAME = /^[a-z][a-z0-9]*(-[a-z0-9]+)*(\.[a-z][a-z0-9]*(-[a-z0-9]+)*)*$/
 const ICON = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const PLACEHOLDER = /\{([a-z][a-z0-9]*(?:-[a-z0-9]+)*)\}/g;
 const SEMVER = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\.(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\+([0-9a-zA-Z-]+(?:\.[0-9a-zA-Z-]+)*))?$/;
-const RESERVED = ["list", "show", "install", "uninstall", "enable", "disable", "restart", "logs", "dev", "reload", "surface", "act", "secrets", "update", "env", "threads", "terminals", "browse", "wakes", "new", "removals"];
+const RESERVED = ["list", "show", "install", "uninstall", "enable", "disable", "restart", "logs", "dev", "reload", "surface", "act", "secrets", "update", "env", "threads", "terminals", "browse", "wakes", "new"];
 const RESERVED_ARGS = ["json", "help", "h", "yes", "context-terminal", "context-thread", "context-project", "context-worktree", "context-workspace"];
+/** pluginsdk.ProtocolVersion: what a manifest's protocol must be for this Code Foundry to run it. */
+export const PROTOCOL = 2;
 const MAX_DISPLAY_NAME = 60;
 const MAX_DESCRIPTION = 300;
 const MAX_TITLE = 80;
@@ -548,10 +545,7 @@ export function validateManifest(m: DecodedManifest): string[] {
   if (m.minHostVersion && !SEMVER.test(m.minHostVersion)) bad("minHostVersion", `${goQuote(m.minHostVersion)} is not a semantic version (0.31.0, no leading v)`);
   if (runes(m.displayName) > MAX_DISPLAY_NAME) bad("displayName", `longer than ${String(MAX_DISPLAY_NAME)} characters`);
   if (runes(m.description) > MAX_DESCRIPTION) bad("description", `longer than ${String(MAX_DESCRIPTION)} characters`);
-  if (surfaces.length > 0 && (m.uiVersion ?? 0) < 2) bad("uiVersion", "a plugin with surfaces needs 2: each one is an HTML page of the package, named by its entry");
-  else if ((m.uiVersion ?? 0) < 0) bad("uiVersion", "must be a positive major version");
-  else if ((m.uiVersion ?? 0) > 2) bad("uiVersion", `this plugin needs UI ${String(m.uiVersion)}. Update Code Foundry (supports through UI 2)`);
-  if ((m.protocol ?? 0) < 1) bad("protocol", "must be a protocol major (1)");
+  if (m.protocol !== PROTOCOL) bad("protocol", `must be ${String(PROTOCOL)}, the version that the plugin is made for`);
   const ex = frontendOnly(m) ? "" : execError(m.exec ?? []);
   if (ex) bad("exec", ex);
   if (commands.length > MAX_COMMANDS) bad("commands", `more than ${String(MAX_COMMANDS)}`);
@@ -628,6 +622,24 @@ export function validateManifest(m: DecodedManifest): string[] {
  * ParseManifest of a text whose JSON syntax is good: the decoded manifest and its
  * warnings, or encoding/json's type error (`json: cannot unmarshal …`).
  */
+/**
+ * foreignManifest: a manifest made for another protocol than PROTOCOL, or with none, read as far
+ * as its fields have today's shapes; null for any other, which LoadManifest reads. Its syntax is
+ * known to be good.
+ */
+export function foreignManifest(text: string): DecodedManifest | null {
+  const top = readJSON(text);
+  if (top.k !== "object") return null;
+  let protocol: unknown;
+  try {
+    protocol = (decode(top, { struct: "Protocol" }, "Go value") as { protocol: number }).protocol;
+  } catch {
+    return null;
+  }
+  if (protocol === PROTOCOL) return null;
+  return decode(top, S("Manifest"), "Go value", true) as DecodedManifest;
+}
+
 export function parseManifest(text: string): { ok: true; m: DecodedManifest; warnings: string[] } | { ok: false; err: string } {
   const top = readJSON(text);
   try {

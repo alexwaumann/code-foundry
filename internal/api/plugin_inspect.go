@@ -128,6 +128,7 @@ func (h *Plugin) RunPluginPage(ctx context.Context, q command.PluginPageRequest)
 			out.Request = q.Request
 			data, err := h.surfaces.RequestPageBackend(ctx, v.PreferencesID, pluginsdk.PageRequest{
 				Instance: v.Instance, Version: v.Version, Name: q.Request, Input: json.RawMessage(q.ArgsJSON),
+				Context: plugin.UiContextOf(contextFromProto(q.Surface.GetRef().GetContext())),
 			})
 			if err != nil {
 				return pluginError(err)
@@ -144,7 +145,7 @@ func (h *Plugin) RunPluginPage(ctx context.Context, q command.PluginPageRequest)
 			return err
 		}
 		if v.Frontend == nil || v.PreferencesID == "" {
-			return command.Failed(errors.New("direct host operations require a frontend-only page. Use plugin act --key for an executable plugin"))
+			return command.Failed(errors.New("direct host operations require a frontend-only page. Use plugin act <plugin> <surface> <action> for an executable plugin"))
 		}
 		r, err := h.surfaces.CallFrontend(ctx, plugin.FrontendCall{
 			Instance: v.Instance, Version: v.Version, Binding: v.PreferencesID,

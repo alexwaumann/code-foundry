@@ -40,7 +40,7 @@ useUiStore.subscribe((s, prev) => {
  * Shows a thread the daemon asked to focus (thread.new, thread.fork, pr.*, thread.focus),
  * unless a non-explicit intent names a thread hidden from the sidebar (lib/inSidebar.ts
  * threadFocus): an agent creating its children must not take the user's view. An
- * `explicit` one (thread.focus, a view.panel.* verb's --focus) selects it anyway. One not
+ * `explicit` one (thread.focus, a view.open.* verb's --focus) selects it anyway. One not
  * in the list yet is decided when it arrives.
  */
 function focusThread(id: string, explicit: boolean): void {
@@ -79,7 +79,7 @@ export function applyIntent(intent: UiIntentView): void {
   const ui = useUiStore.getState();
   switch (intent.kind) {
     case "focusTerminal":
-      // The layout shows the terminal (ui.focus.terminal's tab, with the focus); the keyboard follows it.
+      // The layout shows the terminal (terminal.open's tab, with the focus); the keyboard follows it.
       followFocusTerminal(intent.terminalId);
       break;
     case "focusThread":

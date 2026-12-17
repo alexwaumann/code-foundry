@@ -144,11 +144,7 @@ downloads the release's `SHA256SUMS` and writes `dist/<name>.json`:
   "description": "<description>",
   "repo": "<owner>/code-foundry-plugin-<name>",
   "version": "0.1.0",
-  "protocol": 1,
-  "permissions": {
-    "commands": [], "events": [], "threadStatus": false, "sessionEnv": false,
-    "secrets": false, "threads": false, "terminals": false, "api": false
-  },
+  "protocol": 2,
   "artifacts": {
     "darwin/arm64": {"url": "https://github.com/<owner>/code-foundry-plugin-<name>/releases/download/v0.1.0/<name>-0.1.0-darwin-arm64.tar.gz", "sha256": "…"},
     "darwin/amd64": {"url": "https://github.com/<owner>/code-foundry-plugin-<name>/releases/download/v0.1.0/<name>-0.1.0-darwin-amd64.tar.gz", "sha256": "…"}
@@ -156,11 +152,11 @@ downloads the release's `SHA256SUMS` and writes `dist/<name>.json`:
 }
 ```
 
-`permissions` is for Code Foundry versions that still enforce it: `make registry-entry`
-writes all eight keys, and newer versions ignore them. It, `name`, `version` and
-`minHostVersion` (only when `plugin.json` has one) come from `plugin.json`, which the registry's CI compares with the
+`name`, `version`, `protocol` and `minHostVersion` (only when `plugin.json` has one) come
+from `plugin.json`, which the registry's CI compares with the
 `plugin.json` inside each tarball. Code Foundry reads the entry's `minHostVersion` before
-it downloads anything, so an entry whose `plugin.json` says one must say it too.
+it downloads anything, so an entry whose `plugin.json` says one must say it too. It reads
+`protocol` there too: a Code Foundry offers only a version made for its own.
 
 ### Which registry
 
@@ -204,7 +200,7 @@ git push -u origin HEAD && gh pr create --repo <registry> --fill
 ```
 
 The registry's CI downloads each tarball, checks the SHA-256, reads `plugin.json` from it,
-checks that name, version and permissions match and that the `exec` file is in it. When
+checks that name, version and protocol match and that the `exec` file is in it. When
 the pull request merges, `index.json` is regenerated, and users whose `plugins.registries`
 lists the registry see the plugin in Browse and `code-foundry plugin browse`. Without the
 registry configured, `code-foundry plugin install <owner>/<repo>` installs straight from

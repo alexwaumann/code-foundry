@@ -1,14 +1,11 @@
 package plugin_test
 
 import (
-	"context"
 	"errors"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 
-	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/pluginsdk"
 )
@@ -17,7 +14,7 @@ import (
 // whatever it declares and whichever runtime it uses.
 func TestUpdatesNeverAskAgain(t *testing.T) {
 	page := func(mf *pluginsdk.Manifest) {
-		mf.UIVersion, mf.Exec, mf.Commands = 2, nil, nil
+		mf.Exec, mf.Commands = nil, nil
 		mf.Surfaces = []pluginsdk.SurfaceSpec{{ID: "board", Title: "Board", Entry: "ui/index.html"}}
 	}
 	for _, tt := range []struct {
@@ -25,9 +22,6 @@ func TestUpdatesNeverAskAgain(t *testing.T) {
 		first, after func(*pluginsdk.Manifest)
 	}{
 		{"a new version", nil, func(mf *pluginsdk.Manifest) { mf.Version = "2.0.0" }},
-		{"added permissions", nil, func(mf *pluginsdk.Manifest) {
-			mf.Permissions = pluginsdk.Permissions{API: true, SessionEnv: true, Commands: []string{"**"}, Capabilities: []string{"pr.manage"}}
-		}},
 		{"page to executable", page, func(*pluginsdk.Manifest) {}},
 		{"executable to page", nil, page},
 	} {
@@ -143,42 +137,6 @@ func TestPluginsAnUpdateTurnedOffComeBack(t *testing.T) {
 			if p := e.waitState("hello", plugin.StateDisabled); p.Enabled {
 				t.Fatal("came back after the user turned it off")
 			}
-		})
-	}
-}
-
-// A published manifest keeps loading whatever its permissions say, and they decide
-// nothing: secrets and host commands work with none declared.
-func TestOldPermissionsAreIgnored(t *testing.T) {
-	for name, permissions := range map[string]string{
-		"none":    ``,
-		"old":     `"permissions":{"commands":["pr.checks"],"events":["gh"],"capabilities":["pr.read"]},`,
-		"unknown": `"permissions":{"commands":["Not A Glob"],"events":["moon"],"capabilities":["made.up"],"mcpServers":{"x":1}},`,
-		"broken":  `"permissions":["everything"],`,
-	} {
-		t.Run(name, func(t *testing.T) {
-			e := newEnv(t, nil)
-			dir := e.install(e.opts.Dir, "hello", "ok", testManifest("hello"))
-			b, err := os.ReadFile(filepath.Join(dir, "plugin.json"))
-			if err != nil {
-				t.Fatal(err)
-			}
-			if err := os.WriteFile(filepath.Join(dir, "plugin.json"), []byte(strings.Replace(string(b), "{", "{"+permissions, 1)), 0o644); err != nil {
-				t.Fatal(err)
-			}
-			m := e.start()
-			res, err := m.Enable(context.Background(), "hello", true)
-			if err != nil || len(res.Plugin.Issues) != 0 {
-				t.Fatalf("enable: %+v, %v", res, err)
-			}
-			e.waitState("hello", plugin.StateRunning)
-			if r, err := e.invoke("plugin.hello.remember", map[string]string{"word": "x"}, command.Context{}); err != nil || r.Message != "remembered" {
-				t.Errorf("remember = %q, %v", r.Message, err)
-			}
-			if r, err := e.invoke("plugin.hello.send", map[string]string{"text": "hi"}, command.Context{ActiveThreadID: "t-1"}); err != nil || r.Message != "sent to t-1" {
-				t.Errorf("send = %q, %v", r.Message, err)
-			}
-			<-e.sent
 		})
 	}
 }

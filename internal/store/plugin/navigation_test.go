@@ -27,7 +27,7 @@ func TestPluginNavigation(t *testing.T) {
 		o.Providers = appActions(t)
 	})
 	const entry = "ui/index.html"
-	pkg := e.install(e.opts.Dir, "demo", "", pluginsdk.Manifest{Name: "demo", Protocol: 1, UIVersion: 2, Version: "1.0.0",
+	pkg := e.install(e.opts.Dir, "demo", "", pluginsdk.Manifest{Name: "demo", Protocol: pluginsdk.ProtocolVersion, Version: "1.0.0",
 		Surfaces: []pluginsdk.SurfaceSpec{
 			{ID: "board", Title: "Board", Entry: entry, Scope: "global"},
 			{ID: "detail", Title: "Detail", Entry: entry, Scope: "pr"},

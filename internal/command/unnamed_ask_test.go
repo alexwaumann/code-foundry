@@ -316,7 +316,7 @@ func TestPluginActCallers(t *testing.T) {
 	if err := command.RegisterPluginSurface(reg, b); err != nil {
 		t.Fatal(err)
 	}
-	args := map[string]string{"name": "hello", "surface": "demo", "key": "deploy", "quiet": "true"}
+	args := map[string]string{"name": "hello", "surface": "demo", "action": "deploy", "quiet": "true"}
 	tests := []struct {
 		name  string
 		ctx   command.Context
@@ -398,7 +398,7 @@ func TestPluginActYesCoversWhatWasAsked(t *testing.T) {
 		asks   bool // again, instead of refusing
 	}{
 		{name: "what was asked", heard: 1},
-		{name: "another action", change: func(a map[string]string) { a["key"] = "other" }},
+		{name: "another action", change: func(a map[string]string) { a["action"] = "other" }},
 		{name: "another version", change: func(a map[string]string) { a["version"] = "5" }},
 		{name: "no record of the question", asks: true, change: func(a map[string]string) { delete(a, "asked") }},
 	}
@@ -412,7 +412,7 @@ func TestPluginActYesCoversWhatWasAsked(t *testing.T) {
 			if err := command.RegisterPluginSurface(reg, b); err != nil {
 				t.Fatal(err)
 			}
-			again := yes(t, reg, fromUnknown, map[string]string{"name": "hello", "surface": "demo", "key": "go", "quiet": "true"})
+			again := yes(t, reg, fromUnknown, map[string]string{"name": "hello", "surface": "demo", "action": "go", "quiet": "true"})
 			if tt.change != nil {
 				tt.change(again)
 			}

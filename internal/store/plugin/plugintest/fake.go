@@ -203,7 +203,7 @@ func (f *Fake) Dev(ctx context.Context, dir string, consent, dryRun, _ bool) (pl
 	name := lastElem(dir)
 	if _, err := f.getLocked(name); err != nil {
 		f.Put(plugin.Plugin{Name: name, Dev: true, DevPath: dir, State: plugin.StateDisabled, NeedsConsent: true,
-			Manifest: pluginsdk.Manifest{Name: name, Version: "0.0.1", Protocol: 1, Exec: []string{"bin/" + name}}})
+			Manifest: pluginsdk.Manifest{Name: name, Version: "0.0.1", Protocol: 2, Exec: []string{"bin/" + name}}})
 	}
 	if dryRun {
 		p, _ := f.getLocked(name)

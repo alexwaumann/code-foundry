@@ -17,8 +17,6 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/fsx"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin/registry"
-	"github.com/alexwaumann/code-foundry/internal/store/update"
-	"github.com/alexwaumann/code-foundry/pluginsdk"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pack"
 )
 
@@ -264,10 +262,12 @@ func (m *Manager) installInfo(p *Plugin) {
 		p.Installed = &r
 	}
 	if o, ok := offerFor(*p, m.inst.merged, m.inst.releases); ok {
-		if m.hostRuns(o.MinHost) {
+		switch updateNeed(m.compatible(p.Name, o.Version, o.Protocol, o.MinHost)) {
+		case "":
 			p.Update = &o
-		} else {
-			p.HeldUpdate = &HeldUpdate{UpdateOffer: o, Host: m.HostVersion()}
+		case NeedsAppUpdate:
+			p.HeldUpdate = &HeldUpdate{UpdateOffer: o, Host: m.HostVersion(), NeedsHost: m.needsHostVersion(o.MinHost)}
+		case NeedsPluginUpdate: // no better than what is installed
 		}
 	}
 }
@@ -381,13 +381,10 @@ func (m *Manager) resolve(ctx context.Context, ref parsedRef, refresh bool) (pla
 		}
 		return plan{}, fmt.Errorf("%w: %s", ErrNotFound, msg)
 	}
-	if e.Protocol != 0 && e.Protocol != pluginsdk.ProtocolVersion {
-		return plan{}, fmt.Errorf("%w: %s %s speaks protocol %d, this Code Foundry speaks %d", ErrFailedPrecondition, e.Name, e.Version, e.Protocol, pluginsdk.ProtocolVersion)
-	}
 	if ref.version == "" || ref.version == e.Version {
-		// The index says what its version needs before anything is downloaded; an older
-		// version's own manifest says it (checkPackage).
-		if err := m.needsHost(e.Name, e.Version, e.MinHostVersion); err != nil {
+		// The index says what its version was made for before anything is downloaded;
+		// another version's own manifest says it (checkPackage).
+		if err := m.entryCompatible(e); err != nil {
 			return plan{}, fmt.Errorf("%w: %w", ErrFailedPrecondition, err)
 		}
 	}
@@ -537,8 +534,8 @@ func (m *Manager) install(ctx context.Context, req InstallRequest, p plan) (Inst
 	if err := registry.Extract(tarball, pkg); err != nil {
 		return InstallResult{}, fmt.Errorf("%w: %s %s: %v", ErrFailedPrecondition, p.name, p.version, err)
 	}
-	warnings, err := checkPackage(pkg, p, m.HostVersion())
-	if nh, old := (*NeedsHostError)(nil), (*OldPluginError)(nil); errors.As(err, &nh) || errors.As(err, &old) {
+	warnings, err := m.checkPackage(pkg, p)
+	if updateNeed(err) != "" {
 		// A release (no index entry said so): refused before anything is put in place;
 		// the staging folder goes with work.
 		return InstallResult{}, fmt.Errorf("%w: %w", ErrFailedPrecondition, err)
@@ -623,22 +620,17 @@ func (m *Manager) finishLocked(ctx context.Context, req InstallRequest, res Inst
 }
 
 // checkPackage validates an unpacked package against its plan: the manifest (the SDK's
-// validator), its name and version, the protocol, the Code Foundry it needs (host is
-// this one's version; a *NeedsHostError) and exec.
-func checkPackage(dir string, p plan, host string) ([]string, error) {
-	mf, warnings, err := readManifest(dir)
-	if err != nil {
-		return nil, err
-	}
+// validator, and that this Code Foundry runs what it was made for), its name and version,
+// and exec.
+func (m *Manager) checkPackage(dir string, p plan) ([]string, error) {
+	mf, warnings, err := m.readManifest(dir)
 	switch {
+	case err != nil:
+		return nil, err
 	case mf.Name != p.name:
 		return nil, fmt.Errorf("plugin.json names %q, not %q", mf.Name, p.name)
 	case mf.Version != p.version:
 		return nil, fmt.Errorf("plugin.json says version %s, not %s", mf.Version, p.version)
-	case mf.Protocol != pluginsdk.ProtocolVersion:
-		return nil, fmt.Errorf("it speaks protocol %d, this Code Foundry speaks %d", mf.Protocol, pluginsdk.ProtocolVersion)
-	case !update.AtLeast(host, mf.MinHostVersion):
-		return nil, &NeedsHostError{Name: mf.Name, Version: mf.Version, MinHost: mf.MinHostVersion, Host: host}
 	}
 	real, err := filepath.EvalSymlinks(dir) // resolveExec compares resolved paths
 	if err != nil {
@@ -710,9 +702,9 @@ func (m *Manager) installLinkLocked(ctx context.Context, dir string, req Install
 	if err := m.refuseInsidePlugins(real); err != nil {
 		return InstallResult{}, err
 	}
-	mf, warnings, err := readManifest(real)
+	mf, warnings, err := m.readManifest(real)
 	if err != nil {
-		return InstallResult{}, fmt.Errorf("%w: %s: %v", ErrInvalidArgument, real, err)
+		return InstallResult{}, fmt.Errorf("%w: %s: %s", ErrInvalidArgument, real, forAuthor(err))
 	}
 	name := mf.Name
 	link := filepath.Join(m.opts.Dir, name)

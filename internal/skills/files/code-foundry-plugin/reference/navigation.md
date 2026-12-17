@@ -302,7 +302,7 @@ alone. Opening the same task after detach starts a separate shell. These
 operations expose no terminal ID, shell input or output.
 
 In an executable plugin, handle a surface action in Go. Use the instance
-from `SurfaceOpen` and check `h.HasCapability(pluginsdk.CompanionCapability)`.
+from `SurfaceOpen`.
 For a packaged page backed by Go, use the usual declared event button and
 `view.act(key)` to reach that action.
 

@@ -244,8 +244,8 @@ func manifestSeeds(f *testing.F) {
 	}
 	b, _ := json.Marshal(validManifest())
 	f.Add(b)
-	f.Add([]byte(`{"name":"x","version":"1.0.0","protocol":1,"exec":["a"],"commands":[{"name":"n","title":"N","args":[{"name":"count","type":"int","default":"many"}]}]}`))
-	f.Add([]byte(`{"name":"x","version":"1.0.0","protocol":1,"exec":["a"],"permissions":{"commands":["***",".."]}}`))
+	f.Add([]byte(`{"name":"x","version":"1.0.0","protocol":2,"exec":["a"],"commands":[{"name":"n","title":"N","args":[{"name":"count","type":"int","default":"many"}]}]}`))
+	f.Add([]byte(`{"name":"x","version":"1.0.0","protocol":2,"exec":["a"],"permissions":{"commands":["***",".."]}}`))
 }
 
 func FuzzParseManifest(f *testing.F) {

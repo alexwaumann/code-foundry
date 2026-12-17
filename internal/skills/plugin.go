@@ -12,8 +12,6 @@ import (
 	"slices"
 	"strings"
 
-	"google.golang.org/protobuf/reflect/protoreflect"
-
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/guide"
 	"github.com/alexwaumann/code-foundry/plugins"
@@ -44,14 +42,11 @@ func placeholders(src Sources) map[string]string {
 		"facts":          codeList(src.Facts),
 		"reservedNames":  codeList(pluginsdk.ReservedNames),
 		"reservedArgs":   codeList(pluginsdk.ReservedArgNames),
-		"eventSources":   codeList(pluginsdk.EventSources),
 		"pageOperations": pageOperations(),
 		"viewRoles":      viewRoles(),
-		"eventVariants":  eventVariants(),
 		"iconNames":      strings.Join(iconNames, " "),
 		"bridgeAPI":      bridgeAPI(),
 		"bridgeErrors":   codeList(errorCodes()),
-		"removals":       removalsTable(pluginsdk.Removals),
 	}
 }
 
@@ -81,69 +76,6 @@ func viewRoles() string {
 	b.WriteString("| `provides` | `scope` | In Settings | Setting | What the page can set |\n|---|---|---|---|---|")
 	for _, r := range pluginsdk.ViewRoles {
 		fmt.Fprintf(&b, "\n| `%s` | `%s` | %s | `%s` | %s |", r.Name, r.Scope, r.Title, r.Setting, cmp.Or(codeList(r.Keeps), "-"))
-	}
-	return b.String()
-}
-
-// removalsTable is the SDK's removal list (pluginsdk.Removals) as a table, so the skill
-// never drifts from the SDK this build carries.
-func removalsTable(rs []pluginsdk.Removal) string {
-	if len(rs) == 0 {
-		return "Nothing is marked for removal."
-	}
-	var b strings.Builder
-	b.WriteString("| Call | Method | Stage | Since | Replacement | Move | Also covers |\n|---|---|---|---|---|---|---|")
-	for _, r := range rs {
-		method, also := "-", "-"
-		if r.Method != "" {
-			method = "`" + r.Method + "`"
-		}
-		if len(r.Symbols) > 1 {
-			also = codeList(r.Symbols[1:])
-		}
-		since := r.Since()
-		if r.Stage == pluginsdk.StageRetired {
-			since += " (deprecated " + r.Deprecated + ")"
-		}
-		fmt.Fprintf(&b, "\n| `%s` | %s | %s | %s | `%s` | %s | %s |", r.Symbol(), method, r.Stage, since, r.Replacement, r.Hint, also)
-	}
-	return b.String()
-}
-
-// eventFields are the codefoundry.v1.Event fields of the manifest's event sources
-// (pluginsdk.EventSources), where the name differs.
-var eventFields = map[string]string{"threads": "thread_list"}
-
-// eventStreamOnly are the changes of a source the event stream carries, where the
-// message has more (the thread source's items and deltas are WatchThread's only).
-var eventStreamOnly = map[string][]string{"thread": {"pending_snapshot", "pending"}}
-
-// eventsCLISources are `code-foundry events --source` names, where they differ.
-var eventsCLISources = map[string]string{"threads": "thread-list"}
-
-// eventVariants is a table of each event source's JSON key and the changes it carries
-// (its message's oneof), read from the generated protobuf descriptors.
-func eventVariants() string {
-	fields := (&v1.Event{}).ProtoReflect().Descriptor().Fields()
-	var b strings.Builder
-	b.WriteString("| Source (manifest) | `--source` | JSON key | Changes (the key inside) |\n|---|---|---|---|")
-	for _, src := range pluginsdk.EventSources {
-		name := cmp.Or(eventFields[src], src)
-		f := fields.ByName(protoreflect.Name(name))
-		if f == nil || f.Message() == nil {
-			continue
-		}
-		var kinds []string
-		oneof := f.Message().Oneofs()
-		if oneof.Len() > 0 {
-			of := oneof.Get(0).Fields()
-			for i := range of.Len() {
-				if only := eventStreamOnly[src]; only == nil || slices.Contains(only, string(of.Get(i).Name())) {
-					kinds = append(kinds, "`"+of.Get(i).JSONName()+"`")
-				}
-			}
-		}
-		fmt.Fprintf(&b, "\n| `%s` | `%s` | `%s` | %s |", src, cmp.Or(eventsCLISources[src], src), f.JSONName(), strings.Join(kinds, ", "))
 	}
 	return b.String()
 }
@@ -250,7 +182,7 @@ var pluginVerbOrder = []string{
 }
 
 // pluginHelpers are commands outside plugin.* a plugin author uses while debugging.
-var pluginHelpers = []string{"thread.flags", "thread.flag.clear", "pr.checks"}
+var pluginHelpers = []string{"pr.checks"}
 
 // isPluginVerb reports whether name is one of the host's plugin.* management verbs (not
 // an installed plugin's plugin.<name>.<command>, whose name can never be a verb's).
@@ -280,10 +212,9 @@ Every command also takes these flags:
 	fmt.Fprint(w, `
 Not in the registry, built into the CLI:
 
-- `+"`code-foundry events --json --source <source>`"+` prints the daemon's events as JSON lines, the same JSON a
-  plugin's OnEvent gets in `+"`Event.Event`"+`. The CLI's source names: `+"`thread-list`"+` (manifest `+"`threads`"+`),
-  `+"`thread`, `project`, `workspace`, `gh`, `gitops`, `settings`, `update`, `action`, `plugin`"+`. It streams
-  until killed: `+"`code-foundry events --json --source thread-list > /tmp/events.json & pid=$!; sleep 5; kill $pid`"+`.
+- `+"`code-foundry events --json --source <source>`"+` prints the daemon's events as JSON lines, to see what the app
+  does while you try something. They have no stable form and a plugin does not get them: it watches
+  resources (`+"`reads.md`"+`). It streams until killed: `+"`code-foundry events --json --source thread-list > /tmp/events.json & pid=$!; sleep 5; kill $pid`"+`.
 - `+"`code-foundry commands --context-thread <id>`"+` lists every command with whether it is available there: your
   plugin's commands and `+"`show`"+` commands follow their `+"`when`"+` clauses.
 
@@ -317,7 +248,7 @@ string in `+"`view.pageJson`"+` (decode it twice, or use `+"`--model --json`"+`)
 	for _, group := range []struct {
 		title string
 		cmds  []*v1.Command
-	}{{"Plugins", verbs}, {"Flags and checks", helpers}} {
+	}{{"Plugins", verbs}, {"Checks", helpers}} {
 		fmt.Fprintf(w, "\n## %s\n", group.title)
 		for _, c := range group.cmds {
 			fmt.Fprintf(w, "\n### %s\n\n```\n", c.GetName())

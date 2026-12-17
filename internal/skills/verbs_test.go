@@ -15,7 +15,6 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/guide"
 	"github.com/alexwaumann/code-foundry/internal/skills"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
-	"github.com/alexwaumann/code-foundry/pluginsdk/plugintest"
 )
 
 // A skill that names a renamed verb or flag sends the model into a failed call, and no
@@ -25,7 +24,7 @@ import (
 //   - `code-foundry <verb> [--flag]` in an inline span, a plain or sh fence, a heredoc or
 //     a quoted prompt, wherever a line wraps;
 //   - a span that starts with a verb and leaves out the program: `thread new --notify`,
-//     `view.panel.file --edit`;
+//     `view.open.file --edit`;
 //   - h.Invoke and cf.run calls with a literal verb;
 //   - a flag with no verb near it (a span or prose): some command must have it.
 //
@@ -49,7 +48,6 @@ var pluginExamples = []string{"ci", "gh-actions", "notes"}
 
 // notVerbs are dotted names in spans that are neither a verb nor in a live list below.
 var notVerbs = []string{
-	"project.snapshot", // an event's name (reference/events.md)
 	// Fields of an answer's data (reference/host-api.md, navigation.md, protocol.md).
 	"data.args", "data.existing", "data.focused", "data.message", "data.retained", "data.state",
 }
@@ -97,7 +95,7 @@ func liveSurface(t *testing.T, src skills.Sources) surface {
 	for _, tp := range guide.Topics(src.Commands) {
 		s.topics[tp.Name] = true
 	}
-	for _, n := range slices.Concat(plugintest.HostCapabilities, src.Facts, notVerbs) {
+	for _, n := range slices.Concat(src.Facts, notVerbs) {
 		s.otherNames[n] = true
 	}
 	for _, f := range src.Settings {
@@ -446,7 +444,7 @@ func TestResolveChecker(t *testing.T) {
 		{"a plain word pair", "`thread`, `plugin`", nil},
 		{"a plugin file", "`plugin.json`, `ui.css`", nil},
 		{"a plugin's own command", "`code-foundry plugin ci run rerun-failed`, `plugin notes add \"x\"`", nil},
-		{"a capability, a fact, a setting", "`view.page.v2`, `thread.pr.url`, `dictation.enabled`", nil},
+		{"a fact, a setting", "`thread.pr.url`, `dictation.enabled`", nil},
 		{"camelCase is a field", "`thread.hasPr`, `gh.pullRequestChanged`", nil},
 		{"CSS variables", "`--cf-surface`, `--color-brand: #fff`, `--cf-*`", nil},
 		{"git's flag", "never `--no-verify`", nil},

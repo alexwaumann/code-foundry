@@ -74,9 +74,12 @@ const (
 	StateStopping
 	// StateStopped: the daemon is shutting down.
 	StateStopped
-	// StateFailed: a bad manifest, an unsupported protocol, a missing executable, or it
-	// crashed too often. Restart (re-reads the manifest) leaves it.
+	// StateFailed: a bad manifest, a missing executable, or it crashed too often. Restart
+	// (re-reads the manifest) leaves it.
 	StateFailed
+	// StateIncompatible: it was made for another Code Foundry than this one
+	// (Plugin.NeedsUpdate, incompatible.go), whether it is enabled or not.
+	StateIncompatible
 )
 
 func (s State) String() string {
@@ -95,6 +98,8 @@ func (s State) String() string {
 		return "stopped"
 	case StateFailed:
 		return "failed"
+	case StateIncompatible:
+		return "incompatible"
 	}
 	return fmt.Sprintf("State(%d)", int(s))
 }
@@ -125,8 +130,11 @@ type Plugin struct {
 	NeedsConsent bool
 	Consent      string
 	State        State
-	PID          int
-	StartedAt    time.Time
+	// NeedsUpdate is what has to be updated before an incompatible plugin runs; LastError
+	// says it in words.
+	NeedsUpdate UpdateNeed
+	PID         int
+	StartedAt   time.Time
 	// NextRestartAt is when a crashed plugin is tried again.
 	NextRestartAt time.Time
 	// Restarts counts crashes since the plugin was last enabled or restarted.

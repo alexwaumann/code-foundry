@@ -2,7 +2,6 @@ package plugin
 
 import (
 	"encoding/json"
-	"slices"
 	"strings"
 	"testing"
 
@@ -74,8 +73,5 @@ func TestPluginToasts(t *testing.T) {
 				}
 			}
 		})
-	}
-	if !slices.Contains(hostCapabilities, pluginsdk.ToastDescriptionCapability) {
-		t.Errorf("capabilities %v, want %s", hostCapabilities, pluginsdk.ToastDescriptionCapability)
 	}
 }

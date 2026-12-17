@@ -51,7 +51,7 @@ func TestMcpCommandsAvailability(t *testing.T) {
 		{"no thread", command.Context{ActiveView: "projects"}, false},
 	}
 	for _, tt := range tests {
-		for _, name := range []string{"thread.mcp", "thread.mcp-reconnect", "view.panel.mcp"} {
+		for _, name := range []string{"thread.mcp", "thread.mcp-reconnect", "view.open.mcp"} {
 			c, _ := reg.Get(name)
 			if got := c.Available(tt.ctx); got != tt.want {
 				t.Errorf("%s %s: available = %v", tt.name, name, got)
@@ -135,12 +135,12 @@ func TestMcpCommands(t *testing.T) {
 	}
 }
 
-// view.panel.mcp (view.open.mcp's old name) from the app opens the selected thread's MCP tab, and
+// view.open.mcp from the app opens the selected thread's MCP tab, and
 // sends no intent.
 func TestViewPanelMcpOpensATab(t *testing.T) {
 	reg, _, emit := newMcpRegistry(t)
 	uctx := command.Context{ActiveThreadID: "s1", ActiveView: "thread"}
-	res, err := reg.Invoke(context.Background(), uctx, "view.panel.mcp", nil)
+	res, err := reg.Invoke(context.Background(), uctx, "view.open.mcp", nil)
 	if err != nil {
 		t.Fatal(err)
 	}

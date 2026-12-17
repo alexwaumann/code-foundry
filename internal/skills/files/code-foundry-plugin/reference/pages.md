@@ -2,7 +2,7 @@
 
 {{cf.provenance}}
 
-A surface is an HTML page. Set `"uiVersion": 2` in plugin.json and package each document under `ui/`.
+A surface is an HTML page. Package each document under `ui/`.
 The app owns the tab and its context menu. The page fills the pane and handles scrolling.
 
 ## Frontend-only tabs
@@ -66,7 +66,7 @@ The model holds the surface context. On a thread surface, the threads source ena
 `cfView.open("thread")` and `terminals.open` enables `cfView.open("terminal")`.
 Call from a user gesture and check the returned boolean. The app supplies the
 thread and places the tabs. A terminal starts a normal shell. **Details** shows
-package information, event access, reads and available actions even if the page fails.
+package information, reads and available actions even if the page fails.
 For background work or custom commands use an executable.
 
 To inspect the page with the GUI closed, run
@@ -371,7 +371,7 @@ and a linked detail can share a document or use different ones.
 
 ```json
 {
-  "name": "builds", "version": "1.0.0", "protocol": 1, "uiVersion": 2,
+  "name": "builds", "version": "1.0.0", "protocol": 2,
   "exec": ["bin/builds"],
   "surfaces": [
     {"id":"board","title":"Builds","scope":"global","entry":"ui/board.html"},
@@ -381,8 +381,8 @@ and a linked detail can share a document or use different ones.
 ```
 
 Register a Go surface factory for each ID. The board opens without a thread.
-The run gets its link in `open.Context.ThreadID`. Use the Go SDK for event
-feeds, secrets and host operations. Send a new model and the operations
+The run gets its link in `open.Context.ThreadID`. Use the Go SDK for watches,
+secrets and host operations. Send a new model and the operations
 available at this revision. Keep the page key stable to preserve focus.
 
 ```go
@@ -396,7 +396,7 @@ return h.UpdatePage(open.Instance, pluginsdk.Page{
 Use `cfView.subscribe` to paint the model and enable Retry only while
 `snapshot.actions.includes("retry")`. Call `await cfView.act("retry")`
 directly from a user gesture. The backend receives `SurfaceAct.Action`
-and `SurfaceAct.Key` set to `retry`. Recheck business rules in the backend.
+set to `retry`, and in `SurfaceAct.Context` the thread the page is about. Recheck business rules in the backend.
 A revision can omit an operation at any time. The host rejects stale action
 versions. The same operations work from Details and `code-foundry plugin act <name> <surface> retry`.
 
@@ -407,12 +407,12 @@ and single hyphens. Avoid the reserved `cf-` action prefix. A page has up to
 ## Send form data to your Go backend
 
 Use fixed actions for simple buttons. For a form, add
-`Requests: []string{"set-count"}` to the page only when
-`h.HasCapability(pluginsdk.PageRequestCapability)`. Omit a name whenever
+`Requests: []string{"set-count"}` to the page. Omit a name whenever
 that operation is unavailable. Request names follow the action key rules.
 
 Implement `Request(ctx context.Context, req pluginsdk.PageRequest) (any, error)`
-on your surface. Check `req.Name` and decode the input into a struct.
+on your surface. Check `req.Name` and decode the input into a struct. `req.Context` is
+the context of the page that asked, as an action's is.
 
 ```go
 input, err := pluginsdk.DecodePageInput[struct {
@@ -453,12 +453,12 @@ retrying. See `testing.md` for headless calls.
 
 ## A plugin whose surfaces are not pages
 
-A package whose surfaces have no `uiVersion` 2 was made for an older Code Foundry, which drew
-them from components that the plugin sent. This one lists it, keeps its data, and says that it
-needs an update. To update it, take the current SDK and then:
+An older Code Foundry drew a plugin's surfaces from components that the plugin sent. Such a
+package was made for an older protocol and needs an update (`manifest.md`, "A plugin made for an
+older Code Foundry"). Besides what that says:
 
-1. Give each surface an HTML `entry` under `ui/` and set `"uiVersion": 2`. Keep `protocol` at 1
-   and the surface ids and scopes, so that open tabs and saved preferences stay.
+1. Give each surface an HTML `entry` under `ui/`. Keep the surface ids and scopes, so that open
+   tabs and saved preferences stay.
 2. Move the layout, tabs, forms and menus into the document. Publish the data with
    `h.UpdatePage`: a button without input becomes an action, a form a request, a secret field
    `cfView.credentials`.

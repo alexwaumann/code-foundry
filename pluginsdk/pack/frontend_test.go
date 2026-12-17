@@ -23,7 +23,7 @@ func TestFrontendAssets(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			write("plugin.json", `{"name":"demo","protocol":1,"uiVersion":2,"version":"1.0.0","surfaces":[{"id":"main","title":"Demo","entry":"ui/index.html"}]}`)
+			write("plugin.json", `{"name":"demo","protocol":2,"version":"1.0.0","surfaces":[{"id":"main","title":"Demo","entry":"ui/index.html"}]}`)
 			write("private.txt", "not in the document")
 			if tc != "missing" {
 				write("ui/index.html", "<main>Hello</main>")
@@ -79,7 +79,7 @@ func TestPackageWithExecutable(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	write("plugin.json", `{"name":"demo","protocol":1,"uiVersion":2,"version":"1.0.0","exec":["bin/demo"],"surfaces":[
+	write("plugin.json", `{"name":"demo","protocol":2,"version":"1.0.0","exec":["bin/demo"],"surfaces":[
 		{"id":"detail","title":"Detail","scope":"thread","entry":"ui/index.html"}]}`)
 	write("ui/index.html", "<main>Details</main>")
 	if _, err := pack.Check(dir); err == nil || !strings.Contains(err.Error(), "bin/demo") {

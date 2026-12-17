@@ -2,8 +2,7 @@
   "name": "file-viewer",
   "displayName": "File Viewer",
   "version": "0.1.0",
-  "protocol": 1,
-  "uiVersion": 2,
+  "protocol": 2,
   "description": "Shows code, Markdown, images, PDFs, video, audio, logs, tables and JSON in the app's File tabs. A starting point for a viewer of your own.",
   "surfaces": [
     { "id": "file", "title": "File", "icon": "file-text", "entry": "ui/index.html", "scope": "file", "provides": "file" }

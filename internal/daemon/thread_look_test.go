@@ -3,6 +3,7 @@ package daemon
 import (
 	"context"
 	"log/slog"
+	"sync"
 	"testing"
 	"time"
 
@@ -51,7 +52,7 @@ func TestThreadLookGlue(t *testing.T) {
 	ctx := context.Background()
 	b := bus.New()
 	s := notificationtest.New(t, notificationtest.Options{Bus: b})
-	th := newFakeFlagThreads()
+	th := newFakeSeenThreads()
 	th.snap.Threads[0].Status, th.snap.Threads[1].Status = thread.StatusBusy, thread.StatusBusy
 	changes := bus.Subscribe[notification.Event](b, 64)
 	defer changes.Close()
@@ -111,5 +112,43 @@ func TestThreadLookGlue(t *testing.T) {
 	post("s-2")
 	if !active("s-2") {
 		t.Fatal("s-2's new request is not active")
+	}
+}
+
+// fakeSeenThreads is the thread store as the look notifications read it: s-1, s-2 and the
+// archived s-arch; seen says which the user sees now.
+type fakeSeenThreads struct {
+	mu   sync.Mutex
+	seen map[string]bool
+	snap *thread.Snapshot
+	hook func(string)
+}
+
+func newFakeSeenThreads() *fakeSeenThreads {
+	return &fakeSeenThreads{seen: map[string]bool{}, snap: &thread.Snapshot{Threads: []thread.Thread{
+		{ID: "s-1"}, {ID: "s-2"}, {ID: "s-arch", ArchivedAt: time.Unix(1, 0)},
+	}}}
+}
+
+func (f *fakeSeenThreads) Snapshot() *thread.Snapshot {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.snap
+}
+
+func (f *fakeSeenThreads) Seen(id string) bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.seen[id]
+}
+
+func (f *fakeSeenThreads) AddSeenHook(h func(string)) func() {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.hook = h
+	return func() {
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		f.hook = nil
 	}
 }

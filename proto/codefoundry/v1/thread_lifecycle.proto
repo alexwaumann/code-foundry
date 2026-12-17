@@ -372,11 +372,8 @@ message Thread {
   // per budget value: setting a budget above the cost re-arms it. Messages can still be
   // sent. Set at Create and by SetBudget. Persisted.
   double budget_usd = 51;
-  // Always empty since plugins' flags became notifications naming the thread
-  // (thread/setFlag is rerouted; docs/notes/plugin-flag-retirement.md): a flag no longer
-  // changes the thread's status, section or attention. Kept so the field number stays
-  // taken; `thread flags <id>` lists a thread's flag notifications.
-  repeated ThreadFlag flags = 54;
+  reserved 54;
+  reserved "flags";
   // Who owns the thread when the user does not: "plugin:<name>" for a plugin's thread
   // (thread/create; docs/notes/plugins-6-thread-terminal.md). Owned threads are hidden:
   // not in the sidebar, attention counts, dock alerts, the Threads panel or lineage, and
@@ -577,31 +574,6 @@ enum ThreadKind {
   THREAD_KIND_UNSPECIFIED = 0;
   // A resident thread: the daemon's own long-lived agent (Thread.kind).
   THREAD_KIND_RESIDENT = 1;
-}
-
-// ThreadFlagLevel is how loud a plugin's flag is.
-enum ThreadFlagLevel {
-  THREAD_FLAG_LEVEL_UNSPECIFIED = 0;
-  // Amber: the thread needs the user.
-  THREAD_FLAG_LEVEL_ATTENTION = 1;
-  // Red: something failed.
-  THREAD_FLAG_LEVEL_ERROR = 2;
-}
-
-// ThreadFlag is one plugin's flag on a thread (Thread.flags, which is always empty now).
-message ThreadFlag {
-  // The plugin's name ("gh-actions").
-  string plugin = 1;
-  // Its display name when the flag was set ("GitHub Actions"): the GUI writes the reason
-  // as "<display name>: <reason>".
-  string plugin_display_name = 2;
-  ThreadFlagLevel level = 3;
-  // One line, at most 80 characters ("deploy failed").
-  string reason = 4;
-  google.protobuf.Timestamp set_at = 5;
-  // Cleared when the user opens the thread (a WatchThread stream starts), or at once
-  // when one is open.
-  bool until_seen = 6;
 }
 
 // How a thread's task went, as its agent reports it (Thread.report_status).

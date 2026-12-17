@@ -33,10 +33,10 @@ type Surface interface {
 
 // Plugin is what a plugin implements. Every field is optional.
 type Plugin struct {
-	// Init runs once the host has finished the handshake (after initialized): subscribe,
-	// push the environment, set context. An error ends Serve; the host restarts the
+	// Init runs once the host has finished the handshake (after initialized): start the
+	// watches, push the environment, set context. An error ends Serve; the host restarts the
 	// plugin with backoff. Until it returns, Serve holds back everything else the host
-	// sends but ping and shutdown: commands, surfaces, events, terminal exits, secret
+	// sends but ping and shutdown: commands, surfaces, terminal exits, secret
 	// changes and wake subscriptions reach their handlers after Init, notifications in
 	// the order they came. So Init must not wait for one of them.
 	Init func(ctx context.Context, h *Host) error
@@ -44,8 +44,6 @@ type Plugin struct {
 	Commands map[string]CommandFunc
 	// Surfaces by manifest surface id.
 	Surfaces map[string]SurfaceFactory
-	// OnEvent receives subscribed events in order.
-	OnEvent func(ctx context.Context, h *Host, ev Event)
 	// OnTerminalExit learns that the process of one of its terminals exited (terminal/
 	// exited): read what it printed with Host.ReadTerminal (Host.ReadTerminalWith for the
 	// scrollback too), close it when done.
@@ -258,14 +256,6 @@ func (s *server) notify(ctx context.Context, method string, params json.RawMessa
 		return
 	}
 	switch method {
-	case MethodEventsEvent:
-		if s.p.OnEvent == nil {
-			return
-		}
-		var ev Event
-		if json.Unmarshal(params, &ev) == nil {
-			s.p.OnEvent(ctx, s.h, ev)
-		}
 	case MethodTerminalExited:
 		var ex TerminalExited
 		if s.p.OnTerminalExit != nil && json.Unmarshal(params, &ex) == nil {

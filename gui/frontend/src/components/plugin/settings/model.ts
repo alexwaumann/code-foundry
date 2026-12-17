@@ -23,12 +23,12 @@ export function hasUpdate(p: Pick<PluginView, "updateAvailable" | "dev">): boole
 type GroupedPlugin = Pick<PluginView, "name" | "state" | "enabled" | "dev" | "updateAvailable">;
 
 /**
- * Where a plugin goes: Needs you for an update, a crash or a failure (and a
+ * Where a plugin goes: Needs you for an update, one it needs to run at all, a crash or a failure (and a
  * row an Update all finished, until the page is next opened); else by its switch. A new
  * plugin that has never been enabled is simply Disabled.
  */
 export function pluginGroup(p: GroupedPlugin, updated: Readonly<Record<string, string>>): PluginGroup {
-  if (p.name in updated || hasUpdate(p) || p.state === "crashed" || p.state === "failed") return "needs";
+  if (p.name in updated || hasUpdate(p) || p.state === "crashed" || p.state === "failed" || p.state === "incompatible") return "needs";
   return p.enabled ? "running" : "disabled";
 }
 
@@ -74,7 +74,7 @@ export function updatablePlugins<P extends Pick<PluginView, "updateAvailable" | 
 }
 
 /** A row's state pill, when the group and switch do not say it: not for running or plainly disabled. */
-export function rowPill(p: Pick<PluginView, "state" | "enabled">): { label: string; tone: Tone } | null {
+export function rowPill(p: Pick<PluginView, "state" | "enabled" | "needsUpdate">): { label: string; tone: Tone } | null {
   const pill = statePill(p);
   return p.state === "running" || pill.label === "Disabled" ? null : pill;
 }
@@ -85,6 +85,7 @@ export type PluginMain =
   | { kind: "updated"; version: string }
   | { kind: "updating" }
   | { kind: "update"; version: string; retry: boolean }
+  /** minHostVersion is "" when only the version it was made for says that it needs a newer Code Foundry. */
   | { kind: "held"; version: string; minHostVersion: string }
   | null;
 
@@ -101,9 +102,19 @@ export function pluginMain(p: Pick<PluginView, "updateAvailable" | "dev" | "upda
   return null;
 }
 
-/** The details' sentence for a version this Code Foundry is too old for: "Version 1.4.0 needs Code Foundry 0.31.0 or newer. You have 0.29.2." */
+/**
+ * The details' sentence for a version this Code Foundry is too old for: "Version 1.4.0 needs Code Foundry 0.31.0 or newer. You have 0.29.2.",
+ * or "Version 2.0.0 was made for a newer Code Foundry. You have 0.29.2." when its author named no release.
+ */
 export function hostNeedSentence(n: Pick<HostNeedView, "version" | "minHostVersion" | "hostVersion">): string {
+  if (!n.minHostVersion) return `Version ${n.version} was made for a newer Code Foundry. You have ${n.hostVersion}.`;
   return `Version ${n.version} needs Code Foundry ${n.minHostVersion} or newer. You have ${n.hostVersion}.`;
+}
+
+/** Where Update or Install would be, for a version this Code Foundry is too old for: "1.4.0 needs Code Foundry 0.31.0" (`version` "" leaves it out). */
+export function hostNeedWords(version: string, minHostVersion: string): string {
+  const what = version ? `${version} needs` : "Needs";
+  return minHostVersion ? `${what} Code Foundry ${minHostVersion}` : `${what} a newer Code Foundry`;
 }
 
 /** The surface's menu item when it cannot open: why. */
@@ -115,11 +126,12 @@ export const NOT_AVAILABLE = "Not available for what is selected";
  * Secrets, Reload for a dev link, then Uninstall. Disable and Update are on the row.
  */
 export function pluginMenu(
-  p: Pick<PluginView, "name" | "enabled" | "dev" | "surfaces" | "install">,
+  p: Pick<PluginView, "name" | "enabled" | "dev" | "surfaces" | "install" | "state">,
   o: { available: ReadonlySet<string>; busy: boolean; onSurface: (command: string) => void; onRestart: () => void; onLogs: () => void; onSecrets: () => void; onReload: () => void; onCopy: () => void; onUninstall: () => void },
 ): OverflowItem[] {
   const items: OverflowItem[] = [];
-  if (p.enabled) {
+  // One made for another Code Foundry neither opens nor restarts until it is updated.
+  if (p.enabled && p.state !== "incompatible") {
     for (const s of p.surfaces) {
       const on = o.available.has(s.showCommand);
       items.push({

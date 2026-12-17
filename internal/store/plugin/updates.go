@@ -1,6 +1,7 @@
 package plugin
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"maps"
@@ -9,6 +10,7 @@ import (
 
 	"github.com/alexwaumann/code-foundry/internal/bus"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin/registry"
+	"github.com/alexwaumann/code-foundry/pluginsdk"
 )
 
 // Browse, update checks and updates (docs/notes/plugins-7-registry.md). The registries'
@@ -33,6 +35,8 @@ type UpdateOffer struct {
 	// any). An offer this Code Foundry is too old for is held (Plugin.HeldUpdate), not an
 	// update (minhost.go).
 	MinHost string
+	// Protocol is the one that the version was made for, as far as it is known (0: not).
+	Protocol int
 }
 
 // RegistryChanged is published when the merged index changes (an entry added, removed,
@@ -90,10 +94,22 @@ func relate(p *Plugin, e registry.Entry) Relation {
 		return RelationDev
 	case !sameSource(*p, e):
 		return RelationOtherSource
-	case p.Manifest.Version != "" && registry.Newer(e.Version, p.Manifest.Version):
+	case p.Manifest.Version != "" && registry.Newer(e.Version, p.Manifest.Version) && !madeForOlder(e):
 		return RelationUpdate
 	}
 	return RelationInstalled
+}
+
+// madeForOlder reports an entry that only older versions of Code Foundry run: newer than the
+// installed version or not, it is no update.
+func madeForOlder(e registry.Entry) bool {
+	return e.Protocol != 0 && e.Protocol < pluginsdk.ProtocolVersion
+}
+
+// entryCompatible is compatible for a registry's entry. One that names no protocol may be
+// installed: the package says what it was made for (checkPackage).
+func (m *Manager) entryCompatible(e registry.Entry) error {
+	return m.compatible(cmp.Or(e.DisplayName, e.Name), e.Version, cmp.Or(e.Protocol, pluginsdk.ProtocolVersion), e.MinHostVersion)
 }
 
 // SourceLabel is where p was installed from, short, for "installed from <label>": a
@@ -136,7 +152,7 @@ func offerFor(p Plugin, merged registry.Merged, releases map[string]UpdateOffer)
 		if relate(&p, e) != RelationUpdate {
 			return UpdateOffer{}, false
 		}
-		o := UpdateOffer{Version: e.Version, Registry: e.Registry, MinHost: e.MinHostVersion}
+		o := UpdateOffer{Version: e.Version, Registry: e.Registry, MinHost: e.MinHostVersion, Protocol: cmp.Or(e.Protocol, pluginsdk.ProtocolVersion)}
 		if p.Installed.Kind == KindGitHub {
 			o.Ref = p.Installed.Source + "@v" + e.Version
 		}
@@ -164,7 +180,7 @@ func fromRepo(p Plugin, merged registry.Merged) bool {
 
 // checkReleases asks, once per update check, each plugin installed from a GitHub
 // repository that no registry lists for its latest release, and records the offers.
-// A newer release's minHostVersion is read from its tarball (releaseMinHost) the first
+// What a newer release needs is read from its tarball (releaseNeeds) the first
 // time that version is seen. A failure keeps the last answer (logged at debug: gh may be
 // offline).
 func (m *Manager) checkReleases(ctx context.Context) {
@@ -186,14 +202,14 @@ func (m *Manager) checkReleases(ctx context.Context) {
 		old, had := m.inst.releases[p.Name]
 		m.inst.mu.Unlock()
 		if had && old.Version == o.Version && old.Ref == o.Ref {
-			o.MinHost = old.MinHost
+			o.MinHost, o.Protocol = old.MinHost, old.Protocol
 		} else if registry.Newer(version, p.Manifest.Version) {
-			minHost, err := m.releaseMinHost(ctx, repo, tag)
+			protocol, minHost, err := m.releaseNeeds(ctx, repo, tag)
 			if err != nil {
 				m.log.Debug("plugin update check: release manifest", "plugin", p.Name, "repo", repo, "tag", tag, "err", err)
 				continue
 			}
-			o.MinHost = minHost
+			o.MinHost, o.Protocol = minHost, protocol
 		}
 		m.inst.mu.Lock()
 		old, had = m.inst.releases[p.Name]
@@ -267,8 +283,9 @@ type PluginUpdate struct {
 	// plugin was installed from another source (SourceLabel), so it is not offered and
 	// Update skips it (RelationOtherSource; `plugin install --force` switches).
 	InstalledFrom string
-	// NeedsHost, when set, makes this no offer either: Version needs Code Foundry
-	// NeedsHost or newer, and this one is Host (Plugin.HeldUpdate). Update skips it.
+	// Host, when set, makes this no offer either: Version needs a newer Code Foundry than
+	// this one, which is Host (Plugin.HeldUpdate); NeedsHost or newer, when its author said
+	// which. Update skips it.
 	NeedsHost, Host string
 }
 
@@ -276,7 +293,7 @@ type PluginUpdate struct {
 // refresh) and returns the installed plugins their own source lists a newer version of
 // (offerFor), and those installed from a GitHub repository no registry lists whose
 // latest release is newer (one `gh release view` per such plugin per call). After the
-// offers come the versions that need a newer Code Foundry (NeedsHost set), then the
+// offers come the versions that need a newer Code Foundry (Host set), then the
 // entries that are no offer because the plugin came from elsewhere (InstalledFrom set)
 // but list a newer version. It installs nothing; the snapshot's
 // Plugin.Update carries the same offers.
@@ -297,7 +314,7 @@ func (m *Manager) CheckUpdates(ctx context.Context, refresh bool) ([]PluginUpdat
 	for _, p := range snap.Plugins {
 		if h := p.HeldUpdate; h != nil {
 			out = append(out, PluginUpdate{Name: p.Name, Current: p.Manifest.Version, Version: h.Version,
-				Registry: h.Registry, Ref: h.Ref, NeedsHost: h.MinHost, Host: h.Host})
+				Registry: h.Registry, Ref: h.Ref, NeedsHost: h.NeedsHost, Host: h.Host})
 		}
 	}
 	m.inst.mu.Lock()
@@ -308,7 +325,7 @@ func (m *Manager) CheckUpdates(ctx context.Context, refresh bool) ([]PluginUpdat
 			continue
 		}
 		p, ok := snap.Plugin(e.Name)
-		if !ok || relate(&p, e) != RelationOtherSource || p.Manifest.Version == "" || !registry.Newer(e.Version, p.Manifest.Version) {
+		if !ok || relate(&p, e) != RelationOtherSource || madeForOlder(e) || p.Manifest.Version == "" || !registry.Newer(e.Version, p.Manifest.Version) {
 			continue
 		}
 		if p.Update != nil && !registry.Newer(e.Version, p.Update.Version) {
@@ -347,7 +364,7 @@ func (m *Manager) Update(ctx context.Context, name string, check, refresh bool) 
 	}
 	for i := range offers {
 		u := &offers[i]
-		if u.InstalledFrom != "" || u.NeedsHost != "" {
+		if u.InstalledFrom != "" || u.Host != "" {
 			continue // not an offer (another source lists it, or it needs a newer Code Foundry)
 		}
 		ref := u.Name
@@ -376,11 +393,13 @@ type BrowseEntry struct {
 	// InstalledFrom is where Installed came from (SourceLabel) when Relation is
 	// RelationOtherSource; else empty.
 	InstalledFrom string
-	// NeedsHost: the entry's version needs a newer Code Foundry than this one
-	// (Entry.MinHostVersion; Host is this one's version). Neither Install nor Update is
-	// offered, whatever Relation says.
-	NeedsHost bool
-	Host      string
+	// NeedsUpdate is what has to be updated before this Code Foundry (its version is Host)
+	// runs the entry's version. Unless it is empty neither Install nor Update is offered,
+	// whatever Relation says.
+	NeedsUpdate UpdateNeed
+	Host        string
+	// NeedsHost is HeldUpdate.NeedsHost, for an entry that needs a newer Code Foundry.
+	NeedsHost string
 }
 
 // BrowseResult is Browse's answer.
@@ -416,7 +435,10 @@ func (m *Manager) Browse(ctx context.Context, refresh bool) (BrowseResult, error
 		if be.Relation == RelationOtherSource {
 			be.InstalledFrom = SourceLabel(*be.Installed)
 		}
-		be.NeedsHost, be.Host = !m.hostRuns(e.MinHostVersion), m.HostVersion()
+		be.NeedsUpdate, be.Host = updateNeed(m.entryCompatible(e)), m.HostVersion()
+		if be.NeedsUpdate == NeedsAppUpdate {
+			be.NeedsHost = m.needsHostVersion(e.MinHostVersion)
+		}
 		out.Entries = append(out.Entries, be)
 	}
 	return out, nil

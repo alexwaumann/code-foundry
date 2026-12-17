@@ -135,7 +135,7 @@ type Deps struct {
 	// Layout backs layout.show, space.*, pane.*, tab.*, thread.open, thread.close and
 	// thread.space.move (which also use Thread). Nil registers them failing with
 	// Unimplemented. The view.open.* verbs, view.pullrequests, view.projects, thread.focus and
-	// ui.focus.terminal also open their tabs in it; nil: the classic window's intent alone.
+	// terminal.open also open their tabs in it; nil: the classic window's intent alone.
 	Layout layoutstore.Store
 	// Pages backs page owner, consent and permission commands; nil registers them failing with
 	// Unimplemented. PageShown records a page view.open.page showed (ViewDeps.PageShown).
@@ -209,7 +209,7 @@ func Register(r *command.Registry, d Deps) error {
 		command.RegisterProjectAddWorkspace(r, d.Project, d.Workspace),
 		command.RegisterProjectCleanup(r, command.ProjectCleanupDeps{Project: d.Project, GitOps: d.GitOps.Backend, NotGit: d.NotGit}),
 		command.RegisterNewProjects(r, d.NewProjects),
-		command.RegisterThreadLifecycle(r, d.Thread, d.Emitter, command.WithLayout(d.Layout), command.WithFlagNotifications(d.Notification)),
+		command.RegisterThreadLifecycle(r, d.Thread, d.Emitter, command.WithLayout(d.Layout)),
 		command.RegisterThreadList(r, command.ThreadListDeps{Thread: d.Thread, Project: d.Project, Workspace: d.Workspace}),
 		command.RegisterThreadReports(r, d.Thread),
 		command.RegisterThread(r, d.Thread),
@@ -247,7 +247,6 @@ func Register(r *command.Registry, d Deps) error {
 		command.RegisterPluginOwned(r, command.PluginOwnedDeps{Thread: d.Thread, Project: d.Project, Terminal: d.Terminal}),
 		command.RegisterPluginRegistry(r, d.PluginRegistry, d.Thread),
 		command.RegisterPluginNew(r, d.PluginScaffolder),
-		command.RegisterPluginRemovals(r),
 		command.RegisterPullRequestChecks(r, d.PullRequestChecks),
 		command.RegisterSkill(r, command.SkillDeps{Skills: d.Skills, Terminal: d.Terminal, Project: d.Project, Thread: d.Thread}),
 		command.RegisterEmber(r, command.EmberDeps{Ember: d.Ember, Settings: d.Settings, Thread: d.Thread}),

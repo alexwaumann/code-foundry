@@ -63,7 +63,9 @@ function checkedArgs(name: string, json: string, thread?: string): Args {
     try { args.repo = normalizeSlug(String(args.repo)); } catch { throw pageReadRefused("repo must be owner/name"); }
     if (Number(args.number) < 1) throw pageReadRefused("number must be a positive integer");
   }
-  if ("id" in declared && !/^s-[^,\s]+$/.test(String(args.id))) throw pageReadRefused("supply an explicit thread id");
+  if (name === "terminal.open") {
+    if (!args.id) throw pageReadRefused("expected a terminal's id");
+  } else if ("id" in declared && !/^s-[^,\s]+$/.test(String(args.id))) throw pageReadRefused("supply an explicit thread id");
   return args;
 }
 
@@ -83,6 +85,18 @@ function navigation(world: World, name: string, args: Args): Run {
   return (yes) => {
     const { data, question, handover } = navigations[name]?.(world, args) ?? {};
     return Promise.resolve(question && !yes ? { question } : { result: { ...dataJson(name, data), ...(handover && { handover: { value: handover } }) } });
+  };
+}
+
+// A thread's or a terminal's own tab: the app's command of the same name opens it, and a click
+// in the window moves the focus to it (internal/store/plugin ToOwnTab).
+export const ownTabs = new Set(["thread.open", "terminal.open"]);
+
+function ownTab(world: World, name: string, args: Args, by: MessageInitShape<typeof UiContextSchema>): Run {
+  return async (_yes, signal) => {
+    const result = await world.invoke(name, create(UiContextSchema, by), { id: String(args.id), focus: "true" }, false, true, signal);
+    const tab = typeof result === "string" ? {} : (JSON.parse(result.resultJson || "{}") as { existing?: boolean });
+    return { result: dataJson(name, { existing: !!tab.existing, focused: true }) };
   };
 }
 
@@ -114,7 +128,8 @@ function byCommand(world: World, name: string, args: Args, by: MessageInitShape<
 }
 
 function running(world: World, name: string, args: Args, by: MessageInitShape<typeof UiContextSchema>, said: boolean): Run {
-  return pageOperations.get(name)?.kind === "navigation" ? navigation(world, name, args)
+  return ownTabs.has(name) ? ownTab(world, name, args, by)
+    : pageOperations.get(name)?.kind === "navigation" ? navigation(world, name, args)
     : name in launches ? launch(world, name, args) : byCommand(world, name, args, by, said);
 }
 

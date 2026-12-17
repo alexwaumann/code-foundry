@@ -10,7 +10,7 @@ import type { SurfaceSpec } from "./types";
 /**
  * Diff: two sources of one checkout, compared file by file (components/diff/DiffView.tsx).
  * One tab per checkout (surfaces/diffTarget.ts), opened from the thread info card's Changes
- * row and its per-project rows, the Projects page's checkout menus, and view.panel.diff
+ * row and its per-project rows, the Projects page's checkout menus, and view.open.diff
  * (stores/filePanel.ts). D (and the list) bring back the panel's last Diff tab, so the entry
  * is live only while the panel has one; dimmed otherwise, hidden without a project.
  */

@@ -1,33 +1,22 @@
 package plugin_test
 
-//lint:file-ignore SA1019 the host still serves the deprecated thread/setFlag (pluginsdk/removals.go)
-
 import (
 	"context"
-	"encoding/json"
-	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
-	"strconv"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 
 	"github.com/alexwaumann/code-foundry/internal/bus"
-	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/pluginsdk"
 )
 
-// envPlugin is the helper plugin of the PR 3 hooks: in Init it pushes CF_HELLO=1
-// (pushenv; slowenv after 300 ms; quietenv never) and subscribes to the threads source;
-// "events" says how many events it got, "flag" raises a flag on thread t1 and
-// "initflags" lists the flags initialize handed it.
+// envPlugin is the helper plugin that sets a session environment: in Init it pushes
+// CF_HELLO=1 (pushenv; slowenv after 300 ms; quietenv never).
 func envPlugin(mode string) pluginsdk.Plugin {
-	var mu sync.Mutex
-	events, snapshots := 0, 0
 	return pluginsdk.Plugin{
 		Init: func(ctx context.Context, h *pluginsdk.Host) error {
 			switch mode {
@@ -35,126 +24,18 @@ func envPlugin(mode string) pluginsdk.Plugin {
 				time.Sleep(300 * time.Millisecond)
 				fallthrough
 			case "pushenv":
-				if _, err := h.SetEnvironment(ctx, pluginsdk.Environment{Env: map[string]string{"CF_HELLO": "1", "PATH": "/evil"}}); err != nil {
-					return err
-				}
+				_, err := h.SetEnvironment(ctx, pluginsdk.Environment{Env: map[string]string{"CF_HELLO": "1", "PATH": "/evil"}})
+				return err
 			}
-			_, err := h.Subscribe(ctx, "threads")
-			return err
-		},
-		OnEvent: func(_ context.Context, _ *pluginsdk.Host, ev pluginsdk.Event) {
-			mu.Lock()
-			defer mu.Unlock()
-			events++
-			if ev.Snapshot {
-				snapshots++
-			}
-		},
-		Commands: map[string]pluginsdk.CommandFunc{
-			"events": func(context.Context, *pluginsdk.Host, pluginsdk.CommandRequest) (pluginsdk.CommandResult, error) {
-				mu.Lock()
-				defer mu.Unlock()
-				return msg(fmt.Sprintf("%d events, %d snapshot", events, snapshots))
-			},
-			"flag": func(ctx context.Context, h *pluginsdk.Host, req pluginsdk.CommandRequest) (pluginsdk.CommandResult, error) {
-				err := h.SetFlag(ctx, pluginsdk.Flag{ThreadID: "t1", Level: req.Arg("level"), Reason: "deploy failed", UntilSeen: true})
-				if err != nil {
-					return msg(fmt.Sprintf("code %d: %v", pluginsdk.ErrorCode(err), err))
-				}
-				return msg("flagged")
-			},
-			"initflags": func(_ context.Context, h *pluginsdk.Host, _ pluginsdk.CommandRequest) (pluginsdk.CommandResult, error) {
-				var out []string
-				for _, f := range h.Flags() {
-					out = append(out, f.ThreadID+" "+f.Level+" "+f.Reason)
-				}
-				return msg(strings.Join(out, "; "))
-			},
+			return nil
 		},
 	}
 }
 
 func hooksManifest(name string) pluginsdk.Manifest {
 	return pluginsdk.Manifest{
-		Name: name, DisplayName: "Hooks " + name, Version: "0.1.0", Protocol: 1, Exec: []string{"bin/plugin"},
-		Permissions: pluginsdk.Permissions{SessionEnv: true},
-		Commands: []pluginsdk.CommandSpec{
-			{Name: "events", Title: "Events"},
-			{Name: "flag", Title: "Flag", Args: []pluginsdk.ArgSpec{{Name: "level", Default: "attention"}}},
-			{Name: "initflags", Title: "Init flags"},
-		},
-	}
-}
-
-// fakeFlags is plugin.ThreadFlags over a map, recording calls.
-type fakeFlags struct {
-	mu    sync.Mutex
-	flags map[string]pluginsdk.Flag // by plugin + "/" + thread
-	calls []string
-}
-
-func (f *fakeFlags) SetFlag(_ context.Context, id string, s plugin.FlagSpec) (bool, error) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	f.calls = append(f.calls, fmt.Sprintf("set %s %s %s %s %s seen=%v", s.Plugin, s.DisplayName, id, s.Level, s.Reason, s.UntilSeen))
-	if id != "t1" {
-		return false, fmt.Errorf("%w: thread %s", plugin.ErrNotFound, id)
-	}
-	k, fl := s.Plugin+"/"+id, pluginsdk.Flag{ThreadID: id, Level: s.Level, Reason: s.Reason, UntilSeen: s.UntilSeen}
-	if old, ok := f.flags[k]; ok && old == fl {
-		return false, nil // the same flag again: no change
-	}
-	if s.Level == pluginsdk.FlagNone {
-		delete(f.flags, k)
-	} else {
-		f.flags[k] = fl
-	}
-	return true, nil
-}
-
-func (f *fakeFlags) Of(name string) []pluginsdk.Flag {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	var out []pluginsdk.Flag
-	for k, v := range f.flags {
-		if strings.HasPrefix(k, name+"/") {
-			out = append(out, v)
-		}
-	}
-	return out
-}
-
-func (f *fakeFlags) called() []string {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	return slices.Clone(f.calls)
-}
-
-// countFeed is a plugin.EventFeed: one snapshot event per source, then whatever emit sends.
-type countFeed struct {
-	mu    sync.Mutex
-	sends []func(plugin.FeedEvent)
-}
-
-func (f *countFeed) Feed(_ context.Context, sources []string, send func(plugin.FeedEvent)) error {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	f.sends = append(f.sends, send)
-	for _, s := range sources {
-		send(plugin.FeedEvent{Source: s, Snapshot: true, Event: json.RawMessage(`{"threadList":{"snapshot":{}}}`)})
-	}
-	return nil
-}
-
-func (f *countFeed) Snapshot(context.Context, string) []plugin.FeedEvent { return nil }
-
-func (f *countFeed) emit(n int) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	for range n {
-		for _, s := range f.sends {
-			s(plugin.FeedEvent{Source: "threads", Event: json.RawMessage(`{"threadList":{"removedId":"x"}}`)})
-		}
+		Name: name, DisplayName: "Hooks " + name, Version: "0.1.0", Protocol: pluginsdk.ProtocolVersion, Exec: []string{"bin/plugin"},
+		SessionEnv: true,
 	}
 }
 
@@ -185,11 +66,9 @@ func (e *env) envKeys(name string) string {
 	return strings.Join(out, ",")
 }
 
-// Events, flags and the session environment end to end with a real plugin process.
+// The session environment end to end with a real plugin process.
 func TestPluginHooks(t *testing.T) {
-	flags := &fakeFlags{flags: map[string]pluginsdk.Flag{}}
-	feed := &countFeed{}
-	e := newEnv(t, func(o *plugin.Options) { o.Flags, o.Events, o.Home = flags, feed, "" })
+	e := newEnv(t, func(o *plugin.Options) { o.Home = "" })
 	e.install(e.opts.Dir, "hooks", "pushenv", hooksManifest("hooks"))
 	m := e.start()
 	envEvents := bus.Subscribe[plugin.Event](m.Bus(), 1024)
@@ -217,53 +96,14 @@ func TestPluginHooks(t *testing.T) {
 		t.Errorf("a home thread got %+v (no noProject scope)", c)
 	}
 
-	// Events: the snapshot, then live ones.
-	e.eventually("the subscription", func() bool { feed.mu.Lock(); defer feed.mu.Unlock(); return len(feed.sends) == 1 })
-	feed.emit(3)
-	e.eventually("4 events", func() bool {
-		r, err := e.invoke("plugin.hooks.events", nil, command.Context{})
-		return err == nil && r.Message == "4 events, 1 snapshot"
-	})
-
-	// Flags: named after the plugin, rate limited per thread, errors mapped.
-	if r, err := e.invoke("plugin.hooks.flag", nil, command.Context{}); err != nil || r.Message != "flagged" {
-		t.Fatalf("flag = %+v, %v", r, err)
-	}
-	if r, _ := e.invoke("plugin.hooks.flag", map[string]string{"level": "error"}, command.Context{}); !strings.HasPrefix(r.Message, "code "+strconv.Itoa(pluginsdk.CodeRateLimited)) {
-		t.Errorf("second flag within a second = %q", r.Message)
-	}
-	if r, _ := e.invoke("plugin.hooks.flag", map[string]string{"level": "loud"}, command.Context{}); !strings.HasPrefix(r.Message, "code "+strconv.Itoa(pluginsdk.CodeInvalidParams)) {
-		t.Errorf("bad level = %q", r.Message)
-	}
-	if got := flags.called(); len(got) != 1 || got[0] != "set hooks Hooks hooks t1 attention deploy failed seen=true" {
-		t.Errorf("flag calls = %q", got)
-	}
-
-	// A restart hands the plugin its live flags; the contribution survives it.
+	// The contribution survives a restart; disabling drops it (announced).
 	if _, err := m.Restart(context.Background(), "hooks"); err != nil {
 		t.Fatal(err)
 	}
 	e.waitState("hooks", plugin.StateRunning)
-	if r, err := e.invoke("plugin.hooks.initflags", nil, command.Context{}); err != nil || r.Message != "t1 attention deploy failed" {
-		t.Errorf("initflags = %+v, %v", r, err)
+	if k := e.envKeys("hooks"); k != "CF_HELLO=1" {
+		t.Errorf("after a restart: env %q", k)
 	}
-	// Setting the same flag again changes nothing and logs at debug only.
-	if r, err := e.invoke("plugin.hooks.flag", nil, command.Context{}); err != nil || r.Message != "flagged" {
-		t.Fatalf("same flag again = %+v, %v", r, err)
-	}
-	if logs := e.logText("hooks"); !strings.Contains(logs, "host debug flag attention on t1 unchanged") ||
-		strings.Count(logs, "host  flag attention on t1") != 1 {
-		t.Errorf("a re-set flag is a debug line:\n%s", logs)
-	}
-
-	// The deprecated method is logged once per run, with what replaces it: the first run
-	// and the one after the restart.
-	if n := strings.Count(e.logText("hooks"), "Host.SetFlag (thread/setFlag) is deprecated since 2026-11-16 and will stop working: use Host.Notify"); n != 2 {
-		t.Errorf("deprecation notices: %d, want 2 (one per run):\n%s", n, e.logText("hooks"))
-	}
-
-	// Disabling drops the contribution (announced); the flags are notifications, which
-	// go with the plugin's others (notify_test.go).
 	sawEnvChanged(envEvents, "hooks") // drained
 	if _, err := m.Disable(context.Background(), "hooks"); err != nil {
 		t.Fatal(err)

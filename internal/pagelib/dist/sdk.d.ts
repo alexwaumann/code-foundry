@@ -1325,8 +1325,6 @@ declare module "@cf/internal/pagelib/operations" {
           },
           PluginLog
       ];
-      /** The calls of the plugin SDK that are on their way out, and what to use instead. Only another version of the app changes it. */
-      "plugin.removals": [Record<string, never>, SDKRemovals];
       /** The user's pull requests for one branch of a repository. */
       "pr.branch": [
           {
@@ -1966,6 +1964,8 @@ declare module "@cf/internal/pagelib/operations" {
           },
           NavigationResult
       ];
+      /** Opens a terminal's tab, or shows the one it has. A thread's quick terminal opens under its thread. */
+      "terminal.open": [TerminalTarget, NavigationResult];
       /** Archives the thread. */
       "thread.archive": [
           {
@@ -1973,6 +1973,14 @@ declare module "@cf/internal/pagelib/operations" {
               id?: string;
           },
           null
+      ];
+      /** Opens a thread's tab, or shows the one it has. */
+      "thread.open": [
+          {
+              /** The thread's id. A plugin's page in a thread's tab has it from its view. */
+              id: string;
+          },
+          NavigationResult
       ];
       /** Pins the thread in the sidebar, or unpins it. */
       "thread.pin": [
@@ -3429,6 +3437,8 @@ declare module "@cf/internal/pagelib/operations" {
       minHostVersion?: string;
       /** This Code Foundry is too old for it. */
       needsHost?: PluginHostNeed;
+      /** Why it cannot be installed here: plugin if it was made for an older Code Foundry, app if it needs a newer one. */
+      needsUpdate?: PluginUpdateNeed;
       /** Its builds. */
       artifacts: PluginArtifact[];
   }
@@ -3437,10 +3447,13 @@ declare module "@cf/internal/pagelib/operations" {
   /** PluginHostNeed is a version of a plugin that needs a newer Code Foundry. */
   export interface PluginHostNeed {
       version: string;
-      minHostVersion: string;
+      /** The oldest that runs it, if its author said which. */
+      minHostVersion?: string;
       /** The one that runs. */
       hostVersion: string;
   }
+  /** PluginUpdateNeed is what has to be updated before this Code Foundry runs a plugin. */
+  export type PluginUpdateNeed = "plugin" | "app";
   /** PluginArtifact is a build of a plugin. */
   export interface PluginArtifact {
       platform: string;
@@ -3487,8 +3500,10 @@ declare module "@cf/internal/pagelib/operations" {
       displayName: string;
       version: string;
       description: string;
-      /** crashed is tried again at nextRestartAt. failed is not. */
+      /** crashed is tried again at nextRestartAt. failed is not. incompatible was made for another Code Foundry, whether it is enabled or not: see needsUpdate. */
       state: PluginState;
+      /** With incompatible: plugin if it was made for an older Code Foundry, app if it needs a newer one. */
+      needsUpdate?: PluginUpdateNeed;
       enabled: boolean;
       /** The user has not agreed to it yet, so it cannot run. */
       needsConsent: boolean;
@@ -3533,7 +3548,7 @@ declare module "@cf/internal/pagelib/operations" {
       backgroundTabs?: boolean;
   }
   /** PluginState is how a plugin runs. */
-  export type PluginState = "disabled" | "starting" | "running" | "crashed" | "stopping" | "stopped" | "failed";
+  export type PluginState = "disabled" | "starting" | "running" | "crashed" | "stopping" | "stopped" | "failed" | "incompatible";
   /** PluginCommand is a command that a plugin adds. */
   export interface PluginCommand {
       /** Its whole name: plugin.<plugin>.<command>. */
@@ -3656,7 +3671,7 @@ declare module "@cf/internal/pagelib/operations" {
   export interface PluginLogLine {
       /** Grows by one a line, and starts at 1 again when the app's daemon does. */
       seq: number;
-      time?: string;
+      at?: string;
       /** log and stderr are the plugin's, build is its build's, host is the app's. */
       source: PluginLogSource;
       /** Of a line that the plugin logged. */
@@ -3667,28 +3682,6 @@ declare module "@cf/internal/pagelib/operations" {
   export type PluginLogSource = "log" | "stderr" | "build" | "host";
   /** PluginLogLevel is how bad a logged line is. */
   export type PluginLogLevel = "debug" | "info" | "warn" | "error";
-  /** SDKRemovals is plugin.removals' result. */
-  export interface SDKRemovals {
-      /** Oldest first. */
-      removals: SDKRemoval[];
-  }
-  /** SDKRemoval is a call of the plugin SDK that is on its way out. */
-  export interface SDKRemoval {
-      /** What in the SDK it is about, the call first. */
-      symbols: string[];
-      /** The method of the protocol. */
-      method?: string;
-      replacement: string;
-      /** How to move. */
-      hint: string;
-      /** deprecated still works. retired does nothing. */
-      stage: SDKRemovalStage;
-      /** The day, as YYYY-MM-DD. */
-      deprecated: string;
-      retired?: string;
-  }
-  /** SDKRemovalStage is how far a removal is. */
-  export type SDKRemovalStage = "deprecated" | "retired";
   /** MergeMethod is how to merge. */
   export type MergeMethod = "merge" | "squash" | "rebase";
   export interface GetBranchPullRequestsResponse {

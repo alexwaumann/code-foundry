@@ -17,7 +17,6 @@ import { goQuote } from "./invoke";
 import { pageReadFailed, pageReadRefused } from "./pageReadFailed";
 import { limited } from "./pageOwnReads";
 import { WELCOME_PAGE } from "./pages";
-import { REMOVALS } from "./pluginRemovals";
 import { parsePublic, publicJson, publicWord } from "./publicValue";
 import { groups as settingGroups, PATH as SETTINGS_PATH } from "./settings";
 import { versionOf } from "./userThemes";
@@ -276,7 +275,6 @@ export const appReads: Record<string, (read: { world: World; args: Args }) => un
     installs: world.plugins.registry.installs.map((i) => ({ ...i, phase: publicWord(PluginInstallPhase[i.phase]), message: withoutLogin(i.message), updatedAt: i.at.toISOString() })),
   }),
   "plugin.browse": ({ world }) => message(BrowsePluginsResponseSchema, world.plugins.registry.browse(false)),
-  "plugin.removals": () => ({ removals: REMOVALS }),
 
 };
 

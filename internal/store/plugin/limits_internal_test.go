@@ -45,7 +45,7 @@ func (s *slowThreads) Create(_ context.Context, _ string, _ ThreadSpec) (plugins
 	time.Sleep(5 * time.Millisecond)
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	t := pluginsdk.PluginThread{ThreadID: fmt.Sprintf("s-%d", len(s.created))}
+	t := pluginsdk.PluginThread{ID: fmt.Sprintf("s-%d", len(s.created))}
 	s.created = append(s.created, t)
 	return t, nil
 }
@@ -66,7 +66,7 @@ func (s *slowTerminals) Create(_ context.Context, _ string, _ TerminalSpec) (plu
 	time.Sleep(5 * time.Millisecond)
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	t := pluginsdk.PluginTerminal{TerminalID: fmt.Sprintf("t-%d", len(s.created))}
+	t := pluginsdk.PluginTerminal{ID: fmt.Sprintf("t-%d", len(s.created))}
 	s.created = append(s.created, t)
 	return t, nil
 }
@@ -110,13 +110,13 @@ func TestOwnedLimitsUnderConcurrency(t *testing.T) {
 
 // plugin.json is read only as a bounded regular file: a FIFO blocked discovery (and the
 // store with it), a huge file filled memory.
-func TestReadManifestRefusesFIFOsAndHugeFiles(t *testing.T) {
+func TestManifestDataRefusesFIFOsAndHugeFiles(t *testing.T) {
 	fifo := t.TempDir()
 	if err := syscall.Mkfifo(filepath.Join(fifo, pluginsdk.ManifestFile), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	done := make(chan error, 1)
-	go func() { _, _, err := readManifest(fifo); done <- err }()
+	go func() { _, err := manifestData(fifo); done <- err }()
 	select {
 	case err := <-done:
 		if err == nil || !strings.Contains(err.Error(), "not a regular file") {
@@ -129,7 +129,7 @@ func TestReadManifestRefusesFIFOsAndHugeFiles(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(huge, pluginsdk.ManifestFile), make([]byte, maxManifestBytes+1), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := readManifest(huge); err == nil || !strings.Contains(err.Error(), "over") {
+	if _, err := manifestData(huge); err == nil || !strings.Contains(err.Error(), "over") {
 		t.Errorf("huge: %v", err)
 	}
 }

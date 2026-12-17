@@ -88,6 +88,7 @@ func (h *Plugin) RequestPageBackend(ctx context.Context, req *connect.Request[v1
 	msg := req.Msg
 	data, err := h.surfaces.RequestPageBackend(ctx, msg.Binding, pluginsdk.PageRequest{
 		Instance: msg.Instance, Version: msg.Version, Name: msg.Name, Input: json.RawMessage(msg.InputJson),
+		Context: plugin.UiContextOf(contextFromProto(msg.Context)),
 	})
 	if err != nil {
 		return nil, pluginError(err)

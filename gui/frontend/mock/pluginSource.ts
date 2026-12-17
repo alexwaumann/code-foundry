@@ -8,7 +8,7 @@
 import { goReadValue } from "./goJson";
 import { goQuote } from "./invoke";
 import { displayName, manifest, type Manifest } from "./pluginManifests";
-import { parseManifest, validateManifest } from "./pluginValidate";
+import { foreignManifest, parseManifest, PROTOCOL, validateManifest } from "./pluginValidate";
 
 /** What is at a plugin's folder: nothing (the link dangles), a folder without plugin.json, the seeded manifest, or a plugin.json written on the mock disk. */
 export type PluginSource = "gone" | "nomanifest" | "seed" | { text: string };
@@ -28,19 +28,29 @@ function jsonError(data: Uint8Array): string {
  * LoadManifest of plugin.json's text, then discover's folder-name check: the manifest Go
  * keeps (empty when the JSON did not parse) and the entry's load error ("" when valid).
  */
-export function loadManifest(text: string, dirName: string): { m: Manifest; err: string; warnings: string[] } {
+export function loadManifest(text: string, dirName: string): { m: Manifest; err: string; warnings: string[]; needs?: UpdateNeed; forAuthor?: string } {
+  const foreign = jsonError(new TextEncoder().encode(text)) ? null : foreignManifest(text);
+  if (foreign) {
+    const m = manifest({ ...(foreign as Partial<Manifest>), name: foreign.name ?? "", version: foreign.version ?? "", protocol: foreign.protocol ?? 0, exec: foreign.exec ?? [] });
+    const e = protocolError(displayName(m) || dirName, m.version, m.protocol ?? 0);
+    return { m, err: e.err, warnings: [], needs: e.needs, forAuthor: e.forAuthor };
+  }
   const r = readManifest(text);
-  const old = oldPlugin(r.m);
-  if (old) return { m: r.m, err: old, warnings: [] };
   if (r.err) return { ...r, err: `manifest: ${r.err}` };
   if (r.m.name !== dirName) return { ...r, err: `manifest: the directory is ${goQuote(dirName)} but plugin.json names ${goQuote(r.m.name)}` };
   return r;
 }
 
-/** OldPluginError: a plugin whose surfaces are not pages stays installed and never starts; "" for any other. */
-function oldPlugin(m: Manifest): string {
-  if (m.surfaces.length === 0 || (m.uiVersion ?? 0) >= 2) return "";
-  return `${displayName(m)} ${m.version} was made for an older Code Foundry and needs an update: its surfaces are not HTML pages (uiVersion 2 in plugin.json)`;
+/** What has to be updated before a plugin runs (plugin.UpdateNeed). */
+export type UpdateNeed = "plugin" | "app";
+
+/** ProtocolError: a version made for another protocol than this Code Foundry's, as the user and as its author read it. */
+export function protocolError(name: string, version: string, protocol: number): { err: string; needs: UpdateNeed; forAuthor: string } {
+  const what = version ? `${name} ${version}` : name;
+  const needs: UpdateNeed = protocol > PROTOCOL ? "app" : "plugin";
+  const err = needs === "app" ? `${what} was made for a newer Code Foundry: update Code Foundry to use it` : `${what} was made for an older Code Foundry and needs an update`;
+  const has = protocol === 0 ? "has no protocol" : `is for protocol ${String(protocol)}`;
+  return { err, needs, forAuthor: `${err} (its plugin.json ${has}, and this Code Foundry runs protocol ${String(PROTOCOL)})` };
 }
 
 /** readManifest's LoadManifest: the manifest Go keeps (empty when the JSON did not decode), its warnings and its error ("" when valid). */

@@ -15,7 +15,7 @@ export function viewForSetting(key: string): ProvidedView | undefined {
 }
 
 /** A declaration alone neither runs a plugin nor selects it. The daemon
- * validates UI version, panel placement, scope and absence of a predicate. */
+ * validates panel placement, scope and absence of a predicate. */
 export function canProvide(view: ProvidedView, surface: Pick<SurfaceManifest, "provides" | "scope" | "when">): boolean {
   return surface.provides === view && surface.scope === viewRoles[view].scope && !surface.when;
 }

@@ -129,9 +129,11 @@ enum PluginState {
   PLUGIN_STATE_STOPPING = 5;
   // The daemon is shutting down.
   PLUGIN_STATE_STOPPED = 6;
-  // A bad manifest, an unsupported protocol, a missing executable, or too many crashes.
-  // Restart leaves it.
+  // A bad manifest, a missing executable, or too many crashes. Restart leaves it.
   PLUGIN_STATE_FAILED = 7;
+  // Made for another Code Foundry than this one (needs_update), enabled or not. It keeps its
+  // data, consent and tabs, and runs once what needs_update names is updated.
+  PLUGIN_STATE_INCOMPATIBLE = 8;
 }
 
 // PluginCommand is one manifest command, registered as name.
@@ -220,14 +222,26 @@ message Plugin {
   // A dev plugin's build command and, while watched, its last build.
   PluginDevBuild dev_build = 33;
   // The manifest's minHostVersion: the oldest Code Foundry this version runs on (empty
-  // for any). One this Code Foundry is too old for does not start (last_error says so).
+  // for any). One this Code Foundry is too old for is INCOMPATIBLE.
   string min_host_version = 34;
   // A newer version its source lists that needs a newer Code Foundry than this one: no
   // update (update_available stays false), shown with why instead. Unset when none.
   PluginHostNeed held_update = 35;
-  // It is enabled and its manifest declares background.active: its open tabs keep their
+  // It is enabled and its manifest declares background: its open tabs keep their
   // subscriptions while hidden, within the shared budget.
   bool background_tabs = 37;
+  // With state INCOMPATIBLE: what to update. last_error says it in words.
+  PluginUpdateNeed needs_update = 38;
+}
+
+// PluginUpdateNeed is what has to be updated before this Code Foundry runs a plugin.
+enum PluginUpdateNeed {
+  // Nothing: this Code Foundry runs it.
+  PLUGIN_UPDATE_NEED_UNSPECIFIED = 0;
+  // The plugin: it was made for an older Code Foundry.
+  PLUGIN_UPDATE_NEED_PLUGIN = 1;
+  // Code Foundry: the plugin needs a newer one.
+  PLUGIN_UPDATE_NEED_APP = 2;
 }
 
 // PluginHostNeed is a plugin version this Code Foundry is too old for
@@ -235,7 +249,8 @@ message Plugin {
 message PluginHostNeed {
   // The plugin's version on offer.
   string version = 1;
-  // The oldest Code Foundry it runs on (its minHostVersion, no leading v).
+  // The oldest Code Foundry it runs on (its minHostVersion, no leading v). Empty when only
+  // its protocol says that it needs a newer one.
   string min_host_version = 2;
   // This Code Foundry's version, no leading v.
   string host_version = 3;
@@ -587,6 +602,8 @@ message RequestPageBackendRequest {
   string binding = 3;
   string name = 4;
   string input_json = 5;
+  // What the tab that the page is in shows, as SurfaceActRequest.context.
+  UiContext context = 6;
 }
 
 message RequestPageBackendResponse {
@@ -784,12 +801,10 @@ message SurfaceActRequest {
   SurfaceRef ref = 2;
   // The view version the user acted on (0: the current one).
   uint64 version = 3;
-  // The action's key (PageAction in page_json). action is another name of it: one of them
-  // is enough.
-  string key = 4;
+  // The action's key (PageAction in page_json).
   string action = 5;
-  reserved 6, 7;
-  reserved "value", "values";
+  reserved 4, 6, 7;
+  reserved "key", "value", "values";
   // What the panel the user acted in shows (its thread, project, …): the plugin gets it
   // as surface/act's context, so a shared instance (scope pr, project, global) knows
   // which thread a click came from. Unset: ref's context when ref is given, else none.
@@ -972,11 +987,13 @@ message PluginIndexEntry {
   string installed_from = 15;
   // The oldest Code Foundry version runs on (empty for any).
   string min_host_version = 16;
-  // Set when this Code Foundry is older than min_host_version: neither Install nor
-  // Update is offered, whatever relation says (update_available is false).
+  // Set with needs_update APP: the version needs a newer Code Foundry.
   PluginHostNeed needs_host = 17;
   // Shipped in this app, with no platform-specific download.
   bool bundled = 18;
+  // Set when this Code Foundry does not run the version, as Plugin.needs_update: neither
+  // Install nor Update is offered, whatever relation says (update_available is false).
+  PluginUpdateNeed needs_update = 19;
 }
 
 message BrowsePluginsRequest {
@@ -1053,8 +1070,9 @@ message PluginUpdate {
   // installed from installed_from (short, as PluginIndexEntry.installed_from), so it is
   // not offered and not installed (`plugin install <name> --force` switches source).
   string installed_from = 8;
-  // Set when this is no update either: version needs Code Foundry needs_host or newer,
-  // and this one is host_version (no leading v). Not offered, not installed.
+  // host_version is set when this is no update either: version needs a newer Code Foundry
+  // than this one, which is host_version (no leading v). Not offered, not installed.
+  // needs_host is the oldest one that runs it, when its author said which.
   string needs_host = 9;
   string host_version = 10;
 }

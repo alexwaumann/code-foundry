@@ -40,11 +40,8 @@ func ownedPlugin() pluginsdk.Plugin {
 			exits = append(exits, fmt.Sprintf("%s=%d", ex.TerminalID, ex.ExitCode))
 		},
 		Init: func(ctx context.Context, h *pluginsdk.Host) error {
-			if h.Granted().SessionEnv {
-				_, err := h.SetEnvironment(ctx, pluginsdk.Environment{Env: map[string]string{"OWNED_SESSION": "1"}, Scope: &pluginsdk.EnvironmentScope{NoProject: true}})
-				return err
-			}
-			return nil
+			_, err := h.SetEnvironment(ctx, pluginsdk.Environment{Env: map[string]string{"OWNED_SESSION": "1"}, Scope: &pluginsdk.EnvironmentScope{NoProject: true}})
+			return err
 		},
 		Commands: map[string]pluginsdk.CommandFunc{
 			"create": call(func(ctx context.Context, h *pluginsdk.Host, p json.RawMessage) (any, error) {
@@ -87,22 +84,13 @@ func ownedPlugin() pluginsdk.Plugin {
 				defer exitsMu.Unlock()
 				return msg(strings.Join(exits, ","))
 			},
-			"caps": func(_ context.Context, h *pluginsdk.Host, _ pluginsdk.CommandRequest) (pluginsdk.CommandResult, error) {
-				var out []string
-				for _, c := range []string{"threads", "terminals", "act.context"} {
-					if h.HasCapability(c) {
-						out = append(out, c)
-					}
-				}
-				return msg(strings.Join(out, ","))
-			},
 		},
 	}
 }
 
-func ownedManifest(name string, perms pluginsdk.Permissions) pluginsdk.Manifest {
-	mf := pluginsdk.Manifest{Name: name, DisplayName: "Owned", Version: "0.1.0", Protocol: 1, Exec: []string{"bin/plugin"}, Permissions: perms}
-	for _, c := range []string{"create", "send", "archive", "threads", "term", "termclose", "terms", "termread", "exits", "caps"} {
+func ownedManifest(name string) pluginsdk.Manifest {
+	mf := pluginsdk.Manifest{Name: name, DisplayName: "Owned", Version: "0.1.0", Protocol: pluginsdk.ProtocolVersion, Exec: []string{"bin/plugin"}, SessionEnv: true}
+	for _, c := range []string{"create", "send", "archive", "threads", "term", "termclose", "terms", "termread", "exits"} {
 		mf.Commands = append(mf.Commands, pluginsdk.CommandSpec{Name: c, Title: c, Args: []pluginsdk.ArgSpec{{Name: "p"}}})
 	}
 	return mf
@@ -124,7 +112,7 @@ type fakeOwned struct {
 func newFakeOwned() *fakeOwned {
 	f := &fakeOwned{owners: map[string]string{"s-user": ""}, specs: map[string]plugin.ThreadSpec{},
 		termOwner: map[string]string{"t-shell": ""}, termSpecs: map[string]plugin.TerminalSpec{}}
-	f.threads = append(f.threads, pluginsdk.PluginThread{ThreadID: "s-user", Title: "mine"})
+	f.threads = append(f.threads, pluginsdk.PluginThread{ID: "s-user", Title: "mine"})
 	return f
 }
 
@@ -135,7 +123,7 @@ func (f *fakeOwned) Create(_ context.Context, owner string, s plugin.ThreadSpec)
 		return pluginsdk.PluginThread{}, fmt.Errorf("%w: unknown model %q", plugin.ErrInvalidArgument, s.Model)
 	}
 	id := "s-p" + strconv.Itoa(len(f.specs)+1)
-	t := pluginsdk.PluginThread{ThreadID: id, Title: s.Title, Cwd: s.Cwd, ProjectID: s.ProjectID, Model: s.Model, State: "starting", Status: "unknown"}
+	t := pluginsdk.PluginThread{ID: id, Title: s.Title, Cwd: s.Cwd, ProjectID: s.ProjectID, Model: s.Model, State: "starting", Status: "unknown"}
 	f.threads = append(f.threads, t)
 	f.owners[id], f.specs[id] = owner, s
 	return t, nil
@@ -152,7 +140,7 @@ func (f *fakeOwned) Archive(_ context.Context, id string) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	for i := range f.threads {
-		if f.threads[i].ThreadID == id {
+		if f.threads[i].ID == id {
 			f.threads[i].Archived = true
 		}
 	}
@@ -166,7 +154,7 @@ func (f *fakeOwned) Remove(_ context.Context, id string) error {
 	if _, ok := f.owners[id]; !ok {
 		return fmt.Errorf("%w: no thread %s", plugin.ErrNotFound, id)
 	}
-	f.threads = slices.DeleteFunc(f.threads, func(t pluginsdk.PluginThread) bool { return t.ThreadID == id })
+	f.threads = slices.DeleteFunc(f.threads, func(t pluginsdk.PluginThread) bool { return t.ID == id })
 	delete(f.owners, id)
 	f.removed = append(f.removed, id)
 	return nil
@@ -177,7 +165,7 @@ func (f *fakeOwned) add(owner string, t pluginsdk.PluginThread) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.threads = append(f.threads, t)
-	f.owners[t.ThreadID] = owner
+	f.owners[t.ID] = owner
 }
 
 func (f *fakeOwned) Owner(id string) (string, bool) {
@@ -192,7 +180,7 @@ func (f *fakeOwned) Owned(owner string) []pluginsdk.PluginThread {
 	defer f.mu.Unlock()
 	var out []pluginsdk.PluginThread
 	for _, t := range f.threads {
-		if f.owners[t.ThreadID] == owner {
+		if f.owners[t.ID] == owner {
 			out = append(out, t)
 		}
 	}
@@ -204,7 +192,7 @@ func (f *fakeOwned) LiveOwners() []string {
 	defer f.mu.Unlock()
 	var out []string
 	for _, t := range f.threads {
-		if o := f.owners[t.ThreadID]; o != "" && !t.Archived && !slices.Contains(out, o) {
+		if o := f.owners[t.ID]; o != "" && !t.Archived && !slices.Contains(out, o) {
 			out = append(out, o)
 		}
 	}
@@ -229,7 +217,7 @@ func (t fakeTerms) Create(_ context.Context, name string, s plugin.TerminalSpec)
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	id := "t-p" + strconv.Itoa(len(f.termSpecs)+1)
-	pt := pluginsdk.PluginTerminal{TerminalID: id, Title: s.Title, Argv: s.Argv, Cwd: s.Cwd, State: "running"}
+	pt := pluginsdk.PluginTerminal{ID: id, Title: s.Title, Argv: s.Argv, Cwd: s.Cwd, State: "running"}
 	f.terms = append(f.terms, pt)
 	f.termOwner[id], f.termSpecs[id] = name, s
 	return pt, nil
@@ -239,7 +227,7 @@ func (t fakeTerms) Close(_ context.Context, id string) error {
 	f := t.f
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.terms = slices.DeleteFunc(f.terms, func(x pluginsdk.PluginTerminal) bool { return x.TerminalID == id })
+	f.terms = slices.DeleteFunc(f.terms, func(x pluginsdk.PluginTerminal) bool { return x.ID == id })
 	delete(f.termOwner, id)
 	return nil
 }
@@ -270,7 +258,7 @@ func (t fakeTerms) Owned(name string) []pluginsdk.PluginTerminal {
 	defer t.f.mu.Unlock()
 	var out []pluginsdk.PluginTerminal
 	for _, x := range t.f.terms {
-		if t.f.termOwner[x.TerminalID] == name {
+		if t.f.termOwner[x.ID] == name {
 			out = append(out, x)
 		}
 	}
@@ -290,7 +278,7 @@ func TestPluginThreadsAndTerminals(t *testing.T) {
 	if err := os.MkdirAll(skills, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	e.install(e.opts.Dir, "owned", "owned", ownedManifest("owned", pluginsdk.Permissions{Threads: true, Terminals: true, SessionEnv: true}))
+	e.install(e.opts.Dir, "owned", "owned", ownedManifest("owned"))
 	m := e.start()
 	if _, err := m.Enable(context.Background(), "owned", true); err != nil {
 		t.Fatal(err)
@@ -305,10 +293,6 @@ func TestPluginThreadsAndTerminals(t *testing.T) {
 		}
 		return r.Message
 	}
-	if got := run("caps", nil); got != "threads,terminals,act.context" {
-		t.Errorf("capabilities = %q", got)
-	}
-
 	// Create: the data dir by default, env and add-dirs checked, then the owner's.
 	got := run("create", pluginsdk.ThreadCreateParams{Title: "Assistant", Env: map[string]string{"CF_HELLO_THREAD": "1"}, AddDirs: []string{"~/skills"}})
 	if got != `"s-p1"` {
@@ -367,7 +351,7 @@ func TestPluginThreadsAndTerminals(t *testing.T) {
 		t.Errorf("empty send = %s", got)
 	}
 	var list []pluginsdk.PluginThread
-	if err := json.Unmarshal([]byte(run("threads", nil)), &list); err != nil || len(list) != 1 || list[0].ThreadID != "s-p1" {
+	if err := json.Unmarshal([]byte(run("threads", nil)), &list); err != nil || len(list) != 1 || list[0].ID != "s-p1" {
 		t.Errorf("threads = %+v, %v", list, err)
 	}
 	if got := owned.sends; !slices.Equal(got, []string{"s-p1:say hello"}) {
@@ -449,7 +433,7 @@ func TestPluginThreadsAndTerminals(t *testing.T) {
 // A plugin disabled while the daemon was stopped has its threads archived at start.
 func TestStartArchivesThreadsOfDisabledPlugins(t *testing.T) {
 	owned := newFakeOwned()
-	owned.threads = append(owned.threads, pluginsdk.PluginThread{ThreadID: "s-gone"})
+	owned.threads = append(owned.threads, pluginsdk.PluginThread{ID: "s-gone"})
 	owned.owners["s-gone"] = "plugin:gone"
 	e := newEnv(t, func(o *plugin.Options) { o.Threads, o.Terminals = owned, fakeTerms{owned} })
 	e.start()

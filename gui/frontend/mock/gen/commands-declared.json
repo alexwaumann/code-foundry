@@ -1060,9 +1060,6 @@
     "plugin.reload": {
       "noKeybinding": true
     },
-    "plugin.removals": {
-      "noKeybinding": true
-    },
     "plugin.restart": {
       "args": {
         "name": {
@@ -2008,6 +2005,19 @@
         }
       }
     },
+    "terminal.open": {
+      "noKeybinding": true,
+      "args": {
+        "id": {
+          "context": "terminal",
+          "required": true,
+          "id": "terminal"
+        },
+        "pane": {
+          "id": "pane"
+        }
+      }
+    },
     "terminal.quick": {
       "args": {
         "id": {
@@ -2313,32 +2323,6 @@
     },
     "thread.finished.next": {
       "keybindingsYield": true
-    },
-    "thread.flag.clear": {
-      "noKeybinding": true,
-      "computed": [
-        "when"
-      ],
-      "args": {
-        "id": {
-          "context": "thread",
-          "required": true,
-          "id": "thread"
-        }
-      }
-    },
-    "thread.flags": {
-      "noKeybinding": true,
-      "computed": [
-        "when"
-      ],
-      "args": {
-        "id": {
-          "context": "thread",
-          "required": true,
-          "id": "thread"
-        }
-      }
     },
     "thread.focus": {
       "noKeybinding": true,
@@ -3146,19 +3130,6 @@
         }
       }
     },
-    "ui.focus.terminal": {
-      "noKeybinding": true,
-      "args": {
-        "id": {
-          "context": "terminal",
-          "required": true,
-          "id": "terminal"
-        },
-        "pane": {
-          "id": "pane"
-        }
-      }
-    },
     "ui.notify": {
       "noKeybinding": true,
       "args": {
@@ -3315,107 +3286,6 @@
       "args": {
         "url": {
           "required": true
-        }
-      }
-    },
-    "view.panel.diff": {
-      "noKeybinding": true,
-      "computed": [
-        "when"
-      ],
-      "args": {
-        "pane": {
-          "id": "pane"
-        },
-        "thread": {
-          "context": "thread",
-          "id": "thread"
-        }
-      }
-    },
-    "view.panel.file": {
-      "noKeybinding": true,
-      "computed": [
-        "when"
-      ],
-      "args": {
-        "pane": {
-          "id": "pane"
-        },
-        "path": {
-          "required": true
-        },
-        "thread": {
-          "context": "thread",
-          "id": "thread"
-        }
-      }
-    },
-    "view.panel.gallery": {
-      "noKeybinding": true,
-      "computed": [
-        "when"
-      ],
-      "args": {
-        "images": {
-          "required": true
-        },
-        "pane": {
-          "id": "pane"
-        },
-        "thread": {
-          "context": "thread",
-          "id": "thread"
-        },
-        "title": {
-          "required": true
-        }
-      }
-    },
-    "view.panel.mcp": {
-      "computed": [
-        "when"
-      ],
-      "args": {
-        "pane": {
-          "id": "pane"
-        },
-        "thread": {
-          "context": "thread",
-          "id": "thread"
-        }
-      }
-    },
-    "view.panel.page": {
-      "noKeybinding": true,
-      "computed": [
-        "when"
-      ],
-      "args": {
-        "pane": {
-          "id": "pane"
-        },
-        "path": {
-          "required": true
-        },
-        "thread": {
-          "context": "thread",
-          "id": "thread"
-        }
-      }
-    },
-    "view.panel.pr": {
-      "noKeybinding": true,
-      "args": {
-        "number": {
-          "required": true
-        },
-        "pane": {
-          "id": "pane"
-        },
-        "thread": {
-          "context": "thread",
-          "id": "thread"
         }
       }
     },

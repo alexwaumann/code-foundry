@@ -16,7 +16,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
 )
 
-// view.panel.page: view.panel.file's ShowView for an .html or .htm file, marked as the
+// view.open.page: view.open.file's ShowView for an .html or .htm file, marked as the
 // thread's page (page=1, the title when given), with the page's warnings but the card's
 // height one; nothing is sent when the check fails.
 func TestPanelPage(t *testing.T) {
@@ -78,7 +78,7 @@ func TestPanelPage(t *testing.T) {
 				ctx = inThread
 			}
 			reg, emit := panelRegistryWith(t, &commandtest.Thread{Current: richThread()}, panelDeps{windows: windows, files: tt.files})
-			res, err := reg.Invoke(context.Background(), ctx, "view.panel.page", tt.args)
+			res, err := reg.Invoke(context.Background(), ctx, "view.open.page", tt.args)
 			if checkItemErr(t, err, tt.code, tt.argErr) {
 				openedNothing(t, reg, emit)
 				return
@@ -116,21 +116,21 @@ func TestPanelPagePagesRootOutsideHome(t *testing.T) {
 	files := &commandtest.Files{Files: []string{own, loose}, OutsideHome: []string{own, loose}}
 	reg, emit := panelRegistryWith(t, &commandtest.Thread{Current: richThread()}, panelDeps{windows: 1, files: files, pagesRoot: pages})
 	ctx := command.Context{ActiveThreadID: "s-aaaaaaaaaaa1"}
-	res, err := reg.Invoke(context.Background(), ctx, "view.panel.page", map[string]string{"path": own})
+	res, err := reg.Invoke(context.Background(), ctx, "view.open.page", map[string]string{"path": own})
 	if err != nil {
 		t.Fatalf("a page in the pages root: %v", err)
 	}
 	openedTab(t, reg, emit, res, "s-aaaaaaaaaaa1", map[string]string{"path": own, "project": "r1", "base": "/wt", "page": "1"})
-	_, err = reg.Invoke(context.Background(), ctx, "view.panel.page", map[string]string{"path": loose})
+	_, err = reg.Invoke(context.Background(), ctx, "view.open.page", map[string]string{"path": loose})
 	if checkItemErr(t, err, 0, "path"); !strings.Contains(fmt.Sprint(err), "$CODE_FOUNDRY_PAGES") {
 		t.Errorf("outside home: %v; want it to name the pages directory", err)
 	}
 }
 
-// view.panel.page needs a thread: the CLI outside one cannot run it.
+// view.open.page needs a thread: the CLI outside one cannot run it.
 func TestPanelPageNeedsAThread(t *testing.T) {
 	reg, emit := panelRegistryWith(t, &commandtest.Thread{Current: richThread()}, panelDeps{windows: 1, files: &commandtest.Files{Files: []string{"/wt/p.html"}}})
-	_, err := reg.Invoke(context.Background(), command.Context{}, "view.panel.page", map[string]string{"path": "/wt/p.html"})
+	_, err := reg.Invoke(context.Background(), command.Context{}, "view.open.page", map[string]string{"path": "/wt/p.html"})
 	if !errors.Is(err, command.ErrUnavailable) {
 		t.Errorf("err = %v, want ErrUnavailable", err)
 	}

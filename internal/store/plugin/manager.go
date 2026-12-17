@@ -81,23 +81,14 @@ type Options struct {
 	Home string
 	// HostVersion is sent in initialize.
 	HostVersion string
-	// APIEnv ("KEY=VALUE": the loopback endpoint and token) is added to the environment of
-	// a plugin whose manifest declares permissions.api.
-	APIEnv []string
 	// Environ is the daemon's environment the plugin's minimal one is taken from
 	// (default os.Environ()).
 	Environ []string
 	Now     func() time.Time
-	// Flags keeps the plugins' flags on threads (thread/setFlag; flags.go); nil refuses
-	// thread/setFlag. The daemon passes the thread store.
-	Flags ThreadFlags
 	// Threads and Terminals keep the plugins' own threads and terminals (threads.go,
 	// terminals.go); nil refuses thread/* and terminal/*. The daemon adapts its stores.
 	Threads   OwnedThreads
 	Terminals OwnedTerminals
-	// Events is the daemon's event stream for events/subscribe (events.go); nil refuses
-	// it. SetEvents sets it later (the API's handler needs the store first).
-	Events EventFeed
 	// EnvWait bounds how long a spawn waits for a starting plugin's session environment
 	// (environment.go; default DefaultEnvWait).
 	EnvWait time.Duration
@@ -257,7 +248,8 @@ type entry struct {
 	dir      string // link resolved
 	dev      bool
 	manifest pluginsdk.Manifest
-	loadErr  string // "" when the manifest is valid
+	loadErr  string     // "" when the manifest is valid and this Code Foundry runs the plugin
+	needs    UpdateNeed // what loadErr says has to be updated; "" when it says something else
 	warnings []string
 	regErr   string
 	row      row
@@ -353,7 +345,7 @@ func (m *Manager) publicLocked(e *entry) Plugin {
 	p := Plugin{
 		Name: e.name, Dir: e.dir, Dev: e.dev, Manifest: e.manifest, Enabled: e.row.Enabled,
 		ConsentedAt: e.row.ConsentedAt,
-		State:       e.state, PID: e.pid, StartedAt: e.startedAt, NextRestartAt: e.nextRestartAt,
+		State:       e.state, NeedsUpdate: e.needs, PID: e.pid, StartedAt: e.startedAt, NextRestartAt: e.nextRestartAt,
 		Restarts: e.restarts, LastError: e.lastError, Protocol: e.protocol, Capabilities: slices.Clone(e.caps),
 		LogPath: e.logs.file.Path(),
 	}
@@ -370,7 +362,9 @@ func (m *Manager) publicLocked(e *entry) Plugin {
 	if e.regErr != "" {
 		p.Issues = append(p.Issues, e.regErr)
 	}
-	p.Issues = append(p.Issues, m.predicateIssues(e.manifest)...)
+	if e.needs == "" {
+		p.Issues = append(p.Issues, m.predicateIssues(e.manifest)...)
+	}
 	p.Issues = append(p.Issues, m.surf.issuesOf(e.name)...)
 	if e.loadErr != "" {
 		p.LastError = e.loadErr
@@ -434,8 +428,8 @@ func (m *Manager) discover() (map[string]found, error) {
 		if f.dir, err = filepath.EvalSymlinks(link); err != nil {
 			f.dir, f.err = link, err
 		} else {
-			f.manifest, f.warnings, f.err = readManifest(f.dir)
-			if f.err == nil && f.manifest.Name != name {
+			f.manifest, f.warnings, f.err = m.readManifest(f.dir)
+			if (f.err == nil || updateNeed(f.err) != "") && f.manifest.Name != name {
 				f.err = fmt.Errorf("the directory is %q but plugin.json names %q", name, f.manifest.Name)
 			}
 		}
@@ -447,35 +441,31 @@ func (m *Manager) discover() (map[string]found, error) {
 // maxManifestBytes bounds plugin.json (a real one is a few KB).
 const maxManifestBytes = 1 << 20
 
-// readManifest reads and validates dir/plugin.json: a regular file of at most
+// manifestData is dir/plugin.json: a regular file of at most
 // maxManifestBytes (a FIFO would block discovery, and the store with it; /dev/zero or a
 // huge file would fill memory).
-func readManifest(dir string) (pluginsdk.Manifest, []string, error) {
+func manifestData(dir string) ([]byte, error) {
 	p := filepath.Join(dir, pluginsdk.ManifestFile)
 	fi, err := os.Stat(p)
 	switch {
 	case err != nil:
-		return pluginsdk.Manifest{}, nil, fmt.Errorf("read %s: %w", pluginsdk.ManifestFile, err)
+		return nil, fmt.Errorf("read %s: %w", pluginsdk.ManifestFile, err)
 	case !fi.Mode().IsRegular():
-		return pluginsdk.Manifest{}, nil, fmt.Errorf("%s is not a regular file", pluginsdk.ManifestFile)
+		return nil, fmt.Errorf("%s is not a regular file", pluginsdk.ManifestFile)
 	}
 	f, err := os.Open(p)
 	if err != nil {
-		return pluginsdk.Manifest{}, nil, fmt.Errorf("read %s: %w", pluginsdk.ManifestFile, err)
+		return nil, fmt.Errorf("read %s: %w", pluginsdk.ManifestFile, err)
 	}
 	defer func() { _ = f.Close() }()
 	data, err := io.ReadAll(io.LimitReader(f, maxManifestBytes+1))
 	switch {
 	case err != nil:
-		return pluginsdk.Manifest{}, nil, fmt.Errorf("read %s: %w", pluginsdk.ManifestFile, err)
+		return nil, fmt.Errorf("read %s: %w", pluginsdk.ManifestFile, err)
 	case len(data) > maxManifestBytes:
-		return pluginsdk.Manifest{}, nil, fmt.Errorf("%s is over %d bytes", pluginsdk.ManifestFile, maxManifestBytes)
+		return nil, fmt.Errorf("%s is over %d bytes", pluginsdk.ManifestFile, maxManifestBytes)
 	}
-	mf, warnings, err := pluginsdk.LoadManifest(data)
-	if old := oldPlugin(mf); old != nil {
-		return mf, nil, old
-	}
-	return mf, warnings, err
+	return data, nil
 }
 
 // Reload implements Store.
@@ -532,8 +522,9 @@ func (m *Manager) reloadLocked(ctx context.Context) error {
 }
 
 // apply brings the entry for name in line with what is on disk and in the database:
-// it records the manifest, turns the plugin off when its manifest broke, registers its commands, and starts, restarts (when the package
-// changed, or always with restart) or leaves its actor. opMu held.
+// it records the manifest, stops the plugin when it cannot run as it is now, registers its
+// commands, and starts, restarts (when the package changed, or always with restart) or leaves
+// its actor. opMu held.
 func (m *Manager) apply(ctx context.Context, name string, f found, r row, restart bool) {
 	defer m.syncDevWatch(name)
 	r.Name = name
@@ -547,11 +538,15 @@ func (m *Manager) apply(ctx context.Context, name string, f found, r row, restar
 	changed := e.bundle != f.bundle || e.dir != f.dir || !reflect.DeepEqual(e.manifest, f.manifest) || (e.loadErr == "") != (f.err == nil)
 	e.bundle = f.bundle
 	e.link, e.dir, e.dev, e.manifest, e.warnings, e.row = f.link, f.dir, f.dev, f.manifest, f.warnings, r
-	e.loadErr = ""
-	if old := (*OldPluginError)(nil); errors.As(f.err, &old) {
-		e.loadErr = old.Error()
-	} else if f.err != nil {
+	e.loadErr, e.needs = "", updateNeed(f.err)
+	switch {
+	case f.err == nil:
+	case e.needs == "":
 		e.loadErr = "manifest: " + f.err.Error()
+	case e.dev:
+		e.loadErr = forAuthor(f.err)
+	default:
+		e.loadErr = f.err.Error()
 	}
 	running := e.actor != nil
 	m.publishLocked(e)
@@ -561,7 +556,6 @@ func (m *Manager) apply(ctx context.Context, name string, f found, r row, restar
 	case f.err != nil:
 		m.unregister(name)
 		m.stopActor(e, StateFailed)
-		m.update(name, nil, func(e *entry) { e.state = StateFailed })
 	case !r.Enabled:
 		m.unregister(name)
 		m.stopActor(e, StateDisabled)
@@ -573,7 +567,7 @@ func (m *Manager) apply(ctx context.Context, name string, f found, r row, restar
 			running = false
 		}
 		if !running {
-			if !f.manifest.Permissions.SessionEnv {
+			if !f.manifest.SessionEnv {
 				// Only a declared session environment outlives the run that pushed it.
 				if err := m.dropEnvironment(ctx, name); err != nil {
 					m.log.Warn("plugin: cannot drop an old session environment", "plugin", name, "err", err)
@@ -605,9 +599,13 @@ func (m *Manager) startActor(e *entry) {
 	go a.run()
 }
 
-// stopActor stops e's actor, if any, waits for it, and leaves e in final. opMu held.
+// stopActor stops e's actor, if any, waits for it, and leaves e in final, or in
+// StateIncompatible when this Code Foundry does not run the plugin. opMu held.
 func (m *Manager) stopActor(e *entry, final State) {
 	m.mu.Lock()
+	if e.needs != "" {
+		final = StateIncompatible
+	}
 	a := e.actor
 	if a == nil {
 		e.state = final
@@ -658,8 +656,11 @@ func (m *Manager) enableLocked(ctx context.Context, name string, consent bool, s
 		return EnableResult{}, fmt.Errorf("%w: no plugin %q in %s", ErrNotFound, name, m.opts.Dir)
 	}
 	m.mu.Lock()
-	loadErr, mf, r := e.loadErr, e.manifest, e.row
+	loadErr, needs, mf, r := e.loadErr, e.needs, e.manifest, e.row
 	m.mu.Unlock()
+	if needs != "" {
+		return EnableResult{}, causedError{msg: loadErr, cause: ErrFailedPrecondition}
+	}
 	if loadErr != "" {
 		return EnableResult{}, fmt.Errorf("%w: plugin %s cannot run: %s", ErrFailedPrecondition, name, loadErr)
 	}
@@ -668,8 +669,8 @@ func (m *Manager) enableLocked(ctx context.Context, name string, consent bool, s
 		// Consent binds to the package's source (origin.go).
 		r.Origin = m.currentOrigin(name)
 	}
-	needs := r.ConsentedAt.IsZero()
-	if needs {
+	asks := r.ConsentedAt.IsZero()
+	if asks {
 		text := ConsentText(mf, r.Origin)
 		if !consent {
 			return EnableResult{Plugin: m.public(name), NeedsConsent: true, Consent: text}, nil
@@ -686,7 +687,7 @@ func (m *Manager) enableLocked(ctx context.Context, name string, consent bool, s
 	e.row = r
 	f := found{link: e.link, dir: e.dir, dev: e.dev, manifest: e.manifest, warnings: e.warnings, bundle: e.bundle}
 	m.mu.Unlock()
-	if needs {
+	if asks {
 		e.logs.add("host", "", "enabled with your consent, from "+originWords(r.Origin))
 	}
 	m.apply(ctx, name, f, r, false)
@@ -756,7 +757,11 @@ func (m *Manager) Restart(ctx context.Context, name string) (Plugin, error) {
 	}
 	e.logs.add("host", "", "restart requested")
 	m.apply(ctx, name, f, r, true)
-	return m.public(name), nil
+	p := m.public(name)
+	if p.State == StateIncompatible {
+		return Plugin{}, causedError{msg: p.LastError, cause: ErrFailedPrecondition}
+	}
+	return p, nil
 }
 
 // Dev implements Store. force lets the link take the name from a package of another
@@ -790,9 +795,9 @@ func (m *Manager) dev(ctx context.Context, dir string, consent, dryRun, force bo
 	if err := m.refuseInsidePlugins(real); err != nil {
 		return EnableResult{}, err
 	}
-	mf, warnings, err := readManifest(real)
+	mf, warnings, err := m.readManifest(real)
 	if err != nil {
-		return EnableResult{}, fmt.Errorf("%w: %s: %v", ErrInvalidArgument, real, err)
+		return EnableResult{}, fmt.Errorf("%w: %s: %s", ErrInvalidArgument, real, forAuthor(err))
 	}
 	name := mf.Name
 	link := filepath.Join(m.opts.Dir, name)

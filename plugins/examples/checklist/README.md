@@ -1,6 +1,6 @@
 # Checklist
 
-A standalone tab with no host permissions or build step. Link it from this folder.
+A standalone tab with no backend or build step. Link it from this folder.
 
 ```sh
 code-foundry plugin dev "$PWD" --watch --follow=false

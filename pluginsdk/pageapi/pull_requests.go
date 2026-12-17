@@ -128,7 +128,7 @@ type PRImageArgs struct {
 // PRChecksArgs are pr.checks's: a pull request, or without one that of the tab's thread.
 type PRChecksArgs struct {
 	// Pages were first told to spell it as the command of the same name does.
-	Repo   string `json:"repo,omitempty" doc:"owner/name" was:"repo-slug"`
+	Repo   string `json:"repo,omitempty" doc:"owner/name"`
 	Number *int32 `json:"number,omitempty" min:"1"`
 	Thread Thread `json:"thread,omitempty"`
 }
