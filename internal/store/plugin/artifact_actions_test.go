@@ -46,8 +46,9 @@ func TestArtifactActions(t *testing.T) {
 	}{
 		{"thread.pin", `{"id":"s-abc","pinned":false}`, map[string]string{"id": "s-abc", "pinned": "false"}},
 		{"thread.rename", `{"id":"s-abc","name":"New name"}`, map[string]string{"id": "s-abc", "name": "New name"}},
-		// The command toggles without archived.
-		{"thread.archive", `{"id":"s-abc"}`, map[string]string{"id": "s-abc", "archived": "true"}},
+		// Without archived the command archives; false unarchives.
+		{"thread.archive", `{"id":"s-abc"}`, map[string]string{"id": "s-abc"}},
+		{"thread.archive", `{"id":"s-abc","archived":false}`, map[string]string{"id": "s-abc", "archived": "false"}},
 		{"composer.stage", `{"text":" a\n","thread":"s-abc"}`, map[string]string{"text": " a\n", "thread": "s-abc"}},
 		{"pr.refresh", target + "}", pr(nil)},
 		{"pr.review", target + `,"headSha":"` + sha + `","verdict":"approve"}`, pr(map[string]string{"head-sha": sha, "verdict": "approve"})},
@@ -92,8 +93,8 @@ func TestArtifactActions(t *testing.T) {
 	for _, tc := range []struct{ name, raw string }{
 		{"pr.viewer", "{}"}, {"pr.thread.ask", "{}"}, {"thread.get", `{"id":"s-abc"}`}, {"terminal.new", "{}"}, {"thread.remove", `{"id":"s-abc"}`},
 		{"plugin.enable", `{"name":"demo"}`}, {"surface.open", `{"surface":"main"}`}, {"companion.open", `{"task":"a"}`}, {"pr.merge ", target + "}"},
-		{"thread.pin", `{"id":"s-abc"}`}, {"thread.pin", `{"pinned":true}`}, {"thread.pin", `{"id":"suffix","pinned":true}`}, {"thread.pin", `{"id":"s-a,s-b","pinned":true}`},
-		{"thread.archive", `{"id":"s-abc","archived":false}`}, {"thread.archive", `{"ids":"s-a,s-b"}`},
+		{"thread.pin", `{"pinned":true}`}, {"thread.pin", `{"id":"suffix","pinned":true}`}, {"thread.pin", `{"id":"s-a,s-b","pinned":true}`},
+		{"thread.archive", `{"ids":"s-a,s-b"}`},
 		// What an older page sends whose commit is no longer where it looks: JSON has no undefined.
 		{"pr.merge", target + `,"method":"merge"}`}, {"pr.auto-merge", target + `,"method":"merge"}`},
 		{"pr.review", target + `,"verdict":"approve"}`}, {"pr.review", target + `,"verdict":"comment","body":"Nice"}`},

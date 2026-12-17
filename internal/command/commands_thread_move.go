@@ -8,6 +8,7 @@ import (
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/internal/publicrecord"
 )
 
 // threadMove is thread.move: take a thread without a project into a project or a
@@ -19,6 +20,7 @@ import (
 func threadMove(r *Registry, b ThreadBackend, idArg ArgSpec) Command {
 	return Command{
 		Name:        "thread.move",
+		JSON:        threadRecord,
 		NoPalette:   true,
 		Title:       "Move Thread to Project…",
 		Description: "Move a thread without a project into a project or workspace, placed as thread new places one; it is renamed from its conversation.",
@@ -51,7 +53,7 @@ func threadMove(r *Registry, b ThreadBackend, idArg ArgSpec) Command {
 			if err != nil {
 				return Result{}, err
 			}
-			return Result{Message: movedMessage(res.Msg, r.projectNamer(ctx)), JSON: res.Msg.GetThread(), Warnings: res.Msg.GetHints()}, nil
+			return Result{Message: movedMessage(res.Msg, r.projectNamer(ctx)), JSON: publicrecord.Thread(res.Msg.GetThread()), Warnings: res.Msg.GetHints()}, nil
 		},
 	}
 }

@@ -213,23 +213,25 @@ func TestGitHubNotificationOpensThePRTab(t *testing.T) {
 			var tabs []string
 			for range 2 {
 				res := f.run(t, caller.ctx, "notification.act", map[string]string{"id": id})
-				v := res.JSON.(command.NotificationActView)
-				tabs = append(tabs, v.Result.(command.PanelResult).Tab)
+				v := res.JSON.(command.NotificationActed)
+				for _, tb := range f.tabsOf("pullrequest") {
+					tabs = append(tabs, tb.ID)
+				}
 				if v.Notification.Status != "shown" {
 					t.Errorf("status %s, want the card to stay", v.Notification.Status)
 				}
 				f.run(t, fromCLI, "tab.focus", map[string]string{"tab": "t-a"})
 			}
 			prs := f.tabsOf("pullrequest")
-			if len(prs) != 1 || prs[0].Thread != "" || tabs[0] != prs[0].ID || tabs[1] != prs[0].ID {
-				t.Fatalf("tabs %+v, results %v: want one tab of no thread", prs, tabs)
+			if len(prs) != 1 || prs[0].Thread != "" || len(tabs) != 2 || tabs[0] != prs[0].ID || tabs[1] != prs[0].ID {
+				t.Fatalf("tabs %+v, after each %v: want one tab of no thread", prs, tabs)
 			}
 		})
 	}
 	t.Run("focused", func(t *testing.T) {
 		f := newPRFixture(t, readablePR())
-		res := f.run(t, appNoThread, "notification.act", map[string]string{"id": post(t, f)})
-		tab := res.JSON.(command.NotificationActView).Result.(command.PanelResult).Tab
+		f.run(t, appNoThread, "notification.act", map[string]string{"id": post(t, f)})
+		tab := f.tabsOf("pullrequest")[0].ID
 		if got := f.focus(); got != "sp-main/p-main/"+tab {
 			t.Errorf("focus = %s, want the pull request's tab", got)
 		}

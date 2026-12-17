@@ -3,6 +3,7 @@ package command
 import (
 	"context"
 	"fmt"
+	"reflect"
 
 	"connectrpc.com/connect"
 
@@ -13,12 +14,11 @@ import (
 // threadInfoSetting is settings.KeyThreadInfo (internal/store/settings imports this package).
 const threadInfoSetting = "layout.thread_info"
 
-// ThreadInfoResult is thread.info's JSON.
+// ThreadInfoResult is thread.info's --json.
 type ThreadInfoResult struct {
-	// Rev is the layout commit's (the window waits for it).
-	Rev      uint64 `json:"rev"`
-	ThreadID string `json:"thread_id"`
-	Open     bool   `json:"open"`
+	Rev      uint64 `json:"rev" doc:"The layout's revision after the change."`
+	ThreadID string `json:"threadId"`
+	Open     bool   `json:"open" doc:"The card is shown now."`
 }
 
 // threadInfoCommand is thread.info: shows or hides one thread's info card, kept with the thread
@@ -28,6 +28,7 @@ type ThreadInfoResult struct {
 func (l layout) threadInfoCommand() Command {
 	return Command{
 		Name: "thread.info", Title: "Show or Hide Thread Info", Category: layoutCategory,
+		JSON: reflect.TypeFor[ThreadInfoResult](),
 		Description: "Show or hide a thread's info card (its checkout, branch and pull requests, git state, shells, related threads, " +
 			"MCP servers, context and usage) beside its conversation. The choice is kept with the thread across panes, spaces and " +
 			"restarts; a thread never toggled follows the setting layout.thread_info. Default: toggle. In the app, cmd+shift+i " +

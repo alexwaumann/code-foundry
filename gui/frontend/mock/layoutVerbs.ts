@@ -10,7 +10,7 @@ import { CallOrigin, type UiContext } from "../src/gen/codefoundry/v1/command_pb
 import { verb, type CommandEntry } from "./command";
 import { CommandError } from "./errors";
 import { callerIsUser, callerUnnamed, fromWindow, givenArg } from "./invoke";
-import { afterCount, eachThread } from "./areas/lifecycleWords";
+import { afterCount, eachThread, oneThread } from "./areas/lifecycleWords";
 import { GO_RESULT, goStruct, layoutRpcError, panes, type MockLayout, type Node, type Op, type Space, type State } from "./layout";
 
 interface Out {
@@ -233,7 +233,7 @@ function verbs(world: LayoutVerbsWorld): Entry[] {
         const open = a.open === "true" ? true : a.close === "true" ? false : !now;
         const out = run(ctx, { op: "set_info", thread: id, open }, true, () => `thread ${id}'s info card is ${open ? "shown" : "hidden"}`);
         const parsed = JSON.parse(out.resultJson) as { rev: number };
-        return { ...said(ctx, out), resultJson: JSON.stringify({ rev: parsed.rev, thread_id: id, open }) };
+        return { ...said(ctx, out), resultJson: JSON.stringify({ rev: parsed.rev, threadId: id, open }) };
       },
     },
     {
@@ -261,7 +261,10 @@ function verbs(world: LayoutVerbsWorld): Entry[] {
         if (!thread) refuse("name a thread");
         world.lookupThread(thread);
         const sp = resolveSpace(L.state(), a.space ?? "");
-        return said(c, run(c, { op: "move_thread", thread, space: sp.id }, !fromUser(c), () => `thread ${thread} is in space ${sp.id} ${JSON.stringify(sp.name)}`));
+        const moved = run(c, { op: "move_thread", thread, space: sp.id }, !fromUser(c), () => `thread ${thread} is in space ${sp.id} ${JSON.stringify(sp.name)}`);
+        // SpaceMoveResult: one thread, which it moved, and the layout's rev.
+        const { rev, changed } = JSON.parse(moved.resultJson) as { rev: number; changed: boolean };
+        return { ...said(c, moved), resultJson: JSON.stringify({ ...oneThread(thread), rev, changed }) };
       },
     },
     {

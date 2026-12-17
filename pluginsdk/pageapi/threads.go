@@ -18,7 +18,7 @@ var (
 	// ThreadPin is thread.pin.
 	ThreadPin = action[ThreadPinArgs, None]("thread.pin", LinkedThread, "Pins the thread in the sidebar, or unpins it.")
 	// ThreadArchive is thread.archive.
-	ThreadArchive = action[OnThread, None]("thread.archive", LinkedThread, "Archives the thread.")
+	ThreadArchive = action[ThreadArchiveArgs, *ThreadBatch]("thread.archive", LinkedThread, "Archives the thread, or unarchives it. Archiving a thread that works ends its turn, but for one that archives itself, which is archived when its turn ends and is among deferred.")
 
 	// ThreadOpen is thread.open.
 	ThreadOpen = navigation[ThreadIDArgs, NavigationResult]("thread.open", AnyPage, "Opens a thread's tab, or shows the one it has.")
@@ -35,6 +35,7 @@ type ThreadGetArgs struct {
 // ThreadFilter narrows thread.list. A thread has to match all that is given.
 type ThreadFilter struct {
 	IDs           []string     `json:"ids,omitempty" doc:"Only the threads with these ids. Archived ones, the app's own agents and those a plugin keeps for itself are then among them, which the list leaves out otherwise."`
+	All           bool         `json:"all,omitempty" doc:"Every thread: the archived ones, the app's own agents and those plugins keep for themselves too. The other arguments still choose among them."`
 	Archived      bool         `json:"archived,omitempty" doc:"Also the archived ones."`
 	OnlyArchived  bool         `json:"onlyArchived,omitempty" doc:"Only the archived ones."`
 	Snoozed       *bool        `json:"snoozed,omitempty" doc:"true: only those that are snoozed or saved for later. false: only the others."`
@@ -78,8 +79,27 @@ type ThreadRenameArgs struct {
 
 // ThreadPinArgs are thread.pin's.
 type ThreadPinArgs struct {
-	Pinned bool `json:"pinned"`
+	Pinned *bool `json:"pinned,omitempty" doc:"false: unpin it. true if left out."`
 	OnThread
+}
+
+// ThreadArchiveArgs are thread.archive's.
+type ThreadArchiveArgs struct {
+	Archived *bool `json:"archived,omitempty" doc:"false: unarchive it. true if left out."`
+	OnThread
+}
+
+// ThreadBatch is what an action on threads did to each of them.
+type ThreadBatch struct {
+	Done     []string        `json:"done" doc:"The threads it was done to."`
+	Failed   []ThreadFailure `json:"failed" doc:"Those it could not be done to, with why."`
+	Deferred []string        `json:"deferred" doc:"Those of done that a thread asked of itself in a turn: they are archived when the turn ends."`
+}
+
+// ThreadFailure is a thread that an action could not be done to.
+type ThreadFailure struct {
+	ID    string `json:"id"`
+	Error string `json:"error"`
 }
 
 // ComposerStageArgs are composer.stage's.

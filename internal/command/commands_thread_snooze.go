@@ -2,6 +2,7 @@ package command
 
 import (
 	"context"
+	"reflect"
 	"strings"
 	"time"
 
@@ -10,6 +11,7 @@ import (
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	layoutstore "github.com/alexwaumann/code-foundry/internal/store/layout"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // threadSnooze is thread.snooze: snooze a thread until a time (unarchived and listed apart
@@ -25,6 +27,7 @@ import (
 func threadSnooze(b ThreadBackend, idArg ArgSpec, l layoutstore.Store) Command {
 	return Command{
 		Name:  "thread.snooze",
+		JSON:  reflect.TypeFor[pageapi.ThreadBatch](),
 		Title: "Snooze or Unsnooze Thread",
 		Description: "Snooze a thread until a time: it is listed apart and its tabs close, while Claude, its terminals and its pin " +
 			"are left as they are; then it returns needing attention (\"snooze ended\"). " +
@@ -78,15 +81,15 @@ func threadSnooze(b ThreadBackend, idArg ArgSpec, l layoutstore.Store) Command {
 			}
 			s := res.Msg.GetThread()
 			if ev := s.GetSnoozeEvent(); ev != nil {
-				return Result{Message: "snoozed thread " + threadLabel(s) + " until " + ev.GetWaitingFor(), JSON: s}, nil
+				return Result{Message: "snoozed thread " + threadLabel(s) + " until " + ev.GetWaitingFor(), JSON: oneThread(s.GetId())}, nil
 			}
 			if s.GetSavedAt() != nil {
-				return Result{Message: "saved thread " + threadLabel(s) + " for later", JSON: s}, nil
+				return Result{Message: "saved thread " + threadLabel(s) + " for later", JSON: oneThread(s.GetId())}, nil
 			}
 			if su := s.GetSnoozedUntil(); su != nil {
-				return Result{Message: "snoozed thread " + threadLabel(s) + " until " + formatSnoozeTime(su.AsTime(), now, time.Local), JSON: s}, nil
+				return Result{Message: "snoozed thread " + threadLabel(s) + " until " + formatSnoozeTime(su.AsTime(), now, time.Local), JSON: oneThread(s.GetId())}, nil
 			}
-			return Result{Message: "unsnoozed thread " + threadLabel(s), JSON: s}, nil
+			return Result{Message: "unsnoozed thread " + threadLabel(s), JSON: oneThread(s.GetId())}, nil
 		},
 	}
 }

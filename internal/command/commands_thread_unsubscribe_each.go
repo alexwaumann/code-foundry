@@ -2,14 +2,14 @@ package command
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"strings"
 
 	"connectrpc.com/connect"
-	"google.golang.org/protobuf/encoding/protojson"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/internal/publicrecord"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // Several subscriptions at once (docs/notes/thread-unsubscribe-several-ids.md):
@@ -18,12 +18,11 @@ import (
 // the full ids, suffixes resolved and repeats dropped by Invoke. One id keeps the single
 // call and its answer.
 
-// UnsubscribeResult is thread.unsubscribe's --json answer given several ids: the
-// subscriptions removed (each as the single-id answer's removed entries) and the ids
+// UnsubscribeResult is thread.unsubscribe's --json: the subscriptions removed and the ids
 // whose removal failed, with why.
 type UnsubscribeResult struct {
-	Removed []json.RawMessage     `json:"removed"`
-	Failed  []SubscriptionFailure `json:"failed"`
+	Removed []pageapi.ThreadSubscription `json:"removed"`
+	Failed  []SubscriptionFailure        `json:"failed" doc:"Only when several ids were given: those that could not be removed."`
 }
 
 // SubscriptionFailure is one id thread.unsubscribe could not remove.
@@ -59,7 +58,7 @@ func unsubscribeEach(ctx context.Context, b SubscriptionBackend, ids []string) (
 		}
 		return Result{}, connect.NewError(connect.CodeNotFound, fmt.Errorf("no %s %s; removed none", noun, strings.Join(missing, ", ")))
 	}
-	out := UnsubscribeResult{Removed: []json.RawMessage{}, Failed: []SubscriptionFailure{}}
+	out := UnsubscribeResult{Removed: []pageapi.ThreadSubscription{}, Failed: []SubscriptionFailure{}}
 	var lines []string
 	for _, id := range ids {
 		res, err := b.Unsubscribe(ctx, connect.NewRequest(&v1.UnsubscribeThreadRequest{SubscriptionId: id}))
@@ -69,12 +68,8 @@ func unsubscribeEach(ctx context.Context, b SubscriptionBackend, ids []string) (
 		}
 		for _, s := range res.Msg.GetRemoved() {
 			lines = append(lines, "removed "+subscriptionLine(s))
-			js, err := protojson.Marshal(s)
-			if err != nil {
-				return Result{}, fmt.Errorf("encode subscription %s: %w", s.GetId(), err)
-			}
-			out.Removed = append(out.Removed, js)
 		}
+		out.Removed = append(out.Removed, publicrecord.Subscriptions(res.Msg.GetRemoved())...)
 	}
 	if len(out.Failed) == 0 {
 		return Result{Message: strings.Join(lines, "\n"), JSON: out}, nil

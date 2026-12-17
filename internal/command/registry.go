@@ -29,7 +29,9 @@ type Registry struct {
 	refResolvers map[IDKind]RefResolver
 	// projectNames names project ids in messages (project_names.go).
 	projectNames ProjectNameLister
-	log          *slog.Logger
+	// data reads what pages read (same_read.go).
+	data DataBackend
+	log  *slog.Logger
 }
 
 // SetLogger is where Invoke says that a question was skipped (Yes), and by whom. Call it

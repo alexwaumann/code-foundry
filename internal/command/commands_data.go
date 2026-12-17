@@ -52,8 +52,12 @@ func dataArgs() []ArgSpec {
 }
 
 // RegisterData registers data.*: what pages and plugins read of the app's data, for agents and
-// scripts. b nil makes data.read fail.
+// scripts. b nil makes data.read fail. It is also where a command with the name of a read gets
+// its --json (SetData).
 func RegisterData(r *Registry, b DataBackend) error {
+	if b != nil {
+		r.SetData(b)
+	}
 	return r.RegisterAll(
 		Command{
 			Name: "data.list", Title: "List Data", Category: "Data", ReadOnly: true, NoPalette: true, NoKeybinding: true,

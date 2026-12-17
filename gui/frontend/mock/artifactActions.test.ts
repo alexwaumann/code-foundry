@@ -216,7 +216,6 @@ it("holds an action to its declared limits and to what its provider checks", asy
     ["pr.checkbox", { ...at, index: 0, text: "", checked: true }, { repo: "org/repo", number: "7", index: "0", text: "", checked: "true" }],
     ["pr.auto-merge", { ...at, off: true }, { repo: "org/repo", number: "7", off: "true" }],
     ["pr.auto-merge", { ...at, method: "squash", headSha }, { repo: "org/repo", number: "7", method: "squash", "head-sha": headSha }],
-    ["thread.archive", { id: "s-1" }, { id: "s-1", archived: "true" }],
   ] as const) {
     const action = run(command, args);
     // None of these has a result, whatever its command returns.
@@ -224,6 +223,11 @@ it("holds an action to its declared limits and to what its provider checks", asy
     expect(invoke).toHaveBeenLastCalledWith(command, expect.anything(), given, false, true, expect.anything());
     await action.return?.();
   }
+  // thread.archive gives the threads it was done to, in the declared shape.
+  const archive = run("thread.archive", { id: "s-1" });
+  expect((await archive.next()).value).toEqual({ result: { message: "private", dataJson: JSON.stringify({ done: [], failed: [], deferred: [] }) } });
+  expect(invoke).toHaveBeenLastCalledWith("thread.archive", expect.anything(), { id: "s-1", archived: "true" }, false, true, expect.anything());
+  await archive.return?.();
 });
 
 it("opens a file for the user, and tells the page nothing of one that it may not read", async () => {

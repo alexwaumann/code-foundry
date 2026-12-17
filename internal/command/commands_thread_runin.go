@@ -6,6 +6,7 @@ import (
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/internal/publicrecord"
 )
 
 // threadRunIn is thread.run-in: move a thread to another of its checkouts ("Run in…").
@@ -15,6 +16,7 @@ import (
 func threadRunIn(b ThreadBackend, idArg ArgSpec) Command {
 	return Command{
 		Name:        "thread.run-in",
+		JSON:        threadRecord,
 		Title:       "Run Thread In…",
 		Description: "Move a thread to another of its checkouts (thread checkouts) once it is idle at its prompt (at once when Claude is not running).",
 		Category:    "Thread",
@@ -39,7 +41,7 @@ func threadRunIn(b ThreadBackend, idArg ArgSpec) Command {
 			if p := s.GetPendingWorktreePath(); p != "" {
 				msg = "thread " + threadLabel(s) + " moves to " + p + " once it is idle"
 			}
-			return Result{Message: msg, JSON: s}, nil
+			return Result{Message: msg, JSON: publicrecord.Thread(s)}, nil
 		},
 	}
 }

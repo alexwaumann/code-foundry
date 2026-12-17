@@ -6,6 +6,7 @@ import (
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/internal/publicrecord"
 )
 
 // WorkspaceRefBackend backs thread.workspace.
@@ -20,6 +21,7 @@ type WorkspaceRefBackend interface {
 func threadWorkspaceCmd(b ThreadBackend, idArg ArgSpec) Command {
 	return Command{
 		Name:        "thread.workspace",
+		JSON:        threadRecord,
 		NoIndex:     true,
 		NoPalette:   true,
 		Title:       "Set Thread Workspace",
@@ -40,7 +42,7 @@ func threadWorkspaceCmd(b ThreadBackend, idArg ArgSpec) Command {
 			if s.GetWorkspaceId() != "" {
 				msg = "thread " + threadLabel(s) + " now references workspace " + s.GetWorkspaceId()
 			}
-			return Result{Message: msg + "; it applies from the thread's next start", JSON: s}, nil
+			return Result{Message: msg + "; it applies from the thread's next start", JSON: publicrecord.Thread(s)}, nil
 		},
 	}
 }

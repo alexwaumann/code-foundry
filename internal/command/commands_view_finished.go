@@ -1,6 +1,9 @@
 package command
 
-import "context"
+import (
+	"context"
+	"reflect"
+)
 
 // ViewFinishedNext is the ShowView name that opens the unread thread whose status changed
 // last, in any space: an unseen finished turn or a call that does not block (a woken snooze,
@@ -17,6 +20,7 @@ const ViewFinishedNext = "finished.next"
 func (d ViewDeps) finishedNextCommand() Command {
 	return Command{
 		Name:        "thread.finished.next",
+		JSON:        reflect.TypeFor[EmitResult](),
 		Title:       "Next Finished Thread",
 		Description: "Open the thread that finished most recently and you have not seen, in any space: its space is shown and its tab focused.",
 		Category:    "View",

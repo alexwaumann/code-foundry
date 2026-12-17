@@ -56,8 +56,8 @@ func TestThreadListDescendants(t *testing.T) {
 				"total: 5 threads, $1.57"},
 		// It composes: the other filters go to the daemon with it; the caller's row says so.
 		{name: "with other filters and the caller", caller: "s-0rch00000000",
-			args:       map[string]string{"descendants-of": "s-0rch00000000", "all": "true", "label": "x", "limit": "0"},
-			wantFilter: &v1.ThreadFilter{DescendantsOf: "s-0rch00000000", All: true, IncludeRemoved: true, Labels: []string{"x"}},
+			args:       map[string]string{"descendants-of": "s-0rch00000000", "all": "true", "label": "x", "limit": "500"},
+			wantFilter: &v1.ThreadFilter{DescendantsOf: "s-0rch00000000", All: true, IncludeRemoved: true, Labels: []string{"x"}, Limit: 500},
 			want: "s-0rch00000000  idle  Orchestrator (you)  no project  2m  $0.05\n" +
 				"s-1eada0000000  idle  ↳ Lead A            no project  2m  $0.01\n" +
 				"s-a10000000000  busy    ↳ Worker 1        no project  2m  $0.0040\n" +
@@ -118,7 +118,7 @@ func TestThreadReportsDescendants(t *testing.T) {
 	if res.Message != want {
 		t.Errorf("output =\n%s\nwant\n%s", res.Message, want)
 	}
-	reports := res.JSON.([]command.ThreadReport)
+	reports := res.JSON.([]command.ReportedThread)
 	var depths []int32
 	for _, r := range reports {
 		if r.Depth == nil {
@@ -133,7 +133,7 @@ func TestThreadReportsDescendants(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(js, `"id":"s-0rch00000000","name":"Orchestrator","status":"idle","reportStatus":"none","createdBy":"","labels":[],"costUsd":0.05,"depth":0}`) {
+	if !strings.Contains(js, `"id":"s-0rch00000000","name":"Orchestrator","status":"idle","labels":[],"costUsd":0.05,"depth":0}`) {
 		t.Errorf("the root's JSON lacks depth 0:\n%s", js)
 	}
 }

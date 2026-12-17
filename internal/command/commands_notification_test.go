@@ -84,10 +84,10 @@ func TestNotificationCommands(t *testing.T) {
 		{name: "list empty", cmd: "notification.list", wantMsg: "no notifications"},
 		{name: "post", cmd: "notification.post", args: map[string]string{"title": "Build failed", "key": "ci", "level": "error", "time-sensitive": "true"},
 			wantMsg: "posted notification n-", check: func(t *testing.T, res command.Result) {
-				v := res.JSON.(command.NotificationPostView)
+				v := res.JSON.(command.NotificationPosted)
 				id = v.Notification.ID
 				if v.Outcome != "posted" || v.Notification.Source != "command" || v.Notification.Level != "error" || !v.Notification.TimeSensitive ||
-					v.Notification.Status != "shown" || v.Notification.ArrivedAt != "2026-11-16T09:00:00.000Z" {
+					v.Notification.Status != "shown" || !v.Notification.ArrivedAt.Equal(time.Date(2026, 11, 16, 9, 0, 0, 0, time.UTC)) {
 					t.Errorf("post view %+v", v)
 				}
 			}},
@@ -95,10 +95,10 @@ func TestNotificationCommands(t *testing.T) {
 			wantMsg: "unchanged: notification n-"},
 		{name: "post changed", cmd: "notification.post", args: map[string]string{"title": "Build failed", "key": "ci", "level": "error", "body": "3 tests"},
 			wantMsg: "updated notification n-"},
+		// Its --json is the read notification.list's, which internal/pageop tests.
 		{name: "list", cmd: "notification.list", wantMsg: "shown", check: func(t *testing.T, res command.Result) {
-			v := res.JSON.(command.NotificationListView)
-			if len(v.Notifications) != 1 || v.Notifications[0].Body != "3 tests" || v.TimeSensitive != 0 {
-				t.Errorf("list view %+v", v)
+			if !strings.Contains(res.Message, "Build failed") || res.JSON != nil {
+				t.Errorf("list %q, %+v", res.Message, res.JSON)
 			}
 		}},
 		{name: "snooze needs until", cmd: "notification.snooze", args: map[string]string{"id": "n-x"},
@@ -111,7 +111,7 @@ func TestNotificationCommands(t *testing.T) {
 		{name: "dismiss again", cmd: "notification.dismiss", args: map[string]string{"id": "<id>"}, wantMsg: "was dismissed already"},
 		{name: "post the dismissed content", cmd: "notification.post", args: map[string]string{"title": "Build failed", "key": "ci", "level": "error", "body": "3 tests"},
 			wantMsg: "unchanged: notification n-", check: func(t *testing.T, res command.Result) {
-				if v := res.JSON.(command.NotificationPostView); v.Notification.Status != "dismissed" {
+				if v := res.JSON.(command.NotificationPosted); v.Notification.Status != "dismissed" {
 					t.Errorf("status %s, want dismissed", v.Notification.Status)
 				}
 			}},
@@ -121,8 +121,8 @@ func TestNotificationCommands(t *testing.T) {
 		{name: "snooze", cmd: "notification.snooze", args: map[string]string{"id": "<id>", "until": "10m"}, wantMsg: "snoozed notification n-"},
 		{name: "list snoozed", cmd: "notification.list", wantMsg: "snoozed until"},
 		{name: "back after the snooze", cmd: "notification.list", advance: 10 * time.Minute, tick: true, check: func(t *testing.T, res command.Result) {
-			if v := res.JSON.(command.NotificationListView); v.Notifications[0].Status != "shown" {
-				t.Errorf("after the snooze: %s", v.Notifications[0].Status)
+			if st := s.List(false)[0].Status(); st != "shown" {
+				t.Errorf("after the snooze: %s", st)
 			}
 		}},
 		{name: "show-at", cmd: "notification.post", args: map[string]string{"title": "Standup", "key": "standup", "show-at": "5m"},
@@ -133,7 +133,7 @@ func TestNotificationCommands(t *testing.T) {
 			wantErr: func(err error) bool { return connect.CodeOf(err) == connect.CodeNotFound }},
 		{name: "a thread by suffix", cmd: "notification.post", args: map[string]string{"title": "Thread note", "thread": "s-7754a478e649"},
 			wantMsg: "posted notification n-", check: func(t *testing.T, res command.Result) {
-				if v := res.JSON.(command.NotificationPostView); v.Notification.ThreadID != "s-7754a478e649" {
+				if v := res.JSON.(command.NotificationPosted); v.Notification.ThreadID != "s-7754a478e649" {
 					t.Errorf("thread %q", v.Notification.ThreadID)
 				}
 			}},
@@ -246,7 +246,7 @@ func TestNotificationAct(t *testing.T) {
 			case err != nil:
 				t.Fatal(err)
 			default:
-				if v := out.JSON.(command.NotificationActView); v.Notification.Status != tt.wantState || v.Action.Label != tt.action.Label {
+				if v := out.JSON.(command.NotificationActed); string(v.Notification.Status) != tt.wantState || v.Action.Label != tt.action.Label {
 					t.Errorf("act view %+v", v)
 				}
 			}
@@ -321,24 +321,19 @@ func TestNotificationSeen(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		ids = append(ids, res.JSON.(command.NotificationPostView).Notification.ID)
+		ids = append(ids, res.JSON.(command.NotificationPosted).Notification.ID)
 	}
 	unseen := func() int {
-		res, err := inv("notification.list", nil)
-		if err != nil {
-			t.Fatal(err)
-		}
-		v := res.JSON.(command.NotificationListView)
 		k := 0
-		for _, n := range v.Notifications {
+		for _, n := range s.List(false) {
 			if !n.Seen {
 				k++
 			}
 		}
-		if k != v.Unseen {
-			t.Errorf("list: %d unseen notifications, unseen count %d", k, v.Unseen)
+		if snap := s.Snapshot(); k != snap.Unseen {
+			t.Errorf("list: %d unseen notifications, unseen count %d", k, snap.Unseen)
 		}
-		return v.Unseen
+		return k
 	}
 	for _, tt := range []struct {
 		name       string
@@ -367,7 +362,7 @@ func TestNotificationSeen(t *testing.T) {
 			if res.Message != tt.wantMsg {
 				t.Errorf("%s: message %q, want %q", tt.name, res.Message, tt.wantMsg)
 			}
-			if v := res.JSON.(command.NotificationSeenView); v.Seen != tt.wantSeen {
+			if v := res.JSON.(command.NotificationsSeen); v.Seen != tt.wantSeen {
 				t.Errorf("%s: seen %d, want %d", tt.name, v.Seen, tt.wantSeen)
 			}
 		}

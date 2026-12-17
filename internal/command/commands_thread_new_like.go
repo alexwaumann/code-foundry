@@ -6,6 +6,7 @@ import (
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/internal/publicrecord"
 )
 
 // threadNewLike is thread.new-like, "New thread on this branch"
@@ -18,6 +19,7 @@ import (
 func threadNewLike(r *Registry, b ThreadBackend, e Emitter, o threadLifecycleOptions) Command {
 	return Command{
 		Name:         "thread.new-like",
+		JSON:         threadRecord,
 		NoIndex:      true,
 		Title:        "New thread on this branch",
 		Description:  "Start a new thread with this thread's projects, branch, primary, workspace and mode (thread new --like).",
@@ -62,7 +64,7 @@ func threadNewLike(r *Registry, b ThreadBackend, e Emitter, o threadLifecycleOpt
 			if w := o.sentFrom(ctx, c, a.String("compose"), s.GetId()); w != "" {
 				warnings = append(warnings, "thread "+s.GetId()+" was made, but "+w)
 			}
-			return Result{Message: createdMessage(req, res.Msg, r.projectNamer(ctx)), JSON: s, Warnings: warnings}, nil
+			return Result{Message: createdMessage(req, res.Msg, r.projectNamer(ctx)), JSON: publicrecord.Thread(s), Warnings: warnings}, nil
 		},
 	}
 }

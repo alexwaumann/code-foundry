@@ -8,6 +8,7 @@ import (
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/internal/publicrecord"
 	"github.com/alexwaumann/code-foundry/internal/store/action"
 	"github.com/alexwaumann/code-foundry/internal/store/gh"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
@@ -32,14 +33,7 @@ func (threadSubscriptions) Normalize(a *pageapi.ThreadSubscriptionsArgs) error {
 
 func (p threadSubscriptions) Read(ctx context.Context, a pageapi.ThreadSubscriptionsArgs) (out pageapi.ThreadSubscriptionList, err error) {
 	res, err := answer(p.Thread.ListSubscriptions(ctx, connect.NewRequest(&v1.ListThreadSubscriptionsRequest{SubscriberThreadId: a.ID})))
-	for _, s := range res.GetSubscriptions() {
-		out.Subscriptions = append(out.Subscriptions, pageapi.ThreadSubscription{
-			ID: s.GetId(), SubscriberID: s.GetSubscriberThreadId(), SubscriberName: s.GetSubscriberName(),
-			Target: named[pageapi.ThreadSubscriptionTarget](s.GetTarget()), TargetID: s.GetTargetId(), TargetName: s.GetTargetName(), TargetStatus: s.GetTargetStatus(),
-			Condition: named[pageapi.ThreadSubscriptionCondition](s.GetCondition()), Repeat: s.GetRepeat(), Note: s.GetNote(), Args: nameValues(s.GetArgs()),
-			CreatedAt: timeOf(s.GetCreatedAt()), FiredCount: int(s.GetFiredCount()), LastFiredAt: timeOf(s.GetLastFiredAt()),
-		})
-	}
+	out.Subscriptions = publicrecord.Subscriptions(res.GetSubscriptions())
 	return out, err
 }
 

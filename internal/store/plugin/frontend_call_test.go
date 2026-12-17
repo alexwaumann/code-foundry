@@ -55,7 +55,7 @@ func TestFrontendCalls(t *testing.T) {
 	call(detail, true, "thread.pin", `{"pinned":false}`, denied)
 	call(detail, false, "plugin.enable", "{}", denied)
 	call(detail, false, "thread.list", "{}", denied)
-	for _, raw := range []string{`{"id":"s-2","pinned":true}`, `{"pinned":1}`, `{"pinned":null}`, "{}", "null", "[]", "{", strings.Repeat(" ", 8192) + `{"pinned":true}`} {
+	for _, raw := range []string{`{"id":"s-2","pinned":true}`, `{"pinned":1}`, "null", "[]", "{", strings.Repeat(" ", 8192) + `{"pinned":true}`} {
 		call(detail, false, "thread.pin", raw, plugin.ErrInvalidArgument)
 	}
 	stale := detail

@@ -5,7 +5,6 @@
  */
 import { create, type DescMessage, type MessageInitShape } from "@bufbuild/protobuf";
 import { EventSource } from "../src/gen/codefoundry/v1/events_pb";
-import { ListNotificationsResponseSchema } from "../src/gen/codefoundry/v1/notification_pb";
 import { BrowsePluginsResponseSchema, ListPluginsResponseSchema, PluginEnvironmentResponseSchema, PluginInstallPhase, PluginLogsResponseSchema } from "../src/gen/codefoundry/v1/plugin_pb";
 import { GetSettingsSchemaResponseSchema, ListBackdropsResponseSchema, SettingsSnapshotSchema } from "../src/gen/codefoundry/v1/settings_pb";
 import { ListInstalledSkillsResponseSchema, ListSkillRegistriesResponseSchema, SearchSkillsRequestSchema, SearchSkillsResponseSchema, SkillKindSchema, SkillTierSchema } from "../src/gen/codefoundry/v1/skill_pb";
@@ -146,24 +145,9 @@ function themeCheck(world: World, args: Args) {
 
 // ---- Notifications ------------------------------------------------------------------
 
-/** A button, whose kinds each have fields of their own, with them side by side. */
-function button({ label, resolves, command, send, start, open }: Json): Json {
-  const of = (kind: string, fields: unknown) => ({ label, resolves, kind, ...(fields as Json) });
-  if (command) {
-    const args = Object.entries((command as Json).args as Record<string, string>).sort().map(([name, value]) => ({ name, value }));
-    return of("command", { command: (command as Json).command, args });
-  }
-  if (send) return of("send", { args: [], ...(send as Json) });
-  if (start) return of("start", { args: [], ...(start as Json) });
-  return open ? of("open", { args: [], ...(open as Json) }) : of("other", { args: [] });
-}
-
 function notifications(world: World, closed: number) {
   if (closed > 500) throw pageReadRefused("closed is at most 500");
-  const res = message(ListNotificationsResponseSchema, world.notifications.listResponse(closed > 0));
-  const rows = (v: unknown) => list(v).map((n) => ({ ...n, actions: list(n.actions).map(button) }));
-  const snapshot = res.snapshot as Json;
-  return { ...snapshot, notifications: rows(snapshot.notifications), closed: rows(res.closed).slice(0, closed) };
+  return world.notifications.readList(closed);
 }
 
 function notificationGet(world: World, args: Args) {

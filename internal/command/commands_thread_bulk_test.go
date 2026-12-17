@@ -13,6 +13,7 @@ import (
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // newBulkRegistry is the thread commands with their id lister over threads.
@@ -47,14 +48,14 @@ func TestThreadRemoveIDs(t *testing.T) {
 		wantMsg   string
 		wantExit  int
 		wantIDs   []string // the Remove requests, in order
-		wantJSON  *command.ThreadsResult
+		wantJSON  *pageapi.ThreadBatch
 		wantAsked bool
 	}{
 		{name: "one id as before", args: map[string]string{"id": "s-aaaa11112222"},
 			wantMsg: "removed thread s-aaaa11112222", wantIDs: []string{"s-aaaa11112222"}},
 		{name: "ids resolve suffixes, drop blanks and repeats", args: map[string]string{"ids": "11112222, ,s-bbbb33334444,33334444"},
 			wantMsg: "removed 2 threads: s-aaaa11112222, s-bbbb33334444", wantIDs: []string{"s-aaaa11112222", "s-bbbb33334444"},
-			wantJSON: &command.ThreadsResult{Done: []string{"s-aaaa11112222", "s-bbbb33334444"}, Failed: []command.ThreadFailure{}}},
+			wantJSON: &pageapi.ThreadBatch{Done: []string{"s-aaaa11112222", "s-bbbb33334444"}, Failed: []pageapi.ThreadFailure{}, Deferred: []string{}}},
 		// In a thread id defaults to the caller's own thread; ids replaces it.
 		{name: "ids ignore the context thread", ctx: command.Context{ActiveThreadID: "s-cccc55556666"}, args: map[string]string{"ids": "11112222"},
 			wantMsg: "removed 1 thread: s-aaaa11112222", wantIDs: []string{"s-aaaa11112222"}},
@@ -62,8 +63,8 @@ func TestThreadRemoveIDs(t *testing.T) {
 			fail:     map[string]error{"s-bbbb33334444": notFound},
 			wantMsg:  "removed 2 threads: s-aaaa11112222, s-cccc55556666\nfailed on 1 thread:\n  s-bbbb33334444: not_found: thread s-bbbb33334444 not found",
 			wantExit: 1, wantIDs: []string{"s-aaaa11112222", "s-bbbb33334444", "s-cccc55556666"},
-			wantJSON: &command.ThreadsResult{Done: []string{"s-aaaa11112222", "s-cccc55556666"},
-				Failed: []command.ThreadFailure{{ID: "s-bbbb33334444", Error: "not_found: thread s-bbbb33334444 not found"}}}},
+			wantJSON: &pageapi.ThreadBatch{Done: []string{"s-aaaa11112222", "s-cccc55556666"},
+				Failed: []pageapi.ThreadFailure{{ID: "s-bbbb33334444", Error: "not_found: thread s-bbbb33334444 not found"}}, Deferred: []string{}}},
 		{name: "every one failing", args: map[string]string{"ids": "s-aaaa11112222"}, fail: map[string]error{"s-aaaa11112222": errors.New("boom")},
 			wantMsg: "failed on 1 thread:\n  s-aaaa11112222: boom", wantExit: 1, wantIDs: []string{"s-aaaa11112222"}},
 		// One entry that does not resolve acts on none.

@@ -5,12 +5,12 @@
  */
 import { timestampDate, type Timestamp } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
-import { ThreadAgentStatus, ThreadAgentsChangeSchema } from "../../../src/gen/codefoundry/v1/thread_pb";
+import { ThreadAgentStatus } from "../../../src/gen/codefoundry/v1/thread_pb";
 import type { AgentRunInit } from "../../agents";
 import { verb, type CommandEntry } from "../../command";
 import type { World } from "../../world";
 import { goTable } from "./format";
-import { result } from "./rpc";
+import { readFor } from "../../readRegistry";
 import { trimSpace } from "../../goStrings";
 
 const hasThread = (ctx: { activeThreadId?: string } | undefined) => Boolean(ctx?.activeThreadId);
@@ -108,13 +108,13 @@ export function agentCommands(world: World): CommandEntry[] {
   return [
     verb("thread.agents", {
       when: hasThread,
-      run: (_ctx, a) => {
+      run: async (_ctx, a) => {
         const id = a.id ?? "";
         world.logs.calls.push(`agents ${id}`);
         world.thread(id);
         const snap = world.logs.snapshotValue(id);
         const shells = world.logs.shellsOf(id);
-        return result(formatAgents(snap.agents, shells), ThreadAgentsChangeSchema, { threadId: snap.threadId, seq: snap.seq, agents: snap.agents });
+        return { message: formatAgents(snap.agents, shells), resultJson: JSON.stringify(await readFor(world, "thread.agents", { id })) };
       },
     }),
     verb("thread.agent.open", {

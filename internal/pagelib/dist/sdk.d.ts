@@ -1972,13 +1972,15 @@ declare module "@cf/internal/pagelib/operations" {
       ];
       /** Opens a terminal's tab, or shows the one it has. A thread's quick terminal opens under its thread. */
       "terminal.open": [TerminalTarget, NavigationResult];
-      /** Archives the thread. */
+      /** Archives the thread, or unarchives it. Archiving a thread that works ends its turn, but for one that archives itself, which is archived when its turn ends and is among deferred. */
       "thread.archive": [
           {
+              /** false: unarchive it. true if left out. */
+              archived?: boolean;
               /** The thread. A plugin's page has one from its tab and leaves this out; any other page names it. */
               id?: string;
           },
-          null
+          ThreadBatch | null
       ];
       /** Opens a thread's tab, or shows the one it has. */
       "thread.open": [
@@ -1991,7 +1993,8 @@ declare module "@cf/internal/pagelib/operations" {
       /** Pins the thread in the sidebar, or unpins it. */
       "thread.pin": [
           {
-              pinned: boolean;
+              /** false: unpin it. true if left out. */
+              pinned?: boolean;
               /** The thread. A plugin's page has one from its tab and leaves this out; any other page names it. */
               id?: string;
           },
@@ -4890,6 +4893,20 @@ declare module "@cf/internal/pagelib/operations" {
       cacheRead: number;
       cacheWrite: number;
   }
+  /** ThreadBatch is what an action on threads did to each of them. */
+  export interface ThreadBatch {
+      /** The threads it was done to. */
+      done: string[];
+      /** Those it could not be done to, with why. */
+      failed: ThreadFailure[];
+      /** Those of done that a thread asked of itself in a turn: they are archived when the turn ends. */
+      deferred: string[];
+  }
+  /** ThreadFailure is a thread that an action could not be done to. */
+  export interface ThreadFailure {
+      id: string;
+      error: string;
+  }
   /**
    * AttachmentPart is thread.attachment's result: a part of the file, always in contents. Decode
    * each part by itself and put the bytes together. An attachment never changes, so it has no etag.
@@ -5468,6 +5485,8 @@ declare module "@cf/internal/pagelib/operations" {
   export interface ThreadFilter {
       /** Only the threads with these ids. Archived ones, the app's own agents and those a plugin keeps for itself are then among them, which the list leaves out otherwise. */
       ids?: string[];
+      /** Every thread: the archived ones, the app's own agents and those plugins keep for themselves too. The other arguments still choose among them. */
+      all?: boolean;
       /** Also the archived ones. */
       archived?: boolean;
       /** Only the archived ones. */

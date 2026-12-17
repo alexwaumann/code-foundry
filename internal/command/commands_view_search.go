@@ -1,6 +1,9 @@
 package command
 
-import "context"
+import (
+	"context"
+	"reflect"
+)
 
 // ViewSearch is the ShowView name of search.open: the cross-thread Find dialog
 // (docs/notes/search-4-find-dialog.md), an action on per-window GUI state like
@@ -16,6 +19,7 @@ const ViewSearch = "search.open"
 func (d ViewDeps) searchOpenCommand() Command {
 	return Command{
 		Name:        "search.open",
+		JSON:        reflect.TypeFor[EmitResult](),
 		Title:       "Search Threads",
 		Description: "Find threads by name and messages across every thread (archived ones too), with a preview; Enter opens the message in its thread with the find bar on the match.",
 		Category:    "View",

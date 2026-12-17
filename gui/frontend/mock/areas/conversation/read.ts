@@ -7,16 +7,19 @@
  */
 import { create } from "@bufbuild/protobuf";
 import { timestampDate, type Timestamp } from "@bufbuild/protobuf/wkt";
-import { ListPromptsRequestSchema, ListPromptsResponseSchema, PromptScope } from "../../../src/gen/codefoundry/v1/thread_prompts_pb";
-import { ListThreadItemsRequestSchema, ThreadItemRole, ThreadItemsPageSchema, ThreadItemsSnapshotSchema } from "../../../src/gen/codefoundry/v1/thread_pb";
-import { SearchInclude, SearchSpeaker, SearchThreadsRequestSchema, SearchThreadsResponseSchema } from "../../../src/gen/codefoundry/v1/thread_search_pb";
+import { ListPromptsRequestSchema, PromptScope } from "../../../src/gen/codefoundry/v1/thread_prompts_pb";
+import { ListThreadItemsRequestSchema, ThreadItemRole } from "../../../src/gen/codefoundry/v1/thread_pb";
+import { SearchInclude, SearchSpeaker, SearchThreadsRequestSchema } from "../../../src/gen/codefoundry/v1/thread_search_pb";
 import { verb, type CommandEntry } from "../../command";
 import { CommandError } from "../../errors";
 import { listPrompts } from "../../prompts";
 import { listItems, searchThreads } from "../../search";
 import type { World } from "../../world";
 import { formatThreadItems, goTable, plural, type ItemInit } from "./format";
-import { orRemoved, plainResult, result } from "./rpc";
+import { orRemoved, plainResult } from "./rpc";
+import { givenArg } from "../../invoke";
+import { readFor } from "../../readRegistry";
+import { transcriptItem } from "../../publicRecords";
 import { fields, trimSpace } from "../../goStrings";
 
 const hasThread = (ctx: { activeThreadId?: string } | undefined) => Boolean(ctx?.activeThreadId);
@@ -68,7 +71,7 @@ export function readCommands(world: World): CommandEntry[] {
           world.thread(id);
           const snap = world.logs.snapshotValue(id);
           // ListItems' snapshot carries no subscriptions (only WatchThread's does).
-          return result(formatThreadItems(id, snap.items, a.full === "true"), ThreadItemsSnapshotSchema, { ...snap, subscriptions: [] });
+          return plainResult(formatThreadItems(id, snap.items, a.full === "true"), snap.items.map((it) => transcriptItem(it, a.full === "true")));
         }),
     }),
     verb("thread.read", {
@@ -78,31 +81,27 @@ export function readCommands(world: World): CommandEntry[] {
           const last = intArg(a, "last", 20);
           if (last < 0) throw new CommandError("invalid", `last must be 0 (all) or more, not ${String(last)}`);
           const id = a.id ?? "";
-          const since = a.since ?? "";
+          const since = a.after ?? "";
           world.thread(id);
           const res = listItems(world, create(ListThreadItemsRequestSchema, { threadId: id, query: { last, since, role: ROLES[a.role ?? ""] ?? ThreadItemRole.UNSPECIFIED } }));
           const page = (res as { page?: { items: ItemInit[]; nextSince: string; more: boolean } }).page ?? { items: [], nextSince: since, more: false };
           let msg = formatThreadItems(id, page.items, a.full === "true");
           if (page.items.length === 0 && since !== "") msg = `(nothing after ${since} yet)`;
-          else if (page.more) msg += `\n(more: --since ${page.nextSince} reads on)`;
-          return result(msg, ThreadItemsPageSchema, page);
+          else if (page.more) msg += `\n(more: --after ${page.nextSince} reads on)`;
+          // ThreadReadPage: next is left out when there is none.
+          return plainResult(msg, { items: page.items.map((it) => transcriptItem(it, a.full === "true")), more: page.more, ...(page.nextSince ? { next: page.nextSince } : {}) });
         }),
     }),
     verb("thread.prompts", {
-      run: (_ctx, a) => {
+      run: async (ctx, a) => {
         const limit = intArg(a, "limit", 50);
-        if (limit < 1 || limit > 500) throw new CommandError("invalid", `limit must be 1 to 500, not ${String(limit)}`);
-        const id = trimSpace(a.thread ?? "");
-        const projects = splitList(a.project);
-        let scope = a.scope ?? "";
-        if (scope === "" && projects.length > 0) scope = "project";
-        else if (scope === "" && id !== "") scope = "thread";
-        else if (scope === "") scope = "all";
-        else if (projects.length > 0 && scope !== "project") throw new CommandError("invalid", `project is for project scope, not ${scope}`);
-        const req = create(ListPromptsRequestSchema, { scope: SCOPES[scope], query: a.query ?? "", limit });
-        if (scope === "thread" && id === "") throw new CommandError("invalid", "thread scope needs a thread: --thread, or run it inside one");
-        if (scope === "project" && projects.length > 0) req.projectIds = projects;
-        else if (scope !== "all") req.threadId = id;
+        if (limit < 1 || limit > 200) throw new CommandError("invalid", `limit must be 1 to 200, not ${String(limit)}`);
+        let id = trimSpace(a.id ?? "");
+        const projects = splitList(a.projects);
+        if (projects.length > 0 && givenArg(ctx, "id")) throw new CommandError("invalid", "give id or projects, not both");
+        if (projects.length > 0) id = "";
+        const scope = id ? "thread" : projects.length > 0 ? "project" : "all";
+        const req = create(ListPromptsRequestSchema, { scope: SCOPES[scope], threadId: id, projectIds: projects, query: a.query ?? "", limit });
         const res = listPrompts(world, req);
         const prompts = res.prompts ?? [];
         const now = Date.now();
@@ -110,40 +109,40 @@ export function readCommands(world: World): CommandEntry[] {
           prompts.length === 0
             ? "no prompts"
             : goTable(prompts.map((p) => [age(p.sentAt, now), p.threadId ?? "", p.threadName || "(unnamed)", truncateRunes(oneLineText(p.text ?? ""), 100)]));
-        return result(msg, ListPromptsResponseSchema, res);
+        return plainResult(msg, await readFor(world, "thread.prompts", { query: a.query ?? "", limit, ...(id ? { id } : {}), ...(projects.length > 0 ? { projects } : {}) }));
       },
     }),
     verb("thread.search", {
-      run: (_ctx, a) => {
+      run: async (_ctx, a) => {
         const limit = intArg(a, "limit", 50);
         const per = intArg(a, "per-thread", 5);
         if (limit < 1 || limit > 500) throw new CommandError("invalid", `limit must be 1 to 500, not ${String(limit)}`);
-        if (per < 1) throw new CommandError("invalid", `per-thread must be 1 or more, not ${String(per)}`);
+        if (per < 1 || per > 500) throw new CommandError("invalid", `per-thread must be 1 to 500, not ${String(per)}`);
         const query = a.query ?? "";
         if (trimSpace(query.replaceAll('"', "")) === "") throw new CommandError("invalid", "query must have a word");
         const include: SearchInclude[] = [];
-        const names = a.all === "true" ? INCLUDES.map(([n]) => n) : splitList(a.include);
-        for (const n of names) {
-          const inc = INCLUDES.find(([k]) => k === n)?.[1];
-          if (inc === undefined) throw new CommandError("invalid", `include takes ${INCLUDES.map(([k]) => k).join(", ")}, not ${JSON.stringify(n)}`);
-          if (!include.includes(inc)) include.push(inc);
+        const projects = splitList(a.projects);
+        const more: Record<string, unknown> = projects.length > 0 ? { projects } : {};
+        for (const [name, inc] of INCLUDES) {
+          if (a[name] !== "true" && a.all !== "true") continue;
+          include.push(inc);
+          more[name] = true;
         }
-        const res = searchThreads(world, create(SearchThreadsRequestSchema, { query, projectIds: splitList(a.project), limit, perThread: per, include }));
-        return result(formatSearch(res), SearchThreadsResponseSchema, res);
+        const res = searchThreads(world, create(SearchThreadsRequestSchema, { query, projectIds: projects, limit, perThread: per, include }));
+        return plainResult(formatSearch(res), await readFor(world, "thread.search", { query, limit, perThread: per, ...more }));
       },
     }),
     verb("thread.commands", {
       when: hasThread,
-      run: (_ctx, a) => {
+      run: async (_ctx, a) => {
         const id = a.id ?? "";
         world.thread(id);
         const cs = world.logs.slashCommandsOf(id);
-        const list = cs.map((c) => ({ name: c.name ?? "", description: c.description ?? "", argumentHint: c.argumentHint ?? "", ...(c.aliases?.length ? { aliases: c.aliases } : {}), builtin: c.builtin ?? false }));
         const msg =
           cs.length === 0
             ? "no slash commands yet: Claude has not run in this thread"
             : `${String(cs.length)} slash commands\n${goTable([["NAME", "ARGS", "DESCRIPTION"], ...cs.map((c) => [`/${c.name ?? ""}`, c.argumentHint || "-", firstLine(c.description)])])}`;
-        return plainResult(msg, list);
+        return plainResult(msg, await readFor(world, "thread.commands", { id }));
       },
     }),
   ];
@@ -174,5 +173,5 @@ function formatSearch(res: ReturnType<typeof searchThreads>): string {
     });
     if (rows.length > 0) sb += `${goTable(rows)}\n`;
   }
-  return `${sb}\nRead around a hit: code-foundry thread read --id <thread> --since <#N-3> --last 6`;
+  return `${sb}\nRead around a hit: code-foundry thread read --id <thread> --after <#N-3> --last 6`;
 }

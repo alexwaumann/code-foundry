@@ -2747,13 +2747,18 @@
     {
       "name": "notification.list",
       "title": "Notifications: List",
-      "description": "List the bell's notifications, then the snoozed and scheduled ones; with all, also the dismissed, withdrawn and resolved ones the daemon keeps.",
+      "description": "List the bell's notifications, then the snoozed and scheduled ones; with closed or all, also the dismissed, withdrawn and resolved ones the daemon keeps.",
       "category": "Notifications",
       "args": [
         {
+          "name": "closed",
+          "type": "ARG_TYPE_INT",
+          "description": "Also this many of the dismissed, withdrawn and resolved ones, the latest first (at most 500)"
+        },
+        {
           "name": "all",
           "type": "ARG_TYPE_BOOL",
-          "description": "Also the dismissed, withdrawn and resolved ones"
+          "description": "Also every dismissed, withdrawn and resolved one the daemon keeps"
         }
       ],
       "readOnly": true,
@@ -6022,7 +6027,7 @@
     {
       "name": "thread.archive",
       "title": "Archive or Unarchive Thread",
-      "description": "Archive a thread: Claude is closed, its terminals removed, and it is unpinned and listed apart. Without archived, toggles. Pinning or sending a message unarchives it too. A thread (or its page) may archive any thread, but unarchive only one it created (or below): another archived thread cannot be unarchived, messaged, pinned or snoozed by it: read it, or ask the user. On itself mid-turn: at turn's end.",
+      "description": "Archive a thread: Claude is closed, its terminals removed, and it is unpinned and listed apart. Pinning or sending a message unarchives it. A thread (or its page) may archive any thread, but unarchive only one it created (or below): another archived thread cannot be unarchived, messaged, pinned or snoozed by it: read it, or ask the user. On itself mid-turn: at turn's end.",
       "category": "Thread",
       "args": [
         {
@@ -6042,7 +6047,8 @@
         {
           "name": "archived",
           "type": "ARG_TYPE_BOOL",
-          "description": "Archive (true) or unarchive (false); default: the opposite of now (with ids: archive)"
+          "description": "Archive (true, the default) or unarchive (false)",
+          "defaultValue": "true"
         },
         {
           "name": "descendants-of",
@@ -6392,30 +6398,21 @@
     {
       "name": "thread.prompts",
       "title": "List Sent Prompts",
-      "description": "List the prompts you sent, newest first: one line each, `<age>  <thread id>  <thread name>  <prompt>`. Only your own: wakes, messages threads sent, and attachment-only messages are left out, and so are hidden child threads outside thread scope; archived threads count. A run of the same prompt in a thread shows once.",
+      "description": "List the prompts you sent, newest first: one line each, `<age>  <thread id>  <thread name>  <prompt>`. Only your own: wakes, messages threads sent, and attachment-only messages are left out, and so are hidden child threads outside a thread's own; archived threads count. A run of the same prompt in a thread shows once. One thread's (id, yours by default), the projects' (projects), or every thread's when there is neither.",
       "category": "Thread",
       "args": [
         {
-          "name": "scope",
-          "type": "ARG_TYPE_ENUM",
-          "description": "thread (its prompts), project (the threads sharing a project with it, or with project), or all (default: project with project, else thread when there is one, else all)",
-          "enumValues": [
-            "thread",
-            "project",
-            "all"
-          ]
-        },
-        {
-          "name": "thread",
+          "name": "id",
           "type": "ARG_TYPE_STRING",
-          "description": "Thread id (or a unique suffix of 4+ characters) (default: yours); with project scope the anchor whose projects count",
+          "description": "Thread id (or a unique suffix of 4+ characters) (default: yours, unless projects is given)",
           "id": true,
           "contextBound": true
         },
         {
-          "name": "project",
+          "name": "projects",
           "type": "ARG_TYPE_STRING",
-          "description": "Comma-separated projects (id, name, or a path inside one) for project scope instead of a thread's"
+          "description": "Comma-separated projects (id, name, or a path inside one) whose threads' prompts to list, instead of one thread's",
+          "repeatable": true
         },
         {
           "name": "query",
@@ -6425,7 +6422,7 @@
         {
           "name": "limit",
           "type": "ARG_TYPE_INT",
-          "description": "At most this many prompts (at most 500)",
+          "description": "At most this many prompts (at most 200)",
           "defaultValue": "50"
         }
       ],
@@ -6481,19 +6478,41 @@
       "category": "Thread",
       "args": [
         {
+          "name": "ids",
+          "type": "ARG_TYPE_STRING",
+          "description": "Only these threads (comma-separated), archived or not",
+          "repeatable": true,
+          "id": true
+        },
+        {
+          "name": "all",
+          "type": "ARG_TYPE_BOOL",
+          "description": "Every thread, also archived, resident and plugins' ones (the text: removed ones too); the other filters still apply"
+        },
+        {
           "name": "archived",
           "type": "ARG_TYPE_BOOL",
           "description": "Include archived threads"
         },
         {
-          "name": "all",
+          "name": "only-archived",
           "type": "ARG_TYPE_BOOL",
-          "description": "Every thread, archived ones too (--json: also the usage of removed threads); the other filters still apply"
+          "description": "Only archived threads"
+        },
+        {
+          "name": "snoozed",
+          "type": "ARG_TYPE_BOOL",
+          "description": "true: only snoozed or saved threads; false: the others"
+        },
+        {
+          "name": "pinned",
+          "type": "ARG_TYPE_BOOL",
+          "description": "true: only pinned threads; false: the others"
         },
         {
           "name": "status",
           "type": "ARG_TYPE_ENUM",
-          "description": "Only threads with this status: busy, idle, attention (a prompt, a question or a finished turn), or error",
+          "description": "Only threads with this status (attention: a prompt, a question or a finished turn)",
           "enumValues": [
             "busy",
             "idle",
@@ -6504,7 +6523,7 @@
         {
           "name": "state",
           "type": "ARG_TYPE_ENUM",
-          "description": "Only threads whose Claude process is starting, connected, closing, or disconnected",
+          "description": "Only threads whose Claude process is in this state",
           "enumValues": [
             "starting",
             "connected",
@@ -6523,24 +6542,19 @@
           "description": "Only threads of this workspace: its id or name"
         },
         {
-          "name": "created-by",
-          "type": "ARG_TYPE_STRING",
-          "description": "Only threads created by this thread (id or suffix); user: by the user"
-        },
-        {
           "name": "label",
           "type": "ARG_TYPE_STRING",
           "description": "Comma-separated labels: only threads carrying all of them"
         },
         {
-          "name": "plugin",
-          "type": "ARG_TYPE_STRING",
-          "description": "Only the threads this plugin owns, or * for every plugin's (left out otherwise, except with all)"
+          "name": "sidebar",
+          "type": "ARG_TYPE_BOOL",
+          "description": "Only threads the sidebar lists"
         },
         {
-          "name": "resident",
-          "type": "ARG_TYPE_BOOL",
-          "description": "Include the resident threads, the app's own agents (left out otherwise, except with all)"
+          "name": "created-by",
+          "type": "ARG_TYPE_STRING",
+          "description": "Only threads created by this thread (id or suffix); user: by the user"
         },
         {
           "name": "descendants-of",
@@ -6549,9 +6563,19 @@
           "id": true
         },
         {
+          "name": "plugin",
+          "type": "ARG_TYPE_STRING",
+          "description": "Only the threads this plugin owns, or * for every plugin's"
+        },
+        {
+          "name": "resident",
+          "type": "ARG_TYPE_BOOL",
+          "description": "Include the resident threads, the app's own agents"
+        },
+        {
           "name": "limit",
           "type": "ARG_TYPE_INT",
-          "description": "At most this many threads, the most recently active (0: no limit)",
+          "description": "At most this many threads, the most recently active",
           "defaultValue": "50"
         }
       ],
@@ -6827,7 +6851,7 @@
           "defaultValue": "true"
         },
         {
-          "name": "request-id",
+          "name": "key",
           "type": "ARG_TYPE_STRING",
           "description": "An idempotency key (at most 128 characters): repeating thread.new with a key its creator used in the last 24 hours prints the thread made then and starts nothing"
         },
@@ -6994,7 +7018,7 @@
     {
       "name": "thread.pin",
       "title": "Pin or Unpin Thread",
-      "description": "Pin a thread to the top of the thread list, or unpin it. Without pinned, toggles the current pin.",
+      "description": "Pin a thread to the top of the thread list, or unpin it.",
       "category": "Thread",
       "args": [
         {
@@ -7008,7 +7032,8 @@
         {
           "name": "pinned",
           "type": "ARG_TYPE_BOOL",
-          "description": "Pin (true) or unpin (false); default: the opposite of now"
+          "description": "Pin (default) or unpin (false)",
+          "defaultValue": "true"
         }
       ]
     },
@@ -7039,7 +7064,7 @@
     {
       "name": "thread.read",
       "title": "Read Thread",
-      "description": "Print a thread's latest items as a readable log, like thread.items: the last 20, or with since the ones after an item (oldest first, at most last). --json: {items, nextSince, more}.",
+      "description": "Print a thread's latest items as a readable log, like thread.items: the last 20, or with after the ones after an item (oldest first, at most last). --json: {items, more, next}.",
       "category": "Thread",
       "args": [
         {
@@ -7053,13 +7078,13 @@
         {
           "name": "last",
           "type": "ARG_TYPE_INT",
-          "description": "How many items: the last ones, or with since the first ones after it (0: all)",
+          "description": "How many items: the last ones, or with after the first ones after it (0: all)",
           "defaultValue": "20"
         },
         {
-          "name": "since",
+          "name": "after",
           "type": "ARG_TYPE_STRING",
-          "description": "Only items after this one: an item id (nextSince of a previous read) or its ordinal (#N in the log)"
+          "description": "Only items after this one: an item id (next of a previous read) or its ordinal (#N in the log)"
         },
         {
           "name": "role",
@@ -7318,7 +7343,7 @@
     {
       "name": "thread.search",
       "title": "Search Threads",
-      "description": "Find threads by name and messages by their text (the user's, Claude's replies, questions and answers; not tool calls) in the threads the sidebar shows, archived too. All words must occur (\"a phrase\" is one); a capital makes it case-sensitive; words under 3 characters match names only. Hits print as `#<ordinal> <speaker> <age> <snippet>` by thread: thread.read --since reads around one.",
+      "description": "Find threads by name and messages by their text (the user's, Claude's replies, questions and answers; not tool calls) in the threads the sidebar shows, archived too. All words must occur (\"a phrase\" is one); a capital makes it case-sensitive; words under 3 characters match names only. Hits print as `#<ordinal> <speaker> <age> <snippet>` by thread: thread.read --after reads around one.",
       "category": "Thread",
       "args": [
         {
@@ -7330,19 +7355,30 @@
           "rest": true
         },
         {
-          "name": "include",
+          "name": "projects",
           "type": "ARG_TYPE_STRING",
-          "description": "Also: children (hidden child threads), subagents, owned (plugins' threads); comma-separated"
+          "description": "Only threads in these projects (comma-separated)",
+          "repeatable": true
+        },
+        {
+          "name": "children",
+          "type": "ARG_TYPE_BOOL",
+          "description": "Also hidden child threads"
+        },
+        {
+          "name": "subagents",
+          "type": "ARG_TYPE_BOOL",
+          "description": "Also subagents' messages"
+        },
+        {
+          "name": "owned",
+          "type": "ARG_TYPE_BOOL",
+          "description": "Also plugins' threads"
         },
         {
           "name": "all",
           "type": "ARG_TYPE_BOOL",
-          "description": "Include all three"
-        },
-        {
-          "name": "project",
-          "type": "ARG_TYPE_STRING",
-          "description": "Only threads in these projects (comma-separated)"
+          "description": "children, subagents and owned together"
         },
         {
           "name": "limit",
@@ -7353,7 +7389,7 @@
         {
           "name": "per-thread",
           "type": "ARG_TYPE_INT",
-          "description": "Most hits shown per thread",
+          "description": "Most hits per thread, up to 500",
           "defaultValue": "5"
         }
       ],

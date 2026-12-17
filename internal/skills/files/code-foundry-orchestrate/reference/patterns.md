@@ -52,7 +52,7 @@ One thread in a new worktree. Without `--notify`, since you wait in this turn.
 code-foundry thread new --project 4e1f0a7b9c2d --new-worktree \
   --name "Fix the login redirect" \
   --brief "After login users land on / instead of the page they asked for" \
-  --labels bug,auth --request-id fix-login-redirect \
+  --labels bug,auth --key fix-login-redirect \
   --prompt "After login, redirect to the page the user first asked for (the next query parameter). You own src/auth/login.ts and its test. Add a test. Run the test suite, commit, git push origin HEAD and open a PR if origin is on GitHub; your last message is your result."
 # created thread Fix the login redirect (s-3f9a1c2b7d10) in ~/.code-foundry/worktrees/acme/api/fix-login-redirect
 
@@ -83,13 +83,13 @@ task (a retry after an error then returns the thread made the first time),
 ```
 code-foundry thread new --project 8c3d5e7f9a1b --new-worktree --name "Bump the router" \
   --brief "react-router 7 to 7.4" --labels deps,batch-1018 --notify-group batch-1018 \
-  --request-id batch-1018-router --budget 5 --prompt "..."
+  --key batch-1018-router --budget 5 --prompt "..."
 code-foundry thread new --project 8c3d5e7f9a1b --new-worktree --name "Fix the lint warnings" \
   --brief "The 23 warnings eslint prints on main" --labels lint,batch-1018 --notify-group batch-1018 \
-  --request-id batch-1018-lint --budget 5 --prompt "..."
+  --key batch-1018-lint --budget 5 --prompt "..."
 code-foundry thread new --project 8c3d5e7f9a1b --new-worktree --name "Fix the docs typos" \
   --brief "Typos the user listed in docs/" --labels docs,batch-1018 --notify-group batch-1018 \
-  --request-id batch-1018-docs --budget 5 --prompt "..."
+  --key batch-1018-docs --budget 5 --prompt "..."
 ```
 
 Then end your turn (no `thread wait`). One `[code-foundry wake]` message comes when they
@@ -125,7 +125,7 @@ After the first child pushed, the second branches from it, not from main:
 
 ```
 code-foundry thread new --project 8c3d5e7f9a1b --new-worktree --base origin/feat/add-filter \
-  --name "CLI --tag flag" --notify --request-id batch-1018-tag --prompt "..."
+  --name "CLI --tag flag" --notify --key batch-1018-tag --prompt "..."
 ```
 
 Before it is pushed (a lead's or a sibling's branch with local commits only), name the
@@ -158,11 +158,11 @@ picks where it starts when it has more than one.
 
 ```
 code-foundry thread new --projects api --new-worktree --name "Checkout API: totals" \
-  --labels checkout-v2 --notify --request-id checkout-v2-api --prompt "..."
+  --labels checkout-v2 --notify --key checkout-v2-api --prompt "..."
 code-foundry thread new --projects web --new-worktree --name "Checkout page: totals" \
-  --labels checkout-v2 --notify --request-id checkout-v2-web --prompt "..."
+  --labels checkout-v2 --notify --key checkout-v2-web --prompt "..."
 code-foundry thread new --projects api,web --project web --new-worktree \
-  --name "Checkout e2e test" --labels checkout-v2 --notify --request-id checkout-v2-e2e --prompt "..."
+  --name "Checkout e2e test" --labels checkout-v2 --notify --key checkout-v2-e2e --prompt "..."
 ```
 
 Each keeps the workspace's instructions. Without `--projects`, a `--new-worktree` child
@@ -253,7 +253,7 @@ what it asks for is easy to judge and a refusal can be precise:
 
 ```
 code-foundry thread new --project 8c3d5e7f9a1b --new-worktree --permission supervised \
-  --name "Fix the date parser" --notify --request-id fix-date-parser \
+  --name "Fix the date parser" --notify --key fix-date-parser \
   --prompt "... You are supervised: every edit and command needs approval. Use Edit/Write for files (no heredocs, sed or scripts), and keep git commit and git push in separate commands. ..."
 ```
 

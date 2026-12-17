@@ -138,7 +138,7 @@ A single number that follows the app needs no React: plain DOM and the theme's c
 ## A form that creates threads
 
 One `thread.new` per line, all started in the submit handler. The threads are this
-thread's children, out of the user's sidebar (its thread info card lists them). A `request-id` per
+thread's children, out of the user's sidebar (its thread info card lists them). A `key` per
 line makes a second submit of the same line start nothing: it resolves with the thread
 made the first time, which is a success, not an error.
 
@@ -174,11 +174,11 @@ made the first time, which is a success, not an error.
     const lines = tasks.value.split("\n").map((s) => s.trim()).filter(Boolean);
     // Every call starts here, inside the submit: an await between them would lose the gesture.
     const results = await Promise.all(lines.map((line) =>
-      cf.run("thread.new", { prompt: line, "request-id": "spawner-" + key(line) })));
+      cf.run("thread.new", { prompt: line, key: "spawner-" + key(line) })));
     const out = document.getElementById("done");
     results.forEach((r, i) => {
       const li = document.createElement("li");
-      // data is the thread (its --json); a repeated request-id gives the same one.
+      // data is the thread (its --json); a repeated key gives the same one.
       if (r.ok) li.textContent = `Started: ${r.data?.name || lines[i]}`;
       else { li.textContent = `${lines[i]}: ${r.error}`; li.className = "bad"; }
       out.append(li);

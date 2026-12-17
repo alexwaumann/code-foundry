@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/internal/publicrecord"
 )
 
 // thread.respond on a request that is no longer pending: an agent retries its answer
@@ -44,7 +45,7 @@ func respondedBefore(snap *v1.ThreadItemsSnapshot, it *v1.ThreadItem, decision v
 		return Result{}, Failed(fmt.Errorf("request %s (%s) was already %s; it cannot be changed", r.GetRequestId(), what, was))
 	}
 	done := func(line string) (Result, error) {
-		return Result{Message: line + "; " + stillPending(snap.GetPending(), r.GetRequestId()), JSON: it}, nil
+		return Result{Message: line + "; " + stillPending(snap.GetPending(), r.GetRequestId()), JSON: publicrecord.Item(it, true)}, nil
 	}
 	deny := decision == v1.ThreadDecision_THREAD_DECISION_DENY
 	switch r.GetState() {

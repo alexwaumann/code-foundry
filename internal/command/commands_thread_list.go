@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"text/tabwriter"
@@ -14,12 +15,13 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
-// thread.list (docs/notes/agents-5-cli.md): the daemon filters (ThreadFilter), so an
-// agent with hundreds of archived threads reads the few it asks for. Text output is one
-// compact line per thread; --json the ListThreadsResponse (the retired usage ledger
-// only with --all).
+// thread.list (docs/notes/agents-5-cli.md): the daemon filters, so an agent with hundreds
+// of archived threads reads the few it asks for. Its arguments are those of the read
+// thread.list, and --json is what that read gives. Text output is one compact line per
+// thread, and with --all the removed threads.
 
 // ThreadListStatuses are thread.list's status values (ThreadStatus).
 var ThreadListStatuses = []string{"busy", "idle", "attention", "error"}
@@ -51,6 +53,7 @@ type ThreadListDeps struct {
 func RegisterThreadList(r *Registry, d ThreadListDeps) error {
 	return r.Register(Command{
 		Name:      "thread.list",
+		JSON:      reflect.TypeFor[pageapi.ThreadListResult](),
 		NoPalette: true,
 		ReadOnly:  true,
 		Title:     "List Threads",
@@ -60,22 +63,28 @@ func RegisterThreadList(r *Registry, d ThreadListDeps) error {
 		Category:     "Thread",
 		NoKeybinding: true,
 		Args: []ArgSpec{
+			{Name: "ids", Type: String, Repeatable: true, IDList: true, ID: ThreadID, Description: "Only these threads (comma-separated), archived or not"},
+			{Name: "all", Type: Bool, Description: "Every thread, also archived, resident and plugins' ones (the text: removed ones too); " +
+				"the other filters still apply"},
 			{Name: "archived", Type: Bool, Description: "Include archived threads"},
-			{Name: "all", Type: Bool, Description: "Every thread, archived ones too (--json: also the usage of removed threads); the other filters still apply"},
-			{Name: "status", Type: Enum, Enum: ThreadListStatuses, Description: "Only threads with this status: busy, idle, attention (a prompt, a question or a finished turn), or error"},
-			{Name: "state", Type: Enum, Enum: ThreadListStates, Description: "Only threads whose Claude process is starting, connected, closing, or disconnected"},
+			{Name: "only-archived", Type: Bool, Description: "Only archived threads"},
+			{Name: "snoozed", Type: Bool, Description: "true: only snoozed or saved threads; false: the others"},
+			{Name: "pinned", Type: Bool, Description: "true: only pinned threads; false: the others"},
+			{Name: "status", Type: Enum, Enum: ThreadListStatuses, Description: "Only threads with this status (attention: a prompt, a question or a finished turn)"},
+			{Name: "state", Type: Enum, Enum: ThreadListStates, Description: "Only threads whose Claude process is in this state"},
 			{Name: "project", Type: String, Description: "Only threads in this project: its id, name, or an absolute path inside it"},
 			{Name: "workspace", Type: String, Description: "Only threads of this workspace: its id or name"},
-			{Name: "created-by", Type: String, Description: "Only threads created by this thread (id or suffix); user: by the user"},
 			{Name: "label", Type: String, Description: "Comma-separated labels: only threads carrying all of them"},
-			{Name: "plugin", Type: String, Description: "Only the threads this plugin owns, or * for every plugin's (left out otherwise, except with all)"},
-			{Name: "resident", Type: Bool, Description: "Include the resident threads, the app's own agents (left out otherwise, except with all)"},
+			{Name: "sidebar", Type: Bool, Description: "Only threads the sidebar lists"},
+			{Name: "created-by", Type: String, Description: "Only threads created by this thread (id or suffix); user: by the user"},
 			descendantsArg("only it and the threads below it, as a tree with each one's cost and a total line"),
-			{Name: "limit", Type: Int, Default: threadListDefaultLimit, Description: "At most this many threads, the most recently active (0: no limit)"},
+			{Name: "plugin", Type: String, Description: "Only the threads this plugin owns, or * for every plugin's"},
+			{Name: "resident", Type: Bool, Description: "Include the resident threads, the app's own agents"},
+			{Name: "limit", Type: Int, Default: threadListDefaultLimit, Description: "At most this many threads, the most recently active"},
 		},
 		Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
-			if a.Int("limit") < 0 {
-				return Result{}, InvalidArg("limit", "limit must be 0 (no limit) or more, not %d", a.Int("limit"))
+			if a.Int("limit") < 1 {
+				return Result{}, InvalidArg("limit", "limit must be 1 or more, not %d", a.Int("limit"))
 			}
 			f := &v1.ThreadFilter{
 				All: a.Bool("all"), IncludeArchived: a.Bool("archived"), IncludeRemoved: a.Bool("all"),
@@ -89,24 +98,60 @@ func RegisterThreadList(r *Registry, d ThreadListDeps) error {
 				return Result{}, err
 			}
 			f.CreatedBy = by
-			res, err := d.Thread.List(ctx, connect.NewRequest(&v1.ListThreadsRequest{Filter: f}))
+			more := map[string]any{}
+			if by != "" {
+				more["createdBy"] = by
+			}
+			// The read chooses the threads, and the text shows those: the list asked of the
+			// daemon then keeps only what the read's arguments alone cannot say (the removed ones).
+			list, read, err := sameRead[pageapi.ThreadListResult](ctx, r, uctx, "thread.list", a, more)
 			if err != nil {
 				return Result{}, err
+			}
+			ask := f
+			if read {
+				ask = &v1.ThreadFilter{All: true, IncludeRemoved: f.GetIncludeRemoved(), DescendantsOf: f.GetDescendantsOf()}
+			}
+			res, err := d.Thread.List(ctx, connect.NewRequest(&v1.ListThreadsRequest{Filter: ask}))
+			if err != nil {
+				return Result{}, err
+			}
+			threads := res.Msg.GetThreads()
+			if read {
+				threads = inOrder(threads, list.Items)
 			}
 			projects, err := d.Project.List(ctx, connect.NewRequest(&v1.ListProjectsRequest{}))
 			if err != nil {
 				return Result{}, err
 			}
-			names, err := threadNames(ctx, d.Thread, res.Msg.GetThreads())
+			names, err := threadNames(ctx, d.Thread, threads)
 			if err != nil {
 				return Result{}, err
 			}
-			markCaller(res.Msg.GetThreads(), uctx.CallerThreadID)
-			ws := workspaceNames(ctx, d.Workspace, res.Msg.GetThreads())
-			msg := formatThreadList(res.Msg.GetThreads(), res.Msg.GetRemoved(), projects.Msg.GetProjects(), ws, names, f, time.Now())
-			return Result{Message: msg, JSON: res.Msg}, nil
+			markCaller(threads, uctx.CallerThreadID)
+			ws := workspaceNames(ctx, d.Workspace, threads)
+			out := Result{Message: formatThreadList(threads, res.Msg.GetRemoved(), projects.Msg.GetProjects(), ws, names, f, time.Now())}
+			if read {
+				out.JSON = list
+			}
+			return out, nil
 		},
 	})
+}
+
+// inOrder are those of threads that items has, in its order.
+func inOrder(threads []*v1.Thread, items []pageapi.ThreadSummary) []*v1.Thread {
+	byID := make(map[string]*v1.Thread, len(threads))
+	for _, t := range threads {
+		byID[t.GetId()] = t
+	}
+	out := make([]*v1.Thread, 0, len(items))
+	for _, it := range items {
+		if t := byID[it.ID]; t != nil {
+			out = append(out, t)
+		}
+	}
+	return out
 }
 
 // workspaceNames are the names of the workspaces threads run in the folder of (no
@@ -292,7 +337,7 @@ func formatThreadList(threads []*v1.Thread, removed []*v1.RemovedThread, project
 		out += "\n" + subtreeTotal(len(threads), cost)
 	}
 	if n := f.GetLimit(); n > 0 && len(threads) == int(n) {
-		out += fmt.Sprintf("\n(the %d most recently active; --limit 0 lists all)", n)
+		out += fmt.Sprintf("\n(the %d most recently active; a larger --limit lists more)", n)
 	}
 	return out
 }

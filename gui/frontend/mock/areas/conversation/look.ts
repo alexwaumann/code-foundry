@@ -28,7 +28,7 @@ export function lookCommands(world: World): CommandEntry[] {
         }
         if (!a.title) throw new CommandError("invalid", "say what the user should look at");
         if (notes.threadOnScreen(id)) {
-          return plainResult(`not needed: thread ${id} is on screen in the space the user's window shows; nothing was posted`, { posted: false, reason: "on_screen" });
+          return plainResult(`not needed: thread ${id} is on screen in the space the user's window shows; nothing was posted`, { posted: false, reason: "on-screen" });
         }
         let res;
         try {

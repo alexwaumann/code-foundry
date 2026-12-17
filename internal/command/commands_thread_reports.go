@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"reflect"
 	"slices"
 	"strings"
 	"text/tabwriter"
@@ -13,55 +14,50 @@ import (
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/internal/publicrecord"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // thread.reports (docs/notes/agent-cli-feedback-2.md): the reports of many threads in
 // one call, for an agent that created them and would otherwise read each with
 // thread.get or harvest its wake messages. It reads ThreadService.List with a
 // ThreadFilter like thread.list; the report status is filtered here, since the filter
-// has no field for it. --json is a compact array of ThreadReport, not whole threads.
+// has no field for it. --json is a compact array of ReportedThread, not whole threads.
 
 // ThreadReportsStatuses are thread.reports' status values: a report status
 // (ThreadReportStatuses), finished for the daemon's own, or none for threads without a
 // report.
 var ThreadReportsStatuses = append(slices.Clone(ThreadReportStatuses), "finished", "none")
 
-// ThreadReport is one thread in thread.reports' --json answer.
-type ThreadReport struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
-	// Status is the thread's status as thread.list's --status names it: busy, idle,
-	// attention or error.
-	Status string `json:"status"`
-	// ReportStatus is done, blocked, failed or progress, finished for a turn that ended
-	// with none of those (the daemon's own), none without a report.
-	ReportStatus  string `json:"reportStatus"`
-	ReportSummary string `json:"reportSummary,omitempty"`
-	// ReportData is the report's JSON object as it is (the daemon validates it); a
-	// string should it not parse.
-	ReportData json.RawMessage `json:"reportData,omitempty"`
-	ReportAt   *time.Time      `json:"reportAt,omitempty"`
-	// Stale: the report was made before the thread's latest turn started, so it
-	// describes an older turn (Thread.report_stale, the wake's rule).
-	Stale bool `json:"stale,omitempty"`
-	// CreatedBy is the creator's id; "" for a thread the user started.
-	CreatedBy string   `json:"createdBy"`
-	Labels    []string `json:"labels"`
-	// Removed is set, with Status "removed" and RemovedAt, for a thread removed within
-	// the last day (--all lists them; commands_thread_removed.go).
-	Removed   bool       `json:"removed,omitempty"`
-	RemovedAt *time.Time `json:"removedAt,omitempty"`
-	// CostUSD is what the thread cost (at removal, for a removed one); omitted at 0.
-	CostUSD float64 `json:"costUsd,omitempty"`
-	// Depth is how far below descendants-of the thread is (0: that thread); only with
-	// descendants-of.
-	Depth *int32 `json:"depth,omitempty"`
+// ReportedThread is a thread in thread.reports' --json: who it is and how its task went.
+type ReportedThread struct {
+	ID        string                `json:"id"`
+	Name      string                `json:"name,omitempty"`
+	Status    pageapi.ThreadStatus  `json:"status,omitempty" doc:"What it is doing. Left out for a removed thread."`
+	Report    *pageapi.ThreadReport `json:"report,omitempty" doc:"How its task went, as thread.get has it. Left out until it reports or its turn ends."`
+	CreatedBy string                `json:"createdBy,omitempty" doc:"The thread that made it. Left out for one that the user started."`
+	Labels    []string              `json:"labels"`
+	RemovedAt time.Time             `json:"removedAt,omitzero" doc:"When it was removed: with all, a thread removed in the last day."`
+	CostUSD   float64               `json:"costUsd" doc:"What it cost at Claude API rates, until it was removed for a removed one."`
+	Depth     *int32                `json:"depth,omitempty" doc:"With descendantsOf: how far below that thread it is. 0 is the thread itself."`
+}
+
+// removed reports whether r is a thread that was removed.
+func (r ReportedThread) removed() bool { return !r.RemovedAt.IsZero() }
+
+// reportStatus is r's report status as --status names it: none without a report.
+func (r ReportedThread) reportStatus() string {
+	if r.Report == nil {
+		return "none"
+	}
+	return string(r.Report.Status)
 }
 
 // RegisterThreadReports registers thread.reports.
 func RegisterThreadReports(r *Registry, b ThreadBackend) error {
 	return r.Register(Command{
 		Name:      "thread.reports",
+		JSON:      reflect.TypeFor[[]ReportedThread](),
 		NoPalette: true,
 		ReadOnly:  true,
 		Title:     "Show Thread Reports",
@@ -96,7 +92,7 @@ func RegisterThreadReports(r *Registry, b ThreadBackend) error {
 			if err != nil {
 				return Result{}, err
 			}
-			all := make([]ThreadReport, 0, len(res.Msg.GetThreads())+len(res.Msg.GetRemoved()))
+			all := make([]ReportedThread, 0, len(res.Msg.GetThreads())+len(res.Msg.GetRemoved()))
 			for _, s := range res.Msg.GetThreads() {
 				all = append(all, threadReport(s))
 			}
@@ -125,10 +121,10 @@ func resolveCreatedBy(ctx context.Context, b ThreadBackend, by string) (string, 
 
 // filterReports keeps the reports whose status is status ("" any, "none" no report),
 // at most limit of them (0: all).
-func filterReports(reports []ThreadReport, status string, limit int) []ThreadReport {
-	out := []ThreadReport{}
+func filterReports(reports []ReportedThread, status string, limit int) []ReportedThread {
+	out := []ReportedThread{}
 	for _, r := range reports {
-		if status != "" && r.ReportStatus != status {
+		if status != "" && r.reportStatus() != status {
 			continue
 		}
 		out = append(out, r)
@@ -139,42 +135,13 @@ func filterReports(reports []ThreadReport, status string, limit int) []ThreadRep
 	return out
 }
 
-// reportWord is s's report status as thread.reports' status names it; "none" without
-// a report.
-func reportWord(s *v1.Thread) string {
-	if w := reportStatusName(s.GetReportStatus()); w != "" {
-		return w
-	}
-	return "none"
-}
-
 // threadReport is s for thread.reports' --json.
-func threadReport(s *v1.Thread) ThreadReport {
-	r := ThreadReport{
-		ID: s.GetId(), Name: s.GetName(), Status: threadStatusName(s), ReportStatus: reportWord(s),
-		ReportSummary: s.GetReportSummary(), CreatedBy: s.GetCreatedBy(), Labels: slices.Clone(s.GetLabels()),
-		CostUSD: s.GetCostUsd(), Depth: s.Depth, Stale: s.GetReportStale(),
+func threadReport(s *v1.Thread) ReportedThread {
+	t := publicrecord.Thread(s)
+	return ReportedThread{
+		ID: t.ID, Name: t.Name, Status: t.Status, Report: t.Report, CreatedBy: t.CreatedBy, Labels: orEmpty(t.Labels),
+		CostUSD: t.CostUSD, Depth: s.Depth,
 	}
-	if r.Labels == nil {
-		r.Labels = []string{}
-	}
-	r.ReportData = reportDataJSON(s.GetReportData())
-	if at := s.GetReportAt(); at != nil {
-		t := at.AsTime().UTC()
-		r.ReportAt = &t
-	}
-	return r
-}
-
-// threadStatusName is a thread status as thread.list's --status names it, without the
-// reason threadStatusWord adds (noStatusWord before it has one).
-func threadStatusName(s *v1.Thread) string {
-	for name, v := range threadListStatuses {
-		if v == s.GetStatus() {
-			return name
-		}
-	}
-	return noStatusWord(s)
 }
 
 // formatThreadReports is thread.reports' text: one aligned line per thread, each with
@@ -182,7 +149,7 @@ func threadStatusName(s *v1.Thread) string {
 // the list is empty. With f.descendants_of the reports are a subtree in tree order:
 // each name indented for its depth (subtreeName), its cost before the summary, and a
 // total line.
-func formatThreadReports(reports []ThreadReport, f *v1.ThreadFilter, full bool) string {
+func formatThreadReports(reports []ReportedThread, f *v1.ThreadFilter, full bool) string {
 	if len(reports) == 0 {
 		if !f.GetIncludeArchived() {
 			return "no threads (archived threads are left out; --archived includes them)"
@@ -197,7 +164,10 @@ func formatThreadReports(reports []ThreadReport, f *v1.ThreadFilter, full bool) 
 	var sb strings.Builder
 	tw := tabwriter.NewWriter(&sb, 0, 4, 2, ' ', 0)
 	for _, r := range reports {
-		st := r.ReportStatus
+		st, summary, data, stale := r.reportStatus(), "", "", false
+		if r.Report != nil {
+			summary, data, stale = oneLineText(r.Report.Summary), r.Report.Data, r.Report.Stale
+		}
 		if st == "none" {
 			st = "-"
 		}
@@ -205,8 +175,7 @@ func formatThreadReports(reports []ThreadReport, f *v1.ThreadFilter, full bool) 
 		if name == "" {
 			name = "(unnamed)"
 		}
-		summary := oneLineText(r.ReportSummary)
-		if r.Removed {
+		if r.removed() {
 			// The status column says removed; the last report goes before its summary.
 			switch {
 			case st == "-":
@@ -218,10 +187,10 @@ func formatThreadReports(reports []ThreadReport, f *v1.ThreadFilter, full bool) 
 			}
 			st = "removed"
 		}
-		if len(r.ReportData) > 0 && !full {
+		if data != "" && !full {
 			summary = strings.TrimSpace(summary + " (data)")
 		}
-		if r.Stale {
+		if stale {
 			st += "*"
 			summary = strings.TrimSpace(summary + " " + staleNote)
 		}
@@ -238,9 +207,9 @@ func formatThreadReports(reports []ThreadReport, f *v1.ThreadFilter, full bool) 
 	var out []string
 	for i, line := range lines {
 		out = append(out, strings.TrimRight(line, " "))
-		if full && len(reports[i].ReportData) > 0 {
+		if data := reportDataJSON(reports[i]); full && len(data) > 0 {
 			var buf bytes.Buffer
-			if json.Indent(&buf, reports[i].ReportData, "    ", "  ") == nil {
+			if json.Indent(&buf, data, "    ", "  ") == nil {
 				out = append(out, "    "+buf.String())
 			}
 		}
@@ -251,8 +220,21 @@ func formatThreadReports(reports []ThreadReport, f *v1.ThreadFilter, full bool) 
 	return strings.Join(out, "\n")
 }
 
+// reportDataJSON is r's report's data as JSON: the object as it is, a JSON string should it
+// not parse, nil without one.
+func reportDataJSON(r ReportedThread) json.RawMessage {
+	if r.Report == nil || r.Report.Data == "" {
+		return nil
+	}
+	if json.Valid([]byte(r.Report.Data)) {
+		return json.RawMessage(r.Report.Data)
+	}
+	s, _ := json.Marshal(r.Report.Data) // a string always marshals
+	return s
+}
+
 // depth is r's Depth, 0 without one.
-func (r ThreadReport) depth() int32 {
+func (r ReportedThread) depth() int32 {
 	if r.Depth == nil {
 		return 0
 	}

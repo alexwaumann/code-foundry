@@ -875,6 +875,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
   }],
   ["thread.archive", {
     kind: "action", watch: false, needs: "thread", args: {
+      archived: { type: "boolean", required: false },
       id: { type: "string", required: false, thread: true },
     },
     argsLimit: 8192,
@@ -918,6 +919,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
   ["thread.list", {
     kind: "read", watch: true, prefetch: true, needs: "", args: {
       ids: { type: "strings", required: false },
+      all: { type: "boolean", required: false },
       archived: { type: "boolean", required: false },
       onlyArchived: { type: "boolean", required: false },
       snoozed: { type: "boolean", required: false },
@@ -956,7 +958,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
   }],
   ["thread.pin", {
     kind: "action", watch: false, needs: "thread", args: {
-      pinned: { type: "boolean", required: true },
+      pinned: { type: "boolean", required: false },
       id: { type: "string", required: false, thread: true },
     },
     argsLimit: 8192,

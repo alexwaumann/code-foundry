@@ -3,6 +3,7 @@ package command
 import (
 	"context"
 	"fmt"
+	"reflect"
 	"strings"
 	"text/tabwriter"
 	"time"
@@ -10,6 +11,7 @@ import (
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // PromptsBackend backs thread.prompts.
@@ -17,72 +19,64 @@ type PromptsBackend interface {
 	ListPrompts(context.Context, *connect.Request[v1.ListPromptsRequest]) (*connect.Response[v1.ListPromptsResponse], error)
 }
 
-// PromptScopes are thread.prompts' scope values.
-var PromptScopes = []string{"thread", "project", "all"}
-
-var promptScopes = map[string]v1.PromptScope{
-	"thread":  v1.PromptScope_PROMPT_SCOPE_THREAD,
-	"project": v1.PromptScope_PROMPT_SCOPE_PROJECT,
-	"all":     v1.PromptScope_PROMPT_SCOPE_ALL,
-}
-
 // promptTextWidth is how many characters of a prompt a line shows.
 const promptTextWidth = 100
 
-// threadPrompts is thread.prompts: the prompts the user sent
-// (docs/notes/prompt-history-1-daemon.md).
-func threadPrompts(b PromptsBackend) Command {
+// threadPrompts is thread.prompts: the prompts the user sent, with the arguments of
+// the read of the same name.
+func threadPrompts(r *Registry, b PromptsBackend) Command {
 	return Command{
 		Name:      "thread.prompts",
+		JSON:      reflect.TypeFor[pageapi.PromptList](),
 		NoIndex:   true,
 		NoPalette: true,
 		ReadOnly:  true,
 		Title:     "List Sent Prompts",
 		Description: "List the prompts you sent, newest first: one line each, `<age>  <thread id>  <thread name>  <prompt>`. " +
 			"Only your own: wakes, messages threads sent, and attachment-only messages are left out, and so are hidden child " +
-			"threads outside thread scope; archived threads count. A run of the same prompt in a thread shows once.",
+			"threads outside a thread's own; archived threads count. A run of the same prompt in a thread shows once. " +
+			"One thread's (id, yours by default), the projects' (projects), or every thread's when there is neither.",
 		Category:     "Thread",
 		NoKeybinding: true,
 		Args: []ArgSpec{
-			{Name: "scope", Type: Enum, Enum: PromptScopes, Description: "thread (its prompts), project (the threads sharing a project " +
-				"with it, or with project), or all (default: project with project, else thread when there is one, else all)"},
-			{Name: "thread", Type: String, Context: ContextThread, ID: ThreadID, Description: "Thread id" + IDHelp +
-				" (default: yours); with project scope the anchor whose projects count"},
-			{Name: "project", Type: String, Description: "Comma-separated projects (id, name, or a path inside one) for project scope " +
-				"instead of a thread's"},
+			{Name: "id", Type: String, Context: ContextThread, ID: ThreadID, Description: "Thread id" + IDHelp +
+				" (default: yours, unless projects is given)"},
+			{Name: "projects", Type: String, Repeatable: true, Description: "Comma-separated projects (id, name, or a path inside one) " +
+				"whose threads' prompts to list, instead of one thread's"},
 			{Name: "query", Type: String, Description: "Only prompts containing this text (case-insensitive)"},
-			{Name: "limit", Type: Int, Default: "50", Description: "At most this many prompts (at most 500)"},
+			{Name: "limit", Type: Int, Default: "50", Description: "At most this many prompts (at most 200)"},
 		},
-		Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
-			if a.Int("limit") < 1 || a.Int("limit") > 500 {
-				return Result{}, InvalidArg("limit", "limit must be 1 to 500, not %d", a.Int("limit"))
+		Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
+			if a.Int("limit") < 1 || a.Int("limit") > 200 {
+				return Result{}, InvalidArg("limit", "limit must be 1 to 200, not %d", a.Int("limit"))
 			}
-			id, projects := strings.TrimSpace(a.String("thread")), splitList(a.String("project"))
-			scope := a.String("scope")
+			id, projects := strings.TrimSpace(a.String("id")), projectRefs(a.String("projects"))
 			switch {
-			case scope == "" && len(projects) > 0:
-				scope = "project"
-			case scope == "" && id != "":
-				scope = "thread"
-			case scope == "":
-				scope = "all"
-			case len(projects) > 0 && scope != "project":
-				return Result{}, InvalidArg("project", "project is for project scope, not %s", scope)
+			case len(projects) > 0 && a.Given("id"):
+				return Result{}, InvalidArg("projects", "give id or projects, not both")
+			case len(projects) > 0:
+				id = ""
 			}
-			req := &v1.ListPromptsRequest{Scope: promptScopes[scope], Query: a.String("query"), Limit: int32(a.Int("limit"))}
+			req := &v1.ListPromptsRequest{Scope: v1.PromptScope_PROMPT_SCOPE_ALL, ThreadId: id, ProjectIds: projects,
+				Query: a.String("query"), Limit: int32(a.Int("limit"))}
 			switch {
-			case scope == "thread" && id == "":
-				return Result{}, InvalidArg("thread", "thread scope needs a thread: --thread, or run it inside one")
-			case scope == "project" && len(projects) > 0:
-				req.ProjectIds = projects
-			case scope != "all":
-				req.ThreadId = id
+			case id != "":
+				req.Scope = v1.PromptScope_PROMPT_SCOPE_THREAD
+			case len(projects) > 0:
+				req.Scope = v1.PromptScope_PROMPT_SCOPE_PROJECT
 			}
 			res, err := b.ListPrompts(ctx, connect.NewRequest(req))
 			if err != nil {
 				return Result{}, err
 			}
-			return Result{Message: FormatPrompts(res.Msg.GetPrompts(), time.Now()), JSON: res.Msg}, nil
+			args := map[string]any{"query": a.String("query"), "limit": a.Int("limit")}
+			if id != "" {
+				args["id"] = id
+			}
+			if len(projects) > 0 {
+				args["projects"] = projects
+			}
+			return withRecord[pageapi.PromptList](ctx, r, uctx, Result{Message: FormatPrompts(res.Msg.GetPrompts(), time.Now())}, "thread.prompts", args)
 		},
 	}
 }

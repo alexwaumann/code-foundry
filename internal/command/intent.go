@@ -1,7 +1,6 @@
 package command
 
 import (
-	"encoding/json"
 	"fmt"
 
 	"google.golang.org/protobuf/encoding/protojson"
@@ -9,6 +8,7 @@ import (
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/bus"
+	"github.com/alexwaumann/code-foundry/internal/publicrecord"
 )
 
 // IntentEvent is the bus event carrying a UI intent to every UiService.WatchIntents
@@ -52,7 +52,8 @@ func (e BusEmitter) Windows() int {
 }
 
 // EncodeJSON encodes r.JSON for InvokeCommandResponse.result_json: protojson for proto
-// messages (lowerCamel field names, like the TS client sees), encoding/json otherwise,
+// messages (lowerCamel field names, like the TS client sees), otherwise as a page reads the
+// same type (publicrecord.EncodeOutput: a list is never null, a time is spelled as protojson does),
 // and "" when there is no structured result.
 func (r Result) EncodeJSON() (string, error) {
 	if r.JSON == nil {
@@ -65,7 +66,7 @@ func (r Result) EncodeJSON() (string, error) {
 	if m, ok := r.JSON.(proto.Message); ok {
 		b, err = protojson.Marshal(m)
 	} else {
-		b, err = json.Marshal(r.JSON)
+		b, err = publicrecord.EncodeOutput(r.JSON, "result")
 	}
 	if err != nil {
 		return "", fmt.Errorf("encode result: %w", err)

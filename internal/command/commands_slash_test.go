@@ -2,7 +2,6 @@ package command_test
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"strings"
 	"testing"
@@ -56,12 +55,11 @@ func TestSlashCommandsAvailability(t *testing.T) {
 
 func TestSlashCommandsCommand(t *testing.T) {
 	tests := []struct {
-		name     string
-		id       string
-		wantErr  connect.Code
-		wantMsg  []string
-		notMsg   []string
-		wantJSON string
+		name    string
+		id      string
+		wantErr connect.Code
+		wantMsg []string
+		notMsg  []string
 	}{
 		{
 			name: "table", id: "s1",
@@ -73,10 +71,9 @@ func TestSlashCommandsCommand(t *testing.T) {
 				"/usage                 -                                             Show session cost",
 				"/anthropic-skills:pdf  -                                             Use this skill whenever",
 			},
-			notMsg:   []string{"Second line", "cost, stats"},
-			wantJSON: `[{"name":"deploy","description":"Ship it (project)","argumentHint":"\u003cenv\u003e","builtin":false},`,
+			notMsg: []string{"Second line", "cost, stats"},
 		},
-		{name: "never reported", id: "s2", wantMsg: []string{"no slash commands yet: Claude has not run in this thread"}, wantJSON: `[]`},
+		{name: "never reported", id: "s2", wantMsg: []string{"no slash commands yet: Claude has not run in this thread"}},
 		{name: "unknown thread", id: "nope", wantErr: connect.CodeNotFound},
 	}
 	for _, tt := range tests {
@@ -103,14 +100,7 @@ func TestSlashCommandsCommand(t *testing.T) {
 					t.Errorf("message has %q:\n%s", w, res.Message)
 				}
 			}
-			js, err := res.EncodeJSON()
-			if err != nil || !strings.HasPrefix(js, tt.wantJSON) {
-				t.Errorf("json = %s, %v", js, err)
-			}
-			var list []command.SlashCommandJSON
-			if err := json.Unmarshal([]byte(js), &list); err != nil {
-				t.Errorf("json is not a list: %v", err)
-			}
+			// Its --json is the read thread.commands's, which internal/pageop tests.
 		})
 	}
 }

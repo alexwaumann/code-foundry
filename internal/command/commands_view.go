@@ -3,6 +3,7 @@ package command
 import (
 	"context"
 	"errors"
+	"reflect"
 
 	"connectrpc.com/connect"
 
@@ -225,6 +226,7 @@ func RegisterView(r *Registry, d ViewDeps) error {
 		},
 		{
 			Name:        "thread.previous",
+			JSON:        reflect.TypeFor[EmitResult](),
 			Title:       "Previous Thread",
 			Description: "Select the thread above the current one in the sidebar.",
 			Category:    "View",
@@ -233,6 +235,7 @@ func RegisterView(r *Registry, d ViewDeps) error {
 		},
 		{
 			Name:        "thread.next",
+			JSON:        reflect.TypeFor[EmitResult](),
 			Title:       "Next Thread",
 			Description: "Select the thread below the current one in the sidebar.",
 			Category:    "View",

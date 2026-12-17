@@ -8,6 +8,7 @@ import (
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // Several threads at once (docs/notes/agent-cli-feedback-2.md): thread.remove and
@@ -72,28 +73,18 @@ func notSelfSend(c Context, a Args) error {
 	return InvalidArg("id", "not sending to the thread this runs in (%s) without --id; name the thread the message is for with --id", id)
 }
 
-// ThreadsResult is the --json answer of thread.remove and thread.archive given ids:
-// the threads done, and those that failed with why.
-type ThreadsResult struct {
-	Done   []string        `json:"done"`
-	Failed []ThreadFailure `json:"failed"`
-	// Deferred are the ones of Done that wait for their turn's end (thread.archive).
-	Deferred []string `json:"deferred,omitempty"`
-}
-
-// ThreadFailure is one thread a command given ids could not act on.
-type ThreadFailure struct {
-	ID    string `json:"id"`
-	Error string `json:"error"`
+// oneThread is the --json of a command that takes ids, given one thread, which it did.
+func oneThread(id string) pageapi.ThreadBatch {
+	return pageapi.ThreadBatch{Done: []string{id}, Failed: []pageapi.ThreadFailure{}, Deferred: []string{}}
 }
 
 // eachThread runs do for every id, past failures, and reports them: "<verb> 3 threads:
 // a, b, c", then "failed on 1 thread:" and one "  <id>: <error>" line each, exit 1.
 func eachThread(ctx context.Context, ids []string, verb string, do func(ctx context.Context, id string) error) Result {
-	res := ThreadsResult{Done: []string{}, Failed: []ThreadFailure{}}
+	res := pageapi.ThreadBatch{Done: []string{}, Failed: []pageapi.ThreadFailure{}, Deferred: []string{}}
 	for _, id := range ids {
 		if err := do(ctx, id); err != nil {
-			res.Failed = append(res.Failed, ThreadFailure{ID: id, Error: err.Error()})
+			res.Failed = append(res.Failed, pageapi.ThreadFailure{ID: id, Error: err.Error()})
 			continue
 		}
 		res.Done = append(res.Done, id)
@@ -115,7 +106,7 @@ func eachThread(ctx context.Context, ids []string, verb string, do func(ctx cont
 // afterCount puts tail after eachThread's first line's count ("moved 2 threads" + " to
 // space Two": "moved 2 threads to space Two: a, b"), for a verb whose object follows it.
 func afterCount(res Result, verb, tail string) Result {
-	out, _ := res.JSON.(ThreadsResult)
+	out, _ := res.JSON.(pageapi.ThreadBatch)
 	if n := len(out.Done); n > 0 && tail != "" {
 		head := verb + " " + plural(n, "thread")
 		res.Message = head + tail + strings.TrimPrefix(res.Message, head)
@@ -274,7 +265,7 @@ func archiveThreads(ctx context.Context, b ThreadBackend, c Context, ids []strin
 		return err
 	})
 	if len(later) > 0 {
-		out, _ := res.JSON.(ThreadsResult)
+		out, _ := res.JSON.(pageapi.ThreadBatch)
 		out.Deferred = later
 		res.JSON = out
 		res.Message += "\n" + strings.Join(later, ", ") + ": " + whenTurnEnds

@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"fmt"
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -15,8 +16,10 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/internal/publicrecord"
 	"github.com/alexwaumann/code-foundry/internal/publicvalue"
 	threadstore "github.com/alexwaumann/code-foundry/internal/store/thread"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // Wake subscriptions (docs/notes/agents-4-wake.md, docs/notes/gh-events-3-pr-wake.md,
@@ -250,6 +253,7 @@ func boolCount(b bool) int {
 func threadSubscribe(b ThreadBackend) Command {
 	return Command{
 		Name:      "thread.subscribe",
+		JSON:      reflect.TypeFor[Subscribed](),
 		NoPalette: true,
 		Title:     "Subscribe Thread to Wakes",
 		Description: "Wake a thread with a message when another thread settles, " +
@@ -345,7 +349,9 @@ func threadSubscribe(b ThreadBackend) Command {
 			if !res.Msg.GetExisted() && (!res.Msg.GetFired() || s.GetRepeat()) {
 				msg += "\n" + lookHint(s.GetSubscriberThreadId())
 			}
-			return Result{Message: msg, JSON: res.Msg, Warnings: res.Msg.GetWarnings()}, nil
+			out := Subscribed{Subscription: publicrecord.Subscriptions([]*v1.ThreadSubscription{s})[0], Fired: res.Msg.GetFired(), Existed: res.Msg.GetExisted(),
+				Warnings: orEmpty(res.Msg.GetWarnings())}
+			return Result{Message: msg, JSON: out, Warnings: res.Msg.GetWarnings()}, nil
 		},
 	}
 }
@@ -361,6 +367,7 @@ func lookHint(id string) string {
 func threadUnsubscribe(b ThreadBackend) Command {
 	return Command{
 		Name:      "thread.unsubscribe",
+		JSON:      reflect.TypeFor[UnsubscribeResult](),
 		NoPalette: true,
 		Title:     "Unsubscribe Thread from Wakes",
 		Description: "Remove wake subscriptions by id (several separated by spaces or commas: every one must exist, or none " +
@@ -410,14 +417,23 @@ func threadUnsubscribe(b ThreadBackend) Command {
 			for _, s := range res.Msg.GetRemoved() {
 				lines = append(lines, "removed "+subscriptionLine(s))
 			}
-			return Result{Message: strings.Join(lines, "\n"), JSON: res.Msg}, nil
+			return Result{Message: strings.Join(lines, "\n"), JSON: UnsubscribeResult{Removed: publicrecord.Subscriptions(res.Msg.GetRemoved()), Failed: []SubscriptionFailure{}}}, nil
 		},
 	}
 }
 
-func threadSubscriptions(b ThreadBackend) Command {
+// Subscribed is thread.subscribe's --json.
+type Subscribed struct {
+	Subscription pageapi.ThreadSubscription `json:"subscription" doc:"For a one-shot that fired at once, as it was when it fired: it is no longer listed."`
+	Fired        bool                       `json:"fired" doc:"The target already met the condition, and the wake went at once."`
+	Existed      bool                       `json:"existed" doc:"The same subscription was there: it is given, with repeat as asked, and nothing fired."`
+	Warnings     []string                   `json:"warnings" doc:"Why it may not fire, a line each."`
+}
+
+func threadSubscriptions(r *Registry, b ThreadBackend) Command {
 	return Command{
 		Name:      "thread.subscriptions",
+		JSON:      reflect.TypeFor[pageapi.ThreadSubscriptionList](),
 		NoPalette: true,
 		ReadOnly:  true,
 		Title:     "List Thread Wake Subscriptions",
@@ -427,9 +443,9 @@ func threadSubscriptions(b ThreadBackend) Command {
 		NoKeybinding: true,
 		Args: []ArgSpec{
 			{Name: "id", Type: String, Context: ContextThread, ID: ThreadID, Description: "Subscribed thread id (default: the thread this runs in)" + IDHelp},
-			{Name: "all", Type: Bool, Description: "Every thread's subscriptions"},
+			{Name: "all", Type: Bool, CLIOnly: true, Description: "Every thread's subscriptions"},
 		},
-		Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
+		Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
 			id := a.String("id")
 			if a.Bool("all") {
 				id = ""
@@ -440,7 +456,7 @@ func threadSubscriptions(b ThreadBackend) Command {
 			if err != nil {
 				return Result{}, err
 			}
-			return Result{Message: formatSubscriptions(res.Msg.GetSubscriptions(), id), JSON: res.Msg}, nil
+			return withRecord[pageapi.ThreadSubscriptionList](ctx, r, uctx, Result{Message: formatSubscriptions(res.Msg.GetSubscriptions(), id)}, "thread.subscriptions", map[string]any{"id": id})
 		},
 	}
 }

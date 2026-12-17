@@ -41,7 +41,7 @@ func (threadList) Normalize(a *pageapi.ThreadFilter) error {
 // selected is the store's options for a.
 func selected(a pageapi.ThreadFilter) thread.ListOptions {
 	return thread.ListOptions{
-		IDs: a.IDs, IncludeArchived: a.Archived, OnlyArchived: a.OnlyArchived, Snoozed: a.Snoozed, Pinned: a.Pinned,
+		IDs: a.IDs, All: a.All, IncludeArchived: a.Archived, OnlyArchived: a.OnlyArchived, Snoozed: a.Snoozed, Pinned: a.Pinned,
 		Status: thread.Status(command.ThreadListStatus(string(a.Status))), State: thread.State(command.ThreadListState(string(a.State))),
 		Project: a.Project, Workspace: a.Workspace, Labels: labels(a.Label), Sidebar: a.Sidebar,
 		CreatedBy: a.CreatedBy, DescendantsOf: a.DescendantsOf, IncludeResident: a.Resident, Limit: int(*a.Limit),

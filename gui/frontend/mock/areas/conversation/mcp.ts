@@ -6,14 +6,14 @@
  */
 import { timestampDate, type Timestamp } from "@bufbuild/protobuf/wkt";
 import { ThreadState } from "../../../src/gen/codefoundry/v1/thread_lifecycle_pb";
-import { McpCheckTrigger, McpReconnectResponseSchema, McpServerStatus, McpStatusResponseSchema } from "../../../src/gen/codefoundry/v1/thread_pb";
+import { McpCheckTrigger, McpServerStatus } from "../../../src/gen/codefoundry/v1/thread_pb";
 import { verb, type CommandEntry } from "../../command";
 import { CommandError } from "../../errors";
 import { reconnectMcp, refreshMcp, type McpStatusInit } from "../../mcp";
 import type { World } from "../../world";
 import { showTab } from "../layout";
 import { goTable } from "./format";
-import { result } from "./rpc";
+import { readFor } from "../../readRegistry";
 import { trimSpace } from "../../goStrings";
 
 const hasThread = (ctx: { activeThreadId?: string } | undefined) => Boolean(ctx?.activeThreadId);
@@ -119,7 +119,7 @@ export function mcpCommands(world: World): CommandEntry[] {
         const refresh = a.refresh === "true";
         world.logs.calls.push(`mcp ${id}${refresh ? " refresh" : ""}`);
         const st = await mcpStatusStarted(world, id, refresh);
-        return result(formatMcpStatus(st, a.full === "true"), McpStatusResponseSchema, st ? { status: st } : {});
+        return { message: formatMcpStatus(st, a.full === "true"), resultJson: JSON.stringify(await readFor(world, "thread.mcp", { id })) };
       },
     }),
     verb("thread.mcp-reconnect", {
@@ -132,7 +132,8 @@ export function mcpCommands(world: World): CommandEntry[] {
         const s = res.status.servers?.find((x) => x.name === server);
         const status = s ? word(s.status) : "not listed any more";
         const message = res.error ? `reconnect ${server} failed: ${res.error} (${status})` : `reconnected ${server}: ${status}`;
-        return result(message, McpReconnectResponseSchema, res);
+        // McpReconnected: the servers as thread.mcp reads them, and Claude's error.
+        return { message, resultJson: JSON.stringify({ status: await readFor(world, "thread.mcp", { id }), ...(res.error ? { error: res.error } : {}) }) };
       },
     }),
     open("view.open.mcp"),

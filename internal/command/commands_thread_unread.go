@@ -2,10 +2,12 @@ package command
 
 import (
 	"context"
+	"reflect"
 
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // thread.unread (docs/notes/thread-mark-unread.md): "Mark as Unread". An idle thread
@@ -31,6 +33,7 @@ type UnreadBackend interface {
 func threadUnread(b ThreadBackend, idArg ArgSpec) Command {
 	return Command{
 		Name: "thread.unread",
+		JSON: reflect.TypeFor[pageapi.ThreadBatch](),
 		// The user's own attention, like thread.snooze.clear: no agent needs it.
 		NoIndex: true,
 		Title:   "Mark as Unread",
@@ -53,7 +56,7 @@ func threadUnread(b ThreadBackend, idArg ArgSpec) Command {
 				return Result{}, err
 			}
 			s := res.Msg.GetThread()
-			return Result{Message: "marked thread " + threadLabel(s) + " unread", JSON: s}, nil
+			return Result{Message: "marked thread " + threadLabel(s) + " unread", JSON: oneThread(s.GetId())}, nil
 		},
 	}
 }

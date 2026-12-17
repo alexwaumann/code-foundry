@@ -2,6 +2,9 @@ package command
 
 import (
 	"context"
+	"reflect"
+
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // thread.snooze.default (docs/notes/put-away-chords.md): cmd+shift+s puts the thread in view
@@ -37,6 +40,7 @@ func threadSnoozeDefault(b ThreadBackend, idArg ArgSpec) Command {
 	}
 	cmd := Command{
 		Name:  "thread.snooze.default",
+		JSON:  reflect.TypeFor[pageapi.ThreadBatch](),
 		Title: "Snooze to Default",
 		Description: "Snooze a thread to your default snooze (Settings: Default snooze; tomorrow at 9:00 AM unless you change it), " +
 			"or save it for later when that is the default. As thread snooze with that time.",

@@ -2344,7 +2344,7 @@
     {
       "key": "keybindings.thread.archive",
       "title": "Archive or Unarchive Thread",
-      "description": "Archive a thread: Claude is closed, its terminals removed, and it is unpinned and listed apart. Without archived, toggles. Pinning or sending a message unarchives it too. A thread (or its page) may archive any thread, but unarchive only one it created (or below): another archived thread cannot be unarchived, messaged, pinned or snoozed by it: read it, or ask the user. On itself mid-turn: at turn's end.",
+      "description": "Archive a thread: Claude is closed, its terminals removed, and it is unpinned and listed apart. Pinning or sending a message unarchives it. A thread (or its page) may archive any thread, but unarchive only one it created (or below): another archived thread cannot be unarchived, messaged, pinned or snoozed by it: read it, or ask the user. On itself mid-turn: at turn's end.",
       "group": "keybindings",
       "type": "SETTING_TYPE_KEYBINDING",
       "defaultValue": "cmd+shift+a",
@@ -2448,7 +2448,7 @@
     {
       "key": "keybindings.thread.pin",
       "title": "Pin or Unpin Thread",
-      "description": "Pin a thread to the top of the thread list, or unpin it. Without pinned, toggles the current pin.",
+      "description": "Pin a thread to the top of the thread list, or unpin it.",
       "group": "keybindings",
       "type": "SETTING_TYPE_KEYBINDING",
       "placeholder": "thread.pin",

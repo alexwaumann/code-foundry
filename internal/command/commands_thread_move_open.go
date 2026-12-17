@@ -1,6 +1,9 @@
 package command
 
-import "context"
+import (
+	"context"
+	"reflect"
+)
 
 // ViewThreadMove is the ShowView name of thread.move.open: the move picker under a thread's
 // header crumb, for a thread without a project (docs/notes/move-no-project-2-gui.md). Its
@@ -23,6 +26,7 @@ func canOpenMove(c Context) bool {
 func threadMoveOpen(e Emitter, idArg ArgSpec) Command {
 	return Command{
 		Name:         "thread.move.open",
+		JSON:         reflect.TypeFor[EmitResult](),
 		NoIndex:      true,
 		Title:        "Move Thread to a Project or Workspace…",
 		Description:  "Open the move picker for a thread without a project: pick a project or workspace, where it works there, then Move (thread.move).",

@@ -7,12 +7,10 @@
 import { randomBytes } from "node:crypto";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { create } from "@bufbuild/protobuf";
-import { PermissionMode, RemovedThreadSchema, ThreadSchema, ThreadSetupPhase, ThreadState, ThreadStatus } from "../../../src/gen/codefoundry/v1/thread_lifecycle_pb";
+import { PermissionMode, RemovedThreadSchema, ThreadSetupPhase, ThreadState, ThreadStatus } from "../../../src/gen/codefoundry/v1/thread_lifecycle_pb";
 import {
   ReplyMark,
-  ResendThreadMessageResponseSchema,
   ThreadDecision,
-  ThreadItemSchema,
   ThreadRelation,
   type SendThreadMessageRequest,
 } from "../../../src/gen/codefoundry/v1/thread_pb";
@@ -24,8 +22,9 @@ import { MODELS } from "../../models";
 import { oneLine } from "../../thread";
 import type { World } from "../../world";
 import { answeredLine, describeRequest, parseAnswers, pendingIds, questionTexts, requestItem, requestResolved, respondedBefore, stillPending, threadLabel, askingThread, type ItemInit } from "./format";
-import { removedWaitResult } from "../lifecycleWords";
-import { result } from "./rpc";
+import { removedError } from "../lifecycleWords";
+import { plainResult } from "./rpc";
+import { threadRecord, transcriptItem } from "../../publicRecords";
 import { answerAsks, answersAsk, awaitReply, renotify } from "./subscriptions";
 import { waitThread } from "./wait";
 import { trimSpace } from "../../goStrings";
@@ -191,9 +190,9 @@ export function messageCommands(world: World): CommandEntry[] {
         }
         const atts = (a.attachments ?? "").split(",").map((s) => trimSpace(s)).filter(Boolean);
         logs.calls.push(`send ${id} ${a.text ?? ""}${atts.length > 0 ? ` [${atts.join(",")}]` : ""}`);
-        // A removed thread: removedWaitResult, exit 1 (not a usage error).
+        // A removed thread: not found, with what is known of it (exit 1, not a usage error).
         const gone = world.threads.has(id) ? undefined : world.threadNotFound(id).detail?.removed;
-        if (gone) return removedWaitResult(create(RemovedThreadSchema, gone), "");
+        if (gone) throw removedError(create(RemovedThreadSchema, gone), "");
         const item = sendMessage(world, {
           threadId: id,
           text: a.text ?? "",
@@ -209,8 +208,11 @@ export function messageCommands(world: World): CommandEntry[] {
         const marked = item.payload?.case === "userMessage" ? (item.payload.value.reply ?? ReplyMark.UNSPECIFIED) : ReplyMark.UNSPECIFIED;
         if (!wait && marked !== ReplyMark.UNSPECIFIED) sent += `. ${sentReply(world, by, id, marked, n)}`;
         else if (!wait && n > 0n) sent += `; ${sendNext(world, caller, id, n)}`;
-        if (!wait) return result(sent, ThreadItemSchema, item);
-        return waitThread(world, { id, until: "settled", after: item.id ?? "", limitMs: limit, what: `${sent}; `, by }, undefined);
+        const out = { item: transcriptItem(item, true) };
+        if (!wait) return plainResult(sent, out);
+        // ThreadSent: the message, and with wait the thread once it settled.
+        const settled = await waitThread(world, { id, until: "settled", after: item.id ?? "", limitMs: limit, what: `${sent}; `, by }, undefined);
+        return { ...settled, resultJson: JSON.stringify({ ...out, thread: JSON.parse(settled.resultJson) as unknown }) };
       },
     }),
     verb("thread.compact", {
@@ -222,7 +224,7 @@ export function messageCommands(world: World): CommandEntry[] {
         let msg = `compacting thread ${id}`;
         const n = item.ordinal ?? 0n;
         if (n > 0n) msg += ` (#${String(n)}); ${sendNext(world, askingThread(ctx, callerThread(ctx)), id, n)}`;
-        return result(msg, ThreadItemSchema, item);
+        return plainResult(msg, transcriptItem(item, true));
       },
     }),
     verb("thread.interrupt", {
@@ -243,7 +245,7 @@ export function messageCommands(world: World): CommandEntry[] {
         logs.calls.push(`cancel-message ${id} ${a.message ?? ""}`);
         const it = logs.cancelMessage(id, messageItemId(world, id, a.message ?? ""));
         const text = it.payload?.case === "userMessage" ? (it.payload.value.text ?? "") : "";
-        return result(`cancelled #${String(it.ordinal ?? 0n)} of thread ${id}; it said:\n${text}`, ThreadItemSchema, it);
+        return plainResult(`cancelled #${String(it.ordinal ?? 0n)} of thread ${id}; it said:\n${text}`, transcriptItem(it, true));
       },
     }),
     verb("thread.message.resend", {
@@ -254,7 +256,7 @@ export function messageCommands(world: World): CommandEntry[] {
         const r = logs.resendMessage(id, messageItemId(world, id, a.message ?? ""));
         let msg = `sent again to thread ${id} as #${String(r.item.ordinal ?? 0n)}`;
         if (r.gone.length > 0) msg += `; without ${r.gone.join(", ")}: no longer staged`;
-        return result(msg, ResendThreadMessageResponseSchema, { item: r.item, goneAttachments: r.gone });
+        return plainResult(msg, { item: transcriptItem(r.item, true), goneAttachments: r.gone });
       },
     }),
     verb("thread.respond", {
@@ -275,7 +277,7 @@ export function messageCommands(world: World): CommandEntry[] {
           const it = requestItem(items, req);
           if (it && requestResolved(it)) {
             const r = respondedBefore(items, pendingList, it, decision, a.answer ?? "");
-            return result(r.message, ThreadItemSchema, r.item);
+            return plainResult(r.message, transcriptItem(r.item, true));
           }
           throw new CommandError("invalid", `thread ${id} has no request ${req}${pendingIds(pendingList)}`);
         }
@@ -285,7 +287,7 @@ export function messageCommands(world: World): CommandEntry[] {
         let line = `${pending.summary ?? ""}: ${describeRequest(it)}`;
         if (it.payload?.case === "question" && Object.keys(it.payload.value.answers ?? {}).length > 0) line = answeredLine(it.payload.value.answers ?? {});
         line += `; ${stillPending(logs.pendingOf(id), pending.requestId ?? "")}`;
-        return result(line, ThreadItemSchema, it);
+        return plainResult(line, transcriptItem(it, true));
       },
     }),
     verb("thread.set-model", {
@@ -297,7 +299,7 @@ export function messageCommands(world: World): CommandEntry[] {
           logs.setModel(id, a.model ?? "");
         });
         const s = threadOf(world, id);
-        return result(`thread ${threadLabel(s)} uses ${modelLabel(s.model ?? "")}`, ThreadSchema, s);
+        return plainResult(`thread ${threadLabel(s)} uses ${modelLabel(s.model ?? "")}`, threadRecord(s));
       },
     }),
     verb("thread.set-mode", {
@@ -309,7 +311,7 @@ export function messageCommands(world: World): CommandEntry[] {
           logs.setPermission(id, a.permission ?? "");
         });
         const s = threadOf(world, id);
-        return result(`thread ${threadLabel(s)} runs ${a.permission ?? ""}`, ThreadSchema, s);
+        return plainResult(`thread ${threadLabel(s)} runs ${a.permission ?? ""}`, threadRecord(s));
       },
     }),
     verb("thread.set-effort", {
@@ -323,7 +325,7 @@ export function messageCommands(world: World): CommandEntry[] {
         let msg = `thread ${label} restarts with reasoning ${s.effort ?? ""}`;
         if (s.effortPending && onTurn(world, id)) msg = `thread ${label} switches to reasoning ${s.effort ?? ""} after this turn`;
         else if (notRunning(world, id)) msg = `thread ${label} uses reasoning ${s.effort ?? ""} from its next message`;
-        return result(msg, ThreadSchema, s);
+        return plainResult(msg, threadRecord(s));
       },
     }),
   ];

@@ -8,16 +8,17 @@ import (
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/command"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
-// thread.new --request-id sends the key; a reused thread prints so, focuses nothing and
+// thread.new --key sends the key; a reused thread prints so, focuses nothing and
 // answers the thread as JSON, as the first time.
 func TestThreadNewRequestID(t *testing.T) {
 	for _, reused := range []bool{false, true} {
 		reg, b, e := newLifecycleRegistry(t)
 		b.Reused = reused
 		res, err := reg.Invoke(context.Background(), command.Context{}, "thread.new",
-			map[string]string{"project": "r1", "request-id": "k1", "name": "fix"})
+			map[string]string{"project": "r1", "key": "k1", "name": "fix"})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -33,7 +34,7 @@ func TestThreadNewRequestID(t *testing.T) {
 		if res.Message != wantMsg || len(e.Intents()) != wantIntents {
 			t.Errorf("reused %v: message %q, %d intents", reused, res.Message, len(e.Intents()))
 		}
-		if s, ok := res.JSON.(*v1.Thread); !ok || s.GetId() != "s1" {
+		if s, ok := res.JSON.(pageapi.ThreadSummary); !ok || s.ID != "s1" {
 			t.Errorf("JSON = %v", res.JSON)
 		}
 	}

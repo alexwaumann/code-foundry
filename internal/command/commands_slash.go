@@ -3,6 +3,7 @@ package command
 import (
 	"context"
 	"fmt"
+	"reflect"
 	"strings"
 	"text/tabwriter"
 
@@ -10,6 +11,7 @@ import (
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // A running thread's slash commands (docs/notes/slash-commands-1-daemon.md):
@@ -27,19 +29,11 @@ var (
 	_ SlashBackend = codefoundryv1connect.ThreadServiceClient(nil)
 )
 
-// SlashCommandJSON is one entry of thread.commands' JSON result (a list).
-type SlashCommandJSON struct {
-	Name         string   `json:"name"`
-	Description  string   `json:"description"`
-	ArgumentHint string   `json:"argumentHint"`
-	Aliases      []string `json:"aliases,omitempty"`
-	Builtin      bool     `json:"builtin"`
-}
-
 // RegisterSlash registers thread.commands.
 func RegisterSlash(r *Registry, b SlashBackend) error {
 	return r.Register(Command{
 		Name:      "thread.commands",
+		JSON:      reflect.TypeFor[pageapi.SlashCommandList](),
 		NoPalette: true,
 		ReadOnly:  true,
 		Title:     "Show Thread Slash Commands",
@@ -49,17 +43,12 @@ func RegisterSlash(r *Registry, b SlashBackend) error {
 		NoKeybinding: true,
 		Args:         []ArgSpec{{Name: "id", Type: String, Required: true, Positional: true, Context: ContextThread, ID: ThreadID, Description: "Thread id" + IDHelp}},
 		When:         hasThread,
-		Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
+		Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
 			res, err := b.SlashCommands(ctx, connect.NewRequest(&v1.SlashCommandsRequest{ThreadId: a.String("id")}))
 			if err != nil {
 				return Result{}, err
 			}
-			cs := res.Msg.GetCommands()
-			list := make([]SlashCommandJSON, len(cs))
-			for i, c := range cs {
-				list[i] = SlashCommandJSON{Name: c.GetName(), Description: c.GetDescription(), ArgumentHint: c.GetArgumentHint(), Aliases: c.GetAliases(), Builtin: c.GetBuiltin()}
-			}
-			return Result{Message: FormatSlashCommands(cs), JSON: list}, nil
+			return withRead[pageapi.SlashCommandList](ctx, r, uctx, "thread.commands", a, Result{Message: FormatSlashCommands(res.Msg.GetCommands())}, nil)
 		},
 	})
 }

@@ -3,8 +3,7 @@
  * on (Thread.snooze_event) and what it can wait on now (thread.snooze.events' JSON), as view
  * models. Generated types stay here.
  */
-import { fromJsonString } from "@bufbuild/protobuf";
-import { SnoozeEventsResponseSchema, type ThreadSnoozeEvent } from "@/gen/codefoundry/v1/thread_lifecycle_pb";
+import type { ThreadSnoozeEvent } from "@/gen/codefoundry/v1/thread_lifecycle_pb";
 import { ms } from "./timestamp";
 
 /** What a snoozed thread waits on. */
@@ -69,16 +68,29 @@ export interface SnoozeEventsView {
 
 export const NO_SNOOZE_EVENTS: SnoozeEventsView = { pullRequests: [], plugins: [], recentPlugins: [] };
 
-/** thread.snooze.events' JSON (SnoozeEventsResponse); null when it is not one. */
+/** thread.snooze.events' JSON (the read thread.snooze-events); null when it is not one. */
 export function parseSnoozeEvents(json: string): SnoozeEventsView | null {
+  let v: unknown;
   try {
-    const m = fromJsonString(SnoozeEventsResponseSchema, json || "{}", { ignoreUnknownFields: true });
-    return {
-      pullRequests: m.pullRequests.map((p) => ({ target: p.target, number: p.number, title: p.title, conditions: [...p.conditions] })),
-      plugins: m.plugins.map((p) => ({ target: p.target, title: p.title, pluginName: p.pluginName, args: { ...p.args } })),
-      recentPlugins: [...m.recentPlugins],
-    };
+    v = JSON.parse(json || "{}");
   } catch {
     return null;
   }
+  if (!isRecord(v)) return null;
+  const list = (x: unknown): unknown[] => (Array.isArray(x) ? x : []);
+  const str = (x: unknown): string => (typeof x === "string" ? x : "");
+  return {
+    pullRequests: list(v.pullRequests).filter(isRecord).map((p) => ({
+      target: str(p.target), number: typeof p.number === "number" ? p.number : 0, title: str(p.title), conditions: list(p.conditions).map(str).filter(Boolean),
+    })),
+    plugins: list(v.plugins).filter(isRecord).map((p) => ({
+      target: str(p.target), title: str(p.title), pluginName: str(p.pluginName),
+      args: Object.fromEntries(list(p.args).filter(isRecord).map((a) => [str(a.name), str(a.value)])),
+    })),
+    recentPlugins: list(v.recentPlugins).map(str).filter(Boolean),
+  };
+}
+
+function isRecord(v: unknown): v is Record<string, unknown> {
+  return typeof v === "object" && v !== null && !Array.isArray(v);
 }

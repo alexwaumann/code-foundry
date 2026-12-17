@@ -42,9 +42,10 @@ func TestThreadArchive(t *testing.T) {
 		wantMsg    string
 		wantReqs   []proto.Message
 	}{
-		{name: "toggle archives an idle thread without asking", ctx: command.Context{ActiveThreadID: "s5", ActiveView: "thread"},
+		// archived is true when left out: the command sets, never toggles.
+		{name: "an idle thread archives without asking", ctx: command.Context{ActiveThreadID: "s5", ActiveView: "thread"},
 			current: live(v1.ThreadStatus_THREAD_STATUS_IDLE, "at prompt"),
-			wantMsg: "archived thread drv (s5)", wantReqs: []proto.Message{get, cascade, get, archive}},
+			wantMsg: "archived thread drv (s5)", wantReqs: []proto.Message{get, cascade, archive}},
 		{name: "a finished turn archives without asking", args: map[string]string{"id": "s5", "archived": "true"},
 			current: live(v1.ThreadStatus_THREAD_STATUS_NEEDS_ATTENTION, "finished"),
 			wantMsg: "archived thread drv (s5)", wantReqs: []proto.Message{get, cascade, archive}},
@@ -92,13 +93,10 @@ func TestThreadArchive(t *testing.T) {
 			current: &v1.Thread{State: connected, Status: v1.ThreadStatus_THREAD_STATUS_BUSY},
 			wantAsk: "Archive thread s5? Claude is still working; archiving ends the turn."},
 		{name: "a working thread archives once confirmed", args: map[string]string{"id": "s5"}, current: busy, confirmed: true,
-			wantMsg: "archived thread drv (s5)", wantReqs: []proto.Message{get, archive}},
-		{name: "toggle unarchives without asking, even a working thread", args: map[string]string{"id": "s5"},
+			wantMsg: "archived thread drv (s5)", wantReqs: []proto.Message{archive}},
+		{name: "unarchive does not ask, even of a working thread", args: map[string]string{"id": "s5", "archived": "false"},
 			current: &v1.Thread{Name: "drv", State: connected, Status: v1.ThreadStatus_THREAD_STATUS_BUSY, ArchivedAt: archivedAt},
-			wantMsg: "unarchived thread drv (s5)", wantReqs: []proto.Message{get, get, unarchive}},
-		{name: "explicit unarchive", args: map[string]string{"id": "s5", "archived": "false"},
-			current: &v1.Thread{Name: "drv", State: v1.ThreadState_THREAD_STATE_DISCONNECTED, ArchivedAt: archivedAt},
-			wantMsg: "unarchived thread drv (s5)", wantReqs: []proto.Message{get, unarchive}},
+			wantMsg: "unarchived thread drv (s5)", wantReqs: []proto.Message{unarchive}},
 		{name: "re-archiving an archived thread", args: map[string]string{"id": "s5", "archived": "true"},
 			current: &v1.Thread{Name: "drv", State: v1.ThreadState_THREAD_STATE_DISCONNECTED, ArchivedAt: archivedAt},
 			wantMsg: "archived thread drv (s5)", wantReqs: []proto.Message{get, cascade, archive}},

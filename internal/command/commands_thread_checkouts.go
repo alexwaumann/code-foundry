@@ -3,12 +3,14 @@ package command
 import (
 	"context"
 	"fmt"
+	"reflect"
 	"strings"
 	"text/tabwriter"
 
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // CheckoutsBackend backs thread.checkouts.
@@ -18,9 +20,10 @@ type CheckoutsBackend interface {
 
 // threadCheckouts is thread.checkouts: a thread's project set and where each member is
 // (docs/notes/workspaces-v2-1-threads.md). It replaces workspace.members.
-func threadCheckouts(b CheckoutsBackend) Command {
+func threadCheckouts(r *Registry, b CheckoutsBackend) Command {
 	return Command{
 		Name:         "thread.checkouts",
+		JSON:         reflect.TypeFor[pageapi.ThreadCheckoutList](),
 		NoPalette:    true,
 		ReadOnly:     true,
 		Title:        "Thread Checkouts",
@@ -30,7 +33,7 @@ func threadCheckouts(b CheckoutsBackend) Command {
 		Args: []ArgSpec{
 			{Name: "id", Type: String, DefaultToThreadEnv: true, ID: ThreadID, Positional: true,
 				Description: "Thread id (default: yours, else the one holding cwd)"},
-			{Name: "cwd", Type: Path, DefaultToCwd: true, Description: "A path in one of its checkouts"},
+			{Name: "cwd", Type: Path, DefaultToCwd: true, CLIOnly: true, Description: "A path in one of its checkouts"},
 		},
 		Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
 			id := strings.TrimSpace(a.String("id"))
@@ -41,7 +44,12 @@ func threadCheckouts(b CheckoutsBackend) Command {
 			if err != nil {
 				return Result{}, err
 			}
-			return Result{Message: FormatCheckouts(res.Msg), JSON: res.Msg}, nil
+			v, ok, err := sameRead[pageapi.ThreadCheckoutList](ctx, r, uctx, "thread.checkouts", a, map[string]any{"id": res.Msg.GetThread().GetId()})
+			out := Result{Message: FormatCheckouts(res.Msg)}
+			if ok {
+				out.JSON = v
+			}
+			return out, err
 		},
 	}
 }

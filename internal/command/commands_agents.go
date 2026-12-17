@@ -3,6 +3,7 @@ package command
 import (
 	"context"
 	"fmt"
+	"reflect"
 	"strings"
 	"text/tabwriter"
 	"time"
@@ -11,6 +12,7 @@ import (
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // A thread's subagent runs (docs/notes/agents-1-daemon.md): thread.agents prints them;
@@ -38,6 +40,7 @@ func RegisterAgents(r *Registry, b AgentsBackend, e Emitter) error {
 	return r.RegisterAll(
 		Command{
 			Name:      "thread.agents",
+			JSON:      reflect.TypeFor[pageapi.ThreadAgentList](),
 			NoPalette: true,
 			ReadOnly:  true,
 			Title:     "Show Thread Agents",
@@ -48,7 +51,7 @@ func RegisterAgents(r *Registry, b AgentsBackend, e Emitter) error {
 			NoKeybinding: true,
 			Args:         []ArgSpec{{Name: "id", Type: String, Required: true, Positional: true, Context: ContextThread, ID: ThreadID, Description: "Thread id" + IDHelp}},
 			When:         hasThread,
-			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
+			Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
 				res, err := b.ListItems(ctx, connect.NewRequest(&v1.ListThreadItemsRequest{ThreadId: a.String("id")}))
 				if err != nil {
 					return Result{}, err
@@ -60,7 +63,7 @@ func RegisterAgents(r *Registry, b AgentsBackend, e Emitter) error {
 					return Result{}, err
 				}
 				shells := int(got.Msg.GetThread().GetBackgroundShellsRunning())
-				return Result{Message: FormatAgents(runs, shells, time.Now()), JSON: &v1.ThreadAgentsChange{ThreadId: snap.GetThreadId(), Seq: snap.GetSeq(), Agents: runs}}, nil
+				return withRead[pageapi.ThreadAgentList](ctx, r, uctx, "thread.agents", a, Result{Message: FormatAgents(runs, shells, time.Now())}, nil)
 			},
 		},
 	)

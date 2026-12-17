@@ -8,14 +8,15 @@
  * into the creator's conversation (mock/wakeText.ts deliverAsk), within its wake limit.
  */
 import { timestampDate, type Timestamp } from "@bufbuild/protobuf/wkt";
-import { ThreadReportStatus, ThreadSchema, ThreadState, ThreadStatus, type AskThreadRequest, type ReportThreadRequest, type SetThreadBudgetRequest } from "../../../src/gen/codefoundry/v1/thread_lifecycle_pb";
-import { MessageOrigin, PassUpQuestionResponseSchema, ThreadRequestState, type PassUpQuestionRequest } from "../../../src/gen/codefoundry/v1/thread_pb";
+import { ThreadReportStatus, ThreadState, ThreadStatus, type AskThreadRequest, type ReportThreadRequest, type SetThreadBudgetRequest } from "../../../src/gen/codefoundry/v1/thread_lifecycle_pb";
+import { MessageOrigin, ThreadRequestState, type PassUpQuestionRequest } from "../../../src/gen/codefoundry/v1/thread_pb";
 import { verb, type CommandEntry } from "../../command";
 import { CommandError } from "../../errors";
 import type { World } from "../../world";
 import { goTable, plural, questionsOf, threadLabel, type ItemInit, type ThreadInit } from "./format";
-import { plainResult, result } from "./rpc";
+import { plainResult } from "./rpc";
 import { setAskSource } from "./wait";
+import { threadRecord, transcriptItem } from "../../publicRecords";
 import { create } from "@bufbuild/protobuf";
 import { RemovedThreadSchema } from "../../../src/gen/codefoundry/v1/thread_lifecycle_pb";
 import { resolveId } from "../../invoke";
@@ -262,13 +263,24 @@ function threadReports(world: World, a: Record<string, string>): Record<string, 
       labels: [...t.labels],
       ...(m.costUsd ? { costUsd: m.costUsd } : {}),
       ...(depth !== undefined ? { depth } : {}),
+      json: reportedJson(m, depth),
     };
   });
   for (const r of listed.removed) {
-    const row = removedReport(create(RemovedThreadSchema, r));
-    if (!row.costUsd) delete row.costUsd;
-    if (!row.reportSummary) delete row.reportSummary;
-    rows.push(row);
+    const gone = create(RemovedThreadSchema, r);
+    let data: unknown;
+    try {
+      data = gone.reportData ? JSON.parse(gone.reportData) : undefined;
+    } catch {
+      data = gone.reportData;
+    }
+    rows.push({
+      id: gone.id, name: gone.name, reportStatus: reportName(gone.reportStatus) || "none",
+      ...(gone.reportSummary ? { reportSummary: gone.reportSummary } : {}),
+      ...(data !== undefined ? { reportData: data } : {}),
+      removed: true, ...(gone.costUsd ? { costUsd: gone.costUsd } : {}),
+      json: removedReport(gone),
+    });
   }
   const status = a.status ?? "";
   const limit = Number(a.limit || "0");
@@ -279,6 +291,18 @@ function threadReports(world: World, a: Record<string, string>): Record<string, 
     if (limit > 0 && out.length === limit) break;
   }
   return out;
+}
+
+/** A row as thread.reports' --json has it (ReportedThread): the report as thread.get has it. */
+const reportedThread = (r: Record<string, unknown>) => r.json as Record<string, unknown>;
+
+/** threadReport: a live thread's row of thread.reports' --json. */
+function reportedJson(m: ThreadInit, depth: number | undefined): Record<string, unknown> {
+  const rec = threadRecord(m);
+  return {
+    id: m.id ?? "", ...(m.name ? { name: m.name } : {}), status: rec.status, ...(rec.report ? { report: rec.report } : {}),
+    ...(m.createdBy ? { createdBy: m.createdBy } : {}), labels: [...(m.labels ?? [])], costUsd: m.costUsd ?? 0, ...(depth !== undefined ? { depth } : {}),
+  };
 }
 
 const STALE_NOTE = "(report predates its last message)";
@@ -336,7 +360,7 @@ export function metadataCommands(world: World): CommandEntry[] {
         let msg = `reported ${reportName(s.reportStatus ?? ThreadReportStatus.UNSPECIFIED)} on thread ${threadLabel(s)}`;
         if (res.summaryCutFrom > 0) msg += ` (the summary had ${String(res.summaryCutFrom)} characters and was cut to 1000; details belong in --data)`;
         if (s.reportSummary) msg += `: ${s.reportSummary}`;
-        return result(msg, ThreadSchema, s);
+        return plainResult(msg, threadRecord(s));
       },
     }),
     verb("thread.ask", {
@@ -347,7 +371,7 @@ export function metadataCommands(world: World): CommandEntry[] {
         const msg = res.repeated
           ? `you just asked thread ${who} that; nothing was sent`
           : `asked thread ${who}; keep working on your assumption. If it is right you will not hear back; if it is wrong you get an answer. ${ASK_RULE}`;
-        return result(msg, ThreadSchema, res.creator);
+        return plainResult(msg, threadRecord(res.creator));
       },
     }),
     verb("thread.budget", {
@@ -357,7 +381,7 @@ export function metadataCommands(world: World): CommandEntry[] {
         const s = res.thread;
         const spent = `spent ${formatUSD(s.costUsd ?? 0)}`;
         const msg = s.budgetUsd ? `budget of thread ${threadLabel(s)}: ${formatBudget(s.budgetUsd)} (${spent})` : `removed the budget of thread ${threadLabel(s)} (${spent})`;
-        return result(msg, ThreadSchema, s);
+        return plainResult(msg, threadRecord(s));
       },
     }),
     verb("thread.reports", {
@@ -366,7 +390,7 @@ export function metadataCommands(world: World): CommandEntry[] {
         if (limit < 0) throw new CommandError("invalid", `limit must be 0 (no limit) or more, not ${String(limit)}`);
         const out = threadReports(world, a);
         const f = { archived: a.archived === "true" || a.all === "true", all: a.all === "true", tree: (a["descendants-of"] ?? "") !== "" };
-        return plainResult(formatThreadReports(out, f, a.full === "true"), out);
+        return plainResult(formatThreadReports(out, f, a.full === "true"), out.map(reportedThread));
       },
     }),
     verb("thread.pass-up", {
@@ -377,7 +401,8 @@ export function metadataCommands(world: World): CommandEntry[] {
         msg += res.threadAsk
           ? "It goes on with its assumption; the user's answer reaches it as your message, and you are woken with the answer"
           : "It waits on the answer, which reaches it as if the user had answered it there; you are woken with the answer";
-        return result(msg, PassUpQuestionResponseSchema, res);
+        // PassedUp: the worker as thread.get reads it, and the item that asked.
+        return plainResult(msg, { thread: threadRecord(res.worker), question: res.question, item: transcriptItem(res.item, true), permission: res.permission, threadAsk: res.threadAsk });
       },
     }),
   ];

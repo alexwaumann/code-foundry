@@ -9,6 +9,7 @@ import (
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/internal/publicrecord"
 )
 
 // ProjectSetBackend backs thread.project.add and thread.project.remove.
@@ -57,6 +58,7 @@ func threadWorkspaceOf(ctx context.Context, b ThreadBackend, id string) string {
 func threadProjectAdd(b ThreadBackend, idArg ArgSpec) Command {
 	return Command{
 		Name:        "thread.project.add",
+		JSON:        threadRecord,
 		NoPalette:   true,
 		Title:       "Add Project to Thread",
 		Description: "Add a project to a thread (in worktree mode a worktree on its branch). It leaves its workspace; Claude restarts when idle.",
@@ -74,7 +76,7 @@ func threadProjectAdd(b ThreadBackend, idArg ArgSpec) Command {
 			}
 			s := res.Msg.GetThread()
 			msg := fmt.Sprintf("added %s to thread %s (%s)", a.String("project"), threadLabel(s), projectCount(len(s.GetProjectIds())))
-			return Result{Message: msg + setChangeNote(before, s), JSON: s}, nil
+			return Result{Message: msg + setChangeNote(before, s), JSON: publicrecord.Thread(s)}, nil
 		},
 	}
 }
@@ -85,6 +87,7 @@ func threadProjectAdd(b ThreadBackend, idArg ArgSpec) Command {
 func threadProjectRemove(b ThreadBackend, idArg ArgSpec) Command {
 	return Command{
 		Name:        "thread.project.remove",
+		JSON:        threadRecord,
 		NoPalette:   true,
 		Title:       "Remove Project from Thread",
 		Description: "Remove a project (not the cwd's) from a thread; its checkout stays. As add, it leaves its workspace.",
@@ -116,7 +119,7 @@ func threadProjectRemove(b ThreadBackend, idArg ArgSpec) Command {
 			}
 			s := res.Msg.GetThread()
 			msg := fmt.Sprintf("removed %s from thread %s (%s); its checkout stays on disk", a.String("project"), threadLabel(s), projectCount(len(s.GetProjectIds())))
-			return Result{Message: msg + setChangeNote(before, s), JSON: s}, nil
+			return Result{Message: msg + setChangeNote(before, s), JSON: publicrecord.Thread(s)}, nil
 		},
 	}
 }

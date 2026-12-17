@@ -35,7 +35,7 @@ ones you create stay out of it: they are yours to answer.
    ```
    code-foundry thread new --projects <project id> --new-worktree \
      --name "Fix the login redirect" --brief "What and why, at most 500 characters" \
-     --labels bug,auth --notify --request-id fix-login-redirect \
+     --labels bug,auth --notify --key fix-login-redirect \
      --prompt @/abs/task.md
    ```
 
@@ -85,7 +85,7 @@ ones you create stay out of it: they are yours to answer.
    restarts, interrupts, following up from a wake turn (never `send --wait` there).
 3. **Collect.** `code-foundry thread reports --created-by $CODE_FOUNDRY_THREAD` prints one
    line per child (`finished`: its turn ended, with the head of its last message; `-`: not
-   yet). `thread read <id>` prints its last 20 items (`--since <nextSince>` reads on); answer with `thread respond --id`.
+   yet). `thread read <id>` prints its last 20 items (`--after <next>` reads on); answer with `thread respond --id`.
 4. **Check the batch before the roll-up**: for each pair of branches that touch one
    file, whether they fit together (`reference/patterns.md` §8: pairwise `git merge-tree`,
    other open threads' branches included); tell the user what overlaps or conflicts.
@@ -125,7 +125,7 @@ To discard a child's work: `reference/patterns.md` §7.
   you) or `--reply none` (it neither confirms nor reports back): `reference/messages.md`.
 - Long or multi-line text: write a file (Write tool), pass `@<path>`.
 - Ids (`s-...`, `r-...`, `sub-...`) take a unique suffix of 4+ characters.
-- `--request-id <task-key>` makes `thread new` safe to retry: the same key returns the
+- `--key <task-key>` makes `thread new` safe to retry: the same key returns the
   first thread (for 24 hours) and starts nothing. `--budget 5` caps a child's cost in USD.
 - `--json` gives a structured answer. Exit 0 done, 1 failed, refused or timed out, 2 a usage
   mistake or a command that confirms, without `--yes` (it does nothing).

@@ -198,9 +198,6 @@ func TestThreadSnoozeEvents(t *testing.T) {
 	if res.Message != want {
 		t.Errorf("message =\n%s\nwant\n%s", res.Message, want)
 	}
-	if !proto.Equal(res.JSON.(proto.Message), b.Events) {
-		t.Errorf("json = %v", res.JSON)
-	}
 	if got := b.Requests(); !slices.EqualFunc(got, []proto.Message{&v1.SnoozeEventsRequest{Id: "s5"}, &v1.SnoozeEventsRequest{Id: "s5"}}, proto.Equal) {
 		t.Errorf("requests = %v", got)
 	}

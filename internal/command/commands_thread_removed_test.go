@@ -2,6 +2,7 @@ package command_test
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -52,18 +53,17 @@ func TestRemovedThreadCommands(t *testing.T) {
 		cmd      string
 		args     map[string]string
 		wantMsg  string
-		wantCost float64
 		wantCode connect.Code
 	}{
 		{name: "get", cmd: "thread.get", args: map[string]string{"id": "s-2a058e5a795a"},
-			wantMsg: removed + "created by: s-p\nlabels: e4\n" + report + cost, wantCost: 0.094},
+			wantMsg: removed + "created by: s-p\nlabels: e4\n" + report + cost},
 		{name: "get by suffix", cmd: "thread.get", args: map[string]string{"id": "2a058e5a795a"},
-			wantMsg: removed + "created by: s-p\nlabels: e4\n" + report + cost, wantCost: 0.094},
+			wantMsg: removed + "created by: s-p\nlabels: e4\n" + report + cost},
 		{name: "get, unnamed and unreported", cmd: "thread.get", args: map[string]string{"id": "s-00000000000q"}, wantMsg: plain},
-		{name: "wait", cmd: "thread.wait", args: map[string]string{"id": "s-2a058e5a795a"}, wantMsg: removed + report + cost, wantCost: 0.094},
-		{name: "wait by suffix", cmd: "thread.wait", args: map[string]string{"id": "8e5a795a"}, wantMsg: removed + report + cost, wantCost: 0.094},
+		{name: "wait", cmd: "thread.wait", args: map[string]string{"id": "s-2a058e5a795a"}, wantMsg: removed + "created by: s-p\nlabels: e4\n" + report + cost},
+		{name: "wait by suffix", cmd: "thread.wait", args: map[string]string{"id": "8e5a795a"}, wantMsg: removed + "created by: s-p\nlabels: e4\n" + report + cost},
 		{name: "wait after an item", cmd: "thread.wait", args: map[string]string{"id": "s-00000000000q", "after": "3"}, wantMsg: plain},
-		{name: "read", cmd: "thread.read", args: map[string]string{"id": "s-2a058e5a795a"}, wantMsg: removed + report + cost, wantCost: 0.094},
+		{name: "read", cmd: "thread.read", args: map[string]string{"id": "s-2a058e5a795a"}, wantMsg: removed + "created by: s-p\nlabels: e4\n" + report + cost},
 		{name: "read by suffix", cmd: "thread.read", args: map[string]string{"id": "000q"}, wantMsg: plain},
 		{name: "items", cmd: "thread.items", args: map[string]string{"id": "s-00000000000q"}, wantMsg: plain},
 		{name: "send", cmd: "thread.send", args: map[string]string{"id": "s-00000000000q", "text": "hi"}, wantMsg: plain},
@@ -80,15 +80,10 @@ func TestRemovedThreadCommands(t *testing.T) {
 				}
 				return
 			}
-			if err != nil {
-				t.Fatal(err)
-			}
-			r, ok := res.JSON.(command.ThreadReport)
-			if res.Message != tt.wantMsg || res.ExitCode != 1 || !ok || !r.Removed || r.Status != "removed" || r.RemovedAt == nil {
-				t.Errorf("result = %q (exit %d, JSON %+v), want\n%s", res.Message, res.ExitCode, res.JSON, tt.wantMsg)
-			}
-			if d := r.CostUSD - tt.wantCost; d > 1e-9 || d < -1e-9 {
-				t.Errorf("costUsd = %v, want %v", r.CostUSD, tt.wantCost)
+			// As a read of it: not found, with what is known of it.
+			var ce *connect.Error
+			if !errors.As(err, &ce) || ce.Code() != connect.CodeNotFound || ce.Message() != tt.wantMsg {
+				t.Errorf("result = %q, %v, want not found:\n%s", res.Message, err, tt.wantMsg)
 			}
 		})
 	}

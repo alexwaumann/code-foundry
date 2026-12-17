@@ -8,7 +8,7 @@
  * commands_thread_*.go; the RPCs internal/api's thread_*.go over the store's rules
  * (lifecycleBackend.ts), so a refusal reads the same from the CLI, a page or the GUI.
  */
-import { create, toJson, toJsonString, type MessageInitShape } from "@bufbuild/protobuf";
+import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
 import type { UiContext } from "../../src/gen/codefoundry/v1/command_pb";
@@ -34,6 +34,8 @@ import { retiredUsage } from "../usage";
 import { TRANSCRIPT_MISSING_MESSAGE, type MockThread, type World } from "../world";
 import type { AreaCommands, AreaService } from "./area";
 import * as B from "./lifecycleBackend";
+import { readFor } from "../readRegistry";
+import { threadRecord } from "../publicRecords";
 import { resolveProject } from "./projectRules";
 import { checkNotify, notifyCreator } from "./conversation/subscriptions";
 import {
@@ -42,6 +44,7 @@ import {
   changeCounts,
   createdMessage,
   eachThread,
+  oneThread,
   formatCheckouts,
   formatPlacement,
   formatSnoozeTime,
@@ -55,7 +58,7 @@ import {
   parseSnoozeUntil,
   parseWakeArgs,
   removedAlongText,
-  removedGetResult,
+  removedError,
   REMOVE_MANY_WHAT,
   REMOVE_ONE_WHAT,
   result,
@@ -109,9 +112,9 @@ function waitsForTurn(c: Ctx, s: Thread): boolean {
   return askingThread(c) === s.id && midTurn(s) !== "";
 }
 
-/** The Thread as the command's JSON (protojson). */
+/** The Thread as the command's JSON: the record thread.get reads (publicrecord.Thread). */
 function json(t: Thread): string {
-  return toJsonString(ThreadSchema, t);
+  return JSON.stringify(threadRecord(t));
 }
 
 /** The name of a project for a message (Registry.projectNamer). */
@@ -532,8 +535,7 @@ function archiveConfirm(w: World, c: Ctx, a: Args): string {
   const t = w.threads.get(ids[0] ?? "");
   if (!t) return "";
   const s = msg(w, t);
-  const archiving = has(a, "archived") ? bool(a, "archived") : s.archivedAt === undefined;
-  return archiving ? archiveOneConfirm(w, c, s) : "";
+  return archiveTarget(a) ? archiveOneConfirm(w, c, s) : "";
 }
 
 /** removeConfirm. */
@@ -662,10 +664,11 @@ function snoozeRequest(a: Args, now: Date): SnoozeReq {
 
 /** The single-thread snooze's reply. */
 function snoozeReply(s: Thread, now: Date): InvokeResult {
-  if (s.snoozeEvent) return result(`snoozed thread ${threadLabel(s)} until ${s.snoozeEvent.waitingFor}`, json(s));
-  if (s.savedAt) return result(`saved thread ${threadLabel(s)} for later`, json(s));
-  if (s.snoozedUntil) return result(`snoozed thread ${threadLabel(s)} until ${formatSnoozeTime(timestampDate(s.snoozedUntil), now)}`, json(s));
-  return result(`unsnoozed thread ${threadLabel(s)}`, json(s));
+  const one = oneThread(s.id);
+  if (s.snoozeEvent) return result(`snoozed thread ${threadLabel(s)} until ${s.snoozeEvent.waitingFor}`, one);
+  if (s.savedAt) return result(`saved thread ${threadLabel(s)} for later`, one);
+  if (s.snoozedUntil) return result(`snoozed thread ${threadLabel(s)} until ${formatSnoozeTime(timestampDate(s.snoozedUntil), now)}`, one);
+  return result(`unsnoozed thread ${threadLabel(s)}`, one);
 }
 
 /** thread.snooze's Run. */
@@ -714,9 +717,9 @@ function listResponse(w: World, f: Parameters<typeof B.list>[1], caller: string)
 }
 
 /** thread.list. */
-function runList(w: World, c: Ctx, a: Args): InvokeResult {
+async function runList(w: World, c: Ctx, a: Args): Promise<InvokeResult> {
   const limit = Number(a.limit ?? "50");
-  if (limit < 0) throw B.argError(`limit must be 0 (no limit) or more, not ${String(limit)}`);
+  if (limit < 1) throw B.argError(`limit must be 1 or more, not ${String(limit)}`);
   let by = trimSpace(a["created-by"] ?? "");
   if (by && by !== "user") by = resolveId("thread", by, [...w.threads.keys()]);
   const f = {
@@ -734,12 +737,27 @@ function runList(w: World, c: Ctx, a: Args): InvokeResult {
     includeResident: bool(a, "resident"),
     createdBy: by,
   };
-  const res = create(ListThreadsResponseSchema, listResponse(w, f, callerThread(c)));
+  // The read chooses the threads (readArgs: a flag goes when given or true); the daemon's
+  // list adds only the removed ones, which the read has no argument for.
+  const given = (name: string) => has(a, name) || bool(a, name);
+  const read = await readFor(w, "thread.list", {
+    ...(has(a, "ids") ? { ids: splitList(a.ids) } : {}),
+    ...Object.fromEntries((["all", "archived", "only-archived", "snoozed", "pinned", "sidebar", "resident"] as const)
+      .filter(given).map((name) => [name.replace(/-(.)/g, (_m, ch: string) => ch.toUpperCase()), bool(a, name)])),
+    ...Object.fromEntries((["status", "state", "project", "workspace", "label", "descendants-of", "plugin"] as const)
+      .filter((name) => has(a, name)).map((name) => [name.replace(/-(.)/g, (_m, ch: string) => ch.toUpperCase()), a[name] ?? ""])),
+    ...(by ? { createdBy: by } : {}),
+    limit,
+  }, callerThread(c)) as { items: { id: string }[] };
+  const res = create(ListThreadsResponseSchema, listResponse(w, { ...f, all: true, includeArchived: false, status: ThreadStatus.UNSPECIFIED, state: ThreadState.UNSPECIFIED,
+    project: "", workspace: "", labels: [], limit: 0, owner: "", includeResident: false, createdBy: "" }, callerThread(c)));
+  const byId = new Map(res.threads.map((t) => [t.id, t]));
+  const threads = read.items.flatMap(({ id }) => byId.get(id) ?? []);
   const names = new Map<string, string>([...w.threads.values()].map((t) => [t.id, t.name]));
   const projects = [...w.projects.values()].map((p) => ({ id: p.id, name: p.name, worktrees: p.worktrees.map((x) => ({ path: x.path, branch: x.branch })) }));
   const workspaces = Object.fromEntries([...w.workspaces.values()].map((x) => [x.id, x.name]));
-  const text = formatThreadList(res.threads, res.removed, projects, workspaces, names, { owner: f.owner, all: f.all, includeArchived: f.includeArchived, descendantsOf: f.descendantsOf, limit }, new Date());
-  return result(text, toJsonString(ListThreadsResponseSchema, res));
+  const text = formatThreadList(threads, res.removed, projects, workspaces, names, { owner: f.owner, all: f.all, includeArchived: f.includeArchived, descendantsOf: f.descendantsOf, limit }, new Date());
+  return result(text, read);
 }
 
 /** The removed thread a lookup error carries, if any. */
@@ -754,7 +772,7 @@ function runGet(w: World, a: Args): InvokeResult {
     t = create(ThreadSchema, B.getThread(w, a.id ?? "", true));
   } catch (err) {
     const r = removedOf(err);
-    if (r) return removedGetResult(r);
+    if (r) throw removedError(r, "");
     throw err;
   }
   const names = new Map<string, string>([[t.id, t.name]]);
@@ -823,7 +841,7 @@ export const commands: AreaCommands = (w) => {
       when: hasThread,
       run: (_c, a) => {
         const s = msg(w, B.rename(w, a.id ?? "", a.name ?? ""));
-        return out(result(`renamed thread ${threadLabel(s)}`, json(s)));
+        return out(result(`renamed thread ${threadLabel(s)}`));
       },
     }),
     verb("thread.regenerate-name", {
@@ -867,7 +885,7 @@ export const commands: AreaCommands = (w) => {
         const id = ids[0] ?? "";
         putAwayFirst(w, id, next, "close");
         B.remove(w, id);
-        return out(result(`removed thread ${id}`));
+        return out(result(`removed thread ${id}`, oneThread(id)));
       },
     }),
     verb("thread.archive", {
@@ -881,7 +899,7 @@ export const commands: AreaCommands = (w) => {
           if (has(a, "ids")) throw B.argError("give ids or descendants-of, not both");
           const archived = archiveTarget(a);
           const { targets, rootName } = subtreeTargets(w, a["descendants-of"] ?? "", archived, bool(a, "include-root"));
-          if (targets.length === 0) return out(result(`no threads under ${rootName} ${archived ? "to archive" : "to unarchive"}`, { done: [], failed: [] }));
+          if (targets.length === 0) return out(result(`no threads under ${rootName} ${archived ? "to archive" : "to unarchive"}`, { done: [], failed: [], deferred: [] }));
           return out(archiveThreads(w, c, targets.map((t) => t.id), a));
         }
         if (bool(a, "include-root")) throw B.argError("include-root goes with descendants-of");
@@ -892,12 +910,12 @@ export const commands: AreaCommands = (w) => {
           return out(archiveThreads(w, c, ids, a));
         }
         const id = ids[0] ?? "";
-        const archived = has(a, "archived") ? bool(a, "archived") : w.thread(id).archivedAt === null;
+        const archived = archiveTarget(a);
         if (archived) putAwayFirst(w, id, next, "close");
         const r = B.archive(w, id, archived, askingThread(c));
         const s = msg(w, r.s);
-        if (r.deferred) return out(result(`will archive thread ${threadLabel(s)} when this turn ends`, { deferred: true, id: s.id, action: "archive" }));
-        return out(result(`${s.archivedAt ? "archived" : "unarchived"} thread ${threadLabel(s)}`, json(s)));
+        if (r.deferred) return out(result(`will archive thread ${threadLabel(s)} when this turn ends`, { done: [s.id], failed: [], deferred: [s.id] }));
+        return out(result(`${s.archivedAt ? "archived" : "unarchived"} thread ${threadLabel(s)}`, oneThread(s.id)));
       },
     }),
     verb("thread.snooze", {
@@ -922,15 +940,14 @@ export const commands: AreaCommands = (w) => {
       run: (_c, a) => {
         const { s, cleared } = B.clearSnoozeEnded(w, a.id ?? "");
         const t = msg(w, s);
-        const res = toJson(ThreadSchema, t);
-        const body = JSON.stringify({ thread: res, ...(cleared ? { cleared } : {}) });
+        const body = JSON.stringify({ thread: threadRecord(t), cleared });
         return out(result(cleared ? `cleared snooze ended on thread ${threadLabel(t)}` : `thread ${threadLabel(t)} was not woken from a snooze; nothing to clear`, body));
       },
     }),
     verb("thread.snooze.events", {
-      run: (_c, a) => {
+      run: async (_c, a) => {
         const m = create(SnoozeEventsResponseSchema, B.snoozeEvents(w, a.id ?? ""));
-        return out(result(snoozeEventsText(m), toJsonString(SnoozeEventsResponseSchema, m)));
+        return result(snoozeEventsText(m), await readFor(w, "thread.snooze-events", { id: a.id ?? "" }));
       },
     }),
     verb("thread.unread", {
@@ -942,24 +959,21 @@ export const commands: AreaCommands = (w) => {
           return out(afterCount(o, res, "marked", " unread"));
         }
         const s = msg(w, B.markUnread(w, ids[0] ?? ""));
-        return out(result(`marked thread ${threadLabel(s)} unread`, json(s)));
+        return out(result(`marked thread ${threadLabel(s)} unread`, oneThread(s.id)));
       },
     }),
     verb("thread.pin", {
       when: hasThread,
       run: (c, a) => {
-        const id = a.id ?? "";
-        const pinned = has(a, "pinned") ? bool(a, "pinned") : !w.thread(id).pinned;
-        const s = msg(w, B.pin(w, id, pinned, askingThread(c)));
-        return out(result(`${s.pinned ? "pinned" : "unpinned"} thread ${threadLabel(s)}`, json(s)));
+        const s = msg(w, B.pin(w, a.id ?? "", !has(a, "pinned") || bool(a, "pinned"), askingThread(c)));
+        return out(result(`${s.pinned ? "pinned" : "unpinned"} thread ${threadLabel(s)}`));
       },
     }),
-    // commands_thread_shell.go: Result{JSON: StopThreadShellResponse}.
     verb("thread.shell.stop", {
       when: hasThread,
       run: (_c, a) => {
         const s = msg(w, B.stopShell(w, a.id ?? "", a.task ?? ""));
-        return out(result(`stopping background shell ${a.task ?? ""} of thread ${threadLabel(s)}`, `{"thread":${json(s)}}`));
+        return out(result(`stopping background shell ${a.task ?? ""} of thread ${threadLabel(s)}`, json(s)));
       },
     }),
     verb("thread.setup.retry", {
@@ -975,7 +989,7 @@ export const commands: AreaCommands = (w) => {
       run: (_c, a) => {
         const { s, kept } = B.cancelSetup(w, a.id ?? "");
         const t = msg(w, s);
-        return out(result(`canceled the setup of thread ${threadLabel(t)}${keptClause(kept)}`, JSON.stringify({ thread: toJson(ThreadSchema, t), ...(kept.length > 0 ? { keptWorktrees: kept } : {}) })));
+        return out(result(`canceled the setup of thread ${threadLabel(t)}${keptClause(kept)}`, JSON.stringify({ thread: threadRecord(t), keptWorktrees: kept })));
       },
     }),
     verb("thread.setup.discard", {
@@ -983,10 +997,15 @@ export const commands: AreaCommands = (w) => {
       run: (_c, a) => {
         const id = a.id ?? "";
         const { json: body, queued } = B.discardSetup(w, id);
-        const d = JSON.parse(body) as { keptWorktrees?: string[] };
+        type Sent = { text: string; composerText?: string; attachments?: string[] };
+        const d = JSON.parse(body) as { draftJson?: string; error?: string; first?: Sent; queued?: Sent[]; keptWorktrees?: string[] };
         let m = `discarded thread ${id}`;
         if (queued > 0) m += `, with ${String(queued)} queued ${queued === 1 ? "message" : "messages"} behind its first`;
-        return out(result(m + keptClause(d.keptWorktrees ?? []), body));
+        // commands_thread_setup.go setupDiscarded: lists are never left out.
+        const sent = (q: Sent) => ({ text: q.text, ...(q.composerText ? { composerText: q.composerText } : {}), attachments: q.attachments ?? [] });
+        const json = { ...(d.draftJson ? { draftJson: d.draftJson } : {}), ...(d.error ? { error: d.error } : {}), ...(d.first ? { first: sent(d.first) } : {}),
+          queued: (d.queued ?? []).map(sent), keptWorktrees: d.keptWorktrees ?? [] };
+        return out(result(m + keptClause(d.keptWorktrees ?? []), json));
       },
     }),
     verb("thread.run-in", {
@@ -1045,7 +1064,7 @@ export const commands: AreaCommands = (w) => {
         const { s, restarted } = B.restart(w, a.id ?? "");
         const t = msg(w, s);
         const m = restarted ? `restarting Claude for thread ${threadLabel(t)}; the conversation continues` : `Claude is not running for thread ${threadLabel(t)}; its next message starts it with the current environment`;
-        return out(result(m, JSON.stringify({ thread: toJson(ThreadSchema, t), ...(restarted ? { restarted } : {}) })));
+        return out(result(m, JSON.stringify({ thread: threadRecord(t), restarted })));
       },
     }),
     verb("thread.get", { when: hasThread, run: (_c, a) => out(runGet(w, a)) }),
@@ -1057,17 +1076,17 @@ export const commands: AreaCommands = (w) => {
       },
     }),
     verb("thread.checkouts", {
-      run: (c, a) => {
+      run: async (c, a) => {
         // No id and no cwd: the active thread (the palette's, or a thread's own CLI).
         const id = trimSpace(a.id ?? "") || (a.cwd ? "" : (c?.activeThreadId ?? ""));
         const m = create(ThreadCheckoutsResponseSchema, B.checkouts(w, id, a.cwd ?? ""));
-        return out(result(formatCheckouts(m), toJsonString(ThreadCheckoutsResponseSchema, m)));
+        return result(formatCheckouts(m), await readFor(w, "thread.checkouts", { id: m.thread?.id ?? "" }));
       },
     }),
     verb("thread.placement.check", {
-      run: (_c, a) => {
+      run: async (_c, a) => {
         const m = create(CheckPlacementResponseSchema, B.checkPlacement(w, splitList(a.projects), a.branch ?? "", a.mode === "checkout"));
-        return out(result(formatPlacement(m), toJsonString(CheckPlacementResponseSchema, m)));
+        return result(formatPlacement(m), await readFor(w, "thread.placement", { projects: splitList(a.projects), branch: a.branch ?? "", checkout: a.mode === "checkout" }));
       },
     }),
     verb("thread.reseed", {
@@ -1083,10 +1102,10 @@ export const commands: AreaCommands = (w) => {
         if (stopped) m += "stopped Claude; the next message starts the new session";
         else if (t.reseedPending) m += "Claude stops when its turn ends; the next message starts the new session";
         else m += "the next message starts the new session";
-        return out(result(m, JSON.stringify({ thread: toJson(ThreadSchema, t), ...(stopped ? { stopped } : {}) })));
+        return out(result(m, JSON.stringify({ thread: threadRecord(t), stopped })));
       },
     }),
-    verb("thread.list", { run: (c, a) => out(runList(w, c, a)) }),
+    verb("thread.list", { run: (c, a) => runList(w, c, a) }),
   ];
   return entries;
 };

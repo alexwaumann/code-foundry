@@ -130,7 +130,7 @@ describe("Until event", () => {
   });
 
   it("snoozes until the event picked with thread.snooze", async () => {
-    setEvents({ pullRequests: [pr(812, "Fix login")], plugins: [{ target: "hello/tick", title: "Tick", pluginName: "Hello", args: { every: "10s" } }], recentPlugins: ["hello/tick"] });
+    setEvents({ pullRequests: [pr(812, "Fix login")], plugins: [{ target: "hello/tick", title: "Tick", pluginName: "Hello", args: [{ name: "every", value: "10s" }] }], recentPlugins: ["hello/tick"] });
     render(<SnoozePresetItems id="s-1" Item={Item} Separator={() => <hr />} kit={kit} />);
     await screen.findByTestId("snooze-until-event");
     const items = screen.getAllByTestId("snooze-event");

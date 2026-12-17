@@ -11,6 +11,8 @@ import (
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/internal/publicrecord"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // Thread metadata for agents that create and supervise other threads
@@ -182,10 +184,11 @@ func pendingLine(p *v1.ThreadPendingDetail) string {
 	return line + " (request " + p.GetRequestId() + ")"
 }
 
-func threadGet(b ThreadBackend, idArg ArgSpec) Command {
+func threadGet(r *Registry, b ThreadBackend, idArg ArgSpec) Command {
 	idArg.Positional = true
 	return Command{
 		Name:      "thread.get",
+		JSON:      threadRecord,
 		NoPalette: true,
 		ReadOnly:  true,
 		Title:     "Show Thread",
@@ -195,10 +198,10 @@ func threadGet(b ThreadBackend, idArg ArgSpec) Command {
 		NoKeybinding: true,
 		Args:         []ArgSpec{idArg},
 		When:         hasThread,
-		Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
+		Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
 			res, err := b.Get(ctx, connect.NewRequest(&v1.GetThreadRequest{Id: a.String("id"), WithDetail: true}))
-			if r, ok := removedFrom(err); ok {
-				return removedGetResult(r), nil
+			if gone, ok := removedFrom(err); ok {
+				return Result{}, removedError(gone, "")
 			}
 			if err != nil {
 				return Result{}, err
@@ -208,7 +211,7 @@ func threadGet(b ThreadBackend, idArg ArgSpec) Command {
 			if err != nil {
 				return Result{}, err
 			}
-			return Result{Message: threadDetail(s, names), JSON: s}, nil
+			return withRead[pageapi.ThreadSummary](ctx, r, uctx, "thread.get", a, Result{Message: threadDetail(s, names)}, nil)
 		},
 	}
 }
@@ -216,6 +219,7 @@ func threadGet(b ThreadBackend, idArg ArgSpec) Command {
 func threadLabelCmd(b ThreadBackend, idArg ArgSpec) Command {
 	return Command{
 		Name:      "thread.label",
+		JSON:      threadRecord,
 		NoPalette: true,
 		Title:     "Label Thread",
 		Description: "Add or remove a thread's labels (a-z, 0-9, -, _, . and /; up to 40 characters each). " +
@@ -236,7 +240,7 @@ func threadLabelCmd(b ThreadBackend, idArg ArgSpec) Command {
 				return Result{}, err
 			}
 			s := res.Msg.GetThread()
-			return Result{Message: "labels of thread " + threadLabel(s) + ": " + labelList(s), JSON: s}, nil
+			return Result{Message: "labels of thread " + threadLabel(s) + ": " + labelList(s), JSON: publicrecord.Thread(s)}, nil
 		},
 	}
 }
@@ -252,6 +256,7 @@ const AskAnswerRule = "The answer arrives as a message: at your next tool call, 
 func threadReportCmd(b ThreadBackend, idArg ArgSpec) Command {
 	return Command{
 		Name:      "thread.report",
+		JSON:      threadRecord,
 		NoPalette: true,
 		Title:     "Report on Thread",
 		Description: "Record how a thread's task went: done, blocked, failed or progress, " +
@@ -280,7 +285,7 @@ func threadReportCmd(b ThreadBackend, idArg ArgSpec) Command {
 			if s.GetReportSummary() != "" {
 				msg += ": " + s.GetReportSummary()
 			}
-			return Result{Message: msg, JSON: s}, nil
+			return Result{Message: msg, JSON: publicrecord.Thread(s)}, nil
 		},
 	}
 }
@@ -288,6 +293,7 @@ func threadReportCmd(b ThreadBackend, idArg ArgSpec) Command {
 func threadAskCmd(b ThreadBackend, idArg ArgSpec) Command {
 	return Command{
 		Name:      "thread.ask",
+		JSON:      threadRecord,
 		NoPalette: true,
 		Title:     "Ask the Thread That Created This One",
 		Description: "Ask the thread that created this one something and keep working: it gets a wake at once and answers " +
@@ -311,7 +317,7 @@ func threadAskCmd(b ThreadBackend, idArg ArgSpec) Command {
 			if res.Msg.GetRepeated() {
 				msg = "you just asked thread " + threadLabel(res.Msg.GetCreator()) + " that; nothing was sent"
 			}
-			return Result{Message: msg, JSON: res.Msg.GetCreator()}, nil
+			return Result{Message: msg, JSON: publicrecord.Thread(res.Msg.GetCreator())}, nil
 		},
 	}
 }
@@ -319,6 +325,7 @@ func threadAskCmd(b ThreadBackend, idArg ArgSpec) Command {
 func threadBudgetCmd(b ThreadBackend, idArg ArgSpec) Command {
 	return Command{
 		Name:      "thread.budget",
+		JSON:      threadRecord,
 		NoPalette: true,
 		Title:     "Set Thread Budget",
 		Description: "Set a thread's spending limit in USD at Claude API rates (0 removes it). Reaching it while Claude works " +
@@ -341,9 +348,9 @@ func threadBudgetCmd(b ThreadBackend, idArg ArgSpec) Command {
 			s := res.Msg.GetThread()
 			spent := "spent " + formatUSD(s.GetCostUsd())
 			if s.GetBudgetUsd() == 0 {
-				return Result{Message: fmt.Sprintf("removed the budget of thread %s (%s)", threadLabel(s), spent), JSON: s}, nil
+				return Result{Message: fmt.Sprintf("removed the budget of thread %s (%s)", threadLabel(s), spent), JSON: publicrecord.Thread(s)}, nil
 			}
-			return Result{Message: fmt.Sprintf("budget of thread %s: %s (%s)", threadLabel(s), formatBudget(s.GetBudgetUsd()), spent), JSON: s}, nil
+			return Result{Message: fmt.Sprintf("budget of thread %s: %s (%s)", threadLabel(s), formatBudget(s.GetBudgetUsd()), spent), JSON: publicrecord.Thread(s)}, nil
 		},
 	}
 }

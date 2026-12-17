@@ -1,6 +1,9 @@
 package command
 
-import "context"
+import (
+	"context"
+	"reflect"
+)
 
 // ViewNeedsNext is the ShowView name that opens the Needs you popup of the next thread that
 // waits on the user, in the window's Needs you order (Ember first while it waits), wrapping;
@@ -16,6 +19,7 @@ const ViewNeedsNext = "needs.next"
 func (d ViewDeps) needsNextCommand() Command {
 	return Command{
 		Name:        "thread.needs.next",
+		JSON:        reflect.TypeFor[EmitResult](),
 		Title:       "Next Thread Needing You",
 		Description: "Open the Needs you popup of the next thread waiting on you: a question, a permission or a plan to approve.",
 		Category:    "View",

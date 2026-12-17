@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/alexwaumann/code-foundry/internal/publicrecord"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
@@ -26,8 +27,8 @@ func init() {
 // The sizes of a page of a conversation. Everything else in an item is short, but for what
 // the tools were given and returned, which can be whole files.
 const (
-	maxItemText       = 32 << 10
-	maxToolText       = 4 << 10
+	maxItemText       = publicrecord.MaxItemText
+	maxToolText       = publicrecord.MaxToolText
 	maxTranscriptPage = 1 << 20 // of JSON
 )
 
@@ -100,7 +101,7 @@ func (p threadTranscript) Read(ctx context.Context, a pageapi.TranscriptArgs) (j
 		if !fromStart {
 			i = len(page.Items) - 1 - i
 		}
-		raw, err := plugin.EncodeResult(transcriptItem(p.Threads.messages.Item(page.Items[i]), page.Items[i].Kind, false), "item")
+		raw, err := plugin.EncodeResult(transcriptItem(p.Threads.messages.Item(page.Items[i]), false), "item")
 		if err != nil {
 			return nil, err
 		}

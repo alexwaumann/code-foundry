@@ -2,10 +2,12 @@ package command
 
 import (
 	"context"
+	"reflect"
 
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/internal/publicrecord"
 )
 
 // thread.restart (docs/notes/plugins-env-restart.md): restart a thread's Claude process
@@ -45,6 +47,7 @@ func threadRestartCmd(b ThreadBackend, idArg ArgSpec) Command {
 	idArg.Positional = true
 	return Command{
 		Name:    "thread.restart",
+		JSON:    reflect.TypeFor[ThreadRestarted](),
 		NoIndex: true,
 		Title:   "Restart Claude",
 		Description: "Restart a thread's Claude process with the same conversation, so it picks up what changed outside it, " +
@@ -71,7 +74,7 @@ func threadRestartCmd(b ThreadBackend, idArg ArgSpec) Command {
 			if !res.Msg.GetRestarted() {
 				msg = "Claude is not running for thread " + threadLabel(s) + "; its next message starts it with the current environment"
 			}
-			return Result{Message: msg, JSON: res.Msg}, nil
+			return Result{Message: msg, JSON: ThreadRestarted{Thread: publicrecord.Thread(s), Restarted: res.Msg.GetRestarted()}}, nil
 		},
 	}
 }

@@ -11,6 +11,7 @@ import type { InvokeOut } from "../gitops";
 import { CommandError } from "../errors";
 import { goQuote } from "../invoke";
 import { fields, trimSpace } from "../goStrings";
+import { removedRecord } from "../publicRecords";
 
 /** plural: "1 thread", "2 threads". */
 export function plural(n: number, word: string): string {
@@ -58,9 +59,14 @@ export function connectErrorText(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
 }
 
+/** oneThread: the --json of a command that takes ids, given one thread, which it did. */
+export function oneThread(id: string): ThreadsResult {
+  return { done: [id], failed: [], deferred: [] };
+}
+
 /** eachThread: every id, past failures; "<verb> 3 threads: a, b, c", then the failures, exit 1. */
 export function eachThread(ids: readonly string[], verb: string, act: (id: string) => void): { out: InvokeResult; res: ThreadsResult } {
-  const res: ThreadsResult = { done: [], failed: [] };
+  const res: ThreadsResult = { done: [], failed: [], deferred: [] };
   for (const id of ids) {
     try {
       act(id);
@@ -465,7 +471,7 @@ export function formatThreadList(threads: Thread[], removed: RemovedThread[], pr
   for (const r of removed) lines.push(removedListLine(r, names, now));
   let out = tabwrite(lines, 0, 2).replace(/\n+$/, "");
   if (tree) out += `\ntotal: ${plural(threads.length, "thread")}, ${formatUsd(cost)}`;
-  if (f.limit > 0 && threads.length === f.limit) out += `\n(the ${String(f.limit)} most recently active; --limit 0 lists all)`;
+  if (f.limit > 0 && threads.length === f.limit) out += `\n(the ${String(f.limit)} most recently active; a larger --limit lists more)`;
   return out;
 }
 
@@ -592,32 +598,17 @@ function withReportAndCost(msg: string, r: RemovedThread): string {
   return out;
 }
 
-/** removedReport: a removed thread as thread.reports' --json has it (ThreadReport's omitempty fields left out when empty). */
+/** removedReport: a removed thread as thread.reports' --json has it (ReportedThread, publicrecord.Removed). */
 export function removedReport(r: RemovedThread): Record<string, unknown> {
-  const at = ts(r.reportAt);
-  const removedAt = ts(r.removedAt);
-  // reportDataJSON: the object as it is, a JSON string should it not parse.
-  let data: unknown;
-  if (r.reportData) {
-    try {
-      data = JSON.parse(r.reportData);
-    } catch {
-      data = r.reportData;
-    }
-  }
+  const m = removedRecord(r);
   return {
-    id: r.id,
-    name: r.name,
-    status: "removed",
-    reportStatus: reportStatusName(r.reportStatus) || "none",
-    ...(r.reportSummary ? { reportSummary: r.reportSummary } : {}),
-    ...(data !== undefined ? { reportData: data } : {}),
-    ...(at ? { reportAt: at.toISOString() } : {}),
-    createdBy: r.createdBy,
-    labels: [...r.labels],
-    removed: true,
-    ...(removedAt ? { removedAt: removedAt.toISOString() } : {}),
-    ...(r.costUsd ? { costUsd: r.costUsd } : {}),
+    id: m.id,
+    ...(m.name ? { name: m.name } : {}),
+    ...(m.report ? { report: m.report } : {}),
+    ...(m.createdBy ? { createdBy: m.createdBy } : {}),
+    labels: m.labels,
+    ...(m.removedAt ? { removedAt: m.removedAt } : {}),
+    costUsd: m.costUsd ?? 0,
   };
 }
 
@@ -626,12 +617,15 @@ export function removedWaitResult(r: RemovedThread, what: string): InvokeResult 
   return { ...result(withReportAndCost(what + removedLine(r), r), removedReport(r)), exitCode: 1 };
 }
 
-/** removedGetResult: thread.get's answer for a removed thread, exit 1. */
-export function removedGetResult(r: RemovedThread): InvokeResult {
-  let line = removedLine(r);
+/**
+ * removedError: thread.get's, thread.wait's, thread.send's, thread.read's and thread.items' answer
+ * for a removed thread: not found (exit 1), with what is known of it.
+ */
+export function removedError(r: RemovedThread, what: string): CommandError {
+  let line = what + removedLine(r);
   if (r.createdBy) line += `\ncreated by: ${r.createdBy}`;
   if (r.labels.length > 0) line += `\nlabels: ${r.labels.join(", ")}`;
-  return { ...result(withReportAndCost(line, r), removedReport(r)), exitCode: 1 };
+  return new CommandError("notfound", withReportAndCost(line, r));
 }
 
 // ---- thread.new (commands_thread_lifecycle.go) -------------------------------------
