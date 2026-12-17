@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"sync"
 	"time"
+
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // Each installed, mounted page owns this set. Closing its watch or
@@ -53,9 +55,9 @@ func (a *frontendActions) begin(req FrontendCall, act *PageAction, now time.Time
 		}
 		act = s.question.Yes
 	case found:
-		return nil, nil, fmt.Errorf("%w: this action is already in progress", ErrFailedPrecondition)
+		return nil, nil, fmt.Errorf("%w: %w", ErrFailedPrecondition, pageapi.Errorf(pageapi.Unavailable, "this action is already in progress"))
 	case len(a.active) >= 8:
-		return nil, nil, fmt.Errorf("%w: too many pending actions", ErrFailedPrecondition)
+		return nil, nil, fmt.Errorf("%w: %w", ErrFailedPrecondition, pageapi.Errorf(pageapi.TooMany, "too many pending actions"))
 	}
 	a.active[key] = actionSlot{}
 	return act, func(q *FrontendConfirmation) {

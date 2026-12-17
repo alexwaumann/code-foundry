@@ -111,7 +111,7 @@ export const DataService: GenService<{
    * Watch sends the resource's value now and each later one in which something that is
    * selected is different, always whole. A failure to read it is a message too, after which
    * the stream goes on; one that cannot become right, such as an unknown argument, is the
-   * call's error, with a PageReadFailure.
+   * call's error, with a PageCallFailure.
    *
    * @generated from rpc codefoundry.v1.DataService.Watch
    */

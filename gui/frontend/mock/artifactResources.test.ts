@@ -7,7 +7,7 @@ import { Code, ConnectError } from "@connectrpc/connect";
 import { expect, it, vi } from "vitest";
 import { pageOperations } from "../src/api/pageOperations";
 import { ArtifactResourceQuerySchema, type ArtifactResourceQuery } from "../src/gen/codefoundry/v1/page_pb";
-import { PageReadFailureSchema } from "../src/gen/codefoundry/v1/plugin_pb";
+import { PageCallFailureSchema } from "../src/gen/codefoundry/v1/plugin_pb";
 import type {
   CheckoutChanges, CommitDetails, DiffPart, GetDashboardResponse, GitComparison, GitFileVersion, GitHistory, ProjectRefs, ProjectWorktrees, PublishOwners, PullRequestChecks, PullRequestImage, ThreadListResult, ThreadSummary, Worktree,
 } from "../src/pagelib/operations";
@@ -27,7 +27,7 @@ const follow = (world: World, q: ArtifactResourceQuery, signal: AbortSignal) => 
 function trustedPage() {
   const world = new World();
   const { pages } = world;
-  const bytes = new TextEncoder().encode("<!-- cf:artifact -->");
+  const bytes = new TextEncoder().encode("<!-- cf:artifact v1 -->");
   pages.world = {
     bytesAt: () => bytes, resolve: path => path, kindAt: () => "file",
     threadExists: () => false, shownBy: () => [],
@@ -45,7 +45,7 @@ function trustedPage() {
     value => { throw new Error("read " + JSON.stringify(value)); },
     (err: unknown) => {
       const e = ConnectError.from(err);
-      return { text: e.rawMessage, code: e.findDetails(PageReadFailureSchema)[0]?.code, refused: e.code === Code.InvalidArgument };
+      return { text: e.rawMessage, code: e.findDetails(PageCallFailureSchema)[0]?.code, refused: e.code === Code.InvalidArgument };
     });
   return { world, decide, query, read, failure };
 }
@@ -146,16 +146,6 @@ it("gives a page the fields it selects, in the declared shape", async () => {
     [Array.from({ length: 513 }, () => "viewer"), "select takes at most 512 fields"],
   ] as const) {
     expect(await failure("pr.dashboard", {}, paths), paths[0]).toEqual({ text, code: "invalid", refused: true });
-  }
-  // A path from before says where it went, unless nothing is there.
-  for (const [path, text] of [
-    ["detail.pullRequest", 'any more: select "detail.summary" and "detail.commit"'],
-    ["detail.pullRequest.title", 'any more: select "detail.summary.title"'],
-    ["detail.pullRequest.headSha", 'any more: select "detail.commit.headSha"'],
-    ["detail.checks.name", 'any more: select "detail.commit.checkRuns.name"'],
-    ["detail.pullRequest.nope", "to select"],
-  ] as const) {
-    expect(await failure("pr.detail", { repo, number }, [path])).toEqual({ text: `pr.detail has no field "${path}" ${text}`, code: "invalid", refused: true });
   }
 });
 

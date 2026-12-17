@@ -48,7 +48,7 @@ func (h *Page) ReadArtifactResource(ctx context.Context, req *connect.Request[v1
 	defer release()
 	if q.Prefetch {
 		if err := h.resources.PrefetchArtifactResource(active, q.Resource, q.ArgsJson); err != nil {
-			return nil, pageReadError(err)
+			return nil, pageCallError(err)
 		}
 		return connect.NewResponse(&v1.ReadArtifactResourceResponse{}), nil
 	}
@@ -61,7 +61,7 @@ func (h *Page) ReadArtifactResource(ctx context.Context, req *connect.Request[v1
 		return nil, pageError(err)
 	}
 	if result.Err != nil {
-		return nil, pageReadError(result.Err)
+		return nil, pageCallError(result.Err)
 	}
 	return connect.NewResponse(&v1.ReadArtifactResourceResponse{DataJson: string(result.Data)}), nil
 }
@@ -108,7 +108,7 @@ func (h *Page) WatchArtifactResources(ctx context.Context, req *connect.Request[
 	defer release()
 	w, err := h.resources.WatchArtifactResources(active, q.Session)
 	if err != nil {
-		return pageReadError(err)
+		return pageCallError(err)
 	}
 	return sendPageWatches(w, 0, func() error {
 		if cause := context.Cause(active); cause != nil {

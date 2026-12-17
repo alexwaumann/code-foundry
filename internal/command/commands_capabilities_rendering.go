@@ -6,6 +6,7 @@ import (
 
 	"github.com/alexwaumann/code-foundry/internal/bridge"
 	"github.com/alexwaumann/code-foundry/internal/pagelib"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // Rendering is one thing the thread view (or a File tab, reached from it)
@@ -45,19 +46,17 @@ var renderings = []Rendering{
 		"reloads 300 ms later. The frame's prefers-color-scheme is the app's scheme, but paint with the variables, not fixed colors " +
 		"or prefers-color-scheme blocks. view.inline adds a Page link that opens the dedicated viewer."},
 	{"visual", "Proactively illustrate comparisons, trends and explanations with code-foundry view.visual --html - (stdin, 256 KiB). Each call saves a separate immutable reply snapshot. Supply a responsive HTML fragment with inline layout and color styles, var(--cf-text), var(--cf-accent), var(--cf-border), SVG charts with viewBox, details/summary, or <div data-tabs><section data-tab='A'>…</section><section data-tab='B'>…</section></div>. No scripts, style sheets, links, images, forms, network, storage or app calls. Use a Page for those."},
-	{"bridge", "A page shown with view.inline can call Code Foundry: <script src=\"/cf/bridge.js\"></script> gives window.cf. " +
+	{"bridge", "A page shown with view.inline can call Code Foundry: <script src=\"" + bridge.Path + "\"></script> gives window.cf. " +
 		"await cf.ready, then cf.thread is {id, name} and cf.theme {id, scheme, vars}. " +
-		"cf.run(verb, {arg: value}) runs a command as your thread's CLI would (the same verbs and args; values are strings, numbers " +
-		"or booleans, sent as strings) and resolves {text, json}, json being what the verb prints with --json (enum names such as " +
-		"THREAD_STATUS_IDLE, ISO times, zero fields left out). A verb that changes anything (all but reads such as thread get, " +
-		"settings get, pr checks) runs only from a click or key press in the page, within 5 seconds of it, so " +
-		"a quick read awaited first still counts. The app's own dialog asks the user where a confirmation is needed; cf.run(verb, args, {yes: true}) " +
+		"Every call gives {ok: true, data, message?} or {ok: false, code, error}, and none of them rejects; code is one of " + codeNames() + ". " +
+		"cf.read(name, args, {select, signal}) reads; cf.watch(name, args, fn, {select}) calls fn with the same now and after each change, and returns " +
+		"what stops it; cf.invoke(name, args, {yes, signal}) does an action or opens something: pull requests, threads, files, git and more " +
+		"(pr.dashboard, file.stat, thread.send), the fields in select only. Watch for live data. " +
+		"cf.run(verb, {flag: value}, {yes, timeout, signal}) runs any other command as your thread's CLI would (the same verbs and flags; values are strings, numbers " +
+		"or booleans, sent as strings), data being what the verb prints with --json (zero fields left out). " +
+		"What changes anything (every action, and all verbs but reads such as settings get) runs only from a click or key press in the page, within 5 seconds of it, so " +
+		"a quick read awaited first still counts. The app's own dialog asks the user where a confirmation is needed; {yes: true} " +
 		"answers it up front, only for a button that says exactly what it does or a user who wants no question. " +
-		"It rejects with {code, message}, code one of " + strings.Join(bridge.ErrorCodes, ", ") + " (unavailable: an unknown verb, " +
-		"cf.fetch in a page that is not trusted; invalid: a wrong or missing arg). " +
-		"cf.read(name, args, {select, signal}) resolves {ok: true, data} or {ok: false, code, error} and never rejects; cf.watch(name, args, fn, {select}) " +
-		"calls fn with the same now and after each change, and returns what stops it: pull requests, files, git and more (pr.dashboard, pr.detail, file.stat), " +
-		"the fields in select only. Use it for live data. " +
 		"cf.onTheme(fn) hears theme changes (the script applies them and acks); the card follows the page's height by itself " +
 		"(cf.resize() forces it). cf.storage(prefix) is the page file's storage, kept by Code Foundry (256 KiB): it persists across " +
 		"reloads and app restarts, every thread showing the file sees the same data, and another page file has its own; " +
@@ -67,8 +66,8 @@ var renderings = []Rendering{
 		"work: a wake (thread subscribe) or a plugin. " +
 		"cf.fetch(url, {method, headers, body, timeout}) makes an HTTP request from Code Foundry, not the page, so the API's CORS rules never " +
 		"block it (a page's own fetch fails for any API that does not allow the pages origin, most internal ones); it needs no click, " +
-		"resolves for every status with {status, ok, headers, text(), json()} (the body whole, text and json answer at once) and rejects " +
-		"with invalid (a bad URL, a refused host: this Mac's own and link-local addresses; private networks are allowed), failed (no answer) " +
+		"its data is {status, statusText, url, headers, text(), json()} (the body whole, text and json answer at once) for every status, so a 404 is ok: true with " +
+		"data.status 404. Without an answer it is ok: false: invalid (a bad URL, a refused host: this Mac's own and link-local addresses; private networks are allowed), unavailable (no connection) " +
 		"or timeout (30 s by default, 120 s at most); bodies up to 1 MiB out and 8 MiB back; no cookies or Origin are sent. " +
 		"Sign-in redirects (SSO, OAuth) do not work in the frame: ask the user for a token instead, keep it in cf.storage and send it " +
 		"in a header with cf.fetch."},
@@ -105,4 +104,13 @@ var renderingsAfter = []Rendering{
 		"It renders markdown, images, PDFs and HTML, and highlights other text files; the user can edit a text file there, and view.open.file --edit asks them to."},
 	{"not rendered", "Math (LaTeX) and mermaid or other diagrams show as text or code; data: URI images and raw " +
 		"HTML blocks do not render."},
+}
+
+// codeNames are the codes of a page's calls, as a list in a sentence.
+func codeNames() string {
+	names := make([]string, len(pageapi.ErrorCodes))
+	for i, code := range pageapi.ErrorCodes {
+		names[i] = string(code)
+	}
+	return strings.Join(names, ", ")
 }

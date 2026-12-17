@@ -8,7 +8,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/proxyfetch"
 )
 
-// fetchError maps a proxyfetch error to the code the bridge reads (api/bridge.ts):
+// fetchError maps a proxyfetch error to the code a page reads (api/pageFailure.ts):
 // InvalidArgument is invalid, DeadlineExceeded timeout, the rest failed.
 func fetchError(err error) error {
 	var fe *proxyfetch.Error

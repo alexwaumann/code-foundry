@@ -6,7 +6,7 @@ import { setInterval } from "node:timers/promises";
 import { ConnectError, Code } from "@connectrpc/connect";
 import { EventSource } from "../src/gen/codefoundry/v1/events_pb";
 import { pageOperations } from "../src/api/pageOperations";
-import { PageReadFailureSchema } from "../src/gen/codefoundry/v1/plugin_pb";
+import { PageCallFailureSchema } from "../src/gen/codefoundry/v1/plugin_pb";
 import { appChanges, appSources } from "./appReads";
 import { Hub } from "./hub";
 import { pageReadError, pageReadFailed, pageReadRefused } from "./pageReadFailed";
@@ -104,7 +104,7 @@ export function selectedOf({ value, ...status }: Whole, selected: (value: unknow
 
 /** What a page hears of an error, if it is one for pages. */
 export function pageFailureOf(err: unknown) {
-  const code = err instanceof ConnectError ? err.findDetails(PageReadFailureSchema)[0]?.code : undefined;
+  const code = err instanceof ConnectError ? err.findDetails(PageCallFailureSchema)[0]?.code : undefined;
   return code && err instanceof ConnectError ? { error: err.rawMessage, code, refused: err.code === Code.InvalidArgument } : null;
 }
 

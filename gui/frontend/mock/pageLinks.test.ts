@@ -5,7 +5,7 @@ import { create } from "@bufbuild/protobuf";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { ArtifactResourceQuerySchema, HoldArtifactRequestSchema } from "../src/gen/codefoundry/v1/page_pb";
-import { PageReadFailureSchema } from "../src/gen/codefoundry/v1/plugin_pb";
+import { PageCallFailureSchema } from "../src/gen/codefoundry/v1/plugin_pb";
 import type { FileAddress } from "../src/pagelib/operations";
 import { artifactResource, holdArtifact } from "./artifactResources";
 import { MockFiles } from "./files";
@@ -22,7 +22,7 @@ it("gives an open page an address that ends with it, as the daemon does", async 
   const disk = new MockFiles(() => undefined);
   world.files = disk;
   world.pageLinks = new PageLinks(disk, `http://127.0.0.1:${String((server.address() as AddressInfo).port)}`);
-  const bytes = new TextEncoder().encode("<!-- cf:artifact -->");
+  const bytes = new TextEncoder().encode("<!-- cf:artifact v1 -->");
   world.pages.world = { bytesAt: () => bytes, resolve: path => path, kindAt: () => "file", threadExists: () => false, shownBy: () => [] };
   const page = { path: HOME + "/shots.html", artifactId: "shots" };
   const { documentId } = world.pages.script(page.path, { artifact: "shots", trusted: "true" });
@@ -31,7 +31,7 @@ it("gives an open page an address that ends with it, as the daemon does", async 
   const signal = new AbortController().signal;
   const read = async (path: string, viewId = "v") => JSON.parse(await artifactResource(world,
     create(ArtifactResourceQuerySchema, { ...page, documentId, resource: "file.url", argsJson: JSON.stringify({ path }), viewId }), signal)) as FileAddress;
-  const code = (path: string, viewId?: string) => read(path, viewId).then(() => "", (err: unknown) => (err as ConnectError).findDetails(PageReadFailureSchema)[0]?.code);
+  const code = (path: string, viewId?: string) => read(path, viewId).then(() => "", (err: unknown) => (err as ConnectError).findDetails(PageCallFailureSchema)[0]?.code);
 
   expect(await code("~/notes/one two.png")).toBe("unavailable");
   const view = holdArtifact(world, create(HoldArtifactRequestSchema, { ...page, documentId, viewId: "v" }), signal);

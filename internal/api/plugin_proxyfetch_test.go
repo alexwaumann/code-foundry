@@ -89,7 +89,7 @@ func TestArtifactProxyFetch(t *testing.T) {
 	url, client := echoUpstream(t)
 	e := newPageEnv(t)
 	h := NewPage(e.store, e.root, client)
-	const marked = "<!-- cf:artifact -->"
+	const marked = "<!-- cf:artifact v1 -->"
 	file := func(name, html string) string {
 		t.Helper()
 		path := filepath.Join(e.root, name)

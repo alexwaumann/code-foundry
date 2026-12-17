@@ -41,7 +41,7 @@ export async function runArtifactAction<R>(doc: ArtifactDocument, action: Artifa
     const agreed = next();
     const ended = end(reply, signal, {
       agree: async () => {
-        await client.approveArtifactAction({ documentId: doc.documentId, confirmationId }, { signal, timeoutMs: 15000 });
+        await client.approveArtifactAction({ documentId: doc.documentId, path: doc.path, confirmationId }, { signal, timeoutMs: 15000 });
         return agreed;
       },
       withdraw: cancel,

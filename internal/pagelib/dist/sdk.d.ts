@@ -896,8 +896,8 @@ declare module "@cf/internal/pagelib/copyText" {
   export function copyText(text: string): Promise<boolean>;
 }
 declare module "@cf/internal/pagelib/operations" {
-  /** Why a read or a watch failed. Treat one you do not know as "failed": a later app may have more. */
-  export type PageErrorCode = "invalid" | "not-found" | "changed" | "unavailable" | "too-large" | "too-many" | "failed";
+  /** Why a call of a page failed, the same list for every call. Treat one you do not know as "failed": a later app may have more. */
+  export type PageErrorCode = "invalid" | "not-found" | "changed" | "unavailable" | "timeout" | "too-large" | "too-many" | "cancelled" | "declined" | "gesture" | "untrusted" | "failed";
   /** The reads a page can also watch. */
   export type WatchName = "action.get" | "action.last" | "action.list" | "action.run.get" | "action.run.output" | "action.runs" | "backdrop.list" | "daemon.capabilities" | "dictation.session" | "dictation.status" | "ember.archive.list" | "ember.board" | "ember.followup.list" | "ember.memory.list" | "ember.request.list" | "ember.request.messages" | "ember.status" | "ember.task" | "ember.task.versions" | "file.stat" | "git.changes" | "git.operation.get" | "git.operation.output" | "git.operations" | "git.refs" | "git.worktree" | "git.worktrees" | "memory.get" | "notification.get" | "notification.list" | "plugin.browse" | "plugin.environment" | "plugin.get" | "plugin.installs" | "plugin.list" | "plugin.logs" | "pr.branch" | "pr.checks" | "pr.dashboard" | "pr.detail" | "pr.reviewers" | "pr.summary" | "pr.viewer" | "project.get" | "project.list" | "repo.activity" | "search.activity" | "search.get" | "search.recent" | "settings.file" | "settings.get" | "settings.schema" | "skill.installed" | "skill.registries" | "skill.search" | "terminal.get" | "terminal.list" | "terminal.text" | "theme.check" | "theme.get" | "theme.list" | "thread.agents" | "thread.checkouts" | "thread.commands" | "thread.get" | "thread.list" | "thread.mcp" | "thread.pending" | "thread.removed" | "thread.subscriptions" | "thread.transcript" | "thread.usage" | "update.get" | "workspace.get" | "workspace.list";
   /** What a page may ask for ahead of the read or watch that needs it. */
@@ -5688,6 +5688,44 @@ declare module "@cf/internal/pagelib/pullRequestDiff" {
   /** A pull request's diff, in files for `Diff`. Another `headSha` or `baseSha` reads it again, so give both as "pr.detail" has them now. Without `baseSha` a base that moves goes unseen. Null reads nothing. */
   export function usePullRequestDiff(target: PullRequestDiffTarget | null): PullRequestDiffState;
 }
+declare module "@cf/internal/pagelib/result" {
+  import type { PageErrorCode } from "@cf/internal/pagelib/operations";
+  /**
+   * Why a call came to nothing. `code` is for the page to decide by, and the same for every call:
+   * "declined" when the user said no, "cancelled" when the page ended the call itself, "timeout"
+   * when there was no answer in time. `error` is a sentence for people, and may change.
+   *
+   * A watch or a read that fails has the last value as `data` too, for as long as nothing says that
+   * it is wrong, as while the user is offline: show both. Without it there is nothing to show, also
+   * not what an earlier call had.
+   */
+  export interface PageFailure<T = unknown> {
+      ok: false;
+      code: PageErrorCode;
+      error: string;
+      data?: T;
+  }
+  /** What read, watch, invoke, fetch and every other call of a page end with. They never throw or
+   * reject for what can happen while the page runs. `message` is an action's, in words for people. */
+  export type PageResult<T> = {
+      ok: true;
+      data: T;
+      message?: string;
+  } | PageFailure<T>;
+  /** An answer to fetch, whatever its status: a 404 is an answer too, so look at `status`. Without
+   * one, such as offline, the call itself has failed. */
+  export interface PageFetchResponse {
+      status: number;
+      statusText: string;
+      /** The URL that answered, after redirects. */
+      url: string;
+      /** Lower-case names. No cookies. */
+      headers: Record<string, string>;
+      text: () => string;
+      /** Throws a SyntaxError if the body is not JSON. */
+      json: () => unknown;
+  }
+}
 declare module "@cf/internal/pagelib/select" {
   /** The types of `select`: which fields of a result a read or a watch asks for. */
   /** The object in a member that may be missing, null or a list of them. */
@@ -5865,8 +5903,10 @@ declare module "@cf/ui" {
 declare module "@cf/view" {
   import type { SetStateAction } from "react";
   import type { PatchFile } from "@cf/internal/pagelib/patch";
+  import type { PageFetchResponse, PageResult } from "@cf/internal/pagelib/result";
   import type { FieldPath, Selected } from "@cf/internal/pagelib/select";
   export type { FieldPath, Selected } from "@cf/internal/pagelib/select";
+  export type { PageFailure, PageFetchResponse, PageResult } from "@cf/internal/pagelib/result";
   export { phraseAtCaret } from "@cf/internal/lib/phraseAtCaret";
   export { parsePullRequestUrl, type PullRequestUrl } from "@cf/internal/lib/prUrl";
   export { useFile, useFileUrl, type FileBytes, type FileOptions, type FileRange, type FileState, type FileText, type FileUrlState } from "@cf/internal/pagelib/useFile";
@@ -6059,54 +6099,12 @@ declare module "@cf/view" {
       signal?: AbortSignal | undefined;
   }
   export type PageResources = Pick<ReadTypes, WatchName>;
-  /**
-   * What a watch calls back with. A failure has the last value as `data` too, for as long as nothing
-   * says that it is wrong, as while the user is offline: show both. Without it there is nothing to
-   * show, also not what an earlier call had.
-   */
-  export type ResourceResult<T> = {
-      ok: true;
-      data: T;
-  } | {
-      ok: false;
-      error: string;
-      code?: PageErrorCode;
-      revoked?: boolean;
-      data?: T;
-  };
   /** Each entry pairs the accepted arguments with the command's JSON result. */
   export type PageReads = {
-      [K in keyof ReadTypes]: [Call<K, [options?: AbortSignal | ReadOptions]>, ReadTypes[K][1]];
+      [K in keyof ReadTypes]: [Call<K, [options?: ReadOptions]>, ReadTypes[K][1]];
   };
   export type PageCommands = {
       [K in keyof CommandTypes]: [Call<K>, CommandTypes[K][1]];
-  };
-  export type HostResult<T> = 
-  /** A failed read has a code; an action or a navigation that did not run has a reason. */
-  {
-      ok: false;
-      error: string;
-      code?: PageErrorCode;
-      revoked?: boolean;
-      reason?: "declined" | "cancelled" | "timeout" | "failed";
-  } | {
-      ok: true;
-      asked: true;
-      message: string;
-  } | {
-      ok: true;
-      asked: false;
-      exitCode: number;
-      message: string;
-      data: T;
-  };
-  export type BackendResult<T> = {
-      ok: true;
-      data: T;
-  } | {
-      ok: false;
-      error: string;
-      reason?: "cancelled" | "timeout" | "failed";
   };
   export interface PageFetchInit {
       /** GET by default. GET and HEAD take no body. */
@@ -6119,21 +6117,6 @@ declare module "@cf/view" {
       timeout?: number;
       signal?: AbortSignal;
   }
-  export interface PageFetchResponse {
-      status: number;
-      statusText: string;
-      /** True for a 2xx status. */
-      ok: boolean;
-      /** The URL that answered, after redirects. */
-      url: string;
-      /** Lower-case names. No cookies. */
-      headers: Record<string, string>;
-      text(): string;
-      /** Throws a SyntaxError if the body is not JSON. */
-      json(): unknown;
-  }
-  export type ArtifactCapability = "pr.read" | "pr.review" | "pr.manage" | "pr.tasks" | "threads.read" | "threads.manage" | "projects.read" | "app.read" | "background.active";
-  export type ArtifactDecisions = Partial<Record<ArtifactCapability, "allow" | "deny">>;
   export interface DialogChoice {
       id: string;
       label: string;
@@ -6170,7 +6153,7 @@ declare module "@cf/view" {
       choice: string;
       checked: boolean;
   }
-  export type DialogResult = BackendResult<DialogValue> & {
+  export type DialogResult = PageResult<DialogValue> & {
       draftSaved?: boolean;
       discarded?: boolean;
   };
@@ -6202,49 +6185,44 @@ declare module "@cf/view" {
       /** Replace this document's tab actions. Dispose to remove this exact registration. */
       setTabMenu?(items: readonly TabMenuItem[]): () => void;
       /** Gesture required. The user records and approves text in Code Foundry. No audio is shared. */
-      dictate?(signal?: AbortSignal): Promise<BackendResult<string>>;
+      dictate?(signal?: AbortSignal): Promise<PageResult<string>>;
       /** Gesture required. Applies to the current repository in this window. */
       selectMergeMethod?(method: "merge" | "squash" | "rebase"): void;
       forgetReviewer?(login: string, kind: "user" | "team"): void;
       /**
        * An HTTP request made by Code Foundry, for a service whose CORS rules refuse the page's own
-       * fetch. Resolves with ok for every HTTP status, so check data.ok too. No gesture needed.
+       * fetch. Every HTTP status is an answer, so look at `data.status` too. No gesture needed.
        * Text up to 8 MiB. This Mac's own services are refused: use fetch for localhost.
        */
-      fetch(url: string | URL, init?: PageFetchInit): Promise<BackendResult<PageFetchResponse>>;
+      fetch(url: string | URL, init?: PageFetchInit): Promise<PageResult<PageFetchResponse>>;
       /** UI 2 plugin pages and verified artifacts. The SDK never returns a stored credential. */
       readonly credentials?: {
           /** Checks for a saved entry without reading the secret. */
-          status(key: string, signal?: AbortSignal): Promise<BackendResult<{
+          status(key: string, signal?: AbortSignal): Promise<PageResult<{
               saved: boolean;
               origin?: string;
           }>>;
           /** Ask the user to enter a bearer token for one HTTPS origin, from a gesture. */
-          connect(key: string, origin: string, signal?: AbortSignal): Promise<BackendResult<{
+          connect(key: string, origin: string, signal?: AbortSignal): Promise<PageResult<{
               saved: boolean;
           }>>;
           /** GET JSON from the service approved at entry. Check the HTTP status on success. */
-          fetch(key: string, url: string, signal?: AbortSignal): Promise<BackendResult<{
+          fetch(key: string, url: string, signal?: AbortSignal): Promise<PageResult<{
               status: number;
               body: unknown;
           }>>;
           /** Opens the host editor from a fresh user gesture. Cancel leaves the key alone. */
-          configure(key: string, signal?: AbortSignal): Promise<BackendResult<{
+          configure(key: string, signal?: AbortSignal): Promise<PageResult<{
               saved: boolean;
           }>>;
       };
       /**
-       * Trusted pages only, kept for older ones: a trusted page has the whole API, so every group
-       * is allowed at once and never changes. Requesting background.active still has an effect: it
-       * keeps the page working while its tab is hidden, within the user's tab limit.
+       * Self-contained pages only: keep the page working while its tab is hidden, within the user's
+       * limit of such tabs.
        */
-      readonly permissions?: {
-          request(groups: readonly ArtifactCapability[]): Promise<BackendResult<ArtifactDecisions>>;
-          /** Never calls back. */
-          subscribe(listener: (decisions: ArtifactDecisions) => void): () => void;
-      };
+      workInBackground?(): void;
       /** Send an object to a request declared by this revision of the page's own backend. */
-      request<T = unknown>(name: string, input: object, signal?: AbortSignal): Promise<BackendResult<T>>;
+      request<T = unknown>(name: string, input: object, signal?: AbortSignal): Promise<PageResult<T>>;
       /**
        * Calls back with the current value and again when it changes. Returns what stops it. Behind
        * another tab it stops after some seconds, and gives its value again once the tab is back, also
@@ -6252,10 +6230,11 @@ declare module "@cf/view" {
        * it is called only when one of them changed. Every listener of the same resource, arguments and
        * fields gets the same object, so never change it in place.
        */
-      watch<K extends keyof PageResources, P extends FieldPath<PageResources[K][1]> = never>(name: K, args: PageResources[K][0], listener: (result: ResourceResult<Selected<PageResources[K][1], P>>) => void, options?: SelectOptions<P>): () => void;
+      watch<K extends keyof PageResources, P extends FieldPath<PageResources[K][1]> = never>(name: K, args: PageResources[K][0], listener: (result: PageResult<Selected<PageResources[K][1], P>>) => void, options?: SelectOptions<P>): () => void;
       /** Reads once. Behind another tab it waits, with no time limit, and runs once the tab is in view. */
-      read<K extends keyof PageReads, P extends FieldPath<PageReads[K][1]> = never>(command: K, ...args: Call<K, [options?: AbortSignal | ReadOptions<P>]>): Promise<HostResult<Selected<PageReads[K][1], P>>>;
-      invoke<K extends keyof PageCommands>(command: K, ...args: [...PageCommands[K][0], options?: AbortSignal | InvokeOptions]): Promise<HostResult<PageCommands[K][1]>>;
+      read<K extends keyof PageReads, P extends FieldPath<PageReads[K][1]> = never>(command: K, ...args: Call<K, [options?: ReadOptions<P>]>): Promise<PageResult<Selected<PageReads[K][1], P>>>;
+      /** Does something, from a click or a key press. The user is asked first where the command asks. */
+      invoke<K extends keyof PageCommands>(command: K, ...args: [...PageCommands[K][0], options?: InvokeOptions]): Promise<PageResult<PageCommands[K][1]>>;
       /**
        * A hint that the page may soon read or watch this: the pointer rests on a row, or a tab is
        * one click away. Call what it returns when that is over, on leave or blur. If nothing ends
@@ -6264,14 +6243,8 @@ declare module "@cf/view" {
        * the tab is not in view or there were too many, so never wait for it.
        */
       prefetch<K extends PrefetchName>(name: K, ...args: Call<K>): () => void;
-      /** @deprecated Use `prefetch("pr.detail", target)`, and call what it returns in place of null. */
-      prefetchPullRequest(target: PullRequestTarget | null): void;
       getSnapshot: <Model = ViewContext, Location = ViewLocation>() => Snapshot<Model, Location> | null;
       subscribe<Model = ViewContext, Location = ViewLocation>(listener: (snapshot: Snapshot<Model, Location>) => void): () => void;
-      /** @deprecated Removed: it gives no data. Use `watch`. */
-      on(source: string, listener?: (event: never) => void, onError?: (failure: {
-          error: string;
-      }) => void): () => void;
       /**
        * Keep a small JSON value for one target: 8 KiB at most, across restarts. It replaces the one
        * from before. Without `instance` the target is the current one. A view that goes away after
@@ -6302,7 +6275,7 @@ declare module "@cf/view" {
       open(kind: "thread" | "terminal"): Promise<boolean>;
   }
   export const view: ViewClient;
-  /** Load the parser on demand. Independent of permissions and the bridge. */
+  /** Load the parser on demand. */
   export function parsePatch(text: string): Promise<PatchFile[]>;
   /** Returns null until the host delivers the first snapshot. */
   export function useView<Model = ViewContext, Location = ViewLocation>(): Snapshot<Model, Location> | null;
@@ -6335,8 +6308,6 @@ declare module "@cf/view" {
   /** Keep a small JSON draft for this target while the tab is hidden, in memory only. Its setter is
    * as that of usePreference. */
   export function useDraft<T>(name: string, initial: T): [T, (next: SetStateAction<T>) => void];
-  /** @deprecated Removed: it gives no data. Use `useResource`. */
-  export const useEvent: (source: string, listener?: (event: never) => void) => void;
   /**
    * The user's threads with all their fields, the last active first and the archived ones after the
    * others: up to 1000 of each. Null until they are there. For a list of your own, `useResource`
@@ -6348,5 +6319,5 @@ declare module "@cf/view" {
 }
 interface Window { readonly cfView: import("@cf/view").ViewClient }
 declare const cfView: import("@cf/view").ViewClient;
-/** read and watch of cfView, under the name that pages with /cf/bridge.js have them by too. */
-declare var cf: Pick<import("@cf/view").ViewClient, "read" | "watch">;
+/** The four calls of cfView, under the name that an HTML page has them by too. */
+declare var cf: Pick<import("@cf/view").ViewClient, "read" | "watch" | "invoke" | "fetch">;

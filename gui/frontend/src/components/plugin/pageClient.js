@@ -2,6 +2,11 @@
 // checks all input independently. No Wails or thread-page bridge lives here.
 (() => {
   "use strict";
+  // What this client and that of a page in a frame have in common (internal/bridge/calls.js).
+  const before = /** @type {{__cfCalls?: import("./pageCalls").PageCalls}} */ (/** @type {unknown} */ (window));
+  const common = /** @type {import("./pageCalls").PageCalls} */ (before.__cfCalls);
+  delete before.__cfCalls;
+  const { limits, failure } = common;
   /** @typedef {{controls?: {dictation?: boolean}, instance: string, inHostTab: boolean, version: number, model: unknown, location?: unknown, state: unknown, draft: unknown, shared?: Record<string, unknown>, reads: string[], commands: string[], actions: string[], requests: string[]}} Snapshot */
   /** @type {Snapshot | undefined} */
   let snapshot;
@@ -67,7 +72,7 @@
     if (action) selection = "";
   };
 
-  /** @typedef {{ok: boolean, error?: string, code?: import("../../pagelib/view").PageErrorCode, reason?: string, message?: string, data?: unknown, asked?: boolean, exitCode?: number}} Reply */
+  /** @typedef {import("../../pagelib/result").PageResult<unknown>} Reply */
   /**
    * A call in the line or with the host. finish: own says that it ended by itself, so there is no
    * answer for those that wait with it. answer: what an action ended with, until the page hears it.
@@ -75,14 +80,11 @@
    */
   /** @type {Map<number, Waiting>} */
   const calls = new Map();
-  // The host runs eight calls of a page at once and refuses a ninth, so the rest wait here.
+  // The host runs limits.calls of a page at once and refuses the next, so the rest wait here.
   // An action never waits for one that is running: the host takes it only just after the
   // click it came from. So reads leave it two places. The daemon takes 32 calls a second from
   // a plugin, and reads start at a pace that leaves room in that too.
-  const maxCalls = 8;
-  const maxReads = 6;
   const maxReadsPerSecond = 24;
-  const maxWaiting = 64;
   // A page can call before it is connected, in its first script.
   const connectWait = 16000;
   /** @type {Set<Waiting>} */
@@ -98,7 +100,7 @@
   /** @type {ReturnType<typeof setTimeout> | undefined} */
   let pace;
   function readRoom() {
-    if (parked || reading >= maxReads || calls.size >= maxCalls) return false;
+    if (parked || reading >= limits.reads || calls.size >= limits.calls) return false;
     const wait = readTimes.length < maxReadsPerSecond ? 0 : 1000 - (performance.now() - readTimes[0]);
     if (wait > 0) pace ??= setTimeout(() => { pace = undefined; pumpCalls(); }, wait);
     return wait <= 0;
@@ -106,7 +108,7 @@
   function pumpCalls() {
     if (later) return;
     for (const call of line) {
-      if (!call.connected() || !(call.read ? readRoom() : calls.size < maxCalls)) continue;
+      if (!call.connected() || !(call.read ? readRoom() : calls.size < limits.calls)) continue;
       line.delete(call);
       call.start();
     }
@@ -115,10 +117,7 @@
   function call(type, command, args, signal, { yes, select } = {}) {
     const read = type === "read" || type === "credentialStatus" || type === "credentialFetch";
     const credential = type === "credential" || type === "credentialStatus" || type === "credentialFetch";
-    const cancelled = read ? "Read cancelled" : "Action cancelled";
-    if (signal?.aborted) return Promise.resolve({ ok: false, error: cancelled, reason: "cancelled" });
-    /** A read that fails has a code. @param {string} error @param {import("../../pagelib/view").PageErrorCode} code */
-    const failure = (error, code) => ({ ok: false, error, reason: "failed", ...(type === "read" && { code }) });
+    if (signal?.aborted) return Promise.resolve(common.cancelled());
     // An artifact may read inside its first script, before DOMContentLoaded.
     // The host still checks the operation.
     const connected = () => !!snapshot || (artifact && type === "read");
@@ -126,29 +125,21 @@
       const allowed = type === "read" ? snapshot?.reads : type === "request" ? snapshot?.requests : snapshot?.commands;
       return type === "dialog" ? !artifact && !capture
         : type === "dictate" ? !artifact && !capture && snapshot?.controls?.dictation
-        : credential ? !capture && typeof command === "string" && /^[A-Za-z0-9._-]{1,128}$/.test(command)
+        : credential ? !capture
         : !snapshot || allowed?.includes(command);
     };
-    const unavailable = "Command unavailable: " + command;
-    if (connected() && !available()) return Promise.resolve(failure(unavailable, "failed"));
+    // A name that is wrong stays wrong. What needs a page on screen works in another place.
+    const unavailable = () => type === "read" ? failure("invalid", "there is no read " + JSON.stringify(command))
+      : type === "invoke" ? failure("invalid", "there is no action " + JSON.stringify(command))
+      : type === "request" ? failure("invalid", "the page's backend declares no request " + JSON.stringify(command))
+      : failure("unavailable", "this is not available here");
+    if (credential && (typeof command !== "string" || !/^[A-Za-z0-9._-]{1,128}$/.test(command))) return Promise.resolve(failure("invalid", "the key of a credential is at most 128 letters, digits, dots, dashes and underscores"));
+    if (connected() && !available()) return Promise.resolve(unavailable());
     const waits = read || !connected();
     const asks = { type, command, args, select };
-    const like = read && parked ? [...line].find(call => sameJson(call.asks, asks)) : undefined;
-    if (!waits && calls.size >= maxCalls) return Promise.resolve(failure("Too many actions are running", "unavailable"));
-    if (waits && !like && line.size >= maxWaiting) return Promise.resolve(failure("Too many calls are waiting", "unavailable"));
-    // Fail locally before an oversized request can be dropped by the
-    // native relay. This has room for every action: the daemon holds each one to
-    // what it declares (pageOperations) and says what is wrong with it.
-    if (type === "dialog" || type === "invoke" || (artifact && type === "read")) {
-      const limit = type === "read" ? 8 : 392;
-      try {
-        if (new TextEncoder().encode(JSON.stringify(args)).length > limit * 1024) {
-          return Promise.resolve(failure((type === "read" ? "Read" : "Action") + " arguments exceed " + String(limit) + " KiB", "invalid"));
-        }
-      } catch {
-        return Promise.resolve(failure("Invalid arguments", "invalid"));
-      }
-    }
+    const like = read && parked ? [...line].find(call => common.same(call.asks, asks)) : undefined;
+    if (!waits && calls.size >= limits.calls) return Promise.resolve(failure("too-many", "this page already has " + String(limits.calls) + " reads and actions running, the most it may have"));
+    if (waits && !like && line.size >= limits.waiting) return Promise.resolve(common.tooManyWaiting());
     return new Promise((resolve) => {
       // Its number once the host has it.
       let id = 0;
@@ -165,8 +156,7 @@
         waiting.done = true;
         signal?.removeEventListener("abort", abort);
         leave();
-        if (read) markMoved(command, result.data);
-        resolve(type !== "read" && !result.ok && !result.reason ? { ...result, reason: "failed" } : result);
+        resolve(result);
         const same = waiting.same.filter(call => !call.done);
         if (!own) for (const call of same) call.finish(structuredClone(result));
         else if (same.length) {
@@ -176,10 +166,10 @@
         }
         pumpCalls();
       };
-      /** @param {string} error @param {string} reason */
-      const stop = (error, reason) => {
+      /** @param {Reply} result */
+      const stop = (result) => {
         if (id) send(read ? "cancelRead" : "cancelInvoke", { id });
-        finish(reason === "timeout" ? { ...failure(error, "unavailable"), reason } : { ok: false, error, reason }, true);
+        finish(result, true);
         reportPaint();
       };
       const hold = () => {
@@ -187,11 +177,11 @@
         id = 0;
         line.add(waiting);
       };
-      const abort = () => { stop(cancelled, "cancelled"); };
+      const abort = () => { stop(common.cancelled()); };
       const start = () => {
         clearTimeout(timer);
         if (!available()) {
-          finish(failure(unavailable, "failed"));
+          finish(unavailable());
           return;
         }
         id = ++seq;
@@ -202,18 +192,19 @@
         }
         // The host bounds the prompt separately from each RPC. It gives up a call after 15 s, and
         // has the result of a request wait for the watches after that (PageWatches.settled).
-        timer = type === "dialog" ? undefined : setTimeout(() => { stop("Command timed out", "timeout"); }, type === "invoke" || type === "credential" || type === "dictate" ? 125000 : type === "request" ? 17500 : 16000);
+        const ms = type === "invoke" || type === "credential" || type === "dictate" ? limits.invokeMs : type === "request" ? 17500 : limits.readMs;
+        timer = type === "dialog" ? undefined : setTimeout(() => { stop(common.timedOut(command, ms)); }, ms);
         calls.set(id, waiting);
         try {
           send(type, { id, version: snapshot?.version ?? 1, command, args, ...(yes && { yes }), ...(select !== undefined && { select }) });
         } catch {
-          finish({ ok: false, error: "Invalid arguments", ...(type === "read" && { code: "invalid" }) });
+          finish(failure("invalid", "these arguments cannot be sent"));
         }
       };
       /** @type {Waiting} */
       const waiting = { start, hold, finish, done: false, read, acts: type === "invoke" || type === "request", connected, asks, same: [] };
       signal?.addEventListener("abort", abort, { once: true });
-      if (!connected()) timer = setTimeout(() => { if (!connected()) stop("The page did not connect to Code Foundry", "timeout"); }, connectWait);
+      if (!connected()) timer = setTimeout(() => { if (!connected()) stop(failure("unavailable", "Code Foundry did not answer this page")); }, connectWait);
       if (like) like.same.push(waiting);
       else line.add(waiting);
       pumpCalls();
@@ -222,8 +213,6 @@
 
   // Requests made by the daemon, where no CORS check applies. They wait in
   // their own line, so a burst of them cannot use up the eight host calls.
-  const maxFetches = 8;
-  const maxBody = 1024 * 1024;
   /** @type {Map<number, (result: Reply) => void>} */
   const fetches = new Map();
   /** @type {Map<number, object>} */
@@ -231,82 +220,34 @@
   function pumpFetches() {
     if (!snapshot || later) return;
     for (const [id, args] of waiting) {
-      if (fetches.size - waiting.size >= maxFetches) return;
+      if (fetches.size - waiting.size >= limits.fetches) return;
       waiting.delete(id);
       send("fetch", { id, args });
     }
   }
-  /** @param {string | URL} url @param {import("../../pagelib/view").PageFetchInit} init */
-  function fetchArgs(url, init) {
-    const target = new URL(url);
-    if (target.protocol !== "http:" && target.protocol !== "https:") throw new TypeError("Only http and https URLs can be fetched");
-    const method = (init.method ?? "GET").toUpperCase();
-    /** @type {Record<string, string>} */
-    const headers = {};
-    // Headers would drop the names a browser forbids. The daemon refuses
-    // them with a reason instead.
-    const pairs = init.headers instanceof Headers || Array.isArray(init.headers) ? [...init.headers] : Object.entries(init.headers ?? {});
-    for (const [name, value] of pairs) headers[name] = String(value);
-    let body = init.body ?? "";
-    let mime = "";
-    if (body instanceof URLSearchParams) {
-      body = body.toString();
-      mime = "application/x-www-form-urlencoded;charset=UTF-8";
-    } else if (typeof body === "object") {
-      if (!Array.isArray(body) && Object.prototype.toString.call(body) !== "[object Object]") throw new TypeError("A request body must be text, a form or JSON");
-      body = JSON.stringify(body);
-      mime = "application/json";
-    }
-    if (typeof body !== "string") throw new TypeError("A request body must be text, a form or JSON");
-    if (mime && !Object.keys(headers).some(name => name.toLowerCase() === "content-type")) headers["Content-Type"] = mime;
-    if (body && (method === "GET" || method === "HEAD")) throw new TypeError("A " + method + " request has no body");
-    if (new TextEncoder().encode(body).length > maxBody) throw new TypeError("The request body exceeds 1 MiB");
-    const timeout = init.timeout && init.timeout > 0 ? Math.min(init.timeout, 120000) : 30000;
-    return { url: target.href, method, headers, body, timeout };
-  }
-  /** @param {string} host @param {{status: number, statusText: string, url: string, headers: Record<string, string>, body: string}} answer */
-  function fetched(host, { status, statusText, url, headers, body }) {
-    return {
-      status, statusText, url, headers, ok: status >= 200 && status < 300,
-      text: () => body,
-      json: () => {
-        try {
-          return /** @type {unknown} */ (JSON.parse(body));
-        } catch {
-          throw new SyntaxError(host + " answered " + String(status) + " with no JSON: " + body.slice(0, 80));
-        }
-      },
-    };
-  }
-  /** @param {string | URL} url @param {import("../../pagelib/view").PageFetchInit} [init] @returns {Promise<import("../../pagelib/view").BackendResult<import("../../pagelib/view").PageFetchResponse>>} */
-  function fetchPage(url, init = {}) {
-    let args;
-    try {
-      args = fetchArgs(url, init);
-    } catch (err) {
-      return Promise.resolve({ ok: false, reason: "failed", error: err instanceof Error ? err.message : "Invalid request" });
-    }
-    const { signal } = init;
-    if (signal?.aborted) return Promise.resolve({ ok: false, reason: "cancelled", error: "Request cancelled" });
+  /** @param {string | URL} url @param {import("../../pagelib/view").PageFetchInit} [init] @returns {Promise<import("../../pagelib/result").PageResult<import("../../pagelib/result").PageFetchResponse>>} */
+  function fetchPage(url, init) {
+    const request = common.request(url, init);
+    if (request.failure) return Promise.resolve(request.failure);
+    const { args, host } = request;
+    const signal = init?.signal;
+    if (signal?.aborted) return Promise.resolve(common.cancelled());
     const id = ++seq;
-    const { host } = new URL(args.url);
     return new Promise(resolve => {
-      /** @param {"cancelled" | "timeout"} reason @param {string} error */
-      const stop = (reason, error) => {
+      /** @param {Reply} result */
+      const stop = result => {
         if (!waiting.delete(id)) send("cancelFetch", { id });
-        fetches.get(id)?.({ ok: false, reason, error });
+        fetches.get(id)?.(result);
       };
-      const abort = () => { stop("cancelled", "Request cancelled"); };
+      const abort = () => { stop(common.cancelled()); };
       // The daemon's own timeout answers first. This also ends the wait
       // for a place and for the host.
-      const timer = setTimeout(() => { stop("timeout", host + " did not answer in time"); }, args.timeout + 5000);
+      const timer = setTimeout(() => { stop(common.timedOut(host, args.timeout)); }, args.timeout + limits.fetchGraceMs);
       fetches.set(id, result => {
         fetches.delete(id);
         clearTimeout(timer);
         signal?.removeEventListener("abort", abort);
-        resolve(result.ok
-          ? { ok: true, data: fetched(host, /** @type {Parameters<typeof fetched>[1]} */ (result.data)) }
-          : { ok: false, reason: result.reason === "cancelled" || result.reason === "timeout" ? result.reason : "failed", error: result.error ?? "Request failed" });
+        resolve(common.answered(host, /** @type {import("../../pagelib/result").PageResult<import("./pageCalls").FetchAnswer>} */ (result)));
         pumpFetches();
         reportPaint();
       });
@@ -360,7 +301,7 @@
     })();
   }
 
-  // Watches, by the same rules as those of /cf/bridge.js. Whatever asks for the same resource with
+  // Watches, by the same rules as those of bridge.js. Whatever asks for the same resource with
   // the same arguments and fields shares one watch of the host, its value and the object that the
   // value is. What the host says of all the watches that one change concerns comes in one message,
   // and every listener hears of it in this one task, after all of the values are in place. So React
@@ -374,62 +315,24 @@
    * `stale`: said for the last target, so it is nothing to begin with for who comes now.
    * @typedef {{id: number, key: string, name: string, args: object, select: unknown, listeners: Set<{hear: Listener}>, last?: Reply, state?: WatchState, ended?: boolean, stale?: boolean}} Watch
    */
-  /** As WatchTold (pageWatches.ts), where it says what becomes of the data of a watch that fails. @typedef {{id: number, result: Reply & {revoked?: boolean}, ended?: boolean, cleared?: boolean}} Told */
+  /** As WatchTold (pageWatches.ts), where it says what becomes of the data of a watch that fails. @typedef {{id: number, result: Reply, ended?: boolean, cleared?: boolean}} Told */
   /** @type {Map<string, Watch>} */
   const watches = new Map();
   /** @type {Map<number, Watch>} */
   const resources = new Map();
   /** Those that lost their last listener in this task. @type {Set<Watch>} */
   const left = new Set();
-  // The host and the daemon have the same limit (pageWatches.ts, resources.go), as does bridge.js.
-  // It is there for a page that starts watches and never ends them.
-  const maxWatches = 1000;
-
-  /** A text that is the same for arguments with the same members and for the same fields, in whichever order. Throws for what is no JSON. @param {string} name @param {unknown} args @param {unknown} select */
-  const watchKey = (name, args, select) => JSON.stringify([name, args, fieldsOf(select)], (_, /** @type {unknown} */ value) =>
-    value && typeof value === "object" && !Array.isArray(value) ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : 1))) : value);
-  /** What is no list of paths stays as it is, for the host to refuse. @param {unknown} select */
-  const fieldsOf = select => !Array.isArray(select) || !select.every(path => typeof path === "string") ? select
-    : select.length ? [...new Set(select)].sort() : undefined;
-
   /** @param {Watch} at */
   function startResource(at) {
     if (!snapshot || later) return;
     const { id } = at;
-    if (!snapshot.reads.includes(at.name)) {
-      told([{ id, result: { ok: false, code: "failed", error: "Resource unavailable" }, ended: true }]);
-      return;
-    }
-    if (artifact && new TextEncoder().encode(JSON.stringify(at.args)).length > 8192) {
-      told([{ id, result: { ok: false, code: "invalid", error: "Resource arguments exceed 8 KiB" }, ended: true }]);
+    const { failure: wrong } = common.checked(at.name, at.args, { select: at.select }, limits.readArgs);
+    if (wrong || !snapshot.reads.includes(at.name)) {
+      told([{ id, result: wrong ?? failure("invalid", "there is no resource " + JSON.stringify(at.name)), ended: true }]);
       return;
     }
     if (capture) loading.add("resource:" + String(id));
     send("watchResource", { id, command: at.name, args: at.args, version: snapshot.version, ...(at.select !== undefined && { select: at.select }) });
-  }
-
-  // A page from before may look for a part of a result where it was. It finds nothing there, as
-  // in any version without the part, and the shell says where it is now (lib/removedFeeds.ts).
-  // It is no member of the value, so whatever goes through those does not come across it.
-  /** By read, the old places. @type {Record<string, string[]>} */
-  let oldPlaces = {};
-  /** @param {string} name @param {unknown} data */
-  function markMoved(name, data) {
-    for (const path of oldPlaces[name] ?? []) {
-      const names = path.split(".");
-      const field = String(names.pop());
-      const at = names.reduce((value, key) => /** @type {Record<string, unknown> | undefined} */ (value)?.[key], data);
-      if (!at || typeof at !== "object" || Object.hasOwn(at, field)) continue;
-      Object.defineProperty(at, field, { get() { tellMoved(name, path); return undefined; } });
-    }
-  }
-  /** @param {string} source @param {string} field */
-  function tellMoved(source, field) {
-    const key = source + " " + field;
-    if (removed.has(key)) return;
-    const what = { source, field };
-    removed.set(key, what);
-    send("removed", what);
   }
 
   /** What the host says of some watches. @param {Told[]} values */
@@ -442,19 +345,18 @@
       // A picture is of one value of each.
       if (!at || (capture && at.last)) continue;
       const { state } = at;
-      const { ok, error, code, revoked } = result;
       let { data } = result;
       // What the last target had is none of this one's.
-      if (!ok && data === undefined && !ended && !cleared && !revoked && !at.stale) data = state?.data;
+      if (!result.ok && data === undefined && !ended && !cleared && !at.stale) data = state?.data;
       // A watch that starts again, as after a time behind another tab, gives its value again. An
       // equal one is the same object, so that no component renders for it.
-      if (state?.data !== undefined && sameJson(state.data, data)) data = state.data;
-      markMoved(at.name, data);
+      if (state?.data !== undefined && common.same(state.data, data)) data = state.data;
       at.ended = !!ended;
       at.stale = false;
       at.last = data === undefined ? result : { ...result, data };
+      const { error, code } = result.ok ? {} : result;
       if (!state || state.data !== data || state.error !== error || state.code !== code) {
-        at.state = { loading: false, ...(data !== undefined && { data }), ...(!ok && { error, code }) };
+        at.state = { loading: false, ...(data !== undefined && { data }), ...(!result.ok && { error, code }) };
       }
       for (const listener of at.listeners) hearing.push([listener, at.last]);
     }
@@ -470,9 +372,9 @@
     const listener = { hear: (/** @type {Reply} */ value) => { if (on) hear(value); } };
     let on = true;
     let at = watches.get(key);
-    if (!at && watches.size >= maxWatches) endLeft();
-    if (!at && watches.size >= maxWatches) {
-      hear({ ok: false, code: "too-many", error: "This page already has " + String(maxWatches) + " watches, the most it may have. End some, or watch only what is in view." });
+    if (!at && watches.size >= limits.watches) endLeft();
+    if (!at && watches.size >= limits.watches) {
+      hear(common.tooManyWatches());
       return () => {};
     }
     const first = !at;
@@ -525,22 +427,11 @@
     resources.set(watch.id, watch);
   }
 
-  /** Not a timer, which a hidden document gets late. @param {() => void} run */
-  function nextTask(run) {
-    const { port1, port2 } = new MessageChannel();
-    port1.onmessage = () => {
-      port1.close();
-      run();
-    };
-    port2.postMessage(null);
-  }
-
   // What an action did is in the values that came just before its result (PageWatches.settled of
-  // the shell). useResource has drawn them by then. A component that keeps them with setState
-  // draws in a task that React asks for when it hears them, and its effects run in another.
+  // the shell). useResource has drawn them by then.
   /** @param {unknown} ok @param {() => void} goOn */
   function afterValues(ok, goOn) {
-    if (ok && resources.size) nextTask(() => { nextTask(goOn); });
+    if (ok && resources.size) common.afterValues(goOn);
     else goOn();
   }
 
@@ -555,7 +446,7 @@
   function leaveTarget(enter, turns = 8) {
     later ??= [];
     if (endCalls() && turns) {
-      nextTask(() => { leaveTarget(enter, turns - 1); });
+      common.nextTask(() => { leaveTarget(enter, turns - 1); });
       return;
     }
     const rest = later;
@@ -573,7 +464,7 @@
     waiting.clear();
     pending.clear();
     selection = "";
-    for (const settle of open) settle({ ok: false, reason: "cancelled", error: "This page was given another target" });
+    for (const settle of open) settle(failure("cancelled", "this page was given another target"));
     for (const settle of acts) settle(false);
     return open.length + acts.length > 0;
   }
@@ -607,28 +498,9 @@
   // Available before DOMContentLoaded so a dashboard can ask for one batch
   // at startup. The host supplies the identity and checks every name again.
   const artifact = document.currentScript?.hasAttribute("data-artifact");
-  // A trusted page has the whole API, so every group is allowed. Asking for
-  // background.active is still what keeps a hidden tab working. The answer comes
-  // with the first snapshot: a page that waits for it goes on to use the API.
-  const permissions = Object.freeze({
-    /** @param {readonly string[]} groups */
-    request(groups) {
-      if (groups.includes("background.active")) send("background", {});
-      const answer = { ok: true, data: Object.fromEntries(groups.map(name => [name, "allow"])) };
-      if (snapshot) return Promise.resolve(answer);
-      return new Promise(resolve => {
-        const ready = () => {
-          listeners.delete(ready);
-          resolve(answer);
-        };
-        listeners.add(ready);
-      });
-    },
-    subscribe() { return () => {}; },
-  });
-
-  /** A signal alone is the older form of the options. @template {object} T @param {AbortSignal | (T & {signal?: AbortSignal | undefined}) | undefined} options @returns {Partial<T> & {signal?: AbortSignal | undefined}} */
-  const withSignal = options => options && "aborted" in options ? /** @type {Partial<T> & {signal?: AbortSignal}} */ ({ signal: options }) : options ?? {};
+  // Written for an earlier version (lib/outdatedPage.ts). It gets this client all the same, and the
+  // shell hears of it as soon as it looks for what is gone.
+  const outdated = document.currentScript?.hasAttribute("data-outdated");
 
   // A prefetch is no call: it waits in no line, counts for nothing and has no answer. So a page
   // that cannot make one now just does not.
@@ -652,16 +524,11 @@
   function refusePrefetch(error) {
     if (reports++ < 100) send("error", { kind: "error", message: "prefetch: " + error, where: "" });
   }
-  let endPullRequest = () => {};
-  // The calls of what was removed, and the reads of what moved. They leave the page without data
-  // for its next target too.
-  /** @type {Map<string, object>} */
-  const removed = new Map();
-
   /** @type {Map<string, import("../../pagelib/view").WindowDialog>} */
   const dialogs = new Map();
-  const client = window.cfView = Object.freeze({
-    ...(artifact && { permissions }),
+  const client = {
+    // Asked for at any time, also before the first snapshot.
+    ...(artifact && { workInBackground() { send("background", {}); } }),
     ...(!artifact && {
       dialogs: Object.freeze({
         /** @param {string} name @param {import("../../pagelib/view").WindowDialog} spec */
@@ -674,8 +541,9 @@
         /** @param {string} name @param {Partial<import("../../pagelib/view").DialogValue>} [initial] @param {AbortSignal} [signal] */
         open(name, initial = {}, signal) {
           const spec = dialogs.get(name);
-          if (!spec) return Promise.resolve({ ok: false, reason: "failed", error: "Unknown dialog" });
-          return call("dialog", name, { spec, initial }, signal);
+          if (!spec) return Promise.resolve(failure("invalid", "there is no dialog " + JSON.stringify(name) + ": register it first"));
+          const { args, failure: wrong } = common.checked(name, { spec, initial }, undefined, limits.invokeArgs);
+          return wrong ? Promise.resolve(wrong) : call("dialog", name, args, signal);
         },
       }),
       /** @param {readonly import("../../pagelib/view").TabMenuItem[]} items */
@@ -741,6 +609,7 @@
     }),
     /** @param {string} name @param {object | undefined} args @param {Listener} listener @param {import("../../pagelib/view").SelectOptions<string>} [options] */
     watch(name, args, listener, options) {
+      if (typeof listener !== "function") throw new TypeError("watch(name, args, fn, options?): fn is a function");
       // It never calls back before it returned, as the caller has nothing yet to end it with.
       let returned = false;
       let on = true;
@@ -749,9 +618,9 @@
         else queueMicrotask(() => { if (on) listener(value); });
       };
       let stop = () => {};
-      try { stop = listen(watchKey(name, args ?? {}, options?.select), hear, true); } catch {
-        hear({ ok: false, code: "invalid", error: "Invalid resource arguments" });
-      }
+      const checked = common.checked(name, args, options, limits.readArgs);
+      if (checked.failure) hear(checked.failure);
+      else stop = listen(common.watchKey(name, checked.args, options?.select), hear, true);
       returned = true;
       return () => {
         on = false;
@@ -759,7 +628,7 @@
       };
     },
     // For useResource, whose components share the state of a watch as well as the watch.
-    watchKey,
+    watchKey: common.watchKey,
     /** @param {string} key @returns {{get: () => WatchState, subscribe: (notify: () => void) => () => void}} */
     watched(key) {
       // What this component had stays while a watch that starts again has nothing yet.
@@ -773,20 +642,20 @@
         },
         subscribe: notify => listen(key, value => {
           // Refused before there was a watch, so nobody follows what it had before.
-          if (!watches.has(key)) shown = { loading: false, error: value.error, code: value.code };
+          if (!value.ok && !watches.has(key)) shown = { loading: false, error: value.error, code: value.code };
           notify();
         }),
       };
     },
-    /** @param {string} command @param {object} [args] @param {AbortSignal | import("../../pagelib/view").ReadOptions<string>} [options] */
-    read(command, args = {}, options) {
-      const { signal, select } = withSignal(options);
-      return call("read", command, args, signal, { select });
+    /** @param {string} name @param {object} [given] @param {import("../../pagelib/view").ReadOptions<string>} [options] */
+    read(name, given, options) {
+      const { args, failure: wrong } = common.checked(name, given, options, limits.readArgs);
+      return wrong ? Promise.resolve(wrong) : call("read", name, args, options?.signal, { select: options?.select });
     },
-    /** @param {string} command @param {object} [args] @param {AbortSignal | import("../../pagelib/view").InvokeOptions} [options] */
-    invoke(command, args = {}, options) {
-      const { signal, yes } = withSignal(options);
-      return call("invoke", command, args, signal, { yes: yes === true });
+    /** @param {string} name @param {object} [given] @param {import("../../pagelib/view").InvokeOptions} [options] */
+    invoke(name, given, options) {
+      const { args, failure: wrong } = common.checked(name, given, options, limits.invokeArgs);
+      return wrong ? Promise.resolve(wrong) : call("invoke", name, args, options?.signal, { yes: options?.yes === true });
     },
     /** @param {string} name @param {object} input @param {AbortSignal} [signal] */
     request(name, input, signal) {
@@ -800,7 +669,7 @@
       } catch {
         // Cyclic or otherwise non-JSON input.
       }
-      return Promise.resolve({ ok: false, reason: "failed", error: "Expected a JSON object up to 8 KiB" });
+      return Promise.resolve(failure("invalid", "the input of a request is an object of at most 8 KiB of JSON"));
     },
     /** @param {() => void} listener */
     observe(listener) {
@@ -808,11 +677,6 @@
       return () => observers.delete(listener);
     },
     prefetch,
-    /** @param {import("../../pagelib/view").PullRequestTarget | null} target */
-    prefetchPullRequest(target) {
-      endPullRequest();
-      endPullRequest = target ? prefetch("pr.detail", target) : () => {};
-    },
     getSnapshot() { return snapshot ?? null; },
     // Internal snapshots for @cf/view. A detail never needs a list copy.
     /** @param {(snapshot: Snapshot) => void} listener */
@@ -820,17 +684,6 @@
       listeners.add(listener);
       if (snapshot) listener(snapshot);
       return () => listeners.delete(listener);
-    },
-    // Removed. A page that still calls it, or useEvent of @cf/view, gets no data but goes on, and
-    // the shell says what to use in its place (lib/removedFeeds.ts).
-    /** @param {unknown} source @param {unknown} [_listener] @param {(failure: {error: string}) => void} [onError] @param {"cfView.on" | "useEvent"} [call] */
-    on(source, _listener, onError, call = "cfView.on") {
-      const at = { call, source: String(source).slice(0, 100) };
-      removed.set(call + " " + at.source, at);
-      send("removed", at);
-      console.error(`${call}(${JSON.stringify(String(source))}): ${call} was removed; use ${call === "useEvent" ? "useResource" : "cfView.watch"}`);
-      if (typeof onError === "function") queueMicrotask(() => { onError({ error: call + " was removed from Code Foundry" }); });
-      return () => {};
     },
     /** @param {"terminal" | "thread"} kind */
     open(kind) {
@@ -860,11 +713,17 @@
         if (!later) send("act", { id, key, version });
       });
     },
-  });
+  };
+  if (outdated) {
+    for (const name of ["permissions", "on", "prefetchPullRequest"]) {
+      Object.defineProperty(client, name, { get() { send("gone", { member: "cfView." + name }); return undefined; } });
+    }
+  }
+  window.cfView = Object.freeze(client);
 
-  // The same two as /cf/bridge.js gives a page in a frame, so that reading and watching is
-  // written one way in every page. A page may have a cf of its own.
-  window.cf = { read: client.read, watch: client.watch };
+  // The same four as bridge.js gives a page in a frame, so that they are written one way in every
+  // page. A page may have a cf of its own.
+  window.cf = Object.fromEntries(Object.entries(client).filter(([name]) => ["read", "watch", "invoke", "fetch"].includes(name)));
 
   // Our own jump to the top of another target is no place of the reader's. Events come once a
   // frame: one that finds the document elsewhere is of the page or the reader, who went on.
@@ -924,7 +783,7 @@
     keepScroll();
   }, { passive: true });
 
-  /** @typedef {Snapshot & {type: "cf:view:snapshot", capture?: boolean, scheme: string, theme: Record<string, string>, scroll?: {x: number, y: number}, writes?: number, covered?: boolean, moved?: Record<string, string[]>}} Update */
+  /** @typedef {Snapshot & {type: "cf:view:snapshot", capture?: boolean, scheme: string, theme: Record<string, string>, scroll?: {x: number, y: number}, writes?: number, covered?: boolean}} Update */
   host.onmessage = (e) => { receive(e.data); };
   /** @param {unknown} data */
   function receive(data) {
@@ -989,10 +848,10 @@
     drawn = false;
     // React puts off what is not urgent by a task, which it asks for after the page has heard of
     // the target. So the frame is the one after the second task, and "after" it is a third.
-    nextTask(() => {
-      nextTask(() => {
+    common.nextTask(() => {
+      common.nextTask(() => {
         requestAnimationFrame(() => {
-          nextTask(() => {
+          common.nextTask(() => {
             send("drawn", { instance });
             draw();
           });
@@ -1000,22 +859,13 @@
       });
     });
   }
-  // The native relay does not keep the order of an object's members.
-  /** @param {unknown} a @param {unknown} b @returns {boolean} */
-  function sameJson(a, b) {
-    if (a === b || typeof a !== "object" || typeof b !== "object" || !a || !b) return a === b;
-    const [left, right] = [/** @type {Record<string, unknown>} */ (a), /** @type {Record<string, unknown>} */ (b)];
-    const names = Object.keys(left);
-    return Array.isArray(a) === Array.isArray(b) && names.length === Object.keys(right).length &&
-      names.every(name => Object.hasOwn(right, name) && sameJson(left[name], right[name]));
-  }
   /** @param {Update} msg */
   function show(msg) {
     if (msg.covered) tellDrawn(msg.instance);
     const root = document.documentElement;
     root.style.colorScheme = msg.scheme;
     for (const [key, value] of Object.entries(msg.theme)) root.style.setProperty(key, value);
-    const same = sameJson(snapshot?.location, msg.location);
+    const same = common.same(snapshot?.location, msg.location);
     const moved = !!snapshot && snapshot.instance !== msg.instance;
     if (!moved && same && snapshot?.version === msg.version && JSON.stringify(snapshot.controls) === JSON.stringify(msg.controls)) return;
     const initial = !snapshot;
@@ -1039,7 +889,6 @@
     if (kept.size > maxKept) kept.delete(/** @type {string} */ (kept.keys().next().value));
     if (initial || moved) restoreScroll(values.scroll);
     const location = same && !moved ? snapshot?.location : msg.location;
-    oldPlaces = msg.moved ?? {};
     snapshot = { ...(msg.controls && { controls: msg.controls }), instance: msg.instance, inHostTab: msg.inHostTab, version: msg.version, model: msg.model, actions: msg.actions, requests: msg.requests, ...(location !== undefined && { location }), state: values.state, draft: values.draft, ...(!artifact && { shared }), reads: msg.reads, commands: msg.commands };
     if (initial) publishMenu();
     pumpFetches();
@@ -1049,7 +898,6 @@
     tellListeners();
     tellObservers();
     restart?.();
-    if (moved) for (const at of removed.values()) send("removed", at);
     if (initial) draws();
     reportPaint();
   }

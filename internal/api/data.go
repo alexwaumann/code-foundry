@@ -47,7 +47,7 @@ func dataFailure(err error) error {
 		code = connect.CodeInvalidArgument
 	}
 	out := connect.NewError(code, errors.New(plugin.PageErrorText(err)))
-	if d, derr := connect.NewErrorDetail(&v1.PageReadFailure{Code: string(about)}); derr == nil {
+	if d, derr := connect.NewErrorDetail(&v1.PageCallFailure{Code: string(about)}); derr == nil {
 		out.AddDetail(d)
 	}
 	return out

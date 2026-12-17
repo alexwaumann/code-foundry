@@ -8,7 +8,6 @@ import (
 	"maps"
 	"reflect"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 
@@ -53,25 +52,11 @@ func selectionOf(op pageapi.Operation, paths []string) (selection, error) {
 			return selection{}, fmt.Errorf("%w: a path of select is at most %d characters", ErrInvalidArgument, maxSelectedPath)
 		}
 		if !declares(op.Result(), path) {
-			return selection{}, fmt.Errorf("%w: %w", ErrInvalidArgument, undeclared(op, path))
+			return selection{}, fmt.Errorf("%w: %s has no field %q to select", ErrInvalidArgument, op.Name, path)
 		}
 		fields.add(path)
 	}
 	return selection{key: strings.Join(fields.paths("", nil), ","), fields: fields}, nil
-}
-
-// undeclared says that op's result has no field at path, and where it is now if it moved.
-func undeclared(op pageapi.Operation, path string) error {
-	var now []string
-	for _, to := range op.Moved(path) {
-		if declares(op.Result(), to) {
-			now = append(now, strconv.Quote(to))
-		}
-	}
-	if now == nil {
-		return fmt.Errorf("%s has no field %q to select", op.Name, path)
-	}
-	return fmt.Errorf("%s has no field %q any more: select %s", op.Name, path, strings.Join(now, " and "))
 }
 
 // declares reports a path to a field of t, or of what t points to or lists.

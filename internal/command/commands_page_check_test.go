@@ -68,7 +68,7 @@ func TestPageCheck(t *testing.T) {
 			wantMsg: []string{"checked /h/board.html: 3 problems (settled in 1.2 s; 720 px wide, card 420 px tall)",
 				"\n- error at board.html:42:13: ReferenceError: Can't find variable: totl",
 				"\n- thraed.list: unavailable: no command thraed.list (2 times)",
-				"the page is 900 px tall but its card stays 420 px: load /cf/bridge.js"}},
+				"the page is 900 px tall but its card stays 420 px: load /cf/v1/bridge.js"}},
 		{name: "the shot, width and settle go to the daemon", ctx: cli,
 			args:    map[string]string{"path": "/h/board.html", "shot": "/tmp/out.png", "width": "500", "settle": "2s", "thread": "t-9"},
 			res:     &v1.CheckPageResponse{Path: "/h/board.html", Width: 500, Png: []byte("png"), Report: clean.GetReport()},

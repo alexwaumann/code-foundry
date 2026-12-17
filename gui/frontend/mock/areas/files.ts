@@ -114,6 +114,13 @@ function pageCommands(world: World): CommandEntry[] {
       world.pages.setTrust(args);
       return pageResult(access(world, args.path ?? ""));
     } }),
+    verb("page.update.dismiss", { run: (ctx, args) => {
+      if (!fromWindow(ctx) && !(ctx?.origin === CallOrigin.CLI && !callerThread(ctx))) {
+        throw new ConnectError("only the user can keep a page as it is", Code.PermissionDenied);
+      }
+      world.pages.dismissUpdate(args.path ?? "");
+      return pageMessage(access(world, args.path ?? ""));
+    } }),
     verb("page.get", { run: (_ctx, a) => pageResult(access(world, a.path ?? "")) }),
     verb("page.check", {
       run: async (ctx, a) => {

@@ -3,7 +3,7 @@ import { CF, invocations, mockPost, mockUrl, openApp, resetMock, row } from "./f
 
 /**
  * The bridge (docs/notes/bridge-2-gui.md): mock/bridge-page.html, shown inline by the
- * scripted thread's "bridge" state (mock/thread.ts, a working turn), loads /cf/bridge.js
+ * scripted thread's "bridge" state (mock/thread.ts, a working turn), loads /cf/v1/bridge.js
  * (the daemon's script, served by the mock) and calls Code Foundry through its frame's
  * host.
  */
@@ -61,7 +61,7 @@ test("cf:run reads and mutates in the thread's context; the daemon's errors come
   expect(notify?.context).toMatchObject({ activeThreadId: "s-r1", activeView: "", activeProjectId: "", activeWorktreePath: "" });
   expect(notify?.args).toEqual({ level: "info", title: "Hello from a page", body: "Sent through the bridge" });
   await doc(page).locator("#missing").click();
-  await expect(doc(page).locator("#error-out")).toHaveText(/^unavailable: /);
+  await expect(doc(page).locator("#error-out")).toHaveText(/^invalid: unknown command "no\.such\.verb"/);
   await doc(page).locator("#invalid").click();
   await expect(doc(page).locator("#error-out")).toHaveText(/^invalid: .*title/);
 });
@@ -117,20 +117,6 @@ test("a page that goes while its question is open takes the question with it, an
   await expect(doc(page).locator("body")).toHaveAttribute("data-ready", "1");
   await page.waitForTimeout(400);
   expect((await invocations()).filter((i) => i.name === "thread.archive").map((i) => i.confirmed)).toEqual([false]);
-});
-
-// What is said of each source: src/lib/removedFeeds.test.ts.
-test("a page that calls cf.on, which was removed, says so above it, and the rest of it works", async ({ page }) => {
-  await openBridgeThread(page);
-  const frame = doc(page);
-  await frame.locator("#old").click();
-  await expect(frame.locator("#error-out")).toHaveText(/^unavailable: .*cf\.on, which was removed/);
-  await card(page).getByTestId("page-errors").click();
-  await expect(page.getByText(/Use cf\.watch\("thread\.list", …\) instead of cf\.on\("thread-list"\)/)).toBeVisible();
-  await page.keyboard.press("Escape");
-  const before = Number(await frame.locator("#rows").textContent());
-  await mockPost(`threads?project=repo-cf&count=1&status=idle&prefix=Later`);
-  await expect(frame.locator("#rows")).toHaveText(String(before + 1));
 });
 
 test("storage is the daemon's: a fresh browser profile reads what the page stored", async ({ page, browser }) => {
@@ -391,7 +377,7 @@ test("a run id already in flight is refused, and a page's cancel or reload abort
       await new Promise((r) => setTimeout(r, 500));
       return got;
     });
-  expect(results).toEqual([{ type: "cf:result", id: "dup", ok: false, error: { code: "invalid", message: "a call with id dup is already running" } }]);
+  expect(results).toEqual([{ type: "cf:result", id: "dup", result: { ok: false, code: "invalid", error: "a call with id dup is already running" } }]);
   await expect.poll(mockWaitList).toEqual([{ args: { id: "s-1" }, aborted: false }]);
   await doc(page)
     .locator("body")
@@ -482,9 +468,8 @@ test("cf.fetch: a page's timeout aborts the daemon's request", async ({ page }) 
   const code = await doc(page)
     .locator("body")
     .evaluate(() =>
-      (window as unknown as { cf: { fetch: (u: string, i: object) => Promise<unknown> } }).cf.fetch("https://upstream.test/slow", { timeout: 200 }).then(
-        () => "ok",
-        (e: unknown) => (e as { code: string }).code,
+      (window as unknown as { cf: { fetch: (u: string, i: object) => Promise<{ ok: boolean; code?: string }> } }).cf.fetch("https://upstream.test/slow", { timeout: 200 }).then(
+        (r) => r.code ?? "ok",
       ),
     );
   expect(code).toBe("timeout");

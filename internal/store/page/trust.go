@@ -6,6 +6,8 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+
+	"github.com/alexwaumann/code-foundry/internal/bridge"
 )
 
 var (
@@ -135,6 +137,36 @@ func (s *Store) SetTrust(ctx context.Context, path, revision, action string) (Ac
 	}
 	s.publish(real)
 	return s.Access(ctx, real)
+}
+
+// DismissUpdate keeps that the user says the trusted page at path works as it is, although it was
+// written for an earlier contract. The page's trust and what hangs on it stay as they are.
+func (s *Store) DismissUpdate(ctx context.Context, path string) (Access, error) {
+	real, err := s.Resolve(path)
+	if err != nil {
+		return Access{}, err
+	}
+	if err := s.dismissUpdate(ctx, real); err != nil {
+		return Access{}, err
+	}
+	s.publish(real)
+	return s.Access(ctx, real)
+}
+
+func (s *Store) dismissUpdate(ctx context.Context, real string) error {
+	s.storeMu.Lock()
+	defer s.storeMu.Unlock()
+	dir, key, doc, err := s.record(ctx, real)
+	if err != nil {
+		return err
+	}
+	if !doc.trusted() {
+		return ErrRefused
+	}
+	// The record may have been made up from what was kept before trust was the only question.
+	// Written down, it says the same.
+	doc.Settled, doc.UpdateDismissed = true, bridge.Contract
+	return s.saveArtifact(dir, key, doc)
 }
 
 func (s *Store) commitTrust(ctx context.Context, real, revision string, trust bool) error {

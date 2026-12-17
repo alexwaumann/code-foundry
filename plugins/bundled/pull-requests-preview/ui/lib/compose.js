@@ -25,7 +25,7 @@ export function usePrompt(actions, identity) {
                 return;
             if (result.ok)
                 submit(result.data);
-            else if (result.reason === "cancelled")
+            else if (result.code === "cancelled")
                 cancel?.(!!result.draftSaved, !!result.discarded);
             else
                 actions.fail(result.error);

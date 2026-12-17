@@ -4,8 +4,11 @@
  * (UiIntent.StageComposer). It goes after what the draft already holds, and the thread's
  * prompt takes focus, so the user reads it, edits it and sends it themselves.
  */
+import { HOME_KEY } from "@/lib/compose";
+import { isWithin } from "@/lib/path";
 import { visibleThreadDraftKey } from "./cite";
-import { getDraft, updateDraft } from "./compose";
+import { composeIn, composeNoProject, getDraft, updateDraft } from "./compose";
+import { useProjectsStore } from "./projects";
 import { leaveSubagent } from "./subagentView";
 import { isThreadShown } from "./thread";
 import { useUiStore } from "./ui";
@@ -20,6 +23,16 @@ export function putInThreadComposer(threadId: string, text: string): void {
   const ui = useUiStore.getState();
   if (ui.selection.kind === "thread" && ui.selection.id === threadId) useUiStore.setState((s) => ({ promptFocusSeq: s.promptFocusSeq + 1 }));
   else ui.select({ kind: "thread", id: threadId }, { focusPrompt: true });
+}
+
+/** The same for the composer of a new thread about the file at `path`: in the project that has it, if one does. */
+export function putInNewThreadComposer(path: string, text: string): void {
+  const project = Object.values(useProjectsStore.getState().byId).find((p) => p.worktrees.some((w) => isWithin(path, w.path)));
+  if (project) composeIn(project.id);
+  else composeNoProject();
+  const key = project?.id ?? HOME_KEY;
+  const cur = getDraft(key).text.trimEnd();
+  updateDraft(key, { text: cur ? `${cur}\n\n${text}` : text, error: null });
 }
 
 /**

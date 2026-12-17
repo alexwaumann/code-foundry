@@ -1,22 +1,47 @@
 import { Code, ConnectError } from "@connectrpc/connect";
-import { PageReadFailureSchema } from "@/gen/codefoundry/v1/plugin_pb";
+import { CommandFailedSchema } from "@/gen/codefoundry/v1/command_pb";
+import { PageCallFailureSchema } from "@/gen/codefoundry/v1/plugin_pb";
 import type { PageErrorCode } from "@/pagelib/operations";
+import type { PageFailure } from "@/pagelib/result";
 import { errorMessage, isUnreachable, StreamSilentError } from "./stream";
 
-export interface PageFailure { error: string; code?: PageErrorCode }
+/** What an RPC's own code means to a page, where the daemon says nothing closer. */
+const codes: Partial<Record<Code, PageErrorCode>> = {
+  [Code.InvalidArgument]: "invalid",
+  [Code.NotFound]: "not-found",
+  [Code.FailedPrecondition]: "unavailable",
+  [Code.Unavailable]: "unavailable",
+  [Code.DeadlineExceeded]: "timeout",
+  [Code.ResourceExhausted]: "too-large",
+  [Code.Canceled]: "cancelled",
+};
 
-/** What a page is told when a read or a watch fails: the daemon's code beside the text, and
- * "unavailable" for a daemon that did not answer. */
-export function pageFailure(err: unknown): PageFailure {
-  const error = errorMessage(err);
-  const code = err instanceof ConnectError ? err.findDetails(PageReadFailureSchema)[0]?.code : undefined;
-  if (code) return { error, code: code as PageErrorCode };
-  const silent = isUnreachable(err) || err instanceof StreamSilentError ||
-    (err instanceof ConnectError && [Code.Unavailable, Code.DeadlineExceeded].includes(err.code));
-  return silent ? { error, code: "unavailable" } : { error };
+function codeOf(err: unknown): PageErrorCode {
+  if (isUnreachable(err) || err instanceof StreamSilentError) return "unavailable";
+  if (!(err instanceof ConnectError)) return "failed";
+  const said = err.findDetails(PageCallFailureSchema)[0]?.code;
+  if (said) return said as PageErrorCode;
+  // A command that ran and refused, such as a setting that only the user changes.
+  if (err.code === Code.FailedPrecondition && err.findDetails(CommandFailedSchema).length > 0) return "failed";
+  return codes[err.code] ?? "failed";
 }
 
+/** What a page is told of a call of its that failed in the daemon or on the way there. */
+export function pageFailure(err: unknown): PageFailure<never> {
+  return failed(codeOf(err), errorMessage(err));
+}
+
+/** A call that this window ends or refuses itself. */
+export function failed(code: PageErrorCode, error: string): PageFailure<never> {
+  return { ok: false, code, error };
+}
+
+export const cancelled = failed("cancelled", "this call was cancelled");
+export const declined = failed("declined", "the user declined");
+export const noGesture = failed("gesture", "this runs only within 5 s of a click or key press in the page, while it is on screen: start it in the handler, before slow awaits");
+export const tooManyCalls = failed("too-many", "this page already has 8 reads and actions running, the most it may have");
+
 /** A failure that a watch's stream delivered. */
-export function streamedFailure(msg: { error: string; code: string }): { ok: false } & PageFailure {
-  return { ok: false, error: msg.error, ...(msg.code && { code: msg.code as PageErrorCode }) };
+export function streamedFailure(msg: { error: string; code: string }): PageFailure<never> {
+  return failed((msg.code || "failed") as PageErrorCode, msg.error);
 }

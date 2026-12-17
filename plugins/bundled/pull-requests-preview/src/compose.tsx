@@ -34,7 +34,7 @@ export function usePrompt(actions: EditorProps["actions"], identity: string) {
       active.current = undefined;
       if (request.signal.aborted) return;
       if (result.ok) submit(result.data);
-      else if (result.reason === "cancelled") cancel?.(!!result.draftSaved, !!result.discarded);
+      else if (result.code === "cancelled") cancel?.(!!result.draftSaved, !!result.discarded);
       else actions.fail(result.error);
     });
   };

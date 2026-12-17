@@ -105,6 +105,36 @@ func TestPageTrust(t *testing.T) {
 	}
 }
 
+// That a page is to be left as it is stays with its file, whatever is written to it and through a
+// restart, and changes nothing else of what it has.
+func TestDismissUpdate(t *testing.T) {
+	ctx := t.Context()
+	e := newEnv(t)
+	path := e.file(e.home, "board.html")
+	if _, err := e.s.DismissUpdate(ctx, path); !errors.Is(err, ErrRefused) {
+		t.Fatalf("untrusted: %v", err)
+	}
+	before := e.changeTrust(path, "trust")
+	after, err := e.s.DismissUpdate(ctx, path)
+	if err != nil || !after.UpdateDismissed {
+		t.Fatalf("%+v, %v", after, err)
+	}
+	if after.TrustRevision != before.TrustRevision || after.DocumentID != before.DocumentID || !after.TrustedByUser {
+		t.Fatalf("before %+v, after %+v", before, after)
+	}
+	e.put(path, "<p>another edit")
+	e.open()
+	if !e.access(path).UpdateDismissed {
+		t.Fatal("forgotten")
+	}
+	if a, err := e.s.Allow(ctx, path); err != nil || !a.UpdateDismissed {
+		t.Fatalf("%+v, %v", a, err)
+	}
+	if other := e.trusted("other.html", "<p>hi"); e.access(other).UpdateDismissed {
+		t.Fatal("another page")
+	}
+}
+
 func TestPageTrustRefused(t *testing.T) {
 	ctx := t.Context()
 	e := newEnv(t)

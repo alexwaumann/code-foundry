@@ -3,7 +3,8 @@ import { afterEach, expect, it, vi } from "vitest";
 import { holdArtifact, prefetchArtifactResource, readArtifactResource } from "@/api/artifactResources";
 import { documentFetch } from "@/api/documentFetch";
 import { artifactCredential, credentialFetch } from "@/api/pageCredential";
-import { PageReadFailureSchema } from "@/gen/codefoundry/v1/plugin_pb";
+import { PageCallFailureSchema } from "@/gen/codefoundry/v1/plugin_pb";
+import type { PageResult } from "@/pagelib/result";
 import { pageCachePolicy } from "@/shell/pageCache";
 import { ArtifactResources } from "./artifactResources";
 import { watchDaemon } from "@/test/pageWatchFakes";
@@ -22,11 +23,11 @@ vi.mock("@/api/artifactResources", async original => ({
 const doc = { path: "/boards/a.html", artifactId: "a", documentId: "d" };
 const read = { type: "cf:view:read", id: 1, command: "pr.viewer", args: {}, version: 1 };
 const watch = { ...read, type: "cf:view:watchResource", id: 2 };
-const result = { ok: true, asked: false, message: "", exitCode: 0, data: { authenticated: false } };
+const result: PageResult<unknown> = { ok: true, data: { authenticated: false } };
 
 function pendingRead() {
-  let resolve!: (value: typeof result) => void;
-  const promise = new Promise<typeof result>(done => { resolve = done; });
+  let resolve!: (value: PageResult<unknown>) => void;
+  const promise = new Promise<PageResult<unknown>>(done => { resolve = done; });
   return { promise, resolve };
 }
 
@@ -90,7 +91,7 @@ it("fetches for the mounted document, in view or with a background slot", () => 
   expect(api.mock.calls[0]?.[2].aborted).toBe(true);
   client.receive({ ...msg, id: 2 });
   expect(api).toHaveBeenCalledTimes(1);
-  expect(post).toHaveBeenLastCalledWith({ type: "cf:view:response", id: 2, result: { ok: false, reason: "failed", error: "Requests are paused while this tab is hidden" } }, "*");
+  expect(post).toHaveBeenLastCalledWith({ type: "cf:view:response", id: 2, result: { ok: false, code: "unavailable", error: "requests are paused while this tab is hidden" } }, "*");
   client.setHidden(false);
   client.receive({ ...msg, id: 3 });
   client.close();
@@ -183,17 +184,17 @@ it("ends a running stream when the page loses its trust, tells the page and the 
   expect(lost).not.toHaveBeenCalled();
   watchDaemon.streams[0]?.end(new ConnectError("untrusted", Code.PermissionDenied));
   await vi.waitFor(() => { expect(lost).toHaveBeenCalledTimes(1); });
-  expect(post).toHaveBeenLastCalledWith({ type: "cf:view:resource", values: [{ id: 2, ended: true, result: { ok: false, revoked: true, error: "This page is no longer trusted to use Code Foundry." } }] }, "*");
+  expect(post).toHaveBeenLastCalledWith({ type: "cf:view:resource", values: [{ id: 2, ended: true, result: { ok: false, code: "untrusted", error: "this page is no longer trusted to use Code Foundry" } }] }, "*");
   client.setHidden(true, false);
   client.setHidden(false);
   expect(watchDaemon.streams).toHaveLength(1);
 });
 
-it("answers a read refused for the page's trust as revoked", async () => {
+it("answers a read refused for the page's trust as untrusted", async () => {
   const { post, client } = open();
   vi.mocked(readArtifactResource).mockRejectedValue(new ConnectError("untrusted", Code.PermissionDenied));
   client.receive(read);
-  await vi.waitFor(() => { expect(post.mock.lastCall?.[0]).toMatchObject({ id: 1, result: { ok: false, revoked: true } }); });
+  await vi.waitFor(() => { expect(post.mock.lastCall?.[0]).toMatchObject({ id: 1, result: { ok: false, code: "untrusted" } }); });
 });
 
 it("gives a failed read the daemon's code, and says when there was no answer", async () => {
@@ -206,12 +207,10 @@ it("gives a failed read the daemon's code, and says when there was no answer", a
     post.mockClear();
     return result;
   };
-  const changed = new ConnectError("failed precondition: head changed", Code.FailedPrecondition, undefined, [{ desc: PageReadFailureSchema, value: { code: "changed" } }]);
+  const changed = new ConnectError("failed precondition: head changed", Code.FailedPrecondition, undefined, [{ desc: PageCallFailureSchema, value: { code: "changed" } }]);
   expect(await answer(changed)).toEqual({ ok: false, error: "head changed", code: "changed" });
   expect(await answer(new TypeError("Load failed"))).toMatchObject({ ok: false, code: "unavailable" });
-  expect(await answer(new ConnectError("slow", Code.DeadlineExceeded))).toEqual({ ok: false, error: "slow", code: "unavailable" });
-  // A daemon from before the codes: the text alone.
-  expect(await answer(new ConnectError("odd", Code.FailedPrecondition))).toEqual({ ok: false, error: "odd" });
+  expect(await answer(new ConnectError("slow", Code.DeadlineExceeded))).toEqual({ ok: false, error: "slow", code: "timeout" });
 });
 
 it("bounds outstanding reads and aborts them on close", () => {
@@ -312,7 +311,7 @@ it("holds the page open from the first read whose value lasts as long as it, als
 });
 
 it.each([
-  ["trust that ended", new ConnectError("refused", Code.PermissionDenied), { ok: false, error: "This page is no longer trusted to use Code Foundry.", revoked: true }, 1],
+  ["trust that ended", new ConnectError("refused", Code.PermissionDenied), { ok: false, code: "untrusted", error: "this page is no longer trusted to use Code Foundry" }, 1],
   ["a daemon that does not answer", new ConnectError("down", Code.Unavailable), { ok: false, error: "down", code: "unavailable" }, 0],
 ])("answers the read with %s when the page cannot be held, and tries again for the next", async (_, err, told, reloads) => {
   const post = vi.fn();

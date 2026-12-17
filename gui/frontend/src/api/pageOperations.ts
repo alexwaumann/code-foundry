@@ -1051,23 +1051,3 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     argsLimit: 8192,
   }],
 ]);
-
-/** By operation, the parts of its result that have another place than in an earlier version: where
- * each was and where it is, with what was below it in the first. Nothing is at the old place. */
-export const movedFields: Readonly<Record<string, Readonly<Record<string, readonly string[]>>>> = {
-  "pr.detail": {
-    "detail.pullRequest": ["detail.summary", "detail.commit"],
-    "detail.pullRequest.headSha": ["detail.commit.headSha"],
-    "detail.pullRequest.baseSha": ["detail.commit.baseSha"],
-    "detail.pullRequest.checks": ["detail.commit.checks"],
-    "detail.pullRequest.mergeable": ["detail.commit.mergeable"],
-    "detail.pullRequest.mergeStateStatus": ["detail.commit.mergeStateStatus"],
-    "detail.pullRequest.additions": ["detail.commit.additions"],
-    "detail.pullRequest.deletions": ["detail.commit.deletions"],
-    "detail.pullRequest.changedFiles": ["detail.commit.changedFiles"],
-    "detail.checks": ["detail.commit.checkRuns"],
-    "detail.checksTruncated": ["detail.commit.checkRunsTruncated"],
-    "detail.commits": ["detail.commit.commits"],
-    "detail.commitCount": ["detail.commit.commitCount"],
-  },
-};

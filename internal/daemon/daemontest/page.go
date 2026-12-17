@@ -33,7 +33,7 @@ type page struct {
 
 func openPage(t *testing.T, d *Daemon) *page {
 	t.Helper()
-	d.Write(t, "page.html", "<!-- cf:artifact --><!doctype html><p>A page", 0o600)
+	d.Write(t, "page.html", "<!-- cf:artifact v1 --><!doctype html><p>A page", 0o600)
 	path := d.Root + "/page.html"
 	p := &page{d: d, shows: map[string]string{}, messages: make(chan *v1.WatchArtifactResourcesResponse)}
 	var seen struct {
@@ -226,7 +226,7 @@ func readCode(err error) string {
 	if ce, ok := err.(*connect.Error); ok {
 		for _, d := range ce.Details() {
 			if v, err := d.Value(); err == nil {
-				if f, ok := v.(*v1.PageReadFailure); ok {
+				if f, ok := v.(*v1.PageCallFailure); ok {
 					return f.Code
 				}
 			}

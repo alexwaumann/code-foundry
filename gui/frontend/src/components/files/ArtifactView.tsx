@@ -8,8 +8,8 @@ import { documentSource } from "@/components/plugin/documentSource";
 import { useThreadPrompt } from "@/components/plugin/useThreadPrompt";
 import { Button } from "@/components/ui/button";
 import { frameChordOf } from "@/keys/frameKeys";
+import { NEEDS_UPDATE } from "@/lib/outdatedPage";
 import { addPageError, documentErrorOf, type PageError } from "@/lib/pageErrors";
-import { MOVED_FIELDS, removedCallOf } from "@/lib/removedFeeds";
 import { useActiveTheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 import { artifactOwner, useCacheablePage } from "@/shell/pageCache";
@@ -22,17 +22,22 @@ import { FileEmptyState, FileLoading } from "./states";
 
 const ThreadDialog = lazy(() => import("@/components/plugin/ThreadDialog"));
 
-type Props = ArtifactDocument & { cacheTabId?: string | undefined } & Pick<ComponentProps<typeof HtmlFrame>, "name" | "testId" | "className" | "onKey" | "onPageErrors">;
+type Props = ArtifactDocument & { cacheTabId?: string | undefined } & Pick<ComponentProps<typeof HtmlFrame>, "name" | "testId" | "className" | "onKey" | "onPageErrors" | "onOutdated" | "updateDismissed">;
+
+/** The first line of a self-contained page, with what it is written for. One without that is from an earlier version. */
+const marker = /^\s*<!-- cf:artifact( v1)? -->/;
+/** What a page asks the app for; the rest of its messages are about itself. */
+const asks = new Set(["cf:view:read", "cf:view:watchResource", "cf:view:invoke", "cf:view:fetch", "cf:view:prefetch", "cf:view:credential", "cf:view:credentialStatus", "cf:view:credentialFetch", "cf:view:gone"]);
 
 /** Keyed by the host's verified edition. Never fall back to the preview URL
  * on failure. Every retry creates a separate channel and document. */
-export function ArtifactView({ path, artifactId, documentId, cacheTabId, name, testId, className, onKey, onPageErrors }: Props) {
+export function ArtifactView({ path, artifactId, documentId, cacheTabId, name, testId, className, onKey, onPageErrors, onOutdated, updateDismissed }: Props) {
   const pane = useShellPane();
   const { prompt: askThread, request: threadDialog } = useThreadPrompt();
   const hidden = !!pane?.background;
   const paneId = pane?.paneId ?? null;
   const [retry, setRetry] = useState(0);
-  const [entry, setEntry] = useState<{ source: string } | { error: string }>();
+  const [entry, setEntry] = useState<{ source: string; outdated: boolean } | { error: string }>();
   const session = useRef<{ port: PageHandle; resources: ArtifactResources } | null>(null);
   const [ready, setReady] = useState<PageHandle | null>(null);
   // The page asked to keep working while its tab is hidden.
@@ -50,15 +55,16 @@ export function ArtifactView({ path, artifactId, documentId, cacheTabId, name, t
     void getArtifactDocument({ path, artifactId, documentId }, signal).then(bytes => {
       if (signal.aborted) return;
       const html = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
-      if (!html.trimStart().startsWith("<!-- cf:artifact -->")) throw new Error("This document has changed.");
-      setEntry({ source: documentSource(html, { artifact: true }) });
+      const [first, written] = marker.exec(html) ?? [];
+      if (!first) throw new Error("This document has changed.");
+      setEntry({ source: documentSource(html, { artifact: true, outdated: !written }), outdated: !written });
     }).catch((error: unknown) => {
       if (!signal.aborted) setEntry({ error: errorMessage(error) });
     });
     return () => { controller.abort(); };
   }, [path, artifactId, documentId, retry]);
 
-  // The uncaught failures this document survived, and its calls of what was removed.
+  // The uncaught failures this document survived.
   const errors = useRef<readonly PageError[]>([]);
   const errorsRef = useRef(onPageErrors);
   useEffect(() => { errorsRef.current = onPageErrors; });
@@ -81,7 +87,7 @@ export function ArtifactView({ path, artifactId, documentId, cacheTabId, name, t
         setRetry(n => n + 1);
       }, () => {});
     };
-    session.current = port ? { port, resources: new ArtifactResources(document, port, lost, askThread) } : null;
+    session.current = port ? { port, resources: new ArtifactResources(document, port, lost, { prompt: askThread }) } : null;
     setReady(null);
     report([]);
   }, [path, artifactId, documentId, askThread, report]);
@@ -93,13 +99,18 @@ export function ArtifactView({ path, artifactId, documentId, cacheTabId, name, t
     ready.post({
       type: "cf:view:snapshot", instance: "artifact", version: 1, model: {},
       theme: theme.slots, scheme: theme.scheme,
-      moved: MOVED_FIELDS, reads: artifactReads, commands: artifactActions, actions: [], requests: [],
+      reads: artifactReads, commands: artifactActions, actions: [], requests: [],
     }, "*");
   }, [ready, theme]);
 
+  const outdated = !!entry && "outdated" in entry && entry.outdated;
+  const outdatedRef = useRef(onOutdated);
+  useEffect(() => { outdatedRef.current = onOutdated; });
+  useEffect(() => () => { outdatedRef.current?.(false); }, []);
   const fail = () => {
-    const gone = errors.current.filter(({ code }) => code === "removed").map(({ message }) => message);
-    setEntry({ error: ["The artifact stopped. Retry to reload it.", ...gone].join(" ") });
+    // What it imports may be gone.
+    if (outdated) onOutdated?.(true);
+    setEntry({ error: "The artifact stopped. Retry to reload it." });
   };
   function receive({ origin, data }: PageMessage) {
     const current = session.current;
@@ -112,10 +123,14 @@ export function ArtifactView({ path, artifactId, documentId, cacheTabId, name, t
     else if (msg.type === "cf:view:error") {
       const error = documentErrorOf(msg);
       if (error) report(addPageError(errors.current, error));
-    } else if (msg.type === "cf:view:removed") {
-      const error = removedCallOf(msg);
-      if (error) report(addPageError(errors.current, error));
     } else {
+      if (outdated && asks.has(String(msg.type))) {
+        onOutdated?.(true);
+        if (msg.type === "cf:view:invoke" && !updateDismissed) {
+          port.post({ type: "cf:view:response", id: msg.id, result: NEEDS_UPDATE }, "*");
+          return;
+        }
+      }
       current.resources.receive(msg);
       if (hidden) return;
       const chord = frameChordOf(data);

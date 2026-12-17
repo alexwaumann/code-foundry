@@ -10,7 +10,7 @@ plain HTML is for something small (the others).
 
 What they all do: every `cf.watch` shows the `error` of a result that is not `ok`, and the `data`
 it has, which is then the last one that may still be right;
-every `cf.run` is caught and its message shown where it happened; a decline (`declined`)
+every call's `ok: false` is shown where it happened (its `error`); a decline (`declined`)
 is the user's no, shown muted with the button back, never in the error colour; a success
 is said in the page's own words from `json`, never the CLI's `text` sentence.
 
@@ -27,7 +27,7 @@ list updates.
 <meta charset="utf-8">
 <link rel="stylesheet" href="/cf/theme.css">
 <link rel="stylesheet" href="/cf/ui.css">
-<script src="/cf/bridge.js"></script>
+<script src="/cf/v1/bridge.js"></script>
 <script src="/cf/jsx.js"></script>
 <body class="text-body">
 <div id="root"></div>
@@ -54,9 +54,10 @@ list updates.
     const merge = () => {
       setBusy(true);
       // In the click handler, before any await: a merge changes something.
-      cf.run("pr.merge", { "repo-slug": pr.repoSlug, number: pr.number, method: "merge", "head-sha": pr.headSha })
-        .catch((e) => setNote(e.code === "declined" ? { text: "not merged", tone: "muted" } : { text: e.message, tone: "text-cf-error-text" }))
-        .finally(() => setBusy(false)); // the button back either way
+      cf.invoke("pr.merge", { repo: pr.repoSlug, number: pr.number, method: "merge", headSha: pr.headSha }).then((r) => {
+        setBusy(false); // the button back either way
+        if (!r.ok) setNote(r.code === "declined" ? { text: "not merged", tone: "muted" } : { text: r.error, tone: "text-cf-error-text" });
+      });
     };
     return (
       <TableRow>
@@ -117,7 +118,7 @@ A single number that follows the app needs no React: plain DOM and the theme's c
 <!doctype html>
 <meta charset="utf-8">
 <link rel="stylesheet" href="/cf/theme.css">
-<script src="/cf/bridge.js"></script>
+<script src="/cf/v1/bridge.js"></script>
 <body class="text-body">
 <p class="text-overline">Ready to merge</p>
 <p id="n" class="text-display">…</p>
@@ -145,7 +146,7 @@ made the first time, which is a success, not an error.
 <!doctype html>
 <meta charset="utf-8">
 <link rel="stylesheet" href="/cf/theme.css">
-<script src="/cf/bridge.js"></script>
+<script src="/cf/v1/bridge.js"></script>
 <style>
   body { margin: 0; padding: 12px; }
   textarea { width: 100%; min-height: 120px; box-sizing: border-box; background: var(--cf-input); color: var(--cf-text); border: 1px solid var(--cf-border); border-radius: 6px; padding: 8px; font: inherit; }
@@ -172,14 +173,14 @@ made the first time, which is a success, not an error.
     ev.preventDefault();
     const lines = tasks.value.split("\n").map((s) => s.trim()).filter(Boolean);
     // Every call starts here, inside the submit: an await between them would lose the gesture.
-    const results = await Promise.allSettled(lines.map((line) =>
+    const results = await Promise.all(lines.map((line) =>
       cf.run("thread.new", { prompt: line, "request-id": "spawner-" + key(line) })));
     const out = document.getElementById("done");
     results.forEach((r, i) => {
       const li = document.createElement("li");
-      // json is the thread (its --json); a repeated request-id resolves with the same one.
-      if (r.status === "fulfilled") li.textContent = `Started: ${r.value.json?.name || lines[i]}`;
-      else { li.textContent = `${lines[i]}: ${r.reason.message}`; li.className = "bad"; }
+      // data is the thread (its --json); a repeated request-id gives the same one.
+      if (r.ok) li.textContent = `Started: ${r.data?.name || lines[i]}`;
+      else { li.textContent = `${lines[i]}: ${r.error}`; li.className = "bad"; }
       out.append(li);
     });
   });
@@ -197,7 +198,7 @@ company APIs do not). Linear's GraphQL API takes a personal API key in `Authoriz
 <!doctype html>
 <meta charset="utf-8">
 <link rel="stylesheet" href="/cf/theme.css">
-<script src="/cf/bridge.js"></script>
+<script src="/cf/v1/bridge.js"></script>
 <style>
   body { margin: 0; padding: 12px; }
   input { background: var(--cf-input); color: var(--cf-text); border: 1px solid var(--cf-border); border-radius: 6px; padding: 4px 8px; }
@@ -239,7 +240,9 @@ company APIs do not). Linear's GraphQL API takes a personal API key in `Authoriz
     say("Loading…");
     try {
       // Code Foundry makes the request: no CORS. An object body is sent as JSON.
-      const res = await cf.fetch("https://api.linear.app/graphql", { method: "POST", headers: { Authorization: key }, body: { query } });
+      const r = await cf.fetch("https://api.linear.app/graphql", { method: "POST", headers: { Authorization: key }, body: { query } });
+      if (!r.ok) return say(`Linear: ${r.error}`, "bad"); // no answer: offline, timeout, a refused host
+      const res = r.data; // an answer, whatever its status
       if (res.status === 401 || res.status === 403) {
         await store.remove("key");
         $("list").replaceChildren();
@@ -249,12 +252,12 @@ company APIs do not). Linear's GraphQL API takes a personal API key in `Authoriz
         return;
       }
       const body = res.json(); // the body came back whole: no await needed
-      if (!res.ok || body.errors) throw new Error(body.errors?.[0]?.message ?? `${res.status} ${res.statusText}`);
+      if (res.status >= 300 || body.errors) throw new Error(body.errors?.[0]?.message ?? `${res.status} ${res.statusText}`);
       const issues = body.data.viewer.assignedIssues.nodes;
       $("list").replaceChildren(...issues.map(row));
       say(`${issues.length} open · updated ${new Date().toLocaleTimeString()}`);
     } catch (e) {
-      say(`Linear: ${e.message}`, "bad"); // failed (no answer), timeout, or the API's own error
+      say(`Linear: ${e.message}`, "bad"); // the API's own error, or a body that is not JSON
     } finally {
       $("refresh").disabled = false;
     }

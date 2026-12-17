@@ -27,5 +27,5 @@ test("a check reports the page's script error and the refused call", async ({ pa
   };
   expect(report.loaded).toBe(true);
   expect(report.problems).toContainEqual(expect.objectContaining({ kind: "script", message: expect.stringContaining("totl"), where: expect.stringMatching(/^check-broken\.html:6:\d+$/) }));
-  expect(report.problems).toContainEqual(expect.objectContaining({ kind: "bridge", call: "thraed.list", code: "unavailable" }));
+  expect(report.problems).toContainEqual(expect.objectContaining({ kind: "bridge", call: "thraed.list", code: "invalid" }));
 });

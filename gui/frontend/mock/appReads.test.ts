@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { ConnectError } from "@connectrpc/connect";
 import { expect, it, onTestFinished, vi } from "vitest";
-import { PageReadFailureSchema, PluginInstallPhase } from "../src/gen/codefoundry/v1/plugin_pb";
+import { PageCallFailureSchema, PluginInstallPhase } from "../src/gen/codefoundry/v1/plugin_pb";
 import type {
   BackdropPart, Notifications, PluginDetails, PluginEnvironmentList, PluginInstallList, PluginLog, Plugins, SettingSchema, SettingValues, Theme, ThemeContrast, Themes,
 } from "../src/pagelib/operations";
@@ -18,7 +18,7 @@ function reader() {
   const read = async <T>(resource: string, args: object = {}, select: string[] = []) => JSON.parse(await pageResource(world, caller, query(resource, args, select), stop.signal)) as T;
   const failure = (resource: string, args: object) => read(resource, args).then(() => "", (err: unknown) => {
     const e = ConnectError.from(err);
-    return `${e.findDetails(PageReadFailureSchema)[0]?.code ?? ""}: ${e.rawMessage}`;
+    return `${e.findDetails(PageCallFailureSchema)[0]?.code ?? ""}: ${e.rawMessage}`;
   });
   const watch = (resource: string, args: object = {}, select: string[] = []) => {
     const updates = watchPageResource(world, caller, query(resource, args, select), stop.signal);

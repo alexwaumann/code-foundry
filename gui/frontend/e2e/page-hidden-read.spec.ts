@@ -10,7 +10,7 @@ import { openShellApp, paneNode, seedLayout, tabOfKind, threadTab } from "./shel
  * drawn, a plugin's and a trusted HTML file's; the rules are src/pagelib/view.test.tsx's.
  */
 
-const PAGE = `<!-- cf:artifact --><!doctype html><p id="heard">0</p><p id="files"></p><p id="failed"></p><script>
+const PAGE = `<!-- cf:artifact v1 --><!doctype html><p id="heard">0</p><p id="files"></p><p id="failed"></p><script>
   const $ = (id) => document.getElementById(id);
   const at = { projectId: "repo-cf", worktree: ${JSON.stringify(CF)} };
   cfView.watch("git.changes", at, async (changes) => {

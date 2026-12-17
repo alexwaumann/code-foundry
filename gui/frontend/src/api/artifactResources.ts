@@ -1,8 +1,8 @@
 import { Code, ConnectError } from "@connectrpc/connect";
 import { PageService } from "@/gen/codefoundry/v1/page_pb";
+import type { PageResult } from "@/pagelib/result";
 import { daemon } from "./endpoint";
 import type { ArtifactDocument } from "./page";
-import type { PageFailure } from "./pageFailure";
 import { HEARTBEAT, type Heartbeat } from "./stream";
 
 export interface ArtifactQuery extends ArtifactDocument {
@@ -14,17 +14,14 @@ export interface ArtifactQuery extends ArtifactDocument {
   viewId?: string;
 }
 
-/** The data of a failure is that of a watch: the last that was read. */
-export type ArtifactResult = { ok: true; data: unknown } | ({ ok: false; revoked?: boolean; data?: unknown } & PageFailure);
-
 export function artifactAccessLost(error: unknown): boolean {
   return error instanceof ConnectError && error.code === Code.PermissionDenied;
 }
 
-export async function readArtifactResource(query: ArtifactQuery, signal: AbortSignal) {
+export async function readArtifactResource(query: ArtifactQuery, signal: AbortSignal): Promise<PageResult<unknown>> {
   const client = await daemon.client(PageService);
   const response = await client.readArtifactResource({ query }, { signal, timeoutMs: 15000 });
-  return { ok: true, data: JSON.parse(response.dataJson) as unknown, asked: false, exitCode: 0, message: "" };
+  return { ok: true, data: JSON.parse(response.dataJson) as unknown };
 }
 
 /** Has the daemon read it now and keep the answer for the next read or watch of the same. */

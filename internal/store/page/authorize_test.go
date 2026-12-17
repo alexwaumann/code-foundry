@@ -67,7 +67,7 @@ func TestArtifactUse(t *testing.T) {
 func TestFramedPageUse(t *testing.T) {
 	e := newEnv(t)
 	ctx := t.Context()
-	const html = `<script src="/cf/bridge.js"></script>`
+	const html = `<script src="/cf/v1/bridge.js"></script>`
 	path := e.created("board/index.html", html)
 	doc := ArtifactDocument{Path: e.access(path).Path}
 	refused := func(d ArtifactDocument) {

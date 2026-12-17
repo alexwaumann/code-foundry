@@ -1,5 +1,9 @@
 import { confirmButtonLabel } from "@/api/command";
+import { cancelled, declined, failed } from "@/api/pageFailure";
 import { requestConfirm, withdrawConfirm, type ConfirmRequest } from "@/stores/confirm";
+
+/** The question stood for 90 s. */
+export const unanswered = failed("timeout", "the user did not answer in 90 s");
 
 async function confirm(pending: ConfirmRequest, signal: AbortSignal) {
   const timeout = new AbortController();
@@ -14,9 +18,9 @@ async function confirm(pending: ConfirmRequest, signal: AbortSignal) {
     signal.removeEventListener("abort", cancel);
   }
 
-  if (timeout.signal.aborted) return { ok: false, error: "Confirmation timed out", reason: "timeout" } as const;
-  if (signal.aborted) return { ok: false, error: "Action cancelled", reason: "cancelled" } as const;
-  if (!yes) return { ok: false, error: "Action declined", reason: "declined" } as const;
+  if (timeout.signal.aborted) return unanswered;
+  if (signal.aborted) return cancelled;
+  if (!yes) return declined;
   return null;
 }
 

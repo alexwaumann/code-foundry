@@ -62,7 +62,8 @@ func TestPageGet(t *testing.T) {
 	}
 }
 
-// Only the user changes a page's trust: not a page, a plugin, an agent or an unnamed caller.
+// Only the user changes a page's trust, or says that it needs no update: not a page, a plugin, an
+// agent or an unnamed caller.
 func TestPageTrustCommand(t *testing.T) {
 	args := map[string]string{"path": "/board.html", "revision": "seen", "action": "trust"}
 	b := &pagetest.Backend{}
@@ -86,6 +87,18 @@ func TestPageTrustCommand(t *testing.T) {
 		if b.Pages["/board.html"].Trusted != tt.allowed {
 			t.Fatalf("%+v: %+v", tt, b.Pages)
 		}
+		b.Pages = map[string]page.Access{"/board.html": {Path: "/board.html", Trusted: true}}
+		_, err = r.Invoke(t.Context(), tt.caller, "page.update.dismiss", map[string]string{"path": "/board.html"})
+		if tt.allowed && err != nil || !tt.allowed && connect.CodeOf(err) != connect.CodePermissionDenied {
+			t.Fatalf("dismiss, %+v: %v", tt, err)
+		}
+		if b.Pages["/board.html"].UpdateDismissed != tt.allowed {
+			t.Fatalf("dismiss, %+v: %+v", tt, b.Pages)
+		}
+	}
+	b.Pages = map[string]page.Access{"/board.html": {Path: "/board.html", TrustRevision: "seen"}}
+	if _, err := r.Invoke(t.Context(), command.Context{ActiveView: "file"}, "page.update.dismiss", map[string]string{"path": "/board.html"}); connect.CodeOf(err) != connect.CodePermissionDenied {
+		t.Fatalf("dismiss for an untrusted page: %v", err)
 	}
 	args["revision"] = "stale"
 	if _, err := r.Invoke(t.Context(), command.Context{ActiveView: "file"}, "page.trust.set", args); connect.CodeOf(err) != connect.CodeAborted {

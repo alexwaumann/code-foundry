@@ -21,7 +21,7 @@ it("pins artifact operations to the current file edition and limits replies to s
   await expect(artifactCredential("view", doc, "token", false, signal)).resolves.toEqual({ ok: true, data: { saved: true } });
   expect(mocks.artifact.mock.calls[0]?.[0]).toEqual({ ...doc, key: "token" });
   mocks.configure.mockResolvedValueOnce(false);
-  await expect(artifactCredential("view", doc, "token", true, signal)).resolves.toMatchObject({ ok: false, reason: "cancelled" });
+  await expect(artifactCredential("view", doc, "token", true, signal)).resolves.toMatchObject({ ok: false, code: "declined" });
   expect(mocks.configure).toHaveBeenCalledWith("view", doc.path, "a", "edition", "token", "");
   mocks.artifact.mockResolvedValueOnce({ cleanupPending: true });
   await expect(removeArtifactCredential(doc, "token", "r2")).resolves.toBe(true);
@@ -52,7 +52,7 @@ it("ties the native prompt to the visible document and cancels pending input", a
   mocks.edit.mockReturnValueOnce(Object.assign(Promise.resolve(false), { cancel }));
   const pending = edit();
   controller.abort();
-  await expect(pending).resolves.toMatchObject({ ok: false, reason: "cancelled" });
+  await expect(pending).resolves.toMatchObject({ ok: false, code: "cancelled" });
   expect(cancel).toHaveBeenCalledOnce();
   await expect(edit()).rejects.toThrow();
   expect(mocks.edit).toHaveBeenCalledTimes(2);

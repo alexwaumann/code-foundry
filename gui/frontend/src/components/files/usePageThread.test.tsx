@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { afterEach, describe, expect, it } from "vitest";
 import type { FilePreview } from "@/api/files";
 import type { PageAccessView } from "@/api/page";
+import { NOT_TRUSTED } from "@/lib/bridge";
 import { PanelKeyContext } from "@/shell/panelKeyContext";
 import { useThreadStore } from "@/stores/thread";
 import { usePageThread } from "./usePageThread";
@@ -21,7 +22,7 @@ afterEach(() => {
   useThreadStore.setState({ logs: {} });
 });
 
-const REFUSED = { kind: "refused", error: { code: "unavailable", message: "this page is not trusted to use Code Foundry" } };
+const REFUSED = { kind: "refused", error: NOT_TRUSTED };
 const trusted = (thread: string) => ({ kind: "trusted", path: PAGE, thread });
 
 describe("usePageThread: the daemon's word", () => {
@@ -43,7 +44,7 @@ describe("usePageThread: the daemon's word", () => {
       "unavailable: refused with the daemon's reason",
       "",
       access({ path: "", trusted: false, unavailableReason: "/x/a.html is not under your home folder" }),
-      { thread: null, bridge: { kind: "refused", error: { code: "unavailable", message: "Code Foundry gives this page no bridge: /x/a.html is not under your home folder" } } },
+      { thread: null, bridge: { kind: "refused", error: { ok: false, code: "untrusted", error: "Code Foundry gives this page no bridge: /x/a.html is not under your home folder" } } },
     ],
   ])("%s", (_name, key, page, want) => {
     const { result } = renderHook(() => usePageThread(PAGE, undefined, grant(page)), { wrapper: inPanel(key) });

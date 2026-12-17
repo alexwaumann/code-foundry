@@ -307,7 +307,7 @@ func (diffRefusing) GetPullRequestDiff(context.Context, *connect.Request[v1.GetP
 
 // A page can tell the failures apart that it should act on: what is not there, what changed
 // since the page looked, what works again later, what is too much.
-func TestPageReadFailures(t *testing.T) {
+func TestPageCallFailures(t *testing.T) {
 	const target = `{"repo":"o/r","number":7}`
 	at := func(head, more string) string {
 		return `{"repo":"o/r","number":7,"headSha":"` + head + `"` + more + `}`

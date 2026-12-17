@@ -1,6 +1,7 @@
 package api
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"errors"
@@ -14,6 +15,7 @@ import (
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/store/page"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // ArtifactActor has the actions and the navigations of a trusted HTML file, the same as a
@@ -41,7 +43,7 @@ type artifactAction struct {
 	yes chan struct{}
 }
 
-// begin admits a call of the document, until finish is called, which may be more than once.
+// begin admits a call of the document (a page in a frame is named by its path), until finish is called, which may be more than once.
 // key is the same for two that would do the same.
 func (a *artifactActions) begin(document, key string) (slot *artifactAction, finish func(), err error) {
 	a.mu.Lock()
@@ -54,8 +56,11 @@ func (a *artifactActions) begin(document, key string) (slot *artifactAction, fin
 		calls = make(map[string]*artifactAction)
 		a.active[document] = calls
 	}
-	if calls[key] != nil || len(calls) >= 8 {
-		return nil, nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("action already pending or too many active actions"))
+	if calls[key] != nil {
+		return nil, nil, pageCallError(fmt.Errorf("%w: %w", plugin.ErrFailedPrecondition, pageapi.Errorf(pageapi.Unavailable, "this action is already in progress")))
+	}
+	if len(calls) >= 8 {
+		return nil, nil, pageCallError(fmt.Errorf("%w: %w", plugin.ErrFailedPrecondition, pageapi.Errorf(pageapi.TooMany, "too many pending actions")))
 	}
 	slot = &artifactAction{yes: make(chan struct{})}
 	calls[key] = slot
@@ -91,7 +96,7 @@ func (h *Page) ApproveArtifactAction(_ context.Context, req *connect.Request[v1.
 	h.actions.mu.Lock()
 	defer h.actions.mu.Unlock()
 	q := req.Msg
-	for _, slot := range h.actions.active[q.DocumentId] {
+	for _, slot := range h.actions.active[cmp.Or(q.DocumentId, q.Path)] {
 		if q.ConfirmationId != "" && slot.id == q.ConfirmationId {
 			slot.id = ""
 			close(slot.yes)
@@ -104,13 +109,9 @@ func (h *Page) ApproveArtifactAction(_ context.Context, req *connect.Request[v1.
 func (h *Page) InvokeArtifactAction(ctx context.Context, req *connect.Request[v1.InvokeArtifactActionRequest], stream *connect.ServerStream[v1.ArtifactActionResponse]) error {
 	q := req.Msg
 	if !plugin.ArtifactAction(q.Command) {
-		return connect.NewError(connect.CodeInvalidArgument, errors.New("unavailable artifact action"))
+		return pageCallError(fmt.Errorf("%w: %q is no action that a page has", plugin.ErrInvalidArgument, q.Command))
 	}
 	doc := page.ArtifactDocument{Path: q.Path, ArtifactID: q.ArtifactId, DocumentID: q.DocumentId}
-	// The user approves an action of one document. A page in a frame runs commands instead.
-	if doc.Framed() {
-		return pageError(page.ErrRefused)
-	}
 	active, release, err := h.store.BeginArtifactUse(ctx, doc)
 	if err != nil {
 		return pageError(err)
@@ -119,11 +120,11 @@ func (h *Page) InvokeArtifactAction(ctx context.Context, req *connect.Request[v1
 	if h.actions.actor == nil {
 		return connect.NewError(connect.CodeUnimplemented, nil)
 	}
-	action, err := h.actions.actor.ArtifactAction(q.Command, q.ArgsJson, fmt.Sprintf("HTML artifact %q", filepath.Base(doc.Path)), q.Yes)
+	action, err := h.actions.actor.ArtifactAction(q.Command, q.ArgsJson, fmt.Sprintf("Page %q", filepath.Base(doc.Path)), q.Yes)
 	if err != nil {
 		return pageCallError(err)
 	}
-	slot, finish, err := h.actions.begin(doc.DocumentID, action.Key())
+	slot, finish, err := h.actions.begin(cmp.Or(doc.DocumentID, doc.Path), action.Key())
 	if err != nil {
 		return err
 	}

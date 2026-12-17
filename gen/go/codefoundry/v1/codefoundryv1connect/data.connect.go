@@ -42,7 +42,7 @@ type DataServiceClient interface {
 	// Watch sends the resource's value now and each later one in which something that is
 	// selected is different, always whole. A failure to read it is a message too, after which
 	// the stream goes on; one that cannot become right, such as an unknown argument, is the
-	// call's error, with a PageReadFailure.
+	// call's error, with a PageCallFailure.
 	Watch(context.Context, *connect.Request[v1.WatchDataRequest]) (*connect.ServerStreamForClient[v1.WatchDataResponse], error)
 }
 
@@ -81,7 +81,7 @@ type DataServiceHandler interface {
 	// Watch sends the resource's value now and each later one in which something that is
 	// selected is different, always whole. A failure to read it is a message too, after which
 	// the stream goes on; one that cannot become right, such as an unknown argument, is the
-	// call's error, with a PageReadFailure.
+	// call's error, with a PageCallFailure.
 	Watch(context.Context, *connect.Request[v1.WatchDataRequest], *connect.ServerStream[v1.WatchDataResponse]) error
 }
 

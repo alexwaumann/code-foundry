@@ -10,7 +10,7 @@ export function Quote({ selected, compared }: { selected: DiffSelection; compare
     const result = await view.invoke("composer.stage", { text: quoteLines(selected, compared) });
     // The thread may be behind another tab. The lines stay selected, to be added once it is shown.
     if (!result.ok) setNote(result.error);
-    else setNote(!result.asked && result.data?.staged ? "Added to the message" : "Show the thread first, then add it again");
+    else setNote(result.data?.staged ? "Added to the message" : "Show the thread first, then add it again");
   };
   return <div className="quote">
     <span className="text-caption">{linesOf(selected)}</span>

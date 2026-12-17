@@ -21,7 +21,7 @@ internal/pagelib/
 docs/GETTING-STARTED.md
 docs/THEMES.md
 docs/notes/shell-model.md
-internal/bridge/bridge.js
+internal/bridge/
 internal/command/
 internal/layout/testdata/
 internal/pageop/testdata/

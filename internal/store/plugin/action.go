@@ -164,7 +164,7 @@ func commandStep[A, R any](m *Manager, op pageapi.ActionOp[A, R], args map[strin
 		}
 		if err != nil {
 			m.invokeFailed(by, op.Name, err)
-			return stepResult{}, invokeError(err)
+			return stepResult{}, &pageapi.Error{Code: commandErrorCode(err), Err: invokeError(err)}
 		}
 		out := ActionResult{Message: res.Message, ExitCode: res.ExitCode}
 		if res.ExitCode == 0 && res.JSON != nil {
@@ -172,6 +172,19 @@ func commandStep[A, R any](m *Manager, op pageapi.ActionOp[A, R], args map[strin
 		}
 		return stepResult{ActionResult: out}, nil
 	}
+}
+
+// commandErrorCode is why a command failed, for a page.
+func commandErrorCode(err error) pageapi.ErrorCode {
+	switch {
+	case errors.Is(err, command.ErrInvalidArgs):
+		return pageapi.Invalid
+	case errors.Is(err, command.ErrUnavailable):
+		return pageapi.Unavailable
+	case errors.Is(err, context.DeadlineExceeded):
+		return pageapi.Timeout
+	}
+	return ServiceErrorCode(err)
 }
 
 // actionData is what value returns as the page gets it, nil for an action without a result.

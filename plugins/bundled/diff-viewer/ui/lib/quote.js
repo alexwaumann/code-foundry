@@ -12,7 +12,7 @@ export function Quote({ selected, compared }) {
         if (!result.ok)
             setNote(result.error);
         else
-            setNote(!result.asked && result.data?.staged ? "Added to the message" : "Show the thread first, then add it again");
+            setNote(result.data?.staged ? "Added to the message" : "Show the thread first, then add it again");
     };
     return _jsxs("div", { className: "quote", children: [_jsx("span", { className: "text-caption", children: linesOf(selected) }), _jsx("span", { className: "said text-caption-sm", role: "status", children: note }), _jsx(Button, { size: "sm", onClick: () => void add(), children: "Add to message" })] });
 }

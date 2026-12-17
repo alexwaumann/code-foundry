@@ -47,7 +47,7 @@ func TestArtifactResourceDelivery(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 	e := newPageEnv(t)
-	const content = "<!-- cf:artifact -->board"
+	const content = "<!-- cf:artifact v1 -->board"
 	p := e.artifact(t, "board.html", content)
 	path := p.Path
 	// The thread that owns it lends it nothing: only its trust counts.
@@ -109,7 +109,7 @@ func TestFramedPageResources(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 	e := newPageEnv(t)
-	path := e.artifact(t, "board.html", `<script src="/cf/bridge.js"></script>`).Path
+	path := e.artifact(t, "board.html", `<script src="/cf/v1/bridge.js"></script>`).Path
 	provider := &artifactProvider{reading: make(chan context.Context, 4), finish: make(chan struct{})}
 	close(provider.finish)
 	srv := httptest.NewServer(NewPage(e.store, e.root, nil).WithResources(provider).Route().Handler)

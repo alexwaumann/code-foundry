@@ -9730,6 +9730,10 @@
   },
   "keepsValue": [
     "unavailable",
+    "timeout",
+    "cancelled",
+    "declined",
+    "gesture",
     "failed"
   ]
 }

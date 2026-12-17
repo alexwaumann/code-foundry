@@ -68,7 +68,7 @@ type surface struct {
 	localFlags map[string]bool // the flags those parse
 	allFlags   map[string]bool
 	topics     map[string]bool // `guide <topic>`
-	otherNames map[string]bool // plugin capabilities, host facts, setting keys, resources
+	otherNames map[string]bool // plugin capabilities, host facts, setting keys, page operations
 }
 
 var (
@@ -105,7 +105,7 @@ func liveSurface(t *testing.T, src skills.Sources) surface {
 	}
 	for _, op := range pageapi.Operations() {
 		// A command of the same name is still checked as a command.
-		if op.Kind == pageapi.Read && s.commands[op.Name] == nil {
+		if s.commands[op.Name] == nil {
 			s.otherNames[op.Name] = true
 		}
 	}

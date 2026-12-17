@@ -40,6 +40,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/alexwaumann/code-foundry/internal/bridge"
 	"github.com/alexwaumann/code-foundry/internal/bus"
 	"github.com/alexwaumann/code-foundry/internal/fsx"
 	"github.com/alexwaumann/code-foundry/internal/pagestorage"
@@ -98,6 +99,9 @@ type Access struct {
 	ArtifactSDK bool
 	// DirectPreview selects the trusted preview route for ordinary HTML.
 	DirectPreview bool
+	// UpdateDismissed: the user said that this trusted page works as it is, so the app no longer
+	// says that it needs an update to the contract of today, and lets it act.
+	UpdateDismissed bool
 	// Path is the file's absolute path, symlinks resolved, spelled as on disk
 	// (fsx.OnDiskPath): the key of everything here.
 	Path string
@@ -530,6 +534,7 @@ func (s *Store) Allow(ctx context.Context, path string) (Access, error) {
 	}
 	a, err := s.access(ctx, real)
 	a.Trusted, a.TrustedByUser = true, doc.Manual
+	a.UpdateDismissed = doc.UpdateDismissed >= bridge.Contract
 	return a, err
 }
 

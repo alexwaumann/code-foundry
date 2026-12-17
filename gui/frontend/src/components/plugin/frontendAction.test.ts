@@ -11,7 +11,9 @@ vi.mock("@/api/app", () => ({ openExternal: vi.fn() }));
 vi.mock("@/api/plugin", () => ({ callFrontend: vi.fn() }));
 const api = vi.mocked(callFrontend);
 const req = { instance: "board", binding: "bound", command: "pr.merge", argsJson: "{}", version: 2, readOnly: false };
+// What the daemon answers, and what the page is told of it.
 const done = { ok: true, asked: false, message: "Merged", data: null, exitCode: 0 };
+const told = { ok: true, message: "Merged", data: null };
 const question = { id: "once", caller: "Review board", title: "Merge", message: "Merge #2?", label: "Merge this", tone: "success" };
 
 beforeEach(() => {
@@ -33,7 +35,7 @@ it("returns only the completion and sends the answer for the exact originating r
   });
   expect(api).toHaveBeenCalledTimes(1);
   answerConfirm(true);
-  expect(await action).toEqual(done);
+  expect(await action).toEqual(told);
   expect(api).toHaveBeenLastCalledWith(req, signal, { confirmationId: "once", approved: true });
 });
 
@@ -41,7 +43,7 @@ it("reports a declined confirmation and consumes the question", async () => {
   const action = runFrontendCall(req, new AbortController().signal);
   await Promise.resolve();
   answerConfirm(false);
-  expect(await action).toMatchObject({ ok: false, reason: "declined" });
+  expect(await action).toMatchObject({ ok: false, code: "declined" });
   expect(api.mock.calls[1]?.[2]).toEqual({ confirmationId: "once", approved: false });
 });
 
@@ -51,7 +53,7 @@ it("withdraws a queued prompt without dismissing another window action", async (
   const action = runFrontendCall(req, controller.signal);
   await Promise.resolve();
   controller.abort();
-  expect(await action).toMatchObject({ ok: false, reason: "cancelled" });
+  expect(await action).toMatchObject({ ok: false, code: "cancelled" });
   expect(useConfirmStore.getState().pending?.title).toBe("Other");
   answerConfirm(true);
   expect(await other).toBe(true);
@@ -65,7 +67,7 @@ it("cancels a yes if the page disappears before submit", async () => {
   await Promise.resolve();
   answerConfirm(true);
   controller.abort();
-  expect(await action).toMatchObject({ ok: false, reason: "cancelled" });
+  expect(await action).toMatchObject({ ok: false, code: "cancelled" });
   expect(api.mock.calls[1]?.[2]?.approved).toBe(false);
 });
 
@@ -74,7 +76,7 @@ it("expires a question without running it", async () => {
   const action = runFrontendCall(req, new AbortController().signal);
   await Promise.resolve();
   await vi.advanceTimersByTimeAsync(90000);
-  expect(await action).toMatchObject({ ok: false, reason: "timeout" });
+  expect(await action).toMatchObject({ ok: false, code: "timeout" });
   expect(api.mock.calls[1]?.[2]?.approved).toBe(false);
   expect(useConfirmStore.getState().pending).toBeNull();
 });
@@ -91,7 +93,7 @@ it("surfaces a changed head after confirmation without replaying", async () => {
 it.each([["copy", "topic/one"], ["openUrl", "https://github.com/owner/repo/pull/42"]] as const)("does what the daemon leaves to the window (%s) and does not tell the page", async (to, text) => {
   const signal = new AbortController().signal;
   api.mockReset().mockResolvedValue({ ...done, handover: { to, text } });
-  expect(await runFrontendCall(req, signal)).toEqual(done);
+  expect(await runFrontendCall(req, signal)).toEqual(told);
   expect(to === "copy" ? Clipboard.SetText : openExternal).toHaveBeenCalledExactlyOnceWith(text);
   expect(to === "copy" ? openExternal : Clipboard.SetText).not.toHaveBeenCalled();
   await expect(runFrontendCall(req, AbortSignal.abort())).rejects.toThrow();
@@ -119,7 +121,7 @@ it.each(["approved", "refused", "declined", "cancelled"])("asks before it opens 
   if (outcome === "cancelled") controller.abort();
   else answerConfirm(outcome !== "declined");
   if (outcome === "refused") await expect(action).rejects.toThrow("link unavailable");
-  else expect(await action).toMatchObject(outcome === "approved" ? done : { ok: false, reason: outcome });
+  else expect(await action).toMatchObject(outcome === "approved" ? told : { ok: false, code: outcome });
   expect(vi.mocked(openExternal).mock.calls).toEqual(outcome === "approved" ? [[text]] : []);
 });
 
@@ -137,12 +139,12 @@ it("lets the user pick the thread, tells the daemon before anything runs and the
     return "done";
   });
   expect(api.mock.calls).toEqual([[req, signal], [req, signal, { confirmationId: "once", approved: true }]]);
-  expect(result).toEqual(nothing);
+  expect(result).toEqual({ ok: true, data: null });
 });
 
-it.each(["declined", "timeout", "cancelled", "failed"] as const)("releases a chooser that ended as %s", async outcome => {
+it.each([["declined", "declined"], ["timeout", "timeout"], ["cancelled", "cancelled"], ["failed", "unavailable"]] as const)("releases a chooser that ended as %s", async (outcome, code) => {
   api.mockReset().mockResolvedValueOnce(forThread()).mockResolvedValueOnce(nothing);
-  expect(await runFrontendCall(req, new AbortController().signal, () => Promise.resolve(outcome))).toMatchObject({ ok: false, reason: outcome });
+  expect(await runFrontendCall(req, new AbortController().signal, () => Promise.resolve(outcome))).toMatchObject({ ok: false, code });
   expect(api.mock.calls[1]?.[2]).toEqual({ confirmationId: "once", approved: false });
 });
 
@@ -153,6 +155,11 @@ it("opens no chooser for work it does not know", async () => {
     await expect(runFrontendCall(req, new AbortController().signal, prompt)).rejects.toThrow("Invalid thread action");
   }
   expect(prompt).not.toHaveBeenCalled();
+});
+
+it("tells a command that ended with an exit code as a failure, with what it printed", async () => {
+  api.mockReset().mockResolvedValue({ ...done, exitCode: 2, message: "2 of 3 failed", data: { failed: 2 } });
+  expect(await runFrontendCall(req, new AbortController().signal)).toEqual({ ok: false, code: "failed", error: "2 of 3 failed", data: { failed: 2 } });
 });
 
 it("only follows the returned revert for the pinned PR, with a fresh pr.show check", async () => {

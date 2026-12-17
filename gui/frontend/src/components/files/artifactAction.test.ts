@@ -20,7 +20,7 @@ const thread = { repo: args.repo, number: args.number, operation: "ask", task: "
 
 function open(askThread?: ThreadPrompt) {
   const post = vi.fn(), present = vi.fn(() => true);
-  const session = new ArtifactResources(doc, { post, present } as unknown as PageHandle, vi.fn(), askThread);
+  const session = new ArtifactResources(doc, { post, present } as unknown as PageHandle, vi.fn(), askThread && { prompt: askThread });
   return { session, post, present };
 }
 
@@ -61,7 +61,7 @@ it("requires presence and routes only the host identity and an offered operation
   expect(post).toHaveBeenCalledTimes(4);
   answerConfirm(true);
   await vi.waitFor(() => { expect(post).toHaveBeenCalledTimes(5); });
-  expect(rpc.approveArtifactAction).toHaveBeenCalledExactlyOnceWith({ documentId: "d", confirmationId: "secret" }, expect.anything());
+  expect(rpc.approveArtifactAction).toHaveBeenCalledExactlyOnceWith({ documentId: "d", path: "/a.html", confirmationId: "secret" }, expect.anything());
   expect(post.mock.lastCall?.[0]).toMatchObject({ id: 1, result: { ok: true, data: { number: 8 } } });
   expect(JSON.stringify(post.mock.calls)).not.toContain("secret");
 });
@@ -83,7 +83,7 @@ it.each(["closed", "cancelled", "declined", "lost", "hidden"] as const)("withdra
   expect(rpc.invokeArtifactAction).toHaveBeenCalledOnce();
   expect(rpc.approveArtifactAction).not.toHaveBeenCalled();
   if (reason === "closed" || reason === "cancelled") expect(post).not.toHaveBeenCalled();
-  else await vi.waitFor(() => { expect(post.mock.calls[0]?.[0]).toMatchObject({ id: 1, result: reason === "declined" ? { reason } : reason === "hidden" ? { reason: "cancelled" } : { revoked: true } }); });
+  else await vi.waitFor(() => { expect(post.mock.calls[0]?.[0]).toMatchObject({ id: 1, result: { ok: false, code: { declined: "declined", hidden: "cancelled", lost: "untrusted" }[reason] } }); });
 });
 
 it("hands the page's yes to the daemon, and asks what the daemon asks all the same", async () => {
@@ -117,7 +117,7 @@ it("keeps PR thread decisions in the host and waits for the daemon", async () =>
   session.receive({ ...request, command: "pr.thread.ask" });
   await vi.waitFor(() => { expect(post).toHaveBeenCalledOnce(); });
   expect(ask.mock.calls[0]?.[0]).toEqual({ operation: "ask", caller: "private", pr: { slug: args.repo, number: 7 } });
-  expect(rpc.approveArtifactAction).toHaveBeenCalledExactlyOnceWith({ documentId: "d", confirmationId: "secret" }, expect.anything());
+  expect(rpc.approveArtifactAction).toHaveBeenCalledExactlyOnceWith({ documentId: "d", path: "/a.html", confirmationId: "secret" }, expect.anything());
   expect(post.mock.calls[0]?.[0]).toMatchObject({ result: { ok: true, data: null } });
   expect(JSON.stringify(post.mock.calls)).not.toMatch(/secret|private/);
 });
@@ -132,7 +132,7 @@ it("withdraws the host chooser when the page loses its trust before the decision
   await vi.waitFor(() => { expect(ask).toHaveBeenCalledOnce(); });
   pending.reject(new ConnectError("refused", Code.PermissionDenied));
   await vi.waitFor(() => { expect(ask.mock.calls[0]?.[1].aborted).toBe(true); });
-  expect(post.mock.calls[0]?.[0]).toMatchObject({ result: { revoked: true } });
+  expect(post.mock.calls[0]?.[0]).toMatchObject({ result: { ok: false, code: "untrusted" } });
   expect(rpc.approveArtifactAction).not.toHaveBeenCalled();
 });
 
@@ -155,9 +155,9 @@ it("does what the daemon leaves to the window, and the page learns only that it 
 
 it.each([
   ["tells a page that its own tab has covered how that went", "file.open", {}, { ok: true, data: null }],
-  ["asks nothing for a page that is covered by now", "pr.link.open", { asked: true, confirmation: question }, { ok: false, reason: "cancelled" }],
-  ["opens nothing for a page that is covered by now", "pr.github.open", { handover: { value: { case: "openUrl", value: "https://github.com" } } }, { ok: false, reason: "cancelled" }],
-  ["does not wait for a change of a page that is covered", "pr.close", {}, { ok: false, reason: "cancelled" }],
+  ["asks nothing for a page that is covered by now", "pr.link.open", { asked: true, confirmation: question }, { ok: false, code: "cancelled" }],
+  ["opens nothing for a page that is covered by now", "pr.github.open", { handover: { value: { case: "openUrl", value: "https://github.com" } } }, { ok: false, code: "cancelled" }],
+  ["does not wait for a change of a page that is covered", "pr.close", {}, { ok: false, code: "cancelled" }],
 ])("%s", async (_name, name, more, result) => {
   const { session, post } = open();
   let answer!: () => void;
@@ -184,5 +184,5 @@ it("tells the page why its action failed", async () => {
   }) });
   session.receive(request);
   await vi.waitFor(() => { expect(post).toHaveBeenCalledOnce(); });
-  expect(post.mock.calls[0]?.[0]).toMatchObject({ id: 1, result: { ok: false, reason: "failed", error: "the branch is protected" } });
+  expect(post.mock.calls[0]?.[0]).toMatchObject({ id: 1, result: { ok: false, code: "unavailable", error: "the branch is protected" } });
 });

@@ -21,7 +21,7 @@ it("asks the service the document belongs to and decodes the answer", async () =
   expect(proxyFetch).toHaveBeenLastCalledWith({ instance: "i", binding: "b", ...request }, expect.anything());
 });
 
-it.each([[Code.DeadlineExceeded, "timeout"], [Code.InvalidArgument, "failed"], [Code.Unavailable, "failed"]])("reports code %s as %s", async (code, reason) => {
+it.each([[Code.DeadlineExceeded, "timeout"], [Code.InvalidArgument, "invalid"], [Code.Unavailable, "unavailable"]])("reports code %s as %s", async (code, want) => {
   vi.spyOn(daemon, "client").mockResolvedValue({ proxyFetch: () => Promise.reject(new ConnectError("why", code)) } as never);
-  await expect(documentFetch({ instance: "i", binding: "b" }, call, signal)).resolves.toMatchObject({ ok: false, reason, error: expect.stringContaining("why") as string });
+  await expect(documentFetch({ instance: "i", binding: "b" }, call, signal)).resolves.toMatchObject({ ok: false, code: want, error: expect.stringContaining("why") as string });
 });

@@ -154,7 +154,7 @@ func operationPagesOf(t *testing.T, service func(*Gh) codefoundryv1connect.GhSer
 	tab, closeTab := context.WithCancel(t.Context())
 	p.closeTab = closeTab
 	p.mounted = p.mount(tab, "main", command.Context{})
-	doc := p.pages.artifact(t, "branch.html", "<!-- cf:artifact -->branch")
+	doc := p.pages.artifact(t, "branch.html", "<!-- cf:artifact v1 -->branch")
 	p.file = &v1.ArtifactResourceQuery{Path: doc.Path, ArtifactId: doc.ArtifactID, DocumentId: doc.DocumentID, Resource: "pr.branch"}
 	return p
 }
@@ -377,7 +377,7 @@ func failureCode(t *testing.T, err error) string {
 	}
 	for _, d := range ce.Details() {
 		if v, err := d.Value(); err == nil {
-			if f, ok := v.(*v1.PageReadFailure); ok {
+			if f, ok := v.(*v1.PageCallFailure); ok {
 				return f.Code
 			}
 		}

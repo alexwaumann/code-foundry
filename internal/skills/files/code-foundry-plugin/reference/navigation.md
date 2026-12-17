@@ -110,9 +110,6 @@ reported. The app drops a hint when the tab is not in view, when two prefetches 
 after eight of one operation in a minute, and for a minute after one failed. So never wait for
 it, and open the tab or make the call as usual.
 
-`cfView.prefetchPullRequest(pr)` is the older form of `cfView.prefetch("pr.detail", pr)`, with
-`null` to end it. It still works.
-
 ### Files and web addresses
 
 To open a file in a tab, in the user's editor or in Finder, see

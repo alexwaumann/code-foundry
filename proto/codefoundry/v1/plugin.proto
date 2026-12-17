@@ -725,8 +725,8 @@ message PageWatchValue {
   bool cleared = 6;
 }
 
-// PageReadFailure is the error detail of a page's read or watch that was refused or failed.
-message PageReadFailure {
+// PageCallFailure is the error detail of a page's call that was refused or failed.
+message PageCallFailure {
   // One of pageapi.ErrorCodes (pluginsdk/pageapi), for the page beside the error's text.
   string code = 1;
 }

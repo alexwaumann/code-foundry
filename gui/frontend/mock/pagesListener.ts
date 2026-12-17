@@ -118,7 +118,7 @@ function etagOf(body: string | Uint8Array): string {
 function cfRoute(req: IncomingMessage, res: ServerResponse, url: URL): void {
   const cors = { "Access-Control-Allow-Origin": "*" };
   const theme = url.pathname === "/cf/theme.css" || url.pathname === "/cf/theme.json";
-  const lib = url.pathname === "/cf/bridge.js" ? bridgeRoute(url.pathname) : pagelibRoute(url.pathname);
+  const lib = bridgeRoute(url.pathname) ?? pagelibRoute(url.pathname);
   // theme.FramePrefix ("/cf/") takes every other /cf/ path, and answers 404 with CORS.
   if (!theme && !lib) {
     notFound(res, cors);

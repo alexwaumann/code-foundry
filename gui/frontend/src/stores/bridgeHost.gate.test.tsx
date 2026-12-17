@@ -66,7 +66,7 @@ describe("a page's call of a command that asks", () => {
     );
     fireEvent.click(ok);
     await vi.waitFor(() => {
-      expect(posts.at(-1)).toMatchObject({ type: "cf:result", id: "a", ok: true, result: { text: "killed t-9" } });
+      expect(posts.at(-1)).toMatchObject({ type: "cf:result", id: "a", result: { ok: true, message: "killed t-9" } });
     });
     expect(confirmedCalls()).toHaveLength(1);
     expect(confirmedCalls()[0]?.slice(0, 3)).toEqual(["terminal.kill", expect.objectContaining({ origin: "page", activeView: "" }), args]);
@@ -96,7 +96,7 @@ describe("a page's call of a command that asks", () => {
     const posts = page();
     fireEvent.click(await screen.findByTestId("confirm-cancel"));
     await vi.waitFor(() => {
-      expect(posts.at(-1)).toMatchObject({ type: "cf:result", id: "a", ok: false, error: { code: "declined" } });
+      expect(posts.at(-1)).toMatchObject({ type: "cf:result", id: "a", result: { ok: false, code: "declined" } });
     });
     expect(invokeCommand).toHaveBeenCalledTimes(1);
   });
@@ -115,7 +115,7 @@ describe("a page's call of a command that asks", () => {
     render(<ConfirmDialog />);
     const posts = page();
     await vi.waitFor(() => {
-      expect(posts.at(-1)).toMatchObject({ type: "cf:result", id: "a", ok: true, result: { text: "pushed" } });
+      expect(posts.at(-1)).toMatchObject({ type: "cf:result", id: "a", result: { ok: true, message: "pushed" } });
     });
     expect(screen.queryByTestId("confirm-dialog")).toBeNull();
     expect(invokeCommand).toHaveBeenCalledTimes(1);

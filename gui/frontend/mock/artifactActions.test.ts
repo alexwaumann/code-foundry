@@ -20,7 +20,7 @@ import { ConfirmNeeded, type World } from "./world";
 
 function fixture() {
   const pages = new MockPages(), events = new EventHub();
-  const bytes = new TextEncoder().encode("<!-- cf:artifact -->");
+  const bytes = new TextEncoder().encode("<!-- cf:artifact v1 -->");
   pages.world = {
     bytesAt: () => bytes, resolve: path => path, kindAt: () => "file",
     threadExists: () => false, shownBy: () => [],
@@ -140,7 +140,7 @@ it.each([true, false])("withdraws the thread chooser with the page's trust (%s)"
   await expect(run("pr.thread.ask", { repo: "org/repo", number: 7, question: "forged" }).next()).rejects.toMatchObject({ code: Code.InvalidArgument });
   const task = run("pr.thread.ask");
   const { id, ...question } = asked((await task.next()).value);
-  expect(question).toEqual({ thread: { repo: "org/repo", number: 7, operation: "ask", task: "" }, caller: 'HTML artifact "dashboard.html"' });
+  expect(question).toEqual({ thread: { repo: "org/repo", number: 7, operation: "ask", task: "" }, caller: 'Page "dashboard.html"' });
   const pending = task.next();
   if (allowed) {
     await approve(id);

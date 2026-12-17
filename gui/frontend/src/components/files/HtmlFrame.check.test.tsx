@@ -84,13 +84,12 @@ describe("HtmlFrame with a check", () => {
     expect(hosts[0]?.received).toEqual([]);
   });
 
-  it("hears a call the page's bridge refused itself, with the frame's nonce only, and keeps it from the bridge", () => {
+  it("hears a call the page's bridge refused itself, with the frame's nonce only", () => {
     const c = tap();
     const f = mount(c.t);
     f.send({ type: "cf:refused", cf: 1, nonce: "other", call: "ui.notify", code: "gesture", message: "no click" });
     f.send({ type: "cf:refused", cf: 1, nonce: f.nonce, call: "ui.notify", code: "gesture", message: "no click" });
     expect(c.calls).toEqual([["problem", { kind: "bridge", call: "ui.notify", code: "gesture", message: "no click", where: "" }]]);
-    expect(hosts[0]?.received).toEqual([]);
   });
 
   it("lets the check ping the document", () => {

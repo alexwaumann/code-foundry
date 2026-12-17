@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Check, CircleAlert, GitMerge, GitPullRequest, GitPullRequestClosed, GitPullRequestDraft, X } from "@cf/icons";
-import type { HostResult, PullRequest } from "@cf/view";
+import type { PageResult, PullRequest } from "@cf/view";
 import { age } from "./model.js";
 
 export function useClock() {
@@ -22,7 +22,7 @@ export function useActions() {
     return () => clearTimeout(id);
   }, [notice]);
 
-  async function run<T>(name: string, invoke: () => Promise<HostResult<T>>, success: string | ((message: string, data: T) => void) = "") {
+  async function run<T>(name: string, invoke: () => Promise<PageResult<T>>, success: string | ((message: string, data: T) => void) = "") {
     if (lock.current) return false;
     lock.current = true;
     setBusy(name);
@@ -30,13 +30,11 @@ export function useActions() {
     try {
       const result = await invoke();
       if (!result.ok) {
-        if (result.reason !== "declined" && result.reason !== "cancelled") {
+        if (result.code !== "declined" && result.code !== "cancelled") {
           setNotice({ error: true, message: result.error });
         }
-      } else if (result.asked || result.exitCode) {
-        setNotice({ error: true, message: result.message || "The action did not complete." });
       } else {
-        if (typeof success === "function") success(result.message, result.data);
+        if (typeof success === "function") success(result.message ?? "", result.data);
         else if (success) setNotice({ error: false, message: success });
         return true;
       }

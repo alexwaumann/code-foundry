@@ -70,7 +70,7 @@ const UNSUPPORTED: Readonly<Record<PageUnsupported, { call: string; message: str
   },
   storage: {
     call: "storage",
-    message: "an untrusted page has no storage here: what it keeps lasts until it reloads. Open the file in a browser to keep its data; a page made for Code Foundry keeps it with cf.storage (/cf/bridge.js)",
+    message: "an untrusted page has no storage here: what it keeps lasts until it reloads. Open the file in a browser to keep its data; a page made for Code Foundry keeps it with cf.storage (/cf/v1/bridge.js)",
   },
 };
 
@@ -86,7 +86,7 @@ const THREADLESS: Readonly<Partial<Record<PageUnsupported, { call: string; messa
 const STORAGE_CALLS: ReadonlySet<string> = new Set(["localStorage", "sessionStorage", "document.cookie", "indexedDB"]);
 
 /** What the strip says of indexedDB, which frame.js cannot keep in memory: it still fails. */
-const INDEXED_DB = "indexedDB fails in an untrusted page (it has no storage here). Open the file in a browser to keep its data; a page made for Code Foundry keeps it with cf.storage (/cf/bridge.js)";
+const INDEXED_DB = "indexedDB fails in an untrusted page (it has no storage here). Open the file in a browser to keep its data; a page made for Code Foundry keeps it with cf.storage (/cf/v1/bridge.js)";
 
 /**
  * A call the frame could not make for the page, `{ type: "cf:unsupported", what, text }`, as

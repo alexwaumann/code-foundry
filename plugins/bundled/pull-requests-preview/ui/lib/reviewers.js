@@ -28,13 +28,11 @@ function ReviewerSearch(props) {
             return;
         const cancel = new AbortController();
         const timer = setTimeout(async () => {
-            const reply = await view.read("pr.reviewers", { repo, number, query }, cancel.signal);
+            const reply = await view.read("pr.reviewers", { repo, number, query }, cancel);
             if (cancel.signal.aborted)
                 return;
             if (!reply.ok)
                 setResult({ query, error: reply.error });
-            else if (reply.asked || reply.exitCode)
-                setResult({ query, error: reply.message || "Reviewer search unavailable" });
             else
                 setResult({ query, candidates: reply.data.candidates });
         }, query ? 250 : 0);

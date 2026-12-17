@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { ConnectError } from "@connectrpc/connect";
 import { expect, it } from "vitest";
-import { PageReadFailureSchema } from "../src/gen/codefoundry/v1/plugin_pb";
+import { PageCallFailureSchema } from "../src/gen/codefoundry/v1/plugin_pb";
 import type { ReadTypes } from "../src/pagelib/operations";
 import { pageResource, watchPageResource, type PageCaller } from "./pageResources";
 import { World } from "./world";
@@ -16,7 +16,7 @@ it("reads and watches a pull request, its checks and its repository", async () =
     JSON.parse(await pageResource(world, page, { resource, argsJson: JSON.stringify(args) }, stop.signal)) as ReadTypes[N][1];
   const failure = (resource: keyof ReadTypes, args: object) => read(resource, args).then(
     () => { throw new Error("it was read"); },
-    (err: unknown) => ConnectError.from(err).findDetails(PageReadFailureSchema)[0]?.code);
+    (err: unknown) => ConnectError.from(err).findDetails(PageCallFailureSchema)[0]?.code);
   const watch = <N extends keyof ReadTypes>(resource: N, args: object, caller = page) => {
     const updates = watchPageResource(world, caller, { resource, argsJson: JSON.stringify(args) }, stop.signal);
     return async () => JSON.parse(((await updates.next()).value as { dataJson: string }).dataJson) as ReadTypes[N][1];

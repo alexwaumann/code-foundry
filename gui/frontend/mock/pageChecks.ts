@@ -8,7 +8,8 @@
 import { readFileSync } from "node:fs";
 
 const THEME_CSS = "/cf/theme.css";
-const BRIDGE = "/cf/bridge.js";
+const BRIDGE = "/cf/v1/bridge.js";
+const OLD_BRIDGE = "/cf/bridge.js";
 const JSX = "/cf/jsx.js";
 const TAILWIND = "/cf/tailwind.js";
 const UI_CSS = "/cf/ui.css";
@@ -18,16 +19,20 @@ export const WARN_NO_THEME_CSS =
   `<link rel="stylesheet" href="/cf/theme.css"> and use --cf-* variables (--cf-surface, --cf-text, ` +
   "--cf-text-muted, --cf-accent, --cf-border, …), not fixed colors or prefers-color-scheme";
 export const WARN_NO_RESIZE =
-  "page does not load /cf/bridge.js; for app integration add " +
-  `<script src="/cf/bridge.js"></script>` +
+  `page does not load ${BRIDGE}; for app integration add ` +
+  `<script src="${BRIDGE}"></script>` +
   "; the code-foundry-pages skill says how pages are made";
-export const WARN_NO_BRIDGE = "page uses cf.* but does not load /cf/bridge.js, so window.cf is undefined; add " + `<script src="/cf/bridge.js"></script> before your own scripts`;
+export const WARN_NO_BRIDGE = `page uses cf.* but does not load ${BRIDGE}, so window.cf is undefined; add <script src="${BRIDGE}"></script> before your own scripts`;
+const EARLIER =
+  "it counts as written for an earlier Code Foundry, so the app asks the user to have it updated, and runs none of its actions until then. " +
+  "Check every call first: cf.run, cf.read, cf.watch, cf.invoke and cf.fetch give {ok: true, data, message} or {ok: false, code, error} and " +
+  "never reject, and a fetch's HTTP status is data.status (the code-foundry-pages skill's reference/earlier-pages.md has the old and the new of each)";
+const EARLIER_BRIDGE = `${EARLIER}, then load ${BRIDGE}`;
+const EARLIER_ARTIFACT = `${EARLIER}, then start it with <!-- cf:artifact v1 -->`;
+const WARN_REMOVED_CALLS = "page uses what Code Foundry no longer has: %s";
 const WARN_POLLING =
   "page polls the app with cf.run on a timer (setInterval or setTimeout): use cf.watch(name, args, fn) for live data; a timer that only redraws " +
   "(a clock, relative times) or refreshes a cf.fetch is fine";
-const WARN_REMOVED_ON =
-  "page calls cf.on or cfView.on, which were removed and give no data: use cf.watch(name, args, fn) " +
-  "(cfView.watch in a page of a plugin's own); the code-foundry-pages skill's reference/cf-on.md has the resource for each source";
 const WARN_CONFIRM = "page calls confirm(): the app asks the user in its own dialog before a verb that needs it " + "(merging a PR, archiving a busy thread); remove it";
 const WARN_RESERVED_ARG = "page passes yes or force to cf.run: leave them out; the app's dialog asks the user when a " + "verb needs it (yes is refused)";
 const WARN_NO_JSX_LOADER =
@@ -51,9 +56,16 @@ const WARN_UNKNOWN_CLASS =
 export const WARN_SHOWN_BEFORE =
   "this page was already shown in this thread (%s), and both links open the current file; after an edit, do not run view.inline for the same file";
 
-const bridgeCall = /\bcf\.(run|read|watch|on|ready|storage|thread)\b/;
+const bridgeCall = /\bcf\.(run|read|watch|invoke|fetch|on|ready|storage|thread)\b/;
 const scriptCall = /\bcf\.(run|on|ready|storage|thread)\b/;
-const removedOn = /\b(?:cf|cfView)\.on\s*\(/;
+/** removedCalls: what is gone, its name and what to write instead. */
+const removedCalls: readonly [RegExp, string, string][] = [
+  [/\bcf\.(?:on|off)\s*\(/, "cf.on", "cf.watch(name, args, fn) follows a resource"],
+  [/\bcfView\.on\s*\(/, "cfView.on", "cfView.watch(name, args, fn) follows a resource"],
+  [/\buseEvent\b/, "useEvent", "useResource follows a resource"],
+  [/\bprefetchPullRequest\b/, "prefetchPullRequest", `prefetch("pr.detail", target), and call what it returns to end it`],
+  [/\bcfView\.permissions\b/, "cfView.permissions", "a trusted page may use everything, so ask for nothing; cfView.workInBackground() keeps it working behind another tab"],
+];
 const confirmCall = /(?:^|[^\w.$]|window\.)confirm\s*\(/;
 const reservedArg = /cf\.run\(\s*[^,)]+,\s*\{(?:[^}]*?[,\s])?(?:"(?:yes|force)"|'(?:yes|force)'|yes|force)\s*:/;
 const timerCall = /\bset(Interval|Timeout)\s*\(/g;
@@ -61,7 +73,7 @@ const jsxScript = /<script[^>]*\btype\s*=\s*["']?text\/(tsx|jsx|babel)\b/i;
 const libImport = /\bfrom\s*["'](react|react-dom|react-dom\/client|@cf\/ui|@cf\/icons)["']/;
 const uiImport = /["'](@cf\/ui|\/cf\/ui\.js)["']/;
 const cdnLib = /src\s*=\s*["']https?:\/\/[^"']*(react|babel|tailwind)/i;
-const selfContained = /^\uFEFF?[ \t\r\n]*<!-- cf:artifact -->/;
+const selfContained = /^\uFEFF?[ \t\r\n]*<!-- cf:artifact( v1)? -->/;
 const plainCall = /\b([A-Za-z_$][\w$]*)\s*\(/g;
 
 /** How far pollsCfRun reads a timer's arguments, or a function's head, when its brackets do not close. */
@@ -72,6 +84,9 @@ const UNKNOWN_CLASS_MAX = 8;
 interface Page {
   text: string;
   hasBridge: boolean;
+  /** It loads the bridge by the address from before there was a number in it. */
+  earlier: boolean;
+  earlierSelf: boolean;
   app: boolean;
 }
 
@@ -375,21 +390,42 @@ const pageChecks: [string, (p: Page) => boolean][] = [
   [WARN_NO_THEME_CSS, (p) => p.app && !p.text.includes(THEME_CSS)],
   [WARN_NO_RESIZE, (p) => !p.hasBridge && !p.text.includes("cf:resize") && !bridgeCall.test(p.text)],
   [WARN_NO_BRIDGE, (p) => !p.hasBridge && bridgeCall.test(p.text) && (scriptCall.test(p.text) || !selfContained.test(p.text))],
+  [`page loads ${OLD_BRIDGE}: ${EARLIER_BRIDGE}`, (p) => p.earlier],
+  [`page starts with <!-- cf:artifact -->: ${EARLIER_ARTIFACT}`, (p) => p.earlierSelf],
   [WARN_NO_JSX_LOADER, (p) => !p.text.includes(JSX) && (jsxScript.test(p.text) || (libImport.test(p.text) && !p.text.includes('type="importmap"')))],
   [WARN_NO_UI_CSS, (p) => uiImport.test(p.text) && !p.text.includes(UI_CSS)],
   [WARN_CDN, (p) => cdnLib.test(p.text) && !selfContained.test(p.text)],
   [WARN_POLLING, (p) => pollsCfRun(p.text)],
-  [WARN_REMOVED_ON, (p) => removedOn.test(p.text)],
   [WARN_CONFIRM, (p) => confirmCall.test(p.text)],
   [WARN_RESERVED_ARG, (p) => reservedArg.test(p.text)],
   // commands_view_inline_arbitrary.go's init appends it.
   [WARN_ARBITRARY_CLASS, (p) => !p.text.includes(TAILWIND) && firstArbitraryClass(p.text) !== ""],
 ];
 
+/** pageOf, with bridge.Loads and page.SelfContained. */
+function pageOf(text: string): Page {
+  const loads = [...text.matchAll(/\/cf\/(v\d+\/)?bridge\.js/g)];
+  const self = selfContained.exec(text);
+  return { text, hasBridge: loads.length > 0, earlier: loads.length > 0 && !loads.some((m) => m[1]), earlierSelf: !!self && !self[1], app: appPage(text) };
+}
+
+/** EarlierContract: what a page's document has of an earlier one, as problems of a page check. */
+export function earlierContract(text: string) {
+  const p = pageOf(text);
+  const found = [
+    ...(p.earlier ? [[OLD_BRIDGE, EARLIER_BRIDGE] as const] : []),
+    ...(p.earlierSelf ? [["<!-- cf:artifact -->", EARLIER_ARTIFACT] as const] : []),
+    ...removedCalls.filter(([use]) => use.test(text)).map(([, name, instead]) => [name, `it is gone: ${instead}`] as const),
+  ];
+  return found.map(([call, message]) => ({ kind: "bridge", call, code: "outdated", message, where: "", count: 1 }));
+}
+
 /** pageWarnings over a page's text: pageChecks' warnings in order, then the class list's. */
 export function pageWarnings(text: string): string[] {
-  const p: Page = { text, hasBridge: text.includes(BRIDGE), app: appPage(text) };
+  const p = pageOf(text);
   const out = pageChecks.filter(([, warn]) => warn(p)).map(([w]) => w);
+  const gone = removedCalls.filter(([use]) => use.test(text)).map(([, name, instead]) => `${name} (${instead})`);
+  if (gone.length > 0) out.push(WARN_REMOVED_CALLS.replace("%s", gone.join(", ")));
   const names = unknownClasses(p);
   if (names.length > 0) out.push(WARN_UNKNOWN_CLASS.replace("%s", names.join(", ")));
   return out;
@@ -490,7 +526,7 @@ export function formatPageCheck(res: CheckedPage, shotPath: string): string {
     if (r.busy > 0) b += `: ${plural(r.busy, "call")} waiting`;
   }
   if (r.loaded && r.pageHeight > r.height + 1) {
-    b += r.resized ? `\nthe page is ${String(r.pageHeight)} px tall; the card shows ${String(r.height)} px of it and scrolls` : `\nthe page is ${String(r.pageHeight)} px tall but its card stays ${String(r.height)} px: load /cf/bridge.js and the card follows the page`;
+    b += r.resized ? `\nthe page is ${String(r.pageHeight)} px tall; the card shows ${String(r.height)} px of it and scrolls` : `\nthe page is ${String(r.pageHeight)} px tall but its card stays ${String(r.height)} px: load ${BRIDGE} and the card follows the page`;
   }
   if (r.storageWrites > 0) b += `\n${plural(r.storageWrites, "cf.storage write")} on load (kept in the check, not saved)`;
   if (res.threadId) b += `\nacted for thread ${res.threadId}`;

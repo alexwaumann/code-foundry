@@ -237,10 +237,10 @@ func provide[A, V any](op pageapi.Operation, r Reader[A, V], changes func(A) []C
 	}}
 }
 
-// argumentError is a Normalize error as a refusal. It ends a watch, except one that is only
-// unavailable now, which the page's window asks for again.
+// argumentError is a Normalize error as a refusal. It ends a watch, except one that nobody can
+// check now, which the page's window asks for again.
 func argumentError(err error) error {
-	if coded := (*pageapi.Error)(nil); errors.As(err, &coded) && coded.Code == pageapi.Unavailable {
+	if coded := (*pageapi.Error)(nil); errors.As(err, &coded) && coded.Code.Retried() {
 		return fmt.Errorf("%w: %w", ErrUnavailable, err)
 	}
 	return fmt.Errorf("%w: %w", ErrInvalidArgument, err)
@@ -434,8 +434,26 @@ func ReadErrorCode(err error) pageapi.ErrorCode {
 		return pageapi.Invalid
 	case errors.Is(err, ErrNotFound):
 		return pageapi.NotFound
-	case errors.Is(err, context.DeadlineExceeded), errors.Is(err, ErrUnavailable), errors.Is(err, ErrClosed):
+	case errors.Is(err, context.DeadlineExceeded):
+		return pageapi.Timeout
+	case errors.Is(err, ErrUnavailable), errors.Is(err, ErrClosed):
 		return pageapi.Unavailable
+	}
+	return pageapi.Failed
+}
+
+// ServiceErrorCode is what the error of one of the app's services means to a page. GitHub answers
+// the same for what does not exist and what the user may not see.
+func ServiceErrorCode(err error) pageapi.ErrorCode {
+	switch connect.CodeOf(err) {
+	case connect.CodeInvalidArgument:
+		return pageapi.Invalid
+	case connect.CodeNotFound, connect.CodePermissionDenied:
+		return pageapi.NotFound
+	case connect.CodeUnavailable, connect.CodeResourceExhausted:
+		return pageapi.Unavailable
+	case connect.CodeDeadlineExceeded:
+		return pageapi.Timeout
 	}
 	return pageapi.Failed
 }

@@ -1,13 +1,13 @@
 // @vitest-environment node
 import type { ConnectError } from "@connectrpc/connect";
 import { expect, it } from "vitest";
-import { PageReadFailureSchema } from "../src/gen/codefoundry/v1/plugin_pb";
+import { PageCallFailureSchema } from "../src/gen/codefoundry/v1/plugin_pb";
 import { MockFiles } from "./files";
 import { HOME } from "./filesystem";
 import { fileRead, fileStat } from "./pageFiles";
 
 const code = (read: () => unknown) => {
-  try { return read(); } catch (err) { return (err as ConnectError).findDetails(PageReadFailureSchema)[0]?.code; }
+  try { return read(); } catch (err) { return (err as ConnectError).findDetails(PageCallFailureSchema)[0]?.code; }
 };
 const files = () => new MockFiles(() => undefined);
 const write = (disk: MockFiles, path: string, contents: Uint8Array) => { disk.writeFile({ path, baseDir: "", contents, modifiedAt: 0n, size: 0n, force: true, create: false }); };

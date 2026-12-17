@@ -1,7 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { framedResources } from "@/components/files/framedResources";
-import SRC from "../../../../internal/bridge/bridge.js?raw";
+import CALLS from "../../../../internal/bridge/calls.js?raw";
+import BRIDGE from "../../../../internal/bridge/bridge.js?raw";
 import { useThreadsStore } from "./threads";
+
+const SRC = CALLS + BRIDGE;
 
 /*
  * A page's copies kept in step (docs/notes/page-storage-change-event.md): the daemon's

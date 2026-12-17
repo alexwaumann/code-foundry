@@ -1,6 +1,7 @@
 import { Code, ConnectError } from "@connectrpc/connect";
 import { beforeEach, expect, it, vi } from "vitest";
 import { framedResources } from "@/components/files/framedResources";
+import { NOT_TRUSTED } from "@/lib/bridge";
 import { watchDaemon } from "@/test/pageWatchFakes";
 
 /** cf.read and cf.watch at the app: the host with the frame's real reads and watches, over a daemon the test plays. */
@@ -22,7 +23,7 @@ function host(trusted = true) {
   const stale = vi.fn();
   const busy = { n: 0 };
   const start = (check: boolean) => createBridgeHost({
-    page: trusted ? { kind: "trusted", path: PAGE, thread: "" } : { kind: "refused", error: { code: "unavailable", message: "this page is not trusted to use Code Foundry" } },
+    page: trusted ? { kind: "trusted", path: PAGE, thread: "" } : { kind: "refused", error: NOT_TRUSTED },
     pageName: "page.html",
     resources: framedResources,
     userPresent: () => true,
@@ -120,8 +121,7 @@ it("refuses a page that is not trusted without asking the daemon or reporting it
   const h = start(false);
   h.receive(call("read", "r1", "pr.viewer"));
   h.receive(call("watch", "w1", "pr.viewer"));
-  const result = { ok: false, code: "unavailable", error: "this page is not trusted to use Code Foundry" };
-  expect(posts).toEqual(["r1", "w1"].map((id) => ({ type: "cf:resource", values: [{ id, result }] })));
+  expect(posts).toEqual(["r1", "w1"].map((id) => ({ type: "cf:resource", values: [{ id, result: NOT_TRUSTED }] })));
   expect(daemon.read).not.toHaveBeenCalled();
   expect(watchDaemon.streams).toEqual([]);
   expect(errors).toEqual([]);
@@ -135,7 +135,7 @@ it("asks for the grant when the daemon refuses the page, and tells the page", as
   h.receive(call("watch", "w1", "pr.viewer"));
   watchDaemon.streams[0]?.end(new ConnectError("refused", Code.PermissionDenied));
   await vi.waitFor(() => { expect(posts).toHaveLength(2); });
-  for (const post of posts) expect(post.values).toMatchObject([{ result: { ok: false, revoked: true } }]);
+  for (const post of posts) expect(post.values).toMatchObject([{ result: { ok: false, code: "untrusted" } }]);
   expect(posts).toContainEqual(expect.objectContaining({ values: [expect.objectContaining({ id: "w1", ended: true })] }));
   expect(stale).toHaveBeenCalledOnce();
   expect(errors).toEqual([]);
@@ -148,7 +148,7 @@ it("reports a page's own mistakes, not what is only away", async () => {
   daemon.read.mockRejectedValue(new ConnectError("offline", Code.Unavailable));
   h.receive(call("read", "r2", "pr.viewer"));
   await vi.waitFor(() => { expect(posts).toHaveLength(2); });
-  expect(errors).toEqual([expect.objectContaining({ call: 'cf.read("no.such")', code: "failed" })]);
+  expect(errors).toEqual([expect.objectContaining({ call: 'cf.read("no.such")', code: "invalid" })]);
 });
 
 it("a check waits for a read and for a watch's first value", async () => {

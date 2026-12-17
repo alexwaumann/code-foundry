@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>Bridge check</title>
 <link rel="stylesheet" href="/cf/theme.css">
-<script src="/cf/bridge.js"></script>
+<script src="/cf/v1/bridge.js"></script>
 <style>
 body { margin: 0; padding: 18px 22px; background: var(--cf-surface-raised); color: var(--cf-text); font: 13px/1.45 system-ui, sans-serif; }
 h1 { margin: 0 0 2px; font-size: 16px; font-weight: 600; }
@@ -28,7 +28,8 @@ input { background: var(--cf-surface); color: var(--cf-text); border: 1px solid 
   <span class="k">thread.archive</span><span><button id="archive">Archive s-1</button> <span id="archive-out" class="out"></span></span>
   <span class="k">thread.new</span><span><input id="task" value="Reply with OK only." size="22"> <button id="start">Start</button> <span id="start-out" class="out"></span></span>
   <span class="k">two questions</span><span><button id="twice">Restart s-1 twice (1 s timeout)</button> <span id="twice-out" class="out"></span></span>
-  <span class="k">errors</span><span><button id="missing">No such verb</button> <button id="invalid">Bad args</button> <button id="misspelt">Misspelt arg</button> <button id="old">cf.on("thread-list")</button> <span id="error-out" class="out"></span></span>
+  <span class="k">cf.invoke</span><span><button id="rename">Rename s-1</button> <button id="archive-action">Archive s-1</button> <span id="action-out" class="out"></span></span>
+  <span class="k">errors</span><span><button id="missing">No such verb</button> <button id="invalid">Bad args</button> <button id="misspelt">Misspelt arg</button> <span id="error-out" class="out"></span></span>
   <span class="k">cf.fetch</span><span><button id="fetch">Fetch issues</button> <button id="fetch-token">Bad token</button> <button id="fetch-local">Fetch loopback</button> <span id="fetch-out" class="out"></span></span>
   <span class="k">cf.watch</span><span class="out"><span id="rows">–</span> threads · <span id="events">0</span> values</span>
 </div>
@@ -55,10 +56,12 @@ cf.ready.then(() => {
   });
 });
 const show = (el, p) =>
-  p.then(
-    (r) => { el.className = "out ok"; el.textContent = r.json ? JSON.stringify(r.json).slice(0, 80) : r.text || "ok"; },
-    (e) => { el.className = "out err"; el.textContent = e.code + ": " + e.message; },
-  );
+  p.then((r) => {
+    el.className = r.ok ? "out ok" : "out err";
+    el.textContent = !r.ok ? r.code + ": " + r.error : r.data ? JSON.stringify(r.data).slice(0, 80) : r.message || "ok";
+  });
+// What a good result is shown as; a failure stays as it is.
+const as = (p, text) => p.then((r) => (r.ok ? { ok: true, message: text(r) } : r));
 cf.ready.then(
   (r) => {
     $("thread").textContent = r.thread ? r.thread.name : "no thread";
@@ -84,12 +87,12 @@ cf.watch("thread.list", { limit: 500 }, (r) => {
   $("rows").textContent = String(r.data.threads.length);
   $("events").textContent = String(events);
 }, { select: ["threads.id"] });
-$("list").addEventListener("click", () => show($("list-out"), cf.run("thread.list").then((r) => ({ ...r, json: { threads: r.json.threads.length } }))));
+$("list").addEventListener("click", () => show($("list-out"), cf.run("thread.list").then((r) => (r.ok ? { ok: true, data: { threads: r.data.threads.length } } : r))));
 $("notify").addEventListener("click", () => show($("notify-out"), cf.run("ui.notify", { level: "info", title: "Hello from a page", body: "Sent through the bridge" })));
 $("archive").addEventListener("click", () => show($("archive-out"), cf.run("thread.archive", { id: "s-1", archived: "true" })));
 // A page cannot download: its Export saves into the thread's checkout and shows where.
 $("export").addEventListener("click", () =>
-  show($("export-out"), cf.run("file.export", { path: "rows.csv", text: "id,name\ns-r1,Fix stale PR badge\n" }).then((r) => ({ text: "Saved to " + r.json.path }))),
+  show($("export-out"), as(cf.run("file.export", { path: "rows.csv", text: "id,name\ns-r1,Fix stale PR badge\n" }), (r) => "Saved to " + r.data.path)),
 );
 $("missing").addEventListener("click", () => show($("error-out"), cf.run("no.such.verb")));
 $("invalid").addEventListener("click", () => show($("error-out"), cf.run("ui.notify", {})));
@@ -99,29 +102,25 @@ let started = 0;
 $("start").addEventListener("click", () =>
   show(
     $("start-out"),
-    cf.run("thread.new", { prompt: $("task").value }).then((r) => {
+    as(cf.run("thread.new", { prompt: $("task").value }), (r) => {
       started++;
       $("task").value = "";
-      return { text: "started " + String(started) + ": " + r.text, json: null };
+      return "started " + String(started) + ": " + r.message;
     }),
   ),
 );
-// Removed: it gives no data, and the app says so where the page's errors are.
-$("old").addEventListener("click", () => {
-  cf.on("thread-list", () => {}, (e) => {
-    $("error-out").className = "out err";
-    $("error-out").textContent = e.code + ": " + e.message;
-  });
-});
+// Actions: the same ones that a self-contained page and a plugin's have.
+$("rename").addEventListener("click", () => show($("action-out"), cf.invoke("thread.rename", { id: "s-1", name: "Renamed by a page" })));
+$("archive-action").addEventListener("click", () => show($("action-out"), cf.invoke("thread.archive", { id: "s-1" })));
 // Two questions from one click (the mock's busy s-1, restarted twice), each with a 1 s
 // timeout: neither times out while the user reads.
 $("twice").addEventListener("click", () => {
-  const one = (n) => cf.run("thread.restart", { id: "s-1" }, { timeout: 1000 }).then((r) => n + " ok", (e) => n + " " + e.code);
-  show($("twice-out"), Promise.all([one(1), one(2)]).then((r) => ({ text: r.join(", ") })));
+  const one = (n) => cf.run("thread.restart", { id: "s-1" }, { timeout: 1000 }).then((r) => n + " " + (r.ok ? "ok" : r.code));
+  show($("twice-out"), Promise.all([one(1), one(2)]).then((r) => ({ ok: true, message: r.join(", ") })));
 });
 // cf.fetch: the daemon makes the request (the mock's fake upstream, mock/proxyFetch.ts).
 const issues = (auth) =>
-  cf.fetch("https://upstream.test/issues", { headers: { Authorization: auth } }).then((r) => ({ text: r.status + " " + (r.ok ? r.json().length + " issues" : r.json().error) }));
+  as(cf.fetch("https://upstream.test/issues", { headers: { Authorization: auth } }), ({ data }) => data.status + " " + (data.status === 200 ? data.json().length + " issues" : data.json().error));
 $("fetch").addEventListener("click", () => show($("fetch-out"), issues("Bearer good")));
 $("fetch-token").addEventListener("click", () => show($("fetch-out"), issues("Bearer bad")));
 $("fetch-local").addEventListener("click", () => show($("fetch-out"), cf.fetch("http://127.0.0.1:7788/__mock/settings")));

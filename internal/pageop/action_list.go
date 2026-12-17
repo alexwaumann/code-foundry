@@ -159,8 +159,10 @@ func actionError(err error) error {
 		code = pageapi.NotFound
 	case errors.Is(err, action.ErrInvalidArgument), errors.Is(err, action.ErrFailedPrecondition):
 		code = pageapi.Invalid
-	case errors.Is(err, action.ErrClosed), errors.Is(err, context.DeadlineExceeded):
+	case errors.Is(err, action.ErrClosed):
 		code = pageapi.Unavailable
+	case errors.Is(err, context.DeadlineExceeded):
+		code = pageapi.Timeout
 	}
 	return &pageapi.Error{Code: code, Err: err}
 }

@@ -11,7 +11,7 @@ arguments, fields and codes.
 
 Every page has these two calls, with the same names, arguments and results: `cfView.read` and
 `cfView.watch` in a plugin's page and a self-contained file, `cf.read` and `cf.watch` there too
-and in every page with `/cf/bridge.js` (the code-foundry-pages skill).
+and in every page with `/cf/v1/bridge.js` (the code-foundry-pages skill).
 
 ## Pull requests and repositories
 
@@ -94,9 +94,9 @@ function Title({ target }) {
 
 Pass `null` as the target to suspend the hook. Switching targets clears
 the previous value. For a single lookup after mounting, use
-`await view.read("pr.reviewers", { repo, number, query }, controller.signal)`.
-The optional third argument is an `AbortSignal`, or `{ signal, select }`. Abort the previous
-search when the input changes. Check `result.ok && !result.asked`
+`await view.read("pr.reviewers", { repo, number, query }, { signal: controller.signal })`.
+The optional third argument is `{ signal, select }`. Abort the previous
+search when the input changes. Check `result.ok`
 before reading `result.data`.
 
 Inspect what a view may call with `code-foundry plugin surface <name> <surface> --model --json`.
@@ -255,7 +255,7 @@ save.onclick = async () => {
 
 ## Why a read failed
 
-A failed `read`, `watch` update or `useResource` value has a `code` beside `error`. Show
+A failed `read`, `watch` update, `useResource` value, `invoke` or `fetch` has a `code` beside `error`. Show
 `error` to people and decide on `code`. Its text may change. The codes do not, but a later
 app may have more: treat one you do not know as `failed`.
 
@@ -267,6 +267,11 @@ app may have more: treat one you do not know as `failed`.
 | `unavailable` | It cannot be read now: offline, signed out, rate limited, too slow, or too many calls in a second. | Show `error`, and a watch's `data` with it. A watch tries again by itself, within about a minute. Make a single read again later. |
 | `too-large` | The result is over the host's limit, or GitHub does not write a patch this large ("pr.diff"). | Ask for less: only what you `select` counts. For the patch, link to the pull request on GitHub. |
 | `too-many` | The page has 1000 watches already, and this one did not start. (A backend may have 128, a thread in a terminal 64.) | Watch only what is in view. It starts when the component mounts again, or with another `watch`. |
+| `timeout` | No answer in time. What an action started may still happen. | Show `error`. A watch tries again by itself. Never repeat an action by yourself. |
+| `cancelled` | The page ended the call (its `signal`). | Nothing. |
+| `declined` | The user was asked and said no. | Not an error: put the button back. Do not ask again by yourself. |
+| `gesture` | An action without a click or key press in the page just before. | Start it from the click. |
+| `untrusted` | The user does not trust the page, or not any more. | Nothing to do: the app shows how to trust it. |
 | `failed` | Anything else. | Show `error`, and a watch's `data` with it. |
 
 With `unavailable` and `failed` a watch has the last good value as `data`, if it ever had one: there
@@ -275,8 +280,7 @@ was no answer, so nothing says that it is wrong. With every other code it has no
 may not see any more is gone from the page, also while the app is offline. With `too-large` only
 the watches whose own selection is too large lose it. A failed `read` never has `data`.
 
-`code` can be missing: an older app sends none, and neither does a read you cancelled.
-Only reads and watches have one. For an action use `reason`.
+Every failure has a `code`.
 
 ## Behind another tab
 

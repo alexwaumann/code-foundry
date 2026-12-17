@@ -1,16 +1,16 @@
 import { PageService } from "@/gen/codefoundry/v1/page_pb";
 import { PluginService } from "@/gen/codefoundry/v1/plugin_pb";
-import type { BackendResult } from "@/pagelib/view";
+import type { PageResult } from "@/pagelib/result";
 import type { ArtifactDocument } from "./page";
-import { bridgeErrorOf } from "./bridge";
 import { daemon } from "./endpoint";
+import { pageFailure } from "./pageFailure";
 import { ANSWER_GRACE_MS, type ProxyFetchAnswer, type ProxyFetchCall } from "./proxyFetch";
 
 /** The mounted document asking, as the shell knows it: a self-contained page or a plugin's. */
 export type DocumentCaller = ArtifactDocument | { instance: string; binding: string };
 
 /** The page SDK's fetch. The daemon makes the request, with cf.fetch's limits and refusals. */
-export async function documentFetch(caller: DocumentCaller, { body, ...call }: ProxyFetchCall, signal: AbortSignal): Promise<BackendResult<ProxyFetchAnswer>> {
+export async function documentFetch(caller: DocumentCaller, { body, ...call }: ProxyFetchCall, signal: AbortSignal): Promise<PageResult<ProxyFetchAnswer>> {
   const request = { ...call, body: new TextEncoder().encode(body) };
   const options = { signal, timeoutMs: call.timeoutMs + ANSWER_GRACE_MS };
   try {
@@ -19,7 +19,6 @@ export async function documentFetch(caller: DocumentCaller, { body, ...call }: P
       : await (await daemon.client(PageService)).proxyFetch({ ...caller, ...request }, options);
     return { ok: true, data: { status: res.status, statusText: res.statusText, headers: { ...res.headers }, body: new TextDecoder().decode(res.body), url: res.url } };
   } catch (err) {
-    const { code, message } = bridgeErrorOf(err);
-    return { ok: false, reason: code === "timeout" ? "timeout" : "failed", error: message };
+    return pageFailure(err);
   }
 }

@@ -41,7 +41,7 @@ const healthy = (title: string) => `<!doctype html><html><body><h1 id="hello">${
  * function, and the page's own handler draws a red box (jsx.js's, there). Each load stamps
  * the box, so a reload shows even when the contents are the same.
  */
-const broken = `<!doctype html><html><head><script src="/cf/bridge.js"></script></head><body>
+const broken = `<!doctype html><html><head><script src="/cf/v1/bridge.js"></script></head><body>
 <div id="hello" style="color:red"></div>
 <script>
 addEventListener("error", (e) => { const box = document.getElementById("hello"); box.textContent = "Error: " + e.message; box.dataset.load = String(Math.random()); });

@@ -7,7 +7,24 @@ import (
 	"testing"
 )
 
-func TestHandler(t *testing.T) {
+func TestLoads(t *testing.T) {
+	for document, want := range map[string][2]bool{
+		`<script src="/cf/v1/bridge.js"></script>`:                              {true, false},
+		`<script src="/cf/bridge.js"></script>`:                                 {true, true},
+		`<script src="/cf/v1/bridge.js"></script><p>was /cf/bridge.js`:          {true, false},
+		`<link rel="stylesheet" href="/cf/theme.css"><script src="/cf/jsx.js">`: {false, false},
+	} {
+		if loaded, old := Loads(document); loaded != want[0] || old != want[1] {
+			t.Errorf("Loads(%s) = %v, %v", document, loaded, old)
+		}
+	}
+}
+
+func TestRoutes(t *testing.T) {
+	handler := Routes()[Path]
+	first := httptest.NewRecorder()
+	handler.ServeHTTP(first, httptest.NewRequest(http.MethodGet, Path, nil))
+	etag := first.Header().Get("ETag")
 	tests := []struct {
 		name, method, path, ifNoneMatch string
 		want                            int
@@ -18,7 +35,7 @@ func TestHandler(t *testing.T) {
 		{"revalidated", http.MethodGet, Path, etag, http.StatusNotModified, false},
 		{"stale etag", http.MethodGet, Path, `"old"`, http.StatusOK, true},
 		{"post", http.MethodPost, Path, "", http.StatusMethodNotAllowed, false},
-		{"another path", http.MethodGet, "/cf/bridge.mjs", "", http.StatusNotFound, false},
+		{"another path", http.MethodGet, "/cf/v1/bridge.mjs", "", http.StatusNotFound, false},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -27,7 +44,7 @@ func TestHandler(t *testing.T) {
 				req.Header.Set("If-None-Match", tc.ifNoneMatch)
 			}
 			rec := httptest.NewRecorder()
-			Handler().ServeHTTP(rec, req)
+			handler.ServeHTTP(rec, req)
 			if rec.Code != tc.want {
 				t.Fatalf("status %d, want %d", rec.Code, tc.want)
 			}
@@ -54,5 +71,16 @@ func TestHandler(t *testing.T) {
 				t.Errorf("body is the script: %v, want %v", got, tc.body)
 			}
 		})
+	}
+}
+
+// The address from before gives the same script, which then says that the page is of an earlier
+// contract.
+func TestOldAddress(t *testing.T) {
+	got := httptest.NewRecorder()
+	Routes()[OldPath].ServeHTTP(got, httptest.NewRequest(http.MethodGet, OldPath, nil))
+	first, rest, _ := bytes.Cut(got.Body.Bytes(), []byte("\n"))
+	if got.Code != http.StatusOK || string(first) != "window.__cfOutdated = true;" || !bytes.Equal(rest, Script()) {
+		t.Fatalf("status %d, first line %q", got.Code, first)
 	}
 }

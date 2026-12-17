@@ -49,7 +49,7 @@ export function Review({ target, head, onProblem }: { target: PullRequestTarget;
     if (signal.aborted) return;
     if (!answer.ok) {
       if (answer.discarded) setDraft(null);
-      else if (answer.reason !== "cancelled") onProblem(answer.error);
+      else if (answer.code !== "cancelled") onProblem(answer.error);
       return;
     }
     // Kept until GitHub has it.

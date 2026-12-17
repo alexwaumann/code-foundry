@@ -3,14 +3,14 @@ import { CF, mockPost, mockUrl, resetMock, threadsOpenAsTabs } from "./fixtures"
 import { openShellApp, paneNode, seedLayout, tabOfKind, threadTab } from "./shell";
 
 /**
- * cf.read and cf.watch of a page in a real frame, through the real /cf/bridge.js: a page of two
+ * cf.read and cf.watch of a page in a real frame, through the real /cf/v1/bridge.js: a page of two
  * files that follows a pull request and a file. What each call answers, and which watches are one,
  * are src/lib/cfBridgeScript.test.ts's and src/stores/bridgeHostResources.test.ts's.
  */
 
 const PAGE = "/Users/dev/notes/live/index.html";
 const NOTE = "/Users/dev/notes/live/note.txt";
-const MAIN = `<!doctype html><script src="/cf/bridge.js"></script>
+const MAIN = `<!doctype html><script src="/cf/v1/bridge.js"></script>
 <p id="checks"></p><p id="again"></p><p id="heard">0</p><p id="size"></p><p id="read"></p><script src="live.js"></script>`;
 const SCRIPT = `
   const $ = (id) => document.getElementById(id);
@@ -44,7 +44,7 @@ async function openPage(page: Page) {
 
 test("a trusted page of several files follows the fields it selects while it is on screen, and an untrusted one gets nothing", async ({ page }) => {
   const inner = await openPage(page);
-  for (const id of ["checks", "size", "read"]) await expect(inner.locator(`#${id}`)).toHaveText("unavailable: this page is not trusted to use Code Foundry");
+  for (const id of ["checks", "size", "read"]) await expect(inner.locator(`#${id}`)).toHaveText("untrusted: this page is not trusted to use Code Foundry");
   expect(await watches()).toBe(0);
 
   await page.getByTestId("page-trust").click();

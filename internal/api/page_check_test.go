@@ -2,7 +2,9 @@ package api
 
 import (
 	"context"
+	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -80,5 +82,33 @@ func TestCheckPage(t *testing.T) {
 				t.Errorf("response %v", res.Msg)
 			}
 		})
+	}
+}
+
+// The calls behind a click do not run in a check's render, so what a page has of an earlier
+// contract is read from its file and reported beside what the render saw.
+func TestCheckPageOfAnEarlierContract(t *testing.T) {
+	e := newPageEnv(t)
+	path := filepath.Join(e.root, "made.html")
+	if err := os.WriteFile(path, []byte(`<script src="/cf/bridge.js"></script><script>b.onclick = () => cf.on("gh", draw)</script>`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	b := shot.New(shot.WithTimeout(time.Second))
+	reqs, _, disconnect := b.Connect()
+	defer disconnect()
+	go func() {
+		r := <-reqs
+		_ = b.Publish(&v1.PublishShotRequest{Id: r.GetId(), PageReport: &v1.PageCheckReport{Loaded: true, Problems: []*v1.PageCheckProblem{{Kind: "script", Message: "boom", Count: 1}}}})
+	}()
+	res, err := NewPage(e.store, e.root, nil).WithChecks(b).CheckPage(context.Background(), connect.NewRequest(&v1.CheckPageRequest{Path: path}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, p := range res.Msg.GetReport().GetProblems() {
+		got = append(got, strings.TrimSpace(p.GetKind()+" "+p.GetCode()+" "+p.GetCall()))
+	}
+	if want := []string{"script", "bridge outdated /cf/bridge.js", "bridge outdated cf.on"}; !slices.Equal(got, want) {
+		t.Errorf("problems = %q, want %q", got, want)
 	}
 }

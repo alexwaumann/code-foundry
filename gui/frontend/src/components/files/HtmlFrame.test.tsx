@@ -52,7 +52,7 @@ afterEach(cleanup);
 
 /** A trusted page acting for a thread, or (null) an untrusted one. */
 const bridgeOf = (thread: string | null): PageBridge =>
-  thread === null ? { kind: "refused", error: { code: "unavailable", message: "not trusted" } } : { kind: "trusted", path: "/p/page.html", thread };
+  thread === null ? { kind: "refused", error: { ok: false, code: "untrusted", error: "not trusted" } } : { kind: "trusted", path: "/p/page.html", thread };
 
 function mount(thread: string | null, onResize?: (h: number) => void) {
   const view = render(<HtmlFrame url={URL_} name="page.html" bridge={bridgeOf(thread)} onResize={onResize} testId="frame" />);

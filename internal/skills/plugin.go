@@ -15,7 +15,6 @@ import (
 	"google.golang.org/protobuf/reflect/protoreflect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
-	"github.com/alexwaumann/code-foundry/internal/bridge"
 	"github.com/alexwaumann/code-foundry/internal/guide"
 	"github.com/alexwaumann/code-foundry/plugins"
 	"github.com/alexwaumann/code-foundry/pluginsdk"
@@ -51,9 +50,18 @@ func placeholders(src Sources) map[string]string {
 		"eventVariants":  eventVariants(),
 		"iconNames":      strings.Join(iconNames, " "),
 		"bridgeAPI":      bridgeAPI(),
-		"bridgeErrors":   codeList(bridge.ErrorCodes),
+		"bridgeErrors":   codeList(errorCodes()),
 		"removals":       removalsTable(pluginsdk.Removals),
 	}
+}
+
+// errorCodes are the codes a page's call fails with.
+func errorCodes() []string {
+	codes := make([]string, len(pageapi.ErrorCodes))
+	for i, code := range pageapi.ErrorCodes {
+		codes[i] = string(code)
+	}
+	return codes
 }
 
 // pageOperations are the operations a frontend-only page has (pageapi.Operations), with

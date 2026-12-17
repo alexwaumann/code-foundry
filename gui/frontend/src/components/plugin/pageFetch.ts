@@ -1,4 +1,6 @@
 import { documentFetch, type DocumentCaller } from "@/api/documentFetch";
+import { cancelled, failed } from "@/api/pageFailure";
+import type { PageFailure } from "@/pagelib/result";
 import type { ProxyFetchCall } from "@/api/proxyFetch";
 import { BRIDGE_LIMITS } from "@/lib/bridge";
 import type { PageHandle } from "@/components/files/NativePage";
@@ -25,7 +27,7 @@ export class PageFetches {
   private readonly running = new Map<number, AbortController>();
 
   /** Answers true for a message it takes. `refused` says why the document may not fetch now. */
-  receive(msg: Record<string, unknown>, port: Pick<PageHandle, "post">, caller: DocumentCaller, refused: string | false): boolean {
+  receive(msg: Record<string, unknown>, port: Pick<PageHandle, "post">, caller: DocumentCaller, refused: PageFailure | false): boolean {
     const { type, id } = msg;
     if (type !== "cf:view:fetch" && type !== "cf:view:cancelFetch") return false;
     if (typeof id !== "number" || !Number.isSafeInteger(id) || id <= 0) return true;
@@ -36,10 +38,10 @@ export class PageFetches {
     }
     if (this.running.has(id)) return true;
     const call = fetchCallOf(msg.args);
-    const error = refused || (!call && "Invalid request") || (this.running.size >= maxRunning && "Too many requests at once");
+    const error = refused || (!call && failed("invalid", "this request cannot be sent")) || (this.running.size >= maxRunning && failed("too-many", "this page already has 8 requests running, the most it may have"));
     const respond = (result: object) => { port.post({ type: "cf:view:response", id, result }, "*"); };
     if (error || !call) {
-      respond({ ok: false, reason: "failed", error });
+      respond(error || cancelled);
       return true;
     }
     const controller = new AbortController();
@@ -56,7 +58,7 @@ export class PageFetches {
   stop(port?: Pick<PageHandle, "post"> | null) {
     for (const [id, controller] of this.running) {
       controller.abort();
-      port?.post({ type: "cf:view:response", id, result: { ok: false, reason: "cancelled", error: "Request cancelled" } }, "*");
+      port?.post({ type: "cf:view:response", id, result: cancelled }, "*");
     }
     this.running.clear();
   }

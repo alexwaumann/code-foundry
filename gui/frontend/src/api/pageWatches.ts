@@ -2,7 +2,8 @@ import { PageService } from "@/gen/codefoundry/v1/page_pb";
 import { PluginService, type PageWatchValue as WireValue } from "@/gen/codefoundry/v1/plugin_pb";
 import { daemon } from "./endpoint";
 import type { ArtifactDocument } from "./page";
-import { streamedFailure, type PageFailure } from "./pageFailure";
+import type { PageResult } from "@/pagelib/result";
+import { streamedFailure } from "./pageFailure";
 import { HEARTBEAT, type Heartbeat } from "./stream";
 
 export interface PageWatch {
@@ -16,7 +17,7 @@ export interface PageWatch {
 export interface PageWatchValue {
   id: number;
   /** With a failure the data is the last that was read, if that still stands. */
-  result: { ok: true; data: unknown } | ({ ok: false; data?: unknown } & PageFailure);
+  result: PageResult<unknown>;
   /** The watch did not start, and has no other value. */
   refused: boolean;
   /** There is no value to have, so the page drops the one it still has. A failure with neither this nor data leaves it that one. */

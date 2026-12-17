@@ -9,9 +9,11 @@ import { usePagePortAvailable } from "./pagePort";
 import type { usePreviewNavigation } from "./usePreviewNavigation";
 import { FileEmptyState } from "./states";
 
-type PreviewProps = Omit<ComponentProps<typeof HtmlFrame>, "onNativeFailure" | "previewID" | "onFollow">;
+type FrameProps = Omit<ComponentProps<typeof HtmlFrame>, "onNativeFailure" | "previewID" | "onFollow" | "updateDismissed">;
 
-type DedicatedProps = PreviewProps & {
+type PreviewProps = FrameProps & Pick<ComponentProps<typeof HtmlFrame>, "updateDismissed">;
+
+type DedicatedProps = FrameProps & {
   navigation: ReturnType<typeof usePreviewNavigation>;
   access?: PageAccessView | null | undefined;
   cacheTabId?: string | undefined;
@@ -27,7 +29,8 @@ export function DedicatedHtml(props: DedicatedProps) {
 
 /** Full pages in the Mac app must never execute in the shell. Only the
  * standalone development browser lacks a native window by design. */
-function PageDocument({ access, cacheTabId, navigation, ...props }: DedicatedProps) {
+function PageDocument({ access, cacheTabId, navigation, ...given }: DedicatedProps) {
+  const props = { ...given, updateDismissed: access?.updateDismissed };
   const available = usePagePortAvailable();
   const [failed, setFailed] = useState(false);
   if (!available && !inWails() && !access?.artifactSdk) return <HtmlFrame {...props} />;

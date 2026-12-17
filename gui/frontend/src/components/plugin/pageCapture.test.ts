@@ -1,6 +1,6 @@
 import { expect, it, vi } from "vitest";
 import { testPageChannel } from "./testPageChannel";
-import client from "./pageClient.js?raw";
+import { pageClient as client } from "./pageCalls";
 
 it("waits for the first value of a watch, a read and fonts before measuring a custom page", async () => {
   // Give the shipped script a separate document and deterministic frames.

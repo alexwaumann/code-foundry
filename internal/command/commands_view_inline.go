@@ -13,6 +13,7 @@ import (
 	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/internal/bridge"
 	"github.com/alexwaumann/code-foundry/internal/pagelib"
+	pagestore "github.com/alexwaumann/code-foundry/internal/store/page"
 	"github.com/alexwaumann/code-foundry/internal/theme"
 )
 
@@ -53,20 +54,26 @@ const (
 		"--cf-text-muted, --cf-accent, --cf-border, …), not fixed colors or prefers-color-scheme"
 	// WarnNoResize points at the bridge, not a hand-posted cf:resize: models that read the
 	// old wording wrote the pre-bridge workaround (docs/notes/page-library-fixes-b.md).
-	WarnNoResize = "page does not load /cf/bridge.js; for app integration add " +
-		`<script src="/cf/bridge.js"></script>` + "; the code-foundry-pages skill says how pages are made"
+	WarnNoResize = "page does not load " + bridge.Path + "; for app integration add " + loadBridge + "; the code-foundry-pages skill says how pages are made"
 	// WarnNoBridge: the page calls window.cf without the script that defines it
 	// (docs/notes/bridge-3-skill.md). It replaces WarnNoResize: the script sizes the card.
-	WarnNoBridge = "page uses cf.* but does not load /cf/bridge.js, so window.cf is undefined; add " +
-		`<script src="/cf/bridge.js"></script> before your own scripts`
+	WarnNoBridge = "page uses cf.* but does not load " + bridge.Path + ", so window.cf is undefined; add " + loadBridge + " before your own scripts"
+	// WarnEarlierBridge and WarnEarlierArtifact: the page names another contract than today's, so
+	// its calls may give something else than it expects. The app says so to the user as well.
+	WarnEarlierBridge   = "page loads " + bridge.OldPath + ": " + earlierBridge
+	WarnEarlierArtifact = "page starts with <!-- cf:artifact -->: " + earlierArtifact
+	earlierBridge       = earlier + ", then load " + bridge.Path
+	earlierArtifact     = earlier + ", then start it with <!-- cf:artifact v1 -->"
+	earlier             = "it counts as written for an earlier Code Foundry, so the app asks the user to have it updated, and runs none of its actions until then. " + updateCalls
+	updateCalls         = "Check every call first: cf.run, cf.read, cf.watch, cf.invoke and cf.fetch give {ok: true, data, message} or {ok: false, code, error} and " +
+		"never reject, and a fetch's HTTP status is data.status (the code-foundry-pages skill's reference/earlier-pages.md has the old and the new of each)"
+	loadBridge = `<script src="` + bridge.Path + `"></script>`
 	// The bridge's misuses a test round found (docs/notes/bridge-fix-c-daemon.md).
 	WarnPolling = "page polls the app with cf.run on a timer (setInterval or setTimeout): use cf.watch(name, args, fn) for live data; a timer that only redraws " +
 		"(a clock, relative times) or refreshes a cf.fetch is fine"
-	// WarnRemovedOn: the call gives no data and the page says so where its errors are. The check
-	// of the running page (page.check) names what to use for the source.
-	WarnRemovedOn = "page calls cf.on or cfView.on, which were removed and give no data: use cf.watch(name, args, fn) " +
-		"(cfView.watch in a page of a plugin's own); the code-foundry-pages skill's reference/cf-on.md has the resource for each source"
-	WarnConfirm = "page calls confirm(): the app asks the user in its own dialog before a verb that needs it " +
+	// WarnRemovedCalls takes the calls the page still makes, with what to write instead.
+	WarnRemovedCalls = "page uses what Code Foundry no longer has: %s"
+	WarnConfirm      = "page calls confirm(): the app asks the user in its own dialog before a verb that needs it " +
 		"(merging a PR, archiving a busy thread); remove it"
 	WarnReservedArg = "page passes yes or force to cf.run: leave them out; the app's dialog asks the user when a " +
 		"verb needs it (yes is refused)"
@@ -84,12 +91,10 @@ const (
 
 var (
 	// bridgeCall is how a page uses the bridge's window.cf.
-	bridgeCall = regexp.MustCompile(`\bcf\.(run|read|watch|on|ready|storage|thread)\b`)
-	// scriptCall is what window.cf has only from /cf/bridge.js: read and watch are in a
-	// self-contained page without it.
+	bridgeCall = regexp.MustCompile(`\bcf\.(run|read|watch|invoke|fetch|on|ready|storage|thread)\b`)
+	// scriptCall is what window.cf has only from the bridge's script: read, watch, invoke and fetch
+	// are in a self-contained page without it.
 	scriptCall = regexp.MustCompile(`\bcf\.(run|on|ready|storage|thread)\b`)
-	// removedOn is a call of the feeds that cf.watch replaced.
-	removedOn = regexp.MustCompile(`\b(?:cf|cfView)\.on\s*\(`)
 	// confirmCall is window.confirm, called bare or through window.
 	confirmCall = regexp.MustCompile(`(?:^|[^\w.$]|window\.)confirm\s*\(`)
 	// reservedArg is yes or force as a key of a cf.run args object.
@@ -102,8 +107,6 @@ var (
 	// uiImport is an import of @cf/ui (or its file); cdnLib a CDN's React, Babel or Tailwind.
 	uiImport = regexp.MustCompile(`["'](@cf/ui|/cf/ui\.js)["']`)
 	cdnLib   = regexp.MustCompile(`(?i)src\s*=\s*["']https?://[^"']*(react|babel|tailwind)`)
-	// selfContained starts a page that runs outside the preview, where /cf/ does not exist.
-	selfContained = regexp.MustCompile(`^\x{FEFF}?[ \t\r\n]*<!-- cf:artifact -->`)
 )
 
 // pageReadMax is how much of a page pageWarnings reads.
@@ -113,13 +116,22 @@ const pageReadMax = 256 << 10
 // its brackets do not close.
 const timerReach = 400
 
-// page is what pageWarnings knows of a page: its text, whether it loads /cf/bridge.js,
-// and whether it is an app page, one that uses Code Foundry (cf.*), its components or its
+// page is what pageWarnings knows of a page: its text, whether it loads the bridge's script,
+// whether it is self-contained, which loads nothing from /cf/, whether it does either as a page of
+// an earlier contract, and whether it is an app page, one that uses Code Foundry (cf.*), its components or its
 // theme's variables, rather than a mockup of another product with its own styles.
 type page struct {
-	text      string
-	hasBridge bool
-	app       bool
+	text               string
+	hasBridge, earlier bool
+	self, earlierSelf  bool
+	app                bool
+}
+
+func pageOf(text string) page {
+	p := page{text: text, app: appPage(text)}
+	p.hasBridge, p.earlier = bridge.Loads(text)
+	p.self, p.earlierSelf = pagestore.SelfContained(text)
+	return p
 }
 
 // pageCheck is one thing a page may miss or get wrong: warn, when it says so.
@@ -150,17 +162,18 @@ var pageChecks = []pageCheck{
 		return !p.hasBridge && !strings.Contains(p.text, "cf:resize") && !bridgeCall.MatchString(p.text)
 	}},
 	{WarnNoBridge, func(p page) bool {
-		return !p.hasBridge && bridgeCall.MatchString(p.text) && (scriptCall.MatchString(p.text) || !selfContained.MatchString(p.text))
+		return !p.hasBridge && bridgeCall.MatchString(p.text) && (scriptCall.MatchString(p.text) || !p.self)
 	}},
+	{WarnEarlierBridge, func(p page) bool { return p.earlier }},
+	{WarnEarlierArtifact, func(p page) bool { return p.earlierSelf }},
 	{WarnNoJSXLoader, func(p page) bool {
 		// A page with an import map of its own may import the libraries from plain modules.
 		return !strings.Contains(p.text, pagelib.JSXPath) &&
 			(jsxScript.MatchString(p.text) || libImport.MatchString(p.text) && !strings.Contains(p.text, `type="importmap"`))
 	}},
 	{WarnNoUICSS, func(p page) bool { return uiImport.MatchString(p.text) && !strings.Contains(p.text, pagelib.UICSSPath) }},
-	{WarnCDN, func(p page) bool { return cdnLib.MatchString(p.text) && !selfContained.MatchString(p.text) }},
+	{WarnCDN, func(p page) bool { return cdnLib.MatchString(p.text) && !p.self }},
 	{WarnPolling, func(p page) bool { return pollsCfRun(p.text) }},
-	{WarnRemovedOn, func(p page) bool { return removedOn.MatchString(p.text) }},
 	{WarnConfirm, func(p page) bool { return confirmCall.MatchString(p.text) }},
 	{WarnReservedArg, func(p page) bool { return reservedArg.MatchString(p.text) }},
 }
@@ -304,8 +317,7 @@ func (d ViewDeps) pageWarnings(ctx context.Context, base, path string) []string 
 	if err != nil || res.Msg.GetNotFound() || res.Msg.GetIsDir() {
 		return nil
 	}
-	text := string(res.Msg.GetContents())
-	p := page{text: text, hasBridge: strings.Contains(text, bridge.Path), app: appPage(text)}
+	p := pageOf(string(res.Msg.GetContents()))
 	var out []string
 	for _, c := range pageChecks {
 		if c.warn(p) {

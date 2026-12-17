@@ -1,3 +1,4 @@
+import { cancelled, declined, failed } from "@/api/pageFailure";
 import { createStore } from "zustand/vanilla";
 import { registerOwnDialog, useConfirmStore } from "@/stores/confirm";
 import { useLayoutEffect, useState } from "react";
@@ -13,6 +14,8 @@ export interface WindowRequest {
   caller: string;
   save: (value: DialogValue) => void;
   finish: (value?: DialogValue, discard?: boolean) => void;
+  /** The page or its tab went, so nobody is left to answer. */
+  cancel: () => void;
 }
 
 function record(input: unknown): input is Record<string, unknown> {
@@ -68,12 +71,12 @@ const occupied = createStore<boolean>(() => false);
 registerOwnDialog(occupied, open => open);
 export function useWindowDialog(tabId: string, identity: string, caller: string, version: number) {
   const [request, show] = useState<WindowRequest | null>(null);
-  useLayoutEffect(() => () => request?.finish(), [request, version, identity]);
+  useLayoutEffect(() => () => request?.cancel(), [request, version, identity]);
   function open(name: string, args: unknown, signal: AbortSignal) {
     return new Promise<DialogResult>(resolve => {
       const parsed = parseDialog(name, args);
       if (!parsed || occupied.getState() || useConfirmStore.getState().pending || signal.aborted || document.querySelector('[role="dialog"], [role="alertdialog"]')) {
-        resolve({ ok: false, reason: "failed", error: "Invalid or unavailable window dialog" });
+        resolve(signal.aborted ? cancelled : !parsed ? failed("invalid", "this dialog is not one that the app can draw") : failed("unavailable", "another dialog is open"));
         return;
       }
       occupied.setState(true);
@@ -86,7 +89,8 @@ export function useWindowDialog(tabId: string, identity: string, caller: string,
       if (!spec.choices?.some(c => !c.disabled && c.id === value.choice)) value.choice = initial.choice;
       if (!spec.checkbox || spec.checkbox.disabled) value.checked = false;
       let finished = false;
-      const cancel = () => { finish(); };
+      let ended = declined;
+      const cancel = () => { ended = cancelled; finish(); };
       function finish(answer?: DialogValue, discard = false) {
         if (finished) return;
         finished = true;
@@ -95,12 +99,12 @@ export function useWindowDialog(tabId: string, identity: string, caller: string,
         show(null);
         if (context && (answer || discard)) drafts.delete(name);
         resolve(answer ? { ok: true, data: answer } : {
-          ok: false, reason: "cancelled", error: "Dialog cancelled", draftSaved: !!context && drafts.has(name), discarded: discard,
+          ...ended, draftSaved: !!context && drafts.has(name), discarded: discard,
         });
       }
       signal.addEventListener("abort", cancel, { once: true });
       show({
-        caller, spec, initial: value, finish,
+        caller, spec, initial: value, finish, cancel,
         ...(previous && previous !== context && { previous }),
         save(next) {
           if (!context || finished) return;

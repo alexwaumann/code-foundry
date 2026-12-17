@@ -114,7 +114,7 @@ func compareError(ctx context.Context, err error, doing string) error {
 	case errors.Is(err, project.ErrFailedPrecondition): // git or the folder went since findCheckout
 		return refusal(pageapi.NotFound, project.ErrFailedPrecondition)
 	case errors.Is(err, context.DeadlineExceeded):
-		return pageapi.Errorf(pageapi.Unavailable, "Git did not finish %s within 15 seconds", doing)
+		return pageapi.Errorf(pageapi.Timeout, "Git did not finish %s within 15 seconds", doing)
 	case errors.Is(err, context.Canceled):
 		return err
 	case errors.Is(err, project.ErrStatusUnread):

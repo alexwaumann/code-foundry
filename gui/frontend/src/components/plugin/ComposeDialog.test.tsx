@@ -58,5 +58,5 @@ it("withdraws the dialog and discards unapproved text on detach", async () => {
   fireEvent.change(screen.getByRole("textbox"), { target: { value: "Private phrase" } });
   await act(async () => { controller.abort(); await Promise.resolve(); });
   expect(screen.queryByRole("dialog")).toBeNull();
-  expect(answer).toHaveBeenCalledExactlyOnceWith({ ok: false, error: "Dictation cancelled", reason: "cancelled" });
+  expect(answer).toHaveBeenCalledExactlyOnceWith({ ok: false, code: "cancelled", error: "this call was cancelled" });
 });

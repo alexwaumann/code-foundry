@@ -55,6 +55,11 @@ export function applyPageEvent(ev: PageEventView): void {
   }));
 }
 
+/** The user says that a page written for an earlier version works as it is (lib/outdatedPage.ts). */
+export async function keepPageAsItIs(path: string): Promise<void> {
+  if (await runCommandForResult("page.update.dismiss", { path }, { inView: true })) pageAnswered(path);
+}
+
 /** Submit only against the decision the user saw. A rejection triggers a
  * fresh grant, never a replay against the newer decision. */
 export async function changePageTrust(access: PageAccessView, action: "trust" | "untrust"): Promise<boolean> {

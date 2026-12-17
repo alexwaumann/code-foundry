@@ -119,18 +119,6 @@ func TestSelectionRefused(t *testing.T) {
 			}
 		}
 	}
-	// One that an earlier version had is told where it is now, if what was asked for is there.
-	for path, want := range map[string]string{
-		"detail.pullRequest.title":   `pr.detail has no field "detail.pullRequest.title" any more: select "detail.summary.title"`,
-		"detail.pullRequest.headSha": `pr.detail has no field "detail.pullRequest.headSha" any more: select "detail.commit.headSha"`,
-		"detail.checks.name":         `pr.detail has no field "detail.checks.name" any more: select "detail.commit.checkRuns.name"`,
-		"detail.pullRequest":         `pr.detail has no field "detail.pullRequest" any more: select "detail.summary" and "detail.commit"`,
-		"detail.pullRequest.nope":    `pr.detail has no field "detail.pullRequest.nope" to select`,
-	} {
-		if _, err := selectionOf(pageapi.PRDetail.Operation, []string{"detail.body", path}); ReadErrorCode(err) != pageapi.Invalid || PageErrorText(err) != want {
-			t.Errorf("%v, want %s", err, want)
-		}
-	}
 	deep := strings.Repeat("rows.", maxSelectedPath/5) + "id"
 	if _, err := selectionOf(pick, slices.Repeat([]string{"id"}, maxSelected)); err != nil {
 		t.Error(err)

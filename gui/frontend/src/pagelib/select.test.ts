@@ -1,7 +1,7 @@
 import { describe, expect, expectTypeOf, it } from "vitest";
 import type { GetDashboardResponse, PullRequest, PullRequestDetail } from "./operations";
 import type { FieldPath, Selected } from "./select";
-import type { HostResult, PageReads, PageResources, ReadOptions, ResourceResult, useResource, ViewClient } from "./view";
+import type { PageReads, PageResources, PageResult, ReadOptions, useResource, ViewClient } from "./view";
 
 describe("the types of select", () => {
   type Dashboard = FieldPath<GetDashboardResponse>;
@@ -48,12 +48,12 @@ describe("the types of select", () => {
 
   it("checks the list of a read against its operation and narrows the data", () => {
     compiled((view, _, signal) => {
-      type Title = HostResult<{ detail?: { summary: { title: string } } }>;
+      type Title = PageResult<{ detail?: { summary: { title: string } } }>;
       const target = { repo: "a/b", number: 1 };
       expectTypeOf(view.read("pr.detail", target, { select: ["detail.summary.title"] })).resolves.toEqualTypeOf<Title>();
       expectTypeOf(view.read("pr.detail", target, { signal, select: ["detail.summary.title"] })).resolves.toEqualTypeOf<Title>();
-      for (const whole of [view.read("pr.detail", target), view.read("pr.detail", target, signal), view.read("pr.detail", target, { signal })]) {
-        expectTypeOf(whole).resolves.toEqualTypeOf<HostResult<PageReads["pr.detail"][1]>>();
+      for (const whole of [view.read("pr.detail", target), view.read("pr.detail", target, { signal })]) {
+        expectTypeOf(whole).resolves.toEqualTypeOf<PageResult<PageReads["pr.detail"][1]>>();
       }
       // @ts-expect-error: the result has no such field
       void view.read("pr.detail", target, { select: ["detail.pullRequest.titel"] });
@@ -65,8 +65,8 @@ describe("the types of select", () => {
   it("checks the list of a watch, and of useResource", () => {
     compiled((view, use) => {
       type Rows = { authored: { number: number }[] };
-      view.watch("pr.dashboard", {}, (result) => { expectTypeOf(result).toEqualTypeOf<ResourceResult<Rows>>(); }, { select: ["authored.number"] });
-      view.watch("pr.dashboard", {}, (result) => { expectTypeOf(result).toEqualTypeOf<ResourceResult<GetDashboardResponse>>(); });
+      view.watch("pr.dashboard", {}, (result) => { expectTypeOf(result).toEqualTypeOf<PageResult<Rows>>(); }, { select: ["authored.number"] });
+      view.watch("pr.dashboard", {}, (result) => { expectTypeOf(result).toEqualTypeOf<PageResult<GetDashboardResponse>>(); });
       expectTypeOf(use("pr.dashboard", {}, ["authored.number"]).data).toEqualTypeOf<Rows | undefined>();
       expectTypeOf(use("pr.dashboard", {}).data).toEqualTypeOf<GetDashboardResponse | undefined>();
       const fields = ["authored.number", "viewer.login"] as const;
@@ -82,12 +82,12 @@ describe("the types of select", () => {
     compiled((view) => {
       async function must<K extends keyof PageReads>(name: K, ...args: PageReads[K][0]): Promise<PageReads[K][1]> {
         const got = await view.read(name, ...args);
-        if (!got.ok || got.asked) throw new Error("no data");
+        if (!got.ok) throw new Error("no data");
         return got.data;
       }
       async function some<P extends FieldPath<GetDashboardResponse>>(options: ReadOptions<P>) {
         const got = await view.read("pr.dashboard", {}, options);
-        return got.ok && !got.asked ? got.data : undefined;
+        return got.ok ? got.data : undefined;
       }
       return [must, some];
     });

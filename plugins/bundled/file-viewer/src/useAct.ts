@@ -1,11 +1,11 @@
 import { useCallback, useState } from "react";
-import { view, type HostResult } from "@cf/view";
+import { view, type PageResult } from "@cf/view";
 
 /** Runs an action of Code Foundry's and keeps what went wrong with the last one. Call it from a
  * click or a key press. `act(view.invoke("file.reveal", { path }))` */
 export function useAct() {
   const [problem, setProblem] = useState("");
-  const act = useCallback(<T,>(asked: Promise<HostResult<T>>) => {
+  const act = useCallback(<T,>(asked: Promise<PageResult<T>>) => {
     setProblem("");
     return asked.then((result) => { if (!result.ok) setProblem(result.error); return result; });
   }, []);

@@ -74,7 +74,7 @@ func TestArtifactActions(t *testing.T) {
 	e := newPageEnv(t)
 	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
 	defer cancel()
-	const html = "<!-- cf:artifact -->activity"
+	const html = "<!-- cf:artifact v1 -->activity"
 	p := e.artifact(t, "activity.html", html)
 	path := p.Path
 	retrust := func() {
@@ -162,7 +162,7 @@ func TestArtifactActions(t *testing.T) {
 		}
 		r := s.Msg().GetResult()
 		q := r.GetConfirmation()
-		if !r.GetAsked() || q.GetId() == "" || q.Caller != `HTML artifact "activity.html"` || q.Message != message {
+		if !r.GetAsked() || q.GetId() == "" || q.Caller != `Page "activity.html"` || q.Message != message {
 			t.Fatalf("wrong question %v", r)
 		}
 		return q

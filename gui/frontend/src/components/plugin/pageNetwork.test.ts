@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { PageFetchInit, ViewClient } from "@/pagelib/view";
 import { documentSource } from "./documentSource";
-import client from "./pageClient.js?raw";
+import { pageClient as client } from "./pageCalls";
 import { testPageChannel } from "./testPageChannel";
 
 // The shipped SDK over a document whose load, fonts and frames the test controls.
@@ -61,24 +61,10 @@ it("sends a request once the host is ready and gives any HTTP status as an answe
   receive("response", { id: 1, result: answer(404, "nope") });
   const result = await reply;
   if (!result.ok) throw new Error(result.error);
-  expect(result.data).toMatchObject({ status: 404, ok: false });
+  expect(result.data).toMatchObject({ status: 404 });
+  expect(result.data).not.toHaveProperty("ok");
   expect(result.data.text()).toBe("nope");
   expect(() => result.data.json()).toThrow("api.test answered 404 with no JSON: nope");
-});
-
-it.each([
-  ["file:///etc/passwd", {}, "Only http and https"],
-  ["nonsense", {}, ""],
-  ["https://api.test/", { body: "x" }, "A GET request has no body"],
-  ["https://api.test/", { method: "POST", body: new Uint8Array(2) as never }, "A request body must be"],
-  ["https://api.test/", { method: "POST", body: "é".repeat(600_000) }, "The request body exceeds 1 MiB"],
-])("refuses %s before it reaches the host", async (url, init, why) => {
-  const { fetch, post, open } = load();
-  open();
-  post.mockClear();
-  const result = await fetch(url, init);
-  expect(result).toMatchObject({ ok: false, reason: "failed", error: expect.stringContaining(why) as string });
-  expect(post).not.toHaveBeenCalled();
 });
 
 it("runs eight at once, then the rest in order, and cancels a waiting or a running one", async () => {
@@ -89,13 +75,13 @@ it("runs eight at once, then the rest in order, and cancels a waiting or a runni
   expect(sent("fetch").map(m => m.id)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
   controllers[8]?.abort();
   expect(sent("cancelFetch")).toEqual([]);
-  await expect(all[8]).resolves.toMatchObject({ ok: false, reason: "cancelled" });
+  await expect(all[8]).resolves.toMatchObject({ ok: false, code: "cancelled" });
   controllers[0]?.abort();
   expect(sent("cancelFetch")).toEqual([{ type: "cf:view:cancelFetch", id: 1 }]);
-  await expect(all[0]).resolves.toMatchObject({ ok: false, reason: "cancelled" });
+  await expect(all[0]).resolves.toMatchObject({ ok: false, code: "cancelled" });
   expect(sent("fetch").map(m => m.id)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 10]);
-  receive("response", { id: 10, result: { ok: false, reason: "timeout", error: "slow" } });
-  await expect(all[9]).resolves.toEqual({ ok: false, reason: "timeout", error: "slow" });
+  receive("response", { id: 10, result: { ok: false, code: "timeout", error: "slow" } });
+  await expect(all[9]).resolves.toEqual({ ok: false, code: "timeout", error: "slow" });
 });
 
 it("ends a request the host never answers", async () => {
@@ -103,7 +89,7 @@ it("ends a request the host never answers", async () => {
   open();
   const reply = fetch("https://api.test/", { timeout: 1000 });
   await vi.advanceTimersByTimeAsync(6000);
-  await expect(reply).resolves.toEqual({ ok: false, reason: "timeout", error: "api.test did not answer in time" });
+  await expect(reply).resolves.toEqual({ ok: false, code: "timeout", error: "api.test did not answer in 1 s" });
   expect(sent("cancelFetch")).toHaveLength(1);
 });
 
