@@ -25,6 +25,8 @@ type fakeDetail struct {
 	// named: PullRequest and PullRequestFull have the check runs that Checks answers, not only
 	// their counts.
 	named bool
+	// checkStatus is the status of the one check run (checkNodes), IN_PROGRESS when "".
+	checkStatus string
 	// merge is the merge button's state (fakegithub_merge_test.go).
 	merge fakeMerge
 	// state is the draft and auto-merge state (fakegithub_draft_test.go).
@@ -98,7 +100,7 @@ func (g *fakeGitHub) detailOp(op string, vars map[string]any, data map[string]an
 		}
 		node := prJSON(p)
 		if r, ok := rollupOrNil(p.Checks).(map[string]any); ok && g.detail.named {
-			r["contexts"].(map[string]any)["nodes"] = checkNodes(p)
+			r["contexts"].(map[string]any)["nodes"] = g.checkNodes(p)
 			node["checks"] = r
 		}
 		data["repository"] = map[string]any{"pullRequest": node}
@@ -117,7 +119,7 @@ func (g *fakeGitHub) detailOp(op string, vars map[string]any, data map[string]an
 			return
 		}
 		ctxMap := rollupJSONMap(matched.Checks)["contexts"].(map[string]any)
-		ctxMap["nodes"] = checkNodes(matched)
+		ctxMap["nodes"] = g.checkNodes(matched)
 		ctxMap["pageInfo"] = map[string]any{"hasNextPage": false, "endCursor": ""}
 		data["repository"] = map[string]any{
 			"object": map[string]any{
@@ -231,11 +233,11 @@ func (g *fakeGitHub) openPR(repo string, number int, head string) *PullRequest {
 }
 
 // checkNodes is the one check run the fake has of a pull request. Its name says the counts.
-func checkNodes(p *PullRequest) []any {
+func (g *fakeGitHub) checkNodes(p *PullRequest) []any {
 	return []any{map[string]any{
 		"__typename": "CheckRun",
 		"name":       fmt.Sprintf("ci-%d-of-%d", p.Checks.Passed, p.Checks.Total),
-		"status":     "IN_PROGRESS",
+		"status":     cmpString(g.detail.checkStatus, "IN_PROGRESS"),
 		"conclusion": "",
 	}}
 }
@@ -282,10 +284,17 @@ func (g *fakeGitHub) fullJSON(p *PullRequest) map[string]any {
 		ctx := rm["contexts"].(map[string]any)
 		ctx["nodes"] = []any{}
 		if g.detail.named {
-			ctx["nodes"] = checkNodes(p)
+			ctx["nodes"] = g.checkNodes(p)
 		}
 		ctx["pageInfo"] = map[string]any{"hasNextPage": false, "endCursor": "x"}
 		m["checks"] = rm
 	}
 	return m
+}
+
+// setCheckStatus sets the status of the check run that every pull request has (checkNodes).
+func (g *fakeGitHub) setCheckStatus(status string) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	g.detail.checkStatus = status
 }

@@ -25,6 +25,7 @@ type detailCache struct {
 	m       map[fullKey]*detailEntry
 	used    uint64
 	records *records
+	rows    *checksCache
 }
 
 // get returns k's detail and how it stands to what polls have told since.
@@ -40,6 +41,10 @@ func (c *detailCache) get(k fullKey) (d PullRequestDetail, st copyState, ok bool
 	d, st = clonePullRequestDetail(e.d), e.copyState
 	if _, ofHead := c.records.show(k, &d.PullRequest); !ofHead {
 		st.stale = true
+	}
+	// The check runs of its head as a later request read them (pr_check_rows.go).
+	if rows, ok := c.rows.newer(k, d.PullRequest.HeadSHA, e.seq); ok {
+		takeRows(rows, &d.Checks, &d.ChecksTruncated, &d.LastError, false)
 	}
 	return d, st, true
 }

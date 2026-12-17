@@ -188,7 +188,7 @@ type Store struct {
 	branches  branchStates  // per-branch results (activity.go)
 	prDetails detailCache   // in-memory PullRequestDetail cache (pr_cache.go)
 	full      fullCache     // pull request detail panel cache (pr_detail.go)
-	checks    checksCache   // check runs of followed pull requests (pr_follow.go)
+	checks    checksCache   // the check runs of each pull request's head, whoever read them (pr_check_rows.go)
 	hot       hotPRs        // foreground hot-PR fast-poll leases (hot_poll.go)
 	reviewers reviewerCache // repo assignable users and PR review requests (reviewer_search.go)
 	owners    ownersCache   // publish owners (owners.go)
@@ -296,6 +296,7 @@ func New(ctx context.Context, opts Options) (*Store, error) {
 		warmCancel:  warmCancel,
 	}
 	s.full.records, s.prDetails.records = &s.records, &s.records
+	s.full.rows, s.prDetails.rows = &s.checks, &s.checks
 	s.records.reqSeq, s.records.now = &s.reqSeq, opts.Now
 	s.records.canonical = func(slug string) string { return s.Snapshot().Repos[slug].CanonicalSlug }
 	s.initWakeDetector()

@@ -88,6 +88,9 @@ type fullEntry struct {
 	// when none has since d was fetched whole. d.FetchedAt stays the whole fetch's time:
 	// the checks are newer than the rest of d, which ages as fetched.
 	checksAt time.Time
+	// rowsSeq is the request that d.Checks came with: the shared rows replace them when a
+	// later one read them (pr_check_rows.go).
+	rowsSeq uint64
 	// written: this store's own write changed the pull request, so d is known wrong, not
 	// just old. Reads wait for the fetch (read your writes); a failed fetch clears it.
 	written bool
@@ -175,6 +178,7 @@ type fullCache struct {
 	mu      sync.Mutex
 	m       map[fullKey]*fullEntry
 	records *records
+	rows    *checksCache
 	// writes are what this store changed of a detail that only the detail has, the first write
 	// first: a fetch from before one lands after it all the same (land).
 	writes map[fullKey][]detailWrite
@@ -189,12 +193,17 @@ type fullCache struct {
 	comments   writeMemos[writeKey, PostedComment]
 }
 
-// shown is e with its pull request as it is now. When that has another head, e keeps the one
-// it is of and is stale, whoever saw the push (records.show). c.mu is held.
+// shown is e with its pull request as it is now, and with the check runs of its head as a later
+// request read them, if one did. When the pull request has another head, e keeps the one it is
+// of and is stale, whoever saw the push (records.show). c.mu is held.
 func (c *fullCache) shown(k fullKey, e *fullEntry) fullEntry {
 	out, ofHead := *e, false
 	if out.d.Now, ofHead = c.records.show(k, &out.d.PullRequest); !ofHead {
 		out.stale, out.checksStale = true, false
+	}
+	if rows, ok := c.rows.newer(k, out.d.PullRequest.HeadSHA, out.rowsSeq); ok {
+		takeRows(rows, &out.d.Checks, &out.d.ChecksTruncated, &out.d.LastError, out.d.FetchFailed)
+		out.rowsSeq = rows.seq
 	}
 	return out
 }
@@ -237,7 +246,7 @@ func (c *fullCache) land(k fullKey, d FullPullRequest, seq uint64) landing {
 	next := old
 	if !had || old.seq <= seq &&
 		(l.observed.worth != copyOld || !old.d.PullRequest.UpdatedAt.After(d.PullRequest.UpdatedAt)) {
-		next = &fullEntry{d: d, copyState: landed(seq, l.observed)}
+		next = &fullEntry{d: d, copyState: landed(seq, l.observed), rowsSeq: seq}
 		next.stale = next.stale || overlapped
 		c.putLocked(k, next)
 	}
@@ -275,7 +284,7 @@ func (c *fullCache) landChecks(k fullKey, base fullEntry, rollup CheckRollup, se
 	next := *old
 	next.d.PullRequest = own
 	apply(&next.d)
-	next.checksAt, next.failure, next.failedAt = now, nil, time.Time{}
+	next.checksAt, next.rowsSeq, next.failure, next.failedAt = now, seq, nil, time.Time{}
 	next.checksStale = l.observed.worth != copyCurrent
 	if !had && l.observed.pr.UpdatedAt.After(own.UpdatedAt) {
 		next.stale = true // it moved, and the entry was not there to be marked
@@ -720,12 +729,14 @@ func (s *Store) fetchChecksOnly(ctx context.Context, k fullKey, base fullEntry, 
 		lastError = err.Error()
 	}
 	sortRuns(runs)
-	l := s.full.landChecks(k, base, page.Rollup, fetchSeq, s.opts.Now(), func(d *FullPullRequest) {
+	now := s.opts.Now()
+	l := s.full.landChecks(k, base, page.Rollup, fetchSeq, now, func(d *FullPullRequest) {
 		d.LastError, d.FetchFailed = lastError, false
 		d.Checks = runs
 		d.ChecksTruncated = truncated
 	})
-	return s.fullLanded(ctx, k, l, announce), nil
+	rows := s.landRows(k, checksCopy{head: page.SHA, rollup: page.Rollup, runs: runs, truncated: truncated, err: lastError, at: now, seq: fetchSeq}, true)
+	return s.fullLanded(ctx, k, l, announce, rows...), nil
 }
 
 // fullLanded does what follows a fetch that landed in the cache: telling whoever else shows
@@ -733,7 +744,7 @@ func (s *Store) fetchChecksOnly(ctx context.Context, k fullKey, base fullEntry, 
 // has something else than is shown of the pull request (a plugin's checks go by this event),
 // when the fetch ends a failure clients were told about, or always with announce. It returns
 // the detail.
-func (s *Store) fullLanded(ctx context.Context, k fullKey, l landing, announce bool) FullPullRequest {
+func (s *Store) fullLanded(ctx context.Context, k fullKey, l landing, announce bool, more ...bus.Event) FullPullRequest {
 	d := l.cur.d
 	if d.PullRequest.State != PullRequestOpen {
 		s.hot.drop(k)
@@ -747,7 +758,7 @@ func (s *Store) fullLanded(ctx context.Context, k fullKey, l landing, announce b
 		detail = append(detail, detailUpdated(k, true))
 	}
 	// It can be read since it landed, so who shows it is told before the write to SQLite.
-	s.show(k, o, detail...)
+	s.show(k, o, append(detail, more...)...)
 	if err := s.cache.saveActivity(ctx, activityFull+k.String(), l.row.FetchedAt, l.row); err != nil {
 		s.log.Warn("gh cache write failed", "err", err)
 	}
@@ -788,7 +799,9 @@ func (s *Store) fetchFull(ctx context.Context, k fullKey, announce bool) (FullPu
 	d.Checks = runs
 	d.ChecksTruncated = truncated
 	d.FetchedAt = s.opts.Now()
-	return s.fullLanded(ctx, k, s.full.land(k, d, fetchSeq), announce), nil
+	l := s.full.land(k, d, fetchSeq)
+	rows := s.landRows(k, checksCopy{head: d.PullRequest.HeadSHA, rollup: page.Rollup, runs: runs, truncated: truncated, err: d.LastError, at: d.FetchedAt, seq: fetchSeq}, true)
+	return s.fullLanded(ctx, k, l, announce, rows...), nil
 }
 
 // learn puts what a poll told into the records and returns the node ids of the pull requests
