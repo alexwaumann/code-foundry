@@ -83,7 +83,7 @@ func TestCLIAgainstDaemon(t *testing.T) {
 		{"dotted name", []string{"daemon.status"}, nil, "version test", ""},
 		{"spaced name shadows local verb", []string{"daemon", "status"}, nil, "version test", ""},
 		{"guide", []string{"guide"}, nil, "- `thread.new` New Thread\n", ""},
-		{"guide thread", []string{"guide", "thread"}, nil, "--request-id <task-key>", ""},
+		{"guide thread", []string{"guide", "thread"}, nil, "--key <task-key>", ""},
 		{"guide topic", []string{"guide", "terminal"}, nil, "# code-foundry guide: Terminal", ""},
 		{"guide unknown topic", []string{"guide", "bogus"}, errUsage, "", `no guide topic "bogus"; topics: thread, action,`},
 		{"json result", []string{"daemon.version", "--json"}, nil, `"version":"test"`, ""},

@@ -47,7 +47,7 @@ func TestThreadLookOnePerThread(t *testing.T) {
 
 	res := look("s-1", map[string]string{"title": "Review the plan", "body": "Before the workers start"})
 	v := res.JSON.(command.ThreadLookView)
-	if !v.Posted || v.Outcome != string(notification.OutcomePosted) || !strings.HasPrefix(res.Message, "asked the user to look") {
+	if !v.Posted || v.Outcome != command.PostOutcome(notification.OutcomePosted) || !strings.HasPrefix(res.Message, "asked the user to look") {
 		t.Fatalf("first post = %+v, %q", v, res.Message)
 	}
 	got := looks(s, "s-1")
@@ -62,7 +62,7 @@ func TestThreadLookOnePerThread(t *testing.T) {
 
 	s.Clock.Advance(time.Minute)
 	res = look("s-1", map[string]string{"title": "Pick a name"})
-	if v := res.JSON.(command.ThreadLookView); v.Outcome != string(notification.OutcomeUpdated) {
+	if v := res.JSON.(command.ThreadLookView); v.Outcome != command.PostOutcome(notification.OutcomeUpdated) {
 		t.Fatalf("second post outcome = %q (%s)", v.Outcome, res.Message)
 	}
 	got = looks(s, "s-1")
@@ -74,7 +74,7 @@ func TestThreadLookOnePerThread(t *testing.T) {
 		t.Fatalf("bell holds %d, want 1", n)
 	}
 	// The same words again change nothing.
-	if res := look("s-1", map[string]string{"title": "Pick a name"}); res.JSON.(command.ThreadLookView).Outcome != string(notification.OutcomeUnchanged) {
+	if res := look("s-1", map[string]string{"title": "Pick a name"}); res.JSON.(command.ThreadLookView).Outcome != command.PostOutcome(notification.OutcomeUnchanged) {
 		t.Fatalf("same words: %s", res.Message)
 	}
 
@@ -149,7 +149,7 @@ func TestThreadLookOnScreen(t *testing.T) {
 		t.Fatalf("no window has loaded the layout: %+v, want posted", v)
 	}
 	lay.MarkImported()
-	if v := look(); v.Posted || v.Reason != "on_screen" {
+	if v := look(); v.Posted || v.Reason != "on-screen" {
 		t.Fatalf("tab in the current space: %+v, want not posted", v)
 	}
 	if _, ok := s.Active(notification.SourceCommand, notification.LookKey("s-1")); ok {

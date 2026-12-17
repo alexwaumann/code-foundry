@@ -13,6 +13,7 @@ import (
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/store/ember"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // ember.task.start: one piece of Ember's work in one call (docs/notes/ember-fixes-1-skill-cli.md,
@@ -90,7 +91,7 @@ func emberTaskStart(r *Registry, d EmberDeps) Command {
 			}
 			raw := map[string]string{
 				"project": a.String("project"), "name": p.title, "prompt": a.String("prompt"), "created-by": creator,
-				"labels": strings.Join(emberLabels(p.id, a.String("labels")), ","), "notify": "true", "notify-repeat": "true", "request-id": p.id,
+				"labels": strings.Join(emberLabels(p.id, a.String("labels")), ","), "notify": "true", "notify-repeat": "true", "key": p.id,
 			}
 			for _, name := range []string{"brief", "budget", "base"} {
 				if v := a.String(name); v != "" {
@@ -107,11 +108,11 @@ func emberTaskStart(r *Registry, d EmberDeps) Command {
 				}
 				return Result{}, fmt.Errorf("the worker did not start, so no task was added: %w", err)
 			}
-			w, ok := res.JSON.(*v1.Thread)
-			if !ok || w.GetId() == "" {
+			w, ok := res.JSON.(pageapi.ThreadSummary)
+			if !ok || w.ID == "" {
 				return Result{}, Failed(fmt.Errorf("thread.new answered no thread for task %s", p.id))
 			}
-			tid := w.GetId()
+			tid := w.ID
 			// Writing the task is bookkeeping for a worker that already exists: a caller
 			// that went away must not leave the worker without its task.
 			bctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
@@ -128,8 +129,8 @@ func emberTaskStart(r *Registry, d EmberDeps) Command {
 				return Result{}, fmt.Errorf("thread %s started, but task %s is not written: %w", tid, p.id, emberErr("", err))
 			}
 			return Result{
-				Message: fmt.Sprintf("started task %s with thread %s in %s", t.ID, tid, w.GetWorktreePath()),
-				JSON:    EmberStartView{Task: emberTaskView(t, d.Ember.Snapshot().Tasks, d.Now()), ThreadID: tid, WorktreePath: w.GetWorktreePath(), BaseRef: w.GetBaseRef()},
+				Message: fmt.Sprintf("started task %s with thread %s in %s", t.ID, tid, w.WorktreePath),
+				JSON:    EmberStartView{Task: emberTaskView(t, d.Ember.Snapshot().Tasks, d.Now()), ThreadID: tid, WorktreePath: w.WorktreePath, BaseRef: w.BaseRef},
 			}, nil
 		},
 	}

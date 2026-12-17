@@ -14,7 +14,8 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/command"
 )
 
-// thread.prompts picks its scope from what it is given and prints one line per prompt.
+// thread.prompts lists one thread's prompts, the projects' or every thread's, one line
+// per prompt.
 func TestThreadPrompts(t *testing.T) {
 	thread := v1.PromptScope_PROMPT_SCOPE_THREAD
 	projectScope := v1.PromptScope_PROMPT_SCOPE_PROJECT
@@ -29,17 +30,12 @@ func TestThreadPrompts(t *testing.T) {
 		{name: "inside a thread: its prompts", ctx: command.Context{ActiveThreadID: "s1"},
 			wantReq: &v1.ListPromptsRequest{Scope: thread, ThreadId: "s1", Limit: 50}},
 		{name: "outside a thread: every thread", wantReq: &v1.ListPromptsRequest{Scope: all, Limit: 50}},
-		{name: "a thread by flag", args: map[string]string{"thread": "s1", "query": "fix", "limit": "5"},
+		{name: "a thread by flag", args: map[string]string{"id": "s1", "query": "fix", "limit": "5"},
 			wantReq: &v1.ListPromptsRequest{Scope: thread, ThreadId: "s1", Query: "fix", Limit: 5}},
-		{name: "project scope anchored on the thread", ctx: command.Context{ActiveThreadID: "s1"}, args: map[string]string{"scope": "project"},
-			wantReq: &v1.ListPromptsRequest{Scope: projectScope, ThreadId: "s1", Limit: 50}},
-		{name: "projects imply project scope and replace the anchor", ctx: command.Context{ActiveThreadID: "s1"},
-			args: map[string]string{"project": "web, api"}, wantReq: &v1.ListPromptsRequest{Scope: projectScope, ProjectIds: []string{"web", "api"}, Limit: 50}},
-		{name: "all ignores the thread", ctx: command.Context{ActiveThreadID: "s1"}, args: map[string]string{"scope": "all"},
-			wantReq: &v1.ListPromptsRequest{Scope: all, Limit: 50}},
-		{name: "thread scope without a thread", args: map[string]string{"scope": "thread"}, wantErr: "thread scope needs a thread"},
-		{name: "projects outside project scope", args: map[string]string{"scope": "all", "project": "web"}, wantErr: "project is for project scope"},
-		{name: "a limit over the cap", args: map[string]string{"limit": "501"}, wantErr: "limit must be 1 to 500"},
+		{name: "projects replace the caller's thread", ctx: command.Context{ActiveThreadID: "s1"},
+			args: map[string]string{"projects": "web, api"}, wantReq: &v1.ListPromptsRequest{Scope: projectScope, ProjectIds: []string{"web", "api"}, Limit: 50}},
+		{name: "a thread and projects", args: map[string]string{"id": "s1", "projects": "web"}, wantErr: "give id or projects, not both"},
+		{name: "a limit over the cap", args: map[string]string{"limit": "201"}, wantErr: "limit must be 1 to 200"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

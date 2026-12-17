@@ -2,10 +2,12 @@ package command
 
 import (
 	"context"
+	"reflect"
 
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/internal/publicrecord"
 )
 
 // thread.snooze.clear (docs/notes/clear-woken-thread.md): the woken row's and strip's
@@ -45,6 +47,7 @@ func activeWoken(b ThreadBackend) func(Context) bool {
 func threadSnoozeClear(b ThreadBackend, idArg ArgSpec) Command {
 	return Command{
 		Name:    "thread.snooze.clear",
+		JSON:    reflect.TypeFor[SnoozeCleared](),
 		NoIndex: true,
 		Title:   "Clear Snooze Ended",
 		Description: "Clear a woken thread's \"snooze ended\": it stays where it is, idle at its prompt. " +
@@ -60,9 +63,9 @@ func threadSnoozeClear(b ThreadBackend, idArg ArgSpec) Command {
 			}
 			s := res.Msg.GetThread()
 			if !res.Msg.GetCleared() {
-				return Result{Message: "thread " + threadLabel(s) + " was not woken from a snooze; nothing to clear", JSON: res.Msg}, nil
+				return Result{Message: "thread " + threadLabel(s) + " was not woken from a snooze; nothing to clear", JSON: SnoozeCleared{Thread: publicrecord.Thread(s)}}, nil
 			}
-			return Result{Message: "cleared snooze ended on thread " + threadLabel(s), JSON: res.Msg}, nil
+			return Result{Message: "cleared snooze ended on thread " + threadLabel(s), JSON: SnoozeCleared{Thread: publicrecord.Thread(s), Cleared: true}}, nil
 		},
 	}
 }

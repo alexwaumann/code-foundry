@@ -21,7 +21,7 @@ func (threadSnoozeEvents) Normalize(a *pageapi.ThreadIDArgs) error { return need
 
 func (p threadSnoozeEvents) Read(ctx context.Context, a pageapi.ThreadIDArgs) (out pageapi.SnoozeChoices, err error) {
 	res, err := answer(p.Thread.SnoozeEvents(ctx, connect.NewRequest(&v1.SnoozeEventsRequest{Id: a.ID})))
-	out.RecentPlugins = res.GetRecentPlugins()
+	out = pageapi.SnoozeChoices{PullRequests: []pageapi.SnoozePullRequest{}, Plugins: []pageapi.SnoozePluginEvent{}, RecentPlugins: append([]string{}, res.GetRecentPlugins()...)}
 	for _, e := range res.GetPullRequests() {
 		out.PullRequests = append(out.PullRequests, pageapi.SnoozePullRequest{Target: e.GetTarget(), Number: e.GetNumber(), Title: e.GetTitle(), Conditions: allClosed[pageapi.ThreadSubscriptionCondition](e.GetConditions())})
 	}

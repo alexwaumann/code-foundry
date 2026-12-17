@@ -8,6 +8,7 @@ import (
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/internal/publicrecord"
 )
 
 // A thread's own background shells (Thread.background_shells; docs/notes/thread-servers.md):
@@ -22,6 +23,7 @@ type ShellBackend interface {
 func threadShellStopCmd(b ThreadBackend, idArg ArgSpec) Command {
 	return Command{
 		Name:      "thread.shell.stop",
+		JSON:      threadRecord,
 		NoIndex:   true,
 		NoPalette: true,
 		Title:     "Stop Background Shell",
@@ -39,7 +41,7 @@ func threadShellStopCmd(b ThreadBackend, idArg ArgSpec) Command {
 			if err != nil {
 				return Result{}, err
 			}
-			return Result{Message: "stopping background shell " + a.String("task") + " of thread " + threadLabel(res.Msg.GetThread()), JSON: res.Msg}, nil
+			return Result{Message: "stopping background shell " + a.String("task") + " of thread " + threadLabel(res.Msg.GetThread()), JSON: publicrecord.Thread(res.Msg.GetThread())}, nil
 		},
 	}
 }

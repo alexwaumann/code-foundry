@@ -19,17 +19,13 @@ import { Code, ConnectError } from "@connectrpc/connect";
 import { ThreadKind, ThreadState, ThreadWaitCondition, type BackgroundShellSchema } from "../../../src/gen/codefoundry/v1/thread_lifecycle_pb";
 import { ReplyMark, StopThreadWaitingResponseSchema } from "../../../src/gen/codefoundry/v1/thread_pb";
 import {
-  ListThreadSubscriptionsResponseSchema,
-  SubscribeThreadResponseSchema,
   ThreadSubscriptionCondition,
-  ThreadSubscriptionSchema,
   ThreadSubscriptionTarget,
-  UnsubscribeThreadResponseSchema,
   type SubscribeThreadRequest,
   type UnsubscribeThreadRequest,
 } from "../../../src/gen/codefoundry/v1/thread_subscriptions_pb";
 import type { GhEvent_PullRequestChangedSchema } from "../../../src/gen/codefoundry/v1/gh_pb";
-import { create, toJsonString, type MessageInitShape } from "@bufbuild/protobuf";
+import { type MessageInitShape } from "@bufbuild/protobuf";
 import { verb, type CommandEntry } from "../../command";
 import { CommandError } from "../../errors";
 import { goQuote } from "../../invoke";
@@ -39,7 +35,10 @@ import type { World } from "../../world";
 import { byGo, goTable, plural, threadLabel, waitStatus } from "./format";
 import { formatGoDuration, newSubscriptionId, parseGoDuration, sentText } from "./messages";
 import { checkPullRequest, checksMeet, lookupPullRequest, matchPullRequest, pluginWarning, prAlreadyMet, prCannotFire, prChanges, prInfo, prStatusWords, prTargetName, prTerminal, threadWarning } from "./prWakes";
-import { plainResult, result } from "./rpc";
+import { plainResult } from "./rpc";
+import { publicJson } from "../../publicValue";
+import { readFor } from "../../readRegistry";
+import { subscriptionRecord, threadRecord } from "../../publicRecords";
 import { meets } from "./wait";
 import {
   clockTime,
@@ -1612,7 +1611,8 @@ export function subscriptionCommands(world: World): CommandEntry[] {
         else if (res.fired) msg += "; woke it at once: the target already met the condition";
         if (!res.existed && (!res.fired || s.repeat)) msg += `\n${lookHint(s.subscriberThreadId ?? "")}`;
         world.logs.calls.push(`subscribe ${a.id ?? ""} ${s.targetId ?? ""}`);
-        return result(msg, SubscribeThreadResponseSchema, { ...res, subscription: bare(res.subscription) }, { warnings: res.warnings });
+        // Subscribed: lists are never left out.
+        return plainResult(msg, { subscription: subscriptionRecord(bare(res.subscription)), fired: res.fired, existed: res.existed, warnings: res.warnings }, { warnings: res.warnings });
       },
     }),
     verb("thread.unsubscribe", {
@@ -1633,7 +1633,7 @@ export function subscriptionCommands(world: World): CommandEntry[] {
           for (const id of ids) {
             for (const s of unsubscribe(world, { subscriptionId: id, subscriberThreadId: "", targetThreadId: "", targetRunId: "", targetPullRequest: "", targetPlugin: "", targetTimer: false })) {
               lines.push(`removed ${subscriptionLine(s)}`);
-              removed.push(JSON.parse(toJson(bare(s))));
+              removed.push(subscriptionRecord(bare(s)));
             }
             world.logs.calls.push(`unsubscribe ${id}`);
           }
@@ -1650,16 +1650,16 @@ export function subscriptionCommands(world: World): CommandEntry[] {
         }
         const removed = unsubscribe(world, req);
         world.logs.calls.push(`unsubscribe ${req.subscriptionId || req.targetThreadId || req.targetRunId || req.targetPullRequest || req.targetPlugin || "timers"}`);
-        return result(removed.map((s) => `removed ${subscriptionLine(s)}`).join("\n"), UnsubscribeThreadResponseSchema, { removed: removed.map(bare) });
+        return plainResult(removed.map((s) => `removed ${subscriptionLine(s)}`).join("\n"), { removed: removed.map((s) => subscriptionRecord(bare(s))), failed: [] });
       },
     }),
     verb("thread.subscriptions", {
-      run: (_ctx, a) => {
+      run: async (_ctx, a) => {
         let id = a.id ?? "";
         if (a.all === "true") id = "";
         else if (id === "") throw new CommandError("invalid", "give a thread id, or all");
         const subs = listSubscriptions(world, id);
-        return result(formatSubscriptions(subs, id), ListThreadSubscriptionsResponseSchema, { subscriptions: subs });
+        return plainResult(formatSubscriptions(subs, id), await readFor(world, "thread.subscriptions", { id }));
       },
     }),
     verb("thread.stop-waiting", {
@@ -1680,7 +1680,10 @@ export function subscriptionCommands(world: World): CommandEntry[] {
           }
         }
         const res = stopWaiting(world, id);
-        return result(stopWaitingMessage(res), StopThreadWaitingResponseSchema, res);
+        const m = publicJson(StopThreadWaitingResponseSchema, res);
+        const shells = (Array.isArray(m.stoppedShells) ? (m.stoppedShells as Record<string, unknown>[]) : []).map((sh) => ({ ...sh, ports: Array.isArray(sh.ports) ? sh.ports : [] }));
+        // StoppedWaiting: the thread as thread.get reads it, and lists never left out.
+        return plainResult(stopWaitingMessage(res), { thread: threadRecord(res.thread), removed: res.removed.map(subscriptionRecord), stoppedShells: shells });
       },
     }),
   ];
@@ -1689,11 +1692,6 @@ export function subscriptionCommands(world: World): CommandEntry[] {
 /** A subscription as the store returns it from Subscribe and Unsubscribe: only a listing names its subscriber and target (subscriptions.go). */
 function bare(s: WakeInit): WakeInit {
   return { ...s, subscriberName: "", targetName: "", targetStatus: "" };
-}
-
-/** A subscription as protojson. */
-function toJson(s: WakeInit): string {
-  return toJsonString(ThreadSubscriptionSchema, create(ThreadSubscriptionSchema, s));
 }
 
 /** The ThreadService RPCs of subscriptions. */

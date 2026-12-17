@@ -2,9 +2,11 @@ package command
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"maps"
+	"reflect"
 	"slices"
 
 	"connectrpc.com/connect"
@@ -75,6 +77,7 @@ var verbSources = []string{notification.SourcePlugins, notification.SourceGitHub
 func notificationAct(r *Registry, s notification.Store) Command {
 	return Command{
 		Name:         "notification.act",
+		JSON:         reflect.TypeFor[NotificationActed](),
 		NoPalette:    true,
 		NoIndex:      true,
 		Title:        "Notifications: Run Action",
@@ -117,7 +120,11 @@ func notificationAct(r *Registry, s notification.Store) Command {
 			if res.Message != "" {
 				msg += ": " + res.Message
 			}
-			return Result{Message: msg, JSON: NotificationActView{Notification: notificationView(n), Action: notificationActionView(act), Result: res.JSON}}, nil
+			out := NotificationActed{Notification: notificationRecord(n), Action: notificationAction(act)}
+			if js, err := res.EncodeJSON(); err == nil && js != "" {
+				out.Contents = json.RawMessage(js)
+			}
+			return Result{Message: msg, JSON: out}, nil
 		},
 	}
 }

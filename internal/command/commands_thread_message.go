@@ -3,12 +3,15 @@ package command
 import (
 	"context"
 	"fmt"
+	"reflect"
 	"strconv"
 	"strings"
 
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/internal/publicrecord"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // thread.message.cancel and thread.message.resend (docs/notes/cancel-queued-messages.md):
@@ -30,6 +33,7 @@ var messageArg = ArgSpec{Name: "message", Type: String, Required: true, Position
 func threadMessageCancel(b ThreadBackend, idArg ArgSpec) Command {
 	return Command{
 		Name:      "thread.message.cancel",
+		JSON:      reflect.TypeFor[pageapi.TranscriptItem](),
 		NoPalette: true, // a message's own control: its bubble's Cancel
 		// The user's own messages only: an agent's are another thread's (SentBy), so no
 		// agent needs it (like thread.unread).
@@ -54,14 +58,21 @@ func threadMessageCancel(b ThreadBackend, idArg ArgSpec) Command {
 				return Result{}, err
 			}
 			it := res.Msg.GetItem()
-			return Result{Message: fmt.Sprintf("cancelled #%d of thread %s; it said:\n%s", it.GetOrdinal(), id, it.GetUserMessage().GetText()), JSON: it}, nil
+			return Result{Message: fmt.Sprintf("cancelled #%d of thread %s; it said:\n%s", it.GetOrdinal(), id, it.GetUserMessage().GetText()), JSON: publicrecord.Item(it, true)}, nil
 		},
 	}
+}
+
+// MessageResent is thread.message.resend's --json.
+type MessageResent struct {
+	Item            pageapi.TranscriptItem `json:"item" doc:"The new message."`
+	GoneAttachments []string               `json:"goneAttachments" doc:"The attachments that were no longer staged, which it went without."`
 }
 
 func threadMessageResend(b ThreadBackend, idArg ArgSpec) Command {
 	return Command{
 		Name:      "thread.message.resend",
+		JSON:      reflect.TypeFor[MessageResent](),
 		NoPalette: true, // a message's own control: its bubble's Re-send
 		NoIndex:   true,
 		Title:     "Re-send Message",
@@ -86,7 +97,7 @@ func threadMessageResend(b ThreadBackend, idArg ArgSpec) Command {
 			if gone := res.Msg.GetGoneAttachments(); len(gone) > 0 {
 				msg += "; without " + strings.Join(gone, ", ") + ": no longer staged"
 			}
-			return Result{Message: msg, JSON: res.Msg}, nil
+			return Result{Message: msg, JSON: MessageResent{Item: publicrecord.Item(res.Msg.GetItem(), true), GoneAttachments: orEmpty(res.Msg.GetGoneAttachments())}}, nil
 		},
 	}
 }

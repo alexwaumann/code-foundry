@@ -71,7 +71,7 @@ var rules = []rule{
 		says: []string{"to-do", "tick off", "what's running", "what's going on", "their work", `not .{0,20}processes`}},
 	// A refusal shown only in the console left a board empty; rows moved under the pointer;
 	// a second click started a second thread.
-	{note: "bridge-fix-wording", file: pagesFile, says: []string{`r\.error`, `error.{0,2} where it happened`, "rows stay put", "request-id"}},
+	{note: "bridge-fix-wording", file: pagesFile, says: []string{`r\.error`, `error.{0,2} where it happened`, "rows stay put", "key"}},
 	// Reminders that died with the session.
 	{note: "bridge-fix-c-daemon", file: entryFile, says: []string{"thread subscribe", "checks-passed", "--every", `never .{0,40}cron`, "--watch"}},
 	{note: "bridge-fix-c-daemon", file: entryFile, description: true, says: []string{"reminder"}},

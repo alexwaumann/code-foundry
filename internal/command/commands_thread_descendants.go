@@ -8,6 +8,7 @@ import (
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // A thread's subtree (docs/notes/orch-descendants.md): thread.list, thread.reports and
@@ -69,7 +70,7 @@ func subtreeTargets(ctx context.Context, b ThreadBackend, root string, archived,
 
 // archiveTarget is the archived value thread.archive sets with ids or descendants-of:
 // archive unless archived=false.
-func archiveTarget(a Args) bool { return !a.Has("archived") || a.Bool("archived") }
+func archiveTarget(a Args) bool { return a.Bool("archived") }
 
 // archiveSubtree is thread.archive with descendants-of.
 func archiveSubtree(ctx context.Context, b ThreadBackend, c Context, a Args) (Result, error) {
@@ -83,7 +84,7 @@ func archiveSubtree(ctx context.Context, b ThreadBackend, c Context, a Args) (Re
 		if !archived {
 			what = "to unarchive"
 		}
-		return Result{Message: "no threads under " + rootName + " " + what, JSON: ThreadsResult{Done: []string{}, Failed: []ThreadFailure{}}}, nil
+		return Result{Message: "no threads under " + rootName + " " + what, JSON: pageapi.ThreadBatch{Done: []string{}, Failed: []pageapi.ThreadFailure{}, Deferred: []string{}}}, nil
 	}
 	ids := make([]string, len(targets))
 	for i, s := range targets {

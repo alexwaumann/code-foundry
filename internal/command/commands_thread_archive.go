@@ -2,17 +2,19 @@ package command
 
 import (
 	"context"
+	"reflect"
 	"strings"
 
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	layoutstore "github.com/alexwaumann/code-foundry/internal/store/layout"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // threadArchive is thread.archive: archive a thread (Claude closed, its shells
 // removed, unpinned, listed apart) or unarchive it (back in the thread list, still
-// disconnected). Without --archived it toggles. Archiving asks for confirmation only
+// disconnected) with --archived=false. Archiving asks for confirmation only
 // while Claude is working or waiting on the user's answer, since it ends that turn, or
 // while the thread's background agents or shells run, since they stop with it, or
 // while a hidden thread below it that the daemon archives with it is working or
@@ -26,9 +28,10 @@ import (
 func threadArchive(b ThreadBackend, idArg ArgSpec, l layoutstore.Store) Command {
 	return Command{
 		Name:  "thread.archive",
+		JSON:  reflect.TypeFor[pageapi.ThreadBatch](),
 		Title: "Archive or Unarchive Thread",
 		Description: "Archive a thread: Claude is closed, its terminals removed, and it is unpinned and listed apart. " +
-			"Without archived, toggles. Pinning or sending a message unarchives it too. " +
+			"Pinning or sending a message unarchives it. " +
 			"A thread (or its page) may archive any thread, but unarchive only one it created (or below): another archived thread cannot be unarchived, messaged, pinned or snoozed by it: read it, or ask the user. " +
 			"On itself mid-turn: at turn's end.",
 		Category: "Thread",
@@ -38,11 +41,11 @@ func threadArchive(b ThreadBackend, idArg ArgSpec, l layoutstore.Store) Command 
 		KeybindingsYield: true,
 		Args: []ArgSpec{
 			positional(optionalID(idArg)),
-			threadIDsArg,
-			{Name: "archived", Type: Bool, Description: "Archive (true) or unarchive (false); default: the opposite of now (with ids: archive)"},
-			descendantsArg("archive the threads below it (not it, unless include-root)"),
-			includeRootArg,
-			nextThreadArg,
+			notForPages(threadIDsArg),
+			{Name: "archived", Type: Bool, Default: "true", Description: "Archive (true, the default) or unarchive (false)"},
+			notForPages(descendantsArg("archive the threads below it (not it, unless include-root)")),
+			notForPages(includeRootArg),
+			notForPages(nextThreadArg),
 		},
 		When:         hasThreadOrCLI,
 		Confirm:      "Archive thread {id}? Claude is still working; archiving ends the turn.",
@@ -80,27 +83,19 @@ func threadArchive(b ThreadBackend, idArg ArgSpec, l layoutstore.Store) Command 
 				return archiveThreads(ctx, b, c, ids, a), nil
 			}
 			id := ids[0]
-			archived := a.Bool("archived")
-			if !a.Has("archived") {
-				cur, err := b.Get(ctx, connect.NewRequest(&v1.GetThreadRequest{Id: id}))
-				if err != nil {
-					return Result{}, err
-				}
-				archived = cur.Msg.GetThread().GetArchivedAt() == nil
-			}
-			res, err := b.Archive(ctx, connect.NewRequest(&v1.ArchiveThreadRequest{Id: id, Archived: archived, ByThreadId: askingThread(c)}))
+			res, err := b.Archive(ctx, connect.NewRequest(&v1.ArchiveThreadRequest{Id: id, Archived: a.Bool("archived"), ByThreadId: askingThread(c)}))
 			if err != nil {
 				return Result{}, err
 			}
 			s := res.Msg.GetThread()
 			if res.Msg.GetDeferred() {
-				return deferredResult("archive", "will archive thread "+threadLabel(s), s, ""), nil
+				return deferredResult("will archive thread "+threadLabel(s), s.GetId()), nil
 			}
 			verb := "unarchived"
 			if s.GetArchivedAt() != nil {
 				verb = "archived"
 			}
-			return Result{Message: verb + " thread " + threadLabel(s), JSON: s}, nil
+			return Result{Message: verb + " thread " + threadLabel(s), JSON: oneThread(s.GetId())}, nil
 		},
 	}
 }
@@ -123,19 +118,14 @@ func archiveConfirm(ctx context.Context, b ThreadBackend, c Context, a Args) str
 	if a.Has("ids") {
 		return archiveManyConfirm(ctx, b, c, ids, a)
 	}
+	if !a.Bool("archived") {
+		return ""
+	}
 	res, err := b.Get(ctx, connect.NewRequest(&v1.GetThreadRequest{Id: ids[0]}))
 	if err != nil {
 		return ""
 	}
-	s := res.Msg.GetThread()
-	archiving := s.GetArchivedAt() == nil
-	if a.Has("archived") {
-		archiving = a.Bool("archived")
-	}
-	if !archiving {
-		return ""
-	}
-	return archiveOneConfirm(ctx, b, c, s)
+	return archiveOneConfirm(ctx, b, c, res.Msg.GetThread())
 }
 
 // archiveOneConfirm is the confirmation for archiving s, or "" when it needs none:

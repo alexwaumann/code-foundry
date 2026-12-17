@@ -2,12 +2,14 @@ package command
 
 import (
 	"context"
+	"reflect"
 	"strconv"
 	"strings"
 
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/internal/publicrecord"
 )
 
 // thread.reseed (docs/notes/ember-1-primitives.md): give a thread a fresh Claude session
@@ -24,6 +26,7 @@ type ReseedBackend interface {
 func threadReseedCmd(b ThreadBackend, idArg ArgSpec) Command {
 	return Command{
 		Name:      "thread.reseed",
+		JSON:      reflect.TypeFor[ThreadReseeded](),
 		NoPalette: true,
 		Title:     "Reseed Thread",
 		Description: "Start a thread's next Claude session afresh (no resume) with a seed: a system prompt append and add-dirs " +
@@ -66,7 +69,7 @@ func threadReseedCmd(b ThreadBackend, idArg ArgSpec) Command {
 			default:
 				msg += "the next message starts the new session"
 			}
-			return Result{Message: msg, JSON: res.Msg}, nil
+			return Result{Message: msg, JSON: ThreadReseeded{Thread: publicrecord.Thread(s), Stopped: res.Msg.GetStopped()}}, nil
 		},
 	}
 }

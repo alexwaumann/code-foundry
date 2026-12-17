@@ -112,7 +112,7 @@ it("refuses arguments as the daemon does", async () => {
   for (const [op, args, text] of [
     ["thread.list", "[]", "expected an argument object of at most 8 KiB"],
     ["thread.list", big, "expected an argument object of at most 8 KiB"],
-    ["thread.list", { all: true }, 'thread.list does not accept "all"'],
+    ["thread.list", { every: true }, 'thread.list does not accept "every"'],
     ["thread.list", { limit: 1.5 }, 'invalid thread.list argument "limit"'],
     ["thread.list", { limit: 0 }, "limit must be a positive integer"],
     ["thread.list", { status: "asleep" }, 'invalid thread.list argument "status": expected one of ["busy" "idle" "attention" "error"]'],

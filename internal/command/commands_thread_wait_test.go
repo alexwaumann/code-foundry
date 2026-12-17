@@ -10,9 +10,9 @@ import (
 
 	"connectrpc.com/connect"
 
-	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 func TestThreadWait(t *testing.T) {
@@ -45,7 +45,7 @@ func TestThreadWait(t *testing.T) {
 		later []thread.Thread
 		// remove removes the thread while the wait runs; removed before it starts.
 		remove, removed bool
-		// wantRemoved: the answer is the removed result (exit 1), message starting so.
+		// wantRemoved: the answer is not found, its message starting so.
 		wantRemoved string
 		wantMsg     string
 		wantCode    connect.Code // 0: no error
@@ -227,19 +227,19 @@ func TestThreadWait(t *testing.T) {
 					t.Fatalf("err = %v (%s), want %s containing %q", a.err, connect.CodeOf(a.err), tt.wantCode, tt.wantErr)
 				}
 				return
-			case a.err != nil:
-				t.Fatal(a.err)
 			case tt.wantRemoved != "":
-				r, ok := a.res.JSON.(command.ThreadReport)
-				if !strings.HasPrefix(a.res.Message, tt.wantRemoved) || a.res.ExitCode != 1 || !ok || !r.Removed || r.Status != "removed" {
-					t.Fatalf("result = %q (exit %d, JSON %#v), want %q... exit 1 removed", a.res.Message, a.res.ExitCode, a.res.JSON, tt.wantRemoved)
+				var ce *connect.Error
+				if !errors.As(a.err, &ce) || ce.Code() != connect.CodeNotFound || !strings.HasPrefix(ce.Message(), tt.wantRemoved) {
+					t.Fatalf("err = %v, want not found: %q...", a.err, tt.wantRemoved)
 				}
 				return
+			case a.err != nil:
+				t.Fatal(a.err)
 			}
 			if a.res.Message != tt.wantMsg {
 				t.Errorf("message = %q, want %q", a.res.Message, tt.wantMsg)
 			}
-			if s, ok := a.res.JSON.(*v1.Thread); !ok || s.GetId() != "s1" {
+			if s, ok := a.res.JSON.(pageapi.ThreadSummary); !ok || s.ID != "s1" {
 				t.Errorf("JSON = %#v, want the thread", a.res.JSON)
 			}
 		})
@@ -307,7 +307,11 @@ func TestThreadWaitAfterMessage(t *testing.T) {
 			if a.err != nil || a.res.Message != "thread s1 fix: needs attention (finished)" {
 				t.Fatalf("answer %q, %v", a.res.Message, a.err)
 			}
-			if s, ok := a.res.JSON.(*v1.Thread); !ok || s.GetId() != "s1" {
+			got := a.res.JSON
+			if sent, ok := got.(command.ThreadSent); ok && sent.Thread != nil {
+				got = *sent.Thread
+			}
+			if s, ok := got.(pageapi.ThreadSummary); !ok || s.ID != "s1" {
 				t.Errorf("JSON = %#v, want the thread", a.res.JSON)
 			}
 		})

@@ -3,10 +3,12 @@ package command
 import (
 	"context"
 	"fmt"
+	"reflect"
 
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/internal/publicrecord"
 )
 
 // PullRequestLinkBackend backs thread.pr.link.
@@ -19,6 +21,7 @@ type PullRequestLinkBackend interface {
 func threadPRLink(b ThreadBackend, idArg ArgSpec) Command {
 	return Command{
 		Name:        "thread.pr.link",
+		JSON:        reflect.TypeFor[PullRequestLinked](),
 		NoPalette:   true,
 		Title:       "Link Pull Request to Thread",
 		Description: "Link a GitHub pull request to a thread by hand, like Claude's links (never removed).",
@@ -38,7 +41,7 @@ func threadPRLink(b ThreadBackend, idArg ArgSpec) Command {
 			if !res.Msg.GetLinked() {
 				msg = fmt.Sprintf("thread %s already has %s#%d linked", threadLabel(s), l.GetSlug(), l.GetNumber())
 			}
-			return Result{Message: msg, JSON: res.Msg}, nil
+			return Result{Message: msg, JSON: PullRequestLinked{Thread: publicrecord.Thread(s), Linked: res.Msg.GetLinked(), PullRequest: publicrecord.LinkedPullRequest(l)}}, nil
 		},
 	}
 }

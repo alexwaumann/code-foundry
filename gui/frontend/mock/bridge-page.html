@@ -87,7 +87,7 @@ cf.watch("thread.list", { limit: 500 }, (r) => {
   $("rows").textContent = String(r.data.items.length);
   $("events").textContent = String(events);
 }, { select: ["items.id"] });
-$("list").addEventListener("click", () => show($("list-out"), cf.run("thread.list").then((r) => (r.ok ? { ok: true, data: { threads: r.data.threads.length } } : r))));
+$("list").addEventListener("click", () => show($("list-out"), cf.run("thread.list").then((r) => (r.ok ? { ok: true, data: { threads: r.data.items.length } } : r))));
 $("notify").addEventListener("click", () => show($("notify-out"), cf.run("ui.notify", { level: "info", title: "Hello from a page", body: "Sent through the bridge" })));
 $("archive").addEventListener("click", () => show($("archive-out"), cf.run("thread.archive", { id: "s-1", archived: "true" })));
 // A page cannot download: its Export saves into the thread's checkout and shows where.

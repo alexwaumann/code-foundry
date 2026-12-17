@@ -4,13 +4,13 @@ import (
 	"cmp"
 	"encoding/json"
 	"errors"
-	"slices"
 	"strings"
 	"time"
 
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/internal/publicrecord"
 )
 
 // Removed threads (docs/notes/removed-thread-signal.md). The daemon remembers a removed
@@ -49,25 +49,30 @@ func removedLine(r *v1.RemovedThread) string {
 	return line
 }
 
-// removedWaitResult is thread.wait's, thread.send's and thread.read's answer for a
-// removed thread: removedLine, its last report and cost, exit 1 (not the usage exit 2
-// of an unknown id). --json: the thread as thread.reports has it, removed true. what,
-// when set, starts the message ("sent to thread s-1; ").
+// removedWaitResult is pr.task's answer for a removed thread: removedLine, its last report
+// and cost, exit 1 (not the usage exit 2 of an unknown id). --json: the thread as
+// thread.reports has it. what, when set, starts the message ("sent to thread s-1; ").
 func removedWaitResult(r *v1.RemovedThread, what string) Result {
-	return Result{Message: withCost(withLastReport(what+removedLine(r), r), r), JSON: removedReport(r), ExitCode: 1}
+	return Result{Message: removedText(r, what), JSON: removedReport(r), ExitCode: 1}
 }
 
-// removedGetResult is thread.get's answer for a removed thread: removedLine, its
-// creator and labels, its last report and cost, exit 1.
-func removedGetResult(r *v1.RemovedThread) Result {
-	line := removedLine(r)
+// removedError is thread.get's, thread.wait's, thread.send's, thread.read's and thread.items'
+// answer for a removed thread: as a read of it, not found, which exits 1 (not the usage exit 2
+// of an unknown id), with what removedText says of it. what, when set, starts the message.
+func removedError(r *v1.RemovedThread, what string) error {
+	text := what + removedLine(r)
 	if by := r.GetCreatedBy(); by != "" {
-		line += "\ncreated by: " + by
+		text += "\ncreated by: " + by
 	}
 	if len(r.GetLabels()) > 0 {
-		line += "\nlabels: " + strings.Join(r.GetLabels(), ", ")
+		text += "\nlabels: " + strings.Join(r.GetLabels(), ", ")
 	}
-	return Result{Message: withCost(withLastReport(line, r), r), JSON: removedReport(r), ExitCode: 1}
+	return connect.NewError(connect.CodeNotFound, errors.New(withCost(withLastReport(text, r), r)))
+}
+
+// removedText is removedLine with the thread's last report and cost under it.
+func removedText(r *v1.RemovedThread, what string) string {
+	return withCost(withLastReport(what+removedLine(r), r), r)
 }
 
 // withCost adds "cost: $0.09" (of its budget) under msg: what the removed thread cost.
@@ -112,27 +117,13 @@ func indentJSON(data string) string {
 	return "    " + string(out)
 }
 
-// removedReport is a removed thread as thread.reports' --json has it: status
-// "removed", removed true.
-func removedReport(r *v1.RemovedThread) ThreadReport {
-	out := ThreadReport{
-		ID: r.GetId(), Name: r.GetName(), Status: "removed", ReportStatus: cmp.Or(reportStatusName(r.GetReportStatus()), "none"),
-		ReportSummary: r.GetReportSummary(), CreatedBy: r.GetCreatedBy(), Labels: slices.Clone(r.GetLabels()), Removed: true,
-		CostUSD: r.GetCostUsd(),
+// removedReport is r as thread.reports lists it.
+func removedReport(r *v1.RemovedThread) ReportedThread {
+	gone := publicrecord.Removed(r)
+	return ReportedThread{
+		ID: gone.ID, Name: gone.Name, Report: gone.Report, CreatedBy: gone.CreatedBy, Labels: gone.Labels,
+		RemovedAt: gone.RemovedAt, CostUSD: gone.CostUSD,
 	}
-	if out.Labels == nil {
-		out.Labels = []string{}
-	}
-	out.ReportData = reportDataJSON(r.GetReportData())
-	if at := r.GetReportAt(); at != nil {
-		t := at.AsTime().UTC()
-		out.ReportAt = &t
-	}
-	if at := r.GetRemovedAt(); at != nil {
-		t := at.AsTime().UTC()
-		out.RemovedAt = &t
-	}
-	return out
 }
 
 // removedListLine is a removed thread's line in thread.list: the columns of a thread's,
@@ -151,17 +142,4 @@ func removedListLine(r *v1.RemovedThread, names map[string]string, now time.Time
 		line += "  ↳ " + cmp.Or(names[by], by)
 	}
 	return line
-}
-
-// reportDataJSON is a report's data for --json: the object as it is, a JSON string
-// should it not parse, nil when empty.
-func reportDataJSON(d string) json.RawMessage {
-	if d == "" {
-		return nil
-	}
-	if json.Valid([]byte(d)) {
-		return json.RawMessage(d)
-	}
-	s, _ := json.Marshal(d) // a string always marshals
-	return s
 }

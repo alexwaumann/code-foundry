@@ -986,7 +986,8 @@ switch.
 Agents drive threads through the same registry (`docs/notes/agents-5-cli.md`): an arg
 with an `IDKind` (thread, action run, subscription, terminal) takes a unique suffix of
 the id, resolved by `Invoke` through the lister its domain registered; `thread.list`
-filters in the daemon (`ListThreadsRequest.filter`); `thread.new --request-id` is
+chooses its threads with the read of the same name (`ThreadFilter`) and asks the daemon's
+list (`ListThreadsRequest.filter`) only for the removed ones; `thread.new --key` is
 idempotent (`thread_requests`); `thread.read` pages items; `thread.send --wait` and
 `thread.wait --after` wait for the turn after a message, and a plain `thread.wait` for
 the turn after the thread's latest message (`docs/notes/send-ordinal-wait-after.md`). `code-foundry guide` (a local
@@ -2344,7 +2345,12 @@ is wrong for a new name is a question for the user, not for the list.
   (`headSha` is `--head-sha`), with the same defaults, and give the same JSON. A flag that makes sense
   at a command line alone (`--follow`) says so with `CLIOnly`. Every command declares what `--json`
   prints (`Command.JSON`, checked on each `Invoke` in a test). That is never a protobuf message:
-  those change with the app's insides.
+  those change with the app's insides. A command with a read of its name prints what the read
+  gives, by asking it (`internal/command/same_read.go`); a command that gives a record a read has
+  (a thread, a transcript item) builds it with `internal/publicrecord`, which the reads use too.
+  Both are written by `publicrecord.Encode`: a list is never null and a time is spelled as
+  protojson does. A command's time keeps the zone the command put it in (Ember's follow-ups are
+  in the user's), so a record of the app's own is in UTC before it is printed.
 
 The checker sees what is declared. Three things it cannot: the values that a `when` fact or a wake's
 payload gets at runtime, a default that is only in an operation's doc if it is no number, and

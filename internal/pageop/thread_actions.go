@@ -11,8 +11,7 @@ func init() {
 	for _, p := range []plugin.Provider{
 		plugin.ByCommand(pageapi.ThreadRename, nil, nil),
 		plugin.ByCommand(pageapi.ThreadPin, nil, nil),
-		// Without archived the command toggles.
-		plugin.ByCommand(pageapi.ThreadArchive, nil, map[string]string{"archived": "true"}),
+		plugin.ByCommand(pageapi.ThreadArchive, nil, nil),
 		// The command finds the tab's thread by itself.
 		plugin.ByCommand(pageapi.ComposerStage, nil, nil),
 	} {

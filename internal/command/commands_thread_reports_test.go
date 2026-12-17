@@ -127,14 +127,14 @@ func TestThreadReports(t *testing.T) {
 			if res.Message != tt.wantMsg {
 				t.Errorf("output =\n%s\nwant\n%s", res.Message, tt.wantMsg)
 			}
-			reports, ok := res.JSON.([]command.ThreadReport)
+			reports, ok := res.JSON.([]command.ReportedThread)
 			if !ok {
 				t.Fatalf("JSON = %T", res.JSON)
 			}
 			var ids, stale []string
 			for _, r := range reports {
 				ids = append(ids, r.ID)
-				if r.Stale {
+				if r.Report != nil && r.Report.Stale {
 					stale = append(stale, r.ID)
 				}
 			}
@@ -154,8 +154,8 @@ func TestThreadReports(t *testing.T) {
 	}
 }
 
-// The --json answer is compact: the report's data as an object, the thread status
-// without its reason, none for no report, labels never null.
+// The --json answer is compact: the report as the thread record has it, the thread status
+// without its reason, no report when there is none, labels never null.
 func TestThreadReportsJSON(t *testing.T) {
 	at := timestamppb.New(time.Date(2026, 10, 18, 9, 30, 0, 0, time.UTC))
 	reg := command.NewRegistry()
@@ -175,9 +175,9 @@ func TestThreadReportsJSON(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := `[{"id":"s-1","name":"a","status":"attention","reportStatus":"done","reportSummary":"ok","reportData":{"n":1},` +
-		`"reportAt":"2026-10-18T09:30:00Z","createdBy":"s-0","labels":["x"]},` +
-		`{"id":"s-2","name":"","status":"busy","reportStatus":"none","createdBy":"","labels":[]}]`
+	want := `[{"id":"s-1","name":"a","status":"attention","report":{"status":"done","summary":"ok","data":"{\"n\": 1}","at":"2026-10-18T09:30:00Z"},` +
+		`"createdBy":"s-0","labels":["x"],"costUsd":0},` +
+		`{"id":"s-2","status":"busy","labels":[],"costUsd":0}]`
 	if js != want {
 		t.Errorf("JSON =\n%s\nwant\n%s", js, want)
 	}

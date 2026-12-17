@@ -1,6 +1,9 @@
 package command
 
-import "context"
+import (
+	"context"
+	"reflect"
+)
 
 // ViewComposerHistory is the ShowView name of composer.history: the "Previous prompts"
 // picker. An action on per-window GUI state like ViewBack: a window whose keyboard is in
@@ -14,6 +17,7 @@ const ViewComposerHistory = "composer.history"
 func (d ViewDeps) composerHistoryCommand() Command {
 	return Command{
 		Name:        "composer.history",
+		JSON:        reflect.TypeFor[EmitResult](),
 		NoIndex:     true,
 		Title:       "Previous Prompts",
 		Description: "Show the prompts you sent, to put one back in the composer: above the focused composer, else in the command palette.",

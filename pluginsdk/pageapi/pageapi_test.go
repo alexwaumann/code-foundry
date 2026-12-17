@@ -403,7 +403,7 @@ func TestLookup(t *testing.T) {
 		t.Error("plugin management is open to pages")
 	}
 	archive, _ := Lookup("thread.archive")
-	if got := Names(archive.OutsideArgs()); len(archive.Args()) != 0 || !slices.Equal(got, []string{"id"}) {
+	if got := Names(archive.OutsideArgs()); !slices.Equal(Names(archive.Args()), []string{"archived"}) || !slices.Equal(got, []string{"archived", "id"}) {
 		t.Errorf("thread.archive takes %q outside a plugin, %v in one", got, archive.Args())
 	}
 	merge, _ := Lookup("pr.merge")

@@ -78,9 +78,7 @@ func TestThreadAgentsCommand(t *testing.T) {
 			t.Errorf("message lacks %q:\n%s", w, res.Message)
 		}
 	}
-	if j, ok := res.JSON.(*v1.ThreadAgentsChange); !ok || j.GetThreadId() != "s1" || len(j.GetAgents()) != 2 {
-		t.Errorf("json %+v", res.JSON)
-	}
+	// Its --json is the read thread.agents's, which internal/pageop tests.
 	_, err = reg.Invoke(context.Background(), command.Context{}, "thread.agents", map[string]string{"id": "nope"})
 	var ce *connect.Error
 	if !errors.As(err, &ce) || ce.Code() != connect.CodeNotFound {

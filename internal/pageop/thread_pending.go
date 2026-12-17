@@ -2,11 +2,11 @@ package pageop
 
 import (
 	"context"
-	"encoding/json"
 	"slices"
 	"strings"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/internal/publicrecord"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
@@ -59,44 +59,7 @@ func (p threadPending) Changes(a pageapi.ThreadPendingArgs) []plugin.Change {
 	return []plugin.Change{calm(p.onThreadLog(a.ID, thread.PendingChanged{}), p.onThread(a.ID))}
 }
 
-// requestOf is the permission or the question that it is, nil for any other item.
-func requestOf(it *v1.ThreadItem) *v1.ThreadRequestItem {
-	if q := it.GetQuestion(); q != nil {
-		return q
-	}
-	return it.GetPermission()
-}
-
 // threadRequest is what it asks of the user, all of it or at the sizes of a list.
 func threadRequest(it *v1.ThreadItem, whole bool) pageapi.ThreadRequest {
-	r := requestOf(it)
-	out := pageapi.ThreadRequest{
-		RequestID: r.GetRequestId(), Kind: pageapi.RequestPermission, Tool: r.GetToolName(), ToolUseID: r.GetToolUseId(), DisplayName: r.GetDisplayName(),
-		Title: r.GetTitle(), Description: r.GetDescription(), Input: r.GetInputJson(), BlockedPath: r.GetBlockedPath(), Reason: r.GetDecisionReason(),
-		AllowForSession: r.GetSuggestionsJson() != "", AgentID: r.GetAgentId(),
-	}
-	var input struct {
-		Plan      string
-		Questions []pageapi.ThreadQuestion
-	}
-	_ = json.Unmarshal([]byte(r.GetInputJson()), &input) // of any other tool it can be anything
-	switch {
-	case it.GetQuestion() != nil:
-		out.Kind, out.Questions = pageapi.RequestQuestion, input.Questions
-	case r.GetToolName() == planTool:
-		out.Kind, out.Plan = pageapi.RequestPlan, input.Plan
-	}
-	if !whole {
-		var input, plan bool
-		out.Input, input = cut(out.Input, maxToolText)
-		out.Plan, plan = cut(out.Plan, maxItemText)
-		out.InputCut = input || plan
-	}
-	if u := r.GetPassedUp(); u != nil {
-		out.PassedUp = &pageapi.PassedUpRequest{ThreadID: u.GetFromThreadId(), Name: u.GetFromName(), ThreadAsk: u.GetThreadAsk(), Assuming: u.GetAssuming(), ByApp: u.GetByApp()}
-	}
-	return out
+	return publicrecord.Request(it, whole)
 }
-
-// planTool is the tool with which Claude asks to have its plan approved.
-const planTool = "ExitPlanMode"

@@ -2423,6 +2423,10 @@
       "args": {
         "descendants-of": {
           "id": "thread"
+        },
+        "ids": {
+          "id": "thread",
+          "idList": true
         }
       }
     },
@@ -2609,6 +2613,9 @@
           "context": "thread",
           "required": true,
           "id": "thread"
+        },
+        "pinned": {
+          "required": true
         }
       }
     },
@@ -2673,7 +2680,7 @@
     "thread.prompts": {
       "noKeybinding": true,
       "args": {
-        "thread": {
+        "id": {
           "context": "thread",
           "id": "thread"
         }

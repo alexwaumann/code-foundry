@@ -3,10 +3,13 @@ package command
 import (
 	"context"
 	"fmt"
+	"reflect"
 
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/internal/publicrecord"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // threadCompact is thread.compact: /compact for a thread at its prompt, from the
@@ -14,6 +17,7 @@ import (
 func threadCompact(b ThreadBackend, idArg ArgSpec) Command {
 	return Command{
 		Name:        "thread.compact",
+		JSON:        reflect.TypeFor[pageapi.TranscriptItem](),
 		Title:       "Compact Thread",
 		Description: "Send /compact to a thread; a stopped one starts with it. Refused mid-turn.",
 		Category:    "Thread",
@@ -30,7 +34,7 @@ func threadCompact(b ThreadBackend, idArg ArgSpec) Command {
 			if n := item.GetOrdinal(); n > 0 {
 				msg += fmt.Sprintf(" (#%d); %s", n, sendNext(ctx, b, uctx.CallerThreadID, id, n))
 			}
-			return Result{Message: msg, JSON: item}, nil
+			return Result{Message: msg, JSON: publicrecord.Item(item, true)}, nil
 		},
 	}
 }

@@ -3,6 +3,7 @@ package command
 import (
 	"context"
 	"fmt"
+	"reflect"
 	"strings"
 	"text/tabwriter"
 	"time"
@@ -12,6 +13,7 @@ import (
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	layoutstore "github.com/alexwaumann/code-foundry/internal/store/layout"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // A thread's MCP servers (docs/notes/mcp-panel.md): thread.mcp prints them,
@@ -51,6 +53,7 @@ func RegisterMcp(r *Registry, b McpBackend, e Emitter, opts ...McpOption) error 
 	cmds := []Command{
 		{
 			Name:      "thread.mcp",
+			JSON:      reflect.TypeFor[pageapi.ThreadMCPStatus](),
 			NoPalette: true,
 			Title:     "Show Thread MCP Servers",
 			Description: "Print a thread's MCP servers as Claude last reported them (checked at the start of every turn): " +
@@ -60,20 +63,21 @@ func RegisterMcp(r *Registry, b McpBackend, e Emitter, opts ...McpOption) error 
 			Args: []ArgSpec{
 				positional(idArg),
 				{Name: "refresh", Type: Bool, CLIOnly: true, Description: "Ask Claude now instead of showing the last check (starts Claude if it is not running)"},
-				{Name: "full", Type: Bool, Description: "List each server's tools with their hints"},
+				{Name: "full", Type: Bool, CLIOnly: true, Description: "List each server's tools with their hints"},
 			},
 			When: hasThread,
-			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
+			Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
 				res, err := b.McpStatus(ctx, connect.NewRequest(&v1.McpStatusRequest{ThreadId: a.String("id"), Refresh: a.Bool("refresh")}))
 				if err != nil {
 					return Result{}, err
 				}
 				st := res.Msg.GetStatus()
-				return Result{Message: FormatMcpStatus(st, a.Bool("full"), time.Now()), JSON: res.Msg}, nil
+				return withRead[pageapi.ThreadMCPStatus](ctx, r, uctx, "thread.mcp", a, Result{Message: FormatMcpStatus(st, a.Bool("full"), time.Now())}, nil)
 			},
 		},
 		Command{
 			Name:      "thread.mcp-reconnect",
+			JSON:      reflect.TypeFor[McpReconnected](),
 			NoPalette: true,
 			Title:     "Reconnect Thread MCP Server",
 			Description: "Reconnect one of a thread's MCP servers (starting Claude if it is not running), then check them again. " +
@@ -84,7 +88,7 @@ func RegisterMcp(r *Registry, b McpBackend, e Emitter, opts ...McpOption) error 
 				{Name: "server", Type: String, Required: true, Description: "The server's name as thread.mcp prints it"},
 			},
 			When: hasThread,
-			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
+			Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
 				name := a.String("server")
 				res, err := b.McpReconnect(ctx, connect.NewRequest(&v1.McpReconnectRequest{ThreadId: a.String("id"), ServerName: name}))
 				if err != nil {
@@ -100,7 +104,12 @@ func RegisterMcp(r *Registry, b McpBackend, e Emitter, opts ...McpOption) error 
 				if e := res.Msg.GetError(); e != "" {
 					msg = fmt.Sprintf("reconnect %s failed: %s (%s)", name, e, status)
 				}
-				return Result{Message: msg, JSON: res.Msg}, nil
+				// The check after the attempt, as thread.mcp reads it.
+				st, _, err := readAs[pageapi.ThreadMCPStatus](ctx, r, uctx, "thread.mcp", map[string]any{"id": a.String("id")})
+				if err != nil {
+					return Result{}, err
+				}
+				return Result{Message: msg, JSON: McpReconnected{Status: st, Error: res.Msg.GetError()}}, nil
 			},
 		},
 	}

@@ -13,7 +13,7 @@ import (
 	"google.golang.org/protobuf/reflect/protoreflect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
-	"github.com/alexwaumann/code-foundry/internal/publicvalue"
+	"github.com/alexwaumann/code-foundry/internal/publicrecord"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
@@ -201,18 +201,10 @@ func (d Deps) onThreadLog(id string, kinds ...thread.ThreadEvent) plugin.Change 
 }
 
 // named is an enum's value as a page gets it, "" for one that says nothing.
-func named[T pageapi.Enum](e protoreflect.Enum) T { return closed[T](publicvalue.Of(e)) }
+func named[T pageapi.Enum](e protoreflect.Enum) T { return publicrecord.Named[T](e) }
 
-// closed is a word of a store as one of T's values, "" for one that T does not have. What
-// Claude Code or GitHub calls something can get a new word any day, and a page then rather
-// misses that field than the whole result.
-func closed[T pageapi.Enum](word string) T {
-	var v T
-	if word = publicvalue.Word(word); slices.Contains(v.Values(), word) {
-		reflect.ValueOf(&v).Elem().SetString(word)
-	}
-	return v
-}
+// closed is a word of a store as one of T's values, "" for one that T does not have.
+func closed[T pageapi.Enum](word string) T { return publicrecord.Closed[T](word) }
 
 // allClosed is closed for each of a list, without those that T does not have.
 func allClosed[T interface {
@@ -230,19 +222,7 @@ func allClosed[T interface {
 }
 
 // nameValues is m in the order of its names.
-func nameValues(m map[string]string) []pageapi.NameValue {
-	var out []pageapi.NameValue
-	for name, value := range m {
-		out = append(out, pageapi.NameValue{Name: name, Value: value})
-	}
-	slices.SortFunc(out, func(a, b pageapi.NameValue) int { return strings.Compare(a.Name, b.Name) })
-	return out
-}
+func nameValues(m map[string]string) []pageapi.NameValue { return publicrecord.NameValues(m) }
 
 // cut is the start of s, at most most bytes of it and no half character.
-func cut(s string, most int) (string, bool) {
-	if len(s) <= most {
-		return s, false
-	}
-	return strings.ToValidUTF8(s[:most], ""), true
-}
+func cut(s string, most int) (string, bool) { return publicrecord.Cut(s, most) }

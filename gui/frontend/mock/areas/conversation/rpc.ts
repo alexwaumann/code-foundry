@@ -8,7 +8,7 @@ import { Code, ConnectError } from "@connectrpc/connect";
 import { RemovedThreadSchema } from "../../../src/gen/codefoundry/v1/thread_lifecycle_pb";
 import { CommandError } from "../../errors";
 import type { InvokeOut } from "../../gitops";
-import { removedWaitResult } from "../lifecycleWords";
+import { removedError } from "../lifecycleWords";
 
 /** A CommandError as the Connect error the daemon answers with; any other error as it is. */
 export function connectError(err: unknown): ConnectError {
@@ -42,13 +42,13 @@ export async function rpcAsync<T>(fn: () => Promise<T>): Promise<T> {
 
 /**
  * fn's answer, or, when it finds the thread removed (a NotFound with its RemovedThread),
- * removedWaitResult: thread.send's, thread.read's and thread.items' exit 1 (removedFrom).
+ * removedError: thread.read's and thread.items' not found, with what is known of it (removedFrom).
  */
 export async function orRemoved(fn: () => Promise<InvokeOut>): Promise<InvokeOut> {
   try {
     return await fn();
   } catch (err) {
-    if (err instanceof CommandError && err.detail?.removed) return removedWaitResult(create(RemovedThreadSchema, err.detail.removed), "");
+    if (err instanceof CommandError && err.detail?.removed) throw removedError(create(RemovedThreadSchema, err.detail.removed), "");
     throw err;
   }
 }

@@ -3,11 +3,13 @@ package command_test
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/command"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // A thread putting itself away mid-turn (docs/notes/self-put-away.md): asked nothing, told
@@ -81,11 +83,11 @@ func TestThreadPutsItselfAway(t *testing.T) {
 			if !strings.Contains(res.Message, tt.wantMsg) {
 				t.Errorf("message = %q, want %q", res.Message, tt.wantMsg)
 			}
-			d, ok := res.JSON.(command.Deferred)
+			d, _ := res.JSON.(pageapi.ThreadBatch)
 			switch {
-			case tt.wantDo == "" && ok:
+			case tt.wantDo == "" && len(d.Deferred) > 0:
 				t.Errorf("json = %+v, want it done now", res.JSON)
-			case tt.wantDo != "" && (!ok || !d.Deferred || d.ID != "s5" || d.Action != tt.wantDo):
+			case tt.wantDo != "" && !slices.Equal(d.Deferred, []string{"s5"}):
 				t.Errorf("json = %+v, want deferred %s of s5", res.JSON, tt.wantDo)
 			}
 			by := ""
@@ -142,7 +144,7 @@ func TestThreadArchivesItselfAmongIDs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	out, ok := res.JSON.(command.ThreadsResult)
+	out, ok := res.JSON.(pageapi.ThreadBatch)
 	if !ok || len(out.Done) != 2 || len(out.Deferred) != 1 || out.Deferred[0] != "s5" {
 		t.Errorf("json = %+v", res.JSON)
 	}

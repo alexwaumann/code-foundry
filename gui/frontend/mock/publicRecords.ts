@@ -1,0 +1,152 @@
+/**
+ * The records the reads and the commands give (internal/publicrecord): a thread, a removed one, a
+ * wake subscription, a transcript item, from the app's messages. Imports no area, so that both the
+ * reads and the areas' commands can use it.
+ */
+import type { DescMessage, MessageInitShape } from "@bufbuild/protobuf";
+import { RemovedThreadSchema, ThreadSchema } from "../src/gen/codefoundry/v1/thread_lifecycle_pb";
+import { ThreadItemSchema } from "../src/gen/codefoundry/v1/thread_pb";
+import { ThreadSubscriptionSchema } from "../src/gen/codefoundry/v1/thread_subscriptions_pb";
+import { publicJson } from "./publicValue";
+
+export type Json = Record<string, unknown>;
+
+/** A message as Go's getters see it: what has no value is not there, also an enum's first one. */
+export const message = <D extends DescMessage>(schema: D, init: MessageInitShape<D>) => publicJson(schema, init);
+
+export const text = (v: unknown) => (typeof v === "string" ? v : "");
+export const list = (v: unknown) => (Array.isArray(v) ? v as Json[] : []);
+export const strings = (v: unknown) => (Array.isArray(v) ? v as string[] : []);
+/** An int64 is a string in a message. */
+export const number = (v: unknown) => Number(v ?? 0);
+export const nameValues = (v: unknown) => Object.entries((v ?? {}) as Record<string, string>).sort(([a], [b]) => (a < b ? -1 : 1)).map(([name, value]) => ({ name, value }));
+
+export function report(m: Json) {
+  if (!m.reportStatus) return undefined;
+  return { status: m.reportStatus, summary: m.reportSummary, data: m.reportData, at: m.reportAt, stale: m.reportStale };
+}
+
+/** The sum of a thread's buckets (threadTokens). */
+export function tokens(usage: Json[]) {
+  if (!usage.length) return undefined;
+  const sum = (...names: string[]) => usage.reduce((n, b) => n + names.reduce((m, name) => m + number(b[name]), 0), 0);
+  return { requests: sum("requests"), input: sum("input"), output: sum("output"), cacheRead: sum("cacheRead"), cacheWrite: sum("cacheWrite5m", "cacheWrite1h") };
+}
+
+/** The app's thread with the names it has for a page (internal/pageop ThreadSummary). */
+export function threadSummary(thread: unknown): Json {
+  const t = thread as Json;
+  const background = { agentCount: t.backgroundAgentsRunning, shellCount: t.backgroundShellsRunning, shells: t.backgroundShells, wakePending: t.backgroundWakePending };
+  const snoozeEvent = t.snoozeEvent as Json | undefined;
+  return {
+    ...t, contextTokens: number(t.contextTokens), contextWindow: number(t.contextWindow),
+    checkouts: list(t.checkoutPaths).filter((c) => c.path),
+    linkedPullRequests: list(t.linkedPullRequests).map(({ slug, ...l }) => ({ ...l, repo: slug })),
+    report: report(t), usageTotal: tokens(list(t.usage)),
+    autoSavedAfterSeconds: Math.floor(Number.parseFloat(text(t.autoSavedAfter) || "0")),
+    snoozeEvent: snoozeEvent && { ...snoozeEvent, args: nameValues(snoozeEvent.args), snoozedAt: snoozeEvent.since },
+    background: Object.values(background).some((v) => (Array.isArray(v) ? v.length : v)) ? background : undefined,
+  };
+}
+
+/** A thread as a command's --json gives it: as thread.get reads it (publicrecord.Thread). */
+export function threadRecord(t: MessageInitShape<typeof ThreadSchema>): Json {
+  return threadSummary(message(ThreadSchema, t));
+}
+
+/** A wake subscription as thread.subscriptions reads it (publicrecord.Subscriptions). */
+export function subscriptionRecord(sub: MessageInitShape<typeof ThreadSubscriptionSchema>): Json {
+  const m = message(ThreadSubscriptionSchema, sub);
+  return { ...m, args: nameValues(m.args), firedCount: number(m.firedCount) };
+}
+
+/** A removed thread as thread.removed reads it (publicrecord.Removed). */
+export function removedRecord(r: MessageInitShape<typeof RemovedThreadSchema>): Json {
+  const m = message(RemovedThreadSchema, r);
+  return { ...m, labels: strings(m.labels), report: report(m) };
+}
+
+// The sizes of a page of a conversation (thread_transcript.go).
+export const MAX_TEXT = 32 << 10, MAX_TOOL_TEXT = 4 << 10, MAX_PAGE = 1 << 20;
+
+export const KINDS: Readonly<Record<string, string>> = {
+  userMessage: "user-message", assistantText: "assistant-text", thinking: "thinking", toolCall: "tool-call", permission: "permission", question: "question",
+  turnEnd: "turn-end", error: "error", compaction: "compaction", commandOutput: "command-output", note: "note", html: "html", theme: "theme",
+};
+
+/** The start of s, at most most bytes of it and no half character. */
+export function cut(s: string, most: number): { text: string; cut: boolean } {
+  const bytes = Buffer.from(s);
+  if (bytes.length <= most) return { text: s, cut: false };
+  return { text: bytes.subarray(0, most).toString().replace(/�+$/, ""), cut: true };
+}
+
+/** What a permission or a question asks of the user (threadRequest). */
+export function threadRequest(kind: string, r: Json, whole: boolean) {
+  let given: { plan?: string; questions?: unknown } = {};
+  try { given = (JSON.parse(text(r.inputJson)) ?? {}) as typeof given; } catch { /* of any other tool it can be anything */ }
+  const plan = r.toolName === "ExitPlanMode" && kind === "permission";
+  const input = cut(text(r.inputJson), whole ? Infinity : MAX_TOOL_TEXT), planned = cut(plan ? given.plan ?? "" : "", whole ? Infinity : MAX_TEXT);
+  const up = r.passedUp as Json | undefined;
+  return {
+    ...r, kind: plan ? "plan" : kind, tool: r.toolName, input: input.text, plan: planned.text, inputCut: input.cut || planned.cut,
+    allowForSession: !!r.suggestionsJson, questions: kind === "question" ? given.questions : undefined,
+    passedUp: up && { ...up, threadId: up.fromThreadId, name: up.fromName },
+  };
+}
+
+/** An item as a page gets it, whole or at the sizes of a page of the conversation (transcriptItem, publicrecord.Item). */
+export function transcriptItem(init: MessageInitShape<typeof ThreadItemSchema>, whole: boolean): Json {
+  const m = message(ThreadItemSchema, init);
+  const name = Object.keys(KINDS).find((k) => m[k]) ?? "", p = (m[name] ?? {}) as Json;
+  let shorter = false;
+  const sized = (v: unknown, most: number) => {
+    const s = cut(text(v), whole ? Infinity : most);
+    shorter ||= s.cut;
+    return s.text;
+  };
+  const out: Json = { ...m, kind: KINDS[name], ordinal: number(m.ordinal), text: sized(name === "compaction" ? p.summary : p.text, MAX_TEXT) };
+  switch (name) {
+    case "userMessage":
+      out.message = { ...p, composerText: sized(p.composerText, MAX_TEXT), wake: sized(p.wakeJson, MAX_TOOL_TEXT), seedPrefix: sized(p.seedPrefix, MAX_TOOL_TEXT), origin: p.origin ?? "user" };
+      break;
+    case "assistantText":
+      out.apiError = p.apiError;
+      break;
+    case "toolCall":
+      out.tool = { ...p, input: sized(p.inputJson, MAX_TOOL_TEXT), output: sized(p.output, MAX_TOOL_TEXT), hasResult: !!p.resultJson, result: whole ? p.resultJson : undefined };
+      break;
+    case "permission":
+    case "question": {
+      const request = threadRequest(name, p, whole);
+      shorter ||= request.inputCut;
+      out.request = { ...request, answers: nameValues(p.answers).map(({ name: question, value: answer }) => ({ question, answer })) };
+      break;
+    }
+    case "turnEnd":
+      out.turn = {
+        ...p, durationMs: number(p.durationMs), costUsd: p.turnCostUsd, sessionCostUsd: p.costUsd,
+        usage: { input: number(p.inputTokens), output: number(p.outputTokens), cacheRead: number(p.cacheReadTokens), cacheWrite: number(p.cacheWriteTokens) },
+      };
+      break;
+    case "compaction":
+      out.compaction = { trigger: p.trigger, before: number(p.preTokens), after: number(p.postTokens) };
+      break;
+    case "note": {
+      const sent = p.sent as Json | undefined;
+      out.note = { createdBy: p.createdBy, sent: sent && { ...sent, ordinal: number(sent.ordinal) } };
+      break;
+    }
+    case "html":
+      out.html = whole ? p : { ...p, markup: undefined, thumbnail: undefined };
+      shorter = !whole && !!(p.markup || p.thumbnail);
+      break;
+    case "theme": {
+      const theme = (p.theme ?? {}) as Json;
+      out.theme = { ...p, id: theme.id, name: theme.name };
+      break;
+    }
+  }
+  out.cut = shorter;
+  return out;
+}

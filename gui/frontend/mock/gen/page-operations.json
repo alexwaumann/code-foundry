@@ -300,6 +300,9 @@
     "thread.agents": {
       "result": "ThreadAgentList"
     },
+    "thread.archive": {
+      "result": "ThreadBatch"
+    },
     "thread.attachment": {
       "result": "AttachmentPart"
     },
@@ -7889,6 +7892,22 @@
         }
       ]
     },
+    "ThreadBatch": {
+      "fields": [
+        {
+          "name": "done",
+          "type": "string[]"
+        },
+        {
+          "name": "failed",
+          "type": "ThreadFailure[]"
+        },
+        {
+          "name": "deferred",
+          "type": "string[]"
+        }
+      ]
+    },
     "ThreadCheckout": {
       "fields": [
         {
@@ -7989,6 +8008,18 @@
         {
           "name": "workspaceStrays",
           "type": "string[]"
+        }
+      ]
+    },
+    "ThreadFailure": {
+      "fields": [
+        {
+          "name": "id",
+          "type": "string"
+        },
+        {
+          "name": "error",
+          "type": "string"
         }
       ]
     },

@@ -222,16 +222,15 @@ func TestThreadLifecycleCommands(t *testing.T) {
 			wantReqs: []proto.Message{&v1.GetThreadRequest{Id: "s5"}, &v1.RunInThreadRequest{Id: "s5", ProjectId: "api"}}},
 		// From a thread's CLI the pin names the thread that asks: the daemon refuses it on a
 		// snoozed or archived thread that thread did not create.
-		{name: "pin toggles an unpinned thread on", cmd: "thread.pin", ctx: command.Context{ActiveThreadID: "s5"},
+		{name: "pin from a thread's CLI", cmd: "thread.pin", ctx: command.Context{ActiveThreadID: "s5"}, args: map[string]string{"pinned": "true"},
+			current:  &v1.Thread{Pinned: true},
 			wantMsg:  "pinned thread s5",
-			wantReqs: []proto.Message{&v1.GetThreadRequest{Id: "s5"}, &v1.PinThreadRequest{Id: "s5", Pinned: true, ByThreadId: "s5"}}},
-		{name: "pin from the app is the user's", cmd: "thread.pin", ctx: command.Context{ActiveThreadID: "s5", ActiveView: "thread"},
+			wantReqs: []proto.Message{&v1.PinThreadRequest{Id: "s5", Pinned: true, ByThreadId: "s5"}}},
+		{name: "pin from the app is the user's", cmd: "thread.pin", ctx: command.Context{ActiveThreadID: "s5", ActiveView: "thread"}, args: map[string]string{"pinned": "true"},
+			current:  &v1.Thread{Pinned: true},
 			wantMsg:  "pinned thread s5",
-			wantReqs: []proto.Message{&v1.GetThreadRequest{Id: "s5"}, &v1.PinThreadRequest{Id: "s5", Pinned: true}}},
-		{name: "pin toggles a pinned thread off", cmd: "thread.pin", args: map[string]string{"id": "s5"},
-			current:  &v1.Thread{Name: "drv", Pinned: true},
-			wantMsg:  "unpinned thread drv (s5)",
-			wantReqs: []proto.Message{&v1.GetThreadRequest{Id: "s5"}, &v1.PinThreadRequest{Id: "s5"}}},
+			wantReqs: []proto.Message{&v1.PinThreadRequest{Id: "s5", Pinned: true}}},
+		{name: "pin needs pinned", cmd: "thread.pin", args: map[string]string{"id": "s5"}, wantErr: command.ErrInvalidArgs},
 		// The summary says what placement did with the primary (fuzz finding A7).
 		{name: "like: a worktree another thread has", cmd: "thread.new", args: map[string]string{"like": "s-0", "project": "web", "worktree": "/wt/web"},
 			placement: &v1.CreateThreadResponse{ExistingWorktree: true, SharedWith: "race-a (s-0)"},

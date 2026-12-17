@@ -4,12 +4,15 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"reflect"
 	"strings"
 
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/model"
+	"github.com/alexwaumann/code-foundry/internal/publicrecord"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // Models and effort (reasoning) levels offered for new threads, both from internal/model.
@@ -149,6 +152,7 @@ func RegisterThreadLifecycle(r *Registry, b ThreadBackend, e Emitter, opts ...Th
 	return r.RegisterAll(
 		Command{
 			Name:  "thread.new",
+			JSON:  threadRecord,
 			Title: "New Thread",
 			Description: "Start Claude Code in a worktree (default: the active worktree, else the active project's main worktree, else where the thread this runs in runs), or in a new worktree. " +
 				"Inside a thread it copies that thread's projects, branch and mode. " +
@@ -186,7 +190,7 @@ func RegisterThreadLifecycle(r *Registry, b ThreadBackend, e Emitter, opts ...Th
 				{Name: "notify-repeat", Type: Bool, Description: "With notify: keep waking the creator each time the thread settles, until it is archived"},
 				{Name: "notify-group", Type: String, Description: "Like notify, but one wake for the group: its threads' wakes wait until all of them settled, and come at once for a failure, a prompt or a question"},
 				createdFocusArg,
-				{Name: "request-id", Type: String, Description: "An idempotency key (at most 128 characters): repeating thread.new with a key its creator used " +
+				{Name: "key", Type: String, Description: "An idempotency key (at most 128 characters): repeating thread.new with a key its creator used " +
 					"in the last 24 hours prints the thread made then and starts nothing"},
 				composeArg,
 			},
@@ -208,7 +212,7 @@ func RegisterThreadLifecycle(r *Registry, b ThreadBackend, e Emitter, opts ...Th
 					WorkspaceId: ws, NoProject: a.Bool("no-project"),
 					ProjectIds: projects, LikeThreadId: a.String("like"), NewBranch: a.Bool("new-branch"),
 					CreatedBy: a.String("created-by"), Brief: a.String("brief"), Labels: splitList(a.String("labels")),
-					Notify: a.Bool("notify") || a.String("notify-group") != "", NotifyGroup: a.String("notify-group"), RequestId: a.String("request-id"),
+					Notify: a.Bool("notify") || a.String("notify-group") != "", NotifyGroup: a.String("notify-group"), RequestId: a.String("key"),
 					NotifyRepeat:    a.Bool("notify-repeat"),
 					BackgroundSetup: a.Bool("background-setup"), DraftJson: a.String("draft-json"),
 					// A model or effort from the settings' default, not chosen: a resident's
@@ -283,7 +287,7 @@ func RegisterThreadLifecycle(r *Registry, b ThreadBackend, e Emitter, opts ...Th
 				if res.Msg.GetReused() {
 					// The JSON is the thread, as the first time.
 					return Result{Message: "thread " + threadLabel(s) + " in " + s.GetWorktreePath() +
-						" was created earlier for request id " + req.GetRequestId() + "; nothing new started", JSON: s}, nil
+						" was created earlier for request id " + req.GetRequestId() + "; nothing new started", JSON: publicrecord.Thread(s)}, nil
 				}
 				focusCreated(e, a, s)
 				msg := createdMessage(req, res.Msg, r.projectNamer(ctx))
@@ -295,12 +299,13 @@ func RegisterThreadLifecycle(r *Registry, b ThreadBackend, e Emitter, opts ...Th
 				if req.GetNotify() {
 					msg += "; " + notifyLine(req)
 				}
-				return Result{Message: msg, JSON: s, Warnings: warnings}, nil
+				return Result{Message: msg, JSON: publicrecord.Thread(s), Warnings: warnings}, nil
 			},
 		},
 		threadNewLike(r, b, e, o),
 		Command{
 			Name:         "thread.focus",
+			JSON:         reflect.TypeFor[EmitResult](),
 			NoPalette:    true,
 			Title:        "Focus Thread",
 			Description:  "Show a thread in every connected window: the shell window switches to the thread's space and focuses its tab, opening it when it is closed (thread.open --focus).",
@@ -332,6 +337,7 @@ func RegisterThreadLifecycle(r *Registry, b ThreadBackend, e Emitter, opts ...Th
 		},
 		Command{
 			Name:        "thread.rename",
+			JSON:        NoJSON,
 			Title:       "Rename Thread",
 			Description: "Set the thread's name. Turns off automatic naming.",
 			Category:    "Thread",
@@ -343,11 +349,12 @@ func RegisterThreadLifecycle(r *Registry, b ThreadBackend, e Emitter, opts ...Th
 				if err != nil {
 					return Result{}, err
 				}
-				return Result{Message: "renamed thread " + threadLabel(res.Msg.GetThread()), JSON: res.Msg.GetThread()}, nil
+				return Result{Message: "renamed thread " + threadLabel(res.Msg.GetThread())}, nil
 			},
 		},
 		Command{
 			Name:        "thread.regenerate-name",
+			JSON:        threadRecord,
 			NoIndex:     true,
 			Title:       "Regenerate Thread Name",
 			Description: "Name the thread again by its overall task, from its first message and latest turns.",
@@ -359,11 +366,12 @@ func RegisterThreadLifecycle(r *Registry, b ThreadBackend, e Emitter, opts ...Th
 				if err != nil {
 					return Result{}, err
 				}
-				return Result{Message: "renamed thread " + threadLabel(res.Msg.GetThread()), JSON: res.Msg.GetThread()}, nil
+				return Result{Message: "renamed thread " + threadLabel(res.Msg.GetThread()), JSON: publicrecord.Thread(res.Msg.GetThread())}, nil
 			},
 		},
 		Command{
 			Name:        "thread.fork",
+			JSON:        threadRecord,
 			Title:       "Fork Thread",
 			Description: "Start a new thread that continues this thread's conversation, all of it or, with at, up to and including one finished turn. The fork works in this thread's checkouts as they are now: files are never rewound to that turn.",
 			Category:    "Thread",
@@ -380,11 +388,12 @@ func RegisterThreadLifecycle(r *Registry, b ThreadBackend, e Emitter, opts ...Th
 				}
 				s := res.Msg.GetThread()
 				focusCreated(e, a, s)
-				return Result{Message: "forked " + a.String("id") + " into " + threadLabel(s), JSON: s}, nil
+				return Result{Message: "forked " + a.String("id") + " into " + threadLabel(s), JSON: publicrecord.Thread(s)}, nil
 			},
 		},
 		Command{
 			Name:         "thread.remove",
+			JSON:         reflect.TypeFor[pageapi.ThreadBatch](),
 			Title:        "Remove Thread",
 			Description:  "Forget a thread, stopping Claude first if it runs.",
 			Category:     "Thread",
@@ -418,24 +427,24 @@ func RegisterThreadLifecycle(r *Registry, b ThreadBackend, e Emitter, opts ...Th
 				if _, err := b.Remove(ctx, connect.NewRequest(&v1.RemoveThreadRequest{Id: id})); err != nil {
 					return Result{}, err
 				}
-				return Result{Message: "removed thread " + id}, nil
+				return Result{Message: "removed thread " + id, JSON: oneThread(id)}, nil
 			},
 		},
 		threadRunIn(b, idArg),
 		threadMove(r, b, idArg),
 		threadMoveOpen(e, idArg),
-		threadCheckouts(b),
-		threadPlacementCheck(b),
-		threadPrompts(b),
-		threadSearch(b),
+		threadCheckouts(r, b),
+		threadPlacementCheck(r, b),
+		threadPrompts(r, b),
+		threadSearch(r, b),
 		threadPin(b, idArg),
 		threadArchive(b, idArg, o.layout),
 		threadSnooze(b, idArg, o.layout),
 		threadSnoozeDefault(b, idArg),
 		threadSnoozeClear(b, idArg),
-		threadSnoozeEvents(b, idArg),
+		threadSnoozeEvents(r, b, idArg),
 		threadUnread(b, idArg),
-		threadGet(b, idArg),
+		threadGet(r, b, idArg),
 		threadLabelCmd(b, idArg),
 		threadReportCmd(b, idArg),
 		threadAskCmd(b, idArg),

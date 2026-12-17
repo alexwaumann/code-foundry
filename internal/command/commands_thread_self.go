@@ -2,6 +2,7 @@ package command
 
 import (
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // A thread putting itself away (docs/notes/self-put-away.md). Mid-turn, thread.archive
@@ -27,19 +28,8 @@ func waitsForTurn(c Context, s *v1.Thread) bool {
 	return askingThread(c) == s.GetId() && midTurn(s) != ""
 }
 
-// Deferred is the --json answer of thread.archive and thread.snooze when the thread
-// asked it of itself mid-turn: nothing happened yet.
-type Deferred struct {
-	Deferred bool   `json:"deferred"`
-	ID       string `json:"id"`
-	// Action is what the turn's end does: archive, snooze or save.
-	Action string `json:"action"`
-	// Until is a snooze's wake time (RFC 3339).
-	Until string `json:"until,omitempty"`
-}
-
-// deferredResult is the answer of a put-away that waits for the turn's end; what says what
-// will happen, without when.
-func deferredResult(action, what string, s *v1.Thread, until string) Result {
-	return Result{Message: what + " " + whenTurnEnds, JSON: Deferred{Deferred: true, ID: s.GetId(), Action: action, Until: until}}
+// deferredResult is the answer of a put-away of thread id that waits for the turn's end; what
+// says what will happen, without when.
+func deferredResult(what, id string) Result {
+	return Result{Message: what + " " + whenTurnEnds, JSON: pageapi.ThreadBatch{Done: []string{id}, Failed: []pageapi.ThreadFailure{}, Deferred: []string{id}}}
 }

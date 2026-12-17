@@ -3,21 +3,24 @@ package command
 import (
 	"context"
 	"fmt"
+	"reflect"
 	"slices"
 	"strings"
 
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // threadSnoozeEvents is thread.snooze.events: what a thread can be snoozed until now
 // (docs/notes/snooze-until-event.md): its open, non-draft pull requests with their pending
 // events, and running plugins' wake sources, each with the thread.snooze flags that pick it.
 // The GUI's Until event menu reads its JSON.
-func threadSnoozeEvents(b ThreadBackend, idArg ArgSpec) Command {
+func threadSnoozeEvents(r *Registry, b ThreadBackend, idArg ArgSpec) Command {
 	return Command{
 		Name:         "thread.snooze.events",
+		JSON:         reflect.TypeFor[pageapi.SnoozeChoices](),
 		ReadOnly:     true,
 		NoIndex:      true, // thread.snooze's description points here; the guide has no room
 		Title:        "List Snooze Events",
@@ -26,12 +29,13 @@ func threadSnoozeEvents(b ThreadBackend, idArg ArgSpec) Command {
 		NoPalette:    true,
 		NoKeybinding: true,
 		Args:         []ArgSpec{positional(idArg)},
-		Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
+		Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
 			res, err := b.SnoozeEvents(ctx, connect.NewRequest(&v1.SnoozeEventsRequest{Id: a.String("id")}))
 			if err != nil {
 				return Result{}, err
 			}
-			return Result{Message: snoozeEventsText(res.Msg), JSON: res.Msg}, nil
+			// What the read thread.snooze-events gives.
+			return withRecord[pageapi.SnoozeChoices](ctx, r, uctx, Result{Message: snoozeEventsText(res.Msg)}, "thread.snooze-events", map[string]any{"id": a.String("id")})
 		},
 	}
 }

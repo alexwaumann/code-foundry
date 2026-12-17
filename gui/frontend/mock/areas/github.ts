@@ -35,7 +35,9 @@ import {
   SetReviewRequestResponseSchema,
   SubmitPullRequestReviewResponseSchema,
 } from "../../src/gen/codefoundry/v1/gh_pb";
-import { LinkThreadPullRequestResponseSchema } from "../../src/gen/codefoundry/v1/thread_lifecycle_pb";
+import { LinkedPullRequestSchema } from "../../src/gen/codefoundry/v1/thread_lifecycle_pb";
+import { publicJson } from "../publicValue";
+import { threadRecord } from "../publicRecords";
 import type { ThreadService } from "../../src/gen/codefoundry/v1/thread_pb";
 import type { ProjectService } from "../../src/gen/codefoundry/v1/project_pb";
 import { CallOrigin, type UiContext } from "../../src/gen/codefoundry/v1/command_pb";
@@ -349,12 +351,9 @@ export const commands: AreaCommands = (world) => {
         const label = s.name ? `${s.name} (${s.id})` : s.id;
         const pr = `${r.link.slug}#${String(r.link.number)}`;
         const msg = r.linked ? `linked ${pr} to thread ${label}` : `thread ${label} already has ${pr} linked`;
-        const res = create(LinkThreadPullRequestResponseSchema, {
-          thread: world.threadMsg(s),
-          linked: r.linked,
-          link: linkedPullRequestMsg(r.link),
-        });
-        return out(msg, toJson(LinkThreadPullRequestResponseSchema, res));
+        // PullRequestLinked: the thread as thread.get reads it, and the link as its record has it.
+        const { slug, ...link } = publicJson(LinkedPullRequestSchema, linkedPullRequestMsg(r.link));
+        return out(msg, { thread: threadRecord(world.threadMsg(s)), linked: r.linked, pullRequest: { ...link, repo: slug } });
       },
     }),
   ];

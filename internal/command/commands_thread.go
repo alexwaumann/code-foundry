@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"maps"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -18,7 +19,9 @@ import (
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/internal/model"
+	"github.com/alexwaumann/code-foundry/internal/publicrecord"
 	"github.com/alexwaumann/code-foundry/internal/publicvalue"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // Threads (docs/notes/rendered-threads-1-daemon.md): the thread.* commands drive a
@@ -113,6 +116,15 @@ var (
 	_ ThreadBackend = codefoundryv1connect.ThreadServiceClient(nil)
 )
 
+// ThreadSent is thread.send's --json.
+type ThreadSent struct {
+	Item   pageapi.TranscriptItem `json:"item" doc:"The message, as thread.item gives it."`
+	Thread *pageapi.ThreadSummary `json:"thread,omitempty" doc:"With wait: the thread once it settled, as thread.wait gives it."`
+}
+
+// threadRecord is the --json of a command that prints a thread, as thread.get does.
+var threadRecord = reflect.TypeFor[pageapi.ThreadSummary]()
+
 // respondSettle is how long thread.respond (from the CLI) waits for Claude's next
 // request or the turn's end before it names what is still pending.
 const respondSettle = 500 * time.Millisecond
@@ -137,6 +149,7 @@ func RegisterThread(r *Registry, b ThreadBackend) error {
 	return r.RegisterAll(
 		Command{
 			Name:      "thread.send",
+			JSON:      reflect.TypeFor[ThreadSent](),
 			NoPalette: true,
 			Title:     "Send to Thread",
 			Description: "Send a message to a thread, also while it works: Claude picks it up mid-turn. " +
@@ -194,7 +207,7 @@ func RegisterThread(r *Registry, b ThreadBackend) error {
 					NoNotify: !a.Bool("notify") || a.Bool("wait"), Reply: replyMarks[reply],
 				}))
 				if r, ok := removedFrom(err); ok {
-					return removedWaitResult(r, ""), nil // exit 1, not a usage error
+					return Result{}, removedError(r, "") // exit 1, not a usage error
 				}
 				if err != nil {
 					return Result{}, err
@@ -212,17 +225,24 @@ func RegisterThread(r *Registry, b ThreadBackend) error {
 				case n > 0:
 					sent += "; " + sendNext(ctx, b, uctx.CallerThreadID, id, n)
 				}
+				out := ThreadSent{Item: publicrecord.Item(item, true)}
 				if !a.Bool("wait") {
-					return Result{Message: sent, JSON: item}, nil
+					return Result{Message: sent, JSON: out}, nil
 				}
 				// Past the message's own item: the status of the turn before it (still
 				// "finished" until the new turn's busy is published) does not count.
-				return waitThread(ctx, b, id, "settled", item.GetId(), limit, sent+"; ", by)
+				res2, err := waitThread(ctx, b, id, "settled", item.GetId(), limit, sent+"; ", by)
+				if t, ok := res2.JSON.(pageapi.ThreadSummary); ok {
+					out.Thread = &t
+				}
+				res2.JSON = out
+				return res2, err
 			},
 		},
 		threadCompact(b, idArg),
 		Command{
 			Name:      "thread.respond",
+			JSON:      reflect.TypeFor[pageapi.TranscriptItem](),
 			NoPalette: true,
 			Title:     "Answer Thread Request",
 			Description: "Answer a thread's pending permission request or question (default: the oldest pending one). " +
@@ -310,11 +330,12 @@ func RegisterThread(r *Registry, b ThreadBackend) error {
 				if after, err := b.ListItems(ctx, connect.NewRequest(&v1.ListThreadItemsRequest{ThreadId: id})); err == nil {
 					line += "; " + stillPending(after.Msg.GetSnapshot().GetPending(), pending.GetRequestId())
 				}
-				return Result{Message: line, JSON: res.Msg.GetItem()}, nil
+				return Result{Message: line, JSON: publicrecord.Item(res.Msg.GetItem(), true)}, nil
 			},
 		},
 		Command{
 			Name:        "thread.interrupt",
+			JSON:        NoJSON,
 			Title:       "Interrupt Thread",
 			Description: "Stop a thread's running turn. Pending requests are withdrawn.",
 			Category:    "Thread",
@@ -338,6 +359,7 @@ func RegisterThread(r *Registry, b ThreadBackend) error {
 		threadMessageResend(b, idArg),
 		Command{
 			Name:         "thread.items",
+			JSON:         reflect.TypeFor[[]pageapi.TranscriptItem](),
 			NoPalette:    true,
 			ReadOnly:     true,
 			Title:        "Show Thread Conversation",
@@ -352,17 +374,22 @@ func RegisterThread(r *Registry, b ThreadBackend) error {
 			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
 				res, err := b.ListItems(ctx, connect.NewRequest(&v1.ListThreadItemsRequest{ThreadId: a.String("id")}))
 				if r, ok := removedFrom(err); ok {
-					return removedWaitResult(r, ""), nil // exit 1, like thread.read
+					return Result{}, removedError(r, "") // exit 1, like thread.read
 				}
 				if err != nil {
 					return Result{}, err
 				}
 				snap := res.Msg.GetSnapshot()
-				return Result{Message: FormatThreadItems(snap, a.Bool("full")), JSON: snap}, nil
+				items := make([]pageapi.TranscriptItem, len(snap.GetItems()))
+				for i, it := range snap.GetItems() {
+					items[i] = publicrecord.Item(it, a.Bool("full"))
+				}
+				return Result{Message: FormatThreadItems(snap, a.Bool("full")), JSON: items}, nil
 			},
 		},
 		Command{
 			Name:        "thread.set-model",
+			JSON:        threadRecord,
 			Title:       "Set Thread Model",
 			Description: "Switch a thread's model from its next request.",
 			Category:    "Thread",
@@ -377,11 +404,12 @@ func RegisterThread(r *Registry, b ThreadBackend) error {
 					return Result{}, err
 				}
 				s := res.Msg.GetThread()
-				return Result{Message: "thread " + threadLabel(s) + " uses " + model.Label(s.GetModel()), JSON: s}, nil
+				return Result{Message: "thread " + threadLabel(s) + " uses " + model.Label(s.GetModel()), JSON: publicrecord.Thread(s)}, nil
 			},
 		},
 		Command{
 			Name:        "thread.set-mode",
+			JSON:        threadRecord,
 			Title:       "Set Thread Permissions",
 			Description: "Switch a thread's permission mode (thread.new's permission): supervised, accept-edits, or auto.",
 			Category:    "Thread",
@@ -398,11 +426,12 @@ func RegisterThread(r *Registry, b ThreadBackend) error {
 					return Result{}, err
 				}
 				s := res.Msg.GetThread()
-				return Result{Message: "thread " + threadLabel(s) + " runs " + a.String("permission"), JSON: s}, nil
+				return Result{Message: "thread " + threadLabel(s) + " runs " + a.String("permission"), JSON: publicrecord.Thread(s)}, nil
 			},
 		},
 		Command{
 			Name:  "thread.set-effort",
+			JSON:  threadRecord,
 			Title: "Set Thread Reasoning",
 			Description: "Change a thread's reasoning level. A running Claude restarts with it (resuming the " +
 				"conversation) once idle; a stopped one gets it at its next start.",
@@ -425,14 +454,14 @@ func RegisterThread(r *Registry, b ThreadBackend) error {
 				case notRunning(s):
 					msg = "thread " + threadLabel(s) + " uses reasoning " + s.GetEffort() + " from its next message"
 				}
-				return Result{Message: msg, JSON: s}, nil
+				return Result{Message: msg, JSON: publicrecord.Thread(s)}, nil
 			},
 		},
 		threadWait(b, idArg),
 		threadRead(b, idArg),
 		threadSubscribe(b),
 		threadUnsubscribe(b),
-		threadSubscriptions(b),
+		threadSubscriptions(r, b),
 	)
 }
 

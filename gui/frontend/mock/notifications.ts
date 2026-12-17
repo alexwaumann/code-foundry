@@ -38,11 +38,12 @@ import { createHash, randomBytes } from "node:crypto";
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { type UiContext } from "../src/gen/codefoundry/v1/command_pb";
-import { NotificationLevel, NotificationStatus, type NotificationActionSchema, type NotificationEventSchema, type NotificationSnapshotSchema } from "../src/gen/codefoundry/v1/notification_pb";
+import { ListNotificationsResponseSchema, NotificationLevel, NotificationSchema, NotificationStatus, type NotificationActionSchema, type NotificationEventSchema, type NotificationSnapshotSchema } from "../src/gen/codefoundry/v1/notification_pb";
 import { CommandError } from "./errors";
 import type { InvokeOut } from "./gitops";
 import { verb, type CommandEntry } from "./command";
 import { goJSON } from "./goJson";
+import { publicJson } from "./publicValue";
 import { table } from "./tabwriter";
 import { answerIn, goQuote, type Answer } from "./invoke";
 import { formatSnoozeTime, parseSnoozeUntil, rfc3339 } from "./snoozeTime";
@@ -126,6 +127,21 @@ const MAX = { source: 64, key: 200, title: 120, body: 1000, actions: 3, label: 3
 const MAX_ACTIVE_PER_SOURCE = 100;
 
 /** A store error, worded as the daemon's err.Error() (notification.ErrNotFound and the rest). */
+/** notification.list's most closed notifications (maxClosedNotifications). */
+const MAX_CLOSED = 500;
+
+/** A button, whose kinds each have fields of their own, with them side by side. */
+export function button({ label, resolves, command, send, start, open }: Record<string, unknown>): Record<string, unknown> {
+  const of = (kind: string, fields: unknown) => ({ label, resolves, kind, ...(fields as Record<string, unknown>) });
+  if (command) {
+    const args = Object.entries((command as Record<string, unknown>).args as Record<string, string>).sort().map(([name, value]) => ({ name, value }));
+    return of("command", { command: (command as Record<string, unknown>).command, args });
+  }
+  if (send) return of("send", { args: [], ...(send as Record<string, unknown>) });
+  if (start) return of("start", { args: [], ...(start as Record<string, unknown>) });
+  return open ? of("open", { args: [], ...(open as Record<string, unknown>) }) : of("other", { args: [] });
+}
+
 export class NoteError extends Error {
   constructor(
     readonly kind: "invalid" | "notfound" | "precondition" | "full",
@@ -191,10 +207,6 @@ function comesBack(n: Note): number {
   return (n.snoozedUntil ?? n.showAt)?.getTime() ?? 0;
 }
 
-/** notificationTime: RFC 3339 in UTC to the millisecond, "" for none. */
-function noteTime(t: Date | null): string {
-  return t ? t.toISOString() : "";
-}
 
 export type MockNotificationAction = Action;
 
@@ -284,44 +296,18 @@ export class MockNotifications {
     };
   }
 
-  /** NotificationView: a notification in the notification.* commands' JSON. */
-  view(n: Note): Record<string, unknown> {
-    return {
-      id: n.id,
-      source: n.source,
-      key: n.key,
-      level: n.level,
-      time_sensitive: n.timeSensitive,
-      title: n.title,
-      body: n.body,
-      thread_id: n.threadId,
-      actions: n.actions.map((a) => this.actionView(n, a)),
-      status: status(n),
-      show_at: noteTime(n.showAt),
-      created_at: noteTime(n.createdAt),
-      updated_at: noteTime(n.updatedAt),
-      arrived_at: noteTime(n.arrivedAt),
-      snoozed_until: noteTime(n.snoozedUntil),
-      seen: n.seen,
-    };
+  /** The bell as notification.list reads it: the open ones, then at most closed closed ones (pageapi.Notifications). */
+  readList(closed: number): { notifications: Record<string, unknown>[]; closed: Record<string, unknown>[] } {
+    const res = publicJson(ListNotificationsResponseSchema, this.listResponse(closed > 0), { alwaysEmitImplicit: true });
+    const rows = (v: unknown) => (Array.isArray(v) ? (v as Record<string, unknown>[]) : []).map((n) => ({ ...n, actions: (Array.isArray(n.actions) ? (n.actions as Record<string, unknown>[]) : []).map(button) }));
+    const snapshot = res.snapshot as Record<string, unknown>;
+    return { ...snapshot, notifications: rows(snapshot.notifications), closed: rows(res.closed).slice(0, closed) };
   }
 
-  private actionView(n: Note, a: Action): Record<string, unknown> {
-    const v: Record<string, unknown> = { label: a.label, kind: a.kind, resolves: a.resolves };
-    if (a.kind === "command") {
-      v.command = a.arg;
-      if (a.args && Object.keys(a.args).length) v.args = Object.fromEntries(Object.entries(a.args).sort(([x], [y]) => (x < y ? -1 : 1)));
-    }
-    if (a.kind === "send") {
-      v.thread_id = a.threadId ?? n.threadId;
-      v.text = a.arg;
-    }
-    if (a.kind === "start") {
-      v.prompt = a.arg;
-      if (a.projectId) v.project_id = a.projectId;
-    }
-    if (a.kind === "open") v.url = a.arg;
-    return v;
+  /** A notification in the notification.* commands' JSON: as notification.get reads it (pageapi.Notification). */
+  view(n: Note): Record<string, unknown> {
+    const m = publicJson(NotificationSchema, this.msg(n), { alwaysEmitImplicit: true });
+    return { ...m, actions: (Array.isArray(m.actions) ? (m.actions as Record<string, unknown>[]) : []).map(button) };
   }
 
   /** The daemon's order: shown first (time-sensitive, then the newest arrival), then snoozed and scheduled by when they come back. */
@@ -744,8 +730,10 @@ export class MockNotifications {
       verb("notification.list", {
         run: (_c, a) => {
           record("notification.list", a);
-          const ns = this.list(a.all === "true");
-          const snap = this.snapshot();
+          // The open ones, then this many of the closed ones, the latest first; all: every one kept.
+          const closed = a.all === "true" ? MAX_CLOSED : Number(a.closed ?? "0");
+          if (closed < 0 || closed > MAX_CLOSED) throw new CommandError("invalid", `closed must be 0 to ${String(MAX_CLOSED)}, not ${String(closed)}`);
+          const ns = [...this.active(), ...this.list(true).filter((n) => n.state !== "active").slice(0, closed)];
           const now = new Date();
           const message =
             ns.length === 0
@@ -759,7 +747,7 @@ export class MockNotifications {
                     return [n.id, st, n.timeSensitive ? `${n.level} (time-sensitive)` : n.level, n.source, n.title, n.actions.map((x, i) => `${String(i + 1)} ${x.label}`).join(", ")];
                   }),
                 ]);
-          return out(message, { notifications: ns.map((n) => this.view(n)), time_sensitive: snap.timeSensitive ?? 0, unseen: snap.unseen ?? 0 });
+          return out(message, this.readList(closed));
         },
       }),
       verb("notification.dismiss", {
@@ -830,8 +818,8 @@ export class MockNotifications {
           let message = `ran ${goQuote(act.label)} on notification ${n.id}`;
           if (n.state === "resolved") message += ", which is resolved";
           if (result.message) message += `: ${result.message}`;
-          const json: Record<string, unknown> = { notification: this.view(n), action: this.actionView(n, act) };
-          if (result.resultJson) json.result = JSON.parse(result.resultJson) as unknown;
+          const view = this.view(n);
+          const json = { notification: view, action: (view.actions as unknown[])[index], ...(result.resultJson ? { contents: JSON.parse(result.resultJson) as unknown } : {}) };
           return { message, resultJson: goJSON(json) };
         },
       }),

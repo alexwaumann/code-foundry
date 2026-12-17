@@ -55,7 +55,6 @@ func TestNoStatusWord(t *testing.T) {
 	}{
 		{"list", threadStatusWord(starting), "starting"},
 		{"wait", waitStatus(starting), "starting"},
-		{"reports", threadStatusName(starting), "starting"},
 		{"list, no process", threadStatusWord(stopped), "not started"},
 		{"wait, no process", waitStatus(stopped), "not started"},
 	} {

@@ -3,6 +3,7 @@ package command
 import (
 	"context"
 	"fmt"
+	"reflect"
 	"strings"
 
 	"connectrpc.com/connect"
@@ -61,6 +62,7 @@ func agentViewCommands(b AgentsBackend, e Emitter) []Command {
 	return []Command{
 		{
 			Name:      "thread.agent.open",
+			JSON:      reflect.TypeFor[EmitResult](),
 			NoPalette: true,
 			Title:     "Open Subagent",
 			Description: "Show one of a thread's subagent runs read-only in the GUI, under the thread (prompt, work log, report). " +
@@ -91,6 +93,7 @@ func agentViewCommands(b AgentsBackend, e Emitter) []Command {
 		},
 		{
 			Name:        "thread.agent.up",
+			JSON:        reflect.TypeFor[EmitResult](),
 			Title:       "Back to Parent Thread",
 			Description: "Leave the subagent view for the thread that ran the subagent.",
 			Category:    "Thread",

@@ -2,15 +2,20 @@ package command
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"reflect"
+	"slices"
 	"strings"
 	"text/tabwriter"
 	"time"
 
 	"connectrpc.com/connect"
 
+	"github.com/alexwaumann/code-foundry/internal/publicrecord"
 	"github.com/alexwaumann/code-foundry/internal/store/notification"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // NotificationDeps are what the notification.* commands use (docs/notes/notifications-1-store.md).
@@ -21,102 +26,73 @@ type NotificationDeps struct {
 	Now   func() time.Time
 }
 
-// NotificationActionView is an action in the notification.* commands' JSON: only its
-// kind's fields are set.
-type NotificationActionView struct {
-	Label     string            `json:"label"`
-	Kind      string            `json:"kind"`
-	Resolves  bool              `json:"resolves"`
-	Command   string            `json:"command,omitempty"`
-	Args      map[string]string `json:"args,omitempty"`
-	Yes       bool              `json:"yes,omitempty"`
-	ThreadID  string            `json:"thread_id,omitempty"`
-	Text      string            `json:"text,omitempty"`
-	Prompt    string            `json:"prompt,omitempty"`
-	ProjectID string            `json:"project_id,omitempty"`
-	URL       string            `json:"url,omitempty"`
+// PostOutcome is what a post did: posted, scheduled (it waits for its show-at), updated (its
+// key was posted before) or unchanged.
+type PostOutcome string
+
+// Values are notification.Outcome's.
+func (PostOutcome) Values() []string { return []string{"posted", "scheduled", "updated", "unchanged"} }
+
+// NotificationPosted is notification.post's --json: the notification and what the post did.
+type NotificationPosted struct {
+	Outcome      PostOutcome          `json:"outcome"`
+	Notification pageapi.Notification `json:"notification"`
 }
 
-// NotificationView is a notification in the notification.* commands' JSON. Times are
-// RFC 3339 in UTC to the millisecond, "" for none.
-type NotificationView struct {
-	ID            string                   `json:"id"`
-	Source        string                   `json:"source"`
-	Key           string                   `json:"key"`
-	Level         string                   `json:"level"`
-	TimeSensitive bool                     `json:"time_sensitive"`
-	Title         string                   `json:"title"`
-	Body          string                   `json:"body"`
-	ThreadID      string                   `json:"thread_id"`
-	Actions       []NotificationActionView `json:"actions"`
-	Status        string                   `json:"status"`
-	ShowAt        string                   `json:"show_at"`
-	CreatedAt     string                   `json:"created_at"`
-	UpdatedAt     string                   `json:"updated_at"`
-	ArrivedAt     string                   `json:"arrived_at"`
-	SnoozedUntil  string                   `json:"snoozed_until"`
-	// Seen: the user has seen it since it last arrived (the bell's badge).
-	Seen bool `json:"seen"`
+// NotificationActed is notification.act's --json: the notification after the action, the
+// action, and what the command it ran gave.
+type NotificationActed struct {
+	Notification pageapi.Notification       `json:"notification"`
+	Action       pageapi.NotificationAction `json:"action"`
+	Contents     json.RawMessage            `json:"contents,omitempty" doc:"The --json of the command the action ran, as it gave it: thread.new's thread for a start button. Left out when it gave none."`
 }
 
-// NotificationListView is notification.list's JSON.
-type NotificationListView struct {
-	Notifications []NotificationView `json:"notifications"`
-	// TimeSensitive counts the shown time-sensitive ones (the dock badge's share).
-	TimeSensitive int `json:"time_sensitive"`
-	// Unseen counts the shown ones the user has not seen (the bell's badge).
-	Unseen int `json:"unseen"`
+// NotificationsSeen is notification.seen's --json.
+type NotificationsSeen struct {
+	Seen int `json:"seen" doc:"How many were unseen before."`
 }
 
-// NotificationPostView is notification.post's JSON: the notification and what the post
-// did (posted, scheduled, updated or unchanged; notification.Outcome).
-type NotificationPostView struct {
-	Outcome      string           `json:"outcome"`
-	Notification NotificationView `json:"notification"`
-}
-
-// NotificationActView is notification.act's JSON: the notification after the action, the
-// action and the result of the command it ran.
-type NotificationActView struct {
-	Notification NotificationView       `json:"notification"`
-	Action       NotificationActionView `json:"action"`
-	Result       any                    `json:"result,omitempty"`
-}
-
-// NotificationSeenView is notification.seen's JSON: how many were unseen before it.
-type NotificationSeenView struct {
-	Seen int `json:"seen"`
-}
-
-// NotificationClearView is notification.clear's JSON: how many were dismissed.
-type NotificationClearView struct {
+// NotificationsCleared is notification.clear's --json.
+type NotificationsCleared struct {
 	Dismissed int `json:"dismissed"`
 }
 
-const notificationTimeLayout = "2006-01-02T15:04:05.000Z07:00"
-
-func notificationTime(t time.Time) string {
-	if t.IsZero() {
-		return ""
-	}
-	return t.UTC().Format(notificationTimeLayout)
-}
-
-func notificationActionView(a notification.Action) NotificationActionView {
-	return NotificationActionView{Label: a.Label, Kind: string(a.Kind), Resolves: a.Resolves, Command: a.Command, Args: a.Args, Yes: a.Yes,
+// notificationAction is a button as the notification reads give it.
+func notificationAction(a notification.Action) pageapi.NotificationAction {
+	out := pageapi.NotificationAction{Label: a.Label, Resolves: a.Resolves, Kind: pageapi.NotificationDoesSomething, Args: []pageapi.NameValue{},
 		ThreadID: a.ThreadID, Text: a.Text, Prompt: a.Prompt, ProjectID: a.ProjectID, URL: a.URL}
+	if slices.Contains(pageapi.NotificationActionKind("").Values(), string(a.Kind)) {
+		out.Kind = pageapi.NotificationActionKind(a.Kind)
+	}
+	if a.Kind == notification.KindCommand {
+		out.Command = a.Command
+		out.Args = publicrecord.NameValues(a.Args)
+	}
+	return out
 }
 
-func notificationView(n notification.Notification) NotificationView {
-	v := NotificationView{ID: n.ID, Source: n.Source, Key: n.Key, Level: string(n.Level), TimeSensitive: n.TimeSensitive,
-		Title: n.Title, Body: n.Body, ThreadID: n.ThreadID, Actions: []NotificationActionView{}, Status: string(n.Status()),
-		ShowAt: notificationTime(n.ShowAt), CreatedAt: notificationTime(n.CreatedAt), UpdatedAt: notificationTime(n.UpdatedAt),
-		ArrivedAt: notificationTime(n.ArrivedAt), SnoozedUntil: notificationTime(n.SnoozedUntil), Seen: n.Seen}
+// notificationRecord is n as the notification reads give it, its times in UTC as theirs are.
+func notificationRecord(n notification.Notification) pageapi.Notification {
+	v := pageapi.Notification{ID: n.ID, Source: n.Source, Key: n.Key, Level: pageapi.NotificationLevel(n.Level), TimeSensitive: n.TimeSensitive,
+		Title: n.Title, Body: n.Body, ThreadID: n.ThreadID, Actions: []pageapi.NotificationAction{}, Status: pageapi.NotificationStatus(n.Status()),
+		ShowAt: utc(n.ShowAt), CreatedAt: utc(n.CreatedAt), UpdatedAt: utc(n.UpdatedAt), ArrivedAt: utc(n.ArrivedAt), SnoozedUntil: utc(n.SnoozedUntil), Seen: n.Seen}
 	for _, a := range n.Actions {
-		v.Actions = append(v.Actions, notificationActionView(a))
+		v.Actions = append(v.Actions, notificationAction(a))
 	}
 	return v
 }
+
+// utc is t in UTC, and the zero time as it is: omitzero leaves that out.
+func utc(t time.Time) time.Time {
+	if t.IsZero() {
+		return t
+	}
+	return t.UTC()
+}
+
+// maxClosedNotifications is how many closed notifications notification.list gives at most,
+// as the read of that name.
+const maxClosedNotifications = 500
 
 var notificationLevelNames = []string{string(notification.LevelInfo), string(notification.LevelWarning), string(notification.LevelError)}
 
@@ -146,6 +122,7 @@ func RegisterNotification(r *Registry, d NotificationDeps) error {
 	return r.RegisterAll(
 		Command{
 			Name:      "notification.post",
+			JSON:      reflect.TypeFor[NotificationPosted](),
 			NoIndex:   true,
 			NoPalette: true,
 			Title:     "Notifications: Post",
@@ -178,31 +155,43 @@ func RegisterNotification(r *Registry, d NotificationDeps) error {
 				if err != nil {
 					return Result{}, notificationErr(err, "title")
 				}
-				return Result{Message: postMessage(res, now()), JSON: NotificationPostView{Outcome: string(res.Outcome), Notification: notificationView(res.Notification)}}, nil
+				return Result{Message: postMessage(res, now()), JSON: NotificationPosted{Outcome: PostOutcome(res.Outcome), Notification: notificationRecord(res.Notification)}}, nil
 			},
 		},
 		Command{
-			Name:         "notification.list",
-			NoIndex:      true,
-			NoPalette:    true,
-			ReadOnly:     true,
-			Title:        "Notifications: List",
-			Description:  "List the bell's notifications, then the snoozed and scheduled ones; with all, also the dismissed, withdrawn and resolved ones the daemon keeps.",
+			Name:      "notification.list",
+			JSON:      reflect.TypeFor[pageapi.Notifications](),
+			NoIndex:   true,
+			NoPalette: true,
+			ReadOnly:  true,
+			Title:     "Notifications: List",
+			Description: "List the bell's notifications, then the snoozed and scheduled ones; with closed or all, also the dismissed, " +
+				"withdrawn and resolved ones the daemon keeps.",
 			Category:     "Notifications",
 			NoKeybinding: true,
-			Args:         []ArgSpec{{Name: "all", Type: Bool, Description: "Also the dismissed, withdrawn and resolved ones"}},
-			Run: func(_ context.Context, _ Context, a Args) (Result, error) {
-				ns := s.List(a.Bool("all"))
-				snap := s.Snapshot()
-				v := NotificationListView{Notifications: []NotificationView{}, TimeSensitive: snap.TimeSensitive, Unseen: snap.Unseen}
-				for _, n := range ns {
-					v.Notifications = append(v.Notifications, notificationView(n))
+			Args: []ArgSpec{
+				{Name: "closed", Type: Int, Description: fmt.Sprintf("Also this many of the dismissed, withdrawn and resolved ones, the latest first (at most %d)", maxClosedNotifications)},
+				{Name: "all", Type: Bool, CLIOnly: true, Description: "Also every dismissed, withdrawn and resolved one the daemon keeps"},
+			},
+			Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
+				closed := a.Int("closed")
+				if a.Bool("all") {
+					closed = maxClosedNotifications
 				}
-				return Result{Message: formatNotifications(ns, now()), JSON: v}, nil
+				if closed < 0 || closed > maxClosedNotifications {
+					return Result{}, InvalidArg("closed", "closed must be 0 to %d, not %d", maxClosedNotifications, closed)
+				}
+				ns := s.List(false)
+				if closed > 0 {
+					all := s.List(true)
+					ns = all[:min(len(all), len(ns)+closed)]
+				}
+				return withRead[pageapi.Notifications](ctx, r, uctx, "notification.list", a, Result{Message: formatNotifications(ns, now())}, map[string]any{"closed": closed})
 			},
 		},
 		Command{
 			Name:         "notification.dismiss",
+			JSON:         reflect.TypeFor[pageapi.Notification](),
 			NoPalette:    true,
 			NoIndex:      true,
 			Title:        "Notifications: Dismiss",
@@ -223,11 +212,12 @@ func RegisterNotification(r *Registry, d NotificationDeps) error {
 				if before.State != notification.StateActive {
 					msg = fmt.Sprintf("notification %s was %s already", n.ID, n.State)
 				}
-				return Result{Message: msg, JSON: notificationView(n)}, nil
+				return Result{Message: msg, JSON: notificationRecord(n)}, nil
 			},
 		},
 		Command{
 			Name:         "notification.snooze",
+			JSON:         reflect.TypeFor[pageapi.Notification](),
 			NoPalette:    true,
 			NoIndex:      true,
 			Title:        "Notifications: Snooze",
@@ -247,7 +237,7 @@ func RegisterNotification(r *Registry, d NotificationDeps) error {
 					return Result{}, notificationErr(err, "until")
 				}
 				return Result{Message: fmt.Sprintf("snoozed notification %s until %s", n.ID, formatSnoozeTime(n.SnoozedUntil, t, time.Local)),
-					JSON: notificationView(n)}, nil
+					JSON: notificationRecord(n)}, nil
 			},
 		},
 		notificationAct(r, s),
@@ -255,6 +245,7 @@ func RegisterNotification(r *Registry, d NotificationDeps) error {
 			// Not in the palette: opening the bell runs it (every shown one), and acting on a
 			// notification marks that one seen in the store.
 			Name:         "notification.seen",
+			JSON:         reflect.TypeFor[NotificationsSeen](),
 			NoIndex:      true,
 			NoPalette:    true,
 			Title:        "Notifications: Mark Seen",
@@ -285,11 +276,12 @@ func RegisterNotification(r *Registry, d NotificationDeps) error {
 				case k > 0:
 					msg = "marked " + plural(k, "notification") + " seen"
 				}
-				return Result{Message: msg, JSON: NotificationSeenView{Seen: k}}, nil
+				return Result{Message: msg, JSON: NotificationsSeen{Seen: k}}, nil
 			},
 		},
 		Command{
 			Name:         "notification.clear",
+			JSON:         reflect.TypeFor[NotificationsCleared](),
 			NoIndex:      true,
 			Title:        "Notifications: Clear All",
 			Description:  "Dismiss every notification in the bell. Snoozed and scheduled ones stay.",
@@ -301,13 +293,14 @@ func RegisterNotification(r *Registry, d NotificationDeps) error {
 					return Result{}, notificationErr(err, "")
 				}
 				if n == 0 {
-					return Result{Message: "no notifications to clear", JSON: NotificationClearView{}}, nil
+					return Result{Message: "no notifications to clear", JSON: NotificationsCleared{}}, nil
 				}
-				return Result{Message: "dismissed " + plural(n, "notification"), JSON: NotificationClearView{Dismissed: n}}, nil
+				return Result{Message: "dismissed " + plural(n, "notification"), JSON: NotificationsCleared{Dismissed: n}}, nil
 			},
 		},
 		Command{
 			Name:         "notification.withdraw",
+			JSON:         reflect.TypeFor[pageapi.Notification](),
 			NoIndex:      true,
 			NoPalette:    true,
 			Title:        "Notifications: Withdraw",
@@ -320,7 +313,7 @@ func RegisterNotification(r *Registry, d NotificationDeps) error {
 				if err != nil {
 					return Result{}, notificationErr(err, "key")
 				}
-				return Result{Message: fmt.Sprintf("withdrew notification %s: %s", n.ID, n.Title), JSON: notificationView(n)}, nil
+				return Result{Message: fmt.Sprintf("withdrew notification %s: %s", n.ID, n.Title), JSON: notificationRecord(n)}, nil
 			},
 		},
 	)

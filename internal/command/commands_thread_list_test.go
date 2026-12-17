@@ -84,9 +84,9 @@ func TestThreadList(t *testing.T) {
 			wantFilter: &v1.ThreadFilter{Status: v1.ThreadStatus_THREAD_STATUS_NEEDS_ATTENTION, Limit: 50}, wantLookup: true,
 			wantLines: []string{"s-867564981c98  attention (finished)  (unnamed)  app@main  3h  ↳ Fix the login"}},
 		{name: "every filter", args: map[string]string{"archived": "true", "status": "attention", "state": "disconnected", "project": "app",
-			"workspace": "w", "created-by": "user", "label": "a, b", "limit": "0"},
+			"workspace": "w", "created-by": "user", "label": "a, b", "limit": "500"},
 			wantFilter: &v1.ThreadFilter{IncludeArchived: true, Status: v1.ThreadStatus_THREAD_STATUS_NEEDS_ATTENTION,
-				State: v1.ThreadState_THREAD_STATE_DISCONNECTED, Project: "app", Workspace: "w", CreatedBy: "user", Labels: []string{"a", "b"}},
+				State: v1.ThreadState_THREAD_STATE_DISCONNECTED, Project: "app", Workspace: "w", CreatedBy: "user", Labels: []string{"a", "b"}, Limit: 500},
 			wantLines: []string{"no threads"}},
 		{name: "all", args: map[string]string{"all": "true"}, wantFilter: &v1.ThreadFilter{All: true, IncludeRemoved: true, Limit: 50}, wantLines: []string{"no threads"}},
 		// --all composes: the other filters go to the daemon with it.
@@ -109,7 +109,7 @@ func TestThreadList(t *testing.T) {
 			wantLines: []string{"no threads (archived threads are left out; --archived includes them)"}},
 		{name: "the limit is said when reached", args: map[string]string{"limit": "1"}, threads: []*v1.Thread{busy},
 			wantFilter: &v1.ThreadFilter{Limit: 1},
-			wantLines:  []string{"s-7754a478e649", "(the 1 most recently active; --limit 0 lists all)"}},
+			wantLines:  []string{"s-7754a478e649", "(the 1 most recently active; a larger --limit lists more)"}},
 		{name: "created-by takes a suffix", args: map[string]string{"created-by": "a478e649"}, threads: []*v1.Thread{busy},
 			wantFilter: &v1.ThreadFilter{CreatedBy: "s-7754a478e649", Limit: 50}, wantLines: []string{"s-7754a478e649"}},
 		{name: "created-by an unknown suffix", args: map[string]string{"created-by": "ffff"}, wantCode: connect.CodeNotFound},
@@ -172,15 +172,6 @@ func TestThreadList(t *testing.T) {
 			for i, want := range tt.wantLines {
 				if !strings.Contains(lines[i], want) {
 					t.Errorf("line %d = %q, want %q in it", i, lines[i], want)
-				}
-			}
-			js, ok := res.JSON.(*v1.ListThreadsResponse)
-			if !ok {
-				t.Fatalf("JSON = %T", res.JSON)
-			}
-			for _, s := range js.GetThreads() {
-				if s.GetIsCaller() != (s.GetId() == tt.caller) {
-					t.Errorf("thread %s isCaller = %v", s.GetId(), s.GetIsCaller())
 				}
 			}
 			if busy.GetIsCaller() {

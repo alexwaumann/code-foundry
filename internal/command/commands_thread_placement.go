@@ -3,12 +3,14 @@ package command
 import (
 	"context"
 	"fmt"
+	"reflect"
 	"strings"
 	"text/tabwriter"
 
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // PlacementBackend backs thread.placement.check.
@@ -23,9 +25,10 @@ var placementModes = []string{"worktree", "checkout"}
 // threadPlacementCheck is thread.placement.check: where a new thread with these projects,
 // branch and mode would go, without making anything (the composer's Work in picker and
 // the info card's Run in menu ask it before a send).
-func threadPlacementCheck(b PlacementBackend) Command {
+func threadPlacementCheck(r *Registry, b PlacementBackend) Command {
 	return Command{
 		Name:      "thread.placement.check",
+		JSON:      reflect.TypeFor[pageapi.PlacementReport](),
 		NoIndex:   true,
 		NoPalette: true,
 		ReadOnly:  true,
@@ -39,14 +42,15 @@ func threadPlacementCheck(b PlacementBackend) Command {
 			{Name: "branch", Type: String, Description: "The branch a new worktree asks for, as thread new --branch (empty: named when the thread is made)"},
 			{Name: "mode", Type: Enum, Enum: placementModes, Default: "worktree", Description: "worktree: new worktrees on the branch; checkout: each project's own checkout"},
 		},
-		Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
-			res, err := b.CheckPlacement(ctx, connect.NewRequest(&v1.CheckPlacementRequest{
-				ProjectIds: projectRefs(a.String("projects")), Branch: strings.TrimSpace(a.String("branch")), CheckoutMode: a.String("mode") == "checkout",
-			}))
+		Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
+			projects, branch, checkout := projectRefs(a.String("projects")), strings.TrimSpace(a.String("branch")), a.String("mode") == "checkout"
+			res, err := b.CheckPlacement(ctx, connect.NewRequest(&v1.CheckPlacementRequest{ProjectIds: projects, Branch: branch, CheckoutMode: checkout}))
 			if err != nil {
 				return Result{}, err
 			}
-			return Result{Message: formatPlacement(res.Msg), JSON: res.Msg}, nil
+			// What thread.placement reads.
+			return withRecord[pageapi.PlacementReport](ctx, r, uctx, Result{Message: formatPlacement(res.Msg)}, "thread.placement",
+				map[string]any{"projects": projects, "branch": branch, "checkout": checkout})
 		},
 	}
 }

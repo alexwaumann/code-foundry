@@ -1,6 +1,9 @@
 package command
 
-import "context"
+import (
+	"context"
+	"reflect"
+)
 
 // The ShowView names of the in-thread find (docs/notes/search-2-thread-find.md): an action
 // on per-window GUI state like ViewFileFind. thread.find opens the find bar over the
@@ -30,6 +33,7 @@ func (d ViewDeps) threadFindCommands() []Command {
 	cmd := func(name, view, title, desc, chord string) Command {
 		return Command{
 			Name:        name,
+			JSON:        reflect.TypeFor[EmitResult](),
 			Title:       title,
 			Description: desc,
 			Category:    "View",

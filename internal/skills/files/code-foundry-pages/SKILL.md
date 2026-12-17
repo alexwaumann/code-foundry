@@ -88,7 +88,7 @@ A **mockup of another product** ("make it look real"): leave out both stylesheet
 - **This thread**: pass `id` (`id: cf.thread?.id` for the page's own: without one, archive, remove and snooze
   refuse it). Leave it out of lists of threads to act on: archiving it closes the page.
 - **Threads a page starts** (`thread.new`) are this thread's hidden children (`"created-by": ""` and a `project` id: the user's own);
-  pass a `prompt` and a `request-id` per row (a second click resolves with the same thread).
+  pass a `prompt` and a `key` per row (a second click resolves with the same thread).
 - **Results** never reject: `{ok: true, data, message?}` or `{ok: false, code, error}`. Show `error` where it happened
   (that row), never in `alert()`; `code` says what to do (`errors-and-limits.md`), `declined` is the user's no.
 

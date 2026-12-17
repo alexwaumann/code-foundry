@@ -111,8 +111,8 @@ func TestThreadSubscriptionCommands(t *testing.T) {
 		{name: "subscribe to a pull request", cmd: "thread.subscribe", ctx: inThread, args: map[string]string{"pr": "acme/web#7"},
 			wantMsg:  "subscribed sub-1: s-me wakes when pr acme/web#7 finishes its checks (once)" + waitHint("s-me"),
 			wantReqs: []proto.Message{&v1.SubscribeThreadRequest{SubscriberThreadId: "s-me", TargetPullRequest: "acme/web#7"}},
-			wantJSON: `{"subscription":{"id":"sub-1","subscriberThreadId":"s-me","target":"THREAD_SUBSCRIPTION_TARGET_PULL_REQUEST",` +
-				`"targetId":"acme/web#7","condition":"THREAD_SUBSCRIPTION_CONDITION_CHECKS_DONE"}}`},
+			wantJSON: `{"subscription":{"id":"sub-1","subscriberThreadId":"s-me","target":"pull-request","targetId":"acme/web#7",` +
+				`"condition":"checks-done","args":[],"firedCount":0},"fired":false,"existed":false,"warnings":[]}`},
 		{name: "a pull request's reviews", cmd: "thread.subscribe", ctx: inThread, args: map[string]string{"pr": "https://github.com/acme/web/pull/7", "until": "review", "repeat": "true"},
 			wantMsg:  "subscribed sub-1: s-me wakes when pr https://github.com/acme/web/pull/7 gets a review (repeat)" + waitHint("s-me"),
 			wantReqs: []proto.Message{&v1.SubscribeThreadRequest{SubscriberThreadId: "s-me", TargetPullRequest: "https://github.com/acme/web/pull/7", Condition: review, Repeat: true}}},
@@ -173,8 +173,8 @@ func TestThreadSubscriptionCommands(t *testing.T) {
 		{name: "unsubscribe from a pull request", cmd: "thread.unsubscribe", ctx: inThread, args: map[string]string{"pr": "acme/web#7"},
 			wantMsg:  "removed sub-4: s-me wakes when pr acme/web#7 gets a review (repeat)",
 			wantReqs: []proto.Message{&v1.UnsubscribeThreadRequest{SubscriberThreadId: "s-me", TargetPullRequest: "acme/web#7"}},
-			wantJSON: `{"removed":[{"id":"sub-4","subscriberThreadId":"s-me","target":"THREAD_SUBSCRIPTION_TARGET_PULL_REQUEST","targetId":"acme/web#7",` +
-				`"condition":"THREAD_SUBSCRIPTION_CONDITION_REVIEW","repeat":true,"targetName":"acme/web#7Retry","targetStatus":"open·checkspending(2/4)"}]}`},
+			wantJSON: `{"removed":[{"id":"sub-4","subscriberThreadId":"s-me","target":"pull-request","targetId":"acme/web#7",` +
+				`"targetName":"acme/web#7Retry","targetStatus":"open·checkspending(2/4)","condition":"review","repeat":true,"args":[],"firedCount":0}],"failed":[]}`},
 		{name: "unsubscribe from a plugin's wake source", cmd: "thread.unsubscribe", args: map[string]string{"id": "s-other", "plugin": "hello/tick"},
 			wantMsg:  "removed sub-5: s-other wakes when plugin hello/tick fires (a=b every=2s) (once)",
 			wantReqs: []proto.Message{&v1.UnsubscribeThreadRequest{SubscriberThreadId: "s-other", TargetPlugin: "hello/tick"}}},
@@ -265,7 +265,7 @@ func TestThreadSubscriptionCommands(t *testing.T) {
 					t.Errorf("requests = %v, want %v", got, tt.wantReqs)
 				}
 			}
-			if strings.HasPrefix(tt.cmd, "thread.sub") && res.JSON == nil {
+			if strings.HasPrefix(tt.cmd, "thread.subscribe") && res.JSON == nil {
 				t.Errorf("no JSON")
 			}
 			if tt.wantJSON != "" {
@@ -324,10 +324,10 @@ func TestThreadUnsubscribeSeveral(t *testing.T) {
 		line1 = "removed sub-aaaa00000001: s-me wakes when thread s-c is settled (once)"
 		line2 = "removed sub-aaaa00000002: s-me wakes every 30m (repeat)"
 		line3 = "removed sub-bbbb00000003: s-other wakes when thread s-me is settled (once)"
-		json1 = `{"id":"sub-aaaa00000001","subscriberThreadId":"s-me","target":"THREAD_SUBSCRIPTION_TARGET_THREAD","targetId":"s-c",` +
-			`"condition":"THREAD_SUBSCRIPTION_CONDITION_SETTLED"}`
-		json3 = `{"id":"sub-bbbb00000003","subscriberThreadId":"s-other","target":"THREAD_SUBSCRIPTION_TARGET_THREAD","targetId":"s-me",` +
-			`"condition":"THREAD_SUBSCRIPTION_CONDITION_SETTLED"}`
+		json1 = `{"id":"sub-aaaa00000001","subscriberThreadId":"s-me","target":"thread","targetId":"s-c",` +
+			`"condition":"settled","args":[],"firedCount":0}`
+		json3 = `{"id":"sub-bbbb00000003","subscriberThreadId":"s-other","target":"thread","targetId":"s-me",` +
+			`"condition":"settled","args":[],"firedCount":0}`
 	)
 	tests := []struct {
 		name     string
@@ -343,7 +343,7 @@ func TestThreadUnsubscribeSeveral(t *testing.T) {
 		wantGone []string // the ids removed (every request after the listings)
 	}{
 		{name: "one id, as before", arg: "sub-aaaa00000001", wantMsg: line1,
-			wantJSON: `{"removed":[` + json1 + `]}`, wantGone: []string{"sub-aaaa00000001"}},
+			wantJSON: `{"removed":[` + json1 + `],"failed":[]}`, wantGone: []string{"sub-aaaa00000001"}},
 		{name: "one suffix", arg: "00000001", wantMsg: line1, wantGone: []string{"sub-aaaa00000001"}},
 		{name: "a comma list", arg: "sub-aaaa00000001,sub-bbbb00000003", wantMsg: line1 + "\n" + line3,
 			wantJSON: `{"removed":[` + json1 + `,` + json3 + `],"failed":[]}`, wantGone: []string{"sub-aaaa00000001", "sub-bbbb00000003"}},
@@ -355,7 +355,7 @@ func TestThreadUnsubscribeSeveral(t *testing.T) {
 		{name: "duplicates are removed once", arg: "sub-aaaa00000001\n00000001,sub-aaaa00000001\nsub-bbbb00000003", wantMsg: line1 + "\n" + line3,
 			wantGone: []string{"sub-aaaa00000001", "sub-bbbb00000003"}},
 		{name: "a duplicate of one id is one id", arg: "sub-aaaa00000001,00000001", wantMsg: line1,
-			wantJSON: `{"removed":[` + json1 + `]}`, wantGone: []string{"sub-aaaa00000001"}},
+			wantJSON: `{"removed":[` + json1 + `],"failed":[]}`, wantGone: []string{"sub-aaaa00000001"}},
 		{name: "an unknown suffix removes nothing", arg: "sub-aaaa00000001,99999999", wantCode: connect.CodeNotFound},
 		{name: "an unknown full id removes nothing", arg: "sub-aaaa00000001\nsub-ffff00000009", wantCode: connect.CodeNotFound},
 		{name: "a removal that fails is reported beside the others", arg: "sub-aaaa00000001,sub-aaaa00000002,sub-bbbb00000003",

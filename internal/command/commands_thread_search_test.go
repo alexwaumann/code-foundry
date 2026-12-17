@@ -14,7 +14,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/command"
 )
 
-// thread.search sends the query, the includes and the limits.
+// thread.search sends the query, what else to search and the limits.
 func TestThreadSearch(t *testing.T) {
 	children, subagents, owned := v1.SearchInclude_SEARCH_INCLUDE_CHILDREN, v1.SearchInclude_SEARCH_INCLUDE_SUBAGENTS, v1.SearchInclude_SEARCH_INCLUDE_OWNED
 	tests := []struct {
@@ -25,15 +25,14 @@ func TestThreadSearch(t *testing.T) {
 	}{
 		{name: "the query and the defaults", args: map[string]string{"query": "login redirect"},
 			wantReq: &v1.SearchThreadsRequest{Query: "login redirect", Limit: 50, PerThread: 5}},
-		{name: "includes, once each", args: map[string]string{"query": "x y z", "include": "subagents, children,subagents"},
-			wantReq: &v1.SearchThreadsRequest{Query: "x y z", Include: []v1.SearchInclude{subagents, children}, Limit: 50, PerThread: 5}},
-		{name: "all", args: map[string]string{"query": "login", "all": "true", "include": "nonsense"},
+		{name: "subagents and children", args: map[string]string{"query": "x y z", "subagents": "true", "children": "true"},
+			wantReq: &v1.SearchThreadsRequest{Query: "x y z", Include: []v1.SearchInclude{children, subagents}, Limit: 50, PerThread: 5}},
+		{name: "all", args: map[string]string{"query": "login", "all": "true"},
 			wantReq: &v1.SearchThreadsRequest{Query: "login", Include: []v1.SearchInclude{children, subagents, owned}, Limit: 50, PerThread: 5}},
-		{name: "projects and limits", args: map[string]string{"query": "login", "project": "web, api", "limit": "10", "per-thread": "1"},
+		{name: "projects and limits", args: map[string]string{"query": "login", "projects": "web, api", "limit": "10", "per-thread": "1"},
 			wantReq: &v1.SearchThreadsRequest{Query: "login", ProjectIds: []string{"web", "api"}, Limit: 10, PerThread: 1}},
-		{name: "an unknown include", args: map[string]string{"query": "login", "include": "forks"}, wantErr: "include takes children, subagents, owned"},
 		{name: "a limit over the cap", args: map[string]string{"query": "login", "limit": "501"}, wantErr: "limit must be 1 to 500"},
-		{name: "no per-thread hits", args: map[string]string{"query": "login", "per-thread": "0"}, wantErr: "per-thread must be 1 or more"},
+		{name: "no per-thread hits", args: map[string]string{"query": "login", "per-thread": "0"}, wantErr: "per-thread must be 1 to 500"},
 		{name: "only quotes", args: map[string]string{"query": `""`}, wantErr: "query must have a word"},
 	}
 	for _, tt := range tests {
@@ -88,7 +87,7 @@ s-1  Fix the login redirect  (7 hits)
 s-22  (unnamed) (archived)  (1 hit)
   #40  subagent question  3h  Which login? Email
 
-Read around a hit: code-foundry thread read --id <thread> --since <#N-3> --last 6`
+Read around a hit: code-foundry thread read --id <thread> --after <#N-3> --last 6`
 	if got := command.FormatSearch(res, now); got != want {
 		t.Errorf("got:\n%s\nwant:\n%s", got, want)
 	}

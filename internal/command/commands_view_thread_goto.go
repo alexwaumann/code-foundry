@@ -1,6 +1,9 @@
 package command
 
-import "context"
+import (
+	"context"
+	"reflect"
+)
 
 // ViewThreadGoto is the ShowView name of thread.goto: the palette's Go to Thread page
 // (docs/notes/palette-go-to-thread.md), an action on per-window GUI state like ViewSearch.
@@ -14,6 +17,7 @@ const ViewThreadGoto = "thread.goto"
 func (d ViewDeps) threadGotoCommand() Command {
 	return Command{
 		Name:        "thread.goto",
+		JSON:        reflect.TypeFor[EmitResult](),
 		Title:       "Go to Thread",
 		Description: "Jump to a thread by name, project or linked pull request number: every thread that is not archived, the current space's first, snoozed ones last.",
 		Category:    "View",

@@ -3,12 +3,14 @@ package command
 import (
 	"context"
 	"errors"
+	"reflect"
 	"slices"
 	"strings"
 
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/internal/publicrecord"
 )
 
 // thread.stop-waiting (docs/notes/wait-list-daemon.md): the waiting strip's Stop waiting.
@@ -83,6 +85,7 @@ func threadStopWaitingCmd(b ThreadBackend, idArg ArgSpec) Command {
 	}
 	return Command{
 		Name:    "thread.stop-waiting",
+		JSON:    reflect.TypeFor[StoppedWaiting](),
 		NoIndex: true,
 		Title:   "Stop Waiting",
 		Description: "Remove everything that would wake a thread and stop its background shells. Child threads keep working " +
@@ -119,7 +122,8 @@ func threadStopWaitingCmd(b ThreadBackend, idArg ArgSpec) Command {
 			if err != nil {
 				return Result{}, err
 			}
-			return Result{Message: StopWaitingMessage(res.Msg), JSON: res.Msg}, nil
+			return Result{Message: StopWaitingMessage(res.Msg), JSON: StoppedWaiting{Thread: publicrecord.Thread(res.Msg.GetThread()),
+				Removed: publicrecord.Subscriptions(res.Msg.GetRemoved()), StoppedShells: publicrecord.Shells(res.Msg.GetStoppedShells())}}, nil
 		},
 	}
 }

@@ -8,7 +8,6 @@ import (
 
 	"connectrpc.com/connect"
 
-	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
 )
@@ -37,9 +36,9 @@ func TestThreadRead(t *testing.T) {
 	}{
 		{name: "the last 20", args: map[string]string{}, want: "#1 you: one\n#2 claude: two\n#3 you: three\n#4 claude: four\n#5 you: five", wantNext: "i5"},
 		{name: "the last 2", args: map[string]string{"last": "2"}, want: "#4 claude: four\n#5 you: five", wantNext: "i5"},
-		{name: "since an ordinal, one", args: map[string]string{"since": "2", "last": "1"}, want: "#3 you: three\n(more: --since i3 reads on)", wantNext: "i3", wantMore: true},
-		{name: "since its next", args: map[string]string{"since": "i3"}, want: "#4 claude: four\n#5 you: five", wantNext: "i5"},
-		{name: "nothing new", args: map[string]string{"since": "i5"}, want: "(nothing after i5 yet)", wantNext: "i5"},
+		{name: "after an ordinal, one", args: map[string]string{"after": "2", "last": "1"}, want: "#3 you: three\n(more: --after i3 reads on)", wantNext: "i3", wantMore: true},
+		{name: "after its next", args: map[string]string{"after": "i3"}, want: "#4 claude: four\n#5 you: five", wantNext: "i5"},
+		{name: "nothing new", args: map[string]string{"after": "i5"}, want: "(nothing after i5 yet)", wantNext: "i5"},
 		{name: "a role", args: map[string]string{"role": "assistant"}, want: "#2 claude: two\n#4 claude: four", wantNext: "i4"},
 	}
 	for _, tt := range tests {
@@ -51,19 +50,19 @@ func TestThreadRead(t *testing.T) {
 			if res.Message != tt.want {
 				t.Errorf("message =\n%s\nwant\n%s", res.Message, tt.want)
 			}
-			p, ok := res.JSON.(*v1.ThreadItemsPage)
-			if !ok || p.GetNextSince() != tt.wantNext || p.GetMore() != tt.wantMore {
+			p, ok := res.JSON.(command.ThreadReadPage)
+			if !ok || p.Next != tt.wantNext || p.More != tt.wantMore {
 				t.Errorf("JSON = %v", res.JSON)
 			}
 		})
 	}
-	if _, err := read(map[string]string{"since": "nope"}); connect.CodeOf(err) != connect.CodeNotFound {
-		t.Errorf("unknown since: %v", err)
+	if _, err := read(map[string]string{"after": "nope"}); connect.CodeOf(err) != connect.CodeNotFound {
+		t.Errorf("unknown after: %v", err)
 	}
 	if _, err := read(map[string]string{"last": "-1"}); !errors.Is(err, command.ErrInvalidArgs) {
 		t.Errorf("negative last: %v", err)
 	}
-	if c, _ := reg.Get("thread.read"); !c.NoKeybinding || !strings.Contains(c.Description, "nextSince") {
+	if c, _ := reg.Get("thread.read"); !c.NoKeybinding || !strings.Contains(c.Description, "{items, more, next}") {
 		t.Errorf("thread.read = %+v", c)
 	}
 }

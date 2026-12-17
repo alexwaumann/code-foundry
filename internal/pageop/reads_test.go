@@ -57,7 +57,7 @@ func TestWrongArguments(t *testing.T) {
 			`{}`, `{"thread":"s-1"}`, `{"repo":"o/r"}`, `{"number":7}`, `{"repo":"a/..","number":1}`, `{"repo":"o/r","number":0}`,
 			`{"repo":"o/r","number":0}`,
 		},
-		"thread.list":     {`{"all":true}`, `{"archived":"false"}`, `{"limit":1.2}`, `{"limit":0}`, `{"limit":-1}`, `{"status":"asleep"}`, `{"state":"busy"}`},
+		"thread.list":     {`{"every":true}`, `{"all":"yes"}`, `{"archived":"false"}`, `{"limit":1.2}`, `{"limit":0}`, `{"limit":-1}`, `{"status":"asleep"}`, `{"state":"busy"}`},
 		"thread.get":      {`{}`, `{"id":""}`, `{"id":"  "}`, `{"id":123}`},
 		"project.list":    {`{"group":"all"}`},
 		"workspace.list":  {`{"id":"w-1"}`},

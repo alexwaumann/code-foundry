@@ -3,10 +3,12 @@ package command
 import (
 	"context"
 	"fmt"
+	"reflect"
 	"slices"
 
 	layoutstore "github.com/alexwaumann/code-foundry/internal/store/layout"
 	"github.com/alexwaumann/code-foundry/internal/store/notification"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // thread.look (docs/notes/waiting-thread-look.md): a thread asks the user to look at it.
@@ -26,14 +28,13 @@ type ThreadLookDeps struct {
 	Layout layoutstore.Store
 }
 
-// ThreadLookView is thread.look's JSON. Posted is false when nothing was posted: Reason
-// says why ("on_screen"), or the request was withdrawn (Withdrawn).
+// ThreadLookView is thread.look's --json.
 type ThreadLookView struct {
-	Posted       bool              `json:"posted"`
-	Reason       string            `json:"reason,omitempty"`
-	Outcome      string            `json:"outcome,omitempty"`
-	Withdrawn    bool              `json:"withdrawn,omitempty"`
-	Notification *NotificationView `json:"notification,omitempty"`
+	Posted       bool                  `json:"posted" doc:"A notification was posted, or updated."`
+	Reason       string                `json:"reason,omitempty" doc:"Why nothing was posted: on-screen, the thread is on screen where the user looks."`
+	Outcome      PostOutcome           `json:"outcome,omitempty" doc:"What the post did."`
+	Withdrawn    bool                  `json:"withdrawn,omitempty" doc:"The request to look was taken back."`
+	Notification *pageapi.Notification `json:"notification,omitempty"`
 }
 
 // ThreadOnScreen reports whether thread id's own tab is open in the space the user's window
@@ -61,6 +62,7 @@ func RegisterThreadLook(r *Registry, d ThreadLookDeps) error {
 	}
 	return r.Register(Command{
 		Name: "thread.look",
+		JSON: reflect.TypeFor[ThreadLookView](),
 		// Told to a waiting thread by thread.subscribe's reply, when it matters (index_test.go).
 		NoIndex:   true,
 		NoPalette: true,
@@ -95,14 +97,14 @@ func RegisterThreadLook(r *Registry, d ThreadLookDeps) error {
 			}
 			if on, _ := ThreadOnScreen(snap, id); on {
 				return Result{Message: "not needed: thread " + id + " is on screen in the space the user's window shows; nothing was posted",
-					JSON: ThreadLookView{Reason: "on_screen"}}, nil
+					JSON: ThreadLookView{Reason: "on-screen"}}, nil
 			}
 			res, err := s.Post(ctx, LookPost(id, a.String("title"), a.String("body")))
 			if err != nil {
 				return Result{}, notificationErr(err, "title")
 			}
-			v := notificationView(res.Notification)
-			return Result{Message: lookMessage(res), JSON: ThreadLookView{Posted: true, Outcome: string(res.Outcome), Notification: &v}}, nil
+			v := notificationRecord(res.Notification)
+			return Result{Message: lookMessage(res), JSON: ThreadLookView{Posted: true, Outcome: PostOutcome(res.Outcome), Notification: &v}}, nil
 		},
 	})
 }
@@ -133,6 +135,6 @@ func lookWithdraw(ctx context.Context, s notification.Store, id string) (Result,
 	if err != nil {
 		return Result{}, notificationErr(err, "id")
 	}
-	v := notificationView(n)
+	v := notificationRecord(n)
 	return Result{Message: "withdrew thread " + id + "'s request to look (" + n.ID + ")", JSON: ThreadLookView{Withdrawn: true, Notification: &v}}, nil
 }
