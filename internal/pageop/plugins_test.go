@@ -37,11 +37,11 @@ func TestPluginRecord(t *testing.T) {
 			t.Fatalf("plugins = %+v", list.Plugins)
 		}
 		equal(t, "plugin.get", one, list.Plugins[0])
-		if one.Version != "1.2.3" || one.State != "PLUGIN_STATE_RUNNING" || one.StartedAt.Unix() != 1000 {
+		if one.Version != "1.2.3" || one.State != "running" || one.StartedAt.Unix() != 1000 {
 			t.Errorf("record = %+v", one)
 		}
 		update := following(t, m, "plugin.get", `{"name":"demo"}`, "updateVersion", "state")
-		equal(t, "at first", update(), `{"state":"PLUGIN_STATE_RUNNING","updateVersion":""}`)
+		equal(t, "at first", update(), `{"state":"running","updateVersion":""}`)
 		demo.LastError = "was slow again"
 		store.Put(demo)
 		equal(t, "another field", update(), "")
@@ -50,7 +50,7 @@ func TestPluginRecord(t *testing.T) {
 		store.Remove("demo")
 		equal(t, "removed", update(), `not-found: no plugin "demo"`)
 		store.Put(demo)
-		equal(t, "installed again", update(), `{"state":"PLUGIN_STATE_RUNNING","updateVersion":""}`)
+		equal(t, "installed again", update(), `{"state":"running","updateVersion":""}`)
 	})
 }
 
@@ -58,7 +58,7 @@ func TestPluginRecord(t *testing.T) {
 // secrets are nowhere, not by name either.
 func TestPluginReadsGiveNoSecret(t *testing.T) {
 	m, store := withPlugins(t)
-	store.Put(plugin.Plugin{Name: "demo"})
+	store.Put(plugin.Plugin{Name: "demo", State: plugin.StateRunning})
 	store.PutSecret("demo", "github-key-name")
 	store.PutEnvironment(plugin.Environment{Plugin: "demo", Env: map[string]string{"ZED": "v4lue-one", "API_TOKEN": "v4lue-two"}, PathPrepend: []string{"/bin"}})
 	got := read[pageapi.PluginEnvironmentList](t, m, "plugin.environment", `{"name":"demo"}`)
@@ -195,12 +195,12 @@ func TestPluginInstalls(t *testing.T) {
 		store.PutInstall(plugin.Install{At: time.Unix(0, 0).UTC(), InstallProgress: plugin.InstallProgress{
 			Ref: "demo", Name: "demo", Version: "2.0.0", Phase: plugin.InstallDownloading, Message: "from https://me:pa55@example.com/x", Bytes: 1 << 20,
 		}})
-		equal(t, "downloading", next(), `{"installs":[{"ref":"demo","name":"demo","version":"2.0.0","phase":"PLUGIN_INSTALL_PHASE_DOWNLOADING",`+
+		equal(t, "downloading", next(), `{"installs":[{"ref":"demo","name":"demo","version":"2.0.0","phase":"downloading",`+
 			`"message":"from https://example.com/x","bytes":1048576,"updatedAt":"1970-01-01T00:00:00Z"}]}`)
 		for p := plugin.InstallResolving; p <= plugin.InstallFailed; p++ {
 			store.PutInstall(plugin.Install{InstallProgress: plugin.InstallProgress{Ref: "demo", Phase: p}})
 			got := value[pageapi.PluginInstallList](t, m.ReadArtifactResource(t.Context(), "plugin.installs", `{}`))
-			if !strings.HasSuffix(string(got.Installs[0].Phase), strings.ToUpper(p.String())) {
+			if string(got.Installs[0].Phase) != p.String() {
 				t.Errorf("%s is %s", p, got.Installs[0].Phase)
 			}
 		}

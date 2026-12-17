@@ -349,7 +349,7 @@ export class MockEmber {
     const history = this.requestHistory();
     const requests = history.requests.map((r) => ({
       ...r, createdAt: timestampFromDate(r.createdAt), updatedAt: timestampFromDate(r.updatedAt),
-      followupIds: history.messages.filter((m) => m.requestId === r.id && m.kind === "followup").map((m) => m.itemId),
+      followupIds: history.messages.filter((m) => m.requestId === r.id && m.kind === "follow-up").map((m) => m.itemId),
       decisionIds: history.messages.filter((m) => m.requestId === r.id && m.kind === "decision").map((m) => m.itemId),
     }));
     return { resetId: this.resetId, status: this.status(), tasks: this.list(), timers: this.timerMsgs(), requests, ...this.agenda.board() };
@@ -536,7 +536,7 @@ export class MockEmber {
         const task = m.taskId ? tasks.find((t) => t.id === m.taskId) : undefined;
         const kind = !marker ? this.requests.get(r.id)?.items.get(it.id)
           : task ? (r.taskIds.includes(task.parentId || task.id) ? "decision" : undefined)
-          : marker[2] === r.id && marker[1] !== "Review task" ? (marker[1] === "Review request" ? "decision" : "followup") : undefined;
+          : marker[2] === r.id && marker[1] !== "Review task" ? (marker[1] === "Review request" ? "decision" : "follow-up") : undefined;
         if (kind) {
           m.requestId = r.id;
           m.kind = kind;
@@ -584,7 +584,7 @@ export class MockEmber {
       if (requestMarker(m.text)) {
         if (m.requestId !== id) throw new EmberError("precondition", "the message addresses another or unknown request");
       } else {
-        const kind = a.decision === "true" || m.kind === "decision" ? "decision" : "followup";
+        const kind = a.decision === "true" || m.kind === "decision" ? "decision" : "follow-up";
         if (m.kind !== kind) {
           r.items.set(m.itemId, kind);
           r.updatedAt = new Date();

@@ -7,6 +7,8 @@ import (
 	"strings"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+
+	"github.com/alexwaumann/code-foundry/internal/publicvalue"
 )
 
 // Prompts for pr.task (commands_prtask.go): one pure builder per task kind, each a
@@ -143,7 +145,7 @@ func ChecksPRTaskPrompt(d *v1.PullRequestDetail, o PRTaskOptions) string {
 		if w := sanitizePRText(c.GetWorkflow()); w != "" {
 			line += " (workflow " + w + ")"
 		}
-		line += " — " + strings.ToLower(strings.TrimPrefix(c.GetConclusion().String(), "CHECK_CONCLUSION_"))
+		line += " — " + publicvalue.Of(c.GetConclusion())
 		if desc := sanitizePRText(c.GetDescription()); desc != "" {
 			line += " — " + desc
 		}

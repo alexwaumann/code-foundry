@@ -493,7 +493,7 @@ const (
 	CloseIdle CloseReason = "idle"
 	// CloseContextGone: the instance's thread was archived or removed, or its project
 	// removed. It will not come back.
-	CloseContextGone CloseReason = "context_gone"
+	CloseContextGone CloseReason = "context-gone"
 	// CloseUnavailable: its when clause stopped holding while it was open (the pull
 	// request's checks went away, a context fact changed). It opens afresh when the
 	// clause holds again and someone looks.

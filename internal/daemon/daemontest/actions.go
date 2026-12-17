@@ -213,21 +213,21 @@ var keeps = file("fake/keeps", "")
 
 const (
 	finished  = `thread.get {"id":"$thread"} has "statusReason":"finished"`
-	idle      = `thread.get {"id":"$thread"} has THREAD_STATUS_IDLE`
+	idle      = `thread.get {"id":"$thread"} has "status":"idle"`
 	saved     = `thread.usage {"id":"$thread"} has 777`
 	regrouped = `thread.transcript {"id":"$thread"} has another Restarted Claude with the new project list`
 	rethinks  = `thread.transcript {"id":"$thread"} has another Set reasoning to`
 	restarted = `thread.transcript {"id":"$thread"} has another "Restarted Claude"`
-	resumed   = `thread.list has another "THREAD_STATUS_IDLE"`
-	attention = `thread.get {"id":"$thread"} has THREAD_STATUS_NEEDS_ATTENTION`
+	resumed   = `thread.list has another "status":"idle"`
+	attention = `thread.get {"id":"$thread"} has "status":"attention"`
 	asks      = `thread.pending {"id":"$thread"} has "requestId"`
 	asked     = `thread.transcript {"id":"$lead"} has asks you something`
 	heard     = `thread.transcript {"id":"$ember"} has another "kind":"turn-end"`
 	linked    = `thread.get {"id":"$thread"} has "linkedPullRequests"`
 	ready     = `plugin.logs {"name":"$plugin"} has another ready: `
-	running   = `plugin.get {"name":"$plugin"} has PLUGIN_STATE_RUNNING`
-	fetching  = `thread.get {"id":"$setup"} has THREAD_SETUP_STEP_STATUS_RUNNING`
-	canceled  = `thread.get {"id":"$setup"} has THREAD_SETUP_PHASE_CANCELLED`
+	running   = `plugin.get {"name":"$plugin"} has "state":"running"`
+	fetching  = `thread.get {"id":"$setup"} has "status":"running"`
+	canceled  = `thread.get {"id":"$setup"} has "phase":"cancelled"`
 )
 
 func repo(name string) step {

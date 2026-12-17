@@ -116,6 +116,7 @@ func registerEmberFollowUps(r *Registry, d EmberDeps) error {
 				if err != nil {
 					return Result{}, emberErr("", err)
 				}
+				f = f.Public()
 				return Result{Message: formatFollowUp(f, time.Local), JSON: f}, nil
 			},
 		},

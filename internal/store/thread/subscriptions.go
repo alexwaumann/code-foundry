@@ -545,7 +545,7 @@ func subscribeTarget(o SubscribeOptions) (TargetKind, string, Condition, error) 
 		}
 		c := cmp.Or(o.Condition, CondChecksDone)
 		if !slices.Contains(PullRequestConditions, c) {
-			return "", "", "", fmt.Errorf("%w: condition %q is not a pull request's (want checks_done, checks_failed, checks_passed, review, comment, review_requested, head_pushed, merged, closed or changed)",
+			return "", "", "", fmt.Errorf("%w: condition %q is not a pull request's (want checks-done, checks-failed, checks-passed, review, comment, review-requested, head-pushed, merged, closed or changed)",
 				ErrInvalidArgument, c)
 		}
 		return TargetPullRequest, target, c, nil

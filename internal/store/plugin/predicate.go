@@ -10,6 +10,9 @@ import (
 	"strconv"
 	"strings"
 	"unicode"
+
+	"github.com/alexwaumann/code-foundry/internal/publicvalue"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // Availability predicates: the when clauses of manifest commands and surfaces, a small
@@ -602,7 +605,46 @@ func (p *parser) unary(depth int) (boolExpr, error) {
 	if p.peek().kind == tOp && slices.Contains([]string{"==", "!=", "=~", "in"}, p.peek().text) {
 		return nil, fmt.Errorf("comparisons do not chain (at %d): use && or parentheses", p.peek().pos)
 	}
+	if err := checkPossible(l, r); err != nil {
+		return nil, err
+	}
+	if err := checkPossible(r, l); err != nil {
+		return nil, err
+	}
 	return cmpExpr{op: t.text, l: l, r: r, re: r.re}, nil
+}
+
+// closedFacts are the host facts that have one of a few values.
+var closedFacts = map[string]pageapi.Enum{
+	"thread.state":         pageapi.ThreadState(""),
+	"thread.status":        pageapi.ThreadStatus(""),
+	"pr.checks.conclusion": pageapi.CheckConclusion(""),
+}
+
+// checkPossible refuses a comparison of a fact with a text that the fact never is: it would
+// be silently false for good.
+func checkPossible(fact, with operand) error {
+	set, closed := closedFacts[fact.fact]
+	if !closed || with.fact != "" {
+		return nil
+	}
+	possible := set.Values()
+	if with.re != nil {
+		if !slices.ContainsFunc(possible, with.re.MatchString) {
+			return fmt.Errorf("%s never matches /%s/: it is one of %s", fact.fact, with.re, strings.Join(possible, ", "))
+		}
+		return nil
+	}
+	for _, v := range with.lit.elems() {
+		if v.k != vString || slices.Contains(possible, v.s) {
+			continue
+		}
+		if now := publicvalue.Word(v.s); slices.Contains(possible, now) {
+			return fmt.Errorf("%s is never %q: write %q", fact.fact, v.s, now)
+		}
+		return fmt.Errorf("%s is never %q: it is one of %s", fact.fact, v.s, strings.Join(possible, ", "))
+	}
+	return nil
 }
 
 func (p *parser) operand(regexOK bool) (operand, error) {

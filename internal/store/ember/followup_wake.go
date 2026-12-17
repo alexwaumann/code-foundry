@@ -302,10 +302,14 @@ func (s *Store) sendFollowUps(r *followUpRun, group []FollowUp) {
 }
 
 func (s *Store) followUpWake(r *followUpRun, group []FollowUp) (thread.Message, error) {
+	public := make([]FollowUp, len(group))
+	for i, f := range group {
+		public[i] = f.Public()
+	}
 	data, err := json.Marshal(struct {
 		Kind      string     `json:"kind"`
 		FollowUps []FollowUp `json:"followUps"`
-	}{"followup", group})
+	}{"follow-up", public})
 	if err != nil {
 		return thread.Message{}, fmt.Errorf("encode follow-ups: %w", err)
 	}

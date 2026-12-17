@@ -174,7 +174,7 @@ func TestRequestGroupingAcrossEpochs(t *testing.T) {
 			bound[m.ItemID] = m.Kind
 		}
 	}
-	if !reflect.DeepEqual(bound, map[string]string{"orig": "origin", "decision": "decision", "future": "followup", "review": "decision"}) {
+	if !reflect.DeepEqual(bound, map[string]string{"orig": "origin", "decision": "decision", "future": "follow-up", "review": "decision"}) {
 		t.Fatalf("reloaded links = %v", bound)
 	}
 }
@@ -230,8 +230,8 @@ func TestRequestBoundaries(t *testing.T) {
 func TestRequestMarkers(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct{ text, kind string }{
-		{"Continue request [a]\nNext", "followup"},
-		{"Continue request [a]\n[Focus]\nNext", "followup"},
+		{"Continue request [a]\nNext", "follow-up"},
+		{"Continue request [a]\n[Focus]\nNext", "follow-up"},
 		{"Review request [a]\r\nChanges", "decision"},
 		{"Review task [piece]\nChanges", "decision"},
 		{"Review request [a]", ""},

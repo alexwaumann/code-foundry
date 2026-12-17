@@ -27,6 +27,7 @@ import { verb, type CommandEntry } from "./command";
 import type { EmitResult } from "./emit";
 import { CommandError } from "./errors";
 import { Hub } from "./hub";
+import { publicWord } from "./publicValue";
 import type { DictationTranscript } from "../src/pagelib/operations";
 
 type SnapshotInit = MessageInitShape<typeof DictationSnapshotSchema>;
@@ -281,7 +282,7 @@ export class MockDictation {
     if (!s) return { open: false, phrases: [], dropped: 0 };
     return {
       id: s.id, clientId: s.clientId, open: s.ended === null, startedAt: s.startedAt.toISOString(),
-      ...(s.ended === null ? {} : { endReason: `DICTATION_END_REASON_${DictationEndReason[s.ended]}` }),
+      ...(s.ended === null ? {} : { endReason: publicWord(s.ended === DictationEndReason.ERROR ? "failed" : DictationEndReason[s.ended]) }),
       phrases: s.phrases.slice(-MAX_PHRASES), dropped: Math.max(0, s.phrases.length - MAX_PHRASES),
     };
   }

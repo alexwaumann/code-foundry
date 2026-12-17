@@ -84,7 +84,7 @@ it("follows an install, a plugin's log and a theme's check", async () => {
   const installs = watch("plugin.installs", {}, ["installs.phase", "installs.message"]);
   expect(await installs<PluginInstallList>()).toEqual({ installs: [] });
   world.plugins.registry.progress("demo", "demo", "1.0.0", PluginInstallPhase.DOWNLOADING, "from https://me:pa55@example.com/x", 5);
-  expect(await installs<PluginInstallList>()).toEqual({ installs: [{ phase: "PLUGIN_INSTALL_PHASE_DOWNLOADING", message: "from https://example.com/x" }] });
+  expect(await installs<PluginInstallList>()).toEqual({ installs: [{ phase: "downloading", message: "from https://example.com/x" }] });
 
   const log = watch("plugin.logs", { name: "hello", limit: 1 }, ["lines.seq", "earlier"]);
   const last = (await log<PluginLog>()).lines[0]?.seq ?? 0;

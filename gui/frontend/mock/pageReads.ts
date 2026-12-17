@@ -4,7 +4,7 @@
  * what it declares (pageResults.ts), so an answer can be more than a page gets.
  */
 import { createHash } from "node:crypto";
-import { create, toJson, type DescMessage, type MessageInitShape } from "@bufbuild/protobuf";
+import { create, type DescMessage, type MessageInitShape } from "@bufbuild/protobuf";
 import { Code, ConnectError } from "@connectrpc/connect";
 import remarkGfm from "remark-gfm";
 import remarkParse from "remark-parse";
@@ -36,6 +36,7 @@ import {
   terminalGet, terminalList, terminalText,
 } from "./pageServices";
 import { fixturePng } from "./png";
+import { publicJson, publicWord } from "./publicValue";
 import { threadReads } from "./threadReads";
 import type { World } from "./world";
 
@@ -54,7 +55,7 @@ interface JsonDetail { pullRequest: { headSha: string }; checks: unknown; checks
 export type Answer = (read: PageRead) => unknown;
 
 /** A message as a page gets it: every field, also one with its zero value. */
-const message = <D extends DescMessage>(schema: D, init: MessageInitShape<D>) => toJson(schema, create(schema, init), { alwaysEmitImplicit: true });
+const message = <D extends DescMessage>(schema: D, init: MessageInitShape<D>) => publicJson(schema, init, { alwaysEmitImplicit: true });
 
 const text = (v: unknown) => (typeof v === "string" ? v : "");
 
@@ -242,8 +243,7 @@ const reads: Record<string, Answer> = {
   },
   "project.publish-owners": () => {
     const { owners, stale } = listPublishOwners();
-    const word = (name: string | undefined) => name?.toLowerCase();
-    return { owners: owners.map((o) => ({ ...o, kind: word(PublishOwnerKind[o.kind ?? 0]), allowed: o.allowed?.map((v) => word(RepositoryVisibility[v])) })), stale };
+    return { owners: owners.map((o) => ({ ...o, kind: publicWord(PublishOwnerKind[o.kind ?? 0] ?? ""), allowed: o.allowed?.map((v) => publicWord(RepositoryVisibility[v])) })), stale };
   },
   "workspace.list": (read) => command(read, "workspace.list", {}),
   "workspace.get": ({ world, args }) => {

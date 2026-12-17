@@ -18,6 +18,7 @@ import (
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/internal/model"
+	"github.com/alexwaumann/code-foundry/internal/publicvalue"
 )
 
 // Threads (docs/notes/rendered-threads-1-daemon.md): the thread.* commands drive a
@@ -578,7 +579,7 @@ func answeredLine(answers map[string]string) string {
 	return "answered " + strings.Join(parts, "; ")
 }
 
-// describeRequest is a resolved request's outcome, e.g. "allowed (allow_session)".
+// describeRequest is a resolved request's outcome, e.g. "allowed (allow-session)".
 func describeRequest(it *v1.ThreadItem) string {
 	r := it.GetPermission()
 	if r == nil {
@@ -589,7 +590,7 @@ func describeRequest(it *v1.ThreadItem) string {
 	}
 	out := strings.ToLower(strings.TrimPrefix(r.GetState().String(), "THREAD_REQUEST_STATE_"))
 	if r.GetDecision() != "" {
-		out += " (" + r.GetDecision() + ")"
+		out += " (" + publicvalue.Word(r.GetDecision()) + ")"
 	}
 	if len(r.GetAnswers()) > 0 {
 		keys := make([]string, 0, len(r.GetAnswers()))

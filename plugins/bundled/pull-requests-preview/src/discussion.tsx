@@ -14,14 +14,14 @@ export interface Links {
 }
 
 function Comment({ comment, now, links, timeline }: { timeline?: boolean; comment: PullRequestComment; now: number; links: Links }) {
-  const review = comment.kind === "PULL_REQUEST_COMMENT_KIND_REVIEW";
+  const review = comment.kind === "review";
   return <div className="comment">
     <div className="meta text-caption">
       <Avatar login={comment.author} url={comment.authorAvatarUrl} />
       <strong>{comment.author || "unknown"}</strong>
-      {comment.reviewState === "PULL_REQUEST_REVIEW_STATE_APPROVED" ? <span className="success">approved</span> :
-        comment.reviewState === "PULL_REQUEST_REVIEW_STATE_CHANGES_REQUESTED" ? <span className="error">Changes requested</span> :
-        comment.reviewState === "PULL_REQUEST_REVIEW_STATE_DISMISSED" ? "Review dismissed" : review ? "reviewed" : timeline ? "commented" : null}
+      {comment.reviewState === "approved" ? <span className="success">approved</span> :
+        comment.reviewState === "changes-requested" ? <span className="error">Changes requested</span> :
+        comment.reviewState === "dismissed" ? "Review dismissed" : review ? "reviewed" : timeline ? "commented" : null}
       <Time value={comment.createdAt} now={now} relative />
       {comment.url && <button className="permalink push" title="Open on GitHub"
         aria-label={"Open " + (review ? "review" : "comment") + " by " + comment.author + " on GitHub"}

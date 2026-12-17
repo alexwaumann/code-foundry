@@ -616,6 +616,7 @@ export interface ReadTypes {
     /** Words that all have to be in the name, the description, the keywords or the author. Everything by name if left out. */
     query?: string;
     kind?: SkillKind;
+    /** enterprise or community. All of them if left out. */
     tier?: SkillTier;
     /** 50 if left out, 500 at most. */
     limit?: number;
@@ -767,7 +768,7 @@ export interface ReadTypes {
     /** The toolUseId of a subagent in thread.agents: its own conversation. Without it those of subagents are left out. */
     agent?: string;
     /** Only items of these kinds. */
-    kinds?: string[];
+    kinds?: TranscriptItemKind[];
   }, TranscriptPage];
   /** The tokens used and what they cost, by model and day: those of one thread, of one of its subagents, or of all the threads there ever were. A watch has at most one value a second. */
   "thread.usage": [{
@@ -935,7 +936,7 @@ export interface CommandTypes {
     repo: string;
     number: number;
     login: string;
-    kind?: ReviewerChoice;
+    kind?: ReviewerKind;
     /** False takes the request back. */
     requested?: boolean;
   }, null];
@@ -1239,7 +1240,7 @@ export interface DictationTranscript {
   /** The session goes on. */
   open: boolean;
   startedAt?: string;
-  /** DISCARDED: the user cancelled it, and what was not a phrase yet is dropped. */
+  /** discarded: the user cancelled it, and what was not a phrase yet is dropped. */
   endReason?: DictationEnd;
   /** In order, each as it is inserted. A line break is meant, and can be all of one. */
   phrases: string[];
@@ -1248,13 +1249,13 @@ export interface DictationTranscript {
 }
 
 /** DictationEnd is why a session ended. */
-export type DictationEnd = "DICTATION_END_REASON_STOPPED" | "DICTATION_END_REASON_SILENCE" | "DICTATION_END_REASON_DISABLED" | "DICTATION_END_REASON_ERROR" | "DICTATION_END_REASON_DISCARDED";
+export type DictationEnd = "stopped" | "silence" | "disabled" | "failed" | "discarded";
 
 /** DictationSummary is dictation.status's result. */
 export interface DictationSummary {
   /** The setting dictation.enabled. */
   enabled: boolean;
-  /** UNLOADED: the Mac was short of memory, and the model is loaded again for the next session. */
+  /** unloaded: the Mac was short of memory, and the model is loaded again for the next session. */
   state: DictationState;
   /** Why it does not work, or why the last download failed. */
   error?: string;
@@ -1273,7 +1274,7 @@ export interface DictationSummary {
 }
 
 /** DictationState is how dictation is. */
-export type DictationState = "DICTATION_STATE_DISABLED" | "DICTATION_STATE_NO_MODEL" | "DICTATION_STATE_DOWNLOADING" | "DICTATION_STATE_LOADING" | "DICTATION_STATE_READY" | "DICTATION_STATE_UNLOADED" | "DICTATION_STATE_LISTENING" | "DICTATION_STATE_ERROR";
+export type DictationState = "disabled" | "no-model" | "downloading" | "loading" | "ready" | "unloaded" | "listening" | "error";
 
 /** DictationModel is the speech model. */
 export interface DictationModel {
@@ -1340,7 +1341,7 @@ export interface DictationInput {
 }
 
 /** DictationTransport is how a microphone is connected. */
-export type DictationTransport = "built_in" | "bluetooth" | "usb" | "virtual" | "continuity" | "other";
+export type DictationTransport = "built-in" | "bluetooth" | "usb" | "virtual" | "continuity" | "other";
 
 /** DictationMicrophone is the microphone that a session would use. */
 export interface DictationMicrophone {
@@ -1457,7 +1458,7 @@ export interface EmberTaskSummary {
 }
 
 /** EmberTaskState is how a task stands. */
-export type EmberTaskState = "EMBER_TASK_STATE_TODO" | "EMBER_TASK_STATE_DOING" | "EMBER_TASK_STATE_BLOCKED" | "EMBER_TASK_STATE_DONE" | "EMBER_TASK_STATE_CANCELLED";
+export type EmberTaskState = "todo" | "doing" | "blocked" | "done" | "cancelled";
 
 /** EmberUnclosed is why an open task waits for Ember alone. */
 export type EmberUnclosed = "report" | "pieces";
@@ -1469,8 +1470,8 @@ export interface EmberWorker {
   state?: ThreadState;
   status?: ThreadStatus;
   statusReason?: string;
-  /** Of its last report. FINISHED: its turn ended without one, and reportSummary is how its last message begins. Left out if there is none since the task was last changed. */
-  reportStatus?: EmberReportStatus;
+  /** Of its last report. finished: its turn ended without one, and reportSummary is how its last message begins. Left out if there is none since the task was last changed. */
+  reportStatus?: ThreadReportStatus;
   reportSummary?: string;
   reportAt?: string;
   createdAt?: string;
@@ -1492,22 +1493,22 @@ export interface EmberWorker {
 }
 
 /** ThreadState is how a thread's Claude session is. */
-export type ThreadState = "THREAD_STATE_STARTING" | "THREAD_STATE_CONNECTED" | "THREAD_STATE_CLOSING" | "THREAD_STATE_DISCONNECTED";
+export type ThreadState = "starting" | "connected" | "closing" | "disconnected";
 
 /** ThreadStatus is what a thread is doing. */
-export type ThreadStatus = "THREAD_STATUS_BUSY" | "THREAD_STATUS_IDLE" | "THREAD_STATUS_NEEDS_ATTENTION" | "THREAD_STATUS_ERROR";
+export type ThreadStatus = "busy" | "idle" | "attention" | "error";
 
-/** EmberReportStatus is what a thread says of its work. */
-export type EmberReportStatus = "THREAD_REPORT_STATUS_DONE" | "THREAD_REPORT_STATUS_BLOCKED" | "THREAD_REPORT_STATUS_FAILED" | "THREAD_REPORT_STATUS_PROGRESS" | "THREAD_REPORT_STATUS_FINISHED";
+/** ThreadReportStatus is how a thread's task went, in its own words. */
+export type ThreadReportStatus = "done" | "blocked" | "failed" | "progress" | "finished";
 
 /** EmberWorkerSetup is a thread's setup in short. */
 export interface EmberWorkerSetup {
-  phase: EmberSetupPhase;
+  phase: ThreadSetupPhase;
   error?: string;
 }
 
-/** EmberSetupPhase is how far a thread's setup is. */
-export type EmberSetupPhase = "THREAD_SETUP_PHASE_RUNNING" | "THREAD_SETUP_PHASE_DONE" | "THREAD_SETUP_PHASE_FAILED" | "THREAD_SETUP_PHASE_CANCELLED";
+/** ThreadSetupPhase is how far a thread's setup is. */
+export type ThreadSetupPhase = "running" | "done" | "failed" | "cancelled";
 
 /** EmberTeamMember is a thread below one that works on a task. */
 export interface EmberTeamMember {
@@ -1516,7 +1517,7 @@ export interface EmberTeamMember {
   state?: ThreadState;
   status?: ThreadStatus;
   statusReason?: string;
-  reportStatus?: EmberReportStatus;
+  reportStatus?: ThreadReportStatus;
   reportSummary?: string;
   lastActivityAt?: string;
   /** 1 for a thread that the task's own thread made. */
@@ -1552,7 +1553,7 @@ export interface EmberFollowUp {
   project?: string;
   instruction: string;
   at?: string;
-  /** needs: it waits for the user to answer question. */
+  /** attention: it waits for the user to answer question. */
   state: EmberFollowUpState;
   /** Goes up with every change of state. */
   revision: number;
@@ -1566,17 +1567,20 @@ export interface EmberFollowUp {
 }
 
 /** EmberFollowUpState is how a follow-up stands. */
-export type EmberFollowUpState = "scheduled" | "running" | "needs" | "missed" | "delivered" | "canceled";
+export type EmberFollowUpState = "scheduled" | "running" | "attention" | "missed" | "delivered" | "cancelled";
 
 /** EmberFollowUpEvent is something that happened to a follow-up. */
 export interface EmberFollowUpEvent {
   at?: string;
-  /** A state that it came to, or moved, run, asked or answered. */
-  kind: string;
+  /** A state that it came to, or else what was done with it. */
+  kind: EmberFollowUpEventKind;
   text?: string;
   /** The message in Ember's chat that it came from. */
   itemId?: string;
 }
+
+/** EmberFollowUpEventKind is what happened to a follow-up. */
+export type EmberFollowUpEventKind = "scheduled" | "running" | "attention" | "missed" | "delivered" | "cancelled" | "moved" | "run" | "asked" | "answered";
 
 /** EmberFollowUpProposal is changes that the user decides on together. */
 export interface EmberFollowUpProposal {
@@ -1636,7 +1640,7 @@ export interface EmberRecallResult {
 /** EmberRecord is one thing on record with Ember. */
 export interface EmberRecord {
   at?: string;
-  /** user, origin, followup and decision are messages of the user's, reply is Ember's, and answer is what the user chose when asked. report is a thread's about its task, and version is an earlier result of a task. */
+  /** user, origin, follow-up and decision are messages of the user's, reply is Ember's, and answer is what the user chose when asked. report is a thread's about its task, and version is an earlier result of a task. */
   kind: EmberRecordKind;
   text: string;
   /** The item in Ember's chat. */
@@ -1655,7 +1659,7 @@ export interface EmberRecord {
 }
 
 /** EmberRecordKind is where a record comes from. */
-export type EmberRecordKind = "user" | "origin" | "followup" | "decision" | "reply" | "answer" | "task" | "report" | "version";
+export type EmberRecordKind = "user" | "origin" | "follow-up" | "decision" | "reply" | "answer" | "task" | "report" | "version";
 
 /** EmberRequestListResult is ember.request.list's result. */
 export interface EmberRequestListResult {
@@ -1701,7 +1705,7 @@ export interface EmberMessage {
 }
 
 /** EmberMessageKind is what a message is to its request. */
-export type EmberMessageKind = "origin" | "followup" | "decision";
+export type EmberMessageKind = "origin" | "follow-up" | "decision";
 
 /** EmberResetSummary is ember.reset.review's result. */
 export interface EmberResetSummary {
@@ -2235,7 +2239,7 @@ export interface GitOp {
 export type GitOpKind = "fetch" | "pull" | "push" | "pr-create" | "pr-open";
 
 /** GitOpState is how far an operation is. */
-export type GitOpState = "queued" | "running" | "succeeded" | "failed";
+export type GitOpState = "queued" | "running" | "done" | "failed";
 
 /** GitOperationLog is git.operation.output's result. */
 export interface GitOperationLog {
@@ -2435,7 +2439,7 @@ export interface MemoryEntry {
 }
 
 /** MemoryLeftOut is why an entry is not given to threads. */
-export type MemoryLeftOut = "too_long" | "entries" | "bytes";
+export type MemoryLeftOut = "too-long" | "entries" | "bytes";
 
 /** Notification is one in the bell. */
 export interface Notification {
@@ -2466,7 +2470,7 @@ export interface Notification {
 }
 
 /** NotificationLevel is how bad it is. */
-export type NotificationLevel = "NOTIFICATION_LEVEL_UNSPECIFIED" | "NOTIFICATION_LEVEL_INFO" | "NOTIFICATION_LEVEL_WARNING" | "NOTIFICATION_LEVEL_ERROR";
+export type NotificationLevel = "info" | "warning" | "error";
 
 /** NotificationAction is a button of a notification. */
 export interface NotificationAction {
@@ -2498,7 +2502,7 @@ export interface NameValue {
 }
 
 /** NotificationStatus is where a notification is. */
-export type NotificationStatus = "NOTIFICATION_STATUS_UNSPECIFIED" | "NOTIFICATION_STATUS_SHOWN" | "NOTIFICATION_STATUS_SNOOZED" | "NOTIFICATION_STATUS_SCHEDULED" | "NOTIFICATION_STATUS_DISMISSED" | "NOTIFICATION_STATUS_WITHDRAWN" | "NOTIFICATION_STATUS_RESOLVED";
+export type NotificationStatus = "shown" | "snoozed" | "scheduled" | "dismissed" | "withdrawn" | "resolved";
 
 /** Notifications is notification.list's result. */
 export interface Notifications {
@@ -2537,10 +2541,10 @@ export interface PluginOffer {
   bundled?: boolean;
   /** There is a build for this Mac. */
   available: boolean;
-  /** OTHER_SOURCE: one of this name is installed from somewhere else. */
+  /** other-source: one of this name is installed from somewhere else. */
   relation: PluginRelation;
   updateAvailable?: boolean;
-  /** Where, if relation is OTHER_SOURCE. */
+  /** Where, if relation is other-source. */
   installedFrom?: string;
   minHostVersion?: string;
   /** This Code Foundry is too old for it. */
@@ -2550,7 +2554,7 @@ export interface PluginOffer {
 }
 
 /** PluginRelation is how a plugin on offer stands to the installed one. */
-export type PluginRelation = "PLUGIN_INDEX_RELATION_UNSPECIFIED" | "PLUGIN_INDEX_RELATION_NOT_INSTALLED" | "PLUGIN_INDEX_RELATION_INSTALLED" | "PLUGIN_INDEX_RELATION_UPDATE" | "PLUGIN_INDEX_RELATION_DEV" | "PLUGIN_INDEX_RELATION_OTHER_SOURCE";
+export type PluginRelation = "not-installed" | "installed" | "update" | "dev" | "other-source";
 
 /** PluginHostNeed is a version of a plugin that needs a newer Code Foundry. */
 export interface PluginHostNeed {
@@ -2610,7 +2614,7 @@ export interface PluginDetails {
   displayName: string;
   version: string;
   description: string;
-  /** CRASHED is tried again at nextRestartAt. FAILED is not. */
+  /** crashed is tried again at nextRestartAt. failed is not. */
   state: PluginState;
   enabled: boolean;
   /** The user has not agreed to it yet, so it cannot run. */
@@ -2657,7 +2661,7 @@ export interface PluginDetails {
 }
 
 /** PluginState is how a plugin runs. */
-export type PluginState = "PLUGIN_STATE_UNSPECIFIED" | "PLUGIN_STATE_DISABLED" | "PLUGIN_STATE_STARTING" | "PLUGIN_STATE_RUNNING" | "PLUGIN_STATE_CRASHED" | "PLUGIN_STATE_STOPPING" | "PLUGIN_STATE_STOPPED" | "PLUGIN_STATE_FAILED";
+export type PluginState = "disabled" | "starting" | "running" | "crashed" | "stopping" | "stopped" | "failed";
 
 /** PluginCommand is a command that a plugin adds. */
 export interface PluginCommand {
@@ -2672,9 +2676,9 @@ export interface PluginSurface {
   id: string;
   title: string;
   icon?: string;
-  /** What each is about: global, thread, project, worktree or pr, for example. */
-  scope: string;
-  placements: string[];
+  /** What each is about. */
+  scope: PluginScope;
+  placements: PluginPlacement[];
   /** The condition under which it is offered. */
   when?: string;
   /** The command that opens it. */
@@ -2685,35 +2689,48 @@ export interface PluginSurface {
   provides?: string;
 }
 
+/** PluginScope is what one tab or page of a plugin is about. */
+export type PluginScope = "global" | "thread" | "project" | "worktree" | "pr" | "item" | "file";
+
+/** PluginPlacement is where a plugin's page is offered. */
+export type PluginPlacement = "panel" | "settings";
+
 /** PluginWake is an event of a plugin that a thread can wait for. */
 export interface PluginWake {
   name: string;
   title: string;
   description?: string;
-  /** global, thread, pr or project. */
-  scope: string;
+  /** What each is about. */
+  scope: PluginWakeScope;
   args: PluginWakeArg[];
   /** The shortest command that waits for it. */
   subscribeLine: string;
 }
 
+/** PluginWakeScope is what one subscription to a plugin's event is about. */
+export type PluginWakeScope = "global" | "thread" | "pr" | "project";
+
 /** PluginWakeArg is an argument of such an event. */
 export interface PluginWakeArg {
   name: string;
-  /** string, int, bool, enum or duration. */
-  type: string;
+  type: PluginWakeArgType;
   description?: string;
   required?: boolean;
   enumValues: string[];
   defaultValue?: string;
-  /** thread, pr or project: it is the waiting thread's if it is left out. */
-  context?: string;
+  /** Where its value comes from if it is left out: it is then the waiting thread's. */
+  context?: PluginWakeContext;
 }
+
+/** PluginWakeArgType is what the text of such an argument stands for. */
+export type PluginWakeArgType = "string" | "int" | "bool" | "enum" | "duration";
+
+/** PluginWakeContext is what of the waiting thread an argument is when nobody gives it. */
+export type PluginWakeContext = "thread" | "pr" | "project";
 
 /** PluginInstallSource is where a plugin came from. */
 export interface PluginInstallSource {
-  /** registry, github, path or bundled. */
-  kind: string;
+  kind: PluginSourceKind;
   /** The registry's address, owner/repo, or the folder. */
   source: string;
   version: string;
@@ -2721,18 +2738,21 @@ export interface PluginInstallSource {
   installedAt?: string;
 }
 
+/** PluginSourceKind is what sort of place a plugin came from. */
+export type PluginSourceKind = "registry" | "github" | "path" | "bundled";
+
 /** PluginDevBuild is the build of a plugin that somebody works on. */
 export interface PluginDevBuild {
   command: string;
-  /** UNSPECIFIED: not built yet. */
-  state: PluginDevBuildState;
+  /** Left out when it is not built yet. */
+  state?: PluginDevBuildState;
   /** -1 if it did not start or took too long. */
   exitCode?: number;
   finishedAt?: string;
 }
 
 /** PluginDevBuildState is how a plugin's last build went. */
-export type PluginDevBuildState = "PLUGIN_DEV_BUILD_STATE_UNSPECIFIED" | "PLUGIN_DEV_BUILD_STATE_RUNNING" | "PLUGIN_DEV_BUILD_STATE_OK" | "PLUGIN_DEV_BUILD_STATE_FAILED";
+export type PluginDevBuildState = "running" | "done" | "failed";
 
 /** PluginInstallList is plugin.installs' result. */
 export interface PluginInstallList {
@@ -2747,7 +2767,7 @@ export interface PluginInstall {
   /** The plugin, once that is known. */
   name?: string;
   version?: string;
-  /** DONE and FAILED ended it. */
+  /** done and failed ended it. */
   phase: PluginInstallPhase;
   /** The phase in words, or why it failed. */
   message: string;
@@ -2757,7 +2777,7 @@ export interface PluginInstall {
 }
 
 /** PluginInstallPhase is what an install is at. */
-export type PluginInstallPhase = "PLUGIN_INSTALL_PHASE_UNSPECIFIED" | "PLUGIN_INSTALL_PHASE_RESOLVING" | "PLUGIN_INSTALL_PHASE_DOWNLOADING" | "PLUGIN_INSTALL_PHASE_VERIFYING" | "PLUGIN_INSTALL_PHASE_EXTRACTING" | "PLUGIN_INSTALL_PHASE_INSTALLING" | "PLUGIN_INSTALL_PHASE_DONE" | "PLUGIN_INSTALL_PHASE_FAILED";
+export type PluginInstallPhase = "resolving" | "downloading" | "verifying" | "extracting" | "installing" | "done" | "failed";
 
 /** Plugins is plugin.list's result. */
 export interface Plugins {
@@ -2785,11 +2805,17 @@ export interface PluginLogLine {
   seq: number;
   time?: string;
   /** log and stderr are the plugin's, build is its build's, host is the app's. */
-  source: string;
-  /** Of a log line: debug, info, warn or error. */
-  level?: string;
+  source: PluginLogSource;
+  /** Of a line that the plugin logged. */
+  level?: PluginLogLevel;
   text: string;
 }
+
+/** PluginLogSource is who wrote a line of a plugin's log. */
+export type PluginLogSource = "log" | "stderr" | "build" | "host";
+
+/** PluginLogLevel is how bad a logged line is. */
+export type PluginLogLevel = "debug" | "info" | "warn" | "error";
 
 /** SDKRemovals is plugin.removals' result. */
 export interface SDKRemovals {
@@ -2835,9 +2861,9 @@ export interface PullRequest {
   headSha: string;
   baseRef: string;
   draft: boolean;
-  reviewDecision: ReviewDecision;
-  mergeable: Mergeable;
-  mergeStateStatus: MergeStateStatus;
+  reviewDecision?: ReviewDecision;
+  mergeable?: Mergeable;
+  mergeStateStatus?: MergeStateStatus;
   isCrossRepository: boolean;
   headRepoSlug: string;
   url: string;
@@ -2859,14 +2885,15 @@ export interface PullRequest {
   revision: number;
 }
 
-export type ReviewDecision = "REVIEW_DECISION_UNSPECIFIED" | "REVIEW_DECISION_APPROVED" | "REVIEW_DECISION_CHANGES_REQUESTED" | "REVIEW_DECISION_REVIEW_REQUIRED";
+export type ReviewDecision = "approved" | "changes-requested" | "review-required";
 
-export type Mergeable = "MERGEABLE_UNSPECIFIED" | "MERGEABLE_MERGEABLE" | "MERGEABLE_CONFLICTING" | "MERGEABLE_UNKNOWN";
+export type Mergeable = "mergeable" | "conflicting" | "unknown";
 
-export type MergeStateStatus = "MERGE_STATE_STATUS_UNSPECIFIED" | "MERGE_STATE_STATUS_BEHIND" | "MERGE_STATE_STATUS_BLOCKED" | "MERGE_STATE_STATUS_CLEAN" | "MERGE_STATE_STATUS_DIRTY" | "MERGE_STATE_STATUS_HAS_HOOKS" | "MERGE_STATE_STATUS_UNKNOWN" | "MERGE_STATE_STATUS_UNSTABLE" | "MERGE_STATE_STATUS_DRAFT";
+export type MergeStateStatus = "behind" | "blocked" | "clean" | "dirty" | "has-hooks" | "unknown" | "unstable" | "draft";
 
 export interface CheckRollup {
-  state: CheckRollupState;
+  /** Left out when there are no checks. */
+  state?: CheckRollupState;
   total: number;
   passed: number;
   failed: number;
@@ -2874,18 +2901,19 @@ export interface CheckRollup {
   skipped: number;
 }
 
-export type CheckRollupState = "CHECK_ROLLUP_STATE_UNSPECIFIED" | "CHECK_ROLLUP_STATE_PENDING" | "CHECK_ROLLUP_STATE_SUCCESS" | "CHECK_ROLLUP_STATE_FAILURE" | "CHECK_ROLLUP_STATE_ERROR" | "CHECK_ROLLUP_STATE_EXPECTED";
+export type CheckRollupState = "pending" | "success" | "failure" | "error" | "expected";
 
-export type PullRequestState = "PULL_REQUEST_STATE_UNSPECIFIED" | "PULL_REQUEST_STATE_OPEN" | "PULL_REQUEST_STATE_CLOSED" | "PULL_REQUEST_STATE_MERGED";
+export type PullRequestState = "open" | "closed" | "merged";
 
 export interface PullRequestReview {
   author: string;
-  state: PullRequestReviewState;
+  /** Left out when it is one that this version of the app does not know. */
+  state?: PullRequestReviewState;
   submittedAt?: string;
   commitSha: string;
 }
 
-export type PullRequestReviewState = "PULL_REQUEST_REVIEW_STATE_UNSPECIFIED" | "PULL_REQUEST_REVIEW_STATE_PENDING" | "PULL_REQUEST_REVIEW_STATE_COMMENTED" | "PULL_REQUEST_REVIEW_STATE_APPROVED" | "PULL_REQUEST_REVIEW_STATE_CHANGES_REQUESTED" | "PULL_REQUEST_REVIEW_STATE_DISMISSED";
+export type PullRequestReviewState = "pending" | "commented" | "approved" | "changes-requested" | "dismissed";
 
 /** PullRequestRevision names a pull request at one head commit. */
 export interface PullRequestRevision {
@@ -2914,10 +2942,9 @@ export interface PullRequestChecks {
 export interface PullRequestCheck {
   name: string;
   workflow?: string;
-  /** queued, in_progress, completed, waiting, pending or requested. */
-  status: string;
-  /** Once completed: success, failure, neutral, cancelled, skipped, timed_out, action_required, stale or startup_failure. */
-  conclusion?: string;
+  status?: CheckStatus;
+  /** Once it is completed. */
+  conclusion?: CheckConclusion;
   /** The GitHub App that ran it. */
   app?: string;
   /** The app, github-actions, or status for a commit status. */
@@ -2926,6 +2953,10 @@ export interface PullRequestCheck {
   startedAt?: string;
   completedAt?: string;
 }
+
+export type CheckStatus = "queued" | "in-progress" | "completed" | "waiting" | "pending" | "requested";
+
+export type CheckConclusion = "success" | "failure" | "neutral" | "cancelled" | "skipped" | "timed-out" | "action-required" | "stale" | "startup-failure";
 
 /** PullRequestTarget names a pull request. */
 export interface PullRequestTarget {
@@ -2965,7 +2996,8 @@ export interface GhViewer {
 
 export interface ActivityStats {
   months: MonthActivity[];
-  commitsSource: string;
+  /** What commits counts: those that a search finds, or where that gives none the contributions of the user's profile. */
+  commitsSource?: CommitsSource;
   fetchedAt?: string;
   lastError: string;
 }
@@ -2975,6 +3007,9 @@ export interface MonthActivity {
   commits: number;
   merged: number;
 }
+
+/** CommitsSource is where GitHub's numbers of commits are from. */
+export type CommitsSource = "search" | "contributions";
 
 export interface ProjectPullRequests {
   pullRequests: PullRequest[];
@@ -3010,14 +3045,14 @@ export interface PullRequestDetail {
   viewerCanUpdate: boolean;
   fetchedAt?: string;
   lastError: string;
-  viewerPermission: string;
+  viewerPermission?: RepoPermission;
   labelsTruncated: boolean;
   reviewersTruncated: boolean;
-  mergeMethodsAllowed: PullRequestMergeMethod[];
+  mergeMethodsAllowed: MergeMethod[];
   autoMergeEnabled: boolean;
   defaultBranch: string;
   autoMergeAllowed: boolean;
-  autoMergeMethod: PullRequestMergeMethod;
+  autoMergeMethod?: MergeMethod;
   fetchFailed: boolean;
   refreshing: boolean;
   viewerCanClose: boolean;
@@ -3039,8 +3074,8 @@ export interface PullRequestAtCommit {
   checks?: CheckRollup;
   checkRuns: CheckRun[];
   checkRunsTruncated: boolean;
-  mergeable: Mergeable;
-  mergeStateStatus: MergeStateStatus;
+  mergeable?: Mergeable;
+  mergeStateStatus?: MergeStateStatus;
   additions: number;
   deletions: number;
   changedFiles: number;
@@ -3053,18 +3088,14 @@ export interface PullRequestAtCommit {
 export interface CheckRun {
   name: string;
   workflow: string;
-  status: CheckStatus;
-  conclusion: CheckConclusion;
+  status?: CheckStatus;
+  conclusion?: CheckConclusion;
   url: string;
   description: string;
   startedAt?: string;
   completedAt?: string;
   app: string;
 }
-
-export type CheckStatus = "CHECK_STATUS_UNSPECIFIED" | "CHECK_STATUS_QUEUED" | "CHECK_STATUS_IN_PROGRESS" | "CHECK_STATUS_COMPLETED" | "CHECK_STATUS_WAITING" | "CHECK_STATUS_PENDING" | "CHECK_STATUS_REQUESTED";
-
-export type CheckConclusion = "CHECK_CONCLUSION_UNSPECIFIED" | "CHECK_CONCLUSION_SUCCESS" | "CHECK_CONCLUSION_FAILURE" | "CHECK_CONCLUSION_NEUTRAL" | "CHECK_CONCLUSION_CANCELLED" | "CHECK_CONCLUSION_SKIPPED" | "CHECK_CONCLUSION_TIMED_OUT" | "CHECK_CONCLUSION_ACTION_REQUIRED" | "CHECK_CONCLUSION_STALE" | "CHECK_CONCLUSION_STARTUP_FAILURE";
 
 export interface PullRequestCommit {
   sha: string;
@@ -3082,7 +3113,7 @@ export interface PullRequestLabel {
 export interface PullRequestReviewer {
   login: string;
   isTeam: boolean;
-  state: PullRequestReviewState;
+  state?: PullRequestReviewState;
   submittedAt?: string;
   requested: boolean;
   /** The review is of another commit than commit.headSha. */
@@ -3101,26 +3132,27 @@ export interface PullRequestComment {
   createdAt?: string;
   url: string;
   path: string;
-  reviewState: PullRequestReviewState;
+  reviewState?: PullRequestReviewState;
   reviewId: string;
 }
 
-export type PullRequestCommentKind = "PULL_REQUEST_COMMENT_KIND_UNSPECIFIED" | "PULL_REQUEST_COMMENT_KIND_ISSUE_COMMENT" | "PULL_REQUEST_COMMENT_KIND_REVIEW" | "PULL_REQUEST_COMMENT_KIND_REVIEW_COMMENT";
+export type PullRequestCommentKind = "issue-comment" | "review" | "review-comment";
 
 export interface PullRequestReviewThread {
   id: string;
   path: string;
   line: number;
-  side: DiffSide;
+  side?: DiffSide;
   isResolved: boolean;
   isOutdated: boolean;
   comments: PullRequestComment[];
   commentsTruncated: boolean;
 }
 
-export type DiffSide = "DIFF_SIDE_UNSPECIFIED" | "DIFF_SIDE_LEFT" | "DIFF_SIDE_RIGHT";
+export type DiffSide = "base" | "head";
 
-export type PullRequestMergeMethod = "PULL_REQUEST_MERGE_METHOD_UNSPECIFIED" | "PULL_REQUEST_MERGE_METHOD_MERGE" | "PULL_REQUEST_MERGE_METHOD_SQUASH" | "PULL_REQUEST_MERGE_METHOD_REBASE";
+/** RepoPermission is what the user may do in a repository. */
+export type RepoPermission = "admin" | "maintain" | "write" | "triage" | "read";
 
 /** DiffPart is pr.diff's result. */
 export interface DiffPart {
@@ -3168,8 +3200,7 @@ export interface ReviewOutcome {
   commitSha: string;
 }
 
-/** ReviewerChoice is what a login names. */
-export type ReviewerChoice = "user" | "team";
+export type ReviewerKind = "user" | "team";
 
 export interface ListReviewerCandidatesResponse {
   candidates: ReviewerCandidate[];
@@ -3183,8 +3214,6 @@ export interface ReviewerCandidate {
   avatarUrl: string;
   isRequested: boolean;
 }
-
-export type ReviewerKind = "REVIEWER_KIND_UNSPECIFIED" | "REVIEWER_KIND_USER" | "REVIEWER_KIND_TEAM";
 
 /** ProjectSearch is one of the dashboard's two searches. */
 export type ProjectSearch = "open" | "merged";
@@ -3290,15 +3319,13 @@ export interface GitHubRepository {
   owner: string;
   name: string;
   description: string;
-  visibility: RepositoryVisibility;
+  visibility?: RepoVisibility;
   isArchived: boolean;
   url: string;
   isFork: boolean;
   clonePath: string;
   clonePathExists: boolean;
 }
-
-export type RepositoryVisibility = "REPOSITORY_VISIBILITY_UNSPECIFIED" | "REPOSITORY_VISIBILITY_PUBLIC" | "REPOSITORY_VISIBILITY_PRIVATE" | "REPOSITORY_VISIBILITY_INTERNAL";
 
 export interface SearchGitHubResponse {
   repositories: GitHubRepository[];
@@ -3317,10 +3344,10 @@ export interface SearchActivityState {
 }
 
 /** SearchStatus is how an agent's search is. */
-export type SearchStatus = "SEARCH_STATUS_RUNNING" | "SEARCH_STATUS_DONE" | "SEARCH_STATUS_FAILED" | "SEARCH_STATUS_STOPPED";
+export type SearchStatus = "running" | "done" | "failed" | "cancelled";
 
 /**
- * SearchEntry is one search. One with the mode SEARCH_MODE_FIND has its id, query, createdAt and
+ * SearchEntry is one search. One with the mode find has its id, query, createdAt and
  * findHits, and nothing of the rest.
  */
 export interface SearchEntry {
@@ -3355,7 +3382,7 @@ export interface SearchEntry {
 }
 
 /** SearchMode is what sort of search it is. */
-export type SearchMode = "SEARCH_MODE_AGENT" | "SEARCH_MODE_FIND";
+export type SearchMode = "agent" | "find";
 
 /** SearchHit is a message that the agent found. */
 export interface SearchHit {
@@ -3377,7 +3404,7 @@ export interface SearchHit {
 }
 
 /** SearchSpeaker is whose words a hit is. */
-export type SearchSpeaker = "SEARCH_SPEAKER_USER" | "SEARCH_SPEAKER_ASSISTANT" | "SEARCH_SPEAKER_QUESTION";
+export type SearchSpeaker = "user" | "assistant" | "question";
 
 /** SearchStep is one thing the agent did. */
 export interface SearchStep {
@@ -3397,7 +3424,7 @@ export interface SearchStep {
 }
 
 /** SearchStepKind is what a step does. */
-export type SearchStepKind = "AGENT_SEARCH_STEP_KIND_SEARCH" | "AGENT_SEARCH_STEP_KIND_READ" | "AGENT_SEARCH_STEP_KIND_OTHER";
+export type SearchStepKind = "search" | "read" | "other";
 
 /** SearchHistory is search.recent's result. */
 export interface SearchHistory {
@@ -3495,7 +3522,7 @@ export interface SettingField {
 }
 
 /** SettingType is what a setting's text stands for. */
-export type SettingType = "SETTING_TYPE_UNSPECIFIED" | "SETTING_TYPE_STRING" | "SETTING_TYPE_INT" | "SETTING_TYPE_BOOL" | "SETTING_TYPE_ENUM" | "SETTING_TYPE_PATH" | "SETTING_TYPE_KEYBINDING";
+export type SettingType = "string" | "int" | "bool" | "enum" | "path" | "keybinding";
 
 /** SettingOption is a value that a setting can have, or could. */
 export interface SettingOption {
@@ -3536,7 +3563,7 @@ export interface InstalledSkill {
   id: string;
   kind: SkillKind;
   name: string;
-  /** LOCAL: a folder that Code Foundry did not install. MISSING: one that it did, and that is gone. */
+  /** local: a folder that Code Foundry did not install. missing: one that it did, and that is gone. */
   state: InstalledSkillState;
   enabled?: boolean;
   /** The marketplace it came from. */
@@ -3551,8 +3578,8 @@ export interface InstalledSkill {
   lastUpdated?: string;
   /** Where it is on disk. */
   dir?: string;
-  /** A plugin's: user, project or local. */
-  scope?: string;
+  /** Of a plugin. */
+  scope?: SkillScope;
   /** The names of a plugin's skills. */
   skills: string[];
   /** Relative to dir. */
@@ -3564,13 +3591,16 @@ export interface InstalledSkill {
 }
 
 /** SkillKind is what sort of thing it is. */
-export type SkillKind = "SKILL_KIND_UNSPECIFIED" | "SKILL_KIND_PLUGIN" | "SKILL_KIND_SKILL";
+export type SkillKind = "plugin" | "skill";
 
 /** InstalledSkillState is how an installed one stands to its marketplace. */
-export type InstalledSkillState = "INSTALLED_SKILL_STATE_UNSPECIFIED" | "INSTALLED_SKILL_STATE_INSTALLED" | "INSTALLED_SKILL_STATE_LOCAL" | "INSTALLED_SKILL_STATE_MISSING";
+export type InstalledSkillState = "installed" | "local" | "missing";
 
-/** SkillTier is who stands behind it. UNSPECIFIED is a public marketplace's. */
-export type SkillTier = "SKILL_TIER_UNSPECIFIED" | "SKILL_TIER_ENTERPRISE" | "SKILL_TIER_COMMUNITY";
+/** SkillTier is who stands behind it. */
+export type SkillTier = "public" | "enterprise" | "community";
+
+/** SkillScope is whom a Claude Code plugin is installed for. */
+export type SkillScope = "user" | "project" | "local" | "managed";
 
 /** SkillOffer is a newer version. */
 export interface SkillOffer {
@@ -3650,7 +3680,7 @@ export interface SkillEntry {
 }
 
 /** SkillEntryState is how one on offer stands to what is installed. */
-export type SkillEntryState = "SKILL_ENTRY_STATE_UNSPECIFIED" | "SKILL_ENTRY_STATE_NOT_INSTALLED" | "SKILL_ENTRY_STATE_ENABLED" | "SKILL_ENTRY_STATE_DISABLED";
+export type SkillEntryState = "not-installed" | "enabled" | "disabled";
 
 /** TerminalTarget names one terminal. */
 export interface TerminalTarget {
@@ -3904,7 +3934,7 @@ export interface ThreadAgent {
 }
 
 /** ThreadAgentStatus is how far a subagent is. */
-export type ThreadAgentStatus = "THREAD_AGENT_STATUS_RUNNING" | "THREAD_AGENT_STATUS_DONE" | "THREAD_AGENT_STATUS_FAILED";
+export type ThreadAgentStatus = "running" | "done" | "failed";
 
 /** ThreadTokens is how many tokens were used. */
 export interface ThreadTokens {
@@ -4100,8 +4130,8 @@ export interface ThreadSummary {
   transcriptMissing?: boolean;
   /** What its last process exited with, if that is not 0. */
   exitCode?: number;
-  /** Why it has no process now, such as idle, closed, exited or crashed. The next message starts one. */
-  disconnectReason?: string;
+  /** Why it has no process now. The next message starts one. */
+  disconnectReason?: DisconnectReason;
   lastError?: string;
   /** What plugins add to its environment changed since it started. A restart applies it. */
   pluginEnvStale?: boolean;
@@ -4121,7 +4151,7 @@ export interface ThreadCheckout {
 }
 
 /** PermissionMode is what a thread may do without asking. */
-export type PermissionMode = "PERMISSION_MODE_SUPERVISED" | "PERMISSION_MODE_ACCEPT_EDITS" | "PERMISSION_MODE_AUTO";
+export type PermissionMode = "supervised" | "accept-edits" | "auto";
 
 /** ThreadRetry is a failed request that Claude is about to repeat. */
 export interface ThreadRetry {
@@ -4157,14 +4187,11 @@ export interface ThreadSetup {
   background?: boolean;
 }
 
-/** ThreadSetupPhase is how far a thread's setup is. */
-export type ThreadSetupPhase = "THREAD_SETUP_PHASE_RUNNING" | "THREAD_SETUP_PHASE_DONE" | "THREAD_SETUP_PHASE_FAILED" | "THREAD_SETUP_PHASE_CANCELLED";
-
 /** ThreadSetupStep is one step of a thread's setup. */
 export interface ThreadSetupStep {
-  /** NAME names the branch, FETCH gets what it starts from, WORKTREE makes a checkout and START starts Claude. */
+  /** name names the branch, fetch gets what it starts from, worktree makes a checkout and start starts Claude. */
   kind: ThreadSetupStepKind;
-  /** WARNING: it failed, and the setup went on without it. */
+  /** warning: it failed, and the setup went on without it. */
   status: ThreadSetupStepStatus;
   projectId?: string;
   projectName?: string;
@@ -4182,10 +4209,10 @@ export interface ThreadSetupStep {
 }
 
 /** ThreadSetupStepKind is what a step of a thread's setup does. */
-export type ThreadSetupStepKind = "THREAD_SETUP_STEP_KIND_NAME" | "THREAD_SETUP_STEP_KIND_FETCH" | "THREAD_SETUP_STEP_KIND_WORKTREE" | "THREAD_SETUP_STEP_KIND_START";
+export type ThreadSetupStepKind = "name" | "fetch" | "worktree" | "start";
 
 /** ThreadSetupStepStatus is how a step of a thread's setup went. */
-export type ThreadSetupStepStatus = "THREAD_SETUP_STEP_STATUS_PENDING" | "THREAD_SETUP_STEP_STATUS_RUNNING" | "THREAD_SETUP_STEP_STATUS_DONE" | "THREAD_SETUP_STEP_STATUS_WARNING" | "THREAD_SETUP_STEP_STATUS_FAILED";
+export type ThreadSetupStepStatus = "pending" | "running" | "done" | "warning" | "failed";
 
 /** LinkedPullRequest is a pull request of a thread. */
 export interface LinkedPullRequest {
@@ -4203,11 +4230,11 @@ export interface LinkedPullRequest {
 }
 
 /** LinkedPullRequestRole is what a pull request is to a thread. */
-export type LinkedPullRequestRole = "LINKED_PULL_REQUEST_ROLE_REVIEW";
+export type LinkedPullRequestRole = "review";
 
 /** ThreadReport is what a thread says about its task, for the one that made it. */
 export interface ThreadReport {
-  /** FINISHED is the app's own: its turn ended without a report, and summary is the start of its last message. */
+  /** finished is the app's own: its turn ended without a report, and summary is the start of its last message. */
   status: ThreadReportStatus;
   summary?: string;
   /** A JSON object as text, of up to 16 KiB. Select the other fields when you do not read it. */
@@ -4217,17 +4244,13 @@ export interface ThreadReport {
   stale?: boolean;
 }
 
-/** ThreadReportStatus is how a thread's task went, in its own words. */
-export type ThreadReportStatus = "THREAD_REPORT_STATUS_DONE" | "THREAD_REPORT_STATUS_BLOCKED" | "THREAD_REPORT_STATUS_FAILED" | "THREAD_REPORT_STATUS_PROGRESS" | "THREAD_REPORT_STATUS_FINISHED";
-
 /** ThreadSnoozeEvent is what a thread is snoozed until. */
 export interface ThreadSnoozeEvent {
-  /** pull_request or plugin. */
-  kind: string;
+  kind: SnoozeEventKind;
   /** owner/name#123, or the plugin and the name of its event with a slash between them. */
   target: string;
-  /** What happens to the pull request, such as checks_done or merged. fired for a plugin's event. */
-  condition?: string;
+  /** What happens to the pull request. fired for a plugin's event. */
+  condition?: ThreadSubscriptionCondition;
   /** What the plugin's event was asked for with. */
   args?: NameValue[];
   title?: string;
@@ -4238,6 +4261,12 @@ export interface ThreadSnoozeEvent {
   waitingFor?: string;
   since?: string;
 }
+
+/** SnoozeEventKind is what sort of thing ends a snooze. */
+export type SnoozeEventKind = "pull-request" | "plugin";
+
+/** ThreadSubscriptionCondition is what has to happen to it. */
+export type ThreadSubscriptionCondition = "settled" | "idle" | "attention" | "error" | "disconnected" | "finished" | "checks-done" | "checks-failed" | "checks-passed" | "review" | "comment" | "review-requested" | "head-pushed" | "merged" | "closed" | "changed" | "fired";
 
 /** ThreadBackground is what a thread started that its turns do not wait for. */
 export interface ThreadBackground {
@@ -4261,6 +4290,12 @@ export interface BackgroundShell {
   /** The local TCP ports it listens on. */
   ports?: number[];
 }
+
+/**
+ * DisconnectReason is why a thread has no Claude process. idle: the app stopped it to save
+ * memory. reseed: it was started over.
+ */
+export type DisconnectReason = "idle" | "closed" | "exited" | "crashed" | "daemon-stopped" | "daemon-restarted" | "spawn-failed" | "setup-failed" | "setup-cancelled" | "reseed";
 
 /**
  * TranscriptItem is one item of a conversation. Beside text it has the one object that its
@@ -4300,7 +4335,7 @@ export type TranscriptItemKind = "user-message" | "assistant-text" | "thinking" 
 
 /** TranscriptMessage is what a message to Claude has beside its text. */
 export interface TranscriptMessage {
-  /** WAKE: something that the thread waited for woke it. */
+  /** wake: something that the thread waited for woke it. */
   origin: MessageOrigin;
   /** Images and PDFs, as paths that thread.attachment takes. */
   attachments?: string[];
@@ -4327,16 +4362,16 @@ export interface TranscriptMessage {
 }
 
 /** MessageOrigin is who sent a message. */
-export type MessageOrigin = "MESSAGE_ORIGIN_USER" | "MESSAGE_ORIGIN_WAKE";
+export type MessageOrigin = "user" | "wake";
 
 /** ThreadRelation is what another thread is to a thread. */
-export type ThreadRelation = "THREAD_RELATION_LEAD" | "THREAD_RELATION_WORKER" | "THREAD_RELATION_OTHER";
+export type ThreadRelation = "lead" | "worker" | "other";
 
 /** ReplyMark is whether the sender of a message wants a reply. */
-export type ReplyMark = "REPLY_MARK_WANTED" | "REPLY_MARK_NONE";
+export type ReplyMark = "wanted" | "none";
 
 /** MessageDelivery is what became of a message that was sent while Claude worked. */
-export type MessageDelivery = "MESSAGE_DELIVERY_QUEUED" | "MESSAGE_DELIVERY_READ" | "MESSAGE_DELIVERY_UNSENT" | "MESSAGE_DELIVERY_CANCELLED";
+export type MessageDelivery = "queued" | "read" | "unsent" | "cancelled";
 
 /** TranscriptTool is a call of a tool. */
 export interface TranscriptTool {
@@ -4355,7 +4390,7 @@ export interface TranscriptTool {
 }
 
 /** ToolCallStatus is how far a call of a tool is. */
-export type ToolCallStatus = "TOOL_CALL_STATUS_RUNNING" | "TOOL_CALL_STATUS_DONE" | "TOOL_CALL_STATUS_ERROR";
+export type ToolCallStatus = "running" | "done" | "failed";
 
 /** TranscriptRequest is a permission or a question with its answer. */
 export interface TranscriptRequest {
@@ -4388,8 +4423,8 @@ export interface TranscriptRequest {
   /** Another thread asks, and this one passed it on to the user. */
   passedUp?: PassedUpRequest;
   state: ThreadRequestState;
-  /** How it was answered. */
-  decision?: string;
+  /** How it was answered. auto-denied: Claude Code denied it without asking. */
+  decision?: RequestDecision;
   /** What was said when it was denied, or why it was withdrawn. */
   message?: string;
   answers?: QuestionAnswer[];
@@ -4429,7 +4464,10 @@ export interface PassedUpRequest {
 }
 
 /** ThreadRequestState is what became of a permission or a question. */
-export type ThreadRequestState = "THREAD_REQUEST_STATE_PENDING" | "THREAD_REQUEST_STATE_ALLOWED" | "THREAD_REQUEST_STATE_DENIED" | "THREAD_REQUEST_STATE_CANCELLED";
+export type ThreadRequestState = "pending" | "allowed" | "denied" | "cancelled";
+
+/** RequestDecision is how a permission was answered. */
+export type RequestDecision = "allow" | "allow-session" | "deny" | "auto-denied";
 
 /** QuestionAnswer is the answer to one question. */
 export interface QuestionAnswer {
@@ -4461,13 +4499,16 @@ export interface TranscriptTurn {
 
 /** Compaction is a conversation being made shorter. */
 export interface Compaction {
-  /** manual or auto. */
-  trigger?: string;
+  /** manual: the user asked for it. */
+  trigger?: CompactionTrigger;
   /** How many tokens it had. */
   before?: number;
   /** How many it has now. */
   after?: number;
 }
+
+/** CompactionTrigger is what made a conversation shorter. */
+export type CompactionTrigger = "manual" | "auto";
 
 /** TranscriptNote is what a note has beside its text. */
 export interface TranscriptNote {
@@ -4533,8 +4574,8 @@ export interface ThreadFilter {
   snoozed?: boolean;
   /** true: only the pinned ones. false: only the others. */
   pinned?: boolean;
-  status?: ThreadStatusFilter;
-  state?: ThreadStateFilter;
+  status?: ThreadStatus;
+  state?: ThreadState;
   /** An id, a name or an absolute path inside it. */
   project?: string;
   /** An id or a name. */
@@ -4554,12 +4595,6 @@ export interface ThreadFilter {
   /** At most this many, the most recently active. 50 if left out. */
   limit?: number;
 }
-
-/** ThreadStatusFilter is a ThreadStatus in the words that thread.list filters by. */
-export type ThreadStatusFilter = "busy" | "idle" | "attention" | "error";
-
-/** ThreadStateFilter is a ThreadState in the words that thread.list filters by. */
-export type ThreadStateFilter = "starting" | "connected" | "closing" | "disconnected";
 
 /** ThreadListResult is thread.list's result. */
 export interface ThreadListResult {
@@ -4592,13 +4627,15 @@ export interface MCPServer {
   scope?: string;
   /** As scope, also plugin and sdk. */
   source?: string;
-  /** stdio, http, sse, sdk or claudeai-proxy. */
-  transport?: string;
+  transport?: MCPTransport;
   tools: MCPTool[];
 }
 
 /** MCPServerStatus is how an MCP server is. */
-export type MCPServerStatus = "MCP_SERVER_STATUS_CONNECTED" | "MCP_SERVER_STATUS_FAILED" | "MCP_SERVER_STATUS_NEEDS_AUTH" | "MCP_SERVER_STATUS_PENDING" | "MCP_SERVER_STATUS_DISABLED";
+export type MCPServerStatus = "connected" | "failed" | "needs-auth" | "pending" | "disabled";
+
+/** MCPTransport is how Claude Code talks to an MCP server. */
+export type MCPTransport = "stdio" | "http" | "sse" | "sdk" | "claudeai-proxy";
 
 /** MCPTool is a tool of an MCP server, with what the server says of it. */
 export interface MCPTool {
@@ -4666,7 +4703,7 @@ export interface PlacementReport {
 export interface PlacedInProject {
   projectId: string;
   projectName: string;
-  /** NEW: a worktree is made. SHARE: it works in a checkout that is there. FOLDER: the project has no Git, so it works in its folder. REFUSED: message says why not. */
+  /** new: a worktree is made. share: it works in a checkout that is there. folder: the project has no Git, so it works in its folder. refused: message says why not. */
   outcome: PlacementOutcome;
   path?: string;
   branch?: string;
@@ -4674,7 +4711,7 @@ export interface PlacedInProject {
 }
 
 /** PlacementOutcome is where a new thread would work. */
-export type PlacementOutcome = "PLACEMENT_OUTCOME_NEW" | "PLACEMENT_OUTCOME_SHARE" | "PLACEMENT_OUTCOME_FOLDER" | "PLACEMENT_OUTCOME_REFUSED";
+export type PlacementOutcome = "new" | "share" | "folder" | "refused";
 
 /** PromptList is thread.prompts's result. */
 export interface PromptList {
@@ -4787,8 +4824,8 @@ export interface SnoozePullRequest {
   target: string;
   number: number;
   title: string;
-  /** What can still happen to it, such as checks_done and merged. */
-  conditions: string[];
+  /** What can still happen to it. */
+  conditions: ThreadSubscriptionCondition[];
 }
 
 /** SnoozePluginEvent is an event of a plugin that a thread can be snoozed until. */
@@ -4831,10 +4868,7 @@ export interface ThreadSubscription {
 }
 
 /** ThreadSubscriptionTarget is what kind of thing wakes a thread. */
-export type ThreadSubscriptionTarget = "THREAD_SUBSCRIPTION_TARGET_THREAD" | "THREAD_SUBSCRIPTION_TARGET_ACTION_RUN" | "THREAD_SUBSCRIPTION_TARGET_PULL_REQUEST" | "THREAD_SUBSCRIPTION_TARGET_PLUGIN" | "THREAD_SUBSCRIPTION_TARGET_TIMER";
-
-/** ThreadSubscriptionCondition is what has to happen to it. */
-export type ThreadSubscriptionCondition = "THREAD_SUBSCRIPTION_CONDITION_SETTLED" | "THREAD_SUBSCRIPTION_CONDITION_IDLE" | "THREAD_SUBSCRIPTION_CONDITION_ATTENTION" | "THREAD_SUBSCRIPTION_CONDITION_ERROR" | "THREAD_SUBSCRIPTION_CONDITION_DISCONNECTED" | "THREAD_SUBSCRIPTION_CONDITION_FINISHED" | "THREAD_SUBSCRIPTION_CONDITION_CHECKS_DONE" | "THREAD_SUBSCRIPTION_CONDITION_CHECKS_FAILED" | "THREAD_SUBSCRIPTION_CONDITION_CHECKS_PASSED" | "THREAD_SUBSCRIPTION_CONDITION_REVIEW" | "THREAD_SUBSCRIPTION_CONDITION_COMMENT" | "THREAD_SUBSCRIPTION_CONDITION_REVIEW_REQUESTED" | "THREAD_SUBSCRIPTION_CONDITION_HEAD_PUSHED" | "THREAD_SUBSCRIPTION_CONDITION_MERGED" | "THREAD_SUBSCRIPTION_CONDITION_CLOSED" | "THREAD_SUBSCRIPTION_CONDITION_CHANGED" | "THREAD_SUBSCRIPTION_CONDITION_FIRED";
+export type ThreadSubscriptionTarget = "thread" | "action-run" | "pull-request" | "plugin" | "timer";
 
 /** TranscriptPage is thread.transcript's result. */
 export interface TranscriptPage {
@@ -4889,16 +4923,15 @@ export interface UsageBucket {
 
 /** UpdateStatus is update.get's result. */
 export interface UpdateStatus {
-  /** DOWNLOADED installs when the user restarts the app. INSTALLED and RESTART_REQUIRED only wait for the restart. */
+  /** downloaded installs when the user restarts the app. installed and restart-required only wait for the restart. */
   state: UpdateState;
   /** The one that runs. */
   currentVersion: string;
   /** The newest of the channel, as of the last check. Empty before the first. */
   latestVersion: string;
-  /** The one that state is about. Empty when that is IDLE. */
+  /** The one that state is about. Empty when that is idle. */
   targetVersion: string;
-  /** stable or tip. */
-  channel: string;
+  channel: UpdateChannel;
   /** This build looks for updates. */
   enabled: boolean;
   /** Why not, if it does not. */
@@ -4912,12 +4945,15 @@ export interface UpdateStatus {
   notesUrl: string;
   /** The latest line of the download, while there is one. */
   progress: string;
-  /** Why the update failed, when state is FAILED. */
+  /** Why the update failed, when state is failed. */
   failureReason: string;
 }
 
 /** UpdateState is how far an update is. */
-export type UpdateState = "UPDATE_STATE_UNSPECIFIED" | "UPDATE_STATE_IDLE" | "UPDATE_STATE_AVAILABLE" | "UPDATE_STATE_DOWNLOADING" | "UPDATE_STATE_DOWNLOADED" | "UPDATE_STATE_INSTALLED" | "UPDATE_STATE_RESTART_REQUIRED" | "UPDATE_STATE_FAILED";
+export type UpdateState = "idle" | "available" | "downloading" | "downloaded" | "installed" | "restart-required" | "failed";
+
+/** UpdateChannel is which releases the app follows. */
+export type UpdateChannel = "stable" | "tip";
 
 /**
  * WorkspaceSummary is a workspace, as workspace.list, workspace.get and the app's workspace

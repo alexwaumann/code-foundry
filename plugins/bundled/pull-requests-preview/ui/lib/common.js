@@ -57,9 +57,9 @@ export function useActions() {
     return { run, busy, message, fail: (message) => setNotice({ error: true, message }), clear: () => setNotice(undefined) };
 }
 export function PullIcon({ pr }) {
-    if (pr.state === "PULL_REQUEST_STATE_MERGED")
+    if (pr.state === "merged")
         return _jsx(GitMerge, { className: "merged", "aria-label": "Merged" });
-    if (pr.state === "PULL_REQUEST_STATE_CLOSED")
+    if (pr.state === "closed")
         return _jsx(GitPullRequestClosed, { className: "error", "aria-label": "Closed" });
     if (pr.draft)
         return _jsx(GitPullRequestDraft, { className: "muted", "aria-label": "Draft" });

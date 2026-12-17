@@ -3,18 +3,19 @@ import { wakeLines } from "./wake";
 
 const thread = (t: Record<string, unknown>) => JSON.stringify({ kind: "thread", subscription_id: "sub-1", condition: "settled", fired_at: "2026-10-17T09:01:08.732Z", thread: { id: "s-c", name: "Child", ...t } });
 const first = (w: Parameters<typeof wakeLines>[0]) => wakeLines(w)[0];
-const run = (r: Record<string, unknown>) => JSON.stringify({ kind: "action_run", subscription_id: "sub-2", condition: "finished", run: { id: "r-1", action_name: "Slow", ...r } });
+const run = (r: Record<string, unknown>) => JSON.stringify({ kind: "action-run", subscription_id: "sub-2", condition: "finished", run: { id: "r-1", action_name: "Slow", ...r } });
 
 describe("wakeLines", () => {
   it.each([
-    ["a finished thread with a report", thread({ status: "needs_attention", status_reason: "finished", report: { status: "done", summary: "6 tests, all passing" } }), { tone: "ok", threadId: "s-c", name: "Child", detail: "idle, finished", summary: "6 tests, all passing" }],
+    ["a finished thread with a report", thread({ status: "attention", status_reason: "finished", report: { status: "done", summary: "6 tests, all passing" } }), { tone: "ok", threadId: "s-c", name: "Child", detail: "idle, finished", summary: "6 tests, all passing" }],
     ["an idle thread, no report", thread({ status: "idle", status_reason: "at prompt", report: null }), { tone: "ok", detail: "idle, at prompt", summary: "" }],
-    ["a thread waiting on a permission", thread({ status: "needs_attention", status_reason: "permission: Bash" }), { tone: "attention", detail: "needs attention, permission: Bash" }],
+    ["a thread waiting on a permission", thread({ status: "attention", status_reason: "permission: Bash" }), { tone: "attention", detail: "needs attention, permission: Bash" }],
+    ["one recorded before the words were short", thread({ status: "needs_attention", status_reason: "permission: Bash" }), { tone: "attention", detail: "needs attention, permission: Bash" }],
     ["an error status", thread({ status: "error", status_reason: "interrupted" }), { tone: "fail", detail: "error, interrupted" }],
-    ["a Claude error at the prompt", thread({ status: "needs_attention", status_reason: "error: overloaded" }), { tone: "fail" }],
-    ["a failed report", thread({ status: "needs_attention", status_reason: "finished", report: { status: "failed", summary: "lock timeout" } }), { tone: "fail", summary: "lock timeout" }],
-    ["a blocked report waits on someone", thread({ status: "needs_attention", status_reason: "finished", report: { status: "blocked", summary: "no API key" } }), { tone: "attention", detail: "idle, finished", summary: "no API key" }],
-    ["finished, no report: the last message's first line", thread({ status: "needs_attention", status_reason: "finished", report: null, last_message: "\n  Added the MIT LICENSE.  \n\nCommitted on feat/license." }), { tone: "ok", detail: "idle, finished", summary: "Added the MIT LICENSE." }],
+    ["a Claude error at the prompt", thread({ status: "attention", status_reason: "error: overloaded" }), { tone: "fail" }],
+    ["a failed report", thread({ status: "attention", status_reason: "finished", report: { status: "failed", summary: "lock timeout" } }), { tone: "fail", summary: "lock timeout" }],
+    ["a blocked report waits on someone", thread({ status: "attention", status_reason: "finished", report: { status: "blocked", summary: "no API key" } }), { tone: "attention", detail: "idle, finished", summary: "no API key" }],
+    ["finished, no report: the last message's first line", thread({ status: "attention", status_reason: "finished", report: null, last_message: "\n  Added the MIT LICENSE.  \n\nCommitted on feat/license." }), { tone: "ok", detail: "idle, finished", summary: "Added the MIT LICENSE." }],
     ["a report's summary wins over the last message", thread({ status: "idle", status_reason: "at prompt", report: { status: "done", summary: "6 tests" }, last_message: "Done." }), { summary: "6 tests" }],
     ["an unnamed thread: its id", thread({ name: "", status: "idle" }), { name: "s-c", detail: "idle" }],
     ["a run that exited 0", run({ exit_code: 0, output_tail: "built 42 files\n\n" }), { tone: "ok", threadId: "", name: "Slow", detail: "exit 0", summary: "built 42 files" }],
@@ -31,7 +32,7 @@ describe("wakeLines", () => {
   it.each([
     ["not JSON", "{oops"],
     ["not an object", "[1]"],
-    ["a pull request (no note of its own yet)", '{"kind":"pull_request","pull_request":{"number":7}}', '{\n  "kind": "pull_request",\n  "pull_request": {\n    "number": 7\n  }\n}'],
+    ["a pull request (no note of its own yet)", '{"kind":"pull-request","pull_request":{"number":7}}', '{\n  "kind": "pull-request",\n  "pull_request": {\n    "number": 7\n  }\n}'],
   ])("an unreadable payload (%s): the header as the summary", (_n, json, body = json) => {
     const l = first({ title: 'Thread "X" (s-1) is idle: finished.', json });
     expect(l).toMatchObject({ tone: "ok", threadId: "", name: "", detail: "", summary: 'Thread "X" (s-1) is idle: finished.' });
@@ -43,7 +44,7 @@ describe("wakeLines", () => {
     const one = (id: string, t: Record<string, unknown>) => ({ kind: "thread", subscription_id: `sub-${id}`, condition: "settled", thread: { id, name: id.toUpperCase(), ...t } });
     const json = JSON.stringify({
       kind: "batch",
-      wakes: [one("s-a", { status: "needs_attention", status_reason: "finished", report: { status: "done", summary: "ok" } }), one("s-b", { status: "needs_attention", status_reason: "permission: Bash" })],
+      wakes: [one("s-a", { status: "attention", status_reason: "finished", report: { status: "done", summary: "ok" } }), one("s-b", { status: "attention", status_reason: "permission: Bash" })],
     });
     const lines = wakeLines({ title: "2 threads settled: …", json });
     expect(lines).toMatchObject([
@@ -92,7 +93,8 @@ describe("wakeLines", () => {
 
   it.each([
     ["allowed", { decision: "allow" }, "ok", "allowed", "Write"],
-    ["allowed for the session", { decision: "allow_session" }, "ok", "allowed for the session", "Write"],
+    ["allowed for the session", { decision: "allow-session" }, "ok", "allowed for the session", "Write"],
+    ["allowed for the session, recorded before", { decision: "allow_session" }, "ok", "allowed for the session", "Write"],
     ["denied with a reason", { decision: "deny", message: "not that file\nplease" }, "attention", "denied", "Write: not that file"],
   ] as const)("the user's choice for a permission prompt passed up: %s", (_n, over, tone, detail, summary) => {
     const answer = { kind: "answer", thread: "s-w", name: "Docs", question: "", asked: "permission", tool: "Write", ...over };

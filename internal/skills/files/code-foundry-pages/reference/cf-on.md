@@ -18,9 +18,8 @@ What is different everywhere:
   `ok: false`, not to a third one. It has the last `data` too while that may still be right.
 - A time is an ISO string without `Ms` in its name: `createdAtMs` is `createdAt`, and
   `Date.parse(t.createdAt)` gives the old number.
-- An enum has its full name: `idle` is `THREAD_STATUS_IDLE`, `attention`
-  `THREAD_STATUS_NEEDS_ATTENTION`, `merged` `PULL_REQUEST_STATE_MERGED`. The states of a terminal
-  and of an action's run are short words still.
+- The words for a state are short still: `idle`, `attention`, `merged`. One of two words has a
+  hyphen: `changes-requested`.
 - What was null or "" can be left out. Test for `!x`, not `x === null`.
 
 | Source | Now | Other names |

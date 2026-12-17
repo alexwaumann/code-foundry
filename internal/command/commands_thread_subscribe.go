@@ -15,6 +15,7 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/internal/publicvalue"
 	threadstore "github.com/alexwaumann/code-foundry/internal/store/thread"
 )
 
@@ -39,35 +40,14 @@ type SubscriptionBackend interface {
 
 // SubscriptionConditions are thread.subscribe's until values: a thread takes settled to
 // disconnected, a run only finished (settled means finished for a run), a pull request
-// checks_done to changed. A plugin's wake source takes none: its only condition is
+// checks-done to changed. A plugin's wake source takes none: its only condition is
 // fired.
 var SubscriptionConditions = append([]string{"settled", "idle", "attention", "error", "disconnected", "finished"}, pullRequestConditions...)
 
 // pullRequestConditions are the conditions of a pull request target; the first is the
 // default.
-var pullRequestConditions = []string{"checks_done", "checks_failed", "checks_passed", "review", "comment",
-	"review_requested", "head_pushed", "merged", "closed", "changed"}
-
-var subscriptionConditions = map[string]v1.ThreadSubscriptionCondition{
-	"settled":      v1.ThreadSubscriptionCondition_THREAD_SUBSCRIPTION_CONDITION_SETTLED,
-	"idle":         v1.ThreadSubscriptionCondition_THREAD_SUBSCRIPTION_CONDITION_IDLE,
-	"attention":    v1.ThreadSubscriptionCondition_THREAD_SUBSCRIPTION_CONDITION_ATTENTION,
-	"error":        v1.ThreadSubscriptionCondition_THREAD_SUBSCRIPTION_CONDITION_ERROR,
-	"disconnected": v1.ThreadSubscriptionCondition_THREAD_SUBSCRIPTION_CONDITION_DISCONNECTED,
-	"finished":     v1.ThreadSubscriptionCondition_THREAD_SUBSCRIPTION_CONDITION_FINISHED,
-
-	"checks_done":      v1.ThreadSubscriptionCondition_THREAD_SUBSCRIPTION_CONDITION_CHECKS_DONE,
-	"checks_failed":    v1.ThreadSubscriptionCondition_THREAD_SUBSCRIPTION_CONDITION_CHECKS_FAILED,
-	"checks_passed":    v1.ThreadSubscriptionCondition_THREAD_SUBSCRIPTION_CONDITION_CHECKS_PASSED,
-	"review":           v1.ThreadSubscriptionCondition_THREAD_SUBSCRIPTION_CONDITION_REVIEW,
-	"comment":          v1.ThreadSubscriptionCondition_THREAD_SUBSCRIPTION_CONDITION_COMMENT,
-	"review_requested": v1.ThreadSubscriptionCondition_THREAD_SUBSCRIPTION_CONDITION_REVIEW_REQUESTED,
-	"head_pushed":      v1.ThreadSubscriptionCondition_THREAD_SUBSCRIPTION_CONDITION_HEAD_PUSHED,
-	"merged":           v1.ThreadSubscriptionCondition_THREAD_SUBSCRIPTION_CONDITION_MERGED,
-	"closed":           v1.ThreadSubscriptionCondition_THREAD_SUBSCRIPTION_CONDITION_CLOSED,
-	"changed":          v1.ThreadSubscriptionCondition_THREAD_SUBSCRIPTION_CONDITION_CHANGED,
-	"fired":            v1.ThreadSubscriptionCondition_THREAD_SUBSCRIPTION_CONDITION_FIRED,
-}
+var pullRequestConditions = []string{"checks-done", "checks-failed", "checks-passed", "review", "comment",
+	"review-requested", "head-pushed", "merged", "closed", "changed"}
 
 // pullRequestVerbs say what a pull request does to meet a condition.
 var pullRequestVerbs = map[v1.ThreadSubscriptionCondition]string{
@@ -85,12 +65,7 @@ var pullRequestVerbs = map[v1.ThreadSubscriptionCondition]string{
 
 // conditionName is a condition as thread.subscribe spells it.
 func conditionName(c v1.ThreadSubscriptionCondition) string {
-	for name, v := range subscriptionConditions {
-		if v == c {
-			return name
-		}
-	}
-	return "settled"
+	return cmp.Or(publicvalue.Of(c), "settled")
 }
 
 // subscriptionTarget is "thread s-1", "run r-1", "pr acme/web#7", "plugin hello/tick" or
@@ -294,7 +269,7 @@ func threadSubscribe(b ThreadBackend) Command {
 			{Name: "at", Type: String, Description: "A timer: wake once at this time, RFC 3339 (2026-10-20T09:00:00-05:00) or a duration from now (30m, 2h)"},
 			{Name: "every", Type: String, Description: "A timer: wake every interval (at least 1m: 30m, 2h) until unsubscribed; repeat is implied"},
 			{Name: "until", Type: Enum, Enum: SubscriptionConditions,
-				Description: "Default: settled for a thread, finished for a run, checks_done for a pull request"},
+				Description: "Default: settled for a thread, finished for a run, checks-done for a pull request"},
 			{Name: "repeat", Type: Bool, Description: "Wake on every change into the condition, not once"},
 			{Name: "note", Type: String, Description: "Why: what to do when it fires (one line, at most 200 characters); " +
 				"the wake carries it and thread subscriptions lists it. Subscribing again with a note replaces it"},
@@ -344,7 +319,7 @@ func threadSubscribe(b ThreadBackend) Command {
 			case plugin == "" && len(args) > 0:
 				return Result{}, InvalidArg("arg", "args are for a plugin's wake source (--plugin)")
 			}
-			cond := subscriptionConditions[until]
+			cond := publicvalue.Parse[v1.ThreadSubscriptionCondition](until)
 			if plugin != "" || at != nil || every != nil {
 				cond = v1.ThreadSubscriptionCondition_THREAD_SUBSCRIPTION_CONDITION_UNSPECIFIED
 			}

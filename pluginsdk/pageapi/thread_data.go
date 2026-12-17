@@ -125,12 +125,12 @@ type PassedUpRequest struct {
 
 // TranscriptArgs are thread.transcript's.
 type TranscriptArgs struct {
-	ID     string   `json:"id" doc:"The thread's id. A plugin's page in a thread's tab has it from its view."`
-	Limit  *int32   `json:"limit,omitempty" min:"1" doc:"At most this many items, up to 200. 50 if left out. Fewer come when they are long, and earlier then says that there are more."`
-	Before string   `json:"before,omitempty" doc:"An item's id: the items before it. Take the first one of a page for the page before it."`
-	After  string   `json:"after,omitempty" doc:"An item's id: the items after it, the next ones first. Not with before."`
-	Agent  string   `json:"agent,omitempty" doc:"The toolUseId of a subagent in thread.agents: its own conversation. Without it those of subagents are left out."`
-	Kinds  []string `json:"kinds,omitempty" doc:"Only items of these kinds."`
+	ID     string               `json:"id" doc:"The thread's id. A plugin's page in a thread's tab has it from its view."`
+	Limit  *int32               `json:"limit,omitempty" min:"1" doc:"At most this many items, up to 200. 50 if left out. Fewer come when they are long, and earlier then says that there are more."`
+	Before string               `json:"before,omitempty" doc:"An item's id: the items before it. Take the first one of a page for the page before it."`
+	After  string               `json:"after,omitempty" doc:"An item's id: the items after it, the next ones first. Not with before."`
+	Agent  string               `json:"agent,omitempty" doc:"The toolUseId of a subagent in thread.agents: its own conversation. Without it those of subagents are left out."`
+	Kinds  []TranscriptItemKind `json:"kinds,omitempty" doc:"Only items of these kinds."`
 }
 
 // TranscriptPage is thread.transcript's result.
@@ -191,7 +191,7 @@ type TranscriptItem struct {
 
 // TranscriptMessage is what a message to Claude has beside its text.
 type TranscriptMessage struct {
-	Origin         MessageOrigin   `json:"origin" doc:"WAKE: something that the thread waited for woke it."`
+	Origin         MessageOrigin   `json:"origin" doc:"wake: something that the thread waited for woke it."`
 	Attachments    []string        `json:"attachments,omitempty" doc:"Images and PDFs, as paths that thread.attachment takes."`
 	ComposerText   string          `json:"composerText,omitempty" doc:"The text as the composer had it, with its tags."`
 	SentBy         string          `json:"sentByThreadId,omitempty" doc:"The thread that sent it. Left out for the user."`
@@ -221,9 +221,16 @@ type TranscriptTool struct {
 type TranscriptRequest struct {
 	ThreadRequest
 	State    ThreadRequestState `json:"state"`
-	Decision string             `json:"decision,omitempty" doc:"How it was answered."`
+	Decision RequestDecision    `json:"decision,omitempty" doc:"How it was answered. auto-denied: Claude Code denied it without asking."`
 	Message  string             `json:"message,omitempty" doc:"What was said when it was denied, or why it was withdrawn."`
 	Answers  []QuestionAnswer   `json:"answers,omitempty"`
+}
+
+// RequestDecision is how a permission was answered.
+type RequestDecision string
+
+func (RequestDecision) Values() []string {
+	return []string{"allow", "allow-session", "deny", "auto-denied"}
 }
 
 // QuestionAnswer is the answer to one question.
@@ -250,10 +257,15 @@ type TranscriptTurn struct {
 
 // Compaction is a conversation being made shorter.
 type Compaction struct {
-	Trigger string `json:"trigger,omitempty" doc:"manual or auto."`
-	Before  int    `json:"before,omitempty" doc:"How many tokens it had."`
-	After   int    `json:"after,omitempty" doc:"How many it has now."`
+	Trigger CompactionTrigger `json:"trigger,omitempty" doc:"manual: the user asked for it."`
+	Before  int               `json:"before,omitempty" doc:"How many tokens it had."`
+	After   int               `json:"after,omitempty" doc:"How many it has now."`
 }
+
+// CompactionTrigger is what made a conversation shorter.
+type CompactionTrigger string
+
+func (CompactionTrigger) Values() []string { return []string{"manual", "auto"} }
 
 // TranscriptNote is what a note has beside its text.
 type TranscriptNote struct {
@@ -298,39 +310,39 @@ type TranscriptTheme struct {
 // MessageOrigin is who sent a message.
 type MessageOrigin string
 
-func (MessageOrigin) Values() []string { return prefixed("MESSAGE_ORIGIN_", "USER", "WAKE") }
+func (MessageOrigin) Values() []string { return []string{"user", "wake"} }
 
 // ThreadRelation is what another thread is to a thread.
 type ThreadRelation string
 
 func (ThreadRelation) Values() []string {
-	return prefixed("THREAD_RELATION_", "LEAD", "WORKER", "OTHER")
+	return []string{"lead", "worker", "other"}
 }
 
 // ReplyMark is whether the sender of a message wants a reply.
 type ReplyMark string
 
-func (ReplyMark) Values() []string { return prefixed("REPLY_MARK_", "WANTED", "NONE") }
+func (ReplyMark) Values() []string { return []string{"wanted", "none"} }
 
 // MessageDelivery is what became of a message that was sent while Claude worked.
 type MessageDelivery string
 
 func (MessageDelivery) Values() []string {
-	return prefixed("MESSAGE_DELIVERY_", "QUEUED", "READ", "UNSENT", "CANCELLED")
+	return []string{"queued", "read", "unsent", "cancelled"}
 }
 
 // ToolCallStatus is how far a call of a tool is.
 type ToolCallStatus string
 
 func (ToolCallStatus) Values() []string {
-	return prefixed("TOOL_CALL_STATUS_", "RUNNING", "DONE", "ERROR")
+	return []string{"running", "done", "failed"}
 }
 
 // ThreadRequestState is what became of a permission or a question.
 type ThreadRequestState string
 
 func (ThreadRequestState) Values() []string {
-	return prefixed("THREAD_REQUEST_STATE_", "PENDING", "ALLOWED", "DENIED", "CANCELLED")
+	return []string{"pending", "allowed", "denied", "cancelled"}
 }
 
 // ThreadItemArgs are thread.item's.
@@ -390,7 +402,7 @@ type ThreadAgent struct {
 type ThreadAgentStatus string
 
 func (ThreadAgentStatus) Values() []string {
-	return prefixed("THREAD_AGENT_STATUS_", "RUNNING", "DONE", "FAILED")
+	return []string{"running", "done", "failed"}
 }
 
 // ThreadUsageArgs are thread.usage's.
@@ -461,15 +473,14 @@ type ThreadSubscription struct {
 type ThreadSubscriptionTarget string
 
 func (ThreadSubscriptionTarget) Values() []string {
-	return prefixed("THREAD_SUBSCRIPTION_TARGET_", "THREAD", "ACTION_RUN", "PULL_REQUEST", "PLUGIN", "TIMER")
+	return []string{"thread", "action-run", "pull-request", "plugin", "timer"}
 }
 
 // ThreadSubscriptionCondition is what has to happen to it.
 type ThreadSubscriptionCondition string
 
 func (ThreadSubscriptionCondition) Values() []string {
-	return prefixed("THREAD_SUBSCRIPTION_CONDITION_", "SETTLED", "IDLE", "ATTENTION", "ERROR", "DISCONNECTED", "FINISHED", "CHECKS_DONE", "CHECKS_FAILED",
-		"CHECKS_PASSED", "REVIEW", "COMMENT", "REVIEW_REQUESTED", "HEAD_PUSHED", "MERGED", "CLOSED", "CHANGED", "FIRED")
+	return []string{"settled", "idle", "attention", "error", "disconnected", "finished", "checks-done", "checks-failed", "checks-passed", "review", "comment", "review-requested", "head-pushed", "merged", "closed", "changed", "fired"}
 }
 
 // SnoozeChoices is thread.snooze-events's result.
@@ -481,10 +492,10 @@ type SnoozeChoices struct {
 
 // SnoozePullRequest is a pull request that a thread can be snoozed until something happens to.
 type SnoozePullRequest struct {
-	Target     string   `json:"target" doc:"owner/name#123"`
-	Number     int32    `json:"number"`
-	Title      string   `json:"title"`
-	Conditions []string `json:"conditions" doc:"What can still happen to it, such as checks_done and merged."`
+	Target     string                        `json:"target" doc:"owner/name#123"`
+	Number     int32                         `json:"number"`
+	Title      string                        `json:"title"`
+	Conditions []ThreadSubscriptionCondition `json:"conditions" doc:"What can still happen to it."`
 }
 
 // SnoozePluginEvent is an event of a plugin that a thread can be snoozed until.
@@ -531,7 +542,7 @@ type MCPServer struct {
 	Error      string          `json:"error,omitempty" doc:"Why it failed. The part of an address that can hold a key is taken out."`
 	Scope      string          `json:"scope,omitempty" doc:"Where it is set up, such as user or project."`
 	Source     string          `json:"source,omitempty" doc:"As scope, also plugin and sdk."`
-	Transport  string          `json:"transport,omitempty" doc:"stdio, http, sse, sdk or claudeai-proxy."`
+	Transport  MCPTransport    `json:"transport,omitempty"`
 	Tools      []MCPTool       `json:"tools"`
 }
 
@@ -539,7 +550,14 @@ type MCPServer struct {
 type MCPServerStatus string
 
 func (MCPServerStatus) Values() []string {
-	return prefixed("MCP_SERVER_STATUS_", "CONNECTED", "FAILED", "NEEDS_AUTH", "PENDING", "DISABLED")
+	return []string{"connected", "failed", "needs-auth", "pending", "disabled"}
+}
+
+// MCPTransport is how Claude Code talks to an MCP server.
+type MCPTransport string
+
+func (MCPTransport) Values() []string {
+	return []string{"stdio", "http", "sse", "sdk", "claudeai-proxy"}
 }
 
 // MCPTool is a tool of an MCP server, with what the server says of it.
@@ -670,7 +688,7 @@ type PlacementReport struct {
 type PlacedInProject struct {
 	ProjectID   string           `json:"projectId"`
 	ProjectName string           `json:"projectName"`
-	Outcome     PlacementOutcome `json:"outcome" doc:"NEW: a worktree is made. SHARE: it works in a checkout that is there. FOLDER: the project has no Git, so it works in its folder. REFUSED: message says why not."`
+	Outcome     PlacementOutcome `json:"outcome" doc:"new: a worktree is made. share: it works in a checkout that is there. folder: the project has no Git, so it works in its folder. refused: message says why not."`
 	Path        string           `json:"path,omitempty"`
 	Branch      string           `json:"branch,omitempty"`
 	Message     string           `json:"message,omitempty"`
@@ -680,7 +698,7 @@ type PlacedInProject struct {
 type PlacementOutcome string
 
 func (PlacementOutcome) Values() []string {
-	return prefixed("PLACEMENT_OUTCOME_", "NEW", "SHARE", "FOLDER", "REFUSED")
+	return []string{"new", "share", "folder", "refused"}
 }
 
 // PullRequestOwnerArgs are thread.pull-request-owner's.

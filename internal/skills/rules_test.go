@@ -73,9 +73,9 @@ var rules = []rule{
 	// a second click started a second thread.
 	{note: "bridge-fix-wording", file: pagesFile, says: []string{`r\.error`, `e\.message`, "rows stay put", "request-id"}},
 	// Reminders that died with the session.
-	{note: "bridge-fix-c-daemon", file: entryFile, says: []string{"thread subscribe", "checks_passed", "--every", `never .{0,40}cron`, "--watch"}},
+	{note: "bridge-fix-c-daemon", file: entryFile, says: []string{"thread subscribe", "checks-passed", "--every", `never .{0,40}cron`, "--watch"}},
 	{note: "bridge-fix-c-daemon", file: entryFile, description: true, says: []string{"reminder"}},
-	{note: "bridge-fix-c-daemon", file: pagesFile, says: []string{"thread subscribe", "checks_passed", "--every", `never .{0,40}cron`, "--watch",
+	{note: "bridge-fix-c-daemon", file: pagesFile, says: []string{"thread subscribe", "checks-passed", "--every", `never .{0,40}cron`, "--watch",
 		// A verb's result and a resource's, read with each other's names; the gesture window; duplicate cards.
 		"thread_status_idle", `data list <resource> --paths`, "5 seconds", "once per file"}},
 	// Pages of `--yes` lines to copy, and an API key left in localStorage (the note's page

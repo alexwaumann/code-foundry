@@ -62,11 +62,11 @@ it("reads and watches a pull request, its checks and its repository", async () =
   const activity = await read("repo.activity", { repo });
   expect(activity).toMatchObject({ repoSlug: repo, tracked: true, recentlyMergedTruncated: false });
   expect(activity.defaultBranch?.branch).toBe("main");
-  expect(activity.recentlyMerged.map((pr) => pr.state)).toContain("PULL_REQUEST_STATE_MERGED");
+  expect(activity.recentlyMerged.map((pr) => pr.state)).toContain("merged");
   expect(await read("repo.activity", { repo: "cli/cli" })).toMatchObject({ tracked: false, recentlyMerged: [] });
 
   const found = await read("repo.get", { repo: "OCTO-ORG/legacy-api" });
-  expect(found).toMatchObject({ owner: "octo-org", visibility: "REPOSITORY_VISIBILITY_INTERNAL", isArchived: true });
+  expect(found).toMatchObject({ owner: "octo-org", visibility: "internal", isArchived: true });
   expect((await read("repo.search", { query: "legacy" })).repositories).toEqual([found]);
   expect(await failure("repo.get", { repo: "octo-org/none" })).toBe("not-found");
   expect(await failure("repo.search", { query: " " })).toBe("invalid");

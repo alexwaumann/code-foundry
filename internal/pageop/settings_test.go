@@ -87,7 +87,7 @@ func (s *fewSettings) GetSchema(context.Context, *connect.Request[v1.GetSettings
 	defer s.mu.Unlock()
 	out := &v1.GetSettingsSchemaResponse{}
 	for _, k := range slices.Sorted(maps.Keys(s.values)) {
-		out.Fields = append(out.Fields, &v1.SettingField{Key: k, Title: "The " + k})
+		out.Fields = append(out.Fields, &v1.SettingField{Key: k, Title: "The " + k, Type: v1.SettingType_SETTING_TYPE_STRING})
 	}
 	return connect.NewResponse(out), nil
 }

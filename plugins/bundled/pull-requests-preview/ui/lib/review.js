@@ -70,11 +70,11 @@ export function Review({ prTarget, hosted }) {
     }
     const links = {
         thread: t => {
-            if (!hasFiles || !commit?.headSha || t.isOutdated || t.line < 1 || t.side === "DIFF_SIDE_UNSPECIFIED") {
+            if (!hasFiles || !commit?.headSha || t.isOutdated || t.line < 1 || !t.side) {
                 diff(t.path);
                 return;
             }
-            locate({ path: t.path, line: t.line, side: t.side === "DIFF_SIDE_LEFT" ? "base" : "head", head: commit.headSha, at: Date.now() });
+            locate({ path: t.path, line: t.line, side: t.side, head: commit.headSha, at: Date.now() });
             selectFile(t.path);
             setTab("files");
         },

@@ -30,7 +30,7 @@
   let prs, filtering = false;
   const buttons = document.querySelectorAll("button");
   const metric = (label, n, total) => '<article><small>' + label + '</small><strong>' + n + ' / ' + total + '</strong><meter max="' + total + '" value="' + n + '"></meter></article>';
-  const approved = pr => pr.reviewDecision === "REVIEW_DECISION_APPROVED";
+  const approved = pr => pr.reviewDecision === "approved";
   function draw() {
     const open = document.querySelector("details[open]")?.id;
     document.querySelector("section").innerHTML = metric("Checks passed", prs.reduce((n, p) => n + p.checks.passed, 0), 12) + metric("PRs approved", prs.filter(approved).length, 2);

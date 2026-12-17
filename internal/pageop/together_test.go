@@ -156,7 +156,7 @@ type oneRecord struct {
 func (g *oneRecord) pr() *v1.PullRequest {
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	return &v1.PullRequest{Number: 7, RepoSlug: "o/r", Title: g.title}
+	return &v1.PullRequest{Number: 7, RepoSlug: "o/r", Title: g.title, State: v1.PullRequestState_PULL_REQUEST_STATE_OPEN}
 }
 
 func (g *oneRecord) GetDashboard(context.Context, *connect.Request[v1.GetDashboardRequest]) (*connect.Response[v1.GetDashboardResponse], error) {

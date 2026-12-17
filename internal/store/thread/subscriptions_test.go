@@ -110,7 +110,7 @@ func TestThreadWakeMessage(t *testing.T) {
 	// encoding/json matches the snake_case keys case-insensitively only without the
 	// underscores: check those by hand.
 	for _, key := range []string{`"subscription_id": "sub-1"`, `"fired_at": "2026-10-17T12:00:00.005Z"`, `"status_reason": "finished"`,
-		`"worktree_path": "/w"`, `"created_by": "s-p"`, `"status": "needs_attention"`, `"data": {`} {
+		`"worktree_path": "/w"`, `"created_by": "s-p"`, `"status": "attention"`, `"data": {`} {
 		if !strings.Contains(msg.WakeJSON, key) {
 			t.Errorf("JSON lacks %s:\n%s", key, msg.WakeJSON)
 		}
@@ -166,7 +166,7 @@ func TestRunWakeMessage(t *testing.T) {
 	if err := json.Unmarshal([]byte(msg.WakeJSON), &p); err != nil {
 		t.Fatal(err)
 	}
-	if p.Kind != "action_run" || p.Run.ID != "r-1" || p.Run.ExitCode != 3 || p.Run.FinishedAt != "2026-10-17T12:00:01.000Z" ||
+	if p.Kind != "action-run" || p.Run.ID != "r-1" || p.Run.ExitCode != 3 || p.Run.FinishedAt != "2026-10-17T12:00:01.000Z" ||
 		len(p.Run.OutputTail) > maxOutputTail || !strings.HasSuffix(p.Run.OutputTail, "b") {
 		t.Errorf("payload = %+v (tail %d bytes)", p, len(p.Run.OutputTail))
 	}

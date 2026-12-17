@@ -14,12 +14,12 @@ function board(extra: Partial<GetDashboardResponse>) {
 }
 
 it("deduplicates team requests and brings stale and dismissed reviews back to the queue", () => {
-  const review = { author: "me", commitSha: "old", state: "PULL_REQUEST_REVIEW_STATE_APPROVED" as const };
+  const review = { author: "me", commitSha: "old", state: "approved" as const };
   const d = board({
     reviewRequested: [pr(4, { reviewRequests: ["team"] }), pr(4), pr(9, { reviewRequests: ["me"] })],
     reviewed: [
       pr(4, { repoSlug: "org/atlas" }), pr(1, { latestReviews: [review] }),
-      pr(2, { latestReviews: [{ ...review, commitSha: "new", state: "PULL_REQUEST_REVIEW_STATE_DISMISSED" }] }),
+      pr(2, { latestReviews: [{ ...review, commitSha: "new", state: "dismissed" }] }),
       pr(3, { headSha: "", latestReviews: [review] }),
     ],
   });
@@ -42,14 +42,14 @@ it("keeps the repository in the identity and removes repeated project rows", () 
 it("orders blockers ahead of newer PRs and combines text, repo and action filters", () => {
   const d = board({ authored: [
     pr(3, { updatedAt: "2026-01-02", draft: true }),
-    pr(2, { checks: { state: "CHECK_ROLLUP_STATE_FAILURE", total: 5, failed: 1, passed: 4, skipped: 0, pending: 0 } }),
-    pr(1, { mergeable: "MERGEABLE_CONFLICTING" }),
+    pr(2, { checks: { state: "failure", total: 5, failed: 1, passed: 4, skipped: 0, pending: 0 } }),
+    pr(1, { mergeable: "conflicting" }),
   ] });
   expect(d.authored.map(row => row.status.label)).toEqual(["Conflicts", "Checks failing", "Draft"]);
   expect(filtered(d, "Focus @rOrY #2", "Org/Atlas", true).authored.map(row => row.pr.number)).toEqual([2]);
   expect(filtered(d, "", "", true).authored).toHaveLength(2);
   expect(filtered(d, "focus", "other", false).authored).toHaveLength(0);
-  expect(state(pr(5, { partial: true, mergeStateStatus: "MERGE_STATE_STATUS_CLEAN" })).label).toBe("Partial data");
+  expect(state(pr(5, { partial: true, mergeStateStatus: "clean" })).label).toBe("Partial data");
 });
 
 it("presents one conversation with its replies and keeps commits in time order", () => {
@@ -78,14 +78,14 @@ it("orders the conversation by first reply and preserves the internal reply orde
 it("orders tied timeline events and treats an undated close as the final event", () => {
   const at = "2026-02-08";
   const detail = {
-    summary: { author: "me", createdAt: at, state: "PULL_REQUEST_STATE_CLOSED" },
-    comments: [{ id: "review", kind: "PULL_REQUEST_COMMENT_KIND_REVIEW", createdAt: at }, { id: "first", createdAt: at }],
+    summary: { author: "me", createdAt: at, state: "closed" },
+    comments: [{ id: "review", kind: "review", createdAt: at }, { id: "first", createdAt: at }],
     reviewThreads: [], commit: { commits: [{ sha: "abc", committedAt: at }] },
   } as PullRequestDetail;
   const order = ["closed", "comment-review", "comment-first", "commit-abc", "opened"];
   expect(activity(detail).map(r => r.id)).toEqual(order);
   expect(activity(detail, true).map(r => r.id)).toEqual(order.toReversed());
-  detail.summary.state = "PULL_REQUEST_STATE_MERGED";
+  detail.summary.state = "merged";
   detail.mergedBy = "morgan";
   detail.closedAt = at;
   expect(activity(detail)[0]).toMatchObject({ id: "merged", at, actor: "morgan" });

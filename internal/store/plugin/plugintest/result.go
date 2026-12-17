@@ -12,7 +12,9 @@ import (
 
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/reflect/protoreflect"
+	"google.golang.org/protobuf/types/dynamicpb"
 
+	"github.com/alexwaumann/code-foundry/internal/publicvalue"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
@@ -45,6 +47,12 @@ func CheckMessage(op pageapi.Operation, m proto.Message) error {
 		return CheckResult(op, raw, every)
 	}
 	proto.Reset(m)
+	// An enum that stands for none is left out, so the required ones say something.
+	for i := range m.ProtoReflect().Descriptor().Fields().Len() {
+		if f := m.ProtoReflect().Descriptor().Fields().Get(i); (f.Enum() != nil || texts[f.FullName()] != nil) && !f.IsList() {
+			m.ProtoReflect().Set(f, scalar(f, 0))
+		}
+	}
 	if err := check(false); err != nil {
 		return err
 	}
@@ -165,8 +173,8 @@ func checkValue(t reflect.Type, v any, at string, every bool) error {
 	return nil
 }
 
-// fill gives every field of m a value, and one element to every list. An enum gets its nth
-// value, counted around, so that a few rounds see them all.
+// fill gives every field of m a value, and one element to every list. An enum gets the nth
+// of those that the contract has a word for, counted around, so that a few rounds see them all.
 func fill(m protoreflect.Message, n int) {
 	fields := m.Descriptor().Fields()
 	for i := range fields.Len() {
@@ -186,17 +194,41 @@ func fill(m protoreflect.Message, n int) {
 	}
 }
 
+// texts are the text fields of the messages that hold one of a closed set: the stores have
+// those as texts.
+var texts = map[protoreflect.FullName]pageapi.Enum{
+	"codefoundry.v1.ActivityStats.commits_source":        pageapi.CommitsSource(""),
+	"codefoundry.v1.InstalledSkill.scope":                pageapi.SkillScope(""),
+	"codefoundry.v1.PluginInstall.kind":                  pageapi.PluginSourceKind(""),
+	"codefoundry.v1.PluginSurface.placements":            pageapi.PluginPlacement(""),
+	"codefoundry.v1.PluginSurface.scope":                 pageapi.PluginScope(""),
+	"codefoundry.v1.PluginWakeArg.context":               pageapi.PluginWakeContext(""),
+	"codefoundry.v1.PluginWakeArg.type":                  pageapi.PluginWakeArgType(""),
+	"codefoundry.v1.PluginWake.scope":                    pageapi.PluginWakeScope(""),
+	"codefoundry.v1.PullRequestDetail.viewer_permission": pageapi.RepoPermission(""),
+	"codefoundry.v1.UpdateStatus.channel":                pageapi.UpdateChannel(""),
+}
+
 func scalar(f protoreflect.FieldDescriptor, n int) protoreflect.Value {
 	switch f.Kind() {
 	case protoreflect.BoolKind:
 		return protoreflect.ValueOfBool(true)
 	case protoreflect.StringKind:
+		if e, closed := texts[f.FullName()]; closed {
+			return protoreflect.ValueOfString(e.Values()[n%len(e.Values())])
+		}
 		return protoreflect.ValueOfString("text")
 	case protoreflect.BytesKind:
 		return protoreflect.ValueOfBytes([]byte("bytes"))
 	case protoreflect.EnumKind:
-		values := f.Enum().Values()
-		return protoreflect.ValueOfEnum(values.Get(n % values.Len()).Number())
+		var named []protoreflect.EnumNumber
+		for i := range f.Enum().Values().Len() {
+			number := f.Enum().Values().Get(i).Number()
+			if publicvalue.Of(dynamicpb.NewEnumType(f.Enum()).New(number)) != "" {
+				named = append(named, number)
+			}
+		}
+		return protoreflect.ValueOfEnum(named[n%len(named)])
 	case protoreflect.Int32Kind, protoreflect.Sint32Kind, protoreflect.Sfixed32Kind:
 		return protoreflect.ValueOfInt32(7)
 	case protoreflect.Uint32Kind, protoreflect.Fixed32Kind:

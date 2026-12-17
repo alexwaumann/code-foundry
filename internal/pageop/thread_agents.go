@@ -3,7 +3,6 @@ package pageop
 import (
 	"context"
 
-	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
@@ -34,9 +33,9 @@ func (p threadAgents) Read(_ context.Context, a pageapi.ThreadIDArgs) (out pagea
 			CostUSD: cost, Unpriced: unpriced, Usage: threadTokens(used),
 		}
 		if agent.Status == "" { // known only from its transcript, from before the store followed agents
-			agent.Status = pageapi.ThreadAgentStatus(v1.ThreadAgentStatus_THREAD_AGENT_STATUS_DONE.String())
+			agent.Status = "done"
 			if run.Open {
-				agent.Status = pageapi.ThreadAgentStatus(v1.ThreadAgentStatus_THREAD_AGENT_STATUS_RUNNING.String())
+				agent.Status = "running"
 			}
 		}
 		out.Agents = append(out.Agents, agent)

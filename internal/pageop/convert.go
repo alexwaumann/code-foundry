@@ -4,7 +4,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/url"
+	"reflect"
 	"regexp"
+	"slices"
 
 	"google.golang.org/protobuf/proto"
 
@@ -23,7 +25,33 @@ func sameFields[T any](m proto.Message) (out T, err error) {
 	if err != nil {
 		return out, pageapi.Errorf(pageapi.Failed, "cannot read a %s: %v", m.ProtoReflect().Descriptor().Name(), err)
 	}
+	onlyKnown(reflect.ValueOf(&out).Elem())
 	return out, nil
+}
+
+// onlyKnown empties the fields of v that hold a word their type does not have: GitHub's and
+// Claude Code's sets grow, and the rest of what they say is still right.
+func onlyKnown(v reflect.Value) {
+	switch v.Kind() {
+	case reflect.Pointer:
+		if !v.IsNil() {
+			onlyKnown(v.Elem())
+		}
+	case reflect.Slice:
+		for i := range v.Len() {
+			onlyKnown(v.Index(i))
+		}
+	case reflect.Struct:
+		for i := range v.NumField() {
+			if v.Field(i).CanSet() {
+				onlyKnown(v.Field(i))
+			}
+		}
+	case reflect.String:
+		if words := pageapi.Values(v.Type()); words != nil && !slices.Contains(words, v.String()) {
+			v.SetString("")
+		}
+	}
 }
 
 // allSameFields is sameFields for each of a list.

@@ -111,7 +111,7 @@ func (d Deps) operation(id string) (operation.Op, error) {
 
 var gitOpStates = map[operation.State]pageapi.GitOpState{
 	operation.StateQueued: pageapi.GitOpQueued, operation.StateRunning: pageapi.GitOpRunning,
-	operation.StateSucceeded: pageapi.GitOpSucceeded, operation.StateFailed: pageapi.GitOpFailed,
+	operation.StateSucceeded: pageapi.GitOpDone, operation.StateFailed: pageapi.GitOpFailed,
 }
 
 func gitOp(o operation.Op) pageapi.GitOp {

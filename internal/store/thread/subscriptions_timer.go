@@ -164,10 +164,10 @@ func (m *Manager) fireTimersLoop(tick <-chan time.Time) {
 }
 
 type wakeTimerPayload struct {
-	Kind           string    `json:"kind"`
-	SubscriptionID string    `json:"subscription_id"`
-	Condition      Condition `json:"condition"`
-	FiredAt        string    `json:"fired_at"`
+	Kind           wakeWord `json:"kind"`
+	SubscriptionID string   `json:"subscription_id"`
+	Condition      wakeWord `json:"condition"`
+	FiredAt        string   `json:"fired_at"`
 	// DueAt is when it was due: its time, or its interval's slot.
 	DueAt string `json:"due_at"`
 	// Every is a repeating timer's interval ("30m"); At a one-shot's time.
@@ -181,7 +181,7 @@ type wakeTimerPayload struct {
 // at 09:30 CDT (every 30m)." or "(set for 09:00 CDT)", then ": <note>" when the
 // subscription has one.
 func timerWake(sub Subscription, due, at time.Time) Message {
-	p := wakeTimerPayload{Kind: "timer", SubscriptionID: sub.ID, Condition: CondFired, FiredAt: wakeTime(at), DueAt: wakeTime(due), Note: sub.Note}
+	p := wakeTimerPayload{Kind: "timer", SubscriptionID: sub.ID, Condition: wakeWord(CondFired), FiredAt: wakeTime(at), DueAt: wakeTime(due), Note: sub.Note}
 	t, every, _ := parseTimerTarget(sub.TargetID)
 	what := "set for " + ClockTime(t, at)
 	if every > 0 {

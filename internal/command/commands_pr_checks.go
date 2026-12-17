@@ -11,7 +11,9 @@ import (
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
+	"github.com/alexwaumann/code-foundry/internal/publicvalue"
 	"github.com/alexwaumann/code-foundry/pluginsdk"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // PullRequestChecksBackend reads a pull request with its head commit's checks
@@ -38,11 +40,10 @@ type PullRequestChecksDeps struct {
 type CheckRunJSON struct {
 	Name     string `json:"name"`
 	Workflow string `json:"workflow,omitempty"`
-	// Status is queued, in_progress, completed, waiting, pending or requested.
-	Status string `json:"status"`
-	// Conclusion is set once completed: success, failure, neutral, cancelled, skipped,
-	// timed_out, action_required, stale, startup_failure.
-	Conclusion string `json:"conclusion,omitempty"`
+	// Status is left out when GitHub gives none that the app knows.
+	Status pageapi.CheckStatus `json:"status,omitempty"`
+	// Conclusion is set once completed.
+	Conclusion pageapi.CheckConclusion `json:"conclusion,omitempty"`
 	// App is the check run's GitHub App slug; Provider is App, else "github-actions"
 	// for an Actions URL, else "status" (pluginsdk.CheckProvider).
 	App         string    `json:"app,omitempty"`
@@ -65,14 +66,6 @@ type PullRequestChecksJSON struct {
 	ChecksTruncated bool `json:"checksTruncated,omitempty"`
 
 	total int // checks on the commit, for the message
-}
-
-func lowerEnum(s, prefix string) string {
-	s = strings.TrimPrefix(s, prefix)
-	if s == "UNSPECIFIED" {
-		return ""
-	}
-	return strings.ToLower(s)
 }
 
 // RegisterPullRequestChecks registers pr.checks.
@@ -137,8 +130,8 @@ func ReadPullRequestChecks(ctx context.Context, b PullRequestChecksBackend, slug
 	}
 	for _, c := range res.Msg.GetChecks() {
 		cj := CheckRunJSON{Name: c.GetName(), Workflow: c.GetWorkflow(),
-			Status:     lowerEnum(c.GetStatus().String(), "CHECK_STATUS_"),
-			Conclusion: lowerEnum(c.GetConclusion().String(), "CHECK_CONCLUSION_"),
+			Status:     pageapi.CheckStatus(publicvalue.Of(c.GetStatus())),
+			Conclusion: pageapi.CheckConclusion(publicvalue.Of(c.GetConclusion())),
 			App:        c.GetApp(), Provider: pluginsdk.CheckProvider(c.GetApp(), c.GetUrl()), URL: c.GetUrl()}
 		if t := c.GetStartedAt(); t != nil {
 			cj.StartedAt = t.AsTime()
@@ -185,9 +178,9 @@ func formatChecks(p PullRequestChecksJSON) string {
 		if c.Workflow != "" {
 			name = c.Workflow + " / " + c.Name
 		}
-		status := c.Status
+		status := string(c.Status)
 		if c.Conclusion != "" {
-			status = c.Conclusion
+			status = string(c.Conclusion)
 		}
 		_, _ = fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\n", name, status, c.Provider, stamp(c.StartedAt), stamp(c.CompletedAt), c.URL)
 	}

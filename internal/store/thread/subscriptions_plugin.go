@@ -248,7 +248,7 @@ func (s *subscriptions) describePlugin(sub *Subscription) {
 }
 
 type wakePluginPayload struct {
-	Kind           string            `json:"kind"`
+	Kind           wakeWord          `json:"kind"`
 	SubscriptionID string            `json:"subscription_id"`
 	Note           string            `json:"note,omitempty"`
 	Plugin         string            `json:"plugin"`

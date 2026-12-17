@@ -188,8 +188,8 @@ func TestPRWakeMessage(t *testing.T) {
 	}{
 		{CondChecksDone, []PullRequestChange{checksChange(pending4, p.Checks)}, "checks done (4 passed, 0 failed, 1 skipped)."},
 		{CondChecksPassed, nil, "checks passed (4/5)."},
-		{CondReview, []PullRequestChange{{Kind: PRChangeReviews, OldCount: 1, NewCount: 2}}, "a review was submitted (APPROVED by octocat)."},
-		{CondReview, []PullRequestChange{{Kind: PRChangeReviewDecision}}, "the review decision changed to APPROVED."},
+		{CondReview, []PullRequestChange{{Kind: PRChangeReviews, OldCount: 1, NewCount: 2}}, "a review was submitted (approved by octocat)."},
+		{CondReview, []PullRequestChange{{Kind: PRChangeReviewDecision}}, "the review decision changed to approved."},
 		{CondComment, []PullRequestChange{{Kind: PRChangeComments, OldCount: 2, NewCount: 3}}, "a new comment (3 in all)."},
 		{CondComment, []PullRequestChange{{Kind: PRChangeComments, OldCount: 0, NewCount: 3}}, "3 new comments (3 in all)."},
 		{CondReviewRequested, []PullRequestChange{{Kind: PRChangeReviewRequested, Requested: []string{"octocat", "org/team"}}}, "a review was requested from octocat, org/team."},
@@ -197,7 +197,7 @@ func TestPRWakeMessage(t *testing.T) {
 		{CondHeadPushed, []PullRequestChange{{Kind: PRChangeHeadPushed, OldHeadSHA: "1b8930b8aaaa", NewHeadSHA: "4a3d1baedec1"}}, "new commits were pushed (head 1b8930b → 4a3d1ba)."},
 		{CondMerged, nil, "merged."},
 		{CondClosed, nil, "closed without merging."},
-		{CondChanged, []PullRequestChange{{Kind: PRChangeHeadPushed}, {Kind: PRChangeChecks}}, "changed (head_pushed, checks)."},
+		{CondChanged, []PullRequestChange{{Kind: PRChangeHeadPushed}, {Kind: PRChangeChecks}}, "changed (head-pushed, checks)."},
 	}
 	for _, tt := range tests {
 		if got := prWakeTitle(tt.c, p, tt.changes); got != who+tt.want {
@@ -212,7 +212,7 @@ func TestPRWakeMessage(t *testing.T) {
 	commented := p
 	commented.ReviewDecision = "CHANGES_REQUESTED"
 	commented.LatestReviews = []PRReview{{Author: "hubot", State: "COMMENTED", SubmittedAt: at}}
-	if got := prWhat(CondReview, commented, []PullRequestChange{{Kind: PRChangeReviews}}); got != "a review was submitted (COMMENTED by hubot; review decision CHANGES_REQUESTED)" {
+	if got := prWhat(CondReview, commented, []PullRequestChange{{Kind: PRChangeReviews}}); got != "a review was submitted (commented by hubot; review decision changes-requested)" {
 		t.Errorf("review with another decision: %q", got)
 	}
 
@@ -230,9 +230,9 @@ func TestPRWakeMessage(t *testing.T) {
 	changes := payload["changes"].([]any)
 	checks := changes[0].(map[string]any)
 	reqd := changes[1].(map[string]any)
-	if payload["kind"] != "pull_request" || payload["condition"] != "checks_done" || payload["subscription_id"] != "sub-1" ||
+	if payload["kind"] != "pull-request" || payload["condition"] != "checks-done" || payload["subscription_id"] != "sub-1" ||
 		payload["fired_at"] != "2026-10-18T12:00:00.000Z" || pr["slug"] != "alexwaumann/code-foundry" || pr["number"] != 210.0 ||
-		pr["head_sha"] != "4a3d1baedec1" || pr["review_decision"] != "APPROVED" || pr["merged_at"] != "" ||
+		pr["head_sha"] != "4a3d1baedec1" || pr["review_decision"] != "approved" || pr["merged_at"] != "" ||
 		pr["checks"].(map[string]any)["skipped"] != 1.0 || len(pr["latest_reviews"].([]any)) != 2 || pr["review_requests"] == nil {
 		t.Errorf("payload:\n%s", msg.WakeJSON)
 	}
@@ -374,8 +374,8 @@ func TestPullRequestSubscriptions(t *testing.T) {
 	e.waitItems(parent.ID, "the review wake", func(items []Item) bool { return len(wakes(items)) == 2 })
 	e.m.PullRequestChanged(prEvent(passed4, PullRequestChange{Kind: PRChangeReviews, OldCount: 1, NewCount: 2}))
 	items = e.waitItems(parent.ID, "the second review wake", func(items []Item) bool { return len(wakes(items)) == 3 })
-	if w := wakes(items)[1]; w.WakeTitle != "Pull request acme/web#7: a review was submitted (CHANGES_REQUESTED by octocat)." ||
-		!strings.Contains(w.WakeJSON, `"kind": "review_decision"`) || !strings.Contains(w.WakeJSON, `"kind": "reviews"`) ||
+	if w := wakes(items)[1]; w.WakeTitle != "Pull request acme/web#7: a review was submitted (changes-requested by octocat)." ||
+		!strings.Contains(w.WakeJSON, `"kind": "review-decision"`) || !strings.Contains(w.WakeJSON, `"kind": "reviews"`) ||
 		strings.Contains(w.WakeJSON, `"kind": "comments"`) {
 		t.Errorf("review wake %q\n%s", w.WakeTitle, w.WakeJSON)
 	}

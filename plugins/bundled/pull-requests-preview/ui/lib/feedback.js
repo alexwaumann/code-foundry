@@ -10,10 +10,10 @@ export function reviewAccess(d, login) {
     const pr = d.summary;
     const own = same(login, pr.author);
     const me = d.reviewers.find(r => !r.isTeam && same(login, r.login));
-    const mine = me?.state === "PULL_REQUEST_REVIEW_STATE_APPROVED" ? "approve" :
-        me?.state === "PULL_REQUEST_REVIEW_STATE_CHANGES_REQUESTED" ? "request-changes" :
-            me?.state === "PULL_REQUEST_REVIEW_STATE_COMMENTED" ? "comment" : null;
-    const open = pr.state === "PULL_REQUEST_STATE_OPEN";
+    const mine = me?.state === "approved" ? "approve" :
+        me?.state === "changes-requested" ? "request-changes" :
+            me?.state === "commented" ? "comment" : null;
+    const open = pr.state === "open";
     return {
         mine, own, requested: !!me?.requested,
         review: open && (d.viewerCanUpdate || !!me?.requested),
@@ -59,9 +59,7 @@ export function reviewers(author, existing, candidates, recents, term, team) {
         }
     }
     for (const r of candidates) {
-        if (r.kind === "REVIEWER_KIND_UNSPECIFIED")
-            continue;
-        const person = { login: r.login, name: r.name, kind: r.kind === "REVIEWER_KIND_TEAM" ? "team" : "user" };
+        const person = { login: r.login, name: r.name, kind: r.kind };
         add(person, r.isRequested, "Request");
     }
     if (team)

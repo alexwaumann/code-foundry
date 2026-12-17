@@ -32,7 +32,7 @@ func (dictationStatus) Normalize(*pageapi.None) error { return nil }
 func (p dictationStatus) Read(context.Context, pageapi.None) (pageapi.DictationSummary, error) {
 	s := p.Dictation.Snapshot()
 	out := pageapi.DictationSummary{
-		Enabled: s.Enabled, State: pageapi.DictationState(v1.DictationState(s.State).String()), Error: s.Error, MicDenied: s.MicDenied,
+		Enabled: s.Enabled, State: named[pageapi.DictationState](v1.DictationState(s.State)), Error: s.Error, MicDenied: s.MicDenied,
 		Model:    pageapi.DictationModel{Name: s.Model.Name, SizeBytes: int(s.Model.Size), Downloaded: s.Model.Downloaded},
 		Hardware: pageapi.DictationHardware{Chip: s.Hardware.Chip, MemoryBytes: int(s.Hardware.MemoryBytes), M1Family: s.Hardware.M1Family},
 	}
@@ -48,7 +48,7 @@ func (p dictationStatus) Read(context.Context, pageapi.None) (pageapi.DictationS
 	if in := s.Inputs; in != nil {
 		out.Inputs = &pageapi.DictationInputs{Devices: make([]pageapi.DictationInput, len(in.Devices)), DefaultUID: in.Default, LidClosed: in.LidClosed, MicrophoneName: in.MicrophoneName}
 		for i, d := range in.Devices {
-			out.Inputs.Devices[i] = pageapi.DictationInput{UID: d.UID, Name: d.Name, Transport: pageapi.DictationTransport(d.Transport)}
+			out.Inputs.Devices[i] = pageapi.DictationInput{UID: d.UID, Name: d.Name, Transport: closed[pageapi.DictationTransport](string(d.Transport))}
 		}
 		pick := dictate.PickMicrophone(dictate.InputFacts{
 			Inputs: in.Devices, Default: in.Default, LidClosed: in.LidClosed, Microphone: s.Prefs.Microphone, AvoidBluetooth: s.Prefs.AvoidBluetooth,
@@ -72,9 +72,7 @@ func (p dictationSession) Read(context.Context, pageapi.None) (pageapi.Dictation
 	t := p.Dictation.Transcript()
 	out := pageapi.DictationTranscript{
 		ID: t.ID, ClientID: t.ClientID, Open: t.ID != "" && t.Reason == 0, StartedAt: utc(t.StartedAt), Phrases: orEmpty(t.Phrases), Dropped: t.Dropped,
-	}
-	if t.Reason != 0 {
-		out.EndReason = pageapi.DictationEnd(v1.DictationEndReason(t.Reason).String())
+		EndReason: named[pageapi.DictationEnd](v1.DictationEndReason(t.Reason)),
 	}
 	return out, nil
 }

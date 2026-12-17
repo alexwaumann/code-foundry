@@ -227,7 +227,7 @@ func (m *Manager) SnoozeUntilEvent(ctx context.Context, id string, ev EventSnooz
 		}
 		c := cmp.Or(ev.Condition, CondChecksDone)
 		if !slices.Contains(SnoozeConditions, c) {
-			return Thread{}, fmt.Errorf("%w: a snooze takes checks_done, review, merged, comment, head_pushed, closed, review_requested, checks_passed or checks_failed, not %q",
+			return Thread{}, fmt.Errorf("%w: a snooze takes checks-done, review, merged, comment, head-pushed, closed, review-requested, checks-passed or checks-failed, not %q",
 				ErrInvalidArgument, c)
 		}
 		p, err := m.snoozePullRequest(ctx, target, c)

@@ -34,7 +34,7 @@ func (p memoryGet) Read(context.Context, pageapi.None) (pageapi.AppMemory, error
 	for i, e := range snap.Entries {
 		out.Entries[i] = pageapi.MemoryEntry{
 			ID: e.ID(), Index: e.Index, Text: e.Text, File: e.File, CreatedAt: utc(e.Created), ThreadID: e.ThreadID, ThreadName: e.ThreadName,
-			Injected: e.Injected, LeftOut: pageapi.MemoryLeftOut(e.LeftOut),
+			Injected: e.Injected, LeftOut: closed[pageapi.MemoryLeftOut](e.LeftOut),
 		}
 	}
 	return out, nil

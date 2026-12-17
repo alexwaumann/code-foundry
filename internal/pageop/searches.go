@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"slices"
-	"strings"
 
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/internal/store/search"
@@ -102,7 +101,7 @@ func (p searchRecent) Changes(pageapi.None) []plugin.Change {
 // searchEntry is what a page gets of a search.
 func searchEntry(e search.Entry) pageapi.SearchEntry {
 	out := pageapi.SearchEntry{
-		ID: e.ID, Mode: pageapi.SearchMode("SEARCH_MODE_" + strings.ToUpper(string(e.Mode))), Query: e.Query, CreatedAt: utc(e.CreatedAt), FinishedAt: utc(e.FinishedAt),
+		ID: e.ID, Mode: closed[pageapi.SearchMode](string(e.Mode)), Query: e.Query, CreatedAt: utc(e.CreatedAt), FinishedAt: utc(e.FinishedAt),
 		Status: searchStatus(e.Status), Error: e.Error, Answer: e.Answer, Hits: make([]pageapi.SearchHit, len(e.Hits)), Steps: make([]pageapi.SearchStep, len(e.Steps)),
 		Searches: e.Searches(), ThreadsRead: e.ThreadsRead(), ClaudeSessionID: e.ClaudeSessionID, Model: e.Model, CostUSD: e.CostUSD,
 		DurationMs: int(e.Duration.Milliseconds()), Unseen: e.Unseen, PromotedThreadID: e.PromotedThreadID, FindHits: e.FindHits,
@@ -111,25 +110,24 @@ func searchEntry(e search.Entry) pageapi.SearchEntry {
 		out.Hits[i] = pageapi.SearchHit{
 			N: h.N, ThreadID: h.ThreadID, ThreadName: h.ThreadName, Archived: h.Archived, ItemID: h.ItemID, Ordinal: int(h.Ordinal),
 			ItemCreatedAt: utc(h.ItemCreatedAt), Quote: h.Quote, Why: h.Why, Opened: h.Opened, ReportedAt: utc(h.ReportedAt),
-		}
-		if h.Speaker != "" {
-			out.Hits[i].Speaker = pageapi.SearchSpeaker("SEARCH_SPEAKER_" + strings.ToUpper(string(h.Speaker)))
+			Speaker: closed[pageapi.SearchSpeaker](string(h.Speaker)),
 		}
 	}
 	for i, s := range e.Steps {
 		out.Steps[i] = pageapi.SearchStep{
-			Index: s.Index, Kind: pageapi.SearchStepKind("AGENT_SEARCH_STEP_KIND_" + strings.ToUpper(string(s.Kind))), Done: s.Done, Failed: s.Failed, Text: s.Text,
+			Index: s.Index, Kind: closed[pageapi.SearchStepKind](string(s.Kind)), Done: s.Done, Failed: s.Failed, Text: s.Text,
 			Query: s.Query, Hits: s.Hits, ThreadID: s.ThreadID, ThreadName: s.ThreadName, FromOrdinal: int(s.From), ToOrdinal: int(s.To),
 		}
 	}
 	return out
 }
 
+// searchStatus has the contract's word for a search that somebody stopped.
 func searchStatus(s search.Status) pageapi.SearchStatus {
-	if s == "" {
-		return ""
+	if s == search.StatusStopped {
+		return "cancelled"
 	}
-	return pageapi.SearchStatus("SEARCH_STATUS_" + strings.ToUpper(string(s)))
+	return closed[pageapi.SearchStatus](string(s))
 }
 
 // searchActivity is what the sidebar shows of the searches.

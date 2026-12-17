@@ -26,16 +26,16 @@ type SearchHistory struct {
 // SearchMode is what sort of search it is.
 type SearchMode string
 
-func (SearchMode) Values() []string { return prefixed("SEARCH_MODE_", "AGENT", "FIND") }
+func (SearchMode) Values() []string { return []string{"agent", "find"} }
 
 // SearchStatus is how an agent's search is.
 type SearchStatus string
 
 func (SearchStatus) Values() []string {
-	return prefixed("SEARCH_STATUS_", "RUNNING", "DONE", "FAILED", "STOPPED")
+	return []string{"running", "done", "failed", "cancelled"}
 }
 
-// SearchEntry is one search. One with the mode SEARCH_MODE_FIND has its id, query, createdAt and
+// SearchEntry is one search. One with the mode find has its id, query, createdAt and
 // findHits, and nothing of the rest.
 type SearchEntry struct {
 	ID               string       `json:"id"`
@@ -63,7 +63,7 @@ type SearchEntry struct {
 type SearchSpeaker string
 
 func (SearchSpeaker) Values() []string {
-	return prefixed("SEARCH_SPEAKER_", "USER", "ASSISTANT", "QUESTION")
+	return []string{"user", "assistant", "question"}
 }
 
 // SearchHit is a message that the agent found.
@@ -86,7 +86,7 @@ type SearchHit struct {
 type SearchStepKind string
 
 func (SearchStepKind) Values() []string {
-	return prefixed("AGENT_SEARCH_STEP_KIND_", "SEARCH", "READ", "OTHER")
+	return []string{"search", "read", "other"}
 }
 
 // SearchStep is one thing the agent did.

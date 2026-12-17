@@ -78,9 +78,9 @@
     // "question: …", "snooze ended"); idle ("at prompt"). Finished is done, not a request.
     const label = (t: any) => {
       const r = String(t.statusReason ?? "");
-      if (t.status === "THREAD_STATUS_BUSY") return ["Working", "text-cf-accent"];
-      if (t.status === "THREAD_STATUS_ERROR") return [r.startsWith("crashed") ? "Crashed" : "Interrupted", "text-cf-error-text"];
-      if (t.status === "THREAD_STATUS_NEEDS_ATTENTION") {
+      if (t.status === "busy") return ["Working", "text-cf-accent"];
+      if (t.status === "error") return [r.startsWith("crashed") ? "Crashed" : "Interrupted", "text-cf-error-text"];
+      if (t.status === "attention") {
         if (r.startsWith("permission")) return ["Needs permission", "text-cf-warning-text"];
         if (r.startsWith("question")) return ["Asked a question", "text-cf-warning-text"];
         if (r === "finished" || r === "") return ["Finished", "text-cf-success-text"];

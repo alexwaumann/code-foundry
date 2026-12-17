@@ -63,7 +63,7 @@ const journal = buildEmberConversation(timeline, [], new Map());
 const wake: ThreadItemView = {
   kind: "user", id: "wake", text: "", ordinal: 4, parentToolUseId: "", attachments: [], composerText: "", streaming: false,
   createdAtMs: base, updatedAtMs: base,
-  wake: { title: "Follow-ups", json: JSON.stringify({ kind: "followup", followUps: [{ id: "a", revision: 2 }, { id: "b", revision: 2 }] }) },
+  wake: { title: "Follow-ups", json: JSON.stringify({ kind: "follow-up", followUps: [{ id: "a", revision: 2 }, { id: "b", revision: 2 }] }) },
 };
 
 it("preserves each exchange and groups exactly one wake, even after a reply and another check", () => {
@@ -81,6 +81,10 @@ it("preserves each exchange and groups exactly one wake, even after a reply and 
   expect(updated.rows[5]).toMatchObject({ key, entries: [{ index: 2 }, { index: 2 }] });
   expect(updated.rows.filter((r) => r.key === followUpResultKey(answer))).toHaveLength(1);
   expect(withFollowUps(journal, [], [], [])).toBe(journal);
+  // A wake recorded before the words were short.
+  const recorded = { ...wake, wake: { title: "Follow-ups", json: (wake.wake?.json ?? "").replace("follow-up", "followup") } };
+  expect(withFollowUps(journal, [recorded], [a, b], []).turnOf).toEqual(log.turnOf);
+  expect(withFollowUps(journal, [recorded], [a, b], []).rows.map((r) => r.key)).toEqual(log.rows.map((r) => r.key));
 });
 
 it("places proposals under the scheduling instruction and missed checks in chronological order", () => {

@@ -48,20 +48,14 @@ type SearchGitHubResponse struct {
 }
 
 type GitHubRepository struct {
-	Owner       string               `json:"owner"`
-	Name        string               `json:"name"`
-	Description string               `json:"description"`
-	Visibility  RepositoryVisibility `json:"visibility"`
-	IsArchived  bool                 `json:"isArchived"`
-	URL         string               `json:"url"`
-	IsFork      bool                 `json:"isFork"`
+	Owner       string         `json:"owner"`
+	Name        string         `json:"name"`
+	Description string         `json:"description"`
+	Visibility  RepoVisibility `json:"visibility,omitempty"`
+	IsArchived  bool           `json:"isArchived"`
+	URL         string         `json:"url"`
+	IsFork      bool           `json:"isFork"`
 	// ClonePath is where the app clones it, and ClonePathExists whether something is there.
 	ClonePath       string `json:"clonePath"`
 	ClonePathExists bool   `json:"clonePathExists"`
-}
-
-type RepositoryVisibility string
-
-func (RepositoryVisibility) Values() []string {
-	return prefixed("REPOSITORY_VISIBILITY_", "UNSPECIFIED", "PUBLIC", "PRIVATE", "INTERNAL")
 }

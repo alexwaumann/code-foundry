@@ -35,7 +35,7 @@ function Item({ onSelect, children, ...rest }: { onSelect: () => void; children?
 const Plain = ({ children, ...rest }: { children?: ReactNode; className?: string }) => <div {...rest}>{children}</div>;
 const kit: MenuKit = { Item, Separator: () => <hr />, Shortcut: Plain, Label: (p) => <div data-testid="menu-label">{p.children}</div>, Sub: Plain, SubTrigger: Plain, SubContent: Plain, promptAfterInPlace: false, rowInView: true };
 
-const ALL = ["checks_done", "review", "merged", "comment", "head_pushed", "closed", "review_requested"];
+const ALL = ["checks-done", "review", "merged", "comment", "head-pushed", "closed", "review-requested"];
 const pr = (number: number, title: string, conditions = ALL) => ({ target: `acme/web#${String(number)}`, number, title, conditions });
 
 function setEvents(o: { pullRequests?: unknown[]; plugins?: unknown[]; recentPlugins?: string[] }): void {
@@ -76,18 +76,18 @@ describe("Until event", () => {
       ],
       recentPlugins: ["test-watcher/tests-finished"],
     });
-    setChecked("checks_done review merged plugin:hello/tick plugin:disk-watch/low plugin:doc-preview/deploy");
+    setChecked("checks-done review merged plugin:hello/tick plugin:disk-watch/low plugin:doc-preview/deploy");
     render(<SnoozePresetItems id="s-1" Item={Item} Separator={() => <hr />} kit={kit} />);
     await screen.findByTestId("snooze-until-event");
     expect(lines()).toEqual([
       "label #812Fix login",
-      "acme/web#812 checks_done",
+      "acme/web#812 checks-done",
       "acme/web#812 review",
       "acme/web#812 merged",
       "label #790Docs",
       "acme/web#790 merged",
       "label #650Cache",
-      "acme/web#650 checks_done",
+      "acme/web#650 checks-done",
       "acme/web#650 review",
       "acme/web#650 merged",
       "label Plugins",
@@ -157,7 +157,7 @@ describe("Until event", () => {
 describe("More events", () => {
   it("lists every event; typing filters; Enter snoozes until the one under the cursor", async () => {
     setEvents({
-      pullRequests: [pr(812, "Fix login", ["checks_done", "merged", "comment"]), pr(790, "Docs", ["merged"])],
+      pullRequests: [pr(812, "Fix login", ["checks-done", "merged", "comment"]), pr(790, "Docs", ["merged"])],
       plugins: [{ target: "doc-preview/deploy", title: "Preview deployed", pluginName: "Doc Preview" }],
     });
     useSnoozeEventPickerStore.setState({ open: true, threadId: "s-1", inView: true, seq: 1 });

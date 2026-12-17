@@ -1198,12 +1198,12 @@ func checkRegistries(v string) error {
 }
 
 // SnoozePullRequestEvents are the pull request events threads.snooze_events takes, in the
-// Until event menu's order (thread.SnoozeConditions without the CLI's checks_passed and
-// checks_failed).
-var SnoozePullRequestEvents = []string{"checks_done", "review", "merged", "comment", "head_pushed", "closed", "review_requested"}
+// Until event menu's order (thread.SnoozeConditions without the CLI's checks-passed and
+// checks-failed).
+var SnoozePullRequestEvents = []string{"checks-done", "review", "merged", "comment", "head-pushed", "closed", "review-requested"}
 
 // DefaultSnoozeEvents is threads.snooze_events' default: checks finish, reviewed, merged.
-const DefaultSnoozeEvents = "checks_done review merged"
+const DefaultSnoozeEvents = "checks-done review merged"
 
 // snoozePluginEvent is a plugin wake source in threads.snooze_events.
 var snoozePluginEvent = regexp.MustCompile(`^plugin:[a-z0-9][a-z0-9-]{0,63}/[a-z0-9-]{1,64}$`)

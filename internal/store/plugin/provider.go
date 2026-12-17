@@ -1,7 +1,6 @@
 package plugin
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -14,10 +13,10 @@ import (
 	"unicode/utf8"
 
 	"connectrpc.com/connect"
-	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
 
 	"github.com/alexwaumann/code-foundry/internal/command"
+	"github.com/alexwaumann/code-foundry/internal/publicvalue"
 	"github.com/alexwaumann/code-foundry/pluginsdk"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
@@ -473,20 +472,10 @@ func PageErrorText(err error) string {
 	return text
 }
 
-// ProtoJSON is a message as a page gets it: every field, also one with its zero value, and
-// always the same bytes for the same message, so that equal values compare equal.
-func ProtoJSON(m proto.Message) (json.RawMessage, error) {
-	raw, err := (protojson.MarshalOptions{EmitDefaultValues: true}).Marshal(m)
-	if err != nil {
-		return nil, err
-	}
-	// protojson varies its whitespace between builds.
-	var buf bytes.Buffer
-	if err := json.Compact(&buf, raw); err != nil {
-		return nil, err
-	}
-	return buf.Bytes(), nil
-}
+// ProtoJSON is a message as a page gets it: every field, also one with its zero value, with the
+// enums in the words of the public contract, and always the same bytes for the same message, so
+// that equal values compare equal.
+func ProtoJSON(m proto.Message) (json.RawMessage, error) { return publicvalue.JSON(m) }
 
 // operations are pageapi's by name, or a test's own.
 func operations(ops []pageapi.Operation) map[string]pageapi.Operation {

@@ -36,22 +36,22 @@ export function state(pr: BoardPullRequest): Status {
     return { label, tone, rank };
   }
   const checks = pr.checks;
-  const running = checks && (checks.pending > 0 || ["CHECK_ROLLUP_STATE_PENDING", "CHECK_ROLLUP_STATE_EXPECTED"].includes(checks.state));
+  const running = checks && (checks.pending > 0 || checks.state === "pending" || checks.state === "expected");
   const merge = pr.mergeStateStatus;
-  if (pr.state === "PULL_REQUEST_STATE_MERGED") return status("Merged", "merged");
-  if (pr.state === "PULL_REQUEST_STATE_CLOSED") return status("Closed", "error");
-  if (pr.mergeable === "MERGEABLE_CONFLICTING" || merge === "MERGE_STATE_STATUS_DIRTY") return status("Conflicts", "error", 1);
-  if (checks && (checks.failed || ["CHECK_ROLLUP_STATE_ERROR", "CHECK_ROLLUP_STATE_FAILURE"].includes(checks.state))) return status("Checks failing", "error", 2);
-  if (pr.reviewDecision === "REVIEW_DECISION_CHANGES_REQUESTED") return status("Changes requested", "error", 3);
-  if (merge === "MERGE_STATE_STATUS_BEHIND") return status("Behind base", "warning", 4);
-  if (merge === "MERGE_STATE_STATUS_BLOCKED" && !pr.draft && pr.reviewDecision !== "REVIEW_DECISION_REVIEW_REQUIRED" && !running) return status("Blocked", "warning", 5);
+  if (pr.state === "merged") return status("Merged", "merged");
+  if (pr.state === "closed") return status("Closed", "error");
+  if (pr.mergeable === "conflicting" || merge === "dirty") return status("Conflicts", "error", 1);
+  if (checks && (checks.failed || checks.state === "error" || checks.state === "failure")) return status("Checks failing", "error", 2);
+  if (pr.reviewDecision === "changes-requested") return status("Changes requested", "error", 3);
+  if (merge === "behind") return status("Behind base", "warning", 4);
+  if (merge === "blocked" && !pr.draft && pr.reviewDecision !== "review-required" && !running) return status("Blocked", "warning", 5);
   if (pr.draft) return status("Draft");
   if (pr.partial) return status("Partial data");
-  if (pr.reviewRequests.length && pr.reviewDecision !== "REVIEW_DECISION_APPROVED") return status("Awaiting review · " + pr.reviewRequests.length);
-  if (!pr.reviewRequests.length && !pr.latestReviews.length && pr.reviewDecision !== "REVIEW_DECISION_APPROVED") return status("No reviewers");
+  if (pr.reviewRequests.length && pr.reviewDecision !== "approved") return status("Awaiting review · " + pr.reviewRequests.length);
+  if (!pr.reviewRequests.length && !pr.latestReviews.length && pr.reviewDecision !== "approved") return status("No reviewers");
   if (running) return status("Checks running", "warning");
-  if (pr.reviewDecision !== "REVIEW_DECISION_REVIEW_REQUIRED" &&
-    ["MERGE_STATE_STATUS_CLEAN", "MERGE_STATE_STATUS_HAS_HOOKS", "MERGE_STATE_STATUS_UNSTABLE"].includes(merge)) return status("Ready to merge", "success");
+  if (pr.reviewDecision !== "review-required" &&
+    (merge === "clean" || merge === "has-hooks" || merge === "unstable")) return status("Ready to merge", "success");
   return status("Open");
 }
 
@@ -79,9 +79,9 @@ export function queues(d: Board) {
     if (!include(pr)) continue;
     const mine = pr.latestReviews.find(r => r.author.toLowerCase() === viewer);
     if (mine && pr.headSha && mine.commitSha !== pr.headSha) rows.needs.push(row(pr, "New commits"));
-    else if (mine?.state === "PULL_REQUEST_REVIEW_STATE_DISMISSED") rows.needs.push(row(pr, "Dismissed"));
-    else rows.reviewed.push(row(pr, mine?.state === "PULL_REQUEST_REVIEW_STATE_APPROVED" ? "Approved" :
-      mine?.state === "PULL_REQUEST_REVIEW_STATE_CHANGES_REQUESTED" ? "Changes requested" : "Commented"));
+    else if (mine?.state === "dismissed") rows.needs.push(row(pr, "Dismissed"));
+    else rows.reviewed.push(row(pr, mine?.state === "approved" ? "Approved" :
+      mine?.state === "changes-requested" ? "Changes requested" : "Commented"));
   }
   // An author may also appear in the reviewed list. Only the project
   // section excludes every PR already present in a personal queue.
@@ -94,7 +94,7 @@ export function queues(d: Board) {
   for (const pr of d.projectOpen?.pullRequests ?? []) {
     if (!include(pr)) continue;
     const entry = row(pr);
-    if (entry.status.label === "Ready to merge") entry.status.label = pr.reviewDecision === "REVIEW_DECISION_APPROVED" ? "Approved" : "Mergeable";
+    if (entry.status.label === "Ready to merge") entry.status.label = pr.reviewDecision === "approved" ? "Approved" : "Mergeable";
     rows.projects.push(entry);
   }
   seen.clear();
@@ -129,7 +129,7 @@ function comments(d: Detail) {
   return d.comments.filter(c => !c.id || !ids.has(c.id))
     .map((comment, index) => ({
       kind: "comment" as const, id: "comment-" + (comment.id || index), at: comment.createdAt, comment,
-      rank: comment.kind === "PULL_REQUEST_COMMENT_KIND_REVIEW" ? 4 : 3,
+      rank: comment.kind === "review" ? 4 : 3,
     }));
 }
 
@@ -155,9 +155,9 @@ export function activity(d: Detail, oldest = false) {
   const events: { kind: "event"; id: string; label: string; actor?: string; at?: string; rank: number }[] = [
     { kind: "event", id: "opened", label: "Pull request opened", actor: pr.author, at: pr.createdAt, rank: 1 },
   ];
-  if (pr.state === "PULL_REQUEST_STATE_MERGED") {
+  if (pr.state === "merged") {
     events.push({ kind: "event", id: "merged", label: "Pull request merged", actor: d.mergedBy, at: pr.mergedAt || d.closedAt, rank: 5 });
-  } else if (pr.state === "PULL_REQUEST_STATE_CLOSED") {
+  } else if (pr.state === "closed") {
     events.push({ kind: "event", id: "closed", label: "Pull request closed", at: d.closedAt, rank: 5 });
   }
   const commits = d.commit.commits.map(commit => ({

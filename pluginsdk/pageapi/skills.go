@@ -16,28 +16,33 @@ var (
 // SkillKind is what sort of thing it is.
 type SkillKind string
 
-func (SkillKind) Values() []string { return prefixed("SKILL_KIND_", "UNSPECIFIED", "PLUGIN", "SKILL") }
+func (SkillKind) Values() []string { return []string{"plugin", "skill"} }
 
-// SkillTier is who stands behind it. UNSPECIFIED is a public marketplace's.
+// SkillTier is who stands behind it.
 type SkillTier string
 
 func (SkillTier) Values() []string {
-	return prefixed("SKILL_TIER_", "UNSPECIFIED", "ENTERPRISE", "COMMUNITY")
+	return []string{"public", "enterprise", "community"}
 }
 
 // InstalledSkillState is how an installed one stands to its marketplace.
 type InstalledSkillState string
 
 func (InstalledSkillState) Values() []string {
-	return prefixed("INSTALLED_SKILL_STATE_", "UNSPECIFIED", "INSTALLED", "LOCAL", "MISSING")
+	return []string{"installed", "local", "missing"}
 }
 
 // SkillEntryState is how one on offer stands to what is installed.
 type SkillEntryState string
 
 func (SkillEntryState) Values() []string {
-	return prefixed("SKILL_ENTRY_STATE_", "UNSPECIFIED", "NOT_INSTALLED", "ENABLED", "DISABLED")
+	return []string{"not-installed", "enabled", "disabled"}
 }
+
+// SkillScope is whom a Claude Code plugin is installed for.
+type SkillScope string
+
+func (SkillScope) Values() []string { return []string{"user", "project", "local", "managed"} }
 
 // InstalledSkills is skill.installed's result.
 type InstalledSkills struct {
@@ -50,7 +55,7 @@ type InstalledSkill struct {
 	ID          string              `json:"id" doc:"name@marketplace for a plugin, the name for a skill."`
 	Kind        SkillKind           `json:"kind"`
 	Name        string              `json:"name"`
-	State       InstalledSkillState `json:"state" doc:"LOCAL: a folder that Code Foundry did not install. MISSING: one that it did, and that is gone."`
+	State       InstalledSkillState `json:"state" doc:"local: a folder that Code Foundry did not install. missing: one that it did, and that is gone."`
 	Enabled     bool                `json:"enabled,omitempty"`
 	Registry    string              `json:"registry,omitempty" doc:"The marketplace it came from."`
 	Path        string              `json:"path,omitempty" doc:"Its folder there."`
@@ -60,7 +65,7 @@ type InstalledSkill struct {
 	Version     string              `json:"version,omitempty" doc:"A skill's is the day of its last commit, as YYYYMMDD."`
 	LastUpdated time.Time           `json:"lastUpdated,omitzero"`
 	Dir         string              `json:"dir,omitempty" doc:"Where it is on disk."`
-	Scope       string              `json:"scope,omitempty" doc:"A plugin's: user, project or local."`
+	Scope       SkillScope          `json:"scope,omitempty" doc:"Of a plugin."`
 	Skills      []string            `json:"skills" doc:"The names of a plugin's skills."`
 	SetupScript string              `json:"setupScript,omitempty" doc:"Relative to dir."`
 	NeedsSetup  bool                `json:"needsSetup,omitempty" doc:"That script has not run as it is now."`
@@ -103,7 +108,7 @@ type Marketplace struct {
 type SkillSearchArgs struct {
 	Query  string    `json:"query,omitempty" doc:"Words that all have to be in the name, the description, the keywords or the author. Everything by name if left out."`
 	Kind   SkillKind `json:"kind,omitempty"`
-	Tier   SkillTier `json:"tier,omitempty"`
+	Tier   SkillTier `json:"tier,omitempty" doc:"enterprise or community. All of them if left out."`
 	Limit  int       `json:"limit,omitempty" min:"1" doc:"50 if left out, 500 at most."`
 	Offset int32     `json:"offset,omitempty" min:"0" doc:"How many matches to skip."`
 }

@@ -8,7 +8,9 @@ import (
 	"strconv"
 	"strings"
 
+	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/fsx"
+	"github.com/alexwaumann/code-foundry/internal/publicvalue"
 	"github.com/alexwaumann/code-foundry/internal/store/gh"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/internal/store/project"
@@ -32,7 +34,7 @@ func (f pluginFacts) Thread(id string) (plugin.ThreadFacts, bool) {
 		return plugin.ThreadFacts{}, false
 	}
 	out := plugin.ThreadFacts{
-		ID: t.ID, State: t.State.String(), Status: t.Status.String(), ProjectID: t.ProjectID, WorkspaceID: t.WorkspaceID,
+		ID: t.ID, State: publicvalue.Of(v1.ThreadState(t.State)), Status: publicvalue.Of(v1.ThreadStatus(t.Status)), ProjectID: t.ProjectID, WorkspaceID: t.WorkspaceID,
 		WorktreePath: t.WorktreePath, Branch: t.Branch, Archived: !t.ArchivedAt.IsZero(),
 	}
 	ps := f.project.Snapshot()
@@ -149,7 +151,7 @@ func (f pluginFacts) PullRequestChecks(ctx context.Context, slug string, number 
 	}
 	out := make([]plugin.CheckRun, len(d.Checks))
 	for i, c := range d.Checks {
-		out[i] = plugin.CheckRun{Name: c.Name, Workflow: c.Workflow, Status: string(c.Status), Conclusion: string(c.Conclusion),
+		out[i] = plugin.CheckRun{Name: c.Name, Workflow: c.Workflow, Status: publicvalue.Word(c.Status), Conclusion: publicvalue.Word(c.Conclusion),
 			App: c.App, URL: c.URL, StartedAt: c.StartedAt, CompletedAt: c.CompletedAt}
 	}
 	l := plugin.CheckList{Runs: out, Head: d.PullRequest.HeadSHA, Truncated: d.ChecksTruncated, Failure: d.LastError}

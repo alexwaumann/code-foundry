@@ -447,7 +447,7 @@ func replyArchivedWake(sub Subscription, t Thread, at time.Time) Message {
 
 // archivedPayload is the JSON of a wake of sub about t, archived at.
 func archivedPayload(sub Subscription, t Thread, at time.Time) wakeArchivedPayload {
-	p := wakeArchivedPayload{Kind: "thread", SubscriptionID: sub.ID, Note: sub.Note, Condition: CondArchived, FiredAt: wakeTime(at), Thread: wakeArchivedThread{
+	p := wakeArchivedPayload{Kind: "thread", SubscriptionID: sub.ID, Note: sub.Note, Condition: wakeWord(CondArchived), FiredAt: wakeTime(at), Thread: wakeArchivedThread{
 		ID: t.ID, Name: t.Name, ProjectID: t.ProjectID, CreatedBy: t.CreatedBy, Labels: t.Labels, ArchivedAt: wakeTime(at), Report: wakeReportOf(t.Report),
 	}}
 	if p.Thread.Labels == nil {
@@ -461,10 +461,10 @@ func archivedPayload(sub Subscription, t Thread, at time.Time) wakeArchivedPaylo
 const CondArchived Condition = "archived"
 
 type wakeArchivedPayload struct {
-	Kind           string             `json:"kind"`
+	Kind           wakeWord           `json:"kind"`
 	SubscriptionID string             `json:"subscription_id"`
 	Note           string             `json:"note,omitempty"`
-	Condition      Condition          `json:"condition"`
+	Condition      wakeWord           `json:"condition"`
 	FiredAt        string             `json:"fired_at"`
 	Thread         wakeArchivedThread `json:"thread"`
 }

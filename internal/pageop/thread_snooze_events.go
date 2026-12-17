@@ -23,7 +23,7 @@ func (p threadSnoozeEvents) Read(ctx context.Context, a pageapi.ThreadIDArgs) (o
 	res, err := answer(p.Thread.SnoozeEvents(ctx, connect.NewRequest(&v1.SnoozeEventsRequest{Id: a.ID})))
 	out.RecentPlugins = res.GetRecentPlugins()
 	for _, e := range res.GetPullRequests() {
-		out.PullRequests = append(out.PullRequests, pageapi.SnoozePullRequest{Target: e.GetTarget(), Number: e.GetNumber(), Title: e.GetTitle(), Conditions: e.GetConditions()})
+		out.PullRequests = append(out.PullRequests, pageapi.SnoozePullRequest{Target: e.GetTarget(), Number: e.GetNumber(), Title: e.GetTitle(), Conditions: allClosed[pageapi.ThreadSubscriptionCondition](e.GetConditions())})
 	}
 	for _, e := range res.GetPlugins() {
 		out.Plugins = append(out.Plugins, pageapi.SnoozePluginEvent{Target: e.GetTarget(), Title: e.GetTitle(), PluginName: e.GetPluginName(), Args: nameValues(e.GetArgs())})

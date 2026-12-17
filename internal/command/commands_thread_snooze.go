@@ -28,10 +28,10 @@ func threadSnooze(b ThreadBackend, idArg ArgSpec, l layoutstore.Store) Command {
 		Title: "Snooze or Unsnooze Thread",
 		Description: "Snooze a thread until a time: it is listed apart and its tabs close, while Claude, its terminals and its pin " +
 			"are left as they are; then it returns needing attention (\"snooze ended\"). " +
-			"Or until an event: until-pr with on (checks_done when left out) ends it when the pull request's checks finish, it is reviewed, merged, …; " +
+			"Or until an event: until-pr with on (checks-done when left out) ends it when the pull request's checks finish, it is reviewed, merged, …; " +
 			"until-plugin with arg ends it when a plugin's wake source fires (thread snooze events lists both for a thread). " +
 			"An event that already happened is refused; one that can no longer happen (the pull request closed, the plugin removed) ends the snooze too. " +
-			"A thread may snooze itself: thread snooze --until-pr '#812' --on checks_passed. " +
+			"A thread may snooze itself: thread snooze --until-pr '#812' --on checks-passed. " +
 			"clear unsnoozes, as do pinning, archiving and the user's message; another thread's message is delivered and leaves it snoozed. " +
 			"From a thread, clear and pin work only on a thread it created.",
 		Category: "Thread",
@@ -42,8 +42,8 @@ func threadSnooze(b ThreadBackend, idArg ArgSpec, l layoutstore.Store) Command {
 			{Name: "until", Type: String, Description: "When the thread wakes: " + SnoozeUntilHelp},
 			{Name: "save", Type: Bool, Description: "Save it for later: it never wakes"},
 			{Name: "until-pr", Type: String, Description: "Snooze until an event on this pull request: owner/name#123, its URL, or #123 (one of the thread's)"},
-			{Name: "on", Type: Enum, Enum: snoozeConditions, Description: "With until-pr, the event: checks_done (default; whatever the result), " +
-				"checks_passed, checks_failed, review, comment, review_requested, head_pushed, merged or closed"},
+			{Name: "on", Type: Enum, Enum: snoozeConditions, Description: "With until-pr, the event: checks-done (default; whatever the result), " +
+				"checks-passed, checks-failed, review, comment, review-requested, head-pushed, merged or closed"},
 			{Name: "until-plugin", Type: String, Description: "Snooze until a plugin's wake source fires: <plugin>/<source>"},
 			{Name: "arg", Type: String, Repeatable: true, Description: "With until-plugin, a source arg as name=value; " +
 				"the rest default from the source and this thread (its id, pull request, project)"},
@@ -91,8 +91,9 @@ func threadSnooze(b ThreadBackend, idArg ArgSpec, l layoutstore.Store) Command {
 	}
 }
 
-// snoozeConditions are thread.snooze's on values (thread.SnoozeConditions).
-var snoozeConditions = []string{"checks_done", "checks_passed", "checks_failed", "review", "comment", "review_requested", "head_pushed", "merged", "closed"}
+// snoozeConditions are thread.snooze's on values: thread.SnoozeConditions in the contract's
+// words.
+var snoozeConditions = []string{"checks-done", "checks-passed", "checks-failed", "review", "comment", "review-requested", "head-pushed", "merged", "closed"}
 
 // snoozeRequest is the request thread.snooze's args ask for: until parsed for now in the
 // local zone, or save, or an event (until-pr or until-plugin), or neither with clear.

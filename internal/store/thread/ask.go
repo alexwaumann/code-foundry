@@ -107,12 +107,12 @@ func (m *Manager) queueAskLocked(s Thread, question, assuming string, now time.T
 
 // wakeAskPayload is an ask's WakeJSON.
 type wakeAskPayload struct {
-	Kind     string `json:"kind"` // "ask"
-	Thread   string `json:"thread"`
-	Name     string `json:"name,omitempty"`
-	Question string `json:"question"`
-	Assuming string `json:"assuming"`
-	AskedAt  string `json:"asked_at"`
+	Kind     wakeWord `json:"kind"` // "ask"
+	Thread   string   `json:"thread"`
+	Name     string   `json:"name,omitempty"`
+	Question string   `json:"question"`
+	Assuming string   `json:"assuming"`
+	AskedAt  string   `json:"asked_at"`
 }
 
 // askWake is the wake an ask sends.

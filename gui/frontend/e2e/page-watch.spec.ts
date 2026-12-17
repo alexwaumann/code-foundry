@@ -51,11 +51,11 @@ test("a trusted page of several files follows the fields it selects while it is 
   await page.getByRole("button", { name: "Trust page", exact: true }).click();
   await expect(inner.locator("#read")).toHaveText('{"detail":{"summary":{"number":145}}}');
   await expect(inner.locator("#size")).toHaveText('{"size":4}');
-  await expect(inner.locator("#checks")).toContainText("CHECK_ROLLUP_STATE_FAILURE");
+  await expect(inner.locator("#checks")).toContainText("failure");
   await expect.poll(watches).toBe(1);
 
   await mockPost("gh/pr-checks?number=145&state=success");
-  for (const id of ["checks", "again"]) await expect(inner.locator(`#${id}`)).toHaveText('{"detail":{"commit":{"checks":{"state":"CHECK_ROLLUP_STATE_SUCCESS"}}}}');
+  for (const id of ["checks", "again"]) await expect(inner.locator(`#${id}`)).toHaveText('{"detail":{"commit":{"checks":{"state":"success"}}}}');
   // Another field of the same pull request is no news to it; the file after it is.
   const heard = await inner.locator("#heard").textContent();
   await mockPost("gh/pr-comment?number=145&body=hello");

@@ -11,13 +11,13 @@ it lives, a page that was hidden); External APIs: cf.fetch and tokens.
 What `status` and `statusReason` of a `"thread.list"` row mean to the user. A board should agree
 with it:
 
-- **Working**: THREAD_STATUS_BUSY (on a turn), or THREAD_STATUS_IDLE with reason "waiting" or
+- **Working**: `busy` (on a turn), or `idle` with reason "waiting" or
   "waiting on ..." (child threads, threads, subagents or shells: it will be woken).
-- **Needs you**: THREAD_STATUS_NEEDS_ATTENTION with any reason but finished: a permission, a
+- **Needs you**: `attention` with any reason but finished: a permission, a
   question, a plan to approve, a notification, a woken snooze, an API error.
-- **Done**: THREAD_STATUS_NEEDS_ATTENTION with reason finished: a turn ended and the user has not
+- **Done**: `attention` with reason finished: a turn ended and the user has not
   looked yet (the sidebar's check mark). Once they look it becomes idle, at prompt.
-- **Error**: THREAD_STATUS_ERROR (interrupted, crashed, or another reason): it stopped mid-turn.
+- **Error**: `error` (interrupted, crashed, or another reason): it stopped mid-turn.
 - **Idle**: any other: nothing to do.
 
 Three columns: Running is Working; Waiting on you is Needs you and Error; Done is Done and Idle.

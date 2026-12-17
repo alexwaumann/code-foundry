@@ -438,11 +438,11 @@ func (r *runner) onWakeLimit() Item {
 // The JSON payloads. Field order is the output's.
 
 type wakeThreadPayload struct {
-	Kind           string    `json:"kind"`
-	SubscriptionID string    `json:"subscription_id"`
-	Note           string    `json:"note,omitempty"`
-	Condition      Condition `json:"condition"`
-	FiredAt        string    `json:"fired_at"`
+	Kind           wakeWord `json:"kind"`
+	SubscriptionID string   `json:"subscription_id"`
+	Note           string   `json:"note,omitempty"`
+	Condition      wakeWord `json:"condition"`
+	FiredAt        string   `json:"fired_at"`
 	// AfterRestart: fired by the daemon's stop or for a thread it interrupted, sent
 	// after the restart (subscriptions_restart.go).
 	AfterRestart bool       `json:"after_restart,omitempty"`
@@ -452,8 +452,8 @@ type wakeThreadPayload struct {
 type wakeThread struct {
 	ID           string      `json:"id"`
 	Name         string      `json:"name"`
-	State        string      `json:"state"`
-	Status       string      `json:"status"`
+	State        wakeWord    `json:"state"`
+	Status       wakeWord    `json:"status"`
 	StatusReason string      `json:"status_reason"`
 	ProjectID    string      `json:"project_id"`
 	WorktreePath string      `json:"worktree_path"`
@@ -485,9 +485,9 @@ type wakeThread struct {
 
 // wakePending is a pending permission prompt or question: what `thread respond` needs.
 type wakePending struct {
-	Kind      string `json:"kind"` // "permission" or "question"
-	RequestID string `json:"request_id"`
-	Tool      string `json:"tool"`
+	Kind      wakeWord `json:"kind"` // "permission" or "question"
+	RequestID string   `json:"request_id"`
+	Tool      string   `json:"tool"`
 	// Input is the tool's input: its JSON, or a string cut at maxPendingInput bytes
 	// when longer (`thread read --full` has it whole).
 	Input any `json:"input"`
@@ -513,19 +513,19 @@ type wakeChildren struct {
 }
 
 type wakeReport struct {
-	Status  string          `json:"status"`
+	Status  wakeWord        `json:"status"`
 	Summary string          `json:"summary"`
 	Data    json.RawMessage `json:"data"`
 	At      string          `json:"at"`
 }
 
 type wakeRunPayload struct {
-	Kind           string    `json:"kind"`
-	SubscriptionID string    `json:"subscription_id"`
-	Note           string    `json:"note,omitempty"`
-	Condition      Condition `json:"condition"`
-	FiredAt        string    `json:"fired_at"`
-	Run            wakeRun   `json:"run"`
+	Kind           wakeWord `json:"kind"`
+	SubscriptionID string   `json:"subscription_id"`
+	Note           string   `json:"note,omitempty"`
+	Condition      wakeWord `json:"condition"`
+	FiredAt        string   `json:"fired_at"`
+	Run            wakeRun  `json:"run"`
 }
 
 type wakeRun struct {
@@ -733,8 +733,8 @@ func partTitle(sub Subscription, t Thread, d wakeDetail) string {
 
 // threadWakePayload is the JSON of sub's wake about thread t, fired at, with detail d.
 func threadWakePayload(sub Subscription, t Thread, at time.Time, d wakeDetail) wakeThreadPayload {
-	p := wakeThreadPayload{Kind: "thread", SubscriptionID: sub.ID, Note: sub.Note, Condition: sub.Condition, FiredAt: wakeTime(at), AfterRestart: d.afterRestart, Thread: wakeThread{
-		ID: t.ID, Name: t.Name, State: t.State.String(), Status: statusNames[t.Status], StatusReason: t.StatusReason,
+	p := wakeThreadPayload{Kind: "thread", SubscriptionID: sub.ID, Note: sub.Note, Condition: wakeWord(sub.Condition), FiredAt: wakeTime(at), AfterRestart: d.afterRestart, Thread: wakeThread{
+		ID: t.ID, Name: t.Name, State: wakeWord(t.State.String()), Status: wakeWord(statusNames[t.Status]), StatusReason: t.StatusReason,
 		ProjectID: t.ProjectID, WorktreePath: t.WorktreePath, CreatedBy: t.CreatedBy, Labels: t.Labels,
 		LastMessage: d.lastMessage, Checkouts: d.checkouts, PullRequests: pullRequestURLs(t), Pending: d.pending, Siblings: d.siblings,
 	}}
@@ -764,7 +764,7 @@ func wakeReportOf(rep Report) *wakeReport {
 	if rep.Status == ReportNone || rep.Status == ReportFinished {
 		return nil
 	}
-	r := &wakeReport{Status: rep.Status.String(), Summary: rep.Summary, At: wakeTime(rep.At), Data: json.RawMessage("null")}
+	r := &wakeReport{Status: wakeWord(rep.Status.String()), Summary: rep.Summary, At: wakeTime(rep.At), Data: json.RawMessage("null")}
 	if rep.Data != "" && json.Valid([]byte(rep.Data)) {
 		r.Data = json.RawMessage(rep.Data)
 	}
@@ -878,7 +878,7 @@ func endSentence(s string) string {
 
 // runWake is the wake message of sub about run, fired at.
 func runWake(sub Subscription, run ActionRun, at time.Time) Message {
-	p := wakeRunPayload{Kind: "action_run", SubscriptionID: sub.ID, Note: sub.Note, Condition: CondFinished, FiredAt: wakeTime(at), Run: wakeRun{
+	p := wakeRunPayload{Kind: "action-run", SubscriptionID: sub.ID, Note: sub.Note, Condition: wakeWord(CondFinished), FiredAt: wakeTime(at), Run: wakeRun{
 		ID: run.ID, ActionID: run.ActionID, ActionName: run.ActionName, ProjectID: run.ProjectID, ExitCode: run.ExitCode,
 		StartedAt: wakeTime(run.StartedAt), FinishedAt: wakeTime(run.FinishedAt), OutputTail: outputTail(run.Output, maxOutputTail),
 	}}

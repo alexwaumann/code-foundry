@@ -40,12 +40,12 @@ list updates.
 
   await cf.ready;
 
-  type PR = { repoSlug: string; number: number; title: string; url: string; draft: boolean; mergeable: string;
-    headSha: string; checks?: { state: string } };
+  type PR = { repoSlug: string; number: number; title: string; url: string; draft: boolean; mergeable?: string;
+    headSha: string; checks?: { state?: string } };
   // Only these fields, so a change of another one does not draw the list again.
   const FIELDS = ["authenticated", ...["repoSlug", "number", "title", "url", "draft", "mergeable", "headSha", "checks.state"].map((f) => `authored.${f}`)];
-  const checks = (pr: PR) => (pr.checks?.state ?? "").replace("CHECK_ROLLUP_STATE_", "").toLowerCase() || "none";
-  const green = (pr: PR) => checks(pr) === "success" && !pr.draft && pr.mergeable !== "MERGEABLE_CONFLICTING";
+  const checks = (pr: PR) => pr.checks?.state ?? "none";
+  const green = (pr: PR) => checks(pr) === "success" && !pr.draft && pr.mergeable !== "conflicting";
   const tone = (state: string) => (state === "success" ? "default" : state === "failure" ? "destructive" : "secondary");
 
   function Row({ pr }: { pr: PR }) {
@@ -129,7 +129,7 @@ A single number that follows the app needs no React: plain DOM and the theme's c
   cf.watch("pr.dashboard", {}, (r) => {
     err.hidden = r.ok;
     err.textContent = r.ok ? "" : r.error;
-    n.textContent = r.data ? r.data.authored.filter((pr) => pr.checks?.state === "CHECK_ROLLUP_STATE_SUCCESS" && !pr.draft).length : "–";
+    n.textContent = r.data ? r.data.authored.filter((pr) => pr.checks?.state === "success" && !pr.draft).length : "–";
   }, { select: ["authored.checks.state", "authored.draft"] });
 </script>
 ```

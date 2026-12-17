@@ -40,9 +40,9 @@ export function Lifecycle(props: Omit<EditorProps, "close"> & { now: number; hos
   useLayoutEffect(() => { current.current = { detail, login, writable, grants }; });
   const prompt = usePrompt(actions, JSON.stringify([target.repo, target.number, login]));
   const [outcome, setOutcome] = useDraft<Recorded | null>("outcome", null);
-  const merged = pr.state === "PULL_REQUEST_STATE_MERGED";
+  const merged = pr.state === "merged";
   const busy = !!actions.busy;
-  const Icon = merged ? GitMerge : pr.state === "PULL_REQUEST_STATE_CLOSED" ? GitPullRequestClosed :
+  const Icon = merged ? GitMerge : pr.state === "closed" ? GitPullRequestClosed :
     pr.draft ? GitPullRequestDraft : GitPullRequest;
 
   function record(operation: Change | Operation, outcome: Outcome) {
@@ -57,7 +57,7 @@ export function Lifecycle(props: Omit<EditorProps, "close"> & { now: number; hos
       const auto = key === "auto";
       const keep = keepBranchReason(detail);
       const note = [auto && "GitHub will merge when required reviews and checks pass.",
-        commit.mergeStateStatus === "MERGE_STATE_STATUS_UNSTABLE" && "Some optional checks have failed."].filter(Boolean).join(" ");
+        commit.mergeStateStatus === "unstable" && "Some optional checks have failed."].filter(Boolean).join(" ");
       prompt(key, {
         kind: "confirm", title: auto ? "Set up auto-merge" : "Merge pull request",
         subject: target.repo + " #" + target.number, description: pr.headRef + " at " + commit.headSha.slice(0, 7) + " into " + pr.baseRef,

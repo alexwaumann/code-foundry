@@ -50,10 +50,10 @@ arguments and not in the page. `busyTool`, `lastActivityAt`, `usageTotal`, `cost
 
 What a status means to the user, as the sidebar has it:
 
-- **Working**: `THREAD_STATUS_BUSY`, or `THREAD_STATUS_IDLE` whose `statusReason` starts with `waiting`.
-- **Needs the user**: `THREAD_STATUS_NEEDS_ATTENTION`, unless `statusReason` is `finished`. That is
+- **Working**: `busy`, or `idle` whose `statusReason` starts with `waiting`.
+- **Needs the user**: `attention`, unless `statusReason` is `finished`. That is
   **done**, and the user has not looked yet.
-- **Stopped in the middle**: `THREAD_STATUS_ERROR`.
+- **Stopped in the middle**: `error`.
 - Any other idle thread has nothing to do.
 
 ## What waits for an answer

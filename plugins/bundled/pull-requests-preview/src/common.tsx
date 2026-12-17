@@ -58,8 +58,8 @@ export function useActions() {
 }
 
 export function PullIcon({ pr }: { pr: Pick<PullRequest, "state" | "draft"> }) {
-  if (pr.state === "PULL_REQUEST_STATE_MERGED") return <GitMerge className="merged" aria-label="Merged" />;
-  if (pr.state === "PULL_REQUEST_STATE_CLOSED") return <GitPullRequestClosed className="error" aria-label="Closed" />;
+  if (pr.state === "merged") return <GitMerge className="merged" aria-label="Merged" />;
+  if (pr.state === "closed") return <GitPullRequestClosed className="error" aria-label="Closed" />;
   if (pr.draft) return <GitPullRequestDraft className="muted" aria-label="Draft" />;
   return <GitPullRequest className="success" aria-label="Open" />;
 }

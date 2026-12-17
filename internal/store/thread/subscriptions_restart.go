@@ -87,7 +87,7 @@ const maxRestartMessage = 200
 
 // wakeRestartPayload is a restart notice's JSON.
 type wakeRestartPayload struct {
-	Kind          string            `json:"kind"` // "restart"
+	Kind          wakeWord          `json:"kind"` // "restart"
 	RestartedAt   string            `json:"restarted_at"`
 	Interrupted   []wakeInterrupted `json:"interrupted"`
 	Subscriptions int               `json:"subscriptions"`
@@ -102,9 +102,9 @@ type wakeRestartPayload struct {
 }
 
 type wakeInterrupted struct {
-	ID     string `json:"id"`
-	Name   string `json:"name"`
-	Reason string `json:"reason"` // the disconnect reason: "daemon stopped", "daemon restarted"
+	ID     string   `json:"id"`
+	Name   string   `json:"name"`
+	Reason wakeWord `json:"reason"` // the disconnect reason: "daemon stopped", "daemon restarted"
 }
 
 // interruptedByStop reports whether t's turn was cut by the daemon stopping (or dying):
@@ -505,7 +505,7 @@ func restartPayload(n restartNotice) wakeRestartPayload {
 		Subscriptions: n.subscriptions, OwnTurnInterrupted: n.self, OwnTurnMessage: n.message, OwnTurnMessageFrom: n.fromID,
 		UndeliveredMessages: n.undelivered}
 	for _, t := range n.interrupted {
-		p.Interrupted = append(p.Interrupted, wakeInterrupted{ID: t.ID, Name: t.Name, Reason: t.DisconnectReason})
+		p.Interrupted = append(p.Interrupted, wakeInterrupted{ID: t.ID, Name: t.Name, Reason: wakeWord(t.DisconnectReason)})
 	}
 	return p
 }

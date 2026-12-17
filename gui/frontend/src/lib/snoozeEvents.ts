@@ -11,17 +11,17 @@ export const SNOOZE_EVENTS_KEY = "threads.snooze_events";
 
 /** The pull request events, in menu order, with their words. */
 export const PR_EVENTS: readonly { condition: string; label: string }[] = [
-  { condition: "checks_done", label: "Checks finish" },
+  { condition: "checks-done", label: "Checks finish" },
   { condition: "review", label: "Reviewed" },
   { condition: "merged", label: "Merged" },
   { condition: "comment", label: "New comment" },
-  { condition: "head_pushed", label: "New push" },
+  { condition: "head-pushed", label: "New push" },
   { condition: "closed", label: "Closed" },
-  { condition: "review_requested", label: "Review requested" },
+  { condition: "review-requested", label: "Review requested" },
 ];
 
 /** The setting's default: Checks finish, Reviewed, Merged. */
-export const DEFAULT_SNOOZE_EVENTS = "checks_done review merged";
+export const DEFAULT_SNOOZE_EVENTS = "checks-done review merged";
 
 /** At most this many pull requests, and this many plugin events, in the submenu. */
 export const MENU_CAP = 3;
@@ -51,11 +51,11 @@ export function formatSnoozeEventsSetting(checked: ReadonlySet<string>): string 
 }
 
 /** A snooze until an event, as the menu picks it. */
-export type SnoozeEventPick = { kind: "pull_request"; target: string; condition: string } | { kind: "plugin"; target: string; args: Readonly<Record<string, string>> };
+export type SnoozeEventPick = { kind: "pull-request"; target: string; condition: string } | { kind: "plugin"; target: string; args: Readonly<Record<string, string>> };
 
 /** The thread.snooze args a pick takes: until-pr with on, or until-plugin with its args (one name=value per line, as the CLI joins a repeated flag). */
 export function snoozeEventArgs(p: SnoozeEventPick): Record<string, string> {
-  if (p.kind === "pull_request") return { "until-pr": p.target, on: p.condition };
+  if (p.kind === "pull-request") return { "until-pr": p.target, on: p.condition };
   const lines = Object.entries(p.args)
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([k, v]) => `${k}=${v}`);
@@ -129,8 +129,8 @@ export function moreEventRows(evs: SnoozeEventsView): EventRow[] {
         group,
         label: c.label,
         hint: "",
-        keywords: [String(p.number), `#${String(p.number)}`, p.title, p.target, c.condition.replace("_", " ")],
-        pick: { kind: "pull_request", target: p.target, condition: c.condition },
+        keywords: [String(p.number), `#${String(p.number)}`, p.title, p.target, c.condition.replace("-", " ")],
+        pick: { kind: "pull-request", target: p.target, condition: c.condition },
       });
     }
   }

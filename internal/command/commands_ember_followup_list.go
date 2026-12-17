@@ -22,7 +22,7 @@ func emberFollowUpList(d EmberDeps) Command {
 		Args: []ArgSpec{
 			{Name: "id", Type: String, Description: "Exact follow-up id"},
 			{Name: "request", Type: String, Description: "Exact original request id"},
-			{Name: "state", Type: Enum, Enum: []string{"scheduled", "running", "needs", "missed", "delivered", "canceled"}, Description: "Only this state"},
+			{Name: "state", Type: Enum, Enum: []string{"scheduled", "running", "attention", "missed", "delivered", "cancelled"}, Description: "Only this state"},
 			{Name: "project", Type: String, Description: "Exact project display name, case insensitive"},
 			{Name: "title", Type: String, Description: "Text in the title, case insensitive"},
 			{Name: "exclude", Type: String, Repeatable: true, Description: "Omit titles containing this text, case insensitive. Repeat for more exclusions"},
@@ -127,6 +127,7 @@ func listFollowUps(s *ember.Snapshot, a Args, now time.Time) (Result, error) {
 	id, request, project := a.String("id"), a.String("request"), a.String("project")
 	query := strings.ToLower(a.String("title"))
 	for _, f := range s.FollowUps {
+		f = f.Public()
 		f.At = f.At.In(loc)
 		clock, title := f.At.Format("15:04"), strings.ToLower(f.Title)
 		if id != "" && id != f.ID || request != "" && request != f.RequestID || state != "" && state != f.State {
@@ -199,9 +200,10 @@ func followUpOnDay(src, day time.Time) (time.Time, bool) {
 	return t, true
 }
 
+// formatFollowUp is f, in the contract's words (FollowUp.Public), on a line.
 func formatFollowUp(f ember.FollowUp, loc *time.Location) string {
 	line := fmt.Sprintf("%s %s@%d [%s] %s · request %s", f.At.In(loc).Format(time.RFC3339Nano), f.ID, f.Revision, f.State, followUpTitle(f.Project, f.Title), f.RequestID)
-	if f.State == "needs" {
+	if f.State == "attention" {
 		line += " · " + f.Question
 		if len(f.Choices) > 0 {
 			line += " (" + strings.Join(f.Choices, " / ") + ")"

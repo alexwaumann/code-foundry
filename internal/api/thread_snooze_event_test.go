@@ -26,7 +26,10 @@ func TestThreadSnoozeEvent(t *testing.T) {
 	}{
 		{name: "pull request", req: &v1.SnoozeThreadRequest{Id: "s-1", Event: &v1.SnoozeEvent{PullRequest: "acme/web#812", Condition: "merged"}},
 			wantCall: "SnoozeUntilEvent s-1 acme/web#812 merged",
-			want:     &v1.ThreadSnoozeEvent{Kind: "pull_request", Target: "acme/web#812", Condition: "merged", Label: "#812 merged", WaitingFor: "#812 is merged"}},
+			want:     &v1.ThreadSnoozeEvent{Kind: "pull-request", Target: "acme/web#812", Condition: "merged", Label: "#812 merged", WaitingFor: "#812 is merged"}},
+		{name: "a condition that is kept with another spelling", req: &v1.SnoozeThreadRequest{Id: "s-1", Event: &v1.SnoozeEvent{PullRequest: "acme/web#812", Condition: "checks-done"}},
+			wantCall: "SnoozeUntilEvent s-1 acme/web#812 checks_done",
+			want:     &v1.ThreadSnoozeEvent{Kind: "pull-request", Target: "acme/web#812", Condition: "checks-done", Label: "#812 checks", WaitingFor: "checks finish on #812"}},
 		{name: "plugin", req: &v1.SnoozeThreadRequest{Id: "s-1", Event: &v1.SnoozeEvent{Plugin: "hello/tick", Args: map[string]string{"every": "1h"}}},
 			wantCall: "SnoozeUntilEvent s-1 hello/tick fired",
 			want: &v1.ThreadSnoozeEvent{Kind: "plugin", Target: "hello/tick", Condition: "fired", Args: map[string]string{"every": "1h"},

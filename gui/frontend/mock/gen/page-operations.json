@@ -545,7 +545,8 @@
         },
         {
           "name": "commitsSource",
-          "type": "string"
+          "type": "CommitsSource",
+          "optional": true
         },
         {
           "name": "fetchedAt",
@@ -825,23 +826,23 @@
     },
     "CheckConclusion": {
       "values": [
-        "CHECK_CONCLUSION_UNSPECIFIED",
-        "CHECK_CONCLUSION_SUCCESS",
-        "CHECK_CONCLUSION_FAILURE",
-        "CHECK_CONCLUSION_NEUTRAL",
-        "CHECK_CONCLUSION_CANCELLED",
-        "CHECK_CONCLUSION_SKIPPED",
-        "CHECK_CONCLUSION_TIMED_OUT",
-        "CHECK_CONCLUSION_ACTION_REQUIRED",
-        "CHECK_CONCLUSION_STALE",
-        "CHECK_CONCLUSION_STARTUP_FAILURE"
+        "success",
+        "failure",
+        "neutral",
+        "cancelled",
+        "skipped",
+        "timed-out",
+        "action-required",
+        "stale",
+        "startup-failure"
       ]
     },
     "CheckRollup": {
       "fields": [
         {
           "name": "state",
-          "type": "CheckRollupState"
+          "type": "CheckRollupState",
+          "optional": true
         },
         {
           "name": "total",
@@ -867,12 +868,11 @@
     },
     "CheckRollupState": {
       "values": [
-        "CHECK_ROLLUP_STATE_UNSPECIFIED",
-        "CHECK_ROLLUP_STATE_PENDING",
-        "CHECK_ROLLUP_STATE_SUCCESS",
-        "CHECK_ROLLUP_STATE_FAILURE",
-        "CHECK_ROLLUP_STATE_ERROR",
-        "CHECK_ROLLUP_STATE_EXPECTED"
+        "pending",
+        "success",
+        "failure",
+        "error",
+        "expected"
       ]
     },
     "CheckRun": {
@@ -887,11 +887,13 @@
         },
         {
           "name": "status",
-          "type": "CheckStatus"
+          "type": "CheckStatus",
+          "optional": true
         },
         {
           "name": "conclusion",
-          "type": "CheckConclusion"
+          "type": "CheckConclusion",
+          "optional": true
         },
         {
           "name": "url",
@@ -919,13 +921,12 @@
     },
     "CheckStatus": {
       "values": [
-        "CHECK_STATUS_UNSPECIFIED",
-        "CHECK_STATUS_QUEUED",
-        "CHECK_STATUS_IN_PROGRESS",
-        "CHECK_STATUS_COMPLETED",
-        "CHECK_STATUS_WAITING",
-        "CHECK_STATUS_PENDING",
-        "CHECK_STATUS_REQUESTED"
+        "queued",
+        "in-progress",
+        "completed",
+        "waiting",
+        "pending",
+        "requested"
       ]
     },
     "CheckoutChanges": {
@@ -1063,11 +1064,17 @@
         }
       ]
     },
+    "CommitsSource": {
+      "values": [
+        "search",
+        "contributions"
+      ]
+    },
     "Compaction": {
       "fields": [
         {
           "name": "trigger",
-          "type": "string",
+          "type": "CompactionTrigger",
           "optional": true
         },
         {
@@ -1080,6 +1087,12 @@
           "type": "number",
           "optional": true
         }
+      ]
+    },
+    "CompactionTrigger": {
+      "values": [
+        "manual",
+        "auto"
       ]
     },
     "CompanionPlace": {
@@ -1278,11 +1291,11 @@
     },
     "DictationEnd": {
       "values": [
-        "DICTATION_END_REASON_STOPPED",
-        "DICTATION_END_REASON_SILENCE",
-        "DICTATION_END_REASON_DISABLED",
-        "DICTATION_END_REASON_ERROR",
-        "DICTATION_END_REASON_DISCARDED"
+        "stopped",
+        "silence",
+        "disabled",
+        "failed",
+        "discarded"
       ]
     },
     "DictationHardware": {
@@ -1410,14 +1423,14 @@
     },
     "DictationState": {
       "values": [
-        "DICTATION_STATE_DISABLED",
-        "DICTATION_STATE_NO_MODEL",
-        "DICTATION_STATE_DOWNLOADING",
-        "DICTATION_STATE_LOADING",
-        "DICTATION_STATE_READY",
-        "DICTATION_STATE_UNLOADED",
-        "DICTATION_STATE_LISTENING",
-        "DICTATION_STATE_ERROR"
+        "disabled",
+        "no-model",
+        "downloading",
+        "loading",
+        "ready",
+        "unloaded",
+        "listening",
+        "error"
       ]
     },
     "DictationSummary": {
@@ -1511,7 +1524,7 @@
     },
     "DictationTransport": {
       "values": [
-        "built_in",
+        "built-in",
         "bluetooth",
         "usb",
         "virtual",
@@ -1549,9 +1562,8 @@
     },
     "DiffSide": {
       "values": [
-        "DIFF_SIDE_UNSPECIFIED",
-        "DIFF_SIDE_LEFT",
-        "DIFF_SIDE_RIGHT"
+        "base",
+        "head"
       ]
     },
     "DiffSourceKind": {
@@ -1597,6 +1609,20 @@
           "name": "truncated",
           "type": "boolean"
         }
+      ]
+    },
+    "DisconnectReason": {
+      "values": [
+        "idle",
+        "closed",
+        "exited",
+        "crashed",
+        "daemon-stopped",
+        "daemon-restarted",
+        "spawn-failed",
+        "setup-failed",
+        "setup-cancelled",
+        "reseed"
       ]
     },
     "EditorApp": {
@@ -1833,7 +1859,7 @@
         },
         {
           "name": "kind",
-          "type": "string"
+          "type": "EmberFollowUpEventKind"
         },
         {
           "name": "text",
@@ -1845,6 +1871,20 @@
           "type": "string",
           "optional": true
         }
+      ]
+    },
+    "EmberFollowUpEventKind": {
+      "values": [
+        "scheduled",
+        "running",
+        "attention",
+        "missed",
+        "delivered",
+        "cancelled",
+        "moved",
+        "run",
+        "asked",
+        "answered"
       ]
     },
     "EmberFollowUpListResult": {
@@ -1889,10 +1929,10 @@
       "values": [
         "scheduled",
         "running",
-        "needs",
+        "attention",
         "missed",
         "delivered",
-        "canceled"
+        "cancelled"
       ]
     },
     "EmberMemory": {
@@ -1982,7 +2022,7 @@
     "EmberMessageKind": {
       "values": [
         "origin",
-        "followup",
+        "follow-up",
         "decision"
       ]
     },
@@ -2081,22 +2121,13 @@
       "values": [
         "user",
         "origin",
-        "followup",
+        "follow-up",
         "decision",
         "reply",
         "answer",
         "task",
         "report",
         "version"
-      ]
-    },
-    "EmberReportStatus": {
-      "values": [
-        "THREAD_REPORT_STATUS_DONE",
-        "THREAD_REPORT_STATUS_BLOCKED",
-        "THREAD_REPORT_STATUS_FAILED",
-        "THREAD_REPORT_STATUS_PROGRESS",
-        "THREAD_REPORT_STATUS_FINISHED"
       ]
     },
     "EmberRequest": {
@@ -2211,14 +2242,6 @@
         }
       ]
     },
-    "EmberSetupPhase": {
-      "values": [
-        "THREAD_SETUP_PHASE_RUNNING",
-        "THREAD_SETUP_PHASE_DONE",
-        "THREAD_SETUP_PHASE_FAILED",
-        "THREAD_SETUP_PHASE_CANCELLED"
-      ]
-    },
     "EmberState": {
       "fields": [
         {
@@ -2308,11 +2331,11 @@
     },
     "EmberTaskState": {
       "values": [
-        "EMBER_TASK_STATE_TODO",
-        "EMBER_TASK_STATE_DOING",
-        "EMBER_TASK_STATE_BLOCKED",
-        "EMBER_TASK_STATE_DONE",
-        "EMBER_TASK_STATE_CANCELLED"
+        "todo",
+        "doing",
+        "blocked",
+        "done",
+        "cancelled"
       ]
     },
     "EmberTaskSummary": {
@@ -2414,7 +2437,7 @@
         },
         {
           "name": "reportStatus",
-          "type": "EmberReportStatus",
+          "type": "ThreadReportStatus",
           "optional": true
         },
         {
@@ -2618,7 +2641,7 @@
         },
         {
           "name": "reportStatus",
-          "type": "EmberReportStatus",
+          "type": "ThreadReportStatus",
           "optional": true
         },
         {
@@ -2682,7 +2705,7 @@
       "fields": [
         {
           "name": "phase",
-          "type": "EmberSetupPhase"
+          "type": "ThreadSetupPhase"
         },
         {
           "name": "error",
@@ -3191,7 +3214,8 @@
         },
         {
           "name": "visibility",
-          "type": "RepositoryVisibility"
+          "type": "RepoVisibility",
+          "optional": true
         },
         {
           "name": "isArchived",
@@ -3287,7 +3311,7 @@
       "values": [
         "queued",
         "running",
-        "succeeded",
+        "done",
         "failed"
       ]
     },
@@ -3503,7 +3527,7 @@
         },
         {
           "name": "scope",
-          "type": "string",
+          "type": "SkillScope",
           "optional": true
         },
         {
@@ -3530,10 +3554,9 @@
     },
     "InstalledSkillState": {
       "values": [
-        "INSTALLED_SKILL_STATE_UNSPECIFIED",
-        "INSTALLED_SKILL_STATE_INSTALLED",
-        "INSTALLED_SKILL_STATE_LOCAL",
-        "INSTALLED_SKILL_STATE_MISSING"
+        "installed",
+        "local",
+        "missing"
       ]
     },
     "InstalledSkills": {
@@ -3587,7 +3610,7 @@
     },
     "LinkedPullRequestRole": {
       "values": [
-        "LINKED_PULL_REQUEST_ROLE_REVIEW"
+        "review"
       ]
     },
     "ListReviewerCandidatesResponse": {
@@ -3635,7 +3658,7 @@
         },
         {
           "name": "transport",
-          "type": "string",
+          "type": "MCPTransport",
           "optional": true
         },
         {
@@ -3646,11 +3669,11 @@
     },
     "MCPServerStatus": {
       "values": [
-        "MCP_SERVER_STATUS_CONNECTED",
-        "MCP_SERVER_STATUS_FAILED",
-        "MCP_SERVER_STATUS_NEEDS_AUTH",
-        "MCP_SERVER_STATUS_PENDING",
-        "MCP_SERVER_STATUS_DISABLED"
+        "connected",
+        "failed",
+        "needs-auth",
+        "pending",
+        "disabled"
       ]
     },
     "MCPTool": {
@@ -3679,6 +3702,15 @@
           "type": "boolean",
           "optional": true
         }
+      ]
+    },
+    "MCPTransport": {
+      "values": [
+        "stdio",
+        "http",
+        "sse",
+        "sdk",
+        "claudeai-proxy"
       ]
     },
     "Marketplace": {
@@ -3820,9 +3852,16 @@
     },
     "MemoryLeftOut": {
       "values": [
-        "too_long",
+        "too-long",
         "entries",
         "bytes"
+      ]
+    },
+    "MergeMethod": {
+      "values": [
+        "merge",
+        "squash",
+        "rebase"
       ]
     },
     "MergeOutcome": {
@@ -3839,37 +3878,35 @@
     },
     "MergeStateStatus": {
       "values": [
-        "MERGE_STATE_STATUS_UNSPECIFIED",
-        "MERGE_STATE_STATUS_BEHIND",
-        "MERGE_STATE_STATUS_BLOCKED",
-        "MERGE_STATE_STATUS_CLEAN",
-        "MERGE_STATE_STATUS_DIRTY",
-        "MERGE_STATE_STATUS_HAS_HOOKS",
-        "MERGE_STATE_STATUS_UNKNOWN",
-        "MERGE_STATE_STATUS_UNSTABLE",
-        "MERGE_STATE_STATUS_DRAFT"
+        "behind",
+        "blocked",
+        "clean",
+        "dirty",
+        "has-hooks",
+        "unknown",
+        "unstable",
+        "draft"
       ]
     },
     "Mergeable": {
       "values": [
-        "MERGEABLE_UNSPECIFIED",
-        "MERGEABLE_MERGEABLE",
-        "MERGEABLE_CONFLICTING",
-        "MERGEABLE_UNKNOWN"
+        "mergeable",
+        "conflicting",
+        "unknown"
       ]
     },
     "MessageDelivery": {
       "values": [
-        "MESSAGE_DELIVERY_QUEUED",
-        "MESSAGE_DELIVERY_READ",
-        "MESSAGE_DELIVERY_UNSENT",
-        "MESSAGE_DELIVERY_CANCELLED"
+        "queued",
+        "read",
+        "unsent",
+        "cancelled"
       ]
     },
     "MessageOrigin": {
       "values": [
-        "MESSAGE_ORIGIN_USER",
-        "MESSAGE_ORIGIN_WAKE"
+        "user",
+        "wake"
       ]
     },
     "MonthActivity": {
@@ -4052,21 +4089,19 @@
     },
     "NotificationLevel": {
       "values": [
-        "NOTIFICATION_LEVEL_UNSPECIFIED",
-        "NOTIFICATION_LEVEL_INFO",
-        "NOTIFICATION_LEVEL_WARNING",
-        "NOTIFICATION_LEVEL_ERROR"
+        "info",
+        "warning",
+        "error"
       ]
     },
     "NotificationStatus": {
       "values": [
-        "NOTIFICATION_STATUS_UNSPECIFIED",
-        "NOTIFICATION_STATUS_SHOWN",
-        "NOTIFICATION_STATUS_SNOOZED",
-        "NOTIFICATION_STATUS_SCHEDULED",
-        "NOTIFICATION_STATUS_DISMISSED",
-        "NOTIFICATION_STATUS_WITHDRAWN",
-        "NOTIFICATION_STATUS_RESOLVED"
+        "shown",
+        "snoozed",
+        "scheduled",
+        "dismissed",
+        "withdrawn",
+        "resolved"
       ]
     },
     "Notifications": {
@@ -4259,9 +4294,9 @@
     },
     "PermissionMode": {
       "values": [
-        "PERMISSION_MODE_SUPERVISED",
-        "PERMISSION_MODE_ACCEPT_EDITS",
-        "PERMISSION_MODE_AUTO"
+        "supervised",
+        "accept-edits",
+        "auto"
       ]
     },
     "PlacedInProject": {
@@ -4297,10 +4332,10 @@
     },
     "PlacementOutcome": {
       "values": [
-        "PLACEMENT_OUTCOME_NEW",
-        "PLACEMENT_OUTCOME_SHARE",
-        "PLACEMENT_OUTCOME_FOLDER",
-        "PLACEMENT_OUTCOME_REFUSED"
+        "new",
+        "share",
+        "folder",
+        "refused"
       ]
     },
     "PlacementReport": {
@@ -4531,7 +4566,8 @@
         },
         {
           "name": "state",
-          "type": "PluginDevBuildState"
+          "type": "PluginDevBuildState",
+          "optional": true
         },
         {
           "name": "exitCode",
@@ -4547,10 +4583,9 @@
     },
     "PluginDevBuildState": {
       "values": [
-        "PLUGIN_DEV_BUILD_STATE_UNSPECIFIED",
-        "PLUGIN_DEV_BUILD_STATE_RUNNING",
-        "PLUGIN_DEV_BUILD_STATE_OK",
-        "PLUGIN_DEV_BUILD_STATE_FAILED"
+        "running",
+        "done",
+        "failed"
       ]
     },
     "PluginEnvironment": {
@@ -4661,21 +4696,20 @@
     },
     "PluginInstallPhase": {
       "values": [
-        "PLUGIN_INSTALL_PHASE_UNSPECIFIED",
-        "PLUGIN_INSTALL_PHASE_RESOLVING",
-        "PLUGIN_INSTALL_PHASE_DOWNLOADING",
-        "PLUGIN_INSTALL_PHASE_VERIFYING",
-        "PLUGIN_INSTALL_PHASE_EXTRACTING",
-        "PLUGIN_INSTALL_PHASE_INSTALLING",
-        "PLUGIN_INSTALL_PHASE_DONE",
-        "PLUGIN_INSTALL_PHASE_FAILED"
+        "resolving",
+        "downloading",
+        "verifying",
+        "extracting",
+        "installing",
+        "done",
+        "failed"
       ]
     },
     "PluginInstallSource": {
       "fields": [
         {
           "name": "kind",
-          "type": "string"
+          "type": "PluginSourceKind"
         },
         {
           "name": "source",
@@ -4714,6 +4748,14 @@
         }
       ]
     },
+    "PluginLogLevel": {
+      "values": [
+        "debug",
+        "info",
+        "warn",
+        "error"
+      ]
+    },
     "PluginLogLine": {
       "fields": [
         {
@@ -4727,17 +4769,25 @@
         },
         {
           "name": "source",
-          "type": "string"
+          "type": "PluginLogSource"
         },
         {
           "name": "level",
-          "type": "string",
+          "type": "PluginLogLevel",
           "optional": true
         },
         {
           "name": "text",
           "type": "string"
         }
+      ]
+    },
+    "PluginLogSource": {
+      "values": [
+        "log",
+        "stderr",
+        "build",
+        "host"
       ]
     },
     "PluginOffer": {
@@ -4811,6 +4861,12 @@
         }
       ]
     },
+    "PluginPlacement": {
+      "values": [
+        "panel",
+        "settings"
+      ]
+    },
     "PluginRegistry": {
       "fields": [
         {
@@ -4844,24 +4900,41 @@
     },
     "PluginRelation": {
       "values": [
-        "PLUGIN_INDEX_RELATION_UNSPECIFIED",
-        "PLUGIN_INDEX_RELATION_NOT_INSTALLED",
-        "PLUGIN_INDEX_RELATION_INSTALLED",
-        "PLUGIN_INDEX_RELATION_UPDATE",
-        "PLUGIN_INDEX_RELATION_DEV",
-        "PLUGIN_INDEX_RELATION_OTHER_SOURCE"
+        "not-installed",
+        "installed",
+        "update",
+        "dev",
+        "other-source"
+      ]
+    },
+    "PluginScope": {
+      "values": [
+        "global",
+        "thread",
+        "project",
+        "worktree",
+        "pr",
+        "item",
+        "file"
+      ]
+    },
+    "PluginSourceKind": {
+      "values": [
+        "registry",
+        "github",
+        "path",
+        "bundled"
       ]
     },
     "PluginState": {
       "values": [
-        "PLUGIN_STATE_UNSPECIFIED",
-        "PLUGIN_STATE_DISABLED",
-        "PLUGIN_STATE_STARTING",
-        "PLUGIN_STATE_RUNNING",
-        "PLUGIN_STATE_CRASHED",
-        "PLUGIN_STATE_STOPPING",
-        "PLUGIN_STATE_STOPPED",
-        "PLUGIN_STATE_FAILED"
+        "disabled",
+        "starting",
+        "running",
+        "crashed",
+        "stopping",
+        "stopped",
+        "failed"
       ]
     },
     "PluginSurface": {
@@ -4881,11 +4954,11 @@
         },
         {
           "name": "scope",
-          "type": "string"
+          "type": "PluginScope"
         },
         {
           "name": "placements",
-          "type": "string[]"
+          "type": "PluginPlacement[]"
         },
         {
           "name": "when",
@@ -4924,7 +4997,7 @@
         },
         {
           "name": "scope",
-          "type": "string"
+          "type": "PluginWakeScope"
         },
         {
           "name": "args",
@@ -4944,7 +5017,7 @@
         },
         {
           "name": "type",
-          "type": "string"
+          "type": "PluginWakeArgType"
         },
         {
           "name": "description",
@@ -4967,9 +5040,33 @@
         },
         {
           "name": "context",
-          "type": "string",
+          "type": "PluginWakeContext",
           "optional": true
         }
+      ]
+    },
+    "PluginWakeArgType": {
+      "values": [
+        "string",
+        "int",
+        "bool",
+        "enum",
+        "duration"
+      ]
+    },
+    "PluginWakeContext": {
+      "values": [
+        "thread",
+        "pr",
+        "project"
+      ]
+    },
+    "PluginWakeScope": {
+      "values": [
+        "global",
+        "thread",
+        "pr",
+        "project"
       ]
     },
     "Plugins": {
@@ -5245,15 +5342,18 @@
         },
         {
           "name": "reviewDecision",
-          "type": "ReviewDecision"
+          "type": "ReviewDecision",
+          "optional": true
         },
         {
           "name": "mergeable",
-          "type": "Mergeable"
+          "type": "Mergeable",
+          "optional": true
         },
         {
           "name": "mergeStateStatus",
-          "type": "MergeStateStatus"
+          "type": "MergeStateStatus",
+          "optional": true
         },
         {
           "name": "isCrossRepository",
@@ -5368,11 +5468,13 @@
         },
         {
           "name": "mergeable",
-          "type": "Mergeable"
+          "type": "Mergeable",
+          "optional": true
         },
         {
           "name": "mergeStateStatus",
-          "type": "MergeStateStatus"
+          "type": "MergeStateStatus",
+          "optional": true
         },
         {
           "name": "additions",
@@ -5409,11 +5511,12 @@
         },
         {
           "name": "status",
-          "type": "string"
+          "type": "CheckStatus",
+          "optional": true
         },
         {
           "name": "conclusion",
-          "type": "string",
+          "type": "CheckConclusion",
           "optional": true
         },
         {
@@ -5524,7 +5627,8 @@
         },
         {
           "name": "reviewState",
-          "type": "PullRequestReviewState"
+          "type": "PullRequestReviewState",
+          "optional": true
         },
         {
           "name": "reviewId",
@@ -5534,10 +5638,9 @@
     },
     "PullRequestCommentKind": {
       "values": [
-        "PULL_REQUEST_COMMENT_KIND_UNSPECIFIED",
-        "PULL_REQUEST_COMMENT_KIND_ISSUE_COMMENT",
-        "PULL_REQUEST_COMMENT_KIND_REVIEW",
-        "PULL_REQUEST_COMMENT_KIND_REVIEW_COMMENT"
+        "issue-comment",
+        "review",
+        "review-comment"
       ]
     },
     "PullRequestCommit": {
@@ -5635,7 +5738,8 @@
         },
         {
           "name": "viewerPermission",
-          "type": "string"
+          "type": "RepoPermission",
+          "optional": true
         },
         {
           "name": "labelsTruncated",
@@ -5647,7 +5751,7 @@
         },
         {
           "name": "mergeMethodsAllowed",
-          "type": "PullRequestMergeMethod[]"
+          "type": "MergeMethod[]"
         },
         {
           "name": "autoMergeEnabled",
@@ -5663,7 +5767,8 @@
         },
         {
           "name": "autoMergeMethod",
-          "type": "PullRequestMergeMethod"
+          "type": "MergeMethod",
+          "optional": true
         },
         {
           "name": "fetchFailed",
@@ -5727,14 +5832,6 @@
         }
       ]
     },
-    "PullRequestMergeMethod": {
-      "values": [
-        "PULL_REQUEST_MERGE_METHOD_UNSPECIFIED",
-        "PULL_REQUEST_MERGE_METHOD_MERGE",
-        "PULL_REQUEST_MERGE_METHOD_SQUASH",
-        "PULL_REQUEST_MERGE_METHOD_REBASE"
-      ]
-    },
     "PullRequestOwner": {
       "fields": [
         {
@@ -5751,7 +5848,8 @@
         },
         {
           "name": "state",
-          "type": "PullRequestReviewState"
+          "type": "PullRequestReviewState",
+          "optional": true
         },
         {
           "name": "submittedAt",
@@ -5766,12 +5864,11 @@
     },
     "PullRequestReviewState": {
       "values": [
-        "PULL_REQUEST_REVIEW_STATE_UNSPECIFIED",
-        "PULL_REQUEST_REVIEW_STATE_PENDING",
-        "PULL_REQUEST_REVIEW_STATE_COMMENTED",
-        "PULL_REQUEST_REVIEW_STATE_APPROVED",
-        "PULL_REQUEST_REVIEW_STATE_CHANGES_REQUESTED",
-        "PULL_REQUEST_REVIEW_STATE_DISMISSED"
+        "pending",
+        "commented",
+        "approved",
+        "changes-requested",
+        "dismissed"
       ]
     },
     "PullRequestReviewThread": {
@@ -5790,7 +5887,8 @@
         },
         {
           "name": "side",
-          "type": "DiffSide"
+          "type": "DiffSide",
+          "optional": true
         },
         {
           "name": "isResolved",
@@ -5822,7 +5920,8 @@
         },
         {
           "name": "state",
-          "type": "PullRequestReviewState"
+          "type": "PullRequestReviewState",
+          "optional": true
         },
         {
           "name": "submittedAt",
@@ -5849,10 +5948,9 @@
     },
     "PullRequestState": {
       "values": [
-        "PULL_REQUEST_STATE_UNSPECIFIED",
-        "PULL_REQUEST_STATE_OPEN",
-        "PULL_REQUEST_STATE_CLOSED",
-        "PULL_REQUEST_STATE_MERGED"
+        "open",
+        "closed",
+        "merged"
       ]
     },
     "QuestionAnswer": {
@@ -5944,8 +6042,17 @@
     },
     "ReplyMark": {
       "values": [
-        "REPLY_MARK_WANTED",
-        "REPLY_MARK_NONE"
+        "wanted",
+        "none"
+      ]
+    },
+    "RepoPermission": {
+      "values": [
+        "admin",
+        "maintain",
+        "write",
+        "triage",
+        "read"
       ]
     },
     "RepoVisibility": {
@@ -5955,12 +6062,12 @@
         "private"
       ]
     },
-    "RepositoryVisibility": {
+    "RequestDecision": {
       "values": [
-        "REPOSITORY_VISIBILITY_UNSPECIFIED",
-        "REPOSITORY_VISIBILITY_PUBLIC",
-        "REPOSITORY_VISIBILITY_PRIVATE",
-        "REPOSITORY_VISIBILITY_INTERNAL"
+        "allow",
+        "allow-session",
+        "deny",
+        "auto-denied"
       ]
     },
     "ResolvedSource": {
@@ -5991,10 +6098,9 @@
     },
     "ReviewDecision": {
       "values": [
-        "REVIEW_DECISION_UNSPECIFIED",
-        "REVIEW_DECISION_APPROVED",
-        "REVIEW_DECISION_CHANGES_REQUESTED",
-        "REVIEW_DECISION_REVIEW_REQUIRED"
+        "approved",
+        "changes-requested",
+        "review-required"
       ]
     },
     "ReviewOutcome": {
@@ -6035,9 +6141,8 @@
     },
     "ReviewerKind": {
       "values": [
-        "REVIEWER_KIND_UNSPECIFIED",
-        "REVIEWER_KIND_USER",
-        "REVIEWER_KIND_TEAM"
+        "user",
+        "team"
       ]
     },
     "SDKRemoval": {
@@ -6280,23 +6385,23 @@
     },
     "SearchMode": {
       "values": [
-        "SEARCH_MODE_AGENT",
-        "SEARCH_MODE_FIND"
+        "agent",
+        "find"
       ]
     },
     "SearchSpeaker": {
       "values": [
-        "SEARCH_SPEAKER_USER",
-        "SEARCH_SPEAKER_ASSISTANT",
-        "SEARCH_SPEAKER_QUESTION"
+        "user",
+        "assistant",
+        "question"
       ]
     },
     "SearchStatus": {
       "values": [
-        "SEARCH_STATUS_RUNNING",
-        "SEARCH_STATUS_DONE",
-        "SEARCH_STATUS_FAILED",
-        "SEARCH_STATUS_STOPPED"
+        "running",
+        "done",
+        "failed",
+        "cancelled"
       ]
     },
     "SearchStep": {
@@ -6355,9 +6460,9 @@
     },
     "SearchStepKind": {
       "values": [
-        "AGENT_SEARCH_STEP_KIND_SEARCH",
-        "AGENT_SEARCH_STEP_KIND_READ",
-        "AGENT_SEARCH_STEP_KIND_OTHER"
+        "search",
+        "read",
+        "other"
       ]
     },
     "SentPrompt": {
@@ -6606,13 +6711,12 @@
     },
     "SettingType": {
       "values": [
-        "SETTING_TYPE_UNSPECIFIED",
-        "SETTING_TYPE_STRING",
-        "SETTING_TYPE_INT",
-        "SETTING_TYPE_BOOL",
-        "SETTING_TYPE_ENUM",
-        "SETTING_TYPE_PATH",
-        "SETTING_TYPE_KEYBINDING"
+        "string",
+        "int",
+        "bool",
+        "enum",
+        "path",
+        "keybinding"
       ]
     },
     "SettingValue": {
@@ -6749,17 +6853,15 @@
     },
     "SkillEntryState": {
       "values": [
-        "SKILL_ENTRY_STATE_UNSPECIFIED",
-        "SKILL_ENTRY_STATE_NOT_INSTALLED",
-        "SKILL_ENTRY_STATE_ENABLED",
-        "SKILL_ENTRY_STATE_DISABLED"
+        "not-installed",
+        "enabled",
+        "disabled"
       ]
     },
     "SkillKind": {
       "values": [
-        "SKILL_KIND_UNSPECIFIED",
-        "SKILL_KIND_PLUGIN",
-        "SKILL_KIND_SKILL"
+        "plugin",
+        "skill"
       ]
     },
     "SkillOffer": {
@@ -6780,6 +6882,14 @@
         }
       ]
     },
+    "SkillScope": {
+      "values": [
+        "user",
+        "project",
+        "local",
+        "managed"
+      ]
+    },
     "SkillSearchResult": {
       "fields": [
         {
@@ -6794,9 +6904,9 @@
     },
     "SkillTier": {
       "values": [
-        "SKILL_TIER_UNSPECIFIED",
-        "SKILL_TIER_ENTERPRISE",
-        "SKILL_TIER_COMMUNITY"
+        "public",
+        "enterprise",
+        "community"
       ]
     },
     "SlashCommand": {
@@ -6851,6 +6961,12 @@
         }
       ]
     },
+    "SnoozeEventKind": {
+      "values": [
+        "pull-request",
+        "plugin"
+      ]
+    },
     "SnoozePluginEvent": {
       "fields": [
         {
@@ -6888,7 +7004,7 @@
         },
         {
           "name": "conditions",
-          "type": "string[]"
+          "type": "ThreadSubscriptionCondition[]"
         }
       ]
     },
@@ -7565,9 +7681,9 @@
     },
     "ThreadAgentStatus": {
       "values": [
-        "THREAD_AGENT_STATUS_RUNNING",
-        "THREAD_AGENT_STATUS_DONE",
-        "THREAD_AGENT_STATUS_FAILED"
+        "running",
+        "done",
+        "failed"
       ]
     },
     "ThreadBackground": {
@@ -7912,9 +8028,9 @@
     },
     "ThreadRelation": {
       "values": [
-        "THREAD_RELATION_LEAD",
-        "THREAD_RELATION_WORKER",
-        "THREAD_RELATION_OTHER"
+        "lead",
+        "worker",
+        "other"
       ]
     },
     "ThreadReport": {
@@ -7947,11 +8063,11 @@
     },
     "ThreadReportStatus": {
       "values": [
-        "THREAD_REPORT_STATUS_DONE",
-        "THREAD_REPORT_STATUS_BLOCKED",
-        "THREAD_REPORT_STATUS_FAILED",
-        "THREAD_REPORT_STATUS_PROGRESS",
-        "THREAD_REPORT_STATUS_FINISHED"
+        "done",
+        "blocked",
+        "failed",
+        "progress",
+        "finished"
       ]
     },
     "ThreadRequestKind": {
@@ -7963,10 +8079,10 @@
     },
     "ThreadRequestState": {
       "values": [
-        "THREAD_REQUEST_STATE_PENDING",
-        "THREAD_REQUEST_STATE_ALLOWED",
-        "THREAD_REQUEST_STATE_DENIED",
-        "THREAD_REQUEST_STATE_CANCELLED"
+        "pending",
+        "allowed",
+        "denied",
+        "cancelled"
       ]
     },
     "ThreadRetry": {
@@ -8065,10 +8181,10 @@
     },
     "ThreadSetupPhase": {
       "values": [
-        "THREAD_SETUP_PHASE_RUNNING",
-        "THREAD_SETUP_PHASE_DONE",
-        "THREAD_SETUP_PHASE_FAILED",
-        "THREAD_SETUP_PHASE_CANCELLED"
+        "running",
+        "done",
+        "failed",
+        "cancelled"
       ]
     },
     "ThreadSetupStep": {
@@ -8135,26 +8251,26 @@
     },
     "ThreadSetupStepKind": {
       "values": [
-        "THREAD_SETUP_STEP_KIND_NAME",
-        "THREAD_SETUP_STEP_KIND_FETCH",
-        "THREAD_SETUP_STEP_KIND_WORKTREE",
-        "THREAD_SETUP_STEP_KIND_START"
+        "name",
+        "fetch",
+        "worktree",
+        "start"
       ]
     },
     "ThreadSetupStepStatus": {
       "values": [
-        "THREAD_SETUP_STEP_STATUS_PENDING",
-        "THREAD_SETUP_STEP_STATUS_RUNNING",
-        "THREAD_SETUP_STEP_STATUS_DONE",
-        "THREAD_SETUP_STEP_STATUS_WARNING",
-        "THREAD_SETUP_STEP_STATUS_FAILED"
+        "pending",
+        "running",
+        "done",
+        "warning",
+        "failed"
       ]
     },
     "ThreadSnoozeEvent": {
       "fields": [
         {
           "name": "kind",
-          "type": "string"
+          "type": "SnoozeEventKind"
         },
         {
           "name": "target",
@@ -8162,7 +8278,7 @@
         },
         {
           "name": "condition",
-          "type": "string",
+          "type": "ThreadSubscriptionCondition",
           "optional": true
         },
         {
@@ -8199,18 +8315,18 @@
     },
     "ThreadState": {
       "values": [
-        "THREAD_STATE_STARTING",
-        "THREAD_STATE_CONNECTED",
-        "THREAD_STATE_CLOSING",
-        "THREAD_STATE_DISCONNECTED"
+        "starting",
+        "connected",
+        "closing",
+        "disconnected"
       ]
     },
     "ThreadStatus": {
       "values": [
-        "THREAD_STATUS_BUSY",
-        "THREAD_STATUS_IDLE",
-        "THREAD_STATUS_NEEDS_ATTENTION",
-        "THREAD_STATUS_ERROR"
+        "busy",
+        "idle",
+        "attention",
+        "error"
       ]
     },
     "ThreadSubscription": {
@@ -8283,23 +8399,23 @@
     },
     "ThreadSubscriptionCondition": {
       "values": [
-        "THREAD_SUBSCRIPTION_CONDITION_SETTLED",
-        "THREAD_SUBSCRIPTION_CONDITION_IDLE",
-        "THREAD_SUBSCRIPTION_CONDITION_ATTENTION",
-        "THREAD_SUBSCRIPTION_CONDITION_ERROR",
-        "THREAD_SUBSCRIPTION_CONDITION_DISCONNECTED",
-        "THREAD_SUBSCRIPTION_CONDITION_FINISHED",
-        "THREAD_SUBSCRIPTION_CONDITION_CHECKS_DONE",
-        "THREAD_SUBSCRIPTION_CONDITION_CHECKS_FAILED",
-        "THREAD_SUBSCRIPTION_CONDITION_CHECKS_PASSED",
-        "THREAD_SUBSCRIPTION_CONDITION_REVIEW",
-        "THREAD_SUBSCRIPTION_CONDITION_COMMENT",
-        "THREAD_SUBSCRIPTION_CONDITION_REVIEW_REQUESTED",
-        "THREAD_SUBSCRIPTION_CONDITION_HEAD_PUSHED",
-        "THREAD_SUBSCRIPTION_CONDITION_MERGED",
-        "THREAD_SUBSCRIPTION_CONDITION_CLOSED",
-        "THREAD_SUBSCRIPTION_CONDITION_CHANGED",
-        "THREAD_SUBSCRIPTION_CONDITION_FIRED"
+        "settled",
+        "idle",
+        "attention",
+        "error",
+        "disconnected",
+        "finished",
+        "checks-done",
+        "checks-failed",
+        "checks-passed",
+        "review",
+        "comment",
+        "review-requested",
+        "head-pushed",
+        "merged",
+        "closed",
+        "changed",
+        "fired"
       ]
     },
     "ThreadSubscriptionList": {
@@ -8312,11 +8428,11 @@
     },
     "ThreadSubscriptionTarget": {
       "values": [
-        "THREAD_SUBSCRIPTION_TARGET_THREAD",
-        "THREAD_SUBSCRIPTION_TARGET_ACTION_RUN",
-        "THREAD_SUBSCRIPTION_TARGET_PULL_REQUEST",
-        "THREAD_SUBSCRIPTION_TARGET_PLUGIN",
-        "THREAD_SUBSCRIPTION_TARGET_TIMER"
+        "thread",
+        "action-run",
+        "pull-request",
+        "plugin",
+        "timer"
       ]
     },
     "ThreadSummary": {
@@ -8624,7 +8740,7 @@
         },
         {
           "name": "disconnectReason",
-          "type": "string",
+          "type": "DisconnectReason",
           "optional": true
         },
         {
@@ -8681,9 +8797,9 @@
     },
     "ToolCallStatus": {
       "values": [
-        "TOOL_CALL_STATUS_RUNNING",
-        "TOOL_CALL_STATUS_DONE",
-        "TOOL_CALL_STATUS_ERROR"
+        "running",
+        "done",
+        "failed"
       ]
     },
     "TranscriptHTML": {
@@ -9025,7 +9141,7 @@
         },
         {
           "name": "decision",
-          "type": "string",
+          "type": "RequestDecision",
           "optional": true
         },
         {
@@ -9176,16 +9292,21 @@
         }
       ]
     },
+    "UpdateChannel": {
+      "values": [
+        "stable",
+        "tip"
+      ]
+    },
     "UpdateState": {
       "values": [
-        "UPDATE_STATE_UNSPECIFIED",
-        "UPDATE_STATE_IDLE",
-        "UPDATE_STATE_AVAILABLE",
-        "UPDATE_STATE_DOWNLOADING",
-        "UPDATE_STATE_DOWNLOADED",
-        "UPDATE_STATE_INSTALLED",
-        "UPDATE_STATE_RESTART_REQUIRED",
-        "UPDATE_STATE_FAILED"
+        "idle",
+        "available",
+        "downloading",
+        "downloaded",
+        "installed",
+        "restart-required",
+        "failed"
       ]
     },
     "UpdateStatus": {
@@ -9208,7 +9329,7 @@
         },
         {
           "name": "channel",
-          "type": "string"
+          "type": "UpdateChannel"
         },
         {
           "name": "enabled",

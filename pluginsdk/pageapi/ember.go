@@ -97,7 +97,7 @@ type EmberTaskArgs struct {
 type EmberTaskState string
 
 func (EmberTaskState) Values() []string {
-	return prefixed("EMBER_TASK_STATE_", "TODO", "DOING", "BLOCKED", "DONE", "CANCELLED")
+	return []string{"todo", "doing", "blocked", "done", "cancelled"}
 }
 
 // EmberUnclosed is why an open task waits for Ember alone.
@@ -131,59 +131,45 @@ type EmberTaskSummary struct {
 	Thread    *EmberWorker   `json:"thread,omitempty" doc:"That thread as it is now. Left out without a threadId."`
 }
 
-// EmberReportStatus is what a thread says of its work.
-type EmberReportStatus string
-
-func (EmberReportStatus) Values() []string {
-	return prefixed("THREAD_REPORT_STATUS_", "DONE", "BLOCKED", "FAILED", "PROGRESS", "FINISHED")
-}
-
 // EmberWorker is the thread that works on a task.
 type EmberWorker struct {
-	ID                 string            `json:"id"`
-	Name               string            `json:"name,omitempty"`
-	State              ThreadState       `json:"state,omitempty"`
-	Status             ThreadStatus      `json:"status,omitempty"`
-	StatusReason       string            `json:"statusReason,omitempty"`
-	ReportStatus       EmberReportStatus `json:"reportStatus,omitempty" doc:"Of its last report. FINISHED: its turn ended without one, and reportSummary is how its last message begins. Left out if there is none since the task was last changed."`
-	ReportSummary      string            `json:"reportSummary,omitempty"`
-	ReportAt           time.Time         `json:"reportAt,omitzero"`
-	CreatedAt          time.Time         `json:"createdAt,omitzero"`
-	LastActivityAt     time.Time         `json:"lastActivityAt,omitzero"`
-	Archived           bool              `json:"archived"`
-	Saved              bool              `json:"saved" doc:"Saved for later."`
-	Removed            bool              `json:"removed" doc:"The thread is gone. The task still has its id."`
-	Setup              *EmberWorkerSetup `json:"setup,omitempty" doc:"How making its worktree and starting it went."`
-	DescendantsWorking int               `json:"descendantsWorking" doc:"How many of the threads below it work: those it made, those they made, and so on. 0 for a task that is closed, as the other two."`
-	DescendantsWaiting int               `json:"descendantsWaiting" doc:"How many of them wait for the user."`
-	DescendantsTotal   int               `json:"descendantsTotal"`
-	Descendants        []EmberTeamMember `json:"descendants,omitempty" doc:"The first 10 of them, each before those it made."`
-}
-
-// EmberSetupPhase is how far a thread's setup is.
-type EmberSetupPhase string
-
-func (EmberSetupPhase) Values() []string {
-	return prefixed("THREAD_SETUP_PHASE_", "RUNNING", "DONE", "FAILED", "CANCELLED")
+	ID                 string             `json:"id"`
+	Name               string             `json:"name,omitempty"`
+	State              ThreadState        `json:"state,omitempty"`
+	Status             ThreadStatus       `json:"status,omitempty"`
+	StatusReason       string             `json:"statusReason,omitempty"`
+	ReportStatus       ThreadReportStatus `json:"reportStatus,omitempty" doc:"Of its last report. finished: its turn ended without one, and reportSummary is how its last message begins. Left out if there is none since the task was last changed."`
+	ReportSummary      string             `json:"reportSummary,omitempty"`
+	ReportAt           time.Time          `json:"reportAt,omitzero"`
+	CreatedAt          time.Time          `json:"createdAt,omitzero"`
+	LastActivityAt     time.Time          `json:"lastActivityAt,omitzero"`
+	Archived           bool               `json:"archived"`
+	Saved              bool               `json:"saved" doc:"Saved for later."`
+	Removed            bool               `json:"removed" doc:"The thread is gone. The task still has its id."`
+	Setup              *EmberWorkerSetup  `json:"setup,omitempty" doc:"How making its worktree and starting it went."`
+	DescendantsWorking int                `json:"descendantsWorking" doc:"How many of the threads below it work: those it made, those they made, and so on. 0 for a task that is closed, as the other two."`
+	DescendantsWaiting int                `json:"descendantsWaiting" doc:"How many of them wait for the user."`
+	DescendantsTotal   int                `json:"descendantsTotal"`
+	Descendants        []EmberTeamMember  `json:"descendants,omitempty" doc:"The first 10 of them, each before those it made."`
 }
 
 // EmberWorkerSetup is a thread's setup in short.
 type EmberWorkerSetup struct {
-	Phase EmberSetupPhase `json:"phase"`
-	Error string          `json:"error,omitempty"`
+	Phase ThreadSetupPhase `json:"phase"`
+	Error string           `json:"error,omitempty"`
 }
 
 // EmberTeamMember is a thread below one that works on a task.
 type EmberTeamMember struct {
-	ID             string            `json:"id"`
-	Name           string            `json:"name,omitempty"`
-	State          ThreadState       `json:"state,omitempty"`
-	Status         ThreadStatus      `json:"status,omitempty"`
-	StatusReason   string            `json:"statusReason,omitempty"`
-	ReportStatus   EmberReportStatus `json:"reportStatus,omitempty"`
-	ReportSummary  string            `json:"reportSummary,omitempty"`
-	LastActivityAt time.Time         `json:"lastActivityAt,omitzero"`
-	Depth          int               `json:"depth" doc:"1 for a thread that the task's own thread made."`
+	ID             string             `json:"id"`
+	Name           string             `json:"name,omitempty"`
+	State          ThreadState        `json:"state,omitempty"`
+	Status         ThreadStatus       `json:"status,omitempty"`
+	StatusReason   string             `json:"statusReason,omitempty"`
+	ReportStatus   ThreadReportStatus `json:"reportStatus,omitempty"`
+	ReportSummary  string             `json:"reportSummary,omitempty"`
+	LastActivityAt time.Time          `json:"lastActivityAt,omitzero"`
+	Depth          int                `json:"depth" doc:"1 for a thread that the task's own thread made."`
 }
 
 // EmberTimer is one of Ember's timers.
@@ -229,7 +215,7 @@ type EmberMessagePage struct {
 // EmberMessageKind is what a message is to its request.
 type EmberMessageKind string
 
-func (EmberMessageKind) Values() []string { return []string{"origin", "followup", "decision"} }
+func (EmberMessageKind) Values() []string { return []string{"origin", "follow-up", "decision"} }
 
 // EmberMessage is a message of the user's to Ember.
 type EmberMessage struct {
@@ -253,7 +239,7 @@ type EmberFollowUpListResult struct {
 type EmberFollowUpState string
 
 func (EmberFollowUpState) Values() []string {
-	return []string{"scheduled", "running", "needs", "missed", "delivered", "canceled"}
+	return []string{"scheduled", "running", "attention", "missed", "delivered", "cancelled"}
 }
 
 // EmberFollowUp is something Ember does once, at a certain time.
@@ -264,7 +250,7 @@ type EmberFollowUp struct {
 	Project     string               `json:"project,omitempty" doc:"The name of the project that it is about."`
 	Instruction string               `json:"instruction"`
 	At          time.Time            `json:"at,omitzero"`
-	State       EmberFollowUpState   `json:"state" doc:"needs: it waits for the user to answer question."`
+	State       EmberFollowUpState   `json:"state" doc:"attention: it waits for the user to answer question."`
 	Revision    int                  `json:"revision" doc:"Goes up with every change of state."`
 	Outcome     string               `json:"outcome,omitempty"`
 	Question    string               `json:"question,omitempty"`
@@ -274,12 +260,19 @@ type EmberFollowUp struct {
 	Events      []EmberFollowUpEvent `json:"events" doc:"What happened to it, the oldest first."`
 }
 
+// EmberFollowUpEventKind is what happened to a follow-up.
+type EmberFollowUpEventKind string
+
+func (EmberFollowUpEventKind) Values() []string {
+	return append(EmberFollowUpState("").Values(), "moved", "run", "asked", "answered")
+}
+
 // EmberFollowUpEvent is something that happened to a follow-up.
 type EmberFollowUpEvent struct {
-	At     time.Time `json:"at,omitzero"`
-	Kind   string    `json:"kind" doc:"A state that it came to, or moved, run, asked or answered."`
-	Text   string    `json:"text,omitempty"`
-	ItemID string    `json:"itemId,omitempty" doc:"The message in Ember's chat that it came from."`
+	At     time.Time              `json:"at,omitzero"`
+	Kind   EmberFollowUpEventKind `json:"kind" doc:"A state that it came to, or else what was done with it."`
+	Text   string                 `json:"text,omitempty"`
+	ItemID string                 `json:"itemId,omitempty" doc:"The message in Ember's chat that it came from."`
 }
 
 // EmberFollowUpProposal is changes that the user decides on together.
@@ -328,13 +321,13 @@ type EmberRecallResult struct {
 type EmberRecordKind string
 
 func (EmberRecordKind) Values() []string {
-	return []string{"user", "origin", "followup", "decision", "reply", "answer", "task", "report", "version"}
+	return []string{"user", "origin", "follow-up", "decision", "reply", "answer", "task", "report", "version"}
 }
 
 // EmberRecord is one thing on record with Ember.
 type EmberRecord struct {
 	At           time.Time       `json:"at,omitzero"`
-	Kind         EmberRecordKind `json:"kind" doc:"user, origin, followup and decision are messages of the user's, reply is Ember's, and answer is what the user chose when asked. report is a thread's about its task, and version is an earlier result of a task."`
+	Kind         EmberRecordKind `json:"kind" doc:"user, origin, follow-up and decision are messages of the user's, reply is Ember's, and answer is what the user chose when asked. report is a thread's about its task, and version is an earlier result of a task."`
 	Text         string          `json:"text"`
 	ItemID       string          `json:"itemId,omitempty" doc:"The item in Ember's chat."`
 	RequestID    string          `json:"requestId,omitempty"`

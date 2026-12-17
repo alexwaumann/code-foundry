@@ -39,8 +39,8 @@ export function columns(section: Section, width: number) {
 export function checksBadge(c: PullRequest["checks"]) {
   if (!c?.total) return { tone: "muted", text: "no checks" };
   if (c.failed) return { tone: "error", text: c.failed + "/" + c.total + " failing" };
-  if (c.state === "CHECK_ROLLUP_STATE_ERROR" || c.state === "CHECK_ROLLUP_STATE_FAILURE") return { tone: "error", text: "failing" };
+  if (c.state === "error" || c.state === "failure") return { tone: "error", text: "failing" };
   if (c.pending) return { tone: "warning", text: c.pending + "/" + c.total + " pending" };
-  if (c.state === "CHECK_ROLLUP_STATE_PENDING" || c.state === "CHECK_ROLLUP_STATE_EXPECTED") return { tone: "warning", text: "pending" };
+  if (c.state === "pending" || c.state === "expected") return { tone: "warning", text: "pending" };
   return { tone: "success", text: (c.passed + c.skipped) + "/" + c.total + " passed" };
 }

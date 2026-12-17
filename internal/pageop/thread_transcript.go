@@ -53,7 +53,7 @@ func (threadTranscript) Normalize(a *pageapi.TranscriptArgs) error {
 	slices.Sort(a.Kinds)
 	a.Kinds = slices.Compact(a.Kinds)
 	for _, k := range a.Kinds {
-		if itemKinds[pageapi.TranscriptItemKind(k)] == "" {
+		if itemKinds[k] == "" {
 			return fmt.Errorf("kinds has %q, not one of %s", k, strings.Join(pageapi.TranscriptItemKind("").Values(), ", "))
 		}
 	}
@@ -64,7 +64,7 @@ func (threadTranscript) Normalize(a *pageapi.TranscriptArgs) error {
 func (p threadTranscript) Read(ctx context.Context, a pageapi.TranscriptArgs) (json.RawMessage, error) {
 	q := thread.TranscriptQuery{Agent: a.Agent, Limit: int(*a.Limit), Before: a.Before, After: a.After}
 	for _, k := range a.Kinds {
-		q.Kinds = append(q.Kinds, itemKinds[pageapi.TranscriptItemKind(k)])
+		q.Kinds = append(q.Kinds, itemKinds[k])
 	}
 	if len(a.Kinds) == 0 { // not one that a later version of the app stored
 		q.Kinds = slices.Collect(maps.Values(itemKinds))

@@ -54,18 +54,19 @@ function firstLine(s: string): string {
 
 function threadLine(t: Obj, json: string): WakeLine {
   const id = str(t.id);
-  const status = str(t.status);
+  // A wake is shown from its record, and one from before has needs_attention.
+  const status = str(t.status) === "needs_attention" ? "attention" : str(t.status);
   const reason = str(t.status_reason);
   const report = obj(t.report);
   const failed = status === "error" || reason.startsWith("error") || str(report?.status) === "failed";
   // A blocked report waits on someone, as a prompt does.
-  const waits = (status === "needs_attention" && reason !== "finished" && reason !== "") || str(report?.status) === "blocked";
+  const waits = (status === "attention" && reason !== "finished" && reason !== "") || str(report?.status) === "blocked";
   return {
     tone: failed ? "fail" : waits ? "attention" : "ok",
     threadId: id,
     name: str(t.name) || id,
     // A finished turn is idle at its prompt, as the wake's header says ("is idle: finished").
-    detail: [reason === "finished" ? "idle" : status.replace(/_/g, " "), reason].filter(Boolean).join(", "),
+    detail: [reason === "finished" ? "idle" : status === "attention" ? "needs attention" : status, reason].filter(Boolean).join(", "),
     // The daemon's own finished report carries no summary in the wake: the last message says it.
     summary: str(report?.summary) || firstLine(str(t.last_message)),
     json,
@@ -79,8 +80,8 @@ function askLine(p: Obj, json: string): WakeLine {
   return { tone: "attention", threadId: id, name: str(p.name) || id, detail: "asks", summary: firstLine(str(p.question)), json, createdBy: "" };
 }
 
-/** What the user chose for a passed-up permission prompt (`"asked": "permission"`), as the wake line's word. */
-const PERMISSION_WORD: Readonly<Record<string, string>> = { allow: "allowed", allow_session: "allowed for the session", deny: "denied" };
+/** What the user chose for a passed-up permission prompt (`"asked": "permission"`), as the wake line's word. Recorded wakes have allow_session too. */
+const PERMISSION_WORD: Readonly<Record<string, string>> = { allow: "allowed", "allow-session": "allowed for the session", allow_session: "allowed for the session", deny: "denied" };
 
 /**
  * What the user answered to a worker's question this thread passed up (`{"kind": "answer", ...}`,

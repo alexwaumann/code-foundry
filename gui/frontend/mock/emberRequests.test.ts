@@ -71,7 +71,7 @@ it("groups by explicit links and valid delivered user markers and republishes th
   expect(create(EmberBoardSchema, update.value).requests[0]?.updatedAt).toEqual(timestampFromDate(at));
   await run("ember.reseed");
   expect(await run("ember.request.show", { id: orig })).toMatchObject({
-    messages: [{ itemId: orig }, { itemId: "later", kind: "followup" }, { itemId: "review", kind: "decision" }],
+    messages: [{ itemId: orig }, { itemId: "later", kind: "follow-up" }, { itemId: "review", kind: "decision" }],
   });
   expect(await run("ember.request.messages", { query: "blue" })).toMatchObject([{ itemId: "later", requestId: orig }]);
 });

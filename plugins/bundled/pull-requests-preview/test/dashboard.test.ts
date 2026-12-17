@@ -6,7 +6,7 @@ import { filtered, queues } from "../src/model";
 function pr(number: number, repoSlug = "org/atlas", author = "me") {
   return {
     number, repoSlug, author, title: "Fix " + number, latestReviews: [], reviewRequests: [],
-    mergeStateStatus: "MERGE_STATE_STATUS_CLEAN", reviewDecision: "REVIEW_DECISION_APPROVED",
+    mergeStateStatus: "clean", reviewDecision: "approved",
     updatedAt: new Date(2026, 1, number).toISOString(),
   } as unknown as PullRequest;
 }

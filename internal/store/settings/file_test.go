@@ -47,6 +47,22 @@ func TestDecode(t *testing.T) {
 	}
 }
 
+// A file from before the events had hyphens reads without an issue, as it reads now.
+func TestDecodeRespelledEvents(t *testing.T) {
+	for in, want := range map[string]string{
+		"checks_done review merged":                "checks-done review merged",
+		"head_pushed  review_requested plugin:a/b": "head-pushed review-requested plugin:a/b",
+		"none":           "none",
+		"review  closed": "review  closed",
+		"changed_by_hand checks-done plugin:a_b/c_d": "changed_by_hand checks-done plugin:a_b/c_d",
+	} {
+		raw, err := decode([]byte("[threads]\nsnooze_events = \"" + in + "\"\n"))
+		if err != nil || raw[KeySnoozeEvents] != want {
+			t.Errorf("%q reads as %q, %v; want %q", in, raw[KeySnoozeEvents], err, want)
+		}
+	}
+}
+
 // Retired settings read silently: no "unknown setting" issue, and the next save (render
 // of the accepted values) leaves them out of the file.
 func TestDecodeRetiredKeys(t *testing.T) {

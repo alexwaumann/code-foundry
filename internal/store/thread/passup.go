@@ -442,18 +442,18 @@ func answersText(input string, answers map[string]string) string {
 
 // wakeAnswerPayload is the WakeJSON of the wake that tells a lead what the user answered.
 type wakeAnswerPayload struct {
-	Kind     string            `json:"kind"` // "answer"
+	Kind     wakeWord          `json:"kind"` // "answer"
 	Thread   string            `json:"thread"`
 	Name     string            `json:"name,omitempty"`
 	Question string            `json:"question"`
 	Answers  map[string]string `json:"answers,omitempty"`
 	Skipped  bool              `json:"skipped,omitempty"`
-	Asked    PassUpKind        `json:"asked"`
+	Asked    wakeWord          `json:"asked"`
 	// A permission prompt's (Asked "permission"): the user's decision (allow,
 	// allow_session, deny), the tool, and a deny's reason.
-	Decision string `json:"decision,omitempty"`
-	Tool     string `json:"tool,omitempty"`
-	Message  string `json:"message,omitempty"`
+	Decision wakeWord `json:"decision,omitempty"`
+	Tool     string   `json:"tool,omitempty"`
+	Message  string   `json:"message,omitempty"`
 }
 
 // tellLeadLocked queues the wake that tells lead what the user answered. It goes like an
@@ -466,7 +466,7 @@ func (m *Manager) tellLeadLocked(lead Thread, p *passUp, r *Request, d Decision)
 		w = rec.s
 	}
 	question := firstQuestion(Item{Request: r})
-	payload := wakeAnswerPayload{Kind: "answer", Thread: p.worker, Name: w.Name, Question: question, Asked: p.kind}
+	payload := wakeAnswerPayload{Kind: "answer", Thread: p.worker, Name: w.Name, Question: question, Asked: wakeWord(p.kind)}
 	var title, body string
 	switch {
 	case p.kind == PassUpPermission:

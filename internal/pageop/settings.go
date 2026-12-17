@@ -147,7 +147,7 @@ func (s settingsSchema) Read(ctx context.Context, a pageapi.SettingsArgs) (out p
 
 func settingField(f *v1.SettingField) pageapi.SettingField {
 	out := pageapi.SettingField{
-		Key: f.GetKey(), Title: f.GetTitle(), Description: f.GetDescription(), Group: f.GetGroup(), Type: pageapi.SettingType(f.GetType().String()),
+		Key: f.GetKey(), Title: f.GetTitle(), Description: f.GetDescription(), Group: f.GetGroup(), Type: named[pageapi.SettingType](f.GetType()),
 		DefaultValue: f.GetDefaultValue(), Min: int32(f.GetMin()), Max: int32(f.GetMax()), Unit: f.GetUnit(), Placeholder: f.GetPlaceholder(),
 		RestartRequired: f.GetRestartRequired(), UserOnly: f.GetUserOnly(), Hidden: f.GetSecret(), Page: f.GetPage(), Section: f.GetSection(), Row: f.GetRow(),
 		DependsOn: f.GetDependsOn(), DependsOnValue: f.GetDependsOnValue(),

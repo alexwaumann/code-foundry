@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/alexwaumann/code-foundry/internal/publicvalue"
 )
 
 // Every pull request state and condition, on GitHub's answer at subscribe time.
@@ -268,7 +270,7 @@ func TestPullRequestEndsSubscriptions(t *testing.T) {
 				items := e.waitItems(parent.ID, "the wake", func(items []Item) bool { return len(wakes(items)) >= 1 })
 				want, ok := tt.fired[c]
 				if !ok {
-					want = title(tt.format, c)
+					want = title(tt.format, Condition(publicvalue.Word(c)))
 				}
 				if got := wakeTitles(items); !slices.Equal(got, []string{want}) {
 					t.Errorf("wakes %q, want %q", got, want)
@@ -297,7 +299,7 @@ func TestEventOnAClosedPullRequest(t *testing.T) {
 		want  string
 		stays bool
 	}{
-		{CondChecksPassed, "Pull request acme/web#7: closed without merging, so checks_passed can no longer fire and the subscription ended. Subscribe again if it reopens.", false},
+		{CondChecksPassed, "Pull request acme/web#7: closed without merging, so checks-passed can no longer fire and the subscription ended. Subscribe again if it reopens.", false},
 		{CondClosed, "Pull request acme/web#7: closed without merging.", false},
 		{CondChanged, "Pull request acme/web#7: changed (title).", true},
 	} {
@@ -337,7 +339,7 @@ func TestPREndedWakePayload(t *testing.T) {
 	if err := json.Unmarshal([]byte(msg.WakeJSON), &got); err != nil {
 		t.Fatal(err)
 	}
-	if !got.Ended || got.Condition != CondComment || got.Note != "ship it" || got.PullRequest.State != "closed" || len(got.Changes) != 1 {
+	if !got.Ended || got.Condition != "comment" || got.Note != "ship it" || got.PullRequest.State != "closed" || len(got.Changes) != 1 {
 		t.Errorf("payload %+v", got)
 	}
 }
@@ -403,7 +405,7 @@ func TestFinalWakeAtTheLimit(t *testing.T) {
 		want string
 	}{
 		{"ended on a close", CondChecksPassed, stateEvent("closed", PRChangeClosed),
-			"Pull request acme/web#7: closed without merging, so checks_passed can no longer fire and the subscription ended. Subscribe again if it reopens."},
+			"Pull request acme/web#7: closed without merging, so checks-passed can no longer fire and the subscription ended. Subscribe again if it reopens."},
 		{"ended on a merge", CondComment, stateEvent("merged", PRChangeMerged),
 			"Pull request acme/web#7: merged, so comment can no longer fire and the subscription ended."},
 		{"closed itself", CondClosed, stateEvent("closed", PRChangeClosed), "Pull request acme/web#7: closed without merging."},

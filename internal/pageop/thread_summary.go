@@ -27,7 +27,7 @@ func ThreadSummary(t *v1.Thread) pageapi.ThreadSummary {
 		ContextTokens: int(t.GetContextTokens()), ContextWindow: int(t.GetContextWindow()),
 		CacheExpiresAt: timeOf(t.GetCacheExpiresAt()), ContextRereadUSD: t.GetContextRereadUsd(),
 		ClaudeSessionID: t.GetClaudeSessionId(), Epoch: t.GetEpoch(), ReseedPending: t.GetReseedPending(), TranscriptMissing: t.GetTranscriptMissing(),
-		ExitCode: t.GetExitCode(), DisconnectReason: t.GetDisconnectReason(), LastError: t.GetLastError(),
+		ExitCode: t.GetExitCode(), DisconnectReason: closed[pageapi.DisconnectReason](t.GetDisconnectReason()), LastError: t.GetLastError(),
 		PluginEnvStale: t.GetPluginEnvStale(), PluginEnvChange: t.GetPluginEnvChange(), Owner: t.GetOwner(), ResidentName: t.GetResidentName(),
 	}
 	for _, c := range t.GetCheckoutPaths() {
@@ -55,7 +55,7 @@ func ThreadSummary(t *v1.Thread) pageapi.ThreadSummary {
 	}
 	if e := t.GetSnoozeEvent(); e != nil {
 		out.SnoozeEvent = &pageapi.ThreadSnoozeEvent{
-			Kind: e.GetKind(), Target: e.GetTarget(), Condition: e.GetCondition(), Args: nameValues(e.GetArgs()), Title: e.GetTitle(),
+			Kind: closed[pageapi.SnoozeEventKind](e.GetKind()), Target: e.GetTarget(), Condition: closed[pageapi.ThreadSubscriptionCondition](e.GetCondition()), Args: nameValues(e.GetArgs()), Title: e.GetTitle(),
 			PluginName: e.GetPluginName(), Label: e.GetLabel(), WaitingFor: e.GetWaitingFor(), Since: timeOf(e.GetSince()),
 		}
 	}

@@ -488,7 +488,7 @@ func TestDashboardSelection(t *testing.T) {
 		})
 	}
 	rows := func(title string) string {
-		return `{"authored":[{"number":7,"title":"` + title + `","checks":{"state":"CHECK_ROLLUP_STATE_SUCCESS"}}]}`
+		return `{"authored":[{"number":7,"title":"` + title + `","checks":{"state":"success"}}]}`
 	}
 	fields := []string{"authored.title", "authored.number", "authored.checks.state"}
 	poll(0, "First")

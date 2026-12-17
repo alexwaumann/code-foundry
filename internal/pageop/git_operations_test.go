@@ -59,7 +59,7 @@ func TestGitOperationsAreFollowed(t *testing.T) {
 		})
 		step <- struct{}{}
 		got := f.want("the first ended", map[string][]string{
-			"git.operations": {`"state":"running"`, `"state":"succeeded"`}, "git.operation.get": {`"state":"running"`}, "git.operation.output": {`{"text":"$ git push\n"}`},
+			"git.operations": {`"state":"running"`, `"state":"done"`}, "git.operation.get": {`"state":"running"`}, "git.operation.output": {`{"text":"$ git push\n"}`},
 		})
 		if list := got["git.operations"]; strings.Index(list, "op-2") > strings.Index(list, "op-1") {
 			t.Errorf("the running one is not first: %s", list)

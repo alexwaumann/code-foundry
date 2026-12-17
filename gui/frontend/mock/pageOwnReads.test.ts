@@ -83,7 +83,7 @@ it("watches the board, the searches and what is dictated", async () => {
 
   const entry = world.searches.recordFind("resize", 3);
   const search = watch(world, "search.get", { id: entry.id });
-  expect(await search.next()).toMatchObject({ mode: "SEARCH_MODE_FIND", findHits: 3, hits: [] });
+  expect(await search.next()).toMatchObject({ mode: "find", findHits: 3, hits: [] });
   world.searches.forget(entry.id ?? "");
   expect(await search.next()).toMatchObject({ code: "not-found" });
   search.stop();
@@ -93,7 +93,7 @@ it("watches the board, the searches and what is dictated", async () => {
   world.dictation.control(new URLSearchParams({ state: "listening" }));
   expect(await said.next()).toMatchObject({ open: true, clientId: "cli" });
   world.dictation.endSession(DictationEndReason.SILENCE);
-  expect(await said.next()).toMatchObject({ open: false, endReason: "DICTATION_END_REASON_SILENCE" });
+  expect(await said.next()).toMatchObject({ open: false, endReason: "silence" });
   said.stop();
 });
 

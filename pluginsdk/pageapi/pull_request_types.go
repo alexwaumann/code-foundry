@@ -53,9 +53,9 @@ type PullRequest struct {
 	HeadSHA           string              `json:"headSha" doc:"The head now. Where pr.detail's checks or commits are shown too, a merge and a review take its commit.headSha."`
 	BaseRef           string              `json:"baseRef"`
 	Draft             bool                `json:"draft"`
-	ReviewDecision    ReviewDecision      `json:"reviewDecision"`
-	Mergeable         Mergeable           `json:"mergeable"`
-	MergeStateStatus  MergeStateStatus    `json:"mergeStateStatus"`
+	ReviewDecision    ReviewDecision      `json:"reviewDecision,omitempty"`
+	Mergeable         Mergeable           `json:"mergeable,omitempty"`
+	MergeStateStatus  MergeStateStatus    `json:"mergeStateStatus,omitempty"`
 	IsCrossRepository bool                `json:"isCrossRepository"`
 	HeadRepoSlug      string              `json:"headRepoSlug"`
 	URL               string              `json:"url"`
@@ -83,23 +83,23 @@ type PullRequest struct {
 type ReviewDecision string
 
 func (ReviewDecision) Values() []string {
-	return prefixed("REVIEW_DECISION_", "UNSPECIFIED", "APPROVED", "CHANGES_REQUESTED", "REVIEW_REQUIRED")
+	return []string{"approved", "changes-requested", "review-required"}
 }
 
 type Mergeable string
 
 func (Mergeable) Values() []string {
-	return prefixed("MERGEABLE_", "UNSPECIFIED", "MERGEABLE", "CONFLICTING", "UNKNOWN")
+	return []string{"mergeable", "conflicting", "unknown"}
 }
 
 type MergeStateStatus string
 
 func (MergeStateStatus) Values() []string {
-	return prefixed("MERGE_STATE_STATUS_", "UNSPECIFIED", "BEHIND", "BLOCKED", "CLEAN", "DIRTY", "HAS_HOOKS", "UNKNOWN", "UNSTABLE", "DRAFT")
+	return []string{"behind", "blocked", "clean", "dirty", "has-hooks", "unknown", "unstable", "draft"}
 }
 
 type CheckRollup struct {
-	State   CheckRollupState `json:"state"`
+	State   CheckRollupState `json:"state,omitempty" doc:"Left out when there are no checks."`
 	Total   int32            `json:"total"`
 	Passed  int32            `json:"passed"`
 	Failed  int32            `json:"failed"`
@@ -110,18 +110,18 @@ type CheckRollup struct {
 type CheckRollupState string
 
 func (CheckRollupState) Values() []string {
-	return prefixed("CHECK_ROLLUP_STATE_", "UNSPECIFIED", "PENDING", "SUCCESS", "FAILURE", "ERROR", "EXPECTED")
+	return []string{"pending", "success", "failure", "error", "expected"}
 }
 
 type PullRequestState string
 
 func (PullRequestState) Values() []string {
-	return prefixed("PULL_REQUEST_STATE_", "UNSPECIFIED", "OPEN", "CLOSED", "MERGED")
+	return []string{"open", "closed", "merged"}
 }
 
 type PullRequestReview struct {
 	Author      string                 `json:"author"`
-	State       PullRequestReviewState `json:"state"`
+	State       PullRequestReviewState `json:"state,omitempty" doc:"Left out when it is one that this version of the app does not know."`
 	SubmittedAt time.Time              `json:"submittedAt,omitzero"`
 	CommitSHA   string                 `json:"commitSha"`
 }
@@ -129,15 +129,20 @@ type PullRequestReview struct {
 type PullRequestReviewState string
 
 func (PullRequestReviewState) Values() []string {
-	return prefixed("PULL_REQUEST_REVIEW_STATE_", "UNSPECIFIED", "PENDING", "COMMENTED", "APPROVED", "CHANGES_REQUESTED", "DISMISSED")
+	return []string{"pending", "commented", "approved", "changes-requested", "dismissed"}
 }
 
 type ActivityStats struct {
 	Months        []MonthActivity `json:"months"`
-	CommitsSource string          `json:"commitsSource"`
+	CommitsSource CommitsSource   `json:"commitsSource,omitempty" doc:"What commits counts: those that a search finds, or where that gives none the contributions of the user's profile."`
 	FetchedAt     time.Time       `json:"fetchedAt,omitzero"`
 	LastError     string          `json:"lastError"`
 }
+
+// CommitsSource is where GitHub's numbers of commits are from.
+type CommitsSource string
+
+func (CommitsSource) Values() []string { return []string{"search", "contributions"} }
 
 type MonthActivity struct {
 	Month   string `json:"month"`
@@ -174,18 +179,25 @@ type PullRequestDetail struct {
 	ViewerCanUpdate        bool                      `json:"viewerCanUpdate"`
 	FetchedAt              time.Time                 `json:"fetchedAt,omitzero"`
 	LastError              string                    `json:"lastError"`
-	ViewerPermission       string                    `json:"viewerPermission"`
+	ViewerPermission       RepoPermission            `json:"viewerPermission,omitempty"`
 	LabelsTruncated        bool                      `json:"labelsTruncated"`
 	ReviewersTruncated     bool                      `json:"reviewersTruncated"`
-	MergeMethodsAllowed    []PullRequestMergeMethod  `json:"mergeMethodsAllowed"`
+	MergeMethodsAllowed    []MergeMethod             `json:"mergeMethodsAllowed"`
 	AutoMergeEnabled       bool                      `json:"autoMergeEnabled"`
 	DefaultBranch          string                    `json:"defaultBranch"`
 	AutoMergeAllowed       bool                      `json:"autoMergeAllowed"`
-	AutoMergeMethod        PullRequestMergeMethod    `json:"autoMergeMethod"`
+	AutoMergeMethod        MergeMethod               `json:"autoMergeMethod,omitempty"`
 	FetchFailed            bool                      `json:"fetchFailed"`
 	Refreshing             bool                      `json:"refreshing"`
 	ViewerCanClose         bool                      `json:"viewerCanClose"`
 	ViewerCanReopen        bool                      `json:"viewerCanReopen"`
+}
+
+// RepoPermission is what the user may do in a repository.
+type RepoPermission string
+
+func (RepoPermission) Values() []string {
+	return []string{"admin", "maintain", "write", "triage", "read"}
 }
 
 // PullRequestAtCommit is what was read of one commit of a pull request, all of it of that
@@ -198,8 +210,8 @@ type PullRequestAtCommit struct {
 	Checks             *CheckRollup        `json:"checks,omitempty" doc:"The check runs, counted."`
 	CheckRuns          []CheckRun          `json:"checkRuns"`
 	CheckRunsTruncated bool                `json:"checkRunsTruncated"`
-	Mergeable          Mergeable           `json:"mergeable"`
-	MergeStateStatus   MergeStateStatus    `json:"mergeStateStatus"`
+	Mergeable          Mergeable           `json:"mergeable,omitempty"`
+	MergeStateStatus   MergeStateStatus    `json:"mergeStateStatus,omitempty"`
 	Additions          int32               `json:"additions"`
 	Deletions          int32               `json:"deletions"`
 	ChangedFiles       int32               `json:"changedFiles"`
@@ -215,7 +227,7 @@ type PullRequestLabel struct {
 type PullRequestReviewer struct {
 	Login       string                 `json:"login"`
 	IsTeam      bool                   `json:"isTeam"`
-	State       PullRequestReviewState `json:"state"`
+	State       PullRequestReviewState `json:"state,omitempty"`
 	SubmittedAt time.Time              `json:"submittedAt,omitzero"`
 	Requested   bool                   `json:"requested"`
 	Stale       bool                   `json:"stale" doc:"The review is of another commit than commit.headSha."`
@@ -241,21 +253,21 @@ type PullRequestComment struct {
 	CreatedAt       time.Time              `json:"createdAt,omitzero"`
 	URL             string                 `json:"url"`
 	Path            string                 `json:"path"`
-	ReviewState     PullRequestReviewState `json:"reviewState"`
+	ReviewState     PullRequestReviewState `json:"reviewState,omitempty"`
 	ReviewID        string                 `json:"reviewId"`
 }
 
 type PullRequestCommentKind string
 
 func (PullRequestCommentKind) Values() []string {
-	return prefixed("PULL_REQUEST_COMMENT_KIND_", "UNSPECIFIED", "ISSUE_COMMENT", "REVIEW", "REVIEW_COMMENT")
+	return []string{"issue-comment", "review", "review-comment"}
 }
 
 type PullRequestReviewThread struct {
 	ID                string               `json:"id"`
 	Path              string               `json:"path"`
 	Line              int32                `json:"line"`
-	Side              DiffSide             `json:"side"`
+	Side              DiffSide             `json:"side,omitempty"`
 	IsResolved        bool                 `json:"isResolved"`
 	IsOutdated        bool                 `json:"isOutdated"`
 	Comments          []PullRequestComment `json:"comments"`
@@ -265,14 +277,14 @@ type PullRequestReviewThread struct {
 type DiffSide string
 
 func (DiffSide) Values() []string {
-	return prefixed("DIFF_SIDE_", "UNSPECIFIED", "LEFT", "RIGHT")
+	return []string{"base", "head"}
 }
 
 type CheckRun struct {
 	Name        string          `json:"name"`
 	Workflow    string          `json:"workflow"`
-	Status      CheckStatus     `json:"status"`
-	Conclusion  CheckConclusion `json:"conclusion"`
+	Status      CheckStatus     `json:"status,omitempty"`
+	Conclusion  CheckConclusion `json:"conclusion,omitempty"`
 	URL         string          `json:"url"`
 	Description string          `json:"description"`
 	StartedAt   time.Time       `json:"startedAt,omitzero"`
@@ -283,19 +295,13 @@ type CheckRun struct {
 type CheckStatus string
 
 func (CheckStatus) Values() []string {
-	return prefixed("CHECK_STATUS_", "UNSPECIFIED", "QUEUED", "IN_PROGRESS", "COMPLETED", "WAITING", "PENDING", "REQUESTED")
+	return []string{"queued", "in-progress", "completed", "waiting", "pending", "requested"}
 }
 
 type CheckConclusion string
 
 func (CheckConclusion) Values() []string {
-	return prefixed("CHECK_CONCLUSION_", "UNSPECIFIED", "SUCCESS", "FAILURE", "NEUTRAL", "CANCELLED", "SKIPPED", "TIMED_OUT", "ACTION_REQUIRED", "STALE", "STARTUP_FAILURE")
-}
-
-type PullRequestMergeMethod string
-
-func (PullRequestMergeMethod) Values() []string {
-	return prefixed("PULL_REQUEST_MERGE_METHOD_", "UNSPECIFIED", "MERGE", "SQUASH", "REBASE")
+	return []string{"success", "failure", "neutral", "cancelled", "skipped", "timed-out", "action-required", "stale", "startup-failure"}
 }
 
 type GetBranchPullRequestsResponse struct {
@@ -320,5 +326,5 @@ type ReviewerCandidate struct {
 type ReviewerKind string
 
 func (ReviewerKind) Values() []string {
-	return prefixed("REVIEWER_KIND_", "UNSPECIFIED", "USER", "TEAM")
+	return []string{"user", "team"}
 }

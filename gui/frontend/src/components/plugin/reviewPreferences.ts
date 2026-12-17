@@ -51,7 +51,7 @@ export function useReviewPreferences(page: PluginPage, capture: boolean) {
     const kind = "kind" in args ? args.kind : "user";
     if (kind !== "user" && kind !== "team") return;
     const candidate = candidates.current.find(r => r.login.toLowerCase() === login.toLowerCase() &&
-      r.kind === (kind === "team" ? "REVIEWER_KIND_TEAM" : "REVIEWER_KIND_USER"));
+      r.kind === kind);
     const known = recentReviewers.find(r => r.kind === kind && r.login.toLowerCase() === login.toLowerCase());
     addRecentReviewer(scope.repo, { login, kind,
       name: candidate?.name || known?.name || "", avatarUrl: candidate?.avatarUrl || known?.avatarUrl || "" });

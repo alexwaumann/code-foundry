@@ -4,9 +4,9 @@ import { CircleCheck, CircleX, Eye, MessageSquare } from "@cf/icons";
 import { Button } from "@cf/ui";
 import { useDraft, useResource, view } from "@cf/view";
 const given = {
-    PULL_REQUEST_REVIEW_STATE_APPROVED: { verdict: "approve", label: "You approved", icon: CircleCheck },
-    PULL_REQUEST_REVIEW_STATE_CHANGES_REQUESTED: { verdict: "request-changes", label: "You requested changes", icon: CircleX },
-    PULL_REQUEST_REVIEW_STATE_COMMENTED: { verdict: "comment", label: "You commented", icon: MessageSquare },
+    approved: { verdict: "approve", label: "You approved", icon: CircleCheck },
+    "changes-requested": { verdict: "request-changes", label: "You requested changes", icon: CircleX },
+    commented: { verdict: "comment", label: "You commented", icon: MessageSquare },
 };
 const fields = [
     "detail.viewerCanUpdate", "detail.summary.state", "detail.summary.title", "detail.summary.author",
@@ -22,7 +22,7 @@ export function Review({ target, head, onProblem }) {
     useEffect(() => () => asking.current?.abort(), []);
     const pr = detail?.summary;
     const me = login ? detail?.reviewers.find((one) => !one.isTeam && one.login.toLowerCase() === login) : undefined;
-    if (head === undefined || !pr || pr.state !== "PULL_REQUEST_STATE_OPEN" || !view.dialogs || !(detail.viewerCanUpdate || me?.requested))
+    if (head === undefined || !pr || pr.state !== "open" || !view.dialogs || !(detail.viewerCanUpdate || me?.requested))
         return null;
     const mine = me?.requested ? undefined : given[me?.state ?? ""];
     const own = login !== "" && pr.author.toLowerCase() === login;

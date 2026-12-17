@@ -132,7 +132,7 @@ func TestEmberReads(t *testing.T) {
 		want     []string // in the result, or all of it
 	}{
 		{"ember.status", `{}`, []string{`"threadId":"s-ember"`, `"dir":"/ember"`, `"resetId":"r-1"`, `"epoch":2`, `"contextTokens":10`, `"doing":1`, `"last":{"at":"1970-01-01T00:00:05Z","calls":1,"inputTokens":7`, `"total":{"calls":3`}},
-		{"ember.board", `{}`, []string{`"state":"EMBER_TASK_STATE_DOING"`, `"status":"THREAD_STATUS_BUSY"`, `"reportStatus":"THREAD_REPORT_STATUS_DONE"`, `"descendants":[{"id":"s-c"`, `"every":"1h30m"`}},
+		{"ember.board", `{}`, []string{`"state":"doing"`, `"status":"busy"`, `"reportStatus":"done"`, `"descendants":[{"id":"s-c"`, `"every":"1h30m"`}},
 		{"ember.task", `{"id":"t-1"}`, []string{`{"id":"t-1"`, `"reportSummary":"Half"`, `"lastActivityAt":"1970-01-01T00:00:30Z"`}},
 		{"ember.task", `{"id":"t-2"}`, []string{`not-found: Ember has no task with the id "t-2"`}},
 		{"ember.task", `{"id":""}`, []string{`invalid: invalid argument: expected a task's id`}},
@@ -141,7 +141,7 @@ func TestEmberReads(t *testing.T) {
 		{"ember.request.messages", `{"query":" tea ","limit":1}`, []string{`"messages":[{"itemId":"i-3"`, `"more":true`}},
 		{"ember.request.messages", `{"from":"tomorrow"}`, []string{"invalid: ", "from"}},
 		{"ember.request.messages", `{"limit":201}`, []string{"limit is at most 200"}},
-		{"ember.recall", `{"query":"tea"}`, []string{`{"entries":[{"at":"1970-01-01T00:00:20Z","kind":"task"`, `"state":"EMBER_TASK_STATE_DOING"`, `"more":false`, `"warning":"one is gone"`}},
+		{"ember.recall", `{"query":"tea"}`, []string{`{"entries":[{"at":"1970-01-01T00:00:20Z","kind":"task"`, `"state":"doing"`, `"more":false`, `"warning":"one is gone"`}},
 		{"ember.recall", `{"around":"none"}`, []string{"not-found: "}},
 		{"ember.recall", `{"around":"i-1","query":"tea"}`, []string{"around is in place of a search"}},
 		{"ember.memory.list", `{}`, []string{`{"entries":[{"id":"m-1","kind":"project","text":"likes tea","date":"2026-12-01"}]}`}},

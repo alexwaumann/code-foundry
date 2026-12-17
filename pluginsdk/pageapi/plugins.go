@@ -37,7 +37,7 @@ type Plugins struct {
 type PluginState string
 
 func (PluginState) Values() []string {
-	return prefixed("PLUGIN_STATE_", "UNSPECIFIED", "DISABLED", "STARTING", "RUNNING", "CRASHED", "STOPPING", "STOPPED", "FAILED")
+	return []string{"disabled", "starting", "running", "crashed", "stopping", "stopped", "failed"}
 }
 
 // PluginDetails is an installed plugin.
@@ -46,7 +46,7 @@ type PluginDetails struct {
 	DisplayName     string               `json:"displayName"`
 	Version         string               `json:"version"`
 	Description     string               `json:"description"`
-	State           PluginState          `json:"state" doc:"CRASHED is tried again at nextRestartAt. FAILED is not."`
+	State           PluginState          `json:"state" doc:"crashed is tried again at nextRestartAt. failed is not."`
 	Enabled         bool                 `json:"enabled"`
 	NeedsConsent    bool                 `json:"needsConsent" doc:"The user has not agreed to it yet, so it cannot run."`
 	ConsentText     string               `json:"consentText,omitempty" doc:"What the user is asked."`
@@ -93,58 +93,92 @@ type PluginCommand struct {
 
 // PluginSurface is a tab or a page that a plugin adds.
 type PluginSurface struct {
-	ID          string   `json:"id"`
-	Title       string   `json:"title"`
-	Icon        string   `json:"icon,omitempty"`
-	Scope       string   `json:"scope" doc:"What each is about: global, thread, project, worktree or pr, for example."`
-	Placements  []string `json:"placements"`
-	When        string   `json:"when,omitempty" doc:"The condition under which it is offered."`
-	ShowCommand string   `json:"showCommand" doc:"The command that opens it."`
-	Kind        string   `json:"kind" doc:"Its whole name: plugin.<plugin>.<id>."`
-	Provides    string   `json:"provides,omitempty" doc:"The app's view that it can stand in for."`
+	ID          string            `json:"id"`
+	Title       string            `json:"title"`
+	Icon        string            `json:"icon,omitempty"`
+	Scope       PluginScope       `json:"scope" doc:"What each is about."`
+	Placements  []PluginPlacement `json:"placements"`
+	When        string            `json:"when,omitempty" doc:"The condition under which it is offered."`
+	ShowCommand string            `json:"showCommand" doc:"The command that opens it."`
+	Kind        string            `json:"kind" doc:"Its whole name: plugin.<plugin>.<id>."`
+	Provides    string            `json:"provides,omitempty" doc:"The app's view that it can stand in for."`
 }
+
+// PluginScope is what one tab or page of a plugin is about.
+type PluginScope string
+
+func (PluginScope) Values() []string {
+	return []string{"global", "thread", "project", "worktree", "pr", "item", "file"}
+}
+
+// PluginPlacement is where a plugin's page is offered.
+type PluginPlacement string
+
+func (PluginPlacement) Values() []string { return []string{"panel", "settings"} }
+
+// PluginWakeScope is what one subscription to a plugin's event is about.
+type PluginWakeScope string
+
+func (PluginWakeScope) Values() []string { return []string{"global", "thread", "pr", "project"} }
+
+// PluginWakeArgType is what the text of such an argument stands for.
+type PluginWakeArgType string
+
+func (PluginWakeArgType) Values() []string {
+	return []string{"string", "int", "bool", "enum", "duration"}
+}
+
+// PluginWakeContext is what of the waiting thread an argument is when nobody gives it.
+type PluginWakeContext string
+
+func (PluginWakeContext) Values() []string { return []string{"thread", "pr", "project"} }
 
 // PluginWake is an event of a plugin that a thread can wait for.
 type PluginWake struct {
 	Name          string          `json:"name"`
 	Title         string          `json:"title"`
 	Description   string          `json:"description,omitempty"`
-	Scope         string          `json:"scope" doc:"global, thread, pr or project."`
+	Scope         PluginWakeScope `json:"scope" doc:"What each is about."`
 	Args          []PluginWakeArg `json:"args"`
 	SubscribeLine string          `json:"subscribeLine" doc:"The shortest command that waits for it."`
 }
 
 // PluginWakeArg is an argument of such an event.
 type PluginWakeArg struct {
-	Name         string   `json:"name"`
-	Type         string   `json:"type" doc:"string, int, bool, enum or duration."`
-	Description  string   `json:"description,omitempty"`
-	Required     bool     `json:"required,omitempty"`
-	EnumValues   []string `json:"enumValues"`
-	DefaultValue string   `json:"defaultValue,omitempty"`
-	Context      string   `json:"context,omitempty" doc:"thread, pr or project: it is the waiting thread's if it is left out."`
+	Name         string            `json:"name"`
+	Type         PluginWakeArgType `json:"type"`
+	Description  string            `json:"description,omitempty"`
+	Required     bool              `json:"required,omitempty"`
+	EnumValues   []string          `json:"enumValues"`
+	DefaultValue string            `json:"defaultValue,omitempty"`
+	Context      PluginWakeContext `json:"context,omitempty" doc:"Where its value comes from if it is left out: it is then the waiting thread's."`
 }
+
+// PluginSourceKind is what sort of place a plugin came from.
+type PluginSourceKind string
+
+func (PluginSourceKind) Values() []string { return []string{"registry", "github", "path", "bundled"} }
 
 // PluginInstallSource is where a plugin came from.
 type PluginInstallSource struct {
-	Kind        string    `json:"kind" doc:"registry, github, path or bundled."`
-	Source      string    `json:"source" doc:"The registry's address, owner/repo, or the folder."`
-	Version     string    `json:"version"`
-	Sha256      string    `json:"sha256,omitempty"`
-	InstalledAt time.Time `json:"installedAt,omitzero"`
+	Kind        PluginSourceKind `json:"kind"`
+	Source      string           `json:"source" doc:"The registry's address, owner/repo, or the folder."`
+	Version     string           `json:"version"`
+	Sha256      string           `json:"sha256,omitempty"`
+	InstalledAt time.Time        `json:"installedAt,omitzero"`
 }
 
 // PluginDevBuildState is how a plugin's last build went.
 type PluginDevBuildState string
 
 func (PluginDevBuildState) Values() []string {
-	return prefixed("PLUGIN_DEV_BUILD_STATE_", "UNSPECIFIED", "RUNNING", "OK", "FAILED")
+	return []string{"running", "done", "failed"}
 }
 
 // PluginDevBuild is the build of a plugin that somebody works on.
 type PluginDevBuild struct {
 	Command    string              `json:"command"`
-	State      PluginDevBuildState `json:"state" doc:"UNSPECIFIED: not built yet."`
+	State      PluginDevBuildState `json:"state,omitempty" doc:"Left out when it is not built yet."`
 	ExitCode   int32               `json:"exitCode,omitempty" doc:"-1 if it did not start or took too long."`
 	FinishedAt time.Time           `json:"finishedAt,omitzero"`
 }
@@ -163,13 +197,23 @@ type PluginLog struct {
 	Path    string          `json:"path" doc:"The log file, which goes back further."`
 }
 
+// PluginLogSource is who wrote a line of a plugin's log.
+type PluginLogSource string
+
+func (PluginLogSource) Values() []string { return []string{"log", "stderr", "build", "host"} }
+
+// PluginLogLevel is how bad a logged line is.
+type PluginLogLevel string
+
+func (PluginLogLevel) Values() []string { return []string{"debug", "info", "warn", "error"} }
+
 // PluginLogLine is one line of a plugin's log.
 type PluginLogLine struct {
-	Seq    int32     `json:"seq" doc:"Grows by one a line, and starts at 1 again when the app's daemon does."`
-	Time   time.Time `json:"time,omitzero"`
-	Source string    `json:"source" doc:"log and stderr are the plugin's, build is its build's, host is the app's."`
-	Level  string    `json:"level,omitempty" doc:"Of a log line: debug, info, warn or error."`
-	Text   string    `json:"text"`
+	Seq    int32           `json:"seq" doc:"Grows by one a line, and starts at 1 again when the app's daemon does."`
+	Time   time.Time       `json:"time,omitzero"`
+	Source PluginLogSource `json:"source" doc:"log and stderr are the plugin's, build is its build's, host is the app's."`
+	Level  PluginLogLevel  `json:"level,omitempty" doc:"Of a line that the plugin logged."`
+	Text   string          `json:"text"`
 }
 
 // PluginEnvironmentArgs are plugin.environment's.
@@ -198,7 +242,7 @@ type PluginEnvironment struct {
 type PluginInstallPhase string
 
 func (PluginInstallPhase) Values() []string {
-	return prefixed("PLUGIN_INSTALL_PHASE_", "UNSPECIFIED", "RESOLVING", "DOWNLOADING", "VERIFYING", "EXTRACTING", "INSTALLING", "DONE", "FAILED")
+	return []string{"resolving", "downloading", "verifying", "extracting", "installing", "done", "failed"}
 }
 
 // PluginInstallList is plugin.installs' result.
@@ -211,7 +255,7 @@ type PluginInstall struct {
 	Ref       string             `json:"ref" doc:"What was asked for: a plugin's name, owner/repo or a folder."`
 	Name      string             `json:"name,omitempty" doc:"The plugin, once that is known."`
 	Version   string             `json:"version,omitempty"`
-	Phase     PluginInstallPhase `json:"phase" doc:"DONE and FAILED ended it."`
+	Phase     PluginInstallPhase `json:"phase" doc:"done and failed ended it."`
 	Message   string             `json:"message" doc:"The phase in words, or why it failed."`
 	Bytes     float64            `json:"bytes,omitempty" doc:"How much is downloaded, if that is known."`
 	UpdatedAt time.Time          `json:"updatedAt,omitzero"`
@@ -221,7 +265,7 @@ type PluginInstall struct {
 type PluginRelation string
 
 func (PluginRelation) Values() []string {
-	return prefixed("PLUGIN_INDEX_RELATION_", "UNSPECIFIED", "NOT_INSTALLED", "INSTALLED", "UPDATE", "DEV", "OTHER_SOURCE")
+	return []string{"not-installed", "installed", "update", "dev", "other-source"}
 }
 
 // PluginCatalog is plugin.browse's result.
@@ -242,9 +286,9 @@ type PluginOffer struct {
 	Registry        string           `json:"registry" doc:"The address of the registry, or the app's name for one that comes with it."`
 	Bundled         bool             `json:"bundled,omitempty" doc:"It comes with the app."`
 	Available       bool             `json:"available" doc:"There is a build for this Mac."`
-	Relation        PluginRelation   `json:"relation" doc:"OTHER_SOURCE: one of this name is installed from somewhere else."`
+	Relation        PluginRelation   `json:"relation" doc:"other-source: one of this name is installed from somewhere else."`
 	UpdateAvailable bool             `json:"updateAvailable,omitempty"`
-	InstalledFrom   string           `json:"installedFrom,omitempty" doc:"Where, if relation is OTHER_SOURCE."`
+	InstalledFrom   string           `json:"installedFrom,omitempty" doc:"Where, if relation is other-source."`
 	MinHostVersion  string           `json:"minHostVersion,omitempty"`
 	NeedsHost       *PluginHostNeed  `json:"needsHost,omitempty" doc:"This Code Foundry is too old for it."`
 	Artifacts       []PluginArtifact `json:"artifacts" doc:"Its builds."`

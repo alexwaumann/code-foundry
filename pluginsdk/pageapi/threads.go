@@ -31,22 +31,22 @@ type ThreadGetArgs struct {
 
 // ThreadFilter narrows thread.list. A thread has to match all that is given.
 type ThreadFilter struct {
-	IDs           []string           `json:"ids,omitempty" doc:"Only the threads with these ids. Archived ones, the app's own agents and those a plugin keeps for itself are then among them, which the list leaves out otherwise."`
-	Archived      bool               `json:"archived,omitempty" doc:"Also the archived ones."`
-	OnlyArchived  bool               `json:"onlyArchived,omitempty" doc:"Only the archived ones."`
-	Snoozed       *bool              `json:"snoozed,omitempty" doc:"true: only those that are snoozed or saved for later. false: only the others."`
-	Pinned        *bool              `json:"pinned,omitempty" doc:"true: only the pinned ones. false: only the others."`
-	Status        ThreadStatusFilter `json:"status,omitempty"`
-	State         ThreadStateFilter  `json:"state,omitempty"`
-	Project       string             `json:"project,omitempty" doc:"An id, a name or an absolute path inside it."`
-	Workspace     string             `json:"workspace,omitempty" doc:"An id or a name."`
-	Label         string             `json:"label,omitempty" doc:"Labels separated by commas: the threads that have them all."`
-	Sidebar       bool               `json:"sidebar,omitempty" doc:"Only those the app's sidebar can list: not one that another thread made, for as long as that other thread is there."`
-	CreatedBy     string             `json:"createdBy,omitempty" doc:"Only those that the thread with this id made. user: only those that no thread made."`
-	DescendantsOf string             `json:"descendantsOf,omitempty" doc:"Only the thread with this id and those below it: the ones it made, the ones these made, and so on. They then come as a tree, each before those it made, with depths beside them."`
-	Plugin        string             `json:"plugin,omitempty" doc:"Only the threads that the plugin of this name keeps for itself, or those of every plugin for *."`
-	Resident      bool               `json:"resident,omitempty" doc:"Also the app's own agents, such as Ember."`
-	Limit         *int32             `json:"limit,omitempty" doc:"At most this many, the most recently active. 50 if left out."`
+	IDs           []string     `json:"ids,omitempty" doc:"Only the threads with these ids. Archived ones, the app's own agents and those a plugin keeps for itself are then among them, which the list leaves out otherwise."`
+	Archived      bool         `json:"archived,omitempty" doc:"Also the archived ones."`
+	OnlyArchived  bool         `json:"onlyArchived,omitempty" doc:"Only the archived ones."`
+	Snoozed       *bool        `json:"snoozed,omitempty" doc:"true: only those that are snoozed or saved for later. false: only the others."`
+	Pinned        *bool        `json:"pinned,omitempty" doc:"true: only the pinned ones. false: only the others."`
+	Status        ThreadStatus `json:"status,omitempty"`
+	State         ThreadState  `json:"state,omitempty"`
+	Project       string       `json:"project,omitempty" doc:"An id, a name or an absolute path inside it."`
+	Workspace     string       `json:"workspace,omitempty" doc:"An id or a name."`
+	Label         string       `json:"label,omitempty" doc:"Labels separated by commas: the threads that have them all."`
+	Sidebar       bool         `json:"sidebar,omitempty" doc:"Only those the app's sidebar can list: not one that another thread made, for as long as that other thread is there."`
+	CreatedBy     string       `json:"createdBy,omitempty" doc:"Only those that the thread with this id made. user: only those that no thread made."`
+	DescendantsOf string       `json:"descendantsOf,omitempty" doc:"Only the thread with this id and those below it: the ones it made, the ones these made, and so on. They then come as a tree, each before those it made, with depths beside them."`
+	Plugin        string       `json:"plugin,omitempty" doc:"Only the threads that the plugin of this name keeps for itself, or those of every plugin for *."`
+	Resident      bool         `json:"resident,omitempty" doc:"Also the app's own agents, such as Ember."`
+	Limit         *int32       `json:"limit,omitempty" doc:"At most this many, the most recently active. 50 if left out."`
 }
 
 // ThreadListResult is thread.list's result.
@@ -90,39 +90,33 @@ type ComposerStaged struct {
 	Thread string `json:"thread" doc:"The id of the thread whose composer it was for."`
 }
 
-// ThreadStatusFilter is a ThreadStatus in the words that thread.list filters by.
-type ThreadStatusFilter string
-
-func (ThreadStatusFilter) Values() []string {
-	return []string{"busy", "idle", "attention", "error"}
-}
-
-// ThreadStateFilter is a ThreadState in the words that thread.list filters by.
-type ThreadStateFilter string
-
-func (ThreadStateFilter) Values() []string {
-	return []string{"starting", "connected", "closing", "disconnected"}
-}
-
 // ThreadStatus is what a thread is doing.
 type ThreadStatus string
 
 func (ThreadStatus) Values() []string {
-	return prefixed("THREAD_STATUS_", "BUSY", "IDLE", "NEEDS_ATTENTION", "ERROR")
+	return []string{"busy", "idle", "attention", "error"}
 }
 
 // ThreadState is how a thread's Claude session is.
 type ThreadState string
 
 func (ThreadState) Values() []string {
-	return prefixed("THREAD_STATE_", "STARTING", "CONNECTED", "CLOSING", "DISCONNECTED")
+	return []string{"starting", "connected", "closing", "disconnected"}
+}
+
+// DisconnectReason is why a thread has no Claude process. idle: the app stopped it to save
+// memory. reseed: it was started over.
+type DisconnectReason string
+
+func (DisconnectReason) Values() []string {
+	return []string{"idle", "closed", "exited", "crashed", "daemon-stopped", "daemon-restarted", "spawn-failed", "setup-failed", "setup-cancelled", "reseed"}
 }
 
 // PermissionMode is what a thread may do without asking.
 type PermissionMode string
 
 func (PermissionMode) Values() []string {
-	return prefixed("PERMISSION_MODE_", "SUPERVISED", "ACCEPT_EDITS", "AUTO")
+	return []string{"supervised", "accept-edits", "auto"}
 }
 
 // ThreadSummary is everything the app knows about a thread but for what was said in it, which
@@ -189,7 +183,7 @@ type ThreadSummary struct {
 	ReseedPending      bool                `json:"reseedPending,omitempty" doc:"It is started over once the running turn ends."`
 	TranscriptMissing  bool                `json:"transcriptMissing,omitempty" doc:"Claude Code deleted the conversation, so it cannot go on with it."`
 	ExitCode           int32               `json:"exitCode,omitempty" doc:"What its last process exited with, if that is not 0."`
-	DisconnectReason   string              `json:"disconnectReason,omitempty" doc:"Why it has no process now, such as idle, closed, exited or crashed. The next message starts one."`
+	DisconnectReason   DisconnectReason    `json:"disconnectReason,omitempty" doc:"Why it has no process now. The next message starts one."`
 	LastError          string              `json:"lastError,omitempty"`
 	PluginEnvStale     bool                `json:"pluginEnvStale,omitempty" doc:"What plugins add to its environment changed since it started. A restart applies it."`
 	PluginEnvChange    string              `json:"pluginEnvChange,omitempty" doc:"What changed, with the names of variables and never their values."`
@@ -217,7 +211,7 @@ type LinkedPullRequest struct {
 type LinkedPullRequestRole string
 
 func (LinkedPullRequestRole) Values() []string {
-	return prefixed("LINKED_PULL_REQUEST_ROLE_", "REVIEW")
+	return []string{"review"}
 }
 
 // ThreadRetry is a failed request that Claude is about to repeat.
@@ -249,8 +243,8 @@ type ThreadSetup struct {
 
 // ThreadSetupStep is one step of a thread's setup.
 type ThreadSetupStep struct {
-	Kind        ThreadSetupStepKind   `json:"kind" doc:"NAME names the branch, FETCH gets what it starts from, WORKTREE makes a checkout and START starts Claude."`
-	Status      ThreadSetupStepStatus `json:"status" doc:"WARNING: it failed, and the setup went on without it."`
+	Kind        ThreadSetupStepKind   `json:"kind" doc:"name names the branch, fetch gets what it starts from, worktree makes a checkout and start starts Claude."`
+	Status      ThreadSetupStepStatus `json:"status" doc:"warning: it failed, and the setup went on without it."`
 	ProjectID   string                `json:"projectId,omitempty"`
 	ProjectName string                `json:"projectName,omitempty"`
 	Ref         string                `json:"ref,omitempty" doc:"What is fetched, or what the worktree starts from."`
@@ -267,26 +261,26 @@ type ThreadSetupStep struct {
 type ThreadSetupPhase string
 
 func (ThreadSetupPhase) Values() []string {
-	return prefixed("THREAD_SETUP_PHASE_", "RUNNING", "DONE", "FAILED", "CANCELLED")
+	return []string{"running", "done", "failed", "cancelled"}
 }
 
 // ThreadSetupStepKind is what a step of a thread's setup does.
 type ThreadSetupStepKind string
 
 func (ThreadSetupStepKind) Values() []string {
-	return prefixed("THREAD_SETUP_STEP_KIND_", "NAME", "FETCH", "WORKTREE", "START")
+	return []string{"name", "fetch", "worktree", "start"}
 }
 
 // ThreadSetupStepStatus is how a step of a thread's setup went.
 type ThreadSetupStepStatus string
 
 func (ThreadSetupStepStatus) Values() []string {
-	return prefixed("THREAD_SETUP_STEP_STATUS_", "PENDING", "RUNNING", "DONE", "WARNING", "FAILED")
+	return []string{"pending", "running", "done", "warning", "failed"}
 }
 
 // ThreadReport is what a thread says about its task, for the one that made it.
 type ThreadReport struct {
-	Status  ThreadReportStatus `json:"status" doc:"FINISHED is the app's own: its turn ended without a report, and summary is the start of its last message."`
+	Status  ThreadReportStatus `json:"status" doc:"finished is the app's own: its turn ended without a report, and summary is the start of its last message."`
 	Summary string             `json:"summary,omitempty"`
 	Data    string             `json:"data,omitempty" doc:"A JSON object as text, of up to 16 KiB. Select the other fields when you do not read it."`
 	At      time.Time          `json:"at,omitzero"`
@@ -297,20 +291,25 @@ type ThreadReport struct {
 type ThreadReportStatus string
 
 func (ThreadReportStatus) Values() []string {
-	return prefixed("THREAD_REPORT_STATUS_", "DONE", "BLOCKED", "FAILED", "PROGRESS", "FINISHED")
+	return []string{"done", "blocked", "failed", "progress", "finished"}
 }
+
+// SnoozeEventKind is what sort of thing ends a snooze.
+type SnoozeEventKind string
+
+func (SnoozeEventKind) Values() []string { return []string{"pull-request", "plugin"} }
 
 // ThreadSnoozeEvent is what a thread is snoozed until.
 type ThreadSnoozeEvent struct {
-	Kind       string      `json:"kind" doc:"pull_request or plugin."`
-	Target     string      `json:"target" doc:"owner/name#123, or the plugin and the name of its event with a slash between them."`
-	Condition  string      `json:"condition,omitempty" doc:"What happens to the pull request, such as checks_done or merged. fired for a plugin's event."`
-	Args       []NameValue `json:"args,omitempty" doc:"What the plugin's event was asked for with."`
-	Title      string      `json:"title,omitempty"`
-	PluginName string      `json:"pluginName,omitempty"`
-	Label      string      `json:"label,omitempty" doc:"A few words, such as #812 checks."`
-	WaitingFor string      `json:"waitingFor,omitempty" doc:"The end of a sentence that starts with Snoozed until."`
-	Since      time.Time   `json:"since,omitzero"`
+	Kind       SnoozeEventKind             `json:"kind"`
+	Target     string                      `json:"target" doc:"owner/name#123, or the plugin and the name of its event with a slash between them."`
+	Condition  ThreadSubscriptionCondition `json:"condition,omitempty" doc:"What happens to the pull request. fired for a plugin's event."`
+	Args       []NameValue                 `json:"args,omitempty" doc:"What the plugin's event was asked for with."`
+	Title      string                      `json:"title,omitempty"`
+	PluginName string                      `json:"pluginName,omitempty"`
+	Label      string                      `json:"label,omitempty" doc:"A few words, such as #812 checks."`
+	WaitingFor string                      `json:"waitingFor,omitempty" doc:"The end of a sentence that starts with Snoozed until."`
+	Since      time.Time                   `json:"since,omitzero"`
 }
 
 // NameValue is one entry of a list of names with their values.

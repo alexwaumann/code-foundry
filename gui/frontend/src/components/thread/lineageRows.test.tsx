@@ -116,7 +116,7 @@ describe("Created by note", () => {
   });
 
   it("a wake message: a collapsed Woken by note instead of a bubble, its payload once expanded", () => {
-    const json = JSON.stringify({ kind: "thread", thread: { id: "p", name: "", status: "needs_attention", status_reason: "finished", report: { status: "done", summary: "6 tests pass" } } });
+    const json = JSON.stringify({ kind: "thread", thread: { id: "p", name: "", status: "attention", status_reason: "finished", report: { status: "done", summary: "6 tests pass" } } });
     const wake: ThreadItemView = { ...user, id: "w", text: `[code-foundry wake] Thread p is idle: finished.\n\`\`\`json\n${json}\n\`\`\``, wake: { title: "Thread p is idle: finished.", json } };
     const el = show([wake]);
     expect(el.querySelector(".bubble")).toBeNull();
@@ -140,7 +140,7 @@ describe("Created by note", () => {
     setThreads([t("p", live), t("s", { ...live, createdBy: "p" }), t("c", { ...live, createdBy: "s" })]);
     const select = vi.fn();
     useUiStore.setState({ select } as never);
-    const wake = (id: string, from: string): ThreadItemView => ({ ...user, id, text: "x", wake: { title: `Thread ${from} is idle: finished.`, json: JSON.stringify({ kind: "thread", thread: { id: from, name: from, status: "needs_attention", status_reason: "finished" } }) } });
+    const wake = (id: string, from: string): ThreadItemView => ({ ...user, id, text: "x", wake: { title: `Thread ${from} is idle: finished.`, json: JSON.stringify({ kind: "thread", thread: { id: from, name: from, status: "attention", status_reason: "finished" } }) } });
     const el = show([wake("w1", "c"), wake("w2", "p")]);
     const [child, lead] = el.querySelectorAll<HTMLElement>('[data-testid="thread-wake-note-link"]');
     fireEvent.click(child as HTMLElement);
@@ -150,7 +150,7 @@ describe("Created by note", () => {
   });
 
   it("a wake for an action run: a red cross, the action's name as plain text", () => {
-    const json = JSON.stringify({ kind: "action_run", run: { id: "r-1", action_name: "Slow", exit_code: 3, output_tail: "built 42 files\n" } });
+    const json = JSON.stringify({ kind: "action-run", run: { id: "r-1", action_name: "Slow", exit_code: 3, output_tail: "built 42 files\n" } });
     const el = show([{ ...user, id: "w", text: "x", wake: { title: 'Action "Slow" run r-1 finished with exit 3.', json } }]);
     const row = q(el, "thread-wake-note") as HTMLElement;
     expect(row.querySelector("svg")?.getAttribute("class")).toContain("t-red");

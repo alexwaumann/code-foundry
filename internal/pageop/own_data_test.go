@@ -95,8 +95,8 @@ func TestSearchWatches(t *testing.T) {
 		m := manager(t, d.Deps)
 		running, find := watches(t, m, "search.get", `{"id":"a-1"}`), watches(t, m, "search.get", `{"id":"f-1"}`)
 		recent, activity := watches(t, m, "search.recent", `{}`), watches(t, m, "search.activity", `{}`)
-		running.want("at first", `"mode":"SEARCH_MODE_AGENT","query":"where","createdAt":"1970-01-01T00:00:01Z","status":"SEARCH_STATUS_RUNNING"`)
-		find.want("at first", `"mode":"SEARCH_MODE_FIND"`)
+		running.want("at first", `"mode":"agent","query":"where","createdAt":"1970-01-01T00:00:01Z","status":"running"`)
+		find.want("at first", `"mode":"find"`)
 		recent.want("at first", `{"entries":[{"id":"a-1"`)
 		activity.want("at first", `{"running":1,"runningId":"a-1"`)
 
@@ -122,7 +122,7 @@ func TestSearchWatches(t *testing.T) {
 		bus.Publish(d.Bus, search.Changed{ID: "a-1"})
 		time.Sleep(time.Second)
 		got := running.next()
-		for _, want := range []string{`"status":"SEARCH_STATUS_DONE"`, `"answer":"Here [1]."`, `"durationMs":1500`, `"hits":[{"n":1,"threadId":"s-1","threadName":"One"`, `"speaker":"SEARCH_SPEAKER_USER"`, `"quote":"it is"`} {
+		for _, want := range []string{`"status":"done"`, `"answer":"Here [1]."`, `"durationMs":1500`, `"hits":[{"n":1,"threadId":"s-1","threadName":"One"`, `"speaker":"user"`, `"quote":"it is"`} {
 			if !strings.Contains(got, want) {
 				t.Errorf("done: %s, want %s", got, want)
 			}
@@ -200,7 +200,7 @@ func TestDictationWatches(t *testing.T) {
 		m := manager(t, d)
 		status, session := watches(t, m, "dictation.status", `{}`), watches(t, m, "dictation.session", `{}`)
 		got := status.next()
-		for _, want := range []string{`"state":"DICTATION_STATE_ERROR"`, `"error":"no disk"`, `"download":{"receivedBytes":3,"totalBytes":9`, `"devices":[{"uid":"mac"`, `"microphonePick":{"state":"plain"`} {
+		for _, want := range []string{`"state":"error"`, `"error":"no disk"`, `"download":{"receivedBytes":3,"totalBytes":9`, `"devices":[{"uid":"mac"`, `"microphonePick":{"state":"plain"`} {
 			if !strings.Contains(got, want) {
 				t.Errorf("%s, want %s", got, want)
 			}
@@ -232,6 +232,6 @@ func TestDictationWatches(t *testing.T) {
 		time.Sleep(time.Second)
 		f.set(func() { f.said.Reason = dictation.EndSilence })
 		bus.Publish(d.Bus, dictation.SessionEvent{SessionID: "d-1", Kind: dictation.SessionEnded, Reason: dictation.EndSilence})
-		session.want("the end", `"open":false,"startedAt":"1970-01-01T00:00:07Z","endReason":"DICTATION_END_REASON_SILENCE"`)
+		session.want("the end", `"open":false,"startedAt":"1970-01-01T00:00:07Z","endReason":"silence"`)
 	})
 }

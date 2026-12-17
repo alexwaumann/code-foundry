@@ -21,6 +21,11 @@ func TestCompilePredicateErrors(t *testing.T) {
 		{`"unterminated`, "unterminated string"},
 		{`thread & project`, `unexpected "&"`},
 		{`thread.id == 1.2.3`, "bad number"},
+		{`thread.status == "needs attention"`, `thread.status is never "needs attention": write "attention"`},
+		{`thread.status in ["busy", "working"]`, `thread.status is never "working": it is one of busy, idle, attention, error`},
+		{`"FAILURE" in pr.checks.conclusion`, `pr.checks.conclusion is never "FAILURE": write "failure"`},
+		{`!(pr.checks.conclusion in ["TIMED_OUT"])`, `write "timed-out"`},
+		{`pr.checks.conclusion =~ /^(FAILURE|TIMED_OUT)$/`, "pr.checks.conclusion never matches"},
 		{strings.Repeat("!", 40) + "thread", "nested too deeply"},
 		{strings.Repeat("a", MaxPredicate+1), "longer than"},
 	}

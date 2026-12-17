@@ -6,10 +6,10 @@ import { Avatar } from "./images.js";
 import { Empty, Time } from "./common.js";
 import { conversation } from "./model.js";
 function Comment({ comment, now, links, timeline }) {
-    const review = comment.kind === "PULL_REQUEST_COMMENT_KIND_REVIEW";
-    return _jsxs("div", { className: "comment", children: [_jsxs("div", { className: "meta text-caption", children: [_jsx(Avatar, { login: comment.author, url: comment.authorAvatarUrl }), _jsx("strong", { children: comment.author || "unknown" }), comment.reviewState === "PULL_REQUEST_REVIEW_STATE_APPROVED" ? _jsx("span", { className: "success", children: "approved" }) :
-                        comment.reviewState === "PULL_REQUEST_REVIEW_STATE_CHANGES_REQUESTED" ? _jsx("span", { className: "error", children: "Changes requested" }) :
-                            comment.reviewState === "PULL_REQUEST_REVIEW_STATE_DISMISSED" ? "Review dismissed" : review ? "reviewed" : timeline ? "commented" : null, _jsx(Time, { value: comment.createdAt, now: now, relative: true }), comment.url && _jsx("button", { className: "permalink push", title: "Open on GitHub", "aria-label": "Open " + (review ? "review" : "comment") + " by " + comment.author + " on GitHub", onClick: () => links.external(comment.url), children: _jsx(ExternalLink, {}) })] }), comment.body && _jsx("div", { className: "markdown", children: _jsx(Markdown, { ...links.markdown, text: comment.body }) })] });
+    const review = comment.kind === "review";
+    return _jsxs("div", { className: "comment", children: [_jsxs("div", { className: "meta text-caption", children: [_jsx(Avatar, { login: comment.author, url: comment.authorAvatarUrl }), _jsx("strong", { children: comment.author || "unknown" }), comment.reviewState === "approved" ? _jsx("span", { className: "success", children: "approved" }) :
+                        comment.reviewState === "changes-requested" ? _jsx("span", { className: "error", children: "Changes requested" }) :
+                            comment.reviewState === "dismissed" ? "Review dismissed" : review ? "reviewed" : timeline ? "commented" : null, _jsx(Time, { value: comment.createdAt, now: now, relative: true }), comment.url && _jsx("button", { className: "permalink push", title: "Open on GitHub", "aria-label": "Open " + (review ? "review" : "comment") + " by " + comment.author + " on GitHub", onClick: () => links.external(comment.url), children: _jsx(ExternalLink, {}) })] }), comment.body && _jsx("div", { className: "markdown", children: _jsx(Markdown, { ...links.markdown, text: comment.body }) })] });
 }
 export function Discussion({ detail, now, links, timeline }) {
     const [oldest, setOldest] = useDraft("oldestComments", false);

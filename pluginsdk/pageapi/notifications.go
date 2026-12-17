@@ -32,14 +32,14 @@ type Notifications struct {
 type NotificationLevel string
 
 func (NotificationLevel) Values() []string {
-	return prefixed("NOTIFICATION_LEVEL_", "UNSPECIFIED", "INFO", "WARNING", "ERROR")
+	return []string{"info", "warning", "error"}
 }
 
 // NotificationStatus is where a notification is.
 type NotificationStatus string
 
 func (NotificationStatus) Values() []string {
-	return prefixed("NOTIFICATION_STATUS_", "UNSPECIFIED", "SHOWN", "SNOOZED", "SCHEDULED", "DISMISSED", "WITHDRAWN", "RESOLVED")
+	return []string{"shown", "snoozed", "scheduled", "dismissed", "withdrawn", "resolved"}
 }
 
 // Notification is one in the bell.

@@ -17,10 +17,10 @@ export function Metadata({ detail, manage, links, now }: MetadataProps) {
     <MetadataField label="Reviewers">
       {detail.reviewers.map(r => {
         const label = r.requested ? "Review requested" : r.stale ? "Outdated" :
-          r.state === "PULL_REQUEST_REVIEW_STATE_APPROVED" ? "Approved" :
-          r.state === "PULL_REQUEST_REVIEW_STATE_CHANGES_REQUESTED" ? "Changes requested" :
-          r.state === "PULL_REQUEST_REVIEW_STATE_COMMENTED" ? "Commented" :
-          r.state === "PULL_REQUEST_REVIEW_STATE_DISMISSED" ? "Dismissed" : "Pending";
+          r.state === "approved" ? "Approved" :
+          r.state === "changes-requested" ? "Changes requested" :
+          r.state === "commented" ? "Commented" :
+          r.state === "dismissed" ? "Dismissed" : "Pending";
         const tone = label === "Approved" ? "success" : label === "Changes requested" ? "error" : r.requested ? "warning" : "muted";
         return <div key={(r.isTeam ? "team:" : "user:") + r.login} className={"identity reviewer text-caption " + tone}>
           <Avatar login={r.login} url={r.avatarUrl} />

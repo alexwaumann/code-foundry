@@ -16,6 +16,7 @@ import { EDITOR_APPS } from "./gitops";
 import { goQuote } from "./invoke";
 import { limited } from "./pageOwnReads";
 import { pageReadFailed, pageReadRefused } from "./pageReadFailed";
+import { publicWord } from "./publicValue";
 import type { World } from "./world";
 
 type Args<K extends keyof ReadTypes> = ReadTypes[K][0];
@@ -23,7 +24,7 @@ type RunInit = MessageInitShape<typeof ActionRunSchema>;
 
 const iso = (at: Timestamp | undefined) => (at ? timestampDate(at).toISOString() : undefined);
 /** A protobuf enum's value as a page's word: PR_CREATE is pr-create. */
-const word = (name: string | undefined) => (name ?? "").toLowerCase().replaceAll("_", "-");
+const word = (name: string | undefined) => publicWord(name ?? "");
 
 function needId(id: string, whose: string): string {
   if (!id) throw pageReadRefused(`expected ${whose} id`);

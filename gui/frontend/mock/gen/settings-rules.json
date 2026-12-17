@@ -95,12 +95,12 @@
     "threads.snooze_events": "snoozeEvents"
   },
   "snoozePullRequestEvents": [
-    "checks_done",
+    "checks-done",
     "review",
     "merged",
     "comment",
-    "head_pushed",
+    "head-pushed",
     "closed",
-    "review_requested"
+    "review-requested"
   ]
 }

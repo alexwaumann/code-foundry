@@ -82,7 +82,7 @@ func transcriptItem(m *v1.ThreadItem, kind thread.ItemKind, whole bool) pageapi.
 	case *v1.ThreadItem_Permission, *v1.ThreadItem_Question:
 		r := requestOf(m)
 		out.Request = &pageapi.TranscriptRequest{
-			ThreadRequest: threadRequest(m, whole), State: named[pageapi.ThreadRequestState](r.GetState()), Decision: r.GetDecision(), Message: r.GetMessage(),
+			ThreadRequest: threadRequest(m, whole), State: named[pageapi.ThreadRequestState](r.GetState()), Decision: closed[pageapi.RequestDecision](r.GetDecision()), Message: r.GetMessage(),
 		}
 		out.Cut = out.Request.InputCut
 		for question, answer := range r.GetAnswers() {
@@ -101,7 +101,7 @@ func transcriptItem(m *v1.ThreadItem, kind thread.ItemKind, whole bool) pageapi.
 	case *v1.ThreadItem_Compaction:
 		c := p.Compaction
 		out.Text = text(c.GetSummary(), maxItemText)
-		out.Compaction = &pageapi.Compaction{Trigger: c.GetTrigger(), Before: int(c.GetPreTokens()), After: int(c.GetPostTokens())}
+		out.Compaction = &pageapi.Compaction{Trigger: closed[pageapi.CompactionTrigger](c.GetTrigger()), Before: int(c.GetPreTokens()), After: int(c.GetPostTokens())}
 	case *v1.ThreadItem_CommandOutput:
 		out.Text = text(p.CommandOutput.GetText(), maxItemText)
 	case *v1.ThreadItem_Note:

@@ -59,7 +59,7 @@ cf.ready.then(
         }
         const list = r.data.threads;
         $("threads").textContent = String(list.length);
-        $("waiting").textContent = String(list.filter((t) => t.status === "THREAD_STATUS_NEEDS_ATTENTION").length);
+        $("waiting").textContent = String(list.filter((t) => t.status === "attention").length);
         $("rows").innerHTML = "";
         for (const t of list.slice(0, 3)) {
           const row = document.createElement("div");
