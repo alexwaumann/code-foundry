@@ -997,7 +997,8 @@ export type PageCheckProblem = Message<"codefoundry.v1.PageCheckProblem"> & {
   call: string;
 
   /**
-   * For bridge: the bridge error code (one of pageapi.ErrorCodes), or outdated for a page written for an earlier contract.
+   * For bridge: the bridge error code (one of pageapi.ErrorCodes), outdated for a page written for an earlier contract,
+   * or unsupported for one that loads the script of a contract that this Code Foundry does not have.
    *
    * @generated from field: string code = 3;
    */

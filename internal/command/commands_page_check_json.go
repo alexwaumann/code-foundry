@@ -69,8 +69,9 @@ type PageCheckProblem struct {
 	// Call is, for bridge and unsupported, the call (a verb, cf.watch("resource"), cf.fetch
 	// host, alert).
 	Call string `json:"call,omitempty"`
-	// Code is, for bridge, the bridge error code (one of pageapi.ErrorCodes), or outdated for
-	// a page written for an earlier contract.
+	// Code is, for bridge, the bridge error code (one of pageapi.ErrorCodes), outdated for
+	// a page written for an earlier contract, or unsupported for one that loads the script of a
+	// contract that this Code Foundry does not have.
 	Code    string `json:"code,omitempty"`
 	Message string `json:"message"`
 	// Where is "page.html:42:13", or the URL that did not load.

@@ -7,10 +7,8 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
 )
 
-// The plugin store's hooks into the thread store (docs/notes/plugins-3-events-flags-env.md):
-// the session environment (pluginSpawnExtras, the thread store's spawn extras from the
-// plugin store). Thread flags are notifications now (plugin_flags.go). Neither store
-// imports the other.
+// The plugin store's hook into the thread store: the session environment (pluginSpawnExtras,
+// the thread store's spawn extras from the plugin store). Neither store imports the other.
 
 // kindError reads as err and matches kind (errors.Is) as well as err's own chain.
 type kindError struct{ kind, err error }

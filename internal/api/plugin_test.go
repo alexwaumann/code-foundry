@@ -17,6 +17,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin/plugintest"
 	"github.com/alexwaumann/code-foundry/pluginsdk"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 func newPluginServer(t *testing.T) (*plugintest.Fake, codefoundryv1connect.PluginServiceClient) {
@@ -58,7 +59,7 @@ func helloPlugin() plugin.Plugin {
 		Manifest: pluginsdk.Manifest{
 			Name: "hello", DisplayName: "Hello", Version: "0.1.0", Protocol: 2, Exec: []string{"bin/hello"},
 			Commands: []pluginsdk.CommandSpec{{Name: "greet", Title: "Greet"}},
-			Surfaces: []pluginsdk.SurfaceSpec{{ID: "main", Title: "Hello", Scope: "thread", Placement: []string{"panel"}}},
+			Surfaces: []pluginsdk.SurfaceSpec{{ID: "main", Title: "Hello", Scope: "thread", Placement: []pageapi.PluginPlacement{"panel"}}},
 		},
 	}
 }

@@ -14,6 +14,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/shot"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/pluginsdk"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // Plugin implements codefoundryv1connect.PluginServiceHandler over a plugin.Store.
@@ -243,6 +244,11 @@ func pluginsToProto(ps []plugin.Plugin) []*v1.Plugin {
 
 func pluginToProto(p plugin.Plugin) *v1.Plugin {
 	mf := p.Manifest
+	if p.NeedsUpdate != "" {
+		// Made for another protocol: what this one has no words for is left out, and the rest,
+		// with the plugin's name, version and what to update, is shown.
+		mf = mf.Supported()
+	}
 	out := &v1.Plugin{
 		Name: p.Name, DisplayName: p.DisplayName(), Version: mf.Version, Description: mf.Description,
 		State: pluginStates[p.State], NeedsUpdate: updateNeeds[p.NeedsUpdate], Enabled: p.Enabled,
@@ -263,9 +269,13 @@ func pluginToProto(p plugin.Plugin) *v1.Plugin {
 			scope = pluginsdk.ScopeThread
 		}
 		if len(placements) == 0 {
-			placements = []string{pluginsdk.PlacementPanel}
+			placements = []pageapi.PluginPlacement{pluginsdk.PlacementPanel}
 		}
-		out.Surfaces = append(out.Surfaces, &v1.PluginSurface{Id: s.ID, Title: s.Title, Icon: s.Icon, Scope: scope, Placements: placements,
+		words := make([]string, len(placements))
+		for i, p := range placements {
+			words[i] = string(p)
+		}
+		out.Surfaces = append(out.Surfaces, &v1.PluginSurface{Id: s.ID, Title: s.Title, Icon: s.Icon, Scope: string(scope), Placements: words,
 			Provides: s.Provides, When: s.When, ShowCommand: plugin.ShowCommand(p.Name, s.ID), Kind: plugin.SurfaceKind(p.Name, s.ID)})
 	}
 	out.Wakes = pluginWakesToProto(p.Name, mf.Wakes)

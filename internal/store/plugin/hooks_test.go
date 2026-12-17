@@ -190,3 +190,55 @@ func sawEnvChanged(sub *bus.Subscription[plugin.Event], name string) bool {
 		}
 	}
 }
+
+// A plugin made for another Code Foundry changes no spawn: its saved contribution and its
+// switch wait for the version that runs, which applies the contribution again at once.
+func TestIncompatibleSessionEnvironment(t *testing.T) {
+	e := newEnv(t, nil)
+	pkg := e.install(e.opts.Dir, "hooks", "pushenv", hooksManifest("hooks"))
+	m := e.start()
+	if _, err := m.Enable(context.Background(), "hooks", true); err != nil {
+		t.Fatal(err)
+	}
+	e.eventually("the push", func() bool { return e.envKeys("hooks") == "CF_HELLO=1" })
+	if err := m.Close(); err != nil {
+		t.Fatal(err)
+	}
+	manifest, err := os.ReadFile(filepath.Join(pkg, "plugin.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	older := strings.Replace(string(manifest), `"protocol": 2`, `"protocol": 1`, 1)
+	if older == string(manifest) {
+		t.Fatalf("no protocol in %s", manifest)
+	}
+	if err := os.WriteFile(filepath.Join(pkg, "plugin.json"), []byte(older), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	e.setMode(pkg, "quietenv")
+	m = e.start()
+	if p, _ := m.Snapshot().Plugin("hooks"); p.State != plugin.StateIncompatible || !p.Enabled {
+		t.Fatalf("plugin %+v", p)
+	}
+	if c := m.SessionEnvironment(context.Background(), plugin.SpawnScope{ProjectID: "p"}, true); len(c.Env)+len(c.PathPrepend)+len(c.AddDirs)+len(c.Sources) != 0 {
+		t.Errorf("an incompatible plugin's contribution reached a spawn: %+v", c)
+	}
+	if k := e.envKeys(""); k != "" {
+		t.Errorf("applied environments: %q", k)
+	}
+	var n int
+	if err := e.opts.DB.QueryRow(`SELECT count(*) FROM plugin_environments`).Scan(&n); err != nil || n != 1 {
+		t.Errorf("saved environments: %d, %v", n, err)
+	}
+
+	if err := os.WriteFile(filepath.Join(pkg, "plugin.json"), manifest, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.Reload(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if c := m.SessionEnvironment(context.Background(), plugin.SpawnScope{ProjectID: "p"}, false); !slices.Equal(c.Env, []string{"CF_HELLO=1"}) {
+		t.Errorf("after the update: %+v", c)
+	}
+}

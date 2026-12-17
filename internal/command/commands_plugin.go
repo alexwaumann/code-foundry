@@ -180,6 +180,14 @@ func RegisterPlugin(r *Registry, b PluginBackend) error {
 				followArg,
 			},
 			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
+				// The read's limit is 1 at least, and a page that gives 0 is refused: so is the flag.
+				if a.Int("limit") < 1 {
+					return Result{}, InvalidArg("limit", "limit is 1 to 1000, not %d", a.Int("limit"))
+				}
+				// Following prints the newest lines on, so it cannot start from a cursor.
+				if a.Bool("follow") && (a.String("before") != "" || a.String("after") != "") {
+					return Result{}, InvalidArg("follow", "--follow prints the newest lines and goes on: give it without --before or --after")
+				}
 				log, err := readOperation[pageapi.PluginLog](ctx, r, "plugin.logs", pageapi.PluginLogsArgs{
 					Name: a.String("name"), Limit: a.Int("limit"), Before: a.String("before"), After: a.String("after"),
 				})

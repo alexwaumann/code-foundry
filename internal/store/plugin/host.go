@@ -43,18 +43,28 @@ func notServed(method string) error {
 	return pluginsdk.NewError(pluginsdk.CodeMethodNotFound, "%s is not available in this Code Foundry", method)
 }
 
-// handle serves a plugin's request (on the Conn's goroutine for it).
+// handle serves a plugin's request (on the Conn's goroutine for it). Its params are checked
+// against the protocol's declaration first (pluginsdk.CheckParams), the one place for every
+// method, so no method takes a name it does not have as one left out.
 func (a *actor) handle(ctx context.Context, method string, params json.RawMessage) (any, error) {
 	serve, ok := hostMethods[method]
 	if !ok {
 		return nil, pluginsdk.NewError(pluginsdk.CodeMethodNotFound, "unknown method %q", method)
 	}
+	if err := pluginsdk.CheckParams(method, params); err != nil {
+		return nil, err
+	}
 	return serve(a, ctx, params)
 }
 
-// notify serves a plugin's notification.
+// notify serves a plugin's notification. One whose params are not the protocol's is dropped,
+// with a line in the plugin's log, since a notification has no answer to say so.
 func (a *actor) notify(_ context.Context, method string, params json.RawMessage) {
 	if fn, ok := hostNotifications[method]; ok {
+		if err := pluginsdk.CheckParams(method, params); err != nil {
+			a.hostLogAt("warn", "dropped: %v", err)
+			return
+		}
 		fn(a, params)
 		return
 	}

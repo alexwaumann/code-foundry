@@ -134,8 +134,10 @@ func load(root string) (contract, error) {
 	for _, m := range pluginsdk.Methods() {
 		l.method(m)
 	}
+	// plugin.json is what the author of a plugin writes, as a call's arguments are.
+	l.typ(reflect.TypeFor[pluginsdk.Manifest](), true)
 	l.out.enums = append(l.out.enums, l.source.constants("pluginsdk")...)
-	// The rest of what pluginsdk declares, such as the manifest, as far as the source tells.
+	// The rest of what pluginsdk declares, as far as the source tells.
 	read := map[string]bool{}
 	for t := range l.seen {
 		if directory(t) == "pluginsdk" {

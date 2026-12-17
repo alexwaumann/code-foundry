@@ -4666,7 +4666,8 @@
         },
         {
           "name": "protocol",
-          "type": "number"
+          "type": "number",
+          "optional": true
         },
         {
           "name": "capabilities",
@@ -4698,7 +4699,8 @@
         {
           "name": "exitCode",
           "type": "number",
-          "optional": true
+          "optional": true,
+          "empty": true
         },
         {
           "name": "endedAt",
@@ -5000,8 +5002,7 @@
     },
     "PluginPlacement": {
       "values": [
-        "panel",
-        "settings"
+        "panel"
       ]
     },
     "PluginRegistry": {

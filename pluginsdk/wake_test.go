@@ -8,7 +8,7 @@ import (
 func TestManifestWakes(t *testing.T) {
 	tick := func() WakeSpec {
 		return WakeSpec{Name: "tick", Title: "Tick", Scope: WakeScopeGlobal,
-			Args: []WakeArgSpec{{Name: "every", Type: ArgDuration, Default: "10s"}}}
+			Args: []WakeArgSpec{{Name: "every", Type: WakeArgDuration, Default: "10s"}}}
 	}
 	tests := []struct {
 		name   string
@@ -24,20 +24,20 @@ func TestManifestWakes(t *testing.T) {
 		{name: "title missing", mutate: func(m *Manifest) { m.Wakes[0].Title = "" }, want: "wakes[0].title"},
 		{name: "scope pr", mutate: func(m *Manifest) { m.Wakes[0].Scope = WakeScopePR }},
 		{name: "scope unknown", mutate: func(m *Manifest) { m.Wakes[0].Scope = "worktree" }, want: "unknown scope"},
-		{name: "arg type unknown", mutate: func(m *Manifest) { m.Wakes[0].Args[0].Type = ArgPath }, want: "unknown type"},
+		{name: "arg type unknown", mutate: func(m *Manifest) { m.Wakes[0].Args[0].Type = "path" }, want: "unknown type"},
 		{name: "arg duration default bad", mutate: func(m *Manifest) { m.Wakes[0].Args[0].Default = "soon" }, want: "default"},
 		{name: "arg duration default zero", mutate: func(m *Manifest) { m.Wakes[0].Args[0].Default = "0s" }, want: "over zero"},
 		{name: "arg context pr", mutate: func(m *Manifest) {
 			m.Wakes[0].Args = append(m.Wakes[0].Args, WakeArgSpec{Name: "pr", Context: WakeContextPR, Required: true})
 		}},
-		{name: "arg context worktree", mutate: func(m *Manifest) { m.Wakes[0].Args[0] = WakeArgSpec{Name: "w", Context: ArgContextWorktree} }, want: "unknown context"},
+		{name: "arg context worktree", mutate: func(m *Manifest) { m.Wakes[0].Args[0] = WakeArgSpec{Name: "w", Context: "worktree"} }, want: "unknown context"},
 		{name: "arg context on int", mutate: func(m *Manifest) {
-			m.Wakes[0].Args[0] = WakeArgSpec{Name: "n", Type: ArgInt, Context: WakeContextThread}
+			m.Wakes[0].Args[0] = WakeArgSpec{Name: "n", Type: WakeArgInt, Context: WakeContextThread}
 		}, want: "must be a string"},
 		{name: "arg required with default", mutate: func(m *Manifest) { m.Wakes[0].Args[0].Required = true }, want: "required arg"},
 		{name: "arg twice", mutate: func(m *Manifest) { m.Wakes[0].Args = append(m.Wakes[0].Args, m.Wakes[0].Args[0]) }, want: "declared twice"},
 		{name: "arg enum default", mutate: func(m *Manifest) {
-			m.Wakes[0].Args[0] = WakeArgSpec{Name: "on", Type: ArgEnum, Enum: []string{"pass", "fail"}, Default: "maybe"}
+			m.Wakes[0].Args[0] = WakeArgSpec{Name: "on", Type: WakeArgEnum, Enum: []string{"pass", "fail"}, Default: "maybe"}
 		}, want: "want one of"},
 		{name: "too many", mutate: func(m *Manifest) {
 			for range MaxWakes {
@@ -90,15 +90,15 @@ func TestWakeArgCheck(t *testing.T) {
 		{WakeArgSpec{Name: "x"}, "", "empty"},
 		{WakeArgSpec{Name: "x"}, "two\nlines", "one line"},
 		{WakeArgSpec{Name: "x"}, strings.Repeat("a", MaxWakeArgLen+1), "longer"},
-		{WakeArgSpec{Name: "n", Type: ArgInt}, "12", ""},
-		{WakeArgSpec{Name: "n", Type: ArgInt}, "1.5", "integer"},
-		{WakeArgSpec{Name: "b", Type: ArgBool}, "true", ""},
-		{WakeArgSpec{Name: "b", Type: ArgBool}, "yes", "true or false"},
-		{WakeArgSpec{Name: "e", Type: ArgEnum, Enum: []string{"a"}}, "a", ""},
-		{WakeArgSpec{Name: "e", Type: ArgEnum, Enum: []string{"a"}}, "b", "one of"},
-		{WakeArgSpec{Name: "d", Type: ArgDuration}, "1m30s", ""},
-		{WakeArgSpec{Name: "d", Type: ArgDuration}, "-1s", "over zero"},
-		{WakeArgSpec{Name: "d", Type: ArgDuration}, "10", "duration"},
+		{WakeArgSpec{Name: "n", Type: WakeArgInt}, "12", ""},
+		{WakeArgSpec{Name: "n", Type: WakeArgInt}, "1.5", "integer"},
+		{WakeArgSpec{Name: "b", Type: WakeArgBool}, "true", ""},
+		{WakeArgSpec{Name: "b", Type: WakeArgBool}, "yes", "true or false"},
+		{WakeArgSpec{Name: "e", Type: WakeArgEnum, Enum: []string{"a"}}, "a", ""},
+		{WakeArgSpec{Name: "e", Type: WakeArgEnum, Enum: []string{"a"}}, "b", "one of"},
+		{WakeArgSpec{Name: "d", Type: WakeArgDuration}, "1m30s", ""},
+		{WakeArgSpec{Name: "d", Type: WakeArgDuration}, "-1s", "over zero"},
+		{WakeArgSpec{Name: "d", Type: WakeArgDuration}, "10", "duration"},
 	} {
 		err := tt.arg.Check(tt.v)
 		switch {

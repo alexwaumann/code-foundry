@@ -432,3 +432,30 @@ var hostFacts = map[string]int{"project.slug": 1}
 		t.Errorf("a directory without Go files: %v", s.errs)
 	}
 }
+
+// TestManifestRead: plugin.json is read from its types, as what an author writes, with the
+// values of each closed set in it.
+func TestManifestRead(t *testing.T) {
+	c, err := load("../..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"Manifest", "CommandSpec", "ArgSpec", "SurfaceSpec", "WakeSpec", "WakeArgSpec"} {
+		i := slices.IndexFunc(c.types, func(o object) bool { return o.name == name })
+		if i < 0 || !c.types[i].args {
+			t.Errorf("%s is not read", name)
+		}
+	}
+	i := slices.IndexFunc(c.types, func(o object) bool { return o.name == "ArgSpec" })
+	if i >= 0 {
+		j := slices.IndexFunc(c.types[i].fields, func(m member) bool { return m.name == "type" })
+		if j < 0 || c.types[i].fields[j].kind != oneOf || !slices.Equal(c.types[i].fields[j].values, pluginsdk.ArgType("").Values()) {
+			t.Errorf("ArgSpec.type is not a closed set")
+		}
+	}
+	for _, name := range []string{"ArgType", "ArgContext", "PluginScope", "PluginPlacement", "PluginWakeArgType", "CompanionOp"} {
+		if !slices.ContainsFunc(c.enums, func(e enum) bool { return e.name == name && len(e.values) > 0 }) {
+			t.Errorf("no values of %s", name)
+		}
+	}
+}

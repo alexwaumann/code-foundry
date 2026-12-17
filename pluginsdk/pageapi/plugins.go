@@ -77,7 +77,7 @@ type PluginDetails struct {
 	DevPath         string               `json:"devPath,omitempty"`
 	DevWatch        bool                 `json:"devWatch,omitempty" doc:"It is built again when a file there changes."`
 	DevBuild        *PluginDevBuild      `json:"devBuild,omitempty"`
-	Protocol        int32                `json:"protocol" doc:"Of the plugin SDK that it was built with. 0 until it ran."`
+	Protocol        int32                `json:"protocol,omitempty" doc:"Of the plugin SDK that it was built with, as it said when it started. Left out until it ran."`
 	Capabilities    []string             `json:"capabilities" doc:"Of the plugin SDK, as it said when it started."`
 	MinHostVersion  string               `json:"minHostVersion,omitempty" doc:"The oldest Code Foundry it runs on."`
 	BackgroundTabs  bool                 `json:"backgroundTabs,omitempty" doc:"Its tabs go on while they are hidden."`
@@ -120,7 +120,7 @@ func (PluginScope) Values() []string {
 // PluginPlacement is where a plugin's page is offered.
 type PluginPlacement string
 
-func (PluginPlacement) Values() []string { return []string{"panel", "settings"} }
+func (PluginPlacement) Values() []string { return []string{"panel"} }
 
 // PluginWakeScope is what one subscription to a plugin's event is about.
 type PluginWakeScope string
@@ -185,7 +185,7 @@ func (PluginDevBuildState) Values() []string {
 type PluginDevBuild struct {
 	Command  string              `json:"command"`
 	State    PluginDevBuildState `json:"state,omitempty" doc:"Left out when it is not built yet."`
-	ExitCode int32               `json:"exitCode,omitempty" doc:"-1 if it did not start or took too long."`
+	ExitCode *int32              `json:"exitCode,omitempty" doc:"Of the last build that ended, at endedAt: 0 when it went well, -1 if it did not start or took too long. Left out before one ended."`
 	EndedAt  time.Time           `json:"endedAt,omitzero"`
 }
 

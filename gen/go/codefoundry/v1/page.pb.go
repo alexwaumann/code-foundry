@@ -1874,7 +1874,8 @@ type PageCheckProblem struct {
 	Kind string `protobuf:"bytes,1,opt,name=kind,proto3" json:"kind,omitempty"`
 	// For bridge and unsupported: the call (a verb, cf.watch("resource"), cf.fetch host, alert).
 	Call string `protobuf:"bytes,2,opt,name=call,proto3" json:"call,omitempty"`
-	// For bridge: the bridge error code (one of pageapi.ErrorCodes), or outdated for a page written for an earlier contract.
+	// For bridge: the bridge error code (one of pageapi.ErrorCodes), outdated for a page written for an earlier contract,
+	// or unsupported for one that loads the script of a contract that this Code Foundry does not have.
 	Code    string `protobuf:"bytes,3,opt,name=code,proto3" json:"code,omitempty"`
 	Message string `protobuf:"bytes,4,opt,name=message,proto3" json:"message,omitempty"`
 	// Where: "page.html:42:13", or the URL that did not load.

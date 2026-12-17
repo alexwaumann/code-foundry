@@ -11,6 +11,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/layout"
 	"github.com/alexwaumann/code-foundry/pluginsdk"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // Availability in the command registry: a manifest command's when clause is its When,
@@ -42,7 +43,7 @@ type ShowResult = command.PluginTab
 
 // threadScoped reports whether a surface of scope shows a thread's: its tab is linked to that
 // thread (a pull request surface is the thread's pull request's).
-func threadScoped(scope string) bool {
+func threadScoped(scope pageapi.PluginScope) bool {
 	return scope == pluginsdk.ScopeThread || scope == pluginsdk.ScopePR
 }
 
@@ -56,7 +57,7 @@ func SurfaceKind(plugin, surface string) string { return "plugin." + plugin + ".
 // ShowViewName is the UiIntent.ShowView name a show command emits: panel.<kind>, plus
 // "?thread=<id>", "?project=<id>" or "?worktree=<path>" when the surface's scope reads
 // one (the GUI shows the tab in that selection's panel).
-func ShowViewName(plugin, surface string, scope string, uctx command.Context) string {
+func ShowViewName(plugin, surface string, scope pageapi.PluginScope, uctx command.Context) string {
 	name := "panel." + SurfaceKind(plugin, surface)
 	q := url.Values{}
 	switch scope {

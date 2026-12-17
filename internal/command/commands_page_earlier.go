@@ -23,6 +23,7 @@ var removedCalls = []removedCall{
 }
 
 func init() {
+	pageListChecks = append(pageListChecks, pageListCheck{WarnUnsupportedBridge, func(p page) []string { return p.unsupported }})
 	pageListChecks = append(pageListChecks, pageListCheck{WarnRemovedCalls, func(p page) []string {
 		var names []string
 		for _, c := range removedCalls {
@@ -34,14 +35,19 @@ func init() {
 	}})
 }
 
-// EarlierContract is what a page's document has of an earlier contract, as problems of a page
-// check: the address or the marker it starts with, and each call that is gone.
-func EarlierContract(document string) []*v1.PageCheckProblem {
+// OtherContract is what a page's document has of another contract than this Code Foundry's,
+// as problems of a page check: the address or the marker of an earlier one it starts with, and
+// each call that is gone (outdated), and the address of the script of one it does not have
+// (unsupported).
+func OtherContract(document string) []*v1.PageCheckProblem {
 	var out []*v1.PageCheckProblem
 	add := func(call, message string) {
 		out = append(out, &v1.PageCheckProblem{Kind: "bridge", Call: call, Code: "outdated", Message: message, Count: 1})
 	}
 	p := pageOf(document)
+	for _, address := range p.unsupported {
+		out = append(out, &v1.PageCheckProblem{Kind: "bridge", Call: address, Code: "unsupported", Message: unsupportedBridge, Count: 1})
+	}
 	if p.earlier {
 		add(bridge.OldPath, earlierBridge)
 	}

@@ -1512,9 +1512,11 @@ built: `docs/notes/plugins-1-core.md` through `plugins-14-flag-guidance.md`.
 * **One version.** The manifest's required `protocol` (`pluginsdk.ProtocolVersion`, 2) says
   which Code Foundry a plugin was made for, the executable's handshake and a frontend-only
   package alike. A manifest without it or with another number is read leniently, far enough
-  for its name, version and surfaces, and never refused as broken JSON. The plugin stays
-  installed with its data, secrets, settings, trust, switch and tabs, in state
-  `incompatible`, and nothing of it starts: Enable and Restart refuse with the reason,
+  for its name, version and surfaces, and never refused as broken JSON; its record leaves out
+  a command, surface or wake with a word this protocol has no value for
+  (`pluginsdk.Manifest.Supported`). The plugin stays installed with its data, secrets,
+  settings, trust, switch, tabs and saved session environment, in state `incompatible`, and
+  nothing of it starts, nor does its session environment reach a spawn: Enable and Restart refuse with the reason,
   Settings, `plugin list`, the bell and its open tabs say "<name> <version> was made for an
   older Code Foundry and needs an update" (or a newer one: update Code Foundry), with Update
   where the registry has a version made for this one. A view it provided (file, diff, pull
@@ -1873,7 +1875,11 @@ built: `docs/notes/plugins-1-core.md` through `plugins-14-flag-guidance.md`.
   the plugin's minimal env and logs it as source `build`, then `Restart`s; `DevSettle`
   runs first in `GetSurface` and `Act`, so a read after an edit sees the rebuild or the
   build's failure. Plugin → host methods
-  are a registry (`hostMethods`) each feature file fills from `init`. The store never
+  are a registry (`hostMethods`) each feature file fills from `init`. Before any of them runs,
+  `handle` and `notify` check the params against the type that `pluginsdk.Methods()` declares
+  (`pluginsdk.CheckParams`): a member it does not have, such as a name of an earlier protocol, is
+  refused as invalid params, a notification dropped with a line in the plugin's log, and never
+  read as left out. The store never
   imports the thread or gh stores: the daemon adapts them (`plugin_hooks.go`,
   `pluginfacts.go`).
 * **Protocol.** Newline-delimited JSON-RPC 2.0 over the plugin's stdio, proxy-only (no
@@ -2076,7 +2082,8 @@ without giving its content to the shell.
   reads, watches and fetches run. Dismissing is `page.update.dismiss`, kept with the page's
   trust record by path (`store/page`, `update_dismissed`), so it lasts and does not come back for
   that file. Only a trusted page gets the notice. `page.check` reports the old address and every
-  removed call with what to write instead (`command.EarlierContract`). A plugin page carries the
+  removed call with what to write instead, and the address of a contract that this app does not
+  have (`/cf/v2/bridge.js`), which serves nothing (`command.OtherContract`, `bridge.Loads`). A plugin page carries the
   plugin protocol version instead, which the plugin store checks.
 * **The page library** (`internal/pagelib`, `docs/notes/page-library.md`): React as ES
   modules, `@cf/ui` (the app's `components/ui`), `@cf/icons` (lucide-react), the TSX loader
@@ -2305,7 +2312,7 @@ learned one part can guess the next.
 the command registry and the plugin protocol, and prints `file:line: what is wrong; what to write
 instead (rule)`. The protocol it reads from `pluginsdk.Methods()`, which gives each method's
 direction and its params and result types (a test in `pluginsdk` keeps every `Method*` constant in
-it). What the plugin writes, the params of its calls and its answers to the host, is held to the
+it), and the manifest from `pluginsdk.Manifest`, as what the plugin's author writes. What the plugin writes, the params of its calls and its answers to the host, is held to the
 rules of arguments; what the host writes, to those of results; a type written both ways is a
 record, held to the rules of results. A field's doc is its `doc` tag, else its Go comment. A rule
 is an entry in `rules.go`, a word one in `words.go`. It refuses every declaration that breaks a

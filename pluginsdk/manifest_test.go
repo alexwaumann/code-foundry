@@ -5,6 +5,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 func validManifest() Manifest {
@@ -17,7 +19,7 @@ func validManifest() Manifest {
 				{Name: "thread", Context: ArgContextThread},
 			}},
 		},
-		Surfaces: []SurfaceSpec{{ID: "main", Title: "Hello", Entry: "ui/index.html", Icon: "hand", Scope: ScopeThread, Placement: []string{PlacementPanel}}},
+		Surfaces: []SurfaceSpec{{ID: "main", Title: "Hello", Entry: "ui/index.html", Icon: "hand", Scope: ScopeThread, Placement: []pageapi.PluginPlacement{PlacementPanel}}},
 	}
 }
 
@@ -73,7 +75,7 @@ func TestManifestValidate(t *testing.T) {
 		{name: "surface id bad", mutate: func(m *Manifest) { m.Surfaces[0].ID = "Main" }, want: "surfaces[0].id"},
 		{name: "surface scope bad", mutate: func(m *Manifest) { m.Surfaces[0].Scope = "repo" }, want: "unknown scope"},
 		{name: "surface scope pr", mutate: func(m *Manifest) { m.Surfaces[0].Scope = ScopePR }},
-		{name: "surface placement bad", mutate: func(m *Manifest) { m.Surfaces[0].Placement = []string{"sidebar"} }, want: "unknown placement"},
+		{name: "surface placement bad", mutate: func(m *Manifest) { m.Surfaces[0].Placement = []pageapi.PluginPlacement{"sidebar"} }, want: "unknown placement"},
 		{name: "surface icon bad", mutate: func(m *Manifest) { m.Surfaces[0].Icon = "Hand" }, want: "lucide"},
 	}
 	for _, tt := range tests {
@@ -152,12 +154,14 @@ func TestProvidedViews(t *testing.T) {
 		t.Fatalf("load: %+v %v %v", mf, warnings, err)
 	}
 	for _, tt := range []struct {
-		view, scope, when string
-		placement         []string
-		ok                bool
+		view      string
+		scope     pageapi.PluginScope
+		when      string
+		placement []pageapi.PluginPlacement
+		ok        bool
 	}{
 		{ViewPullRequests, ScopeGlobal, "", nil, true},
-		{ViewPullRequest, ScopePR, "", []string{PlacementPanel}, true},
+		{ViewPullRequest, ScopePR, "", []pageapi.PluginPlacement{PlacementPanel}, true},
 		{ViewPullRequests, ScopeThread, "", nil, false},
 		{ViewPullRequest, ScopeGlobal, "", nil, false},
 		{ViewPullRequest, ScopePR, "thread.pr", nil, false},

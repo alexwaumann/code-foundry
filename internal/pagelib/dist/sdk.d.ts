@@ -3610,8 +3610,8 @@ declare module "@cf/internal/pagelib/operations" {
       /** It is built again when a file there changes. */
       devWatch?: boolean;
       devBuild?: PluginDevBuild;
-      /** Of the plugin SDK that it was built with. 0 until it ran. */
-      protocol: number;
+      /** Of the plugin SDK that it was built with, as it said when it started. Left out until it ran. */
+      protocol?: number;
       /** Of the plugin SDK, as it said when it started. */
       capabilities: string[];
       /** The oldest Code Foundry it runs on. */
@@ -3648,7 +3648,7 @@ declare module "@cf/internal/pagelib/operations" {
   /** PluginScope is what one tab or page of a plugin is about. */
   export type PluginScope = "global" | "thread" | "project" | "worktree" | "pr" | "item" | "file";
   /** PluginPlacement is where a plugin's page is offered. */
-  export type PluginPlacement = "panel" | "settings";
+  export type PluginPlacement = "panel";
   /** PluginWake is an event of a plugin that a thread can wait for. */
   export interface PluginWake {
       name: string;
@@ -3693,7 +3693,7 @@ declare module "@cf/internal/pagelib/operations" {
       command: string;
       /** Left out when it is not built yet. */
       state?: PluginDevBuildState;
-      /** -1 if it did not start or took too long. */
+      /** Of the last build that ended, at endedAt: 0 when it went well, -1 if it did not start or took too long. Left out before one ended. */
       exitCode?: number;
       endedAt?: string;
   }

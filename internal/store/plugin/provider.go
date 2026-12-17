@@ -17,7 +17,6 @@ import (
 
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/publicvalue"
-	"github.com/alexwaumann/code-foundry/pluginsdk"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
@@ -542,7 +541,7 @@ func checkProviders(ops []pageapi.Operation, providers []Provider) error {
 		case provided:
 		case op.Needs != pageapi.InstalledPlugin:
 			return fmt.Errorf("%s has no provider", op.Name)
-		case !pluginsdk.CompanionOp(op.Name).Valid():
+		case !isCompanion(op.Name):
 			return fmt.Errorf("%s is about the plugin that calls, and the store does not answer it", op.Name)
 		}
 	}

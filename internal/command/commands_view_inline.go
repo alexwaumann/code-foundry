@@ -80,7 +80,12 @@ const (
 		"(a clock, relative times) or refreshes a cf.fetch is fine"
 	// WarnRemovedCalls takes the calls the page still makes, with what to write instead.
 	WarnRemovedCalls = "page uses what Code Foundry no longer has: %s"
-	WarnConfirm      = "page calls confirm(): the app asks the user in its own dialog before a verb that needs it " +
+	// WarnUnsupportedBridge: the page loads the script of a contract that this Code Foundry does
+	// not have, a newer one's say, which no address serves.
+	WarnUnsupportedBridge = "page loads %s: " + unsupportedBridge
+	unsupportedBridge     = "this Code Foundry has no such script, so window.cf is undefined; load " + bridge.Path +
+		", the contract it has (a newer Code Foundry may have the other)"
+	WarnConfirm = "page calls confirm(): the app asks the user in its own dialog before a verb that needs it " +
 		"(merging a PR, archiving a busy thread); remove it"
 	WarnReservedArg = "page passes yes or force to cf.run: leave them out; the app's dialog asks the user when a " +
 		"verb needs it (yes is refused)"
@@ -130,13 +135,16 @@ const timerReach = 400
 type page struct {
 	text               string
 	hasBridge, earlier bool
-	self, earlierSelf  bool
-	app                bool
+	// unsupported are the addresses of the script for contracts that this Code Foundry does not have.
+	unsupported       []string
+	self, earlierSelf bool
+	app               bool
 }
 
 func pageOf(text string) page {
 	p := page{text: text, app: appPage(text)}
-	p.hasBridge, p.earlier = bridge.Loads(text)
+	l := bridge.Loads(text)
+	p.hasBridge, p.earlier, p.unsupported = l.Loaded, l.Old, l.Unsupported
 	p.self, p.earlierSelf = pagestore.SelfContained(text)
 	return p
 }

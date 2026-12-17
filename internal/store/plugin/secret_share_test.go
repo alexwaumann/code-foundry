@@ -63,7 +63,7 @@ func (f sharingFixture) decide(s SecretShare, allow bool) {
 }
 
 const sharedRead = `{"owner":"notes","key":"token"}`
-const sharedReplace = `{"owner":"notes","key":"token","access":"read","value":"rotated"}`
+const sharedReplace = `{"owner":"notes","key":"token","value":"rotated"}`
 
 func (f sharingFixture) denied(a *actor, method, raw string) {
 	f.t.Helper()
@@ -78,6 +78,11 @@ func TestSharedSecretDecisions(t *testing.T) {
 	m := f.owner.m
 	f.denied(f.client, pluginsdk.MethodSecretGetShared, sharedRead)
 	f.denied(f.client, pluginsdk.MethodSecretReplaceShared, sharedReplace)
+	// A write cannot be labelled as a read: the method says which it is, and access is no field of it.
+	labelled := `{"owner":"notes","key":"token","access":"read","value":"rotated"}`
+	if _, err := f.client.handle(ctx, pluginsdk.MethodSecretReplaceShared, json.RawMessage(labelled)); pluginsdk.ErrorCode(err) != pluginsdk.CodeInvalidParams {
+		t.Fatalf("a write labelled as a read: %v", err)
+	}
 	if rows, err := m.SecretShares(ctx); err != nil || len(rows) != 0 {
 		t.Fatalf("access queued a request: %v, %v", rows, err)
 	}

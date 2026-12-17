@@ -1,6 +1,10 @@
 package pluginsdk
 
-import "slices"
+import (
+	"slices"
+
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
+)
 
 // ViewRole is one of the app's own views that a surface can draw in place of the original,
 // when the user chooses it in Settings.
@@ -8,7 +12,7 @@ type ViewRole struct {
 	// Name is what the surface's provides says.
 	Name string
 	// Scope is the scope the surface must have: what one instance of the view shows.
-	Scope string
+	Scope pageapi.PluginScope
 	// Setting is the key of the setting that holds the user's choice: the chosen surface's
 	// kind (plugin.<plugin>.<surface>), or nothing for the original.
 	Setting string
