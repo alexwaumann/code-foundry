@@ -223,7 +223,7 @@ const (
 	asks      = `thread.pending {"id":"$thread"} has "requestId"`
 	asked     = `thread.transcript {"id":"$lead"} has asks you something`
 	heard     = `thread.transcript {"id":"$ember"} has another "kind":"turn-end"`
-	linked    = `thread.get {"id":"$thread"} has "linkedPullRequests"`
+	linked    = `thread.get {"id":"$thread"} has "linkedPullRequests":[{`
 	ready     = `plugin.logs {"name":"$plugin"} has another ready: `
 	running   = `plugin.get {"name":"$plugin"} has "state":"running"`
 	fetching  = `thread.get {"id":"$setup"} has "status":"running"`
