@@ -112,8 +112,59 @@ func (p emberFollowUpList) Read(_ context.Context, a pageapi.EmberFollowUpListAr
 	return publicrecord.EmberFollowUps(snap, sel), nil
 }
 
-func (p emberFollowUpList) Changes(pageapi.EmberFollowUpListArgs) []plugin.Change {
-	return p.emberChanges()
+// Changes are those of the board, and for a read of today or tomorrow or of a move the clock's
+// too: the next day of its zone begins, or a move's new time comes, past which it is refused.
+func (p emberFollowUpList) Changes(a pageapi.EmberFollowUpListArgs) []plugin.Change {
+	q := followUpQuery(a)
+	if q.Day != "today" && q.Day != "tomorrow" && q.MoveTo == "" {
+		return p.emberChanges()
+	}
+	// The board decides when a move's time is, so each of its changes sets the clock again.
+	again := make(chan struct{}, 1)
+	return []plugin.Change{
+		calm(plugin.On(p.Bus, func(ember.Changed) bool {
+			select {
+			case again <- struct{}{}:
+			default:
+			}
+			return true
+		})),
+		plugin.From(func(ctx context.Context, changed func()) error {
+			var timer *time.Timer
+			var rang <-chan time.Time // nil while nothing is to come
+			set := func() {
+				if timer != nil {
+					timer.Stop()
+				}
+				timer, rang = nil, nil
+				now := p.Ember.Now()
+				if at, ok := q.NextChange(p.Ember.Snapshot(), now); ok {
+					timer = time.NewTimer(at.Sub(now))
+					rang = timer.C
+				}
+			}
+			set() // before the first read
+			go func() {
+				defer func() {
+					if timer != nil {
+						timer.Stop()
+					}
+				}()
+				for {
+					select {
+					case <-ctx.Done():
+						return
+					case <-again:
+						plugin.Guard(ctx, set)
+					case <-rang:
+						changed()
+						plugin.Guard(ctx, set)
+					}
+				}
+			}()
+			return nil
+		}),
+	}
 }
 
 // orEmpty is a list that is never null.

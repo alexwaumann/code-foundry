@@ -37,6 +37,7 @@ type fakeEmber struct {
 	compare  project.WorktreeCompare
 	sides    project.CompareSides
 	reads    atomic.Int32
+	now      func() time.Time // the start of 1970 in UTC if nil
 }
 
 func (f *fakeEmber) set(s *ember.Snapshot) {
@@ -46,8 +47,13 @@ func (f *fakeEmber) set(s *ember.Snapshot) {
 
 func (f *fakeEmber) Snapshot() *ember.Snapshot { return f.snap.Load() }
 func (f *fakeEmber) Dir() string               { return "/ember" }
-func (f *fakeEmber) Now() time.Time            { return time.Unix(0, 0).UTC() }
-func (f *fakeEmber) MemoryPath() string        { return f.memory }
+func (f *fakeEmber) Now() time.Time {
+	if f.now != nil {
+		return f.now()
+	}
+	return time.Unix(0, 0).UTC()
+}
+func (f *fakeEmber) MemoryPath() string { return f.memory }
 func (f *fakeEmber) RequestHistory(context.Context) (ember.RequestHistory, error) {
 	f.reads.Add(1)
 	return ember.RequestHistory{Board: f.Snapshot(), Messages: f.messages}, nil
@@ -342,5 +348,61 @@ func TestEmberWatches(t *testing.T) {
 		}
 		time.Sleep(2 * time.Second)
 		memories.want("the file was edited", "likes coffee now")
+	})
+}
+
+// A watch of today's follow-ups, or of a move, reads again when the clock changes what it is: at
+// the start of the next day of its zone, and at a move's new time, which the board sets.
+func TestEmberFollowUpWatchesFollowTheClock(t *testing.T) {
+	d, f := emberDeps(t)
+	chicago, err := time.LoadLocation("America/Chicago")
+	if err != nil {
+		t.Fatal(err)
+	}
+	synctest.Test(t, func(t *testing.T) {
+		d.Bus = bus.New()
+		f.bus = d.Bus
+		f.now = func() time.Time { return time.Now().In(chicago) }
+		// The bubble starts at midnight in UTC: 18:00 on the 31st in Chicago.
+		eve := func(h int) time.Time { return time.Date(1999, 12, 31, h, 0, 0, 0, chicago) }
+		board := func(first time.Time) *ember.Snapshot {
+			s := emberBoard()
+			s.FollowUps = []ember.FollowUp{
+				{ID: "f-1", RequestID: "q-1", Title: "Tonight", State: "scheduled", At: first, Revision: 1},
+				{ID: "f-2", RequestID: "q-1", Title: "Morning", State: "scheduled", At: time.Date(2000, 1, 1, 9, 0, 0, 0, chicago), Revision: 1},
+			}
+			return s
+		}
+		f.snap.Store(board(eve(21)))
+		m := manager(t, d)
+		today := watches(t, m, "ember.followup.list", `{"day":"today"}`)
+		move := watches(t, m, "ember.followup.list", `{"id":"f-1","moveTo":"1999-12-31"}`)
+		all := watches(t, m, "ember.followup.list", `{}`)
+		today.want("at first", `"title":"Tonight"`)
+		move.want("at first", `"changes":[{"action":"move","id":"f-1","revision":1,"at":"1999-12-31T21:00:00-06:00"}]`)
+		all.want("at first", `"title":"Morning"`)
+
+		f.set(board(eve(20))) // sooner: the move's time is sooner too
+		today.want("the board", `"at":"1999-12-31T20:00:00-06:00"`)
+		move.want("the board", `"at":"1999-12-31T20:00:00-06:00"`)
+		all.want("the board", `"at":"1999-12-31T20:00:00-06:00"`)
+
+		time.Sleep(2*time.Hour - time.Second)
+		move.want("before the move's time", "")
+		time.Sleep(time.Second)
+		move.want("at the move's time", "invalid: moveTo: the new time for f-1 would be in the past")
+		today.want("before midnight", "")
+
+		time.Sleep(4*time.Hour - time.Second)
+		today.want("before midnight", "")
+		time.Sleep(time.Second)
+		today.want("at midnight in Chicago", `"title":"Morning"`)
+		if got := today.next(); got != "" {
+			t.Errorf("after midnight: %s", got)
+		}
+		time.Sleep(24 * time.Hour)
+		today.want("the next midnight", `"followUps":[]`)
+		all.want("a day later", "")
+		move.want("a day later", "")
 	})
 }
