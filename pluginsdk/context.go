@@ -18,7 +18,7 @@ func ForProject(id string) ContextScope { return ContextScope{ProjectID: id} }
 func (h *Host) setContext(key string, value any, scope []ContextScope) error {
 	p := ContextParams{Key: key, Value: value}
 	if len(scope) > 0 {
-		p.ThreadID, p.ProjectID = scope[0].ThreadID, scope[0].ProjectID
+		p.Thread, p.Project = scope[0].ThreadID, scope[0].ProjectID
 	}
 	return h.SetContext(p)
 }

@@ -5,6 +5,7 @@ import { bytes, client } from "./client";
 import type { DiffFile } from "./Diff";
 import { Failure } from "./fileParts";
 import type { PageErrorCode, PullRequestRevision, PullRequestTarget } from "./operations";
+import type { CallOptions } from "./view";
 
 /** A pull request's patch. Give both commits of the `commit` of "pr.detail": the same head has another patch when its base moves. */
 export interface PullRequestDiffTarget extends PullRequestRevision {
@@ -14,7 +15,7 @@ export interface PullRequestDiffTarget extends PullRequestRevision {
 const sameCommit = (a = "", b = "") => a.toLowerCase() === b.toLowerCase();
 
 /** One immutable patch, read in bounded parts. Reject on a changed head, base or content. The error has the `code` of "pr.diff" if there is one. */
-export async function readPullRequestDiff({ repo, number, headSha, baseSha }: PullRequestDiffTarget, signal?: AbortSignal) {
+export async function readPullRequestDiff({ repo, number, headSha, baseSha }: PullRequestDiffTarget, { signal }: CallOptions = {}) {
   const decoder = new TextDecoder();
   let text = "";
   let etag: string | undefined;
@@ -35,7 +36,7 @@ export async function readPullRequestDiff({ repo, number, headSha, baseSha }: Pu
 }
 
 /** A file from the head repository. Check `exists`, `binary` and `truncated` before expanding context. */
-export async function readPullRequestFile(target: PullRequestRevision & { path: string }, signal?: AbortSignal) {
+export async function readPullRequestFile(target: PullRequestRevision & { path: string }, { signal }: CallOptions = {}) {
   const result = await client.read("pr.file", target, { signal });
   if (!result.ok) throw new Failure(result.error, result.code);
   const { exists, binary, truncated, text, contents } = result.data;
@@ -94,7 +95,7 @@ function openDiff(key: string) {
     const { headSha, baseSha } = commits;
     const at = { ...target, headSha };
     try {
-      const [{ text, ...patch }, { cutPatch }] = await Promise.all([readPullRequestDiff({ ...at, baseSha }, signal), import("./code/patchFiles")]);
+      const [{ text, ...patch }, { cutPatch }] = await Promise.all([readPullRequestDiff({ ...at, baseSha }, { signal }), import("./code/patchFiles")]);
       // Most moves of a base change nothing here, so the files stay the same ones, with what was read of them.
       if (last?.text !== text || last.headSha !== headSha || last.truncated !== patch.truncated) {
         const files = await cutPatch(text, () => !signal.aborted);

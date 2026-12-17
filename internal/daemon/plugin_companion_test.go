@@ -11,6 +11,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
 	"github.com/alexwaumann/code-foundry/internal/termlabel"
 	"github.com/alexwaumann/code-foundry/pluginsdk"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 func TestCompanionLifecycle(t *testing.T) {
@@ -23,7 +24,7 @@ func TestCompanionLifecycle(t *testing.T) {
 	}
 	c := host()
 	req := plugin.CompanionRequest{Label: "Pulse", Link: "key", Instance: "pulse/activity/thread:th-a", ThreadID: "th-a"}
-	call := func(op pluginsdk.CompanionOp) pluginsdk.CompanionState {
+	call := func(op pluginsdk.CompanionOp) pageapi.CompanionState {
 		t.Helper()
 		p := req
 		p.Op = op

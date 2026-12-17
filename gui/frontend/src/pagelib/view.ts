@@ -19,7 +19,7 @@ export { copyText } from "./copyText";
 export { Markdown, type MarkdownProps } from "./Markdown";
 export { Sortable, type SortableProps } from "./Sortable";
 
-import type { CommandTypes, DiffSource, PageErrorCode, PullRequestTarget, PrefetchName, ReadTypes, ThreadSummary, WatchName } from "./operations";
+import type { CommandTypes, DiffSource, MergeMethod, PageErrorCode, PullRequestTarget, PrefetchName, ReadTypes, ThreadSummary, WatchName } from "./operations";
 export type * from "./operations";
 
 /** What a page shows. */
@@ -138,7 +138,6 @@ export interface Snapshot<Model = ViewContext, Location = ViewLocation> {
 }
 
 export type { PatchFile, PatchHunk, PatchBlock } from "./patch";
-type MergeMethod = "merge" | "squash" | "rebase";
 type ReviewArgs = { headSha: string } & ({ verdict: "approve"; body?: string } | { verdict: "comment" | "request-changes"; body: string });
 type AutoMergeArgs = { off: true } | { off?: false; method: MergeMethod; headSha: string };
 
@@ -178,9 +177,11 @@ export interface SelectOptions<P extends string = never> {
    */
   select?: readonly P[] | undefined;
 }
-export interface ReadOptions<P extends string = never> extends SelectOptions<P> {
+/** The options of a call that takes nothing else: the signal that cancels it. */
+export interface CallOptions {
   signal?: AbortSignal | undefined;
 }
+export interface ReadOptions<P extends string = never> extends SelectOptions<P>, CallOptions {}
 
 export type PageResources = Pick<ReadTypes, WatchName>;
 /** Each entry pairs the accepted arguments with the command's JSON result. */
@@ -231,7 +232,7 @@ export interface DialogValue { text: string; choice: string; checked: boolean }
 export type DialogResult = PageResult<DialogValue> & { draftSaved?: boolean; discarded?: boolean };
 export interface WindowDialogs {
   register(name: string, dialog: WindowDialog): () => void;
-  open(name: string, initial?: Partial<DialogValue>, signal?: AbortSignal): Promise<DialogResult>;
+  open(name: string, initial?: Partial<DialogValue>, options?: CallOptions): Promise<DialogResult>;
 }
 
 
@@ -243,8 +244,7 @@ export interface TabMenuItem {
   onSelect: () => void;
 }
 
-export interface InvokeOptions {
-  signal?: AbortSignal;
+export interface InvokeOptions extends CallOptions {
   /**
    * Answers yes to the question the command asks first, as the CLI's --yes does, so it runs at
    * once. For a page with a clear step of its own, such as a button that says "Merge now", or a
@@ -261,7 +261,7 @@ export interface ViewClient {
   /** Replace this document's tab actions. Dispose to remove this exact registration. */
   setTabMenu?(items: readonly TabMenuItem[]): () => void;
   /** Gesture required. The user records and approves text in Code Foundry. No audio is shared. */
-  dictate?(signal?: AbortSignal): Promise<PageResult<string>>;
+  dictate?(options?: CallOptions): Promise<PageResult<string>>;
   /**
    * An HTTP request made by Code Foundry, for a service whose CORS rules refuse the page's own
    * fetch. Every HTTP status is an answer, so look at `data.status` too. No gesture needed.
@@ -271,13 +271,13 @@ export interface ViewClient {
   /** Plugin pages and verified artifacts. The SDK never returns a stored credential. */
   readonly credentials?: {
     /** Checks for a saved entry without reading the secret. */
-    status(key: string, signal?: AbortSignal): Promise<PageResult<{ saved: boolean; origin?: string }>>;
+    status(key: string, options?: CallOptions): Promise<PageResult<{ saved: boolean; origin?: string }>>;
     /** Ask the user to enter a bearer token for one HTTPS origin, from a gesture. */
-    connect(key: string, origin: string, signal?: AbortSignal): Promise<PageResult<{ saved: boolean }>>;
+    connect(key: string, origin: string, options?: CallOptions): Promise<PageResult<{ saved: boolean }>>;
     /** GET JSON from the service approved at entry. Check the HTTP status on success. */
-    fetch(key: string, url: string, signal?: AbortSignal): Promise<PageResult<{ status: number; body: unknown }>>;
+    fetch(key: string, url: string, options?: CallOptions): Promise<PageResult<{ status: number; body: unknown }>>;
     /** Opens the host editor from a fresh user gesture. Cancel leaves the key alone. */
-    configure(key: string, signal?: AbortSignal): Promise<PageResult<{ saved: boolean }>>;
+    configure(key: string, options?: CallOptions): Promise<PageResult<{ saved: boolean }>>;
   };
   /**
    * Self-contained pages only: keep the page working while its tab is hidden, within the user's
@@ -285,7 +285,7 @@ export interface ViewClient {
    */
   workInBackground?(): void;
   /** Send an object to a request declared by this version of the page's own backend. */
-  request<T = unknown>(name: string, input: object, signal?: AbortSignal): Promise<PageResult<T>>;
+  request<T = unknown>(name: string, input: object, options?: CallOptions): Promise<PageResult<T>>;
   /**
    * Calls back with the current value and again when it changes. Returns what stops it. Behind
    * another tab it stops after some seconds, and gives its value again once the tab is back, also

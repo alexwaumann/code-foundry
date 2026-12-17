@@ -41,7 +41,7 @@ term, err := h.CreateTerminal(ctx, pluginsdk.TerminalCreateParams{Argv: []string
 
 `CreateThread` makes a Claude thread the plugin owns: hidden from the sidebar, `thread
 list`, attention counts and the dock (`code-foundry plugin threads <name>` lists them),
-opened in a tab as above. `Cwd` defaults to the plugin's data dir (with `ProjectID`, the
+opened in a tab as above. `Cwd` defaults to the plugin's data dir (with `Project`, the
 project's main worktree; a `cwd` must be under home); `Env` and `AddDirs` follow the
 session environment's rules, but a bad one refuses the call, and they replace the
 plugin's own session environment for this thread; `Model` and `Effort` default to the

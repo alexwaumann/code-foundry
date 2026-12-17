@@ -26,7 +26,7 @@ h := plugintest.Start(t, plugin(), plugintest.Options{
 	DataDir:      dir,                                // default t.TempDir(); h.DataDir() returns it
 	Data:         []plugintest.Data{plugintest.DataOf(pageapi.PRBranch, args, value)}, // what pluginsdk.Read and Watch get
 	// live at start, as after a restart: sent with Rearm after initialized, then wake/armed
-	WakeSubscriptions: []pluginsdk.WakeSubscription{{Subscription: "sub-1", Source: "tick"}},
+	WakeSubscriptions: []pluginsdk.WakeSubscription{{ID: "sub-1", Source: "tick"}},
 })
 ```
 

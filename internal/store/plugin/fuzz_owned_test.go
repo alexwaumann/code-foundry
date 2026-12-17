@@ -43,7 +43,7 @@ func FuzzOwnedParams(f *testing.F) {
 	f.Add([]byte(`{"title":"t","cwd":"~/w","env":{"A":"1"},"addDirs":["~/w"],"prompt":"hi","model":" x "}`), []byte(`{"argv":["sh","-c","x"],"cwd":"~","title":"a\nb","env":{"PATH":"x"}}`))
 	f.Add([]byte(`{"title":"  ","cwd":"/etc"}`), []byte(`{"argv":["", "x\u0000"]}`))
 	f.Add([]byte(`{"title":"x","cwd":"~/../.."}`), []byte(`{"argv":["sh"],"cwd":"~/w/../../.."}`))
-	f.Add([]byte(`{"title":"x","projectId":"p"}`), []byte(`{"argv":["sh"]}`))
+	f.Add([]byte(`{"title":"x","project":"p"}`), []byte(`{"argv":["sh"]}`))
 	f.Add([]byte(`{"title":"x","permissionMode":" auto "}`), []byte(`{"argv":["sh"]}`))
 	f.Add([]byte(`{"title":"x","permissionMode":"bypassPermissions"}`), []byte(`{"argv":["sh"]}`))
 	home := f.TempDir()
@@ -78,7 +78,7 @@ func FuzzOwnedParams(f *testing.F) {
 			if s.Title == "" || strings.ContainsAny(s.Title, "\r\n\x00") || len(s.Title) > maxThreadTitle || !utf8.ValidString(s.Title) {
 				t.Fatalf("title %q", s.Title)
 			}
-			if s.PermissionMode != "" && !slices.Contains(permissionModes, s.PermissionMode) {
+			if s.PermissionMode != "" && !slices.Contains(s.PermissionMode.Values(), string(s.PermissionMode)) {
 				t.Fatalf("permission mode %q", s.PermissionMode)
 			}
 			if len(s.Prompt) > MaxThreadMessage {

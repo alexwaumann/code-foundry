@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"time"
+
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // Notifications: a plugin posts a notification to the bell
@@ -32,24 +34,31 @@ const (
 	MethodNotificationWithdraw = "notification/withdraw"
 )
 
-// Notification levels. There is no success level.
+// Notification levels (pageapi.NotificationLevel). There is no success level.
 const (
-	NotifyInfo    = "info"
-	NotifyWarning = "warning"
-	NotifyError   = "error"
+	NotifyInfo    pageapi.NotificationLevel = "info"
+	NotifyWarning pageapi.NotificationLevel = "warning"
+	NotifyError   pageapi.NotificationLevel = "error"
 )
 
-// Notification action kinds.
+// ActionKind is what a notification's button does.
+type ActionKind string
+
+func (ActionKind) Values() []string {
+	return []string{string(ActionCommand), string(ActionSend), string(ActionStart), string(ActionOpen)}
+}
+
+// The values of ActionKind.
 const (
 	// ActionCommand runs one of this plugin's manifest commands with Args, as the palette
 	// would (its confirm, if any, asks the user first, unless Yes answers).
-	ActionCommand = "command"
-	// ActionSend sends Text to the thread ThreadID.
-	ActionSend = "send"
-	// ActionStart starts a thread with Prompt, in ProjectID or without a project.
-	ActionStart = "start"
+	ActionCommand ActionKind = "command"
+	// ActionSend sends Text to the thread Thread.
+	ActionSend ActionKind = "send"
+	// ActionStart starts a thread with Prompt, in Project or without a project.
+	ActionStart ActionKind = "start"
 	// ActionOpen opens URL (http or https) in the browser.
-	ActionOpen = "open"
+	ActionOpen ActionKind = "open"
 )
 
 // Notification limits (characters), as the host enforces them.
@@ -68,8 +77,8 @@ type Notification struct {
 	// starting with "auto:"); "" lets the host derive one from title,
 	// body and thread.
 	Key string `json:"key,omitempty"`
-	// Level is NotifyInfo (default), NotifyWarning or NotifyError.
-	Level string `json:"level,omitempty"`
+	// Level is NotifyInfo when it is left out.
+	Level pageapi.NotificationLevel `json:"level,omitempty"`
 	// TimeSensitive sorts it first, tints it, bounces the Dock icon and counts it in the
 	// Dock badge. Separate from Level: keep it for what cannot wait.
 	TimeSensitive bool `json:"timeSensitive,omitempty"`
@@ -77,8 +86,8 @@ type Notification struct {
 	Title string `json:"title"`
 	// Body is optional detail (at most 1000 characters).
 	Body string `json:"body,omitempty"`
-	// ThreadID names the thread it is about (it must exist); the card links to it.
-	ThreadID string `json:"threadId,omitempty"`
+	// Thread is the id of the thread it is about (it must exist); the card links to it.
+	Thread string `json:"thread,omitempty"`
 	// ShowAt keeps it out of the bell until then (the host holds the timer).
 	ShowAt time.Time `json:"showAt,omitzero"`
 	// Actions are at most three buttons, the primary first. Dismiss and Snooze are the
@@ -89,21 +98,21 @@ type Notification struct {
 // NotificationAction is a button on a notification. Only the fields of its Kind are set.
 type NotificationAction struct {
 	// Label is the button's text (at most 32 characters).
-	Label string `json:"label"`
-	// Kind is ActionCommand, ActionSend, ActionStart or ActionOpen.
-	Kind string `json:"kind"`
+	Label string     `json:"label"`
+	Kind  ActionKind `json:"kind"`
 	// ActionCommand: one of this plugin's manifest command names, and its args (names
 	// the command declares).
 	Command string            `json:"command,omitempty"`
 	Args    map[string]string `json:"args,omitempty"`
 	// Yes answers the command's own confirm, so the button runs it at once (ConfirmYes).
 	Yes bool `json:"yes,omitempty"`
-	// ActionSend: the thread and the text.
-	ThreadID string `json:"threadId,omitempty"`
-	Text     string `json:"text,omitempty"`
-	// ActionStart: the first prompt, and the project ("" for a thread without one).
-	Prompt    string `json:"prompt,omitempty"`
-	ProjectID string `json:"projectId,omitempty"`
+	// ActionSend: the thread's id and the text.
+	Thread string `json:"thread,omitempty"`
+	Text   string `json:"text,omitempty"`
+	// ActionStart: the first prompt, and the project's id (left out for a thread without
+	// one).
+	Prompt  string `json:"prompt,omitempty"`
+	Project string `json:"project,omitempty"`
 	// ActionOpen: the URL.
 	URL string `json:"url,omitempty"`
 	// Resolves says whether pressing it closes the notification. Nil takes the kind's
@@ -118,13 +127,13 @@ func CommandAction(label, command string, args map[string]string) NotificationAc
 
 // SendAction is an ActionSend button sending text to a thread.
 func SendAction(label, threadID, text string) NotificationAction {
-	return NotificationAction{Label: label, Kind: ActionSend, ThreadID: threadID, Text: text}
+	return NotificationAction{Label: label, Kind: ActionSend, Thread: threadID, Text: text}
 }
 
 // StartAction is an ActionStart button starting a thread with prompt in project ("" for
 // none).
 func StartAction(label, prompt, projectID string) NotificationAction {
-	return NotificationAction{Label: label, Kind: ActionStart, Prompt: prompt, ProjectID: projectID}
+	return NotificationAction{Label: label, Kind: ActionStart, Prompt: prompt, Project: projectID}
 }
 
 // OpenAction is an ActionOpen button opening url.
@@ -132,20 +141,27 @@ func OpenAction(label, url string) NotificationAction {
 	return NotificationAction{Label: label, Kind: ActionOpen, URL: url}
 }
 
-// What a post did (NotifyResult.Outcome).
+// NotifyOutcome is what a post did.
+type NotifyOutcome string
+
+func (NotifyOutcome) Values() []string {
+	return []string{string(NotifyPosted), string(NotifyScheduled), string(NotifyUpdated), string(NotifyUnchanged), string(NotifyRouted)}
+}
+
+// The values of NotifyOutcome.
 const (
 	// NotifyPosted: it arrived in the bell (the host toasts it).
-	NotifyPosted = "posted"
+	NotifyPosted NotifyOutcome = "posted"
 	// NotifyScheduled: it waits for its ShowAt.
-	NotifyScheduled = "scheduled"
+	NotifyScheduled NotifyOutcome = "scheduled"
 	// NotifyUpdated: the key's notification took the new content in place, no toast.
-	NotifyUpdated = "updated"
+	NotifyUpdated NotifyOutcome = "updated"
 	// NotifyUnchanged: the key has this content already (Status says whether it is
 	// shown, snoozed, scheduled, or the user dismissed or resolved it): nothing changed.
-	NotifyUnchanged = "unchanged"
+	NotifyUnchanged NotifyOutcome = "unchanged"
 	// NotifyRouted: the notification was attached to a wake fire that a subscribed
 	// thread got, so it was not raised (a normal one only; WakeFireResult).
-	NotifyRouted = "routed"
+	NotifyRouted NotifyOutcome = "routed"
 )
 
 // NotifyResult is what a post did.
@@ -153,13 +169,10 @@ type NotifyResult struct {
 	// ID is the notification's id ("n-…"); empty when Outcome is NotifyRouted.
 	ID string `json:"id,omitempty"`
 	// Key is the notification's key (the derived one when the post gave none).
-	Key string `json:"key,omitempty"`
-	// Outcome is NotifyPosted, NotifyScheduled, NotifyUpdated, NotifyUnchanged or
-	// NotifyRouted.
-	Outcome string `json:"outcome"`
-	// Status is the notification as the bell has it after the post: shown, snoozed,
-	// scheduled, dismissed or resolved. Empty when routed.
-	Status string `json:"status,omitempty"`
+	Key     string        `json:"key,omitempty"`
+	Outcome NotifyOutcome `json:"outcome"`
+	// Status is the notification as the bell has it after the post. Left out when routed.
+	Status pageapi.NotificationStatus `json:"status,omitempty"`
 }
 
 // NotificationWithdraw is notification/withdraw's params.

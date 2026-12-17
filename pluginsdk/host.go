@@ -7,6 +7,8 @@ import (
 	"os"
 	"slices"
 	"sync"
+
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // Host is the plugin's handle on Code Foundry. Every method is one protocol call over
@@ -94,7 +96,7 @@ func (h *Host) InvokeYes(ctx context.Context, command string, args map[string]st
 }
 
 // SetContext sets a predicate fact the host's when clauses read as <plugin>.<key>
-// (p.Key without the plugin's name), globally or, with ThreadID or ProjectID, for one
+// (p.Key without the plugin's name), globally or, with Thread or Project, for one
 // thread or project. Value is a string, bool, number, list of those, or nil, which
 // removes it. Facts last until the plugin exits. SetContextString, SetContextBool,
 // SetContextInt, SetContextStrings and ClearContext say the same with types.
@@ -111,14 +113,14 @@ func (h *Host) SetEnvironment(ctx context.Context, env Environment) (Environment
 
 // Toast shows a short message (ToastSuccess, ToastInfo, ToastAttention, ToastError) in
 // the app's toaster, in every window. The text is the toast's title: keep it short.
-func (h *Host) Toast(level, text string) error {
+func (h *Host) Toast(level ToastLevel, text string) error {
 	return h.conn.Notify(MethodViewToast, ToastParams{Level: level, Text: text})
 }
 
 // ToastIn shows a short message in the app's toaster, the text as its title, only to
 // whoever has that surface instance on screen (not inside the panel: a message that
 // should stay belongs in the page).
-func (h *Host) ToastIn(instance, level, text string) error {
+func (h *Host) ToastIn(instance string, level ToastLevel, text string) error {
 	return h.conn.Notify(MethodViewToast, ToastParams{Instance: instance, Level: level, Text: text})
 }
 
@@ -142,22 +144,22 @@ func (h *Host) CreateThread(ctx context.Context, p ThreadCreateParams) (string, 
 // it is stopped). To write to the user's own thread instead, Invoke thread.send with
 // its id.
 func (h *Host) SendThread(ctx context.Context, threadID, text string) error {
-	return h.conn.Call(ctx, MethodThreadSend, ThreadSendParams{ThreadID: threadID, Text: text}, nil)
+	return h.conn.Call(ctx, MethodThreadSend, ThreadSendParams{ID: threadID, Text: text}, nil)
 }
 
 // ArchiveThread archives one of the plugin's threads (its Claude stops). A later
 // SendThread brings it back.
 func (h *Host) ArchiveThread(ctx context.Context, threadID string) error {
-	return h.conn.Call(ctx, MethodThreadArchive, ThreadRef{ThreadID: threadID}, nil)
+	return h.conn.Call(ctx, MethodThreadArchive, ThreadRef{ID: threadID}, nil)
 }
 
 // Threads lists the plugin's threads, archived ones included, oldest first.
 func (h *Host) Threads(ctx context.Context) ([]PluginThread, error) {
-	var res ThreadListResult
+	var res []PluginThread
 	if err := h.conn.Call(ctx, MethodThreadList, struct{}{}, &res); err != nil {
 		return nil, err
 	}
-	return res.Threads, nil
+	return res, nil
 }
 
 // CreateTerminal starts a terminal the plugin owns and returns
@@ -171,7 +173,7 @@ func (h *Host) CreateTerminal(ctx context.Context, p TerminalCreateParams) (stri
 
 // CloseTerminal kills one of the plugin's terminals and forgets it.
 func (h *Host) CloseTerminal(ctx context.Context, terminalID string) error {
-	return h.conn.Call(ctx, MethodTerminalClose, TerminalRef{TerminalID: terminalID}, nil)
+	return h.conn.Call(ctx, MethodTerminalClose, TerminalRef{ID: terminalID}, nil)
 }
 
 // ReadTerminal returns the plain text on one of the plugin's terminals' screen (its rows,
@@ -180,7 +182,7 @@ func (h *Host) CloseTerminal(ctx context.Context, terminalID string) error {
 // runs to show progress.
 func (h *Host) ReadTerminal(ctx context.Context, terminalID string, maxBytes int) (TerminalReadResult, error) {
 	var res TerminalReadResult
-	err := h.conn.Call(ctx, MethodTerminalRead, TerminalReadParams{TerminalID: terminalID, MaxBytes: maxBytes}, &res)
+	err := h.conn.Call(ctx, MethodTerminalRead, TerminalReadParams{ID: terminalID, MaxBytes: maxBytes}, &res)
 	return res, err
 }
 
@@ -197,17 +199,17 @@ type ReadTerminalOptions struct {
 // it when Plugin.OnTerminalExit says the run ended for the run's whole output.
 func (h *Host) ReadTerminalWith(ctx context.Context, terminalID string, o ReadTerminalOptions) (TerminalReadResult, error) {
 	var res TerminalReadResult
-	err := h.conn.Call(ctx, MethodTerminalRead, TerminalReadParams{TerminalID: terminalID, MaxBytes: o.MaxBytes, Scrollback: o.Scrollback}, &res)
+	err := h.conn.Call(ctx, MethodTerminalRead, TerminalReadParams{ID: terminalID, MaxBytes: o.MaxBytes, Scrollback: o.Scrollback}, &res)
 	return res, err
 }
 
 // Terminals lists the plugin's terminals.
 func (h *Host) Terminals(ctx context.Context) ([]PluginTerminal, error) {
-	var res TerminalListResult
+	var res []PluginTerminal
 	if err := h.conn.Call(ctx, MethodTerminalList, struct{}{}, &res); err != nil {
 		return nil, err
 	}
-	return res.Terminals, nil
+	return res, nil
 }
 
 // Secrets is the plugin's namespace in the host's secret store (the user's Keychain).
@@ -263,11 +265,11 @@ func (s Secrets) Delete(ctx context.Context, key string) error {
 
 // List returns the stored secrets' names and when they were set.
 func (s Secrets) List(ctx context.Context) ([]SecretInfo, error) {
-	var res SecretListResult
+	var res []SecretInfo
 	if err := s.h.conn.Call(ctx, MethodSecretList, struct{}{}, &res); err != nil {
 		return nil, err
 	}
-	return res.Secrets, nil
+	return res, nil
 }
 
 // logHandler sends slog records as log notifications.
@@ -328,7 +330,7 @@ func flatten(out map[string]any, prefix string, a slog.Attr) {
 	}
 }
 
-func levelName(l slog.Level) string {
+func levelName(l slog.Level) pageapi.PluginLogLevel {
 	switch {
 	case l >= slog.LevelError:
 		return "error"

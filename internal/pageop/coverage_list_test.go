@@ -271,6 +271,7 @@ var records = map[string]record{
 			"backgroundAgentsRunning": "background.agentCount", "backgroundShellsRunning": "background.shellCount",
 			"backgroundShells": "background.shells", "backgroundWakePending": "background.wakePending",
 			"pending": "thread.pending requests", "agentRuns": "thread.agents agents", "usage": "thread.usage buckets",
+			"lastError": "error",
 		},
 		without: map[string]string{
 			"isCaller":    "about the one who asks, not the thread",
@@ -379,7 +380,7 @@ var records = map[string]record{
 	"HtmlItem":          {resource: "thread.item", at: "html"},
 	"ThemeItem":         {resource: "thread.item", at: "theme", as: map[string]string{"theme": "id"}},
 	// plugin.get has the same record.
-	"Plugin": {resource: "plugin.list", at: "plugins"},
+	"Plugin": {resource: "plugin.list", at: "plugins", as: map[string]string{"lastError": "error"}},
 	"PluginSurface": {
 		resource: "plugin.list", at: "plugins.surfaces",
 		without: map[string]string{

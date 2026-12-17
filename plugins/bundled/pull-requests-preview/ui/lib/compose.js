@@ -18,7 +18,7 @@ export function usePrompt(actions, identity) {
         const request = new AbortController();
         active.current = request;
         const remove = dialogs.register(name, spec);
-        void dialogs.open(name, initial, request.signal).then(result => {
+        void dialogs.open(name, initial, { signal: request.signal }).then(result => {
             remove();
             active.current = undefined;
             if (request.signal.aborted)

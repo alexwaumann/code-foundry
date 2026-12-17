@@ -25,6 +25,7 @@ import (
 	"time"
 
 	"github.com/alexwaumann/code-foundry/pluginsdk"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // Options configures Start.
@@ -37,7 +38,7 @@ type Options struct {
 	// CodeNotFound ("unknown command").
 	Invoke func(ctx context.Context, p pluginsdk.InvokeParams) (pluginsdk.CommandResult, error)
 	// Companion answers surface/companion requests.
-	Companion func(context.Context, pluginsdk.CompanionParams) (pluginsdk.CompanionState, error)
+	Companion func(context.Context, pluginsdk.CompanionParams) (pageapi.CompanionState, error)
 	// Secrets are stored before the plugin starts (so Init can read them).
 	Secrets map[string]string
 	// SharedSecrets simulates other plugins' credentials and host decisions.
@@ -509,7 +510,7 @@ func (h *Host) secret(method string, params json.RawMessage) (any, error) {
 			}
 			return 0
 		})
-		return pluginsdk.SecretListResult{Secrets: out}, nil
+		return orEmpty(out), nil
 	}
 }
 

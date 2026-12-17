@@ -37,19 +37,19 @@ func (h *Host) SubscribeWake(source string, args map[string]string, uctx plugins
 }
 
 // SubscribeWakeWith sends wake/subscribed for sub (Repeat false: a one-shot, removed by the
-// first fire that reaches it). An empty sub.Subscription gets "wsub-<n>"; an existing id
+// first fire that reaches it). An empty sub.ID gets "wsub-<n>"; an existing id
 // is sent again, as the host does after a restart.
 func (h *Host) SubscribeWakeWith(sub pluginsdk.WakeSubscription) (string, error) {
 	h.record(func() {
-		if sub.Subscription == "" {
+		if sub.ID == "" {
 			h.wakes.next++
-			sub.Subscription = "wsub-" + strconv.Itoa(h.wakes.next)
+			sub.ID = "wsub-" + strconv.Itoa(h.wakes.next)
 		}
 		sub.Args = maps.Clone(sub.Args)
-		h.wakes.subs = slices.DeleteFunc(h.wakes.subs, func(s pluginsdk.WakeSubscription) bool { return s.Subscription == sub.Subscription })
+		h.wakes.subs = slices.DeleteFunc(h.wakes.subs, func(s pluginsdk.WakeSubscription) bool { return s.ID == sub.ID })
 		h.wakes.subs = append(h.wakes.subs, sub)
 	})
-	return sub.Subscription, h.conn.Notify(pluginsdk.MethodWakeSubscribed, sub)
+	return sub.ID, h.conn.Notify(pluginsdk.MethodWakeSubscribed, sub)
 }
 
 // rearmWakes replays subs as the host does after initialized: each with Rearm, then
@@ -69,14 +69,14 @@ func (h *Host) UnsubscribeWake(id string) error {
 	var source string
 	h.record(func() {
 		h.wakes.subs = slices.DeleteFunc(h.wakes.subs, func(s pluginsdk.WakeSubscription) bool {
-			if s.Subscription == id {
+			if s.ID == id {
 				source = s.Source
 				return true
 			}
 			return false
 		})
 	})
-	return h.conn.Notify(pluginsdk.MethodWakeUnsubscribed, pluginsdk.WakeUnsubscribed{Subscription: id, Source: source})
+	return h.conn.Notify(pluginsdk.MethodWakeUnsubscribed, pluginsdk.WakeUnsubscribed{ID: id, Source: source})
 }
 
 // WakeSubscriptions returns the live subscriptions.
@@ -137,7 +137,7 @@ func (h *Host) handleWakes(_ context.Context, method string, params json.RawMess
 		h.wakes.sent = append(h.wakes.sent, n)
 	})
 	for _, s := range gone {
-		_ = h.conn.Notify(pluginsdk.MethodWakeUnsubscribed, pluginsdk.WakeUnsubscribed{Subscription: s.Subscription, Source: s.Source})
+		_ = h.conn.Notify(pluginsdk.MethodWakeUnsubscribed, pluginsdk.WakeUnsubscribed{ID: s.ID, Source: s.Source})
 	}
 	return pluginsdk.WakeFireResult{Delivered: n, Notification: h.routeFireNote(f.Notification, n)}, true, nil
 }

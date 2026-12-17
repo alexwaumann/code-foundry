@@ -88,7 +88,7 @@ branch checked out now is in "git.worktrees".
 
 ```go
 res, err := h.Notify(ctx, pluginsdk.Notification{
-	Key: "deploy-prod", Level: pluginsdk.NotifyError, ThreadID: id,
+	Key: "deploy-prod", Level: pluginsdk.NotifyError, Thread: id,
 	Title: "Deploy to prod failed", Body: "Step migrate exited 1.",
 	Actions: []pluginsdk.NotificationAction{
 		pluginsdk.CommandAction("Open run", "open-run", map[string]string{"run": "42", "thread": id}),
@@ -102,7 +102,7 @@ gone, err := h.WithdrawNotification(ctx, "deploy-prod") // what it reported is o
   `Title` is one short line (at most 120 characters), `Body` optional (1000), `Level`
   `NotifyInfo` (default), `NotifyWarning` or `NotifyError`; there is no success.
   `TimeSensitive`, apart from the level, sorts it first, tints it and counts it in the Dock
-  badge: only for what cannot wait. `ThreadID` names the thread it is about (it must
+  badge: only for what cannot wait. `Thread` names the thread it is about (it must
   exist). `ShowAt` keeps it back until then; the host holds the timer.
 - **Keys.** One notification per plugin and `Key`; no plugin reaches another's. The same
   key with the same content is dropped (no card, no toast: re-post on every poll freely);
@@ -125,7 +125,7 @@ gone, err := h.WithdrawNotification(ctx, "deploy-prod") // what it reported is o
   map[string]string{"focus": "true"}, pluginsdk.UiContext{ThreadID: id})`. The example's `notify.go` does it.
 - **The host raises the arrival toast**, with the buttons, when a notification arrives:
   never toast for a notification.
-- **About a thread**: set `ThreadID`, a key of your own per
+- **About a thread**: set `Thread`, a key of your own per
   thread and condition (`"tests:" + id`), `NotifyWarning` or `NotifyError`. Post it while
   the condition holds (re-posting the same content is free) and withdraw the key when it
   ends. A one-off event (a run failed) names what happened in its content (`"Run 42
@@ -141,9 +141,9 @@ gone, err := h.WithdrawNotification(ctx, "deploy-prod") // what it reported is o
 ## SetContext: facts for when clauses
 
 ```go
-_ = h.SetContext(pluginsdk.ContextParams{Key: "failing", Value: true, ThreadID: id})  // gh-actions.failing on that thread
+_ = h.SetContext(pluginsdk.ContextParams{Key: "failing", Value: true, Thread: id})    // gh-actions.failing on that thread
 _ = h.SetContext(pluginsdk.ContextParams{Key: "signed-in", Value: true})                // global
-_ = h.SetContext(pluginsdk.ContextParams{Key: "failing", Value: nil, ThreadID: id})   // remove
+_ = h.SetContext(pluginsdk.ContextParams{Key: "failing", Value: nil, Thread: id})     // remove
 // The same, typed:
 _ = h.SetContextBool("failing", true, pluginsdk.ForThread(id))
 _ = h.SetContextBool("signed-in", true)
@@ -152,7 +152,7 @@ _ = h.ClearContext("failing", pluginsdk.ForThread(id))
 ```
 
 - Readable in every `when` clause as `<plugin>.<key>`: the thread's value, else the
-  project's (`ProjectID`), else the global one. Commands and surfaces re-evaluate at once.
+  project's (`Project`), else the global one. Commands and surfaces re-evaluate at once.
 - Key: segments `[A-Za-z_][A-Za-z0-9_-]*`, up to 64 characters, with or without the
   `<plugin>.` prefix. Value: null (removes), a boolean, a string (1 KB), a number, or a
   list of those (100). For a thread or a project, not both. At most 1000 per plugin.
@@ -243,8 +243,8 @@ Settings and logs. Never put a value in the key, page model or request.
 ```
 
 Call `configure` directly from the click or key press. Awaiting other work
-first can lose the gesture. Both methods accept an optional second argument
-of type `AbortSignal`. Status also includes any connected origin. A Go backend
+first can lose the gesture. Both take options as their last argument, `{ signal }`,
+as `read` does. Status also includes any connected origin. A Go backend
 can use `h.Secrets().Get(ctx, "tracker-token")`. Users manage saved keys
 under Settings → Plugins → Secrets.
 
@@ -274,8 +274,8 @@ button.onclick = async () => {
 After the first snapshot, check `result.data.origin` from a successful
 `status` before refreshing an existing connection. Use lowercase ASCII
 hosts without a trailing slash. GET only, JSON up to 512 KiB, 12 seconds,
-no redirects, headers or cookies from the page. Both calls take an optional
-final `AbortSignal`. Verified SDK artifacts use the same methods. For a request
+no redirects, headers or cookies from the page. Both calls take options
+last, `{ signal }`. Verified SDK artifacts use the same methods. For a request
 without a saved token, use `cfView.fetch` (`network.md`).
 
 ## Secrets

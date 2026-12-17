@@ -119,7 +119,8 @@ type SurfaceView struct {
 
 // SurfaceToast is a toast for an instance's viewers.
 type SurfaceToast struct {
-	Instance, Level, Text string
+	Instance, Text string
+	Level          pluginsdk.ToastLevel
 	// Description is optional detail under the text (the title).
 	Description string
 }

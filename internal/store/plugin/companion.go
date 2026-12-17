@@ -8,6 +8,7 @@ import (
 	"regexp"
 
 	"github.com/alexwaumann/code-foundry/pluginsdk"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // CompanionRequest has a daemon-derived link and owner. The plugin supplies
@@ -18,7 +19,7 @@ type CompanionRequest struct {
 }
 
 type CompanionHost interface {
-	Companion(context.Context, CompanionRequest) (pluginsdk.CompanionState, error)
+	Companion(context.Context, CompanionRequest) (pageapi.CompanionState, error)
 }
 
 func init() {
@@ -39,8 +40,8 @@ func (a *actor) surfaceCompanion(ctx context.Context, raw json.RawMessage) (any,
 	return a.companion(ctx, in, p.Op, p.Task)
 }
 
-func (a *actor) companion(ctx context.Context, in *instance, op pluginsdk.CompanionOp, task string) (pluginsdk.CompanionState, error) {
-	var zero pluginsdk.CompanionState
+func (a *actor) companion(ctx context.Context, in *instance, op pluginsdk.CompanionOp, task string) (pageapi.CompanionState, error) {
+	var zero pageapi.CompanionState
 	if !op.Valid() {
 		return zero, pluginsdk.NewError(pluginsdk.CodeInvalidParams, "unknown companion operation %q", op)
 	}

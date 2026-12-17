@@ -10,6 +10,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/notification/notificationtest"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/pluginsdk"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // The adapter posts under source = the plugin's name with the store's key rules, maps the
@@ -24,21 +25,21 @@ func TestPluginNotifications(t *testing.T) {
 	for _, tt := range []struct {
 		name, source string
 		n            pluginsdk.Notification
-		want         string
-		wantStatus   string
+		want         pluginsdk.NotifyOutcome
+		wantStatus   pageapi.NotificationStatus
 		err          error
 	}{
-		{name: "posted", source: "ci", n: pluginsdk.Notification{Key: "build", Title: "Build failed", ThreadID: "s-1", Level: pluginsdk.NotifyError,
+		{name: "posted", source: "ci", n: pluginsdk.Notification{Key: "build", Title: "Build failed", Thread: "s-1", Level: pluginsdk.NotifyError,
 			Actions: []pluginsdk.NotificationAction{{Label: "Open", Kind: pluginsdk.ActionCommand, Command: "open", Args: map[string]string{"item": "7"}, Yes: true},
 				{Label: "Logs", Kind: pluginsdk.ActionOpen, URL: "https://example.com", Resolves: &yes}}},
 			want: pluginsdk.NotifyPosted, wantStatus: "shown"},
-		{name: "same content", source: "ci", n: pluginsdk.Notification{Key: "build", Title: "Build failed", ThreadID: "s-1", Level: pluginsdk.NotifyError,
+		{name: "same content", source: "ci", n: pluginsdk.Notification{Key: "build", Title: "Build failed", Thread: "s-1", Level: pluginsdk.NotifyError,
 			Actions: []pluginsdk.NotificationAction{{Label: "Open", Kind: pluginsdk.ActionCommand, Command: "open", Args: map[string]string{"item": "7"}, Yes: true},
 				{Label: "Logs", Kind: pluginsdk.ActionOpen, URL: "https://example.com", Resolves: &yes}}},
 			want: pluginsdk.NotifyUnchanged, wantStatus: "shown"},
 		{name: "the same key from another plugin", source: "deploy", n: pluginsdk.Notification{Key: "build", Title: "Deployed"},
 			want: pluginsdk.NotifyPosted, wantStatus: "shown"},
-		{name: "no thread", source: "ci", n: pluginsdk.Notification{Title: "x", ThreadID: "s-2"}, err: plugin.ErrNotFound},
+		{name: "no thread", source: "ci", n: pluginsdk.Notification{Title: "x", Thread: "s-2"}, err: plugin.ErrNotFound},
 		{name: "bad level", source: "ci", n: pluginsdk.Notification{Title: "x", Level: "success"}, err: plugin.ErrInvalidArgument},
 		{name: "a plugin named command", source: notification.SourceCommand, n: pluginsdk.Notification{Title: "x"}, err: plugin.ErrInvalidArgument},
 		{name: "a plugin named github", source: githubSource, n: pluginsdk.Notification{Title: "x"}, err: plugin.ErrInvalidArgument},

@@ -55,14 +55,14 @@ event and fires:
 ```go
 pluginsdk.Plugin{
 	// Sent when a thread subscribes, and again for every live subscription after each
-	// start with s.Rearm set (the plugin re-arms here). Key state by s.Subscription; a
+	// start with s.Rearm set (the plugin re-arms here). Key state by s.ID; a
 	// repeat is the same one.
 	OnWakeSubscribed: func(ctx context.Context, h *pluginsdk.Host, s pluginsdk.WakeSubscription) {
-		w.arm(s.Subscription, s.Source, s.Args["pr"]) // s.Context: the subscriber's thread, project
+		w.arm(s.ID, s.Source, s.Args["pr"]) // s.Context: the subscriber's thread, project
 	},
 	// Unsubscribed, a one-shot that fired, its thread archived: stop watching.
 	OnWakeUnsubscribed: func(ctx context.Context, h *pluginsdk.Host, u pluginsdk.WakeUnsubscribed) {
-		w.disarm(u.Subscription)
+		w.disarm(u.ID)
 	},
 	// Once per start, after the replay (count of them, 0 too): a subscription the plugin
 	// saved in its data dir that was not replayed ended while it was down; drop it.
@@ -104,7 +104,7 @@ n, err := h.FireWake(ctx, "checks-done", map[string]string{"pr": "octo/app#12", 
 
 ```go
 res, err := h.FireWakeNotify(ctx, "checks-done", match, "3 of 12 checks failed", payload, pluginsdk.Notification{
-	Key: "checks-octo/app#12", Level: pluginsdk.NotifyError, ThreadID: threadID,
+	Key: "checks-octo/app#12", Level: pluginsdk.NotifyError, Thread: threadID,
 	Title: "3 of 12 checks failed on #12",
 })
 // res.Delivered: threads woken; res.Notification.Outcome: NotifyRouted when one got it.

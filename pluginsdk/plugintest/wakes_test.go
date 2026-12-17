@@ -21,12 +21,12 @@ func TestWakes(t *testing.T) {
 	p := pluginsdk.Plugin{
 		OnWakeSubscribed: func(_ context.Context, _ *pluginsdk.Host, s pluginsdk.WakeSubscription) {
 			mu.Lock()
-			armed[s.Subscription] = s
+			armed[s.ID] = s
 			mu.Unlock()
 		},
 		OnWakeUnsubscribed: func(_ context.Context, _ *pluginsdk.Host, u pluginsdk.WakeUnsubscribed) {
 			mu.Lock()
-			delete(armed, u.Subscription)
+			delete(armed, u.ID)
 			mu.Unlock()
 		},
 		Commands: map[string]pluginsdk.CommandFunc{
@@ -69,7 +69,7 @@ func TestWakes(t *testing.T) {
 		t.Fatalf("fire for #1: %d, %v (both)", n, err)
 	}
 	h.WaitFor(time.Second, func(*plugintest.Host) bool { return nArmed() == 1 })
-	if subs := h.WakeSubscriptions(); len(subs) != 1 || subs[0].Subscription != broad {
+	if subs := h.WakeSubscriptions(); len(subs) != 1 || subs[0].ID != broad {
 		t.Fatalf("live subscriptions %+v; the one-shot %s should be gone", subs, once)
 	}
 	if n, err := fire("checks-done", "a/b#1"); err != nil || n != 1 {
@@ -126,7 +126,7 @@ func TestWakeRearmAndArmed(t *testing.T) {
 		replay []pluginsdk.WakeSubscription
 		want   string
 	}{
-		{"one of two still live", []pluginsdk.WakeSubscription{{Subscription: "sub-1", Source: "tick"}}, "armed 1: sub-1"},
+		{"one of two still live", []pluginsdk.WakeSubscription{{ID: "sub-1", Source: "tick"}}, "armed 1: sub-1"},
 		{"none live", nil, "armed 0: "},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
@@ -139,9 +139,9 @@ func TestWakeRearmAndArmed(t *testing.T) {
 					mu.Lock()
 					defer mu.Unlock()
 					if !s.Rearm {
-						t.Errorf("%s replayed without Rearm", s.Subscription)
+						t.Errorf("%s replayed without Rearm", s.ID)
 					}
-					rearmed[s.Subscription] = true
+					rearmed[s.ID] = true
 				},
 				OnWakeArmed: func(_ context.Context, _ *pluginsdk.Host, count int) {
 					mu.Lock()

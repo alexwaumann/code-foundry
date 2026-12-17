@@ -19,9 +19,9 @@ for line in sys.stdin:
         send({"id": mid, "result": {}})
         break
     elif method == "wake/subscribed":
-        armed[p["subscription"]] = p.get("args") or {}
+        armed[p["id"]] = p.get("args") or {}
     elif method == "wake/unsubscribed":
-        armed.pop(p["subscription"], None)
+        armed.pop(p["id"], None)
     elif method == "command/invoke" and p["command"] == "echo":
         send({"id": mid, "result": {"message": "echo: " + p["args"].get("text", "")}})
     elif method == "command/invoke" and p["command"] in ("send", "ring"):

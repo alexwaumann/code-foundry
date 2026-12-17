@@ -84,8 +84,8 @@ func (f *fakeNotes) Check(_ string, n pluginsdk.Notification) error {
 	switch {
 	case strings.TrimSpace(n.Title) == "":
 		return fmt.Errorf("%w: a notification needs a title", plugin.ErrInvalidArgument)
-	case n.ThreadID != "" && n.ThreadID != "s-1":
-		return fmt.Errorf("%w: there is no thread %s", plugin.ErrNotFound, n.ThreadID)
+	case n.Thread != "" && n.Thread != "s-1":
+		return fmt.Errorf("%w: there is no thread %s", plugin.ErrNotFound, n.Thread)
 	}
 	return nil
 }
@@ -198,7 +198,7 @@ func TestNotificationPost(t *testing.T) {
 		n            pluginsdk.Notification
 		want         string // a prefix of the answer
 	}{
-		{"posted", "notes", pluginsdk.Notification{Key: "a", Title: "A", ThreadID: "s-1",
+		{"posted", "notes", pluginsdk.Notification{Key: "a", Title: "A", Thread: "s-1",
 			Actions: []pluginsdk.NotificationAction{open("open", map[string]string{"item": "7"}), pluginsdk.OpenAction("Logs", "https://example.com")}},
 			`{"id":"n-notes/a","key":"a","outcome":"posted","status":"shown"}`},
 		{"same key from another plugin is its own", "other", pluginsdk.Notification{Key: "a", Title: "A"},
@@ -210,7 +210,7 @@ func TestNotificationPost(t *testing.T) {
 		{"an arg the command does not declare", "notes", pluginsdk.Notification{Key: "b", Title: "B", Actions: []pluginsdk.NotificationAction{open("open", map[string]string{"id": "7"})}},
 			`code -32602: notification/post: action 1 gives open an arg "id" it does not declare`},
 		{"no title", "notes", pluginsdk.Notification{Key: "b"}, `code -32602: notification/post: invalid argument: a notification needs a title`},
-		{"no such thread", "notes", pluginsdk.Notification{Key: "b", Title: "B", ThreadID: "s-9"}, `code -32004: notification/post: not found: there is no thread s-9`},
+		{"no such thread", "notes", pluginsdk.Notification{Key: "b", Title: "B", Thread: "s-9"}, `code -32004: notification/post: not found: there is no thread s-9`},
 	} {
 		r, err := e.invoke("plugin."+tt.plugin+".post", map[string]string{"note": noteJSON(tt.n)}, command.Context{})
 		if err != nil || !strings.HasPrefix(r.Message, tt.want) {
@@ -282,7 +282,7 @@ func TestNotificationRouting(t *testing.T) {
 
 	// Refused before the wake goes: a bad notification.
 	before, _ := wakes.seen()
-	if got := fire("notes", pluginsdk.Notification{Key: "k", Title: "Done", ThreadID: "s-9"}); !strings.HasPrefix(got, "code -32004: wake/fire: not found") {
+	if got := fire("notes", pluginsdk.Notification{Key: "k", Title: "Done", Thread: "s-9"}); !strings.HasPrefix(got, "code -32004: wake/fire: not found") {
 		t.Errorf("bad notification fire = %s", got)
 	}
 	if after, _ := wakes.seen(); len(after) != len(before) {

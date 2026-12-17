@@ -38,7 +38,7 @@ func (h *Host) handleOwned(_ context.Context, method string, params json.RawMess
 		if p.Title == "" {
 			return nil, true, pluginsdk.NewError(pluginsdk.CodeInvalidParams, "thread/create: title is required")
 		}
-		if m := strings.TrimSpace(p.PermissionMode); m != "" && !slices.Contains([]string{pluginsdk.PermissionModeSupervised, pluginsdk.PermissionModeAcceptEdits, pluginsdk.PermissionModeAuto}, m) {
+		if m := p.PermissionMode; m != "" && !slices.Contains(m.Values(), string(m)) {
 			return nil, true, pluginsdk.NewError(pluginsdk.CodeInvalidParams, "thread/create: permissionMode %q (want one of supervised, accept-edits, auto)", m)
 		}
 		var id string
@@ -54,7 +54,7 @@ func (h *Host) handleOwned(_ context.Context, method string, params json.RawMess
 				model = "default"
 			}
 			h.own.threads = append(h.own.threads, pluginsdk.PluginThread{
-				ID: id, Title: p.Title, Cwd: cwd, ProjectID: p.ProjectID, Model: model, Effort: p.Effort,
+				ID: id, Title: p.Title, Cwd: cwd, ProjectID: p.Project, Model: model, Effort: p.Effort,
 				State: "disconnected", Status: "idle", CreatedAt: time.Now(),
 			})
 		})
@@ -67,12 +67,12 @@ func (h *Host) handleOwned(_ context.Context, method string, params json.RawMess
 		if p.Text == "" {
 			return nil, true, pluginsdk.NewError(pluginsdk.CodeInvalidParams, "thread/send: text is required")
 		}
-		if !h.ownsThread(p.ThreadID) {
-			return nil, true, pluginsdk.NewError(pluginsdk.CodeNotFound, "thread %s is not one of the plugin's threads", p.ThreadID)
+		if !h.ownsThread(p.ID) {
+			return nil, true, pluginsdk.NewError(pluginsdk.CodeNotFound, "thread %s is not one of the plugin's threads", p.ID)
 		}
 		h.record(func() {
 			h.own.sends = append(h.own.sends, p)
-			h.editThread(p.ThreadID, func(t *pluginsdk.PluginThread) { t.Archived = false })
+			h.editThread(p.ID, func(t *pluginsdk.PluginThread) { t.Archived = false })
 		})
 		return struct{}{}, true, nil
 	case pluginsdk.MethodThreadArchive:
@@ -80,13 +80,13 @@ func (h *Host) handleOwned(_ context.Context, method string, params json.RawMess
 		if err != nil {
 			return nil, true, err
 		}
-		if !h.ownsThread(p.ThreadID) {
-			return nil, true, pluginsdk.NewError(pluginsdk.CodeNotFound, "thread %s is not one of the plugin's threads", p.ThreadID)
+		if !h.ownsThread(p.ID) {
+			return nil, true, pluginsdk.NewError(pluginsdk.CodeNotFound, "thread %s is not one of the plugin's threads", p.ID)
 		}
-		h.record(func() { h.editThread(p.ThreadID, func(t *pluginsdk.PluginThread) { t.Archived = true }) })
+		h.record(func() { h.editThread(p.ID, func(t *pluginsdk.PluginThread) { t.Archived = true }) })
 		return struct{}{}, true, nil
 	case pluginsdk.MethodThreadList:
-		return pluginsdk.ThreadListResult{Threads: h.PluginThreads()}, true, nil
+		return orEmpty(h.PluginThreads()), true, nil
 	case pluginsdk.MethodTerminalCreate:
 		p, err := decode[pluginsdk.TerminalCreateParams](params)
 		if err != nil {
@@ -119,13 +119,13 @@ func (h *Host) handleOwned(_ context.Context, method string, params json.RawMess
 		}
 		found := false
 		h.record(func() {
-			i := slices.IndexFunc(h.own.terminals, func(t pluginsdk.PluginTerminal) bool { return t.ID == p.TerminalID })
+			i := slices.IndexFunc(h.own.terminals, func(t pluginsdk.PluginTerminal) bool { return t.ID == p.ID })
 			if found = i >= 0; found {
 				h.own.terminals = slices.Delete(h.own.terminals, i, i+1)
 			}
 		})
 		if !found {
-			return nil, true, pluginsdk.NewError(pluginsdk.CodeNotFound, "terminal %s is not one of the plugin's terminals", p.TerminalID)
+			return nil, true, pluginsdk.NewError(pluginsdk.CodeNotFound, "terminal %s is not one of the plugin's terminals", p.ID)
 		}
 		return struct{}{}, true, nil
 	case pluginsdk.MethodTerminalRead:
@@ -137,14 +137,14 @@ func (h *Host) handleOwned(_ context.Context, method string, params json.RawMess
 		var text string
 		h.record(func() {
 			h.own.termReads = append(h.own.termReads, p)
-			own = slices.ContainsFunc(h.own.terminals, func(t pluginsdk.PluginTerminal) bool { return t.ID == p.TerminalID })
-			text = h.own.termText[p.TerminalID]
-			if sb, ok := h.own.termSB[p.TerminalID]; ok && p.Scrollback {
+			own = slices.ContainsFunc(h.own.terminals, func(t pluginsdk.PluginTerminal) bool { return t.ID == p.ID })
+			text = h.own.termText[p.ID]
+			if sb, ok := h.own.termSB[p.ID]; ok && p.Scrollback {
 				text = sb
 			}
 		})
 		if !own {
-			return nil, true, pluginsdk.NewError(pluginsdk.CodeNotFound, "terminal %s is not one of the plugin's terminals", p.TerminalID)
+			return nil, true, pluginsdk.NewError(pluginsdk.CodeNotFound, "terminal %s is not one of the plugin's terminals", p.ID)
 		}
 		max := p.MaxBytes
 		switch {
@@ -163,7 +163,7 @@ func (h *Host) handleOwned(_ context.Context, method string, params json.RawMess
 		}
 		return res, true, nil
 	case pluginsdk.MethodTerminalList:
-		return pluginsdk.TerminalListResult{Terminals: h.PluginTerminals()}, true, nil
+		return orEmpty(h.PluginTerminals()), true, nil
 	default:
 		return nil, false, nil
 	}
@@ -231,7 +231,7 @@ func (h *Host) ExitTerminal(id string, code int) {
 	h.record(func() {
 		for i := range h.own.terminals {
 			if h.own.terminals[i].ID == id {
-				h.own.terminals[i].State, h.own.terminals[i].ExitCode = "exited", code
+				h.own.terminals[i].State, h.own.terminals[i].ExitCode = "exited", &code
 			}
 		}
 	})
@@ -267,4 +267,12 @@ func (h *Host) SetTerminalText(id, text string) {
 		}
 		h.own.termText[id] = text
 	})
+}
+
+// orEmpty is list, [] when it is nil: a list in an answer is never null.
+func orEmpty[T any](list []T) []T {
+	if list == nil {
+		return []T{}
+	}
+	return list
 }

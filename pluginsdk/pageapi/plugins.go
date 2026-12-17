@@ -57,7 +57,7 @@ type PluginDetails struct {
 	NeedsConsent    bool                 `json:"needsConsent" doc:"The user has not agreed to it yet, so it cannot run."`
 	ConsentText     string               `json:"consentText,omitempty" doc:"What the user is asked."`
 	ConsentedAt     time.Time            `json:"consentedAt,omitzero"`
-	LastError       string               `json:"lastError"`
+	Error           string               `json:"error,omitempty" doc:"What last went wrong with its process, such as why it crashed or did not start."`
 	Issues          []string             `json:"issues" doc:"What is wrong with its manifest."`
 	StartedAt       time.Time            `json:"startedAt,omitzero"`
 	NextRestartAt   time.Time            `json:"nextRestartAt,omitzero"`

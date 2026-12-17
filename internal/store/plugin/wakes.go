@@ -117,7 +117,7 @@ func (m *Manager) WakeChanged(s WakeSub, added bool) {
 		a.hostLog("wake subscription %s to %s by %s (%s)", s.ID, s.Source, s.ThreadID, argsOrNone(s.Args))
 		return
 	}
-	_ = a.wakes.conn.Notify(pluginsdk.MethodWakeUnsubscribed, pluginsdk.WakeUnsubscribed{Subscription: s.ID, Source: s.Source})
+	_ = a.wakes.conn.Notify(pluginsdk.MethodWakeUnsubscribed, pluginsdk.WakeUnsubscribed{ID: s.ID, Source: s.Source})
 	a.hostDebug("wake subscription %s to %s ended", s.ID, s.Source)
 }
 
@@ -136,7 +136,7 @@ func (m *Manager) wakeSubscription(s WakeSub) pluginsdk.WakeSubscription {
 			uctx.ProjectID, uctx.WorktreePath, uctx.WorkspaceID = t.ProjectID, t.WorktreePath, t.WorkspaceID
 		}
 	}
-	return pluginsdk.WakeSubscription{Subscription: s.ID, Source: s.Source, Args: maps.Clone(s.Args), Context: uctx, Repeat: s.Repeat}
+	return pluginsdk.WakeSubscription{ID: s.ID, Source: s.Source, Args: maps.Clone(s.Args), Context: uctx, Repeat: s.Repeat}
 }
 
 // wakeFire serves wake/fire. An attached notification (notify.go) is checked before the

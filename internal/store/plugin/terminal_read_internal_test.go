@@ -74,7 +74,7 @@ func TestTerminalRead(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			m := &Manager{opts: Options{Terminals: readTerms{termOwners: termOwners{"t": "p"}, screen: tt.screen, scrollback: tt.scrollback}}}
 			a := &actor{m: m, name: "p"}
-			tt.params.TerminalID = "t"
+			tt.params.ID = "t"
 			raw, _ := json.Marshal(tt.params)
 			got, err := a.terminalRead(context.Background(), raw)
 			if err != nil {

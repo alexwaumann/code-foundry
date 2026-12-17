@@ -13,6 +13,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/alexwaumann/code-foundry/pluginsdk"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // Notifications (pluginsdk/notify.go): the fake keeps the plugin's notifications by key
@@ -28,11 +29,11 @@ import (
 
 // Notification statuses as the fake reports them (NotifyResult.Status).
 const (
-	StatusShown     = "shown"
-	StatusScheduled = "scheduled"
-	StatusDismissed = "dismissed"
-	StatusResolved  = "resolved"
-	StatusWithdrawn = "withdrawn"
+	StatusShown     pageapi.NotificationStatus = "shown"
+	StatusScheduled pageapi.NotificationStatus = "scheduled"
+	StatusDismissed pageapi.NotificationStatus = "dismissed"
+	StatusResolved  pageapi.NotificationStatus = "resolved"
+	StatusWithdrawn pageapi.NotificationStatus = "withdrawn"
 )
 
 // PostedNotification is one post the plugin made: by notification/post, or attached to a
@@ -63,7 +64,7 @@ type noteState struct {
 type noteRec struct {
 	id     string
 	n      pluginsdk.Notification
-	status string
+	status pageapi.NotificationStatus
 }
 
 func (r *noteRec) active() bool { return r.status == StatusShown || r.status == StatusScheduled }
@@ -78,7 +79,7 @@ func (h *Host) Notifications() []PostedNotification {
 // Notification returns the plugin's notification with key as the bell has it now, and
 // its status (StatusShown, StatusScheduled, StatusDismissed, StatusResolved or
 // StatusWithdrawn).
-func (h *Host) Notification(key string) (pluginsdk.Notification, string, bool) {
+func (h *Host) Notification(key string) (pluginsdk.Notification, pageapi.NotificationStatus, bool) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	r, ok := h.notes.byKey[key]
@@ -249,7 +250,7 @@ func (h *Host) postNote(n pluginsdk.Notification, fire bool) (pluginsdk.NotifyRe
 func (h *Host) applyNote(n pluginsdk.Notification, fire bool) pluginsdk.NotifyResult {
 	key := strings.TrimSpace(n.Key)
 	if key == "" {
-		sum := sha256.Sum256([]byte(n.Title + "\x00" + n.Body + "\x00" + n.ThreadID))
+		sum := sha256.Sum256([]byte(n.Title + "\x00" + n.Body + "\x00" + n.Thread))
 		key = "auto:" + hex.EncodeToString(sum[:8])
 	}
 	n.Key = key
@@ -288,7 +289,7 @@ func (h *Host) applyNote(n pluginsdk.Notification, fire bool) pluginsdk.NotifyRe
 	return res
 }
 
-func outcomeOf(status string) string {
+func outcomeOf(status pageapi.NotificationStatus) pluginsdk.NotifyOutcome {
 	if status == StatusScheduled {
 		return pluginsdk.NotifyScheduled
 	}
@@ -316,7 +317,7 @@ func (h *Host) checkNote(method string, n pluginsdk.Notification) error {
 		return invalid("title longer than %d characters", pluginsdk.MaxNotificationTitle)
 	case utf8.RuneCountInString(n.Body) > pluginsdk.MaxNotificationBody:
 		return invalid("body longer than %d characters", pluginsdk.MaxNotificationBody)
-	case !slices.Contains([]string{"", pluginsdk.NotifyInfo, pluginsdk.NotifyWarning, pluginsdk.NotifyError}, n.Level):
+	case !slices.Contains([]pageapi.NotificationLevel{"", pluginsdk.NotifyInfo, pluginsdk.NotifyWarning, pluginsdk.NotifyError}, n.Level):
 		return invalid("level %q is not one of info, warning, error", n.Level)
 	case utf8.RuneCountInString(n.Key) > pluginsdk.MaxNotificationKey:
 		return invalid("key longer than %d characters", pluginsdk.MaxNotificationKey)
@@ -334,13 +335,13 @@ func (h *Host) checkNote(method string, n pluginsdk.Notification) error {
 			if err := h.checkCommandAction(a); err != nil {
 				return invalid("action %d: %v", i+1, err)
 			}
-		case a.Kind == pluginsdk.ActionSend && (a.ThreadID == "" || strings.TrimSpace(a.Text) == ""):
+		case a.Kind == pluginsdk.ActionSend && (a.Thread == "" || strings.TrimSpace(a.Text) == ""):
 			return invalid("action %d: a send action needs a thread and text", i+1)
 		case a.Kind == pluginsdk.ActionStart && strings.TrimSpace(a.Prompt) == "":
 			return invalid("action %d: a start action needs a prompt", i+1)
 		case a.Kind == pluginsdk.ActionOpen && !strings.HasPrefix(a.URL, "https://") && !strings.HasPrefix(a.URL, "http://"):
 			return invalid("action %d: url %q must be http or https", i+1, a.URL)
-		case !slices.Contains([]string{pluginsdk.ActionCommand, pluginsdk.ActionSend, pluginsdk.ActionStart, pluginsdk.ActionOpen}, a.Kind):
+		case !slices.Contains([]pluginsdk.ActionKind{pluginsdk.ActionCommand, pluginsdk.ActionSend, pluginsdk.ActionStart, pluginsdk.ActionOpen}, a.Kind):
 			return invalid("action %d: kind %q is not one of command, send, start, open", i+1, a.Kind)
 		}
 	}

@@ -265,7 +265,7 @@ func TestUndeclared(t *testing.T) {
 		`view.watch("pr.image", target, show)`:                           {"watch pr.image"},
 		`view.read("git.worktrees", { projectId })`:                      nil,
 		"view.read(`terminal.read`, { id })":                             {"read terminal.read", "terminal.read"},
-		`view.request("set-count", { count: 42 }, signal)`:               nil,
+		`view.request("set-count", { count: 42 }, { signal })`:           nil,
 		`const label = "e.g. a word"; const version = "1.2"`:             nil,
 	} {
 		if got := undeclared("ui/app.js", source); !slices.Equal(got, want) {

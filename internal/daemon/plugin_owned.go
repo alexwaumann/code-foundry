@@ -14,6 +14,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
 	"github.com/alexwaumann/code-foundry/internal/termlabel"
 	"github.com/alexwaumann/code-foundry/pluginsdk"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // The plugin store's own threads and terminals (docs/notes/plugins-6-thread-terminal.md):
@@ -49,7 +50,7 @@ func ownedErr(err error) error {
 
 // pluginPermissionModes map thread/create's permissionMode to the thread store's ("" is
 // none, which the store starts as auto).
-var pluginPermissionModes = map[string]thread.PermissionMode{
+var pluginPermissionModes = map[pageapi.PermissionMode]thread.PermissionMode{
 	"":                                  thread.PermissionDefault,
 	pluginsdk.PermissionModeSupervised:  thread.PermissionSupervised,
 	pluginsdk.PermissionModeAcceptEdits: thread.PermissionAcceptEdits,
@@ -137,11 +138,11 @@ func (p pluginThreads) LiveOwners() []string {
 
 // threadStates and threadStatuses are the protocol's words for the store's values.
 var (
-	threadStates = map[thread.State]string{
+	threadStates = map[thread.State]pageapi.ThreadState{
 		thread.StateStarting: "starting", thread.StateConnected: "connected",
 		thread.StateClosing: "closing", thread.StateDisconnected: "disconnected",
 	}
-	threadStatuses = map[thread.Status]string{
+	threadStatuses = map[thread.Status]pageapi.ThreadStatus{
 		thread.StatusBusy: "busy", thread.StatusIdle: "idle", thread.StatusNeedsAttention: "attention", thread.StatusError: "error",
 	}
 )
@@ -149,7 +150,7 @@ var (
 func pluginThreadOf(t thread.Thread) pluginsdk.PluginThread {
 	return pluginsdk.PluginThread{
 		ID: t.ID, Title: t.Name, Cwd: t.WorktreePath, ProjectID: t.ProjectID, Model: t.Model, Effort: t.Effort,
-		State: cmp.Or(threadStates[t.State], "unknown"), Status: cmp.Or(threadStatuses[t.Status], "unknown"),
+		State: threadStates[t.State], Status: threadStatuses[t.Status],
 		Archived: !t.ArchivedAt.IsZero(), CreatedAt: t.CreatedAt, CostUSD: thread.UsageCost(t.Usage),
 	}
 }
@@ -204,10 +205,10 @@ func (p pluginTerminals) Scrollback(ctx context.Context, id string) (string, err
 func pluginTerminalOf(t terminal.Terminal) pluginsdk.PluginTerminal {
 	out := pluginsdk.PluginTerminal{
 		ID: t.ID, Title: cmp.Or(t.Labels[termlabel.Title], t.Title), Argv: slices.Clone(t.Argv), Cwd: t.Cwd,
-		State: t.State.String(), StartedAt: t.StartedAt,
+		State: pageapi.TerminalState(t.State.String()), StartedAt: t.StartedAt,
 	}
 	if t.State == terminal.StateExited {
-		out.ExitCode = t.ExitCode
+		out.ExitCode = &t.ExitCode
 	}
 	return out
 }

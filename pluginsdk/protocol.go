@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"encoding/json"
 	"time"
+
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // Host → plugin methods.
@@ -93,7 +95,8 @@ const (
 	MethodThreadSend = "thread/send"
 	// MethodThreadArchive (request): ThreadRef → {}.
 	MethodThreadArchive = "thread/archive"
-	// MethodThreadList (request): {} → ThreadListResult, the plugin's own threads.
+	// MethodThreadList (request): {} → []PluginThread, the plugin's own threads, oldest
+	// first.
 	MethodThreadList = "thread/list"
 	// Plugin terminals.
 	//
@@ -102,7 +105,7 @@ const (
 	// MethodTerminalClose (request): TerminalRef → {}. Kills it (SIGHUP, then SIGKILL)
 	// and forgets it.
 	MethodTerminalClose = "terminal/close"
-	// MethodTerminalList (request): {} → TerminalListResult, the plugin's own terminals.
+	// MethodTerminalList (request): {} → []PluginTerminal, the plugin's own terminals.
 	MethodTerminalList = "terminal/list"
 	// MethodTerminalRead (request): TerminalReadParams → TerminalReadResult, the plain
 	// text on one of its terminals' screen, with Scrollback the history above it too.
@@ -145,7 +148,7 @@ type UiContext struct {
 // HostInfo is the host half of InitializeParams.
 type HostInfo struct {
 	Version      string   `json:"version"`
-	Capabilities []string `json:"capabilities,omitempty"`
+	Capabilities []string `json:"capabilities"`
 }
 
 // PluginInfo is what the host tells the plugin about itself.
@@ -202,24 +205,32 @@ type InvokeParams struct {
 	Command string            `json:"command"`
 	Args    map[string]string `json:"args,omitempty"`
 	Context UiContext         `json:"context"`
-	// Confirm says what happens to the question of a command that asks the user first:
-	// ConfirmNever (default), ConfirmAsk or ConfirmYes.
-	Confirm string `json:"confirm,omitempty"`
+	// Confirm says what happens to the question of a command that asks the user first.
+	// Left out, it is ConfirmNever.
+	Confirm Confirm `json:"confirm,omitempty"`
 }
 
-// InvokeParams.Confirm values.
+// Confirm is what happens to the question of a command that asks the user first, when a
+// plugin invokes it.
+type Confirm string
+
+func (Confirm) Values() []string {
+	return []string{string(ConfirmNever), string(ConfirmAsk), string(ConfirmYes)}
+}
+
+// The values of Confirm.
 const (
 	// ConfirmNever: such a command fails with CodeConfirmationRequired.
-	ConfirmNever = "never"
+	ConfirmNever Confirm = "never"
 	// ConfirmAsk: the host hands it to the GUI, which runs it through its own confirm dialog,
 	// and answers at once with AskedResult as JSON (still CodeConfirmationRequired when no GUI
 	// is connected). The command runs once the user says yes. A plugin that has to know follows
 	// what the command changes with Watch: nothing tells it of a user who says no.
-	ConfirmAsk = "ask"
+	ConfirmAsk Confirm = "ask"
 	// ConfirmYes: the plugin answers it, as the CLI's --yes does, and the command runs without
 	// a question. A second question, about uncommitted work that a removal would delete, still
 	// fails with CodeConfirmationRequired: only the argument it names (force) answers that.
-	ConfirmYes = "yes"
+	ConfirmYes Confirm = "yes"
 )
 
 // AskedResult is the JSON of host/invoke's result when a command was handed to the
@@ -237,9 +248,9 @@ type AskedResult struct {
 
 // LogParams is the log notification's params.
 type LogParams struct {
-	Level string         `json:"level"` // debug, info, warn, error
-	Msg   string         `json:"msg"`
-	Attrs map[string]any `json:"attrs,omitempty"`
+	Level pageapi.PluginLogLevel `json:"level"`
+	Msg   string                 `json:"msg"`
+	Attrs map[string]any         `json:"attrs,omitempty"`
 }
 
 // UnmarshalJSON decodes numbers in Attrs as json.Number, so an integer attr (a run id)
@@ -259,12 +270,19 @@ func (p *LogParams) UnmarshalJSON(b []byte) error {
 // SecretAccess is one independently revocable permission on a named key.
 type SecretAccess string
 
+func (SecretAccess) Values() []string { return []string{string(SecretRead), string(SecretReplace)} }
+
 const (
 	SecretRead    SecretAccess = "read"
 	SecretReplace SecretAccess = "replace"
 )
 
+// SecretDecision is what the user said to a plugin's request for another plugin's secret.
 type SecretDecision string
+
+func (SecretDecision) Values() []string {
+	return []string{string(SecretPending), string(SecretAllowed), string(SecretDenied)}
+}
 
 const (
 	SecretPending SecretDecision = "pending"
@@ -312,18 +330,15 @@ type SecretInfo struct {
 	UpdatedAt     time.Time `json:"updatedAt"`
 }
 
-// SecretListResult is secret/list's answer.
-type SecretListResult struct {
-	Secrets []SecretInfo `json:"secrets"`
-}
-
 // ContextParams is context/set's params: a predicate key under "<plugin>.", global or
 // for one thread or project.
 type ContextParams struct {
-	Key       string `json:"key"`
-	Value     any    `json:"value"`
-	ThreadID  string `json:"threadId,omitempty"`
-	ProjectID string `json:"projectId,omitempty"`
+	Key   string `json:"key"`
+	Value any    `json:"value"`
+	// Thread is the id of the thread the fact is for.
+	Thread string `json:"thread,omitempty"`
+	// Project is the id of the project the fact is for.
+	Project string `json:"project,omitempty"`
 }
 
 // Environment is the plugin's contribution to new Claude sessions: env, PATH entries
@@ -344,21 +359,28 @@ type EnvironmentScope struct {
 // EnvironmentResult is session/setEnvironment's answer.
 type EnvironmentResult struct {
 	Applied bool     `json:"applied"`
-	Issues  []string `json:"issues,omitempty"`
+	Issues  []string `json:"issues"`
 }
 
-// Toast levels.
+// ToastLevel is how a toast looks.
+type ToastLevel string
+
+func (ToastLevel) Values() []string {
+	return []string{string(ToastSuccess), string(ToastInfo), string(ToastAttention), string(ToastError)}
+}
+
+// The values of ToastLevel.
 const (
-	ToastSuccess   = "success"
-	ToastInfo      = "info"
-	ToastAttention = "attention"
-	ToastError     = "error"
+	ToastSuccess   ToastLevel = "success"
+	ToastInfo      ToastLevel = "info"
+	ToastAttention ToastLevel = "attention"
+	ToastError     ToastLevel = "error"
 )
 
 // ToastParams is view/toast's params.
 type ToastParams struct {
-	Instance string `json:"instance,omitempty"`
-	Level    string `json:"level"`
+	Instance string     `json:"instance,omitempty"`
+	Level    ToastLevel `json:"level"`
 	// Text is the toast's title: short ("Note saved", "Build #42 queued again").
 	Text string `json:"text"`
 	// Description is optional detail under the title.
@@ -392,6 +414,10 @@ type SurfaceClose struct {
 // close in the plugin (by thread, project or pull request) and restore it on the next
 // surface/open.
 type CloseReason string
+
+func (CloseReason) Values() []string {
+	return []string{string(CloseIdle), string(CloseContextGone), string(CloseUnavailable), string(CloseShutdown), string(CloseReopened)}
+}
 
 // Close reasons. The host sends the first three; the SDK closes with the last two.
 const (
@@ -445,12 +471,12 @@ type ThreadCreateParams struct {
 	// Title is the thread's name (one line, at most 120 characters).
 	Title string `json:"title"`
 	// Cwd is where Claude runs: an existing directory under the user's home ("~/" is
-	// expanded). Default: the project's main worktree with ProjectID, else the plugin's
-	// data dir. With ProjectID it must be one of that project's worktrees.
+	// expanded). Default: the project's main worktree with Project, else the plugin's
+	// data dir. With Project it must be one of that project's worktrees.
 	Cwd string `json:"cwd,omitempty"`
-	// ProjectID makes it a thread of that project (its scope for session environments,
-	// pull requests and Changes tabs).
-	ProjectID string `json:"projectId,omitempty"`
+	// Project is the id of a project, which makes it a thread of that project (its scope
+	// for session environments, pull requests and Changes tabs).
+	Project string `json:"project,omitempty"`
 	// AddDirs are --add-dir directories (a SKILL.md tree, say), after the host's own.
 	AddDirs []string `json:"addDirs,omitempty"`
 	// Env is added to the thread's environment, every time its Claude starts. It
@@ -463,18 +489,18 @@ type ThreadCreateParams struct {
 	Effort string `json:"effort,omitempty"`
 	// PermissionMode is PermissionModeSupervised (asks before edits and commands;
 	// read-only ones run unasked), PermissionModeAcceptEdits (file edits allowed) or
-	// PermissionModeAuto (Claude's auto mode): thread.new's --permission values. Empty is
-	// auto. Full access is not offered.
-	PermissionMode string `json:"permissionMode,omitempty"`
+	// PermissionModeAuto (Claude's auto mode): thread.new's --permission values. Left out,
+	// it is auto. Full access is not offered.
+	PermissionMode pageapi.PermissionMode `json:"permissionMode,omitempty"`
 	// Prompt, when set, is the thread's first message.
 	Prompt string `json:"prompt,omitempty"`
 }
 
 // ThreadCreateParams.PermissionMode values.
 const (
-	PermissionModeSupervised  = "supervised"
-	PermissionModeAcceptEdits = "accept-edits"
-	PermissionModeAuto        = "auto"
+	PermissionModeSupervised  pageapi.PermissionMode = "supervised"
+	PermissionModeAcceptEdits pageapi.PermissionMode = "accept-edits"
+	PermissionModeAuto        pageapi.PermissionMode = "auto"
 )
 
 // ThreadCreateResult is thread/create's answer.
@@ -484,13 +510,14 @@ type ThreadCreateResult struct {
 
 // ThreadSendParams is thread/send's params.
 type ThreadSendParams struct {
-	ThreadID string `json:"threadId"`
-	Text     string `json:"text"`
+	// ID is the thread's.
+	ID   string `json:"id"`
+	Text string `json:"text"`
 }
 
 // ThreadRef names one of the plugin's threads.
 type ThreadRef struct {
-	ThreadID string `json:"threadId"`
+	ID string `json:"id"`
 }
 
 // PluginThread is one of the plugin's threads (thread/list).
@@ -501,21 +528,18 @@ type PluginThread struct {
 	ProjectID string `json:"projectId,omitempty"`
 	Model     string `json:"model"`
 	Effort    string `json:"effort,omitempty"`
-	// State is Claude's process: starting, connected, closing or disconnected (stopped:
-	// the next message starts it).
-	State string `json:"state"`
-	// Status is busy, idle, attention (a question, a permission prompt or a finished
-	// turn), error, or unknown.
-	Status    string    `json:"status"`
-	Archived  bool      `json:"archived,omitempty"`
-	CreatedAt time.Time `json:"createdAt"`
-	// CostUSD is what the thread has cost so far (the Usage page's rates).
+	// State is Claude's process (disconnected: stopped, and the next message starts it).
+	// Left out while the app does not know it.
+	State pageapi.ThreadState `json:"state,omitempty"`
+	// Status is what the thread does (attention: a question, a permission prompt or a
+	// finished turn). Left out while the app does not know it.
+	Status    pageapi.ThreadStatus `json:"status,omitempty"`
+	Archived  bool                 `json:"archived,omitempty"`
+	CreatedAt time.Time            `json:"createdAt"`
+	// CostUSD is what the thread has cost so far, as costUsd of the thread.get page
+	// operation: US dollars at the prices of the Claude API. Left out when there is nothing
+	// it could price.
 	CostUSD float64 `json:"costUsd,omitempty"`
-}
-
-// ThreadListResult is thread/list's answer, oldest first.
-type ThreadListResult struct {
-	Threads []PluginThread `json:"threads"`
 }
 
 // TerminalCreateParams is terminal/create's params: a terminal the plugin owns, which
@@ -539,7 +563,7 @@ type TerminalCreateResult struct {
 
 // TerminalRef names one of the plugin's terminals.
 type TerminalRef struct {
-	TerminalID string `json:"terminalId"`
+	ID string `json:"id"`
 }
 
 // PluginTerminal is one of the plugin's terminals (terminal/list).
@@ -548,10 +572,12 @@ type PluginTerminal struct {
 	Title string   `json:"title"`
 	Argv  []string `json:"argv"`
 	Cwd   string   `json:"cwd"`
-	// State is running or exited; an exited terminal stays (its output readable) until
-	// the plugin closes it.
-	State     string    `json:"state"`
-	ExitCode  int       `json:"exitCode,omitempty"`
+	// State says whether its program runs. An exited terminal stays (its output readable)
+	// until the plugin closes it.
+	State pageapi.TerminalState `json:"state"`
+	// ExitCode is what its program exited with, once it has: 128 and the signal's number
+	// for one that a signal ended.
+	ExitCode  *int      `json:"exitCode,omitempty"`
 	StartedAt time.Time `json:"startedAt"`
 }
 
@@ -559,7 +585,8 @@ type PluginTerminal struct {
 // most 256 KiB); a longer screen gives its end. Scrollback reads the history above the
 // screen too (MaxBytes 0: 1 MiB; at most 1 MiB).
 type TerminalReadParams struct {
-	TerminalID string `json:"terminalId"`
+	// ID is the terminal's.
+	ID         string `json:"id"`
 	MaxBytes   int    `json:"maxBytes,omitempty"`
 	Scrollback bool   `json:"scrollback,omitempty"`
 }
@@ -568,7 +595,7 @@ type TerminalReadParams struct {
 // scrollback above them) as plain text, one line per row, trailing spaces trimmed, no
 // escape sequences, no newline after the last line (blank rows below it are dropped).
 // Truncated: only its last MaxBytes, from a line start. Lines is how many lines Text
-// has (0 for none).
+// has.
 //
 // With Scrollback, Text is the scrollback the terminal kept (its last 30,000 rows by
 // default, the scrollback rows setting) and the screen below it, oldest line first, a
@@ -576,7 +603,7 @@ type TerminalReadParams struct {
 type TerminalReadResult struct {
 	Text      string `json:"text"`
 	Truncated bool   `json:"truncated,omitempty"`
-	Lines     int    `json:"lines,omitempty"`
+	Lines     int    `json:"lines"`
 }
 
 // TerminalExited is terminal/exited's params. ExitCode is the process's exit status,
@@ -584,9 +611,4 @@ type TerminalReadResult struct {
 type TerminalExited struct {
 	TerminalID string `json:"terminalId"`
 	ExitCode   int    `json:"exitCode"`
-}
-
-// TerminalListResult is terminal/list's answer.
-type TerminalListResult struct {
-	Terminals []PluginTerminal `json:"terminals"`
 }

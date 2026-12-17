@@ -231,8 +231,8 @@ const (
 
 // WakeSubscription is wake/subscribed's params.
 type WakeSubscription struct {
-	// Subscription is the host's id ("sub-…").
-	Subscription string `json:"subscription"`
+	// ID is the host's id of the subscription ("sub-…").
+	ID string `json:"id"`
 	// Source is the wake source's name.
 	Source string `json:"source"`
 	// Args are the subscription's args: given, defaulted, or taken from the
@@ -253,10 +253,10 @@ type WakeArmed struct {
 	Count int `json:"count"`
 }
 
-// WakeUnsubscribed is wake/unsubscribed's params.
+// WakeUnsubscribed is wake/unsubscribed's params: the subscription that went.
 type WakeUnsubscribed struct {
-	Subscription string `json:"subscription"`
-	Source       string `json:"source,omitempty"`
+	ID     string `json:"id"`
+	Source string `json:"source,omitempty"`
 }
 
 // WakeFire is wake/fire's params.

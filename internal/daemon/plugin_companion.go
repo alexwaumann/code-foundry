@@ -17,6 +17,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
 	"github.com/alexwaumann/code-foundry/internal/termlabel"
 	"github.com/alexwaumann/code-foundry/pluginsdk"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // Plugin companions are user shells, distinct from plugin-owned terminals.
@@ -37,10 +38,10 @@ func (c *pluginCompanions) focus(id string) {
 	}
 }
 
-func (c *pluginCompanions) Companion(ctx context.Context, r plugin.CompanionRequest) (pluginsdk.CompanionState, error) {
+func (c *pluginCompanions) Companion(ctx context.Context, r plugin.CompanionRequest) (pageapi.CompanionState, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	missing := pluginsdk.CompanionState{State: "missing"}
+	missing := pageapi.CompanionState{State: "missing"}
 	if r.Link == "" || !r.Op.Valid() {
 		return missing, fmt.Errorf("invalid companion request")
 	}
@@ -49,7 +50,7 @@ func (c *pluginCompanions) Companion(ctx context.Context, r plugin.CompanionRequ
 	}
 	st := c.layout.Snapshot().State
 	if tb, hidden := core.FindCompanion(st, r.Link); tb != nil {
-		state := pluginsdk.CompanionState{State: "open", Retained: !tb.IsLinked() || tb.Stays}
+		state := pageapi.CompanionState{State: "open", Retained: !tb.IsLinked() || tb.Stays}
 		if hidden {
 			state.State = "hidden"
 		}
@@ -69,7 +70,7 @@ func (c *pluginCompanions) Companion(ctx context.Context, r plugin.CompanionRequ
 			return missing, fmt.Errorf("terminal is no longer open")
 		}
 		c.focus(now.Params[core.TerminalParam])
-		return pluginsdk.CompanionState{State: "open", Retained: !now.IsLinked() || now.Stays}, nil
+		return pageapi.CompanionState{State: "open", Retained: !now.IsLinked() || now.Stays}, nil
 	}
 	switch r.Op {
 	case pluginsdk.CompanionStatus:
@@ -111,7 +112,7 @@ func (c *pluginCompanions) Companion(ctx context.Context, r plugin.CompanionRequ
 		return missing, fmt.Errorf("could not place the terminal: %w", err)
 	}
 	c.focus(tm.ID)
-	return pluginsdk.CompanionState{State: "open", Retained: r.ThreadID == ""}, nil
+	return pageapi.CompanionState{State: "open", Retained: r.ThreadID == ""}, nil
 }
 
 // Place a new shell beside the originating surface when there is room.

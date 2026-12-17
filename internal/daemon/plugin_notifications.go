@@ -9,6 +9,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/notification"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/pluginsdk"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // pluginNotifications adapts the notification store to plugin.NotificationSink: a plugin's
@@ -62,12 +63,12 @@ func postOf(source string, n pluginsdk.Notification) (notification.Post, error) 
 	}
 	p := notification.Post{
 		Source: source, Key: n.Key, Level: notification.Level(n.Level), TimeSensitive: n.TimeSensitive,
-		Title: n.Title, Body: n.Body, ThreadID: n.ThreadID, ShowAt: n.ShowAt,
+		Title: n.Title, Body: n.Body, ThreadID: n.Thread, ShowAt: n.ShowAt,
 	}
 	for _, a := range n.Actions {
 		p.Actions = append(p.Actions, notification.ActionSpec{Action: notification.Action{
 			Label: a.Label, Kind: notification.ActionKind(a.Kind), Command: a.Command, Args: a.Args, Yes: a.Yes,
-			ThreadID: a.ThreadID, Text: a.Text, Prompt: a.Prompt, ProjectID: a.ProjectID, URL: a.URL,
+			ThreadID: a.Thread, Text: a.Text, Prompt: a.Prompt, ProjectID: a.Project, URL: a.URL,
 		}, Resolves: a.Resolves})
 	}
 	return p, nil
@@ -90,7 +91,7 @@ func (s pluginNotifications) Post(ctx context.Context, source string, n pluginsd
 	if err != nil {
 		return pluginsdk.NotifyResult{}, mapNotificationErr(err)
 	}
-	return pluginsdk.NotifyResult{ID: r.Notification.ID, Key: r.Notification.Key, Outcome: string(r.Outcome), Status: string(r.Notification.Status())}, nil
+	return pluginsdk.NotifyResult{ID: r.Notification.ID, Key: r.Notification.Key, Outcome: pluginsdk.NotifyOutcome(r.Outcome), Status: pageapi.NotificationStatus(r.Notification.Status())}, nil
 }
 
 func (s pluginNotifications) Withdraw(ctx context.Context, source, key string) (bool, error) {

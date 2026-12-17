@@ -12,7 +12,6 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
-	"github.com/alexwaumann/code-foundry/pluginsdk"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
@@ -86,9 +85,9 @@ func TestFrontendCalls(t *testing.T) {
 
 type companionSink chan plugin.CompanionRequest
 
-func (r companionSink) Companion(_ context.Context, p plugin.CompanionRequest) (pluginsdk.CompanionState, error) {
+func (r companionSink) Companion(_ context.Context, p plugin.CompanionRequest) (pageapi.CompanionState, error) {
 	r <- p
-	return pluginsdk.CompanionState{State: "open", Retained: true}, nil
+	return pageapi.CompanionState{State: "open", Retained: true}, nil
 }
 
 func TestFrontendCompanions(t *testing.T) {

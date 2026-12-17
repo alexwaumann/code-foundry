@@ -4571,8 +4571,9 @@
           "optional": true
         },
         {
-          "name": "lastError",
-          "type": "string"
+          "name": "error",
+          "type": "string",
+          "optional": true
         },
         {
           "name": "issues",
@@ -9038,7 +9039,7 @@
           "optional": true
         },
         {
-          "name": "lastError",
+          "name": "error",
           "type": "string",
           "optional": true
         },

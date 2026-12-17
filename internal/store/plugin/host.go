@@ -108,7 +108,7 @@ func (a *actor) logNotification(params json.RawMessage) {
 		a.hostLog("bad log notification: %v", err)
 		return
 	}
-	level := strings.ToLower(p.Level)
+	level := strings.ToLower(string(p.Level))
 	if !slices.Contains([]string{"debug", "info", "warn", "error"}, level) {
 		level = "info"
 	}
@@ -358,5 +358,8 @@ func (a *actor) secretList(ctx context.Context, _ json.RawMessage) (any, error) 
 	if err != nil {
 		return nil, pluginsdk.NewError(pluginsdk.CodeInternal, "%v", err)
 	}
-	return pluginsdk.SecretListResult{Secrets: list}, nil
+	if list == nil {
+		list = []pluginsdk.SecretInfo{}
+	}
+	return list, nil
 }

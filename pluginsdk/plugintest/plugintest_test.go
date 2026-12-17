@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/alexwaumann/code-foundry/pluginsdk"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 	"github.com/alexwaumann/code-foundry/pluginsdk/plugintest"
 )
 
@@ -151,7 +152,7 @@ func TestTypedSetContext(t *testing.T) {
 	h = plugintest.Start(t, p, plugintest.Options{})
 	h.WaitFor(2*time.Second, func(h *plugintest.Host) bool { return len(h.Contexts()) == 5 })
 	got, _ := json.Marshal(h.Contexts())
-	want := `[{"key":"on","value":true},{"key":"stage","value":"deploy","threadId":"s-1"},{"key":"failed","value":2,"projectId":"p-1"},` +
+	want := `[{"key":"on","value":true},{"key":"stage","value":"deploy","thread":"s-1"},{"key":"failed","value":2,"project":"p-1"},` +
 		`{"key":"jobs","value":[]},{"key":"on","value":null}]`
 	if string(got) != want {
 		t.Errorf("contexts\n%s\nwant\n%s", got, want)
@@ -168,11 +169,11 @@ func TestCompanion(t *testing.T) {
 		},
 	}}
 	h := plugintest.Start(t, p, plugintest.Options{
-		Companion: func(_ context.Context, p pluginsdk.CompanionParams) (pluginsdk.CompanionState, error) {
+		Companion: func(_ context.Context, p pluginsdk.CompanionParams) (pageapi.CompanionState, error) {
 			if p.Instance != instance || p.Op != pluginsdk.CompanionOpen || p.Task != "review" {
 				t.Errorf("unexpected companion request: %+v", p)
 			}
-			return pluginsdk.CompanionState{State: "open"}, nil
+			return pageapi.CompanionState{State: "open"}, nil
 		},
 	})
 	if err := h.OpenSurface(t.Context(), instance, "activity", pluginsdk.UiContext{ThreadID: "s-1"}); err != nil {

@@ -160,10 +160,11 @@ function notificationGet(world: World, args: Args) {
 
 // ---- Plugins ------------------------------------------------------------------------
 
-/** A plugin as plugin.list and plugin.get give it: what ran to make its dev build ended at endedAt. */
+/** A plugin as plugin.list and plugin.get give it: what last went wrong is its error, and what ran
+ * to make its dev build ended at endedAt. */
 function plugins(world: World) {
   const res = message(ListPluginsResponseSchema, { plugins: world.plugins.list(), ...world.plugins.dirs() });
-  return { ...res, plugins: list(res.plugins).map((p) => (p.devBuild ? { ...p, devBuild: renamed(p.devBuild as Json, "finishedAt", "endedAt") } : p)) };
+  return { ...res, plugins: list(res.plugins).map((p) => renamed(p.devBuild ? { ...p, devBuild: renamed(p.devBuild as Json, "finishedAt", "endedAt") } : p, "lastError", "error")) };
 }
 
 const pluginName = (args: Args) => named(args.name, "a plugin's name");

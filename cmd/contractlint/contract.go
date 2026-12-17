@@ -11,6 +11,7 @@ import (
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/command/all"
+	"github.com/alexwaumann/code-foundry/pluginsdk"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
@@ -44,12 +45,14 @@ type enum struct {
 	values []string
 	// beside are more values of the set, which are declared, and so reported, on their own.
 	beside []string
+	// untyped: a constant of the protocol that is not of a type of its own.
+	untyped bool
 }
 
 // object is a struct that is written as a JSON object.
 type object struct {
 	decl
-	// args: it is what a call takes, or a part of that.
+	// args: it is what a call takes, or a part of that, and never what one gives.
 	args   bool
 	fields []member
 }
@@ -128,8 +131,18 @@ func load(root string) (contract, error) {
 	for _, c := range reg.List(command.Context{}, true) {
 		l.command(c.Command)
 	}
+	for _, m := range pluginsdk.Methods() {
+		l.method(m)
+	}
 	l.out.enums = append(l.out.enums, l.source.constants("pluginsdk")...)
-	l.out.types = append(l.out.types, l.source.structs("pluginsdk")...)
+	// The rest of what pluginsdk declares, such as the manifest, as far as the source tells.
+	read := map[string]bool{}
+	for t := range l.seen {
+		if directory(t) == "pluginsdk" {
+			read[t.Name()] = true
+		}
+	}
+	l.out.types = append(l.out.types, l.source.structs("pluginsdk", read)...)
 	l.out.facts = l.source.keys("internal/store/plugin", "hostFacts")
 	if len(l.out.facts) == 0 {
 		l.source.errs = append(l.source.errs, errors.New("no facts in internal/store/plugin: where is hostFacts?"))
@@ -152,6 +165,18 @@ func (l *loader) operation(op pageapi.Operation) {
 	l.out.operations = append(l.out.operations, o)
 	l.typ(op.ArgsType(), true)
 	l.typ(op.Result(), false)
+}
+
+// method reads the types of a method of the plugin protocol, which pluginsdk.Methods declares.
+// What the plugin writes, the params of what it sends and its answers to the host, is held to
+// the rules of arguments; what the host writes, to those of results.
+func (l *loader) method(m pluginsdk.Method) {
+	if m.Params != nil {
+		l.typ(m.Params, !m.FromHost)
+	}
+	if m.Result != nil {
+		l.typ(m.Result, m.FromHost)
+	}
 }
 
 func (l *loader) command(c command.Command) {
@@ -184,14 +209,21 @@ func (l *loader) command(c command.Command) {
 	}
 }
 
-// typ adds a type and the types of its fields, each once.
+// typ adds a type and the types of its fields, each once. A type that something gives is a
+// result, also where a call takes it back as it was given (a plugin's context).
 func (l *loader) typ(t reflect.Type, args bool) {
 	for t.Kind() == reflect.Pointer || t.Kind() == reflect.Slice {
 		t = t.Elem()
 	}
 	if i, ok := l.seen[t]; ok {
-		if args && i >= 0 {
-			l.out.types[i].args = true
+		if !args && i >= 0 && l.out.types[i].args {
+			l.out.types[i].args = false
+			for j := range l.out.types[i].fields {
+				l.out.types[i].fields[j].arg = false
+			}
+			for j := range t.NumField() {
+				l.typ(t.Field(j).Type, false)
+			}
 		}
 		return
 	}
@@ -213,6 +245,9 @@ func (l *loader) typ(t reflect.Type, args bool) {
 			for _, field := range pageapi.Fields(reflect.StructOf([]reflect.StructField{f})) {
 				if field.Name == "" {
 					field.Name = f.Name
+				}
+				if field.Doc == "" {
+					field.Doc = l.source.doc(t, f.Name)
 				}
 				fields = append(fields, l.member(l.source.field(t, f.Name), field, args))
 			}

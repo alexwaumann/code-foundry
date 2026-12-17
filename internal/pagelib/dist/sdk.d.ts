@@ -3581,7 +3581,8 @@ declare module "@cf/internal/pagelib/operations" {
       /** What the user is asked. */
       consentText?: string;
       consentedAt?: string;
-      lastError: string;
+      /** What last went wrong with its process, such as why it crashed or did not start. */
+      error?: string;
       /** What is wrong with its manifest. */
       issues: string[];
       startedAt?: string;
@@ -5142,7 +5143,8 @@ declare module "@cf/internal/pagelib/operations" {
       exitCode?: number;
       /** Why it has no process now. The next message starts one. */
       disconnectReason?: DisconnectReason;
-      lastError?: string;
+      /** What last went wrong with it, such as a start, a setup or a move that failed. */
+      error?: string;
       /** What plugins add to its environment changed since it started. A restart applies it. */
       pluginEnvStale?: boolean;
       /** What changed, with the names of variables and never their values. */
@@ -6003,12 +6005,13 @@ declare module "@cf/internal/pagelib/patch" {
 declare module "@cf/internal/pagelib/pullRequestDiff" {
   import type { DiffFile } from "@cf/internal/pagelib/Diff";
   import type { PageErrorCode, PullRequestRevision } from "@cf/internal/pagelib/operations";
+  import type { CallOptions } from "@cf/view";
   /** A pull request's patch. Give both commits of the `commit` of "pr.detail": the same head has another patch when its base moves. */
   export interface PullRequestDiffTarget extends PullRequestRevision {
       baseSha?: string;
   }
   /** One immutable patch, read in bounded parts. Reject on a changed head, base or content. The error has the `code` of "pr.diff" if there is one. */
-  export function readPullRequestDiff({ repo, number, headSha, baseSha }: PullRequestDiffTarget, signal?: AbortSignal): Promise<{
+  export function readPullRequestDiff({ repo, number, headSha, baseSha }: PullRequestDiffTarget, { signal }?: CallOptions): Promise<{
       text: string;
       headSha: string;
       baseSha: string;
@@ -6017,7 +6020,7 @@ declare module "@cf/internal/pagelib/pullRequestDiff" {
   /** A file from the head repository. Check `exists`, `binary` and `truncated` before expanding context. */
   export function readPullRequestFile(target: PullRequestRevision & {
       path: string;
-  }, signal?: AbortSignal): Promise<{
+  }, { signal }?: CallOptions): Promise<{
       exists: boolean;
       binary: boolean;
       truncated: boolean;
@@ -6277,7 +6280,7 @@ declare module "@cf/view" {
   export { copyText } from "@cf/internal/pagelib/copyText";
   export { Markdown, type MarkdownProps } from "@cf/internal/pagelib/Markdown";
   export { Sortable, type SortableProps } from "@cf/internal/pagelib/Sortable";
-  import type { CommandTypes, DiffSource, PageErrorCode, PullRequestTarget, PrefetchName, ReadTypes, ThreadSummary, WatchName } from "@cf/internal/pagelib/operations";
+  import type { CommandTypes, DiffSource, MergeMethod, PageErrorCode, PullRequestTarget, PrefetchName, ReadTypes, ThreadSummary, WatchName } from "@cf/internal/pagelib/operations";
   export type * from "@cf/internal/pagelib/operations";
   /** What a page shows. */
   export interface ViewContext {
@@ -6388,7 +6391,6 @@ declare module "@cf/view" {
       requests: readonly string[];
   }
   export type { PatchFile, PatchHunk, PatchBlock } from "@cf/internal/pagelib/patch";
-  type MergeMethod = "merge" | "squash" | "rebase";
   type ReviewArgs = {
       headSha: string;
   } & ({
@@ -6447,8 +6449,11 @@ declare module "@cf/view" {
        */
       select?: readonly P[] | undefined;
   }
-  export interface ReadOptions<P extends string = never> extends SelectOptions<P> {
+  /** The options of a call that takes nothing else: the signal that cancels it. */
+  export interface CallOptions {
       signal?: AbortSignal | undefined;
+  }
+  export interface ReadOptions<P extends string = never> extends SelectOptions<P>, CallOptions {
   }
   export type PageResources = Pick<ReadTypes, WatchName>;
   /** Each entry pairs the accepted arguments with the command's JSON result. */
@@ -6511,7 +6516,7 @@ declare module "@cf/view" {
   };
   export interface WindowDialogs {
       register(name: string, dialog: WindowDialog): () => void;
-      open(name: string, initial?: Partial<DialogValue>, signal?: AbortSignal): Promise<DialogResult>;
+      open(name: string, initial?: Partial<DialogValue>, options?: CallOptions): Promise<DialogResult>;
   }
   export interface TabMenuItem {
       id: string;
@@ -6520,8 +6525,7 @@ declare module "@cf/view" {
       /** A tab-menu selection can start one synchronous privileged call. */
       onSelect: () => void;
   }
-  export interface InvokeOptions {
-      signal?: AbortSignal;
+  export interface InvokeOptions extends CallOptions {
       /**
        * Answers yes to the question the command asks first, as the CLI's --yes does, so it runs at
        * once. For a page with a clear step of its own, such as a button that says "Merge now", or a
@@ -6537,7 +6541,7 @@ declare module "@cf/view" {
       /** Replace this document's tab actions. Dispose to remove this exact registration. */
       setTabMenu?(items: readonly TabMenuItem[]): () => void;
       /** Gesture required. The user records and approves text in Code Foundry. No audio is shared. */
-      dictate?(signal?: AbortSignal): Promise<PageResult<string>>;
+      dictate?(options?: CallOptions): Promise<PageResult<string>>;
       /**
        * An HTTP request made by Code Foundry, for a service whose CORS rules refuse the page's own
        * fetch. Every HTTP status is an answer, so look at `data.status` too. No gesture needed.
@@ -6547,21 +6551,21 @@ declare module "@cf/view" {
       /** Plugin pages and verified artifacts. The SDK never returns a stored credential. */
       readonly credentials?: {
           /** Checks for a saved entry without reading the secret. */
-          status(key: string, signal?: AbortSignal): Promise<PageResult<{
+          status(key: string, options?: CallOptions): Promise<PageResult<{
               saved: boolean;
               origin?: string;
           }>>;
           /** Ask the user to enter a bearer token for one HTTPS origin, from a gesture. */
-          connect(key: string, origin: string, signal?: AbortSignal): Promise<PageResult<{
+          connect(key: string, origin: string, options?: CallOptions): Promise<PageResult<{
               saved: boolean;
           }>>;
           /** GET JSON from the service approved at entry. Check the HTTP status on success. */
-          fetch(key: string, url: string, signal?: AbortSignal): Promise<PageResult<{
+          fetch(key: string, url: string, options?: CallOptions): Promise<PageResult<{
               status: number;
               body: unknown;
           }>>;
           /** Opens the host editor from a fresh user gesture. Cancel leaves the key alone. */
-          configure(key: string, signal?: AbortSignal): Promise<PageResult<{
+          configure(key: string, options?: CallOptions): Promise<PageResult<{
               saved: boolean;
           }>>;
       };
@@ -6571,7 +6575,7 @@ declare module "@cf/view" {
        */
       workInBackground?(): void;
       /** Send an object to a request declared by this version of the page's own backend. */
-      request<T = unknown>(name: string, input: object, signal?: AbortSignal): Promise<PageResult<T>>;
+      request<T = unknown>(name: string, input: object, options?: CallOptions): Promise<PageResult<T>>;
       /**
        * Calls back with the current value and again when it changes. Returns what stops it. Behind
        * another tab it stops after some seconds, and gives its value again once the tab is back, also

@@ -220,10 +220,10 @@ results.
 import { readPullRequestDiff, readPullRequestFile, parsePatch } from "@cf/view"
 
 const target = { repo, number, headSha }
-const patch = await readPullRequestDiff({ ...target, baseSha }, signal)
+const patch = await readPullRequestDiff({ ...target, baseSha }, { signal })
 if (patch.truncated) showWarning("Only part of this patch is available.")
 const files = await parsePatch(patch.text)
-const file = await readPullRequestFile({ ...target, path }, signal)
+const file = await readPullRequestFile({ ...target, path }, { signal })
 if (file.exists && !file.binary && !file.truncated) showSource(file.text)
 ```
 
@@ -328,7 +328,7 @@ focus, keyboard input and dictation. Keep pickers anchored in the page with
 
 Register a name for the document. Replace a registration to refresh its
 labels. The disposer removes only that registration. Call open directly
-from a click, key or tab menu action. Pass an AbortSignal as the third
+from a click, key or tab menu action. Pass `{ signal }` as the third
 argument if the subject can change. The first continuation of a successful
 answer can immediately start one operation. Check the result and
 recheck the target. The usual host confirmations still apply.
@@ -447,7 +447,7 @@ form.onsubmit = async event => {
 
 Call directly from a user gesture. With TypeScript, use
 `view.request<{ previous: number }>("set-count", { count: 42 })` from
-`@cf/view`. Supply an optional AbortSignal as the third argument. Input
+`@cf/view`. Its options are the third argument, `{ signal }`. Input
 is a JSON object up to 8 KiB and replies can use 256 KiB. Honor the Go
 context's 10-second deadline. Disable duplicate submissions while waiting.
 A cancelled request may already have changed state. Check the model before
