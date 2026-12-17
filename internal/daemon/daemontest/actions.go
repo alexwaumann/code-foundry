@@ -220,6 +220,7 @@ const (
 	resumed   = `thread.list has another "THREAD_STATUS_IDLE"`
 	attention = `thread.get {"id":"$thread"} has THREAD_STATUS_NEEDS_ATTENTION`
 	asks      = `thread.pending {"id":"$thread"} has "requestId"`
+	asked     = `thread.transcript {"id":"$lead"} has asks you something`
 	linked    = `thread.get {"id":"$thread"} has "linkedPullRequests"`
 	ready     = `plugin.logs {"name":"$plugin"} has another ready: `
 	running   = `plugin.get {"name":"$plugin"} has PLUGIN_STATE_RUNNING`
@@ -358,8 +359,9 @@ var threads = []Action{
 		Changes: "thread.pending thread.transcript"},
 	{Name: "thread.respond", Args: Args{"id": "$thread", "answer": "Red"}, Until: []string{finished},
 		Changes: "thread.get thread.list thread.pending thread.transcript", Later: "thread.get thread.list thread.transcript"},
-	{Name: "thread.ask", Args: Args{"id": "$thread", "question": "Which?", "assuming": "Red"},
-		Changes: "thread.transcript"},
+	// The lead gets the question with its other wakes, once it can take one.
+	{Name: "thread.ask", Args: Args{"id": "$thread", "question": "Which?", "assuming": "Red"}, Until: []string{asked},
+		Later: "thread.transcript"},
 	{Name: "thread.send", Args: Args{"id": "$lead", "text": "Wait more"}, Makes: ids{"message": "id"}, Before: steps{func(_ *testing.T, w *world) { w.ids["thread"] = w.ids["lead"] }},
 		Changes: "thread.transcript"},
 	{Name: "thread.restart", Args: Args{"id": "$thread"}, Before: steps{claude("text-table.jsonl")}, Until: []string{restarted},
