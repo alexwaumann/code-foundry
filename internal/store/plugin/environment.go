@@ -395,13 +395,15 @@ func (m *Manager) environment(name string) (Environment, bool) {
 	return all[i], true
 }
 
-// resolved is every live contribution (an enabled plugin's), applied in name order.
+// resolved is every live contribution, applied in name order: an enabled plugin's that this
+// Code Foundry runs. An incompatible plugin's saved contribution is kept for the version that
+// runs, and reaches no spawn until then.
 func (m *Manager) resolved() []Environment {
 	snap := m.Snapshot()
 	m.env.mu.Lock()
 	var envs []Environment
 	for name, e := range m.env.byID {
-		if p, ok := snap.Plugin(name); ok && p.Enabled && !p.Manifest.FrontendOnly() {
+		if p, ok := snap.Plugin(name); ok && p.Enabled && p.NeedsUpdate == "" && !p.Manifest.FrontendOnly() {
 			envs = append(envs, e)
 		}
 	}
@@ -576,8 +578,8 @@ func (m *Manager) discard(ctx context.Context, name string, logs *logBuffer, why
 	return removed
 }
 
-// release closes a plugin's terminals, drops its session environment and flags, and
-// withdraws its notifications.
+// release closes a plugin's terminals, drops its session environment and withdraws its
+// notifications.
 func (m *Manager) release(ctx context.Context, name string, logs *logBuffer) {
 	m.closeTerminals(ctx, name, logs)
 	m.env.mu.Lock()
@@ -588,11 +590,10 @@ func (m *Manager) release(ctx context.Context, name string, logs *logBuffer) {
 	} else if had && logs != nil {
 		logs.add("host", "", "session environment dropped: new threads no longer get it")
 	}
-	// Its flags are notifications (flags.go): they go with the rest.
 	m.withdrawNotifications(ctx, name, logs)
 }
 
-// sweep forgets the environments, flags, notifications and threads of plugins that are not enabled
+// sweep forgets the environments, notifications and threads of plugins that are not enabled
 // (disabled or removed while the daemon was stopped). Their threads are archived, not
 // removed, even when the package is gone: a package deleted by hand is not an uninstall,
 // and putting it back (or enabling it) gets them back.

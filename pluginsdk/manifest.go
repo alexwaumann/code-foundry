@@ -5,12 +5,15 @@ import (
 	"errors"
 	"fmt"
 	"path"
+	"reflect"
 	"regexp"
 	"slices"
 	"sort"
 	"strconv"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // ManifestFile is the manifest's file name inside a plugin's package directory.
@@ -80,53 +83,66 @@ type CommandSpec struct {
 	Args           []ArgSpec `json:"args,omitempty"`
 }
 
+// ArgType is what the text of a command's argument stands for. Values travel as strings.
+type ArgType string
+
+func (ArgType) Values() []string {
+	return []string{string(ArgString), string(ArgBool), string(ArgInt), string(ArgEnum), string(ArgPath)}
+}
+
 // Arg types.
 const (
-	ArgString = "string"
-	ArgBool   = "bool"
-	ArgInt    = "int"
-	ArgEnum   = "enum"
-	ArgPath   = "path"
+	ArgString ArgType = "string"
+	ArgBool   ArgType = "bool"
+	ArgInt    ArgType = "int"
+	ArgEnum   ArgType = "enum"
+	ArgPath   ArgType = "path"
 )
 
-// Arg contexts: an arg with one defaults to the caller's active thread, project,
-// worktree or terminal.
+// ArgContext is what of the caller an argument is when nobody gives it: its active thread,
+// project, worktree or terminal.
+type ArgContext string
+
+func (ArgContext) Values() []string {
+	return []string{string(ArgContextThread), string(ArgContextProject), string(ArgContextWorktree), string(ArgContextTerminal)}
+}
+
+// Arg contexts.
 const (
-	ArgContextThread   = "thread"
-	ArgContextProject  = "project"
-	ArgContextWorktree = "worktree"
-	ArgContextTerminal = "terminal"
+	ArgContextThread   ArgContext = "thread"
+	ArgContextProject  ArgContext = "project"
+	ArgContextWorktree ArgContext = "worktree"
+	ArgContextTerminal ArgContext = "terminal"
 )
 
 // ArgSpec declares one command argument. Values travel as strings.
 type ArgSpec struct {
 	// Name is kebab-case; it is also the CLI flag.
 	Name        string   `json:"name"`
-	Type        string   `json:"type,omitempty"` // ArgString (default), ArgBool, ArgInt, ArgEnum, ArgPath
+	Type        ArgType  `json:"type,omitempty"` // ArgString when left out
 	Description string   `json:"description,omitempty"`
 	Required    bool     `json:"required,omitempty"`
 	Enum        []string `json:"enum,omitempty"`
 	Default     string   `json:"default,omitempty"`
 	// Positional args also take bare words on the CLI, in declaration order.
 	Positional bool `json:"positional,omitempty"`
-	// Context is ArgContextThread, ArgContextProject, ArgContextWorktree or
-	// ArgContextTerminal (string and path args only).
-	Context string `json:"context,omitempty"`
+	// Context is set for string and path args only.
+	Context ArgContext `json:"context,omitempty"`
 }
 
 // Surface scopes: what one instance of a surface is for.
 const (
-	ScopeGlobal   = "global"
-	ScopeThread   = "thread"
-	ScopeProject  = "project"
-	ScopeWorktree = "worktree"
-	ScopePR       = "pr"
-	ScopeItem     = "item"
-	ScopeFile     = "file"
+	ScopeGlobal   pageapi.PluginScope = "global"
+	ScopeThread   pageapi.PluginScope = "thread"
+	ScopeProject  pageapi.PluginScope = "project"
+	ScopeWorktree pageapi.PluginScope = "worktree"
+	ScopePR       pageapi.PluginScope = "pr"
+	ScopeItem     pageapi.PluginScope = "item"
+	ScopeFile     pageapi.PluginScope = "file"
 )
 
 // PlacementPanel is where a surface shows: a tab.
-const PlacementPanel = "panel"
+const PlacementPanel pageapi.PluginPlacement = "panel"
 
 // SurfaceSpec declares one surface: an HTML page of the package.
 type SurfaceSpec struct {
@@ -138,10 +154,10 @@ type SurfaceSpec struct {
 	// Increment it when a new version cannot read the previous format.
 	PreferenceVersion uint32 `json:"preferenceVersion,omitempty"`
 	// Icon is a lucide icon name (unknown names fall back).
-	Icon      string   `json:"icon,omitempty"`
-	Scope     string   `json:"scope,omitempty"`     // default ScopeThread
-	Placement []string `json:"placement,omitempty"` // default [PlacementPanel]
-	When      string   `json:"when,omitempty"`
+	Icon      string                    `json:"icon,omitempty"`
+	Scope     pageapi.PluginScope       `json:"scope,omitempty"`     // default ScopeThread
+	Placement []pageapi.PluginPlacement `json:"placement,omitempty"` // default [PlacementPanel]
+	When      string                    `json:"when,omitempty"`
 	// Provides offers this surface in Settings as a default view (ViewRoles). The
 	// user chooses an implementation.
 	Provides string `json:"provides,omitempty"`
@@ -393,11 +409,11 @@ func (m Manifest) Validate() error {
 		if s.Scope == ScopeFile && s.Provides != ViewFile {
 			bad(f+".scope", "file is the scope of a surface with provides %q", ViewFile)
 		}
-		if s.Scope != "" && !slices.Contains([]string{ScopeGlobal, ScopeThread, ScopeProject, ScopeWorktree, ScopePR, ScopeItem, ScopeFile}, s.Scope) {
+		if s.Scope != "" && !known(s.Scope) {
 			bad(f+".scope", "unknown scope %q", s.Scope)
 		}
 		for _, p := range s.Placement {
-			if p != PlacementPanel {
+			if !known(p) {
 				bad(f+".placement", "unknown placement %q", p)
 			}
 		}
@@ -433,7 +449,7 @@ func (a ArgSpec) validate() error {
 		return fmt.Errorf("name %q must be kebab-case", a.Name)
 	case slices.Contains(ReservedArgNames, a.Name):
 		return fmt.Errorf("name %q is reserved for a CLI flag", a.Name)
-	case !slices.Contains([]string{ArgString, ArgBool, ArgInt, ArgEnum, ArgPath}, t):
+	case !known(t):
 		return fmt.Errorf("unknown type %q", a.Type)
 	case t == ArgEnum && len(a.Enum) == 0:
 		return errors.New("an enum arg needs values")
@@ -441,7 +457,7 @@ func (a ArgSpec) validate() error {
 		return errors.New("enum values on a non-enum arg")
 	case a.Required && a.Default != "":
 		return errors.New("a required arg cannot have a default")
-	case a.Context != "" && !slices.Contains([]string{ArgContextThread, ArgContextProject, ArgContextWorktree, ArgContextTerminal}, a.Context):
+	case a.Context != "" && !known(a.Context):
 		return fmt.Errorf("unknown context %q", a.Context)
 	case a.Context != "" && t != ArgString && t != ArgPath:
 		return errors.New("a context arg must be a string or a path")
@@ -459,7 +475,7 @@ func (a ArgSpec) validate() error {
 // parses it (a default it cannot parse keeps every command of the plugin unregistered):
 // a bool is true or false (strconv.ParseBool), an int a whole number that fits in an
 // int, a path absolute or under ~/.
-func parseArgValue(t string, enum []string, v string) error {
+func parseArgValue(t ArgType, enum []string, v string) error {
 	switch t {
 	case ArgBool:
 		if _, err := strconv.ParseBool(v); err != nil {
@@ -479,6 +495,52 @@ func parseArgValue(t string, enum []string, v string) error {
 		}
 	}
 	return nil
+}
+
+// enum is a closed set of words: a type with Values.
+type enum interface {
+	~string
+	Values() []string
+}
+
+// known says whether v is one of its type's values.
+func known[T enum](v T) bool { return slices.Contains(v.Values(), string(v)) }
+
+// Supported is the manifest without the commands, surfaces and wakes that have a word this
+// protocol does not have, such as a scope of a newer one: what the host can show of a plugin
+// that was made for another protocol. Nothing else of it is checked.
+func (m Manifest) Supported() Manifest {
+	without := func(v any) bool { return !allKnown(reflect.ValueOf(v)) }
+	m.Commands = slices.DeleteFunc(slices.Clone(m.Commands), func(c CommandSpec) bool { return without(c) })
+	m.Surfaces = slices.DeleteFunc(slices.Clone(m.Surfaces), func(s SurfaceSpec) bool { return without(s) })
+	m.Wakes = slices.DeleteFunc(slices.Clone(m.Wakes), func(w WakeSpec) bool { return without(w) })
+	return m
+}
+
+// allKnown says whether every word of a closed set in v, a field of it or an item of a list in
+// it, is one of that set's values or left out.
+func allKnown(v reflect.Value) bool {
+	switch v.Kind() {
+	case reflect.Pointer:
+		return v.IsNil() || allKnown(v.Elem())
+	case reflect.Slice:
+		for i := range v.Len() {
+			if !allKnown(v.Index(i)) {
+				return false
+			}
+		}
+	case reflect.Struct:
+		for i := range v.NumField() {
+			if !allKnown(v.Field(i)) {
+				return false
+			}
+		}
+	case reflect.String:
+		if words := pageapi.Values(v.Type()); words != nil && v.String() != "" {
+			return slices.Contains(words, v.String())
+		}
+	}
+	return true
 }
 
 // DisplayNameOr returns DisplayName, else Name.

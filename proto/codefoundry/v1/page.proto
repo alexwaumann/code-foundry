@@ -370,7 +370,8 @@ message PageCheckProblem {
   string kind = 1;
   // For bridge and unsupported: the call (a verb, cf.watch("resource"), cf.fetch host, alert).
   string call = 2;
-  // For bridge: the bridge error code (one of pageapi.ErrorCodes), or outdated for a page written for an earlier contract.
+  // For bridge: the bridge error code (one of pageapi.ErrorCodes), outdated for a page written for an earlier contract,
+  // or unsupported for one that loads the script of a contract that this Code Foundry does not have.
   string code = 3;
   string message = 4;
   // Where: "page.html:42:13", or the URL that did not load.

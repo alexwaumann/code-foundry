@@ -11,6 +11,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/store/gh"
 	"github.com/alexwaumann/code-foundry/pluginsdk"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // A target names what a UI 2 surface is to show, whatever is selected: "<scope>:<value>". The
@@ -34,7 +35,7 @@ type targetScope struct {
 
 // targetScopes are the scopes that take a target, by name. To give another one a target, add
 // it here, in mock/pluginPages.ts and to plugin.surface's arguments (surfaceRef).
-var targetScopes = map[string]targetScope{
+var targetScopes = map[pageapi.PluginScope]targetScope{
 	pluginsdk.ScopeItem:     {parse: parseItem},
 	pluginsdk.ScopePR:       {parse: parsePR, place: placePR},
 	pluginsdk.ScopeFile:     {parse: parseFile, place: (*Manager).placeFile, open: (*Manager).openFile},
@@ -54,7 +55,8 @@ func (m *Manager) tabThread(spec pluginsdk.SurfaceSpec, uctx command.Context) st
 
 // target is a surface's target, resolved with uctx: the instance's scope id and its context.
 func (m *Manager) target(spec pluginsdk.SurfaceSpec, target string, uctx command.Context) (string, pluginsdk.UiContext, error) {
-	kind, value, ok := strings.Cut(target, ":")
+	word, value, ok := strings.Cut(target, ":")
+	kind := pageapi.PluginScope(word)
 	if !ok || spec.Scope != kind {
 		return "", pluginsdk.UiContext{}, fmt.Errorf("%w: target does not match %s surface", ErrInvalidArgument, spec.Scope)
 	}
@@ -80,7 +82,7 @@ func (m *Manager) target(spec pluginsdk.SurfaceSpec, target string, uctx command
 // thread is gone. What the instance says is then wrong.
 func (m *Manager) targetMoved(in *instance, target string, uctx command.Context) bool {
 	kind, value, _ := strings.Cut(target, ":")
-	t := targetScopes[kind]
+	t := targetScopes[pageapi.PluginScope(kind)]
 	if t.place == nil {
 		return false
 	}

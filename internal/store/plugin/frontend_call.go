@@ -123,7 +123,7 @@ func (m *Manager) CallFrontend(ctx context.Context, req FrontendCall) (FrontendR
 	if len(req.Select) > 0 && !req.ReadOnly {
 		return FrontendResult{}, fmt.Errorf("%w: only a read takes select", ErrInvalidArgument)
 	}
-	if req.ConfirmationID != "" && (!req.Interactive || pluginsdk.CompanionOp(req.Command).Valid()) ||
+	if req.ConfirmationID != "" && (!req.Interactive || isCompanion(req.Command)) ||
 		req.Approved && req.ConfirmationID == "" {
 		return FrontendResult{}, fmt.Errorf("%w: invalid confirmation", ErrInvalidArgument)
 	}
@@ -150,7 +150,7 @@ func (m *Manager) CallFrontend(ctx context.Context, req FrontendCall) (FrontendR
 		case <-ctx.Done():
 		}
 	}()
-	if op := pluginsdk.CompanionOp(req.Command); op.Valid() {
+	if op, ok := pluginsdk.CompanionOperation(req.Command); ok {
 		return a.pageCompanion(ctx, in, req, op)
 	}
 	if req.Prefetch {

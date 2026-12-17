@@ -105,13 +105,17 @@ func (p pluginGet) Read(ctx context.Context, a pageapi.PluginArgs) (pageapi.Plug
 	return pluginDetails(res.GetPlugins()[i])
 }
 
-// pluginDetails is a plugin as a page has it: the message's fields, error for its lastError
-// and endedAt for a build's finishedAt.
+// pluginDetails is a plugin as a page has it: the message's fields, error for its lastError,
+// and endedAt for the last build's finishedAt, with its exit code, 0 too, once one ended.
 func pluginDetails(m *v1.Plugin) (pageapi.PluginDetails, error) {
 	out, err := sameFields[pageapi.PluginDetails](m)
 	out.Error = m.GetLastError()
-	if out.DevBuild != nil {
-		out.DevBuild.EndedAt = timeOf(m.GetDevBuild().GetFinishedAt())
+	if b, built := out.DevBuild, m.GetDevBuild(); b != nil {
+		b.EndedAt, b.ExitCode = timeOf(built.GetFinishedAt()), nil
+		if built.GetFinishedAt() != nil {
+			code := built.GetExitCode()
+			b.ExitCode = &code
+		}
 	}
 	return out, err
 }

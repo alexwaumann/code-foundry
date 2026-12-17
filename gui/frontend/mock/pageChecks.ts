@@ -30,6 +30,8 @@ const EARLIER =
 const EARLIER_BRIDGE = `${EARLIER}, then load ${BRIDGE}`;
 const EARLIER_ARTIFACT = `${EARLIER}, then start it with <!-- cf:artifact v1 -->`;
 const WARN_REMOVED_CALLS = "page uses what Code Foundry no longer has: %s";
+const UNSUPPORTED_BRIDGE = `this Code Foundry has no such script, so window.cf is undefined; load ${BRIDGE}, the contract it has (a newer Code Foundry may have the other)`;
+const WARN_UNSUPPORTED_BRIDGE = `page loads %s: ${UNSUPPORTED_BRIDGE}`;
 const WARN_POLLING =
   "page polls the app with cf.run on a timer (setInterval or setTimeout): use cf.watch(name, args, fn) for live data; a timer that only redraws " +
   "(a clock, relative times) or refreshes a cf.fetch is fine";
@@ -86,6 +88,8 @@ interface Page {
   hasBridge: boolean;
   /** It loads the bridge by the address from before there was a number in it. */
   earlier: boolean;
+  /** The addresses of the script for contracts that this Code Foundry does not have. */
+  unsupported: string[];
   earlierSelf: boolean;
   app: boolean;
 }
@@ -404,26 +408,35 @@ const pageChecks: [string, (p: Page) => boolean][] = [
 
 /** pageOf, with bridge.Loads and page.SelfContained. */
 function pageOf(text: string): Page {
-  const loads = [...text.matchAll(/\/cf\/(v\d+\/)?bridge\.js/g)];
+  const loads = [...text.matchAll(/\/cf\/(?:v(\d+)\/)?bridge\.js/g)];
+  const served = loads.filter((m) => m[1] === undefined || m[1] === "1");
+  const unsupported = [...new Set(loads.filter((m) => m[1] !== undefined && m[1] !== "1").map((m) => m[0]))];
   const self = selfContained.exec(text);
-  return { text, hasBridge: loads.length > 0, earlier: loads.length > 0 && !loads.some((m) => m[1]), earlierSelf: !!self && !self[1], app: appPage(text) };
+  return {
+    text, hasBridge: served.length > 0, earlier: served.length > 0 && !served.some((m) => m[1]), unsupported,
+    earlierSelf: !!self && !self[1], app: appPage(text),
+  };
 }
 
-/** EarlierContract: what a page's document has of an earlier one, as problems of a page check. */
-export function earlierContract(text: string) {
+/** OtherContract: what a page's document has of another one than this app's, as problems of a page check. */
+export function otherContract(text: string) {
   const p = pageOf(text);
   const found = [
     ...(p.earlier ? [[OLD_BRIDGE, EARLIER_BRIDGE] as const] : []),
     ...(p.earlierSelf ? [["<!-- cf:artifact -->", EARLIER_ARTIFACT] as const] : []),
     ...removedCalls.filter(([use]) => use.test(text)).map(([, name, instead]) => [name, `it is gone: ${instead}`] as const),
   ];
-  return found.map(([call, message]) => ({ kind: "bridge", call, code: "outdated", message, where: "", count: 1 }));
+  return [
+    ...p.unsupported.map((call) => ({ kind: "bridge", call, code: "unsupported", message: UNSUPPORTED_BRIDGE, where: "", count: 1 })),
+    ...found.map(([call, message]) => ({ kind: "bridge", call, code: "outdated", message, where: "", count: 1 })),
+  ];
 }
 
 /** pageWarnings over a page's text: pageChecks' warnings in order, then the class list's. */
 export function pageWarnings(text: string): string[] {
   const p = pageOf(text);
   const out = pageChecks.filter(([, warn]) => warn(p)).map(([w]) => w);
+  if (p.unsupported.length > 0) out.push(WARN_UNSUPPORTED_BRIDGE.replace("%s", p.unsupported.join(", ")));
   const gone = removedCalls.filter(([use]) => use.test(text)).map(([, name, instead]) => `${name} (${instead})`);
   if (gone.length > 0) out.push(WARN_REMOVED_CALLS.replace("%s", gone.join(", ")));
   const names = unknownClasses(p);

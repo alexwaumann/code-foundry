@@ -361,8 +361,11 @@ export const commands: AreaCommands = (world) => {
     }),
     verb("plugin.logs", {
       run: async (_ctx, a) => {
+        const limit = a.limit === undefined ? 200 : int(a, "limit");
+        if (limit < 1) throw new CommandError("invalid", `limit is 1 to 1000, not ${String(limit)}`);
+        if (yes(a, "follow") && (a.before || a.after)) throw new CommandError("invalid", "--follow prints the newest lines and goes on: give it without --before or --after");
         const log = await world.operationResult("plugin.logs", {
-          name: a.name ?? "", limit: int(a, "limit") || 200, ...(a.before ? { before: a.before } : {}), ...(a.after ? { after: a.after } : {}),
+          name: a.name ?? "", limit, ...(a.before ? { before: a.before } : {}), ...(a.after ? { after: a.after } : {}),
         }) as PluginLog;
         // --follow: the CLI streams the tail itself (PluginService.FollowLogs).
         return out(yes(a, "follow") ? "" : formatPluginLog(log), log);

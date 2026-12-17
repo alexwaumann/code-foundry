@@ -11,7 +11,7 @@ func TestPluginWakesToProto(t *testing.T) {
 	got := pluginWakesToProto("gh", []pluginsdk.WakeSpec{{Name: "checks-done", Title: "Checks done", Description: "All checks completed.",
 		Scope: pluginsdk.WakeScopePR, Args: []pluginsdk.WakeArgSpec{
 			{Name: "pr", Context: pluginsdk.WakeContextPR, Required: true},
-			{Name: "conclusion", Type: pluginsdk.ArgEnum, Enum: []string{"success", "failure"}},
+			{Name: "conclusion", Type: pluginsdk.WakeArgEnum, Enum: []string{"success", "failure"}},
 			{Name: "job", Required: true},
 		}}, {Name: "tick", Title: "Tick"}})
 	if len(got) != 2 {

@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/alexwaumann/code-foundry/pluginsdk"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // A worktree surface that draws the app's Diff tabs gets the checkout as its target:
@@ -58,7 +59,7 @@ func openWorktree(_ *Manager, model *pluginsdk.UiContext) error {
 }
 
 // scopeID is the id of a scope whose context has more than path: that is in the id too.
-func scopeID(scope, path string, more ...string) string {
+func scopeID(scope pageapi.PluginScope, path string, more ...string) string {
 	b, _ := json.Marshal(more)
 	sum := sha256.Sum256(b)
 	return fmt.Sprintf("%s:%x:%s", scope, sum[:6], path)

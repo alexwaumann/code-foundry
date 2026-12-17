@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"regexp"
 	"slices"
+	"strconv"
 	"time"
 )
 
@@ -39,15 +40,38 @@ var (
 	outdated = slices.Concat([]byte("window.__cfOutdated = true;\n"), script)
 )
 
-// loads is a document's script element with one of the two addresses.
-var loads = regexp.MustCompile(`/cf/(v\d+/)?bridge\.js`)
+// loads is the address of the script for any contract, or the one from before there was a number.
+var loads = regexp.MustCompile(`/cf/(?:v(\d+)/)?bridge\.js`)
 
-// Loads says whether a document names the script, and whether it does by the address from before
-// alone.
-func Loads(document string) (loaded, old bool) {
-	found := loads.FindAllStringSubmatch(document, -1)
-	old = len(found) > 0 && !slices.ContainsFunc(found, func(m []string) bool { return m[1] != "" })
-	return len(found) > 0, old
+// Loaded is what a document says of the script that it loads.
+type Loaded struct {
+	// Loaded: it names an address that the app serves, Path or OldPath.
+	Loaded bool
+	// Old: of those, it names OldPath alone.
+	Old bool
+	// Unsupported are the addresses that it names of a contract that this app does not have,
+	// such as a newer one's: the page gets no script there, and no window.cf.
+	Unsupported []string
+}
+
+// Loads is what a document names of the script.
+func Loads(document string) Loaded {
+	var l Loaded
+	current := false
+	for _, m := range loads.FindAllStringSubmatch(document, -1) {
+		switch m[1] {
+		case "":
+			l.Loaded = true
+		case strconv.Itoa(Contract):
+			l.Loaded, current = true, true
+		default:
+			if !slices.Contains(l.Unsupported, m[0]) {
+				l.Unsupported = append(l.Unsupported, m[0])
+			}
+		}
+	}
+	l.Old = l.Loaded && !current
+	return l
 }
 
 // Script returns the source of the script at Path.

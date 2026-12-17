@@ -26,6 +26,13 @@ func init() {
 	hostMethods[pluginsdk.MethodSurfaceCompanion] = (*actor).surfaceCompanion
 }
 
+// isCompanion says whether a page operation is one of the companion's, which the store answers
+// for the plugin whose page calls.
+func isCompanion(operation string) bool {
+	_, ok := pluginsdk.CompanionOperation(operation)
+	return ok
+}
+
 var taskKey = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$`)
 
 func (a *actor) surfaceCompanion(ctx context.Context, raw json.RawMessage) (any, error) {

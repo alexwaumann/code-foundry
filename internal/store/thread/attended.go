@@ -6,9 +6,9 @@ import "strings"
 // (docs/notes/alerts-foreground.md).
 //
 // A viewer (WatchItems) acknowledges what Claude produced (runner.acknowledge) and
-// tells the seen hook (until-seen flag notifications, flags.go), but only while the daemon's presence is
-// attended: a GUI window is visible and key. While it is not (the app is in the
-// background, or its window is covered or minimized), a turn that ends in the open
+// tells the seen hooks (seen.go), but only while the daemon's presence is attended: a GUI
+// window is visible and key. While it is not (the app is in the background, or its window
+// is covered or minimized), a turn that ends in the open
 // thread stays NeedsAttention "finished" like any other thread's, so it reaches the
 // Dock badge and alerts. When presence becomes attended again, every thread with a
 // viewer is acknowledged and the seen hook hears of it, as if the view had just
@@ -50,7 +50,7 @@ func (m *Manager) AttendedChanged(attended bool) {
 }
 
 // seenLocked: the user sees rec, through a viewer, while presence is attended: the
-// seen hook hears of it (its until-seen flag notifications go, flags.go), and its status
+// seen hooks hear of it (seen.go), and its status
 // is seen when it has no runner (with one, the runner acknowledges). Callers hold m.mu.
 func (m *Manager) seenLocked(rec *record) {
 	m.seenHookLocked(rec)

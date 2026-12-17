@@ -2,32 +2,38 @@ package pluginsdk
 
 import (
 	"context"
+	"strings"
 
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // A companion is an ordinary user terminal linked to one surface instance
 // and task. None of these operations exposes a terminal ID, input or output. A
-// CompanionOp is the name of the page operation that does the same.
+// CompanionOp does what the page operation companion.<op> does.
 type CompanionOp string
 
 const (
-	CompanionStatus CompanionOp = "companion.status"
-	CompanionOpen   CompanionOp = "companion.open"
-	CompanionFocus  CompanionOp = "companion.focus"
-	CompanionDetach CompanionOp = "companion.detach"
+	CompanionStatus CompanionOp = "status"
+	CompanionOpen   CompanionOp = "open"
+	CompanionFocus  CompanionOp = "focus"
+	CompanionDetach CompanionOp = "detach"
 
 	// MethodSurfaceCompanion (plugin → host request): CompanionParams → pageapi.CompanionState.
 	MethodSurfaceCompanion = "surface/companion"
 )
 
+func (CompanionOp) Values() []string {
+	return []string{string(CompanionStatus), string(CompanionOpen), string(CompanionFocus), string(CompanionDetach)}
+}
+
 // Valid reports whether op names a supported operation.
-func (op CompanionOp) Valid() bool {
-	switch op {
-	case CompanionStatus, CompanionOpen, CompanionFocus, CompanionDetach:
-		return true
-	}
-	return false
+func (op CompanionOp) Valid() bool { return known(op) }
+
+// CompanionOperation is the op of the page operation named operation (companion.open: open).
+func CompanionOperation(operation string) (CompanionOp, bool) {
+	name, ok := strings.CutPrefix(operation, "companion.")
+	op := CompanionOp(name)
+	return op, ok && op.Valid()
 }
 
 type CompanionParams struct {

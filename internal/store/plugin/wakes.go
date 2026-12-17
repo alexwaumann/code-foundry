@@ -13,6 +13,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/alexwaumann/code-foundry/pluginsdk"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // Wake sources (docs/notes/plugins-wake-sources.md): the manifest's wakes are events an
@@ -350,7 +351,7 @@ func (m *Manager) ResolveWake(_ context.Context, threadID, projectID, target str
 }
 
 // missingWhy says why a required context arg has no value.
-func missingWhy(context string) string {
+func missingWhy(context pageapi.PluginWakeContext) string {
 	switch context {
 	case pluginsdk.WakeContextPR:
 		return " (the thread has no pull request: give --arg <name>=owner/name#123)"
@@ -368,7 +369,7 @@ type wakeCtx struct {
 	repo string
 }
 
-func (c wakeCtx) of(context string) string {
+func (c wakeCtx) of(context pageapi.PluginWakeContext) string {
 	switch context {
 	case pluginsdk.WakeContextThread:
 		return c.thread

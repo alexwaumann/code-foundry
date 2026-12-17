@@ -11,6 +11,8 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // Wake sources (docs/notes/plugins-wake-sources.md). A plugin declares the events an
@@ -26,23 +28,29 @@ import (
 // Wake scopes: what one subscription of a source is about. Descriptive (plugin wakes
 // lists it); the args say which thread, pull request or project.
 const (
-	WakeScopeGlobal  = "global"
-	WakeScopeThread  = "thread"
-	WakeScopePR      = "pr"
-	WakeScopeProject = "project"
+	WakeScopeGlobal  pageapi.PluginWakeScope = "global"
+	WakeScopeThread  pageapi.PluginWakeScope = "thread"
+	WakeScopePR      pageapi.PluginWakeScope = "pr"
+	WakeScopeProject pageapi.PluginWakeScope = "project"
 )
 
 // Wake arg contexts: an arg with one defaults to the subscribing thread's id, its pull
 // request ("owner/name#123": its branch's, else the first it linked) or its project's
 // id when the subscriber does not give it.
 const (
-	WakeContextThread  = "thread"
-	WakeContextPR      = "pr"
-	WakeContextProject = "project"
+	WakeContextThread  pageapi.PluginWakeContext = "thread"
+	WakeContextPR      pageapi.PluginWakeContext = "pr"
+	WakeContextProject pageapi.PluginWakeContext = "project"
 )
 
-// ArgDuration is a wake arg type: a Go duration ("10s", "1m30s"), more than zero.
-const ArgDuration = "duration"
+// Wake arg types. A duration is a Go duration ("10s", "1m30s"), more than zero.
+const (
+	WakeArgString   pageapi.PluginWakeArgType = "string"
+	WakeArgInt      pageapi.PluginWakeArgType = "int"
+	WakeArgBool     pageapi.PluginWakeArgType = "bool"
+	WakeArgEnum     pageapi.PluginWakeArgType = "enum"
+	WakeArgDuration pageapi.PluginWakeArgType = "duration"
+)
 
 // Wake limits.
 const (
@@ -62,9 +70,8 @@ type WakeSpec struct {
 	// Description says when it fires and what the payload carries.
 	Description string        `json:"description,omitempty"`
 	Args        []WakeArgSpec `json:"args,omitempty"`
-	// Scope is WakeScopeGlobal (default), WakeScopeThread, WakeScopePR or
-	// WakeScopeProject.
-	Scope string `json:"scope,omitempty"`
+	// Scope is WakeScopeGlobal when left out.
+	Scope pageapi.PluginWakeScope `json:"scope,omitempty"`
 }
 
 // WakeArgSpec declares one argument of a wake source. A subscription keeps its args (as
@@ -72,16 +79,15 @@ type WakeSpec struct {
 type WakeArgSpec struct {
 	// Name is kebab-case.
 	Name string `json:"name"`
-	// Type is ArgString (default), ArgInt, ArgBool, ArgEnum or ArgDuration.
-	Type        string   `json:"type,omitempty"`
-	Description string   `json:"description,omitempty"`
-	Required    bool     `json:"required,omitempty"`
-	Enum        []string `json:"enum,omitempty"`
+	// Type is WakeArgString when left out.
+	Type        pageapi.PluginWakeArgType `json:"type,omitempty"`
+	Description string                    `json:"description,omitempty"`
+	Required    bool                      `json:"required,omitempty"`
+	Enum        []string                  `json:"enum,omitempty"`
 	// Default is kept when the subscriber gives no value (and the context has none).
 	Default string `json:"default,omitempty"`
-	// Context is WakeContextThread, WakeContextPR or WakeContextProject (string args
-	// only): the value defaults to the subscribing thread's.
-	Context string `json:"context,omitempty"`
+	// Context is set for string args only: the value defaults to the subscribing thread's.
+	Context pageapi.PluginWakeContext `json:"context,omitempty"`
 }
 
 var wakeNamePattern = regexp.MustCompile(`^[a-z0-9-]{1,64}$`)
@@ -107,7 +113,7 @@ func validateWakes(wakes []WakeSpec, bad func(field, format string, a ...any)) {
 		if utf8.RuneCountInString(w.Description) > MaxDescription {
 			bad(f+".description", "longer than %d characters", MaxDescription)
 		}
-		if w.Scope != "" && !slices.Contains([]string{WakeScopeGlobal, WakeScopeThread, WakeScopePR, WakeScopeProject}, w.Scope) {
+		if w.Scope != "" && !known(w.Scope) {
 			bad(f+".scope", "unknown scope %q (global, thread, pr or project)", w.Scope)
 		}
 		if len(w.Args) > MaxWakeArgs {
@@ -132,17 +138,17 @@ func (a WakeArgSpec) validate() error {
 	switch {
 	case !segmentPattern.MatchString(a.Name):
 		return fmt.Errorf("name %q must be kebab-case", a.Name)
-	case !slices.Contains([]string{ArgString, ArgInt, ArgBool, ArgEnum, ArgDuration}, t):
+	case !known(t):
 		return fmt.Errorf("unknown type %q (string, int, bool, enum or duration)", a.Type)
-	case t == ArgEnum && len(a.Enum) == 0:
+	case t == WakeArgEnum && len(a.Enum) == 0:
 		return errors.New("an enum arg needs values")
-	case t != ArgEnum && len(a.Enum) > 0:
+	case t != WakeArgEnum && len(a.Enum) > 0:
 		return errors.New("enum values on a non-enum arg")
 	case a.Required && a.Default != "":
 		return errors.New("a required arg cannot have a default")
-	case a.Context != "" && !slices.Contains([]string{WakeContextThread, WakeContextPR, WakeContextProject}, a.Context):
+	case a.Context != "" && !known(a.Context):
 		return fmt.Errorf("unknown context %q (thread, pr or project)", a.Context)
-	case a.Context != "" && t != ArgString:
+	case a.Context != "" && t != WakeArgString:
 		return errors.New("a context arg must be a string")
 	case utf8.RuneCountInString(a.Description) > MaxDescription:
 		return fmt.Errorf("description longer than %d characters", MaxDescription)
@@ -154,10 +160,10 @@ func (a WakeArgSpec) validate() error {
 	return nil
 }
 
-// TypeOr returns the arg's type, ArgString when unset.
-func (a WakeArgSpec) TypeOr() string {
+// TypeOr returns the arg's type, WakeArgString when unset.
+func (a WakeArgSpec) TypeOr() pageapi.PluginWakeArgType {
 	if a.Type == "" {
-		return ArgString
+		return WakeArgString
 	}
 	return a.Type
 }
@@ -174,13 +180,14 @@ func (a WakeArgSpec) Check(v string) error {
 	case strings.ContainsAny(v, "\n\r"):
 		return errors.New("more than one line")
 	}
-	if a.TypeOr() == ArgDuration {
+	if a.TypeOr() == WakeArgDuration {
 		if d, err := time.ParseDuration(v); err != nil || d <= 0 {
 			return fmt.Errorf("want a duration over zero (10s, 1m30s), got %q", v)
 		}
 		return nil
 	}
-	return parseArgValue(a.TypeOr(), a.Enum, v)
+	// The other types are words of a command's argument too, and are read alike.
+	return parseArgValue(ArgType(a.TypeOr()), a.Enum, v)
 }
 
 // Wake returns the manifest's wake source name.
@@ -202,7 +209,7 @@ func (w WakeSpec) Arg(name string) (WakeArgSpec, bool) {
 }
 
 // ScopeOr returns the source's scope, WakeScopeGlobal when unset.
-func (w WakeSpec) ScopeOr() string {
+func (w WakeSpec) ScopeOr() pageapi.PluginWakeScope {
 	if w.Scope == "" {
 		return WakeScopeGlobal
 	}

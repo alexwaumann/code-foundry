@@ -15,18 +15,18 @@ import (
 // Prefix is where plugin commands live: plugin.<name>.<command>.
 func Prefix(name string) string { return "plugin." + name + "." }
 
-var argTypes = map[string]command.ArgType{
+var argTypes = map[pluginsdk.ArgType]command.ArgType{
 	"": command.String, pluginsdk.ArgString: command.String, pluginsdk.ArgBool: command.Bool,
 	pluginsdk.ArgInt: command.Int, pluginsdk.ArgEnum: command.Enum, pluginsdk.ArgPath: command.Path,
 }
 
 // argIDs are the id kinds of context args: a thread or terminal arg given as a unique
 // suffix (or a --context-thread suffix it defaults to) reaches the plugin as the full id.
-var argIDs = map[string]command.IDKind{
+var argIDs = map[pluginsdk.ArgContext]command.IDKind{
 	pluginsdk.ArgContextThread: command.ThreadID, pluginsdk.ArgContextTerminal: command.TerminalID,
 }
 
-var argContexts = map[string]command.ContextField{
+var argContexts = map[pluginsdk.ArgContext]command.ContextField{
 	"": command.NoContext, pluginsdk.ArgContextThread: command.ContextThread, pluginsdk.ArgContextProject: command.ContextProject,
 	pluginsdk.ArgContextWorktree: command.ContextWorktree, pluginsdk.ArgContextTerminal: command.ContextTerminal,
 }

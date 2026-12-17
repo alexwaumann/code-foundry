@@ -1,8 +1,11 @@
 package pluginsdk
 
 import (
+	"bytes"
+	"encoding/json"
 	"reflect"
 	"slices"
+	"strings"
 
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
@@ -27,6 +30,49 @@ func Methods() []Method {
 }
 
 func of[T any]() reflect.Type { return reflect.TypeFor[T]() }
+
+// byName is methods by their names.
+var byName = func() map[string]Method {
+	out := make(map[string]Method, len(methods))
+	for _, m := range methods {
+		out[m.Name] = m
+	}
+	return out
+}()
+
+// CheckParams says whether params, sent with method, are what Methods declares for it: every
+// member of the object, and of the objects in it, names a field of its type. A member that no
+// field names, such as one of another protocol, is an error with CodeInvalidParams, and so is a
+// value of another type. Params left out, or null, are {}. A method that Methods does not have
+// is an error with CodeMethodNotFound.
+//
+// The host checks what a plugin sends with it before anything else, so a plugin that writes a
+// name wrongly is told so, and is never taken to mean something else.
+func CheckParams(method string, params json.RawMessage) error {
+	m, ok := byName[method]
+	if !ok {
+		return NewError(CodeMethodNotFound, "unknown method %q", method)
+	}
+	if p := bytes.TrimSpace(params); len(p) == 0 || string(p) == "null" {
+		return nil
+	}
+	t := m.Params
+	if t == nil {
+		t = reflect.TypeFor[struct{}]()
+	}
+	dec := json.NewDecoder(bytes.NewReader(params))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(reflect.New(t).Interface()); err != nil {
+		if field, ok := strings.CutPrefix(err.Error(), "json: unknown field "); ok {
+			return NewError(CodeInvalidParams, "%s has no field %s in protocol %d", method, field, ProtocolVersion)
+		}
+		return NewError(CodeInvalidParams, "%s: %s", method, strings.TrimPrefix(err.Error(), "json: "))
+	}
+	if dec.More() {
+		return NewError(CodeInvalidParams, "%s: more than one value", method)
+	}
+	return nil
+}
 
 var methods = []Method{
 	// Host → plugin.

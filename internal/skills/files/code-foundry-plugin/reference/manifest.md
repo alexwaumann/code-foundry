@@ -105,7 +105,9 @@ why, and `plugin dev` and `plugin install <folder>` refuse to load it. Its comma
 its bell cards, the CLI or a page, say "<name> <version> needs an update to run here: update it
 in Settings → Plugins" (to you, as its author, what to change in plugin.json). The rest of the
 manifest is read only as far as its name, version and display name, so fields that no longer
-exist do no harm.
+exist do no harm: a command, surface or wake with a word that this Code Foundry does not have
+(a scope of a newer protocol) is not listed. What it gave new threads (`session/setEnvironment`)
+is kept for the version that runs and reaches no thread until then.
 
 To move such a plugin to this Code Foundry:
 

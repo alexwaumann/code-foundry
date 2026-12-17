@@ -111,7 +111,7 @@ first. An error from the factory or from `Act` is shown to the user
 | `host/invoke` | request | `{command, args, context, confirm: never\|ask\|yes}` → `CommandResult` | `Invoke`, `InvokeAsk`, `InvokeYes` |
 | `secret/get` / `set` / `delete` / `list` | request | `{key}` → `{value, found}`; `{key, value}`; `{key}`; → `[{key, updatedAt}]` | `h.Secrets()` |
 | `secret/requestAccess` / `getShared` / `replaceShared` | request | `{owner, key, access}` → `{decision}`; `{owner, key}` → `{value, found}`; `{owner, key, value}` (another plugin's secret, `host-api.md`) | `RequestAccess`, `GetShared`, `ReplaceShared` of `h.Secrets()` |
-| `surface/companion` | request | `{instance, op, task}` → `{state, retained}` | `h.Companion(ctx, instance, op, task)` |
+| `surface/companion` | request | `{instance, op: status\|open\|focus\|detach, task}` → `{state, retained}`: what the page operation `companion.<op>` does | `h.Companion(ctx, instance, op, task)` |
 | `view/update` | request (or notification) | `{instance, view: Page}` → `{version}` | `UpdatePage` |
 | `view/toast` | notification | `{instance?, level: success\|info\|attention\|error, text, description?}`: text is the title | `Toast`, `ToastIn`, `ToastWith` |
 | `context/set` | notification | `{key, value, thread? \| project?}` | `SetContext` |
@@ -129,7 +129,10 @@ first. An error from the factory or from `Act` is shown to the user
 | `notification/withdraw` | request | `{key}` → `{withdrawn}` | `WithdrawNotification` |
 
 What each does and its limits: `host-api.md`, `reads.md`, `wakes.md`, `owned.md`. A method this host does not
-serve answers -32601.
+serve answers -32601. The params have the members of their type in `pluginsdk.Methods()` and no
+others (`pluginsdk.CheckParams` is the check): a member that the type does not have, such as a
+name from an earlier protocol, is refused, a request with -32602 and a notification dropped with
+a line in the plugin's log.
 
 ## Errors
 
@@ -137,7 +140,7 @@ serve answers -32601.
 |---|---|---|
 | -32700, -32600 | `CodeParseError`, `CodeInvalidRequest` | malformed line or message |
 | -32601 | `CodeMethodNotFound` | unknown method, or one this host does not serve |
-| -32602 | `CodeInvalidParams` | bad params; a refused page (the message names the problem); from a command: a bad argument (Connect `InvalidArgument`; the CLI prints it and exits 1) |
+| -32602 | `CodeInvalidParams` | bad params, a member the method does not have among them; a refused page (the message names the problem); from a command: a bad argument (Connect `InvalidArgument`; the CLI prints it and exits 1) |
 | -32603 | `CodeInternal` | any other error, a panic |
 | -32001 | `CodePermissionDenied` | the call is never open to a plugin (a `plugin.<verb>` management command) |
 | -32002 | `CodeUnavailable` | not available in that context (the message says why), an archived thread |

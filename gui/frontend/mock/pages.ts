@@ -25,7 +25,7 @@ import { create } from "@bufbuild/protobuf";
 import { PageAccessSchema, PageCheckProblemSchema, PageOwnerSource, type CheckPageResponseSchema, type PageEventSchema } from "../src/gen/codefoundry/v1/page_pb";
 import { HOME } from "./filesystem";
 import { cleanAbs, guarded } from "./fsRules";
-import { earlierContract } from "./pageChecks";
+import { otherContract } from "./pageChecks";
 import { pageCheckError, type MockShots } from "./shots";
 
 type PageAccessInit = MessageInitShape<typeof PageAccessSchema>;
@@ -399,8 +399,8 @@ export class MockPages {
     } catch (err) {
       throw pageCheckError(err, NO_WINDOW);
     }
-    // earlierContract: what the page's own file has of an earlier one, for which the render shows no sign.
-    const earlier = earlierContract(new TextDecoder().decode(this.world?.bytesAt(abs) ?? new Uint8Array()));
+    // otherContract: what the page's own file has of another one, for which the render shows no sign.
+    const earlier = otherContract(new TextDecoder().decode(this.world?.bytesAt(abs) ?? new Uint8Array()));
     return { ...(res.pageReport ? { report: { ...res.pageReport, problems: [...res.pageReport.problems, ...earlier.map((p) => create(PageCheckProblemSchema, p))] } } : {}), png: res.png, width, threadId: thread, path: abs };
   }
 }

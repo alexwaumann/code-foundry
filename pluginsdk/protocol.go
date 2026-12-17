@@ -254,11 +254,13 @@ type LogParams struct {
 }
 
 // UnmarshalJSON decodes numbers in Attrs as json.Number, so an integer attr (a run id)
-// prints as written ("39128319017"), never as a float ("3.9128319017e+10").
+// prints as written ("39128319017"), never as a float ("3.9128319017e+10"). A member that no
+// field names is an error, as CheckParams has it for every method.
 func (p *LogParams) UnmarshalJSON(b []byte) error {
 	type plain LogParams
 	d := json.NewDecoder(bytes.NewReader(b))
 	d.UseNumber()
+	d.DisallowUnknownFields()
 	var v plain
 	if err := d.Decode(&v); err != nil {
 		return err

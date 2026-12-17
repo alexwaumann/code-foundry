@@ -1,14 +1,18 @@
 package pluginsdk
 
 import (
+	"encoding/json"
+	"errors"
 	"go/ast"
 	"go/parser"
 	"go/token"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 )
 
 // TestMethodsDeclared holds Methods to the Method constants: a method without its types
@@ -58,5 +62,68 @@ func TestMethodsDeclared(t *testing.T) {
 	slices.Sort(declared)
 	if !slices.Equal(names, declared) {
 		t.Errorf("Methods has %v\nthe constants are %v", declared, names)
+	}
+}
+
+// TestCheckParams holds CheckParams to every method: what its type has passes, and a member
+// that no field names is refused, at the top and in each object inside.
+func TestCheckParams(t *testing.T) {
+	refused := func(t *testing.T, method, params, member string) {
+		t.Helper()
+		err := CheckParams(method, json.RawMessage(params))
+		var rpc *Error
+		if !errors.As(err, &rpc) || rpc.Code != CodeInvalidParams || !strings.Contains(rpc.Message, member) {
+			t.Errorf("%s %s: %v", method, params, err)
+		}
+	}
+	for _, m := range Methods() {
+		t.Run(m.Name, func(t *testing.T) {
+			for _, params := range []string{"", "null", " {} "} {
+				if err := CheckParams(m.Name, json.RawMessage(params)); err != nil {
+					t.Errorf("%q: %v", params, err)
+				}
+			}
+			given := []byte("{}")
+			if m.Params != nil {
+				var err error
+				if given, err = json.Marshal(reflect.New(m.Params).Interface()); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := CheckParams(m.Name, given); err != nil {
+				t.Errorf("its own params %s: %v", given, err)
+			}
+			refused(t, m.Name, `{"surplus":1}`, `"surplus"`)
+			if m.Params == nil {
+				return
+			}
+			for _, f := range reflect.VisibleFields(m.Params) {
+				name, _, _ := strings.Cut(f.Tag.Get("json"), ",")
+				if !f.IsExported() || name == "" || name == "-" {
+					continue
+				}
+				inner, list := f.Type, false
+				for inner.Kind() == reflect.Pointer || inner.Kind() == reflect.Slice {
+					list = list || inner.Kind() == reflect.Slice
+					inner = inner.Elem()
+				}
+				if inner.Kind() != reflect.Struct || inner == reflect.TypeFor[time.Time]() {
+					continue
+				}
+				member := `{"surplus":1}`
+				if list {
+					member = "[" + member + "]"
+				}
+				refused(t, m.Name, `{"`+name+`":`+member+`}`, `"surplus"`)
+			}
+		})
+	}
+	refused(t, MethodContextSet, `{"key":"phase","threadId":"t-1"}`, `"threadId"`)
+	refused(t, MethodThreadCreate, `{"title":"Fix","projectId":"p-1"}`, `"projectId"`)
+	refused(t, MethodLog, `{"level":"info","msg":"hi","message":"hi"}`, `"message"`)
+	refused(t, MethodThreadCreate, `{"title":7}`, "title")
+	var rpc *Error
+	if err := CheckParams("thread/make", nil); !errors.As(err, &rpc) || rpc.Code != CodeMethodNotFound {
+		t.Errorf("an unknown method: %v", err)
 	}
 }

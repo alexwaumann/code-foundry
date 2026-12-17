@@ -220,3 +220,46 @@ func TestPluginInstalls(t *testing.T) {
 		}
 	})
 }
+
+// A plugin made for a newer protocol can declare what this one has no words for. Its record
+// leaves that out and keeps the rest, so the list of every plugin still reads.
+func TestForeignPluginRecord(t *testing.T) {
+	m, store := withPlugins(t)
+	store.Put(plugin.Plugin{Name: "later", State: plugin.StateIncompatible, NeedsUpdate: plugin.NeedsAppUpdate, Enabled: true,
+		LastError: "Later 3.0.0 was made for a newer Code Foundry: update Code Foundry to use it",
+		Manifest: pluginsdk.Manifest{DisplayName: "Later", Version: "3.0.0", Protocol: 3,
+			Commands: []pluginsdk.CommandSpec{
+				{Name: "greet", Title: "Greet", Args: []pluginsdk.ArgSpec{{Name: "who"}}},
+				{Name: "pick", Title: "Pick", Args: []pluginsdk.ArgSpec{{Name: "where", Type: "place"}}},
+			},
+			Surfaces: []pluginsdk.SurfaceSpec{
+				{ID: "board", Title: "Board", Scope: pluginsdk.ScopeProject},
+				{ID: "dock", Title: "Dock", Scope: "dock"},
+				{ID: "float", Title: "Float", Placement: []pageapi.PluginPlacement{"floating"}},
+			},
+			Wakes: []pluginsdk.WakeSpec{
+				{Name: "done", Title: "Done"},
+				{Name: "orbit", Title: "Orbit", Scope: "galaxy"},
+				{Name: "late", Title: "Late", Args: []pluginsdk.WakeArgSpec{{Name: "at", Type: "moment"}}},
+			},
+		}})
+	store.Put(plugin.Plugin{Name: "now", State: plugin.StateRunning, Manifest: pluginsdk.Manifest{Version: "1.0.0"}})
+	list := read[pageapi.Plugins](t, m, "plugin.list", `{}`)
+	if len(list.Plugins) != 2 {
+		t.Fatalf("plugins = %+v", list.Plugins)
+	}
+	later := list.Plugins[0]
+	names := func(n int, name func(int) string) string {
+		var out []string
+		for i := range n {
+			out = append(out, name(i))
+		}
+		return strings.Join(out, ",")
+	}
+	if later.Name != "later" || later.Version != "3.0.0" || later.State != "incompatible" || later.NeedsUpdate != "app" || !strings.Contains(later.Error, "update Code Foundry") ||
+		names(len(later.Commands), func(i int) string { return later.Commands[i].Name }) != "plugin.later.greet" ||
+		names(len(later.Surfaces), func(i int) string { return later.Surfaces[i].ID }) != "board" ||
+		names(len(later.Wakes), func(i int) string { return later.Wakes[i].Name }) != "done" {
+		t.Errorf("record = %+v", later)
+	}
+}

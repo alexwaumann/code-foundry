@@ -248,7 +248,7 @@ type Options struct {
 	ServerProbe ServerProbe
 	// Attended reports whether the user is looking at the app now (a GUI window is
 	// visible and key). Only then does a viewer acknowledge a thread and see it (the
-	// seen hook, flags.go); the daemon calls AttendedChanged on each change (attended.go).
+	// seen hooks, seen.go); the daemon calls AttendedChanged on each change (attended.go).
 	// Must be safe to call with the store's locks held. Nil means always attended.
 	Attended func() bool
 	// Now is the wall clock: timestamps, snooze validation and wake-ups, idle stops.
