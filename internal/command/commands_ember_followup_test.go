@@ -229,9 +229,14 @@ func TestEmberFollowUpPreview(t *testing.T) {
 			t.Errorf("accepted ambiguous clock on %s: %v", v.day, err)
 		}
 	}
+	// Follow-ups that could not be read: the list says why, in its text and its JSON, as the read does.
 	b.board.FollowUpError = "cannot load schedule"
-	if _, err := r.Invoke(t.Context(), c, "ember.followup.list", nil); connect.CodeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), b.board.FollowUpError) {
-		t.Errorf("silent schedule error: %v", err)
+	res, err = r.Invoke(t.Context(), c, "ember.followup.list", nil)
+	if err != nil || !strings.Contains(res.Message, "Follow-ups could not be read: cannot load schedule") {
+		t.Errorf("schedule error: %v, %q", err, res.Message)
+	}
+	if got, _ := res.JSON.(pageapi.EmberFollowUpListResult); got.Error != b.board.FollowUpError {
+		t.Errorf("schedule error in the JSON: %+v", res.JSON)
 	}
 }
 

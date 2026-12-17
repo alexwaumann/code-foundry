@@ -14,6 +14,7 @@ import { CommandError } from "./errors";
 import { CAPABILITIES } from "./gen";
 import { goQuote } from "./invoke";
 import { pageReadFailed, pageReadRefused } from "./pageReadFailed";
+import { MAX_CLOSED_PAGE } from "./notifications";
 import { limited } from "./pageOwnReads";
 import { WELCOME_PAGE } from "./pages";
 import { parsePublic, publicJson, publicWord } from "./publicValue";
@@ -145,15 +146,16 @@ function themeCheck(world: World, args: Args) {
 
 // ---- Notifications ------------------------------------------------------------------
 
-function notifications(world: World, closed: number) {
-  if (closed > 500) throw pageReadRefused("closed is at most 500");
-  return world.notifications.readList(closed);
+function notifications(world: World, args: Args) {
+  const closed = Number(args.closed ?? 0), after = typeof args.after === "string" ? args.after : "";
+  if (closed > MAX_CLOSED_PAGE) throw pageReadRefused(`closed is at most ${String(MAX_CLOSED_PAGE)}`);
+  if (after !== "" && closed === 0) throw pageReadRefused("after is a page of closed ones: give closed too");
+  return world.notifications.readList(closed, after);
 }
 
 function notificationGet(world: World, args: Args) {
   const id = named(args.id, "a notification's id");
-  const all = notifications(world, Infinity);
-  const found = [...all.notifications, ...all.closed].find((n) => (n as Json).id === id);
+  const found = world.notifications.get(id);
   if (!found) throw missing("notification", id);
   return found;
 }
@@ -245,7 +247,7 @@ export const appReads: Record<string, (read: { world: World; args: Args }) => un
     return { ...status, refreshing: checking, ...(lastCheckedAt ? { fetchedAt: lastCheckedAt } : {}), ...(lastCheckError ? { error: lastCheckError } : {}) };
   },
 
-  "notification.list": ({ world, args }) => notifications(world, Number(args.closed ?? 0)),
+  "notification.list": ({ world, args }) => notifications(world, args),
   "notification.get": ({ world, args }) => notificationGet(world, args),
 
   "skill.installed": ({ world }) => {

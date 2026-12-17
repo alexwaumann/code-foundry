@@ -19,7 +19,7 @@ with its meaning: `code-foundry data list <read> --paths`. What threads used and
 | `plugin.environment` | `{ name? }` | What plugins add to new threads. |
 | `plugin.installs` | `{}` | How far each install and update of a plugin is. |
 | `plugin.browse` | `{}` | What the registries offer. |
-| `notification.list`, `notification.get` | `{ closed? }`, `{ id }` | The bell, with the last `closed` ones if asked. |
+| `notification.list`, `notification.get` | `{ closed?, after? }`, `{ id }` | The bell. With `closed`, also a page of that many closed ones, the latest first: `closed` is `{ items, more, total, next? }`, and `next` given back as `after` reads the page that follows. |
 | `skill.installed`, `skill.registries`, `skill.search` | `{}`, `{}`, `{ query?, kind?, tier?, limit?, offset? }` | Claude Code's skills, its marketplaces and what they offer. |
 | `update.get` | `{}` | Whether there is a newer version, and how far its download is. |
 | `daemon.version`, `daemon.capabilities` | `{}` | Which version runs. Its commands, pages, panels and skills. |

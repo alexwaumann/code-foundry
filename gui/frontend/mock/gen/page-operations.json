@@ -1120,6 +1120,27 @@
         }
       ]
     },
+    "ClosedNotifications": {
+      "fields": [
+        {
+          "name": "items",
+          "type": "Notification[]"
+        },
+        {
+          "name": "more",
+          "type": "boolean"
+        },
+        {
+          "name": "total",
+          "type": "number"
+        },
+        {
+          "name": "next",
+          "type": "string",
+          "optional": true
+        }
+      ]
+    },
     "Commit": {
       "fields": [
         {
@@ -4217,7 +4238,9 @@
         },
         {
           "name": "closed",
-          "type": "Notification[]"
+          "type": "ClosedNotifications",
+          "optional": true,
+          "empty": true
         }
       ]
     },

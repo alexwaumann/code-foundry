@@ -48,16 +48,7 @@
       }
     },
     "action.list": {
-      "noKeybinding": true,
-      "computed": [
-        "when",
-        "whyUnavailable"
-      ],
-      "args": {
-        "project": {
-          "context": "project"
-        }
-      }
+      "noKeybinding": true
     },
     "action.remove": {
       "computed": [
@@ -86,16 +77,7 @@
       }
     },
     "action.runs": {
-      "noKeybinding": true,
-      "computed": [
-        "when",
-        "whyUnavailable"
-      ],
-      "args": {
-        "project": {
-          "context": "project"
-        }
-      }
+      "noKeybinding": true
     },
     "action.stop": {
       "noKeybinding": true,
@@ -2678,7 +2660,6 @@
       "noKeybinding": true,
       "args": {
         "id": {
-          "context": "thread",
           "id": "thread"
         }
       }

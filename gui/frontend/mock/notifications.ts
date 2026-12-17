@@ -127,8 +127,33 @@ const MAX = { source: 64, key: 200, title: 120, body: 1000, actions: 3, label: 3
 const MAX_ACTIVE_PER_SOURCE = 100;
 
 /** A store error, worded as the daemon's err.Error() (notification.ErrNotFound and the rest). */
-/** notification.list's most closed notifications (maxClosedNotifications). */
-const MAX_CLOSED = 500;
+/** notification.MaxClosedPage: the most closed notifications on one page of notification.list. */
+export const MAX_CLOSED_PAGE = 500;
+
+const NANOS_PER_MS = BigInt(1_000_000);
+
+/**
+ * notification.ClosedPage: the page of closed (the latest change first) after the cursor after, at
+ * most limit of them, and the cursor of the page that follows ("" after the last): the last one's
+ * change in Unix nanoseconds and its id.
+ */
+function closedPage(closed: Note[], after: string, limit: number): { page: Note[]; next: string } {
+  const nanos = (n: Note) => BigInt(n.updatedAt.getTime()) * NANOS_PER_MS;
+  let start = 0;
+  if (after !== "") {
+    const dot = after.indexOf(".");
+    const at = after.slice(0, Math.max(dot, 0)), id = after.slice(dot + 1);
+    if (dot < 0 || !/^-?\d+$/.test(at) || id === "") throw new CommandError("invalid", "after is not the next of a page of notification.list");
+    while (start < closed.length) {
+      const n = closed[start] as Note, t = nanos(n);
+      if (t < BigInt(at) || (t === BigInt(at) && n.id > id)) break;
+      start++;
+    }
+  }
+  const end = Math.min(closed.length, start + limit);
+  const last = closed[end - 1];
+  return { page: closed.slice(start, end), next: end < closed.length && end > start && last ? `${String(nanos(last))}.${last.id}` : "" };
+}
 
 /** A button, whose kinds each have fields of their own, with them side by side. */
 export function button({ label, resolves, command, send, start, open }: Record<string, unknown>): Record<string, unknown> {
@@ -296,12 +321,22 @@ export class MockNotifications {
     };
   }
 
-  /** The bell as notification.list reads it: the open ones, then at most closed closed ones (pageapi.Notifications). */
-  readList(closed: number): { notifications: Record<string, unknown>[]; closed: Record<string, unknown>[] } {
-    const res = publicJson(ListNotificationsResponseSchema, this.listResponse(closed > 0), { alwaysEmitImplicit: true });
-    const rows = (v: unknown) => (Array.isArray(v) ? (v as Record<string, unknown>[]) : []).map((n) => ({ ...n, actions: (Array.isArray(n.actions) ? (n.actions as Record<string, unknown>[]) : []).map(button) }));
+  /** The bell as notification.list reads it: the open ones, then with closed a page of the closed ones after after (pageapi.Notifications). */
+  readList(closed: number, after = ""): Record<string, unknown> {
+    const res = publicJson(ListNotificationsResponseSchema, this.listResponse(false), { alwaysEmitImplicit: true });
     const snapshot = res.snapshot as Record<string, unknown>;
-    return { ...snapshot, notifications: rows(snapshot.notifications), closed: rows(res.closed).slice(0, closed) };
+    const out: Record<string, unknown> = { ...snapshot, notifications: this.active().map((n) => this.view(n)) };
+    if (closed === 0) return out;
+    const shut = this.closed();
+    const { page, next } = closedPage(shut, after, closed);
+    out.closed = { items: page.map((n) => this.view(n)), more: next !== "", total: shut.length, ...(next ? { next } : {}) };
+    return out;
+  }
+
+  /** Store.Get as notification.get reads it; undefined for none. */
+  get(id: string): Record<string, unknown> | undefined {
+    const n = this.notes.find((x) => x.id === id);
+    return n && this.view(n);
   }
 
   /** A notification in the notification.* commands' JSON: as notification.get reads it (pageapi.Notification). */
@@ -322,9 +357,12 @@ export class MockNotifications {
   /** Store.List: the active ones, and with closed the closed ones after them, the last changed first. */
   list(closed: boolean): Note[] {
     const out = this.active();
-    if (!closed) return out;
-    const shut = this.notes.filter((n) => n.state !== "active").sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime() || (a.id < b.id ? -1 : 1));
-    return [...out, ...shut];
+    return closed ? [...out, ...this.closed()] : out;
+  }
+
+  /** The closed ones, the last changed first. */
+  private closed(): Note[] {
+    return this.notes.filter((n) => n.state !== "active").sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime() || (a.id < b.id ? -1 : 1));
   }
 
   /** Every id, closed ones too (the notification id lister). */
@@ -730,10 +768,13 @@ export class MockNotifications {
       verb("notification.list", {
         run: (_c, a) => {
           record("notification.list", a);
-          // The open ones, then this many of the closed ones, the latest first; all: every one kept.
-          const closed = a.all === "true" ? MAX_CLOSED : Number(a.closed ?? "0");
-          if (closed < 0 || closed > MAX_CLOSED) throw new CommandError("invalid", `closed must be 0 to ${String(MAX_CLOSED)}, not ${String(closed)}`);
-          const ns = [...this.active(), ...this.list(true).filter((n) => n.state !== "active").slice(0, closed)];
+          // The open ones, then a page of this many of the closed ones, the latest change first; all: every one kept.
+          const all = a.all === "true", closed = Number(a.closed ?? "0"), after = a.after ?? "";
+          if (all && (a.closed !== undefined || after !== "")) throw new CommandError("invalid", "all is every page: give it without closed and after");
+          if (closed < 0 || closed > MAX_CLOSED_PAGE) throw new CommandError("invalid", `closed must be 0 to ${String(MAX_CLOSED_PAGE)}, not ${String(closed)}`);
+          if (after !== "" && closed === 0) throw new CommandError("invalid", "after is a page of closed ones: give closed too");
+          const shut = this.closed();
+          const ns = [...this.active(), ...(all ? shut : closed > 0 ? closedPage(shut, after, closed).page : [])];
           const now = new Date();
           const message =
             ns.length === 0
@@ -747,7 +788,9 @@ export class MockNotifications {
                     return [n.id, st, n.timeSensitive ? `${n.level} (time-sensitive)` : n.level, n.source, n.title, n.actions.map((x, i) => `${String(i + 1)} ${x.label}`).join(", ")];
                   }),
                 ]);
-          return out(message, this.readList(closed));
+          if (!all) return out(message, this.readList(closed, after));
+          // notification list --all reads every page and prints them as one.
+          return out(message, { ...this.readList(MAX_CLOSED_PAGE), closed: { items: shut.map((n) => this.view(n)), more: false, total: shut.length } });
         },
       }),
       verb("notification.dismiss", {

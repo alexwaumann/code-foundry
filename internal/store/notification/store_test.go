@@ -731,3 +731,44 @@ func TestActiveCap(t *testing.T) {
 		t.Errorf("another source: %v", err)
 	}
 }
+
+// A GitHub card stored before the pull request commands took --repo names the repository
+// repo-slug. The poll posts it again with repo: that is the same content, so a card the user
+// dismissed stays dismissed after an upgrade, and the database keeps what it has.
+func TestEarlierVersionCardIsSameContent(t *testing.T) {
+	ctx := context.Background()
+	s := notificationtest.New(t, notificationtest.Options{})
+	const stored = `[{"label":"Open PR","kind":"command","command":"view.open.pr","args":{"focus":"true","number":"7","repo-slug":"acme/web"},"resolves":false},` +
+		`{"label":"Fix in a thread","kind":"start","prompt":"Fix it","project_id":"web","resolves":true}]`
+	at := notificationtest.T0.Add(-time.Hour).UnixMilli()
+	for _, row := range []struct{ id, key, state string }{{"n-000000000001", "acme/web#7/dismissed", "dismissed"}, {"n-000000000002", "acme/web#7/shown", "active"}} {
+		if _, err := s.DB.ExecContext(ctx, `INSERT INTO notifications (id, source, key, level, time_sensitive, title, body, thread_id, actions,
+			show_at, state, created_at, updated_at, arrived_at, snoozed_until, seen) VALUES (?, 'github', ?, 'warning', 0, 'Merge conflicts', 'acme/web', '', ?, 0, ?, ?, ?, ?, 0, 1)`,
+			row.id, row.key, stored, row.state, at, at, at); err != nil {
+			t.Fatal(err)
+		}
+	}
+	s.Reopen(t)
+	for _, tt := range []struct{ id, key string }{{"n-000000000001", "acme/web#7/dismissed"}, {"n-000000000002", "acme/web#7/shown"}} {
+		before, err := s.Get(tt.id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		res, err := s.Post(ctx, notification.Post{Source: notification.SourceGitHub, Key: tt.key, Level: notification.LevelWarning,
+			Title: "Merge conflicts", Body: "acme/web", Actions: []notification.ActionSpec{
+				{Action: notification.Action{Label: "Open PR", Kind: notification.KindCommand, Command: "view.open.pr",
+					Args: map[string]string{"repo": "acme/web", "number": "7", "focus": "true"}}, Resolves: new(false)},
+				{Action: notification.Action{Label: "Fix in a thread", Kind: notification.KindStart, Prompt: "Fix it", ProjectID: "web"}},
+			}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if res.Outcome != notification.OutcomeUnchanged || res.Notification.State != before.State {
+			t.Errorf("%s: re-post = %s, %s; want unchanged and %s", tt.id, res.Outcome, res.Notification.State, before.State)
+		}
+		var actions string
+		if err := s.DB.QueryRowContext(ctx, `SELECT actions FROM notifications WHERE id = ?`, tt.id).Scan(&actions); err != nil || actions != stored {
+			t.Errorf("%s: stored actions = %s, %v; want them as they were", tt.id, actions, err)
+		}
+	}
+}

@@ -24,6 +24,7 @@ To update one: load `/cf/v1/bridge.js` (a self-contained page: first line
 | `cfView.prefetchPullRequest(pr)` | `cfView.prefetch("pr.detail", pr)`, and call what it returns to end it |
 | `pr.detail`'s `detail.pullRequest`, `detail.checks`, `detail.commits` | No `detail` around it: `pullRequest`, and the commit's parts in `commit` (`sha`, `checks` with its `items`, `commits.items`) |
 | `thread.list`'s `threads`, `thread.prompts`'s `prompts`, `ember.request.messages`'s `messages`, `ember.recall`'s `entries` | `items`, with `more`; Ember's two also `next`, to give back as `after` for the older ones |
+| `notification.list`'s `closed`, an array of at most 500 | `{items, more, total, next?}`, there only with `closed`: give `next` back as `after` for the page that follows |
 | `thread.transcript`'s `earlier`, `later` and `revision`, and `before: items[0].id` | `before` and `after`, there when there are more that way: give either back under the same name. `etag` |
 | `thread.transcript`'s `agent`: a subagent's `toolUseId` | its `id` in `thread.agents`, as `thread.usage` takes it |
 | `thread.item`'s `itemId`, `projectIds` of `thread.search` and `thread.prompts`, `thread.attachment`'s `mimeType`, `part` and `more` | `item`, `projects`, `mime`, `offset` and `next` (a byte offset, as `backdrop.read` has) |

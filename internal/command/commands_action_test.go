@@ -210,6 +210,7 @@ func TestActionStop(t *testing.T) {
 	}
 }
 
+// The commands that act in one project take it from --project, else from where they run.
 func TestActionProject(t *testing.T) {
 	gui := func(c command.Context) command.Context { c.ActiveView = "projects"; return c }
 	tests := []struct {
@@ -240,7 +241,7 @@ func TestActionProject(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			act := &commandtest.Action{}
 			reg := actionRegistry(t, act, tt.thread)
-			_, err := reg.Invoke(context.Background(), tt.ctx, "action.list", tt.args)
+			_, err := reg.Invoke(context.Background(), tt.ctx, "action.last", tt.args)
 			if tt.wantErr != nil {
 				if !errors.Is(err, tt.wantErr) || !strings.Contains(err.Error(), tt.wantMsg) {
 					t.Fatalf("err = %v, want %v containing %q", err, tt.wantErr, tt.wantMsg)
@@ -251,11 +252,8 @@ func TestActionProject(t *testing.T) {
 				t.Fatal(err)
 			}
 			reqs := act.Requests()
-			if len(reqs) != 2 || reqs[0].(*v1.ListActionsRequest).GetProjectId() != tt.wantProject {
-				t.Fatalf("requests = %v, want List in %s", reqs, tt.wantProject)
-			}
-			if lr := reqs[1].(*v1.LastActionRunRequest); lr.GetProjectId() != tt.wantProject || lr.GetThreadId() != tt.ctx.ActiveThreadID {
-				t.Errorf("LastRun = %v, want %s for thread %q", lr, tt.wantProject, tt.ctx.ActiveThreadID)
+			if lr, ok := reqs[len(reqs)-1].(*v1.LastActionRunRequest); !ok || lr.GetProjectId() != tt.wantProject || lr.GetThreadId() != tt.ctx.ActiveThreadID {
+				t.Errorf("requests = %v, want LastRun in %s for thread %q", reqs, tt.wantProject, tt.ctx.ActiveThreadID)
 			}
 		})
 	}
@@ -341,7 +339,7 @@ func TestActionLastRun(t *testing.T) {
 		want []string
 		req  *v1.LastActionRunRequest
 	}{
-		{name: "list in a thread", cmd: "action.list", ctx: command.Context{ActiveThreadID: "s1"},
+		{name: "list in a thread", cmd: "action.list", ctx: command.Context{ActiveThreadID: "s1"}, args: map[string]string{"project": "app"},
 			pick: &v1.LastActionRunResponse{Source: v1.ActionPickSource_ACTION_PICK_SOURCE_THREAD, Action: acts[1], Last: last[0]},
 			want: []string{"LAST RUN", "3 min ago, here", "2 h ago, thread s9", "5 h ago, worktree",
 				"to run again for thread s1: Build (a-2), ran last in this thread, 3 min ago"},
@@ -371,6 +369,55 @@ func TestActionLastRun(t *testing.T) {
 			reqs := act.Requests()
 			if got := reqs[len(reqs)-1]; !proto.Equal(got, tt.req) {
 				t.Errorf("LastRun request = %v, want %v", got, tt.req)
+			}
+		})
+	}
+}
+
+// action.list and action.runs list every project's unless --project names one, wherever they run,
+// as their reads do, and give the read the project's id.
+func TestActionListEveryProject(t *testing.T) {
+	acts := []*v1.Action{{Id: "a-1", ProjectId: "r1", Name: "Test"}, {Id: "a-2", ProjectId: "r2", Name: "Build"}}
+	runs := []*v1.ActionRun{{Id: "x-1", ActionName: "Test", ProjectId: "r1"}, {Id: "x-2", ActionName: "Build", ProjectId: "r2"}}
+	for _, tt := range []struct {
+		name, cmd string
+		ctx       command.Context
+		args      map[string]string
+		project   string // asked of the action store and given to the read
+		rows      []string
+	}{
+		{name: "list in a thread", cmd: "action.list", ctx: command.Context{ActiveThreadID: "s1"}, rows: []string{"app      Test", "lib      Build"}},
+		{name: "list outside one", cmd: "action.list", rows: []string{"PROJECT  NAME"}},
+		{name: "list of a project by name", cmd: "action.list", ctx: command.Context{ActiveThreadID: "s1"}, args: map[string]string{"project": "lib"},
+			project: "r2", rows: []string{"Build  a-2", "to run again for thread s1"}},
+		{name: "runs in a thread", cmd: "action.runs", ctx: command.Context{ActiveThreadID: "s1"}, rows: []string{"app      x-1", "lib      x-2"}},
+		{name: "runs of a project by path", cmd: "action.runs", args: map[string]string{"project": actFeat}, project: "r1", rows: []string{"x-1  Test"}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			act := &commandtest.Action{Actions: acts, Runs: runs}
+			reg := actionRegistry(t, act, nil)
+			data := commandtest.WithData(reg)
+			res, err := reg.Invoke(context.Background(), tt.ctx, tt.cmd, tt.args)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, row := range tt.rows {
+				if !strings.Contains(res.Message, row) {
+					t.Errorf("message lacks %q:\n%s", row, res.Message)
+				}
+			}
+			if strings.Contains(res.Message, "PROJECT") != (tt.project == "") {
+				t.Errorf("a PROJECT column only for every project's:\n%s", res.Message)
+			}
+			if got := act.Requests()[0].(*v1.ListActionsRequest).GetProjectId(); got != tt.project {
+				t.Errorf("listed project %q, want %q", got, tt.project)
+			}
+			want := "{}"
+			if tt.project != "" {
+				want = `{"project":"` + tt.project + `"}`
+			}
+			if asked := data.Asked(); len(asked) != 1 || asked[0].Resource != tt.cmd || asked[0].ArgsJSON != want {
+				t.Errorf("read %+v, want %s %s", asked, tt.cmd, want)
 			}
 		})
 	}

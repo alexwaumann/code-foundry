@@ -1,6 +1,7 @@
 package command
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"log/slog"
@@ -130,6 +131,10 @@ func RegisterAction(r *Registry, d ActionDeps) error {
 	hereArg := ArgSpec{Name: "here", Type: Path, DefaultToCwd: true, CLIOnly: true,
 		Description: "Where the CLI runs: without a thread, worktree or --project, its project is used (CLI default: the working directory)"}
 	refArg := ArgSpec{Name: "action", Type: String, Required: true, Positional: true, Description: "Action name (ignoring case) or id"}
+	// action.list and action.runs list every project's unless one is named, as their reads do: a
+	// default from where the caller is could not be the same for a page, and one in a thread's tab
+	// could not ask for every project then.
+	listProjectArg := ArgSpec{Name: "project", Type: String, Description: "Only this project's: its id, name, or a path inside it (default: every project's)"}
 	iconArg := ArgSpec{Name: "icon", Type: Enum, Enum: actionIconNames(), Description: "Icon"}
 	whyNoProject := func(Context) string { return noProject }
 	return r.RegisterAll(
@@ -139,15 +144,13 @@ func RegisterAction(r *Registry, d ActionDeps) error {
 			NoPalette: true,
 			ReadOnly:  true,
 			Title:     "List Actions",
-			Description: "List a project's actions: the commands `action run` starts, in order, with their ids. " +
-				"The project is the thread's, else the worktree's, else the working directory's.",
-			Category:       "Action",
-			NoKeybinding:   true,
-			Args:           []ArgSpec{projectArg, hereArg},
-			When:           canUseActions,
-			WhyUnavailable: whyNoProject,
+			Description: "List the actions of a project, or of every project: the commands `action run` starts, in order, with their ids. " +
+				"Every project's unless --project names one, as the read action.list.",
+			Category:     "Action",
+			NoKeybinding: true,
+			Args:         []ArgSpec{listProjectArg},
 			Run: func(ctx context.Context, c Context, a Args) (Result, error) {
-				projectID, err := actionProject(ctx, d, c, a)
+				projectID, names, err := actionListProject(ctx, d, a)
 				if err != nil {
 					return Result{}, err
 				}
@@ -155,20 +158,18 @@ func RegisterAction(r *Registry, d ActionDeps) error {
 				if err != nil {
 					return Result{}, err
 				}
-				pick, err := d.Action.LastRun(ctx, connect.NewRequest(&v1.LastActionRunRequest{ProjectId: projectID, ThreadId: c.ActiveThreadID}))
-				if err != nil {
-					return Result{}, err
-				}
 				now := time.Now()
-				msg := formatActions(res.Msg.GetActions(), res.Msg.GetLastRuns(), c.ActiveThreadID, now)
-				if line := formatPick(pick.Msg, c.ActiveThreadID, now); line != "" {
-					msg += "\n" + line
+				msg := formatActions(res.Msg.GetActions(), res.Msg.GetLastRuns(), c.ActiveThreadID, names, now)
+				if projectID != "" {
+					pick, err := d.Action.LastRun(ctx, connect.NewRequest(&v1.LastActionRunRequest{ProjectId: projectID, ThreadId: c.ActiveThreadID}))
+					if err != nil {
+						return Result{}, err
+					}
+					if line := formatPick(pick.Msg, c.ActiveThreadID, now); line != "" {
+						msg += "\n" + line
+					}
 				}
-				list, err := readOperation[pageapi.ActionListResult](ctx, r, "action.list", pageapi.ActionListArgs{Project: projectID})
-				if err != nil {
-					return Result{}, err
-				}
-				return Result{Message: msg, JSON: list}, nil
+				return withRead[pageapi.ActionListResult](ctx, r, c, "action.list", a, Result{Message: msg}, map[string]any{"project": nilIfEmpty(projectID)})
 			},
 		},
 		Command{
@@ -402,19 +403,18 @@ func RegisterAction(r *Registry, d ActionDeps) error {
 			},
 		},
 		Command{
-			Name:           "action.runs",
-			JSON:           reflect.TypeFor[pageapi.ActionRunsResult](),
-			NoPalette:      true,
-			ReadOnly:       true,
-			Title:          "List Action Runs",
-			Description:    "List a project's recent action runs (the daemon remembers the last 50 per project until it restarts), newest first.",
-			Category:       "Action",
-			NoKeybinding:   true,
-			Args:           []ArgSpec{projectArg, hereArg},
-			When:           canUseActions,
-			WhyUnavailable: whyNoProject,
+			Name:      "action.runs",
+			JSON:      reflect.TypeFor[pageapi.ActionRunsResult](),
+			NoPalette: true,
+			ReadOnly:  true,
+			Title:     "List Action Runs",
+			Description: "List the recent runs of a project's actions, or of every project's (the daemon remembers the last 50 per project " +
+				"until it restarts), newest first. Every project's unless --project names one, as the read action.runs.",
+			Category:     "Action",
+			NoKeybinding: true,
+			Args:         []ArgSpec{listProjectArg},
 			Run: func(ctx context.Context, c Context, a Args) (Result, error) {
-				projectID, err := actionProject(ctx, d, c, a)
+				projectID, names, err := actionListProject(ctx, d, a)
 				if err != nil {
 					return Result{}, err
 				}
@@ -422,11 +422,7 @@ func RegisterAction(r *Registry, d ActionDeps) error {
 				if err != nil {
 					return Result{}, err
 				}
-				runs, err := readOperation[pageapi.ActionRunsResult](ctx, r, "action.runs", pageapi.ActionListArgs{Project: projectID})
-				if err != nil {
-					return Result{}, err
-				}
-				return Result{Message: formatRuns(res.Msg.GetRuns()), JSON: runs}, nil
+				return withRead[pageapi.ActionRunsResult](ctx, r, c, "action.runs", a, Result{Message: formatRuns(res.Msg.GetRuns(), names)}, map[string]any{"project": nilIfEmpty(projectID)})
 			},
 		},
 		Command{
@@ -490,6 +486,32 @@ func actionProject(ctx context.Context, d ActionDeps, c Context, a Args) (string
 		return "", InvalidArg("project", "thread %s has no project; %s", o.thread, noProject)
 	}
 	return o.project, nil
+}
+
+// actionListProject is the project that action.list or action.runs names, "" for every one,
+// and the names of the projects by id, for a list of every project's; nil for one project's.
+func actionListProject(ctx context.Context, d ActionDeps, a Args) (string, map[string]string, error) {
+	if ref := strings.TrimSpace(a.String("project")); ref != "" {
+		id, err := resolveProjectRef(ctx, d.Project, ref)
+		return id, nil, err
+	}
+	res, err := d.Project.List(ctx, connect.NewRequest(&v1.ListProjectsRequest{}))
+	if err != nil {
+		return "", nil, err
+	}
+	names := map[string]string{}
+	for _, p := range res.Msg.GetProjects() {
+		names[p.GetId()] = p.GetName()
+	}
+	return "", names, nil
+}
+
+// nilIfEmpty is s, or nil for "": an argument that a read is not given (sameRead).
+func nilIfEmpty(s string) any {
+	if s == "" {
+		return nil
+	}
+	return s
 }
 
 // resolveProjectRef finds a registered project by id, else by name (when unique), else as
@@ -611,9 +633,13 @@ func waitRun(ctx context.Context, r *Registry, d ActionDeps, id string) (Result,
 
 // formatActions is action.list's table: each action and when it last ran (its newest
 // run record), relative to now; "here" is a run in thread.
-func formatActions(acts []*v1.Action, last []*v1.ActionRunRecord, thread string, now time.Time) string {
+func formatActions(acts []*v1.Action, last []*v1.ActionRunRecord, thread string, projects map[string]string, now time.Time) string {
 	if len(acts) == 0 {
-		return "no actions in this project (add one: code-foundry action add <name> --command '<command line>')"
+		where := "in this project"
+		if projects != nil {
+			where = "in any project"
+		}
+		return "no actions " + where + " (add one: code-foundry action add <name> --command '<command line>')"
 	}
 	lastOf := make(map[string]*v1.ActionRunRecord, len(last))
 	for _, r := range last {
@@ -621,7 +647,7 @@ func formatActions(acts []*v1.Action, last []*v1.ActionRunRecord, thread string,
 	}
 	var sb strings.Builder
 	tw := tabwriter.NewWriter(&sb, 0, 4, 2, ' ', 0)
-	_, _ = fmt.Fprintln(tw, "NAME\tID\tICON\tRUNS IN\tON NEW WORKTREE\tLAST RUN\tCOMMAND")
+	_, _ = fmt.Fprintln(tw, projectColumn(projects, "PROJECT\t")+"NAME\tID\tICON\tRUNS IN\tON NEW WORKTREE\tLAST RUN\tCOMMAND")
 	for _, a := range acts {
 		where, onCreate := "background", "no"
 		if a.GetInTerminal() {
@@ -630,11 +656,27 @@ func formatActions(acts []*v1.Action, last []*v1.ActionRunRecord, thread string,
 		if a.GetOnWorktreeCreate() {
 			onCreate = "yes"
 		}
-		_, _ = fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\t%s\n", a.GetName(), a.GetId(), actionIconName(a.GetIcon()), where, onCreate,
-			lastRunCell(lastOf[a.GetId()], thread, now), oneLine(a.GetCommand()))
+		_, _ = fmt.Fprintf(tw, "%s%s\t%s\t%s\t%s\t%s\t%s\t%s\n", projectCell(projects, a.GetProjectId()), a.GetName(), a.GetId(),
+			actionIconName(a.GetIcon()), where, onCreate, lastRunCell(lastOf[a.GetId()], thread, now), oneLine(a.GetCommand()))
 	}
 	_ = tw.Flush()
 	return strings.TrimRight(sb.String(), "\n")
+}
+
+// projectColumn is head when a list has every project's (projects is their names), else "".
+func projectColumn(projects map[string]string, head string) string {
+	if projects == nil {
+		return ""
+	}
+	return head
+}
+
+// projectCell is a row's project and a tab, for a list of every project's; its id if it has no name.
+func projectCell(projects map[string]string, id string) string {
+	if projects == nil {
+		return ""
+	}
+	return cmp.Or(projects[id], id) + "\t"
 }
 
 // lastRunCell is "never", else when and where: "3 min ago, here", "2 h ago, thread s-1",
@@ -677,13 +719,16 @@ func formatPick(p *v1.LastActionRunResponse, thread string, now time.Time) strin
 }
 
 // formatRuns is action.runs' table.
-func formatRuns(runs []*v1.ActionRun) string {
+func formatRuns(runs []*v1.ActionRun, projects map[string]string) string {
 	if len(runs) == 0 {
+		if projects != nil {
+			return "no action runs since the daemon started"
+		}
 		return "no action runs in this project since the daemon started"
 	}
 	var sb strings.Builder
 	tw := tabwriter.NewWriter(&sb, 0, 4, 2, ' ', 0)
-	_, _ = fmt.Fprintln(tw, "RUN\tACTION\tSTATE\tWHERE\tOWNER\tSTARTED\tPORTS")
+	_, _ = fmt.Fprintln(tw, projectColumn(projects, "PROJECT\t")+"RUN\tACTION\tSTATE\tWHERE\tOWNER\tSTARTED\tPORTS")
 	for _, r := range runs {
 		state := "running"
 		if r.GetState() == v1.ActionRunState_ACTION_RUN_STATE_EXITED {
@@ -705,7 +750,7 @@ func formatRuns(runs []*v1.ActionRun) string {
 		for i, p := range r.GetPorts() {
 			ports[i] = "localhost:" + strconv.Itoa(int(p))
 		}
-		_, _ = fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\t%s\n", r.GetId(), r.GetActionName(), state, where, owner, started, strings.Join(ports, ", "))
+		_, _ = fmt.Fprintf(tw, "%s%s\t%s\t%s\t%s\t%s\t%s\t%s\n", projectCell(projects, r.GetProjectId()), r.GetId(), r.GetActionName(), state, where, owner, started, strings.Join(ports, ", "))
 	}
 	_ = tw.Flush()
 	return strings.TrimRight(sb.String(), "\n")

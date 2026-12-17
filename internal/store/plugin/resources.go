@@ -73,14 +73,18 @@ func (s ResourceSnapshot) after(last ResourceSnapshot) ResourceSnapshot {
 }
 
 func (r pageRead) run(ctx context.Context) ResourceSnapshot {
+	return resourceResult(r.produce(ctx))
+}
+
+// produce is the read's value, of any length.
+func (r pageRead) produce(ctx context.Context) (data json.RawMessage, err error) {
 	ctx, cancel := context.WithTimeout(ctx, maxReadTime)
 	defer cancel()
-	var data json.RawMessage
-	err := guard(r.log, func() (err error) {
+	err = guard(r.log, func() (err error) {
 		data, err = r.read(ctx)
 		return err
 	})
-	return resourceResult(data, err)
+	return data, err
 }
 
 func resourceResult(data json.RawMessage, err error) ResourceSnapshot {

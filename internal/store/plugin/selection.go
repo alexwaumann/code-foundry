@@ -109,26 +109,29 @@ func (s selected) paths(above string, out []string) []string {
 // a page, and a page whose pull request is too long for that can still have its title. The one
 // that selected too much has nothing then: what it had is of an older value than the others'.
 func (s selection) of(whole ResourceSnapshot) ResourceSnapshot {
-	if whole.Data == nil {
-		return whole
+	out := s.project(whole)
+	if len(out.Data) > MaxReadBytes {
+		return ResourceSnapshot{Err: cmp.Or(whole.Err, tooLarge(MaxReadBytes)), Cleared: true}
 	}
-	// why is the error of fields that cannot be had: that of the whole if it has one, since
-	// everybody is told the same of what is wrong with the resource.
-	none := func(why error) ResourceSnapshot {
+	return out
+}
+
+// project is of without a limit on its length: what the command line gets (Manager.ReadData).
+func (s selection) project(whole ResourceSnapshot) ResourceSnapshot {
+	switch {
+	case whole.Data == nil:
+		return whole
+	case s.fields == nil:
+		return ResourceSnapshot{Data: whole.Data, Err: whole.Err}
+	}
+	p := projector{in: whole.Data}
+	if !p.value(s.fields) || p.pos != len(p.in) {
+		// The error of the whole if it has one, since everybody is told the same of what is
+		// wrong with the resource.
+		why := fmt.Errorf("%w: %w", ErrFailedPrecondition, pageapi.Errorf(pageapi.Failed, "the host wrote a result it cannot read"))
 		return ResourceSnapshot{Err: cmp.Or(whole.Err, why), Cleared: true}
 	}
-	out := whole.Data
-	if s.fields != nil {
-		p := projector{in: whole.Data}
-		if !p.value(s.fields) || p.pos != len(p.in) {
-			return none(fmt.Errorf("%w: %w", ErrFailedPrecondition, pageapi.Errorf(pageapi.Failed, "the host wrote a result it cannot read")))
-		}
-		out = p.out
-	}
-	if len(out) > MaxReadBytes {
-		return none(tooLarge(MaxReadBytes))
-	}
-	return ResourceSnapshot{Data: out, Err: whole.Err}
+	return ResourceSnapshot{Data: p.out, Err: whole.Err}
 }
 
 // projector copies the selected members of a JSON text, byte for byte, so that equal fields

@@ -2,9 +2,11 @@ package pageop
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	"connectrpc.com/connect"
 
@@ -19,15 +21,15 @@ func init() {
 	provide(func(d Deps) plugin.Provider { return plugin.Watched(pageapi.NotificationGet, notificationGet{d}) })
 }
 
-// maxClosed is how many closed notifications one read gives.
-const maxClosed = 500
-
 // notificationList is the bell.
 type notificationList struct{ Deps }
 
 func (notificationList) Normalize(a *pageapi.NotificationListArgs) error {
-	if a.Closed > maxClosed {
-		return fmt.Errorf("closed is at most %d", maxClosed)
+	switch {
+	case a.Closed > notification.MaxClosedPage:
+		return fmt.Errorf("closed is at most %d", notification.MaxClosedPage)
+	case a.After != "" && a.Closed == 0:
+		return errors.New("after is a page of closed ones: give closed too")
 	}
 	return nil
 }
@@ -42,8 +44,18 @@ func (n notificationList) Read(ctx context.Context, a pageapi.NotificationListAr
 	if out.Notifications, err = notificationRecords(snap.GetNotifications()); err != nil {
 		return out, err
 	}
+	if a.Closed == 0 {
+		return out, nil
+	}
 	closed := res.GetClosed()
-	out.Closed, err = notificationRecords(closed[:min(len(closed), int(a.Closed))])
+	page, next, err := notification.ClosedPage(closed, func(n *v1.Notification) (time.Time, string) {
+		return n.GetUpdatedAt().AsTime(), n.GetId()
+	}, a.After, int(a.Closed))
+	if err != nil {
+		return out, pageapi.Errorf(pageapi.Invalid, "%w", err)
+	}
+	out.Closed = &pageapi.ClosedNotifications{More: next != "", Total: int32(len(closed)), Next: next}
+	out.Closed.Items, err = notificationRecords(page)
 	return out, err
 }
 

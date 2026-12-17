@@ -12,7 +12,8 @@ var (
 
 // NotificationListArgs are notification.list's.
 type NotificationListArgs struct {
-	Closed int32 `json:"closed,omitempty" min:"0" doc:"How many of the closed ones to give as well, at most 500. None if left out."`
+	Closed int32  `json:"closed,omitempty" min:"0" doc:"How many of the closed ones to give as well, at most 500. None if left out."`
+	After  string `json:"after,omitempty" doc:"next of the page of closed ones before, with closed. The first page if left out."`
 }
 
 // NotificationArgs name a notification.
@@ -22,10 +23,18 @@ type NotificationArgs struct {
 
 // Notifications is notification.list's result.
 type Notifications struct {
-	Notifications []Notification `json:"notifications" doc:"Those shown first: the time-sensitive ones, then the newest. Then those that come later, the next one first."`
-	Unseen        int32          `json:"unseen" doc:"How many are shown that the user has not seen."`
-	TimeSensitive int32          `json:"timeSensitive" doc:"How many of those shown are time-sensitive."`
-	Closed        []Notification `json:"closed" doc:"The latest change first. Empty unless asked for."`
+	Notifications []Notification       `json:"notifications" doc:"Those shown first: the time-sensitive ones, then the newest. Then those that come later, the next one first."`
+	Unseen        int32                `json:"unseen" doc:"How many are shown that the user has not seen."`
+	TimeSensitive int32                `json:"timeSensitive" doc:"How many of those shown are time-sensitive."`
+	Closed        *ClosedNotifications `json:"closed,omitempty" doc:"The dismissed, withdrawn and resolved ones that the app keeps, a page of them. Left out unless closed is given."`
+}
+
+// ClosedNotifications are a page of the closed notifications, the latest change first.
+type ClosedNotifications struct {
+	Items []Notification `json:"items"`
+	More  bool           `json:"more" doc:"More come after these."`
+	Total int32          `json:"total" doc:"How many closed ones the app keeps."`
+	Next  string         `json:"next,omitempty" doc:"Give it as after for the page that follows. Left out on the last page."`
 }
 
 // NotificationLevel is how bad it is.

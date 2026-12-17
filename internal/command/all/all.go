@@ -86,8 +86,8 @@ type Deps struct {
 	PluginRegistry command.PluginRegistryBackend
 	// PluginScaffolder backs plugin.new. Nil makes it fail with Unimplemented.
 	PluginScaffolder command.PluginScaffolder
-	// PullRequestChecks backs pr.checks (a nil Gh works like Terminal).
-	PullRequestChecks command.PullRequestChecksDeps
+	// PullRequests backs view.open.pr's check (a nil one works like Terminal).
+	PullRequests command.PullRequestChecksBackend
 	// Skills backs skill.* (skill.setup also uses Terminal, Project and Thread). Nil
 	// registers them failing with Unimplemented.
 	Skills command.SkillBackend
@@ -232,7 +232,7 @@ func Register(r *command.Registry, d Deps) error {
 		command.RegisterUpdate(r, command.UpdateDeps{Update: d.Update, Thread: d.Thread, Restart: d.Restart, Daemon: d.Daemon}),
 		command.RegisterView(r, command.ViewDeps{
 			Emitter: d.Emitter, Thread: d.Thread, Viewed: d.Presence.Viewed, Files: d.Files, FileEdits: d.FileEdits, Diffs: d.FileDiffs,
-			Projects: d.Project, PullRequests: d.PullRequestChecks.Gh, Inline: d.Thread, Settings: d.Settings,
+			Projects: d.Project, PullRequests: d.PullRequests, Inline: d.Thread, Settings: d.Settings,
 			Workspaces: d.Workspace, Layout: d.Layout, PageShown: d.PageShown, PagesRoot: d.PagesRoot,
 		}),
 		command.RegisterPage(r, d.Pages),
@@ -249,7 +249,7 @@ func Register(r *command.Registry, d Deps) error {
 		command.RegisterPluginOwned(r, command.PluginOwnedDeps{Thread: d.Thread, Project: d.Project, Terminal: d.Terminal}),
 		command.RegisterPluginRegistry(r, d.PluginRegistry, d.Thread),
 		command.RegisterPluginNew(r, d.PluginScaffolder),
-		command.RegisterPullRequestChecks(r, d.PullRequestChecks),
+		command.RegisterPullRequestChecks(r),
 		command.RegisterSkill(r, command.SkillDeps{Skills: d.Skills, Terminal: d.Terminal, Project: d.Project, Thread: d.Thread}),
 		command.RegisterEmber(r, command.EmberDeps{Ember: d.Ember, Settings: d.Settings, Thread: d.Thread}),
 		command.RegisterDictation(r, command.DictationDeps{Dictation: d.Dictation, Status: d.DictationStatus, Emitter: d.Emitter}),

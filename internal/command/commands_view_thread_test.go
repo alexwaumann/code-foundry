@@ -140,7 +140,7 @@ func panelRegistryWith(t *testing.T, th *commandtest.Thread, d panelDeps) (*comm
 		deps.Project = d.projects
 	}
 	if d.prs != nil {
-		deps.PullRequestChecks.Gh = d.prs
+		deps.PullRequests = d.prs
 	}
 	if d.layout == nil {
 		// A layout a window has loaded (the first-load import ran), as a daemon's is once the app opened.

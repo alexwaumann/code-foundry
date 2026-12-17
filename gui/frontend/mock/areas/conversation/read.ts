@@ -17,7 +17,6 @@ import { listItems, searchThreads } from "../../search";
 import type { World } from "../../world";
 import { formatThreadItems, goTable, plural, type ItemInit } from "./format";
 import { orRemoved, plainResult } from "./rpc";
-import { givenArg } from "../../invoke";
 import { readFor } from "../../readRegistry";
 import { transcriptItem } from "../../publicRecords";
 import { fields, trimSpace } from "../../goStrings";
@@ -93,13 +92,12 @@ export function readCommands(world: World): CommandEntry[] {
         }),
     }),
     verb("thread.prompts", {
-      run: async (ctx, a) => {
+      run: async (_ctx, a) => {
         const limit = intArg(a, "limit", 50);
         if (limit < 1 || limit > 200) throw new CommandError("invalid", `limit must be 1 to 200, not ${String(limit)}`);
-        let id = trimSpace(a.id ?? "");
+        const id = trimSpace(a.id ?? "");
         const projects = splitList(a.projects);
-        if (projects.length > 0 && givenArg(ctx, "id")) throw new CommandError("invalid", "give id or projects, not both");
-        if (projects.length > 0) id = "";
+        if (projects.length > 0 && id !== "") throw new CommandError("invalid", "give id or projects, not both");
         const scope = id ? "thread" : projects.length > 0 ? "project" : "all";
         const req = create(ListPromptsRequestSchema, { scope: SCOPES[scope], threadId: id, projectIds: projects, query: a.query ?? "", limit });
         const res = listPrompts(world, req);
