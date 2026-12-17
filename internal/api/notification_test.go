@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -95,5 +96,19 @@ func TestNotificationEventSource(t *testing.T) {
 	}
 	if notificationEventToProto(nil) != nil {
 		t.Error("a nil event converts")
+	}
+}
+
+// A GitHub card kept from before the pull request commands took --repo reaches the window and
+// the pages with the repo it runs with.
+func TestNotificationToProtoPresentsKeptActions(t *testing.T) {
+	n := notification.Notification{Source: notification.SourceGitHub, Actions: []notification.Action{{Label: "Open PR",
+		Kind: notification.KindCommand, Command: "view.open.pr", Args: map[string]string{"repo-slug": "acme/web", "number": "7"}}}}
+	got := NotificationToProto(n).GetActions()[0].GetCommand().GetArgs()
+	if !maps.Equal(got, map[string]string{"repo": "acme/web", "number": "7"}) {
+		t.Errorf("args %v", got)
+	}
+	if _, kept := n.Actions[0].Args["repo-slug"]; !kept {
+		t.Error("the store's notification changed")
 	}
 }
