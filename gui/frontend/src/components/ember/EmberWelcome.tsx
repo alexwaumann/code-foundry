@@ -1,6 +1,6 @@
 import type { Ref } from "react";
 import { useViewsStore } from "@/stores/views";
-import { Flame } from "./Flame";
+import { LiveFlame } from "./LiveFlame";
 
 /** The welcome takes no space in the dock. Its hands rest on the composer's
  * top edge, so the editor can grow and the timeline keeps its usual inset. */
@@ -11,7 +11,7 @@ export function EmberWelcome({ perch, active, reset }: { perch: Ref<HTMLSpanElem
       <div className="intro" data-testid="ember-empty">
         <span ref={perch} className="perch" aria-hidden>
           <i /><i /><i />
-          <Flame state="idle" size="hero" still={!active} className={reset && active && !hidden ? "cf-ember-peek" : ""} />
+          <LiveFlame state="idle" size="hero" active={active && !hidden} className={reset && active && !hidden ? "cf-ember-peek" : ""} />
           <span className="hands" />
         </span>
         <div className="text-center">

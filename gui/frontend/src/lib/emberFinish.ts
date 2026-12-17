@@ -6,6 +6,10 @@ import { statusLine } from "./statusLine";
 const gestures = ["burst", "twirl", "heart"] as const;
 export type Celebration = (typeof gestures)[number];
 
+export function isCelebration(motion: string | null): motion is Celebration {
+  return gestures.some((gesture) => gesture === motion);
+}
+
 /** Draw all three before refilling. Don't repeat across the seam either. */
 export function celebrationBag() {
   let remaining: Celebration[] = [];
