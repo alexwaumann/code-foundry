@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import type { UiContextView } from "@/api/command";
 import { sidebarToggleEnd } from "@/components/window/titleBand";
+import { noteFocusRequest } from "@/lib/focusMoves";
 import { bool, finite, persistedRecord } from "./persisted";
 import { clearRenameDraft, renameDraftOf } from "./renameDraft";
 
@@ -568,3 +569,9 @@ export const useUiStore = create<UiState>()(
     },
   ),
 );
+
+// A focus request is marked as it is made, so a surface that serves it later can tell whether
+// the user moved the keyboard in between (lib/focusMoves.ts).
+useUiStore.subscribe((s, prev) => {
+  if (s.promptFocusSeq !== prev.promptFocusSeq || s.contentFocusSeq !== prev.contentFocusSeq) noteFocusRequest();
+});
