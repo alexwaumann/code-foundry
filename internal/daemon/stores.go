@@ -192,7 +192,7 @@ type stores struct {
 // runs get the loopback endpoint and a scoped token of caps instead of threadEnv
 // (internal/capability).
 func openStores(ctx context.Context, log *slog.Logger, p paths.Paths, threadEnv []string, endpoint string, caps *capability.Registry,
-	pres *presence.Tracker) (_ *stores, err error) {
+	pres *presence.Tracker, github func(*gh.Options)) (_ *stores, err error) {
 	s := &stores{bus: bus.New(), repos: repolock.New()}
 	defer func() {
 		if err != nil {
@@ -269,6 +269,9 @@ func openStores(ctx context.Context, log *slog.Logger, p paths.Paths, threadEnv 
 		UserAgent: "code-foundry/" + version.Version,
 		Log:       ghOpts.Log,
 	})
+	if github != nil {
+		github(&ghOpts)
+	}
 	if s.gh, err = gh.New(ctx, ghOpts); err != nil {
 		return nil, err
 	}

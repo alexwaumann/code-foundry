@@ -93,11 +93,14 @@ func (g *fakeGitHub) mergeOp(vars map[string]any, data map[string]any, errs *[]m
 			"state":       "MERGED",
 			"mergedAt":    ts,
 			"mergedBy":    map[string]any{"login": g.viewer.Login},
-			"mergeCommit": map[string]any{"oid": "5e1f" + strings.Repeat("0", 36)},
+			"mergeCommit": map[string]any{"oid": mergeSHA},
 			"updatedAt":   updatedAt,
 		}}
 	}
 }
+
+// mergeSHA is the commit of every merge.
+var mergeSHA = "5e1f" + strings.Repeat("0", 36)
 
 // restCall is one REST write a fakeWriter received.
 type restCall struct {

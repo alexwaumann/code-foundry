@@ -11,7 +11,8 @@ import (
 type fakeDetail struct {
 	permission string            // viewerPermission; "WRITE" when empty
 	body       map[string]string // by PR id
-	comments   map[string][]string
+	comments   map[string][]any  // by PR id, as a write answered them
+	reviews    map[string][]any
 	assignable []ReviewerCandidate
 	reverted   []string // PR ids the RevertPullRequest mutation was called for
 	// revertRefusal, when set, is the GraphQL error type every RevertPullRequest gets
@@ -21,6 +22,8 @@ type fakeDetail struct {
 	revertAnswer func(pr map[string]any, errs *[]map[string]any) any
 	// now is when a pull request is opened; time.Now when nil.
 	now func() time.Time
+	// named: PullRequestFull has the check runs that Checks answers, not only their counts.
+	named bool
 	// merge is the merge button's state (fakegithub_merge_test.go).
 	merge fakeMerge
 	// state is the draft and auto-merge state (fakegithub_draft_test.go).
@@ -49,10 +52,19 @@ func (g *fakeGitHub) setBody(id, body string) {
 func (g *fakeGitHub) addComment(id, body string) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	if g.detail.comments == nil {
-		g.detail.comments = map[string][]string{}
+	p, i := g.prs[id], len(g.detail.comments[id])
+	g.keep(&g.detail.comments, id, map[string]any{"id": fmt.Sprintf("IC_%s_%d", id, i), "body": body,
+		"author": map[string]any{"__typename": "User", "login": "kim"}, "createdAt": p.CreatedAt.Add(time.Duration(i) * time.Minute).UTC().Format(time.RFC3339),
+		"url": fmt.Sprintf("https://github.com/%s/pull/%d#issuecomment-%d", p.Repo, p.Number, i)})
+}
+
+// keep adds a comment or a review, as it was answered, to what PullRequestFull has of id.
+// Called with g.mu held.
+func (g *fakeGitHub) keep(in *map[string][]any, id string, node map[string]any) {
+	if *in == nil {
+		*in = map[string][]any{}
 	}
-	g.detail.comments[id] = append(g.detail.comments[id], body)
+	(*in)[id] = append((*in)[id], node)
 }
 
 func (g *fakeGitHub) reverts() []string {
@@ -99,14 +111,7 @@ func (g *fakeGitHub) detailOp(op string, vars map[string]any, data map[string]an
 			return
 		}
 		ctxMap := rollupJSONMap(matched.Checks)["contexts"].(map[string]any)
-		ctxMap["nodes"] = []any{
-			map[string]any{
-				"__typename": "CheckRun",
-				"name":       fmt.Sprintf("ci-%d-of-%d", matched.Checks.Passed, matched.Checks.Total),
-				"status":     "IN_PROGRESS",
-				"conclusion": "",
-			},
-		}
+		ctxMap["nodes"] = checkNodes(matched)
 		ctxMap["pageInfo"] = map[string]any{"hasNextPage": false, "endCursor": ""}
 		data["repository"] = map[string]any{
 			"object": map[string]any{
@@ -219,6 +224,16 @@ func (g *fakeGitHub) openPR(repo string, number int, head string) *PullRequest {
 	return &p
 }
 
+// checkNodes is the one check run the fake has of a pull request. Its name says the counts.
+func checkNodes(p *PullRequest) []any {
+	return []any{map[string]any{
+		"__typename": "CheckRun",
+		"name":       fmt.Sprintf("ci-%d-of-%d", p.Checks.Passed, p.Checks.Total),
+		"status":     "IN_PROGRESS",
+		"conclusion": "",
+	}}
+}
+
 func requestsJSON(p *PullRequest) map[string]any {
 	nodes := []any{}
 	for _, r := range p.ReviewRequests {
@@ -239,7 +254,7 @@ func (g *fakeGitHub) fullJSON(p *PullRequest) map[string]any {
 	m["body"] = g.detail.body[p.ID]
 	if p.State == PullRequestMerged {
 		m["closedAt"] = ts(p.MergedAt)
-		m["mergeCommit"] = map[string]any{"oid": "merge-" + p.ID}
+		m["mergeCommit"] = map[string]any{"oid": mergeSHA}
 		m["mergedBy"] = map[string]any{"login": "octocat"}
 	}
 	m["labels"] = map[string]any{"totalCount": 1, "nodes": []any{map[string]any{"name": "bug", "color": "d73a4a"}}}
@@ -251,21 +266,18 @@ func (g *fakeGitHub) fullJSON(p *PullRequest) map[string]any {
 	m["reviewers"] = map[string]any{"nodes": reviewers}
 	m["requestedReviewers"] = requestsJSON(p)
 	m["commits"] = map[string]any{"totalCount": 1, "nodes": []any{map[string]any{"commit": map[string]any{
-		"oid": p.HeadSHA, "messageHeadline": "head of " + p.HeadRef, "committedDate": ts(p.UpdatedAt),
+		"oid": p.HeadSHA, "messageHeadline": "head of " + p.HeadRef, "committedDate": ts(p.CreatedAt),
 		"author": map[string]any{"name": "Octo Cat", "user": map[string]any{"login": p.Author}}}}}}
-	comments := []any{}
-	for i, body := range g.detail.comments[p.ID] {
-		comments = append(comments, map[string]any{"id": fmt.Sprintf("IC_%s_%d", p.ID, i), "body": body,
-			"author": map[string]any{"__typename": "User", "login": "kim"}, "createdAt": ts(p.CreatedAt.Add(time.Duration(i) * time.Minute)),
-			"url": fmt.Sprintf("https://github.com/%s/pull/%d#issuecomment-%d", p.Repo, p.Number, i)})
-	}
-	m["issueComments"] = map[string]any{"totalCount": len(comments), "nodes": comments}
-	m["reviewList"] = map[string]any{"totalCount": 0, "nodes": []any{}}
+	m["issueComments"] = map[string]any{"totalCount": len(g.detail.comments[p.ID]), "nodes": append([]any{}, g.detail.comments[p.ID]...)}
+	m["reviewList"] = map[string]any{"totalCount": len(g.detail.reviews[p.ID]), "nodes": append([]any{}, g.detail.reviews[p.ID]...)}
 	m["reviewThreads"] = map[string]any{"totalCount": 0, "nodes": []any{}}
 	if r := rollupOrNil(p.Checks); r != nil {
 		rm := r.(map[string]any)
 		ctx := rm["contexts"].(map[string]any)
 		ctx["nodes"] = []any{}
+		if g.detail.named {
+			ctx["nodes"] = checkNodes(p)
+		}
 		ctx["pageInfo"] = map[string]any{"hasNextPage": false, "endCursor": "x"}
 		m["checks"] = rm
 	}

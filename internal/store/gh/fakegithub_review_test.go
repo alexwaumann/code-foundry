@@ -92,12 +92,8 @@ func (g *fakeGitHub) reviewOp(op string, vars map[string]any, data map[string]an
 		refuse("NOT_FOUND", fmt.Sprintf("Could not resolve to a node with the global id of '%s'", id))
 	case op == "AddComment":
 		body := vars["body"].(string)
-		if g.detail.comments == nil {
-			g.detail.comments = map[string][]string{}
-		}
-		g.detail.comments[id] = append(g.detail.comments[id], body)
 		p.Comments++
-		data[field] = map[string]any{"commentEdge": map[string]any{"node": map[string]any{
+		comment := map[string]any{
 			"id":              fmt.Sprintf("IC_%d", n),
 			"author":          map[string]any{"__typename": "User", "login": strings.ToLower(g.viewer.Login), "avatarUrl": g.viewer.AvatarURL},
 			"body":            body,
@@ -106,7 +102,9 @@ func (g *fakeGitHub) reviewOp(op string, vars map[string]any, data map[string]an
 			"updatedAt":       "2026-10-15T12:00:00Z",
 			"viewerDidAuthor": true,
 			"pullRequest":     map[string]any{"updatedAt": g.moved(p), "totalCommentsCount": p.Comments},
-		}}}
+		}
+		g.keep(&g.detail.comments, id, comment)
+		data[field] = map[string]any{"commentEdge": map[string]any{"node": comment}}
 	case event != "COMMENT" && p.Author == g.viewer.Login:
 		verb := map[string]string{"APPROVE": "approve", "REQUEST_CHANGES": "request changes on"}[event]
 		refuse("UNPROCESSABLE", "Review Can not "+verb+" your own pull request")
@@ -132,7 +130,7 @@ func (g *fakeGitHub) reviewOp(op string, vars map[string]any, data map[string]an
 		if p.ReviewDecision != "" {
 			dec = string(p.ReviewDecision)
 		}
-		data[field] = map[string]any{"pullRequestReview": map[string]any{
+		review := map[string]any{
 			"id":          fmt.Sprintf("PRR_%d", n),
 			"url":         fmt.Sprintf("https://github.com/%s/pull/%d#pullrequestreview-%d", p.Repo, p.Number, n),
 			"state":       state,
@@ -142,6 +140,8 @@ func (g *fakeGitHub) reviewOp(op string, vars map[string]any, data map[string]an
 			"commit":      map[string]any{"oid": commit},
 			"pullRequest": map[string]any{"reviewDecision": dec, "updatedAt": g.moved(p), "totalCommentsCount": p.Comments,
 				"reviews": map[string]any{"totalCount": p.Reviews}, "reviewRequests": map[string]any{"totalCount": len(p.ReviewRequests)}},
-		}}
+		}
+		g.keep(&g.detail.reviews, id, review)
+		data[field] = map[string]any{"pullRequestReview": review}
 	}
 }
