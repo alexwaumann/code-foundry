@@ -99,6 +99,10 @@ test("the keyboard walks main → Working → Snoozed → Archived; collapsed se
   await expect(row(page, "s:s-8")).toHaveAttribute("aria-selected", "true");
   await page.keyboard.press("Meta+9");
   await expect(row(page, "s:s-7")).toHaveAttribute("aria-selected", "true");
+  // cmd+N opens the thread to type in: its composer mounts (keyed by thread) and takes the
+  // keyboard in an effect. Under load that lands after the list is focused below, and the
+  // arrows then go to the prompt: wait for it first.
+  await expect(page.locator('[data-testid="thread-pane"][data-thread-id="s-7"]').getByTestId("composer-input")).toBeFocused();
 
   // Snoozed collapsed: from s-7, ArrowUp lands on s-1; cmd+7 is s-7.
   await page.getByTestId("snoozed-header").click();

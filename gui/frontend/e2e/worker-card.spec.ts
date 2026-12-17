@@ -152,59 +152,78 @@ interface Look {
   rows: Record<string, string>;
 }
 
-async function look(page: Page): Promise<Look> {
-  return page.evaluate(() => {
+/**
+ * Looks at the thread pane once (`tops` null), or scrolls the thread's list to each of `tops` in
+ * turn and looks after each, two frames on so the virtualizer has drawn and the line has measured.
+ * A whole walk is one call: a round trip per step made a walk (some 95 steps) outlast the test's
+ * time on a loaded machine.
+ */
+async function looks(page: Page, tops: number[] | null): Promise<Look[]> {
+  return page.evaluate(async (steps) => {
     const sc = document.querySelector<HTMLElement>('[data-testid="thread-pane"] [data-testid="thread-timeline"]');
-    const pin = sc?.querySelector<HTMLElement>('[data-testid="thread-workers-pin"]');
-    const track = pin?.parentElement;
-    if (!sc || !pin || !track) throw new Error("no pinned line");
-    const box = sc.getBoundingClientRect();
-    const p = pin.getBoundingClientRect();
-    const titles = [...sc.querySelectorAll<HTMLElement>(".wcard .wh")].filter((el) => {
-      if (!/with 3 threads/.test(el.textContent)) return false;
-      if (getComputedStyle(el).visibility !== "visible") return false;
-      const r = el.getBoundingClientRect();
-      if (r.bottom <= box.top || r.top >= box.bottom) return false;
-      const hit = document.elementFromPoint(r.left + r.width / 2, Math.max(r.top, box.top) + 2);
-      return hit !== null && el.contains(hit);
-    }).length;
-    const card = sc.querySelector<HTMLElement>("[data-pin-source]")?.getBoundingClientRect();
-    const rows: Record<string, string> = {};
-    for (const r of sc.querySelectorAll<HTMLElement>("[data-index]")) rows[r.dataset.index ?? ""] = r.style.transform;
-    const find = document.querySelector<HTMLElement>('[data-testid="thread-pane"] [data-testid="thread-find"]');
-    const above = find ? find.getBoundingClientRect().bottom : box.top;
-    const trackTop = track.getBoundingClientRect().top;
-    const gap: { y: number; skirt: boolean }[] = [];
-    for (let y = Math.ceil(above) + 0.5; y < p.top; y += 1) {
-      if (y <= trackTop) continue;
-      const hit = document.elementFromPoint(p.left + p.width / 2, y);
-      gap.push({ y, skirt: hit === pin });
-    }
-    return {
-      scrollTop: sc.scrollTop,
-      maxScroll: sc.scrollHeight - sc.clientHeight,
-      edge: box.top + parseFloat(getComputedStyle(pin).top),
-      above,
-      track: trackTop,
-      pin: p.top,
-      pinned: pin.dataset.pinned === "true",
-      titles,
-      card: card ? { top: card.top, left: card.left, width: card.width } : null,
-      pinBox: { left: p.left, width: p.width },
-      gap,
-      rows,
+    const once = (): Look => {
+      const pin = sc?.querySelector<HTMLElement>('[data-testid="thread-workers-pin"]');
+      const track = pin?.parentElement;
+      if (!sc || !pin || !track) throw new Error("no pinned line");
+      const box = sc.getBoundingClientRect();
+      const p = pin.getBoundingClientRect();
+      const titles = [...sc.querySelectorAll<HTMLElement>(".wcard .wh")].filter((el) => {
+        if (!/with 3 threads/.test(el.textContent)) return false;
+        if (getComputedStyle(el).visibility !== "visible") return false;
+        const r = el.getBoundingClientRect();
+        if (r.bottom <= box.top || r.top >= box.bottom) return false;
+        const hit = document.elementFromPoint(r.left + r.width / 2, Math.max(r.top, box.top) + 2);
+        return hit !== null && el.contains(hit);
+      }).length;
+      const card = sc.querySelector<HTMLElement>("[data-pin-source]")?.getBoundingClientRect();
+      const rows: Record<string, string> = {};
+      for (const r of sc.querySelectorAll<HTMLElement>("[data-index]")) rows[r.dataset.index ?? ""] = r.style.transform;
+      const find = document.querySelector<HTMLElement>('[data-testid="thread-pane"] [data-testid="thread-find"]');
+      const above = find ? find.getBoundingClientRect().bottom : box.top;
+      const trackTop = track.getBoundingClientRect().top;
+      const gap: { y: number; skirt: boolean }[] = [];
+      for (let y = Math.ceil(above) + 0.5; y < p.top; y += 1) {
+        if (y <= trackTop) continue;
+        const hit = document.elementFromPoint(p.left + p.width / 2, y);
+        gap.push({ y, skirt: hit === pin });
+      }
+      return {
+        scrollTop: sc.scrollTop,
+        maxScroll: sc.scrollHeight - sc.clientHeight,
+        edge: box.top + parseFloat(getComputedStyle(pin).top),
+        above,
+        track: trackTop,
+        pin: p.top,
+        pinned: pin.dataset.pinned === "true",
+        titles,
+        card: card ? { top: card.top, left: card.left, width: card.width } : null,
+        pinBox: { left: p.left, width: p.width },
+        gap,
+        rows,
+      };
     };
-  });
+    if (steps === null) return [once()];
+    const out: Look[] = [];
+    for (const t of steps) {
+      if (sc) sc.scrollTop = t;
+      for (let i = 0; i < 2; i++) await new Promise((r) => requestAnimationFrame(r));
+      out.push(once());
+    }
+    return out;
+  }, tops);
+}
+
+async function look(page: Page): Promise<Look> {
+  const [l] = await looks(page, null);
+  if (!l) throw new Error("no look");
+  return l;
 }
 
 /** Scrolls the thread's list to `top` and waits two frames, so the virtualizer has drawn and the line has measured. */
 async function scrollList(page: Page, top: number): Promise<Look> {
-  await page.evaluate(async (t) => {
-    const sc = document.querySelector<HTMLElement>('[data-testid="thread-pane"] [data-testid="thread-timeline"]');
-    if (sc) sc.scrollTop = t;
-    for (let i = 0; i < 2; i++) await new Promise((r) => requestAnimationFrame(r));
-  }, top);
-  return look(page);
+  const [l] = await looks(page, [top]);
+  if (!l) throw new Error("no look");
+  return l;
 }
 
 /** What must hold at every step, and between two steps. */
@@ -256,24 +275,24 @@ async function walk(page: Page): Promise<void> {
   const seen = { pinned: 0, free: 0, gap: 0 };
   const STEP = 37;
   let prev: Look | null = null;
-  const visit = async (top: number) => {
-    const cur = await scrollList(page, top);
+  const tops = [from];
+  // Short of the bottom: within 48px of it the list follows the bottom again and would undo the steps.
+  const max = base.maxScroll - 60;
+  for (let t = from + STEP; t < max; t += STEP) tops.push(t);
+  for (let t = max - STEP; t > from; t -= STEP) tops.push(t);
+  // Pixel by pixel across the hand-off, down and back up.
+  for (let t = at - 6; t <= at + 6; t++) tops.push(t);
+  for (let t = at + 6; t >= at - 6; t--) tops.push(t);
+  const steps = await looks(page, tops);
+  steps.forEach((cur, i) => {
     // The list took the scroll (it did not go back to following the bottom).
-    expect(Math.abs(cur.scrollTop - top)).toBeLessThan(1);
+    expect(Math.abs(cur.scrollTop - (tops[i] ?? NaN))).toBeLessThan(1);
     checkStep(prev, cur);
     seen[cur.pinned ? "pinned" : "free"]++;
     // Held at rest with the card's title above the whole gap: all of the gap's 8 pixels were looked at.
     if (cur.pinned && cur.gap.length >= 8) seen.gap++;
     prev = cur;
-  };
-  await visit(from);
-  // Short of the bottom: within 48px of it the list follows the bottom again and would undo the steps.
-  const max = base.maxScroll - 60;
-  for (let t = from + STEP; t < max; t += STEP) await visit(t);
-  for (let t = max - STEP; t > from; t -= STEP) await visit(t);
-  // Pixel by pixel across the hand-off, down and back up.
-  for (let t = at - 6; t <= at + 6; t++) await visit(t);
-  for (let t = at + 6; t >= at - 6; t--) await visit(t);
+  });
   // Both sides of the hand-off were seen.
   expect(seen.pinned).toBeGreaterThan(10);
   expect(seen.free).toBeGreaterThan(8);
