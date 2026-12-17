@@ -189,7 +189,10 @@ function verbs(world: LayoutVerbsWorld): Entry[] {
           if (n > 0) msg += `; ${plural(n, "linked tab")} came back`;
           return msg;
         });
-        return said(c, out);
+        // pageapi.ThreadOpenResult, which the page operation of the name gives too.
+        const r = JSON.parse(out.resultJson) as { revision: number; changed: boolean; spaceId?: string; paneId?: string; tabId?: string; existing?: boolean; collapsed?: boolean };
+        const opened = { existing: !!r.existing, focused: focus, revision: r.revision, changed: r.changed, spaceId: r.spaceId ?? "", paneId: r.paneId ?? "", tabId: r.tabId ?? "", ...(r.collapsed && { collapsed: true }) };
+        return { ...said(c, out), resultJson: JSON.stringify(opened) };
       },
     },
     {
@@ -233,7 +236,7 @@ function verbs(world: LayoutVerbsWorld): Entry[] {
         const open = a.open === "true" ? true : a.close === "true" ? false : !now;
         const out = run(ctx, { op: "set_info", thread: id, open }, true, () => `thread ${id}'s info card is ${open ? "shown" : "hidden"}`);
         const parsed = JSON.parse(out.resultJson) as { revision: number };
-        return { ...said(ctx, out), resultJson: JSON.stringify({ rev: parsed.revision, threadId: id, open }) };
+        return { ...said(ctx, out), resultJson: JSON.stringify({ revision: parsed.revision, threadId: id, open }) };
       },
     },
     {
@@ -243,13 +246,13 @@ function verbs(world: LayoutVerbsWorld): Entry[] {
           const ids = [...new Set(a.ids.split(",").map((x) => x.trim()).filter(Boolean))];
           if (ids.length === 0) refuse("name at least one thread");
           // Like the daemon given ids (moveThreadsToSpace): one move per thread, in order, past one
-          // that fails (eachThread); a ThreadsResult with the last move's rev.
+          // that fails (eachThread); a ThreadsResult with the last move's revision.
           const sp = resolveSpace(L.state(), a.space ?? "");
-          let last = { rev: 0, changed: false };
+          let last = { revision: 0, changed: false };
           const { out, res } = eachThread(ids, "moved", (thread) => {
             try {
               const r = L.apply({ op: "move_thread", thread, space: sp.id }, "", fromUser(c) ? {} : { keep_focus: true }, fromWindow(c));
-              last = { rev: r.rev, changed: r.changed };
+              last = { revision: r.rev, changed: r.changed };
             } catch (err) {
               throw layoutRpcError(err) as Error;
             }
@@ -262,9 +265,9 @@ function verbs(world: LayoutVerbsWorld): Entry[] {
         world.lookupThread(thread);
         const sp = resolveSpace(L.state(), a.space ?? "");
         const moved = run(c, { op: "move_thread", thread, space: sp.id }, !fromUser(c), () => `thread ${thread} is in space ${sp.id} ${JSON.stringify(sp.name)}`);
-        // SpaceMoveResult: one thread, which it moved, and the layout's rev.
-        const { rev, changed } = JSON.parse(moved.resultJson) as { rev: number; changed: boolean };
-        return { ...said(c, moved), resultJson: JSON.stringify({ ...oneThread(thread), rev, changed }) };
+        // SpaceMoveResult: one thread, which it moved, and the layout's revision.
+        const { revision, changed } = JSON.parse(moved.resultJson) as { revision: number; changed: boolean };
+        return { ...said(c, moved), resultJson: JSON.stringify({ ...oneThread(thread), revision, changed }) };
       },
     },
     {

@@ -58,7 +58,7 @@ describe("revealHit", () => {
 describe("promotedThreadId", () => {
   it.each([
     ['{"threadId":"s-1"}', "s-1"],
-    ['{"thread_id":"s-2"}', "s-2"],
+    ['{"thread_id":"s-2"}', ""],
     ["", ""],
     ["not json", ""],
     ['{"threadId":3}', ""],

@@ -12,8 +12,8 @@ import (
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
-	"github.com/alexwaumann/code-foundry/internal/store/ember"
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 func TestEmberRequestRecall(t *testing.T) {
@@ -32,35 +32,35 @@ func TestEmberRequestRecall(t *testing.T) {
 	worker := thread.Thread{ID: "s-work", Name: "Design worker", Report: thread.Report{Status: thread.ReportDone, Summary: "Mockups ready", At: start}}
 	f.threads.Put(worker)
 	res := f.invoke(t, "ember.request.messages", map[string]string{"limit": "2"})
-	if msgs := res.JSON.([]ember.RequestMessage); len(msgs) != 2 || msgs[0].ItemID != "review" || msgs[1].ItemID != "next" {
-		t.Fatalf("messages = %+v", msgs)
+	if lines := strings.Split(res.Message, "\n"); len(lines) != 3 || !strings.Contains(lines[0], " review Review request") || !strings.Contains(lines[1], " next ") ||
+		lines[2] != "More matches: narrow the search, or go on with --after next" {
+		t.Fatalf("messages = %q", res.Message)
 	}
 	f.invoke(t, "ember.request.add", map[string]string{"id": "orig", "title": "Admin"})
-	p := f.invoke(t, "ember.task.add", map[string]string{"title": "Dashboard", "request": "orig"}).JSON.(command.EmberTaskView)
-	sub := f.invoke(t, "ember.task.add", map[string]string{"title": "Layout", "parent": p.ID, "thread": worker.ID}).JSON.(command.EmberTaskView)
+	p := f.invoke(t, "ember.task.add", map[string]string{"title": "Dashboard", "request": "orig"}).JSON.(pageapi.EmberTaskSummary)
+	sub := f.invoke(t, "ember.task.add", map[string]string{"title": "Layout", "parent": p.ID, "thread": worker.ID}).JSON.(pageapi.EmberTaskSummary)
 	f.invoke(t, "ember.task.done", map[string]string{"id": sub.ID, "outcome": "See docs/header.html"})
-	legacy := f.invoke(t, "ember.task.add", map[string]string{"title": "Notes"}).JSON.(command.EmberTaskView)
+	legacy := f.invoke(t, "ember.task.add", map[string]string{"title": "Notes"}).JSON.(pageapi.EmberTaskSummary)
 	f.invoke(t, "ember.request.link", map[string]string{"id": "orig", "task": legacy.ID})
 	f.invoke(t, "ember.request.link", map[string]string{"id": "orig", "item": "choice", "decision": "true"})
 	for _, q := range []string{"redesign", "ADMIN", "shortcuts", "icons", "publishing", "header.html", "s-work", "design worker", "mockups", "Layout", legacy.ID} {
 		r := f.invoke(t, "ember.request.list", map[string]string{"query": q, "from": "2026-10-20", "to": "2026-10-20"})
-		if rows := r.JSON.([]ember.Request); len(rows) != 1 || rows[0].ID != "orig" || !strings.Contains(r.Message, "2026-10-20 orig Admin") {
+		if !strings.HasPrefix(r.Message, "2026-10-20 orig Admin") || strings.Contains(r.Message, "\n") {
 			t.Errorf("search %q = %+v", q, r)
 		}
 	}
 	for _, args := range []map[string]string{{"query": "hello"}, {"query": "wrong sender"}, {"from": "2026-10-21"}, {"to": "2026-10-19"}} {
 		res := f.invoke(t, "ember.request.list", args)
-		if got, err := res.EncodeJSON(); err != nil || got != "[]" {
-			t.Errorf("%+v: %s %v", args, got, err)
+		if res.Message != "no matching requests" {
+			t.Errorf("%+v: %s", args, res.Message)
 		}
 	}
-	msgs := f.invoke(t, "ember.request.messages", map[string]string{"from": "2026-10-21", "query": "SHORTCUTS"}).JSON.([]ember.RequestMessage)
-	if len(msgs) != 1 || msgs[0].RequestID != "orig" || msgs[0].Kind != "decision" {
-		t.Fatalf("decision = %+v", msgs)
+	if msgs := f.invoke(t, "ember.request.messages", map[string]string{"from": "2026-10-21", "query": "SHORTCUTS"}).Message; !strings.Contains(msgs, " choice [decision orig] Leave") || strings.Contains(msgs, "\n") {
+		t.Fatalf("decision = %q", msgs)
 	}
 	show := f.invoke(t, "ember.request.show", map[string]string{"id": "orig"})
 	v := show.JSON.(command.EmberRequestDetail)
-	if !slices.Equal(v.TaskIDs, []string{p.ID, legacy.ID}) || len(v.Tasks) != 3 || len(v.Messages) != 4 || v.Tasks[1].Thread.ReportSummary != "Mockups ready" || v.Messages[3].Kind != "decision" {
+	if !slices.Equal(v.Request.TaskIDs, []string{p.ID, legacy.ID}) || len(v.Tasks) != 3 || len(v.Messages) != 4 || v.Tasks[1].Thread.ReportSummary != "Mockups ready" || v.Messages[3].Kind != "decision" {
 		t.Fatalf("detail = %+v", v)
 	}
 	for _, want := range []string{"Redesign", "Smaller icons", "Hold publishing", "docs/header.html", "Mockups ready", "decision"} {
@@ -114,7 +114,7 @@ func TestEmberRequestStartsWorker(t *testing.T) {
 	f.threads.Put(thread.Thread{ID: "s1", Name: "Search"})
 	start := f.invoke(t, "ember.task.start", map[string]string{"title": "Search", "project": "p-1", "prompt": "Fix", "request": "ask"}).JSON.(command.EmberStartView)
 	detail := f.invoke(t, "ember.request.show", map[string]string{"id": "ask"}).JSON.(command.EmberRequestDetail)
-	if len(detail.Tasks) != 1 || detail.Tasks[0].ThreadID != start.ThreadID || !slices.Equal(detail.TaskIDs, []string{start.Task.ID}) {
+	if len(detail.Tasks) != 1 || detail.Tasks[0].ThreadID != start.ThreadID || !slices.Equal(detail.Request.TaskIDs, []string{start.Task.ID}) {
 		t.Fatalf("start = %+v, detail = %+v", start, detail)
 	}
 	for _, msg := range workers.Requests() {

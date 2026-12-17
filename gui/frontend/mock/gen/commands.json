@@ -748,7 +748,7 @@
         {
           "name": "limit",
           "type": "ARG_TYPE_INT",
-          "description": "At most this many matches, 0 for all",
+          "description": "At most this many matches, up to 200",
           "defaultValue": "20"
         }
       ],
@@ -781,7 +781,7 @@
         {
           "name": "limit",
           "type": "ARG_TYPE_INT",
-          "description": "At most this many matches, 0 for all",
+          "description": "At most this many matches, up to 200",
           "defaultValue": "20"
         },
         {
@@ -1016,7 +1016,7 @@
         {
           "name": "after",
           "type": "ARG_TYPE_INT",
-          "description": "Go on after a page: its nextOffset"
+          "description": "Go on after a page: its next"
         }
       ],
       "readOnly": true,
@@ -1048,7 +1048,7 @@
         {
           "name": "limit",
           "type": "ARG_TYPE_INT",
-          "description": "At most this many matches, 0 for all",
+          "description": "At most this many matches, up to 200",
           "defaultValue": "20"
         },
         {
@@ -1162,9 +1162,9 @@
       "noIndex": true
     },
     {
-      "name": "ember.reset.review",
+      "name": "ember.reset.prepare",
       "title": "Ember: Review Reset",
-      "description": "Review the private data to clear and any work still running in Settings.",
+      "description": "Review the private data to clear and any work still running in Settings, with the token that ember.reset.apply takes.",
       "category": "Ember",
       "readOnly": true,
       "noPalette": true,

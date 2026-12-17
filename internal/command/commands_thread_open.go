@@ -109,7 +109,7 @@ func (l layout) threadCommands() []Command {
 	return []Command{
 		{
 			Name: "thread.open", Title: "Open Thread", Category: layoutCategory,
-			JSON: reflect.TypeFor[LayoutResult](),
+			JSON: reflect.TypeFor[pageapi.ThreadOpenResult](),
 			Description: "Open a thread's tab, or focus it when it is open: in the thread's space, in the focused pane when it has a thread " +
 				"open, else in the nearest pane that has one, else in the focused pane (setting layout.smart_placement) (--pane: " +
 				"that pane, at --index from 0; --split with --edge: a new pane on that edge of a pane; --outer: a new pane on " +
@@ -211,7 +211,12 @@ func (l layout) threadCommands() []Command {
 				if n := len(c.Result.Back) + len(c.Result.Placed); n > 0 {
 					msg += fmt.Sprintf("; %s came back", plural(n, "linked tab"))
 				}
-				return layoutResult(uctx, c, msg), nil
+				res := layoutResult(uctx, c, msg)
+				res.JSON = pageapi.ThreadOpenResult{
+					Existing: c.Result.Existing, Focused: focus, Revision: int(c.Rev), Changed: c.Changed,
+					SpaceID: c.Result.Space, PaneID: c.Result.Pane, TabID: c.Result.Tab, Collapsed: c.Result.Collapsed,
+				}
+				return res, nil
 			},
 		},
 		{
@@ -262,7 +267,7 @@ func (l layout) threadCommands() []Command {
 					return Result{}, err
 				}
 				res := layoutResult(uctx, c, fmt.Sprintf("thread %s is in space %s %q", id, a.String("space"), spaceName(l, a.String("space"))))
-				res.JSON = SpaceMoveResult{ThreadBatch: oneThread(id), Rev: c.Rev, Changed: c.Changed}
+				res.JSON = SpaceMoveResult{ThreadBatch: oneThread(id), Revision: int64(c.Rev), Changed: c.Changed}
 				return res, nil
 			},
 		},
@@ -270,12 +275,12 @@ func (l layout) threadCommands() []Command {
 }
 
 // SpaceMoveResult is thread.space.move's answer: the threads moved and those that failed
-// (pageapi.ThreadBatch), and the layout's rev after the last move, which the window waits for
-// (LayoutResult's rev).
+// (pageapi.ThreadBatch), and the layout's revision after the last move, which the window waits
+// for (LayoutResult's).
 type SpaceMoveResult struct {
 	pageapi.ThreadBatch
-	Rev     uint64 `json:"rev" doc:"The layout's revision after the last move."`
-	Changed bool   `json:"changed" doc:"A move changed the layout."`
+	Revision int64 `json:"revision" doc:"The layout's revision after the last move."`
+	Changed  bool  `json:"changed" doc:"A move changed the layout."`
 }
 
 // moveThreadsToSpace is thread.space.move given ids (the sidebar's bulk Move to space ▸ and
@@ -297,6 +302,6 @@ func (l layout) moveThreadsToSpace(ctx context.Context, uctx Context, ids []stri
 	})
 	res = afterCount(res, "moved", fmt.Sprintf(" to space %s %q", space, spaceName(l, space)))
 	out, _ := res.JSON.(pageapi.ThreadBatch)
-	res.JSON = SpaceMoveResult{ThreadBatch: out, Rev: last.Rev, Changed: last.Changed}
+	res.JSON = SpaceMoveResult{ThreadBatch: out, Revision: int64(last.Rev), Changed: last.Changed}
 	return res, nil
 }

@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"fmt"
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -23,13 +24,13 @@ type UsageModel struct {
 	Requests     int64   `json:"requests"`
 	Input        int64   `json:"input"`
 	Output       int64   `json:"output"`
-	CacheRead    int64   `json:"cache_read"`
-	CacheWrite5m int64   `json:"cache_write_5m"`
-	CacheWrite1h int64   `json:"cache_write_1h"`
+	CacheRead    int64   `json:"cacheRead"`
+	CacheWrite5m int64   `json:"cacheWrite5m"`
+	CacheWrite1h int64   `json:"cacheWrite1h"`
 	Tokens       int64   `json:"tokens"`
-	CostUSD      float64 `json:"cost_usd"`
+	CostUSD      float64 `json:"costUsd"`
 	// CacheSavingsUSD is what cache reads saved against the input rate (priced buckets).
-	CacheSavingsUSD float64 `json:"cache_savings_usd"`
+	CacheSavingsUSD float64 `json:"cacheSavingsUsd"`
 	// Unpriced: some of the row's buckets have no known rate; CostUSD leaves them out
 	// and the text table shows "—".
 	Unpriced bool `json:"unpriced,omitempty"`
@@ -46,19 +47,19 @@ type UsageDay struct {
 	Requests     int64   `json:"requests"`
 	Input        int64   `json:"input"`
 	Output       int64   `json:"output"`
-	CacheRead    int64   `json:"cache_read"`
-	CacheWrite5m int64   `json:"cache_write_5m"`
-	CacheWrite1h int64   `json:"cache_write_1h"`
-	CostUSD      float64 `json:"cost_usd"`
+	CacheRead    int64   `json:"cacheRead"`
+	CacheWrite5m int64   `json:"cacheWrite5m"`
+	CacheWrite1h int64   `json:"cacheWrite1h"`
+	CostUSD      float64 `json:"costUsd"`
 	// CacheSavingsUSD: the daemon's UsageBucket.cache_savings_usd.
-	CacheSavingsUSD float64 `json:"cache_savings_usd"`
+	CacheSavingsUSD float64 `json:"cacheSavingsUsd"`
 	Unpriced        bool    `json:"unpriced,omitempty"`
 }
 
 // UsageReport is usage.show's --json result.
 type UsageReport struct {
-	// Thread is the thread id with --thread; empty for every thread.
-	Thread string `json:"thread,omitempty"`
+	// ThreadID is the thread's with --thread; empty for every thread.
+	ThreadID string `json:"threadId,omitempty"`
 	// Threads is how many live threads are summed (1 with --thread); Retired is true
 	// when removed threads' usage is included.
 	Threads int          `json:"threads"`
@@ -68,22 +69,27 @@ type UsageReport struct {
 	Buckets []UsageDay   `json:"buckets"`
 	// AgentRuns are the thread's subagent runs (with --thread); their usage is already
 	// in the totals above.
-	AgentRuns []UsageRun `json:"agent_runs,omitempty"`
+	AgentRuns []UsageRun `json:"agentRuns" doc:"The thread's subagent runs, with --thread: their usage is in the rest already. Empty for every thread."`
 }
+
+// UsageRunStatus is whether a subagent run still runs.
+type UsageRunStatus string
+
+func (UsageRunStatus) Values() []string { return []string{"open", "closed"} }
 
 // UsageRun is one subagent run of a thread in a usage report.
 type UsageRun struct {
-	ID          string  `json:"id"`
-	Description string  `json:"description"`
-	AgentType   string  `json:"agent_type"`
-	Model       string  `json:"model"`
-	Background  bool    `json:"background,omitempty"`
-	Status      string  `json:"status"` // "open" | "closed"
-	SpawnDepth  int32   `json:"spawn_depth"`
-	Requests    int64   `json:"requests"`
-	Tokens      int64   `json:"tokens"`
-	CostUSD     float64 `json:"cost_usd"`
-	Unpriced    bool    `json:"unpriced,omitempty"`
+	ID          string         `json:"id"`
+	Description string         `json:"description"`
+	AgentType   string         `json:"agentType"`
+	Model       string         `json:"model"`
+	Background  bool           `json:"background,omitempty"`
+	Status      UsageRunStatus `json:"status"`
+	SpawnDepth  int32          `json:"spawnDepth"`
+	Requests    int64          `json:"requests"`
+	Tokens      int64          `json:"tokens"`
+	CostUSD     float64        `json:"costUsd"`
+	Unpriced    bool           `json:"unpriced,omitempty"`
 }
 
 // usageRuns summarizes a thread's runs.
@@ -91,7 +97,7 @@ func usageRuns(runs []*v1.AgentRun) []UsageRun {
 	out := make([]UsageRun, 0, len(runs))
 	for _, r := range runs {
 		t := summarizeUsage(r.GetUsage()).Total
-		status := "closed"
+		status := UsageRunStatus("closed")
 		if r.GetStatus() == v1.AgentRunStatus_AGENT_RUN_STATUS_OPEN {
 			status = "open"
 		}
@@ -273,6 +279,7 @@ func renderUsage(heading string, rep UsageReport) string {
 func RegisterUsage(r *Registry, b ThreadBackend) error {
 	return r.Register(Command{
 		Name:      "usage.show",
+		JSON:      reflect.TypeFor[UsageReport](),
 		NoPalette: true,
 		ReadOnly:  true,
 		Title:     "Show Token Usage",
@@ -298,7 +305,7 @@ func RegisterUsage(r *Registry, b ThreadBackend) error {
 				}
 				s := res.Msg.GetThread()
 				rep := summarizeUsage(s.GetUsage())
-				rep.Thread, rep.Threads = s.GetId(), 1
+				rep.ThreadID, rep.Threads = s.GetId(), 1
 				rep.AgentRuns = usageRuns(s.GetAgentRuns())
 				heading := "Thread " + s.GetId()
 				if s.GetName() != "" {

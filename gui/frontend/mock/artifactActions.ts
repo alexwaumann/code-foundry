@@ -89,14 +89,13 @@ function navigation(world: World, name: string, args: Args): Run {
 }
 
 // A thread's or a terminal's own tab: the app's command of the same name opens it, and a click
-// in the window moves the focus to it (internal/store/plugin ToOwnTab).
+// in the window moves the focus to it. Its JSON is the result (internal/store/plugin ToOwnTab).
 export const ownTabs = new Set(["thread.open", "terminal.open"]);
 
 function ownTab(world: World, name: string, args: Args, by: MessageInitShape<typeof UiContextSchema>): Run {
   return async (_yes, signal) => {
     const result = await world.invoke(name, create(UiContextSchema, by), { id: String(args.id), focus: "true" }, false, true, signal);
-    const tab = typeof result === "string" ? {} : (JSON.parse(result.resultJson || "{}") as { existing?: boolean });
-    return { result: dataJson(name, { existing: !!tab.existing, focused: true }) };
+    return { result: dataJson(name, typeof result === "string" ? {} : JSON.parse(result.resultJson || "{}")) };
   };
 }
 

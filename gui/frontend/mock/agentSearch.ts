@@ -18,15 +18,12 @@
  *   GET  /__mock/search                            ({ entries, calls })
  */
 import { randomBytes } from "node:crypto";
-import { create, toJsonString, type MessageInitShape } from "@bufbuild/protobuf";
+import type { MessageInitShape } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import {
   AgentSearchStepKind,
-  ClearSearchesResponseSchema,
   SearchMode,
-  ListRecentSearchesResponseSchema,
-  PromoteSearchResponseSchema,
-  ReportSearchHitResponseSchema,
+  type ReportSearchHitResponseSchema,
   SearchEntrySchema,
   SearchStatus,
   type AgentSearchHitSchema,
@@ -42,7 +39,10 @@ import { verb, type CommandEntry } from "./command";
 import { CommandError } from "./errors";
 import type { InvokeOut } from "./gitops";
 import { Hub } from "./hub";
+import { goJSON } from "./goJson";
 import { goQuote } from "./invoke";
+import { readSync } from "./readRegistry";
+import type { World } from "./world";
 import { quoteForm, quoteSpan, readsRendered, renderedQuote } from "./quoteSpan";
 
 type EntryInit = MessageInitShape<typeof SearchEntrySchema>;
@@ -887,9 +887,10 @@ export class MockSearches {
   }
 
   /** search.* (internal/command commands_search.go): what each does; the declarations are the daemon's. */
-  commands(): CommandEntry[] {
-    const proto = <T extends Parameters<typeof create>[0]>(schema: T, msg: MessageInitShape<T>) => toJsonString(schema, create(schema, msg));
-    const entryOut = (e: EntryInit): InvokeOut => ({ message: formatSearchEntry(e), resultJson: proto(SearchEntrySchema, e) });
+  commands(world: World): CommandEntry[] {
+    /** The search as search.get gives it. */
+    const record = (id: string | undefined) => readSync(world, "search.get", { id }) as { hits?: { n?: number }[] };
+    const entryOut = (e: EntryInit): InvokeOut => ({ message: formatSearchEntry(e), resultJson: goJSON(record(e.id)) });
     return [
       verb("search.agent", {
         // Waits for the run's end, as the daemon's Run does (SearchDeps.Wait).
@@ -899,7 +900,7 @@ export class MockSearches {
       verb("search.recent", {
         run: () => {
           const entries = this.list();
-          return Promise.resolve({ message: formatHistory(entries), resultJson: proto(ListRecentSearchesResponseSchema, { entries }) });
+          return Promise.resolve({ message: formatHistory(entries), resultJson: goJSON(readSync(world, "search.recent", {})) });
         },
       }),
       verb("search.get", { run: (_c, a) => Promise.resolve(entryOut(this.getMsg(a.id ?? ""))) }),
@@ -907,14 +908,14 @@ export class MockSearches {
         run: (_c, a) => {
           const hit = Number(a.hit ?? 0);
           const e = this.openHit(a.id ?? "", hit);
-          return Promise.resolve({ message: `hit [${String(hit)}] of ${a.id ?? ""} opened`, resultJson: proto(SearchEntrySchema, e) });
+          return Promise.resolve({ message: `hit [${String(hit)}] of ${a.id ?? ""} opened`, resultJson: goJSON(record(e.id)) });
         },
       }),
-      verb("search.seen", { run: (_c, a) => Promise.resolve({ message: `${a.id ?? ""} seen`, resultJson: proto(SearchEntrySchema, this.markSeen(a.id ?? "")) }) }),
+      verb("search.seen", { run: (_c, a) => Promise.resolve({ message: `${a.id ?? ""} seen`, resultJson: goJSON(record(this.markSeen(a.id ?? "").id)) }) }),
       verb("search.find", {
         run: (_c, a) => {
           const e = this.recordFind(a.query ?? "", Number(a.hits ?? 0) || 0);
-          return Promise.resolve({ message: `recorded ${e.id ?? ""}`, resultJson: proto(SearchEntrySchema, e) });
+          return Promise.resolve({ message: `recorded ${e.id ?? ""}`, resultJson: goJSON(record(e.id)) });
         },
       }),
       verb("search.forget", {
@@ -926,13 +927,13 @@ export class MockSearches {
       verb("search.clear", {
         run: () => {
           const n = this.clear();
-          return Promise.resolve({ message: `forgot ${searchesWord(n)}`, resultJson: proto(ClearSearchesResponseSchema, { removed: n }) });
+          return Promise.resolve({ message: `forgot ${searchesWord(n)}`, resultJson: goJSON({ removed: n }) });
         },
       }),
       verb("search.promote", {
         run: (_c, a) => {
           const threadId = this.promote(a.id ?? "");
-          return Promise.resolve({ message: `continued as thread ${threadId}`, resultJson: proto(PromoteSearchResponseSchema, { threadId }) });
+          return Promise.resolve({ message: `continued as thread ${threadId}`, resultJson: goJSON({ threadId }) });
         },
       }),
       verb("search.report", {
@@ -943,7 +944,8 @@ export class MockSearches {
           let message = `hit [${String(h.n ?? 0)}] accepted: #${String(h.ordinal ?? 0)} of ${name}`;
           if (res.quoteTrimmed) message += `; the quote was too long, so it was trimmed at a word to its first ${String(runes(h.quote ?? ""))} characters: ${goQuote(h.quote ?? "")}`;
           message += res.left === 0 ? "; that was the last one a search keeps: write your answer now" : `; ${String(res.left ?? 0)} more allowed`;
-          return Promise.resolve({ message, resultJson: proto(ReportSearchHitResponseSchema, res) });
+          const found = record(a.search).hits?.find((x) => x.n === h.n);
+          return Promise.resolve({ message, resultJson: goJSON({ hit: found, quoteTrimmed: res.quoteTrimmed ?? false, left: res.left ?? 0 }) });
         },
       }),
     ];

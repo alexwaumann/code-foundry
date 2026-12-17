@@ -50,7 +50,7 @@ var noIndex = []string{
 	"ember.followup.act", "ember.followup.decide", "ember.followup.list", "ember.followup.propose",
 	"ember.memory.add", "ember.memory.edit", "ember.memory.forget", "ember.memory.list", "ember.recall", "ember.remember",
 	"ember.request.add", "ember.request.link", "ember.request.list", "ember.request.messages", "ember.request.show",
-	"ember.reset.apply", "ember.reset.review",
+	"ember.reset.apply", "ember.reset.prepare",
 	"ember.task.revise", "ember.task.versions",
 	"file.export", "layout.threads-open-as.preview",
 	"notification.act", "notification.clear", "notification.dismiss", "notification.list", "notification.post",

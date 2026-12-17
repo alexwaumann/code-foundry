@@ -10,6 +10,7 @@ import (
 
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 func TestComposerStage(t *testing.T) {
@@ -79,7 +80,7 @@ func TestComposerStage(t *testing.T) {
 				if len(got) != 0 {
 					t.Fatalf("intents = %v, want none", got)
 				}
-				if js, ok := res.JSON.(command.ComposerStageResult); !ok || js.Staged {
+				if js, ok := res.JSON.(pageapi.ComposerStaged); !ok || js.Staged {
 					t.Errorf("json = %#v, want not staged", res.JSON)
 				}
 				return
@@ -91,7 +92,7 @@ func TestComposerStage(t *testing.T) {
 			if s.GetThreadId() != tt.wantThread || s.GetText() != tt.wantText {
 				t.Errorf("StageComposer = %v, want thread %q text %q", s, tt.wantThread, tt.wantText)
 			}
-			if js, ok := res.JSON.(command.ComposerStageResult); !ok || !js.Staged || js.Thread != tt.wantThread {
+			if js, ok := res.JSON.(pageapi.ComposerStaged); !ok || !js.Staged || js.ThreadID != tt.wantThread {
 				t.Errorf("json = %#v, want staged in %s", res.JSON, tt.wantThread)
 			}
 		})

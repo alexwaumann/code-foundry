@@ -6,7 +6,6 @@ import (
 	"connectrpc.com/connect"
 
 	"github.com/alexwaumann/code-foundry/internal/command"
-	"github.com/alexwaumann/code-foundry/internal/store/ember"
 )
 
 func TestEmberResetOnlyFromSettings(t *testing.T) {
@@ -14,11 +13,11 @@ func TestEmberResetOnlyFromSettings(t *testing.T) {
 	f.invoke(t, "ember.enable", nil)
 	ctx := t.Context()
 	settings := command.Context{ActiveView: "settings"}
-	review, err := f.reg.Invoke(ctx, settings, "ember.reset.review", nil)
+	review, err := f.reg.Invoke(ctx, settings, "ember.reset.prepare", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	args := map[string]string{"confirmation": "RESET", "token": review.JSON.(ember.ResetReview).Token}
+	args := map[string]string{"confirmation": "RESET", "token": review.JSON.(command.EmberResetPrepared).Token}
 	for _, c := range []command.Context{
 		{},
 		{Origin: command.OriginCLI, ActiveView: "settings"},
@@ -26,7 +25,7 @@ func TestEmberResetOnlyFromSettings(t *testing.T) {
 		{Origin: command.OriginPlugin, ActiveView: "settings"},
 		{Origin: command.OriginPage, ActiveView: "settings"},
 	} {
-		for name, a := range map[string]map[string]string{"ember.reset.review": nil, "ember.reset.apply": args, "ember.archive.list": nil, "ember.archive.read": {"id": "any"}} {
+		for name, a := range map[string]map[string]string{"ember.reset.prepare": nil, "ember.reset.apply": args, "ember.archive.list": nil, "ember.archive.read": {"id": "any"}} {
 			if _, err := f.reg.Invoke(ctx, c, name, a, command.Confirmed(true)); connect.CodeOf(err) != connect.CodePermissionDenied {
 				t.Errorf("%s %+v: %v", name, c, err)
 			}

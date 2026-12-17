@@ -2331,7 +2331,9 @@ is wrong for a new name is a question for the user, not for the list.
   `startedAt` and `endedAt`, whatever it was.
 * **Bytes** are `contents` (base64) with `mime`; text is `text`. Numbers are numbers, never text. A
   token that is only compared is `etag`; `revision` is a number that counts. What a plugin's page
-  declares itself (its model, a request's reply) is that JSON as it is (`json.RawMessage`).
+  declares itself (its model, a request's reply) is that JSON as it is (`json.RawMessage`), and so
+  is what `data.read` and `data.watch` print, the value of the resource the call names
+  (`command.ResourceValue`).
 * **What was fetched** says how fresh it is in the same fields everywhere: `fetchedAt`, `refreshing`
   and `error`.
 * **A list that can be cut short** is `{items, more, total?}`, with `next` where it has pages, which
@@ -2351,10 +2353,11 @@ is wrong for a new name is a question for the user, not for the list.
   prints it as the read of it has it, read through the same operations (`readOperation`); a command
   that gives a record a read has (a thread, a transcript item) builds it with
   `internal/publicrecord`, which the reads use too. Both are written by `publicrecord.Encode`: a
-  list is never null and a time is spelled as protojson does. A command's time keeps the zone the
-  command put it in (Ember's follow-ups are in the user's), so a record of the app's own is in UTC
-  before it is printed. The one exception is `events --json`, the daemon's internal events as they
-  are: diagnostic output without a promise, and its help says so.
+  list is never null and a time is spelled as protojson does, in the offset it was given: a record
+  of the app's own is in UTC, Ember's in the user's zone, and a read and its command agree. The
+  one exception is `events --json`, the daemon's internal events as they are: diagnostic output
+  without a promise, and its help says so.
+- Times are RFC 3339 in any offset, and readers compare instants: Ember writes the user's.
 
 The checker sees what is declared. Three things it cannot: the values that a `when` fact or a wake's
 payload gets at runtime, a default that is only in an operation's doc if it is no number, and

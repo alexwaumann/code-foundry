@@ -2,7 +2,6 @@ package plugin
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"maps"
 	"strconv"
@@ -74,9 +73,9 @@ func (m *Manager) openedTab(ctx context.Context, op pageapi.Operation, by action
 }
 
 // ToOwnTab provides a navigation to what has a tab of its own, a thread or a terminal, with the
-// app's command of the same name. Unlike ToTab's, the tab is never the page's thread's.
-// normalize is a Reader's, and nil if the declaration says it all.
-func ToOwnTab[A any](op pageapi.NavigationOp[A, pageapi.NavigationResult], normalize func(*A) error) Provider {
+// app's command of the same name, whose JSON is the result. Unlike ToTab's, the tab is never the
+// page's thread's. normalize is a Reader's, and nil if the declaration says it all.
+func ToOwnTab[A, R any](op pageapi.NavigationOp[A, R], normalize func(*A) error) Provider {
 	return Provider{op: op.Operation, command: true, act: func(m *Manager, call pageCall) (*PageAction, error) {
 		args, err := checkedArgs(op.Operation, call, normalize)
 		if err != nil {
@@ -95,12 +94,11 @@ func ToOwnTab[A any](op pageapi.NavigationOp[A, pageapi.NavigationResult], norma
 				return stepResult{}, invokeError(err)
 			}
 			return stepResult{ActionResult: ActionResult{Data: m.actionData(op.Operation, func() (any, error) {
-				var tab struct{ Existing bool }
-				raw, err := json.Marshal(res.JSON)
-				if err == nil {
-					err = json.Unmarshal(raw, &tab)
+				out, ok := res.JSON.(R)
+				if !ok {
+					return nil, fmt.Errorf("the command %s gave %T", op.Name, res.JSON)
 				}
-				return pageapi.NavigationResult{Existing: tab.Existing, Focused: by.window}, err
+				return out, nil
 			})}}, nil
 		}
 		return &PageAction{key: keyOf(op.Operation, args), step: step}, nil

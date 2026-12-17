@@ -39,6 +39,16 @@ export interface EmberArchivePage {
   nextOffset: number | null;
 }
 
+/** What the daemon prints: times are RFC 3339, and a field it leaves out is empty. */
+interface ResetJSON extends Omit<EmberResetReview, "threadId" | "blockers"> {
+  threadId?: string;
+  blockers: readonly { title: string; detail: string; threadId?: string }[];
+}
+interface ArchiveJSON { id: string; at?: string; messages: number }
+interface ArchivePageJSON { items: readonly { at?: string; user: boolean; text: string }[]; more: boolean; next?: number }
+
+const ms = (at: string | undefined) => (at ? Date.parse(at) : 0);
+
 async function command<T>(name: string, args: Record<string, string> = {}, confirmed = false): Promise<T> {
   const response = await invokeCommand(name, {
     activeView: name.startsWith("ember.reset.") ? "settings" : "thread",
@@ -48,8 +58,9 @@ async function command<T>(name: string, args: Record<string, string> = {}, confi
   return JSON.parse(response.resultJson) as T;
 }
 
-export function reviewEmberReset() {
-  return command<EmberResetReview>("ember.reset.review");
+export async function reviewEmberReset(): Promise<EmberResetReview> {
+  const r = await command<ResetJSON>("ember.reset.prepare");
+  return { ...r, threadId: r.threadId ?? "", blockers: r.blockers.map((b) => ({ ...b, threadId: b.threadId ?? "" })) };
 }
 
 export async function resetEmber(review: EmberResetReview, confirmation: string) {
@@ -59,10 +70,15 @@ export async function resetEmber(review: EmberResetReview, confirmation: string)
   return result;
 }
 
-export function listEmberArchives() {
-  return command<readonly EmberArchive[]>("ember.archive.list");
+export async function listEmberArchives(): Promise<readonly EmberArchive[]> {
+  const { archives } = await command<{ archives: readonly ArchiveJSON[] }>("ember.archive.list");
+  return archives.map((a) => ({ id: a.id, atMs: ms(a.at), messages: a.messages }));
 }
 
-export function readEmberArchive(id: string, after = 0) {
-  return command<EmberArchivePage>("ember.archive.read", { id, after: String(after) });
+export async function readEmberArchive(id: string, after = 0): Promise<EmberArchivePage> {
+  const page = await command<ArchivePageJSON>("ember.archive.read", { id, after: String(after) });
+  return {
+    messages: page.items.map((m) => ({ atMs: ms(m.at), user: m.user, text: m.text })),
+    nextOffset: page.more && page.next !== undefined ? page.next : null,
+  };
 }

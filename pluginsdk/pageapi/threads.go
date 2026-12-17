@@ -21,7 +21,7 @@ var (
 	ThreadArchive = action[ThreadArchiveArgs, *ThreadBatch]("thread.archive", LinkedThread, "Archives the thread, or unarchives it. Archiving a thread that works ends its turn, but for one that archives itself, which is archived when its turn ends and is among deferred.")
 
 	// ThreadOpen is thread.open.
-	ThreadOpen = navigation[ThreadIDArgs, NavigationResult]("thread.open", AnyPage, "Opens a thread's tab, or shows the one it has.")
+	ThreadOpen = navigation[ThreadIDArgs, ThreadOpenResult]("thread.open", AnyPage, "Opens a thread's tab, or shows the one it has.")
 
 	// ComposerStage is composer.stage.
 	ComposerStage = action[ComposerStageArgs, *ComposerStaged]("composer.stage", AnyPage, "Puts text in a thread's composer for the user to read, change and send. It goes on a new line after what they have typed, and is never sent. Only a thread that is on screen takes it, an archived one too. For any other, staged is false and nothing has changed. A thread that is gone is an error.")
@@ -395,4 +395,17 @@ type WorkspaceSummary struct {
 	ManagedDir     string    `json:"managedDir,omitempty" doc:"The folder that the app keeps for it."`
 	Instructions   string    `json:"instructions,omitempty" doc:"The path of its CLAUDE.md or AGENTS.md, if it has one."`
 	Skills         []string  `json:"skills" doc:"The names of the skills in its folder."`
+}
+
+// ThreadOpenResult is thread.open's result: which tab the thread is in, and the layout's revision
+// with it there, which the app's window waits for before it moves the keyboard to the tab.
+type ThreadOpenResult struct {
+	Existing  bool   `json:"existing" doc:"The tab was already open."`
+	Focused   bool   `json:"focused"`
+	Revision  int    `json:"revision" doc:"The layout's revision once the tab is in it."`
+	Changed   bool   `json:"changed" doc:"Whether the layout changed: false when the tab was open and focused already."`
+	SpaceID   string `json:"spaceId"`
+	PaneID    string `json:"paneId"`
+	TabID     string `json:"tabId"`
+	Collapsed bool   `json:"collapsed,omitempty" doc:"Its pane opened folded, since there was no room to open it."`
 }

@@ -1,7 +1,6 @@
 package command_test
 
 import (
-	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -12,8 +11,8 @@ import (
 	"connectrpc.com/connect"
 
 	"github.com/alexwaumann/code-foundry/internal/command"
-	"github.com/alexwaumann/code-foundry/internal/store/ember"
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 func TestEmberRecall(t *testing.T) {
@@ -42,29 +41,34 @@ func TestEmberRecall(t *testing.T) {
 	)
 	f.invoke(t, "ember.request.add", map[string]string{"id": "a", "title": "Rollout"})
 	f.invoke(t, "ember.request.link", map[string]string{"id": "a", "item": "choice", "decision": "true"})
-	root := f.invoke(t, "ember.task.add", map[string]string{"title": "Deploy", "request": "a"}).JSON.(command.EmberTaskView)
+	root := f.invoke(t, "ember.task.add", map[string]string{"title": "Deploy", "request": "a"}).JSON.(pageapi.EmberTaskSummary)
 	f.threads.Put(thread.Thread{ID: "s-worker", Name: "Pilot", Report: thread.Report{Status: thread.ReportDone, Summary: "Worker claim", At: later}})
-	child := f.invoke(t, "ember.task.add", map[string]string{"title": "Notes", "parent": root.ID, "thread": "s-worker"}).JSON.(command.EmberTaskView)
+	child := f.invoke(t, "ember.task.add", map[string]string{"title": "Notes", "parent": root.ID, "thread": "s-worker"}).JSON.(pageapi.EmberTaskSummary)
 	f.invoke(t, "ember.task.done", map[string]string{"id": child.ID, "outcome": "Original release"})
 	f.invoke(t, "ember.task.update", map[string]string{"id": child.ID, "state": "doing", "outcome": ""})
 	f.invoke(t, "ember.task.done", map[string]string{"id": child.ID, "outcome": "Patched release"})
 	f.invoke(t, "ember.memory.add", map[string]string{"kind": "working", "text": "hidden memory"})
-	recall := func(a map[string]string, more bool) []ember.Evidence {
+	// recall is the records found, a line each: "<day> <time> <kind> [<item>] · request …".
+	recall := func(a map[string]string, more bool) []string {
 		t.Helper()
 		res, err := f.reg.Invoke(t.Context(), command.Context{Origin: command.OriginCLI, ActiveThreadID: id}, "ember.recall", a)
 		if err != nil {
 			t.Fatal(err)
 		}
-		raw, err := res.EncodeJSON()
-		var v struct {
-			ember.RecallHistory
-			More bool `json:"more"`
+		if res.Message == "no matching Ember history" {
+			return nil
 		}
-		if err != nil || json.Unmarshal([]byte(raw), &v) != nil || v.More != more || v.Warning != "" || v.Entries == nil {
-			t.Fatalf("recall %v: %v, %s", a, err, raw)
+		lines := strings.Split(res.Message, "\n")
+		found := len(lines) > 0 && strings.HasPrefix(lines[len(lines)-1], "More matches")
+		if found != more {
+			t.Fatalf("recall %v: %s", a, res.Message)
 		}
-		return v.Entries
+		if found {
+			lines = lines[:len(lines)-1]
+		}
+		return lines
 	}
+	item := func(line string) string { return strings.Fields(line)[3] }
 	for _, tc := range []struct{ q, kind, item, request string }{
 		{"Rollout HOLIDAYS", "decision", "choice", "a"},
 		{"Friday", "answer", "answer", ""},
@@ -73,25 +77,37 @@ func TestEmberRecall(t *testing.T) {
 		{"patched release", "task", "", "a"},
 		{"worker claim", "report", "", "a"},
 	} {
+		label := tc.kind
+		if tc.item != "" {
+			label += " " + tc.item
+		}
+		if tc.request != "" {
+			label += ` · request ` + tc.request + ` "Rollout"`
+		}
 		got := recall(map[string]string{"query": tc.q}, false)
-		if len(got) != 1 || got[0].Kind != tc.kind || got[0].ItemID != tc.item || got[0].RequestID != tc.request {
-			t.Errorf("%s: %+v", tc.q, got)
+		if len(got) != 1 || !strings.HasPrefix(got[0][len("2006-01-02 15:04 "):], label) {
+			t.Errorf("%s: %q", tc.q, got)
+			continue
 		}
-		if tc.item == "" && (got[0].TaskID != child.ID || got[0].RequestTitle != "Rollout" || (tc.kind == "version" && got[0].Version != 1)) {
-			t.Errorf("missing task reference: %+v", got)
+		task := " · cf-task://" + child.ID
+		if tc.kind == "version" {
+			task += " v1"
+		}
+		if tc.item == "" && !strings.Contains(got[0], task) {
+			t.Errorf("missing task reference: %q", got)
 		}
 	}
-	if got := recall(map[string]string{"query": "violet", "limit": "1"}, true); len(got) != 1 || got[0].ItemID != "b" || got[0].RequestID != "" {
-		t.Fatalf("ambiguous: %+v", got)
+	if got := recall(map[string]string{"query": "violet", "limit": "1"}, true); len(got) != 1 || item(got[0]) != "b" || strings.Contains(got[0], "· request") {
+		t.Fatalf("ambiguous: %q", got)
 	}
-	if got := recall(map[string]string{"query": "violet", "limit": "0"}, false); len(got) != 2 {
-		t.Fatalf("matches: %+v", got)
+	if got := recall(map[string]string{"query": "violet", "limit": "200"}, false); len(got) != 2 {
+		t.Fatalf("matches: %q", got)
 	}
-	if got := recall(map[string]string{"query": "violet", "from": "2026-10-20", "to": "2026-10-20"}, false); len(got) != 1 || got[0].ItemID != "a" {
-		t.Fatalf("date: %+v", got)
+	if got := recall(map[string]string{"query": "violet", "from": "2026-10-20", "to": "2026-10-20"}, false); len(got) != 1 || item(got[0]) != "a" {
+		t.Fatalf("date: %q", got)
 	}
-	if got := recall(map[string]string{"around": "why/0"}, false); len(got) != 5 || got[0].ItemID != "a" || got[4].ItemID != "b" || got[2].RequestID != "" {
-		t.Fatalf("around: %+v", got)
+	if got := recall(map[string]string{"around": "why/0"}, false); len(got) != 5 || item(got[0]) != "a" || item(got[4]) != "b" || strings.Contains(got[2], "· request") {
+		t.Fatalf("around: %q", got)
 	}
 	if got := recall(map[string]string{"query": "hidden"}, false); len(got) != 0 {
 		t.Fatalf("private: %+v", got)
@@ -99,7 +115,7 @@ func TestEmberRecall(t *testing.T) {
 	if _, err := f.reg.Invoke(t.Context(), command.Context{}, "ember.recall", map[string]string{"around": "draft"}); connect.CodeOf(err) != connect.CodeNotFound {
 		t.Errorf("draft: %v", err)
 	}
-	for _, args := range []map[string]string{{"around": "a", "query": "other"}, {"around": "a", "limit": "1"}, {"to": "yesterday"}, {"limit": "-1"}} {
+	for _, args := range []map[string]string{{"around": "a", "query": "other"}, {"around": "a", "limit": "1"}, {"to": "yesterday"}, {"limit": "-1"}, {"limit": "0"}, {"limit": "201"}} {
 		if _, err := f.reg.Invoke(t.Context(), command.Context{}, "ember.recall", args); !errors.Is(err, command.ErrInvalidArgs) {
 			t.Errorf("bad args %v: %v", args, err)
 		}

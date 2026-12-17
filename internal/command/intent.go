@@ -53,7 +53,7 @@ func (e BusEmitter) Windows() int {
 
 // EncodeJSON encodes r.JSON for InvokeCommandResponse.result_json: protojson for proto
 // messages (lowerCamel field names, like the TS client sees), otherwise as a page reads the
-// same type (publicrecord.EncodeOutput: a list is never null, a time is spelled as protojson does),
+// same type (publicrecord.Encode: a list is never null, a time is spelled as protojson does),
 // and "" when there is no structured result.
 func (r Result) EncodeJSON() (string, error) {
 	if r.JSON == nil {
@@ -66,7 +66,7 @@ func (r Result) EncodeJSON() (string, error) {
 	if m, ok := r.JSON.(proto.Message); ok {
 		b, err = protojson.Marshal(m)
 	} else {
-		b, err = publicrecord.EncodeOutput(r.JSON, "result")
+		b, err = publicrecord.Encode(r.JSON, "result")
 	}
 	if err != nil {
 		return "", fmt.Errorf("encode result: %w", err)

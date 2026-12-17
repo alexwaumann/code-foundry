@@ -118,7 +118,7 @@ beforeEach(async () => {
   runs.length = 0;
   runCommandForResult.mockImplementation((name: string, args: Record<string, string>, opts: { ctx?: { activeThreadId?: string } } = {}) => {
     runs.push({ name, args, ...(opts.ctx ? { thread: opts.ctx.activeThreadId ?? "" } : {}) });
-    return Promise.resolve({ message: "", resultJson: JSON.stringify({ rev: 0, changed: false }) });
+    return Promise.resolve({ message: "", resultJson: JSON.stringify({ revision: 0, changed: false }) });
   });
   Element.prototype.scrollIntoView = vi.fn();
   resetLayout();

@@ -441,7 +441,7 @@
         }
       }
     },
-    "ember.reset.review": {
+    "ember.reset.prepare": {
       "noKeybinding": true
     },
     "ember.status": {

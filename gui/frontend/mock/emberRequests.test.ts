@@ -30,7 +30,7 @@ it("joins the fixture to the real user row, both roots and their pieces, with a 
   expect(r?.createdAt?.seconds).toBeLessThan(r?.updatedAt?.seconds ?? 0n);
   const anchor = world.logs.itemsOf(EMBER_THREAD).find((i) => i.id === r?.itemId);
   expect(anchor?.payload?.case === "userMessage" && anchor.payload.value.text).toContain("release notes for 0.20");
-  expect(await run("ember.request.list", { query: "cf/release-notes-prs" })).toMatchObject([{ id: RELEASE_ITEM }]);
+  expect(await run("ember.request.list", { query: "cf/release-notes-prs" })).toMatchObject({ items: [{ id: RELEASE_ITEM }], more: false });
   expect(await run("ember.request.show", { id: RELEASE_ITEM })).toMatchObject({
     messages: [{ kind: "origin" }, { kind: "decision", itemId: RELEASE_DECISION }],
     tasks: [{ threadId: "s-ember-notes" }, { outcome: "42 PRs in docs/release-notes/prs.txt" }, { id: "t-5e6f7a8b" }, { threadId: "s-ember-wails" }],
@@ -73,7 +73,7 @@ it("groups by explicit links and valid delivered user markers and republishes th
   expect(await run("ember.request.show", { id: orig })).toMatchObject({
     messages: [{ itemId: orig }, { itemId: "later", kind: "follow-up" }, { itemId: "review", kind: "decision" }],
   });
-  expect(await run("ember.request.messages", { query: "blue" })).toMatchObject([{ itemId: "later", requestId: orig }]);
+  expect(await run("ember.request.messages", { query: "blue" })).toMatchObject({ items: [{ itemId: "later", requestId: orig }] });
 });
 
 it("recalls the folded conversation without grouping neighbors, and separates old results from current ones", async () => {
@@ -99,13 +99,13 @@ it("recalls the folded conversation without grouping neighbors, and separates ol
   await run("ember.task.done", { id: task.id, outcome: "Revised release" });
   await run("ember.reseed");
   const before = board().requests;
-  expect(await run("ember.recall", { query: "hidden" })).toEqual({ entries: [], more: false });
-  expect(await run("ember.recall", { query: "violet Friday" })).toMatchObject({ entries: [{ kind: "decision", itemId: "decide", requestId: first }] });
+  expect(await run("ember.recall", { query: "hidden" })).toEqual({ items: [], more: false });
+  expect(await run("ember.recall", { query: "violet Friday" })).toMatchObject({ items: [{ kind: "decision", itemId: "decide", requestId: first }] });
   expect(await run("ember.recall", { query: "release" })).toMatchObject({
-    entries: [{ kind: "task", text: "Revised release", taskId: task.id }, { kind: "version", text: "Initial release", version: 1, requestId: first }],
+    items: [{ kind: "task", text: "Revised release", taskId: task.id }, { kind: "version", text: "Initial release", version: 1, requestId: first }],
   });
   expect(await run("ember.recall", { query: "violet", limit: "1" })).toMatchObject({ more: true });
-  expect(await run("ember.recall", { around: "reply" })).toEqual({ entries: [
+  expect(await run("ember.recall", { around: "reply" })).toEqual({ items: [
     expect.objectContaining({ itemId: first }), { itemId: "reply", kind: "reply", text: "Because support is staffed", at: expect.any(String) as unknown },
     expect.objectContaining({ itemId: "decide" }), { itemId: "other", kind: "user", text: "Other violet launch", at: expect.any(String) as unknown },
   ], more: false });

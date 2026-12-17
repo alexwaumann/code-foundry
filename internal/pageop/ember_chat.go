@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/alexwaumann/code-foundry/internal/publicrecord"
 	"github.com/alexwaumann/code-foundry/internal/store/ember"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
@@ -32,24 +33,88 @@ func init() {
 	})
 }
 
-// emberRequestList is the requests of the board.
+// emberRequestList is the requests of the board that match.
 type emberRequestList struct{ emberPrivate }
 
-func (emberRequestList) Normalize(*pageapi.None) error { return nil }
+func (emberRequestList) Normalize(a *pageapi.EmberRequestListArgs) error {
+	return emberSearch(&a.Query, a.From, a.To, &a.Limit)
+}
 
-func (p emberRequestList) Read(context.Context, pageapi.None) (pageapi.EmberRequestListResult, error) {
-	list := p.Ember.Snapshot().Requests
-	out := pageapi.EmberRequestListResult{Requests: make([]pageapi.EmberRequest, len(list))}
-	for i, r := range list {
-		out.Requests[i] = pageapi.EmberRequest{
-			ID: r.ID, Title: r.Title, ItemID: r.ItemID, TaskIDs: orEmpty(r.TaskIDs), FollowupIDs: orEmpty(r.FollowupIDs), DecisionIDs: orEmpty(r.DecisionIDs),
-			CreatedAt: utc(r.CreatedAt), UpdatedAt: utc(r.UpdatedAt),
+func (p emberRequestList) Read(ctx context.Context, a pageapi.EmberRequestListArgs) (pageapi.EmberRequestListResult, error) {
+	// Only a query looks in the chat: the board has the rest.
+	h := ember.RequestHistory{Board: p.Ember.Snapshot()}
+	if a.Query != "" {
+		var err error
+		if h, err = p.Ember.RequestHistory(ctx); err != nil {
+			return pageapi.EmberRequestListResult{}, emberError(err)
 		}
 	}
+	found, more := ember.Search{Query: a.Query, From: a.From, To: a.To, Limit: a.Limit}.Requests(h)
+	out := pageapi.EmberRequestListResult{Items: make([]pageapi.EmberRequest, len(found)), More: more}
+	for i, r := range found {
+		out.Items[i] = publicrecord.EmberRequest(r)
+	}
+	n, err := pageSize(out.Items, a.Limit)
+	if err != nil {
+		return pageapi.EmberRequestListResult{}, err
+	}
+	out.More = out.More || n < len(out.Items)
+	out.Items = out.Items[:n:n]
 	return out, nil
 }
 
-func (p emberRequestList) Changes(pageapi.None) []plugin.Change { return p.emberChanges() }
+// Changes are those of the board, which has the requests. With a query they are only those of
+// what it looks at, and a message of the user's: the chat is not gone through again each time a
+// worker takes a step.
+func (p emberRequestList) Changes(a pageapi.EmberRequestListArgs) []plugin.Change {
+	if a.Query == "" {
+		return p.emberChanges()
+	}
+	return []plugin.Change{p.emberChangesOf(requestText), p.userMessages()}
+}
+
+// requestText is what a query of the requests looks at on the board.
+func requestText(s *ember.Snapshot) string {
+	of := []any{s.ResetID, s.Requests}
+	for _, t := range s.Tasks {
+		of = append(of, t.ID, t.ParentID, t.Title, t.Detail, t.Branch, t.Outcome, t.ThreadID)
+		if t.Thread != nil {
+			of = append(of, t.Thread.Name, t.Thread.Report.Summary)
+		}
+	}
+	text, _ := json.Marshal(of) // strings and requests
+	return string(text)
+}
+
+// emberFollowUpList is the follow-ups that match and what is proposed about them.
+type emberFollowUpList struct{ emberPrivate }
+
+func (emberFollowUpList) Normalize(a *pageapi.EmberFollowUpListArgs) error {
+	if field, err := followUpQuery(*a).Check(); err != nil {
+		return fmt.Errorf("%s: %w", field, err)
+	}
+	return nil
+}
+
+func followUpQuery(a pageapi.EmberFollowUpListArgs) ember.FollowUpQuery {
+	return ember.FollowUpQuery{
+		ID: a.ID, Request: a.Request, State: string(a.State), Project: a.Project, Title: a.Title, Exclude: a.Exclude,
+		Zone: a.Zone, Day: a.Day, From: a.From, To: a.To, MoveTo: a.MoveTo,
+	}
+}
+
+func (p emberFollowUpList) Read(_ context.Context, a pageapi.EmberFollowUpListArgs) (pageapi.EmberFollowUpListResult, error) {
+	snap := p.Ember.Snapshot()
+	sel, field, err := followUpQuery(a).Select(snap, p.Ember.Now())
+	if err != nil {
+		return pageapi.EmberFollowUpListResult{}, pageapi.Errorf(pageapi.Invalid, "%s: %v", field, err)
+	}
+	return publicrecord.EmberFollowUps(snap, sel), nil
+}
+
+func (p emberFollowUpList) Changes(pageapi.EmberFollowUpListArgs) []plugin.Change {
+	return p.emberChanges()
+}
 
 // orEmpty is a list that is never null.
 func orEmpty[T any](list []T) []T {
@@ -58,40 +123,6 @@ func orEmpty[T any](list []T) []T {
 	}
 	return list
 }
-
-// emberFollowUpList is the follow-ups and what is proposed about them.
-type emberFollowUpList struct{ emberPrivate }
-
-func (emberFollowUpList) Normalize(*pageapi.None) error { return nil }
-
-func (p emberFollowUpList) Read(context.Context, pageapi.None) (pageapi.EmberFollowUpListResult, error) {
-	snap := p.Ember.Snapshot()
-	out := pageapi.EmberFollowUpListResult{FollowUps: make([]pageapi.EmberFollowUp, len(snap.FollowUps)), Proposals: make([]pageapi.EmberFollowUpProposal, len(snap.FollowUpProposals)), Error: snap.FollowUpError}
-	for i, f := range snap.FollowUps {
-		events := make([]pageapi.EmberFollowUpEvent, len(f.Events))
-		for j, e := range f.Events {
-			events[j] = pageapi.EmberFollowUpEvent{At: utc(e.At), Kind: closed[pageapi.EmberFollowUpEventKind](e.Kind), Text: e.Text, ItemID: e.ItemID}
-		}
-		out.FollowUps[i] = pageapi.EmberFollowUp{
-			ID: f.ID, RequestID: f.RequestID, Title: f.Title, Project: f.Project, Instruction: f.Instruction, At: utc(f.At),
-			State: closed[pageapi.EmberFollowUpState](f.State), Revision: f.Revision, Outcome: f.Outcome, Question: f.Question, Choices: f.Choices,
-			CreatedAt: utc(f.CreatedAt), UpdatedAt: utc(f.UpdatedAt), Events: events,
-		}
-	}
-	for i, q := range snap.FollowUpProposals {
-		changes := make([]pageapi.EmberFollowUpChange, len(q.Changes))
-		for j, c := range q.Changes {
-			changes[j] = pageapi.EmberFollowUpChange{
-				Action: pageapi.EmberFollowUpAction(c.Action), ID: c.ID, Revision: c.Revision, RequestID: c.RequestID,
-				Title: c.Title, Project: c.Project, Instruction: c.Instruction, At: utc(c.At), PreviousAt: utc(c.PreviousAt),
-			}
-		}
-		out.Proposals[i] = pageapi.EmberFollowUpProposal{ID: q.ID, ItemID: q.ItemID, CreatedAt: utc(q.CreatedAt), Changes: changes}
-	}
-	return out, nil
-}
-
-func (p emberFollowUpList) Changes(pageapi.None) []plugin.Change { return p.emberChanges() }
 
 const (
 	recordsUnasked = 20 // how many of Ember's records a search gives if it does not say
@@ -129,9 +160,7 @@ func (p emberMessages) Read(ctx context.Context, a pageapi.EmberSearchArgs) (pag
 	found, more := ember.Search{Query: a.Query, From: a.From, To: a.To, Limit: a.Limit}.Messages(chat)
 	out := pageapi.EmberMessagePage{Items: make([]pageapi.EmberMessage, len(found)), More: more}
 	for i, m := range found {
-		out.Items[i] = pageapi.EmberMessage{
-			ItemID: m.ItemID, At: utc(m.At), Text: m.Text, Attachments: orEmpty(m.Attachments), RequestID: m.RequestID, TaskID: m.TaskID, Kind: closed[pageapi.EmberMessageKind](m.Kind),
-		}
+		out.Items[i] = publicrecord.EmberMessage(m)
 	}
 	n, err := pageSize(out.Items, a.Limit)
 	if err != nil {
@@ -150,19 +179,24 @@ func (p emberMessages) Read(ctx context.Context, a pageapi.EmberSearchArgs) (pag
 func (p emberMessages) Changes(pageapi.EmberSearchArgs) []plugin.Change {
 	return []plugin.Change{
 		p.emberChangesOf(emberGroups),
-		calm(plugin.On(p.Bus, func(e thread.ThreadEvent) bool {
-			var it thread.Item
-			switch e := e.(type) {
-			case thread.ItemAppended:
-				it = e.Item
-			case thread.ItemUpdated:
-				it = e.Item
-			default:
-				return false
-			}
-			return it.Kind == thread.KindUserMessage && e.Thread() == p.Ember.Snapshot().Status.ThreadID
-		})),
+		p.userMessages(),
 	}
+}
+
+// userMessages is a message of the user's in Ember's chat.
+func (p emberPrivate) userMessages() plugin.Change {
+	return calm(plugin.On(p.Bus, func(e thread.ThreadEvent) bool {
+		var it thread.Item
+		switch e := e.(type) {
+		case thread.ItemAppended:
+			it = e.Item
+		case thread.ItemUpdated:
+			it = e.Item
+		default:
+			return false
+		}
+		return it.Kind == thread.KindUserMessage && e.Thread() == p.Ember.Snapshot().Status.ThreadID
+	}))
 }
 
 // emberGroups is which chat it is, and which messages and tasks belong to which request.

@@ -17,9 +17,9 @@ Ember is the user's resident agent, with a board of tasks and a thread to work o
 | "ember.status" | `{}` | yes | `enabled`, `threadId` of its chat, `contextTokens`, `consolidating`, `counts` of tasks by state. |
 | "ember.board" | `{}` | yes | `tasks`, each with its `state`, `outcome` and the `thread` that works on it, and `timers`. |
 | "ember.task" | `{ id }` | yes | One task, with the same fields. |
-| "ember.request.list" | `{}` | yes | `requests`: what the user asked for, with `taskIds`. |
+| "ember.request.list" | `{ query?, from?, to?, limit? }` | yes | `items`: what the user asked for, with `taskIds`, newest first; `more`. |
 | "ember.request.messages" | `{ query?, from?, to?, limit?, after? }` | yes | `items`: the messages of the user to Ember, newest first; `more`, and `next` to give as `after` for the older ones. |
-| "ember.followup.list" | `{}` | yes | `followUps` that Ember does at a set time, and `proposals` that wait for the user. |
+| "ember.followup.list" | `{ state?, project?, title?, day?, from?, to?, zone?, … }` | yes | `followUps` that Ember does at a set time, in `zone`, and `proposals` that wait for the user. |
 | "ember.memory.list" | `{}` | yes | `entries`: what Ember remembers. |
 | "ember.task.versions" | `{ id }` | yes | `versions`: the results saved when the task was completed. |
 | "ember.task.version" | `{ id, version }` | no | `items`: the files that differ in one, as "git.compare" lists them; `more` if more differed than were saved. |

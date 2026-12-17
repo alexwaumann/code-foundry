@@ -41,6 +41,11 @@ func TestPageOpensThreadsAndTerminals(t *testing.T) {
 				if !ok {
 					return command.Result{}, connect.NewError(connect.CodeNotFound, fmt.Errorf("no %s", a.String("id")))
 				}
+				if name == "thread.open" {
+					return command.Result{Message: "private", JSON: pageapi.ThreadOpenResult{
+						Existing: open, Focused: a.Bool("focus"), Revision: 3, SpaceID: "sp-1", PaneID: "p-1", TabID: "t-9",
+					}}, nil
+				}
 				return command.Result{Message: "private", JSON: pageapi.NavigationResult{Existing: open, Focused: a.Bool("focus")}}, nil
 			},
 		}
@@ -76,7 +81,8 @@ func TestPageOpensThreadsAndTerminals(t *testing.T) {
 		op, args, want string
 		code           connect.Code
 	}{
-		{op: "thread.open", args: `{"id":"s-1"}`, want: `{"existing":true,"focused":true}`},
+		// What the command prints: the tab, and the layout's revision with it.
+		{op: "thread.open", args: `{"id":"s-1"}`, want: `{"existing":true,"focused":true,"revision":3,"changed":false,"spaceId":"sp-1","paneId":"p-1","tabId":"t-9"}`},
 		{op: "terminal.open", args: `{"id":"t-1"}`, want: `{"existing":false,"focused":true}`},
 		{op: "terminal.open", args: `{"id":"t-2"}`, code: connect.CodeFailedPrecondition},
 		{op: "terminal.open", args: `{}`, code: connect.CodeInvalidArgument},

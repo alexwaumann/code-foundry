@@ -1,7 +1,6 @@
 package command_test
 
 import (
-	"encoding/json"
 	"errors"
 	"strings"
 	"testing"
@@ -9,30 +8,28 @@ import (
 	"connectrpc.com/connect"
 
 	"github.com/alexwaumann/code-foundry/internal/command"
-	"github.com/alexwaumann/code-foundry/internal/store/ember"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 func TestEmberMemoryCommands(t *testing.T) {
 	f := newEmberFixture(t)
-	if got, err := f.invoke(t, "ember.memory.list", nil).EncodeJSON(); err != nil || got != `{"entries":[]}` {
-		t.Fatalf("list before first use = %s, %v", got, err)
+	if got := f.invoke(t, "ember.memory.list", nil).Message; got != "No private memories yet." {
+		t.Fatalf("list before first use = %s", got)
 	}
-	var added []ember.MemoryEntry
+	var added []pageapi.EmberMemory
 	for _, kind := range []string{"personal", "project", "working", "historical"} {
 		res := f.invoke(t, "ember.memory.add", map[string]string{"text": "Fact", "kind": kind, "project": "Foundry", "source": "From the user"})
-		entry := res.JSON.(ember.MemoryEntry)
-		if entry.Kind != kind || entry.ID == "" || entry.Text != "Fact" || entry.Project != "Foundry" || entry.Source != "From the user" || entry.Date == "" {
+		entry := res.JSON.(pageapi.EmberMemory)
+		if string(entry.Kind) != kind || entry.ID == "" || entry.Text != "Fact" || entry.Project != "Foundry" || entry.Source != "From the user" || entry.Date == "" {
 			t.Fatalf("added %+v", entry)
 		}
 		added = append(added, entry)
 	}
-	raw, _ := json.Marshal(map[string][]ember.MemoryEntry{"entries": added})
 	res := f.invoke(t, "ember.memory.list", nil)
-	got, err := res.EncodeJSON()
-	if err != nil || got != string(raw) || !strings.Contains(res.Message, added[0].ID+" [personal · Foundry · "+added[0].Date+" · From the user] Fact") {
-		t.Fatalf("list = %s, %v: %s", got, err, res.Message)
+	if lines := strings.Split(res.Message, "\n"); len(lines) != len(added) || lines[0] != added[0].ID+" [personal · Foundry · "+added[0].Date+" · From the user] Fact" {
+		t.Fatalf("list = %s", res.Message)
 	}
-	edited := f.invoke(t, "ember.memory.edit", map[string]string{"id": added[0].ID, "text": "corrected", "kind": "historical"}).JSON.(ember.MemoryEntry)
+	edited := f.invoke(t, "ember.memory.edit", map[string]string{"id": added[0].ID, "text": "corrected", "kind": "historical"}).JSON.(pageapi.EmberMemory)
 	want := added[0]
 	want.Kind, want.Text, want.Project = "historical", "corrected", ""
 	if edited != want {
@@ -97,7 +94,7 @@ func TestEmberMemoryCaller(t *testing.T) {
 				if err != nil && connect.CodeOf(err) != connect.CodeNotFound {
 					t.Fatalf("%s: %v", action.name, err)
 				}
-				if action.name == "ember.memory.add" && res.JSON.(ember.MemoryEntry).Source != tc.source {
+				if action.name == "ember.memory.add" && res.JSON.(pageapi.EmberMemory).Source != tc.source {
 					t.Errorf("unexpected source %+v", res.JSON)
 				}
 			}

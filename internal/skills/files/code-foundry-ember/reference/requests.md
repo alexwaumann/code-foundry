@@ -67,7 +67,7 @@ to restore a fact. Confirm an ambiguous entry or scope before writing.
   with that date at both ends. Dates include both days and refer to the original ask.
   Search also covers decisions, worker names and reports, task ids, branches and outcomes.
   Widen the dates or search `request messages` for a later exchange. Both commands
-  take `--limit 0` for all matches. If several fit, ask which one.
+  take `--limit` up to 200; `more` in `--json` says there are more. If several fit, ask which one.
 - Read `code-foundry ember request show <id> --json` for the original, subsequent user
   choices and all the pieces, including closed work. Recheck live state. Only
   for an explicit continuation of that specific request, use

@@ -4,11 +4,14 @@ import (
 	"cmp"
 	"context"
 	"fmt"
+	"reflect"
 	"slices"
 	"strings"
 	"time"
 
+	"github.com/alexwaumann/code-foundry/internal/publicrecord"
 	"github.com/alexwaumann/code-foundry/internal/store/ember"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 var taskRequestArg = ArgSpec{Name: "request", Type: String, Description: "Group a new task under this exact Ember request id (subtasks inherit it). For an existing task use ember request link first."}
@@ -19,11 +22,11 @@ func registerEmberRequests(r *Registry, d EmberDeps) error {
 		{Name: "query", Type: String, Positional: true, Description: "Text to find, case insensitive"},
 		{Name: "from", Type: String, Description: "Earliest local date (YYYY-MM-DD, inclusive)"},
 		{Name: "to", Type: String, Description: "Latest local date (YYYY-MM-DD, inclusive)"},
-		{Name: "limit", Type: Int, Default: "20", Description: "At most this many matches, 0 for all"},
+		{Name: "limit", Type: Int, Default: "20", Description: "At most this many matches, up to 200"},
 	}
-	read := func(name, title, desc string, args []ArgSpec) Command {
+	read := func(name, title, desc string, out reflect.Type, args []ArgSpec) Command {
 		return Command{
-			Name: "ember.request." + name, Title: "Ember: " + title, Category: emberCategory, Description: desc, Args: args,
+			Name: "ember.request." + name, Title: "Ember: " + title, Category: emberCategory, Description: desc, Args: args, JSON: out,
 			NoPalette: true, NoKeybinding: true, NoIndex: true, ReadOnly: true,
 			Run: func(ctx context.Context, c Context, a Args) (Result, error) {
 				if err := emberRequestAccess(c, d.Ember); err != nil {
@@ -43,9 +46,9 @@ func registerEmberRequests(r *Registry, d EmberDeps) error {
 					if err != nil {
 						return Result{}, emberErr("after", err)
 					}
-					return listRequestMessages(older, filter), nil
+					return withRead[pageapi.EmberMessagePage](ctx, r, c, "ember.request.messages", a, listRequestMessages(older, filter), nil)
 				case "list":
-					return listRequests(h, filter), nil
+					return withRead[pageapi.EmberRequestListResult](ctx, r, c, "ember.request.list", a, listRequests(h, filter), nil)
 				}
 				return showRequest(h, a.String("id"), d.Now())
 			},
@@ -60,15 +63,18 @@ func registerEmberRequests(r *Registry, d EmberDeps) error {
 		if err != nil {
 			return Result{}, emberErr("", err)
 		}
-		return Result{Message: requestLine(req), JSON: req}, nil
+		return Result{Message: requestLine(req), JSON: publicrecord.EmberRequest(req)}, nil
 	}
 	return r.RegisterAll(
-		emberRecall(d.Ember, search),
-		read("messages", "Find User Messages", "Find delivered user messages in the resident chat by text and sent date, newest first. Includes item ids and any existing request.", append(slices.Clone(search), afterArg("the item id of its last message"))),
-		read("list", "Find Requests", "Find requests by original date and text in titles, messages, decisions, tasks, workers, branches or outcomes. Most recently touched first.", search),
-		read("show", "Show Request", "Show the original message, follow-ups, decisions, tasks and subtasks with workers, reports and outcomes.", []ArgSpec{id}),
+		emberRecall(r, d.Ember, search),
+		read("messages", "Find User Messages", "Find delivered user messages in the resident chat by text and sent date, newest first. Includes item ids and any existing request.",
+			reflect.TypeFor[pageapi.EmberMessagePage](), append(slices.Clone(search), afterArg("the item id of its last message"))),
+		read("list", "Find Requests", "Find requests by original date and text in titles, messages, decisions, tasks, workers, branches or outcomes. Most recently touched first.",
+			reflect.TypeFor[pageapi.EmberRequestListResult](), search),
+		read("show", "Show Request", "Show the original message, follow-ups, decisions, tasks and subtasks with workers, reports and outcomes.",
+			reflect.TypeFor[EmberRequestDetail](), []ArgSpec{id}),
 		Command{
-			Name: "ember.request.add", Title: "Ember: Add Request", Category: emberCategory,
+			Name: "ember.request.add", Title: "Ember: Add Request", Category: emberCategory, JSON: reflect.TypeFor[pageapi.EmberRequest](),
 			Description: "Start a private request at one delivered user message. Its item id becomes the request id.",
 			NoPalette:   true, NoKeybinding: true, NoIndex: true,
 			Args: []ArgSpec{
@@ -77,7 +83,7 @@ func registerEmberRequests(r *Registry, d EmberDeps) error {
 			}, Run: write,
 		},
 		Command{
-			Name: "ember.request.link", Title: "Ember: Link to Request", Category: emberCategory,
+			Name: "ember.request.link", Title: "Ember: Link to Request", Category: emberCategory, JSON: reflect.TypeFor[pageapi.EmberRequest](),
 			Description: "Attach an existing task group or a later delivered user message. A task group belongs to one request.",
 			NoPalette:   true, NoKeybinding: true, NoIndex: true,
 			Args: []ArgSpec{id,
@@ -91,6 +97,9 @@ func registerEmberRequests(r *Registry, d EmberDeps) error {
 
 func requestFilter(a Args) (ember.Search, error) {
 	f := ember.Search{Query: strings.TrimSpace(a.String("query")), From: a.String("from"), To: a.String("to"), Limit: a.Int("limit")}
+	if a.Has("limit") && (f.Limit < 1 || f.Limit > 200) {
+		return f, InvalidArg("limit", "limit is 1 to 200, not %d", f.Limit)
+	}
 	if field, err := f.Check(); err != nil {
 		return f, InvalidArg(field, "%v", err)
 	}
@@ -118,7 +127,7 @@ func listRequestMessages(all []ember.RequestMessage, f ember.Search) Result {
 	if more {
 		lines = append(lines, "More matches: narrow the search, or go on with --after "+out[len(out)-1].ItemID)
 	}
-	return Result{Message: cmp.Or(strings.Join(lines, "\n"), "no matching user messages"), JSON: out}
+	return Result{Message: cmp.Or(strings.Join(lines, "\n"), "no matching user messages")}
 }
 
 func requestLine(r ember.Request) string {
@@ -127,44 +136,22 @@ func requestLine(r ember.Request) string {
 }
 
 func listRequests(h ember.RequestHistory, f ember.Search) Result {
-	matched := map[string]bool{}
-	if f.Query != "" {
-		for _, m := range h.Messages {
-			if f.Matches(m.Text, m.ItemID, strings.Join(m.Attachments, " ")) {
-				matched[m.RequestID] = true
-			}
-		}
-		owners := map[string]string{}
-		for _, r := range h.Board.Requests {
-			for _, id := range r.TaskIDs {
-				owners[id] = r.ID
-			}
-		}
-		for _, t := range h.Board.Tasks {
-			if f.Matches(t.ID, t.Title, t.Detail, t.Branch, t.Outcome, t.ThreadID) || t.Thread != nil && f.Matches(t.Thread.Name, t.Thread.Report.Summary) {
-				matched[owners[cmp.Or(t.ParentID, t.ID)]] = true
-			}
-		}
-	}
-	out := []ember.Request{}
+	found, more := f.Requests(h)
 	var lines []string
-	for _, r := range h.Board.Requests {
-		if !f.Includes(r.CreatedAt) || !(matched[r.ID] || f.Matches(r.ID, r.Title)) {
-			continue
-		}
-		out = append(out, r)
+	for _, r := range found {
 		lines = append(lines, requestLine(r))
-		if len(out) == f.Limit {
-			break
-		}
 	}
-	return Result{Message: cmp.Or(strings.Join(lines, "\n"), "no matching requests"), JSON: out}
+	if more {
+		lines = append(lines, "More matches: narrow the search")
+	}
+	return Result{Message: cmp.Or(strings.Join(lines, "\n"), "no matching requests")}
 }
 
+// EmberRequestDetail is ember.request.show's JSON.
 type EmberRequestDetail struct {
-	ember.Request
-	Messages []ember.RequestMessage `json:"messages"`
-	Tasks    []EmberTaskView        `json:"tasks"`
+	Request  pageapi.EmberRequest       `json:"request"`
+	Messages []pageapi.EmberMessage     `json:"messages" doc:"The user's, the oldest first: the one it began with, the later ones and the decisions."`
+	Tasks    []pageapi.EmberTaskSummary `json:"tasks" doc:"Its tasks with their pieces, in the board's order, closed ones too."`
 }
 
 func showRequest(h ember.RequestHistory, id string, now time.Time) (Result, error) {
@@ -172,17 +159,18 @@ func showRequest(h ember.RequestHistory, id string, now time.Time) (Result, erro
 	if i < 0 {
 		return Result{}, emberErr("id", fmt.Errorf("%w: no request %s", ember.ErrNotFound, id))
 	}
-	v := EmberRequestDetail{Request: h.Board.Requests[i], Tasks: []EmberTaskView{}}
-	lines := []string{requestLine(v.Request)}
+	req := h.Board.Requests[i]
+	v := EmberRequestDetail{Request: publicrecord.EmberRequest(req), Messages: []pageapi.EmberMessage{}, Tasks: []pageapi.EmberTaskSummary{}}
+	lines := []string{requestLine(req)}
 	for _, m := range h.Messages {
 		if m.RequestID == id {
-			v.Messages = append(v.Messages, m)
+			v.Messages = append(v.Messages, publicrecord.EmberMessage(m))
 			lines = append(lines, messageLine(m, false))
 		}
 	}
 	for _, t := range h.Board.Tasks {
-		if slices.Contains(v.TaskIDs, cmp.Or(t.ParentID, t.ID)) {
-			v.Tasks = append(v.Tasks, emberTaskView(t, h.Board.Tasks, now))
+		if slices.Contains(req.TaskIDs, cmp.Or(t.ParentID, t.ID)) {
+			v.Tasks = append(v.Tasks, publicrecord.EmberTask(t, h.Board.Tasks))
 			lines = append(lines, formatEmberTask(t, h.Board.Tasks, now))
 		}
 	}

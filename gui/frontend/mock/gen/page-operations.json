@@ -328,7 +328,7 @@
       "result": "ThreadMCPStatus"
     },
     "thread.open": {
-      "result": "NavigationResult"
+      "result": "ThreadOpenResult"
     },
     "thread.pending": {
       "result": "PendingRequests"
@@ -2113,12 +2113,20 @@
     "EmberFollowUpListResult": {
       "fields": [
         {
+          "name": "zone",
+          "type": "string"
+        },
+        {
           "name": "followUps",
           "type": "EmberFollowUp[]"
         },
         {
           "name": "proposals",
           "type": "EmberFollowUpProposal[]"
+        },
+        {
+          "name": "changes",
+          "type": "EmberFollowUpChange[]"
         },
         {
           "name": "error",
@@ -2403,8 +2411,12 @@
     "EmberRequestListResult": {
       "fields": [
         {
-          "name": "requests",
+          "name": "items",
           "type": "EmberRequest[]"
+        },
+        {
+          "name": "more",
+          "type": "boolean"
         }
       ]
     },
@@ -8260,6 +8272,43 @@
         {
           "name": "total",
           "type": "number"
+        }
+      ]
+    },
+    "ThreadOpenResult": {
+      "fields": [
+        {
+          "name": "existing",
+          "type": "boolean"
+        },
+        {
+          "name": "focused",
+          "type": "boolean"
+        },
+        {
+          "name": "revision",
+          "type": "number"
+        },
+        {
+          "name": "changed",
+          "type": "boolean"
+        },
+        {
+          "name": "spaceId",
+          "type": "string"
+        },
+        {
+          "name": "paneId",
+          "type": "string"
+        },
+        {
+          "name": "tabId",
+          "type": "string"
+        },
+        {
+          "name": "collapsed",
+          "type": "boolean",
+          "optional": true
         }
       ]
     },

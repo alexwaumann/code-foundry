@@ -9,6 +9,9 @@ import type { World } from "../../world";
 import { plainResult } from "./rpc";
 import { trimSpace } from "../../goStrings";
 
+/** composerStageMost: how long the text may be, in characters, as the action has it. */
+const STAGE_MOST = 16384;
+
 export function stageCommands(world: World): CommandEntry[] {
   return [
     verb("composer.stage", {
@@ -16,15 +19,19 @@ export function stageCommands(world: World): CommandEntry[] {
         const text = a.text ?? "";
         const id = a.thread ?? "";
         if (!trimSpace(text)) throw new CommandError("invalid", "is empty");
+        // Go counts runes: code points, as Array.from does.
+        const n = Array.from(text).length;
+        if (n > STAGE_MOST) throw new CommandError("invalid", `is ${String(n)} characters, more than ${String(STAGE_MOST)}`);
         if (!id) throw new CommandError("invalid", "needs a thread (--thread, or run it inside a thread)");
         world.thread(id);
-        const out = { windows: world.clients.windows(), receivers: 0, threadId: id, staged: false };
-        if (out.windows > 0 && world.logs.viewed(id)) {
-          out.receivers = world.emit({ intent: { case: "stageComposer", value: { threadId: id, text } } });
-          out.staged = true;
+        const windows = world.clients.windows();
+        let staged = false;
+        if (windows > 0 && world.logs.viewed(id)) {
+          world.emit({ intent: { case: "stageComposer", value: { threadId: id, text } } });
+          staged = true;
         }
-        const message = ctx?.activeView ? "" : out.staged ? `windows=${String(out.windows)} thread=${id}` : `no app window shows thread ${id}: nothing was staged`;
-        return plainResult(message, out);
+        const message = ctx?.activeView ? "" : staged ? `windows=${String(windows)} thread=${id}` : `no app window shows thread ${id}: nothing was staged`;
+        return plainResult(message, { staged, threadId: id });
       },
     }),
   ];

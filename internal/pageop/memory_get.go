@@ -3,6 +3,7 @@ package pageop
 import (
 	"context"
 
+	"github.com/alexwaumann/code-foundry/internal/publicrecord"
 	"github.com/alexwaumann/code-foundry/internal/store/memory"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
@@ -32,10 +33,7 @@ func (p memoryGet) Read(context.Context, pageapi.None) (pageapi.AppMemory, error
 		MaxEntries: memory.MaxEntries, MaxBytes: memory.MaxBytes, MaxEntryChars: memory.MaxEntryChars, Dir: p.Memory.Dir(), Error: snap.Err,
 	}
 	for i, e := range snap.Entries {
-		out.Entries[i] = pageapi.MemoryEntry{
-			ID: e.ID(), Index: e.Index, Text: e.Text, File: e.File, CreatedAt: utc(e.Created), ThreadID: e.ThreadID, ThreadName: e.ThreadName,
-			Injected: e.Injected, LeftOut: closed[pageapi.MemoryLeftOut](e.LeftOut),
-		}
+		out.Entries[i] = publicrecord.MemoryEntry(e)
 	}
 	return out, nil
 }

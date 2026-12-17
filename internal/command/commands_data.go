@@ -60,7 +60,7 @@ func RegisterData(r *Registry, b DataBackend) error {
 	}
 	return r.RegisterAll(
 		Command{
-			Name: "data.list", Title: "List Data", Category: "Data", ReadOnly: true, NoPalette: true, NoKeybinding: true,
+			Name: "data.list", Title: "List Data", Category: "Data", ReadOnly: true, NoPalette: true, NoKeybinding: true, JSON: reflect.TypeFor[[]DataResource](),
 			Description: "List the app's data that data read and data watch give: each resource with its arguments (an optional one in brackets) " +
 				"and whether it can be watched. With a resource's name, say what each argument is; with --paths also the fields that --select can name.",
 			Args: []ArgSpec{
@@ -76,7 +76,7 @@ func RegisterData(r *Registry, b DataBackend) error {
 					}
 					ops = []pageapi.Operation{op}
 				}
-				out := make([]dataResource, len(ops))
+				out := make([]DataResource, len(ops))
 				for i, op := range ops {
 					out[i] = describeResource(op, a.Bool("paths"))
 				}
@@ -84,7 +84,7 @@ func RegisterData(r *Registry, b DataBackend) error {
 			},
 		},
 		Command{
-			Name: "data.read", Title: "Read Data", Category: "Data", ReadOnly: true, NoPalette: true, NoKeybinding: true,
+			Name: "data.read", Title: "Read Data", Category: "Data", ReadOnly: true, NoPalette: true, NoKeybinding: true, JSON: reflect.TypeFor[ResourceValue](),
 			Description: "Read one of the app's resources (code-foundry data list) as JSON: what pages and plugins read, with the same arguments and fields. " +
 				"A failure says its code: invalid, not-found, changed, unavailable, too-large, too-many or failed.",
 			Args: dataArgs(),
@@ -101,11 +101,11 @@ func RegisterData(r *Registry, b DataBackend) error {
 				if err := json.Indent(&text, data, "", "  "); err != nil {
 					return Result{}, fmt.Errorf("%s: %w", a.String("resource"), err)
 				}
-				return Result{Message: text.String(), JSON: data}, nil
+				return Result{Message: text.String(), JSON: ResourceValue(data)}, nil
 			},
 		},
 		Command{
-			Name: "data.watch", Title: "Watch Data", Category: "Data", ReadOnly: true, NoPalette: true, NoKeybinding: true,
+			Name: "data.watch", Title: "Watch Data", Category: "Data", ReadOnly: true, NoPalette: true, NoKeybinding: true, JSON: reflect.TypeFor[DataWatchLine](),
 			Description: "Follow one of the app's resources: print its value as a line of JSON now, and again whenever something in it (or in what --select names) is different, until interrupted. " +
 				"Always the whole value, never a difference. It goes on when the daemon restarts. A failure goes to stderr with its code and the watch goes on; " +
 				`with --json every line is {"data":…} or {"error":…,"code":…}, and the last value is beside the error as data unless it is gone.`,
@@ -118,30 +118,52 @@ func RegisterData(r *Registry, b DataBackend) error {
 	)
 }
 
-// dataResource is one entry of data.list.
-type dataResource struct {
-	Name  string         `json:"name"`
-	Doc   string         `json:"doc"`
-	Watch bool           `json:"watch"`
-	Args  []dataArgument `json:"args"`
-	Paths []string       `json:"paths,omitempty"`
+// ResourceValue is what data.read prints, and a line of data.watch has: the value of the
+// resource that it is given, which is that resource's result as a page reads it (data.list says
+// what each resource is). Which type that is depends on the resource named, so no Go type here
+// can be it.
+type ResourceValue json.RawMessage
+
+// MarshalJSON is the value as it is.
+func (v ResourceValue) MarshalJSON() ([]byte, error) {
+	if len(v) == 0 {
+		return []byte("null"), nil
+	}
+	return v, nil
 }
 
-type dataArgument struct {
+// DataWatchLine is a line that data.watch prints with --json: the value, a failure, or both.
+type DataWatchLine struct {
+	Data  ResourceValue     `json:"data,omitempty" doc:"The resource's value. Beside an error it is the last one, unless it is gone."`
+	Error string            `json:"error,omitempty" doc:"Why the watch cannot read it now. The watch goes on."`
+	Code  pageapi.ErrorCode `json:"code,omitempty"`
+}
+
+// DataResource is one entry of data.list.
+type DataResource struct {
+	Name  string         `json:"name"`
+	Doc   string         `json:"doc"`
+	Watch bool           `json:"watch" doc:"data.watch can follow it. false: only data.read reads it."`
+	Args  []DataArgument `json:"args"`
+	Paths []string       `json:"paths" doc:"With --paths, the fields that --select can name. Empty without it."`
+}
+
+// DataArgument is an argument of a resource in data.list.
+type DataArgument struct {
 	Name     string `json:"name"`
-	Type     string `json:"type"`
+	Type     string `json:"type" doc:"What it is, in words: number, a list of text, one of some values, an object with its members."`
 	Optional bool   `json:"optional,omitempty"`
 	Doc      string `json:"doc,omitempty"`
 }
 
-func describeResource(op pageapi.Operation, paths bool) dataResource {
-	out := dataResource{Name: op.Name, Doc: op.Doc, Watch: op.Watch, Args: []dataArgument{}}
+func describeResource(op pageapi.Operation, paths bool) DataResource {
+	out := DataResource{Name: op.Name, Doc: op.Doc, Watch: op.Watch, Args: []DataArgument{}, Paths: []string{}}
 	for _, f := range op.CallerArgs() {
 		doc := f.Doc
 		if f.Type == reflect.TypeFor[pageapi.Thread]() {
 			doc = "The thread's id. Yours if left out."
 		}
-		out.Args = append(out.Args, dataArgument{Name: f.Name, Type: argWords(f.Type), Optional: f.Optional, Doc: doc})
+		out.Args = append(out.Args, DataArgument{Name: f.Name, Type: argWords(f.Type), Optional: f.Optional, Doc: doc})
 	}
 	if paths {
 		out.Paths = op.Paths()
@@ -178,7 +200,7 @@ func optionalName(name string, optional bool) string {
 	return name
 }
 
-func formatResources(all []dataResource, one bool) string {
+func formatResources(all []DataResource, one bool) string {
 	var sb strings.Builder
 	if one {
 		for _, r := range all {

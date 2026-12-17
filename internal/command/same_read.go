@@ -22,7 +22,8 @@ func (r *Registry) SetData(b DataBackend) {
 
 // sameRead is the read called name with the command's own arguments, those that are not
 // CLIOnly, as R; ok is false without data to read. more are arguments of the read that the
-// command gives in its own way (a CLIOnly flag that stands for some of them).
+// command gives in its own way (a CLIOnly flag that stands for some of them); a nil one is left
+// out, also when the command's flag has it.
 func sameRead[R any](ctx context.Context, r *Registry, uctx Context, name string, a Args, more map[string]any) (R, bool, error) {
 	r.mu.RLock()
 	c := r.cmds[name]
@@ -32,6 +33,10 @@ func sameRead[R any](ctx context.Context, r *Registry, uctx Context, name string
 		args = readArgs(c.Args, a)
 	}
 	for k, v := range more {
+		if v == nil {
+			delete(args, k) // an argument that the read must not be given
+			continue
+		}
 		args[k] = v
 	}
 	return readAs[R](ctx, r, uctx, name, args)
@@ -46,6 +51,10 @@ func readAs[R any](ctx context.Context, r *Registry, uctx Context, name string, 
 	r.mu.RUnlock()
 	if b == nil {
 		return out, false, nil
+	}
+	if args == nil {
+		// A read's arguments are an object, also when none is given.
+		args = map[string]any{}
 	}
 	js, err := json.Marshal(args)
 	if err != nil {

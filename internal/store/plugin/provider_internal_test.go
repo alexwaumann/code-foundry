@@ -6,6 +6,7 @@ import (
 	"math"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -163,7 +164,8 @@ func TestResultsAreTheirJSON(t *testing.T) {
 	}
 }
 
-// A time reads the same in a typed result, in a protobuf message and in an event.
+// A time in UTC reads the same in a typed result, in a protobuf message and in an event. One in
+// another offset keeps it, as the same instant: readers compare instants.
 func TestResultTimes(t *testing.T) {
 	type result struct {
 		At time.Time `json:"at,omitzero"`
@@ -178,8 +180,16 @@ func TestResultTimes(t *testing.T) {
 			}
 			want = `{"at":` + string(raw) + `}`
 		}
-		if got, err := encodeResult[result](pageapi.Operation{Name: "test"})(result{at}); err != nil || string(got) != want {
+		if got, err := encodeResult[result](pageapi.Operation{Name: "test"})(result{at.UTC()}); err != nil || string(got) != want {
 			t.Errorf("got %s %v, want %s", got, err, want)
+		}
+		got, err := encodeResult[result](pageapi.Operation{Name: "test"})(result{at})
+		var back result
+		if err == nil {
+			err = json.Unmarshal(got, &back)
+		}
+		if err != nil || !back.At.Equal(at) || !at.IsZero() && !strings.HasSuffix(string(got), `+01:00"}`) {
+			t.Errorf("got %s %v, want %v in its own offset", got, err, at)
 		}
 	}
 }

@@ -13,6 +13,8 @@ import { daemonCommand, declaredCommand } from "./gen";
 import { checkRequired, confirmDigest, expandPath, fromUser, goQuote, missingContextArg, unnamedConfirm, unnamedQuestion, parseArgs, renderConfirm, resolveIds, shortIdHint, unnamed, type Answer, type CallContext, type IdKind } from "./invoke";
 import { areaCommands } from "./areas";
 import { threadTotal } from "./threadReads";
+// The user's own reads, for the commands that print them.
+import "./pageOwnReads";
 import { asDaemonDeclares, listOrder, verb, type CmdDef, type CommandEntry } from "./command";
 import { ActionIcon, ActionRunMode } from "../src/gen/codefoundry/v1/action_pb";
 import { EventSource, type EventSchema } from "../src/gen/codefoundry/v1/events_pb";
@@ -6419,7 +6421,7 @@ export class World {
       verb("theme.pick", { run: (ctx, args) => this.emitTo({ intent: { case: "showView", value: { name: args.slot ? `themes.${args.slot}` : "themes" } } }).cliResult(ctx) }),
       ...this.update.commands(this),
       ...this.dictation.commands(this),
-      ...this.searches.commands(),
+      ...this.searches.commands(this),
     ];
   }
 

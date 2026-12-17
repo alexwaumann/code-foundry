@@ -15,6 +15,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
 	core "github.com/alexwaumann/code-foundry/internal/layout"
 	"github.com/alexwaumann/code-foundry/internal/termlabel"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // Rules from the review of the shell (docs/notes/shell-review-fixes-daemon.md).
@@ -29,7 +30,7 @@ func TestThreadOpenArchivedOpensInTheCurrentSpace(t *testing.T) {
 		{Id: "s-live00000002"},
 	}
 	f.must(t, fromApp, "space.switch", map[string]string{"space": "Two"})
-	res := f.must(t, fromApp, "thread.open", map[string]string{"id": "s-arch00000001"}).JSON.(command.LayoutResult)
+	res := f.must(t, fromApp, "thread.open", map[string]string{"id": "s-arch00000001"}).JSON.(pageapi.ThreadOpenResult)
 	if st := f.state(); res.SpaceID != "sp-two" || st.CurrentSpace != "sp-two" || st.SpaceOf("s-arch00000001") != "sp-two" {
 		t.Fatalf("archived thread opened in %s, current %s, lives in %s; want all sp-two", res.SpaceID, st.CurrentSpace, st.SpaceOf("s-arch00000001"))
 	}
@@ -91,7 +92,7 @@ func TestThreadOpenAtADropPlace(t *testing.T) {
 			if got := f.store.Snapshot().Rev; got != rev+1 {
 				t.Errorf("%d commits; want one", got-rev)
 			}
-			tab := res.JSON.(command.LayoutResult).TabID
+			tab := res.JSON.(pageapi.ThreadOpenResult).TabID
 			if f.focus() != "sp-main/"+paneOfTab(f.state(), tab)+"/"+tab {
 				t.Errorf("focus %s; want the new tab %s", f.focus(), tab)
 			}

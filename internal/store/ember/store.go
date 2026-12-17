@@ -330,6 +330,9 @@ func (s *Store) ConfigChanged() {
 // Dir is Ember's home.
 func (s *Store) Dir() string { return s.opts.Dir }
 
+// Now is the store's clock, in the user's zone: what a follow-up's day is counted from.
+func (s *Store) Now() time.Time { return s.opts.Now().In(s.opts.Location) }
+
 // MemoryPath is the file that MemoryEntries reads. It need not be there.
 func (s *Store) MemoryPath() string { return filepath.Join(s.opts.Dir, memoryFile) }
 

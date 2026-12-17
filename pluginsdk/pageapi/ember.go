@@ -18,11 +18,11 @@ var (
 	// EmberTask is ember.task.
 	EmberTask = watch[EmberTaskArgs, EmberTaskSummary]("ember.task", AnyPage, "One of Ember's tasks, as ember.board has it.")
 	// EmberRequestList is ember.request.list.
-	EmberRequestList = watch[None, EmberRequestListResult]("ember.request.list", AnyPage, "What the user asked Ember for, with the tasks and the messages that belong to each request, the most recently touched first.")
+	EmberRequestList = watch[EmberRequestListArgs, EmberRequestListResult]("ember.request.list", AnyPage, "What the user asked Ember for, with the tasks and the messages that belong to each request, the most recently touched first.")
 	// EmberRequestMessages is ember.request.messages.
 	EmberRequestMessages = watch[EmberSearchArgs, EmberMessagePage]("ember.request.messages", AnyPage, "The messages that the user sent to Ember, newest first, each with the request it belongs to.")
 	// EmberFollowUpList is ember.followup.list.
-	EmberFollowUpList = watch[None, EmberFollowUpListResult]("ember.followup.list", AnyPage, "What Ember is to come back to at a certain time, and the changes to that which wait for the user's yes.")
+	EmberFollowUpList = watch[EmberFollowUpListArgs, EmberFollowUpListResult]("ember.followup.list", AnyPage, "What Ember is to come back to at a certain time, the soonest first, and the changes to that which wait for the user's yes. Its times are in zone.")
 	// EmberRecall is ember.recall.
 	EmberRecall = read[EmberRecallArgs, EmberRecallResult]("ember.recall", AnyPage, "A search of everything on record with Ember, newest first: what the user said, what Ember replied, tasks, reports and saved results, also from before its session was renewed.")
 	// EmberMemoryList is ember.memory.list.
@@ -188,9 +188,18 @@ type EmberTimer struct {
 	CreatedAt time.Time `json:"createdAt,omitzero"`
 }
 
+// EmberRequestListArgs are ember.request.list's.
+type EmberRequestListArgs struct {
+	Query string `json:"query,omitempty" doc:"Only those with this text, in any case: in the title or the id, in a message of it, or in a task of it (its id, title, detail, branch or outcome, or its thread's id, name or report)."`
+	From  string `json:"from,omitempty" doc:"Only those asked for on this day or later, as YYYY-MM-DD in the user's time zone."`
+	To    string `json:"to,omitempty" doc:"Only those asked for on this day or earlier, in the same way."`
+	Limit int    `json:"limit,omitempty" min:"1" doc:"At most this many, up to 200. 20 if left out."`
+}
+
 // EmberRequestListResult is ember.request.list's result.
 type EmberRequestListResult struct {
-	Requests []EmberRequest `json:"requests"`
+	Items []EmberRequest `json:"items"`
+	More  bool           `json:"more" doc:"More match than limit let in: narrow the search."`
 }
 
 // EmberRequest is one thing the user asked for.
@@ -237,10 +246,28 @@ type EmberMessage struct {
 	Kind        EmberMessageKind `json:"kind,omitempty" doc:"origin: the request began with it. Left out for a message of no request."`
 }
 
+// EmberFollowUpListArgs are ember.followup.list's. Each one leaves follow-ups out; the proposals
+// are always there whole.
+type EmberFollowUpListArgs struct {
+	ID      string             `json:"id,omitempty" doc:"Only the follow-up with this id."`
+	Request string             `json:"request,omitempty" doc:"Only those of the request with this id."`
+	State   EmberFollowUpState `json:"state,omitempty" doc:"Only those in this state."`
+	Project string             `json:"project,omitempty" doc:"Only those of the project with this display name, in any case."`
+	Title   string             `json:"title,omitempty" doc:"Only those whose title has this text, in any case."`
+	Exclude []string           `json:"exclude,omitempty" doc:"Not those whose title has one of these texts, in any case."`
+	Zone    string             `json:"zone,omitempty" doc:"An IANA time zone, such as America/Chicago: the one that day, from and to are in, and that the times are written in. The user's if left out."`
+	Day     string             `json:"day,omitempty" doc:"Only those due on this day: YYYY-MM-DD, today or tomorrow."`
+	From    string             `json:"from,omitempty" doc:"Only those due at this time of day or later, as HH:MM."`
+	To      string             `json:"to,omitempty" doc:"Only those due before this time of day, as HH:MM."`
+	MoveTo  string             `json:"moveTo,omitempty" doc:"A day, as YYYY-MM-DD: changes then moves each follow-up that matches to that day, at the time of day it has. Only scheduled ones match. Give the changes to ember.followup.propose."`
+}
+
 // EmberFollowUpListResult is ember.followup.list's result.
 type EmberFollowUpListResult struct {
+	Zone      string                  `json:"zone" doc:"The time zone that the times are in, and that today and tomorrow are counted in."`
 	FollowUps []EmberFollowUp         `json:"followUps"`
 	Proposals []EmberFollowUpProposal `json:"proposals" doc:"Changes that Ember has put to the user. They take effect when the user agrees."`
+	Changes   []EmberFollowUpChange   `json:"changes" doc:"With moveTo: a move of each of followUps. Empty without it."`
 	Error     string                  `json:"error,omitempty" doc:"Why the follow-ups cannot be read or written now."`
 }
 

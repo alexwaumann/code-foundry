@@ -3,12 +3,15 @@ package command
 import (
 	"context"
 	"fmt"
+	"reflect"
 	"strconv"
 	"strings"
 	"text/tabwriter"
 	"time"
 
+	"github.com/alexwaumann/code-foundry/internal/publicrecord"
 	"github.com/alexwaumann/code-foundry/internal/store/ember"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // ember.task.*: Ember's task board. A task is a unit of work, optionally owned by a
@@ -29,7 +32,7 @@ func registerEmberTasks(r *Registry, d EmberDeps) error {
 			msg += "\nevery piece of " + p.ID + " " + strconv.Quote(p.Title) + " is closed now: check them together, then close it " +
 				"(code-foundry ember task done " + p.ID + " \"<outcome>\")"
 		}
-		return Result{Message: msg, JSON: emberTaskView(t, snap.Tasks, d.Now())}
+		return Result{Message: msg, JSON: publicrecord.EmberTask(t, snap.Tasks)}
 	}
 	update := func(ctx context.Context, id, verb string, u ember.TaskUpdate) (Result, error) {
 		t, err := d.Ember.UpdateTask(ctx, id, u)
@@ -48,6 +51,7 @@ func registerEmberTasks(r *Registry, d EmberDeps) error {
 	return r.RegisterAll(
 		Command{
 			Name:      "ember.task.add",
+			JSON:      emberTaskJSON,
 			NoPalette: true,
 			Title:     "Ember: Add Task",
 			Description: "Add a task to Ember's board, at the end (state todo unless given). A subtask names its parent " +
@@ -83,6 +87,7 @@ func registerEmberTasks(r *Registry, d EmberDeps) error {
 		},
 		Command{
 			Name:      "ember.task.update",
+			JSON:      emberTaskJSON,
 			NoPalette: true,
 			Title:     "Ember: Update Task",
 			Description: "Change a task: its title, detail, state, worker thread or outcome. Done stamps its done time; " +
@@ -113,6 +118,7 @@ func registerEmberTasks(r *Registry, d EmberDeps) error {
 		},
 		Command{
 			Name:      "ember.task.done",
+			JSON:      emberTaskJSON,
 			NoPalette: true,
 			Title:     "Ember: Task Done",
 			Description: "Save a review version and mark the task done with its outcome. Each completion saves another version. With branch, " +
@@ -135,7 +141,7 @@ func registerEmberTasks(r *Registry, d EmberDeps) error {
 			},
 		},
 		Command{
-			Name: "ember.task.versions", Title: "Ember: List Task Versions", Category: emberCategory,
+			Name: "ember.task.versions", Title: "Ember: List Task Versions", Category: emberCategory, JSON: reflect.TypeFor[pageapi.EmberVersionListResult](),
 			Description: "List saved results and review receipts for a task, newest first.",
 			NoPalette:   true, NoIndex: true, NoKeybinding: true, ReadOnly: true,
 			Args: []ArgSpec{idArg},
@@ -160,11 +166,11 @@ func registerEmberTasks(r *Registry, d EmberDeps) error {
 				if len(lines) == 0 {
 					lines = append(lines, "No saved versions.")
 				}
-				return Result{Message: strings.Join(lines, "\n"), JSON: versions}, nil
+				return withRead[pageapi.EmberVersionListResult](ctx, r, c, "ember.task.versions", a, Result{Message: strings.Join(lines, "\n")}, nil)
 			},
 		},
 		Command{
-			Name: "ember.task.revise", Title: "Ember: Reopen Reviewed Task", Category: emberCategory,
+			Name: "ember.task.revise", Title: "Ember: Reopen Reviewed Task", Category: emberCategory, JSON: emberTaskJSON,
 			Description: "Reopen the current done result with its worker, clearing the outcome. Refuses an outdated receipt. Send the worker the requested changes, then use ember task done again.",
 			NoPalette:   true, NoIndex: true, NoKeybinding: true,
 			Args: []ArgSpec{{Name: "receipt", Type: String, Required: true, Positional: true, Description: "Exact taskId@updatedAtMs from the review"}},
@@ -184,6 +190,7 @@ func registerEmberTasks(r *Registry, d EmberDeps) error {
 		emberTaskStart(r, d),
 		Command{
 			Name:         "ember.task.cancel",
+			JSON:         emberTaskJSON,
 			NoPalette:    true,
 			Title:        "Ember: Cancel Task",
 			Description:  "Cancel a task, saying why. Its worker thread, if any, is left as it is.",
@@ -197,6 +204,7 @@ func registerEmberTasks(r *Registry, d EmberDeps) error {
 		},
 		Command{
 			Name:         "ember.task.list",
+			JSON:         reflect.TypeFor[EmberTaskList](),
 			NoPalette:    true,
 			ReadOnly:     true,
 			Title:        "Ember: List Tasks",
@@ -216,14 +224,19 @@ func registerEmberTasks(r *Registry, d EmberDeps) error {
 					if a.Bool("all") {
 						msg = "no tasks"
 					}
-					return Result{Message: msg, JSON: []EmberTaskView{}}, nil
+					return Result{Message: msg, JSON: EmberTaskList{Tasks: []pageapi.EmberTaskSummary{}}}, nil
 				}
 				all := d.Ember.Snapshot().Tasks
-				return Result{Message: formatEmberTasks(list, all, d.Now()), JSON: emberTaskViews(list, all, d.Now())}, nil
+				out := EmberTaskList{Tasks: make([]pageapi.EmberTaskSummary, len(list))}
+				for i, t := range list {
+					out.Tasks[i] = publicrecord.EmberTask(t, all)
+				}
+				return Result{Message: formatEmberTasks(list, all, d.Now()), JSON: out}, nil
 			},
 		},
 		Command{
 			Name:         "ember.task.show",
+			JSON:         emberTaskJSON,
 			NoPalette:    true,
 			ReadOnly:     true,
 			Title:        "Ember: Show Task",
@@ -237,78 +250,18 @@ func registerEmberTasks(r *Registry, d EmberDeps) error {
 				if !ok {
 					return Result{}, emberErr("id", fmt.Errorf("%w: no task %s", ember.ErrNotFound, a.String("id")))
 				}
-				return Result{Message: formatEmberTask(t, snap.Tasks, d.Now()), JSON: emberTaskView(t, snap.Tasks, d.Now())}, nil
+				return Result{Message: formatEmberTask(t, snap.Tasks, d.Now()), JSON: publicrecord.EmberTask(t, snap.Tasks)}, nil
 			},
 		},
 	)
 }
 
-// EmberTaskView is a task in the ember.task.* commands' JSON.
-type EmberTaskView struct {
-	ID        string     `json:"id"`
-	Title     string     `json:"title"`
-	Detail    string     `json:"detail,omitempty"`
-	State     string     `json:"state"`
-	ParentID  string     `json:"parentId,omitempty"`
-	ThreadID  string     `json:"threadId,omitempty"`
-	Outcome   string     `json:"outcome,omitempty"`
-	Branch    string     `json:"branch,omitempty"`
-	Position  int        `json:"position"`
-	CreatedAt time.Time  `json:"createdAt"`
-	UpdatedAt time.Time  `json:"updatedAt"`
-	DoneAt    *time.Time `json:"doneAt,omitempty"`
-	// Unclosed says why the task waits on Ember alone (ember.UnclosedWords): its worker
-	// reported and is idle, or every piece of it is closed; "" when it does not.
-	Unclosed string `json:"unclosed,omitempty"`
-	// Thread is the worker's progress, derived now.
-	Thread *EmberTaskThreadView `json:"thread,omitempty"`
-}
+// emberTaskJSON is the JSON of a command that prints one task: the task as ember.task gives it.
+var emberTaskJSON = reflect.TypeFor[pageapi.EmberTaskSummary]()
 
-// EmberTaskThreadView is a task's worker thread in the JSON.
-type EmberTaskThreadView struct {
-	ID            string     `json:"id"`
-	Name          string     `json:"name,omitempty"`
-	State         string     `json:"state"`
-	ReportStatus  string     `json:"reportStatus,omitempty"`
-	ReportSummary string     `json:"reportSummary,omitempty"`
-	ReportAt      *time.Time `json:"reportAt,omitempty"`
-	AgeSeconds    int64      `json:"ageSeconds"`
-	Archived      bool       `json:"archived,omitempty"`
-	Removed       bool       `json:"removed,omitempty"`
-}
-
-// emberTaskViews are ts in the JSON; all is the whole board (a parent's pieces).
-func emberTaskViews(ts, all []ember.Task, now time.Time) []EmberTaskView {
-	out := make([]EmberTaskView, len(ts))
-	for i, t := range ts {
-		out[i] = emberTaskView(t, all, now)
-	}
-	return out
-}
-
-// emberTaskView is t in the JSON; all is the whole board (a parent's pieces).
-func emberTaskView(t ember.Task, all []ember.Task, now time.Time) EmberTaskView {
-	v := EmberTaskView{
-		ID: t.ID, Title: t.Title, Detail: t.Detail, State: t.State.String(), ParentID: t.ParentID, ThreadID: t.ThreadID,
-		Outcome: t.Outcome, Branch: t.Branch, Position: t.Position, CreatedAt: t.CreatedAt, UpdatedAt: t.UpdatedAt,
-		Unclosed: ember.UnclosedWords(t, all),
-	}
-	if !t.DoneAt.IsZero() {
-		at := t.DoneAt
-		v.DoneAt = &at
-	}
-	if w := t.Thread; w != nil {
-		tv := &EmberTaskThreadView{ID: w.ID, Name: w.Name, State: ember.ThreadState(w), Archived: w.Archived, Removed: w.Removed}
-		if w.Report.Status.String() != "none" {
-			at := w.Report.At
-			tv.ReportStatus, tv.ReportSummary, tv.ReportAt = w.Report.Status.String(), w.Report.Summary, &at
-		}
-		if !w.LastActivityAt.IsZero() {
-			tv.AgeSeconds = int64(now.Sub(w.LastActivityAt) / time.Second)
-		}
-		v.Thread = tv
-	}
-	return v
+// EmberTaskList is ember.task.list's JSON.
+type EmberTaskList struct {
+	Tasks []pageapi.EmberTaskSummary `json:"tasks" doc:"In the board's order."`
 }
 
 // emberTaskLine is one task in a sentence: "t-… [doing] Title · unclosed: … · worker … ·
