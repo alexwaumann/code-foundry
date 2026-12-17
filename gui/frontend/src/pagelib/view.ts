@@ -268,7 +268,7 @@ export interface ViewClient {
    * Text up to 8 MiB. This Mac's own services are refused: use fetch for localhost.
    */
   fetch(url: string | URL, init?: PageFetchInit): Promise<PageResult<PageFetchResponse>>;
-  /** UI 2 plugin pages and verified artifacts. The SDK never returns a stored credential. */
+  /** Plugin pages and verified artifacts. The SDK never returns a stored credential. */
   readonly credentials?: {
     /** Checks for a saved entry without reading the secret. */
     status(key: string, signal?: AbortSignal): Promise<PageResult<{ saved: boolean; origin?: string }>>;
@@ -284,12 +284,12 @@ export interface ViewClient {
    * limit of such tabs.
    */
   workInBackground?(): void;
-  /** Send an object to a request declared by this revision of the page's own backend. */
+  /** Send an object to a request declared by this version of the page's own backend. */
   request<T = unknown>(name: string, input: object, signal?: AbortSignal): Promise<PageResult<T>>;
   /**
    * Calls back with the current value and again when it changes. Returns what stops it. Behind
    * another tab it stops after some seconds, and gives its value again once the tab is back, also
-   * one that has the same `revision` as before. With `select` the value has only those fields, and
+   * one that has not changed meanwhile. With `select` the value has only those fields, and
    * it is called only when one of them changed. Every listener of the same resource, arguments and
    * fields gets the same object, so never change it in place.
    */

@@ -40,7 +40,7 @@ func Write(w io.Writer, cmds []*v1.Command, self string) {
 	}
 	p("  It is the default for `--id` (\"the thread\" of thread commands), for `--context-thread`, and for")
 	p("  `thread new --created-by` (pass `--created-by=` to opt out).")
-	p("- Daemon commands take `--json`: protobuf JSON (camelCase) or, for some, snake_case: check the keys.")
+	p("- Daemon commands take `--json`: camelCase keys, short values (`idle`), what is not set left out.")
 	p("- Ids (threads `s-...`, action runs `r-...`, subscriptions `sub-...`, terminals `t-...`) may be given as a unique")
 	p("  suffix of at least 4 characters: `code-foundry thread get 8f3a`.")
 	p("- Exit status: 0 done; 1 failed, timed out, not found or refused (the message says why); 2 bad usage.")

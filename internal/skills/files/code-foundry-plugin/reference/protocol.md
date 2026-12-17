@@ -106,6 +106,7 @@ first. An error from the factory or from `Act` is shown to the user
 | `log` | notification | `{level: debug\|info\|warn\|error, msg, attrs}` | `h.Log()` (slog) |
 | `host/invoke` | request | `{command, args, context, confirm: never\|ask\|yes}` → `CommandResult` | `Invoke`, `InvokeAsk`, `InvokeYes` |
 | `secret/get` / `set` / `delete` / `list` | request | `{key}` → `{value, found}`; `{key, value}`; `{key}`; → `{secrets: [{key, updatedAt}]}` | `h.Secrets()` |
+| `secret/requestAccess` / `getShared` / `replaceShared` | request | `{owner, key, access}` → `{decision}`; `{owner, key}` → `{value, found}`; `{owner, key, value}` (another plugin's secret, `host-api.md`) | `RequestAccess`, `GetShared`, `ReplaceShared` of `h.Secrets()` |
 | `surface/companion` | request | `{instance, op, task}` → `{state, retained}` | `h.Companion(ctx, instance, op, task)` |
 | `view/update` | request (or notification) | `{instance, view: Page}` → `{version}` | `UpdatePage` |
 | `view/toast` | notification | `{instance?, level: success\|info\|attention\|error, text, description?}`: text is the title | `Toast`, `ToastIn`, `ToastWith` |

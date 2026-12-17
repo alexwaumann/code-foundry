@@ -23,7 +23,7 @@ const (
 	CodeInvalidParams  = -32602
 	CodeInternal       = -32603
 	// CodePermissionDenied: not the plugin's to do (another plugin's secret, a plugin
-	// management command), or an older host's refusal of an undeclared permission.
+	// management command).
 	CodePermissionDenied = -32001
 	// CodeUnavailable: the command is not available in that context (its message says why).
 	CodeUnavailable = -32002

@@ -76,8 +76,9 @@ var rules = []rule{
 	{note: "bridge-fix-c-daemon", file: entryFile, says: []string{"thread subscribe", "checks-passed", "--every", `never .{0,40}cron`, "--watch"}},
 	{note: "bridge-fix-c-daemon", file: entryFile, description: true, says: []string{"reminder"}},
 	{note: "bridge-fix-c-daemon", file: pagesFile, says: []string{"thread subscribe", "checks-passed", "--every", `never .{0,40}cron`, "--watch",
-		// A verb's result and a resource's, read with each other's names; the gesture window; duplicate cards.
-		"thread_status_idle", `data list <resource> --paths`, "5 seconds", "once per file"}},
+		// A verb's result and a resource's, read with different names (now one JSON); the gesture
+		// window; duplicate cards.
+		"same JSON", `data list <resource> --paths`, "5 seconds", "once per file"}},
 	// Pages of `--yes` lines to copy, and an API key left in localStorage (the note's page
 	// tasks): the page's own thread, its confirmations, its bulk actions, a password field.
 	{note: "bridge-3-skill", file: pagesFile, says: []string{`promise\.all`, "on change, not input", "never pass force", `\{yes: true\}`, `id: cf\.thread\?\.id`, `"created-by": ""`, "password field"}},

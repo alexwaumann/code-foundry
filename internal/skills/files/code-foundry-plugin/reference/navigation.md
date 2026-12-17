@@ -64,15 +64,15 @@ Use `cfView.invoke("pr.show", pr)` for a row in a host dashboard to respect
 the user's detail preference. In a standalone tab, use the first call
 above to open your own detail.
 
-Use "pr.read" to copy or open a GitHub PR link. The host
-constructs the link. These window operations return null data on success.
+"pr.link.copy" and "pr.github.open" copy or open a pull request's link on GitHub. The host
+constructs the link. Both return null data on success.
 
 ```js
 copy.onclick = () => cfView.invoke("pr.link.copy", pr)
 github.onclick = () => cfView.invoke("pr.github.open", pr)
 ```
 
-For a capped project list, "pr.read" includes "pr.search.open". Call
+For a capped project list, "pr.search.open" opens the whole search on GitHub. Call
 `cfView.invoke("pr.search.open", { kind: "open" })` for projectOpen or
 use `"merged"` for projectMerged. The host opens the current project
 search in the browser. The page only chooses the list. Filtered counts
@@ -141,7 +141,7 @@ quote.onclick = async () => {
 - `text` is plain text of up to 16,384 characters, not blank.
 - Without `thread` it is the thread of the page's tab. A page in a tab without one, and a
   trusted HTML file, name it: `{ text, thread: id }`. Any thread will do.
-- `result.data` is `{ staged, thread }`. Only a thread that is on screen takes text, in any
+- `result.data` is `{ staged, threadId }`. Only a thread that is on screen takes text, in any
   pane and any window, also an archived one. For another, `staged` is false and nothing has
   changed. Offer the click again then. A thread that is gone is an error.
 
@@ -192,8 +192,8 @@ the current PR, open the original link in the browser.
 renderer to enable sanitized GitHub HTML and handle HTTPS image sources. Use `resolveLink`
 and `resolveImage` for [relative links and images in a file](files.md).
 
-Use the one-shot `view.read("pr.image", { repo, number, url }, signal)` under
-"pr.read" for an exact GitHub-hosted image in the PR description, comment,
+Use the one-shot `view.read("pr.image", { repo, number, url }, { signal })` for an exact
+GitHub-hosted image in the PR description, comment,
 review thread or reviewer avatar. The host checks redirects and sends no
 GitHub credentials. The result contains `mime` and base64 `contents` for
 PNG, JPEG, GIF or WebP up to 1,571,840 bytes. Load on visibility, bound
@@ -203,7 +203,7 @@ which fails for a private repository.
 ### Pull request threads
 
 Offer these actions on any page with a PR target, including a standalone
-view. Request "pr.tasks". A click opens a Code Foundry dialog.
+view. A click opens a Code Foundry dialog.
 
 ```js
 ask.onclick = () => cfView.invoke("pr.thread.ask", pr)
@@ -259,7 +259,6 @@ app's dialog says what is about to happen. Pass a signal too as `{ yes: true, si
 - The click is needed all the same. Yes is no way to act in the background.
 - The other questions stay: which thread gets the work (`pr.thread.*`), a link that
   leads off GitHub, and a second question about uncommitted work.
-- An app older than this option fails the call. Set `minHostVersion` (`manifest.md`).
 
 ## Reusing a terminal for a task
 
@@ -280,7 +279,7 @@ button.onclick = async () => {
 }
 ```
 
-The `terminals.open` group covers these operations. All take the same task argument.
+All of them take the same task argument.
 
 | Operation | Call | Effect |
 | --- | --- | --- |

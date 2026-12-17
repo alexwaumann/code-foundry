@@ -15,7 +15,7 @@ with its meaning: `code-foundry data list <read> --paths`. What threads used and
 | `theme.list`, `theme.get` | `{}`, `{ id }` | The color themes with their colors. `selected`: the user's choice for its scheme. |
 | `theme.check` | `{ id }` | Which colors of one of the user's themes are hard to read. |
 | `plugin.list`, `plugin.get` | `{}`, `{ name }` | The installed plugins: version, state, commands, surfaces, wakes. |
-| `plugin.logs` | `{ name, limit?, before? }` | The end of a plugin's log. |
+| `plugin.logs` | `{ name, limit?, before?, after? }` | The end of a plugin's log. |
 | `plugin.environment` | `{ name? }` | What plugins add to new threads. |
 | `plugin.installs` | `{}` | How far each install and update of a plugin is. |
 | `plugin.browse` | `{}` | What the registries offer. |
@@ -41,9 +41,9 @@ function PluginRow({ name }) {
 - **No read gives a secret.** A setting that holds one has `hidden` and `set` and no value.
   `plugin.environment` has the names of variables. What plugins keep in the Keychain is nowhere.
   A log is what the plugin wrote, so never log a token.
-- **A log** has its newest `limit` lines, oldest first. For older ones pass the `seq` of your first
-  line as `before`, while `earlier` is true. A watch gives the newest again at most ten times a
-  second. `seq` starts at 1 again with the daemon.
+- **A log** has its newest `limit` lines as `items`, oldest first. `before` is there while there
+  are older ones: pass it back as `before` for those, and `after` likewise for newer ones. A watch
+  gives the newest again at most ten times a second. `seq` starts at 1 again with the daemon.
 - **What moves often:** `plugin.installs` and `update.get` during a download, at most ten times a
   second.
 - `skill.search` gives what the app read last, which it does about once an hour. `plugin.browse`

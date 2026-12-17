@@ -463,8 +463,8 @@ type ThreadCreateParams struct {
 	Effort string `json:"effort,omitempty"`
 	// PermissionMode is PermissionModeSupervised (asks before edits and commands;
 	// read-only ones run unasked), PermissionModeAcceptEdits (file edits allowed) or
-	// PermissionModeAuto (Claude's auto mode): thread.new's --permission values. Default: Claude's own default, which asks
-	// like supervised (no setting picks another). Full access is not offered.
+	// PermissionModeAuto (Claude's auto mode): thread.new's --permission values. Empty is
+	// auto. Full access is not offered.
 	PermissionMode string `json:"permissionMode,omitempty"`
 	// Prompt, when set, is the thread's first message.
 	Prompt string `json:"prompt,omitempty"`

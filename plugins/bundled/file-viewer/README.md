@@ -1,6 +1,6 @@
 # File Viewer
 
-This is a standalone UI 2 plugin that shows what a File tab shows. It uses only the public
+This is a standalone page plugin that shows what a File tab shows. It uses only the public
 page SDK, as any plugin can. The app supplies the files, the theme, React, icons, Markdown
 and the code view. You can run the packaged UI without a build step.
 

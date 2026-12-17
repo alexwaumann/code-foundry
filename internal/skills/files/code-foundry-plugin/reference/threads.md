@@ -13,7 +13,7 @@ what `select` and a failure's `code` are. All fields, with what each means, are 
 | "thread.pending" | `{ id? }` | What threads wait for the user to answer. |
 | "thread.transcript" | `{ id, limit?, before?, after?, agent?, kinds? }` | The conversation, a page at a time. |
 | "thread.item" | `{ id, item }` | One item of it, with nothing cut. Not to watch. |
-| "thread.attachment" | `{ path, offset? }` | An image or a PDF of a message, in parts of 1 MiB: `{ size, next?, mime, contents }`; read on from `next`. Not to watch. |
+| "thread.attachment" | `{ path, offset? }` | An image or a PDF of a message, in parts of 1 MiB: `size`, `next`, and the part as `mime` with `contents` (or `text`); read on from `next`. Not to watch. |
 | "thread.agents" | `{ id }` | The subagents and what they do. |
 | "thread.usage" | `{ id?, agent?, since? }` | Tokens and cost by model and day, without `id` of all threads there ever were. |
 | "thread.subscriptions" | `{ id? }` | What wakes threads: other threads, pull requests, timers and so on. |

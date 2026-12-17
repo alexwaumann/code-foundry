@@ -30,7 +30,7 @@ async function readAll(path, signal) {
   const parts = []
   let offset = 0, etag
   do {
-    const part = await cfView.read("file.read", { path, offset, ...(etag && { etag }) }, signal)
+    const part = await cfView.read("file.read", { path, offset, ...(etag && { etag }) }, { signal })
     if (!part.ok) throw part
     parts.push(bytes(part.data))
     offset = part.data.next

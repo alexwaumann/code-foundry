@@ -42,14 +42,16 @@ var notFlags = []string{
 // notFlagPrefixes are CSS custom properties.
 var notFlagPrefixes = []string{"cf-", "color-"}
 
-// pluginExamples are the made-up plugins the plugin skill calls (`plugin <name> <command>`);
-// their commands exist only once a plugin is installed.
-var pluginExamples = []string{"ci", "gh-actions", "notes"}
+// pluginExamples are the plugins the skills and the examples' READMEs call (`plugin <name>
+// <command>`), made up or in plugins/examples; their commands exist only once one is installed.
+var pluginExamples = []string{"ci", "gh-actions", "notes", "minimal", "changes", "checklist", "pulse", "reader"}
 
 // notVerbs are dotted names in spans that are neither a verb nor in a live list below.
 var notVerbs = []string{
 	// Fields of an answer's data (reference/host-api.md, navigation.md, protocol.md).
 	"data.args", "data.existing", "data.focused", "data.message", "data.retained", "data.state",
+	// A member of the page SDK's view (plugins/bundled/README.md, plugins/examples/pulse).
+	"view.dialogs",
 }
 
 // otherTools are registry domains that are also real programs: a span starting with one
@@ -379,6 +381,22 @@ func TestSkillFilesResolve(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// The plugins' READMEs are what an author reads first.
+	readmes, err := pluginReadmes()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range readmes {
+		b, err := os.ReadFile(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		problems, n := s.checkFile(p, string(b))
+		calls += n
+		for _, pr := range problems {
+			t.Errorf("%s: %s", p, pr)
+		}
+	}
 	t.Logf("read %d calls", calls)
 	// Far fewer than the files hold means the patterns stopped matching.
 	if calls < 150 {
@@ -394,6 +412,12 @@ func TestSkillFilesResolve(t *testing.T) {
 	for _, pr := range problems {
 		t.Errorf("the guide: %s", pr)
 	}
+}
+
+// pluginReadmes are the READMEs of the bundled and example plugins.
+func pluginReadmes() ([]string, error) {
+	nested, err := filepath.Glob("../../plugins/*/*/README.md")
+	return append(nested, "../../plugins/bundled/README.md"), err
 }
 
 // What the test reads and what it must leave alone. The bad rows are the planted mistakes:

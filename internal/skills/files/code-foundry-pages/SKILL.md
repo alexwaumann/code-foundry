@@ -29,9 +29,9 @@ code-foundry-plugin skill). One answer: a reply.
 1. Find the actions and verbs (`reference/verbs.md`, `daemon.capabilities --group commands`)
    and their args (`code-foundry help <verb>`); a setting's range: the code-foundry-help skill's
    `reference/settings.md` (never try values on the user's real settings).
-2. Names: `cf.run`'s `data` is the verb's `--json` (run it in Bash: THREAD_STATUS_IDLE, zero
-   fields left out). Reads and `cf.invoke` give `idle` and zeros under the names of
-   `code-foundry data list <resource> --paths`. Never read one with the other's names.
+2. Names: `cf.run`'s `data` is the verb's `--json` (run it in Bash), and a verb and an operation
+   of one name give the same JSON: short words (`idle`), what is not set left out. A read's fields:
+   `code-foundry data list <resource> --paths`.
 3. One file, no build step: React (below, not a CDN), or plain DOM if tiny (`reference/examples.md`).
 4. Paint only with `@cf/ui`, `/cf/ui.css`'s classes or `/cf/theme.css`'s `--cf-<name>` variables:
    `canvas`, `surface`, `surface-raised`, `text`, `text-muted`, `accent`, `border`, and `success`,
@@ -95,8 +95,8 @@ A **mockup of another product** ("make it look real"): leave out both stylesheet
 ## Live data: cf.watch, never polling
 
 ```js
-const stop = cf.watch("pr.dashboard", {}, (r) => { warn(r.ok ? "" : r.error); draw(r.data?.authored); },
-  {select: ["authored.url", "authored.title", "authored.checks.state"]});
+const stop = cf.watch("pr.dashboard", {}, (r) => { warn(r.ok ? "" : r.error); draw(r.data?.authored.items); },
+  {select: ["authored.items.url", "authored.items.title", "authored.items.checks.state"]});
 ```
 
 `select` what you draw: you hear only changes to that. Watch in the part that draws it: equal

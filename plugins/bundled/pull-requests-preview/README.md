@@ -1,6 +1,6 @@
 # Pull Requests Preview
 
-This is a standalone UI 2 plugin. It uses only the public page SDK.
+This is a standalone page plugin. It uses only the public page SDK.
 The app supplies GitHub data, the theme, React, icons and Markdown.
 You can run the packaged UI without a build step.
 
