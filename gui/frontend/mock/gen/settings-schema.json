@@ -268,11 +268,11 @@
     {
       "key": "threads.snooze_events",
       "title": "Events in “Until event”",
-      "description": "The events a snooze menu's Until event offers, separated by spaces: pull request events (checks_done, review, merged, comment, head_pushed, closed, review_requested) and plugin wake sources as plugin:<plugin>/<source>. none for none.",
+      "description": "The events a snooze menu's Until event offers, separated by spaces: pull request events (checks-done, review, merged, comment, head-pushed, closed, review-requested) and plugin wake sources as plugin:<plugin>/<source>. none for none.",
       "group": "threads",
       "type": "SETTING_TYPE_STRING",
-      "defaultValue": "checks_done review merged",
-      "placeholder": "checks_done review merged",
+      "defaultValue": "checks-done review merged",
+      "placeholder": "checks-done review merged",
       "page": "general",
       "section": "until-event"
     },
@@ -2588,7 +2588,7 @@
     {
       "key": "keybindings.thread.snooze",
       "title": "Snooze or Unsnooze Thread",
-      "description": "Snooze a thread until a time: it is listed apart and its tabs close, while Claude, its terminals and its pin are left as they are; then it returns needing attention (\"snooze ended\"). Or until an event: until-pr with on (checks_done when left out) ends it when the pull request's checks finish, it is reviewed, merged, …; until-plugin with arg ends it when a plugin's wake source fires (thread snooze events lists both for a thread). An event that already happened is refused; one that can no longer happen (the pull request closed, the plugin removed) ends the snooze too. A thread may snooze itself: thread snooze --until-pr '#812' --on checks_passed. clear unsnoozes, as do pinning, archiving and the user's message; another thread's message is delivered and leaves it snoozed. From a thread, clear and pin work only on a thread it created.",
+      "description": "Snooze a thread until a time: it is listed apart and its tabs close, while Claude, its terminals and its pin are left as they are; then it returns needing attention (\"snooze ended\"). Or until an event: until-pr with on (checks-done when left out) ends it when the pull request's checks finish, it is reviewed, merged, …; until-plugin with arg ends it when a plugin's wake source fires (thread snooze events lists both for a thread). An event that already happened is refused; one that can no longer happen (the pull request closed, the plugin removed) ends the snooze too. A thread may snooze itself: thread snooze --until-pr '#812' --on checks-passed. clear unsnoozes, as do pinning, archiving and the user's message; another thread's message is delivered and leaves it snoozed. From a thread, clear and pin work only on a thread it created.",
       "group": "keybindings",
       "type": "SETTING_TYPE_KEYBINDING",
       "placeholder": "thread.snooze",

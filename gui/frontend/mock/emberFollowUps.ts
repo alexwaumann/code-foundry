@@ -2,6 +2,7 @@ import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { randomUUID } from "node:crypto";
 import { MessageOrigin } from "../src/gen/codefoundry/v1/thread_pb";
+import { publicWord } from "./publicValue";
 import type { EmberBoardInit } from "./ember";
 import type { EmberChatScript } from "./emberChat";
 
@@ -11,6 +12,9 @@ interface FollowUp extends Omit<Change, "action" | "previousAt"> {
   at: string; createdAt: string; updatedAt: string; state: string; outcome: string; question: string; choices: string[];
   events: { at: string; kind: string; text: string; itemId: string }[];
 }
+/** FollowUp.Public: the contract's words for its state and its events, for what leaves the app. */
+export const publicFollowUp = <T extends { state?: string; events?: { kind?: string }[] }>(f: T): T =>
+  ({ ...f, state: publicWord(f.state ?? ""), events: f.events?.map((e) => ({ ...e, kind: publicWord(e.kind ?? "") })) });
 const ts = (s: string) => timestampFromDate(new Date(s));
 const fail = (message: string): never => { throw new ConnectError(message, Code.FailedPrecondition); };
 const now = () => new Date().toISOString();
@@ -65,7 +69,7 @@ export class MockFollowUps {
       const title = f.title.toLowerCase();
       const date = local(f.at);
       const time = date.slice(11, 16);
-      return (!args.state || f.state === args.state) && (!args.id || f.id === args.id) &&
+      return (!args.state || publicWord(f.state) === args.state) && (!args.id || f.id === args.id) &&
         (!args.request || f.requestId === args.request) && (!dest || f.state === "scheduled") &&
         (!args.project || f.project.toLowerCase() === args.project.toLowerCase()) &&
         (!args.title || title.includes(args.title.toLowerCase())) && !exclude.some((x) => title.includes(x)) &&
@@ -85,7 +89,7 @@ export class MockFollowUps {
       if (matches.size !== 1) return fail("Ambiguous or unavailable local time");
       return { action: "move", id: f.id, revision: f.revision, at: future([...matches][0]) };
     });
-    return { now: now(), zone, followUps, proposals: this.proposals, ...(changes && { changes }) };
+    return { now: now(), zone, followUps: followUps.map(publicFollowUp), proposals: this.proposals, ...(changes && { changes }) };
   }
 
   target(id: string, revision: number) {
@@ -185,7 +189,7 @@ export class MockFollowUps {
       if (!release || !crashes || !studio) return;
       const group = [release, crashes];
       for (const f of group) update(f, "running", "running", "Scheduled check started", "", new Date(run).toISOString());
-      s.it({ case: "userMessage", value: { origin: MessageOrigin.WAKE, wakeTitle: "Two follow-ups", wakeJson: JSON.stringify({ kind: "followup", followUps: group }), text: "[code-foundry wake] Two follow-ups" } }, { at: new Date(run) });
+      s.it({ case: "userMessage", value: { origin: MessageOrigin.WAKE, wakeTitle: "Two follow-ups", wakeJson: JSON.stringify({ kind: "follow-up", followUps: group.map(publicFollowUp) }), text: "[code-foundry wake] Two follow-ups" } }, { at: new Date(run) });
       update(release, "delivered", "delivered", "Build and signing passed on both platforms.", "", new Date(run + 1000).toISOString());
       update(crashes, "needs", "asked", "Crash rate doubled on iOS 18. Should I investigate or keep watching?", "", new Date(run + 2000).toISOString());
       crashes.choices = ["Investigate", "Keep watching"];

@@ -146,7 +146,7 @@ test("a pull request opens at a file, shows more of it around a change, and list
     model: { repo: "o/r", number: 7, threadId: "s-1" }, location: { path: "src/a.ts", seq: 1 },
     answers: {
       // Pushed to since: the diff is still of the commit that the detail has.
-      "pr.detail": { detail: { commit: { headSha: sha, baseSha: "b".repeat(40), isHead: false }, summary: { number: 7, title: "Seven", headSha: "c".repeat(40), headRef: "seven", baseRef: "main", state: "PULL_REQUEST_STATE_OPEN", author: "o", url: "https://github.com/o/r/pull/7" }, reviewers: [], viewerCanUpdate: false } },
+      "pr.detail": { detail: { commit: { headSha: sha, baseSha: "b".repeat(40), isHead: false }, summary: { number: 7, title: "Seven", headSha: "c".repeat(40), headRef: "seven", baseRef: "main", state: "open", author: "o", url: "https://github.com/o/r/pull/7" }, reviewers: [], viewerCanUpdate: false } },
       "pr.diff": { headSha: sha, baseSha: "b".repeat(40), revision: "1", contents: btoa(patch), more: false, truncated: false },
       "pr.file": { contents: btoa(textOf(code.map((text, i) => (i === 39 ? "changed();" : text)))), truncated: false, binary: false, notFound: false },
     },

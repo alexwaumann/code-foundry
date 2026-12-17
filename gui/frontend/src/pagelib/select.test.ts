@@ -23,7 +23,7 @@ describe("the types of select", () => {
   it("leaves only what is selected, in the shape of the result", () => {
     expectTypeOf<Selected<GetDashboardResponse, "authored.number" | "authored.checks.state" | "viewer.login">>().toEqualTypeOf<{
       viewer?: { login: string };
-      authored: { number: number; checks?: { state: NonNullable<PullRequest["checks"]>["state"] } }[];
+      authored: { number: number; checks?: Pick<NonNullable<PullRequest["checks"]>, "state"> }[];
     }>();
     expectTypeOf<Selected<{ at: { by: string; on: string } | null }, "at.by">>().toEqualTypeOf<{ at: { by: string } | null }>();
   });

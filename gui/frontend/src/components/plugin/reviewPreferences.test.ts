@@ -25,7 +25,7 @@ it("shares preferences only with authorized views of the same repository", () =>
   });
   expect(other.result.current.controls).toEqual({ recentReviewers: [], mergeMethod: null });
   act(() => {
-    result.current.searched(model, { candidates: [{ login: "kai", kind: "REVIEWER_KIND_USER", name: "Kai Chen" }] });
+    result.current.searched(model, { candidates: [{ login: "kai", kind: "user", name: "Kai Chen" }] });
     result.current.requested({ ...model, ...reviewer, requested: true, name: "Page supplied" });
     result.current.change({ action: "method", method: "squash" });
   });

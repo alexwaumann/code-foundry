@@ -82,7 +82,7 @@ type SettingSection struct {
 type SettingType string
 
 func (SettingType) Values() []string {
-	return prefixed("SETTING_TYPE_", "UNSPECIFIED", "STRING", "INT", "BOOL", "ENUM", "PATH", "KEYBINDING")
+	return []string{"string", "int", "bool", "enum", "path", "keybinding"}
 }
 
 // SettingField is one setting.

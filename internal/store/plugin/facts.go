@@ -48,7 +48,7 @@ type ThreadFacts struct {
 	ID, State, Status      string
 	ProjectID, WorkspaceID string
 	WorktreePath, Branch   string
-	// Archived: the thread is archived (an open surface for it closes, context_gone).
+	// Archived: the thread is archived (an open surface for it closes, context-gone).
 	Archived bool
 	// PullRequests are the thread's pull requests, the one to show first: its branch's
 	// (an open one first), then the ones Claude linked, newest first; distinct.
@@ -74,8 +74,8 @@ type ProjectFacts struct {
 type CheckRun struct {
 	Name     string `json:"name"`
 	Workflow string `json:"workflow,omitempty"`
-	// Status is GitHub's (QUEUED, IN_PROGRESS, COMPLETED, …); Conclusion is set once
-	// completed (SUCCESS, FAILURE, …).
+	// Status is GitHub's in the contract's spelling (queued, in-progress, completed, …);
+	// Conclusion is set once completed (success, timed-out, …).
 	Status     string `json:"status"`
 	Conclusion string `json:"conclusion,omitempty"`
 	// App is the GitHub App slug of a check run ("github-actions"); empty for a status.

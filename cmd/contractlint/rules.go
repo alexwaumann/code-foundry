@@ -198,7 +198,7 @@ func noIs(w []string, m member, _ []member) ([]string, bool) {
 
 func timeAt(w []string, m member, _ []member) ([]string, bool) {
 	last := len(w) - 1
-	if m.kind == moment && w[last] != "at" {
+	if m.kind == moment && w[last] != "at" && w[last] != "until" {
 		return nil, true
 	}
 	if last > 0 && w[last] == "at" && slices.Contains([]string{"finished", "exited", "completed", "done"}, w[last-1]) {

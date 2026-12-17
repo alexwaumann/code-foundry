@@ -390,7 +390,7 @@ describe("a message sent mid-turn (a steer)", () => {
   });
 
   it("a batch of wakes in one message: one wake note per wake", () => {
-    const one = (id: string, name: string) => ({ kind: "thread", thread: { id, name, status: "needs_attention", status_reason: "finished" } });
+    const one = (id: string, name: string) => ({ kind: "thread", thread: { id, name, status: "attention", status_reason: "finished" } });
     const wake = { title: "2 threads settled: …", json: JSON.stringify({ kind: "batch", wakes: [one("s-a", "Tests"), one("s-b", "Docs")] }) };
     const c = show([...steered.slice(0, 2), { ...base, id: "w", ordinal: 3, kind: "user", text: "woken", attachments: [], composerText: "", wake }]);
     const names = [...c.querySelectorAll('[data-testid="thread-wake-note-name"]')].map((n) => n.textContent);

@@ -114,6 +114,29 @@ func (s filledSkill) Search(context.Context, *connect.Request[v1.SearchSkillsReq
 	return fill[v1.SearchSkillsResponse](s.filled, "skill search")
 }
 
+// askedSkill keeps the search it was asked for.
+type askedSkill struct {
+	codefoundryv1connect.UnimplementedSkillServiceHandler
+	asked *v1.SearchSkillsRequest
+}
+
+func (s *askedSkill) Search(_ context.Context, req *connect.Request[v1.SearchSkillsRequest]) (*connect.Response[v1.SearchSkillsResponse], error) {
+	s.asked = req.Msg
+	return connect.NewResponse(&v1.SearchSkillsResponse{}), nil
+}
+
+// The kind and the tier of a search reach the store, which does not know the page's words.
+func TestSkillSearchFilters(t *testing.T) {
+	s, d := &askedSkill{}, deps()
+	d.Skill = s
+	if got := manager(t, d).ReadArtifactResource(t.Context(), "skill.search", `{"kind":"plugin","tier":"community"}`); got.Err != nil {
+		t.Fatal(got.Err)
+	}
+	if s.asked.GetKind() != v1.SkillKind_SKILL_KIND_PLUGIN || s.asked.GetTier() != v1.SkillTier_SKILL_TIER_COMMUNITY {
+		t.Errorf("asked for %v", s.asked)
+	}
+}
+
 type filledPlugin struct {
 	codefoundryv1connect.UnimplementedPluginServiceHandler
 	*filled

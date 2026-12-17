@@ -1895,7 +1895,7 @@ built: `docs/notes/plugins-1-core.md` through `plugins-14-flag-guidance.md`.
 * **Surfaces.** An instance per scope value (`<plugin>/<surface>/<global | thread:id |
   project:id | worktree:path | item:id | pr:owner/repo#n>`), opened on the first watcher, closed
   10 minutes after the last (`idle`), or at once when its thread or project goes
-  (`context_gone`, on the daemon's thread and project events) or its `when` stops
+  (`context-gone`, on the daemon's thread and project events) or its `when` stops
   holding (`unavailable`). What a backend publishes is a `pluginsdk.Page`, validated by the daemon, versioned and
   coalesced per watcher. `PluginService.WatchSurface`,
   `GetSurface` and `Act` serve it; an act names an action of the current version. `ShotSurface` returns a PNG the app's host draws (§4
@@ -2289,6 +2289,13 @@ is wrong for a new name is a question for the user, not for the list.
   read the same in a page, a flag and a `when`. One idea has one word: `queued` or `pending`,
   `running`, `done`, `failed`, `cancelled`; a thread wants `attention`. What GitHub says keeps
   GitHub's word (`timed-out`, `completed`), because people know it from there (`gitHubs`).
+  A report is `finished` (and so is what waits for one, `thread.subscribe --until`): its thread is
+  idle, the work in it is finished (`kept`).
+  `internal/publicvalue` is where a value gets its word and is read back, for pages, flags, wakes
+  and `when` facts alike. Protobuf messages, stores, the database and recorded wakes keep the names
+  they have, so nothing stored is rewritten; a wake in a transcript from before the words were
+  short is read in both spellings. A word that GitHub or Claude Code added since is left out, and
+  the rest of the read is still given.
 * **What is not set is left out**, never `unspecified`, `""` or `0`: nobody then has to know which
   value means none. A `0`, `false` or `""` that means something stays. A list is always there, `[]`
   when it is empty, so that nobody has to check before going through it.
@@ -2299,7 +2306,8 @@ is wrong for a new name is a question for the user, not for the list.
   than an id. A result has the id (`projectId`); a thing's own is `id`, and so is the argument for
   the one thing that an operation is about. `repo` is always `owner/name`; nothing is a slug.
 * **Yes/no names** have no `is`: `draft`, `resolved`, `bot`.
-* **Times** end in `At`. What ran has `startedAt` and `endedAt`, whatever it was.
+* **Times** end in `At`, or in `Until` if something lasts to then (`snoozedUntil`). What ran has
+  `startedAt` and `endedAt`, whatever it was.
 * **Bytes** are `contents` (base64) with `mime`; text is `text`. Numbers are numbers, never text. A
   token that is only compared is `etag`; `revision` is a number that counts.
 * **What was fetched** says how fresh it is in the same fields everywhere: `fetchedAt`, `refreshing`

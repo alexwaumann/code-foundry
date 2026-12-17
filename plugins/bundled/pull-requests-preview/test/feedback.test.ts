@@ -5,7 +5,7 @@ import { bodyStatus, rememberReviewer, reviewAccess, reviewerKey, reviewers, tea
 function detail(reviewer: Partial<PullRequestReviewer>, writer = false, closed = false) {
   return {
     viewerCanUpdate: writer,
-    summary: { author: "Aria", draft: true, state: closed ? "PULL_REQUEST_STATE_CLOSED" : "PULL_REQUEST_STATE_OPEN" },
+    summary: { author: "Aria", draft: true, state: closed ? "closed" : "open" },
     reviewers: [{ login: "Morgan", requested: true, ...reviewer }],
   } as PullRequestDetail;
 }
@@ -22,13 +22,13 @@ it("offers reviews to individual invitees on open drafts and reserves requests f
 });
 
 it("prefers drafts to the previous verdict, always constraining authors to comment", () => {
-  const d = detail({ state: "PULL_REQUEST_REVIEW_STATE_CHANGES_REQUESTED" }, true);
+  const d = detail({ state: "changes-requested" }, true);
   const me = reviewAccess(d, "morgan");
   expect(me.choose()).toBe("request-changes");
   expect(me.choose("comment")).toBe("comment");
   expect(reviewAccess(d, "ARIA").choose("approve")).toBe("comment");
   expect(reviewAccess(d, "Aria").choose("request-changes")).toBe("comment");
-  expect(reviewAccess(detail({ state: "PULL_REQUEST_REVIEW_STATE_DISMISSED" }), "morgan").mine).toBeNull();
+  expect(reviewAccess(detail({ state: "dismissed" }), "morgan").mine).toBeNull();
 });
 
 it("counts trimmed Unicode code points and permits an empty approval only", () => {
@@ -45,11 +45,10 @@ it("keeps teams distinct, deduplicates by login, and only addresses teams of thi
     expect(teamLogin("Acme/repo", invalid)).toBe("");
   }
   const candidates = [
-    { login: "Mo", kind: "REVIEWER_KIND_USER", isRequested: true },
-    { login: "mo", kind: "REVIEWER_KIND_USER" },
-    { login: "mo", kind: "REVIEWER_KIND_TEAM", isRequested: true },
-    { login: "Aria", kind: "REVIEWER_KIND_USER" },
-    { login: "old", kind: "REVIEWER_KIND_UNSPECIFIED" },
+    { login: "Mo", kind: "user", isRequested: true },
+    { login: "mo", kind: "user" },
+    { login: "mo", kind: "team", isRequested: true },
+    { login: "Aria", kind: "user" },
   ] as ReviewerCandidate[];
   const [all, pending] = reviewers("aria", [], candidates, [], "", "");
   expect(all).toHaveLength(0);

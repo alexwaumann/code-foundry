@@ -1,12 +1,12 @@
-import type { CheckRun, PullRequestMergeMethod, PullRequestTaskKind } from "@cf/view";
+import type { CheckRun, MergeMethod, PullRequestTaskKind } from "@cf/view";
 import type { Detail } from "./data.js";
 import { reviewAccess } from "./feedback.js";
 import type { Tone } from "./model.js";
 
 export const methods = {
-  merge: { title: "Merge commit", value: "PULL_REQUEST_MERGE_METHOD_MERGE" },
-  squash: { title: "Squash", value: "PULL_REQUEST_MERGE_METHOD_SQUASH" },
-  rebase: { title: "Rebase", value: "PULL_REQUEST_MERGE_METHOD_REBASE" },
+  merge: { title: "Merge commit" },
+  squash: { title: "Squash" },
+  rebase: { title: "Rebase" },
 } as const;
 export type Method = keyof typeof methods;
 export type Operation = "merge" | "auto";
@@ -24,10 +24,10 @@ export interface Readiness {
 }
 
 const order = Object.keys(methods) as Method[];
-export function allowedMethods(allowed: PullRequestMergeMethod[]) {
+export function allowedMethods(allowed: MergeMethod[]) {
   // Older cached details have an empty list. The daemon and GitHub
   // recheck the method when performing the action.
-  return order.filter(key => !allowed.length || allowed.includes(methods[key].value));
+  return order.filter(key => !allowed.length || allowed.includes(key));
 }
 
 export function preferredMethod(allowed: Method[], previous: Method | null) {
@@ -52,13 +52,13 @@ export function keepBranchReason(d: Detail) {
 
 export function checkTone(c: CheckRun) {
   switch (c.conclusion) {
-    case "CHECK_CONCLUSION_ACTION_REQUIRED": return "approval";
-    case "CHECK_CONCLUSION_SUCCESS": return "success";
-    case "CHECK_CONCLUSION_NEUTRAL":
-    case "CHECK_CONCLUSION_SKIPPED":
-    case "CHECK_CONCLUSION_STALE": return "skipped";
-    case "CHECK_CONCLUSION_UNSPECIFIED":
-      return c.status === "CHECK_STATUS_WAITING" || /approv/i.test(c.description) ? "approval" : "pending";
+    case "action-required": return "approval";
+    case "success": return "success";
+    case "neutral":
+    case "skipped":
+    case "stale": return "skipped";
+    case undefined:
+      return c.status === "waiting" || /approv/i.test(c.description) ? "approval" : "pending";
     default: return "error";
   }
 }
@@ -70,10 +70,10 @@ function requirements(d: Detail, login: string) {
   const waiting = checkRuns.filter(c => checkTone(c) === "approval");
   if (waiting.length) rows.push({ check: "approval", tone: "warning", text: "Workflow approval needed", link: waiting.find(c => c.url)?.url, detail: waiting.map(c => c.name).join(", ") });
   const failed = checkRuns.filter(c => checkTone(c) === "error");
-  if (failed.length || checks?.failed || checks?.state === "CHECK_ROLLUP_STATE_ERROR" || checks?.state === "CHECK_ROLLUP_STATE_FAILURE") {
+  if (failed.length || checks?.failed || checks?.state === "error" || checks?.state === "failure") {
     rows.push({ check: "rollup", tone: "error", text: "Checks failing", task: "checks", detail: failed.slice(0, 3).map(c => c.name).join(", ") });
   }
-  if (checks?.pending || checks?.state === "CHECK_ROLLUP_STATE_PENDING" || checks?.state === "CHECK_ROLLUP_STATE_EXPECTED" ||
+  if (checks?.pending || checks?.state === "pending" || checks?.state === "expected" ||
     checkRuns.some(c => checkTone(c) === "pending")) rows.push({ check: "rollup", tone: "warning", text: "Waiting on checks" });
   if (checks?.total && !rows.length && checks.passed + checks.skipped === checks.total) {
     const passed = checks.passed === 1 ? "1 check passed" : checks.passed + " checks passed";
@@ -82,11 +82,11 @@ function requirements(d: Detail, login: string) {
   if (d.commit.checkRunsTruncated) rows.push({ check: "rollup", tone: "muted", text: "Some checks are only available on GitHub" });
 
   const pending = d.reviewers.filter(r => r.requested).map(r => "@" + r.login).join(", ");
-  const required = pr.reviewDecision === "REVIEW_DECISION_REVIEW_REQUIRED";
-  const changes = d.reviewers.filter(r => !r.stale && r.state === "PULL_REQUEST_REVIEW_STATE_CHANGES_REQUESTED");
-  if (pr.reviewDecision === "REVIEW_DECISION_CHANGES_REQUESTED" || changes.length) {
+  const required = pr.reviewDecision === "review-required";
+  const changes = d.reviewers.filter(r => !r.stale && r.state === "changes-requested");
+  if (pr.reviewDecision === "changes-requested" || changes.length) {
     rows.push({ tone: "error", text: "Changes requested", task: "review", detail: changes.map(r => "@" + r.login).join(", ") });
-  } else if (pr.reviewDecision === "REVIEW_DECISION_APPROVED") {
+  } else if (pr.reviewDecision === "approved") {
     rows.push({ tone: "success", text: "Review approved" });
   }
   const { requested } = reviewAccess(d, login);
@@ -109,14 +109,13 @@ export function readiness(d: Detail, login: string): Readiness {
   const pr = d.summary;
   const base = pr.baseRef || "the base branch";
   const writer = d.viewerCanUpdate;
-  if (pr.state === "PULL_REQUEST_STATE_MERGED") return {
+  if (pr.state === "merged") return {
     title: "Merged into " + base + (d.mergedBy ? " by @" + d.mergedBy : ""), tone: "merged",
     main: writer ? "revert" : undefined, secondary: [], rows: [],
   };
-  if (pr.state === "PULL_REQUEST_STATE_CLOSED") return {
+  if (pr.state === "closed") return {
     title: "Closed without merging", tone: "muted", main: d.viewerCanReopen ? "reopen" : undefined, secondary: [], rows: [],
   };
-  if (pr.state !== "PULL_REQUEST_STATE_OPEN") return { title: "Status unavailable", tone: "muted", secondary: [], rows: [] };
 
   const rows = requirements(d, login);
   const { own, requested } = reviewAccess(d, login);
@@ -125,12 +124,12 @@ export function readiness(d: Detail, login: string): Readiness {
   if (d.viewerCanClose) secondary.push("close");
   const result = (title: string, tone: Tone, main?: Change | Operation): Readiness => ({ title, tone, main, rows, secondary });
   const { headSha, mergeable, mergeStateStatus: state } = d.commit;
-  const conflict = mergeable === "MERGEABLE_CONFLICTING" || state === "MERGE_STATE_STATUS_DIRTY";
-  const behind = state === "MERGE_STATE_STATUS_BEHIND";
-  const blocked = behind || state === "MERGE_STATE_STATUS_BLOCKED";
+  const conflict = mergeable === "conflicting" || state === "dirty";
+  const behind = state === "behind";
+  const blocked = behind || state === "blocked";
   if (conflict) rows.unshift({ tone: "error", task: "conflicts", text: "Resolve conflicts with " + base });
   else if (behind) rows.unshift({ tone: "warning", task: "behind", text: "Update this branch from " + base });
-  else if (mergeable === "MERGEABLE_MERGEABLE") rows.push({ tone: "success", text: "No conflicts with " + base });
+  else if (mergeable === "mergeable") rows.push({ tone: "success", text: "No conflicts with " + base });
   if (!writer && !own) {
     for (const row of rows) if (row.task !== "review-request") delete row.task;
   }
@@ -138,7 +137,7 @@ export function readiness(d: Detail, login: string): Readiness {
     rows.unshift({ tone: "warning", text: "Branch protection requirements are still pending" });
   }
   if (d.autoMergeEnabled) {
-    const method = order.find(k => methods[k].value === d.autoMergeMethod);
+    const method = d.autoMergeMethod;
     return result("Auto-merge on" + (method ? " · " + methods[method].title : ""), "accent", writer ? "cancel" : undefined);
   }
   if (pr.draft) return result("Draft pull request", "muted", writer || own ? "ready" : undefined);
@@ -152,13 +151,13 @@ export function readiness(d: Detail, login: string): Readiness {
       rows.find(r => r.tone === "error" || r.tone === "warning")?.text ?? "Merge blocked";
     return result(title, "warning", d.autoMergeAllowed ? "auto" : undefined);
   }
-  if (state !== "MERGE_STATE_STATUS_CLEAN" && state !== "MERGE_STATE_STATUS_UNSTABLE" && state !== "MERGE_STATE_STATUS_HAS_HOOKS") {
-    return result("Checking mergeability", "muted", state === "MERGE_STATE_STATUS_DRAFT" ? undefined : "merge");
+  if (state !== "clean" && state !== "unstable" && state !== "has-hooks") {
+    return result("Checking mergeability", "muted", state === "draft" ? undefined : "merge");
   }
-  if (state === "MERGE_STATE_STATUS_UNSTABLE") rows.unshift({ tone: "warning", text: "GitHub allows merging with failing optional checks" });
-  if (state === "MERGE_STATE_STATUS_HAS_HOOKS") rows.push({ tone: "muted", text: "Repository hooks run at merge time" });
+  if (state === "unstable") rows.unshift({ tone: "warning", text: "GitHub allows merging with failing optional checks" });
+  if (state === "has-hooks") rows.push({ tone: "muted", text: "Repository hooks run at merge time" });
   return requested ? result("Waiting on your review", "warning", "merge") :
-    state === "MERGE_STATE_STATUS_UNSTABLE" ? result("Merge allowed with warnings", "warning", "merge") :
+    state === "unstable" ? result("Merge allowed with warnings", "warning", "merge") :
     result("Ready to merge", "success", "merge");
 }
 
@@ -170,8 +169,7 @@ export function mergeGuard(previous: Detail, current: Detail, operation: Operati
     return "The head or base changed. Close this dialog and review the latest diff.";
   }
   if (!enabled || readiness(current, login).main !== operation) return "Merge availability changed. Check the latest status.";
-  if (operation === "merge" && (mergeStateStatus === "MERGE_STATE_STATUS_UNKNOWN" ||
-      mergeStateStatus === "MERGE_STATE_STATUS_UNSPECIFIED")) return "Waiting for GitHub to check mergeability.";
+  if (operation === "merge" && (!mergeStateStatus || mergeStateStatus === "unknown")) return "Waiting for GitHub to check mergeability.";
   if (!method || !allowedMethods(current.mergeMethodsAllowed).includes(method)) return "Choose an available method.";
   if (deleteBranch && (operation !== "merge" || keepBranchReason(current))) return "Branch deletion is unavailable. Review the latest status.";
   return "";
@@ -188,8 +186,8 @@ export function checkSummary(d: Detail) {
   const pending = Math.max((rollup?.pending ?? 0) - approvals, count("pending"));
   const passed = total === runs.length ? count("success") : rollup?.passed ?? 0;
   const skipped = total === runs.length ? count("skipped") : rollup?.skipped ?? 0;
-  const failure = failed || rollup?.state === "CHECK_ROLLUP_STATE_FAILURE" || rollup?.state === "CHECK_ROLLUP_STATE_ERROR";
-  const waiting = pending || (!approvals && (rollup?.state === "CHECK_ROLLUP_STATE_PENDING" || rollup?.state === "CHECK_ROLLUP_STATE_EXPECTED"));
+  const failure = failed || rollup?.state === "failure" || rollup?.state === "error";
+  const waiting = pending || (!approvals && (rollup?.state === "pending" || rollup?.state === "expected"));
   const label = (n: number, what: string) => n + (n === 1 ? " check " : " checks ") + what;
   const text = failure ? failed ? label(failed, "failing") : "Checks failing" :
     waiting ? pending ? label(pending, "running") : "Waiting on checks" :

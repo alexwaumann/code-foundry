@@ -10,7 +10,10 @@ import (
 	"strings"
 	"sync"
 
+	"google.golang.org/protobuf/reflect/protoreflect"
+
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/internal/publicvalue"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
@@ -197,16 +200,33 @@ func (d Deps) onThreadLog(id string, kinds ...thread.ThreadEvent) plugin.Change 
 	})
 }
 
-// named is the name of an enum's value as a page gets it. The first one of each enum says
-// nothing, and is none.
-func named[T ~string, E interface {
-	~int32
-	fmt.Stringer
-}](e E) T {
-	if e == 0 {
-		return ""
+// named is an enum's value as a page gets it, "" for one that says nothing.
+func named[T pageapi.Enum](e protoreflect.Enum) T { return closed[T](publicvalue.Of(e)) }
+
+// closed is a word of a store as one of T's values, "" for one that T does not have. What
+// Claude Code or GitHub calls something can get a new word any day, and a page then rather
+// misses that field than the whole result.
+func closed[T pageapi.Enum](word string) T {
+	var v T
+	if word = publicvalue.Word(word); slices.Contains(v.Values(), word) {
+		reflect.ValueOf(&v).Elem().SetString(word)
 	}
-	return T(e.String())
+	return v
+}
+
+// allClosed is closed for each of a list, without those that T does not have.
+func allClosed[T interface {
+	comparable
+	pageapi.Enum
+}](words []string) []T {
+	var none T
+	var out []T
+	for _, w := range words {
+		if v := closed[T](w); v != none {
+			out = append(out, v)
+		}
+	}
+	return out
 }
 
 // nameValues is m in the order of its names.

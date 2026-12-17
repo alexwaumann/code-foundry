@@ -26,7 +26,8 @@ function wakeAnchors(items: readonly ThreadItemView[]) {
     if (item.kind !== "user" || !item.wake?.json) continue;
     try {
       const wake = JSON.parse(item.wake.json) as { kind: string; followUps: { id: string; revision: number }[] };
-      if (wake.kind !== "followup" || !Array.isArray(wake.followUps)) continue;
+      // A chat from before has followup.
+      if ((wake.kind !== "follow-up" && wake.kind !== "followup") || !Array.isArray(wake.followUps)) continue;
       for (const f of wake.followUps) anchors.set(f.id + "/" + String(f.revision), item.id);
     } catch {
       // Unknown wake data still has a chronological fallback.

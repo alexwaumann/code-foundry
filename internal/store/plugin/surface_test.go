@@ -752,7 +752,7 @@ func TestInvokeAskAndToasts(t *testing.T) {
 	}
 }
 
-// An open instance closes at once when its thread is archived (context_gone) or its
+// An open instance closes at once when its thread is archived (context-gone) or its
 // when clause stops holding (unavailable), not after the idle grace; a watched one closed
 // as unavailable reopens when the clause holds again.
 func TestSurfaceCloseReasons(t *testing.T) {
@@ -762,7 +762,7 @@ func TestSurfaceCloseReasons(t *testing.T) {
 	e := newSurfEnv(t, func(o *plugin.Options) { o.SurfaceGrace = time.Minute })
 	s2 := command.Context{ActiveThreadID: "s-2"}
 
-	// context_gone: s-1's panel, no longer watched, its thread archived.
+	// context-gone: s-1's panel, no longer watched, its thread archived.
 	w := e.watch("panel", s1)
 	w.view("first view", contains("count 0"))
 	w.cancel()
@@ -773,8 +773,8 @@ func TestSurfaceCloseReasons(t *testing.T) {
 	e.facts.threads["s-1"] = t1
 	e.facts.mu.Unlock()
 	e.m.ContextsChanged()
-	e.waitLog("host  closed surf/panel/thread:s-1 (context_gone: the thread was archived)")
-	e.waitLog("log info closed instance=surf/panel/thread:s-1 reason=context_gone")
+	e.waitLog("host  closed surf/panel/thread:s-1 (context-gone: the thread was archived)")
+	e.waitLog("log info closed instance=surf/panel/thread:s-1 reason=context-gone")
 	if _, _, err := e.m.WatchSurface(context.Background(), plugin.SurfaceRef{Plugin: "surf", Surface: "panel", Context: s1}); !errors.Is(err, plugin.ErrFailedPrecondition) ||
 		!strings.Contains(err.Error(), "the thread is archived") {
 		t.Errorf("watching an archived thread's surface: %v", err)

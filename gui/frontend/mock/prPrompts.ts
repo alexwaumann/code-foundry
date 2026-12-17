@@ -8,6 +8,7 @@ import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import {
   PullRequestSchema,
   CheckConclusion,
+  CheckConclusionSchema,
   DiffSide,
   PullRequestCommentKind,
   PullRequestReviewState,
@@ -16,6 +17,7 @@ import {
   type PullRequestDetail,
   type PullRequestReviewThread,
 } from "../src/gen/codefoundry/v1/gh_pb";
+import { publicValue } from "./publicValue";
 
 export type PromptDetail = PullRequestDetail;
 type PromptPr = PullRequest;
@@ -343,7 +345,7 @@ function checksPrompt(d: PromptDetail, o: PrTaskOptions): string {
     let line = `> ${sanitizePRText(c.name)}`;
     const w = sanitizePRText(c.workflow);
     if (w) line += ` (workflow ${w})`;
-    line += ` — ${(CheckConclusion[conclusion]).toLowerCase()}`;
+    line += ` — ${publicValue(CheckConclusionSchema, conclusion)}`;
     const desc = sanitizePRText(c.description);
     if (desc) line += ` — ${desc}`;
     const u = sanitizePRCode(c.url);

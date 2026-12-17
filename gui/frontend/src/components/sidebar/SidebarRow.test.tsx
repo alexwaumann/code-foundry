@@ -529,7 +529,7 @@ describe("SidebarRow snoozed", () => {
   });
 
   it.each<[string, ThreadView["snoozeEvent"], string, string]>([
-    ["a pull request event", { kind: "pull_request", target: "acme/web#812", condition: "checks_done", args: {}, title: "Fix login", pluginName: "", label: "#812 checks", waitingFor: "checks finish on #812", sinceMs: 1 }, "#812 checks", "lucide-git-pull-request"],
+    ["a pull request event", { kind: "pull-request", target: "acme/web#812", condition: "checks-done", args: {}, title: "Fix login", pluginName: "", label: "#812 checks", waitingFor: "checks finish on #812", sinceMs: 1 }, "#812 checks", "lucide-git-pull-request"],
     ["a plugin event", { kind: "plugin", target: "doc-preview/deploy", condition: "fired", args: {}, title: "Preview deployed", pluginName: "Doc Preview", label: "deploy", waitingFor: "Preview deployed (Doc Preview)", sinceMs: 1 }, "deploy", "lucide-plug"],
   ])("until an event (%s): its glyph and a short label where the countdown goes, not Saved", (_name, snoozeEvent, label, glyph) => {
     const row = renderSnoozed({ name: "Later work", savedAtMs: Date.now(), snoozeEvent });
@@ -855,7 +855,7 @@ describe("SidebarRow card (docs/notes/sidebar-thread-card.md)", () => {
     expect(within(openCard({ name: "Gone", savedAtMs: null, autoSavedAfterMs: 86_400_000 })).queryByTestId("tip-auto-saved")).toBeNull();
     cleanup();
     // Snoozed until an event: the card says what it waits on, not that it was saved automatically.
-    const evented = openCard({ name: "Waits", state: "disconnected", savedAtMs: Date.now(), autoSavedAfterMs: 86_400_000, snoozeEvent: { kind: "pull_request", target: "acme/web#812", condition: "checks_done", args: {}, title: "Fix login", pluginName: "", label: "#812 checks", waitingFor: "checks finish on #812", sinceMs: 1 } });
+    const evented = openCard({ name: "Waits", state: "disconnected", savedAtMs: Date.now(), autoSavedAfterMs: 86_400_000, snoozeEvent: { kind: "pull-request", target: "acme/web#812", condition: "checks-done", args: {}, title: "Fix login", pluginName: "", label: "#812 checks", waitingFor: "checks finish on #812", sinceMs: 1 } });
     expect(within(evented).queryByTestId("tip-auto-saved")).toBeNull();
   });
 });
@@ -950,7 +950,7 @@ describe("SidebarRow card: a snooze until an event (docs/notes/snooze-until-even
 
   it("says in full what the snoozed row waits for", () => {
     const card = openCard(
-      { savedAtMs: Date.now(), snoozeEvent: { kind: "pull_request", target: "acme/web#812", condition: "checks_done", args: {}, title: "Fix login", pluginName: "", label: "#812 checks", waitingFor: "checks finish on #812", sinceMs: 1 } },
+      { savedAtMs: Date.now(), snoozeEvent: { kind: "pull-request", target: "acme/web#812", condition: "checks-done", args: {}, title: "Fix login", pluginName: "", label: "#812 checks", waitingFor: "checks finish on #812", sinceMs: 1 } },
       "snoozed",
     );
     expect(within(card).getByTestId("tip-snooze-event").textContent).toBe("Snoozed until checks finish on #812");

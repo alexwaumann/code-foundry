@@ -139,7 +139,7 @@ interface MockCheckout {
 
 /** A snooze's event (Thread.snooze_event). */
 interface MockSnoozeEvent {
-  kind: "pull_request" | "plugin";
+  kind: "pull-request" | "plugin";
   target: string;
   condition: string;
   args: Record<string, string>;
@@ -152,13 +152,13 @@ interface MockSnoozeEvent {
 
 /** The pull request events in the daemon's menu order, with their few words for a row and the end of "Snoozed until …" ("#812" is the number). */
 const SNOOZE_PR_EVENTS: readonly { condition: string; label: string; waiting: (n: string) => string; ended: (n: string) => string }[] = [
-  { condition: "checks_done", label: "checks", waiting: (n) => `checks finish on ${n}`, ended: (n) => `Checks passed on ${n} (12 of 12)` },
+  { condition: "checks-done", label: "checks", waiting: (n) => `checks finish on ${n}`, ended: (n) => `Checks passed on ${n} (12 of 12)` },
   { condition: "review", label: "review", waiting: (n) => `${n} is reviewed`, ended: (n) => `${n} was reviewed (approved by teammate-kim)` },
   { condition: "merged", label: "merged", waiting: (n) => `${n} is merged`, ended: (n) => `${n} was merged` },
   { condition: "comment", label: "comment", waiting: (n) => `${n} gets a comment`, ended: (n) => `${n} got a new comment` },
-  { condition: "head_pushed", label: "push", waiting: (n) => `${n} gets a push`, ended: (n) => `New commits were pushed to ${n}` },
+  { condition: "head-pushed", label: "push", waiting: (n) => `${n} gets a push`, ended: (n) => `New commits were pushed to ${n}` },
   { condition: "closed", label: "closed", waiting: (n) => `${n} is closed`, ended: (n) => `${n} was closed` },
-  { condition: "review_requested", label: "review request", waiting: (n) => `a review is requested on ${n}`, ended: (n) => `A review was requested on ${n}` },
+  { condition: "review-requested", label: "review request", waiting: (n) => `a review is requested on ${n}`, ended: (n) => `A review was requested on ${n}` },
 ];
 
 /** A link's review mark (the daemon's LinkReview): the pull request's head at the latest hand-off ("" when unknown) and its time. */
@@ -2653,7 +2653,7 @@ export class World {
           subscription_id: "sub-l-1",
           condition: "settled",
           fired_at: ago(min - 20).toISOString(),
-          thread: { id: C, name: CN, state: "disconnected", status: "needs_attention", status_reason: "finished", project_id: "repo-cf", worktree_path: `${CFW}/fix-resize`, created_by: P, labels: ["auth"], report: { status: "done", summary: "Retry added around exchangeToken, 3 attempts; PR opened", data: { pr: 412 }, at: ago(min - 20).toISOString() } },
+          thread: { id: C, name: CN, state: "disconnected", status: "attention", status_reason: "finished", project_id: "repo-cf", worktree_path: `${CFW}/fix-resize`, created_by: P, labels: ["auth"], report: { status: "done", summary: "Retry added around exchangeToken, 3 attempts; PR opened", data: { pr: 412 }, at: ago(min - 20).toISOString() } },
         };
         this.logs.seed(s.id, {
           prompt: "Split the login redirect fix into threads with code-foundry thread new, and wake me when they settle.",
@@ -2683,7 +2683,7 @@ export class World {
                   subscription_id: "sub-l-2",
                   condition: "settled",
                   fired_at: ago(min - 24).toISOString(),
-                  thread: { id: "s-l-logs", name: "Tidy redirect logging", state: "connected", status: "needs_attention", status_reason: "finished", project_id: "repo-cf", worktree_path: CF, created_by: P, labels: [], report: null, last_message: "Dropped the four debug logs around the redirect.\n\nCommitted on cf/tidy-redirect-logging; no remote, so nothing to push." },
+                  thread: { id: "s-l-logs", name: "Tidy redirect logging", state: "connected", status: "attention", status_reason: "finished", project_id: "repo-cf", worktree_path: CF, created_by: P, labels: [], report: null, last_message: "Dropped the four debug logs around the redirect.\n\nCommitted on cf/tidy-redirect-logging; no remote, so nothing to push." },
                 },
                 null,
                 2,
@@ -4609,7 +4609,7 @@ export class World {
         const checks = pr?.checks;
         const checksDone = checks !== undefined && checks.pending === 0 && checks.total > 0;
         const approved = pr?.reviewDecision === ReviewDecision.APPROVED;
-        const conditions = open ? SNOOZE_PR_EVENTS.map((e) => e.condition).filter((c) => !(c === "checks_done" && checksDone) && !(c === "review" && approved)) : [];
+        const conditions = open ? SNOOZE_PR_EVENTS.map((e) => e.condition).filter((c) => !(c === "checks-done" && checksDone) && !(c === "review" && approved)) : [];
         return { target: `${l.slug.toLowerCase()}#${String(l.number)}`, number: l.number, title: pr?.title ?? `Pull request ${String(l.number)}`, conditions };
       })
       .filter((p) => p.conditions.length > 0)
@@ -4633,14 +4633,14 @@ export class World {
     const evs = this.snoozeEventsOf(id);
     let ev: MockSnoozeEvent;
     if (pr !== "") {
-      const condition = args.on || "checks_done";
+      const condition = args.on || "checks-done";
       const want = pr.startsWith("#") ? pr : `#${pr.split("#").pop() ?? ""}`;
       const p = evs.pullRequests.find((x) => x.target === pr.toLowerCase() || `#${String(x.number)}` === want);
       const words = SNOOZE_PR_EVENTS.find((e) => e.condition === condition);
       if (!p || !words) throw new CommandError("unavailable", `failed precondition: ${pr} is not an open pull request of this thread`);
       if (!p.conditions.includes(condition)) throw new CommandError("unavailable", `failed precondition: checks on #${String(p.number)} already finished; there is nothing to wait for`);
       const n = `#${String(p.number)}`;
-      ev = { kind: "pull_request", target: p.target, condition, args: {}, title: p.title, pluginName: "", label: `${n} ${words.label}`, waitingFor: words.waiting(n), since: new Date() };
+      ev = { kind: "pull-request", target: p.target, condition, args: {}, title: p.title, pluginName: "", label: `${n} ${words.label}`, waitingFor: words.waiting(n), since: new Date() };
     } else {
       const p = evs.plugins.find((x) => x.target === plugin);
       if (!p) throw new CommandError("notfound", `not found: no running plugin's wake source ${plugin}`);

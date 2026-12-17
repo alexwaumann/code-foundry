@@ -10,7 +10,7 @@ import (
 
 // Closing surface instances early (docs/notes/plugins-10-host-gaps.md). An open instance
 // is closed at once, not after the idle grace, when its context goes away (its thread
-// archived or removed, its project removed: context_gone) or its when clause stops
+// archived or removed, its project removed: context-gone) or its when clause stops
 // holding (unavailable). recheck looks at every open instance after a change that may
 // cause either: the daemon's thread and project events (ContextsChanged) and the plugin
 // store's own AvailabilityChanged (checks arrived, a context fact set). The watchers of a target
@@ -147,7 +147,7 @@ func (h *surfaceHub) verdict(in *instance, uctx command.Context) (reason plugins
 }
 
 // closeNow closes an open instance for reason: surface/close to the plugin, a notice for
-// its watchers. A context_gone instance is forgotten unless watched.
+// its watchers. A context-gone instance is forgotten unless watched.
 func (h *surfaceHub) closeNow(in *instance, reason pluginsdk.CloseReason, why string) {
 	in.mu.Lock()
 	conn := in.openConn

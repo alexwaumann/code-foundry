@@ -3,12 +3,12 @@
  * plugins and updates (internal/pageop settings.go, themes.go and the others of that name).
  * pageReads.ts has the rest, and says how an answer becomes a result.
  */
-import { create, fromJson, toJson, type DescMessage, type MessageInitShape } from "@bufbuild/protobuf";
+import { create, type DescMessage, type MessageInitShape } from "@bufbuild/protobuf";
 import { EventSource } from "../src/gen/codefoundry/v1/events_pb";
 import { ListNotificationsResponseSchema } from "../src/gen/codefoundry/v1/notification_pb";
 import { BrowsePluginsResponseSchema, ListPluginsResponseSchema, PluginEnvironmentResponseSchema, PluginInstallPhase, PluginLogsResponseSchema } from "../src/gen/codefoundry/v1/plugin_pb";
 import { GetSettingsSchemaResponseSchema, ListBackdropsResponseSchema, SettingsSnapshotSchema } from "../src/gen/codefoundry/v1/settings_pb";
-import { ListInstalledSkillsResponseSchema, ListSkillRegistriesResponseSchema, SearchSkillsRequestSchema, SearchSkillsResponseSchema } from "../src/gen/codefoundry/v1/skill_pb";
+import { ListInstalledSkillsResponseSchema, ListSkillRegistriesResponseSchema, SearchSkillsRequestSchema, SearchSkillsResponseSchema, SkillKindSchema, SkillTierSchema } from "../src/gen/codefoundry/v1/skill_pb";
 import { GetUpdateStatusResponseSchema } from "../src/gen/codefoundry/v1/update_pb";
 import { daemonVersionJson } from "./daemonCommands";
 import { CommandError } from "./errors";
@@ -18,6 +18,7 @@ import { pageReadFailed, pageReadRefused } from "./pageReadFailed";
 import { limited } from "./pageOwnReads";
 import { WELCOME_PAGE } from "./pages";
 import { REMOVALS } from "./pluginRemovals";
+import { parsePublic, publicJson, publicWord } from "./publicValue";
 import { groups as settingGroups, PATH as SETTINGS_PATH } from "./settings";
 import { versionOf } from "./userThemes";
 import type { World } from "./world";
@@ -25,7 +26,7 @@ import type { World } from "./world";
 type Json = Record<string, unknown>;
 type Args = Record<string, unknown>;
 
-const message = <D extends DescMessage>(schema: D, init: MessageInitShape<D>) => toJson(schema, create(schema, init), { alwaysEmitImplicit: true }) as Json;
+const message = <D extends DescMessage>(schema: D, init: MessageInitShape<D>) => publicJson(schema, init, { alwaysEmitImplicit: true });
 const list = (v: unknown) => (v ?? []) as Json[];
 const word = (v: unknown) => (typeof v === "string" ? v.trim() : "");
 
@@ -238,10 +239,11 @@ export const appReads: Record<string, (read: { world: World; args: Args }) => un
     return { ...rest, registries: list(registries).map((r) => ({ ...r, url: withoutLogin(r.url), error: withoutLogin(r.error) })) };
   },
   "skill.search": ({ world, args }) => {
-    // An enum's empty choice is none, as for the daemon.
-    const { limit, query = "", ...rest } = args;
-    const req = { ...Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== "")), query: word(query), limit: limited(limit, 50, 500) };
-    return message(SearchSkillsResponseSchema, world.skills.search(fromJson(SearchSkillsRequestSchema, req)));
+    if (args.tier === "public") throw pageReadRefused("a search is for the tier enterprise or community, or for all of them without one");
+    return message(SearchSkillsResponseSchema, world.skills.search(create(SearchSkillsRequestSchema, {
+      query: word(args.query), kind: parsePublic(SkillKindSchema, word(args.kind)) ?? 0, tier: parsePublic(SkillTierSchema, word(args.tier)) ?? 0,
+      limit: limited(args.limit, 50, 500), offset: Number(args.offset ?? 0),
+    })));
   },
 
   "plugin.list": ({ world }) => plugins(world),
@@ -249,7 +251,7 @@ export const appReads: Record<string, (read: { world: World; args: Args }) => un
   "plugin.logs": ({ world, args }) => pluginLogs(world, args),
   "plugin.environment": ({ world, args }) => pluginEnvironment(world, args),
   "plugin.installs": ({ world }) => ({
-    installs: world.plugins.registry.installs.map((i) => ({ ...i, phase: `PLUGIN_INSTALL_PHASE_${PluginInstallPhase[i.phase]}`, message: withoutLogin(i.message), updatedAt: i.at.toISOString() })),
+    installs: world.plugins.registry.installs.map((i) => ({ ...i, phase: publicWord(PluginInstallPhase[i.phase]), message: withoutLogin(i.message), updatedAt: i.at.toISOString() })),
   }),
   "plugin.browse": ({ world }) => message(BrowsePluginsResponseSchema, world.plugins.registry.browse(false)),
   "plugin.removals": () => ({ removals: REMOVALS }),

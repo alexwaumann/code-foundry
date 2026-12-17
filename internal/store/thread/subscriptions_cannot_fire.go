@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"strings"
 	"time"
+
+	"github.com/alexwaumann/code-foundry/internal/publicvalue"
 )
 
 // Wakes that can never fire (docs/notes/subscribe-cannot-fire.md). Subscribe refuses one
@@ -44,7 +46,7 @@ func (m *Manager) checkPullRequest(caller context.Context, target string, c Cond
 			ErrFailedPrecondition, target)
 	}
 	return nil, "", fmt.Errorf("%w: pull request %s is closed, so %s cannot fire; reopen it and subscribe again, or use --until changed to hear if it reopens",
-		ErrFailedPrecondition, target, c)
+		ErrFailedPrecondition, target, publicvalue.Word(c))
 }
 
 // prCannotFire reports whether c cannot fire on p. diffPullRequest compares reviews,
@@ -63,7 +65,7 @@ func prCannotFire(c Condition, p PullRequestInfo) bool {
 }
 
 // prEndedWake is the last wake of sub, which can no longer fire on p after changes:
-// `Pull request acme/web#12 "Fix login": closed without merging, so checks_done can no
+// `Pull request acme/web#12 "Fix login": closed without merging, so checks-done can no
 // longer fire and the subscription ended. Subscribe again if it reopens.`
 func prEndedWake(sub Subscription, p PullRequestInfo, changes []PullRequestChange, at time.Time) Message {
 	payload := prPayload(sub, p, changes, at)
@@ -73,7 +75,7 @@ func prEndedWake(sub Subscription, p PullRequestInfo, changes []PullRequestChang
 		state, next = CondClosed, " Subscribe again if it reopens."
 	}
 	what := strings.TrimSuffix(prWakeTitle(state, p, nil), ".")
-	return wakeMessage(fmt.Sprintf("%s, so %s can no longer fire and the subscription ended.%s", what, sub.Condition, next), payload)
+	return wakeMessage(fmt.Sprintf("%s, so %s can no longer fire and the subscription ended.%s", what, publicvalue.Word(sub.Condition), next), payload)
 }
 
 // threadWarning is Subscribe's warning about a subscription to thread t that did not

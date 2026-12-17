@@ -17,8 +17,8 @@ import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
 import {
   AddPullRequestCommentResponseSchema,
-  CheckConclusion,
-  CheckStatus,
+  CheckConclusionSchema,
+  CheckStatusSchema,
   type GhService,
   MergePullRequestResponseSchema,
   PullRequestDetailSchema,
@@ -45,6 +45,7 @@ import type { InvokeOut } from "../gitops";
 import { callerThread } from "../invoke";
 import { methodNames, methodWords, reviewVerdicts } from "../prDetail";
 import { linkOwner } from "../prTask";
+import { publicValue } from "../publicValue";
 import { linkedPullRequestMsg, type World } from "../world";
 import type { AreaCommands, AreaService } from "./area";
 
@@ -114,8 +115,6 @@ function checkProvider(app: string, url: string): string {
   return /^https:\/\/github\.com\/[^/]+\/[^/]+\/actions\//.test(url) ? "github-actions" : "status";
 }
 
-/** lowerEnum: an enum's name without its prefix, lower case; "" for UNSPECIFIED. */
-const lowerEnum = (name: string | undefined) => (!name || name === "UNSPECIFIED" ? "" : name.toLowerCase());
 
 /** pr.checks: the pull request's checks (commands_pr_checks.go), message and PullRequestChecksJSON. */
 function prChecks(world: World, a: Args): Promise<InvokeOut> {
@@ -139,8 +138,8 @@ function prChecks(world: World, a: Args): Promise<InvokeOut> {
     return {
       name: c.name ?? "",
       ...(c.workflow ? { workflow: c.workflow } : {}),
-      status: lowerEnum(CheckStatus[c.status ?? CheckStatus.UNSPECIFIED]),
-      ...(lowerEnum(CheckConclusion[c.conclusion ?? CheckConclusion.UNSPECIFIED]) ? { conclusion: lowerEnum(CheckConclusion[c.conclusion ?? CheckConclusion.UNSPECIFIED]) } : {}),
+      status: publicValue(CheckStatusSchema, c.status),
+      ...(c.conclusion ? { conclusion: publicValue(CheckConclusionSchema, c.conclusion) } : {}),
       ...(app ? { app } : {}),
       provider: checkProvider(app, url),
       ...(url ? { url } : {}),

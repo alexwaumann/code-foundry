@@ -812,8 +812,8 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
   ["skill.search", {
     kind: "read", watch: true, prefetch: true, needs: "", args: {
       query: { type: "string", required: false },
-      kind: { type: "string", required: false, values: ["SKILL_KIND_UNSPECIFIED", "SKILL_KIND_PLUGIN", "SKILL_KIND_SKILL"] },
-      tier: { type: "string", required: false, values: ["SKILL_TIER_UNSPECIFIED", "SKILL_TIER_ENTERPRISE", "SKILL_TIER_COMMUNITY"] },
+      kind: { type: "string", required: false, values: ["plugin", "skill"] },
+      tier: { type: "string", required: false, values: ["public", "enterprise", "community"] },
       limit: { type: "number", required: false, min: 1 },
       offset: { type: "number", required: false, min: 0 },
     },

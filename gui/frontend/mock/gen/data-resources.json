@@ -3315,13 +3315,14 @@
         },
         {
           "name": "kind",
-          "type": "SKILL_KIND_UNSPECIFIED or SKILL_KIND_PLUGIN or SKILL_KIND_SKILL",
+          "type": "plugin or skill",
           "optional": true
         },
         {
           "name": "tier",
-          "type": "SKILL_TIER_UNSPECIFIED or SKILL_TIER_ENTERPRISE or SKILL_TIER_COMMUNITY",
-          "optional": true
+          "type": "public or enterprise or community",
+          "optional": true,
+          "doc": "enterprise or community. All of them if left out."
         },
         {
           "name": "limit",
@@ -4654,7 +4655,7 @@
         },
         {
           "name": "kinds",
-          "type": "list of string",
+          "type": "list of user-message or assistant-text or thinking or tool-call or permission or question or turn-end or error or compaction or command-output or note or html or theme",
           "optional": true,
           "doc": "Only items of these kinds."
         }
@@ -4978,7 +4979,7 @@
     "settings.schema": "settings.schema (read and watch): What each setting is: its title, type, default and allowed values, and where the settings page shows it. It changes when a plugin's commands or the user's themes come or go.\n  [keys]: list of string. Such as appearance.theme. Every setting if left out. One that does not exist is the error not-found.",
     "skill.installed": "skill.installed (read and watch): The skills and Claude Code plugins on this Mac, with the update each has.",
     "skill.registries": "skill.registries (read and watch): The marketplaces that Claude Code has. readAt moves about once an hour.",
-    "skill.search": "skill.search (read and watch): A search of what the marketplaces offer, best match first. It searches what the app read last.\n  [query]: string. Words that all have to be in the name, the description, the keywords or the author. Everything by name if left out.\n  [kind]: SKILL_KIND_UNSPECIFIED or SKILL_KIND_PLUGIN or SKILL_KIND_SKILL\n  [tier]: SKILL_TIER_UNSPECIFIED or SKILL_TIER_ENTERPRISE or SKILL_TIER_COMMUNITY\n  [limit]: number. 50 if left out, 500 at most.\n  [offset]: number. How many matches to skip.",
+    "skill.search": "skill.search (read and watch): A search of what the marketplaces offer, best match first. It searches what the app read last.\n  [query]: string. Words that all have to be in the name, the description, the keywords or the author. Everything by name if left out.\n  [kind]: plugin or skill\n  [tier]: public or enterprise or community. enterprise or community. All of them if left out.\n  [limit]: number. 50 if left out, 500 at most.\n  [offset]: number. How many matches to skip.",
     "terminal.get": "terminal.get (read and watch): One terminal.\n  id: string. The terminal's id, as terminal.list gives it.",
     "terminal.list": "terminal.list (read and watch): The app's terminals, oldest first: shells, actions, plugins' and skills' own, also those that have exited and are still shown. The command that runs in a shell is not among what it tells, since its arguments can hold a secret.",
     "terminal.text": "terminal.text (read and watch): What a terminal shows, as plain text: its screen, or more rows of what scrolled off it. A watch has it at most about ten times a second. Reading and watching leave the terminal as it is: neither resizes it, wakes it or keeps it open.\n  id: string. The terminal's id, as terminal.list gives it.\n  [rows]: number. The newest rows, this many. As many as its screen has if left out, and never more than 5000, or fewer in a very wide terminal.\n  [before]: number. Only rows before this one: the start of what you have, to read further back.\n  [unwrap]: bool. Joins the rows of a line that was too long for the terminal, so that a path or a message is in one piece.",
@@ -5002,7 +5003,7 @@
     "thread.search": "thread.search (read only): Searches the names of threads and what was said in them.\n  query: string. Words that must all be there. Text in quotes is one of them.\n  [projectIds]: list of string. Only threads that work in one of these projects.\n  [children]: bool. Also in threads that another thread made.\n  [subagents]: bool. Also in what subagents said.\n  [owned]: bool. Also in threads that a plugin keeps for itself.\n  [limit]: number. At most this many hits in all, and this many names, up to 500. 50 if left out.\n  [perThread]: number. At most this many hits of one thread. 5 if left out.",
     "thread.snooze-events": "thread.snooze-events (read only): What a thread can be snoozed until, as the app's menu lists it. It may ask GitHub about the thread's pull requests.\n  id: string. The thread's id. A plugin's page in a thread's tab has it from its view.",
     "thread.subscriptions": "thread.subscriptions (read and watch): What wakes a thread, or all of them: other threads, action runs, pull requests, events of plugins and timers.\n  [id]: string. Only what wakes this thread.",
-    "thread.transcript": "thread.transcript (read and watch): The conversation of a thread as the items the app shows, oldest first: its last ones, or those before another. Long texts and what tools were given and returned are cut, and thread.item has them whole. While Claude writes, a watch gives the page again at most 10 times a second.\n  id: string. The thread's id. A plugin's page in a thread's tab has it from its view.\n  [limit]: number. At most this many items, up to 200. 50 if left out. Fewer come when they are long, and earlier then says that there are more.\n  [before]: string. An item's id: the items before it. Take the first one of a page for the page before it.\n  [after]: string. An item's id: the items after it, the next ones first. Not with before.\n  [agent]: string. The toolUseId of a subagent in thread.agents: its own conversation. Without it those of subagents are left out.\n  [kinds]: list of string. Only items of these kinds.",
+    "thread.transcript": "thread.transcript (read and watch): The conversation of a thread as the items the app shows, oldest first: its last ones, or those before another. Long texts and what tools were given and returned are cut, and thread.item has them whole. While Claude writes, a watch gives the page again at most 10 times a second.\n  id: string. The thread's id. A plugin's page in a thread's tab has it from its view.\n  [limit]: number. At most this many items, up to 200. 50 if left out. Fewer come when they are long, and earlier then says that there are more.\n  [before]: string. An item's id: the items before it. Take the first one of a page for the page before it.\n  [after]: string. An item's id: the items after it, the next ones first. Not with before.\n  [agent]: string. The toolUseId of a subagent in thread.agents: its own conversation. Without it those of subagents are left out.\n  [kinds]: list of user-message or assistant-text or thinking or tool-call or permission or question or turn-end or error or compaction or command-output or note or html or theme. Only items of these kinds.",
     "thread.usage": "thread.usage (read and watch): The tokens used and what they cost, by model and day: those of one thread, of one of its subagents, or of all the threads there ever were. A watch has at most one value a second.\n  [id]: string. A thread's id: what it and its subagents used. Without it, what all threads used, with those that were removed, a plugin's own and the app's agents.\n  [agent]: string. The id of one of its subagents in thread.agents: what that one used.\n  [since]: string. YYYY-MM-DD in UTC: only what was used on that day and later.",
     "update.get": "update.get (read and watch): Whether there is a newer Code Foundry, and how far its download is. progress moves several times a second during one, so leave it out of select if you do not show it.",
     "workspace.get": "workspace.get (read and watch): One workspace. A watch of it is not woken by the others.\n  id: string. The workspace's id, as workspace.list gives it.",

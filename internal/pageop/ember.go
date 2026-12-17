@@ -148,7 +148,7 @@ func emberTaskSummary(t ember.Task, all []ember.Task) pageapi.EmberTaskSummary {
 			DescendantsWorking: w.Team.Working, DescendantsWaiting: w.Team.Waiting, DescendantsTotal: w.Team.Total,
 		}
 		if w.Setup != nil {
-			out.Thread.Setup = &pageapi.EmberWorkerSetup{Phase: pageapi.EmberSetupPhase(v1.ThreadSetupPhase(w.Setup.Phase).String()), Error: w.Setup.Error}
+			out.Thread.Setup = &pageapi.EmberWorkerSetup{Phase: named[pageapi.ThreadSetupPhase](v1.ThreadSetupPhase(w.Setup.Phase)), Error: w.Setup.Error}
 		}
 		for _, m := range w.Team.Members {
 			out.Thread.Descendants = append(out.Thread.Descendants, pageapi.EmberTeamMember{
@@ -160,34 +160,22 @@ func emberTaskSummary(t ember.Task, all []ember.Task) pageapi.EmberTaskSummary {
 	return out
 }
 
-// emberTaskState, threadState, threadStatus and reportStatus are a store's value by its name on
-// the wire, "" for none.
+// emberTaskState, threadState, threadStatus and reportStatus are a store's value as a page gets
+// it, "" for none.
 func emberTaskState(s ember.State) pageapi.EmberTaskState {
-	if s == ember.StateUnspecified {
-		return ""
-	}
-	return pageapi.EmberTaskState(v1.EmberTaskState(s).String())
+	return named[pageapi.EmberTaskState](v1.EmberTaskState(s))
 }
 
 func threadState(s thread.State) pageapi.ThreadState {
-	if v := v1.ThreadState(s); v != v1.ThreadState_THREAD_STATE_UNSPECIFIED {
-		return pageapi.ThreadState(v.String())
-	}
-	return ""
+	return named[pageapi.ThreadState](v1.ThreadState(s))
 }
 
 func threadStatus(s thread.Status) pageapi.ThreadStatus {
-	if v := v1.ThreadStatus(s); v != v1.ThreadStatus_THREAD_STATUS_UNSPECIFIED {
-		return pageapi.ThreadStatus(v.String())
-	}
-	return ""
+	return named[pageapi.ThreadStatus](v1.ThreadStatus(s))
 }
 
-func reportStatus(s thread.ReportStatus) pageapi.EmberReportStatus {
-	if v := v1.ThreadReportStatus(s); v != v1.ThreadReportStatus_THREAD_REPORT_STATUS_UNSPECIFIED {
-		return pageapi.EmberReportStatus(v.String())
-	}
-	return ""
+func reportStatus(s thread.ReportStatus) pageapi.ThreadReportStatus {
+	return named[pageapi.ThreadReportStatus](v1.ThreadReportStatus(s))
 }
 
 // utc is t as a page gets every time: in UTC, and zero for none.

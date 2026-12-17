@@ -105,7 +105,7 @@ func TestChecksCompleteness(t *testing.T) {
 	const (
 		yes, no, unknown = "yes", "no", "unknown"
 	)
-	passed := checksOf("c1", "SUCCESS", "SKIPPED")
+	passed := checksOf("c1", "success", "skipped")
 	states := []struct {
 		name string
 		make func(e *checksEnv)
@@ -151,9 +151,9 @@ func TestChecksCompleteness(t *testing.T) {
 		{`pr.checks.name =~ /^dep/`, no, unknown, unknown},
 		{`"status" in pr.checks.provider`, no, unknown, unknown},
 		// Some check is bad, and none is.
-		{`pr.checks.conclusion in ["SUCCESS", "FAILURE"]`, yes, yes, unknown},
-		{`!(pr.checks.conclusion in ["FAILURE", "CANCELLED"])`, yes, unknown, unknown},
-		{`!(pr.checks.conclusion =~ /^[^S]/)`, yes, unknown, unknown},
+		{`pr.checks.conclusion in ["success", "failure"]`, yes, yes, unknown},
+		{`!(pr.checks.conclusion in ["failure", "cancelled"])`, yes, unknown, unknown},
+		{`!(pr.checks.conclusion =~ /^[^s]/)`, yes, unknown, unknown},
 		{`thread && !("deploy" in pr.checks.name)`, yes, unknown, unknown},
 		{`project && !("deploy" in pr.checks.name)`, no, no, no},
 		{`thread || "deploy" in pr.checks.name`, yes, yes, yes},
@@ -192,7 +192,7 @@ func TestChecksCompleteness(t *testing.T) {
 
 // Whether the list is complete is news by itself, with the same checks in it.
 func TestChecksCompletenessIsAnnounced(t *testing.T) {
-	passed := checksOf("c1", "SUCCESS")
+	passed := checksOf("c1", "success")
 	for _, tt := range []struct {
 		name     string
 		from, to CheckList
@@ -207,13 +207,13 @@ func TestChecksCompletenessIsAnnounced(t *testing.T) {
 		{name: "an older copy now", from: passed, to: stale(passed), told: 1},
 		{name: "read again after a failure", from: stale(passed), to: passed, told: 1, ok: true},
 		{name: "failed", from: passed, err: errOffline, told: 1},
-		{name: "another head, then its checks", from: passed, to: checksOf("c2", "SUCCESS"), head: "c2", told: 2, ok: true},
+		{name: "another head, then its checks", from: passed, to: checksOf("c2", "success"), head: "c2", told: 2, ok: true},
 		{name: "another head, then a failure", from: passed, err: errOffline, head: "c2", told: 2},
 		{name: "the head that it has", from: passed, to: passed, head: "c1", ok: true},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
-				const clause = `!("FAILURE" in pr.checks.conclusion)`
+				const clause = `!("failure" in pr.checks.conclusion)`
 				e := newChecksEnv(t)
 				e.facts.list = tt.from
 				e.eval(clause)
@@ -236,7 +236,7 @@ func TestChecksCompletenessIsAnnounced(t *testing.T) {
 // Checks that cannot be read are tried again at growing intervals while someone asks, however
 // often, and whoever waits for them hears when they are there.
 func TestChecksRetry(t *testing.T) {
-	const clause = `!("FAILURE" in pr.checks.conclusion)`
+	const clause = `!("failure" in pr.checks.conclusion)`
 	synctest.Test(t, func(t *testing.T) {
 		e := newChecksEnv(t)
 		e.facts.err = errOffline
@@ -266,7 +266,7 @@ func TestChecksRetry(t *testing.T) {
 			}
 		}
 
-		e.facts.list, e.facts.err = checksOf("c1", "SUCCESS"), nil
+		e.facts.list, e.facts.err = checksOf("c1", "success"), nil
 		time.Sleep(checksFresh)
 		e.told()
 		e.eval(clause)

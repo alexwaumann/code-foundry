@@ -15,13 +15,13 @@ var (
 type DictationState string
 
 func (DictationState) Values() []string {
-	return prefixed("DICTATION_STATE_", "DISABLED", "NO_MODEL", "DOWNLOADING", "LOADING", "READY", "UNLOADED", "LISTENING", "ERROR")
+	return []string{"disabled", "no-model", "downloading", "loading", "ready", "unloaded", "listening", "error"}
 }
 
 // DictationSummary is dictation.status's result.
 type DictationSummary struct {
 	Enabled        bool                    `json:"enabled" doc:"The setting dictation.enabled."`
-	State          DictationState          `json:"state" doc:"UNLOADED: the Mac was short of memory, and the model is loaded again for the next session."`
+	State          DictationState          `json:"state" doc:"unloaded: the Mac was short of memory, and the model is loaded again for the next session."`
 	Error          string                  `json:"error,omitempty" doc:"Why it does not work, or why the last download failed."`
 	Model          DictationModel          `json:"model"`
 	Hardware       DictationHardware       `json:"hardware"`
@@ -74,7 +74,7 @@ type DictationAccessibility struct {
 type DictationTransport string
 
 func (DictationTransport) Values() []string {
-	return []string{"built_in", "bluetooth", "usb", "virtual", "continuity", "other"}
+	return []string{"built-in", "bluetooth", "usb", "virtual", "continuity", "other"}
 }
 
 // DictationInputs is the Mac's microphones.
@@ -110,7 +110,7 @@ type DictationMicrophone struct {
 type DictationEnd string
 
 func (DictationEnd) Values() []string {
-	return prefixed("DICTATION_END_REASON_", "STOPPED", "SILENCE", "DISABLED", "ERROR", "DISCARDED")
+	return []string{"stopped", "silence", "disabled", "failed", "discarded"}
 }
 
 // DictationTranscript is dictation.session's result.
@@ -119,7 +119,7 @@ type DictationTranscript struct {
 	ClientID  string       `json:"clientId,omitempty" doc:"As in dictation.status."`
 	Open      bool         `json:"open" doc:"The session goes on."`
 	StartedAt time.Time    `json:"startedAt,omitzero"`
-	EndReason DictationEnd `json:"endReason,omitempty" doc:"DISCARDED: the user cancelled it, and what was not a phrase yet is dropped."`
+	EndReason DictationEnd `json:"endReason,omitempty" doc:"discarded: the user cancelled it, and what was not a phrase yet is dropped."`
 	Phrases   []string     `json:"phrases" doc:"In order, each as it is inserted. A line break is meant, and can be all of one."`
 	Dropped   int          `json:"dropped" doc:"How many phrases there were before these: the last 500 are kept. dropped and the length of phrases together only grow in a session."`
 }

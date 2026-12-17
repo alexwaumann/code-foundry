@@ -7,6 +7,7 @@ import (
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/internal/publicvalue"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/internal/store/skill"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
@@ -77,18 +78,15 @@ const (
 
 func (skillSearch) Normalize(a *pageapi.SkillSearchArgs) error {
 	a.Query = strings.TrimSpace(a.Query)
-	if v1.SkillKind_value[string(a.Kind)] == 0 {
-		a.Kind = ""
-	}
-	if v1.SkillTier_value[string(a.Tier)] == 0 {
-		a.Tier = ""
+	if a.Tier != "" && publicvalue.Parse[v1.SkillTier](string(a.Tier)) == 0 {
+		return pageapi.Errorf(pageapi.Invalid, "a search is for the tier enterprise or community, or for all of them without one")
 	}
 	return checkLimit(&a.Limit, defaultSkills, maxSkills)
 }
 
 func (s skillSearch) Read(ctx context.Context, a pageapi.SkillSearchArgs) (out pageapi.SkillSearchResult, err error) {
 	res, err := answer(s.Skill.Search(ctx, connect.NewRequest(&v1.SearchSkillsRequest{
-		Query: a.Query, Kind: v1.SkillKind(v1.SkillKind_value[string(a.Kind)]), Tier: v1.SkillTier(v1.SkillTier_value[string(a.Tier)]),
+		Query: a.Query, Kind: publicvalue.Parse[v1.SkillKind](string(a.Kind)), Tier: publicvalue.Parse[v1.SkillTier](string(a.Tier)),
 		Limit: int32(a.Limit), Offset: a.Offset,
 	})))
 	if err != nil {

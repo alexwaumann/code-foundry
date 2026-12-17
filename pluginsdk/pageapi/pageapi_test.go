@@ -97,8 +97,8 @@ func checkArg(f Field, top bool) error {
 		return nil
 	case k == reflect.String:
 		return checkEnum(t, f.Name)
-	case top && t == reflect.TypeFor[[]string]():
-		return nil
+	case top && k == reflect.Slice && t.Elem().Kind() == reflect.String:
+		return checkEnum(t.Elem(), f.Name)
 	case top && k == reflect.Struct && t.Name() != "":
 		for _, member := range Fields(t) {
 			if err := checkArg(member, false); err != nil {

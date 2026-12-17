@@ -226,7 +226,7 @@ func TestRestartWakeMessage(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := wakeRestartPayload{Kind: "restart", RestartedAt: "2026-10-19T10:45:50.000Z", Subscriptions: 3, Interrupted: []wakeInterrupted{
-		{ID: "s-a", Name: "Tests", Reason: ReasonDaemonStopped}, {ID: "s-b", Name: "Docs", Reason: ReasonDaemonStopped}}}
+		{ID: "s-a", Name: "Tests", Reason: "daemon-stopped"}, {ID: "s-b", Name: "Docs", Reason: "daemon-stopped"}}}
 	if got.Kind != want.Kind || got.RestartedAt != want.RestartedAt || got.Subscriptions != want.Subscriptions ||
 		!slices.Equal(got.Interrupted, want.Interrupted) || got.OwnTurnInterrupted {
 		t.Errorf("payload = %+v, want %+v", got, want)
@@ -295,7 +295,7 @@ func TestRestartWakesDelivered(t *testing.T) {
 	}
 	var notice wakeRestartPayload
 	if err := json.Unmarshal(p.Wakes[0], &notice); err != nil || notice.Kind != "restart" || len(notice.Interrupted) != 2 ||
-		notice.Subscriptions != 2 || notice.Interrupted[0].Reason != ReasonDaemonStopped {
+		notice.Subscriptions != 2 || notice.Interrupted[0].Reason != "daemon-stopped" {
 		t.Errorf("notice (%v) = %+v", err, notice)
 	}
 	for _, id := range []string{r.subA, r.subB} {
@@ -356,7 +356,7 @@ func TestRestartWakesAfterCrash(t *testing.T) {
 	r.m.DeliverRestartWakes()
 	items := r.waitItems(r.parent.ID, "the restart wake", func(items []Item) bool { return len(wakes(items)) == 1 })
 	w := wakes(items)[0]
-	if !strings.Contains(w.WakeTitle, "2 of your child threads were interrupted") || !strings.Contains(w.WakeJSON, `"reason": "daemon restarted"`) {
+	if !strings.Contains(w.WakeTitle, "2 of your child threads were interrupted") || !strings.Contains(w.WakeJSON, `"reason": "daemon-restarted"`) {
 		t.Errorf("wake: %s\n%s", w.WakeTitle, w.WakeJSON)
 	}
 }

@@ -19,6 +19,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/api"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/pageop"
+	"github.com/alexwaumann/code-foundry/internal/publicvalue"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
@@ -86,7 +87,7 @@ func TestWrongArguments(t *testing.T) {
 		"theme.check":        {`{"id":""}`},
 		"notification.list":  {`{"closed":true}`, `{"closed":-1}`, `{"closed":501}`},
 		"notification.get":   {`{}`, `{"id":" "}`},
-		"skill.search":       {`{"limit":0}`, `{"limit":501}`, `{"offset":-1}`, `{"kind":"plugin"}`},
+		"skill.search":       {`{"limit":0}`, `{"limit":501}`, `{"offset":-1}`, `{"kind":"SKILL_KIND_PLUGIN"}`, `{"tier":"public"}`},
 		"plugin.get":         {`{}`, `{"name":" "}`},
 		"plugin.logs":        {`{}`, `{"name":"a","limit":0}`, `{"name":"a","limit":1001}`, `{"name":"a","before":0}`},
 		"plugin.environment": {`{"plugin":"a"}`},
@@ -305,31 +306,16 @@ func (s *selections) Select(ctx context.Context, o thread.ListOptions) (thread.S
 	return s.ThreadStore.Select(ctx, o)
 }
 
-// The words a page filters by and those it gets are the app's, none left out.
+// A page filters threads by the words that it gets, and the store's filter knows each of them.
 func TestThreadStates(t *testing.T) {
-	for _, tc := range []struct {
-		words  []string
-		number func(string) int32
-		names  map[int32]string
-		wire   []string
-	}{
-		{pageapi.ThreadStatusFilter("").Values(), func(s string) int32 { return int32(command.ThreadListStatus(s)) }, v1.ThreadStatus_name, pageapi.ThreadStatus("").Values()},
-		{pageapi.ThreadStateFilter("").Values(), func(s string) int32 { return int32(command.ThreadListState(s)) }, v1.ThreadState_name, pageapi.ThreadState("").Values()},
-	} {
-		var filtered, all []string
-		for _, w := range tc.words {
-			filtered = append(filtered, tc.names[tc.number(w)])
+	for _, w := range pageapi.ThreadStatus("").Values() {
+		if got := publicvalue.Of(command.ThreadListStatus(w)); got != w {
+			t.Errorf("threads of status %s are asked for as %q", w, got)
 		}
-		for n, name := range tc.names {
-			if n != 0 {
-				all = append(all, name)
-			}
-		}
-		for _, l := range [][]string{filtered, all, tc.wire} {
-			slices.Sort(l)
-		}
-		if !slices.Equal(filtered, all) || !slices.Equal(tc.wire, all) {
-			t.Errorf("the app has %v, a page filters by %v and gets %v", all, filtered, tc.wire)
+	}
+	for _, w := range pageapi.ThreadState("").Values() {
+		if got := publicvalue.Of(command.ThreadListState(w)); got != w {
+			t.Errorf("threads of state %s are asked for as %q", w, got)
 		}
 	}
 }
@@ -373,6 +359,8 @@ func TestThreadSummaryHasAllThatIsDeclared(t *testing.T) {
 			full.ProtoReflect().Set(f, something(f, full.ProtoReflect().NewField(f)))
 		}
 	}
+	// The texts that are one of a few.
+	full.DisconnectReason, full.SnoozeEvent.Kind, full.SnoozeEvent.Condition = "daemon stopped", "plugin", "fired"
 	raw, err := plugin.EncodeResult(pageop.ThreadSummary(full), "a thread")
 	if err != nil {
 		t.Fatal(err)

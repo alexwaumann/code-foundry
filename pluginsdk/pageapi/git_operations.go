@@ -57,14 +57,14 @@ type GitOpState string
 
 // The values of GitOpState.
 const (
-	GitOpQueued    GitOpState = "queued"
-	GitOpRunning   GitOpState = "running"
-	GitOpSucceeded GitOpState = "succeeded"
-	GitOpFailed    GitOpState = "failed"
+	GitOpQueued  GitOpState = "queued"
+	GitOpRunning GitOpState = "running"
+	GitOpDone    GitOpState = "done"
+	GitOpFailed  GitOpState = "failed"
 )
 
 func (GitOpState) Values() []string {
-	return []string{string(GitOpQueued), string(GitOpRunning), string(GitOpSucceeded), string(GitOpFailed)}
+	return []string{string(GitOpQueued), string(GitOpRunning), string(GitOpDone), string(GitOpFailed)}
 }
 
 // GitOperationLog is git.operation.output's result.

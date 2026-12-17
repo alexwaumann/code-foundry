@@ -13,9 +13,9 @@ export function mount(Page) {
 /** @param {Thread} thread */
 export function status(thread) {
   switch (thread.status) {
-    case 'THREAD_STATUS_BUSY': return 'Working'
-    case 'THREAD_STATUS_NEEDS_ATTENTION': return 'Waiting'
-    case 'THREAD_STATUS_ERROR': return 'Error'
+    case 'busy': return 'Working'
+    case 'attention': return 'Waiting'
+    case 'error': return 'Error'
     default: return 'Idle'
   }
 }

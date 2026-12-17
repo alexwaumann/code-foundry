@@ -5,9 +5,9 @@ import { useDraft, useResource, view, type DialogValue, type PullRequestTarget }
 
 type Verdict = "comment" | "approve" | "request-changes";
 const given: Partial<Record<string, { verdict: Verdict; label: string; icon: typeof Eye }>> = {
-  PULL_REQUEST_REVIEW_STATE_APPROVED: { verdict: "approve", label: "You approved", icon: CircleCheck },
-  PULL_REQUEST_REVIEW_STATE_CHANGES_REQUESTED: { verdict: "request-changes", label: "You requested changes", icon: CircleX },
-  PULL_REQUEST_REVIEW_STATE_COMMENTED: { verdict: "comment", label: "You commented", icon: MessageSquare },
+  approved: { verdict: "approve", label: "You approved", icon: CircleCheck },
+  "changes-requested": { verdict: "request-changes", label: "You requested changes", icon: CircleX },
+  commented: { verdict: "comment", label: "You commented", icon: MessageSquare },
 };
 
 const fields = [
@@ -25,7 +25,7 @@ export function Review({ target, head, onProblem }: { target: PullRequestTarget;
   useEffect(() => () => asking.current?.abort(), []);
   const pr = detail?.summary;
   const me = login ? detail?.reviewers.find((one) => !one.isTeam && one.login.toLowerCase() === login) : undefined;
-  if (head === undefined || !pr || pr.state !== "PULL_REQUEST_STATE_OPEN" || !view.dialogs || !(detail.viewerCanUpdate || me?.requested)) return null;
+  if (head === undefined || !pr || pr.state !== "open" || !view.dialogs || !(detail.viewerCanUpdate || me?.requested)) return null;
   const mine = me?.requested ? undefined : given[me?.state ?? ""];
   const own = login !== "" && pr.author.toLowerCase() === login;
 

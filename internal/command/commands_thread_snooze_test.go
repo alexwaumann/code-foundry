@@ -96,8 +96,8 @@ func TestThreadSnooze(t *testing.T) {
 			wantReqs: []proto.Message{&v1.SnoozeThreadRequest{Id: "s5", Event: &v1.SnoozeEvent{PullRequest: "#812", Condition: "merged"}}}},
 		{name: "until checks finish by default", args: map[string]string{"id": "s5", "until-pr": "acme/web#812"}, current: idle,
 			wantReqs: []proto.Message{&v1.SnoozeThreadRequest{Id: "s5", Event: &v1.SnoozeEvent{PullRequest: "acme/web#812"}}}},
-		{name: "a thread snoozing itself until an event", ctx: command.Context{ActiveThreadID: "s5"}, args: map[string]string{"until-pr": "#812", "on": "checks_done"},
-			current: busy, wantReqs: []proto.Message{&v1.SnoozeThreadRequest{Id: "s5", ByThreadId: "s5", Event: &v1.SnoozeEvent{PullRequest: "#812", Condition: "checks_done"}}}},
+		{name: "a thread snoozing itself until an event", ctx: command.Context{ActiveThreadID: "s5"}, args: map[string]string{"until-pr": "#812", "on": "checks-done"},
+			current: busy, wantReqs: []proto.Message{&v1.SnoozeThreadRequest{Id: "s5", ByThreadId: "s5", Event: &v1.SnoozeEvent{PullRequest: "#812", Condition: "checks-done"}}}},
 		{name: "until a plugin's wake source", args: map[string]string{"id": "s5", "until-plugin": "hello/tick", "arg": "every=1h\nn=2"}, current: idle,
 			wantReqs: []proto.Message{&v1.SnoozeThreadRequest{Id: "s5", Event: &v1.SnoozeEvent{Plugin: "hello/tick", Args: map[string]string{"every": "1h", "n": "2"}}}}},
 		{name: "an event and a time", args: map[string]string{"id": "s5", "until-pr": "#1", "until": "1h"}, current: idle,
@@ -186,14 +186,14 @@ func TestThreadSnoozeEvents(t *testing.T) {
 		t.Errorf("empty = %q", res.Message)
 	}
 	b.Events = &v1.SnoozeEventsResponse{
-		PullRequests: []*v1.SnoozePullRequestEvents{{Target: "acme/web#812", Number: 812, Title: "Fix login", Conditions: []string{"checks_done", "merged"}}},
+		PullRequests: []*v1.SnoozePullRequestEvents{{Target: "acme/web#812", Number: 812, Title: "Fix login", Conditions: []string{"checks-done", "merged"}}},
 		Plugins:      []*v1.SnoozePluginEvent{{Target: "hello/tick", Title: "Tick", PluginName: "Hello", Args: map[string]string{"every": "10s", "a": "b"}}},
 	}
 	res, err = reg.Invoke(context.Background(), command.Context{}, "thread.snooze.events", map[string]string{"id": "s5"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := "#812 Fix login\n  --until-pr acme/web#812 --on checks_done\n  --until-pr acme/web#812 --on merged\n" +
+	want := "#812 Fix login\n  --until-pr acme/web#812 --on checks-done\n  --until-pr acme/web#812 --on merged\n" +
 		"Tick (Hello): --until-plugin hello/tick --arg a=b --arg every=10s"
 	if res.Message != want {
 		t.Errorf("message =\n%s\nwant\n%s", res.Message, want)

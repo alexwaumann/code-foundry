@@ -21,7 +21,7 @@ import (
 // (surface/open), watchers going from none to some and back flip surface/visibility, and
 // the last one leaving starts a grace after which it is closed (surface/close, reason
 // idle). An open instance whose thread or project goes away is closed at once
-// (context_gone), and one whose when clause stops holding too (unavailable; it reopens
+// (context-gone), and one whose when clause stops holding too (unavailable; it reopens
 // for its watchers when the clause holds again): see recheck. The instance keeps its
 // last view, so a returning watcher paints at once. Views do not go on the bus: each
 // watcher pulls the instance's latest state, coalesced.

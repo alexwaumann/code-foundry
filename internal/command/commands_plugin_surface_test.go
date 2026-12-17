@@ -146,7 +146,7 @@ func TestPullRequestChecks(t *testing.T) {
 			}
 			js, _ := json.Marshal(res.JSON)
 			for _, want := range []string{`"repo":"o/r","number":7`, `"status":"completed","conclusion":"failure","app":"github-actions","provider":"github-actions"`,
-				`"name":"lint","status":"in_progress","provider":"github-actions"`, `"name":"jenkins","status":"pending","provider":"status"`} {
+				`"name":"lint","status":"in-progress","provider":"github-actions"`, `"name":"jenkins","status":"pending","provider":"status"`} {
 				if !strings.Contains(string(js), want) {
 					t.Errorf("json lacks %s:\n%s", want, js)
 				}

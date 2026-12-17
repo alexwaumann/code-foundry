@@ -89,8 +89,8 @@ type wakeSiblingPending struct {
 
 // wakeBatchPayload is the JSON of thread wakes sent as one message.
 type wakeBatchPayload struct {
-	Kind  string `json:"kind"`  // "batch"
-	Wakes []any  `json:"wakes"` // wakeThreadPayload; a restart's notice first (wakeRestartPayload)
+	Kind  wakeWord `json:"kind"`  // "batch"
+	Wakes []any    `json:"wakes"` // wakeThreadPayload; a restart's notice first (wakeRestartPayload)
 }
 
 // joinsBatchLocked reports whether a thread wake for subscriber queued now joins one

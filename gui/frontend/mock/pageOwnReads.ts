@@ -12,6 +12,7 @@ import { MemorySnapshotSchema } from "../src/gen/codefoundry/v1/memory_pb";
 import { SearchActivitySchema, SearchEntrySchema } from "../src/gen/codefoundry/v1/search_pb";
 import { recordSearchError, searchMessages, searchRecords } from "./areas/ember";
 import { EMBER_DIR, unclosed } from "./ember";
+import { publicFollowUp } from "./emberFollowUps";
 import { inspectReset } from "./emberReset";
 import { CommandError } from "./errors";
 import { pageRefused, cleanAbs } from "./fsRules";
@@ -21,6 +22,7 @@ import { goQuote } from "./invoke";
 import { pageReadFailed, pageReadRefused } from "./pageReadFailed";
 import type { Answer } from "./pageReads";
 import { wire } from "./pageWire";
+import { publicWord } from "./publicValue";
 import type { World } from "./world";
 
 const text = (v: unknown) => (typeof v === "string" ? v : "");
@@ -35,7 +37,7 @@ type Task = Record<string, unknown> & { id: string };
 function board(world: World) {
   const b = wire(EmberBoardSchema, world.ember.board()) as { tasks: Task[]; timers: unknown[]; requests: unknown[]; followUps: unknown[]; followUpProposals: unknown[]; followUpError?: string };
   const all = world.ember.derived();
-  return { ...b, tasks: b.tasks.map((t): Task => {
+  return { ...b, followUps: b.followUps.map((f) => publicFollowUp(f as { state?: string })), tasks: b.tasks.map((t): Task => {
     const now = all.find((x) => x.id === t.id);
     return { ...t, unclosed: now ? unclosed(now, all) : "" };
   }) };
@@ -91,7 +93,7 @@ export const ownReads: Readonly<Record<string, Answer>> = {
     const around = text(args.around);
     if (around && (text(args.query).trim() || args.from || args.to || args.limit)) throw pageReadRefused("around is in place of a search: give nothing else with it");
     const { entries, more } = searchRecords(world, { ...recordSearch(args), around });
-    return dated({ entries: entries.map((e) => ({ ...e, state: e.state ? `EMBER_TASK_STATE_${e.state.toUpperCase()}` : "" })), more });
+    return dated({ entries: entries.map((e) => ({ ...e, state: publicWord(e.state ?? "") })), more });
   },
   "ember.memory.list": ({ world }) => ({ entries: world.ember.memory }),
   "ember.task.versions": ({ world, args }) => ({
@@ -146,7 +148,10 @@ export const ownReads: Readonly<Record<string, Answer>> = {
   },
   "search.recent": ({ world }) => ({ entries: world.searches.list().map((e) => wire(SearchEntrySchema, e)) }),
   "search.activity": ({ world }) => wire(SearchActivitySchema, world.searches.activity()),
-  "dictation.status": ({ world }) => wire(DictationSnapshotSchema, world.dictation.snapshot()),
+  "dictation.status": ({ world }) => {
+    const status = wire(DictationSnapshotSchema, world.dictation.snapshot()) as { inputs?: { devices: { transport: string }[] } };
+    return { ...status, inputs: status.inputs && { ...status.inputs, devices: status.inputs.devices.map((d) => ({ ...d, transport: publicWord(d.transport) })) } };
+  },
   "dictation.session": ({ world }) => world.dictation.transcript(),
 };
 

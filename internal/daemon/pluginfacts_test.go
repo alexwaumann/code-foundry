@@ -79,7 +79,7 @@ func TestPullRequestChecksFact(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if len(l.Runs) != 1 || l.Runs[0].Name != "test" || l.Runs[0].Conclusion != "SUCCESS" || l.Head != "c1" ||
+			if len(l.Runs) != 1 || l.Runs[0].Name != "test" || l.Runs[0].Conclusion != "success" || l.Head != "c1" ||
 				l.Truncated != tt.truncated || l.Failure != tt.failure {
 				t.Errorf("got %+v", l)
 			}

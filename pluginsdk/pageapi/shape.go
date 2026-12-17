@@ -105,12 +105,3 @@ func Values(t reflect.Type) []string {
 	}
 	return e.Values()
 }
-
-// prefixed spells a wire enum's values.
-func prefixed(prefix string, names ...string) []string {
-	out := make([]string, len(names))
-	for i, name := range names {
-		out[i] = prefix + name
-	}
-	return out
-}

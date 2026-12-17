@@ -32,10 +32,10 @@ func (p threadMCP) Read(ctx context.Context, a pageapi.ThreadIDArgs) (out pageap
 	for _, s := range res.GetStatus().GetServers() {
 		server := pageapi.MCPServer{
 			Name: s.GetName(), Status: named[pageapi.MCPServerStatus](s.GetStatus()), ServerName: s.GetServerName(), Version: s.GetVersion(),
-			Error: withoutCredentials(s.GetError()), Scope: s.GetScope(), Source: s.GetSource(), Transport: s.GetTransport(),
+			Error: withoutCredentials(s.GetError()), Scope: s.GetScope(), Source: s.GetSource(), Transport: closed[pageapi.MCPTransport](s.GetTransport()),
 		}
 		if server.Status == "" { // one that this version of the app does not know
-			server.Status = pageapi.MCPServerStatus(v1.McpServerStatus_MCP_SERVER_STATUS_PENDING.String())
+			server.Status = "pending"
 		}
 		for _, t := range s.GetTools() {
 			server.Tools = append(server.Tools, pageapi.MCPTool{

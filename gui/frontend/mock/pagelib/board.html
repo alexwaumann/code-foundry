@@ -46,7 +46,7 @@
                     {live.slice(0, 4).map((t) => (
                       <TableRow key={t.id}>
                         <TableCell className="max-w-64 truncate">{t.name}</TableCell>
-                        <TableCell><Badge variant="secondary">{t.status.replace("THREAD_STATUS_", "").replace("_", " ").toLowerCase()}</Badge></TableCell>
+                        <TableCell><Badge variant="secondary">{t.status}</Badge></TableCell>
                         <TableCell className="text-right">
                           <Button size="sm" variant="outline" onClick={() => setOpen(t)}><Info /> Details</Button>
                         </TableCell>

@@ -41,6 +41,10 @@ type CheckStatus string
 
 func (CheckStatus) Values() []string { return []string{"IN_PROGRESS", "completed", "unknown"} }
 
+type ThreadReportStatus string
+
+func (ThreadReportStatus) Values() []string { return []string{"failed", "finished"} }
+
 type method string
 
 func (method) Values() []string { return []string{"merge", "squash"} }
@@ -141,6 +145,12 @@ func TestRules(t *testing.T) {
 			`spelledWrong has the value "unknown" for none; leave the field out instead (value-unset)`,
 			`thing.wait --until has the value "checks_done"; write "checks-done" (value-spelling)`,
 			`thing.wait --until has the value "finished"; the contract's word is "done" (value-word)`,
+		}},
+		"a word that a set keeps": {declare: []func(*loader){
+			enums[ThreadReportStatus],
+			verbOf("thread.subscribe", command.NoJSON, command.ArgSpec{Name: "until", Type: command.Enum, Enum: []string{"finished", "failed", "canceled"}}),
+		}, want: []string{
+			`thread.subscribe --until has the value "canceled"; the contract's word is "cancelled" (value-word)`,
 		}},
 		"twins": {declare: []func(*loader){enums[methodAllowed], enums[method], enums[stepState], enums[jobState]}, want: []string{
 			`methodAllowed has the same values as method; use one type for both (value-twin)`,
@@ -263,6 +273,7 @@ type names struct {
 	IsError      bool      `json:"isError"`
 	FinishedAt   time.Time `json:"finishedAt,omitzero"`
 	LastUpdated  time.Time `json:"lastUpdated,omitzero"`
+	SnoozedUntil time.Time `json:"snoozedUntil,omitzero"`
 	Data         []byte    `json:"data"`
 	MimeType     string    `json:"mimeType"`
 	BaseRevision string    `json:"baseRevision"`

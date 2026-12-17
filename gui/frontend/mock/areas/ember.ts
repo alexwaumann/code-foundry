@@ -10,6 +10,7 @@ import { EmberTaskState } from "../../src/gen/codefoundry/v1/ember_pb";
 import { ThreadReportStatus, ThreadState, ThreadStatus } from "../../src/gen/codefoundry/v1/thread_lifecycle_pb";
 import { type CommandEntry, verb } from "../command";
 import { type BoardTask, type BoardThread, type MockRequest, type RequestMessage, EMBER_DIR, EmberError, newTaskId, open, type TaskUpdate, unclosed } from "../ember";
+import { publicFollowUp } from "../emberFollowUps";
 import { resetCommands } from "../emberReset";
 import { recalledChat, type Evidence } from "../emberRecall";
 import { CommandError, wrapError } from "../errors";
@@ -557,7 +558,7 @@ export const commands: AreaCommands = (world) => {
           result = { id: args.id, approved: args.approve === "true" };
         } else {
           if (user === (args.action === "deliver" || args.action === "ask")) throw new ConnectError("Not allowed to change this follow-up", Code.PermissionDenied);
-          result = agenda.act(args);
+          result = publicFollowUp(agenda.act(args));
         }
         if (name !== "list") ember.changed();
         return Promise.resolve({ message: "Follow-ups", resultJson: goJSON(result ?? {}) });

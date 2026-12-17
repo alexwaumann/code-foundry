@@ -255,7 +255,7 @@ describe("after a put-away from this window", () => {
 
 describe("Undo", () => {
   it("restores a time, a save, a PR and a plugin, groups new snoozes and leaves a refusal alone", async () => {
-    const event = { target: "acme/app#12", kind: "pull_request" as const, condition: "review", args: {}, label: "review", title: "", pluginName: "", waitingFor: "", sinceMs: NOW };
+    const event = { target: "acme/app#12", kind: "pull-request" as const, condition: "review", args: {}, label: "review", title: "", pluginName: "", waitingFor: "", sinceMs: NOW };
     const byId = {
       a: { ...thread("a", "A"), snoozedUntilMs: TOMORROW_9 },
       b: { ...thread("b", "B"), savedAtMs: NOW },

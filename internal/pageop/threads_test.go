@@ -16,12 +16,14 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/reflect/protoreflect"
 	"google.golang.org/protobuf/reflect/protoregistry"
+	"google.golang.org/protobuf/types/dynamicpb"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/internal/api"
 	"github.com/alexwaumann/code-foundry/internal/bus"
 	"github.com/alexwaumann/code-foundry/internal/pageop"
+	"github.com/alexwaumann/code-foundry/internal/publicvalue"
 	"github.com/alexwaumann/code-foundry/internal/store/action"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin/plugintest"
@@ -690,9 +692,9 @@ func TestThreadWords(t *testing.T) {
 			continue
 		}
 		var all []string
-		values := d.(protoreflect.EnumDescriptor).Values()
-		for i := 1; i < values.Len(); i++ {
-			all = append(all, string(values.Get(i).Name()))
+		enum := d.(protoreflect.EnumDescriptor)
+		for i := 1; i < enum.Values().Len(); i++ {
+			all = append(all, publicvalue.Of(dynamicpb.NewEnumType(enum).New(enum.Values().Get(i).Number())))
 		}
 		slices.Sort(all)
 		slices.Sort(words)

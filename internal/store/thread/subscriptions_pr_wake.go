@@ -6,23 +6,25 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/alexwaumann/code-foundry/internal/publicvalue"
 )
 
 // The wake message of a pull request subscription (subscriptions_pr.go):
 //
 //	[code-foundry wake] Pull request acme/web#210 "Retry backoff": checks done (4 passed, 0 failed).
 //	```json
-//	{ "kind": "pull_request", "subscription_id": "sub-…", "condition": "checks_done", "fired_at": "…",
+//	{ "kind": "pull-request", "subscription_id": "sub-…", "condition": "checks-done", "fired_at": "…",
 //	  "pull_request": { … }, "changes": [ { "kind": "checks", "old_checks": {…}, "new_checks": {…} } ] }
 //	```
 //
 // Counts and states only, never a review's or a comment's text.
 
 type wakePRPayload struct {
-	Kind           string         `json:"kind"`
+	Kind           wakeWord       `json:"kind"`
 	SubscriptionID string         `json:"subscription_id"`
 	Note           string         `json:"note,omitempty"`
-	Condition      Condition      `json:"condition"`
+	Condition      wakeWord       `json:"condition"`
 	FiredAt        string         `json:"fired_at"`
 	PullRequest    wakePR         `json:"pull_request"`
 	Changes        []wakePRChange `json:"changes"`
@@ -36,11 +38,11 @@ type wakePR struct {
 	Number         int            `json:"number"`
 	URL            string         `json:"url"`
 	Title          string         `json:"title"`
-	State          string         `json:"state"`
+	State          wakeWord       `json:"state"`
 	HeadSHA        string         `json:"head_sha"`
 	HeadRef        string         `json:"head_ref"`
 	Draft          bool           `json:"draft"`
-	ReviewDecision string         `json:"review_decision"`
+	ReviewDecision wakeWord       `json:"review_decision"`
 	Checks         wakeChecks     `json:"checks"`
 	Reviews        int            `json:"reviews"`
 	Comments       int            `json:"comments"`
@@ -50,57 +52,59 @@ type wakePR struct {
 }
 
 type wakeChecks struct {
-	State   string `json:"state"`
-	Total   int    `json:"total"`
-	Passed  int    `json:"passed"`
-	Failed  int    `json:"failed"`
-	Pending int    `json:"pending"`
-	Skipped int    `json:"skipped"`
+	State   wakeWord `json:"state"`
+	Total   int      `json:"total"`
+	Passed  int      `json:"passed"`
+	Failed  int      `json:"failed"`
+	Pending int      `json:"pending"`
+	Skipped int      `json:"skipped"`
 }
 
 type wakePRReview struct {
-	Author      string `json:"author"`
-	State       string `json:"state"`
-	SubmittedAt string `json:"submitted_at"`
+	Author      string   `json:"author"`
+	State       wakeWord `json:"state"`
+	SubmittedAt string   `json:"submitted_at"`
 }
 
 // wakePRChange is one change with only its kind's fields (the names are the
 // PullRequestChange proto's).
 type wakePRChange struct {
-	Kind              PRChangeKind `json:"kind"`
-	OldState          *string      `json:"old_state,omitempty"`
-	NewState          *string      `json:"new_state,omitempty"`
-	OldHeadSHA        *string      `json:"old_head_sha,omitempty"`
-	NewHeadSHA        *string      `json:"new_head_sha,omitempty"`
-	OldChecks         *wakeChecks  `json:"old_checks,omitempty"`
-	NewChecks         *wakeChecks  `json:"new_checks,omitempty"`
-	OldReviewDecision *string      `json:"old_review_decision,omitempty"`
-	NewReviewDecision *string      `json:"new_review_decision,omitempty"`
-	OldCount          *int         `json:"old_count,omitempty"`
-	NewCount          *int         `json:"new_count,omitempty"`
-	Requested         *[]string    `json:"requested,omitempty"`
-	ViewerRequested   *bool        `json:"viewer_requested,omitempty"`
-	OldDraft          *bool        `json:"old_draft,omitempty"`
-	NewDraft          *bool        `json:"new_draft,omitempty"`
-	OldTitle          *string      `json:"old_title,omitempty"`
-	NewTitle          *string      `json:"new_title,omitempty"`
+	Kind              wakeWord    `json:"kind"`
+	OldState          *wakeWord   `json:"old_state,omitempty"`
+	NewState          *wakeWord   `json:"new_state,omitempty"`
+	OldHeadSHA        *string     `json:"old_head_sha,omitempty"`
+	NewHeadSHA        *string     `json:"new_head_sha,omitempty"`
+	OldChecks         *wakeChecks `json:"old_checks,omitempty"`
+	NewChecks         *wakeChecks `json:"new_checks,omitempty"`
+	OldReviewDecision *wakeWord   `json:"old_review_decision,omitempty"`
+	NewReviewDecision *wakeWord   `json:"new_review_decision,omitempty"`
+	OldCount          *int        `json:"old_count,omitempty"`
+	NewCount          *int        `json:"new_count,omitempty"`
+	Requested         *[]string   `json:"requested,omitempty"`
+	ViewerRequested   *bool       `json:"viewer_requested,omitempty"`
+	OldDraft          *bool       `json:"old_draft,omitempty"`
+	NewDraft          *bool       `json:"new_draft,omitempty"`
+	OldTitle          *string     `json:"old_title,omitempty"`
+	NewTitle          *string     `json:"new_title,omitempty"`
 }
 
 func ptr[T any](v T) *T { return &v }
 
-func wakeChecksOf(c PRChecks) wakeChecks { return wakeChecks(c) }
+func wakeChecksOf(c PRChecks) wakeChecks {
+	return wakeChecks{State: wakeWord(c.State), Total: c.Total, Passed: c.Passed, Failed: c.Failed, Pending: c.Pending, Skipped: c.Skipped}
+}
 
 func wakePRChangeOf(c PullRequestChange) wakePRChange {
-	w := wakePRChange{Kind: c.Kind}
+	w := wakePRChange{Kind: wakeWord(c.Kind)}
 	switch c.Kind {
 	case PRChangeMerged, PRChangeClosed, PRChangeReopened:
-		w.OldState, w.NewState = ptr(c.OldState), ptr(c.NewState)
+		w.OldState, w.NewState = optionalWord(c.OldState), optionalWord(c.NewState)
 	case PRChangeHeadPushed:
 		w.OldHeadSHA, w.NewHeadSHA = ptr(c.OldHeadSHA), ptr(c.NewHeadSHA)
 	case PRChangeChecks:
 		w.OldChecks, w.NewChecks = ptr(wakeChecksOf(c.OldChecks)), ptr(wakeChecksOf(c.NewChecks))
 	case PRChangeReviewDecision:
-		w.OldReviewDecision, w.NewReviewDecision = ptr(c.OldReviewDecision), ptr(c.NewReviewDecision)
+		w.OldReviewDecision, w.NewReviewDecision = optionalWord(c.OldReviewDecision), optionalWord(c.NewReviewDecision)
 	case PRChangeReviews, PRChangeComments:
 		w.OldCount, w.NewCount = ptr(c.OldCount), ptr(c.NewCount)
 	case PRChangeReviewRequested:
@@ -122,15 +126,15 @@ func prWake(sub Subscription, p PullRequestInfo, changes []PullRequestChange, at
 // prPayload is the JSON of a wake of sub about p.
 func prPayload(sub Subscription, p PullRequestInfo, changes []PullRequestChange, at time.Time) wakePRPayload {
 	pr := wakePR{
-		Slug: p.Slug, Number: p.Number, URL: p.URL, Title: p.Title, State: p.State, HeadSHA: p.HeadSHA, HeadRef: p.HeadRef,
-		Draft: p.Draft, ReviewDecision: p.ReviewDecision, Checks: wakeChecksOf(p.Checks), Reviews: p.Reviews,
+		Slug: p.Slug, Number: p.Number, URL: p.URL, Title: p.Title, State: wakeWord(p.State), HeadSHA: p.HeadSHA, HeadRef: p.HeadRef,
+		Draft: p.Draft, ReviewDecision: wakeWord(p.ReviewDecision), Checks: wakeChecksOf(p.Checks), Reviews: p.Reviews,
 		Comments: p.Comments, ReviewRequests: append([]string{}, p.ReviewRequests...), LatestReviews: []wakePRReview{},
 		MergedAt: wakeTime(p.MergedAt),
 	}
 	for _, r := range p.LatestReviews {
-		pr.LatestReviews = append(pr.LatestReviews, wakePRReview{Author: r.Author, State: r.State, SubmittedAt: wakeTime(r.SubmittedAt)})
+		pr.LatestReviews = append(pr.LatestReviews, wakePRReview{Author: r.Author, State: wakeWord(r.State), SubmittedAt: wakeTime(r.SubmittedAt)})
 	}
-	payload := wakePRPayload{Kind: "pull_request", SubscriptionID: sub.ID, Note: sub.Note, Condition: sub.Condition, FiredAt: wakeTime(at),
+	payload := wakePRPayload{Kind: "pull-request", SubscriptionID: sub.ID, Note: sub.Note, Condition: wakeWord(sub.Condition), FiredAt: wakeTime(at),
 		PullRequest: pr, Changes: []wakePRChange{}}
 	for _, c := range changes {
 		payload.Changes = append(payload.Changes, wakePRChangeOf(c))
@@ -171,15 +175,15 @@ func prWhat(c Condition, p PullRequestInfo, changes []PullRequestChange) string 
 		return fmt.Sprintf("checks failed (%d failed, %d passed, %d pending)", ck.Failed, ck.Passed, ck.Pending)
 	case CondReview:
 		if _, ok := find(PRChangeReviews); !ok {
-			return "the review decision changed to " + cmpOrNone(p.ReviewDecision)
+			return "the review decision changed to " + cmpOrNone(publicvalue.Word(p.ReviewDecision))
 		}
 		var detail []string
 		latest := latestReview(p.LatestReviews)
 		if latest.State != "" {
-			detail = append(detail, latest.State+" by "+cmpOrNone(latest.Author))
+			detail = append(detail, publicvalue.Word(latest.State)+" by "+cmpOrNone(latest.Author))
 		}
 		if p.ReviewDecision != "" && p.ReviewDecision != latest.State {
-			detail = append(detail, "review decision "+p.ReviewDecision)
+			detail = append(detail, "review decision "+publicvalue.Word(p.ReviewDecision))
 		}
 		if len(detail) == 0 {
 			return "a review was submitted"
@@ -212,7 +216,7 @@ func prWhat(c Condition, p PullRequestInfo, changes []PullRequestChange) string 
 	}
 	var kinds []string
 	for _, ch := range changes {
-		kinds = append(kinds, string(ch.Kind))
+		kinds = append(kinds, publicvalue.Word(ch.Kind))
 	}
 	return "changed (" + strings.Join(kinds, ", ") + ")"
 }

@@ -8,6 +8,7 @@ import { ThreadSetupPhase, ThreadState, ThreadStatus, type ThreadSchema } from "
 import { MessageOrigin, MessageDelivery, ThreadRequestState, ToolCallStatus, type ThreadItemSchema, type ThreadPendingRequestSchema } from "../../../src/gen/codefoundry/v1/thread_pb";
 import { CommandError } from "../../errors";
 import { goQuote } from "../../invoke";
+import { publicWord } from "../../publicValue";
 import { requestStateWord } from "../../thread";
 import { fields, trimSpace } from "../../goStrings";
 
@@ -79,12 +80,12 @@ export function answeredLine(answers: Record<string, string>): string {
     .join("; ")}`;
 }
 
-/** describeRequest: a resolved request's outcome, e.g. "allowed (allow_session)". */
+/** describeRequest: a resolved request's outcome, e.g. "allowed (allow-session)". */
 export function describeRequest(it: ItemInit): string {
   const r = itemRequest(it);
   if (!r) return "answered";
   let out = requestStateWord(r.state ?? ThreadRequestState.UNSPECIFIED) || "unspecified";
-  if (r.decision) out += ` (${r.decision})`;
+  if (r.decision) out += ` (${publicWord(r.decision)})`;
   const answers = r.answers ?? {};
   const keys = Object.keys(answers).sort(byGo);
   if (keys.length > 0) out += `: ${keys.map((k) => `${k} = ${answers[k] ?? ""}`).join("; ")}`;

@@ -25,10 +25,10 @@ import (
 const CondRemoved Condition = "removed"
 
 type wakeRemovedPayload struct {
-	Kind           string            `json:"kind"`
+	Kind           wakeWord          `json:"kind"`
 	SubscriptionID string            `json:"subscription_id"`
 	Note           string            `json:"note,omitempty"`
-	Condition      Condition         `json:"condition"`
+	Condition      wakeWord          `json:"condition"`
 	FiredAt        string            `json:"fired_at"`
 	Thread         wakeRemovedThread `json:"thread"`
 }
@@ -83,7 +83,7 @@ func removedWake(sub Subscription, r RemovedThread, at time.Time) Message {
 
 // removedPayload is the JSON of a wake of sub about r, removed, fired at.
 func removedPayload(sub Subscription, r RemovedThread, at time.Time) wakeRemovedPayload {
-	p := wakeRemovedPayload{Kind: "thread", SubscriptionID: sub.ID, Note: sub.Note, Condition: CondRemoved, FiredAt: wakeTime(at), Thread: wakeRemovedThread{
+	p := wakeRemovedPayload{Kind: "thread", SubscriptionID: sub.ID, Note: sub.Note, Condition: wakeWord(CondRemoved), FiredAt: wakeTime(at), Thread: wakeRemovedThread{
 		ID: r.ID, Name: r.Name, ProjectID: r.ProjectID, CreatedBy: r.CreatedBy, Labels: r.Labels,
 		RemovedAt: wakeTime(r.RemovedAt), Report: wakeReportOf(r.Report),
 	}}

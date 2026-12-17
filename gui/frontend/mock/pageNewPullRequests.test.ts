@@ -26,7 +26,7 @@ it("has a new pull request in the dashboard, on its branch and as a summary with
 
   for (const [number, branch] of [[opened.number, `revert-138-${mine?.headRef ?? ""}`], [128, worktree.branch]] as const) {
     const row = (await read("pr.dashboard")).authored.find((pr) => pr.number === number);
-    expect(row).toMatchObject({ headRef: branch, state: "PULL_REQUEST_STATE_OPEN" });
+    expect(row).toMatchObject({ headRef: branch, state: "open" });
     expect((await read("pr.branch", { repo, branch })).pullRequests).toContainEqual(row);
     expect(await read("pr.summary", { repo, number })).toEqual(row);
   }

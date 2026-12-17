@@ -30,7 +30,7 @@ it("uses the original dashboard's whole-count axis for empty and populated plots
 });
 
 it("counts failing or pending checks instead of successful runs in the dashboard badge", () => {
-  const checks = { state: "CHECK_ROLLUP_STATE_SUCCESS", total: 6, passed: 5, skipped: 1, pending: 0, failed: 0 } as const;
+  const checks = { state: "success", total: 6, passed: 5, skipped: 1, pending: 0, failed: 0 } as const;
   expect(checksBadge(checks).text).toBe("6/6 passed");
   expect(checksBadge({ ...checks, passed: 2, pending: 3 }).text).toBe("3/6 pending");
   expect(checksBadge({ ...checks, passed: 4, failed: 1 }).text).toBe("1/6 failing");
@@ -39,9 +39,9 @@ it("counts failing or pending checks instead of successful runs in the dashboard
 
 it("separates workflow approvals, running checks and aggregate-only failures", () => {
   const checkRuns = [
-    { conclusion: "CHECK_CONCLUSION_ACTION_REQUIRED" },
-    { conclusion: "CHECK_CONCLUSION_UNSPECIFIED", status: "CHECK_STATUS_IN_PROGRESS" },
-    { conclusion: "CHECK_CONCLUSION_SUCCESS" },
+    { conclusion: "action-required" },
+    { status: "in-progress" },
+    { conclusion: "success" },
   ] as CheckRun[];
   const commit = { checks: { pending: 2, total: 3 }, checkRuns } as PullRequestDetail["commit"];
   const detail = { commit } as PullRequestDetail;

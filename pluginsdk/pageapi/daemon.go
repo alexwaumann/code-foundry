@@ -62,23 +62,28 @@ type CapabilitySkill struct {
 type UpdateState string
 
 func (UpdateState) Values() []string {
-	return prefixed("UPDATE_STATE_", "UNSPECIFIED", "IDLE", "AVAILABLE", "DOWNLOADING", "DOWNLOADED", "INSTALLED", "RESTART_REQUIRED", "FAILED")
+	return []string{"idle", "available", "downloading", "downloaded", "installed", "restart-required", "failed"}
 }
+
+// UpdateChannel is which releases the app follows.
+type UpdateChannel string
+
+func (UpdateChannel) Values() []string { return []string{"stable", "tip"} }
 
 // UpdateStatus is update.get's result.
 type UpdateStatus struct {
-	State          UpdateState `json:"state" doc:"DOWNLOADED installs when the user restarts the app. INSTALLED and RESTART_REQUIRED only wait for the restart."`
-	CurrentVersion string      `json:"currentVersion" doc:"The one that runs."`
-	LatestVersion  string      `json:"latestVersion" doc:"The newest of the channel, as of the last check. Empty before the first."`
-	TargetVersion  string      `json:"targetVersion" doc:"The one that state is about. Empty when that is IDLE."`
-	Channel        string      `json:"channel" doc:"stable or tip."`
-	Enabled        bool        `json:"enabled" doc:"This build looks for updates."`
-	DisabledReason string      `json:"disabledReason" doc:"Why not, if it does not."`
-	ReleaseRepo    string      `json:"releaseRepo" doc:"The GitHub repository of the releases."`
-	Checking       bool        `json:"checking"`
-	LastCheckedAt  time.Time   `json:"lastCheckedAt,omitzero"`
-	LastCheckError string      `json:"lastCheckError"`
-	NotesURL       string      `json:"notesUrl" doc:"What is new in targetVersion."`
-	Progress       string      `json:"progress" doc:"The latest line of the download, while there is one."`
-	FailureReason  string      `json:"failureReason" doc:"Why the update failed, when state is FAILED."`
+	State          UpdateState   `json:"state" doc:"downloaded installs when the user restarts the app. installed and restart-required only wait for the restart."`
+	CurrentVersion string        `json:"currentVersion" doc:"The one that runs."`
+	LatestVersion  string        `json:"latestVersion" doc:"The newest of the channel, as of the last check. Empty before the first."`
+	TargetVersion  string        `json:"targetVersion" doc:"The one that state is about. Empty when that is idle."`
+	Channel        UpdateChannel `json:"channel"`
+	Enabled        bool          `json:"enabled" doc:"This build looks for updates."`
+	DisabledReason string        `json:"disabledReason" doc:"Why not, if it does not."`
+	ReleaseRepo    string        `json:"releaseRepo" doc:"The GitHub repository of the releases."`
+	Checking       bool          `json:"checking"`
+	LastCheckedAt  time.Time     `json:"lastCheckedAt,omitzero"`
+	LastCheckError string        `json:"lastCheckError"`
+	NotesURL       string        `json:"notesUrl" doc:"What is new in targetVersion."`
+	Progress       string        `json:"progress" doc:"The latest line of the download, while there is one."`
+	FailureReason  string        `json:"failureReason" doc:"Why the update failed, when state is failed."`
 }

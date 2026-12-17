@@ -172,13 +172,13 @@ const CONDITION_NAMES: Partial<Record<C, string>> = {
   [C.DISCONNECTED]: "disconnected",
   [C.FINISHED]: "finished",
   [C.FIRED]: "fired",
-  [C.CHECKS_DONE]: "checks_done",
-  [C.CHECKS_PASSED]: "checks_passed",
-  [C.CHECKS_FAILED]: "checks_failed",
+  [C.CHECKS_DONE]: "checks-done",
+  [C.CHECKS_PASSED]: "checks-passed",
+  [C.CHECKS_FAILED]: "checks-failed",
   [C.REVIEW]: "review",
   [C.COMMENT]: "comment",
-  [C.REVIEW_REQUESTED]: "review_requested",
-  [C.HEAD_PUSHED]: "head_pushed",
+  [C.REVIEW_REQUESTED]: "review-requested",
+  [C.HEAD_PUSHED]: "head-pushed",
   [C.MERGED]: "merged",
   [C.CLOSED]: "closed",
   [C.CHANGED]: "changed",
@@ -238,7 +238,7 @@ function outputTail(s: string, max = 4 << 10): string {
 
 /** runWake: `Action "Tests" run r-1 finished with exit 0.` */
 export function runWake(sub: WakeInit, run: WakeRun, at: Date): WakeMessage {
-  const p: Record<string, unknown> = { kind: "action_run", subscription_id: sub.id ?? "" };
+  const p: Record<string, unknown> = { kind: "action-run", subscription_id: sub.id ?? "" };
   if (sub.note) p.note = sub.note;
   Object.assign(p, {
     condition: "finished",
@@ -287,7 +287,7 @@ export interface WakeChecks {
   skipped: number;
 }
 
-/** PullRequestChange: one change a poll saw, its kind as the store names it ("checks", "merged", …). */
+/** PullRequestChange: one change a poll saw, its kind as a wake names it ("checks", "merged", …). */
 export interface WakePRChange {
   kind: string;
   oldState: string;
@@ -317,20 +317,20 @@ function changeJson(c: WakePRChange): Record<string, unknown> {
     case "reopened":
       Object.assign(w, { old_state: c.oldState, new_state: c.newState });
       break;
-    case "head_pushed":
+    case "head-pushed":
       Object.assign(w, { old_head_sha: c.oldHeadSha, new_head_sha: c.newHeadSha });
       break;
     case "checks":
       Object.assign(w, { old_checks: c.oldChecks, new_checks: c.newChecks });
       break;
-    case "review_decision":
+    case "review-decision":
       Object.assign(w, { old_review_decision: c.oldReviewDecision, new_review_decision: c.newReviewDecision });
       break;
     case "reviews":
     case "comments":
       Object.assign(w, { old_count: c.oldCount, new_count: c.newCount });
       break;
-    case "review_requested":
+    case "review-requested":
       Object.assign(w, { requested: [...c.requested], viewer_requested: c.viewerRequested });
       break;
     case "draft":
@@ -371,13 +371,13 @@ function prWhat(c: C | undefined, p: WakePR, changes: readonly WakePRChange[]): 
       return n === 1 ? `a new comment (${String(ch?.newCount ?? 0)} in all)` : `${String(n)} new comments (${String(ch?.newCount ?? 0)} in all)`;
     }
     case C.REVIEW_REQUESTED: {
-      const ch = find("review_requested");
+      const ch = find("review-requested");
       let who = [...(ch?.requested ?? [])];
       if (ch?.viewerRequested && who.length === 0) who = ["you"];
       return who.length === 0 ? "a review was requested" : `a review was requested from ${who.join(", ")}`;
     }
     case C.HEAD_PUSHED: {
-      const ch = find("head_pushed");
+      const ch = find("head-pushed");
       return `new commits were pushed (head ${shortSha(ch?.oldHeadSha ?? "")} → ${shortSha(ch?.newHeadSha ?? "")})`;
     }
     case C.MERGED:
@@ -397,7 +397,7 @@ function prWakeTitle(c: C | undefined, p: WakePR, changes: readonly WakePRChange
 
 /** prPayload. */
 function prPayload(sub: WakeInit, p: WakePR, changes: readonly WakePRChange[], at: Date, ended = false): Record<string, unknown> {
-  const payload: Record<string, unknown> = { kind: "pull_request", subscription_id: sub.id ?? "" };
+  const payload: Record<string, unknown> = { kind: "pull-request", subscription_id: sub.id ?? "" };
   if (sub.note) payload.note = sub.note;
   Object.assign(payload, {
     condition: conditionName(sub.condition),
@@ -790,7 +790,7 @@ function replySentence(sub: WakeInit): string {
 
 const partTitle = (p: Part) => joinSentences(threadWakeTitle(p.sub.condition, p.t, p.d), replySentence(p.sub));
 
-const STATUS_NAMES: Record<number, string> = { [ThreadStatus.UNSPECIFIED]: "unknown", [ThreadStatus.BUSY]: "busy", [ThreadStatus.IDLE]: "idle", [ThreadStatus.NEEDS_ATTENTION]: "needs_attention", [ThreadStatus.ERROR]: "error" };
+const STATUS_NAMES: Record<number, string> = { [ThreadStatus.UNSPECIFIED]: "unknown", [ThreadStatus.BUSY]: "busy", [ThreadStatus.IDLE]: "idle", [ThreadStatus.NEEDS_ATTENTION]: "attention", [ThreadStatus.ERROR]: "error" };
 const STATE_NAMES: Record<number, string> = { [ThreadState.STARTING]: "starting", [ThreadState.CONNECTED]: "connected", [ThreadState.CLOSING]: "closing", [ThreadState.DISCONNECTED]: "disconnected" };
 
 /** threadWakePayload. */
@@ -1858,7 +1858,7 @@ export function passUpAnswerWake(
   const head = { kind: "answer", thread: w.id, ...(w.name ? { name: w.name } : {}), question };
   if (kind === "permission") {
     const what = oneLine(trimSpace(`${r.displayName || r.toolName || ""} ${r.description || r.title || ""}`), MAX_HEADER_SUMMARY);
-    const word = !allow ? "deny" : decision === "allow-session" ? "allow_session" : "allow";
+    const word = !allow ? "deny" : decision === "allow-session" ? "allow-session" : "allow";
     payload = { ...head, asked: kind, decision: word, tool: r.toolName ?? "", ...(!allow && message ? { message } : {}) };
     const verb = !allow ? "denied" : decision === "allow-session" ? "allowed for the session" : "allowed";
     body = allow

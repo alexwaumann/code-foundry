@@ -82,7 +82,7 @@ nothing: the old process keeps running.
 | `command/invoke` | request (the command's `timeoutSeconds`) | `CommandRequest{command, args, context}` → `CommandResult{message, json, exitCode}` | `Plugin.Commands[command]` |
 | `surface/open` | request (5 s) | `SurfaceOpen{instance, surface, context, facts}` → `{}` | `Plugin.Surfaces[surface]` |
 | `surface/visibility` | notification | `{instance, visible}`: viewers went from none to some (also right after open) or back | `Surface.Visibility` |
-| `surface/close` | notification | `{instance, reason}`: `idle` (no viewer for 10 minutes), `context_gone` (thread archived or removed, project removed), `unavailable` (the `when` stopped holding) | `Surface.Close(reason)`; the SDK adds `shutdown` and `reopened` |
+| `surface/close` | notification | `{instance, reason}`: `idle` (no viewer for 10 minutes), `context-gone` (thread archived or removed, project removed), `unavailable` (the `when` stopped holding) | `Surface.Close(reason)`; the SDK adds `shutdown` and `reopened` |
 | `surface/act` | request (10 s) | `SurfaceAct{instance, context, version, action, key}`: one of the page's actions → `{}` | `Surface.Act` |
 | `surface/request` | request (10 s) | `PageRequest{instance, version, name, input}` → the reply, for a request that the page named | `PageRequester.Request` |
 | `events/event` | notification | `Event{subscription, snapshot, event}` | `Plugin.OnEvent` |

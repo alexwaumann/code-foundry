@@ -20,7 +20,7 @@ type AppMemory struct {
 // MemoryLeftOut is why an entry is not given to threads.
 type MemoryLeftOut string
 
-func (MemoryLeftOut) Values() []string { return []string{"too_long", "entries", "bytes"} }
+func (MemoryLeftOut) Values() []string { return []string{"too-long", "entries", "bytes"} }
 
 // MemoryEntry is one of the user's preferences.
 type MemoryEntry struct {

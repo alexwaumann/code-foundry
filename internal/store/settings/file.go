@@ -16,6 +16,7 @@ import (
 	"github.com/BurntSushi/toml"
 
 	"github.com/alexwaumann/code-foundry/internal/model"
+	"github.com/alexwaumann/code-foundry/internal/publicvalue"
 )
 
 // File format: TOML, one table per group, keys without the group prefix:
@@ -188,7 +189,25 @@ func replaceRetired(raw map[string]string) (written map[string]string) {
 		}
 		raw[k] = strings.Join(out, ",")
 	}
+	if v, ok := raw[KeySnoozeEvents]; ok {
+		raw[KeySnoozeEvents] = respelledEvents(v)
+	}
 	return written
+}
+
+// respelledEvents is a file's threads.snooze_events with the events as they are spelled now:
+// a file can still say checks_done. Other words, and a value without an old one, stay.
+func respelledEvents(v string) string {
+	words := strings.Fields(v)
+	for i, w := range words {
+		if now := publicvalue.Word(w); now != w && slices.Contains(SnoozePullRequestEvents, now) {
+			words[i] = now
+		}
+	}
+	if slices.Equal(words, strings.Fields(v)) {
+		return v
+	}
+	return strings.Join(words, " ")
 }
 
 // dropRetiredKeys deletes raw's retiredKeys.

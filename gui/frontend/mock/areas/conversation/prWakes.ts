@@ -21,6 +21,7 @@ import { CommandError } from "../../errors";
 import type { WakeChecks, WakePR, WakePRChange } from "../../wakeText";
 import type { World } from "../../world";
 import { trimSpace } from "../../goStrings";
+import { publicWord } from "../../publicValue";
 
 type PrInit = MessageInitShape<typeof PullRequestSchema>;
 type ChangeInit = MessageInitShape<typeof PullRequestChangeSchema>;
@@ -30,7 +31,7 @@ const date = (ts: PrInit["mergedAt"]) => (ts ? timestampDate(ts as Parameters<ty
 /** prState: "open", "merged", "closed". */
 const prState = (s: PullRequestState | undefined) => (s === PullRequestState.MERGED ? "merged" : s === PullRequestState.CLOSED ? "closed" : s === PullRequestState.OPEN ? "open" : "");
 
-const enumName = (e: Record<number, string>, v: number | undefined) => (v ? (e[v] ?? "") : "");
+const enumName = (e: Record<number, string>, v: number | undefined) => (v ? publicWord(e[v] ?? "") : "");
 
 /** prChecks. */
 function prChecks(c: PrInit["checks"]): WakeChecks {
@@ -62,7 +63,7 @@ export function prInfo(p: PrInit): WakePR {
 /** prEvent's changes. */
 export function prChanges(changes: readonly ChangeInit[]): WakePRChange[] {
   return changes.map((c) => ({
-    kind: enumName(PullRequestChangeKind, c.kind).toLowerCase(),
+    kind: enumName(PullRequestChangeKind, c.kind),
     oldState: prState(c.oldState),
     newState: prState(c.newState),
     oldHeadSha: c.oldHeadSha ?? "",
@@ -96,11 +97,11 @@ export function lookupPullRequest(world: World, target: string): WakePR | undefi
 export function checksMeet(c: C | undefined, r: WakeChecks): boolean {
   switch (c) {
     case C.CHECKS_DONE:
-      return r.total > 0 && r.pending === 0 && r.state !== "PENDING" && r.state !== "EXPECTED";
+      return r.total > 0 && r.pending === 0 && r.state !== "pending" && r.state !== "expected";
     case C.CHECKS_PASSED:
-      return r.state === "SUCCESS";
+      return r.state === "success";
     case C.CHECKS_FAILED:
-      return r.state === "FAILURE" || r.state === "ERROR";
+      return r.state === "failure" || r.state === "error";
   }
   return false;
 }
@@ -140,19 +141,19 @@ export function matchPullRequest(c: C | undefined, p: WakePR, changes: readonly 
     case C.CHECKS_FAILED: {
       let cur = p.checks;
       let prev = cur;
-      const fresh = has("head_pushed", "appeared");
+      const fresh = has("head-pushed", "appeared");
       for (const x of changes) if (x.kind === "checks") [cur, prev] = [x.newChecks, x.oldChecks];
       if (p.state !== "open" || !checksMeet(c, cur) || (!fresh && checksMeet(c, prev))) return [];
-      return pick("appeared", "head_pushed", "checks");
+      return pick("appeared", "head-pushed", "checks");
     }
     case C.REVIEW:
-      return pick("review_decision", "reviews");
+      return pick("review-decision", "reviews");
     case C.COMMENT:
       return pick("comments");
     case C.REVIEW_REQUESTED:
-      return pick("review_requested");
+      return pick("review-requested");
     case C.HEAD_PUSHED:
-      return pick("head_pushed");
+      return pick("head-pushed");
     case C.MERGED:
     case C.CLOSED: {
       const kind = c === C.MERGED ? "merged" : "closed";

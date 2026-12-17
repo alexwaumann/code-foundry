@@ -70,11 +70,11 @@ func (p emberFollowUpList) Read(context.Context, pageapi.None) (pageapi.EmberFol
 	for i, f := range snap.FollowUps {
 		events := make([]pageapi.EmberFollowUpEvent, len(f.Events))
 		for j, e := range f.Events {
-			events[j] = pageapi.EmberFollowUpEvent{At: utc(e.At), Kind: e.Kind, Text: e.Text, ItemID: e.ItemID}
+			events[j] = pageapi.EmberFollowUpEvent{At: utc(e.At), Kind: closed[pageapi.EmberFollowUpEventKind](e.Kind), Text: e.Text, ItemID: e.ItemID}
 		}
 		out.FollowUps[i] = pageapi.EmberFollowUp{
 			ID: f.ID, RequestID: f.RequestID, Title: f.Title, Project: f.Project, Instruction: f.Instruction, At: utc(f.At),
-			State: pageapi.EmberFollowUpState(f.State), Revision: f.Revision, Outcome: f.Outcome, Question: f.Question, Choices: f.Choices,
+			State: closed[pageapi.EmberFollowUpState](f.State), Revision: f.Revision, Outcome: f.Outcome, Question: f.Question, Choices: f.Choices,
 			CreatedAt: utc(f.CreatedAt), UpdatedAt: utc(f.UpdatedAt), Events: events,
 		}
 	}
@@ -126,7 +126,7 @@ func (p emberMessages) Read(ctx context.Context, a pageapi.EmberSearchArgs) (pag
 	out := pageapi.EmberMessagePage{Messages: make([]pageapi.EmberMessage, len(found)), More: more}
 	for i, m := range found {
 		out.Messages[i] = pageapi.EmberMessage{
-			ItemID: m.ItemID, At: utc(m.At), Text: m.Text, Attachments: m.Attachments, RequestID: m.RequestID, TaskID: m.TaskID, Kind: pageapi.EmberMessageKind(m.Kind),
+			ItemID: m.ItemID, At: utc(m.At), Text: m.Text, Attachments: m.Attachments, RequestID: m.RequestID, TaskID: m.TaskID, Kind: closed[pageapi.EmberMessageKind](m.Kind),
 		}
 	}
 	n, err := pageSize(out.Messages, a.Limit)
@@ -190,7 +190,7 @@ func (p emberRecall) Read(ctx context.Context, a pageapi.EmberRecallArgs) (pagea
 	out := pageapi.EmberRecallResult{Entries: make([]pageapi.EmberRecord, len(found)), More: more, Warning: h.Warning}
 	for i, e := range found {
 		out.Entries[i] = pageapi.EmberRecord{
-			At: utc(e.At), Kind: pageapi.EmberRecordKind(e.Kind), Text: e.Text, ItemID: e.ItemID, RequestID: e.RequestID, RequestTitle: e.RequestTitle,
+			At: utc(e.At), Kind: closed[pageapi.EmberRecordKind](e.Kind), Text: e.Text, ItemID: e.ItemID, RequestID: e.RequestID, RequestTitle: e.RequestTitle,
 			TaskID: e.TaskID, TaskTitle: e.TaskTitle, Detail: e.Detail, Branch: e.Branch, Version: int(e.Version),
 		}
 		if s, err := ember.ParseState(e.State); err == nil {

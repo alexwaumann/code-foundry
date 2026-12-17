@@ -39,6 +39,16 @@ var gitHubs = []string{
 	"PullRequestReviewState", "PullRequestState", "ReviewDecision",
 }
 
+// kept are the sets that keep a word which the others do not use. A report says how the work
+// ended, and is told apart from the thread that gives it: that one is idle, its work is
+// finished. Who waits for a report waits for the same word.
+var kept = map[string]string{
+	"ThreadReportStatus":          "finished",
+	"ThreadSubscriptionCondition": "finished",
+	"thread.reports --status":     "finished",
+	"thread.subscribe --until":    "finished",
+}
+
 // ids are the sets whose values are not words but the names that somebody else gave.
 var ids = map[string]string{
 	"--model": "Claude Code's ids of its models",
@@ -86,7 +96,7 @@ func shared(values []string) string {
 
 // word is the contract's word for a value that is spelled right.
 func word(e enum, value string, beside []string) string {
-	if slices.Contains(gitHubs, e.name) {
+	if slices.Contains(gitHubs, e.name) || kept[e.name] == value {
 		return value
 	}
 	for _, w := range words {

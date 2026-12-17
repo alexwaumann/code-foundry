@@ -36,7 +36,7 @@ const field: SettingFieldView = {
   enumLabels: [],
   enumDescriptions: [],
   enumExamples: [],
-  defaultValue: "checks_done review merged",
+  defaultValue: "checks-done review merged",
   restartRequired: false,
   min: 0,
   max: 0,
@@ -86,13 +86,13 @@ describe("Events in “Until event”", () => {
     );
     expect(screen.getByRole("region", { name: "Events in “Until event”" })).toBeTruthy();
     expect(rows()).toEqual([
-      "checks_done on",
+      "checks-done on",
       "review on",
       "merged on",
       "comment off",
-      "head_pushed off",
+      "head-pushed off",
       "closed off",
-      "review_requested off",
+      "review-requested off",
       "plugin:doc-preview/deploy off",
       "plugin:hello/tick off",
     ]);
@@ -110,13 +110,13 @@ describe("Events in “Until event”", () => {
     const check = (word: string) => screen.getAllByTestId("snooze-events-row").find((r) => r.dataset.event === word)?.querySelector('[role="checkbox"]') as HTMLElement;
     fireEvent.click(check("plugin:hello/tick"));
     await act(() => Promise.resolve());
-    expect(save.fn).toHaveBeenLastCalledWith({ [KEY]: "checks_done review merged plugin:hello/tick" });
+    expect(save.fn).toHaveBeenLastCalledWith({ [KEY]: "checks-done review merged plugin:hello/tick" });
     fireEvent.click(check("review"));
     await act(() => Promise.resolve());
     fireEvent.click(check("closed"));
     await act(() => Promise.resolve());
-    expect(save.fn).toHaveBeenLastCalledWith({ [KEY]: "checks_done merged closed plugin:hello/tick" });
-    expect(rows().filter((r) => r.endsWith(" on"))).toEqual(["checks_done on", "merged on", "closed on", "plugin:hello/tick on"]);
+    expect(save.fn).toHaveBeenLastCalledWith({ [KEY]: "checks-done merged closed plugin:hello/tick" });
+    expect(rows().filter((r) => r.endsWith(" on"))).toEqual(["checks-done on", "merged on", "closed on", "plugin:hello/tick on"]);
   });
 
   it("stores none when the last one goes", async () => {
@@ -141,9 +141,9 @@ describe("Events in “Until event”", () => {
     const results = screen.getByTestId("settings-results");
     const editor = within(results).getByTestId("snooze-events-setting");
     expect(within(results).queryByRole("textbox")).toBeNull();
-    expect(within(editor).getAllByTestId("snooze-events-row").map((r) => r.dataset.event)).toEqual(["checks_done", "review", "merged", "comment", "head_pushed", "closed", "review_requested", "plugin:doc-preview/deploy", "plugin:hello/tick"]);
+    expect(within(editor).getAllByTestId("snooze-events-row").map((r) => r.dataset.event)).toEqual(["checks-done", "review", "merged", "comment", "head-pushed", "closed", "review-requested", "plugin:doc-preview/deploy", "plugin:hello/tick"]);
     fireEvent.click(within(editor).getAllByTestId("snooze-events-row").find((r) => r.dataset.event === "comment")?.querySelector('[role="checkbox"]') as HTMLElement);
     await act(() => Promise.resolve());
-    expect(save.fn).toHaveBeenLastCalledWith({ [KEY]: "checks_done review merged comment" });
+    expect(save.fn).toHaveBeenLastCalledWith({ [KEY]: "checks-done review merged comment" });
   });
 });

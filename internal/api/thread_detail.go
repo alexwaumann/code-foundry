@@ -28,7 +28,7 @@ func pendingDetailToProto(r *thread.PendingDetail) *v1.ThreadPendingDetail {
 	if r == nil {
 		return nil
 	}
-	p := &v1.ThreadPendingDetail{Kind: r.Kind, RequestId: r.RequestID, Tool: r.Tool, Input: jsonValue(r.Input),
+	p := &v1.ThreadPendingDetail{Kind: string(r.Kind), RequestId: r.RequestID, Tool: r.Tool, Input: jsonValue(r.Input),
 		Question: r.Question, Options: r.Options}
 	for _, q := range r.Questions {
 		p.Questions = append(p.Questions, &v1.ThreadPendingQuestion{Question: q.Question, Options: q.Options})

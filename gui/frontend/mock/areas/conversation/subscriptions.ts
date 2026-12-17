@@ -93,19 +93,19 @@ const CONDITIONS: Record<string, ThreadSubscriptionCondition> = {
   error: C.ERROR,
   disconnected: C.DISCONNECTED,
   finished: C.FINISHED,
-  checks_done: C.CHECKS_DONE,
-  checks_failed: C.CHECKS_FAILED,
-  checks_passed: C.CHECKS_PASSED,
+  "checks-done": C.CHECKS_DONE,
+  "checks-failed": C.CHECKS_FAILED,
+  "checks-passed": C.CHECKS_PASSED,
   review: C.REVIEW,
   comment: C.COMMENT,
-  review_requested: C.REVIEW_REQUESTED,
-  head_pushed: C.HEAD_PUSHED,
+  "review-requested": C.REVIEW_REQUESTED,
+  "head-pushed": C.HEAD_PUSHED,
   merged: C.MERGED,
   closed: C.CLOSED,
   changed: C.CHANGED,
   fired: C.FIRED,
 };
-const PR_CONDITIONS = ["checks_done", "checks_failed", "checks_passed", "review", "comment", "review_requested", "head_pushed", "merged", "closed", "changed"];
+const PR_CONDITIONS = ["checks-done", "checks-failed", "checks-passed", "review", "comment", "review-requested", "head-pushed", "merged", "closed", "changed"];
 
 /** pullRequestVerbs. */
 const PR_VERBS: Partial<Record<ThreadSubscriptionCondition, string>> = {
@@ -689,7 +689,7 @@ export function pullRequestChanged(world: World, e: PrChangedInit): void {
   // A snooze's subscription ends its thread's snooze instead of waking it (snooze_event.go).
   for (const t of [...world.threads.values()]) {
     const ev = t.snoozeEvent;
-    if (ev?.kind !== "pull_request" || ev.target !== target || !t.savedAt) continue;
+    if (ev?.kind !== "pull-request" || ev.target !== target || !t.savedAt) continue;
     const c = CONDITIONS[ev.condition];
     const matched = matchPullRequest(c, p, changes);
     if (matched.length > 0 || (prTerminal(c) && prAlreadyMet(c, p)) || prCannotFire(c, p)) world.endEventSnooze(t.id, upperFirst(prEndedBy(c, p, matched.length)));
@@ -697,11 +697,11 @@ export function pullRequestChanged(world: World, e: PrChangedInit): void {
 }
 
 /**
- * prlink_review_push.go: a delivered head_pushed wake records the pushed head on the
+ * prlink_review_push.go: a delivered head-pushed wake records the pushed head on the
  * subscriber's review link to the pull request, so the bell sees the push as taken.
  */
 function takeReviewPush(world: World, id: string, p: WakePR, matched: readonly WakePRChange[]): void {
-  const head = matched.findLast((c) => c.kind === "head_pushed" && c.newHeadSha !== "")?.newHeadSha ?? p.headSha;
+  const head = matched.findLast((c) => c.kind === "head-pushed" && c.newHeadSha !== "")?.newHeadSha ?? p.headSha;
   const t = world.threads.get(id);
   const url = `https://github.com/${p.slug}/pull/${String(p.number)}`.toLowerCase();
   const l = t?.linkedPullRequests.find((x) => x.review && x.url.toLowerCase() === url);
@@ -1090,7 +1090,7 @@ export function subscribe(
     targetId = prTarget(pr);
     cond = req.condition || C.CHECKS_DONE;
     if (!PR_CONDITIONS.includes(rawConditionName(cond))) {
-      throw new CommandError("invalid", `invalid argument: condition ${goQuote(condName)} is not a pull request's (want checks_done, checks_failed, checks_passed, review, comment, review_requested, head_pushed, merged, closed or changed)`);
+      throw new CommandError("invalid", `invalid argument: condition ${goQuote(condName)} is not a pull request's (want checks-done, checks-failed, checks-passed, review, comment, review-requested, head-pushed, merged, closed or changed)`);
     }
   } else if (plugin !== "") {
     const i = plugin.indexOf("/");

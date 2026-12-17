@@ -556,9 +556,9 @@ function lookupPr(w: World, target: string): PrInfo | undefined {
 
 /** checksMeet. */
 function checksMeet(c: string, r: PrInfo["checks"]): boolean {
-  if (c === "checks_done") return r.total > 0 && r.pending === 0 && r.state !== "PENDING" && r.state !== "EXPECTED";
-  if (c === "checks_passed") return r.state === "SUCCESS";
-  if (c === "checks_failed") return r.state === "FAILURE" || r.state === "ERROR";
+  if (c === "checks-done") return r.total > 0 && r.pending === 0 && r.state !== "PENDING" && r.state !== "EXPECTED";
+  if (c === "checks-passed") return r.state === "SUCCESS";
+  if (c === "checks-failed") return r.state === "FAILURE" || r.state === "ERROR";
   return false;
 }
 
@@ -566,7 +566,7 @@ function checksMeet(c: string, r: PrInfo["checks"]): boolean {
 function alreadyMet(c: string, p: PrInfo): boolean {
   if (c === "merged") return p.state === "merged";
   if (c === "closed") return p.state === "closed";
-  if (c === "checks_done" || c === "checks_passed" || c === "checks_failed") return p.state === "open" && checksMeet(c, p.checks);
+  if (c === "checks-done" || c === "checks-passed" || c === "checks-failed") return p.state === "open" && checksMeet(c, p.checks);
   return false;
 }
 
@@ -581,30 +581,30 @@ function cannotFire(c: string, p: PrInfo): boolean {
 function alreadyWords(c: string, p: PrInfo): string {
   const n = `#${String(p.number)}`;
   const ch = p.checks;
-  if (c === "checks_done") return `checks on ${n} already finished (${String(ch.passed)} passed, ${String(ch.failed)} failed)`;
-  if (c === "checks_passed") return `checks on ${n} already passed (${String(ch.passed)} of ${String(ch.total)})`;
-  if (c === "checks_failed") return `checks on ${n} already failed (${String(ch.failed)} of ${String(ch.total)})`;
+  if (c === "checks-done") return `checks on ${n} already finished (${String(ch.passed)} passed, ${String(ch.failed)} failed)`;
+  if (c === "checks-passed") return `checks on ${n} already passed (${String(ch.passed)} of ${String(ch.total)})`;
+  if (c === "checks-failed") return `checks on ${n} already failed (${String(ch.failed)} of ${String(ch.total)})`;
   return `${n} is already ${p.state}`;
 }
 
 /** canNoLonger. */
 function canNoLonger(c: string): string {
   return (
-    { checks_done: "finish its checks", checks_passed: "pass its checks", checks_failed: "fail its checks", review: "be reviewed", comment: "get a comment", review_requested: "get a review request", head_pushed: "get a push", merged: "be merged" }[c] ?? `be ${c}`
+    { "checks-done": "finish its checks", "checks-passed": "pass its checks", "checks-failed": "fail its checks", review: "be reviewed", comment: "get a comment", "review-requested": "get a review request", "head-pushed": "get a push", merged: "be merged" }[c] ?? `be ${c}`
   );
 }
 
 /** SnoozeEvent.Label's words for a condition. */
-const COND_LABEL: Record<string, string> = { checks_done: "checks", checks_passed: "checks pass", checks_failed: "checks fail", review: "review", comment: "comment", review_requested: "review request", head_pushed: "push", merged: "merged", closed: "closed" };
+const COND_LABEL: Record<string, string> = { "checks-done": "checks", "checks-passed": "checks pass", "checks-failed": "checks fail", review: "review", comment: "comment", "review-requested": "review request", "head-pushed": "push", merged: "merged", closed: "closed" };
 
 /** SnoozeEvent.WaitingFor for a pull request. */
 function waitingFor(c: string, n: string): string {
   return (
-    { checks_done: `checks finish on ${n}`, checks_passed: `checks pass on ${n}`, checks_failed: `checks fail on ${n}`, review: `${n} is reviewed`, comment: `${n} gets a comment`, review_requested: `a review is requested on ${n}`, head_pushed: `${n} gets a push`, merged: `${n} is merged`, closed: `${n} is closed` }[c] ?? `${n} ${c}`
+    { "checks-done": `checks finish on ${n}`, "checks-passed": `checks pass on ${n}`, "checks-failed": `checks fail on ${n}`, review: `${n} is reviewed`, comment: `${n} gets a comment`, "review-requested": `a review is requested on ${n}`, "head-pushed": `${n} gets a push`, merged: `${n} is merged`, closed: `${n} is closed` }[c] ?? `${n} ${c}`
   );
 }
 
-export const SNOOZE_CONDITIONS = ["checks_done", "review", "merged", "comment", "head_pushed", "closed", "review_requested", "checks_passed", "checks_failed"];
+export const SNOOZE_CONDITIONS = ["checks-done", "review", "merged", "comment", "head-pushed", "closed", "review-requested", "checks-passed", "checks-failed"];
 
 /** ThreadPullRequests: the thread's linked pull requests as targets, newest link first. */
 function threadPullRequests(s: MockThread): string[] {
@@ -649,14 +649,14 @@ function snoozeUntilEvent(w: World, s: MockThread, ev: NonNullable<SnoozeAsk["ev
   let next: MockSnoozeEvent;
   if (pr) {
     const target = snoozeTarget(s, pr);
-    const c = ev.condition || "checks_done";
-    if (!SNOOZE_CONDITIONS.includes(c)) throw invalidArgument(`a snooze takes checks_done, review, merged, comment, head_pushed, closed, review_requested, checks_passed or checks_failed, not "${c}"`);
+    const c = ev.condition || "checks-done";
+    if (!SNOOZE_CONDITIONS.includes(c)) throw invalidArgument(`a snooze takes checks-done, review, merged, comment, head-pushed, closed, review-requested, checks-passed or checks-failed, not "${c}"`);
     const p = lookupPr(w, target);
     const n = target.slice(target.lastIndexOf("#"));
     if (!p) throw precondition(`pull request ${target} does not exist, or this GitHub login cannot see it`);
     if (alreadyMet(c, p)) throw precondition(`${alreadyWords(c, p)}; there is nothing to wait for`);
     if (cannotFire(c, p)) throw precondition(`${n} is ${p.state}, so it can no longer ${canNoLonger(c)}`);
-    next = { kind: "pull_request", target, condition: c, args: {}, title: p.title, pluginName: "", label: `${n} ${COND_LABEL[c] ?? c}`, waitingFor: waitingFor(c, n), since: new Date() };
+    next = { kind: "pull-request", target, condition: c, args: {}, title: p.title, pluginName: "", label: `${n} ${COND_LABEL[c] ?? c}`, waitingFor: waitingFor(c, n), since: new Date() };
   } else {
     const [p = "", src = "", ...more] = plugin.split("/");
     if (!p || !src || more.length > 0) throw invalidArgument(`"${plugin}" is not <plugin>/<source> (code-foundry thread snooze events lists them)`);
@@ -687,8 +687,8 @@ function snoozeUntilEvent(w: World, s: MockThread, ev: NonNullable<SnoozeAsk["ev
 function pendingConditions(p: PrInfo): string[] {
   if (p.state !== "open" || p.draft) return [];
   return SNOOZE_CONDITIONS.filter((c) => {
-    if (c === "checks_passed" || c === "checks_failed") return false;
-    if (c === "checks_done") return !((p.checks.total === 0 && p.checks.state === "") || checksMeet("checks_done", p.checks));
+    if (c === "checks-passed" || c === "checks-failed") return false;
+    if (c === "checks-done") return !((p.checks.total === 0 && p.checks.state === "") || checksMeet("checks-done", p.checks));
     if (c === "review") return p.reviewDecision !== "APPROVED";
     return true;
   });

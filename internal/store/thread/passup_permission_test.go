@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/alexwaumann/code-foundry/internal/publicvalue"
 )
 
 // writeAllow is the spawn environment of a thread whose Claude asks to Write on its first
@@ -246,7 +248,7 @@ func TestPassUpPermissionAnswered(t *testing.T) {
 					t.Errorf("wake lacks %q:\n%s", s, wk.Text)
 				}
 			}
-			if !strings.Contains(wk.WakeJSON, `"asked": "permission"`) || !strings.Contains(wk.WakeJSON, `"decision": "`+tt.decision+`"`) {
+			if !strings.Contains(wk.WakeJSON, `"asked": "permission"`) || !strings.Contains(wk.WakeJSON, `"decision": "`+publicvalue.Word(tt.decision)+`"`) {
 				t.Errorf("wake json %s", wk.WakeJSON)
 			}
 			e.waitFor(lead.ID, "the overlay gone", func(s Thread) bool { return s.PassedUp == 0 })

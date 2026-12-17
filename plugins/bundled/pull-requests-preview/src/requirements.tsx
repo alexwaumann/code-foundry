@@ -27,11 +27,11 @@ function Runs({ detail, links, fix }: { detail: Detail; links: Links; fix?: () =
         const Mark = skip ? CircleDashed : outcome === "pending" ? CircleDot : outcome === "approval" ? ShieldAlert :
           outcome === "success" ? CircleCheck : CircleX;
         const label = check.name || check.workflow || check.app || "Check";
-        const result = outcome === "pending" ? check.status.replace("CHECK_STATUS_", "") : check.conclusion.replace("CHECK_CONCLUSION_", "");
+        const result = outcome === "pending" ? check.status : check.conclusion;
         return <div key={i} className="check">
           <Mark className={outcome === "pending" || outcome === "approval" ? "warning" : skip ? "muted" : outcome} />
           {check.url ? <button className="check-link" onClick={() => links.external(check.url)}>{label}<ExternalLink /></button> : label}
-          <span className="push muted">{outcome === "approval" ? "Needs approval" : result.toLowerCase().replaceAll("_", " ")}</span>
+          <span className="push muted">{outcome === "approval" ? "Needs approval" : (result ?? "").replaceAll("-", " ")}</span>
         </div>;
       })}
       {all && checkRuns.length === 0 && <div className="muted">Check details unavailable</div>}

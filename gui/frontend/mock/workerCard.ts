@@ -115,7 +115,7 @@ export function wakeItem(w: { title: string; json: string }): ItemInit["payload"
   return { case: "userMessage", value: { text: `[code-foundry wake] ${w.title}`, attachments: [], origin: MessageOrigin.WAKE, wakeTitle: w.title, wakeJson: w.json } };
 }
 
-const FINISHED = { status: "needs_attention", reason: "finished" };
+const FINISHED = { status: "attention", reason: "finished" };
 
 /** A turn end `secs` long at `at`. */
 function end(s: WorkerCardScript, at: Date, secs: number, cost: number): void {
@@ -184,7 +184,7 @@ export function scriptLead(s: WorkerCardScript, state: WorkerCardState): void {
   if (state === "passup-permission") {
     // The lead's answer was refused where it runs; its turn ended, and the app passed the prompt up.
     const p = PASSUP_PERMISSION;
-    s.it(wakeItem(workerWake(w3, ago(1), { status: "needs_attention", reason: "permission: Bash rm -rf dist" }, "")), { at: ago(1) });
+    s.it(wakeItem(workerWake(w3, ago(1), { status: "attention", reason: "permission: Bash rm -rf dist" }, "")), { at: ago(1) });
     s.tool("Bash", { command: `code-foundry thread respond --id ${w3.id} --request ${p.workerRequest} allow` },
       { output: "Permission to use Bash with command code-foundry thread respond has been denied.", status: ToolCallStatus.ERROR }, { at: sec(1, 4), until: sec(1, 5) });
     s.it({ case: "assistantText", value: { text: "My answer to the code block worker's `rm -rf dist` was refused." } }, { at: sec(1, 8) });
@@ -193,7 +193,7 @@ export function scriptLead(s: WorkerCardScript, state: WorkerCardState): void {
     return;
   }
   if (state === "needs") {
-    s.it(wakeItem(workerWake(w3, ago(1), { status: "needs_attention", reason: "permission: Bash rm -rf dist" }, "")), { at: ago(1) });
+    s.it(wakeItem(workerWake(w3, ago(1), { status: "attention", reason: "permission: Bash rm -rf dist" }, "")), { at: ago(1) });
     s.it({ case: "assistantText", value: { text: "The code block worker wants to run `rm -rf dist` in its checkout: that is yours to allow, in its thread." } }, { at: sec(1, 8) });
     end(s, sec(1, 9), 9, 0.05);
     return;

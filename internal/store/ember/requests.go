@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/alexwaumann/code-foundry/internal/publicvalue"
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
 )
 
@@ -166,7 +167,7 @@ func projectRequests(book requestBook, tasks []Task, chat []RequestMessage) ([]R
 			}
 		}
 		if j, ok := seen[id]; ok {
-			m.RequestID, m.Kind = id, kind
+			m.RequestID, m.Kind = id, publicvalue.Word(kind) // the book says followup
 			if kind == "decision" {
 				requests[j].DecisionIDs = append(requests[j].DecisionIDs, m.ItemID)
 			} else {

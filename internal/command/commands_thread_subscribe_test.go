@@ -119,7 +119,7 @@ func TestThreadSubscriptionCommands(t *testing.T) {
 		{name: "a pull request merged at once", cmd: "thread.subscribe", ctx: inThread, args: map[string]string{"pr": "acme/web#7", "until": "merged"}, fired: true,
 			wantMsg: "woke s-me at once: pr acme/web#7 already met the condition (merged); the one-shot subscription sub-1 is done"},
 		{name: "a pull request until settled", cmd: "thread.subscribe", ctx: inThread, args: map[string]string{"pr": "acme/web#7", "until": "settled"}, wantErr: command.ErrInvalidArgs},
-		{name: "a thread until checks_done", cmd: "thread.subscribe", ctx: inThread, args: map[string]string{"thread": "s-c", "until": "checks_done"}, wantErr: command.ErrInvalidArgs},
+		{name: "a thread until checks-done", cmd: "thread.subscribe", ctx: inThread, args: map[string]string{"thread": "s-c", "until": "checks-done"}, wantErr: command.ErrInvalidArgs},
 		{name: "a run until merged", cmd: "thread.subscribe", ctx: inThread, args: map[string]string{"run": "r-1", "until": "merged"}, wantErr: command.ErrInvalidArgs},
 		{name: "a run and a pull request", cmd: "thread.subscribe", ctx: inThread, args: map[string]string{"run": "r-1", "pr": "acme/web#7"}, wantErr: command.ErrInvalidArgs},
 		{name: "a run until finished", cmd: "thread.subscribe", ctx: inThread, args: map[string]string{"run": "r-1", "until": "finished"},

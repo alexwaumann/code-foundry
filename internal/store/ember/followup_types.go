@@ -1,6 +1,11 @@
 package ember
 
-import "time"
+import (
+	"slices"
+	"time"
+
+	"github.com/alexwaumann/code-foundry/internal/publicvalue"
+)
 
 // FollowUp is a one-shot commitment in the resident chat. Revision is the
 // receipt for each transition, including a request for a user decision.
@@ -19,6 +24,17 @@ type FollowUp struct {
 	CreatedAt   time.Time       `json:"createdAt"`
 	UpdatedAt   time.Time       `json:"updatedAt"`
 	Events      []FollowUpEvent `json:"events"`
+}
+
+// Public is f with the contract's words for its state and its events (attention, cancelled),
+// for what leaves the app. The book keeps its own (needs, canceled).
+func (f FollowUp) Public() FollowUp {
+	f.State = publicvalue.Word(f.State)
+	f.Events = slices.Clone(f.Events)
+	for i := range f.Events {
+		f.Events[i].Kind = publicvalue.Word(f.Events[i].Kind)
+	}
+	return f
 }
 
 type FollowUpEvent struct {

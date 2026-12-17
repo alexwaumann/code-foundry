@@ -374,7 +374,7 @@ describe("senderOf", () => {
   it.each([
     ["the user's", {}, ""],
     ["another thread's message", { from: { threadId: "s-9", relation: "worker", reply: "none" } }, "m:s-9"],
-    ["a thread's settle", { wake: { title: "", json: JSON.stringify({ kind: "thread", thread: { id: "s-1", status: "needs_attention", status_reason: "finished", created_by: "s-L" } }) } }, "w:t/s-1/done/s-L"],
+    ["a thread's settle", { wake: { title: "", json: JSON.stringify({ kind: "thread", thread: { id: "s-1", status: "attention", status_reason: "finished", created_by: "s-L" } }) } }, "w:t/s-1/done/s-L"],
     [
       "a batch with a failure and a prompt",
       {
@@ -384,7 +384,7 @@ describe("senderOf", () => {
             kind: "batch",
             wakes: [
               { kind: "thread", thread: { id: "a", status: "error", created_by: "L" } },
-              { kind: "thread", thread: { id: "b", status: "needs_attention", status_reason: "permission: Bash", created_by: "L" } },
+              { kind: "thread", thread: { id: "b", status: "attention", status_reason: "permission: Bash", created_by: "L" } },
             ],
           }),
         },
@@ -395,8 +395,8 @@ describe("senderOf", () => {
     // The user's answer to a question the lead passed up: the worker works on (docs/notes/pass-up-question.md).
     ["the user's answer to a passed-up question", { wake: { title: "", json: JSON.stringify({ kind: "answer", thread: "s-2", question: "?", answers: { "?": "a" } }) } }, "w:t/s-2/ask/"],
     ["a passed-up question skipped", { wake: { title: "", json: JSON.stringify({ kind: "answer", thread: "s-2", question: "?", skipped: true }) } }, "w:t/s-2/ask/"],
-    ["an action run", { wake: { title: "", json: JSON.stringify({ kind: "action_run", run: { id: "r", exit_code: 0 } }) } }, "w:x"],
-    ["a pull request", { wake: { title: "PR merged", json: JSON.stringify({ kind: "pull_request" }) } }, "w:x"],
+    ["an action run", { wake: { title: "", json: JSON.stringify({ kind: "action-run", run: { id: "r", exit_code: 0 } }) } }, "w:x"],
+    ["a pull request", { wake: { title: "PR merged", json: JSON.stringify({ kind: "pull-request" }) } }, "w:x"],
   ] as const)("%s", (_n, o, want) => {
     expect(senderOf(u(o as Partial<Extract<ThreadItemView, { kind: "user" }>>))).toBe(want);
   });

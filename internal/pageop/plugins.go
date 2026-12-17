@@ -151,7 +151,7 @@ func (p pluginLogs) Read(ctx context.Context, a pageapi.PluginLogsArgs) (out pag
 	out = pageapi.PluginLog{Path: res.GetPath(), Earlier: first > 0}
 	for _, l := range lines[first:] {
 		out.Lines = append(out.Lines, pageapi.PluginLogLine{
-			Seq: int32(l.GetSeq()), Time: timeOf(l.GetTime()), Source: l.GetSource(), Level: l.GetLevel(), Text: l.GetText(),
+			Seq: int32(l.GetSeq()), Time: timeOf(l.GetTime()), Source: closed[pageapi.PluginLogSource](l.GetSource()), Level: closed[pageapi.PluginLogLevel](l.GetLevel()), Text: l.GetText(),
 		})
 	}
 	return out, nil
@@ -267,7 +267,7 @@ var installPhases = map[plugin.InstallPhase]v1.PluginInstallPhase{
 func (p pluginInstalls) Read(context.Context, pageapi.None) (out pageapi.PluginInstallList, err error) {
 	for _, i := range p.Plugins().Store.Installs() {
 		out.Installs = append(out.Installs, pageapi.PluginInstall{
-			Ref: i.Ref, Name: i.Name, Version: i.Version, Phase: pageapi.PluginInstallPhase(installPhases[i.Phase].String()),
+			Ref: i.Ref, Name: i.Name, Version: i.Version, Phase: named[pageapi.PluginInstallPhase](installPhases[i.Phase]),
 			Message: withoutLogin(i.Message), Bytes: float64(i.Bytes), UpdatedAt: i.At,
 		})
 	}

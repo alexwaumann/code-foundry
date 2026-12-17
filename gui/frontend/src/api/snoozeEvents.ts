@@ -9,10 +9,10 @@ import { ms } from "./timestamp";
 
 /** What a snoozed thread waits on. */
 export interface ThreadSnoozeEventView {
-  kind: "pull_request" | "plugin";
+  kind: "pull-request" | "plugin";
   /** "owner/name#812", or "<plugin>/<source>". */
   target: string;
-  /** A pull request's condition (checks_done, merged, …); "fired" for a plugin. */
+  /** A pull request's condition (checks-done, merged, …); "fired" for a plugin. */
   condition: string;
   args: Readonly<Record<string, string>>;
   /** The pull request's title, or the wake source's. */
@@ -29,7 +29,7 @@ export interface ThreadSnoozeEventView {
 export function toSnoozeEventView(e: ThreadSnoozeEvent | undefined): ThreadSnoozeEventView | null {
   if (!e) return null;
   return {
-    kind: e.kind === "plugin" ? "plugin" : "pull_request",
+    kind: e.kind === "plugin" ? "plugin" : "pull-request",
     target: e.target,
     condition: e.condition,
     args: { ...e.args },
@@ -46,7 +46,7 @@ export interface SnoozePullRequestView {
   target: string;
   number: number;
   title: string;
-  /** Pending conditions in menu order: checks_done, review, merged, comment, head_pushed, closed, review_requested. */
+  /** Pending conditions in menu order: checks-done, review, merged, comment, head-pushed, closed, review-requested. */
   conditions: string[];
 }
 

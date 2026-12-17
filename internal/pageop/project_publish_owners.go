@@ -2,7 +2,6 @@ package pageop
 
 import (
 	"context"
-	"strings"
 
 	"connectrpc.com/connect"
 
@@ -34,7 +33,7 @@ func (p projectPublishOwners) Read(ctx context.Context, a pageapi.PublishOwnersA
 			owner.Kind = pageapi.OwnerOrganization
 		}
 		for _, v := range o.GetAllowed() {
-			owner.Allowed = append(owner.Allowed, pageapi.RepoVisibility(strings.ToLower(strings.TrimPrefix(v.String(), "REPOSITORY_VISIBILITY_"))))
+			owner.Allowed = append(owner.Allowed, named[pageapi.RepoVisibility](v))
 		}
 		out.Owners = append(out.Owners, owner)
 	}

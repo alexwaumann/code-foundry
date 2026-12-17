@@ -8,6 +8,7 @@ import (
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/internal/publicvalue"
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
 )
 
@@ -22,7 +23,7 @@ func (h *Thread) snoozeUntilEvent(ctx context.Context, m *v1.SnoozeThreadRequest
 	}
 	ev := m.GetEvent()
 	s, err := h.store.SnoozeUntilEvent(thread.AskedBy(ctx, m.GetByThreadId()), m.GetId(), thread.EventSnooze{
-		PullRequest: ev.GetPullRequest(), Condition: thread.Condition(ev.GetCondition()), Plugin: ev.GetPlugin(), Args: maps.Clone(ev.GetArgs()),
+		PullRequest: ev.GetPullRequest(), Condition: publicvalue.Stored(ev.GetCondition(), thread.SnoozeConditions), Plugin: ev.GetPlugin(), Args: maps.Clone(ev.GetArgs()),
 	})
 	if err != nil {
 		return nil, threadError(err)
@@ -38,10 +39,7 @@ func (h *Thread) SnoozeEvents(ctx context.Context, req *connect.Request[v1.Snooz
 	}
 	out := &v1.SnoozeEventsResponse{RecentPlugins: evs.RecentPlugins}
 	for _, p := range evs.PullRequests {
-		pr := &v1.SnoozePullRequestEvents{Target: p.Target, Number: int32(p.Number), Title: p.Title}
-		for _, c := range p.Conditions {
-			pr.Conditions = append(pr.Conditions, string(c))
-		}
+		pr := &v1.SnoozePullRequestEvents{Target: p.Target, Number: int32(p.Number), Title: p.Title, Conditions: publicvalue.Words(p.Conditions)}
 		out.PullRequests = append(out.PullRequests, pr)
 	}
 	for _, p := range evs.Plugins {
@@ -56,7 +54,7 @@ func snoozeEventToProto(e *thread.SnoozeEvent) *v1.ThreadSnoozeEvent {
 		return nil
 	}
 	return &v1.ThreadSnoozeEvent{
-		Kind: string(e.Kind), Target: e.Target, Condition: string(e.Condition), Args: maps.Clone(e.Args), Title: e.Title,
+		Kind: publicvalue.Word(e.Kind), Target: e.Target, Condition: publicvalue.Word(e.Condition), Args: maps.Clone(e.Args), Title: e.Title,
 		PluginName: e.PluginName, Label: e.Label(), WaitingFor: e.WaitingFor(), Since: timestamp(e.Since),
 	}
 }

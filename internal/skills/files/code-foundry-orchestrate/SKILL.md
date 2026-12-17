@@ -71,7 +71,7 @@ ones you create stay out of it: they are yours to answer.
      other, `--notify-group <name>` in place of it on each: one wake when all of them
      settled, and at once for a failure, a prompt or a question.
    - For a pull request's CI or review: `code-foundry thread subscribe --pr <owner/name#N>
-     --until checks_done --repeat` (or `--until review --repeat`), then end your turn (§4).
+     --until checks-done --repeat` (or `--until review --repeat`), then end your turn (§4).
 
    Pick ONE. With `--notify`, end your turn: no `thread wait` too, or every child wakes you twice.
 

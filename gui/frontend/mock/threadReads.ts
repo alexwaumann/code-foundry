@@ -5,7 +5,7 @@
  */
 import { createHash } from "node:crypto";
 import { setTimeout as sleep } from "node:timers/promises";
-import { create, toJson, type DescMessage, type MessageInitShape } from "@bufbuild/protobuf";
+import { create, type DescMessage, type MessageInitShape } from "@bufbuild/protobuf";
 import {
   CheckPlacementResponseSchema, RemovedThreadSchema, SnoozeEventsResponseSchema, ThreadCheckoutsResponseSchema, ThreadSchema,
 } from "../src/gen/codefoundry/v1/thread_lifecycle_pb";
@@ -24,6 +24,7 @@ import { pageReadFailed, pageReadRefused } from "./pageReadFailed";
 import type { PageRead } from "./pageReads";
 import { declaredValue } from "./pageResults";
 import { listPrompts } from "./prompts";
+import { publicJson } from "./publicValue";
 import { searchThreads } from "./search";
 import { builtinSlashCommandsFixture } from "./slashCommands";
 import { MOCK_ATTACHMENT, MOCK_ATTACHMENT_PNG } from "./thread";
@@ -33,7 +34,7 @@ import type { World } from "./world";
 type Json = Record<string, unknown>;
 
 /** A message as Go's getters see it: what has no value is not there, also an enum's first one. */
-const message = <D extends DescMessage>(schema: D, init: MessageInitShape<D>) => toJson(schema, create(schema, init)) as Json;
+const message = <D extends DescMessage>(schema: D, init: MessageInitShape<D>) => publicJson(schema, init);
 
 const text = (v: unknown) => (typeof v === "string" ? v : "");
 const list = (v: unknown) => (Array.isArray(v) ? v as Json[] : []);
@@ -159,7 +160,7 @@ function transcriptItem(init: MessageInitShape<typeof ThreadItemSchema>, whole: 
   const out: Json = { ...m, kind: KINDS[name], ordinal: number(m.ordinal), text: sized(name === "compaction" ? p.summary : p.text, MAX_TEXT) };
   switch (name) {
     case "userMessage":
-      out.message = { ...p, composerText: sized(p.composerText, MAX_TEXT), wake: sized(p.wakeJson, MAX_TOOL_TEXT), seedPrefix: sized(p.seedPrefix, MAX_TOOL_TEXT), origin: p.origin ?? "MESSAGE_ORIGIN_USER" };
+      out.message = { ...p, composerText: sized(p.composerText, MAX_TEXT), wake: sized(p.wakeJson, MAX_TOOL_TEXT), seedPrefix: sized(p.seedPrefix, MAX_TOOL_TEXT), origin: p.origin ?? "user" };
       break;
     case "assistantText":
       out.apiError = p.apiError;
@@ -258,7 +259,7 @@ function pending({ world, args }: PageRead) {
       const p = it.payload;
       if (p?.case !== "permission" && p?.case !== "question") return [];
       const m = message(ThreadItemSchema, it), r = m[p.case] as Json;
-      if (r.state !== "THREAD_REQUEST_STATE_PENDING") return [];
+      if (r.state !== "pending") return [];
       return [{ ...threadRequest(p.case, r, false), threadId: t.id, threadName: t.name, itemId: it.id, createdAt: text(m.createdAt), summary: waiting.find((w) => w.itemId === it.id)?.summary ?? "" }];
     });
   });
@@ -274,7 +275,7 @@ function agents({ world, args }: PageRead) {
     agents: world.logs.agentsOf(t.id).map((init) => {
       const r = message(ThreadAgentRunSchema, init), run = used.get(r.id);
       return {
-        ...r, contextTokens: number(r.totalTokens), toolUses: number(r.toolUses), durationMs: number(r.durationMs), status: r.status ?? "THREAD_AGENT_STATUS_DONE",
+        ...r, contextTokens: number(r.totalTokens), toolUses: number(r.toolUses), durationMs: number(r.durationMs), status: r.status ?? "done",
         costUsd: run?.costUsd, unpriced: run?.unpriced, usage: tokens(list(run?.usage)),
       };
     }),

@@ -160,9 +160,9 @@ type PRReviewArgs struct {
 // PRReviewRequestArgs are pr.review.request's.
 type PRReviewRequestArgs struct {
 	PullRequestTarget
-	Login     string         `json:"login"`
-	Kind      ReviewerChoice `json:"kind,omitempty"`
-	Requested *bool          `json:"requested,omitempty" doc:"False takes the request back."`
+	Login     string       `json:"login"`
+	Kind      ReviewerKind `json:"kind,omitempty"`
+	Requested *bool        `json:"requested,omitempty" doc:"False takes the request back."`
 }
 
 // PRCommentArgs are pr.comment's.
@@ -211,11 +211,6 @@ func (MergeMethod) Values() []string { return []string{"merge", "squash", "rebas
 type ReviewVerdict string
 
 func (ReviewVerdict) Values() []string { return []string{"approve", "comment", "request-changes"} }
-
-// ReviewerChoice is what a login names.
-type ReviewerChoice string
-
-func (ReviewerChoice) Values() []string { return []string{"user", "team"} }
 
 // ProjectSearch is one of the dashboard's two searches.
 type ProjectSearch string
@@ -268,15 +263,15 @@ type PullRequestChecks struct {
 
 // PullRequestCheck is one check of pr.checks.
 type PullRequestCheck struct {
-	Name        string    `json:"name"`
-	Workflow    string    `json:"workflow,omitempty"`
-	Status      string    `json:"status" doc:"queued, in_progress, completed, waiting, pending or requested."`
-	Conclusion  string    `json:"conclusion,omitempty" doc:"Once completed: success, failure, neutral, cancelled, skipped, timed_out, action_required, stale or startup_failure."`
-	App         string    `json:"app,omitempty" doc:"The GitHub App that ran it."`
-	Provider    string    `json:"provider" doc:"The app, github-actions, or status for a commit status."`
-	URL         string    `json:"url,omitempty"`
-	StartedAt   time.Time `json:"startedAt,omitzero"`
-	CompletedAt time.Time `json:"completedAt,omitzero"`
+	Name        string          `json:"name"`
+	Workflow    string          `json:"workflow,omitempty"`
+	Status      CheckStatus     `json:"status,omitempty"`
+	Conclusion  CheckConclusion `json:"conclusion,omitempty" doc:"Once it is completed."`
+	App         string          `json:"app,omitempty" doc:"The GitHub App that ran it."`
+	Provider    string          `json:"provider" doc:"The app, github-actions, or status for a commit status."`
+	URL         string          `json:"url,omitempty"`
+	StartedAt   time.Time       `json:"startedAt,omitzero"`
+	CompletedAt time.Time       `json:"completedAt,omitzero"`
 }
 
 // MergeOutcome is pr.merge's result, null when the host could not tell.
