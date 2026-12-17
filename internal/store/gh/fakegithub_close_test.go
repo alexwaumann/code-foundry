@@ -5,7 +5,8 @@ import "time"
 // fakeClose is whether the viewer may close and reopen pull requests: GitHub's
 // viewerCanClose (any state) and viewerCanReopen (closed only).
 type fakeClose struct {
-	denied bool // the viewer may neither close nor reopen
+	denied bool           // the viewer may neither close nor reopen
+	at     map[string]any // by PR id: closedAt, as the last of the two answered it
 }
 
 func (g *fakeGitHub) denyClose(denied bool) {
@@ -14,12 +15,15 @@ func (g *fakeGitHub) denyClose(denied bool) {
 	g.detail.close.denied = denied
 }
 
-// closeSettings adds viewerCanClose and viewerCanReopen to a PullRequestFull pull
-// request. Called with g.mu held.
+// closeSettings adds viewerCanClose, viewerCanReopen and a closed one's closedAt to a
+// PullRequestFull pull request. Called with g.mu held.
 func (g *fakeGitHub) closeSettings(p *PullRequest, repo map[string]any) {
 	if pr, ok := repo["pullRequest"].(map[string]any); ok {
 		pr["viewerCanClose"] = !g.detail.close.denied
 		pr["viewerCanReopen"] = !g.detail.close.denied && p.State == PullRequestClosed
+		if at := g.detail.close.at[p.ID]; at != nil && p.State == PullRequestClosed {
+			pr["closedAt"] = at
+		}
 	}
 }
 
@@ -63,6 +67,10 @@ func (g *fakeGitHub) closeOp(op string, vars map[string]any, data map[string]any
 	if p.State == PullRequestClosed {
 		closedAt = time.Now().UTC().Format(time.RFC3339)
 	}
+	if g.detail.close.at == nil {
+		g.detail.close.at = map[string]any{}
+	}
+	g.detail.close.at[id] = closedAt
 	data[field] = map[string]any{"pullRequest": map[string]any{
 		"state":           string(p.State),
 		"closedAt":        closedAt,

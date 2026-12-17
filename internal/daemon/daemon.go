@@ -47,6 +47,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/proxyfetch"
 	"github.com/alexwaumann/code-foundry/internal/shot"
 	"github.com/alexwaumann/code-foundry/internal/skills"
+	"github.com/alexwaumann/code-foundry/internal/store/gh"
 	"github.com/alexwaumann/code-foundry/internal/store/page"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/internal/store/project"
@@ -87,6 +88,8 @@ type Options struct {
 	// answer (it is still shutting down): auto-started daemons (daemon --wait-lock).
 	// Zero fails at once with ErrAlreadyRunning.
 	LockWait time.Duration
+	// GitHub changes how GitHub is asked, for a test: it answers itself, and needs no pauses.
+	GitHub func(*gh.Options)
 }
 
 // Run starts the daemon and blocks until ctx is cancelled or the process receives
@@ -175,7 +178,7 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 	clients := api.NewClients(pres)
 	// Scoped tokens (agent search's runs) the loopback listener accepts beside token.
 	caps := capability.NewRegistry(nil)
-	st, err := openStores(ctx, log, p, threadEnv(port, token), loopbackURL(port), caps, pres)
+	st, err := openStores(ctx, log, p, threadEnv(port, token), loopbackURL(port), caps, pres, opts.GitHub)
 	if err != nil {
 		return err
 	}

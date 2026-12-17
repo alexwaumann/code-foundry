@@ -12,13 +12,21 @@ import (
 type FileWritten struct{ Path string }
 
 // FileWritten is told of a file the app has written at path. The checkout it is in gets its
-// status read at once.
-func (g *Git) FileWritten(path string) {
+// status read at once: what it returns is closed once that is published, and nil for a file
+// that is in no checkout.
+func (g *Git) FileWritten(path string) (read <-chan struct{}) {
 	if real, err := filepath.EvalSymlinks(path); err == nil {
 		path = real
 	}
 	bus.Publish(g.bus, FileWritten{Path: path})
-	if _, w, ok := g.Snapshot().Containing(path); ok {
-		g.TouchNow(w.Path)
+	_, w, ok := g.Snapshot().Containing(path)
+	if !ok {
+		return nil
 	}
+	key, ok := g.statusKey(w.Path)
+	if !ok {
+		return nil
+	}
+	g.touch.cancel(key) // this covers a pending debounced one
+	return g.sched.requestHigh(key)
 }

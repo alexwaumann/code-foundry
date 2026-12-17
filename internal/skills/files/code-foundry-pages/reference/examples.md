@@ -18,8 +18,9 @@ is said in the page's own words from `json`, never the CLI's `text` sentence.
 
 `cf.watch` gives the selected fields now and after a change of one of them: no polling. The
 merge runs from the button's click; the app asks the user before it merges, and `head-sha`
-refuses a PR that moved since the page drew it. Each row keeps its own state, so a merge
-in flight or a decline stays on its row while the list updates.
+refuses a PR that moved since the page drew it. Once it is merged the watch leaves it out, and its
+row goes. Each row keeps its own state, so a merge in flight or a decline stays on its row while the
+list updates.
 
 ```html
 <!doctype html>
@@ -54,7 +55,6 @@ in flight or a decline stays on its row while the list updates.
       setBusy(true);
       // In the click handler, before any await: a merge changes something.
       cf.run("pr.merge", { "repo-slug": pr.repoSlug, number: pr.number, method: "merge", "head-sha": pr.headSha })
-        .then(() => setNote({ text: "merged", tone: "text-cf-success-text" }))
         .catch((e) => setNote(e.code === "declined" ? { text: "not merged", tone: "muted" } : { text: e.message, tone: "text-cf-error-text" }))
         .finally(() => setBusy(false)); // the button back either way
     };
@@ -64,7 +64,7 @@ in flight or a decline stays on its row while the list updates.
         <TableCell><Badge variant={tone(checks(pr))}>{checks(pr)}</Badge></TableCell>
         <TableCell className="text-right">
           {note && <span className={note.tone === "muted" ? "mr-2 text-cf-text-muted" : `mr-2 ${note.tone}`}>{note.text}</span>}
-          {green(pr) && note?.text !== "merged" && <Button size="sm" disabled={busy} onClick={merge}><GitMerge /> Merge</Button>}
+          {green(pr) && <Button size="sm" disabled={busy} onClick={merge}><GitMerge /> Merge</Button>}
         </TableCell>
       </TableRow>
     );

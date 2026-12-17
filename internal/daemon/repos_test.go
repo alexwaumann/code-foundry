@@ -78,7 +78,7 @@ func openedStores(t *testing.T, want ...string) (s *stores, home, dir string, li
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 	log := logged{want: want, lines: make(chan string, 64)}
-	s, err = openStores(ctx, slog.New(log), paths.New(cf), nil, "", capability.NewRegistry(nil), presence.New())
+	s, err = openStores(ctx, slog.New(log), paths.New(cf), nil, "", capability.NewRegistry(nil), presence.New(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}

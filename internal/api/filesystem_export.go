@@ -3,11 +3,13 @@ package api
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"connectrpc.com/connect"
 
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/fsx"
+	"github.com/alexwaumann/code-foundry/internal/store/gitops"
 )
 
 var _ command.FileExporter = (*Filesystem)(nil)
@@ -25,8 +27,9 @@ func (h *Filesystem) ExportTarget(_ context.Context, dir, rel string) (command.E
 	return exportTarget(res), nil
 }
 
-// ExportFile writes file.export's file with the File tab's writer, inside dir.
-func (h *Filesystem) ExportFile(_ context.Context, w command.ExportWrite) (command.ExportTarget, bool, error) {
+// ExportFile writes file.export's file with the File tab's writer, inside dir. A page that
+// exports one may show the checkout too, so it returns once that has the file.
+func (h *Filesystem) ExportFile(ctx context.Context, w command.ExportWrite) (command.ExportTarget, bool, error) {
 	req := fsx.WriteRequest{BaseDir: w.Dir, Path: w.Rel, Contents: w.Contents, Within: w.Dir, Force: w.Force}
 	switch {
 	case w.Replace != nil:
@@ -41,9 +44,16 @@ func (h *Filesystem) ExportFile(_ context.Context, w command.ExportWrite) (comma
 	if err := h.exportGuarded(look.Path); err != nil {
 		return command.ExportTarget{}, false, err
 	}
-	res, err := h.write(req)
+	res, shown, err := h.write(req)
 	if err != nil {
 		return command.ExportTarget{}, false, fileError(err)
+	}
+	if shown != nil {
+		select {
+		case <-shown:
+		case <-ctx.Done():
+		case <-time.After(gitops.SettleTimeout): // then it comes by itself
+		}
 	}
 	return exportTarget(res), res.Conflict, nil
 }

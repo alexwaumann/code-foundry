@@ -1,0 +1,279 @@
+package daemontest
+
+import (
+	"encoding/json"
+	"fmt"
+	"maps"
+	"regexp"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/alexwaumann/code-foundry/internal/store/gh"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
+)
+
+// world is a daemon, a page in it and what the actions so far have made there.
+type world struct {
+	*Daemon
+	t    *testing.T // of the whole story
+	page *page
+	// ids are what "$thread" in the table stands for.
+	ids map[string]string
+	// opened is what the page watches for each of watched.
+	opened map[string]string
+	// read is the number of the message up to which the page has been compared with new reads.
+	read uint64
+	// broken: an action did not run, so those after it have nothing to go by.
+	broken bool
+}
+
+var idRE = regexp.MustCompile(`\$[a-z][a-zA-Z]*`)
+
+// fill puts the ids in, and says which of them there are not.
+func (w *world) fill(s string) (out string, missing []string) {
+	return idRE.ReplaceAllStringFunc(s, func(id string) string {
+		v, ok := w.ids[id[1:]]
+		if !ok {
+			missing = append(missing, id)
+		}
+		return v
+	}), missing
+}
+
+func (w *world) filled(t *testing.T, s string) string {
+	t.Helper()
+	out, missing := w.fill(s)
+	if len(missing) > 0 {
+		t.Fatalf("%s: there is no %v: an action before this one was to make it", s, missing)
+	}
+	return out
+}
+
+func (w *world) args(t *testing.T, args Args) map[string]any {
+	t.Helper()
+	text, err := json.Marshal(args)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := map[string]any{}
+	if err := json.Unmarshal([]byte(w.filled(t, string(text))), &out); err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
+// open has the page watch everything that there now is to watch.
+func (w *world) open(t *testing.T) {
+	t.Helper()
+	var more, over []string
+	for _, watch := range watched {
+		call, missing := w.fill(watch)
+		if was := w.opened[watch]; len(missing) == 0 && was != call {
+			if was != "" {
+				over = append(over, was) // of another thread, say, than the one it now is about
+			}
+			w.opened[watch] = call
+			more = append(more, call)
+		}
+	}
+	if len(more) > 0 {
+		w.page.watch(t, more, over)
+		w.read = 0
+	}
+}
+
+// late reports that a change of the resource may still be on its way when everything that a
+// page's action waits for is there: what a terminal shows is told of a few times in a second,
+// and nothing waits for GitHub.
+func late(call string) bool {
+	return strings.HasPrefix(call, "terminal.text ") || strings.HasPrefix(call, "pr.") || strings.HasPrefix(call, "repo.")
+}
+
+// fetchedAt is when GitHub was last asked. An answer with nothing new in it moves that time and
+// is no change to tell of, so a page's may be older than that of a new read.
+const fetchedAt = "fetchedAt"
+
+// times say when the daemon last did or heard something, and searchUrl names it too. They move
+// with work that no action asked for, so that only they have moved is no change that one made.
+// lastActivityAt is told of every 15 seconds at most while a thread works.
+var times = []string{fetchedAt, "projectsFetchedAt", "searchUrl", "lastActivityAt"}
+
+// big reports that reading the resource takes longer than reading all the others. The page
+// watches it like them, but it is read again only after an action that changed it or is to,
+// and when the story ends.
+func big(call string) bool { return call == "settings.schema" || call == "daemon.capabilities" }
+
+// quiet takes what comes until nothing does any more, and everything that the page shows is
+// what a new read gives. It fails for those where the two differ though nothing is on its way,
+// and returns them.
+func (w *world) quiet(t *testing.T, skip func(call string) bool) (old []string) {
+	t.Helper()
+	for {
+		w.page.settle(t)
+		for w.page.waits() && w.page.take(t) {
+			continue // what it has just begun to watch
+		}
+		had, shows := w.page.taken, maps.Clone(w.page.shows)
+		fresh := w.page.fresh(t, skip)
+		w.page.settle(t)
+		if w.page.taken > had {
+			continue // the read may have what came in the meantime
+		}
+		old = differ(fresh, shows, fetchedAt)
+		if len(old) > 0 && !slices.ContainsFunc(old, func(call string) bool { return !late(call) }) && w.page.take(t) {
+			continue
+		}
+		for _, call := range old {
+			t.Errorf("the page shows an old %s: nothing told it of a change%s", call, apart(shows[call], fresh[call]))
+			w.page.shows[call] = fresh[call] // once is enough
+		}
+		w.read = w.page.taken
+		return old
+	}
+}
+
+// Run runs a story: each action after the one before it, in one daemon with one page open.
+func Run(t *testing.T, github func(*gh.Options), actions []Action) {
+	d := Start(t, github)
+	w := &world{Daemon: d, t: t, page: openPage(t, d), ids: map[string]string{"Root": d.Root}, opened: map[string]string{}}
+	// What the daemon finds out on its own soon after it starts.
+	first := `pr.viewer has not authenticated`
+	if github != nil {
+		first = `notification.list {"closed":50} has review-requested`
+	}
+	w.open(t)
+	w.comes(t, first, nil)
+	for _, a := range actions {
+		t.Run(a.Name, func(t *testing.T) { w.do(t, a) })
+		if w.broken {
+			return
+		}
+	}
+	w.quiet(t, func(string) bool { return false })
+}
+
+// comes waits until the page shows what an Action's Until says.
+func (w *world) comes(t *testing.T, until string, before map[string]string) {
+	t.Helper()
+	call, text, another := strings.Cut(w.filled(t, until), " has another ")
+	least := 1
+	if another {
+		least += strings.Count(before[call], text)
+	} else {
+		call, text, _ = strings.Cut(call, " has ")
+	}
+	for strings.Count(w.page.shows[call], text) < least {
+		if !w.page.take(t) {
+			t.Fatalf("it never came to %s: %s", until, w.page.shows[call])
+		}
+	}
+}
+
+func resource(call string) string {
+	name, _, _ := strings.Cut(call, " ")
+	return name
+}
+
+func resources(calls []string) []string {
+	var out []string
+	for _, call := range calls {
+		out = append(out, resource(call))
+	}
+	slices.Sort(out)
+	return slices.Compact(out)
+}
+
+// do runs an action of the table and checks what the page then has.
+func (w *world) do(t *testing.T, a Action) {
+	w.broken = true
+	for _, step := range a.Before {
+		step(t, w)
+		w.read = 0
+	}
+	w.open(t)
+	if w.page.settle(t); w.page.taken > w.read {
+		w.quiet(t, big)
+	}
+	before := maps.Clone(w.page.shows)
+	for _, step := range a.Meanwhile {
+		step(t, w)
+	}
+	filled := w.args(t, a.Args)
+	var result string
+	var err error
+	if op, ok := pageapi.Lookup(a.Name); ok && op.Kind == pageapi.Action && op.Needs == "" && !a.User {
+		result, err = w.page.act(t, a.Name, filled)
+	} else {
+		result, err = w.run(t, a.User, a.Name, filled)
+	}
+	if err != nil {
+		t.Fatalf("%v: %v", filled, err)
+	}
+	w.page.settle(t)
+	reply := maps.Clone(w.page.shows)
+	for id, path := range a.Makes {
+		w.ids[id] = at(t, result, path)
+	}
+	w.open(t)
+	for _, until := range a.Until {
+		w.comes(t, until, before)
+	}
+	for _, call := range w.quiet(t, func(call string) bool {
+		return big(call) && before[call] == w.page.shows[call] && !slices.Contains(strings.Fields(a.Changes+" "+a.Later), call)
+	}) {
+		delete(reply, call) // that it is old has been said
+	}
+	w.broken = false
+	for _, problem := range listed(a, before, reply, w.page.shows) {
+		t.Error(problem)
+	}
+}
+
+// listed holds what the page showed before an action, when that resolved and when all was over
+// against what the table says.
+func listed(a Action, before, reply, end map[string]string) (problems []string) {
+	changes, later := strings.Fields(a.Changes), strings.Fields(a.Later)
+	atReply, atEnd := differ(before, reply, times...), differ(before, end, times...)
+	for _, name := range changes {
+		if !slices.Contains(resources(atReply), name) {
+			problems = append(problems, fmt.Sprintf("Changes has %s: the page did not show a change of it when the action resolved", name))
+		}
+	}
+	for _, name := range later {
+		if !slices.Contains(resources(atEnd), name) {
+			problems = append(problems, fmt.Sprintf("Later has %s: it did not change", name))
+		}
+	}
+	for _, call := range atReply {
+		if name := resource(call); !slices.Contains(changes, name) && !slices.Contains(later, name) {
+			problems = append(problems, fmt.Sprintf("it changed %s: add it to Changes%s", call, apart(before[call], reply[call])))
+		}
+	}
+	for _, call := range differ(reply, end, times...) {
+		if !slices.Contains(later, resource(call)) {
+			problems = append(problems, fmt.Sprintf("%s changed after the action had resolved. If that is work that goes on after the reply, add it to Later; if not, the reply has to wait for it%s", call, apart(reply[call], end[call])))
+		}
+	}
+	return problems
+}
+
+// at is what is at the path in a result, through the first of every list.
+func at(t *testing.T, result, path string) string {
+	t.Helper()
+	var v any
+	if err := json.Unmarshal([]byte(result), &v); err != nil {
+		t.Fatalf("result %s: %v", result, err)
+	}
+	for part := range strings.SplitSeq(path, ".") {
+		in, _ := v.(map[string]any)
+		v = in[part]
+		if list, ok := v.([]any); ok && len(list) > 0 {
+			v = list[0]
+		}
+	}
+	if v == nil {
+		t.Fatalf("there is no %s in the result %s", path, result)
+	}
+	return fmt.Sprint(v)
+}

@@ -91,11 +91,10 @@ For example, import `view` from `@cf/view` or use `window.cfView`. A call made
 before the page is connected, such as a read in its first script, is sent once it is.
 
 ```js
-async function recent() {
-  const result = await view.read("thread.list", { status: "idle", limit: 20 })
-  if (!result.ok) throw new Error(result.error)
-  return result.data.threads
-}
+view.watch("thread.get", {}, result => { // the linked thread
+  statusLine.textContent = result.ok ? "" : result.error
+  heading.textContent = result.data?.name ?? ""
+}, { select: ["name"] })
 
 view.subscribe(({ commands }) => {
   pinButton.hidden = !commands.includes("thread.pin")
@@ -106,8 +105,10 @@ pinButton.onclick = async () => {
 }
 ```
 
-Call `view.read(name, args)` on mount. Each read is a single point in time: to keep a value current
-watch it, and after an action of the page [its watches already have the change](reads.md#after-an-action).
+Watch what stays on the page: `view.watch(name, args, callback)` gives it at once and after each
+change, and has [what an action of the page changed](reads.md#after-an-action) when the action's
+promise resolves. `view.read(name, args)` gives it once, as for the results of a search or an older
+part of a list.
 A result has the fields that `@cf/view`'s TypeScript declarations list and describe, the
 same for every plugin page and trusted HTML file. An empty optional field is left out.
 
@@ -123,8 +124,7 @@ same for every plugin page and trusted HTML file. An empty optional field is lef
 `reads.md` has the reads of pull requests and repositories, how to watch a value, how to get only the fields you
 show (`select`), and what a failed read means.
 
-A thread can have several `checkouts` (see `git.md`). `worktreePath` is the folder it runs in. To
-keep a list current, watch it: [`select`](reads.md#select-the-fields-you-show) what you show.
+A thread can have several `checkouts` (see `git.md`). `worktreePath` is the folder it runs in.
 
 Call `view.invoke(name, args)` directly from a click or key press. The app allows one
 action per gesture. The host supplies the linked thread. A page cannot set
@@ -136,7 +136,7 @@ the linked thread ID or pass extra CLI flags.
 | `thread.pin` | `{ pinned: true }` or `{ pinned: false }`. Changes the app's sidebar. |
 | `thread.archive` | None. Archives only the linked thread. |
 
-Both methods resolve to `{ ok: false, error }` on refusal or failure. A failed read also
+`read` and `invoke` resolve to `{ ok: false, error }` on refusal or failure. A failed read also
 has a [`code`](reads.md#why-a-read-failed).
 On a mounted page, `view.invoke(name, args)` waits for the user to answer a confirmation
 in that window and for the command to finish. On failure, handle `reason`
@@ -144,8 +144,8 @@ when present. It can be `declined`, `cancelled`, `timeout` or `failed`.
 A confirmation times out after 90 seconds. An `AbortSignal` as the third
 argument withdraws it; `{ yes: true }` there
 [answers it up front](navigation.md#saying-yes-up-front). Cancelling after
-submission may leave a completed change. Never retry automatically.
-Read the current state first.
+submission may leave a completed change. Never retry automatically: what
+you watch soon shows whether it was done.
 
 On success, check `asked` for compatibility with older hosts and headless
 calls. If true, confirmation is still pending. Otherwise inspect `message`,

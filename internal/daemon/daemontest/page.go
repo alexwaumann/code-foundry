@@ -1,0 +1,319 @@
+package daemontest
+
+import (
+	"cmp"
+	"context"
+	"encoding/json"
+	"fmt"
+	"maps"
+	"reflect"
+	"slices"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"connectrpc.com/connect"
+
+	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+)
+
+const session = "page"
+
+// page is one open page: a trusted HTML file, with what its window does for it.
+type page struct {
+	d        *Daemon
+	doc      *v1.PageAccess
+	messages chan *v1.WatchArtifactResourcesResponse
+	// taken is the number of the last message that the page has had.
+	taken   uint64
+	watches []string          // "thread.get {"id":"…"}", by the watch's id - 1. Empty: no longer
+	shows   map[string]string // what each shows: its value, or the code of its error
+}
+
+func openPage(t *testing.T, d *Daemon) *page {
+	t.Helper()
+	d.Write(t, "page.html", "<!-- cf:artifact --><!doctype html><p>A page", 0o600)
+	path := d.Root + "/page.html"
+	p := &page{d: d, shows: map[string]string{}, messages: make(chan *v1.WatchArtifactResourcesResponse)}
+	var seen struct {
+		TrustRevision string `json:"trust_revision"`
+	}
+	if err := json.Unmarshal([]byte(d.command(t, true, "page.get", map[string]any{"path": path})), &seen); err != nil {
+		t.Fatal(err)
+	}
+	d.command(t, true, "page.trust.set", map[string]any{"path": path, "revision": seen.TrustRevision, "action": "trust"})
+	res, err := d.Page.GetPage(t.Context(), connect.NewRequest(&v1.GetPageRequest{Path: path}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.doc = res.Msg.Page
+	stream, err := d.Page.WatchArtifactResources(t.Context(), connect.NewRequest(&v1.WatchArtifactResourcesRequest{
+		Path: p.doc.Path, ArtifactId: p.doc.ArtifactId, DocumentId: p.doc.DocumentId, Session: session}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !stream.Receive() { // the page is open
+		t.Fatal(stream.Err())
+	}
+	go func() {
+		defer close(p.messages)
+		for stream.Receive() {
+			if m := stream.Msg(); m.Number > 0 || len(m.Values) > 0 {
+				select {
+				case p.messages <- m:
+				case <-t.Context().Done():
+					return
+				}
+			}
+		}
+	}()
+	return p
+}
+
+// command runs a command as the user does in the app, or as the open page does with cf.run.
+func (d *Daemon) command(t *testing.T, user bool, name string, args map[string]any) (resultJSON string) {
+	t.Helper()
+	res, err := d.run(t, user, name, args)
+	if err != nil {
+		t.Fatalf("%s %v: %v", name, args, err)
+	}
+	return res
+}
+
+func (d *Daemon) run(t *testing.T, user bool, name string, args map[string]any) (resultJSON string, err error) {
+	words := make(map[string]string, len(args))
+	for k, v := range args {
+		words[k] = fmt.Sprint(v)
+	}
+	from := &v1.UiContext{Origin: v1.CallOrigin_CALL_ORIGIN_PAGE, PagePath: d.Root + "/page.html"}
+	if user {
+		from = &v1.UiContext{ActiveView: "settings", ActiveWorktreePath: d.Active}
+	}
+	res, err := d.Command.Invoke(t.Context(), connect.NewRequest(&v1.InvokeCommandRequest{Name: name, Args: words, Context: from, Yes: true, Confirmed: user}))
+	if err != nil {
+		return "", err
+	}
+	return res.Msg.ResultJson, nil
+}
+
+// watch has the page watch more, and no longer what is over.
+func (p *page) watch(t *testing.T, calls, over []string) {
+	t.Helper()
+	var start []*v1.PageWatch
+	var end []uint64
+	for _, call := range over {
+		i := slices.Index(p.watches, call)
+		p.watches[i] = ""
+		end = append(end, uint64(i+1))
+		if !slices.Contains(p.watches, call) {
+			delete(p.shows, call)
+		}
+	}
+	for _, call := range calls {
+		p.watches = append(p.watches, call)
+		name, args, _ := strings.Cut(call, " ")
+		start = append(start, &v1.PageWatch{Id: uint64(len(p.watches)), Resource: name, ArgsJson: cmp.Or(args, "{}")})
+	}
+	if _, err := p.d.Plugin.ChangePageWatches(t.Context(), connect.NewRequest(&v1.ChangePageWatchesRequest{Session: session, Start: start, End: end})); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// act does what one of the page's own actions is (cf.act), as the window does it.
+func (p *page) act(t *testing.T, name string, args map[string]any) (result string, err error) {
+	b, err := json.Marshal(args)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stream, err := p.d.Page.InvokeArtifactAction(t.Context(), connect.NewRequest(&v1.InvokeArtifactActionRequest{
+		Path: p.doc.Path, ArtifactId: p.doc.ArtifactId, DocumentId: p.doc.DocumentId, Command: name, ArgsJson: string(b), Yes: true}))
+	if err != nil {
+		return "", err
+	}
+	defer func() { _ = stream.Close() }()
+	if !stream.Receive() {
+		return "", stream.Err()
+	}
+	if c := stream.Msg().GetResult().GetConfirmation(); c != nil {
+		t.Fatalf("%s asks though the page has said yes: %v", name, c)
+	}
+	return stream.Msg().GetResult().GetDataJson(), stream.Err()
+}
+
+// settle takes what the page has when an action of it resolves now.
+func (p *page) settle(t *testing.T) {
+	t.Helper()
+	for {
+		began := time.Now()
+		res, err := p.d.Plugin.SettlePageWatches(t.Context(), connect.NewRequest(&v1.SettlePageWatchesRequest{Session: session}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		// A page waits for one second at most, and then goes on with what it has. On a machine
+		// that is too slow for that the rest is asked for again, so that only what is missing
+		// fails, and not what is late.
+		if time.Since(began) >= time.Second {
+			continue
+		}
+		for p.taken < res.Msg.Number {
+			if !p.take(t) {
+				t.Fatalf("message %d never came: the last was %d", res.Msg.Number, p.taken)
+			}
+		}
+		return
+	}
+}
+
+// take waits for the next message.
+func (p *page) take(t *testing.T) (ok bool) {
+	t.Helper()
+	// What never comes is said shortly before the test binary would end without a word of it.
+	ctx := t.Context()
+	if end, ok := t.Deadline(); ok {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithDeadline(ctx, end.Add(-10*time.Second))
+		defer cancel()
+	}
+	var m *v1.WatchArtifactResourcesResponse
+	select {
+	case m = <-p.messages:
+	case <-ctx.Done():
+	}
+	if m == nil {
+		return false
+	}
+	p.taken = m.Number
+	for _, v := range m.Values {
+		if call := p.watches[v.Id-1]; call != "" {
+			p.shows[call] = cmp.Or(v.Code, v.DataJson)
+		}
+	}
+	return true
+}
+
+// waits reports that one of its watches has shown nothing yet.
+func (p *page) waits() bool {
+	return slices.ContainsFunc(p.watches, func(call string) bool { _, ok := p.shows[call]; return call != "" && !ok })
+}
+
+// fresh reads everything that the page watches once more, but for what skip says.
+func (p *page) fresh(t *testing.T, skip func(call string) bool) map[string]string {
+	t.Helper()
+	out := make(map[string]string, len(p.watches))
+	var mu sync.Mutex
+	var wg sync.WaitGroup
+	for _, call := range p.watches {
+		if call == "" || skip(call) {
+			continue
+		}
+		wg.Go(func() {
+			name, args, _ := strings.Cut(call, " ")
+			value, err := p.d.run(t, true, "data.read", map[string]any{"resource": name, "args": cmp.Or(args, "{}")})
+			if err != nil {
+				value = readCode(err)
+			}
+			mu.Lock()
+			defer mu.Unlock()
+			out[call] = value
+		})
+	}
+	wg.Wait()
+	return out
+}
+
+func readCode(err error) string {
+	if ce, ok := err.(*connect.Error); ok {
+		for _, d := range ce.Details() {
+			if v, err := d.Value(); err == nil {
+				if f, ok := v.(*v1.PageReadFailure); ok {
+					return f.Code
+				}
+			}
+		}
+	}
+	return err.Error()
+}
+
+// differ are the watches that a and b both have, with another value, whatever the fields named
+// in but say.
+func differ(a, b map[string]string, but ...string) []string {
+	var out []string
+	for _, call := range slices.Sorted(maps.Keys(a)) {
+		if v, ok := b[call]; ok && a[call] != v && !same(a[call], v, but) {
+			out = append(out, call)
+		}
+	}
+	return out
+}
+
+// marks are how a read at the command line writes what a page gets as it is.
+var marks = strings.NewReplacer(`\u003c`, "<", `\u003e`, ">", `\u0026`, "&")
+
+// same: the two are one value.
+func same(a, b string, but []string) bool {
+	if marks.Replace(a) == marks.Replace(b) {
+		return true
+	}
+	var x, y any
+	if json.Unmarshal([]byte(a), &x) != nil || json.Unmarshal([]byte(b), &y) != nil {
+		return false
+	}
+	return reflect.DeepEqual(without(x, but), without(y, but))
+}
+
+// without takes the fields of these names out of a value, wherever they are.
+func without(v any, names []string) any {
+	switch v := v.(type) {
+	case map[string]any:
+		for _, name := range names {
+			delete(v, name)
+		}
+		for _, in := range v {
+			without(in, names)
+		}
+	case []any:
+		for _, in := range v {
+			without(in, names)
+		}
+	}
+	return v
+}
+
+// apart says where two values differ, at most five places of it.
+func apart(a, b string) string {
+	var x, y any
+	if json.Unmarshal([]byte(a), &x) != nil || json.Unmarshal([]byte(b), &y) != nil {
+		return fmt.Sprintf("\n  %.200s -> %.200s", a, b)
+	}
+	var out []string
+	var walk func(at string, x, y any)
+	walk = func(at string, x, y any) {
+		if reflect.DeepEqual(x, y) || len(out) == 5 {
+			return
+		}
+		if x, ok := x.(map[string]any); ok {
+			if y, ok := y.(map[string]any); ok {
+				both := maps.Clone(x)
+				maps.Copy(both, y)
+				for _, k := range slices.Sorted(maps.Keys(both)) {
+					walk(at+"."+k, x[k], y[k])
+				}
+				return
+			}
+		}
+		if x, ok := x.([]any); ok {
+			if y, ok := y.([]any); ok && len(x) == len(y) {
+				for i := range x {
+					walk(fmt.Sprintf("%s.%d", at, i), x[i], y[i])
+				}
+				return
+			}
+		}
+		from, _ := json.Marshal(x)
+		to, _ := json.Marshal(y)
+		out = append(out, fmt.Sprintf("\n  %s: %.200s -> %.200s", strings.TrimPrefix(at, "."), from, to))
+	}
+	walk("", x, y)
+	return strings.Join(out, "")
+}

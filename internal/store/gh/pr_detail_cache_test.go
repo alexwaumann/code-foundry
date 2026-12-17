@@ -117,7 +117,12 @@ func TestFullPullRequestSQLiteRowStartsStale(t *testing.T) {
 
 	g.setBody("PR_a", "v2") // changed while the second store had it only in SQLite
 	f2 := (&fakeRunner{}).serve(g)
-	s2 := startStore(t, testOptions(db, f2, nil))
+	opts := testOptions(db, f2, nil)
+	// Without the lists: its first poll would find the pull request as the row has it, and say that
+	// the row is current, if it came before the read.
+	opts.Config = func() Config { return Config{PollInterval: time.Hour} }
+	s2 := startStore(t, opts)
+	firstPollDone(t, s2)
 	d, err := s2.FullPullRequest(ctx, "o/r", 1, false)
 	if err != nil || d.Body != "v1" || !d.Refreshing {
 		t.Errorf("after reload: body %q, refreshing %v, err %v; want v1 at once", d.Body, d.Refreshing, err)

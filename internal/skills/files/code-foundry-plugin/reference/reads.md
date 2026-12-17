@@ -48,15 +48,13 @@ Lists hold the first rows only. `authoredTotal`, `reviewRequestedTotal`, `review
 
 The dashboard includes viewer data. Detail and branch reads take any
 target available to the signed-in account, even without a linked thread.
-These reads share the host's
-GitHub cache. Handle missing data, `lastError`, disabled dashboards and
-truncated lists. A successful read can return stale data during a refresh.
+All give what the app has of GitHub: `lastError` says why that is older than it should be, and
+`detail.refreshing` that newer is on its way. Handle missing data, disabled dashboards and
+truncated lists.
 
-Watches agree with each other: [what one change is to them](#what-belongs-together-comes-together)
-comes at once, so draw each from its own `data`. Only the answers of single reads can arrive in any
-order. Of two with the same pull request keep the one with the higher `revision`: it grows whenever
-a field of `PullRequest` changes, in every read alike. Tell pull requests apart by `nodeId`, which
-stays when a repository is renamed.
+Tell pull requests apart by `nodeId`, which stays when a repository is renamed. The answers of single
+reads can arrive in any order: of two with the same pull request the higher `revision` is the newer.
+Watches need no such check ([why](#what-belongs-together-comes-together)).
 
 ### The two parts of "pr.detail"
 
@@ -72,10 +70,6 @@ asked, and says so with `isHead: false`. Otherwise `isHead` is true, and what bo
 Take the title, state and branches from `summary`, and whatever says how ready it is from `commit`.
 **A merge, auto-merge or review sends `commit.headSha`**, the commit whose checks your page
 shows. `summary.headSha` can be one that the user has seen nothing of.
-
-Earlier versions had `detail.pullRequest` for both parts, with `checks`, `checksTruncated`, `commits`
-and `commitCount` beside it. Nothing is there now: a `select` of an old path is refused with a
-message that has the new one, and so is a page told that looks there, in its list of errors.
 
 ```js
 const stop = cfView.watch("pr.dashboard", {}, result => {
@@ -236,8 +230,9 @@ item can be in both, or in neither. A backend and `data watch` have a stream for
 
 When an action of the page has succeeded, the page's watches already show what it changed by the
 time the code after the `await` runs, and React has drawn it. This goes for the methods `invoke`,
-`request` and `act` of a plugin's page, and for `cf.run` in an HTML file. So do not read again, keep
-a copy of the new value, or wait for the watch:
+`request` and `act` of a plugin's page, and for `cf.run` in an HTML file. So watch what an action
+changes, and do not read it again, keep a copy of the new value, or wait for the watch. What the page
+got with `read` stays as it was.
 
 ```js
 save.onclick = async () => {
@@ -248,9 +243,10 @@ save.onclick = async () => {
 ```
 
 - The result waits for this, for one second at most. Most actions take a few milliseconds longer.
-  What takes longer than that, as what GitHub has to be asked for again, comes to its watch later.
-- It is the state when the action replied. Something that goes on after that is not over: the checks
-  of a merge, the setup of a new thread, a push or a run of an action that gave you its id. Watch that.
+  What takes longer than that, and what GitHub has to be asked for again, comes to its watch later.
+- It is the state when the action replied. What goes on after that comes later too: the answer to a
+  message, the setup of a new thread, the checks of a merge, a push or a run that gave you its id, the
+  end of a command that you stopped. Watch that.
 - A failed action replies at once. If it did change something, the watches show it soon after.
 - Only the watches of the page that asked. Other pages, a backend (`pluginsdk.Watch`) and `data watch`
   hear of it as soon as it is read, which can be after `Invoke` has returned.
