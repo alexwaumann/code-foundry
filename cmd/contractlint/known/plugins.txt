@@ -1,0 +1,2 @@
+pluginsdk.CloseContextGone context_gone (value-spelling)
+when project.slug (name-slug)

@@ -976,6 +976,7 @@ type Command struct {
     Title   string            // "Rename Thread"
     Args    []ArgSpec         // for CLI flags and palette prompts
     When    func(Context) bool // context-aware availability
+    JSON    reflect.Type      // what --json prints (§15)
     Run     func(context.Context, Context, Args) (Result, error)
 }
 ```
@@ -2273,3 +2274,54 @@ what depends on the drawn frame (rails, full screen, tab fitting, drag targets, 
 * **The mock daemon** (`gui/frontend/mock/layout.ts`, `layoutVerbs.ts`) ports the tree,
   space and draft ops and runs them against the same JSON cases; placement rules 2 to 6,
   restore and smart swap are tested in Go only, and the mock simplifies them.
+
+## 15. The public contract
+
+What plugins, pages and scripts are written against: `pluginsdk/pageapi` (operations, records,
+values), `pluginsdk` (the Go backend's protocol and the manifest), the page SDK, the bridge of
+HTML pages, and the CLI (verbs, flags, `--json`). A name in it cannot be changed later without
+breaking somebody, so it has rules, and the same thing is called the same everywhere: who has
+learned one part can guess the next.
+
+`cmd/contractlint` holds the declarations to them, in `make go-lint`: it loads the operations and
+the command registry, and prints `file:line: what is wrong; what to write instead (rule)`. A rule
+is an entry in `rules.go`, a word one in `words.go`. What broke a rule before there was one is in
+`cmd/contractlint/known/`, a list for each area, so the app does **not follow all of this yet**. The
+lists only get shorter: fix a declaration, then `go run ./cmd/contractlint -prune` (the check asks for
+it). `-known` prints what is on them, with its place. When two branches both took lines out and git
+cannot merge that, take either side and prune again. Never add a line for something new. A rule that
+is wrong for a new name is a question for the user, not for the list.
+
+* **Values** are lower case with hyphens and without their type's name (`needs-auth`), so that they
+  read the same in a page, a flag and a `when`. One idea has one word: `queued` or `pending`,
+  `running`, `done`, `failed`, `cancelled`; a thread wants `attention`. What GitHub says keeps
+  GitHub's word (`timed-out`, `completed`), because people know it from there (`gitHubs`).
+* **What is not set is left out**, never `unspecified`, `""` or `0`: nobody then has to know which
+  value means none. A `0`, `false` or `""` that means something stays. A list is always there, `[]`
+  when it is empty, so that nobody has to check before going through it.
+* **A closed set of values is a type** with `Values()`, not a text whose doc lists them, which no
+  page's compiler reads. Two types with the same values are one type, unless those are only the
+  states of something that runs.
+* **An argument is named for what it names** (`project`, `thread`, `repo`), since it may take more
+  than an id. A result has the id (`projectId`); a thing's own is `id`, and so is the argument for
+  the one thing that an operation is about. `repo` is always `owner/name`; nothing is a slug.
+* **Yes/no names** have no `is`: `draft`, `resolved`, `bot`.
+* **Times** end in `At`. What ran has `startedAt` and `endedAt`, whatever it was.
+* **Bytes** are `contents` (base64) with `mime`; text is `text`. Numbers are numbers, never text. A
+  token that is only compared is `etag`; `revision` is a number that counts.
+* **What was fetched** says how fresh it is in the same fields everywhere: `fetchedAt`, `refreshing`
+  and `error`.
+* **A list that can be cut short** is `{items, more, total?}`, with `next` where it has pages, so one
+  function can go through any of them. One that is always whole is an array. One blob that was cut
+  by its size says `truncated`.
+* **A type is named for what it is** (`PullRequest`), not for the call that gives it, because the next
+  call gives it too.
+* **Same name, same thing.** A command and a page operation that share a name take the same arguments
+  (`headSha` is `--head-sha`), with the same defaults, and give the same JSON. A flag that makes sense
+  at a command line alone (`--follow`) says so with `CLIOnly`. Every command declares what `--json`
+  prints (`Command.JSON`, checked on each `Invoke` in a test). That is never a protobuf message:
+  those change with the app's insides.
+
+The checker sees what is declared. Three things it cannot: the values that a `when` fact or a wake's
+payload gets at runtime, a default that is only in an operation's doc if it is no number, and
+whether what is compared with what (`next`, `etag`) is used as its name says.

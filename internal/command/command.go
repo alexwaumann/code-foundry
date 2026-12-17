@@ -13,10 +13,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"reflect"
 	"regexp"
 	"slices"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // Command is one user-facing action.
@@ -76,6 +78,10 @@ type Command struct {
 	// WhyUnavailable, when set, explains a false When in the error Invoke returns, e.g.
 	// "repository has no remote". It sees the same context as When; "" adds nothing.
 	WhyUnavailable func(Context) string
+	// JSON is the type of Result.JSON, what the CLI prints with --json: reflect.TypeFor of it, or
+	// NoJSON for a command that has none. A page operation of the command's name has the same one
+	// as its result (cmd/contractlint). Invoke checks that Run keeps to it.
+	JSON reflect.Type
 	// Run executes the command with validated args.
 	Run func(ctx context.Context, uctx Context, args Args) (Result, error)
 	// Confirm, when set, makes the command destructive: Invoke refuses to run it unless
@@ -121,6 +127,9 @@ type Command struct {
 	// names (thread.stop-waiting: the ids of the shells it names).
 	ConfirmBind func(ctx context.Context, uctx Context, args Args, message string) string
 }
+
+// NoJSON is the Command.JSON of a command without a structured result.
+var NoJSON = reflect.TypeFor[pageapi.None]()
 
 // Available reports whether c is available in uctx.
 func (c *Command) Available(uctx Context) bool {

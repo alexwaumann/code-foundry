@@ -3,7 +3,6 @@ package pageapi
 import (
 	"fmt"
 	"reflect"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -12,16 +11,13 @@ import (
 )
 
 // TestDeclarations holds every operation to what the host and the generator can do with it.
+// What it is called is cmd/contractlint's.
 func TestDeclarations(t *testing.T) {
 	if len(duplicates) > 0 {
 		t.Errorf("declared twice: %q", duplicates)
 	}
-	spelling := regexp.MustCompile(`^[a-z]+(\.[a-z-]+)+$`)
 	for _, op := range Operations() {
 		t.Run(op.Name, func(t *testing.T) {
-			if !spelling.MatchString(op.Name) {
-				t.Error("the name is not words separated by dots")
-			}
 			if !strings.HasSuffix(op.Doc, ".") || strings.ContainsAny(op.Doc, "\n*") {
 				t.Errorf("doc %q is not one line of sentences", op.Doc)
 			}
@@ -81,8 +77,8 @@ func checkArgs(op Operation) error {
 // values. An object that may be left out is a pointer, so that the provider can tell, and
 // so is an optional number or bool whose zero means something else than none.
 func checkArg(f Field, top bool) error {
-	if f.Name == "" || f.Text {
-		return fmt.Errorf("%q: an argument has a name and is no number in a string", f.Name)
+	if f.Name == "" {
+		return fmt.Errorf("an argument of the type %s has no name", f.Type)
 	}
 	if f.Max < 0 || f.Max > 0 && (!top || f.Type != reflect.TypeFor[string]()) {
 		return fmt.Errorf("%s: only a text that is an argument itself has a max", f.Name)
@@ -253,9 +249,6 @@ func TestCheckArg(t *testing.T) {
 		}](), false},
 		"a required pointer": {reflect.TypeFor[struct {
 			S *side `json:"s"`
-		}](), false},
-		"a number in a string": {reflect.TypeFor[struct {
-			N int64 `json:"n,string"`
 		}](), false},
 	} {
 		if err := checkArgs(Operation{args: tc.typ}); (err == nil) != tc.ok {

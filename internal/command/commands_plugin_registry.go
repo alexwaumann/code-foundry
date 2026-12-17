@@ -45,7 +45,7 @@ type PluginCopyBackend interface {
 // plugin.uninstall. threads (may be nil) counts a plugin's threads for the uninstall
 // confirm.
 func RegisterPluginRegistry(r *Registry, b PluginRegistryBackend, threads PluginThreadLister) error {
-	refreshArg := ArgSpec{Name: "refresh", Type: Bool, Description: "Read the registries again instead of their cached indexes (kept 1 hour)"}
+	refreshArg := ArgSpec{Name: "refresh", Type: Bool, CLIOnly: true, Description: "Read the registries again instead of their cached indexes (kept 1 hour)"}
 	return r.RegisterAll(
 		Command{
 			Name: "plugin.copy", Title: "Create Editable Copy", Category: "Plugin", NoPalette: true, NoKeybinding: true,

@@ -6,9 +6,11 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"reflect"
 	"slices"
 	"strings"
 	"sync"
+	"testing"
 
 	layoutstore "github.com/alexwaumann/code-foundry/internal/store/layout"
 )
@@ -249,7 +251,24 @@ func (r *Registry) Invoke(ctx context.Context, uctx Context, name string, raw ma
 		ctx = layoutstore.FromWindow(ctx)
 	}
 	res, err := c.Run(ctx, eff, args)
+	if err == nil {
+		err = r.checkJSON(c, res)
+	}
 	return res, shortIDHint(c.Args, args, err)
+}
+
+// checkJSON holds a result to the type its command declares. The command has run by now, so
+// for a user a wrong one is only logged; a test fails on it.
+func (r *Registry) checkJSON(c Command, res Result) error {
+	if c.JSON == nil || res.JSON == nil || reflect.TypeOf(res.JSON) == c.JSON {
+		return nil
+	}
+	err := fmt.Errorf("%s: its JSON is a %T, and it declares %s", c.Name, res.JSON, c.JSON)
+	if testing.Testing() {
+		return err
+	}
+	r.log.Error("command result", "command", c.Name, "error", err)
+	return nil
 }
 
 // ReplacePrefix atomically replaces every command whose name starts with prefix with
