@@ -3,6 +3,7 @@ package ghtest
 import (
 	"context"
 	"slices"
+	"time"
 
 	"github.com/alexwaumann/code-foundry/internal/store/gh"
 )
@@ -14,6 +15,20 @@ func (s *Store) SetPublishOwners(owners ...gh.PublishOwner) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.owners = slices.Clone(owners)
+}
+
+// SetPublishOwnersFetchedAt sets what PublishOwnersFetchedAt returns.
+func (s *Store) SetPublishOwnersFetchedAt(at time.Time) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.ownersAt = at
+}
+
+// PublishOwnersFetchedAt implements gh.Owners: the time that was set, zero if none was.
+func (s *Store) PublishOwnersFetchedAt(context.Context) time.Time {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.ownersAt
 }
 
 // PublishOwners implements gh.Owners. SetError fails it.

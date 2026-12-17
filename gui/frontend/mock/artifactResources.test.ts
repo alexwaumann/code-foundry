@@ -74,7 +74,7 @@ it("gives what is declared and nothing else, with the zero values the daemon wri
     .toEqual({ repo: "o/r", number: 7, checks: [{ name: "ci", status: "queued", provider: "" }] });
   expect(declaredResult("thread.list", {})).toEqual({ threads: [], total: 0 });
   // An empty file is not a file that is not there.
-  const file = { exists: true, revision: "r", size: 0, binary: false, submodule: false, truncated: false };
+  const file = { exists: true, etag: "r", size: 0, binary: false, submodule: false, truncated: false };
   expect(declaredResult("git.file", { ...file, text: "" })).toEqual({ ...file, text: "" });
   expect(declaredResult("git.file", file)).toEqual(file);
   expect(() => declaredResult("thread.get", { id: "s", status: "ASLEEP" })).toThrow('thread.get.status: "ASLEEP" is not a ThreadStatus');
@@ -251,14 +251,14 @@ it("gives a page a project's checkouts and follows them as the daemon does", asy
   const query = (args: object) => asked("git.worktrees", args);
   const read = (args: object) => ask<ProjectWorktrees>("git.worktrees", args);
 
-  await expect(read({ projectId: "nowhere" })).rejects.toMatchObject({ rawMessage: 'no project with the id "nowhere"' });
+  await expect(read({ project: "nowhere" })).rejects.toMatchObject({ rawMessage: 'no project with the id "nowhere"' });
   await expect(read({})).rejects.toMatchObject({ code: Code.InvalidArgument });
-  const first = await read({ projectId: project.id });
+  const first = await read({ project: project.id });
   expect(first).toMatchObject({ state: "current", defaultBranch: project.defaultBranch, remotes: project.remotes });
   expect(first.worktrees).toHaveLength(project.worktrees.length);
   expect(first.worktrees[0]).toMatchObject({ path: project.path, main: true, state: "current" });
 
-  const updates = follow(world, query({ projectId: project.id }), stop.signal);
+  const updates = follow(world, query({ project: project.id }), stop.signal);
   const next = async () => (await updates.next()).value as { dataJson?: string; error?: string; code?: string };
   expect(JSON.parse((await next()).dataJson ?? "")).toEqual(first);
   const linked = first.worktrees[1]?.path ?? "";
@@ -284,7 +284,7 @@ it("gives one project, workspace and checkout as their lists do, and tells each 
   const project = [...world.projects.values()].find(p => p.git !== false && p.worktrees.length > 1);
   if (!project) throw new Error("no project with worktrees");
   const workspace = world.addWorkspace("Platform", [project.id]);
-  const worktree = project.worktrees.find(w => w.path !== project.path)?.path ?? "", checkout = { projectId: project.id, worktree };
+  const worktree = project.worktrees.find(w => w.path !== project.path)?.path ?? "", checkout = { project: project.id, worktree };
   const stop = new AbortController();
   for (const [list, rows, one, args, change] of [
     ["project.list", "projects", "project.get", { id: project.id }, () => { project.error = "gone"; world.projectEvents.publish({ event: { case: "projectUpdated", value: world.projectMsg(project) } }); }],
@@ -307,15 +307,15 @@ it("gives one project, workspace and checkout as their lists do, and tells each 
   const updates = follow(world, query("git.worktree", checkout), stop.signal);
   const next = async () => JSON.parse(((await updates.next()).value as { dataJson: string }).dataJson) as Worktree;
   const first = await next();
-  expect((await read<ProjectWorktrees>("git.worktrees", { projectId: project.id })).worktrees).toContainEqual(first);
+  expect((await read<ProjectWorktrees>("git.worktrees", { project: project.id })).worktrees).toContainEqual(first);
   expect(first.cleanup.reason).not.toBe("");
   world.setDirty(project.path, 3); // another checkout's
   world.setDirty(worktree, 7);
   expect(await next()).toMatchObject({ path: worktree, status: { modified: 7 }, cleanup: { removable: false } });
   expect(await failure("git.worktree", { ...checkout, worktree: "/nowhere" })).toMatchObject({ code: "not-found", text: 'the project has no checkout at "/nowhere"' });
 
-  expect(await read("project.inspect", { path: project.path })).toEqual({ path: project.path, isRepo: true, childRepos: [] });
-  expect(await read<PublishOwners>("project.publish-owners")).toMatchObject({ owners: [{ login: "dev", kind: "user", allowed: ["public", "private"] }, {}, {}], stale: false });
+  expect(await read("project.inspect", { path: project.path })).toEqual({ path: project.path, git: true, childRepos: [] });
+  expect(await read<PublishOwners>("project.publish-owners")).toMatchObject({ owners: [{ login: "dev", kind: "user", allowed: ["public", "private"] }, {}, {}], fetchedAt: expect.any(String) as string });
   stop.abort();
 });
 
@@ -328,14 +328,14 @@ it("shows a page what an operation did by the time it has finished, and that a b
   world.setCheckoutStatus(at.path, () => ({ upstream, ahead: 2, behind: 1 }));
   const stop = new AbortController();
   const watch = <T>(resource: string, args: object) => {
-    const updates = follow(world, query(resource, { projectId: project.id, ...args }), stop.signal);
+    const updates = follow(world, query(resource, { project: project.id, ...args }), stop.signal);
     return async () => JSON.parse(((await updates.next()).value as { dataJson: string }).dataJson) as T;
   };
   const row = watch<Worktree>("git.worktree", { worktree: at.path });
   const refs = watch<ProjectRefs>("git.refs", {});
-  const shown = async () => (await read<Worktree>("git.worktree", { projectId: project.id, worktree: at.path })).status?.upstream;
+  const shown = async () => (await read<Worktree>("git.worktree", { project: project.id, worktree: at.path })).status?.upstream;
   await row();
-  expect((await refs()).refs.map((r) => r.name)).toContain(upstream);
+  expect((await refs()).items.map((r) => r.name)).toContain(upstream);
 
   const ctx = create(UiContextSchema, { activeWorktreePath: at.path });
   for (const [command, want] of [["git.push", { ahead: 0, behind: 1 }], ["git.pull", { ahead: 0, behind: 0 }]] as const) {
@@ -347,7 +347,7 @@ it("shows a page what an operation did by the time it has finished, and that a b
   world.setCheckoutStatus(at.path, () => ({ upstream: "origin/release/v0.3" }));
   expect((await row()).status?.upstream).toMatchObject({ name: "origin/release/v0.3", gone: false });
   await world.invoke("project.branch.delete", ctx, { project: project.id, branch: "release/v0.3", remote: "true" }, true);
-  expect((await refs()).refs.map((r) => r.name).filter((name) => name.endsWith("release/v0.3"))).toEqual([]);
+  expect((await refs()).items.map((r) => r.name).filter((name) => name.endsWith("release/v0.3"))).toEqual([]);
   expect((await row()).status?.upstream).toMatchObject({ name: "origin/release/v0.3", gone: true });
   stop.abort();
 }, 10_000);
@@ -366,35 +366,36 @@ it("compares a checkout for a page and refuses what changed since", async () => 
   files.checkouts = () => [worktree];
   files.onFileTouched = at => { world.checkoutReads.publish(at); };
   const stop = new AbortController();
-  const of = (args: object) => ({ projectId: project.id, worktree, ...args });
+  const of = (args: object) => ({ project: project.id, worktree, ...args });
   const read = <T>(resource: string, args: object = {}) => askOnce<T>(resource, of(args));
   const failure = async (resource: string, args: object) => { const { code, text } = await fails(resource, of(args)); return `${code ?? ""}: ${text}`; };
 
   const all = await read<GitComparison>("git.compare");
-  expect(all.files.map(f => [f.path, f.status])).toEqual([["README.md", "modified"], ["aaa.txt", "untracked"], ["src/app.ts", "renamed"]]);
+  expect(all.items.map(f => [f.path, f.status])).toEqual([["README.md", "modified"], ["aaa.txt", "untracked"], ["src/app.ts", "renamed"]]);
   expect(all).toMatchObject({ base: { kind: "merge-base", ref: "origin/main" }, head: { kind: "working-tree" }, totals: { files: 3, added: 4, deleted: 1 }, unmatchedPaths: [] });
   expect(all.base.commit).toMatch(/^[0-9a-f]{40}$/);
-  for (const f of all.files) {
-    const sides = [{ source: { kind: "merge-base" }, path: f.oldPath ?? f.path, revision: f.baseRevision }, { source: { kind: "working-tree" }, path: f.path, revision: f.headRevision }];
-    for (const side of sides) expect(await read("git.file", side)).toMatchObject({ exists: side.revision !== "none", revision: side.revision });
+  for (const f of all.items) {
+    const sides = [{ source: { kind: "merge-base" }, path: f.oldPath ?? f.path, etag: f.baseEtag }, { source: { kind: "working-tree" }, path: f.path, etag: f.headEtag }];
+    for (const side of sides) expect(await read("git.file", side)).toMatchObject({ exists: side.etag !== "none", etag: side.etag });
   }
-  expect((await read<GitComparison>("git.compare", { head: { kind: "ref", ref: "HEAD" }, paths: ["src", "nope"] }))).toMatchObject({ files: [{ path: "src/app.ts" }], unmatchedPaths: ["nope"] });
+  expect((await read<GitComparison>("git.compare", { head: { kind: "ref", ref: "HEAD" }, paths: ["src", "nope"] }))).toMatchObject({ items: [{ path: "src/app.ts" }], unmatchedPaths: ["nope"] });
 
-  const readme = all.files[0];
+  const readme = all.items[0];
   const updates = follow(world, ask("git.changes", of({})), stop.signal);
   const next = async () => JSON.parse(((await updates.next()).value as { dataJson: string }).dataJson) as CheckoutChanges;
   const first = await next();
-  expect(first).toMatchObject({ files: [{ path: "README.md", status: "modified" }, { path: "aaa.txt", status: "untracked" }], filesTruncated: false });
+  expect(first).toMatchObject({ items: [{ path: "README.md", status: "modified" }, { path: "aaa.txt", status: "untracked" }], more: false });
   files.write(`${worktree}/README.md`, "# Other\n");
-  expect((await next()).revision).not.toBe(first.revision);
+  expect((await next()).etag).not.toBe(first.etag);
   const now = { source: { kind: "working-tree" }, path: "README.md" };
-  expect(await failure("git.file", { ...now, revision: readme?.headRevision })).toBe("changed: README.md has changed since the comparison");
+  expect(await failure("git.file", { ...now, etag: readme?.headEtag })).toBe("changed: README.md has changed since the comparison");
   expect((await read<GitFileVersion>("git.file", now)).text).toBe("# Other\n");
 
   files.extraCompareFiles = 2500;
   const long = await read<GitComparison>("git.compare");
-  expect(long.files).toHaveLength(2000);
-  expect((await read<GitComparison>("git.compare", { after: long.next })).files).toHaveLength(503);
+  expect(long).toMatchObject({ more: true });
+  expect(long.items).toHaveLength(2000);
+  expect((await read<GitComparison>("git.compare", { after: long.next })).items).toHaveLength(503);
   files.extraCompareFiles = 2400;
   expect(await failure("git.compare", { after: long.next })).toBe("changed: the comparison has changed since its first page");
 
@@ -413,23 +414,24 @@ it("compares a checkout for a page and refuses what changed since", async () => 
   const log = await read<GitHistory>("git.log");
   expect(log).toMatchObject({ base: { kind: "merge-base", ref: "origin/main" }, head: { kind: "working-tree" }, total: 600 });
   expect(log.head.commit).toBe((await read<GitComparison>("git.compare", { head: { kind: "ref", ref: "HEAD" } })).head.commit);
-  expect(log.commits).toHaveLength(500);
-  expect(log.commits[0]?.parents).toEqual([log.commits[1]?.commit]);
+  expect(log).toMatchObject({ more: true });
+  expect(log.items).toHaveLength(500);
+  expect(log.items[0]?.parents).toEqual([log.items[1]?.commit]);
   const older = await read<GitHistory>("git.log", { after: log.next });
-  expect(older.commits).toHaveLength(100);
+  expect(older.items).toHaveLength(100);
   expect(older).not.toHaveProperty("next");
-  expect(older.commits.at(-1)?.parents).toEqual([]);
-  expect(await read<GitHistory>("git.log", { base: { kind: "index" } })).toMatchObject({ commits: [], total: 0 });
-  const newest = await read<CommitDetails>("git.commit", { commit: log.commits[0]?.commit });
-  expect(newest).toMatchObject({ ...log.commits[0], authoredAt: expect.any(String) as string, body: "Why it changed, in a few words.\n\nA second paragraph." });
+  expect(older.items.at(-1)?.parents).toEqual([]);
+  expect(await read<GitHistory>("git.log", { base: { kind: "index" } })).toMatchObject({ items: [], more: false, total: 0 });
+  const newest = await read<CommitDetails>("git.commit", { commit: log.items[0]?.commit });
+  expect(newest).toMatchObject({ ...log.items[0], authoredAt: expect.any(String) as string, body: "Why it changed, in a few words.\n\nA second paragraph." });
   files.extraCompareCommits = 601;
   expect(await failure("git.log", { after: log.next })).toBe("changed: a side is at another commit since the first page");
   expect(await failure("git.log", { head: { kind: "ref", ref: "gone/x" } })).toBe("not-found: gone/x does not name a commit in this checkout");
   expect(await failure("git.commit", { commit: "HEAD" })).toBe('invalid: "HEAD" is not a full sha');
   expect(await failure("git.commit", { commit: "0".repeat(40) })).toBe("not-found: this commit is not in this checkout");
 
-  const { refs, ...rest } = await askOnce<ProjectRefs>("git.refs", { projectId: project.id });
-  expect(rest).toEqual({ defaultBranch: "main", defaultRef: "main", total: refs.length });
+  const { items: refs, ...rest } = await askOnce<ProjectRefs>("git.refs", { project: project.id });
+  expect(rest).toEqual({ defaultBranch: "main", defaultRef: "main", more: false, total: refs.length });
   expect(refs.map(r => r.name)).toEqual(world.listRefs(project.id).refs);
   expect(refs.find(r => r.name === "origin/main")).toEqual({ name: "origin/main", remote: true, committedAt: expect.any(String) as string });
 
@@ -446,8 +448,8 @@ it("compares a checkout for a page and refuses what changed since", async () => 
   homeFiles.checkouts = () => [HOME];
   world.files = homeFiles;
   const atHome = await read<GitComparison>("git.compare", { worktree: HOME });
-  expect(atHome).toMatchObject({ files: [{ path: ".zshrc" }], totals: { files: 1, added: 1, deleted: 1 }, refusedFiles: 3 });
-  const refusal = await failure("file.read", { projectId: undefined, worktree: undefined, path: `${HOME}/.ssh/config` });
+  expect(atHome).toMatchObject({ items: [{ path: ".zshrc" }], totals: { files: 1, added: 1, deleted: 1 }, refusedFiles: 3 });
+  const refusal = await failure("file.read", { project: undefined, worktree: undefined, path: `${HOME}/.ssh/config` });
   expect(refusal).toContain(`keys and Code Foundry's own data may not be read: ${HOME}/.ssh/config`);
   for (const kind of ["working-tree", "index", "merge-base"]) expect(await failure("git.file", { worktree: HOME, path: ".ssh/config", source: { kind } })).toBe(refusal);
   expect(await failure("git.compare", { worktree: HOME, paths: [".zshrc", ".ssh/config"] })).toBe(refusal);

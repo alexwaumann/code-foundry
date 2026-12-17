@@ -86,9 +86,9 @@ describe("a document with a folder", () => {
     // One after another, so that a document with many never has too many calls waiting.
     await soon(() => { expect(page.last("read")).toMatchObject({ command: "file.url", args: { path: "img/a b.png", base: "/r" } }); });
     expect(page.counts("read")).toBe(1);
-    page.answer("read", { ok: true, data: { url: "http://x/1", revision: "1" } });
+    page.answer("read", { ok: true, data: { url: "http://x/1", etag: "1" } });
     await soon(() => { expect(page.last("read")).toMatchObject({ args: { path: "two.png" } }); });
-    page.answer("read", { ok: true, data: { url: "http://x/2", revision: "1" } });
+    page.answer("read", { ok: true, data: { url: "http://x/2", etag: "1" } });
     await soon(() => { expect(ui.container.querySelectorAll("img")).toHaveLength(3); });
     expect([...ui.container.querySelectorAll("img")].map((img) => [img.alt, img.getAttribute("src"), img.getAttribute("width")])).toEqual([
       ["one", "http://x/1", null], ["two", "http://x/2", "120"], ["web", "https://a.test/c.png", null],
@@ -97,7 +97,7 @@ describe("a document with a folder", () => {
     // It stops loading once Code Foundry has restarted, and then has another address.
     fireEvent.error(screen.getByAltText("two"));
     await soon(() => { expect(page.counts("read")).toBe(3); });
-    page.answer("read", { ok: true, data: { url: "http://x/3", revision: "1" } });
+    page.answer("read", { ok: true, data: { url: "http://x/3", etag: "1" } });
     await soon(() => { expect(screen.getByAltText("two").getAttribute("src")).toBe("http://x/3"); });
   });
 

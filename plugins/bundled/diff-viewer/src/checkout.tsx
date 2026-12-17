@@ -42,24 +42,24 @@ export function Checkout({ model, given }: { model: ViewContext & Required<Pick<
   const [folded, setFolded] = usePreference<boolean | null>("folded", null);
   const [commitsOpen, setCommitsOpen] = usePreference("commits", false);
 
-  const target = { projectId, worktree, base, head, ...(paths && { paths }) };
+  const target = { project: projectId, worktree, base, head, ...(paths && { paths }) };
   const { data, error, reload } = useComparison(target);
   // On the way to and from a commit the last list stays until the next is there, and with it the reader's place.
   const [last, setLast] = useState<{ data: CheckoutComparison; visit: boolean }>();
   if (data && data !== last?.data) setLast({ data, visit: !!visit });
   const listed = data ?? (!error && (visit || last?.visit) ? last?.data : undefined);
 
-  const files = data?.files ?? none;
+  const files = data?.items ?? none;
   const path = location.path ?? files[0]?.path;
   const found = files.find((file) => file.path === path);
   // A tab that lists only some paths can still be opened at another file.
   const other = useComparison(path && data && !data.more && !found && paths ? { ...target, paths: [path] } : null);
-  const file = found ?? other.data?.files.find((one) => one.path === path);
+  const file = found ?? other.data?.items.find((one) => one.path === path);
   const pick = useCallback((to: DiffFile) => go(at(to)), [go]);
   // The first file shown is the tab's from here on, or the next one to sort above it takes over.
   useEffect(() => { if (!location.path && found) go(at(found)); }, [location.path, found, go]);
 
-  const checkout = useResource("git.worktree", { projectId, worktree }, ["head", "status.base"]);
+  const checkout = useResource("git.worktree", { project: projectId, worktree }, ["head", "status.base"]);
   const branch = checkout.data?.status?.base;
   const named = [data?.base, data?.head].find((side) => side?.kind === "merge-base")?.ref ?? branch?.name;
   const mergeBase = named ?? (checkout.data || checkout.error || error ? "HEAD" : "…");
@@ -72,8 +72,8 @@ export function Checkout({ model, given }: { model: ViewContext & Required<Pick<
   const of = visit?.back ?? location;
   // What moves the list: the commit that is checked out, the base branch, and a branch or a tag that is a side.
   const stamp = checkout.data || checkout.error ? JSON.stringify([checkout.data?.head, branch, !visit && [data?.base, data?.head].map((side) => side?.kind === "ref" && side.commit)]) : null;
-  const { log, reload: readLog } = useCommits(hasCommits ? { projectId, worktree, base: of.base, head: of.head } : null, stamp);
-  const commits = log?.commits ?? [];
+  const { log, reload: readLog } = useCommits(hasCommits ? { project: projectId, worktree, base: of.base, head: of.head } : null, stamp);
+  const commits = log?.items ?? [];
   const pickCommit = useCallback((commit: Commit) => {
     if (commit.commit !== location.commit?.sha) go(toCommit(commit, location));
   }, [location, go]);
@@ -114,7 +114,7 @@ export function Checkout({ model, given }: { model: ViewContext & Required<Pick<
     if (data && !path && !visit && !commits.length) return shown();
     return <div className={beside ? "columns" : "stack"}>
       {/* A list of its own at each place, so that it opens at the file that is shown. */}
-      {!hide.includes("files") && <FileList key={String(beside)} files={listed.files} current={found?.path} onPick={pick} beside={beside} height={height} query={query} onQuery={setQuery}
+      {!hide.includes("files") && <FileList key={String(beside)} files={listed.items} current={found?.path} onPick={pick} beside={beside} height={height} query={query} onQuery={setQuery}
         folded={folded} onFold={setFolded} totals={listed.totals} notes={notes}
         footHeight={commits.length ? commitsHeight(commits.length, height, beside, commitsOpen) : 0}
         foot={log && commits.length > 0 && <CommitList log={log} current={visit?.sha} open={commitsOpen} onOpen={setCommitsOpen} onPick={pickCommit} beside={beside} height={height} />} />}

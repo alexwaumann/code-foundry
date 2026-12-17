@@ -39,8 +39,8 @@ func TestActionsAreFollowed(t *testing.T) {
 		other := create("q", "other")
 		r := run(build, "t-1")
 		f := follow(t, d, map[string]string{
-			"action.list": `{"projectId":"p"}`, "action.get": `{"id":"` + serve.ID + `"}`, "action.last": `{"projectId":"p","threadId":"t-1"}`,
-			"action.runs": `{"projectId":"p"}`, "action.run.get": `{"id":"` + r.ID + `"}`, "action.run.output": `{"id":"` + r.ID + `","limit":4}`,
+			"action.list": `{"project":"p"}`, "action.get": `{"id":"` + serve.ID + `"}`, "action.last": `{"project":"p","thread":"t-1"}`,
+			"action.runs": `{"project":"p"}`, "action.run.get": `{"id":"` + r.ID + `"}`, "action.run.output": `{"id":"` + r.ID + `","limit":4}`,
 		})
 		first := f.want("at first", map[string][]string{
 			"action.list":       {`"name":"build"`, `"icon":"play"`, `"lastRun":{"runId":"` + r.ID + `"`, `"name":"serve"`},
@@ -60,7 +60,7 @@ func TestActionsAreFollowed(t *testing.T) {
 		_ = acts.Print(r.ID, "one two")
 		f.want("it printed", map[string][]string{"action.run.output": {`{"text":" two","start":3,"end":7,"first":0}`}})
 		_ = acts.Finish(r.ID, 2, "one two")
-		f.want("it ended", map[string][]string{"action.runs": {`"exitCode":2`}, "action.run.get": {`"state":"failed","exitCode":2`, `"finishedAt":"`}})
+		f.want("it ended", map[string][]string{"action.runs": {`"exitCode":2`}, "action.run.get": {`"state":"failed","exitCode":2`, `"endedAt":"`}})
 		run(serve, "t-2")
 		f.want("an action ran in another thread", map[string][]string{
 			"action.list": {`"threadId":"t-2"`}, "action.get": {`"lastRun":{`}, "action.runs": {`"actionName":"serve"`},
@@ -91,11 +91,11 @@ func TestActionReadsThatFail(t *testing.T) {
 	}
 	m := manager(t, d)
 	for _, tc := range []struct{ op, args, want string }{
-		{"action.list", `{"projectId":"nope"}`, `not-found: no project with the id "nope"`},
+		{"action.list", `{"project":"nope"}`, `not-found: no project with the id "nope"`},
 		{"action.get", `{"id":"nope"}`, `not-found: no action with the id "nope"`},
 		{"action.run.output", `{"id":"r","limit":65537}`, "invalid: invalid argument: limit is at most 65536"},
-		{"action.last", `{"projectId":"nope"}`, `not-found: no project with the id "nope"`},
-		{"action.runs", `{"projectId":"nope"}`, `not-found: no project with the id "nope"`},
+		{"action.last", `{"project":"nope"}`, `not-found: no project with the id "nope"`},
+		{"action.runs", `{"project":"nope"}`, `not-found: no project with the id "nope"`},
 		{"action.run.get", `{"id":"nope"}`, `not-found: no run with the id "nope"`},
 		{"action.run.output", `{"id":"nope"}`, `not-found: not found: run "nope"`},
 		{"action.run.output", `{"id":"` + r.ID + `"}`, `invalid: the run prints to its terminal: read terminal.text with the id "` + r.TerminalID + `"`},

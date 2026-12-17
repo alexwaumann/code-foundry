@@ -38,7 +38,7 @@ func oneCheckout(t *testing.T) (pageop.Deps, *projecttest.GitStatuses) {
 }
 
 // with is the arguments for that checkout and more members.
-func with(more string) string { return `{"projectId":"p","worktree":"/p"` + more + `}` }
+func with(more string) string { return `{"project":"p","worktree":"/p"` + more + `}` }
 
 func TestGitCompareArguments(t *testing.T) {
 	d, git := oneCheckout(t)
@@ -71,7 +71,7 @@ func TestGitCompareArguments(t *testing.T) {
 		with(`,"paths":[]`):                           `paths is empty`,
 		with(`,"paths":["a",1]`):                      `invalid git.compare argument "paths`,
 		with(`,"after":"x"`):                          `after is not the next of an earlier page`,
-		`{"projectId":"p","worktree":""}`:             `expected a project's id and the path`,
+		`{"project":"p","worktree":""}`:               `expected a project's id and the path`,
 	} {
 		if got := told(m.ReadArtifactResource(t.Context(), "git.compare", args)); !strings.HasPrefix(got, "invalid: ") || !strings.Contains(got, want) {
 			t.Errorf("%s: %q, want %q", args, got, want)
@@ -95,10 +95,10 @@ func TestGitCompareResult(t *testing.T) {
 		}, nil
 	}
 	res := m.ReadArtifactResource(t.Context(), "git.compare", with(""))
-	want := `{"base":{"kind":"merge-base","ref":"origin/main","commit":"` + base + `"},"head":{"kind":"working-tree"},"files":[` +
-		`{"path":"b","oldPath":"a","status":"renamed","added":1,"deleted":1,"binary":false,"submodule":false,"baseRevision":"1","headRevision":"2"},` +
-		`{"path":"lib","status":"added","added":0,"deleted":0,"binary":false,"submodule":true,"baseRevision":"none","headRevision":"3"},` +
-		`{"path":"new","status":"untracked","added":3,"deleted":0,"binary":true,"submodule":false,"baseRevision":"none","headRevision":"4"}],` +
+	want := `{"base":{"kind":"merge-base","ref":"origin/main","commit":"` + base + `"},"head":{"kind":"working-tree"},"items":[` +
+		`{"path":"b","oldPath":"a","status":"renamed","added":1,"deleted":1,"binary":false,"submodule":false,"baseEtag":"1","headEtag":"2"},` +
+		`{"path":"lib","status":"added","added":0,"deleted":0,"binary":false,"submodule":true,"baseEtag":"none","headEtag":"3"},` +
+		`{"path":"new","status":"untracked","added":3,"deleted":0,"binary":true,"submodule":false,"baseEtag":"none","headEtag":"4"}],"more":false,` +
 		`"totals":{"files":3,"added":4,"deleted":1},"skippedNames":2,"refusedFiles":0,"unmatchedPaths":["z"]}`
 	if got := told(res); got != want {
 		t.Errorf("got  %s\nwant %s", got, want)
@@ -123,8 +123,8 @@ func TestGitCompareResult(t *testing.T) {
 		}
 	}
 	for args, want := range map[string]string{
-		`{"projectId":"q","worktree":"/p"}`: `not-found: no project with the id "q"`,
-		`{"projectId":"p","worktree":"/"}`:  `not-found: the project has no checkout at "/"`,
+		`{"project":"q","worktree":"/p"}`: `not-found: no project with the id "q"`,
+		`{"project":"p","worktree":"/"}`:  `not-found: the project has no checkout at "/"`,
 	} {
 		for _, op := range []string{"git.compare", "git.changes"} {
 			if got := told(m.ReadArtifactResource(t.Context(), op, args)); got != want {
@@ -217,7 +217,7 @@ func TestGitComparePages(t *testing.T) {
 				if failed != "" || v.Totals.Files != len(files) {
 					t.Fatalf("%s, totals %+v", failed, v.Totals)
 				}
-				for _, f := range v.Files {
+				for _, f := range v.Items {
 					paths = append(paths, f.Path)
 				}
 				if v.Next == "" {
@@ -235,7 +235,7 @@ func TestGitComparePages(t *testing.T) {
 		}
 		files[0].HeadRevision = "r2"
 		git.SetRevision("p", "/p", "1")
-		if v, failed := ask(first.Next); failed != "" || v.Files[0].Path != "02000" {
+		if v, failed := ask(first.Next); failed != "" || v.Items[0].Path != "02000" {
 			t.Errorf("the second page soon after a change: %s", failed)
 		}
 		time.Sleep(time.Minute)
@@ -244,15 +244,15 @@ func TestGitComparePages(t *testing.T) {
 		}
 		first, _ = ask("")
 		time.Sleep(time.Minute)
-		if v, failed := ask(first.Next); failed != "" || v.Files[0].Path != "02000" {
+		if v, failed := ask(first.Next); failed != "" || v.Items[0].Path != "02000" {
 			t.Errorf("the second page long after, without a change: %s", failed)
 		}
 		for i := range files {
 			files[i].Path = strings.Repeat("long/", 200) + files[i].Path
 		}
 		git.SetRevision("p", "/p", "2")
-		if v, failed := ask(""); failed != "" || len(v.Files) == 0 || len(v.Files) > 1100 {
-			t.Errorf("long paths: %d on a page, %s", len(v.Files), failed)
+		if v, failed := ask(""); failed != "" || len(v.Items) == 0 || len(v.Items) > 1100 {
+			t.Errorf("long paths: %d on a page, %s", len(v.Items), failed)
 		}
 		if got := all(""); len(got) != 4500 {
 			t.Errorf("long paths: %d in all", len(got))
@@ -270,22 +270,22 @@ func TestGitFileResult(t *testing.T) {
 		want       string
 	}{
 		{"text", "", project.FileVersion{Present: true, Contents: []byte("<é>\n"), Size: 5, Revision: "r"},
-			`{"exists":true,"revision":"r","size":5,"binary":false,"submodule":false,"truncated":false,"text":"<é>\n"}`},
+			`{"exists":true,"etag":"r","size":5,"binary":false,"submodule":false,"truncated":false,"mime":"text/plain; charset=utf-8","text":"<é>\n"}`},
 		{"empty", "", project.FileVersion{Present: true, Revision: "r"},
-			`{"exists":true,"revision":"r","size":0,"binary":false,"submodule":false,"truncated":false,"text":""}`},
+			`{"exists":true,"etag":"r","size":0,"binary":false,"submodule":false,"truncated":false,"mime":"text/plain; charset=utf-8","text":""}`},
 		{"binary", "", project.FileVersion{Present: true, Contents: []byte("a\x00"), Binary: true, Size: 2, Revision: "r"},
-			`{"exists":true,"revision":"r","size":2,"binary":true,"submodule":false,"truncated":false,"contents":"YQA="}`},
+			`{"exists":true,"etag":"r","size":2,"binary":true,"submodule":false,"truncated":false,"mime":"application/octet-stream","contents":"YQA="}`},
 		{"not UTF-8", "", project.FileVersion{Present: true, Contents: []byte("\xff"), Size: 1, Revision: "r"},
-			`{"exists":true,"revision":"r","size":1,"binary":false,"submodule":false,"truncated":false,"contents":"/w=="}`},
+			`{"exists":true,"etag":"r","size":1,"binary":false,"submodule":false,"truncated":false,"mime":"text/plain; charset=utf-8","contents":"/w=="}`},
 		{"cut in a character", "", project.FileVersion{Present: true, Contents: []byte("a\xc3"), Truncated: true, Size: 99, Revision: "r"},
-			`{"exists":true,"revision":"r","size":99,"binary":false,"submodule":false,"truncated":true,"text":"a"}`},
-		{"nothing there", `,"revision":"none"`, project.FileVersion{},
-			`{"exists":false,"revision":"none","size":0,"binary":false,"submodule":false,"truncated":false}`},
-		{"the same revision", `,"revision":"r"`, project.FileVersion{Present: true, Contents: []byte("a"), Size: 1, Revision: "r"},
-			`{"exists":true,"revision":"r","size":1,"binary":false,"submodule":false,"truncated":false,"text":"a"}`},
-		{"another revision", `,"revision":"q"`, project.FileVersion{Present: true, Revision: "r"}, "changed: a has changed since the comparison"},
-		{"there by now", `,"revision":"none"`, project.FileVersion{Present: true, Revision: "r"}, "changed: a has changed since the comparison"},
-		{"gone by now", `,"revision":"r"`, project.FileVersion{}, "changed: a has changed since the comparison"},
+			`{"exists":true,"etag":"r","size":99,"binary":false,"submodule":false,"truncated":true,"mime":"text/plain; charset=utf-8","text":"a"}`},
+		{"nothing there", `,"etag":"none"`, project.FileVersion{},
+			`{"exists":false,"etag":"none","size":0,"binary":false,"submodule":false,"truncated":false}`},
+		{"the same revision", `,"etag":"r"`, project.FileVersion{Present: true, Contents: []byte("a"), Size: 1, Revision: "r"},
+			`{"exists":true,"etag":"r","size":1,"binary":false,"submodule":false,"truncated":false,"mime":"text/plain; charset=utf-8","text":"a"}`},
+		{"another revision", `,"etag":"q"`, project.FileVersion{Present: true, Revision: "r"}, "changed: a has changed since the comparison"},
+		{"there by now", `,"etag":"none"`, project.FileVersion{Present: true, Revision: "r"}, "changed: a has changed since the comparison"},
+		{"gone by now", `,"etag":"r"`, project.FileVersion{}, "changed: a has changed since the comparison"},
 	} {
 		git.OnReadSource = func(_ context.Context, req project.SourceFileRequest) (project.FileVersion, error) {
 			if req.ProjectID != "p" || req.Path != "/p" || req.Source != (project.DiffSource{Kind: project.SourceStaged}) || req.File != "a" || req.Check == nil {
@@ -349,7 +349,7 @@ func (r repository) write(t *testing.T, name, text string) {
 // ask is what the page is told by op with the checkout and more arguments.
 func (r repository) ask(t *testing.T, op, more string) string {
 	t.Helper()
-	return told(r.m.ReadArtifactResource(t.Context(), op, `{"projectId":"`+r.id+`","worktree":"`+r.repo+`"`+more+`}`))
+	return told(r.m.ReadArtifactResource(t.Context(), op, `{"project":"`+r.id+`","worktree":"`+r.repo+`"`+more+`}`))
 }
 
 func newRepository(t *testing.T) repository {
@@ -405,7 +405,7 @@ func TestGitFileSides(t *testing.T) {
 		`{"kind":"ref","ref":"index"}`:   `"text":"two\n"`,
 		`{"kind":"merge-base"}`:          `"text":"one\n"`,
 		`{"kind":"ref","ref":"index~1"}`: `"text":"one\n"`,
-		`{"kind":"empty"}`:               `{"exists":false,"revision":"none"`,
+		`{"kind":"empty"}`:               `{"exists":false,"etag":"none"`,
 	} {
 		if got := r.ask(t, "git.file", `,"path":"a.txt","source":`+source); !strings.Contains(got, want) {
 			t.Errorf("%s: %s, want %s", source, got, want)
@@ -450,7 +450,7 @@ func TestGitComparisonRefusesWhatLeadsOut(t *testing.T) {
 			if got := r.ask(t, "git.file", `,"source":`+side+`,"path":`+quote(path)); !strings.HasPrefix(got, `{"exists":false,`) && !strings.HasPrefix(got, `invalid: file "dotgit/config" is inside .git`) {
 				t.Errorf("%q of %s: %s", path, side, got)
 			}
-			if got := r.ask(t, "git.compare", `,"base":`+side+`,"paths":[`+quote(path)+`]`); !strings.Contains(got, `"files":[]`) {
+			if got := r.ask(t, "git.compare", `,"base":`+side+`,"paths":[`+quote(path)+`]`); !strings.Contains(got, `"items":[]`) {
 				t.Errorf("comparing %q with %s: %s", path, side, got)
 			}
 		}
@@ -512,13 +512,13 @@ func TestGitComparisonRunsAndWritesNothing(t *testing.T) {
 		t.Errorf("git.changes: %s", got)
 	}
 	var log pageapi.GitHistory
-	if err := json.Unmarshal([]byte(r.ask(t, "git.log", "")), &log); err != nil || len(log.Commits) != 1 {
+	if err := json.Unmarshal([]byte(r.ask(t, "git.log", "")), &log); err != nil || len(log.Items) != 1 {
 		t.Fatalf("git.log: %+v, %v", log, err)
 	}
-	if got := r.ask(t, "git.commit", `,"commit":"`+log.Commits[0].Commit+`"`); !strings.HasPrefix(got, "{") {
+	if got := r.ask(t, "git.commit", `,"commit":"`+log.Items[0].Commit+`"`); !strings.HasPrefix(got, "{") {
 		t.Errorf("git.commit: %s", got)
 	}
-	if res := r.m.ReadArtifactResource(t.Context(), "git.refs", `{"projectId":"`+r.id+`"}`); res.Err != nil {
+	if res := r.m.ReadArtifactResource(t.Context(), "git.refs", `{"project":"`+r.id+`"}`); res.Err != nil {
 		t.Errorf("git.refs: %v", res.Err)
 	}
 	if ran, err := os.ReadFile(canary); err == nil {
@@ -561,7 +561,7 @@ func snapshot(t *testing.T, dir string) map[string]string {
 // change stays good.
 func TestGitChangesFollowsACheckout(t *testing.T) {
 	r := newRepository(t)
-	ch, err := r.m.WatchData(t.Context(), plugin.DataCall{Resource: "git.changes", Args: `{"projectId":"` + r.id + `","worktree":"` + r.repo + `"}`})
+	ch, err := r.m.WatchData(t.Context(), plugin.DataCall{Resource: "git.changes", Args: `{"project":"` + r.id + `","worktree":"` + r.repo + `"}`})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -572,7 +572,7 @@ func TestGitChangesFollowsACheckout(t *testing.T) {
 			t.Fatal(err)
 		}
 		out := map[string]pageapi.ComparedFile{}
-		for _, f := range v.Files {
+		for _, f := range v.Items {
 			out[f.Path] = f
 		}
 		return out
@@ -595,10 +595,10 @@ func TestGitChangesFollowsACheckout(t *testing.T) {
 			}
 		}
 	}
-	settled := func(f pageapi.ComparedFile) bool { return f.Path != "" && !strings.HasSuffix(f.HeadRevision, "~") }
+	settled := func(f pageapi.ComparedFile) bool { return f.Path != "" && !strings.HasSuffix(f.HeadEtag, "~") }
 	disk := func(name string, f pageapi.ComparedFile) string {
 		t.Helper()
-		return r.ask(t, "git.file", `,"source":{"kind":"working-tree"},"path":"`+name+`","revision":"`+f.HeadRevision+`"`)
+		return r.ask(t, "git.file", `,"source":{"kind":"working-tree"},"path":"`+name+`","etag":"`+f.HeadEtag+`"`)
 	}
 	first := until("at first", func(f map[string]pageapi.ComparedFile) bool { return settled(f["a.txt"]) && settled(f["new.txt"]) })
 	if got := disk("a.txt", first["a.txt"]); !strings.Contains(got, `"text":"four\n"`) {
@@ -616,7 +616,7 @@ func TestGitChangesFollowsACheckout(t *testing.T) {
 		t.Fatal(err)
 	}
 	next := until("after an edit", func(f map[string]pageapi.ComparedFile) bool {
-		return settled(f["a.txt"]) && f["a.txt"].HeadRevision != first["a.txt"].HeadRevision
+		return settled(f["a.txt"]) && f["a.txt"].HeadEtag != first["a.txt"].HeadEtag
 	})
 	if got := disk("a.txt", next["a.txt"]); !strings.Contains(got, `"text":"FOUR\n"`) {
 		t.Errorf("the file of the next list: %s", got)
@@ -652,7 +652,7 @@ func TestGitChangesIsReadAgain(t *testing.T) {
 				t.Errorf("%s: the page got %q, want %q", when, got, value)
 			}
 		}
-		want("at first", `{"files":[],"filesTruncated":false,"revision":"0"}`)
+		want("at first", `{"items":[],"more":false,"etag":"0"}`)
 		reads := git.Reads()
 		git.SetRevision("p", "/other", "9")
 		git.SetRevision("q", "/p", "9")
@@ -661,11 +661,11 @@ func TestGitChangesIsReadAgain(t *testing.T) {
 			t.Errorf("changes elsewhere cost %d reads", n)
 		}
 		git.SetRevision("p", "/p", "1")
-		want("a change", `{"files":[],"filesTruncated":false,"revision":"1"}`)
+		want("a change", `{"items":[],"more":false,"etag":"1"}`)
 		bus.Publish(d.Bus, project.CheckoutChanged{ProjectID: "p"})
 		want("a ref moved and nothing else", "")
 		git.SetUncommitted("p", "/p", project.FileChange{Path: "b", OldPath: "a", Status: "R"}, project.FileChange{Path: "c", Status: "?"})
-		want("files changed", `{"files":[{"path":"b","oldPath":"a","status":"renamed"},{"path":"c","status":"untracked"}],"filesTruncated":false,"revision":"1"}`)
+		want("files changed", `{"items":[{"path":"b","oldPath":"a","status":"renamed"},{"path":"c","status":"untracked"}],"more":false,"etag":"1"}`)
 		git.Set("p", project.GitStatus{State: project.GitCurrent})
 		want("the checkout went", `not-found: the project has no checkout at "/p"`)
 		git.Set("p", project.GitStatus{State: project.GitLoading})

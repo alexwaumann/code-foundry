@@ -8,7 +8,7 @@ var (
 	// SkillInstalled is skill.installed.
 	SkillInstalled = watch[None, InstalledSkills]("skill.installed", AnyPage, "The skills and Claude Code plugins on this Mac, with the update each has.")
 	// SkillRegistries is skill.registries.
-	SkillRegistries = watch[None, MarketplaceList]("skill.registries", AnyPage, "The marketplaces that Claude Code has. readAt moves about once an hour.")
+	SkillRegistries = watch[None, MarketplaceList]("skill.registries", AnyPage, "The marketplaces that Claude Code has. The app fetches them about once an hour, and readAt and fetchedAt move then.")
 	// SkillSearch is skill.search.
 	SkillSearch = watch[SkillSearchArgs, SkillSearchResult]("skill.search", AnyPage, "A search of what the marketplaces offer, best match first. It searches what the app read last.")
 )
@@ -63,7 +63,7 @@ type InstalledSkill struct {
 	Description string              `json:"description,omitempty"`
 	By          string              `json:"by,omitempty"`
 	Version     string              `json:"version,omitempty" doc:"A skill's is the day of its last commit, as YYYYMMDD."`
-	LastUpdated time.Time           `json:"lastUpdated,omitzero"`
+	UpdatedAt   time.Time           `json:"updatedAt,omitzero" doc:"When it last changed in its marketplace: the date of its last commit there."`
 	Dir         string              `json:"dir,omitempty" doc:"Where it is on disk."`
 	Scope       SkillScope          `json:"scope,omitempty" doc:"Of a plugin."`
 	Skills      []string            `json:"skills" doc:"The names of a plugin's skills."`
@@ -74,34 +74,35 @@ type InstalledSkill struct {
 
 // SkillOffer is a newer version.
 type SkillOffer struct {
-	Version     string    `json:"version"`
-	LastUpdated time.Time `json:"lastUpdated,omitzero"`
-	CommitSHA   string    `json:"commitSha,omitempty"`
+	Version   string    `json:"version"`
+	UpdatedAt time.Time `json:"updatedAt,omitzero"`
+	CommitSHA string    `json:"commitSha,omitempty"`
 }
 
 // MarketplaceList is skill.registries' result.
 type MarketplaceList struct {
 	Registries          []Marketplace `json:"registries"`
+	Refreshing          bool          `json:"refreshing" doc:"The app fetches them from their sources now."`
 	Error               string        `json:"error,omitempty" doc:"Why they could not be listed. Those here are from the last time they could."`
 	ExpectedMarketplace string        `json:"expectedMarketplace" doc:"The one the app proposes when there is none."`
 }
 
 // Marketplace is one that Claude Code has.
 type Marketplace struct {
-	Name        string    `json:"name"`
-	Source      string    `json:"source" doc:"github, git or directory, for example."`
-	Repo        string    `json:"repo,omitempty" doc:"owner/name on GitHub."`
-	URL         string    `json:"url,omitempty" doc:"Without a user name or a password, if it has one."`
-	Ref         string    `json:"ref,omitempty"`
-	Dir         string    `json:"dir" doc:"Its checkout on this Mac."`
-	Owner       string    `json:"owner,omitempty"`
-	Plugins     int32     `json:"plugins" doc:"How many it offers."`
-	Skills      int32     `json:"skills" doc:"How many it offers outside of plugins."`
-	Shallow     bool      `json:"shallow,omitempty" doc:"The checkout has no history, so every date is that of its last commit."`
-	ReadAt      time.Time `json:"readAt,omitzero"`
-	RefreshedAt time.Time `json:"refreshedAt,omitzero" doc:"When it was last updated from its source since the app started."`
-	Error       string    `json:"error,omitempty" doc:"Why reading it failed. What it offers is then from before."`
-	Issues      []string  `json:"issues" doc:"What was left out of it, and why."`
+	Name      string    `json:"name"`
+	Source    string    `json:"source" doc:"github, git or directory, for example."`
+	Repo      string    `json:"repo,omitempty" doc:"owner/name on GitHub."`
+	URL       string    `json:"url,omitempty" doc:"Without a user name or a password, if it has one."`
+	Ref       string    `json:"ref,omitempty"`
+	Dir       string    `json:"dir" doc:"Its checkout on this Mac."`
+	Owner     string    `json:"owner,omitempty"`
+	Plugins   int32     `json:"plugins" doc:"How many it offers."`
+	Skills    int32     `json:"skills" doc:"How many it offers outside of plugins."`
+	Shallow   bool      `json:"shallow,omitempty" doc:"The checkout has no history, so every date is that of its last commit."`
+	ReadAt    time.Time `json:"readAt,omitzero" doc:"When the app last read its checkout."`
+	FetchedAt time.Time `json:"fetchedAt,omitzero" doc:"When it was last fetched from its source since the app started."`
+	Error     string    `json:"error,omitempty" doc:"Why fetching or reading it failed. What it offers is then from before."`
+	Issues    []string  `json:"issues" doc:"What was left out of it, and why."`
 }
 
 // SkillSearchArgs are skill.search's.
@@ -115,8 +116,9 @@ type SkillSearchArgs struct {
 
 // SkillSearchResult is skill.search's result.
 type SkillSearchResult struct {
-	Entries []SkillEntry `json:"entries"`
-	Total   int32        `json:"total" doc:"How many match altogether."`
+	Items []SkillEntry `json:"items"`
+	More  bool         `json:"more" doc:"More match after these: ask again with an offset."`
+	Total int32        `json:"total" doc:"How many match altogether."`
 }
 
 // SkillEntry is a skill or a plugin that a marketplace offers.
@@ -128,7 +130,7 @@ type SkillEntry struct {
 	By               string          `json:"by,omitempty"`
 	Version          string          `json:"version,omitempty" doc:"A skill's is the day of its last commit, as YYYYMMDD."`
 	DeclaredVersion  string          `json:"declaredVersion,omitempty" doc:"What a skill itself says its version is."`
-	LastUpdated      time.Time       `json:"lastUpdated,omitzero"`
+	UpdatedAt        time.Time       `json:"updatedAt,omitzero" doc:"When it last changed in its marketplace: the date of its last commit there."`
 	Registry         string          `json:"registry" doc:"The marketplace's name."`
 	Path             string          `json:"path,omitempty" doc:"Its folder there. A plugin from another repository has none."`
 	Keywords         []string        `json:"keywords"`

@@ -29,13 +29,13 @@ func (p editorList) Read(ctx context.Context, a pageapi.EditorListArgs) (pageapi
 type editorIcon struct{ Deps }
 
 func (editorIcon) Normalize(a *pageapi.EditorIconArgs) error {
-	return wantID(a.BundleID, "an app's bundle")
+	return wantID(a.Bundle, "an app's bundle")
 }
 
 func (p editorIcon) Read(ctx context.Context, a pageapi.EditorIconArgs) (pageapi.AppIcon, error) {
-	png, ok := p.Desktop.AppIcons(ctx, []string{a.BundleID})[a.BundleID]
+	png, ok := p.Desktop.AppIcons(ctx, []string{a.Bundle})[a.Bundle]
 	if !ok {
-		return pageapi.AppIcon{}, pageapi.Errorf(pageapi.NotFound, "no icon for %q: it is not an editor that the app found, or its icon cannot be read", a.BundleID)
+		return pageapi.AppIcon{}, pageapi.Errorf(pageapi.NotFound, "no icon for %q: it is not an editor that the app found, or its icon cannot be read", a.Bundle)
 	}
 	return pageapi.AppIcon{MIME: "image/png", Contents: png}, nil
 }

@@ -10,13 +10,13 @@ is no default `base`.
 
 | Read | Arguments | Data |
 | --- | --- | --- |
-| "file.stat" (also a watch) | `{ path, base? }` | `path`, `realPath`, `exists`, `isDir`, `size`, `modifiedAt`, `revision`, `mime`, `media` ("image", "pdf", "audio" or "video"), `viewable` (the File tab can show it), `outsideHome`, `editable`. |
-| "file.read" | `{ path, base?, offset?, length?, tail?, revision?, after? }` | `revision`, `size`, `offset`, `next`, `mark`, `binary`, and `text` or `contents` (base64). |
-| "file.url" | `{ path, base? }` | `url`, `mime`, `size`, `revision`. |
+| "file.stat" (also a watch) | `{ path, base? }` | `path`, `realPath`, `exists`, `dir`, `size`, `modifiedAt`, `etag`, `mime`, `media` ("image", "pdf", "audio" or "video"), `viewable` (the File tab can show it), `outsideHome`, `editable`. |
+| "file.read" | `{ path, base?, offset?, length?, tail?, etag?, after? }` | `etag`, `size`, `offset`, `next`, `mark`, `binary`, `mime`, and `text` or `contents` (base64). |
+| "file.url" | `{ path, base? }` | `url`, `mime`, `size`, `etag`. |
 
 In React, use [the hooks](#a-file-in-react), which do all that follows.
 
-Watch "file.stat" and read again when `revision` is another one. The watch never carries
+Watch "file.stat" and read again when `etag` is another one. The watch never carries
 the contents. A path with nothing at it is `exists: false`, not an error, and the
 watch tells when a file appears there. Saves by rename count as a change of the same path.
 
@@ -28,13 +28,13 @@ const bytes = (part) => part.text === undefined
 /** The whole file as bytes. Throws the failed result. Start over when its code is "changed". */
 async function readAll(path, signal) {
   const parts = []
-  let offset = 0, revision
+  let offset = 0, etag
   do {
-    const part = await cfView.read("file.read", { path, offset, ...(revision && { revision }) }, signal)
+    const part = await cfView.read("file.read", { path, offset, ...(etag && { etag }) }, signal)
     if (!part.ok) throw part
     parts.push(bytes(part.data))
     offset = part.data.next
-    revision = part.data.revision
+    etag = part.data.etag
   } while (offset !== undefined)
   return new Blob(parts)
 }
@@ -42,19 +42,20 @@ async function readAll(path, signal) {
 const stop = cfView.watch("file.stat", { path }, (stat) => {
   if (!stat.ok) showError(stat.error)
   else if (!stat.data.exists) showMissing()
-  else if (stat.data.revision !== shown) load(stat.data.revision)
+  else if (stat.data.etag !== shown) load(stat.data.etag)
 })
 ```
 
 - A part is at most 1 MiB and can be shorter: go on at `next` until there is none. Pass
-  the first part's `revision` with every later one. `changed` means the file is another one
+  the first part's `etag` with every later one. `changed` means the file is another one
   now, also if it changed during the read: start over.
 - A text file comes as `text`, cut between characters. A part of it that is not valid
   UTF-8 comes as `contents`, so check which one is there. A file with `binary: true` always
-  has `contents`. An empty file has `text: ""`.
+  has `contents`. An empty file has `text: ""`. Every read that gives a file's contents
+  ("file.read", "git.file", "backdrop.read") has them in these same fields, with `mime`.
 - For a log, pass `tail: true` and a `length`: the last whole lines. After a change read on
-  with `after: mark` of the last part and no `revision`, until there is no `next`. If the file
-  was cut or written anew, the code is `changed`: read the tail again. A revision cannot tell
+  with `after: mark` of the last part and no `etag`, until there is no `next`. If the file
+  was cut or written anew, the code is `changed`: read the tail again. An etag cannot tell
   growth from that. The mark can, by the last 1 MiB you were given. An edit further back goes
   unnoticed.
 - A folder, a pipe or a device is `invalid`. To list files, [search](#finding-files).
@@ -72,17 +73,17 @@ is left out, and nothing says that it was.
 
 | Read | Arguments | Data |
 | --- | --- | --- |
-| "file.search" | `{ checkouts, query?, filesOnly?, limit? }` | `matches`, best first: `projectId`, `checkout`, `path`, `isDir`, `ignored`, and `pathPositions` to mark; `truncated`. |
-| "file.search.text" | `{ checkouts, query, matchCase?, wholeWord?, regex?, limit? }` | `files` with `path`, `lineCount` and `lines` (`line`, `text`, `ranges`); `truncated`, `timedOut`, `caseSensitive`. |
-| "file.infer" | `{ checkouts, path, offset? }` | The files that a path in a text may mean: `matches`, `more`. Open the only one, or ask. |
-| "file.directories" | `{ prefix }` | Folders that complete a path as it is typed: `entries`, `completion`, `truncated`. |
-| "file.ignored" | `{ projectId, text?, limit? }` | What Git ignores in a project, and what `text` as a pattern would include in searches. |
+| "file.match" | `{ checkouts, query?, filesOnly?, limit? }` | `items`, best first: `projectId`, `checkout`, `path`, `dir`, `ignored`, and `pathPositions` to mark; `more`. |
+| "file.match.text" | `{ checkouts, query, matchCase?, wholeWord?, regex?, limit? }` | `items`, a file each, with `path`, `lineCount` and `lines` (`line`, `text`, `ranges`); `more`, `timedOut`, `caseSensitive`. |
+| "file.infer" | `{ checkouts, path, offset? }` | The files that a path in a text may mean: `items`, `more`. Open the only one, or ask. |
+| "file.directories" | `{ prefix }` | Folders that complete a path as it is typed: `items` (`path`, `name`, `git`), `more`, `completion`. |
+| "file.ignored" | `{ project, text?, limit? }` | What Git ignores in a project, and what `text` as a pattern would include in searches. |
 | "checkout.skills" | `{ checkouts?, user? }` | `skills` of the checkouts' and the user's `.claude` folders: `name`, `description`, `path`. |
 
 A path in a result is relative to its `checkout`, so `{ base: checkout, path }` reads or opens
 it. Positions and ranges count characters as `Array.from(text)` has them.
 
-"file.search" is quick enough for each key press. "file.search.text" comes in one answer, after
+"file.match" is quick enough for each key press. "file.match.text" comes in one answer, after
 up to 12 seconds in a large checkout. Abort the one before when the user types on: that stops
 the work too.
 
@@ -92,8 +93,8 @@ async function search(query) {
   searching?.abort()
   searching = new AbortController()
   const { signal } = searching
-  const found = await cfView.read("file.search.text", { checkouts, query }, { signal })
-  if (!signal.aborted) found.ok ? render(found.data.files) : showError(found.error)
+  const found = await cfView.read("file.match.text", { checkouts, query }, { signal })
+  if (!signal.aborted) found.ok ? render(found.data.items) : showError(found.error)
 }
 ```
 
@@ -112,7 +113,7 @@ return <>
 ```
 
 - `data` has `text`, `start`, `end` and `size` in bytes, `whole`, `binary` (then the text is
-  empty) and `revision`. `as: "bytes"` gives `bytes`, a Uint8Array, for `text`.
+  empty) and `etag`. `as: "bytes"` gives `bytes`, a Uint8Array, for `text`.
 - It reads 4 MiB, or `limit` bytes, and on until `line` is there. `more()` adds as much again.
 - `from: "end"` is for a log: the last 1 MiB, then what is added. Old lines go from the start
   once there is twice as much, and `start` says how far.
@@ -122,7 +123,7 @@ return <>
 
 `useFileUrl({ path })` has the address for what is shown, and another one after a change:
 `<img src={file.data?.url} onError={file.onError} />`. `onError` asks once more for each
-revision, as an address ends when Code Foundry restarts. All of these hooks for one file share
+etag, as an address ends when Code Foundry restarts. All of these hooks for one file share
 one of the page's watches. Images in `Markdown` hold none.
 
 ## Images, PDFs, video and audio
@@ -143,9 +144,9 @@ cfView.watch("file.stat", { path }, async (stat) => {
   in a link for another page. If it stops working while the page is open, as after Code
   Foundry restarts, ask again.
 - It serves the file that is at the path when it is used. A file that changed gets another
-  address, so the element loads it again: ask when `revision` is another one.
+  address, so the element loads it again: ask when `etag` is another one.
 - Video and audio seek, and `fetch` takes a `Range` header for a part. The `ETag` of an
-  answer is the revision it served. A file that is gone by then, or may not be read, is a 404.
+  answer is the etag it served. A file that is gone by then, or may not be read, is a 404.
 - A page has no frames, so an `<iframe>` or `<embed>` of a PDF stays empty. Draw it with a
   library such as PDF.js.
 

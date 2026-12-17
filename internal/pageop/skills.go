@@ -37,6 +37,14 @@ func (s skillInstalled) Read(ctx context.Context, _ pageapi.None) (out pageapi.I
 	}
 	out.PluginsError = withoutLogin(res.GetPluginsError())
 	out.Installed, err = allSameFields[pageapi.InstalledSkill](res.GetInstalled())
+	for i, m := range res.GetInstalled() {
+		if i < len(out.Installed) {
+			out.Installed[i].UpdatedAt = timeOf(m.GetLastUpdated())
+			if u := out.Installed[i].Update; u != nil {
+				u.UpdatedAt = timeOf(m.GetUpdate().GetLastUpdated())
+			}
+		}
+	}
 	return out, err
 }
 
@@ -52,10 +60,11 @@ func (s skillRegistries) Read(ctx context.Context, _ pageapi.None) (out pageapi.
 	if err != nil {
 		return out, err
 	}
-	out.Error, out.ExpectedMarketplace = withoutLogin(res.GetError()), res.GetExpectedMarketplace()
+	out.Error, out.ExpectedMarketplace, out.Refreshing = withoutLogin(res.GetError()), res.GetExpectedMarketplace(), res.GetRefreshing()
 	out.Registries, err = allSameFields[pageapi.Marketplace](res.GetRegistries())
 	for i := range out.Registries {
 		r := &out.Registries[i]
+		r.FetchedAt = timeOf(res.GetRegistries()[i].GetRefreshedAt())
 		r.URL, r.Repo, r.Error = withoutLogin(r.URL), withoutLogin(r.Repo), withoutLogin(r.Error)
 		for j := range r.Issues {
 			r.Issues[j] = withoutLogin(r.Issues[j])
@@ -93,7 +102,13 @@ func (s skillSearch) Read(ctx context.Context, a pageapi.SkillSearchArgs) (out p
 		return out, err
 	}
 	out.Total = res.GetTotal()
-	out.Entries, err = allSameFields[pageapi.SkillEntry](res.GetEntries())
+	out.Items, err = allSameFields[pageapi.SkillEntry](res.GetEntries())
+	for i, m := range res.GetEntries() {
+		if i < len(out.Items) {
+			out.Items[i].UpdatedAt = timeOf(m.GetLastUpdated())
+		}
+	}
+	out.More = int(a.Offset)+len(out.Items) < int(out.Total)
 	return out, err
 }
 

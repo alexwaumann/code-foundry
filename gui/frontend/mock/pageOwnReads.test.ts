@@ -103,12 +103,12 @@ it("finds files but those that a page may not read", async () => {
   const checkouts = [root];
   const contents = new TextEncoder().encode("// resize\n");
   world.files?.writeFile({ baseDir: root, path: "src/resize.ts", contents, modifiedAt: 0n, size: 0n, force: false, create: true });
-  expect((await read("file.search", { checkouts, query: "resize", filesOnly: true })).matches.map((m) => m.path).sort()).toEqual(["docs/resize.md", "src/resize.ts"]);
-  const one = await read("file.search.text", { checkouts, query: "resize", limit: 1 });
-  expect(one).toMatchObject({ truncated: true, caseSensitive: false, files: [{ path: "docs/resize.md", lines: [{ line: 1 }] }] });
-  expect(await read("file.infer", { checkouts, path: "resize.ts" })).toEqual({ matches: [{ projectId: "repo-cf", checkout: root, path: "src/resize.ts", ignored: false }], more: false });
+  expect((await read("file.match", { checkouts, query: "resize", filesOnly: true })).items.map((m) => m.path).sort()).toEqual(["docs/resize.md", "src/resize.ts"]);
+  const one = await read("file.match.text", { checkouts, query: "resize", limit: 1 });
+  expect(one).toMatchObject({ more: true, caseSensitive: false, items: [{ path: "docs/resize.md", lines: [{ line: 1 }] }] });
+  expect(await read("file.infer", { checkouts, path: "resize.ts" })).toEqual({ items: [{ projectId: "repo-cf", checkout: root, path: "src/resize.ts", ignored: false }], more: false });
   expect((await read("checkout.skills", { checkouts, user: true })).skills.map((s) => s.checkout)).toContain(root);
-  expect(await read("file.ignored", { projectId: "repo-cf", text: "*.local" })).toHaveProperty("entries");
+  expect(await read("file.ignored", { project: "repo-cf", text: "*.local" })).toHaveProperty("items");
 
   // The home folder is a project of its own here, with a key in it.
   const cf = world.projects.get("repo-cf");
@@ -116,11 +116,11 @@ it("finds files but those that a page may not read", async () => {
   world.projects.set("home", { ...cf, id: "home", path: HOME, worktrees: cf.worktrees.slice(0, 1).map((w) => ({ ...w, path: HOME })) });
   setMockFiles("home", [".ssh/id_resize", "notes/resize.md"]);
   const home = { checkouts: [HOME], query: "resize" };
-  expect((await read("file.search", { ...home, filesOnly: true })).matches.map((m) => m.path)).toEqual(["notes/resize.md"]);
-  expect((await read("file.search.text", home)).files.map((f) => f.path)).toEqual(["notes/resize.md"]);
+  expect((await read("file.match", { ...home, filesOnly: true })).items.map((m) => m.path)).toEqual(["notes/resize.md"]);
+  expect((await read("file.match.text", home)).items.map((f) => f.path)).toEqual(["notes/resize.md"]);
   expect((await failure("file.directories", { prefix: "~/.ssh/" }))[0]).toBe("invalid");
-  expect((await read("file.directories", { prefix: "~/" })).entries.length).toBeGreaterThan(0);
-  expect(await failure("file.search", { checkouts: ["/nowhere"] })).toEqual(["not-found", "no project has a checkout at /nowhere"]);
+  expect((await read("file.directories", { prefix: "~/" })).items.length).toBeGreaterThan(0);
+  expect(await failure("file.match", { checkouts: ["/nowhere"] })).toEqual(["not-found", "no project has a checkout at /nowhere"]);
   expect((await failure("file.infer", { checkouts, path: "../x" }))[1]).toBe("path is not the plain relative path of a file");
 });
 

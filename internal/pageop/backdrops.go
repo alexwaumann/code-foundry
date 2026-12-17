@@ -12,7 +12,7 @@ import (
 )
 
 func init() {
-	provide(func(d Deps) plugin.Provider { return plugin.WatchedMessage(pageapi.BackdropList, backdropList{d}) })
+	provide(func(d Deps) plugin.Provider { return plugin.Watched(pageapi.BackdropList, backdropList{d}) })
 	provide(func(d Deps) plugin.Provider { return plugin.OneShot(pageapi.BackdropRead, backdropRead{d}) })
 }
 
@@ -21,8 +21,16 @@ type backdropList struct{ Deps }
 
 func (backdropList) Normalize(*pageapi.None) error { return nil }
 
-func (b backdropList) Read(ctx context.Context, _ pageapi.None) (*v1.ListBackdropsResponse, error) {
-	return answer(b.Settings.ListBackdrops(ctx, connect.NewRequest(&v1.ListBackdropsRequest{})))
+func (b backdropList) Read(ctx context.Context, _ pageapi.None) (pageapi.Backdrops, error) {
+	res, err := answer(b.Settings.ListBackdrops(ctx, connect.NewRequest(&v1.ListBackdropsRequest{})))
+	if err != nil {
+		return pageapi.Backdrops{}, err
+	}
+	out := pageapi.Backdrops{Backdrops: make([]pageapi.Backdrop, len(res.GetBackdrops()))}
+	for i, m := range res.GetBackdrops() {
+		out.Backdrops[i] = pageapi.Backdrop{Name: m.GetName(), Size: int(m.GetSize()), Width: m.GetWidth(), Height: m.GetHeight(), AddedAt: timeOf(m.GetAddedAt())}
+	}
+	return out, nil
 }
 
 func (b backdropList) Changes(pageapi.None) []plugin.Change {
@@ -49,7 +57,7 @@ func (b backdropRead) Read(ctx context.Context, a pageapi.BackdropReadArgs) (out
 		return out, pageapi.Errorf(pageapi.Invalid, "the picture has only %d bytes", len(data))
 	}
 	to := min(from+backdropPart, len(data))
-	out = pageapi.BackdropPart{MimeType: res.GetMimeType(), Size: int32(len(data)), Data: data[from:to]}
+	out = pageapi.BackdropPart{FileContents: pageapi.FileContents{MIME: res.GetMimeType(), Contents: data[from:to]}, Size: int32(len(data))}
 	if to < len(data) {
 		out.Next = int32(to)
 	}

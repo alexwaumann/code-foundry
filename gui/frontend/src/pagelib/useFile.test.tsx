@@ -17,7 +17,7 @@ async function openPage(disk: Record<string, FakeFile>) {
   const watches = new Map<number, string>();
   let held: (() => void)[] | null = null;
   let addresses = 0;
-  const stat = (path: string) => ({ ok: true, data: { path, exists: path in disk, isDir: false, ...(disk[path] && { revision: disk[path].revision(), size: disk[path].size() }) } });
+  const stat = (path: string) => ({ ok: true, data: { path, exists: path in disk, dir: false, ...(disk[path] && { etag: disk[path].etag(), size: disk[path].size() }) } });
   const tell = (path: string) => { for (const [id, at] of watches) if (at === path) sdk.deliver("resource", { id, result: stat(path) }); };
   sdk.post.mockImplementation((data) => {
     const { type, id, command, args } = data as { type: string; id: number; command: string; args?: FileTarget };
@@ -28,7 +28,7 @@ async function openPage(disk: Record<string, FakeFile>) {
     const answer = () => {
       const file = disk[path];
       const result = !file ? { ok: false, error: "there is no file", code: "not-found" }
-        : command === "file.url" ? { ok: true, data: { url: `http://x/${String(++addresses)}`, mime: "", size: file.size(), revision: file.revision() } } : file.read({ ...args, path });
+        : command === "file.url" ? { ok: true, data: { url: `http://x/${String(++addresses)}`, mime: "", size: file.size(), etag: file.etag() } } : file.read({ ...args, path });
       sdk.deliver("response", { id, result: result.ok ? { asked: false, exitCode: 0, message: "", ...result } : result });
     };
     if (held) held.push(answer);
@@ -95,7 +95,7 @@ describe("useFile", () => {
       act(() => { page.deliver("resource", { values: [...page.watches.keys()].map((id) => ({ id, result: { ok: false, error: code, code, ...data }, ...more })) }); });
       return result.current;
     };
-    expect(say("unavailable", {}, { data: { path: "/a", exists: false, isDir: false } })).toMatchObject({ code: "not-found", data: { text: "here" } });
+    expect(say("unavailable", {}, { data: { path: "/a", exists: false, dir: false } })).toMatchObject({ code: "not-found", data: { text: "here" } });
     page.write("/a", "again");
     await soon(() => { expect(result.current.data?.text).toBe("again"); });
     expect(say("unavailable", {})).toMatchObject({ code: "unavailable", data: { text: "again" } });

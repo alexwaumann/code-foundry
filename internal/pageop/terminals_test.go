@@ -59,7 +59,7 @@ func TestTerminalsAreFollowed(t *testing.T) {
 		f.want("titles", map[string][]string{"terminal.list": {`"title":"step 49"`}, "terminal.get": {`"title":"step 49"`}})
 
 		_ = terms.Exit(one.ID, 3)
-		f.want("it exited", map[string][]string{"terminal.list": {`"exitCode":3`}, "terminal.get": {`"state":"exited","exitCode":3`, `"exitedAt":"`}})
+		f.want("it exited", map[string][]string{"terminal.list": {`"exitCode":3`}, "terminal.get": {`"state":"exited","exitCode":3`, `"endedAt":"`}})
 		late, err := terms.Get(t.Context(), one.ID)
 		if err != nil {
 			t.Fatal(err)

@@ -213,6 +213,8 @@ message ListSkillRegistriesResponse {
   // marketplace add`): ai-marketplace.
   string expected_marketplace = 3;
   uint64 epoch = 4;
+  // Refresh fetches the marketplaces from their sources now.
+  bool refreshing = 5;
 }
 
 message SkillEvent {

@@ -30,6 +30,12 @@ const message = <D extends DescMessage>(schema: D, init: MessageInitShape<D>) =>
 const list = (v: unknown) => (v ?? []) as Json[];
 const word = (v: unknown) => (typeof v === "string" ? v.trim() : "");
 
+/** A record with one of its fields under another name, where the page's name is not the message's. */
+function renamed(v: Json, from: string, to: string): Json {
+  const { [from]: value, ...rest } = v;
+  return value === undefined ? rest : { ...rest, [to]: value };
+}
+
 /** A name that is needed: a read of nothing is refused. */
 function named(v: unknown, what: string): string {
   const name = word(v);
@@ -72,7 +78,7 @@ function settingsGet(world: World, args: Args) {
 function settingsFile(world: World) {
   const { snapshot, hidden } = settings(world);
   return {
-    ...snapshot, path: snapshot.path || SETTINGS_PATH,
+    ...snapshot, path: snapshot.path || SETTINGS_PATH, revision: Number(snapshot.revision),
     issues: list(snapshot.issues).map((i) => ({ ...i, message: hidden.has(i.key as string) ? "this value is not allowed" : withoutLogin(i.message) })),
   };
 }
@@ -103,7 +109,7 @@ function backdropRead(world: World, args: Args) {
   const from = Number(args.offset ?? 0), size = image.data.length;
   if (from > size) throw pageReadRefused(`the picture has only ${String(size)} bytes`);
   const to = Math.min(from + PART, size);
-  return { mimeType: image.mimeType, size, data: Buffer.from(image.data.subarray(from, to)).toString("base64"), ...(to < size && { next: to }) };
+  return { size, ...(to < size && { next: to }), mime: image.mimeType, contents: Buffer.from(image.data.subarray(from, to)).toString("base64") };
 }
 
 // ---- Themes -------------------------------------------------------------------------
@@ -146,11 +152,11 @@ function button({ label, resolves, command, send, start, open }: Json): Json {
   const of = (kind: string, fields: unknown) => ({ label, resolves, kind, ...(fields as Json) });
   if (command) {
     const args = Object.entries((command as Json).args as Record<string, string>).sort().map(([name, value]) => ({ name, value }));
-    return of("command", { command: (command as Json).command, ...(args.length && { args }) });
+    return of("command", { command: (command as Json).command, args });
   }
-  if (send) return of("send", send);
-  if (start) return of("start", start);
-  return open ? of("open", open) : of("other", {});
+  if (send) return of("send", { args: [], ...(send as Json) });
+  if (start) return of("start", { args: [], ...(start as Json) });
+  return open ? of("open", { args: [], ...(open as Json) }) : of("other", { args: [] });
 }
 
 function notifications(world: World, closed: number) {
@@ -171,7 +177,11 @@ function notificationGet(world: World, args: Args) {
 
 // ---- Plugins ------------------------------------------------------------------------
 
-const plugins = (world: World) => message(ListPluginsResponseSchema, { plugins: world.plugins.list(), ...world.plugins.dirs() });
+/** A plugin as plugin.list and plugin.get give it: what ran to make its dev build ended at endedAt. */
+function plugins(world: World) {
+  const res = message(ListPluginsResponseSchema, { plugins: world.plugins.list(), ...world.plugins.dirs() });
+  return { ...res, plugins: list(res.plugins).map((p) => (p.devBuild ? { ...p, devBuild: renamed(p.devBuild as Json, "finishedAt", "endedAt") } : p)) };
+}
 
 const pluginName = (args: Args) => named(args.name, "a plugin's name");
 
@@ -204,7 +214,9 @@ export const appReads: Record<string, (read: { world: World; args: Args }) => un
   "settings.get": ({ world, args }) => settingsGet(world, args),
   "settings.file": ({ world }) => settingsFile(world),
   "settings.schema": ({ world, args }) => settingsSchema(world, args),
-  "backdrop.list": ({ world }) => message(ListBackdropsResponseSchema, { backdrops: world.backdrops.list() }),
+  "backdrop.list": ({ world }) => ({
+    backdrops: list(message(ListBackdropsResponseSchema, { backdrops: world.backdrops.list() }).backdrops).map((b) => ({ ...b, size: Number(b.size) })),
+  }),
   "backdrop.read": ({ world, args }) => backdropRead(world, args),
 
   "theme.list": ({ world }) => {
@@ -228,22 +240,32 @@ export const appReads: Record<string, (read: { world: World; args: Args }) => un
       rendering: rendering.renderings.map(({ name, what }) => ({ name, description: what })), skills: skills.shipped,
     };
   },
-  "update.get": ({ world }) => message(GetUpdateStatusResponseSchema, { status: world.update.msg() }).status,
+  "update.get": ({ world }) => {
+    const { checking, lastCheckedAt, lastCheckError, ...status } = message(GetUpdateStatusResponseSchema, { status: world.update.msg() }).status as Json;
+    return { ...status, refreshing: checking, ...(lastCheckedAt ? { fetchedAt: lastCheckedAt } : {}), ...(lastCheckError ? { error: lastCheckError } : {}) };
+  },
 
   "notification.list": ({ world, args }) => notifications(world, Number(args.closed ?? 0)),
   "notification.get": ({ world, args }) => notificationGet(world, args),
 
-  "skill.installed": ({ world }) => message(ListInstalledSkillsResponseSchema, world.skills.list()),
+  "skill.installed": ({ world }) => {
+    const { installed, ...rest } = message(ListInstalledSkillsResponseSchema, world.skills.list());
+    const updated = (s: Json) => renamed(s, "lastUpdated", "updatedAt");
+    return { ...rest, installed: list(installed).map((s) => ({ ...updated(s), ...(s.update ? { update: updated(s.update as Json) } : {}) })) };
+  },
   "skill.registries": ({ world }) => {
     const { registries, ...rest } = message(ListSkillRegistriesResponseSchema, world.skills.registries());
-    return { ...rest, registries: list(registries).map((r) => ({ ...r, url: withoutLogin(r.url), error: withoutLogin(r.error) })) };
+    return { ...rest, registries: list(registries).map((r) => ({ ...renamed(r, "refreshedAt", "fetchedAt"), url: withoutLogin(r.url), error: withoutLogin(r.error) })) };
   },
   "skill.search": ({ world, args }) => {
     if (args.tier === "public") throw pageReadRefused("a search is for the tier enterprise or community, or for all of them without one");
-    return message(SearchSkillsResponseSchema, world.skills.search(create(SearchSkillsRequestSchema, {
+    const offset = Number(args.offset ?? 0);
+    const { entries, total } = message(SearchSkillsResponseSchema, world.skills.search(create(SearchSkillsRequestSchema, {
       query: word(args.query), kind: parsePublic(SkillKindSchema, word(args.kind)) ?? 0, tier: parsePublic(SkillTierSchema, word(args.tier)) ?? 0,
-      limit: limited(args.limit, 50, 500), offset: Number(args.offset ?? 0),
+      limit: limited(args.limit, 50, 500), offset,
     })));
+    const items = list(entries).map((e) => renamed(e, "lastUpdated", "updatedAt"));
+    return { items, more: offset + items.length < Number(total), total };
   },
 
   "plugin.list": ({ world }) => plugins(world),

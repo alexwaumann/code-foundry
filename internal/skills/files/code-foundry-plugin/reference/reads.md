@@ -139,8 +139,8 @@ a longer list watch only the rows in view. One watch more is refused with the co
 | "project.get" | `{ id }` | One of them. To watch. |
 | "workspace.list" | `{}` | `workspaces`: each with its `members`, folders, `instructions` file and `skills`. To watch. |
 | "workspace.get" | `{ id }` | One of them. To watch. |
-| "project.inspect" | `{ path }` | What adding a folder would add: `isRepo`, and the `childRepos` in a folder that is none. |
-| "project.publish-owners" | `{ allowStale? }` | The GitHub accounts a project can be published to, with who may see a repository there. |
+| "project.inspect" | `{ path }` | What adding a folder would add: `git`, and the `childRepos` in a folder that is none. |
+| "project.publish-owners" | `{ allowStale? }` | The GitHub accounts a project can be published to, with who may see a repository there, and `fetchedAt`, when the app asked GitHub. |
 
 A project's checkouts, changed files and branches are in `git.md`. For a page about one project
 watch "project.get": the others do not wake it. A watch of a
@@ -151,15 +151,15 @@ a thread in it next ends a turn. A read always looks.
 
 | Read | Arguments | Data |
 | --- | --- | --- |
-| "action.list", "action.get" | `{ projectId? }`, `{ id }` | A project's actions, each with its `lastRun`. |
-| "action.last" | `{ projectId, threadId? }` | The action a thread's card offers to run again, and why it is that one. |
-| "action.runs", "action.run.get" | `{ projectId? }`, `{ id }` | The runs since the app started: `state` (running, done or failed), `exitCode`, `ports`, `terminalId`. |
+| "action.list", "action.get" | `{ project? }`, `{ id }` | A project's actions, each with its `lastRun`. |
+| "action.last" | `{ project, thread? }` | The action a thread's card offers to run again, and why it is that one. |
+| "action.runs", "action.run.get" | `{ project? }`, `{ id }` | The runs since the app started: `state` (running, done or failed), `exitCode`, `startedAt`, `endedAt`, `ports`, `terminalId`. |
 | "action.run.output" | `{ id, limit?, before? }` | What a run in the background printed. One with a `terminalId` is `invalid`: its terminal has it. |
 | "terminal.list", "terminal.get" | `{}`, `{ id }` | What each terminal belongs to, its folder, size and `state`, and whether a command runs (`busy`). Which command is left out: it can hold a secret. |
 | "terminal.text" | `{ id, rows?, before?, unwrap? }` | What a terminal shows, as plain text. |
-| "git.operations", "git.operation.get" | `{ projectId?, worktree? }`, `{ id }` | The app's fetches, pulls, pushes and pull requests that run, and the last that ended in each checkout, with `summary`, which says why one failed. |
+| "git.operations", "git.operation.get" | `{ project?, worktree? }`, `{ id }` | The app's fetches, pulls, pushes and pull requests that run, and the last that ended in each checkout, with `summary`, which says why one failed. |
 | "git.operation.output" | `{ id }` | The commands it ran and what they printed. |
-| "editor.list", "editor.icon" | `{}`, `{ bundleId }` | The installed editors, and the icon of one. These two cannot be watched. |
+| "editor.list", "editor.icon" | `{}`, `{ bundle }` | The installed editors, and the icon of one. These two cannot be watched. |
 
 A list never has output. The two texts come with their newest part, at most about ten times a
 second while something prints. To show more, read the part before `start`:
@@ -341,7 +341,7 @@ and plugin that wants the same, also where they select other fields. In tests, `
 code-foundry data list                       # every resource, its arguments, whether it can be watched
 code-foundry data list pr.detail --paths     # one, with what each argument is and the fields to select
 code-foundry data read pr.detail --args '{"repo":"owner/name","number":42}' --select detail.summary.title
-code-foundry data watch git.worktrees --args '{"projectId":"…"}' --select worktrees.branch
+code-foundry data watch git.worktrees --args '{"project":"…"}' --select worktrees.branch
 ```
 
 `data read` prints the JSON. `data watch` prints a line of JSON now and one for each change, until

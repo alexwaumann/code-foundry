@@ -121,7 +121,7 @@ var hostFacts = map[string]hostFact{
 	"project":      func(e *factEnv) value { _, ok := e.project(); return boolValue(ok) },
 	"project.id":   func(e *factEnv) value { p, _ := e.project(); return optString(p.ID) },
 	"project.name": func(e *factEnv) value { p, _ := e.project(); return optString(p.Name) },
-	"project.slug": func(e *factEnv) value { p, _ := e.project(); return optString(p.Slug) },
+	"project.repo": func(e *factEnv) value { p, _ := e.project(); return optString(p.Slug) },
 	"project.git":  func(e *factEnv) value { p, ok := e.project(); return boolValue(ok && p.Git) },
 	"workspace":    func(e *factEnv) value { return boolValue(e.workspaceID() != "") },
 	"workspace.id": func(e *factEnv) value { return optString(e.workspaceID()) },

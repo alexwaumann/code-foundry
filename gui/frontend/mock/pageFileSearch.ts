@@ -46,42 +46,43 @@ function sourceAt(world: World, path: string): SearchSource {
 }
 
 export const fileSearchReads: Readonly<Record<string, Answer>> = {
-  "file.search": ({ world, args }) => {
-    const { checkouts, query = "", filesOnly = false, limit } = args as unknown as ReadTypes["file.search"][0];
+  "file.match": ({ world, args }) => {
+    const { checkouts, query = "", filesOnly = false, limit } = args as unknown as ReadTypes["file.match"][0];
     const n = fuzzyWords(query).length;
     if (n > MAX_WORDS) throw pageReadRefused(`query has ${String(n)} words, at most ${String(MAX_WORDS)}`);
     const most = limited(limit, 50, 200);
     checkCheckouts(checkouts);
     const sources = checkouts.map((path) => sourceAt(world, path));
-    return searchFiles(world.projects, { projectId: "", path: "", query, limit: most, sources, filesOnly }, includes(world), hidden);
+    const { matches = [], truncated, includedCapped } = searchFiles(world.projects, { projectId: "", path: "", query, limit: most, sources, filesOnly }, includes(world), hidden);
+    return { items: matches.map(({ isDir, ...m }) => ({ ...m, dir: isDir })), more: truncated, includedCapped };
   },
-  "file.search.text": async ({ world, args, signal }): Promise<TextMatches> => {
-    const { checkouts, query, matchCase = false, wholeWord = false, regex = false, limit } = args as unknown as ReadTypes["file.search.text"][0];
+  "file.match.text": async ({ world, args, signal }): Promise<TextMatches> => {
+    const { checkouts, query, matchCase = false, wholeWord = false, regex = false, limit } = args as unknown as ReadTypes["file.match.text"][0];
     if (!query) throw pageReadRefused("query is empty");
     const most = limited(limit, 500, 2000);
     checkCheckouts(checkouts);
     const files = disk(world), sources = checkouts.map((path) => sourceAt(world, path));
-    const out: TextMatches = { files: [], truncated: false, timedOut: false, caseSensitive: false, includedCapped: false };
+    const out: TextMatches = { items: [], more: false, timedOut: false, caseSensitive: false, includedCapped: false };
     let lines = 0, size = 0;
     for await (const m of searchText(world.projects, { sources, query, matchCase, wholeWord, regex }, includes(world), (abs) => files.textOf(abs), signal, hidden)) {
-      for (const f of out.truncated ? [] : (m.files ?? [])) {
+      for (const f of out.more ? [] : (m.files ?? [])) {
         const all = f.lines ?? [], shown = all.slice(0, most - lines);
         size += JSON.stringify(shown).length;
-        if (!shown.length || (size > PAGE_BYTES && out.files.length)) {
-          out.truncated = true;
+        if (!shown.length || (size > PAGE_BYTES && out.items.length)) {
+          out.more = true;
           break;
         }
-        out.files.push({
+        out.items.push({
           projectId: f.projectId ?? "", checkout: f.checkout ?? "", path: f.path ?? "", ignored: f.ignored ?? false, lineCount: f.lineCount ?? 0, lineCountCapped: f.lineCountCapped ?? false,
           lines: shown.map((l) => ({
             line: l.line ?? 0, text: l.text ?? "", ranges: (l.ranges ?? []).map((r) => ({ start: r.start ?? 0, end: r.end ?? 0 })), cutStart: l.cutStart ?? false, cutEnd: l.cutEnd ?? false,
           })),
         });
         lines += shown.length;
-        out.truncated = shown.length < all.length;
+        out.more = shown.length < all.length;
       }
       if (m.summary) {
-        out.truncated ||= m.summary.totalCapped ?? false;
+        out.more ||= m.summary.totalCapped ?? false;
         out.caseSensitive = m.summary.caseSensitive ?? false;
         out.includedCapped = m.summary.includedCapped ?? false;
       }
@@ -111,22 +112,23 @@ export const fileSearchReads: Readonly<Record<string, Answer>> = {
         matches.push({ projectId: src.project.id, checkout: src.checkout, path: f.path, ignored: f.ignored });
       }
     }
-    return { matches: matches.slice(offset, offset + 50), more: matches.length > offset + 50 };
+    return { items: matches.slice(offset, offset + 50), more: matches.length > offset + 50 };
   },
   "file.directories": ({ world, args }) => {
     const { prefix } = args as unknown as ReadTypes["file.directories"][0];
     if (/^(?:\/|~\/)/.test(prefix)) checkPageRead(resolveReadPath("", prefix.slice(0, prefix.lastIndexOf("/") + 1)));
-    return listDirectories(prefix, new Set([...world.projects.values()].flatMap((p) => [p.path, ...p.worktrees.map((w) => w.path)])), hidden);
+    const { entries, completion, truncated } = listDirectories(prefix, new Set([...world.projects.values()].flatMap((p) => [p.path, ...p.worktrees.map((w) => w.path)])), hidden);
+    return { items: (entries ?? []).map(({ isGit, ...e }) => ({ ...e, git: isGit })), more: truncated ?? false, completion: completion ?? "" };
   },
   "file.ignored": ({ world, args }) => {
-    const { projectId, text = "", limit } = args as unknown as ReadTypes["file.ignored"][0];
+    const { project: projectId, text = "", limit } = args as unknown as ReadTypes["file.ignored"][0];
     if (!projectId) throw pageReadRefused("expected a project's id");
     const most = limited(limit, 20, 100);
     const project = world.projects.get(projectId);
     if (!project) throw new ConnectError(`project ${projectId} not found`, Code.NotFound);
     if (project.git === false) throw pageReadFailed("the project's folder is not a Git repository", "not-found");
-    const { suggestions, ...rest } = suggestIncludeIgnored(projectId, true, [...includes(world), ...(project.includeIgnored ?? [])], text, most, (rel) => hidden(`${project.path}/${rel}`));
-    return { ...rest, entries: suggestions };
+    const { suggestions, truncated, ...rest } = suggestIncludeIgnored(projectId, true, [...includes(world), ...(project.includeIgnored ?? [])], text, most, (rel) => hidden(`${project.path}/${rel}`));
+    return { items: suggestions.map(({ isDir, ...e }) => ({ ...e, dir: isDir })), more: truncated, ...rest };
   },
   "checkout.skills": ({ world, args }) => {
     const { checkouts = [], user = false } = args as unknown as ReadTypes["checkout.skills"][0];

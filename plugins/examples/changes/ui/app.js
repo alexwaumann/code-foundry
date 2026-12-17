@@ -8,7 +8,7 @@ import { Diff, copyText, useComparison, useSharedPreference, useView, view } fro
 function Changes() {
   const { projectId, worktreePath } = useView()?.model ?? {}
   // Without a base and a head: all that the branch changed, committed or not.
-  const changes = useComparison(projectId && worktreePath ? { projectId, worktree: worktreePath } : null)
+  const changes = useComparison(projectId && worktreePath ? { project: projectId, worktree: worktreePath } : null)
   const [split, setSplit] = useSharedPreference('split', false)
   const [wrap, setWrap] = useSharedPreference('wrap', false)
   const [selected, setSelected] = useState(/** @type {DiffSelection | null} */ (null))
@@ -19,7 +19,7 @@ function Changes() {
   const problem = error && h('p', { key: 'problem', role: 'alert' }, `Could not compare: ${error} `, h(Button, { size: 'sm', variant: 'ghost', onClick: reload }, 'Try again'))
   if (!data) return problem || h('p', { role: 'status' }, loading ? 'Comparing…' : 'This thread has no checkout.')
 
-  const { files, totals, refusedFiles } = data
+  const { items: files, totals, refusedFiles } = data
   const toggle = (/** @type {string} */ label, /** @type {boolean} */ on, /** @type {(on: boolean) => void} */ set) =>
     h(Button, { size: 'sm', variant: 'ghost', 'aria-pressed': on, onClick: () => set(!on) }, label)
   const open = async (/** @type {string} */ path) => {

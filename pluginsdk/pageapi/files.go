@@ -16,7 +16,7 @@ var (
 	// FileRead is file.read.
 	FileRead = read[FileReadArgs, FilePart]("file.read", AnyPage, "The contents of a file, or a part of it. The parts from next to next, until there is none, are the file byte for byte. Nothing at the path is not-found. A folder, a pipe and a device are invalid, and so is what file.stat refuses.")
 	// FileURL is file.url.
-	FileURL = readWhileOpen[FileTarget, FileAddress]("file.url", AnyPage, "An address to show or load a file by, such as an image, a video or a PDF. It works for this page only and until it closes, also for parts of the file (Range), and for fetch. It serves what is at the path when it is used: watch file.stat and ask again when the revision is another one. Nothing at the path is not-found. A folder, a pipe and a device are invalid, and so is what file.stat refuses.")
+	FileURL = readWhileOpen[FileTarget, FileAddress]("file.url", AnyPage, "An address to show or load a file by, such as an image, a video or a PDF. It works for this page only and until it closes, also for parts of the file (Range), and for fetch. It serves what is at the path when it is used: watch file.stat and ask again when the etag is another one. Nothing at the path is not-found. A folder, a pipe and a device are invalid, and so is what file.stat refuses.")
 
 	// FileOpen is file.open.
 	FileOpen = navigation[FileOpenArgs, None]("file.open", AnyPage, "Opens a file in a tab of the app, in the viewer that the user has chosen, or shows its tab if it is open. Nothing at the path is not-found, and a folder is invalid. A file that no page may read opens too: the user sees it, and the page is not told whether there is anything at that path.")
@@ -33,10 +33,10 @@ type FileInfo struct {
 	Path        string    `json:"path" doc:"Absolute, spelled as the disk has it. Symlinks are not followed."`
 	RealPath    string    `json:"realPath,omitempty" doc:"Where its symlinks lead. Left out when nothing is there."`
 	Exists      bool      `json:"exists" doc:"False when nothing is there, also for a symlink to nothing. That is a value and no error, and a watch goes on."`
-	IsDir       bool      `json:"isDir"`
+	Dir         bool      `json:"dir" doc:"A folder."`
 	Size        int       `json:"size" doc:"In bytes. 0 for a folder."`
 	ModifiedAt  time.Time `json:"modifiedAt,omitzero"`
-	Revision    string    `json:"revision,omitempty" doc:"Another one after every change of the file. Compare it and give it to file.read, nothing else: what is in it may change."`
+	Etag        string    `json:"etag,omitempty" doc:"Another one after every change of the file. Compare it and give it to file.read, nothing else: what is in it may change."`
 	MIME        string    `json:"mime,omitempty" doc:"By the name, else by the first bytes. Left out for a folder and for a file that cannot be opened."`
 	Media       MediaKind `json:"media,omitempty" doc:"What shows it, if it is not text alone."`
 	Viewable    bool      `json:"viewable" doc:"The app's viewer shows what is in it: text, also when it is cut, media, and a picture or a PDF of up to 32 MiB. False for a folder."`
@@ -52,23 +52,33 @@ func (MediaKind) Values() []string { return []string{"image", "pdf", "audio", "v
 // FileReadArgs are file.read's.
 type FileReadArgs struct {
 	FileTarget
-	Offset   int    `json:"offset,omitempty" doc:"The byte to begin at. One past the end gives an empty part at the end."`
-	Length   int    `json:"length,omitempty" doc:"The most bytes to read: 1 MiB if left out, and never more, but at least one character of a text. A part can be shorter, so go by next."`
-	Tail     bool   `json:"tail,omitempty" doc:"Read the last length bytes in place of an offset, for text from the first line that begins in them."`
-	Revision string `json:"revision,omitempty" doc:"Only read this revision, from file.stat or an earlier part. If the file has another one, also when it changes during the read, the error is changed. Give it for every part after the first."`
-	After    string `json:"after,omitempty" doc:"The mark of an earlier part, in place of an offset: go on where that part ended. Only if the file still has the bytes the mark stands for, so it has grown since or is the same. Otherwise it was cut or written anew, and the error is changed. Takes no offset and no tail. Give no revision to follow a file that grows."`
+	Offset int    `json:"offset,omitempty" doc:"The byte to begin at. One past the end gives an empty part at the end."`
+	Length int    `json:"length,omitempty" doc:"The most bytes to read: 1 MiB if left out, and never more, but at least one character of a text. A part can be shorter, so go by next."`
+	Tail   bool   `json:"tail,omitempty" doc:"Read the last length bytes in place of an offset, for text from the first line that begins in them."`
+	Etag   string `json:"etag,omitempty" doc:"Only read the file as it was at this etag, from file.stat or an earlier part. If the file has another one, also when it changes during the read, the error is changed. Give it for every part after the first."`
+	After  string `json:"after,omitempty" doc:"The mark of an earlier part, in place of an offset: go on where that part ended. Only if the file still has the bytes the mark stands for, so it has grown since or is the same. Otherwise it was cut or written anew, and the error is changed. Takes no offset and no tail. Give no etag to follow a file that grows."`
 }
 
-// FilePart is file.read's result. It has text or contents, never both.
+// FileContents is the contents of a file, or a part of them, as every read that gives them has
+// them: file.read, git.file and backdrop.read. Text is in text, and anything else is in contents
+// as base64 with its mime. A result has one of the two, never both. Beside them a result has
+// the file's size, its etag where it can change, and truncated where only its beginning is
+// given; one that is read in parts has next.
+type FileContents struct {
+	MIME     string  `json:"mime,omitempty" doc:"What the file is, by its name, else by its first bytes. Left out when neither tells."`
+	Text     *string `json:"text,omitempty" doc:"The file, or the part, as text, cut between characters. Empty for an empty file."`
+	Contents []byte  `json:"contents,omitzero" doc:"The bytes in base64, in place of text: for a file that is no text, and for text that is not valid UTF-8."`
+}
+
+// FilePart is file.read's result.
 type FilePart struct {
-	Revision string  `json:"revision" doc:"The file's when the read began."`
-	Size     int     `json:"size" doc:"The whole file's, in bytes. What is added to a file after the read began is not in the part, also with tail: read on from size without a revision to follow a log."`
-	Offset   int     `json:"offset" doc:"The byte the part begins at."`
-	Next     int     `json:"next,omitempty" doc:"The byte to go on at. Left out when the part ends the file."`
-	Mark     string  `json:"mark" doc:"Stands for the bytes up to the end of this part: its own, and for a part read with after also those before it, 1 MiB at most. Give it as after to a later read. Change nothing in it."`
-	Binary   bool    `json:"binary" doc:"The file is not text, by its type or a zero byte near its start. Its parts have contents."`
-	Text     *string `json:"text,omitempty" doc:"The part of a text file, cut between characters. Empty for an empty file."`
-	Contents []byte  `json:"contents,omitzero" doc:"The bytes in base64, in place of text: for a binary file, and for a part of a text file that is not valid UTF-8."`
+	Etag   string `json:"etag" doc:"The file's when the read began."`
+	Size   int    `json:"size" doc:"The whole file's, in bytes. What is added to a file after the read began is not in the part, also with tail: read on from size without an etag to follow a log."`
+	Offset int    `json:"offset" doc:"The byte the part begins at."`
+	Next   int    `json:"next,omitempty" doc:"The byte to go on at. Left out when the part ends the file."`
+	Mark   string `json:"mark" doc:"Stands for the bytes up to the end of this part: its own, and for a part read with after also those before it, 1 MiB at most. Give it as after to a later read. Change nothing in it."`
+	Binary bool   `json:"binary" doc:"The file is not text, by its type or a zero byte near its start. Its parts have contents."`
+	FileContents
 }
 
 // FileOpenArgs are file.open's.
@@ -81,8 +91,8 @@ type FileOpenArgs struct {
 
 // FileAddress is file.url's result.
 type FileAddress struct {
-	URL      string `json:"url" doc:"For src, fetch or a library that loads by address. Another one for another revision, so an element that gets it loads the file again. If it stops working while the page is open, as after Code Foundry restarts, ask again."`
-	MIME     string `json:"mime" doc:"What it is served as: by the name, else by the first bytes."`
-	Size     int    `json:"size" doc:"In bytes."`
-	Revision string `json:"revision" doc:"The file's now, as in file.stat. An answer has the one it served as its ETag."`
+	URL  string `json:"url" doc:"For src, fetch or a library that loads by address. Another one for another etag, so an element that gets it loads the file again. If it stops working while the page is open, as after Code Foundry restarts, ask again."`
+	MIME string `json:"mime" doc:"What it is served as: by the name, else by the first bytes."`
+	Size int    `json:"size" doc:"In bytes."`
+	Etag string `json:"etag" doc:"The file's now, as in file.stat. An answer has the one it served as its ETag."`
 }

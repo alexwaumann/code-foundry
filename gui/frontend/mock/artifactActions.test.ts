@@ -250,7 +250,7 @@ it("opens a file for the user, and tells the page nothing of one that it may not
 
 it("opens a checkout's diff, with nothing said of what the page left out", async () => {
   const { run, apply } = fixture();
-  const at = { projectId: "p-1", worktree: HOME + "/notes" }, params = { project: "p-1", worktree: HOME + "/notes" };
+  const at = { project: "p-1", worktree: HOME + "/notes" }, params = { project: "p-1", worktree: HOME + "/notes" };
   for (const [args, more] of [
     [{}, {}],
     [{ base: { kind: "merge-base" }, head: { kind: "ref", ref: "HEAD" } }, { base: "", head: "ref:HEAD" }],

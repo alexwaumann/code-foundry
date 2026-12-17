@@ -37,7 +37,7 @@ type SettingValue struct {
 // SettingsFileState is settings.file's result.
 type SettingsFileState struct {
 	Path           string         `json:"path"`
-	Revision       int64          `json:"revision,string" doc:"Grows with every change of a setting while the app runs."`
+	Revision       int            `json:"revision" doc:"Grows with every change of a setting while the app runs."`
 	LoadError      string         `json:"loadError,omitempty" doc:"Why the file could not be read. The last settings that could be stay in effect."`
 	Issues         []SettingIssue `json:"issues" doc:"What in the file is not used: values that are not allowed and keys that nothing knows."`
 	RestartPending []string       `json:"restartPending" doc:"The keys of settings that changed and apply only once the app's daemon restarts."`
@@ -106,7 +106,7 @@ type SettingField struct {
 	Row             string          `json:"row,omitempty" doc:"Settings of a section with the same row stand side by side."`
 	DependsOn       string          `json:"dependsOn,omitempty" doc:"The key of the setting that turns this one on."`
 	DependsOnValue  string          `json:"dependsOnValue,omitempty" doc:"What that one has to be. Left out, it is a switch that has to be on."`
-	Replaced        []SettingOption `json:"replaced,omitempty" doc:"Values it no longer takes. replacement is what each reads as now."`
+	Replaced        []SettingOption `json:"replaced" doc:"Values it no longer takes. replacement is what each reads as now."`
 }
 
 // SettingOption is a value that a setting can have, or could.
@@ -126,7 +126,7 @@ type Backdrops struct {
 // Backdrop is a picture the user added.
 type Backdrop struct {
 	Name    string    `json:"name" doc:"Its file's name, made from the contents. backdrop.read takes it."`
-	Size    int64     `json:"size,string" doc:"In bytes."`
+	Size    int       `json:"size" doc:"In bytes."`
 	Width   int32     `json:"width" doc:"In pixels. 0 if the file does not say."`
 	Height  int32     `json:"height"`
 	AddedAt time.Time `json:"addedAt,omitzero"`
@@ -138,10 +138,10 @@ type BackdropReadArgs struct {
 	Offset int32  `json:"offset,omitempty" min:"0" doc:"The byte to begin at: the next of the part before."`
 }
 
-// BackdropPart is backdrop.read's result.
+// BackdropPart is backdrop.read's result: a part of a picture, always in contents. A picture
+// never changes, since its name is made from its contents, so it has no etag.
 type BackdropPart struct {
-	MimeType string `json:"mimeType"`
-	Size     int32  `json:"size" doc:"Of the whole picture, in bytes."`
-	Data     []byte `json:"data" doc:"As base64."`
-	Next     int32  `json:"next,omitempty" doc:"The offset of the next part. Left out in the last one."`
+	Size int32 `json:"size" doc:"Of the whole picture, in bytes."`
+	Next int32 `json:"next,omitempty" doc:"The offset of the next part. Left out in the last one."`
+	FileContents
 }

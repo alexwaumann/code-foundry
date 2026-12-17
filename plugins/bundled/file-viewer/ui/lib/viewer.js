@@ -44,12 +44,12 @@ function Shown({ model, path, location, file, error }) {
     const line = () => source ? selected?.start ?? top.current : undefined;
     // A picture has no text to read again, so it is drawn anew.
     const [refreshes, setRefreshes] = useState(0);
-    const there = file.exists && !file.isDir;
+    const there = file.exists && !file.dir;
     const needs = !there ? null : source ? "text" : kind.read;
     const text = useFile(needs === "text" || needs === "end" ? { path } : null, { from: needs === "end" ? "end" : "start", line: source ? location?.endLine ?? location?.line : 0 });
     const address = useFileUrl(needs === "address" ? { path } : null);
     const [details, setDetails] = useState({ of: "", text: "" });
-    const shown = `${kind?.id ?? ""} ${file.revision ?? ""}`;
+    const shown = `${kind?.id ?? ""} ${file.etag ?? ""}`;
     const onDetails = useCallback((text) => setDetails({ of: shown, text }), [shown]);
     const read = text.data;
     const whole = !!read?.whole;
@@ -58,7 +58,7 @@ function Shown({ model, path, location, file, error }) {
     function body() {
         if (!file.exists)
             return _jsx(State, { icon: FileQuestion, title: "File not found", detail: path });
-        if (file.isDir)
+        if (file.dir)
             return _jsx(State, { icon: Folder, title: "This is a folder", detail: path });
         if (needs === "address" ? !address.data : !read) {
             const failed = text.error || address.error;

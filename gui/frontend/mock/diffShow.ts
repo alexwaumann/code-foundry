@@ -21,7 +21,7 @@ function sideRefused(side: DiffSource): string {
 
 /** Normalize, as why it is refused. */
 export function diffRefused(a: DiffShowArgs): string | false {
-  if (!a.projectId || !a.worktree) return "expected a project's id and the path of one of its checkouts";
+  if (!a.project || !a.worktree) return "expected a project's id and the path of one of its checkouts";
   return (a.base && sideRefused(a.base)) || (a.head && sideRefused(a.head)) ||
     (!!a.path && (comparedPath(a.path).refused ?? false));
 }
@@ -38,9 +38,9 @@ export function diffTabOf(world: World, a: DiffShowArgs): { title: string; param
   const path = a.path && comparedPath(a.path).path;
   return {
     // The mock has no plugin's page: a trusted file's tab has no thread, whose own checkout it could be.
-    title: `Diff · ${world.projects.get(a.projectId)?.name ?? ""}`,
+    title: `Diff · ${world.projects.get(a.project)?.name ?? ""}`,
     params: {
-      project: a.projectId, worktree: a.worktree,
+      project: a.project, worktree: a.worktree,
       ...(a.base && { base: sideParam(a.base, "merge-base") }),
       ...(a.head && { head: sideParam(a.head, "working-tree") }),
       ...(path && { path, oldPath: "", seq: String(Date.now()) }),

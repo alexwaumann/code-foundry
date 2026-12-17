@@ -177,10 +177,10 @@ func (PluginDevBuildState) Values() []string {
 
 // PluginDevBuild is the build of a plugin that somebody works on.
 type PluginDevBuild struct {
-	Command    string              `json:"command"`
-	State      PluginDevBuildState `json:"state,omitempty" doc:"Left out when it is not built yet."`
-	ExitCode   int32               `json:"exitCode,omitempty" doc:"-1 if it did not start or took too long."`
-	FinishedAt time.Time           `json:"finishedAt,omitzero"`
+	Command  string              `json:"command"`
+	State    PluginDevBuildState `json:"state,omitempty" doc:"Left out when it is not built yet."`
+	ExitCode int32               `json:"exitCode,omitempty" doc:"-1 if it did not start or took too long."`
+	EndedAt  time.Time           `json:"endedAt,omitzero"`
 }
 
 // PluginLogsArgs are plugin.logs'.

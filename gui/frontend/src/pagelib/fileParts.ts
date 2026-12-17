@@ -24,7 +24,7 @@ export interface Held<V> {
   /** The whole file's. */
   size: number;
   binary: boolean;
-  revision: string;
+  etag: string;
   /** Where a later read can go on, if it can. */
   mark?: string;
 }
@@ -119,14 +119,14 @@ export async function readStart<V>(ask: AskPart, target: FileTarget, form: Form<
         const { limit, line } = wants();
         if (held && (next >= held.size || next >= limit && lines >= line)) break;
         // A file that something writes to all the time is read as it grows in the last try.
-        const on = !held ? {} : tries < TRIES || !held.mark ? { offset: next, revision: held.revision } : { after: held.mark };
+        const on = !held ? {} : tries < TRIES || !held.mark ? { offset: next, etag: held.etag } : { after: held.mark };
         const part = await ask({ ...target, ...on, length: next < limit ? Math.min(PART, limit - next) : PART });
-        const { binary, revision, size, mark } = part;
-        if (binary && form.textOnly) return { value: form.empty, start: 0, end: 0, size, binary, revision };
+        const { binary, etag, size, mark } = part;
+        if (binary && form.textOnly) return { value: form.empty, start: 0, end: 0, size, binary, etag };
         joiner.add(part);
         if (line > lines) lines += linesIn(part.text ?? new TextDecoder().decode(bytes(part.contents ?? ""))) - 1;
         next = part.next ?? size;
-        held = { value: form.empty, start: 0, end: next, size, binary, revision, mark };
+        held = { value: form.empty, start: 0, end: next, size, binary, etag, mark };
       }
       return { ...held, value: before ? form.join(before.value, joiner.value()) : joiner.value() };
     } catch (e) {
@@ -151,14 +151,14 @@ export async function readEnd<V>(ask: AskPart, target: FileTarget, form: Form<V>
       if (kept && part.size - part.offset > limit) continue;
       const start = kept?.start ?? part.offset;
       for (;;) {
-        if (part.binary && form.textOnly) return { value: form.empty, start: 0, end: 0, size: part.size, binary: true, revision: part.revision };
+        if (part.binary && form.textOnly) return { value: form.empty, start: 0, end: 0, size: part.size, binary: true, etag: part.etag };
         joiner.add(part);
         if (part.next === undefined) break;
         part = await ask({ ...target, after: part.mark });
       }
-      const { size, binary, revision, mark } = part;
+      const { size, binary, etag, mark } = part;
       const added = joiner.value();
-      const held: Held<V> = { value: kept ? form.join(kept.value, added) : added, start, end: size, size, binary, revision };
+      const held: Held<V> = { value: kept ? form.join(kept.value, added) : added, start, end: size, size, binary, etag };
       // The end of a text may be half of a character, which the next read has to bring whole.
       if (!form.textOnly || part.text !== undefined) held.mark = mark;
       if (held.end - held.start <= 2 * limit) return held;

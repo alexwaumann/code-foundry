@@ -105,14 +105,14 @@
     "file.infer": {
       "result": "InferredFiles"
     },
-    "file.read": {
-      "result": "FilePart"
-    },
-    "file.search": {
+    "file.match": {
       "result": "FileMatches"
     },
-    "file.search.text": {
+    "file.match.text": {
       "result": "TextMatches"
+    },
+    "file.read": {
+      "result": "FilePart"
     },
     "file.stat": {
       "result": "FileInfo"
@@ -442,7 +442,7 @@
           "optional": true
         },
         {
-          "name": "finishedAt",
+          "name": "endedAt",
           "type": "time",
           "optional": true
         },
@@ -636,7 +636,7 @@
         },
         {
           "name": "size",
-          "type": "string"
+          "type": "number"
         },
         {
           "name": "width",
@@ -656,21 +656,30 @@
     "BackdropPart": {
       "fields": [
         {
-          "name": "mimeType",
-          "type": "string"
-        },
-        {
           "name": "size",
           "type": "number"
-        },
-        {
-          "name": "data",
-          "type": "string"
         },
         {
           "name": "next",
           "type": "number",
           "optional": true
+        },
+        {
+          "name": "mime",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "text",
+          "type": "string",
+          "optional": true,
+          "empty": true
+        },
+        {
+          "name": "contents",
+          "type": "string",
+          "optional": true,
+          "empty": true
         }
       ]
     },
@@ -932,11 +941,11 @@
     "CheckoutChanges": {
       "fields": [
         {
-          "name": "files",
+          "name": "items",
           "type": "ChangedFile[]"
         },
         {
-          "name": "filesTruncated",
+          "name": "more",
           "type": "boolean"
         },
         {
@@ -950,7 +959,7 @@
           "optional": true
         },
         {
-          "name": "revision",
+          "name": "etag",
           "type": "string"
         }
       ]
@@ -1162,11 +1171,11 @@
           "type": "boolean"
         },
         {
-          "name": "baseRevision",
+          "name": "baseEtag",
           "type": "string"
         },
         {
-          "name": "headRevision",
+          "name": "headEtag",
           "type": "string"
         }
       ]
@@ -1586,7 +1595,7 @@
           "type": "string"
         },
         {
-          "name": "isGit",
+          "name": "git",
           "type": "boolean"
         },
         {
@@ -1598,16 +1607,16 @@
     "DirectoryMatches": {
       "fields": [
         {
-          "name": "entries",
+          "name": "items",
           "type": "DirectoryMatch[]"
+        },
+        {
+          "name": "more",
+          "type": "boolean"
         },
         {
           "name": "completion",
           "type": "string"
-        },
-        {
-          "name": "truncated",
-          "type": "boolean"
         }
       ]
     },
@@ -2729,7 +2738,7 @@
           "type": "number"
         },
         {
-          "name": "revision",
+          "name": "etag",
           "type": "string"
         }
       ]
@@ -2762,7 +2771,7 @@
           "type": "boolean"
         },
         {
-          "name": "isDir",
+          "name": "dir",
           "type": "boolean"
         },
         {
@@ -2775,7 +2784,7 @@
           "optional": true
         },
         {
-          "name": "revision",
+          "name": "etag",
           "type": "string",
           "optional": true
         },
@@ -2818,7 +2827,7 @@
           "type": "string"
         },
         {
-          "name": "isDir",
+          "name": "dir",
           "type": "boolean"
         },
         {
@@ -2838,11 +2847,11 @@
     "FileMatches": {
       "fields": [
         {
-          "name": "matches",
+          "name": "items",
           "type": "FileMatch[]"
         },
         {
-          "name": "truncated",
+          "name": "more",
           "type": "boolean"
         },
         {
@@ -2854,7 +2863,7 @@
     "FilePart": {
       "fields": [
         {
-          "name": "revision",
+          "name": "etag",
           "type": "string"
         },
         {
@@ -2877,6 +2886,11 @@
         {
           "name": "binary",
           "type": "boolean"
+        },
+        {
+          "name": "mime",
+          "type": "string",
+          "optional": true
         },
         {
           "name": "text",
@@ -3107,8 +3121,12 @@
           "type": "ResolvedSource"
         },
         {
-          "name": "files",
+          "name": "items",
           "type": "ComparedFile[]"
+        },
+        {
+          "name": "more",
+          "type": "boolean"
         },
         {
           "name": "next",
@@ -3140,7 +3158,7 @@
           "type": "boolean"
         },
         {
-          "name": "revision",
+          "name": "etag",
           "type": "string"
         },
         {
@@ -3158,6 +3176,11 @@
         {
           "name": "truncated",
           "type": "boolean"
+        },
+        {
+          "name": "mime",
+          "type": "string",
+          "optional": true
         },
         {
           "name": "text",
@@ -3184,8 +3207,12 @@
           "type": "ResolvedSource"
         },
         {
-          "name": "commits",
+          "name": "items",
           "type": "Commit[]"
+        },
+        {
+          "name": "more",
+          "type": "boolean"
         },
         {
           "name": "next",
@@ -3282,7 +3309,7 @@
           "optional": true
         },
         {
-          "name": "finishedAt",
+          "name": "endedAt",
           "type": "time",
           "optional": true
         },
@@ -3365,7 +3392,7 @@
           "type": "string"
         },
         {
-          "name": "isDir",
+          "name": "dir",
           "type": "boolean"
         },
         {
@@ -3393,11 +3420,11 @@
     "IgnoredFiles": {
       "fields": [
         {
-          "name": "entries",
+          "name": "items",
           "type": "IgnoredFile[]"
         },
         {
-          "name": "truncated",
+          "name": "more",
           "type": "boolean"
         },
         {
@@ -3438,7 +3465,7 @@
     "InferredFiles": {
       "fields": [
         {
-          "name": "matches",
+          "name": "items",
           "type": "InferredFile[]"
         },
         {
@@ -3454,7 +3481,7 @@
           "type": "string"
         },
         {
-          "name": "isRepo",
+          "name": "git",
           "type": "boolean"
         },
         {
@@ -3516,7 +3543,7 @@
           "optional": true
         },
         {
-          "name": "lastUpdated",
+          "name": "updatedAt",
           "type": "time",
           "optional": true
         },
@@ -3766,7 +3793,7 @@
           "optional": true
         },
         {
-          "name": "refreshedAt",
+          "name": "fetchedAt",
           "type": "time",
           "optional": true
         },
@@ -3786,6 +3813,10 @@
         {
           "name": "registries",
           "type": "Marketplace[]"
+        },
+        {
+          "name": "refreshing",
+          "type": "boolean"
         },
         {
           "name": "error",
@@ -4048,8 +4079,7 @@
         },
         {
           "name": "args",
-          "type": "NameValue[]",
-          "optional": true
+          "type": "NameValue[]"
         },
         {
           "name": "threadId",
@@ -4575,7 +4605,7 @@
           "optional": true
         },
         {
-          "name": "finishedAt",
+          "name": "endedAt",
           "type": "time",
           "optional": true
         }
@@ -5174,8 +5204,12 @@
           "optional": true
         },
         {
-          "name": "refs",
+          "name": "items",
           "type": "GitRef[]"
+        },
+        {
+          "name": "more",
+          "type": "boolean"
         },
         {
           "name": "next",
@@ -5301,8 +5335,9 @@
           "type": "PublishOwner[]"
         },
         {
-          "name": "stale",
-          "type": "boolean"
+          "name": "fetchedAt",
+          "type": "time",
+          "optional": true
         }
       ]
     },
@@ -6592,8 +6627,7 @@
         },
         {
           "name": "replaced",
-          "type": "SettingOption[]",
-          "optional": true
+          "type": "SettingOption[]"
         }
       ]
     },
@@ -6757,7 +6791,7 @@
         },
         {
           "name": "revision",
-          "type": "string"
+          "type": "number"
         },
         {
           "name": "loadError",
@@ -6809,7 +6843,7 @@
           "optional": true
         },
         {
-          "name": "lastUpdated",
+          "name": "updatedAt",
           "type": "time",
           "optional": true
         },
@@ -6871,7 +6905,7 @@
           "type": "string"
         },
         {
-          "name": "lastUpdated",
+          "name": "updatedAt",
           "type": "time",
           "optional": true
         },
@@ -6893,8 +6927,12 @@
     "SkillSearchResult": {
       "fields": [
         {
-          "name": "entries",
+          "name": "items",
           "type": "SkillEntry[]"
+        },
+        {
+          "name": "more",
+          "type": "boolean"
         },
         {
           "name": "total",
@@ -7060,7 +7098,7 @@
           "optional": true
         },
         {
-          "name": "exitedAt",
+          "name": "endedAt",
           "type": "time",
           "optional": true
         },
@@ -7240,11 +7278,11 @@
     "TextMatches": {
       "fields": [
         {
-          "name": "files",
+          "name": "items",
           "type": "TextFileMatch[]"
         },
         {
-          "name": "truncated",
+          "name": "more",
           "type": "boolean"
         },
         {
@@ -9344,17 +9382,18 @@
           "type": "string"
         },
         {
-          "name": "checking",
+          "name": "refreshing",
           "type": "boolean"
         },
         {
-          "name": "lastCheckedAt",
+          "name": "fetchedAt",
           "type": "time",
           "optional": true
         },
         {
-          "name": "lastCheckError",
-          "type": "string"
+          "name": "error",
+          "type": "string",
+          "optional": true
         },
         {
           "name": "notesUrl",
@@ -9576,8 +9615,7 @@
         },
         {
           "name": "setup",
-          "type": "WorktreeSetup[]",
-          "optional": true
+          "type": "WorktreeSetup[]"
         }
       ]
     },

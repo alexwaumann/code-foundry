@@ -23,7 +23,7 @@ func (gitOperations) Normalize(*pageapi.GitOperationsArgs) error { return nil }
 
 func (p gitOperations) Read(_ context.Context, a pageapi.GitOperationsArgs) (pageapi.GitOperationsResult, error) {
 	out := pageapi.GitOperationsResult{Operations: []pageapi.GitOp{}}
-	if err := p.knownProject(a.ProjectID); err != nil {
+	if err := p.knownProject(a.Project); err != nil {
 		return out, err
 	}
 	s := p.Operations.Snapshot()
@@ -41,11 +41,11 @@ func (p gitOperations) Read(_ context.Context, a pageapi.GitOperationsArgs) (pag
 }
 
 func concerns(o operation.Op, a pageapi.GitOperationsArgs) bool {
-	return o.Kind.Git() && (a.ProjectID == "" || a.ProjectID == o.ProjectID) && (a.Worktree == "" || a.Worktree == o.WorktreePath)
+	return o.Kind.Git() && (a.Project == "" || a.Project == o.ProjectID) && (a.Worktree == "" || a.Worktree == o.WorktreePath)
 }
 
 func (p gitOperations) Changes(a pageapi.GitOperationsArgs) []plugin.Change {
-	return append(p.projectGone(a.ProjectID),
+	return append(p.projectGone(a.Project),
 		plugin.On(p.Bus, func(e operation.Event) bool { return concerns(e.Op, a) }),
 		p.operationForgotten(func(o operation.Op) bool { return concerns(o, a) }),
 	)
@@ -117,6 +117,6 @@ var gitOpStates = map[operation.State]pageapi.GitOpState{
 func gitOp(o operation.Op) pageapi.GitOp {
 	return pageapi.GitOp{
 		ID: o.ID, Kind: pageapi.GitOpKind(o.Kind.String()), State: gitOpStates[o.State], Title: o.Title, ProjectID: o.ProjectID,
-		WorktreePath: o.WorktreePath, Branch: o.Branch, QueuedAt: utc(o.QueuedAt), StartedAt: utc(o.StartedAt), FinishedAt: utc(o.FinishedAt), Summary: o.Summary, URL: o.URL,
+		WorktreePath: o.WorktreePath, Branch: o.Branch, QueuedAt: utc(o.QueuedAt), StartedAt: utc(o.StartedAt), EndedAt: utc(o.FinishedAt), Summary: o.Summary, URL: o.URL,
 	}
 }

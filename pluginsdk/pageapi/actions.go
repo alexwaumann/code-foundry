@@ -20,7 +20,7 @@ var (
 
 // ActionListArgs are action.list's and action.runs's.
 type ActionListArgs struct {
-	ProjectID string `json:"projectId,omitempty" doc:"The project's id, as project.list gives it. Every project's if left out."`
+	Project string `json:"project,omitempty" doc:"The project's id, as project.list gives it. Every project's if left out."`
 }
 
 // ActionListResult is action.list's result.
@@ -78,8 +78,8 @@ func (ActionRunTrigger) Values() []string { return []string{"user", "worktree-cr
 
 // ActionLastArgs are action.last's.
 type ActionLastArgs struct {
-	ProjectID string `json:"projectId" doc:"The project's id, as project.list gives it."`
-	ThreadID  string `json:"threadId,omitempty" doc:"The thread whose card it is. Without one, only the project counts."`
+	Project string `json:"project" doc:"The project's id, as project.list gives it."`
+	Thread  string `json:"thread,omitempty" doc:"The thread whose card it is, by its id. Without one, only the project counts."`
 }
 
 // OfferedAction is action.last's result.
@@ -118,7 +118,7 @@ type ActionRun struct {
 	State        ActionRunState   `json:"state" doc:"failed: it ended with an exit code other than 0, as one that was stopped does."`
 	ExitCode     *int             `json:"exitCode,omitempty" doc:"Once it has ended. 128 and the signal's number for one that a signal ended, and -1 when its terminal was closed before anybody saw it exit."`
 	StartedAt    time.Time        `json:"startedAt,omitzero"`
-	FinishedAt   time.Time        `json:"finishedAt,omitzero"`
+	EndedAt      time.Time        `json:"endedAt,omitzero"`
 	Trigger      ActionRunTrigger `json:"trigger"`
 	Ports        []int            `json:"ports" doc:"The TCP ports that its processes listen on, while it runs."`
 }

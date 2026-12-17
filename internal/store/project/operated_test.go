@@ -134,7 +134,7 @@ func (a *app) reread() {
 
 func (a *app) read(resource string, args map[string]string) string {
 	a.t.Helper()
-	args["projectId"] = a.id
+	args["project"] = a.id
 	b, err := json.Marshal(args)
 	if err != nil {
 		a.t.Fatal(err)
@@ -320,7 +320,7 @@ func oneAction(t *testing.T, changes []bus.Change) {
 // looks for.
 func (a *app) watch(resource string, args map[string]string) (until func(what string, found func(string) bool)) {
 	a.t.Helper()
-	args["projectId"] = a.id
+	args["project"] = a.id
 	b, err := json.Marshal(args)
 	if err != nil {
 		a.t.Fatal(err)
@@ -405,7 +405,7 @@ func TestWrittenFileIsShown(t *testing.T) {
 	a.begin()
 	changes := a.watch("git.changes", map[string]string{"worktree": a.feat})
 	worktree := a.watch("git.worktree", map[string]string{"worktree": a.feat})
-	changes("before", has(`"files":[]`))
+	changes("before", has(`"items":[]`))
 	worktree("before", has(`"modified":0`))
 
 	link := filepath.Join(filepath.Dir(a.feat), "link")

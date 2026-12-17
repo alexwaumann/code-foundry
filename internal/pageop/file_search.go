@@ -27,8 +27,8 @@ type Finder interface {
 }
 
 func init() {
-	provide(func(d Deps) plugin.Provider { return plugin.OneShot(pageapi.FileSearch, fileSearch{d}) })
-	provide(func(d Deps) plugin.Provider { return plugin.OneShot(pageapi.FileSearchText, fileSearchText{d}) })
+	provide(func(d Deps) plugin.Provider { return plugin.OneShot(pageapi.MatchFiles, matchFiles{d}) })
+	provide(func(d Deps) plugin.Provider { return plugin.OneShot(pageapi.MatchText, matchText{d}) })
 	provide(func(d Deps) plugin.Provider { return plugin.OneShot(pageapi.FileInfer, fileInfer{d}) })
 	provide(func(d Deps) plugin.Provider { return plugin.OneShot(pageapi.FileDirectories, fileDirectories{d}) })
 	provide(func(d Deps) plugin.Provider { return plugin.OneShot(pageapi.FileIgnored, fileIgnored{d}) })
@@ -87,10 +87,10 @@ func (d Deps) sources(paths []string) ([]fsx.Source, []place, error) {
 	return srcs, places, nil
 }
 
-// fileSearch finds files by name.
-type fileSearch struct{ Deps }
+// matchFiles finds files by name.
+type matchFiles struct{ Deps }
 
-func (fileSearch) Normalize(a *pageapi.FileSearchArgs) error {
+func (matchFiles) Normalize(a *pageapi.FileMatchArgs) error {
 	if n := len(fuzzy.Words(a.Query)); n > fuzzy.MaxWords {
 		return fmt.Errorf("query has %d words, at most %d", n, fuzzy.MaxWords)
 	}
@@ -100,7 +100,7 @@ func (fileSearch) Normalize(a *pageapi.FileSearchArgs) error {
 	return checkCheckouts(a.Checkouts, 1)
 }
 
-func (p fileSearch) Read(ctx context.Context, a pageapi.FileSearchArgs) (pageapi.FileMatches, error) {
+func (p matchFiles) Read(ctx context.Context, a pageapi.FileMatchArgs) (pageapi.FileMatches, error) {
 	srcs, places, err := p.sources(a.Checkouts)
 	if err != nil {
 		return pageapi.FileMatches{}, err
@@ -109,17 +109,17 @@ func (p fileSearch) Read(ctx context.Context, a pageapi.FileSearchArgs) (pageapi
 	if err != nil {
 		return pageapi.FileMatches{}, err
 	}
-	out := pageapi.FileMatches{Truncated: truncated, IncludedCapped: capped, Matches: make([]pageapi.FileMatch, len(matches))}
+	out := pageapi.FileMatches{More: truncated, IncludedCapped: capped, Items: make([]pageapi.FileMatch, len(matches))}
 	for i, m := range matches {
 		at := places[m.Source]
-		out.Matches[i] = pageapi.FileMatch{ProjectID: at.project, Checkout: at.checkout, Path: m.Path, IsDir: m.IsDir, Ignored: m.Ignored,
+		out.Items[i] = pageapi.FileMatch{ProjectID: at.project, Checkout: at.checkout, Path: m.Path, Dir: m.IsDir, Ignored: m.Ignored,
 			PathPositions: orEmpty(m.PathPositions), ProjectPositions: orEmpty(m.NamePositions)}
 	}
 	return out, nil
 }
 
-// fileSearchText finds files by what is in them.
-type fileSearchText struct{ Deps }
+// matchText finds files by what is in them.
+type matchText struct{ Deps }
 
 const (
 	defaultTextLines = 500
@@ -128,7 +128,7 @@ const (
 	textSearchTime = 12 * time.Second
 )
 
-func (fileSearchText) Normalize(a *pageapi.TextSearchArgs) error {
+func (matchText) Normalize(a *pageapi.FileMatchTextArgs) error {
 	if a.Query == "" {
 		return errors.New("query is empty")
 	}
@@ -141,12 +141,12 @@ func (fileSearchText) Normalize(a *pageapi.TextSearchArgs) error {
 // errFull ends a search whose answer is full.
 var errFull = errors.New("the answer is full")
 
-func (p fileSearchText) Read(ctx context.Context, a pageapi.TextSearchArgs) (pageapi.TextMatches, error) {
+func (p matchText) Read(ctx context.Context, a pageapi.FileMatchTextArgs) (pageapi.TextMatches, error) {
 	srcs, places, err := p.sources(a.Checkouts)
 	if err != nil {
 		return pageapi.TextMatches{}, err
 	}
-	out := pageapi.TextMatches{Files: []pageapi.TextFileMatch{}}
+	out := pageapi.TextMatches{Items: []pageapi.TextFileMatch{}}
 	size, lines := 0, 0
 	query := textsearch.Query{Text: a.Query, MatchCase: a.MatchCase, WholeWord: a.WholeWord, Regex: a.Regex}
 	out.CaseSensitive = query.CaseSensitive()
@@ -167,10 +167,10 @@ func (p fileSearchText) Read(ctx context.Context, a pageapi.TextSearchArgs) (pag
 			if err != nil {
 				return err
 			}
-			if size += len(text); size > listPageBytes && len(out.Files) > 0 {
+			if size += len(text); size > listPageBytes && len(out.Items) > 0 {
 				return errFull
 			}
-			out.Files = append(out.Files, m)
+			out.Items = append(out.Items, m)
 			if lines += len(m.Lines); len(m.Lines) < len(f.Lines) {
 				return errFull
 			}
@@ -179,9 +179,9 @@ func (p fileSearchText) Read(ctx context.Context, a pageapi.TextSearchArgs) (pag
 	})
 	out.IncludedCapped = sum.IncludeCapped
 	out.TimedOut = sum.TimedOut || ctx.Err() == nil && errors.Is(err, context.DeadlineExceeded)
-	out.Truncated = out.TimedOut || sum.TotalCapped || errors.Is(err, errFull)
+	out.More = out.TimedOut || sum.TotalCapped || errors.Is(err, errFull)
 	switch {
-	case err == nil, out.Truncated:
+	case err == nil, out.More:
 		return out, nil
 	case errors.Is(err, textsearch.ErrInvalidQuery):
 		return out, &pageapi.Error{Code: pageapi.Invalid, Err: err}
@@ -229,10 +229,10 @@ func (p fileInfer) Read(ctx context.Context, a pageapi.FileInferArgs) (pageapi.I
 	matches := rows[0]
 	out := pageapi.InferredFiles{More: len(matches) > inferredFiles}
 	matches = matches[:min(len(matches), inferredFiles)]
-	out.Matches = make([]pageapi.InferredFile, len(matches))
+	out.Items = make([]pageapi.InferredFile, len(matches))
 	for i, m := range matches {
 		at := places[m.Source]
-		out.Matches[i] = pageapi.InferredFile{ProjectID: at.project, Checkout: at.checkout, Path: m.Path, Ignored: m.Ignored}
+		out.Items[i] = pageapi.InferredFile{ProjectID: at.project, Checkout: at.checkout, Path: m.Path, Ignored: m.Ignored}
 	}
 	return out, nil
 }
@@ -251,9 +251,9 @@ func (p fileDirectories) Read(_ context.Context, a pageapi.DirectoriesArgs) (pag
 	if err != nil {
 		return pageapi.DirectoryMatches{}, fileError(err)
 	}
-	out := pageapi.DirectoryMatches{Entries: make([]pageapi.DirectoryMatch, len(res.Entries)), Completion: res.Completion, Truncated: res.Truncated}
+	out := pageapi.DirectoryMatches{Items: make([]pageapi.DirectoryMatch, len(res.Entries)), More: res.Truncated, Completion: res.Completion}
 	for i, e := range res.Entries {
-		out.Entries[i] = pageapi.DirectoryMatch{Path: e.Path, Name: e.Name, IsGit: e.IsGit, Registered: e.Registered}
+		out.Items[i] = pageapi.DirectoryMatch{Path: e.Path, Name: e.Name, Git: e.IsGit, Registered: e.Registered}
 	}
 	return out, nil
 }
@@ -262,7 +262,7 @@ func (p fileDirectories) Read(_ context.Context, a pageapi.DirectoriesArgs) (pag
 type fileIgnored struct{ Deps }
 
 func (fileIgnored) Normalize(a *pageapi.FileIgnoredArgs) error {
-	if a.ProjectID == "" {
+	if a.Project == "" {
 		return errors.New("expected a project's id")
 	}
 	if err := checkLimit(&a.Limit, fsx.DefaultSuggestLimit, fsx.MaxSuggestLimit); err != nil {
@@ -272,7 +272,7 @@ func (fileIgnored) Normalize(a *pageapi.FileIgnoredArgs) error {
 }
 
 func (p fileIgnored) Read(ctx context.Context, a pageapi.FileIgnoredArgs) (pageapi.IgnoredFiles, error) {
-	src, err := p.Finder.Source(a.ProjectID, "")
+	src, err := p.Finder.Source(a.Project, "")
 	if err != nil {
 		return pageapi.IgnoredFiles{}, &pageapi.Error{Code: failure(err), Err: err}
 	}
@@ -284,10 +284,10 @@ func (p fileIgnored) Read(ctx context.Context, a pageapi.FileIgnoredArgs) (pagea
 	if err != nil {
 		return pageapi.IgnoredFiles{}, err
 	}
-	out := pageapi.IgnoredFiles{Entries: make([]pageapi.IgnoredFile, len(got.Entries)), Truncated: got.Truncated,
+	out := pageapi.IgnoredFiles{Items: make([]pageapi.IgnoredFile, len(got.Entries)), More: got.Truncated,
 		TextFiles: got.TextFiles, TextFilesCapped: got.TextFilesCapped, TextError: got.TextError}
 	for i, e := range got.Entries {
-		out.Entries[i] = pageapi.IgnoredFile{Path: e.Path, IsDir: e.Dir, FileCount: e.Files, FileCountCapped: e.FilesCapped,
+		out.Items[i] = pageapi.IgnoredFile{Path: e.Path, Dir: e.Dir, FileCount: e.Files, FileCountCapped: e.FilesCapped,
 			Included: e.Included, MatchesText: e.MatchesText, PathPositions: orEmpty(e.Positions)}
 	}
 	return out, nil

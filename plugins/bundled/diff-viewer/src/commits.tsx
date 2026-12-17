@@ -10,7 +10,7 @@ const HEADING = 32;
 export const commitsHeight = (commits: number, height: number, beside: boolean, open: boolean) => HEADING + (open ? commitRows(commits, height, beside) * ROW : 0);
 
 /** The commits between two sides, read again when `stamp` is another one. The last ones stay until then. Null reads nothing. */
-export function useCommits(target: { projectId: string; worktree: string; base: DiffSource; head: DiffSource } | null, stamp: string | null) {
+export function useCommits(target: { project: string; worktree: string; base: DiffSource; head: DiffSource } | null, stamp: string | null) {
   const key = JSON.stringify(target);
   const [read, setRead] = useState<{ of: string; log: GitHistory } | null>(null);
   const [again, setAgain] = useState(0);
@@ -46,7 +46,7 @@ interface CommitListProps {
 }
 
 /** The commits of the comparison. One that is picked is compared with its parent, and the list stays as it is. */
-export function CommitList({ log: { commits, total }, current, open, onOpen, onPick, beside, height }: CommitListProps) {
+export function CommitList({ log: { items: commits, total }, current, open, onOpen, onPick, beside, height }: CommitListProps) {
   const shas = useMemo(() => commits.map(({ commit }) => commit), [commits]);
   const bySha = useMemo(() => new Map(commits.map((commit) => [commit.commit, commit])), [commits]);
   const pick = useCallback((sha: string) => { const commit = bySha.get(sha); if (commit) onPick(commit); }, [bySha, onPick]);
@@ -70,7 +70,7 @@ export function CommitBand({ projectId, worktree, sha, commit, onUrl }: { projec
   const slug = useResource("project.get", { id: projectId }, ["githubSlug"]).data?.githubSlug;
   useEffect(() => {
     const stop = new AbortController();
-    void view.read("git.commit", { projectId, worktree, commit: sha }, stop).then((result) => { if (!stop.signal.aborted && result.ok) setDetails(result.data); });
+    void view.read("git.commit", { project: projectId, worktree, commit: sha }, stop).then((result) => { if (!stop.signal.aborted && result.ok) setDetails(result.data); });
     return () => stop.abort();
   }, [projectId, worktree, sha]);
   const shown = details ?? commit;

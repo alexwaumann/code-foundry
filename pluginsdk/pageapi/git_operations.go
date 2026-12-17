@@ -15,8 +15,8 @@ var (
 
 // GitOperationsArgs narrow git.operations.
 type GitOperationsArgs struct {
-	ProjectID string `json:"projectId,omitempty" doc:"Only those of one project, by its id as project.list gives it."`
-	Worktree  string `json:"worktree,omitempty" doc:"Only those in one checkout, by its path as git.worktrees gives it."`
+	Project  string `json:"project,omitempty" doc:"Only those of one project, by its id as project.list gives it."`
+	Worktree string `json:"worktree,omitempty" doc:"Only those in one checkout, by its path as git.worktrees gives it."`
 }
 
 // GitOperationsResult is git.operations's result.
@@ -40,7 +40,7 @@ type GitOp struct {
 	Branch       string     `json:"branch,omitempty"`
 	QueuedAt     time.Time  `json:"queuedAt,omitzero"`
 	StartedAt    time.Time  `json:"startedAt,omitzero"`
-	FinishedAt   time.Time  `json:"finishedAt,omitzero"`
+	EndedAt      time.Time  `json:"endedAt,omitzero"`
 	Summary      string     `json:"summary,omitempty" doc:"How it ended, in a line: what was done, or with state failed why it was not."`
 	URL          string     `json:"url,omitempty" doc:"The pull request it made or opened."`
 }

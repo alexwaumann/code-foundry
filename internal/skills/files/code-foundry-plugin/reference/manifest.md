@@ -229,9 +229,9 @@ fact    := segment ("." segment)*        segment := [A-Za-z_][A-Za-z0-9_-]*
 - A bare operand is true unless it is null, false, "", 0 or [].
 - `==` / `!=` compare like kinds; with a list on either side, `==` holds if any element
   matches, `!=` if none does. `=~` takes a regular expression on the right:
-  `project.slug =~ /^acme\//`. Comparisons do not chain.
+  `project.repo =~ /^acme\//`. Comparisons do not chain.
 - `x in y`: any element of x equals any element of y (a scalar is a one-element list):
-  `"github-actions" in pr.checks.provider`, `project.slug in ["acme/api", "acme/web"]`.
+  `"github-actions" in pr.checks.provider`, `project.repo in ["acme/api", "acme/web"]`.
 - Facts about pull request checks are fetched lazily, the first time a clause reads them
   for a thread: until they arrive the clause is "not known yet" (unavailable: `plugin
   surface` fails with `not known yet (…waits on a pull request's checks)`, `plugin list`
@@ -268,12 +268,12 @@ Host facts (this build): {{cf.facts}}.
 | `thread`, `thread.id`, `thread.branch` | a known thread is active; its id and branch |
 | `thread.state`, `thread.status` | its process (`starting`, `connected`, `closing`, `disconnected`) and its status (`busy`, `idle`, `attention`, `error`) |
 | `thread.hasPr`, `thread.pr.url` (list), `thread.pr.number`, `thread.pr.repo` | the thread's pull requests: its branch's first, then ones Claude linked |
-| `project`, `project.id`, `.name`, `.slug` (`owner/repo`), `.git` | the context's project, else the thread's |
+| `project`, `project.id`, `.name`, `.repo` (`owner/name`), `.git` | the context's project, else the thread's |
 | `workspace`, `workspace.id` | the context's workspace, else the thread's |
 | `pr.checks` (any), `pr.checks.provider`, `.app`, `.name`, `.workflow`, `.url`, `.conclusion` (lists) | the checks of the thread's first pull request. `provider` is the GitHub App's slug (`github-actions`), `github-actions` for an Actions URL, else `status` (a commit status: Jenkins and other external CI); `pluginsdk.CheckProvider` computes it the same way. `.conclusion` is `success`, `failure`, `neutral`, `cancelled`, `timed-out`, `action-required`, `skipped`, `stale` or `startup-failure` |
 | `<plugin>.<key>` | what a plugin set with `Host.SetContext` (`reference/host-api.md`): the thread's value, else the project's, else the global one |
 
-Examples: `thread.hasPr`, `project.slug == "acme/api"`, `!thread || thread.status == "idle"`,
+Examples: `thread.hasPr`, `project.repo == "acme/api"`, `!thread || thread.status == "idle"`,
 `gh-actions.failing` (a fact the plugin sets per thread), `"status" in pr.checks.provider
 && pr.checks.url =~ /jenkins\.acme\.com/`.
 

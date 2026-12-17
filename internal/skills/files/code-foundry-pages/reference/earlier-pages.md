@@ -42,7 +42,7 @@ What a `cf.on` source gave has other names too:
 | `action` | `action.list`: `actions`, and `action.runs`: `runs` | `running` is `state`: running, done or failed. |
 | `plugin` | `plugin.list`: `plugins` | |
 | `terminal` | `terminal.list`: `terminals` | `labels` is a list of `name` and `value`. `threadId`, `projectId` and `actionId` are fields now. |
-| `project` | `project.list`: `projects`, and `git.worktrees` with a `projectId`: `worktrees`, `remotes` | `isMain` is `main`. In `status`, `ahead` and `behind` are in `upstream`, and `baseRef`, `baseAhead`, `baseBehind` are `name`, `ahead`, `behind` of `base`. No `branch`: detached. All counts 0: not dirty. |
+| `project` | `project.list`: `projects`, and `git.worktrees` with a `project`: `worktrees`, `remotes` | `isMain` is `main`. In `status`, `ahead` and `behind` are in `upstream`, and `baseRef`, `baseAhead`, `baseBehind` are `name`, `ahead`, `behind` of `base`. No `branch`: detached. All counts 0: not dirty. |
 | `workspace` | `workspace.list`: `workspaces` | `members` is a list of project ids. |
 | `settings` | `settings.get`, with the `keys` you need: `values`. `settings.file`: `revision`, `loadError`, `issues`, `restartPending` | `values` is a list of `key` and `value`. |
 | `update` | `update.get` | |

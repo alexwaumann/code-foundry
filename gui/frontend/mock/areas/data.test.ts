@@ -49,7 +49,7 @@ it("takes the caller's thread where the arguments name none", async () => {
 it("says the code of a refusal", async () => {
   const world = new World();
   expect(await failure(run(world, "data.read", { resource: "pr.nothing" }))).toEqual({ text: 'there is no resource "pr.nothing"', code: "invalid" });
-  expect(await failure(run(world, "data.read", { resource: "git.worktrees", args: '{"projectId":"gone"}' }))).toMatchObject({ code: "not-found" });
+  expect(await failure(run(world, "data.read", { resource: "git.worktrees", args: '{"project":"gone"}' }))).toMatchObject({ code: "not-found" });
 });
 
 it("selects only of what plugin.surface reads", async () => {

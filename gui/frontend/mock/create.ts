@@ -17,6 +17,7 @@
  */
 import { Code, ConnectError } from "@connectrpc/connect";
 import type { MessageInitShape } from "@bufbuild/protobuf";
+import { timestampFromDate, type Timestamp } from "@bufbuild/protobuf/wkt";
 import { PublishOwnerKind, RepositoryVisibility, type PublishOwnerSchema } from "../src/gen/codefoundry/v1/project_pb";
 import { goQuote } from "./invoke";
 import { PROJECTS } from "./clone";
@@ -45,8 +46,12 @@ export interface ProjectWorld {
   removeProject(id: string): void;
 }
 
-export function listPublishOwners(): { owners: PublishOwnerInit[]; stale: boolean } {
-  return { owners: publishOwners, stale: false };
+/** When the mock first fetched the list, as the gh store keeps it: it never goes stale here. */
+let ownersFetchedAt: Date | undefined;
+
+export function listPublishOwners(): { owners: PublishOwnerInit[]; stale: boolean; fetchedAt: Timestamp } {
+  ownersFetchedAt ??= new Date();
+  return { owners: publishOwners, stale: false, fetchedAt: timestampFromDate(ownersFetchedAt) };
 }
 
 /** Projects being published (the store's claim): Publish and Delete refuse them meanwhile. */

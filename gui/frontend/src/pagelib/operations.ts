@@ -182,14 +182,14 @@ export interface ReadTypes {
   /** The action that a thread's card in the app offers to run again: the last one the user ran in the thread, or else in its project, or else the project's first. */
   "action.last": [{
     /** The project's id, as project.list gives it. */
-    projectId: string;
-    /** The thread whose card it is. Without one, only the project counts. */
-    threadId?: string;
+    project: string;
+    /** The thread whose card it is, by its id. Without one, only the project counts. */
+    thread?: string;
   }, OfferedAction];
   /** The actions of one project or of all, each with the last time it ran. The runs of now are in action.runs. */
   "action.list": [{
     /** The project's id, as project.list gives it. Every project's if left out. */
-    projectId?: string;
+    project?: string;
   }, ActionListResult];
   /** One run of an action. Watch it to hear when it ends. */
   "action.run.get": [ActionRunTarget, ActionRun];
@@ -205,7 +205,7 @@ export interface ReadTypes {
   /** The runs of one project's actions or of all, newest first, those that ended too. The app forgets them when it restarts, and keeps the newest 50 of a project. What one printed is in action.run.output. */
   "action.runs": [{
     /** The project's id, as project.list gives it. Every project's if left out. */
-    projectId?: string;
+    project?: string;
   }, ActionRunsResult];
   /** The pictures the user added as backdrops. The setting appearance.backdrop_file names the one in use. */
   "backdrop.list": [Record<string, never>, Backdrops];
@@ -236,8 +236,8 @@ export interface ReadTypes {
   "dictation.status": [Record<string, never>, DictationSummary];
   /** The icon of one of them, or of Finder. An editor whose icon cannot be read is not-found. */
   "editor.icon": [{
-    /** As editor.list gives it, or com.apple.finder. */
-    bundleId: string;
+    /** The app's bundle id, as editor.list gives it, or com.apple.finder. */
+    bundle: string;
   }, AppIcon];
   /** The editors installed on this Mac that the app can open a folder or a file in. */
   "editor.list": [{
@@ -323,7 +323,7 @@ export interface ReadTypes {
   /** What Git ignores in a project's main checkout, as the app suggests it for the files that searches include, and what a pattern would include. */
   "file.ignored": [{
     /** A Git project's id, as project.list gives it. */
-    projectId: string;
+    project: string;
     /** What to look for, and the pattern to try. */
     text?: string;
     /** At most this many, up to 100. 20 if left out. */
@@ -331,13 +331,37 @@ export interface ReadTypes {
   }, IgnoredFiles];
   /** The files that a relative path in a text may mean: those whose path is that one or ends in it, and that file.stat calls viewable. Only if the first checkout has none are the others looked in. */
   "file.infer": [{
-    /** As for file.search, with the one that the text is about first. If another one is gone, the first is looked in alone, since nobody could tell that a match elsewhere is the only one. */
+    /** As for file.match, with the one that the text is about first. If another one is gone, the first is looked in alone, since nobody could tell that a match elsewhere is the only one. */
     checkouts: string[];
     /** Relative and plain: main.go or src/main.go, with no ./ and no .. in it. */
     path: string;
     /** How many matches to pass over, to go on after an answer with more. */
     offset?: number;
   }, InferredFiles];
+  /** The files and folders of some checkouts whose names match a query, best first, as the app's file finder ranks them. Cheap enough to ask at each key press. Without a query it is what is at the top. */
+  "file.match": [{
+    /** The paths of the checkouts to look in, as git.worktrees gives them, of any projects: 1 to 16. Between equal matches the earlier one is first. */
+    checkouts: string[];
+    /** Up to 8 words, each of which matches letters of the path in their order. With several checkouts the first or the last words may be a project's name. */
+    query?: string;
+    /** No folders. */
+    filesOnly?: boolean;
+    /** At most this many, up to 200. 50 if left out. */
+    limit?: number;
+  }, FileMatches];
+  /** The lines of some checkouts' files that contain a text, file by file. It comes in one answer, after up to 12 seconds in a large checkout: an abort stops the search, so give up on the one before when the user types on. */
+  "file.match.text": [{
+    /** As for file.match. The files of the first one come first. */
+    checkouts: string[];
+    /** One line of up to 500 characters. Without matchCase an upper-case letter in it makes the case matter. */
+    query: string;
+    matchCase?: boolean;
+    wholeWord?: boolean;
+    /** query is a regular expression in the syntax of ripgrep, without look-around and back-references. */
+    regex?: boolean;
+    /** At most this many lines, up to 2000. 500 if left out. */
+    limit?: number;
+  }, TextMatches];
   /** The contents of a file, or a part of it. The parts from next to next, until there is none, are the file byte for byte. Nothing at the path is not-found. A folder, a pipe and a device are invalid, and so is what file.stat refuses. */
   "file.read": [{
     /** Absolute, or relative to base. A path that is ~ or begins with ~/ is in the home folder. Any other ~ is a plain character. */
@@ -350,45 +374,21 @@ export interface ReadTypes {
     length?: number;
     /** Read the last length bytes in place of an offset, for text from the first line that begins in them. */
     tail?: boolean;
-    /** Only read this revision, from file.stat or an earlier part. If the file has another one, also when it changes during the read, the error is changed. Give it for every part after the first. */
-    revision?: string;
-    /** The mark of an earlier part, in place of an offset: go on where that part ended. Only if the file still has the bytes the mark stands for, so it has grown since or is the same. Otherwise it was cut or written anew, and the error is changed. Takes no offset and no tail. Give no revision to follow a file that grows. */
+    /** Only read the file as it was at this etag, from file.stat or an earlier part. If the file has another one, also when it changes during the read, the error is changed. Give it for every part after the first. */
+    etag?: string;
+    /** The mark of an earlier part, in place of an offset: go on where that part ended. Only if the file still has the bytes the mark stands for, so it has grown since or is the same. Otherwise it was cut or written anew, and the error is changed. Takes no offset and no tail. Give no etag to follow a file that grows. */
     after?: string;
   }, FilePart];
-  /** The files and folders of some checkouts whose names match a query, best first, as the app's file finder ranks them. Cheap enough to ask at each key press. Without a query it is what is at the top. */
-  "file.search": [{
-    /** The paths of the checkouts to look in, as git.worktrees gives them, of any projects: 1 to 16. Between equal matches the earlier one is first. */
-    checkouts: string[];
-    /** Up to 8 words, each of which matches letters of the path in their order. With several checkouts the first or the last words may be a project's name. */
-    query?: string;
-    /** No folders. */
-    filesOnly?: boolean;
-    /** At most this many, up to 200. 50 if left out. */
-    limit?: number;
-  }, FileMatches];
-  /** The lines of some checkouts' files that contain a text, file by file. It comes in one answer, after up to 12 seconds in a large checkout: an abort stops the search, so give up on the one before when the user types on. */
-  "file.search.text": [{
-    /** As for file.search. The files of the first one come first. */
-    checkouts: string[];
-    /** One line of up to 500 characters. Without matchCase an upper-case letter in it makes the case matter. */
-    query: string;
-    matchCase?: boolean;
-    wholeWord?: boolean;
-    /** query is a regular expression in the syntax of ripgrep, without look-around and back-references. */
-    regex?: boolean;
-    /** At most this many lines, up to 2000. 500 if left out. */
-    limit?: number;
-  }, TextMatches];
   /** What is at a path: a file, a folder or nothing. A watch tells when it is edited, replaced, removed or made, within about a second, and never has the contents. Anything else there, such as a pipe or a device, is invalid, and so is a path no page may read: keys and tokens in the home folder and Code Foundry's own data. */
   "file.stat": [FileTarget, FileInfo];
-  /** An address to show or load a file by, such as an image, a video or a PDF. It works for this page only and until it closes, also for parts of the file (Range), and for fetch. It serves what is at the path when it is used: watch file.stat and ask again when the revision is another one. Nothing at the path is not-found. A folder, a pipe and a device are invalid, and so is what file.stat refuses. */
+  /** An address to show or load a file by, such as an image, a video or a PDF. It works for this page only and until it closes, also for parts of the file (Range), and for fetch. It serves what is at the path when it is used: watch file.stat and ask again when the etag is another one. Nothing at the path is not-found. A folder, a pipe and a device are invalid, and so is what file.stat refuses. */
   "file.url": [FileTarget, FileAddress];
-  /** The files of one checkout with changes that are not committed, and a revision that moves whenever a comparison in it could have another result: a file was saved, something was staged, committed or checked out, or a branch, a tag or the base branch moved. Watch it and run git.compare again. While nothing changes it starts no Git command. */
+  /** The files of one checkout with changes that are not committed, and an etag that moves whenever a comparison in it could have another result: a file was saved, something was staged, committed or checked out, or a branch, a tag or the base branch moved. Watch it and run git.compare again. While nothing changes it starts no Git command. */
   "git.changes": [CheckoutTarget, CheckoutChanges];
   /** One commit with its whole message, author, date and parents. A commit never changes, so ask once. */
   "git.commit": [{
     /** The project's id, as project.list gives it. */
-    projectId: string;
+    project: string;
     /** The checkout's path, as git.worktrees gives it. */
     worktree: string;
     /** The full SHA, as git.log, git.compare or git.worktrees gives it. Anything else is invalid. */
@@ -397,7 +397,7 @@ export interface ReadTypes {
   /** The files that differ between two sides of a checkout, with their counts. Either side is the merge base, the files on disk, the index, or any branch, tag or commit. The contents come from git.file. */
   "git.compare": [{
     /** The project's id, as project.list gives it. */
-    projectId: string;
+    project: string;
     /** The checkout's path, as git.worktrees gives it. */
     worktree: string;
     /** The old side. {kind: "merge-base"} if left out. */
@@ -412,20 +412,20 @@ export interface ReadTypes {
   /** One side of one file of a checkout: up to 1 MiB of its contents. A side without the file is a result with exists false, not an error. */
   "git.file": [{
     /** The project's id, as project.list gives it. */
-    projectId: string;
+    project: string;
     /** The checkout's path, as git.worktrees gives it. */
     worktree: string;
     /** The side to read. For a comparison that is its base or head argument. To pin a commit, give {kind: "ref", ref: commit}. */
     source: DiffSource;
     /** Relative to the checkout. Never inside .git, and a file on disk never outside the checkout, also not through a symlink. What file.read refuses is invalid, on every side. */
     path: string;
-    /** Only read this revision, baseRevision or headRevision of git.compare. If the side has another one by now, the error is changed: compare again. */
-    revision?: string;
+    /** Only read the side as it was at this etag, baseEtag or headEtag of git.compare. If the side has another one by now, the error is changed: compare again. */
+    etag?: string;
   }, GitFileVersion];
   /** The commits that one side of a checkout has and the other does not, newest first, 500 at a time. With the sides of a git.compare they are the commits of that comparison. */
   "git.log": [{
     /** The project's id, as project.list gives it. */
-    projectId: string;
+    project: string;
     /** The checkout's path, as git.worktrees gives it. */
     worktree: string;
     /** The side whose commits are left out. {kind: "merge-base"} if left out. {kind: "empty"} leaves out none, so that the result is the whole history of head. */
@@ -442,14 +442,14 @@ export interface ReadTypes {
   /** The fetches, pulls, pushes and pull requests that the app is busy with, and the last one that ended in each checkout. Not what somebody does with Git elsewhere, and not the app's own fetches in between. Since the app started. */
   "git.operations": [{
     /** Only those of one project, by its id as project.list gives it. */
-    projectId?: string;
+    project?: string;
     /** Only those in one checkout, by its path as git.worktrees gives it. */
     worktree?: string;
   }, GitOperationsResult];
   /** A project's default branch and its branches, local ones and those of the remotes as of the app's last fetch: what the app's own picker for a side of a diff lists. Tags are not in it, and neither are commits, but a side may name them. While no branch moves, a watch starts no Git command. */
   "git.refs": [{
     /** The project's id, as project.list gives it. */
-    projectId: string;
+    project: string;
     /** next of the page before. If the branches are others by now, the error is changed: start again without it. */
     after?: string;
   }, ProjectRefs];
@@ -458,7 +458,7 @@ export interface ReadTypes {
   /** A project's checkouts with their branch, changed files and sync state. Reading starts no Git command. */
   "git.worktrees": [{
     /** Any registered project's id, as project.list gives it. */
-    projectId: string;
+    project: string;
   }, ProjectWorktrees];
   /** The user's standing preferences, which every thread is given when it starts. The user changes them with code-foundry memory add and remove, in Settings, or by editing the files. */
   "memory.get": [Record<string, never>, AppMemory];
@@ -614,7 +614,7 @@ export interface ReadTypes {
   }, SettingSchema];
   /** The skills and Claude Code plugins on this Mac, with the update each has. */
   "skill.installed": [Record<string, never>, InstalledSkills];
-  /** The marketplaces that Claude Code has. readAt moves about once an hour. */
+  /** The marketplaces that Claude Code has. The app fetches them about once an hour, and readAt and fetchedAt move then. */
   "skill.registries": [Record<string, never>, MarketplaceList];
   /** A search of what the marketplaces offer, best match first. It searches what the app read last. */
   "skill.search": [{
@@ -819,7 +819,7 @@ export interface CommandTypes {
   /** Opens a checkout's diff in a tab of the app, in the viewer that the user has chosen, or shows its tab if it is open. A side or a file you leave out stays as the open tab has it. */
   "diff.show": [{
     /** The project's id, as project.list gives it. */
-    projectId: string;
+    project: string;
     /** The checkout's path, as git.worktrees gives it. */
     worktree: string;
     /** The old side, as git.compare takes it. A tab that opens has {kind: "merge-base"} if left out. */
@@ -1089,7 +1089,7 @@ export interface ActionRun {
   /** Once it has ended. 128 and the signal's number for one that a signal ended, and -1 when its terminal was closed before anybody saw it exit. */
   exitCode?: number;
   startedAt?: string;
-  finishedAt?: string;
+  endedAt?: string;
   trigger: ActionRunTrigger;
   /** The TCP ports that its processes listen on, while it runs. */
   ports: number[];
@@ -1126,22 +1126,28 @@ export interface Backdrop {
   /** Its file's name, made from the contents. backdrop.read takes it. */
   name: string;
   /** In bytes. */
-  size: string;
+  size: number;
   /** In pixels. 0 if the file does not say. */
   width: number;
   height: number;
   addedAt?: string;
 }
 
-/** BackdropPart is backdrop.read's result. */
+/**
+ * BackdropPart is backdrop.read's result: a part of a picture, always in contents. A picture
+ * never changes, since its name is made from its contents, so it has no etag.
+ */
 export interface BackdropPart {
-  mimeType: string;
   /** Of the whole picture, in bytes. */
   size: number;
-  /** As base64. */
-  data: string;
   /** The offset of the next part. Left out in the last one. */
   next?: number;
+  /** What the file is, by its name, else by its first bytes. Left out when neither tells. */
+  mime?: string;
+  /** The file, or the part, as text, cut between characters. Empty for an empty file. */
+  text?: string;
+  /** The bytes in base64, in place of text: for a file that is no text, and for text that is not valid UTF-8. */
+  contents?: string;
 }
 
 /** CheckoutSkillList is checkout.skills's result. */
@@ -1830,10 +1836,10 @@ export interface ComparedFile {
   binary: boolean;
   /** A repository inside the checkout. Its text is the commit it is at. */
   submodule: boolean;
-  /** Give it to git.file as revision, with the base source and oldPath, or path without one. It stays the same until that side of this file changes. */
-  baseRevision: string;
+  /** Give it to git.file as etag, with the base source and oldPath, or path without one. It stays the same until that side of this file changes. */
+  baseEtag: string;
   /** The same for the head source and path. */
-  headRevision: string;
+  headEtag: string;
 }
 
 /** FileChange is how a file differs. */
@@ -1857,14 +1863,15 @@ export interface EmberVersionFile {
 }
 
 /**
- * GitFileVersion is git.file's result. It has text or contents, never both, and neither
- * without the file.
+ * GitFileVersion is git.file's result: up to 1 MiB of one side of the file, and nothing of it
+ * when the side does not have it. Of a symlink the text is its target, and of a repository in
+ * the checkout the commit that it is at.
  */
 export interface GitFileVersion {
   /** False when the side does not have the file. */
   exists: boolean;
   /** Of this side of the file, also when it does not exist. */
-  revision: string;
+  etag: string;
   /** The whole file's, in bytes. */
   size: number;
   binary: boolean;
@@ -1872,9 +1879,11 @@ export interface GitFileVersion {
   submodule: boolean;
   /** Only the beginning of the file is here. Of a file over 32 MiB it can be nothing. */
   truncated: boolean;
-  /** The file if it is text, cut between characters. Of a symlink it is the target. */
+  /** What the file is, by its name, else by its first bytes. Left out when neither tells. */
+  mime?: string;
+  /** The file, or the part, as text, cut between characters. Empty for an empty file. */
   text?: string;
-  /** The bytes in base64, in place of text: for a binary file and for one that is not valid UTF-8. */
+  /** The bytes in base64, in place of text: for a file that is no text, and for text that is not valid UTF-8. */
   contents?: string;
 }
 
@@ -1900,10 +1909,11 @@ export interface EmberVersion {
 /** DirectoryMatches is file.directories's result. */
 export interface DirectoryMatches {
   /** By name, up to 200. */
-  entries: DirectoryMatch[];
+  items: DirectoryMatch[];
+  /** More folders complete it. */
+  more: boolean;
   /** prefix, as far as all of them go on alike. */
   completion: string;
-  truncated: boolean;
 }
 
 /** DirectoryMatch is a folder that completes a path. */
@@ -1912,7 +1922,7 @@ export interface DirectoryMatch {
   path: string;
   name: string;
   /** A repository or a worktree. */
-  isGit: boolean;
+  git: boolean;
   /** A checkout of one of the app's projects. */
   registered: boolean;
 }
@@ -1920,8 +1930,9 @@ export interface DirectoryMatch {
 /** IgnoredFiles is file.ignored's result. */
 export interface IgnoredFiles {
   /** What the pattern includes first, then the best matches. */
-  entries: IgnoredFile[];
-  truncated: boolean;
+  items: IgnoredFile[];
+  /** More match than limit. */
+  more: boolean;
   /** How many files text includes as a pattern. */
   textFiles: number;
   /** At least that many. */
@@ -1934,7 +1945,8 @@ export interface IgnoredFiles {
 export interface IgnoredFile {
   /** In the main checkout. */
   path: string;
-  isDir: boolean;
+  /** A folder that Git ignores as a whole. */
+  dir: boolean;
   /** How many files the folder has. */
   fileCount: number;
   /** At least that many, or with 0 not counted. */
@@ -1943,14 +1955,15 @@ export interface IgnoredFile {
   included: boolean;
   /** With text as a pattern they would. */
   matchesText: boolean;
-  /** As for file.search. */
+  /** As for file.match. */
   pathPositions: number[];
 }
 
 /** InferredFiles is file.infer's result. */
 export interface InferredFiles {
   /** Up to 50. Open the only one, and let the user choose between several. */
-  matches: InferredFile[];
+  items: InferredFile[];
+  /** There are more: ask again with an offset. */
   more: boolean;
 }
 
@@ -1960,43 +1973,15 @@ export interface InferredFile {
   checkout: string;
   /** In the checkout. */
   path: string;
-  /** As for file.search. */
+  /** As for file.match. */
   ignored: boolean;
 }
 
-/** FilePart is file.read's result. It has text or contents, never both. */
-export interface FilePart {
-  /** The file's when the read began. */
-  revision: string;
-  /** The whole file's, in bytes. What is added to a file after the read began is not in the part, also with tail: read on from size without a revision to follow a log. */
-  size: number;
-  /** The byte the part begins at. */
-  offset: number;
-  /** The byte to go on at. Left out when the part ends the file. */
-  next?: number;
-  /** Stands for the bytes up to the end of this part: its own, and for a part read with after also those before it, 1 MiB at most. Give it as after to a later read. Change nothing in it. */
-  mark: string;
-  /** The file is not text, by its type or a zero byte near its start. Its parts have contents. */
-  binary: boolean;
-  /** The part of a text file, cut between characters. Empty for an empty file. */
-  text?: string;
-  /** The bytes in base64, in place of text: for a binary file, and for a part of a text file that is not valid UTF-8. */
-  contents?: string;
-}
-
-/** FileTarget names a file or a folder. */
-export interface FileTarget {
-  /** Absolute, or relative to base. A path that is ~ or begins with ~/ is in the home folder. Any other ~ is a plain character. */
-  path: string;
-  /** The folder a relative path starts from, such as a checkout's: absolute, or with ~ as in path. A relative path needs it, since a page has no folder of its own. Any other path ignores it. */
-  base?: string;
-}
-
-/** FileMatches is file.search's result. */
+/** FileMatches is file.match's result. */
 export interface FileMatches {
-  matches: FileMatch[];
-  /** More match. */
-  truncated: boolean;
+  items: FileMatch[];
+  /** More match than limit. */
+  more: boolean;
   /** The user includes more than 20000 ignored files, and those past them were not looked at. */
   includedCapped: boolean;
 }
@@ -2008,7 +1993,8 @@ export interface FileMatch {
   checkout: string;
   /** In the checkout. */
   path: string;
-  isDir: boolean;
+  /** A folder. */
+  dir: boolean;
   /** Git ignores it, and the user includes it in searches. */
   ignored: boolean;
   /** Which characters of path the query matched, as indices of Array.from(path). */
@@ -2017,17 +2003,17 @@ export interface FileMatch {
   projectPositions: number[];
 }
 
-/** TextMatches is file.search.text's result. */
+/** TextMatches is file.match.text's result. */
 export interface TextMatches {
-  /** By checkout, then by path. Binary files are not looked at. */
-  files: TextFileMatch[];
+  /** The files, by checkout, then by path. Binary files are not looked at. */
+  items: TextFileMatch[];
   /** The search stopped at the limit, at the size of an answer or at its time, so later files may match too. */
-  truncated: boolean;
+  more: boolean;
   /** It was the time. */
   timedOut: boolean;
   /** How the query was matched. */
   caseSensitive: boolean;
-  /** As for file.search. */
+  /** As for file.match. */
   includedCapped: boolean;
 }
 
@@ -2037,7 +2023,7 @@ export interface TextFileMatch {
   checkout: string;
   /** In the checkout. */
   path: string;
-  /** As for file.search. */
+  /** As for file.match. */
   ignored: boolean;
   /** The first 50 of them. */
   lines: TextLineMatch[];
@@ -2068,6 +2054,36 @@ export interface TextRange {
   end: number;
 }
 
+/** FilePart is file.read's result. */
+export interface FilePart {
+  /** The file's when the read began. */
+  etag: string;
+  /** The whole file's, in bytes. What is added to a file after the read began is not in the part, also with tail: read on from size without an etag to follow a log. */
+  size: number;
+  /** The byte the part begins at. */
+  offset: number;
+  /** The byte to go on at. Left out when the part ends the file. */
+  next?: number;
+  /** Stands for the bytes up to the end of this part: its own, and for a part read with after also those before it, 1 MiB at most. Give it as after to a later read. Change nothing in it. */
+  mark: string;
+  /** The file is not text, by its type or a zero byte near its start. Its parts have contents. */
+  binary: boolean;
+  /** What the file is, by its name, else by its first bytes. Left out when neither tells. */
+  mime?: string;
+  /** The file, or the part, as text, cut between characters. Empty for an empty file. */
+  text?: string;
+  /** The bytes in base64, in place of text: for a file that is no text, and for text that is not valid UTF-8. */
+  contents?: string;
+}
+
+/** FileTarget names a file or a folder. */
+export interface FileTarget {
+  /** Absolute, or relative to base. A path that is ~ or begins with ~/ is in the home folder. Any other ~ is a plain character. */
+  path: string;
+  /** The folder a relative path starts from, such as a checkout's: absolute, or with ~ as in path. A relative path needs it, since a page has no folder of its own. Any other path ignores it. */
+  base?: string;
+}
+
 /** FileInfo is file.stat's result. */
 export interface FileInfo {
   /** Absolute, spelled as the disk has it. Symlinks are not followed. */
@@ -2076,12 +2092,13 @@ export interface FileInfo {
   realPath?: string;
   /** False when nothing is there, also for a symlink to nothing. That is a value and no error, and a watch goes on. */
   exists: boolean;
-  isDir: boolean;
+  /** A folder. */
+  dir: boolean;
   /** In bytes. 0 for a folder. */
   size: number;
   modifiedAt?: string;
   /** Another one after every change of the file. Compare it and give it to file.read, nothing else: what is in it may change. */
-  revision?: string;
+  etag?: string;
   /** By the name, else by the first bytes. Left out for a folder and for a file that cannot be opened. */
   mime?: string;
   /** What shows it, if it is not text alone. */
@@ -2099,20 +2116,20 @@ export type MediaKind = "image" | "pdf" | "audio" | "video";
 
 /** FileAddress is file.url's result. */
 export interface FileAddress {
-  /** For src, fetch or a library that loads by address. Another one for another revision, so an element that gets it loads the file again. If it stops working while the page is open, as after Code Foundry restarts, ask again. */
+  /** For src, fetch or a library that loads by address. Another one for another etag, so an element that gets it loads the file again. If it stops working while the page is open, as after Code Foundry restarts, ask again. */
   url: string;
   /** What it is served as: by the name, else by the first bytes. */
   mime: string;
   /** In bytes. */
   size: number;
   /** The file's now, as in file.stat. An answer has the one it served as its ETag. */
-  revision: string;
+  etag: string;
 }
 
 /** CheckoutTarget names one checkout of a project. */
 export interface CheckoutTarget {
   /** The project's id, as project.list gives it. */
-  projectId: string;
+  project: string;
   /** The checkout's path, as git.worktrees gives it. */
   worktree: string;
 }
@@ -2120,15 +2137,15 @@ export interface CheckoutTarget {
 /** CheckoutChanges is git.changes's result. */
 export interface CheckoutChanges {
   /** The files that differ from HEAD on disk or in the index, with the untracked ones, by path. Up to 2000. Without those that file.read refuses, and those whose names are not valid UTF-8. */
-  files: ChangedFile[];
-  /** There are more. git.compare has all. */
-  filesTruncated: boolean;
+  items: ChangedFile[];
+  /** There are more files. git.compare has all. */
+  more: boolean;
   /** Why the last read of the checkout failed. The rest is then from the read before. */
   error?: string;
   /** When that read before was, if there is an error. Otherwise this is kept up to date and has no time, so a watch is not woken only because it was checked again. */
   readAt?: string;
   /** Another one whenever a comparison could have another result. Only compare it with an earlier one: what is in it may change. Some changes move it and leave your comparison as it was. */
-  revision: string;
+  etag: string;
 }
 
 /** ChangedFile is a file with changes that are not committed. */
@@ -2168,8 +2185,10 @@ export interface CommitDetails {
 export interface GitComparison {
   base: ResolvedSource;
   head: ResolvedSource;
-  /** Files with conflicts first, then all the others, each by path, as the app lists them. Up to 2000 on a page. */
-  files: ComparedFile[];
+  /** The files, those with conflicts first, then all the others, each by path, as the app lists them. Up to 2000 on a page. */
+  items: ComparedFile[];
+  /** More files follow on another page. */
+  more: boolean;
   /** Give it to git.compare as after for the files that follow. Left out on the last page. */
   next?: string;
   /** Of all pages. */
@@ -2186,8 +2205,10 @@ export interface GitComparison {
 export interface GitHistory {
   base: ResolvedSource;
   head: ResolvedSource;
-  /** In the order of git log: newest first by the commit date. Up to 500 on a page. */
-  commits: Commit[];
+  /** The commits, in the order of git log: newest first by the commit date. Up to 500 on a page. */
+  items: Commit[];
+  /** More commits follow on another page. */
+  more: boolean;
   /** Give it to git.log as after for the commits that follow. Left out on the last page. */
   next?: string;
   /** The commits of all pages. */
@@ -2233,7 +2254,7 @@ export interface GitOp {
   branch?: string;
   queuedAt?: string;
   startedAt?: string;
-  finishedAt?: string;
+  endedAt?: string;
   /** How it ended, in a line: what was done, or with state failed why it was not. */
   summary?: string;
   /** The pull request it made or opened. */
@@ -2267,8 +2288,10 @@ export interface ProjectRefs {
   defaultBranch?: string;
   /** The same branch as a ref to compare with: origin/main if there is no local main. */
   defaultRef?: string;
-  /** Local branches first, then those of the remotes, each by name. Up to 2000 on a page. */
-  refs: GitRef[];
+  /** The branches, local ones first, then those of the remotes, each by name. Up to 2000 on a page. */
+  items: GitRef[];
+  /** More branches follow on another page. */
+  more: boolean;
   /** Give it to git.refs as after for the branches that follow. Left out on the last page. */
   next?: string;
   /** The branches of all pages. */
@@ -2307,7 +2330,7 @@ export interface Worktree {
   status?: WorktreeStatus;
   cleanup: WorktreeCleanup;
   /** The project's actions that ran because the worktree was made, in the order they started. The app forgets old runs, and all of them when it restarts. */
-  setup?: WorktreeSetup[];
+  setup: WorktreeSetup[];
 }
 
 /** WorktreeState is how far a checkout's status can be trusted. */
@@ -2486,7 +2509,7 @@ export interface NotificationAction {
   kind: NotificationActionKind;
   command?: string;
   /** The command's arguments, by name. */
-  args?: NameValue[];
+  args: NameValue[];
   /** The thread that gets the text. */
   threadId?: string;
   text?: string;
@@ -2753,7 +2776,7 @@ export interface PluginDevBuild {
   state?: PluginDevBuildState;
   /** -1 if it did not start or took too long. */
   exitCode?: number;
-  finishedAt?: string;
+  endedAt?: string;
 }
 
 /** PluginDevBuildState is how a plugin's last build went. */
@@ -3258,7 +3281,7 @@ export interface InspectedFolder {
   /** The folder, absolute and with symlinks resolved. */
   path: string;
   /** It is in a Git repository, whose main checkout would be the project. */
-  isRepo: boolean;
+  git: boolean;
   /** The Git repositories directly in the folder, if it is in none itself. */
   childRepos: FolderRepository[];
 }
@@ -3279,8 +3302,8 @@ export interface ProjectListResult {
 export interface PublishOwners {
   /** The user first, then organizations by login. */
   owners: PublishOwner[];
-  /** The list is older than 10 minutes, which happens only with allowStale. */
-  stale: boolean;
+  /** When the list was asked of GitHub. It is older than 10 minutes only with allowStale. */
+  fetchedAt?: string;
 }
 
 /** PublishOwner is an account that can hold a new repository. */
@@ -3440,7 +3463,7 @@ export interface SearchHistory {
 export interface SettingsFileState {
   path: string;
   /** Grows with every change of a setting while the app runs. */
-  revision: string;
+  revision: number;
   /** Why the file could not be read. The last settings that could be stay in effect. */
   loadError?: string;
   /** What in the file is not used: values that are not allowed and keys that nothing knows. */
@@ -3523,7 +3546,7 @@ export interface SettingField {
   /** What that one has to be. Left out, it is a switch that has to be on. */
   dependsOnValue?: string;
   /** Values it no longer takes. replacement is what each reads as now. */
-  replaced?: SettingOption[];
+  replaced: SettingOption[];
 }
 
 /** SettingType is what a setting's text stands for. */
@@ -3580,7 +3603,8 @@ export interface InstalledSkill {
   by?: string;
   /** A skill's is the day of its last commit, as YYYYMMDD. */
   version?: string;
-  lastUpdated?: string;
+  /** When it last changed in its marketplace: the date of its last commit there. */
+  updatedAt?: string;
   /** Where it is on disk. */
   dir?: string;
   /** Of a plugin. */
@@ -3610,13 +3634,15 @@ export type SkillScope = "user" | "project" | "local" | "managed";
 /** SkillOffer is a newer version. */
 export interface SkillOffer {
   version: string;
-  lastUpdated?: string;
+  updatedAt?: string;
   commitSha?: string;
 }
 
 /** MarketplaceList is skill.registries' result. */
 export interface MarketplaceList {
   registries: Marketplace[];
+  /** The app fetches them from their sources now. */
+  refreshing: boolean;
   /** Why they could not be listed. Those here are from the last time they could. */
   error?: string;
   /** The one the app proposes when there is none. */
@@ -3642,10 +3668,11 @@ export interface Marketplace {
   skills: number;
   /** The checkout has no history, so every date is that of its last commit. */
   shallow?: boolean;
+  /** When the app last read its checkout. */
   readAt?: string;
-  /** When it was last updated from its source since the app started. */
-  refreshedAt?: string;
-  /** Why reading it failed. What it offers is then from before. */
+  /** When it was last fetched from its source since the app started. */
+  fetchedAt?: string;
+  /** Why fetching or reading it failed. What it offers is then from before. */
   error?: string;
   /** What was left out of it, and why. */
   issues: string[];
@@ -3653,7 +3680,9 @@ export interface Marketplace {
 
 /** SkillSearchResult is skill.search's result. */
 export interface SkillSearchResult {
-  entries: SkillEntry[];
+  items: SkillEntry[];
+  /** More match after these: ask again with an offset. */
+  more: boolean;
   /** How many match altogether. */
   total: number;
 }
@@ -3669,7 +3698,8 @@ export interface SkillEntry {
   version?: string;
   /** What a skill itself says its version is. */
   declaredVersion?: string;
-  lastUpdated?: string;
+  /** When it last changed in its marketplace: the date of its last commit there. */
+  updatedAt?: string;
   /** The marketplace's name. */
   registry: string;
   /** Its folder there. A plugin from another repository has none. */
@@ -3712,7 +3742,8 @@ export interface Terminal {
   /** Once it has exited. 128 and the signal's number for one that a signal ended. */
   exitCode?: number;
   startedAt?: string;
-  exitedAt?: string;
+  /** When its program exited. */
+  endedAt?: string;
   /** The program fills the screen, as an editor or a pager does, so nothing scrolls off it. */
   altScreen: boolean;
   /** A command runs in its shell. False at the prompt. */
@@ -4943,9 +4974,12 @@ export interface UpdateStatus {
   disabledReason: string;
   /** The GitHub repository of the releases. */
   releaseRepo: string;
-  checking: boolean;
-  lastCheckedAt?: string;
-  lastCheckError: string;
+  /** A check for a newer version runs now. */
+  refreshing: boolean;
+  /** When the last check asked for the newest version. Left out before the first. */
+  fetchedAt?: string;
+  /** Why the last check failed. */
+  error?: string;
   /** What is new in targetVersion. */
   notesUrl: string;
   /** The latest line of the download, while there is one. */

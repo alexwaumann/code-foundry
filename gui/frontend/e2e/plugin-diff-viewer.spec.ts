@@ -34,13 +34,13 @@ const PAGE = `<p id="of"></p><p id="now"></p><button id="sides">Staged</button><
     if (now === last) return;
     last = now;
     stop();
-    stop = cfView.watch("git.changes", { projectId, worktree }, async (changes) => {
-      if (changes.ok) $("heard").textContent = changes.data.revision;
-      const list = await read("git.compare", { projectId, worktree, base, head });
+    stop = cfView.watch("git.changes", { project: projectId, worktree }, async (changes) => {
+      if (changes.ok) $("heard").textContent = changes.data.etag;
+      const list = await read("git.compare", { project: projectId, worktree, base, head });
       if (!list || now !== last) return;
-      $("files").textContent = list.files.map((f) => f.status + " " + f.path).join(", ");
-      const file = list.files.find((f) => f.path === path);
-      const version = file && await read("git.file", { projectId, worktree, source: head, path, revision: file.headRevision });
+      $("files").textContent = list.items.map((f) => f.status + " " + f.path).join(", ");
+      const file = list.items.find((f) => f.path === path);
+      const version = file && await read("git.file", { project: projectId, worktree, source: head, path, etag: file.headEtag });
       if (now === last) $("text").textContent = version ? version.text : "";
     });
   }

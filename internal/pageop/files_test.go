@@ -134,12 +134,12 @@ func TestFileStat(t *testing.T) {
 		{"src/blob", "application/octet-stream", "", 2, false, false},
 	} {
 		got, err := p.stat(pageapi.FileTarget{Base: "~", Path: tt.path})
-		if err != nil || !got.Exists || got.IsDir || got.Path != p.at(tt.path) || got.RealPath != got.Path || got.Size != tt.size ||
-			got.MIME != tt.mime || got.Media != tt.media || got.Revision == "" || got.ModifiedAt.IsZero() || got.OutsideHome || got.Editable != tt.editable || got.Viewable != tt.viewable {
+		if err != nil || !got.Exists || got.Dir || got.Path != p.at(tt.path) || got.RealPath != got.Path || got.Size != tt.size ||
+			got.MIME != tt.mime || got.Media != tt.media || got.Etag == "" || got.ModifiedAt.IsZero() || got.OutsideHome || got.Editable != tt.editable || got.Viewable != tt.viewable {
 			t.Errorf("%s: %+v, %v", tt.path, got, err)
 		}
 	}
-	if got, err := p.stat(target("~/src")); err != nil || !got.Exists || !got.IsDir || got.Size != 0 || got.MIME != "" || got.Revision == "" || got.Editable || got.Viewable {
+	if got, err := p.stat(target("~/src")); err != nil || !got.Exists || !got.Dir || got.Size != 0 || got.MIME != "" || got.Etag == "" || got.Editable || got.Viewable {
 		t.Errorf("a folder: %+v, %v", got, err)
 	}
 	if got, err := p.stat(target("~/src/none")); err != nil || got != (pageapi.FileInfo{Path: p.at("src/none")}) {
@@ -178,14 +178,14 @@ func TestFileRead(t *testing.T) {
 		code         pageapi.ErrorCode
 	}{
 		{name: "text", args: pageapi.FileReadArgs{FileTarget: target("~/a.txt")}, want: "héllo", text: true},
-		{name: "a part", args: pageapi.FileReadArgs{FileTarget: target("~/a.txt"), Offset: 1, Length: 2, Revision: stat.Revision}, want: "é", offset: 1, next: 3, text: true},
+		{name: "a part", args: pageapi.FileReadArgs{FileTarget: target("~/a.txt"), Offset: 1, Length: 2, Etag: stat.Etag}, want: "é", offset: 1, next: 3, text: true},
 		{name: "empty", args: pageapi.FileReadArgs{FileTarget: target("~/empty.txt")}, text: true},
 		{name: "empty at the end", args: pageapi.FileReadArgs{FileTarget: target("~/blob"), Offset: 2}, offset: 2, binary: true},
 		{name: "not UTF-8", args: pageapi.FileReadArgs{FileTarget: target("~/latin.txt")}, want: "caf\xe9 noir"},
 		{name: "binary", args: pageapi.FileReadArgs{FileTarget: target("~/blob")}, want: "\x00\x01", binary: true},
 		{name: "tail", args: pageapi.FileReadArgs{FileTarget: target("~/log.txt"), Length: 5, Tail: true}, want: "two\n", offset: 4, text: true},
-		{name: "another revision", args: pageapi.FileReadArgs{FileTarget: target("~/log.txt"), Revision: stat.Revision}, code: pageapi.Changed},
-		{name: "a revision of nothing", args: pageapi.FileReadArgs{FileTarget: target("~/none"), Revision: stat.Revision}, code: pageapi.NotFound},
+		{name: "another revision", args: pageapi.FileReadArgs{FileTarget: target("~/log.txt"), Etag: stat.Etag}, code: pageapi.Changed},
+		{name: "a revision of nothing", args: pageapi.FileReadArgs{FileTarget: target("~/none"), Etag: stat.Etag}, code: pageapi.NotFound},
 		{name: "nothing", args: pageapi.FileReadArgs{FileTarget: target("~/none")}, code: pageapi.NotFound},
 		{name: "a folder", args: pageapi.FileReadArgs{FileTarget: target("~")}, code: pageapi.Invalid},
 		{name: "a FIFO", args: pageapi.FileReadArgs{FileTarget: target("~/fifo")}, code: pageapi.Invalid},
@@ -213,7 +213,7 @@ func TestFileRead(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if b := body(t, got); string(b) != tt.want || got.Offset != tt.offset || got.Next != tt.next || got.Binary != tt.binary || (got.Text != nil) != tt.text || got.Revision == "" {
+			if b := body(t, got); string(b) != tt.want || got.Offset != tt.offset || got.Next != tt.next || got.Binary != tt.binary || (got.Text != nil) != tt.text || got.Etag == "" {
 				t.Errorf("%+v with %q", got, b)
 			}
 		})
@@ -244,7 +244,7 @@ func TestFileReadInParts(t *testing.T) {
 			if part.Next == 0 {
 				break
 			}
-			args.Offset, args.Revision = part.Next, part.Revision
+			args.Offset, args.Etag = part.Next, part.Etag
 		}
 		if sha256.Sum256(got.Bytes()) != sha256.Sum256([]byte(text)) {
 			t.Errorf("%s: %d bytes in %d parts are not the file's %d", name, got.Len(), parts, len(text))
@@ -369,7 +369,7 @@ func TestFileReplacedDuringRead(t *testing.T) {
 				if err != nil || !info.Exists || info.Size != size {
 					return
 				}
-				args := pageapi.FileReadArgs{FileTarget: target(path), Revision: info.Revision, Length: size / 2}
+				args := pageapi.FileReadArgs{FileTarget: target(path), Etag: info.Etag, Length: size / 2}
 				var got []byte
 				for {
 					part, err := p.read(args)
@@ -447,10 +447,10 @@ func TestFileStatWatch(t *testing.T) {
 		seen := map[string]bool{}
 		fresh := func(when string, i pageapi.FileInfo, size int) {
 			t.Helper()
-			if !i.Exists || i.Size != size || seen[i.Revision] {
+			if !i.Exists || i.Size != size || seen[i.Etag] {
 				t.Errorf("%s: %+v", when, i)
 			}
-			seen[i.Revision] = true
+			seen[i.Etag] = true
 		}
 		fresh("at first", next("at first"), 3)
 		time.Sleep(time.Minute)
@@ -473,7 +473,7 @@ func TestFileStatWatch(t *testing.T) {
 			t.Fatal(err)
 		}
 		time.Sleep(time.Second)
-		if i := next("removed"); i.Exists || i.Revision != "" {
+		if i := next("removed"); i.Exists || i.Etag != "" {
 			t.Errorf("removed: %+v", i)
 		}
 		if err := os.Rename(p.at("app"), p.at("gone")); err != nil {
@@ -577,8 +577,8 @@ func TestFileURL(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if got.MIME != tt.mime || got.MIME != info.MIME || got.Size != info.Size || got.Revision != info.Revision ||
-				!strings.HasPrefix(got.URL, "http://127.0.0.1:1/page-files/") || !strings.HasSuffix(got.URL, "?revision="+info.Revision) {
+			if got.MIME != tt.mime || got.MIME != info.MIME || got.Size != info.Size || got.Etag != info.Etag ||
+				!strings.HasPrefix(got.URL, "http://127.0.0.1:1/page-files/") || !strings.HasSuffix(got.URL, "?revision="+info.Etag) {
 				t.Errorf("%+v, and file.stat says %+v", got, info)
 			}
 		})

@@ -68,8 +68,13 @@ func (p pluginList) Read(ctx context.Context, _ pageapi.None) (out pageapi.Plugi
 		return out, err
 	}
 	out.PluginsDir, out.DataDir = res.GetPluginsDir(), res.GetDataDir()
-	out.Plugins, err = allSameFields[pageapi.PluginDetails](res.GetPlugins())
-	return out, err
+	out.Plugins = make([]pageapi.PluginDetails, len(res.GetPlugins()))
+	for i, m := range res.GetPlugins() {
+		if out.Plugins[i], err = pluginDetails(m); err != nil {
+			return pageapi.Plugins{}, err
+		}
+	}
+	return out, nil
 }
 
 func (p pluginList) Changes(pageapi.None) []plugin.Change {
@@ -97,7 +102,17 @@ func (p pluginGet) Read(ctx context.Context, a pageapi.PluginArgs) (pageapi.Plug
 	if i < 0 {
 		return pageapi.PluginDetails{}, notFound("plugin", a.Name)
 	}
-	return sameFields[pageapi.PluginDetails](res.GetPlugins()[i])
+	return pluginDetails(res.GetPlugins()[i])
+}
+
+// pluginDetails is a plugin as a page has it: the message's fields, and endedAt for a build's
+// finishedAt.
+func pluginDetails(m *v1.Plugin) (pageapi.PluginDetails, error) {
+	out, err := sameFields[pageapi.PluginDetails](m)
+	if out.DevBuild != nil {
+		out.DevBuild.EndedAt = timeOf(m.GetDevBuild().GetFinishedAt())
+	}
+	return out, err
 }
 
 func (p pluginGet) Changes(a pageapi.PluginArgs) []plugin.Change {

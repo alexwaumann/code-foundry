@@ -35,8 +35,8 @@ export class PageLinks {
     let id = view.ids.get(f.path);
     if (!id) view.ids.set(f.path, id = randomBytes(16).toString("hex"));
     return {
-      url: `${this.base}${PAGE_FILES}${id}/${escapeSegment(f.path.slice(f.path.lastIndexOf("/") + 1))}?revision=${f.revision}`,
-      mime: f.mime, size: f.data.length, revision: f.revision,
+      url: `${this.base}${PAGE_FILES}${id}/${escapeSegment(f.path.slice(f.path.lastIndexOf("/") + 1))}?revision=${f.etag}`,
+      mime: f.mime, size: f.data.length, etag: f.etag,
     };
   }
 
@@ -69,7 +69,7 @@ export class PageLinks {
     try {
       const f = openFile(this.files, { path });
       serveContent(req, res, {
-        ...headers, "Content-Type": f.mime, ETag: `"${f.revision}"`, "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "sandbox",
+        ...headers, "Content-Type": f.mime, ETag: `"${f.etag}"`, "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "sandbox",
       }, f.data, f.modifiedAt);
     } catch (err) {
       if (!(err instanceof ConnectError)) throw err;

@@ -59,11 +59,11 @@ func (p diffShow) Find(ctx context.Context, a pageapi.DiffShowArgs) (*layout.Tab
 	if _, err := p.findCheckout(a.CheckoutTarget); err != nil {
 		return nil, err
 	}
-	tb := &layout.Tab{Kind: "diff", Title: "Diff", Params: map[string]string{"project": a.ProjectID, "worktree": a.Worktree}}
+	tb := &layout.Tab{Kind: "diff", Title: "Diff", Params: map[string]string{"project": a.Project, "worktree": a.Worktree}}
 	if p.worksIn(ctx, a.Thread, a.Worktree) {
 		tb.Params["own"] = "1"
 	} else {
-		res, err := answer(p.Project.Get(ctx, connect.NewRequest(&v1.GetProjectRequest{Id: a.ProjectID})))
+		res, err := answer(p.Project.Get(ctx, connect.NewRequest(&v1.GetProjectRequest{Id: a.Project})))
 		if err != nil {
 			return nil, err
 		}

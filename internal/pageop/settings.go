@@ -99,7 +99,7 @@ func (s settingsFile) Read(ctx context.Context, _ pageapi.None) (out pageapi.Set
 		return out, err
 	}
 	out = pageapi.SettingsFileState{
-		Path: snap.GetPath(), Revision: int64(snap.GetRevision()), LoadError: snap.GetLoadError(), RestartPending: snap.GetRestartPending(),
+		Path: snap.GetPath(), Revision: int(snap.GetRevision()), LoadError: snap.GetLoadError(), RestartPending: snap.GetRestartPending(),
 	}
 	for _, i := range snap.GetIssues() {
 		message := withoutLogin(i.GetMessage()) // it quotes a registry's address as it was typed
@@ -151,6 +151,7 @@ func settingField(f *v1.SettingField) pageapi.SettingField {
 		DefaultValue: f.GetDefaultValue(), Min: int32(f.GetMin()), Max: int32(f.GetMax()), Unit: f.GetUnit(), Placeholder: f.GetPlaceholder(),
 		RestartRequired: f.GetRestartRequired(), UserOnly: f.GetUserOnly(), Hidden: f.GetSecret(), Page: f.GetPage(), Section: f.GetSection(), Row: f.GetRow(),
 		DependsOn: f.GetDependsOn(), DependsOnValue: f.GetDependsOnValue(),
+		Options: []pageapi.SettingOption{}, Replaced: []pageapi.SettingOption{},
 	}
 	// The lists are parallel to the values, or empty.
 	at := func(list []string, i int) string {

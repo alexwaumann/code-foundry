@@ -348,7 +348,7 @@ const MIME_BY_EXT: Record<string, string> = {
 };
 
 /** fsx.DetectMIME: by the name's extension, else `sniffed` (what http.DetectContentType says of the fixture). */
-function detectMime(p: string, sniffed: string): string {
+export function detectMime(p: string, sniffed: string): string {
   const name = p.slice(p.lastIndexOf("/") + 1);
   const dot = name.lastIndexOf(".");
   const ext = dot < 0 ? "" : name.slice(dot).toLowerCase();

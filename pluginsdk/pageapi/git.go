@@ -9,7 +9,7 @@ var (
 	// GitWorktree is git.worktree.
 	GitWorktree = watch[CheckoutTarget, Worktree]("git.worktree", AnyPage, "One checkout, as git.worktrees has it. A watch of it is woken by its own changes and not by those of the project's other checkouts. Reading starts no Git command.")
 	// GitChanges is git.changes.
-	GitChanges = watch[CheckoutTarget, CheckoutChanges]("git.changes", AnyPage, "The files of one checkout with changes that are not committed, and a revision that moves whenever a comparison in it could have another result: a file was saved, something was staged, committed or checked out, or a branch, a tag or the base branch moved. Watch it and run git.compare again. While nothing changes it starts no Git command.")
+	GitChanges = watch[CheckoutTarget, CheckoutChanges]("git.changes", AnyPage, "The files of one checkout with changes that are not committed, and an etag that moves whenever a comparison in it could have another result: a file was saved, something was staged, committed or checked out, or a branch, a tag or the base branch moved. Watch it and run git.compare again. While nothing changes it starts no Git command.")
 	// GitCompare is git.compare.
 	GitCompare = read[GitCompareArgs, GitComparison]("git.compare", AnyPage, "The files that differ between two sides of a checkout, with their counts. Either side is the merge base, the files on disk, the index, or any branch, tag or commit. The contents come from git.file.")
 	// GitFile is git.file.
@@ -24,14 +24,14 @@ var (
 	DiffShow = navigation[DiffShowArgs, NavigationResult]("diff.show", AnyPage, "Opens a checkout's diff in a tab of the app, in the viewer that the user has chosen, or shows its tab if it is open. A side or a file you leave out stays as the open tab has it.")
 )
 
-// Comparing. A page watches git.changes, asks git.compare for the list at each new revision,
-// and git.file for the two sides of the files on screen, with the revisions from the list. It
+// Comparing. A page watches git.changes, asks git.compare for the list at each new etag, and
+// git.file for the two sides of the files on screen, with the etags from the list. It
 // never shows two versions as one: git.file answers Changed once the side is another one.
 // git.log has the commits between the same two sides, and git.refs the names to pick one by.
 
 // GitWorktreesArgs are git.worktrees's.
 type GitWorktreesArgs struct {
-	ProjectID string `json:"projectId" doc:"Any registered project's id, as project.list gives it."`
+	Project string `json:"project" doc:"Any registered project's id, as project.list gives it."`
 }
 
 // ProjectWorktrees is git.worktrees's result. A project whose checkouts cannot be listed is
@@ -69,7 +69,7 @@ type Worktree struct {
 	ReadAt  time.Time       `json:"readAt,omitzero" doc:"When status was read, if state is cached or stale. A current status is kept up to date and has no time, so a watch is not woken only because it was checked again."`
 	Status  *WorktreeStatus `json:"status,omitempty" doc:"Left out when state is loading or unavailable."`
 	Cleanup WorktreeCleanup `json:"cleanup"`
-	Setup   []WorktreeSetup `json:"setup,omitempty" doc:"The project's actions that ran because the worktree was made, in the order they started. The app forgets old runs, and all of them when it restarts."`
+	Setup   []WorktreeSetup `json:"setup" doc:"The project's actions that ran because the worktree was made, in the order they started. The app forgets old runs, and all of them when it restarts."`
 }
 
 // WorktreeCleanup is whether Git has a reason to keep a worktree.
@@ -145,17 +145,17 @@ func (GitOperation) Values() []string {
 
 // CheckoutTarget names one checkout of a project.
 type CheckoutTarget struct {
-	ProjectID string `json:"projectId" doc:"The project's id, as project.list gives it."`
-	Worktree  string `json:"worktree" doc:"The checkout's path, as git.worktrees gives it."`
+	Project  string `json:"project" doc:"The project's id, as project.list gives it."`
+	Worktree string `json:"worktree" doc:"The checkout's path, as git.worktrees gives it."`
 }
 
 // CheckoutChanges is git.changes's result.
 type CheckoutChanges struct {
-	Files          []ChangedFile `json:"files" doc:"The files that differ from HEAD on disk or in the index, with the untracked ones, by path. Up to 2000. Without those that file.read refuses, and those whose names are not valid UTF-8."`
-	FilesTruncated bool          `json:"filesTruncated" doc:"There are more. git.compare has all."`
-	Error          string        `json:"error,omitempty" doc:"Why the last read of the checkout failed. The rest is then from the read before."`
-	ReadAt         time.Time     `json:"readAt,omitzero" doc:"When that read before was, if there is an error. Otherwise this is kept up to date and has no time, so a watch is not woken only because it was checked again."`
-	Revision       string        `json:"revision" doc:"Another one whenever a comparison could have another result. Only compare it with an earlier one: what is in it may change. Some changes move it and leave your comparison as it was."`
+	Items  []ChangedFile `json:"items" doc:"The files that differ from HEAD on disk or in the index, with the untracked ones, by path. Up to 2000. Without those that file.read refuses, and those whose names are not valid UTF-8."`
+	More   bool          `json:"more" doc:"There are more files. git.compare has all."`
+	Error  string        `json:"error,omitempty" doc:"Why the last read of the checkout failed. The rest is then from the read before."`
+	ReadAt time.Time     `json:"readAt,omitzero" doc:"When that read before was, if there is an error. Otherwise this is kept up to date and has no time, so a watch is not woken only because it was checked again."`
+	Etag   string        `json:"etag" doc:"Another one whenever a comparison could have another result. Only compare it with an earlier one: what is in it may change. Some changes move it and leave your comparison as it was."`
 }
 
 // ChangedFile is a file with changes that are not committed.
@@ -210,7 +210,8 @@ type DiffShowArgs struct {
 type GitComparison struct {
 	Base           ResolvedSource `json:"base"`
 	Head           ResolvedSource `json:"head"`
-	Files          []ComparedFile `json:"files" doc:"Files with conflicts first, then all the others, each by path, as the app lists them. Up to 2000 on a page."`
+	Items          []ComparedFile `json:"items" doc:"The files, those with conflicts first, then all the others, each by path, as the app lists them. Up to 2000 on a page."`
+	More           bool           `json:"more" doc:"More files follow on another page."`
 	Next           string         `json:"next,omitempty" doc:"Give it to git.compare as after for the files that follow. Left out on the last page."`
 	Totals         CompareTotals  `json:"totals" doc:"Of all pages."`
 	SkippedNames   int            `json:"skippedNames" doc:"Files that differ and are in neither files nor totals, since their names are not valid UTF-8."`
@@ -234,15 +235,15 @@ type ResolvedSource struct {
 
 // ComparedFile is a file that differs.
 type ComparedFile struct {
-	Path         string     `json:"path" doc:"Relative to the checkout, on the head side. A repository inside the checkout that is not added ends in /."`
-	OldPath      string     `json:"oldPath,omitempty" doc:"Its path on the base side, if it was renamed or copied."`
-	Status       FileChange `json:"status"`
-	Added        int        `json:"added" doc:"Lines. 0 for a binary file."`
-	Deleted      int        `json:"deleted"`
-	Binary       bool       `json:"binary"`
-	Submodule    bool       `json:"submodule" doc:"A repository inside the checkout. Its text is the commit it is at."`
-	BaseRevision string     `json:"baseRevision" doc:"Give it to git.file as revision, with the base source and oldPath, or path without one. It stays the same until that side of this file changes."`
-	HeadRevision string     `json:"headRevision" doc:"The same for the head source and path."`
+	Path      string     `json:"path" doc:"Relative to the checkout, on the head side. A repository inside the checkout that is not added ends in /."`
+	OldPath   string     `json:"oldPath,omitempty" doc:"Its path on the base side, if it was renamed or copied."`
+	Status    FileChange `json:"status"`
+	Added     int        `json:"added" doc:"Lines. 0 for a binary file."`
+	Deleted   int        `json:"deleted"`
+	Binary    bool       `json:"binary"`
+	Submodule bool       `json:"submodule" doc:"A repository inside the checkout. Its text is the commit it is at."`
+	BaseEtag  string     `json:"baseEtag" doc:"Give it to git.file as etag, with the base source and oldPath, or path without one. It stays the same until that side of this file changes."`
+	HeadEtag  string     `json:"headEtag" doc:"The same for the head source and path."`
 }
 
 // FileChange is how a file differs.
@@ -267,22 +268,22 @@ func (FileChange) Values() []string {
 // GitFileArgs are git.file's.
 type GitFileArgs struct {
 	CheckoutTarget
-	Source   DiffSource `json:"source" doc:"The side to read. For a comparison that is its base or head argument. To pin a commit, give {kind: \"ref\", ref: commit}."`
-	Path     string     `json:"path" doc:"Relative to the checkout. Never inside .git, and a file on disk never outside the checkout, also not through a symlink. What file.read refuses is invalid, on every side."`
-	Revision string     `json:"revision,omitempty" doc:"Only read this revision, baseRevision or headRevision of git.compare. If the side has another one by now, the error is changed: compare again."`
+	Source DiffSource `json:"source" doc:"The side to read. For a comparison that is its base or head argument. To pin a commit, give {kind: \"ref\", ref: commit}."`
+	Path   string     `json:"path" doc:"Relative to the checkout. Never inside .git, and a file on disk never outside the checkout, also not through a symlink. What file.read refuses is invalid, on every side."`
+	Etag   string     `json:"etag,omitempty" doc:"Only read the side as it was at this etag, baseEtag or headEtag of git.compare. If the side has another one by now, the error is changed: compare again."`
 }
 
-// GitFileVersion is git.file's result. It has text or contents, never both, and neither
-// without the file.
+// GitFileVersion is git.file's result: up to 1 MiB of one side of the file, and nothing of it
+// when the side does not have it. Of a symlink the text is its target, and of a repository in
+// the checkout the commit that it is at.
 type GitFileVersion struct {
-	Exists    bool    `json:"exists" doc:"False when the side does not have the file."`
-	Revision  string  `json:"revision" doc:"Of this side of the file, also when it does not exist."`
-	Size      int     `json:"size" doc:"The whole file's, in bytes."`
-	Binary    bool    `json:"binary"`
-	Submodule bool    `json:"submodule" doc:"The path is a repository inside the checkout, and text says which commit it is at."`
-	Truncated bool    `json:"truncated" doc:"Only the beginning of the file is here. Of a file over 32 MiB it can be nothing."`
-	Text      *string `json:"text,omitempty" doc:"The file if it is text, cut between characters. Of a symlink it is the target."`
-	Contents  []byte  `json:"contents,omitzero" doc:"The bytes in base64, in place of text: for a binary file and for one that is not valid UTF-8."`
+	Exists    bool   `json:"exists" doc:"False when the side does not have the file."`
+	Etag      string `json:"etag" doc:"Of this side of the file, also when it does not exist."`
+	Size      int    `json:"size" doc:"The whole file's, in bytes."`
+	Binary    bool   `json:"binary"`
+	Submodule bool   `json:"submodule" doc:"The path is a repository inside the checkout, and text says which commit it is at."`
+	Truncated bool   `json:"truncated" doc:"Only the beginning of the file is here. Of a file over 32 MiB it can be nothing."`
+	FileContents
 }
 
 // GitLogArgs are git.log's.
@@ -295,11 +296,12 @@ type GitLogArgs struct {
 
 // GitHistory is git.log's result: a page of the commits, with what is the same on every page.
 type GitHistory struct {
-	Base    ResolvedSource `json:"base"`
-	Head    ResolvedSource `json:"head"`
-	Commits []Commit       `json:"commits" doc:"In the order of git log: newest first by the commit date. Up to 500 on a page."`
-	Next    string         `json:"next,omitempty" doc:"Give it to git.log as after for the commits that follow. Left out on the last page."`
-	Total   int            `json:"total" doc:"The commits of all pages."`
+	Base  ResolvedSource `json:"base"`
+	Head  ResolvedSource `json:"head"`
+	Items []Commit       `json:"items" doc:"The commits, in the order of git log: newest first by the commit date. Up to 500 on a page."`
+	More  bool           `json:"more" doc:"More commits follow on another page."`
+	Next  string         `json:"next,omitempty" doc:"Give it to git.log as after for the commits that follow. Left out on the last page."`
+	Total int            `json:"total" doc:"The commits of all pages."`
 }
 
 // Commit is one commit as a list shows it.
@@ -328,8 +330,8 @@ type CommitDetails struct {
 
 // GitRefsArgs are git.refs's.
 type GitRefsArgs struct {
-	ProjectID string `json:"projectId" doc:"The project's id, as project.list gives it."`
-	After     string `json:"after,omitempty" doc:"next of the page before. If the branches are others by now, the error is changed: start again without it."`
+	Project string `json:"project" doc:"The project's id, as project.list gives it."`
+	After   string `json:"after,omitempty" doc:"next of the page before. If the branches are others by now, the error is changed: start again without it."`
 }
 
 // ProjectRefs is git.refs's result: a page of the branches, with what is the same on every
@@ -337,7 +339,8 @@ type GitRefsArgs struct {
 type ProjectRefs struct {
 	DefaultBranch string   `json:"defaultBranch,omitempty" doc:"Such as main. Left out if it is not known."`
 	DefaultRef    string   `json:"defaultRef,omitempty" doc:"The same branch as a ref to compare with: origin/main if there is no local main."`
-	Refs          []GitRef `json:"refs" doc:"Local branches first, then those of the remotes, each by name. Up to 2000 on a page."`
+	Items         []GitRef `json:"items" doc:"The branches, local ones first, then those of the remotes, each by name. Up to 2000 on a page."`
+	More          bool     `json:"more" doc:"More branches follow on another page."`
 	Next          string   `json:"next,omitempty" doc:"Give it to git.refs as after for the branches that follow. Left out on the last page."`
 	Total         int      `json:"total" doc:"The branches of all pages."`
 }

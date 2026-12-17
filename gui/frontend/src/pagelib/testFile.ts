@@ -5,7 +5,7 @@ interface Answer { ok: boolean; data?: FilePart; error?: string; code?: PageErro
 /** One file on a disk, which "file.read" gives in parts of `most` bytes, by the daemon's rules. */
 export function fakeFile(first: string | Uint8Array, most = 1024 * 1024) {
   let bytes = new Uint8Array();
-  let revision = 0;
+  let etag = 0;
   const text = new TextDecoder("utf-8", { fatal: true });
   const markOf = (start: number, end: number) => `${String(start)}.${btoa(String.fromCharCode(...bytes.slice(start, end)))}`;
   const changed: Answer = { ok: false, error: "The file has changed", code: "changed" };
@@ -13,15 +13,15 @@ export function fakeFile(first: string | Uint8Array, most = 1024 * 1024) {
     asked: [] as ReadTypes["file.read"][0][],
     /** Runs after each read. */
     onRead: () => {},
-    revision: () => String(revision),
+    etag: () => String(etag),
     size: () => bytes.length,
     write(next: string | Uint8Array) {
       bytes = new Uint8Array(typeof next === "string" ? new TextEncoder().encode(next) : next);
-      revision++;
+      etag++;
     },
     read(args: ReadTypes["file.read"][0]): Answer {
       file.asked.push(args);
-      if (args.revision && args.revision !== String(revision)) return changed;
+      if (args.etag && args.etag !== String(etag)) return changed;
       const length = Math.min(args.length ?? most, most);
       let offset = args.offset ?? 0;
       let from: number | undefined;
@@ -44,7 +44,7 @@ export function fakeFile(first: string | Uint8Array, most = 1024 * 1024) {
       const binary = bytes.includes(0);
       const part = bytes.slice(offset, end);
       const data: FilePart = {
-        revision: String(revision), size: bytes.length, offset, binary, mark: markOf(from ?? offset, end), ...(end < bytes.length && { next: end }),
+        etag: String(etag), size: bytes.length, offset, binary, mark: markOf(from ?? offset, end), ...(end < bytes.length && { next: end }),
         ...(binary || !valid(end) ? { contents: btoa(String.fromCharCode(...part)) } : { text: text.decode(part) }),
       };
       file.onRead();

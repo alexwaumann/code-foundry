@@ -8,7 +8,7 @@ import { create } from "@bufbuild/protobuf";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { CompareWorktreeResponseSchema, DiffSourceKind as Kind, DiffSourceSchema } from "../src/gen/codefoundry/v1/project_pb";
 import type { CheckoutChanges, CheckoutTarget, DiffSource, FileChange, GitComparison, GitFileVersion, ReadTypes, ResolvedSource } from "../src/pagelib/operations";
-import type { MockFiles } from "./files";
+import { detectMime, type MockFiles } from "./files";
 import { checkPageRead, cleanAbs, pageRefused } from "./fsRules";
 import { goQuote } from "./invoke";
 import { pageReadFailed, pageReadRefused } from "./pageReadFailed";
@@ -27,7 +27,7 @@ type Version = { present?: boolean; contents?: Uint8Array; binary?: boolean };
 export const digest = (v: string | Uint8Array) => createHash("sha256").update(v).digest("hex");
 
 /** findCheckout: the checkout, and the mock's files. */
-export function checkout(world: World, { projectId, worktree }: CheckoutTarget): MockFiles {
+export function checkout(world: World, { project: projectId, worktree }: CheckoutTarget): MockFiles {
   if (!projectId || !worktree) throw pageReadRefused("expected a project's id and the path of one of its checkouts");
   const project = world.projects.get(projectId);
   if (!project) throw pageReadFailed(`no project with the id ${goQuote(projectId)}`, "not-found");
@@ -75,27 +75,27 @@ function version(files: MockFiles, t: CheckoutTarget, s: DiffSource, path: strin
   const at = old?.path ?? path;
   // The index has nothing staged: it is what is committed.
   const head = s.kind === "index" ? source({ kind: "ref", ref: "HEAD" }) : s.kind === "ref" ? source(s) : undefined;
-  const sides = files.compareFile(t.projectId, t.worktree, undefined, head, at, old?.oldPath ?? "");
+  const sides = files.compareFile(t.project, t.worktree, undefined, head, at, old?.oldPath ?? "");
   if (sides.error) throw pageReadFailed(sides.error, "not-found");
   return (s.kind === "merge-base" ? sides.old : old ? undefined : sides.new) ?? {};
 }
 
-const revision = (v: Version) => (v.present ? digest(v.contents ?? new Uint8Array()).slice(0, 40) : "none");
+const etag = (v: Version) => (v.present ? digest(v.contents ?? new Uint8Array()).slice(0, 40) : "none");
 
 export function gitChanges(world: World, a: CheckoutTarget): CheckoutChanges {
   const files = checkout(world, a);
   const w = [...world.projects.values()].flatMap((p) => p.worktrees).find((x) => x.path === a.worktree);
-  const c = asked(() => files.compare(a.projectId, a.worktree, undefined, undefined));
-  const versions = (c.files ?? []).map((f) => [f, revision(version(files, a, { kind: "working-tree" }, f.path ?? ""))]);
+  const c = asked(() => files.compare(a.project, a.worktree, undefined, undefined));
+  const versions = (c.files ?? []).map((f) => [f, etag(version(files, a, { kind: "working-tree" }, f.path ?? ""))]);
   // The mock has nothing staged, so what is not committed differs from the index.
   const at = (path: string) => cleanAbs(`${a.worktree}/${path}`);
-  const all = (asked(() => files.compare(a.projectId, a.worktree, source({ kind: "index" }), undefined)).files ?? [])
+  const all = (asked(() => files.compare(a.project, a.worktree, source({ kind: "index" }), undefined)).files ?? [])
     .map(({ path = "", oldPath, status = "" }) => ({ path, ...(oldPath && { oldPath }), status: CHANGES[status] ?? "modified" }))
     .filter((f) => !pageRefused(at(f.path)) && !(f.oldPath && pageRefused(at(f.oldPath)))).sort((x, y) => (x.path < y.path ? -1 : 1));
   const error = w?.status.error;
   return {
-    files: all.slice(0, PAGE_FILES), filesTruncated: all.length > PAGE_FILES, ...(error && { error, readAt: new Date(world.startedAt).toISOString() }),
-    revision: digest(JSON.stringify([w?.branch, w?.head, w?.status, c.baseRef, versions])).slice(0, 32),
+    items: all.slice(0, PAGE_FILES), more: all.length > PAGE_FILES, ...(error && { error, readAt: new Date(world.startedAt).toISOString() }),
+    etag: digest(JSON.stringify([w?.branch, w?.head, w?.status, c.baseRef, versions])).slice(0, 32),
   };
 }
 
@@ -108,24 +108,24 @@ export function gitCompare(world: World, a: ReadTypes["git.compare"][0]): GitCom
   const at = (path: string) => cleanAbs(`${a.worktree}/${path}`);
   const paths = [...new Set(a.paths)].sort();
   for (const path of paths) checkPageRead(at(path));
-  const c = asked(() => create(CompareWorktreeResponseSchema, files.compare(a.projectId, a.worktree, from, to, paths)));
+  const c = asked(() => create(CompareWorktreeResponseSchema, files.compare(a.project, a.worktree, from, to, paths)));
   if (c.error) throw pageReadFailed(c.error, "not-found");
   const refused = c.files.filter((f) => pageRefused(at(f.path)) || (f.oldPath && pageRefused(at(f.oldPath))));
   const sum = (key: "added" | "deleted") => refused.reduce((n, f) => n + f[key], 0);
   const all = c.files.filter((f) => !refused.includes(f)).sort((x, y) => Number(y.status === "U") - Number(x.status === "U") || (x.path < y.path ? -1 : 1)).map((f) => ({
     path: f.path, ...(f.oldPath && { oldPath: f.oldPath }), status: CHANGES[f.status] ?? "modified",
     added: f.added, deleted: f.deleted, binary: f.binary, submodule: f.submodule,
-    baseRevision: revision(version(files, a, base, f.oldPath || f.path)), headRevision: revision(version(files, a, head, f.path)),
+    baseEtag: etag(version(files, a, base, f.oldPath || f.path)), headEtag: etag(version(files, a, head, f.path)),
   }));
   const whole = {
-    base: resolved(base, c.base?.sha, c.baseRef), head: resolved(head, c.head?.sha, c.baseRef), files: all,
+    base: resolved(base, c.base?.sha, c.baseRef), head: resolved(head, c.head?.sha, c.baseRef), items: all, more: false,
     totals: { files: all.length, added: c.totalAdded - sum("added"), deleted: c.totalDeleted - sum("deleted") },
     skippedNames: c.skippedNames, refusedFiles: refused.length, unmatchedPaths: c.unmatchedPaths,
   };
-  const id = digest(JSON.stringify([a.projectId, a.worktree, base, head, a.paths, whole])).slice(0, 24);
+  const id = digest(JSON.stringify([a.project, a.worktree, base, head, a.paths, whole])).slice(0, 24);
   if (wanted && wanted !== id) throw pageReadFailed("the comparison has changed since its first page", "changed");
   const end = start + PAGE_FILES;
-  return { ...whole, files: all.slice(start, end), ...(end < all.length && { next: `${String(end)}.${id}` }) };
+  return { ...whole, items: all.slice(start, end), more: end < all.length, ...(end < all.length && { next: `${String(end)}.${id}` }) };
 }
 
 export function gitFile(world: World, a: ReadTypes["git.file"][0]): GitFileVersion {
@@ -134,16 +134,17 @@ export function gitFile(world: World, a: ReadTypes["git.file"][0]): GitFileVersi
   const files = checkout(world, a);
   checkPageRead(cleanAbs(`${a.worktree}/${a.path}`));
   const v = asked(() => version(files, a, a.source, a.path));
-  const out = sideOf(v);
-  if (a.revision && a.revision !== out.revision) throw pageReadFailed(`${a.path} has changed since the comparison`, "changed");
+  const out = sideOf(v, 1 << 20, a.path);
+  if (a.etag && a.etag !== out.etag) throw pageReadFailed(`${a.path} has changed since the comparison`, "changed");
   return out;
 }
 
-/** One side of a file as a page gets it, with at most so many bytes of it. */
-export function sideOf(v: Version, most = 1 << 20): GitFileVersion {
+/** One side of a file as a page gets it, with at most so many bytes of it, and with its mime if its path is given. */
+export function sideOf(v: Version, most = 1 << 20, path?: string): GitFileVersion {
   const bytes = v.contents ?? new Uint8Array();
-  const out = { exists: !!v.present, revision: revision(v), size: v.present ? bytes.length : 0, binary: !!v.binary, submodule: false, truncated: bytes.length > most };
+  const out = { exists: !!v.present, etag: etag(v), size: v.present ? bytes.length : 0, binary: !!v.binary, submodule: false, truncated: bytes.length > most };
   if (!v.present) return out;
+  if (path) Object.assign(out, { mime: detectMime(path, v.binary ? "application/octet-stream" : "text/plain; charset=utf-8") });
   const part = bytes.subarray(0, most);
   if (!v.binary) {
     try {

@@ -21,7 +21,7 @@ func (p gitCommit) Read(ctx context.Context, a pageapi.GitCommitArgs) (pageapi.C
 	if _, err := p.findCheckout(a.CheckoutTarget); err != nil {
 		return pageapi.CommitDetails{}, err
 	}
-	c, err := p.Git.Commit(ctx, project.CompareCommitRequest{ProjectID: a.ProjectID, Path: a.Worktree, SHA: a.Commit})
+	c, err := p.Git.Commit(ctx, project.CompareCommitRequest{ProjectID: a.Project, Path: a.Worktree, SHA: a.Commit})
 	if err != nil {
 		return pageapi.CommitDetails{}, compareError(ctx, err, "reading this commit")
 	}

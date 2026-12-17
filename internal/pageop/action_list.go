@@ -22,15 +22,15 @@ type actionList struct{ Deps }
 func (actionList) Normalize(*pageapi.ActionListArgs) error { return nil }
 
 func (p actionList) Read(ctx context.Context, a pageapi.ActionListArgs) (out pageapi.ActionListResult, err error) {
-	if err := p.knownProject(a.ProjectID); err != nil {
+	if err := p.knownProject(a.Project); err != nil {
 		return out, err
 	}
-	out.Actions, err = p.actions(ctx, a.ProjectID, func(action.Action) bool { return true })
+	out.Actions, err = p.actions(ctx, a.Project, func(action.Action) bool { return true })
 	return out, err
 }
 
 func (p actionList) Changes(a pageapi.ActionListArgs) []plugin.Change {
-	return append(p.projectGone(a.ProjectID), plugin.On(p.Bus, func(e action.Event) bool { return changesActions(e, a.ProjectID) }))
+	return append(p.projectGone(a.Project), plugin.On(p.Bus, func(e action.Event) bool { return changesActions(e, a.Project) }))
 }
 
 // actionGet is one action.
@@ -67,19 +67,19 @@ func (p actionGet) Changes(a pageapi.ActionTarget) []plugin.Change {
 type actionLast struct{ Deps }
 
 func (actionLast) Normalize(a *pageapi.ActionLastArgs) error {
-	return wantID(a.ProjectID, "a project's")
+	return wantID(a.Project, "a project's")
 }
 
 func (p actionLast) Read(ctx context.Context, a pageapi.ActionLastArgs) (pageapi.OfferedAction, error) {
 	out := pageapi.OfferedAction{}
-	if err := p.knownProject(a.ProjectID); err != nil {
+	if err := p.knownProject(a.Project); err != nil {
 		return out, err
 	}
-	records, err := p.Actions.RunRecords(ctx, a.ProjectID)
+	records, err := p.Actions.RunRecords(ctx, a.Project)
 	if err != nil {
 		return out, actionError(err)
 	}
-	pick := action.PickAction(p.Actions.Snapshot().ForProject(a.ProjectID), records, a.ThreadID)
+	pick := action.PickAction(p.Actions.Snapshot().ForProject(a.Project), records, a.Thread)
 	out.Source = pageapi.OfferedActionSource(pick.Source.String())
 	if pick.Source != action.PickNone {
 		act := projectAction(pick.Action, action.LatestByAction(records))
@@ -92,7 +92,7 @@ func (p actionLast) Read(ctx context.Context, a pageapi.ActionLastArgs) (pageapi
 }
 
 func (p actionLast) Changes(a pageapi.ActionLastArgs) []plugin.Change {
-	return append(p.projectGone(a.ProjectID), plugin.On(p.Bus, func(e action.Event) bool { return changesActions(e, a.ProjectID) }))
+	return append(p.projectGone(a.Project), plugin.On(p.Bus, func(e action.Event) bool { return changesActions(e, a.Project) }))
 }
 
 // changesActions reports whether e can change a project's actions or when they last ran, or

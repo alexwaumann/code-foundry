@@ -47,12 +47,12 @@ export function probe(files: MockFiles, path: string): "missing" | "viewable" | 
 
 export function fileStat(files: MockFiles, args: Record<string, unknown>): FileInfo {
   const f = files.pageFile(resolve(args));
-  if (!f.realPath) return { path: f.path, exists: false, isDir: false, size: 0, outsideHome: f.outsideHome, editable: false, viewable: false };
+  if (!f.realPath) return { path: f.path, exists: false, dir: false, size: 0, outsideHome: f.outsideHome, editable: false, viewable: false };
   const kind = f.mime?.split("/")[0] ?? "";
   const media = f.mime === "application/pdf" ? "pdf" : kind === "image" || kind === "audio" || kind === "video" ? kind : undefined;
   return {
-    path: f.path, realPath: f.realPath, exists: true, isDir: !!f.isDir, size: f.data?.length ?? 0,
-    modifiedAt: new Date(f.modifiedAt ?? 0).toISOString(), revision: revisionOf(f),
+    path: f.path, realPath: f.realPath, exists: true, dir: !!f.isDir, size: f.data?.length ?? 0,
+    modifiedAt: new Date(f.modifiedAt ?? 0).toISOString(), etag: revisionOf(f),
     ...(f.mime ? { mime: f.mime } : {}), ...(media ? { media } : {}), outsideHome: f.outsideHome,
     editable: !f.isDir && takesEdit(files, f.path), viewable: probe(files, f.path) === "viewable",
   };
@@ -115,17 +115,17 @@ export function openFile(files: MockFiles, args: Record<string, unknown>) {
   const f = files.pageFile(resolve(args));
   if (!f.realPath) throw pageReadFailed(`there is no file at ${f.path}`, "not-found");
   if (!f.data) throw pageReadRefused(`${f.path} is a folder`);
-  return { path: f.path, data: f.data, mime: f.mime ?? "", binary: !!f.binary, modifiedAt: f.modifiedAt, revision: revisionOf(f) };
+  return { path: f.path, data: f.data, mime: f.mime ?? "", binary: !!f.binary, modifiedAt: f.modifiedAt, etag: revisionOf(f) };
 }
 
 export function fileRead(files: MockFiles, args: Record<string, unknown>): FilePart {
-  const { offset = 0, length = 0, tail = false, revision = "", after = "" } = args as { offset?: number; length?: number; tail?: boolean; revision?: string; after?: string };
+  const { offset = 0, length = 0, tail = false, etag = "", after = "" } = args as { offset?: number; length?: number; tail?: boolean; etag?: string; after?: string };
   if (offset < 0 || length < 0) throw pageReadRefused("offset and length are not negative");
   if (tail && offset) throw pageReadRefused("tail reads the end, so it takes no offset");
   if (after && (tail || offset)) throw pageReadRefused("after says where to begin, so it takes no offset and no tail");
   const f = openFile(files, args);
-  const now = f.revision;
-  if (revision && revision !== now) throw pageReadFailed(`${f.path} has changed`, "changed");
+  const now = f.etag;
+  if (etag && etag !== now) throw pageReadFailed(`${f.path} has changed`, "changed");
   const size = f.data.length;
   const most = Math.min(length || MAX_BYTES, MAX_BYTES);
   const had = markIn(f.data, after);
@@ -136,8 +136,8 @@ export function fileRead(files: MockFiles, args: Record<string, unknown>): FileP
   const part = f.binary ? undefined : textPart(rest, most);
   const bytes = part?.bytes ?? Math.min(most, rest.length);
   return {
-    revision: now, size, offset: at, ...(at + bytes < size ? { next: at + bytes } : {}), binary: f.binary,
-    mark: markOf(f.data, after ? had.from : at, at + bytes),
+    etag: now, size, offset: at, ...(at + bytes < size ? { next: at + bytes } : {}), binary: f.binary,
+    mark: markOf(f.data, after ? had.from : at, at + bytes), ...(f.mime ? { mime: f.mime } : {}),
     ...(part ? { text: part.text } : { contents: Buffer.from(rest.subarray(0, bytes)).toString("base64") }),
   };
 }

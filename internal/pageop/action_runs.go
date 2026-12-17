@@ -22,11 +22,11 @@ func (actionRuns) Normalize(*pageapi.ActionListArgs) error { return nil }
 
 func (p actionRuns) Read(_ context.Context, a pageapi.ActionListArgs) (pageapi.ActionRunsResult, error) {
 	out := pageapi.ActionRunsResult{Runs: []pageapi.ActionRun{}}
-	if err := p.knownProject(a.ProjectID); err != nil {
+	if err := p.knownProject(a.Project); err != nil {
 		return out, err
 	}
 	for _, r := range p.Actions.Snapshot().Runs {
-		if a.ProjectID == "" || r.ProjectID == a.ProjectID {
+		if a.Project == "" || r.ProjectID == a.Project {
 			out.Runs = append(out.Runs, actionRun(r))
 		}
 	}
@@ -34,10 +34,10 @@ func (p actionRuns) Read(_ context.Context, a pageapi.ActionListArgs) (pageapi.A
 }
 
 func (p actionRuns) Changes(a pageapi.ActionListArgs) []plugin.Change {
-	return append(p.projectGone(a.ProjectID), plugin.On(p.Bus, func(e action.Event) bool {
+	return append(p.projectGone(a.Project), plugin.On(p.Bus, func(e action.Event) bool {
 		switch e := e.(type) {
 		case action.RunUpdated:
-			return a.ProjectID == "" || e.Run.ProjectID == a.ProjectID
+			return a.Project == "" || e.Run.ProjectID == a.Project
 		case action.RunRemoved:
 			return true // it does not say whose it was
 		}
@@ -79,7 +79,7 @@ func actionRun(r action.Run) pageapi.ActionRun {
 		StartedAt: utc(r.StartedAt), Trigger: runTrigger(r.Trigger), Ports: orEmpty(r.Ports),
 	}
 	if r.Finished() {
-		out.ExitCode, out.FinishedAt = &r.ExitCode, utc(r.FinishedAt)
+		out.ExitCode, out.EndedAt = &r.ExitCode, utc(r.FinishedAt)
 	}
 	return out
 }

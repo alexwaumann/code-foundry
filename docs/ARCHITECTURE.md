@@ -1438,8 +1438,8 @@ the new command goes without it, reported on its row.
   `GitStatusChanged` on its own bus topic when to read again, with the path if only one
   checkout may differ. Pages get it as the page operations `git.worktrees` and, for one
   checkout, `git.worktree`. `CheckoutReader` (`compare_sides.go`) is for who draws a
-  comparison and asks for the list and each side of a file apart: every side has a revision,
-  its blob or the stat of the file on disk, so a reader finds out that the two are not of one
+  comparison and asks for the list and each side of a file apart: every side has a revision
+  (a page's `etag`), its blob or the stat of the file on disk, so a reader finds out that the two are not of one
   comparison. `CheckoutRevision` (`checkout_revision.go`) moves when a comparison may have
   another result, from the last `git status` output, the stat of the files it names and the
   refs, without a git process; `CheckoutChanged` says when to ask. `Uncommitted` is the files
@@ -1682,10 +1682,12 @@ built: `docs/notes/plugins-1-core.md` through `plugins-14-flag-guidance.md`.
   the frontend loads it lazily. What moves with every step of a thread or a search is put together
   to ten values a second at most (`calm`). The dictation store keeps the last session's phrases,
   up to 500, for who starts to watch in the middle; neither the sound nor its level is data.
-* **Finding files** (`file.search`, `file.search.text`, `file.infer` and the like) uses the app's
+* **Finding files** (`file.match`, `file.match.text`, `file.infer` and the like) uses the app's
   own index and ripgrep (`pageop.Finder`) with `fsx.Reader.Hidden` on each source. The index and
-  the text search leave a refused file out before they rank and count, so not even a `truncated`
-  tells of one. A text search has 12 seconds of its own, and it ends with the read that asked.
+  the text search leave a refused file out before they rank and count, so not even a `more`
+  tells of one. The reads are not called `file.find`: that name, and `file.search`, are the
+  commands Go to File and Find in File, and a command and an operation that share a name are
+  the same thing. A text search has 12 seconds of its own, and it ends with the read that asked.
 * **Every read is public.** `internal/pageop/coverage_list_test.go` names each rpc, bus topic and
   read-only command with the resource that gives the same, or with why it has none: a secret,
   the state of the windows, or plumbing. A new one fails the test until it is there. Whoever adds a
@@ -1822,6 +1824,9 @@ built: `docs/notes/plugins-1-core.md` through `plugins-14-flag-guidance.md`.
   (`Check`, `CheckOpen`), for a list in a form that shares what its folders have in common
   (`CheckEach`, `Floor.Sweep`) and always agrees with the rule. A watch costs one stat a second for each path, whoever watches, and a
   checkout's file events and the app's own writes (`project.FileWritten`) make it faster.
+  Every read that gives a file's contents (`file.read`, `git.file`, `backdrop.read`) has them in
+  one shape, `pageapi.FileContents`: `text` for text, else `contents` in base64, with `mime`,
+  beside the same names for `size`, `etag` and `truncated`, so one function reads any of them.
 * **Addresses of files** (`file.url`). `preview.PageLinks` gives a page an address
   `/page-files/<id>/<name>` on the API listener, outside the bearer check. The id is random
   and for one page and one path. Each request opens the file through `fsx.Reader`. It sends

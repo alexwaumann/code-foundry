@@ -51,7 +51,7 @@ func TestDiffShow(t *testing.T) {
 		return &pageapi.DiffSource{Kind: kind, Ref: ref}
 	}
 	in := func(worktree string, a pageapi.DiffShowArgs) pageapi.DiffShowArgs {
-		a.CheckoutTarget = pageapi.CheckoutTarget{ProjectID: "p-1", Worktree: worktree}
+		a.CheckoutTarget = pageapi.CheckoutTarget{Project: "p-1", Worktree: worktree}
 		return a
 	}
 	for _, tc := range []struct {
@@ -110,7 +110,7 @@ func TestDiffShow(t *testing.T) {
 			t.Errorf("%s: %v, want %q", tc.name, err, tc.want)
 		}
 	}
-	for _, to := range []pageapi.CheckoutTarget{{ProjectID: "p-1", Worktree: "/w/src"}, {ProjectID: "p-2", Worktree: "/w"}, {ProjectID: "folder", Worktree: "/w"}} {
+	for _, to := range []pageapi.CheckoutTarget{{Project: "p-1", Worktree: "/w/src"}, {Project: "p-2", Worktree: "/w"}, {Project: "folder", Worktree: "/w"}} {
 		if tb, err := op.Find(t.Context(), pageapi.DiffShowArgs{CheckoutTarget: to}); plugin.ReadErrorCode(err) != pageapi.NotFound {
 			t.Errorf("%+v leads to %v, %v", to, tb, err)
 		}

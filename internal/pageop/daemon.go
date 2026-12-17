@@ -15,7 +15,7 @@ import (
 func init() {
 	provide(func(d Deps) plugin.Provider { return plugin.OneShot(pageapi.DaemonVersionRead, daemonVersion{d}) })
 	provide(func(d Deps) plugin.Provider { return plugin.Watched(pageapi.DaemonCapabilities, capabilities{d}) })
-	provide(func(d Deps) plugin.Provider { return plugin.WatchedMessage(pageapi.UpdateGet, updateGet{d}) })
+	provide(func(d Deps) plugin.Provider { return plugin.Watched(pageapi.UpdateGet, updateGet{d}) })
 }
 
 // daemonVersion is what runs.
@@ -70,9 +70,16 @@ type updateGet struct{ Deps }
 
 func (updateGet) Normalize(*pageapi.None) error { return nil }
 
-func (u updateGet) Read(ctx context.Context, _ pageapi.None) (*v1.UpdateStatus, error) {
+// The check is fetched data, so it says how fresh it is as every such read does.
+func (u updateGet) Read(ctx context.Context, _ pageapi.None) (pageapi.UpdateStatus, error) {
 	res, err := answer(u.Update.Get(ctx, connect.NewRequest(&v1.GetUpdateStatusRequest{})))
-	return res.GetStatus(), err
+	if err != nil {
+		return pageapi.UpdateStatus{}, err
+	}
+	m := res.GetStatus()
+	out, err := sameFields[pageapi.UpdateStatus](m)
+	out.Refreshing, out.FetchedAt, out.Error = m.GetChecking(), timeOf(m.GetLastCheckedAt()), m.GetLastCheckError()
+	return out, err
 }
 
 func (u updateGet) Changes(pageapi.None) []plugin.Change {

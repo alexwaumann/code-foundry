@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
@@ -155,7 +156,7 @@ func TestGitWorktreeIsItsRow(t *testing.T) {
 		}
 		w := watch(t, d, "git.worktree", with(""))
 		const row = `{"path":"/p","main":false,"managed":false,"state":"current","status":{"staged":0,"modified":0,"untracked":0,"conflicted":0},"cleanup":{"removable":false,"reason":""}`
-		w.want("at first", row+`}`)
+		w.want("at first", row+`,"setup":[]}`)
 		reads := git.Reads()
 		bus.Publish(d.Bus, project.GitStatusChanged{ProjectID: "p", Path: "/q"})
 		ran(action.Run{ID: "r-0", ActionID: "a", ActionName: "Install", ProjectID: "p", Worktree: "/q", Trigger: action.TriggerWorktreeCreate, State: action.RunRunning})
@@ -177,7 +178,7 @@ func TestGitWorktreeIsItsRow(t *testing.T) {
 		ran(setup("r-4", "Build", "s-2", action.RunRunning, 0))
 		const full = row + `,"setup":[{"action":"Install","state":"failed","exitCode":3},{"action":"Build","state":"running"}]}`
 		w.want("and the next", full)
-		res := manager(t, d).ReadArtifactResource(t.Context(), "git.worktrees", `{"projectId":"p"}`)
+		res := manager(t, d).ReadArtifactResource(t.Context(), "git.worktrees", `{"project":"p"}`)
 		if got := told(res); got != `{"state":"current","remotes":[],"worktrees":[`+full+`]}` {
 			t.Errorf("git.worktrees has another row: %s", got)
 		}
@@ -202,8 +203,8 @@ func TestGitRefsAreListedWhenOneMoved(t *testing.T) {
 			return project.Refs{Local: []string{branch}, LocalAt: []time.Time{{}}, DefaultBranch: "a"}, nil
 		}
 		git.SetRefsRevision("p", "1")
-		w := watch(t, d, "git.refs", `{"projectId":"p"}`)
-		const of = `{"defaultBranch":"a","refs":[{"name":"%","remote":false}],"total":1}`
+		w := watch(t, d, "git.refs", `{"project":"p"}`)
+		const of = `{"defaultBranch":"a","items":[{"name":"%","remote":false}],"more":false,"total":1}`
 		w.want("at first", strings.Replace(of, "%", "a", 1))
 		for range 5 {
 			git.SetRefsRevision("p", "1") // a fetch that brought nothing
@@ -232,7 +233,7 @@ func TestGitChangesOfACheckoutThatCannotBeRead(t *testing.T) {
 		{Path: "/p", State: project.GitStale, Error: "git status: exit 128", ReadAt: time.Unix(60, 0)},
 	}})
 	res := m.ReadArtifactResource(t.Context(), "git.changes", with(""))
-	if got, want := told(res), `{"files":[{"path":"a","status":"modified"}],"filesTruncated":false,"error":"git status: exit 128","readAt":"1970-01-01T00:01:00Z","revision":"0"}`; got != want {
+	if got, want := told(res), `{"items":[{"path":"a","status":"modified"}],"more":false,"error":"git status: exit 128","readAt":"1970-01-01T00:01:00Z","etag":"0"}`; got != want {
 		t.Errorf("got  %s\nwant %s", got, want)
 	}
 	if err := plugintest.CheckResult(pageapi.GitChanges.Operation, res.Data, false); err != nil {
@@ -264,7 +265,11 @@ func (newProjects) InspectFolder(_ context.Context, q *connect.Request[v1.Inspec
 
 func (newProjects) ListPublishOwners(_ context.Context, q *connect.Request[v1.ListPublishOwnersRequest]) (*connect.Response[v1.ListPublishOwnersResponse], error) {
 	open, private := v1.RepositoryVisibility_REPOSITORY_VISIBILITY_PUBLIC, v1.RepositoryVisibility_REPOSITORY_VISIBILITY_PRIVATE
-	return connect.NewResponse(&v1.ListPublishOwnersResponse{Stale: q.Msg.GetAllowStale(), Owners: []*v1.PublishOwner{
+	fetched := time.Unix(1200, 0)
+	if q.Msg.GetAllowStale() {
+		fetched = time.Unix(60, 0)
+	}
+	return connect.NewResponse(&v1.ListPublishOwnersResponse{Stale: q.Msg.GetAllowStale(), FetchedAt: timestamppb.New(fetched), Owners: []*v1.PublishOwner{
 		{Login: "ann", Kind: v1.PublishOwnerKind_PUBLISH_OWNER_KIND_USER, Allowed: []v1.RepositoryVisibility{open, private}, Known: true},
 		{Login: "org", Kind: v1.PublishOwnerKind_PUBLISH_OWNER_KIND_ORGANIZATION, Allowed: []v1.RepositoryVisibility{v1.RepositoryVisibility_REPOSITORY_VISIBILITY_INTERNAL}},
 	}}), nil
@@ -274,12 +279,12 @@ func TestReadsBeforeThereIsAProject(t *testing.T) {
 	d := deps()
 	d.Project = newProjects{}
 	m := manager(t, d)
-	const owners = `{"owners":[{"login":"ann","kind":"user","allowed":["public","private"],"known":true},{"login":"org","kind":"organization","allowed":["internal"],"known":false}],"stale":`
+	const owners = `{"owners":[{"login":"ann","kind":"user","allowed":["public","private"],"known":true},{"login":"org","kind":"organization","allowed":["internal"],"known":false}],"fetchedAt":`
 	for _, tc := range []struct{ op, args, want string }{
-		{"project.inspect", `{"path":"~/code"}`, `{"path":"/h/code","isRepo":false,"childRepos":[{"path":"/h/code/a","name":"a"}]}`},
+		{"project.inspect", `{"path":"~/code"}`, `{"path":"/h/code","git":false,"childRepos":[{"path":"/h/code/a","name":"a"}]}`},
 		{"project.inspect", `{"path":"/etc"}`, `invalid: `},
-		{"project.publish-owners", `{}`, owners + `false}`},
-		{"project.publish-owners", `{"allowStale":true}`, owners + `true}`},
+		{"project.publish-owners", `{}`, owners + `"1970-01-01T00:20:00Z"}`},
+		{"project.publish-owners", `{"allowStale":true}`, owners + `"1970-01-01T00:01:00Z"}`},
 	} {
 		res := m.ReadArtifactResource(t.Context(), tc.op, tc.args)
 		if got := told(res); got != tc.want && (res.Err == nil || !strings.HasPrefix(got, tc.want)) {

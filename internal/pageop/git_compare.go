@@ -120,7 +120,7 @@ func (p *gitCompare) Read(ctx context.Context, a pageapi.GitCompareArgs) (pageap
 	const doing = "comparing this checkout"
 	// With the revision, so that who asks after a change does not get a comparison that
 	// began before it. A change the store has not heard of yet moves git.changes later.
-	rev, err := p.Git.CheckoutRevision(ctx, a.ProjectID, a.Worktree)
+	rev, err := p.Git.CheckoutRevision(ctx, a.Project, a.Worktree)
 	if err != nil {
 		return pageapi.GitComparison{}, compareError(ctx, err, doing)
 	}
@@ -143,7 +143,7 @@ func (p *gitCompare) compare(ctx context.Context, a pageapi.GitCompareArgs, args
 	if err != nil {
 		return comparison{}, err
 	}
-	c, err := p.Git.Compare(ctx, project.CompareRequest{ProjectID: a.ProjectID, Path: a.Worktree, Base: base, Head: head, Paths: a.Paths})
+	c, err := p.Git.Compare(ctx, project.CompareRequest{ProjectID: a.Project, Path: a.Worktree, Base: base, Head: head, Paths: a.Paths})
 	if err != nil {
 		return comparison{}, err
 	}
@@ -154,7 +154,7 @@ func (p *gitCompare) compare(ctx context.Context, a pageapi.GitCompareArgs, args
 	}
 	whole := pageapi.GitComparison{
 		Base: resolved(*a.Base, c.Base, baseRef), Head: resolved(*a.Head, c.Head, baseRef),
-		Files:        comparedFiles(c.Files),
+		Items:        comparedFiles(c.Files),
 		Totals:       pageapi.CompareTotals{Files: c.TotalFiles, Added: c.TotalAdded, Deleted: c.TotalDeleted},
 		SkippedNames: c.SkippedNames, RefusedFiles: refused, UnmatchedPaths: c.UnmatchedPaths,
 	}
@@ -170,7 +170,7 @@ func comparedFiles(list []project.CompareChange) []pageapi.ComparedFile {
 	for i, f := range list {
 		out[i] = pageapi.ComparedFile{
 			Path: f.Path, OldPath: f.OldPath, Status: fileChange(f.Status), Added: f.Added, Deleted: f.Deleted,
-			Binary: f.Binary, Submodule: f.Submodule, BaseRevision: sideRevision(f.BaseRevision), HeadRevision: sideRevision(f.HeadRevision),
+			Binary: f.Binary, Submodule: f.Submodule, BaseEtag: sideRevision(f.BaseRevision), HeadEtag: sideRevision(f.HeadRevision),
 		}
 	}
 	return out
@@ -237,17 +237,17 @@ func sideRevision(rev string) string {
 
 // page is the part of c that begins at from. The rest is kept for who asks next.
 func (p *gitCompare) page(c comparison, from int) (pageapi.GitComparison, error) {
-	if from > len(c.whole.Files) {
+	if from > len(c.whole.Items) {
 		return pageapi.GitComparison{}, errCursor
 	}
 	out := c.whole
-	rest := out.Files[from:]
+	rest := out.Items[from:]
 	n, err := pageSize(rest, comparePageFiles)
 	if err != nil {
 		return pageapi.GitComparison{}, err
 	}
-	out.Files = rest[:n:n]
-	if n < len(rest) {
+	out.Items = rest[:n:n]
+	if out.More = n < len(rest); out.More {
 		out.Next = cursor(from+n, c.id)
 		p.keep(c)
 	}

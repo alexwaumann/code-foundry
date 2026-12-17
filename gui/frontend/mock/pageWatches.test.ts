@@ -75,7 +75,7 @@ it("has the last value beside a failure for all who watch, and none once the thi
   const { world, next, change } = await open();
   const project = [...world.projects.values()].find(p => p.git !== false);
   if (!project) throw new Error("no project");
-  const args = JSON.stringify({ projectId: project.id });
+  const args = JSON.stringify({ project: project.id });
   const published = () => { world.projectEvents.publish({ event: { case: "projectUpdated", value: world.projectMsg(project) } }); };
   const failing = (why: string) => { project.error = why; published(); };
   change([[1, "git.worktrees", ["state"], args]]);

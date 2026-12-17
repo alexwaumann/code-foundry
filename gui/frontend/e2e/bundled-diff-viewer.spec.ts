@@ -14,14 +14,14 @@ const sha = "a".repeat(40);
 
 /** What the app answers of a checkout where these files differ, the third time they were written for a `revision` of 3. */
 function answers(changed: readonly { path: string; base: string; head: string }[], revision = 2): Served["answers"] {
-  const version = (text: string, revision: number) => ({ exists: true, revision: String(revision), size: text.length, binary: false, submodule: false, truncated: false, text });
+  const version = (text: string, revision: number) => ({ exists: true, etag: String(revision), size: text.length, binary: false, submodule: false, truncated: false, text });
   return {
-    "git.changes": { revision: String(revision) },
+    "git.changes": { items: [], more: false, etag: String(revision) },
     "git.worktree": { head: sha, status: { base: { name: "origin/main" } } },
-    "git.log": { base: { kind: "merge-base" }, head: { kind: "working-tree" }, commits: [], total: 0 },
+    "git.log": { base: { kind: "merge-base" }, head: { kind: "working-tree" }, items: [], more: false, total: 0 },
     "git.compare": {
       base: { kind: "merge-base", ref: "origin/main", commit: sha }, head: { kind: "working-tree" },
-      files: changed.map(({ path }) => ({ path, status: "modified", added: 1, deleted: 1, binary: false, submodule: false, baseRevision: "1", headRevision: String(revision) })),
+      items: changed.map(({ path }) => ({ path, status: "modified", added: 1, deleted: 1, binary: false, submodule: false, baseEtag: "1", headEtag: String(revision) })), more: false,
       totals: { files: changed.length, added: changed.length, deleted: changed.length }, skippedNames: 0, refusedFiles: 0, unmatchedPaths: [],
     },
     ...Object.fromEntries(changed.flatMap(({ path, base, head }) => [[`git.file ${path} 1`, version(base, 1)], [`git.file ${path} ${String(revision)}`, version(head, revision)]])),
@@ -119,7 +119,7 @@ test("at a commit that the app's viewer went to, All changes goes back to what t
   const at = (commit: string, parent: string) => ({ commit, shortCommit: commit.slice(0, 7), parents: [parent], shallow: false, subject: `Commit ${commit.slice(0, 1)}`, author: "o" });
   const [b, c] = ["b".repeat(40), "c".repeat(40)];
   const ref = (name: string) => ({ kind: "ref", ref: name });
-  const all = { ...answers(files), "git.log": { base: sides.base, head: sides.head, commits: [at(c, b), at(b, sha)], total: 2 } };
+  const all = { ...answers(files), "git.log": { base: sides.base, head: sides.head, items: [at(c, b), at(b, sha)], more: false, total: 2 } };
   const back = { base: sides.base, head: sides.head, path: "src/b.ts" };
   await serve(page, { model: checkout, location: { ...sides, base: ref(sha), head: ref(b), commit: { sha: b, back } }, answers: all });
   await expect(title(page)).toHaveText("guide.md");
