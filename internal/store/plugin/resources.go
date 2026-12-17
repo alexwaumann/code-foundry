@@ -167,14 +167,14 @@ type resourceFeed struct {
 	// changed is the number of the last change that concerns the value (resourcePool.changes),
 	// asked that of the last one before the latest read began, and has the same of the read
 	// that latest is from. A value has every change up to has, and may have later ones.
+	// changedAt is when the pool heard of the change numbered changed.
 	changed, asked, has uint64
+	changedAt           time.Time
 	// reading: a read is under way, which waits for the network if it said so. It, or the last
-	// one, began at began; took is how long the last one took. paced is when the last one began
-	// that was not the first, which is no reason for the next to wait (Paced). answered: one has
-	// ended.
+	// one, began at began. paced is when the last one began that was not the first, which is no
+	// reason for the next to wait (Paced). answered: one has ended.
 	reading, waits, answered bool
 	began, paced             time.Time
-	took                     time.Duration
 	// due is when the next read is to begin, unless one is under way then, if any is. must:
 	// it is for a change that needs no look (Looked). retry is when it is read again without a
 	// change, if it is unavailable.
@@ -413,7 +413,7 @@ func (p *resourcePool) changed(l listening) {
 // outdate is for the change that the pool has just counted: it concerns f, which is read again
 // now, or when its pace allows. Caller holds the pool lock.
 func (f *resourceFeed) outdate(l listening, now time.Time) {
-	f.changed = f.pool.changes
+	f.changed, f.changedAt = f.pool.changes, now
 	f.must = f.must || l.look == nil
 	at := now
 	if l.pace > 0 {
@@ -490,7 +490,7 @@ func (f *resourceFeed) run() {
 
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	f.reading, f.answered, f.took = false, true, time.Since(f.began)
+	f.reading, f.answered = false, true
 	if f.ctx.Err() != nil {
 		return
 	}

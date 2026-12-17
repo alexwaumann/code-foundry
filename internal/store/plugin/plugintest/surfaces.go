@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"sync"
+	"time"
 
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
@@ -209,7 +210,7 @@ func (s *Surfaces) ChangePageWatches(string, []plugin.PageWatch, []uint64) error
 }
 
 // SettlePageWatches implements plugin.Surfaces.
-func (s *Surfaces) SettlePageWatches(context.Context, string) (uint64, error) {
+func (s *Surfaces) SettlePageWatches(context.Context, string, time.Time) (uint64, error) {
 	return 0, plugin.ErrNotFound
 }
 

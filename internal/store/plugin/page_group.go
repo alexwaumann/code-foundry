@@ -31,15 +31,17 @@ type pageFeed struct {
 // behind: the value that is there may be from before a change, or from the middle of it.
 func (f *pageFeed) behind() bool { return f.feed.has < f.need }
 
-// excused reports that nobody waits for the feed, though it is behind.
+// excused reports that nobody waits for the feed, though it is behind. What counts is the read
+// that is to bring the change: how long an earlier one took says nothing of it, as a read that
+// once waited for a cold disk or a busy git is quick the next time.
 func (f *pageFeed) excused(g *pageGroup) bool {
 	switch {
 	case !f.shown:
 		return true
 	case f.feed.reading:
-		return f.feed.waits || f.feed.took > pageWait || time.Since(f.feed.began) > pageWait
+		return f.feed.waits || time.Since(f.feed.began) > pageWait
 	}
-	return f.feed.took > pageWait || f.feed.due.After(g.until)
+	return f.feed.due.After(g.until)
 }
 
 // put gives the page a new value of one of the feed's watches, at once or when its group does.

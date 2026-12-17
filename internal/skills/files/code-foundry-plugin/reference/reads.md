@@ -241,8 +241,9 @@ save.onclick = async () => {
 }
 ```
 
-- The result waits for this, for one second at most. Most actions take a few milliseconds longer.
-  What takes longer than that, and what GitHub has to be asked for again, comes to its watch later.
+- The result waits for this, for one second at most, and only for the watches that the action changed.
+  Most actions take a few milliseconds longer. What takes longer than that, and what GitHub has to be
+  asked for again, comes to its watch later.
 - It is the state when the action replied. What goes on after that comes later too: the answer to a
   message, the setup of a new thread, the checks of a merge, a push or a run that gave you its id, the
   end of a command that you stopped. Watch that.

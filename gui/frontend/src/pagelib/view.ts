@@ -2,6 +2,7 @@
 import { useCallback, useMemo, useSyncExternalStore } from "react";
 import type { SetStateAction } from "react";
 import { client } from "./client";
+import { threadsStore } from "./threads";
 import type { PatchFile } from "./patch";
 import type { PageFetchResponse, PageResult } from "./result";
 import type { FieldPath, Selected } from "./select";
@@ -426,8 +427,6 @@ function useValue<T>(field: "state" | "draft" | "shared", name: string, initial:
   return [read(bag(state)), set];
 }
 
-const active = { limit: 1000 }, archived = { onlyArchived: true, limit: 1000 };
-
 /** The user's threads, as useThreads gives them. */
 export interface Threads {
   /** The last active first, and the archived ones after the others: up to 1000 of each. */
@@ -444,17 +443,12 @@ export interface Threads {
  * list of your own, `useResource` of "thread.list" takes filters and only the fields you draw.
  */
 export function useThreads(): Threads | null {
-  // The archived ones apart, so that they are not sent again at each change of the others.
-  const open = useResource("thread.list", active).data;
-  const closed = useResource("thread.list", archived).data;
-  // One that is archived or brought back comes in one message for both lists. Only when one of them
-  // takes long to read can it be in both.
-  return useMemo(() => {
-    if (!open || !closed) return null;
-    const items = [...new Map([...open.items, ...closed.items].map(thread => [thread.id, thread])).values()];
-    return { items, more: open.more || closed.more, total: open.total + closed.total };
-  }, [open, closed]);
+  // The archived ones are watched apart, so that they are not sent again at each change of the
+  // others. A thread that moves between the two is one row all along (threadsStore).
+  const store = threads ??= threadsStore();
+  return useSyncExternalStore(store.subscribe, store.get);
 }
+let threads: ReturnType<typeof threadsStore> | undefined;
 
 /** One thread with all its fields. Null while it is not known, undefined if absent. */
 export function useThread(id: string | undefined): ThreadSummary | null | undefined {

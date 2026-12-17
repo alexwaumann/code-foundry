@@ -76,12 +76,13 @@ export async function* watchPageResource(world: World, caller: PageCaller, query
 export interface Whole { value?: unknown; error?: string; code?: string; cleared?: true }
 
 /** How far a watch is: `changed` counts the changes that concern it, `has` is how many of them its value has for certain (resources.go resourceFeed). */
-export interface Marks { changed: number; has: number; outdated?: () => void }
+/** `changedAt` is when the last change came, by Date.now(). */
+export interface Marks { changed: number; changedAt?: number; has: number; outdated?: () => void }
 
 /** The whole value of a watch each time that it may be another one. One that cannot be read is an update too, unless the arguments are refused. */
 export async function* watchWhole(world: World, caller: PageCaller, query: Query, signal: AbortSignal, marks: Marks = { changed: 0, has: 0 }): AsyncGenerator<Whole> {
   let last: Whole = {};
-  const outdated = () => { marks.changed++; marks.outdated?.(); };
+  const outdated = () => { marks.changed++; marks.changedAt = Date.now(); marks.outdated?.(); };
   for await (const reason of changes(world, query.resource, signal, outdated)) {
     void reason;
     const asked = marks.changed;

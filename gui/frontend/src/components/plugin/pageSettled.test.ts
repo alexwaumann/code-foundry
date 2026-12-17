@@ -39,6 +39,13 @@ async function open(...ids: number[]) {
   heard.length = 0;
 }
 
+it("asks the daemon only for what changed since the action began", async () => {
+  await open(1);
+  void watches.settled(1234);
+  await pass();
+  expect(watchFakes.settlePageWatches).toHaveBeenCalledWith(expect.any(String), expect.any(AbortSignal), 1234);
+});
+
 it("hands on the result after the message that has what the action did, though the daemon's answer comes first", async () => {
   await open(1, 2);
   watchDaemon.settle = ({ number }) => number + 2;
