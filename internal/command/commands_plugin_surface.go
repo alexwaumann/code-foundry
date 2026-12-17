@@ -218,7 +218,6 @@ func RegisterPluginSurface(r *Registry, b PluginSurfaceBackend) error {
 			NoKeybinding: true,
 			Args: append(surfaceArgs(),
 				ArgSpec{Name: "action", Type: String, Positional: true, Description: "The action's key"},
-				ArgSpec{Name: "key", Type: String, Description: "The action's key, in place of the positional one"},
 				ArgSpec{Name: "request", Type: String, Description: "Send --args to a request listed by the current executable page and print its JSON reply"},
 				ArgSpec{Name: "invoke", Type: String, Description: "Run one frontend command listed by plugin surface --model and print its result. A question it has goes to the app's window, unless --yes answers it."},
 				pageArgsArg, pageVersionArg,
@@ -295,12 +294,9 @@ type actResult struct {
 
 // pluginAct is plugin.act: an action of the page goes to the plugin (PluginService.Act).
 func pluginAct(ctx context.Context, b PluginSurfaceBackend, uctx Context, a Args) (Result, error) {
-	key := cmp.Or(a.String("key"), a.String("action"))
+	key := a.String("action")
 	if key == "" {
 		return Result{}, InvalidArg("action", "name the action")
-	}
-	if a.Has("key") && a.Has("action") && a.String("action") != key {
-		return Result{}, InvalidArg("key", "%q and %q are two actions: name one", key, a.String("action"))
 	}
 	settle, err := settleOf(a)
 	if err != nil {
@@ -320,7 +316,7 @@ func pluginAct(ctx context.Context, b PluginSurfaceBackend, uctx Context, a Args
 		return Result{}, fmt.Errorf("%s %s sent no view yet (%s)", a.String("name"), a.String("surface"), surfaceStateWords(got.Msg.GetState()))
 	}
 	req := &v1.SurfaceActRequest{Ref: ref, Instance: view.GetInstance(), Version: cmp.Or(uint64(max(a.Int("version"), 0)), view.GetVersion()),
-		Key: key, Context: ref.Context}
+		Action: key, Context: ref.Context}
 	// An action runs the plugin's own code, so an unnamed caller is asked about the action
 	// itself. The question pins the view it saw, so that is the version a yes comes back with.
 	asked := func(version uint64) string {

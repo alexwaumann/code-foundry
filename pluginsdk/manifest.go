@@ -16,12 +16,10 @@ import (
 // ManifestFile is the manifest's file name inside a plugin's package directory.
 const ManifestFile = "plugin.json"
 
-// ProtocolVersion is the protocol major this SDK speaks.
-const ProtocolVersion = 1
-
-// UIVersion is the version of the page contract: every surface is an HTML page of the
-// package. The protocol between the host and an executable has its own (ProtocolVersion).
-const UIVersion = 2
+// ProtocolVersion is the version of everything between a plugin and Code Foundry: the
+// manifest, the messages between the host and an executable, and what a page may use. A
+// Code Foundry runs the plugins that were made for its own version, and no others.
+const ProtocolVersion = 2
 
 // Manifest is plugin.json: what a plugin is and everything it contributes. The host
 // reads it before it runs anything (consent, listing, commands that stay listed while
@@ -37,10 +35,9 @@ type Manifest struct {
 	// Version is a strict semantic version without a leading v ("0.3.0", "1.0.0-rc.1").
 	Version     string `json:"version"`
 	Description string `json:"description,omitempty"`
-	// Protocol is the protocol major the plugin speaks (ProtocolVersion).
+	// Protocol is the version that the plugin was made for: ProtocolVersion. A plugin with
+	// another number, or with none, stays installed and is not started until it is updated.
 	Protocol int `json:"protocol"`
-	// UIVersion is UIVersion in a plugin with surfaces. Leave it out of one without.
-	UIVersion int `json:"uiVersion,omitempty"`
 	// MinHostVersion is the oldest Code Foundry this version runs on: a strict semantic
 	// version without a leading v ("0.31.0"). Empty: any. An older Code Foundry neither
 	// installs nor updates to this version, and does not start it. A development build of
@@ -50,8 +47,12 @@ type Manifest struct {
 	// package directory and must stay inside it; a bare name ("python3", "node") is
 	// looked up on PATH. Omit for a frontend-only package (every surface has Entry).
 	Exec []string `json:"exec,omitempty"`
-	// Permissions is not needed (see the type).
-	Permissions Permissions `json:"permissions,omitzero"`
+	// SessionEnv makes a new Claude session wait a moment, while the plugin starts, for its
+	// first Host.SetEnvironment. A plugin that has set one before is waited for anyway.
+	SessionEnv bool `json:"sessionEnv,omitempty"`
+	// Background keeps an open page of a plugin without an executable running while its tab
+	// is hidden, within the user's limits.
+	Background bool `json:"background,omitempty"`
 	// Commands become plugin.<name>.<command> in the host's command registry: palette
 	// entries and `code-foundry plugin <name> <command>` CLI verbs.
 	Commands []CommandSpec `json:"commands,omitempty"`
@@ -60,85 +61,6 @@ type Manifest struct {
 	// Wakes are the events an agent's thread may subscribe to (wake.go): `code-foundry
 	// thread subscribe --plugin <name>/<wake>`. The plugin fires them (Host.FireWake).
 	Wakes []WakeSpec `json:"wakes,omitempty"`
-}
-
-// Permissions is what a manifest used to ask for. An installed plugin may use the whole
-// host API, so nothing here grants or limits anything, and a new plugin leaves the object
-// out. Any content is accepted. Three fields still tell the host to set something up:
-// API, SessionEnv and [BackgroundActive] in Capabilities. A Code Foundry from before this
-// change enforces every field, so a plugin that supports one keeps declaring them.
-type Permissions struct {
-	// Capabilities named groups of host operations. Only BackgroundActive still does
-	// something.
-	Capabilities []string `json:"capabilities,omitempty"`
-	// Commands does nothing: every plugin may run any host command.
-	Commands []string `json:"commands,omitempty"`
-	// Events does nothing: every plugin may subscribe to any of EventSources.
-	Events []string `json:"events,omitempty"`
-	// ThreadStatus does nothing.
-	ThreadStatus bool `json:"threadStatus,omitempty"`
-	// SessionEnv makes a new Claude session wait a moment, while the plugin starts, for
-	// its first SetEnvironment. A plugin that has set one before is waited for anyway.
-	SessionEnv bool `json:"sessionEnv,omitempty"`
-	// Secrets does nothing: every plugin has its own secrets.
-	Secrets bool `json:"secrets,omitempty"`
-	// Threads does nothing: every plugin may create and drive its own threads.
-	Threads bool `json:"threads,omitempty"`
-	// Terminals does nothing: every plugin may create its own terminals.
-	Terminals bool `json:"terminals,omitempty"`
-	// API starts the process with the daemon's endpoint and token in its environment.
-	API bool `json:"api,omitempty"`
-	// Notifications does nothing: every plugin may post them.
-	Notifications bool `json:"notifications,omitempty"`
-}
-
-// BackgroundActive in Permissions.Capabilities keeps an open tab of a page-only plugin
-// running while it is hidden, within the user's limits.
-const BackgroundActive = "background.active"
-
-// UnmarshalJSON reads the fields it understands and skips the rest, so no content of a
-// published manifest's permissions can keep the plugin from loading.
-func (p *Permissions) UnmarshalJSON(data []byte) error {
-	*p = Permissions{}
-	var raw map[string]json.RawMessage
-	if json.Unmarshal(data, &raw) != nil {
-		return nil
-	}
-	for name, dst := range map[string]*[]string{"capabilities": &p.Capabilities, "commands": &p.Commands, "events": &p.Events} {
-		var items []any
-		_ = json.Unmarshal(raw[name], &items)
-		for _, item := range items {
-			if v, ok := item.(string); ok {
-				*dst = append(*dst, v)
-			}
-		}
-	}
-	for name, dst := range map[string]*bool{
-		"threadStatus": &p.ThreadStatus, "sessionEnv": &p.SessionEnv, "secrets": &p.Secrets, "threads": &p.Threads,
-		"terminals": &p.Terminals, "api": &p.API, "notifications": &p.Notifications,
-	} {
-		if json.Unmarshal(raw[name], dst) != nil {
-			*dst = false
-		}
-	}
-	return nil
-}
-
-// AllPermissions is every field set: what the host sends as PluginInfo.Granted, so that a
-// plugin built when permissions were enforced finds everything allowed.
-func AllPermissions() Permissions {
-	return Permissions{
-		Commands: []string{"**"}, Events: slices.Clone(EventSources), ThreadStatus: true, SessionEnv: true,
-		Secrets: true, Threads: true, Terminals: true, API: true, Notifications: true,
-	}
-}
-
-// Normalize returns p with its lists sorted and deduplicated, for a registry entry.
-func (p Permissions) Normalize() Permissions {
-	for _, list := range []*[]string{&p.Capabilities, &p.Commands, &p.Events} {
-		*list = slices.Compact(slices.Sorted(slices.Values(*list)))
-	}
-	return p
 }
 
 // CommandSpec declares one plugin command.
@@ -221,7 +143,7 @@ type SurfaceSpec struct {
 	Placement []string `json:"placement,omitempty"` // default [PlacementPanel]
 	When      string   `json:"when,omitempty"`
 	// Provides offers this surface in Settings as a default view (ViewRoles). The
-	// user chooses an implementation. It grants no extra permissions.
+	// user chooses an implementation.
 	Provides string `json:"provides,omitempty"`
 }
 
@@ -234,14 +156,10 @@ const (
 	ViewPullRequestDiff = "pull-request-diff"
 )
 
-// EventSources are the sources a plugin may subscribe to.
-var EventSources = []string{"project", "workspace", "threads", "thread", "gh", "gitops", "settings", "update", "action", "plugin"}
-
 // ReservedNames are plugin names the host's own plugin.* verbs use.
 var ReservedNames = []string{
 	"list", "show", "install", "uninstall", "enable", "disable", "restart", "logs", "dev",
 	"reload", "surface", "act", "secrets", "update", "env", "threads", "terminals", "browse", "wakes", "new",
-	"removals",
 }
 
 // ReservedArgNames are CLI flags every command has; args may not use them.
@@ -342,7 +260,7 @@ func unknownFields(prefix string, raw map[string]json.RawMessage, schema any) []
 func jsonFieldNames(schema any) []string {
 	switch schema.(type) {
 	case Manifest:
-		return []string{"name", "displayName", "version", "description", "protocol", "uiVersion", "minHostVersion", "exec", "permissions", "commands", "surfaces", "wakes"}
+		return []string{"name", "displayName", "version", "description", "protocol", "minHostVersion", "exec", "sessionEnv", "background", "commands", "surfaces", "wakes"}
 	case CommandSpec:
 		return []string{"name", "title", "description", "when", "confirm", "timeoutSeconds", "args"}
 	case ArgSpec:
@@ -397,16 +315,8 @@ func (m Manifest) Validate() error {
 	if utf8.RuneCountInString(m.Description) > MaxDescription {
 		bad("description", "longer than %d characters", MaxDescription)
 	}
-	switch {
-	case len(m.Surfaces) > 0 && m.UIVersion < UIVersion:
-		bad("uiVersion", "a plugin with surfaces needs %d: each one is an HTML page of the package, named by its entry", UIVersion)
-	case m.UIVersion < 0:
-		bad("uiVersion", "must be a positive major version")
-	case m.UIVersion > UIVersion:
-		bad("uiVersion", "this plugin needs UI %d. Update Code Foundry (supports through UI %d)", m.UIVersion, UIVersion)
-	}
-	if m.Protocol < 1 {
-		bad("protocol", "must be a protocol major (%d)", ProtocolVersion)
+	if m.Protocol != ProtocolVersion {
+		bad("protocol", "must be %d, the version that the plugin is made for", ProtocolVersion)
 	}
 	if m.FrontendOnly() {
 		m.validateFrontend(bad)

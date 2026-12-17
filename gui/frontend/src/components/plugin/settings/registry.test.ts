@@ -25,20 +25,23 @@ describe("registry words", () => {
   });
 
   it("offers Install only when nothing is installed and Update only from the install source", () => {
-    expect(entryAction({ relation: "not-installed", needsHost: null })).toBe("install");
-    expect(entryAction({ relation: "update", needsHost: null })).toBe("update");
-    expect(entryAction({ relation: "installed", needsHost: null })).toBeNull();
-    expect(entryAction({ relation: "dev", needsHost: null })).toBeNull();
-    expect(entryAction({ relation: "other-source", needsHost: null })).toBeNull();
+    expect(entryAction({ relation: "not-installed", needsUpdate: null })).toBe("install");
+    expect(entryAction({ relation: "update", needsUpdate: null })).toBe("update");
+    expect(entryAction({ relation: "installed", needsUpdate: null })).toBeNull();
+    expect(entryAction({ relation: "dev", needsUpdate: null })).toBeNull();
+    expect(entryAction({ relation: "other-source", needsUpdate: null })).toBeNull();
   });
 
-  it("an entry needing a newer Code Foundry says so where Install or Update would be, and nowhere else", () => {
-    const needsHost = { version: "1.4.0", minHostVersion: "0.31.0", hostVersion: "0.29.2" };
-    expect(entryAction({ relation: "not-installed", needsHost })).toBe("needs-host");
-    expect(entryAction({ relation: "update", needsHost })).toBe("needs-host");
-    expect(entryAction({ relation: "installed", needsHost })).toBeNull();
-    expect(entryAction({ relation: "dev", needsHost })).toBeNull();
-    expect(entryAction({ relation: "other-source", needsHost })).toBeNull();
+  it("an entry this Code Foundry does not run says why where Install or Update would be, and nowhere else", () => {
+    const needsHost = { needsUpdate: "app" as const };
+    expect(entryAction({ relation: "not-installed", ...needsHost })).toBe("needs-host");
+    expect(entryAction({ relation: "update", ...needsHost })).toBe("needs-host");
+    expect(entryAction({ relation: "installed", ...needsHost })).toBeNull();
+    expect(entryAction({ relation: "dev", ...needsHost })).toBeNull();
+    expect(entryAction({ relation: "other-source", ...needsHost })).toBeNull();
+    expect(entryAction({ relation: "not-installed", needsUpdate: "plugin" })).toBe("made-for-older");
+    expect(entryAction({ relation: "update", needsUpdate: "plugin" })).toBe("made-for-older");
+    expect(entryAction({ relation: "installed", needsUpdate: "plugin" })).toBeNull();
   });
 
   it("describes registries and their failures", () => {

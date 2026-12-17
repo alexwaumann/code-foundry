@@ -126,7 +126,7 @@ export function tabbedTerminalIds(tabs: Readonly<Record<string, TabEntry>>): str
   return Object.values(tabs).flatMap((t) => (t.kind === "terminal" && t.params.terminal ? [t.params.terminal] : []));
 }
 
-/** A running terminal with no tab, given one in the "+" menu's pane (ui.focus.terminal --pane). */
+/** A running terminal with no tab, given one in the "+" menu's pane (terminal.open --pane). */
 export function showTerminalAction(id: string, pane: string): LinkedAction {
   return { terminal: "show", id, pane };
 }

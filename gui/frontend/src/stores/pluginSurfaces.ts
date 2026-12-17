@@ -152,7 +152,7 @@ export async function runPageAction(watchKey: string, key: string): Promise<bool
     await actOnSurface({
       instance: e.instance,
       version: e.version,
-      key,
+      action: key,
       ...(e.context ? { context: e.context } : {}),
     });
     return pending.current();

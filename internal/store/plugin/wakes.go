@@ -52,7 +52,6 @@ const maxFiresPerSecond = 20
 
 func init() {
 	hostMethods[pluginsdk.MethodWakeFire] = (*actor).wakeFire
-	hostCapabilities = append(hostCapabilities, "wakes")
 }
 
 // actorWakes is an actor's wake state: whether the running plugin has been armed

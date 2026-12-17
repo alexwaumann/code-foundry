@@ -13,7 +13,7 @@ import (
 )
 
 // A plugin version may need a newer Code Foundry than this one: its manifest's
-// minHostVersion (docs/notes/plugin-min-host-version.md). update.AtLeast is the rule
+// minHostVersion, or its protocol (incompatible.go). update.AtLeast is the rule for the first
 // (a dev build runs anything; a tip counts as its base version). Such a version is never
 // installed (registry entries are refused before the download, releases after reading
 // the downloaded manifest, before anything is put in place), never offered as an update
@@ -29,6 +29,18 @@ func (m *Manager) hostRuns(minimum string) bool { return update.AtLeast(m.opts.H
 type HeldUpdate struct {
 	UpdateOffer
 	Host string
+	// NeedsHost is the oldest Code Foundry that runs it, "" when only its protocol says that
+	// it needs a newer one.
+	NeedsHost string
+}
+
+// needsHostVersion is minimum, the minHostVersion of a version that needs a newer Code
+// Foundry, unless this one satisfies it and is too old for another reason.
+func (m *Manager) needsHostVersion(minimum string) string {
+	if m.hostRuns(minimum) {
+		return ""
+	}
+	return minimum
 }
 
 // NeedsHostError is a plugin version this Code Foundry is too old for.
@@ -50,42 +62,44 @@ func (m *Manager) needsHost(name, version, minimum string) error {
 	return &NeedsHostError{Name: name, Version: version, MinHost: minimum, Host: m.HostVersion()}
 }
 
-// releaseMinHost reads the minHostVersion of repo's release tag: it downloads this
+// releaseNeeds reads the protocol and the minHostVersion of repo's release tag: it downloads this
 // platform's tarball into a staging folder (removed after), checks its hash when the
 // release has checksums, and reads plugin.json out of it. A release has no index entry
 // to say it, so the update check of a plugin installed from a GitHub release asks this
 // once per new version (checkReleases keeps the answer).
-func (m *Manager) releaseMinHost(ctx context.Context, repo, tag string) (string, error) {
+func (m *Manager) releaseNeeds(ctx context.Context, repo, tag string) (protocol int, minHost string, err error) {
 	staging, err := m.stagingRoot()
 	if err != nil {
-		return "", err
+		return 0, "", err
 	}
 	work, err := os.MkdirTemp(staging, "check-")
 	if err != nil {
-		return "", fmt.Errorf("plugin: staging: %w", err)
+		return 0, "", fmt.Errorf("plugin: staging: %w", err)
 	}
 	defer func() { _ = os.RemoveAll(work) }()
 	f := m.opts.Registry.Fetcher()
 	rel, err := f.ResolveRelease(ctx, repo, tag, registry.Platform(), work)
 	if err != nil {
-		return "", err
+		return 0, "", err
 	}
 	tarball := filepath.Join(work, rel.AssetName)
 	if err := f.Download(ctx, rel.Asset.URL, tarball, nil); err != nil {
-		return "", err
+		return 0, "", err
 	}
 	if rel.Asset.SHA256 != "" {
 		if err := registry.Verify(tarball, rel.Asset.SHA256); err != nil {
-			return "", err
+			return 0, "", err
 		}
 	}
 	data, err := registry.ReadManifest(tarball)
 	if err != nil {
-		return "", err
+		return 0, "", err
 	}
-	mf, _, err := pluginsdk.ParseManifest(data)
-	if err != nil {
-		return "", err
+	mf, foreign := foreignManifest(data)
+	if !foreign {
+		if mf, _, err = pluginsdk.ParseManifest(data); err != nil {
+			return 0, "", err
+		}
 	}
-	return mf.MinHostVersion, nil
+	return mf.Protocol, mf.MinHostVersion, nil
 }

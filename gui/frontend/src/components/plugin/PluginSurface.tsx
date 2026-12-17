@@ -6,7 +6,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tip } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { runCommand, useCommandsStore } from "@/stores/commands";
-import { runPluginAction, usePluginRegistryStore } from "@/stores/pluginRegistry";
+import { runPluginAction, updatePlugin, usePluginRegistryStore } from "@/stores/pluginRegistry";
 import { contextKey, emptyContext, getUiContext } from "@/stores/context";
 import { targetOf, type Tab } from "@/shell/host";
 import { surfaceManifestOf, usePluginsStore } from "@/stores/plugins";
@@ -63,6 +63,46 @@ function EnableButton({ plugin }: { plugin: string }) {
     <Button variant="outline" size="xs" disabled={busy} onClick={() => void runPluginAction(plugin, "enable")} data-testid="plugin-enable">
       Enable
     </Button>
+  );
+}
+
+/** Installs the plugin's newer version, which runs here (plugin.update). */
+function UpdateButton({ plugin, version }: { plugin: string; version: string }) {
+  const busy = usePluginRegistryStore((s) => plugin in s.busy);
+  return (
+    <Button variant="outline" size="xs" disabled={busy} onClick={() => void updatePlugin(plugin)} data-testid="plugin-update">
+      Update to {version}
+    </Button>
+  );
+}
+
+/**
+ * In place of the page of a plugin made for another Code Foundry: what has to be updated, and
+ * Update when its source has a version that runs here. Not a failure: nothing is broken, and a
+ * restart would not help.
+ */
+function NeedsUpdateNotice({ plugin }: { plugin: string }) {
+  const p = usePluginsStore((s) => s.byName[plugin]);
+  if (!p) return null;
+  const name = p.displayName;
+  if (p.needsUpdate === "app") {
+    return (
+      <StateNotice tone="attention" heading={`${name} needs a newer Code Foundry`} testId="plugin-needs-update">
+        {p.dev ? p.lastError : `${name} ${p.version} was made for a newer Code Foundry. Update Code Foundry to use it.`}
+      </StateNotice>
+    );
+  }
+  return (
+    <StateNotice
+      tone="attention"
+      heading={`${name} needs an update`}
+      testId="plugin-needs-update"
+      action={p.updateAvailable ? <UpdateButton plugin={plugin} version={p.updateVersion} /> : undefined}
+    >
+      {p.dev
+        ? p.lastError
+        : `${name} ${p.version} was made for an older Code Foundry. ${p.updateAvailable ? `Version ${p.updateVersion} runs here.` : "No version for this one is available yet."}`}
+    </StateNotice>
   );
 }
 
@@ -139,13 +179,15 @@ export function PluginSurface({ tab }: { tab: Tab }) {
   const showCommand = usePluginsStore((s) => surfaceManifestOf(tab.kind, s)?.showCommand ?? "");
   const listed = useCommandsStore((s) => s.commands.some((c) => c.name === showCommand));
   const failed = usePluginsStore((s) => s.byName[plugin]?.state === "failed");
-  const coming = usePluginsStore((s) => s.byName[plugin]?.enabled === true) && !failed && !listed;
+  // Made for another Code Foundry: it waits for an update, whether it is on or off.
+  const incompatible = usePluginsStore((s) => s.byName[plugin]?.state === "incompatible");
+  const coming = usePluginsStore((s) => s.byName[plugin]?.enabled === true) && !failed && !incompatible && !listed;
 
   // One stream while the tab shows and the surface may show here.
   // The show command answers whether this selection has a shortcut.
   // A saved target can open directly. Its watch still checks availability.
   const unavailable = !target && show === "unavailable";
-  const watching = known && !off && !unavailable;
+  const watching = known && !off && !unavailable && !incompatible;
   useEffect(() => {
     if (!watching) return;
     return startSurfaceWatch(watchKey, { plugin, surface, context: global ? emptyContext : uiContext, ...(target ? { target } : {}) });
@@ -167,7 +209,7 @@ export function PluginSurface({ tab }: { tab: Tab }) {
       </div>
     );
   }
-  return <PluginSurfaceBody tabId={tab.id} watchKey={watchKey} plugin={plugin} surface={surface} unavailable={unavailable && !coming} broken={failed && !listed} off={off} />;
+  return <PluginSurfaceBody tabId={tab.id} watchKey={watchKey} plugin={plugin} surface={surface} unavailable={unavailable && !coming} broken={failed && !listed} off={off} incompatible={incompatible} />;
 }
 
 export interface PluginSurfaceBodyProps {
@@ -191,6 +233,8 @@ export interface PluginSurfaceBodyProps {
   broken?: boolean;
   /** The plugin is turned off: a notice with Enable in place of the page. */
   off?: boolean;
+  /** The plugin was made for another Code Foundry: what to update in place of the page. */
+  incompatible?: boolean;
 }
 
 /** The surface's manifest icon and title, over a tab that has no page to show. */
@@ -214,7 +258,7 @@ function SurfaceHeader({ name, icon, loading }: { name: string; icon: string; lo
  * tab (PluginSurface), a tab whose view the plugin provides (DefaultView) and the shot page
  * (src/shot) draw it.
  */
-export function PluginSurfaceBody({ watchKey, tabId = watchKey, originalView, above, location, setLocation, reusable, plugin, surface, unavailable = false, broken = false, off = false }: PluginSurfaceBodyProps) {
+export function PluginSurfaceBody({ watchKey, tabId = watchKey, originalView, above, location, setLocation, reusable, plugin, surface, unavailable = false, broken = false, off = false, incompatible = false }: PluginSurfaceBodyProps) {
   const kind = `plugin.${plugin}.${surface}`;
   const title = usePluginsStore((s) => surfaceManifestOf(kind, s)?.title ?? "");
   const icon = usePluginsStore((s) => surfaceManifestOf(kind, s)?.icon ?? "");
@@ -233,7 +277,9 @@ export function PluginSurfaceBody({ watchKey, tabId = watchKey, originalView, ab
   const ctx = useMemo<ViewCtx>(() => ({ watchKey, instance }), [watchKey, instance]);
 
   let banner: ReactNode = null;
-  if (off) {
+  if (incompatible || pluginState === "incompatible") {
+    banner = <NeedsUpdateNotice plugin={plugin} />;
+  } else if (off) {
     banner = (
       <StateNotice tone="neutral" heading={`${pluginName} is turned off`} testId="plugin-off" action={<EnableButton plugin={plugin} />}>
         Turn it on to use {title}.

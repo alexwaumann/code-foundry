@@ -56,7 +56,7 @@ func (o *owned) assistant(ctx context.Context, h *pluginsdk.Host) (string, error
 	}
 	for _, t := range list {
 		if t.Title == assistantTitle && (o.threadID == "" || !t.Archived) {
-			o.threadID = t.ThreadID
+			o.threadID = t.ID
 		}
 	}
 	if o.threadID != "" {
@@ -90,8 +90,8 @@ func (o *owned) shell(ctx context.Context, h *pluginsdk.Host) (string, error) {
 		return "", err
 	}
 	for _, t := range list {
-		if t.TerminalID == o.termID || (o.termID == "" && t.Title == shellTitle && t.State == "running") {
-			o.termID = t.TerminalID
+		if t.ID == o.termID || (o.termID == "" && t.Title == shellTitle && t.State == "running") {
+			o.termID = t.ID
 			return o.termID, nil
 		}
 	}
@@ -138,7 +138,7 @@ func (o *owned) openShell(ctx context.Context, h *pluginsdk.Host, uctx pluginsdk
 	if err != nil {
 		return err
 	}
-	_, err = h.Invoke(ctx, "ui.focus.terminal", map[string]string{"id": id}, uctx)
+	_, err = h.Invoke(ctx, "terminal.open", map[string]string{"id": id, "focus": "true"}, uctx)
 	return err
 }
 

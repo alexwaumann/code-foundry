@@ -345,8 +345,7 @@ func argType(t reflect.Type) string {
 // its result, if it has one, and the names that arguments had in a version that pages were
 // written for. Those are nowhere else, so that no new page uses them.
 type mockOperation struct {
-	Result string            `json:"result,omitempty"`
-	Was    map[string]string `json:"was,omitempty"`
+	Result string `json:"result,omitempty"`
 }
 
 // mockType is a result's object or enum. A member's type is "string", "number", "boolean",
@@ -383,15 +382,7 @@ func mockOperations(ops []pageapi.Operation) mockFileContent {
 		if op.Result() != reflect.TypeFor[pageapi.None]() {
 			known.Result = out.ref(op.Result())
 		}
-		for _, f := range op.OutsideArgs() {
-			if f.Was != "" {
-				if known.Was == nil {
-					known.Was = map[string]string{}
-				}
-				known.Was[f.Was] = f.Name
-			}
-		}
-		if known.Result != "" || known.Was != nil {
+		if known.Result != "" {
 			out.Operations[op.Name] = known
 		}
 	}

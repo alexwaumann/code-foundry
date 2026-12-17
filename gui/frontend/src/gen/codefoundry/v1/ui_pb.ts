@@ -572,7 +572,7 @@ export const UiIntent_StageComposerSchema: GenMessage<UiIntent_StageComposer> = 
  * InvokeCommand asks the GUI to run a command through its normal flow (runCommand):
  * a command that asks first shows the daemon's own confirm dialog, and the user
  * decides. A plugin's host/invoke with confirm "ask" sends it (caller
- * "plugin:<name>"); the plugin learns the outcome from events.
+ * "plugin:<name>"). Nothing tells the plugin what the user said.
  *
  * @generated from message codefoundry.v1.UiIntent.InvokeCommand
  */

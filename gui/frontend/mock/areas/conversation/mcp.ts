@@ -1,7 +1,7 @@
 /**
  * A thread's MCP servers (internal/store/thread/mcp.go, internal/command/commands_mcp.go):
  * McpStatus and McpReconnect with the store's refusals, thread.mcp's FormatMcpStatus table,
- * thread.mcp-reconnect's words, and view.open.mcp (with its old name view.panel.mcp).
+ * thread.mcp-reconnect's words, and view.open.mcp.
  * The servers and the reconnect's outcome are mock/mcp.ts's fixtures.
  */
 import { timestampDate, type Timestamp } from "@bufbuild/protobuf/wkt";
@@ -136,6 +136,5 @@ export function mcpCommands(world: World): CommandEntry[] {
       },
     }),
     open("view.open.mcp"),
-    open("view.panel.mcp"),
   ];
 }

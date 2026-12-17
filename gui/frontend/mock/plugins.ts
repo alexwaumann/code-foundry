@@ -43,7 +43,7 @@ interface Backend {
   files: NonNullable<ViewInit["pageAssets"]>;
   page: (i: SurfaceInstance) => MockPage;
   act?: Record<string, (i: SurfaceInstance, host: PageHost, ctx: UiContext | undefined) => void | Promise<void>>;
-  requests?: Record<string, (i: SurfaceInstance, host: PageHost, input: Record<string, unknown>) => unknown>;
+  requests?: Record<string, (i: SurfaceInstance, host: PageHost, input: Record<string, unknown>, ctx: UiContext | undefined) => unknown>;
 }
 
 const MIME: Record<string, string> = { html: "text/html", js: "text/javascript", css: "text/css" };
@@ -92,7 +92,7 @@ const BACKENDS: Record<string, Backend> = {
         host.pin(i.threadId, false);
       },
       "open-assistant": (_i, host, ctx) => host.invoke("thread.open", { id: HELLO_THREAD, focus: "true" }, ctx),
-      "open-clock": (_i, host, ctx) => host.invoke("ui.focus.terminal", { id: host.clock() }, ctx),
+      "open-clock": (_i, host, ctx) => host.invoke("terminal.open", { id: host.clock(), focus: "true" }, ctx),
     },
     requests: {
       "ask-assistant": (_i, host, input) => {
@@ -218,10 +218,10 @@ export class SurfaceInstance {
     await run(this, host, ctx);
   }
 
-  request(name: string, host: PageHost, input: Record<string, unknown>): unknown {
+  request(name: string, host: PageHost, input: Record<string, unknown>, ctx: UiContext | undefined): unknown {
     const run = this.backend?.requests?.[name];
     if (!run) throw new Error(`unknown request ${goQuote(name)}`);
-    return run(this, host, input);
+    return run(this, host, input, ctx);
   }
 
   close(): void {

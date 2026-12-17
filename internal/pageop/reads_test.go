@@ -101,18 +101,6 @@ func TestWrongArguments(t *testing.T) {
 	}
 }
 
-// Nothing but pr.checks has an argument with an old name: a new one is declared under the
-// name it should have.
-func TestOldNames(t *testing.T) {
-	for _, op := range pageapi.Operations() {
-		for _, f := range op.OutsideArgs() {
-			if f.Was != "" && (op.Name != "pr.checks" || f.Name != "repo" || f.Was != "repo-slug") {
-				t.Errorf("%s: %s was %s", op.Name, f.Name, f.Was)
-			}
-		}
-	}
-}
-
 // diffGitHub has one pull request with a patch.
 type diffGitHub struct {
 	codefoundryv1connect.UnimplementedGhServiceHandler

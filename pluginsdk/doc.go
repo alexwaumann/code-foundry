@@ -23,7 +23,7 @@
 //
 // with a manifest declaring the command:
 //
-//	{"name": "hello", "version": "0.1.0", "protocol": 1, "exec": ["bin/hello"],
+//	{"name": "hello", "version": "0.1.0", "protocol": 2, "exec": ["bin/hello"],
 //	 "commands": [{"name": "greet", "title": "Greet"}]}
 //
 // The package has no dependencies outside the standard library, so a plugin repository

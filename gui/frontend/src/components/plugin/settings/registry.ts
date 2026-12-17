@@ -56,11 +56,13 @@ export function entryPill(e: Pick<IndexEntryView, "installedVersion" | "relation
 
 /**
  * The row's one action: Install when nothing of the name is installed, Update when its own source lists a newer version,
- * else none. Where either would be, an entry this Code Foundry is too old for says what it needs instead ("needs-host").
+ * else none. Where either would be, a version this Code Foundry does not run says why instead: it needs a newer Code
+ * Foundry ("needs-host"), or it was made for an older one ("made-for-older").
  */
-export function entryAction(e: Pick<IndexEntryView, "relation" | "needsHost">): "install" | "update" | "needs-host" | null {
+export function entryAction(e: Pick<IndexEntryView, "relation" | "needsUpdate">): "install" | "update" | "needs-host" | "made-for-older" | null {
   if (e.relation !== "not-installed" && e.relation !== "update") return null;
-  if (e.needsHost) return "needs-host";
+  if (e.needsUpdate === "app") return "needs-host";
+  if (e.needsUpdate === "plugin") return "made-for-older";
   return e.relation === "not-installed" ? "install" : "update";
 }
 

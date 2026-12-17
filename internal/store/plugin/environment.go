@@ -25,7 +25,7 @@ import (
 // directories, optionally limited to some projects, whenever it changes. The store
 // validates it, keeps it in memory and in SQLite (the last push per plugin, so a daemon
 // restart spawns with it before the plugin pushes again, for a plugin whose manifest
-// declares permissions.sessionEnv), and the thread store reads it
+// declares sessionEnv), and the thread store reads it
 // at every spawn through SessionEnvironment (the daemon's spawn extras): a map lookup,
 // except that a spawn may wait up to EnvWait for a plugin still starting. Plugins apply
 // in name order; a key an earlier plugin sets is dropped with an issue. Disabling or
@@ -155,7 +155,6 @@ type envState struct {
 
 func init() {
 	hostMethods[pluginsdk.MethodSetEnvironment] = (*actor).setEnvironment
-	hostCapabilities = append(hostCapabilities, "sessionEnv")
 }
 
 // expandHome turns a leading "~/" into home.
@@ -471,7 +470,7 @@ func (m *Manager) waitEnvironments(ctx context.Context, thread string) {
 	var wait []pending
 	m.mu.Lock()
 	for name, e := range m.entries {
-		if e.actor == nil || !e.manifest.Permissions.SessionEnv {
+		if e.actor == nil || !e.manifest.SessionEnv {
 			continue
 		}
 		if e.state != StateStarting && e.state != StateRunning {

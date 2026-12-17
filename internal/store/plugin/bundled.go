@@ -79,8 +79,8 @@ func readBundle(root fs.FS, name string) (*bundle, error) {
 	if err != nil {
 		return nil, err
 	}
-	if mf.Name != name || mf.UIVersion != pluginsdk.UIVersion || !mf.FrontendOnly() || mf.Protocol != pluginsdk.ProtocolVersion {
-		return nil, fmt.Errorf("expected a frontend-only UI %d package named %q for protocol %d", pluginsdk.UIVersion, name, pluginsdk.ProtocolVersion)
+	if mf.Name != name || !mf.FrontendOnly() {
+		return nil, fmt.Errorf("expected a package without an executable named %q", name)
 	}
 	files, err := pack.ReadEmbeddedFrontend(source, mf)
 	if err != nil {
@@ -149,7 +149,7 @@ func (m *Manager) browseBundles(snap *Snapshot, out *BrowseResult) {
 		e := BrowseEntry{Entry: registry.Entry{Name: name, DisplayName: mf.DisplayName, Description: mf.Description,
 			Version: mf.Version, Protocol: mf.Protocol, MinHostVersion: mf.MinHostVersion,
 			Registry: bundleSource},
-			Bundled: true, Relation: RelationNotInstalled, Host: m.HostVersion(), NeedsHost: !m.hostRuns(mf.MinHostVersion)}
+			Bundled: true, Relation: RelationNotInstalled, Host: m.HostVersion(), NeedsUpdate: updateNeed(m.needsHost(name, mf.Version, mf.MinHostVersion)), NeedsHost: m.needsHostVersion(mf.MinHostVersion)}
 		if p, ok := snap.Plugin(name); ok {
 			e.Installed = &p
 			e.Relation = RelationInstalled

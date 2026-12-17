@@ -22,7 +22,6 @@ h := plugintest.Start(t, plugin(), plugintest.Options{
 		// answers the plugin's host/invoke calls; nil answers "unknown command"
 		return pluginsdk.CommandResult{Message: "sent"}, nil
 	},
-	Capabilities: []string{"surfaces", "view.page.v2"}, // what h.HasCapability sees; nil = the real host's (plugintest.HostCapabilities)
 	Secrets:      map[string]string{"token": "t0k"},  // stored before Init runs
 	DataDir:      dir,                                // default t.TempDir(); h.DataDir() returns it
 	Data:         []plugintest.Data{plugintest.DataOf(pageapi.PRBranch, args, value)}, // what pluginsdk.Read and Watch get
@@ -41,7 +40,6 @@ Drive it like the host:
 | `h.Act(ctx, pluginsdk.SurfaceAct{Instance: inst, Action: "retry"})` | one of the page's actions (Version 0 = the latest). The daemon refuses one that the page does not have now; here it reaches the handler |
 | `h.RequestPage(ctx, pluginsdk.PageRequest{Instance: inst, Name: "set-count", Input: json.RawMessage(`{"count":1}`)}, &reply)` | one of the page's requests, its reply decoded into `reply` |
 | `h.Visibility(instance, false)`, `h.CloseSurface(instance)`, `h.CloseSurfaceFor(instance, pluginsdk.CloseContextGone)` | visibility and close notifications (`CloseSurface` says `idle`) |
-| `h.Event(pluginsdk.Event{Subscription: "sub-1", Event: json.RawMessage(...)})` | an `events/event` |
 | `h.Ping(ctx)`, `h.Shutdown(ctx)` | ping; shutdown and what `Serve` returned |
 | `h.SetSecret(key, value)` | a secret as if the user had stored it |
 | `h.SetData(plugintest.DataOf(pageapi.PRBranch, args, value))`, `h.SetData(plugintest.DataError(pageapi.PRBranch, args, pageapi.Unavailable, "offline"))` | what a resource answers from now on, for the arguments that the plugin gives: its watches hear it if what they select changed, and after `Unavailable` or `Failed` still have the value from before (`Kept`). Anything else is `not-found`. Refuses a wrong path as the host does |
@@ -49,8 +47,8 @@ Drive it like the host:
 | `h.PressAction(ctx, key, 0)`, `h.DismissNotification(key)` | the user on a notification: a command action runs the plugin's command with its args and no context (send, start and open are recorded: `h.PressedActions()`), then resolves it if the action does; dismissing keeps a re-post of the same content dismissed |
 
 And read what the plugin did: `h.View(instance)` (the last page's JSON), `h.Version(instance)`,
-`h.Toasts()`, `h.Logs()`, `h.Flags()`, `h.Contexts()`, `h.Environments()`,
-`h.Subscriptions()`, `h.DataWatches()` (those it has now: a closed surface has none left),
+`h.Toasts()`, `h.Logs()`, `h.Contexts()`, `h.Environments()`,
+`h.DataWatches()` (those it has now: a closed surface has none left),
 `h.Invocations()` (allowed or not), `h.Secret(key)`, and the
 wake fires: `h.WakeFires()` (each `WakeFire`) with `h.WakeDelivered()` (how many of the fake's
 subscriptions each reached, by the host's match rule). `Options.Wakes` (the manifest's
@@ -68,7 +66,7 @@ every call the plugin makes to the host, and every 20 ms, so the condition may r
 plugin's own state too (behind its mutex). On timeout it fails the test with the
 plugin's last log lines: a page `UpdatePage` refused inside a goroutine shows up there
 (the previous one stays, so a test waiting for "loaded" just times out). Calls that are
-requests (`UpdatePage`, `SetFlag`, `Invoke`, secrets) are recorded before the plugin's
+requests (`UpdatePage`, `Invoke`, secrets) are recorded before the plugin's
 handler returns, so after `h.Act` or `h.Command` returns their effects are visible
 without waiting; notifications (`Log`, `Toast`, `SetContext`) and anything from another
 goroutine need `WaitFor`.
@@ -149,10 +147,6 @@ line). Wait on the last thing the plugin does, not an intermediate counter.
 sleeping; for pollers, make the interval a field the test shortens. That a poller stops
 when its work is done is testable too: count the fake `Invoke` (or `gh`) calls, wait a few
 intervals, and check the count did not grow.
-
-**A plugin still on `SetFlag`** (deprecated, `removals.md`): the fake shows each flag as
-a notification, as the host does (`h.Notification("flag:s-1")`, `h.SeeThread(id)` for the
-user opening the thread); `Options.Flags` seeds the ones `h.Flags()` reports in Init.
 
 **Wake sources**: subscribe with the args an agent would give, make the event happen
 (or shorten the poll interval), and check `h.WakeFires()` for the source, match, title and

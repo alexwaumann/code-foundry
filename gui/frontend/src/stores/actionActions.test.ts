@@ -66,7 +66,7 @@ describe("openFailedRun", () => {
     useUiStore.getState().select({ kind: "view", name: "projects" });
   });
 
-  it("a terminal run: its tab (ui.focus.terminal), the keyboard in it", () => {
+  it("a terminal run: its tab (terminal.open), the keyboard in it", () => {
     useTerminalsStore.setState({ byId: { "t-1": { id: "t-1", labels: { kind: "action" } } as never }, order: ["t-1"] });
     useActionDialogStore.setState({ runId: null });
     openFailedRun(finished({ terminalId: "t-1" }));

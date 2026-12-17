@@ -50,7 +50,7 @@ type Command struct {
 	NoKeybinding bool
 	// NoPalette marks a command the GUI palette does not list: a query whose only output
 	// is a text toast (listings, thread.get, settings.get), a verb for the model or the
-	// CLI to drive the app (ui.notify, thread.respond, view.panel.file), or one whose
+	// CLI to drive the app (ui.notify, thread.respond, view.open.file), or one whose
 	// required arg is an opaque id the palette can only take as typed text (a plugin
 	// name, a repo slug and PR number) where a page offers the action on the right row.
 	// The CLI, pages and chords still have it (palette_test.go keeps the list).

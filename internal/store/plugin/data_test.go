@@ -133,7 +133,7 @@ func dataPlugin() pluginsdk.Plugin {
 func withDataPlugin(t *testing.T) *clock {
 	t.Helper()
 	c := newClock(t)
-	mf := pluginsdk.Manifest{Name: "data", DisplayName: "Data", Version: "0.1.0", Protocol: 1, Exec: []string{"bin/plugin"}}
+	mf := pluginsdk.Manifest{Name: "data", DisplayName: "Data", Version: "0.1.0", Protocol: pluginsdk.ProtocolVersion, Exec: []string{"bin/plugin"}}
 	for _, name := range []string{"heard", "refused", "many", "large"} {
 		mf.Commands = append(mf.Commands, pluginsdk.CommandSpec{Name: name, Title: name, TimeoutSeconds: 20})
 	}

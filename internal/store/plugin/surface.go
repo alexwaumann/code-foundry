@@ -138,9 +138,7 @@ type ActRequest struct {
 	Ref      SurfaceRef
 	// Version acted on; 0 is the current one.
 	Version uint64
-	// Key is the action's (pluginsdk.PageAction), and Action is another name of it: one of
-	// them is enough.
-	Key    string
+	// Action is the key of one of the page's actions (pluginsdk.PageAction).
 	Action string
 	// Context is what the acting panel shows (the plugin's SurfaceAct.Context); when it
 	// is empty and Ref names the instance, Ref's context.

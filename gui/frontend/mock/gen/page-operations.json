@@ -180,17 +180,11 @@
     "plugin.logs": {
       "result": "PluginLog"
     },
-    "plugin.removals": {
-      "result": "SDKRemovals"
-    },
     "pr.branch": {
       "result": "GetBranchPullRequestsResponse"
     },
     "pr.checks": {
-      "result": "PullRequestChecks",
-      "was": {
-        "repo-slug": "repo"
-      }
+      "result": "PullRequestChecks"
     },
     "pr.dashboard": {
       "result": "GetDashboardResponse"
@@ -288,6 +282,9 @@
     "terminal.list": {
       "result": "TerminalListResult"
     },
+    "terminal.open": {
+      "result": "NavigationResult"
+    },
     "terminal.text": {
       "result": "TerminalRows"
     },
@@ -326,6 +323,9 @@
     },
     "thread.mcp": {
       "result": "ThreadMCPStatus"
+    },
+    "thread.open": {
+      "result": "NavigationResult"
     },
     "thread.pending": {
       "result": "PendingRequests"
@@ -4458,6 +4458,11 @@
           "type": "PluginState"
         },
         {
+          "name": "needsUpdate",
+          "type": "PluginUpdateNeed",
+          "optional": true
+        },
+        {
           "name": "enabled",
           "type": "boolean"
         },
@@ -4672,7 +4677,8 @@
         },
         {
           "name": "minHostVersion",
-          "type": "string"
+          "type": "string",
+          "optional": true
         },
         {
           "name": "hostVersion",
@@ -4793,7 +4799,7 @@
           "type": "number"
         },
         {
-          "name": "time",
+          "name": "at",
           "type": "time",
           "optional": true
         },
@@ -4886,6 +4892,11 @@
           "empty": true
         },
         {
+          "name": "needsUpdate",
+          "type": "PluginUpdateNeed",
+          "optional": true
+        },
+        {
           "name": "artifacts",
           "type": "PluginArtifact[]"
         }
@@ -4964,7 +4975,8 @@
         "crashed",
         "stopping",
         "stopped",
-        "failed"
+        "failed",
+        "incompatible"
       ]
     },
     "PluginSurface": {
@@ -5008,6 +5020,12 @@
           "type": "string",
           "optional": true
         }
+      ]
+    },
+    "PluginUpdateNeed": {
+      "values": [
+        "plugin",
+        "app"
       ]
     },
     "PluginWake": {
@@ -6178,54 +6196,6 @@
       "values": [
         "user",
         "team"
-      ]
-    },
-    "SDKRemoval": {
-      "fields": [
-        {
-          "name": "symbols",
-          "type": "string[]"
-        },
-        {
-          "name": "method",
-          "type": "string",
-          "optional": true
-        },
-        {
-          "name": "replacement",
-          "type": "string"
-        },
-        {
-          "name": "hint",
-          "type": "string"
-        },
-        {
-          "name": "stage",
-          "type": "SDKRemovalStage"
-        },
-        {
-          "name": "deprecated",
-          "type": "string"
-        },
-        {
-          "name": "retired",
-          "type": "string",
-          "optional": true
-        }
-      ]
-    },
-    "SDKRemovalStage": {
-      "values": [
-        "deprecated",
-        "retired"
-      ]
-    },
-    "SDKRemovals": {
-      "fields": [
-        {
-          "name": "removals",
-          "type": "SDKRemoval[]"
-        }
       ]
     },
     "SearchActivityState": {

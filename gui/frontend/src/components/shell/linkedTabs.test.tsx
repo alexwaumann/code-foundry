@@ -151,7 +151,7 @@ describe("the pane's + menu", () => {
     expect(entries(menu)).toEqual(["New thread⌘N", "Terminal", "make dev", "zsh · notes", "Pull Requests", "Projects"]);
     fireEvent.click(within(menu).getByText("make dev"));
     await settle();
-    expect(runs).toEqual([{ name: "ui.focus.terminal", args: { id: "t-dev", pane: "p-2" }, thread: "" }]);
+    expect(runs).toEqual([{ name: "terminal.open", args: { id: "t-dev", pane: "p-2" }, thread: "" }]);
   });
 });
 

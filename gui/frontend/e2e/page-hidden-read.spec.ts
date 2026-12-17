@@ -62,7 +62,7 @@ test.beforeEach(async ({ page }) => {
 test("a plugin's page reads what changed behind another tab once it is in view", async ({ page }) => {
   await devPlugin("/Users/dev/src/side-viewer", {
     "ui/index.html": PAGE,
-    "plugin.json": JSON.stringify({ name: "side-viewer", displayName: "Side Viewer", version: "0.1.0", protocol: 1, uiVersion: 2, surfaces: [{ id: "diff", title: "Changes", scope: "worktree", provides: "diff", entry: "ui/index.html" }] }),
+    "plugin.json": JSON.stringify({ name: "side-viewer", displayName: "Side Viewer", version: "0.1.0", protocol: 2, surfaces: [{ id: "diff", title: "Changes", scope: "worktree", provides: "diff", entry: "ui/index.html" }] }),
   });
   await mockPost("settings/external?plugins.diff_view=plugin.side-viewer.diff");
   await openBeside(page, "diff", { project: "repo-cf", worktree: CF });

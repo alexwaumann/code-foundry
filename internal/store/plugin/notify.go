@@ -44,7 +44,6 @@ const maxNotifyPerSecond = 10
 func init() {
 	hostMethods[pluginsdk.MethodNotificationPost] = (*actor).notificationPost
 	hostMethods[pluginsdk.MethodNotificationWithdraw] = (*actor).notificationWithdraw
-	hostCapabilities = append(hostCapabilities, pluginsdk.NotificationsCapability)
 }
 
 // notificationPost serves notification/post.
@@ -112,9 +111,6 @@ func (a *actor) notificationWithdraw(ctx context.Context, params json.RawMessage
 // the plugin's manifest commands, with args that command declares; the rest is the
 // store's check (Check).
 func (a *actor) checkNotification(method string, n pluginsdk.Notification) error {
-	if strings.HasPrefix(strings.TrimSpace(n.Key), pluginsdk.FlagKeyPrefix) {
-		return pluginsdk.NewError(pluginsdk.CodeInvalidParams, "%s: key %q: keys starting with %q are the host's (thread flags)", method, n.Key, pluginsdk.FlagKeyPrefix)
-	}
 	pl, _ := a.m.Snapshot().Plugin(a.name)
 	for i, act := range n.Actions {
 		if act.Kind != pluginsdk.ActionCommand {

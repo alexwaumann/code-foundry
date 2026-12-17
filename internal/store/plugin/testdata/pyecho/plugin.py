@@ -12,7 +12,7 @@ for line in sys.stdin:
     m = json.loads(line)
     method, mid, p = m.get("method"), m.get("id"), m.get("params") or {}
     if method == "initialize":
-        send({"id": mid, "result": {"protocol": 1, "capabilities": ["ping"]}})
+        send({"id": mid, "result": {"protocol": 2, "capabilities": ["ping"]}})
     elif method == "ping":
         send({"id": mid, "result": {}})
     elif method == "shutdown":

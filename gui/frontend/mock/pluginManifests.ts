@@ -9,12 +9,6 @@ import { readFileSync } from "node:fs";
 import { HOME } from "./filesystem";
 import { readManifest } from "./pluginSource";
 
-/** The fields of pluginsdk.Permissions that still tell the host something; none limits a plugin. */
-export interface Perms {
-  capabilities?: string[];
-  sessionEnv?: boolean;
-}
-
 /** pluginsdk.ArgSpec of a manifest command or wake source. */
 export interface ManifestArg {
   name: string;
@@ -64,11 +58,11 @@ export interface Manifest {
   description: string;
   protocol?: number;
   exec: string[];
-  permissions?: Perms;
+  sessionEnv?: boolean;
+  background?: boolean;
   commands: ManifestCommand[];
   surfaces: ManifestSurface[];
   wakes: ManifestWake[];
-  uiVersion?: number;
   minHostVersion?: string;
 }
 
@@ -80,7 +74,7 @@ export function manifest(m: Partial<Manifest> & Pick<Manifest, "name" | "version
     commands: [],
     surfaces: [],
     wakes: [],
-    protocol: 1,
+    protocol: 2,
     ...m,
   };
 }

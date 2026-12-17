@@ -3,8 +3,8 @@
 // registry-entry writes a plugin's entry for a Code Foundry plugin registry
 // (its plugins/<name>.json) from plugin.json and the
 // release's SHA256SUMS: name, display name, description, repository, version, protocol,
-// minHostVersion when plugin.json has one, all eight permission keys, and the darwin/arm64 and darwin/amd64 tarball URLs of the
-// GitHub release v<version> with their hashes. `make registry-entry` runs it:
+// minHostVersion when plugin.json has one, and the darwin/arm64 and darwin/amd64 tarball URLs
+// of the GitHub release v<version> with their hashes. `make registry-entry` runs it:
 //
 //	go run scripts/registry-entry.go -repo owner/name -sums dist/SHA256SUMS.release -out dist/<name>.json
 package main
@@ -21,23 +21,6 @@ import (
 	"github.com/alexwaumann/code-foundry/pluginsdk"
 )
 
-// permissions is pluginsdk.Permissions with every key written, for Code Foundry versions
-// that still enforce it.
-type permissions struct {
-	Capabilities []string `json:"capabilities,omitempty"`
-	Commands     []string `json:"commands"`
-	Events       []string `json:"events"`
-	ThreadStatus bool     `json:"threadStatus"`
-	SessionEnv   bool     `json:"sessionEnv"`
-	Secrets      bool     `json:"secrets"`
-	Threads      bool     `json:"threads"`
-	Terminals    bool     `json:"terminals"`
-	API          bool     `json:"api"`
-	// Notifications is written only when set: a registry whose schema predates it takes
-	// every other entry unchanged.
-	Notifications bool `json:"notifications,omitempty"`
-}
-
 type artifact struct {
 	URL    string `json:"url"`
 	SHA256 string `json:"sha256"`
@@ -52,7 +35,6 @@ type entry struct {
 	Protocol    int    `json:"protocol"`
 	// MinHostVersion is the oldest Code Foundry the version runs on, when plugin.json says.
 	MinHostVersion string              `json:"minHostVersion,omitempty"`
-	Permissions    permissions         `json:"permissions"`
 	Artifacts      map[string]artifact `json:"artifacts"`
 }
 
@@ -84,13 +66,9 @@ func run(manifestPath, sumsPath, repo, out string) error {
 	if err != nil {
 		return err
 	}
-	p := m.Permissions.Normalize()
 	e := entry{
 		Name: m.Name, DisplayName: m.DisplayNameOr(), Description: m.Description, Repo: repo,
 		Version: m.Version, Protocol: m.Protocol, MinHostVersion: m.MinHostVersion,
-		Permissions: permissions{Capabilities: p.Capabilities, Commands: orEmpty(p.Commands), Events: orEmpty(p.Events), ThreadStatus: p.ThreadStatus,
-			SessionEnv: p.SessionEnv, Secrets: p.Secrets, Threads: p.Threads, Terminals: p.Terminals, API: p.API,
-			Notifications: p.Notifications},
 		Artifacts: map[string]artifact{},
 	}
 	for _, arch := range []string{"arm64", "amd64"} {
@@ -132,11 +110,4 @@ func readSums(path string) (map[string]string, error) {
 		}
 	}
 	return out, sc.Err()
-}
-
-func orEmpty(s []string) []string {
-	if s == nil {
-		return []string{}
-	}
-	return s
 }

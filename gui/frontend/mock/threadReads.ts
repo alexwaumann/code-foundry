@@ -116,6 +116,13 @@ function listThreads({ world, args }: PageRead) {
   };
 }
 
+/** thread.list's total with no arguments, without the rows: what hello's watch of it selects. */
+export function threadTotal(world: PageRead["world"]): number {
+  return lifecycle.list(world, {
+    all: false, includeArchived: false, includeResident: false, project: "", workspace: "", createdBy: "", descendantsOf: "", labels: [""], owner: pluginOwner(""),
+  }).threads.length;
+}
+
 // ---- What was said ---------------------------------------------------------------------
 
 // The sizes of a page of a conversation (thread_transcript.go).

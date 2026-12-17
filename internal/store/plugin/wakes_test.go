@@ -95,7 +95,7 @@ func wakesPlugin() pluginsdk.Plugin {
 
 func wakesManifest(name string) pluginsdk.Manifest {
 	return pluginsdk.Manifest{
-		Name: name, DisplayName: "Wakes " + name, Version: "0.1.0", Protocol: 1, Exec: []string{"bin/plugin"},
+		Name: name, DisplayName: "Wakes " + name, Version: "0.1.0", Protocol: pluginsdk.ProtocolVersion, Exec: []string{"bin/plugin"},
 		Commands: []pluginsdk.CommandSpec{
 			{Name: "armed", Title: "Armed"},
 			{Name: "signals", Title: "Signals"},

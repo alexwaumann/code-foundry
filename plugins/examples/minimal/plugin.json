@@ -3,8 +3,7 @@
   "displayName": "Minimal",
   "version": "0.1.0",
   "description": "The smallest complete Code Foundry plugin: one command and one side-panel surface per thread.",
-  "protocol": 1,
-  "uiVersion": 2,
+  "protocol": 2,
   "exec": ["bin/minimal"],
   "commands": [
     {

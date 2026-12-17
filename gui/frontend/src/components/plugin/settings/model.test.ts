@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { PluginView } from "@/api/plugin";
 import type { OverflowItem } from "@/components/projects/OverflowMenu";
-import { entryNames, groupedIds, hasUpdate, hostNeedSentence, matchesEntry, NOT_AVAILABLE, pluginGroup, pluginMain, pluginMenu, registriesSummary, rowPill, searchedIds, updatablePlugins } from "./model";
+import { entryNames, groupedIds, hasUpdate, hostNeedSentence, hostNeedWords, matchesEntry, NOT_AVAILABLE, pluginGroup, pluginMain, pluginMenu, registriesSummary, rowPill, searchedIds, updatablePlugins } from "./model";
 
 function plugin(o: Partial<PluginView> & { name: string }): PluginView {
   return {
@@ -9,6 +9,7 @@ function plugin(o: Partial<PluginView> & { name: string }): PluginView {
     version: "1.0.0",
     description: "",
     state: "running",
+    needsUpdate: null,
     enabled: true,
     dev: false,
     devPath: "",
@@ -45,6 +46,8 @@ describe("the groups", () => {
     ["a dev link's update is not one", { updateAvailable: true, dev: true }, "running"],
     ["crashed", { state: "crashed" as const }, "needs"],
     ["failed", { state: "failed" as const }, "needs"],
+    ["made for another Code Foundry", { state: "incompatible" as const, needsUpdate: "plugin" as const }, "needs"],
+    ["made for another Code Foundry, turned off", { state: "incompatible" as const, needsUpdate: "app" as const, enabled: false }, "needs"],
     ["disabled", { state: "disabled" as const, enabled: false }, "disabled"],
     ["new, never enabled", { state: "disabled" as const, enabled: false, needsConsent: true }, "disabled"],
   ])("%s", (_name, o, want) => {
@@ -85,6 +88,8 @@ describe("a row", () => {
     ["crashed", { state: "crashed" as const }, "Crashed"],
     ["failed", { state: "failed" as const }, "Failed"],
     ["starting", { state: "starting" as const }, "Starting"],
+    ["made for an older Code Foundry", { state: "incompatible" as const, needsUpdate: "plugin" as const }, "Needs an update"],
+    ["made for a newer Code Foundry", { state: "incompatible" as const, needsUpdate: "app" as const }, "Needs a newer Code Foundry"],
   ])("pill: %s", (_name, o, want) => {
     expect(rowPill(plugin({ name: "x", ...o }))?.label ?? null).toBe(want);
   });
@@ -112,6 +117,10 @@ describe("a row", () => {
 
   it("a held update says what it needs and what this is", () => {
     expect(hostNeedSentence(held)).toBe("Version 1.4.0 needs Code Foundry 0.31.0 or newer. You have 0.29.2.");
+    expect(hostNeedWords("1.4.0", "0.31.0")).toBe("1.4.0 needs Code Foundry 0.31.0");
+    // Made for a newer Code Foundry, its author naming no release.
+    expect(hostNeedSentence({ ...held, minHostVersion: "" })).toBe("Version 1.4.0 was made for a newer Code Foundry. You have 0.29.2.");
+    expect(hostNeedWords("", "")).toBe("Needs a newer Code Foundry");
     // It is no update: not in Needs you, not in Update all.
     const p = plugin({ name: "x", heldUpdate: held });
     expect(hasUpdate(p)).toBe(false);
@@ -137,6 +146,7 @@ describe("the row's menu", () => {
     ["a disabled one", plugin({ name: "p", enabled: false, surfaces: [surface("a")] }), ["Logs", "Secrets", "---", "Uninstall"]],
     ["with surfaces", plugin({ name: "p", surfaces: [surface("a"), surface("b")] }), ["Open A", "Open B", "Restart", "Logs", "Secrets", "---", "Uninstall"]],
     ["a dev plugin", plugin({ name: "p", dev: true }), ["Restart", "Logs", "Secrets", "Reload", "---", "Uninstall"]],
+    ["one made for another Code Foundry", plugin({ name: "p", state: "incompatible", needsUpdate: "plugin", surfaces: [surface("a")] }), ["Logs", "Secrets", "---", "Uninstall"]],
   ])("%s", (_name, p, want) => {
     expect(labels(menu(p))).toEqual(want);
   });

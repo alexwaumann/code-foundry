@@ -11,6 +11,7 @@ import { ArgType, UiContextSchema, type UiContext } from "../src/gen/codefoundry
 import { daemonCommand, declaredCommand } from "./gen";
 import { checkRequired, confirmDigest, expandPath, fromUser, goQuote, missingContextArg, unnamedConfirm, unnamedQuestion, parseArgs, renderConfirm, resolveIds, shortIdHint, unnamed, type Answer, type CallContext, type IdKind } from "./invoke";
 import { areaCommands } from "./areas";
+import { threadTotal } from "./threadReads";
 import { asDaemonDeclares, listOrder, verb, type CmdDef, type CommandEntry } from "./command";
 import { ActionIcon, ActionRunMode } from "../src/gen/codefoundry/v1/action_pb";
 import { EventSource, type EventSchema } from "../src/gen/codefoundry/v1/events_pb";
@@ -909,7 +910,7 @@ export class World {
     // The pages it owned have no owner now: the page source says so, as the daemon's (api/page_events.go).
     if (v.event?.case === "removedId") this.pages.publish({ removedThread: v.event.value });
     // A surface whose thread was archived or removed closes (internal/store/plugin surface_close.go).
-    this.plugins.threadsChanged(v.event?.case ?? "");
+    this.plugins.threadsChanged();
     // Its open WatchThread streams end with NotFound, as the daemon's (api/thread.go).
     if (v.event?.case === "removedId") this.logs.removed(v.event.value);
   });
@@ -1202,7 +1203,7 @@ export class World {
     removeThread: (id) => {
       if (this.threads.has(id)) this.forgetThread(id);
     },
-    threadListEvents: () => this.events.published(EventSource.THREAD_LIST),
+    threadTotal: () => threadTotal(this),
     // A plugin's folder as the mock disk has it: POST /__mock/fs/write of its plugin.json, /__mock/fs/remove of the folder or the file.
     pluginSource: (dir) => {
       const f = this.files;

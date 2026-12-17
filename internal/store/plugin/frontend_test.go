@@ -36,7 +36,7 @@ func TestFrontendLifecycle(t *testing.T) {
 		}
 	}
 	write("ui/index.html", "first")
-	write("plugin.json", `{"name":"demo","protocol":1,"uiVersion":2,"version":"1.0.0","surfaces":[{"id":"board","title":"Board","entry":"ui/index.html"}]}`)
+	write("plugin.json", `{"name":"demo","protocol":2,"version":"1.0.0","surfaces":[{"id":"board","title":"Board","entry":"ui/index.html"}]}`)
 	ctx := t.Context()
 	m := e.start()
 	res, err := m.Enable(ctx, "demo", false)
@@ -61,11 +61,11 @@ func TestFrontendLifecycle(t *testing.T) {
 	if pg.BackgroundOwner != "" || string(pg.Files[pg.Entry].Data) != "first" || !strings.Contains(string(first.JSON), `"actions":[{"key":"open-thread","label":"Open thread"},{"key":"open-terminal","label":"New terminal"}]`) || !strings.Contains(string(pg.Context), "s-1") {
 		t.Fatalf("page: %+v", pg)
 	}
-	_, err = m.Act(ctx, plugin.ActRequest{Instance: key, Version: first.Version, Key: "open-terminal", Context: command.Context{ActiveThreadID: "s-2"}})
+	_, err = m.Act(ctx, plugin.ActRequest{Instance: key, Version: first.Version, Action: "open-terminal", Context: command.Context{ActiveThreadID: "s-2"}})
 	if err != nil || owner != "s-1" {
 		t.Fatalf("linked terminal for %q: %v", owner, err)
 	}
-	for _, req := range []plugin.ActRequest{{Key: "open-terminal", Version: first.Version + 1}, {Key: "terminal.new"}} {
+	for _, req := range []plugin.ActRequest{{Action: "open-terminal", Version: first.Version + 1}, {Action: "terminal.new"}} {
 		req.Instance = key
 		if _, err := m.Act(ctx, req); err == nil {
 			t.Errorf("accepted %+v", req)
@@ -87,7 +87,7 @@ func TestFrontendLifecycle(t *testing.T) {
 	if err := m.Close(); err != nil {
 		t.Fatal(err)
 	}
-	write("plugin.json", `{"name":"demo","protocol":1,"version":"1.0.1","exec":["bin/local"]}`)
+	write("plugin.json", `{"name":"demo","protocol":2,"version":"1.0.1","exec":["bin/local"]}`)
 	e.start()
 	p := e.waitState("demo", plugin.StateFailed) // there is no bin/local
 	if p.NeedsConsent || !p.Enabled {
@@ -107,7 +107,7 @@ func TestFrontendIndependentViews(t *testing.T) {
 	}
 	for path, content := range map[string]string{
 		"ui/board.html": "board", "ui/thread.html": "thread",
-		"plugin.json": `{"name":"demo","protocol":1,"version":"1.0.0","uiVersion":2,"permissions":{"capabilities":["background.active"]},"surfaces":[
+		"plugin.json": `{"name":"demo","protocol":2,"version":"1.0.0","background":true,"surfaces":[
             {"id":"overview","title":"Activity","scope":"global","entry":"ui/board.html"},
             {"id":"detail","title":"Details","scope":"thread","entry":"ui/thread.html"}]}`,
 	} {
@@ -139,7 +139,7 @@ func TestFrontendIndependentViews(t *testing.T) {
 	if detailKey == key || detail.Entry != "ui/thread.html" || !strings.Contains(string(detail.Context), "s-1") {
 		t.Fatalf("linked view %q: %+v", detailKey, detail)
 	}
-	if _, err := m.Act(ctx, plugin.ActRequest{Instance: key, Key: "open-thread", Context: command.Context{ActiveThreadID: "s-1"}}); err == nil {
+	if _, err := m.Act(ctx, plugin.ActRequest{Instance: key, Action: "open-thread", Context: command.Context{ActiveThreadID: "s-1"}}); err == nil {
 		t.Fatal("a global page could invoke a linked action")
 	}
 }
@@ -166,7 +166,7 @@ func TestHeadlessSurfaceLifetime(t *testing.T) {
 	}
 	for path, content := range map[string]string{
 		"ui/index.html": "page",
-		"plugin.json":   `{"name":"demo","protocol":1,"uiVersion":2,"version":"1.0.0","surfaces":[{"id":"detail","title":"Detail","entry":"ui/index.html"}]}`,
+		"plugin.json":   `{"name":"demo","protocol":2,"version":"1.0.0","surfaces":[{"id":"detail","title":"Detail","entry":"ui/index.html"}]}`,
 	} {
 		if err := os.WriteFile(filepath.Join(dir, path), []byte(content), 0600); err != nil {
 			t.Fatal(err)
@@ -196,7 +196,7 @@ func TestHeadlessSurfaceLifetime(t *testing.T) {
 	}
 	v, stop := open(true)
 	stop()
-	act := plugin.ActRequest{Instance: v.Instance, Version: v.Version, Key: "open-thread"}
+	act := plugin.ActRequest{Instance: v.Instance, Version: v.Version, Action: "open-thread"}
 	if _, err := m.Act(ctx, act); err != nil || opened != 1 {
 		t.Fatal(err, opened)
 	}

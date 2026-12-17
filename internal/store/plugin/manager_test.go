@@ -61,8 +61,7 @@ func newEnv(t *testing.T, mod func(*plugin.Options)) *env {
 	e.opts = plugin.Options{
 		Dir: filepath.Join(root, "plugins"), DataDir: filepath.Join(root, "plugin-data"), LogDir: filepath.Join(root, "logs"),
 		DB: dbtest.Open(t), Commands: e.reg, Log: slog.New(slog.DiscardHandler), Secrets: e.secrets, Bus: bus.New(), HostVersion: "test",
-		APIEnv:      []string{"CODE_FOUNDRY_TOKEN=tok"},
-		Environ:     append(os.Environ(), "CF_SECRET_PARENT=leak"),
+		Environ:     append(os.Environ(), "CF_SECRET_PARENT=leak", "CODE_FOUNDRY_TOKEN=tok"),
 		BackoffBase: 20 * time.Millisecond, BackoffMax: 80 * time.Millisecond, DevBackoffMax: 20 * time.Millisecond,
 		InitTimeout: 5 * time.Second, ShutdownTimeout: time.Second, KillGrace: time.Second,
 	}
@@ -91,7 +90,7 @@ func (e *env) start() *plugin.Manager {
 
 func testManifest(name string) pluginsdk.Manifest {
 	return pluginsdk.Manifest{
-		Name: name, DisplayName: "Test " + name, Version: "0.1.0", Protocol: 1, Exec: []string{"bin/plugin"},
+		Name: name, DisplayName: "Test " + name, Version: "0.1.0", Protocol: pluginsdk.ProtocolVersion, Exec: []string{"bin/plugin"},
 		Commands: []pluginsdk.CommandSpec{
 			{Name: "greet", Title: "Greet", Args: []pluginsdk.ArgSpec{{Name: "name", Positional: true}}},
 			{Name: "env", Title: "Env"},
@@ -99,7 +98,7 @@ func testManifest(name string) pluginsdk.Manifest {
 			{Name: "archive", Title: "Archive"},
 			{Name: "manage", Title: "Manage"},
 			{Name: "yes", Title: "Yes", Args: []pluginsdk.ArgSpec{{Name: "command", Required: true}, {Name: "force"}}},
-			{Name: "flag", Title: "Flag"},
+			{Name: "unopened", Title: "Unopened"},
 			{Name: "remember", Title: "Remember", Args: []pluginsdk.ArgSpec{{Name: "word", Required: true}}},
 			{Name: "recall", Title: "Recall"},
 			{Name: "peek", Title: "Peek", Args: []pluginsdk.ArgSpec{{Name: "key"}}},
@@ -202,7 +201,7 @@ func TestEnableConsentCommandsAndHost(t *testing.T) {
 		t.Fatal(err)
 	}
 	p = e.waitState("hello", plugin.StateRunning)
-	if p.NeedsConsent || p.Consent != "" || p.PID == 0 || p.Protocol != 1 {
+	if p.NeedsConsent || p.Consent != "" || p.PID == 0 || p.Protocol != pluginsdk.ProtocolVersion {
 		t.Fatalf("running: %+v", p)
 	}
 
@@ -228,10 +227,10 @@ func TestEnableConsentCommandsAndHost(t *testing.T) {
 	tests := []struct{ cmd, want string }{
 		{"plugin.hello.archive", fmt.Sprintf("code %d: thread.archive asks the user first: Archive it?", pluginsdk.CodeConfirmationRequired)},
 		{"plugin.hello.manage", fmt.Sprintf("code %d: permission denied: plugins cannot run plugin.enable", pluginsdk.CodePermissionDenied)},
-		{"plugin.hello.flag", fmt.Sprintf("code %d: thread/setFlag is not available in this Code Foundry", pluginsdk.CodeMethodNotFound)},
+		{"plugin.hello.unopened", fmt.Sprintf("code %d: no open surface instance \"i\"", pluginsdk.CodeNotFound)},
 		{"plugin.hello.remember", "remembered"},
 		{"plugin.hello.recall", "s3cret"},
-		{"plugin.hello.env", "hello  "}, // no token without permissions.api, no parent env
+		{"plugin.hello.env", "hello  "}, // neither the daemon's token nor its environment
 	}
 	for _, tt := range tests {
 		args := map[string]string{}
@@ -343,22 +342,6 @@ func TestChangedFollowsTheCommands(t *testing.T) {
 	}
 }
 
-func TestDeclaredAPIGetsTheEndpoint(t *testing.T) {
-	e := newEnv(t, nil)
-	mf := testManifest("hello")
-	mf.Permissions.API = true
-	e.install(e.opts.Dir, "hello", "ok", mf)
-	m := e.start()
-	if _, err := m.Enable(context.Background(), "hello", true); err != nil {
-		t.Fatal(err)
-	}
-	e.waitState("hello", plugin.StateRunning)
-	r, err := e.invoke("plugin.hello.env", nil, command.Context{})
-	if err != nil || r.Message != "hello tok " {
-		t.Fatalf("env = %q, %v", r.Message, err)
-	}
-}
-
 func TestCrashBackoffFailedRestart(t *testing.T) {
 	e := newEnv(t, func(o *plugin.Options) { o.CrashLimit = 3 })
 	pkg := e.install(e.opts.Dir, "hello", "crash", testManifest("hello"))
@@ -460,7 +443,7 @@ func TestBadManifests(t *testing.T) {
 	if err := os.MkdirAll(bad, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(bad, "plugin.json"), []byte(`{"name":"broken","version":"1"}`), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(bad, "plugin.json"), []byte(`{"name":"broken","version":"1","protocol":2}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	e.install(e.opts.Dir, "renamed", "ok", testManifest("other"))

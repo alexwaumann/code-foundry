@@ -99,7 +99,7 @@ test("a plugin's page has drawn what its action changed once the action resolves
   await nativePages(page);
   await devPlugin("/Users/dev/src/renamer", {
     "ui/index.html": PLUGIN,
-    "plugin.json": JSON.stringify({ name: "renamer", displayName: "Renamer", version: "0.1.0", protocol: 1, uiVersion: 2, surfaces: [{ id: "name", title: "Name", scope: "thread", entry: "ui/index.html" }] }),
+    "plugin.json": JSON.stringify({ name: "renamer", displayName: "Renamer", version: "0.1.0", protocol: 2, surfaces: [{ id: "name", title: "Name", scope: "thread", entry: "ui/index.html" }] }),
   });
   const hold = await valuesLast(page);
   await openPage(page, "plugin.renamer.name", {});

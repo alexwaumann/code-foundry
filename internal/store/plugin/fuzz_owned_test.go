@@ -24,7 +24,7 @@ func (r *recordingOwned) Owner(string) (string, bool) { return "", false }
 
 func (r *recordingOwned) Create(_ context.Context, _ string, s ThreadSpec) (pluginsdk.PluginThread, error) {
 	r.thread = &s
-	return pluginsdk.PluginThread{ThreadID: "s-1"}, nil
+	return pluginsdk.PluginThread{ID: "s-1"}, nil
 }
 
 type recordingTerms struct {
@@ -34,7 +34,7 @@ type recordingTerms struct {
 
 func (r *recordingTerms) Create(_ context.Context, _ string, s TerminalSpec) (pluginsdk.PluginTerminal, error) {
 	r.term = &s
-	return pluginsdk.PluginTerminal{TerminalID: "t-1"}, nil
+	return pluginsdk.PluginTerminal{ID: "t-1"}, nil
 }
 
 // FuzzOwnedParams sends random thread/create and terminal/create params: what reaches the

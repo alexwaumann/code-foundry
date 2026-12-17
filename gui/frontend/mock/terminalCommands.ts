@@ -1,6 +1,6 @@
 /**
  * The terminal verbs, as internal/command registers them (commands_terminal.go,
- * commands_terminal_shell.go, commands_terminal_quick.go, and ui.focus.terminal in
+ * commands_terminal_shell.go, commands_terminal_quick.go, and terminal.open in
  * commands_ui.go with commands_ui_focus_terminal.go): who owns a new shell, where it starts,
  * the tab it gets, a quick terminal, a reset, "Run again", and the ring of a thread's terminal
  * tabs. Their declarations are the daemon's (verb); this file is what each one does over the
@@ -563,25 +563,29 @@ export function terminalCommands(world: World): CommandEntry[] {
         return Promise.resolve(layoutResult(ctx, c, msg));
       },
     }),
-    verb("ui.focus.terminal", {
-      run: (_ctx, a) => {
+    verb("terminal.open", {
+      run: (ctx, a) => {
         const id = a.id ?? "";
+        const focus = wantsFocus(ctx, a);
         const t = world.terms.get(id);
         if (!t) throw new CommandError("notfound", `no terminal ${id}`);
         const thread = t.labels[THREAD] ?? "";
         let tab: string;
+        let existing: boolean;
         if (isQuick(t.labels) && thread) {
-          apply(world, { op: "open_thread", thread, focus: true }, false);
-          apply(world, { op: "set_quick", thread, open: true }, false);
-          tab = `opened thread ${thread}'s quick terminal ${id}; `;
+          existing = apply(world, { op: "open_thread", thread, focus }, !focus).result.existing ?? false;
+          apply(world, { op: "set_quick", thread, open: true }, !focus);
+          tab = `opened thread ${thread}'s quick terminal ${id}`;
         } else {
           const pane = a.pane ?? "";
-          // It takes the focus: the user asked.
-          const c = apply(world, { op: "open_surface", ...(pane ? { pane } : {}), tab: { id: "", kind: "terminal", ...(thread ? { thread } : {}), params: { terminal: id } }, focus: true, user: true }, false);
-          tab = `terminal ${id} has the focus as tab ${c.result.tab ?? ""} in pane ${c.result.pane ?? ""}; `;
+          const c = apply(world, { op: "open_surface", ...(pane ? { pane } : {}), tab: { id: "", kind: "terminal", ...(thread ? { thread } : {}), params: { terminal: id } }, focus, user: focus }, !focus);
+          existing = c.result.existing ?? false;
+          tab = `terminal ${id} ${focus ? "has the focus" : "is open"} as tab ${c.result.tab ?? ""} in pane ${c.result.pane ?? ""}`;
         }
+        const resultJson = JSON.stringify({ existing, focused: focus });
+        if (!focus) return Promise.resolve({ message: tab, resultJson });
         const sent = world.emitTo({ intent: { case: "focusTerminal", value: { terminalId: id } } });
-        return Promise.resolve({ message: tab + sent.windowsPhrase(), resultJson: sent.json() });
+        return Promise.resolve({ message: `${tab}; ${sent.windowsPhrase()}`, resultJson });
       },
     }),
   ];

@@ -19,8 +19,6 @@ import (
 // unknown path of a selection, answers with the selected fields alone, and tells a watch only
 // when those changed. It does not rewrite arguments: give the ones that the plugin gives.
 
-func init() { HostCapabilities = append(HostCapabilities, pluginsdk.DataCapability) }
-
 // Data is what a resource answers for some arguments: DataOf or DataError makes one.
 type Data struct {
 	key   dataKey

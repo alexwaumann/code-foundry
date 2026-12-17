@@ -13,7 +13,7 @@ not be sent (a refusal shows in the plugin's log).
 - `h.Name()`, `h.Dir()` (package folder, also the working directory), `h.DataDir()` (own
   state folder, 0700, kept across updates: caches, non-secret settings; never build the
   path yourself), `h.Dev()`
-  (running under `plugin dev`), `h.HostVersion()`, `h.HasCapability("invoke.yes")`.
+  (running under `plugin dev`), `h.HostVersion()`.
 - `h.Log()` is a `*slog.Logger` writing to the plugin's log (`code-foundry plugin logs
   <name>`) and, at its level, the daemon's. Log keys, ids and counts; never a secret's
   value. Integers print as written (`run=39128319017`). stderr lines land in the same
@@ -44,8 +44,9 @@ res, err := h.Invoke(ctx, "thread.send", map[string]string{"text": "The deploy f
   -32003 `CodeConfirmationRequired`. Two other calls say what becomes of the question:
   `h.InvokeAsk(...)` hands it to the GUI, which shows the command's own confirm
   dialog; it answers at once with `res.JSON = {"asked": true, "windows": N, "receivers":
-  M}` (app windows open; streams that got it, CLI ones too, also in `delivered`) and
-  fails like Invoke when no window is open. Learn the outcome from events.
+  M}` (app windows open; streams that got it, CLI ones too) and
+  fails like Invoke when no window is open. Learn the outcome by watching what the command
+  changes (`reads.md`): a "no" changes nothing.
   `h.InvokeYes(...)` answers it, as the CLI's `--yes` does, and the command runs at once.
 - **When to say yes**: the user took a clear step for exactly this already, such as your
   button that says "Merge now", or told the plugin not to ask. Otherwise use InvokeAsk, so
@@ -53,8 +54,7 @@ res, err := h.Invoke(ctx, "thread.send", map[string]string{"text": "The deploy f
   button (`Yes: true`). It answers the command's own question and no
   other: a second one, about uncommitted work that a removal would delete, fails with -32003
   and its `data.args` (`force`), and an error that the target changed stays one. The host
-  logs each question it skipped with the plugin's name. An app without the capability
-  `invoke.yes` fails InvokeYes as Invoke and asks for a button.
+  logs each question it skipped with the plugin's name.
 - Other failures keep their code: -32004 not found, -32602 invalid args, -32002 not
   available here. `pluginsdk.ErrorCode(err)` reads it.
 
@@ -70,23 +70,18 @@ GitHub can also run `gh` itself (with the user's login).
 **`pr.checks` and how fresh GitHub data is.** The daemon polls GitHub every
 `github.poll_interval_seconds` (60 s) while an app window is visible, at most every 5
 minutes while every window is hidden, and every 15 minutes with no app open (a CLI-only
-or isolated daemon). `gh` events are sent only when that poll sees a change. Each poll
-sends one `gh.pullRequestChanged` per pull request that changed, saying what changed
-(`CHECKS`, `HEAD_PUSHED`, …; table below), for every pull request in the viewer's scope:
-their open pull requests, those asking for or with their review, those merged in the
-last week, and the viewer's pull requests on branches the app or a `pr.*` fact looked at
-in the last 10 minutes. To follow one pull request, whoever's it is, watch `pageapi.PRSummary`
-or `pageapi.PRChecks` (`reads.md`); no event and no timer is needed. The `pr.checks` command reads the cached pull
+or isolated daemon). Each poll covers the pull requests in the viewer's scope: their open
+pull requests, those asking for or with their review, those merged in the last week, and the
+viewer's pull requests on branches the app or a `pr.*` fact looked at in the last 10 minutes;
+"pr.dashboard" has them. To follow one pull request, whoever's it is, watch "pr.summary" or
+"pr.checks" (`reads.md`); no timer is needed. The `pr.checks` command reads the cached pull
 request detail and fetches it again when it is older than about 30 s or the poll saw the
 pull request move, so it is fresh when called (`when` clauses read `pr.checks.*` from a
-cache of their own: `manifest.md`). A pull request outside that scope (someone else's)
-sends no event. A thread's pull request:
+cache of their own: `manifest.md`). A thread's pull request:
 `pr.checks` with the thread's context answers -32002 "has no pull request" when there is
-none (a new thread's branch is linked by the next poll); the `threadList` payload carries
-only `branch` and the pull requests Claude linked (`linkedPullRequests`). That `branch`
+none (a new thread's branch is linked by the next poll). A thread's `branch` ("thread.get")
 is the one Code Foundry made the thread's worktree on, empty in an existing checkout; the
-branch checked out now is the `project` source's `worktrees[].branch` for the thread's
-`worktreePath`.
+branch checked out now is in "git.worktrees".
 
 ## Notify: the bell
 
@@ -129,18 +124,18 @@ gone, err := h.WithdrawNotification(ctx, "deploy-prod") // what it reported is o
   map[string]string{"focus": "true"}, pluginsdk.UiContext{ThreadID: id})`. The example's `notify.go` does it.
 - **The host raises the arrival toast**, with the buttons, when a notification arrives:
   never toast for a notification.
-- **About a thread** (what a flag used to say): set `ThreadID`, a key of your own per
+- **About a thread**: set `ThreadID`, a key of your own per
   thread and condition (`"tests:" + id`), `NotifyWarning` or `NotifyError`. Post it while
   the condition holds (re-posting the same content is free) and withdraw the key when it
   ends. A one-off event (a run failed) names what happened in its content (`"Run 42
   failed"`), so the next one is a new card. Never post again what the user dismissed: the
   key rule keeps it dismissed until the content changes, so do not work around it with a
-  new key. Keys starting with `flag:` are the host's.
+  new key.
 - **An event a thread may wait on is reported once**, with the notification attached to
   the wake fire (`wakes.md`, "Report an event once"), never a fire plus a `Notify`.
 - Refusals: a command or arg the manifest does not declare, a bad
-  level, title, URL or a `flag:` key -32602; an unknown thread -32004; over 10 posts a second -32005; 100
-  active per plugin -32002. A host without `pluginsdk.NotificationsCapability` has none.
+  level, title or URL -32602; an unknown thread -32004; over 10 posts a second -32005; 100
+  active per plugin -32002.
 
 ## SetContext: facts for when clauses
 
@@ -202,7 +197,7 @@ for _, issue := range res.Issues { h.Log().Warn("environment", "issue", issue) }
   dropped from a later one, with an issue. `code-foundry plugin env <name>` shows the
   result (variable names, never their values).
 - A new thread waits up to 2 s for a plugin that is still starting, if its manifest says
-  `"permissions": {"sessionEnv": true}`, so push early in Init.
+  `"sessionEnv": true`, so push early in Init.
 
 ## Store a credential in Keychain
 
@@ -321,8 +316,7 @@ found" rather than caching that it exists. Test it with plugintest's
 ## Request another plugin's credential
 
 Only a backend can request another plugin's key, and the user decides each
-one. Check `h.HasCapability(pluginsdk.SecretSharingCapability)` first.
-Use a known owner plugin ID and a non-sensitive key name. Both plugins
+one. Use a known owner plugin ID and a non-sensitive key name. Both plugins
 must be enabled.
 
 ```go
@@ -370,22 +364,10 @@ GUI: do not toast it twice.
 Use success sparingly: feedback for an act belongs where it happened (the view after it
 shows the change). A success toast is for when that place is gone (the act closed it, or
 the result lands elsewhere: "Sent to the thread") or for background work that finished.
-A host without capability `view.toast.description` (before this release) shows success as
-info and drops the description, so the text must read right alone.
-
-## SetFlag (deprecated since 2026-11-16: use Notify)
-
-`h.SetFlag` (`thread/setFlag`) still works: the host turns the
-flag into a notification naming the thread, under key `flag:<thread>`, warning for
-`FlagAttention`, error for `FlagError`, the reason as its title; `FlagNone` withdraws it,
-and an `UntilSeen` one is cleared when the user opens the thread. It no longer changes
-the thread's row. `h.Flags()` lists the plugin's active flag notifications. The plugin's
-log says once per run that it is deprecated. Move to `Notify` ("About a thread" above);
-`removals.md` has the list of calls on their way out.
 
 ## Elsewhere
 
-`h.UpdatePage`: `pages.md`. `h.Subscribe`: `events.md`.
+`h.UpdatePage`: `pages.md`.
 `pluginsdk.Read`, `pluginsdk.Watch` (the app's data): `reads.md`.
 `h.FireWake`, `h.FireWakeNotify`: `wakes.md`. `h.CreateThread`, `h.CreateTerminal`: `owned.md`.
 

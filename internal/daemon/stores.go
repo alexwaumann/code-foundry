@@ -175,10 +175,6 @@ type stores struct {
 	// stopThreadFocus stops the glue that tells the thread store which thread gains the
 	// focus in the layout (thread_focus.go).
 	stopThreadFocus func()
-	// flags are plugins' thread flags as notifications (plugin_flags.go);
-	// stopFlagNotifications stops their glue.
-	flags                 pluginFlags
-	stopFlagNotifications func()
 	// stopThreadLook stops the glue that withdraws a thread's request to look
 	// (thread_look.go).
 	stopThreadLook func()
@@ -445,11 +441,6 @@ func openStores(ctx context.Context, log *slog.Logger, p paths.Paths, threadEnv 
 		return nil, err
 	}
 	s.stopNotificationThreads = startNotificationThreads(ctx, log.With("store", "notification"), s.notification, s.thread.Snapshot, s.bus)
-	// Plugins' thread flags are notifications (plugin_flags.go): the ones stored before
-	// are converted once, then the thread store's seen moments and archives reach them.
-	s.flags = pluginFlags{threads: s.thread, notes: s.notification}
-	convertLegacyFlags(ctx, log.With("store", "notification"), s.thread, s.flags)
-	s.stopFlagNotifications = startFlagNotifications(ctx, log.With("store", "notification"), s.thread, s.flags, s.bus)
 	postDefaultNotices(ctx, log.With("store", "notification"), s.settings, s.notification)
 	s.stopThreadLook = startThreadLook(ctx, log.With("store", "notification"), s.thread, s.thread.Snapshot, s.notification, s.bus)
 	// After thread and terminal: the layout follows their lifecycles (layout.go).
@@ -565,9 +556,6 @@ func (s *stores) close() error {
 	}
 	if s.stopLayout != nil {
 		s.stopLayout()
-	}
-	if s.stopFlagNotifications != nil {
-		s.stopFlagNotifications()
 	}
 	if s.stopThreadLook != nil {
 		s.stopThreadLook()

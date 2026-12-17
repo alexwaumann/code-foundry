@@ -27,7 +27,7 @@ func FuzzDecodePage(f *testing.F) {
 	}
 	f.Fuzz(func(t *testing.T, raw []byte) {
 		decode := func(raw []byte) (*pluginsdk.Page, []byte, error) {
-			return decodePage(pluginsdk.ViewUpdateParams{UIVersion: pluginsdk.UIVersion, View: raw})
+			return decodePage(pluginsdk.ViewUpdateParams{View: raw})
 		}
 		_, canon, err := decode(raw)
 		if err != nil {
@@ -166,7 +166,7 @@ func FuzzManifestCommands(f *testing.F) {
 			f.Add(b)
 		}
 	}
-	f.Add([]byte(`{"name":"x","version":"1.0.0","protocol":1,"exec":["a"],"commands":[{"name":"n","title":"N","args":[{"name":"count","type":"int","default":"many"}]}]}`))
+	f.Add([]byte(`{"name":"x","version":"1.0.0","protocol":2,"exec":["a"],"commands":[{"name":"n","title":"N","args":[{"name":"count","type":"int","default":"many"}]}]}`))
 	f.Fuzz(func(t *testing.T, data []byte) {
 		mf, _, err := pluginsdk.LoadManifest(data)
 		if err != nil {

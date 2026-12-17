@@ -5,7 +5,7 @@ import { paneWith, stripTabs, threadTabOpen } from "./shell-surfaces";
 /**
  * The first-run welcome page (docs/notes/welcome-page.md): the real page from the pages
  * skill, at the path the daemon places it, opened as a tab linked to the welcome thread, beside
- * it, as view.panel.page does. Its four steps render, a step-1 bubble sends its sentence to the
+ * it, as view.open.page does. Its four steps render, a step-1 bubble sends its sentence to the
  * thread, Add a project opens the dialog, the board reads the thread's child's state, and
  * the tab reloads when the file is rewritten (a page outside every project).
  */
@@ -30,7 +30,7 @@ test("the welcome page beside its thread: steps, a sent bubble, Add a project, t
   await openApp(page);
   await row(page, `s:${THREAD}`).click();
   await threadTabOpen(THREAD);
-  await inThread("view.panel.page", { path: PAGE, title: "Welcome" });
+  await inThread("view.open.page", { path: PAGE, title: "Welcome" });
   await expect(stripTabs(paneWith(page, "file"))).toHaveText(["Welcome"]);
 
   const doc = inner(page);

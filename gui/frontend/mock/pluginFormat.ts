@@ -91,8 +91,15 @@ export function pluginStateWord(s: PluginState | undefined): string {
       return "stopped";
     case PluginState.FAILED:
       return "failed";
+    case PluginState.INCOMPATIBLE:
+      return "incompatible";
   }
   return "unknown";
+}
+
+/** hostWords: the Code Foundry that a version needs, where its minHostVersion may not be known. */
+function hostWords(minHost: string): string {
+  return minHost ? `Code Foundry ${minHost} or newer` : "a newer Code Foundry";
 }
 
 /** enabledMessage. */
@@ -122,13 +129,14 @@ export function formatPlugins(ps: PluginInit[], dir: string): string {
     if (p.devWatch) state += " (dev, watching)";
     else if (p.dev) state += " (dev)";
     let note = "";
-    if (p.state === PluginState.CRASHED || p.state === PluginState.FAILED) note = p.lastError ?? "";
+    if (p.state === PluginState.CRASHED || p.state === PluginState.FAILED || p.state === PluginState.INCOMPATIBLE) note = p.lastError ?? "";
     const b = p.devBuild;
     if (p.devWatch && b?.state === PluginDevBuildState.FAILED && note === "") note = `build failed (exit ${String(b.exitCode ?? 0)}): code-foundry plugin logs ${p.name ?? ""}`;
     if (!p.enabled && p.needsConsent && note === "") note = `new: code-foundry plugin enable ${p.name ?? ""}`;
     else if (p.state === PluginState.CRASHED && p.nextRestartAt) note = `${note} (restart ${String(p.restarts ?? 0)})`;
+    else if (p.state === PluginState.INCOMPATIBLE && p.updateAvailable) note += `: code-foundry plugin update ${p.name ?? ""}`;
     else if (p.updateAvailable && note === "") note = `${p.updateVersion ?? ""} available: code-foundry plugin update ${p.name ?? ""}`;
-    else if (p.heldUpdate && note === "") note = `${p.heldUpdate.version ?? ""} needs Code Foundry ${p.heldUpdate.minHostVersion ?? ""} (this is ${p.heldUpdate.hostVersion ?? ""})`;
+    else if (p.heldUpdate && note === "") note = `${p.heldUpdate.version ?? ""} needs ${hostWords(p.heldUpdate.minHostVersion ?? "")} (this is ${p.heldUpdate.hostVersion ?? ""})`;
     else if (note === "") note = p.issues?.[0] ?? "";
     const surfaces = (p.surfaces ?? []).length === 0 ? "-" : (p.surfaces ?? []).map((s) => `${s.id ?? ""}(${s.available ? "on" : s.unknown ? "unknown" : "off"})`).join(" ");
     const wakes = (p.wakes ?? []).length === 0 ? "-" : (p.wakes ?? []).map((w) => w.name ?? "").join(" ");
@@ -317,9 +325,9 @@ export function installedMessage(r: InstallInit, enable: boolean): string {
 
 /** formatUpdates: plugin.update's text. */
 export function formatUpdates(ups: UpdateInit[], check: boolean): string {
-  const offers = ups.filter((u) => !u.needsHost && !u.installedFrom);
-  const held = ups.filter((u) => u.needsHost);
-  const others = ups.filter((u) => !u.needsHost && u.installedFrom);
+  const offers = ups.filter((u) => !u.hostVersion && !u.installedFrom);
+  const held = ups.filter((u) => u.hostVersion);
+  const others = ups.filter((u) => !u.hostVersion && u.installedFrom);
   const lines: string[] = [];
   if (offers.length === 0) lines.push("every plugin is up to date");
   else if (check) {
@@ -332,7 +340,7 @@ export function formatUpdates(ups: UpdateInit[], check: boolean): string {
       else lines.push(`updated ${u.name ?? ""} ${u.currentVersion ?? ""} → ${u.version ?? ""}`);
     }
   }
-  for (const u of held) lines.push(`not offered: ${u.name ?? ""} ${u.version ?? ""} needs Code Foundry ${u.needsHost ?? ""} or newer; this is ${u.hostVersion ?? ""} (update Code Foundry first: code-foundry update)`);
+  for (const u of held) lines.push(`not offered: ${u.name ?? ""} ${u.version ?? ""} needs ${hostWords(u.needsHost ?? "")}; this is ${u.hostVersion ?? ""} (update Code Foundry first: code-foundry update)`);
   for (const u of others)
     lines.push(
       `not offered: ${u.name ?? ""} ${u.version ?? ""} from ${u.registry ?? ""} (installed from ${u.installedFrom ?? ""}; \`code-foundry plugin install ${u.name ?? ""} --force\` switches to it, deleting its secrets, data and consent)`,
@@ -363,7 +371,8 @@ export function formatBrowse(r: BrowseInit): string {
       }
       let version = e.version ?? "";
       if (!e.available) version += ` (no ${r.platform ?? ""} build)`;
-      if (e.needsHost) version += ` (needs Code Foundry ${e.needsHost.minHostVersion ?? ""})`;
+      if (e.needsHost) version += ` (needs ${hostWords(e.needsHost.minHostVersion ?? "")})`;
+      else if (e.needsUpdate) version += " (for an older Code Foundry)";
       lines.push(`${e.name ?? ""}\t${version}\t${inst}\t${truncateRunes(e.description ?? "", 60)}`);
     }
     out += `${tabulate(lines)

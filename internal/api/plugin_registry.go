@@ -151,10 +151,11 @@ func indexEntryToProto(e plugin.BrowseEntry) *v1.PluginIndexEntry {
 	// The store's decision (plugin.Relation), not a version comparison here: an entry of
 	// another source is no update even when it is newer.
 	out.Relation = indexRelations[e.Relation]
-	out.UpdateAvailable = e.Relation == plugin.RelationUpdate && !e.NeedsHost
+	out.UpdateAvailable = e.Relation == plugin.RelationUpdate && e.NeedsUpdate == ""
 	out.InstalledFrom = e.InstalledFrom
-	if e.NeedsHost {
-		out.NeedsHost = &v1.PluginHostNeed{Version: e.Version, MinHostVersion: e.MinHostVersion, HostVersion: e.Host}
+	out.NeedsUpdate = updateNeeds[e.NeedsUpdate]
+	if e.NeedsUpdate == plugin.NeedsAppUpdate {
+		out.NeedsHost = &v1.PluginHostNeed{Version: e.Version, MinHostVersion: e.NeedsHost, HostVersion: e.Host}
 	}
 	return out
 }
@@ -178,7 +179,7 @@ func fillInstall(out *v1.Plugin, p plugin.Plugin) {
 		out.UpdateAvailable, out.UpdateVersion, out.UpdateRegistry = true, u.Version, u.Registry
 	}
 	if h := p.HeldUpdate; h != nil {
-		out.HeldUpdate = &v1.PluginHostNeed{Version: h.Version, MinHostVersion: h.MinHost, HostVersion: h.Host}
+		out.HeldUpdate = &v1.PluginHostNeed{Version: h.Version, MinHostVersion: h.NeedsHost, HostVersion: h.Host}
 	}
 }
 

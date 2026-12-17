@@ -2,7 +2,6 @@ package plugintest
 
 import (
 	"encoding/json"
-	"slices"
 	"unicode/utf8"
 
 	"github.com/alexwaumann/code-foundry/pluginsdk"
@@ -37,9 +36,6 @@ func (h *Host) SharedSecret(owner, key string) (SharedSecret, bool) {
 }
 
 func (h *Host) sharedSecret(method string, params json.RawMessage) (any, error) {
-	if !slices.Contains(h.opts.Capabilities, pluginsdk.SecretSharingCapability) {
-		return nil, pluginsdk.NewError(pluginsdk.CodeMethodNotFound, "shared secrets unavailable")
-	}
 	p, err := decode[pluginsdk.SharedSecretParams](params)
 	if err != nil {
 		return nil, err

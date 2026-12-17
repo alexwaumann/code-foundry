@@ -253,10 +253,8 @@ type Entry struct {
 	Version     string `json:"version"`
 	Protocol    int    `json:"protocol"`
 	// MinHostVersion is the manifest's (written only when set).
-	MinHostVersion string `json:"minHostVersion,omitempty"`
-	// Permissions are the manifest's, for a Code Foundry that still enforces them.
-	Permissions pluginsdk.Permissions `json:"permissions"`
-	Artifacts   map[string]Artifact   `json:"artifacts"`
+	MinHostVersion string              `json:"minHostVersion,omitempty"`
+	Artifacts      map[string]Artifact `json:"artifacts"`
 }
 
 // ReleaseURL is where a tarball is downloaded from a GitHub release tagged v<version>.
@@ -273,7 +271,7 @@ func MakeEntry(repo string, results []Result, urlFor func(Result) string) (Entry
 	m := results[0].Manifest
 	e := Entry{
 		Name: m.Name, DisplayName: m.DisplayName, Description: m.Description, Repo: repo, Version: m.Version,
-		Protocol: m.Protocol, MinHostVersion: m.MinHostVersion, Permissions: m.Permissions.Normalize(), Artifacts: map[string]Artifact{},
+		Protocol: m.Protocol, MinHostVersion: m.MinHostVersion, Artifacts: map[string]Artifact{},
 	}
 	for _, r := range results {
 		if r.Name != e.Name || r.Version != e.Version {

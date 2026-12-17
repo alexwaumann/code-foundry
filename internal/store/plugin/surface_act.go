@@ -1,7 +1,6 @@
 package plugin
 
 import (
-	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -19,12 +18,6 @@ func init() {
 	hostNotifications[pluginsdk.MethodViewUpdate] = func(a *actor, p json.RawMessage) { _, _ = a.viewUpdate(context.Background(), p) }
 	hostNotifications[pluginsdk.MethodViewToast] = (*actor).viewToast
 	hostNotifications[pluginsdk.MethodContextSet] = (*actor).contextSet
-	hostCapabilities = append(hostCapabilities, surfaceCapabilities...)
-}
-
-// surfaceCapabilities are announced in initialize.
-var surfaceCapabilities = []string{
-	"surfaces", pluginsdk.PageCapability, pluginsdk.PageRequestCapability, "context", "invoke.ask", "invoke.yes",
 }
 
 // viewUpdate serves view/update: validate, number and install a page.
@@ -126,10 +119,9 @@ func (m *Manager) Act(ctx context.Context, req ActRequest) (uint64, error) {
 		ver = in.version
 	}
 	cur := in.version
-	var action string
 	var err error
 	if ver == cur {
-		action, err = in.actionLocked(req)
+		err = in.hasActionLocked(req.Action)
 	}
 	in.mu.Unlock()
 	if ver != cur {
@@ -143,8 +135,8 @@ func (m *Manager) Act(ctx context.Context, req ActRequest) (uint64, error) {
 	if viewer == (command.Context{}) && req.Instance == "" {
 		viewer = req.Ref.Context
 	}
-	act := pluginsdk.SurfaceAct{Instance: key, Version: ver, Action: action, Key: action, Context: UiContextOf(viewer)}
-	m.surfLog(in.plugin, "%s on %s (version %d)", action, key, ver)
+	act := pluginsdk.SurfaceAct{Instance: key, Version: ver, Action: req.Action, Context: UiContextOf(viewer)}
+	m.surfLog(in.plugin, "%s on %s (version %d)", req.Action, key, ver)
 	timeout := m.opts.ActTimeout
 	cctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
@@ -163,16 +155,13 @@ func (m *Manager) Act(ctx context.Context, req ActRequest) (uint64, error) {
 	return ver, nil
 }
 
-// actionLocked is the key of the action that req names, of those the page has now. in.mu held.
-func (in *instance) actionLocked(req ActRequest) (string, error) {
-	key := cmp.Or(req.Key, req.Action)
+// hasActionLocked is nil when the page has the action now. in.mu held.
+func (in *instance) hasActionLocked(action string) error {
 	switch {
-	case key == "":
-		return "", fmt.Errorf("%w: name the action", ErrInvalidArgument)
-	case req.Action != "" && req.Action != key:
-		return "", fmt.Errorf("%w: %q and %q are two actions: name one", ErrInvalidArgument, req.Key, req.Action)
-	case in.view == nil || !slices.ContainsFunc(in.view.Actions, func(a pluginsdk.PageAction) bool { return a.Key == key }):
-		return "", fmt.Errorf("%w: the page has no action %q now", ErrInvalidArgument, key)
+	case action == "":
+		return fmt.Errorf("%w: name the action", ErrInvalidArgument)
+	case in.view == nil || !slices.ContainsFunc(in.view.Actions, func(a pluginsdk.PageAction) bool { return a.Key == action }):
+		return fmt.Errorf("%w: the page has no action %q now", ErrInvalidArgument, action)
 	}
-	return key, nil
+	return nil
 }

@@ -1,7 +1,7 @@
 // Command hello is the example Code Foundry plugin with a Go backend (plugin.json beside
 // it). It shows what a backend is for, with one small page on top (page.go, ui/): commands
 // with args and context, a host command run on the user's behalf, the Keychain, logging, a
-// context fact that makes a surface available, an event subscription, notifications, the
+// context fact that makes a surface available, a watch of the app's data, notifications, the
 // session environment, a Claude thread and a terminal of its own that open in tabs
 // (owned.go), and a wake source agents subscribe to (wakes.go). A plugin that only reads and
 // shows data needs no backend: see checklist, pulse and reader.
@@ -30,6 +30,7 @@ import (
 	"sync/atomic"
 
 	"github.com/alexwaumann/code-foundry/pluginsdk"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // wordKey is the secret the remember command keeps.
@@ -43,7 +44,7 @@ func main() {
 }
 
 func plugin() pluginsdk.Plugin {
-	var events atomic.Int64
+	var threads atomic.Int64
 	own := &owned{}
 	ticks := newTicker()
 	return pluginsdk.Plugin{
@@ -64,18 +65,23 @@ func plugin() pluginsdk.Plugin {
 			for _, is := range res.Issues {
 				h.Log().Warn("session environment issue", "issue", is)
 			}
-			sub, err := h.Subscribe(ctx, "threads")
+			// How many threads the user has: the total of thread.list, which is all that this
+			// watch hears of. It lasts as long as the process does.
+			updates, err := pluginsdk.Watch(context.Background(), h, pageapi.ThreadList, pageapi.ThreadFilter{}, "total")
 			if err != nil {
-				return fmt.Errorf("subscribe: %w", err)
+				return fmt.Errorf("watch the threads: %w", err)
 			}
-			h.Log().Info("subscribed to the thread list", "subscription", sub)
+			go func() {
+				for u := range updates {
+					if u.Err != nil {
+						h.Log().Warn("thread list", "err", u.Err)
+						continue
+					}
+					threads.Store(int64(u.Value.Total))
+					h.Log().Info("threads", "total", u.Value.Total)
+				}
+			}()
 			return nil
-		},
-		OnEvent: func(_ context.Context, h *pluginsdk.Host, ev pluginsdk.Event) {
-			// The first events, then every 100th: enough to see them in the log.
-			if n := events.Add(1); n <= 10 || n%100 == 0 {
-				h.Log().Info("event", "n", n, "snapshot", ev.Snapshot, "kind", eventKind(ev.Event))
-			}
 		},
 		Commands: map[string]pluginsdk.CommandFunc{
 			"greet":      greet,
@@ -88,10 +94,10 @@ func plugin() pluginsdk.Plugin {
 			"open":       openDemo,
 			"read-shell": own.readShell,
 			"fire-tick":  ticks.fireTick,
-			"events": func(context.Context, *pluginsdk.Host, pluginsdk.CommandRequest) (pluginsdk.CommandResult, error) {
-				n := events.Load()
-				js, _ := json.Marshal(map[string]int64{"events": n})
-				return pluginsdk.CommandResult{Message: strconv.FormatInt(n, 10) + " thread list events", JSON: js}, nil
+			"threads": func(context.Context, *pluginsdk.Host, pluginsdk.CommandRequest) (pluginsdk.CommandResult, error) {
+				n := threads.Load()
+				js, _ := json.Marshal(map[string]int64{"threads": n})
+				return pluginsdk.CommandResult{Message: strconv.FormatInt(n, 10) + " threads", JSON: js}, nil
 			},
 		},
 		Surfaces: map[string]pluginsdk.SurfaceFactory{
@@ -215,26 +221,4 @@ func openDemo(ctx context.Context, h *pluginsdk.Host, req pluginsdk.CommandReque
 		return pluginsdk.CommandResult{}, err
 	}
 	return h.Invoke(ctx, "plugin.hello.show.demo", map[string]string{"focus": "true"}, pluginsdk.UiContext{ThreadID: id})
-}
-
-// eventKind names an event by its source and change ("threadList.updated"), from the
-// protojson's first keys.
-func eventKind(raw json.RawMessage) string {
-	var ev map[string]json.RawMessage
-	if json.Unmarshal(raw, &ev) != nil {
-		return "?"
-	}
-	for k, v := range ev {
-		if k == "seq" || k == "epoch" {
-			continue
-		}
-		var inner map[string]json.RawMessage
-		if json.Unmarshal(v, &inner) == nil {
-			for ik := range inner {
-				return k + "." + ik
-			}
-		}
-		return k
-	}
-	return "?"
 }

@@ -50,7 +50,7 @@ func (s *requestSurface) Request(_ context.Context, req pluginsdk.PageRequest) (
 // from inside a handler must reach the live page without losing its reply.
 func TestPageBackend(t *testing.T) {
 	e := newEnv(t, nil)
-	mf := pluginsdk.Manifest{Name: "surf", Version: "1.0.0", Protocol: 1, UIVersion: 2, Exec: []string{"bin/plugin"},
+	mf := pluginsdk.Manifest{Name: "surf", Version: "1.0.0", Protocol: pluginsdk.ProtocolVersion, Exec: []string{"bin/plugin"},
 		Surfaces: []pluginsdk.SurfaceSpec{{ID: "requests", Title: "Requests", Entry: "ui/index.html", Scope: pluginsdk.ScopeGlobal}}}
 	pkg := e.install(e.opts.Dir, "surf", "", mf)
 	if err := os.MkdirAll(filepath.Join(pkg, "ui"), 0700); err != nil {

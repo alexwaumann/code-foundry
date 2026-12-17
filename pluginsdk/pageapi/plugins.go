@@ -17,8 +17,6 @@ var (
 	PluginInstalls = watch[None, PluginInstallList]("plugin.installs", AnyPage, "The installs and updates of plugins that run, with their progress, and the last 20 that ended since the app started.")
 	// PluginBrowse is plugin.browse.
 	PluginBrowse = watch[None, PluginCatalog]("plugin.browse", AnyPage, "The plugins that the registries offer, and how each stands to the installed one. The app reads a registry again after an hour, when somebody asks.")
-	// PluginRemovals is plugin.removals.
-	PluginRemovals = read[None, SDKRemovals]("plugin.removals", AnyPage, "The calls of the plugin SDK that are on their way out, and what to use instead. Only another version of the app changes it.")
 )
 
 // PluginArgs name an installed plugin.
@@ -37,7 +35,14 @@ type Plugins struct {
 type PluginState string
 
 func (PluginState) Values() []string {
-	return []string{"disabled", "starting", "running", "crashed", "stopping", "stopped", "failed"}
+	return []string{"disabled", "starting", "running", "crashed", "stopping", "stopped", "failed", "incompatible"}
+}
+
+// PluginUpdateNeed is what has to be updated before this Code Foundry runs a plugin.
+type PluginUpdateNeed string
+
+func (PluginUpdateNeed) Values() []string {
+	return []string{"plugin", "app"}
 }
 
 // PluginDetails is an installed plugin.
@@ -46,7 +51,8 @@ type PluginDetails struct {
 	DisplayName     string               `json:"displayName"`
 	Version         string               `json:"version"`
 	Description     string               `json:"description"`
-	State           PluginState          `json:"state" doc:"crashed is tried again at nextRestartAt. failed is not."`
+	State           PluginState          `json:"state" doc:"crashed is tried again at nextRestartAt. failed is not. incompatible was made for another Code Foundry, whether it is enabled or not: see needsUpdate."`
+	NeedsUpdate     PluginUpdateNeed     `json:"needsUpdate,omitempty" doc:"With incompatible: plugin if it was made for an older Code Foundry, app if it needs a newer one."`
 	Enabled         bool                 `json:"enabled"`
 	NeedsConsent    bool                 `json:"needsConsent" doc:"The user has not agreed to it yet, so it cannot run."`
 	ConsentText     string               `json:"consentText,omitempty" doc:"What the user is asked."`
@@ -80,7 +86,7 @@ type PluginDetails struct {
 // PluginHostNeed is a version of a plugin that needs a newer Code Foundry.
 type PluginHostNeed struct {
 	Version        string `json:"version"`
-	MinHostVersion string `json:"minHostVersion"`
+	MinHostVersion string `json:"minHostVersion,omitempty" doc:"The oldest that runs it, if its author said which."`
 	HostVersion    string `json:"hostVersion" doc:"The one that runs."`
 }
 
@@ -210,7 +216,7 @@ func (PluginLogLevel) Values() []string { return []string{"debug", "info", "warn
 // PluginLogLine is one line of a plugin's log.
 type PluginLogLine struct {
 	Seq    int32           `json:"seq" doc:"Grows by one a line, and starts at 1 again when the app's daemon does."`
-	Time   time.Time       `json:"time,omitzero"`
+	At     time.Time       `json:"at,omitzero"`
 	Source PluginLogSource `json:"source" doc:"log and stderr are the plugin's, build is its build's, host is the app's."`
 	Level  PluginLogLevel  `json:"level,omitempty" doc:"Of a line that the plugin logged."`
 	Text   string          `json:"text"`
@@ -291,6 +297,7 @@ type PluginOffer struct {
 	InstalledFrom   string           `json:"installedFrom,omitempty" doc:"Where, if relation is other-source."`
 	MinHostVersion  string           `json:"minHostVersion,omitempty"`
 	NeedsHost       *PluginHostNeed  `json:"needsHost,omitempty" doc:"This Code Foundry is too old for it."`
+	NeedsUpdate     PluginUpdateNeed `json:"needsUpdate,omitempty" doc:"Why it cannot be installed here: plugin if it was made for an older Code Foundry, app if it needs a newer one."`
 	Artifacts       []PluginArtifact `json:"artifacts" doc:"Its builds."`
 }
 
@@ -309,25 +316,4 @@ type PluginRegistry struct {
 	Error     string    `json:"error,omitempty"`
 	Plugins   int32     `json:"plugins" doc:"How many it lists."`
 	Issues    []string  `json:"issues" doc:"What in it could not be used."`
-}
-
-// SDKRemovalStage is how far a removal is.
-type SDKRemovalStage string
-
-func (SDKRemovalStage) Values() []string { return []string{"deprecated", "retired"} }
-
-// SDKRemovals is plugin.removals' result.
-type SDKRemovals struct {
-	Removals []SDKRemoval `json:"removals" doc:"Oldest first."`
-}
-
-// SDKRemoval is a call of the plugin SDK that is on its way out.
-type SDKRemoval struct {
-	Symbols     []string        `json:"symbols" doc:"What in the SDK it is about, the call first."`
-	Method      string          `json:"method,omitempty" doc:"The method of the protocol."`
-	Replacement string          `json:"replacement"`
-	Hint        string          `json:"hint" doc:"How to move."`
-	Stage       SDKRemovalStage `json:"stage" doc:"deprecated still works. retired does nothing."`
-	Deprecated  string          `json:"deprecated" doc:"The day, as YYYY-MM-DD."`
-	Retired     string          `json:"retired,omitempty"`
 }

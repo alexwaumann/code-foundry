@@ -217,14 +217,20 @@ func pluginEventToProto(ev plugin.Event) *v1.PluginEvent {
 	return registryEventToProto(ev)
 }
 
+var updateNeeds = map[plugin.UpdateNeed]v1.PluginUpdateNeed{
+	plugin.NeedsPluginUpdate: v1.PluginUpdateNeed_PLUGIN_UPDATE_NEED_PLUGIN,
+	plugin.NeedsAppUpdate:    v1.PluginUpdateNeed_PLUGIN_UPDATE_NEED_APP,
+}
+
 var pluginStates = map[plugin.State]v1.PluginState{
-	plugin.StateDisabled: v1.PluginState_PLUGIN_STATE_DISABLED,
-	plugin.StateStarting: v1.PluginState_PLUGIN_STATE_STARTING,
-	plugin.StateRunning:  v1.PluginState_PLUGIN_STATE_RUNNING,
-	plugin.StateCrashed:  v1.PluginState_PLUGIN_STATE_CRASHED,
-	plugin.StateStopping: v1.PluginState_PLUGIN_STATE_STOPPING,
-	plugin.StateStopped:  v1.PluginState_PLUGIN_STATE_STOPPED,
-	plugin.StateFailed:   v1.PluginState_PLUGIN_STATE_FAILED,
+	plugin.StateDisabled:     v1.PluginState_PLUGIN_STATE_DISABLED,
+	plugin.StateStarting:     v1.PluginState_PLUGIN_STATE_STARTING,
+	plugin.StateRunning:      v1.PluginState_PLUGIN_STATE_RUNNING,
+	plugin.StateCrashed:      v1.PluginState_PLUGIN_STATE_CRASHED,
+	plugin.StateStopping:     v1.PluginState_PLUGIN_STATE_STOPPING,
+	plugin.StateStopped:      v1.PluginState_PLUGIN_STATE_STOPPED,
+	plugin.StateFailed:       v1.PluginState_PLUGIN_STATE_FAILED,
+	plugin.StateIncompatible: v1.PluginState_PLUGIN_STATE_INCOMPATIBLE,
 }
 
 func pluginsToProto(ps []plugin.Plugin) []*v1.Plugin {
@@ -239,7 +245,7 @@ func pluginToProto(p plugin.Plugin) *v1.Plugin {
 	mf := p.Manifest
 	out := &v1.Plugin{
 		Name: p.Name, DisplayName: p.DisplayName(), Version: mf.Version, Description: mf.Description,
-		State: pluginStates[p.State], Enabled: p.Enabled,
+		State: pluginStates[p.State], NeedsUpdate: updateNeeds[p.NeedsUpdate], Enabled: p.Enabled,
 		Dev: p.Dev, DevPath: p.DevPath, Dir: p.Dir, LastError: p.LastError, Issues: p.Issues,
 		ConsentedAt: timestamp(p.ConsentedAt), NeedsConsent: p.NeedsConsent, ConsentText: p.Consent,
 		Pid: int32(p.PID), StartedAt: timestamp(p.StartedAt),

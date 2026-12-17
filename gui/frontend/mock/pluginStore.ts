@@ -28,6 +28,7 @@ import {
   PluginDevBuildState,
   PluginInstallPhase,
   PluginState,
+  PluginUpdateNeed,
   SurfacePhase,
   type GetSurfaceRequest,
   type GetSurfaceResponseSchema,
@@ -52,7 +53,7 @@ import { askingThread, confirmDigest as confirmDigestOf, goQuote, type CallConte
 import { pageReadFailed } from "./pageReadFailed";
 import type { PageCaller } from "./pageResources";
 import { predicateIssues } from "./pluginPredicate";
-import { loadManifest, readManifest, type PluginSource } from "./pluginSource";
+import { loadManifest, readManifest, type PluginSource, type UpdateNeed } from "./pluginSource";
 import { ACME_REGISTRY, FIXTURE_REGISTRY, MockRegistry, newer, sourceLabel, type Entry, type PluginEventInit } from "./pluginRegistry";
 import { frontendOnly, PagePreferences, pageView, placeTarget, type PageContext, type TargetDeps } from "./pluginPages";
 import { consentText, devFolder, displayName, HELLO_DEV_PATH, helloManifest, manifest, originWords, wakeSubscribeLine, type Manifest, type ManifestSurface } from "./pluginManifests";
@@ -158,6 +159,15 @@ interface Row {
   origin: string;
 }
 
+/** discover's view of a plugin's folder (found). */
+interface Found {
+  m: Manifest;
+  err: string;
+  warnings?: string[];
+  needs?: UpdateNeed;
+  forAuthor?: string;
+}
+
 interface MockPlugin {
   name: string;
   manifest: Manifest;
@@ -177,6 +187,8 @@ interface MockPlugin {
   install: InstallRecord | null;
   /** The entry's load error: its plugin.json did not load ("manifest: …"); List shows it as the last error. */
   loadErr?: string;
+  /** What has to be updated when the load error is that another Code Foundry runs it: INCOMPATIBLE. */
+  needs?: UpdateNeed;
   /** ParseManifest's warnings for its plugin.json (unknown fields): the first of its Issues. */
   warnings?: string[];
   /** What the last start's initialize answered; kept while it is down, as startedAt is. */
@@ -219,8 +231,8 @@ export interface PluginDeps {
   removeThread: (id: string) => void;
   /** The ids of the terminals labelled for a plugin. */
   pluginTerminals: (name: string) => string[];
-  /** How many thread-list events the daemon has published (hello's subscription counts them). */
-  threadListEvents: () => number;
+  /** The total of thread.list with no arguments: what hello watches. */
+  threadTotal: () => number;
   /** hello's clock terminal (running, started when it is not) and its plain text with the scrollback. */
   helloShell: () => { id: string; text: string; rows: number };
   closeTerminal: (id: string) => void;
@@ -275,7 +287,7 @@ function seedPlugins(): { plugins: MockPlugin[]; rows: Map<string, Row> } {
     pid: 0,
     startedAt: started,
     nextRestartAt: null,
-    protocol: 1,
+    protocol: 2,
     install: null,
     ...over,
   });
@@ -285,8 +297,7 @@ function seedPlugins(): { plugins: MockPlugin[]; rows: Map<string, Row> } {
     displayName: "Acme Data",
     version: "1.2.0",
     description: "Signs you in to Acme's data warehouse and gives new threads a read-only token.",
-    permissions: { sessionEnv: true },
-    uiVersion: 2,
+    sessionEnv: true,
     surfaces: [{ id: "access", title: "Data access", icon: "database", scope: "global", entry: "ui/index.html" }],
   });
   const crasher = manifest({ name: "crasher", displayName: "Crasher", version: "0.0.1", description: "Exits at start: a plugin the daemon keeps restarting." });
@@ -294,8 +305,7 @@ function seedPlugins(): { plugins: MockPlugin[]; rows: Map<string, Row> } {
     name: "test-watcher",
     displayName: "Test Watcher",
     version: "0.0.9",
-    description: "Runs the project's tests in a thread's worktree whenever files change, shows failures and output in a tab beside the thread, flags the thread while tests fail, and sends failures to Claude.",
-    uiVersion: 2,
+    description: "Runs the project's tests in a thread's worktree whenever files change, shows failures and output in a tab beside the thread, tells the thread while tests fail, and sends failures to Claude.",
     surfaces: [{ id: "runs", title: "Test runs", icon: "flask-conical", scope: "global", entry: "ui/index.html" }],
     wakes: [{ name: "tests-finished", title: "Tests finished" }],
   });
@@ -456,8 +466,8 @@ export class MockPlugins {
   }
 
   reset(): void {
-    // The seeded hello is running from here: its subscription starts with the snapshot.
-    this.helloEventsFrom = this.deps.threadListEvents();
+    // The seeded hello is running from here: its watch has the first total.
+    this.helloThreads = this.deps.threadTotal();
     for (const i of this.instances.values()) {
       i.view.close();
       if (i.grace) clearTimeout(i.grace);
@@ -530,6 +540,7 @@ export class MockPlugins {
       version: m.version,
       description: m.description,
       state: p.state,
+      needsUpdate: p.needs === "plugin" ? PluginUpdateNeed.PLUGIN : p.needs === "app" ? PluginUpdateNeed.APP : PluginUpdateNeed.UNSPECIFIED,
       enabled: p.enabled,
       dev: p.dev,
       devPath: p.devPath,
@@ -539,7 +550,7 @@ export class MockPlugins {
       ...(row?.consentedAt ? { consentedAt: timestampFromDate(row.consentedAt) } : {}),
       needsConsent: !p.loadErr && this.needs(p),
       consentText: !p.loadErr && this.needs(p) ? consentText(m, row?.origin || this.currentOrigin(p)) : "",
-      backgroundTabs: p.enabled && frontendOnly(m) && (m.permissions?.capabilities ?? []).includes("background.active"),
+      backgroundTabs: p.enabled && frontendOnly(m) && m.background === true,
       pid: p.pid,
       ...(p.startedAt ? { startedAt: timestampFromDate(p.startedAt) } : {}),
       ...(p.state === PluginState.CRASHED ? { nextRestartAt: timestampFromDate(this.nextRestart(p)) } : {}),
@@ -627,8 +638,9 @@ export class MockPlugins {
   /**
    * The plugin health cards (internal/daemon/plugin_health.go): one per plugin under source
    * "plugins". A running plugin's is withdrawn; one turned off with a reason warns; one the
-   * user disabled has none; a failed one is an error with Restart and Open plugins; a
-   * crashing, starting or stopping one keeps what it has. A removed plugin's goes.
+   * user disabled has none; a failed one is an error with Restart and Open plugins; one made
+   * for another Code Foundry a warning with Update (when a version that runs is offered) and Open
+   * plugins; a crashing, starting or stopping one keeps what it has. A removed plugin's goes.
    */
   private health(): void {
     const keys = this.deps.notes.keys("plugins");
@@ -646,7 +658,7 @@ export class MockPlugins {
       return r.length <= max ? s : `${r.slice(0, max - 1).join("").trim()}…`;
     };
     // healthCard: the name on one line, clipped so the title fits; the reason clipped to the body's cap.
-    const card = (p: MockPlugin, level: "error", what: string, reason: string, actions: MockNotificationAction[]) => {
+    const card = (p: MockPlugin, level: "error" | "warning", what: string, reason: string, actions: MockNotificationAction[]) => {
       const name = clip(displayName(p.manifest).split(/\p{Cc}+/u).filter(Boolean).join(" "), 120 - what.length - 1);
       return { source: "plugins", key: p.name, level, title: `${name} ${what}`, body: clip(sentence(reason), 1000), actions };
     };
@@ -659,6 +671,10 @@ export class MockPlugins {
       } else if (p.state === PluginState.FAILED && p.lastError.trim()) {
         const restart: MockNotificationAction = { label: "Restart", kind: "command", arg: "plugin.restart", args: { name: p.name }, resolves: false };
         posts.push(card(p, "error", "stopped", p.lastError, [restart, open]));
+      } else if (p.state === PluginState.INCOMPATIBLE) {
+        const update: MockNotificationAction = { label: "Update", kind: "command", arg: "plugin.update", args: { name: p.name }, resolves: false };
+        const what = p.needs === "app" ? "needs a newer Code Foundry" : "needs an update";
+        posts.push(card(p, "warning", what, p.loadErr ?? "", this.registry.offer(p.name).updateAvailable ? [update, open] : [open]));
       }
     }
     for (const k of keys) if (!this.plugins.has(k) && !retire.includes(k)) retire.push(k);
@@ -785,8 +801,8 @@ export class MockPlugins {
 
   /** The word hello's remember stored (its Keychain value; the mock keeps only the key's row otherwise). */
   private helloWord = "";
-  /** The thread-list events published before hello last started: its subscription gets the snapshot and those after. */
-  private helloEventsFrom = 0;
+  /** The thread total that hello's watch last heard: its threads command says it. */
+  private helloThreads = 0;
 
   private storeSecret(name: string, key: string): void {
     const list = (this.secrets.get(name) ?? []).filter((x) => x.key !== key);
@@ -867,13 +883,12 @@ export class MockPlugins {
   }
 
   /**
-   * once's checks before the process starts (actor.go): the protocol, then resolveExec (a
+   * once's checks before the process starts (actor.go): resolveExec (a
    * path inside the folder: the seeded program, a file on the mock disk, else lstat's error
    * for the first part the folder lacks), then a bare program on PATH (childproc).
    */
   private startRefusal(p: MockPlugin): string {
     const m = p.manifest;
-    if ((m.protocol ?? 0) !== 1) return `it speaks protocol ${String(m.protocol ?? 0)}, this Code Foundry speaks 1`;
     const bin = m.exec[0] ?? "";
     // A package of pages has no program to start.
     if (frontendOnly(m)) return "";
@@ -957,6 +972,7 @@ export class MockPlugins {
   enable(name: string, consent: boolean, shown = ""): { plugin: PluginInit; needsConsent?: boolean; consentText?: string } {
     const p = this.plugins.get(name);
     if (!p) throw notFound(`no plugin ${q(name)} in ${this.dirs().pluginsDir}`);
+    if (p.needs) throw precondition(p.loadErr ?? "");
     const needs = this.needs(p);
     const row = this.rows.get(name) ?? { consentedAt: null, origin: "" };
     if (!row.origin) row.origin = this.currentOrigin(p);
@@ -978,7 +994,7 @@ export class MockPlugins {
     const p = this.plugin(name);
     p.enabled = false;
     // Manager.Disable waits for the process to stop, so its answer is already disabled.
-    this.stop(p, PluginState.DISABLED, undefined, true);
+    this.stop(p, p.needs ? PluginState.INCOMPATIBLE : PluginState.DISABLED, undefined, true);
     this.forget(p, "the plugin was disabled");
     this.log(name, "disabled");
     return this.msg(p);
@@ -999,6 +1015,7 @@ export class MockPlugins {
     }
     this.log(name, "restart requested");
     this.reapply(p, f, true);
+    if (p.state === PluginState.INCOMPATIBLE) throw precondition(p.loadErr ?? "");
     return this.msg(p);
   }
 
@@ -1008,7 +1025,7 @@ export class MockPlugins {
   }
 
   /** discover's view of p's folder: its manifest and load error, or null when the folder is gone. */
-  private found(p: MockPlugin): { m: Manifest; err: string; warnings?: string[] } | null {
+  private found(p: MockPlugin): Found | null {
     const dir = p.dev ? p.devPath : this.link(p.name);
     const src = this.deps.pluginSource?.(dir) ?? "seed";
     if (src === "gone") return null;
@@ -1022,15 +1039,17 @@ export class MockPlugins {
    * manifest no longer loads fails, a disabled one stays stopped, and an enabled one
    * starts, or restarts when the package changed (or always, for a Restart).
    */
-  private reapply(p: MockPlugin, f: { m: Manifest; err: string; warnings?: string[] }, restart: boolean): void {
+  private reapply(p: MockPlugin, f: Found, restart: boolean): void {
     const changed = JSON.stringify(p.manifest) !== JSON.stringify(f.m) || !p.loadErr !== !f.err;
     p.manifest = f.m;
-    p.loadErr = f.err;
+    // A dev plugin's author reads what to change.
+    p.loadErr = p.dev && f.forAuthor ? f.forAuthor : f.err;
+    p.needs = f.needs;
     p.warnings = f.warnings ?? [];
     const running = p.state === PluginState.RUNNING || p.state === PluginState.STARTING || p.state === PluginState.CRASHED;
     this.changed(p);
     if (f.err) {
-      this.stop(p, PluginState.FAILED, undefined, true);
+      this.stop(p, p.needs ? PluginState.INCOMPATIBLE : PluginState.FAILED, undefined, true);
       this.changed(p);
       return;
     }
@@ -1105,7 +1124,7 @@ export class MockPlugins {
     const terms = this.deps.pluginTerminals(p.name);
     for (const id of terms) this.deps.closeTerminal(id);
     if (terms.length > 0) this.log(p.name, `closed its terminals: ${String(terms.length)}`);
-    if (p.manifest.permissions?.sessionEnv) this.log(p.name, "session environment dropped: new threads no longer get it");
+    if (p.manifest.sessionEnv) this.log(p.name, "session environment dropped: new threads no longer get it");
     const n = this.deps.notes.withdrawAll(p.name);
     if (n > 0) this.log(p.name, `withdrew its notifications: ${String(n)}`);
     const w = this.deps.endWakes(p.name, displayName(p.manifest), why);
@@ -1127,14 +1146,12 @@ export class MockPlugins {
   private pluginUp(p: MockPlugin): void {
     if (p.name === "hello") {
       this.tick.setRunning(true);
-      this.helloEventsFrom = this.deps.threadListEvents();
-      // What hello logs from Init (its slog attributes sorted, as the host writes them) and the host as hello pushes its environment and follows the thread list.
+      this.helloThreads = this.deps.threadTotal();
+      // What hello logs from Init (its slog attributes sorted, as the host writes them) and the host as hello pushes its environment and watches the thread list.
       this.log(p.name, `hello is up data_dir=${this.dirs().dataDir}/hello dev=${String(p.dev)} host=${this.deps.hostVersion()}`, "log", "info");
       this.log(p.name, "session environment: env CF_HELLO; path 0; add-dirs 0; every project and threads without a project");
-      this.log(p.name, "subscribed sub-1 to threads");
-      this.log(p.name, "subscribed to the thread list subscription=sub-1", "log", "info");
       this.log(p.name, `wake subscriptions replayed count=${String(this.tick.size)}`, "log", "info");
-      this.log(p.name, "event kind=threadList.snapshot n=1 snapshot=true", "log", "info");
+      this.log(p.name, `threads total=${String(this.helloThreads)}`, "log", "info");
     }
     for (const i of this.instances.values()) {
       if (i.plugin !== p.name || i.closed) continue;
@@ -1145,6 +1162,7 @@ export class MockPlugins {
   /** whyDown: a surface's words for a plugin that is not running. */
   private whyDown(p: MockPlugin | undefined, name = p?.name ?? ""): string {
     if (!p) return `plugin ${name} is not installed`;
+    if (p.loadErr && (p.enabled || p.needs)) return p.loadErr;
     switch (p.state) {
       case PluginState.STARTING:
         return `plugin ${name} is starting; try again in a moment`;
@@ -1162,6 +1180,7 @@ export class MockPlugins {
   private commandDown(p: MockPlugin | undefined, name: string): string {
     const restart = `run \`code-foundry plugin restart ${name}\``;
     if (!p) return `plugin ${name} is not installed`;
+    if (p.state === PluginState.INCOMPATIBLE) return p.loadErr ?? "";
     switch (p.state) {
       case PluginState.STARTING:
         return `plugin ${name} is starting; try again in a moment`;
@@ -1406,8 +1425,8 @@ export class MockPlugins {
       } else {
         const listed = this.registry.lookup(ref.target);
         if (!ref.version || ref.version === listed.manifest.version) {
-          const need = this.registry.needsHost(listed);
-          if (need) throw precondition(`${listed.manifest.name} ${listed.manifest.version} needs Code Foundry ${need.minHostVersion ?? ""} or newer; this is ${this.registry.host()}`);
+          const why = this.registry.refusal(listed);
+          if (why) throw precondition(why);
           e = listed;
         } else {
           e = this.registry.release(listed.repo, `v${ref.version}`);
@@ -1486,7 +1505,7 @@ export class MockPlugins {
     for (const p of sorted) {
       const h = this.registry.offer(p.name).heldUpdate;
       const e = this.registry.listed().find((x) => x.manifest.name === p.name);
-      if (h) out.push({ name: p.name, currentVersion: p.manifest.version, version: h.version ?? "", registry: e?.registry ?? "", needsHost: h.minHostVersion ?? "", hostVersion: h.hostVersion ?? "" });
+      if (h) out.push({ name: p.name, currentVersion: p.manifest.version, version: h.version ?? "", registry: e?.registry ?? "", needsHost: h.minHostVersion ?? "", hostVersion: h.hostVersion || this.registry.host() });
     }
     for (const { entry } of this.registry.otherSources()) {
       const p = this.plugins.get(entry.manifest.name);
@@ -1510,7 +1529,7 @@ export class MockPlugins {
     if (name) offers = offers.filter((u) => u.name === name);
     if (check) return offers;
     for (const u of offers) {
-      if (u.installedFrom || u.needsHost) continue;
+      if (u.installedFrom || u.hostVersion) continue;
       try {
         const res = await this.install({ ref: u.name ?? "", force: false, enable: false, consent: false });
         u.updated = res.changed ?? false;
@@ -1722,13 +1741,14 @@ export class MockPlugins {
   }
 
   /** The open instances whose context went away close (closed: <why>); a closed one that holds again and is watched reopens. */
-  threadsChanged(kind = ""): void {
+  threadsChanged(): void {
     this.scheduleRecheck();
-    // hello's OnEvent logs the first ten events of its subscription, then every 100th.
-    const hello = this.plugins.get("hello");
-    if (!kind || hello?.state !== PluginState.RUNNING) return;
-    const n = 1 + this.deps.threadListEvents() - this.helloEventsFrom;
-    if (n <= 10 || n % 100 === 0) this.log("hello", `event kind=threadList.${kind} n=${String(n)} snapshot=false`, "log", "info");
+    // hello's watch selects the total: it hears of a change of it, and logs it.
+    if (this.plugins.get("hello")?.state !== PluginState.RUNNING) return;
+    const total = this.deps.threadTotal();
+    if (total === this.helloThreads) return;
+    this.helloThreads = total;
+    this.log("hello", `threads total=${String(total)}`, "log", "info");
   }
 
   private scheduleRecheck(): void {
@@ -1910,9 +1930,8 @@ export class MockPlugins {
       this.log(inst.plugin, `act on version ${String(req.version)} of ${instance} refused: gone (the current one is ${String(current)})`);
       throw staleVersion();
     }
-    const key = req.key || req.action;
+    const key = req.action;
     if (!key) throw invalid("name the action");
-    if (req.action && req.action !== key) throw invalid(`${q(req.key)} and ${q(req.action)} are two actions: name one`);
     if (!view.page.actions?.some((a) => a.key === key)) throw invalid(`the page has no action ${q(key)} now`);
     const ctx = req.context ?? (req.instance ? undefined : req.ref?.context);
     this.log(inst.plugin, `${key} on ${instance} (version ${String(current)})`);
@@ -1921,12 +1940,12 @@ export class MockPlugins {
   }
 
   /** PluginService.RequestPageBackend: a request that the page on screen has, answered by its backend. */
-  async requestPageBackend(q: { instance: string; version: bigint; binding: string; name: string; inputJson: string }): Promise<string> {
+  async requestPageBackend(q: { instance: string; version: bigint; binding: string; name: string; inputJson: string; context?: UiContext | undefined }): Promise<string> {
     const i = this.instances.get(q.instance);
     const { view } = i ?? {};
     if (!i || !view?.page || view.phase !== SurfacePhase.LIVE || q.binding !== view.extras.preferencesId || q.version !== BigInt(view.version)) throw staleVersion();
     if (!view.page.requests?.includes(q.name)) throw precondition(`request ${goQuote(q.name)} is unavailable on this page`);
-    return goJSON(await refusals(() => view.request(q.name, this.pageHost, JSON.parse(q.inputJson) as Record<string, unknown>)));
+    return goJSON(await refusals(() => view.request(q.name, this.pageHost, JSON.parse(q.inputJson) as Record<string, unknown>, q.context)));
   }
 
   /** What a plugin's backend reaches through its host. */
@@ -2045,11 +2064,9 @@ export class MockPlugins {
         return `unpinned from ${thread}`;
       case "open":
         return this.deps.invoke?.("plugin.hello.show.demo", { focus: "true" }, { activeThreadId: thread, origin: CallOrigin.PLUGIN } as UiContext) ?? "";
-      case "events": {
-        // OnEvent counts the thread list's snapshot and each event after it since the process started.
-        const n = 1 + this.deps.threadListEvents() - this.helloEventsFrom;
-        return Promise.resolve({ message: `${String(n)} thread list events`, resultJson: JSON.stringify({ events: n }) });
-      }
+      case "threads":
+        // What its watch of thread.list last heard.
+        return Promise.resolve({ message: `${String(this.helloThreads)} threads`, resultJson: JSON.stringify({ threads: this.helloThreads }) });
       case "read-shell": {
         // readShell: the clock terminal's text with its scrollback.
         const sh = this.deps.helloShell();

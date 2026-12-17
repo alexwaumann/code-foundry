@@ -12,7 +12,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/paths"
 )
 
-// view.open.page (view.panel.page): an HTML page in a tab beside a thread only, with no card in its
+// view.open.page (view.open.page): an HTML page in a tab beside a thread only, with no card in its
 // conversation (docs/notes/page-verbs.md). It takes view.inline --panel's panel half
 // alone: the File tab (view.open.file's check and the same frame, reloaded on
 // every edit), with params page=1 and the title, which tell the GUI the tab is the thread's

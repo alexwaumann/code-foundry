@@ -36,7 +36,6 @@ func init() {
 	hostMethods[pluginsdk.MethodDataWatch] = (*actor).dataWatch
 	hostMethods[pluginsdk.MethodDataNext] = (*actor).dataNext
 	hostMethods[pluginsdk.MethodDataUnwatch] = (*actor).dataUnwatch
-	hostCapabilities = append(hostCapabilities, pluginsdk.DataCapability)
 }
 
 // DataCall is a read or a watch by somebody at the command line.

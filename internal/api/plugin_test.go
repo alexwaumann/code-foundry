@@ -56,7 +56,7 @@ func helloPlugin() plugin.Plugin {
 	return plugin.Plugin{
 		Name: "hello", State: plugin.StateDisabled, NeedsConsent: true, Consent: "Enable Hello 0.1.0?", LogPath: "/logs/hello.log",
 		Manifest: pluginsdk.Manifest{
-			Name: "hello", DisplayName: "Hello", Version: "0.1.0", Protocol: 1, Exec: []string{"bin/hello"},
+			Name: "hello", DisplayName: "Hello", Version: "0.1.0", Protocol: 2, Exec: []string{"bin/hello"},
 			Commands: []pluginsdk.CommandSpec{{Name: "greet", Title: "Greet"}},
 			Surfaces: []pluginsdk.SurfaceSpec{{ID: "main", Title: "Hello", Scope: "thread", Placement: []string{"panel"}}},
 		},

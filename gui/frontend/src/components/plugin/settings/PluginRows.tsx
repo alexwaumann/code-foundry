@@ -13,7 +13,7 @@ import { useProjectsStore } from "@/stores/projects";
 import { useUpdateRunStore } from "@/stores/updateRun";
 import { tonePill } from "../tones";
 import { HostNeedLine, HostNeedMark } from "./HostNeed";
-import { hasUpdate, pluginMain, pluginMenu, rowPill, type PluginMain } from "./model";
+import { hasUpdate, hostNeedWords, pluginMain, pluginMenu, rowPill, type PluginMain } from "./model";
 import { entryAction, entryPill, progressWords, shortSource } from "./registry";
 import { SecretsList } from "./SecretsSection";
 import { processLine, scopeWords } from "./state";
@@ -111,7 +111,7 @@ function MainCell({ name, main, busy }: { name: string; main: PluginMain; busy: 
         </RowButton>
       );
     case "held":
-      return <HostNeedMark words={`${main.version} needs Code Foundry ${main.minHostVersion}`} testId="plugin-held-update" />;
+      return <HostNeedMark words={hostNeedWords(main.version, main.minHostVersion)} testId="plugin-held-update" />;
   }
 }
 
@@ -165,10 +165,15 @@ function PluginDetails({ p, env, secrets }: { p: PluginView; env: PluginEnvironm
         </div>
       )}
       {p.heldUpdate && !p.dev && <HostNeedLine need={p.heldUpdate} />}
-      {p.lastError && p.state !== "running" && (
-        <p className="font-mono text-caption-sm break-words text-cf-error-text" data-testid="plugin-last-error">
-          {p.lastError}
-        </p>
+      {p.state === "incompatible" ? (
+        <NeedsUpdateLine p={p} />
+      ) : (
+        p.lastError &&
+        p.state !== "running" && (
+          <p className="font-mono text-caption-sm break-words text-cf-error-text" data-testid="plugin-last-error">
+            {p.lastError}
+          </p>
+        )
       )}
       {p.issues.map((i) => (
         <p key={i} className="text-caption-sm text-cf-warning-text">
@@ -178,6 +183,33 @@ function PluginDetails({ p, env, secrets }: { p: PluginView; env: PluginEnvironm
       {env && p.enabled && <EnvSummary env={env} />}
       {secrets && <SecretsList name={p.name} />}
     </>
+  );
+}
+
+/**
+ * Why a plugin made for another Code Foundry does not run, in the daemon's words: no failure, so not red. Made for a
+ * newer one, it offers the app's own update check; made for an older one, the row's Update is the way on when there is one.
+ */
+function NeedsUpdateLine({ p }: { p: Pick<PluginView, "lastError" | "needsUpdate"> }) {
+  return (
+    <p className="text-caption-sm break-words" data-testid="plugin-needs-update">
+      {p.lastError}
+      {p.needsUpdate === "app" && (
+        <>
+          {" "}
+          <button
+            type="button"
+            className="text-link"
+            onClick={() => {
+              startCommandNamed("app.update.check");
+            }}
+            data-testid="plugin-host-need-update"
+          >
+            Update Code Foundry
+          </button>
+        </>
+      )}
+    </p>
   );
 }
 
@@ -341,7 +373,8 @@ export function EntryRow({ name, first, open, onToggle }: { name: string; first:
               {e.bundled ? "Restore" : "Install"}
             </RowButton>
           )}
-          {action === "needs-host" && e.needsHost && <HostNeedMark words={`Needs Code Foundry ${e.needsHost.minHostVersion}`} testId="registry-needs-host" />}
+          {action === "needs-host" && <HostNeedMark words={hostNeedWords("", e.needsHost?.minHostVersion ?? "")} testId="registry-needs-host" />}
+          {action === "made-for-older" && <HostNeedMark words="Made for an older Code Foundry" testId="registry-made-for-older" />}
           {action === "update" && (
             <RowButton
               icon={failure?.action === "update" ? RotateCw : ArrowUpCircle}
@@ -364,6 +397,11 @@ export function EntryRow({ name, first, open, onToggle }: { name: string; first:
         <>
           {e.description && <p className="text-caption break-words">{e.description}</p>}
           {action === "needs-host" && e.needsHost && <HostNeedLine need={e.needsHost} />}
+          {action === "made-for-older" && (
+            <p className="text-caption-sm break-words" data-testid="registry-made-for-older-line">
+              Version {e.version} was made for an older Code Foundry, and this one does not run it. Its author has to publish a version for this one.
+            </p>
+          )}
           <p className="truncate font-mono text-caption-sm">
             {e.version} · {e.repo ? `${e.repo} · ` : ""}from {shortSource(e.registry)}
           </p>

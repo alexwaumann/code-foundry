@@ -9,7 +9,7 @@ import (
 
 func validManifest() Manifest {
 	return Manifest{
-		Name: "hello", Version: "0.1.0", Protocol: 1, UIVersion: 2, Exec: []string{"bin/hello"},
+		Name: "hello", Version: "0.1.0", Protocol: ProtocolVersion, Exec: []string{"bin/hello"},
 		Commands: []CommandSpec{
 			{Name: "greet", Title: "Greet", Args: []ArgSpec{{Name: "name", Positional: true}}},
 			{Name: "send", Title: "Send", Confirm: "Send {text}?", Args: []ArgSpec{
@@ -43,7 +43,9 @@ func TestManifestValidate(t *testing.T) {
 		{name: "minHostVersion prerelease", mutate: func(m *Manifest) { m.MinHostVersion = "0.31.0-rc.1" }},
 		{name: "minHostVersion with v", mutate: func(m *Manifest) { m.MinHostVersion = "v0.31.0" }, want: "minHostVersion"},
 		{name: "minHostVersion two parts", mutate: func(m *Manifest) { m.MinHostVersion = "0.31" }, want: "minHostVersion"},
-		{name: "protocol missing", mutate: func(m *Manifest) { m.Protocol = 0 }, want: "protocol"},
+		{name: "protocol missing", mutate: func(m *Manifest) { m.Protocol = 0 }, want: "protocol: must be 2"},
+		{name: "protocol older", mutate: func(m *Manifest) { m.Protocol = 1 }, want: "protocol: must be 2"},
+		{name: "protocol newer", mutate: func(m *Manifest) { m.Protocol = 3 }, want: "protocol: must be 2"},
 		{name: "exec missing", mutate: func(m *Manifest) { m.Exec = nil }, want: "exec"},
 		{name: "exec on PATH", mutate: func(m *Manifest) { m.Exec = []string{"python3", "main.py"} }},
 		{name: "exec absolute", mutate: func(m *Manifest) { m.Exec = []string{"/bin/sh"} }, want: "relative"},
@@ -92,7 +94,7 @@ func TestManifestValidate(t *testing.T) {
 }
 
 func TestParseManifestWarnsUnknownFields(t *testing.T) {
-	data := `{"name":"hello","version":"0.1.0","protocol":1,"exec":["bin/hello"],"icon":"x",
+	data := `{"name":"hello","version":"0.1.0","protocol":2,"exec":["bin/hello"],"icon":"x",
 	  "commands":[{"name":"greet","title":"Greet","keybindings":["cmd+g"],"args":[{"name":"x","hint":"y"}]}]}`
 	m, warnings, err := LoadManifest([]byte(data))
 	if err != nil {
@@ -128,39 +130,6 @@ func TestJSONFieldNames(t *testing.T) {
 	}
 }
 
-// A published manifest's permissions load whatever they hold, and are read only for the
-// parts that still set something up.
-func TestPermissionsAnyContent(t *testing.T) {
-	tests := []struct {
-		name, json string
-		want       Permissions
-	}{
-		{"absent", ``, Permissions{}},
-		{"null", `"permissions":null,`, Permissions{}},
-		{"empty", `"permissions":{"commands":[],"events":[]},`, Permissions{}},
-		{"declared", `"permissions":{"capabilities":["background.active"],"commands":["pr.*"],"api":true,"sessionEnv":true},`,
-			Permissions{Capabilities: []string{BackgroundActive}, Commands: []string{"pr.*"}, API: true, SessionEnv: true}},
-		{"unknown names", `"permissions":{"capabilities":["made.up"],"commands":["Not A Glob"],"events":["moon"],"mcpServers":true},`,
-			Permissions{Capabilities: []string{"made.up"}, Commands: []string{"Not A Glob"}, Events: []string{"moon"}}},
-		{"wrong types", `"permissions":{"api":"yes","commands":"all","secrets":1,"events":["gh",4],"threads":true},`, Permissions{Events: []string{"gh"}, Threads: true}},
-		{"not an object", `"permissions":["api"],`, Permissions{}},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			m, warnings, err := LoadManifest([]byte(`{` + tt.json + `"name":"hello","version":"0.1.0","protocol":1,"exec":["bin/hello"]}`))
-			if err != nil || len(warnings) != 0 {
-				t.Fatalf("load: %v %q", err, warnings)
-			}
-			if !reflect.DeepEqual(m.Permissions, tt.want) {
-				t.Errorf("permissions %+v, want %+v", m.Permissions, tt.want)
-			}
-		})
-	}
-	if p := (Permissions{Commands: []string{"b", "a", "b"}}).Normalize(); !slices.Equal(p.Commands, []string{"a", "b"}) {
-		t.Errorf("Normalize = %+v", p)
-	}
-}
-
 func TestCheckProvider(t *testing.T) {
 	tests := []struct{ app, url, want string }{
 		{"github-actions", "", "github-actions"},
@@ -178,7 +147,7 @@ func TestCheckProvider(t *testing.T) {
 }
 
 func TestProvidedViews(t *testing.T) {
-	mf, warnings, err := LoadManifest([]byte(`{"name":"sample","protocol":1,"uiVersion":2,"version":"1.0.0","surfaces":[{"id":"queue","title":"Queue","scope":"global","entry":"ui/index.html","provides":"pull-requests"}]}`))
+	mf, warnings, err := LoadManifest([]byte(`{"name":"sample","protocol":2,"version":"1.0.0","surfaces":[{"id":"queue","title":"Queue","scope":"global","entry":"ui/index.html","provides":"pull-requests"}]}`))
 	if err != nil || len(warnings) != 0 || mf.Surfaces[0].Provides != ViewPullRequests {
 		t.Fatalf("load: %+v %v %v", mf, warnings, err)
 	}
@@ -203,14 +172,14 @@ func TestProvidedViews(t *testing.T) {
 		{"", ScopeItem, "", nil, true},
 		{"unknown", ScopeGlobal, "", nil, false},
 	} {
-		mf := Manifest{Name: "reviews", Version: "1.0.0", Protocol: 1, UIVersion: 2,
+		mf := Manifest{Name: "reviews", Version: "1.0.0", Protocol: ProtocolVersion,
 			Surfaces: []SurfaceSpec{{ID: "queue", Title: "Queue", Entry: "ui/index.html", Provides: tt.view, Scope: tt.scope, When: tt.when, Placement: tt.placement}}}
 		if err := mf.Validate(); (err == nil) != tt.ok || (err != nil && !strings.Contains(err.Error(), ".provides")) {
 			t.Errorf("%+v: %v", tt, err)
 		}
 	}
 	// Nothing opens a file surface that the app's File tabs cannot show.
-	m := Manifest{Name: "reader", Version: "1.0.0", Protocol: 1, UIVersion: 2, Surfaces: []SurfaceSpec{{ID: "file", Title: "File", Entry: "ui/index.html", Scope: ScopeFile}}}
+	m := Manifest{Name: "reader", Version: "1.0.0", Protocol: ProtocolVersion, Surfaces: []SurfaceSpec{{ID: "file", Title: "File", Entry: "ui/index.html", Scope: ScopeFile}}}
 	if err := m.Validate(); err == nil || !strings.Contains(err.Error(), ".scope") {
 		t.Fatalf("file surface that provides nothing: %v", err)
 	}

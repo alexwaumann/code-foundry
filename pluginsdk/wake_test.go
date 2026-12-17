@@ -64,7 +64,7 @@ func TestManifestWakes(t *testing.T) {
 }
 
 func TestParseManifestWarnsUnknownWakeFields(t *testing.T) {
-	data := `{"name":"hello","version":"0.1.0","protocol":1,"exec":["bin/hello"],
+	data := `{"name":"hello","version":"0.1.0","protocol":2,"exec":["bin/hello"],
 	  "wakes":[{"name":"tick","title":"Tick","every":"1s","args":[{"name":"every","pattern":"x"}]}]}`
 	m, warnings, err := LoadManifest([]byte(data))
 	if err != nil {

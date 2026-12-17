@@ -7,7 +7,7 @@ import { EventSource } from "../src/gen/codefoundry/v1/events_pb";
 import { ApproveArtifactActionRequestSchema, InvokeArtifactActionRequestSchema } from "../src/gen/codefoundry/v1/page_pb";
 import { GitOpState } from "../src/gen/codefoundry/v1/gitops_pb";
 import { pageOperations } from "../src/api/pageOperations";
-import { artifactActionHandlers, pluginPageActions } from "./artifactActions";
+import { artifactActionHandlers, ownTabs, pluginPageActions } from "./artifactActions";
 import { launches } from "./artifactApps";
 import { navigations } from "./artifactNavigation";
 import { CommandError } from "./errors";
@@ -70,7 +70,7 @@ function asked(reply: unknown) {
 
 it("answers every navigation that a trusted file can make", () => {
   const declared = [...pageOperations].flatMap(([name, op]) => op.kind === "navigation" && op.needs !== "plugin" ? [name] : []);
-  expect(Object.keys(navigations).sort()).toEqual(declared.sort());
+  expect([...Object.keys(navigations), ...ownTabs].sort()).toEqual(declared.sort());
 });
 
 it("answers every action that a trusted file can ask for", () => {

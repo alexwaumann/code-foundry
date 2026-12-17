@@ -60,7 +60,7 @@ func TestAvailability(t *testing.T) {
 		want bool
 	}{
 		{"daemon.status", command.Context{}, true},
-		{"ui.focus.terminal", command.Context{}, true},
+		{"terminal.open", command.Context{}, true},
 		{"ui.notify", command.Context{}, true},
 		{"usage.show", command.Context{}, true},
 		{"usage.show", command.Context{ActiveView: "thread"}, false},
@@ -156,11 +156,11 @@ func TestBuiltinCommands(t *testing.T) {
 		{name: "ui.palette.open from a thread's CLI keeps the text", cmd: "ui.palette.open", ctx: command.Context{ActiveThreadID: "s-1", Origin: command.OriginCLI},
 			args: map[string]string{"query": "term"}, wantMsg: "windows=2",
 			wantReq: &v1.UiIntent{Intent: &v1.UiIntent_OpenPalette_{OpenPalette: &v1.UiIntent_OpenPalette{Query: "term"}}}},
-		{name: "ui.focus.terminal from context", cmd: "ui.focus.terminal", ctx: command.Context{ActiveTerminalID: "t9"},
+		{name: "terminal.open from context", cmd: "terminal.open", ctx: command.Context{ActiveTerminalID: "t9", Origin: command.OriginCLI},
 			wantReq: &v1.UiIntent{Intent: &v1.UiIntent_FocusTerminal_{FocusTerminal: &v1.UiIntent_FocusTerminal{TerminalId: "t9"}}}},
-		{name: "ui.focus.terminal needs an id", cmd: "ui.focus.terminal", wantErr: command.ErrInvalidArgs},
+		{name: "terminal.open needs an id", cmd: "terminal.open", wantErr: command.ErrInvalidArgs},
 		// A short id passes resolution through; it is not delivered as if it named one.
-		{name: "ui.focus.terminal of no terminal", cmd: "ui.focus.terminal", args: map[string]string{"id": "x"}, wantCode: connect.CodeNotFound},
+		{name: "terminal.open of no terminal", cmd: "terminal.open", args: map[string]string{"id": "x"}, wantCode: connect.CodeNotFound},
 		{name: "ui.focus.project", cmd: "ui.focus.project", args: map[string]string{"project": "r1", "worktree": "~/wt"},
 			wantReq: &v1.UiIntent{Intent: &v1.UiIntent_FocusProject_{FocusProject: &v1.UiIntent_FocusProject{ProjectId: "r1", WorktreePath: "/Users/me/wt"}}}},
 		// terminal.new's owners and defaults: commands_terminal_test.go.
@@ -235,7 +235,7 @@ func TestBuiltinCommands(t *testing.T) {
 			}
 			if tt.wantReq != nil {
 				var last proto.Message
-				if strings.HasPrefix(tt.cmd, "ui.") {
+				if strings.HasPrefix(tt.cmd, "ui.") || tt.cmd == "terminal.open" {
 					if in := f.emit.Intents(); len(in) > 0 {
 						last = in[len(in)-1]
 					}

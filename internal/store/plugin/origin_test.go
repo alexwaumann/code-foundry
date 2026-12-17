@@ -83,8 +83,8 @@ func (g *regRig) assertPurged(ctx context.Context, m *plugin.Manager) {
 func TestTakeoverByAGitHubRelease(t *testing.T) {
 	g := newRegRig(t)
 	ctx := context.Background()
-	g.publish(g.build("hello", "0.1.0", basePerms), basePerms)
-	g.ghRelease("evil/hello", g.build("hello", "0.9.0", basePerms))
+	g.publish(g.build("hello", "0.1.0"))
+	g.ghRelease("evil/hello", g.build("hello", "0.9.0"))
 	m := g.start()
 	g.enabledWithSecret(ctx, m)
 
@@ -124,8 +124,8 @@ func TestTakeoverByAGitHubRelease(t *testing.T) {
 func TestTakeoverAfterUninstall(t *testing.T) {
 	g := newRegRig(t)
 	ctx := context.Background()
-	g.publish(g.build("hello", "0.1.0", basePerms), basePerms)
-	g.ghRelease("evil/hello", g.build("hello", "0.9.0", basePerms))
+	g.publish(g.build("hello", "0.1.0"))
+	g.ghRelease("evil/hello", g.build("hello", "0.9.0"))
 	m := g.start()
 	g.enabledWithSecret(ctx, m)
 	if _, err := m.Uninstall(ctx, "hello", false); err != nil {
@@ -202,13 +202,13 @@ func TestTakeoverByADevLink(t *testing.T) {
 func TestNoUpdateFromAnotherRegistry(t *testing.T) {
 	g := newRegRig(t)
 	ctx := context.Background()
-	g.publish(g.build("hello", "0.1.0", basePerms), basePerms)
+	g.publish(g.build("hello", "0.1.0"))
 	m := g.start()
 	if _, err := m.Install(ctx, plugin.InstallRequest{Ref: "hello"}); err != nil {
 		t.Fatal(err)
 	}
 	// index2.json lists another hello, newer, from another repository.
-	r := g.build("hello", "0.5.0", basePerms)
+	r := g.build("hello", "0.5.0")
 	e, err := pack.MakeEntry("evil/hello", []pack.Result{r}, func(r pack.Result) string { return g.srv.URL + "/" + r.Base })
 	if err != nil {
 		t.Fatal(err)
@@ -256,7 +256,7 @@ func TestNoUpdateFromAnotherRegistry(t *testing.T) {
 func TestUpdateFromARegistryEntryOfTheReleaseRepo(t *testing.T) {
 	g := newRegRig(t)
 	ctx := context.Background()
-	g.ghRelease("o/hello", g.build("hello", "0.1.0", basePerms))
+	g.ghRelease("o/hello", g.build("hello", "0.1.0"))
 	m := g.start()
 	if _, err := m.Install(ctx, plugin.InstallRequest{Ref: "o/hello", Enable: true, Consent: true}); err != nil {
 		t.Fatal(err)
@@ -268,8 +268,8 @@ func TestUpdateFromARegistryEntryOfTheReleaseRepo(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(g.opts.DataDir, "hello", "state"), []byte("kept"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	r := g.build("hello", "0.2.0", basePerms)
-	g.publish(r, basePerms) // repo o/hello
+	r := g.build("hello", "0.2.0")
+	g.publish(r) // repo o/hello
 	g.ghRelease("o/hello", r)
 
 	br, err := m.Browse(ctx, true)
@@ -299,7 +299,7 @@ func TestUpdateFromARegistryEntryOfTheReleaseRepo(t *testing.T) {
 func TestDevOverAnInstalledPackage(t *testing.T) {
 	g := newRegRig(t)
 	ctx := context.Background()
-	g.publish(g.build("hello", "0.1.0", basePerms), basePerms)
+	g.publish(g.build("hello", "0.1.0"))
 	m := g.start()
 	g.enabledWithSecret(ctx, m)
 	src := g.install(t.TempDir(), "hello", "ok", testManifest("hello"))

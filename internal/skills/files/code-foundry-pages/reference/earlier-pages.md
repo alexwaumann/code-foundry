@@ -52,6 +52,6 @@ What a `cf.on` source gave has other names too:
 `cfView.on` and `useEvent` had a plugin's event sources: `threads` is `thread.list`, `gitops` is
 `git.operations`, a project's `git_status` is `git.worktrees` and `git.changes`, and the others are
 as above. `event` and `snapshot` are gone: a watch gives the whole value each time. A plugin's
-program still subscribes to events (the code-foundry-plugin skill's `events.md`).
+program watches the same resources with `pluginsdk.Watch`.
 
 All fields: `code-foundry data list <resource> --paths`.

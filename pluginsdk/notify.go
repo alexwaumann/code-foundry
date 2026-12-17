@@ -3,7 +3,6 @@ package pluginsdk
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"time"
 )
@@ -32,15 +31,6 @@ const (
 	// NotificationWithdrawResult.
 	MethodNotificationWithdraw = "notification/withdraw"
 )
-
-// NotificationsCapability is announced by a host that serves notification/post,
-// notification/withdraw and a notification attached to wake/fire. An older host ignores
-// an attached notification, so FireWakeNotify refuses to fire without it.
-const NotificationsCapability = "notifications"
-
-// FlagKeyPrefix starts the keys of the notifications the host makes from a plugin's
-// thread flags (SetFlag): a plugin's own key may not start with it.
-const FlagKeyPrefix = "flag:"
 
 // Notification levels. There is no success level.
 const (
@@ -75,7 +65,7 @@ const (
 // fire (WakeFire.Notification).
 type Notification struct {
 	// Key identifies it among this plugin's notifications (at most 200 characters, not
-	// starting with "auto:" or FlagKeyPrefix); "" lets the host derive one from title,
+	// starting with "auto:"); "" lets the host derive one from title,
 	// body and thread.
 	Key string `json:"key,omitempty"`
 	// Level is NotifyInfo (default), NotifyWarning or NotifyError.
@@ -200,19 +190,12 @@ func (h *Host) WithdrawNotification(ctx context.Context, key string) (bool, erro
 	return res.Withdrawn, err
 }
 
-// ErrNoNotifications is FireWakeNotify's refusal on a host without
-// NotificationsCapability, which would fire the wake and drop the notification.
-var ErrNoNotifications = errors.New("pluginsdk: the host does not take notifications (no " + NotificationsCapability + " capability)")
-
 // FireWakeNotify fires a wake source as FireWake does, with a notification attached:
 // the host delivers the wake, then raises the notification only when no subscribed thread got the wake, unless it is time-sensitive, which is
 // raised either way. The result's Notification says which happened (NotifyRouted when a
 // thread took it). Report an event this way, once: a separate Notify for an event that
 // also wakes a thread puts it in front of the user twice.
 func (h *Host) FireWakeNotify(ctx context.Context, source string, match map[string]string, title string, payload any, n Notification) (WakeFireResult, error) {
-	if !h.HasCapability(NotificationsCapability) {
-		return WakeFireResult{}, ErrNoNotifications
-	}
 	raw, err := json.Marshal(payload)
 	if err != nil {
 		return WakeFireResult{}, fmt.Errorf("pluginsdk: encode wake payload: %w", err)

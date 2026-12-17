@@ -18,7 +18,7 @@ func TestPageCredentialService(t *testing.T) {
 	ctx := t.Context()
 	service := &proxyfetchtest.Service{Owner: "plugin:surf", Origin: "https://api.test", Token: "private"}
 	e := newEnv(t, func(o *plugin.Options) { o.Services = service })
-	mf := pluginsdk.Manifest{Name: "surf", Version: "1.0.0", Protocol: 1, UIVersion: 2, Surfaces: []pluginsdk.SurfaceSpec{{ID: "requests", Title: "Editor", Entry: "ui/index.html", Scope: pluginsdk.ScopeGlobal}}}
+	mf := pluginsdk.Manifest{Name: "surf", Version: "1.0.0", Protocol: pluginsdk.ProtocolVersion, Surfaces: []pluginsdk.SurfaceSpec{{ID: "requests", Title: "Editor", Entry: "ui/index.html", Scope: pluginsdk.ScopeGlobal}}}
 	dir := e.install(e.opts.Dir, "surf", "", mf)
 	if err := os.MkdirAll(filepath.Join(dir, "ui"), 0700); err != nil {
 		t.Fatal(err)
@@ -89,7 +89,7 @@ func TestPageCredential(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			ctx := t.Context()
 			e := newEnv(t, nil)
-			mf := pluginsdk.Manifest{Name: "surf", Version: "1.0.0", Protocol: 1, UIVersion: 2,
+			mf := pluginsdk.Manifest{Name: "surf", Version: "1.0.0", Protocol: pluginsdk.ProtocolVersion,
 				Surfaces: []pluginsdk.SurfaceSpec{{ID: "requests", Title: "Editor", Entry: "ui/index.html", Scope: pluginsdk.ScopeGlobal}}}
 			if tc.backend {
 				mf.Exec = []string{"bin/plugin"}

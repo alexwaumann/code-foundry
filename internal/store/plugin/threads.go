@@ -95,7 +95,6 @@ func init() {
 	} {
 		hostMethods[method] = fn
 	}
-	hostCapabilities = append(hostCapabilities, "threads", "act.context")
 }
 
 // ownedError maps an OwnedThreads or OwnedTerminals error to the protocol's codes.
@@ -239,9 +238,9 @@ func (a *actor) threadCreate(ctx context.Context, params json.RawMessage) (any, 
 	for i, kv := range env {
 		keys[i], _, _ = strings.Cut(kv, "=")
 	}
-	a.hostLog("thread created: %s %q in %s (env %s; add-dirs %d)", t.ThreadID, title, t.Cwd, orNone(keys), len(dirs))
-	a.m.log.Info("plugin thread created", "plugin", a.name, "thread", t.ThreadID, "keys", keys, "add_dirs", len(dirs))
-	return pluginsdk.ThreadCreateResult{ThreadID: t.ThreadID}, nil
+	a.hostLog("thread created: %s %q in %s (env %s; add-dirs %d)", t.ID, title, t.Cwd, orNone(keys), len(dirs))
+	a.m.log.Info("plugin thread created", "plugin", a.name, "thread", t.ID, "keys", keys, "add_dirs", len(dirs))
+	return pluginsdk.ThreadCreateResult{ThreadID: t.ID}, nil
 }
 
 // threadSend serves thread/send.
@@ -326,7 +325,7 @@ func (m *Manager) archiveThreads(ctx context.Context, name string, logs *logBuff
 	var live []string
 	for _, t := range threads.Owned(OwnerOf(name)) {
 		if !t.Archived {
-			live = append(live, t.ThreadID)
+			live = append(live, t.ID)
 		}
 	}
 	if len(live) == 0 {
@@ -373,8 +372,8 @@ func (m *Manager) removeThreads(ctx context.Context, name string, logs *logBuffe
 	var wg sync.WaitGroup
 	for i, t := range all {
 		wg.Go(func() {
-			if err := threads.Remove(ctx, t.ThreadID); err != nil {
-				m.log.Warn("plugin: remove its thread", "plugin", name, "thread", t.ThreadID, "err", err)
+			if err := threads.Remove(ctx, t.ID); err != nil {
+				m.log.Warn("plugin: remove its thread", "plugin", name, "thread", t.ID, "err", err)
 				return
 			}
 			done[i] = true
@@ -384,7 +383,7 @@ func (m *Manager) removeThreads(ctx context.Context, name string, logs *logBuffe
 	var removed []string
 	for i, t := range all {
 		if done[i] {
-			removed = append(removed, t.ThreadID)
+			removed = append(removed, t.ID)
 		}
 	}
 	if len(removed) > 0 && logs != nil {

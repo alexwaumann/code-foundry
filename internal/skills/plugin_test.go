@@ -18,9 +18,8 @@ var pluginSkillFiles = []string{
 	"code-foundry-plugin/SKILL.md",
 	"code-foundry-plugin/reference/manifest.md", "code-foundry-plugin/reference/protocol.md",
 	"code-foundry-plugin/reference/pages.md", "code-foundry-plugin/reference/reads.md", "code-foundry-plugin/reference/threads.md", "code-foundry-plugin/reference/navigation.md", "code-foundry-plugin/reference/files.md", "code-foundry-plugin/reference/own-data.md", "code-foundry-plugin/reference/views.md", "code-foundry-plugin/reference/network.md", "code-foundry-plugin/reference/git.md", "code-foundry-plugin/reference/app.md", "code-foundry-plugin/reference/host-api.md",
-	"code-foundry-plugin/reference/events.md",
 	"code-foundry-plugin/reference/wakes.md", "code-foundry-plugin/reference/owned.md", "code-foundry-plugin/reference/icons.md",
-	"code-foundry-plugin/reference/testing.md", "code-foundry-plugin/reference/publishing.md", "code-foundry-plugin/reference/removals.md",
+	"code-foundry-plugin/reference/testing.md", "code-foundry-plugin/reference/publishing.md",
 	"code-foundry-plugin/reference/cli.md", "code-foundry-plugin/reference/host-commands.md",
 	"code-foundry-plugin/reference/host-commands-thread-view.md",
 	"code-foundry-plugin/example/ui/index.html", "code-foundry-plugin/example/ui/app.js", "code-foundry-plugin/example/ui/style.css",
@@ -73,17 +72,11 @@ func TestRenderPluginSkill(t *testing.T) {
 	if icons := string(files[skills.Plugin+"/reference/icons.md"]); !strings.Contains(icons, " activity ") || !strings.Contains(icons, " trash-2 ") {
 		t.Errorf("icons.md lacks the icon names: %.300s", icons)
 	}
-	events := string(files[skills.Plugin+"/reference/events.md"])
-	for _, want := range []string{"`thread-list`", "`pullRequestChanged`"} {
-		if !strings.Contains(events, want) {
-			t.Errorf("events.md lacks %q", want)
-		}
-	}
 
 	// cli.md: every plugin verb's help and the debugging helpers, the common flags once,
 	// and no installed plugin's commands.
 	cli := string(files[skills.Plugin+"/reference/cli.md"])
-	for _, verb := range []string{"plugin.dev", "plugin.act", "plugin.secrets.delete", "thread.flags", "pr.checks"} {
+	for _, verb := range []string{"plugin.dev", "plugin.act", "plugin.secrets.delete", "pr.checks"} {
 		if !strings.Contains(cli, "### "+verb+"\n") {
 			t.Errorf("cli.md lacks %s", verb)
 		}

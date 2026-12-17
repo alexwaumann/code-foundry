@@ -104,15 +104,15 @@ test("invoking a command sends the current context", async ({ page }) => {
 });
 
 // The arg prompt, the args and context sent, and an enum's values: CommandPalette.commands.test.tsx.
-// The window ignores the FocusTerminal intent (src/stores/intents.test.ts): ui.focus.terminal's layout commit shows the tab.
+// The window ignores the FocusTerminal intent (src/stores/intents.test.ts): terminal.open's layout commit shows the tab.
 // Where its tab goes is the daemon's placement (internal/layout place.go; threads open as Panes on a
 // new home): left here, that the commits reach the window and the tab shown takes the focus.
-test("ui.focus.terminal: a worktree's shell opens in a pane of its own, a thread's joins it when there is no room for another", async ({ page }) => {
+test("terminal.open: a worktree's shell opens in a pane of its own, a thread's joins it when there is no room for another", async ({ page }) => {
   await openApp(page);
   await row(page, "s:s-1").click();
   await expect(page.getByTestId("thread-pane")).toHaveAttribute("data-thread-id", "s-1");
   // A worktree's shell (no thread): a new pane beside the thread's, shown.
-  expect((await invokeAs("", "ui.focus.terminal", { id: "t-top" })).ok).toBe(true);
+  expect((await invokeAs("", "terminal.open", { id: "t-top" })).ok).toBe(true);
   const top = page.locator('[data-testid="shell-pane"]').filter({ has: page.locator('[data-testid="shell-tab"][data-kind="terminal"][data-active]') });
   await expect(top.getByTestId("shell-terminal-host")).toHaveAttribute("data-terminal-id", "t-top");
   await expect(top.getByTestId("shell-terminal-host")).toHaveAttribute("data-attach-phase", "live");
@@ -120,7 +120,7 @@ test("ui.focus.terminal: a worktree's shell opens in a pane of its own, a thread
   await expect(page.getByTestId("shell-pane")).toHaveCount(2);
   const shellPane = (await paneShowing(page, "terminal").getAttribute("data-pane-id")) ?? "";
   // A thread's shell: linked to it; with no room for a third pane it joins the shell's, which keeps the focus.
-  expect((await invokeAs("", "ui.focus.terminal", { id: "t-s1-shell" })).ok).toBe(true);
+  expect((await invokeAs("", "terminal.open", { id: "t-s1-shell" })).ok).toBe(true);
   const own = page.locator('[data-testid="shell-pane"][data-focused]');
   await expect(own.locator('[data-testid="shell-tab"][data-kind="terminal"][data-active]')).toHaveCount(1);
   await expect(own.getByTestId("shell-terminal-host")).toHaveAttribute("data-terminal-id", "t-s1-shell");
@@ -133,7 +133,7 @@ test("FocusTerminal intent: the shell's tab takes the keyboard", async ({ page }
   await openApp(page);
   await row(page, "s:s-1").click();
   await expect(threadPrompt(page)).toBeFocused();
-  expect((await invokeAs("", "ui.focus.terminal", { id: "t-s1-shell" })).ok).toBe(true);
+  expect((await invokeAs("", "terminal.open", { id: "t-s1-shell" })).ok).toBe(true);
   await expect(tabHost(page)).toHaveAttribute("data-attach-phase", "live");
   await expect.poll(() => keyboardIn(page, "shell-terminal-host")).toBe(true);
 });

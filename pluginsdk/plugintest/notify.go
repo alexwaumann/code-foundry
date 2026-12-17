@@ -26,8 +26,6 @@ import (
 // (NotificationWithdrawals), and acts as the user would (DismissNotification,
 // PressAction).
 
-func init() { HostCapabilities = append(HostCapabilities, pluginsdk.NotificationsCapability) }
-
 // Notification statuses as the fake reports them (NotifyResult.Status).
 const (
 	StatusShown     = "shown"
@@ -324,8 +322,6 @@ func (h *Host) checkNote(method string, n pluginsdk.Notification) error {
 		return invalid("key longer than %d characters", pluginsdk.MaxNotificationKey)
 	case strings.HasPrefix(strings.TrimSpace(n.Key), "auto:"):
 		return invalid("keys starting with auto: are the host's")
-	case strings.HasPrefix(strings.TrimSpace(n.Key), pluginsdk.FlagKeyPrefix):
-		return invalid("keys starting with %s are the host's (thread flags)", pluginsdk.FlagKeyPrefix)
 	case len(n.Actions) > pluginsdk.MaxNotificationActions:
 		return invalid("%d actions; at most %d", len(n.Actions), pluginsdk.MaxNotificationActions)
 	}

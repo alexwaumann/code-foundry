@@ -18,7 +18,7 @@ import (
 
 func bundleRelease(t *testing.T, version string) fstest.MapFS {
 	t.Helper()
-	mf := pluginsdk.Manifest{Name: "sample", DisplayName: "Sample", Protocol: 1, UIVersion: 2, Version: version,
+	mf := pluginsdk.Manifest{Name: "sample", DisplayName: "Sample", Protocol: pluginsdk.ProtocolVersion, Version: version,
 		Surfaces: []pluginsdk.SurfaceSpec{{ID: "board", Title: "Board", Entry: "ui/index.html", Scope: "global"}}}
 	data, err := json.Marshal(mf)
 	if err != nil {
@@ -320,7 +320,7 @@ func TestBundleRegistryNames(t *testing.T) {
 	for _, existing := range []bool{false, true} {
 		g := newRegRig(t)
 		if existing {
-			g.publish(g.build("sample", "2.0.0", basePerms), basePerms)
+			g.publish(g.build("sample", "2.0.0"))
 			before := g.start()
 			if _, err := before.Install(ctx, plugin.InstallRequest{Ref: "sample"}); err != nil {
 				t.Fatal(err)
@@ -330,7 +330,7 @@ func TestBundleRegistryNames(t *testing.T) {
 			}
 		}
 		g.opts.Bundled = bundleRelease(t, "1.0.0")
-		g.publish(g.build("sample", "3.0.0", basePerms), basePerms)
+		g.publish(g.build("sample", "3.0.0"))
 		m := g.start()
 		list, err := m.Browse(ctx, true)
 		if err != nil || len(list.Entries) != 1 || list.Entries[0].Bundled == existing {

@@ -3,8 +3,7 @@
   "displayName": "Changes",
   "version": "0.1.0",
   "description": "Everything that a thread's branch changed, as a live diff.",
-  "protocol": 1,
-  "uiVersion": 2,
+  "protocol": 2,
   "surfaces": [
     { "id": "diff", "title": "Changes", "icon": "git-compare", "scope": "thread", "entry": "ui/index.html" }
   ]

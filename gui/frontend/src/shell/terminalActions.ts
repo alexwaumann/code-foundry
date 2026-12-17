@@ -99,7 +99,7 @@ export async function focusTerminalTab(id: string): Promise<void> {
 }
 
 /**
- * ui.focus.terminal's FocusTerminal intent (the CLI's or this window's call; the daemon has
+ * terminal.open's FocusTerminal intent (the CLI's or this window's call; the daemon has
  * focused its tab or opened the quick terminal under its thread's focused tab): the keyboard
  * follows into the terminal.
  */
@@ -111,10 +111,10 @@ export function followFocusTerminal(id: string): void {
 
 /**
  * Shows a terminal: its tab takes the focus, opened by the placement rules when it has none
- * (ui.focus.terminal), and the keyboard goes into it. False when the daemon refused.
+ * (terminal.open), and the keyboard goes into it. False when the daemon refused.
  */
 export async function showTerminal(id: string): Promise<boolean> {
-  const res = await runCommandForResult("ui.focus.terminal", { id }, { quiet: true });
+  const res = await runCommandForResult("terminal.open", { id }, { quiet: true });
   if (!res) return false;
   await focusTerminalTab(id);
   return true;
@@ -189,10 +189,10 @@ export async function newFreeTerminalTab(pane = ""): Promise<void> {
 
 /**
  * A running terminal that has no tab (a shell the classic window's bottom panel started) gets one
- * in `pane` (the "+" menu): ui.focus.terminal --pane. The keyboard follows it.
+ * in `pane` (the "+" menu): terminal.open --pane. The keyboard follows it.
  */
 export async function openTerminalIn(id: string, pane: string): Promise<void> {
-  const res = await runCommandForResult("ui.focus.terminal", { id, pane }, { quiet: true });
+  const res = await runCommandForResult("terminal.open", { id, pane }, { quiet: true });
   if (!res) return;
   const tab = await whenTerminalTab(id);
   if (tab) requestPaneFocus(tab.paneId);

@@ -1235,7 +1235,7 @@ func (x *UiIntent_StageComposer) GetText() string {
 // InvokeCommand asks the GUI to run a command through its normal flow (runCommand):
 // a command that asks first shows the daemon's own confirm dialog, and the user
 // decides. A plugin's host/invoke with confirm "ask" sends it (caller
-// "plugin:<name>"); the plugin learns the outcome from events.
+// "plugin:<name>"). Nothing tells the plugin what the user said.
 type UiIntent_InvokeCommand struct {
 	state   protoimpl.MessageState `protogen:"open.v1"`
 	Name    string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`

@@ -137,7 +137,7 @@ func TestAssignPositionalsHint(t *testing.T) {
 	}
 }
 
-// A repeatable positional (view.panel.diff's path) takes every bare word, after its flag's.
+// A repeatable positional (view.open.diff's path) takes every bare word, after its flag's.
 func TestAssignPositionalsRepeatable(t *testing.T) {
 	path := func() *v1.ArgSpec {
 		return &v1.ArgSpec{Name: "path", Type: v1.ArgType_ARG_TYPE_PATH, Positional: true, Repeatable: true}

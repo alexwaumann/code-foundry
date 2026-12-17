@@ -150,7 +150,7 @@ func newDevRig(t *testing.T, build string, mod func(*Options)) *devRig {
 	if mod != nil {
 		mod(&r.opts)
 	}
-	r.manifest(pluginsdk.Permissions{})
+	r.manifest("0.1.0")
 	write(t, filepath.Join(r.dir, "main.go"), "package main\n")
 	write(t, filepath.Join(r.dir, "bin", "plugin"), fmt.Sprintf("#!/bin/sh\nCF_PLUGIN_HELPER=ok exec '%s'\n", HelperBin(t)))
 	if err := os.Chmod(filepath.Join(r.dir, "bin", "plugin"), 0o755); err != nil {
@@ -168,8 +168,8 @@ func newDevRig(t *testing.T, build string, mod func(*Options)) *devRig {
 	return r
 }
 
-func (r *devRig) manifest(perms pluginsdk.Permissions) {
-	b, _ := json.Marshal(pluginsdk.Manifest{Name: "w", Version: "0.1.0", Protocol: 1, Exec: []string{"bin/plugin"}, Permissions: perms})
+func (r *devRig) manifest(version string) {
+	b, _ := json.Marshal(pluginsdk.Manifest{Name: "w", Version: version, Protocol: pluginsdk.ProtocolVersion, Exec: []string{"bin/plugin"}})
 	write(r.t, filepath.Join(r.dir, "plugin.json"), string(b))
 }
 
@@ -421,17 +421,17 @@ func TestDevWatchResumesAfterStart(t *testing.T) {
 	}
 }
 
-// A manifest that changes what it declares restarts the plugin like any edit: it stays
+// A manifest that changes restarts the plugin like any edit: it stays
 // enabled and watched.
 func TestDevWatchManifestChange(t *testing.T) {
 	r := newDevRig(t, "true", nil)
-	r.manifest(pluginsdk.Permissions{Secrets: true, API: true})
+	r.manifest("0.2.0")
 	if err := r.m.DevSettle(context.Background(), "w"); err != nil {
 		t.Fatal(err)
 	}
 	p := r.waitState(StateRunning)
-	if !p.Enabled || !p.Manifest.Permissions.API || !p.DevWatch || r.m.devWatcher("w") == nil {
-		t.Errorf("after the change: enabled %v watch %v %+v", p.Enabled, p.DevWatch, p.Manifest.Permissions)
+	if !p.Enabled || p.Manifest.Version != "0.2.0" || !p.DevWatch || r.m.devWatcher("w") == nil {
+		t.Errorf("after the change: enabled %v watch %v %+v", p.Enabled, p.DevWatch, p.Manifest)
 	}
 }
 

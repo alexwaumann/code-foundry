@@ -15,7 +15,7 @@ import (
 )
 
 // A thread's MCP servers (docs/notes/mcp-panel.md): thread.mcp prints them,
-// thread.mcp-reconnect reconnects one, view.open.mcp (view.panel.mcp) opens the GUI's MCP surface.
+// thread.mcp-reconnect reconnects one, view.open.mcp opens the GUI's MCP surface.
 
 // McpBackend is the slice of ThreadService the MCP commands need, in generated Connect
 // signatures. The API handler, any ThreadServiceHandler and a ThreadServiceClient
@@ -41,8 +41,7 @@ func WithMcpLayout(l layoutstore.Store) McpOption {
 	return func(o *tabs) { o.store = l }
 }
 
-// RegisterMcp registers thread.mcp, thread.mcp-reconnect and view.open.mcp with its classic
-// alias view.panel.mcp.
+// RegisterMcp registers thread.mcp, thread.mcp-reconnect and view.open.mcp.
 func RegisterMcp(r *Registry, b McpBackend, e Emitter, opts ...McpOption) error {
 	var o tabs
 	for _, opt := range opts {
@@ -105,7 +104,7 @@ func RegisterMcp(r *Registry, b McpBackend, e Emitter, opts ...McpOption) error 
 			},
 		},
 	}
-	return r.RegisterAll(append(cmds, withAliases(mcpOpenCommand(o, b, e))...)...)
+	return r.RegisterAll(append(cmds, mcpOpenCommand(o, b, e))...)
 }
 
 // mcpOpenCommand is view.open.mcp.

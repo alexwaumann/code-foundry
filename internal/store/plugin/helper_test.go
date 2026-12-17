@@ -1,7 +1,5 @@
 package plugin_test
 
-//lint:file-ignore SA1019 the test plugins still call the deprecated thread/setFlag (pluginsdk/removals.go)
-
 import (
 	"context"
 	"encoding/json"
@@ -108,9 +106,8 @@ func okPlugin() pluginsdk.Plugin {
 				}
 				return res, nil
 			},
-			"flag": func(ctx context.Context, h *pluginsdk.Host, _ pluginsdk.CommandRequest) (pluginsdk.CommandResult, error) {
-				_ = h.UpdatePage("i", pluginsdk.Page{Key: "page", Title: "Page"})
-				err := h.SetFlag(ctx, pluginsdk.Flag{ThreadID: "t", Level: pluginsdk.FlagAttention})
+			"unopened": func(_ context.Context, h *pluginsdk.Host, _ pluginsdk.CommandRequest) (pluginsdk.CommandResult, error) {
+				err := h.UpdatePage("i", pluginsdk.Page{Key: "page", Title: "Page"})
 				return msg(fmt.Sprintf("code %d: %v", pluginsdk.ErrorCode(err), err))
 			},
 			"remember": func(ctx context.Context, h *pluginsdk.Host, req pluginsdk.CommandRequest) (pluginsdk.CommandResult, error) {
@@ -166,7 +163,7 @@ func noPing() int {
 	c := pluginsdk.NewConn(os.Stdin, os.Stdout, pluginsdk.ConnOptions{
 		Handle: func(ctx context.Context, method string, _ json.RawMessage) (any, error) {
 			if method == pluginsdk.MethodInitialize {
-				return pluginsdk.InitializeResult{Protocol: 1}, nil
+				return pluginsdk.InitializeResult{Protocol: pluginsdk.ProtocolVersion}, nil
 			}
 			select {
 			case <-ctx.Done():

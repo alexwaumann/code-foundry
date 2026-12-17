@@ -12,7 +12,7 @@ import (
 //   - a query whose only output is a text toast (listings, thread.get, settings.get):
 //     the GUI shows the same thing in a panel or page;
 //   - a verb for the model or the CLI to drive the app (ui.notify, thread.respond,
-//     thread.subscribe, view.panel.file) or Ember's task board (ember.*);
+//     thread.subscribe, view.open.file) or Ember's task board (ember.*);
 //   - a verb whose required arg is an opaque id the palette can only take as typed text
 //     (a plugin or skill name, a repo slug and PR number, an action id) while a page
 //     offers the action on the right row.
@@ -34,23 +34,22 @@ var noPalette = []string{
 	"memory.show", "notification.act", "notification.dismiss", "notification.list", "notification.post", "notification.seen", "notification.snooze",
 	"notification.withdraw", "page.check", "page.get", "page.trust.set", "page.update.dismiss",
 	"plugin.act", "plugin.browse", "plugin.dev", "plugin.disable", "plugin.enable",
-	"plugin.env", "plugin.install", "plugin.list", "plugin.logs", "plugin.copy", "plugin.new", "plugin.open", "plugin.removals", "plugin.restart",
+	"plugin.env", "plugin.install", "plugin.list", "plugin.logs", "plugin.copy", "plugin.new", "plugin.open", "plugin.restart",
 	"plugin.secrets.delete", "plugin.secrets.list", "plugin.surface", "plugin.terminals",
 	"plugin.threads", "plugin.uninstall", "plugin.wakes", "pr.ask", "pr.auto-merge", "pr.checkbox", "pr.checks", "pr.close", "pr.comment", "pr.draft",
 	"pr.explain", "pr.fix.findings", "pr.merge", "pr.ready", "pr.refresh", "pr.reopen", "pr.revert", "pr.review",
 	"pr.review.request", "pr.task", "project.branch.delete", "project.list", "settings.get", "settings.path",
 	"search.agent", "search.find", "search.forget", "search.get", "search.open-hit", "search.promote", "search.recent", "search.report",
 	"search.seen", "search.stop", "settings.reset", "settings.set", "skill.browse", "skill.disable", "skill.enable",
-	"skill.install", "skill.remove", "skill.setup", "skill.uninstall", "terminal.detach-companion", "terminal.list",
+	"skill.install", "skill.remove", "skill.setup", "skill.uninstall", "terminal.detach-companion", "terminal.list", "terminal.open",
 	"theme.check", "theme.list", "theme.restore", "theme.save", "theme.show", "thread.agent.open",
-	"thread.agents", "thread.ask", "thread.pass-up", "thread.budget", "thread.checkouts", "thread.commands", "thread.flag.clear",
-	"thread.flags", "thread.focus", "thread.get", "thread.info", "thread.items", "thread.label", "thread.list", "thread.look",
+	"thread.agents", "thread.ask", "thread.pass-up", "thread.budget", "thread.checkouts", "thread.commands",
+	"thread.focus", "thread.get", "thread.info", "thread.items", "thread.label", "thread.list", "thread.look",
 	"thread.mcp", "thread.mcp-reconnect", "thread.message.cancel", "thread.message.resend", "thread.move", "thread.placement.check", "thread.pr.link", "thread.project.add", "thread.project.remove", "thread.prompts", "thread.search", "thread.read", "thread.report", "thread.reports",
 	"thread.reseed", "thread.respond", "thread.send", "thread.setup.cancel", "thread.setup.discard", "thread.setup.retry", "thread.shell.stop", "thread.snooze.events", "thread.subscribe", "thread.subscriptions",
 	"thread.unsubscribe", "thread.wait", "thread.workspace", "ui.focus.project",
-	"ui.focus.terminal", "ui.notify", "ui.palette.open", "ui.presence", "usage.show",
+	"ui.notify", "ui.palette.open", "ui.presence", "usage.show",
 	"view.inline", "view.visual", "view.open.diff", "view.open.file", "view.open.gallery", "view.open.page", "view.open.pr", "view.open.url",
-	"view.panel.diff", "view.panel.file", "view.panel.gallery", "view.panel.mcp", "view.panel.page", "view.panel.pr",
 	"workspace.add-project", "workspace.list", "workspace.remove", "workspace.remove-project",
 	"workspace.open.editor", "workspace.set-primary", "worktree.editors",
 	"layout.show", "layout.threads-open-as.preview", "pane.focus", "pane.move", "pane.resize", "space.list", "space.move", "tab.closes-with-thread", "tab.focus", "tab.keep", "tab.list", "tab.move", "thread.open",

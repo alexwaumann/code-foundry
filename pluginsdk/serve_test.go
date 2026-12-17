@@ -127,7 +127,7 @@ func TestServeInitErrorEndsServe(t *testing.T) {
 }
 
 // Until Init returns, Serve holds back what the host sends (the re-armed wake
-// subscriptions, wake/armed, events, new subscriptions, commands); then the
+// subscriptions, wake/armed, new subscriptions, commands); then the
 // notifications reach their handlers in the order they came.
 func TestServeHoldsBackUntilInit(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -158,7 +158,6 @@ func TestServeHoldsBackUntilInit(t *testing.T) {
 		OnWakeUnsubscribed: func(_ context.Context, _ *pluginsdk.Host, u pluginsdk.WakeUnsubscribed) {
 			note("unsubscribed " + u.Subscription)
 		},
-		OnEvent: func(_ context.Context, _ *pluginsdk.Host, ev pluginsdk.Event) { note("event " + ev.Subscription) },
 		Commands: map[string]pluginsdk.CommandFunc{
 			"hi": func(context.Context, *pluginsdk.Host, pluginsdk.CommandRequest) (pluginsdk.CommandResult, error) {
 				note("command")
@@ -169,9 +168,6 @@ func TestServeHoldsBackUntilInit(t *testing.T) {
 	h := plugintest.Start(t, p, plugintest.Options{NoInitWait: true, WakeSubscriptions: []pluginsdk.WakeSubscription{
 		{Subscription: "sub-a", Source: "tick"}, {Subscription: "sub-b", Source: "tick"},
 	}})
-	if err := h.Event(pluginsdk.Event{Subscription: "ev-1"}); err != nil {
-		t.Fatal(err)
-	}
 	if _, err := h.SubscribeWake("tick", nil, pluginsdk.UiContext{}); err != nil {
 		t.Fatal(err)
 	}
@@ -194,13 +190,13 @@ func TestServeHoldsBackUntilInit(t *testing.T) {
 	if err := <-cmd; err != nil {
 		t.Fatalf("command after Init: %v", err)
 	}
-	h.WaitFor(time.Second, func(*plugintest.Host) bool { return len(got()) == 8 })
+	h.WaitFor(time.Second, func(*plugintest.Host) bool { return len(got()) == 7 })
 	s := got()
 	if s[0] != "init" {
 		t.Errorf("first = %q, want init", s[0])
 	}
 	notes := slices.DeleteFunc(slices.Clone(s[1:]), func(x string) bool { return x == "command" })
-	want := []string{"subscribed sub-a rearm=true", "subscribed sub-b rearm=true", "armed 2", "event ev-1",
+	want := []string{"subscribed sub-a rearm=true", "subscribed sub-b rearm=true", "armed 2",
 		"subscribed wsub-1 rearm=false", "unsubscribed sub-a"}
 	if !slices.Equal(notes, want) {
 		t.Errorf("notifications %q, want %q", notes, want)

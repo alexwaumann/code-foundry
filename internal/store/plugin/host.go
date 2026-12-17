@@ -32,7 +32,7 @@ var hostMethods = map[string]hostMethod{
 	pluginsdk.MethodSecretList:          (*actor).secretList,
 }
 
-// hostNotifications are the notifications this protocol step serves.
+// hostNotifications are the notifications this host serves.
 var hostNotifications = map[string]func(a *actor, params json.RawMessage){
 	pluginsdk.MethodLog: (*actor).logNotification,
 }
@@ -45,10 +45,6 @@ func notServed(method string) error {
 
 // handle serves a plugin's request (on the Conn's goroutine for it).
 func (a *actor) handle(ctx context.Context, method string, params json.RawMessage) (any, error) {
-	if retired := a.removal(method); retired {
-		// The SDK's removal list says it does nothing now: answer without acting.
-		return struct{}{}, nil
-	}
 	serve, ok := hostMethods[method]
 	if !ok {
 		return nil, pluginsdk.NewError(pluginsdk.CodeMethodNotFound, "unknown method %q", method)
@@ -58,9 +54,6 @@ func (a *actor) handle(ctx context.Context, method string, params json.RawMessag
 
 // notify serves a plugin's notification.
 func (a *actor) notify(_ context.Context, method string, params json.RawMessage) {
-	if a.removal(method) {
-		return
-	}
 	if fn, ok := hostNotifications[method]; ok {
 		fn(a, params)
 		return
@@ -80,7 +73,7 @@ func (a *actor) notify(_ context.Context, method string, params json.RawMessage)
 // hostLog writes one of the daemon's own lines into the plugin's log.
 func (a *actor) hostLog(format string, args ...any) { a.hostLogAt("", format, args...) }
 
-// hostDebug writes a routine line (a successful host/invoke, a flag set again) into the
+// hostDebug writes a routine line (a successful host/invoke) into the
 // plugin's log at debug: kept for `plugin logs`, tagged so it reads as noise.
 func (a *actor) hostDebug(format string, args ...any) { a.hostLogAt("debug", format, args...) }
 

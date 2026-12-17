@@ -9,12 +9,8 @@ import (
 	"github.com/alexwaumann/code-foundry/pluginsdk"
 )
 
-// decodePage is a view/update's page, with the JSON that viewers get. A plugin built with an
-// SDK from before pages sends another kind of view, without the version.
+// decodePage is a view/update's page, with the JSON that viewers get.
 func decodePage(p pluginsdk.ViewUpdateParams) (*pluginsdk.Page, []byte, error) {
-	if p.UIVersion != pluginsdk.UIVersion {
-		return nil, nil, fmt.Errorf("this view is not an HTML page: build the plugin with a current pluginsdk and send it with Host.UpdatePage (uiVersion %d)", pluginsdk.UIVersion)
-	}
 	if len(p.View) > maxRawPage {
 		return nil, nil, fmt.Errorf("page: at most %d bytes", maxRawPage)
 	}

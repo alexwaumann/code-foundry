@@ -11,7 +11,6 @@ import (
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/internal/bus"
-	"github.com/alexwaumann/code-foundry/internal/store/notification"
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
 	"github.com/alexwaumann/code-foundry/internal/theme"
 )
@@ -25,9 +24,8 @@ const threadWatchBuffer = 2048
 type Thread struct {
 	store thread.Store
 	bus   *bus.Bus
-	beat  time.Duration      // WatchThread's heartbeat interval; zero is HeartbeatInterval (tests shorten it)
-	wakes time.Duration      // WatchThread's look at the wake list's targets; zero is wakeRefresh (tests shorten it)
-	notes notification.Store // the flags ClearFlags dismisses (WithNotifications)
+	beat  time.Duration // WatchThread's heartbeat interval; zero is HeartbeatInterval (tests shorten it)
+	wakes time.Duration // WatchThread's look at the wake list's targets; zero is wakeRefresh (tests shorten it)
 }
 
 var _ codefoundryv1connect.ThreadServiceHandler = (*Thread)(nil)

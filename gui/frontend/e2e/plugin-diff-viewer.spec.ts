@@ -15,7 +15,7 @@ import { openPrBesidePage, PR_PANE } from "./shell-pages";
 
 const surface = (id: string, scope: string, provides: string) => ({ id, title: "Changes", scope, provides, entry: "ui/index.html" });
 const MANIFEST = JSON.stringify({
-  name: "side-viewer", displayName: "Side Viewer", version: "0.1.0", protocol: 1, uiVersion: 2,
+  name: "side-viewer", displayName: "Side Viewer", version: "0.1.0", protocol: 2,
   surfaces: [surface("diff", "worktree", "diff"), surface("pr-diff", "pr", "pull-request-diff")],
 });
 const PAGE = `<p id="of"></p><p id="now"></p><button id="sides">Staged</button><button id="file">Next file</button>
@@ -81,7 +81,7 @@ test("one document shows every comparison of a checkout, and what it set is ther
   const pages = await nativePages(page);
   await openApp(page);
   await row(page, "s:s-1").click();
-  await run("view.panel.diff", { path: `${CF}/README.md` });
+  await run("view.open.diff", { path: `${CF}/README.md` });
   await expect(viewer(page).locator("#now")).toHaveText("merge-base, working-tree, README.md, opened at it");
   await expect(page.getByTestId("diff-surface")).toHaveCount(0);
   await expect(viewer(page).locator("#files")).toContainText("modified README.md, untracked");
@@ -139,7 +139,7 @@ test("a thread's words are in the app's band above the page, and stay while the 
   await nativePages(page);
   await openApp(page);
   await row(page, "s:s-1").click();
-  await run("view.panel.diff", { path: `${CF}/README.md`, title: "Read me", note: "Only the first part", hide: "compare" });
+  await run("view.open.diff", { path: `${CF}/README.md`, title: "Read me", note: "Only the first part", hide: "compare" });
   await expect(viewer(page).locator("#now")).toContainText("without compare");
   const band = page.getByTestId("diff-model-band");
   await expect(band).toContainText("Only the first part");

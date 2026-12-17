@@ -330,9 +330,8 @@ Init: func(_ context.Context, h *pluginsdk.Host) error {
 - `pageapi.CodeOf(err)` is the code of the table above.
 - Name the thread (`pageapi.OnThread{ID: …}`): a backend has none of its own. What only an open
   page can use is refused: "file.url", "companion.status".
-- An app from before this refuses with `unavailable`. `h.HasCapability("data")` says it ahead.
 
-Prefer `Watch` to `Subscribe` and to a timer that reads. It shares the app's work with every page
+Prefer `Watch` to a timer that reads: it is the one way to follow the app. It shares the app's work with every page
 and plugin that wants the same, also where they select other fields. In tests, `testing.md`.
 
 ## In a terminal

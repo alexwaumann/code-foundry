@@ -466,10 +466,6 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     },
     argsLimit: 8192,
   }],
-  ["plugin.removals", {
-    kind: "read", watch: false, needs: "", args: {},
-    argsLimit: 8192,
-  }],
   ["pr.auto-merge", {
     kind: "action", watch: false, needs: "", args: {
       repo: { type: "string", required: true },
@@ -838,6 +834,12 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     kind: "read", watch: true, prefetch: true, needs: "", args: {},
     argsLimit: 8192,
   }],
+  ["terminal.open", {
+    kind: "navigation", watch: false, needs: "", args: {
+      id: { type: "string", required: true },
+    },
+    argsLimit: 8192,
+  }],
   ["terminal.text", {
     kind: "read", watch: true, prefetch: true, needs: "", args: {
       id: { type: "string", required: true },
@@ -934,6 +936,12 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
   }],
   ["thread.mcp", {
     kind: "read", watch: true, prefetch: true, needs: "", args: {
+      id: { type: "string", required: true },
+    },
+    argsLimit: 8192,
+  }],
+  ["thread.open", {
+    kind: "navigation", watch: false, needs: "", args: {
       id: { type: "string", required: true },
     },
     argsLimit: 8192,

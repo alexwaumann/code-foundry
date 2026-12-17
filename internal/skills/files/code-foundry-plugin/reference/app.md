@@ -18,13 +18,13 @@ with its meaning: `code-foundry data list <read> --paths`. What threads used and
 | `plugin.logs` | `{ name, limit?, before? }` | The end of a plugin's log. |
 | `plugin.environment` | `{ name? }` | What plugins add to new threads. |
 | `plugin.installs` | `{}` | How far each install and update of a plugin is. |
-| `plugin.browse`, `plugin.removals` | `{}` | What the registries offer. The SDK calls on their way out. |
+| `plugin.browse` | `{}` | What the registries offer. |
 | `notification.list`, `notification.get` | `{ closed? }`, `{ id }` | The bell, with the last `closed` ones if asked. |
 | `skill.installed`, `skill.registries`, `skill.search` | `{}`, `{}`, `{ query?, kind?, tier?, limit?, offset? }` | Claude Code's skills, its marketplaces and what they offer. |
 | `update.get` | `{}` | Whether there is a newer version, and how far its download is. |
 | `daemon.version`, `daemon.capabilities` | `{}` | Which version runs. Its commands, pages, panels and skills. |
 
-All can be watched but `backdrop.read`, `plugin.removals` and `daemon.version`.
+All can be watched but `backdrop.read` and `daemon.version`.
 
 A list and the read of one have the same record, so a row can be a component that watches its own:
 

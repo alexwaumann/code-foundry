@@ -206,7 +206,7 @@ func TestAttendedUntilSeenFlags(t *testing.T) {
 						time.Sleep(5 * time.Millisecond)
 					}
 				case flag:
-					if !e.m.Seen(s.ID) {
+					if !seen(e.m, s.ID) {
 						mu.Lock()
 						flags = 1
 						mu.Unlock()

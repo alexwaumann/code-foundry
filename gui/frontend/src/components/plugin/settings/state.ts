@@ -1,12 +1,14 @@
 import type { PluginStateView, PluginView, Tone } from "@/api/plugin";
 
 /** A plugin's state as its pill says it, with the pill's tone. */
-export function statePill(p: Pick<PluginView, "state" | "enabled">): { label: string; tone: Tone } {
+export function statePill(p: Pick<PluginView, "state" | "enabled" | "needsUpdate">): { label: string; tone: Tone } {
   const words: Record<PluginStateView, { label: string; tone: Tone }> = {
     running: { label: "Running", tone: "ok" },
     starting: { label: "Starting", tone: "" },
     crashed: { label: "Crashed", tone: "attention" },
     failed: { label: "Failed", tone: "error" },
+    // Made for another Code Foundry: nothing failed, something has to be updated.
+    incompatible: { label: p.needsUpdate === "app" ? "Needs a newer Code Foundry" : "Needs an update", tone: "attention" },
     stopping: { label: "Stopping", tone: "" },
     stopped: { label: "Stopped", tone: "muted" },
     disabled: { label: "Disabled", tone: "muted" },

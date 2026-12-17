@@ -34,11 +34,11 @@ func TestPluginTerminals(t *testing.T) {
 	if pt.Title != "Clock" || pt.State != "running" || !slices.Equal(pt.Argv, []string{"sh", "-c", "date"}) {
 		t.Errorf("created %+v", pt)
 	}
-	got, _ := f.Get(ctx, pt.TerminalID)
+	got, _ := f.Get(ctx, pt.ID)
 	if !termlabel.IsPlugin(got.Labels) || got.Labels[termlabel.Plugin] != "hello" || got.Labels[termlabel.Title] != "Clock" {
 		t.Errorf("labels %v", got.Labels)
 	}
-	if o, ok := p.Owner(pt.TerminalID); !ok || o != "hello" {
+	if o, ok := p.Owner(pt.ID); !ok || o != "hello" {
 		t.Errorf("Owner = %q, %v", o, ok)
 	}
 	if o, ok := p.Owner(shell.ID); !ok || o != "" {
@@ -47,13 +47,13 @@ func TestPluginTerminals(t *testing.T) {
 	if _, ok := p.Owner("t-nope"); ok {
 		t.Error("an unknown terminal has an owner")
 	}
-	if list := p.Owned("hello"); len(list) != 1 || list[0].TerminalID != pt.TerminalID {
+	if list := p.Owned("hello"); len(list) != 1 || list[0].ID != pt.ID {
 		t.Errorf("Owned = %+v", list)
 	}
-	if err := p.Close(ctx, pt.TerminalID); err != nil {
+	if err := p.Close(ctx, pt.ID); err != nil {
 		t.Fatal(err)
 	}
-	if err := p.Close(ctx, pt.TerminalID); err != nil { // gone already counts as closed
+	if err := p.Close(ctx, pt.ID); err != nil { // gone already counts as closed
 		t.Errorf("second Close = %v", err)
 	}
 	if list := p.Owned("hello"); len(list) != 0 {

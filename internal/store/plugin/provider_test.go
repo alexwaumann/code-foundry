@@ -56,7 +56,7 @@ type defaultArgs struct {
 
 type moodArgs struct {
 	Mood  mood   `json:"mood"`
-	Times int32  `json:"times,omitempty" was:"how-often"`
+	Times int32  `json:"times,omitempty"`
 	Limit *int32 `json:"limit,omitempty"`
 	Then  mood   `json:"then,omitempty"`
 	In    *room  `json:"in,omitempty"`
@@ -226,11 +226,6 @@ func TestProviderArguments(t *testing.T) {
 		{"test.mood", `{"mood":"loud","limit":0}`, `{"mood":"loud","limit":0}`, ""},
 		{"test.mood", `{"mood":"loud","limit":null}`, "", `invalid test.mood argument "limit"`},
 		{"test.mood", `{"mood":"loud","limit":"5"}`, "", `invalid test.mood argument "limit"`},
-		// The name an argument had before means the same, and is an argument's only name.
-		{"test.mood", `{"how-often":2,"mood":"loud"}`, `{"mood":"loud","times":2}`, ""},
-		{"test.mood", `{"mood":"loud","how-often":"2"}`, "", `invalid test.mood argument "times"`},
-		{"test.mood", `{"mood":"loud","how-often":null}`, "", `invalid test.mood argument "times"`},
-		{"test.mood", `{"mood":"loud","how-often":2,"times":2}`, "", `test.mood does not accept "how-often"`},
 	} {
 		var want error
 		text := tc.want

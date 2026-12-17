@@ -12,6 +12,7 @@ import {
   PluginInstallPhase,
   PluginService,
   PluginState,
+  PluginUpdateNeed,
   SurfacePhase,
   InstallPluginResponseSchema,
   type BrowsePluginsResponse,
@@ -56,7 +57,7 @@ export interface PluginPage {
 // ---------------------------------------------------------------------------------------
 // Plugins
 
-export type PluginStateView = "disabled" | "starting" | "running" | "crashed" | "stopping" | "stopped" | "failed" | "unknown";
+export type PluginStateView = "disabled" | "starting" | "running" | "crashed" | "stopping" | "stopped" | "failed" | "incompatible" | "unknown";
 
 const pluginStates: Record<PluginState, PluginStateView> = {
   [PluginState.UNSPECIFIED]: "unknown",
@@ -67,6 +68,7 @@ const pluginStates: Record<PluginState, PluginStateView> = {
   [PluginState.STOPPING]: "stopping",
   [PluginState.STOPPED]: "stopped",
   [PluginState.FAILED]: "failed",
+  [PluginState.INCOMPATIBLE]: "incompatible",
 };
 
 export interface PluginCommandView {
@@ -93,13 +95,15 @@ export interface PluginSurfaceView {
 }
 
 export interface PluginView {
-  /** Its open tabs keep their subscriptions while hidden (an enabled page-only plugin that declares background.active). */
+  /** Its open tabs keep their subscriptions while hidden (an enabled page-only plugin with background: true in plugin.json). */
   backgroundTabs?: boolean;
   name: string;
   displayName: string;
   version: string;
   description: string;
   state: PluginStateView;
+  /** With state incompatible: what has to be updated before it runs, the plugin or Code Foundry. */
+  needsUpdate: UpdateNeed | null;
   enabled: boolean;
   dev: boolean;
   devPath: string;
@@ -129,11 +133,28 @@ export interface PluginView {
   wakes: { name: string; title: string }[];
 }
 
+/**
+ * What has to be updated before a version of a plugin runs here: the plugin, made for an older
+ * Code Foundry, or Code Foundry itself.
+ */
+export type UpdateNeed = "plugin" | "app";
+
+function toUpdateNeed(n: PluginUpdateNeed): UpdateNeed | null {
+  switch (n) {
+    case PluginUpdateNeed.PLUGIN:
+      return "plugin";
+    case PluginUpdateNeed.APP:
+      return "app";
+    default:
+      return null;
+  }
+}
+
 /** A plugin version this Code Foundry is too old for (PluginHostNeed): versions without a leading v. */
 export interface HostNeedView {
   /** The plugin's version on offer. */
   version: string;
-  /** The oldest Code Foundry it runs on. */
+  /** The oldest Code Foundry it runs on, "" when only the version it was made for says so. */
   minHostVersion: string;
   /** This Code Foundry's version. */
   hostVersion: string;
@@ -151,6 +172,7 @@ export function toPluginView(p: Plugin): PluginView {
     version: p.version,
     description: p.description,
     state: pluginStates[p.state],
+    needsUpdate: toUpdateNeed(p.needsUpdate),
     enabled: p.enabled,
     dev: p.dev,
     devPath: p.devPath,
@@ -385,11 +407,13 @@ function toPage(v: SurfaceView, previous: PluginPage | undefined): PluginPage | 
   };
 }
 
+/** A request of the page on screen to its backend. `context` is the acting panel's, as an act's: the plugin learns which thread it came from. */
 export async function requestPageBackend(req: {
-  instance: string; binding: string; version: number; name: string; inputJson: string;
+  instance: string; binding: string; version: number; name: string; inputJson: string; context?: UiContextView | undefined;
 }, signal: AbortSignal): Promise<PageResult<unknown>> {
   const c = await daemon.client(PluginService);
-  const { dataJson } = await c.requestPageBackend({ ...req, version: BigInt(req.version) }, { signal, timeoutMs: 15000 });
+  const { context, ...rest } = req;
+  const { dataJson } = await c.requestPageBackend({ ...rest, version: BigInt(req.version), ...(context ? { context: toUiContext(context) } : {}) }, { signal, timeoutMs: 15000 });
   return { ok: true, data: JSON.parse(dataJson) as unknown };
 }
 
@@ -499,7 +523,7 @@ export interface ActRequestView {
   /** The page version acted on. */
   version: number;
   /** The page action's key. */
-  key: string;
+  action: string;
   /** The acting panel's context: the plugin learns which thread a click came from. */
   context?: UiContextView;
 }
@@ -510,7 +534,7 @@ export async function actOnSurface(req: ActRequestView, conn: DaemonConnection =
   const res = await c.act({
     instance: req.instance,
     version: BigInt(req.version),
-    key: req.key,
+    action: req.action,
     ...(req.context ? { context: toUiContext(req.context) } : {}),
   });
   return Number(res.version);
@@ -594,7 +618,9 @@ export interface IndexEntryView {
   relation: EntryRelation;
   /** Where the installed plugin came from, short ("127.0.0.1:8765/index.json", "o/repo"); set only for other-source. */
   installedFrom: string;
-  /** This Code Foundry is too old for version: neither Install nor Update is offered, whatever relation says. */
+  /** This Code Foundry does not run the version: neither Install nor Update is offered, whatever relation says. */
+  needsUpdate: UpdateNeed | null;
+  /** With needsUpdate "app": the versions to say so with. */
   needsHost: HostNeedView | null;
 }
 
@@ -627,6 +653,7 @@ export function toIndexEntry(e: PluginIndexEntry): IndexEntryView {
     installedVersion: e.installed ? e.installed.version : null,
     relation: entryRelations[e.relation],
     installedFrom: e.installedFrom,
+    needsUpdate: toUpdateNeed(e.needsUpdate),
     needsHost: toHostNeed(e.needsHost),
   };
 }

@@ -6,25 +6,24 @@
 
 A plugin has Claude threads (`h.CreateThread`) and terminals (`h.CreateTerminal`) of its own.
 Its page does not draw one live: it opens it in a tab, where the user gets the app's own
-thread or terminal view. The backend does it, from an action or a request of the page or
-from a command:
+thread or terminal view. The page does it with the page operations "thread.open" and
+"terminal.open", from a click, with the id its backend put in the model:
 
-```go
-func (s *surface) Act(ctx context.Context, act pluginsdk.SurfaceAct) error {
-	switch act.Action {
-	case "open-helper":
-		_, err := s.h.Invoke(ctx, "thread.open", map[string]string{"id": s.threadID, "focus": "true"}, act.Context)
-		return err
-	case "open-shell":
-		_, err := s.h.Invoke(ctx, "ui.focus.terminal", map[string]string{"id": s.terminalID}, act.Context)
-		return err
-	}
-	return fmt.Errorf("unknown action %q", act.Action)
-}
+```js
+helper.onclick = () => cfView.invoke("thread.open", { id: model.helperThread })
+shell.onclick = () => cfView.invoke("terminal.open", { id: model.shellTerminal })
 ```
 
-`act.Context` is the tab that asked, so the new tab opens beside it. An archived thread opens
-too, and a message to it (`SendThread`) unarchives it. To show some of either in the page
+Each opens the tab, or shows the one that is open (`existing` in the result), and takes the
+user there. Any thread or terminal of the app opens this way, not only the plugin's own. A
+backend opens one from a command or an action with `Host.Invoke` of the commands of the same
+names, in the context of the tab that asked (`act.Context`), so that the tab opens beside it:
+
+```go
+_, err := s.h.Invoke(ctx, "terminal.open", map[string]string{"id": s.terminalID, "focus": "true"}, act.Context)
+```
+
+An archived thread opens too, and a message to it (`SendThread`) unarchives it. To show some of either in the page
 itself, put the id in the model and watch `thread.transcript` or `terminal.text` (`reads.md`).
 
 ## The calls
@@ -75,8 +74,7 @@ its screen, plain (no escape sequences), one line per row with trailing spaces t
 the rows the terminal shows (24 by default, more when a viewer made it taller), not the
 scrollback above them, and at most `maxBytes` of it (0: 64 KiB, at most 256 KiB; its end,
 from a line start, with `Truncated`). Blank rows below the text are dropped and no read
-ends with a newline; `Lines` counts the text's lines (a host before pluginsdk v0.2.1
-sets it with the scrollback only, and its screen text may end with a newline). When its process exits the plugin gets
+ends with a newline; `Lines` counts the text's lines. When its process exits the plugin gets
 `terminal/exited` `{terminalId, exitCode}` (`Plugin.OnTerminalExit`; 128+n when signal n
 killed it), once; read the screen then rather than polling `Terminals`. For a run whose
 whole output matters, read it with the scrollback:
@@ -87,6 +85,5 @@ that is; at most `MaxBytes` (0 and at most: 1 MiB), its end from a line start wi
 `Truncated` when longer. A terminal keeps its last 30,000 rows (the user's *Scrollback
 rows* setting, 1,000 to 100,000; a full-screen program on the alternate screen has none),
 so there is no need to `tee` or `script(1)` the run into a file; do that only for output
-beyond those bounds. Check `h.HasCapability("terminal.scrollback")` first: an older
-Code Foundry ignores `Scrollback` and answers the screen. plugintest answers it with
+beyond those bounds. plugintest answers it with
 `SetTerminalScrollback` and records every read (`TerminalReads`).

@@ -11,11 +11,11 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/alexwaumann/code-foundry/pluginsdk"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pack"
 )
 
-const manifest = `{"name":"demo","version":"1.2.3","protocol":1,"exec":["bin/demo"],
- "permissions":{"events":["threads"],"commands":["thread.send"]}}`
+const manifest = `{"name":"demo","version":"1.2.3","protocol":2,"exec":["bin/demo"]}`
 
 func writePkg(t *testing.T, files map[string]string, exec bool) string {
 	t.Helper()
@@ -75,7 +75,7 @@ func TestTarball(t *testing.T) {
 		{name: "no manifest", files: map[string]string{"bin/demo": "x"}, exec: true, wantErr: "plugin.json"},
 		{name: "exec missing", files: map[string]string{"plugin.json": manifest}, wantErr: "exec bin/demo"},
 		{name: "exec not executable", files: map[string]string{"plugin.json": manifest, "bin/demo": "x"}, wantErr: "not executable"},
-		{name: "bad manifest", files: map[string]string{"plugin.json": `{"name":"Demo","version":"1","protocol":1,"exec":["x"]}`}, wantErr: "name"},
+		{name: "bad manifest", files: map[string]string{"plugin.json": `{"name":"Demo","version":"1","protocol":2,"exec":["x"]}`}, wantErr: "name"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -145,13 +145,9 @@ func TestChecksumsAndEntry(t *testing.T) {
 		t.Fatal(err)
 	}
 	arts := back["artifacts"].(map[string]any)
-	if back["repo"] != "o/demo" || len(arts) != 2 ||
+	if back["repo"] != "o/demo" || back["protocol"] != float64(pluginsdk.ProtocolVersion) || len(arts) != 2 ||
 		arts["darwin/arm64"].(map[string]any)["url"] != "https://github.com/o/demo/releases/download/v1.2.3/demo-1.2.3-darwin-arm64.tar.gz" {
 		t.Errorf("entry = %s", b)
-	}
-	perms := back["permissions"].(map[string]any)
-	if !slices.Equal(toStrings(perms["commands"]), []string{"thread.send"}) {
-		t.Errorf("permissions = %v", perms)
 	}
 	if _, err := pack.MakeEntry("o/demo", []pack.Result{rs[0], rs[0]}, func(pack.Result) string { return "" }); err == nil {
 		t.Error("two tarballs for one platform should fail")
@@ -175,12 +171,4 @@ func TestChecksumsAndEntry(t *testing.T) {
 	if _, err := pack.MakeEntry("o/demo", needs, func(pack.Result) string { return "" }); err == nil || !strings.Contains(err.Error(), "minHostVersion") {
 		t.Errorf("tarballs needing different versions: err = %v", err)
 	}
-}
-
-func toStrings(v any) []string {
-	var out []string
-	for _, x := range v.([]any) {
-		out = append(out, x.(string))
-	}
-	return out
 }

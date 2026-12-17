@@ -13,10 +13,9 @@ const (
 	CompanionDetach CompanionOp = "companion.detach"
 
 	MethodSurfaceCompanion = "surface/companion"
-	CompanionCapability    = "surface.companion.v1"
 )
 
-// Valid reports whether op names a supported, separately granted operation.
+// Valid reports whether op names a supported operation.
 func (op CompanionOp) Valid() bool {
 	switch op {
 	case CompanionStatus, CompanionOpen, CompanionFocus, CompanionDetach:
@@ -39,8 +38,7 @@ type CompanionState struct {
 }
 
 // Companion operates on a task of an open surface. Use the instance from
-// SurfaceOpen. Request terminals.open or the exact operation. Open
-// creates or focuses the tab. Focus never creates one. Detach keeps it alive.
+// SurfaceOpen. Open creates or focuses the tab. Focus never creates one. Detach keeps it alive.
 func (h *Host) Companion(ctx context.Context, instance string, op CompanionOp, task string) (CompanionState, error) {
 	var state CompanionState
 	err := h.conn.Call(ctx, MethodSurfaceCompanion, CompanionParams{Instance: instance, Op: op, Task: task}, &state)

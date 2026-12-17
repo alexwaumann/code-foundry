@@ -50,7 +50,7 @@ func (r *readerEnv) install(version int) {
 	if err := os.WriteFile(filepath.Join(r.dir, "ui", "index.html"), []byte("<p>file</p>"), 0o600); err != nil {
 		r.t.Fatal(err)
 	}
-	manifest := fmt.Sprintf(`{"name":"reader","protocol":1,"version":"1.0.0","uiVersion":2,"surfaces":[
+	manifest := fmt.Sprintf(`{"name":"reader","protocol":2,"version":"1.0.0","surfaces":[
 		{"id":"file","title":"File","scope":"file","provides":"file","entry":"ui/index.html","preferenceVersion":%d},
 		{"id":"diff","title":"Diff","scope":"worktree","provides":"diff","entry":"ui/index.html"},
 		{"id":"pr","title":"Pull request","scope":"pr","provides":"pull-request","entry":"ui/index.html"},

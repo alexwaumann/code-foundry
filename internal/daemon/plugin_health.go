@@ -50,9 +50,9 @@ type healthVerdict struct {
 }
 
 // pluginHealth is what p's state asks for. Running clears. Turned off (the user, or a
-// plugin never enabled) clears. Enabled and failed (a bad manifest, an unsupported
-// protocol, a missing executable, a newer Code Foundry needed, or crashed CrashLimit times
-// in CrashWindow) posts an error. Anything else is on its way and keeps the card: in
+// plugin never enabled) clears. Enabled and failed (a bad manifest, a missing executable, or
+// crashed CrashLimit times in CrashWindow) posts an error. Enabled and made for another Code
+// Foundry posts a warning, with Update when there is a version that runs. Anything else is on its way and keeps the card: in
 // particular a crash (StateCrashed) never posts, since the store retries it within seconds
 // and gives up into failed when it keeps crashing; a dev plugin never gives up, its author
 // has its log. Failed without a reason is a restart on its way: the store publishes the
@@ -66,7 +66,16 @@ func pluginHealth(p plugin.Plugin) healthVerdict {
 		return healthVerdict{kind: healthClear}
 	case p.State == plugin.StateFailed && strings.TrimSpace(p.LastError) != "":
 		return healthVerdict{kind: healthPost, post: healthCard(p, notification.LevelError, "stopped", p.LastError,
-			[]notification.ActionSpec{restartPluginAction(p.Name), openPluginsAction})}
+			[]notification.ActionSpec{pluginAction("Restart", "plugin.restart", p.Name), openPluginsAction})}
+	case p.State == plugin.StateIncompatible:
+		what, actions := "needs an update", []notification.ActionSpec{openPluginsAction}
+		if p.NeedsUpdate == plugin.NeedsAppUpdate {
+			what = "needs a newer Code Foundry"
+		}
+		if p.Update != nil {
+			actions = []notification.ActionSpec{pluginAction("Update", "plugin.update", p.Name), openPluginsAction}
+		}
+		return healthVerdict{kind: healthPost, post: healthCard(p, notification.LevelWarning, what, p.LastError, actions)}
 	}
 	return healthVerdict{kind: healthKeep}
 }
@@ -81,9 +90,9 @@ var openPluginsAction = notification.ActionSpec{Action: notification.Action{
 	Label: "Open plugins", Kind: notification.KindCommand, Command: "view.settings", Args: map[string]string{"page": "plugins"},
 }, Resolves: noResolve}
 
-func restartPluginAction(name string) notification.ActionSpec {
+func pluginAction(label, command, plugin string) notification.ActionSpec {
 	return notification.ActionSpec{Action: notification.Action{
-		Label: "Restart", Kind: notification.KindCommand, Command: "plugin.restart", Args: map[string]string{"name": name},
+		Label: label, Kind: notification.KindCommand, Command: command, Args: map[string]string{"name": plugin},
 	}, Resolves: noResolve}
 }
 

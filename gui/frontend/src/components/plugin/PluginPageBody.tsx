@@ -528,7 +528,7 @@ function DocumentBody({ page, version, identity, tabId, provider, location, setL
         : credential
         ? pageCredential(port.id, instance, id, command, !readOnly, controller.signal, input?.origin)
         : backend
-        ? requestPageBackend({ instance, binding: id, version, name: command, inputJson: argsJson }, controller.signal)
+        ? requestPageBackend({ instance, binding: id, version, name: command, inputJson: argsJson, context: usePluginSurfacesStore.getState().watches[watchKey]?.context }, controller.signal)
         : runFrontendCall({ ...request, command, readOnly, ...(!readOnly && msg.yes === true && { yes: true }) }, controller.signal, prompt, asks?.signal);
       void promise
         .then(async result => {

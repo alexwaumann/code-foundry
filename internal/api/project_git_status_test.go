@@ -9,7 +9,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"time"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/encoding/protojson"
@@ -19,7 +18,6 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/db"
 	"github.com/alexwaumann/code-foundry/internal/db/dbtest"
-	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/internal/store/project"
 )
 
@@ -161,25 +159,4 @@ func TestGitStatusFieldsStayInternal(t *testing.T) {
 	}
 	check("project.list", []byte(text))
 
-	events := make(chan plugin.FeedEvent, 64)
-	feed := NewPluginFeed(NewEvents(EventsDeps{Bus: b, Project: store, Done: ctx.Done()}), nil)
-	if err := feed.Feed(ctx, []string{"project"}, func(e plugin.FeedEvent) { events <- e }); err != nil {
-		t.Fatal(err)
-	}
-	for _, want := range []string{"snapshot", "worktreeUpdated"} {
-		for found := false; !found; {
-			select {
-			case e := <-events:
-				if found = strings.Contains(string(e.Event), `"`+want+`"`); found {
-					check("the plugin feed's "+want, e.Event)
-				}
-			case <-time.After(10 * time.Second):
-				t.Fatalf("no %s on the plugin feed", want)
-			}
-		}
-		write("two.txt")
-		if err := store.Refresh(ctx, r.ID); err != nil {
-			t.Fatal(err)
-		}
-	}
 }

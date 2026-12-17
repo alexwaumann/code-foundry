@@ -54,7 +54,7 @@ func (h *Host) handleOwned(_ context.Context, method string, params json.RawMess
 				model = "default"
 			}
 			h.own.threads = append(h.own.threads, pluginsdk.PluginThread{
-				ThreadID: id, Title: p.Title, Cwd: cwd, ProjectID: p.ProjectID, Model: model, Effort: p.Effort,
+				ID: id, Title: p.Title, Cwd: cwd, ProjectID: p.ProjectID, Model: model, Effort: p.Effort,
 				State: "disconnected", Status: "idle", CreatedAt: time.Now(),
 			})
 		})
@@ -108,7 +108,7 @@ func (h *Host) handleOwned(_ context.Context, method string, params json.RawMess
 				title = p.Argv[0]
 			}
 			h.own.terminals = append(h.own.terminals, pluginsdk.PluginTerminal{
-				TerminalID: id, Title: title, Argv: slices.Clone(p.Argv), Cwd: cwd, State: "running", StartedAt: time.Now(),
+				ID: id, Title: title, Argv: slices.Clone(p.Argv), Cwd: cwd, State: "running", StartedAt: time.Now(),
 			})
 		})
 		return pluginsdk.TerminalCreateResult{TerminalID: id}, true, nil
@@ -119,7 +119,7 @@ func (h *Host) handleOwned(_ context.Context, method string, params json.RawMess
 		}
 		found := false
 		h.record(func() {
-			i := slices.IndexFunc(h.own.terminals, func(t pluginsdk.PluginTerminal) bool { return t.TerminalID == p.TerminalID })
+			i := slices.IndexFunc(h.own.terminals, func(t pluginsdk.PluginTerminal) bool { return t.ID == p.TerminalID })
 			if found = i >= 0; found {
 				h.own.terminals = slices.Delete(h.own.terminals, i, i+1)
 			}
@@ -137,7 +137,7 @@ func (h *Host) handleOwned(_ context.Context, method string, params json.RawMess
 		var text string
 		h.record(func() {
 			h.own.termReads = append(h.own.termReads, p)
-			own = slices.ContainsFunc(h.own.terminals, func(t pluginsdk.PluginTerminal) bool { return t.TerminalID == p.TerminalID })
+			own = slices.ContainsFunc(h.own.terminals, func(t pluginsdk.PluginTerminal) bool { return t.ID == p.TerminalID })
 			text = h.own.termText[p.TerminalID]
 			if sb, ok := h.own.termSB[p.TerminalID]; ok && p.Scrollback {
 				text = sb
@@ -172,13 +172,13 @@ func (h *Host) handleOwned(_ context.Context, method string, params json.RawMess
 func (h *Host) ownsThread(id string) bool {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	return slices.ContainsFunc(h.own.threads, func(t pluginsdk.PluginThread) bool { return t.ThreadID == id })
+	return slices.ContainsFunc(h.own.threads, func(t pluginsdk.PluginThread) bool { return t.ID == id })
 }
 
 // editThread changes one thread in place. h.mu held.
 func (h *Host) editThread(id string, fn func(t *pluginsdk.PluginThread)) {
 	for i := range h.own.threads {
-		if h.own.threads[i].ThreadID == id {
+		if h.own.threads[i].ID == id {
 			fn(&h.own.threads[i])
 		}
 	}
@@ -230,7 +230,7 @@ func (h *Host) CreatedTerminals() []pluginsdk.TerminalCreateParams {
 func (h *Host) ExitTerminal(id string, code int) {
 	h.record(func() {
 		for i := range h.own.terminals {
-			if h.own.terminals[i].TerminalID == id {
+			if h.own.terminals[i].ID == id {
 				h.own.terminals[i].State, h.own.terminals[i].ExitCode = "exited", code
 			}
 		}

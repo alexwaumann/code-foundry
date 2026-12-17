@@ -122,16 +122,16 @@ func (l layout) threadCommands() []Command {
 				"Under single every open replaces the space's one thread pane, and --beside is refused. Under tabs (the default) it opens as a tab as above.",
 			Args: []ArgSpec{
 				layoutThreadArg(true),
-				paneIDArg("pane", "The pane its tab opens in (a pane of the thread's space)"),
-				{Name: "index", Type: Int, Description: "With --pane: its place in the strip, from 0 (default: after the active tab)"},
-				paneIDArg("split", "In a new pane on --edge of this pane (a pane of the thread's space)"),
-				edgeArg("edge", "With --split: the edge of that pane"),
-				edgeArg("outer", "In a new pane on this edge of the whole pane area of the thread's space"),
-				focusArg,
-				{Name: "preview", Type: Bool, Description: "As the space's preview tab when the thread is archived, snoozed or a child (otherwise a kept tab)"},
-				{Name: "beside", Type: String, Description: "In a new pane on the right of this pane, or of this thread's pane (a pane id or a thread id, " +
+				notForPages(paneIDArg("pane", "The pane its tab opens in (a pane of the thread's space)")),
+				{Name: "index", Type: Int, CLIOnly: true, Description: "With --pane: its place in the strip, from 0 (default: after the active tab)"},
+				notForPages(paneIDArg("split", "In a new pane on --edge of this pane (a pane of the thread's space)")),
+				notForPages(edgeArg("edge", "With --split: the edge of that pane")),
+				notForPages(edgeArg("outer", "In a new pane on this edge of the whole pane area of the thread's space")),
+				notForPages(focusArg),
+				{Name: "preview", Type: Bool, CLIOnly: true, Description: "As the space's preview tab when the thread is archived, snoozed or a child (otherwise a kept tab)"},
+				{Name: "beside", Type: String, CLIOnly: true, Description: "In a new pane on the right of this pane, or of this thread's pane (a pane id or a thread id, " +
 					"in the thread's space); refused when layout.threads_open_as is single"},
-				{Name: "from", Type: String, ID: ThreadID, Description: "The thread the user opened it from: when that thread created it, under " +
+				{Name: "from", Type: String, ID: ThreadID, CLIOnly: true, Description: "The thread the user opened it from: when that thread created it, under " +
 					"layout.threads_open_as panes it opens beside that thread's pane instead of replacing a thread" + IDHelp},
 			},
 			NoPalette: true, NoKeybinding: true,

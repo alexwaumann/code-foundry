@@ -1,7 +1,5 @@
 package plugintest_test
 
-//lint:file-ignore SA1019 Options.Flags and Host.Flags stay covered while deprecated (pluginsdk/removals.go)
-
 import (
 	"context"
 	"encoding/json"
@@ -20,15 +18,14 @@ func (surface) Act(context.Context, pluginsdk.SurfaceAct) error { return errors.
 func (surface) Visibility(bool)                                 {}
 func (surface) Close(pluginsdk.CloseReason)                     {}
 
-// Start waits for Init, which sees the preset secrets and flags; OpenSurfaceWith hands
+// Start waits for Init, which sees the preset secrets; OpenSurfaceWith hands
 // the plugin its facts; WaitFor also notices state the host never sees.
 func TestStartOptionsAndSurfaceFacts(t *testing.T) {
-	var initFlags, initSecret atomic.Value
+	var initSecret atomic.Value
 	var later atomic.Bool
 	p := pluginsdk.Plugin{
 		Init: func(ctx context.Context, h *pluginsdk.Host) error {
 			time.Sleep(50 * time.Millisecond) // Start must wait for this
-			initFlags.Store(len(h.Flags()))
 			v, _, err := h.Secrets().Get(ctx, "token")
 			initSecret.Store(v)
 			go func() { time.Sleep(30 * time.Millisecond); later.Store(true) }()
@@ -49,10 +46,9 @@ func TestStartOptionsAndSurfaceFacts(t *testing.T) {
 	}
 	h := plugintest.Start(t, p, plugintest.Options{
 		Secrets: map[string]string{"token": "t0k"},
-		Flags:   []pluginsdk.Flag{{ThreadID: "s-1", Level: pluginsdk.FlagError, Reason: "old"}},
 	})
-	if initFlags.Load() != 1 || initSecret.Load() != "t0k" {
-		t.Fatalf("after Start: flags %v, secret %v", initFlags.Load(), initSecret.Load())
+	if initSecret.Load() != "t0k" {
+		t.Fatalf("after Start: secret %v", initSecret.Load())
 	}
 	if h.DataDir() == "" {
 		t.Error("no data dir")

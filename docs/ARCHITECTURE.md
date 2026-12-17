@@ -142,7 +142,7 @@ internal/
                            (docs/notes/actions-1-daemon.md)
     plugin/                plugins: discovery, consent, one actor per enabled plugin (stdio
                            JSON-RPC), plugin.<name>.* commands, Keychain secrets, surfaces,
-                           predicates, events, flags (as notifications), session environment (§10)
+                           predicates, session environment (§10)
     ember/                 Ember, the resident agent: its home (SOUL.md, MEMORY.md, seed/),
                            epochs (consolidation by a one-shot claude -p, then a reseed), the
                            task board, its workers' models (docs/notes/ember-2-store.md)
@@ -594,11 +594,8 @@ Services (v1):
   user's focus; `docs/notes/plugins-2-surfaces.md`, `shell-24a-import-moves.md`).
   Environment returns what plugins add to new threads
   (`session/setEnvironment`: env, PATH entries, `--add-dir`s, scoped by project; `plugin
-  env`). Plugins subscribe to EventService's sources over the protocol (`events/subscribe`,
-  `api.PluginFeed` on the same loop as Watch, a bounded drop-oldest queue per plugin) and
-  raise flags on threads (`thread/setFlag`, deprecated: notifications naming the thread;
-  `Thread.flags` stays empty, ThreadService.ClearFlags dismisses them, `thread flags`);
-  `docs/notes/plugins-3-events-flags-env.md`, `docs/notes/plugin-flag-retirement.md`.
+  env`). A plugin follows the app by watching the declared operations (`pluginsdk.Watch`, on
+  the same loop as a page's watch), never through EventService.
 * `SkillService` — Search, Installed, Registries: the Skills
   marketplace, read only; its actions are the `skill.*` commands (§10;
   `docs/notes/skills-3-api.md`).
@@ -814,13 +811,9 @@ reason, so the layout glue closes the thread's tabs first (§14). A snooze remov
   entries in front of PATH. A spawn may wait up to 2 s for a plugin still starting; the
   effort restart never waits and re-reads them. Naming and shells get none
   (`docs/notes/plugins-3-events-flags-env.md`).
-* **Flags** (`flags.go`): plugins' flags are notifications now (§10), so the store carries
-  none and a flag never changes a thread's status, section or attention. It keeps the
-  seen hook (`SetSeenHook`: a viewer opening while attended, or presence rising with the
-  thread open, the acknowledge points of a finished turn), `Seen`, and the rows
-  `thread_flags` held before, which the daemon converts once at start and drops
-  (`docs/notes/plugin-flag-retirement.md`). The GUI shows a flag as the thread's
-  notification mark (`docs/notes/notifications-4-row-mark.md`).
+* **Seen** (`seen.go`): `AddSeenHook` tells its hooks each moment the user sees a thread
+  (a viewer opening while attended, or presence rising with the thread open, the
+  acknowledge points of a finished turn).
   `ThreadService.RunIn` moves a thread to another of its checkouts (that member becomes
   the primary) with the control protocol's `set_cwd` once it is idle (`docs/notes/workspaces-2-launch.md`, superseded
   on the typing detail by `docs/notes/rendered-only.md`).
@@ -1026,8 +1019,8 @@ the CLI and a thread's model reach the same op:
 | tab | `tab.focus`, `.move`, `.close`, `.close-others`, `.next`, `.previous`, `.rename`, `.auto-name` | tabs; `tab.close` on a thread's tab is `thread.close`; `tab.close-others` keeps one tab of its pane (one reopen entry; terminals among them ask) |
 | thread | `thread.open` (its tab, with its remembered tabs), `thread.close` (from its space, never archived), `thread.space.move`, `thread.new --compose <tab>` | a thread's own tab |
 | composer | `composer.new` (New thread in the shell), `composer.draft.start`, `.label`, `.clear`, `.discard`, `.open` | the composer tab and its drafts |
-| view.open | `view.open.file`, `.page`, `.diff`, `.pr`, `.gallery`, `.mcp` (`--thread`, `--pane`, `--focus`); `view.thread-diff`; `view.pullrequests`, `view.projects` | open a surface as a tab placed by the rules; the old `view.panel.<item>` names are unlisted aliases for one stable release |
-| terminal | `terminal.new` (`--pane`, `--quick`), `.new-free`, `.quick` (`--open`, `--close`, `--height`), `.cycle`, `.reset`, `.rerun` | terminal tabs and the quick terminal |
+| view.open | `view.open.file`, `.page`, `.diff`, `.pr`, `.gallery`, `.mcp` (`--thread`, `--pane`, `--focus`); `view.thread-diff`; `view.pullrequests`, `view.projects` | open a surface as a tab placed by the rules |
+| terminal | `terminal.open` (its tab, or focus on it), `terminal.new` (`--pane`, `--quick`), `.new-free`, `.quick` (`--open`, `--close`, `--height`), `.cycle`, `.reset`, `.rerun` | terminal tabs and the quick terminal |
 
 A verb called from inside a thread (`Context.FromUser` false) gets no default from the
 user's focus: it names its space, pane or tab, and runs with `KeepFocus`, so a tab it opens
@@ -1514,11 +1507,19 @@ Claude threads and terminals of their own. Design: `docs/sketches/plugins/` (`DE
 built: `docs/notes/plugins-1-core.md` through `plugins-14-flag-guidance.md`.
 
 * **[Surfaces are pages](notes/plugin-ui-contract.md).** Every surface is an HTML document of the
-  package, which the manifest's `uiVersion: 2` says, apart from the executable protocol 1. A
-  backend sends models, actions and requests through `Host.UpdatePage`. A plugin with surfaces
-  and another `uiVersion` was made for an older Code Foundry. It stays installed with its data,
-  in state failed, and nothing of it starts: Settings, `plugin list` and its open tabs say that
-  it needs an update (`internal/store/plugin/old_plugin.go`).
+  package. A backend sends models, actions and requests through `Host.UpdatePage`.
+* **One version.** The manifest's required `protocol` (`pluginsdk.ProtocolVersion`, 2) says
+  which Code Foundry a plugin was made for, the executable's handshake and a frontend-only
+  package alike. A manifest without it or with another number is read leniently, far enough
+  for its name, version and surfaces, and never refused as broken JSON. The plugin stays
+  installed with its data, secrets, settings, trust, switch and tabs, in state
+  `incompatible`, and nothing of it starts: Enable and Restart refuse with the reason,
+  Settings, `plugin list`, the bell and its open tabs say "<name> <version> was made for an
+  older Code Foundry and needs an update" (or a newer one: update Code Foundry), with Update
+  where the registry has a version made for this one. A view it provided (file, diff, pull
+  request) falls back to the app's own. A registry version for an older protocol is not
+  offered; one for a newer protocol is held like one whose `minHostVersion` is too new
+  (`internal/store/plugin/incompatible.go`). Threads a plugin owns still open and run.
 * **Trust.** A plugin is trusted or it is not. The user agrees once, before it first
   runs, to a question that says what is added, where it comes from and whether it runs
   programs (`plugin.ConsentText`). From then on it may use the whole public API: the
@@ -1643,12 +1644,6 @@ built: `docs/notes/plugins-1-core.md` through `plugins-14-flag-guidance.md`.
   and a bundled plugin has no operation of its own (`private_door_test.go`). A trusted HTML
   file's events about threads, projects and workspaces carry what the reads answer. A page
   is told a failure's sentence and its code (`PageErrorText`); the log has the whole error.
-* **A field that moves.** A page is written once and keeps running against newer apps. When a part of a
-  result gets another place, nothing stays at the old one, and `pluginsdk/pageapi/moved.go` says where it went.
-  From that table the daemon refuses a `select` of the old path with the new one, and
-  `cmd/pageapigen` writes it out for the window and the mock. The page's script puts a getter at
-  the old place that gives nothing and tells the window, which names the new place in the
-  page's errors (`lib/removedFeeds.ts`), as it does for a call that was removed.
 * **What a watch shows when a read fails.** The feed has the last good value and the error apart
   (`ResourceSnapshot`), and every watch is sent the two as one pair, whenever it joined and
   whatever it selects, so no client has to remember or to judge. `ErrorCode.KeepsValue`
@@ -1855,11 +1850,10 @@ built: `docs/notes/plugins-1-core.md` through `plugins-14-flag-guidance.md`.
   protocol, surfaces) and either web assets or an executable. `plugin dev`
   links a folder there (`--watch` reloads pages or rebuilds the executable).
   Registry installs unpack a release tarball there. A
-  plugin found on disk is disabled until the user enables it once. An older manifest's
-  `permissions` object still loads with any content and limits nothing; three fields
-  ask the host to set something up: `sessionEnv` (new threads wait for its first
-  environment), `background.active` in `capabilities` (hidden tabs keep their
-  subscriptions) and `api` (the daemon's endpoint and token in its environment). An optional `minHostVersion` names the
+  plugin found on disk is disabled until the user enables it once. Two fields ask the host
+  to set something up: `sessionEnv` (new threads wait for its first environment) and
+  `background` (hidden tabs keep their watches). No plugin gets the daemon's endpoint or
+  token: what it does goes through the host. An optional `minHostVersion` names the
   oldest Code Foundry a version runs on (`update.AtLeast`: a dev build runs anything, a
   tip counts as its base version); an older one neither installs, offers as an update
   (`Plugin.HeldUpdate`) nor starts it (`minhost.go`,
@@ -1879,14 +1873,14 @@ built: `docs/notes/plugins-1-core.md` through `plugins-14-flag-guidance.md`.
   imports the thread or gh stores: the daemon adapts them (`plugin_hooks.go`,
   `pluginfacts.go`).
 * **Protocol.** Newline-delimited JSON-RPC 2.0 over the plugin's stdio, proxy-only (no
-  token unless `api`). Host → plugin: `initialize`, `initialized`, `ping`, `shutdown`,
-  `command/invoke`, `surface/open|visibility|close|act|request`, `events/event`. Plugin → host:
+  token). Host → plugin: `initialize`, `initialized`, `ping`, `shutdown`,
+  `command/invoke`, `surface/open|visibility|close|act|request`. Plugin → host:
   `log`, `host/invoke` (a command's question fails it; `confirm: ask` hands it to the
   GUI, `confirm: yes` answers it), `secret/*`, `view/update|toast`,
-  `context/set`, `thread/setFlag`, `events/subscribe`, `session/setEnvironment`,
+  `context/set`, `data/read|watch|next|unwatch`, `session/setEnvironment`,
   `thread/create|send|archive|list`, `terminal/create|close|list`, `wake/fire`,
-  `notification/post|withdraw`. A `surface/act`
-  carries the acting tab's context (its thread when the tab is linked to one).
+  `notification/post|withdraw`. A `surface/act` and a `surface/request`
+  carry the acting tab's context (its thread when the tab is linked to one).
 * **Commands.** Manifest commands are `plugin.<name>.<command>` in the one registry
   (`Registry.ReplacePrefix` on enable and restart), so the palette, CLI and agents get
   them; each surface adds `plugin.<name>.show.<surface>`, whose availability is the
@@ -1905,14 +1899,9 @@ built: `docs/notes/plugins-1-core.md` through `plugins-14-flag-guidance.md`.
   coalesced per watcher. `PluginService.WatchSurface`,
   `GetSurface` and `Act` serve it; an act names an action of the current version. `ShotSurface` returns a PNG the app's host draws (§4
   WatchShots), which the CLI writes; with no app open it fails and never starts one.
-* **Events, flags, environment.** `events/subscribe` feeds a plugin the EventService
-  sources it asks for, on the same loop as `Watch`, through a bounded drop-oldest
-  queue that resends a snapshot after drops. `thread/setFlag` (deprecated) is a notification naming the thread under the key
-  `flag:<thread>[:until-seen]`, warning or error, the reason its title; `none` withdraws
-  it, an until-seen one is dismissed at the thread store's seen moments, archiving the
-  thread withdraws it, and `Flags()` reads the active ones back
-  (`internal/daemon/plugin_flags.go`, `docs/notes/plugin-flag-retirement.md`).
-  `session/setEnvironment` contributes env, PATH entries and `--add-dir`s to new threads
+* **Watches, environment.** A backend follows the app only by watching declared
+  operations (`pluginsdk.Watch`), the same reads a page has; raw EventService sources never
+  reach a plugin. `session/setEnvironment` contributes env, PATH entries and `--add-dir`s to new threads
   through the thread store's spawn extras (§6). `notification/post` and `/withdraw`
   reach the notification store under source = the plugin's
   name (`plugin_notifications.go`); a command action must name one of the plugin's own
@@ -1925,15 +1914,13 @@ built: `docs/notes/plugins-1-core.md` through `plugins-14-flag-guidance.md`.
   (checked like a session environment, applied on every spawn in place of the plugin's
   session environment): hidden from filtered lists (`thread list --plugin`), the sidebar,
   attention and the dock, still running, stopping and costing like any. Its terminal is
-  labelled `kind=plugin` (`internal/termlabel`). The plugin opens both in tabs (`thread.open`,
-  `ui.focus.terminal`); disabling or removing the plugin archives the threads and closes
+  labelled `kind=plugin` (`internal/termlabel`). The plugin opens both in tabs with
+  `thread.open` and `terminal.open`, from its backend or straight from a page (page
+  navigations that take only the `id`); disabling or removing the plugin archives the threads and closes
   the terminals.
 * **SDK** (`pluginsdk/`, a nested module, stdlib only, Go 1.24, `replace`d into the
   main module): manifest types and validation, the JSON-RPC `Conn`, `Serve` and `Host`;
-  `pluginsdk/plugintest` (a fake host); `removals.go`, the dated list of calls on their way
-  out (deprecated: works, logged once per run by the host; retired: same signature, does
-  nothing, warns; deleted on the user's say), printed by `plugin removals` and rendered
-  into the plugin skill. Releases are tagged `pluginsdk/vX.Y.Z`; plugin
+  `pluginsdk/plugintest` (a fake host). Releases are tagged `pluginsdk/vX.Y.Z`; plugin
   repositories `go get` the tag on the commit the daemon was built from, else that commit
   (`skills.SDKPin`).
 * **GUI**: plugin surfaces are a generic tab kind (`plugin.<name>.<surface>`), linked to a
@@ -1961,7 +1948,7 @@ built: `docs/notes/plugins-1-core.md` through `plugins-14-flag-guidance.md`.
   sources and host facts are filled in from the code.
 * **Registry**: `alexwaumann/code-foundry-plugins` serves `index.json` built from
   `plugins/<name>.json` entries (release tarball URLs per macOS architecture with
-  SHA-256, and the manifest's permissions for app versions that still enforce them), validated by its CI. No registry is
+  SHA-256, and the manifest's `protocol`), validated by its CI. No registry is
   configured by default: `plugins.registries` is empty until the user adds one.
 
 **Skills marketplace** (not Code Foundry plugins: Claude Code plugins and standalone

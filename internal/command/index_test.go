@@ -26,8 +26,6 @@ import (
 //     model starts shells with terminal.new.
 //   - The shell's composer and its drafts (composer.new, composer.draft.*): a model starts
 //     threads with thread.new.
-//   - The classic names of the view.open.* verbs (view.panel.diff, .file, .gallery, .mcp,
-//     .page, .pr): aliases kept for one stable release; the index lists the new names.
 //   - The shell window's key between a thread and its diff (view.thread-diff): the user's
 //     view; a model opens a diff with view.open.diff.
 //   - The bell (notification.*): the user's. Posting is a verb any caller has (`commands`,
@@ -62,7 +60,6 @@ var noIndex = []string{
 	"terminal.cycle", "terminal.detach-companion", "terminal.quick", "thread.finished.next", "thread.look", "thread.message.cancel", "thread.message.resend",
 	"thread.move.open", "thread.needs.next", "thread.new-like", "thread.placement.check", "thread.prompts",
 	"thread.regenerate-name", "thread.restart", "thread.shell.stop", "thread.snooze.clear", "thread.snooze.default", "thread.snooze.events", "thread.stop-waiting", "thread.unread", "thread.workspace",
-	"view.panel.diff", "view.panel.file", "view.panel.gallery", "view.panel.mcp", "view.panel.page", "view.panel.pr",
 	"view.thread-diff", "view.thread-info", "worktree.editors",
 }
 

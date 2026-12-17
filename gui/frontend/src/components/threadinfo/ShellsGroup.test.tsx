@@ -42,8 +42,8 @@ const buttonOf = (el: HTMLElement, id: string) => {
   return b;
 };
 const opened = () => invocationsOf("view.open.url").map((i) => i.args.url);
-/** The terminals a click asked the daemon to show (ui.focus.terminal). */
-const shown = () => invocationsOf("ui.focus.terminal").map((i) => i.args.id);
+/** The terminals a click asked the daemon to show (terminal.open). */
+const shown = () => invocationsOf("terminal.open").map((i) => i.args.id);
 const setRun = (id: string, o: { running?: boolean; ports?: number[] }) => {
   act(() => {
     useActionsStore.setState((s) => {
@@ -153,7 +153,7 @@ describe("the flat list", () => {
 });
 
 describe("a row's click", () => {
-  it("a terminal run: its tab, shown (ui.focus.terminal) with the keyboard in it; the selection stays, no browser", async () => {
+  it("a terminal run: its tab, shown (terminal.open) with the keyboard in it; the selection stays, no browser", async () => {
     const { parent, devTerminal } = seedChildServer();
     // The run's tab, in a second pane.
     await seedLayout(layoutOf([space(splitRow("r-1", [pane("p-1", [tab("t-th", "thread", parent)]), pane("p-2", [tab("t-tab-dev", "terminal", "", { params: { terminal: devTerminal } })])]), "p-1")]));

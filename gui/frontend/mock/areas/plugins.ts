@@ -61,7 +61,6 @@ import {
   uninstallConfirm,
   wakeSourceJson,
 } from "../pluginFormat";
-import { REMOVALS } from "../pluginRemovals";
 import type { MockPage } from "../plugins";
 import { SHOT } from "../pluginStore";
 import { ConfirmNeeded, type World } from "../world";
@@ -189,18 +188,6 @@ function pluginNew(world: World, name: string, parent: string, owner: string, fr
 }
 
 // -------------------------------------------------------------------------------------
-// plugin.removals (pluginsdk.Removals)
-
-function formatRemovals(): string {
-  if (REMOVALS.length === 0) return "nothing in the plugin SDK is marked for removal";
-  return REMOVALS.map((r) => {
-    const lines = [`${r.symbols[0] ?? ""}${r.method ? ` (${r.method})` : ""}: ${r.stage} since ${r.deprecated}`, `  use: ${r.replacement}`, `  move: ${r.hint}`];
-    if (r.symbols.length > 1) lines.push(`  also: ${r.symbols.slice(1).join(", ")}`);
-    return lines.join("\n");
-  }).join("\n\n");
-}
-
-// -------------------------------------------------------------------------------------
 // plugin.threads: threadPlace with no workspace names, as formatThreadList gets them
 
 function threadPlace(world: World, t: { projectId?: string; workspaceId?: string; worktreePath?: string }): string {
@@ -250,16 +237,17 @@ async function pluginPage(world: World, ctx: UiContext | undefined, a: Record<st
   }
   if (a.select !== undefined && a.read === undefined) throw new CommandError("invalid", "requires --read");
   if (a.read !== undefined || a.invoke !== undefined) {
-    throw new CommandError("unavailable", "direct host operations require a frontend-only page. Use plugin act --key for an executable plugin", true);
+    throw new CommandError("unavailable", "direct host operations require a frontend-only page. Use plugin act <plugin> <surface> <action> for an executable plugin", true);
   }
-  const { view, state } = await world.plugins.getSurface({ ref: surfaceRef(ctx, a), waitMs: 0, settleMs: settleOf(a) });
+  const ref = surfaceRef(ctx, a);
+  const { view, state } = await world.plugins.getSurface({ ref, waitMs: 0, settleMs: settleOf(a) });
   if (!view || state?.phase !== SurfacePhase.LIVE) throw new CommandError("unavailable", state?.message || "the plugin has no live page", true);
   const { instance = "", version = 0n, preferencesId: binding = "", frontend, pageAssets, pageJson = "{}" } = view;
   const asked = int(a, "version");
   if (asked && BigInt(asked) !== version) throw new CommandError("unavailable", `page version ${String(asked)} is stale (current version ${String(version)})`, true);
   const said = { instance, version: Number(version) };
   if (a.request !== undefined) {
-    const data = await world.plugins.requestPageBackend({ instance, version, binding, name: a.request, inputJson: a.args ?? "{}" });
+    const data = await world.plugins.requestPageBackend({ instance, version, binding, name: a.request, inputJson: a.args ?? "{}", ...(ref.context ? { context: ref.context } : {}) });
     const message = JSON.stringify({ ...said, request: a.request, data: JSON.parse(data) as unknown });
     return { message, resultJson: message };
   }
@@ -294,7 +282,7 @@ async function pluginAct(world: World, ctx: UiContext | undefined, a: Record<str
       asked: press(viewVersion),
     });
   }
-  const acted = await world.plugins.act(create(SurfaceActRequestSchema, { ref, instance: view.instance ?? "", version, key, ...(ref.context && { context: ref.context }) }));
+  const acted = await world.plugins.act(create(SurfaceActRequestSchema, { ref, instance: view.instance ?? "", version, action: key, ...(ref.context && { context: ref.context }) }));
   const res: { version: number; surface?: unknown } = { version: Number(acted) };
   const msg = `acted on ${key} (view version ${acted.toString()})`;
   if (yes(a, "quiet")) return { message: msg, resultJson: JSON.stringify(res) };
@@ -418,9 +406,6 @@ export const commands: AreaCommands = (world) => {
         if (sources.length === 0) return Promise.resolve({ message: name ? `plugin ${name} declares no wake sources` : "no plugin declares wake sources", resultJson: json });
         return Promise.resolve({ message: formatWakeSources(sources), resultJson: json });
       },
-    }),
-    verb("plugin.removals", {
-      run: () => Promise.resolve({ message: formatRemovals(), resultJson: JSON.stringify({ removals: REMOVALS }) }),
     }),
     verb("plugin.copy", {
       run: (_ctx, a) => {

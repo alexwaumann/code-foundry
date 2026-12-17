@@ -57,7 +57,7 @@ func (a *actor) runFrontend(info spawnInfo) error {
 // keepsBackgroundTabs reports whether the manifest declares that its pages keep running
 // while hidden.
 func keepsBackgroundTabs(m pluginsdk.Manifest) bool {
-	return m.FrontendOnly() && slices.Contains(m.Permissions.Capabilities, pluginsdk.BackgroundActive)
+	return m.FrontendOnly() && m.Background
 }
 
 // BackgroundTabs reports whether the plugin's open tabs keep running while hidden.
@@ -172,7 +172,7 @@ func (m *Manager) actFrontend(ctx context.Context, in *instance, pkg *frontendPa
 	in.mu.Lock()
 	pg, ver, thread := in.frontend, in.version, in.pctx.ThreadID
 	live := in.state.Phase == PhaseLive
-	action, err := in.actionLocked(req)
+	err := in.hasActionLocked(req.Action)
 	in.mu.Unlock()
 	if pg == nil || pg.owner != pkg || !live || (req.Version != 0 && req.Version != ver) {
 		return 0, staleVersionError{}
@@ -181,7 +181,7 @@ func (m *Manager) actFrontend(ctx context.Context, in *instance, pkg *frontendPa
 		return 0, err
 	}
 	for _, tab := range linkedTabs {
-		if tab.key != action {
+		if tab.key != req.Action {
 			continue
 		}
 		var args map[string]string
