@@ -93,6 +93,9 @@ describe.each([["an HTML page's bridge", framed], ["the client of a plugin's pag
     ["a signal in place of the options", ["pr.close", {}, new AbortController().signal], "give the signal in the options, as { signal }"],
     ["options that are no object", ["pr.close", {}, "yes"], "the options of a call are an object"],
     ["a select that is no list", ["pr.close", {}, { select: "title" }], "select is a list of paths to fields"],
+    ["a signal that is none", ["pr.close", {}, { signal: {} }], "signal is an AbortSignal"],
+    ["args whose toJSON gives nothing", ["pr.close", { toJSON: () => undefined }], "the arguments of pr.close are an object as JSON has it"],
+    ["args whose toJSON gives no object", ["pr.close", { toJSON: () => 5 }], "the arguments of pr.close are an object as JSON has it"],
   ];
   it.each(wrong)("refuses %s as invalid: a read, a watch and an action", async (_name, [name, args, options], error) => {
     const { cf, sent } = open();
@@ -121,6 +124,7 @@ describe.each([["an HTML page's bridge", framed], ["the client of a plugin's pag
     ["https://a.test/", { body: "x" }, "a GET request has no body"],
     ["https://a.test/", { method: "POST", body: new Uint8Array(2) }, "the body of a fetch is text, a form or JSON, not Uint8Array"],
     ["https://a.test/", { method: "POST", body: "é".repeat(600_000) }, "the body of a fetch is at most 1 MiB"],
+    ["https://a.test/", { signal: { aborted: false } }, "signal is an AbortSignal"],
   ])("refuses a fetch of %s %o as invalid", async (url, init, error) => {
     const { cf, sent } = open();
     await expect(cf.fetch(url, init)).resolves.toEqual({ ok: false, code: "invalid", error: expect.stringContaining(error) as string });
@@ -257,5 +261,25 @@ describe.each([["an HTML page's bridge", framed], ["the client of a plugin's pag
     for (let i = 0; i < sent("read").length + 70; i++) void cf.read("pr.dashboard");
     await settled();
     await expect(cf.read("pr.dashboard")).resolves.toEqual({ ok: false, code: "too-many", error: expect.stringContaining("64 calls waiting") as string });
+  });
+
+  it("holds a read's place in the line at once, so a burst in one task ends where the line does", async () => {
+    const { cf, sent, answer } = open();
+    const burst = Array.from({ length: 6 + 64 + 1 }, (_, number) => cf.read("pr.detail", { number }));
+    await expect(burst.at(-1)).resolves.toEqual({ ok: false, code: "too-many", error: expect.stringContaining("64 calls waiting") as string });
+    await settled();
+    expect(sent("read")).toHaveLength(6);
+    // An answer moves the line on, and a place that is given up goes to the next that asks.
+    const full = { ok: false, code: "too-many", error: expect.stringContaining("64 calls waiting") as string };
+    const waits = async (read: Promise<unknown>) => await Promise.race([read, settled().then(() => "waiting")]);
+    answer(sent("read")[3], { ok: true, data: 3 });
+    await expect(burst[3]).resolves.toEqual({ ok: true, data: 3 });
+    const late = new AbortController();
+    const cancelled = cf.read("pr.detail", { number: 99 }, { signal: late.signal });
+    await expect(cf.read("pr.detail", { number: 100 })).resolves.toEqual(full);
+    late.abort();
+    await expect(cancelled).resolves.toMatchObject({ ok: false, code: "cancelled" });
+    expect(await waits(cf.read("pr.detail", { number: 101 }))).toBe("waiting");
+    await expect(cf.read("pr.detail", { number: 102 })).resolves.toEqual(full);
   });
 });

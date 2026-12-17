@@ -86,7 +86,7 @@
   var stored = {}; // the thread's page storage: key -> the value's JSON text
   var writing = {}; // key -> writes not answered yet; cf:storage leaves those keys alone
   var reads = {}; // read id -> {msg, finish}, those at the app
-  var readLine = []; // reads waiting for a place, oldest first
+  var readLine = []; // reads waiting for the app to say hello or for a place, oldest first
   var feeds = {}; // feedKey -> a watch at the app: {id, key, msg, listeners, result, data, ended}
   var feedIds = {}; // the id of a watch at the app -> its feed
   var left = []; // the feeds that lost their last listener in this task
@@ -354,16 +354,19 @@
   }
 
   function read(name, args, options) {
-    var signal = options && options.signal;
-    if (signal && signal.aborted) return Promise.resolve(calls.cancelled());
     var checked = calls.checked(name, args, options, limits.readArgs);
     if (checked.failure) return Promise.resolve(refused(callName("cf.read", name), checked.failure));
+    var signal = options && options.signal;
+    if (signal && signal.aborted) return Promise.resolve(calls.cancelled());
     if (readLine.length >= limits.waiting) return Promise.resolve(calls.tooManyWaiting());
     var msg = resourceMessage("cf:read", name, checked.args, options);
     return new Promise(function (resolve) {
       var over = false;
       var timer = 0;
-      var call = { start: start, finish: finish };
+      // Its place in the line is held from now on, also while the app has not said hello, so that
+      // a burst of reads in one task finds the line as full as it is.
+      var call = { start: start, finish: finish, ready: false };
+      readLine.push(call);
       function finish(result) {
         if (over) return;
         over = true;
@@ -389,9 +392,16 @@
         post(msg);
       }
       if (signal) signal.addEventListener("abort", abort, { once: true });
+      // Once the app said hello a read goes now, as in a plugin's page: a burst then fills the
+      // places at the app before the line.
+      if (readyMsg) {
+        call.ready = true;
+        pumpReads();
+        return;
+      }
       whenReady(READY_MS).then(function () {
         if (over) return;
-        readLine.push(call);
+        call.ready = true;
         pumpReads();
       }, function (e) {
         finish(failure(e.code, e.message));
@@ -399,8 +409,12 @@
     });
   }
 
+  // Starts the reads that wait for a place, the oldest first, while there is one.
   function pumpReads() {
-    while (readLine.length > 0 && Object.keys(reads).length < limits.reads && Object.keys(reads).length + acting < limits.calls) readLine.shift().start();
+    for (var i = 0; i < readLine.length && Object.keys(reads).length < limits.reads && Object.keys(reads).length + acting < limits.calls;) {
+      if (readLine[i].ready) readLine.splice(i, 1)[0].start();
+      else i += 1;
+    }
   }
 
   function resourceMessage(type, name, args, options) {
