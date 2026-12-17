@@ -35,7 +35,7 @@ func Thread(t *v1.Thread) pageapi.ThreadSummary {
 		ContextTokens: int(t.GetContextTokens()), ContextWindow: int(t.GetContextWindow()),
 		CacheExpiresAt: Time(t.GetCacheExpiresAt()), ContextRereadUSD: t.GetContextRereadUsd(),
 		ClaudeSessionID: t.GetClaudeSessionId(), Epoch: t.GetEpoch(), ReseedPending: t.GetReseedPending(), TranscriptMissing: t.GetTranscriptMissing(),
-		ExitCode: t.GetExitCode(), DisconnectReason: Closed[pageapi.DisconnectReason](t.GetDisconnectReason()), LastError: t.GetLastError(),
+		ExitCode: t.GetExitCode(), DisconnectReason: Closed[pageapi.DisconnectReason](t.GetDisconnectReason()), Error: t.GetLastError(),
 		PluginEnvStale: t.GetPluginEnvStale(), PluginEnvChange: t.GetPluginEnvChange(), Owner: t.GetOwner(), ResidentName: t.GetResidentName(),
 	}
 	for _, c := range t.GetCheckoutPaths() {

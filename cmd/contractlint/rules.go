@@ -37,11 +37,13 @@ var rules = []rule{
 		}
 	})},
 	{name: "value-twin", check: twins},
-	{name: "value-in-doc", check: eachField(func(_ object, m member, r report) {
-		if m.kind == text && listsValues.MatchString(m.doc) {
-			r(m.decl, "%s is a text whose doc lists its values; declare a type with them", m.name)
-		}
-	})},
+	{name: "value-in-doc", check: func(c contract, r report) {
+		eachField(func(_ object, m member, r report) {
+			if m.kind == text && (listsValues.MatchString(m.doc) || namesValues(c, m.doc)) {
+				r(m.decl, "%s is a text whose doc lists its values; declare a type with them", m.name)
+			}
+		})(c, r)
+	}},
 
 	{name: "name-spelling", check: eachField(func(_ object, m member, r report) {
 		if !camel.MatchString(m.name) {
@@ -91,10 +93,23 @@ var rules = []rule{
 var (
 	camel         = regexp.MustCompile(`^[a-z][a-zA-Z0-9]*$`)
 	operationName = regexp.MustCompile(`^[a-z]+(\.[a-z-]+)+$`)
-	// listsValues is a sentence, or what follows a colon, that is nothing but words in lower case
-	// with commas and an or between them: "Of a log line: debug, info or error."
-	listsValues = regexp.MustCompile(`(^|: |\. )([a-z0-9_-]+, )*[a-z0-9_-]+ or [a-z0-9_-]+[.:]`)
+	// listsValues is a sentence, what follows a colon, or what a sentence says its field is (one
+	// of), that is nothing but words in lower case with commas and an or between them: "Of a log
+	// line: debug, info or error.", "State is running or exited."
+	listsValues = regexp.MustCompile(`(^|: |\. )([A-Z][a-zA-Z]* is (one of )?)?([a-z0-9_-]+, )*[a-z0-9_-]+,? or [a-z0-9_-]+[.:;]`)
 )
+
+// namesValues reports a doc that names two of the constants that are values and have no type
+// of their own: "NotifyInfo, NotifyWarning or NotifyError".
+func namesValues(c contract, doc string) bool {
+	named := 0
+	for _, e := range c.enums {
+		if _, name, ok := strings.Cut(e.name, "."); ok && e.untyped && regexp.MustCompile(`\b`+name+`\b`).MatchString(doc) {
+			named++
+		}
+	}
+	return named >= 2
+}
 
 func eachValue(check func(e enum, i int, r report)) func(contract, report) {
 	return func(c contract, r report) {

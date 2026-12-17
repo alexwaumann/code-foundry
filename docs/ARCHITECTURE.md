@@ -2301,8 +2301,13 @@ HTML pages, and the CLI (verbs, flags, `--json`). A name in it cannot be changed
 breaking somebody, so it has rules, and the same thing is called the same everywhere: who has
 learned one part can guess the next.
 
-`cmd/contractlint` holds the declarations to them, in `make go-lint`: it loads the operations and
-the command registry, and prints `file:line: what is wrong; what to write instead (rule)`. A rule
+`cmd/contractlint` holds the declarations to them, in `make go-lint`: it loads the operations,
+the command registry and the plugin protocol, and prints `file:line: what is wrong; what to write
+instead (rule)`. The protocol it reads from `pluginsdk.Methods()`, which gives each method's
+direction and its params and result types (a test in `pluginsdk` keeps every `Method*` constant in
+it). What the plugin writes, the params of its calls and its answers to the host, is held to the
+rules of arguments; what the host writes, to those of results; a type written both ways is a
+record, held to the rules of results. A field's doc is its `doc` tag, else its Go comment. A rule
 is an entry in `rules.go`, a word one in `words.go`. It refuses every declaration that breaks a
 rule; there is no list of exceptions. A rule that is wrong for a name is changed, in `rules.go` or
 its word table, with the reason beside it, so that the next name like it is judged the same way.

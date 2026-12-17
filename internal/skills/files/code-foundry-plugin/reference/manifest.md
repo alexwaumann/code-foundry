@@ -115,7 +115,7 @@ To move such a plugin to this Code Foundry:
 2. Take the SDK of this build (`go get github.com/alexwaumann/code-foundry/pluginsdk@{{cf.sdkPin}}`)
    and fix what no longer compiles: `go doc` names what each type has now. Events are gone:
    watch the resource instead (`pluginsdk.Watch`, `reads.md`); a flag on a thread is a
-   notification about it (`Host.Notify` with `ThreadID`, `host-api.md`); the action of a
+   notification about it (`Host.Notify` with `Thread`, `host-api.md`); the action of a
    `SurfaceAct` is in `Action`; `PluginThread` and `PluginTerminal` have `ID`.
 3. A program that used `CODE_FOUNDRY_ENDPOINT` and `CODE_FOUNDRY_TOKEN` calls `Host.Invoke`,
    `Read` or `Watch` instead.

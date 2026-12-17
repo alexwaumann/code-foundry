@@ -4,7 +4,11 @@
 
 `pluginsdk.Serve` implements all of this; read it to know what the host does and when.
 The method names are constants in `pluginsdk` (`MethodSurfaceOpen`, …) and every params
-and result type is a Go type there (`go doc github.com/alexwaumann/code-foundry/pluginsdk`).
+and result type is a Go type there (`go doc github.com/alexwaumann/code-foundry/pluginsdk`);
+`pluginsdk.Methods()` lists each method with its direction and those types. Names follow the
+app's other public names: the one thing a call is about is `id` (`thread/send {id, text}`),
+another thing it names is named for what it is (`project`, `thread`), a record the host sends
+has ids (`threadId`), and a list that is always whole is an array.
 
 ## Wire
 
@@ -88,9 +92,9 @@ nothing: the old process keeps running.
 | `surface/request` | request (10 s) | `PageRequest{instance, context, version, name, input}` → the reply, for a request that the page named | `PageRequester.Request` |
 | `terminal/exited` | notification | `{terminalId, exitCode}`: one of its terminals' process exited | `Plugin.OnTerminalExit` |
 | `secret/changed` | notification | `{key, deleted: true}`: the user deleted one of its secrets | `Plugin.OnSecretChanged` |
-| `wake/subscribed` | notification | `{subscription, source, args, context, repeat, rearm}`: a thread subscribed to a wake source; every live one again after each `initialized`, with `rearm: true` | `Plugin.OnWakeSubscribed` |
+| `wake/subscribed` | notification | `{id, source, args, context, repeat, rearm}`: a thread subscribed to a wake source; every live one again after each `initialized`, with `rearm: true` | `Plugin.OnWakeSubscribed` |
 | `wake/armed` | notification | `{count}`: once after each `initialized`'s replay (also when `count` is 0), before any new subscription; a remembered subscription not replayed ended while the plugin was down | `Plugin.OnWakeArmed` |
-| `wake/unsubscribed` | notification | `{subscription, source}`: it went (unsubscribed, a one-shot fired, its thread archived) | `Plugin.OnWakeUnsubscribed` |
+| `wake/unsubscribed` | notification | `{id, source}`: it went (unsubscribed, a one-shot fired, its thread archived) | `Plugin.OnWakeUnsubscribed` |
 
 After `surface/open` the plugin sends the instance's page with `view/update` within 10 s
 (else the host shows "not responding"); a page sent before it answers the open counts, so
@@ -105,23 +109,23 @@ first. An error from the factory or from `Act` is shown to the user
 |---|---|---|---|
 | `log` | notification | `{level: debug\|info\|warn\|error, msg, attrs}` | `h.Log()` (slog) |
 | `host/invoke` | request | `{command, args, context, confirm: never\|ask\|yes}` → `CommandResult` | `Invoke`, `InvokeAsk`, `InvokeYes` |
-| `secret/get` / `set` / `delete` / `list` | request | `{key}` → `{value, found}`; `{key, value}`; `{key}`; → `{secrets: [{key, updatedAt}]}` | `h.Secrets()` |
+| `secret/get` / `set` / `delete` / `list` | request | `{key}` → `{value, found}`; `{key, value}`; `{key}`; → `[{key, updatedAt}]` | `h.Secrets()` |
 | `secret/requestAccess` / `getShared` / `replaceShared` | request | `{owner, key, access}` → `{decision}`; `{owner, key}` → `{value, found}`; `{owner, key, value}` (another plugin's secret, `host-api.md`) | `RequestAccess`, `GetShared`, `ReplaceShared` of `h.Secrets()` |
 | `surface/companion` | request | `{instance, op, task}` → `{state, retained}` | `h.Companion(ctx, instance, op, task)` |
 | `view/update` | request (or notification) | `{instance, view: Page}` → `{version}` | `UpdatePage` |
 | `view/toast` | notification | `{instance?, level: success\|info\|attention\|error, text, description?}`: text is the title | `Toast`, `ToastIn`, `ToastWith` |
-| `context/set` | notification | `{key, value, threadId? \| projectId?}` | `SetContext` |
+| `context/set` | notification | `{key, value, thread? \| project?}` | `SetContext` |
 | `data/read` | request | `{resource, args, select}` → `{data}` (`reads.md`) | `Read` |
 | `data/watch` / `unwatch` | request | `{resource, args, select}` → `{watch}`; `{watch}` → `{}` | `Watch` |
 | `data/next` | request | `{watch}` → `{data}` or `{error, code, data?}` (`data` is then the last good value, still to be shown): answered once the watch has a value it has not given yet, with the newest. Ask again after each | `Watch` |
 | `session/setEnvironment` | request | `{env, pathPrepend, addDirs, scope}` → `{applied, issues}` | `SetEnvironment` |
-| `thread/create` | request | `{title, cwd, projectId, addDirs, env, model, effort, permissionMode, prompt}` → `{threadId}` | `CreateThread` |
-| `thread/send` / `archive` / `list` | request | `{threadId, text}`; `{threadId}`; `{}` → `{threads: [PluginThread]}` | `SendThread`, `ArchiveThread`, `Threads` |
+| `thread/create` | request | `{title, cwd, project, addDirs, env, model, effort, permissionMode, prompt}` → `{threadId}` | `CreateThread` |
+| `thread/send` / `archive` / `list` | request | `{id, text}`; `{id}`; `{}` → `[PluginThread]` | `SendThread`, `ArchiveThread`, `Threads` |
 | `terminal/create` | request | `{argv, cwd, env, title}` → `{terminalId}` | `CreateTerminal` |
-| `terminal/close` / `list` | request | `{terminalId}`; `{}` → `{terminals: [PluginTerminal]}` | `CloseTerminal`, `Terminals` |
-| `terminal/read` | request | `{terminalId, maxBytes, scrollback}` → `{text, truncated, lines}`: its screen as plain text, with `scrollback` the scrollback and the screen; no trailing newline, `lines` counted | `ReadTerminal`, `ReadTerminalWith` |
+| `terminal/close` / `list` | request | `{id}`; `{}` → `[PluginTerminal]` | `CloseTerminal`, `Terminals` |
+| `terminal/read` | request | `{id, maxBytes, scrollback}` → `{text, truncated, lines}`: its screen as plain text, with `scrollback` the scrollback and the screen; no trailing newline, `lines` counted | `ReadTerminal`, `ReadTerminalWith` |
 | `wake/fire` | request | `{source, match, title, payload, notification?}` → `{delivered, notification?}`: an attached notification is raised only when no thread got the wake, unless time-sensitive (its outcome is `routed` when not raised) | `FireWake`, `FireWakeNotify` |
-| `notification/post` | request | `{key?, level?, timeSensitive?, title, body?, threadId?, showAt?, actions?}` → `{id, key, outcome, status}` | `Notify` |
+| `notification/post` | request | `{key?, level?, timeSensitive?, title, body?, thread?, showAt?, actions?}` → `{id, key, outcome, status}` | `Notify` |
 | `notification/withdraw` | request | `{key}` → `{withdrawn}` | `WithdrawNotification` |
 
 What each does and its limits: `host-api.md`, `reads.md`, `wakes.md`, `owned.md`. A method this host does not
@@ -160,7 +164,7 @@ Everything above is protocol 2: a Code Foundry that runs the plugin serves all o
 Any language works: the handshake as the host sends it, then one command.
 
 ```
-→ {"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocol":2,"host":{"version":"v0.31.0"},"plugin":{"name":"echo","dir":"/Users/a/.code-foundry/plugins/echo","dataDir":"/Users/a/.code-foundry/plugin-data/echo"}}}
+→ {"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocol":2,"host":{"version":"v0.31.0","capabilities":[]},"plugin":{"name":"echo","dir":"/Users/a/.code-foundry/plugins/echo","dataDir":"/Users/a/.code-foundry/plugin-data/echo"}}}
 ← {"jsonrpc":"2.0","id":1,"result":{"protocol":2}}
 → {"jsonrpc":"2.0","method":"initialized","params":{}}
 → {"jsonrpc":"2.0","id":2,"method":"command/invoke","params":{"command":"say","args":{"text":"hi"},"context":{"threadId":"s-1f2e3d4c5b6a"}}}

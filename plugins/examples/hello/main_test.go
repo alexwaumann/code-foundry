@@ -111,7 +111,7 @@ func TestCommands(t *testing.T) {
 	if res, err := h.Command(ctx, "mark", map[string]string{"level": "warning", "reason": "look"}, pluginsdk.UiContext{ThreadID: "t-1"}); err != nil || res.Message != "warning mark on t-1: look (unchanged, shown)" {
 		t.Errorf("mark again = %+v, %v", res, err)
 	}
-	if n, status, ok := h.Notification("mark:t-1"); !ok || status != plugintest.StatusShown || n.ThreadID != "t-1" || n.Level != pluginsdk.NotifyWarning || n.Title != "look" || len(n.Actions) != 1 {
+	if n, status, ok := h.Notification("mark:t-1"); !ok || status != plugintest.StatusShown || n.Thread != "t-1" || n.Level != pluginsdk.NotifyWarning || n.Title != "look" || len(n.Actions) != 1 {
 		t.Errorf("notification = %+v %s %v", n, status, ok)
 	}
 	if res, err := h.Command(ctx, "mark", map[string]string{"level": "none"}, pluginsdk.UiContext{ThreadID: "t-1"}); err != nil || res.Message != "withdrew the mark on t-1" {
@@ -155,7 +155,7 @@ func TestDemo(t *testing.T) {
 	act("pin")
 	// A fact is a notification: it may come after the action's reply.
 	h.WaitFor(10*time.Second, func(h *plugintest.Host) bool { return len(h.Contexts()) > 0 })
-	if cs := h.Contexts(); len(cs) != 1 || cs[0].Key != "pinned" || cs[0].Value != true || cs[0].ThreadID != "s-1" {
+	if cs := h.Contexts(); len(cs) != 1 || cs[0].Key != "pinned" || cs[0].Value != true || cs[0].Thread != "s-1" {
 		t.Errorf("contexts %+v", cs)
 	}
 	act("open-assistant")

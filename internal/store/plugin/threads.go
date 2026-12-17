@@ -15,6 +15,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/alexwaumann/code-foundry/pluginsdk"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // Plugin threads (thread/create, thread/send, thread/archive, thread/list;
@@ -32,13 +33,10 @@ import (
 // AddDirs already checked.
 type ThreadSpec struct {
 	Title, Cwd, ProjectID, Model, Effort, Prompt string
-	// PermissionMode is "" (auto) or one of permissionModes.
-	PermissionMode string
+	// PermissionMode is "" (auto) or one of its values.
+	PermissionMode pageapi.PermissionMode
 	Env, AddDirs   []string
 }
-
-// permissionModes are thread/create's permissionMode values (thread.new's --permission).
-var permissionModes = []string{pluginsdk.PermissionModeSupervised, pluginsdk.PermissionModeAcceptEdits, pluginsdk.PermissionModeAuto}
 
 // OwnedThreads is the thread store as plugin threads need it; the daemon adapts it (and
 // fills in the user's default model and effort). Errors wrap ErrNotFound,
@@ -170,7 +168,7 @@ func (a *actor) dataDir() (string, error) {
 func (a *actor) ownThread(method, id string) error {
 	threads := a.m.opts.Threads
 	if id == "" {
-		return pluginsdk.NewError(pluginsdk.CodeInvalidParams, "%s: threadId is required", method)
+		return pluginsdk.NewError(pluginsdk.CodeInvalidParams, "%s: id is required", method)
 	}
 	if owner, ok := threads.Owner(id); !ok || owner != OwnerOf(a.name) {
 		return pluginsdk.NewError(pluginsdk.CodeNotFound, "%s: thread %s is not one of plugin %s's threads", method, id, a.name)
@@ -196,16 +194,16 @@ func (a *actor) threadCreate(ctx context.Context, params json.RawMessage) (any, 
 	if len(p.Prompt) > MaxThreadMessage {
 		return nil, pluginsdk.NewError(pluginsdk.CodeInvalidParams, "%s: prompt is at most %d bytes", method, MaxThreadMessage)
 	}
-	mode := strings.TrimSpace(p.PermissionMode)
-	if mode != "" && !slices.Contains(permissionModes, mode) {
-		return nil, pluginsdk.NewError(pluginsdk.CodeInvalidParams, "%s: permissionMode %q (want one of %s)", method, mode, strings.Join(permissionModes, ", "))
+	mode := pageapi.PermissionMode(strings.TrimSpace(string(p.PermissionMode)))
+	if mode != "" && !slices.Contains(mode.Values(), string(mode)) {
+		return nil, pluginsdk.NewError(pluginsdk.CodeInvalidParams, "%s: permissionMode %q (want one of %s)", method, mode, strings.Join(mode.Values(), ", "))
 	}
 	env, dirs, err := a.checkedEnv(method, p.Env, p.AddDirs)
 	if err != nil {
 		return nil, err
 	}
 	def := ""
-	if p.ProjectID == "" {
+	if p.Project == "" {
 		if def, err = a.dataDir(); err != nil {
 			return nil, err
 		}
@@ -227,7 +225,7 @@ func (a *actor) threadCreate(ctx context.Context, params json.RawMessage) (any, 
 		return nil, pluginsdk.NewError(pluginsdk.CodeRateLimited, "%s: at most %d threads that are not archived (archive one first)", method, maxPluginThreads)
 	}
 	t, err := threads.Create(ctx, OwnerOf(a.name), ThreadSpec{
-		Title: title, Cwd: cwd, ProjectID: strings.TrimSpace(p.ProjectID), Model: strings.TrimSpace(p.Model),
+		Title: title, Cwd: cwd, ProjectID: strings.TrimSpace(p.Project), Model: strings.TrimSpace(p.Model),
 		Effort: strings.TrimSpace(p.Effort), PermissionMode: mode, Prompt: p.Prompt, Env: env, AddDirs: dirs,
 	})
 	if err != nil {
@@ -259,13 +257,13 @@ func (a *actor) threadSend(ctx context.Context, params json.RawMessage) (any, er
 	case len(p.Text) > MaxThreadMessage:
 		return nil, pluginsdk.NewError(pluginsdk.CodeInvalidParams, "%s: text is at most %d bytes", method, MaxThreadMessage)
 	}
-	if err := a.ownThread(method, p.ThreadID); err != nil {
+	if err := a.ownThread(method, p.ID); err != nil {
 		return nil, err
 	}
-	if err := a.m.opts.Threads.Send(ctx, p.ThreadID, p.Text); err != nil {
+	if err := a.m.opts.Threads.Send(ctx, p.ID, p.Text); err != nil {
 		return nil, ownedError(method, err)
 	}
-	a.hostLog("thread/send %s (%d bytes)", p.ThreadID, len(p.Text))
+	a.hostLog("thread/send %s (%d bytes)", p.ID, len(p.Text))
 	return struct{}{}, nil
 }
 
@@ -279,13 +277,13 @@ func (a *actor) threadArchive(ctx context.Context, params json.RawMessage) (any,
 	if err != nil {
 		return nil, err
 	}
-	if err := a.ownThread(method, p.ThreadID); err != nil {
+	if err := a.ownThread(method, p.ID); err != nil {
 		return nil, err
 	}
-	if err := a.m.opts.Threads.Archive(ctx, p.ThreadID); err != nil {
+	if err := a.m.opts.Threads.Archive(ctx, p.ID); err != nil {
 		return nil, ownedError(method, err)
 	}
-	a.hostLog("thread archived: %s", p.ThreadID)
+	a.hostLog("thread archived: %s", p.ID)
 	return struct{}{}, nil
 }
 
@@ -298,7 +296,7 @@ func (a *actor) threadList(context.Context, json.RawMessage) (any, error) {
 	if list == nil {
 		list = []pluginsdk.PluginThread{}
 	}
-	return pluginsdk.ThreadListResult{Threads: list}, nil
+	return list, nil
 }
 
 // liveThreadOwners names the plugins with a thread that is not archived.

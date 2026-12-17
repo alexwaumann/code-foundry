@@ -1,9 +1,14 @@
 package pluginsdk
 
-import "context"
+import (
+	"context"
+
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
+)
 
 // A companion is an ordinary user terminal linked to one surface instance
-// and task. None of these operations exposes a terminal ID, input or output.
+// and task. None of these operations exposes a terminal ID, input or output. A
+// CompanionOp is the name of the page operation that does the same.
 type CompanionOp string
 
 const (
@@ -12,6 +17,7 @@ const (
 	CompanionFocus  CompanionOp = "companion.focus"
 	CompanionDetach CompanionOp = "companion.detach"
 
+	// MethodSurfaceCompanion (plugin → host request): CompanionParams → pageapi.CompanionState.
 	MethodSurfaceCompanion = "surface/companion"
 )
 
@@ -30,17 +36,10 @@ type CompanionParams struct {
 	Task     string      `json:"task"`
 }
 
-// CompanionState describes the link. State is "missing", "open" or "hidden"
-// (put away with a thread). Retained means the tab stays when its thread closes.
-type CompanionState struct {
-	State    string `json:"state"`
-	Retained bool   `json:"retained"`
-}
-
 // Companion operates on a task of an open surface. Use the instance from
 // SurfaceOpen. Open creates or focuses the tab. Focus never creates one. Detach keeps it alive.
-func (h *Host) Companion(ctx context.Context, instance string, op CompanionOp, task string) (CompanionState, error) {
-	var state CompanionState
+func (h *Host) Companion(ctx context.Context, instance string, op CompanionOp, task string) (pageapi.CompanionState, error) {
+	var state pageapi.CompanionState
 	err := h.conn.Call(ctx, MethodSurfaceCompanion, CompanionParams{Instance: instance, Op: op, Task: task}, &state)
 	return state, err
 }

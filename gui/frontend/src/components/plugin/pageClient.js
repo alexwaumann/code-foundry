@@ -113,6 +113,13 @@
       call.start();
     }
   }
+  /** @typedef {import("../../pagelib/view").CallOptions} CallOptions */
+  // A call whose options are not { signal } is refused, as read and invoke refuse them.
+  /** @param {unknown} options @param {() => Promise<Reply>} run @returns {Promise<Reply>} */
+  function optioned(options, run) {
+    const wrong = common.wrongOptions(options);
+    return wrong ? Promise.resolve(wrong) : run();
+  }
   /** @param {"read"|"invoke"|"dictate"|"request"|"credential"|"credentialStatus"|"credentialFetch"|"dialog"} type @param {string} command @param {object} args @param {AbortSignal} [signal] @param {{yes?: boolean, select?: unknown}} [more] @returns {Promise<Reply>} */
   function call(type, command, args, signal, { yes, select } = {}) {
     const read = type === "read" || type === "credentialStatus" || type === "credentialFetch";
@@ -538,12 +545,12 @@
           dialogs.set(name, copy);
           return () => { if (dialogs.get(name) === copy) dialogs.delete(name); };
         },
-        /** @param {string} name @param {Partial<import("../../pagelib/view").DialogValue>} [initial] @param {AbortSignal} [signal] */
-        open(name, initial = {}, signal) {
+        /** @param {string} name @param {Partial<import("../../pagelib/view").DialogValue>} [initial] @param {import("../../pagelib/view").CallOptions} [options] */
+        open(name, initial = {}, options) {
           const spec = dialogs.get(name);
           if (!spec) return Promise.resolve(failure("invalid", "there is no dialog " + JSON.stringify(name) + ": register it first"));
-          const { args, failure: wrong } = common.checked(name, { spec, initial }, undefined, limits.invokeArgs);
-          return wrong ? Promise.resolve(wrong) : call("dialog", name, args, signal);
+          const { args, failure: wrong } = common.checked(name, { spec, initial }, options, limits.invokeArgs);
+          return wrong ? Promise.resolve(wrong) : call("dialog", name, args, options?.signal);
         },
       }),
       /** @param {readonly import("../../pagelib/view").TabMenuItem[]} items */
@@ -589,8 +596,8 @@
         const of = typeof instance === "string" ? instance : snapshot?.instance;
         if (of !== undefined && kept.has(of)) send("location", { change: asked, instance: of });
       },
-      /** @param {AbortSignal} [signal] */
-      dictate(signal) { return call("dictate", "dictate", {}, signal); },
+      /** @param {import("../../pagelib/view").CallOptions} [options] */
+      dictate(options) { return optioned(options, () => call("dictate", "dictate", {}, options?.signal)); },
       // The tab's title changes once the tab has it. A target that the page has left names its own tab.
       /** @param {string} text @param {string} [instance] */
       setTitle(text, instance) {
@@ -601,14 +608,14 @@
     }),
     fetch: fetchPage,
     credentials: Object.freeze({
-      /** @param {string} key @param {AbortSignal} [signal] */
-      status(key, signal) { return call("credentialStatus", key, {}, signal); },
-      /** @param {string} key @param {AbortSignal} [signal] */
-      configure(key, signal) { return call("credential", key, {}, signal); },
-      /** @param {string} key @param {string} origin @param {AbortSignal} [signal] */
-      connect(key, origin, signal) { return call("credential", key, { origin }, signal); },
-      /** @param {string} key @param {string} url @param {AbortSignal} [signal] */
-      fetch(key, url, signal) { return call("credentialFetch", key, { url }, signal); },
+      /** @param {string} key @param {CallOptions} [options] */
+      status(key, options) { return optioned(options, () => call("credentialStatus", key, {}, options?.signal)); },
+      /** @param {string} key @param {CallOptions} [options] */
+      configure(key, options) { return optioned(options, () => call("credential", key, {}, options?.signal)); },
+      /** @param {string} key @param {string} origin @param {CallOptions} [options] */
+      connect(key, origin, options) { return optioned(options, () => call("credential", key, { origin }, options?.signal)); },
+      /** @param {string} key @param {string} url @param {CallOptions} [options] */
+      fetch(key, url, options) { return optioned(options, () => call("credentialFetch", key, { url }, options?.signal)); },
     }),
     /** @param {string} name @param {object | undefined} args @param {Listener} listener @param {import("../../pagelib/view").SelectOptions<string>} [options] */
     watch(name, args, listener, options) {
@@ -660,14 +667,16 @@
       const { args, failure: wrong } = common.checked(name, given, options, limits.invokeArgs);
       return wrong ? Promise.resolve(wrong) : call("invoke", name, args, options?.signal, { yes: options?.yes === true });
     },
-    /** @param {string} name @param {object} input @param {AbortSignal} [signal] */
-    request(name, input, signal) {
+    /** @param {string} name @param {object} input @param {CallOptions} [options] */
+    request(name, input, options) {
+      const wrong = common.wrongOptions(options);
+      if (wrong) return Promise.resolve(wrong);
       // Check before postMessage so input exceeding the frame's message
       // budget gets a useful reply instead of a timeout.
       try {
         const json = JSON.stringify(input);
         if (json.startsWith("{") && new TextEncoder().encode(json).length <= 8192) {
-          return call("request", name, input, signal);
+          return call("request", name, input, options?.signal);
         }
       } catch {
         // Cyclic or otherwise non-JSON input.

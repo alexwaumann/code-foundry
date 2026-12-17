@@ -18,6 +18,7 @@ export interface PageCalls {
   timedOut: (what: string, ms: number) => PageFailure;
   tooManyWaiting: () => PageFailure;
   tooManyWatches: () => PageFailure;
+  wrongOptions: (options: unknown) => PageFailure | null;
   checked: (name: unknown, args: unknown, options: unknown, limit: number) => { args: object; failure?: never } | { failure: PageFailure };
   watchKey: (name: string, args: object, select?: readonly string[]) => string;
   same: (a: unknown, b: unknown) => boolean;

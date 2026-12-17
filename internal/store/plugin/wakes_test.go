@@ -43,13 +43,13 @@ func wakesPlugin() pluginsdk.Plugin {
 		OnWakeSubscribed: func(_ context.Context, _ *pluginsdk.Host, s pluginsdk.WakeSubscription) {
 			mu.Lock()
 			defer mu.Unlock()
-			armed[s.Subscription] = s
-			sent[s.Subscription]++
+			armed[s.ID] = s
+			sent[s.ID]++
 		},
 		OnWakeUnsubscribed: func(_ context.Context, _ *pluginsdk.Host, u pluginsdk.WakeUnsubscribed) {
 			mu.Lock()
 			defer mu.Unlock()
-			delete(armed, u.Subscription)
+			delete(armed, u.ID)
 		},
 		OnWakeArmed: func(_ context.Context, _ *pluginsdk.Host, count int) {
 			mu.Lock()

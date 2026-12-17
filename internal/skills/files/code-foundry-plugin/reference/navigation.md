@@ -149,7 +149,7 @@ quote.onclick = async () => {
 
 In an installed page, show a voice control when
 `view.getSnapshot()?.controls?.dictation` and "view.dictate" are present.
-Call `await view.dictate(signal)` from a gesture. Code Foundry owns the
+Call `await view.dictate({ signal })` from a gesture. Code Foundry owns the
 microphone and editable transcript. Insert `result.data` only on success.
 Use `phraseAtCaret(text, before, after)` from `@cf/view` for spacing.
 Cancel on unmount. The page receives no audio or partial transcript.

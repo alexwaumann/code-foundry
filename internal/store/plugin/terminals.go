@@ -147,16 +147,16 @@ func (a *actor) terminalClose(ctx context.Context, params json.RawMessage) (any,
 	if err != nil {
 		return nil, err
 	}
-	if p.TerminalID == "" {
-		return nil, pluginsdk.NewError(pluginsdk.CodeInvalidParams, "%s: terminalId is required", method)
+	if p.ID == "" {
+		return nil, pluginsdk.NewError(pluginsdk.CodeInvalidParams, "%s: id is required", method)
 	}
-	if owner, ok := terms.Owner(p.TerminalID); !ok || owner != a.name {
-		return nil, pluginsdk.NewError(pluginsdk.CodeNotFound, "%s: terminal %s is not one of plugin %s's terminals", method, p.TerminalID, a.name)
+	if owner, ok := terms.Owner(p.ID); !ok || owner != a.name {
+		return nil, pluginsdk.NewError(pluginsdk.CodeNotFound, "%s: terminal %s is not one of plugin %s's terminals", method, p.ID, a.name)
 	}
-	if err := terms.Close(ctx, p.TerminalID); err != nil {
+	if err := terms.Close(ctx, p.ID); err != nil {
 		return nil, ownedError(method, err)
 	}
-	a.hostLog("terminal closed: %s", p.TerminalID)
+	a.hostLog("terminal closed: %s", p.ID)
 	return struct{}{}, nil
 }
 
@@ -169,7 +169,7 @@ func (a *actor) terminalList(context.Context, json.RawMessage) (any, error) {
 	if list == nil {
 		list = []pluginsdk.PluginTerminal{}
 	}
-	return pluginsdk.TerminalListResult{Terminals: list}, nil
+	return list, nil
 }
 
 // terminalRead serves terminal/read: the screen's plain text (with scrollback, the
@@ -186,15 +186,15 @@ func (a *actor) terminalRead(ctx context.Context, params json.RawMessage) (any, 
 	if err != nil {
 		return nil, err
 	}
-	if owner, ok := terms.Owner(p.TerminalID); !ok || owner != a.name {
-		return nil, pluginsdk.NewError(pluginsdk.CodeNotFound, "%s: terminal %s is not one of plugin %s's terminals", method, p.TerminalID, a.name)
+	if owner, ok := terms.Owner(p.ID); !ok || owner != a.name {
+		return nil, pluginsdk.NewError(pluginsdk.CodeNotFound, "%s: terminal %s is not one of plugin %s's terminals", method, p.ID, a.name)
 	}
 	limit := readLimit(p.MaxBytes, p.Scrollback)
 	read := terms.Text
 	if p.Scrollback {
 		read = terms.Scrollback
 	}
-	text, err := read(ctx, p.TerminalID)
+	text, err := read(ctx, p.ID)
 	if err != nil {
 		return nil, ownedError(method, err)
 	}

@@ -770,10 +770,10 @@ func (m *Manager) conn(name string) *pluginsdk.Conn {
 // contextSet serves context/set: a plugin's predicate fact.
 func (a *actor) contextSet(params json.RawMessage) {
 	var p struct {
-		Key       string          `json:"key"`
-		Value     json.RawMessage `json:"value"`
-		ThreadID  string          `json:"threadId"`
-		ProjectID string          `json:"projectId"`
+		Key     string          `json:"key"`
+		Value   json.RawMessage `json:"value"`
+		Thread  string          `json:"thread"`
+		Project string          `json:"project"`
 	}
 	if err := json.Unmarshal(params, &p); err != nil {
 		a.hostLog("bad context/set: %v", err)
@@ -784,11 +784,11 @@ func (a *actor) contextSet(params json.RawMessage) {
 		a.hostLog("refused context/set: key %q must match %s (64 characters at most)", p.Key, contextKeyPattern)
 		return
 	}
-	if p.ThreadID != "" && p.ProjectID != "" {
+	if p.Thread != "" && p.Project != "" {
 		a.hostLog("refused context/set %s: a fact is for a thread or a project, not both", key)
 		return
 	}
-	if len(p.ThreadID) > maxFactScopeID || len(p.ProjectID) > maxFactScopeID {
+	if len(p.Thread) > maxFactScopeID || len(p.Project) > maxFactScopeID {
 		a.hostLog("refused context/set %s: a thread or project id is at most %d bytes", key, maxFactScopeID)
 		return
 	}
@@ -810,10 +810,10 @@ func (a *actor) contextSet(params json.RawMessage) {
 	}
 	scope := ""
 	switch {
-	case p.ThreadID != "":
-		scope = "thread:" + p.ThreadID
-	case p.ProjectID != "":
-		scope = "project:" + p.ProjectID
+	case p.Thread != "":
+		scope = "thread:" + p.Thread
+	case p.Project != "":
+		scope = "project:" + p.Project
 	}
 	conn := a.running()
 	if conn == nil {

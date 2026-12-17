@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/alexwaumann/code-foundry/pluginsdk"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 	"github.com/alexwaumann/code-foundry/pluginsdk/plugintest"
 )
 
@@ -73,8 +74,8 @@ func TestNotifications(t *testing.T) {
 	for _, step := range []struct {
 		name, title string
 		dismiss     bool
-		want        string
-		wantStatus  string
+		want        pluginsdk.NotifyOutcome
+		wantStatus  pageapi.NotificationStatus
 	}{
 		{"first post", "Build failed", false, pluginsdk.NotifyPosted, plugintest.StatusShown},
 		{"same content", "Build failed", false, pluginsdk.NotifyUnchanged, plugintest.StatusShown},

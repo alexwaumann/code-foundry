@@ -53,7 +53,7 @@ it.each([true, false])("uses the credential gesture for setup and read cancellat
   await expect(edit).resolves.toEqual({ ok: true, data: { saved: true } });
   const controller = new AbortController();
   const url = origin + "/issues";
-  const read = credentials.fetch("tracker", url, controller.signal);
+  const read = credentials.fetch("tracker", url, { signal: controller.signal });
   expect(post).toHaveBeenCalledWith({ type: "cf:view:credentialFetch", id: 2, version: 1, command: "tracker", args: { url } });
   controller.abort();
   await expect(read).resolves.toMatchObject({ ok: false, code: "cancelled" });
@@ -73,7 +73,7 @@ it("keeps credential values and plugin identity out of the SDK calls", async () 
   receive("response", { id: 1, result: { ok: true, data: { saved: false } } });
   await expect(lookup).resolves.toEqual({ ok: true, data: { saved: false } });
   const controller = new AbortController();
-  const edit = credentials.configure("tracker", controller.signal);
+  const edit = credentials.configure("tracker", { signal: controller.signal });
   expect(post).toHaveBeenCalledWith({ type: "cf:view:credential", id: 2, version: 2, command: "tracker", args: {} });
   controller.abort();
   await expect(edit).resolves.toMatchObject({ ok: false, code: "cancelled" });

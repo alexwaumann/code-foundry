@@ -23,11 +23,16 @@ type source struct {
 	// places are of the types ("ThreadSummary"), their fields ("ThreadSummary.Name") and the
 	// string literals, by their package's directory.
 	places map[string]map[string]token.Pos
-	errs   []error
+	// docs are the comments of the fields ("ThreadSummary.Name"), by their package's directory.
+	docs map[string]map[string]string
+	errs []error
 }
 
 func newSource(root string) *source {
-	return &source{root: root, fset: token.NewFileSet(), packages: map[string][]*ast.File{}, places: map[string]map[string]token.Pos{}}
+	return &source{
+		root: root, fset: token.NewFileSet(), packages: map[string][]*ast.File{},
+		places: map[string]map[string]token.Pos{}, docs: map[string]map[string]string{},
+	}
 }
 
 func (s *source) files(dir string) []*ast.File {
@@ -40,7 +45,7 @@ func (s *source) files(dir string) []*ast.File {
 		if strings.HasSuffix(name, "_test.go") {
 			continue
 		}
-		f, err := parser.ParseFile(s.fset, name, nil, parser.SkipObjectResolution)
+		f, err := parser.ParseFile(s.fset, name, nil, parser.SkipObjectResolution|parser.ParseComments)
 		if err != nil {
 			s.errs = append(s.errs, err)
 			continue
@@ -59,6 +64,7 @@ func (s *source) index(dir string) map[string]token.Pos {
 		return at
 	}
 	at := map[string]token.Pos{}
+	docs := map[string]string{}
 	add := func(name string, pos token.Pos) {
 		if _, ok := at[name]; !ok {
 			at[name] = pos
@@ -73,6 +79,7 @@ func (s *source) index(dir string) map[string]token.Pos {
 					for _, field := range t.Fields.List {
 						for _, name := range field.Names {
 							add(n.Name.Name+"."+name.Name, name.Pos())
+							docs[n.Name.Name+"."+name.Name] = strings.TrimSpace(field.Doc.Text() + " " + field.Comment.Text())
 						}
 					}
 				}
@@ -85,7 +92,14 @@ func (s *source) index(dir string) map[string]token.Pos {
 		})
 	}
 	s.places[dir] = at
+	s.docs[dir] = docs
 	return at
+}
+
+// doc is the comment of a field of t in its Go file, as one line.
+func (s *source) doc(t reflect.Type, name string) string {
+	s.index(directory(t))
+	return strings.Join(strings.Fields(s.docs[directory(t)][t.Name()+"."+name]), " ")
 }
 
 func (s *source) decl(name string, pos token.Pos) decl {
@@ -142,7 +156,7 @@ func (s *source) constants(dir string) []enum {
 					continue
 				}
 				values = append(values, value)
-				here = append(here, enum{decl: s.decl(path.Base(dir)+"."+name.Name, name.Pos()), values: []string{value}})
+				here = append(here, enum{decl: s.decl(path.Base(dir)+"."+name.Name, name.Pos()), values: []string{value}, untyped: c.Type == nil})
 			}
 		}
 		for i := range here {
@@ -153,15 +167,16 @@ func (s *source) constants(dir string) []enum {
 	return out
 }
 
-// structs are the JSON objects that dir declares, as far as their fields' types can be told
-// from the source alone. Both sides of the protocol write them, so they count as arguments.
-func (s *source) structs(dir string) []object {
+// structs are the JSON objects that dir declares, but for those named in read, as far as their
+// fields' types can be told from the source alone. They count as arguments: what the author
+// of a plugin writes, such as its manifest.
+func (s *source) structs(dir string, read map[string]bool) []object {
 	var out []object
 	s.specs(dir, token.TYPE, func(block []ast.Spec) {
 		for _, spec := range block {
 			t := spec.(*ast.TypeSpec)
 			fields, ok := t.Type.(*ast.StructType)
-			if !ok {
+			if !ok || read[t.Name.Name] {
 				continue
 			}
 			o := object{decl: s.decl(path.Base(dir)+"."+t.Name.Name, t.Pos()), args: true}

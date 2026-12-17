@@ -15,6 +15,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/pluginsdk"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // ownedPlugin is the helper plugin of plugin threads and terminals: it pushes a session
@@ -52,12 +53,12 @@ func ownedPlugin() pluginsdk.Plugin {
 			"send": call(func(ctx context.Context, h *pluginsdk.Host, p json.RawMessage) (any, error) {
 				var c pluginsdk.ThreadSendParams
 				_ = json.Unmarshal(p, &c)
-				return "sent", h.SendThread(ctx, c.ThreadID, c.Text)
+				return "sent", h.SendThread(ctx, c.ID, c.Text)
 			}),
 			"archive": call(func(ctx context.Context, h *pluginsdk.Host, p json.RawMessage) (any, error) {
 				var c pluginsdk.ThreadRef
 				_ = json.Unmarshal(p, &c)
-				return "archived", h.ArchiveThread(ctx, c.ThreadID)
+				return "archived", h.ArchiveThread(ctx, c.ID)
 			}),
 			"threads": call(func(ctx context.Context, h *pluginsdk.Host, _ json.RawMessage) (any, error) { return h.Threads(ctx) }),
 			"term": call(func(ctx context.Context, h *pluginsdk.Host, p json.RawMessage) (any, error) {
@@ -68,16 +69,16 @@ func ownedPlugin() pluginsdk.Plugin {
 			"termclose": call(func(ctx context.Context, h *pluginsdk.Host, p json.RawMessage) (any, error) {
 				var c pluginsdk.TerminalRef
 				_ = json.Unmarshal(p, &c)
-				return "closed", h.CloseTerminal(ctx, c.TerminalID)
+				return "closed", h.CloseTerminal(ctx, c.ID)
 			}),
 			"terms": call(func(ctx context.Context, h *pluginsdk.Host, _ json.RawMessage) (any, error) { return h.Terminals(ctx) }),
 			"termread": call(func(ctx context.Context, h *pluginsdk.Host, p json.RawMessage) (any, error) {
 				var c pluginsdk.TerminalReadParams
 				_ = json.Unmarshal(p, &c)
 				if c.Scrollback {
-					return h.ReadTerminalWith(ctx, c.TerminalID, pluginsdk.ReadTerminalOptions{Scrollback: true, MaxBytes: c.MaxBytes})
+					return h.ReadTerminalWith(ctx, c.ID, pluginsdk.ReadTerminalOptions{Scrollback: true, MaxBytes: c.MaxBytes})
 				}
-				return h.ReadTerminal(ctx, c.TerminalID, c.MaxBytes)
+				return h.ReadTerminal(ctx, c.ID, c.MaxBytes)
 			}),
 			"exits": func(context.Context, *pluginsdk.Host, pluginsdk.CommandRequest) (pluginsdk.CommandResult, error) {
 				exitsMu.Lock()
@@ -123,7 +124,7 @@ func (f *fakeOwned) Create(_ context.Context, owner string, s plugin.ThreadSpec)
 		return pluginsdk.PluginThread{}, fmt.Errorf("%w: unknown model %q", plugin.ErrInvalidArgument, s.Model)
 	}
 	id := "s-p" + strconv.Itoa(len(f.specs)+1)
-	t := pluginsdk.PluginThread{ID: id, Title: s.Title, Cwd: s.Cwd, ProjectID: s.ProjectID, Model: s.Model, State: "starting", Status: "unknown"}
+	t := pluginsdk.PluginThread{ID: id, Title: s.Title, Cwd: s.Cwd, ProjectID: s.ProjectID, Model: s.Model, State: "starting"}
 	f.threads = append(f.threads, t)
 	f.owners[id], f.specs[id] = owner, s
 	return t, nil
@@ -307,12 +308,12 @@ func TestPluginThreadsAndTerminals(t *testing.T) {
 	if spec.PermissionMode != "" {
 		t.Errorf("default permission mode = %q", spec.PermissionMode)
 	}
-	for _, mode := range []string{pluginsdk.PermissionModeSupervised, " " + pluginsdk.PermissionModeAcceptEdits + " ", pluginsdk.PermissionModeAuto} {
+	for _, mode := range []pageapi.PermissionMode{pluginsdk.PermissionModeSupervised, " " + pluginsdk.PermissionModeAcceptEdits + " ", pluginsdk.PermissionModeAuto} {
 		var id string
 		if err := json.Unmarshal([]byte(run("create", pluginsdk.ThreadCreateParams{Title: "Mode", PermissionMode: mode})), &id); err != nil {
 			t.Fatalf("create %q: %v", mode, err)
 		}
-		if got := owned.specs[id].PermissionMode; got != strings.TrimSpace(mode) {
+		if got := owned.specs[id].PermissionMode; string(got) != strings.TrimSpace(string(mode)) {
 			t.Errorf("create %q: spec mode %q", mode, got)
 		}
 		owned.threads = owned.threads[:len(owned.threads)-1] // keep the later checks' one thread
@@ -339,15 +340,15 @@ func TestPluginThreadsAndTerminals(t *testing.T) {
 	}
 
 	// Its own threads only.
-	if got := run("send", pluginsdk.ThreadSendParams{ThreadID: "s-p1", Text: "say hello"}); got != `"sent"` {
+	if got := run("send", pluginsdk.ThreadSendParams{ID: "s-p1", Text: "say hello"}); got != `"sent"` {
 		t.Errorf("send = %s", got)
 	}
 	for _, id := range []string{"s-user", "s-nope"} {
-		if got := run("send", pluginsdk.ThreadSendParams{ThreadID: id, Text: "x"}); !strings.HasPrefix(got, "code "+strconv.Itoa(pluginsdk.CodeNotFound)) {
+		if got := run("send", pluginsdk.ThreadSendParams{ID: id, Text: "x"}); !strings.HasPrefix(got, "code "+strconv.Itoa(pluginsdk.CodeNotFound)) {
 			t.Errorf("send to %s = %s", id, got)
 		}
 	}
-	if got := run("send", pluginsdk.ThreadSendParams{ThreadID: "s-p1", Text: "  "}); !strings.Contains(got, "text is required") {
+	if got := run("send", pluginsdk.ThreadSendParams{ID: "s-p1", Text: "  "}); !strings.Contains(got, "text is required") {
 		t.Errorf("empty send = %s", got)
 	}
 	var list []pluginsdk.PluginThread
@@ -381,34 +382,34 @@ func TestPluginThreadsAndTerminals(t *testing.T) {
 	if got := run("term", pluginsdk.TerminalCreateParams{}); !strings.Contains(got, "argv is required") {
 		t.Errorf("no argv = %s", got)
 	}
-	if got := run("termclose", pluginsdk.TerminalRef{TerminalID: "t-shell"}); !strings.HasPrefix(got, "code "+strconv.Itoa(pluginsdk.CodeNotFound)) {
+	if got := run("termclose", pluginsdk.TerminalRef{ID: "t-shell"}); !strings.HasPrefix(got, "code "+strconv.Itoa(pluginsdk.CodeNotFound)) {
 		t.Errorf("close a shell = %s", got)
 	}
 	if got := run("term", pluginsdk.TerminalCreateParams{Argv: []string{"sleep", "60"}, Title: "Sleeper"}); got != `"t-p2"` {
 		t.Fatalf("second term = %s", got)
 	}
 	// Its screen as text (the end when longer than asked), only its own; its exit told.
-	if got := run("termread", pluginsdk.TerminalReadParams{TerminalID: "t-p1"}); got != `{"text":"$ date\nSat Oct 18 12:00:00 2026\nt-p1","lines":3}` {
+	if got := run("termread", pluginsdk.TerminalReadParams{ID: "t-p1"}); got != `{"text":"$ date\nSat Oct 18 12:00:00 2026\nt-p1","lines":3}` {
 		t.Errorf("read = %s", got)
 	}
-	if got := run("termread", pluginsdk.TerminalReadParams{TerminalID: "t-p1", MaxBytes: 10}); got != `{"text":"t-p1","truncated":true,"lines":1}` {
+	if got := run("termread", pluginsdk.TerminalReadParams{ID: "t-p1", MaxBytes: 10}); got != `{"text":"t-p1","truncated":true,"lines":1}` {
 		t.Errorf("read 10 bytes = %s", got)
 	}
 	// With scrollback: the history, then the screen; the head cut at maxBytes.
-	if got := run("termread", pluginsdk.TerminalReadParams{TerminalID: "t-p1", Scrollback: true}); !strings.HasPrefix(got, `{"text":"line 000\nline 001\n`) ||
+	if got := run("termread", pluginsdk.TerminalReadParams{ID: "t-p1", Scrollback: true}); !strings.HasPrefix(got, `{"text":"line 000\nline 001\n`) ||
 		!strings.HasSuffix(got, `line 299\n$ date\nSat Oct 18 12:00:00 2026\nt-p1","lines":303}`) {
 		t.Errorf("read scrollback = %s", got)
 	}
-	if got := run("termread", pluginsdk.TerminalReadParams{TerminalID: "t-p1", Scrollback: true, MaxBytes: 40}); got != `{"text":"$ date\nSat Oct 18 12:00:00 2026\nt-p1","truncated":true,"lines":3}` {
+	if got := run("termread", pluginsdk.TerminalReadParams{ID: "t-p1", Scrollback: true, MaxBytes: 40}); got != `{"text":"$ date\nSat Oct 18 12:00:00 2026\nt-p1","truncated":true,"lines":3}` {
 		t.Errorf("read scrollback 40 bytes = %s", got)
 	}
-	if got := run("termread", pluginsdk.TerminalReadParams{TerminalID: "t-shell"}); !strings.HasPrefix(got, "code "+strconv.Itoa(pluginsdk.CodeNotFound)) {
+	if got := run("termread", pluginsdk.TerminalReadParams{ID: "t-shell"}); !strings.HasPrefix(got, "code "+strconv.Itoa(pluginsdk.CodeNotFound)) {
 		t.Errorf("read a shell = %s", got)
 	}
 	m.TerminalExited("t-p1", 2)
 	m.TerminalExited("t-shell", 1) // nobody's: nothing
 	e.eventually("terminal/exited", func() bool { return run("exits", nil) == "t-p1=2" })
-	if got := run("termclose", pluginsdk.TerminalRef{TerminalID: "t-p1"}); got != `"closed"` {
+	if got := run("termclose", pluginsdk.TerminalRef{ID: "t-p1"}); got != `"closed"` {
 		t.Errorf("close = %s", got)
 	}
 	if ts, _ := m.Terminals("owned"); len(ts) != 1 || ts[0].Title != "Sleeper" {

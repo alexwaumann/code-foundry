@@ -41,7 +41,7 @@ export function Review({ target, head, onProblem }) {
             ],
             ...(own && { note: "You can’t approve or request changes on your own pull request." }),
         });
-        const answer = await dialogs.open("review", draft ?? { text: "", choice: own ? "comment" : mine?.verdict ?? "approve" }, signal);
+        const answer = await dialogs.open("review", draft ?? { text: "", choice: own ? "comment" : mine?.verdict ?? "approve" }, { signal });
         forget();
         asking.current = null;
         if (signal.aborted)

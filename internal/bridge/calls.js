@@ -199,6 +199,7 @@
     timedOut: timedOut,
     tooManyWaiting: tooManyWaiting,
     tooManyWatches: tooManyWatches,
+    wrongOptions: wrongOptions,
     checked: checked,
     watchKey: watchKey,
     same: same,

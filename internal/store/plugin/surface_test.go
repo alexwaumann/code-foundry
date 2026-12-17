@@ -77,7 +77,7 @@ func (p *panel) Act(ctx context.Context, act pluginsdk.SurfaceAct) error {
 			return err
 		}
 		p.mu.Lock()
-		p.got = state.State
+		p.got = string(state.State)
 		p.mu.Unlock()
 	case "inc":
 		p.mu.Lock()
@@ -129,7 +129,7 @@ func (still) Close(pluginsdk.CloseReason)                     {}
 func surfacePlugin() pluginsdk.Plugin {
 	setCtx := func(v any) pluginsdk.CommandFunc {
 		return func(_ context.Context, h *pluginsdk.Host, req pluginsdk.CommandRequest) (pluginsdk.CommandResult, error) {
-			return pluginsdk.CommandResult{Message: "ok"}, h.SetContext(pluginsdk.ContextParams{Key: "on", Value: v, ThreadID: req.Context.ThreadID})
+			return pluginsdk.CommandResult{Message: "ok"}, h.SetContext(pluginsdk.ContextParams{Key: "on", Value: v, Thread: req.Context.ThreadID})
 		}
 	}
 	return pluginsdk.Plugin{

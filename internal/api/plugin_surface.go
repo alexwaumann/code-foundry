@@ -71,7 +71,7 @@ func surfaceUpdateToProto(u plugin.SurfaceUpdate) *v1.SurfaceUpdate {
 		view.PreferencesId = u.View.PreferencesID
 		return &v1.SurfaceUpdate{Update: &v1.SurfaceUpdate_View{View: view}}
 	case u.Toast != nil:
-		return &v1.SurfaceUpdate{Update: &v1.SurfaceUpdate_Toast{Toast: &v1.SurfaceToast{Instance: u.Toast.Instance, Level: u.Toast.Level, Text: u.Toast.Text, Description: u.Toast.Description}}}
+		return &v1.SurfaceUpdate{Update: &v1.SurfaceUpdate_Toast{Toast: &v1.SurfaceToast{Instance: u.Toast.Instance, Level: string(u.Toast.Level), Text: u.Toast.Text, Description: u.Toast.Description}}}
 	}
 	return nil
 }

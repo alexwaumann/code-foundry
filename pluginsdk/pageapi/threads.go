@@ -208,7 +208,7 @@ type ThreadSummary struct {
 	TranscriptMissing  bool                `json:"transcriptMissing,omitempty" doc:"Claude Code deleted the conversation, so it cannot go on with it."`
 	ExitCode           int32               `json:"exitCode,omitempty" doc:"What its last process exited with, if that is not 0."`
 	DisconnectReason   DisconnectReason    `json:"disconnectReason,omitempty" doc:"Why it has no process now. The next message starts one."`
-	LastError          string              `json:"lastError,omitempty"`
+	Error              string              `json:"error,omitempty" doc:"What last went wrong with it, such as a start, a setup or a move that failed."`
 	PluginEnvStale     bool                `json:"pluginEnvStale,omitempty" doc:"What plugins add to its environment changed since it started. A restart applies it."`
 	PluginEnvChange    string              `json:"pluginEnvChange,omitempty" doc:"What changed, with the names of variables and never their values."`
 	Owner              string              `json:"owner,omitempty" doc:"plugin: and the name of the plugin that keeps the thread for itself. The app does not list such a thread."`

@@ -67,7 +67,7 @@ func TestOwnedThreadsTerminalsAndActContext(t *testing.T) {
 	}
 	h.ExitTerminal(term, 3)
 	terms, _ := host.Terminals(ctx)
-	if len(terms) != 1 || terms[0].State != "exited" || terms[0].ExitCode != 3 || terms[0].Title != "sh" {
+	if len(terms) != 1 || terms[0].State != "exited" || terms[0].ExitCode == nil || *terms[0].ExitCode != 3 || terms[0].Title != "sh" {
 		t.Fatalf("Terminals = %+v", terms)
 	}
 	if err := host.CloseTerminal(ctx, term); err != nil {

@@ -35,11 +35,11 @@ export function tokens(usage: Json[]) {
 
 /** The app's thread with the names it has for a page (internal/pageop ThreadSummary). */
 export function threadSummary(thread: unknown): Json {
-  const t = thread as Json;
+  const { lastError: error, ...t } = thread as Json;
   const background = { agentCount: t.backgroundAgentsRunning, shellCount: t.backgroundShellsRunning, shells: t.backgroundShells, wakePending: t.backgroundWakePending };
   const snoozeEvent = t.snoozeEvent as Json | undefined;
   return {
-    ...t, contextTokens: number(t.contextTokens), contextWindow: number(t.contextWindow),
+    ...t, error, contextTokens: number(t.contextTokens), contextWindow: number(t.contextWindow),
     checkouts: list(t.checkoutPaths).filter((c) => c.path),
     linkedPullRequests: list(t.linkedPullRequests).map(({ slug, ...l }) => ({ ...l, repo: slug })),
     report: report(t), usageTotal: tokens(list(t.usage)),

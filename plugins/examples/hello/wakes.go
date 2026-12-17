@@ -44,30 +44,30 @@ func (t *ticker) subscribed(h *pluginsdk.Host, s pluginsdk.WakeSubscription) {
 	}
 	d, err := time.ParseDuration(every)
 	if err != nil || d <= 0 {
-		h.Log().Warn("tick: bad every", "subscription", s.Subscription, "every", every)
+		h.Log().Warn("tick: bad every", "subscription", s.ID, "every", every)
 		return
 	}
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	t.subs[s.Subscription] = every
+	t.subs[s.ID] = every
 	if _, ok := t.loops[every]; ok {
 		return
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	t.loops[every] = cancel
 	go t.loop(ctx, h, every, d)
-	h.Log().Info("tick armed", "every", every, "subscription", s.Subscription, "rearm", s.Rearm)
+	h.Log().Info("tick armed", "every", every, "subscription", s.ID, "rearm", s.Rearm)
 }
 
 // unsubscribed disarms a subscription; the loop of its every stops with the last one.
 func (t *ticker) unsubscribed(h *pluginsdk.Host, u pluginsdk.WakeUnsubscribed) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	every, ok := t.subs[u.Subscription]
+	every, ok := t.subs[u.ID]
 	if !ok {
 		return
 	}
-	delete(t.subs, u.Subscription)
+	delete(t.subs, u.ID)
 	for _, e := range t.subs {
 		if e == every {
 			return

@@ -134,7 +134,7 @@ describe("the plugin SDK and injected client", () => {
     deliver("response", { id: 5, result: { ok: true,
       data: { mime: "application/octet-stream", contents: "YWJj", exists: true, binary: true, truncated: true } } });
     expect(await file).toEqual({ text: "", exists: true, binary: true, truncated: true });
-    await expect(readPullRequestDiff(target, AbortSignal.abort())).rejects.toThrow();
+    await expect(readPullRequestDiff(target, { signal: AbortSignal.abort() })).rejects.toThrow();
   });
 
   it("distinguishes a selected host view from an explicit plugin tab", async () => {
@@ -417,6 +417,25 @@ describe("the plugin SDK and injected client", () => {
     deliver("response", { id: 1, result: { ok: true, data: { previous: 4 } } });
     expect(await a).toEqual({ ok: true, data: { previous: 4 } });
     expect(await b).toMatchObject({ ok: false, error: "Out of range" });
+  });
+
+  it("takes the signal of a request, a credential call and a dialog in the options, and refuses one alone", async () => {
+    const { view, deliver, counts } = await loadSDK();
+    deliver("snapshot", { instance: "counter", version: 2, reads: [], actions: [], commands: [], requests: ["set-count"], theme: {} });
+    const alone = new AbortController().signal as never;
+    const refused = { ok: false, code: "invalid", error: "give the signal in the options, as { signal }" };
+    view.dialogs?.register("ask", { kind: "confirm", title: "Sure?", confirm: "Yes" });
+    expect(await Promise.all([
+      view.request("set-count", { count: 1 }, alone), view.credentials?.status("tracker", alone), view.credentials?.configure("tracker", alone),
+      view.credentials?.connect("tracker", "https://a.test", alone), view.credentials?.fetch("tracker", "https://a.test/x", alone),
+      view.dictate?.(alone), view.dialogs?.open("ask", {}, alone),
+    ])).toEqual(Array(7).fill(refused));
+    expect(counts("request") + counts("credential") + counts("credentialStatus") + counts("credentialFetch") + counts("dictate") + counts("dialog")).toBe(0);
+    const stop = new AbortController();
+    const asked = view.request("set-count", { count: 1 }, { signal: stop.signal });
+    expect(counts("request")).toBe(1);
+    stop.abort();
+    expect(await asked).toMatchObject({ ok: false, code: "cancelled" });
   });
 
   it("sends the largest arguments an action declares and stops what the native relay would drop", async () => {

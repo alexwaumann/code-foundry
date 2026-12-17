@@ -2728,7 +2728,8 @@ export interface PluginDetails {
   /** What the user is asked. */
   consentText?: string;
   consentedAt?: string;
-  lastError: string;
+  /** What last went wrong with its process, such as why it crashed or did not start. */
+  error?: string;
   /** What is wrong with its manifest. */
   issues: string[];
   startedAt?: string;
@@ -4448,7 +4449,8 @@ export interface ThreadSummary {
   exitCode?: number;
   /** Why it has no process now. The next message starts one. */
   disconnectReason?: DisconnectReason;
-  lastError?: string;
+  /** What last went wrong with it, such as a start, a setup or a move that failed. */
+  error?: string;
   /** What plugins add to its environment changed since it started. A restart applies it. */
   pluginEnvStale?: boolean;
   /** What changed, with the names of variables and never their values. */

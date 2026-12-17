@@ -10,6 +10,7 @@ import (
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/command"
+	"github.com/alexwaumann/code-foundry/pluginsdk"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
@@ -226,6 +227,21 @@ func TestRules(t *testing.T) {
 			`thing.a does not declare its --json; set JSON to the type, or to NoJSON (command-result)`,
 			`wrongResult: isDraft is the wrong name; write draft, since a yes/no name needs no is (name-is)`,
 		}},
+		"a method of the plugin protocol": {declare: []func(*loader){func(l *loader) {
+			// The plugin writes what it sends and its answers; the host the rest, which is a
+			// result also where the plugin hands it back (place).
+			l.method(pluginsdk.Method{Name: "thing/send", Params: reflect.TypeFor[sent](), Result: reflect.TypeFor[given]()})
+			l.method(pluginsdk.Method{Name: "thing/told", FromHost: true, Notification: true, Params: reflect.TypeFor[given]()})
+			l.method(pluginsdk.Method{Name: "thing/asked", FromHost: true, Params: reflect.TypeFor[place](), Result: reflect.TypeFor[answer]()})
+			l.out.enums = append(l.out.enums,
+				enum{decl: decl{name: "sdk.LevelInfo"}, values: []string{"info"}, untyped: true},
+				enum{decl: decl{name: "sdk.LevelError"}, values: []string{"error"}, untyped: true})
+		}}, want: []string{
+			`answer: threadId is the wrong name; write thread, since an argument is named for what it names; only a result has its id (name-id)`,
+			`given: the list labels is left out when it is empty; take omitempty away and give [] instead (list-absent)`,
+			`sent: level is a text whose doc lists its values; declare a type with them (value-in-doc)`,
+			`sent: projectId is the wrong name; write project, since an argument is named for what it names; only a result has its id (name-id)`,
+		}},
 		"the plugin protocol and its facts": {declare: []func(*loader){func(l *loader) {
 			l.out.enums = []enum{
 				{decl: decl{name: "sdk.CloseGone"}, values: []string{"context_gone"}, beside: []string{"context_gone", "idle"}},
@@ -330,6 +346,30 @@ type commandArgs struct {
 	Limit    int    `json:"limit,omitempty" doc:"At most this many. 50 if left out."`
 }
 
+// sent is what a plugin sends: its arguments.
+type sent struct {
+	ProjectID string `json:"projectId"`
+	Level     string `json:"level" doc:"LevelInfo or LevelError."`
+	Place     place  `json:"place"`
+}
+
+// given is what the host gives.
+type given struct {
+	ThreadID string   `json:"threadId"`
+	Labels   []string `json:"labels,omitempty"`
+}
+
+// place is what the host gives and a plugin hands back.
+type place struct {
+	ThreadID string `json:"threadId,omitempty"`
+}
+
+// answer is a plugin's answer to the host.
+type answer struct {
+	ThreadID string   `json:"threadId"`
+	Labels   []string `json:"labels,omitempty"`
+}
+
 type wrongResult struct {
 	IsDraft bool `json:"isDraft"`
 }
@@ -368,7 +408,7 @@ var hostFacts = map[string]int{"project.slug": 1}
 	for _, e := range s.constants("sdk") {
 		got = append(got, e.pos.String()+" "+e.name+" "+e.values[0])
 	}
-	for _, o := range s.structs("sdk") {
+	for _, o := range s.structs("sdk", nil) {
 		for _, f := range o.fields {
 			got = append(got, f.pos.String()+" "+o.name+" "+f.name+" "+string(f.kind))
 		}

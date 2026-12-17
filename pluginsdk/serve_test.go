@@ -98,7 +98,7 @@ func TestInvokeConfirm(t *testing.T) {
 	h := plugintest.Start(t, pluginsdk.Plugin{Commands: map[string]pluginsdk.CommandFunc{
 		"never": invoke((*pluginsdk.Host).Invoke), "ask": invoke((*pluginsdk.Host).InvokeAsk), "yes": invoke((*pluginsdk.Host).InvokeYes),
 	}}, plugintest.Options{Invoke: func(_ context.Context, p pluginsdk.InvokeParams) (pluginsdk.CommandResult, error) {
-		return pluginsdk.CommandResult{Message: p.Confirm}, nil
+		return pluginsdk.CommandResult{Message: string(p.Confirm)}, nil
 	}})
 	for name, want := range map[string]string{"never": "", "ask": "ask", "yes": "yes"} {
 		if res, err := h.Command(t.Context(), name, nil, pluginsdk.UiContext{}); err != nil || res.Message != want {
@@ -152,11 +152,11 @@ func TestServeHoldsBackUntilInit(t *testing.T) {
 			return nil
 		},
 		OnWakeSubscribed: func(_ context.Context, _ *pluginsdk.Host, s pluginsdk.WakeSubscription) {
-			note(fmt.Sprintf("subscribed %s rearm=%v", s.Subscription, s.Rearm))
+			note(fmt.Sprintf("subscribed %s rearm=%v", s.ID, s.Rearm))
 		},
 		OnWakeArmed: func(_ context.Context, _ *pluginsdk.Host, n int) { note(fmt.Sprintf("armed %d", n)) },
 		OnWakeUnsubscribed: func(_ context.Context, _ *pluginsdk.Host, u pluginsdk.WakeUnsubscribed) {
-			note("unsubscribed " + u.Subscription)
+			note("unsubscribed " + u.ID)
 		},
 		Commands: map[string]pluginsdk.CommandFunc{
 			"hi": func(context.Context, *pluginsdk.Host, pluginsdk.CommandRequest) (pluginsdk.CommandResult, error) {
@@ -166,7 +166,7 @@ func TestServeHoldsBackUntilInit(t *testing.T) {
 		},
 	}
 	h := plugintest.Start(t, p, plugintest.Options{NoInitWait: true, WakeSubscriptions: []pluginsdk.WakeSubscription{
-		{Subscription: "sub-a", Source: "tick"}, {Subscription: "sub-b", Source: "tick"},
+		{ID: "sub-a", Source: "tick"}, {ID: "sub-b", Source: "tick"},
 	}})
 	if _, err := h.SubscribeWake("tick", nil, pluginsdk.UiContext{}); err != nil {
 		t.Fatal(err)

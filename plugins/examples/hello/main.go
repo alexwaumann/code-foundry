@@ -205,7 +205,7 @@ func mark(ctx context.Context, h *pluginsdk.Host, req pluginsdk.CommandRequest) 
 		return pluginsdk.CommandResult{Message: "withdrew the mark on " + id}, nil
 	}
 	res, err := h.Notify(ctx, pluginsdk.Notification{
-		Key: markKey(id), Level: level, Title: req.Arg("reason"), ThreadID: id,
+		Key: markKey(id), Level: pageapi.NotificationLevel(level), Title: req.Arg("reason"), Thread: id,
 		Actions: []pluginsdk.NotificationAction{pluginsdk.CommandAction("Open Hello", "open", map[string]string{"thread": id})},
 	})
 	if err != nil {
