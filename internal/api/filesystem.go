@@ -36,7 +36,7 @@ type Filesystem struct {
 	text     *textsearch.Searcher
 	grants   *preview.Grants
 	writer   *fsx.Writer
-	written  func(path string) // WithWritten; nil: nobody is told
+	written  func(path string) <-chan struct{} // WithWritten; nil: nobody is told
 	// pagesPort is the daemon's pages listener's port; PreviewFile's URLs are on it
 	// (previewURL). Zero: root-relative URLs on the preview route.
 	pagesPort int
@@ -79,19 +79,20 @@ func (h *Filesystem) WithFileIndex(files *fsx.FileIndex) *Filesystem {
 }
 
 // WithWritten has f told the path of every file written here, once it is on the disk and
-// before the answer.
-func (h *Filesystem) WithWritten(f func(path string)) *Filesystem {
+// before the answer. What f returns is closed once the app shows what the file changed, nil if
+// nothing else does.
+func (h *Filesystem) WithWritten(f func(path string) <-chan struct{}) *Filesystem {
 	h.written = f
 	return h
 }
 
-// write is the writer's Write, and tells of it.
-func (h *Filesystem) write(req fsx.WriteRequest) (fsx.WriteResult, error) {
-	res, err := h.writer.Write(req)
+// write is the writer's Write, and tells of it (WithWritten).
+func (h *Filesystem) write(req fsx.WriteRequest) (res fsx.WriteResult, shown <-chan struct{}, err error) {
+	res, err = h.writer.Write(req)
 	if err == nil && !res.Conflict && h.written != nil {
-		h.written(res.Path)
+		shown = h.written(res.Path)
 	}
-	return res, err
+	return res, shown, err
 }
 
 // WithRipgrep makes SearchText run engine's ripgrep (the daemon's one Engine, which its
@@ -416,7 +417,7 @@ func (h *Filesystem) ReadFile(_ context.Context, req *connect.Request[v1.ReadFil
 // the read is a plain field of the response, for the viewer to offer Reload or Overwrite.
 func (h *Filesystem) WriteFile(_ context.Context, req *connect.Request[v1.WriteFileRequest]) (*connect.Response[v1.WriteFileResponse], error) {
 	m := req.Msg
-	f, err := h.write(fsx.WriteRequest{
+	f, _, err := h.write(fsx.WriteRequest{
 		BaseDir: m.GetBaseDir(), Path: m.GetPath(), Contents: m.GetContents(),
 		ModifiedAt: m.GetModifiedAt(), Size: m.GetSize(), Force: m.GetForce(), Create: m.GetCreate(),
 	})

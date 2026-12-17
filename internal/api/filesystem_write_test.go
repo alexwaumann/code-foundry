@@ -300,12 +300,13 @@ func TestFilesystemTellsOfWrites(t *testing.T) {
 	ctx := t.Context()
 	dir := filepath.Join(root, "src/app")
 	var told []string
-	h := NewFilesystem(root, &projectList{}, testGrants(root)).WithWritten(func(path string) {
+	h := NewFilesystem(root, &projectList{}, testGrants(root)).WithWritten(func(path string) <-chan struct{} {
 		b, err := os.ReadFile(path)
 		if err != nil {
 			t.Error(err)
 		}
 		told = append(told, strings.TrimPrefix(path, dir)+" "+string(b))
+		return nil
 	})
 	for _, req := range []*v1.WriteFileRequest{
 		{BaseDir: dir, Path: "main.go", Contents: []byte("edited"), Force: true},
