@@ -659,6 +659,8 @@ function routes(base: ConnectRouter): void {
 
   router.service(CommandService, areaService(CommandService, world, {
     list: (req) => ({ commands: world.listCommands(req.context, req.includeUnavailable) }),
+    // Registry.WhyAbsent: a name the list has (a registered command) is not absent.
+    missing: (req) => ({ reason: world.listCommands(undefined, true).some((c) => c.name === req.name) ? "" : world.plugins.whyAbsent(req.name) }),
     // Git operations resolve when the fake op finishes (mock/gitops.ts), like the daemon.
     invoke: async (req, ctx) => {
       // An untrusted page runs nothing, as the daemon's Invoke: before any command.

@@ -439,6 +439,7 @@ var private = map[reason]map[string]string{
 	},
 	plumbing: {
 		"rpc Command.List":                  "what a client can invoke. `code-foundry help` prints it",
+		"rpc Command.Missing":               "why a name is not in Command.List; a page's cf.run gets the same words",
 		"rpc Data.Watch":                    "how the command line watches a resource",
 		"rpc Event.Watch":                   "the app's one stream of what the topics here say",
 		"rpc Filesystem.PreviewFile":        "an address for the app's viewer. A page has file.url, and file.read gives the bytes",

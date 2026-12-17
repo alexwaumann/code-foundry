@@ -101,7 +101,9 @@ threads, and is not started: Settings, `plugin list` and its tabs say "<name> ne
 (or, for a newer protocol, that it needs a newer Code Foundry), with Update where the registry
 has a version that runs. Its threads keep working; a file, diff or pull request view it
 provides falls back to the app's own. `plugin enable` and `plugin restart` refuse it and say
-why, and `plugin dev` and `plugin install <folder>` refuse to load it. The rest of the
+why, and `plugin dev` and `plugin install <folder>` refuse to load it. Its commands, run from
+its bell cards, the CLI or a page, say "<name> <version> needs an update to run here: update it
+in Settings → Plugins" (to you, as its author, what to change in plugin.json). The rest of the
 manifest is read only as far as its name, version and display name, so fields that no longer
 exist do no harm.
 
@@ -164,7 +166,8 @@ bad argument (Connect `InvalidArgument` for API callers, `FailedPrecondition` fo
 other error); the CLI still exits 1. Exit 2 is only for the CLI's own usage errors (an
 unknown flag, a missing required arg). While the plugin is not running its commands fail
 the same way, with what to do: "plugin <name> is failed (…); run `code-foundry plugin
-restart <name>`".
+restart <name>`", or "<name> is disabled: enable it in Settings → Plugins". A page gets the
+code `unavailable` for these.
 
 ## Surfaces
 

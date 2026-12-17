@@ -304,6 +304,8 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 		return err
 	}
 	defer func() { _ = plugins.Close() }()
+	// A command of a plugin that does not run says what the plugin needs (plugin/absent.go).
+	commands.SetAbsences(plugins)
 	dataAPI := api.NewData(plugins)
 	pluginAPI := api.NewPlugin(plugins).WithSurfaces(plugins).WithFetch(pageFetch).WithShots(shots).WithDirs(p.Plugins(), p.PluginData())
 	pluginReads = pageop.Plugins{PluginServiceHandler: pluginAPI, Store: plugins}

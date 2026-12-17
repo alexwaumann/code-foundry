@@ -33,7 +33,9 @@ type Registry struct {
 	data DataBackend
 	// capDeps is what daemon.capabilities reads (RegisterCapabilities).
 	capDeps *CapabilitiesDeps
-	log     *slog.Logger
+	// absences say why a name is not registered (absent.go).
+	absences Absences
+	log      *slog.Logger
 }
 
 // SetLogger is where Invoke says that a question was skipped (Yes), and by whom. Call it
@@ -167,7 +169,8 @@ func (r *Registry) Get(name string) (Command, bool) {
 }
 
 // Invoke validates raw args against the command's specs, checks availability, and runs
-// it. Errors wrap ErrUnknownCommand, ErrInvalidArgs (*ArgError), or ErrUnavailable;
+// it. Errors wrap ErrUnknownCommand, ErrInvalidArgs (*ArgError), or ErrUnavailable (an
+// *AbsentError for a name that is not registered but whose owner says why);
 // anything else comes from Run. Checks run in this order: name, arg syntax, id
 // suffixes (resolve.go), availability (with explicit context-bound args overlaid,
 // resolved), required args, confirmation (*ConfirmError unless Confirmed(true), or a Yes that
@@ -180,6 +183,9 @@ func (r *Registry) Invoke(ctx context.Context, uctx Context, name string, raw ma
 	}
 	c, ok := r.Get(name)
 	if !ok {
+		if why := r.WhyAbsent(name); why != "" {
+			return Result{}, &AbsentError{Name: name, Why: why}
+		}
 		return Result{}, fmt.Errorf("%w %q", ErrUnknownCommand, name)
 	}
 	args, eff, err := parseArgs(c.Args, raw, uctx)

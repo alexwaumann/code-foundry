@@ -20,6 +20,16 @@ func (c *Client) ListCommands(ctx context.Context, uctx *v1.UiContext, includeUn
 	return res.Msg.GetCommands(), nil
 }
 
+// MissingCommand calls CommandService.Missing: why the daemon has no command called name,
+// "" when it knows nothing of it. Errors wrap the *connect.Error.
+func (c *Client) MissingCommand(ctx context.Context, name string) (string, error) {
+	res, err := c.Command.Missing(ctx, connect.NewRequest(&v1.MissingCommandRequest{Name: name}))
+	if err != nil {
+		return "", fmt.Errorf("missing command: %w", err)
+	}
+	return res.Msg.GetReason(), nil
+}
+
 // WatchIntents opens UiService.WatchIntents and returns once the daemon has subscribed
 // the stream (its response headers have arrived), so intents emitted after it returns
 // are delivered. Read intents with Receive; cancel ctx to stop. The CLI's end-to-end

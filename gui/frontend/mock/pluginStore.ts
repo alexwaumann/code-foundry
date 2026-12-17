@@ -1176,11 +1176,38 @@ export class MockPlugins {
     return `plugin ${name} is not running`;
   }
 
+  /**
+   * WhyAbsent (internal/store/plugin/absent.go): for plugin.<name>.<...> of a plugin that is
+   * installed and whose commands are not registered (commands() leaves them out), why, with
+   * what to do. "" for any other name.
+   */
+  whyAbsent(command: string): string {
+    if (!command.startsWith("plugin.")) return "";
+    const rest = command.slice("plugin.".length);
+    const dot = rest.indexOf(".");
+    if (dot < 0 || dot === rest.length - 1) return "";
+    const p = this.plugins.get(rest.slice(0, dot));
+    return p ? this.absent(p) : "";
+  }
+
+  /** absentLocked: why p's commands are not registered, "" when they are. */
+  private absent(p: MockPlugin): string {
+    const shown = displayName(p.manifest) || p.name;
+    const versioned = p.manifest.version ? `${shown} ${p.manifest.version}` : shown;
+    if (p.needs && p.dev) return p.loadErr ?? "";
+    if (p.needs === "plugin") return `${versioned} needs an update to run here: update it in Settings → Plugins`;
+    if (p.needs === "app") return `${versioned} needs a newer Code Foundry to run: update Code Foundry`;
+    if (p.loadErr) return `${shown} cannot load (${p.loadErr})`;
+    if (!p.enabled) return `${shown} is disabled: enable it in Settings → Plugins`;
+    return "";
+  }
+
   /** commandDownLocked: a plugin command's refusal while its plugin is not running. */
   private commandDown(p: MockPlugin | undefined, name: string): string {
     const restart = `run \`code-foundry plugin restart ${name}\``;
     if (!p) return `plugin ${name} is not installed`;
-    if (p.state === PluginState.INCOMPATIBLE) return p.loadErr ?? "";
+    const absent = this.absent(p);
+    if (absent) return absent;
     switch (p.state) {
       case PluginState.STARTING:
         return `plugin ${name} is starting; try again in a moment`;
@@ -1188,8 +1215,6 @@ export class MockPlugins {
         return `plugin ${name} is crashed (${p.lastError}); it retries in ${goSeconds(this.nextRestart(p).getTime() - Date.now())}, or ${restart}`;
       case PluginState.FAILED:
         return `plugin ${name} is failed (${p.lastError}); ${restart}`;
-      case PluginState.DISABLED:
-        return `plugin ${name} is disabled; run \`code-foundry plugin enable ${name}\``;
     }
     return `plugin ${name} is ${stateWord(p.state)}; ${restart}`;
   }

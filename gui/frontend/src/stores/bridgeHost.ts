@@ -81,7 +81,7 @@
  * at ready) tells the page the truth and calls `onStale` once, so the frame reads its grant
  * again and makes a new host under it.
  */
-import { listCommands, type CommandView, type UiContextView } from "@/api/command";
+import { listCommands, missingCommand, type CommandView, type UiContextView } from "@/api/command";
 import { artifactActions } from "@/api/artifactActions";
 import { getPageFileStorage, proxyPageFetch, refusedPageOf, setPageFileStorage, type PageEventView, type PageStorageValues } from "@/api/page";
 import type { ProxyFetchCall } from "@/api/proxyFetch";
@@ -529,9 +529,12 @@ export function createBridgeHost(frame: BridgeFrame): BridgeHost {
       const cmds = await listed(path).catch(() => []);
       const spec = cmds.find((c) => c.name === verb);
       // A name that is no command says so, not that it needs a click (the daemon would say the
-      // same after one). No list (the daemon did not answer) leaves the name to the daemon.
+      // same after one), unless the daemon knows why it is not there: a command of a plugin that
+      // is disabled or needs an update says what to do. No list (the daemon did not answer)
+      // leaves the name to the daemon.
       if (cmds.length > 0 && !spec) {
-        answer(forDoc, id, verb, unknownVerb(verb));
+        const why = await missingCommand(verb).catch(() => "");
+        answer(forDoc, id, verb, why ? failed("unavailable", why) : unknownVerb(verb));
         return;
       }
       if (!present && !spec?.readOnly) {

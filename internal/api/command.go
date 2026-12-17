@@ -51,6 +51,11 @@ func (h *Command) List(_ context.Context, req *connect.Request[v1.ListCommandsRe
 	return connect.NewResponse(&v1.ListCommandsResponse{Commands: out}), nil
 }
 
+// Missing says why a command that List does not have is not there, "" when nothing knows.
+func (h *Command) Missing(_ context.Context, req *connect.Request[v1.MissingCommandRequest]) (*connect.Response[v1.MissingCommandResponse], error) {
+	return connect.NewResponse(&v1.MissingCommandResponse{Reason: h.reg.WhyAbsent(req.Msg.GetName())}), nil
+}
+
 // Invoke runs a command.
 // A request made with a scoped token (agent search's run) may invoke only what its scope
 // allows (capability.Scope.AllowCommand); anything else is PermissionDenied.

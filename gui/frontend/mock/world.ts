@@ -6551,7 +6551,11 @@ export class World {
       ...(answer === "yes" && { yes: true }),
       at: new Date().toISOString(),
     });
-    if (!entry) throw new CommandError("notfound", `unknown command ${goQuote(name)}`);
+    if (!entry) {
+      // AbsentError: a command of a plugin that does not run says what it needs.
+      const why = this.plugins.whyAbsent(name);
+      throw why ? new CommandError("unavailable", why) : new CommandError("notfound", `unknown command ${goQuote(name)}`);
+    }
     const { cmd } = entry;
     const decl = declaredCommand(name) ?? entry.declared;
     const parsed = parseArgs(name, cmd.args, decl, raw, ctx);
