@@ -37,15 +37,8 @@ type Placement struct {
 	Merge bool
 }
 
-// ShowResult is a show command's JSON when it opened a tab.
-type ShowResult struct {
-	Thread   string `json:"thread_id"`
-	Space    string `json:"space_id"`
-	Pane     string `json:"pane_id"`
-	Tab      string `json:"tab_id"`
-	Existing bool   `json:"existing,omitempty"`
-	Focused  bool   `json:"focused,omitempty"`
-}
+// ShowResult is a show command's JSON when it opened a tab, as plugin.open prints it.
+type ShowResult = command.PluginTab
 
 // threadScoped reports whether a surface of scope shows a thread's: its tab is linked to that
 // thread (a pull request surface is the thread's pull request's).
@@ -226,10 +219,11 @@ func (m *Manager) openSurfaceTab(ctx context.Context, uctx command.Context, a co
 	if err != nil {
 		return command.Result{}, err
 	}
-	return out.CommandResult(spec.Title), nil
+	return ShowCommandResult(out, spec.Title), nil
 }
 
-func (r ShowResult) CommandResult(title string) command.Result {
+// ShowCommandResult is the result of a command that opened r, a tab of the surface titled title.
+func ShowCommandResult(r ShowResult, title string) command.Result {
 	verb := "opened"
 	if r.Existing {
 		verb = "found"

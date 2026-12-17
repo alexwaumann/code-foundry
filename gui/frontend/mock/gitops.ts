@@ -21,7 +21,7 @@ export interface InvokeOut {
 /** What linking pr.create's pull request to the calling thread did ("threadLink" in its JSON). */
 export interface ThreadLinkOut {
   line: string;
-  link: { threadId: string; linked: boolean; slug?: string; number?: number; url: string; error?: string };
+  link: { threadId: string; linked: boolean; repo?: string; number?: number; url: string; error?: string };
 }
 
 /** What an op did: its summary, its output, and a URL (a pull request, a page). */

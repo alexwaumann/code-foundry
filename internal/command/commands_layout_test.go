@@ -65,7 +65,7 @@ type layoutFixture struct {
 
 func newLayoutFixture(t *testing.T) layoutFixture {
 	t.Helper()
-	f := layoutFixture{reg: command.NewRegistry(), store: layouttest.New(nil), thread: &commandtest.Thread{}}
+	f := layoutFixture{reg: newRegistry(), store: layouttest.New(nil), thread: &commandtest.Thread{}}
 	if err := command.RegisterLayout(f.reg, command.LayoutDeps{Layout: f.store, Thread: f.thread}); err != nil {
 		t.Fatal(err)
 	}
@@ -506,7 +506,7 @@ func TestLayoutShowAndIDs(t *testing.T) {
 
 // Without a layout store the verbs are registered and fail as unimplemented.
 func TestLayoutWithoutAStore(t *testing.T) {
-	reg := command.NewRegistry()
+	reg := newRegistry()
 	if err := command.RegisterLayout(reg, command.LayoutDeps{}); err != nil {
 		t.Fatal(err)
 	}
@@ -520,15 +520,15 @@ func TestLayoutWithoutAStore(t *testing.T) {
 func TestLayoutComposerDrafts(t *testing.T) {
 	f := newLayoutFixture(t)
 	res := f.must(t, fromApp, "composer.new", map[string]string{"project": "pj-1"})
-	tab := res.JSON.(command.LayoutResult).Tab
+	tab := res.JSON.(command.LayoutResult).TabID
 	if f.focus() != "sp-main/p-left/"+tab {
 		t.Fatalf("composer.new: focus %s, tab %s", f.focus(), tab)
 	}
-	if again := f.must(t, fromApp, "composer.new", nil).JSON.(command.LayoutResult); again.Tab != tab {
-		t.Fatalf("a second composer.new opened %s; want the empty composer %s", again.Tab, tab)
+	if again := f.must(t, fromApp, "composer.new", nil).JSON.(command.LayoutResult); again.TabID != tab {
+		t.Fatalf("a second composer.new opened %s; want the empty composer %s", again.TabID, tab)
 	}
 	res = f.must(t, fromApp, "composer.draft.start", map[string]string{"tab": tab, "id": "d-first0001", "label": "Fix"})
-	if res.JSON.(command.LayoutResult).Draft != "d-first0001" {
+	if res.JSON.(command.LayoutResult).DraftID != "d-first0001" {
 		t.Fatalf("start: %#v", res.JSON)
 	}
 	// A suffix names the draft.

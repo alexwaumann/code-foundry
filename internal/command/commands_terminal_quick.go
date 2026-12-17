@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"reflect"
 	"sync"
 
 	"connectrpc.com/connect"
@@ -42,11 +43,11 @@ func openTerminalTab(ctx context.Context, store layoutstore.Store, uctx Context,
 
 // QuickResult is terminal.quick's JSON.
 type QuickResult struct {
-	// Rev is the layout commit's (the window waits for it before it moves the keyboard).
-	Rev        uint64 `json:"rev"`
-	ThreadID   string `json:"thread_id"`
-	Open       bool   `json:"open"`
-	TerminalID string `json:"terminal_id,omitempty"`
+	// Revision is the layout commit's (the window waits for it before it moves the keyboard).
+	Revision   int64  `json:"revision" doc:"The layout's revision once the change is in it."`
+	ThreadID   string `json:"threadId"`
+	Open       bool   `json:"open" doc:"Whether the thread's quick terminal is open now."`
+	TerminalID string `json:"terminalId,omitempty" doc:"The quick terminal, when it is open."`
 }
 
 // terminalPaneArg is terminal.new's and terminal.new-free's --pane: the pane's "+" menu.
@@ -57,6 +58,7 @@ func terminalLayoutCommands(d TerminalDeps, quick *sync.Mutex) []Command {
 	return []Command{
 		{
 			Name:        "terminal.detach-companion",
+			JSON:        layoutJSON,
 			Title:       "Detach Terminal from Plugin",
 			Description: "Forget a terminal tab's plugin task link and keep the shell running. Its thread link and close setting stay unchanged.",
 			Category:    "Terminal",
@@ -88,6 +90,7 @@ func terminalLayoutCommands(d TerminalDeps, quick *sync.Mutex) []Command {
 		},
 		{
 			Name:  "terminal.quick",
+			JSON:  reflect.TypeFor[QuickResult](),
 			Title: "Toggle Quick Terminal",
 			Description: "Open or close a thread's quick terminal, the shell drawn under its conversation in its pane. " +
 				"Opening starts it when the thread has none running (one per thread) and, from the app, goes to the thread; " +
@@ -140,7 +143,7 @@ func terminalLayoutCommands(d TerminalDeps, quick *sync.Mutex) []Command {
 						return Result{}, err
 					}
 					out := layoutResult(uctx, c, fmt.Sprintf("thread %s's quick terminal is %d px high", thread, height))
-					out.JSON = QuickResult{Rev: c.Rev, ThreadID: thread, Open: open}
+					out.JSON = QuickResult{Revision: int64(c.Rev), ThreadID: thread, Open: open}
 					return out, nil
 				case a.Bool("open"):
 					want = true
@@ -171,13 +174,14 @@ func terminalLayoutCommands(d TerminalDeps, quick *sync.Mutex) []Command {
 					return Result{}, err
 				}
 				out := layoutResult(uctx, c, msg)
-				res.Rev = c.Rev
+				res.Revision = int64(c.Rev)
 				out.JSON = res
 				return out, nil
 			},
 		},
 		{
 			Name:  "terminal.cycle",
+			JSON:  layoutJSON,
 			Title: "Cycle Thread Terminals",
 			Description: "Focus the next step of a thread's ring: its tab, then each of its terminal tabs in layout order, " +
 				"then its tab again. From another surface of the thread it goes to the first terminal. Acts on the focused tab " +

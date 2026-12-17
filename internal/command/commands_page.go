@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"reflect"
 	"strings"
 
 	"connectrpc.com/connect"
@@ -27,28 +28,31 @@ var _ PageBackend = (*pagestore.Store)(nil)
 
 const pageCategory = "Pages"
 
-// PageView is the page.* commands' JSON. OwnerThread is the page's first owner (its
-// default thread; docs/notes/page-storage-per-file.md) and Owners every owner, first
-// first; a source is "shown", "written", "pages-directory" or "" (no owner).
+// PageView is page.get's and page.trust.set's JSON. Owners are every thread that owns the
+// page, its default thread first (docs/notes/page-storage-per-file.md).
 type PageView struct {
+	// Path is the file's absolute path, symlinks resolved.
+	Path string `json:"path"`
 	// Trusted is whether the page may use Code Foundry. TrustedByUser: by the user's own
 	// decision, not because a thread created it.
-	Trusted       bool   `json:"trusted"`
-	TrustedByUser bool   `json:"trusted_by_user,omitempty"`
-	TrustRevision string `json:"trust_revision,omitempty"`
-	TrustHistory  string `json:"trust_history,omitempty"`
+	Trusted       bool `json:"trusted"`
+	TrustedByUser bool `json:"trustedByUser"`
+	// ETag is what page.trust.set --etag needs to change the trust; left out for a page that
+	// cannot be trusted.
+	ETag string `json:"etag,omitempty"`
+	// RestoresKeys: trusting the page again brings back the keys saved for it before.
+	RestoresKeys bool `json:"restoresKeys"`
 	// Credentials are a trusted page's saved keys, never their values.
-	Credentials   []PageCredentialView `json:"credentials,omitempty"`
-	ArtifactID    string               `json:"artifact_id,omitempty"`
-	DocumentID    string               `json:"document_id,omitempty"`
-	ArtifactSDK   bool                 `json:"artifact_sdk,omitempty"`
-	DirectPreview bool                 `json:"direct_preview,omitempty"`
+	Credentials []PageCredentialView `json:"credentials"`
+	// ArtifactID is a trusted page's identity, which no edit changes. DocumentID names the
+	// exact bytes a view was served and changes with them.
+	ArtifactID    string `json:"artifactId,omitempty"`
+	DocumentID    string `json:"documentId,omitempty"`
+	ArtifactSDK   bool   `json:"artifactSdk"`
+	DirectPreview bool   `json:"directPreview"`
 	// UpdateDismissed: the user said that the page works although it was written for an earlier
 	// contract, so it may act.
-	UpdateDismissed bool            `json:"updateDismissed,omitempty"`
-	Path            string          `json:"path"`
-	OwnerThread     string          `json:"owner_thread"`
-	OwnerSource     string          `json:"owner_source"`
+	UpdateDismissed bool            `json:"updateDismissed"`
 	Owners          []PageOwnerView `json:"owners"`
 }
 
@@ -60,19 +64,29 @@ type PageCredentialView struct {
 
 // PageOwnerView is one owner of a page in PageView.
 type PageOwnerView struct {
-	Thread string `json:"thread"`
-	Source string `json:"source"`
+	ThreadID string          `json:"threadId"`
+	Source   PageOwnerSource `json:"source"`
+}
+
+// PageOwnerSource is how a thread came to own a page: it showed it, its Claude wrote or
+// edited it, or the file is in the thread's pages directory.
+type PageOwnerSource string
+
+// Values are a PageOwnerSource's words.
+func (PageOwnerSource) Values() []string {
+	return []string{pagestore.Shown, pagestore.Written, pagestore.PagesDirectory}
 }
 
 func pageView(a pagestore.Access) PageView {
-	v := PageView{Path: a.Path, ArtifactID: a.ArtifactID, DocumentID: a.DocumentID, ArtifactSDK: a.ArtifactSDK, DirectPreview: a.DirectPreview, OwnerThread: a.Owner, OwnerSource: a.How(), Owners: []PageOwnerView{}}
-	v.Trusted, v.TrustedByUser, v.TrustRevision, v.TrustHistory = a.Trusted, a.TrustedByUser, a.TrustRevision, a.TrustHistory
+	v := PageView{Path: a.Path, ArtifactID: a.ArtifactID, DocumentID: a.DocumentID, ArtifactSDK: a.ArtifactSDK, DirectPreview: a.DirectPreview,
+		Credentials: []PageCredentialView{}, Owners: []PageOwnerView{}}
+	v.Trusted, v.TrustedByUser, v.ETag, v.RestoresKeys = a.Trusted, a.TrustedByUser, a.TrustRevision, a.TrustHistory == "restore"
 	v.UpdateDismissed = a.UpdateDismissed
 	for _, c := range a.Credentials {
 		v.Credentials = append(v.Credentials, PageCredentialView(c))
 	}
 	for _, o := range a.Owners {
-		v.Owners = append(v.Owners, PageOwnerView{Thread: o.Thread, Source: o.How})
+		v.Owners = append(v.Owners, PageOwnerView{ThreadID: o.Thread, Source: PageOwnerSource(o.How)})
 	}
 	return v
 }
@@ -139,6 +153,7 @@ func RegisterPage(r *Registry, b PageBackend) error {
 				"and which threads own it: each that showed or wrote it, and the thread whose pages directory holds it.",
 			Category:     pageCategory,
 			NoKeybinding: true,
+			JSON:         reflect.TypeFor[PageView](),
 			Args:         []ArgSpec{pathArg},
 			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
 				if b == nil {

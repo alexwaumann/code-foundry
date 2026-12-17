@@ -4848,12 +4848,17 @@
     "PluginLog": {
       "fields": [
         {
-          "name": "lines",
+          "name": "items",
           "type": "PluginLogLine[]"
         },
         {
-          "name": "earlier",
-          "type": "boolean",
+          "name": "before",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "after",
+          "type": "string",
           "optional": true
         },
         {

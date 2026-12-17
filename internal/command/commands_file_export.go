@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"reflect"
 	"strconv"
 	"strings"
 
@@ -57,7 +58,7 @@ type FileExportDeps struct {
 type FileExportResult struct {
 	Path     string `json:"path"`
 	Size     int64  `json:"size"`
-	Replaced bool   `json:"replaced,omitempty"`
+	Replaced bool   `json:"replaced"`
 }
 
 // exportReplacesArg is what the confirmation binds: the file the user agreed to replace.
@@ -91,6 +92,7 @@ func RegisterFileExport(r *Registry, d FileExportDeps) error {
 		NoKeybinding: true,
 		NoIndex:      true,
 		When:         hasThread,
+		JSON:         reflect.TypeFor[FileExportResult](),
 		Args: []ArgSpec{
 			{Name: "path", Type: String, Required: true, Positional: true,
 				Description: "A file name, or a path relative to the checkout that stays inside it, in a folder that exists; no name may start with a dot"},

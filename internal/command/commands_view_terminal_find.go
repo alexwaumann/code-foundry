@@ -43,6 +43,7 @@ func (d ViewDeps) terminalFindCommands() []Command {
 	cmd := func(name, view, title, desc, chord string) Command {
 		return Command{
 			Name:        name,
+			JSON:        emitJSON,
 			Title:       title,
 			Description: desc,
 			Category:    "View",

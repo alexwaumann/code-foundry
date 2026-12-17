@@ -30,13 +30,13 @@ func TestHeadlessPluginPage(t *testing.T) {
 		want  []string
 		fail  bool
 	}{
-		{"model", map[string]string{"model": "true"}, "", []string{`"model":{"threadId":"s-1"}`, `"kind":"frontend"`, `"arguments":{"thread.get":["id"],"thread.pin":["pinned"]}`, `"actions":["open-thread"]`}, false},
+		{"model", map[string]string{"model": "true"}, "", []string{`"model":{"threadId":"s-1"}`, `"kind":"frontend"`, `"reads":[{"name":"thread.get","args":["id"]}]`, `"commands":[{"name":"thread.pin","args":["pinned"]}]`, `"actions":[{"key":"open-thread","label":"Open thread"}]`}, false},
 		{"read", map[string]string{"read": "thread.get", "version": "7", "select": "name,id"}, "", []string{`"data":{"name":"ready"}`}, false},
 		{"invoke", map[string]string{"invoke": "thread.pin", "args": `{"pinned":false}`}, "", []string{`"asked":true`, `"message":"approval pending"`}, false},
 		{"navigate", map[string]string{"invoke": "surface.open", "args": `{"surface":"queue"}`}, "", []string{`"data":{"existing":true,"focused":false}`}, false},
 		{"act", map[string]string{"invoke": "composer.stage", "args": `{"text":"a"}`}, "", []string{`"data":{"staged":false,"thread":"s-1"}`}, false},
 		{"version changed", map[string]string{"invoke": "thread.pin", "version": "6"}, "", nil, true},
-		{"packaged", map[string]string{"model": "true"}, `{"key":"compare","title":"Compare","summary":"Two runs","model":[1,9007199254740993],"actions":[{"key":"retry","label":"Retry"}]}`, []string{`"kind":"packaged"`, `"key":"compare"`, `"title":"Compare"`, `"model":[1,9007199254740993]`, `"actions":["retry"]`, `"details":{"summary":"Two runs","labels":{"retry":"Retry"}}`, `"entry":"ui/compare.html"`, `"pageErrors":[{"message":"boom (ui/app.js:3:5)","failed":true,"count":2}]`}, false},
+		{"packaged", map[string]string{"model": "true"}, `{"key":"compare","title":"Compare","summary":"Two runs","model":[1,9007199254740993],"actions":[{"key":"retry","label":"Retry"}]}`, []string{`"kind":"packaged"`, `"key":"compare"`, `"title":"Compare"`, `"model":[1,9007199254740993]`, `"summary":"Two runs"`, `"actions":[{"key":"retry","label":"Retry"}]`, `"entry":"ui/compare.html"`, `"pageErrors":[{"message":"boom (ui/app.js:3:5)","failed":true,"count":2}]`}, false},
 		{"requests", map[string]string{"model": "true"}, `{"key":"compare","requests":["save"]}`, []string{`"requests":["save"]`}, false},
 		{"request", map[string]string{"request": "save", "args": `{"count":0}`}, `{"key":"compare","requests":["save"]}`, []string{`"request":"save"`, `"data":{"previous":2}`}, false},
 		{"stale request", map[string]string{"request": "save", "version": "3"}, `{"key":"compare","requests":["save"]}`, nil, true},

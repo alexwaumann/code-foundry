@@ -12,12 +12,12 @@ import { afterRev, runLayoutCommand } from "./commands";
 export async function openDraft(id: string): Promise<void> {
   const res = await runLayoutCommand("composer.draft.open", { draft: id, focus: "true" });
   if (!res) return;
-  await afterRev(res.rev);
-  if (res.pane) requestPaneFocus(res.pane);
+  await afterRev(res.revision);
+  if (res.paneId) requestPaneFocus(res.paneId);
 }
 
 /** Ends a draft: it leaves the list and its tab, when open, closes. */
 export async function discardDraft(id: string): Promise<void> {
   const res = await runLayoutCommand("composer.draft.discard", { draft: id });
-  if (res) await afterRev(res.rev);
+  if (res) await afterRev(res.revision);
 }

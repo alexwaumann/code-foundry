@@ -21,7 +21,7 @@ func TestPluginSurfaceCommands(t *testing.T) {
 		State: &v1.SurfaceState{Instance: "hello/demo/thread:s-1", Phase: v1.SurfacePhase_SURFACE_PHASE_LIVE},
 		View:  &v1.SurfaceView{Instance: "hello/demo/thread:s-1", Version: 4, PageJson: `{"key":"runs","title":"Runs","actions":[{"key":"save","label":"Save"}]}`},
 	}}
-	reg := command.NewRegistry()
+	reg := newRegistry()
 	if err := command.RegisterPluginSurface(reg, b); err != nil {
 		t.Fatal(err)
 	}
@@ -69,7 +69,7 @@ func TestPluginSurfaceCommands(t *testing.T) {
 	if after := reqs[2].(*v1.GetSurfaceRequest); after.GetRef().GetInstance() != "hello/demo/thread:s-1" || after.GetSettleMs() != 500 {
 		t.Errorf("view after the act: %v", after)
 	}
-	if js, _ := res.EncodeJSON(); !strings.HasPrefix(js, `{"version":4,"surface":{"state":`) {
+	if js, _ := res.EncodeJSON(); !strings.HasPrefix(js, `{"instance":"hello/demo/thread:s-1","phase":"live",`) || !strings.Contains(js, `"version":4,`) || !strings.Contains(js, `"acted":"save"`) {
 		t.Errorf("act --json %s", js)
 	}
 	n = len(b.Requests())
@@ -105,7 +105,7 @@ func TestPullRequestChecks(t *testing.T) {
 			{Name: "jenkins", Status: v1.CheckStatus_CHECK_STATUS_PENDING, Url: "https://ci.example/1"},
 		},
 	}}
-	reg := command.NewRegistry()
+	reg := newRegistry()
 	err := command.RegisterPullRequestChecks(reg, command.PullRequestChecksDeps{Gh: b,
 		ThreadPullRequest: func(_ context.Context, id string) (string, int, bool) { return "o/r", 7, id == "s-1" }})
 	if err != nil {
@@ -173,7 +173,7 @@ func TestPullRequestChecks(t *testing.T) {
 
 func TestHeadlessPageFlags(t *testing.T) {
 	b := &commandtest.PluginSurface{}
-	r := command.NewRegistry()
+	r := newRegistry()
 	if err := command.RegisterPluginSurface(r, b); err != nil {
 		t.Fatal(err)
 	}
@@ -214,7 +214,7 @@ func TestHeadlessPageFlags(t *testing.T) {
 
 func TestSurfaceTarget(t *testing.T) {
 	b := &commandtest.PluginSurface{Got: &v1.GetSurfaceResponse{State: &v1.SurfaceState{Instance: "demo/detail/pr:a/b#7", Phase: v1.SurfacePhase_SURFACE_PHASE_LIVE}}}
-	reg := command.NewRegistry()
+	reg := newRegistry()
 	if err := command.RegisterPluginSurface(reg, b); err != nil {
 		t.Fatal(err)
 	}

@@ -32,7 +32,7 @@ import { askingThread, blankArg, callerIsUser, callerThread, callerUnnamed, from
 import { cleanAbs } from "../fsRules";
 import { PAGES_ROOT } from "../pages";
 import { nextCheckLine, pageWarnings, WARN_NO_RESIZE } from "../pageChecks";
-import { conformPreview, GO_CONFORMED, GO_RESULT, goG, goSpaces, goStruct, goTab, goThreads, identify, layoutRpcError, panes, parseMode, type Node, type Op, type Result, type Space, type State, type Tab, type ThreadState } from "../layout";
+import { conformPreview, goG, identify, layoutChange, layoutRpcError, panes, parseMode, type Node, type Op, type Result, type Space, type State, type Tab, type ThreadState } from "../layout";
 import { Layout, lastOpen, spaceOf, type Edge } from "../layoutcore/model";
 import { openedTab } from "../layoutcore/opened";
 import type { World } from "../world";
@@ -253,7 +253,7 @@ function apply(world: World, ctx: Ctx, op: Op, keep: boolean): Commit {
 /** layoutResult: the commit's JSON, with msg for the CLI only. */
 function layoutResult(ctx: Ctx, c: Commit, msg: string): Promise<InvokeOut> {
   // LayoutResult: rev and changed, then layout.Result's fields embedded.
-  const json = JSON.stringify({ rev: c.rev, changed: c.changed, ...(goStruct(c.result, GO_RESULT) as object) });
+  const json = JSON.stringify(layoutChange(c));
   if (ctx?.activeView) return out("", json);
   return out(c.changed ? msg : `${msg} (nothing changed)`, json);
 }
@@ -382,6 +382,23 @@ function threadNames(world: World): Map<string, string> {
   return new Map([...world.threads.values()].map((t) => [t.id, t.name]));
 }
 
+/** tabSummary (commands_layout.go): a tab as tab.list and layout.show have it. */
+function tabSummary(space: string, p: Node, tb: Tab) {
+  const terminal = tb.kind === "terminal" ? tb.params?.terminal : undefined, draft = tb.kind === "compose" ? tb.params?.draft : undefined;
+  return {
+    id: tb.id, spaceId: space, paneId: p.id, kind: tb.kind, ...(tb.thread ? { threadId: tb.thread } : {}), ...(terminal ? { terminalId: terminal } : {}),
+    ...(draft ? { draftId: draft } : {}), ...(tb.title ? { title: tb.title } : {}), ...(tb.name ? { name: tb.name } : {}), active: p.active === tb.id, ...(tb.preview ? { preview: true } : {}),
+  };
+}
+
+/** layoutNode: a pane with its tabs, or a split with its children. */
+function layoutNode(space: string, n: Node): Record<string, unknown> {
+  if (n.t !== "pane") {
+    return { id: n.id, kind: n.t, direction: n.dir === "col" ? "column" : "row", sizes: [...(n.sizes ?? [])], children: (n.kids ?? []).map((k) => layoutNode(space, k)), tabs: [] };
+  }
+  return { id: n.id, kind: n.t, sizes: [], children: [], tabs: (n.tabs ?? []).map((tb) => tabSummary(space, n, tb)), ...(n.collapsed ? { collapsed: true } : {}) };
+}
+
 function readCommands(world: World): CommandEntry[] {
   const L = world.layout;
   return [
@@ -401,8 +418,17 @@ function readCommands(world: World): CommandEntry[] {
           writeNode(lines, sp, sp.root, 1, names);
         }
         writeThreads(lines, threads, st.default_space, names);
-        // LayoutView: a nil Spaces is null; Threads is omitempty.
-        const view = { rev: L.rev, width: vp.width, height: vp.height, current_space: st.current_space, default_space: st.default_space, spaces: goSpaces(spaces), ...(Object.keys(threads).length > 0 ? { threads: goThreads(threads) } : {}) };
+        const view = {
+          revision: L.rev, width: vp.width, height: vp.height, currentSpaceId: st.current_space, defaultSpaceId: st.default_space,
+          spaces: spaces.map((sp) => ({
+            id: sp.id, name: sp.name, ...(sp.root ? { root: layoutNode(sp.id, sp.root) } : {}), ...(sp.focus ? { focusedPaneId: sp.focus } : {}),
+            drafts: (sp.drafts ?? []).map((d) => ({ id: d.id, ...(d.label ? { label: d.label } : {}) })),
+          })),
+          threads: Object.keys(threads).sort().map((id) => {
+            const ts = threads[id];
+            return { id, spaceId: ts?.space ?? "", ...(ts?.quick?.open ? { quickOpen: true } : {}), ...(ts?.snoozed ? { snoozed: true } : {}) };
+          }),
+        };
         return out(lines.join("\n"), JSON.stringify(view));
       },
     }),
@@ -411,10 +437,10 @@ function readCommands(world: World): CommandEntry[] {
         const st = L.state();
         const rows = st.spaces.map((sp) => {
           const ps = panes(sp.root);
-          return { id: sp.id, name: sp.name, ...(sp.id === st.current_space ? { current: true } : {}), panes: ps.length, tabs: ps.reduce((n, p) => n + (p.tabs?.length ?? 0), 0) };
+          return { id: sp.id, name: sp.name, current: sp.id === st.current_space, default: sp.id === st.default_space, panes: ps.length, tabs: ps.reduce((n, p) => n + (p.tabs?.length ?? 0), 0) };
         });
         const lines = rows.map((r, i) => `${r.current ? "*" : " "} ${String(i + 1)}. ${r.id}  ${r.name}  ${plural(r.panes, "pane")}, ${plural(r.tabs, "tab")}`);
-        return out(lines.join("\n"), JSON.stringify(rows.length > 0 ? rows : null));
+        return out(lines.join("\n"), JSON.stringify(rows));
       },
     }),
     verb("tab.list", {
@@ -427,7 +453,7 @@ function readCommands(world: World): CommandEntry[] {
           for (const p of panes(sp.root)) {
             for (const tb of p.tabs ?? []) {
               if (a.thread && tb.thread !== a.thread) continue;
-              rows.push({ space: sp.id, pane: p.id, ...(p.active === tb.id ? { active: true } : {}), ...(goTab(tb) as object) });
+              rows.push(tabSummary(sp.id, p, tb));
               lines.push(`${tb.id}  ${sp.id}  ${p.id}  ${tabWords(tb, null)}`);
             }
           }
@@ -457,7 +483,7 @@ function readCommands(world: World): CommandEntry[] {
         if (c.panes > 0) parts.push(`close ${plural(c.panes, "thread pane")}`);
         if (c.moved > 0) parts.push(`move ${plural(c.moved, "tab")} out of thread panes`);
         const msg = parts.length === 0 ? `switching threads open as to ${mode} changes nothing` : `switching threads open as to ${mode} would ${parts.join(", ")}, in ${plural(c.spaces, "space")}`;
-        return out(msg, JSON.stringify({ to: mode, ...(goStruct(c, GO_CONFORMED) as object) }));
+        return out(msg, JSON.stringify({ to: mode, threadTabs: c.thread_tabs, composers: c.composers, panes: c.panes, moved: c.moved, spaces: c.spaces }));
       },
     }),
   ];
@@ -1012,10 +1038,13 @@ function placed(c: Commit, focus: boolean, r: PanelResult): void {
   if (focus) r.tab_focused = true;
 }
 
-/** The result's JSON in Go's field order (encoding/json follows the struct). */
+/** The result's JSON (PanelResult): its names in Go's field order, the rule left out. */
 function panelJson(r: PanelResult): string {
-  const keys: (keyof PanelResult)[] = ["windows", "thread", "tab", "pane", "space", "rule", "existing", "tab_thread", "thread_not_open", "behind", "other_space", "joins_set", "tab_focused"];
-  return JSON.stringify(Object.fromEntries(keys.filter((k) => r[k] !== undefined).map((k) => [k, r[k]])));
+  const names: [keyof PanelResult, string][] = [
+    ["windows", "windows"], ["thread", "threadId"], ["tab", "tabId"], ["pane", "paneId"], ["space", "spaceId"], ["existing", "existing"], ["tab_thread", "tabThreadId"],
+    ["thread_not_open", "threadNotOpen"], ["behind", "behind"], ["other_space", "otherSpace"], ["joins_set", "joinsSet"], ["tab_focused", "tabFocused"],
+  ];
+  return JSON.stringify(Object.fromEntries(names.filter(([k]) => r[k] !== undefined && (k === "windows" || r[k] !== "")).map(([k, name]) => [name, r[k]])));
 }
 
 /** showTab: an item's tab beside its thread, after the item's check. */
@@ -1615,7 +1644,7 @@ function settingsPageIDs(): string[] {
 
 /** PageTabResult in Go's field order. */
 function pageTabJson(windows: number, c: Commit): string {
-  return JSON.stringify({ windows, tab: c.result.tab ?? "", pane: c.result.pane ?? "", space: c.result.space ?? "", ...(c.result.existing ? { existing: true } : {}) });
+  return JSON.stringify({ windows, tabId: c.result.tab ?? "", paneId: c.result.pane ?? "", spaceId: c.result.space ?? "", ...(c.result.existing ? { existing: true } : {}) });
 }
 
 function viewCommands(world: World): CommandEntry[] {
@@ -1730,7 +1759,7 @@ function uiCommands(world: World): CommandEntry[] {
         if (thread) world.thread(thread);
         // presence.Tracker.Current: what the GUI clients' SetClientState reports make (mock/clients.ts).
         const st = world.clients.presence();
-        const res = { state: st.attended ? `${st.kind}+attended` : st.kind, attended: st.attended, windows: windowsOf(world), ...(thread ? { thread } : {}), viewed: thread !== "" && viewed(world, thread) };
+        const res = { state: st.kind, attended: st.attended, windows: windowsOf(world), ...(thread ? { threadId: thread } : {}), viewed: thread !== "" && viewed(world, thread) };
         return out(formatPresence(st, res), JSON.stringify(res));
       },
     }),

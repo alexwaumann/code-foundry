@@ -3,6 +3,7 @@ package command
 import (
 	"context"
 	"fmt"
+	"reflect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 )
@@ -17,6 +18,9 @@ type EmitResult struct {
 	// streams (several of them share one subscription) and plugins. Not a window count.
 	Receivers int `json:"receivers"`
 }
+
+// emitJSON is the --json of the verbs that send the app windows an intent.
+var emitJSON = reflect.TypeFor[EmitResult]()
 
 // NoWindowMessage is what a command that shows something in the app says when no app
 // window is open (exit 0: there was nothing wrong with the call).
@@ -76,6 +80,7 @@ func RegisterUI(r *Registry, e Emitter, opts ...UIOption) error {
 	return r.RegisterAll(
 		Command{
 			Name:         "ui.palette.open",
+			JSON:         emitJSON,
 			NoPalette:    true,
 			Title:        "Open Command Palette",
 			Description:  "Open the command palette in every connected window.",
@@ -100,6 +105,7 @@ func RegisterUI(r *Registry, e Emitter, opts ...UIOption) error {
 		},
 		Command{
 			Name:         "ui.notify",
+			JSON:         emitJSON,
 			NoPalette:    true,
 			Title:        "Show Notification",
 			Description:  "Show a notification in every connected window.",
@@ -121,6 +127,7 @@ func RegisterUI(r *Registry, e Emitter, opts ...UIOption) error {
 		o.openTerminalCommand(r, e),
 		Command{
 			Name:         "ui.focus.project",
+			JSON:         emitJSON,
 			NoPalette:    true,
 			Title:        "Focus Project",
 			Description:  "Show a project's page in every connected window, with the worktree's row selected when given.",

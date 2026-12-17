@@ -20,8 +20,8 @@ func TestThreadsOpenAsPreview(t *testing.T) {
 		want command.ThreadsOpenAsPreview
 		msg  string
 	}{
-		{"panes", command.ThreadsOpenAsPreview{To: "panes", Conformed: core.Conformed{Moved: 1, Spaces: 1}}, "would move 1 tab out of thread panes, in 1 space"},
-		{"single", command.ThreadsOpenAsPreview{To: "single", Conformed: core.Conformed{Moved: 1, Spaces: 1}}, "would move 1 tab"},
+		{"panes", command.ThreadsOpenAsPreview{To: "panes", Moved: 1, Spaces: 1}, "would move 1 tab out of thread panes, in 1 space"},
+		{"single", command.ThreadsOpenAsPreview{To: "single", Moved: 1, Spaces: 1}, "would move 1 tab"},
 		{"tabs", command.ThreadsOpenAsPreview{To: "tabs"}, "changes nothing"},
 	}
 	for _, tt := range tests {
@@ -149,11 +149,11 @@ func TestComposerNewBeside(t *testing.T) {
 			}
 			r := res.JSON.(command.LayoutResult)
 			sp := f.state().Space("sp-main")
-			if slices.Contains(before, r.Pane) {
-				t.Errorf("the composer opened in pane %s, which was there before; want a new pane", r.Pane)
+			if slices.Contains(before, r.PaneID) {
+				t.Errorf("the composer opened in pane %s, which was there before; want a new pane", r.PaneID)
 			}
-			if sp.Focus != r.Pane {
-				t.Errorf("focus %s, want the composer's pane %s", sp.Focus, r.Pane)
+			if sp.Focus != r.PaneID {
+				t.Errorf("focus %s, want the composer's pane %s", sp.Focus, r.PaneID)
 			}
 			threadOpen := false
 			for _, p := range core.Panes(sp.Root) {

@@ -21,6 +21,7 @@ func closeCommand(b GhBackend, slug, number ArgSpec, closed bool) Command {
 		Title:       "Reopen Pull Request",
 		Description: "Reopen a closed pull request that was not merged (GitHub's Reopen pull request button).",
 		Category:    "Pull Request",
+		JSON:        NoJSON,
 		Args:        []ArgSpec{slug, number},
 	}
 	if closed {
@@ -42,7 +43,7 @@ func closeCommand(b GhBackend, slug, number ArgSpec, closed bool) Command {
 		if err != nil {
 			return Result{}, err
 		}
-		return Result{Message: res.Msg.GetMessage(), JSON: res.Msg}, nil
+		return Result{Message: res.Msg.GetMessage()}, nil
 	}
 	return c
 }

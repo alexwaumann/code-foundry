@@ -3,7 +3,6 @@ package api
 import (
 	"context"
 	"errors"
-	"fmt"
 	"slices"
 
 	"connectrpc.com/connect"
@@ -27,22 +26,19 @@ func (h *Plugin) installer() (plugin.Installer, error) {
 
 var _ command.PluginCopyBackend = (*Plugin)(nil)
 
-// CopyBundled serves plugin.copy through the daemon command registry.
-func (h *Plugin) CopyBundled(ctx context.Context, name, as, parent string) (command.Result, error) {
+// CopyBundled serves plugin.copy through the daemon command registry: the copy's name.
+func (h *Plugin) CopyBundled(ctx context.Context, name, as, parent string) (string, error) {
 	copier, ok := h.store.(interface {
 		CopyBundled(context.Context, string, string, string) (plugin.Plugin, error)
 	})
 	if !ok {
-		return command.Result{}, connect.NewError(connect.CodeUnimplemented, errors.New("this plugin store cannot copy bundled plugins"))
+		return "", connect.NewError(connect.CodeUnimplemented, errors.New("this plugin store cannot copy bundled plugins"))
 	}
 	p, err := copier.CopyBundled(ctx, name, as, parent)
 	if err != nil {
-		return command.Result{}, pluginError(err)
+		return "", pluginError(err)
 	}
-	return command.Result{
-		Message: fmt.Sprintf("Created %s in %s. Review access with code-foundry plugin enable %s", p.Name, p.Dir, p.Name),
-		JSON:    pluginToProto(p),
-	}, nil
+	return p.Name, nil
 }
 
 // Browse lists the registries' plugins with what is installed of each.

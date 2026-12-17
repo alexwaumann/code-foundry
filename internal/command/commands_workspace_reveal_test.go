@@ -42,7 +42,7 @@ func TestWorkspaceReveal(t *testing.T) {
 				t.Fatal(err)
 			}
 			var revealed []string
-			reg := command.NewRegistry()
+			reg := newRegistry()
 			if err := command.RegisterWorkspaceReveal(reg, api.NewWorkspace(fake), func(_ context.Context, p string) error {
 				revealed = append(revealed, p)
 				return nil
@@ -82,7 +82,7 @@ func TestWorkspaceRevealNilFunc(t *testing.T) {
 	if _, err := fake.Create(ctx, workspace.CreateOptions{Name: "mono", RootPath: missing}); err != nil {
 		t.Fatal(err)
 	}
-	reg := command.NewRegistry()
+	reg := newRegistry()
 	if err := command.RegisterWorkspaceReveal(reg, api.NewWorkspace(fake), nil); err != nil {
 		t.Fatal(err)
 	}

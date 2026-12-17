@@ -19,7 +19,9 @@ import (
 
 // runEvents is the events verb: EventService.Watch on stdout, one line per event, for
 // agents and scripts that follow the daemon (docs/notes/agents-1-wait-events.md). It is
-// a local verb because registry commands are unary. --json events carry the daemon's
+// a local verb because registry commands are unary. --json prints the daemon's internal
+// events as they are (protojson): diagnostic output with no promise about its shape, unlike
+// every command's --json (docs/ARCHITECTURE.md §15). --json events carry the daemon's
 // epoch; resuming with --since and --since-epoch across a daemon restart starts over
 // with snapshots (docs/notes/agents-5-cli.md). Heartbeats are not printed. It ends
 // on Ctrl-C or when a piped stdin closes (exit 0), or when the daemon goes away: exit 1
@@ -30,7 +32,8 @@ func runEvents(ctx context.Context, cl *cli, args []string) error {
 	since := fs.Uint64("since", 0, "with --since-epoch, resume after this `seq` (the last one seen): replays the events after it if the daemon still has them, else starts with snapshots (as it does without --since-epoch)")
 	sinceEpoch := fs.String("since-epoch", "", "with --since: the `epoch` that seq was read under (every --json event has it); "+
 		"another daemon's epoch (it restarted) starts with snapshots instead of resuming")
-	asJSON := fs.Bool("json", false, "print each event as one JSON object (protojson, with its seq and epoch)")
+	asJSON := fs.Bool("json", false, "print each event as one JSON object, with its seq and epoch. Diagnostic output, not part of the public contract: "+
+		"its shape is the daemon's internal events' and may change in any release. A script reads and watches the app with code-foundry data read and data watch")
 	if err := cl.parseFlags(fs, args); err != nil {
 		return quietHelp(err)
 	}

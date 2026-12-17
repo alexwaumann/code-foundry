@@ -6,15 +6,14 @@
  * tabs. Their declarations are the daemon's (verb); this file is what each one does over the
  * mock's terminals (mock/world.ts) and layout (mock/layout.ts).
  */
-import { create, toJsonString } from "@bufbuild/protobuf";
-import { TerminalSchema, TerminalState } from "../src/gen/codefoundry/v1/terminal_pb";
+import { TerminalState } from "../src/gen/codefoundry/v1/terminal_pb";
 import type { UiContext } from "../src/gen/codefoundry/v1/command_pb";
 import { verb, type CommandEntry } from "./command";
 import { CommandError } from "./errors";
 import { HOME } from "./filesystem";
 import type { InvokeOut } from "./gitops";
 import { askingThread, callerIsUser, callerUnnamed, givenArg, goQuote } from "./invoke";
-import { GO_RESULT, goStruct, layoutRpcError, panes, type Op, type Result, type State, type Tab } from "./layout";
+import { layoutChange, layoutRpcError, panes, type Op, type Result, type State, type Tab } from "./layout";
 import type { World } from "./world";
 
 /** defaultShell: the user's login shell ($SHELL of the mock's user). */
@@ -57,8 +56,9 @@ function quickLabels(thread: string, project: string, worktree: string): Record<
 }
 
 /** A terminal as a command's JSON gives it (protojson of the Terminal). */
-function terminalJson(world: World, id: string): string {
-  return toJsonString(TerminalSchema, create(TerminalSchema, world.terminalMsg(world.term(id))));
+/** The terminal as terminal.get has it now: the --json of a verb that starts one. */
+async function terminalJson(world: World, id: string): Promise<string> {
+  return JSON.stringify(await world.operationResult("terminal.get", { id }));
 }
 
 /** InvalidArg's refusal (an *ArgError: InvalidArgument, its words alone). */
@@ -225,7 +225,7 @@ function apply(world: World, op: Op, keepFocus: boolean): { rev: number; changed
 function layoutResult(ctx: UiContext | undefined, c: { rev: number; changed: boolean; result: Result }, message: string, json?: unknown): InvokeOut {
   return {
     message: ctx?.activeView ? "" : message + (c.changed ? "" : " (nothing changed)"),
-    resultJson: JSON.stringify(json ?? { rev: c.rev, changed: c.changed, ...(goStruct(c.result, GO_RESULT) as object) }),
+    resultJson: JSON.stringify(json ?? layoutChange(c)),
   };
 }
 
@@ -376,7 +376,7 @@ export function terminalCommands(world: World): CommandEntry[] {
               await typeRun(world, running, run);
               msg += "; ran the command in it";
             }
-            return { message: msg, resultJson: terminalJson(world, running) };
+            return { message: msg, resultJson: await terminalJson(world, running) };
           }
         }
         const owner = shellOwner(world, ctx, a.cwd ?? "", a.here ?? "", "terminal.new needs a thread, a worktree, or --cwd inside a registered project");
@@ -391,7 +391,7 @@ export function terminalCommands(world: World): CommandEntry[] {
           await typeRun(world, t.id, run);
           msg += " and ran the command in it";
         }
-        return { message: msg, resultJson: terminalJson(world, t.id) };
+        return { message: msg, resultJson: await terminalJson(world, t.id) };
       },
     }),
     verb("terminal.new-free", {
@@ -406,11 +406,11 @@ export function terminalCommands(world: World): CommandEntry[] {
           await typeRun(world, t.id, run);
           msg += " and ran the command in it";
         }
-        return { message: msg, resultJson: terminalJson(world, t.id) };
+        return { message: msg, resultJson: await terminalJson(world, t.id) };
       },
     }),
     verb("terminal.list", {
-      run: (ctx) => {
+      run: async (ctx) => {
         // An unnamed caller does not read what was typed in a terminal (terminalsFor).
         const hide = callerUnnamed(ctx);
         const terms = world.terminalList().map((t) => (hide ? { ...t, foreground: "", lastCommand: "" } : t));
@@ -419,8 +419,7 @@ export function terminalCommands(world: World): CommandEntry[] {
           const state = t.state === TerminalState.EXITED ? `exited ${String(t.exitCode ?? 0)}` : "running";
           rows.push([t.id ?? "", state, t.liveCwd || t.cwd || "", t.foreground || "-", formatLabels(t.labels ?? {})]);
         }
-        const json = terms.length === 0 ? "{}" : JSON.stringify({ terminals: terms.map((t) => JSON.parse(toJsonString(TerminalSchema, create(TerminalSchema, t))) as unknown) });
-        return Promise.resolve({ message: table(rows), resultJson: json });
+        return { message: table(rows), resultJson: JSON.stringify(await world.operationResult("terminal.list")) };
       },
     }),
     verb("terminal.close", {
@@ -442,7 +441,7 @@ export function terminalCommands(world: World): CommandEntry[] {
       run: (_ctx, a) => {
         const id = a.id ?? "";
         void world.hangup(id);
-        return Promise.resolve({ message: `killed terminal ${id}`, resultJson: "" });
+        return `killed terminal ${id}`;
       },
     }),
     verb("terminal.remove", {
@@ -450,7 +449,7 @@ export function terminalCommands(world: World): CommandEntry[] {
       run: (_ctx, a) => {
         const id = a.id ?? "";
         world.remove(id);
-        return Promise.resolve({ message: `removed terminal ${id}`, resultJson: "" });
+        return `removed terminal ${id}`;
       },
     }),
     verb("terminal.reset", {
@@ -469,7 +468,7 @@ export function terminalCommands(world: World): CommandEntry[] {
         } catch (err) {
           if (!(err instanceof CommandError && err.kind === "notfound")) throw new CommandError("unavailable", `started terminal ${t.id} in ${cwd}, but could not close ${old.id}: ${(err as Error).message}`);
         }
-        return { message: `reset terminal ${old.id}: ${t.id} starts in ${cwd}`, resultJson: terminalJson(world, t.id) };
+        return { message: `reset terminal ${old.id}: ${t.id} starts in ${cwd}`, resultJson: await terminalJson(world, t.id) };
       },
     }),
     verb("terminal.rerun", {
@@ -509,21 +508,21 @@ export function terminalCommands(world: World): CommandEntry[] {
         if (givenArg(ctx, "height") && a.open !== "true" && a.close !== "true") {
           // A height drag: the open state stays as it is.
           const c = apply(world, { op: "set_quick", thread, open, height }, !callerIsUser(ctx));
-          return Promise.resolve(layoutResult(ctx, c, `thread ${thread}'s quick terminal is ${String(height)} px high`, { rev: c.rev, thread_id: thread, open }));
+          return Promise.resolve(layoutResult(ctx, c, `thread ${thread}'s quick terminal is ${String(height)} px high`, { revision: c.rev, threadId: thread, open }));
         }
         if (a.open === "true") want = true;
         else if (a.close === "true") want = false;
         const focus = wantsFocus(ctx, a);
-        const res: { rev: number; thread_id: string; open: boolean; terminal_id?: string } = { rev: 0, thread_id: thread, open: want };
+        const res: { revision: number; threadId: string; open: boolean; terminalId?: string } = { revision: 0, threadId: thread, open: want };
         let msg = `closed thread ${thread}'s quick terminal`;
         if (want) {
           const q = ensureQuick(world, ctx, thread);
-          res.terminal_id = q.id;
+          res.terminalId = q.id;
           msg = `opened thread ${thread}'s quick terminal ${q.id}${q.created ? " (started)" : ""}`;
           if (focus) apply(world, { op: "open_thread", thread, focus: true }, false);
         }
         const c = apply(world, { op: "set_quick", thread, open: want, height }, !focus);
-        res.rev = c.rev;
+        res.revision = c.rev;
         return Promise.resolve(layoutResult(ctx, c, msg, res));
       },
     }),

@@ -3,6 +3,7 @@ package command
 import (
 	"context"
 	"fmt"
+	"reflect"
 	"strings"
 
 	core "github.com/alexwaumann/code-foundry/internal/layout"
@@ -11,8 +12,21 @@ import (
 // ThreadsOpenAsPreview is layout.threads-open-as.preview's answer: what switching the setting
 // layout.threads_open_as to To would close and move (core.Conformed), read only.
 type ThreadsOpenAsPreview struct {
-	To string `json:"to"`
-	core.Conformed
+	To ThreadsOpenAs `json:"to"`
+	// ThreadTabs are the thread tabs that would close.
+	ThreadTabs int `json:"threadTabs" doc:"The thread tabs that would close. Their threads stay in the sidebar."`
+	Composers  int `json:"composers" doc:"The composer tabs that would close."`
+	Panes      int `json:"panes" doc:"The panes of threads that would close with them."`
+	Moved      int `json:"moved" doc:"The other tabs that would move out of a thread's pane."`
+	Spaces     int `json:"spaces" doc:"The spaces that would change."`
+}
+
+// ThreadsOpenAs is a value of the setting layout.threads_open_as.
+type ThreadsOpenAs string
+
+// Values are the setting's.
+func (ThreadsOpenAs) Values() []string {
+	return []string{string(core.ModeTabs), string(core.ModePanes), string(core.ModeSingle)}
 }
 
 // threadsOpenAsCommand is layout.threads-open-as.preview: the count the GUI's confirm dialog
@@ -21,6 +35,7 @@ type ThreadsOpenAsPreview struct {
 func (l layout) threadsOpenAsCommand() Command {
 	return Command{
 		Name: "layout.threads-open-as.preview", Title: "Preview Threads Open As", Category: layoutCategory,
+		JSON: reflect.TypeFor[ThreadsOpenAsPreview](),
 		Description: "Say what switching the setting layout.threads_open_as to --to would change, without changing anything: the thread " +
 			"tabs and composers it would close (closed threads stay in the sidebar; their linked tabs are remembered and their terminals " +
 			"keep running), the thread panes that would close with them, the other tabs it would move out of a thread's pane, and the " +
@@ -46,7 +61,9 @@ func (l layout) threadsOpenAsCommand() Command {
 			if err != nil {
 				return Result{}, layoutErr(err)
 			}
-			return Result{Message: previewWords(mode, c), JSON: ThreadsOpenAsPreview{To: string(mode), Conformed: c}}, nil
+			return Result{Message: previewWords(mode, c), JSON: ThreadsOpenAsPreview{
+				To: ThreadsOpenAs(mode), ThreadTabs: c.ThreadTabs, Composers: c.Composers, Panes: c.Panes, Moved: c.Moved, Spaces: c.Spaces,
+			}}, nil
 		},
 	}
 }

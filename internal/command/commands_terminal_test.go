@@ -119,7 +119,7 @@ func TestTerminalNewOwner(t *testing.T) {
 				t.Skip("case-insensitive paths are a macOS default")
 			}
 			term := &commandtest.Terminal{}
-			reg := command.NewRegistry()
+			reg := newRegistry()
 			if err := command.RegisterTerminal(reg, command.TerminalDeps{
 				Terminal: term,
 				Project:  &commandtest.Project{Projects: projects},
@@ -177,7 +177,7 @@ func TestTerminalClose(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			term := &commandtest.Terminal{Err: tt.backend}
-			reg := command.NewRegistry()
+			reg := newRegistry()
 			if err := command.RegisterTerminal(reg, command.TerminalDeps{Terminal: term}); err != nil {
 				t.Fatal(err)
 			}
@@ -203,7 +203,7 @@ func TestTerminalClose(t *testing.T) {
 			}
 		})
 	}
-	reg := command.NewRegistry()
+	reg := newRegistry()
 	shells := map[string]bool{"t-shell1234567": true}
 	listed := &commandtest.Terminal{Terminals: []*v1.Terminal{{Id: "t-shell1234567"}, {Id: "t-other"}}}
 	if err := command.RegisterTerminal(reg, command.TerminalDeps{
@@ -246,7 +246,7 @@ func TestTerminalList(t *testing.T) {
 		{Id: "t-3", Cwd: "/home", LiveCwd: "/home/src", Foreground: "sleep 5", State: v1.TerminalState_TERMINAL_STATE_RUNNING, Labels: termlabel.Free()},
 		{Id: "t-2", Cwd: "/tmp", State: v1.TerminalState_TERMINAL_STATE_EXITED, ExitCode: 2},
 	}}
-	reg := command.NewRegistry()
+	reg := newRegistry()
 	if err := command.RegisterTerminal(reg, command.TerminalDeps{Terminal: term}); err != nil {
 		t.Fatal(err)
 	}

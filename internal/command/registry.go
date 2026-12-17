@@ -31,7 +31,9 @@ type Registry struct {
 	projectNames ProjectNameLister
 	// data reads what pages read (same_read.go).
 	data DataBackend
-	log  *slog.Logger
+	// capDeps is what daemon.capabilities reads (RegisterCapabilities).
+	capDeps *CapabilitiesDeps
+	log     *slog.Logger
 }
 
 // SetLogger is where Invoke says that a question was skipped (Yes), and by whom. Call it

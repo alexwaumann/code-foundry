@@ -73,7 +73,7 @@ func TestTerminalNewRun(t *testing.T) {
 			if !tt.noPaste {
 				deps.BracketedPaste = func(context.Context, string) (bool, error) { return tt.paste, tt.pasteErr }
 			}
-			reg := command.NewRegistry()
+			reg := newRegistry()
 			if err := command.RegisterTerminal(reg, deps); err != nil {
 				t.Fatal(err)
 			}

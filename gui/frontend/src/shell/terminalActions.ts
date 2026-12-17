@@ -221,7 +221,7 @@ export async function runInQuickTerminal(threadId: string, command: string): Pro
 /** Runs terminal.quick and answers the rev its layout commit got (0 when it failed). */
 async function quickCommand(args: Record<string, string>): Promise<number> {
   const res = await runCommandForResult("terminal.quick", args, { quiet: true });
-  return res ? (layoutResultOf(res.resultJson)?.rev ?? 0) : 0;
+  return res ? (layoutResultOf(res.resultJson)?.revision ?? 0) : 0;
 }
 
 /** cmd+j (the three states and the linked surface: quickKeyAction). */
@@ -292,7 +292,7 @@ export async function cycleTerminals(): Promise<void> {
   if (!tab?.thread) return;
   const res = await runLayoutCommand("terminal.cycle", { tab: tab.id, focus: "true" });
   if (!res?.changed) return;
-  await afterRev(res.rev);
+  await afterRev(res.revision);
   const s = useLayoutStore.getState();
   const pane = s.spaces[s.currentSpaceId]?.focus;
   if (pane) requestPaneFocus(pane);

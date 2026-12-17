@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"fmt"
+	"reflect"
 	"strings"
 
 	"connectrpc.com/connect"
@@ -30,6 +31,7 @@ type WorkspaceOpenDeps struct {
 func RegisterWorkspaceOpen(r *Registry, d WorkspaceOpenDeps) error {
 	return r.RegisterAll(Command{
 		Name:        "workspace.open.editor",
+		JSON:        reflect.TypeFor[OpenedFolder](),
 		NoPalette:   true,
 		Title:       "Open Workspace in Editor",
 		Description: "Open a workspace's folder (its root when it has one, else its own folder) in an installed editor app.",
@@ -69,7 +71,7 @@ func RegisterWorkspaceOpen(r *Registry, d WorkspaceOpenDeps) error {
 			if op := res.Msg.GetOp(); op.GetState() != v1.GitOpState_GIT_OP_STATE_SUCCEEDED {
 				return gitOpResult(op)
 			}
-			return Result{Message: "opened " + dir + " in " + app.GetName(), JSON: map[string]string{"path": dir, "app": app.GetBundleId()}}, nil
+			return Result{Message: "opened " + dir + " in " + app.GetName(), JSON: OpenedFolder{Path: dir, App: app.GetBundleId()}}, nil
 		},
 	})
 }

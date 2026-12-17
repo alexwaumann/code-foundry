@@ -22,12 +22,13 @@ import { create, toJsonString, type MessageInitShape } from "@bufbuild/protobuf"
 import { Code, ConnectError } from "@connectrpc/connect";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import type { UiContext } from "../src/gen/codefoundry/v1/command_pb";
-import { DictationEndReason, DictationSnapshotSchema, DictationState, StartDictationResponseSchema, type DictationSessionEventSchema } from "../src/gen/codefoundry/v1/dictation_pb";
+import { DictationEndReason, DictationSnapshotSchema, DictationState, type DictationSessionEventSchema } from "../src/gen/codefoundry/v1/dictation_pb";
 import { verb, type CommandEntry } from "./command";
 import type { EmitResult } from "./emit";
 import { CommandError } from "./errors";
 import { Hub } from "./hub";
 import { publicWord } from "./publicValue";
+import type { World } from "./world";
 import type { DictationTranscript } from "../src/pagelib/operations";
 
 type SnapshotInit = MessageInitShape<typeof DictationSnapshotSchema>;
@@ -543,10 +544,11 @@ export class MockDictation {
 
   // ---- commands (internal/command/commands_dictation.go) ----
 
-  commands(): CommandEntry[] {
+  commands(world: World): CommandEntry[] {
     const off = "dictation is off (Settings → Dictation)";
     const usable = () => this.deps.enabled() && this.downloaded;
-    const snapshotJson = () => toJsonString(DictationSnapshotSchema, create(DictationSnapshotSchema, this.snapshot()));
+    // msg, and dictation as dictation.status has it now.
+    const result = async (message: string) => ({ message, resultJson: JSON.stringify(await world.operationResult("dictation.status")) });
     // EmitTo(...).CLIResult: the message only for the CLI (no view); the GUI shows the change.
     const emitted = (ctx: UiContext | undefined, view: string, params?: Record<string, string>) => this.deps.emit(view, params).cliResult(ctx);
     return [
@@ -569,15 +571,15 @@ export class MockDictation {
       verb("dictation.start", {
         run: async (_c, a) => {
           const id = await this.start(a.client ?? "cli");
-          return { message: `listening (session ${id})`, resultJson: toJsonString(StartDictationResponseSchema, create(StartDictationResponseSchema, { sessionId: id })) };
+          return result(`listening (session ${id})`);
         },
       }),
       verb("dictation.stop", {
         run: (_c, a) => {
           const id = a.session || (this.session && !this.loading ? this.session.id : "");
-          if (!id) return Promise.resolve({ message: "nobody is dictating", resultJson: "" });
+          if (!id) return result("nobody is dictating");
           this.stop(id, a.flush !== "false");
-          return Promise.resolve({ message: `stopped ${id}`, resultJson: "" });
+          return result(`stopped ${id}`);
         },
       }),
       verb("dictation.download", {
@@ -585,10 +587,7 @@ export class MockDictation {
         whyUnavailable: () => (this.downloaded ? "the model is already downloaded" : "the model is downloading"),
         run: () => {
           const s = this.startDownload();
-          return Promise.resolve({
-            message: `downloading ${s.model?.name ?? MODEL_NAME} (${megabytes(s.model?.sizeBytes ?? 0)}); dictation turns on when it finishes (dictation.status shows progress)`,
-            resultJson: toJsonString(DictationSnapshotSchema, create(DictationSnapshotSchema, s)),
-          });
+          return result(`downloading ${s.model?.name ?? MODEL_NAME} (${megabytes(s.model?.sizeBytes ?? 0)}); dictation turns on when it finishes (dictation.status shows progress)`);
         },
       }),
       verb("dictation.download.cancel", {
@@ -596,7 +595,7 @@ export class MockDictation {
         whyUnavailable: () => "the model is not downloading",
         run: () => {
           this.cancelDownload();
-          return Promise.resolve({ message: "download canceled", resultJson: snapshotJson() });
+          return result("download canceled");
         },
       }),
       verb("dictation.remove", {
@@ -604,7 +603,7 @@ export class MockDictation {
         whyUnavailable: () => "the model is not downloaded",
         run: () => {
           this.removeModel();
-          return Promise.resolve({ message: "dictation model removed", resultJson: snapshotJson() });
+          return result("dictation model removed");
         },
       }),
       verb("dictation.status", {
@@ -617,7 +616,7 @@ export class MockDictation {
             msg += `\nthis Mac: ${hw.chip}, ${String(Math.floor(hw.memoryBytes / 2 ** 30))} GB`;
             if (hw.m1Family) msg += " (an M1: each phrase takes a few seconds)";
           }
-          return Promise.resolve({ message: msg, resultJson: snapshotJson() });
+          return result(msg);
         },
       }),
     ];

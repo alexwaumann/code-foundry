@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"cmp"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"image/png"
@@ -12,7 +13,6 @@ import (
 	"strconv"
 
 	"connectrpc.com/connect"
-	"google.golang.org/protobuf/encoding/protojson"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/client"
@@ -39,9 +39,9 @@ type cliFollower struct {
 
 var cliFollowers = map[string]cliFollower{
 	"plugin.logs": {target: func(vals map[string]string, _ *v1.InvokeCommandResponse) (string, int32, bool) {
-		n, err := strconv.Atoi(vals["lines"])
+		n, err := strconv.Atoi(vals["limit"])
 		if err != nil {
-			n = 50
+			n = 200
 		}
 		return vals["name"], int32(n), true
 	}},
@@ -51,11 +51,11 @@ var cliFollowers = map[string]cliFollower{
 		flag:   "watch",
 	},
 	"plugin.dev": {onTerminal: true, target: func(_ map[string]string, res *v1.InvokeCommandResponse) (string, int32, bool) {
-		var dev v1.DevPluginResponse
-		if err := protojson.Unmarshal([]byte(res.GetResultJson()), &dev); err != nil || dev.GetPlugin().GetName() == "" {
+		var dev command.DevPlugin
+		if err := json.Unmarshal([]byte(res.GetResultJson()), &dev); err != nil || dev.Plugin.Name == "" {
 			return "", 0, false
 		}
-		return dev.GetPlugin().GetName(), 20, true
+		return dev.Plugin.Name, 20, true
 	}},
 }
 
@@ -75,11 +75,11 @@ func (cl *cli) wantsFollow(f cliFollower, flags []*argFlag) bool {
 // watchSurface prints a surface instance's updates (PluginService.WatchSurface) until
 // ctx ends: plugin surface --watch, after the first view was printed.
 func watchSurface(ctx context.Context, cl *cli, c *client.Client, res *v1.InvokeCommandResponse) error {
-	var got v1.GetSurfaceResponse
-	if err := protojson.Unmarshal([]byte(res.GetResultJson()), &got); err != nil || got.GetState().GetInstance() == "" {
+	var got command.PluginSurface
+	if err := json.Unmarshal([]byte(res.GetResultJson()), &got); err != nil || got.Instance == "" {
 		return fmt.Errorf("plugin.surface: no instance to watch")
 	}
-	inst := got.GetState().GetInstance()
+	inst := got.Instance
 	stream, err := c.Plugin.WatchSurface(ctx, connect.NewRequest(&v1.WatchSurfaceRequest{Ref: &v1.SurfaceRef{Instance: inst}}))
 	if err != nil {
 		return cl.invokeFailed("plugin.surface", err)
@@ -135,18 +135,18 @@ func writeSurfaceShot(ctx context.Context, cl *cli, c *client.Client, uctx *v1.U
 		fmt.Fprintf(cl.stderr, "code-foundry plugin.surface: %s\n", msg)
 		return errReported
 	}
-	var got v1.GetSurfaceResponse
-	if err := protojson.Unmarshal([]byte(res.GetResultJson()), &got); err != nil || got.GetState().GetInstance() == "" {
+	var got command.PluginSurface
+	if err := json.Unmarshal([]byte(res.GetResultJson()), &got); err != nil || got.Instance == "" {
 		return fail("no screenshot: no surface instance in the result")
 	}
-	if got.GetView() == nil {
+	if got.Version == 0 {
 		return fail("no screenshot: the surface sent no view yet")
 	}
 	take := func(scheme string, width, height int32) (*v1.ShotSurfaceResponse, error) {
 		r, err := c.Plugin.ShotSurface(ctx, connect.NewRequest(&v1.ShotSurfaceRequest{
 			Ref:        &v1.SurfaceRef{Plugin: vals["name"], Surface: vals["surface"], Context: uctx},
-			Instance:   got.GetState().GetInstance(),
-			MinVersion: got.GetView().GetVersion(),
+			Instance:   got.Instance,
+			MinVersion: got.Version,
 			Width:      width, Height: height, Scheme: scheme,
 		}))
 		if err != nil {

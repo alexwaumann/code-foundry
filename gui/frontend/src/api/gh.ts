@@ -1,4 +1,4 @@
-import { create, fromJsonString } from "@bufbuild/protobuf";
+import { create } from "@bufbuild/protobuf";
 import {
   CheckConclusion,
   CheckRollupState,
@@ -735,55 +735,37 @@ export function isNotFoundMessage(message: string | null | undefined): boolean {
   return (message ?? "").startsWith(NOT_FOUND_PREFIX);
 }
 
-/** The new pull request in pr.revert's result JSON (RevertPullRequestResponse); null if it has none. */
-export function parseRevertResult(resultJson: string): { number: number; url: string } | null {
+/** The new pull request's number in pr.revert's result JSON ({number}); null if it has none. */
+export function parseRevertResult(resultJson: string): { number: number } | null {
   try {
-    const v = JSON.parse(resultJson) as { number?: unknown; url?: unknown };
+    const v = JSON.parse(resultJson) as { number?: unknown };
     const number = Number(v.number);
     if (!Number.isInteger(number) || number <= 0) return null;
-    return { number, url: typeof v.url === "string" ? v.url : "" };
+    return { number };
   } catch {
     return null;
   }
 }
 
-/** What pr.merge did, from its result JSON (MergePullRequestResponse); null if it is not one. */
-export function parseMergeResult(resultJson: string): { merged: boolean; sha: string; message: string; branchDeleted: boolean } | null {
+/** What pr.merge did, from its result JSON ({merged, branchDeleted}); null if it is not one. */
+export function parseMergeResult(resultJson: string): { merged: boolean; branchDeleted: boolean } | null {
   try {
-    const v = JSON.parse(resultJson) as { merged?: unknown; sha?: unknown; message?: unknown; branchDeleted?: unknown } | null;
+    const v = JSON.parse(resultJson) as { merged?: unknown; branchDeleted?: unknown } | null;
     if (!v || typeof v !== "object") return null;
-    return {
-      merged: v.merged === true,
-      sha: typeof v.sha === "string" ? v.sha : "",
-      message: typeof v.message === "string" ? v.message : "",
-      branchDeleted: v.branchDeleted === true,
-    };
+    return { merged: v.merged === true, branchDeleted: v.branchDeleted === true };
   } catch {
     return null;
   }
 }
 
 /**
- * The thread id in pr.ask's, pr.explain's or pr.fix.findings' result JSON (protojson of
- * the created Thread); null when there is none.
+ * The thread id in pr.ask's, pr.explain's or pr.fix.findings' result JSON (the thread as
+ * thread.get has it); null when there is none.
  */
 export function parseThreadResult(resultJson: string): string | null {
   try {
     const v = JSON.parse(resultJson) as { id?: unknown } | null;
     return typeof v?.id === "string" && v.id !== "" ? v.id : null;
-  } catch {
-    return null;
-  }
-}
-
-/**
- * The detail in pr.refresh's result JSON (protojson of PullRequestDetail, what the daemon
- * just fetched); null when it is not one (an older daemon, or no pull request in it).
- */
-export function parseRefreshResult(resultJson: string): PullRequestDetailView | null {
-  try {
-    const d = fromJsonString(PullRequestDetailSchema, resultJson, { ignoreUnknownFields: true });
-    return d.pullRequest ? toPullRequestDetailView(d) : null;
   } catch {
     return null;
   }

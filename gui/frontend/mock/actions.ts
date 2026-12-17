@@ -24,19 +24,18 @@
  * precondition: this project already has…"), which Connect's rawMessage keeps.
  */
 import { randomBytes } from "node:crypto";
-import { create, toJsonString, type MessageInitShape } from "@bufbuild/protobuf";
+import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { timestampDate, timestampFromDate, TimestampSchema } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
 import {
   ActionIcon,
   ActionPickSource,
   ActionRunMode,
-  ActionRunSchema,
+  type ActionRunSchema,
   ActionRunState,
   ActionRunTrigger,
-  ActionSchema,
-  LastActionRunResponseSchema,
-  ListActionsResponseSchema,
+  type ActionSchema,
+  type LastActionRunResponseSchema,
   type ActionEventSchema,
   type ActionRunRecordSchema,
 } from "../src/gen/codefoundry/v1/action_pb";
@@ -45,6 +44,7 @@ import { verb, type CommandEntry } from "./command";
 import { callSignal, expandPath, goQuote } from "./invoke";
 import { CommandError } from "./errors";
 import type { InvokeOut } from "./gitops";
+import type { World } from "./world";
 
 export type ActionEventInit = MessageInitShape<typeof ActionEventSchema>;
 type ActionInit = MessageInitShape<typeof ActionSchema>;
@@ -976,7 +976,7 @@ export class MockActions {
   }
 
   /** waitRun: a background run's output, then a line with the exit code, which is also the result's. */
-  private async waitMessage(id: string, signal?: AbortSignal): Promise<InvokeWithCode> {
+  private async waitMessage(world: World, id: string, signal?: AbortSignal): Promise<InvokeWithCode> {
     const run = await this.waitRun(id, signal);
     const code = run.exitCode ?? 0;
     let msg = "";
@@ -991,7 +991,10 @@ export class MockActions {
     if (run.mode === ActionRunMode.TERMINAL && code === -1) msg += `terminal ${term} was closed before ${name} finished (run ${runId})`;
     else if (run.mode === ActionRunMode.TERMINAL) msg += `${name} exited with code ${String(code)} in terminal ${term} (run ${runId})`;
     else msg += `${name} exited with code ${String(code)} (run ${runId})`;
-    return { message: msg, resultJson: toJsonString(ActionRunSchema, create(ActionRunSchema, run)), exitCode: code < 0 || code > 255 ? 1 : code };
+    // The run as action.run.get has it, with what a run in the background printed.
+    const got = await world.operationResult("action.run.get", { id: runId }) as Record<string, unknown>;
+    const printed = run.mode === ActionRunMode.BACKGROUND ? { ...(run.output ? { output: run.output } : {}), ...(run.outputTruncated ? { truncated: true } : {}) } : {};
+    return { message: msg, resultJson: JSON.stringify({ ...got, ...printed }), exitCode: code < 0 || code > 255 ? 1 : code };
   }
 
   /** formatPick: the action a thread's card offers and why; "" without one. */
@@ -1005,21 +1008,22 @@ export class MockActions {
   }
 
   /** The action.* commands (internal/command/commands_action.go). */
-  commands(): CommandEntry[] {
+  commands(world: World): CommandEntry[] {
     // canUseActions, canStartShell.
     const canUse = (ctx: UiContext | undefined) => Boolean(ctx?.activeThreadId || ctx?.activeProjectId || ctx?.activeWorktreePath || !ctx?.activeView);
     const canRun = (ctx: UiContext | undefined) => Boolean(ctx?.activeThreadId || ctx?.activeWorktreePath || !ctx?.activeView);
     const whyNoProject = () => noProject;
     const icon = (name: string | undefined) => ICONS.find((x) => x.name === (name || "play"))?.icon ?? ActionIcon.UNSPECIFIED;
-    const actionJson = (a: ActionInit) => toJsonString(ActionSchema, create(ActionSchema, a));
-    const runJson = (r: RunInit) => toJsonString(ActionRunSchema, create(ActionRunSchema, r));
-    const listJson = (res: ReturnType<MockActions["list"]>) => toJsonString(ListActionsResponseSchema, create(ListActionsResponseSchema, res));
+    // The action as action.get has it, a run as action.run.get has it, and a read's result.
+    const read = async (name: string, args: Record<string, unknown>) => JSON.stringify(await world.operationResult(name, args));
+    const actionJson = (a: ActionInit) => read("action.get", { id: a.id ?? "" });
+    const runJson = (r: RunInit) => read("action.run.get", { id: r.id ?? "" });
     const noActions = "no actions in this project (add one: code-foundry action add <name> --command '<command line>')";
     return [
       verb("action.list", {
         when: canUse,
         whyUnavailable: whyNoProject,
-        run: (ctx, args) => {
+        run: async (ctx, args) => {
           const projectId = this.projectFor(ctx, args);
           const res = this.list(projectId);
           const thread = ctx?.activeThreadId ?? "";
@@ -1050,13 +1054,13 @@ export class MockActions {
                 ]);
           const pick = this.pickLine(this.lastRun(projectId, thread), thread, now);
           if (pick) message += `\n${pick}`;
-          return Promise.resolve({ message, resultJson: listJson(res) });
+          return { message, resultJson: await read("action.list", { project: projectId }) };
         },
       }),
       verb("action.add", {
         when: canUse,
         whyUnavailable: whyNoProject,
-        run: (ctx, args) => {
+        run: async (ctx, args) => {
           const a = this.create({
             projectId: this.projectFor(ctx, args),
             name: args.name ?? "",
@@ -1065,13 +1069,13 @@ export class MockActions {
             inTerminal: args["in-terminal"] === "true",
             onWorktreeCreate: args["on-worktree-create"] === "true",
           });
-          return Promise.resolve({ message: `added action ${a.name ?? ""} (${a.id ?? ""})`, resultJson: actionJson(a) });
+          return { message: `added action ${a.name ?? ""} (${a.id ?? ""})`, resultJson: await actionJson(a) };
         },
       }),
       verb("action.edit", {
         when: canUse,
         whyUnavailable: whyNoProject,
-        run: (ctx, args) => {
+        run: async (ctx, args) => {
           const a = this.find(ctx, args);
           const has = (name: string) => args[name] !== undefined;
           if (!["name", "command", "icon", "in-terminal", "on-worktree-create", "position"].some(has)) {
@@ -1086,7 +1090,7 @@ export class MockActions {
             onWorktreeCreate: has("on-worktree-create") ? args["on-worktree-create"] === "true" : undefined,
             position: has("position") ? Number(args.position) : undefined,
           });
-          return Promise.resolve({ message: `updated action ${out.name ?? ""}`, resultJson: actionJson(out) });
+          return { message: `updated action ${out.name ?? ""}`, resultJson: await actionJson(out) };
         },
       }),
       verb("action.remove", {
@@ -1095,7 +1099,7 @@ export class MockActions {
         run: (ctx, args) => {
           const a = this.find(ctx, args);
           this.delete(a.id);
-          return Promise.resolve({ message: `removed action ${a.name}`, resultJson: "" });
+          return `removed action ${a.name}`;
         },
       }),
       verb("action.run", {
@@ -1122,35 +1126,36 @@ export class MockActions {
           if (args.wait === "true") {
             const signal = callSignal(ctx);
             try {
-              return await this.waitMessage(run.id ?? "", signal);
+              return await this.waitMessage(world, run.id ?? "", signal);
             } catch (err) {
               // The caller went away: the background run it started for itself stops too (stopAbandoned).
               if (signal?.aborted && run.mode === ActionRunMode.BACKGROUND) this.stopRun(run.id ?? "");
               throw err;
             }
           }
-          if (run.mode === ActionRunMode.TERMINAL) return { message: `started ${run.actionName ?? ""} in terminal ${run.terminalId ?? ""} (run ${run.id ?? ""})${tab}`, resultJson: runJson(run) };
-          return { message: `started ${run.actionName ?? ""} in the background (run ${run.id ?? ""}); \`code-foundry action wait ${run.id ?? ""}\` prints its output`, resultJson: runJson(run) };
+          if (run.mode === ActionRunMode.TERMINAL) return { message: `started ${run.actionName ?? ""} in terminal ${run.terminalId ?? ""} (run ${run.id ?? ""})${tab}`, resultJson: await runJson(run) };
+          return { message: `started ${run.actionName ?? ""} in the background (run ${run.id ?? ""}); \`code-foundry action wait ${run.id ?? ""}\` prints its output`, resultJson: await runJson(run) };
         },
       }),
       verb("action.wait", {
-        run: (ctx, args) => this.waitMessage(args.run ?? "", callSignal(ctx)),
+        run: (ctx, args) => this.waitMessage(world, args.run ?? "", callSignal(ctx)),
       }),
       verb("action.stop", {
-        run: (_ctx, args) => {
+        run: async (_ctx, args) => {
           const run = this.stopRun(args.run ?? "");
           const message =
             run.state === ActionRunState.EXITED
               ? `${run.actionName ?? ""} had finished already, with code ${String(run.exitCode ?? 0)} (run ${run.id ?? ""})`
               : `stopping ${run.actionName ?? ""} (run ${run.id ?? ""})`;
-          return Promise.resolve({ message, resultJson: runJson(run) });
+          return { message, resultJson: await runJson(run) };
         },
       }),
       verb("action.runs", {
         when: canUse,
         whyUnavailable: whyNoProject,
-        run: (ctx, args) => {
-          const res = this.list(this.projectFor(ctx, args));
+        run: async (ctx, args) => {
+          const projectId = this.projectFor(ctx, args);
+          const res = this.list(projectId);
           const message =
             res.runs.length === 0
               ? "no action runs in this project since the daemon started"
@@ -1168,18 +1173,18 @@ export class MockActions {
                       r.ports.map((p) => `localhost:${String(p)}`).join(", "),
                     ]),
                 ]);
-          return Promise.resolve({ message, resultJson: listJson(res) });
+          return { message, resultJson: await read("action.runs", { project: projectId }) };
         },
       }),
       verb("action.last", {
         when: canUse,
         whyUnavailable: whyNoProject,
-        run: (ctx, args) => {
+        run: async (ctx, args) => {
           const thread = args.thread ?? "";
           const projectId = this.projectFor({ ...(ctx ?? {}), activeThreadId: thread } as UiContext, args);
           const pick = this.lastRun(projectId, thread);
           const message = this.pickLine(pick, thread, Date.now()) || noActions;
-          return Promise.resolve({ message, resultJson: toJsonString(LastActionRunResponseSchema, create(LastActionRunResponseSchema, pick)) });
+          return { message, resultJson: await read("action.last", { project: projectId, ...(thread ? { thread } : {}) }) };
         },
       }),
     ];

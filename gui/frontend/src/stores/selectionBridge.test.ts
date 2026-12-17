@@ -4,7 +4,7 @@ import { layoutOf, pane, row, seedLayout, space, tab } from "@/test/shellLayout"
 
 const applyLayoutOp = vi.fn<(op: LayoutOpView) => Promise<LayoutApplyView>>();
 vi.mock("@/api/layout", async (orig) => ({ ...(await orig<typeof import("@/api/layout")>()), applyLayoutOp: (op: LayoutOpView) => applyLayoutOp(op) }));
-const runLayoutCommand = vi.fn<(name: string, args: Record<string, string>) => Promise<{ rev: number; changed: boolean; tab?: string } | null>>();
+const runLayoutCommand = vi.fn<(name: string, args: Record<string, string>) => Promise<{ revision: number; changed: boolean; tabId?: string } | null>>();
 vi.mock("@/shell/commands", () => ({
   runLayoutCommand: (name: string, args: Record<string, string>) => runLayoutCommand(name, args),
   focusTabNow: (id: string) => runLayoutCommand("tab.focus", { tab: id, focus: "true" }),
@@ -141,7 +141,7 @@ describe("the bridge", () => {
     stop = startSelectionBridge();
     expect(useUiStore.getState().selection).toEqual({ kind: "thread", id: "s-1" });
 
-    runLayoutCommand.mockResolvedValue({ rev: 2, changed: true });
+    runLayoutCommand.mockResolvedValue({ revision: 2, changed: true });
     useUiStore.getState().select({ kind: "thread", id: "s-4" }, { focusPrompt: true });
     // Shown at once; the layout follows.
     expect(useUiStore.getState().selection).toEqual({ kind: "thread", id: "s-4" });
@@ -162,7 +162,7 @@ describe("the bridge", () => {
     await seedLayout(layoutOf([space(pane("p-1", [tab("t-s1", "thread", "s-1")]), "p-1")]));
     stop = startSelectionBridge();
     const before = useShellViewStore.getState().focusRequest.seq;
-    runLayoutCommand.mockResolvedValue({ rev: 2, changed: true, tab: "t-s4" });
+    runLayoutCommand.mockResolvedValue({ revision: 2, changed: true, tabId: "t-s4" });
     useUiStore.getState().select({ kind: "thread", id: "s-4" }, { focusPrompt: true });
     await vi.waitFor(() => {
       expect(useShellViewStore.getState().focusRequest).toEqual({ paneId: "p-1", seq: before + 1 });
@@ -174,7 +174,7 @@ describe("the bridge", () => {
     await seedLayout(two("t-s1", 1));
     stop = startSelectionBridge();
     const answers: (() => void)[] = [];
-    runLayoutCommand.mockImplementation(() => new Promise((resolve) => answers.push(() => { resolve({ rev: 2, changed: true }); })));
+    runLayoutCommand.mockImplementation(() => new Promise((resolve) => answers.push(() => { resolve({ revision: 2, changed: true }); })));
     useUiStore.getState().select({ kind: "thread", id: "s-2" });
     useUiStore.getState().select({ kind: "thread", id: "s-1" });
     expect(useUiStore.getState().selection).toEqual({ kind: "thread", id: "s-1" });
@@ -205,7 +205,7 @@ describe("the bridge", () => {
     // The sidebar is up before the pane grid: the click selects the thread the store's way.
     useUiStore.getState().select({ kind: "thread", id: "s-4" });
     await seedLayout(layoutOf([space(null, "")]));
-    runLayoutCommand.mockResolvedValue({ rev: 2, changed: true });
+    runLayoutCommand.mockResolvedValue({ revision: 2, changed: true });
     stop = startSelectionBridge();
     expect(runLayoutCommand).toHaveBeenCalledWith("thread.open", { id: "s-4", focus: "true" });
     expect(useUiStore.getState().selection).toEqual({ kind: "thread", id: "s-4" });

@@ -57,7 +57,7 @@ func TestThemeReset(t *testing.T) {
 			themes.Load()
 			themes.OnChange(func(s *usertheme.Snapshot) { store.SetThemes(s.Set()) })
 			showing := func() (string, bool) { return tt.showing, tt.showing != "" }
-			reg := command.NewRegistry()
+			reg := newRegistry()
 			if err := command.RegisterTheme(reg, command.ThemeDeps{Settings: api.NewSettings(store), Themes: themes, Showing: showing}); err != nil {
 				t.Fatal(err)
 			}

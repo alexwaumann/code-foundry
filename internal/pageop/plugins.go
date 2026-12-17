@@ -3,6 +3,8 @@ package pageop
 import (
 	"context"
 	"slices"
+	"sort"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -140,7 +142,28 @@ func (pluginLogs) Normalize(a *pageapi.PluginLogsArgs) error {
 	if err := checkLimit(&a.Limit, defaultLogLines, maxLogLines); err != nil {
 		return err
 	}
+	if a.Before != "" && a.After != "" {
+		return pageapi.Errorf(pageapi.Invalid, "before and after together: give one")
+	}
+	for _, cursor := range []string{a.Before, a.After} {
+		if _, err := logCursor(cursor); err != nil {
+			return err
+		}
+	}
 	return normalizePlugin(&a.Name)
+}
+
+// logCursor is the seq of a line that a page's before or after names, 0 for none. It is the
+// seq written out, which the page only gives back.
+func logCursor(cursor string) (uint64, error) {
+	if cursor == "" {
+		return 0, nil
+	}
+	seq, err := strconv.ParseUint(cursor, 10, 64)
+	if err != nil || seq == 0 {
+		return 0, pageapi.Errorf(pageapi.Invalid, "%q is no before or after of plugin.logs", cursor)
+	}
+	return seq, nil
 }
 
 func (p pluginLogs) Read(ctx context.Context, a pageapi.PluginLogsArgs) (out pageapi.PluginLog, err error) {
@@ -149,23 +172,47 @@ func (p pluginLogs) Read(ctx context.Context, a pageapi.PluginLogsArgs) (out pag
 		return out, noPlugin(err, a.Name)
 	}
 	lines := res.GetLines() // all that are in memory
-	if a.Before > 0 {
-		if i := slices.IndexFunc(lines, func(l *v1.PluginLogLine) bool { return l.GetSeq() >= uint64(a.Before) }); i >= 0 {
-			lines = lines[:i]
-		}
+	before, _ := logCursor(a.Before)
+	after, _ := logCursor(a.After)
+	// From after on, the first lines; else the last, before before when it is given.
+	first, end := 0, len(lines)
+	if before > 0 {
+		end = sort.Search(len(lines), func(i int) bool { return lines[i].GetSeq() >= before })
 	}
-	first, text := len(lines), 0
-	for first > 0 && len(lines)-first < a.Limit {
-		if text += len(lines[first-1].GetText()); text > maxLogText {
-			break
-		}
-		first--
+	if after > 0 {
+		first = sort.Search(len(lines), func(i int) bool { return lines[i].GetSeq() > after })
 	}
-	out = pageapi.PluginLog{Path: res.GetPath(), Earlier: first > 0}
-	for _, l := range lines[first:] {
-		out.Lines = append(out.Lines, pageapi.PluginLogLine{
+	text := 0
+	if after > 0 {
+		last := first
+		for last < end && last-first < a.Limit {
+			if text += len(lines[last].GetText()); text > maxLogText && last > first {
+				break
+			}
+			last++
+		}
+		end = last
+	} else {
+		start := end
+		for start > first && end-start < a.Limit {
+			if text += len(lines[start-1].GetText()); text > maxLogText && start < end {
+				break
+			}
+			start--
+		}
+		first = start
+	}
+	out = pageapi.PluginLog{Items: []pageapi.PluginLogLine{}, Path: res.GetPath()}
+	for _, l := range lines[first:end] {
+		out.Items = append(out.Items, pageapi.PluginLogLine{
 			Seq: int32(l.GetSeq()), At: timeOf(l.GetTime()), Source: closed[pageapi.PluginLogSource](l.GetSource()), Level: closed[pageapi.PluginLogLevel](l.GetLevel()), Text: l.GetText(),
 		})
+	}
+	if first > 0 && first < end {
+		out.Before = strconv.FormatUint(lines[first].GetSeq(), 10)
+	}
+	if end < len(lines) && first < end {
+		out.After = strconv.FormatUint(lines[end-1].GetSeq(), 10)
 	}
 	return out, nil
 }

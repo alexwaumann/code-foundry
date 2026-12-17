@@ -9,6 +9,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/api"
 	"github.com/alexwaumann/code-foundry/internal/bus"
 	"github.com/alexwaumann/code-foundry/internal/command"
+	"github.com/alexwaumann/code-foundry/internal/pageop/pageoptest"
 	"github.com/alexwaumann/code-foundry/internal/store/workspace"
 	"github.com/alexwaumann/code-foundry/internal/store/workspace/workspacetest"
 )
@@ -17,8 +18,11 @@ func newWorkspaceRegistry(t *testing.T) (*command.Registry, *workspacetest.Fake)
 	t.Helper()
 	b := bus.New()
 	fake := workspacetest.New(b)
-	reg := command.NewRegistry()
-	if err := command.RegisterWorkspace(reg, api.NewWorkspace(fake)); err != nil {
+	reg := newRegistry()
+	d := pageoptest.Deps()
+	d.Workspace = api.NewWorkspace(fake)
+	reg.SetData(pageData(t, d))
+	if err := command.RegisterWorkspace(reg, d.Workspace); err != nil {
 		t.Fatal(err)
 	}
 	return reg, fake

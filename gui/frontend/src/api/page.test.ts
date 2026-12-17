@@ -27,13 +27,14 @@ it("reads the trust of a page the user, a thread or nobody trusts", () => {
 it("reads a page's saved keys only for the page asked about", async () => {
   const identity = { path: "/h/a.html", artifactId: "a" };
   const read = (over: object) => {
-    invokeCommand.mockResolvedValue({ resultJson: JSON.stringify({ path: identity.path, artifact_id: "a", trusted: true, trust_revision: "r", ...over }) });
+    invokeCommand.mockResolvedValue({ resultJson: JSON.stringify({ path: identity.path, artifactId: "a", trusted: true, etag: "r", credentials: [], ...over }) });
     return getPageKeys(identity, {} as Parameters<typeof getPageKeys>[1], new AbortController().signal);
   };
   const credentials = [{ key: "tracker", service: "https://api.test" }];
   await expect(read({ credentials })).resolves.toEqual({ revision: "r", keys: credentials });
   await expect(read({})).resolves.toEqual({ revision: "r", keys: [] });
-  await expect(read({ artifact_id: "b" })).rejects.toThrow(/changed/);
+  await expect(read({ credentials: [{ key: "any" }] })).resolves.toEqual({ revision: "r", keys: [{ key: "any", service: "" }] });
+  await expect(read({ artifactId: "b" })).rejects.toThrow(/changed/);
   await expect(read({ path: "/h/b.html" })).rejects.toThrow(/changed/);
 });
 

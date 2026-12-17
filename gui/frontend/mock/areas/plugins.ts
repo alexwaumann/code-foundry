@@ -8,37 +8,27 @@
  * PluginService as internal/api/plugin*.go serves it; WatchSurface stays in mock/server.ts,
  * where streams are counted.
  */
-import { create, toJsonString, type DescMessage, type MessageInitShape } from "@bufbuild/protobuf";
+import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { CallOrigin, type UiContext } from "../../src/gen/codefoundry/v1/command_pb";
 import {
-  BrowsePluginsResponseSchema,
-  DevPluginResponseSchema,
-  DisablePluginResponseSchema,
-  EnablePluginResponseSchema,
   GetSurfaceResponseSchema,
-  InstallPluginResponseSchema,
-  ListPluginSecretsResponseSchema,
-  ListPluginsResponseSchema,
-  PluginEnvironmentResponseSchema,
-  PluginLogsResponseSchema,
   PluginService,
-  RestartPluginResponseSchema,
   SurfacePhase,
+  SurfacePhaseSchema,
   SurfaceActRequestSchema,
   SurfaceRefSchema,
-  UninstallPluginResponseSchema,
-  UpdatePluginsResponseSchema,
 } from "../../src/gen/codefoundry/v1/plugin_pb";
-import { ListTerminalsResponseSchema } from "../../src/gen/codefoundry/v1/terminal_pb";
-import { ListThreadsResponseSchema } from "../../src/gen/codefoundry/v1/thread_lifecycle_pb";
+import type { PluginLog, Plugins, TerminalListResult } from "../../src/pagelib/operations";
 import { verb, type CommandEntry } from "../command";
 import { CommandError } from "../errors";
 import { folderInfo, HOME } from "../filesystem";
 import type { InvokeOut } from "../gitops";
 import { answerIn, callerUnnamed, confirmDigest } from "../invoke";
 import { pageResource } from "../pageResources";
+import { pageOperations } from "../../src/api/pageOperations";
+import { publicValue } from "../publicValue";
 import { pluginPageActions } from "../artifactActions";
 import { changePageWatches, settlePageWatches, watchPage } from "../pageWatches";
 import {
@@ -68,10 +58,8 @@ import type { AreaCommands, AreaService } from "./area";
 
 type SurfaceInit = MessageInitShape<typeof GetSurfaceResponseSchema>;
 
-/** A command's result with JSON: protojson for a message (Result.EncodeJSON). */
-function out<S extends DescMessage>(message: string, schema: S, init: MessageInitShape<S>): Promise<InvokeOut> {
-  return Promise.resolve({ message, resultJson: toJsonString(schema, create(schema, init)) });
-}
+/** A command's result with its JSON. */
+const out = (message: string, json: unknown): Promise<InvokeOut> => Promise.resolve({ message, resultJson: JSON.stringify(json) });
 
 const yes = (a: Record<string, string>, k: string) => a[k] === "true";
 const int = (a: Record<string, string>, k: string) => Number(a[k] ?? 0) || 0;
@@ -179,12 +167,12 @@ function pluginNew(world: World, name: string, parent: string, owner: string, fr
   world.plugins.scaffolded.add(dir);
   if (frontend) {
     const files = ["plugin.json", "tsconfig.json", "ui/activity.svg", "ui/app.js", "ui/index.html", "ui/overview.js", "ui/style.css", "ui/thread.html", "ui/thread.js", "package.json", "sdk.d.ts"];
-    return { message: `created ${dir} (${String(files.length)} files)\ncd ${quoteArg(dir)} && code-foundry plugin dev "$PWD" --watch --follow=false`, resultJson: JSON.stringify({ dir, module: "", files }) };
+    return { message: `created ${dir} (${String(files.length)} files)\ncd ${quoteArg(dir)} && code-foundry plugin dev "$PWD" --watch --follow=false`, resultJson: JSON.stringify({ dir, files, finish: [] }) };
   }
   const module = owner ? `github.com/${owner}/${DIR_PREFIX}${name}` : `${DIR_PREFIX}${name}`;
   const lines = [`created ${dir} (module ${module}, ${String(SCAFFOLD_FILES.length)} files)`, `next: cd ${quoteArg(dir)} && code-foundry plugin dev "$PWD" --watch --follow=false`];
   if (!owner) lines.push(`before publishing: go mod edit -module github.com/<owner>/${DIR_PREFIX}${name}`);
-  return { message: lines.join("\n"), resultJson: JSON.stringify({ dir, module, files: SCAFFOLD_FILES }) };
+  return { message: lines.join("\n"), resultJson: JSON.stringify({ dir, module, files: SCAFFOLD_FILES, finish: [] }) };
 }
 
 // -------------------------------------------------------------------------------------
@@ -198,6 +186,39 @@ function threadPlace(world: World, t: { projectId?: string; workspaceId?: string
     return w ? `${r.name}@${w.branch}` : r.name;
   }
   return t.projectId || (t.worktreePath ?? "").split("/").filter(Boolean).pop() || ".";
+}
+
+// -------------------------------------------------------------------------------------
+// plugin.surface's and plugin.act's JSON (commands_plugin_surface_json.go PluginSurface)
+
+type StateInit = NonNullable<SurfaceInit["state"]>;
+
+/** SurfaceStateOf: the part of the JSON that the surface's state says. */
+function surfaceStateOf(st: StateInit | undefined): Record<string, unknown> {
+  return {
+    instance: st?.instance ?? "", phase: publicValue(SurfacePhaseSchema, st?.phase ?? SurfacePhase.UNSPECIFIED), ...(st?.message ? { notice: st.message } : {}),
+    pageErrors: (st?.pageErrors ?? []).map((e) => ({ message: e.message ?? "", failed: e.failed ?? false, count: e.count ?? 0 })),
+    version: 0,
+  };
+}
+
+/** SurfaceOf: res as plugin.surface prints it; page says whether the view's page goes in. */
+function surfaceOf(res: SurfaceInit, page: boolean): Record<string, unknown> {
+  const out = surfaceStateOf(res.state);
+  if (res.view) {
+    out.version = Number(res.view.version ?? 0);
+    if (page && res.view.pageJson && validJson(res.view.pageJson)) out.page = JSON.parse(res.view.pageJson) as unknown;
+  }
+  return out;
+}
+
+function validJson(s: string): boolean {
+  try {
+    JSON.parse(s);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 // -------------------------------------------------------------------------------------
@@ -245,21 +266,26 @@ async function pluginPage(world: World, ctx: UiContext | undefined, a: Record<st
   const { instance = "", version = 0n, preferencesId: binding = "", frontend, pageAssets, pageJson = "{}" } = view;
   const asked = int(a, "version");
   if (asked && BigInt(asked) !== version) throw new CommandError("unavailable", `page version ${String(asked)} is stale (current version ${String(version)})`, true);
-  const said = { instance, version: Number(version) };
+  const said = { ...surfaceStateOf(state), instance, version: Number(version) };
+  const done = (json: Record<string, unknown>) => {
+    const message = JSON.stringify(json);
+    return { message, resultJson: message };
+  };
   if (a.request !== undefined) {
     const data = await world.plugins.requestPageBackend({ instance, version, binding, name: a.request, inputJson: a.args ?? "{}", ...(ref.context ? { context: ref.context } : {}) });
-    const message = JSON.stringify({ ...said, request: a.request, data: JSON.parse(data) as unknown });
-    return { message, resultJson: message };
+    return done({ ...said, request: a.request, data: JSON.parse(data) as unknown });
   }
   const page = JSON.parse(pageJson) as MockPage;
-  const message = JSON.stringify({
-    ...said,
-    ...(!frontend && { details: { ...(page.summary && { summary: page.summary }), labels: Object.fromEntries((page.actions ?? []).map((x) => [x.key, x.label])) } }),
-    ...(frontend
-      ? { kind: "frontend", entry: frontend.entry, model: JSON.parse(frontend.contextJson ?? "{}") as unknown, reads: frontend.reads, commands: frontend.commands }
-      : { kind: "packaged", key: page.key, entry: pageAssets?.entry, title: page.title, model: page.model, actions: page.actions?.map((x) => x.key), requests: page.requests }),
-  });
-  return { message, resultJson: message };
+  // inspectPage: a frontend page's reads and commands with the names of their args.
+  const operations = (names: string[] | undefined) => (names ?? []).map((name) => ({ name, args: Object.keys(pageOperations.get(name)?.args ?? {}) }));
+  const model = frontend
+    ? { kind: "frontend", entry: frontend.entry, model: JSON.parse(frontend.contextJson ?? "{}") as unknown, actions: [], requests: [], reads: operations(frontend.reads), commands: operations(frontend.commands) }
+    : {
+      kind: "packaged", ...(page.key ? { key: page.key } : {}), ...(pageAssets?.entry ? { entry: pageAssets.entry } : {}), ...(page.title ? { title: page.title } : {}),
+      ...(page.summary ? { summary: page.summary } : {}), model: page.model ?? null,
+      actions: (page.actions ?? []).map((x) => ({ key: x.key, label: x.label })), requests: page.requests ?? [], reads: [], commands: [],
+    };
+  return done({ ...said, model });
 }
 
 async function pluginAct(world: World, ctx: UiContext | undefined, a: Record<string, string>): Promise<InvokeOut> {
@@ -283,7 +309,8 @@ async function pluginAct(world: World, ctx: UiContext | undefined, a: Record<str
     });
   }
   const acted = await world.plugins.act(create(SurfaceActRequestSchema, { ref, instance: view.instance ?? "", version, action: key, ...(ref.context && { context: ref.context }) }));
-  const res: { version: number; surface?: unknown } = { version: Number(acted) };
+  // The view acted on, until the one after it is read.
+  const res = { ...surfaceOf(got, false), version: Number(acted), acted: key };
   const msg = `acted on ${key} (view version ${acted.toString()})`;
   if (yes(a, "quiet")) return { message: msg, resultJson: JSON.stringify(res) };
   let after: SurfaceInit;
@@ -292,8 +319,7 @@ async function pluginAct(world: World, ctx: UiContext | undefined, a: Record<str
   } catch (err) {
     return { message: `${msg}\n(the view after it: ${goError(err)})`, resultJson: JSON.stringify(res) };
   }
-  res.surface = JSON.parse(toJsonString(GetSurfaceResponseSchema, create(GetSurfaceResponseSchema, after))) as unknown;
-  return { message: `${msg}\n${formatSurface(after)}`, resultJson: JSON.stringify(res) };
+  return { message: `${msg}\n${formatSurface(after)}`, resultJson: JSON.stringify({ ...surfaceOf(after, true), acted: key }) };
 }
 
 // -------------------------------------------------------------------------------------
@@ -301,31 +327,30 @@ async function pluginAct(world: World, ctx: UiContext | undefined, a: Record<str
 
 export const commands: AreaCommands = (world) => {
   const plugins = world.plugins;
+  // A change to plugin name: msg, and the plugin as plugin.get has it now.
+  const pluginResult = async (msg: string, name: string) => out(msg, await world.operationResult("plugin.get", { name }));
   const entries: CommandEntry[] = [
     verb("plugin.list", {
-      run: (ctx) => {
-        const list = plugins.list(uiContext(ctx));
-        return out(formatPlugins(list, plugins.dirs().pluginsDir), ListPluginsResponseSchema, { plugins: list, ...plugins.dirs() });
-      },
+      run: async (ctx) => out(formatPlugins(plugins.list(uiContext(ctx)), plugins.dirs().pluginsDir), await world.operationResult("plugin.list")),
     }),
     verb("plugin.enable", {
       confirmIf: (_ctx, a) => plugins.pluginMsg(a.name ?? "")?.needsConsent ?? false,
       confirm: (_ctx, a) => plugins.pluginMsg(a.name ?? "")?.consentText ?? "",
       run: (_ctx, a) => {
         const res = plugins.enable(a.name ?? "", true, a["consent-digest"] ?? "");
-        return out(enabledMessage(res.plugin), EnablePluginResponseSchema, res);
+        return pluginResult(enabledMessage(res.plugin), a.name ?? "");
       },
     }),
     verb("plugin.disable", {
       run: (_ctx, a) => {
-        const p = plugins.disable(a.name ?? "");
-        return out(`disabled ${a.name ?? ""}`, DisablePluginResponseSchema, { plugin: p });
+        plugins.disable(a.name ?? "");
+        return pluginResult(`disabled ${a.name ?? ""}`, a.name ?? "");
       },
     }),
     verb("plugin.restart", {
       run: (_ctx, a) => {
         const p = plugins.restart(a.name ?? "");
-        return out(`restarted ${a.name ?? ""} (${pluginStateWord(p.state)})`, RestartPluginResponseSchema, { plugin: p });
+        return pluginResult(`restarted ${a.name ?? ""} (${pluginStateWord(p.state)})`, a.name ?? "");
       },
     }),
     verb("plugin.reload", {
@@ -335,11 +360,12 @@ export const commands: AreaCommands = (world) => {
       },
     }),
     verb("plugin.logs", {
-      run: (_ctx, a) => {
-        const res = plugins.logs(a.name ?? "", int(a, "lines"));
-        const json = toJsonString(PluginLogsResponseSchema, create(PluginLogsResponseSchema, res));
+      run: async (_ctx, a) => {
+        const log = await world.operationResult("plugin.logs", {
+          name: a.name ?? "", limit: int(a, "limit") || 200, ...(a.before ? { before: a.before } : {}), ...(a.after ? { after: a.after } : {}),
+        }) as PluginLog;
         // --follow: the CLI streams the tail itself (PluginService.FollowLogs).
-        return Promise.resolve({ message: yes(a, "follow") ? "" : formatPluginLog(res), resultJson: json });
+        return out(yes(a, "follow") ? "" : formatPluginLog(log), log);
       },
     }),
     verb("plugin.dev", {
@@ -357,7 +383,7 @@ export const commands: AreaCommands = (world) => {
           return "";
         }
       },
-      run: (_ctx, a) => {
+      run: async (_ctx, a) => {
         const path = a.path ?? "";
         const res = plugins.dev(path, {
           consent: true,
@@ -371,16 +397,16 @@ export const commands: AreaCommands = (world) => {
         let msg = `linked ${path} as dev plugin ${p.name ?? ""}; ${enabledMessage(p)}`;
         if (p.devWatch) msg += `\nwatching ${p.devPath ?? ""}: build command \`${p.devBuild?.command ?? ""}\` (plugin logs ${p.name ?? ""})`;
         if (res.removedThreadIds?.length) msg += `\nremoved the replaced plugin's threads: ${res.removedThreadIds.join(", ")}`;
-        return out(msg, DevPluginResponseSchema, res);
+        return out(msg, { plugin: await world.operationResult("plugin.get", { name: p.name ?? "" }), removedThreadIds: res.removedThreadIds ?? [] });
       },
     }),
     verb("plugin.secrets.list", {
       run: (_ctx, a) => {
         const secrets = plugins.listSecrets(a.name ?? "");
-        const json = { secrets };
-        if (secrets.length === 0) return out(`plugin ${a.name ?? ""} has no secrets`, ListPluginSecretsResponseSchema, json);
+        const json = secrets.map((s) => ({ key: s.key, updatedAt: timestampDate(s.updatedAt).toISOString() }));
+        if (secrets.length === 0) return out(`plugin ${a.name ?? ""} has no secrets`, json);
         const table = tabulate(["KEY\tSET", ...secrets.map((s) => `${s.key}\t${localMinute(timestampDate(s.updatedAt))}`)]);
-        return out(table, ListPluginSecretsResponseSchema, json);
+        return out(table, json);
       },
     }),
     verb("plugin.secrets.delete", {
@@ -390,21 +416,20 @@ export const commands: AreaCommands = (world) => {
       },
     }),
     verb("plugin.env", {
-      run: (_ctx, a) => {
+      run: async (_ctx, a) => {
         const envs = plugins.environment(a.name ?? "");
-        return out(formatPluginEnvs(a.name ?? "", envs), PluginEnvironmentResponseSchema, { environments: envs });
+        return out(formatPluginEnvs(a.name ?? "", envs), await world.operationResult("plugin.environment", a.name ? { name: a.name } : {}));
       },
     }),
     verb("plugin.wakes", {
-      run: (_ctx, a) => {
+      run: async (_ctx, a) => {
         const name = (a.name ?? "").trim();
-        const list = plugins.list();
+        const { plugins: list } = await world.operationResult("plugin.list") as Plugins;
         const mine = name ? list.filter((p) => p.name === name) : list;
         if (name && mine.length === 0) throw new CommandError("invalid", `no plugin ${JSON.stringify(name)} (code-foundry plugin list)`);
         const sources = mine.flatMap((p) => wakeSourceJson(p));
-        const json = JSON.stringify({ sources });
-        if (sources.length === 0) return Promise.resolve({ message: name ? `plugin ${name} declares no wake sources` : "no plugin declares wake sources", resultJson: json });
-        return Promise.resolve({ message: formatWakeSources(sources), resultJson: json });
+        if (sources.length === 0) return out(name ? `plugin ${name} declares no wake sources` : "no plugin declares wake sources", sources);
+        return out(formatWakeSources(sources), sources);
       },
     }),
     verb("plugin.copy", {
@@ -417,27 +442,26 @@ export const commands: AreaCommands = (world) => {
       run: (_ctx, a) => Promise.resolve(pluginNew(world, a.name ?? "", a.dir ?? "", a.owner ?? "", yes(a, "frontend"))),
     }),
     verb("plugin.threads", {
-      run: (_ctx, a) => {
-        const name = a.name ?? "";
+      run: async (_ctx, a) => {
+        const name = a.name ?? "", limit = Number(a.limit ?? 50);
+        if (!(limit >= 1)) throw new CommandError("invalid", "must be a positive integer");
+        const list = await world.operationResult("thread.list", { plugin: name, archived: true, limit });
         const owned = [...world.threads.values()].filter((t) => t.owner === `plugin:${name}`).sort((x, y) => y.lastActivityAt.getTime() - x.lastActivityAt.getTime());
-        const threads = owned.map((t) => world.threadMsg(t));
-        if (threads.length === 0) return out(`plugin ${name} has no threads`, ListThreadsResponseSchema, {});
-        return out(
-          formatOwnedThreads(threads, (t) => threadPlace(world, t)),
-          ListThreadsResponseSchema,
-          { threads },
-        );
+        const threads = owned.slice(0, limit).map((t) => world.threadMsg(t));
+        if (threads.length === 0) return out(`plugin ${name} has no threads`, list);
+        return out(formatOwnedThreads(threads, (t) => threadPlace(world, t)), list);
       },
     }),
     verb("plugin.terminals", {
-      run: (ctx, a) => {
+      run: async (ctx, a) => {
         const name = a.name ?? "";
         const hide = callerUnnamed(ctx);
+        const { terminals: all } = await world.operationResult("terminal.list") as TerminalListResult;
         const terminals = [...world.terms.values()]
           .filter((t) => t.labels.kind === "plugin" && t.labels.plugin === name)
           .map((t) => world.terminalMsg(t))
           .map((t) => (hide ? { ...t, foreground: "", lastCommand: "" } : t));
-        return out(formatPluginTerminals(name, terminals), ListTerminalsResponseSchema, { terminals });
+        return out(formatPluginTerminals(name, terminals), { terminals: all.filter((t) => t.plugin === name) });
       },
     }),
     verb("plugin.open", { run: (ctx, a) => Promise.resolve(plugins.openPluginTab(ctx, a)) }),
@@ -449,8 +473,7 @@ export const commands: AreaCommands = (world) => {
           return pluginPage(world, ctx, a);
         }
         const res = await plugins.getSurface({ ref: surfaceRef(ctx, a), waitMs: 0, settleMs: settle });
-        const json = toJsonString(GetSurfaceResponseSchema, create(GetSurfaceResponseSchema, res));
-        return { message: yes(a, "watch") ? "" : formatSurface(res), resultJson: json };
+        return { message: yes(a, "watch") ? "" : formatSurface(res), resultJson: JSON.stringify(surfaceOf(res, true)) };
       },
     }),
     verb("plugin.act", {
@@ -461,9 +484,9 @@ export const commands: AreaCommands = (world) => {
       },
     }),
     verb("plugin.browse", {
-      run: (_ctx, a) => {
+      run: async (_ctx, a) => {
         const res = plugins.registry.browse(yes(a, "refresh"));
-        return out(formatBrowse(res), BrowsePluginsResponseSchema, res);
+        return out(formatBrowse(res), await world.operationResult("plugin.browse"));
       },
     }),
     verb("plugin.install", {
@@ -472,14 +495,22 @@ export const commands: AreaCommands = (world) => {
       run: async (_ctx, a) => {
         const enable = yes(a, "enable");
         const res = await plugins.install({ ref: a.ref ?? "", force: yes(a, "force"), enable, consent: enable });
-        return out(installedMessage(res, enable), InstallPluginResponseSchema, res);
+        return out(installedMessage(res, enable), {
+          plugin: await world.operationResult("plugin.get", { name: res.plugin?.name ?? "" }),
+          ...(res.previousVersion ? { previousVersion: res.previousVersion } : {}), changed: res.changed ?? false,
+          warnings: res.warnings ?? [], removedThreadIds: res.removedThreadIds ?? [],
+        });
       },
     }),
     verb("plugin.update", {
       run: async (_ctx, a) => {
         const check = yes(a, "check");
         const updates = await plugins.update(a.name ?? "", check);
-        return out(formatUpdates(updates, check), UpdatePluginsResponseSchema, { updates });
+        return out(formatUpdates(updates, check), updates.map((u) => ({
+          name: u.name ?? "", currentVersion: u.currentVersion ?? "", version: u.version ?? "", registry: u.registry ?? "", updated: u.updated ?? false,
+          ...(u.error ? { error: u.error } : {}), ...(u.installedFrom ? { installedFrom: u.installedFrom } : {}),
+          ...(u.hostVersion ? { needsHost: { version: u.version ?? "", ...(u.needsHost ? { minHostVersion: u.needsHost } : {}), hostVersion: u.hostVersion } } : {}),
+        })));
       },
     }),
     verb("plugin.uninstall", {
@@ -491,7 +522,7 @@ export const commands: AreaCommands = (world) => {
         if (res.removed) msg += ` (removed ${res.removed})`;
         if (res.removedThreadIds.length > 0) msg += `\nremoved ${threadsWords(res.removedThreadIds.length)}: ${res.removedThreadIds.join(", ")}`;
         if (res.purged.length > 0) msg += `\ndeleted ${res.purged.join(", ")}`;
-        return out(msg, UninstallPluginResponseSchema, res);
+        return out(msg, { name, ...(res.removed ? { removed: res.removed } : {}), removedThreadIds: res.removedThreadIds, purged: res.purged });
       },
     }),
   ];

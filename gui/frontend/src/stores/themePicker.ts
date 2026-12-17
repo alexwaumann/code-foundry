@@ -155,11 +155,11 @@ export function whenTheme(id: string, timeoutMs = 3000): Promise<boolean> {
   });
 }
 
-/** The id in theme.duplicate's JSON result, or null. */
+/** The copy's id in theme.duplicate's JSON result ({theme, ...}), or null. */
 function copiedId(resultJson: string): string | null {
   try {
-    const v: unknown = JSON.parse(resultJson);
-    return typeof v === "object" && v !== null && typeof (v as { id?: unknown }).id === "string" ? (v as { id: string }).id : null;
+    const v = JSON.parse(resultJson) as { theme?: { id?: unknown } } | null;
+    return typeof v?.theme?.id === "string" ? v.theme.id : null;
   } catch {
     return null;
   }

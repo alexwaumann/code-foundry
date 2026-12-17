@@ -57,7 +57,7 @@ func TestProjectAddAndClone(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			refs = nil
 			projects := &commandtest.Project{Err: tt.backendErr}
-			reg := command.NewRegistry()
+			reg := newRegistry()
 			if err := command.RegisterProjectAdd(reg, projects, clone, command.AddProjectDialog{}); err != nil {
 				t.Fatal(err)
 			}
@@ -91,7 +91,7 @@ func TestProjectAddAndClone(t *testing.T) {
 		})
 	}
 	t.Run("unconfigured backends are Unimplemented", func(t *testing.T) {
-		reg := command.NewRegistry()
+		reg := newRegistry()
 		if err := command.RegisterProjectAdd(reg, nil, nil, command.AddProjectDialog{}); err != nil {
 			t.Fatal(err)
 		}
@@ -132,7 +132,7 @@ func TestProjectAddOpensTheDialog(t *testing.T) {
 			if tt.noEmit {
 				dialog = command.AddProjectDialog{}
 			}
-			reg := command.NewRegistry()
+			reg := newRegistry()
 			if err := command.RegisterProjectAdd(reg, &commandtest.Project{}, nil, dialog); err != nil {
 				t.Fatal(err)
 			}

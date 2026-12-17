@@ -37,6 +37,7 @@ func draftCommand(b GhBackend, slug, number ArgSpec, draft bool) Command {
 		Title:       "Mark Pull Request Ready for Review",
 		Description: "Mark a draft pull request ready for review (GitHub's Ready for review button).",
 		Category:    "Pull Request",
+		JSON:        NoJSON,
 		Args:        []ArgSpec{slug, number},
 	}
 	if draft {
@@ -53,7 +54,7 @@ func draftCommand(b GhBackend, slug, number ArgSpec, draft bool) Command {
 		if err != nil {
 			return Result{}, err
 		}
-		return Result{Message: res.Msg.GetMessage(), JSON: res.Msg}, nil
+		return Result{Message: res.Msg.GetMessage()}, nil
 	}
 	return c
 }
@@ -67,6 +68,7 @@ func autoMergeCommand(b GhBackend, slug, number ArgSpec) Command {
 		Title:       "Auto-merge Pull Request",
 		Description: "Turn on GitHub's auto-merge for an open pull request (--method: it merges by itself once its required checks and reviews pass; the repository must allow auto-merge), or turn it off (--off).",
 		Category:    "Pull Request",
+		JSON:        NoJSON,
 		Args: []ArgSpec{slug, number,
 			{Name: "method", Type: Enum, Enum: []string{"merge", "squash", "rebase"}, Description: "How GitHub merges it once the requirements pass: a merge commit, squash, or rebase (required unless --off)"},
 			{Name: "off", Type: Bool, Description: "Turn auto-merge off instead"},
@@ -114,7 +116,7 @@ func autoMergeCommand(b GhBackend, slug, number ArgSpec) Command {
 			if err != nil {
 				return Result{}, err
 			}
-			return Result{Message: res.Msg.GetMessage(), JSON: res.Msg}, nil
+			return Result{Message: res.Msg.GetMessage()}, nil
 		},
 	}
 }

@@ -17,7 +17,7 @@ import (
 
 func newUpdateRegistry(t *testing.T, u *commandtest.Update, s *commandtest.Thread, restart func()) *command.Registry {
 	t.Helper()
-	reg := command.NewRegistry()
+	reg := newRegistry()
 	if err := command.RegisterUpdate(reg, command.UpdateDeps{
 		Update: u, Thread: s, Restart: restart,
 		Daemon: command.DaemonInfo{Version: version.Info{Version: "v0.1.0"}},
@@ -196,21 +196,21 @@ func TestAppRestart(t *testing.T) {
 		{
 			name: "two busy threads and a question", threads: []*v1.Thread{busy, busy2, idle, asking}, status: v1.UpdateState_UPDATE_STATE_INSTALLED, restart: true, windows: 1,
 			wantMsg:     "restarting Code Foundry (cuts off 3 threads working or waiting on you); the app relaunches once the daemon has stopped",
-			wantJSON:    command.AppRestart{ThreadsInterrupted: 3, GUINotified: 1},
+			wantJSON:    command.AppRestart{ThreadsInterrupted: 3, Windows: 1},
 			restarts:    1,
 			wantConfirm: "3 threads working or waiting on you will be cut off. Restart Code Foundry anyway?",
 		},
 		{
 			name: "one busy thread", threads: []*v1.Thread{busy}, status: v1.UpdateState_UPDATE_STATE_RESTART_REQUIRED, restart: true, windows: 1,
 			wantMsg:     "restarting Code Foundry (cuts off 1 thread working or waiting on you); the app relaunches once the daemon has stopped",
-			wantJSON:    command.AppRestart{ThreadsInterrupted: 1, GUINotified: 1},
+			wantJSON:    command.AppRestart{ThreadsInterrupted: 1, Windows: 1},
 			restarts:    1,
 			wantConfirm: "1 thread working or waiting on you will be cut off. Restart Code Foundry anyway?",
 		},
 		{
 			name: "nothing working", threads: []*v1.Thread{idle, dead}, status: v1.UpdateState_UPDATE_STATE_IDLE, restart: true, windows: 2,
 			wantMsg:     "restarting Code Foundry; the app relaunches once the daemon has stopped",
-			wantJSON:    command.AppRestart{GUINotified: 2},
+			wantJSON:    command.AppRestart{Windows: 2},
 			restarts:    1,
 			wantConfirm: quiet,
 		},
@@ -225,14 +225,14 @@ func TestAppRestart(t *testing.T) {
 			// The download is cut off; the restarted daemon downloads again.
 			name: "restarts while downloading", threads: []*v1.Thread{busy}, status: v1.UpdateState_UPDATE_STATE_DOWNLOADING, restart: true, windows: 1,
 			wantMsg:     "restarting Code Foundry (cuts off 1 thread working or waiting on you); the app relaunches once the daemon has stopped",
-			wantJSON:    command.AppRestart{ThreadsInterrupted: 1, GUINotified: 1},
+			wantJSON:    command.AppRestart{ThreadsInterrupted: 1, Windows: 1},
 			restarts:    1,
 			wantConfirm: "1 thread working or waiting on you will be cut off. Restart Code Foundry anyway?",
 		},
 		{
 			name: "installs a download first", threads: []*v1.Thread{busy}, status: v1.UpdateState_UPDATE_STATE_DOWNLOADED, restart: true, windows: 1,
 			wantMsg:     "installed v0.2.0; restarting Code Foundry (cuts off 1 thread working or waiting on you); the app relaunches once the daemon has stopped",
-			wantJSON:    command.AppRestart{ThreadsInterrupted: 1, GUINotified: 1, Installed: "v0.2.0"},
+			wantJSON:    command.AppRestart{ThreadsInterrupted: 1, Windows: 1, Installed: "v0.2.0"},
 			restarts:    1,
 			wantConfirm: "1 thread working or waiting on you will be cut off. Install v0.2.0 and restart Code Foundry anyway?",
 		},

@@ -102,7 +102,7 @@ function track(p: Promise<void>): void {
 function focusSide(dir: Direction): void {
   const n = neighbourOn(dir);
   if (!n) return;
-  void focusPane(n.to, async () => (await runLayoutCommand(`pane.focus.${dir}`, { pane: n.from, to: n.to, focus: "true" }))?.rev ?? null);
+  void focusPane(n.to, async () => (await runLayoutCommand(`pane.focus.${dir}`, { pane: n.from, to: n.to, focus: "true" }))?.revision ?? null);
   // The focus is applied at once: the MRU's head now is the key's.
   left = { ...n, head: headOf(useLayoutStore.getState().spaces[n.space]?.mru ?? []) };
   requestPaneFocus(n.to);
@@ -113,7 +113,7 @@ async function moveSide(dir: Direction): Promise<void> {
   const n = neighbourOn(dir);
   if (!n) return;
   const res = await runLayoutCommand(`pane.move.${dir}`, { pane: n.from, to: n.to });
-  if (res) await afterRev(res.rev);
+  if (res) await afterRev(res.revision);
 }
 
 /** Back to the start: no pane remembered, no move on its way (tests). */
@@ -142,20 +142,20 @@ export const SHELL_PRESENTERS: Readonly<Record<string, () => void>> = {
   "tab.close": () => {
     const tab = focusedTab(useLayoutStore.getState());
     // A tab with unsaved work asks first (shell/closeTab.ts).
-    if (tab) void closeTabAsked(tab.id).then((r) => thenFocus(r?.rev));
+    if (tab) void closeTabAsked(tab.id).then((r) => thenFocus(r?.revision));
   },
   // The palette's or a user's key: the focused tab stays; the others' unsaved work asks first.
   "tab.close-others": () => {
     const tab = focusedTab(useLayoutStore.getState());
-    if (tab) void closeOtherTabsAsked(tab.id).then((r) => thenFocus(r?.rev));
+    if (tab) void closeOtherTabsAsked(tab.id).then((r) => thenFocus(r?.revision));
   },
   "pane.close": () => {
     const pane = focusedPane();
-    if (pane) void closePaneAsked(pane).then((r) => thenFocus(r?.rev));
+    if (pane) void closePaneAsked(pane).then((r) => thenFocus(r?.revision));
   },
   // cmd+shift+t: the space's most recently closed tab or pane comes back with the focus, and the keyboard follows.
   "tab.reopen": () => {
-    void runLayoutCommand("tab.reopen").then((r) => thenFocus(r?.changed ? r.rev : undefined));
+    void runLayoutCommand("tab.reopen").then((r) => thenFocus(r?.changed ? r.revision : undefined));
   },
   // cmd+shift+m: the focused pane collapses to a rail, or opens again; the keyboard follows the focus.
   "pane.collapse": () => {
@@ -177,7 +177,7 @@ export const SHELL_PRESENTERS: Readonly<Record<string, () => void>> = {
   // From a thread or a surface linked to it: the thread's diff; from that diff, back. The keyboard follows.
   "view.thread-diff": () => {
     const tab = focusedTab(useLayoutStore.getState());
-    if (tab) void runLayoutCommand("view.thread-diff", { tab: tab.id, focus: "true" }).then((r) => thenFocus(r?.rev));
+    if (tab) void runLayoutCommand("view.thread-diff", { tab: tab.id, focus: "true" }).then((r) => thenFocus(r?.revision));
   },
   ...Object.fromEntries(
     DIRECTIONS.flatMap((dir) => [

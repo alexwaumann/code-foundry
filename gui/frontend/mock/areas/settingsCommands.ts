@@ -2,30 +2,16 @@
  * settings.get, settings.set, settings.reset, settings.path and settings.reveal, as
  * internal/command/commands_settings.go runs them over the mock's settings store.
  */
-import { SettingType, type SettingField } from "../../src/gen/codefoundry/v1/settings_pb";
+import type { SettingField } from "../../src/gen/codefoundry/v1/settings_pb";
 import { verb, type CommandEntry } from "../command";
 import { CommandError } from "../errors";
 import type { InvokeOut } from "../gitops";
-import { goJSON } from "../goJson";
 import { callerIsUser, goQuote } from "../invoke";
 import type { SettingsSnapshotInit } from "../settings";
 import { type World } from "../world";
 import type { UiContext } from "../../src/gen/codefoundry/v1/command_pb";
 
 type Field = Pick<SettingField, "key" | "title" | "description" | "type" | "defaultValue" | "userOnly" | "page" | "restartRequired">;
-
-/** SettingValue: settings.get's (and set's and reset's) JSON for one setting. */
-export function settingValue(f: Field, v: string): Record<string, unknown> {
-  return {
-    key: f.key,
-    value: v,
-    default: f.defaultValue,
-    title: f.title,
-    description: f.description,
-    type: SettingType[f.type].toLowerCase(),
-    ...(f.userOnly ? { userOnly: true } : {}),
-  };
-}
 
 /** settingsWarnings: the file does not parse, or it holds values the app ignores (only key's, when given). */
 export function settingsWarnings(snap: SettingsSnapshotInit, key: string): string[] {
@@ -67,26 +53,27 @@ function restartNote(f: Field): string {
   return f.restartRequired ? " (applies after a daemon restart)" : "";
 }
 
-function out(message: string, json: unknown, warnings: string[]): Promise<InvokeOut> {
-  return Promise.resolve({ message, resultJson: goJSON(json), ...(warnings.length ? { warnings } : {}) });
+async function out(message: string, json: Promise<unknown>, warnings: string[]): Promise<InvokeOut> {
+  return { message, resultJson: JSON.stringify(await json), ...(warnings.length ? { warnings } : {}) };
+}
+
+/** The setting as settings.get has it now: settings.set's and settings.reset's --json. */
+async function settingJson(world: World, key: string): Promise<unknown> {
+  const vals = (await world.operationResult("settings.get", { keys: [key] })) as { values: unknown[] };
+  return vals.values[0];
 }
 
 export function settingsCommands(world: World): CommandEntry[] {
   return [
     verb("settings.get", {
-      run: (_ctx, a) => {
-        const key = a.key ?? "";
-        const f = key ? field(world, key) : undefined;
-        const snap = world.settings.snapshot();
-        const vals = snap.values ?? {};
-        const warnings = settingsWarnings(snap, key);
-        if (f) return out(vals[key] ?? "", settingValue(f, vals[key] ?? ""), warnings);
-        const fields = world.settings.fields() as Field[];
-        return out(
-          fields.map((x) => `${x.key} = ${goQuote(vals[x.key] ?? "")}`).join("\n"),
-          fields.map((x) => settingValue(x, vals[x.key] ?? "")),
-          warnings,
-        );
+      run: async (_ctx, a) => {
+        const keys = (a.keys ?? "").split("\n").filter((k) => k.trim() !== "");
+        for (const k of keys) if (!world.settings.fields().some((x) => x.key === k)) throw new CommandError("invalid", `unknown setting ${goQuote(k)} (run \`code-foundry settings get\` to list them)`);
+        const one = keys.length === 1 ? (keys[0] ?? "") : "";
+        const warnings = settingsWarnings(world.settings.snapshot(), one);
+        const vals = (await world.operationResult("settings.get", keys.length ? { keys } : {})) as { values: { key: string; value: string }[] };
+        const message = one && vals.values.length === 1 ? (vals.values[0]?.value ?? "") : vals.values.map((v) => `${v.key} = ${goQuote(v.value)}`).join("\n");
+        return out(message, Promise.resolve(vals), warnings);
       },
     }),
     verb("settings.set", {
@@ -96,7 +83,7 @@ export function settingsCommands(world: World): CommandEntry[] {
         settingChange(world, ctx, f);
         const snap = world.settings.update({ [key]: a.value ?? "" });
         const v = snap.values?.[key] ?? "";
-        return out(`${key} = ${goQuote(v)}${restartNote(f)}`, settingValue(f, v), settingsWarnings(snap, ""));
+        return out(`${key} = ${goQuote(v)}${restartNote(f)}`, settingJson(world, key), settingsWarnings(snap, ""));
       },
     }),
     verb("settings.reset", {
@@ -106,17 +93,17 @@ export function settingsCommands(world: World): CommandEntry[] {
         settingChange(world, ctx, f);
         const snap = world.settings.update({ [key]: "" });
         const v = snap.values?.[key] ?? "";
-        return out(`${key} = ${goQuote(v)} (default)${restartNote(f)}`, settingValue(f, v), settingsWarnings(snap, ""));
+        return out(`${key} = ${goQuote(v)} (default)${restartNote(f)}`, settingJson(world, key), settingsWarnings(snap, ""));
       },
     }),
     verb("settings.path", {
-      run: () => {
-        const p = world.settings.snapshot().path ?? "";
-        return out(p, { path: p }, []);
-      },
+      run: () => out(world.settings.snapshot().path ?? "", world.operationResult("settings.file"), []),
     }),
     verb("settings.reveal", {
-      run: () => `revealed ${world.settings.snapshot().path ?? ""}`,
+      run: () => {
+        const path = world.settings.snapshot().path ?? "";
+        return Promise.resolve({ message: `revealed ${path}`, resultJson: JSON.stringify({ path }) });
+      },
     }),
   ];
 }

@@ -20,7 +20,7 @@ export interface SwitchPreview {
 
 const NONE: SwitchPreview = { threadTabs: 0, composers: 0, panes: 0, moved: 0, spaces: 0 };
 
-/** The preview's JSON (snake case, as the daemon writes it); missing numbers are 0. */
+/** The preview's JSON (layout.threads-open-as.preview's); missing numbers are 0. */
 export function previewOf(json: string): SwitchPreview {
   let v: Record<string, unknown>;
   try {
@@ -29,7 +29,7 @@ export function previewOf(json: string): SwitchPreview {
     return NONE;
   }
   const n = (k: string) => (typeof v[k] === "number" ? v[k] : 0);
-  return { threadTabs: n("thread_tabs"), composers: n("composers"), panes: n("panes"), moved: n("moved"), spaces: n("spaces") };
+  return { threadTabs: n("threadTabs"), composers: n("composers"), panes: n("panes"), moved: n("moved"), spaces: n("spaces") };
 }
 
 function count(n: number, one: string, many: string): string {

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"reflect"
 	"slices"
 	"strings"
 
@@ -210,17 +211,27 @@ func (l layout) tab(st *core.State, uctx Context, a Args, arg string) (*core.Spa
 	return sp, p, tb, nil
 }
 
-// LayoutResult is the JSON result of a verb that changed the layout: the commit's rev, and
-// what the op reports (internal/layout's Result).
+// LayoutResult is what a verb that changes the layout prints with --json.
 type LayoutResult struct {
-	Rev     uint64 `json:"rev"`
-	Changed bool   `json:"changed"`
-	core.Result
+	Revision int64  `json:"revision" doc:"The layout's revision once the change is in it. The app's window shows the change from this one on."`
+	Changed  bool   `json:"changed" doc:"Whether anything changed: false when it was so already."`
+	SpaceID  string `json:"spaceId,omitempty" doc:"The space that the change was in."`
+	PaneID   string `json:"paneId,omitempty" doc:"The pane that the change made, or moved or opened something into."`
+	TabID    string `json:"tabId,omitempty" doc:"The tab that the change opened, moved or focused."`
+	Existing bool   `json:"existing,omitempty" doc:"The tab asked for was open already, and was used."`
+	// Collapsed is a pane that came back, or a new one, folded for want of room.
+	Collapsed bool   `json:"collapsed,omitempty" doc:"The pane came back or opened folded, since there was no room to open it."`
+	DraftID   string `json:"draftId,omitempty" doc:"The composer draft that the change started, opened or ended."`
+	// NextThreadID is the thread whose tab took the place of the one that closed.
+	NextThreadID string `json:"nextThreadId,omitempty" doc:"The thread whose tab took the place of the thread tab that closed."`
 }
+
+// layoutJSON is the --json of the verbs that change the layout.
+var layoutJSON = reflect.TypeFor[LayoutResult]()
 
 // layoutResult is a commit's result, with msg for the CLI only (the app shows the change).
 func layoutResult(uctx Context, c layoutstore.Commit, msg string) Result {
-	res := Result{JSON: LayoutResult{Rev: c.Rev, Changed: c.Changed, Result: c.Result}}
+	res := Result{JSON: layoutChange(c)}
 	if uctx.ActiveView == "" {
 		if !c.Changed {
 			msg += " (nothing changed)"
@@ -228,6 +239,14 @@ func layoutResult(uctx Context, c layoutstore.Commit, msg string) Result {
 		res.Message = msg
 	}
 	return res
+}
+
+// layoutChange is what a commit says of itself to a script.
+func layoutChange(c layoutstore.Commit) LayoutResult {
+	return LayoutResult{
+		Revision: int64(c.Rev), Changed: c.Changed, SpaceID: c.Result.Space, PaneID: c.Result.Pane, TabID: c.Result.Tab,
+		Existing: c.Result.Existing, Collapsed: c.Result.Collapsed, DraftID: c.Result.Draft, NextThreadID: c.Result.Next,
+	}
 }
 
 // layoutIDs lists the ids of one kind of thing in the layout now.
@@ -343,6 +362,7 @@ func (l layout) readCommands() []Command {
 	return []Command{
 		{
 			Name: "layout.show", Title: "Show Layout", Category: layoutCategory,
+			JSON: reflect.TypeFor[LayoutView](),
 			Description: "Print the layout: each space, its pane tree as an indented outline with split, pane and tab ids, " +
 				"each tab's kind and thread, the active tab of each pane (*) and the focused pane. --json prints the whole layout.",
 			Args:     []ArgSpec{spaceArg("Only this space")},
@@ -351,6 +371,7 @@ func (l layout) readCommands() []Command {
 		},
 		{
 			Name: "space.list", Title: "List Spaces", Category: layoutCategory,
+			JSON:        reflect.TypeFor[[]SpaceSummary](),
 			Description: "List the spaces in order, with their ids, the current one marked, and how many panes and tabs each has.",
 			ReadOnly:    true, NoPalette: true, NoKeybinding: true,
 			Run: func(_ context.Context, _ Context, _ Args) (Result, error) {
@@ -359,17 +380,10 @@ func (l layout) readCommands() []Command {
 					return Result{}, err
 				}
 				st := snap.State
-				type row struct {
-					ID      string `json:"id"`
-					Name    string `json:"name"`
-					Current bool   `json:"current,omitempty"`
-					Panes   int    `json:"panes"`
-					Tabs    int    `json:"tabs"`
-				}
-				var rows []row
+				rows := []SpaceSummary{}
 				var b strings.Builder
 				for i, sp := range st.Spaces {
-					r := row{ID: sp.ID, Name: sp.Name, Current: sp.ID == st.CurrentSpace}
+					r := SpaceSummary{ID: sp.ID, Name: sp.Name, Current: sp.ID == st.CurrentSpace, Default: sp.ID == st.DefaultSpace}
 					for _, p := range core.Panes(sp.Root) {
 						r.Panes++
 						r.Tabs += len(p.Tabs)
@@ -386,6 +400,7 @@ func (l layout) readCommands() []Command {
 		},
 		{
 			Name: "tab.list", Title: "List Tabs", Category: layoutCategory,
+			JSON:        reflect.TypeFor[[]TabSummary](),
 			Description: "List the open tabs in layout order with their space, pane, kind and thread.",
 			Args: []ArgSpec{
 				spaceArg("Only this space"),
@@ -398,13 +413,7 @@ func (l layout) readCommands() []Command {
 					return Result{}, err
 				}
 				st := layoutFor(uctx, snap.State) // command_lines.go
-				type row struct {
-					Space  string `json:"space"`
-					Pane   string `json:"pane"`
-					Active bool   `json:"active,omitempty"`
-					*core.Tab
-				}
-				var rows []row
+				rows := []TabSummary{}
 				var b strings.Builder
 				for _, sp := range st.Spaces {
 					if s := a.String("space"); s != "" && s != sp.ID {
@@ -415,13 +424,13 @@ func (l layout) readCommands() []Command {
 							if th := a.String("thread"); th != "" && tb.Thread != th {
 								continue
 							}
-							rows = append(rows, row{Space: sp.ID, Pane: p.ID, Active: p.Active == tb.ID, Tab: tb})
+							rows = append(rows, tabSummary(sp.ID, p, tb))
 							fmt.Fprintf(&b, "%s  %s  %s  %s\n", tb.ID, sp.ID, p.ID, tabWords(tb, nil))
 						}
 					}
 				}
 				if len(rows) == 0 {
-					return Result{Message: "no tabs", JSON: []row{}}, nil
+					return Result{Message: "no tabs", JSON: rows}, nil
 				}
 				return Result{Message: strings.TrimRight(b.String(), "\n"), JSON: rows}, nil
 			},
@@ -429,16 +438,139 @@ func (l layout) readCommands() []Command {
 	}
 }
 
-// LayoutView is layout.show's JSON: the layout at a rev and the pane area the daemon lays it
-// out in.
+// LayoutView is layout.show's JSON: the spaces at a revision and the pane area the daemon lays
+// them out in.
 type LayoutView struct {
-	Rev          uint64                       `json:"rev"`
-	Width        float64                      `json:"width"`
-	Height       float64                      `json:"height"`
-	CurrentSpace string                       `json:"current_space"`
-	DefaultSpace string                       `json:"default_space"`
-	Spaces       []*core.Space                `json:"spaces"`
-	Threads      map[string]*core.ThreadState `json:"threads,omitempty"`
+	Revision int64   `json:"revision"`
+	Width    float64 `json:"width" doc:"Of the pane area, in the window's points."`
+	Height   float64 `json:"height"`
+	// CurrentSpaceID is the space the window shows.
+	CurrentSpaceID string `json:"currentSpaceId"`
+	// DefaultSpaceID is where a thread with no space of its own lives.
+	DefaultSpaceID string        `json:"defaultSpaceId" doc:"The space that threads with no space of their own live in."`
+	Spaces         []LayoutSpace `json:"spaces"`
+	// Threads are the threads that the layout knows, in which space each lives.
+	Threads []LayoutThread `json:"threads" doc:"The threads that the layout knows, and the space each lives in."`
+}
+
+// LayoutSpace is a space: its panes as a tree of splits.
+type LayoutSpace struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	// Root is its tree of panes, left out for a space without one.
+	Root *LayoutNode `json:"root,omitempty" doc:"Its panes, as a tree of splits. Left out when it has none."`
+	// FocusedPaneID is the pane with the focus.
+	FocusedPaneID string `json:"focusedPaneId,omitempty"`
+	// Drafts are the composer drafts it lists, newest first, whether or not a tab shows one.
+	Drafts []LayoutDraft `json:"drafts" doc:"Its composer drafts, newest first, whether a tab shows one or not. Their text is not in the layout."`
+}
+
+// LayoutDraft is a composer draft that a space lists.
+type LayoutDraft struct {
+	ID    string `json:"id"`
+	Label string `json:"label,omitempty" doc:"What the user named it."`
+}
+
+// LayoutNodeKind tells a pane from a split.
+type LayoutNodeKind string
+
+// Values are the kinds of a node.
+func (LayoutNodeKind) Values() []string {
+	return []string{string(core.NodePane), string(core.NodeSplit)}
+}
+
+// SplitDirection is how a split lays its children out.
+type SplitDirection string
+
+// Values are the directions: a row is left to right, a column top to bottom.
+func (SplitDirection) Values() []string { return []string{"row", "column"} }
+
+// LayoutNode is a pane, with its tabs, or a split, with its children.
+type LayoutNode struct {
+	ID   string         `json:"id"`
+	Kind LayoutNodeKind `json:"kind"`
+	// Direction is a split's.
+	Direction SplitDirection `json:"direction,omitempty" doc:"A split's."`
+	// Sizes are a split's children's shares, one each.
+	Sizes    []float64    `json:"sizes" doc:"A split's: the share of each child, adding up to 1."`
+	Children []LayoutNode `json:"children" doc:"A split's."`
+	Tabs     []TabSummary `json:"tabs" doc:"A pane's, in the order of its strip."`
+	// Collapsed is a pane folded to its strip.
+	Collapsed bool `json:"collapsed,omitempty" doc:"A pane that is folded to its strip."`
+}
+
+// LayoutThread is where the layout keeps a thread.
+type LayoutThread struct {
+	ID      string `json:"id"`
+	SpaceID string `json:"spaceId"`
+	// QuickOpen: its quick terminal is open.
+	QuickOpen bool `json:"quickOpen,omitempty" doc:"Its quick terminal is open."`
+	Snoozed   bool `json:"snoozed,omitempty"`
+}
+
+// SpaceSummary is a space as space.list has it.
+type SpaceSummary struct {
+	ID      string `json:"id"`
+	Name    string `json:"name"`
+	Current bool   `json:"current" doc:"The window shows it."`
+	Default bool   `json:"default" doc:"Threads with no space of their own live in it."`
+	Panes   int    `json:"panes"`
+	Tabs    int    `json:"tabs"`
+}
+
+// TabSummary is a tab.
+type TabSummary struct {
+	ID      string `json:"id"`
+	SpaceID string `json:"spaceId"`
+	PaneID  string `json:"paneId"`
+	// Kind is what it shows: a thread, a terminal, a file, a plugin's page and so on.
+	Kind     string `json:"kind" doc:"What it shows, such as thread, terminal, file, diff or plugin."`
+	ThreadID string `json:"threadId,omitempty" doc:"The thread it shows, or that it is linked to."`
+	// TerminalID is a terminal tab's.
+	TerminalID string `json:"terminalId,omitempty" doc:"A terminal tab's terminal."`
+	DraftID    string `json:"draftId,omitempty" doc:"A composer tab's draft. Left out for the space's empty composer."`
+	Title      string `json:"title,omitempty" doc:"What it shows, as its strip has it."`
+	// Name is the name the user gave it.
+	Name    string `json:"name,omitempty" doc:"The name the user gave it."`
+	Active  bool   `json:"active" doc:"It is its pane's active tab."`
+	Preview bool   `json:"preview,omitempty" doc:"It is a preview, which the next one opened in its place replaces."`
+}
+
+func tabSummary(space string, p *core.Node, tb *core.Tab) TabSummary {
+	out := TabSummary{ID: tb.ID, SpaceID: space, PaneID: p.ID, Kind: tb.Kind, ThreadID: tb.Thread, Title: tb.Title, Name: tb.Name, Active: p.Active == tb.ID, Preview: tb.Preview}
+	if tb.Kind == "terminal" {
+		out.TerminalID = tb.Params[core.TerminalParam]
+	}
+	if tb.Kind == "compose" {
+		out.DraftID = tb.Params[core.DraftParam]
+	}
+	return out
+}
+
+// layoutNode is n as LayoutNode, nil for none.
+func layoutNode(space string, n *core.Node) *LayoutNode {
+	if n == nil {
+		return nil
+	}
+	out := &LayoutNode{ID: n.ID, Kind: LayoutNodeKind(n.T), Sizes: []float64{}, Children: []LayoutNode{}, Tabs: []TabSummary{}}
+	if !n.IsPane() {
+		out.Direction = "row"
+		if n.Dir == core.Col {
+			out.Direction = "column"
+		}
+		out.Sizes = append(out.Sizes, n.Sizes...)
+		for _, k := range n.Kids {
+			if c := layoutNode(space, k); c != nil {
+				out.Children = append(out.Children, *c)
+			}
+		}
+		return out
+	}
+	out.Collapsed = n.Collapsed
+	for _, tb := range n.Tabs {
+		out.Tabs = append(out.Tabs, tabSummary(space, n, tb))
+	}
+	return out
 }
 
 func (l layout) show(ctx context.Context, uctx Context, a Args) (Result, error) {
@@ -448,23 +580,30 @@ func (l layout) show(ctx context.Context, uctx Context, a Args) (Result, error) 
 	}
 	st := layoutFor(uctx, snap.State) // command_lines.go
 	vp := l.store.Viewport()
-	view := LayoutView{Rev: snap.Rev, Width: vp.Width, Height: vp.Height, CurrentSpace: st.CurrentSpace, DefaultSpace: st.DefaultSpace}
+	view := LayoutView{Revision: int64(snap.Rev), Width: vp.Width, Height: vp.Height, CurrentSpaceID: st.CurrentSpace, DefaultSpaceID: st.DefaultSpace,
+		Spaces: []LayoutSpace{}, Threads: []LayoutThread{}}
 	only := a.String("space")
+	var spaces []*core.Space
 	for _, sp := range st.Spaces {
 		if only == "" || sp.ID == only {
-			view.Spaces = append(view.Spaces, sp)
+			spaces = append(spaces, sp)
+			space := LayoutSpace{ID: sp.ID, Name: sp.Name, Root: layoutNode(sp.ID, sp.Root), FocusedPaneID: sp.Focus, Drafts: []LayoutDraft{}}
+			for _, d := range sp.Drafts {
+				space.Drafts = append(space.Drafts, LayoutDraft{ID: d.ID, Label: d.Label})
+			}
+			view.Spaces = append(view.Spaces, space)
 		}
 	}
-	if only == "" {
-		view.Threads = st.Threads
-	} else {
-		view.Threads = maps.Collect(func(yield func(string, *core.ThreadState) bool) {
-			for id, ts := range st.Threads {
-				if ts.Space == only && !yield(id, ts) {
-					return
-				}
+	threads := maps.Collect(func(yield func(string, *core.ThreadState) bool) {
+		for id, ts := range st.Threads {
+			if (only == "" || ts.Space == only) && !yield(id, ts) {
+				return
 			}
-		})
+		}
+	})
+	for _, id := range slices.Sorted(maps.Keys(threads)) {
+		ts := threads[id]
+		view.Threads = append(view.Threads, LayoutThread{ID: id, SpaceID: ts.Space, QuickOpen: ts.Quick != nil && ts.Quick.Open, Snoozed: ts.Snoozed})
 	}
 	names := l.threadNames(ctx)
 	var b strings.Builder
@@ -472,7 +611,7 @@ func (l layout) show(ctx context.Context, uctx Context, a Args) (Result, error) 
 	if len(snap.Newer) > 0 {
 		fmt.Fprintf(&b, "a newer build wrote the stored layout (%s): this is what this build understands of it, and no change is saved\n", strings.Join(snap.Newer, "; "))
 	}
-	for _, sp := range view.Spaces {
+	for _, sp := range spaces {
 		fmt.Fprintf(&b, "space %s %q", sp.ID, sp.Name)
 		if sp.ID == st.CurrentSpace {
 			b.WriteString(" (current)")
@@ -486,7 +625,7 @@ func (l layout) show(ctx context.Context, uctx Context, a Args) (Result, error) 
 		}
 		writeNode(&b, sp, sp.Root, 1, names)
 	}
-	writeThreads(&b, view.Threads, st.DefaultSpace, names)
+	writeThreads(&b, threads, st.DefaultSpace, names)
 	return Result{Message: strings.TrimRight(b.String(), "\n"), JSON: view}, nil
 }
 

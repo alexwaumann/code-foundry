@@ -8,18 +8,8 @@
  * ./projectRules.ts. Project, worktree and workspace state stays World's.
  */
 import { Code, ConnectError } from "@connectrpc/connect";
-import { create, toJsonString } from "@bufbuild/protobuf";
 import type { UiContext } from "../../src/gen/codefoundry/v1/command_pb";
-import {
-  CleanupWorktreesResponseSchema,
-  DeleteBranchResponseSchema,
-  ListProjectsResponseSchema,
-  ProjectSchema,
-  RepositoryVisibility,
-  UncommittedWorkSchema,
-  WorktreeSchema,
-  type ProjectService,
-} from "../../src/gen/codefoundry/v1/project_pb";
+import { CleanupKindSchema, RepositoryVisibility, UncommittedWorkSchema, type ProjectService } from "../../src/gen/codefoundry/v1/project_pb";
 import { cloneNow } from "../clone";
 import { verb, type CommandEntry } from "../command";
 import { createProject, deleteProject, publishProject, visibilityFlag } from "../create";
@@ -27,6 +17,7 @@ import { CommandError } from "../errors";
 import { HOME } from "../filesystem";
 import type { InvokeOut } from "../gitops";
 import { callerThread } from "../invoke";
+import { publicValue } from "../publicValue";
 import { renameProjectIn } from "../projectRename";
 import { setIncludeIgnoredIn } from "../includeIgnored";
 import { ConfirmNeeded, mergedClean, type MockProject, type MockWorktree, type World } from "../world";
@@ -54,8 +45,8 @@ function requireGit(p: MockProject): void {
   if (p.git === false) throw notGitRepository(p.name);
 }
 
-const projectJson = (world: World, p: MockProject) => toJsonString(ProjectSchema, create(ProjectSchema, world.projectMsg(p)));
-const worktreeJson = (world: World, projectId: string, w: MockWorktree) => toJsonString(WorktreeSchema, create(WorktreeSchema, world.worktreeMsg(projectId, w)));
+/** A change to project id: the message, and the project as project.get has it now. */
+const projectOut = async (world: World, message: string, id: string): Promise<InvokeOut> => ({ message, resultJson: JSON.stringify(await world.operationResult("project.get", { id })) });
 
 /** Status.HasUncommitted. */
 function uncommitted(w: MockWorktree): boolean {
@@ -283,7 +274,7 @@ function freeWorkspaceName(raw: string, taken: (n: string) => boolean): string {
 }
 
 /** addFolderAsWorkspace. Test control: a child repository named "broken" fails to register. */
-function addFolderAsWorkspace(world: World, folder: string): InvokeOut {
+function addFolderAsWorkspace(world: World, folder: string): Promise<InvokeOut> {
   const ins = world.inspectFolder(folder);
   const dir = ins.path;
   if (ins.isRepo) throw new CommandError("unavailable", `${dir} is a git repository: add it as a project (\`code-foundry project add ${dir}\`)`);
@@ -368,11 +359,11 @@ function projectCommands(world: World): CommandEntry[] {
   const ctxProject = (ctx: UiContext | undefined) => world.projects.get(ctx?.activeProjectId ?? "");
   return [
     verb("project.list", {
-      run: () => {
+      run: async () => {
         const ps = world.projectsInOrder();
-        const json = toJsonString(ListProjectsResponseSchema, create(ListProjectsResponseSchema, { projects: ps.map((p) => world.projectMsg(p)) }));
+        const json = JSON.stringify(await world.operationResult("project.list"));
         const lines = ps.map((p) => `${p.name} (${p.id}) ${p.path}${p.git === false ? " (no git)" : ""}`);
-        return Promise.resolve({ message: lines.length === 0 ? "no projects" : lines.join("\n"), resultJson: json });
+        return { message: lines.length === 0 ? "no projects" : lines.join("\n"), resultJson: json };
       },
     }),
     verb("project.unregister", {
@@ -387,9 +378,10 @@ function projectCommands(world: World): CommandEntry[] {
     verb("project.worktree.new", {
       when: git,
       whyUnavailable: (ctx) => whyNotGit(world, ctx),
-      run: (_ctx, a) => {
+      run: async (_ctx, a) => {
         const { project, w } = createWorktree(world, { projectId: a.project ?? "", branch: a.branch ?? "", base: a.base ?? "", fromOrigin: a["base-from-origin"] });
-        return Promise.resolve({ message: `created worktree ${w.path} on ${w.branch}`, resultJson: worktreeJson(world, project.id, w) });
+        // The checkout as git.worktree has it.
+        return { message: `created worktree ${w.path} on ${w.branch}`, resultJson: JSON.stringify(await world.operationResult("git.worktree", { project: project.id, worktree: w.path })) };
       },
     }),
     verb("project.worktree.remove", {
@@ -423,7 +415,7 @@ function projectCommands(world: World): CommandEntry[] {
         const where = [...(res.localDeleted ? ["locally"] : []), ...(res.remoteDeleted ? ["on origin"] : [])];
         let message = `deleted branch ${branch} ${where.join(" and ")}`;
         if (a.remote === "true" && !res.remoteDeleted) message += " (origin did not have it)";
-        return Promise.resolve({ message, resultJson: toJsonString(DeleteBranchResponseSchema, create(DeleteBranchResponseSchema, res)) });
+        return Promise.resolve({ message, resultJson: JSON.stringify({ branch, local: res.localDeleted, remote: res.remoteDeleted }) });
       },
     }),
     verb("project.refresh", {
@@ -438,7 +430,7 @@ function projectCommands(world: World): CommandEntry[] {
       whyUnavailable: (ctx) => (hasProject(ctx) && !notGit(world, ctx) ? "project is already a git repository" : ""),
       run: (_ctx, a) => {
         const p = world.initGit(a.project ?? "");
-        return Promise.resolve({ message: `initialized git in ${p.name}${p.defaultBranch ? ` on ${p.defaultBranch}` : ""}`, resultJson: projectJson(world, p) });
+        return projectOut(world, `initialized git in ${p.name}${p.defaultBranch ? ` on ${p.defaultBranch}` : ""}`, p.id);
       },
     }),
     verb("project.worktree.cleanup", {
@@ -469,14 +461,18 @@ function projectCommands(world: World): CommandEntry[] {
         const res = world.cleanupWorktreesMsg(a.project ?? "", a.path ?? "", false);
         const names = res.removed.map((r) => r.worktree.branch || base(r.worktree.path ?? ""));
         const message = names.length === 0 ? "No merged worktrees to remove" : `Removed ${plural(names.length, "worktree")}: ${names.join(", ")}`;
-        return { message, resultJson: toJsonString(CleanupWorktreesResponseSchema, create(CleanupWorktreesResponseSchema, res)) };
+        const removed = res.removed.map((r) => ({
+          path: r.worktree.path ?? "", ...(r.worktree.branch ? { branch: r.worktree.branch } : {}),
+          ...(publicValue(CleanupKindSchema, r.kind) ? { kind: publicValue(CleanupKindSchema, r.kind) } : {}), reason: r.reason,
+        }));
+        return { message, resultJson: JSON.stringify({ projectId: res.projectId, removed }) };
       },
     }),
     verb("project.add", {
       run: (ctx, a) => {
         if (a.path) {
           const p = world.registerFolder(a.path);
-          return Promise.resolve({ message: `registered ${p.name} (${p.id})`, resultJson: projectJson(world, p) });
+          return projectOut(world, `registered ${p.name} (${p.id})`, p.id);
         }
         // The dialog opens when a window is open and, from a thread's CLI, a window shows that thread.
         const caller = callerThread(ctx);
@@ -485,18 +481,18 @@ function projectCommands(world: World): CommandEntry[] {
         return world.emitTo({ intent: { case: "showView", value: { name: "project.add" } } }).cliResult(ctx);
       },
     }),
-    verb("project.add-workspace", { run: (_ctx, a) => Promise.resolve(addFolderAsWorkspace(world, a.folder ?? "")) }),
+    verb("project.add-workspace", { run: (_ctx, a) => addFolderAsWorkspace(world, a.folder ?? "") }),
     verb("project.clone", {
       run: async (_ctx, a) => {
         const { owner, name: repo } = parseRepoRef(a.repo ?? "");
         const p = await cloneNow(world, owner, repo);
-        return { message: `cloned ${p.name ?? ""} into ${p.path ?? ""} (${p.id ?? ""})`, resultJson: toJsonString(ProjectSchema, create(ProjectSchema, p)) };
+        return projectOut(world, `cloned ${p.name ?? ""} into ${p.path ?? ""} (${p.id ?? ""})`, p.id ?? "");
       },
     }),
     verb("project.create", {
       run: (_ctx, a) => {
         const r = createProject(world, a.name ?? "");
-        return Promise.resolve({ message: `created ${r.name} in ${r.path} (${r.id})`, resultJson: projectJson(world, projectOf(world, r.id)) });
+        return projectOut(world, `created ${r.name} in ${r.path} (${r.id})`, r.id);
       },
     }),
     verb("project.github.publish", {
@@ -507,7 +503,7 @@ function projectCommands(world: World): CommandEntry[] {
         const id = a.project ?? "";
         const r = await publishProject(world, id, a.owner ?? "", a.name ?? "", vis);
         const p = projectOf(world, id);
-        return { message: `published ${r.name}${p.githubSlug ? ` to https://github.com/${p.githubSlug}` : ""} (${vis})`, resultJson: projectJson(world, p) };
+        return projectOut(world, `published ${r.name}${p.githubSlug ? ` to https://github.com/${p.githubSlug}` : ""} (${vis})`, p.id);
       },
     }),
     verb("project.delete", {
@@ -524,8 +520,7 @@ function projectCommands(world: World): CommandEntry[] {
       when: hasProject,
       run: (_ctx, a) => {
         const r = renameProjectIn(world, a.project ?? "", a.name ?? "");
-        const p = world.projects.get(r.id);
-        return Promise.resolve({ message: `renamed project ${r.id} to ${r.name}`, resultJson: p ? projectJson(world, p) : "" });
+        return projectOut(world, `renamed project ${r.id} to ${r.name}`, r.id);
       },
     }),
     verb("project.files.include", {
@@ -541,7 +536,7 @@ function projectCommands(world: World): CommandEntry[] {
                 .map((s) => s.trim())
                 .filter(Boolean);
         const set = setIncludeIgnoredIn(world, p.id, list);
-        return set.length > 0 ? `project ${p.name} includes ignored files matching ${set.join(", ")}` : `project ${p.name} includes no ignored files of its own`;
+        return projectOut(world, set.length > 0 ? `project ${p.name} includes ignored files matching ${set.join(", ")}` : `project ${p.name} includes no ignored files of its own`, p.id);
       },
     }),
   ];

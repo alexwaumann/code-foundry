@@ -12,6 +12,7 @@
 import { readFileSync } from "node:fs";
 import { fromJson, type JsonValue } from "@bufbuild/protobuf";
 import { ListCommandsResponseSchema, type Command } from "../src/gen/codefoundry/v1/command_pb";
+import type { Capabilities } from "../src/pagelib/operations";
 import { GetSettingsSchemaResponseSchema, type SettingField, type SettingGroup, type SettingPage } from "../src/gen/codefoundry/v1/settings_pb";
 
 function read(name: string): JsonValue {
@@ -116,10 +117,11 @@ export interface CapabilityRow {
 
 /**
  * daemon.capabilities as a daemon of this build with no backends answers it (cmd/mockgen
- * Capabilities): the index's groups, and each group's --group text and JSON. A group whose
- * backend mockgen has not (settings) is left out of texts and details.
+ * Capabilities): the index's groups, each group's --group text, and the page read
+ * daemon.capabilities without its commands, which follow the plugins. A group whose backend
+ * mockgen has not (settings) is left out of texts.
  */
-export const CAPABILITIES = read("capabilities.json") as unknown as { groups: CapabilityRow[]; details: Record<string, unknown>; texts: Record<string, string> };
+export const CAPABILITIES = read("capabilities.json") as unknown as { groups: CapabilityRow[]; texts: Record<string, string>; read: Capabilities };
 
 /** One resource as data.list has it with --paths (internal/command commands_data.go). */
 export interface DataResource {

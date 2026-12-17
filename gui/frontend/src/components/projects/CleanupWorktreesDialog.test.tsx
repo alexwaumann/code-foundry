@@ -32,7 +32,7 @@ const row = (branch: string, kind: CleanupRowView["kind"]): CleanupRowView => ({
 function fakeCleanup(removed: readonly CleanupRowView[]) {
   confirmFirst("project.worktree.cleanup", "Remove merged worktrees?", () => ({
     message: "",
-    resultJson: JSON.stringify({ projectId: "repo-cf", removed: removed.map((r) => ({ worktree: { branch: r.branch, path: r.path }, kind: "CLEANUP_KIND_MERGED" })) }),
+    resultJson: JSON.stringify({ projectId: "repo-cf", removed: removed.map((r) => ({ path: r.path, branch: r.branch, kind: "merged", reason: "merged" })) }),
   }));
 }
 

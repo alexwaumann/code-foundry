@@ -14,9 +14,9 @@ import (
 )
 
 // Who reads a terminal's command lines (docs/notes/shell-24a-import-moves.md, item 7): the
-// app, the CLI, a thread's model through its CLI, a plugin and a trusted page get them from
-// terminal.list, plugin.terminals, layout.show and tab.list; a caller that does not say who it
-// is does not. Everything else is the same.
+// app, the CLI, a thread's model through its CLI, a plugin and a trusted page see them in the
+// text of terminal.list, plugin.terminals, layout.show and tab.list; a caller that does not say
+// who it is does not. --json is the public records, which carry none for anybody.
 func TestCommandLinesByCaller(t *testing.T) {
 	const secret = "s3cr3t"
 	terms := []*v1.Terminal{
@@ -24,7 +24,7 @@ func TestCommandLinesByCaller(t *testing.T) {
 			Labels: map[string]string{"kind": "shell", "thread": "s-1"}},
 		{Id: "t-2", Cwd: "/w", LastCommand: "curl -u me:" + secret, Labels: map[string]string{"kind": "plugin", "plugin": "notes"}},
 	}
-	reg := command.NewRegistry()
+	reg := newRegistry()
 	backend := &commandtest.Terminal{Terminals: terms}
 	if err := command.RegisterTerminal(reg, command.TerminalDeps{Terminal: backend, Project: &commandtest.Project{}, Thread: &commandtest.Thread{}}); err != nil {
 		t.Fatal(err)
@@ -59,14 +59,13 @@ func TestCommandLinesByCaller(t *testing.T) {
 		{"a caller that does not say", command.Context{Origin: command.OriginUnknown}, false},
 	}
 	verbs := []struct {
-		name  string
-		args  map[string]string
-		lines int // how many of the secret lines the verb carries for a reader
+		name string
+		args map[string]string
 	}{
-		{"terminal.list", nil, 3},
-		{"plugin.terminals", map[string]string{"name": "notes"}, 1},
-		{"layout.show", nil, 3},
-		{"tab.list", nil, 1},
+		{"terminal.list", nil},
+		{"plugin.terminals", map[string]string{"name": "notes"}},
+		{"layout.show", nil},
+		{"tab.list", nil},
 	}
 	for _, c := range callers {
 		for _, v := range verbs {
@@ -79,13 +78,8 @@ func TestCommandLinesByCaller(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				got := strings.Count(string(b), secret)
-				want := 0
-				if c.reads {
-					want = v.lines
-				}
-				if got != want {
-					t.Errorf("JSON carries %d command lines, want %d: %s", got, want, b)
+				if strings.Contains(string(b), secret) {
+					t.Errorf("JSON carries a command line: %s", b)
 				}
 				if !c.reads && strings.Contains(res.Message, secret) {
 					t.Errorf("text carries a command line: %s", res.Message)

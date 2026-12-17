@@ -26,9 +26,9 @@ describe("merge fields", () => {
   });
 
   it.each([
-    ['{"merged":true,"sha":"abc","message":"Merged #1 (abc)","branchDeleted":true}', { merged: true, sha: "abc", message: "Merged #1 (abc)", branchDeleted: true }],
-    ['{"merged":true}', { merged: true, sha: "", message: "", branchDeleted: false }],
-    ["{}", { merged: false, sha: "", message: "", branchDeleted: false }],
+    ['{"merged":true,"branchDeleted":true}', { merged: true, branchDeleted: true }],
+    ['{"merged":true}', { merged: true, branchDeleted: false }],
+    ["{}", { merged: false, branchDeleted: false }],
     ["null", null],
     ["not json", null],
   ])("parses pr.merge's result %s", (json, want) => {

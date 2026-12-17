@@ -88,27 +88,14 @@ const GO_THREAD_STATE: GoField[] = [
   gom("snoozed"),
   gom("snoozed_tab", { of: () => GO_SNOOZED_TAB }),
 ];
-export const GO_CONFORMED: GoField[] = [gf("thread_tabs"), gf("composers"), gf("panes"), gf("moved"), gf("spaces")];
-/** layout.Result's fields (op.go), which command results embed. */
-export const GO_RESULT: GoField[] = [
-  gom("space"),
-  gom("pane"),
-  gom("tab"),
-  gom("existing"),
-  gom("closed", { of: () => GO_TAB }),
-  gom("rule"),
-  gom("kept", { of: () => GO_TAB }),
-  gom("ended", { of: () => GO_TAB }),
-  gom("back"),
-  gom("placed"),
-  gom("fresh"),
-  gom("fresh_quick"),
-  gom("swapped"),
-  gom("draft"),
-  gom("collapsed"),
-  gom("next"),
-  gom("conformed", { of: () => GO_CONFORMED }),
-];
+/** layoutChange (commands_layout.go): what a commit says of itself to a script, a command's --json. */
+export function layoutChange(c: { rev: number; changed: boolean; result: Result }) {
+  const r = c.result;
+  return {
+    revision: c.rev, changed: c.changed, ...(r.space ? { spaceId: r.space } : {}), ...(r.pane ? { paneId: r.pane } : {}), ...(r.tab ? { tabId: r.tab } : {}),
+    ...(r.existing ? { existing: true } : {}), ...(r.collapsed ? { collapsed: true } : {}), ...(r.draft ? { draftId: r.draft } : {}), ...(r.next ? { nextThreadId: r.next } : {}),
+  };
+}
 
 /** encoding/json's "empty value" for omitempty: a pointer only when nil, a map when it has no key. */
 function goEmpty(v: unknown, fl: GoField): boolean {
@@ -139,7 +126,7 @@ function goValue(v: unknown, fl: GoField): unknown {
 }
 
 /** v as encoding/json writes a struct with these fields. */
-export function goStruct(v: unknown, fields: GoField[]): unknown {
+function goStruct(v: unknown, fields: GoField[]): unknown {
   if (v === undefined || v === null) return null;
   const src = v as Record<string, unknown>;
   const out: Record<string, unknown> = {};
@@ -152,7 +139,7 @@ export function goStruct(v: unknown, fields: GoField[]): unknown {
 }
 
 /** encoding/json of a map[string]*ThreadState (keys sorted). */
-export function goThreads(threads: Record<string, ThreadState>): Record<string, unknown> {
+function goThreads(threads: Record<string, ThreadState>): Record<string, unknown> {
   return Object.fromEntries(
     Object.keys(threads)
       .sort()
@@ -161,13 +148,8 @@ export function goThreads(threads: Record<string, ThreadState>): Record<string, 
 }
 
 /** encoding/json of []*Space (an empty one: null, as a nil slice). */
-export function goSpaces(spaces: Space[]): unknown {
+function goSpaces(spaces: Space[]): unknown {
   return spaces.length === 0 ? null : spaces.map((sp) => goStruct(sp, GO_SPACE));
-}
-
-/** encoding/json of a *Tab. */
-export function goTab(tb: Tab): unknown {
-  return goStruct(tb, GO_TAB);
 }
 
 /**

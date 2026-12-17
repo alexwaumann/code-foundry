@@ -7,13 +7,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
 
 	"connectrpc.com/connect"
-	"google.golang.org/protobuf/encoding/protojson"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
@@ -106,7 +106,7 @@ type PluginTabBackend interface {
 
 func pluginOpen(b PluginSurfaceBackend) Command {
 	return Command{
-		Name: "plugin.open", Title: "Open Plugin Tab", Category: "Plugin", NoPalette: true, NoKeybinding: true,
+		Name: "plugin.open", JSON: reflect.TypeFor[PluginTab](), Title: "Open Plugin Tab", Category: "Plugin", NoPalette: true, NoKeybinding: true,
 		Description: "Open or find a plugin tab. Address a pull request with --repo and --number, or a plugin item with --item. Link it with --thread if desired.",
 		Args: append(slices.DeleteFunc(surfaceArgs(), func(a ArgSpec) bool { return slices.Contains([]string{"project", "file", "worktree"}, a.Name) }),
 			ArgSpec{Name: "pane", Type: String, ID: PaneID, Description: "Place a new tab in this pane" + IDHelp},
@@ -158,6 +158,7 @@ func RegisterPluginSurface(r *Registry, b PluginSurfaceBackend) error {
 		pluginOpen(b),
 		Command{
 			Name:      "plugin.surface",
+			JSON:      pluginSurfaceJSON,
 			NoPalette: true,
 			Title:     "Show Plugin Surface View",
 			Description: "Open a plugin surface for a context (a thread for a thread scoped one: --context-thread) as the " +
@@ -202,13 +203,14 @@ func RegisterPluginSurface(r *Registry, b PluginSurfaceBackend) error {
 				}
 				if a.Bool("watch") {
 					// The CLI streams PluginService.WatchSurface itself.
-					return Result{JSON: res.Msg}, nil
+					return Result{JSON: SurfaceOf(res.Msg, true)}, nil
 				}
-				return Result{Message: FormatSurface(res.Msg), JSON: res.Msg}, nil
+				return Result{Message: FormatSurface(res.Msg), JSON: SurfaceOf(res.Msg, true)}, nil
 			},
 		},
 		Command{
 			Name:      "plugin.act",
+			JSON:      pluginSurfaceJSON,
 			NoPalette: true,
 			Title:     "Act on Plugin Surface",
 			Description: "Run one of the actions of a plugin surface's page, as a click in the page would. Name it by its " +
@@ -284,14 +286,6 @@ func agreedTo(ctx context.Context, uctx Context, a Args, asked string) (bool, er
 	return true, nil
 }
 
-// actResult is plugin.act's --json: what happened, then the view after it.
-type actResult struct {
-	// Version is the view version acted on.
-	Version uint64 `json:"version,omitempty"`
-	// Surface is the instance after the settle (GetSurfaceResponse), unless --quiet.
-	Surface json.RawMessage `json:"surface,omitempty"`
-}
-
 // pluginAct is plugin.act: an action of the page goes to the plugin (PluginService.Act).
 func pluginAct(ctx context.Context, b PluginSurfaceBackend, uctx Context, a Args) (Result, error) {
 	key := a.String("action")
@@ -335,7 +329,9 @@ func pluginAct(ctx context.Context, b PluginSurfaceBackend, uctx Context, a Args
 	if err != nil {
 		return Result{}, err
 	}
-	out := actResult{Version: res.Msg.GetVersion()}
+	// The view acted on, until the one after it is read.
+	out := SurfaceOf(got.Msg, false)
+	out.Version, out.Acted = res.Msg.GetVersion(), key
 	msg := fmt.Sprintf("acted on %s (view version %d)", key, res.Msg.GetVersion())
 	if a.Bool("quiet") {
 		return Result{Message: msg, JSON: out}, nil
@@ -346,9 +342,8 @@ func pluginAct(ctx context.Context, b PluginSurfaceBackend, uctx Context, a Args
 	if err != nil {
 		return Result{Message: msg + "\n(the view after it: " + err.Error() + ")", JSON: out}, nil
 	}
-	if js, err := protojson.Marshal(after.Msg); err == nil {
-		out.Surface = js
-	}
+	out = SurfaceOf(after.Msg, true)
+	out.Acted = key
 	return Result{Message: msg + "\n" + FormatSurface(after.Msg), JSON: out}, nil
 }
 

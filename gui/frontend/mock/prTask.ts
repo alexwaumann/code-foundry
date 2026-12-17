@@ -125,7 +125,8 @@ export interface PrTaskDeps {
 
 /** What pr.ask, pr.explain and pr.fix.findings (mock/prThreads.ts) need besides: the Thread's protojson. */
 export interface PrThreadDeps extends PrTaskDeps {
-  threadJson(id: string): unknown;
+  /** The thread as thread.get has it. */
+  threadJson(id: string): Promise<unknown>;
 }
 
 /** The daemon's MaxPRPromptBytes. */
@@ -318,7 +319,8 @@ export function prTaskCommand(d: PrTaskDeps): CommandEntry {
         if (!t) {
           // A removed thread answers as thread.send does (exit 1).
           const r = d.removed(threadId);
-          if (r) return removedWaitResult(r, "");
+          // Nothing was sent, so there is no PRTaskResult.
+          if (r) return { ...removedWaitResult(r, ""), resultJson: "" };
           throw new ConnectError(`find thread ${threadId}: thread not found: ${threadId}`, Code.NotFound);
         }
         const ownerId = linkOwner(t.id, [slug, canon], n, (id) => d.thread(id)?.linkedPullRequests);

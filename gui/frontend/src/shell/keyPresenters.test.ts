@@ -17,10 +17,10 @@ vi.mock("@/shell/commands", () => ({
   runLayoutCommand: (name: string, args: Record<string, string>) => {
     ran.push([name, args]);
     // A focus the daemon has not confirmed yet: later than any layout a test seeds.
-    if (!name.startsWith("pane.move.")) return Promise.resolve({ rev: 100 });
+    if (!name.startsWith("pane.move.")) return Promise.resolve({ revision: 100 });
     return new Promise((resolve) => {
       replies.push((rev) => {
-        resolve({ rev });
+        resolve({ revision: rev });
       });
     });
   },

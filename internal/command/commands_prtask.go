@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"math"
+	"reflect"
 	"strings"
 
 	"connectrpc.com/connect"
@@ -83,6 +84,7 @@ type PRTaskResult struct {
 func prTaskCommand(d PullRequestThreadDeps, slug, number, worktree, model, effort ArgSpec) Command {
 	return Command{
 		Name:      "pr.task",
+		JSON:      reflect.TypeFor[PRTaskResult](),
 		NoPalette: true,
 		Title:     "Hand Pull Request Task to Thread",
 		Description: "Have a thread handle one of a pull request's open items: fix failing checks, address requested changes " +
@@ -154,7 +156,10 @@ func (d PullRequestThreadDeps) sendPRTask(ctx context.Context, uctx Context, id 
 	}
 	got, err := d.Thread.Get(ctx, connect.NewRequest(&v1.GetThreadRequest{Id: id}))
 	if r, ok := removedFrom(err); ok {
-		return removedWaitResult(r, ""), nil // exit 1, as thread.send
+		// Exit 1 with thread.send's words. Nothing was sent, so there is no PRTaskResult.
+		res := removedWaitResult(r, "")
+		res.JSON = nil
+		return res, nil
 	}
 	if err != nil {
 		return Result{}, wrapStep("find thread "+id, err)

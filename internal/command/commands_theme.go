@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"reflect"
 	"slices"
 	"strings"
 	"time"
@@ -14,6 +15,7 @@ import (
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/store/usertheme"
 	"github.com/alexwaumann/code-foundry/internal/theme"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // The theme settings (internal/store/settings, which imports this package, so the keys
@@ -47,75 +49,52 @@ type ThemeBackend interface {
 
 var _ ThemeBackend = (*usertheme.Store)(nil)
 
-// ThemeListEntry is one theme in theme.list's JSON result.
-type ThemeListEntry struct {
-	ID     string `json:"id"`
-	Name   string `json:"name"`
-	Scheme string `json:"scheme"`
-	Pair   string `json:"pair,omitempty"`
-	// User is true for one of the user's own themes; From is the theme it was copied
-	// from and CreatedBy the thread that wrote it ("" when the user did or it is unknown).
-	User      bool   `json:"user"`
-	From      string `json:"from,omitempty"`
-	CreatedBy string `json:"created_by,omitempty"`
-	// Selected is true for the theme in its scheme's slot.
-	Selected bool `json:"selected"`
-}
-
-// ThemeFileIssue is a file in the themes directory that is not a theme the app can use.
-type ThemeFileIssue struct {
-	File    string `json:"file"`
-	Message string `json:"message"`
-}
-
-// ThemeList is theme.list's JSON result.
-type ThemeList struct {
-	// Scheme is appearance.theme: system, dark, or light.
-	Scheme string `json:"scheme"`
-	// Showing is the scheme the app shows now (system resolved by the window; "" while
-	// unknown).
-	Showing string           `json:"showing,omitempty"`
-	Dark    string           `json:"dark"`
-	Light   string           `json:"light"`
-	Themes  []ThemeListEntry `json:"themes"`
-	// Dir is the themes directory; Issues its files that did not load.
-	Dir    string           `json:"dir,omitempty"`
-	Issues []ThemeFileIssue `json:"issues,omitempty"`
-}
-
-// ThemeSet is theme.set-dark's and theme.set-light's JSON result.
-type ThemeSet struct {
-	Key    string `json:"key"`
-	ID     string `json:"id"`
-	Name   string `json:"name"`
-	Scheme string `json:"scheme"`
-}
-
-// ThemeSaved is theme.save's and theme.duplicate's JSON result.
+// ThemeSaved is the --json of theme.save, theme.duplicate and theme.restore.
 type ThemeSaved struct {
-	ID        string `json:"id"`
-	Name      string `json:"name"`
-	Scheme    string `json:"scheme"`
-	From      string `json:"from,omitempty"`
-	CreatedBy string `json:"created_by,omitempty"`
-	// Pinned is how many slots the file overrides.
-	Pinned int `json:"pinned"`
-	// Path is the file written; Replaced is true when the id was there before.
-	Path     string `json:"path"`
-	Replaced bool   `json:"replaced"`
-	// Applied is the setting --apply wrote ("" without it).
-	Applied string `json:"applied,omitempty"`
-	// Contrast is the app's check of the file as written (docs/notes/theme-followups.md).
-	Contrast ThemeCheck `json:"contrast"`
+	Theme    pageapi.Theme         `json:"theme" doc:"As theme.get has it now."`
+	Replaced bool                  `json:"replaced" doc:"The id was one of the user's themes already. theme restore puts back the version it replaced."`
+	Applied  bool                  `json:"applied,omitempty" doc:"With --apply: its scheme uses it now."`
+	Contrast pageapi.ThemeContrast `json:"contrast" doc:"The app's check of it, as theme.check has it."`
 }
 
-// ThemeDeleted is theme.delete's JSON result: the theme, and the slots that named it
-// with the theme each shows now.
+// ThemeDeleted is theme.delete's --json.
 type ThemeDeleted struct {
-	ID     string            `json:"id"`
-	Name   string            `json:"name"`
-	Scheme string            `json:"scheme"`
-	Slots  map[string]string `json:"slots,omitempty"`
+	ID         string `json:"id,omitempty" doc:"The theme it deleted. Left out with --file."`
+	File       string `json:"file,omitempty" doc:"With --file: the file it deleted, which was no theme."`
+	ReplacedBy string `json:"replacedBy,omitempty" doc:"When its scheme used it: the theme that the scheme uses now."`
+}
+
+// ThemeSlots is theme.set-scheme's --json: which themes are in use.
+type ThemeSlots struct {
+	Scheme pageapi.ThemePreference `json:"scheme" doc:"system follows the Mac."`
+	Dark   string                  `json:"dark" doc:"The id of the theme in use when the app is dark."`
+	Light  string                  `json:"light"`
+}
+
+// themeJSON is the --json of a verb that puts a theme in use: the theme as theme.get has it.
+var themeJSON = reflect.TypeFor[pageapi.Theme]()
+
+// themeResult is theme id: msg, and the theme as theme.get has it now.
+func themeResult(ctx context.Context, r *Registry, msg, id string) (Result, error) {
+	t, err := readOperation[pageapi.Theme](ctx, r, "theme.get", pageapi.ThemeArgs{ID: id})
+	if err != nil {
+		return Result{}, err
+	}
+	return Result{Message: msg, JSON: t}, nil
+}
+
+// themeSavedResult is a saved theme as ThemeSaved: the theme and the app's check of it, as
+// the reads have them now.
+func themeSavedResult(ctx context.Context, r *Registry, s usertheme.Saved, applied bool) (ThemeSaved, error) {
+	t, err := readOperation[pageapi.Theme](ctx, r, "theme.get", pageapi.ThemeArgs{ID: s.File.ID})
+	if err != nil {
+		return ThemeSaved{}, err
+	}
+	c, err := readOperation[pageapi.ThemeContrast](ctx, r, "theme.check", pageapi.ThemeArgs{ID: s.File.ID})
+	if err != nil {
+		return ThemeSaved{}, err
+	}
+	return ThemeSaved{Theme: t, Replaced: s.Replaced, Applied: applied, Contrast: c}, nil
 }
 
 // themeCaller is the thread a theme write comes from: the CLI's thread
@@ -161,12 +140,6 @@ type ThemeDeps struct {
 	Showing func() (scheme string, ok bool)
 }
 
-// ThemeFileDeleted is theme.delete's JSON result for a file that did not load.
-type ThemeFileDeleted struct {
-	File    string `json:"file"`
-	Message string `json:"message"`
-}
-
 // RegisterTheme registers the theme.* commands but theme.pick: list, set-dark,
 // set-light, set-scheme and reset (the appearance.theme_dark / theme_light / theme settings),
 // and show, save, duplicate, restore and delete (the user's own themes,
@@ -194,21 +167,22 @@ func RegisterTheme(r *Registry, d ThemeDeps) error {
 	userIDs := userThemeIDs(themes)
 	showing := func(vals map[string]string) string { return themeShowing(d, vals) }
 	// setSlot writes a scheme's slot and says what it shows now.
-	setSlot := func(ctx context.Context, scheme, id string) (string, ThemeSet, error) {
+	setSlot := func(ctx context.Context, scheme, id string) (string, string, error) {
 		key := themeSlotKey[scheme]
 		res, err := b.Update(ctx, connect.NewRequest(&v1.UpdateSettingsRequest{Values: map[string]string{key: id}}))
 		if err != nil {
-			return "", ThemeSet{}, err
+			return "", "", err
 		}
 		vals := res.Msg.GetSettings().GetValues()
 		t, _ := set().ByID(vals[key])
 		msg := fmt.Sprintf("%s theme = %s (%s)", scheme, t.Name, t.ID) + themeSchemeNote(vals[keyThemeScheme], showing(vals), scheme)
-		return msg, ThemeSet{Key: key, ID: t.ID, Name: t.Name, Scheme: t.Scheme}, nil
+		return msg, t.ID, nil
 	}
 	slotCmd := func(scheme string) Command {
 		title := strings.ToUpper(scheme[:1]) + scheme[1:]
 		return Command{
 			Name:        "theme.set-" + scheme,
+			JSON:        themeJSON,
 			Title:       "Set " + title + " Theme",
 			Description: fmt.Sprintf("Choose the theme used when the scheme is %s (the %s setting): a curated one or one of yours. Run theme list for the ids.", scheme, themeSlotKey[scheme]),
 			Category:    "Settings",
@@ -216,11 +190,11 @@ func RegisterTheme(r *Registry, d ThemeDeps) error {
 				EnumMiss:    func(v string) error { return set().Check(v, scheme) },
 				Description: "A " + scheme + " theme id, e.g. " + theme.Default(scheme)}},
 			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
-				msg, js, err := setSlot(ctx, scheme, a.String("theme"))
+				msg, id, err := setSlot(ctx, scheme, a.String("theme"))
 				if err != nil {
 					return Result{}, err
 				}
-				return Result{Message: msg, JSON: js}, nil
+				return themeResult(ctx, r, msg, id)
 			},
 		}
 	}
@@ -237,6 +211,7 @@ func RegisterTheme(r *Registry, d ThemeDeps) error {
 	return r.RegisterAll(
 		Command{
 			Name:         "theme.list",
+			JSON:         reflect.TypeFor[pageapi.Themes](),
 			NoPalette:    true,
 			ReadOnly:     true,
 			Title:        "List Themes",
@@ -248,13 +223,18 @@ func RegisterTheme(r *Registry, d ThemeDeps) error {
 				if err != nil {
 					return Result{}, err
 				}
-				return themeList(vals, showing(vals), set(), themes), nil
+				list, err := readOperation[pageapi.Themes](ctx, r, "theme.list", nil)
+				if err != nil {
+					return Result{}, err
+				}
+				return Result{Message: themeList(vals, showing(vals), set(), themes), JSON: list}, nil
 			},
 		},
 		slotCmd(theme.SchemeDark),
 		slotCmd(theme.SchemeLight),
 		Command{
 			Name:  "theme.set-scheme",
+			JSON:  reflect.TypeFor[ThemeSlots](),
 			Title: "Set Color Scheme",
 			Description: "Choose whether the app is dark, light, or follows the Mac (system): the appearance.theme setting. " +
 				"Each scheme shows its own theme (theme set-dark, theme set-light).",
@@ -274,19 +254,22 @@ func RegisterTheme(r *Registry, d ThemeDeps) error {
 				} else {
 					msg += fmt.Sprintf("the app follows the Mac: %s when dark, %s when light", name(theme.SchemeDark), name(theme.SchemeLight))
 				}
-				return Result{Message: msg, JSON: map[string]string{"key": keyThemeScheme, "scheme": vals[keyThemeScheme]}}, nil
+				return Result{Message: msg, JSON: ThemeSlots{
+					Scheme: pageapi.ThemePreference(vals[keyThemeScheme]), Dark: vals[themeSlotKey[theme.SchemeDark]], Light: vals[themeSlotKey[theme.SchemeLight]],
+				}}, nil
 			},
 		},
 		Command{
 			Name:         "theme.show",
+			JSON:         themeJSON,
 			NoPalette:    true,
 			ReadOnly:     true,
 			Title:        "Show Theme File",
-			Description:  "Print a theme's file (curated or yours) as JSON. It is the format theme save reads.",
+			Description:  "Print a theme's file (curated or yours) as JSON. It is the format theme save reads. With --json it prints the theme as theme.get has it.",
 			Category:     "Settings",
 			NoKeybinding: true,
 			Args:         []ArgSpec{withDescription(anyTheme, "A theme id (theme list prints them)")},
-			Run: func(_ context.Context, _ Context, a Args) (Result, error) {
+			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
 				if err := needThemes(); err != nil {
 					return Result{}, err
 				}
@@ -294,11 +277,12 @@ func RegisterTheme(r *Registry, d ThemeDeps) error {
 				if err != nil {
 					return Result{}, themeErr("theme", err)
 				}
-				return Result{Message: strings.TrimRight(string(f.Marshal()), "\n"), JSON: f}, nil
+				return themeResult(ctx, r, strings.TrimRight(string(f.Marshal()), "\n"), f.ID)
 			},
 		},
 		Command{
 			Name:      "theme.save",
+			JSON:      reflect.TypeFor[ThemeSaved](),
 			NoPalette: true,
 			Title:     "Save Theme File",
 			Description: "Save a theme file as one of your themes. It replaces yours with the same id (the version it replaces is kept for Undo); a curated id is refused. " +
@@ -348,14 +332,15 @@ func RegisterTheme(r *Registry, d ThemeDeps) error {
 				if err != nil {
 					return Result{}, themeErr(arg, err)
 				}
-				out, lines := themeSaved(saved, set())
+				lines := themeSaved(saved, set())
 				var applyErr error
+				appliedNow := false
 				if a.Bool("apply") {
-					msg, js, err := setSlot(ctx, saved.File.Scheme, saved.File.ID)
+					msg, _, err := setSlot(ctx, saved.File.Scheme, saved.File.ID)
 					if err != nil {
 						applyErr = err
 					} else {
-						out.Applied = js.Key
+						appliedNow = true
 						lines = append(lines, "applied: "+msg)
 					}
 				}
@@ -371,18 +356,23 @@ func RegisterTheme(r *Registry, d ThemeDeps) error {
 				}
 				// Last, so the card and the window's repaint do not wait on it. From the
 				// app (its editor) there is no wait: the editor shows the report itself.
-				out.Contrast = themeCheck(ctx, d, saved.File, uctx.ActiveView == "")
-				lines = slices.Insert(lines, themeContrastAt, out.Contrast.lines(false)...)
+				check := themeCheck(ctx, d, saved.File, uctx.ActiveView == "")
+				lines = slices.Insert(lines, themeContrastAt, check.lines(false)...)
 				if applyErr != nil {
 					// Saved, but not applied: both, so a retry is not read as a new save.
 					lines = append(append(lines, warnings...), "not applied: "+strings.TrimPrefix(errMessage(applyErr), "invalid settings: "))
 					return Result{}, Failed(errors.New(strings.Join(lines, "\n")))
+				}
+				out, err := themeSavedResult(ctx, r, saved, appliedNow)
+				if err != nil {
+					return Result{}, err
 				}
 				return Result{Message: strings.Join(lines, "\n"), JSON: out, Warnings: warnings}, nil
 			},
 		},
 		Command{
 			Name:  "theme.duplicate",
+			JSON:  reflect.TypeFor[ThemeSaved](),
 			Title: "Duplicate Theme",
 			Description: "Copy a theme into your themes, to change it. The copy's id is <id>-copy (then -2, ...) and it records the theme it came from; " +
 				"print its file with theme show and save the changed file with theme save.",
@@ -399,14 +389,18 @@ func RegisterTheme(r *Registry, d ThemeDeps) error {
 				if err != nil {
 					return Result{}, themeErr("theme", err)
 				}
-				out, lines := themeSaved(saved, set())
-				out.Contrast = themeCheck(ctx, d, saved.File, uctx.ActiveView == "")
-				lines = slices.Insert(lines, themeContrastAt, out.Contrast.lines(false)...)
+				lines := themeSaved(saved, set())
+				lines = slices.Insert(lines, themeContrastAt, themeCheck(ctx, d, saved.File, uctx.ActiveView == "").lines(false)...)
+				out, err := themeSavedResult(ctx, r, saved, false)
+				if err != nil {
+					return Result{}, err
+				}
 				return Result{Message: strings.Join(lines, "\n"), JSON: out}, nil
 			},
 		},
 		Command{
 			Name:      "theme.restore",
+			JSON:      reflect.TypeFor[ThemeSaved](),
 			NoPalette: true,
 			Title:     "Restore Theme Colors",
 			Description: "Put back an earlier version of one of your themes: each save keeps the version it replaces (the last 10). " +
@@ -425,16 +419,19 @@ func RegisterTheme(r *Registry, d ThemeDeps) error {
 				if err != nil {
 					return Result{}, themeErr("version", err)
 				}
-				out, lines := themeSaved(saved, set())
+				lines := themeSaved(saved, set())
 				lines[0] = fmt.Sprintf("restored %s (%s) to an earlier version", saved.File.Name, saved.File.ID)
-				out.Contrast = themeCheck(ctx, d, saved.File, uctx.ActiveView == "")
-				lines = slices.Insert(lines, themeContrastAt, out.Contrast.lines(false)...)
+				lines = slices.Insert(lines, themeContrastAt, themeCheck(ctx, d, saved.File, uctx.ActiveView == "").lines(false)...)
+				out, err := themeSavedResult(ctx, r, saved, false)
+				if err != nil {
+					return Result{}, err
+				}
 				return Result{Message: strings.Join(lines, "\n"), JSON: out}, nil
 			},
 		},
 		themeDeleteCommand(d, values, set, setSlot),
-		themeResetCommand(d, values, set),
-		themeCheckCommand(d, userIDs, userThemeMiss(set), needThemes),
+		themeResetCommand(r, d, values, set),
+		themeCheckCommand(r, d, userIDs, userThemeMiss(set), needThemes),
 	)
 }
 
@@ -600,9 +597,8 @@ const themeContrastAt = 3
 // themeSaved is a written theme's JSON and its lines: what it is, where it came from,
 // how many slots it pins, and where it was written. The caller inserts the contrast check
 // at themeContrastAt.
-func themeSaved(s usertheme.Saved, set theme.Set) (ThemeSaved, []string) {
+func themeSaved(s usertheme.Saved, set theme.Set) []string {
 	f := s.File
-	out := ThemeSaved{ID: f.ID, Name: f.Name, Scheme: f.Scheme, From: f.From, CreatedBy: f.CreatedBy, Pinned: f.Pinned(), Path: s.Path, Replaced: s.Replaced}
 	verb := "saved"
 	if s.Replaced {
 		verb = "replaced"
@@ -616,7 +612,7 @@ func themeSaved(s usertheme.Saved, set theme.Set) (ThemeSaved, []string) {
 		pinned = "pinned: 1 slot"
 	}
 	lines := []string{fmt.Sprintf("%s %s (%s), a %s theme", verb, f.Name, f.ID, f.Scheme), from, pinned, "written to: " + s.Path + " (change it with theme save, not in place: an edit there adds no card)"}
-	return out, lines
+	return lines
 }
 
 // themeName is "Name (id)", or the id alone for a theme the set does not have.
@@ -627,14 +623,14 @@ func themeName(s theme.Set, id string) string {
 	return id + " (not a theme now)"
 }
 
-// themeList is theme.list's result: the scheme, then each scheme's themes, the user's
+// themeList is theme.list's text: the scheme, then each scheme's themes, the user's
 // first (marked, with the theme each came from), then the files that did not load.
-func themeList(vals map[string]string, showing string, set theme.Set, themes ThemeBackend) Result {
-	out := ThemeList{Scheme: vals[keyThemeScheme], Showing: showing, Dark: vals[keyThemeDark], Light: vals[keyThemeLight]}
-	slot := map[string]string{theme.SchemeDark: out.Dark, theme.SchemeLight: out.Light}
+func themeList(vals map[string]string, showing string, set theme.Set, themes ThemeBackend) string {
+	scheme := vals[keyThemeScheme]
+	slot := map[string]string{theme.SchemeDark: vals[keyThemeDark], theme.SchemeLight: vals[keyThemeLight]}
 	var sb strings.Builder
-	fmt.Fprintf(&sb, "scheme: %s (%s)", out.Scheme, keyThemeScheme)
-	if out.Scheme == "system" && showing != "" {
+	fmt.Fprintf(&sb, "scheme: %s (%s)", scheme, keyThemeScheme)
+	if scheme == "system" && showing != "" {
 		fmt.Fprintf(&sb, ", currently %s", showing)
 	}
 	sb.WriteString("\n")
@@ -663,25 +659,19 @@ func themeList(vals map[string]string, showing string, set theme.Set, themes The
 				line += "  [" + tag + "]"
 			}
 			sb.WriteString(line + "\n")
-			out.Themes = append(out.Themes, ThemeListEntry{ID: t.ID, Name: t.Name, Scheme: t.Scheme, Pair: t.Pair, User: t.User, From: t.From, CreatedBy: t.CreatedBy, Selected: sel})
 		}
 	}
 	if themes != nil {
-		out.Dir = themes.Dir()
 		// Not "your themes are files in …": a thread read that as leave to edit them in
 		// place, which adds no card and keeps no Undo (theme-fuzz-daemon, model 2).
 		sb.WriteString("\nchange one of yours with theme edit <id> (the app's editor), or save a new version with theme save " +
 			"(theme show <id> prints the file to start from)\n")
-		snap := themes.Snapshot()
-		for _, is := range snap.Issues {
-			out.Issues = append(out.Issues, ThemeFileIssue{File: is.File, Message: is.Message})
-		}
-		if len(out.Issues) > 0 {
-			fmt.Fprintf(&sb, "not loaded (fix the file in %s, or remove it with theme delete --file <name>):\n", out.Dir)
-			for _, is := range out.Issues {
+		if issues := themes.Snapshot().Issues; len(issues) > 0 {
+			fmt.Fprintf(&sb, "not loaded (fix the file in %s, or remove it with theme delete --file <name>):\n", themes.Dir())
+			for _, is := range issues {
 				fmt.Fprintf(&sb, "  %s: %s\n", is.File, is.Message)
 			}
 		}
 	}
-	return Result{Message: strings.TrimRight(sb.String(), "\n"), JSON: out}
+	return strings.TrimRight(sb.String(), "\n")
 }

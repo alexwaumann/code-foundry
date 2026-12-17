@@ -20,7 +20,7 @@ func newSlashRegistry(t *testing.T) (*command.Registry, *threadtest.Fake) {
 	t.Helper()
 	b := bus.New()
 	fake := threadtest.New(b)
-	reg := command.NewRegistry()
+	reg := newRegistry()
 	if err := command.RegisterSlash(reg, api.NewThread(fake, b)); err != nil {
 		t.Fatal(err)
 	}

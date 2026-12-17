@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"math"
 	"path/filepath"
+	"reflect"
 	"strings"
 
 	"connectrpc.com/connect"
@@ -14,6 +15,7 @@ import (
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // WorktreeCreator lists the projects and creates worktrees.
@@ -312,12 +314,17 @@ func RegisterPullRequestThreads(r *Registry, d PullRequestThreadDeps) error {
 		}
 		th := created.Msg.GetThread()
 		focusCreated(d.Emitter, a, th)
-		return Result{Message: fmt.Sprintf("Started thread %s for PR #%d", threadLabel(th), n), JSON: th}, nil
+		out, err := readOperation[pageapi.ThreadSummary](ctx, r, "thread.get", pageapi.ThreadGetArgs{ID: pageapi.Thread(th.GetId())})
+		if err != nil {
+			return Result{}, err
+		}
+		return Result{Message: fmt.Sprintf("Started thread %s for PR #%d", threadLabel(th), n), JSON: out}, nil
 	}
 
 	return r.RegisterAll(
 		Command{
 			Name:        "pr.ask",
+			JSON:        reflect.TypeFor[pageapi.ThreadSummary](),
 			NoPalette:   true,
 			Title:       "Ask About Pull Request",
 			Description: "Start a thread that answers a question about a pull request without changing code.",
@@ -338,6 +345,7 @@ func RegisterPullRequestThreads(r *Registry, d PullRequestThreadDeps) error {
 		},
 		Command{
 			Name:        "pr.explain",
+			JSON:        reflect.TypeFor[pageapi.ThreadSummary](),
 			NoPalette:   true,
 			Title:       "Explain Pull Request",
 			Description: "Start a thread that walks through a pull request for a first-time reviewer.",
@@ -351,6 +359,7 @@ func RegisterPullRequestThreads(r *Registry, d PullRequestThreadDeps) error {
 		},
 		Command{
 			Name:        "pr.fix.findings",
+			JSON:        reflect.TypeFor[pageapi.ThreadSummary](),
 			NoPalette:   true,
 			Title:       "Fix Pull Request Findings",
 			Description: "Start a thread on the pull request's branch that fixes its unresolved review comments and failing checks.",

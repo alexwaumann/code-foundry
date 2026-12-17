@@ -4,11 +4,13 @@ import (
 	"context"
 	"fmt"
 	"math"
+	"reflect"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/alexwaumann/code-foundry/internal/theme"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // The contrast report on a user theme (docs/notes/theme-followups.md). The daemon derives
@@ -155,9 +157,10 @@ func ratioText(r float64) string {
 }
 
 // themeCheckCommand is theme.check: the latest report on one of the user's themes.
-func themeCheckCommand(d ThemeDeps, userIDs func() []string, miss func(string) error, needThemes func() error) Command {
+func themeCheckCommand(r *Registry, d ThemeDeps, userIDs func() []string, miss func(string) error, needThemes func() error) Command {
 	return Command{
 		Name:      "theme.check",
+		JSON:      reflect.TypeFor[pageapi.ThemeContrast](),
 		NoPalette: true,
 		ReadOnly:  true,
 		Title:     "Check Theme Contrast",
@@ -165,19 +168,24 @@ func themeCheckCommand(d ThemeDeps, userIDs func() []string, miss func(string) e
 			"and each pin whose rule the base has moved. The app checks a theme when its file changes; with the app closed nothing is checked.",
 		Category:     "Settings",
 		NoKeybinding: true,
-		Args: []ArgSpec{{Name: "theme", Type: Enum, EnumFunc: userIDs, EnumMiss: miss, Required: true, Positional: true,
+		Args: []ArgSpec{{Name: "id", Type: Enum, EnumFunc: userIDs, EnumMiss: miss, Required: true, Positional: true,
 			Description: "One of your themes' ids (theme list marks them)"}},
 		Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
 			if err := needThemes(); err != nil {
 				return Result{}, err
 			}
-			f, ok := d.Themes.Snapshot().Get(a.String("theme"))
+			f, ok := d.Themes.Snapshot().Get(a.String("id"))
 			if !ok {
-				return Result{}, InvalidArg("theme", "%q is not one of your themes", a.String("theme"))
+				return Result{}, InvalidArg("id", "%q is not one of your themes", a.String("id"))
 			}
 			c := themeCheck(ctx, d, f, true)
 			lines := append([]string{fmt.Sprintf("%s (%s), a %s theme", f.Name, f.ID, f.Scheme)}, c.lines(true)...)
-			return Result{Message: strings.Join(lines, "\n"), JSON: c}, nil
+			// After the wait above, which let the app's report on it come in.
+			out, err := readOperation[pageapi.ThemeContrast](ctx, r, "theme.check", pageapi.ThemeArgs{ID: f.ID})
+			if err != nil {
+				return Result{}, err
+			}
+			return Result{Message: strings.Join(lines, "\n"), JSON: out}, nil
 		},
 	}
 }

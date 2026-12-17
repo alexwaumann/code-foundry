@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"os/exec"
+	"reflect"
 	"slices"
 	"strings"
 
@@ -11,6 +12,7 @@ import (
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // SettingsBackend is the slice of SettingsService the settings.* commands need, in
@@ -38,30 +40,20 @@ func RevealInFinder(ctx context.Context, path string) error {
 	return nil
 }
 
-// SettingValue is one entry of settings.get's JSON result (and settings.set's and
-// settings.reset's): the value with what the schema says about the setting, so an
-// agent can explain it without reading the settings page.
-type SettingValue struct {
-	Key         string `json:"key"`
-	Value       string `json:"value"`
-	Default     string `json:"default"`
-	Title       string `json:"title"`
-	Description string `json:"description"`
-	// Type is the SettingType's lower-case name: string, int, bool, enum, path or
-	// keybinding.
-	Type string `json:"type"`
-	// UserOnly: a page, a plugin or a thread cannot change it (SettingField.user_only).
-	UserOnly bool `json:"userOnly,omitempty"`
+// settingResult is setting key: msg, and the setting as settings.get has it now.
+func settingResult(ctx context.Context, r *Registry, msg, key string, warnings []string) (Result, error) {
+	vals, err := readOperation[pageapi.SettingValues](ctx, r, "settings.get", pageapi.SettingsArgs{Keys: []string{key}})
+	if err != nil {
+		return Result{}, err
+	}
+	if len(vals.Values) != 1 {
+		return Result{}, fmt.Errorf("read setting %s: %d values", key, len(vals.Values))
+	}
+	return Result{Message: msg, JSON: vals.Values[0], Warnings: warnings}, nil
 }
 
-// settingValue is f's SettingValue with value v.
-func settingValue(f *v1.SettingField, v string) SettingValue {
-	return SettingValue{
-		Key: f.GetKey(), Value: v, Default: f.GetDefaultValue(), Title: f.GetTitle(), Description: f.GetDescription(),
-		Type:     strings.ToLower(strings.TrimPrefix(f.GetType().String(), "SETTING_TYPE_")),
-		UserOnly: f.GetUserOnly(),
-	}
-}
+// settingJSON is the --json of settings.set and settings.reset: the setting as settings.get has it.
+var settingJSON = reflect.TypeFor[pageapi.SettingValue]()
 
 // settingChange is whether uctx's caller may change f, which the settings page shows on
 // pages: a user-only setting refuses everyone but the user (userOnlyRefusal).
@@ -153,44 +145,49 @@ func RegisterSettings(r *Registry, b SettingsBackend, reveal RevealFunc) error {
 	}
 	return r.RegisterAll(
 		Command{
-			Name:         "settings.get",
-			NoPalette:    true,
-			ReadOnly:     true,
-			Title:        "Show Settings",
-			Description:  "Print every setting as key = value, or one setting's value.",
+			Name:      "settings.get",
+			JSON:      reflect.TypeFor[pageapi.SettingValues](),
+			NoPalette: true,
+			ReadOnly:  true,
+			Title:     "Show Settings",
+			Description: "Print every setting as key = value, or with one --keys that setting's value alone. A password, a token " +
+				"or a key is never printed. `code-foundry data read settings.schema` says what each setting is: its title, type, default and values.",
 			Category:     "Settings",
 			NoKeybinding: true,
-			Args:         []ArgSpec{{Name: "key", Type: String, Positional: true, Description: "Setting key (default: all)"}},
+			Args:         []ArgSpec{{Name: "keys", Type: String, Repeatable: true, Description: "A setting's key, such as appearance.theme; repeat it for more (default: all)"}},
 			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
-				key := a.String("key")
-				f, schema, err := field(ctx, key)
-				if err != nil {
-					return Result{}, err
+				keys := slices.DeleteFunc(strings.Split(a.String("keys"), "\n"), func(k string) bool { return strings.TrimSpace(k) == "" })
+				for _, k := range keys {
+					if _, _, err := field(ctx, k); err != nil {
+						return Result{}, InvalidArg("keys", "unknown setting %q (run `code-foundry settings get` to list them)", k)
+					}
 				}
-				fields := schema.GetFields()
 				res, err := b.Get(ctx, connect.NewRequest(&v1.GetSettingsRequest{}))
 				if err != nil {
 					return Result{}, err
 				}
-				snap := res.Msg.GetSettings()
-				vals := snap.GetValues()
-				warns := settingsWarnings(snap, key)
-				if f != nil {
-					v := vals[key]
-					return Result{Message: v, JSON: settingValue(f, v), Warnings: warns}, nil
+				one := ""
+				if len(keys) == 1 {
+					one = keys[0]
+				}
+				warns := settingsWarnings(res.Msg.GetSettings(), one)
+				vals, err := readOperation[pageapi.SettingValues](ctx, r, "settings.get", pageapi.SettingsArgs{Keys: keys})
+				if err != nil {
+					return Result{}, err
+				}
+				if one != "" && len(vals.Values) == 1 {
+					return Result{Message: vals.Values[0].Value, JSON: vals, Warnings: warns}, nil
 				}
 				var sb strings.Builder
-				out := make([]SettingValue, 0, len(fields))
-				for _, f := range fields {
-					v := vals[f.GetKey()]
-					out = append(out, settingValue(f, v))
-					fmt.Fprintf(&sb, "%s = %q\n", f.GetKey(), v)
+				for _, v := range vals.Values {
+					fmt.Fprintf(&sb, "%s = %q\n", v.Key, v.Value)
 				}
-				return Result{Message: strings.TrimRight(sb.String(), "\n"), JSON: out, Warnings: warns}, nil
+				return Result{Message: strings.TrimRight(sb.String(), "\n"), JSON: vals, Warnings: warns}, nil
 			},
 		},
 		Command{
 			Name:         "settings.set",
+			JSON:         settingJSON,
 			NoPalette:    true,
 			Title:        "Change Setting",
 			Description:  "Set one setting. The value is validated against the setting's type and written to the settings file. A user-only setting is refused from a page, a plugin or a thread.",
@@ -212,12 +209,12 @@ func RegisterSettings(r *Registry, b SettingsBackend, reveal RevealFunc) error {
 					return Result{}, err
 				}
 				v := res.Msg.GetSettings().GetValues()[key]
-				return Result{Message: fmt.Sprintf("%s = %q%s", key, v, restartNote(f)), JSON: settingValue(f, v),
-					Warnings: settingsWarnings(res.Msg.GetSettings(), "")}, nil
+				return settingResult(ctx, r, fmt.Sprintf("%s = %q%s", key, v, restartNote(f)), key, settingsWarnings(res.Msg.GetSettings(), ""))
 			},
 		},
 		Command{
 			Name:         "settings.reset",
+			JSON:         settingJSON,
 			NoPalette:    true,
 			Title:        "Reset Setting",
 			Description:  "Return one setting to its default. A user-only setting is refused from a page, a plugin or a thread.",
@@ -238,16 +235,16 @@ func RegisterSettings(r *Registry, b SettingsBackend, reveal RevealFunc) error {
 					return Result{}, err
 				}
 				v := res.Msg.GetSettings().GetValues()[key]
-				return Result{Message: fmt.Sprintf("%s = %q (default)%s", key, v, restartNote(f)), JSON: settingValue(f, v),
-					Warnings: settingsWarnings(res.Msg.GetSettings(), "")}, nil
+				return settingResult(ctx, r, fmt.Sprintf("%s = %q (default)%s", key, v, restartNote(f)), key, settingsWarnings(res.Msg.GetSettings(), ""))
 			},
 		},
 		Command{
 			Name:         "settings.path",
+			JSON:         reflect.TypeFor[pageapi.SettingsFileState](),
 			NoPalette:    true,
 			ReadOnly:     true,
 			Title:        "Settings File Path",
-			Description:  "Print the settings file's path.",
+			Description:  "Print the settings file's path. With --json, the file as settings.file has it: what in it could not be used, and which settings wait for a restart.",
 			Category:     "Settings",
 			NoKeybinding: true,
 			Run: func(ctx context.Context, _ Context, _ Args) (Result, error) {
@@ -256,11 +253,16 @@ func RegisterSettings(r *Registry, b SettingsBackend, reveal RevealFunc) error {
 					return Result{}, err
 				}
 				p := res.Msg.GetSettings().GetPath()
-				return Result{Message: p, JSON: map[string]string{"path": p}}, nil
+				file, err := readOperation[pageapi.SettingsFileState](ctx, r, "settings.file", nil)
+				if err != nil {
+					return Result{}, err
+				}
+				return Result{Message: p, JSON: file}, nil
 			},
 		},
 		Command{
 			Name:        "settings.reveal",
+			JSON:        reflect.TypeFor[OpenedFolder](),
 			Title:       "Open Settings File in Finder",
 			Description: "Show the settings file in Finder.",
 			Category:    "Settings",
@@ -273,7 +275,7 @@ func RegisterSettings(r *Registry, b SettingsBackend, reveal RevealFunc) error {
 				if err := reveal(ctx, p); err != nil {
 					return Result{}, err
 				}
-				return Result{Message: "revealed " + p}, nil
+				return Result{Message: "revealed " + p, JSON: OpenedFolder{Path: p}}, nil
 			},
 		},
 	)

@@ -26,7 +26,7 @@ import (
 // and last_command; terminal.CommandCut). A quoted line never ends in it.
 const commandCut = "…"
 
-func shellWindowTerminalCommands(d TerminalDeps, idArg ArgSpec, quick *sync.Mutex) []Command {
+func shellWindowTerminalCommands(r *Registry, d TerminalDeps, idArg ArgSpec, quick *sync.Mutex) []Command {
 	isShell := func(c Context) bool {
 		return hasTerminal(c) && (d.IsShell == nil || d.IsShell(c.ActiveTerminalID))
 	}
@@ -42,6 +42,7 @@ func shellWindowTerminalCommands(d TerminalDeps, idArg ArgSpec, quick *sync.Mute
 	return []Command{
 		{
 			Name:  "terminal.new-free",
+			JSON:  terminalJSON,
 			Title: "New Terminal in Home Folder",
 			Description: "Start a shell in the home folder, owned by nothing. " +
 				"It belongs to no thread or project: it ends when it exits or is closed, never because a thread or project goes. " +
@@ -87,11 +88,12 @@ func shellWindowTerminalCommands(d TerminalDeps, idArg ArgSpec, quick *sync.Mute
 					}
 					msg += " and ran the command in it"
 				}
-				return Result{Message: msg, JSON: t}, nil
+				return terminalResult(ctx, r, msg, t.GetId())
 			},
 		},
 		{
 			Name:  "terminal.reset",
+			JSON:  terminalJSON,
 			Title: "Reset Terminal",
 			Description: "Replace a shell with a fresh one in its owner's folder. " +
 				"That is the thread's checkout, the worktree, or the home directory for a free shell; the old shell is closed. The new shell keeps the old one's labels (a quick terminal stays the " +
@@ -128,11 +130,12 @@ func shellWindowTerminalCommands(d TerminalDeps, idArg ArgSpec, quick *sync.Mute
 					connect.CodeOf(err) != connect.CodeNotFound {
 					return Result{}, fmt.Errorf("started terminal %s in %s, but could not close %s: %w", t.GetId(), cwd, old.GetId(), err)
 				}
-				return Result{Message: "reset terminal " + old.GetId() + ": " + t.GetId() + " starts in " + cwd, JSON: t}, nil
+				return terminalResult(ctx, r, "reset terminal "+old.GetId()+": "+t.GetId()+" starts in "+cwd, t.GetId())
 			},
 		},
 		{
 			Name:  "terminal.rerun",
+			JSON:  NoJSON,
 			Title: "Run Last Command Again",
 			Description: "Type a shell's last command into it again. " +
 				"The last command is the last foreground job's command line as the process list gave it; --command types another. " +

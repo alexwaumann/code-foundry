@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"text/tabwriter"
 	"time"
@@ -13,6 +14,7 @@ import (
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/termlabel"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // plugin.threads and plugin.terminals (docs/notes/plugins-6-thread-terminal.md): what a
@@ -40,21 +42,30 @@ func RegisterPluginOwned(r *Registry, d PluginOwnedDeps) error {
 				"take their ids like any thread's.",
 			Category:     "Plugin",
 			NoKeybinding: true,
-			Args:         []ArgSpec{nameArg},
+			JSON:         reflect.TypeFor[pageapi.ThreadListResult](),
+			Args:         []ArgSpec{nameArg, withDefault(ArgSpec{Name: "limit", Type: Int, Description: "At most this many, the most recently active"}, "50")},
 			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
-				f := &v1.ThreadFilter{Owner: PluginOwner(a.String("name")), IncludeArchived: true}
+				limit := int32(a.Int("limit"))
+				if limit < 1 {
+					return Result{}, InvalidArg("limit", "must be a positive integer")
+				}
+				list, err := readOperation[pageapi.ThreadListResult](ctx, r, "thread.list", pageapi.ThreadFilter{Plugin: a.String("name"), Archived: true, Limit: &limit})
+				if err != nil {
+					return Result{}, err
+				}
+				f := &v1.ThreadFilter{Owner: PluginOwner(a.String("name")), IncludeArchived: true, Limit: limit}
 				res, err := d.Thread.List(ctx, connect.NewRequest(&v1.ListThreadsRequest{Filter: f}))
 				if err != nil {
 					return Result{}, err
 				}
 				if len(res.Msg.GetThreads()) == 0 {
-					return Result{Message: fmt.Sprintf("plugin %s has no threads", a.String("name")), JSON: res.Msg}, nil
+					return Result{Message: fmt.Sprintf("plugin %s has no threads", a.String("name")), JSON: list}, nil
 				}
 				projects, err := d.Project.List(ctx, connect.NewRequest(&v1.ListProjectsRequest{}))
 				if err != nil {
 					return Result{}, err
 				}
-				return Result{Message: formatThreadList(res.Msg.GetThreads(), nil, projects.Msg.GetProjects(), nil, nil, f, time.Now()), JSON: res.Msg}, nil
+				return Result{Message: formatThreadList(res.Msg.GetThreads(), nil, projects.Msg.GetProjects(), nil, nil, f, time.Now()), JSON: list}, nil
 			},
 		},
 		Command{
@@ -67,8 +78,19 @@ func RegisterPluginOwned(r *Registry, d PluginOwnedDeps) error {
 				"one in a tab; the plugin closes them, and disabling it does too.",
 			Category:     "Plugin",
 			NoKeybinding: true,
+			JSON:         reflect.TypeFor[pageapi.TerminalListResult](),
 			Args:         []ArgSpec{nameArg},
 			Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
+				all, err := readOperation[pageapi.TerminalListResult](ctx, r, "terminal.list", nil)
+				if err != nil {
+					return Result{}, err
+				}
+				mine := pageapi.TerminalListResult{Terminals: []pageapi.Terminal{}}
+				for _, t := range all.Terminals {
+					if t.Plugin == a.String("name") {
+						mine.Terminals = append(mine.Terminals, t)
+					}
+				}
 				res, err := d.Terminal.List(ctx, connect.NewRequest(&v1.ListTerminalsRequest{}))
 				if err != nil {
 					return Result{}, err
@@ -81,7 +103,7 @@ func RegisterPluginOwned(r *Registry, d PluginOwnedDeps) error {
 					}
 				}
 				out.Terminals = terminalsFor(uctx, out.GetTerminals()) // command_lines.go
-				return Result{Message: formatPluginTerminals(name, out.GetTerminals()), JSON: out}, nil
+				return Result{Message: formatPluginTerminals(name, out.GetTerminals()), JSON: mine}, nil
 			},
 		},
 	)

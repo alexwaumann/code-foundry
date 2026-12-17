@@ -85,7 +85,7 @@ export function prThreadCommands(d: PrThreadDeps): CommandEntry[] {
     // focusCreated: --focus (default true), never a thread another thread created.
     if (a.focus !== "false" && !t.createdBy) d.focusThread(t.id);
     const label = t.name ? `${t.name} (${t.id})` : t.id;
-    return { message: `Started thread ${label} for PR #${String(n)}`, resultJson: JSON.stringify(d.threadJson(t.id)) };
+    return { message: `Started thread ${label} for PR #${String(n)}`, resultJson: JSON.stringify(await d.threadJson(t.id)) };
   };
   return [
     verb("pr.ask", {

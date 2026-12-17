@@ -8,7 +8,7 @@
  */
 import { notify } from "@/lib/notify";
 import { create } from "zustand";
-import { listReviewerCandidates, parseMergeResult, parseRefreshResult, parseRevertResult, type MergeMethodView, type PullRequestDetailView } from "@/api/gh";
+import { listReviewerCandidates, parseMergeResult, parseRevertResult, type MergeMethodView, type PullRequestDetailView } from "@/api/gh";
 import { mergeArgs } from "@/components/pr/merge";
 import type { Verdict } from "@/components/pr/review";
 import { copyText } from "@/lib/clipboard";
@@ -178,10 +178,8 @@ export async function refreshPullRequest(ref: PrRef): Promise<boolean> {
       },
     });
     if (!res) return false;
-    const fresh = parseRefreshResult(res.resultJson);
-    // An older daemon's result carries no detail: read the (fresh) cache instead.
-    if (fresh) pullRequestDetailResource.set(key, { data: fresh });
-    else pullRequestDetailResource.invalidate(key);
+    // The daemon has read GitHub again: read its fresh copy.
+    pullRequestDetailResource.invalidate(key);
     return true;
   } finally {
     usePrPanelStore.setState((s) => {
@@ -271,7 +269,7 @@ export async function revertPullRequest(ref: PrRef, panel: TabTarget): Promise<P
       if (res.message) notify({ level: "success", title: "Revert pull request", description: res.message });
       return null;
     }
-    const url = made.url || pullRequestUrl({ slug: ref.slug, number: made.number });
+    const url = pullRequestUrl({ slug: ref.slug, number: made.number });
     notify({
       level: "success",
       title: `Opened #${String(made.number)} to revert #${String(ref.number)}`,
@@ -341,7 +339,7 @@ export async function mergePullRequest(ref: PrRef, method: MergeMethodView, dele
     if (!res) return false;
     const result = parseMergeResult(res.resultJson);
     wait = result && !result.merged ? "read" : "merged";
-    const message = result?.message || res.message || `Merged #${String(ref.number)}`;
+    const message = res.message || `Merged #${String(ref.number)}`;
     const [title = message, ...rest] = message.split("; ");
     notify({ level: "success", title, ...(rest.length > 0 ? { description: rest.join("; ") } : {}) });
     return true;

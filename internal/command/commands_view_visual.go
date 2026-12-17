@@ -2,6 +2,7 @@ package command
 
 import (
 	"context"
+	"reflect"
 	"strings"
 
 	"connectrpc.com/connect"
@@ -12,6 +13,7 @@ import (
 func (d ViewDeps) visualCommand() Command {
 	return Command{
 		Name: "view.visual", NoPalette: true, NoKeybinding: true, Category: "Thread",
+		JSON:  reflect.TypeFor[VisualResult](),
 		Title: "Show Reply Visual", Description: "Append an immutable HTML visual to a reply. See daemon.capabilities --group rendering.",
 		When: hasThreadOrCLI,
 		Args: []ArgSpec{
@@ -33,7 +35,7 @@ func (d ViewDeps) visualCommand() Command {
 				return Result{}, err
 			}
 			item := res.Msg.GetItem().GetId()
-			return Result{Message: "shown visual " + item + " in thread " + id, JSON: map[string]string{"thread": id, "item": item}}, nil
+			return Result{Message: "shown visual " + item + " in thread " + id, JSON: VisualResult{ThreadID: id, ItemID: item}}, nil
 		},
 	}
 }

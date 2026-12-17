@@ -65,7 +65,7 @@ export async function keepPageAsItIs(path: string): Promise<void> {
 export async function changePageTrust(access: PageAccessView, action: "trust" | "untrust"): Promise<boolean> {
   if (!access.trustRevision || !access.path) return false;
   const res = await runCommandForResult("page.trust.set", {
-    path: access.path, revision: access.trustRevision, action,
+    path: access.path, etag: access.trustRevision, action,
   }, { inView: true });
   pageAnswered(access.path);
   return res !== null;

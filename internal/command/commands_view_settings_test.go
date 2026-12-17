@@ -65,7 +65,7 @@ func TestViewSettingsPage(t *testing.T) {
 			if !tt.noSchema {
 				deps.Settings = schema
 			}
-			reg := command.NewRegistry()
+			reg := newRegistry()
 			if err := command.RegisterView(reg, deps); err != nil {
 				t.Fatal(err)
 			}

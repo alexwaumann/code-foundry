@@ -116,7 +116,7 @@ function fakeDaemon(name: string, args: Record<string, string>): Promise<{ messa
       }
       disk.user = [...disk.user, { id, name: label, scheme: src.scheme, source: "", base: src.base, overrides: { ...src.overrides }, from: src.id, createdBy: "", path: "" }].sort((a, b) => a.name.localeCompare(b.name));
       setTimeout(publish, 1);
-      return ok(JSON.stringify({ id, scheme: src.scheme }));
+      return ok(JSON.stringify({ theme: { id, scheme: src.scheme }, replaced: false }));
     }
     case "theme.delete":
       if (args.file) disk.issues = disk.issues.filter((i) => i.file !== args.file);

@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"fmt"
+	"reflect"
 	"regexp"
 	"strings"
 
@@ -29,19 +30,25 @@ var _ HTMLShower = codefoundryv1connect.ThreadServiceHandler(nil)
 
 // InlineResult is view.inline's JSON result.
 type InlineResult struct {
-	Thread string `json:"thread"`
+	Thread string `json:"threadId"`
 	// Item is the html item's id; Path the path it holds (relative to the thread's cwd
 	// when inside it, else absolute).
-	Item string `json:"item"`
-	Path string `json:"path"`
+	Item string `json:"itemId" doc:"The page's item in the thread's conversation."`
+	Path string `json:"path" doc:"The page's file: relative to the thread's folder when it is in it."`
 	// Panel is the --panel result: view.open.file's result.
-	Panel *PanelResult `json:"panel,omitempty"`
+	Panel *PanelResult `json:"panel,omitempty" doc:"With --panel: where its tab opened, as view.open.file says."`
 	// Reused is set when the page's card was still live (shown since the thread's last
 	// user message, or ever with --panel), so no card was added: Item is that card.
-	Reused bool `json:"reused,omitempty"`
+	Reused bool `json:"reused,omitempty" doc:"The page's card was shown since the user last wrote, so no other was added: itemId is that one."`
 	// Warnings say what the page misses to look and fit right (pageWarnings); the CLI
 	// prints them as warning lines too.
-	Warnings []string `json:"warnings,omitempty"`
+	Warnings []string `json:"warnings" doc:"What the page misses to look and fit right."`
+}
+
+// VisualResult is view.visual's JSON.
+type VisualResult struct {
+	ThreadID string `json:"threadId"`
+	ItemID   string `json:"itemId" doc:"The visual's item in the thread's conversation."`
 }
 
 // Page warnings (docs/notes/inline-html-2-fixes.md): what a page the model wrote misses,
@@ -336,6 +343,7 @@ func (d ViewDeps) pageWarnings(ctx context.Context, base, path string) []string 
 func (d ViewDeps) inlineCommand() Command {
 	return Command{
 		Name:         "view.inline",
+		JSON:         reflect.TypeFor[InlineResult](),
 		NoPalette:    true,
 		Title:        "Show Page Link",
 		Description:  "Add a Page card to the thread.",
@@ -381,7 +389,7 @@ func (d ViewDeps) runInline(ctx context.Context, uctx Context, a Args) (Result, 
 	}
 	it := res.Msg.GetItem()
 	out := InlineResult{Thread: id, Item: it.GetId(), Path: cmp.Or(it.GetHtml().GetPath(), a.Path("path")), Reused: res.Msg.GetReused()}
-	out.Warnings = d.pageWarnings(ctx, it.GetHtml().GetBaseDir(), a.Path("path"))
+	out.Warnings = append([]string{}, d.pageWarnings(ctx, it.GetHtml().GetBaseDir(), a.Path("path"))...)
 	if e := res.Msg.GetEarlierItemId(); e != "" && !a.Bool("again") {
 		out.Warnings = append(out.Warnings, fmt.Sprintf(WarnShownBefore, e))
 	}

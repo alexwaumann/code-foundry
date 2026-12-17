@@ -1,22 +1,24 @@
 /**
  * How the shell runs the layout verbs (internal/command commands_tab.go, commands_pane.go,
  * commands_thread_open.go): every user action in the pane grid is one of them, invoked with the
- * window's context, as a key or the palette would. They answer Go's LayoutResult JSON; `rev` is
- * what the optimistic focus of stores/layout.ts waits for.
+ * window's context, as a key or the palette would. They answer Go's LayoutChange JSON; `revision`
+ * is what the optimistic focus of stores/layout.ts waits for.
  * See docs/notes/shell-11-pane-grid.md.
  */
 import { runCommandForResult } from "@/stores/commands";
 import { focusPane, focusTab, useLayoutStore } from "@/stores/layout";
 
-/** A layout verb's result: the commit's rev and what the op said. */
+/** A layout verb's result: the commit's revision and what the op said. */
 export interface LayoutCommandResult {
-  rev: number;
+  revision: number;
   changed: boolean;
-  space?: string;
-  pane?: string;
-  tab?: string;
+  spaceId?: string;
+  paneId?: string;
+  tabId?: string;
   existing?: boolean;
-  rule?: string;
+  collapsed?: boolean;
+  draftId?: string;
+  nextThreadId?: string;
 }
 
 /** The result in a command's JSON; null when it has none (an older daemon, a refusal). */
@@ -24,7 +26,7 @@ export function layoutResultOf(json: string): LayoutCommandResult | null {
   if (!json) return null;
   try {
     const v = JSON.parse(json) as Partial<LayoutCommandResult> | null;
-    return v && typeof v.rev === "number" ? (v as LayoutCommandResult) : null;
+    return v && typeof v.revision === "number" ? (v as LayoutCommandResult) : null;
   } catch {
     return null;
   }
@@ -36,17 +38,17 @@ export function layoutResultOf(json: string): LayoutCommandResult | null {
  */
 export async function runLayoutCommand(name: string, args: Record<string, string> = {}): Promise<LayoutCommandResult | null> {
   const res = await runCommandForResult(name, args, { quiet: true });
-  return res ? (layoutResultOf(res.resultJson) ?? { rev: 0, changed: false }) : null;
+  return res ? (layoutResultOf(res.resultJson) ?? { revision: 0, changed: false }) : null;
 }
 
 /** Focuses a pane now (optimistic) through pane.focus. */
 export function focusPaneNow(paneId: string): Promise<boolean> {
-  return focusPane(paneId, async () => (await runLayoutCommand("pane.focus", { pane: paneId, focus: "true" }))?.rev ?? null);
+  return focusPane(paneId, async () => (await runLayoutCommand("pane.focus", { pane: paneId, focus: "true" }))?.revision ?? null);
 }
 
 /** Focuses a tab now (optimistic) through tab.focus. */
 export function focusTabNow(tabId: string): Promise<boolean> {
-  return focusTab(tabId, async () => (await runLayoutCommand("tab.focus", { tab: tabId, focus: "true" }))?.rev ?? null);
+  return focusTab(tabId, async () => (await runLayoutCommand("tab.focus", { tab: tabId, focus: "true" }))?.revision ?? null);
 }
 
 /** Closes a tab (a thread's closes the thread from its space): tab.close. */

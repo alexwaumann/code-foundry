@@ -14,6 +14,7 @@ import (
 func (l layout) closeOthersCommand() Command {
 	return Command{
 		Name: "tab.close-others", Title: "Close Other Tabs", Category: layoutCategory,
+		JSON: layoutJSON,
 		Description: "Close every other tab of a tab's pane (default: the focused tab's), keeping that tab. A thread's tab " +
 			"among them closes the thread as thread.close does (its linked tabs are remembered, except the tab kept). A " +
 			"terminal's tab among them ends its shell, so that asks first. Closed by the user (the app, or the CLI outside " +

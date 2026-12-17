@@ -4,12 +4,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"reflect"
 	"strings"
 
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // dictation.* (docs/notes/dictation-2-daemon.md): voice dictation into the composers.
@@ -145,6 +147,7 @@ func RegisterDictation(r *Registry, d DictationDeps) error {
 	return r.RegisterAll(
 		Command{
 			Name:        "dictation.toggle",
+			JSON:        emitJSON,
 			Title:       "Dictate",
 			Description: "Start or stop dictating into the focused composer. Speech is transcribed on this Mac; each phrase lands at the caret.",
 			Category:    dictationCategory,
@@ -164,6 +167,7 @@ func RegisterDictation(r *Registry, d DictationDeps) error {
 		},
 		Command{
 			Name:         "dictation.hold",
+			JSON:         emitJSON,
 			NoPalette:    true,
 			NoKeybinding: true,
 			Title:        "Hold to Dictate",
@@ -184,6 +188,7 @@ func RegisterDictation(r *Registry, d DictationDeps) error {
 		},
 		Command{
 			Name:        "dictation.allow",
+			JSON:        emitJSON,
 			Title:       "Allow the Dictation Hold Key",
 			Description: "Ask macOS to let Code Foundry hear the hold key and paste, and open the list in System Settings where that is turned on.",
 			Category:    dictationCategory,
@@ -210,6 +215,7 @@ func RegisterDictation(r *Registry, d DictationDeps) error {
 		},
 		Command{
 			Name:         "dictation.start",
+			JSON:         dictationJSON,
 			NoPalette:    true,
 			NoKeybinding: true,
 			Title:        "Start Dictation",
@@ -225,11 +231,12 @@ func RegisterDictation(r *Registry, d DictationDeps) error {
 					return Result{}, err
 				}
 				id := res.Msg.GetSessionId()
-				return Result{Message: "listening (session " + id + ")", JSON: res.Msg}, nil
+				return dictationResult(ctx, r, "listening (session "+id+")")
 			},
 		},
 		Command{
 			Name:         "dictation.stop",
+			JSON:         dictationJSON,
 			NoPalette:    true,
 			NoKeybinding: true,
 			Title:        "Stop Dictation",
@@ -245,16 +252,17 @@ func RegisterDictation(r *Registry, d DictationDeps) error {
 					id = status().GetSession().GetId()
 				}
 				if id == "" {
-					return Result{Message: "nobody is dictating"}, nil
+					return dictationResult(ctx, r, "nobody is dictating")
 				}
 				if _, err := d.Dictation.Stop(ctx, connect.NewRequest(&v1.StopDictationRequest{SessionId: id, Flush: a.Bool("flush")})); err != nil {
 					return Result{}, err
 				}
-				return Result{Message: "stopped " + id}, nil
+				return dictationResult(ctx, r, "stopped "+id)
 			},
 		},
 		Command{
 			Name:  "dictation.download",
+			JSON:  dictationJSON,
 			Title: "Download Dictation Model",
 			Description: "Download the Whisper model dictation uses (about 0.9 GB, once) in the background; an interrupted download resumes. " +
 				"Dictation turns on when it finishes.",
@@ -275,15 +283,13 @@ func RegisterDictation(r *Registry, d DictationDeps) error {
 					return Result{}, err
 				}
 				s := res.Msg.GetSnapshot()
-				return Result{
-					Message: fmt.Sprintf("downloading %s (%s); dictation turns on when it finishes (dictation.status shows progress)",
-						s.GetModel().GetName(), megabytes(s.GetModel().GetSizeBytes())),
-					JSON: s,
-				}, nil
+				return dictationResult(ctx, r, fmt.Sprintf("downloading %s (%s); dictation turns on when it finishes (dictation.status shows progress)",
+					s.GetModel().GetName(), megabytes(s.GetModel().GetSizeBytes())))
 			},
 		},
 		Command{
 			Name:        "dictation.download.cancel",
+			JSON:        dictationJSON,
 			Title:       "Cancel Dictation Model Download",
 			Description: "Stop downloading the dictation model, keeping what arrived so the next download resumes.",
 			Category:    dictationCategory,
@@ -292,15 +298,15 @@ func RegisterDictation(r *Registry, d DictationDeps) error {
 				return "the model is not downloading"
 			},
 			Run: func(ctx context.Context, _ Context, _ Args) (Result, error) {
-				res, err := d.Dictation.CancelDownload(ctx, connect.NewRequest(&v1.CancelDictationDownloadRequest{}))
-				if err != nil {
+				if _, err := d.Dictation.CancelDownload(ctx, connect.NewRequest(&v1.CancelDictationDownloadRequest{})); err != nil {
 					return Result{}, err
 				}
-				return Result{Message: "download canceled", JSON: res.Msg.GetSnapshot()}, nil
+				return dictationResult(ctx, r, "download canceled")
 			},
 		},
 		Command{
 			Name:         "dictation.remove",
+			JSON:         dictationJSON,
 			Title:        "Remove Dictation Model",
 			Description:  "Delete the dictation model from this Mac, stopping dictation until it is downloaded again.",
 			Category:     dictationCategory,
@@ -312,22 +318,22 @@ func RegisterDictation(r *Registry, d DictationDeps) error {
 			},
 			WhyUnavailable: func(Context) string { return "the model is not downloaded" },
 			Run: func(ctx context.Context, _ Context, _ Args) (Result, error) {
-				res, err := d.Dictation.RemoveModel(ctx, connect.NewRequest(&v1.RemoveDictationModelRequest{}))
-				if err != nil {
+				if _, err := d.Dictation.RemoveModel(ctx, connect.NewRequest(&v1.RemoveDictationModelRequest{})); err != nil {
 					return Result{}, err
 				}
-				return Result{Message: "dictation model removed", JSON: res.Msg.GetSnapshot()}, nil
+				return dictationResult(ctx, r, "dictation model removed")
 			},
 		},
 		Command{
 			Name:         "dictation.status",
+			JSON:         dictationJSON,
 			NoPalette:    true,
 			NoKeybinding: true,
 			ReadOnly:     true,
 			Title:        "Dictation Status",
 			Description:  "Show dictation's state: on or off, the model and its download, the open session, this Mac's chip and memory.",
 			Category:     dictationCategory,
-			Run: func(context.Context, Context, Args) (Result, error) {
+			Run: func(ctx context.Context, _ Context, _ Args) (Result, error) {
 				s := status()
 				if s == nil {
 					return Result{}, errors.New("dictation is unavailable in this daemon")
@@ -340,8 +346,20 @@ func RegisterDictation(r *Registry, d DictationDeps) error {
 						msg += " (an M1: each phrase takes a few seconds)"
 					}
 				}
-				return Result{Message: msg, JSON: s}, nil
+				return dictationResult(ctx, r, msg)
 			},
 		},
 	)
+}
+
+// dictationJSON is the --json of the dictation verbs: dictation as dictation.status has it.
+var dictationJSON = reflect.TypeFor[pageapi.DictationSummary]()
+
+// dictationResult is msg, and dictation as dictation.status has it now.
+func dictationResult(ctx context.Context, r *Registry, msg string) (Result, error) {
+	s, err := readOperation[pageapi.DictationSummary](ctx, r, "dictation.status", nil)
+	if err != nil {
+		return Result{}, err
+	}
+	return Result{Message: msg, JSON: s}, nil
 }

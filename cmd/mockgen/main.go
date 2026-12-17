@@ -107,7 +107,7 @@ func run(ctx context.Context, out string) error {
 		return err
 	}
 	rules := SettingsRules{Chords: command.Syntax(), FieldChecks: checks, SnoozePullRequestEvents: settings.SnoozePullRequestEvents}
-	caps, err := capabilities(ctx, reg)
+	caps, err := capabilities(ctx, reg, func() []command.ShippedSkill { return shipped })
 	if err != nil {
 		return err
 	}
@@ -197,41 +197,47 @@ func shippedSkills() ([]command.ShippedSkill, error) {
 }
 
 // Capabilities is what daemon.capabilities says that holds for every daemon of this build:
-// each group's line in the index, and the JSON of the groups it writes by hand (rendering,
+// each group's line in the index, and the text of the groups it writes by hand (rendering,
 // the panel's prose, the shipped skills). The mock composes the groups that follow state
-// (its commands, plugins, settings, memory, presence) around them.
+// (its commands, plugins, settings, memory, presence) around them. Its --json is the page
+// read daemon.capabilities, which the mock answers from its own commands and Read.
 type Capabilities struct {
 	// Groups are the index's lines, in order: each group's name and description.
 	Groups []command.CapabilityRow `json:"groups"`
-	// Details are each group's --group JSON, as a daemon with no backends answers it (a group
+	// Texts are each group's --group text, as a daemon with no backends answers it (a group
 	// that needs one it has not is left out).
-	Details map[string]json.RawMessage `json:"details"`
-	// Texts are each group's --group text, likewise.
 	Texts map[string]string `json:"texts"`
+	// Read is the page read daemon.capabilities without its commands, which follow the plugins.
+	Read pageapi.Capabilities `json:"read"`
 }
 
-// capabilities runs daemon.capabilities, its index and each --group, on reg.
-func capabilities(ctx context.Context, reg *command.Registry) (Capabilities, error) {
-	out := Capabilities{Details: map[string]json.RawMessage{}, Texts: map[string]string{}}
+// capabilities runs daemon.capabilities' index and each --group on reg.
+func capabilities(ctx context.Context, reg *command.Registry, shipped func() []command.ShippedSkill) (Capabilities, error) {
+	out := Capabilities{Texts: map[string]string{}}
+	has := command.CapabilitiesOf(reg, shipped)
+	out.Read.Commands = []pageapi.CapabilityCommand{}
+	for _, x := range has.Pages {
+		out.Read.Pages = append(out.Read.Pages, pageapi.CapabilityView(x))
+	}
+	for _, x := range has.Panels {
+		out.Read.Panels = append(out.Read.Panels, pageapi.CapabilityView(x))
+	}
+	for _, x := range has.Rendering {
+		out.Read.Rendering = append(out.Read.Rendering, pageapi.CapabilityNote{Name: x.Name, Description: x.What})
+	}
+	for _, x := range has.Skills {
+		out.Read.Skills = append(out.Read.Skills, pageapi.CapabilitySkill(x))
+	}
 	for _, g := range command.CapabilityGroups() {
-		res, err := reg.Invoke(ctx, command.Context{}, "daemon.capabilities", map[string]string{"group": g})
+		_, text, _, err := reg.Capabilities(ctx, g)
 		if err != nil {
 			continue // a group read from a backend mockgen has not (settings): the mock's own
 		}
-		js, err := res.EncodeJSON()
-		if err != nil {
-			return out, err
-		}
-		out.Details[g] = json.RawMessage(js)
-		out.Texts[g] = res.Message
+		out.Texts[g] = text
 	}
-	res, err := reg.Invoke(ctx, command.Context{}, "daemon.capabilities", nil)
-	if err != nil {
-		return out, fmt.Errorf("daemon.capabilities: %w", err)
-	}
-	idx, ok := res.JSON.(command.CapabilitiesIndex)
+	idx, _, ok, _ := reg.Capabilities(ctx, "")
 	if !ok {
-		return out, fmt.Errorf("daemon.capabilities: JSON is %T", res.JSON)
+		return out, errors.New("daemon.capabilities is not registered")
 	}
 	out.Groups = idx.Groups
 	return out, nil

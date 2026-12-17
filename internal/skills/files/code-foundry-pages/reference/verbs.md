@@ -36,7 +36,8 @@ and `message` what it prints without.
 | `thread.snooze` | `id`, `until` 1h, 3h, tomorrow, next-week, mon…sun or a date; or `save` true (no wake); or `clear` true |
 | `thread.send` | `id`; `text` the message; `reply` wanted or none, required when `id` is another thread than the page's |
 | `thread.new` | `prompt`, `name`, `project` id, `new-worktree` true, `created-by` "" for a thread of the user's own |
-| `settings.get` (read), `settings.set` (shows the user a dialog; user-only settings refused) | `key`; `value` as a string |
+| `settings.get` (read) | `keys` a list of setting keys (default: all) |
+| `settings.set` (shows the user a dialog; user-only settings refused) | `key`; `value` as a string |
 | `usage.show` (read) | `thread` an id, or `all` true |
 | `project.add` | no args opens the Add Project dialog; `path` adds a folder without it (shows the user a dialog) |
 | `view.open.page` | `path` an absolute .html path (write it into the page: its location is not it) opens as a tab beside this thread only (no card), with this bridge; `title` names its tab |

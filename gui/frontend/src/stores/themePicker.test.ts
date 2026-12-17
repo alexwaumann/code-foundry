@@ -201,7 +201,7 @@ describe("the user's themes", () => {
       setTimeout(() => {
         setUserThemes([copyOf("gruvbox-dark-copy", "gruvbox-dark")]);
       }, 5);
-      return Promise.resolve({ message: "saved", resultJson: JSON.stringify({ id: "gruvbox-dark-copy", scheme: "dark" }) });
+      return Promise.resolve({ message: "saved", resultJson: JSON.stringify({ theme: { id: "gruvbox-dark-copy", scheme: "dark" }, replaced: false }) });
     });
     await expect(customiseTheme("gruvbox-dark")).resolves.toBe("gruvbox-dark-copy");
     expect(runCommandForResult).toHaveBeenCalledWith("theme.duplicate", { theme: "gruvbox-dark" }, { quiet: true });

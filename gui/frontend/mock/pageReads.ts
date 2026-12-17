@@ -262,10 +262,7 @@ const reads: Record<string, Answer> = {
   "editor.list": () => editorList(),
   "editor.icon": ({ args }) => editorIcon(args as unknown as ReadTypes["editor.icon"][0]),
 
-  "project.list": async (read) => {
-    const { projects = [] } = await command(read, "project.list", {}) as { projects?: Record<string, unknown>[] };
-    return { projects: projects.map(projectSummary) };
-  },
+  "project.list": ({ world }) => ({ projects: world.projectsInOrder().map((p) => projectSummary(message(ProjectSchema, world.projectMsg(p)))) }),
   "project.get": ({ world, args }) => {
     const id = text(args.id), project = world.projects.get(id);
     if (!id) throw pageReadRefused("expected a project's id");
@@ -286,7 +283,7 @@ const reads: Record<string, Answer> = {
       fetchedAt: timestampDate(fetchedAt).toISOString(),
     };
   },
-  "workspace.list": (read) => command(read, "workspace.list", {}),
+  "workspace.list": ({ world }) => ({ workspaces: world.workspaceList().map((w) => message(WorkspaceSchema, world.workspaceMsg(w))) }),
   "workspace.get": ({ world, args }) => {
     const id = text(args.id), workspace = world.workspaces.get(id);
     if (!id) throw pageReadRefused("expected a workspace's id");

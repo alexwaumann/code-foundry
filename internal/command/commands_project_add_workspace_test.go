@@ -13,6 +13,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/api"
 	"github.com/alexwaumann/code-foundry/internal/bus"
 	"github.com/alexwaumann/code-foundry/internal/command"
+	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
 	"github.com/alexwaumann/code-foundry/internal/store/project"
 	"github.com/alexwaumann/code-foundry/internal/store/project/projecttest"
 	"github.com/alexwaumann/code-foundry/internal/store/workspace"
@@ -109,7 +110,8 @@ func TestProjectAddWorkspace(t *testing.T) {
 			if tt.fail != "" {
 				backend = refusingRegister{Project: api.NewProject(projects, b), fail: tt.fail}
 			}
-			reg := command.NewRegistry()
+			reg := newRegistry()
+			data := commandtest.WithData(reg)
 			if err := command.RegisterProjectAddWorkspace(reg, backend, api.NewWorkspace(spaces)); err != nil {
 				t.Fatal(err)
 			}
@@ -152,8 +154,8 @@ func TestProjectAddWorkspace(t *testing.T) {
 			if w.RootPath != tt.folder || w.DefaultPrimary != workspace.PrimaryWorkspace || !slices.Equal(w.Members, wantMembers) {
 				t.Errorf("workspace = %+v, want root %s, primary workspace, members %v", w, tt.folder, wantMembers)
 			}
-			if got, ok := res.JSON.(*v1.Workspace); !ok || got.GetId() != w.ID {
-				t.Errorf("JSON = %#v, want the workspace %s", res.JSON, w.ID)
+			if asked := data.Asked(); len(asked) != 1 || asked[0].Resource != "workspace.get" || !strings.Contains(asked[0].ArgsJSON, `"`+w.ID+`"`) {
+				t.Errorf("JSON read %v, want the workspace %s", asked, w.ID)
 			}
 			if tt.wantMsg != "" && !strings.Contains(res.Message, tt.wantMsg) {
 				t.Errorf("message = %q, want containing %q", res.Message, tt.wantMsg)

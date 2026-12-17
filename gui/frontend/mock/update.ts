@@ -11,14 +11,16 @@
  * Initial state: v0.1.0, up to date, latest release v0.1.0. POST
  * /__mock/update/latest?version=v0.2.0 publishes a newer release for the next check.
  */
-import { create, toJsonString, type MessageInitShape } from "@bufbuild/protobuf";
+import type { MessageInitShape } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { UpdateState, UpdateStatusSchema, type UpdateEventSchema } from "../src/gen/codefoundry/v1/update_pb";
 import { asDaemonDeclares, verb, type CommandEntry } from "./command";
 import { daemonCommand } from "./gen";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { CommandError, wrapError } from "./errors";
+import { MOCK_BUILD } from "./daemonCommands";
 import { goJSON } from "./goJson";
+import type { World } from "./world";
 
 export type UpdateEventInit = MessageInitShape<typeof UpdateEventSchema>;
 type UpdateStatusInit = MessageInitShape<typeof UpdateStatusSchema>;
@@ -471,7 +473,7 @@ export class MockUpdater {
     let msg = `restarting Code Foundry${cutOff(n)}; the app relaunches once the daemon has stopped`;
     if (notified === 0) msg = `restarting the daemon${cutOff(n)}; no app window is connected (open it with \`code-foundry gui\`)`;
     if (target) msg = `installed ${target}; ${msg}`;
-    return { message: msg, json: goJSON({ threads_interrupted: n.threads, gui_notified: notified, ...(target ? { installed: target } : {}) }) };
+    return { message: msg, json: goJSON({ threadsInterrupted: n.threads, windows: notified, ...(target ? { installed: target } : {}) }) };
   }
 
   private installable(): boolean {
@@ -516,25 +518,23 @@ export class MockUpdater {
     return !this.status.enabled || !this.status.channel ? "" : ` (${this.status.channel} channel)`;
   }
 
-  private statusJson(): string {
-    return toJsonString(UpdateStatusSchema, create(UpdateStatusSchema, this.msg()));
-  }
-
-  commands(): CommandEntry[] {
+  commands(world: World): CommandEntry[] {
+    // The updater's status as the read update.get has it, read after the command's change.
+    const statusJson = async () => JSON.stringify(await world.operationResult("update.get"));
     const restartLabel = () => (this.downloadedTarget() ? "Install and restart" : "");
     return [
       verb("app.version", {
-        run: () => {
+        run: async () => {
           const s = this.status;
           const summary = this.summary();
-          return Promise.resolve({
+          return {
             message: `Code Foundry ${s.currentVersion}; ${summary}${this.channelSuffix()}`,
-            resultJson: goJSON({ version: s.currentVersion, ...(s.releaseRepo ? { release_repo: s.releaseRepo } : {}), ...(s.channel ? { channel: s.channel } : {}), update: summary, ...(s.latestVersion ? { latest: s.latestVersion } : {}), ...(s.targetVersion ? { target: s.targetVersion } : {}) }),
-          });
+            resultJson: goJSON({ version: s.currentVersion, ...(MOCK_BUILD.commit ? { commit: MOCK_BUILD.commit } : {}), summary, update: await world.operationResult("update.get") }),
+          };
         },
       }),
       verb("app.update.check", {
-        run: () => {
+        run: async () => {
           const s = this.check();
           let msg = this.summary();
           if (s.state === UpdateState.IDLE) {
@@ -542,11 +542,14 @@ export class MockUpdater {
             const note = this.olderStable();
             if (note) msg += `; ${note}`;
           }
-          return Promise.resolve({ message: msg + this.channelSuffix(), resultJson: this.statusJson() });
+          return { message: msg + this.channelSuffix(), resultJson: await statusJson() };
         },
       }),
       {
-        ...verb("app.update", { when: () => this.installable(), run: () => Promise.resolve(this.download()).then((st) => ({ message: `downloading ${st.targetVersion}`, resultJson: this.statusJson() })) }),
+        ...verb("app.update", { when: () => this.installable(), run: async () => {
+          const st = this.download();
+          return { message: `downloading ${st.targetVersion}`, resultJson: await statusJson() };
+        } }),
         // DynamicTitle: "Download vX" while one is installable.
         cmd: asDaemonDeclares({ name: "app.update", title: this.installable() ? `Download ${this.status.targetVersion}` : (daemonCommand("app.update")?.title ?? ""), category: "", description: "", keybindings: [], args: [] }),
       },
@@ -570,7 +573,7 @@ export class MockUpdater {
         confirm: () => restartConfirm("Restart the daemon", this.restartCost()),
         run: () => {
           const n = this.restartCost();
-          return Promise.resolve({ message: this.restart(), resultJson: goJSON({ threads_interrupted: n.threads }) });
+          return Promise.resolve({ message: this.restart(), resultJson: goJSON({ threadsInterrupted: n.threads }) });
         },
       }),
     ];

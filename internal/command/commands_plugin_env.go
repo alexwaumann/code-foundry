@@ -2,11 +2,13 @@ package command
 
 import (
 	"context"
+	"reflect"
 	"strings"
 
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // plugin.env (docs/notes/plugins-3-events-flags-env.md): what plugins contribute to new
@@ -18,7 +20,7 @@ type PluginEnvBackend interface {
 	Environment(context.Context, *connect.Request[v1.PluginEnvironmentRequest]) (*connect.Response[v1.PluginEnvironmentResponse], error)
 }
 
-func pluginEnvCmd(b PluginBackend) Command {
+func pluginEnvCmd(r *Registry, b PluginBackend) Command {
 	return Command{
 		Name:      "plugin.env",
 		NoPalette: true,
@@ -29,13 +31,19 @@ func pluginEnvCmd(b PluginBackend) Command {
 			"projects get them, and what was refused or lost to another plugin. One plugin's with a name.",
 		Category:     "Plugin",
 		NoKeybinding: true,
-		Args:         []ArgSpec{{Name: "name", Type: String, Positional: true, Description: "Plugin name (default: every plugin)"}},
+		// The same as the read plugin.environment.
+		JSON: reflect.TypeFor[pageapi.PluginEnvironmentList](),
+		Args: []ArgSpec{{Name: "name", Type: String, Positional: true, Description: "Plugin name (default: every plugin)"}},
 		Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
 			res, err := b.Environment(ctx, connect.NewRequest(&v1.PluginEnvironmentRequest{Name: a.String("name")}))
 			if err != nil {
 				return Result{}, err
 			}
-			return Result{Message: formatPluginEnvs(a.String("name"), res.Msg.GetEnvironments()), JSON: res.Msg}, nil
+			envs, err := readOperation[pageapi.PluginEnvironmentList](ctx, r, "plugin.environment", pageapi.PluginEnvironmentArgs{Name: a.String("name")})
+			if err != nil {
+				return Result{}, err
+			}
+			return Result{Message: formatPluginEnvs(a.String("name"), res.Msg.GetEnvironments()), JSON: envs}, nil
 		},
 	}
 }

@@ -76,6 +76,7 @@ func RegisterNewProjects(r *Registry, d NewProjectDeps) error {
 	return r.RegisterAll(
 		Command{
 			Name:  "project.create",
+			JSON:  projectJSON,
 			Title: "New Project",
 			Description: "Start an empty project in ~/.code-foundry/projects/<name>: git init on the default branch " +
 				"(init.defaultBranch, else main) and an empty initial commit. Refuses when that folder exists.",
@@ -90,11 +91,12 @@ func RegisterNewProjects(r *Registry, d NewProjectDeps) error {
 					return Result{}, err
 				}
 				project := res.Msg.GetProject()
-				return Result{Message: "created " + project.GetName() + " in " + project.GetPath() + " (" + project.GetId() + ")", JSON: project}, nil
+				return projectResult(ctx, r, "created "+project.GetName()+" in "+project.GetPath()+" ("+project.GetId()+")", project.GetId())
 			},
 		},
 		Command{
 			Name:  "project.github.publish",
+			JSON:  projectJSON,
 			Title: "Publish to GitHub",
 			Description: "Create a GitHub repository for a git project without an origin remote and push it, with " +
 				"`gh repo create <owner>/<name> --source <project> --remote origin --push`. Organizations may refuse " +
@@ -135,11 +137,12 @@ func RegisterNewProjects(r *Registry, d NewProjectDeps) error {
 					msg += " to https://github.com/" + slug
 				}
 				msg += " (" + vis + ")"
-				return Result{Message: msg, JSON: project}, nil
+				return projectResult(ctx, r, msg, project.GetId())
 			},
 		},
 		Command{
 			Name:  "project.delete",
+			JSON:  NoJSON,
 			Title: "Delete Project",
 			Description: "Stop tracking a project made by New Project and delete its folder in ~/.code-foundry/projects. " +
 				"Only projects there can be deleted; a repository on GitHub is not touched.",

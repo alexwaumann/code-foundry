@@ -193,14 +193,17 @@ type PluginDevBuild struct {
 type PluginLogsArgs struct {
 	Name   string `json:"name" doc:"The plugin, as plugin.list gives it."`
 	Limit  int    `json:"limit,omitempty" min:"1" doc:"How many lines: 200 if left out, 1000 at most. There are fewer when they are long."`
-	Before int32  `json:"before,omitempty" min:"1" doc:"Only lines from before the one with this seq, to read further back: the seq of the first line that you have."`
+	Before string `json:"before,omitempty" doc:"before of a page: the lines before that page, the last of them."`
+	After  string `json:"after,omitempty" doc:"after of a page: the lines after that page, the first of them. Not with before."`
 }
 
-// PluginLog is plugin.logs' result.
+// PluginLog is plugin.logs' result. A log is read from its end back, and on from a line, so it
+// has before and after where a list read one way has more and next.
 type PluginLog struct {
-	Lines   []PluginLogLine `json:"lines" doc:"Oldest first."`
-	Earlier bool            `json:"earlier,omitempty" doc:"The app has lines from before these."`
-	Path    string          `json:"path" doc:"The log file, which goes back further."`
+	Items  []PluginLogLine `json:"items" doc:"Oldest first."`
+	Before string          `json:"before,omitempty" doc:"The app has lines before these: give it as before to read them. Left out when it has none."`
+	After  string          `json:"after,omitempty" doc:"There are lines after these: give it as after to read them. Left out when these are the newest."`
+	Path   string          `json:"path" doc:"The log file, which goes back further."`
 }
 
 // PluginLogSource is who wrote a line of a plugin's log.

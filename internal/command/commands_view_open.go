@@ -182,7 +182,7 @@ func (d ViewDeps) showItem(ctx context.Context, uctx Context, a Args, id, kind s
 
 // placed records where the layout put the verb's tab.
 func (r *PanelResult) placed(c *core.Result, focus bool) {
-	r.Tab, r.Pane, r.Space, r.Rule, r.Existing, r.TabFocused = c.Tab, c.Pane, c.Space, c.Rule, c.Existing, focus
+	r.Tab, r.Pane, r.Space, r.rule, r.Existing, r.TabFocused = c.Tab, c.Pane, c.Space, c.Rule, c.Existing, focus
 }
 
 // rulePhrases say how placement chose a tab's pane (core.Result.Rule).
@@ -202,7 +202,7 @@ func (r PanelResult) tabMessage() string {
 	if r.Thread == "" {
 		msg = fmt.Sprintf("opened tab %s (of no thread) in pane %s of space %s", r.Tab, r.Pane, r.Space)
 	}
-	if p := rulePhrases[r.Rule]; p != "" {
+	if p := rulePhrases[r.rule]; p != "" {
 		msg += " (" + p + ")"
 	}
 	switch {
@@ -219,7 +219,7 @@ func (r PanelResult) tabMessage() string {
 			"when one does, and shows beside the thread when the thread is opened", r.Thread, r.Tab)
 	case r.ThreadNotOpen:
 		where := "the focused pane of its space"
-		if r.Rule == "kind" || r.Rule == "kind-any" {
+		if r.rule == "kind" || r.rule == "kind-any" {
 			where = "with the open tabs of its kind"
 		}
 		msg = fmt.Sprintf("thread %s's tab is not open, so tab %s opened in pane %s, %s", r.Thread, r.Tab, r.Pane, where)
@@ -247,11 +247,11 @@ func (d ViewDeps) pageTab(ctx context.Context, uctx Context, a Args, kind string
 
 // PageTabResult is a page verb's JSON: the app windows connected, and where its tab is.
 type PageTabResult struct {
-	Windows  int    `json:"windows"`
-	Tab      string `json:"tab"`
-	Pane     string `json:"pane"`
-	Space    string `json:"space"`
-	Existing bool   `json:"existing,omitempty"`
+	Windows  int    `json:"windows" doc:"The app windows that are open."`
+	Tab      string `json:"tabId"`
+	Pane     string `json:"paneId"`
+	Space    string `json:"spaceId"`
+	Existing bool   `json:"existing,omitempty" doc:"The page's tab was open already."`
 }
 
 // showPageTab runs a page verb: the refusal from a thread no window shows, then the page's tab
@@ -284,6 +284,7 @@ func (d ViewDeps) threadDiffCommand() Command {
 	l := layout{store: d.Layout}
 	return Command{
 		Name:  "view.thread-diff",
+		JSON:  layoutJSON,
 		Title: "Toggle Thread Diff",
 		Description: "Go to the focused thread's diff, opening it beside the thread when it is not open; from that diff, go back " +
 			"to the thread. Acts on the focused tab (--tab: that one); it only moves the user's focus.",

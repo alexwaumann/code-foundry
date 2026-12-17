@@ -148,7 +148,7 @@ func TestViewOpenPlacesALinkedTab(t *testing.T) {
 				}
 				sameIntents(t, f.emit.Intents(), nil)
 				out, ok := res.JSON.(command.PanelResult)
-				if !ok || out.Tab != tabs[0].ID || out.Pane != p.ID || out.Rule != "5" || out.TabFocused {
+				if !ok || out.Tab != tabs[0].ID || out.Pane != p.ID || command.PanelRule(out) != "5" || out.TabFocused {
 					t.Errorf("JSON = %+v, want tab %s in pane %s by rule 5, unfocused", res.JSON, tabs[0].ID, p.ID)
 				}
 				want := "opened tab " + tabs[0].ID + " in pane " + p.ID + " for thread " + self + " (in a new pane right of the thread); windows=1"
@@ -207,7 +207,7 @@ func TestViewOpenFocus(t *testing.T) {
 			if got := f.focus(); got != want {
 				t.Errorf("focus = %s, want %s", got, want)
 			}
-			if out := res.JSON.(command.PanelResult); out.Rule != tt.wantRule || out.TabFocused != tt.wantFocus {
+			if out := res.JSON.(command.PanelResult); command.PanelRule(out) != tt.wantRule || out.TabFocused != tt.wantFocus {
 				t.Errorf("JSON = %+v, want rule %s, focused %v", out, tt.wantRule, tt.wantFocus)
 			}
 			sameIntents(t, f.emit.Intents(), nil)
@@ -255,7 +255,7 @@ func TestViewOpenIdentity(t *testing.T) {
 				t.Fatalf("%d %s tabs, want %d: %+v", len(tabs), tt.kind, tt.tabs, tabs)
 			}
 			out := last.JSON.(command.PanelResult)
-			if existing := tt.tabs == 1; out.Existing != existing || (existing && out.Rule != "1") {
+			if existing := tt.tabs == 1; out.Existing != existing || (existing && command.PanelRule(out) != "1") {
 				t.Errorf("second call: JSON = %+v, want existing %v", out, existing)
 			}
 			if tt.tabs == 1 && !strings.Contains(last.Message, "is already open in pane") {
@@ -265,8 +265,8 @@ func TestViewOpenIdentity(t *testing.T) {
 				// Smart placement's rule kind for the second: beside the first, of its kind and thread.
 				_, p1, _ := f.state().FindTab(tabs[0].ID)
 				_, p2, _ := f.state().FindTab(tabs[1].ID)
-				if p1 != p2 || out.Rule != "kind" {
-					t.Errorf("second tab in pane %s by rule %s, want the first's (%s) by rule kind", p2.ID, out.Rule, p1.ID)
+				if p1 != p2 || command.PanelRule(out) != "kind" {
+					t.Errorf("second tab in pane %s by rule %s, want the first's (%s) by rule kind", p2.ID, command.PanelRule(out), p1.ID)
 				}
 			}
 			if got := f.focus(); got != "sp-main/p-main/t-a" {

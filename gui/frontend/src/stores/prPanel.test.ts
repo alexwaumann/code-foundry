@@ -45,7 +45,7 @@ afterEach(() => {
 });
 
 describe("refreshPullRequest", () => {
-  it("runs pr.refresh quietly and writes its detail into the resource without a second read", async () => {
+  it("runs pr.refresh quietly, then reads the fresh copy the daemon fetched", async () => {
     const ref = { slug: SLUG, number: 1 };
     const key = pullRequestKey(SLUG, 1);
     getPullRequestDetail.mockResolvedValue(view("cached"));
@@ -53,14 +53,16 @@ describe("refreshPullRequest", () => {
     await vi.waitFor(() => {
       expect(entry(key)?.data?.body).toBe("cached");
     });
-    // The daemon's result: protojson of PullRequestDetail.
-    const fresh = { pullRequest: { repoSlug: SLUG, number: 1, title: "t" }, body: "fresh", fetchedAt: "2026-10-09T10:00:00Z" };
-    invokeCommand.mockResolvedValueOnce({ message: "Refreshed #1: t", resultJson: JSON.stringify(fresh) });
+    // pr.refresh prints nothing worth reading: the daemon's copy is fresh, and the watch reads it again.
+    getPullRequestDetail.mockResolvedValue(view("fresh"));
+    invokeCommand.mockResolvedValueOnce({ message: "Refreshed #1: t", resultJson: "" });
 
     await expect(refreshPullRequest(ref)).resolves.toBe(true);
     expect(invokeCommand).toHaveBeenCalledWith("pr.refresh", expect.anything(), { repo: SLUG, number: "1" });
-    expect(entry(key)).toMatchObject({ data: { body: "fresh", lastError: "", fetchedAtMs: Date.parse("2026-10-09T10:00:00Z") }, error: null, loading: false });
-    expect(getPullRequestDetail).toHaveBeenCalledTimes(1); // the watch's first read only
+    await vi.waitFor(() => {
+      expect(entry(key)).toMatchObject({ data: { body: "fresh" }, error: null, loading: false });
+    });
+    expect(getPullRequestDetail).toHaveBeenCalledTimes(2);
     expect(notify).not.toHaveBeenCalledWith(expect.objectContaining({ level: "success" }));
     expect(usePrPanelStore.getState().refreshing).toEqual({});
     release();

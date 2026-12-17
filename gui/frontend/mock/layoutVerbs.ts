@@ -11,7 +11,7 @@ import { verb, type CommandEntry } from "./command";
 import { CommandError } from "./errors";
 import { callerIsUser, callerUnnamed, fromWindow, givenArg } from "./invoke";
 import { afterCount, eachThread, oneThread } from "./areas/lifecycleWords";
-import { GO_RESULT, goStruct, layoutRpcError, panes, type MockLayout, type Node, type Op, type Space, type State } from "./layout";
+import { layoutChange, layoutRpcError, panes, type MockLayout, type Node, type Op, type Space, type State } from "./layout";
 
 interface Out {
   message: string;
@@ -121,7 +121,7 @@ function verbs(world: LayoutVerbsWorld): Entry[] {
       throw layoutRpcError(err) as Error;
     }
     // LayoutResult: rev and changed, then layout.Result's fields embedded, in the struct's order.
-    return { message: msg(out), resultJson: goJson({ rev: out.rev, changed: out.changed, ...(goStruct(out.result, GO_RESULT) as object) }) };
+    return { message: msg(out), resultJson: goJson(layoutChange(out)) };
   };
   // The thread verbs' own words (internal/command commands_thread_open.go, commands_thread_info.go,
   // commands_composer_drafts.go): Context.FromUser, wantsFocus, implicit, and layoutResult's
@@ -232,8 +232,8 @@ function verbs(world: LayoutVerbsWorld): Entry[] {
         const now = st.threads?.[id]?.info ?? world.threadInfoDefault?.() ?? true;
         const open = a.open === "true" ? true : a.close === "true" ? false : !now;
         const out = run(ctx, { op: "set_info", thread: id, open }, true, () => `thread ${id}'s info card is ${open ? "shown" : "hidden"}`);
-        const parsed = JSON.parse(out.resultJson) as { rev: number };
-        return { ...said(ctx, out), resultJson: JSON.stringify({ rev: parsed.rev, threadId: id, open }) };
+        const parsed = JSON.parse(out.resultJson) as { revision: number };
+        return { ...said(ctx, out), resultJson: JSON.stringify({ rev: parsed.revision, threadId: id, open }) };
       },
     },
     {

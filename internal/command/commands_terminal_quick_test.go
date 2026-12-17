@@ -12,6 +12,7 @@ import (
 	layoutstore "github.com/alexwaumann/code-foundry/internal/store/layout"
 	"github.com/alexwaumann/code-foundry/internal/store/layout/layouttest"
 	"github.com/alexwaumann/code-foundry/internal/termlabel"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // Terminals and the layout (commands_terminal_quick.go): a new shell's tab, the quick
@@ -29,7 +30,7 @@ type termLayoutFixture struct {
 func newTermLayoutFixture(t *testing.T) termLayoutFixture {
 	t.Helper()
 	t.Setenv("SHELL", "/bin/fish")
-	f := termLayoutFixture{reg: command.NewRegistry(), store: layouttest.New(nil), term: &listing{Terminal: &commandtest.Terminal{}}}
+	f := termLayoutFixture{reg: newRegistry(), store: layouttest.New(nil), term: &listing{Terminal: &commandtest.Terminal{}}}
 	f.store.Put(seeded())
 	if err := command.RegisterTerminal(f.reg, command.TerminalDeps{
 		Terminal: f.term, Project: &commandtest.Project{},
@@ -90,7 +91,7 @@ func TestTerminalNewOpensATab(t *testing.T) {
 			f := newTermLayoutFixture(t)
 			reg := f.reg
 			if tc.uctx.ActiveWorktreePath != "" {
-				reg = command.NewRegistry()
+				reg = newRegistry()
 				proj := &commandtest.Project{Projects: []*v1.Project{{Id: "pj-1", Worktrees: []*v1.Worktree{{Path: "/w"}}}}}
 				if err := command.RegisterTerminal(reg, command.TerminalDeps{Terminal: f.term, Project: proj, Thread: &commandtest.Thread{}, Layout: f.store}); err != nil {
 					t.Fatal(err)
@@ -100,7 +101,7 @@ func TestTerminalNewOpensATab(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			id := res.JSON.(*v1.Terminal).GetId()
+			id := res.JSON.(pageapi.Terminal).ID
 			pane, thread, focused := f.terminalTab(id)
 			if pane != tc.pane || thread != tc.thread || focused != tc.focused {
 				t.Errorf("tab in %q of %q focused %v; want %q of %q focused %v (%s)", pane, thread, focused, tc.pane, tc.thread, tc.focused, res.Message)
@@ -200,7 +201,7 @@ func TestTerminalQuickHeight(t *testing.T) {
 	if q := quick(); q == nil || !q.Open || q.Height != 240 {
 		t.Fatalf("opened: %+v", q)
 	}
-	if r := res.JSON.(command.QuickResult); r.Rev == 0 || !r.Open {
+	if r := res.JSON.(command.QuickResult); r.Revision == 0 || !r.Open {
 		t.Errorf("result %+v", r)
 	}
 	if _, err := f.run(t, fromApp, "terminal.quick", with("height", "300")); err != nil {
@@ -241,7 +242,7 @@ func TestTerminalCycle(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if pane, _, focused := f.terminalTab(res.JSON.(*v1.Terminal).GetId()); pane == "" || !focused {
+		if pane, _, focused := f.terminalTab(res.JSON.(pageapi.Terminal).ID); pane == "" || !focused {
 			t.Fatalf("no focused tab for %s", res.Message)
 		}
 		terms = append(terms, f.focusedTab())

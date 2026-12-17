@@ -106,7 +106,7 @@ export function PaneGrid() {
     const next = { split: d.split, sizes };
     setSent(next);
     void inOrder(() => runLayoutCommand("pane.resize", { split: next.split, sizes: sizesArg(next.sizes) }))
-      .then((res) => (res ? afterRev(res.rev) : undefined))
+      .then((res) => (res ? afterRev(res.revision) : undefined))
       .finally(() => {
         setSent((cur) => (cur === next ? null : cur));
       });

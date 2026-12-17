@@ -17,6 +17,7 @@ func (l layout) spaceCommands() []Command {
 	return []Command{
 		{
 			Name: "space.new", Title: "New Space", Category: layoutCategory,
+			JSON:        layoutJSON,
 			Description: "Make a new, empty space after the others. Without a name it is called \"Space <n>\".",
 			Args:        []ArgSpec{{Name: "name", Type: String, Description: "Its name"}, focusArg},
 			Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
@@ -29,6 +30,7 @@ func (l layout) spaceCommands() []Command {
 		},
 		{
 			Name: "space.rename", Title: "Rename Space", Category: layoutCategory,
+			JSON:        layoutJSON,
 			Description: "Rename a space (default: the current one).",
 			Args: []ArgSpec{
 				positional(ArgSpec{Name: "name", Type: String, Required: true, Rest: true, Description: "The new name"}),
@@ -54,6 +56,7 @@ func (l layout) spaceCommands() []Command {
 		l.spaceRemove(),
 		{
 			Name: "space.switch", Title: "Switch Space", Category: layoutCategory,
+			JSON:        layoutJSON,
 			Description: "Show another space: by its id or name, or by its place in the top bar (--index, from 1).",
 			Args: []ArgSpec{
 				positional(ArgSpec{Name: "space", Type: String, ID: SpaceID, Description: "The space (an id, a unique id suffix, or its name)"}),
@@ -82,6 +85,7 @@ func (l layout) spaceCommands() []Command {
 		},
 		{
 			Name: "space.move", Title: "Move Space", Category: layoutCategory,
+			JSON:        layoutJSON,
 			Description: "Move a space to another place in the top bar (--index, from 1).",
 			Args: []ArgSpec{
 				positional(ArgSpec{Name: "space", Type: String, ID: SpaceID, Required: true, Description: "The space (an id, a unique id suffix, or its name)"}),
@@ -251,6 +255,7 @@ func (rm spaceRemoval) question() string {
 func (l layout) spaceRemove() Command {
 	return Command{
 		Name: "space.remove", Title: "Remove Space", Category: layoutCategory,
+		JSON: layoutJSON,
 		Description: "Remove a space (default: the current one): its tabs and panes close, and its threads move to another " +
 			"space (--to; default the space on its left) or, with --archive, are all archived. The last space cannot be removed.",
 		Args: []ArgSpec{

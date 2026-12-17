@@ -56,7 +56,7 @@ func newFuzzEnv(t *testing.T) *fuzzEnv {
 	themes.Load()
 	themes.OnChange(func(s *usertheme.Snapshot) { store.SetThemes(s.Set()) })
 	e := &fuzzEnv{backend: &failingUpdates{SettingsBackend: api.NewSettings(store)}, cards: &commandtest.Thread{}}
-	reg := command.NewRegistry()
+	reg := newRegistry()
 	if err := command.RegisterTheme(reg, command.ThemeDeps{Settings: e.backend, Themes: themes, Cards: e.cards,
 		Showing: func() (string, bool) { return e.showing, e.showing != "" }}); err != nil {
 		t.Fatal(err)

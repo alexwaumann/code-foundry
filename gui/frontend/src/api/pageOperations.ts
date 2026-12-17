@@ -464,7 +464,8 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     kind: "read", watch: true, prefetch: true, needs: "", args: {
       name: { type: "string", required: true },
       limit: { type: "number", required: false, min: 1 },
-      before: { type: "number", required: false, min: 1 },
+      before: { type: "string", required: false },
+      after: { type: "string", required: false },
     },
     argsLimit: 8192,
   }],

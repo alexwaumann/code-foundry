@@ -220,7 +220,7 @@ func TestGoStep(t *testing.T) {
 				if !errors.Is(modErr, fs.ErrNotExist) {
 					t.Errorf("go.mod kept after a failed go step: %v", modErr)
 				}
-			} else if res.Finish != nil || modErr != nil {
+			} else if len(res.Finish) != 0 || modErr != nil {
 				t.Errorf("Finish = %v, go.mod: %v", res.Finish, modErr)
 			}
 		})

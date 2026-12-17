@@ -180,6 +180,7 @@ func RegisterView(r *Registry, d ViewDeps) error {
 	cmds := []Command{
 		{
 			Name:        "view.usage",
+			JSON:        emitJSON,
 			Title:       "Usage",
 			Description: "Show the Usage page in every app window: token usage and its cost per day and per model over every thread.",
 			Category:    "View",
@@ -189,6 +190,7 @@ func RegisterView(r *Registry, d ViewDeps) error {
 		},
 		{
 			Name:        "view.pullrequests",
+			JSON:        reflect.TypeFor[PageTabResult](),
 			Title:       "Show Pull Requests",
 			Description: "Show the Pull Requests page, its tab in the current space: pull requests that need your review, your open ones with what each needs, and recent merges, in every repository.",
 			Category:    "View",
@@ -201,6 +203,7 @@ func RegisterView(r *Registry, d ViewDeps) error {
 		d.settingsCommand(),
 		{
 			Name:        "view.help",
+			JSON:        emitJSON,
 			Title:       "Keyboard Shortcuts and Help",
 			Description: "Show keybindings and how the app works in every app window.",
 			Category:    "View",
@@ -210,6 +213,7 @@ func RegisterView(r *Registry, d ViewDeps) error {
 		},
 		{
 			Name:        "view.back",
+			JSON:        emitJSON,
 			Title:       "Back",
 			Description: "Go back to what was focused before: a tab, a pane, a space.",
 			Category:    "View",
@@ -218,6 +222,7 @@ func RegisterView(r *Registry, d ViewDeps) error {
 		},
 		{
 			Name:        "view.forward",
+			JSON:        emitJSON,
 			Title:       "Forward",
 			Description: "Go forward again to what was focused before going back.",
 			Category:    "View",

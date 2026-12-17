@@ -45,7 +45,7 @@ func newCapFixture(t *testing.T) capFixture {
 		t.Fatal(err)
 	}
 	f := capFixture{
-		reg: command.NewRegistry(),
+		reg: newRegistry(),
 		plugins: &commandtest.Plugin{Plugins: []*v1.Plugin{{
 			Name: "gh-actions", Version: "0.3.0", Enabled: true, State: v1.PluginState_PLUGIN_STATE_RUNNING,
 			Description: "GitHub Actions runs for the thread's branch. Rerun failed jobs.",
@@ -124,7 +124,7 @@ func TestCapabilitiesIndexError(t *testing.T) {
 
 // A dev build's build group says its source may not match.
 func TestCapabilitiesDevBuild(t *testing.T) {
-	reg := command.NewRegistry()
+	reg := newRegistry()
 	if err := command.RegisterCapabilities(reg, command.CapabilitiesDeps{Version: version.Info{Version: "dev", Commit: "0123456789abcdef0123456789abcdef01234567-dirty"}}); err != nil {
 		t.Fatal(err)
 	}

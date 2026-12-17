@@ -12,28 +12,17 @@
  * pr.explain, pr.fix.findings (mock/prThreads.ts) and pr.task (mock/prTask.ts) stay in
  * World's registry: they start threads.
  */
-import { create, toJson } from "@bufbuild/protobuf";
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
 import {
-  AddPullRequestCommentResponseSchema,
   CheckConclusionSchema,
   CheckRollupStateSchema,
   CheckStatusSchema,
   type GhService,
-  MergePullRequestResponseSchema,
-  PullRequestDetailSchema,
   PullRequestMergeMethod,
   PullRequestReviewEvent,
   PullRequestState,
   ReviewerKind,
-  RevertPullRequestResponseSchema,
-  SetPullRequestAutoMergeResponseSchema,
-  SetPullRequestCheckboxResponseSchema,
-  SetPullRequestClosedResponseSchema,
-  SetPullRequestDraftResponseSchema,
-  SetReviewRequestResponseSchema,
-  SubmitPullRequestReviewResponseSchema,
 } from "../../src/gen/codefoundry/v1/gh_pb";
 import { LinkedPullRequestSchema } from "../../src/gen/codefoundry/v1/thread_lifecycle_pb";
 import { publicJson } from "../publicValue";
@@ -199,11 +188,6 @@ function threadPullRequest(world: World, id: string): [string, number] | undefin
   return out[0];
 }
 
-/** Go's json.Marshal of a map: keys sorted. */
-function sortedKeys(o: Record<string, unknown>): Record<string, unknown> {
-  return Object.fromEntries(Object.entries(o).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
-}
-
 export const commands: AreaCommands = (world) => {
   const d = world.gh.prDetails;
   return [
@@ -218,7 +202,7 @@ export const commands: AreaCommands = (world) => {
         await wait(d.threadDelayMs);
         const r = prDetailCall(() => d.merge(slug, n, method, a["delete-branch"] === "true", a["head-sha"] ?? ""));
         const msg = r.message || `Merged #${String(n)}${r.sha ? ` (${r.sha.slice(0, 7)})` : ""}`;
-        return out(msg, toJson(MergePullRequestResponseSchema, create(MergePullRequestResponseSchema, r)));
+        return out(msg, { merged: r.merged, branchDeleted: r.branchDeleted });
       },
     }),
     verb("pr.revert", {
@@ -227,15 +211,10 @@ export const commands: AreaCommands = (world) => {
         await wait(d.threadDelayMs);
         const r = prDetailCall(() => d.revert(slug, n));
         let message = `Opened #${String(r.number)} to revert #${String(n)}: ${r.url}`;
-        let json: Record<string, unknown> = toJson(RevertPullRequestResponseSchema, create(RevertPullRequestResponseSchema, r)) as Record<string, unknown>;
-        // linkCallerPR: the new pull request is linked to the thread that ran it.
+        // linkCallerPR: the new pull request is linked to the thread that ran it, which only the text says.
         const caller = callerThread(ctx);
-        if (caller !== "" && r.url !== "") {
-          const linked = world.linkCallerPR(caller, r.url);
-          message += `\n${linked.line}`;
-          json = sortedKeys({ ...json, threadLink: linked.link });
-        }
-        return out(message, json);
+        if (caller !== "" && r.url !== "") message += `\n${world.linkCallerPR(caller, r.url).line}`;
+        return out(message, { number: r.number });
       },
     }),
     verb("pr.review.request", {
@@ -245,9 +224,8 @@ export const commands: AreaCommands = (world) => {
         if (login === "") throw new CommandError("invalid", "login is required");
         const requested = a.requested !== "false";
         const kind = a.kind === "team" ? ReviewerKind.TEAM : ReviewerKind.USER;
-        const pending = prDetailCall(() => d.setReviewRequest(slug, n, login, kind, requested));
-        const msg = requested ? `Requested a review from ${login} on #${String(n)}` : `Withdrew the review request for ${login} on #${String(n)}`;
-        return out(msg, toJson(SetReviewRequestResponseSchema, create(SetReviewRequestResponseSchema, { requested: pending })));
+        prDetailCall(() => d.setReviewRequest(slug, n, login, kind, requested));
+        return requested ? `Requested a review from ${login} on #${String(n)}` : `Withdrew the review request for ${login} on #${String(n)}`;
       },
     }),
     verb("pr.refresh", {
@@ -258,7 +236,7 @@ export const commands: AreaCommands = (world) => {
           throw new ConnectError(`refresh #${String(n)} failed, the cached copy is unchanged: github graphql: 502 Bad Gateway`, Code.Unavailable);
         }
         const detail = prDetailCall(() => d.get(slug, n, true));
-        return out(`Refreshed #${String(n)}: ${detail.pullRequest?.title ?? ""}`, toJson(PullRequestDetailSchema, create(PullRequestDetailSchema, detail)));
+        return `Refreshed #${String(n)}: ${detail.pullRequest?.title ?? ""}`;
       },
     }),
     verb("pr.review", {
@@ -270,22 +248,21 @@ export const commands: AreaCommands = (world) => {
         await wait(d.threadDelayMs);
         // Like the daemon's command: the body as typed; the write checks it.
         const r = prDetailCall(() => d.submitReview(slug, n, v.event, a.body ?? "", a["head-sha"] ?? "", d.failNext.delete("pr.review")));
-        return out(v.done.replace("%d", String(n)) + (r.commitSha ? ` at ${r.commitSha.slice(0, 7)}` : ""), toJson(SubmitPullRequestReviewResponseSchema, create(SubmitPullRequestReviewResponseSchema, r)));
+        return out(v.done.replace("%d", String(n)) + (r.commitSha ? ` at ${r.commitSha.slice(0, 7)}` : ""), { commitSha: r.commitSha });
       },
     }),
     verb("pr.comment", {
       run: (_ctx, a) => {
         const [slug, n] = checkPullRequestArgs(a);
-        const r = prDetailCall(() => d.postComment(slug, n, a.body ?? ""));
-        return out(`Commented on #${String(n)}`, toJson(AddPullRequestCommentResponseSchema, create(AddPullRequestCommentResponseSchema, r)));
+        prDetailCall(() => d.postComment(slug, n, a.body ?? ""));
+        return `Commented on #${String(n)}`;
       },
     }),
     ...(["pr.ready", "pr.draft"] as const).map((name) =>
       verb(name, {
         run: (_ctx, a) => {
           const [slug, n] = checkPullRequestArgs(a);
-          const r = prDetailCall(() => d.setDraft(slug, n, name === "pr.draft"));
-          return out(r.message, toJson(SetPullRequestDraftResponseSchema, create(SetPullRequestDraftResponseSchema, r)));
+          return prDetailCall(() => d.setDraft(slug, n, name === "pr.draft")).message;
         },
       }),
     ),
@@ -294,15 +271,13 @@ export const commands: AreaCommands = (world) => {
       confirm: (_ctx, a) => (argsOk(a) ? d.closeConfirm(a.repo ?? "", Number(a.number)) : ""),
       run: (_ctx, a) => {
         const [slug, n] = checkPullRequestArgs(a);
-        const r = prDetailCall(() => d.setClosed(slug, n, true));
-        return out(r.message, toJson(SetPullRequestClosedResponseSchema, create(SetPullRequestClosedResponseSchema, r)));
+        return prDetailCall(() => d.setClosed(slug, n, true)).message;
       },
     }),
     verb("pr.reopen", {
       run: (_ctx, a) => {
         const [slug, n] = checkPullRequestArgs(a);
-        const r = prDetailCall(() => d.setClosed(slug, n, false));
-        return out(r.message, toJson(SetPullRequestClosedResponseSchema, create(SetPullRequestClosedResponseSchema, r)));
+        return prDetailCall(() => d.setClosed(slug, n, false)).message;
       },
     }),
     verb("pr.checkbox", {
@@ -310,8 +285,7 @@ export const commands: AreaCommands = (world) => {
         const [slug, n] = checkPullRequestArgs(a);
         const index = Number(a.index ?? "0");
         if (index < 0 || index > 2 ** 31 - 1) throw new CommandError("invalid", "index must be 0 or more");
-        const r = prDetailCall(() => d.setCheckbox(slug, n, index, a.text ?? "", a.checked === "true"));
-        return out(r.message, toJson(SetPullRequestCheckboxResponseSchema, create(SetPullRequestCheckboxResponseSchema, r)));
+        return prDetailCall(() => d.setCheckbox(slug, n, index, a.text ?? "", a.checked === "true")).message;
       },
     }),
     verb("pr.auto-merge", {
@@ -337,8 +311,7 @@ export const commands: AreaCommands = (world) => {
           checkHeadSha(ctx, a);
           [enabled, method, head] = [true, mm, a["head-sha"] ?? ""];
         }
-        const r = prDetailCall(() => d.setAutoMerge(slug, n, enabled, method, head));
-        return out(r.message, toJson(SetPullRequestAutoMergeResponseSchema, create(SetPullRequestAutoMergeResponseSchema, r)));
+        return prDetailCall(() => d.setAutoMerge(slug, n, enabled, method, head)).message;
       },
     }),
     verb("pr.checks", { run: (_ctx, a) => prChecks(world, a) }),

@@ -9,11 +9,11 @@
  * (mock/areas/index.ts). The disk is mock/files.ts (world.files), the page store
  * mock/pages.ts (world.pages).
  */
-import { create, toJsonString } from "@bufbuild/protobuf";
+import { create } from "@bufbuild/protobuf";
 import { Code, ConnectError, type HandlerContext } from "@connectrpc/connect";
 import { CallOrigin, type UiContext } from "../../src/gen/codefoundry/v1/command_pb";
 import type { FilesystemService } from "../../src/gen/codefoundry/v1/filesystem_pb";
-import { CheckPageResponseSchema, PageAccessSchema, PageOwnerSource, type PageAccess, type PageService } from "../../src/gen/codefoundry/v1/page_pb";
+import { CheckPageResponseSchema, PageAccessSchema, type CheckPageResponse, PageOwnerSource, type PageAccess, type PageService } from "../../src/gen/codefoundry/v1/page_pb";
 import type { ProjectService } from "../../src/gen/codefoundry/v1/project_pb";
 import { ThreadService, type ShowThreadHtmlResponse } from "../../src/gen/codefoundry/v1/thread_pb";
 import { artifactActionHandlers } from "../artifactActions";
@@ -52,26 +52,56 @@ const canSearchFile = (c: UiContext | undefined) => !c?.activeView || (c.activeV
 type How = "shown" | "written" | "pages-directory";
 const HOW: Record<number, How> = { [PageOwnerSource.SHOWN]: "shown", [PageOwnerSource.WRITTEN]: "written", [PageOwnerSource.PAGES_DIRECTORY]: "pages-directory" };
 const ownerWhy = (how: How | undefined) => (how === "written" ? "it wrote the page" : how === "pages-directory" ? "its pages directory" : "it showed the page");
-type Access = Pick<PageAccess, "path" | "artifactId" | "documentId" | "artifactSdk" | "trusted" | "trustedByUser" | "trustRevision" | "trustHistory" | "ownerThread"> & { owners: { threadId: string; source: PageOwnerSource }[]; credentials: { key: string; service?: string }[] };
+type Access = Pick<PageAccess, "path" | "artifactId" | "documentId" | "artifactSdk" | "directPreview" | "updateDismissed" | "trusted" | "trustedByUser" | "trustRevision" | "trustHistory" | "ownerThread"> & { owners: { threadId: string; source: PageOwnerSource }[]; credentials: { key: string; service?: string }[] };
 
 function access(world: World, path: string): Access {
   const p = create(PageAccessSchema, world.pages.getPage(path).page);
-  return { path: p.path, artifactId: p.artifactId, documentId: p.documentId, artifactSdk: p.artifactSdk, trusted: p.trusted, trustedByUser: p.trustedByUser, trustRevision: p.trustRevision, trustHistory: p.trustHistory, ownerThread: p.ownerThread, owners: p.owners.map((o) => ({ threadId: o.threadId, source: o.source })), credentials: world.pages.credentials(path) };
+  return { path: p.path, artifactId: p.artifactId, documentId: p.documentId, artifactSdk: p.artifactSdk, directPreview: p.directPreview, updateDismissed: p.updateDismissed, trusted: p.trusted, trustedByUser: p.trustedByUser, trustRevision: p.trustRevision, trustHistory: p.trustHistory, ownerThread: p.ownerThread, owners: p.owners.map((o) => ({ threadId: o.threadId, source: o.source })), credentials: world.pages.credentials(path) };
 }
 
-/** PageView: the page.* verbs' JSON. */
+/** PageView: page.get's and page.trust.set's JSON. */
 function pageView(a: Access) {
   return {
     path: a.path,
     trusted: a.trusted,
-    ...(a.trustedByUser && { trusted_by_user: true }),
-    ...(a.trustRevision && { trust_revision: a.trustRevision }),
-    ...(a.trustHistory && { trust_history: a.trustHistory }),
-    ...(a.credentials.length && { credentials: a.credentials }),
-    ...(a.artifactId ? { artifact_id: a.artifactId, document_id: a.documentId, ...(a.artifactSdk && { artifact_sdk: true }) } : {}),
-    owner_thread: a.ownerThread,
-    owner_source: HOW[a.owners[0]?.source ?? 0] ?? "",
-    owners: a.owners.map((o) => ({ thread: o.threadId, source: HOW[o.source] ?? "" })),
+    trustedByUser: a.trustedByUser,
+    ...(a.trustRevision ? { etag: a.trustRevision } : {}),
+    restoresKeys: a.trustHistory === "restore",
+    credentials: a.credentials.map((c) => ({ key: c.key, ...(c.service ? { service: c.service } : {}) })),
+    ...(a.artifactId ? { artifactId: a.artifactId } : {}),
+    ...(a.documentId ? { documentId: a.documentId } : {}),
+    artifactSdk: a.artifactSdk,
+    directPreview: a.directPreview,
+    updateDismissed: a.updateDismissed,
+    owners: a.owners.map((o) => ({ threadId: o.threadId, source: HOW[o.source] ?? "" })),
+  };
+}
+
+/** PageCheck: page.check's JSON (commands_page_check_json.go). */
+function pageCheckJson(res: CheckPageResponse) {
+  const r = res.report;
+  return {
+    path: res.path,
+    width: res.width,
+    ...(res.threadId ? { threadId: res.threadId } : {}),
+    ...(r ? {
+      report: {
+        loaded: r.loaded,
+        ...(r.loader ? { loader: r.loader === "error" ? "failed" : r.loader } : {}),
+        problems: r.problems.map((p) => ({ kind: p.kind, ...(p.call ? { call: p.call } : {}), ...(p.code ? { code: p.code } : {}), message: p.message, ...(p.where ? { where: p.where } : {}), count: Math.max(p.count, 1) })),
+        height: r.height,
+        pageHeight: r.pageHeight,
+        resized: r.resized,
+        settleMs: r.settleMs,
+        settled: r.settled,
+        busy: r.busy,
+        storageWrites: r.storageWrites,
+        calls: r.calls,
+        ...(r.failure ? { failure: r.failure } : {}),
+        ...(r.shotError ? { shotError: r.shotError } : {}),
+      },
+    } : {}),
+    ...(res.png.length > 0 ? { shot: { contents: Buffer.from(res.png).toString("base64"), mime: "image/png" } } : {}),
   };
 }
 
@@ -111,7 +141,7 @@ function pageCommands(world: World): CommandEntry[] {
       if (!fromWindow(ctx) && !(ctx?.origin === CallOrigin.CLI && !callerThread(ctx))) {
         throw new ConnectError("only the user can change page trust", Code.PermissionDenied);
       }
-      world.pages.setTrust(args);
+      world.pages.setTrust({ path: args.path ?? "", revision: args.etag ?? "", action: args.action ?? "" });
       return pageResult(access(world, args.path ?? ""));
     } }),
     verb("page.update.dismiss", { run: (ctx, args) => {
@@ -139,7 +169,7 @@ function pageCommands(world: World): CommandEntry[] {
           if (err instanceof ConnectError && [Code.FailedPrecondition, Code.DeadlineExceeded, Code.Unavailable].includes(err.code)) throw failed(err);
           throw err;
         }
-        return { message: formatPageCheck(res, shotPath), resultJson: toJsonString(CheckPageResponseSchema, res), ...(pageCheckFailed(res.report) ? { exitCode: 1 } : {}) };
+        return { message: formatPageCheck(res, shotPath), resultJson: JSON.stringify(pageCheckJson(res)), ...(pageCheckFailed(res.report) ? { exitCode: 1 } : {}) };
       },
     }),
   ];
@@ -199,14 +229,14 @@ function inlineCommand(world: World): CommandEntry {
           if (err instanceof ConnectError) throw new ConnectError(`shown inline, but not in a tab: ${err.rawMessage}`, err.code);
           throw err;
         }
-        const p = JSON.parse(placed.resultJson) as { windows: number; tab?: string };
+        const p = JSON.parse(placed.resultJson) as { windows: number; tabId?: string };
         out.panel = p;
-        msg = out.reused ? `opened ${out.path} in tab ${p.tab ?? ""} beside thread ${name}; the thread already has a link to it` : `${msg} and in tab ${p.tab ?? ""} beside it`;
+        msg = out.reused ? `opened ${out.path} in tab ${p.tabId ?? ""} beside thread ${name}; the thread already has a link to it` : `${msg} and in tab ${p.tabId ?? ""} beside it`;
         if (p.windows === 0) msg += "; no app window is open";
       }
       if (warnings.length > 0) out.warnings = warnings;
       // InlineResult's field order.
-      const json = { thread: out.thread, item: out.item, path: out.path, ...(out.panel ? { panel: out.panel } : {}), ...(out.reused ? { reused: true } : {}), ...(out.warnings ? { warnings: out.warnings } : {}) };
+      const json = { threadId: out.thread, itemId: out.item, path: out.path, ...(out.panel ? { panel: out.panel } : {}), ...(out.reused ? { reused: true } : {}), warnings: out.warnings ?? [] };
       msg += `\n${nextCheckLine(path, warnings.length)}`;
       return { message: msg, resultJson: JSON.stringify(json), warnings };
     },
@@ -334,7 +364,7 @@ function exportCommand(world: World): CommandEntry {
       const size = Number(written.size ?? 0n);
       return Promise.resolve({
         message: `${replaced ? "replaced" : "saved"} ${written.resolvedPath ?? p.target.path} (${byteSize(size)})`,
-        resultJson: JSON.stringify({ path: written.resolvedPath ?? p.target.path, size, ...(replaced ? { replaced: true } : {}) }),
+        resultJson: JSON.stringify({ path: written.resolvedPath ?? p.target.path, size, replaced }),
       });
     },
   });
@@ -366,7 +396,7 @@ export const commands: AreaCommands = (world) => [
       world.thread(thread);
       const res = await showHtml(world, { threadId: thread, path: "", title: a.title ?? "", markup: a.html, again: false, panel: false });
       const item = res.item?.id ?? "";
-      return { message: `shown visual ${item} in thread ${thread}`, resultJson: JSON.stringify({ thread, item }) };
+      return { message: `shown visual ${item} in thread ${thread}`, resultJson: JSON.stringify({ threadId: thread, itemId: item }) };
     },
   }),
 ];

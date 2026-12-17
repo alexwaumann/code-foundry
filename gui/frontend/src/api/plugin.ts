@@ -4,9 +4,9 @@
  * (PluginService.WatchSurface), acts, logs and the session environment. The only file that
  * uses the generated plugin types.
  */
+import type { PluginDetails } from "@/pagelib/operations";
 import type { PageResult } from "@/pagelib/result";
 import { base64Encode } from "@bufbuild/protobuf/wire";
-import { fromJsonString } from "@bufbuild/protobuf";
 import {
   PluginIndexRelation,
   PluginInstallPhase,
@@ -14,7 +14,6 @@ import {
   PluginState,
   PluginUpdateNeed,
   SurfacePhase,
-  InstallPluginResponseSchema,
   type BrowsePluginsResponse,
   type CallFrontendResponse,
   type Plugin,
@@ -685,10 +684,13 @@ export interface InstallOutcomeView {
   needsConsent: boolean;
 }
 
+/** What plugin.install did, from its JSON ({plugin, changed, ...}); null when it is not that. */
 export function installOutcome(resultJson: string): InstallOutcomeView | null {
   try {
-    const r = fromJsonString(InstallPluginResponseSchema, resultJson, { ignoreUnknownFields: true });
-    return { bundled: r.kind === "bundled", name: r.plugin?.name ?? "", version: r.version, changed: r.changed, enabled: r.plugin?.enabled ?? false, needsConsent: r.plugin?.needsConsent ?? false };
+    const r = JSON.parse(resultJson) as { plugin?: PluginDetails; changed?: boolean } | null;
+    const p = r?.plugin;
+    if (!p) return null;
+    return { bundled: p.install?.kind === "bundled", name: p.name, version: p.version, changed: r.changed === true, enabled: p.enabled, needsConsent: p.needsConsent };
   } catch {
     return null;
   }

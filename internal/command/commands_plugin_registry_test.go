@@ -120,7 +120,7 @@ func TestPluginRegistryCommands(t *testing.T) {
 				br = tt.browse
 			}
 			b := &commandtest.PluginRegistry{BrowseRes: br, InstallRes: tt.install, UpdateRes: tt.update, UninstallRes: tt.uninstall}
-			reg := command.NewRegistry()
+			reg := newRegistry()
 			if err := command.RegisterPluginRegistry(reg, b, &commandtest.Thread{Others: tt.threads}); err != nil {
 				t.Fatal(err)
 			}
