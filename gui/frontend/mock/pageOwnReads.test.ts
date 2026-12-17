@@ -51,7 +51,15 @@ it("reads Ember's board with why a task is open", async () => {
   expect((await read("ember.memory.list")).entries).toHaveLength(memories);
   expect(await failure("ember.request.messages", { from: "soon" })).toEqual(["invalid", "from: use a local date (YYYY-MM-DD)"]);
   expect(await failure("ember.recall", { around: "i", query: "x" })).toEqual(["invalid", "around is in place of a search: give nothing else with it"]);
-  expect((await read("ember.recall", { limit: 1 })).entries).toHaveLength(1);
+  const first = await read("ember.recall", { limit: 1 });
+  expect(first.items).toHaveLength(1);
+  expect(first).toMatchObject({ more: true, next: expect.any(String) as string });
+  // The next page goes on after the first one's last record.
+  const next = await read("ember.recall", { limit: 1, after: first.next });
+  expect(next.items).toHaveLength(1);
+  expect(next.items[0]).not.toEqual(first.items[0]);
+  expect(await failure("ember.recall", { after: "x" })).toEqual(["invalid", "after is not a next that a recall gave"]);
+  expect(await failure("ember.request.messages", { after: "i-none" })).toEqual(["changed", "that message is not in the chat now: start again without after"]);
 });
 
 it("gives Ember's thread and the user what another thread does not get", async () => {

@@ -43,7 +43,7 @@ func (h *Thread) Search(ctx context.Context, req *connect.Request[v1.SearchThrea
 // searchResponse is res on the API.
 func searchResponse(res thread.SearchResult) *v1.SearchThreadsResponse {
 	out := &v1.SearchThreadsResponse{CaseSensitive: res.CaseSensitive, NamesOnly: res.NamesOnly, TotalHits: int32(res.TotalHits),
-		TotalThreads: int32(res.TotalThreads), Truncated: res.Truncated,
+		TotalThreads: int32(res.TotalThreads), Truncated: res.Truncated, TotalNames: int32(res.TotalNames),
 		Threads: make([]*v1.SearchThreadName, 0, len(res.Threads)), Groups: make([]*v1.SearchThreadGroup, 0, len(res.Groups))}
 	for _, n := range res.Threads {
 		out.Threads = append(out.Threads, &v1.SearchThreadName{ThreadId: n.Thread.ID, Name: n.Thread.Name, Ranges: matchRanges(n.Ranges),

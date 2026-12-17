@@ -52,9 +52,9 @@ it("tells a page in one message what one change is to all of its resources", asy
   const { world, next, change } = await open();
   const thread = [...world.threads.values()].find(t => !t.archivedAt && t.projectId && !t.createdBy);
   if (!thread) throw new Error("no thread");
-  const ids = { threads: [{ id: thread.id }] };
+  const ids = { items: [{ id: thread.id }] };
   const list = (more: object) => JSON.stringify({ ids: [thread.id], ...more });
-  change([[1, "thread.list", ["threads.id"], list({ onlyArchived: true })], [2, "thread.get", ["archivedAt"], JSON.stringify({ id: thread.id })], [3, "thread.usage", ["threads"]]]);
+  change([[1, "thread.list", ["items.id"], list({ onlyArchived: true })], [2, "thread.get", ["archivedAt"], JSON.stringify({ id: thread.id })], [3, "thread.usage", ["threads"]]]);
   const first = new Set<number>();
   while (first.size < 3) for (const { id } of await next()) first.add(id);
   for (let i = 0; i < 3; i++) {
@@ -63,9 +63,9 @@ it("tells a page in one message what one change is to all of its resources", asy
     // One that starts now may already have what the next change leaves.
     world.archiveThread(thread.id, false);
     await new Promise(resolve => { setImmediate(resolve); });
-    change([[10 + i, "thread.list", ["threads.id"], list({ limit: 9 - i })]]);
+    change([[10 + i, "thread.list", ["items.id"], list({ limit: 9 - i })]]);
     const restored = await next();
-    expect(restored).toMatchObject([{ id: 1, data: { threads: [] } }, { id: 2 }, { id: 10 + i, data: ids }]);
+    expect(restored).toMatchObject([{ id: 1, data: { items: [] } }, { id: 2 }, { id: 10 + i, data: ids }]);
     expect(restored[1]?.data?.archivedAt ?? "").toBe("");
     change([], [10 + i]);
   }

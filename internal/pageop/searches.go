@@ -101,7 +101,7 @@ func (p searchRecent) Changes(pageapi.None) []plugin.Change {
 // searchEntry is what a page gets of a search.
 func searchEntry(e search.Entry) pageapi.SearchEntry {
 	out := pageapi.SearchEntry{
-		ID: e.ID, Mode: closed[pageapi.SearchMode](string(e.Mode)), Query: e.Query, CreatedAt: utc(e.CreatedAt), FinishedAt: utc(e.FinishedAt),
+		ID: e.ID, Mode: closed[pageapi.SearchMode](string(e.Mode)), Query: e.Query, CreatedAt: utc(e.CreatedAt), EndedAt: utc(e.FinishedAt),
 		Status: searchStatus(e.Status), Error: e.Error, Answer: e.Answer, Hits: make([]pageapi.SearchHit, len(e.Hits)), Steps: make([]pageapi.SearchStep, len(e.Steps)),
 		Searches: e.Searches(), ThreadsRead: e.ThreadsRead(), ClaudeSessionID: e.ClaudeSessionID, Model: e.Model, CostUSD: e.CostUSD,
 		DurationMs: int(e.Duration.Milliseconds()), Unseen: e.Unseen, PromotedThreadID: e.PromotedThreadID, FindHits: e.FindHits,

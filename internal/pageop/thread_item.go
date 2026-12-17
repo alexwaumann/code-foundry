@@ -20,14 +20,14 @@ func init() {
 type threadItem struct{ Deps }
 
 func (threadItem) Normalize(a *pageapi.ThreadItemArgs) error {
-	if a.ItemID == "" {
-		return errors.New("name an item with itemId")
+	if a.Item == "" {
+		return errors.New("name an item with item")
 	}
 	return needID(&a.ID)
 }
 
 func (p threadItem) Read(ctx context.Context, a pageapi.ThreadItemArgs) (pageapi.TranscriptItem, error) {
-	it, err := p.Threads.Item(ctx, a.ID, a.ItemID)
+	it, err := p.Threads.Item(ctx, a.ID, a.Item)
 	if errors.Is(err, thread.ErrItemGone) {
 		return pageapi.TranscriptItem{}, &pageapi.Error{Code: pageapi.NotFound, Err: err}
 	}
@@ -61,7 +61,7 @@ func transcriptItem(m *v1.ThreadItem, kind thread.ItemKind, whole bool) pageapi.
 		u := p.UserMessage
 		out.Text = text(u.GetText(), maxItemText)
 		out.Message = &pageapi.TranscriptMessage{
-			Origin: named[pageapi.MessageOrigin](u.GetOrigin()), Attachments: u.GetAttachments(), ComposerText: text(u.GetComposerText(), maxItemText),
+			Origin: named[pageapi.MessageOrigin](u.GetOrigin()), Attachments: orEmpty(u.GetAttachments()), ComposerText: text(u.GetComposerText(), maxItemText),
 			SentBy: u.GetSentByThreadId(), SenderRelation: named[pageapi.ThreadRelation](u.GetSenderRelation()), Reply: named[pageapi.ReplyMark](u.GetReply()),
 			Delivery: named[pageapi.MessageDelivery](u.GetDelivery()), ReadAt: timeOf(u.GetReadAt()), WakeTitle: u.GetWakeTitle(),
 			Wake: text(u.GetWakeJson(), maxToolText), ResumeNote: u.GetResumeNote(), SeedPrefix: text(u.GetSeedPrefix(), maxToolText),
@@ -74,7 +74,7 @@ func transcriptItem(m *v1.ThreadItem, kind thread.ItemKind, whole bool) pageapi.
 		t := p.ToolCall
 		out.Tool = &pageapi.TranscriptTool{
 			ToolUseID: t.GetToolUseId(), Name: t.GetName(), Status: named[pageapi.ToolCallStatus](t.GetStatus()),
-			Input: text(t.GetInputJson(), maxToolText), Output: text(t.GetOutput(), maxToolText), IsError: t.GetIsError(), HasResult: t.GetResultJson() != "",
+			Input: text(t.GetInputJson(), maxToolText), Output: text(t.GetOutput(), maxToolText), HasResult: t.GetResultJson() != "",
 		}
 		if whole {
 			out.Tool.Result = t.GetResultJson()
@@ -83,6 +83,7 @@ func transcriptItem(m *v1.ThreadItem, kind thread.ItemKind, whole bool) pageapi.
 		r := requestOf(m)
 		out.Request = &pageapi.TranscriptRequest{
 			ThreadRequest: threadRequest(m, whole), State: named[pageapi.ThreadRequestState](r.GetState()), Decision: closed[pageapi.RequestDecision](r.GetDecision()), Message: r.GetMessage(),
+			Answers: []pageapi.QuestionAnswer{},
 		}
 		out.Cut = out.Request.InputCut
 		for question, answer := range r.GetAnswers() {
@@ -92,8 +93,8 @@ func transcriptItem(m *v1.ThreadItem, kind thread.ItemKind, whole bool) pageapi.
 	case *v1.ThreadItem_TurnEnd:
 		t := p.TurnEnd
 		out.Turn = &pageapi.TranscriptTurn{
-			Subtype: t.GetSubtype(), IsError: t.GetIsError(), Interrupted: t.GetInterrupted(), StopReason: t.GetStopReason(), TerminalReason: t.GetTerminalReason(),
-			DurationMS: int(t.GetDurationMs()), Steps: int(t.GetNumTurns()), Model: t.GetModel(), CostUSD: t.TurnCostUsd, SessionCostUSD: t.GetCostUsd(), Errors: t.GetErrors(),
+			Subtype: t.GetSubtype(), Failed: t.GetIsError(), Interrupted: t.GetInterrupted(), StopReason: t.GetStopReason(), TerminalReason: t.GetTerminalReason(),
+			DurationMS: int(t.GetDurationMs()), Steps: int(t.GetNumTurns()), Model: t.GetModel(), CostUSD: t.TurnCostUsd, SessionCostUSD: t.GetCostUsd(), Errors: orEmpty(t.GetErrors()),
 			Usage: pageapi.ThreadTokens{Input: int(t.GetInputTokens()), Output: int(t.GetOutputTokens()), CacheRead: int(t.GetCacheReadTokens()), CacheWrite: int(t.GetCacheWriteTokens())},
 		}
 	case *v1.ThreadItem_Error:

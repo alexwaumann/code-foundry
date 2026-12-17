@@ -64,21 +64,23 @@ func (p threadList) Read(ctx context.Context, a pageapi.ThreadFilter) (json.RawM
 	}
 	out := &bytes.Buffer{}
 	out.Grow(size + 8*len(rows) + 64)
-	out.WriteString(`{"threads":[`)
+	out.WriteString(`{"items":[`)
 	for i, row := range rows {
 		if i > 0 {
 			out.WriteByte(',')
 		}
 		out.Write(row)
 	}
-	fmt.Fprintf(out, `],"total":%d`, s.Total)
-	if a.DescendantsOf != "" && len(s.Threads) > 0 {
+	fmt.Fprintf(out, `],"more":%t,"total":%d,"depths":[`, s.Total > len(s.Threads), s.Total)
+	if a.DescendantsOf != "" {
 		for i, t := range s.Threads {
-			fmt.Fprintf(out, `%s%d`, map[bool]string{true: `,"depths":[`, false: `,`}[i == 0], t.Depth)
+			if i > 0 {
+				out.WriteByte(',')
+			}
+			fmt.Fprintf(out, `%d`, t.Depth)
 		}
-		out.WriteByte(']')
 	}
-	out.WriteByte('}')
+	out.WriteString(`]}`)
 	return out.Bytes(), nil
 }
 
@@ -176,8 +178,9 @@ func (m members) again(e thread.Event) bool {
 
 // ThreadListResult is what a page gets of several threads from an event.
 func ThreadListResult(list []*v1.Thread) (out pageapi.ThreadListResult) {
+	out.Items, out.Depths = []pageapi.ThreadSummary{}, []int32{}
 	for _, t := range list {
-		out.Threads = append(out.Threads, ThreadSummary(t))
+		out.Items = append(out.Items, ThreadSummary(t))
 	}
 	out.Total = int32(len(list))
 	return out

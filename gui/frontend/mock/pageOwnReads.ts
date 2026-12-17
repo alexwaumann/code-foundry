@@ -10,7 +10,7 @@ import { EmberBoardSchema, EmberStatusSchema } from "../src/gen/codefoundry/v1/e
 import { EventSource } from "../src/gen/codefoundry/v1/events_pb";
 import { MemorySnapshotSchema } from "../src/gen/codefoundry/v1/memory_pb";
 import { SearchActivitySchema, SearchEntrySchema } from "../src/gen/codefoundry/v1/search_pb";
-import { recordSearchError, searchMessages, searchRecords } from "./areas/ember";
+import { BadAfter, evidenceNext, GoneAfter, recordSearchError, searchMessages, searchRecords } from "./areas/ember";
 import { EMBER_DIR, unclosed } from "./ember";
 import { publicFollowUp } from "./emberFollowUps";
 import { inspectReset } from "./emberReset";
@@ -39,8 +39,27 @@ function board(world: World) {
   const all = world.ember.derived();
   return { ...b, followUps: b.followUps.map((f) => publicFollowUp(f as { state?: string })), tasks: b.tasks.map((t): Task => {
     const now = all.find((x) => x.id === t.id);
-    return { ...t, unclosed: now ? unclosed(now, all) : "" };
+    const thread = t.thread as { descendants?: unknown[]; descendantsTotal?: number } | undefined;
+    const team = thread && { items: thread.descendants ?? [], more: (thread.descendantsTotal ?? 0) > (thread.descendants?.length ?? 0), total: thread.descendantsTotal ?? 0 };
+    return { ...t, endedAt: t.doneAt, unclosed: now ? unclosed(now, all) : "", ...(thread && { thread: { ...thread, descendants: team } }) };
   }) };
+}
+
+/** A search as a page has it: when it ended, not when it finished. */
+function searchEntry(e: Parameters<typeof wire<typeof SearchEntrySchema>>[1]) {
+  const { finishedAt, ...rest } = wire(SearchEntrySchema, e) as Record<string, unknown>;
+  return { ...rest, endedAt: finishedAt };
+}
+
+/** emberError: a message that is gone has changed, a next that no recall gave is invalid. */
+function after<T>(read: () => T): T {
+  try {
+    return read();
+  } catch (err) {
+    if (err instanceof GoneAfter) throw pageReadFailed(err.message, "changed");
+    if (err instanceof BadAfter) throw pageReadRefused(err.message);
+    throw err;
+  }
 }
 
 function taskId(v: unknown): string {
@@ -82,8 +101,8 @@ export const ownReads: Readonly<Record<string, Answer>> = {
   },
   "ember.request.list": ({ world }) => board(world),
   "ember.request.messages": ({ world, args }) => {
-    const { rows, more } = searchMessages(world, recordSearch(args));
-    return dated({ messages: rows, more });
+    const { rows, more } = after(() => searchMessages(world, { ...recordSearch(args), after: text(args.after) }));
+    return dated({ items: rows.map((m) => ({ ...m, attachments: m.attachments ?? [] })), more, ...(more && { next: rows.at(-1)?.itemId }) });
   },
   "ember.followup.list": ({ world }) => {
     const { followUps, followUpProposals, followUpError = "" } = board(world);
@@ -91,9 +110,10 @@ export const ownReads: Readonly<Record<string, Answer>> = {
   },
   "ember.recall": ({ world, args }) => {
     const around = text(args.around);
-    if (around && (text(args.query).trim() || args.from || args.to || args.limit)) throw pageReadRefused("around is in place of a search: give nothing else with it");
-    const { entries, more } = searchRecords(world, { ...recordSearch(args), around });
-    return dated({ entries: entries.map((e) => ({ ...e, state: publicWord(e.state ?? "") })), more });
+    if (around && (text(args.query).trim() || args.from || args.to || args.limit || args.after)) throw pageReadRefused("around is in place of a search: give nothing else with it");
+    const { entries, more } = after(() => searchRecords(world, { ...recordSearch(args), around, after: text(args.after) }));
+    const last = entries.at(-1);
+    return dated({ items: entries.map((e) => ({ ...e, state: publicWord(e.state ?? "") })), more, ...(more && !around && last && { next: evidenceNext(last) }) });
   },
   "ember.memory.list": ({ world }) => ({ entries: world.ember.memory }),
   "ember.task.versions": ({ world, args }) => ({
@@ -104,11 +124,11 @@ export const ownReads: Readonly<Record<string, Answer>> = {
     const sum = (key: "added" | "deleted") => hidden.reduce((n, f) => n + f[key], 0);
     return {
       base: resolved({ kind: "merge-base" }, c.base?.sha, c.baseRef), head: resolved({ kind: "working-tree" }, c.head?.sha, c.baseRef),
-      files: c.files.filter((f) => !hidden.includes(f)).map(({ path, oldPath, status, added, deleted, binary, submodule }) => ({
+      items: c.files.filter((f) => !hidden.includes(f)).map(({ path, oldPath, status, added, deleted, binary, submodule }) => ({
         path, oldPath, status: CHANGES[status] ?? "modified", added, deleted, binary, submodule,
       })),
       totals: { files: c.totalFiles - hidden.length, added: c.totalAdded - sum("added"), deleted: c.totalDeleted - sum("deleted") },
-      truncated: c.truncated, skippedNames: c.skippedNames, refusedFiles: hidden.length, error: c.error,
+      more: c.truncated, skippedNames: c.skippedNames, refusedFiles: hidden.length, error: c.error,
     };
   },
   "ember.task.version.file": ({ world, args }) => {
@@ -123,13 +143,11 @@ export const ownReads: Readonly<Record<string, Answer>> = {
   "ember.archive.list": ({ world }) => ({ archives: world.ember.archives.map(({ id, atMs, rows }) => ({ id, at: new Date(atMs).toISOString(), messages: rows.length })) }),
   "ember.archive.read": ({ world, args }) => {
     if (!text(args.id)) throw pageReadRefused("expected an archive's id");
-    const rows = world.ember.archives.find((a) => a.id === args.id)?.rows, offset = Number(args.offset ?? 0);
+    const rows = world.ember.archives.find((a) => a.id === args.id)?.rows, offset = Number(args.after ?? 0);
     if (!rows) throw new ConnectError("invalid archive id", Code.InvalidArgument);
     if (offset >= rows.length) throw new ConnectError("invalid chat offset", Code.InvalidArgument);
-    return {
-      messages: rows.slice(offset, offset + 50).map((m) => ({ ...m, at: new Date(m.atMs).toISOString() })),
-      nextOffset: offset + 50 < rows.length ? offset + 50 : 0,
-    };
+    const next = offset + 50 < rows.length ? offset + 50 : 0;
+    return { items: rows.slice(offset, offset + 50).map((m) => ({ ...m, at: new Date(m.atMs).toISOString() })), more: next > 0, next };
   },
   "ember.reset.review": ({ world }) => inspectReset(world).review,
 
@@ -140,13 +158,13 @@ export const ownReads: Readonly<Record<string, Answer>> = {
     const id = text(args.id);
     if (!id) throw pageReadRefused("expected a search's id");
     try {
-      return wire(SearchEntrySchema, world.searches.getMsg(id));
+      return searchEntry(world.searches.getMsg(id));
     } catch (err) {
       if (err instanceof CommandError && err.kind === "notfound") throw pageReadFailed(`there is no search with the id ${goQuote(id)}`, "not-found");
       throw err;
     }
   },
-  "search.recent": ({ world }) => ({ entries: world.searches.list().map((e) => wire(SearchEntrySchema, e)) }),
+  "search.recent": ({ world }) => ({ entries: world.searches.list().map(searchEntry) }),
   "search.activity": ({ world }) => wire(SearchActivitySchema, world.searches.activity()),
   "dictation.status": ({ world }) => {
     const status = wire(DictationSnapshotSchema, world.dictation.snapshot()) as { inputs?: { devices: { transport: string }[] } };

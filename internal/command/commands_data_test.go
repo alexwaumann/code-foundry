@@ -63,8 +63,8 @@ func TestDataList(t *testing.T) {
 		"thread.list (read and watch): The user's threads",
 		"\n  [status]: busy or idle or attention or error\n",
 		"\n  [limit]: number. At most this many",
-		"\nfields:\n  threads\n  threads.id\n",
-		"\n  threads.checkouts.path\n",
+		"\nfields:\n  items\n  items.id\n",
+		"\n  items.checkouts.path\n",
 	} {
 		if !strings.Contains(one, want) {
 			t.Errorf("no %q in\n%s", want, one)

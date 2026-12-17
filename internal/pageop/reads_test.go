@@ -274,7 +274,7 @@ func TestThreadListFilter(t *testing.T) {
 		},
 		`{"plugin":"ci"}`: {Owner: "plugin:ci", Limit: 50},
 	} {
-		if got := m.ReadArtifactResource(t.Context(), "thread.list", raw); got.Err != nil || string(got.Data) != `{"threads":[],"total":0}` {
+		if got := m.ReadArtifactResource(t.Context(), "thread.list", raw); got.Err != nil || string(got.Data) != `{"items":[],"more":false,"total":0,"depths":[]}` {
 			t.Errorf("%s: %s %v", raw, got.Data, got.Err)
 		}
 		if !reflect.DeepEqual(asked.last, want) {
@@ -402,12 +402,13 @@ func TestThreadCheckouts(t *testing.T) {
 		{Id: "new", ProjectId: "p", ProjectIds: []string{"p"}, CheckoutPaths: []*v1.ThreadCheckoutPath{at("p", "")}},
 		{Id: "home", WorktreePath: "/home"},
 	}), "threads")
-	want := `{"threads":[` +
-		`{"id":"one","projectId":"p","projectIds":["p"],"worktreePath":"/p","checkouts":[{"projectId":"p","path":"/p"}]},` +
-		`{"id":"workspace","projectIds":["p","q"],"worktreePath":"/ws","checkouts":[{"projectId":"p","path":"/p"},{"projectId":"q","path":"/q"}]},` +
-		`{"id":"unknown","projectId":"q","projectIds":["p","q"],"worktreePath":"/q","checkouts":[{"projectId":"q","path":"/q"}]},` +
-		`{"id":"new","projectId":"p","projectIds":["p"]},` +
-		`{"id":"home","worktreePath":"/home"}],"total":5}`
+	const none = `"linkedPullRequests":[],"labels":[]}`
+	want := `{"items":[` +
+		`{"id":"one","projectId":"p","projectIds":["p"],"worktreePath":"/p","checkouts":[{"projectId":"p","path":"/p"}],` + none + `,` +
+		`{"id":"workspace","projectIds":["p","q"],"worktreePath":"/ws","checkouts":[{"projectId":"p","path":"/p"},{"projectId":"q","path":"/q"}],` + none + `,` +
+		`{"id":"unknown","projectId":"q","projectIds":["p","q"],"worktreePath":"/q","checkouts":[{"projectId":"q","path":"/q"}],` + none + `,` +
+		`{"id":"new","projectId":"p","projectIds":["p"],"checkouts":[],` + none + `,` +
+		`{"id":"home","projectIds":[],"worktreePath":"/home","checkouts":[],` + none + `],"more":false,"total":5,"depths":[]}`
 	if string(got) != want || err != nil {
 		t.Errorf("got  %s %v\nwant %s", got, err, want)
 	}

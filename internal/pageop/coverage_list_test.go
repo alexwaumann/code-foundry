@@ -214,7 +214,7 @@ var records = map[string]record{
 	"GitHubRepository":        {resource: "repo.get"},
 	"Project": {
 		resource: "project.list", at: "projects",
-		as: map[string]string{"remotes": "git.worktrees remotes", "worktrees": "git.worktrees worktrees"},
+		as: map[string]string{"remotes": "git.worktrees remotes", "worktrees": "git.worktrees worktrees", "githubSlug": "repo"},
 	},
 	"Worktree": {
 		resource: "git.worktrees", at: "worktrees",
@@ -250,7 +250,7 @@ var records = map[string]record{
 	},
 	"ThreadSetup":       {resource: "thread.get", at: "setup"},
 	"ThreadSetupStep":   {resource: "thread.get", at: "setup.steps"},
-	"ThreadSnoozeEvent": {resource: "thread.get", at: "snoozeEvent"},
+	"ThreadSnoozeEvent": {resource: "thread.get", at: "snoozeEvent", as: map[string]string{"since": "snoozedAt"}},
 	"ThreadMove":        {resource: "thread.get", at: "pendingMove"},
 	"ApiRetry":          {resource: "thread.get", at: "retry"},
 	"BackgroundShell":   {resource: "thread.get", at: "background.shells"},
@@ -263,8 +263,8 @@ var records = map[string]record{
 	"TextFileMatch":         {resource: "file.match.text", at: "items"},
 	"TextLineMatch":         {resource: "file.match.text", at: "items.lines"},
 	"EmberStatus":           {resource: "ember.status"},
-	"EmberTask":             {resource: "ember.task"},
-	"EmberTaskThread":       {resource: "ember.task", at: "thread"},
+	"EmberTask":             {resource: "ember.task", as: map[string]string{"doneAt": "endedAt"}},
+	"EmberTaskThread":       {resource: "ember.task", at: "thread", as: map[string]string{"descendantsTotal": "descendants.total"}},
 	"EmberRequest":          {resource: "ember.request.list", at: "requests"},
 	"EmberTimer":            {resource: "ember.board", at: "timers"},
 	"EmberVersion":          {resource: "ember.task.versions", at: "versions", as: map[string]string{"updatedAtMs": "updatedAt"}},
@@ -282,11 +282,14 @@ var records = map[string]record{
 	"DictationSession": {resource: "dictation.status", at: "session"},
 	"MemorySnapshot":   {resource: "memory.get", without: map[string]string{"version": "counts the changes, for a client that joins a read with a stream"}},
 	"MemoryEntry":      {resource: "memory.get", at: "entries", as: map[string]string{"created": "createdAt"}},
-	"SearchEntry":      {resource: "search.get", without: map[string]string{"version": "counts the changes, for a client that joins a read with a stream"}},
-	"AgentSearchHit":   {resource: "search.get", at: "hits"},
-	"AgentSearchStep":  {resource: "search.get", at: "steps"},
-	"SearchActivity":   {resource: "search.activity"},
-	"UsageBucket":      {resource: "thread.usage", at: "buckets"},
+	"SearchEntry": {
+		resource: "search.get", as: map[string]string{"finishedAt": "endedAt"},
+		without: map[string]string{"version": "counts the changes, for a client that joins a read with a stream"},
+	},
+	"AgentSearchHit":  {resource: "search.get", at: "hits"},
+	"AgentSearchStep": {resource: "search.get", at: "steps"},
+	"SearchActivity":  {resource: "search.activity"},
+	"UsageBucket":     {resource: "thread.usage", at: "buckets"},
 	"ThreadAgentRun": {
 		resource: "thread.agents", at: "agents",
 		as: map[string]string{"totalTokens": "contextTokens"},
@@ -295,11 +298,11 @@ var records = map[string]record{
 	"SlashCommand":       {resource: "thread.commands", at: "commands"},
 	"McpServer":          {resource: "thread.mcp", at: "servers"},
 	"McpTool":            {resource: "thread.mcp", at: "servers.tools"},
-	"SentPrompt":         {resource: "thread.prompts", at: "prompts"},
-	"SearchThreadName":   {resource: "thread.search", at: "threads"},
-	"SearchThreadGroup":  {resource: "thread.search", at: "groups"},
+	"SentPrompt":         {resource: "thread.prompts", at: "items"},
+	"SearchThreadName":   {resource: "thread.search", at: "threads.items"},
+	"SearchThreadGroup":  {resource: "thread.search", at: "groups.items", as: map[string]string{"totalHits": "total", "hits": "items"}},
 	"SearchHit": {
-		resource: "thread.search", at: "groups.hits",
+		resource: "thread.search", at: "groups.items.items",
 		without: map[string]string{"threadId": "the group's"},
 	},
 	"ThreadCheckout": {
@@ -325,7 +328,10 @@ var records = map[string]record{
 		without: map[string]string{"queued": "delivery says it"},
 	},
 	"AssistantTextItem": {resource: "thread.transcript", at: "items"},
-	"ToolCallItem":      {resource: "thread.item", at: "tool", as: map[string]string{"inputJson": "input", "resultJson": "result"}},
+	"ToolCallItem": {
+		resource: "thread.item", at: "tool", as: map[string]string{"inputJson": "input", "resultJson": "result"},
+		without: map[string]string{"isError": "status failed says it"},
+	},
 	"ThreadRequestItem": {
 		resource: "thread.item", at: "request",
 		as: map[string]string{"toolName": "tool", "inputJson": "input", "suggestionsJson": "allowForSession"},
@@ -334,7 +340,7 @@ var records = map[string]record{
 	"TurnEndItem": {
 		resource: "thread.item", at: "turn",
 		as: map[string]string{
-			"costUsd": "sessionCostUsd", "turnCostUsd": "costUsd",
+			"costUsd": "sessionCostUsd", "turnCostUsd": "costUsd", "isError": "failed",
 			"inputTokens": "usage.input", "outputTokens": "usage.output", "cacheReadTokens": "usage.cacheRead", "cacheWriteTokens": "usage.cacheWrite",
 		},
 	},

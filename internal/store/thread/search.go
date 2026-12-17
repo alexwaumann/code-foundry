@@ -68,8 +68,10 @@ type SearchResult struct {
 	// NamesOnly: every term is shorter than three characters, below what the index
 	// holds: only thread names were searched.
 	NamesOnly bool
-	// Threads are the threads in scope whose name matches, most recently active first.
-	Threads []ThreadNameMatch
+	// Threads are the threads in scope whose name matches, most recently active first, at
+	// most Limit; TotalNames counts them all.
+	Threads    []ThreadNameMatch
+	TotalNames int
 	// Groups are the message hits by thread, the group with the best hit first: a hit's
 	// tier (every term a whole word, then at a word's start, then inside one), then the
 	// newer.
@@ -145,7 +147,8 @@ func (m *Manager) Search(ctx context.Context, q SearchQuery) (SearchResult, erro
 	if err != nil {
 		return SearchResult{}, err
 	}
-	res := SearchResult{CaseSensitive: sq.caseSensitive, NamesOnly: sq.fts == "", Threads: nameMatches(scope, sq, limit),
+	names := nameMatches(scope, sq)
+	res := SearchResult{CaseSensitive: sq.caseSensitive, NamesOnly: sq.fts == "", Threads: names[:min(len(names), limit)], TotalNames: len(names),
 		Groups: []SearchGroup{}}
 	if res.NamesOnly || len(scope) == 0 {
 		return res, nil
@@ -191,8 +194,8 @@ func (m *Manager) searchScope(snap *Snapshot, q SearchQuery) (map[string]Thread,
 }
 
 // nameMatches returns the threads of scope whose name matches sq, most recently active
-// first, at most limit.
-func nameMatches(scope map[string]Thread, sq searchQuery, limit int) []ThreadNameMatch {
+// first.
+func nameMatches(scope map[string]Thread, sq searchQuery) []ThreadNameMatch {
 	out := []ThreadNameMatch{}
 	for _, t := range scope {
 		if r := sq.matchText(t.Name); r != nil {
@@ -205,7 +208,7 @@ func nameMatches(scope map[string]Thread, sq searchQuery, limit int) []ThreadNam
 		}
 		return strings.Compare(a.Thread.ID, b.Thread.ID)
 	})
-	return out[:min(len(out), limit)]
+	return out
 }
 
 // searchHitsSQL is searchHits' query: ?1 the FTS5 query, ?2 the scope's thread ids (a JSON

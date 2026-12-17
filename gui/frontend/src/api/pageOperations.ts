@@ -174,7 +174,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
   ["ember.archive.read", {
     kind: "read", watch: false, needs: "", args: {
       id: { type: "string", required: true },
-      offset: { type: "number", required: false, min: 0 },
+      after: { type: "number", required: false, min: 0 },
     },
     argsLimit: 8192,
   }],
@@ -197,6 +197,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
       to: { type: "string", required: false },
       limit: { type: "number", required: false, min: 1 },
       around: { type: "string", required: false },
+      after: { type: "string", required: false },
     },
     argsLimit: 8192,
   }],
@@ -210,6 +211,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
       from: { type: "string", required: false },
       to: { type: "string", required: false },
       limit: { type: "number", required: false, min: 1 },
+      after: { type: "string", required: false },
     },
     argsLimit: 8192,
   }],
@@ -880,7 +882,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
   ["thread.attachment", {
     kind: "read", watch: false, needs: "", args: {
       path: { type: "string", required: true },
-      part: { type: "number", required: false, min: 0 },
+      offset: { type: "number", required: false, min: 0 },
     },
     argsLimit: 8192,
   }],
@@ -909,7 +911,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
   ["thread.item", {
     kind: "read", watch: false, needs: "", args: {
       id: { type: "string", required: true },
-      itemId: { type: "string", required: true },
+      item: { type: "string", required: true },
     },
     argsLimit: 8192,
   }],
@@ -970,7 +972,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
   ["thread.prompts", {
     kind: "read", watch: false, needs: "", args: {
       id: { type: "string", required: false },
-      projectIds: { type: "strings", required: false },
+      projects: { type: "strings", required: false },
       query: { type: "string", required: false },
       limit: { type: "number", required: false, min: 1 },
     },
@@ -998,7 +1000,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
   ["thread.search", {
     kind: "read", watch: false, needs: "", args: {
       query: { type: "string", required: true },
-      projectIds: { type: "strings", required: false },
+      projects: { type: "strings", required: false },
       children: { type: "boolean", required: false },
       subagents: { type: "boolean", required: false },
       owned: { type: "boolean", required: false },

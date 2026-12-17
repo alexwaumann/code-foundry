@@ -52,8 +52,8 @@ button.onclick = async () => {
   if (!await cfView.open("terminal")) button.title = "Could not open terminal"
 }
 const stop = cfView.watch("thread.list", { sidebar: true }, (result) => {
-  replaceRows(result.data?.threads ?? []) // after a failure the last ones, while they may be right
-}, { select: ["threads.id", "threads.name", "threads.status"] })
+  replaceRows(result.data?.items ?? []) // after a failure the last ones, while they may be right
+}, { select: ["items.id", "items.name", "items.status"] })
 ```
 
 `reads.md` has what a page can watch, and what a watch promises. Call the returned function to stop

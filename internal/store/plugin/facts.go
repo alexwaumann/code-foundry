@@ -101,7 +101,8 @@ var hostFacts = map[string]hostFact{
 	"thread.state":  func(e *factEnv) value { t, _ := e.thread(); return optString(t.State) },
 	"thread.status": func(e *factEnv) value { t, _ := e.thread(); return optString(t.Status) },
 	"thread.branch": func(e *factEnv) value { t, _ := e.thread(); return optString(t.Branch) },
-	"thread.hasPr":  func(e *factEnv) value { t, _ := e.thread(); return boolValue(len(t.PullRequests) > 0) },
+	// thread.pr: the thread has a pull request.
+	"thread.pr": func(e *factEnv) value { t, _ := e.thread(); return boolValue(len(t.PullRequests) > 0) },
 	"thread.pr.url": func(e *factEnv) value {
 		t, _ := e.thread()
 		urls := make([]string, len(t.PullRequests))

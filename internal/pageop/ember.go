@@ -132,7 +132,7 @@ func (p emberTask) Changes(pageapi.EmberTaskArgs) []plugin.Change { return p.emb
 func emberTaskSummary(t ember.Task, all []ember.Task) pageapi.EmberTaskSummary {
 	out := pageapi.EmberTaskSummary{
 		ID: t.ID, Title: t.Title, Detail: t.Detail, State: emberTaskState(t.State), ParentID: t.ParentID, ThreadID: t.ThreadID, Outcome: t.Outcome, Branch: t.Branch,
-		Position: t.Position, CreatedAt: utc(t.CreatedAt), UpdatedAt: utc(t.UpdatedAt), DoneAt: utc(t.DoneAt),
+		Position: t.Position, CreatedAt: utc(t.CreatedAt), UpdatedAt: utc(t.UpdatedAt), EndedAt: utc(t.DoneAt),
 	}
 	switch ember.Unclosed(t, all) {
 	case ember.UnclosedReport:
@@ -145,13 +145,14 @@ func emberTaskSummary(t ember.Task, all []ember.Task) pageapi.EmberTaskSummary {
 			ID: w.ID, Name: w.Name, State: threadState(w.State), Status: threadStatus(w.Status), StatusReason: w.StatusReason,
 			ReportStatus: reportStatus(w.Report.Status), ReportSummary: w.Report.Summary, ReportAt: utc(w.Report.At),
 			CreatedAt: utc(w.CreatedAt), LastActivityAt: utc(w.LastActivityAt), Archived: w.Archived, Saved: w.Saved, Removed: w.Removed,
-			DescendantsWorking: w.Team.Working, DescendantsWaiting: w.Team.Waiting, DescendantsTotal: w.Team.Total,
+			DescendantsWorking: w.Team.Working, DescendantsWaiting: w.Team.Waiting,
+			Descendants: pageapi.EmberTeam{Items: []pageapi.EmberTeamMember{}, More: w.Team.Total > len(w.Team.Members), Total: w.Team.Total},
 		}
 		if w.Setup != nil {
 			out.Thread.Setup = &pageapi.EmberWorkerSetup{Phase: named[pageapi.ThreadSetupPhase](v1.ThreadSetupPhase(w.Setup.Phase)), Error: w.Setup.Error}
 		}
 		for _, m := range w.Team.Members {
-			out.Thread.Descendants = append(out.Thread.Descendants, pageapi.EmberTeamMember{
+			out.Thread.Descendants.Items = append(out.Thread.Descendants.Items, pageapi.EmberTeamMember{
 				ID: m.ID, Name: m.Name, State: threadState(m.State), Status: threadStatus(m.Status), StatusReason: m.StatusReason,
 				ReportStatus: reportStatus(m.Report.Status), ReportSummary: m.Report.Summary, LastActivityAt: utc(m.LastActivityAt), Depth: m.Depth,
 			})
@@ -217,6 +218,8 @@ func emberError(err error) error {
 		code = pageapi.Invalid
 	case errors.Is(err, ember.ErrNotFound):
 		code = pageapi.NotFound
+	case errors.Is(err, ember.ErrGoneAfter):
+		code = pageapi.Changed
 	case errors.Is(err, context.DeadlineExceeded):
 		code = pageapi.Timeout
 	case errors.Is(err, ember.ErrClosed):

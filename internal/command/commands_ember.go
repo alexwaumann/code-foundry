@@ -211,7 +211,7 @@ func emberErr(arg string, err error) error {
 	switch {
 	case errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) || connect.CodeOf(err) != connect.CodeUnknown:
 		return err
-	case errors.Is(err, ember.ErrInvalidArgument):
+	case errors.Is(err, ember.ErrInvalidArgument), errors.Is(err, ember.ErrGoneAfter):
 		return InvalidArg(arg, "%s", err)
 	case errors.Is(err, ember.ErrNotFound):
 		return connect.NewError(connect.CodeNotFound, err)

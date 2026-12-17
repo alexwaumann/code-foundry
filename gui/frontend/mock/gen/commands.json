@@ -783,6 +783,11 @@
           "type": "ARG_TYPE_INT",
           "description": "At most this many matches, 0 for all",
           "defaultValue": "20"
+        },
+        {
+          "name": "after",
+          "type": "ARG_TYPE_STRING",
+          "description": "Go on after a page of the same search: the item id of its last message"
         }
       ],
       "readOnly": true,
@@ -1009,9 +1014,9 @@
           "description": "Previous chat id"
         },
         {
-          "name": "offset",
+          "name": "after",
           "type": "ARG_TYPE_INT",
-          "description": "Number of messages to skip"
+          "description": "Go on after a page: its nextOffset"
         }
       ],
       "readOnly": true,
@@ -1050,6 +1055,11 @@
           "name": "around",
           "type": "ARG_TYPE_STRING",
           "description": "Instead of a search, show this exact chat item with up to two neighbors on either side, in chat order. Proximity implies no link."
+        },
+        {
+          "name": "after",
+          "type": "ARG_TYPE_STRING",
+          "description": "Go on after a page of the same search: its next (the --json has it)"
         }
       ],
       "readOnly": true,

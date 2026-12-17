@@ -66,15 +66,9 @@ export function threadSummary(thread: unknown): Json {
     linkedPullRequests: list(t.linkedPullRequests).map(({ slug, ...l }) => ({ ...l, repo: slug })),
     report: report(t), usageTotal: tokens(list(t.usage)),
     autoSavedAfterSeconds: Math.floor(Number.parseFloat(text(t.autoSavedAfter) || "0")),
-    snoozeEvent: snoozeEvent && { ...snoozeEvent, args: nameValues(snoozeEvent.args) },
+    snoozeEvent: snoozeEvent && { ...snoozeEvent, args: nameValues(snoozeEvent.args), snoozedAt: snoozeEvent.since },
     background: Object.values(background).some((v) => (Array.isArray(v) ? v.length : v)) ? background : undefined,
   };
-}
-
-/** The same for several of them, as an event has them. */
-export function threadList(of: unknown) {
-  const threads = list((of as Json).threads);
-  return { threads: threads.map(threadSummary), total: threads.length };
 }
 
 function threadID(args: Json): string {
@@ -111,8 +105,8 @@ function listThreads({ world, args }: PageRead) {
   const latest = new Set(found.map(({ s }) => s).sort((a, b) => b.lastActivityAt.getTime() - a.lastActivityAt.getTime()).slice(0, limit));
   const rows = found.filter(({ s }) => latest.has(s));
   return {
-    threads: rows.map(({ s }) => threadSummary(message(ThreadSchema, lifecycle.getThread(world, s.id, false)))), total: found.length,
-    ...(trimmed("descendantsOf") && { depths: rows.map(({ depth }) => depth ?? 0) }),
+    items: rows.map(({ s }) => threadSummary(message(ThreadSchema, lifecycle.getThread(world, s.id, false)))), more: rows.length < found.length, total: found.length,
+    depths: trimmed("descendantsOf") ? rows.map(({ depth }) => depth ?? 0) : [],
   };
 }
 
@@ -216,12 +210,20 @@ function transcript({ world, args }: PageRead) {
   if (before && after) throw pageReadRefused("give before or after, not both");
   for (const k of kinds) if (!Object.values(KINDS).includes(k)) throw pageReadRefused(`kinds has ${goQuote(k)}, not one of ${Object.values(KINDS).join(", ")}`);
   const limit = limited(args.limit, 50, 200);
-  threadOf(world, id);
+  const agent = text(args.agent);
+  let parent = "";
+  if (agent) {
+    const run = list(message(ThreadSchema, world.threadMsg(threadOf(world, id))).agentRuns).find((r) => r.id === agent);
+    if (!run) throw pageReadFailed(`the thread has no subagent with the id ${goQuote(agent)}`, "not-found");
+    // A subagent whose call is not known has no items of its own.
+    if (!run.toolUseId) return { items: [], etag: etag("[]") };
+    parent = text(run.toolUseId);
+  } else threadOf(world, id);
   const all = world.logs.snapshotValue(id).items;
   const at = before || after ? all.findIndex((it) => it.id === (before || after)) : -1;
   if ((before || after) && at < 0) throw pageReadFailed("the item is no longer in the conversation: read its last page again", "changed");
   const among = (before ? all.slice(0, at) : after ? all.slice(at + 1) : all)
-    .filter((it) => (it.parentToolUseId ?? "") === text(args.agent) && KINDS[it.payload?.case ?? ""] && (!kinds.length || kinds.includes(KINDS[it.payload?.case ?? ""] ?? "")));
+    .filter((it) => (it.parentToolUseId ?? "") === parent && KINDS[it.payload?.case ?? ""] && (!kinds.length || kinds.includes(KINDS[it.payload?.case ?? ""] ?? "")));
   const page: unknown[] = [];
   let size = 0;
   for (const it of after ? among : among.toReversed()) {
@@ -231,13 +233,21 @@ function transcript({ world, args }: PageRead) {
     page.push(item);
   }
   const more = page.length < among.length;
-  const out = { items: after ? page : page.reverse(), earlier: after ? true : more, later: after ? more : !!before };
-  return { ...out, revision: createHash("sha256").update(JSON.stringify(out)).digest("hex").slice(0, 16) };
+  const items = (after ? page : page.reverse()) as Json[];
+  const first = items[0]?.id, last = items.at(-1)?.id;
+  // Both ends are left out of a page without items: there is no item to go on from.
+  const out = {
+    items, ...(first !== undefined && (after || more) && { before: first }), ...(last !== undefined && (after ? more : !!before) && { after: last }),
+  };
+  return { ...out, etag: etag(JSON.stringify(out)) };
 }
 
+/** What the daemon compares a page by: the first 8 bytes of its sha256, in hex. */
+const etag = (page: string) => createHash("sha256").update(page).digest("hex").slice(0, 16);
+
 function item({ world, args }: PageRead) {
-  const itemId = text(args.itemId);
-  if (!itemId) throw pageReadRefused("name an item with itemId");
+  const itemId = text(args.item);
+  if (!itemId) throw pageReadRefused("name an item with item");
   const id = threadID(args);
   threadOf(world, id);
   const it = world.logs.snapshotValue(id).items.find((i) => i.id === itemId);
@@ -246,15 +256,16 @@ function item({ world, args }: PageRead) {
 }
 
 function attachment({ world, args }: PageRead) {
-  const path = text(args.path), part = Number(args.part ?? 0), size = 1 << 20;
+  const path = text(args.path), from = Number(args.offset ?? 0), size = 1 << 20;
   if (!path) throw pageReadRefused("name an attachment with path");
   const bytes = world.attachmentBytes.get(path), known = path === MOCK_ATTACHMENT || world.attachments.has(path);
   if (!bytes && !known) throw pageReadFailed(`thread not found: attachment ${goQuote(path)}`, "not-found");
   const data = Buffer.from(bytes ?? MOCK_ATTACHMENT_PNG);
-  if (part > 0 && part * size >= data.length) throw pageReadRefused(`there is no part ${String(part)}`);
+  if (from > data.length) throw pageReadRefused(`the attachment has only ${String(data.length)} bytes`);
+  const to = Math.min(from + size, data.length);
   return {
-    mimeType: (bytes && world.attachments.get(path)?.mimeType) ?? "image/png", size: data.length, more: (part + 1) * size < data.length,
-    contents: data.subarray(part * size, (part + 1) * size).toString("base64"),
+    mime: (bytes && world.attachments.get(path)?.mimeType) ?? "image/png", size: data.length,
+    ...(to < data.length ? { next: to } : {}), contents: data.subarray(from, to).toString("base64"),
   };
 }
 
@@ -326,12 +337,16 @@ function checkouts({ world, args }: PageRead) {
 }
 
 function prompts({ world, args }: PageRead) {
-  const threadId = text(args.id).trim(), projectIds = strings(args.projectIds);
-  if (threadId && projectIds.length) throw pageReadRefused("give id or projectIds, not both");
+  const threadId = text(args.id).trim(), projectIds = strings(args.projects);
+  if (threadId && projectIds.length) throw pageReadRefused("give id or projects, not both");
   const scope = threadId ? PromptScope.THREAD : projectIds.length ? PromptScope.PROJECT : PromptScope.ALL;
-  const res = listPrompts(world, create(ListPromptsRequestSchema, { scope, threadId, projectIds, query: text(args.query), limit: limited(args.limit, 50, 200) }));
+  const limit = limited(args.limit, 50, 200);
+  // One more than the limit says whether there are more.
+  const res = listPrompts(world, create(ListPromptsRequestSchema, { scope, threadId, projectIds, query: text(args.query), limit: limit + 1 }));
+  const found = list(message(ListPromptsResponseSchema, res).prompts);
   return {
-    prompts: list(message(ListPromptsResponseSchema, res).prompts).map((p) => {
+    more: found.length > limit,
+    items: found.slice(0, limit).map((p) => {
       const said = cut(text(p.text), MAX_TOOL_TEXT), composer = cut(text(p.composerText), MAX_TOOL_TEXT), long = said.cut || composer.cut;
       return { ...p, text: said.text, cut: long, composerText: long ? "" : composer.text };
     }),
@@ -343,8 +358,19 @@ function search({ world, args }: PageRead) {
   if (!query) throw pageReadRefused("query is empty");
   const limit = limited(args.limit, 50, 500), perThread = limited(args.perThread, 5, 500);
   const include = [...(args.children ? [SearchInclude.CHILDREN] : []), ...(args.subagents ? [SearchInclude.SUBAGENTS] : []), ...(args.owned ? [SearchInclude.OWNED] : [])];
-  const m = message(SearchThreadsResponseSchema, searchThreads(world, create(SearchThreadsRequestSchema, { query, projectIds: strings(args.projectIds), include, limit, perThread })));
-  return { ...m, groups: list(m.groups).map((g) => ({ ...g, hits: list(g.hits).map((h) => ({ ...h, ordinal: number(h.ordinal) })) })) };
+  const m = message(SearchThreadsResponseSchema, searchThreads(world, create(SearchThreadsRequestSchema, { query, projectIds: strings(args.projects), include, limit, perThread })));
+  const names = list(m.threads), groups = list(m.groups), totalNames = number(m.totalNames), totalThreads = number(m.totalThreads);
+  return {
+    ...m, partial: m.truncated,
+    threads: { items: names.map((n) => ({ ...n, ranges: list(n.ranges) })), more: names.length < totalNames, total: totalNames },
+    groups: {
+      items: groups.map((g) => {
+        const hits = list(g.hits), total = number(g.totalHits);
+        return { ...g, items: hits.map((h) => ({ ...h, ordinal: number(h.ordinal) })), more: hits.length < total, total };
+      }),
+      more: groups.length < totalThreads, total: totalThreads, hits: number(m.totalHits),
+    },
+  };
 }
 
 export const threadReads: Record<string, (read: PageRead) => unknown> = {

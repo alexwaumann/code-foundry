@@ -260,12 +260,12 @@ it("puts the active and the archived threads together, with an archived one once
   const other = renderHook(useThreads);
   expect(sent("watchResource").map(m => m.args)).toEqual([{ limit: 1000 }, { limit: 1000, onlyArchived: true }]);
   const [active, archived] = ids();
-  say([active, { threads: [{ id: "b" }, { id: "a" }] }]);
+  say([active, { items: [{ id: "b" }, { id: "a" }] }]);
   expect(result.current).toBeNull();
-  say([archived, { threads: [{ id: "c" }] }]);
+  say([archived, { items: [{ id: "c" }] }]);
   expect(result.current?.map(t => t.id)).toEqual(["b", "a", "c"]);
   expect(other.result.current?.[0]).toBe(result.current?.[0]);
-  say([archived, { threads: [{ id: "a", archivedAt: "now" }, { id: "c" }] }]);
+  say([archived, { items: [{ id: "a", archivedAt: "now" }, { id: "c" }] }]);
   expect(result.current).toEqual([{ id: "b" }, { id: "a", archivedAt: "now" }, { id: "c" }]);
   other.unmount();
   expect(result.current).toHaveLength(3);

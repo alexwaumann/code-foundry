@@ -1,9 +1,11 @@
 package ember
 
 import (
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -118,4 +120,50 @@ func (e Evidence) FullText() string {
 		return e.Detail + " · " + e.Text
 	}
 	return e.Text
+}
+
+// ErrGoneAfter: a search goes on after a message that is no longer in the chat.
+var ErrGoneAfter = errors.New("that message is not in the chat now: start again without after")
+
+// MessagesAfter are the messages of all, in chat order, that are older than the one with the
+// item id after: a page of a search newest first goes on with them. All of them without after.
+func MessagesAfter(all []RequestMessage, after string) ([]RequestMessage, error) {
+	if after == "" {
+		return all, nil
+	}
+	i := slices.IndexFunc(all, func(m RequestMessage) bool { return m.ItemID == after })
+	if i < 0 {
+		return nil, ErrGoneAfter
+	}
+	return all[:i], nil
+}
+
+// Next is where a page of records newest first that ends with e goes on: its time and what
+// tells it from others of that time, not to be read.
+func (e Evidence) Next() string {
+	return base64.RawURLEncoding.EncodeToString(fmt.Appendf(nil, "%d %s", e.At.UnixNano(), e.key()))
+}
+
+func (e Evidence) key() string {
+	return fmt.Sprintf("%s/%s/%s/%d", e.Kind, e.ItemID, e.TaskID, e.Version)
+}
+
+// EvidenceAfter are the records of all, newest first as Recall gives them, that come after the
+// one that after is the Next of. If that one moved, as a task does when it changes, they are
+// those older than it was.
+func EvidenceAfter(all []Evidence, after string) ([]Evidence, error) {
+	if after == "" {
+		return all, nil
+	}
+	text, err := base64.RawURLEncoding.DecodeString(after)
+	nanos, key, ok := strings.Cut(string(text), " ")
+	n, perr := strconv.ParseInt(nanos, 10, 64)
+	if err != nil || !ok || perr != nil {
+		return nil, fmt.Errorf("%w: after is not a next that a recall gave", ErrInvalidArgument)
+	}
+	at := time.Unix(0, n)
+	if i := slices.IndexFunc(all, func(e Evidence) bool { return e.At.Equal(at) && e.key() == key }); i >= 0 {
+		return all[i+1:], nil
+	}
+	return slices.DeleteFunc(slices.Clone(all), func(e Evidence) bool { return !e.At.Before(at) }), nil
 }

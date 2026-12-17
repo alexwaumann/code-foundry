@@ -94,6 +94,11 @@ async function command({ world, path, signal }: PageRead, name: string, args: Re
   return JSON.parse(out.resultJson) as unknown;
 }
 
+/** A project as a page has it: its GitHub repository is repo (pageop.ProjectSummary). */
+function projectSummary({ githubSlug, ...p }: Record<string, unknown>) {
+  return { ...p, repo: githubSlug };
+}
+
 function files({ files }: World) {
   if (!files) throw pageReadFailed("this world has no files");
   return files;
@@ -231,12 +236,15 @@ const reads: Record<string, Answer> = {
   "editor.list": () => editorList(),
   "editor.icon": ({ args }) => editorIcon(args as unknown as ReadTypes["editor.icon"][0]),
 
-  "project.list": (read) => command(read, "project.list", {}),
+  "project.list": async (read) => {
+    const { projects = [] } = await command(read, "project.list", {}) as { projects?: Record<string, unknown>[] };
+    return { projects: projects.map(projectSummary) };
+  },
   "project.get": ({ world, args }) => {
     const id = text(args.id), project = world.projects.get(id);
     if (!id) throw pageReadRefused("expected a project's id");
     if (!project) throw pageReadFailed(`project not found: ${goQuote(id)}`, "not-found");
-    return message(ProjectSchema, world.projectMsg(project));
+    return projectSummary(message(ProjectSchema, world.projectMsg(project)));
   },
   "project.inspect": ({ world, args }) => {
     if (!args.path) throw pageReadRefused("expected a folder's path");

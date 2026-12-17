@@ -352,7 +352,7 @@ func TestThreadListThatCannotBeRead(t *testing.T) {
 		c.refused.Store(false)
 		time.Sleep(time.Second)
 		bus.Publish[project.Event](d.Bus, project.ProjectUpdated{Project: project.Project{ID: "later"}})
-		if v := <-values; v.Err != nil || string(v.Data) != `{"threads":[],"total":0}` {
+		if v := <-values; v.Err != nil || string(v.Data) != `{"items":[],"more":false,"total":0,"depths":[]}` {
 			t.Errorf("%s %v", v.Data, v.Err)
 		}
 	})
@@ -425,8 +425,8 @@ type transcriptPage struct {
 		ID, Text string
 		Cut      bool
 	}
-	Earlier, Later bool
-	Revision       string
+	Before, After string
+	ETag          string
 }
 
 func (p transcriptPage) ids() (out []string) {
@@ -488,16 +488,16 @@ func TestTranscriptPages(t *testing.T) {
 			}
 			if direction == "before" {
 				ids = append(p.ids(), ids...)
-				if !p.Earlier {
+				if p.Before == "" {
 					return ids
 				}
-				args["before"] = ids[0]
+				args["before"] = p.Before
 			} else {
 				ids = append(ids, p.ids()...)
-				if !p.Later {
+				if p.After == "" {
 					return ids
 				}
-				args["after"] = ids[len(ids)-1]
+				args["after"] = p.After
 			}
 		}
 		t.Fatal("there is no end")
@@ -515,12 +515,36 @@ func TestTranscriptPages(t *testing.T) {
 	}
 	last := map[string]any{"id": "s-1", "limit": 1}
 	before, _, _ := readTranscript(t, m, last)
-	if again, _, _ := readTranscript(t, m, last); again.Revision != before.Revision {
-		t.Errorf("another revision of the same page: %s and %s", before.Revision, again.Revision)
+	if again, _, _ := readTranscript(t, m, last); again.ETag != before.ETag {
+		t.Errorf("another etag of the same page: %s and %s", before.ETag, again.ETag)
 	}
 	d.store.AppendItem("s-1", thread.Item{ID: "next", Kind: thread.KindAssistantText, Text: "more"})
-	if after, _, _ := readTranscript(t, m, last); after.Revision == before.Revision {
-		t.Error("the same revision of another page")
+	if after, _, _ := readTranscript(t, m, last); after.ETag == before.ETag {
+		t.Error("the same etag of another page")
+	}
+}
+
+// A subagent's conversation is asked for by its id in thread.agents, and the store finds its
+// items by the call that started it.
+func TestTranscriptOfASubagent(t *testing.T) {
+	d := threadDeps()
+	d.store.Put(thread.Thread{ID: "s-1", AgentRuns: []thread.AgentRun{{ID: "a1", ToolUseID: "toolu_1"}, {ID: "a2"}}})
+	d.store.PutItems("s-1",
+		thread.Item{ID: "own", Kind: thread.KindAssistantText, Text: "mine"},
+		thread.Item{ID: "its", Kind: thread.KindAssistantText, Text: "the subagent's", ParentToolUseID: "toolu_1"},
+	)
+	m := manager(t, d.Deps)
+	for _, tc := range []struct {
+		agent string
+		want  []string
+	}{{"", []string{"own"}}, {"a1", []string{"its"}}, {"a2", nil}} {
+		p, _, err := readTranscript(t, m, map[string]any{"id": "s-1", "agent": tc.agent})
+		if err != nil || !slices.Equal(p.ids(), tc.want) {
+			t.Errorf("agent %q: %v %v, want %v", tc.agent, p.ids(), err, tc.want)
+		}
+	}
+	if _, _, err := readTranscript(t, m, map[string]any{"id": "s-1", "agent": "toolu_1"}); plugin.ReadErrorCode(err) != pageapi.NotFound {
+		t.Errorf("by the call's id: %v", err)
 	}
 }
 
@@ -548,11 +572,11 @@ func TestTranscriptItemWhole(t *testing.T) {
 		t.Errorf("in a page: cut %t, %d bytes, result %q", it.Cut, len(it.Tool.Output), it.Tool.Result)
 	}
 	// All of it is over the limit of one value, so what is needed is selected.
-	if v := m.ReadArtifactResource(t.Context(), "thread.item", `{"id":"s-1","itemId":"tool"}`); plugin.ReadErrorCode(v.Err) != pageapi.TooLarge {
+	if v := m.ReadArtifactResource(t.Context(), "thread.item", `{"id":"s-1","item":"tool"}`); plugin.ReadErrorCode(v.Err) != pageapi.TooLarge {
 		t.Errorf("3 MiB in one value: %v", v.Err)
 	}
 	var whole item
-	v = m.ReadArtifactResource(t.Context(), "thread.item", `{"id":"s-1","itemId":"tool"}`, "cut", "tool.result")
+	v = m.ReadArtifactResource(t.Context(), "thread.item", `{"id":"s-1","item":"tool"}`, "cut", "tool.result")
 	if err := json.Unmarshal(v.Data, &whole); err != nil {
 		t.Fatal(err, v.Err)
 	}
@@ -645,15 +669,15 @@ func TestWrongThreadArguments(t *testing.T) {
 		"thread.transcript": {
 			`{}`, `{"id":" "}`, `{"id":"s-1","limit":0}`, `{"id":"s-1","limit":201}`, `{"id":"s-1","before":"a","after":"b"}`, `{"id":"s-1","kinds":["text"]}`,
 		},
-		"thread.item":               {`{"id":"s-1"}`, `{"id":"","itemId":"a"}`, `{"id":"s-1","itemId":""}`},
-		"thread.attachment":         {`{}`, `{"path":"/a.png","part":-1}`},
+		"thread.item":               {`{"id":"s-1"}`, `{"id":"","item":"a"}`, `{"id":"s-1","item":""}`, `{"id":"s-1","itemId":"a"}`},
+		"thread.attachment":         {`{}`, `{"path":"/a.png","offset":-1}`},
 		"thread.usage":              {`{"agent":"a"}`, `{"since":"yesterday"}`, `{"since":"2026-13-01"}`},
 		"thread.agents":             {`{}`},
 		"thread.mcp":                {`{}`},
 		"thread.commands":           {`{}`},
 		"thread.checkouts":          {`{}`},
 		"thread.snooze-events":      {`{}`},
-		"thread.prompts":            {`{"limit":201}`, `{"id":"s-1","projectIds":["p-1"]}`},
+		"thread.prompts":            {`{"limit":201}`, `{"id":"s-1","projects":["p-1"]}`},
 		"thread.search":             {`{}`, `{"query":"  "}`, `{"query":"a","limit":501}`},
 		"thread.placement":          {`{"projects":[]}`},
 		"thread.pull-request-owner": {`{"id":"s-1","repo":"nowhere","number":1}`, `{"id":"s-1","repo":"o/r","number":0}`},
@@ -665,7 +689,7 @@ func TestWrongThreadArguments(t *testing.T) {
 		}
 	}
 	for op, args := range map[string]string{
-		"thread.transcript": `{"id":"s-9"}`, "thread.item": `{"id":"s-1","itemId":"gone"}`, "thread.agents": `{"id":"s-9"}`, "thread.usage": `{"id":"s-9"}`,
+		"thread.transcript": `{"id":"s-9"}`, "thread.item": `{"id":"s-1","item":"gone"}`, "thread.agents": `{"id":"s-9"}`, "thread.usage": `{"id":"s-9"}`,
 		"thread.pending": `{"id":"s-9"}`, "thread.mcp": `{"id":"s-9"}`, "thread.commands": `{"id":"s-9"}`, "thread.checkouts": `{"id":"s-9"}`,
 	} {
 		if v := m.ReadArtifactResource(t.Context(), op, args); plugin.ReadErrorCode(v.Err) != pageapi.NotFound {

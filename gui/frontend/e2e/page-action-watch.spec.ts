@@ -29,7 +29,7 @@ const component = (rename: string) => `
     return h("main", null,
       ...rows(),
       h(Kept, { id: "kept", name: "thread.get", args: { id: "s-1" }, select: ["name"], pick: (d) => d.name }),
-      h(Kept, { id: "list", name: "thread.list", args: { ids: ["s-1"] }, select: ["threads.name"], pick: (d) => d.threads[0].name }),
+      h(Kept, { id: "list", name: "thread.list", args: { ids: ["s-1"] }, select: ["items.name"], pick: (d) => d.items[0].name }),
       h("button", { onClick: click }, "Rename"), h("output", null, names.join("; ")));
   }
   createRoot(document.getElementById("root")).render(h(App));`;

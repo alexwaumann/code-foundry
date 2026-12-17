@@ -84,7 +84,7 @@ request was merged in the app too, unless fetching is turned off.
 
 Reading and watching start no Git command, so a page can watch every project it shows.
 The result has no threads and no pull requests. For the pull requests
-of a branch ask "pr.branch" with the project's `githubSlug`. The threads of a checkout are
+of a branch ask "pr.branch" with the project's `repo`. The threads of a checkout are
 those of "thread.list" that have its path among their `checkouts`:
 
 ```js

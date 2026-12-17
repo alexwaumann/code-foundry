@@ -561,7 +561,9 @@ type SearchThreadsResponse struct {
 	TotalThreads int32 `protobuf:"varint,6,opt,name=total_threads,json=totalThreads,proto3" json:"total_threads,omitempty"`
 	// More items matched than a search reads (5000): the hits and totals are those among
 	// the most recently indexed. A narrower query finds the rest.
-	Truncated     bool `protobuf:"varint,7,opt,name=truncated,proto3" json:"truncated,omitempty"`
+	Truncated bool `protobuf:"varint,7,opt,name=truncated,proto3" json:"truncated,omitempty"`
+	// Every thread whose name matches, beyond limit.
+	TotalNames    int32 `protobuf:"varint,8,opt,name=total_names,json=totalNames,proto3" json:"total_names,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -645,6 +647,13 @@ func (x *SearchThreadsResponse) GetTruncated() bool {
 	return false
 }
 
+func (x *SearchThreadsResponse) GetTotalNames() int32 {
+	if x != nil {
+		return x.TotalNames
+	}
+	return 0
+}
+
 var File_codefoundry_v1_thread_search_proto protoreflect.FileDescriptor
 
 const file_codefoundry_v1_thread_search_proto_rawDesc = "" +
@@ -684,7 +693,7 @@ const file_codefoundry_v1_thread_search_proto_rawDesc = "" +
 	"\barchived\x18\x03 \x01(\bR\barchived\x12\x1d\n" +
 	"\n" +
 	"total_hits\x18\x04 \x01(\x05R\ttotalHits\x12-\n" +
-	"\x04hits\x18\x05 \x03(\v2\x19.codefoundry.v1.SearchHitR\x04hits\"\xb6\x02\n" +
+	"\x04hits\x18\x05 \x03(\v2\x19.codefoundry.v1.SearchHitR\x04hits\"\xd7\x02\n" +
 	"\x15SearchThreadsResponse\x12:\n" +
 	"\athreads\x18\x01 \x03(\v2 .codefoundry.v1.SearchThreadNameR\athreads\x129\n" +
 	"\x06groups\x18\x02 \x03(\v2!.codefoundry.v1.SearchThreadGroupR\x06groups\x12%\n" +
@@ -694,7 +703,9 @@ const file_codefoundry_v1_thread_search_proto_rawDesc = "" +
 	"\n" +
 	"total_hits\x18\x05 \x01(\x05R\ttotalHits\x12#\n" +
 	"\rtotal_threads\x18\x06 \x01(\x05R\ftotalThreads\x12\x1c\n" +
-	"\ttruncated\x18\a \x01(\bR\ttruncated*\x84\x01\n" +
+	"\ttruncated\x18\a \x01(\bR\ttruncated\x12\x1f\n" +
+	"\vtotal_names\x18\b \x01(\x05R\n" +
+	"totalNames*\x84\x01\n" +
 	"\rSearchInclude\x12\x1e\n" +
 	"\x1aSEARCH_INCLUDE_UNSPECIFIED\x10\x00\x12\x1b\n" +
 	"\x17SEARCH_INCLUDE_CHILDREN\x10\x01\x12\x1c\n" +

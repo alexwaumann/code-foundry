@@ -611,20 +611,30 @@
     "AttachmentPart": {
       "fields": [
         {
-          "name": "mimeType",
-          "type": "string"
-        },
-        {
           "name": "size",
           "type": "number"
         },
         {
-          "name": "more",
-          "type": "boolean"
+          "name": "next",
+          "type": "number",
+          "optional": true
+        },
+        {
+          "name": "mime",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "text",
+          "type": "string",
+          "optional": true,
+          "empty": true
         },
         {
           "name": "contents",
-          "type": "string"
+          "type": "string",
+          "optional": true,
+          "empty": true
         }
       ]
     },
@@ -714,8 +724,7 @@
         },
         {
           "name": "ports",
-          "type": "number[]",
-          "optional": true
+          "type": "number[]"
         }
       ]
     },
@@ -1187,7 +1196,7 @@
           "type": "boolean"
         },
         {
-          "name": "thread",
+          "name": "threadId",
           "type": "string"
         }
       ]
@@ -1686,11 +1695,15 @@
     "EmberArchivePage": {
       "fields": [
         {
-          "name": "messages",
+          "name": "items",
           "type": "EmberArchivedMessage[]"
         },
         {
-          "name": "nextOffset",
+          "name": "more",
+          "type": "boolean"
+        },
+        {
+          "name": "next",
           "type": "number",
           "optional": true
         }
@@ -1785,8 +1798,7 @@
         },
         {
           "name": "choices",
-          "type": "string[]",
-          "optional": true
+          "type": "string[]"
         },
         {
           "name": "createdAt",
@@ -2008,8 +2020,7 @@
         },
         {
           "name": "attachments",
-          "type": "string[]",
-          "optional": true
+          "type": "string[]"
         },
         {
           "name": "requestId",
@@ -2038,24 +2049,34 @@
     "EmberMessagePage": {
       "fields": [
         {
-          "name": "messages",
+          "name": "items",
           "type": "EmberMessage[]"
         },
         {
           "name": "more",
           "type": "boolean"
+        },
+        {
+          "name": "next",
+          "type": "string",
+          "optional": true
         }
       ]
     },
     "EmberRecallResult": {
       "fields": [
         {
-          "name": "entries",
+          "name": "items",
           "type": "EmberRecord[]"
         },
         {
           "name": "more",
           "type": "boolean"
+        },
+        {
+          "name": "next",
+          "type": "string",
+          "optional": true
         },
         {
           "name": "warning",
@@ -2401,7 +2422,7 @@
           "optional": true
         },
         {
-          "name": "doneAt",
+          "name": "endedAt",
           "type": "time",
           "optional": true
         },
@@ -2415,6 +2436,22 @@
           "type": "EmberWorker",
           "optional": true,
           "empty": true
+        }
+      ]
+    },
+    "EmberTeam": {
+      "fields": [
+        {
+          "name": "items",
+          "type": "EmberTeamMember[]"
+        },
+        {
+          "name": "more",
+          "type": "boolean"
+        },
+        {
+          "name": "total",
+          "type": "number"
         }
       ]
     },
@@ -2588,16 +2625,16 @@
           "type": "ResolvedSource"
         },
         {
-          "name": "files",
+          "name": "items",
           "type": "ComparedFile[]"
+        },
+        {
+          "name": "more",
+          "type": "boolean"
         },
         {
           "name": "totals",
           "type": "CompareTotals"
-        },
-        {
-          "name": "truncated",
-          "type": "boolean"
         },
         {
           "name": "skippedNames",
@@ -2700,13 +2737,8 @@
           "type": "number"
         },
         {
-          "name": "descendantsTotal",
-          "type": "number"
-        },
-        {
           "name": "descendants",
-          "type": "EmberTeamMember[]",
-          "optional": true
+          "type": "EmberTeam"
         }
       ]
     },
@@ -4293,8 +4325,7 @@
         },
         {
           "name": "questions",
-          "type": "ThreadQuestion[]",
-          "optional": true
+          "type": "ThreadQuestion[]"
         },
         {
           "name": "plan",
@@ -5260,7 +5291,7 @@
           "optional": true
         },
         {
-          "name": "githubSlug",
+          "name": "repo",
           "type": "string",
           "optional": true
         },
@@ -5286,8 +5317,7 @@
         },
         {
           "name": "includeIgnored",
-          "type": "string[]",
-          "optional": true
+          "type": "string[]"
         }
       ]
     },
@@ -5315,8 +5345,12 @@
     "PromptList": {
       "fields": [
         {
-          "name": "prompts",
+          "name": "items",
           "type": "SentPrompt[]"
+        },
+        {
+          "name": "more",
+          "type": "boolean"
         }
       ]
     },
@@ -6054,8 +6088,7 @@
         },
         {
           "name": "labels",
-          "type": "string[]",
-          "optional": true
+          "type": "string[]"
         },
         {
           "name": "projectId",
@@ -6245,7 +6278,7 @@
           "optional": true
         },
         {
-          "name": "finishedAt",
+          "name": "endedAt",
           "type": "time",
           "optional": true
         },
@@ -6935,8 +6968,7 @@
         },
         {
           "name": "aliases",
-          "type": "string[]",
-          "optional": true
+          "type": "string[]"
         },
         {
           "name": "builtin",
@@ -6991,8 +7023,7 @@
         },
         {
           "name": "args",
-          "type": "NameValue[]",
-          "optional": true
+          "type": "NameValue[]"
         }
       ]
     },
@@ -7706,8 +7737,7 @@
         },
         {
           "name": "shells",
-          "type": "BackgroundShell[]",
-          "optional": true
+          "type": "BackgroundShell[]"
         },
         {
           "name": "wakePending",
@@ -7815,8 +7845,7 @@
         },
         {
           "name": "workspaceStrays",
-          "type": "string[]",
-          "optional": true
+          "type": "string[]"
         }
       ]
     },
@@ -7855,6 +7884,26 @@
         }
       ]
     },
+    "ThreadHitGroups": {
+      "fields": [
+        {
+          "name": "items",
+          "type": "ThreadHits[]"
+        },
+        {
+          "name": "more",
+          "type": "boolean"
+        },
+        {
+          "name": "total",
+          "type": "number"
+        },
+        {
+          "name": "hits",
+          "type": "number"
+        }
+      ]
+    },
     "ThreadHits": {
       "fields": [
         {
@@ -7872,20 +7921,28 @@
           "optional": true
         },
         {
-          "name": "totalHits",
-          "type": "number"
+          "name": "items",
+          "type": "ThreadHit[]"
         },
         {
-          "name": "hits",
-          "type": "ThreadHit[]"
+          "name": "more",
+          "type": "boolean"
+        },
+        {
+          "name": "total",
+          "type": "number"
         }
       ]
     },
     "ThreadListResult": {
       "fields": [
         {
-          "name": "threads",
+          "name": "items",
           "type": "ThreadSummary[]"
+        },
+        {
+          "name": "more",
+          "type": "boolean"
         },
         {
           "name": "total",
@@ -7893,8 +7950,7 @@
         },
         {
           "name": "depths",
-          "type": "number[]",
-          "optional": true
+          "type": "number[]"
         }
       ]
     },
@@ -8012,6 +8068,22 @@
         }
       ]
     },
+    "ThreadNameMatches": {
+      "fields": [
+        {
+          "name": "items",
+          "type": "ThreadNameMatch[]"
+        },
+        {
+          "name": "more",
+          "type": "boolean"
+        },
+        {
+          "name": "total",
+          "type": "number"
+        }
+      ]
+    },
     "ThreadQuestion": {
       "fields": [
         {
@@ -8124,22 +8196,14 @@
       "fields": [
         {
           "name": "threads",
-          "type": "ThreadNameMatch[]"
+          "type": "ThreadNameMatches"
         },
         {
           "name": "groups",
-          "type": "ThreadHits[]"
+          "type": "ThreadHitGroups"
         },
         {
-          "name": "totalHits",
-          "type": "number"
-        },
-        {
-          "name": "totalThreads",
-          "type": "number"
-        },
-        {
-          "name": "truncated",
+          "name": "partial",
           "type": "boolean",
           "optional": true
         },
@@ -8291,8 +8355,7 @@
         },
         {
           "name": "args",
-          "type": "NameValue[]",
-          "optional": true
+          "type": "NameValue[]"
         },
         {
           "name": "title",
@@ -8315,7 +8378,7 @@
           "optional": true
         },
         {
-          "name": "since",
+          "name": "snoozedAt",
           "type": "time",
           "optional": true
         }
@@ -8386,8 +8449,7 @@
         },
         {
           "name": "args",
-          "type": "NameValue[]",
-          "optional": true
+          "type": "NameValue[]"
         },
         {
           "name": "createdAt",
@@ -8456,8 +8518,7 @@
         },
         {
           "name": "projectIds",
-          "type": "string[]",
-          "optional": true
+          "type": "string[]"
         },
         {
           "name": "worktreePath",
@@ -8466,8 +8527,7 @@
         },
         {
           "name": "checkouts",
-          "type": "ThreadCheckout[]",
-          "optional": true
+          "type": "ThreadCheckout[]"
         },
         {
           "name": "name",
@@ -8599,8 +8659,7 @@
         },
         {
           "name": "linkedPullRequests",
-          "type": "LinkedPullRequest[]",
-          "optional": true
+          "type": "LinkedPullRequest[]"
         },
         {
           "name": "statusChangedAt",
@@ -8639,8 +8698,7 @@
         },
         {
           "name": "labels",
-          "type": "string[]",
-          "optional": true
+          "type": "string[]"
         },
         {
           "name": "report",
@@ -8973,8 +9031,7 @@
         },
         {
           "name": "attachments",
-          "type": "string[]",
-          "optional": true
+          "type": "string[]"
         },
         {
           "name": "composerText",
@@ -9050,15 +9107,17 @@
           "type": "TranscriptItem[]"
         },
         {
-          "name": "earlier",
-          "type": "boolean"
+          "name": "before",
+          "type": "string",
+          "optional": true
         },
         {
-          "name": "later",
-          "type": "boolean"
+          "name": "after",
+          "type": "string",
+          "optional": true
         },
         {
-          "name": "revision",
+          "name": "etag",
           "type": "string"
         }
       ]
@@ -9124,8 +9183,7 @@
         },
         {
           "name": "questions",
-          "type": "ThreadQuestion[]",
-          "optional": true
+          "type": "ThreadQuestion[]"
         },
         {
           "name": "plan",
@@ -9159,8 +9217,7 @@
         },
         {
           "name": "answers",
-          "type": "QuestionAnswer[]",
-          "optional": true
+          "type": "QuestionAnswer[]"
         }
       ]
     },
@@ -9222,11 +9279,6 @@
           "optional": true
         },
         {
-          "name": "isError",
-          "type": "boolean",
-          "optional": true
-        },
-        {
           "name": "hasResult",
           "type": "boolean",
           "optional": true
@@ -9245,7 +9297,7 @@
           "type": "string"
         },
         {
-          "name": "isError",
+          "name": "failed",
           "type": "boolean",
           "optional": true
         },
@@ -9295,8 +9347,7 @@
         },
         {
           "name": "errors",
-          "type": "string[]",
-          "optional": true
+          "type": "string[]"
         }
       ]
     },
@@ -9495,8 +9546,7 @@
         },
         {
           "name": "members",
-          "type": "string[]",
-          "optional": true
+          "type": "string[]"
         },
         {
           "name": "rootPath",
@@ -9530,8 +9580,7 @@
         },
         {
           "name": "skills",
-          "type": "string[]",
-          "optional": true
+          "type": "string[]"
         }
       ]
     },

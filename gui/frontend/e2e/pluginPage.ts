@@ -110,7 +110,7 @@ function host(theme: { scheme: string; slots: Record<string, string> }) {
       if (data.type === "cf:view:read" && args) setTimeout(() => { port.postMessage({ type: "cf:view:response", id, result: served ? answer(command, args) : read(command, args) }); }, 5);
       if (data.type === "cf:view:invoke") {
         self.invoked.push([command, args]);
-        port.postMessage({ type: "cf:view:response", id, result: { ...ok, data: command === "composer.stage" ? { staged: true, thread: "s-1" } : null } });
+        port.postMessage({ type: "cf:view:response", id, result: { ...ok, data: command === "composer.stage" ? { staged: true, threadId: "s-1" } : null } });
       }
       if (data.type === "cf:view:unwatchResource") watches.delete(id);
       if (data.type === "cf:view:location" && data.change && served) {

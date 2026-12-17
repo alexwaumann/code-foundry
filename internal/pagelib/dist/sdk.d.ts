@@ -1005,8 +1005,8 @@ declare module "@cf/internal/pagelib/operations" {
           {
               /** As ember.archive.list gives it. */
               id: string;
-              /** nextOffset of the page before. */
-              offset?: number;
+              /** next of the page before. */
+              after?: number;
           },
           EmberArchivePage
       ];
@@ -1029,6 +1029,8 @@ declare module "@cf/internal/pagelib/operations" {
               limit?: number;
               /** In place of a search: the itemId of one record of the chat, for that one with up to two before and two after it, the oldest first. */
               around?: string;
+              /** next of the page before, with the same other arguments: the older ones that match. Not with around. */
+              after?: string;
           },
           EmberRecallResult
       ];
@@ -1045,6 +1047,8 @@ declare module "@cf/internal/pagelib/operations" {
               to?: string;
               /** At most this many, up to 200. 20 if left out. */
               limit?: number;
+              /** next of the page before, with the same other arguments: the older ones that match. */
+              after?: string;
           },
           EmberMessagePage
       ];
@@ -1077,7 +1081,7 @@ declare module "@cf/internal/pagelib/operations" {
               id: string;
               /** As ember.task.versions gives it. */
               version: number;
-              /** As files has it. */
+              /** As items of ember.task.version has it. */
               path: string;
           },
           EmberVersionFile
@@ -1555,8 +1559,8 @@ declare module "@cf/internal/pagelib/operations" {
           {
               /** As a message of thread.transcript has it. */
               path: string;
-              /** Which part, from 0. */
-              part?: number;
+              /** The byte to begin at: the next of the part before. */
+              offset?: number;
           },
           AttachmentPart
       ];
@@ -1592,7 +1596,7 @@ declare module "@cf/internal/pagelib/operations" {
               /** The thread's id. */
               id: string;
               /** The item's id, as thread.transcript gives it. */
-              itemId: string;
+              item: string;
           },
           TranscriptItem
       ];
@@ -1631,8 +1635,8 @@ declare module "@cf/internal/pagelib/operations" {
           {
               /** Only what was sent to this thread. */
               id?: string;
-              /** Only what was sent to threads that work in one of these projects. Not with id. */
-              projectIds?: string[];
+              /** Ids of projects: only what was sent to threads that work in one of them. Not with id. */
+              projects?: string[];
               /** Only messages that have this text, in any case. */
               query?: string;
               /** At most this many, up to 200. 50 if left out. */
@@ -1658,8 +1662,8 @@ declare module "@cf/internal/pagelib/operations" {
           {
               /** Words that must all be there. Text in quotes is one of them. */
               query: string;
-              /** Only threads that work in one of these projects. */
-              projectIds?: string[];
+              /** Only threads that work in one of these projects, by id or name. */
+              projects?: string[];
               /** Also in threads that another thread made. */
               children?: boolean;
               /** Also in what subagents said. */
@@ -1689,18 +1693,18 @@ declare module "@cf/internal/pagelib/operations" {
           },
           ThreadSubscriptionList
       ];
-      /** The conversation of a thread as the items the app shows, oldest first: its last ones, or those before another. Long texts and what tools were given and returned are cut, and thread.item has them whole. While Claude writes, a watch gives the page again at most 10 times a second. */
+      /** The conversation of a thread as the items the app shows, oldest first: its last ones, or those before or after another. Long texts and what tools were given and returned are cut, and thread.item has them whole. While Claude writes, a watch gives the page again at most 10 times a second. */
       "thread.transcript": [
           {
               /** The thread's id. A plugin's page in a thread's tab has it from its view. */
               id: string;
-              /** At most this many items, up to 200. 50 if left out. Fewer come when they are long, and earlier then says that there are more. */
+              /** At most this many items, up to 200. 50 if left out. Fewer come when they are long, and before or after then says that there are more. */
               limit?: number;
-              /** An item's id: the items before it. Take the first one of a page for the page before it. */
+              /** before of a page: the items before that page, the last of them. */
               before?: string;
-              /** An item's id: the items after it, the next ones first. Not with before. */
+              /** after of a page: the items after that page, the first of them. Not with before. */
               after?: string;
-              /** The toolUseId of a subagent in thread.agents: its own conversation. Without it those of subagents are left out. */
+              /** The id of a subagent in thread.agents: its own conversation. Without it those of subagents are left out. */
               agent?: string;
               /** Only items of these kinds. */
               kinds?: TranscriptItemKind[];
@@ -1712,7 +1716,7 @@ declare module "@cf/internal/pagelib/operations" {
           {
               /** A thread's id: what it and its subagents used. Without it, what all threads used, with those that were removed, a plugin's own and the app's agents. */
               id?: string;
-              /** The id of one of its subagents in thread.agents: what that one used. */
+              /** The id of one of its subagents in thread.agents: what that one used. Only with id. */
               agent?: string;
               /** YYYY-MM-DD in UTC: only what was used on that day and later. */
               since?: string;
@@ -2172,8 +2176,8 @@ declare module "@cf/internal/pagelib/operations" {
   export interface ComposerStaged {
       /** The text is in the composer. False when no window of the app shows the thread. */
       staged: boolean;
-      /** The id of the thread whose composer it was for. */
-      thread: string;
+      /** The thread whose composer it was for. */
+      threadId: string;
   }
   /** Capabilities is daemon.capabilities' result. */
   export interface Capabilities {
@@ -2385,9 +2389,11 @@ declare module "@cf/internal/pagelib/operations" {
   }
   /** EmberArchivePage is ember.archive.read's result. */
   export interface EmberArchivePage {
-      messages: EmberArchivedMessage[];
-      /** Left out on the last page. */
-      nextOffset?: number;
+      items: EmberArchivedMessage[];
+      /** There are later messages. */
+      more: boolean;
+      /** Give it as after for them. Left out on the last page. */
+      next?: number;
   }
   /** EmberArchivedMessage is a message of such a chat. */
   export interface EmberArchivedMessage {
@@ -2420,7 +2426,8 @@ declare module "@cf/internal/pagelib/operations" {
       position: number;
       createdAt?: string;
       updatedAt?: string;
-      doneAt?: string;
+      /** When it was done. Left out while it is not. */
+      endedAt?: string;
       /** The task is open and waits for nothing but Ember to check and close it. report: its thread has reported and is idle. pieces: all its pieces are closed. */
       unclosed?: EmberUnclosed;
       /** That thread as it is now. Left out without a threadId. */
@@ -2454,9 +2461,8 @@ declare module "@cf/internal/pagelib/operations" {
       descendantsWorking: number;
       /** How many of them wait for the user. */
       descendantsWaiting: number;
-      descendantsTotal: number;
-      /** The first 10 of them, each before those it made. */
-      descendants?: EmberTeamMember[];
+      /** The threads below it. */
+      descendants: EmberTeam;
   }
   /** ThreadState is how a thread's Claude session is. */
   export type ThreadState = "starting" | "connected" | "closing" | "disconnected";
@@ -2471,6 +2477,15 @@ declare module "@cf/internal/pagelib/operations" {
   }
   /** ThreadSetupPhase is how far a thread's setup is. */
   export type ThreadSetupPhase = "running" | "done" | "failed" | "cancelled";
+  /**
+   * EmberTeam is the threads below the one that works on a task: the first 10 of them, each
+   * before those it made.
+   */
+  export interface EmberTeam {
+      items: EmberTeamMember[];
+      more: boolean;
+      total: number;
+  }
   /** EmberTeamMember is a thread below one that works on a task. */
   export interface EmberTeamMember {
       id: string;
@@ -2517,7 +2532,8 @@ declare module "@cf/internal/pagelib/operations" {
       revision: number;
       outcome?: string;
       question?: string;
-      choices?: string[];
+      /** The answers that question offers. The user may also write one. */
+      choices: string[];
       createdAt?: string;
       updatedAt?: string;
       /** What happened to it, the oldest first. */
@@ -2578,9 +2594,11 @@ declare module "@cf/internal/pagelib/operations" {
   export type EmberMemoryKind = "personal" | "project" | "working" | "historical";
   /** EmberRecallResult is ember.recall's result. */
   export interface EmberRecallResult {
-      entries: EmberRecord[];
+      items: EmberRecord[];
       /** There are older ones that match. */
       more: boolean;
+      /** Give it as after for them. Left out on the last page. */
+      next?: string;
       /** Some records could not be read, and which. */
       warning?: string;
   }
@@ -2628,9 +2646,11 @@ declare module "@cf/internal/pagelib/operations" {
   }
   /** EmberMessagePage is ember.request.messages's result. */
   export interface EmberMessagePage {
-      messages: EmberMessage[];
-      /** There are older ones that match: ask for more, or for a time before the last of these. */
+      items: EmberMessage[];
+      /** There are older ones that match. */
       more: boolean;
+      /** Give it as after for them. Left out on the last page. */
+      next?: string;
   }
   /** EmberMessage is a message of the user's to Ember. */
   export interface EmberMessage {
@@ -2638,7 +2658,7 @@ declare module "@cf/internal/pagelib/operations" {
       at?: string;
       text: string;
       /** The paths of the files that came with it. */
-      attachments?: string[];
+      attachments: string[];
       requestId?: string;
       /** The task that the message is a review of. */
       taskId?: string;
@@ -2724,11 +2744,11 @@ declare module "@cf/internal/pagelib/operations" {
   export interface EmberVersionFiles {
       base: ResolvedSource;
       head: ResolvedSource;
-      /** As git.compare lists them, without revisions to give to git.file: ember.task.version.file has the contents. */
-      files: ComparedFile[];
-      totals: CompareTotals;
+      /** The files, as git.compare lists them, without revisions to give to git.file: ember.task.version.file has the contents. */
+      items: ComparedFile[];
       /** More files differed than were saved. totals counts them too. */
-      truncated: boolean;
+      more: boolean;
+      totals: CompareTotals;
       /** Files whose names are not valid UTF-8. */
       skippedNames: number;
       /** Files that file.read refuses. They are in neither files nor totals. */
@@ -4028,7 +4048,7 @@ declare module "@cf/internal/pagelib/operations" {
       name: string;
       defaultBranch?: string;
       /** owner/name, if its origin is on GitHub. */
-      githubSlug?: string;
+      repo?: string;
       git?: boolean;
       /** When it was added to the app. */
       registeredAt?: string;
@@ -4037,7 +4057,7 @@ declare module "@cf/internal/pagelib/operations" {
       /** The path in its origin's address, such as owner/name.git, without the host and any credentials. An origin on this Mac has its whole path. */
       originPath?: string;
       /** Patterns, as in a .gitignore, of ignored files that searches of this project include. Those of the setting files.include_ignored come on top. */
-      includeIgnored?: string[];
+      includeIgnored: string[];
   }
   /** InspectedFolder is project.inspect's result. */
   export interface InspectedFolder {
@@ -4134,7 +4154,7 @@ declare module "@cf/internal/pagelib/operations" {
       /** The question, or the text that was looked for. */
       query: string;
       createdAt?: string;
-      finishedAt?: string;
+      endedAt?: string;
       status?: SearchStatus;
       /** Why it failed, or how it was cut short. */
       error?: string;
@@ -4632,8 +4652,9 @@ declare module "@cf/internal/pagelib/operations" {
   }
   /** ThreadAgent is a subagent of a thread. */
   export interface ThreadAgent {
+      /** Claude Code's id of the subagent: what thread.transcript, thread.usage and a request of the thread call it agent. */
       id: string;
-      /** The call that started it. With it as agent, thread.transcript has its conversation. */
+      /** The call that started it, as parentToolUseId of its items has it. Left out when that call is not known. */
       toolUseId?: string;
       /** The subagent that started it. Left out for the thread's own. */
       parentId?: string;
@@ -4682,15 +4703,21 @@ declare module "@cf/internal/pagelib/operations" {
       cacheRead: number;
       cacheWrite: number;
   }
-  /** AttachmentPart is thread.attachment's result. */
+  /**
+   * AttachmentPart is thread.attachment's result: a part of the file, always in contents. Decode
+   * each part by itself and put the bytes together. An attachment never changes, so it has no etag.
+   */
   export interface AttachmentPart {
-      mimeType: string;
       /** Of the whole file, in bytes. */
       size: number;
-      /** There is another part. */
-      more: boolean;
-      /** This part, in base64. Decode each part by itself and put the bytes together. */
-      contents: string;
+      /** The offset of the next part. Left out in the last one. */
+      next?: number;
+      /** What the file is, by its name, else by its first bytes. Left out when neither tells. */
+      mime?: string;
+      /** The file, or the part, as text, cut between characters. Empty for an empty file. */
+      text?: string;
+      /** The bytes in base64, in place of text: for a file that is no text, and for text that is not valid UTF-8. */
+      contents?: string;
   }
   /** ThreadCheckoutList is thread.checkouts's result. */
   export interface ThreadCheckoutList {
@@ -4703,7 +4730,7 @@ declare module "@cf/internal/pagelib/operations" {
       /** That folder is not there. */
       workspaceDirMissing?: boolean;
       /** Files with instructions that the thread does not follow, since those of workspaceDir count. */
-      workspaceStrays?: string[];
+      workspaceStrays: string[];
   }
   /** ThreadCheckoutDetails is a checkout that a thread works in. */
   export interface ThreadCheckoutDetails {
@@ -4739,7 +4766,7 @@ declare module "@cf/internal/pagelib/operations" {
       name: string;
       description?: string;
       argumentHint?: string;
-      aliases?: string[];
+      aliases: string[];
       /** Claude Code's own, not a skill or command of the user, a project or a plugin. */
       builtin?: boolean;
   }
@@ -4760,11 +4787,11 @@ declare module "@cf/internal/pagelib/operations" {
       /** The project whose checkout it runs in. Left out for one that runs in its workspace's folder, and for one without a project. */
       projectId?: string;
       /** Every project it works in, projectId among them. */
-      projectIds?: string[];
+      projectIds: string[];
       /** The folder it runs in: its checkout of projectId, or without one its workspace's folder or the home folder. Left out while a new worktree is being made for it. */
       worktreePath?: string;
       /** The checkout it works in of each of its projects, that of projectId among them. One that is not known yet is left out. Threads can share a checkout. */
-      checkouts?: ThreadCheckout[];
+      checkouts: ThreadCheckout[];
       name?: string;
       /** The app chose the name. */
       autoNamed?: boolean;
@@ -4805,7 +4832,7 @@ declare module "@cf/internal/pagelib/operations" {
       /** How it was set up, from its first message until Claude started. It stays when that is done. */
       setup?: ThreadSetup;
       pinned?: boolean;
-      linkedPullRequests?: LinkedPullRequest[];
+      linkedPullRequests: LinkedPullRequest[];
       statusChangedAt?: string;
       archivedAt?: string;
       snoozedUntil?: string;
@@ -4817,7 +4844,7 @@ declare module "@cf/internal/pagelib/operations" {
       brief?: string;
       /** The thread whose conversation it continues a copy of. */
       parentId?: string;
-      labels?: string[];
+      labels: string[];
       /** What it last reported about its task. */
       report?: ThreadReport;
       /** When it was saved for later. */
@@ -4968,14 +4995,14 @@ declare module "@cf/internal/pagelib/operations" {
       /** What happens to the pull request. fired for a plugin's event. */
       condition?: ThreadSubscriptionCondition;
       /** What the plugin's event was asked for with. */
-      args?: NameValue[];
+      args: NameValue[];
       title?: string;
       pluginName?: string;
       /** A few words, such as #812 checks. */
       label?: string;
       /** The end of a sentence that starts with Snoozed until. */
       waitingFor?: string;
-      since?: string;
+      snoozedAt?: string;
   }
   /** SnoozeEventKind is what sort of thing ends a snooze. */
   export type SnoozeEventKind = "pull-request" | "plugin";
@@ -4988,7 +5015,7 @@ declare module "@cf/internal/pagelib/operations" {
       /** How many shells run in the background. */
       shellCount: number;
       /** The shells, oldest first. */
-      shells?: BackgroundShell[];
+      shells: BackgroundShell[];
       /** One of them ended, and Claude is about to say so. */
       wakePending?: boolean;
   }
@@ -5000,7 +5027,7 @@ declare module "@cf/internal/pagelib/operations" {
       command?: string;
       startedAt?: string;
       /** The local TCP ports it listens on. */
-      ports?: number[];
+      ports: number[];
   }
   /**
    * DisconnectReason is why a thread has no Claude process. idle: the app stopped it to save
@@ -5017,7 +5044,7 @@ declare module "@cf/internal/pagelib/operations" {
       kind: TranscriptItemKind;
       /** Counts up as items arrive. A message that Claude read later than it was sent is further down than its ordinal says, so keep the order of the list. */
       ordinal: number;
-      /** The toolUseId of the subagent whose item it is. */
+      /** Of a subagent's item: the toolUseId of the call that started the subagent, as thread.agents has it. */
       parentToolUseId?: string;
       createdAt?: string;
       updatedAt?: string;
@@ -5046,7 +5073,7 @@ declare module "@cf/internal/pagelib/operations" {
       /** wake: something that the thread waited for woke it. */
       origin: MessageOrigin;
       /** Images and PDFs, as paths that thread.attachment takes. */
-      attachments?: string[];
+      attachments: string[];
       /** The text as the composer had it, with its tags. */
       composerText?: string;
       /** The thread that sent it. Left out for the user. */
@@ -5080,12 +5107,12 @@ declare module "@cf/internal/pagelib/operations" {
   export interface TranscriptTool {
       toolUseId: string;
       name: string;
+      /** failed: it returned an error, or it was cut off, which output then says. */
       status: ToolCallStatus;
       /** What it was given, as the text of a JSON object. A cut one, and one still being written, is no whole object. */
       input?: string;
       /** What it returned, as Claude reads it. */
       output?: string;
-      isError?: boolean;
       /** The tool also returned data, such as the patch of an edit. thread.item has it as result. */
       hasResult?: boolean;
       /** That data, as JSON text. Only in thread.item. */
@@ -5115,11 +5142,11 @@ declare module "@cf/internal/pagelib/operations" {
       decisionReason?: string;
       /** The user can also allow it for the rest of the conversation. */
       allowForSession?: boolean;
-      /** What a question asks. All of them are to be answered. */
-      questions?: ThreadQuestion[];
+      /** What a question asks. All of them are to be answered. Empty for a permission and a plan. */
+      questions: ThreadQuestion[];
       /** The plan to approve, in Markdown. */
       plan?: string;
-      /** The subagent that asks, as thread.agents has it. */
+      /** The subagent that asks: its id in thread.agents. */
       agentId?: string;
       /** Another thread asks, and this one passed it on to the user. */
       passedUp?: PassedUpRequest;
@@ -5128,7 +5155,8 @@ declare module "@cf/internal/pagelib/operations" {
       decision?: RequestDecision;
       /** What was said when it was denied, or why it was withdrawn. */
       message?: string;
-      answers?: QuestionAnswer[];
+      /** Empty until a question is answered, and for a permission. */
+      answers: QuestionAnswer[];
   }
   /** ThreadRequestKind is what a thread asks for. */
   export type ThreadRequestKind = "permission" | "question" | "plan";
@@ -5173,7 +5201,8 @@ declare module "@cf/internal/pagelib/operations" {
   export interface TranscriptTurn {
       /** success, or how it went wrong. */
       subtype: string;
-      isError?: boolean;
+      /** The turn ended in an error, such as a request that failed. */
+      failed?: boolean;
       interrupted?: boolean;
       stopReason?: string;
       terminalReason?: string;
@@ -5187,7 +5216,7 @@ declare module "@cf/internal/pagelib/operations" {
       sessionCostUsd?: number;
       /** The tokens it used. */
       usage: ThreadTokens;
-      errors?: string[];
+      errors: string[];
   }
   /** Compaction is a conversation being made shorter. */
   export interface Compaction {
@@ -5283,11 +5312,13 @@ declare module "@cf/internal/pagelib/operations" {
   }
   /** ThreadListResult is thread.list's result. */
   export interface ThreadListResult {
-      threads: ThreadSummary[];
+      items: ThreadSummary[];
+      /** There are more than the limit let in. */
+      more: boolean;
       /** How many there are without the limit. */
       total: number;
-      /** With descendantsOf: how far below that thread each of threads is, in the same order. 0 is the thread itself. */
-      depths?: number[];
+      /** With descendantsOf: how far below that thread each of items is, in the same order. 0 is the thread itself. Empty without descendantsOf. */
+      depths: number[];
   }
   /** ThreadMCPStatus is thread.mcp's result. */
   export interface ThreadMCPStatus {
@@ -5358,11 +5389,11 @@ declare module "@cf/internal/pagelib/operations" {
       decisionReason?: string;
       /** The user can also allow it for the rest of the conversation. */
       allowForSession?: boolean;
-      /** What a question asks. All of them are to be answered. */
-      questions?: ThreadQuestion[];
+      /** What a question asks. All of them are to be answered. Empty for a permission and a plan. */
+      questions: ThreadQuestion[];
       /** The plan to approve, in Markdown. */
       plan?: string;
-      /** The subagent that asks, as thread.agents has it. */
+      /** The subagent that asks: its id in thread.agents. */
       agentId?: string;
       /** Another thread asks, and this one passed it on to the user. */
       passedUp?: PassedUpRequest;
@@ -5389,7 +5420,9 @@ declare module "@cf/internal/pagelib/operations" {
   export type PlacementOutcome = "new" | "share" | "folder" | "refused";
   /** PromptList is thread.prompts's result. */
   export interface PromptList {
-      prompts: SentPrompt[];
+      items: SentPrompt[];
+      /** There are older ones: ask for more of them. */
+      more: boolean;
   }
   /**
    * SentPrompt is a message that the user sent to a thread. One that was sent again has its
@@ -5421,7 +5454,7 @@ declare module "@cf/internal/pagelib/operations" {
       name?: string;
       removedAt?: string;
       createdBy?: string;
-      labels?: string[];
+      labels: string[];
       projectId?: string;
       report?: ThreadReport;
       costUsd?: number;
@@ -5430,20 +5463,22 @@ declare module "@cf/internal/pagelib/operations" {
   }
   /** ThreadSearchResult is thread.search's result. */
   export interface ThreadSearchResult {
-      /** The threads with a matching name. */
-      threads: ThreadNameMatch[];
+      /** The threads with a matching name, the most recently active first. */
+      threads: ThreadNameMatches;
       /** What was said, by thread. */
-      groups: ThreadHits[];
-      /** How many there are, those over the limit too. */
-      totalHits: number;
-      /** In how many threads. */
-      totalThreads: number;
-      /** It matches so much that only the newest of it was looked at. */
-      truncated?: boolean;
+      groups: ThreadHitGroups;
+      /** It matches so much that only the newest of what was said was looked at, and the totals count only that. A narrower query finds the rest. */
+      partial?: boolean;
       /** The query has a capital letter, so case counts. */
       caseSensitive?: boolean;
       /** The query is too short to look for in what was said. */
       namesOnly?: boolean;
+  }
+  /** ThreadNameMatches are the threads whose name matches a search, up to its limit. */
+  export interface ThreadNameMatches {
+      items: ThreadNameMatch[];
+      more: boolean;
+      total: number;
   }
   /** ThreadNameMatch is a thread whose name matches a search. */
   export interface ThreadNameMatch {
@@ -5453,13 +5488,32 @@ declare module "@cf/internal/pagelib/operations" {
       archived?: boolean;
       lastActivityAt?: string;
   }
-  /** ThreadHits is what a search found in one thread. */
+  /**
+   * ThreadHitGroups is what a search found in what was said, by thread, the thread with the best
+   * hit first.
+   */
+  export interface ThreadHitGroups {
+      items: ThreadHits[];
+      /** More threads have hits than are here, since limit counts the hits of all of them. */
+      more: boolean;
+      /** How many threads have hits. */
+      total: number;
+      /** How many hits there are in all, those over limit and perThread too. */
+      hits: number;
+  }
+  /**
+   * ThreadHits is what a search found in one thread: its best hits, in the order of the
+   * conversation.
+   */
   export interface ThreadHits {
       threadId: string;
       threadName?: string;
       archived?: boolean;
-      totalHits: number;
-      hits: ThreadHit[];
+      items: ThreadHit[];
+      /** The thread has more hits than perThread or limit let in. */
+      more: boolean;
+      /** How many hits the thread has. */
+      total: number;
   }
   /** ThreadHit is one item that a search found. */
   export interface ThreadHit {
@@ -5470,7 +5524,7 @@ declare module "@cf/internal/pagelib/operations" {
       snippet: string;
       /** Where the matches are in snippet. */
       ranges: TextRange[];
-      /** The toolUseId of the subagent that said it. */
+      /** Of what a subagent said: the toolUseId of the call that started the subagent. */
       parentToolUseId?: string;
   }
   /** SnoozeChoices is thread.snooze-events's result. */
@@ -5498,7 +5552,7 @@ declare module "@cf/internal/pagelib/operations" {
       title: string;
       pluginName: string;
       /** What it would be asked for with. */
-      args?: NameValue[];
+      args: NameValue[];
   }
   /** ThreadSubscriptionList is thread.subscriptions's result. */
   export interface ThreadSubscriptionList {
@@ -5522,22 +5576,25 @@ declare module "@cf/internal/pagelib/operations" {
       /** Why the thread wants to be woken. */
       note?: string;
       /** What a plugin's event was asked for with. */
-      args?: NameValue[];
+      args: NameValue[];
       createdAt?: string;
       firedCount: number;
       lastFiredAt?: string;
   }
   /** ThreadSubscriptionTarget is what kind of thing wakes a thread. */
   export type ThreadSubscriptionTarget = "thread" | "action-run" | "pull-request" | "plugin" | "timer";
-  /** TranscriptPage is thread.transcript's result. */
+  /**
+   * TranscriptPage is thread.transcript's result. It is read both ways, so it has before and
+   * after where a list read one way has more and next.
+   */
   export interface TranscriptPage {
       items: TranscriptItem[];
-      /** There are items before the first one. Read them with it as before. */
-      earlier: boolean;
-      /** There are items after the last one. */
-      later: boolean;
+      /** There are items before these: give it as before to read them. Left out when there are none, and on a page without items. */
+      before?: string;
+      /** There are items after these: give it as after to read them. Left out when there are none, and on a page without items. */
+      after?: string;
       /** Another one whenever the page is. Only compare it with an earlier one. */
-      revision: string;
+      etag: string;
   }
   /** UsageReport is thread.usage's result. */
   export interface UsageReport {
@@ -5619,7 +5676,7 @@ declare module "@cf/internal/pagelib/operations" {
       id: string;
       name: string;
       /** Project ids. */
-      members?: string[];
+      members: string[];
       /** The user's own folder that it was made from, if it was. */
       rootPath?: string;
       /** That folder is not there now: it was moved or renamed. */
@@ -5632,7 +5689,7 @@ declare module "@cf/internal/pagelib/operations" {
       /** The path of its CLAUDE.md or AGENTS.md, if it has one. */
       instructions?: string;
       /** The names of the skills in its folder. */
-      skills?: string[];
+      skills: string[];
   }
   /** WorkspaceListResult is workspace.list's result. */
   export interface WorkspaceListResult {

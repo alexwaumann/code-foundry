@@ -445,7 +445,7 @@ func TestResolveChecker(t *testing.T) {
 		{"a plugin file", "`plugin.json`, `ui.css`", nil},
 		{"a plugin's own command", "`code-foundry plugin ci run rerun-failed`, `plugin notes add \"x\"`", nil},
 		{"a fact, a setting", "`thread.pr.url`, `dictation.enabled`", nil},
-		{"camelCase is a field", "`thread.hasPr`, `gh.pullRequestChanged`", nil},
+		{"camelCase is a field", "`thread.statusReason`, `gh.pullRequestChanged`", nil},
 		{"CSS variables", "`--cf-surface`, `--color-brand: #fff`, `--cf-*`", nil},
 		{"git's flag", "never `--no-verify`", nil},
 		{"a stray backtick stays in its paragraph", "A ` stray.\n\n`code-foundry thread get`\n", nil},

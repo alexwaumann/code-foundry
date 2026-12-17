@@ -202,7 +202,7 @@ fields: the app still reads it once for all.
 
 ```js
 const stop = cfView.watch("pr.detail", target, render, { select: ["detail.summary.title", "detail.commit.checkRuns"] })
-const result = await cfView.read("thread.list", {}, { signal, select: ["threads.id", "threads.name"] })
+const result = await cfView.read("thread.list", {}, { signal, select: ["items.id", "items.name"] })
 ```
 
 In `useResource` write the list in the call, as above. The same paths are the same subscription

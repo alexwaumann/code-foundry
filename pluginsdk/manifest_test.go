@@ -160,7 +160,7 @@ func TestProvidedViews(t *testing.T) {
 		{ViewPullRequest, ScopePR, "", []string{PlacementPanel}, true},
 		{ViewPullRequests, ScopeThread, "", nil, false},
 		{ViewPullRequest, ScopeGlobal, "", nil, false},
-		{ViewPullRequest, ScopePR, "thread.hasPr", nil, false},
+		{ViewPullRequest, ScopePR, "thread.pr", nil, false},
 		{ViewFile, ScopeFile, "", nil, true},
 		{ViewFile, ScopeItem, "", nil, false},
 		{ViewFile, ScopeFile, "thread", nil, false},

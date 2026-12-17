@@ -58,10 +58,10 @@ func registerEmberReset(r *Registry, store EmberBackend) error {
 			NoPalette:   true, NoKeybinding: true, NoIndex: true, ReadOnly: true,
 			Args: []ArgSpec{
 				{Name: "id", Type: String, Required: true, Description: "Previous chat id"},
-				{Name: "offset", Type: Int, Description: "Number of messages to skip"},
+				{Name: "after", Type: Int, Description: "Go on after a page: its nextOffset"},
 			},
 			Run: window(false, func(_ context.Context, a Args) (any, error) {
-				return store.ReadArchive(a.String("id"), a.Int("offset"))
+				return store.ReadArchive(a.String("id"), a.Int("after"))
 			}),
 		})
 }

@@ -123,8 +123,8 @@ Imports (`/cf/jsx.js` maps them; no other bare name resolves):
     // The sidebar's threads, without archived and snoozed ones. Only the fields that are drawn.
     useEffect(() => cf.watch("thread.list", { sidebar: true, snoozed: false, limit: 200 }, (r) => {
       setError(r.ok ? "" : r.error);
-      setThreads(r.data?.threads ?? []); // after a failure the last ones, while they may be right
-    }, { select: ["threads.id", "threads.name", "threads.status"] }), []);
+      setThreads(r.data?.items ?? []); // after a failure the last ones, while they may be right
+    }, { select: ["items.id", "items.name", "items.status"] }), []);
     // Stable order (by id), never this page's own thread.
     const live = threads.filter((t) => t.id !== cf.thread?.id).sort((a, b) => a.id.localeCompare(b.id));
     const groups = { all: live, attention: live.filter((t) => ["attention", "error"].includes(t.status)) };

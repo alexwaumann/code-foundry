@@ -81,7 +81,7 @@ export function resetCommands(world: World) {
       run(ctx, args) {
         check(ctx);
         const a = ember.archives.find((chat) => chat.id === args.id);
-        const offset = Number(args.offset ?? 0);
+        const offset = Number(args.after ?? 0);
         if (!a || offset < 0 || offset >= a.rows.length) throw new ConnectError("Invalid previous chat or offset", Code.InvalidArgument);
         return result({ messages: a.rows.slice(offset, offset + 50), nextOffset: offset + 50 < a.rows.length ? offset + 50 : null });
       },

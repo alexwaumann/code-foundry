@@ -285,21 +285,26 @@ func cutLists(c contract, r report) {
 	}
 }
 
-// pagedLists finds a list that has the right words beside it and is not {items, more}. Of
-// several lists nobody could tell which one they are about, so those are left to cutLists.
+// pagedLists finds a list that has the right words beside it and is not {items, more}, or
+// for one read both ways {items, before, after}. Of several lists nobody could tell which one
+// they are about, so those are left to cutLists.
 func pagedLists(c contract, r report) {
 	for _, t := range c.types {
 		has := func(name string) bool {
 			return slices.ContainsFunc(t.fields, func(m member) bool { return m.name == name })
 		}
 		l := lists(t)
-		if t.args || len(l) != 1 || !has("more") && !has("next") && !has("total") {
+		both := has("before") || has("after")
+		if t.args || len(l) != 1 || !has("more") && !has("next") && !has("total") && !both {
 			continue
 		}
 		if l[0].name != "items" {
 			r(t.decl, l[0].name, "%s: the list %s can be cut short; name it items", t.name, l[0].name)
 		}
-		if !has("more") {
+		switch {
+		case both && (has("more") || has("next")):
+			r(t.decl, "more", "%s is read both ways, and its before and after say where there are more; leave out more and next", t.name)
+		case !both && !has("more"):
 			r(t.decl, "more", "%s does not say whether there are more; add more beside its list", t.name)
 		}
 	}

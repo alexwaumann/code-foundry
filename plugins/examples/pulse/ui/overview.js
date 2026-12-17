@@ -31,13 +31,13 @@ function groupThreads(threads, pins) {
 }
 
 // Only what a row shows. What else moves in a thread, such as its cost, sends this page nothing.
-const shown = /** @type {const} */ (['threads.id', 'threads.name', 'threads.status', 'threads.lastActivityAt', 'threads.createdAt'])
+const shown = /** @type {const} */ (['items.id', 'items.name', 'items.status', 'items.lastActivityAt', 'items.createdAt'])
 const emptyPins = /** @type {string[]} */ ([])
 
 function Overview() {
   // Those that are not archived, the last active first.
   const { data: list, error } = useResource('thread.list', { limit: 1000 }, shown)
-  const threads = list?.threads
+  const threads = list?.items
   const [filter, setFilter] = useDraft('filter', 'All')
   const [pins, setPins] = usePreference('pins', emptyPins)
   const data = useMemo(() => threads && groupThreads(threads, pins), [threads, pins])

@@ -25,8 +25,8 @@
     const [threads, setThreads] = useState<Thread[]>([]);
     const [open, setOpen] = useState<Thread | null>(null);
     const [error, setError] = useState("");
-    useEffect(() => cf.watch("thread.list", { limit: 200 }, (r) => r.ok ? setThreads(r.data.threads) : setError(r.error),
-      { select: ["threads.id", "threads.name", "threads.status"] }), []);
+    useEffect(() => cf.watch("thread.list", { limit: 200 }, (r) => r.ok ? setThreads(r.data.items) : setError(r.error),
+      { select: ["items.id", "items.name", "items.status"] }), []);
     const live = [...threads].sort((a, b) => a.id.localeCompare(b.id));
     return (
       <div className="min-h-[420px] p-3">
