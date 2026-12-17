@@ -18,7 +18,7 @@ export function stageCommands(world: World): CommandEntry[] {
         if (!trimSpace(text)) throw new CommandError("invalid", "is empty");
         if (!id) throw new CommandError("invalid", "needs a thread (--thread, or run it inside a thread)");
         world.thread(id);
-        const out = { windows: world.clients.windows(), receivers: 0, thread: id, staged: false };
+        const out = { windows: world.clients.windows(), receivers: 0, threadId: id, staged: false };
         if (out.windows > 0 && world.logs.viewed(id)) {
           out.receivers = world.emit({ intent: { case: "stageComposer", value: { threadId: id, text } } });
           out.staged = true;

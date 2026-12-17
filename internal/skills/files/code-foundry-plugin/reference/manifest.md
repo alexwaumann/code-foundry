@@ -278,13 +278,13 @@ Host facts (this build): {{cf.facts}}.
 | `view` | the view the user is in |
 | `thread`, `thread.id`, `thread.branch` | a known thread is active; its id and branch |
 | `thread.state`, `thread.status` | its process (`starting`, `connected`, `closing`, `disconnected`) and its status (`busy`, `idle`, `attention`, `error`) |
-| `thread.hasPr`, `thread.pr.url` (list), `thread.pr.number`, `thread.pr.repo` | the thread's pull requests: its branch's first, then ones Claude linked |
+| `thread.pr`, `thread.pr.url` (list), `thread.pr.number`, `thread.pr.repo` | the thread has a pull request; the thread's pull requests: its branch's first, then ones Claude linked |
 | `project`, `project.id`, `.name`, `.repo` (`owner/name`), `.git` | the context's project, else the thread's |
 | `workspace`, `workspace.id` | the context's workspace, else the thread's |
 | `pr.checks` (any), `pr.checks.provider`, `.app`, `.name`, `.workflow`, `.url`, `.conclusion` (lists) | the checks of the thread's first pull request. `provider` is the GitHub App's slug (`github-actions`), `github-actions` for an Actions URL, else `status` (a commit status: Jenkins and other external CI); `pluginsdk.CheckProvider` computes it the same way. `.conclusion` is `success`, `failure`, `neutral`, `cancelled`, `timed-out`, `action-required`, `skipped`, `stale` or `startup-failure` |
 | `<plugin>.<key>` | what a plugin set with `Host.SetContext` (`reference/host-api.md`): the thread's value, else the project's, else the global one |
 
-Examples: `thread.hasPr`, `project.repo == "acme/api"`, `!thread || thread.status == "idle"`,
+Examples: `thread.pr`, `project.repo == "acme/api"`, `!thread || thread.status == "idle"`,
 `gh-actions.failing` (a fact the plugin sets per thread), `"status" in pr.checks.provider
 && pr.checks.url =~ /jenkins\.acme\.com/`.
 

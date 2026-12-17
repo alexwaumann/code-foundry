@@ -115,12 +115,12 @@ func (p emberVersion) Read(ctx context.Context, a pageapi.EmberVersionArgs) (pag
 	}
 	refused := p.leaveOutRefused(root, &c)
 	out := pageapi.EmberVersionFiles{
-		Base: savedSource(c.Base, c.BaseRef), Head: savedSource(c.Head, c.BaseRef), Files: comparedFiles(c.Files),
-		Totals:    pageapi.CompareTotals{Files: c.TotalFiles, Added: c.TotalAdded, Deleted: c.TotalDeleted},
-		Truncated: c.Truncated, SkippedNames: c.SkippedNames, RefusedFiles: refused, Error: c.Error,
+		Base: savedSource(c.Base, c.BaseRef), Head: savedSource(c.Head, c.BaseRef), Items: comparedFiles(c.Files),
+		Totals: pageapi.CompareTotals{Files: c.TotalFiles, Added: c.TotalAdded, Deleted: c.TotalDeleted},
+		More:   c.Truncated, SkippedNames: c.SkippedNames, RefusedFiles: refused, Error: c.Error,
 	}
-	for i := range out.Files {
-		out.Files[i].BaseEtag, out.Files[i].HeadEtag = "", ""
+	for i := range out.Items {
+		out.Items[i].BaseEtag, out.Items[i].HeadEtag = "", ""
 	}
 	return out, nil
 }
@@ -249,25 +249,26 @@ func (emberArchiveRead) Normalize(a *pageapi.EmberArchiveArgs) error {
 }
 
 func (p emberArchiveRead) Read(_ context.Context, a pageapi.EmberArchiveArgs) (pageapi.EmberArchivePage, error) {
-	page, err := p.Ember.ReadArchive(a.ID, a.Offset)
+	page, err := p.Ember.ReadArchive(a.ID, a.After)
 	if err != nil {
 		return pageapi.EmberArchivePage{}, emberError(err)
 	}
-	out := pageapi.EmberArchivePage{Messages: make([]pageapi.EmberArchivedMessage, len(page.Messages))}
+	out := pageapi.EmberArchivePage{Items: make([]pageapi.EmberArchivedMessage, len(page.Messages))}
 	for i, m := range page.Messages {
-		out.Messages[i] = pageapi.EmberArchivedMessage{At: fromMillis(m.AtMs), User: m.User, Text: m.Text}
+		out.Items[i] = pageapi.EmberArchivedMessage{At: fromMillis(m.AtMs), User: m.User, Text: m.Text}
 	}
 	if page.NextOffset != nil {
-		out.NextOffset = *page.NextOffset
+		out.Next = *page.NextOffset
 	}
 	// Fifty long messages can be more than an answer holds.
-	n, err := pageSize(out.Messages, len(out.Messages))
+	n, err := pageSize(out.Items, len(out.Items))
 	if err != nil {
 		return pageapi.EmberArchivePage{}, err
 	}
-	if n < len(out.Messages) {
-		out.Messages, out.NextOffset = out.Messages[:n:n], a.Offset+n
+	if n < len(out.Items) {
+		out.Items, out.Next = out.Items[:n:n], a.After+n
 	}
+	out.More = out.Next > 0
 	return out, nil
 }
 

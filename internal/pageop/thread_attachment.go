@@ -34,10 +34,14 @@ func (p threadAttachment) Read(ctx context.Context, a pageapi.ThreadAttachmentAr
 		return out, err
 	}
 	data := res.GetData()
-	start := int(a.Part) * attachmentPart
-	if a.Part > 0 && start >= len(data) {
-		return out, pageapi.Errorf(pageapi.Invalid, "there is no part %d", a.Part)
+	from := int(a.Offset)
+	if from > len(data) {
+		return out, pageapi.Errorf(pageapi.Invalid, "the attachment has only %d bytes", len(data))
 	}
-	end := min(start+attachmentPart, len(data))
-	return pageapi.AttachmentPart{MIME: res.GetMimeType(), Size: len(data), More: end < len(data), Contents: data[start:end]}, nil
+	to := min(from+attachmentPart, len(data))
+	out = pageapi.AttachmentPart{FileContents: pageapi.FileContents{MIME: res.GetMimeType(), Contents: data[from:to]}, Size: int32(len(data))}
+	if to < len(data) {
+		out.Next = int32(to)
+	}
+	return out, nil
 }

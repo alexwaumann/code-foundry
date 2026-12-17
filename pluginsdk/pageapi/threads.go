@@ -54,9 +54,10 @@ type ThreadFilter struct {
 
 // ThreadListResult is thread.list's result.
 type ThreadListResult struct {
-	Threads []ThreadSummary `json:"threads"`
-	Total   int32           `json:"total" doc:"How many there are without the limit."`
-	Depths  []int32         `json:"depths,omitempty" doc:"With descendantsOf: how far below that thread each of threads is, in the same order. 0 is the thread itself."`
+	Items  []ThreadSummary `json:"items"`
+	More   bool            `json:"more" doc:"There are more than the limit let in."`
+	Total  int32           `json:"total" doc:"How many there are without the limit."`
+	Depths []int32         `json:"depths" doc:"With descendantsOf: how far below that thread each of items is, in the same order. 0 is the thread itself. Empty without descendantsOf."`
 }
 
 // ProjectListResult is project.list's result.
@@ -89,8 +90,8 @@ type ComposerStageArgs struct {
 
 // ComposerStaged is composer.stage's result.
 type ComposerStaged struct {
-	Staged bool   `json:"staged" doc:"The text is in the composer. False when no window of the app shows the thread."`
-	Thread string `json:"thread" doc:"The id of the thread whose composer it was for."`
+	Staged   bool   `json:"staged" doc:"The text is in the composer. False when no window of the app shows the thread."`
+	ThreadID string `json:"threadId" doc:"The thread whose composer it was for."`
 }
 
 // ThreadStatus is what a thread is doing.
@@ -129,9 +130,9 @@ func (PermissionMode) Values() []string {
 type ThreadSummary struct {
 	ID                 string              `json:"id"`
 	ProjectID          string              `json:"projectId,omitempty" doc:"The project whose checkout it runs in. Left out for one that runs in its workspace's folder, and for one without a project."`
-	ProjectIDs         []string            `json:"projectIds,omitempty" doc:"Every project it works in, projectId among them."`
+	ProjectIDs         []string            `json:"projectIds" doc:"Every project it works in, projectId among them."`
 	WorktreePath       string              `json:"worktreePath,omitempty" doc:"The folder it runs in: its checkout of projectId, or without one its workspace's folder or the home folder. Left out while a new worktree is being made for it."`
-	Checkouts          []ThreadCheckout    `json:"checkouts,omitempty" doc:"The checkout it works in of each of its projects, that of projectId among them. One that is not known yet is left out. Threads can share a checkout."`
+	Checkouts          []ThreadCheckout    `json:"checkouts" doc:"The checkout it works in of each of its projects, that of projectId among them. One that is not known yet is left out. Threads can share a checkout."`
 	Name               string              `json:"name,omitempty"`
 	AutoNamed          bool                `json:"autoNamed,omitempty" doc:"The app chose the name."`
 	NameProvisional    bool                `json:"nameProvisional,omitempty" doc:"The name is the start of the first message until the app has a better one."`
@@ -157,7 +158,7 @@ type ThreadSummary struct {
 	PendingMove        *ThreadMove         `json:"pendingMove,omitempty" doc:"It is being moved into a project or a workspace now."`
 	Setup              *ThreadSetup        `json:"setup,omitempty" doc:"How it was set up, from its first message until Claude started. It stays when that is done."`
 	Pinned             bool                `json:"pinned,omitempty"`
-	LinkedPullRequests []LinkedPullRequest `json:"linkedPullRequests,omitempty"`
+	LinkedPullRequests []LinkedPullRequest `json:"linkedPullRequests"`
 	StatusChangedAt    time.Time           `json:"statusChangedAt,omitzero"`
 	ArchivedAt         time.Time           `json:"archivedAt,omitzero"`
 	SnoozedUntil       time.Time           `json:"snoozedUntil,omitzero"`
@@ -165,7 +166,7 @@ type ThreadSummary struct {
 	CreatedByName      string              `json:"createdByName,omitempty" doc:"What that thread was called then."`
 	Brief              string              `json:"brief,omitempty" doc:"What that thread made it for."`
 	ParentID           string              `json:"parentId,omitempty" doc:"The thread whose conversation it continues a copy of."`
-	Labels             []string            `json:"labels,omitempty"`
+	Labels             []string            `json:"labels"`
 	Report             *ThreadReport       `json:"report,omitempty" doc:"What it last reported about its task."`
 	SavedAt            time.Time           `json:"savedAt,omitzero" doc:"When it was saved for later."`
 	AutoSavedAfter     int                 `json:"autoSavedAfterSeconds,omitempty" doc:"The app saved it for later by itself, after this many seconds without activity."`
@@ -307,12 +308,12 @@ type ThreadSnoozeEvent struct {
 	Kind       SnoozeEventKind             `json:"kind"`
 	Target     string                      `json:"target" doc:"owner/name#123, or the plugin and the name of its event with a slash between them."`
 	Condition  ThreadSubscriptionCondition `json:"condition,omitempty" doc:"What happens to the pull request. fired for a plugin's event."`
-	Args       []NameValue                 `json:"args,omitempty" doc:"What the plugin's event was asked for with."`
+	Args       []NameValue                 `json:"args" doc:"What the plugin's event was asked for with."`
 	Title      string                      `json:"title,omitempty"`
 	PluginName string                      `json:"pluginName,omitempty"`
 	Label      string                      `json:"label,omitempty" doc:"A few words, such as #812 checks."`
 	WaitingFor string                      `json:"waitingFor,omitempty" doc:"The end of a sentence that starts with Snoozed until."`
-	Since      time.Time                   `json:"since,omitzero"`
+	SnoozedAt  time.Time                   `json:"snoozedAt,omitzero"`
 }
 
 // NameValue is one entry of a list of names with their values.
@@ -325,7 +326,7 @@ type NameValue struct {
 type ThreadBackground struct {
 	AgentCount  int32             `json:"agentCount" doc:"How many subagents run in the background."`
 	ShellCount  int32             `json:"shellCount" doc:"How many shells run in the background."`
-	Shells      []BackgroundShell `json:"shells,omitempty" doc:"The shells, oldest first."`
+	Shells      []BackgroundShell `json:"shells" doc:"The shells, oldest first."`
 	WakePending bool              `json:"wakePending,omitempty" doc:"One of them ended, and Claude is about to say so."`
 }
 
@@ -335,7 +336,7 @@ type BackgroundShell struct {
 	Description string    `json:"description,omitempty"`
 	Command     string    `json:"command,omitempty" doc:"As Claude wrote it in its tool call."`
 	StartedAt   time.Time `json:"startedAt,omitzero"`
-	Ports       []int32   `json:"ports,omitempty" doc:"The local TCP ports it listens on."`
+	Ports       []int32   `json:"ports" doc:"The local TCP ports it listens on."`
 }
 
 // ThreadTokens is how many tokens were used.
@@ -353,12 +354,12 @@ type ProjectSummary struct {
 	Path           string    `json:"path" doc:"Its folder: of a Git repository the main checkout."`
 	Name           string    `json:"name"`
 	DefaultBranch  string    `json:"defaultBranch,omitempty"`
-	GithubSlug     string    `json:"githubSlug,omitempty" doc:"owner/name, if its origin is on GitHub."`
+	Repo           string    `json:"repo,omitempty" doc:"owner/name, if its origin is on GitHub."`
 	Git            bool      `json:"git,omitempty"`
 	RegisteredAt   time.Time `json:"registeredAt,omitzero" doc:"When it was added to the app."`
 	Error          string    `json:"error,omitempty" doc:"Why its folder cannot be read, such as that it was moved. The project stays, and git.worktrees is unavailable until the folder is back."`
 	OriginPath     string    `json:"originPath,omitempty" doc:"The path in its origin's address, such as owner/name.git, without the host and any credentials. An origin on this Mac has its whole path."`
-	IncludeIgnored []string  `json:"includeIgnored,omitempty" doc:"Patterns, as in a .gitignore, of ignored files that searches of this project include. Those of the setting files.include_ignored come on top."`
+	IncludeIgnored []string  `json:"includeIgnored" doc:"Patterns, as in a .gitignore, of ignored files that searches of this project include. Those of the setting files.include_ignored come on top."`
 }
 
 // WorkspaceSummary is a workspace, as workspace.list, workspace.get and the app's workspace
@@ -366,12 +367,12 @@ type ProjectSummary struct {
 type WorkspaceSummary struct {
 	ID             string    `json:"id"`
 	Name           string    `json:"name"`
-	Members        []string  `json:"members,omitempty" doc:"Project ids."`
+	Members        []string  `json:"members" doc:"Project ids."`
 	RootPath       string    `json:"rootPath,omitempty" doc:"The user's own folder that it was made from, if it was."`
 	RootMissing    bool      `json:"rootMissing,omitempty" doc:"That folder is not there now: it was moved or renamed."`
 	CreatedAt      time.Time `json:"createdAt,omitzero"`
 	DefaultPrimary string    `json:"defaultPrimary,omitempty" doc:"Where its new threads start: a project's id, or workspace for its own folder, which is rootPath, or managedDir without one."`
 	ManagedDir     string    `json:"managedDir,omitempty" doc:"The folder that the app keeps for it."`
 	Instructions   string    `json:"instructions,omitempty" doc:"The path of its CLAUDE.md or AGENTS.md, if it has one."`
-	Skills         []string  `json:"skills,omitempty" doc:"The names of the skills in its folder."`
+	Skills         []string  `json:"skills" doc:"The names of the skills in its folder."`
 }

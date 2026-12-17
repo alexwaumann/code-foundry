@@ -240,9 +240,9 @@ func TestPagesStageText(t *testing.T) {
 		page       plugin.FrontendCall
 		args, want string
 	}{
-		{linked, `{"text":"a"}`, `{"staged":true,"thread":"s-1"}`},
-		{linked, `{"text":"b","thread":"s-2"}`, `{"staged":false,"thread":"s-2"}`},
-		{board, `{"text":"c","thread":"s-1"}`, `{"staged":true,"thread":"s-1"}`},
+		{linked, `{"text":"a"}`, `{"staged":true,"threadId":"s-1"}`},
+		{linked, `{"text":"b","thread":"s-2"}`, `{"staged":false,"threadId":"s-2"}`},
+		{board, `{"text":"c","thread":"s-1"}`, `{"staged":true,"threadId":"s-1"}`},
 	} {
 		if r := call(tc.page, false, "composer.stage", tc.args, nil); string(r.JSON) != tc.want || r.Asked {
 			t.Errorf("%s: %+v, want %s", tc.args, r, tc.want)

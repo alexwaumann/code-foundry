@@ -96,11 +96,11 @@ func TestThreadMovesBetweenListsInOneMessage(t *testing.T) {
 				d.store.Put(thread.Thread{ID: id, Name: "one"})
 				p := showing(t, d.Deps, order...)
 				in := func(list string) (names []string) {
-					var l struct{ Threads []struct{ ID, Name string } }
+					var l struct{ Items []struct{ ID, Name string } }
 					if err := json.Unmarshal([]byte(p.shows[list]), &l); err != nil {
 						t.Fatal(err)
 					}
-					for _, th := range l.Threads {
+					for _, th := range l.Items {
 						if th.ID == id {
 							names = append(names, th.Name)
 						}

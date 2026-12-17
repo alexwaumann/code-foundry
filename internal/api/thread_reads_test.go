@@ -106,9 +106,9 @@ func threadReads() []pageReadCase {
 		{op: "thread.pending", name: "none", args: `{"id":"` + lead.ID + `"}`, watch: true, set: items},
 		{op: "thread.transcript", name: "full", args: `{` + id + `}`, watch: true, set: items},
 		{op: "thread.transcript", name: "before", args: `{` + id + `,"before":"thought","limit":2,"kinds":["user-message","note"]}`, watch: true, set: items},
-		{op: "thread.transcript", name: "agent", args: `{` + id + `,"agent":"toolu_2"}`, watch: true, set: items},
-		{op: "thread.item", name: "tool", args: `{` + id + `,"itemId":"toolu_1"}`, set: items},
-		{op: "thread.item", name: "html", args: `{` + id + `,"itemId":"html-1"}`, set: items},
+		{op: "thread.transcript", name: "agent", args: `{` + id + `,"agent":"a1"}`, watch: true, set: items},
+		{op: "thread.item", name: "tool", args: `{` + id + `,"item":"toolu_1"}`, set: items},
+		{op: "thread.item", name: "html", args: `{` + id + `,"item":"html-1"}`, set: items},
 		{op: "thread.attachment", name: "whole", args: `{"path":"/attachments/1-a.png"}`},
 		{op: "thread.agents", name: "full", args: `{` + id + `}`, watch: true, set: threads},
 		{op: "thread.usage", name: "thread", args: `{` + id + `}`, watch: true, set: threads},
@@ -143,7 +143,7 @@ func threadReads() []pageReadCase {
 		})},
 		{op: "thread.search", name: "full", args: `{"query":"fix"}`, set: func(p *operationPages) {
 			t := thread.Thread{ID: tabThread, Name: "Fix it", ArchivedAt: readAt, LastActivityAt: readAt}
-			p.threads.SetSearch(thread.SearchResult{CaseSensitive: true, NamesOnly: true, Truncated: true, TotalHits: 9, TotalThreads: 4,
+			p.threads.SetSearch(thread.SearchResult{CaseSensitive: true, NamesOnly: true, Truncated: true, TotalHits: 9, TotalThreads: 4, TotalNames: 3,
 				Threads: []thread.ThreadNameMatch{{Thread: t, Ranges: []thread.MatchRange{{Start: 0, End: 3}}}},
 				Groups: []thread.SearchGroup{{Thread: t, TotalHits: 2, Hits: []thread.SearchHit{
 					{ThreadID: tabThread, ItemID: "prompt", Ordinal: 3, Speaker: thread.SpeakerUser, CreatedAt: readAt, Snippet: "\U0001F63A fix", Ranges: []thread.MatchRange{{Start: 2, End: 5}}, ParentToolUseID: "toolu_2"},

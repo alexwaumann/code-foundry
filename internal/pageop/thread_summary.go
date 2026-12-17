@@ -56,7 +56,7 @@ func ThreadSummary(t *v1.Thread) pageapi.ThreadSummary {
 	if e := t.GetSnoozeEvent(); e != nil {
 		out.SnoozeEvent = &pageapi.ThreadSnoozeEvent{
 			Kind: closed[pageapi.SnoozeEventKind](e.GetKind()), Target: e.GetTarget(), Condition: closed[pageapi.ThreadSubscriptionCondition](e.GetCondition()), Args: nameValues(e.GetArgs()), Title: e.GetTitle(),
-			PluginName: e.GetPluginName(), Label: e.GetLabel(), WaitingFor: e.GetWaitingFor(), Since: timeOf(e.GetSince()),
+			PluginName: e.GetPluginName(), Label: e.GetLabel(), WaitingFor: e.GetWaitingFor(), SnoozedAt: timeOf(e.GetSince()),
 		}
 	}
 	b := pageapi.ThreadBackground{AgentCount: t.GetBackgroundAgentsRunning(), ShellCount: t.GetBackgroundShellsRunning(), WakePending: t.GetBackgroundWakePending()}
@@ -67,7 +67,7 @@ func ThreadSummary(t *v1.Thread) pageapi.ThreadSummary {
 		}
 		b.Shells = append(b.Shells, shell)
 	}
-	if b.AgentCount > 0 || b.ShellCount > 0 || b.Shells != nil || b.WakePending {
+	if b.AgentCount > 0 || b.ShellCount > 0 || len(b.Shells) > 0 || b.WakePending {
 		out.Background = &b
 	}
 	return out

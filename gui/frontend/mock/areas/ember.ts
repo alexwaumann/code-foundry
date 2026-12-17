@@ -341,15 +341,50 @@ const onDays = ({ from, to }: Pick<RecordSearch, "from" | "to">) => (at: Date) =
 };
 const hasText = (query: string) => (...fields: (string | undefined)[]) => fields.some((s) => s?.toLowerCase().includes(query));
 
-/** Search.Messages: what the user said to Ember, newest first. */
-export function searchMessages(world: World, { query, limit, ...days }: RecordSearch) {
+/** ember.ErrGoneAfter: after names a message that the chat no longer has, as after a reset. */
+export class GoneAfter extends Error {
+  constructor() {
+    super("that message is not in the chat now: start again without after");
+  }
+}
+
+/** ember.ErrInvalidArgument of EvidenceAfter: after is no next of a recall. */
+export class BadAfter extends Error {
+  constructor() {
+    super("after is not a next that a recall gave");
+  }
+}
+
+/** Search.Messages: what the user said to Ember, newest first; with after, those older than that message (MessagesAfter). */
+export function searchMessages(world: World, { query, limit, after = "", ...days }: RecordSearch & { after?: string }) {
   const inRange = onDays(days), matches = hasText(query.trim().toLowerCase());
-  const all = world.ember.requestHistory().messages.reverse().filter((m) => inRange(m.at) && matches(m.text, m.itemId, m.taskId, m.requestId, m.attachments?.join(" ")));
+  let chat = world.ember.requestHistory().messages;
+  if (after) {
+    const at = chat.findIndex((m) => m.itemId === after);
+    if (at < 0) throw new GoneAfter();
+    chat = chat.slice(0, at);
+  }
+  const all = chat.reverse().filter((m) => inRange(m.at) && matches(m.text, m.itemId, m.taskId, m.requestId, m.attachments?.join(" ")));
   return { rows: all.slice(0, limit || undefined), more: limit > 0 && all.length > limit };
 }
 
+const evidenceKey = (e: Evidence) => `${e.kind}/${e.itemId ?? ""}/${e.taskId ?? ""}/${String(e.version ?? 0)}`;
+
+/** Evidence.Next: where a page of records that ends with e goes on, not to be read. */
+export const evidenceNext = (e: Evidence) => Buffer.from(`${String(BigInt(+e.at) * 1_000_000n)} ${evidenceKey(e)}`).toString("base64url");
+
+/** EvidenceAfter: the records after the one that after is the next of, or those older than it was if it moved. */
+function evidenceAfter(records: Evidence[], after: string): Evidence[] {
+  if (!after) return records;
+  const [nanos = "", ...rest] = Buffer.from(after, "base64url").toString().split(" ");
+  if (!/^-?\d+$/.test(nanos) || !rest.length) throw new BadAfter();
+  const at = Number(BigInt(nanos) / 1_000_000n), key = rest.join(" ");
+  const i = records.findIndex((e) => +e.at === at && evidenceKey(e) === key);
+  return i >= 0 ? records.slice(i + 1) : records.filter((e) => +e.at < at);
+}
+
 /** Store.Recall and Search.Evidence: everything on record, newest first, or with around a record of the chat with its neighbours. */
-export function searchRecords(world: World, { query, limit, around, ...days }: RecordSearch & { around?: string | undefined }) {
+export function searchRecords(world: World, { query, limit, around, after = "", ...days }: RecordSearch & { around?: string | undefined; after?: string }) {
   const inRange = onDays(days);
   const { messages, requests } = world.ember.requestHistory();
   const titles = new Map(requests.map((r) => [r.id, r.title]));
@@ -371,11 +406,12 @@ export function searchRecords(world: World, { query, limit, around, ...days }: R
     }
     records.sort((x, y) => +y.at - +x.at);
   }
+  const shown = evidenceAfter(records, after);
   const terms = query.trim().toLowerCase().split(/\s+/);
   const entries: Evidence[] = [];
   const lines: string[] = [];
   let more = false;
-  for (const e of records) {
+  for (const e of shown) {
     if (!inRange(e.at)) continue;
     let label = e.kind + (e.itemId ? " " + e.itemId : "");
     if (e.requestId) label += ` · request ${e.requestId} ${goQuote(e.requestTitle ?? "")}`;
@@ -389,7 +425,7 @@ export function searchRecords(world: World, { query, limit, around, ...days }: R
     if (!terms.every((term) => fields.includes(term))) continue;
     if (limit && entries.length === limit) {
       more = true;
-      lines.push("More matches. Narrow the search or increase --limit.");
+      lines.push(`More matches: narrow the search, or go on with --after ${evidenceNext(entries[limit - 1] as Evidence)}`);
       break;
     }
     entries.push(e);
@@ -414,13 +450,16 @@ function requestCommands(world: World): CommandEntry[] {
     const bad = recordSearchError({ query, from, to, limit });
     if (bad) throw new CommandError("invalid", bad.text);
     if (kind === "recall") {
-      if (a.around && (query || from || to || givenArg(ctx, "limit"))) throw new CommandError("invalid", "use --around alone with an exact chat item id");
-      const { entries, lines, more } = searchRecords(world, { query, from, to, limit, around: a.around });
-      return Promise.resolve({ message: lines.join("\n") || "no matching Ember history", resultJson: goJSON({ entries, more }) });
+      if (a.around && (query || from || to || givenArg(ctx, "limit") || a.after)) throw new CommandError("invalid", "use --around alone with an exact chat item id");
+      const { entries, lines, more } = afterArg(() => searchRecords(world, { query, from, to, limit, around: a.around, after: a.after ?? "" }));
+      const next = more ? evidenceNext(entries[entries.length - 1] as Evidence) : undefined;
+      return Promise.resolve({ message: lines.join("\n") || "no matching Ember history", resultJson: goJSON({ entries, more, ...(next && { next }) }) });
     }
     if (kind === "messages") {
-      const { rows } = searchMessages(world, { query, from, to, limit });
-      return Promise.resolve({ message: rows.map((m) => messageLine(m, true)).join("\n") || "no matching user messages", resultJson: goJSON(rows) });
+      const { rows, more } = afterArg(() => searchMessages(world, { query, from, to, limit, after: a.after ?? "" }));
+      const lines = rows.map((m) => messageLine(m, true));
+      if (more) lines.push(`More matches: narrow the search, or go on with --after ${rows.at(-1)?.itemId ?? ""}`);
+      return Promise.resolve({ message: lines.join("\n") || "no matching user messages", resultJson: goJSON(rows) });
     }
     const { messages, requests } = ember.requestHistory();
     const inRange = onDays({ from, to }), matches = hasText(query);
@@ -452,6 +491,16 @@ function requestCommands(world: World): CommandEntry[] {
       },
     }),
   ];
+}
+
+/** emberErr of --after: a message that is gone, or a next that no recall gave, is an invalid argument. */
+function afterArg<T>(read: () => T): T {
+  try {
+    return read();
+  } catch (err) {
+    if (err instanceof GoneAfter || err instanceof BadAfter) throw new CommandError("invalid", err.message);
+    throw err;
+  }
 }
 
 function requestAccess(world: World, ctx: UiContext | undefined, what = "requests"): void {

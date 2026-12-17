@@ -122,19 +122,26 @@ func (p emberMessages) Read(ctx context.Context, a pageapi.EmberSearchArgs) (pag
 	if err != nil {
 		return pageapi.EmberMessagePage{}, emberError(err)
 	}
-	found, more := ember.Search{Query: a.Query, From: a.From, To: a.To, Limit: a.Limit}.Messages(h.Messages)
-	out := pageapi.EmberMessagePage{Messages: make([]pageapi.EmberMessage, len(found)), More: more}
+	chat, err := ember.MessagesAfter(h.Messages, a.After)
+	if err != nil {
+		return pageapi.EmberMessagePage{}, emberError(err)
+	}
+	found, more := ember.Search{Query: a.Query, From: a.From, To: a.To, Limit: a.Limit}.Messages(chat)
+	out := pageapi.EmberMessagePage{Items: make([]pageapi.EmberMessage, len(found)), More: more}
 	for i, m := range found {
-		out.Messages[i] = pageapi.EmberMessage{
-			ItemID: m.ItemID, At: utc(m.At), Text: m.Text, Attachments: m.Attachments, RequestID: m.RequestID, TaskID: m.TaskID, Kind: closed[pageapi.EmberMessageKind](m.Kind),
+		out.Items[i] = pageapi.EmberMessage{
+			ItemID: m.ItemID, At: utc(m.At), Text: m.Text, Attachments: orEmpty(m.Attachments), RequestID: m.RequestID, TaskID: m.TaskID, Kind: closed[pageapi.EmberMessageKind](m.Kind),
 		}
 	}
-	n, err := pageSize(out.Messages, a.Limit)
+	n, err := pageSize(out.Items, a.Limit)
 	if err != nil {
 		return pageapi.EmberMessagePage{}, err
 	}
-	out.More = out.More || n < len(out.Messages)
-	out.Messages = out.Messages[:n:n]
+	out.More = out.More || n < len(out.Items)
+	out.Items = out.Items[:n:n]
+	if out.More {
+		out.Next = out.Items[n-1].ItemID
+	}
 	return out, nil
 }
 
@@ -175,7 +182,7 @@ func emberGroups(s *ember.Snapshot) string {
 type emberRecall struct{ emberPrivate }
 
 func (emberRecall) Normalize(a *pageapi.EmberRecallArgs) error {
-	if a.Around != "" && (strings.TrimSpace(a.Query) != "" || a.From != "" || a.To != "" || a.Limit != 0) {
+	if a.Around != "" && (strings.TrimSpace(a.Query) != "" || a.From != "" || a.To != "" || a.Limit != 0 || a.After != "") {
 		return errors.New("around is in place of a search: give nothing else with it")
 	}
 	return emberSearch(&a.Query, a.From, a.To, &a.Limit)
@@ -186,23 +193,30 @@ func (p emberRecall) Read(ctx context.Context, a pageapi.EmberRecallArgs) (pagea
 	if err != nil {
 		return pageapi.EmberRecallResult{}, emberError(err)
 	}
-	found, more := ember.Search{Query: a.Query, From: a.From, To: a.To, Limit: a.Limit}.Evidence(h.Entries)
-	out := pageapi.EmberRecallResult{Entries: make([]pageapi.EmberRecord, len(found)), More: more, Warning: h.Warning}
+	entries, err := ember.EvidenceAfter(h.Entries, a.After)
+	if err != nil {
+		return pageapi.EmberRecallResult{}, emberError(err)
+	}
+	found, more := ember.Search{Query: a.Query, From: a.From, To: a.To, Limit: a.Limit}.Evidence(entries)
+	out := pageapi.EmberRecallResult{Items: make([]pageapi.EmberRecord, len(found)), More: more, Warning: h.Warning}
 	for i, e := range found {
-		out.Entries[i] = pageapi.EmberRecord{
+		out.Items[i] = pageapi.EmberRecord{
 			At: utc(e.At), Kind: closed[pageapi.EmberRecordKind](e.Kind), Text: e.Text, ItemID: e.ItemID, RequestID: e.RequestID, RequestTitle: e.RequestTitle,
 			TaskID: e.TaskID, TaskTitle: e.TaskTitle, Detail: e.Detail, Branch: e.Branch, Version: int(e.Version),
 		}
 		if s, err := ember.ParseState(e.State); err == nil {
-			out.Entries[i].State = emberTaskState(s)
+			out.Items[i].State = emberTaskState(s)
 		}
 	}
-	n, err := pageSize(out.Entries, a.Limit)
+	n, err := pageSize(out.Items, a.Limit)
 	if err != nil {
 		return pageapi.EmberRecallResult{}, err
 	}
-	out.More = out.More || n < len(out.Entries)
-	out.Entries = out.Entries[:n:n]
+	out.More = out.More || n < len(out.Items)
+	out.Items = out.Items[:n:n]
+	if out.More && a.Around == "" {
+		out.Next = found[n-1].Next()
+	}
 	return out, nil
 }
 

@@ -42,7 +42,7 @@ type SearchEntry struct {
 	Mode             SearchMode   `json:"mode"`
 	Query            string       `json:"query" doc:"The question, or the text that was looked for."`
 	CreatedAt        time.Time    `json:"createdAt,omitzero"`
-	FinishedAt       time.Time    `json:"finishedAt,omitzero"`
+	EndedAt          time.Time    `json:"endedAt,omitzero"`
 	Status           SearchStatus `json:"status,omitempty"`
 	Error            string       `json:"error,omitempty" doc:"Why it failed, or how it was cut short."`
 	Answer           string       `json:"answer,omitempty" doc:"Markdown, in which [2] stands for the hit with n 2."`

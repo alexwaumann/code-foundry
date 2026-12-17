@@ -32,7 +32,7 @@ it("answers every read of threads in the form that is declared", async () => {
   const { items } = await read<TranscriptPage>("thread.transcript", { id });
   // What a read needs beside the thread; the rest need nothing else.
   const args: Record<string, object> = {
-    "thread.item": { id, itemId: items[0]?.id }, "thread.search": { query: "the" }, "thread.placement": { projects: ["repo-cf"], branch: "main" },
+    "thread.item": { id, item: items[0]?.id }, "thread.search": { query: "the" }, "thread.placement": { projects: ["repo-cf"], branch: "main" },
     "thread.pull-request-owner": { id, repo: "alexwaumann/code-foundry", number: 142 }, "thread.list": {}, "thread.commands.builtin": {}, "thread.removed": {},
   };
   const names = [...pageReads.keys()].filter((name) => name.startsWith("thread.") && name !== "thread.attachment");
@@ -43,11 +43,13 @@ it("pages through a conversation in both directions", async () => {
   const { id, read } = reads();
   const all = await read<TranscriptPage>("thread.transcript", { id, limit: 200 });
   const last = await read<TranscriptPage>("thread.transcript", { id, limit: 3 });
-  expect(last).toMatchObject({ items: all.items.slice(-3), earlier: true, later: false });
-  const before = await read<TranscriptPage>("thread.transcript", { id, limit: 2, before: last.items[0]?.id });
-  expect(before).toMatchObject({ items: all.items.slice(-5, -3), later: true });
-  const after = await read<TranscriptPage>("thread.transcript", { id, after: before.items[1]?.id });
-  expect(after).toMatchObject({ items: last.items, earlier: true, later: false });
+  expect(last).toMatchObject({ items: all.items.slice(-3), before: last.items[0]?.id });
+  expect(last).not.toHaveProperty("after");
+  const before = await read<TranscriptPage>("thread.transcript", { id, limit: 2, before: last.before });
+  expect(before).toMatchObject({ items: all.items.slice(-5, -3), before: before.items[0]?.id, after: before.items[1]?.id });
+  const after = await read<TranscriptPage>("thread.transcript", { id, after: before.after });
+  expect(after).toMatchObject({ items: last.items, before: last.before, etag: last.etag });
+  expect(after).not.toHaveProperty("after");
   const said = await read<TranscriptPage>("thread.transcript", { id, kinds: ["user-message"] });
   expect(new Set(said.items.map((i) => i.kind))).toEqual(new Set(["user-message"]));
   await expect(read("thread.transcript", { id, before: "gone" })).rejects.toThrow("no longer in the conversation");
@@ -64,15 +66,15 @@ it("says what a thread waits for, of one and of all", async () => {
 it("gives a watch what concerns it", async () => {
   const { world, id, stop, watch } = reads();
   const other = [...world.threads.values()].find((t) => t.id !== id && !t.archivedAt && t.projectId)?.id ?? "";
-  const one = watch("thread.list", { ids: [id] }, ["threads.name"]), said = watch("thread.transcript", { id, limit: 1 }, ["items.text"]);
-  expect(await one()).toEqual({ threads: [{ name: world.threads.get(id)?.name }] });
+  const one = watch("thread.list", { ids: [id] }, ["items.name"]), said = watch("thread.transcript", { id, limit: 1 }, ["items.text"]);
+  expect(await one()).toEqual({ items: [{ name: world.threads.get(id)?.name }] });
   await said();
   const [named, spoken] = [one(), said()];
   await world.invoke("thread.rename", undefined, { id: other, name: "another" });
   await sleep(150);
   await world.invoke("thread.rename", undefined, { id, name: "mine" });
   // The first value after the two names is the one of this thread's own.
-  expect(await named).toEqual({ threads: [{ name: "mine" }] });
+  expect(await named).toEqual({ items: [{ name: "mine" }] });
   world.logs.stream(id, "One");
   // Text that comes in pieces is one value for all of them.
   for (const piece of [" two", " three", " four"]) world.logs.delta(id, piece);
@@ -84,6 +86,6 @@ it("counts and cuts a list, and says how deep each thread is below another", asy
   const { world, read } = reads();
   world.addLiveCount();
   const tree = await read<ThreadListResult>("thread.list", { descendantsOf: "s-lc-lead" });
-  expect(tree.threads.map((t, i) => [t.id, tree.depths?.[i]])).toEqual(expect.arrayContaining([["s-lc-lead", 0], ["s-lc-row", 1], ["s-lc-snap", 2]]));
-  expect(await read<ThreadListResult>("thread.list", { descendantsOf: "s-lc-lead", limit: 1 })).toMatchObject({ threads: [{}], total: tree.threads.length });
+  expect(tree.items.map((t, i) => [t.id, tree.depths[i]])).toEqual(expect.arrayContaining([["s-lc-lead", 0], ["s-lc-row", 1], ["s-lc-snap", 2]]));
+  expect(await read<ThreadListResult>("thread.list", { descendantsOf: "s-lc-lead", limit: 1 })).toMatchObject({ items: [{}], more: true, total: tree.items.length });
 });

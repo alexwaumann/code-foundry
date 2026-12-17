@@ -62,7 +62,21 @@ func (threadTranscript) Normalize(a *pageapi.TranscriptArgs) error {
 
 // Read writes the page from its items' JSON, whose size decides how many there are.
 func (p threadTranscript) Read(ctx context.Context, a pageapi.TranscriptArgs) (json.RawMessage, error) {
-	q := thread.TranscriptQuery{Agent: a.Agent, Limit: int(*a.Limit), Before: a.Before, After: a.After}
+	q := thread.TranscriptQuery{Limit: int(*a.Limit), Before: a.Before, After: a.After}
+	if a.Agent != "" {
+		// The store knows a subagent's items by the call that started it.
+		t, err := p.Threads.thread(a.ID)
+		if err != nil {
+			return nil, err
+		}
+		i := slices.IndexFunc(t.AgentRuns, func(r thread.AgentRun) bool { return r.ID == a.Agent })
+		if i < 0 {
+			return nil, pageapi.Errorf(pageapi.NotFound, "the thread has no subagent with the id %q", a.Agent)
+		}
+		if q.Agent = t.AgentRuns[i].ToolUseID; q.Agent == "" {
+			return emptyTranscript(), nil // its call is not known, and so none of its items
+		}
+	}
 	for _, k := range a.Kinds {
 		q.Kinds = append(q.Kinds, itemKinds[k])
 	}
@@ -80,6 +94,7 @@ func (p threadTranscript) Read(ctx context.Context, a pageapi.TranscriptArgs) (j
 	// item the first ones.
 	fromStart := a.After != ""
 	items := make([]json.RawMessage, 0, len(page.Items))
+	first, last := "", "" // the ids of the items that the page has
 	size := 0
 	for i := range page.Items {
 		if !fromStart {
@@ -98,6 +113,12 @@ func (p threadTranscript) Read(ctx context.Context, a pageapi.TranscriptArgs) (j
 			break
 		}
 		items = append(items, raw)
+		if fromStart || last == "" {
+			last = page.Items[i].ID
+		}
+		if !fromStart || first == "" {
+			first = page.Items[i].ID
+		}
 	}
 	if !fromStart {
 		slices.Reverse(items)
@@ -109,10 +130,31 @@ func (p threadTranscript) Read(ctx context.Context, a pageapi.TranscriptArgs) (j
 		}
 		out.Write(raw)
 	}
-	fmt.Fprintf(out, `],"earlier":%t,"later":%t`, page.Earlier, page.Later)
-	revision := sha256.Sum256(out.Bytes())
-	fmt.Fprintf(out, `,"revision":"%s"}`, hex.EncodeToString(revision[:8]))
-	return out.Bytes(), nil
+	out.WriteByte(']')
+	// A cursor is an item's id: that of the first one, or of the last one.
+	for _, c := range []struct {
+		name, id string
+		more     bool
+	}{{"before", first, page.Earlier}, {"after", last, page.Later}} {
+		if c.more && c.id != "" {
+			id, _ := json.Marshal(c.id) // a string
+			fmt.Fprintf(out, `,"%s":%s`, c.name, id)
+		}
+	}
+	return withETag(out), nil
+}
+
+// withETag ends a page whose fields are written into out with its etag: what changes whenever
+// they do.
+func withETag(out *bytes.Buffer) json.RawMessage {
+	sum := sha256.Sum256(out.Bytes())
+	fmt.Fprintf(out, `,"etag":"%s"}`, hex.EncodeToString(sum[:8]))
+	return out.Bytes()
+}
+
+// emptyTranscript is a page without items.
+func emptyTranscript() json.RawMessage {
+	return withETag(bytes.NewBufferString(`{"items":[]`))
 }
 
 func (p threadTranscript) Changes(a pageapi.TranscriptArgs) []plugin.Change {

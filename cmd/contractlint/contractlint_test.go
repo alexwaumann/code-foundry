@@ -181,7 +181,12 @@ func TestRules(t *testing.T) {
 			`GetThingResponse is named for the call that gives it; name it for what it is, like PullRequest (type-name)`,
 			`the operation "thing.getIt" is not words separated by dots; write it like pr.review.request (operation-name)`,
 		}},
-		"lists": {declare: []func(*loader){read[pageapi.None, cut]("thing.get"), read[pageapi.None, paged]("thing.list"), read[pageapi.None, part]("thing.read")}, want: []string{
+		"lists": {declare: []func(*loader){
+			read[pageapi.None, cut]("thing.get"), read[pageapi.None, paged]("thing.list"), read[pageapi.None, part]("thing.read"),
+			read[pageapi.None, bothWays]("thing.log"), read[pageapi.None, bothWaysWrong]("thing.history"),
+		}, want: []string{
+			`bothWaysWrong is read both ways, and its before and after say where there are more; leave out more and next (list-items)`,
+			`bothWaysWrong: the list entries can be cut short; name it items (list-items)`,
 			`cut: checksTruncated is another word for more; give the list as {items, more, total} (list-cut)`,
 			`cut: mineTotal is another word for total; give the list as {items, more, total} (list-cut)`,
 			`cut: the list labels is left out when it is empty; take omitempty away and give [] instead (list-absent)`,
@@ -295,6 +300,20 @@ type cut struct {
 type paged struct {
 	Threads []string `json:"threads"`
 	Next    string   `json:"next,omitempty"`
+}
+
+// bothWays is a page of a list that is read both ways.
+type bothWays struct {
+	Items  []string `json:"items"`
+	Before string   `json:"before,omitempty"`
+	After  string   `json:"after,omitempty"`
+}
+
+type bothWaysWrong struct {
+	Entries []string `json:"entries"`
+	Earlier bool     `json:"earlier"`
+	Before  string   `json:"before,omitempty"`
+	More    bool     `json:"more"`
 }
 
 // part is one blob, which says truncated.

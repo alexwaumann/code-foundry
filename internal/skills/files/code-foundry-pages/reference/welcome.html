@@ -73,8 +73,8 @@
   function Board({ live, ran, onRun, project }: { live: boolean; ran: boolean; onRun: () => void; project: any }) {
     const [threads, setThreads] = useState<any[]>([]);
     const { text, clear, say } = useProblem();
-    useEffect(() => cf.thread ? cf.watch("thread.list", { createdBy: cf.thread.id, limit: 200 }, (r) => { if (r.ok) setThreads(r.data.threads); },
-      { select: ["threads.id", "threads.name", "threads.status", "threads.statusReason", "threads.createdAt"] }) : undefined, []);
+    useEffect(() => cf.thread ? cf.watch("thread.list", { createdBy: cf.thread.id, limit: 200 }, (r) => { if (r.ok) setThreads(r.data.items); },
+      { select: ["items.id", "items.name", "items.status", "items.statusReason", "items.createdAt"] }) : undefined, []);
     // The app's states: busy; error; needs attention with a reason ("finished", "permission: …",
     // "question: …", "snooze ended"); idle ("at prompt"). Finished is done, not a request.
     const label = (t: any) => {

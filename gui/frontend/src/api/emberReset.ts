@@ -63,6 +63,6 @@ export function listEmberArchives() {
   return command<readonly EmberArchive[]>("ember.archive.list");
 }
 
-export function readEmberArchive(id: string, offset = 0) {
-  return command<EmberArchivePage>("ember.archive.read", { id, offset: String(offset) });
+export function readEmberArchive(id: string, after = 0) {
+  return command<EmberArchivePage>("ember.archive.read", { id, after: String(after) });
 }

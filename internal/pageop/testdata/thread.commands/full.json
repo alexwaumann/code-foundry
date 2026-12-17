@@ -1,1 +1,1 @@
-{"commands":[{"name":"compact","description":"Make <it> short","argumentHint":"[what]","aliases":["c"],"builtin":true},{"name":"deploy"}]}
+{"commands":[{"name":"compact","description":"Make <it> short","argumentHint":"[what]","aliases":["c"],"builtin":true},{"name":"deploy","aliases":[]}]}

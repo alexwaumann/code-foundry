@@ -23,6 +23,12 @@ To update one: load `/cf/v1/bridge.js` (a self-contained page: first line
 | `cfView.permissions.request(["background.active"])` | `cfView.workInBackground()`; nothing else is asked for |
 | `cfView.prefetchPullRequest(pr)` | `cfView.prefetch("pr.detail", pr)`, and call what it returns to end it |
 | `pr.detail`'s `detail.pullRequest`, `detail.checks`, `detail.commits` | `detail.summary`, and the commit's parts in `detail.commit` (`headSha`, `checks`, `checkRuns`, `commits`) |
+| `thread.list`'s `threads`, `thread.prompts`'s `prompts`, `ember.request.messages`'s `messages`, `ember.recall`'s `entries` | `items`, with `more`; Ember's two also `next`, to give back as `after` for the older ones |
+| `thread.transcript`'s `earlier`, `later` and `revision`, and `before: items[0].id` | `before` and `after`, there when there are more that way: give either back under the same name. `etag` |
+| `thread.transcript`'s `agent`: a subagent's `toolUseId` | its `id` in `thread.agents`, as `thread.usage` takes it |
+| `thread.item`'s `itemId`, `projectIds` of `thread.search` and `thread.prompts`, `thread.attachment`'s `mimeType`, `part` and `more` | `item`, `projects`, `mime`, `offset` and `next` (a byte offset, as `backdrop.read` has) |
+| `thread.search`'s `threads` and `groups` lists, `totalHits`, `totalThreads`, `truncated` | `threads` and `groups` are `{items, more, total}`, a group's hits its `items`; `groups.hits` counts all hits; `partial` |
+| A tool's `isError`, a turn's `isError`, `snoozeEvent.since`, Ember's `doneAt`, a search's `finishedAt`, a project's `githubSlug` | `status` `failed`, `failed`, `snoozedAt`, `endedAt`, `endedAt`, `repo` |
 
 What a `cf.on` source gave has other names too:
 
@@ -36,13 +42,13 @@ What a `cf.on` source gave has other names too:
 
 | Source | Now | Other names |
 | --- | --- | --- |
-| `thread-list` | `thread.list`: `threads` | The last active first, 50 unless you give a `limit`. The archived ones only with `archived: true`. `slug` of a linked PR is `repo`, `backgroundShellsRunning` is `background.shellCount`. Usage by model and day is `thread.usage`. |
+| `thread-list` | `thread.list`: `items` | The last active first, 50 unless you give a `limit`. The archived ones only with `archived: true`. `slug` of a linked PR is `repo`, `backgroundShellsRunning` is `background.shellCount`. Usage by model and day is `thread.usage`. |
 | `thread` | `thread.get` with the thread's `id`, and `thread.pending` with it: `requests` | `toolName` is `tool`. `question` is `kind`: permission, question or plan. |
 | `gh` | `pr.dashboard`, with `projects: true` for `projectOpen` and `projectMerged`. One PR: `pr.summary`, `pr.checks`, `pr.detail` | `review` is `reviewDecision`, `mergeState` is `mergeStateStatus`, `comments` is `commentCount`. `pr.detail` has the PR in `summary`, and its checks and commits in `commit`. |
 | `action` | `action.list`: `actions`, and `action.runs`: `runs` | `running` is `state`: running, done or failed. |
 | `plugin` | `plugin.list`: `plugins` | |
 | `terminal` | `terminal.list`: `terminals` | `labels` is a list of `name` and `value`. `threadId`, `projectId` and `actionId` are fields now. |
-| `project` | `project.list`: `projects`, and `git.worktrees` with a `project`: `worktrees`, `remotes` | `isMain` is `main`. In `status`, `ahead` and `behind` are in `upstream`, and `baseRef`, `baseAhead`, `baseBehind` are `name`, `ahead`, `behind` of `base`. No `branch`: detached. All counts 0: not dirty. |
+| `project` | `project.list`: `projects`, and `git.worktrees` with a `project`: `worktrees`, `remotes` | `githubSlug` is `repo`. `isMain` is `main`. In `status`, `ahead` and `behind` are in `upstream`, and `baseRef`, `baseAhead`, `baseBehind` are `name`, `ahead`, `behind` of `base`. No `branch`: detached. All counts 0: not dirty. |
 | `workspace` | `workspace.list`: `workspaces` | `members` is a list of project ids. |
 | `settings` | `settings.get`, with the `keys` you need: `values`. `settings.file`: `revision`, `loadError`, `issues`, `restartPending` | `values` is a list of `key` and `value`. |
 | `update` | `update.get` | |

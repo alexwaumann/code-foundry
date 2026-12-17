@@ -126,7 +126,7 @@ type EmberTaskSummary struct {
 	Position  int            `json:"position"`
 	CreatedAt time.Time      `json:"createdAt,omitzero"`
 	UpdatedAt time.Time      `json:"updatedAt,omitzero"`
-	DoneAt    time.Time      `json:"doneAt,omitzero"`
+	EndedAt   time.Time      `json:"endedAt,omitzero" doc:"When it was done. Left out while it is not."`
 	Unclosed  EmberUnclosed  `json:"unclosed,omitempty" doc:"The task is open and waits for nothing but Ember to check and close it. report: its thread has reported and is idle. pieces: all its pieces are closed."`
 	Thread    *EmberWorker   `json:"thread,omitempty" doc:"That thread as it is now. Left out without a threadId."`
 }
@@ -149,8 +149,15 @@ type EmberWorker struct {
 	Setup              *EmberWorkerSetup  `json:"setup,omitempty" doc:"How making its worktree and starting it went."`
 	DescendantsWorking int                `json:"descendantsWorking" doc:"How many of the threads below it work: those it made, those they made, and so on. 0 for a task that is closed, as the other two."`
 	DescendantsWaiting int                `json:"descendantsWaiting" doc:"How many of them wait for the user."`
-	DescendantsTotal   int                `json:"descendantsTotal"`
-	Descendants        []EmberTeamMember  `json:"descendants,omitempty" doc:"The first 10 of them, each before those it made."`
+	Descendants        EmberTeam          `json:"descendants" doc:"The threads below it."`
+}
+
+// EmberTeam is the threads below the one that works on a task: the first 10 of them, each
+// before those it made.
+type EmberTeam struct {
+	Items []EmberTeamMember `json:"items"`
+	More  bool              `json:"more"`
+	Total int               `json:"total"`
 }
 
 // EmberWorkerSetup is a thread's setup in short.
@@ -204,12 +211,14 @@ type EmberSearchArgs struct {
 	From  string `json:"from,omitempty" doc:"The first day, as YYYY-MM-DD in the user's time zone."`
 	To    string `json:"to,omitempty" doc:"The last day, in the same way."`
 	Limit int    `json:"limit,omitempty" min:"1" doc:"At most this many, up to 200. 20 if left out."`
+	After string `json:"after,omitempty" doc:"next of the page before, with the same other arguments: the older ones that match."`
 }
 
 // EmberMessagePage is ember.request.messages's result.
 type EmberMessagePage struct {
-	Messages []EmberMessage `json:"messages"`
-	More     bool           `json:"more" doc:"There are older ones that match: ask for more, or for a time before the last of these."`
+	Items []EmberMessage `json:"items"`
+	More  bool           `json:"more" doc:"There are older ones that match."`
+	Next  string         `json:"next,omitempty" doc:"Give it as after for them. Left out on the last page."`
 }
 
 // EmberMessageKind is what a message is to its request.
@@ -222,7 +231,7 @@ type EmberMessage struct {
 	ItemID      string           `json:"itemId"`
 	At          time.Time        `json:"at,omitzero"`
 	Text        string           `json:"text"`
-	Attachments []string         `json:"attachments,omitempty" doc:"The paths of the files that came with it."`
+	Attachments []string         `json:"attachments" doc:"The paths of the files that came with it."`
 	RequestID   string           `json:"requestId,omitempty"`
 	TaskID      string           `json:"taskId,omitempty" doc:"The task that the message is a review of."`
 	Kind        EmberMessageKind `json:"kind,omitempty" doc:"origin: the request began with it. Left out for a message of no request."`
@@ -254,7 +263,7 @@ type EmberFollowUp struct {
 	Revision    int                  `json:"revision" doc:"Goes up with every change of state."`
 	Outcome     string               `json:"outcome,omitempty"`
 	Question    string               `json:"question,omitempty"`
-	Choices     []string             `json:"choices,omitempty"`
+	Choices     []string             `json:"choices" doc:"The answers that question offers. The user may also write one."`
 	CreatedAt   time.Time            `json:"createdAt,omitzero"`
 	UpdatedAt   time.Time            `json:"updatedAt,omitzero"`
 	Events      []EmberFollowUpEvent `json:"events" doc:"What happened to it, the oldest first."`
@@ -308,12 +317,14 @@ type EmberRecallArgs struct {
 	To     string `json:"to,omitempty" doc:"The last day, in the same way."`
 	Limit  int    `json:"limit,omitempty" min:"1" doc:"At most this many, up to 200. 20 if left out."`
 	Around string `json:"around,omitempty" doc:"In place of a search: the itemId of one record of the chat, for that one with up to two before and two after it, the oldest first."`
+	After  string `json:"after,omitempty" doc:"next of the page before, with the same other arguments: the older ones that match. Not with around."`
 }
 
 // EmberRecallResult is ember.recall's result.
 type EmberRecallResult struct {
-	Entries []EmberRecord `json:"entries"`
+	Items   []EmberRecord `json:"items"`
 	More    bool          `json:"more" doc:"There are older ones that match."`
+	Next    string        `json:"next,omitempty" doc:"Give it as after for them. Left out on the last page."`
 	Warning string        `json:"warning,omitempty" doc:"Some records could not be read, and which."`
 }
 
@@ -388,9 +399,9 @@ type EmberVersionArgs struct {
 type EmberVersionFiles struct {
 	Base         ResolvedSource `json:"base"`
 	Head         ResolvedSource `json:"head"`
-	Files        []ComparedFile `json:"files" doc:"As git.compare lists them, without revisions to give to git.file: ember.task.version.file has the contents."`
+	Items        []ComparedFile `json:"items" doc:"The files, as git.compare lists them, without revisions to give to git.file: ember.task.version.file has the contents."`
+	More         bool           `json:"more" doc:"More files differed than were saved. totals counts them too."`
 	Totals       CompareTotals  `json:"totals"`
-	Truncated    bool           `json:"truncated" doc:"More files differed than were saved. totals counts them too."`
 	SkippedNames int            `json:"skippedNames" doc:"Files whose names are not valid UTF-8."`
 	RefusedFiles int            `json:"refusedFiles" doc:"Files that file.read refuses. They are in neither files nor totals."`
 	Error        string         `json:"error,omitempty" doc:"Why the files could not be compared when the result was saved."`
@@ -399,7 +410,7 @@ type EmberVersionFiles struct {
 // EmberVersionFileArgs are ember.task.version.file's.
 type EmberVersionFileArgs struct {
 	EmberVersionArgs
-	Path string `json:"path" doc:"As files has it."`
+	Path string `json:"path" doc:"As items of ember.task.version has it."`
 }
 
 // EmberVersionFile is ember.task.version.file's result.
@@ -423,14 +434,15 @@ type EmberArchive struct {
 
 // EmberArchiveArgs are ember.archive.read's.
 type EmberArchiveArgs struct {
-	ID     string `json:"id" doc:"As ember.archive.list gives it."`
-	Offset int    `json:"offset,omitempty" min:"0" doc:"nextOffset of the page before."`
+	ID    string `json:"id" doc:"As ember.archive.list gives it."`
+	After int    `json:"after,omitempty" min:"0" doc:"next of the page before."`
 }
 
 // EmberArchivePage is ember.archive.read's result.
 type EmberArchivePage struct {
-	Messages   []EmberArchivedMessage `json:"messages"`
-	NextOffset int                    `json:"nextOffset,omitempty" doc:"Left out on the last page."`
+	Items []EmberArchivedMessage `json:"items"`
+	More  bool                   `json:"more" doc:"There are later messages."`
+	Next  int                    `json:"next,omitempty" doc:"Give it as after for them. Left out on the last page."`
 }
 
 // EmberArchivedMessage is a message of such a chat.

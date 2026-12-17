@@ -123,4 +123,6 @@ message SearchThreadsResponse {
   // More items matched than a search reads (5000): the hits and totals are those among
   // the most recently indexed. A narrower query finds the rest.
   bool truncated = 7;
+  // Every thread whose name matches, beyond limit.
+  int32 total_names = 8;
 }

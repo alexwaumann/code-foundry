@@ -34,7 +34,7 @@ func TestPluginNavigation(t *testing.T) {
 			{ID: "review", Title: "Review", Entry: entry, Scope: "pr"},
 			{ID: "build", Title: "Build", Entry: entry, Scope: "item"},
 			{ID: "linked", Title: "Linked", Entry: entry, Scope: "thread"},
-			{ID: "hidden", Title: "Hidden", Entry: entry, Scope: "item", When: "thread.hasPr"},
+			{ID: "hidden", Title: "Hidden", Entry: entry, Scope: "item", When: "thread.pr"},
 		}})
 	if err := os.MkdirAll(filepath.Join(pkg, "ui"), 0700); err != nil {
 		t.Fatal(err)

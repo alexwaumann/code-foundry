@@ -57,7 +57,7 @@ cf.ready.then(
           document.body.dataset.error = r.error;
           return;
         }
-        const list = r.data.threads;
+        const list = r.data.items;
         $("threads").textContent = String(list.length);
         $("waiting").textContent = String(list.filter((t) => t.status === "attention").length);
         $("rows").innerHTML = "";
@@ -72,7 +72,7 @@ cf.ready.then(
         }
         document.body.dataset.rows = String(list.length);
       },
-      { select: ["threads.id", "threads.name", "threads.status"] },
+      { select: ["items.id", "items.name", "items.status"] },
     );
   },
   (e) => {

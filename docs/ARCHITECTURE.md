@@ -2321,16 +2321,20 @@ is wrong for a new name is a question for the user, not for the list.
 * **An argument is named for what it names** (`project`, `thread`, `repo`), since it may take more
   than an id. A result has the id (`projectId`); a thing's own is `id`, and so is the argument for
   the one thing that an operation is about. `repo` is always `owner/name`; nothing is a slug.
-* **Yes/no names** have no `is`: `draft`, `resolved`, `bot`.
+* **Yes/no names** have no `is` or `has` where a noun or an adjective says it: `draft`, `resolved`,
+  `bot`, and in `when` `thread.pr`, as `thread` and `project` say there is one.
 * **Times** end in `At`, or in `Until` if something lasts to then (`snoozedUntil`). What ran has
   `startedAt` and `endedAt`, whatever it was.
 * **Bytes** are `contents` (base64) with `mime`; text is `text`. Numbers are numbers, never text. A
   token that is only compared is `etag`; `revision` is a number that counts.
 * **What was fetched** says how fresh it is in the same fields everywhere: `fetchedAt`, `refreshing`
   and `error`.
-* **A list that can be cut short** is `{items, more, total?}`, with `next` where it has pages, so one
-  function can go through any of them. One that is always whole is an array. One blob that was cut
-  by its size says `truncated`.
+* **A list that can be cut short** is `{items, more, total?}`, with `next` where it has pages, which
+  the next call takes as `after`, so one function can go through any of them. A list that is read
+  both ways, as a conversation is from its end back and from an item on, has `before` and `after`
+  in place of `more` and `next`: each is there when there are more at its end, and the call takes
+  it under the same name. One that is always whole is an array. One blob that was cut by its size
+  says `truncated`.
 * **A type is named for what it is** (`PullRequest`), not for the call that gives it, because the next
   call gives it too.
 * **Same name, same thing.** A command and a page operation that share a name take the same arguments

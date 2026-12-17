@@ -42,7 +42,7 @@ func TestCompilePredicateErrors(t *testing.T) {
 func TestPredicateEval(t *testing.T) {
 	facts := map[string]value{
 		"thread":             boolValue(true),
-		"thread.hasPr":       boolValue(true),
+		"thread.pr":          boolValue(true),
 		"thread.status":      stringValue("busy"),
 		"thread.pr.number":   numberValue(42),
 		"thread.pr.url":      stringsValue([]string{"https://github.com/o/r/pull/42", "https://github.com/o/r/pull/7"}),
@@ -73,7 +73,7 @@ func TestPredicateEval(t *testing.T) {
 		{"jenkins.missing", triFalse},
 		{"jenkins.count", triFalse},
 		{"jenkins.tags", triFalse},
-		{"thread && thread.hasPr", triTrue},
+		{"thread && thread.pr", triTrue},
 		{"thread && project", triFalse},
 		{"project || thread", triTrue},
 		{`thread.status == "busy"`, triTrue},

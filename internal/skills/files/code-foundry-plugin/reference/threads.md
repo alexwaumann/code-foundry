@@ -8,12 +8,12 @@ what `select` and a failure's `code` are. All fields, with what each means, are 
 
 | Read | Arguments | Data |
 | --- | --- | --- |
-| "thread.list" | All optional, see below. | `threads`, and `total` without the limit. |
+| "thread.list" | All optional, see below. | `items`, `more` when the limit left some out, and `total` without the limit. |
 | "thread.get" | `{ id }`, any thread's. A linked view may leave it out for its own. | One thread, with the same fields. |
 | "thread.pending" | `{ id? }` | What threads wait for the user to answer. |
 | "thread.transcript" | `{ id, limit?, before?, after?, agent?, kinds? }` | The conversation, a page at a time. |
-| "thread.item" | `{ id, itemId }` | One item of it, with nothing cut. Not to watch. |
-| "thread.attachment" | `{ path, part? }` | An image or a PDF of a message, in parts of 1 MiB. Not to watch. |
+| "thread.item" | `{ id, item }` | One item of it, with nothing cut. Not to watch. |
+| "thread.attachment" | `{ path, offset? }` | An image or a PDF of a message, in parts of 1 MiB: `{ size, next?, mime, contents }`; read on from `next`. Not to watch. |
 | "thread.agents" | `{ id }` | The subagents and what they do. |
 | "thread.usage" | `{ id?, agent?, since? }` | Tokens and cost by model and day, without `id` of all threads there ever were. |
 | "thread.subscriptions" | `{ id? }` | What wakes threads: other threads, pull requests, timers and so on. |
@@ -21,8 +21,8 @@ what `select` and a failure's `code` are. All fields, with what each means, are 
 | "thread.mcp" | `{ id }` | MCP servers, their state and tools. |
 | "thread.checkouts" | `{ id }` | Where it works, with the Git status of each place. |
 | "thread.removed" | `{}` | Threads removed in the last 24 hours. |
-| "thread.search" | `{ query, projectIds?, … }` | Finds names and what was said. Not to watch. |
-| "thread.prompts" | `{ id?, projectIds?, query?, limit? }` | What the user sent, newest first. Not to watch. |
+| "thread.search" | `{ query, projects?, … }` | Finds names (`threads`) and what was said, by thread (`groups`). Not to watch. |
+| "thread.prompts" | `{ id?, projects?, query?, limit? }` | What the user sent, newest first: `items`, and `more`. Not to watch. |
 | "thread.snooze-events", "thread.placement", "thread.pull-request-owner" | | What a thread can be snoozed until, where a new one would work, which thread made a pull request. Not to watch. |
 
 A page can read any thread, not only its own. Nothing here has the value of a secret or of an
@@ -32,7 +32,7 @@ environment variable from the app's settings. What was said in a conversation is
 
 ```tsx
 const { data } = useResource("thread.list", { sidebar: true, snoozed: false, limit: 200 }, [
-  "threads.id", "threads.name", "threads.status", "threads.statusReason",
+  "items.id", "items.name", "items.status", "items.statusReason",
 ])
 ```
 
@@ -40,7 +40,8 @@ const { data } = useResource("thread.list", { sidebar: true, snoozed: false, lim
   `limit` changes the 50, and the command line's filters are there: `status`, `state`,
   `project`, `workspace`, `label`, `archived`.
 - `sidebar` leaves out the threads that other threads made, as the app does. `createdBy` takes a
-  thread's id for those it made, and `descendantsOf` for all below it, as a tree, with `depths`.
+  thread's id for those it made, and `descendantsOf` for all below it, as a tree, with `depths`:
+  how far below it each of `items` is.
 - `snoozed` and `pinned` are for both answers: `true` has only those, `false` only the others.
 - `ids` is for threads you know. It also finds archived ones and those of plugins.
 
@@ -72,13 +73,14 @@ Without one, open the thread for the user ("thread.open").
 const stop = cfView.watch("thread.transcript", { id, limit: 30 }, result => {
   if (result.ok) draw(result.data)
 })
-const { items } = latest
-const older = await cfView.read("thread.transcript", { id, limit: 30, before: items[0].id })
+const older = await cfView.read("thread.transcript", { id, limit: 30, before: latest.before })
 ```
 
-- The last `limit` items come, oldest first. `earlier` says that there are more: read them with
-  `before`, and put them above. An item that is gone, since the conversation was started over,
-  fails with `changed`: start again without it.
+- The last `limit` items come, oldest first. A page is read both ways: `before` is there when
+  there are items before it, and `after` when there are items after it. Give either back under
+  the same name for the next page, and put the older ones above. A page whose item is gone, since
+  the conversation was started over, fails with `changed`: start again without it. `etag` is
+  another one whenever the page is.
 - Every `kind` has its text in `text` and the rest in one object: `message`, `tool`, `request`,
   `turn`, `compaction`, `note`, `html` or `theme`. A later app may have kinds that you do not
   know. Skip them.
@@ -87,4 +89,5 @@ const older = await cfView.read("thread.transcript", { id, limit: 30, before: it
 - While Claude writes, the watch gives the whole page again up to 10 times a second. Key the rows
   by `id`, and watch few items: the ones above no longer change. For only the state of a
   conversation, such as the last message, use `limit: 1` and `kinds: ["assistant-text"]`.
-- A subagent's items are left out. With its `toolUseId` of "thread.agents" as `agent` you get those.
+- A subagent's items are left out. With its `id` of "thread.agents" as `agent` you get those.
+  `agent` is that id everywhere: in "thread.usage" and in a request a subagent makes.

@@ -16,7 +16,7 @@ type ComposerStageResult struct {
 	// that received the intent (0 and 0 when nothing was sent).
 	Windows   int    `json:"windows"`
 	Receivers int    `json:"receivers"`
-	Thread    string `json:"thread"`
+	Thread    string `json:"threadId"`
 	// Staged: a window showed the thread when the intent went out, so the text is in its
 	// composer. False: no window shows the thread and nothing was sent.
 	Staged bool `json:"staged"`

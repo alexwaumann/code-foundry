@@ -18,15 +18,15 @@ Ember is the user's resident agent, with a board of tasks and a thread to work o
 | "ember.board" | `{}` | yes | `tasks`, each with its `state`, `outcome` and the `thread` that works on it, and `timers`. |
 | "ember.task" | `{ id }` | yes | One task, with the same fields. |
 | "ember.request.list" | `{}` | yes | `requests`: what the user asked for, with `taskIds`. |
-| "ember.request.messages" | `{ query?, from?, to?, limit? }` | yes | `messages` of the user to Ember, newest first; `more`. |
+| "ember.request.messages" | `{ query?, from?, to?, limit?, after? }` | yes | `items`: the messages of the user to Ember, newest first; `more`, and `next` to give as `after` for the older ones. |
 | "ember.followup.list" | `{}` | yes | `followUps` that Ember does at a set time, and `proposals` that wait for the user. |
 | "ember.memory.list" | `{}` | yes | `entries`: what Ember remembers. |
 | "ember.task.versions" | `{ id }` | yes | `versions`: the results saved when the task was completed. |
-| "ember.task.version" | `{ id, version }` | no | `files` that differ in one, as "git.compare" lists them. |
+| "ember.task.version" | `{ id, version }` | no | `items`: the files that differ in one, as "git.compare" lists them; `more` if more differed than were saved. |
 | "ember.task.version.file" | `{ id, version, path }` | no | `base` and `head` of one file. |
-| "ember.recall" | `{ query?, from?, to?, limit? }` or `{ around }` | no | `entries`: messages, replies, tasks and reports that have all words of the query. |
+| "ember.recall" | `{ query?, from?, to?, limit?, after? }` or `{ around }` | no | `items`: messages, replies, tasks and reports that have all words of the query; `more`, and `next` to give as `after`. |
 | "ember.archive.list" | `{}` | yes | `archives`: chats from before a reset. |
-| "ember.archive.read" | `{ id, offset? }` | no | 50 `messages`, and `nextOffset` unless they are the last. |
+| "ember.archive.read" | `{ id, after? }` | no | 50 messages as `items`; `more`, and `next` to give as `after` unless they are the last. |
 | "ember.reset.review" | `{}` | no | What a reset would clear, and its `blockers`. Only the user resets Ember, in Settings. |
 
 - The board is kept when Ember is off. `enabled` of "ember.status" says which it is.

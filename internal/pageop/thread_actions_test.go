@@ -28,9 +28,9 @@ func TestComposerStage(t *testing.T) {
 		code pageapi.ErrorCode
 		text string
 	}{
-		{name: "in a thread on screen", args: map[string]any{"text": "a.go:12-18\n> x", "thread": "s-1"}, data: `{"staged":true,"thread":"s-1"}`, sent: "a.go:12-18\n> x"},
-		{name: "in one on no screen", args: map[string]any{"text": "a", "thread": "s-2"}, data: `{"staged":false,"thread":"s-2"}`},
-		{name: "the longest text", args: map[string]any{"text": strings.Repeat("é", longest), "thread": "s-1"}, data: `{"staged":true,"thread":"s-1"}`, sent: strings.Repeat("é", longest)},
+		{name: "in a thread on screen", args: map[string]any{"text": "a.go:12-18\n> x", "thread": "s-1"}, data: `{"staged":true,"threadId":"s-1"}`, sent: "a.go:12-18\n> x"},
+		{name: "in one on no screen", args: map[string]any{"text": "a", "thread": "s-2"}, data: `{"staged":false,"threadId":"s-2"}`},
+		{name: "the longest text", args: map[string]any{"text": strings.Repeat("é", longest), "thread": "s-1"}, data: `{"staged":true,"threadId":"s-1"}`, sent: strings.Repeat("é", longest)},
 		{name: "in one that is gone", args: map[string]any{"text": "a", "thread": "s-1"}, gone: true, code: pageapi.NotFound, text: "thread s-1 not found"},
 		{name: "in none", args: map[string]any{"text": "a"}, code: pageapi.Invalid, text: "needs a thread"},
 		{name: "blank", args: map[string]any{"text": " \n", "thread": "s-1"}, code: pageapi.Invalid, text: "is empty"},

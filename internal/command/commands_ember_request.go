@@ -39,7 +39,11 @@ func registerEmberRequests(r *Registry, d EmberDeps) error {
 				}
 				switch name {
 				case "messages":
-					return listRequestMessages(h.Messages, filter), nil
+					older, err := ember.MessagesAfter(h.Messages, a.String("after"))
+					if err != nil {
+						return Result{}, emberErr("after", err)
+					}
+					return listRequestMessages(older, filter), nil
 				case "list":
 					return listRequests(h, filter), nil
 				}
@@ -60,7 +64,7 @@ func registerEmberRequests(r *Registry, d EmberDeps) error {
 	}
 	return r.RegisterAll(
 		emberRecall(d.Ember, search),
-		read("messages", "Find User Messages", "Find delivered user messages in the resident chat by text and sent date, newest first. Includes item ids and any existing request.", search),
+		read("messages", "Find User Messages", "Find delivered user messages in the resident chat by text and sent date, newest first. Includes item ids and any existing request.", append(slices.Clone(search), afterArg("the item id of its last message"))),
 		read("list", "Find Requests", "Find requests by original date and text in titles, messages, decisions, tasks, workers, branches or outcomes. Most recently touched first.", search),
 		read("show", "Show Request", "Show the original message, follow-ups, decisions, tasks and subtasks with workers, reports and outcomes.", []ArgSpec{id}),
 		Command{
@@ -106,10 +110,13 @@ func messageLine(m ember.RequestMessage, brief bool) string {
 }
 
 func listRequestMessages(all []ember.RequestMessage, f ember.Search) Result {
-	out, _ := f.Messages(all)
+	out, more := f.Messages(all)
 	var lines []string
 	for _, m := range out {
 		lines = append(lines, messageLine(m, true))
+	}
+	if more {
+		lines = append(lines, "More matches: narrow the search, or go on with --after "+out[len(out)-1].ItemID)
 	}
 	return Result{Message: cmp.Or(strings.Join(lines, "\n"), "no matching user messages"), JSON: out}
 }

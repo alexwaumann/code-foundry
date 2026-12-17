@@ -223,7 +223,7 @@ const (
 	asks      = `thread.pending {"id":"$thread"} has "requestId"`
 	asked     = `thread.transcript {"id":"$lead"} has asks you something`
 	heard     = `thread.transcript {"id":"$ember"} has another "kind":"turn-end"`
-	linked    = `thread.get {"id":"$thread"} has "linkedPullRequests"`
+	linked    = `thread.get {"id":"$thread"} has "linkedPullRequests":[{`
 	ready     = `plugin.logs {"name":"$plugin"} has another ready: `
 	running   = `plugin.get {"name":"$plugin"} has "state":"running"`
 	fetching  = `thread.get {"id":"$setup"} has "status":"running"`
@@ -640,7 +640,7 @@ var emberStory = []Action{
 		Changes: "ember.status settings.file settings.get"},
 	{Name: "thread.send", User: true, Args: Args{"id": "$thread", "text": "Remind me of tables"}, Before: steps{read("thread", "ember.status", "threadId")}, Until: []string{finished},
 		Changes: "ember.request.messages thread.get thread.transcript", Later: "ember.status thread.get thread.mcp thread.transcript"},
-	{Name: "ember.request.add", User: true, Args: Args{"id": "$item", "title": "Tables"}, Before: steps{read("item", "ember.request.messages", "messages.itemId")}, Makes: ids{"request": "id"},
+	{Name: "ember.request.add", User: true, Args: Args{"id": "$item", "title": "Tables"}, Before: steps{read("item", "ember.request.messages", "items.itemId")}, Makes: ids{"request": "id"},
 		Changes: "ember.request.list ember.request.messages"},
 	{Name: "ember.task.add", User: true, Args: Args{"title": "Try", "request": "$request"}, Makes: ids{"task": "id"},
 		Changes: "ember.board ember.request.list ember.status"},
@@ -648,7 +648,7 @@ var emberStory = []Action{
 		Changes: "ember.board ember.request.list ember.task"},
 	{Name: "thread.send", User: true, Args: Args{"id": "$thread", "text": "Go on"}, Until: []string{finished},
 		Changes: "ember.request.messages thread.get thread.transcript", Later: "thread.get thread.mcp thread.transcript"},
-	{Name: "ember.request.link", User: true, Args: Args{"id": "$request", "item": "$item", "decision": true}, Before: steps{read("item", "ember.request.messages", "messages.itemId")},
+	{Name: "ember.request.link", User: true, Args: Args{"id": "$request", "item": "$item", "decision": true}, Before: steps{read("item", "ember.request.messages", "items.itemId")},
 		Changes: "ember.request.list ember.request.messages"},
 	{Name: "ember.task.done", User: true, Args: Args{"id": "$task", "outcome": "Done"},
 		Changes: "ember.board ember.request.list ember.status ember.task ember.task.versions"},

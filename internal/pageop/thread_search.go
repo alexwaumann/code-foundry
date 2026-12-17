@@ -28,7 +28,7 @@ func (threadSearch) Normalize(a *pageapi.ThreadSearchArgs) error {
 }
 
 func (p threadSearch) Read(ctx context.Context, a pageapi.ThreadSearchArgs) (out pageapi.ThreadSearchResult, err error) {
-	q := &v1.SearchThreadsRequest{Query: a.Query, ProjectIds: a.ProjectIDs, Limit: *a.Limit, PerThread: *a.PerThread}
+	q := &v1.SearchThreadsRequest{Query: a.Query, ProjectIds: a.Projects, Limit: *a.Limit, PerThread: *a.PerThread}
 	for include, wanted := range map[v1.SearchInclude]bool{
 		v1.SearchInclude_SEARCH_INCLUDE_CHILDREN: a.Children, v1.SearchInclude_SEARCH_INCLUDE_SUBAGENTS: a.Subagents, v1.SearchInclude_SEARCH_INCLUDE_OWNED: a.Owned,
 	} {
@@ -41,27 +41,33 @@ func (p threadSearch) Read(ctx context.Context, a pageapi.ThreadSearchArgs) (out
 		return out, err
 	}
 	out = pageapi.ThreadSearchResult{
-		TotalHits: res.GetTotalHits(), TotalThreads: res.GetTotalThreads(), Truncated: res.GetTruncated(), CaseSensitive: res.GetCaseSensitive(), NamesOnly: res.GetNamesOnly(),
+		Threads: pageapi.ThreadNameMatches{Items: []pageapi.ThreadNameMatch{}, Total: res.GetTotalNames()},
+		Groups:  pageapi.ThreadHitGroups{Items: []pageapi.ThreadHits{}, Total: res.GetTotalThreads(), Hits: res.GetTotalHits()},
+		Partial: res.GetTruncated(), CaseSensitive: res.GetCaseSensitive(), NamesOnly: res.GetNamesOnly(),
 	}
 	for _, t := range res.GetThreads() {
-		out.Threads = append(out.Threads, pageapi.ThreadNameMatch{
+		out.Threads.Items = append(out.Threads.Items, pageapi.ThreadNameMatch{
 			ThreadID: t.GetThreadId(), Name: t.GetName(), Ranges: matchRanges(t.GetRanges()), Archived: t.GetArchived(), LastActivityAt: timeOf(t.GetLastActivityAt()),
 		})
 	}
+	out.Threads.More = int(out.Threads.Total) > len(out.Threads.Items)
 	for _, g := range res.GetGroups() {
-		group := pageapi.ThreadHits{ThreadID: g.GetThreadId(), ThreadName: g.GetThreadName(), Archived: g.GetArchived(), TotalHits: g.GetTotalHits()}
+		group := pageapi.ThreadHits{ThreadID: g.GetThreadId(), ThreadName: g.GetThreadName(), Archived: g.GetArchived(), Items: []pageapi.ThreadHit{}, Total: g.GetTotalHits()}
 		for _, h := range g.GetHits() {
-			group.Hits = append(group.Hits, pageapi.ThreadHit{
+			group.Items = append(group.Items, pageapi.ThreadHit{
 				ItemID: h.GetItemId(), Ordinal: int(h.GetOrdinal()), Speaker: named[pageapi.SearchSpeaker](h.GetSpeaker()), CreatedAt: timeOf(h.GetCreatedAt()),
 				Snippet: h.GetSnippet(), Ranges: matchRanges(h.GetRanges()), ParentToolUseID: h.GetParentToolUseId(),
 			})
 		}
-		out.Groups = append(out.Groups, group)
+		group.More = int(group.Total) > len(group.Items)
+		out.Groups.Items = append(out.Groups.Items, group)
 	}
+	out.Groups.More = int(out.Groups.Total) > len(out.Groups.Items)
 	return out, nil
 }
 
-func matchRanges(list []*v1.SearchMatchRange) (out []pageapi.TextRange) {
+func matchRanges(list []*v1.SearchMatchRange) []pageapi.TextRange {
+	out := []pageapi.TextRange{}
 	for _, r := range list {
 		out = append(out, pageapi.TextRange{Start: int(r.GetStart()), End: int(r.GetEnd())})
 	}

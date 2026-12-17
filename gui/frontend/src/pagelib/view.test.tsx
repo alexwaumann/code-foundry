@@ -314,11 +314,11 @@ describe("the plugin SDK and injected client", () => {
       deliver("snapshot", snap);
       deliver("held", { id: 0 });
       void view.read("thread.list", { limit: 1 });
-      void view.read("thread.list", { limit: 1 }, { select: ["threads.id"] });
-      void view.read("thread.list", { limit: 1 }, { select: ["threads.id"] });
+      void view.read("thread.list", { limit: 1 }, { select: ["items.id"] });
+      void view.read("thread.list", { limit: 1 }, { select: ["items.id"] });
       void view.read("thread.list", { limit: 1 });
       deliver("resume", {});
-      expect(sent("read").map(({ select }) => select)).toEqual([undefined, ["threads.id"]]);
+      expect(sent("read").map(({ select }) => select)).toEqual([undefined, ["items.id"]]);
     });
 
     it("does not let what waits stand in the way of an action, and drops it with its target", async () => {

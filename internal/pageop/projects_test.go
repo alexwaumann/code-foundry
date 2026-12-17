@@ -71,8 +71,8 @@ func TestProjectsAreWatched(t *testing.T) {
 		store.Put(one)
 		store.Put(two)
 		const (
-			first  = `"path":"/one","name":"one","defaultBranch":"main","githubSlug":"o/one","git":true,"registeredAt":"1970-01-01T00:01:00Z","originPath":"o/one.git","includeIgnored":["dist/"]}`
-			second = `{"id":"p-2","path":"/two","name":"two","registeredAt":"1970-01-01T00:01:00Z","error":"project directory: gone"}`
+			first  = `"path":"/one","name":"one","defaultBranch":"main","repo":"o/one","git":true,"registeredAt":"1970-01-01T00:01:00Z","originPath":"o/one.git","includeIgnored":["dist/"]}`
+			second = `{"id":"p-2","path":"/two","name":"two","registeredAt":"1970-01-01T00:01:00Z","error":"project directory: gone","includeIgnored":[]}`
 		)
 		list, get := watch(t, d, "project.list", `{}`), watch(t, d, "project.get", `{"id":"p-1"}`)
 		list.want("at first", `{"projects":[{"id":"p-1",`+first+`,`+second+`]}`)
@@ -113,7 +113,7 @@ func TestWorkspacesAreWatched(t *testing.T) {
 		const first = `{"id":"w-1","name":"one","members":["p-1"],"rootPath":"/root","rootMissing":true,"createdAt":"1970-01-01T00:01:00Z",` +
 			`"defaultPrimary":"workspace","managedDir":"/managed","instructions":"/managed/CLAUDE.md","skills":["ship"]}`
 		list, get := watch(t, d, "workspace.list", `{}`), watch(t, d, "workspace.get", `{"id":"w-1"}`)
-		list.want("at first", `{"workspaces":[`+first+`,{"id":"w-2","name":"two","managedDir":"/m2"}]}`)
+		list.want("at first", `{"workspaces":[`+first+`,{"id":"w-2","name":"two","members":[],"managedDir":"/m2","skills":[]}]}`)
 		get.want("at first", first)
 		// The store does not follow the folders by itself, so a read looks at them.
 		if calls := store.Calls(); !slices.Contains(calls, "EnsureDirs") || !slices.Contains(calls, "EnsureDirs w-1") {
@@ -121,12 +121,12 @@ func TestWorkspacesAreWatched(t *testing.T) {
 		}
 
 		store.Put(workspace.Workspace{ID: "w-2", Name: "zwei", ManagedDir: "/m2"})
-		list.want("a rename", `{"workspaces":[`+first+`,{"id":"w-2","name":"zwei","managedDir":"/m2"}]}`)
+		list.want("a rename", `{"workspaces":[`+first+`,{"id":"w-2","name":"zwei","members":[],"managedDir":"/m2","skills":[]}]}`)
 		get.want("another one's rename", "")
 		if err := store.Remove(t.Context(), "w-1"); err != nil {
 			t.Fatal(err)
 		}
-		list.want("one removed", `{"workspaces":[{"id":"w-2","name":"zwei","managedDir":"/m2"}]}`)
+		list.want("one removed", `{"workspaces":[{"id":"w-2","name":"zwei","members":[],"managedDir":"/m2","skills":[]}]}`)
 		get.want("removed", `not-found: no workspace with the id "w-1"`)
 	})
 }
