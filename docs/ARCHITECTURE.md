@@ -1745,9 +1745,12 @@ built: `docs/notes/plugins-1-core.md` through `plugins-14-flag-guidance.md`.
     the page once each has been read after the change. A second change that concerns one of them
     joins its group, which ends no later for it. A watch in no group is told at once, so a
     transcript, a log or a file is never held by what it has nothing to do with. Nobody waits for
-    a watch that has shown nothing yet, whose last read took longer than the limit, or whose read
-    says that it waits for GitHub (`internal/slowread`, said by the one place that asks GitHub).
-    So one slow read does not make the others late each time.
+    a watch that has shown nothing yet, whose read has been under way for longer than the limit,
+    whose next read is not due before the limit, or whose read says that it waits for GitHub
+    (`internal/slowread`, said by the one place that asks GitHub). How long the read before took
+    does not count: a quick read after a slow one is waited for, so that the values of one change
+    come together again at once, and one that is slow each time holds the others for the limit,
+    never longer.
   * *Pace.* `plugin.Paced` counts from one clock for all watches, so those that change together
     are also read together, and agreeing costs neither time nor reads.
   * *Several events of one action.* What a store knows at once it publishes in one `Commit`. An
@@ -1758,7 +1761,9 @@ built: `docs/notes/plugins-1-core.md` through `plugins-14-flag-guidance.md`.
     for nothing.
   * *A new stream.* After a reconnect, or when its tab comes back, every watch starts again and
     the daemon knows nothing of what the page has. The window holds the values until each watch
-    that the page had a value of has answered, for the same 250 ms (`pageWatches.ts`).
+    that the page had a value of has answered, for the same 250 ms (`pageWatches.ts`). A value
+    that the new stream said is gone (`cleared`) stays gone when that stream breaks before the
+    rest have answered: the failure that the page hears then says so too.
   * *What remains.* Settings and the user's themes are to be read some microseconds before their
     event, as their hooks run in between. A pull request is to be read from its record as soon as
     GitHub's answer is in there, and its events go out when the lists have it too, with no request
@@ -1771,9 +1776,11 @@ built: `docs/notes/plugins-1-core.md` through `plugins-14-flag-guidance.md`.
   successful action resolves, its watches show what the action did. An author neither reads again
   nor keeps a copy.
   * *The daemon knows, the window waits.* Once the action has succeeded, the window asks
-    `SettlePageWatches` for that page's stream. The daemon hears all that was published, notes
-    which of the page's watches are outdated at that moment, and waits until each was read after
-    its mark and its group has let it go (`pageFeed.given`). A change that comes later adds
+    `SettlePageWatches` for that page's stream, with the moment the action began. The daemon hears
+    all that was published, notes which of the page's watches are outdated by a change since then,
+    and waits until each was read after its mark and its group has let it go (`pageFeed.given`).
+    A watch whose last change came before the action is none of the action's, so a slow read of
+    it that was under way already does not hold the reply. A change that comes later adds
     nothing, so a terminal that prints all the time costs one read of its own. A paced read starts
     at once.
   * *The order is a number, not luck.* The answer and the values take two connections. So the

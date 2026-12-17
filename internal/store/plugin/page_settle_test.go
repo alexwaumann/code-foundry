@@ -20,8 +20,14 @@ import (
 // the page was told in the messages up to the one that has to come first.
 func (p *stockPage) settle() (after time.Duration, told string) {
 	p.t.Helper()
+	return p.settleSince(time.Time{})
+}
+
+// settleSince is settle for an action that began at began.
+func (p *stockPage) settleSince(began time.Time) (after time.Duration, told string) {
+	p.t.Helper()
 	start := time.Now()
-	number, err := p.m.SettlePageWatches(p.t.Context(), p.session)
+	number, err := p.m.SettlePageWatches(p.t.Context(), p.session, began)
 	if err != nil {
 		p.t.Error(err)
 	}
@@ -144,6 +150,38 @@ func TestPageSettles(t *testing.T) {
 	}
 }
 
+// An action waits for what changed since it began, and not for a slow read of something else
+// that was under way before: its first answer is as soon as what it changed is there.
+func TestPageSettlesForWhatChangedSinceTheAction(t *testing.T) {
+	for name, tc := range map[string]struct {
+		since bool
+		after time.Duration
+		told  string
+	}{
+		"since the action began": {true, 20 * ms, "a: a1, list: a1"},
+		"everything until now":   {false, time.Second, "a: a1, list: a1"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				s := stocked(t, map[string]*shelf{"a": {things: "a", looks: ms}, "list": {things: "a", looks: 20 * ms}, "other": {things: "b", looks: ms}})
+				p := s.page(t.Context(), "a", "list", "other")
+				p.during(time.Second, func() {})
+				s.shelves["other"].set(func(f *shelf) { f.looks = 1500 * ms })
+				s.count("b")
+				time.Sleep(ms)
+				var began time.Time
+				if tc.since {
+					began = time.Now()
+				}
+				s.count("a")
+				if after, told := p.settleSince(began); after != tc.after || told != tc.told {
+					t.Errorf("after %v the page has %q, want %v and %q", after, told, tc.after, tc.told)
+				}
+			})
+		})
+	}
+}
+
 // Each action waits for what it has changed itself, and no page for another.
 func TestPagesSettleAlone(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
@@ -193,7 +231,7 @@ func TestPageEndsWhileItSettles(t *testing.T) {
 			s.count("s")
 			start := time.Now()
 			go func() { time.Sleep(10 * ms); f() }()
-			number, err := s.m.SettlePageWatches(ctx, p.session)
+			number, err := s.m.SettlePageWatches(ctx, p.session, time.Time{})
 			if err != nil {
 				t.Errorf("%s: %v", what, err)
 			}
@@ -216,7 +254,7 @@ func TestPageEndsWhileItSettles(t *testing.T) {
 		p.during(time.Second, func() {})
 		ends("the page ends", t.Context(), end)
 		synctest.Wait()
-		if _, err := s.m.SettlePageWatches(t.Context(), p.session); !errors.Is(err, plugin.ErrNotFound) {
+		if _, err := s.m.SettlePageWatches(t.Context(), p.session, time.Time{}); !errors.Is(err, plugin.ErrNotFound) {
 			t.Errorf("a page that is over: %v", err)
 		}
 	})

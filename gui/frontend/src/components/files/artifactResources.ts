@@ -195,17 +195,18 @@ export class ArtifactResources {
   }
 
   /** PageWatches.settled, for an action of the page that another than this one runs. */
-  settled() { return this.watches.settled(); }
+  settled(began?: number) { return this.watches.settled(began); }
 
   private async call(id: number, kind: Call, run: (signal: AbortSignal) => Promise<PageResult<unknown>>, asks?: AbortController) {
     const controller = new AbortController();
     const call: Pending = { controller, kind, asks };
     this.pending.set(id, call);
     try {
+      const began = Date.now();
       const result = await run(controller.signal);
       if (kind === "invoke" && result.ok) {
         call.done = true;
-        await this.settled();
+        await this.settled(began);
       }
       if (!controller.signal.aborted) this.respond(id, false, result);
     } catch (err) {

@@ -275,6 +275,44 @@ it("puts the active and the archived threads together, with an archived one once
   expect(result.current).toMatchObject({ more: true, total: 1003 });
 });
 
+it.each(["active", "archived"] as const)("keeps one row and one count for a thread that moves, when the %s list hears of it first", async (list) => {
+  const { useThreads, ids, say } = await open(threadSnap);
+  const { result } = renderHook(useThreads);
+  const [active, archived] = ids();
+  const row = { id: "a", name: "One" }, moved = { ...row, archivedAt: "2026-12-15T10:00:00Z" };
+  const of = (...items: object[]) => ({ items, more: false, total: items.length });
+  say([active, of(row)], [archived, of()]);
+  expect(result.current).toEqual({ items: [row], more: false, total: 1 });
+  const left: [number | undefined, unknown] = [active, of()], came: [number | undefined, unknown] = [archived, of(moved)];
+  const [first, second] = list === "active" ? [left, came] : [came, left];
+  say(first);
+  // Between the two messages it is still one row, the one of the list that spoke last.
+  expect(result.current).toEqual({ items: [list === "active" ? row : moved], more: false, total: 1 });
+  say(second);
+  expect(result.current).toEqual({ items: [moved], more: false, total: 1 });
+});
+
+it("lets a thread go that left one list and never came to the other", async () => {
+  vi.useFakeTimers();
+  try {
+    const { useThreads, ids, say, fail } = await open(threadSnap);
+    const { result } = renderHook(useThreads);
+    const [active, archived] = ids();
+    const of = (...items: object[]) => ({ items, more: false, total: items.length });
+    say([active, of({ id: "a" }, { id: "b" })], [archived, of()]);
+    say([active, of({ id: "b" })]);
+    // The archived list fails meanwhile: it keeps its value, and says nothing new of the thread.
+    fail(archived, "unavailable", { data: of() });
+    expect(result.current?.items.map(t => t.id)).toEqual(["b", "a"]);
+    await act(() => vi.advanceTimersByTimeAsync(999));
+    expect(result.current?.total).toBe(2);
+    await act(() => vi.advanceTimersByTimeAsync(1));
+    expect(result.current).toEqual({ items: [{ id: "b" }], more: false, total: 1 });
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 it("has one thread, null until it is known and undefined where there is none", async () => {
   const { useThread, ids, say, fail, deliver, sent } = await load();
   const { result, rerender } = renderHook((id: string | undefined) => useThread(id), { initialProps: undefined as string | undefined });

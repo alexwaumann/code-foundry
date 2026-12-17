@@ -127,6 +127,27 @@ describe("on another stream", () => {
     await vi.advanceTimersByTimeAsync(5000);
     expect(told.slice(1)).toEqual([[value(1, 1), value(2, 2)]]);
   });
+
+  it("keeps a value gone that the new stream said is gone, also when that stream ends before the rest", async () => {
+    await reopened();
+    const notFound = { ok: false, error: "deleted", code: "not-found" } as const;
+    const offline = { ok: false, error: "offline", code: "unavailable" } as const;
+    // A failure with no value after the clear still has none.
+    watchDaemon.streams[1]?.say([{ id: 1, refused: false, result: notFound, cleared: true }]);
+    watchDaemon.streams[1]?.say([{ id: 1, refused: false, result: offline }]);
+    watchDaemon.streams[1]?.end(new ConnectError("gone", Code.Unavailable));
+    await settled();
+    const gone = { ok: false, error: "gone", code: "unavailable" };
+    expect(told).toEqual([[{ id: 1, result: gone, cleared: true }, { id: 2, result: gone }, { id: 3, result: gone }]]);
+  });
+
+  it("brings back a value that came again after it was gone", async () => {
+    await reopened();
+    const notFound = { ok: false, error: "deleted", code: "not-found" } as const;
+    watchDaemon.streams[1]?.say([{ id: 1, refused: false, result: notFound, cleared: true }]);
+    await say(1, [1, "made again"], [2, "new"]);
+    expect(told).toEqual([[value(1, "made again"), value(2, "new")]]);
+  });
 });
 
 it("hands on the last value beside a failure, and that a value was cleared", async () => {

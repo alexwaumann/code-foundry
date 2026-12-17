@@ -39,6 +39,11 @@ interface Source {
 /** The stream goes on without what the page asked for since, so it has to be opened again. The page hears nothing of it: only the next attempt can say whether something is wrong. */
 class ChangeFailed extends Error {}
 
+/** What a new stream holds of a watch once `next` comes after `was`: a failure with no value after a clear still has none. */
+function heldAfter(was: WatchTold | undefined, next: WatchTold): WatchTold {
+  return was?.cleared && !next.result.ok && next.result.data === undefined ? { ...next, cleared: true } : next;
+}
+
 /**
  * Everything that one page watches, on one stream, whichever kind of page it is. The stream is
  * there while the page watches anything. What is watched is told apart from it, in changes that
@@ -99,22 +104,23 @@ export class PageWatches {
   }
 
   /**
-   * Resolves once the page was told all that had changed before the call, so that the result of its
-   * action can follow. Whoever calls it posts that result next: both go through one port, which
-   * keeps their order. It never fails, and takes settleLimit at most.
+   * Resolves once the page was told all that had changed since `began` (Date.now() when its action
+   * began) until the call, so that the result of its action can follow. A watch that the action did
+   * not change is not waited for. Whoever calls it posts that result next: both go through one
+   * port, which keeps their order. It never fails, and takes settleLimit at most.
    */
-  async settled(): Promise<void> {
+  async settled(began?: number): Promise<void> {
     if (!this.watches.size) return;
     const late = new AbortController();
     const timer = setTimeout(() => {
       late.abort();
       this.wake();
     }, settleLimit);
-    await Promise.race([this.upToDate(late.signal), new Promise(resolve => { late.signal.addEventListener("abort", resolve); })]);
+    await Promise.race([this.upToDate(late.signal, began), new Promise(resolve => { late.signal.addEventListener("abort", resolve); })]);
     clearTimeout(timer);
   }
 
-  private async upToDate(late: AbortSignal) {
+  private async upToDate(late: AbortSignal, began: number | undefined) {
     const inTime = () => !late.aborted;
     while (this.watches.size && inTime()) {
       const { live } = this;
@@ -123,7 +129,7 @@ export class PageWatches {
       if (!live && !this.shown.size) return;
       // A daemon from before this call has no number to wait for.
       const number = live && !this.changing
-        ? await settlePageWatches(live.session, live.signal).catch((err: unknown) => isOutdatedDaemon(err) ? 0 : undefined)
+        ? await settlePageWatches(live.session, live.signal, began).catch((err: unknown) => isOutdatedDaemon(err) ? 0 : undefined)
         : undefined;
       if (live && number !== undefined) {
         while (this.live === live && inTime() && (live.number < number || this.restart)) await this.another();
@@ -218,7 +224,7 @@ export class PageWatches {
       this.source.tell(told);
       return;
     }
-    for (const one of told) this.restart.held.set(one.id, one);
+    for (const one of told) this.restart.held.set(one.id, heldAfter(this.restart.held.get(one.id), one));
     for (const { id } of told) this.arrived(id);
   }
 
@@ -267,9 +273,14 @@ export class PageWatches {
     const lost = this.source.lost?.(err);
     const result = lost ?? pageFailure(err);
     const ended = !!lost || isPermanent(err);
-    // The next stream brings again what this one had not finished, but for a watch that is over.
-    const over = this.dropRestart().filter(one => one.ended);
-    const told: WatchTold[] = [...over, ...[...this.watches.keys()].map(id => ({ id, result, ...(ended && { ended: true as const }) }))];
+    // The next stream brings again what this one had not finished, but for a watch that is over,
+    // and the page drops a value that it said is gone: one that has no value now has none to keep.
+    const held = this.dropRestart();
+    const over = held.filter(one => one.ended);
+    const gone = new Set(held.flatMap(one => one.cleared && !one.ended ? [one.id] : []));
+    const told: WatchTold[] = [...over, ...[...this.watches.keys()].map(id => ({
+      id, result, ...(ended && { ended: true as const }), ...(gone.has(id) && { cleared: true as const }),
+    }))];
     if (ended) this.clear();
     this.source.tell(told);
   }

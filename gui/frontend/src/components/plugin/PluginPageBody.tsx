@@ -519,6 +519,7 @@ function DocumentBody({ page, version, identity, tabId, provider, location, setL
       const asks = msg.type === "cf:view:invoke" ? navigationAsks(command) : undefined;
       const call: { controller: AbortController; readOnly: boolean; asks: typeof asks; done?: true } = { controller, readOnly, asks };
       calls.current.set(seq, call);
+      const began = Date.now();
       const promise: Promise<PageResult<unknown>> = windowPrompt ? windowDialog.open(command, args, controller.signal)
         : dictate ? dictation.start(controller.signal) : input?.url
         ? credentialFetch({ instance, binding: id }, command, input.url, controller.signal)
@@ -531,7 +532,7 @@ function DocumentBody({ page, version, identity, tabId, provider, location, setL
         .then(async result => {
           if ((backend || msg.type === "cf:view:invoke") && result.ok && !controller.signal.aborted) {
             call.done = true;
-            await resources.current?.settled();
+            await resources.current?.settled(began);
           }
           if (controller.signal.aborted) return;
           if (windowPrompt && result.ok && handle.current === port) {
@@ -592,8 +593,9 @@ function DocumentBody({ page, version, identity, tabId, provider, location, setL
       reply(false);
       return;
     }
+    const began = Date.now();
     void runPageAction(watchKey, msg.key).then(async ok => {
-      if (ok) await resources.current?.settled();
+      if (ok) await resources.current?.settled(began);
       reply(ok);
     });
   }

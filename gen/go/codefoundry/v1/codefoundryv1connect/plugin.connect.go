@@ -164,7 +164,8 @@ type PluginServiceClient interface {
 	ChangePageWatches(context.Context, *connect.Request[v1.ChangePageWatchesRequest]) (*connect.Response[v1.ChangePageWatchesResponse], error)
 	// Called by the window when an action of the page has succeeded, before the page hears of it.
 	// Answers once the stream has, or is about to send, what the watches of the page are after
-	// everything that had changed by then: those that were out of date are read again. It waits
+	// everything that changed from the beginning of the action until then: those that it made out
+	// of date are read again. It waits
 	// for nothing that comes from the network, and for a second at most. NotFound once the stream
 	// is over.
 	SettlePageWatches(context.Context, *connect.Request[v1.SettlePageWatchesRequest]) (*connect.Response[v1.SettlePageWatchesResponse], error)
@@ -647,7 +648,8 @@ type PluginServiceHandler interface {
 	ChangePageWatches(context.Context, *connect.Request[v1.ChangePageWatchesRequest]) (*connect.Response[v1.ChangePageWatchesResponse], error)
 	// Called by the window when an action of the page has succeeded, before the page hears of it.
 	// Answers once the stream has, or is about to send, what the watches of the page are after
-	// everything that had changed by then: those that were out of date are read again. It waits
+	// everything that changed from the beginning of the action until then: those that it made out
+	// of date are read again. It waits
 	// for nothing that comes from the network, and for a second at most. NotFound once the stream
 	// is over.
 	SettlePageWatches(context.Context, *connect.Request[v1.SettlePageWatchesRequest]) (*connect.Response[v1.SettlePageWatchesResponse], error)

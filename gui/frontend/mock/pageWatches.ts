@@ -1,3 +1,4 @@
+import { timestampMs } from "@bufbuild/protobuf/wkt";
 /** Everything that one page watches, on one stream (internal/store/plugin page_watches.go). */
 import { Code, ConnectError } from "@connectrpc/connect";
 import type { ChangePageWatchesRequest, PageWatch, SettlePageWatchesRequest } from "../src/gen/codefoundry/v1/plugin_pb";
@@ -48,10 +49,11 @@ class Session {
   }
 
   /** The number of the message that has all that has changed by now (SettlePageWatches). */
-  async settled() {
+  async settled(began?: number) {
     // A change is heard of in the task that it is made in (outdate), so in the next one all are.
     await new Promise(resolve => { setImmediate(resolve); });
-    const need = [...this.feeds.values()].map(feed => ({ feed, number: feed.changed }));
+    // One whose last change came before the action began is none of the action's.
+    const need = [...this.feeds.values()].filter(feed => began === undefined || (feed.changedAt ?? 0) >= began).map(feed => ({ feed, number: feed.changed }));
     return await new Promise<bigint>(resolve => {
       const done = () => {
         clearTimeout(late);
@@ -250,5 +252,5 @@ export function changePageWatches(world: World, q: ChangePageWatchesRequest) {
 export async function settlePageWatches(world: World, q: SettlePageWatchesRequest) {
   const session = sessionsOf(world).get(q.session);
   if (!session) throw new ConnectError("the page's watches are over", Code.NotFound);
-  return { number: await session.settled() };
+  return { number: await session.settled(q.began && timestampMs(q.began)) };
 }

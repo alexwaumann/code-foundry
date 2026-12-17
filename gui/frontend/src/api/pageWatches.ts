@@ -1,3 +1,4 @@
+import { timestampFromMs } from "@bufbuild/protobuf/wkt";
 import { PageService } from "@/gen/codefoundry/v1/page_pb";
 import { PluginService, type PageWatchValue as WireValue } from "@/gen/codefoundry/v1/plugin_pb";
 import { daemon } from "./endpoint";
@@ -60,11 +61,12 @@ export async function changePageWatches(session: string, start: PageWatch[], end
 }
 
 /**
- * Waits until what has changed by now is in the watches of the open stream, and returns the number
- * of the message that has the last of it. That message comes on another connection, before or after
- * this answer.
+ * Waits until what has changed since `began` (Date.now() when the action began) is in the watches
+ * of the open stream, and returns the number of the message that has the last of it. That message
+ * comes on another connection, before or after this answer. Without `began` it is all that has
+ * changed by now.
  */
-export async function settlePageWatches(session: string, signal: AbortSignal): Promise<number> {
+export async function settlePageWatches(session: string, signal: AbortSignal, began?: number): Promise<number> {
   const client = await daemon.client(PluginService);
-  return Number((await client.settlePageWatches({ session }, { signal })).number);
+  return Number((await client.settlePageWatches({ session, ...(began !== undefined && { began: timestampFromMs(began) }) }, { signal })).number);
 }

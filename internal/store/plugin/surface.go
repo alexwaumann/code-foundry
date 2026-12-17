@@ -160,8 +160,8 @@ type Surfaces interface {
 	// that is.
 	WatchFrontendResources(ctx context.Context, req FrontendCall, session string) (*PageWatches, error)
 	ChangePageWatches(session string, start []PageWatch, end []uint64) error
-	// SettlePageWatches returns when they show what has changed until now.
-	SettlePageWatches(ctx context.Context, session string) (number uint64, err error)
+	// SettlePageWatches returns when they show what has changed from began until now.
+	SettlePageWatches(ctx context.Context, session string, began time.Time) (number uint64, err error)
 	// RequestPageBackend sends one declared request to the page's own executable.
 	RequestPageBackend(ctx context.Context, binding string, req pluginsdk.PageRequest) (json.RawMessage, error)
 	// CallFrontend runs one read or action for a mounted page.

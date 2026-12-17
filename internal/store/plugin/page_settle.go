@@ -21,15 +21,18 @@ type settling struct {
 	done chan struct{} // closed when need is empty, which is so once the page has ended
 }
 
-// SettlePageWatches returns when the open page called session was told everything that had
-// changed before the call, as far as it watches it: every watch that was out of date is read
-// again, and its group has let it go. The window calls it when an action of the page has
-// succeeded, and hands the page the result after the message of the returned number (Taken), so
-// that the page's code goes on with watches that show what the action did.
+// SettlePageWatches returns when the open page called session was told everything that changed
+// from began until the call, as far as it watches it: every watch that the action may have
+// changed is read again, and its group has let it go. The window calls it when an action of the
+// page has succeeded, and hands the page the result after the message of the returned number
+// (Taken), so that the page's code goes on with watches that show what the action did.
+//
+// A watch whose last change came before began is none of the action's: a slow read of it, under
+// way since before, does not hold up the result. A zero began is the start of time.
 //
 // Nobody waits for a read that waits for the network, nor for longer than settleWait, and what
 // changes during the wait does not prolong it.
-func (m *Manager) SettlePageWatches(ctx context.Context, session string) (number uint64, err error) {
+func (m *Manager) SettlePageWatches(ctx context.Context, session string, began time.Time) (number uint64, err error) {
 	p := &m.resources
 	p.hear()
 	p.mu.Lock()
@@ -38,7 +41,7 @@ func (m *Manager) SettlePageWatches(ctx context.Context, session string) (number
 		p.mu.Unlock()
 		return 0, fmt.Errorf("%w: the page's watches are over", ErrNotFound)
 	}
-	s := w.settle(time.Now())
+	s := w.settle(time.Now(), began)
 	p.mu.Unlock()
 	if s != nil {
 		ctx, cancel := context.WithTimeout(ctx, settleWait)
@@ -59,11 +62,15 @@ func (m *Manager) SettlePageWatches(ctx context.Context, session string) (number
 }
 
 // settle begins to wait for the feeds that the page shows as they were before the last change,
-// nil if there is none. They are read now, whatever their pace. Caller holds the pool lock.
-func (w *PageWatches) settle(now time.Time) *settling {
+// if that came after began, nil if there is none. They are read now, whatever their pace.
+// Caller holds the pool lock.
+func (w *PageWatches) settle(now, began time.Time) *settling {
 	s := &settling{need: make(map[*pageFeed]uint64), done: make(chan struct{})}
 	for _, watch := range w.watches {
 		f := watch.of
+		if f.feed.changedAt.Before(began) {
+			continue
+		}
 		// One that shows nothing yet is as good as read again if its first read began later.
 		if n := f.feed.changed; f.given < n && (f.shown || f.feed.outdated()) {
 			s.need[f] = n

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	"connectrpc.com/connect"
 
@@ -90,7 +91,7 @@ func TestPromisedMessageIsSent(t *testing.T) {
 		t.Fatal(err)
 	}
 	<-w.Changed() // the first value is in the mailbox, and stays there
-	number, err := p.manager.SettlePageWatches(t.Context(), "page")
+	number, err := p.manager.SettlePageWatches(t.Context(), "page", time.Time{})
 	if err != nil || number != 1 {
 		t.Fatalf("message %d, %v", number, err)
 	}

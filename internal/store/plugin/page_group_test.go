@@ -330,22 +330,23 @@ func TestPageShowsAChangeInOneMessage(t *testing.T) {
 	}
 }
 
-// Nobody waits for longer than a quarter of a second, and for one that took longer than that the
-// last time nobody waits at all.
+// Nobody waits for longer than a quarter of a second. How long a read took the last time says
+// nothing of the next one: a quick read after a slow one is waited for, so the two values that a
+// change concerns come together again at once.
 func TestPageWaitsOnlySoLong(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		s := stocked(t, map[string]*shelf{"quick": {things: "a", looks: ms}, "slow": {things: "a", looks: 50 * ms}})
+		s := stocked(t, map[string]*shelf{"quick": {things: "a", looks: ms}, "slow": {things: "a", looks: 20 * ms}})
 		p := s.page(t.Context(), "quick", "slow")
 		p.during(time.Second, func() {})
 		change := func() { s.count("a") }
 		takes := func(d time.Duration) { s.shelves["slow"].set(func(f *shelf) { f.looks = d }) }
 
+		p.want("both are quick", change, "20ms quick: a1, slow: a1")
 		takes(600 * ms)
-		p.want("it has become slow", change, "250ms quick: a1", "600ms slow: a1")
-		p.want("it is known to be", change, "1ms quick: a2", "600ms slow: a2")
-		takes(50 * ms)
-		p.want("it was", change, "1ms quick: a3", "50ms slow: a3")
-		p.want("it is not any more", change, "50ms quick: a4, slow: a4")
+		p.want("it has become slow", change, "250ms quick: a2", "600ms slow: a2")
+		p.want("it still is", change, "250ms quick: a3", "600ms slow: a3")
+		takes(20 * ms)
+		p.want("it was", change, "20ms quick: a4, slow: a4")
 	})
 }
 
