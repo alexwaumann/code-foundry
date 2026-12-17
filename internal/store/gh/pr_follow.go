@@ -6,7 +6,6 @@ import (
 	"errors"
 	"maps"
 	"slices"
-	"sync"
 	"time"
 
 	"github.com/alexwaumann/code-foundry/internal/bus"
@@ -183,70 +182,6 @@ func (s *Store) followedUpdated(changed map[string]bool) (events []bus.Event) {
 	return events
 }
 
-// ---- the checks ------------------------------------------------------------------
-
-// checksCopy is the check runs of one commit as they were fetched.
-type checksCopy struct {
-	head      string
-	rollup    CheckRollup
-	runs      []CheckRun
-	truncated bool
-	at        time.Time
-	seq       uint64
-	used      uint64
-}
-
-// detail is the copy as PullRequest gives one, for the pull request p.
-func (c checksCopy) detail(p PullRequest) PullRequestDetail {
-	if p.HeadSHA != c.head { // the checks are still the older commit's
-		p.HeadSHA, p.Checks, p.Revision = c.head, c.rollup, 0
-	}
-	return clonePullRequestDetail(PullRequestDetail{PullRequest: p, Checks: c.runs, ChecksTruncated: c.truncated, FetchedAt: c.at})
-}
-
-// checksCache is the zero value ready to use.
-type checksCache struct {
-	mu   sync.Mutex
-	m    map[fullKey]checksCopy
-	used uint64
-}
-
-func (c *checksCache) get(k fullKey) (checksCopy, bool) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	e, ok := c.m[k]
-	if ok {
-		c.used++
-		e.used = c.used
-		c.m[k] = e
-	}
-	return e, ok
-}
-
-// land stores e unless the copy held is the answer to a later request.
-func (c *checksCache) land(k fullKey, e checksCopy) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if old, ok := c.m[k]; ok && old.seq > e.seq {
-		return
-	}
-	if c.m == nil {
-		c.m = map[fullKey]checksCopy{}
-	}
-	c.used++
-	e.used = c.used
-	c.m[k] = e
-	for len(c.m) > checksCacheMax {
-		oldest := k
-		for key, e := range c.m {
-			if e.used < c.m[oldest].used {
-				oldest = key
-			}
-		}
-		delete(c.m, oldest)
-	}
-}
-
 // PullRequestChecks implements Service. The poll has the counts of the checks, so the runs are
 // read again only when those or the head commit moved, with a request for nothing else.
 func (s *Store) PullRequestChecks(ctx context.Context, slug string, number int) (PullRequestDetail, error) {
@@ -294,6 +229,8 @@ func (s *Store) checksCurrent(k fullKey, c checksCopy, p PullRequest) bool {
 		// The counts do not tell everything: one that waited may run by now, and another may
 		// have taken the place of one that ended.
 		return false
+	case c.err != "":
+		return false // a page failed: try again for the rest
 	case age < window:
 		return true // its turn in the poll may be still to come
 	}
@@ -313,18 +250,19 @@ func (s *Store) fetchChecks(ctx context.Context, k fullKey) (checksCopy, error) 
 	if err != nil {
 		return checksCopy{}, err
 	}
+	// A later page that fails leaves the ones before it, as the detail has them then.
 	runs, truncated, err := s.restOfChecks(ctx, k.slug, page)
-	if err != nil {
-		return checksCopy{}, err
-	}
-	sortRuns(runs)
 	c := checksCopy{head: page.SHA, rollup: page.Rollup, runs: runs, truncated: truncated, at: s.opts.Now(), seq: seq}
-	s.checks.land(k, c)
+	if err != nil {
+		c.err = err.Error()
+	}
+	sortRuns(c.runs)
+	var o observed
 	if c.rollup != (CheckRollup{}) {
 		// The counts are news to everybody who shows the pull request.
 		p.HeadSHA, p.Checks = c.head, c.rollup
-		o := s.records.observe(k, answer{pr: p, has: hasChecks, seq: seq, at: sent})
-		s.show(fullKey{}, o)
+		o = s.records.observe(k, answer{pr: p, has: hasChecks, seq: seq, at: sent})
 	}
+	s.show(fullKey{}, o, s.landRows(k, c, false)...)
 	return c, nil
 }

@@ -1495,7 +1495,11 @@ the new command goes without it, reported on its row.
   answered, also without the pull request. The fast poll shares its few places the same way.
   `PullRequestChecks` follows it too, and asks GitHub for the checks only when the record's
   counts or head are others than those of the checks it holds. Pages watch them as
-  `pr.get` and `pr.checks`. A watch of `pr.detail` reads it again each minute, as the app's
+  `pr.get` and `pr.checks`. The check runs of a head are one record (`pr_check_rows.go`)
+  that every read of them lands in, the detail's too, and each answers from: the latest
+  request's rows, how complete they are and why not, never a late answer about an older head
+  once the new head's are there. A change of the rows, also with the same counts, is told to
+  `pr.checks` and `pr.detail` alike. A watch of `pr.detail` reads it again each minute, as the app's
   own pull request tab does, and one request to GitHub serves all who read it in that minute.
 
 ## 10. Plugins

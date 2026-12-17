@@ -4,6 +4,7 @@ import { ArrowDownUp, ChevronDown, Eye, FileDiff, GitCommitHorizontal, History, 
 import { Markdown, parsePullRequestUrl, useDraft, useResource, useView, view, type PullRequestTarget } from "@cf/view";
 import { Changes, Empty, useActions, useClock } from "./common.js";
 import { useDetail } from "./data.js";
+import { missingText, type Missing } from "./detail.js";
 import { attachment } from "./images.js";
 import { Discussion, type Links } from "./discussion.js";
 import { Files } from "./files.js";
@@ -17,8 +18,8 @@ import { ReviewerPicker } from "./reviewers.js";
 
 type Actions = ReturnType<typeof useActions>;
 
-function Description({ detail, prTarget, actions, allowWrites, manage, links, now, login, writable }: {
-  login: string; writable: boolean; prTarget: PullRequestTarget; actions: Actions; allowWrites: boolean;
+function Description({ detail, prTarget, actions, allowWrites, manage, links, now, login, writable, missing }: {
+  login: string; writable: boolean; prTarget: PullRequestTarget; actions: Actions; allowWrites: boolean; missing?: Missing;
 } & MetadataProps) {
   // This component is keyed by the source. Drop local values when the
   // authoritative description changes, including a change to task order.
@@ -32,7 +33,7 @@ function Description({ detail, prTarget, actions, allowWrites, manage, links, no
       <h2 className="text-heading"><button className="disclosure" aria-expanded={!hidden} onClick={() => hide(!hidden)}>
         Description <ChevronDown className="muted" />
       </button></h2>
-      {!hidden && (detail.body ? <div className="markdown"><Markdown {...links.markdown} text={detail.body} taskOverrides={checked}
+      {!hidden && (missing ? <p className="muted">Description not loaded.</p> : detail.body ? <div className="markdown"><Markdown {...links.markdown} text={detail.body} taskOverrides={checked}
         onTask={editable ? async ({ index, text }, value) => {
           const previous = checked;
           setChecked(new Map(checked).set(index, value));
@@ -41,7 +42,7 @@ function Description({ detail, prTarget, actions, allowWrites, manage, links, no
           if (!saved) setChecked(previous);
         } : undefined} />
       </div> : <p className="muted">No description provided.</p>)}
-      <Discussion detail={detail} now={now} links={links} />
+      {!missing && <Discussion detail={detail} now={now} links={links} />}
     </section>
   </div>;
 }
@@ -52,7 +53,7 @@ const threadActions = [
 ] as const;
 
 export function Review({ prTarget, hosted }: { prTarget: PullRequestTarget; hosted: boolean }) {
-  const { detail: d, error, loading } = useDetail(prTarget);
+  const { detail: d, error, loading, missing } = useDetail(prTarget);
   const snapshot = useView();
   const viewer = useResource("pr.viewer", snapshot?.reads.includes("pr.viewer") ? {} : null, ["authenticated", "error", "account.login"]);
   const login = viewer.data?.authenticated && !viewer.error && !viewer.data.error ? viewer.data.account?.login ?? "" : "";
@@ -67,7 +68,7 @@ export function Review({ prTarget, hosted }: { prTarget: PullRequestTarget; host
   const { run, busy, message } = actions;
   const pr = d?.pullRequest, commit = d?.commit;
   const [oldest, order] = useDraft("oldest", false);
-  const timeline = useMemo(() => d && section === "activity" ? activity(d, oldest) : undefined, [d, section, oldest]);
+  const timeline = useMemo(() => d && !missing && section === "activity" ? activity(d, oldest) : undefined, [d, missing, section, oldest]);
   function switchTab(next: typeof tab) {
     if (next !== "files") locate(undefined);
     if (next !== section) window.scrollTo(0, 0);
@@ -122,7 +123,9 @@ export function Review({ prTarget, hosted }: { prTarget: PullRequestTarget; host
     review: snapshot?.commands.includes("pr.review"),
     reviewers: snapshot?.commands.includes("pr.review.request") && snapshot.reads.includes("pr.reviewers"),
   };
-  const writable = fresh && !!login;
+  // A task is a line of the description, and whether it can merge depends on the conversations.
+  const complete = fresh && !missing;
+  const writable = complete && !!login;
   const comment = useFeedback("comment", d, prTarget, login, writable && !!granted.comment, actions);
   const review = useFeedback("review", d, prTarget, login, writable && !!granted.review, actions);
   const refreshing = busy === "refresh" || !!d?.refreshing;
@@ -170,6 +173,7 @@ export function Review({ prTarget, hosted }: { prTarget: PullRequestTarget; host
   </Button>;
   return <div className="review">
     {stale && <p className="alert warning" role="alert">{pr && "Last known version. "}{error || d?.error || "Refresh failed."}</p>}
+    {missing && pr && <p className="alert warning" role="alert">{missingText(missing)}</p>}
     {message}
     {!pr || !commit ? <>
       <header className="headline queue-title"><span className="repo">{prTarget.repo} #{prTarget.number}</span>
@@ -201,8 +205,9 @@ export function Review({ prTarget, hosted }: { prTarget: PullRequestTarget; host
         <Files target={{ ...prTarget, headSha: commit.sha, baseSha: commit.baseSha }} diff={diff}
           location={location?.head === commit.sha ? location : undefined} clearLocation={() => locate(undefined)} /> :
         <Empty title="Refresh to load the latest commit" /> :
-        section === "activity" ? <Discussion detail={d} now={now} timeline={timeline} links={links} /> :
-        <Description key={d.body} detail={d} prTarget={prTarget} actions={actions} allowWrites={fresh} login={login} writable={writable} links={links} now={now}
+        section === "activity" ? missing ? <Empty title="Activity not loaded" /> :
+        <Discussion detail={d} now={now} timeline={timeline} links={links} /> :
+        <Description key={d.body} detail={d} prTarget={prTarget} actions={actions} allowWrites={complete} missing={missing} login={login} writable={writable} links={links} now={now}
           manage={access?.request && granted.reviewers && <ReviewerPicker key={login}
             detail={d} target={prTarget} login={login} writable={writable} actions={actions} />} />}
     </>}

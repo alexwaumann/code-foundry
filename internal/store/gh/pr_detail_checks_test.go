@@ -97,6 +97,15 @@ func TestFullPullRequestChecksPaging(t *testing.T) {
 		!strings.Contains(d.LastError, "something went wrong") {
 		t.Errorf("checks %s truncated %v lastError %q", got, d.ChecksTruncated, d.LastError)
 	}
+	// The checks read alone has the same rows, as incomplete and for the same reason, without
+	// asking GitHub again.
+	c, err := s.PullRequestChecks(ctx, "o/r", 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := names(FullPullRequest{Checks: c.Checks}); got != "page-2,check" || !c.ChecksTruncated || c.LastError != d.LastError {
+		t.Errorf("pr.checks: checks %s truncated %v lastError %q", got, c.ChecksTruncated, c.LastError)
+	}
 
 	// A push cannot seed the shared cache with another commit's checks.
 	mu.Lock()

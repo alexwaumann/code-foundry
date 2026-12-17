@@ -1138,9 +1138,9 @@ func (s *Store) fetchPullRequest(ctx context.Context, slug string, number int) (
 	}
 	sortRuns(runs)
 	d := PullRequestDetail{PullRequest: pr, Checks: runs, ChecksTruncated: truncated, FetchedAt: s.opts.Now()}
-	o, current := s.prDetails.land(fullKey{slug, number}, d, fetchSeq)
-	s.checks.land(fullKey{slug, number}, checksCopy{head: pr.HeadSHA, rollup: page.Rollup, runs: runs, truncated: truncated, at: d.FetchedAt, seq: fetchSeq})
-	s.show(fullKey{}, o)
+	k := fullKey{slug, number}
+	o, current := s.prDetails.land(k, d, fetchSeq)
+	s.show(fullKey{}, o, s.landRows(k, checksCopy{head: pr.HeadSHA, rollup: page.Rollup, runs: runs, truncated: truncated, at: d.FetchedAt, seq: fetchSeq}, false)...)
 	d.PullRequest = o.pr
 	if !current {
 		return d, nil // a row says nothing of its order, so it would be read as current

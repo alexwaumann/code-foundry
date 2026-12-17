@@ -1,5 +1,6 @@
 /** What the two pages ask the app for: the fields they show, and the types of what they get. */
 import { useMemo } from "react";
+import { detailState } from "./detail.js";
 import { useResource, type Dashboard, type PullRequestDetail, type PullRequestTarget, type Selected } from "@cf/view";
 
 const all = { projects: true };
@@ -30,19 +31,20 @@ const standing = [
 ] as const;
 const written = ["body", "labels", "commit.commits.items", "comments", "reviewThreads"] as const;
 
+export type Standing = Selected<PullRequestDetail, typeof standing[number]>;
+export type Written = Selected<PullRequestDetail, typeof written[number]>;
 export type Detail = Selected<PullRequestDetail, typeof standing[number] | typeof written[number]>;
 
 /**
  * One pull request. The page shows the checks, the size and the mergeability of `commit`, so a
  * merge or a review from it names that commit. `pullRequest` can already have a newer head.
  *
- * Asked for in two parts, so that a check that ends does not send the conversations again.
+ * Asked for in two parts, so that a check that ends does not send the conversations again. Either
+ * part can fail alone: the texts can be too large to send while the rest is not. Then `detail` has
+ * the rest with empty texts, and `missing` says why the texts are not there.
  */
 export function useDetail(target: PullRequestTarget) {
-  const { data: now, error, loading } = useResource("pr.detail", target, standing);
-  const { data: texts } = useResource("pr.detail", target, written);
-  const detail = useMemo((): Detail | undefined => now && texts && {
-    ...now, ...texts, commit: { ...now.commit, ...texts.commit, commits: { ...now.commit.commits, ...texts.commit.commits } },
-  }, [now, texts]);
-  return { detail, error, loading: loading || !!now && !texts };
+  const now = useResource("pr.detail", target, standing);
+  const texts = useResource("pr.detail", target, written);
+  return useMemo(() => detailState(now, texts), [now.data, now.error, now.loading, texts.data, texts.error, texts.code]);
 }
