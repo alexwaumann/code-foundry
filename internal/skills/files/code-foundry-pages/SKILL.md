@@ -29,10 +29,9 @@ code-foundry-plugin skill). One answer: a reply.
 1. Find the actions and verbs (`reference/verbs.md`, `daemon.capabilities --group commands`)
    and their args (`code-foundry help <verb>`); a setting's range: the code-foundry-help skill's
    `reference/settings.md` (never try values on the user's real settings).
-2. Names: `cf.run`'s `data` is what the verb prints with `--json` (run it in Bash:
-   THREAD_STATUS_IDLE, ISO times, zero fields left out). `cf.read`, `cf.watch` and `cf.invoke` give
-   `idle`, ISO times and zeros under the names of `code-foundry data list <resource> --paths`
-   (none: left out). Never guess one nor read a result with the other's names.
+2. Names: `cf.run`'s `data` is the verb's `--json` (run it in Bash: THREAD_STATUS_IDLE, zero
+   fields left out). Reads and `cf.invoke` give `idle` and zeros under the names of
+   `code-foundry data list <resource> --paths`. Never read one with the other's names.
 3. One file, no build step: React (below, not a CDN), or plain DOM if tiny (`reference/examples.md`).
 4. Paint only with `@cf/ui`, `/cf/ui.css`'s classes or `/cf/theme.css`'s `--cf-<name>` variables:
    `canvas`, `surface`, `surface-raised`, `text`, `text-muted`, `accent`, `border`, and `success`,

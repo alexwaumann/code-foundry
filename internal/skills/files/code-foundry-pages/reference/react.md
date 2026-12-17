@@ -93,8 +93,7 @@ Imports (`/cf/jsx.js` maps them; no other bare name resolves):
   await cf.ready;
 
   type Thread = { id: string; name?: string; status: string };
-  const words: Record<string, string> = { BUSY: "working", IDLE: "idle", NEEDS_ATTENTION: "needs you", ERROR: "error" };
-  const statusOf = (t: Thread) => t.status.replace("THREAD_STATUS_", "");
+  const words: Record<string, string> = { busy: "working", idle: "idle", attention: "needs you", error: "error" };
 
   function Row({ t }: { t: Thread }) {
     const [state, setState] = useState<{ busy?: boolean; note?: string; tone?: string }>({});
@@ -109,7 +108,7 @@ Imports (`/cf/jsx.js` maps them; no other bare name resolves):
     return (
       <TableRow>
         <TableCell className="max-w-64 truncate">{t.name}</TableCell>
-        <TableCell><Badge variant={statusOf(t) === "ERROR" ? "destructive" : "secondary"}>{words[statusOf(t)]}</Badge></TableCell>
+        <TableCell><Badge variant={t.status === "error" ? "destructive" : "secondary"}>{words[t.status]}</Badge></TableCell>
         <TableCell className="text-right">
           {state.note ? <span className={state.tone || "text-cf-text-muted"}>{state.note}</span>
             : <Button size="sm" variant="outline" disabled={state.busy} onClick={archive}><Archive /> Archive</Button>}
@@ -128,7 +127,7 @@ Imports (`/cf/jsx.js` maps them; no other bare name resolves):
     }, { select: ["threads.id", "threads.name", "threads.status"] }), []);
     // Stable order (by id), never this page's own thread.
     const live = threads.filter((t) => t.id !== cf.thread?.id).sort((a, b) => a.id.localeCompare(b.id));
-    const groups = { all: live, attention: live.filter((t) => ["NEEDS_ATTENTION", "ERROR"].includes(statusOf(t))) };
+    const groups = { all: live, attention: live.filter((t) => ["attention", "error"].includes(t.status)) };
     return (
       <Card className="m-3">
         <CardHeader><CardTitle>Threads</CardTitle><CardDescription>{live.length} open</CardDescription></CardHeader>
