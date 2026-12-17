@@ -2,29 +2,30 @@
 
 {{cf.provenance}}
 
-## The nodes
+## Show them
+
+A plugin has Claude threads (`h.CreateThread`) and terminals (`h.CreateTerminal`) of its own.
+Its page does not draw one live: it opens it in a tab, where the user gets the app's own
+thread or terminal view. The backend does it, from an action or a request of the page or
+from a command:
 
 ```go
-ui.Node{Key: "helper", Thread: &ui.Thread{ThreadID: id, Placeholder: "Ask about this run", Height: ui.HeightFill}}
-ui.Node{Key: "shell", Terminal: &ui.Terminal{TerminalID: id, Title: "test run", Height: ui.HeightPx(320),
-	Actions: []ui.Button{ui.EventButton("rerun", "Rerun", "rerun")}}}
+func (s *surface) Act(ctx context.Context, act pluginsdk.SurfaceAct) error {
+	switch act.Action {
+	case "open-helper":
+		_, err := s.h.Invoke(ctx, "thread.open", map[string]string{"id": s.threadID, "focus": "true"}, act.Context)
+		return err
+	case "open-shell":
+		_, err := s.h.Invoke(ctx, "ui.focus.terminal", map[string]string{"id": s.terminalID}, act.Context)
+		return err
+	}
+	return fmt.Errorf("unknown action %q", act.Action)
+}
 ```
 
-The plugin's own Claude thread (`h.CreateThread`) drawn inline with
-the host's thread view and composer (`readOnly: true` leaves the composer out), or its own
-terminal (`h.CreateTerminal`) with the host's terminal view, an
-"Open in a tab" button (it moves the terminal to a terminal tab, and the node steps aside
-while that tab shows it) and up to 2 buttons of yours. `height` is `"auto"` (the
-default: about 420 px for a thread, `rows` text rows (4..60, default 16) for a terminal),
-`"fill"` (the rest of its box: the surface's body, or the pane node around it, `reference/ui-layout.md`;
-at least 240 px) or pixels (120..1600). A view naming
-another owner's thread or terminal is refused; one that is gone (removed, closed) shows a
-muted empty state; an archived thread still renders, composer included, with no archived
-cue (`SendThread` unarchives it), so drop its node when you archive it. Each one holds a
-live stream while it is on screen in the active tab. A view draws each thread or terminal
-once: a later node naming the same id shows only "Shown above".
-Check `h.HasCapability("view.node.thread")` (`view.node.terminal`) before relying on
-them; the calls that make them are below.
+`act.Context` is the tab that asked, so the new tab opens beside it. An archived thread opens
+too, and a message to it (`SendThread`) unarchives it. To show some of either in the page
+itself, put the id in the model and watch `thread.transcript` or `terminal.text` (`reads.md`).
 
 ## The calls
 
@@ -41,7 +42,7 @@ term, err := h.CreateTerminal(ctx, pluginsdk.TerminalCreateParams{Argv: []string
 
 `CreateThread` makes a Claude thread the plugin owns: hidden from the sidebar, `thread
 list`, attention counts and the dock (`code-foundry plugin threads <name>` lists them),
-shown by a `thread` node. `Cwd` defaults to the plugin's data dir (with `ProjectID`, the
+opened in a tab as above. `Cwd` defaults to the plugin's data dir (with `ProjectID`, the
 project's main worktree; a `cwd` must be under home); `Env` and `AddDirs` follow the
 session environment's rules, but a bad one refuses the call, and they replace the
 plugin's own session environment for this thread; `Model` and `Effort` default to the
@@ -55,12 +56,10 @@ loads skills from: a skill is `<dir>/.claude/skills/<skill>/SKILL.md` (with `nam
 `description` front matter), as above; `<dir>` itself is passed. It runs like any thread: a
 message starts its Claude, which stops at cache expiry, and it costs what it costs (the
 Usage page counts it). `SendThread` and `ArchiveThread` reach only the plugin's own
-threads (-32004 otherwise; an archived thread's node still renders,
-so drop it from the view); `Threads` lists them. To write to the
+threads (-32004 otherwise); `Threads` lists them. To write to the
 user's thread, `Invoke` `thread.send` with the id from `act.Context`. `CreateTerminal`
 starts a terminal the plugin owns (cwd the data dir unless given, under home; env checked
-like a thread's; `$SHELL -lc` for the user's tools), shown by a `terminal` node and, on
-request, in a terminal tab; `CloseTerminal` and `Terminals` as for threads, and an exited
+like a thread's; `$SHELL -lc` for the user's tools), opened in a terminal tab as above; `CloseTerminal` and `Terminals` as for threads, and an exited
 terminal stays until closed. At most 32 live threads and 16 terminals. Disabling the
 plugin archives its threads (enabling it again finds them with `Threads`; a send
 unarchives one) and closes its terminals. Uninstalling it (with or without `--purge`), or

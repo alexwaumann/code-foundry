@@ -253,7 +253,7 @@ const paletteSupplied: ReadonlySet<string> = new Set(["thread.new", "thread.new-
  * only while the keyboard is in their place, where they win over it, so cmd+f finds in the
  * terminal in a terminal, in the file in a File tab, and in the thread everywhere else.
  * Decided by where the keyboard is, not by availability: the list can be a debounce behind
- * a focus change, and a plugin's terminal node is in no context.
+ * a focus change.
  */
 const terminalScoped: ReadonlySet<string> = new Set(["terminal.find", "terminal.find.next", "terminal.find.previous"]);
 const fileScoped: ReadonlySet<string> = new Set(["file.search", "file.search.next", "file.search.previous"]);

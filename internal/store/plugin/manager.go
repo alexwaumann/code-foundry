@@ -472,8 +472,8 @@ func readManifest(dir string) (pluginsdk.Manifest, []string, error) {
 		return pluginsdk.Manifest{}, nil, fmt.Errorf("%s is over %d bytes", pluginsdk.ManifestFile, maxManifestBytes)
 	}
 	mf, warnings, err := pluginsdk.LoadManifest(data)
-	if err == nil && mf.LegacyUI() {
-		warnings = append(warnings, fmt.Sprintf("Legacy UI is deprecated but still works. Ask the author to migrate to uiVersion %d. See pluginui check.", pluginsdk.UIVersion))
+	if old := oldPlugin(mf); old != nil {
+		return mf, nil, old
 	}
 	return mf, warnings, err
 }
@@ -548,7 +548,9 @@ func (m *Manager) apply(ctx context.Context, name string, f found, r row, restar
 	e.bundle = f.bundle
 	e.link, e.dir, e.dev, e.manifest, e.warnings, e.row = f.link, f.dir, f.dev, f.manifest, f.warnings, r
 	e.loadErr = ""
-	if f.err != nil {
+	if old := (*OldPluginError)(nil); errors.As(f.err, &old) {
+		e.loadErr = old.Error()
+	} else if f.err != nil {
 		e.loadErr = "manifest: " + f.err.Error()
 	}
 	running := e.actor != nil

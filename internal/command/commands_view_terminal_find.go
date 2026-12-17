@@ -18,8 +18,7 @@ const (
 // key while the keyboard is in its place (a terminal for terminal.*, a File tab for
 // file.search*), and the value everywhere else. The GUI decides at the key press from where
 // the keyboard is (scopedCommand in gui/frontend/src/keys/bindings.ts), so a stale command
-// list, or a terminal the daemon's context does not know (a plugin's node), still gets its
-// own. No other two commands may share a chord (TestKeybindingsAreUniqueAndNotReserved).
+// list still gets its own. No other two commands may share a chord (TestKeybindingsAreUniqueAndNotReserved).
 var SharedChords = map[string]string{
 	"terminal.find":          "thread.find",
 	"terminal.find.next":     "thread.find.next",

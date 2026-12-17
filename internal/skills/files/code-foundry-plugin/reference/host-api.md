@@ -13,7 +13,7 @@ not be sent (a refusal shows in the plugin's log).
 - `h.Name()`, `h.Dir()` (package folder, also the working directory), `h.DataDir()` (own
   state folder, 0700, kept across updates: caches, non-secret settings; never build the
   path yourself), `h.Dev()`
-  (running under `plugin dev`), `h.HostVersion()`, `h.HasCapability("view.tabs")`.
+  (running under `plugin dev`), `h.HostVersion()`, `h.HasCapability("invoke.yes")`.
 - `h.Log()` is a `*slog.Logger` writing to the plugin's log (`code-foundry plugin logs
   <name>`) and, at its level, the daemon's. Log keys, ids and counts; never a secret's
   value. Integers print as written (`run=39128319017`). stderr lines land in the same
@@ -49,9 +49,8 @@ res, err := h.Invoke(ctx, "thread.send", map[string]string{"text": "The deploy f
   `h.InvokeYes(...)` answers it, as the CLI's `--yes` does, and the command runs at once.
 - **When to say yes**: the user took a clear step for exactly this already, such as your
   button that says "Merge now", or told the plugin not to ask. Otherwise use InvokeAsk, so
-  the app's dialog says what is about to happen. The same yes goes on a view's button or
-  menu item (`ui.CommandButton(...).WithYes()`, `"yes": true` beside the command's `name`)
-  and on a notification's button (`Yes: true`). It answers the command's own question and no
+  the app's dialog says what is about to happen. The same yes goes on a notification's
+  button (`Yes: true`). It answers the command's own question and no
   other: a second one, about uncommitted work that a removal would delete, fails with -32003
   and its `data.args` (`force`), and an error that the target changed stays one. The host
   logs each question it skipped with the plugin's name. An app without the capability
@@ -207,7 +206,7 @@ for _, issue := range res.Issues { h.Log().Warn("environment", "issue", issue) }
 
 ## Store a credential in Keychain
 
-For UI 2 use the native editor instead of a password input in the page.
+Use the native editor instead of a password input in the page.
 Use a stable key of 1–128 ASCII letters, digits, dots, underscores or
 hyphens. All views of the same plugin share it. Key names are visible in
 Settings and logs. Never put a value in the key, page model or request.
@@ -301,15 +300,14 @@ list, err := h.Secrets().List(ctx) // names and set times, never values
   a package of the same name from elsewhere starts without them (`plugin install` /
   `plugin dev --force` deletes them, data dir and the user's yes included). Linking the plugin
   from another folder (a second checkout) is such a change.
-- Values travel host → plugin only. Never put one in a view, a log, a toast, a command
+- Values travel host → plugin only. Never put one in a page's model, a log, a toast, a command
   arg, argv or an environment variable you push (the host shows pushed variables by name
   only, but threads see them). The host cannot stop a plugin from leaking its own
   secret; it only never does so itself.
 - This is isolation between well-behaved plugins, not a sandbox: a plugin runs as the
   user, and the items trust `/usr/bin/security`, so any of the user's processes can read
   them.
-- UI 2 uses the native credential editor above. Older schema forms can
-  use a secret input with `store` (see `forms.md`).
+- A page has the user type one in the native credential editor above.
 - The user sees and deletes them with `code-foundry plugin secrets list|delete <name>`
   (and in Settings). Disabling the plugin keeps them; `uninstall --purge` deletes them.
 
@@ -359,7 +357,7 @@ toaster (bottom right), in every window, the text as its title.
 instance on screen: not inside the surface. The plugin's name is not on a toast, so the
 text has to say what it is about.
 Levels: `ToastSuccess`, `ToastInfo`, `ToastAttention` (the app's warning), `ToastError`;
-each tints the card. For a message that should stay with the surface, render a `notice` node.
+each tints the card. For a message that should stay with the surface, put it in the model.
 
 `h.ToastWith(pluginsdk.ToastParams{Instance, Level, Text, Description})` adds a
 description: `Text` is the title and the description goes under it, with or without an
@@ -387,7 +385,7 @@ log says once per run that it is deprecated. Move to `Notify` ("About a thread" 
 
 ## Elsewhere
 
-`h.UpdateView`, `h.AppendLog`, `h.AppendLogLines`: `primitives.md`. `h.Subscribe`: `events.md`.
+`h.UpdatePage`: `pages.md`. `h.Subscribe`: `events.md`.
 `pluginsdk.Read`, `pluginsdk.Watch` (the app's data): `reads.md`.
 `h.FireWake`, `h.FireWakeNotify`: `wakes.md`. `h.CreateThread`, `h.CreateTerminal`: `owned.md`.
 

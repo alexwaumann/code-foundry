@@ -15,7 +15,6 @@ import (
 	"unicode/utf8"
 
 	"github.com/alexwaumann/code-foundry/pluginsdk"
-	"github.com/alexwaumann/code-foundry/pluginsdk/ui"
 )
 
 // Plugin threads (thread/create, thread/send, thread/archive, thread/list;
@@ -96,7 +95,7 @@ func init() {
 	} {
 		hostMethods[method] = fn
 	}
-	hostCapabilities = append(hostCapabilities, "threads", "view.node.thread", "act.context")
+	hostCapabilities = append(hostCapabilities, "threads", "act.context")
 }
 
 // ownedError maps an OwnedThreads or OwnedTerminals error to the protocol's codes.
@@ -393,23 +392,4 @@ func (m *Manager) removeThreads(ctx context.Context, name string, logs *logBuffe
 	}
 	m.log.Info("plugin threads removed", "plugin", name, "count", len(removed), "of", len(all))
 	return removed
-}
-
-// ownedNodeProblems are a view's thread and terminal nodes that name another owner's
-// thread or terminal. An id the host does not know passes (the GUI shows it gone).
-func (a *actor) ownedNodeProblems(v *ui.View) []string {
-	var errs []string
-	walkView(v, func(n *ui.Node) {
-		switch {
-		case n.Thread != nil && a.m.opts.Threads != nil:
-			if owner, ok := a.m.opts.Threads.Owner(n.Thread.ThreadID); ok && owner != OwnerOf(a.name) {
-				errs = append(errs, fmt.Sprintf("%s: thread %s is not one of plugin %s's threads (thread/create)", n.Key, n.Thread.ThreadID, a.name))
-			}
-		case n.Terminal != nil && a.m.opts.Terminals != nil:
-			if owner, ok := a.m.opts.Terminals.Owner(n.Terminal.TerminalID); ok && owner != a.name {
-				errs = append(errs, fmt.Sprintf("%s: terminal %s is not one of plugin %s's terminals (terminal/create)", n.Key, n.Terminal.TerminalID, a.name))
-			}
-		}
-	})
-	return errs
 }

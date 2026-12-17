@@ -2,7 +2,7 @@
 
 {{cf.provenance}}
 
-Set `"uiVersion": 2` in plugin.json and package each HTML document under `ui/`.
+A surface is an HTML page. Set `"uiVersion": 2` in plugin.json and package each document under `ui/`.
 The app owns the tab and its context menu. The page fills the pane and handles scrolling.
 
 ## Frontend-only tabs
@@ -13,7 +13,7 @@ Choose a starting point by the data and interactions the plugin needs.
 | --- | --- | --- |
 | Standalone | `code-foundry plugin new review-list "$HOME" --template checklist` | Edit the labelled checkboxes and stable values in `ui/index.html`. Plain JavaScript stores completed IDs. |
 | React with host data | `code-foundry plugin new my-board "$HOME" --frontend` | Pulse includes a live board and a separate thread detail view. `--template pulse` selects the same starter. |
-| Go executable | `code-foundry plugin new my-tool "$HOME"` | The default `minimal` template starts with Go. See **Pair a packaged frontend with a Go backend** for a custom body. |
+| Go executable | `code-foundry plugin new my-tool "$HOME"` | The default `minimal` template. See **Pair a packaged frontend with a Go backend**. |
 
 In the generated `code-foundry-plugin-<name>` folder, edit `plugin.json`
 and the files in `ui/`. Run `code-foundry plugin dev "$PWD" --watch --follow=false`.
@@ -234,7 +234,7 @@ Decode the base64 `contents` of each part with a streaming UTF-8 decoder.
 The host caps patches at 4 MiB and files at 1 MiB. The raw "pr.file"
 result is base64 too.
 
-For UI 2 credentials use `cfView.credentials.status(key)` and open
+For credentials use `cfView.credentials.status(key)` and open
 `cfView.credentials.configure(key)` from a click. See the Keychain example
 in `host-api.md`. Keep raw values out of the page.
 
@@ -397,14 +397,11 @@ Use `cfView.subscribe` to paint the model and enable Retry only while
 directly from a user gesture. The backend receives `SurfaceAct.Action`
 and `SurfaceAct.Key` set to `retry`. Recheck business rules in the backend.
 A revision can omit an operation at any time. The host rejects stale action
-versions. The same operations work from Details and `plugin act --key`.
+versions. The same operations work from Details and `code-foundry plugin act <name> <surface> retry`.
 
 Use lowercase names of up to 64 characters for keys. Use letters, numbers
 and single hyphens. Avoid the reserved `cf-` action prefix. A page has up to
 128 actions and requests combined. Keys must be unique across both lists. The optional plain summary can use 1024 characters.
-The host advertises `view.page.v2`. Each `view/update` carries
-`uiVersion: 2`, `instance` and a `view` with the page fields above.
-The manifest and wire format must agree.
 
 ## Send form data to your Go backend
 
@@ -453,27 +450,20 @@ context's 10-second deadline. Disable duplicate submissions while waiting.
 A cancelled request may already have changed state. Check the model before
 retrying. See `testing.md` for headless calls.
 
-## Migrate an existing plugin
+## A plugin whose surfaces are not pages
 
-From the source folder run
-`go run github.com/alexwaumann/code-foundry/pluginsdk/cmd/pluginui@{{cf.sdkPin}} check`.
-Backend-only plugins need no UI declaration. If there is no Go toolchain,
-check the entries and set `uiVersion` manually for a frontend-only package.
+A package whose surfaces have no `uiVersion` 2 was made for an older Code Foundry, which drew
+them from components that the plugin sent. This one lists it, keeps its data, and says that it
+needs an update. To update it, take the current SDK and then:
 
-1. For an existing frontend-only package with valid assets, replace
-   `check` with `migrate` and review the manifest diff. The tool changes
-   only the manifest. It never starts the plugin.
-2. For a backend, give each surface an HTML entry. Move layout and local
-   input into the document. Replace `h.UpdateView` and calls to
-   `ui.NewPackagedView` with `h.UpdatePage`. Convert enabled event buttons
-   to named operations. Preserve scope, surface IDs, preferences
-   and backend work. Add `uiVersion` 2 once every surface is ready.
-3. Keep `protocol` at 1. Run `check` again. Verify the backend with
-   `plugin dev`, `plugin surface <name> <id> --model --json` and
-   `plugin act <name> <id> --key <key>` in a test instance. Add `--thread`
-   when linked. Verify both themes, narrow panes and keyboard access.
-4. Keep the old release usable until behavior and data have been verified.
-   For UI 1 examples during migration, see `legacy-pages.md`.
+1. Give each surface an HTML `entry` under `ui/` and set `"uiVersion": 2`. Keep `protocol` at 1
+   and the surface ids and scopes, so that open tabs and saved preferences stay.
+2. Move the layout, tabs, forms and menus into the document. Publish the data with
+   `h.UpdatePage`: a button without input becomes an action, a form a request, a secret field
+   `cfView.credentials`.
+3. Open its own threads and terminals in tabs (`owned.md`).
+4. Check it with `plugin dev`, `plugin surface <name> <id> --model --json` and
+   `plugin act <name> <id> <action>`, then in both themes, a narrow pane and by keyboard.
 
 ## Choosing where to keep state
 
@@ -509,9 +499,8 @@ effort and can be evicted. Closing a tab or restarting the app clears them.
   8 KiB of UTF-8 JSON and in-memory drafts take 800 KiB. Pass null to clear. React hooks use named fields
   of these same objects. Save the final selection on drop.
 - `await cfView.act(key)` asks to activate one of the keys in `actions` and returns
-  whether the plugin took it. Call directly from a click or key press. UI 2
-  publishes named operations. Legacy views expose enabled, idle event buttons
-  outside forms. The host supplies the context. An old version, missing user input or a pending action can
+  whether the plugin took it. Call directly from a click or key press. The
+  backend is told the tab that asked. An old version, missing user input or a pending action can
   decline the request. A timeout also returns false. Check the next model before
   retrying a request with side effects.
 - The document runs in a sandbox with an opaque origin. Inline scripts and
@@ -520,8 +509,8 @@ effort and can be evicted. Closing a tab or restarting the app clears them.
   navigation stay blocked. There is no Wails or thread-page API.
   The document can disappear whenever the tab leaves the screen. Put work that
   must go on without it in the plugin process.
-- The executable's model, actions, nodes and any inline HTML share the 256 KiB
-  encoded view budget (excluding log text). Packaged files have a separate
+- The executable's model, actions and requests share 256 KiB, encoded. For long lists and
+  logs, publish what is on screen and fetch the rest with a request. Packaged files have a separate
   4 MiB budget across all entries. Give the page a unique key and a short
   title for the switch.
 
@@ -531,8 +520,7 @@ The host updates CSS variables and `color-scheme` live. Start with
 `--cf-surface`, `--cf-text`, `--cf-text-muted`, `--cf-divider` and `--cf-accent`.
 You control the CSS. Check contrast in light and dark themes and resize from a
 narrow pane to full screen. Provide keyboard alternatives to dragging and keep
-focus visible. Try switching to Standard and back after changing the selection.
-Use `plugintest` with and without the capability. With the macOS app open,
+focus visible. With the macOS app open,
 run `code-foundry plugin surface my-board overview --design ./review-images`.
 See **Review layout and accessibility** in `testing.md` for the report and
 interactive checks. For a specific size and your active theme, use `--shot`.
@@ -545,5 +533,5 @@ code-foundry plugin surface pulse activity --thread "$thread" --shot /tmp/detail
 A shot opens a fresh document with saved preferences, the current model,
 reads and the first value of each watch. It cannot invoke commands,
 send actions or save edits. Unsaved drafts, scroll positions and the
-choice to show Standard or Details stay with the interactive tab. Try those
+choice to show Details stay with the interactive tab. Try those
 and the keyboard and pointer interactions in the app.

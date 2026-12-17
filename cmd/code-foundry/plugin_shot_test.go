@@ -35,7 +35,7 @@ type shotPlugins struct {
 func (f *shotPlugins) GetSurface(context.Context, *connect.Request[v1.GetSurfaceRequest]) (*connect.Response[v1.GetSurfaceResponse], error) {
 	return connect.NewResponse(&v1.GetSurfaceResponse{
 		State: &v1.SurfaceState{Instance: "hello/main/global", Phase: v1.SurfacePhase_SURFACE_PHASE_LIVE},
-		View:  &v1.SurfaceView{Instance: "hello/main/global", Version: 4, ViewJson: `{"type":"text","text":"hi"}`},
+		View:  &v1.SurfaceView{Instance: "hello/main/global", Version: 4, PageJson: `{"key":"main","title":"Main"}`},
 	}), nil
 }
 
@@ -82,7 +82,7 @@ func TestPluginSurfaceShot(t *testing.T) {
 		{name: "writes the PNG after the view", args: []string{"plugin", "surface", "hello", "main", "--shot", "out.png"},
 			res:      &v1.ShotSurfaceResponse{Png: pngBytes, Width: 420, Height: 900, ContentHeight: 600},
 			wantFile: true, wantShot: true,
-			wantStdout: []string{"view version 4:", `"text": "hi"`, "screenshot: /work/out.png (420 by 900 CSS px, 2 by 3 px)"}},
+			wantStdout: []string{"view version 4:", `"title": "Main"`, "screenshot: /work/out.png (420 by 900 CSS px, 2 by 3 px)"}},
 		{name: "a taller view says what to pass", args: []string{"plugin", "surface", "hello", "main", "--shot", "out.png", "--width", "600", "--height", "800"},
 			res:      &v1.ShotSurfaceResponse{Png: pngBytes, Width: 600, Height: 800, ContentHeight: 1640},
 			wantFile: true, wantShot: true, wantW: 600, wantH: 800,

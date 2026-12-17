@@ -7,7 +7,8 @@ import { readingShared } from "./sharedPreferences";
 
 interface TabState {
   tabId: string;
-  standard?: boolean;
+  /** The app's side of the tab shows in place of the page: its details, or the original view. */
+  other?: boolean;
   draft?: unknown;
   dialogs?: Map<string, DialogDraft>;
   scroll?: { x: number; y: number };

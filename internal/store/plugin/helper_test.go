@@ -109,7 +109,7 @@ func okPlugin() pluginsdk.Plugin {
 				return res, nil
 			},
 			"flag": func(ctx context.Context, h *pluginsdk.Host, _ pluginsdk.CommandRequest) (pluginsdk.CommandResult, error) {
-				_ = h.UpdateView("i", map[string]any{"nodes": []any{}})
+				_ = h.UpdatePage("i", pluginsdk.Page{Key: "page", Title: "Page"})
 				err := h.SetFlag(ctx, pluginsdk.Flag{ThreadID: "t", Level: pluginsdk.FlagAttention})
 				return msg(fmt.Sprintf("code %d: %v", pluginsdk.ErrorCode(err), err))
 			},

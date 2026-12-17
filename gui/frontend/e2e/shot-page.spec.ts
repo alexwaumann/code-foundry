@@ -21,11 +21,10 @@ async function openDemo(page: Page, width: number): Promise<void> {
   await expect(page.locator("html")).toHaveAttribute("data-shot-ready", /^\d+$/);
 }
 
-test("the stage is the window's width and the ready mark carries the full height", async ({ page }) => {
+test("the stage is the window's width and the ready mark its height", async ({ page }) => {
   await openDemo(page, 420);
   const stage = page.getByTestId("shot-stage");
   expect((await stage.boundingBox())?.width).toBe(420);
   await expect(stage.getByTestId("plugin-surface")).toHaveAttribute("data-phase", "live");
-  // The demo's overview is taller than the window: the mark is its unrolled height.
-  expect(Number(await page.locator("html").getAttribute("data-shot-ready"))).toBeGreaterThan(700);
+  await expect(page.locator("html")).toHaveAttribute("data-shot-ready", "700");
 });

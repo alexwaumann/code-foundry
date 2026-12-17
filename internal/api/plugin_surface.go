@@ -55,7 +55,7 @@ func surfaceStateToProto(s *plugin.SurfaceState) *v1.SurfaceState {
 }
 
 func surfaceViewToProto(v *plugin.SurfaceView) *v1.SurfaceView {
-	return &v1.SurfaceView{Instance: v.Instance, Version: v.Version, ViewJson: string(v.JSON), HostRendered: v.HostRendered}
+	return &v1.SurfaceView{Instance: v.Instance, Version: v.Version, PageJson: string(v.JSON)}
 }
 
 func surfaceUpdateToProto(u plugin.SurfaceUpdate) *v1.SurfaceUpdate {
@@ -70,12 +70,6 @@ func surfaceUpdateToProto(u plugin.SurfaceUpdate) *v1.SurfaceUpdate {
 		}
 		view.PreferencesId = u.View.PreferencesID
 		return &v1.SurfaceUpdate{Update: &v1.SurfaceUpdate_View{View: view}}
-	case u.Append != nil:
-		a := &v1.SurfaceLogAppend{Instance: u.Append.Instance, Version: u.Append.Version, Key: u.Append.Key, Text: u.Append.Text}
-		for _, l := range u.Append.Lines {
-			a.Lines = append(a.Lines, &v1.SurfaceLogLine{Text: l.Text, Tone: l.Tone})
-		}
-		return &v1.SurfaceUpdate{Update: &v1.SurfaceUpdate_Append{Append: a}}
 	case u.Toast != nil:
 		return &v1.SurfaceUpdate{Update: &v1.SurfaceUpdate_Toast{Toast: &v1.SurfaceToast{Instance: u.Toast.Instance, Level: u.Toast.Level, Text: u.Toast.Text, Description: u.Toast.Description}}}
 	}
@@ -140,7 +134,7 @@ const getSurfaceSettle = 200 * time.Millisecond
 // sending views without pause does not hold the call longer.
 const maxSurfaceSettle = 30 * time.Second
 
-// GetSurface opens an instance, waits for a view, and returns it with its elements.
+// GetSurface opens an instance, waits for a view, and returns it.
 // With settle_ms it then waits until no new view has come for that long.
 func (h *Plugin) GetSurface(ctx context.Context, req *connect.Request[v1.GetSurfaceRequest]) (*connect.Response[v1.GetSurfaceResponse], error) {
 	return h.getSurface(ctx, req, nil)
@@ -195,7 +189,8 @@ loop:
 					break loop
 				case surfacePending(u.State):
 					settle = nil
-				case view != nil:
+				case view != nil, u.State.PluginState == plugin.StateFailed:
+					// Of a plugin that failed there is at most a cached view still to come.
 					settle = time.After(getSurfaceSettle)
 				}
 			case u.View != nil:
@@ -224,11 +219,6 @@ loop:
 	}
 	if visitErr != nil {
 		return nil, visitErr
-	}
-	if view != nil && visit == nil {
-		for _, el := range h.surfaces.SurfaceElements(view.Instance, view.Version) {
-			out.Elements = append(out.Elements, &v1.SurfaceElement{Key: el.Key, Kind: el.Kind, Action: el.Action, Label: el.Label, Form: el.Form, Args: el.Args, Node: el.Node, Yes: el.Yes})
-		}
 	}
 	return connect.NewResponse(out), nil
 }
@@ -281,7 +271,7 @@ func (h *Plugin) settleSurface(ch <-chan plugin.SurfaceUpdate, out *v1.GetSurfac
 	}
 }
 
-// Act forwards an action on a view element to the plugin.
+// Act forwards one of the page's actions to the plugin.
 func (h *Plugin) Act(ctx context.Context, req *connect.Request[v1.SurfaceActRequest]) (*connect.Response[v1.SurfaceActResponse], error) {
 	if err := h.needSurfaces(); err != nil {
 		return nil, err
@@ -300,13 +290,6 @@ func (h *Plugin) Act(ctx context.Context, req *connect.Request[v1.SurfaceActRequ
 	}
 	if m.GetInstance() == "" {
 		ar.Ref = surfaceRefFromProto(m.GetRef())
-	}
-	if m.Value != nil {
-		v := m.GetValue()
-		ar.Value = &v
-	}
-	if m.GetValues() != nil {
-		ar.Values = m.GetValues().AsMap()
 	}
 	ver, err := h.surfaces.Act(ctx, ar)
 	if err != nil {

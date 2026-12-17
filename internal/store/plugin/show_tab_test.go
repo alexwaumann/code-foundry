@@ -51,6 +51,7 @@ func TestShowCommandOpensALinkedTab(t *testing.T) {
 		thread   string // the tab's thread
 		existing bool
 		focus    bool
+		scope    string // in the tab's key; "" for the thread's own
 	}{
 		{name: "a thread's model: beside it, the user's focus stays", verb: "plugin.surf.show.panel", uctx: fromThread, thread: "s-1"},
 		{name: "again: the same tab", verb: "plugin.surf.show.panel", uctx: fromThread, thread: "s-1", existing: true},
@@ -58,7 +59,7 @@ func TestShowCommandOpensALinkedTab(t *testing.T) {
 		{name: "a page: the same tab, the user's focus stays", verb: "plugin.surf.show.panel", uctx: command.Context{Origin: command.OriginPage, ActiveThreadID: "s-1"}, thread: "s-1", existing: true},
 		{name: "the model with --focus", verb: "plugin.surf.show.panel", args: map[string]string{"focus": "true"}, uctx: fromThread, thread: "s-1", existing: true, focus: true},
 		{name: "the app: focused", verb: "plugin.surf.show.panel", uctx: command.Context{ActiveView: "thread", ActiveThreadID: "s-2"}, thread: "s-2", existing: true, focus: true},
-		{name: "a pull request surface is the thread's too", verb: "plugin.surf.show.checks", uctx: fromThread, thread: "s-1"},
+		{name: "a pull request surface is the thread's too", verb: "plugin.surf.show.checks", uctx: fromThread, thread: "s-1", scope: "pr:o/r#1"},
 	}
 	// s-1's pull request has a GitHub Actions check, which the checks surface asks for.
 	e.facts.mu.Lock()
@@ -76,10 +77,14 @@ func TestShowCommandOpensALinkedTab(t *testing.T) {
 			}
 			out := res.JSON.(plugin.ShowResult)
 			_, _, tb := store.Snapshot().State.FindTab(out.Tab)
-			if tb == nil || tb.Thread != tc.thread || tb.Kind == "" || len(tb.Params) != 0 || out.Existing != tc.existing {
+			if tb == nil || tb.Thread != tc.thread || tb.Kind == "" || tb.Params["scope"] != tc.scope || out.Existing != tc.existing {
 				t.Fatalf("tab %+v, result %+v", tb, out)
 			}
-			if tb.Key != "plugin:surf/"+tb.Kind[len("plugin.surf."):]+"/thread:"+tc.thread {
+			scope := tc.scope
+			if scope == "" {
+				scope = "thread:" + tc.thread
+			}
+			if tb.Key != "plugin:surf/"+tb.Kind[len("plugin.surf."):]+"/"+scope {
 				t.Errorf("key %s", tb.Key)
 			}
 			if got := focused() == out.Tab; got != tc.focus {

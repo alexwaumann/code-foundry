@@ -53,13 +53,10 @@ async function loadPlugins(): Promise<void> {
   usePluginsStore.setState((s) => applyPluginEvent(s, { kind: "snapshot", plugins }));
 }
 
-/** The surface's full height: its frame with the scroll area unrolled. */
-function measure(): number {
-  const surface = document.querySelector<HTMLElement>('[data-testid="shot-stage"] [data-testid="plugin-surface"]');
-  if (!surface) return window.innerHeight;
-  const scroll = surface.querySelector<HTMLElement>("[data-scroll-root]");
-  return surface.getBoundingClientRect().height + (scroll ? scroll.scrollHeight - scroll.clientHeight : 0);
-}
+const shown = () => document.querySelector<HTMLElement>('[data-testid="shot-stage"] [data-testid="plugin-surface"]');
+
+/** The surface's height here. What its page's document has beyond that comes with the page's paint. */
+const measure = () => shown()?.getBoundingClientRect().height ?? window.innerHeight;
 
 const frame = () =>
   new Promise<void>((resolve) => {
@@ -82,13 +79,11 @@ const report = (r: ShotReport) => {
     reportShotToHost(r);
     return;
   }
-  const surface = document.querySelector<HTMLElement>('[data-testid="shot-stage"] [data-testid="plugin-surface"]');
-  const scroll = surface?.querySelector<HTMLElement>("[data-scroll-root]");
-  const overflow = (el: HTMLElement | null | undefined) => el ? el.scrollWidth - el.clientWidth : 0;
+  const surface = shown();
   reportShotToHost({
     ...r,
     scheme: document.documentElement.style.colorScheme,
-    overflowX: Math.max(r.overflowX ?? 0, overflow(surface), overflow(scroll)),
+    overflowX: Math.max(r.overflowX ?? 0, surface ? surface.scrollWidth - surface.clientWidth : 0),
   });
 };
 

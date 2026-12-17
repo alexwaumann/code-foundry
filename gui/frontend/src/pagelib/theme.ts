@@ -53,8 +53,8 @@ export function appTheme(indexCss: string): string {
   return out.join("\n") + "\n";
 }
 
-/** What a document's rules are written under in the app: a thread, a plugin's node, a File tab. */
-const DOCUMENT_PARENTS = /(?::is\(\.cf-thread, \.cf-plugin-md\)|\.cf-(?:thread|file-md)) (?=\.(?:cf-markdown|cf-code|hljs)\b)/g;
+/** What a document's rules are written under in the app: a thread or a File tab. */
+const DOCUMENT_PARENTS = /\.cf-(?:thread|file-md) (?=\.(?:cf-markdown|cf-code|hljs)\b)/g;
 
 /**
  * The look of a Markdown file in the app, for an element of a page with the class

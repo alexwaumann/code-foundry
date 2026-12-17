@@ -1,14 +1,14 @@
 ---
 name: code-foundry-plugin
-description: "Build, debug and publish a Code Foundry plugin. Use for packaged HTML, CSS and JavaScript, Go plugins, tabs, commands, event subscriptions, plugin.json, cfView, pluginsdk, pluginsdk/ui or plugintest, for the code-foundry plugin dev, logs, surface or act commands, or for a plugin registry."
+description: "Build, debug and publish a Code Foundry plugin. Use for packaged HTML, CSS and JavaScript, Go plugins, tabs, commands, event subscriptions, plugin.json, cfView, pluginsdk or plugintest, for the code-foundry plugin dev, logs, surface or act commands, or for a plugin registry."
 ---
 
 # Building a Code Foundry plugin
 
 {{cf.provenance}}
 
-Use `uiVersion: 2`. Standalone (`global`) and linked (`thread`) surfaces can
-coexist. Read `reference/pages.md` before building a page.
+Every surface is an HTML page of the package (`uiVersion: 2`). Standalone (`global`) and
+linked (`thread`) surfaces can coexist. Read `reference/pages.md` before building a page.
 
 - **Frontend only.** Start with `code-foundry plugin new <name> <dir> --template checklist`
   for HTML, CSS and plain JavaScript or use `--frontend` for React. Use the
@@ -25,14 +25,13 @@ coexist. Read `reference/pages.md` before building a page.
 |---|---|
 | Commands, surfaces, `when` | `manifest.md` |
 | Find an icon name (search, do not read) | `icons.md` |
-| Build a page, migrate an old one | `pages.md`, data, Go too: `reads.md` |
+| Build a page | `pages.md`, data, Go too: `reads.md` |
 | Read, find, show or open files | `files.md` |
 | File, Diff, PR tabs | `views.md` |
 | Open tabs, PRs, links, terminals, stage text | `navigation.md` |
 | Use the network | `network.md` |
 | Git, threads | `git.md`, `threads.md` |
 | Settings, plugins, themes, updates | `app.md` |
-| Maintain UI 1 | `legacy-pages.md`, `primitives.md`, `nodes.md`, `forms.md`, `ui-layout.md` |
 | Call the host: `h.Log`, `h.DataDir`, Invoke, notifications, context facts, session env, secrets, toasts | `host-api.md` |
 | React to daemon events | `events.md` |
 | Let agents wait on the plugin | `wakes.md` |
@@ -47,9 +46,8 @@ coexist. Read `reference/pages.md` before building a page.
 
 ## Before changing a plugin
 
-If it has surfaces but omits `uiVersion` or declares 1, see the migration
-steps in `reference/pages.md`. The Go component schema is deprecated. Keep
-working layouts intact until the new page covers their behavior.
+If it has surfaces but no `uiVersion` 2, this Code Foundry does not run it: see
+"A plugin whose surfaces are not pages" in `reference/pages.md`.
 
 Check its code against `reference/removals.md` (`code-foundry plugin removals`). For each
 deprecated or retired call, tell the user which, since when and what

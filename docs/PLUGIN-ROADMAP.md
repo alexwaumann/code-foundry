@@ -17,7 +17,7 @@ are the starting point.
 | Step | Deliverable | Evidence for completion |
 | --- | --- | --- |
 | 1 | Dedicated WebKit | Full HTML file and page tabs, expanded thread pages and custom plugin pages use dedicated views on macOS. Verify focus, typing, zoom, drag, overlays, consent, reload and recovery. |
-| 2 | UI contract and migration | Declare a UI version. Separate data, actions and fallback metadata from layout. Deprecate the Go component schema. Ship working examples, author guidance, a compatibility check and migration tooling. |
+| 2 | UI contract | Declare a UI version. Separate data, actions and fallback metadata from layout. Every surface is an HTML page. Ship working examples and author guidance. |
 | 3 | Public data and actions | Shared, typed resources, cancellable reads, subscriptions, confirmation outcomes and validated requests to an optional backend. Exercise headless parity. |
 | 4 | Navigation | Parameterized tabs, stable identity, deep links, restoration, focus and explicit operations for opening related views. |
 | 5 | Preinstalled packages | Ordinary plugin consent, update and removal behavior, editable copies and a user-selected default for each supported view. |
@@ -33,7 +33,7 @@ outside this plan. Keep host terminals and threads in companion tabs.
 
 ## Implementation record
 
-The [UI 2 contract](notes/plugin-ui-contract.md),
+The [page contract](notes/plugin-ui-contract.md),
 [public resources](notes/plugin-resources.md),
 [page actions](notes/plugin-page-actions.md),
 [backend requests](notes/plugin-backend-requests.md) and
@@ -97,7 +97,7 @@ of the future artifact library. These are plans for the public SDK.
    installed plugins. [HTML artifact tabs](notes/active-artifact-tabs.md)
    now share the **Keep active while open** budget with plugins.
 7. Build on [private plugin credentials](notes/private-credentials.md).
-   [UI 2 plugin pages](notes/page-credentials.md) and [verified HTML
+   [Plugin pages](notes/page-credentials.md) and [verified HTML
    artifacts](notes/artifact-credentials.md) share a native editor and can
    check for their own saved keys. Plugin backends can now [request
    separate read and replacement grants](notes/credential-sharing.md).
@@ -144,36 +144,16 @@ future initiatives. Neither is required to decide how to render plugin pages.
   the command registry and the event infrastructure in core. Host operations
   remain authoritative. Plugins build views and workflows around them.
 
-## Retiring the declarative Go layout
+## The UI version
 
-Use a separate manifest field, `uiVersion`. Keep the executable communication
-`protocol`, plugin release `version`, `minHostVersion` and preference schema
-independent. The [page contract](notes/plugin-ui-contract.md) is UI 2.
-The host validates supported versions and the actual contract.
-Changing a number alone cannot convert a legacy layout.
+The manifest field `uiVersion` is independent of the executable communication `protocol`, the
+plugin release `version`, `minHostVersion` and the preference schema. The
+[page contract](notes/plugin-ui-contract.md) is 2, and a plugin with surfaces needs it. The
+host validates the number and the actual contract.
 
-1. Introduce the new contract and mark the old authoring path deprecated.
-   Keep legacy plugins working during migration. Declare typed actions
-   independently of buttons. Preserve validation, version checks, cancellation,
-   headless inspection, CLI invocation, host-owned Details, errors and Retry.
-   Make forms, dynamic arguments and backend replies possible without a second
-   layout. Update scaffolding and the agent skill for both authoring paths.
-2. Track migration of **all four published plugins**. Verify released packages
-   on the new contract, data retention and upgrade behavior.
-   Keep the legacy renderer until all four have migrated. The removal gate is
-   independent of the PR benchmark and is not tied to a release date.
-3. At retirement, gracefully disable incompatible UI plugins, including local
-   and dev installs missing the field or below the supported minimum. Leave
-   backend-only plugins alone. Keep the installation and data. Check before
-   starting an executable or registering its commands. Show **Plugin update
-   required**, the detected version or missing field, the minimum supported
-   version and an actionable explanation in Settings and the CLI. Offer an
-   update when available. Otherwise link to migration instructions for an
-   author or agent. Distinguish a plugin requiring a newer host. Preserve a
-   user's explicit disabled choice on upgrade.
-4. Remove the legacy renderer, layout builders, validators and obsolete
-   authoring references. Keep the version check, useful diagnostics and the
-   migration guide. Test a local unversioned plugin after removal.
+A plugin with surfaces and another `uiVersion` stays installed, with its data and its place in
+the layout, and nothing of it starts. Settings, `plugin list` and its open tabs say that it was
+made for an older Code Foundry and needs an update. Backend-only plugins need no `uiVersion`.
 
 ## What the PR audit found
 
@@ -185,12 +165,12 @@ in #1114). It establishes gaps, not measured performance.
 | Data | The plugin `gh` feed gives change notifications. Its initial events cannot populate the dashboard. `pr.checks` works for a known target. An executable can force `pr.refresh`, which loses cached-first behavior. Expose viewer, dashboard, branch, detail and reviewer resources with stable keys, loading, freshness, partial errors and truncation. Reuse host polling, caching, watch leases and invalidation. |
 | Identity | Today's PR scope resolves the first linked PR of a thread. Pass a typed repository and number independently of selection. Keep dashboard identity per space, detail and diff identities per space and case-normalized repo/number, and file selection independent of tab identity. |
 | Actions | Executable pages activate fixed button keys. Editable review text and search require validated inputs. Confirmation handoff currently tells the caller that a question was asked. Return correlated completion, refusal, cancellation and failure. Recheck current head and revision in the host. Never replay a mutation on remount. |
-| Scale | A standard view is capped at 256 KiB. Frontend arguments and drafts each have 8 KiB limits. The 2 MiB result limit is smaller than a 4 MiB diff. Use paged or bounded reads, file identity by commit, cancellation and appropriate draft storage. The first description task has index zero, which the current positive-integer bridge rejects. |
+| Scale | A backend's page is capped at 256 KiB. Frontend arguments and drafts each have 8 KiB limits. The 2 MiB result limit is smaller than a 4 MiB diff. Use paged or bounded reads, file identity by commit, cancellation and appropriate draft storage. The first description task has index zero, which the current positive-integer bridge rejects. |
 | Shell | Provide navigation to native PR and diff views, links and clipboard. Support keyboard reveal, shortcuts, sidebar counts, palette and composer discovery, tab icons, focus and restoration. Keep worktree creation, agent routing, destructive prompts and GitHub access in the host. |
 | Distribution | Embedded starter sources are not an installation lifecycle. Give bundled packages a stable identity. Preserve consent, disablement, explicit removal and user-owned installations across upgrades. Keep editable copies independent. |
 
 Useful starting points include the [page operations](../pluginsdk/pageapi/pageapi.go),
-[bridge validation](../internal/store/plugin/frontend_call.go), [page actions](../pluginsdk/ui/page.go),
+[bridge validation](../internal/store/plugin/frontend_call.go), [page actions](../pluginsdk/page.go),
 [scope resolution](../internal/store/plugin/surface.go), [GitHub resources](../gui/frontend/src/stores/gh.ts),
 [dashboard](../gui/frontend/src/components/prs/PullRequestsPage.tsx),
 [detail](../gui/frontend/src/components/pr/PullRequestSurface.tsx) and

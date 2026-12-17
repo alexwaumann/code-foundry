@@ -22,7 +22,7 @@ h := plugintest.Start(t, plugin(), plugintest.Options{
 		// answers the plugin's host/invoke calls; nil answers "unknown command"
 		return pluginsdk.CommandResult{Message: "sent"}, nil
 	},
-	Capabilities: []string{"surfaces", "view.tabs"}, // what h.HasCapability sees; nil = the real host's (plugintest.HostCapabilities)
+	Capabilities: []string{"surfaces", "view.page.v2"}, // what h.HasCapability sees; nil = the real host's (plugintest.HostCapabilities)
 	Secrets:      map[string]string{"token": "t0k"},  // stored before Init runs
 	DataDir:      dir,                                // default t.TempDir(); h.DataDir() returns it
 	Data:         []plugintest.Data{plugintest.DataOf(pageapi.PRBranch, args, value)}, // what pluginsdk.Read and Watch get
@@ -38,22 +38,18 @@ Drive it like the host:
 | `h.Command(ctx, "greet", args, uctx)` | `command/invoke`: returns the plugin's `CommandResult` or error |
 | `h.OpenSurface(ctx, instance, "status", uctx)` | `surface/open` + `visibility true` |
 | `h.OpenSurfaceWith(ctx, pluginsdk.SurfaceOpen{Instance, Surface, Context, Facts})` | the same with facts: a `pr` surface's `Facts["pr"]` (`json.RawMessage(`{"repo":"octo/app","number":12,"url":"…"}`)`) and the facts its `when` reads |
-| `h.Act(ctx, pluginsdk.SurfaceAct{Instance, Kind, Action, Key, Data, Value, Values})` | `surface/act` (Version 0 = the latest); a tab or master-detail row's act is shaped from the latest view as the host does (kind, node, `Value` the key, no `Values`; the wrong kind is refused), others go as given |
-| `h.Search(ctx, instance, field, query)`, `h.Results(instance, field, query)`, `h.Pick(ctx, instance, field, values...)` | a picker: send the `search` act as the host does (2+ characters, the form's values); the results the latest view shows for that query (false: "Searching…"); a select's `change` act with values it shows (a disabled one is refused) |
-| `h.PickDate(ctx, instance, key, "2026-11-14")` | a date field's `change` act as the host sends it on a pick ("" is Clear): the field's event, `Field`, `Value` the day, `Values` its form's; refuses a field without a change event, a non-ISO day or one outside min..max (for a submit, put the day in `Values`) |
-| `h.PickItem(ctx, instance, key)` | picks a menu item (a row's, the header's or a button's, in a submenu too) from the latest view as the GUI does: a `click` with its event and data; refuses a disabled item, a submenu, and a command, URL or copy item (the host's) |
-| `h.Check(ctx, inst, row, true)`, `h.Move(ctx, inst, row, after)`, `h.AddRow(ctx, inst, list, text)`, `h.EditRow(ctx, inst, row, text)` | a list's interactive rows, shaped from the latest view as the host does; refused when the list or row lacks it or the value is one the host never sends |
-| `h.Sort(ctx, inst, column, dir)`, `h.TableRows(inst, table)` | a table header's `sort` act as the host sends it (`dir` "" asks for what a click would: the sorted column's other direction, else its first); the table's row keys in the latest view, in order |
+| `h.Act(ctx, pluginsdk.SurfaceAct{Instance: inst, Action: "retry"})` | one of the page's actions (Version 0 = the latest). The daemon refuses one that the page does not have now; here it reaches the handler |
+| `h.RequestPage(ctx, pluginsdk.PageRequest{Instance: inst, Name: "set-count", Input: json.RawMessage(`{"count":1}`)}, &reply)` | one of the page's requests, its reply decoded into `reply` |
 | `h.Visibility(instance, false)`, `h.CloseSurface(instance)`, `h.CloseSurfaceFor(instance, pluginsdk.CloseContextGone)` | visibility and close notifications (`CloseSurface` says `idle`) |
 | `h.Event(pluginsdk.Event{Subscription: "sub-1", Event: json.RawMessage(...)})` | an `events/event` |
 | `h.Ping(ctx)`, `h.Shutdown(ctx)` | ping; shutdown and what `Serve` returned |
-| `h.SetSecret(key, value)` | a secret as if the user had stored it (a form with `store`) |
+| `h.SetSecret(key, value)` | a secret as if the user had stored it |
 | `h.SetData(plugintest.DataOf(pageapi.PRBranch, args, value))`, `h.SetData(plugintest.DataError(pageapi.PRBranch, args, pageapi.Unavailable, "offline"))` | what a resource answers from now on, for the arguments that the plugin gives: its watches hear it if what they select changed, and after `Unavailable` or `Failed` still have the value from before (`Kept`). Anything else is `not-found`. Refuses a wrong path as the host does |
 | `h.SubscribeWake("tick", args, uctx)`, `h.SubscribeWakeWith(pluginsdk.WakeSubscription{…})`, `h.UnsubscribeWake(id)` | `wake/subscribed` (`SubscribeWake` repeats; `SubscribeWakeWith` with `Repeat: false` is a one-shot the fake removes after its first fire, sending `wake/unsubscribed`; an existing id is a restart's re-arm) and `wake/unsubscribed` |
 | `h.PressAction(ctx, key, 0)`, `h.DismissNotification(key)` | the user on a notification: a command action runs the plugin's command with its args and no context (send, start and open are recorded: `h.PressedActions()`), then resolves it if the action does; dismissing keeps a re-post of the same content dismissed |
 
-And read what the plugin did: `h.View(instance)` (the last view's JSON), `h.Version(instance)`,
-`h.Appends()`, `h.Toasts()`, `h.Logs()`, `h.Flags()`, `h.Contexts()`, `h.Environments()`,
+And read what the plugin did: `h.View(instance)` (the last page's JSON), `h.Version(instance)`,
+`h.Toasts()`, `h.Logs()`, `h.Flags()`, `h.Contexts()`, `h.Environments()`,
 `h.Subscriptions()`, `h.DataWatches()` (those it has now: a closed surface has none left),
 `h.Invocations()` (allowed or not), `h.Secret(key)`, and the
 wake fires: `h.WakeFires()` (each `WakeFire`) with `h.WakeDelivered()` (how many of the fake's
@@ -70,9 +66,9 @@ key rules and routes a fire's notification as the host does: subscribe a thread
 asynchronously (a goroutine, a notification). It checks the condition at once, after
 every call the plugin makes to the host, and every 20 ms, so the condition may read the
 plugin's own state too (behind its mutex). On timeout it fails the test with the
-plugin's last log lines: a view `UpdateView` refused inside a goroutine shows up there
-(the previous view stays, so a test waiting for "loaded" just times out). Calls that are
-requests (`UpdateView`, `SetFlag`, `Invoke`, secrets) are recorded before the plugin's
+plugin's last log lines: a page `UpdatePage` refused inside a goroutine shows up there
+(the previous one stays, so a test waiting for "loaded" just times out). Calls that are
+requests (`UpdatePage`, `SetFlag`, `Invoke`, secrets) are recorded before the plugin's
 handler returns, so after `h.Act` or `h.Command` returns their effects are visible
 without waiting; notifications (`Log`, `Toast`, `SetContext`) and anything from another
 goroutine need `WaitFor`.
@@ -90,7 +86,7 @@ func TestManifest(t *testing.T) {
 	if err != nil || len(warnings) > 0 {
 		t.Fatalf("plugin.json: %v %v", err, warnings)
 	}
-	if m.Version != version { // the Go constant a view or log shows: a bump cannot miss one
+	if m.Version != version { // the Go constant a page or log shows: a bump cannot miss one
 		t.Errorf("plugin.json says %s, main.go %s", m.Version, version)
 	}
 	p := plugin()
@@ -115,31 +111,23 @@ for _, tt := range []struct{ args map[string]string; want, err string }{
 }
 ```
 
-**Every view valid, every act handled.** Decode the view and run `Validate` (the host's
-checks, so a view that passes here is accepted), then act and check the next view:
+**Every action handled.** `UpdatePage` validates as the host does, so an error from the factory
+or from `Act` says what is wrong with a page. Act and check the next model:
 
 ```go
 const inst = "ci/runs/thread:s-1" // <plugin>/<surface>/<scope>: any string works here
 if err := h.OpenSurface(ctx, inst, "runs", pluginsdk.UiContext{ThreadID: "s-1"}); err != nil {
 	t.Fatal(err)
 }
-view := func() ui.View {
-	raw, _ := h.View(inst)
-	var v ui.View
-	if err := json.Unmarshal(raw, &v); err != nil { t.Fatal(err) }
-	if err := v.Validate(); err != nil { t.Fatalf("invalid view: %v", err) }
-	return v
-}
-if err := h.Act(ctx, pluginsdk.SurfaceAct{Instance: inst, Key: "log"}); err != nil { // a tab: the host's shape
+if err := h.Act(ctx, pluginsdk.SurfaceAct{Instance: inst, Action: "retry"}); err != nil {
 	t.Fatal(err)
 }
-if v := view(); v.Tabs.Active != "log" { t.Errorf("active tab %s", v.Tabs.Active) }
+raw, _ := h.View(inst)
+var page struct{ Model runsModel `json:"model"` }
+if err := json.Unmarshal(raw, &page); err != nil || page.Model.Queued != 1 {
+	t.Errorf("after retry: %s (%v)", raw, err)
+}
 ```
-
-A form submit with a stored secret arrives as `{"key": "token", "stored": true}` in
-`act.Values` (read it with `act.Stored("token")`); in a test, `h.SetSecret("token", "t0k")`
-plus `Values: map[string]any{"token": map[string]any{"key": "token", "stored": true}}` is
-what the host would send.
 
 **Restarts**: state that must survive a restart lives in `h.DataDir()` (and secrets).
 Start one host with a `DataDir`, act, shut it down, start a second with the same
@@ -154,7 +142,7 @@ reports it sensibly.
 snapshot first, `Snapshot: true`), then `WaitFor` the effect (a flag, a view, a log
 line). Wait on the last thing the plugin does, not an intermediate counter.
 
-**Secrets**: assert no log line, toast or view contains a secret's value
+**Secrets**: assert no log line, toast or page contains a secret's value
 (`strings.Contains(fmt.Sprint(h.Logs()), value)`).
 
 **Time**: inject a clock (`now func() time.Time`) into the plugin's state rather than
@@ -177,12 +165,12 @@ Check every message about an event ends with `pluginsdk.WakeHint(...)`.
 
 ## What plugintest does not do
 
-It does not evaluate `when` clauses, ask a command's `confirm`, check that command
-buttons name a command that exists, coalesce views, keep log buffers, or store secrets from forms. Those are the daemon's:
+It does not evaluate `when` clauses, ask a command's `confirm`, coalesce pages or run the
+HTML. Those are the daemon's and the app's:
 after `go test ./...` passes, run the plugin for real (the skill's loop, steps 5 and 6)
 and check `code-foundry plugin list` (state, NOTE), `plugin logs <name>` (no refused
-views or calls), `plugin surface` for each surface and `plugin act` for each event.
-`plugin surface` prints the view the host accepted and the elements an act can name.
+pages or calls), `plugin surface` for each surface and `plugin act` for each action.
+`plugin surface` prints the model the page gets and the actions and requests it has.
 
 ## Inspect a custom page without opening a window
 
@@ -198,14 +186,11 @@ code-foundry plugin surface pulse activity --thread "$thread" --model --json
 
 Read `instance`, `version`, `kind`, `model` and `actions`. A standalone view
 and a linked one can have different models and operations. `--model`
-omits package files, inline HTML, storage and document handles. The model
+omits package files, storage and document handles. The model
 contains whatever the plugin published, so treat it as application data.
-For a native view, omit `--model` to see the host nodes and element keys.
 
-- **Executable plugins** publish the model and action keys for inline and
-  packaged pages. Use the same `plugin act --key` as for a button. For
-  example, in Hello, select `run-list`, inspect `--model`, then use a
-  Rerun key from `actions` and read the queued count again.
+- **Executable plugins** publish the model and the action keys. Run one with
+  `plugin act <name> <surface> <action>` and read the model again.
 - **Backend requests** take JSON input and return `data` to the caller.
   For Minimal, inspect `requests` in the model and run
   `code-foundry plugin act minimal status --thread "$thread" --request set-count --args '{"count":0}' --json`.
@@ -316,12 +301,11 @@ home directory; so must an unpacked release tarball you try):
   that rewrites a watched file with new content every time loops: generate into an
   ignored folder.
 
-- `code-foundry plugin <name> <command> [args] --thread <id>`: a command, as its view
-  button would run it.
+- `code-foundry plugin <name> <command> [args] --thread <id>`: a command, as the palette
+  would run it.
 - `code-foundry plugin surface <name> <surface> --thread <id>` opens the surface for that
-  thread as its tab would and prints the view the host accepted and the elements an
-  act can name (a command button with its args). It returns at the first view: a surface
-  that renders "Loading" first shows that; add `--settle 2s` to wait until no new view
+  thread as its tab would and prints what its page is given: the model, the actions and the
+  requests. It returns at the first one: a surface that says it is loading first shows that; add `--settle 2s` to wait until no new view
   has come for 2 s (at most 30 s), or watch:
   `code-foundry plugin surface <name> <surface> --thread <id> --watch > /tmp/view.txt &
   pid=$!; sleep 5; kill $pid`. The instance stays open 10 minutes after the last look.
@@ -329,21 +313,17 @@ home directory; so must an unpacked release tarball you try):
   too.
 - **Look at what you drew**: `code-foundry plugin surface <name> <surface> --thread <id>
   --shot /tmp/s.png` prints the view, then writes a PNG of it as the open app draws it (in
-  its theme, 420 by 900 CSS px, about a pane beside a thread; `--width`, `--height`: try 300). Read the PNG: a valid view can
+  its theme, 420 by 900 CSS px, about a pane beside a thread; `--width`, `--height`: try 300). Read the PNG: a page can
   still be cramped, cut off or unreadable. A view taller than the shot says which
   `--height` to pass. With the app closed it prints the reason and exits 1; it never
-  opens the app. A custom view draws its WebKit page with the host header
-  and controls. A page that fails returns the reason ("When a page fails"). The shot waits
+  opens the app. A page that fails returns the reason ("When a page fails"). The shot waits
   for the initial data and fonts. It does not wait for arbitrary application
   timers or capture the current tab's transient state.
-- `code-foundry plugin act <name> <surface> <event> --thread <id>` acts as a click: the
-  event name positionally or `--key <element key>`, `tab --key <tab key>` for a tab,
-  `--value` for a field's change, `--values '{"field": "…"}'` for a submit. An event goes
-  to the plugin; a command button (`--key <button>`, or its command name positionally)
-  runs its command with the tab's context, as the GUI does (a form's values become its
-  args; a command that asks first needs `--yes`), and prints the command's result. Then
-  it prints the view once no new one has come for `--settle` (default 500ms), so there
-  is no need for a `plugin surface` after it; `--quiet` prints only what happened.
+- `code-foundry plugin act <name> <surface> <action> --thread <id>` runs one of the page's
+  actions, as a click in the page would. Then it prints the page once no new one has come for
+  `--settle` (default 500ms), so there is no need for a `plugin surface` after it; `--quiet`
+  prints only what happened. `--request <name> --args '{"…":…}'` sends a request and prints
+  its reply.
 - **A `pr` surface** needs a thread whose worktree is on the pull request's head branch:
   that is how the daemon links a thread to a pull request (naming its URL or number in a
   prompt does not). A shallow clone under home is enough:
@@ -360,7 +340,7 @@ home directory; so must an unpacked release tarball you try):
   <owner>/<repo> <number>` fetches the pull request and its checks now.
 - `code-foundry thread new --no-project --name test --created-by=` makes a thread to
   test against (no prompt: nothing is sent to Claude). Never send a prompt just to test.
-- `code-foundry plugin logs <name> --lines 50` after each step: refused views and calls,
+- `code-foundry plugin logs <name> --lines 50` after each step: refused pages and calls,
   errors of your pages, your own log lines.
 - **Wake sources**: `code-foundry plugin wakes <name>` lists them with the line that
   subscribes. Subscribe a test thread (`thread new --no-project --created-by=` as above):

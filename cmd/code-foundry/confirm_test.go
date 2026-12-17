@@ -30,7 +30,7 @@ func TestInvokeSecondStage(t *testing.T) {
 	for _, c := range []struct {
 		name     string
 		declined *command.Result
-		asker    string // the command the second stage names (another one: plugin.act's button)
+		asker    string // the command the second stage names (another one: a notification's action)
 	}{
 		{name: "x.remove"},
 		{name: "x.cleanup", declined: &command.Result{Message: "kept 1 worktree: cf/d (uncommitted changes)"}},

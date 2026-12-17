@@ -89,7 +89,7 @@ func ownedPlugin() pluginsdk.Plugin {
 			},
 			"caps": func(_ context.Context, h *pluginsdk.Host, _ pluginsdk.CommandRequest) (pluginsdk.CommandResult, error) {
 				var out []string
-				for _, c := range []string{"threads", "terminals", "view.node.thread", "view.node.terminal", "act.context"} {
+				for _, c := range []string{"threads", "terminals", "act.context"} {
 					if h.HasCapability(c) {
 						out = append(out, c)
 					}
@@ -305,7 +305,7 @@ func TestPluginThreadsAndTerminals(t *testing.T) {
 		}
 		return r.Message
 	}
-	if got := run("caps", nil); got != "threads,terminals,view.node.thread,view.node.terminal,act.context" {
+	if got := run("caps", nil); got != "threads,terminals,act.context" {
 		t.Errorf("capabilities = %q", got)
 	}
 

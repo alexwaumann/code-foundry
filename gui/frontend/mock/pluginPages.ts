@@ -1,5 +1,5 @@
 /**
- * Page plugins in the mock: uiVersion 2 and no program of their own. A surface's view is its
+ * Page plugins in the mock: those with no program of their own. A surface's view is its
  * document, read from the plugin's folder on the mock disk, with the context it is told
  * (internal/store/plugin frontend.go, target.go, file_surface.go, worktree_surface.go); a page keeps its own values and shares
  * some with its surface's other pages (page_preferences.go). Of the operations a page can ask for
@@ -14,7 +14,7 @@ import { pageOperations } from "../src/api/pageOperations";
 import { pageRefused } from "./fsRules";
 import { normalizeSlug } from "./ghRules";
 
-/** The fields of a SurfaceView that a page adds. */
+/** The fields of a SurfaceView that a page without a backend has. */
 export type PageView = Pick<MessageInitShape<typeof SurfaceViewSchema>, "frontend" | "preferencesId">;
 
 /** pluginsdk.UiContext, the fields a mock page is told. */
@@ -105,7 +105,7 @@ export function pageView(dir: string, entry: string, context: PageContext, sessi
     const body = text(posix.join(dir, file));
     if (body !== null) files[file] = { mime: MIME[posix.extname(file)] ?? "text/plain", data: new TextEncoder().encode(body) };
   }
-  return { frontend: { entry, files, contextJson: JSON.stringify(context), actions: [], reads: operationsFor(true, context.threadId), commands: operationsFor(false, context.threadId), packageSession: session } };
+  return { frontend: { entry, files, contextJson: JSON.stringify(context), reads: operationsFor(true, context.threadId), commands: operationsFor(false, context.threadId), packageSession: session } };
 }
 
 const MAX_PREFERENCES = 8 << 10;

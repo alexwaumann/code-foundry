@@ -312,10 +312,6 @@
  *   POST /__mock/ember?enabled=true&versions=2    (two completed release notes reviews, including PNGs)
  *   POST /__mock/ember?enabled=true&empty=true   (first visit, no tasks or chat yet)
  *   POST /__mock/ember?enabled=true&live=true     (the same, Ember added on a turn with a message queued: mock/emberChat.ts scriptEmberLive)
- *   Plugins (mock/pluginStore.ts, mock/areas/plugins.ts) and the hello demo (mock/plugins.ts):
- *   POST /__mock/plugin/demotab?tab=overview|form|log|assistant|shell|stress   (the demo shows that tab)
- *   POST /__mock/plugin/terminals?count=N         (the plugin owns terminals t-wall-0..)
- *   GET  /__mock/plugin/acts                      (what the plugin was asked to do, in order)
  */
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { Code, ConnectError, cors as connectCors, type ConnectRouter } from "@connectrpc/connect";
@@ -1212,31 +1208,6 @@ function threadControl(res: ServerResponse, action: string, q: URLSearchParams):
   }
 }
 
-/**
- * Plugin controls: POST /__mock/plugin/demotab?tab=overview|form|log|assistant|shell|stress,
- * POST /__mock/plugin/terminals?count=N, GET /__mock/plugin/acts.
- */
-function pluginControl(res: ServerResponse, what: string, q: URLSearchParams): void {
-  try {
-    switch (what) {
-      case "POST demotab":
-        world.plugins.demoTab(q.get("tab") ?? "overview");
-        json(res, 200, { ok: true });
-        return;
-      case "POST terminals":
-        world.addWallTerminals(Number(q.get("count") ?? "0"));
-        json(res, 200, { ok: true });
-        return;
-      case "GET acts":
-        json(res, 200, world.plugins.acts);
-        return;
-    }
-    json(res, 404, { error: `no plugin control ${what}` });
-  } catch (err) {
-    json(res, 400, { error: err instanceof Error ? err.message : String(err) });
-  }
-}
-
 function control(req: IncomingMessage, res: ServerResponse, path: string, q: URLSearchParams): void {
   const thread = /^\/__mock\/thread\/(attention|status|stop|hold|focus|archive|forget|snooze|snooze-event-fire|wake|transcript|naming|setup|move-fail|move-delay)$/.exec(path);
   if (req.method === "POST" && thread?.[1]) {
@@ -1291,11 +1262,6 @@ function control(req: IncomingMessage, res: ServerResponse, path: string, q: URL
   const update = /^\/__mock\/update\/([a-z]+)$/.exec(path);
   if (req.method === "POST" && update?.[1]) {
     updateControl(res, update[1], q);
-    return;
-  }
-  const plugin = /^\/__mock\/plugin\/([a-z]+)$/.exec(path);
-  if (plugin?.[1]) {
-    pluginControl(res, `${req.method ?? ""} ${plugin[1]}`, q);
     return;
   }
   switch (`${req.method ?? ""} ${path}`) {

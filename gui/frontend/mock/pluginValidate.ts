@@ -530,6 +530,9 @@ function wakeArgError(a: Arg): string {
   return "";
 }
 
+/** FrontendPath of a page: an .html file under ui/. */
+const isPageEntry = (entry: string) => entry.length <= 512 && /^ui(\/[A-Za-z0-9_@-][A-Za-z0-9_@.-]*)+$/.test(entry) && entry.endsWith(".html");
+
 /** Manifest.Validate: one line per problem, in Validate's order. */
 export function validateManifest(m: DecodedManifest): string[] {
   const errs: string[] = [];
@@ -545,9 +548,10 @@ export function validateManifest(m: DecodedManifest): string[] {
   if (m.minHostVersion && !SEMVER.test(m.minHostVersion)) bad("minHostVersion", `${goQuote(m.minHostVersion)} is not a semantic version (0.31.0, no leading v)`);
   if (runes(m.displayName) > MAX_DISPLAY_NAME) bad("displayName", `longer than ${String(MAX_DISPLAY_NAME)} characters`);
   if (runes(m.description) > MAX_DESCRIPTION) bad("description", `longer than ${String(MAX_DESCRIPTION)} characters`);
+  if (surfaces.length > 0 && (m.uiVersion ?? 0) < 2) bad("uiVersion", "a plugin with surfaces needs 2: each one is an HTML page of the package, named by its entry");
+  else if ((m.uiVersion ?? 0) < 0) bad("uiVersion", "must be a positive major version");
+  else if ((m.uiVersion ?? 0) > 2) bad("uiVersion", `this plugin needs UI ${String(m.uiVersion)}. Update Code Foundry (supports through UI 2)`);
   if ((m.protocol ?? 0) < 1) bad("protocol", "must be a protocol major (1)");
-  if ((m.uiVersion ?? 0) < 0) bad("uiVersion", "must be a positive major version");
-  if ((m.uiVersion ?? 0) > 2) bad("uiVersion", `this plugin needs UI ${String(m.uiVersion)}. Update Code Foundry (supports through UI 2)`);
   const ex = frontendOnly(m) ? "" : execError(m.exec ?? []);
   if (ex) bad("exec", ex);
   if (commands.length > MAX_COMMANDS) bad("commands", `more than ${String(MAX_COMMANDS)}`);
@@ -578,7 +582,7 @@ export function validateManifest(m: DecodedManifest): string[] {
   const ids = new Set<string>();
   surfaces.forEach((s, i) => {
     const f = `surfaces[${String(i)}]`;
-    if (m.uiVersion === 2 && !s.entry) bad(`${f}.entry`, "expected a package path such as ui/index.html");
+    if (!isPageEntry(s.entry ?? "")) bad(`${f}.entry`, "expected a package path such as ui/index.html");
     const id = s.id ?? "";
     if (!SEGMENT.test(id)) bad(`${f}.id`, `${goQuote(id)} must be kebab-case`);
     else if (ids.has(id)) bad(`${f}.id`, `${goQuote(id)} declared twice`);
@@ -588,12 +592,11 @@ export function validateManifest(m: DecodedManifest): string[] {
     if (s.provides) {
       const role = (viewRoles as Record<string, { scope: string } | undefined>)[s.provides];
       if (!role) bad(`${f}.provides`, `unknown view ${goQuote(s.provides)}`);
-      else if (m.uiVersion !== 2 || s.scope !== role.scope || s.when || (s.placement?.length && !s.placement.includes("panel"))) bad(`${f}.provides`, `${goQuote(s.provides)} needs a UI 2 panel with scope ${goQuote(role.scope)} and no when clause`);
+      else if (s.scope !== role.scope || s.when) bad(`${f}.provides`, `${goQuote(s.provides)} needs scope ${goQuote(role.scope)} and no when clause`);
     }
-    if (s.scope === "item" && m.uiVersion !== 2) bad(`${f}.scope`, "item requires UI 2");
     if (s.scope === "file" && s.provides !== "file") bad(`${f}.scope`, 'file is the scope of a surface with provides "file"');
     if (s.scope && !["global", "thread", "project", "worktree", "pr", "item", "file"].includes(s.scope)) bad(`${f}.scope`, `unknown scope ${goQuote(s.scope)}`);
-    for (const p of s.placement ?? []) if (p !== "panel" && p !== "settings") bad(`${f}.placement`, `unknown placement ${goQuote(p)}`);
+    for (const p of s.placement ?? []) if (p !== "panel") bad(`${f}.placement`, `unknown placement ${goQuote(p)}`);
   });
   const wakes = m.wakes ?? [];
   if (wakes.length > MAX_WAKES) bad("wakes", `more than ${String(MAX_WAKES)}`);

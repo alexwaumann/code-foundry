@@ -31,7 +31,7 @@ Give each destination its own surface. A plugin can offer all of these at once.
 | `pr` | `repo` and `number` | A specific pull request |
 | `item` | `item` | A plugin-defined resource such as a build |
 
-For example, add the following entries to a UI 2 frontend-only manifest.
+For example, add the following entries to a frontend-only manifest.
 
 ```json
 {

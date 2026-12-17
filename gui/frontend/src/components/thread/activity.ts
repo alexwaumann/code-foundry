@@ -4,7 +4,7 @@ import { useLinger } from "@/lib/linger";
 import { useOpenRequests, useThreadEmpty, useThreadLoaded, useThreadPending, useThreadWatch } from "@/stores/thread";
 import { useThreadsStore } from "@/stores/threads";
 
-/** What a thread view (the content pane's, a plugin's thread node) shows about its thread's turn. */
+/** What a thread view (the content pane's, an inline one) shows about its thread's turn. */
 export interface ThreadActivity {
   /** The Watch's snapshot arrived. */
   loaded: boolean;

@@ -12,7 +12,7 @@ export function Stage() {
   return (
     <div className="flex h-screen w-screen flex-col overflow-hidden bg-cf-surface text-cf-text" data-testid="shot-stage">
       <PageCaptureContext.Provider value={capture}>
-        <PluginSurfaceBody key={stage.watchKey} watchKey={stage.watchKey} plugin={stage.target.plugin} surface={stage.target.surface} context={stage.target.context} />
+        <PluginSurfaceBody key={stage.watchKey} watchKey={stage.watchKey} plugin={stage.target.plugin} surface={stage.target.surface} />
       </PageCaptureContext.Provider>
     </div>
   );

@@ -317,8 +317,8 @@ export interface ThreadView {
   /**
    * Who owns the thread when the user does not: "plugin:<name>" for a plugin's own thread
    * (docs/notes/plugins-6-thread-terminal.md). Owned threads are hidden: the threads store
-   * keeps them out of `order` (the sidebar, attention, the dock, lineage), and a plugin's
-   * thread node shows them. Absent or "" for the user's.
+   * keeps them out of `order` (the sidebar, attention, the dock, lineage), and a plugin
+   * opens them in tabs. Absent or "" for the user's.
    */
   owner?: string;
   /**

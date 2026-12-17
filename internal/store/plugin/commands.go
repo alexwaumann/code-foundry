@@ -198,6 +198,9 @@ func (m *Manager) commandDownLocked(e *entry) string {
 // whyDownLocked explains why a plugin cannot show a surface now: the surface's
 // unavailable text, shorter than commandDownLocked's error. m.mu held.
 func (m *Manager) whyDownLocked(e *entry) string {
+	if e.loadErr != "" && e.row.Enabled {
+		return e.loadErr
+	}
 	switch e.state {
 	case StateStarting:
 		return "plugin " + e.name + " is starting; try again in a moment"

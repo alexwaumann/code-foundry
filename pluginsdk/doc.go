@@ -27,12 +27,15 @@
 //	 "commands": [{"name": "greet", "title": "Greet"}]}
 //
 // The package has no dependencies outside the standard library, so a plugin repository
-// imports it without the daemon's dependency graph. Subpackages: ui (typed builders for
-// the surface view model), plugintest (a fake host for unit tests), pack (release
-// tarballs, checksums and registry entries) and cmd/pluginpack (pack's command line).
+// imports it without the daemon's dependency graph. Subpackages: pageapi (the
+// app's data), plugintest (a fake host for unit tests), pack (release tarballs, checksums
+// and registry entries) and cmd/pluginpack (pack's command line).
+//
+// A surface is an HTML page of the package, which the manifest names. Its executable
+// publishes what the page shows with Host.UpdatePage and answers its actions and requests.
 //
 // Every Code Foundry thread has the code-foundry-plugin skill, which documents the
-// manifest, the protocol, the view model, the host API, testing and publishing for
+// manifest, the protocol, pages, the host API, testing and publishing for
 // plugin authors (its reference files are written by the daemon at start, beside the
 // skill); it and this documentation are all a plugin author needs.
 //

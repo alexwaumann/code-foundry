@@ -16,7 +16,7 @@
  *                 global surface "runs" (a pane's "+" menu lists it under Plugins)
  *   six more      running, no commands or surfaces: a longer Settings → Plugins list
  *
- * The hello demo's own behaviour is mock/plugins.ts; the registry is mock/pluginRegistry.ts.
+ * What the plugins' pages show and do is mock/plugins.ts; the registry is mock/pluginRegistry.ts.
  */
 import { statSync } from "node:fs";
 import { posix } from "node:path";
@@ -56,11 +56,9 @@ import { loadManifest, readManifest, type PluginSource } from "./pluginSource";
 import { ACME_REGISTRY, FIXTURE_REGISTRY, MockRegistry, newer, sourceLabel, type Entry, type PluginEventInit } from "./pluginRegistry";
 import { frontendOnly, PagePreferences, pageView, placeTarget, type PageContext, type TargetDeps } from "./pluginPages";
 import { consentText, devFolder, displayName, HELLO_DEV_PATH, helloManifest, manifest, originWords, wakeSubscribeLine, type Manifest, type ManifestSurface } from "./pluginManifests";
-import { DemoInstance, fuzzControl, HELLO_TERMINAL, HELLO_THREAD, minimalView, simpleView, type DemoAct, type SurfaceUpdateInit } from "./plugins";
-import { actionName, actValues, findElement, MAX_ACT_VALUES, rowOpValue, searchQuery, sortDir, surfaceElements, withChange } from "./pluginSurface";
+import { backendOf, HELLO_TERMINAL, HELLO_THREAD, SurfaceInstance, type PageHost, type SurfaceUpdateInit } from "./plugins";
 import { threadsWords } from "./pluginFormat";
 import { describeWake, HelloTicker, resolveWake, type WakePlugin } from "./pluginWakes";
-import type { RowOp } from "./pluginRows";
 import type { MockNotificationAction } from "./notifications";
 import { surfaceShotError, type MockShots } from "./shots";
 
@@ -105,6 +103,20 @@ export const VALID_NAME = /^[a-z0-9][a-z0-9-]{0,63}$/;
 const VALID_VERSION = /^\d+\.\d+\.\d+$/;
 /** secretKeyPattern. */
 const SECRET_KEY = /^[A-Za-z0-9._-]{1,128}$/;
+
+/** staleVersionError. */
+function staleVersion(): ConnectError {
+  return new ConnectError("the page changed before this action reached it; try again", Code.FailedPrecondition);
+}
+
+/** Runs a backend's code: what it throws is the plugin's refusal (ErrPluginRefused). */
+async function refusals<T>(run: () => T | Promise<T>): Promise<T> {
+  try {
+    return await run();
+  } catch (err) {
+    throw new ConnectError(`plugin refused: ${err instanceof ConnectError ? err.rawMessage : err instanceof Error ? err.message : String(err)}`, Code.Aborted);
+  }
+}
 
 /** Go's %q of a string. */
 function q(s: string): string {
@@ -183,9 +195,9 @@ export interface ThreadFacts {
 
 export interface PluginDeps {
   publish: (ev: PluginEventInit) => void;
-  /** A plugin's host/invoke: a registry command run with the plugin's origin (hello's open-run shows the demo). */
+  /** A plugin's host/invoke: a registry command run with the plugin's origin (hello's open shows the demo). */
   invoke?: (name: string, args: Record<string, string>, ctx: UiContext) => string | Promise<InvokeOut>;
-  /** thread.send (the demo's Send hello to its own thread, Ask the main thread through host/invoke). */
+  /** thread.send (hello's send command, and what its demo asks the assistant). */
   sendToThread: (id: string, text: string) => void;
   /** The plugins.registries setting (mock/pluginRegistry.ts). */
   registries: () => string;
@@ -274,7 +286,8 @@ function seedPlugins(): { plugins: MockPlugin[]; rows: Map<string, Row> } {
     version: "1.2.0",
     description: "Signs you in to Acme's data warehouse and gives new threads a read-only token.",
     permissions: { sessionEnv: true },
-    surfaces: [{ id: "access", title: "Data access", icon: "database", scope: "global" }],
+    uiVersion: 2,
+    surfaces: [{ id: "access", title: "Data access", icon: "database", scope: "global", entry: "ui/index.html" }],
   });
   const crasher = manifest({ name: "crasher", displayName: "Crasher", version: "0.0.1", description: "Exits at start: a plugin the daemon keeps restarting." });
   const watcher = manifest({
@@ -282,7 +295,8 @@ function seedPlugins(): { plugins: MockPlugin[]; rows: Map<string, Row> } {
     displayName: "Test Watcher",
     version: "0.0.9",
     description: "Runs the project's tests in a thread's worktree whenever files change, shows failures and output in a tab beside the thread, flags the thread while tests fail, and sends failures to Claude.",
-    surfaces: [{ id: "runs", title: "Test runs", icon: "flask-conical", scope: "global" }],
+    uiVersion: 2,
+    surfaces: [{ id: "runs", title: "Test runs", icon: "flask-conical", scope: "global", entry: "ui/index.html" }],
     wakes: [{ name: "tests-finished", title: "Tests finished" }],
   });
   const hello = helloManifest();
@@ -354,13 +368,13 @@ interface Availability {
   reason: string;
 }
 
-/** One open (or closed) surface instance: the demo or a simple view, and what it was opened for. */
+/** One open (or closed) surface instance, and what it was opened for. */
 interface Instance {
   key: string;
   plugin: string;
   surface: string;
   ref: SurfaceRef;
-  demo: DemoInstance;
+  view: SurfaceInstance;
   watchers: number;
   /** Closed: its context went away (closed: <why>), its plugin stopped, or no one watched it for the grace. */
   closed: boolean;
@@ -413,8 +427,6 @@ export class MockPlugins {
   private installing = new Set<string>();
   private timers = new Set<ReturnType<typeof setTimeout>>();
   private recheckTimer: ReturnType<typeof setTimeout> | null = null;
-  /** Acts the GUI sent: "<instance> <key> [viewer=<the acting panel's thread>] <json values>". */
-  acts: string[] = [];
   /** The folders plugin.new made (a second one there is refused: it exists and is not empty). */
   readonly scaffolded = new Set<string>();
   /** The registries and Browse (mock/pluginRegistry.ts). */
@@ -447,7 +459,7 @@ export class MockPlugins {
     // The seeded hello is running from here: its subscription starts with the snapshot.
     this.helloEventsFrom = this.deps.threadListEvents();
     for (const i of this.instances.values()) {
-      i.demo.close();
+      i.view.close();
       if (i.grace) clearTimeout(i.grace);
     }
     for (const t of this.timers) clearTimeout(t);
@@ -457,11 +469,7 @@ export class MockPlugins {
     this.instances.clear();
     this.pinned.clear();
     this.installing.clear();
-    this.acts = [];
     this.scaffolded.clear();
-    fuzzControl.viewDelayMs = 0;
-    fuzzControl.actDelayMs = 0;
-    fuzzControl.failNext.clear();
     const seed = seedPlugins();
     this.plugins = new Map(seed.plugins.map((p) => [p.name, p]));
     this.packaged = new Map(seed.plugins.map((p) => [p.name, p.manifest]));
@@ -531,7 +539,7 @@ export class MockPlugins {
       ...(row?.consentedAt ? { consentedAt: timestampFromDate(row.consentedAt) } : {}),
       needsConsent: !p.loadErr && this.needs(p),
       consentText: !p.loadErr && this.needs(p) ? consentText(m, row?.origin || this.currentOrigin(p)) : "",
-      backgroundTabs: p.enabled && m.exec.length === 0 && m.uiVersion === 2 && (m.permissions?.capabilities ?? []).includes("background.active"),
+      backgroundTabs: p.enabled && frontendOnly(m) && (m.permissions?.capabilities ?? []).includes("background.active"),
       pid: p.pid,
       ...(p.startedAt ? { startedAt: timestampFromDate(p.startedAt) } : {}),
       ...(p.state === PluginState.CRASHED ? { nextRestartAt: timestampFromDate(this.nextRestart(p)) } : {}),
@@ -1109,9 +1117,9 @@ export class MockPlugins {
     if (p.name === "hello") this.tick.setRunning(false);
     for (const i of this.instances.values()) {
       if (i.plugin !== p.name || i.closed) continue;
-      i.demo.phase = SurfacePhase.PLUGIN_DOWN;
-      i.demo.message = this.whyDown(p);
-      i.demo.hub.publish(i.demo.state(p.state));
+      i.view.phase = SurfacePhase.PLUGIN_DOWN;
+      i.view.message = this.whyDown(p);
+      i.view.hub.publish(i.view.state(p.state));
     }
   }
 
@@ -1537,7 +1545,7 @@ export class MockPlugins {
       this.plugins.delete(name);
       for (const [k, i] of this.instances) {
         if (i.plugin !== name) continue;
-        i.demo.close();
+        i.view.close();
         if (i.grace) clearTimeout(i.grace);
         this.instances.delete(k);
       }
@@ -1644,24 +1652,13 @@ export class MockPlugins {
       return had;
     }
     if (!create) throw notFound(`no surface instance ${q(key)} (watch it first)`);
-    const demo = new DemoInstance(
-      key,
-      threadId,
-      (id, on) => {
-        if (on) this.pinned.add(id);
-        else this.pinned.delete(id);
-        this.bumpEpoch();
-      },
-      (id, text) => {
-        this.deps.sendToThread(id, text);
-      },
-    );
-    const inst: Instance = { key, plugin: ref.plugin, surface: ref.surface, ref, demo, watchers: 0, closed: false, grace: null, moved: new AbortController(), ...(target && { told: target.context }) };
+    const view = new SurfaceInstance(key, threadId);
+    const inst: Instance = { key, plugin: ref.plugin, surface: ref.surface, ref, view, watchers: 0, closed: false, grace: null, moved: new AbortController(), ...(target && { told: target.context }) };
     this.instances.set(key, inst);
     if (p.state === PluginState.RUNNING) this.openView(inst);
     else {
-      demo.phase = SurfacePhase.PLUGIN_DOWN;
-      demo.message = this.whyDown(p);
+      view.phase = SurfacePhase.PLUGIN_DOWN;
+      view.message = this.whyDown(p);
     }
     return inst;
   }
@@ -1671,54 +1668,52 @@ export class MockPlugins {
     const p = this.plugins.get(i.plugin);
     const s = p?.manifest.surfaces.find((x) => x.id === i.surface);
     if (!p || !s) return;
-    if (i.demo.phase !== SurfacePhase.OPENING) {
-      i.demo.phase = SurfacePhase.OPENING;
-      i.demo.message = "";
-      i.demo.hub.publish(i.demo.state(p.state));
+    if (i.view.phase !== SurfacePhase.OPENING) {
+      i.view.phase = SurfacePhase.OPENING;
+      i.view.message = "";
+      i.view.hub.publish(i.view.state(p.state));
     }
     this.later(150, () => {
       if (this.instances.get(i.key) !== i || i.closed || p.state !== PluginState.RUNNING) return;
       if (frontendOnly(p.manifest)) {
-        const context = i.told ?? (i.demo.threadId ? { threadId: i.demo.threadId } : {});
+        const context = i.told ?? (i.view.threadId ? { threadId: i.view.threadId } : {});
         const dir = p.dev ? p.devPath : this.link(p.name);
-        i.demo.page = { ...pageView(dir, s.entry ?? "", context, `${p.name}-${String(p.startedAt?.getTime())}`, (path) => this.deps.diskText?.(path) ?? null), preferencesId: `page:${i.key}` };
-        i.demo.pageErrors = [];
-        i.demo.show({ header: { title: s.title }, nodes: [] });
-      } else if (p.name === "hello" && s.id === "demo") i.demo.render();
-      else if (p.name === "minimal" && s.id === "status") i.demo.show(minimalView(i.demo.threadId, i.demo.openedAt, i.demo.count));
-      else i.demo.show(simpleView({ name: p.name, version: p.manifest.version }, s, i.demo.threadId));
+        i.view.extras = { ...pageView(dir, s.entry ?? "", context, `${p.name}-${String(p.startedAt?.getTime())}`, (path) => this.deps.diskText?.(path) ?? null), preferencesId: `page:${i.key}` };
+        i.view.pageErrors = [];
+        i.view.show({ key: s.id, title: s.title, summary: `${displayName(p.manifest)} ${p.manifest.version}` });
+      } else i.view.open(backendOf({ name: p.name, displayName: displayName(p.manifest), version: p.manifest.version }, s));
     });
   }
 
   /** Manager.authorizePage: the page on screen that reads name; its `check` refuses another one in its place. */
   pageCaller(q: { instance: string; version: bigint; binding: string }, name?: string, readOnly = true): PageCaller {
-    const { page, threadId } = this.instances.get(q.instance)?.demo ?? {};
+    const { extras, threadId } = this.instances.get(q.instance)?.view ?? {};
     const check = () => {
-      const demo = this.instances.get(q.instance)?.demo;
-      if (!page || demo?.page !== page || q.version !== BigInt(demo.version) || q.binding !== page.preferencesId) throw pageReadFailed("the view changed before this action reached it; try again");
+      const view = this.instances.get(q.instance)?.view;
+      if (!extras?.frontend || view?.extras !== extras || q.version !== BigInt(view.version) || q.binding !== extras.preferencesId) throw pageReadFailed("the page changed before this action reached it; try again");
     };
     check();
-    if (name !== undefined && !(readOnly ? page?.frontend?.reads : page?.frontend?.commands)?.includes(name)) throw pageReadFailed(`this page cannot run ${goQuote(name)}`);
+    if (name !== undefined && !(readOnly ? extras?.frontend?.reads : extras?.frontend?.commands)?.includes(name)) throw pageReadFailed(`this page cannot run ${goQuote(name)}`);
     return { path: "", view: q.instance, check, ...(threadId && { thread: threadId }) };
   }
 
   /** PluginService.PagePreferences: a mounted page's own values and what its surface shares. */
   pagePreferences(q: { instance: string; preferencesId: string; stateJson?: string; sharedJson?: string }): { stateJson: string; sharedJson: string } {
     const i = this.instances.get(q.instance);
-    if (!i || i.demo.page?.preferencesId !== q.preferencesId) throw precondition("the view changed before this action reached it; try again");
+    if (!i || i.view.extras.preferencesId !== q.preferencesId) throw precondition("the page changed before this action reached it; try again");
     return this.preferences.handle(q.instance, q);
   }
 
   /** PluginService.ReportPageErrors: kept for GetSurface, and each new one a line in the plugin's log. */
   reportPageErrors(q: { instance: string; preferencesId: string; version: bigint; errors: { message: string; failed: boolean; count: number }[] }): void {
     const i = this.instances.get(q.instance);
-    if (!i || i.demo.page?.preferencesId !== q.preferencesId || q.version !== BigInt(i.demo.version)) throw precondition("the view changed before this action reached it; try again");
+    if (!i || i.view.extras.preferencesId !== q.preferencesId || q.version !== BigInt(i.view.version)) throw precondition("the page changed before this action reached it; try again");
     for (const e of q.errors) {
-      if (!i.demo.pageErrors.some((o) => o.message === e.message && o.failed === e.failed)) this.log(i.plugin, `page ${i.key} ${e.failed ? "failed: " : ""}${e.message}`);
+      if (!i.view.pageErrors.some((o) => o.message === e.message && o.failed === e.failed)) this.log(i.plugin, `page ${i.key} ${e.failed ? "failed: " : ""}${e.message}`);
     }
-    i.demo.pageErrors = q.errors.map(({ message, failed, count }) => ({ message, failed, count }));
+    i.view.pageErrors = q.errors.map(({ message, failed, count }) => ({ message, failed, count }));
     const p = this.plugins.get(i.plugin);
-    if (p) i.demo.hub.publish(i.demo.state(p.state));
+    if (p) i.view.hub.publish(i.view.state(p.state));
   }
 
   /** A project or a worktree came or went: a target can be in another checkout now. */
@@ -1766,9 +1761,9 @@ export class MockPlugins {
       const a = i.told ? { ok: true, reason: "" } : this.availability(s, i.ref.context);
       if (!a.ok && !i.closed) {
         i.closed = true;
-        i.demo.phase = SurfacePhase.FAILED;
-        i.demo.message = `closed: ${a.reason}`;
-        i.demo.hub.publish(i.demo.state(p.state));
+        i.view.phase = SurfacePhase.FAILED;
+        i.view.message = `closed: ${a.reason}`;
+        i.view.hub.publish(i.view.state(p.state));
       } else if (a.ok && i.closed && i.watchers > 0) {
         i.closed = false;
         if (p.state === PluginState.RUNNING) this.openView(i);
@@ -1793,8 +1788,8 @@ export class MockPlugins {
       const s = p.manifest.surfaces.find((x) => x.id === inst.surface);
       if (s && (inst.told || this.availability(s, inst.ref.context).ok)) {
         inst.closed = false;
-        inst.demo.phase = SurfacePhase.OPENING;
-        inst.demo.message = "";
+        inst.view.phase = SurfacePhase.OPENING;
+        inst.view.message = "";
         if (p.state === PluginState.RUNNING) this.openView(inst);
       }
     }
@@ -1802,31 +1797,31 @@ export class MockPlugins {
     inst.grace = null;
     inst.watchers++;
     try {
-      const initial: SurfaceUpdateInit[] = [inst.demo.state(p.state)];
-      const v = inst.demo.viewUpdate();
+      const initial: SurfaceUpdateInit[] = [inst.view.state(p.state)];
+      const v = inst.view.viewUpdate();
       if (v) initial.push(v);
-      for await (const u of inst.demo.hub.subscribe(signal, initial)) {
+      for await (const u of inst.view.hub.subscribe(signal, initial)) {
         // The real daemon sends the live state after the first view.
         yield u;
-        if (u.update?.case === "view" && inst.demo.phase === SurfacePhase.LIVE) yield inst.demo.state(p.state);
+        if (u.update?.case === "view" && inst.view.phase === SurfacePhase.LIVE) yield inst.view.state(p.state);
       }
     } finally {
       inst.watchers--;
-      if (inst.watchers === 0) inst.demo.pageErrors = [];
+      if (inst.watchers === 0) inst.view.pageErrors = [];
       if (inst.watchers === 0 && this.instances.get(inst.key) === inst) {
         inst.grace = setTimeout(() => {
           inst.grace = null;
           if (inst.watchers > 0) return;
           inst.closed = true;
-          inst.demo.phase = SurfacePhase.FAILED;
-          inst.demo.message = "closed: no one watched it";
+          inst.view.phase = SurfacePhase.FAILED;
+          inst.view.message = "closed: no one watched it";
         }, SURFACE_GRACE_MS);
         inst.grace.unref();
       }
     }
   }
 
-  /** PluginService.GetSurface: open it as a tab would, wait for a current view, settle, and list its elements. */
+  /** PluginService.GetSurface: open it as a tab would, wait for a current view and settle. */
   async getSurface(req: Pick<GetSurfaceRequest, "ref" | "waitMs" | "settleMs">, outerSignal?: AbortSignal): Promise<SurfaceInit> {
     const ref = req.ref ?? ({ plugin: "", surface: "", instance: "" } as SurfaceRef);
     const ac = new AbortController();
@@ -1898,97 +1893,57 @@ export class MockPlugins {
       ac.abort();
       void stream.return(undefined);
     }
-    if (view && out.view) {
-      const inst = this.instances.get(out.view.instance ?? "");
-      const idx = inst?.demo.indexes.get(Number(view.version));
-      if (idx) out.elements = surfaceElements(idx);
-    }
     return out;
   }
 
-  /** PluginService.Act: the element in the version acted on, checked as the daemon checks it, then the plugin's surface/act. */
-  act(req: SurfaceActRequest): bigint | Promise<bigint> {
-    let key = req.instance;
-    if (!key) key = this.resolve(req.ref ?? ({ plugin: "", surface: "", instance: "" } as SurfaceRef), false).key;
-    const inst = this.instances.get(key);
-    if (!inst) throw notFound(`no surface instance ${q(key)} (watch it first)`);
+  /** PluginService.Act: one of the actions that the current page has, then the plugin's surface/act. */
+  async act(req: SurfaceActRequest): Promise<bigint> {
+    const instance = req.instance || this.resolve(req.ref ?? ({ plugin: "", surface: "", instance: "" } as SurfaceRef), false).key;
+    const inst = this.instances.get(instance);
+    if (!inst) throw notFound(`no surface instance ${q(instance)} (watch it first)`);
     const p = this.plugins.get(inst.plugin);
     if (p?.state !== PluginState.RUNNING) throw precondition(this.whyDown(p, inst.plugin));
-    if (inst.closed || !inst.demo.view) throw precondition(`${key} is not open (watch it first)`);
-    const ver = req.version || BigInt(inst.demo.version);
-    const idx = inst.demo.indexes.get(Number(ver));
-    if (!idx || (p.manifest.uiVersion === 2 && ver !== BigInt(inst.demo.version))) throw new ConnectError("the view changed before this action reached it; try again", Code.FailedPrecondition);
-    const el = findElement(idx, req.key, req.action);
-    const act: DemoAct = { key: el.key, kind: el.kind, event: actionName(el) };
-    let value = req.value;
-    let raw = (req.values ?? {}) as Record<string, unknown>;
-    let op: RowOp | undefined;
-    switch (el.kind) {
-      case "click":
-      case "submit":
-      case "change":
-      case "search":
-        if (el.action?.data) act.data = el.action.data;
-        break;
-      case "tab":
-      case "select":
-        break;
-      case "check":
-      case "move":
-      case "add":
-      case "edit":
-        op = { kind: el.kind, key: el.key, node: el.node, value: rowOpValue(el, req.value) as boolean | string };
-        act.op = op;
-        break;
-      case "sort":
-        value = sortDir(el, req.value);
-        break;
-      default:
-        throw invalid(`${el.key} is a ${el.kind} action: the host runs it, not the plugin`);
+    const { view } = inst;
+    if (inst.closed || !view.page) throw precondition(`${instance} is not open (watch it first)`);
+    const current = BigInt(view.version);
+    if (req.version && req.version !== current) {
+      this.log(inst.plugin, `act on version ${String(req.version)} of ${instance} refused: gone (the current one is ${String(current)})`);
+      throw staleVersion();
     }
-    if (el.node) act.node = el.node;
-    if (el.kind === "search") value = searchQuery(req.value);
-    if (el.kind === "tab" || el.kind === "select" || op || el.kind === "sort") raw = {};
-    if (el.kind === "tab" || el.kind === "select") value = el.key;
-    if (Object.keys(raw).length > 0 && JSON.stringify(raw).length > MAX_ACT_VALUES) throw invalid(`the action's values are over ${String(MAX_ACT_VALUES)} bytes`);
-    const checked = actValues(idx, el, raw);
-    let vals = checked.values;
-    if (req.value !== undefined && !op && el.kind !== "tab" && el.kind !== "select" && el.kind !== "sort") vals = withChange(idx, el, value ?? "", vals);
-    for (const [name, store] of Object.entries(checked.stores)) {
-      const s = vals[name];
-      if (typeof s !== "string" || s === "") {
-        vals = Object.fromEntries(Object.entries(vals).filter(([k]) => k !== name));
-        continue;
-      }
-      vals[name] = { key: store, stored: true };
-      this.storeSecret(inst.plugin, store);
-    }
-    const viewer = req.context?.activeThreadId || (!req.instance ? (req.ref?.context?.activeThreadId ?? "") : "");
-    this.acts.push(`${key} ${el.key}${viewer ? ` viewer=${viewer}` : ""} ${JSON.stringify(req.values ?? {})}${req.value !== undefined ? ` value=${req.value}` : ""}${op ? ` action=${op.kind}` : ""}`);
-    this.log(inst.plugin, `${el.kind} ${el.key} on ${key} (version ${String(ver)})`);
-    const run = () => {
-      if (inst.plugin === "minimal") {
-        // The minimal example's Act: count and reset render again (its view has no other event).
-        inst.demo.count = act.event === "count" ? inst.demo.count + 1 : 0;
-        inst.demo.show(minimalView(inst.demo.threadId, inst.demo.openedAt, inst.demo.count));
-        return ver;
-      }
-      inst.demo.act(act, vals, (text, level = "info", description = "") => inst.demo.hub.publish({ update: { case: "toast", value: { instance: inst.key, level, text, description } } }), viewer, value ?? "");
-      return ver;
-    };
-    if (fuzzControl.actDelayMs > 0) {
-      return new Promise((resolve, reject) =>
-        setTimeout(() => {
-          try {
-            resolve(run());
-          } catch (e) {
-            reject(e instanceof Error ? e : new Error(String(e)));
-          }
-        }, fuzzControl.actDelayMs),
-      );
-    }
-    return run();
+    const key = req.key || req.action;
+    if (!key) throw invalid("name the action");
+    if (req.action && req.action !== key) throw invalid(`${q(req.key)} and ${q(req.action)} are two actions: name one`);
+    if (!view.page.actions?.some((a) => a.key === key)) throw invalid(`the page has no action ${q(key)} now`);
+    const ctx = req.context ?? (req.instance ? undefined : req.ref?.context);
+    this.log(inst.plugin, `${key} on ${instance} (version ${String(current)})`);
+    await refusals(() => view.act(key, this.pageHost, ctx));
+    return current;
   }
+
+  /** PluginService.RequestPageBackend: a request that the page on screen has, answered by its backend. */
+  async requestPageBackend(q: { instance: string; version: bigint; binding: string; name: string; inputJson: string }): Promise<string> {
+    const i = this.instances.get(q.instance);
+    const { view } = i ?? {};
+    if (!i || !view?.page || view.phase !== SurfacePhase.LIVE || q.binding !== view.extras.preferencesId || q.version !== BigInt(view.version)) throw staleVersion();
+    if (!view.page.requests?.includes(q.name)) throw precondition(`request ${goQuote(q.name)} is unavailable on this page`);
+    return goJSON(await refusals(() => view.request(q.name, this.pageHost, JSON.parse(q.inputJson) as Record<string, unknown>)));
+  }
+
+  /** What a plugin's backend reaches through its host. */
+  private readonly pageHost: PageHost = {
+    pin: (threadId, on) => {
+      if (on) this.pinned.add(threadId);
+      else this.pinned.delete(threadId);
+      this.bumpEpoch();
+    },
+    send: (threadId, text) => {
+      this.deps.sendToThread(threadId, text);
+    },
+    invoke: async (name, args, ctx) => {
+      await this.deps.invoke?.(name, args, { ...ctx, origin: CallOrigin.PLUGIN } as UiContext);
+    },
+    clock: () => this.deps.helloShell().id,
+  };
 
   /** PluginService.ShotSurface: the sizes checked, then no app to draw it (the mock has no window to capture). */
   shot(shots: MockShots, req: { ref?: SurfaceRef; instance: string; minVersion?: bigint; width: number; height: number }, signal?: AbortSignal): Promise<MessageInitShape<typeof ShotSurfaceResponseSchema>> {
@@ -2004,36 +1959,6 @@ export class MockPlugins {
         throw surfaceShotError(err);
       },
     );
-  }
-
-  /** Every open hello demo instance switches to `tab` (POST /__mock/plugin/demotab), as if the plugin did. */
-  demoTab(tab: string): void {
-    if (tab.startsWith("__viewdelay:")) {
-      fuzzControl.viewDelayMs = Number(tab.slice(12));
-      return;
-    }
-    if (tab.startsWith("__actdelay:")) {
-      fuzzControl.actDelayMs = Number(tab.slice(11));
-      return;
-    }
-    if (tab.startsWith("__failnext:")) {
-      fuzzControl.failNext.add(tab.slice(11));
-      return;
-    }
-    const demos = [...this.instances.values()].filter((i) => i.key.startsWith("hello/demo/")).map((i) => i.demo);
-    if (tab.startsWith("view:")) {
-      const spec = JSON.parse(tab.slice(5)) as NonNullable<DemoInstance["custom"]>;
-      for (const d of demos) {
-        d.custom = { ...spec, selected: {}, active: {} };
-        d.tab = "custom";
-        d.render();
-      }
-      return;
-    }
-    for (const d of demos) {
-      d.tab = tab;
-      d.render();
-    }
   }
 
   // -------------------------------------------------------------------------------------
@@ -2095,11 +2020,11 @@ export class MockPlugins {
     if (name === "minimal" && cmd === "hello") return greeting(a.name ?? "");
     if (name !== "hello") return "";
     const thread = a.thread || ctx?.activeThreadId || "";
+    if (!thread && ["send", "mark", "unpin", "open"].includes(cmd)) throw new CommandError("unavailable", "no thread: run it from a thread, or pass --thread <id>", true);
     switch (cmd) {
       case "greet":
         return greeting(a.name ?? "");
       case "send":
-        if (!thread) throw new CommandError("unavailable", "no thread: run it from a thread, or pass --context-thread <id>", true);
         this.deps.sendToThread(thread, a.text || "Hello from the hello plugin.");
         return `sent: sent to thread ${thread}`;
       case "remember":
@@ -2118,37 +2043,19 @@ export class MockPlugins {
         this.pinned.delete(thread);
         this.bumpEpoch();
         return `unpinned from ${thread}`;
-      case "open-run": {
-        // openRun: pick the run in the thread's demo and show the demo beside the thread, focused.
-        if (!thread) throw new CommandError("unavailable", "no thread: run it from a thread, or pass --thread <id>", true);
-        const m = /^runs-run-(\d+)$/.exec(a.run ?? "");
-        const n = m ? Number(m[1]) : 0;
-        if (n < 1 || n > 6) throw new CommandError("unavailable", `no run ${goQuote(a.run ?? "")}`, true);
-        const open = [...this.instances.values()].some((i) => i.plugin === "hello" && !i.closed && i.ref.context?.activeThreadId === thread);
-        const where = open ? "the open demo switched to it" : "the demo opens on it";
-        const shown = this.deps.invoke?.("plugin.hello.show.demo", { focus: "true" }, { activeThreadId: thread, origin: CallOrigin.PLUGIN } as UiContext) ?? "";
-        return Promise.resolve(shown)
-          .catch((err: unknown) => {
-            throw new CommandError("unavailable", `show the demo: ${err instanceof Error ? err.message : String(err)}`, true);
-          })
-          .then((res) => {
-            const msg = typeof res === "string" ? res : res.message;
-            return { message: `Build #${String(n)} on ${thread}: ${where}${msg ? ` (${msg})` : ""}`, resultJson: "" };
-          });
-      }
+      case "open":
+        return this.deps.invoke?.("plugin.hello.show.demo", { focus: "true" }, { activeThreadId: thread, origin: CallOrigin.PLUGIN } as UiContext) ?? "";
       case "events": {
         // OnEvent counts the thread list's snapshot and each event after it since the process started.
         const n = 1 + this.deps.threadListEvents() - this.helloEventsFrom;
         return Promise.resolve({ message: `${String(n)} thread list events`, resultJson: JSON.stringify({ events: n }) });
       }
       case "read-shell": {
-        // readShell: the clock terminal's text with its scrollback, and how many lines its screen shows.
+        // readShell: the clock terminal's text with its scrollback.
         const sh = this.deps.helloShell();
         const all = sh.text.replace(/\n+$/, "");
         const lines = all === "" ? 0 : all.split("\n").length;
-        const screenLines = Math.min(lines, sh.rows - 1);
-        const msg = `Clock ${sh.id}: ${String(lines)} lines with the scrollback, ${String(screenLines)} on the screen${all ? `\n${all}` : ""}`;
-        return Promise.resolve({ message: msg, resultJson: goJSON({ lines, screenLines, terminalId: sh.id, text: all, truncated: false }) });
+        return Promise.resolve({ message: `Clock ${sh.id}: ${String(lines)} lines\n${all}`, resultJson: goJSON({ lines, terminalId: sh.id, text: all, truncated: false }) });
       }
       case "fire-tick": {
         // hello's fireTick: for the given every, or for each armed one.
@@ -2162,32 +2069,13 @@ export class MockPlugins {
         return lines.join("\n");
       }
       case "mark": {
-        if (!thread) throw new CommandError("unavailable", "no thread: run it from a thread, or pass --context-thread <id>", true);
         const level = a.level ?? "";
         if (level === "none") return this.deps.notes.withdrawActive("hello", `mark:${thread}`) ? `withdrew the mark on ${thread}` : `no mark on ${thread}`;
-        const r = this.hostNotify({ source: "hello", key: `mark:${thread}`, level, title: a.reason ?? "", threadId: thread }, "mark");
-        return `${level} mark on ${thread}: ${a.reason ?? ""} (${r.outcome}, ${r.status})`;
-      }
-      case "notify": {
-        if (a.withdraw === "true") return this.deps.notes.withdrawActive("hello", "build-5") ? "withdrew build-5" : "no notification to withdraw";
-        if (!thread) throw new CommandError("unavailable", "no thread: run it from a thread, or pass --thread <id>", true);
         const r = this.hostNotify(
-          {
-            source: "hello",
-            key: "build-5",
-            level: a.level || "error",
-            timeSensitive: a["time-sensitive"] === "true",
-            threadId: thread,
-            title: "Build #5 failed on cf/fix",
-            body: "The demo's Runs tab has its log.",
-            actions: [
-              { label: "Open run", kind: "command", arg: "open-run", args: { run: "runs-run-5", thread }, resolves: true },
-              { label: "Docs", kind: "open", arg: "https://github.com/alexwaumann/code-foundry", resolves: false },
-            ],
-          },
-          "notify",
+          { source: "hello", key: `mark:${thread}`, level, title: a.reason ?? "", threadId: thread, actions: [{ label: "Open Hello", kind: "command", arg: "open", args: { thread }, resolves: false }] },
+          "mark",
         );
-        return `notification ${r.key} ${r.outcome} (${r.status})`;
+        return `${level} mark on ${thread}: ${a.reason ?? ""} (${r.outcome}, ${r.status})`;
       }
       default:
         return "";
@@ -2203,13 +2091,12 @@ export class MockPlugins {
     }
   }
 
-  // The mock's sample plugins all use the legacy surface contract.
   openPluginTab(ctx: UiContext | undefined, a: Record<string, string>): InvokeOut {
     const p = this.plugins.get(a.name ?? "");
     if (!p) throw notFound("no such plugin");
     const s = p.manifest.surfaces.find((view) => view.id === a.surface);
     if (!s) throw notFound("no such surface");
-    if (a.item !== undefined || a.repo !== undefined || a.number !== undefined) throw precondition("parameterized tabs require UI 2");
+    if (a.item !== undefined || a.repo !== undefined || a.number !== undefined) throw precondition("the mock daemon opens no tab for an item or a pull request");
     const available = this.surfaceAvailable(p, s, ctx);
     if (!available.ok) throw precondition(available.reason);
     if (s.scope === "project" || s.scope === "worktree") throw precondition("use the surface's show command for this scope");

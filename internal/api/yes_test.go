@@ -29,7 +29,7 @@ func revertCommand(ran *atomic.Int32) command.Command {
 	}
 }
 
-// cf.run in a trusted page and a plugin's button in the window are commands the window
+// cf.run in a trusted page and what a plugin asks the user in the window are commands the window
 // invokes. A page that does not say which file it is has no say.
 func TestInvokeWithYes(t *testing.T) {
 	var ran atomic.Int32
@@ -50,8 +50,8 @@ func TestInvokeWithYes(t *testing.T) {
 		{"a page", page("/p.html"), true, true},
 		{"a page without it", page("/p.html"), false, false},
 		{"a page that names no file", page(""), true, false},
-		{"a plugin's button", &v1.UiContext{Origin: v1.CallOrigin_CALL_ORIGIN_PLUGIN}, true, true},
-		{"a plugin's button without it", &v1.UiContext{Origin: v1.CallOrigin_CALL_ORIGIN_PLUGIN}, false, false},
+		{"a plugin", &v1.UiContext{Origin: v1.CallOrigin_CALL_ORIGIN_PLUGIN}, true, true},
+		{"a plugin without it", &v1.UiContext{Origin: v1.CallOrigin_CALL_ORIGIN_PLUGIN}, false, false},
 		{"no context", nil, true, false},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
@@ -171,29 +171,5 @@ func TestPluginPageWithYes(t *testing.T) {
 			map[string]string{"name": "demo", "surface": "main", "thread": "s-1", "invoke": "pr.merge", "args": "{}"}, command.Confirmed(yes)); err != nil {
 			t.Fatal(err)
 		}
-	}
-}
-
-// plugin.act and the window learn of a button's own yes.
-func TestSurfaceElementsCarryYes(t *testing.T) {
-	_, surfaces, c := newSurfaceServer(t)
-	surfaces.Available["hello/main"] = true
-	surfaces.Elements = []plugin.SurfaceElement{{Key: "now", Kind: "command", Action: "pr.merge", Yes: true}, {Key: "merge", Kind: "command", Action: "pr.merge"}}
-	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
-	defer cancel()
-	go func() {
-		for surfaces.Watches() == 0 && ctx.Err() == nil {
-			time.Sleep(time.Millisecond)
-		}
-		key := "hello/main/thread:s-1"
-		surfaces.Push(plugin.SurfaceUpdate{State: &plugin.SurfaceState{Instance: key, Phase: plugin.PhaseLive}})
-		surfaces.Push(plugin.SurfaceUpdate{View: &plugin.SurfaceView{Instance: key, Version: 1, JSON: []byte(`{"nodes":[]}`)}})
-	}()
-	res, err := c.GetSurface(ctx, connect.NewRequest(&v1.GetSurfaceRequest{Ref: helloRef}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if els := res.Msg.GetElements(); len(els) != 2 || !els[0].GetYes() || els[1].GetYes() {
-		t.Errorf("elements %v", els)
 	}
 }

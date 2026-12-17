@@ -1,0 +1,34 @@
+body {
+  margin: 0;
+  color: var(--cf-text);
+  background: var(--cf-surface);
+  font: 14px/1.45 system-ui, sans-serif;
+}
+main { max-width: 36rem; padding: clamp(16px, 5vw, 40px); margin: auto }
+section + section { border-top: 1px solid var(--cf-divider); margin-top: 20px; padding-top: 20px }
+h1, h2 { font-size: 15px; font-weight: 600; margin: 0 }
+h1 { font-size: 18px }
+p { margin: 4px 0 12px; color: var(--cf-text-muted) }
+output { color: var(--cf-text); font-variant-numeric: tabular-nums }
+div, form { display: flex; flex-wrap: wrap; gap: 8px }
+input {
+  font: inherit;
+  flex: 1;
+  min-width: 10em;
+  color: inherit;
+  background: transparent;
+  border: 1px solid var(--cf-divider);
+  border-radius: 6px;
+  padding: 5px 8px;
+}
+button {
+  font: inherit;
+  color: inherit;
+  background: var(--cf-surface-raised);
+  border: 1px solid var(--cf-divider);
+  border-radius: 6px;
+  padding: 5px 16px;
+}
+button:enabled:hover { background: var(--cf-control-hover) }
+button:disabled { color: var(--cf-text-muted) }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--cf-accent); outline-offset: 2px }

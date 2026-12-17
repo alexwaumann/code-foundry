@@ -8,14 +8,12 @@ import (
 	"fmt"
 	"maps"
 	"slices"
-	"strings"
 	"sync"
 	"time"
 
 	"github.com/alexwaumann/code-foundry/internal/bus"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/pluginsdk"
-	"github.com/alexwaumann/code-foundry/pluginsdk/ui"
 )
 
 // Surface instances (docs/notes/plugins-2-surfaces.md). One instance is one surface for
@@ -47,27 +45,10 @@ const (
 	floodRate         = 50
 	floodSeconds      = 10
 	throttledInterval = time.Second
-	// maxRawView bounds view/update's view before decoding (the 256 KB limit excludes
-	// up to four 64 KB logs).
-	maxRawView = 1 << 20
-	// Log buffers keep the last logKeepLines lines or logKeepBytes bytes per node.
-	logKeepLines = 2000
-	logKeepBytes = 256 << 10
-	// appendRing appends are kept for watchers catching up; one further behind gets
-	// the whole view.
-	appendRing = 512
-	// maxAppendBytes bounds the ring by size too (appendCost): appends of many empty
-	// lines, each under the per-append limit, would otherwise hold a gigabyte.
-	maxAppendBytes = 4 << 20
-	toastRing      = 16
-	// An act names the version it was made on; a version's acting elements are kept
-	// keptFor after a newer one replaced it, at most keptVersions of them (the GUI's view
-	// lags the plugin's by the coalesce interval and a round trip: at 40 views a second,
-	// four versions were gone before a click on one arrived).
-	keptFor             = 3 * time.Second
-	keptVersions        = 64
+	// maxRawPage bounds view/update's page before decoding (Page.Validate has the limit).
+	maxRawPage          = 1 << 20
+	toastRing           = 16
 	maxClosed           = 64
-	maxActPayload       = 64 << 10
 	maxToastText        = 200
 	maxToastDescription = 500
 )
@@ -78,13 +59,13 @@ type SurfacePhase int
 const (
 	// PhaseOpening: surface/open sent, no view from this run yet.
 	PhaseOpening SurfacePhase = iota + 1
-	// PhaseLive: the plugin has sent a view.
+	// PhaseLive: the plugin has sent a page.
 	PhaseLive
 	// PhaseNotResponding: no view in time after opening, or no answer to surface/open.
 	PhaseNotResponding
 	// PhasePluginDown: the plugin is not running.
 	PhasePluginDown
-	// PhaseFailed: the plugin refused to open it.
+	// PhaseFailed: the plugin refused to open it, or its first page was not valid.
 	PhaseFailed
 )
 
@@ -110,7 +91,7 @@ type SurfaceRef struct {
 	// Headless is a one-shot GetSurface, never a mounted document.
 	Headless        bool
 	Plugin, Surface string
-	Target          string // optional UI 2 tab scope, validated again when the tab is restored
+	Target          string // optional tab scope, validated again when the tab is restored
 	Context         command.Context
 	Instance        string
 }
@@ -125,25 +106,15 @@ type SurfaceState struct {
 	PageErrors []PageError
 }
 
-// SurfaceView is one version of an instance's view, as JSON the daemon validated and
-// re-encoded (log nodes hold everything appended since).
+// SurfaceView is one version of an instance's view: what its page may know and do. JSON is
+// a pluginsdk.Page, validated and encoded by the daemon.
 type SurfaceView struct {
 	Instance      string
 	Version       uint64
 	JSON          []byte
-	HostRendered  bool
 	Frontend      *FrontendPage
 	PageAssets    *PageAssets
 	PreferencesID string
-}
-
-// SurfaceAppend extends a log node of the current version.
-type SurfaceAppend struct {
-	Instance string
-	Version  uint64
-	Key      string
-	Text     string
-	Lines    []pluginsdk.AppendLine
 }
 
 // SurfaceToast is a toast for an instance's viewers.
@@ -155,41 +126,22 @@ type SurfaceToast struct {
 
 // SurfaceUpdate is one item of a watcher's stream: exactly one field is set.
 type SurfaceUpdate struct {
-	State  *SurfaceState
-	View   *SurfaceView
-	Append *SurfaceAppend
-	Toast  *SurfaceToast
+	State *SurfaceState
+	View  *SurfaceView
+	Toast *SurfaceToast
 }
 
-// SurfaceElement is one acting element of a view (SurfaceElements).
-type SurfaceElement struct {
-	Key string
-	// Kind is click, submit, change, tab or select (Act sends them to the plugin), or
-	// command, open_url or copy (the host's).
-	Kind   string
-	Action string
-	Label  string
-	Form   string
-	// Node is a node tab's tabs node or a select's master-detail.
-	Node string
-	// Args are a command element's args as the view sets them, and Yes is the plugin's to its
-	// question (ui.Command).
-	Args map[string]string
-	Yes  bool
-}
-
-// ActRequest is an action on an instance's view element.
+// ActRequest is one of the actions of an instance's page.
 type ActRequest struct {
 	// Instance is the instance key; when empty, Ref names it.
 	Instance string
 	Ref      SurfaceRef
 	// Version acted on; 0 is the current one.
 	Version uint64
-	// Key is the element's; may be empty when Action names exactly one element.
+	// Key is the action's (pluginsdk.PageAction), and Action is another name of it: one of
+	// them is enough.
 	Key    string
 	Action string
-	Value  *string
-	Values map[string]any
 	// Context is what the acting panel shows (the plugin's SurfaceAct.Context); when it
 	// is empty and Ref names the instance, Ref's context.
 	Context command.Context
@@ -228,9 +180,6 @@ type Surfaces interface {
 	ReportPageErrors(instance, binding string, version uint64, errs []PageError) error
 	// LogPageShot logs why a page could not be drawn for a screenshot.
 	LogPageShot(plugin, surface, why string)
-	// SurfaceElements lists the acting elements of an instance's view version (0: the
-	// current one).
-	SurfaceElements(instance string, version uint64) []SurfaceElement
 	// Act forwards an action to the plugin (surface/act) and returns the version acted
 	// on. A plugin's error wraps ErrPluginRefused.
 	Act(ctx context.Context, req ActRequest) (uint64, error)
@@ -441,23 +390,13 @@ type instance struct {
 	// closedFor is why the host closed it last ("" while open, or never closed).
 	closedFor pluginsdk.CloseReason
 
-	version      uint64
-	base         []byte   // the view's canonical JSON, logs as the view set them
-	view         *ui.View // nil until a view
-	hostRendered bool
-	logs         map[string]*logBuf
-	rendered     []byte
-	renderedVer  uint64
-	renderedSeq  uint64
-	index        map[uint64]*actionIndex
-
-	appendSeq   uint64
-	appends     []appendRec
-	appendBytes int // the appends' appendCost
-	state       SurfaceState
-	stateSeq    uint64
-	toastSeq    uint64
-	toasts      []toastRec
+	version  uint64
+	view     *pluginsdk.Page // nil until the first one
+	viewJSON []byte          // view, encoded
+	state    SurfaceState
+	stateSeq uint64
+	toastSeq uint64
+	toasts   []toastRec
 
 	winStart  time.Time
 	winCount  int
@@ -469,24 +408,6 @@ type instance struct {
 	flood *time.Timer
 }
 
-type appendRec struct {
-	seq     uint64
-	version uint64
-	key     string
-	text    string
-	lines   []pluginsdk.AppendLine
-	cost    int
-}
-
-// appendCost is about what an append holds in memory.
-func appendCost(text string, lines []pluginsdk.AppendLine) int {
-	n := 64 + len(text)
-	for _, l := range lines {
-		n += 32 + len(l.Text) + len(l.Tone)
-	}
-	return n
-}
-
 type toastRec struct {
 	seq   uint64
 	toast SurfaceToast
@@ -494,15 +415,14 @@ type toastRec struct {
 
 // watcher is one WatchSurface stream's cursor.
 type watcher struct {
-	headless  bool
-	assets    *PageAssets
-	wake      chan struct{}
-	version   uint64
-	appendSeq uint64
-	stateSeq  uint64
-	toastSeq  uint64
-	leave     chan struct{} // closed (once: left) when the instance is no longer what was asked for
-	left      bool
+	headless bool
+	assets   *PageAssets
+	wake     chan struct{}
+	version  uint64
+	stateSeq uint64
+	toastSeq uint64
+	leave    chan struct{} // closed (once: left) when the instance is no longer what was asked for
+	left     bool
 }
 
 func (in *instance) wakeLocked() {
@@ -666,7 +586,7 @@ func (h *surfaceHub) resolve(ref SurfaceRef, create bool) (*instance, error) {
 	}
 	if in == nil {
 		in = &instance{h: h, key: key, plugin: ref.Plugin, surfaceID: ref.Surface, scope: scope,
-			watchers: map[*watcher]struct{}{}, logs: map[string]*logBuf{}, index: map[uint64]*actionIndex{}}
+			watchers: map[*watcher]struct{}{}}
 		in.state, in.stateSeq = SurfaceState{Instance: key, Phase: PhaseOpening}, 1
 		h.inst[key] = in
 		h.evictLocked()
@@ -905,13 +825,13 @@ func (h *surfaceHub) open(in *instance, conn *pluginsdk.Conn, open pluginsdk.Sur
 		return
 	}
 	in.openConn = conn
-	if in.version == in.openVersion {
+	if in.version == in.openVersion && in.state.Phase == PhaseOpening {
 		in.stopTimer(&in.firstView)
 		in.firstView = time.AfterFunc(h.m.opts.FirstViewTimeout, func() {
 			in.mu.Lock()
 			defer in.mu.Unlock()
 			in.firstView = nil
-			if in.openConn == conn && in.version == in.openVersion {
+			if in.openConn == conn && in.version == in.openVersion && in.state.Phase == PhaseOpening {
 				in.setStateLocked(PhaseNotResponding, fmt.Sprintf("no view %s after opening", shortDuration(h.m.opts.FirstViewTimeout)), StateRunning)
 			}
 		})
@@ -922,8 +842,7 @@ func (h *surfaceHub) open(in *instance, conn *pluginsdk.Conn, open pluginsdk.Sur
 	_ = conn.Notify(pluginsdk.MethodSurfaceVisibility, pluginsdk.SurfaceVisibility{Instance: in.key, Visible: visible})
 }
 
-// pull is what a watcher has not seen yet: the state, then the view or the appends
-// since its last one, then toasts.
+// pull is what a watcher has not seen yet: the state, then the view, then toasts.
 func (in *instance) pull(w *watcher) []SurfaceUpdate {
 	in.mu.Lock()
 	defer in.mu.Unlock()
@@ -934,10 +853,8 @@ func (in *instance) pull(w *watcher) []SurfaceUpdate {
 		out = append(out, SurfaceUpdate{State: &st})
 		w.stateSeq = in.stateSeq
 	}
-	switch {
-	case in.version == 0:
-	case w.version != in.version || w.assets != in.assets || (len(in.appends) > 0 && w.appendSeq+1 < in.appends[0].seq && w.appendSeq < in.appendSeq):
-		view := &SurfaceView{Instance: in.key, Version: in.version, JSON: in.renderLocked(), HostRendered: in.hostRendered, Frontend: in.frontend, PreferencesID: in.page.id()}
+	if in.version != 0 && (w.version != in.version || w.assets != in.assets) {
+		view := &SurfaceView{Instance: in.key, Version: in.version, JSON: in.viewJSON, Frontend: in.frontend, PreferencesID: in.page.id()}
 		// Every new watcher gets a self-contained frame. Asset edits wake
 		// watchers independently of the backend's model and action version.
 		if w.assets != in.assets {
@@ -949,22 +866,7 @@ func (in *instance) pull(w *watcher) []SurfaceUpdate {
 			view.PageAssets = &PageAssets{Entry: in.assets.Entry}
 		}
 		out = append(out, SurfaceUpdate{View: view})
-		w.version, w.appendSeq = in.version, in.appendSeq
-	case w.appendSeq < in.appendSeq:
-		var last *SurfaceAppend
-		for _, a := range in.appends {
-			if a.seq <= w.appendSeq || a.version != in.version {
-				continue
-			}
-			if last != nil && last.Key == a.key && (last.Lines == nil) == (a.lines == nil) {
-				last.Text += a.text
-				last.Lines = append(last.Lines, a.lines...)
-				continue
-			}
-			out = append(out, SurfaceUpdate{Append: &SurfaceAppend{Instance: in.key, Version: a.version, Key: a.key, Text: a.text, Lines: slices.Clone(a.lines)}})
-			last = out[len(out)-1].Append
-		}
-		w.appendSeq = in.appendSeq
+		w.version = in.version
 	}
 	for _, t := range in.toasts {
 		if t.seq > w.toastSeq {
@@ -974,82 +876,6 @@ func (in *instance) pull(w *watcher) []SurfaceUpdate {
 	}
 	w.toastSeq = in.toastSeq
 	return out
-}
-
-// renderLocked is the current view's JSON with the log buffers in its log nodes.
-func (in *instance) renderLocked() []byte {
-	if in.rendered != nil && in.renderedVer == in.version && in.renderedSeq == in.appendSeq {
-		return in.rendered
-	}
-	out := in.base
-	if len(in.logs) > 0 {
-		var v ui.View
-		if err := json.Unmarshal(in.base, &v); err == nil {
-			walkView(&v, func(n *ui.Node) {
-				if n.Log == nil {
-					return
-				}
-				if b := in.logs[n.Key]; b != nil {
-					n.Log.Text, n.Log.Lines = b.text, slices.Clone(b.lines)
-					n.Log.Truncated = n.Log.Truncated || b.trimmed
-				}
-			})
-			if b, err := json.Marshal(v); err == nil {
-				out = b
-			}
-		}
-	}
-	in.rendered, in.renderedVer, in.renderedSeq = out, in.version, in.appendSeq
-	return out
-}
-
-// walkView calls fn for every node of the view: the toolbar's, the body's and the
-// footer's (ui.View.NodeLists), containers' children included.
-func walkView(v *ui.View, fn func(n *ui.Node)) {
-	for _, nodes := range v.NodeLists() {
-		walkNodes(nodes, fn)
-	}
-}
-
-// walkNodes calls fn for every node, containers' children included (sections, columns,
-// panes, containers: ui.Node.Children), parents before their children.
-func walkNodes(nodes []ui.Node, fn func(n *ui.Node)) {
-	for i := range nodes {
-		fn(&nodes[i])
-		for _, children := range nodes[i].Children() {
-			walkNodes(children, fn)
-		}
-	}
-}
-
-// SurfaceElements implements Surfaces.
-func (m *Manager) SurfaceElements(key string, version uint64) []SurfaceElement {
-	in := m.surf.lookup(key)
-	if in == nil {
-		return nil
-	}
-	in.mu.Lock()
-	defer in.mu.Unlock()
-	if version == 0 {
-		version = in.version
-	}
-	idx := in.index[version]
-	if idx == nil {
-		return nil
-	}
-	out := make([]SurfaceElement, 0, len(idx.order))
-	for _, k := range idx.order {
-		el := idx.elements[k]
-		se := SurfaceElement{Key: el.key, Kind: el.kind, Action: el.actionName(), Label: el.label, Form: el.form, Node: el.node}
-		if el.action != nil && el.action.Command != nil {
-			se.Yes = el.action.Command.Yes
-			if len(el.action.Command.Args) > 0 {
-				se.Args = maps.Clone(el.action.Command.Args)
-			}
-		}
-		out = append(out, se)
-	}
-	return append(out, idx.rowOpElements()...)
 }
 
 // surfLog writes one of the daemon's lines about a plugin's surfaces into its log.
@@ -1103,7 +929,7 @@ func (h *surfaceHub) issuesOf(plugin string) []string {
 }
 
 // instanceFor returns the plugin's instance key if the host opened it on conn (or is
-// opening it), for view/update and view/append.
+// opening it), for view/update.
 func (h *surfaceHub) instanceFor(a *actor, key string) (*instance, error) {
 	conn := a.running()
 	in := h.lookup(key)
@@ -1129,19 +955,12 @@ const (
 )
 
 // accept installs a valid view and returns its version.
-func (in *instance) accept(v *ui.View, canon []byte, now time.Time, a *actor) (uint64, floodChange) {
+func (in *instance) accept(v *pluginsdk.Page, canon []byte, now time.Time, a *actor) (uint64, floodChange) {
 	in.mu.Lock()
 	defer in.mu.Unlock()
 	flooding := in.countLocked(now)
-	var page pageBinding
-	if v.Page != nil {
-		var tab string
-		if v.Tabs != nil {
-			tab = v.Tabs.Active
-		}
-		page = bindPage(a.pageSession, savedKey(in), tab, v.Page.Key)
-	}
-	if page == in.page && !in.hostRendered && in.view != nil && bytes.Equal(canon, in.base) && !hasLogContent(v) {
+	page := bindPage(a.pageSession, savedKey(in), v.Key)
+	if page == in.page && in.view != nil && bytes.Equal(canon, in.viewJSON) {
 		// The same view again: no new version, but the instance is live.
 		in.stopTimer(&in.firstView)
 		if in.state.Phase != PhaseLive {
@@ -1153,15 +972,10 @@ func (in *instance) accept(v *ui.View, canon []byte, now time.Time, a *actor) (u
 		in.forgetPageErrorsLocked()
 	}
 	in.version++
-	in.base, in.view, in.hostRendered, in.page = canon, v, false, page
-	in.assets = nil
-	if v.Page != nil && v.Page.Packaged {
-		// Resolve under the instance lock so a concurrent reload cannot
-		// be overwritten by a model referencing the previous snapshot.
-		in.assets = a.pageAssets(in.surfaceID)
-	}
-	in.installLogsLocked(v)
-	in.indexLocked(v, now)
+	in.viewJSON, in.view, in.page = canon, v, page
+	// Resolve under the instance lock so a concurrent reload cannot
+	// be overwritten by a model referencing the previous snapshot.
+	in.assets = a.pageAssets(in.surfaceID)
 	in.stopTimer(&in.firstView)
 	if in.state.Phase != PhaseLive {
 		in.setStateLocked(PhaseLive, "", StateRunning)
@@ -1234,90 +1048,16 @@ func (h *surfaceHub) liftFloodLocked(in *instance) {
 	in.flood = t
 }
 
-func hasLogContent(v *ui.View) bool {
-	has := false
-	walkView(v, func(n *ui.Node) {
-		if n.Log != nil && (n.Log.Text != "" || len(n.Log.Lines) > 0) {
-			has = true
-		}
-	})
-	return has
-}
-
-// installLogsLocked applies a new view to the log buffers: a log node with text or
-// lines replaces its buffer, one with neither keeps it, and a node gone drops it.
-func (in *instance) installLogsLocked(v *ui.View) {
-	next := map[string]*logBuf{}
-	walkView(v, func(n *ui.Node) {
-		if n.Log == nil {
-			return
-		}
-		old := in.logs[n.Key]
-		switch {
-		case n.Log.Text != "" || len(n.Log.Lines) > 0:
-			b := &logBuf{linesMode: len(n.Log.Lines) > 0, text: n.Log.Text, lines: slices.Clone(n.Log.Lines)}
-			b.trim()
-			next[n.Key] = b
-		case old != nil:
-			next[n.Key] = old
-		default:
-			next[n.Key] = &logBuf{}
-		}
-	})
-	in.logs = next
-}
-
-// invalidViewKey is the host's notice above (or instead of) an invalid view: a reserved
-// key, so it never meets one of the plugin's.
-const invalidViewKey = ui.ReservedKeyPrefix + "invalid-view"
-
-// reject records an invalid view: the plugin's earlier view stays; without one (or for a
-// dev plugin, above it) the instance shows a host-made notice saying why.
-func (in *instance) reject(displayName string, errs []string, dev bool) {
+// reject records a page that is not valid. A page that is live stays; without one the
+// instance says what is wrong in its place.
+func (in *instance) reject(displayName, problem string) {
 	in.mu.Lock()
 	defer in.mu.Unlock()
-	if in.view != nil && !dev {
+	if in.state.Phase == PhaseLive {
 		return
 	}
-	detail := strings.Join(errs, "\n")
-	if len(detail) > ui.MaxNoticeDetail {
-		detail = truncateUTF8(detail, ui.MaxNoticeDetail-3) + "..."
-	}
-	body := fmt.Sprintf("%s sent a view Code Foundry cannot show (%d problem", displayName, len(errs))
-	if len(errs) != 1 {
-		body += "s"
-	}
-	body += "). Its log has the details: code-foundry plugin logs " + in.plugin
-	notice := ui.Node{Key: invalidViewKey, Notice: &ui.Notice{Tone: ui.ToneError, Title: "Invalid view", Body: &ui.Inline{Text: body}, Detail: detail}}
-	v := ui.View{Nodes: []ui.Node{notice}}
-	if in.view != nil {
-		prev := *in.view
-		v = prev
-		v.Nodes = append([]ui.Node{notice}, prev.Nodes...)
-	}
-	b, err := json.Marshal(v)
-	if err != nil {
-		return
-	}
-	in.version++
-	in.base, in.hostRendered, in.assets = b, true, nil
-	if in.view == nil {
-		in.logs = map[string]*logBuf{}
-	}
-	in.indexLocked(&v, in.now())
 	in.stopTimer(&in.firstView)
-	if in.state.Phase != PhaseLive {
-		in.setStateLocked(PhaseLive, "", StateRunning)
-	}
-	in.wakeLocked()
-}
-
-// now is the manager's clock (time.Now for an instance without a hub: tests).
-func (in *instance) now() time.Time {
-	if in.h != nil && in.h.m != nil {
-		return in.h.m.opts.Now()
-	}
-	return time.Now()
+	in.setStateLocked(PhaseFailed, fmt.Sprintf("%s sent a page that Code Foundry cannot show: %s. Its log has more: code-foundry plugin logs %s", displayName, problem, in.plugin), StateRunning)
 }
 
 func truncateUTF8(s string, n int) string {
@@ -1332,50 +1072,6 @@ func truncateUTF8(s string, n int) string {
 
 func utf8RuneStart(b byte) bool { return b&0xC0 != 0x80 }
 
-// appendLog extends a log node of the current view.
-func (in *instance) appendLog(p pluginsdk.ViewAppendParams) (uint64, error) {
-	size := len(p.Text)
-	for _, l := range p.Lines {
-		size += len(l.Text) + 1
-		if !slices.Contains([]string{"", "neutral", "muted", "attention", "error", "ok"}, l.Tone) {
-			return 0, pluginsdk.NewError(pluginsdk.CodeInvalidParams, "view/append: unknown tone %q", l.Tone)
-		}
-	}
-	switch {
-	case size > ui.MaxLogText:
-		return 0, pluginsdk.NewError(pluginsdk.CodeInvalidParams, "view/append: %d bytes, at most %d per append", size, ui.MaxLogText)
-	case p.Text != "" && len(p.Lines) > 0:
-		return 0, pluginsdk.NewError(pluginsdk.CodeInvalidParams, "view/append: text or lines, not both")
-	case size == 0:
-		return in.currentVersion(), nil
-	}
-	in.mu.Lock()
-	defer in.mu.Unlock()
-	b := in.logs[p.Key]
-	if b == nil {
-		return 0, pluginsdk.NewError(pluginsdk.CodeNotFound, "view/append: no log node %q in version %d of %s", p.Key, in.version, in.key)
-	}
-	b.append(p.Text, p.Lines)
-	in.appendSeq++
-	rec := appendRec{seq: in.appendSeq, version: in.version, key: p.Key, text: p.Text, lines: slices.Clone(p.Lines), cost: appendCost(p.Text, p.Lines)}
-	in.appends = append(in.appends, rec)
-	in.appendBytes += rec.cost
-	drop := 0
-	for drop < len(in.appends)-1 && (len(in.appends)-drop > appendRing || in.appendBytes > maxAppendBytes) {
-		in.appendBytes -= in.appends[drop].cost
-		drop++
-	}
-	in.appends = slices.Delete(in.appends, 0, drop)
-	in.wakeLocked()
-	return in.version, nil
-}
-
-func (in *instance) currentVersion() uint64 {
-	in.mu.Lock()
-	defer in.mu.Unlock()
-	return in.version
-}
-
 func (in *instance) toast(t SurfaceToast) {
 	in.mu.Lock()
 	defer in.mu.Unlock()
@@ -1385,76 +1081,4 @@ func (in *instance) toast(t SurfaceToast) {
 		in.toasts = slices.Delete(in.toasts, 0, len(in.toasts)-toastRing)
 	}
 	in.wakeLocked()
-}
-
-// logBuf is one log node's text as the host keeps it: a text log's string, or a lines
-// log's lines, head-trimmed to logKeepLines / logKeepBytes.
-type logBuf struct {
-	linesMode bool
-	text      string
-	lines     []ui.LogLine
-	trimmed   bool
-}
-
-func (b *logBuf) append(text string, lines []pluginsdk.AppendLine) {
-	switch {
-	case b.linesMode && text != "":
-		for l := range strings.SplitSeq(strings.TrimSuffix(text, "\n"), "\n") {
-			b.lines = append(b.lines, ui.LogLine{Text: l})
-		}
-	case b.linesMode:
-		for _, l := range lines {
-			b.lines = append(b.lines, ui.LogLine{Text: l.Text, Tone: ui.Tone(l.Tone)})
-		}
-	case text != "":
-		b.text += text
-	default:
-		if len(b.text) > 0 && !strings.HasSuffix(b.text, "\n") {
-			b.text += "\n"
-		}
-		for _, l := range lines {
-			b.text += l.Text + "\n"
-		}
-	}
-	b.trim()
-}
-
-func (b *logBuf) trim() {
-	if b.linesMode {
-		size := 0
-		for _, l := range b.lines {
-			size += len(l.Text) + 1
-		}
-		drop := 0
-		for drop < len(b.lines) && (len(b.lines)-drop > logKeepLines || size > logKeepBytes) {
-			size -= len(b.lines[drop].Text) + 1
-			drop++
-		}
-		if drop > 0 {
-			b.lines = slices.Delete(b.lines, 0, drop)
-			b.trimmed = true
-		}
-		return
-	}
-	t := b.text
-	if len(t) > logKeepBytes {
-		t = t[len(t)-logKeepBytes:]
-		if i := strings.IndexByte(t, '\n'); i >= 0 {
-			t = t[i+1:]
-		} else {
-			for len(t) > 0 && !utf8RuneStart(t[0]) {
-				t = t[1:]
-			}
-		}
-	}
-	if n := strings.Count(t, "\n"); n > logKeepLines {
-		cut := 0
-		for range n - logKeepLines {
-			cut += strings.IndexByte(t[cut:], '\n') + 1
-		}
-		t = t[cut:]
-	}
-	if len(t) != len(b.text) {
-		b.text, b.trimmed = t, true
-	}
 }

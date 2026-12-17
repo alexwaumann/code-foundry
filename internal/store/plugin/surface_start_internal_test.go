@@ -25,7 +25,7 @@ func pageHub(t *testing.T) (m *Manager, e *entry, in *instance, pkg *frontendPac
 	e = &entry{name: "p", state: StateStarting, manifest: manifest, actor: &actor{m: m, name: "p"}, logs: logs}
 	m.entries["p"] = e
 	in = &instance{h: m.surf, key: "p/s/global", plugin: "p", surfaceID: "s", scope: "global", watchers: map[*watcher]struct{}{{wake: make(chan struct{}, 1)}: {}},
-		logs: map[string]*logBuf{}, index: map[uint64]*actionIndex{}, state: SurfaceState{Phase: PhaseOpening}}
+		state: SurfaceState{Phase: PhaseOpening}}
 	m.surf.inst[in.key] = in
 	return m, e, in, pkg
 }

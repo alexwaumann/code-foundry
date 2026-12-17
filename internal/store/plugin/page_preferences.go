@@ -20,8 +20,8 @@ const maxPagePreferences = 8 << 10
 // stable part, scoped to the install origin, is used on disk.
 type pageBinding struct{ session, key string }
 
-func bindPage(session, instance, tab, page string) pageBinding {
-	b, _ := json.Marshal([3]string{instance, tab, page})
+func bindPage(session, instance, page string) pageBinding {
+	b, _ := json.Marshal([3]string{instance, "", page}) // saved preferences are found by this
 	return pageBinding{session, fmt.Sprintf("%x", sha256.Sum256(b))}
 }
 
@@ -132,7 +132,7 @@ func (m *Manager) preferenceFile(instance, id string) (preferenceFile, error) {
 		return preferenceFile{}, staleVersionError{}
 	}
 	in.mu.Lock()
-	page, live := in.page, !in.hostRendered && in.state.Phase == PhaseLive
+	page, live := in.page, in.state.Phase == PhaseLive
 	in.mu.Unlock()
 	if !live || page.id() != id {
 		return preferenceFile{}, staleVersionError{}
@@ -164,7 +164,7 @@ func (f preferenceFile) mayGo() func(record string, value json.RawMessage) bool 
 	for _, s := range f.surfaces {
 		kept[f.record(sharedKey(s.ID))] = true
 		if s.Scope == pluginsdk.ScopeGlobal {
-			kept[f.record(bindPage("", InstanceKey(f.plugin, s.ID, "global"), "", s.Entry).key)] = true
+			kept[f.record(bindPage("", InstanceKey(f.plugin, s.ID, "global"), s.Entry).key)] = true
 		}
 	}
 	return func(record string, value json.RawMessage) bool {

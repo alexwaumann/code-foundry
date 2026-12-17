@@ -1,12 +1,10 @@
-// Command hello is the example Code Foundry plugin (plugin.json beside it). It shows
-// the SDK end to end: commands with args and context, a host command run on the
-// user's behalf (thread.send through host/invoke), the secrets API, logging, surfaces (surface.go: a demo of every
-// view node kind, one a context fact makes available, and one gated on a pull request's
-// GitHub Actions checks), an event subscription (the thread list), a notification about
-// a thread (mark), the session environment (every new thread gets CF_HELLO=1), and a Claude
-// thread and a terminal of its own (owned.go: the demo's Assistant and Shell tabs), a
-// wake source agents subscribe to (wakes.go: tick), and notifications (notify.go: one
-// whose button opens the demo on a run, and one attached to each tick).
+// Command hello is the example Code Foundry plugin with a Go backend (plugin.json beside
+// it). It shows what a backend is for, with one small page on top (page.go, ui/): commands
+// with args and context, a host command run on the user's behalf, the Keychain, logging, a
+// context fact that makes a surface available, an event subscription, notifications, the
+// session environment, a Claude thread and a terminal of its own that open in tabs
+// (owned.go), and a wake source agents subscribe to (wakes.go). A plugin that only reads and
+// shows data needs no backend: see checklist, pulse and reader.
 //
 // Build it with `make plugins`, then link it for development:
 //
@@ -15,16 +13,11 @@
 //	code-foundry plugin hello send "hi" --context-thread <thread id>
 //	code-foundry plugin hello remember swordfish && code-foundry plugin hello recall
 //	code-foundry plugin hello mark --context-thread <thread id> --level warning --reason "look here"
-//	code-foundry plugin env hello
-//	code-foundry plugin logs hello
 //	code-foundry plugin surface hello demo --context-thread <thread id>
 //	code-foundry plugin act hello demo click --context-thread <thread id>
 //	code-foundry plugin hello read-shell
-//	code-foundry plugin wakes hello
 //	code-foundry thread subscribe --plugin hello/tick --arg every=2s --id <thread id>
 //	code-foundry plugin hello fire-tick
-//	code-foundry plugin hello notify --thread <thread id>
-//	code-foundry notification act <id>    # Open run: plugin hello open-run, the demo on Build #5
 package main
 
 import (
@@ -53,7 +46,6 @@ func plugin() pluginsdk.Plugin {
 	var events atomic.Int64
 	own := &owned{}
 	ticks := newTicker()
-	picks := newRunPicks()
 	return pluginsdk.Plugin{
 		OnWakeSubscribed:   func(_ context.Context, h *pluginsdk.Host, s pluginsdk.WakeSubscription) { ticks.subscribed(h, s) },
 		OnWakeUnsubscribed: func(_ context.Context, h *pluginsdk.Host, u pluginsdk.WakeUnsubscribed) { ticks.unsubscribed(h, u) },
@@ -93,10 +85,9 @@ func plugin() pluginsdk.Plugin {
 			"forget":     forget,
 			"unpin":      unpin,
 			"mark":       mark,
-			"read-shell": readShell(own),
+			"open":       openDemo,
+			"read-shell": own.readShell,
 			"fire-tick":  ticks.fireTick,
-			"notify":     notify,
-			"open-run":   picks.openRun,
 			"events": func(context.Context, *pluginsdk.Host, pluginsdk.CommandRequest) (pluginsdk.CommandResult, error) {
 				n := events.Load()
 				js, _ := json.Marshal(map[string]int64{"events": n})
@@ -104,9 +95,9 @@ func plugin() pluginsdk.Plugin {
 			},
 		},
 		Surfaces: map[string]pluginsdk.SurfaceFactory{
-			"demo":   demoFactory(own, picks),
-			"pinned": newPinned,
-			"checks": newChecks,
+			"demo":   demoFactory(own),
+			"pinned": note("Hello Pinned", "The demo's Pin button set the fact hello.pinned on this thread, which this surface's when clause reads."),
+			"checks": note("Actions Checks", "This pull request has a GitHub Actions check, which this surface's when clause asks for."),
 		},
 		Shutdown: func(_ context.Context, h *pluginsdk.Host) {
 			ticks.stop()
@@ -122,20 +113,28 @@ func greet(_ context.Context, h *pluginsdk.Host, req pluginsdk.CommandRequest) (
 	return pluginsdk.CommandResult{Message: "Hello, " + name + "!", JSON: js}, nil
 }
 
+// threadArg is a command's thread arg, else the thread it was run in.
+func threadArg(req pluginsdk.CommandRequest) (string, error) {
+	if t := req.Arg("thread"); t != "" {
+		return t, nil
+	}
+	if req.Context.ThreadID == "" {
+		return "", errors.New("no thread: run it from a thread, or pass --thread <id>")
+	}
+	return req.Context.ThreadID, nil
+}
+
 // send asks the host to run thread.send in the thread the command was invoked for.
 func send(ctx context.Context, h *pluginsdk.Host, req pluginsdk.CommandRequest) (pluginsdk.CommandResult, error) {
-	uctx := req.Context
-	if t := req.Arg("thread"); t != "" {
-		uctx.ThreadID = t
+	id, err := threadArg(req)
+	if err != nil {
+		return pluginsdk.CommandResult{}, err
 	}
-	if uctx.ThreadID == "" {
-		return pluginsdk.CommandResult{}, errors.New("no thread: run it from a thread, or pass --context-thread <id>")
-	}
-	res, err := h.Invoke(ctx, "thread.send", map[string]string{"text": req.Arg("text")}, uctx)
+	res, err := h.Invoke(ctx, "thread.send", map[string]string{"text": req.Arg("text")}, pluginsdk.UiContext{ThreadID: id})
 	if err != nil {
 		return pluginsdk.CommandResult{}, fmt.Errorf("thread.send: %w", err)
 	}
-	h.Log().Info("sent a message", "thread", uctx.ThreadID)
+	h.Log().Info("sent a message", "thread", id)
 	return pluginsdk.CommandResult{Message: "sent: " + res.Message}, nil
 }
 
@@ -160,11 +159,11 @@ func recall(ctx context.Context, h *pluginsdk.Host, _ pluginsdk.CommandRequest) 
 
 // unpin withdraws the pinned surface from a thread (the hello.pinned context fact).
 func unpin(_ context.Context, h *pluginsdk.Host, req pluginsdk.CommandRequest) (pluginsdk.CommandResult, error) {
-	id := req.Arg("thread")
-	if id == "" {
-		id = req.Context.ThreadID
+	id, err := threadArg(req)
+	if err != nil {
+		return pluginsdk.CommandResult{}, err
 	}
-	if err := h.SetContext(pluginsdk.ContextParams{Key: "pinned", Value: nil, ThreadID: id}); err != nil {
+	if err := h.ClearContext("pinned", pluginsdk.ForThread(id)); err != nil {
 		return pluginsdk.CommandResult{}, err
 	}
 	return pluginsdk.CommandResult{Message: "unpinned from " + id}, nil
@@ -181,15 +180,12 @@ func forget(ctx context.Context, h *pluginsdk.Host, _ pluginsdk.CommandRequest) 
 // it again updates the card and level none withdraws it.
 func markKey(thread string) string { return "mark:" + thread }
 
-// mark posts, or with level none withdraws, hello's notification about a thread: what a
-// flag on the thread was before notifications (pluginsdk.Removals).
+// mark posts, or with level none withdraws, hello's notification about a thread. Its button
+// runs hello's own open command.
 func mark(ctx context.Context, h *pluginsdk.Host, req pluginsdk.CommandRequest) (pluginsdk.CommandResult, error) {
-	id := req.Context.ThreadID
-	if t := req.Arg("thread"); t != "" {
-		id = t
-	}
-	if id == "" {
-		return pluginsdk.CommandResult{}, errors.New("no thread: run it from a thread, or pass --context-thread <id>")
+	id, err := threadArg(req)
+	if err != nil {
+		return pluginsdk.CommandResult{}, err
 	}
 	level := req.Arg("level")
 	if level == "none" {
@@ -202,11 +198,23 @@ func mark(ctx context.Context, h *pluginsdk.Host, req pluginsdk.CommandRequest) 
 		}
 		return pluginsdk.CommandResult{Message: "withdrew the mark on " + id}, nil
 	}
-	res, err := h.Notify(ctx, pluginsdk.Notification{Key: markKey(id), Level: level, Title: req.Arg("reason"), ThreadID: id})
+	res, err := h.Notify(ctx, pluginsdk.Notification{
+		Key: markKey(id), Level: level, Title: req.Arg("reason"), ThreadID: id,
+		Actions: []pluginsdk.NotificationAction{pluginsdk.CommandAction("Open Hello", "open", map[string]string{"thread": id})},
+	})
 	if err != nil {
 		return pluginsdk.CommandResult{}, fmt.Errorf("mark: %w", err)
 	}
 	return pluginsdk.CommandResult{Message: fmt.Sprintf("%s mark on %s: %s (%s, %s)", level, id, req.Arg("reason"), res.Outcome, res.Status)}, nil
+}
+
+// openDemo shows the demo beside a thread, taking the user there.
+func openDemo(ctx context.Context, h *pluginsdk.Host, req pluginsdk.CommandRequest) (pluginsdk.CommandResult, error) {
+	id, err := threadArg(req)
+	if err != nil {
+		return pluginsdk.CommandResult{}, err
+	}
+	return h.Invoke(ctx, "plugin.hello.show.demo", map[string]string{"focus": "true"}, pluginsdk.UiContext{ThreadID: id})
 }
 
 // eventKind names an event by its source and change ("threadList.updated"), from the

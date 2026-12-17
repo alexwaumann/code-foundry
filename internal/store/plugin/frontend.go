@@ -13,7 +13,6 @@ import (
 	"github.com/alexwaumann/code-foundry/pluginsdk"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pack"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
-	"github.com/alexwaumann/code-foundry/pluginsdk/ui"
 )
 
 // One immutable copy of the public files per enabled installation. The actor
@@ -58,7 +57,7 @@ func (a *actor) runFrontend(info spawnInfo) error {
 // keepsBackgroundTabs reports whether the manifest declares that its pages keep running
 // while hidden.
 func keepsBackgroundTabs(m pluginsdk.Manifest) bool {
-	return m.FrontendOnly() && m.UIVersion == pluginsdk.UIVersion && slices.Contains(m.Permissions.Capabilities, pluginsdk.BackgroundActive)
+	return m.FrontendOnly() && slices.Contains(m.Permissions.Capabilities, pluginsdk.BackgroundActive)
 }
 
 // BackgroundTabs reports whether the plugin's open tabs keep running while hidden.
@@ -73,15 +72,14 @@ func (m *Manager) frontend(name string) *frontendPackage {
 	return nil
 }
 
-// FrontendPage accompanies a standard details view. It can only be produced
-// by the daemon, never by decoding a plugin's view/update.
+// FrontendPage is a page without a process. It can only be produced by the daemon, never by
+// decoding a plugin's view/update.
 type FrontendPage struct {
 	PackageSession  string
 	BackgroundOwner string
 	Entry           string
 	Files           map[string]pack.Asset
 	Context         json.RawMessage
-	Actions         []string
 	Reads, Commands []string
 	owner           *frontendPackage
 	done            chan struct{}
@@ -143,7 +141,6 @@ func (in *instance) openFrontend(pkg *frontendPackage) {
 	contextJSON, _ := json.Marshal(in.pctx)
 	pg := &FrontendPage{PackageSession: pkg.pageSession, BackgroundOwner: pkg.backgroundOwner, owner: pkg, done: make(chan struct{}), Entry: spec.Entry, Files: pkg.files, Context: contextJSON}
 	pg.open = untilClosed(pg.done, pkg.stop)
-	details := []ui.Pair{ui.NewPair("package", "Plugin", ui.Plain(m.DisplayNameOr()+" "+m.Version)), ui.NewPair("entry", "Page", ui.Plain(pg.Entry))}
 	for _, op := range in.h.m.opts.Operations {
 		if op.Needs == pageapi.LinkedThread && in.pctx.ThreadID == "" {
 			continue
@@ -154,29 +151,18 @@ func (in *instance) openFrontend(pkg *frontendPackage) {
 			pg.Commands = append(pg.Commands, op.Name)
 		}
 	}
-	v := &ui.View{Header: &ui.Header{Title: spec.Title}, Nodes: []ui.Node{ui.NewPairs("details", details...)}}
-	var buttons []ui.Button
+	v := &pluginsdk.Page{Key: in.surfaceID, Title: spec.Title, Summary: m.DisplayNameOr() + " " + m.Version}
 	if in.pctx.ThreadID != "" && strings.HasPrefix(in.scope, "thread:") {
 		for _, tab := range linkedTabs {
-			pg.Actions = append(pg.Actions, tab.key)
-			buttons = append(buttons, ui.EventButton(tab.key, tab.label, tab.key))
+			v.Actions = append(v.Actions, pluginsdk.PageAction{Key: tab.key, Label: tab.label})
 		}
-	}
-	if len(buttons) > 0 {
-		v.Nodes = append(v.Nodes, ui.NewActions("links", buttons...))
-	}
-	if err := v.Validate(); err != nil {
-		in.setStateLocked(PhaseFailed, err.Error(), StateRunning)
-		return
 	}
 	in.version++
 	in.forgetPageErrorsLocked()
-	in.base, _ = json.Marshal(v)
-	in.view, in.frontend, in.hostRendered, in.closedFor = v, pg, false, ""
+	in.viewJSON, _ = json.Marshal(v)
+	in.view, in.frontend, in.closedFor = v, pg, ""
 	in.assets = nil
-	in.page = bindPage(pkg.pageSession, savedKey(in), "", pg.Entry)
-	in.installLogsLocked(v)
-	in.indexLocked(v, in.h.m.opts.Now())
+	in.page = bindPage(pkg.pageSession, savedKey(in), pg.Entry)
 	in.setStateLocked(PhaseLive, "", StateRunning)
 }
 
@@ -186,15 +172,16 @@ func (m *Manager) actFrontend(ctx context.Context, in *instance, pkg *frontendPa
 	in.mu.Lock()
 	pg, ver, thread := in.frontend, in.version, in.pctx.ThreadID
 	live := in.state.Phase == PhaseLive
+	action, err := in.actionLocked(req)
 	in.mu.Unlock()
 	if pg == nil || pg.owner != pkg || !live || (req.Version != 0 && req.Version != ver) {
 		return 0, staleVersionError{}
 	}
-	if thread == "" || req.Value != nil || len(req.Values) > 0 || req.Action != "" || !slices.Contains(pg.Actions, req.Key) {
-		return 0, fmt.Errorf("%w: no such linked tab action", ErrFailedPrecondition)
+	if err != nil {
+		return 0, err
 	}
 	for _, tab := range linkedTabs {
-		if tab.key != req.Key {
+		if tab.key != action {
 			continue
 		}
 		var args map[string]string

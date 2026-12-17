@@ -14,7 +14,6 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/pluginsdk"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
-	"github.com/alexwaumann/code-foundry/pluginsdk/ui"
 )
 
 var _ command.PluginPageBackend = (*Plugin)(nil)
@@ -35,7 +34,8 @@ func (h *Plugin) OpenPluginTab(ctx context.Context, ref *v1.SurfaceRef, pane str
 // for scalar models and integers outside JavaScript's safe integer range.
 // No HTML, files, preferences, draft, or live document handle goes out.
 type inspectedPage struct {
-	Details   *ui.PageDetails     `json:"details,omitempty"`
+	Details *pageDetails `json:"details,omitempty"`
+	// Kind is "packaged" for a page with an executable, "frontend" for one without.
 	Kind      string              `json:"kind"`
 	Key       string              `json:"key,omitempty"`
 	Entry     string              `json:"entry,omitempty"`
@@ -46,6 +46,12 @@ type inspectedPage struct {
 	Reads     []string            `json:"reads,omitempty"`
 	Commands  []string            `json:"commands,omitempty"`
 	Arguments map[string][]string `json:"arguments,omitempty"`
+}
+
+// pageDetails is what the app shows of a page outside its document.
+type pageDetails struct {
+	Summary string            `json:"summary,omitempty"`
+	Labels  map[string]string `json:"labels"`
 }
 
 type pageReport struct {
@@ -70,42 +76,39 @@ type uncaughtError struct {
 }
 
 func inspectPage(v *plugin.SurfaceView) (*inspectedPage, error) {
-	if f := v.Frontend; f != nil {
-		p := &inspectedPage{
-			Kind: "frontend", Entry: f.Entry, Model: f.Context, Actions: f.Actions,
-			Reads: f.Reads, Commands: f.Commands, Arguments: map[string][]string{},
-		}
-		for _, names := range [][]string{f.Reads, f.Commands} {
-			for _, name := range names {
-				if op, ok := pageapi.Lookup(name); ok && len(op.Args()) > 0 {
-					p.Arguments[name] = pageapi.Names(op.Args())
-				}
-			}
+	var page struct {
+		Key, Title, Summary string
+		Model               json.RawMessage
+		Actions             []pluginsdk.PageAction
+		Requests            []string
+	}
+	if err := json.Unmarshal(v.JSON, &page); err != nil {
+		return nil, fmt.Errorf("read page model: %w", err)
+	}
+	p := &inspectedPage{Kind: "packaged", Requests: page.Requests}
+	labels := make(map[string]string, len(page.Actions))
+	for _, a := range page.Actions {
+		p.Actions = append(p.Actions, a.Key)
+		labels[a.Key] = a.Label
+	}
+	f := v.Frontend
+	if f == nil {
+		p.Key, p.Title, p.Model = page.Key, page.Title, page.Model
+		p.Details = &pageDetails{Summary: page.Summary, Labels: labels}
+		if v.PageAssets != nil {
+			p.Entry = v.PageAssets.Entry
 		}
 		return p, nil
 	}
-	var body struct {
-		Page *ui.Page `json:"page"`
-	}
-	if err := json.Unmarshal(v.JSON, &body); err != nil {
-		return nil, fmt.Errorf("read page model: %w", err)
-	}
-	if body.Page == nil {
-		return nil, command.Failed(errors.New("this view has no custom page. Use plugin surface without --model to inspect its elements"))
-	}
-	p := body.Page
-	out := &inspectedPage{Kind: "inline", Details: p.Details, Key: p.Key, Title: p.Title, Model: p.Model, Actions: p.Actions}
-	if p.Details != nil {
-		out.Requests = p.Details.Requests
-		out.Details.Requests = nil // expose the names once, alongside actions
-	}
-	if p.Packaged {
-		out.Kind = "packaged"
-		if v.PageAssets != nil {
-			out.Entry = v.PageAssets.Entry
+	p.Kind, p.Entry, p.Model, p.Reads, p.Commands, p.Arguments = "frontend", f.Entry, f.Context, f.Reads, f.Commands, map[string][]string{}
+	for _, names := range [][]string{f.Reads, f.Commands} {
+		for _, name := range names {
+			if op, ok := pageapi.Lookup(name); ok && len(op.Args()) > 0 {
+				p.Arguments[name] = pageapi.Names(op.Args())
+			}
 		}
 	}
-	return out, nil
+	return p, nil
 }
 
 // RunPluginPage is the daemon-side implementation of plugin surface's
@@ -114,7 +117,7 @@ func inspectPage(v *plugin.SurfaceView) (*inspectedPage, error) {
 func (h *Plugin) RunPluginPage(ctx context.Context, q command.PluginPageRequest) (command.Result, error) {
 	var out pageReport
 	_, err := h.getSurface(ctx, connect.NewRequest(q.Surface), func(state *v1.SurfaceState, v *plugin.SurfaceView) error {
-		if v == nil || v.HostRendered || state.GetPhase() != v1.SurfacePhase_SURFACE_PHASE_LIVE || state.GetInstance() != v.Instance {
+		if v == nil || state.GetPhase() != v1.SurfacePhase_SURFACE_PHASE_LIVE || state.GetInstance() != v.Instance {
 			return command.Failed(errors.New(cmp.Or(state.GetMessage(), "the plugin has no live page")))
 		}
 		if q.Version != 0 && q.Version != v.Version {

@@ -4,13 +4,11 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"strings"
 	"testing"
 	"time"
 
 	"google.golang.org/protobuf/proto"
-	"google.golang.org/protobuf/types/known/structpb"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
@@ -21,10 +19,7 @@ import (
 func TestPluginSurfaceCommands(t *testing.T) {
 	b := &commandtest.PluginSurface{Got: &v1.GetSurfaceResponse{
 		State: &v1.SurfaceState{Instance: "hello/demo/thread:s-1", Phase: v1.SurfacePhase_SURFACE_PHASE_LIVE},
-		View:  &v1.SurfaceView{Instance: "hello/demo/thread:s-1", Version: 4, ViewJson: `{"nodes":[{"key":"t","text":{"content":"hi"}}]}`},
-		Elements: []*v1.SurfaceElement{{Key: "click", Kind: "click", Action: "click", Label: "Click"},
-			{Key: "rerun", Kind: "command", Action: "plugin.hello.rerun", Label: "Rerun", Args: map[string]string{"run": "7"}},
-			{Key: "t-log", Kind: "tab", Action: "tab", Label: "Log", Node: "run-tabs"}},
+		View:  &v1.SurfaceView{Instance: "hello/demo/thread:s-1", Version: 4, PageJson: `{"key":"runs","title":"Runs","actions":[{"key":"save","label":"Save"}]}`},
 	}}
 	reg := command.NewRegistry()
 	if err := command.RegisterPluginSurface(reg, b); err != nil {
@@ -36,9 +31,7 @@ func TestPluginSurfaceCommands(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"instance hello/demo/thread:s-1: live", "view version 4:\n{\n  \"nodes\": [",
-		"KEY    KIND     ACTION                    LABEL  FORM  NODE", "click  click    click                     Click", "rerun  command  plugin.hello.rerun run=7  Rerun",
-		"t-log  tab      tab                       Log          run-tabs"} {
+	for _, want := range []string{"instance hello/demo/thread:s-1: live", "view version 4:\n{\n  \"key\": \"runs\",", "\"label\": \"Save\""} {
 		if !strings.Contains(res.Message, want) {
 			t.Errorf("surface output lacks %q:\n%s", want, res.Message)
 		}
@@ -62,16 +55,15 @@ func TestPluginSurfaceCommands(t *testing.T) {
 		t.Errorf("bad --settle: %v", err)
 	}
 
-	// An event: the act, then the view after a 500 ms settle.
+	// The act, then the view after a 500 ms settle.
 	n := len(b.Requests())
-	res, err = reg.Invoke(ctx, uctx, "plugin.act", map[string]string{"name": "hello", "surface": "demo", "action": "save", "values": `{"name":"Ada","on":true}`})
+	res, err = reg.Invoke(ctx, uctx, "plugin.act", map[string]string{"name": "hello", "surface": "demo", "action": "save"})
 	if err != nil || !strings.HasPrefix(res.Message, "acted on save (view version 4)\ninstance hello/demo/thread:s-1: live\nview version 4:") {
 		t.Fatalf("act = %q, %v", res.Message, err)
 	}
 	reqs := b.Requests()[n:]
 	act := reqs[1].(*v1.SurfaceActRequest)
-	vals, _ := structpb.NewStruct(map[string]any{"name": "Ada", "on": true})
-	if act.GetInstance() != "hello/demo/thread:s-1" || act.GetVersion() != 4 || act.GetAction() != "save" || !proto.Equal(act.GetValues(), vals) || act.Value != nil {
+	if act.GetInstance() != "hello/demo/thread:s-1" || act.GetVersion() != 4 || act.GetKey() != "save" {
 		t.Errorf("act request %v", act)
 	}
 	if after := reqs[2].(*v1.GetSurfaceRequest); after.GetRef().GetInstance() != "hello/demo/thread:s-1" || after.GetSettleMs() != 500 {
@@ -85,14 +77,14 @@ func TestPluginSurfaceCommands(t *testing.T) {
 	if err != nil || res.Message != "acted on click (view version 4)" || len(b.Requests()) != n+2 {
 		t.Errorf("act --quiet = %q, %v (%d requests)", res.Message, err, len(b.Requests())-n)
 	}
-	if _, err := reg.Invoke(ctx, uctx, "plugin.act", map[string]string{"name": "hello", "surface": "demo"}); err == nil || !strings.Contains(err.Error(), "name the element") {
-		t.Errorf("act without an element: %v", err)
+	if _, err := reg.Invoke(ctx, uctx, "plugin.act", map[string]string{"name": "hello", "surface": "demo"}); err == nil || !strings.Contains(err.Error(), "name the action") {
+		t.Errorf("act without an action: %v", err)
 	}
-	if _, err := reg.Invoke(ctx, uctx, "plugin.act", map[string]string{"name": "hello", "surface": "demo", "key": "x", "values": "[1]"}); err == nil || !strings.Contains(err.Error(), "not a JSON object") {
-		t.Errorf("bad values: %v", err)
+	if _, err := reg.Invoke(ctx, uctx, "plugin.act", map[string]string{"name": "hello", "surface": "demo", "key": "x", "action": "y"}); err == nil || !strings.Contains(err.Error(), "two actions") {
+		t.Errorf("two actions: %v", err)
 	}
-	res, err = reg.Invoke(ctx, uctx, "plugin.act", map[string]string{"name": "hello", "surface": "demo", "key": "f-project", "value": "p1", "version": "2", "quiet": "true"})
-	if err != nil || res.Message != "acted on f-project (view version 2)" {
+	res, err = reg.Invoke(ctx, uctx, "plugin.act", map[string]string{"name": "hello", "surface": "demo", "key": "open", "version": "2", "quiet": "true"})
+	if err != nil || res.Message != "acted on open (view version 2)" {
 		t.Errorf("act with version = %q, %v", res.Message, err)
 	}
 	b.Got = &v1.GetSurfaceResponse{State: &v1.SurfaceState{Phase: v1.SurfacePhase_SURFACE_PHASE_NOT_RESPONDING, Message: "no view 10s after opening"}}
@@ -102,97 +94,6 @@ func TestPluginSurfaceCommands(t *testing.T) {
 	}
 	if got := command.FormatSurface(b.Got); got != "instance : not responding: no view 10s after opening\n(no view yet)" {
 		t.Errorf("format %q", got)
-	}
-}
-
-// A command button runs its command through the registry with the panel's context, as
-// the GUI does, passing the user's confirmation on.
-func TestPluginActPressesCommandButtons(t *testing.T) {
-	b := &commandtest.PluginSurface{Got: &v1.GetSurfaceResponse{
-		State: &v1.SurfaceState{Instance: "hello/demo/thread:s-1", Phase: v1.SurfacePhase_SURFACE_PHASE_LIVE},
-		View:  &v1.SurfaceView{Instance: "hello/demo/thread:s-1", Version: 4, ViewJson: `{"nodes":[]}`},
-		Elements: []*v1.SurfaceElement{
-			{Key: "rerun", Kind: "command", Action: "plugin.hello.rerun", Label: "Rerun", Args: map[string]string{"run": "7"}},
-			{Key: "cancel", Kind: "command", Action: "plugin.hello.cancel", Label: "Cancel"},
-			{Key: "save", Kind: "command", Action: "plugin.hello.save", Label: "Save", Form: "form"},
-		},
-	}}
-	reg := command.NewRegistry()
-	if err := command.RegisterPluginSurface(reg, b); err != nil {
-		t.Fatal(err)
-	}
-	var ran []string
-	record := func(_ context.Context, uctx command.Context, a command.Args) (command.Result, error) {
-		ran = append(ran, fmt.Sprintf("thread=%s run=%s name=%s notify=%v", uctx.ActiveThreadID, a.String("run"), a.String("name"), a.Bool("notify")))
-		return command.Result{Message: "done", JSON: map[string]int{"run": 8}}, nil
-	}
-	err := reg.RegisterAll(
-		command.Command{Name: "plugin.hello.rerun", Title: "Rerun", Category: "Hello", Run: record,
-			Args: []command.ArgSpec{{Name: "run", Type: command.String, Required: true}, {Name: "thread", Type: command.String, Context: command.ContextThread}}},
-		command.Command{Name: "plugin.hello.cancel", Title: "Cancel", Category: "Hello", Run: record, Confirm: "Cancel the run?"},
-		command.Command{Name: "plugin.hello.save", Title: "Save", Category: "Hello", Run: record,
-			Args: []command.ArgSpec{{Name: "name", Type: command.String}, {Name: "notify", Type: command.Bool}}},
-		command.Command{Name: "plugin.hello.fail", Title: "Fail", Category: "Hello",
-			Run: func(context.Context, command.Context, command.Args) (command.Result, error) {
-				return command.Result{}, command.Failed(errors.New("no such run"))
-			}},
-	)
-	if err != nil {
-		t.Fatal(err)
-	}
-	ctx := context.Background()
-	act := func(args map[string]string, opts ...command.InvokeOption) (command.Result, error) {
-		args["name"], args["surface"] = "hello", "demo"
-		return reg.Invoke(ctx, command.Context{}, "plugin.act", args, opts...)
-	}
-	tests := []struct {
-		name    string
-		args    map[string]string
-		yes     bool
-		wantMsg string
-		wantRan string
-		wantErr string
-	}{
-		{"by key, with the panel's thread", map[string]string{"key": "rerun", "thread": "s-1"}, false,
-			"ran plugin.hello.rerun (the command of rerun): done\ninstance hello/demo/thread:s-1", "thread=s-1 run=7 name= notify=false", ""},
-		{"by command name", map[string]string{"action": "plugin.hello.rerun", "quiet": "true"}, false,
-			"ran plugin.hello.rerun (the command of rerun): done", "thread= run=7 name= notify=false", ""},
-		{"a form's values become args", map[string]string{"key": "save", "values": `{"name":"Ada","notify":true}`, "quiet": "true"}, false,
-			"ran plugin.hello.save (the command of save): done", "thread= run= name=Ada notify=true", ""},
-		{"asks first", map[string]string{"key": "cancel"}, false, "", "", "Cancel the run?"},
-		{"with --yes", map[string]string{"key": "cancel", "quiet": "true"}, true, "ran plugin.hello.cancel (the command of cancel): done", "thread= run= name= notify=false", ""},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			ran = nil
-			res, err := act(tt.args, command.Confirmed(tt.yes))
-			if tt.wantErr != "" {
-				var ce *command.ConfirmError
-				if !errors.As(err, &ce) || ce.Message != tt.wantErr || ce.Command != "plugin.hello.cancel" || len(ran) != 0 {
-					t.Fatalf("err = %v, want the button's confirmation %q", err, tt.wantErr)
-				}
-				return
-			}
-			if err != nil {
-				t.Fatal(err)
-			}
-			if !strings.HasPrefix(res.Message, tt.wantMsg) || len(ran) != 1 || ran[0] != tt.wantRan {
-				t.Errorf("message %q, ran %q; want %q, %q", res.Message, ran, tt.wantMsg, tt.wantRan)
-			}
-			if js, _ := res.EncodeJSON(); !strings.Contains(js, `"result":{"run":8}`) {
-				t.Errorf("json %s", js)
-			}
-		})
-	}
-	for _, r := range b.Requests() {
-		if _, ok := r.(*v1.SurfaceActRequest); ok {
-			t.Errorf("a command button reached Act: %v", r)
-		}
-	}
-	// The command's own failure is plugin.act's.
-	b.Got.Elements = append(b.Got.Elements, &v1.SurfaceElement{Key: "fail", Kind: "command", Action: "plugin.hello.fail", Label: "Fail"})
-	if _, err := act(map[string]string{"key": "fail"}); !command.IsFailed(err) || err.Error() != "no such run" {
-		t.Errorf("failing button: %v", err)
 	}
 }
 
@@ -273,101 +174,6 @@ func TestPullRequestChecks(t *testing.T) {
 	}
 }
 
-// A page's yes to a button's question holds for the view it was asked from: the re-invoke
-// carries that view's version, and a newer view's command does not run on it.
-func TestPluginActPinsAPageYesToItsView(t *testing.T) {
-	b := &commandtest.PluginSurface{Got: &v1.GetSurfaceResponse{
-		State:    &v1.SurfaceState{Instance: "hello/demo/thread:s-1", Phase: v1.SurfacePhase_SURFACE_PHASE_LIVE},
-		View:     &v1.SurfaceView{Instance: "hello/demo/thread:s-1", Version: 4, ViewJson: `{"nodes":[]}`},
-		Elements: []*v1.SurfaceElement{{Key: "go", Kind: "command", Action: "plugin.hello.first", Label: "Go"}},
-	}}
-	reg := command.NewRegistry()
-	if err := command.RegisterPluginSurface(reg, b); err != nil {
-		t.Fatal(err)
-	}
-	var ran []string
-	record := func(name string) func(context.Context, command.Context, command.Args) (command.Result, error) {
-		return func(context.Context, command.Context, command.Args) (command.Result, error) {
-			ran = append(ran, name)
-			return command.Result{}, nil
-		}
-	}
-	if err := reg.RegisterAll(
-		command.Command{Name: "plugin.hello.first", Title: "First", Category: "Hello", Confirm: "Run the first?", Run: record("first")},
-		command.Command{Name: "plugin.hello.second", Title: "Second", Category: "Hello", Confirm: "Run the second?", Run: record("second")},
-	); err != nil {
-		t.Fatal(err)
-	}
-	page := command.Context{ActiveThreadID: "s-1", Origin: command.OriginPage}
-	args := map[string]string{"name": "hello", "surface": "demo", "key": "go", "quiet": "true"}
-	_, err := reg.Invoke(context.Background(), page, "plugin.act", args)
-	var ce *command.ConfirmError
-	if !errors.As(err, &ce) || ce.Command != "plugin.act" || ce.Bind["version"] != "4" || ce.Message != "Run the first?" {
-		t.Fatalf("err = %#v, want the question bound to version 4", err)
-	}
-	// The view changes under the question: the same key now runs something else.
-	b.Got.View.Version = 5
-	b.Got.Elements[0].Action = "plugin.hello.second"
-	again := map[string]string{"name": "hello", "surface": "demo", "key": "go", "quiet": "true", "version": ce.Bind["version"], "asked": ce.Bind["asked"]}
-	if _, err := reg.Invoke(context.Background(), page, "plugin.act", again, command.Confirmed(true)); err != nil {
-		t.Logf("the stale act: %v", err)
-	}
-	if len(ran) != 0 {
-		t.Errorf("ran %v on a yes to another view", ran)
-	}
-	// Unchanged, the yes runs it.
-	b.Got.View.Version = 4
-	b.Got.Elements[0].Action = "plugin.hello.first"
-	if _, err := reg.Invoke(context.Background(), page, "plugin.act", again, command.Confirmed(true)); err != nil {
-		t.Fatal(err)
-	}
-	if len(ran) != 1 || ran[0] != "first" {
-		t.Errorf("ran %v, want first", ran)
-	}
-}
-
-// A button's command is the plugin's choice, so it runs as the plugin's; pressed from a page
-// it stays the page's.
-func TestPluginActButtonOrigin(t *testing.T) {
-	b := &commandtest.PluginSurface{Got: &v1.GetSurfaceResponse{
-		State:    &v1.SurfaceState{Instance: "hello/demo/thread:s-1", Phase: v1.SurfacePhase_SURFACE_PHASE_LIVE},
-		View:     &v1.SurfaceView{Instance: "hello/demo/thread:s-1", Version: 4, ViewJson: `{"nodes":[]}`},
-		Elements: []*v1.SurfaceElement{{Key: "go", Kind: "command", Action: "plugin.hello.go", Label: "Go"}},
-	}}
-	reg := command.NewRegistry()
-	if err := command.RegisterPluginSurface(reg, b); err != nil {
-		t.Fatal(err)
-	}
-	var got v1.CallOrigin
-	if err := reg.Register(command.Command{Name: "plugin.hello.go", Title: "Go", Category: "Hello",
-		Run: func(_ context.Context, uctx command.Context, _ command.Args) (command.Result, error) {
-			got = uctx.Origin
-			return command.Result{}, nil
-		}}); err != nil {
-		t.Fatal(err)
-	}
-	tests := []struct {
-		name string
-		ctx  command.Context
-		want v1.CallOrigin
-	}{
-		{"the CLI", command.Context{}, command.OriginPlugin},
-		{"the app", command.Context{ActiveView: "thread"}, command.OriginPlugin},
-		{"a page", command.Context{ActiveThreadID: "s-1", Origin: command.OriginPage}, command.OriginPage},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			args := map[string]string{"name": "hello", "surface": "demo", "key": "go", "quiet": "true"}
-			if _, err := reg.Invoke(context.Background(), tt.ctx, "plugin.act", args); err != nil {
-				t.Fatal(err)
-			}
-			if got != tt.want {
-				t.Errorf("Origin = %v, want %v", got, tt.want)
-			}
-		})
-	}
-}
-
 func TestHeadlessPageFlags(t *testing.T) {
 	b := &commandtest.PluginSurface{}
 	r := command.NewRegistry()
@@ -393,7 +199,6 @@ func TestHeadlessPageFlags(t *testing.T) {
 		{"act", map[string]string{"invoke": "thread.pin", "args": strings.Repeat(" ", 8192) + "{}"}},
 		{"act", map[string]string{"invoke": "thread.pin", "key": "open-thread"}},
 		{"act", map[string]string{"invoke": "thread.pin", "action": "submit"}},
-		{"act", map[string]string{"invoke": "thread.pin", "values": "{}"}},
 		{"act", map[string]string{"args": "{}", "key": "foo"}},
 	} {
 		tc.flags["name"], tc.flags["surface"] = "demo", "main"

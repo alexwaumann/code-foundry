@@ -11,15 +11,14 @@
 // wake/fire. Notifications (notify.go) follow the host's key rules and routing;
 // Notifications reads what the plugin posted, PressAction presses a button. The app's
 // resources (data.go) answer what Options.Data and SetData say. Start announces the real
-// host's capabilities (HostCapabilities) unless Options lists others, and Act shapes a
-// tab or select act from the latest view as the host does (acts.go). It does not
-// evaluate when clauses, check views beyond what the plugin's own Validate did, or store
-// secrets from forms (SetSecret does).
+// host's capabilities (HostCapabilities) unless Options lists others. It does not
+// evaluate when clauses, or check pages beyond what Host.UpdatePage did.
 package plugintest
 
 //lint:file-ignore SA1019 the fake host serves the deprecated thread/setFlag as the host does (pluginsdk/removals.go)
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -32,6 +31,18 @@ import (
 
 	"github.com/alexwaumann/code-foundry/pluginsdk"
 )
+
+// HostCapabilities are what Code Foundry's host announces in initialize, and what Start
+// announces when Options.Capabilities is nil (a test of a plugin's fallback for an older
+// host passes its own list; an empty one announces none). A test in the host keeps the
+// two lists equal.
+var HostCapabilities = []string{
+	"invoke", "secrets", pluginsdk.SecretSharingCapability, "log", "sessionEnv", "events", "flags",
+	"surfaces", pluginsdk.CompanionCapability, pluginsdk.PageCapability, pluginsdk.PageRequestCapability,
+	"context", "invoke.ask", "invoke.yes",
+	"terminals", "terminal.read", "terminal.exited", "terminal.scrollback",
+	"threads", "act.context", "wakes",
+}
 
 // Options configures Start.
 type Options struct {
@@ -100,7 +111,6 @@ type Host struct {
 	contexts    []pluginsdk.ContextParams
 	views       map[string]json.RawMessage
 	versions    map[string]uint64
-	appends     []pluginsdk.ViewAppendParams
 	envs        []pluginsdk.Environment
 	subs        [][]string
 	own         owned
@@ -251,18 +261,15 @@ func (h *Host) RequestPage(ctx context.Context, req pluginsdk.PageRequest, out a
 	return h.conn.Call(ctx, pluginsdk.MethodPageRequest, req, out)
 }
 
-// Act sends surface/act. A zero act.Version is the instance's latest. A tab or select
-// act (by its key) is shaped as the host shapes it from the latest view: kind, action
-// and node from the view, Value the key, no Values; naming a tab as a select (or the
-// reverse) is refused (acts.go). Other acts go as given.
+// Act sends surface/act: the user ran the page action act.Action (or act.Key, the same). A
+// zero act.Version is the instance's latest. It also sends one that the current revision
+// does not have, which the real host refuses.
 func (h *Host) Act(ctx context.Context, act pluginsdk.SurfaceAct) error {
 	if act.Version == 0 {
 		act.Version = h.Version(act.Instance)
 	}
-	act, err := h.hostAct(act)
-	if err != nil {
-		return err
-	}
+	act.Action = cmp.Or(act.Action, act.Key)
+	act.Key = act.Action
 	return h.conn.Call(ctx, pluginsdk.MethodSurfaceAct, act, nil)
 }
 
@@ -370,7 +377,7 @@ func (h *Host) Secret(key string) (string, bool) {
 	return v, ok
 }
 
-// SetSecret stores a secret as if the user had (a form with store, say).
+// SetSecret stores a secret as if the user had (a page's cfView.credentials.configure, say).
 func (h *Host) SetSecret(key, value string) {
 	h.record(func() {
 		h.values[key] = value
@@ -412,7 +419,7 @@ func (h *Host) Contexts() []pluginsdk.ContextParams {
 	return slices.Clone(h.contexts)
 }
 
-// View returns the last view/update of an instance.
+// View returns the last page an instance published (pluginsdk.Page as JSON).
 func (h *Host) View(instance string) (json.RawMessage, bool) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -420,18 +427,11 @@ func (h *Host) View(instance string) (json.RawMessage, bool) {
 	return v, ok
 }
 
-// Version returns how many views an instance has had (its latest version).
+// Version returns how many pages an instance has published (its latest revision).
 func (h *Host) Version(instance string) uint64 {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	return h.versions[instance]
-}
-
-// Appends returns the view/append calls.
-func (h *Host) Appends() []pluginsdk.ViewAppendParams {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	return slices.Clone(h.appends)
 }
 
 // Environments returns the session/setEnvironment calls.
@@ -543,13 +543,6 @@ func (h *Host) handle(ctx context.Context, method string, params json.RawMessage
 			v = h.versions[p.Instance]
 		})
 		return pluginsdk.ViewUpdateResult{Version: v}, nil
-	case pluginsdk.MethodViewAppend:
-		p, err := decode[pluginsdk.ViewAppendParams](params)
-		if err != nil {
-			return nil, err
-		}
-		h.record(func() { h.appends = append(h.appends, p) })
-		return pluginsdk.ViewUpdateResult{Version: h.Version(p.Instance)}, nil
 	}
 	return nil, pluginsdk.NewError(pluginsdk.CodeMethodNotFound, "method %q not supported by plugintest", method)
 }

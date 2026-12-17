@@ -28,7 +28,7 @@ func TestPagePreferences(t *testing.T) {
 		if err := os.WriteFile(filepath.Join(dir, "ui", "index.html"), []byte("<p>demo</p>"), 0600); err != nil {
 			t.Fatal(err)
 		}
-		manifest := fmt.Sprintf(`{"name":"demo","protocol":1,"version":"1.0.0","surfaces":[
+		manifest := fmt.Sprintf(`{"name":"demo","protocol":1,"uiVersion":2,"version":"1.0.0","surfaces":[
 			{"id":"board","title":"Board","scope":"global","entry":"ui/index.html","preferenceVersion":%d},
 			{"id":"detail","title":"Detail","scope":"thread","entry":"ui/index.html"}]}`, version)
 		if err := os.WriteFile(filepath.Join(dir, "plugin.json"), []byte(manifest), 0600); err != nil {
@@ -121,7 +121,7 @@ func TestPagePreferenceQuota(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "ui", "index.html"), []byte("ok"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(dir, "plugin.json"), []byte(`{"name":"demo","version":"1.0.0","protocol":1,"surfaces":[{"id":"board","title":"Board","scope":"global","entry":"ui/index.html"}]}`), 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "plugin.json"), []byte(`{"name":"demo","version":"1.0.0","protocol":1,"uiVersion":2,"surfaces":[{"id":"board","title":"Board","scope":"global","entry":"ui/index.html"}]}`), 0600); err != nil {
 		t.Fatal(err)
 	}
 	m := e.start()

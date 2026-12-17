@@ -33,7 +33,7 @@ import { MOVED_FIELDS, removedCallOf } from "@/lib/removedFeeds";
 import { useActiveTheme } from "@/lib/theme";
 import type { PageDocument } from "@/components/files/pageDocuments";
 import { useShellPane } from "@/shell/paneContext";
-import { actOnElement, usePluginSurfacesStore } from "@/stores/pluginSurfaces";
+import { runPageAction, usePluginSurfacesStore } from "@/stores/pluginSurfaces";
 import { usePluginsStore } from "@/stores/plugins";
 import { useViewCtx } from "./context";
 import { PageCaptureContext } from "./pageCapture";
@@ -221,7 +221,7 @@ function DocumentBody({ page, version, identity, tabId, provider, location, setL
     feeds.dispose();
     capture?.publish(null);
     // Back from the other view is a new document, for whoever wants to be rid of this one.
-    if (handle.current && tabState(identity)?.standard) handle.current.document.fit = false;
+    if (handle.current && tabState(identity)?.other) handle.current.document.fit = false;
     handle.current = h;
     // A reconnect can deliver a new package with the same version number.
     if (h) {
@@ -301,7 +301,7 @@ function DocumentBody({ page, version, identity, tabId, provider, location, setL
       inHostTab,
       model: page.model ?? null,
       actions: page.actions ?? [],
-      requests: page.details?.requests ?? [],
+      requests: page.details.requests ?? [],
       moved: MOVED_FIELDS,
       reads: page.bundle?.reads ?? [],
       commands: page.bundle?.commands ?? [],
@@ -459,7 +459,7 @@ function DocumentBody({ page, version, identity, tabId, provider, location, setL
     if (msg.type === "cf:view:reviewPreference") {
       const entry = usePluginSurfacesStore.getState().watches[watchKey];
       if (id && !capture && !hidden && entry?.phase === "live" && !entry.error && entry.instance === instance &&
-        entry.view?.page?.preferencesId === id && entry.version === version && msg.version === version && port.present()) {
+        entry.page?.preferencesId === id && entry.version === version && msg.version === version && port.present()) {
         review.change(msg);
       }
       return;
@@ -484,7 +484,7 @@ function DocumentBody({ page, version, identity, tabId, provider, location, setL
         park(port, seq);
         return;
       }
-      const allowed = backend ? page.details?.requests : readOnly ? page.bundle?.reads : page.bundle?.commands;
+      const allowed = backend ? page.details.requests : readOnly ? page.bundle?.reads : page.bundle?.commands;
       const entry = usePluginSurfacesStore.getState().watches[watchKey];
       const permitted = typeof command === "string" && (windowPrompt ? !dictation.request && !dialog
         : dictate ? canDictate && !dialog && !windowDialog.request : credential
@@ -493,7 +493,7 @@ function DocumentBody({ page, version, identity, tabId, provider, location, setL
       if (!id || !permitted ||
         (hidden && !readOnly) || (!readOnly && (capture || !(credential || dictate ? port.present() : gesture()))) || (!watch && calls.current.size >= 8) ||
         entry?.phase !== "live" || entry.error || entry.instance !== instance ||
-        entry.view?.page?.preferencesId !== id || entry.version !== version || msg.version !== version ||
+        entry.page?.preferencesId !== id || entry.version !== version || msg.version !== version ||
         !args || typeof args !== "object" || Array.isArray(args)) {
         respond({ ok: false, error: "Command unavailable for this page or gesture", ...(hostRead && { code: "failed" }) });
         return;
@@ -588,12 +588,12 @@ function DocumentBody({ page, version, identity, tabId, provider, location, setL
     if (
       !gesture() || entry?.phase !== "live" || entry.error || entry.instance !== instance ||
       entry.version !== version || msg.version !== version || typeof msg.key !== "string" ||
-      pending[watchKey]?.[msg.key] || !entry.view?.page?.actions?.includes(msg.key)
+      pending[watchKey]?.[msg.key] || !entry.page?.actions?.includes(msg.key)
     ) {
       reply(false);
       return;
     }
-    void actOnElement(watchKey, msg.key).then(async ok => {
+    void runPageAction(watchKey, msg.key).then(async ok => {
       if (ok) await resources.current?.settled();
       reply(ok);
     });
@@ -633,25 +633,25 @@ function DocumentBody({ page, version, identity, tabId, provider, location, setL
   );
 }
 
-/** A UI 2 backend can expose the current operations even if its document
- * is offline. Check the live revision again before sending a click. */
+/** A plugin's operations stay usable when its document is not. Check the
+ * live revision again before sending a click. */
 function PageDetails({ page, version }: { page: PluginPage; version: number }) {
-  const { watchKey, instance, inert } = useViewCtx();
+  const { watchKey, instance } = useViewCtx();
   const pending = usePluginSurfacesStore(s => s.pending[watchKey]);
   function invoke(key: string) {
     const live = usePluginSurfacesStore.getState().watches[watchKey];
-    if (inert || live?.instance !== instance || live.version !== version || live.phase !== "live" ||
-      live.error || !live.view?.page?.actions?.includes(key)) return;
-    void actOnElement(watchKey, key);
+    if (live?.instance !== instance || live.version !== version || live.phase !== "live" ||
+      live.error || !live.page?.actions?.includes(key)) return;
+    void runPageAction(watchKey, key);
   }
   return (
     <div className="min-h-0 flex-1 overflow-auto p-4">
       <h3 className="text-subheading">{page.title}</h3>
-      {page.details?.summary && <p className="mt-1 wrap-anywhere whitespace-pre-wrap text-body-sm text-cf-text-muted">{page.details.summary}</p>}
+      {page.details.summary && <p className="mt-1 wrap-anywhere whitespace-pre-wrap text-body-sm text-cf-text-muted">{page.details.summary}</p>}
       <div className="mt-3 flex flex-wrap gap-2">
         {page.actions?.map(key => (
-          <Button key={key} size="sm" variant="outline" disabled={inert || !!pending?.[key]} onClick={() => { invoke(key); }}>
-            {page.details?.labels[key] ?? key}
+          <Button key={key} size="sm" variant="outline" disabled={!!pending?.[key]} onClick={() => { invoke(key); }}>
+            {page.details.labels[key] ?? key}
           </Button>
         ))}
       </div>
@@ -673,16 +673,17 @@ export interface PageBodyProps {
   reusable?: boolean | undefined;
 }
 
-/** The switch and fallback live in the shell, so even a stuck document can
+/** `children` is the app's own view of the tab, for a page that takes its place (`provider`).
+ * The switch and fallback live in the shell, so even a stuck document can
  * be dismissed. A screenshot must never pass off a fallback as the page. */
-export function PluginPageBody({ page, version, identity, tabId, location, setLocation, reusable, above, children, provider }: PageBodyProps & { above?: ReactNode; children: ReactNode; provider?: string }) {
+export function PluginPageBody({ page, version, identity, tabId, location, setLocation, reusable, above, children, provider }: PageBodyProps & { above?: ReactNode; children?: ReactNode; provider?: string }) {
   const available = usePagePortAvailable();
   const hidden = useShellPane()?.background;
   const capture = useContext(PageCaptureContext);
-  const [mode, setMode] = useState<"custom" | "standard">(() => tabState(identity)?.standard ? "standard" : "custom");
+  const [mode, setMode] = useState<"custom" | "other">(() => tabState(identity)?.other ? "other" : "custom");
   const [failure, setFailure] = useState<{ reason: string; stalled: boolean } | null>(null);
-  const switchTo = useCallback((mode: "standard" | "custom") => {
-    rememberTab(tabId, identity, { standard: mode === "standard" });
+  const switchTo = useCallback((mode: "other" | "custom") => {
+    rememberTab(tabId, identity, { other: mode === "other" });
     setMode(mode);
     if (mode === "custom") setFailure(null);
   }, [tabId, identity]);
@@ -713,28 +714,27 @@ export function PluginPageBody({ page, version, identity, tabId, location, setLo
     if (!available) capture?.publish({ error: "WebKit is unavailable for the custom page" });
     else if (failed) capture?.publish({ error: "the custom page failed to load or render" + (reason && ": " + reason) });
   }, [available, failed, capture, reason]);
-  const fallback = !provider && page.details ? <PageDetails page={page} version={version} /> : children;
+  const fallback = provider ? children : <PageDetails page={page} version={version} />;
 
   const custom = mode === "custom" && !failure;
-  const fullPage = !!(provider || frontendOnly || page.details);
   const other = provider ? "Original" : "Details";
   useLayoutEffect(() => {
-    if (capture || hidden || !available || !fullPage) return;
+    if (capture || hidden || !available) return;
     return bindTabMenu(tabId, "fallback", {
       title: custom ? (provider ? "Switch to Original" : "Plugin details") : "Show " + (provider ?? page.title),
-      run: () => { switchTo(custom ? "standard" : "custom"); },
+      run: () => { switchTo(custom ? "other" : "custom"); },
     });
-  }, [capture, hidden, available, fullPage, tabId, custom, provider, page.title, switchTo]);
+  }, [capture, hidden, available, tabId, custom, provider, page.title, switchTo]);
   if (hidden && (!available || !custom)) return null;
   if (!available) return fallback;
   return (
     <>
-      {(!fullPage || failed || (!custom && !provider) || (errors.length > 0 && (dev || !custom || gone.length > 0))) && <div className="shrink-0 border-b border-cf-divider bg-cf-surface px-4 py-1.5">
+      {(failed || (!custom && !provider) || (errors.length > 0 && (dev || !custom || gone.length > 0))) && <div className="shrink-0 border-b border-cf-divider bg-cf-surface px-4 py-1.5">
         <div className="flex items-center gap-1">
           <Button size="xs" variant={custom ? "secondary" : "ghost"} aria-pressed={custom} className="min-w-0" onClick={() => { switchTo("custom"); }}>
             <span className="truncate">{failed ? "Retry " : ""}{provider ?? page.title}</span>
           </Button>
-          <Button size="xs" variant={!custom ? "secondary" : "ghost"} aria-pressed={!custom} onClick={() => { switchTo("standard"); }}>{fullPage ? other : "Standard"}</Button>
+          <Button size="xs" variant={!custom ? "secondary" : "ghost"} aria-pressed={!custom} onClick={() => { switchTo("other"); }}>{other}</Button>
           {failed && <span role="status" className="text-caption text-cf-text-muted">{failure.stalled ? "Custom view stopped responding" : "Custom view failed"}</span>}
           {!failed && <PageErrors errors={errors} threadId={null} page={page.title} className="ml-auto" />}
         </div>

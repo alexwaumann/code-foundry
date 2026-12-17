@@ -1,8 +1,7 @@
 /**
  * A faked PluginService for surface component tests: WatchSurface as a stream the test
- * pushes updates into (what the mock's plugin host sends in e2e), and Act recorded (the
- * mock's GET /__mock/plugin/acts). Imports no store and no mocked module, so vi.mock
- * factories may import it:
+ * pushes updates into (what the mock's plugin host sends in e2e), and Act recorded.
+ * Imports no store and no mocked module, so vi.mock factories may import it:
  *
  *   vi.mock("@/api/plugin", async (orig) => ({ ...(await orig<typeof import("@/api/plugin")>()), ...(await import("@/test/pluginSurfaceFakes")).surfaceFakes }));
  */

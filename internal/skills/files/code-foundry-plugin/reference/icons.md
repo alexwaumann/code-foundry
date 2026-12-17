@@ -2,6 +2,6 @@
 
 {{cf.provenance}}
 
-Every lucide icon a view may name. Search it, do not read it. `ui.Icons` is the same list.
+Every lucide icon a surface's `icon` may name. Search it, do not read it.
 
 {{cf.iconNames}}

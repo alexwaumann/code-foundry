@@ -7,16 +7,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"maps"
 	"slices"
 	"strconv"
 	"strings"
-	"text/tabwriter"
 	"time"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/encoding/protojson"
-	"google.golang.org/protobuf/types/known/structpb"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
@@ -155,8 +152,7 @@ func settleOf(a Args) (time.Duration, error) {
 }
 
 // RegisterPluginSurface registers plugin.surface and plugin.act: a plugin surface
-// without the GUI, for debugging and for agents. plugin.act presses a command button
-// through r, as the GUI does.
+// without the GUI, for debugging and for agents.
 func RegisterPluginSurface(r *Registry, b PluginSurfaceBackend) error {
 	return r.RegisterAll(
 		pluginOpen(b),
@@ -165,10 +161,10 @@ func RegisterPluginSurface(r *Registry, b PluginSurfaceBackend) error {
 			NoPalette: true,
 			Title:     "Show Plugin Surface View",
 			Description: "Open a plugin surface for a context (a thread for a thread scoped one: --context-thread) as the " +
-				"tab would, wait for its view, and print the view's JSON and the elements that act " +
+				"tab would, wait for its view, and print what its page is given: the model, the actions and the requests " +
 				"(code-foundry plugin act). It returns at the first view; --settle 2s waits until no new view has " +
-				"come for 2 s (a surface that shows \"Loading\" first). --watch keeps printing new views, log appends " +
-				"and toasts (CLI). --shot out.png then writes a PNG of the surface as the open app draws it (CLI).",
+				"come for 2 s (a surface that shows \"Loading\" first). --watch keeps printing new views and toasts " +
+				"(CLI). --shot out.png then writes a PNG of the surface as the open app draws it (CLI).",
 			Category:     "Plugin",
 			NoKeybinding: true,
 			Args: append(surfaceArgs(), settleArg("", "before printing"),
@@ -215,19 +211,14 @@ func RegisterPluginSurface(r *Registry, b PluginSurfaceBackend) error {
 			Name:      "plugin.act",
 			NoPalette: true,
 			Title:     "Act on Plugin Surface",
-			Description: "Act on an element of a plugin surface's current view as a click would: a button, row, chip, tab, a " +
-				"field's change, or a form's submit with --values '{\"field\": \"value\"}'. Name the element by its event " +
-				"or command (the positional action) or --key (code-foundry plugin surface lists them). An event goes to the " +
-				"plugin (its error is the command's); a command button runs its command with the surface's context, as its " +
-				"tab does (a form's values become its args; a command that asks first needs --yes). Then it prints " +
+			Description: "Run one of the actions of a plugin surface's page, as a click in the page would. Name it by its " +
+				"key (code-foundry plugin surface lists them). It goes to the plugin, whose error is the command's. Then it prints " +
 				"the view once no new one has come for --settle (default 500ms); --quiet prints only what happened.",
 			Category:     "Plugin",
 			NoKeybinding: true,
 			Args: append(surfaceArgs(),
-				ArgSpec{Name: "action", Type: String, Positional: true, Description: `The element's event or command name ("tab" for a tab)`},
-				ArgSpec{Name: "key", Type: String, Description: "The element's key"},
-				ArgSpec{Name: "value", Type: String, Description: "A change's new value"},
-				ArgSpec{Name: "values", Type: String, Description: `Form values as a JSON object, e.g. {"name":"Ada","notify":true}`},
+				ArgSpec{Name: "action", Type: String, Positional: true, Description: "The action's key"},
+				ArgSpec{Name: "key", Type: String, Description: "The action's key, in place of the positional one"},
 				ArgSpec{Name: "request", Type: String, Description: "Send --args to a request listed by the current executable page and print its JSON reply"},
 				ArgSpec{Name: "invoke", Type: String, Description: "Run one frontend command listed by plugin surface --model and print its result. A question it has goes to the app's window, unless --yes answers it."},
 				pageArgsArg, pageVersionArg,
@@ -235,9 +226,9 @@ func RegisterPluginSurface(r *Registry, b PluginSurfaceBackend) error {
 				settleArg("500ms", "before printing the view"),
 				ArgSpec{Name: "quiet", Type: Bool, Description: "Print only what happened, not the view after it"},
 			),
-			// The confirmation is the pressed command's own (its ConfirmError comes back from
+			// The confirmation is that of the operation named by --invoke (it comes back from
 			// Run); listing plugin.act as confirming gives the CLI its --yes to pass on.
-			Confirm:      "Run the command of {key}?",
+			Confirm:      "Run {invoke}?",
 			ConfirmLabel: "Run",
 			ConfirmIf:    func(context.Context, Context, Args) bool { return false },
 			Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
@@ -247,7 +238,7 @@ func RegisterPluginSurface(r *Registry, b PluginSurfaceBackend) error {
 					}
 					return pluginPage(ctx, b, uctx, a, 0)
 				}
-				return pluginAct(ctx, r, b, uctx, a)
+				return pluginAct(ctx, b, uctx, a)
 			},
 		},
 	)
@@ -267,25 +258,8 @@ func shotSizeOK(a Args) error {
 	return nil
 }
 
-// pinsYes reports whether uctx's yes counts only for what its question showed: a page's and
-// an unnamed caller's. The view can change under the question, and the answer comes back
-// through the caller.
-func pinsYes(uctx Context) bool { return uctx.Origin == OriginPage || uctx.Unnamed() }
-
-// pinToView binds a pinned yes (pinsYes) to what it was asked about: the re-invoke carries
-// the view's version and asked, the actAsked of the question, and a yes to anything else runs
-// nothing (agreedTo). A second stage (a question with args) stays as it was.
-func pinToView(err error, uctx Context, version uint64, asked string) error {
-	var ce *ConfirmError
-	if pinsYes(uctx) && errors.As(err, &ce) && len(ce.Args) == 0 {
-		ce.Command = "plugin.act"
-		ce.Bind = map[string]string{"version": strconv.FormatUint(version, 10), "asked": asked}
-	}
-	return err
-}
-
-// actAsked names one thing plugin.act can do: a command with its args, or an event with
-// its value. A pinned question and the yes to it are compared by this.
+// actAsked names one thing plugin.act can do. The question about it and the yes to that are
+// compared by this.
 func actAsked(parts ...any) string {
 	js, err := json.Marshal(parts)
 	if err != nil {
@@ -294,41 +268,39 @@ func actAsked(parts ...any) string {
 	return ConfirmDigest(string(js))
 }
 
-// agreedTo is the answer that a call brings for asked. A pinned yes (pinsYes) that names no
-// question was to something else, so the command asks, unless the caller said yes up front
-// (Yes). One that names another question is refused before anything runs.
-func agreedTo(ctx context.Context, uctx Context, a Args, asked string) (invokeOptions, error) {
-	said := answerIn(ctx)
-	if !said.answered() || !pinsYes(uctx) {
-		return said, nil
+// agreedTo reports whether a call brings the user's yes to asked. An unnamed caller brings the
+// answer back itself, and the page can change under the question, so a yes that names no
+// question was to something else, and the command asks. One that names another question is
+// refused before anything runs.
+func agreedTo(ctx context.Context, uctx Context, a Args, asked string) (bool, error) {
+	if !uctx.Unnamed() {
+		return true, nil
 	}
-	switch a.String("asked") {
-	case asked:
-	case "":
-		said.confirmed = false
-	default:
-		return invokeOptions{}, Failed(errors.New("plugin.act: this is not what the user agreed to; nothing ran"))
+	if !answerIn(ctx).answered() || a.String("asked") == "" {
+		return false, nil
 	}
-	return said, nil
+	if a.String("asked") != asked {
+		return false, Failed(errors.New("plugin.act: this is not what the user agreed to; nothing ran"))
+	}
+	return true, nil
 }
 
 // actResult is plugin.act's --json: what happened, then the view after it.
 type actResult struct {
-	// Version is the view version an event acted on.
+	// Version is the view version acted on.
 	Version uint64 `json:"version,omitempty"`
-	// Command is the command a command button ran, with its message and JSON result.
-	Command string          `json:"command,omitempty"`
-	Message string          `json:"message,omitempty"`
-	Result  json.RawMessage `json:"result,omitempty"`
 	// Surface is the instance after the settle (GetSurfaceResponse), unless --quiet.
 	Surface json.RawMessage `json:"surface,omitempty"`
 }
 
-// pluginAct is plugin.act: an event goes to the plugin (PluginService.Act); a command
-// element runs its command through r with the panel's context, as the GUI does.
-func pluginAct(ctx context.Context, r *Registry, b PluginSurfaceBackend, uctx Context, a Args) (Result, error) {
-	if a.String("action") == "" && a.String("key") == "" {
-		return Result{}, InvalidArg("action", "name the element: its action or --key")
+// pluginAct is plugin.act: an action of the page goes to the plugin (PluginService.Act).
+func pluginAct(ctx context.Context, b PluginSurfaceBackend, uctx Context, a Args) (Result, error) {
+	key := cmp.Or(a.String("key"), a.String("action"))
+	if key == "" {
+		return Result{}, InvalidArg("action", "name the action")
+	}
+	if a.Has("key") && a.Has("action") && a.String("action") != key {
+		return Result{}, InvalidArg("key", "%q and %q are two actions: name one", key, a.String("action"))
 	}
 	settle, err := settleOf(a)
 	if err != nil {
@@ -338,25 +310,8 @@ func pluginAct(ctx context.Context, r *Registry, b PluginSurfaceBackend, uctx Co
 	if err != nil {
 		return Result{}, err
 	}
-	req := &v1.SurfaceActRequest{Ref: ref, Version: uint64(max(a.Int("version"), 0)),
-		Key: a.String("key"), Action: a.String("action"), Context: ref.Context}
-	if a.Has("value") {
-		v := a.String("value")
-		req.Value = &v
-	}
-	var values map[string]any
-	if s := a.String("values"); s != "" {
-		if err := json.Unmarshal([]byte(s), &values); err != nil {
-			return Result{}, InvalidArg("values", "not a JSON object: %v", err)
-		}
-		st, err := structpb.NewStruct(values)
-		if err != nil {
-			return Result{}, InvalidArg("values", "%v", err)
-		}
-		req.Values = st
-	}
-	// Open the instance (it stays open for the grace) and find the element in its view.
-	got, err := b.GetSurface(ctx, connect.NewRequest(&v1.GetSurfaceRequest{Ref: req.GetRef()}))
+	// Open the instance (it stays open for the grace) and act on the view it has.
+	got, err := b.GetSurface(ctx, connect.NewRequest(&v1.GetSurfaceRequest{Ref: ref}))
 	if err != nil {
 		return Result{}, err
 	}
@@ -364,71 +319,28 @@ func pluginAct(ctx context.Context, r *Registry, b PluginSurfaceBackend, uctx Co
 	if view == nil {
 		return Result{}, fmt.Errorf("%s %s sent no view yet (%s)", a.String("name"), a.String("surface"), surfaceStateWords(got.Msg.GetState()))
 	}
-	req.Instance = view.GetInstance()
-	if req.Version == 0 {
-		req.Version = view.GetVersion()
+	req := &v1.SurfaceActRequest{Ref: ref, Instance: view.GetInstance(), Version: cmp.Or(uint64(max(a.Int("version"), 0)), view.GetVersion()),
+		Key: key, Context: ref.Context}
+	// An action runs the plugin's own code, so an unnamed caller is asked about the action
+	// itself. The question pins the view it saw, so that is the version a yes comes back with.
+	asked := func(version uint64) string {
+		return actAsked(a.String("name"), a.String("surface"), version, key)
 	}
-	var out actResult
-	var msg string
-	if el := commandElement(got.Msg.GetElements(), req.GetKey(), req.GetAction()); el != nil && req.Version == view.GetVersion() {
-		args := maps.Clone(el.GetArgs())
-		if args == nil {
-			args = map[string]string{}
-		}
-		if el.GetForm() != "" {
-			for k, v := range values {
-				args[k] = argString(v)
-			}
-		}
-		asked := actAsked("command", a.String("name"), a.String("surface"), view.GetVersion(), el.GetKey(), el.GetAction(), args)
-		agreed, err := agreedTo(ctx, uctx, a, asked)
-		if err != nil {
-			return Result{}, err
-		}
-		// The plugin chose this command; a page pressing its button stays a page, and an
-		// unnamed caller stays unnamed.
-		pressed := uctx
-		if !pinsYes(pressed) {
-			pressed.Origin = OriginPlugin
-		}
-		opts := []InvokeOption{agreed.passOn()}
-		if el.GetYes() {
-			opts = append(opts, Yes("plugin:"+a.String("name")))
-		}
-		res, err := r.Invoke(ctx, pressed, el.GetAction(), args, opts...)
-		if err != nil {
-			return Result{}, pinToView(err, pressed, view.GetVersion(), asked)
-		}
-		out.Command, out.Message = el.GetAction(), res.Message
-		if js, err := res.EncodeJSON(); err == nil && js != "" {
-			out.Result = json.RawMessage(js)
-		}
-		msg = fmt.Sprintf("ran %s (the command of %s)", el.GetAction(), el.GetKey())
-		if res.Message != "" {
-			msg += ": " + res.Message
-		}
-	} else {
-		what := cmp.Or(req.GetKey(), req.GetAction())
-		// An event runs the plugin's own code, so an unnamed caller is asked about the event
-		// itself. The question pins the view it saw, so that is the version a yes comes back with.
-		event := func(version uint64) string {
-			return actAsked("event", a.String("name"), a.String("surface"), version, req.GetKey(), req.GetAction(), req.Value, a.String("values"))
-		}
-		agreed, err := agreedTo(ctx, uctx, a, event(req.GetVersion()))
-		if err != nil {
-			return Result{}, err
-		}
-		if uctx.Unnamed() && !agreed.answered() {
-			return Result{}, pinToView(&ConfirmError{Command: "plugin.act", Title: "Act on Plugin Surface", Label: "Allow",
-				Message: fmt.Sprintf("Press %q on the %q surface of plugin %q?", what, a.String("surface"), a.String("name"))}, uctx, view.GetVersion(), event(view.GetVersion()))
-		}
-		res, err := b.Act(ctx, connect.NewRequest(req))
-		if err != nil {
-			return Result{}, err
-		}
-		out.Version = res.Msg.GetVersion()
-		msg = fmt.Sprintf("acted on %s (view version %d)", what, res.Msg.GetVersion())
+	agreed, err := agreedTo(ctx, uctx, a, asked(req.GetVersion()))
+	if err != nil {
+		return Result{}, err
 	}
+	if !agreed {
+		return Result{}, &ConfirmError{Command: "plugin.act", Title: "Act on Plugin Surface", Label: "Allow",
+			Message: fmt.Sprintf("Press %q on the %q surface of plugin %q?", key, a.String("surface"), a.String("name")),
+			Bind:    map[string]string{"version": strconv.FormatUint(view.GetVersion(), 10), "asked": asked(view.GetVersion())}}
+	}
+	res, err := b.Act(ctx, connect.NewRequest(req))
+	if err != nil {
+		return Result{}, err
+	}
+	out := actResult{Version: res.Msg.GetVersion()}
+	msg := fmt.Sprintf("acted on %s (view version %d)", key, res.Msg.GetVersion())
 	if a.Bool("quiet") {
 		return Result{Message: msg, JSON: out}, nil
 	}
@@ -442,48 +354,6 @@ func pluginAct(ctx context.Context, r *Registry, b PluginSurfaceBackend, uctx Co
 		out.Surface = js
 	}
 	return Result{Message: msg + "\n" + FormatSurface(after.Msg), JSON: out}, nil
-}
-
-// commandElement finds a command element by key, or by its command name when that names
-// exactly one; nil otherwise (Act then refuses or forwards it).
-func commandElement(els []*v1.SurfaceElement, key, action string) *v1.SurfaceElement {
-	var found *v1.SurfaceElement
-	for _, el := range els {
-		switch {
-		case key != "" && el.GetKey() == key:
-			if el.GetKind() == "command" && (action == "" || action == el.GetAction()) {
-				return el
-			}
-			return nil
-		case key == "" && el.GetKind() == "command" && el.GetAction() == action:
-			if found != nil {
-				return nil
-			}
-			found = el
-		}
-	}
-	return found
-}
-
-// argString is a form value as a command arg, as the GUI sends it: a toggle "true" or
-// "false", a multiple select's values joined with ",".
-func argString(v any) string {
-	switch x := v.(type) {
-	case string:
-		return x
-	case bool:
-		return strconv.FormatBool(x)
-	case []any:
-		parts := make([]string, len(x))
-		for i, e := range x {
-			parts[i] = argString(e)
-		}
-		return strings.Join(parts, ",")
-	case nil:
-		return ""
-	}
-	b, _ := json.Marshal(v)
-	return string(b)
 }
 
 // surfaceStateWords is a surface's state in words.
@@ -512,7 +382,7 @@ func pageErrorLines(s *v1.SurfaceState) []string {
 }
 
 // FormatSurface is plugin.surface's output: the instance, its state, what its page did not
-// catch, the view's JSON (indented) and the elements that act.
+// catch, and what the page is given (indented JSON).
 func FormatSurface(res *v1.GetSurfaceResponse) string {
 	var sb strings.Builder
 	st := res.GetState()
@@ -525,31 +395,12 @@ func FormatSurface(res *v1.GetSurfaceResponse) string {
 		sb.WriteString("(no view yet)")
 		return sb.String()
 	}
-	fmt.Fprintf(&sb, "view version %d", v.GetVersion())
-	if v.GetHostRendered() {
-		sb.WriteString(" (made by Code Foundry: the plugin's view was invalid)")
-	}
-	sb.WriteString(":\n")
+	fmt.Fprintf(&sb, "view version %d:\n", v.GetVersion())
 	var buf bytes.Buffer
-	if json.Indent(&buf, []byte(v.GetViewJson()), "", "  ") == nil {
+	if json.Indent(&buf, []byte(v.GetPageJson()), "", "  ") == nil {
 		sb.Write(buf.Bytes())
 	} else {
-		sb.WriteString(v.GetViewJson())
-	}
-	if len(res.GetElements()) > 0 {
-		sb.WriteString("\nelements:\n")
-		tw := tabwriter.NewWriter(&sb, 0, 4, 2, ' ', 0)
-		// NODE is a tab's tabs node or a select's master-detail: two tabs nodes' tabs
-		// look alike otherwise.
-		_, _ = fmt.Fprintln(tw, "  KEY\tKIND\tACTION\tLABEL\tFORM\tNODE")
-		for _, el := range res.GetElements() {
-			action := el.GetAction()
-			for _, k := range slices.Sorted(maps.Keys(el.GetArgs())) {
-				action += " " + k + "=" + el.GetArgs()[k]
-			}
-			_, _ = fmt.Fprintf(tw, "  %s\t%s\t%s\t%s\t%s\t%s\n", el.GetKey(), el.GetKind(), action, el.GetLabel(), el.GetForm(), el.GetNode())
-		}
-		_ = tw.Flush()
+		sb.WriteString(v.GetPageJson())
 	}
 	return strings.TrimRight(sb.String(), "\n")
 }
@@ -562,14 +413,7 @@ func FormatSurfaceUpdate(u *v1.SurfaceUpdate) string {
 		return strings.Join(append([]string{"state: " + surfaceStateWords(u.GetState())}, pageErrorLines(u.GetState())...), "\n")
 	case u.GetView() != nil:
 		v := u.GetView()
-		return fmt.Sprintf("view version %d: %s", v.GetVersion(), v.GetViewJson())
-	case u.GetAppend() != nil:
-		a := u.GetAppend()
-		text := a.GetText()
-		for _, l := range a.GetLines() {
-			text += l.GetText() + "\n"
-		}
-		return fmt.Sprintf("append to %s (version %d): %q", a.GetKey(), a.GetVersion(), text)
+		return fmt.Sprintf("view version %d: %s", v.GetVersion(), v.GetPageJson())
 	case u.GetToast() != nil:
 		if d := u.GetToast().GetDescription(); d != "" {
 			return fmt.Sprintf("toast %s: %s — %s", u.GetToast().GetLevel(), u.GetToast().GetText(), d)

@@ -86,7 +86,7 @@ func TestStatusSurface(t *testing.T) {
 		action string
 		want   int
 	}{{"count", 1}, {"count", 2}, {"reset", 0}} {
-		if err := h.Act(ctx, pluginsdk.SurfaceAct{Instance: inst, Kind: pluginsdk.ActClick, Action: tt.action}); err != nil {
+		if err := h.Act(ctx, pluginsdk.SurfaceAct{Instance: inst, Action: tt.action}); err != nil {
 			t.Fatal(err)
 		}
 		if got := count(); got != tt.want {
@@ -114,7 +114,7 @@ func TestStatusSurface(t *testing.T) {
 	if err := h.RequestPage(ctx, req, &result); err != nil || count() != 0 || result.Previous != 42 {
 		t.Fatal(result, err)
 	}
-	if err := h.Act(ctx, pluginsdk.SurfaceAct{Instance: inst, Kind: pluginsdk.ActClick, Action: "nope"}); err == nil {
+	if err := h.Act(ctx, pluginsdk.SurfaceAct{Instance: inst, Action: "nope"}); err == nil {
 		t.Error("an unknown action was accepted")
 	}
 }

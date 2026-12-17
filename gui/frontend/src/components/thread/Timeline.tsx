@@ -303,7 +303,7 @@ export function TimelineList<R extends ListRow>({
    * active for its gutter (turnActivity.ts). Absent: no turns to track.
    */
   turnOf?: readonly string[];
-  /** The rows' left and right inset in px (40 in a thread's tab, less in a plugin's thread node). */
+  /** The rows' left and right inset in px (40 in a thread's tab, less in an inline one). */
   inset?: number | undefined;
   /** A layer over the list, outside the scroller (the thread's prompt rail in the left gutter). */
   overlay?: ((o: TimelineOverlay<R>) => ReactNode) | undefined;

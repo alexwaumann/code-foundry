@@ -15,13 +15,13 @@ import (
 type CommandFunc func(ctx context.Context, h *Host, req CommandRequest) (CommandResult, error)
 
 // SurfaceFactory opens one instance of a surface (a tab for one thread, say).
-// A UI 2 surface publishes models and operations with Host.UpdatePage.
+// It publishes the page's model and operations with Host.UpdatePage.
 type SurfaceFactory func(ctx context.Context, h *Host, open SurfaceOpen) (Surface, error)
 
 // Surface is one open surface instance.
 type Surface interface {
-	// Act handles the user acting on the view (a click, a submit, a change, a tab). An
-	// error's message is shown to the user.
+	// Act runs one of the page's actions (Page.Actions). An error's message is shown to
+	// the user.
 	Act(ctx context.Context, act SurfaceAct) error
 	// Visibility reports whether anyone is looking; a hidden surface may stop polling.
 	Visibility(visible bool)

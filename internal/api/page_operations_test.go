@@ -116,7 +116,7 @@ func operationPagesOf(t *testing.T, service func(*Gh) codefoundryv1connect.GhSer
 	}
 	for name, text := range map[string]string{
 		"ui/index.html": "<p>demo</p>",
-		"plugin.json": `{"name":"demo","protocol":1,"version":"1.0.0","surfaces":[
+		"plugin.json": `{"name":"demo","protocol":1,"uiVersion":2,"version":"1.0.0","surfaces":[
 			{"id":"main","title":"Demo","scope":"global","entry":"ui/index.html"},
 			{"id":"thread","title":"Demo thread","scope":"thread","entry":"ui/index.html"}]}`,
 	} {

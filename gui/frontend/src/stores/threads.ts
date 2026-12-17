@@ -11,7 +11,7 @@ export interface ThreadsData {
    * The user's threads in display order: creation time, then id. Owned threads (a
    * plugin's, ThreadView.owner, or a resident one, ThreadView.resident) are left out, so
    * nothing that lists the user's threads (the sidebar, attention counts and the dock,
-   * lineage, pickers) shows them: their plugin's thread node does
+   * lineage, pickers) shows them: their plugin opens them
    * (docs/notes/plugins-6-thread-terminal.md); a resident's own row is the GUI's to add
    * (docs/notes/ember-1-primitives.md).
    */

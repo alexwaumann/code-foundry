@@ -2,23 +2,21 @@
  * A thread's fenced code blocks (Code.tsx CodeBlock, CodeActions.tsx CodeHeader): one frame
  * holding a header row (the language at the left; Run and Copy at the right) over the
  * code. The header is part of the block's layout and always shown: nothing sits over the
- * code, nothing fades in on hover. Kept apart from thread.css. A plugin's markdown node
- * (.cf-plugin-md, components/plugin/nodes/MarkdownNode.tsx) uses the same code blocks
- * outside any .cf-thread.
+ * code, nothing fades in on hover. Kept apart from thread.css.
  */
 /* The wrapper is the frame (index.css gives .cf-markdown pre its own; the pre here has
    none) and takes the block's place in the markdown flow (.cf-markdown's first/last child
    margins apply to it). */
-:is(.cf-thread, .cf-plugin-md) .cf-code {
+.cf-thread .cf-code {
   overflow: hidden;
   border: 1px solid var(--cf-border);
   border-radius: 6px;
   background: var(--cf-code-background);
 }
-:is(.cf-thread, .cf-plugin-md) .cf-markdown :where(.cf-code) {
+.cf-thread .cf-markdown :where(.cf-code) {
   margin: 0.5em 0;
 }
-:is(.cf-thread, .cf-plugin-md) .cf-markdown .cf-code > pre {
+.cf-thread .cf-markdown .cf-code > pre {
   margin: 0;
   border: 0;
   border-radius: 0;
@@ -26,7 +24,7 @@
 }
 /* The header: one row of a fixed height (the buttons are shorter), a hairline under it.
    Not selectable: dragging across blocks selects code, not "bash Run Copy". */
-:is(.cf-thread, .cf-plugin-md) .cf-code-head {
+.cf-thread .cf-code-head {
   display: flex;
   align-items: center;
   gap: 2px;
@@ -38,17 +36,17 @@
   -webkit-user-select: none;
 }
 /* The language, mono like the code under it. */
-:is(.cf-thread, .cf-plugin-md) .cf-code-lang {
+.cf-thread .cf-code-lang {
   font-family: var(--t-mono, ui-monospace, "SF Mono", Menlo, monospace);
 }
 
 /* A Bash row's command line (ToolDetail BashDetail): no header, its icon-only Copy at the
    right, always shown, in room the line keeps for it (padding), so it covers no text. */
-:is(.cf-thread, .cf-plugin-md) .term .cmd.cf-cmd {
+.cf-thread .term .cmd.cf-cmd {
   position: relative;
   padding-right: 40px;
 }
-:is(.cf-thread, .cf-plugin-md) .term .cmd.cf-cmd > .cf-cmd-copy {
+.cf-thread .term .cmd.cf-cmd > .cf-cmd-copy {
   position: absolute;
   top: 6px;
   right: 6px;
@@ -56,10 +54,10 @@
 }
 
 /* The streaming caret (thread.css) inside a wrapped block's code, not after the wrapper. */
-:is(.cf-thread, .cf-plugin-md) .cf-streaming > div.cf-code:last-child::after {
+.cf-thread .cf-streaming > div.cf-code:last-child::after {
   content: none;
 }
-:is(.cf-thread, .cf-plugin-md) .cf-streaming > .cf-code:last-child > pre > code::after {
+.cf-thread .cf-streaming > .cf-code:last-child > pre > code::after {
   content: "";
   display: inline-block;
   width: 7px;

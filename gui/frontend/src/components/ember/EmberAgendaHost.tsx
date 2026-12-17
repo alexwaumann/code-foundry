@@ -1,6 +1,6 @@
 import { useCallback, useContext, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { CalendarClock, ChevronRight } from "lucide-react";
-import { useElementWidth } from "@/components/plugin/layout";
+import { useElementWidth } from "@/lib/useElementWidth";
 import { Button } from "@/components/ui/button";
 import { Tip } from "@/components/ui/tooltip";
 import { nextFollowUps, useFollowUpNow } from "@/lib/emberFollowUps";

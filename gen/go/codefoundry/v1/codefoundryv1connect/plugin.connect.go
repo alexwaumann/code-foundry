@@ -147,10 +147,10 @@ type PluginServiceClient interface {
 	// first watcher opens it in the plugin (surface/open), the last one leaving hides it
 	// and, after a grace, closes it. It sends the instance's state first, then its current
 	// view (a cached one paints at once), then every new view (coalesced to at most one
-	// per 100 ms), log appends, toasts, and heartbeats while quiet. A surface that is not
+	// per 100 ms), toasts, and heartbeats while quiet. A surface that is not
 	// available in the context fails with FailedPrecondition.
 	WatchSurface(context.Context, *connect.Request[v1.WatchSurfaceRequest]) (*connect.ServerStreamForClient[v1.SurfaceUpdate], error)
-	// Call an operation published by the current UI 2 executable page.
+	// Call an operation published by the current executable page.
 	RequestPageBackend(context.Context, *connect.Request[v1.RequestPageBackendRequest]) (*connect.Response[v1.RequestPageBackendResponse], error)
 	// Run a supported command on behalf of a mounted frontend.
 	CallFrontend(context.Context, *connect.Request[v1.CallFrontendRequest]) (*connect.Response[v1.CallFrontendResponse], error)
@@ -174,13 +174,11 @@ type PluginServiceClient interface {
 	// SurfaceState.page_errors. Each call replaces the list, and a new document empties it.
 	ReportPageErrors(context.Context, *connect.Request[v1.ReportPageErrorsRequest]) (*connect.Response[v1.ReportPageErrorsResponse], error)
 	// GetSurface opens an instance like WatchSurface, waits up to wait_ms for a view, and
-	// returns it with the actions it offers (the CLI's plugin surface; agents drive
+	// returns it with the actions its page offers (the CLI's plugin surface; agents drive
 	// surfaces with it and Act). The instance stays open for the grace afterwards.
 	GetSurface(context.Context, *connect.Request[v1.GetSurfaceRequest]) (*connect.Response[v1.GetSurfaceResponse], error)
-	// Act forwards a user action on a view element (a click, a form submit, a field
-	// change, a tab switch) to the plugin as surface/act and returns once the plugin has
-	// answered; its error is the plugin's message (the GUI toasts it). Command, open-url
-	// and copy actions are the host's and never reach Act.
+	// Act forwards one of the page's actions to the plugin as surface/act and returns once
+	// the plugin has answered; its error is the plugin's message (the GUI toasts it).
 	Act(context.Context, *connect.Request[v1.SurfaceActRequest]) (*connect.Response[v1.SurfaceActResponse], error)
 	// ShotSurface is a PNG of a surface instance as the app draws it (plugin surface --shot;
 	// docs/notes/plugin-surface-shot-daemon.md). The daemon hands the request to the app's
@@ -632,10 +630,10 @@ type PluginServiceHandler interface {
 	// first watcher opens it in the plugin (surface/open), the last one leaving hides it
 	// and, after a grace, closes it. It sends the instance's state first, then its current
 	// view (a cached one paints at once), then every new view (coalesced to at most one
-	// per 100 ms), log appends, toasts, and heartbeats while quiet. A surface that is not
+	// per 100 ms), toasts, and heartbeats while quiet. A surface that is not
 	// available in the context fails with FailedPrecondition.
 	WatchSurface(context.Context, *connect.Request[v1.WatchSurfaceRequest], *connect.ServerStream[v1.SurfaceUpdate]) error
-	// Call an operation published by the current UI 2 executable page.
+	// Call an operation published by the current executable page.
 	RequestPageBackend(context.Context, *connect.Request[v1.RequestPageBackendRequest]) (*connect.Response[v1.RequestPageBackendResponse], error)
 	// Run a supported command on behalf of a mounted frontend.
 	CallFrontend(context.Context, *connect.Request[v1.CallFrontendRequest]) (*connect.Response[v1.CallFrontendResponse], error)
@@ -659,13 +657,11 @@ type PluginServiceHandler interface {
 	// SurfaceState.page_errors. Each call replaces the list, and a new document empties it.
 	ReportPageErrors(context.Context, *connect.Request[v1.ReportPageErrorsRequest]) (*connect.Response[v1.ReportPageErrorsResponse], error)
 	// GetSurface opens an instance like WatchSurface, waits up to wait_ms for a view, and
-	// returns it with the actions it offers (the CLI's plugin surface; agents drive
+	// returns it with the actions its page offers (the CLI's plugin surface; agents drive
 	// surfaces with it and Act). The instance stays open for the grace afterwards.
 	GetSurface(context.Context, *connect.Request[v1.GetSurfaceRequest]) (*connect.Response[v1.GetSurfaceResponse], error)
-	// Act forwards a user action on a view element (a click, a form submit, a field
-	// change, a tab switch) to the plugin as surface/act and returns once the plugin has
-	// answered; its error is the plugin's message (the GUI toasts it). Command, open-url
-	// and copy actions are the host's and never reach Act.
+	// Act forwards one of the page's actions to the plugin as surface/act and returns once
+	// the plugin has answered; its error is the plugin's message (the GUI toasts it).
 	Act(context.Context, *connect.Request[v1.SurfaceActRequest]) (*connect.Response[v1.SurfaceActResponse], error)
 	// ShotSurface is a PNG of a surface instance as the app draws it (plugin surface --shot;
 	// docs/notes/plugin-surface-shot-daemon.md). The daemon hands the request to the app's

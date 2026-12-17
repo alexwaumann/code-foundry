@@ -538,10 +538,10 @@ func (m *Manager) install(ctx context.Context, req InstallRequest, p plan) (Inst
 		return InstallResult{}, fmt.Errorf("%w: %s %s: %v", ErrFailedPrecondition, p.name, p.version, err)
 	}
 	warnings, err := checkPackage(pkg, p, m.HostVersion())
-	if nh := (*NeedsHostError)(nil); errors.As(err, &nh) {
+	if nh, old := (*NeedsHostError)(nil), (*OldPluginError)(nil); errors.As(err, &nh) || errors.As(err, &old) {
 		// A release (no index entry said so): refused before anything is put in place;
 		// the staging folder goes with work.
-		return InstallResult{}, fmt.Errorf("%w: %w", ErrFailedPrecondition, nh)
+		return InstallResult{}, fmt.Errorf("%w: %w", ErrFailedPrecondition, err)
 	}
 	if err != nil {
 		return InstallResult{}, fmt.Errorf("%w: %s %s is not a valid package: %v", ErrFailedPrecondition, p.name, p.version, err)

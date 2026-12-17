@@ -188,7 +188,7 @@ export class ShotController {
         const current = job.last;
         if (!current || current.phase !== "live" || current.version < job.minVersion) continue;
         const { version } = current;
-        if (this.deps.pagePaint && current.view?.page && !current.hostRendered) {
+        if (this.deps.pagePaint && current.page) {
           const paint = this.deps.pagePaint();
           if (!paint) continue;
           if ("error" in paint) {
@@ -220,7 +220,7 @@ export class ShotController {
 
 function timeoutReason(job: Job, ms: number): string {
   const e = job.last;
-  if (job.settling && e?.phase === "live" && e.view?.page && !e.hostRendered) {
+  if (job.settling && e?.phase === "live" && e.page) {
     return `the custom page did not finish rendering within ${String(ms)} ms`;
   }
   const want = `no live view at version ${String(job.minVersion)} or later within ${String(ms)} ms`;

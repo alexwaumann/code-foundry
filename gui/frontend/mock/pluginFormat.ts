@@ -1,7 +1,7 @@
 /**
  * What the plugin.* commands print, as internal/command words it (commands_plugin*.go):
  * the tables (Go's tabwriter with minwidth 0, padding 2), the log lines, the session
- * environments, the wake sources, a surface's view and elements, and the registry verbs'
+ * environments, the wake sources, a surface's view, and the registry verbs'
  * messages. Pure functions of the messages the commands' RPCs answer.
  */
 import type { MessageInitShape } from "@bufbuild/protobuf";
@@ -283,22 +283,7 @@ export function formatSurface(res: SurfaceInit): string {
   for (const e of st?.pageErrors ?? []) out += `${e.failed ? "the page failed in the app" : "page error in the app"}: ${e.message ?? ""}${(e.count ?? 0) > 1 ? ` (${String(e.count)} times)` : ""}\n`;
   const v = res.view;
   if (!v) return `${out}(no view yet)`;
-  out += `view version ${String(v.version ?? 0)}`;
-  if (v.hostRendered) out += " (made by Code Foundry: the plugin's view was invalid)";
-  out += ":\n";
-  out += indentJson(v.viewJson ?? "");
-  const els = res.elements ?? [];
-  if (els.length > 0) {
-    out += "\nelements:\n";
-    const lines = ["  KEY\tKIND\tACTION\tLABEL\tFORM\tNODE"];
-    for (const el of els) {
-      let action = el.action ?? "";
-      const args = el.args ?? {};
-      for (const k of Object.keys(args).sort()) action += ` ${k}=${args[k] ?? ""}`;
-      lines.push(`  ${el.key ?? ""}\t${el.kind ?? ""}\t${action}\t${el.label ?? ""}\t${el.form ?? ""}\t${el.node ?? ""}`);
-    }
-    out += tabulate(lines);
-  }
+  out += `view version ${String(v.version ?? 0)}:\n${indentJson(v.pageJson ?? "")}`;
   return out.replace(/\n+$/, "");
 }
 

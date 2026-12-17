@@ -17,7 +17,7 @@ import (
 // whatever it declares and whichever runtime it uses.
 func TestUpdatesNeverAskAgain(t *testing.T) {
 	page := func(mf *pluginsdk.Manifest) {
-		mf.Exec, mf.Commands = nil, nil
+		mf.UIVersion, mf.Exec, mf.Commands = 2, nil, nil
 		mf.Surfaces = []pluginsdk.SurfaceSpec{{ID: "board", Title: "Board", Entry: "ui/index.html"}}
 	}
 	for _, tt := range []struct {

@@ -178,11 +178,11 @@ func TestPluginListNone(t *testing.T) {
 
 func TestPluginListIssues(t *testing.T) {
 	r := command.NewRegistry()
-	if err := command.RegisterPlugin(r, &commandtest.Plugin{Plugins: []*v1.Plugin{{Name: "counter", Issues: []string{"Legacy UI"}}}}); err != nil {
+	if err := command.RegisterPlugin(r, &commandtest.Plugin{Plugins: []*v1.Plugin{{Name: "counter", Issues: []string{"Unknown icon"}}}}); err != nil {
 		t.Fatal(err)
 	}
 	res, err := r.Invoke(t.Context(), command.Context{}, "plugin.list", nil)
-	if err != nil || !strings.Contains(res.Message, "Legacy UI") {
+	if err != nil || !strings.Contains(res.Message, "Unknown icon") {
 		t.Errorf("plugin list = %s, %v", res.Message, err)
 	}
 }

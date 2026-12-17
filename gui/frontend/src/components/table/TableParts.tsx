@@ -3,14 +3,12 @@ import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
 /**
- * The parts of a bordered table that the Pull Requests page's tables and a plugin's Table
- * node share (docs/notes/plugin-table.md): the box, the overline header row, a row's grid,
+ * The parts that the Pull Requests page's bordered tables share: the box, the overline header row, a row's grid,
  * a group's label row, and the heading over the table.
  */
 
-/** A row's height (px); a dense plugin table's is DENSE_ROW_H. */
+/** A row's height (px). */
 export const TABLE_ROW_H = 28;
-export const DENSE_ROW_H = 24;
 
 /** The bordered box around the header row and the rows. */
 export const TABLE_BOX = "rounded-lg border";

@@ -73,7 +73,7 @@ func init() {
 	} {
 		hostMethods[method] = fn
 	}
-	hostCapabilities = append(hostCapabilities, "terminals", "view.node.terminal", "terminal.read", "terminal.exited", "terminal.scrollback")
+	hostCapabilities = append(hostCapabilities, "terminals", "terminal.read", "terminal.exited", "terminal.scrollback")
 }
 
 // terminalCreate serves terminal/create.

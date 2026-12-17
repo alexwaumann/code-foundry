@@ -19,8 +19,8 @@ const ManifestFile = "plugin.json"
 // ProtocolVersion is the protocol major this SDK speaks.
 const ProtocolVersion = 1
 
-// UIVersion is the packaged-page contract. The original, unversioned
-// component schema is UI 1. Executable RPC versions are independent.
+// UIVersion is the version of the page contract: every surface is an HTML page of the
+// package. The protocol between the host and an executable has its own (ProtocolVersion).
 const UIVersion = 2
 
 // Manifest is plugin.json: what a plugin is and everything it contributes. The host
@@ -39,7 +39,7 @@ type Manifest struct {
 	Description string `json:"description,omitempty"`
 	// Protocol is the protocol major the plugin speaks (ProtocolVersion).
 	Protocol int `json:"protocol"`
-	// UIVersion applies only to surfaces. Leave it out for backend-only plugins.
+	// UIVersion is UIVersion in a plugin with surfaces. Leave it out of one without.
 	UIVersion int `json:"uiVersion,omitempty"`
 	// MinHostVersion is the oldest Code Foundry this version runs on: a strict semantic
 	// version without a leading v ("0.31.0"). Empty: any. An older Code Foundry neither
@@ -55,7 +55,7 @@ type Manifest struct {
 	// Commands become plugin.<name>.<command> in the host's command registry: palette
 	// entries and `code-foundry plugin <name> <command>` CLI verbs.
 	Commands []CommandSpec `json:"commands,omitempty"`
-	// Surfaces are the plugin's views (tabs in the window's panes, settings sections).
+	// Surfaces are the plugin's pages (tabs in the window's panes).
 	Surfaces []SurfaceSpec `json:"surfaces,omitempty"`
 	// Wakes are the events an agent's thread may subscribe to (wake.go): `code-foundry
 	// thread subscribe --plugin <name>/<wake>`. The plugin fires them (Host.FireWake).
@@ -203,17 +203,13 @@ const (
 	ScopeFile     = "file"
 )
 
-// Surface placements.
-const (
-	PlacementPanel    = "panel"
-	PlacementSettings = "settings"
-)
+// PlacementPanel is where a surface shows: a tab.
+const PlacementPanel = "panel"
 
-// SurfaceSpec declares one surface (a view the host renders from the plugin's view model).
+// SurfaceSpec declares one surface: an HTML page of the package.
 type SurfaceSpec struct {
-	// Entry is the packaged HTML under ui/ for this panel. An executable
-	// selects it by publishing a packaged page in its view.
-	Entry string `json:"entry,omitempty"`
+	// Entry is the page's document under ui/ ("ui/index.html").
+	Entry string `json:"entry"`
 	ID    string `json:"id"`
 	Title string `json:"title"`
 	// PreferenceVersion is the schema of this surface's saved page preferences.
@@ -229,7 +225,7 @@ type SurfaceSpec struct {
 	Provides string `json:"provides,omitempty"`
 }
 
-// Views which can be provided by an unconditional UI 2 panel.
+// Views which can be provided by a surface without a when clause.
 const (
 	ViewPullRequests    = "pull-requests"
 	ViewPullRequest     = "pull-request"
@@ -402,6 +398,8 @@ func (m Manifest) Validate() error {
 		bad("description", "longer than %d characters", MaxDescription)
 	}
 	switch {
+	case len(m.Surfaces) > 0 && m.UIVersion < UIVersion:
+		bad("uiVersion", "a plugin with surfaces needs %d: each one is an HTML page of the package, named by its entry", UIVersion)
 	case m.UIVersion < 0:
 		bad("uiVersion", "must be a positive major version")
 	case m.UIVersion > UIVersion:
@@ -459,8 +457,8 @@ func (m Manifest) Validate() error {
 	ids := map[string]bool{}
 	for i, s := range m.Surfaces {
 		f := fmt.Sprintf("surfaces[%d]", i)
-		if m.UIVersion == UIVersion || m.FrontendOnly() || s.Entry != "" {
-			s.validateEntry(f, bad)
+		if !FrontendPath(s.Entry) || path.Ext(s.Entry) != ".html" {
+			bad(f+".entry", "expected a package path such as ui/index.html")
 		}
 		if !segmentPattern.MatchString(s.ID) {
 			bad(f+".id", "%q must be kebab-case", s.ID)
@@ -477,12 +475,9 @@ func (m Manifest) Validate() error {
 		if s.Provides != "" {
 			if role, ok := ViewRoleNamed(s.Provides); !ok {
 				bad(f+".provides", "unknown view %q", s.Provides)
-			} else if m.UIVersion != UIVersion || s.Scope != role.Scope || s.When != "" || (len(s.Placement) > 0 && !slices.Contains(s.Placement, PlacementPanel)) {
-				bad(f+".provides", "%q needs a UI %d panel with scope %q and no when clause", s.Provides, UIVersion, role.Scope)
+			} else if s.Scope != role.Scope || s.When != "" {
+				bad(f+".provides", "%q needs scope %q and no when clause", s.Provides, role.Scope)
 			}
-		}
-		if s.Scope == ScopeItem && m.UIVersion != UIVersion {
-			bad(f+".scope", "item requires UI 2")
 		}
 		// Only the app's File tabs have a file to give: a file surface has no tab of its own.
 		if s.Scope == ScopeFile && s.Provides != ViewFile {
@@ -492,7 +487,7 @@ func (m Manifest) Validate() error {
 			bad(f+".scope", "unknown scope %q", s.Scope)
 		}
 		for _, p := range s.Placement {
-			if p != PlacementPanel && p != PlacementSettings {
+			if p != PlacementPanel {
 				bad(f+".placement", "unknown placement %q", p)
 			}
 		}
