@@ -2298,12 +2298,9 @@ learned one part can guess the next.
 
 `cmd/contractlint` holds the declarations to them, in `make go-lint`: it loads the operations and
 the command registry, and prints `file:line: what is wrong; what to write instead (rule)`. A rule
-is an entry in `rules.go`, a word one in `words.go`. What broke a rule before there was one is in
-`cmd/contractlint/known/`, a list for each area, so the app does **not follow all of this yet**. The
-lists only get shorter: fix a declaration, then `go run ./cmd/contractlint -prune` (the check asks for
-it). `-known` prints what is on them, with its place. When two branches both took lines out and git
-cannot merge that, take either side and prune again. Never add a line for something new. A rule that
-is wrong for a new name is a question for the user, not for the list.
+is an entry in `rules.go`, a word one in `words.go`. It refuses every declaration that breaks a
+rule; there is no list of exceptions. A rule that is wrong for a name is changed, in `rules.go` or
+its word table, with the reason beside it, so that the next name like it is judged the same way.
 
 * **Values** are lower case with hyphens and without their type's name (`needs-auth`), so that they
   read the same in a page, a flag and a `when`. One idea has one word: `queued` or `pending`,
@@ -2328,7 +2325,8 @@ is wrong for a new name is a question for the user, not for the list.
 * **Yes/no names** have no `is` or `has` where a noun or an adjective says it: `draft`, `resolved`,
   `bot`, and in `when` `thread.pr`, as `thread` and `project` say there is one.
 * **Times** end in `At`, or in `Until` if something lasts to then (`snoozedUntil`). What ran has
-  `startedAt` and `endedAt`, whatever it was.
+  `startedAt` and `endedAt`, whatever it was. A time is RFC 3339 in any offset, and readers compare
+  instants: Ember writes the user's.
 * **Bytes** are `contents` (base64) with `mime`; text is `text`. Numbers are numbers, never text. A
   token that is only compared is `etag`; `revision` is a number that counts. What a plugin's page
   declares itself (its model, a request's reply) is that JSON as it is (`json.RawMessage`), and so
@@ -2357,7 +2355,18 @@ is wrong for a new name is a question for the user, not for the list.
   of the app's own is in UTC, Ember's in the user's zone, and a read and its command agree. The
   one exception is `events --json`, the daemon's internal events as they are: diagnostic output
   without a promise, and its help says so.
-- Times are RFC 3339 in any offset, and readers compare instants: Ember writes the user's.
+* **One client.** A page reads, watches, invokes and fetches the same way in a plugin (`cfView`) and
+  in an HTML page (`window.cf`), with one result: `{ok: true, data, message?}` or
+  `{ok: false, code, error, data?}` (a failed read or watch keeps its last value), the codes
+  declared in `pluginsdk/pageapi/errors.go` (§13). An HTML page also has `cf.run` for the verbs
+  that are no operation. A plugin backend gets no daemon token: what it needs is a public
+  operation or a host call.
+* **A version says what it was written for.** A plugin's manifest has `protocol: 2`
+  (`pluginsdk.ProtocolVersion`, §10), an HTML page loads `/cf/v1/bridge.js` (or starts with
+  `<!-- cf:artifact v1 -->`, §13). What was written for another version fails in the open: the
+  plugin is kept, not started, and says it needs an update; the page is shown and says so once it
+  asks the app for something. Nothing old is read as if it were new, and there are no aliases
+  for old names.
 
 The checker sees what is declared. Three things it cannot: the values that a `when` fact or a wake's
 payload gets at runtime, a default that is only in an operation's doc if it is no number, and

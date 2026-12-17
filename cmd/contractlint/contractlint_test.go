@@ -392,34 +392,3 @@ var hostFacts = map[string]int{"project.slug": 1}
 		t.Errorf("a directory without Go files: %v", s.errs)
 	}
 }
-
-// TestKnown: a list lets its own problems pass, and nothing else; and it only gets shorter.
-func TestKnown(t *testing.T) {
-	dir := t.TempDir()
-	for name, text := range map[string]string{"app.txt": "A one (r)\nA two (r)\nB (r)\n", "threads.txt": "C (r)\n"} {
-		if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0o644); err != nil {
-			t.Fatal(err)
-		}
-	}
-	list, err := readKnown(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	at := func(area, name, part string) problem {
-		return problem{decl: decl{name: name, area: area}, rule: "r", part: part}
-	}
-	found := []problem{at("app", "A", "one"), at("app", "B", ""), at("app", "A", "three"), at("threads", "A", "two")}
-	fresh, fixed := compare(found, list)
-	if !reflect.DeepEqual(fresh, found[2:]) || !slices.Equal(fixed, []known{{"app.txt", "A two (r)"}, {"threads.txt", "C (r)"}}) {
-		t.Errorf("new %v, fixed %v", fresh, fixed)
-	}
-	if err := removeKnown(dir, list, fixed); err != nil {
-		t.Fatal(err)
-	}
-	if text, err := os.ReadFile(filepath.Join(dir, "app.txt")); string(text) != "A one (r)\nB (r)\n" {
-		t.Errorf("app.txt is %q, %v", text, err)
-	}
-	if _, err := os.Stat(filepath.Join(dir, "threads.txt")); !os.IsNotExist(err) {
-		t.Errorf("an empty list is there: %v", err)
-	}
-}

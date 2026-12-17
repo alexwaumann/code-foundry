@@ -24,10 +24,10 @@ type contract struct {
 	facts []member
 }
 
-// decl is where something is declared, and the list in known/ that it belongs to.
+// decl is where something is declared.
 type decl struct {
-	name, area string
-	pos        position
+	name string
+	pos  position
 }
 
 type position struct {
