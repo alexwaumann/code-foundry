@@ -731,6 +731,79 @@ func TestReviewersAfterARequest(t *testing.T) {
 	}
 }
 
+// A review answers the request for it, so what is pending after it needs no request either, as
+// long as GitHub counts as many. A request needs none also when the list itself is out of date.
+func TestReviewersAfterAReview(t *testing.T) {
+	ctx := context.Background()
+	for _, tt := range []struct {
+		name    string
+		pending []string
+		since   func(*writeWorld) // after the list was read
+		do      func(*Store) error
+		want    string
+		reads   int
+	}{
+		{name: "the only one", pending: []string{"octocat"}},
+		{name: "one of two", pending: []string{"octocat", "lee"}, want: "lee"},
+		{name: "a team stays", pending: []string{"octocat", "o/core"}, want: "o/core"},
+		{name: "nobody asked for it", pending: []string{"lee"}, want: "lee"},
+		{name: "somebody else was asked since", pending: []string{"octocat"}, want: "lee", reads: 1, since: func(w *writeWorld) {
+			w.g.edit("PR_2", func(p *PullRequest) { p.ReviewRequests = []string{"octocat", "lee"} })
+		}},
+		{name: "out of date", pending: []string{"octocat", "lee"}, want: "lee", reads: 1, since: func(w *writeWorld) {
+			w.s.reviewers.invalidatePR(fullKey{"o/r", 2})
+		}},
+		{name: "out of date, and none is left", pending: []string{"octocat"}, since: func(w *writeWorld) {
+			w.s.reviewers.invalidatePR(fullKey{"o/r", 2})
+		}},
+		{name: "a request when out of date", pending: []string{"octocat"}, want: "lee octocat", since: func(w *writeWorld) {
+			w.s.reviewers.invalidatePR(fullKey{"o/r", 2})
+		}, do: func(s *Store) error {
+			_, err := s.SetReviewRequest(ctx, "o/r", 2, ReviewRequest{Login: "lee", Requested: true})
+			return err
+		}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			w := newWriteWorld(t)
+			w.g.detail.assignable = []ReviewerCandidate{{ID: "U_lee", Login: "lee", Name: "Lee"}}
+			w.g.edit("PR_2", func(p *PullRequest) { p.ReviewRequests = tt.pending })
+			list := func() string {
+				t.Helper()
+				got, err := w.s.ReviewerCandidates(ctx, "o/r", 2, "")
+				if err != nil {
+					t.Fatal(err)
+				}
+				var out []string
+				for _, c := range got.Candidates {
+					out = append(out, c.Login)
+				}
+				return strings.Join(out, " ")
+			}
+			list()
+			if tt.since != nil {
+				tt.since(w)
+			}
+			from := w.w.count("ReviewerCandidates")
+			do := tt.do
+			if do == nil {
+				do = func(s *Store) error {
+					_, err := s.SubmitPullRequestReview(ctx, "o/r", 2, ReviewSubmission{Event: ReviewEventApprove})
+					return err
+				}
+			}
+			if err := do(w.s); err != nil {
+				t.Fatal(err)
+			}
+			if got := list(); got != tt.want {
+				t.Errorf("%q, want %q", got, tt.want)
+			}
+			if n := w.w.count("ReviewerCandidates") - from; n != tt.reads {
+				t.Errorf("%d requests, want %d", n, tt.reads)
+			}
+		})
+	}
+}
+
 // What a pull request says of the searches, and what it leaves open.
 func TestMembership(t *testing.T) {
 	t0 := time.Date(2026, 10, 8, 12, 0, 0, 0, time.UTC)

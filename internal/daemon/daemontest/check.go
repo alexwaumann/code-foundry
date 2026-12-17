@@ -96,8 +96,9 @@ const fetchedAt = "fetchedAt"
 
 // times say when the daemon last did or heard something, and searchUrl names it too. They move
 // with work that no action asked for, so that only they have moved is no change that one made.
-// lastActivityAt is told of every 15 seconds at most while a thread works.
-var times = []string{fetchedAt, "projectsFetchedAt", "searchUrl", "lastActivityAt"}
+// lastActivityAt is told of every 15 seconds at most while a thread works, and refreshing says that
+// GitHub is asked again.
+var times = []string{fetchedAt, "projectsFetchedAt", "searchUrl", "lastActivityAt", "refreshing"}
 
 // big reports that reading the resource takes longer than reading all the others. The page
 // watches it like them, but it is read again only after an action that changed it or is to,

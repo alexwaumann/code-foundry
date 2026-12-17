@@ -22,7 +22,8 @@ type fakeDetail struct {
 	revertAnswer func(pr map[string]any, errs *[]map[string]any) any
 	// now is when a pull request is opened; time.Now when nil.
 	now func() time.Time
-	// named: PullRequestFull has the check runs that Checks answers, not only their counts.
+	// named: PullRequest and PullRequestFull have the check runs that Checks answers, not only
+	// their counts.
 	named bool
 	// merge is the merge button's state (fakegithub_merge_test.go).
 	merge fakeMerge
@@ -95,7 +96,12 @@ func (g *fakeGitHub) detailOp(op string, vars map[string]any, data map[string]an
 			notFound("repository", fmt.Sprintf("Could not resolve to a PullRequest with the number of %d.", vars["number"]))
 			return
 		}
-		data["repository"] = map[string]any{"pullRequest": prJSON(p)}
+		node := prJSON(p)
+		if r, ok := rollupOrNil(p.Checks).(map[string]any); ok && g.detail.named {
+			r["contexts"].(map[string]any)["nodes"] = checkNodes(p)
+			node["checks"] = r
+		}
+		data["repository"] = map[string]any{"pullRequest": node}
 	case "Checks":
 		owner, name, ref := vars["owner"].(string), vars["name"].(string), vars["ref"].(string)
 		slug := strings.ToLower(owner + "/" + name)
