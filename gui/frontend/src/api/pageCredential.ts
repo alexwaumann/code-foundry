@@ -2,12 +2,13 @@ import { ConfigureArtifactCredential, ConfigurePageCredential } from "../../bind
 import { PageService } from "@/gen/codefoundry/v1/page_pb";
 import type { ArtifactDocument } from "./page";
 import { PluginService } from "@/gen/codefoundry/v1/plugin_pb";
-import type { BackendResult } from "@/pagelib/view";
+import type { PageResult } from "@/pagelib/result";
 import { daemon } from "./endpoint";
+import { cancelled, declined, failed } from "./pageFailure";
 
 // Never accept a page-supplied identity, value, edit revision or dialog text.
 // The native editor reads its own metadata before opening the secure field.
-export async function pageCredential(pageID: string, instance: string, binding: string, key: string, edit: boolean, signal: AbortSignal, origin = ""): Promise<BackendResult<{ saved: boolean; origin?: string }>> {
+export async function pageCredential(pageID: string, instance: string, binding: string, key: string, edit: boolean, signal: AbortSignal, origin = ""): Promise<PageResult<{ saved: boolean; origin?: string }>> {
   signal.throwIfAborted();
   if (!edit) {
     const client = await daemon.client(PluginService);
@@ -18,7 +19,7 @@ export async function pageCredential(pageID: string, instance: string, binding: 
   return waitForEditor(ConfigurePageCredential(pageID, instance, binding, key, origin), signal);
 }
 
-export async function artifactCredential(pageID: string, doc: ArtifactDocument, key: string, edit: boolean, signal: AbortSignal, origin = ""): Promise<BackendResult<{ saved: boolean; origin?: string }>> {
+export async function artifactCredential(pageID: string, doc: ArtifactDocument, key: string, edit: boolean, signal: AbortSignal, origin = ""): Promise<PageResult<{ saved: boolean; origin?: string }>> {
   signal.throwIfAborted();
   if (!edit) {
     const client = await daemon.client(PageService);
@@ -31,7 +32,7 @@ export async function artifactCredential(pageID: string, doc: ArtifactDocument, 
 
 type ServiceCaller = ArtifactDocument | { instance: string; binding: string };
 
-export async function credentialFetch(caller: ServiceCaller, key: string, fetchUrl: string, signal: AbortSignal): Promise<BackendResult<{ status: number; body: unknown }>> {
+export async function credentialFetch(caller: ServiceCaller, key: string, fetchUrl: string, signal: AbortSignal): Promise<PageResult<{ status: number; body: unknown }>> {
   signal.throwIfAborted();
   const options = { signal, timeoutMs: 15000 };
   try {
@@ -44,7 +45,7 @@ export async function credentialFetch(caller: ServiceCaller, key: string, fetchU
   } catch {
     signal.throwIfAborted();
   }
-  return { ok: false, reason: "failed", error: "Request failed. Check the connected service and token." };
+  return failed("failed", "Request failed. Check the connected service and token.");
 }
 
 // Only the shell's Page trust panel calls this. Page scripts have no delete operation.
@@ -54,11 +55,11 @@ export async function removeArtifactCredential(doc: ArtifactDocument, key: strin
   return cleanupPending;
 }
 
-async function waitForEditor(prompt: ReturnType<typeof ConfigurePageCredential>, signal: AbortSignal): Promise<BackendResult<{ saved: boolean }>> {
+async function waitForEditor(prompt: ReturnType<typeof ConfigurePageCredential>, signal: AbortSignal): Promise<PageResult<{ saved: boolean }>> {
   const cancel = () => { void prompt.cancel(); };
   signal.addEventListener("abort", cancel, { once: true });
   try {
-    if (!await prompt) return { ok: false, reason: "cancelled", error: "Credential entry cancelled" };
+    if (!await prompt) return signal.aborted ? cancelled : declined;
     return { ok: true, data: { saved: true } };
   } finally {
     signal.removeEventListener("abort", cancel);

@@ -11,7 +11,7 @@ export function Comment({ path, text, lines }) {
         e.preventDefault();
         const result = await view.invoke("composer.stage", { text: quoteLines(path, text, lines, words) });
         // The thread may be behind another tab. The words stay, to be added once it is shown.
-        if (result.ok && !result.asked && result.data?.staged) {
+        if (result.ok && result.data?.staged) {
             setWords("");
             setNote("Added to the message");
         }

@@ -768,6 +768,14 @@
         }
       }
     },
+    "page.update.dismiss": {
+      "noKeybinding": true,
+      "args": {
+        "path": {
+          "required": true
+        }
+      }
+    },
     "pane.close": {
       "args": {
         "next": {

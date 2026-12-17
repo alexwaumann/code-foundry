@@ -204,8 +204,10 @@ func dataValue[R any](op pageapi.Operation, v DataValue) (R, error) {
 func (h *Host) dataError(op pageapi.Operation, err error) error {
 	var e *Error
 	switch {
-	case errors.Is(err, ErrClosed), errors.Is(err, context.DeadlineExceeded):
+	case errors.Is(err, ErrClosed):
 		return &pageapi.Error{Code: pageapi.Unavailable, Err: err}
+	case errors.Is(err, context.DeadlineExceeded):
+		return &pageapi.Error{Code: pageapi.Timeout, Err: err}
 	case errors.Is(err, ErrTooLong):
 		return &pageapi.Error{Code: pageapi.Invalid, Err: err}
 	case !errors.As(err, &e):
@@ -231,7 +233,7 @@ func DataError(code pageapi.ErrorCode, text string) *Error {
 		e.Code = CodeInvalidParams
 	case pageapi.NotFound:
 		e.Code = CodeNotFound
-	case pageapi.Unavailable, pageapi.TooMany:
+	case pageapi.Unavailable, pageapi.Timeout, pageapi.TooMany:
 		e.Code = CodeUnavailable
 	}
 	e.Data = json.RawMessage(fmt.Sprintf(`{"code":%q}`, string(code)))

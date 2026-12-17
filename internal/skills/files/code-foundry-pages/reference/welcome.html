@@ -2,7 +2,7 @@
 <meta charset="utf-8">
 <link rel="stylesheet" href="/cf/theme.css">
 <link rel="stylesheet" href="/cf/ui.css">
-<script src="/cf/bridge.js"></script>
+<script src="/cf/v1/bridge.js"></script>
 <script src="/cf/jsx.js"></script>
 <style>body{margin:0}.group:hover .hover-accent{color:var(--cf-accent)}</style>
 <body class="text-body"><div id="root"></div>
@@ -19,7 +19,8 @@
   // nothing in the app's window. A no (`declined`) is the user's answer, not an error.
   function useProblem() {
     const [text, setText] = useState("");
-    return { text, clear: () => setText(""), say: (e: any) => { if (e?.code !== "declined") setText(e?.message ?? String(e)); } };
+    // Every call gives {ok: true, data, message} or {ok: false, code, error}: it never rejects.
+    return { text, clear: () => setText(""), say: (r: any) => { if (!r.ok && r.code !== "declined") setText(r.error); return r; } };
   }
   const Problem = ({ text }: { text: string }) => text ? <p role="alert" className="mt-1 text-caption text-cf-error-text">{text}</p> : null;
 
@@ -43,7 +44,7 @@
           const Icon = c.send ? Send : Pencil;
           return (
             <button key={c.text} type="button" disabled={dim}
-              onClick={() => { clear(); if (c.send) onSend?.(c.text); cf.run(c.send ? "thread.send" : "composer.stage", { text: c.text }).catch(say); }}
+              onClick={() => { clear(); if (c.send) onSend?.(c.text); cf.run(c.send ? "thread.send" : "composer.stage", { text: c.text }).then(say); }}
               className="group flex items-start gap-2 rounded-2xl border border-cf-border bg-cf-surface-raised px-3 py-1.5 text-left text-body-sm text-cf-text hover:border-cf-border-strong hover:bg-cf-control-hover disabled:opacity-50">
               <span className="min-w-0">“{c.text}”{c.note && <span className="ml-2 inline-block whitespace-nowrap text-caption text-cf-text-muted">{c.note}</span>}</span>
               <Icon className="mt-0.5 size-3.5 shrink-0 text-cf-text-muted hover-accent" />
@@ -56,7 +57,7 @@
   function SentChip({ c, after }: { c: Chip; after: After }) {
     const [used, setUsed] = useState<Record<string, boolean>>(() => Object.fromEntries(after.filter((a) => a.once).map((a) => [a.label, store.get("used:" + a.label) === true])));
     const { text, clear, say } = useProblem();
-    const run = (a: After[number]) => { clear(); cf.run(a.verb, a.args ?? {}).then(() => { if (a.once) { setUsed((m) => ({ ...m, [a.label]: true })); store.set("used:" + a.label, true).catch(() => {}); } }).catch(say); };
+    const run = (a: After[number]) => { clear(); cf.run(a.verb, a.args ?? {}).then(say).then((r) => { if (r.ok && a.once) { setUsed((m) => ({ ...m, [a.label]: true })); store.set("used:" + a.label, true).catch(() => {}); } }); };
     return (
       <div className="mt-2 rounded-lg border border-cf-border bg-cf-surface-raised px-3 py-2">
         <div className="flex items-center gap-2 text-body-sm"><Check className="size-3.5 text-cf-success-text" /><span className="text-cf-text-muted">Sent:</span><span>“{c.text}”</span></div>
@@ -93,12 +94,12 @@
       <div className="mt-3 rounded-lg border border-cf-border bg-cf-surface-sunken p-3">
         <div className="flex items-center justify-between">
           <p className="text-overline">Your agents, live · click one to open it</p>
-          <Button size="xs" disabled={!live || ran} onClick={() => { clear(); onRun(); cf.run("thread.send", { text: demoSentence(project) }).catch(say); }}><Play /> {ran ? "Demo started" : "Run the demo"}</Button>
+          <Button size="xs" disabled={!live || ran} onClick={() => { clear(); onRun(); cf.run("thread.send", { text: demoSentence(project) }).then(say); }}><Play /> {ran ? "Demo started" : "Run the demo"}</Button>
         </div>
         {rows.length === 0
           ? <p className="mt-2 text-body-sm text-cf-text-muted">Three agents read your folder at the same time and report back here. Nothing is changed.</p>
           : rows.map((t) => { const [word, tone] = label(t); return (
-              <button key={t.id} type="button" onClick={() => { clear(); cf.run("thread.focus", { id: t.id }).catch(say); }}
+              <button key={t.id} type="button" onClick={() => { clear(); cf.run("thread.focus", { id: t.id }).then(say); }}
                 className="mt-1 flex w-full items-center justify-between rounded-md px-2 py-1 text-left text-body-sm hover:bg-cf-control-hover">
                 <span className="truncate text-link">{t.name}</span><span className={tone}>{word}</span>
               </button>); })}
@@ -113,7 +114,7 @@
     const [on, setOn] = useState(false);
     const [note, setNote] = useState("");
     const { text, clear, say } = useProblem();
-    const refresh = () => cf.run("dictation.status", {}).then((r) => setSnap(r.json)).catch(() => setSnap({}));
+    const refresh = () => cf.run("dictation.status", {}).then((r) => setSnap(r.ok ? r.data : {}));
     useEffect(() => { refresh(); }, []);
     useEffect(() => cf.watch("settings.get", { keys: ["dictation.enabled"] }, (r) => { if (r.ok) setOn(r.data.values[0]?.value === "true"); }), []);
     const downloading = !!snap?.model?.download;
@@ -122,10 +123,10 @@
     const toggle = (next: boolean) => {
       clear();
       if (next && !snap?.model?.downloaded) {
-        cf.run("dictation.download", {}).then((r) => { setNote(r.text); refresh(); }).catch(say);
+        cf.run("dictation.download", {}).then(say).then((r) => { if (r.ok) setNote(r.message); refresh(); });
         return;
       }
-      cf.run("settings.set", { key: "dictation.enabled", value: String(next) }).then(() => { if (next) onOn(); refresh(); }).catch(say);
+      cf.run("settings.set", { key: "dictation.enabled", value: String(next) }).then(say).then((r) => { if (r.ok && next) onOn(); refresh(); });
     };
     return (
       <div>
@@ -169,7 +170,7 @@
     const markDictated = () => { setDictated(true); store.set("dictation", true).catch(() => {}); };
     const [hint, setHint] = useState("");
     const added = useProblem();
-    const addProject = () => { setHint(""); added.clear(); cf.run("project.add", {}).then((r) => { if (r.text && /hint|code-foundry project add/i.test(r.text)) setHint(r.text); }).catch(added.say); };
+    const addProject = () => { setHint(""); added.clear(); cf.run("project.add", {}).then(added.say).then((r) => { if (r.ok && r.message && /hint|code-foundry project add/i.test(r.message)) setHint(r.message); }); };
     const now = !step1 ? 1 : !hasProject ? 2 : !ran ? 3 : 4;
     const st = (n: number, done: boolean, locked = false): "done" | "now" | "next" | "locked" => done ? "done" : locked ? "locked" : now === n ? "now" : "next";
     const here = <Badge>start here</Badge>;

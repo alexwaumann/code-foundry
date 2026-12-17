@@ -42,7 +42,7 @@ func (k *testKeychain) Delete(_ context.Context, owner, ref string) error {
 	return nil
 }
 
-const sdkPage = "<!-- cf:artifact --><title>Tracker</title>"
+const sdkPage = "<!-- cf:artifact v1 --><title>Tracker</title>"
 
 func credentialFixture(t *testing.T) (*env, *testKeychain, ArtifactCredentialRequest) {
 	t.Helper()

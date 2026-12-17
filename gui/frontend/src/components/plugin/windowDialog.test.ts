@@ -30,7 +30,7 @@ it("keeps cancelled drafts private to the tab until confirmed and releases the w
   a.result.current.request?.save(value);
   await expect(b.result.current.open("review", args, controller.signal)).resolves.toMatchObject({ ok: false });
   act(() => { controller.abort(); });
-  await expect(result).resolves.toEqual({ ok: false, error: "Dialog cancelled", reason: "cancelled", discarded: false, draftSaved: true });
+  await expect(result).resolves.toEqual({ ok: false, code: "cancelled", error: "this call was cancelled", discarded: false, draftSaved: true });
   const signal = new AbortController().signal;
   act(() => { void b.result.current.open("review", args, signal); });
   expect(b.result.current.request?.initial.text).toBe("");

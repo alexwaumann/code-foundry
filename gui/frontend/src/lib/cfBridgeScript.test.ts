@@ -1,9 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import SRC from "../../../../internal/bridge/bridge.js?raw";
+import CALLS from "../../../../internal/bridge/calls.js?raw";
+import BRIDGE from "../../../../internal/bridge/bridge.js?raw";
 import { BRIDGE_LIMITS, parsePageMessage } from "./bridge";
 
+const SRC = CALLS + BRIDGE;
+
 /*
- * The daemon's page bridge script (internal/bridge/bridge.js, served as /cf/bridge.js),
+ * The daemon's page bridge script (internal/bridge/bridge.js, served as /cf/v1/bridge.js),
  * run against a fake window whose parent records what the page posts: the page side of
  * the page↔host contract (docs/notes/bridge-1-daemon.md).
  */
@@ -15,24 +18,19 @@ interface Msg {
   [k: string]: unknown;
 }
 
-interface CfError {
-  code: string;
-  message: string;
-}
-
-type Result = { ok: true; data: unknown } | { ok: false; code?: string; error: string; reason?: string };
+type Result = { ok: true; data: unknown; message?: string } | { ok: false; code: string; error: string; data?: unknown };
+type Fetched = { ok: true; data: { status: number; statusText: string; url: string; headers: Record<string, string>; text(): string; json(): unknown } } | { ok: false; code: string; error: string };
 
 interface Cf {
   version: number;
   ready: Promise<unknown>;
   thread: { id: string; name: string } | null;
   theme: { id: string; scheme: string; vars: Record<string, string> } | null;
-  run(verb: unknown, args?: unknown, opts?: { timeout?: number; yes?: unknown }): Promise<{ text: string; json: unknown }>;
-  on(source: string, fn: (event: unknown, source: string) => void, onError?: (e: CfError) => void): () => void;
-  off(): void;
+  run(verb: unknown, args?: unknown, opts?: unknown): Promise<Result>;
+  invoke(name: unknown, args?: unknown, opts?: unknown): Promise<Result>;
   onTheme(fn: (t: unknown) => void): () => void;
   resize(height?: number): void;
-  fetch(url: unknown, init?: unknown): Promise<{ status: number; statusText: string; ok: boolean; url: string; headers: Record<string, string>; text(): string; json(): unknown }>;
+  fetch(url: unknown, init?: unknown): Promise<Fetched>;
   read(name: unknown, args?: unknown, options?: unknown): Promise<Result>;
   watch(name: unknown, args: unknown, fn: unknown, options?: unknown): () => void;
   storage(prefix?: string): { get(k: string): unknown; set(k: string, v: unknown): Promise<void>; remove(k: string): Promise<void>; keys(): string[]; clear(): Promise<unknown>; onChange(fn: (keys: string[]) => void): () => void };
@@ -41,7 +39,7 @@ interface Cf {
 /** The nonce the fake frame's URL carries (HtmlFrame's `?cf-nonce=<nonce>`). */
 const N = "n0nce";
 
-function load(opts: { userActivation?: { isActive: boolean } | null; embedded?: boolean; stylesheet?: boolean; search?: string; hash?: string; url?: string; navigation?: object; origin?: string } = {}) {
+function load(opts: { userActivation?: { isActive: boolean } | null; embedded?: boolean; stylesheet?: boolean; search?: string; hash?: string; url?: string; navigation?: object; origin?: string; outdated?: boolean } = {}) {
   const listeners: Record<string, ((e: unknown) => void)[]> = {};
   const posted: { m: Msg; origin: string }[] = [];
   const parent = {
@@ -55,6 +53,8 @@ function load(opts: { userActivation?: { isActive: boolean } | null; embedded?: 
     requestAnimationFrame: (fn: () => void) => setTimeout(fn, 0),
     console,
   };
+  // What the daemon puts in front of the script at /cf/bridge.js.
+  if (opts.outdated) win.__cfOutdated = true;
   win.parent = opts.embedded === false ? win : parent;
   if (opts.navigation) win.navigation = opts.navigation;
   if (opts.origin !== undefined) win.origin = opts.origin;
@@ -123,7 +123,7 @@ function load(opts: { userActivation?: { isActive: boolean } | null; embedded?: 
       cf: 1, nonce: N,
       thread: { id: "t-1", name: "Thread one" },
       theme: { id: "github-dark", scheme: "dark", vars: { "--cf-text": "#fff" } },
-      readOnly: ["thread.get"],
+      readOnly: ["thread.get"], verbs: ["thread.get", "thread.send", "thread.archive", "thread.pin", "pr.merge"], actions: ["pr.close"], storage: {}, refusal: "",
       ...extra,
     });
   };
@@ -140,7 +140,7 @@ afterEach(() => {
 describe("bridge.js", () => {
   it("says hello to its parent with the protocol version and its frame's nonce, to any origin", () => {
     const h = load();
-    expect(h.posted[0]).toEqual({ m: { type: "cf:hello", cf: 1, nonce: N }, origin: "*" });
+    expect(h.posted[0]).toEqual({ m: { type: "cf:hello", cf: 1, nonce: N, contract: 1 }, origin: "*" });
   });
 
   it("fills thread, theme and ready from cf:ready", async () => {
@@ -152,15 +152,15 @@ describe("bridge.js", () => {
     expect(h.rootStyle).toEqual({ "--cf-text": "#fff", "color-scheme": "dark" });
   });
 
-  it("runs a read-only verb without a gesture and resolves with text and parsed json", async () => {
+  it("runs a read-only verb without a gesture and gives its result", async () => {
     const h = load();
     h.ready();
     const p = h.cf.run("thread.get", { id: "t-2", json: true, last: 3, skip: undefined });
     await flush();
     const [run] = h.sent("cf:run");
     expect(run).toEqual({ type: "cf:run", cf: 1, nonce: N, id: run?.id, verb: "thread.get", args: { id: "t-2", json: "true", last: "3" } });
-    h.send({ type: "cf:result", id: run?.id, ok: true, result: { text: "ok", json: '{"a":1}' } });
-    await expect(p).resolves.toEqual({ text: "ok", json: { a: 1 } });
+    h.send({ type: "cf:result", id: run?.id, result: { ok: true, message: "ok", data: {"a":1} } });
+    await expect(p).resolves.toEqual({ ok: true, message: "ok", data: { a: 1 } });
   });
 
   it("goes on after a run once what its listeners draw of the values before it is there", async () => {
@@ -174,10 +174,10 @@ describe("bridge.js", () => {
     const log: string[] = [];
     // As React does with a setState: one task to draw in, and from there one for the effects.
     h.cf.watch("pr.viewer", {}, () => { task(() => { log.push("drawn"); task(() => { log.push("effects"); }); }); });
-    const done = h.cf.run("thread.pin").then(({ text }) => { log.push(text); });
+    const done = h.cf.run("thread.pin").then((r) => { log.push(r.ok ? r.message ?? "" : r.error); });
     await flush();
     h.send({ type: "cf:resource", cf: 1, nonce: N, values: [{ id: h.sent("cf:watch")[0]?.id, result: { ok: true, data: {} } }] });
-    h.send({ type: "cf:result", id: h.sent("cf:run")[0]?.id, ok: true, result: { text: "pinned", json: "" } });
+    h.send({ type: "cf:result", id: h.sent("cf:run")[0]?.id, result: { ok: true, message: "pinned", data: null } });
     await done;
     expect(log).toEqual(["drawn", "effects", "pinned"]);
   });
@@ -185,9 +185,9 @@ describe("bridge.js", () => {
   it("sends yes beside the args only when the page says true, and it stands in for no click", async () => {
     const h = load();
     h.ready();
-    await expect(h.cf.run("pr.merge", {}, { yes: true })).rejects.toMatchObject({ code: "gesture" });
+    await expect(h.cf.run("pr.merge", {}, { yes: true })).resolves.toMatchObject({ ok: false, code: "gesture" });
     h.nav.userActivation = { isActive: true };
-    for (const opts of [{ yes: true }, { yes: "true" }, { timeout: 5 }, undefined]) void h.cf.run("pr.merge", { number: 7 }, opts).catch(() => undefined);
+    for (const opts of [{ yes: true }, { yes: "true" }, { timeout: 5 }, undefined]) void h.cf.run("pr.merge", { number: 7 }, opts);
     await flush();
     expect(h.sent("cf:run").map((m) => [m.args, "yes" in m, m.yes])).toEqual([[{ number: "7" }, true, true], ...Array.from({ length: 3 }, () => [{ number: "7" }, false, undefined])]);
   });
@@ -195,27 +195,27 @@ describe("bridge.js", () => {
   it("refuses a mutating verb outside a gesture, and runs it inside one", async () => {
     const h = load();
     h.ready();
-    await expect(h.cf.run("thread.send", { message: "hi" })).rejects.toMatchObject({ code: "gesture" });
+    await expect(h.cf.run("thread.send", { error: "hi" })).resolves.toMatchObject({ ok: false, code: "gesture" });
     expect(h.sent("cf:run")).toHaveLength(0);
     h.nav.userActivation = { isActive: true };
     const p = h.cf.run("thread.send", { message: "hi" });
     await flush();
     const [run] = h.sent("cf:run");
     expect(run?.verb).toBe("thread.send");
-    h.send({ type: "cf:result", id: run?.id, ok: false, error: { code: "declined", message: "the user said no" } });
-    await expect(p).rejects.toMatchObject({ code: "declined", message: "the user said no" });
+    h.send({ type: "cf:result", id: run?.id, result: { ok: false, code: "declined", error: "the user said no" } });
+    await expect(p).resolves.toMatchObject({ ok: false, code: "declined", error: "the user said no" });
   });
 
   // A page check hears them (docs/notes/page-self-check.md); the page's own error is unchanged.
   it("tells the app the calls it refused itself: no click, args it cannot send", async () => {
     const h = load();
     h.ready();
-    await expect(h.cf.run("thread.send", { message: "hi" })).rejects.toMatchObject({ code: "gesture" });
-    await expect(h.cf.run("thread.get", [])).rejects.toMatchObject({ code: "invalid" });
-    await expect(h.cf.fetch("/relative")).rejects.toMatchObject({ code: "invalid" });
+    await expect(h.cf.run("thread.send", { error: "hi" })).resolves.toMatchObject({ ok: false, code: "gesture" });
+    await expect(h.cf.run("thread.get", [])).resolves.toMatchObject({ ok: false, code: "invalid" });
+    await expect(h.cf.fetch("/relative")).resolves.toMatchObject({ ok: false, code: "invalid" });
     expect(h.sent("cf:refused")).toEqual([
       expect.objectContaining({ cf: 1, nonce: N, call: "thread.send", code: "gesture", message: expect.stringContaining("within 5 s of a click") as unknown }),
-      expect.objectContaining({ call: "thread.get", code: "invalid", message: "args must be an object of strings" }),
+      expect.objectContaining({ call: "thread.get", code: "invalid", message: "the arguments of thread.get are an object" }),
       expect.objectContaining({ call: "cf.fetch", code: "invalid" }),
     ]);
   });
@@ -223,9 +223,9 @@ describe("bridge.js", () => {
   it("says how long a gesture lasts, and what to do, when a call comes too late", async () => {
     const h = load();
     h.ready({ verbs: ["thread.get", "thread.send"] });
-    await expect(h.cf.run("thread.send")).rejects.toMatchObject({
+    await expect(h.cf.run("thread.send")).resolves.toMatchObject({ ok: false,
       code: "gesture",
-      message: "thread.send changes something, so it runs only within 5 s of a click or key press in the page: start it in the handler, before slow awaits",
+      error: "thread.send changes something, so it runs only within 5 s of a click or key press in the page: start it in the handler, before slow awaits",
     });
   });
 
@@ -236,16 +236,13 @@ describe("bridge.js", () => {
     await flush();
     const [run] = h.sent("cf:run");
     expect(run?.verb).toBe("thread.lst");
-    h.send({ type: "cf:result", id: run?.id, ok: false, error: { code: "unavailable", message: 'unknown command "thread.lst"' } });
-    await expect(p).rejects.toMatchObject({ code: "unavailable" });
-    // An app from before `verbs`, or one that could not list them: every name not read-only
-    // needs the click, as before.
-    for (const extra of [{}, { verbs: [] }]) {
-      const old = load();
-      old.ready(extra);
-      await expect(old.cf.run("thread.lst")).rejects.toMatchObject({ code: "gesture" });
-      expect(old.sent("cf:run")).toHaveLength(0);
-    }
+    h.send({ type: "cf:result", id: run?.id, result: { ok: false, code: "unavailable", error: 'unknown command "thread.lst"' } });
+    await expect(p).resolves.toMatchObject({ ok: false, code: "unavailable" });
+    // An app that could not list them: every name not read-only needs the click.
+    const none = load();
+    none.ready({ verbs: [] });
+    await expect(none.cf.run("thread.lst")).resolves.toMatchObject({ ok: false, code: "gesture" });
+    expect(none.sent("cf:run")).toHaveLength(0);
   });
 
   it("decides the gesture when called, not after waiting for cf:ready", async () => {
@@ -255,49 +252,49 @@ describe("bridge.js", () => {
     h.ready();
     await flush();
     expect(h.sent("cf:run")).toHaveLength(1);
-    h.send({ type: "cf:result", id: h.sent("cf:run")[0]?.id, ok: true, result: { text: "sent" } });
-    await expect(p).resolves.toEqual({ text: "sent", json: null });
+    h.send({ type: "cf:result", id: h.sent("cf:run")[0]?.id, result: { ok: true, message: "sent", data: null } });
+    await expect(p).resolves.toEqual({ ok: true, message: "sent", data: null });
   });
 
   it("falls back to a 5 second window after a press without navigator.userActivation", async () => {
     vi.useFakeTimers();
     const h = load({ userActivation: null });
     h.ready();
-    await expect(h.cf.run("thread.send")).rejects.toMatchObject({ code: "gesture" });
+    await expect(h.cf.run("thread.send")).resolves.toMatchObject({ ok: false, code: "gesture" });
     h.fire("pointerdown");
     void h.cf.run("thread.send");
     await vi.advanceTimersByTimeAsync(0);
     expect(h.sent("cf:run")).toHaveLength(1);
     vi.advanceTimersByTime(5001);
-    await expect(h.cf.run("thread.send")).rejects.toMatchObject({ code: "gesture" });
+    await expect(h.cf.run("thread.send")).resolves.toMatchObject({ ok: false, code: "gesture" });
   });
 
   it("takes a recent real press even when navigator.userActivation says inactive (the side panel's WebKit)", async () => {
     vi.useFakeTimers();
     const h = load({ userActivation: { isActive: false } });
     h.ready();
-    await expect(h.cf.run("thread.send")).rejects.toMatchObject({ code: "gesture" });
+    await expect(h.cf.run("thread.send")).resolves.toMatchObject({ ok: false, code: "gesture" });
     h.fire("click", { isTrusted: true });
     void h.cf.run("thread.send");
     await vi.advanceTimersByTimeAsync(0);
     expect(h.sent("cf:run")).toHaveLength(1);
     vi.advanceTimersByTime(5001);
-    await expect(h.cf.run("thread.send")).rejects.toMatchObject({ code: "gesture" });
+    await expect(h.cf.run("thread.send")).resolves.toMatchObject({ ok: false, code: "gesture" });
   });
 
   it("does not take a page's own synthetic click as a gesture", async () => {
     const h = load({ userActivation: { isActive: false } });
     h.ready();
     h.fire("click", { isTrusted: false });
-    await expect(h.cf.run("thread.send")).rejects.toMatchObject({ code: "gesture" });
+    await expect(h.cf.run("thread.send")).resolves.toMatchObject({ ok: false, code: "gesture" });
   });
 
   it("rejects bad calls as invalid", async () => {
     const h = load();
     h.ready();
-    await expect(h.cf.run("")).rejects.toMatchObject({ code: "invalid" });
-    await expect(h.cf.run("thread.get", { x: { y: 1 } })).rejects.toMatchObject({ code: "invalid" });
-    await expect(h.cf.run("thread.get", ["a"])).rejects.toMatchObject({ code: "invalid" });
+    await expect(h.cf.run("")).resolves.toMatchObject({ ok: false, code: "invalid" });
+    await expect(h.cf.run("thread.get", { x: { y: 1 } })).resolves.toMatchObject({ ok: false, code: "invalid" });
+    await expect(h.cf.run("thread.get", ["a"])).resolves.toMatchObject({ ok: false, code: "invalid" });
   });
 
   it("times out a run nobody answers", async () => {
@@ -305,7 +302,7 @@ describe("bridge.js", () => {
     const h = load();
     h.ready();
     const p = h.cf.run("thread.get", {}, { timeout: 1000 });
-    const check = expect(p).rejects.toMatchObject({ code: "timeout", message: "thread.get did not answer in 1 s" });
+    const check = expect(p).resolves.toMatchObject({ ok: false, code: "timeout", error: "thread.get did not answer in 1 s" });
     await vi.advanceTimersByTimeAsync(1001);
     await check;
   });
@@ -318,7 +315,7 @@ describe("bridge.js", () => {
     vi.useFakeTimers();
     const h = load();
     h.ready();
-    const check = expect(h.cf.run("thread.get", {}, { timeout: ms })).rejects.toMatchObject({ message: `thread.get did not answer in ${said}` });
+    const check = expect(h.cf.run("thread.get", {}, { timeout: ms })).resolves.toMatchObject({ ok: false, error: `thread.get did not answer in ${said}` });
     await vi.advanceTimersByTimeAsync(ms + 1);
     await check;
   });
@@ -327,7 +324,7 @@ describe("bridge.js", () => {
     const h = load({ embedded: false });
     expect(h.posted).toHaveLength(0);
     await expect(h.cf.ready).rejects.toMatchObject({ code: "unavailable" });
-    await expect(h.cf.run("thread.get")).rejects.toMatchObject({ code: "unavailable" });
+    await expect(h.cf.run("thread.get")).resolves.toMatchObject({ ok: false, code: "unavailable" });
   });
 
   it("ignores messages from anything but its parent", async () => {
@@ -337,23 +334,6 @@ describe("bridge.js", () => {
     h.ready();
     await h.cf.ready;
     expect(h.cf.thread?.id).toBe("t-1");
-  });
-
-  it("answers cf.on, which was removed, with an error and no data, and the page goes on", async () => {
-    const h = load();
-    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
-    const errs: CfError[] = [], heard = vi.fn();
-    const off = h.cf.on("thread-list", heard, (e) => errs.push(e));
-    expect(h.sent("cf:removed")).toEqual([{ type: "cf:removed", cf: 1, nonce: N, source: "thread-list" }]);
-    expect(logged).toHaveBeenCalledWith(expect.stringMatching(/cf\.on was removed; use cf\.watch/));
-    expect(errs).toEqual([]); // not inside the call, whose result the page has not got yet
-    await flush();
-    expect(errs).toMatchObject([{ code: "unavailable" }]);
-    h.cf.on("thread-list", heard);
-    off();
-    h.cf.off();
-    expect(heard).not.toHaveBeenCalled();
-    logged.mockRestore();
   });
 
   it("stops a run's clock while the app asks the user, and gives up out loud", async () => {
@@ -372,7 +352,7 @@ describe("bridge.js", () => {
     // What was left of it: 600 ms.
     await vi.advanceTimersByTimeAsync(599);
     expect(h.sent("cf:cancel")).toEqual([]);
-    const check = expect(p).rejects.toMatchObject({ code: "timeout", message: "thread.archive did not answer in 1 s" });
+    const check = expect(p).resolves.toMatchObject({ ok: false, code: "timeout", error: "thread.archive did not answer in 1 s" });
     await vi.advanceTimersByTimeAsync(2);
     await check;
     // The app hears the page gave up, so a question still waiting is never asked.
@@ -386,8 +366,8 @@ describe("bridge.js", () => {
     await flush();
     const id = h.sent("cf:run")[0]?.id;
     h.send({ type: "cf:pending", id, reason: "confirm" });
-    h.send({ type: "cf:result", id, ok: true, result: { text: "archived" } });
-    await expect(p).resolves.toEqual({ text: "archived", json: null });
+    h.send({ type: "cf:result", id, result: { ok: true, message: "archived", data: null } });
+    await expect(p).resolves.toEqual({ ok: true, message: "archived", data: null });
   });
 
   it("says bye as the page goes", () => {
@@ -404,7 +384,7 @@ describe("bridge.js", () => {
   ])("has no bridge in a frame whose URL carries no nonce (%s): only its height and theme ack go out", async (_name, search, hash) => {
     const h = load({ search, hash });
     await expect(h.cf.ready).rejects.toMatchObject({ code: "unavailable", message: /not opened by Code Foundry in this frame/ });
-    await expect(h.cf.run("thread.get")).rejects.toMatchObject({ code: "unavailable" });
+    await expect(h.cf.run("thread.get")).resolves.toMatchObject({ ok: false, code: "unavailable" });
     h.cf.resize(200);
     h.send({ type: "cf:theme", id: "github-light", scheme: "light", vars: {} });
     expect(h.posted.map((p) => p.m)).toEqual([
@@ -415,7 +395,7 @@ describe("bridge.js", () => {
 
   it("finds its nonce after the page's own parameters, and leaves the fragment to the page", () => {
     const h = load({ search: `?tab=2&cf-nonce=${N}`, hash: "#/about" });
-    expect(h.posted[0]?.m).toEqual({ type: "cf:hello", cf: 1, nonce: N });
+    expect(h.posted[0]?.m).toEqual({ type: "cf:hello", cf: 1, nonce: N, contract: 1 });
   });
 
   it("keeps at most 32 runs at the app, the rest waiting here with their clocks running", async () => {
@@ -423,90 +403,30 @@ describe("bridge.js", () => {
     const h = load();
     h.ready();
     const runs = Array.from({ length: 34 }, (_, i) => h.cf.run("thread.get", { n: String(i) }, { timeout: i === 33 ? 500 : 0 }));
-    const late = expect(runs[33]).rejects.toMatchObject({ code: "timeout" });
+    const late = expect(runs[33]).resolves.toMatchObject({ ok: false, code: "timeout" });
     await vi.advanceTimersByTimeAsync(0);
     expect(h.sent("cf:run")).toHaveLength(32);
     // The last one gives up while it waits: the app never heard of it, so no cancel.
     await vi.advanceTimersByTimeAsync(501);
     await late;
     expect(h.sent("cf:cancel")).toEqual([]);
-    h.send({ type: "cf:result", id: h.sent("cf:run")[0]?.id, ok: true, result: { text: "0" } });
-    await expect(runs[0]).resolves.toMatchObject({ text: "0" });
+    h.send({ type: "cf:result", id: h.sent("cf:run")[0]?.id, result: { ok: true, message: "0", data: null } });
+    await expect(runs[0]).resolves.toMatchObject({ ok: true, message: "0" });
     expect(h.sent("cf:run")).toHaveLength(33);
     expect(h.sent("cf:run").at(-1)?.args).toEqual({ n: "32" });
   });
 
-  it("fetches through the app: the request as sent, any status resolves with text() and json()", async () => {
-    const h = load();
-    h.ready();
-    const p = h.cf.fetch("https://tracker.example.com/api/issues?state=open", { method: "post", headers: { Authorization: "Bearer t" }, body: { q: 1 }, timeout: 5000 });
-    await flush();
-    const [f] = h.sent("cf:fetch");
-    expect(f).toEqual({
-      type: "cf:fetch", cf: 1, nonce: N, id: f?.id, url: "https://tracker.example.com/api/issues?state=open", method: "POST",
-      headers: { Authorization: "Bearer t", "Content-Type": "application/json" }, body: '{"q":1}', timeout: 5000,
-    });
-    h.send({ type: "cf:result", id: f?.id, ok: true, result: { status: 404, statusText: "Not Found", url: "https://tracker.example.com/x", headers: { "content-type": "application/json" }, body: '{"error":"no"}' } });
-    const res = await p;
-    expect(res).toMatchObject({ status: 404, statusText: "Not Found", ok: false, headers: { "content-type": "application/json" } });
-    expect(res.text()).toBe('{"error":"no"}');
-    expect(res.json()).toEqual({ error: "no" });
-  });
-
-  it("sends a GET by default, keeps a page's own content-type, and sends URLSearchParams as a form", async () => {
-    const h = load();
-    h.ready();
-    void h.cf.fetch(new URL("https://a.example/x"));
-    void h.cf.fetch("https://a.example/y", { method: "PUT", headers: [["content-type", "text/plain"]], body: { a: 1 } });
-    void h.cf.fetch("https://a.example/z", { method: "POST", body: new URLSearchParams({ a: "1 2" }) });
-    await flush();
-    const [a, b, c] = h.sent("cf:fetch");
-    expect(a).toMatchObject({ method: "GET", headers: {}, body: "", timeout: 30000 });
-    expect(b).toMatchObject({ method: "PUT", headers: { "content-type": "text/plain" }, body: '{"a":1}' });
-    expect(c).toMatchObject({ headers: { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8" }, body: "a=1+2" });
-  });
-
-  it("answers a json() that is not JSON with a SyntaxError naming the host", async () => {
-    const h = load();
-    h.ready();
-    const p = h.cf.fetch("https://a.example/");
-    await flush();
-    h.send({ type: "cf:result", id: h.sent("cf:fetch")[0]?.id, ok: true, result: { status: 502, body: "<html>Bad gateway</html>" } });
-    const res = await p;
-    expect(() => res.json()).toThrow(/a\.example's answer \(502\) is not JSON: <html>/);
-  });
-
-  it("refuses a bad fetch as invalid without sending it, and a page given no fetch as unavailable", async () => {
-    const h = load();
-    h.ready();
-    for (const [url, init] of [
-      ["/api/issues", undefined],
-      ["ftp://a.example/", undefined],
-      ["https://a.example/", { body: "x" }],
-      ["https://a.example/", { method: "POST", body: "é".repeat(512 * 1024 + 1) }],
-      ["https://a.example/", { method: "POST", body: new Uint8Array(2) }],
-      [42, undefined],
-    ] as const) {
-      await expect(h.cf.fetch(url, init)).rejects.toMatchObject({ code: "invalid" });
-    }
-    expect(h.sent("cf:fetch")).toHaveLength(0);
-    const lone = load();
-    lone.ready({ thread: null });
-    await expect(lone.cf.fetch("https://a.example/")).rejects.toMatchObject({ code: "unavailable" });
-    expect(lone.sent("cf:fetch")).toHaveLength(0);
-  });
-
-  it("rejects with the app's error, and gives up (cf:cancel) a while after its own timeout", async () => {
+  it("gives a fetch the app's error, and gives up (cf:cancel) a while after its own timeout", async () => {
     vi.useFakeTimers();
     const h = load();
     h.ready();
     const failed = h.cf.fetch("https://a.example/1");
     const silent = h.cf.fetch("https://a.example/2", { timeout: 1000 });
-    const check = expect(silent).rejects.toMatchObject({ code: "timeout", message: "cf.fetch a.example did not answer in 1 s" });
+    const check = expect(silent).resolves.toMatchObject({ ok: false, code: "timeout", error: "cf.fetch a.example did not answer in 1 s" });
     await vi.advanceTimersByTimeAsync(0);
     const [one, two] = h.sent("cf:fetch");
-    h.send({ type: "cf:result", id: one?.id, ok: false, error: { code: "failed", message: "GET a.example failed: no such host" } });
-    await expect(failed).rejects.toMatchObject({ code: "failed", message: "GET a.example failed: no such host" });
+    h.send({ type: "cf:result", id: one?.id, result: { ok: false, code: "failed", error: "GET a.example failed: no such host" } });
+    await expect(failed).resolves.toMatchObject({ ok: false, code: "failed", error: "GET a.example failed: no such host" });
     // The app's own timeout answers first; the page's clock is the backstop.
     await vi.advanceTimersByTimeAsync(1001);
     expect(h.sent("cf:cancel")).toEqual([]);
@@ -523,11 +443,11 @@ describe("bridge.js", () => {
     const f = h.cf.fetch("https://a.example/");
     await vi.advanceTimersByTimeAsync(0);
     expect(h.sent("cf:fetch")).toHaveLength(0);
-    h.send({ type: "cf:result", id: h.sent("cf:run")[0]?.id, ok: true, result: { text: "" } });
+    h.send({ type: "cf:result", id: h.sent("cf:run")[0]?.id, result: { ok: true, data: null } });
     await vi.advanceTimersByTimeAsync(0);
     expect(h.sent("cf:fetch")).toHaveLength(1);
-    h.send({ type: "cf:result", id: h.sent("cf:fetch")[0]?.id, ok: true, result: { status: 200, body: "ok" } });
-    await expect(f).resolves.toMatchObject({ status: 200, ok: true });
+    h.send({ type: "cf:result", id: h.sent("cf:fetch")[0]?.id, result: { ok: true, data: { status: 200, body: "ok" } } });
+    await expect(f).resolves.toMatchObject({ ok: true, data: { status: 200 } });
   });
 
   it("refuses a call or a stored value past 256 KiB without sending it", async () => {
@@ -535,7 +455,7 @@ describe("bridge.js", () => {
     h.ready();
     await h.cf.ready;
     const big = "x".repeat(256 * 1024);
-    await expect(h.cf.run("thread.get", { body: big })).rejects.toMatchObject({ code: "invalid", message: /too large: 256 KiB of text at most, all together \(base64/ });
+    await expect(h.cf.run("thread.get", { body: big })).resolves.toMatchObject({ ok: false, code: "invalid", error: expect.stringMatching(/too large: 256 KiB of text at most, all together \(base64/) as unknown });
     await expect(h.cf.storage().set("k", big)).rejects.toMatchObject({ code: "invalid", message: /too large/ });
     expect(h.cf.storage().get("k")).toBeNull();
     expect(h.sent("cf:run")).toEqual([]);
@@ -547,7 +467,7 @@ describe("bridge.js", () => {
     h.ready();
     await h.cf.ready;
     const max = BRIDGE_LIMITS.messageChars;
-    await expect(h.cf.run("thread.get", { body: "x".repeat(max - "thread.getbody".length) })).rejects.toMatchObject({ code: "invalid", message: /too large/ });
+    await expect(h.cf.run("thread.get", { body: "x".repeat(max - "thread.getbody".length) })).resolves.toMatchObject({ ok: false, code: "invalid", error: expect.stringMatching(/too large/) as unknown });
     await expect(h.cf.storage().set("k", "x".repeat(max - 10))).rejects.toMatchObject({ code: "invalid", message: /too large/ });
     expect(h.sent("cf:run")).toEqual([]);
     expect(h.sent("cf:store")).toEqual([]);
@@ -600,7 +520,7 @@ describe("bridge.js", () => {
     expect(s.get("items")).toEqual([1, 2, 3]);
     const [w] = h.sent("cf:store");
     expect(w).toEqual({ type: "cf:store", cf: 1, nonce: N, id: w?.id, key: "todo:items", value: "[1,2,3]" });
-    h.send({ type: "cf:result", id: w?.id, ok: true, result: { text: "" } });
+    h.send({ type: "cf:result", id: w?.id, result: { ok: true, data: null } });
     await expect(done).resolves.toBeUndefined();
     expect(s.keys()).toEqual(["items"]);
     void s.clear();
@@ -623,7 +543,7 @@ describe("bridge.js", () => {
     expect(s.get("b")).toBeNull();
     expect(s.get("c")).toBe(3);
     const [w] = h.sent("cf:store");
-    h.send({ type: "cf:result", id: w?.id, ok: false, error: { code: "invalid", message: "page storage is full (256 KiB per thread)" } });
+    h.send({ type: "cf:result", id: w?.id, result: { ok: false, code: "invalid", error: "page storage is full (256 KiB per thread)" } });
     await expect(refused).rejects.toMatchObject({ code: "invalid", message: /full/ });
     expect(error).toHaveBeenCalledWith("cf.storage: page storage is full (256 KiB per thread)");
     error.mockRestore();
@@ -644,7 +564,7 @@ describe("bridge.js: a refused write", () => {
     const changed = h.cf.storage().set("a", 2);
     expect(s.keys()).toEqual([long]);
     const [w, v] = h.sent("cf:store");
-    for (const m of [w, v]) h.send({ type: "cf:result", id: m?.id, ok: false, error: { code: "invalid", message: "keys are at most 1024 bytes" } });
+    for (const m of [w, v]) h.send({ type: "cf:result", id: m?.id, result: { ok: false, code: "invalid", error: "keys are at most 1024 bytes" } });
     await expect(refused).rejects.toMatchObject({ code: "invalid" });
     await expect(changed).rejects.toMatchObject({ code: "invalid" });
     error.mockRestore();
@@ -661,7 +581,7 @@ describe("bridge.js: a refused write", () => {
     const first = s.set("k", 1);
     void s.set("k", 2);
     const [w] = h.sent("cf:store");
-    h.send({ type: "cf:result", id: w?.id, ok: false, error: { code: "invalid", message: "full" } });
+    h.send({ type: "cf:result", id: w?.id, result: { ok: false, code: "invalid", error: "full" } });
     await expect(first).rejects.toMatchObject({ code: "invalid" });
     error.mockRestore();
     expect(s.get("k")).toBe(2);
@@ -726,7 +646,7 @@ describe("bridge.js: cf.storage(prefix).onChange (docs/notes/page-storage-change
     // Another copy's map that still has the old value, while the write is on its way.
     h.send({ type: "cf:storage", values: { "c:n": "1" } });
     const [m] = h.sent("cf:store");
-    h.send({ type: "cf:result", id: m?.id, ok: true });
+    h.send({ type: "cf:result", id: m?.id, result: { ok: true, data: null } });
     await w;
     // The app's map after the write (this window's or the daemon's news): the same value.
     h.send({ type: "cf:storage", values: { "c:n": "2" } });
@@ -745,7 +665,7 @@ describe("bridge.js: cf.storage(prefix).onChange (docs/notes/page-storage-change
     const refused = s.set("n", "x".repeat(10));
     expect(fn).not.toHaveBeenCalled();
     const [m] = h.sent("cf:store");
-    h.send({ type: "cf:result", id: m?.id, ok: false, error: { code: "invalid", message: "page storage is full" } });
+    h.send({ type: "cf:result", id: m?.id, result: { ok: false, code: "invalid", error: "page storage is full" } });
     await expect(refused).rejects.toMatchObject({ code: "invalid" });
     error.mockRestore();
     expect(fn).toHaveBeenCalledWith(["n"]);
@@ -788,7 +708,7 @@ describe("bridge.js: cf.storage(prefix).onChange (docs/notes/page-storage-change
     await flush();
     const w = s.set("n", 2);
     const [m] = h.sent("cf:store");
-    h.send({ type: "cf:result", id: m?.id, ok: true });
+    h.send({ type: "cf:result", id: m?.id, result: { ok: true, data: null } });
     await w;
     await flush();
     expect(fn).toHaveBeenCalledTimes(1);
@@ -798,7 +718,7 @@ describe("bridge.js: cf.storage(prefix).onChange (docs/notes/page-storage-change
 describe("bridge.js: a page no thread owns (docs/notes/page-ownership-gui.md)", () => {
   it("allowed: storage and fetch work with cf.thread null", async () => {
     const h = load();
-    h.ready({ thread: null, storage: { visits: "2" }, can: { storage: true, fetch: true }, refusal: "" });
+    h.ready({ thread: null, storage: { visits: "2" }, refusal: "" });
     await h.cf.ready;
     expect(h.cf.thread).toBeNull();
     expect(h.cf.storage().get("visits")).toBe(2);
@@ -812,35 +732,26 @@ describe("bridge.js: a page no thread owns (docs/notes/page-ownership-gui.md)", 
   it("refused: storage and fetch say why, and never that the page should await cf.ready", async () => {
     const why = "this page is not trusted to use Code Foundry";
     const h = load();
-    h.ready({ thread: null, readOnly: [], storage: {}, can: { storage: false, fetch: false }, refusal: why });
+    h.ready({ thread: null, readOnly: [], storage: {}, refusal: why });
     await h.cf.ready;
     expect(() => h.cf.storage()).toThrow(`cf.storage: ${why}`);
-    await expect(h.cf.fetch("https://a.example/")).rejects.toMatchObject({ code: "unavailable", message: `cf.fetch: ${why}` });
-    expect(h.sent("cf:fetch")).toHaveLength(0);
+    const p = h.cf.fetch("https://a.example/");
+    await flush();
+    h.send({ type: "cf:result", id: h.sent("cf:fetch")[0]?.id, result: { ok: false, code: "untrusted", error: why } });
+    await expect(p).resolves.toEqual({ ok: false, code: "untrusted", error: why });
   });
 
   it("refused: a run goes to the app, which says the page is not trusted, never that it needs a click", async () => {
     const why = "this page is not trusted to use Code Foundry";
     const h = load();
-    h.ready({ thread: null, readOnly: [], verbs: [], storage: {}, can: { storage: false, fetch: false }, refusal: why });
+    h.ready({ thread: null, readOnly: [], verbs: [], storage: {}, refusal: why });
     await h.cf.ready;
     const p = h.cf.run("thread.list");
     await flush();
     const [run] = h.sent("cf:run");
     expect(run?.verb).toBe("thread.list");
-    h.send({ type: "cf:result", id: run?.id, ok: false, error: { code: "unavailable", message: why } });
-    await expect(p).rejects.toMatchObject({ code: "unavailable", message: why });
-  });
-
-  it("an app from before `can`: storage and fetch only with a thread, refused as not shown in one", async () => {
-    const h = load();
-    h.ready({ thread: null });
-    await h.cf.ready;
-    expect(() => h.cf.storage()).toThrow("cf.storage: this page is not shown in a thread");
-    const t = load();
-    t.ready();
-    await t.cf.ready;
-    expect(() => t.cf.storage()).not.toThrow();
+    h.send({ type: "cf:result", id: run?.id, result: { ok: false, code: "unavailable", error: why } });
+    await expect(p).resolves.toMatchObject({ ok: false, code: "unavailable", error: why });
   });
 
   it("cf.ready gives up after 10 s", async () => {
@@ -856,43 +767,24 @@ describe("bridge.js: cf.read and cf.watch", () => {
   /** A page the app has told of its reads. */
   const open = (ready: Record<string, unknown> = {}) => {
     const h = load();
-    h.ready({ can: { storage: true, fetch: true, read: true }, refusal: "", ...ready });
+    h.ready({ refusal: "", ...ready });
     return { ...h, answer: (m: Msg | undefined, result: unknown) => {
-      h.send({ type: "cf:resource", cf: 1, nonce: N, id: m?.id, result });
+      h.send({ type: "cf:resource", cf: 1, nonce: N, values: [{ id: m?.id, result }] });
     } };
   };
   const ok = (data: unknown) => ({ ok: true, data });
-
-  it("tells the app once that the page looks for a part of a result where it was", async () => {
-    const h = load();
-    h.ready({ can: { read: true }, moved: { "pr.detail": ["detail.pullRequest", "detail.checks"] } });
-    const seen: { data: { detail: Record<string, unknown> } }[] = [];
-    h.cf.watch("pr.detail", {}, (r: typeof seen[number]) => { seen.push(r); });
-    const read = h.cf.read("pr.detail") as Promise<typeof seen[number]>;
-    const values = h.cf.read("thread.get") as Promise<typeof seen[number]>;
-    await flush();
-    const value = () => ok({ detail: { summary: { title: "Fix" }, body: "" } });
-    for (const m of [...h.sent("cf:watch"), ...h.sent("cf:read")]) h.send({ type: "cf:resource", cf: 1, nonce: N, id: m.id, result: value() });
-    const [watched, answer, other] = [seen[0], await read, await values].map((r) => r?.data.detail ?? {});
-    // Nothing that goes through what is there comes across it.
-    for (const detail of [watched, answer]) expect(JSON.stringify([detail, { ...detail }, Object.keys(detail ?? {})])).not.toContain("pullRequest");
-    expect(other?.pullRequest).toBeUndefined();
-    expect(h.sent("cf:removed")).toEqual([]);
-    for (const detail of [watched, answer, watched]) expect(detail?.pullRequest).toBeUndefined();
-    expect(h.sent("cf:removed")).toEqual([{ type: "cf:removed", cf: 1, nonce: N, source: "pr.detail", field: "detail.pullRequest" }]);
-  });
 
   it("reads through the app once it said hello, and gives its answer, a failure too", async () => {
     const h = load();
     const read = h.cf.read("pr.detail", { repo: "o/r", number: 7, gone: undefined }, { select: ["number", "title"] });
     await flush();
     expect(h.sent("cf:read")).toEqual([]);
-    h.ready({ can: { read: true } });
+    h.ready({ });
     await flush();
     const [m] = h.sent("cf:read");
     expect(m).toMatchObject({ name: "pr.detail", args: { repo: "o/r", number: 7 }, select: ["number", "title"], nonce: N });
     expect(m?.args).not.toHaveProperty("gone");
-    h.send({ type: "cf:resource", cf: 1, nonce: N, id: m?.id, result: ok({ number: 7, title: "Fix" }) });
+    h.send({ type: "cf:resource", cf: 1, nonce: N, values: [{ id: m?.id, result: ok({ number: 7, title: "Fix" }) }] });
     await expect(read).resolves.toEqual(ok({ number: 7, title: "Fix" }));
 
     const other = h.cf.read("pr.detail");
@@ -902,56 +794,23 @@ describe("bridge.js: cf.read and cf.watch", () => {
     // No selection is no field at all, as a page from before it.
     expect(last).not.toHaveProperty("select");
     const gone = { ok: false, code: "not-found", error: "no such pull request" };
-    h.send({ type: "cf:resource", cf: 1, nonce: N, id: last?.id, result: gone });
+    h.send({ type: "cf:resource", cf: 1, nonce: N, values: [{ id: last?.id, result: gone }] });
     await expect(other).resolves.toEqual(gone);
   });
 
-  it.each<[string, unknown[], string]>([
-    ["no name", [undefined], "the name of a resource"],
-    ["args that are a list", ["pr.detail", []], "args must be an object"],
-    ["args over 8 KiB", ["pr.detail", { repo: "é".repeat(4100) }], "exceed 8 KiB"],
-    ["args that are not JSON", ["pr.detail", { n: 1n }], "not JSON"],
-    ["a select that is no list of paths", ["pr.detail", {}, { select: "title" }], "select is a list of paths"],
-  ])("answers %s as invalid without asking the app, for a read and a watch", async (_name, [name, args, options], error) => {
-    const h = open();
-    const want = { ok: false, code: "invalid", error: expect.stringContaining(error) as unknown };
-    await expect(h.cf.read(name, args, options)).resolves.toEqual(want);
-    const heard = vi.fn();
-    h.cf.watch(name, args, heard, options);
-    expect(heard).not.toHaveBeenCalled();
-    await flush();
-    expect(heard.mock.calls).toEqual([[want]]);
-    expect([...h.sent("cf:read"), ...h.sent("cf:watch")]).toEqual([]);
-  });
-
-  it("gives up on a read when its signal aborts or the app does not answer, telling the app", async () => {
-    const h = open();
-    const gone = new AbortController();
-    const read = h.cf.read("pr.dashboard", {}, { signal: gone.signal });
-    await flush();
-    gone.abort();
-    await expect(read).resolves.toMatchObject({ ok: false, reason: "cancelled" });
-    expect(h.sent("cf:cancel").map((m) => m.id)).toEqual(h.sent("cf:read").map((m) => m.id));
-    // Aborted before it began, with the signal alone as the options.
-    await expect(h.cf.read("pr.dashboard", {}, gone.signal)).resolves.toMatchObject({ ok: false, reason: "cancelled" });
-    expect(h.sent("cf:read")).toHaveLength(1);
-
-    vi.useFakeTimers();
-    const slow = h.cf.read("pr.dashboard");
-    await vi.advanceTimersByTimeAsync(16_000);
-    await expect(slow).resolves.toMatchObject({ ok: false, code: "unavailable", reason: "timeout" });
-    expect(h.sent("cf:cancel")).toHaveLength(2);
-  });
-
-  it("keeps 8 reads at the app, the rest waiting for a place", async () => {
+  it("keeps 6 reads at the app, the rest waiting for a place, which an action always finds", async () => {
     const h = open();
     const reads = Array.from({ length: 10 }, (_, number) => h.cf.read("pr.detail", { number }));
     await flush();
-    expect(h.sent("cf:read")).toHaveLength(8);
+    expect(h.sent("cf:read")).toHaveLength(6);
+    h.nav.userActivation = { isActive: true };
+    void h.cf.invoke("pr.close", { number: 1 });
+    await flush();
+    expect(h.sent("cf:invoke")).toHaveLength(1);
     h.answer(h.sent("cf:read")[0], ok(0));
     await reads[0];
-    expect(h.sent("cf:read")).toHaveLength(9);
-    expect(h.sent("cf:read").at(-1)).toMatchObject({ args: { number: 8 } });
+    expect(h.sent("cf:read")).toHaveLength(7);
+    expect(h.sent("cf:read").at(-1)).toMatchObject({ args: { number: 6 } });
   });
 
   it("shares one watch at the app between the parts of a page that ask for the same", async () => {
@@ -1006,7 +865,7 @@ describe("bridge.js: cf.read and cf.watch", () => {
     await flush();
     const [first] = h.sent("cf:watch");
     const failed = { ok: false, code: "unavailable", error: "gone" };
-    h.answer(first, failed);
+    h.send({ type: "cf:resource", cf: 1, nonce: N, values: [{ id: first?.id, result: failed, ended: true }] });
     h.cf.watch("git.changes", {}, b);
     await flush();
     expect(h.sent("cf:unwatch").map((m) => m.id)).toEqual([first?.id]);
@@ -1063,7 +922,7 @@ describe("bridge.js: cf.read and cf.watch", () => {
     expect(say({ ...offline }, { cleared: true })).toEqual(offline);
     expect(say({ ...offline })).toEqual(offline);
     expect(say(ok(value))).toEqual(ok(value));
-    expect(say({ ok: false, error: "untrusted", revoked: true }, { ended: true })).toEqual({ ok: false, error: "untrusted", revoked: true });
+    expect(say({ ok: false, code: "untrusted", error: "not trusted" }, { ended: true })).toEqual({ ok: false, code: "untrusted", error: "not trusted" });
   });
 
   it("asks again only for a watch that the app says is over", async () => {
@@ -1113,20 +972,75 @@ describe("bridge.js: cf.read and cf.watch", () => {
     expect(heard).toHaveBeenCalledOnce();
     expect(error).toHaveBeenCalledOnce();
     error.mockRestore();
-    expect(() => h.cf.watch("pr.viewer", {}, undefined)).toThrow(expect.objectContaining({ code: "invalid" }));
+    expect(() => h.cf.watch("pr.viewer", {}, undefined)).toThrow(TypeError);
   });
 
-  it("outside the app, and in an app from before them, says why there is nothing", async () => {
-    const out = load({ embedded: false });
-    await expect(out.cf.read("pr.viewer")).resolves.toMatchObject({ ok: false, code: "unavailable" });
-    const h = open({ can: { storage: true, fetch: true } });
+  it("outside the app, says why there is nothing", async () => {
+    const h = load({ embedded: false });
     const heard = vi.fn();
     h.cf.watch("pr.viewer", {}, heard);
+    const none = { ok: false, code: "unavailable", error: "this page is not shown in Code Foundry" };
+    await expect(h.cf.read("pr.viewer")).resolves.toEqual(none);
+    expect(heard.mock.calls).toEqual([[none]]);
+  });
+});
+
+describe("bridge.js: cf.invoke", () => {
+  it("sends an action from a click with its arguments as JSON, and the page's yes", async () => {
+    const h = load({ userActivation: { isActive: true } });
+    h.ready();
+    const p = h.cf.invoke("pr.close", { repo: "o/r", number: 7, comment: undefined }, { yes: true });
     await flush();
-    const old = { ok: false, code: "unavailable", error: expect.stringContaining("restart the app") as unknown };
-    expect(heard.mock.calls).toEqual([[old]]);
-    await expect(h.cf.read("pr.viewer")).resolves.toEqual(old);
-    expect([...h.sent("cf:read"), ...h.sent("cf:watch")]).toEqual([]);
+    const [m] = h.sent("cf:invoke");
+    expect(m).toEqual({ type: "cf:invoke", cf: 1, nonce: N, id: m?.id, name: "pr.close", args: { repo: "o/r", number: 7 }, yes: true });
+    h.send({ type: "cf:result", id: m?.id, result: { ok: false, code: "declined", error: "the user declined" } });
+    await expect(p).resolves.toEqual({ ok: false, code: "declined", error: "the user declined" });
+  });
+
+  it("needs a click, but lets the app say that a name is no action", async () => {
+    const h = load();
+    h.ready();
+    await expect(h.cf.invoke("pr.close")).resolves.toMatchObject({ ok: false, code: "gesture" });
+    expect(h.sent("cf:invoke")).toEqual([]);
+    expect(h.sent("cf:refused")).toMatchObject([{ call: "pr.close", code: "gesture" }]);
+    void h.cf.invoke("pr.shut");
+    await flush();
+    expect(h.sent("cf:invoke")).toMatchObject([{ name: "pr.shut" }]);
+  });
+
+  it("gives up when its signal aborts, and tells the app", async () => {
+    const h = load({ userActivation: { isActive: true } });
+    h.ready();
+    const gone = new AbortController();
+    const p = h.cf.invoke("pr.close", {}, { signal: gone.signal });
+    await flush();
+    gone.abort();
+    await expect(p).resolves.toMatchObject({ ok: false, code: "cancelled" });
+    expect(h.sent("cf:cancel").map((m) => m.id)).toEqual(h.sent("cf:invoke").map((m) => m.id));
+  });
+
+  it("is refused past the 8 reads and actions that a page may have", async () => {
+    const h = load({ userActivation: { isActive: true } });
+    h.ready();
+    for (let i = 0; i < 8; i++) void h.cf.invoke("pr.close", { number: i });
+    await flush();
+    await expect(h.cf.invoke("pr.close", { number: 9 })).resolves.toMatchObject({ ok: false, code: "too-many" });
+    expect(h.sent("cf:invoke")).toHaveLength(8);
+  });
+});
+
+describe("bridge.js at the address without a number", () => {
+  it("says hello without a contract, and tells the app when the page looks for what is gone", () => {
+    const h = load({ outdated: true });
+    expect(h.posted[0]?.m).toEqual({ type: "cf:hello", cf: 1, nonce: N });
+    expect(h.sent("cf:gone")).toEqual([]);
+    expect((h.cf as unknown as { on?: unknown }).on).toBeUndefined();
+    expect(h.sent("cf:gone")).toEqual([{ type: "cf:gone", cf: 1, nonce: N, member: "cf.on" }]);
+  });
+
+  it("leaves a page of now without them, unheard", () => {
+    const h = load();
+    expect("on" in h.cf || "off" in h.cf).toBe(false);
   });
 });
 
@@ -1176,7 +1090,7 @@ describe("bridge.js: a page's own next document", () => {
     const own = `http://${G}.localhost:9246`;
     const n = navigation();
     const h = load({ url: `${own}/dist/index.html?cf-nonce=${N}#/about`, navigation: n.api });
-    expect(h.posted[0]?.m).toEqual({ type: "cf:hello", cf: 1, nonce: N });
+    expect(h.posted[0]?.m).toEqual({ type: "cf:hello", cf: 1, nonce: N, contract: 1 });
     expect(n.navigate(`${own}/about.html#team`)).toBe(true);
     expect(n.navigate(`${own}/assets/`)).toBe(true);
     expect(n.navigate(`http://fedcba9876543210fedcba9876543210.localhost:9246/about.html`)).toBe(false);

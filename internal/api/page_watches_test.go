@@ -117,8 +117,8 @@ func TestPageWatchAfterAnEdit(t *testing.T) {
 		name, text string
 		ends       bool
 	}{
-		{"self-contained.html", "<!-- cf:artifact -->board", true},
-		{"framed.html", `<script src="/cf/bridge.js"></script>`, false},
+		{"self-contained.html", "<!-- cf:artifact v1 -->board", true},
+		{"framed.html", `<script src="/cf/v1/bridge.js"></script>`, false},
 	} {
 		p := newOperationPages(t)
 		doc := p.pages.artifact(t, tc.name, tc.text)

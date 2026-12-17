@@ -42,7 +42,7 @@ var nothing = map[reason]string{
 		editor.open file.reveal notifications.test plugin.new pr.open settings.reveal url.open view.open.url
 		workspace.open.editor workspace.reveal worktree.open.editor worktree.reveal`,
 	ends:    `app.relaunch app.restart daemon.restart`,
-	private: `page.trust.set plugin.act plugin.secrets.delete plugin.surface`,
+	private: `page.trust.set page.update.dismiss plugin.act plugin.secrets.delete plugin.surface`,
 }
 
 // elsewhere are the actions that change public data and cannot be run here.

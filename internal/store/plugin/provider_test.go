@@ -512,7 +512,7 @@ func TestReadErrorCodes(t *testing.T) {
 	}{
 		{"a provider's code", nil, pageapi.Errorf(pageapi.Changed, "head changed"), value{}, pageapi.Changed, "failed precondition: head changed"},
 		{"wrapped", nil, fmt.Errorf("read: %w", pageapi.Errorf(pageapi.NotFound, "gone")), value{}, pageapi.NotFound, "failed precondition: read: gone"},
-		{"out of time", nil, context.DeadlineExceeded, value{}, pageapi.Unavailable, "failed precondition: context deadline exceeded"},
+		{"out of time", nil, context.DeadlineExceeded, value{}, pageapi.Timeout, "failed precondition: context deadline exceeded"},
 		{"anything else", nil, errors.New("odd"), value{}, pageapi.Failed, "failed precondition: odd"},
 		{"too large", nil, nil, value{Text: strings.Repeat("a", 2<<20)}, pageapi.TooLarge, "failed precondition: resource exceeds 2 MiB"},
 		{"wrong arguments", errors.New("no such branch name"), nil, value{}, pageapi.Invalid, "invalid argument: no such branch name"},
@@ -584,7 +584,7 @@ func TestReadTimeLimit(t *testing.T) {
 		if d := time.Since(begin); d != 15*time.Second {
 			t.Errorf("a read took %s", d)
 		}
-		wantFailure(t, got, pageapi.Unavailable, "context deadline exceeded")
+		wantFailure(t, got, pageapi.Timeout, "context deadline exceeded")
 
 		ch := e.follow(t.Context(), "test.branch", branchArgs)
 		time.Sleep(15*time.Second - time.Millisecond)
@@ -597,7 +597,7 @@ func TestReadTimeLimit(t *testing.T) {
 		if len(ch) != 1 || canceled.Load() != 2 {
 			t.Fatal("a watch's read had no limit")
 		}
-		wantFailure(t, <-ch, pageapi.Unavailable, "context deadline exceeded")
+		wantFailure(t, <-ch, pageapi.Timeout, "context deadline exceeded")
 	})
 }
 

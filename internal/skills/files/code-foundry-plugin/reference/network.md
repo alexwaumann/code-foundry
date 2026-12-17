@@ -21,12 +21,12 @@ const r = await cfView.fetch("https://api.example.com/items", {
   method: "POST", headers: { Accept: "application/json" }, body: { name: "x" },
   timeout: 10_000, signal,
 })
-if (!r.ok) return showError(r.error) // no answer. r.reason: failed, timeout, cancelled
-if (!r.data.ok) return showError("HTTP " + r.data.status) // any status is an answer
+if (!r.ok) return showError(r.error) // no answer. r.code: unavailable, failed, timeout, cancelled…
+if (r.data.status >= 400) return showError("HTTP " + r.data.status) // any status is an answer
 render(r.data.json())
 ```
 
-- `data` has `status`, `statusText`, `ok`, `url`, `headers` (lower-case names),
+- `data` has `status`, `statusText`, `url`, `headers` (lower-case names),
   `text()` and `json()`. Answers are text. `json()` throws on other content.
 - `body` is a string, a `URLSearchParams` or JSON. 1 MiB out, 8 MiB back, 30 s
   by default and 120 s at most. Eight run at once and the rest wait.

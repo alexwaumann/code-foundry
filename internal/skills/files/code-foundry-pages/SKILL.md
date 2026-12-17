@@ -1,6 +1,6 @@
 ---
 name: code-foundry-pages
-description: "Build an HTML or React page that reads Code Foundry live and acts on it through /cf/bridge.js: merge PRs, archive or start threads. Use when the user wants a page, dashboard, board, tracker, form or tool; a checklist or to-do to tick off; to see what's running, what's going on or their work (threads, PRs: not the Mac's processes); something as UI or a mockup; or a page of yours misbehaves."
+description: "Build an HTML or React page that reads Code Foundry live and acts on it through /cf/v1/bridge.js: merge PRs, archive or start threads. Use when the user wants a page, dashboard, board, tracker, form or tool; a checklist or to-do to tick off; to see what's running, what's going on or their work (threads, PRs: not the Mac's processes); something as UI or a mockup; or a page of yours misbehaves."
 ---
 
 # Pages that use Code Foundry
@@ -10,12 +10,12 @@ description: "Build an HTML or React page that reads Code Foundry live and acts 
 Reply visuals: `view.visual --html -`. For a Page, use Write for one themed `.html` file in
 `$CODE_FOUNDRY_PAGES` so the page is trusted from the start. Stay in this thread's folder, outside
 the repository and home. Never read other threads' folders or the app's home. Use
-`/cf/bridge.js` for live data and CLI commands.
+`/cf/v1/bridge.js` for live data and CLI commands.
 
 **Read first**, whole: `reference/components.md` (`@cf/ui`) and `reference/react.md`. Grep the
 rest: `storage-and-apis.md` (threads' statuses, storage, `cf.fetch`; contents at the top),
 `verbs.md`, `errors-and-limits.md`, `examples.md` (whole pages, plain HTML too), `welcome.md`
-(first run), `cf-on.md` (a page that calls `cf.on`: removed).
+(first run), `earlier-pages.md` (old pages).
 
 ## Page, wake, plugin or reply
 
@@ -26,12 +26,12 @@ code-foundry-plugin skill). One answer: a reply.
 
 ## Before you write it
 
-1. Find the verbs (`reference/verbs.md`, `daemon.capabilities --group commands`) and their
-   args (`code-foundry help <verb>`); a setting's range: the code-foundry-help skill's
+1. Find the actions and verbs (`reference/verbs.md`, `daemon.capabilities --group commands`)
+   and their args (`code-foundry help <verb>`); a setting's range: the code-foundry-help skill's
    `reference/settings.md` (never try values on the user's real settings).
-2. Names: `cf.run` resolves `json`: what the verb prints with `--json` (run it in Bash:
-   THREAD_STATUS_IDLE, ISO times, zero fields left out). `cf.read` and `cf.watch` give `idle`,
-   ISO times and zeros under the names of `code-foundry data list <resource> --paths`
+2. Names: `cf.run`'s `data` is what the verb prints with `--json` (run it in Bash:
+   THREAD_STATUS_IDLE, ISO times, zero fields left out). `cf.read`, `cf.watch` and `cf.invoke` give
+   `idle`, ISO times and zeros under the names of `code-foundry data list <resource> --paths`
    (none: left out). Never guess one nor read a result with the other's names.
 3. One file, no build step: React (below, not a CDN), or plain DOM if tiny (`reference/examples.md`).
 4. Paint only with `@cf/ui`, `/cf/ui.css`'s classes or `/cf/theme.css`'s `--cf-<name>` variables:
@@ -53,7 +53,7 @@ Only the components `reference/components.md` names; icons from `@cf/icons` (luc
 <meta charset="utf-8">
 <link rel="stylesheet" href="/cf/theme.css">
 <link rel="stylesheet" href="/cf/ui.css">
-<script src="/cf/bridge.js"></script> <!-- follows theme switches -->
+<script src="/cf/v1/bridge.js"></script> <!-- follows theme switches -->
 <script src="/cf/jsx.js"></script> <!-- runs text/tsx scripts, shows errors -->
 <body class="text-body"><div id="root"></div>
 <script type="text/tsx">
@@ -68,7 +68,7 @@ Only the components `reference/components.md` names; icons from `@cf/icons` (luc
 ```
 
 A **mockup of another product** ("make it look real"): leave out both stylesheets, keep
-`/cf/bridge.js` (`react.md`).
+`/cf/v1/bridge.js` (`react.md`).
 
 ## The bridge
 
@@ -76,23 +76,22 @@ A **mockup of another product** ("make it look real"): leave out both stylesheet
 {{cf.bridgeAPI}}
 ```
 
-- `cf.run(verb, args)`: the dotted verb (`pr.merge`) and its flags by name, without the
-  dashes, positional ones too: `cf.run("pr.merge", {"repo-slug": pr.repoSlug, number:
-  pr.number, method: "squash", "head-sha": pr.headSha})`. Values are strings, numbers or
-  booleans. Never pass `force`.
+- `cf.invoke(action, args)` for actions: `cf.invoke("pr.merge", {repo, number, method: "squash", headSha})`.
+  `cf.run(verb, flags)` for other verbs, flags without the dashes: `cf.run("thread.new", {prompt,
+  "new-worktree": true})`. Values: strings, numbers, booleans. Never pass `force`.
 - **Reads run any time** (on load, in a callback): `cf.readOnly` lists them (thread.get, thread.list, usage.show, pr.checks, settings.get).
-- **Every other verb runs only from a click or key press in the page**: in the `click` (or
+- **Actions and other verbs run only from a click or key press in the page**: in the `click` (or
   `submit`) handler, never on load, from a timer or a callback. The press counts for 5 seconds:
-  start the call before any slow await. For several, start them all in the handler: `await Promise.all(items.map((x) => cf.run(…)))`; a slider on `change`, not `input`.
-- **The app asks the user** before a merge, delete, restart or replaced file: add no `confirm()`. A third arg `{yes: true}` skips it, for a button like "Merge now" (`verbs.md`). Others (push, comment) run on the click. One question at a time, 5 s apart, 3 a minute (more reject `invalid`): no loop.
+  start the call before any slow await. For several, start them all in the handler: `await Promise.all(items.map((x) => cf.invoke(…)))`; a slider on `change`, not `input`.
+- **The app asks the user** before a merge, delete, restart or replaced file: add no `confirm()`. A third arg `{yes: true}` skips it, for a button like "Merge now" (`verbs.md`). Others (push, comment) run on the click. One question at a time, 5 s apart, 3 a minute (more give `unavailable`): no loop.
 - **On success** your watches have the change, an earlier `cf.read` has not: watch what an action
   changes, never refetch, never print `text`.
 - **This thread**: pass `id` (`id: cf.thread?.id` for the page's own: without one, archive, remove and snooze
-  refuse it). Leave `cf.thread?.id` out of lists of threads to act on: archiving it closes the page.
+  refuse it). Leave it out of lists of threads to act on: archiving it closes the page.
 - **Threads a page starts** (`thread.new`) are this thread's hidden children (`"created-by": ""` and a `project` id: the user's own);
   pass a `prompt` and a `request-id` per row (a second click resolves with the same thread).
-- **Errors**: catch every `cf.run`; show `e.message` where it happened (that row), never in `alert()` (it shows nothing).
-  `e.code` says what to do (`reference/errors-and-limits.md`); `declined` is the user's no, not an error.
+- **Results** never reject: `{ok: true, data, message?}` or `{ok: false, code, error}`. Show `error` where it happened
+  (that row), never in `alert()`; `code` says what to do (`errors-and-limits.md`), `declined` is the user's no.
 
 ## Live data: cf.watch, never polling
 

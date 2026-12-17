@@ -4,8 +4,6 @@ import type { PageErrorCode, Snapshot, ViewClient } from "./view";
 export interface Bridge extends ViewClient {
   /** Also hears of the page's own writes, which `subscribe` does not bring. */
   observe: (listener: () => void) => () => void;
-  /** Removed, and with `call` what it stands for: useEvent says so too. */
-  on: (source: string, listener?: (event: never) => void, onError?: (failure: { error: string }) => void, call?: "cfView.on" | "useEvent") => () => void;
   /** A text for one watch: the same for the same resource, arguments and fields. */
   watchKey: (name: string, args: object, select?: readonly string[]) => string;
   /** The state of that watch, as a store that every component of it shares. */

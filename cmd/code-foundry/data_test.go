@@ -68,7 +68,7 @@ func dataValue(js string) *v1.WatchDataResponse { return &v1.WatchDataResponse{D
 
 func readFailed(code connect.Code, reason, msg string) error {
 	err := connect.NewError(code, errors.New(msg))
-	if d, derr := connect.NewErrorDetail(&v1.PageReadFailure{Code: reason}); derr == nil {
+	if d, derr := connect.NewErrorDetail(&v1.PageCallFailure{Code: reason}); derr == nil {
 		err.AddDetail(d)
 	}
 	return err

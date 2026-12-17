@@ -256,7 +256,7 @@ export const BOARD_PAGE_HTML = readFileSync(new URL("./board-page.html", import.
 /** Where it is: under home, in no project and no thread's pages directory. */
 export const BOARD_PAGE = `${HOME}/notes/board.html`;
 
-/** A page that calls Code Foundry through /cf/bridge.js (mock/bridge-page.html; docs/notes/bridge-2-gui.md). */
+/** A page that calls Code Foundry through /cf/v1/bridge.js (mock/bridge-page.html; docs/notes/bridge-2-gui.md). */
 export const BRIDGE_PAGE_HTML = readFileSync(new URL("./bridge-page.html", import.meta.url), "utf8");
 
 /**
@@ -264,7 +264,7 @@ export const BRIDGE_PAGE_HTML = readFileSync(new URL("./bridge-page.html", impor
  * docs/notes/page-self-check.md): a page check reports both.
  */
 export const CHECK_BROKEN_HTML = `<!doctype html>
-<html><head><title>Broken</title><link rel="stylesheet" href="/cf/theme.css"><script src="/cf/bridge.js"></script></head>
+<html><head><title>Broken</title><link rel="stylesheet" href="/cf/theme.css"><script src="/cf/v1/bridge.js"></script></head>
 <body><p>Threads</p>
 <script>
 cf.ready.then(() => cf.run("thraed.list")).catch(() => {});

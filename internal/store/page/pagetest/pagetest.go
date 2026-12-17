@@ -76,6 +76,22 @@ func (b *Backend) SetTrust(ctx context.Context, path, revision, action string) (
 	return a, nil
 }
 
+// DismissUpdate implements command.PageBackend.
+func (b *Backend) DismissUpdate(ctx context.Context, path string) (page.Access, error) {
+	a, err := b.Access(ctx, path)
+	if err != nil {
+		return a, err
+	}
+	if !a.Trusted {
+		return page.Access{}, page.ErrRefused
+	}
+	a.UpdateDismissed = true
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.Pages[path] = a
+	return a, nil
+}
+
 // Access implements command.PageBackend.
 func (b *Backend) Access(_ context.Context, path string) (page.Access, error) {
 	b.mu.Lock()

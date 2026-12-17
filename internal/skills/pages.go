@@ -6,10 +6,9 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/bridge"
 )
 
-// Pages is the skill for HTML pages that call Code Foundry through /cf/bridge.js
-// (docs/notes/bridge-3-skill.md). Its SKILL.md is static; the API block and the error
-// codes are filled in from internal/bridge, so they match the script the daemon serves
-// (the tests check it names every event source).
+// Pages is the skill for HTML pages that call Code Foundry through the bridge.
+// Its SKILL.md is static; the API block is filled in from the script the daemon serves, and the
+// error codes from pluginsdk/pageapi.
 const Pages = "code-foundry-pages"
 
 // bridgeAPI is the API list of bridge.js's header comment, verbatim: from "gives the page

@@ -71,7 +71,7 @@ var rules = []rule{
 		says: []string{"to-do", "tick off", "what's running", "what's going on", "their work", `not .{0,20}processes`}},
 	// A refusal shown only in the console left a board empty; rows moved under the pointer;
 	// a second click started a second thread.
-	{note: "bridge-fix-wording", file: pagesFile, says: []string{`r\.error`, `e\.message`, "rows stay put", "request-id"}},
+	{note: "bridge-fix-wording", file: pagesFile, says: []string{`r\.error`, `error.{0,2} where it happened`, "rows stay put", "request-id"}},
 	// Reminders that died with the session.
 	{note: "bridge-fix-c-daemon", file: entryFile, says: []string{"thread subscribe", "checks-passed", "--every", `never .{0,40}cron`, "--watch"}},
 	{note: "bridge-fix-c-daemon", file: entryFile, description: true, says: []string{"reminder"}},
@@ -87,9 +87,9 @@ var rules = []rule{
 	{note: "file-edit-3-agent", file: entryFile, says: []string{`never ask for it in chat`, `view\.open\.file.{0,60}--edit`}},
 	{note: "file-edit-3-agent", file: helpFile, says: []string{`view\.open\.file --edit`}},
 	// Unthemed pages in the repo, and hand-posted cf:resize.
-	{note: "page-library-fixes-b", file: entryFile, says: []string{"code-foundry-pages skill first", `view\.inline`, `/cf/theme\.css`, `/cf/bridge\.js`, `view\.visual`}},
-	{note: "page-library-fixes-b", file: helpFile, says: []string{"code-foundry-pages skill", `view\.inline`, `/cf/theme\.css`, `/cf/bridge\.js`, `view\.visual`}},
-	{note: "page-library-fixes-b", file: pagesFile, says: []string{`/cf/theme\.css`, `/cf/bridge\.js`, `view\.visual`}},
+	{note: "page-library-fixes-b", file: entryFile, says: []string{"code-foundry-pages skill first", `view\.inline`, `/cf/theme\.css`, `/cf/v1/bridge\.js`, `view\.visual`}},
+	{note: "page-library-fixes-b", file: helpFile, says: []string{"code-foundry-pages skill", `view\.inline`, `/cf/theme\.css`, `/cf/v1/bridge\.js`, `view\.visual`}},
+	{note: "page-library-fixes-b", file: pagesFile, says: []string{`/cf/theme\.css`, `/cf/v1/bridge\.js`, `view\.visual`}},
 	{note: "page-library-fixes-b", file: skills.Pages + "/reference/examples.md", never: []string{"setinterval", "cf:resize"}},
 	// Overlays and tooltips that broke in a card, arbitrary classes that did nothing.
 	{note: "page-library-fixes-a", file: reactRef, says: []string{"<toaster />", "min-h-112", `theme\.css\?scheme=light`}},

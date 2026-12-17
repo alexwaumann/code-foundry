@@ -13,7 +13,7 @@ async function load(url: string, repo: string, number: number) {
   active++;
   try {
     const result = await view.read("pr.image", { repo, number, url });
-    if (!result.ok || result.asked || result.exitCode) return "";
+    if (!result.ok) return "";
     const src = "data:" + result.data.mime + ";base64," + result.data.contents;
     while (cached.size && bytes + src.length > 4 * 1024 * 1024) {
       const key = cached.keys().next().value!;

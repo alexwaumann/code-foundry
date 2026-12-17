@@ -1,18 +1,30 @@
-# A page that still uses cf.on
+# Pages written for an earlier Code Foundry
 
 {{cf.provenance}}
 
-`cf.on`, `cf.off` and `cf.sources` were removed, and `cfView.on` and `useEvent` in a plugin's own
-page. A call gives no data. The app says so above the page and in `code-foundry page.check`, and
-the rest of the page works. Use `cf.watch` (`cfView.watch`, `useResource`):
+A page that loads `/cf/bridge.js`, or a self-contained one whose first line is
+`<!-- cf:artifact -->`, was written for an earlier version of what a page calls: the results of
+its calls had other shapes. It still opens and shows itself, with its theme and its storage. Once
+it asks the app for something, the app says above it that it needs an update. Its reads, watches
+and fetches go through; its actions and every verb that is not read-only are refused with
+`unavailable` until the user dismisses that (they think it works). `code-foundry page.check <path>`
+names what is old in it.
 
-```js
-// Before: cf.on("thread-list", (threads) => draw(threads), (e) => warn(e.message));
-cf.watch("thread.list", {sidebar: true, limit: 200}, (r) => { warn(r.ok ? "" : r.error); draw(r.data?.threads ?? []); },
-  {select: ["threads.id", "threads.name", "threads.status", "threads.lastActivityAt"]});
-```
+To update one: load `/cf/v1/bridge.js` (a self-contained page: first line
+`<!-- cf:artifact v1 -->`), then go through every call:
 
-What is different everywhere:
+| Before | Now |
+| --- | --- |
+| `await cf.run(verb, args)` resolved `{text, json, exitCode}` and rejected with `e.code`, `e.message` | `{ok: true, data, message}`: `data` was `json`, `message` was `text`. `{ok: false, code, error}` in place of a rejection, also for a verb that ends with an error (`failed`, its `--json` as `data`) |
+| `cf.run("pr.merge", {"repo-slug", "head-sha", …})` and the other actions (`verbs.md`) | `cf.invoke("pr.merge", {repo, number, method, headSha})`: the action's names, in camelCase |
+| `cf.fetch` resolved `{status, ok, …}` and rejected with no answer | `{ok: true, data: {status, statusText, url, headers, text(), json()}}` for every answer: `ok` is that there was one, and the HTTP status is in `data` (`status`) (a 404 is `ok: true`). No answer: `{ok: false, code, error}` |
+| `result.asked`, `result.exitCode`, `result.reason`, `result.revoked` | Gone: `code` says why a call failed (`errors-and-limits.md`); `declined` is the user's no, `cancelled` the page's own, `timeout` no answer |
+| `cf.on(source, fn)`, `cf.off`, `cf.sources`; `cfView.on`, `useEvent` | `cf.watch(name, args, fn)` (`cfView.watch`, `useResource`): the table below |
+| `cfView.permissions.request(["background.active"])` | `cfView.workInBackground()`; nothing else is asked for |
+| `cfView.prefetchPullRequest(pr)` | `cfView.prefetch("pr.detail", pr)`, and call what it returns to end it |
+| `pr.detail`'s `detail.pullRequest`, `detail.checks`, `detail.commits` | `detail.summary`, and the commit's parts in `detail.commit` (`headSha`, `checks`, `checkRuns`, `commits`) |
+
+What a `cf.on` source gave has other names too:
 
 - The value is in `r.data`, and a list in a field of it. An error comes to the same function, with
   `ok: false`, not to a third one. It has the last `data` too while that may still be right.

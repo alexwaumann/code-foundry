@@ -9,9 +9,9 @@ import type { PageReads, ReadOptions } from "./view";
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 describe("the plugin SDK and injected client", () => {
-  it("takes an abort signal or options after the arguments of every read", () => {
+  it("takes options after the arguments of every read", () => {
     type Last<T extends unknown[]> = Required<T> extends [...unknown[], infer L] ? L : never;
-    expectTypeOf<{ [K in keyof PageReads]: Last<PageReads[K][0]> }[keyof PageReads]>().toEqualTypeOf<AbortSignal | ReadOptions>();
+    expectTypeOf<{ [K in keyof PageReads]: Last<PageReads[K][0]> }[keyof PageReads]>().toEqualTypeOf<ReadOptions>();
   });
 
   it("ignores snapshots and replies sent through window.postMessage", async () => {
@@ -85,23 +85,17 @@ describe("the plugin SDK and injected client", () => {
     });
   });
 
-  it("prefetches for the target it is on, and ends that; the old call does the same", async () => {
+  it("prefetches for the target it is on, and ends that", async () => {
     const { view, deliver, counts, post } = await loadSDK();
     const target = { repo: "a/b", number: 4 };
     view.prefetch("pr.detail", target)(); // too early, and only a hint
     expect(counts("prefetch")).toBe(0);
     deliver("snapshot", { instance: "demo", version: 2, reads: ["pr.detail"], commands: [], actions: [], theme: {} });
     const sent = (from: number) => post.mock.calls.slice(from).map(([msg]) => msg as Record<string, unknown>);
-    let from = post.mock.calls.length;
+    const from = post.mock.calls.length;
     view.prefetch("pr.detail", target)();
     const asked = { type: "cf:view:prefetch", version: 2, command: "pr.detail", args: target };
     expect(sent(from)).toEqual([{ ...asked, id: expect.any(Number) as number }, { type: "cf:view:endPrefetch", id: sent(from)[0]?.id }]);
-    from = post.mock.calls.length;
-    const next = { ...target, number: 5 };
-    const old = view as unknown as Record<"prefetchPullRequest", (target: object | null) => void>; // deprecated
-    for (const of of [target, next, null]) old.prefetchPullRequest(of);
-    const messages = sent(from);
-    expect(messages).toMatchObject([asked, { type: "cf:view:endPrefetch", id: messages[0]?.id }, { ...asked, args: next }, { type: "cf:view:endPrefetch", id: messages[2]?.id }]);
   });
 
   it("says in the page's errors what it cannot prefetch, and goes on", async () => {
@@ -123,7 +117,7 @@ describe("the plugin SDK and injected client", () => {
     deliver("snapshot", { instance: "demo", version: 1, reads: ["pr.diff", "pr.file"], commands: [], actions: [], theme: {} });
     const data = { headSha: "abc", baseSha: "def", truncated: true, revision: "hash" };
     function part(id: number, contents: string, more: boolean, revision = "hash") {
-      deliver("response", { id, result: { ok: true, asked: false, exitCode: 0, data: { ...data, contents, more, revision } } });
+      deliver("response", { id, result: { ok: true, data: { ...data, contents, more, revision } } });
     }
     const reading = readPullRequestDiff(target);
     part(1, "8J8=", true);
@@ -137,7 +131,7 @@ describe("the plugin SDK and injected client", () => {
     part(4, "Yg==", false, "different");
     await expect(next).rejects.toThrow("changed");
     const file = readPullRequestFile({ ...target, path: "hello" });
-    deliver("response", { id: 5, result: { ok: true, asked: false, exitCode: 0,
+    deliver("response", { id: 5, result: { ok: true,
       data: { contents: "YWJj", binary: true, truncated: true, notFound: false } } });
     expect(await file).toEqual({ text: "", binary: true, truncated: true, notFound: false });
     await expect(readPullRequestDiff(target, AbortSignal.abort())).rejects.toThrow();
@@ -166,8 +160,8 @@ describe("the plugin SDK and injected client", () => {
     expect(counts("watchResource")).toBe(1);
     deliver("resource", { values: [{ id: 1, result: { ok: false, error: "Offline", code: "unavailable", data } }] });
     expect(live.result.current).toEqual({ loading: false, data, error: "Offline", code: "unavailable" });
-    deliver("resource", { id: 1, result: { ok: false, error: "Denied", revoked: true } });
-    expect(live.result.current).toEqual({ loading: false, error: "Denied" });
+    deliver("resource", { id: 1, result: { ok: false, error: "Denied", code: "untrusted" } });
+    expect(live.result.current).toEqual({ loading: false, error: "Denied", code: "untrusted" });
     live.rerender(7);
     await Promise.resolve();
     expect(counts("unwatchResource")).toBe(1);
@@ -210,13 +204,12 @@ describe("the plugin SDK and injected client", () => {
     void view.read("pr.detail", args, { select });
     void view.read("pr.detail", args, { signal, select });
     void view.read("pr.detail", args, { signal });
-    void view.read("pr.detail", args, signal);
     view.watch("pr.detail", args, () => {}, { select });
     view.watch("pr.detail", args, () => {});
     const read = { type: "cf:view:read", version: 1, command: "pr.detail", args };
     const watch = { ...read, type: "cf:view:watchResource" };
     expect(post.mock.calls.slice(from).map(([msg]) => ({ ...msg as object, id: 0 }))).toStrictEqual([
-      { ...read, select }, { ...read, select }, read, read, { ...watch, select }, watch,
+      { ...read, select }, { ...read, select }, read, { ...watch, select }, watch,
     ].map(msg => ({ ...msg, id: 0 })));
   });
 
@@ -232,7 +225,7 @@ describe("the plugin SDK and injected client", () => {
       { type: "cf:view:invoke", id: 2, version: 3, command: "thread.pin", args: { pinned: true } },
     ]));
     // The host's word decides once it is there.
-    expect(await refused).toMatchObject({ ok: false, code: "failed" });
+    expect(await refused).toMatchObject({ ok: false, code: "invalid" });
     deliver("response", { id: 1, result: { ok: true, data: { threads: [] } } });
     deliver("response", { id: 2, result: { ok: true } });
     expect(await read).toMatchObject({ ok: true, data: { threads: [] } });
@@ -244,14 +237,14 @@ describe("the plugin SDK and injected client", () => {
     try {
       const { view, deliver, counts } = await loadSDK();
       const controller = new AbortController();
-      const cancelled = view.read("thread.list", {}, controller.signal);
+      const cancelled = view.read("thread.list", {}, { signal: controller.signal });
       controller.abort();
-      expect(await cancelled).toEqual({ ok: false, error: "Read cancelled", reason: "cancelled" });
+      expect(await cancelled).toMatchObject({ ok: false, code: "cancelled" });
       const read = view.read("thread.list");
       const action = view.invoke("thread.pin", { pinned: true });
       vi.advanceTimersByTime(16000);
-      expect(await read).toMatchObject({ ok: false, code: "unavailable", error: "The page did not connect to Code Foundry" });
-      expect(await action).toMatchObject({ ok: false, reason: "timeout", error: "The page did not connect to Code Foundry" });
+      expect(await read).toMatchObject({ ok: false, code: "unavailable" });
+      expect(await action).toMatchObject({ ok: false, code: "unavailable" });
       deliver("snapshot", { instance: "demo", version: 1, reads: ["thread.list"], commands: ["thread.pin"], actions: [], theme: {} });
       expect(counts("read") + counts("invoke") + counts("cancelRead") + counts("cancelInvoke")).toBe(0);
     } finally {
@@ -294,14 +287,14 @@ describe("the plugin SDK and injected client", () => {
       const { view, deliver, sent } = await loadSDK();
       deliver("snapshot", snap);
       const controller = new AbortController();
-      const reads = [view.read("thread.list", { limit: 1 }, controller.signal)];
+      const reads = [view.read("thread.list", { limit: 1 }, { signal: controller.signal })];
       deliver("held", { id: 1 });
       // More than can wait, as a watch that moves with every save would have it.
       for (let i = 0; i < 70; i++) reads.push(view.read("thread.list", { limit: 1 }));
       const other = view.read("pr.detail", { repo: "o/r", number: 1 });
       // The one that the rest wait with goes, and they do not.
       controller.abort();
-      expect(await reads[0]).toMatchObject({ ok: false, reason: "cancelled" });
+      expect(await reads[0]).toMatchObject({ ok: false, code: "cancelled" });
       deliver("resume", {});
       expect(sent("read").slice(1).map(msg => [msg.id, msg.command])).toEqual([[2, "pr.detail"], [3, "thread.list"]]);
       deliver("response", { id: 2, result: { ok: true } });
@@ -337,7 +330,7 @@ describe("the plugin SDK and injected client", () => {
       expect(sent("invoke")).toHaveLength(1);
       const twin = view.read("thread.list", { limit: 7 });
       deliver("snapshot", { ...snap, instance: "other" });
-      for (const result of await Promise.all([...reads, twin])) expect(result).toMatchObject({ ok: false, reason: "cancelled" });
+      for (const result of await Promise.all([...reads, twin])) expect(result).toMatchObject({ ok: false, code: "cancelled" });
       deliver("resume", {});
       expect(sent("read")).toHaveLength(6);
     });
@@ -361,7 +354,7 @@ describe("the plugin SDK and injected client", () => {
       expect(post.mock.calls.at(-1)?.[0]).toEqual({ type: "cf:view:read", id: 7, version: 2, command: "thread.list", args: { limit: 6 } });
       // One the host never answers makes room too.
       vi.advanceTimersByTime(16000);
-      expect(await reads[0]).toMatchObject({ ok: false, code: "unavailable", error: "Command timed out" });
+      expect(await reads[0]).toMatchObject({ ok: false, code: "timeout" });
       expect(counts("read")).toBe(8);
     });
 
@@ -373,7 +366,7 @@ describe("the plugin SDK and injected client", () => {
       const first = pin();
       expect(post.mock.calls.at(-1)?.[0]).toMatchObject({ type: "cf:view:invoke", id: 7 });
       void pin();
-      expect(await pin()).toMatchObject({ ok: false, reason: "failed", error: "Too many actions are running" });
+      expect(await pin()).toMatchObject({ ok: false, code: "too-many" });
       deliver("response", { id: 7, result: { ok: true } });
       expect((await first).ok).toBe(true);
       void pin();
@@ -385,11 +378,11 @@ describe("the plugin SDK and injected client", () => {
       deliver("snapshot", snap);
       const controller = new AbortController();
       for (let i = 0; i < 6; i++) void view.read("thread.list");
-      const waiting = view.read("thread.list", {}, controller.signal);
+      const waiting = view.read("thread.list", {}, { signal: controller.signal });
       for (let i = 0; i < 63; i++) void view.read("thread.list");
-      expect(await view.read("thread.list")).toEqual({ ok: false, error: "Too many calls are waiting", reason: "failed", code: "unavailable" });
+      expect(await view.read("thread.list")).toMatchObject({ ok: false, code: "too-many" });
       controller.abort();
-      expect(await waiting).toEqual({ ok: false, error: "Read cancelled", reason: "cancelled" });
+      expect(await waiting).toMatchObject({ ok: false, code: "cancelled" });
       expect(counts("cancelRead")).toBe(0);
       void view.read("thread.list");
       expect(counts("read")).toBe(6);
@@ -436,7 +429,7 @@ describe("the plugin SDK and injected client", () => {
     expect(counts("invoke")).toBe(1);
     deliver("response", { id: 1, result: { ok: true } });
     expect((await submit).ok).toBe(true);
-    expect(await view.invoke("pr.review", { ...args, body: body + "x" })).toMatchObject({ ok: false, reason: "failed" });
+    expect(await view.invoke("pr.review", { ...args, body: body + "x" })).toMatchObject({ ok: false, code: "invalid" });
     expect(counts("invoke")).toBe(1);
   });
 
@@ -445,15 +438,15 @@ describe("the plugin SDK and injected client", () => {
     deliver("snapshot", { instance: "board", version: 1, reads: [], commands: ["pr.close"], actions: [], theme: {} });
     const controller = new AbortController();
     const target = { repo: "a/b", number: 42 };
-    const action = view.invoke("pr.close", target, controller.signal);
+    const action = view.invoke("pr.close", target, { signal: controller.signal });
     expect(post.mock.calls.at(-1)?.[0]).toEqual({ type: "cf:view:invoke", id: 1, version: 1, command: "pr.close", args: target });
     controller.abort();
     expect(post.mock.calls.at(-1)?.[0]).toEqual({ type: "cf:view:cancelInvoke", id: 1 });
     deliver("response", { id: 1, result: { ok: true } });
-    expect(await action).toMatchObject({ ok: false, reason: "cancelled" });
+    expect(await action).toMatchObject({ ok: false, code: "cancelled" });
     const next = view.invoke("pr.close", target);
-    deliver("response", { id: 2, result: { ok: false, reason: "declined", error: "Action declined" } });
-    expect(await next).toMatchObject({ ok: false, reason: "declined" });
+    deliver("response", { id: 2, result: { ok: false, code: "declined", error: "Action declined" } });
+    expect(await next).toMatchObject({ ok: false, code: "declined" });
   });
 
   it("says yes to a command's question beside its arguments, with a signal or without", async () => {
@@ -473,8 +466,8 @@ describe("the plugin SDK and injected client", () => {
       { ...sent, id: 1, yes: true }, { ...sent, id: 2 }, { ...sent, id: 3 }, { ...sent, id: 4 }, { ...sent, id: 5, yes: true }, { ...sent, id: 6 },
     ]);
     controller.abort();
-    expect(await both).toMatchObject({ ok: false, reason: "cancelled" });
-    expect(await alone).toMatchObject({ ok: false, reason: "cancelled" });
+    expect(await both).toMatchObject({ ok: false, code: "cancelled" });
+    expect(await alone).toMatchObject({ ok: false, code: "cancelled" });
   });
 
   it("cancels an outstanding search, ignores late replies and releases its slot", async () => {
@@ -484,18 +477,18 @@ describe("the plugin SDK and injected client", () => {
     const stop = view.watch("pr.viewer", {}, listener);
     expect(listener).not.toHaveBeenCalled();
     await Promise.resolve();
-    expect(listener).toHaveBeenCalledWith({ ok: false, code: "failed", error: "Resource unavailable" });
+    expect(listener).toHaveBeenCalledWith({ ok: false, code: "invalid", error: 'there is no resource "pr.viewer"' });
     expect(counts("watchResource")).toBe(0);
     stop();
     const controller = new AbortController();
     const args = { repo: "owner/repo", number: 8, query: "a" };
-    const first = view.read("pr.reviewers", args, controller.signal);
+    const first = view.read("pr.reviewers", args, { signal: controller.signal });
     controller.abort();
     expect(post.mock.calls.at(-1)?.[0]).toEqual({ type: "cf:view:cancelRead", id: 2 });
-    expect(await first).toEqual({ ok: false, error: "Read cancelled", reason: "cancelled" });
+    expect(await first).toMatchObject({ ok: false, code: "cancelled" });
     deliver("response", { id: 2, result: { ok: true, data: {} } });
     const next = view.read("pr.reviewers", { ...args, query: "ad" });
-    const result = { ok: true, asked: false, exitCode: 0, data: { candidates: [] }, message: "" };
+    const result = { ok: true, data: { candidates: [] }, message: "" };
     deliver("response", { id: 3, result });
     expect(await next).toEqual(result);
   });
@@ -513,7 +506,7 @@ describe("the plugin SDK and injected client", () => {
     expect(counts("invoke")).toBe(0);
     const rows = view.read("thread.list", { status: "idle", limit: 3 });
     expect(post.mock.calls.at(-1)?.[0]).toEqual({ type: "cf:view:read", id: 1, version: 1, command: "thread.list", args: { status: "idle", limit: 3 } });
-    const result = { ok: true, asked: false, exitCode: 0, message: "", data: { threads: [{ id: "thread" }] } };
+    const result = { ok: true, message: "", data: { threads: [{ id: "thread" }] } };
     deliver("response", { id: 1, result });
     expect(await rows).toEqual(result);
     act(() => {
@@ -531,56 +524,6 @@ describe("the plugin SDK and injected client", () => {
     deliver("snapshot", { instance: "demo/board/global", model: {}, version: 2, actions: [], theme: {}, state: { count: 2 }, draft: { count: 9 } });
     expect(first.result.current.count[0]).toBe(0);
     expect(first.result.current.draft[0]).toBe(10);
-  });
-
-  it("answers cfView.on and useEvent, which were removed, with no data, and says so for each target", async () => {
-    // oxlint-disable-next-line typescript/no-deprecated
-    const { named, deliver, useEvent, view } = await loadSDK();
-    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
-    const snap = { instance: "demo/a", model: {}, version: 1, reads: [], commands: [], actions: [], theme: {} };
-    const said = () => named.filter((m) => m.type === "cf:view:removed").map(({ instance, call, source }) => [instance, call, source]);
-    const heard = vi.fn(), failed = vi.fn();
-    // oxlint-disable-next-line typescript/no-deprecated
-    const off = view.on("threads", heard, failed);
-    expect(failed).not.toHaveBeenCalled(); // not inside the call, whose result the page has not got yet
-    await Promise.resolve();
-    expect(failed).toHaveBeenCalledExactlyOnceWith({ error: "cfView.on was removed from Code Foundry" });
-    deliver("snapshot", snap);
-    // oxlint-disable-next-line typescript/no-deprecated
-    const hook = renderHook(() => { useEvent("gh", heard); });
-    hook.rerender();
-    expect(said()).toEqual([[undefined, "cfView.on", "threads"], ["demo/a", "useEvent", "gh"]]);
-    deliver("snapshot", { ...snap, instance: "demo/b" });
-    expect(said().slice(2)).toEqual([["demo/b", "cfView.on", "threads"], ["demo/b", "useEvent", "gh"]]);
-    off();
-    expect(heard).not.toHaveBeenCalled();
-    logged.mockRestore();
-  });
-});
-
-describe("a part of a result that moved", () => {
-  it("is not at its old place, and the shell hears from each target that the page looks there", async () => {
-    const { named, deliver, view } = await loadSDK();
-    const snap = { instance: "demo/a", model: {}, version: 1, reads: ["pr.detail"], commands: [], actions: [], theme: {}, moved: { "pr.detail": ["detail.pullRequest"] } };
-    const said = () => named.filter((m) => m.type === "cf:view:removed").map(({ instance, source, field }) => [instance, source, field]);
-    deliver("snapshot", snap);
-    const heard: unknown[] = [];
-    const args = { repo: "o/r", number: 1 };
-    view.watch("pr.detail", args, (r) => heard.push(r));
-    const read = view.read("pr.detail", args);
-    const result = () => ({ ok: true, data: { detail: { summary: { title: "Fix" } } } });
-    deliver("resource", { id: 1, result: result() });
-    deliver("response", { id: 2, result: result() });
-    for (const value of [heard[0], await read]) {
-      expect(value).toEqual(result());
-      const { detail } = (value as { data: { detail: Record<string, unknown> } }).data;
-      expect(Object.keys({ ...detail })).toEqual(["summary"]);
-      expect(said().length).toBe(value === heard[0] ? 0 : 1);
-      expect([detail.pullRequest, detail.pullRequest]).toEqual([undefined, undefined]);
-    }
-    expect(said()).toEqual([["demo/a", "pr.detail", "detail.pullRequest"]]);
-    deliver("snapshot", { ...snap, instance: "demo/b" });
-    expect(said().slice(1)).toEqual([["demo/b", "pr.detail", "detail.pullRequest"]]);
   });
 });
 

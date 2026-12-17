@@ -7,6 +7,7 @@ import { DedicatedHtml } from "@/components/files/DedicatedHtml";
 import { usePreviewNavigation } from "@/components/files/usePreviewNavigation";
 import { PageErrors } from "@/components/files/PageErrors";
 import { PageTrust } from "@/components/files/PageTrust";
+import { PageUpdate } from "@/components/files/PageUpdate";
 import { usePreviewGrant, type PreviewGrant } from "@/components/files/previewGrant";
 import { pageBridge } from "@/components/files/usePageThread";
 import { useFileChanges, useTabRead } from "@/components/files/useTabRead";
@@ -200,6 +201,7 @@ function PageModalBox({ scope, threadId, item, source }: { scope: string; thread
   const grant = usePreviewGrant(page.baseDir, page.path);
   const [version, setVersion] = useState(0);
   const [errors, setErrors] = useState<readonly PageError[]>([]);
+  const [outdated, setOutdated] = useState(false);
   const reload = useReload(grant, setVersion);
   const navigation = usePreviewNavigation(grant.preview?.page?.documentId, `${String(version)}:${String(source)}`);
   useFileChanges(page.abs, () => {
@@ -230,6 +232,7 @@ function PageModalBox({ scope, threadId, item, source }: { scope: string; thread
           Close
         </Button>
       </Strip>
+      <PageUpdate outdated={outdated && !navigation.linked} access={grant.preview?.page} threadId={threadId} onAsk={close} />
       {grant.preview && !source ? (
         <DedicatedHtml
           key={version}
@@ -242,6 +245,7 @@ function PageModalBox({ scope, threadId, item, source }: { scope: string; thread
           onStale={grant.retry}
           className="min-h-0 flex-1"
           onPageErrors={setErrors}
+          onOutdated={setOutdated}
           onKey={close}
           testId="thread-html-lightbox-frame"
         />
@@ -261,7 +265,7 @@ function PageModalBox({ scope, threadId, item, source }: { scope: string; thread
  * goes with it. Opening moves focus to Close, not
  * the frame: keys inside the frame never reach the app (it is another document), so ⌘[ works
  * only while focus is outside it; Close stays one click or Tab away. Esc inside the frame
- * closes it too when the page loads /cf/bridge.js and nothing in the page consumed it: the
+ * closes it too when the page loads the bridge and nothing in the page consumed it: the
  * bridge forwards it as `cf:key` and the lightbox's frame (never the card's) hears it
  * (docs/notes/page-library-fixes-b.md). Closing returns focus to the original Page link.
  */

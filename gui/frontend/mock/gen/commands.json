@@ -2923,7 +2923,7 @@
     {
       "name": "page.check",
       "title": "Check Page",
-      "description": "Render an HTML page once in the app, off screen and unseen, as its thread's card would show it, and say what that render saw: whether it loaded, script, compile and import errors with where, files that did not load, cf.run / cf.fetch / cf.storage / cf.watch calls the app refused or that failed, calls that were removed (cf.on), what the frame cannot do (alert, confirm, downloads), the card's height and how long the page took to settle. Run it after showing a page and after each edit, and fix what it reports. Only what the page does as it loads runs: nothing that needs a click, no question to the user, and cf.storage writes are not saved. Needs the app open. Exits 1 when it found a problem. --shot out.png also writes a PNG of the card (CLI).",
+      "description": "Render an HTML page once in the app, off screen and unseen, as its thread's card would show it, and say what that render saw: whether it loaded, script, compile and import errors with where, files that did not load, cf.run / cf.invoke / cf.fetch / cf.storage / cf.read / cf.watch calls the app refused or that failed, an address or calls from an earlier version with what to write instead, what the frame cannot do (alert, confirm, downloads), the card's height and how long the page took to settle. Run it after showing a page and after each edit, and fix what it reports. Only what the page does as it loads runs: nothing that needs a click, no question to the user, and cf.storage writes are not saved. Needs the app open. Exits 1 when it found a problem. --shot out.png also writes a PNG of the card (CLI).",
       "category": "Pages",
       "args": [
         {
@@ -2960,6 +2960,23 @@
       ],
       "readOnly": true,
       "noPalette": true
+    },
+    {
+      "name": "page.update.dismiss",
+      "title": "Keep Page as It Is",
+      "description": "Say that a trusted HTML file works although it was written for an earlier version of Code Foundry's page bridge. The app then no longer says that the page needs an update, and lets it run actions and commands that change something. Kept with the file's path. Only for the app or a CLI outside a thread.",
+      "category": "Pages",
+      "args": [
+        {
+          "name": "path",
+          "type": "ARG_TYPE_PATH",
+          "required": true,
+          "description": "The page: an .html or .htm file under the home directory (absolute, ~/…, or relative to the current directory)",
+          "positional": true
+        }
+      ],
+      "noPalette": true,
+      "noIndex": true
     },
     {
       "name": "page.get",
@@ -8677,7 +8694,7 @@
     {
       "name": "view.open.page",
       "title": "Open HTML Page Tab",
-      "description": "Open an HTML page in a File tab beside a thread (from a thread: its own; in the app: the selected one), or focus it where it is when the same one is open: the page alone, no link in the conversation, run with the thread's /cf/bridge.js as view.inline --panel's is.",
+      "description": "Open an HTML page in a File tab beside a thread (from a thread: its own; in the app: the selected one), or focus it where it is when the same one is open: the page alone, no link in the conversation, run with the thread's /cf/v1/bridge.js as view.inline --panel's is.",
       "category": "View",
       "args": [
         {
@@ -8716,7 +8733,7 @@
     {
       "name": "view.panel.page",
       "title": "Open HTML Page Tab",
-      "description": "The old name of view.open.page, kept for one stable release. Open an HTML page in a File tab beside a thread (from a thread: its own; in the app: the selected one), or focus it where it is when the same one is open: the page alone, no link in the conversation, run with the thread's /cf/bridge.js as view.inline --panel's is.",
+      "description": "The old name of view.open.page, kept for one stable release. Open an HTML page in a File tab beside a thread (from a thread: its own; in the app: the selected one), or focus it where it is when the same one is open: the page alone, no link in the conversation, run with the thread's /cf/v1/bridge.js as view.inline --panel's is.",
       "category": "View",
       "args": [
         {

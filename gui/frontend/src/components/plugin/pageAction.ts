@@ -1,15 +1,19 @@
 import { Clipboard } from "@wailsio/runtime";
 import { openExternal } from "@/api/app";
+import { cancelled, declined, failed } from "@/api/pageFailure";
 import { pageOperations } from "@/api/pageOperations";
 import type { PageQuestion, PageReply } from "@/api/plugin";
 import type { TaskKind } from "@/components/pr/readiness";
+import type { PageFailure, PageResult } from "@/pagelib/result";
 import type { PrRef } from "@/surfaces/pullrequestTarget";
-import { confirmAction } from "./confirmAction";
+import { confirmAction, unanswered } from "./confirmAction";
 
 type ThreadIntent = { caller: string; pr: PrRef } & (
   | { operation: "ask" | "explain" | "fix" | "link" }
   | { operation: "task"; kind: TaskKind }
 );
+/** Passes a question on to the user, which gives null for a yes, or refuses it as one too many. */
+export type QuestionGate = (ask: () => Promise<PageFailure | null>) => Promise<PageFailure | null>;
 export type ThreadOutcome = "done" | "declined" | "timeout" | "cancelled" | "failed";
 /** Asks which thread a pull request is for and takes it there, after `agree` has told the daemon. */
 export type ThreadPrompt = (intent: ThreadIntent, signal: AbortSignal, agree: () => Promise<void>) => Promise<ThreadOutcome>;
@@ -33,13 +37,12 @@ function threadIntent({ caller, thread }: PageQuestion): ThreadIntent {
   throw new Error("Invalid thread action");
 }
 
-async function pickThread(question: PageQuestion, signal: AbortSignal, agree: () => Promise<void>, prompt?: ThreadPrompt) {
+async function pickThread(question: PageQuestion, signal: AbortSignal, agree: () => Promise<void>, prompt?: ThreadPrompt): Promise<PageFailure | null> {
   const intent = threadIntent(question);
   if (!prompt) throw new Error("Invalid thread action");
   const outcome = await prompt(intent, signal, agree);
   if (outcome === "done") return null;
-  return { ok: false, reason: outcome, error: outcome === "timeout" ? "Confirmation timed out" :
-    outcome === "failed" ? "Thread action unavailable" : "Action cancelled" } as const;
+  return { timeout: unanswered, declined, cancelled, failed: failed("unavailable", "the app could not ask which thread this is for") }[outcome];
 }
 
 async function carryOut({ to, text }: NonNullable<PageReply["handover"]>) {
@@ -51,8 +54,6 @@ async function carryOut({ to, text }: NonNullable<PageReply["handover"]>) {
   if (!["https:", "http:"].includes(url.protocol) || url.username || url.password) throw new Error("Invalid destination");
   await openExternal(url.href);
 }
-
-const cancelled = { ok: false, error: "Action cancelled", reason: "cancelled" } as const;
 
 /** A controller for the part of a navigation that its page must be on screen for: a question, and
  * what this window does. The tab it opens often covers the page, which is then no reason to
@@ -73,28 +74,29 @@ function either(a: AbortSignal, b: AbortSignal): AbortSignal {
 
 /** Ends an action of a page: asks the user what the daemon asks, and does in this window what
  * the daemon leaves to it. The page gets the result and learns neither the question nor the
- * destination. Its promise stays pending until then. `asks` is the signal of navigationAsks. */
-export async function endAction(command: string, reply: PageReply, life: AbortSignal, answer: Answer, prompt?: ThreadPrompt, asks?: AbortSignal) {
-  const signal = asks ? either(life, asks) : life;
+ * destination. Its promise stays pending until then. `shown` is the signal of navigationAsks. */
+export async function endAction(command: string, reply: PageReply, life: AbortSignal, answer: Answer, { prompt, gate = ask => ask(), shown }: { prompt?: ThreadPrompt | undefined; gate?: QuestionGate | undefined; shown?: AbortSignal | undefined } = {}): Promise<PageResult<unknown>> {
+  const signal = shown ? either(life, shown) : life;
   let done = reply;
   const { question } = reply;
   if (question) {
     if (!question.id || !reply.asked) throw new Error("Invalid action confirmation");
     let agreed: PageReply | undefined;
-    const stopped = question.thread
-      ? await pickThread(question, signal, async () => { agreed = await answer.agree(); }, prompt)
-      : await confirmAction(command, question, signal);
+    const stopped = await gate(() => question.thread
+      ? pickThread(question, signal, async () => { agreed = await answer.agree(); }, prompt)
+      : confirmAction(command, question, signal));
     if (!agreed && (stopped || signal.aborted)) answer.withdraw();
     if (stopped) return stopped;
     if (!agreed && signal.aborted) return cancelled;
     done = agreed ?? await answer.agree();
     if (done.question || done.asked) throw new Error("Action needs another confirmation");
   }
-  const result = { ok: done.ok, message: done.message, data: done.data, exitCode: done.exitCode, asked: done.asked };
+  // What it says of itself with an exit code, which a terminal shows, is a failure here.
+  if (done.exitCode) return { ...failed("failed", done.message), ...(done.data !== undefined && { data: done.data }) };
   if (done.handover) {
     life.throwIfAborted();
     if (signal.aborted) return cancelled;
     await carryOut(done.handover);
   }
-  return result;
+  return { ok: true, data: done.data, ...(done.message && { message: done.message }) };
 }

@@ -111,8 +111,8 @@ func newPageRoutes(grants *preview.Grants, liveTheme *theme.Live, log *slog.Logg
 	routes := map[string]http.Handler{
 		preview.Prefix:    preview.Handler(grants, themePaint(liveTheme), log.With("component", "preview")),
 		theme.FramePrefix: theme.FrameHandler(liveTheme),
-		bridge.Path:       bridge.Handler(),
 	}
+	maps.Copy(routes, bridge.Routes())
 	maps.Copy(routes, pagelib.Routes())
 	return routes
 }

@@ -20,9 +20,8 @@ export async function readPullRequestDiff({ repo, number, headSha, baseSha }: Pu
   let revision: string | undefined;
   for (let part = 0; part < 4; part++) {
     signal?.throwIfAborted();
-    const result = await client.read("pr.diff", { repo, number, headSha, ...(baseSha && { baseSha }), part, revision }, signal);
+    const result = await client.read("pr.diff", { repo, number, headSha, ...(baseSha && { baseSha }), part, revision }, { signal });
     if (!result.ok) throw new Failure(result.error, result.code);
-    if (result.asked || result.exitCode) throw new Error(result.message || "Could not read the diff");
     const data = result.data;
     if (!data.revision || (revision && revision !== data.revision) || !sameCommit(data.headSha, headSha) || (baseSha && !sameCommit(data.baseSha, baseSha))) {
       throw new Failure("Diff changed while reading. Try again.", "changed");
@@ -36,9 +35,8 @@ export async function readPullRequestDiff({ repo, number, headSha, baseSha }: Pu
 
 /** A file from the head repository. Check all three flags before expanding context. */
 export async function readPullRequestFile(target: PullRequestRevision & { path: string }, signal?: AbortSignal) {
-  const result = await client.read("pr.file", target, signal);
+  const result = await client.read("pr.file", target, { signal });
   if (!result.ok) throw new Failure(result.error, result.code);
-  if (result.asked || result.exitCode) throw new Error(result.message || "Could not read the file");
   const { contents, ...flags } = result.data;
   return { ...flags, text: flags.binary ? "" : new TextDecoder().decode(bytes(contents)) };
 }

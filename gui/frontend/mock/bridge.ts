@@ -1,15 +1,18 @@
 /**
- * GET /cf/bridge.js: the daemon's page bridge script (internal/bridge/bridge.js), read
- * from the repository like the theme files (mock/theme.ts), so a mock page that loads it
- * runs the real script against the GUI's host (docs/notes/bridge-1-daemon.md).
+ * GET /cf/v1/bridge.js: the daemon's page bridge script (internal/bridge calls.js and bridge.js),
+ * read from the repository like the theme files (mock/theme.ts), so a mock page that loads it
+ * runs the real script against the GUI's host (docs/notes/bridge-1-daemon.md). At /cf/bridge.js,
+ * where a page from before there was a number in it loads it, the script knows that it is one.
  */
 import { readFileSync } from "node:fs";
 
-const script = readFileSync(new URL("../../../internal/bridge/bridge.js", import.meta.url), "utf8");
+const script = ["calls.js", "bridge.js"].map((name) => readFileSync(new URL(`../../../internal/bridge/${name}`, import.meta.url), "utf8")).join("");
+const scripts: Readonly<Record<string, string>> = { "/cf/v1/bridge.js": script, "/cf/bridge.js": "window.__cfOutdated = true;\n" + script };
 
-/** GET /cf/bridge.js; undefined for any other path. */
+/** GET of one of the script's two addresses; undefined for any other path. */
 export function bridgeRoute(pathname: string): { type: string; body: string } | undefined {
-  return pathname === "/cf/bridge.js" ? { type: "text/javascript; charset=utf-8", body: script } : undefined;
+  const body = Object.hasOwn(scripts, pathname) ? scripts[pathname] : undefined;
+  return body === undefined ? undefined : { type: "text/javascript; charset=utf-8", body };
 }
 
 /** One `thread.wait` the mock held: its args, and whether its caller aborted it. */

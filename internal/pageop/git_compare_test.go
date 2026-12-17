@@ -177,7 +177,7 @@ func TestGitCompareIsShared(t *testing.T) {
 		<-second
 		counts("both left", 3, 1)
 		for _, late := range []<-chan string{third, fourth} {
-			if got := <-late; got != "unavailable: Git did not finish comparing this checkout within 15 seconds" {
+			if got := <-late; got != "timeout: Git did not finish comparing this checkout within 15 seconds" {
 				t.Errorf("after the limit: %q", got)
 			}
 		}

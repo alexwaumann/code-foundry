@@ -24,7 +24,7 @@ import (
 )
 
 // Prefix is where the files are served, on the pages listener beside /cf/theme.css and
-// /cf/bridge.js.
+// /cf/v1/bridge.js.
 const Prefix = "/cf/"
 
 // Import is one specifier of the import map /cf/jsx.js installs and the file it names.

@@ -13,7 +13,7 @@ a CDN. Another library (a chart, a map) may come from one by its full URL at an 
 |---|---|
 | `<link rel="stylesheet" href="/cf/theme.css">` | the user's theme: `--cf-*` variables, type roles; follows theme switches |
 | `<link rel="stylesheet" href="/cf/ui.css">` | the components' styles and the app's Tailwind utilities, after theme.css |
-| `<script src="/cf/bridge.js"></script>` | `window.cf`; keeps the viewer themed |
+| `<script src="/cf/v1/bridge.js"></script>` | `window.cf`; keeps the viewer themed |
 | `<script src="/cf/jsx.js"></script>` | the import map below, then compiles and runs every `text/tsx` script |
 | `<script src="/cf/tailwind.js"></script>` | optional: any Tailwind utility, generated in the page |
 
@@ -54,7 +54,7 @@ Imports (`/cf/jsx.js` maps them; no other bare name resolves):
 - Stored state the same way, so a card and a tab of the page stay in step: `const s =
   cf.storage("board")`, `useState(() => s.get("cards") ?? [])`, `useEffect(() => s.onChange(() =>
   setCards(s.get("cards") ?? [])), [])`; on a change, `s.set("cards", next)` and `setCards(next)`.
-- Call `cf.run` straight from the `onClick` (a press counts for 5 seconds): no `confirm()`,
+- Call `cf.invoke` or `cf.run` straight from the `onClick` (a press counts for 5 seconds): no `confirm()`,
   no Dialog that asks before merging or archiving: the app's own dialog does (`{yes: true}`
   in place of it: `verbs.md`).
 - Keep the row's id from when it was drawn, as in plain pages; rows stay put.
@@ -79,7 +79,7 @@ Imports (`/cf/jsx.js` maps them; no other bare name resolves):
 <meta charset="utf-8">
 <link rel="stylesheet" href="/cf/theme.css">
 <link rel="stylesheet" href="/cf/ui.css">
-<script src="/cf/bridge.js"></script>
+<script src="/cf/v1/bridge.js"></script>
 <script src="/cf/jsx.js"></script>
 <body class="text-body">
 <div id="root"></div>
@@ -102,8 +102,9 @@ Imports (`/cf/jsx.js` maps them; no other bare name resolves):
       setState({ busy: true });
       // In the click, before any await: archiving changes something; the app asks when busy.
       // Once it is archived, the watch below leaves it out, and this row goes.
-      cf.run("thread.archive", { id: t.id })
-        .catch((e) => setState({ note: e.code === "declined" ? "kept" : e.message, tone: e.code === "declined" ? "" : "text-cf-error-text" }));
+      cf.invoke("thread.archive", { id: t.id }).then((r) => {
+        if (!r.ok) setState({ note: r.code === "declined" ? "kept" : r.error, tone: r.code === "declined" ? "" : "text-cf-error-text" });
+      });
     };
     return (
       <TableRow>
@@ -165,12 +166,12 @@ look like a real product, not like Code Foundry"), the page brings its own look:
 - React, `@cf/icons` and `/cf/tailwind.js` still work; with the runtime, name the palette in
   a `<style type="text/tailwindcss">` `@theme` block (`--color-brand: #ff6b35;` gives
   `bg-brand`, `text-brand`). No `@import` in it: the runtime brings Tailwind.
-- Keep `/cf/bridge.js` so the card fits the page's height; it changes nothing else here.
+- Keep `/cf/v1/bridge.js` so the card fits the page's height; it changes nothing else here.
 
 ```html
 <!doctype html>
 <meta charset="utf-8">
-<script src="/cf/bridge.js"></script>
+<script src="/cf/v1/bridge.js"></script>
 <script src="/cf/tailwind.js"></script>
 <script src="/cf/jsx.js"></script>
 <style type="text/tailwindcss">

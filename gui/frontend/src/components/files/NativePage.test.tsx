@@ -69,11 +69,12 @@ describe("direct artifact documents", () => {
   };
   function Tab({ page }: { page: PageAccessView }) {
     const navigation = usePreviewNavigation(page.documentId, "1");
-    return <DedicatedHtml navigation={navigation} name="board" testId="board" url={url} access={page} onPageErrors={pageErrors} />;
+    return <DedicatedHtml navigation={navigation} name="board" testId="board" url={url} access={page} onPageErrors={pageErrors} onOutdated={onOutdated} />;
   }
   const pageErrors = vi.fn();
+  const onOutdated = vi.fn();
   const tab = (page = access) => <Tab page={page} />;
-  const entry = new TextEncoder().encode("<!-- cf:artifact -->\n<main>Verified entry</main>");
+  const entry = new TextEncoder().encode("<!-- cf:artifact v1 -->\n<main>Verified entry</main>");
   const ask = { type: "message", origin: "null", json: JSON.stringify({
     type: "cf:view:read", id: 3, command: "pr.viewer", args: {}, version: 1, path: "/other", artifactId: "spoof", documentId: "spoof",
   }) };
@@ -122,6 +123,36 @@ describe("direct artifact documents", () => {
     await waitFor(() => { expect(messages.filter(m => m.type === "mount")).toHaveLength(2); });
     say(mounted(), { type: "cf:view:failed", message: "x" });
     expect(screen.getByTestId("artifact-error")).toBeTruthy();
+  });
+
+  it("asks for an update of a page with the earlier first line once it wants something, and keeps its actions off until the user says it works", async () => {
+    documentBytes.mockResolvedValue(new TextEncoder().encode("<!-- cf:artifact -->\n<main>Board</main>"));
+    read.mockReturnValue(new Promise(() => {}));
+    onOutdated.mockReset();
+    const view = render(tab());
+    await screen.findByTestId("board");
+    const id = String(messages.find(m => m.type === "mount")?.id);
+    const say = (msg: object) => { deliver(id, { type: "message", origin: "null", json: JSON.stringify(msg) }, true); };
+    const answers = () => messages.filter(m => m.type === "post").map(m => m.data as { id?: number; result?: object }).filter(m => m.result);
+    say({ type: "cf:view:ready" });
+    say({ type: "cf:view:background" });
+    expect(onOutdated).not.toHaveBeenCalled();
+    say(JSON.parse(ask.json) as object);
+    expect(onOutdated).toHaveBeenLastCalledWith(true);
+    expect(read).toHaveBeenCalledOnce();
+    const pin = { type: "cf:view:invoke", command: "no.such", args: {}, version: 1 };
+    say({ ...pin, id: 4 });
+    expect(answers()).toMatchObject([{ id: 4, result: { ok: false, code: "unavailable", error: expect.stringContaining("written for an earlier Code Foundry") as string } }]);
+    // The same document goes on, and its next action reaches the app.
+    view.rerender(tab({ ...access, updateDismissed: true }));
+    say({ ...pin, id: 5 });
+    expect(answers().at(-1)).toMatchObject({ id: 5, result: { code: "invalid" } });
+    expect(messages.filter(m => m.type === "mount")).toHaveLength(1);
+    say({ type: "cf:view:failed", message: "cfView.on is not a function" });
+    expect(screen.getByTestId("artifact-error")).toBeTruthy();
+    expect(onOutdated).toHaveBeenLastCalledWith(true);
+    view.unmount();
+    expect(onOutdated).toHaveBeenLastCalledWith(false);
   });
 
   it("retains one verified binding across hide and admission, releasing it under pressure", async () => {
@@ -209,7 +240,7 @@ describe("direct artifact documents", () => {
   it("never hands another document the entry's direct view, including a same-grant link", () => {
     render(tab({ ...access, artifactSdk: false, directPreview: true }));
     const direct = mountAt();
-    for (const next of ["bad", "https://example.com", origin + "/preview/b/other", origin + "/cf/bridge.js"]) {
+    for (const next of ["bad", "https://example.com", origin + "/preview/b/other", origin + "/cf/v1/bridge.js"]) {
       deliver(direct.id, { type: "navigate", url: next });
     }
     expect(messages.filter(m => m.type === "mount")).toHaveLength(1);

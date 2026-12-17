@@ -18,8 +18,8 @@ export function useCommits(target, stamp) {
         if (!asked || stamp === null)
             return;
         const stop = new AbortController();
-        void view.read("git.log", asked, stop.signal).then((result) => {
-            if (!stop.signal.aborted && result.ok && !result.asked)
+        void view.read("git.log", asked, stop).then((result) => {
+            if (!stop.signal.aborted && result.ok)
                 setRead({ of: key, log: result.data });
         });
         return () => stop.abort();
@@ -49,7 +49,7 @@ export function CommitBand({ projectId, worktree, sha, commit, onUrl }) {
     const slug = useResource("project.get", { id: projectId }, ["githubSlug"]).data?.githubSlug;
     useEffect(() => {
         const stop = new AbortController();
-        void view.read("git.commit", { projectId, worktree, commit: sha }, stop.signal).then((result) => { if (!stop.signal.aborted && result.ok && !result.asked)
+        void view.read("git.commit", { projectId, worktree, commit: sha }, stop).then((result) => { if (!stop.signal.aborted && result.ok)
             setDetails(result.data); });
         return () => stop.abort();
     }, [projectId, worktree, sha]);

@@ -250,7 +250,7 @@ cfView.subscribe(({ instance, model, location }) => {
 
 async function load(instance, path) {
   const file = await cfView.read("file.read", { path })
-  if (file.reason === "cancelled" || cfView.getSnapshot()?.instance !== instance) return
+  if (file.code === "cancelled" || cfView.getSnapshot()?.instance !== instance) return
   if (file.ok) show(file.data)
   else showError(file.error)
 }

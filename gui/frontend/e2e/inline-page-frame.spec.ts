@@ -168,7 +168,7 @@ for (const [name, head, want] of [
 
 test("a page with no background that keeps its state follows a theme change", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "dark" });
-  const frame = await openShort(page, '<script src="/cf/bridge.js"></script>');
+  const frame = await openShort(page, '<script src="/cf/v1/bridge.js"></script>');
   const dark = await appSurface(page);
   await expect.poll(() => margin(page, frame)).toEqual([dark, dark]);
   await page.emulateMedia({ colorScheme: "light" });

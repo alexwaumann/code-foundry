@@ -785,7 +785,7 @@ reason, so the layout glue closes the thread's tabs first (§14). A snooze remov
   `daemon.capabilities` for what exists now; `docs/notes/control-4-capabilities.md`),
   `code-foundry-orchestrate` (delegating work to other threads), `code-foundry-help`
   (how-to questions about the app), `code-foundry-plugin` (building plugins, §10) and
-  `code-foundry-pages` (HTML pages that call the app through `/cf/bridge.js`, §13), to
+  `code-foundry-pages` (HTML pages that call the app through `/cf/v1/bridge.js`, §13), to
   `<config home>/claude/.claude/skills` (`internal/skills`: static SKILL.md files
   embedded, references rendered from the registry and the settings schema through
   `internal/guide`, `docs/GETTING-STARTED.md` embedded by the `docs` package). Every spawn passes `<config home>/claude` as its first
@@ -2033,8 +2033,9 @@ without giving its content to the shell.
   every origin on the pages port, so a page holding a leaked token still cannot call the API.
   The app's App Transport Security lets the webview load plain HTTP from `*.localhost` (the
   `localhost` exception in `gui/build/darwin/Info.*.plist`).
-* **`/cf/bridge.js`** (`internal/bridge`) gives a page `window.cf`: run the registry verbs its
-  thread may run, read and watch the app's data, read the theme, `cf.storage` and `cf.fetch`.
+* **`/cf/v1/bridge.js`** (`internal/bridge`) gives a page `window.cf`: read and watch the app's
+  data, invoke its actions, run the registry verbs its thread may run, read the theme,
+  `cf.storage` and `cf.fetch`.
   A page reads no terminal's command lines: the read verbs leave them out for it
   (`internal/command/command_lines.go`).
   Every call is a `postMessage` to the GUI (`lib/bridge.ts`, `stores/bridgeHost.ts`), which
@@ -2047,12 +2048,35 @@ without giving its content to the shell.
   screen holds no stream. A self-contained page names the edition of its file that the user
   sees, and a new edition ends what the old one had. A page in a frame names its path alone
   (`page.ArtifactDocument`), since the frame loads the file again after an edit: only the end of
-  its trust ends its reads and watches. It gets no action this way, because one is approved for
-  an edition: it has `cf.run`. The limit of watches is each view's, so a page open twice does
-  not run out. `bridge.js` shares and limits watches by the rules of `pageClient.js` ("A page's
-  watches", above), so one way to write a page works in both. `cf.on` and `cfView.on`, the feeds
-  from before them, were removed. Each is a stub that gives no data, so the rest of an old page
-  goes on, and the app says with the page's errors what to use instead (`lib/removedFeeds.ts`).
+  its trust ends its reads and watches. Its actions (`cf.invoke`) are approved for the path, and
+  the host checks the click it came from as it takes the message, since the frame cannot be
+  asked later. The limit of watches is each view's, so a page open twice does not run out.
+* **One client contract.** `cf.read`, `cf.watch`, `cf.invoke` and `cf.fetch` take the same
+  arguments and give the same results in an HTML page as `cfView`'s in a plugin's or a
+  self-contained page: `{ok: true, data, message?}` or `{ok: false, code, error, data?}` with
+  the codes of `pluginsdk/pageapi/errors.go`, never a rejection for what can happen while the page
+  runs. A fetch with an answer is `ok`, whatever its status, which is `data.status`: so `ok` says
+  one thing, and a page tells no answer from a 404. `cf.run`, an HTML page's alone, gives the same
+  shape: `data` is the verb's `--json`, `message` its text. What the two clients share is
+  `internal/bridge/calls.js`, which the daemon serves in front of `bridge.js` and the app puts in
+  front of `pageClient.js` (`plugin/pageCalls.ts`): the limits, the checks of names and
+  arguments, the failures, watch keys and fetch answers. `plugin/pageClients.test.ts` runs one
+  table of cases against both.
+* **Pages written for an earlier contract.** What a call gives cannot be told from the call, so
+  the contract's number is in the script's address: a page loads `/cf/v1/bridge.js`, and a
+  self-contained one starts with `<!-- cf:artifact v1 -->`. One that loads `/cf/bridge.js` gets the
+  same script behind `window.__cfOutdated` (and one with the marker without a number a
+  `data-outdated` client): it shows itself as before, with its theme and storage. Once it asks
+  the app for something (a read, watch, run, action or fetch, or a removed member such as
+  `cf.on`), the frame shows a notice above it (`files/PageUpdate.tsx`, `lib/outdatedPage.ts`)
+  with Ask Claude, which puts a request to update the file in its thread's composer (a new
+  thread's without one), and a dismiss. Until the user dismisses it, its actions and every verb
+  that is not read-only are refused `unavailable`, since they may mean something else by now;
+  reads, watches and fetches run. Dismissing is `page.update.dismiss`, kept with the page's
+  trust record by path (`store/page`, `update_dismissed`), so it lasts and does not come back for
+  that file. Only a trusted page gets the notice. `page.check` reports the old address and every
+  removed call with what to write instead (`command.EarlierContract`). A plugin page carries the
+  plugin protocol version instead, which the plugin store checks.
 * **The page library** (`internal/pagelib`, `docs/notes/page-library.md`): React as ES
   modules, `@cf/ui` (the app's `components/ui`), `@cf/icons` (lucide-react), the TSX loader
   `/cf/jsx.js` and the Tailwind browser runtime with the app's theme, so a page needs no

@@ -1,6 +1,6 @@
 /**
  * The host side of the bridge (docs/notes/bridge-2-gui.md): one per mounted HtmlFrame. A
- * page shown in a thread asks through `/cf/bridge.js`; this answers. `cf:run` becomes
+ * page shown in a thread asks through `/cf/v1/bridge.js`; this answers. `cf:run` becomes
  * CommandService.Invoke with the context and args the CLI inside the owning thread would
  * send (pageContext, fillPageArgs), so a page never talks to the API. The message shapes are
  * lib/bridge.ts's.
@@ -17,12 +17,12 @@
  * every call refused, whichever thread owns it.
  *
  * Limits (BRIDGE_LIMITS): BRIDGE_LIMITS.runs runs in flight per document, a run
- * id unique among them; past that a call is refused `invalid`. A page that gives up on a run (`cf:cancel`) aborts its Invoke, so a
+ * id unique among them; past that a call is refused `too-many`. A page that gives up on a run (`cf:cancel`) aborts its Invoke, so a
  * daemon-side wait (thread.wait, action.wait) ends with it.
  *
  * A verb that is not read-only runs only while the user is in the frame
  * (BridgeFrame.userPresent), whatever the page's script checked: past that it answers
- * `gesture`. A name that is no command is answered `unavailable` first, gesture or not:
+ * `gesture`. A name that is no command is answered `invalid` first, gesture or not:
  * cf:ready names every command, so the page sends such a call here instead of asking for
  * a click it does not need. A run that has to ask the user tells the page (`cf:pending`)
  * as its question is queued, so the page's clock stops until the answer (`cf:resume`); a page that gives up
@@ -30,17 +30,23 @@
  * A question is guarded (stores/confirm.ts). A frame has one open at a time. A question the
  * user did not say yes to (a no, a dismiss, the page giving up) holds the next back
  * PAGE_ASKS.gapMs, and PAGE_ASKS.perMinute of those in a minute hold it back until the
- * oldest is a minute old: past those a call is refused `invalid`, with the seconds to wait.
+ * oldest is a minute old: past those a call is refused `unavailable`, with the seconds to wait.
  * A yes holds nothing back. These last across its documents.
  *
  * A page that says yes up front (`yes` beside the args) is not asked what the daemon takes it
  * for an answer to (command.Yes): no question, so none of the above. It needs the gesture as
  * before, and whatever the daemon asks all the same is asked here.
  *
+ * A `cf:invoke` is an action or a navigation that pluginsdk/pageapi declares. It takes the way of
+ * a self-contained page's (components/files/artifactResources.ts), with the gesture and the limits
+ * on questions that a run has here.
+ *
+ * A page that was written for an earlier version (lib/outdatedPage.ts) says so in its hello, and
+ * the frame hears of it once the page asks for anything (`onOutdated`).
+ *
  * A `cf:fetch` (docs/notes/bridge-fetch.md) goes to PageService.ProxyFetch under the page's
  * file: the daemon makes the request, so the API's CORS rules do not apply. It
- * counts with the runs, `cf:cancel` and a new document abort it, and only its `invalid`,
- * `failed` and `timeout` answers reach the error strip.
+ * counts with the runs, and `cf:cancel` and a new document abort it.
  *
  * A `cf:read` or `cf:watch` is a resource a page may ask for (pluginsdk/pageapi): the frame's
  * `resources` answer it, the same reads and watches a self-contained page has as cfView
@@ -48,10 +54,6 @@
  * that is not on screen, whose frame is gone, holds no stream. A failed one is an answer, with
  * the codes of cfView. The strip reports those that are the page's mistakes (READ_REPORTED),
  * not what is only away for now.
- *
- * A page may still call `cf.on`, which was removed. Its script gives it no data and says so
- * (`cf:removed`), and the strip and a page check say what to use in its place. So they do when
- * it reads a part of a result where it was before it moved.
  *
  * A run that saved a file (file.export) is shown to the user too, with a way to the file
  * (stores/pageSaved.ts); every other answer goes to the page only.
@@ -80,27 +82,29 @@
  * again and makes a new host under it.
  */
 import { listCommands, type CommandView, type UiContextView } from "@/api/command";
-import { bridgeErrorOf } from "@/api/bridge";
+import { artifactActions } from "@/api/artifactActions";
 import { getPageFileStorage, proxyPageFetch, refusedPageOf, setPageFileStorage, type PageEventView, type PageStorageValues } from "@/api/page";
 import type { ProxyFetchCall } from "@/api/proxyFetch";
+import { failed, pageFailure } from "@/api/pageFailure";
 import type { PageErrorCode } from "@/pagelib/operations";
+import type { PageFailure, PageResult } from "@/pagelib/result";
 import type { FramedResources, ResourceCall } from "@/components/files/framedResources";
+import type { QuestionGate } from "@/components/plugin/pageAction";
 import {
   BRIDGE_LIMITS,
-  errorResult,
+  declinedRun,
   fetchCall,
   fetchResult,
   fillPageArgs,
   needsGesture,
   needsThread,
   NOT_TRUSTED,
-  okResult,
   parsePageMessage,
   readyMessage,
+  runResult,
+  unknownAction,
   unknownVerb,
   yesInArgs,
-  type BridgeError,
-  type BridgeErrorCode,
   type CallId,
   type PageMessage,
   type PendingMessage,
@@ -111,9 +115,9 @@ import {
   type ResumeMessage,
   type StorageMessage,
 } from "@/lib/bridge";
-import { REPORTED_CODES, type PageError } from "@/lib/pageErrors";
+import { NEEDS_UPDATE } from "@/lib/outdatedPage";
+import { READ_REPORTED, REPORTED_CODES, type PageError } from "@/lib/pageErrors";
 import { tildify } from "@/lib/path";
-import { movedFieldError, removedCallError } from "@/lib/removedFeeds";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { publishedTheme } from "@/lib/theme";
 import { invokeConfirmed } from "./commands";
@@ -164,12 +168,6 @@ export function pageContext(threadId: string, pagePath: string): UiContextView {
   // daemon runs the call only while the page it names is trusted (docs/notes/page-access-live.md).
   return { ...emptyContext, activeView: "", activeThreadId: threadId, origin: "page", pagePath };
 }
-
-/** The codes of a fetch's answer the strip reports: not `unavailable` (no bridge, which the page shows itself). */
-const FETCH_REPORTED: ReadonlySet<BridgeErrorCode> = new Set(["invalid", "failed", "timeout"]);
-
-/** The codes of a read or a watch the strip reports. */
-const READ_REPORTED: ReadonlySet<BridgeErrorCode | PageErrorCode> = new Set(["invalid", "failed", "too-large", "too-many"]);
 
 export type HostMessage = ReadyMessage | ResultMessage | ResourceMessage | PendingMessage | ResumeMessage | StorageMessage;
 
@@ -228,7 +226,7 @@ export function applyPageStorageEvent(ev: Pick<PageEventView, "storagePaths" | "
  * resolved `path` (PageAccess.path), as `thread`, the thread it acts for ("" for none); or
  * nothing, every call refused with `error`, which the footer shows and the error strip does not.
  */
-export type PageBridge = { kind: "trusted"; path: string; thread: string } | { kind: "refused"; error: BridgeError };
+export type PageBridge = { kind: "trusted"; path: string; thread: string } | { kind: "refused"; error: PageFailure<never> };
 
 /** Whether a PageService error is the daemon's refusal of the page: its trust changed since this frame was told. */
 function isTrustError(err: unknown): boolean {
@@ -236,15 +234,15 @@ function isTrustError(err: unknown): boolean {
 }
 
 /** A PageService error as the page sees it. */
-function pageErrorOf(err: unknown): BridgeError {
-  return isTrustError(err) ? NOT_TRUSTED : bridgeErrorOf(err);
+function pageErrorOf(err: unknown): PageFailure<never> {
+  return isTrustError(err) ? NOT_TRUSTED : pageFailure(err);
 }
 
 /** The daemon's refusal of a verb whose thread arg defaults to the caller's thread, which a page no thread owns has not got. */
 const NO_ACTIVE_THREAD = "(default: the active thread; there is none)";
 
-/** No code: the refusals the error strip does not show. */
-const QUIET: ReadonlySet<never> = new Set<never>();
+/** No code: the refusals the error strip does not show, as what is in its place says them. */
+const QUIET: ReadonlySet<PageErrorCode> = new Set();
 
 export interface BridgeHost {
   /** The frame fired load: a document without the script, unless it said hello since the last load, starts over. */
@@ -264,8 +262,8 @@ export interface BridgeFrame {
   userPresent: () => boolean;
   /** Posts to the frame's window. */
   post: (msg: HostMessage) => void;
-  /** The reads and watches of one document of the trusted page at path (components/files/framedResources.ts). */
-  resources: (path: string, answer: (values: ResourceValue[]) => void, lost: () => void) => FramedResources;
+  /** The reads, watches and actions of one document of the trusted page at path (components/files/framedResources.ts). */
+  resources: (path: string, answer: (values: ResourceValue[]) => void, lost: () => void, gate: QuestionGate) => FramedResources;
   /**
    * Hears each error the page is answered with whose code the strip reports
    * (lib/pageErrors.ts REPORTED_CODES), for the current document only.
@@ -273,6 +271,10 @@ export interface BridgeFrame {
   onError?: (e: Omit<PageError, "count">) => void;
   /** Another document is in the frame, or the one there went: the errors heard so far are over. */
   onDocument?: () => void;
+  /** Whether the document is from before the bridge's present version and has asked the app for anything. */
+  onOutdated?: (outdated: boolean) => void;
+  /** The user said that such a page works as it is (PageAccessView.updateDismissed), read at each call. */
+  updateDismissed?: () => boolean;
   /**
    * The daemon refused a call for what the host acts under (the page's trust changed in
    * another window or the CLI): the frame's grant should be read again, and a new host
@@ -301,13 +303,15 @@ export function createBridgeHost(frame: BridgeFrame): BridgeHost {
   /** The frame's questions, in all its documents: whether one is open, and when each one that
    * ended without a yes in the last minute ended (PAGE_ASKS holds the next back by those). */
   const asks = { open: false, unanswered: [] as number[] };
+  /** Whether the document in the frame was written for an earlier version. */
+  let outdated = false;
   /** The runs whose question is open or queued, by call id: cancel declines it. */
   const asking = new Map<CallId, { cancelled: boolean; req: ConfirmRequest }>();
   /** The document's runs in flight, by call id: cancel and a new document abort them. */
   const running = new Map<CallId, AbortController>();
-  /** The document's reads and watches, from its first one on. */
+  /** The document's reads, watches and actions, from its first one on. */
   let resources: FramedResources | null = null;
-  /** The reads not answered yet and the watches, by call id; `waiting`: nothing came for it so far. */
+  /** The reads and actions not answered yet and the watches, by call id; `waiting`: nothing came for it so far. */
   const reading = new Map<CallId, { kind: ResourceCall["kind"]; call: string; waiting: boolean }>();
   /** Whether a document said hello since the frame's last load. */
   let greeted = false;
@@ -340,19 +344,14 @@ export function createBridgeHost(frame: BridgeFrame): BridgeHost {
   };
   if (dev) dev.hosts++;
 
-  /** Answers a call with an error, and reports it when the strip shows such errors. */
-  const fail = (
-    forDoc: number,
-    id: CallId,
-    call: string,
-    error: BridgeError,
-    declined?: { message: string; resultJson: string } | null,
-    reported: ReadonlySet<BridgeErrorCode> = REPORTED_CODES,
-  ) => {
+  /** Answers a call, and reports a failure that the strip shows. */
+  const answer = (forDoc: number, id: CallId, call: string, result: PageResult<unknown>, reported: ReadonlySet<PageErrorCode> = REPORTED_CODES) => {
     if (disposed || forDoc !== doc) return;
-    post(forDoc, errorResult(id, error, declined));
-    if (frame.check || reported.has(error.code)) frame.onError?.({ call, code: error.code, message: error.message, atMs: Date.now() });
+    post(forDoc, { type: "cf:result", id, result });
+    if (!result.ok && (frame.check || reported.has(result.code))) frame.onError?.({ call, code: result.code, message: result.error, atMs: Date.now() });
   };
+  /** Whether an action of this document is refused, as it may mean something else by now. */
+  const heldBack = () => outdated && !frame.updateDismissed?.();
 
   const listed = (path: string): Promise<readonly CommandView[]> => {
     commands ??= Promise.resolve()
@@ -367,7 +366,7 @@ export function createBridgeHost(frame: BridgeFrame): BridgeHost {
 
   const ready = (forDoc: number) => {
     if (page.kind === "refused") {
-      post(forDoc, readyMessage({ kind: "none", refusal: page.error.message }, publishedTheme(), []));
+      post(forDoc, readyMessage({ kind: "none", refusal: page.error.error }, publishedTheme(), []));
       return;
     }
     const { path } = page;
@@ -391,25 +390,28 @@ export function createBridgeHost(frame: BridgeFrame): BridgeHost {
   };
 
   const store = (forDoc: number, id: CallId, key: string, value: string | null) => {
+    const stored = (result: PageResult<null>) => {
+      post(forDoc, { type: "cf:result", id, result });
+    };
     if (page.kind === "refused") {
-      post(forDoc, errorResult(id, page.error));
+      stored(page.error);
       return;
     }
     const { path } = page;
     // A check's copy: the page has the write already (bridge.js applies it at once); it is not saved.
     if (frame.check) {
       frame.check.stored();
-      post(forDoc, okResult(id, { message: "", resultJson: "" }));
+      stored({ ok: true, data: null });
       return;
     }
     void onStorageChain(path, () => setPageFileStorage(path, key, value)).then(
       (values) => {
-        post(forDoc, okResult(id, { message: "", resultJson: "" }));
+        stored({ ok: true, data: null });
         for (const hear of storageFrames.get(path) ?? []) if (hear !== hearStorage) hear(values);
       },
       async (err: unknown) => {
         if (isTrustError(err)) stale();
-        post(forDoc, errorResult(id, pageErrorOf(err)));
+        stored(pageErrorOf(err));
         // The page applied the write already: put back what is stored.
         const values = await onStorageChain(path, () => getPageFileStorage(path)).catch(() => null);
         if (values) post(forDoc, { type: "cf:storage", values });
@@ -417,7 +419,7 @@ export function createBridgeHost(frame: BridgeFrame): BridgeHost {
     );
   };
 
-  /** Ends a read or a watch of the page's, or forgets one that was answered for good. */
+  /** Ends a read, a watch or an action of the page's, or forgets one that was answered for good. */
   const endResource = (id: CallId) => {
     const r = reading.get(id);
     if (!r) return;
@@ -460,30 +462,44 @@ export function createBridgeHost(frame: BridgeFrame): BridgeHost {
     return null;
   };
 
-  /** Puts a question to the user: the answer, a no if the page gave up on it first. */
-  const question = async (forDoc: number, id: CallId, req: ConfirmRequest): Promise<boolean> => {
+  /** Puts a question to the user, and counts an answer that is no yes: only those are the spam the gap and the cap are for. */
+  const asked = async <T>(ask: () => Promise<T>, yes: (answer: T) => boolean): Promise<T> => {
+    asks.open = true;
+    let agreed = false;
+    try {
+      const answer = await ask();
+      agreed = yes(answer);
+      return answer;
+    } finally {
+      asks.open = false;
+      if (!agreed) asks.unanswered.push(Date.now());
+    }
+  };
+
+  /** The same limits for a question of cf.invoke. */
+  const gate: QuestionGate = async (ask) => {
+    const why = askRefusal();
+    return why === null ? asked(ask, (stopped) => stopped === null) : failed("unavailable", why);
+  };
+
+  /** A run's question: the answer, a no if the page gave up on it first. */
+  const confirm = async (forDoc: number, id: CallId, req: ConfirmRequest): Promise<boolean> => {
     // A check never asks: what needs a yes is not tried.
     if (frame.check) return false;
     const call = { cancelled: false, req };
     asking.set(id, call);
-    asks.open = true;
     post(forDoc, { type: "cf:pending", id, reason: "confirm" });
-    let yes = false;
     try {
-      yes = (await requestConfirm(req)) && !call.cancelled;
-      return yes;
+      return await asked(async () => (await requestConfirm(req)) && !call.cancelled, (yes) => yes);
     } finally {
-      asks.open = false;
-      // Only a question the user did not say yes to is the spam the gap and the cap are for.
-      if (!yes) asks.unanswered.push(Date.now());
       if (asking.get(id) === call) asking.delete(id);
     }
   };
 
   /** Why a call in flight cannot start now (a duplicate id, past the cap), or null. */
-  const refusal = (id: CallId): BridgeError | null => {
-    if (running.has(id)) return { code: "invalid", message: `a call with id ${String(id)} is already running` };
-    if (running.size >= BRIDGE_LIMITS.runs) return { code: "invalid", message: `too many calls at once (${String(BRIDGE_LIMITS.runs)}); wait for one to finish` };
+  const refusal = (id: CallId): PageFailure | null => {
+    if (running.has(id)) return failed("invalid", `a call with id ${String(id)} is already running`);
+    if (running.size >= BRIDGE_LIMITS.runs) return failed("too-many", `too many calls at once (${String(BRIDGE_LIMITS.runs)}); wait for one to finish`);
     return null;
   };
 
@@ -496,34 +512,38 @@ export function createBridgeHost(frame: BridgeFrame): BridgeHost {
   const run = async (forDoc: number, { id, verb, args, yes }: Extract<PageMessage, { kind: "run" }>, present: boolean) => {
     frame.check?.call();
     if (page.kind === "refused") {
-      fail(forDoc, id, verb, page.error, null, QUIET);
+      answer(forDoc, id, verb, page.error, QUIET);
       return;
     }
     const { path } = page;
     const refused = refusal(id);
     if (refused) {
-      fail(forDoc, id, verb, refused);
+      answer(forDoc, id, verb, refused);
       return;
     }
     const abort = new AbortController();
     running.set(id, abort);
     frame.check?.busy(1);
-    const asked = { declined: false, refused: null as BridgeError | null, started: false };
+    const question = { declined: false, refused: null as PageFailure | null, started: false };
     try {
       const cmds = await listed(path).catch(() => []);
       const spec = cmds.find((c) => c.name === verb);
       // A name that is no command says so, not that it needs a click (the daemon would say the
       // same after one). No list (the daemon did not answer) leaves the name to the daemon.
       if (cmds.length > 0 && !spec) {
-        fail(forDoc, id, verb, unknownVerb(verb));
+        answer(forDoc, id, verb, unknownVerb(verb));
         return;
       }
       if (!present && !spec?.readOnly) {
-        fail(forDoc, id, verb, needsGesture(verb));
+        answer(forDoc, id, verb, needsGesture(verb));
+        return;
+      }
+      if (!spec?.readOnly && heldBack()) {
+        answer(forDoc, id, verb, NEEDS_UPDATE, QUIET);
         return;
       }
       if ("yes" in args && spec && !spec.args.some((a) => a.name === "yes")) {
-        fail(forDoc, id, verb, yesInArgs(verb));
+        answer(forDoc, id, verb, yesInArgs(verb));
         return;
       }
       const cwd = tid ? (useThreadsStore.getState().byId[tid]?.worktreePath ?? "") : "";
@@ -535,24 +555,24 @@ export function createBridgeHost(frame: BridgeFrame): BridgeHost {
         ...(yes && { yes }),
         ask: async (req) => {
           // A later stage of a run is the same question going on, not a new one.
-          const why = asked.started ? null : askRefusal();
+          const why = question.started ? null : askRefusal();
           if (why !== null) {
-            asked.refused = { code: "invalid", message: why };
+            question.refused = failed("unavailable", why);
             return false;
           }
-          asked.started = true;
-          const yes = await question(forDoc, id, { ...req, guarded: true, caller: "a page", callerDetail: callerDetail(path) });
-          if (!yes) asked.declined = true;
+          question.started = true;
+          const yes = await confirm(forDoc, id, { ...req, guarded: true, caller: "a page", callerDetail: callerDetail(path) });
+          if (!yes) question.declined = true;
           else post(forDoc, { type: "cf:resume", id });
           return yes;
         },
       });
-      if (asked.refused) fail(forDoc, id, verb, asked.refused);
-      else if (asked.declined) fail(forDoc, id, verb, { code: "declined", message: "the user declined" }, res);
+      if (question.refused) answer(forDoc, id, verb, question.refused);
+      else if (question.declined) answer(forDoc, id, verb, declinedRun(res));
       else {
         // What the page watches shows it what the verb did before it hears that it is done.
         if (!spec?.readOnly) await resources?.settled();
-        if (!gaveUp()) post(forDoc, okResult(id, res ?? { message: "", resultJson: "" }));
+        if (!gaveUp()) answer(forDoc, id, verb, runResult(res));
         // The saved file's notice opens it in the thread's panel: a page with no thread has none.
         // It comes last, since the window draws it before it gets to anything else.
         if (tid) noticePageResult(tid, verb, res);
@@ -564,13 +584,13 @@ export function createBridgeHost(frame: BridgeFrame): BridgeHost {
       // or the CLI stopped it): say so, and read the grant again so the frame follows.
       if (refusedPageOf(err)) {
         stale();
-        fail(forDoc, id, verb, NOT_TRUSTED, null, QUIET);
+        answer(forDoc, id, verb, NOT_TRUSTED);
         return;
       }
-      const e = bridgeErrorOf(err);
+      const e = pageFailure(err);
       // A verb that acts on the caller's thread by default, from a page that has none.
-      if (!tid && e.message.includes(NO_ACTIVE_THREAD)) fail(forDoc, id, verb, { code: "unavailable", message: `${needsThread(verb).message} unless its args name the thread: ${e.message}` });
-      else fail(forDoc, id, verb, e);
+      if (!tid && e.error.includes(NO_ACTIVE_THREAD)) answer(forDoc, id, verb, failed("unavailable", `${needsThread(verb).error} unless its args name the thread: ${e.error}`));
+      else answer(forDoc, id, verb, e);
     } finally {
       if (running.get(id) === abort) running.delete(id);
       frame.check?.busy(-1);
@@ -581,12 +601,12 @@ export function createBridgeHost(frame: BridgeFrame): BridgeHost {
     const call = fetchCall(m.url);
     frame.check?.call();
     if (page.kind === "refused") {
-      fail(forDoc, m.id, call, page.error, null, QUIET);
+      answer(forDoc, m.id, call, page.error, QUIET);
       return;
     }
     const refused = refusal(m.id);
     if (refused) {
-      fail(forDoc, m.id, call, refused, null, FETCH_REPORTED);
+      answer(forDoc, m.id, call, refused);
       return;
     }
     const abort = new AbortController();
@@ -594,11 +614,11 @@ export function createBridgeHost(frame: BridgeFrame): BridgeHost {
     frame.check?.busy(1);
     const req: ProxyFetchCall = { url: m.url, method: m.method, headers: m.headers, body: m.body, timeoutMs: m.timeout };
     try {
-      post(forDoc, fetchResult(m.id, await proxyPageFetch(page.path, req, { signal: abort.signal })));
+      answer(forDoc, m.id, call, fetchResult(await proxyPageFetch(page.path, req, { signal: abort.signal })));
     } catch (err) {
       if (abort.signal.aborted && isAbort(err)) return;
       if (isTrustError(err)) stale();
-      fail(forDoc, m.id, call, pageErrorOf(err), null, FETCH_REPORTED);
+      answer(forDoc, m.id, call, pageErrorOf(err));
     } finally {
       if (running.get(m.id) === abort) running.delete(m.id);
       frame.check?.busy(-1);
@@ -611,25 +631,48 @@ export function createBridgeHost(frame: BridgeFrame): BridgeHost {
     post(forDoc, { type: "cf:resource", values });
     for (const { id, result } of values) {
       if (result.ok) continue;
-      const code = result.code ?? "failed";
-      if (frame.check || (!result.revoked && reported.has(code))) frame.onError?.({ call: callOf(id), code, message: result.error, atMs: Date.now() });
+      if (frame.check || reported.has(result.code)) frame.onError?.({ call: callOf(id), code: result.code, message: result.error, atMs: Date.now() });
     }
   };
 
-  const resource = (forDoc: number, m: ResourceCall) => {
+  /** cf.invoke. `present`: whether the user was in the frame when it came. */
+  const invoke = (forDoc: number, m: Extract<PageMessage, { kind: "invoke" }>, present: boolean) => {
+    frame.check?.call();
+    const refused = page.kind === "refused" ? page.error
+      : !artifactActions.includes(m.name) ? unknownAction(m.name)
+      : !present ? needsGesture(m.name)
+      : heldBack() ? NEEDS_UPDATE : null;
+    if (refused) {
+      answer(forDoc, m.id, m.name, refused, page.kind === "refused" || refused === NEEDS_UPDATE ? QUIET : REPORTED_CODES);
+      return;
+    }
+    start(forDoc, m, m.name);
+  };
+
+  const resource = (forDoc: number, m: Exclude<ResourceCall, { kind: "invoke" }>) => {
     const call = `cf.${m.kind}(${JSON.stringify(m.name)})`;
     frame.check?.call();
     if (page.kind === "refused") {
-      answerResources(forDoc, [{ id: m.id, result: { ok: false, code: "unavailable", error: page.error.message } }], () => call, QUIET);
+      answerResources(forDoc, [{ id: m.id, result: page.error }], () => call, QUIET);
       return;
     }
-    if (reading.has(m.id)) return;
+    start(forDoc, m, call);
+  };
+
+  const start = (forDoc: number, m: ResourceCall, call: string) => {
+    if (page.kind === "refused" || reading.has(m.id)) return;
     reading.set(m.id, { kind: m.kind, call, waiting: true });
     // A check waits for a read, and for the first value of a watch.
     frame.check?.busy(1);
     if (m.kind === "watch" && dev) dev.subscriptions++;
     resources ??= frame.resources(page.path, (came) => {
-      const values = came.filter(({ id }) => reading.has(id));
+      const values = came.filter(({ id, result }) => {
+        const r = reading.get(id);
+        if (r?.kind !== "invoke") return !!r;
+        answer(forDoc, id, r.call, result);
+        endResource(id);
+        return false;
+      });
       if (values.length === 0) return;
       answerResources(forDoc, values, (id) => reading.get(id)?.call ?? "");
       for (const { id } of values) {
@@ -640,7 +683,7 @@ export function createBridgeHost(frame: BridgeFrame): BridgeHost {
           frame.check?.busy(-1);
         }
       }
-    }, stale);
+    }, stale, gate);
     resources.start(m);
   };
 
@@ -651,22 +694,28 @@ export function createBridgeHost(frame: BridgeFrame): BridgeHost {
     frame.onDocument?.();
   };
 
+  /** What the document now in the frame says of itself. One that goes on to another of its kind, as after a reload, changes nothing until it asks. */
+  const written = (earlier: boolean) => {
+    outdated = earlier;
+    if (!earlier) frame.onOutdated?.(false);
+  };
+
   /** Acts on one call of the document now in the frame. */
   const dispatch = (m: Exclude<PageMessage, { kind: "hello" | "bye" }>) => {
     const forDoc = doc;
+    // A page that only shows itself, follows the theme or keeps something is none of the user's concern.
+    if (outdated && page.kind === "trusted" && m.kind !== "store") frame.onOutdated?.(true);
     switch (m.kind) {
       case "run":
         // Now, not after the await for the verb's spec.
         // Nobody is at a page check, whatever took the hidden window's focus.
         void run(forDoc, m, !frame.check && frame.userPresent());
         return;
-      case "removed":
-        frame.check?.call();
-        // A page that may do nothing has that to say for itself, not this.
-        if (page.kind === "trusted" || frame.check) {
-          const error = m.field === undefined ? removedCallError("cf.on", m.source) : movedFieldError(m.source, m.field);
-          if (error) frame.onError?.(error);
-        }
+      case "invoke":
+        invoke(forDoc, m, !frame.check && frame.userPresent());
+        return;
+      case "gone":
+      case "refused":
         return;
       case "store":
         store(forDoc, m.id, m.key, m.value);
@@ -685,7 +734,7 @@ export function createBridgeHost(frame: BridgeFrame): BridgeHost {
         void fetch(forDoc, m);
         return;
       case "bad":
-        fail(forDoc, m.id, m.call, { code: "invalid", message: m.message });
+        answer(forDoc, m.id, m.call, failed("invalid", m.message));
         return;
     }
   };
@@ -693,8 +742,12 @@ export function createBridgeHost(frame: BridgeFrame): BridgeHost {
   return {
     loaded: () => {
       if (disposed) return;
-      if (greeted) greeted = false;
-      else startOver();
+      if (greeted) {
+        greeted = false;
+        return;
+      }
+      startOver();
+      written(false);
     },
     receive: (data) => {
       if (disposed) return;
@@ -703,6 +756,7 @@ export function createBridgeHost(frame: BridgeFrame): BridgeHost {
       switch (m.kind) {
         case "hello":
           startOver();
+          written(m.contract === undefined);
           greeted = true;
           ready(doc);
           return;

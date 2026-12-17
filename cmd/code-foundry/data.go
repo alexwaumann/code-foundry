@@ -43,7 +43,7 @@ type dataLine struct {
 func readFailure(ce *connect.Error) string {
 	for _, d := range ce.Details() {
 		if m, err := d.Value(); err == nil {
-			if f, ok := m.(*v1.PageReadFailure); ok {
+			if f, ok := m.(*v1.PageCallFailure); ok {
 				return f.GetCode()
 			}
 		}

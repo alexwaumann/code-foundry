@@ -21,7 +21,7 @@ import (
 // height one; nothing is sent when the check fails.
 func TestPanelPage(t *testing.T) {
 	inThread := command.Context{ActiveThreadID: "s-aaaaaaaaaaa1"}
-	const bridged = `<link rel="stylesheet" href="/cf/theme.css"><script src="/cf/bridge.js"></script>`
+	const bridged = `<link rel="stylesheet" href="/cf/theme.css"><script src="/cf/v1/bridge.js"></script>`
 	page := func(path, contents string) *commandtest.Files {
 		return &commandtest.Files{Files: []string{path}, Contents: map[string]string{path: contents}}
 	}

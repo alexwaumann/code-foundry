@@ -11,6 +11,7 @@ import { DedicatedHtml } from "./DedicatedHtml";
 import { usePreviewNavigation } from "./usePreviewNavigation";
 import { PageErrors } from "./PageErrors";
 import { PageTrust } from "./PageTrust";
+import { PageUpdate } from "./PageUpdate";
 import { pageFooterLead } from "./pageFooter";
 import { pageScrollKey } from "./pageScroll";
 import { usePreviewGrant } from "./previewGrant";
@@ -51,6 +52,7 @@ export function HtmlPreview({ path, text, name, page: own, reloads = 0 }: { path
   const [prevText, setPrevText] = useState(text);
   const [version, setVersion] = useState(0);
   const [errors, setErrors] = useState<readonly PageError[]>([]);
+  const [outdated, setOutdated] = useState(false);
   const ownerName = useThreadsStore((s) => (page.actsFor ? s.byId[page.actsFor]?.name || page.actsFor : ""));
   // The user's Refresh presses, last seen: each reads the grant again too.
   const [prevReloads, setPrevReloads] = useState(reloads);
@@ -90,6 +92,7 @@ export function HtmlPreview({ path, text, name, page: own, reloads = 0 }: { path
   const lead = pageFooterLead(page);
   return (
     <div className="flex min-h-0 flex-1 flex-col" data-testid="file-html">
+      <PageUpdate outdated={outdated && !navigation.linked} access={access} threadId={page.thread} />
       <DedicatedHtml
         navigation={navigation}
         access={access}
@@ -102,6 +105,7 @@ export function HtmlPreview({ path, text, name, page: own, reloads = 0 }: { path
         onStale={grant.retry}
         className="min-h-0 flex-1"
         onPageErrors={setErrors}
+        onOutdated={setOutdated}
         testId="file-html-frame"
         scrollKey={pageScrollKey("tab", panelKey, path)}
       />

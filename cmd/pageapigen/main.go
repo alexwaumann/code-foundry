@@ -112,7 +112,7 @@ func types(ops []pageapi.Operation, docs map[string]string) string {
 	}
 	var b strings.Builder
 	b.WriteString(header)
-	b.WriteString("\n/** Why a read or a watch failed. Treat one you do not know as \"failed\": a later app may have more. */\nexport type PageErrorCode =")
+	b.WriteString("\n/** Why a call of a page failed, the same list for every call. Treat one you do not know as \"failed\": a later app may have more. */\nexport type PageErrorCode =")
 	for _, code := range pageapi.ErrorCodes {
 		fmt.Fprintf(&b, "\n  | %s", quote(string(code)))
 	}
@@ -292,22 +292,6 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
 		fmt.Fprintf(&b, "},\n    argsLimit: %d,\n  }],\n", op.ArgsLimit())
 	}
 	b.WriteString("]);\n")
-	b.WriteString(`
-/** By operation, the parts of its result that have another place than in an earlier version: where
- * each was and where it is, with what was below it in the first. Nothing is at the old place. */
-export const movedFields: Readonly<Record<string, Readonly<Record<string, readonly string[]>>>> = {
-`)
-	for _, op := range ops {
-		if len(op.Moves()) == 0 {
-			continue
-		}
-		b.WriteString("  " + quote(op.Name) + ": {\n")
-		for _, m := range op.Moves() {
-			b.WriteString("    " + quote(m.Was) + ": [" + quoteAll(m.Now, ", ") + "],\n")
-		}
-		b.WriteString("  },\n")
-	}
-	b.WriteString("};\n")
 	return b.String()
 }
 

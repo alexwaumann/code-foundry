@@ -11,15 +11,11 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 )
 
-// pageCallError is a failed call of a page: pluginError in the words for a page.
-func pageCallError(err error) *connect.Error {
-	return connect.NewError(connect.CodeOf(pluginError(err)), errors.New(plugin.PageErrorText(err)))
-}
-
-// pageReadError is a failed read or watch of a page, with the code for the page as a detail.
-func pageReadError(err error) error {
-	out := pageCallError(err)
-	if d, derr := connect.NewErrorDetail(&v1.PageReadFailure{Code: string(plugin.ReadErrorCode(err))}); derr == nil {
+// pageCallError is a failed read, watch, action or navigation of a page: pluginError in the
+// words for a page, with the code for the page as a detail.
+func pageCallError(err error) error {
+	out := connect.NewError(connect.CodeOf(pluginError(err)), errors.New(plugin.PageErrorText(err)))
+	if d, derr := connect.NewErrorDetail(&v1.PageCallFailure{Code: string(plugin.ReadErrorCode(err))}); derr == nil {
 		out.AddDetail(d)
 	}
 	return out
@@ -35,7 +31,7 @@ func (h *Plugin) WatchFrontendResources(ctx context.Context, req *connect.Reques
 	q := req.Msg
 	w, err := h.surfaces.WatchFrontendResources(ctx, plugin.FrontendCall{Instance: q.Instance, Version: q.Version, Binding: q.Binding}, q.Session)
 	if err != nil {
-		return pageReadError(err)
+		return pageCallError(err)
 	}
 	return sendPageWatches(w, h.beat, func() error { return nil }, func(m pageWatchMessage) error {
 		return stream.Send(&v1.WatchFrontendResourcesResponse{Values: m.values, Heartbeat: m.beat, Number: m.number})

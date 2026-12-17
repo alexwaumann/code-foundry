@@ -35,6 +35,8 @@ export interface PageOwnerView {
 
 /** PageAccess: what the daemon says about one page file. */
 export interface PageAccessView {
+  /** The user said that the page works, although it was written for an earlier version (lib/outdatedPage.ts). */
+  updateDismissed?: boolean;
   /** The whole page API, or nothing: an untrusted page stays in the sandbox. */
   trusted: boolean;
   /** The user's own decision, not a thread's page trusted as it was made. */
@@ -75,6 +77,7 @@ export function toPageAccessView(p: PageAccess | undefined): PageAccessView | nu
   return {
     path: p.path,
     trusted: p.trusted,
+    ...(p.updateDismissed && { updateDismissed: true }),
     ...(p.trustedByUser && { trustedByUser: true }),
     ...(p.trustRevision && { trustRevision: p.trustRevision }),
     ...(p.trustHistory === "restore" && { trustHistory: p.trustHistory }),

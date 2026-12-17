@@ -175,8 +175,12 @@ type PageAccess struct {
 	Trusted bool `protobuf:"varint,16,opt,name=trusted,proto3" json:"trusted,omitempty"`
 	// It is trusted by the user's own decision, not because a thread created it.
 	TrustedByUser bool `protobuf:"varint,17,opt,name=trusted_by_user,json=trustedByUser,proto3" json:"trusted_by_user,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	// The user dismissed the note that the page needs an update, since it was written for an earlier
+	// contract and works all the same. The app then lets it act, and does not say it again
+	// (page.update.dismiss).
+	UpdateDismissed bool `protobuf:"varint,18,opt,name=update_dismissed,json=updateDismissed,proto3" json:"update_dismissed,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *PageAccess) Reset() {
@@ -296,6 +300,13 @@ func (x *PageAccess) GetTrusted() bool {
 func (x *PageAccess) GetTrustedByUser() bool {
 	if x != nil {
 		return x.TrustedByUser
+	}
+	return false
+}
+
+func (x *PageAccess) GetUpdateDismissed() bool {
+	if x != nil {
+		return x.UpdateDismissed
 	}
 	return false
 }
@@ -544,8 +555,10 @@ type ApproveArtifactActionRequest struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
 	DocumentId     string                 `protobuf:"bytes,1,opt,name=document_id,json=documentId,proto3" json:"document_id,omitempty"`
 	ConfirmationId string                 `protobuf:"bytes,2,opt,name=confirmation_id,json=confirmationId,proto3" json:"confirmation_id,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// The page, for one in a frame, which has no document_id.
+	Path          string `protobuf:"bytes,3,opt,name=path,proto3" json:"path,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ApproveArtifactActionRequest) Reset() {
@@ -588,6 +601,13 @@ func (x *ApproveArtifactActionRequest) GetDocumentId() string {
 func (x *ApproveArtifactActionRequest) GetConfirmationId() string {
 	if x != nil {
 		return x.ConfirmationId
+	}
+	return ""
+}
+
+func (x *ApproveArtifactActionRequest) GetPath() string {
+	if x != nil {
+		return x.Path
 	}
 	return ""
 }
@@ -1703,7 +1723,7 @@ type PageCheckReport struct {
 	// card's default), and the document's own scroll height.
 	Height     int32 `protobuf:"varint,4,opt,name=height,proto3" json:"height,omitempty"`
 	PageHeight int32 `protobuf:"varint,5,opt,name=page_height,json=pageHeight,proto3" json:"page_height,omitempty"`
-	// Whether the page asked for its height (cf.resize, which /cf/bridge.js does by itself).
+	// Whether the page asked for its height (cf.resize, which the bridge's script does by itself).
 	Resized bool `protobuf:"varint,6,opt,name=resized,proto3" json:"resized,omitempty"`
 	// How long from the frame's start until nothing more happened, in ms; with settled
 	// false, the bound it gave up at.
@@ -1849,12 +1869,12 @@ type PageCheckProblem struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// "script" (an uncaught error), "rejection" (an unhandled promise rejection), "loader"
 	// (/cf/jsx.js: a compile, import or evaluation error), "resource" (a script, stylesheet
-	// or image that did not load), "bridge" (a cf.run, cf.fetch, cf.storage, cf.read or cf.watch call
+	// or image that did not load), "bridge" (a cf.run, cf.invoke, cf.fetch, cf.storage, cf.read or cf.watch call
 	// the app refused or that failed, or a call that was removed), "unsupported" (alert, confirm, a download, ...).
 	Kind string `protobuf:"bytes,1,opt,name=kind,proto3" json:"kind,omitempty"`
 	// For bridge and unsupported: the call (a verb, cf.watch("resource"), cf.fetch host, alert).
 	Call string `protobuf:"bytes,2,opt,name=call,proto3" json:"call,omitempty"`
-	// For bridge: the bridge error code (invalid, unavailable, failed, timeout, gesture, removed, ...).
+	// For bridge: the bridge error code (one of pageapi.ErrorCodes), or outdated for a page written for an earlier contract.
 	Code    string `protobuf:"bytes,3,opt,name=code,proto3" json:"code,omitempty"`
 	Message string `protobuf:"bytes,4,opt,name=message,proto3" json:"message,omitempty"`
 	// Where: "page.html:42:13", or the URL that did not load.
@@ -2146,7 +2166,7 @@ const file_codefoundry_v1_page_proto_rawDesc = "" +
 	"\x19codefoundry/v1/page.proto\x12\x0ecodefoundry.v1\x1a\x1ecodefoundry/v1/heartbeat.proto\x1a\x1bcodefoundry/v1/plugin.proto\"a\n" +
 	"\tPageOwner\x12\x1b\n" +
 	"\tthread_id\x18\x01 \x01(\tR\bthreadId\x127\n" +
-	"\x06source\x18\x02 \x01(\x0e2\x1f.codefoundry.v1.PageOwnerSourceR\x06source\"\xcb\x04\n" +
+	"\x06source\x18\x02 \x01(\x0e2\x1f.codefoundry.v1.PageOwnerSourceR\x06source\"\xf6\x04\n" +
 	"\n" +
 	"PageAccess\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x12!\n" +
@@ -2164,7 +2184,8 @@ const file_codefoundry_v1_page_proto_rawDesc = "" +
 	"\x0etrust_revision\x18\x0e \x01(\tR\rtrustRevision\x12#\n" +
 	"\rtrust_history\x18\x0f \x01(\tR\ftrustHistory\x12\x18\n" +
 	"\atrusted\x18\x10 \x01(\bR\atrusted\x12&\n" +
-	"\x0ftrusted_by_user\x18\x11 \x01(\bR\rtrustedByUserJ\x04\b\x04\x10\x05J\x04\b\x05\x10\x06J\x04\b\b\x10\tJ\x04\b\r\x10\x0eR\aconsentR\x06answerR\x10storage_per_fileR\vtrust_state\"E\n" +
+	"\x0ftrusted_by_user\x18\x11 \x01(\bR\rtrustedByUser\x12)\n" +
+	"\x10update_dismissed\x18\x12 \x01(\bR\x0fupdateDismissedJ\x04\b\x04\x10\x05J\x04\b\x05\x10\x06J\x04\b\b\x10\tJ\x04\b\r\x10\x0eR\aconsentR\x06answerR\x10storage_per_fileR\vtrust_state\"E\n" +
 	"\x0eGetPageRequest\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x12\x1f\n" +
 	"\vdocument_id\x18\x02 \x01(\tR\n" +
@@ -2183,11 +2204,12 @@ const file_codefoundry_v1_page_proto_rawDesc = "" +
 	"\targs_json\x18\x05 \x01(\tR\bargsJson\x12\x10\n" +
 	"\x03yes\x18\x06 \x01(\bR\x03yes\"\\\n" +
 	"\x16ArtifactActionResponse\x12<\n" +
-	"\x06result\x18\x04 \x01(\v2$.codefoundry.v1.CallFrontendResponseR\x06resultJ\x04\b\x01\x10\x04\"h\n" +
+	"\x06result\x18\x04 \x01(\v2$.codefoundry.v1.CallFrontendResponseR\x06resultJ\x04\b\x01\x10\x04\"|\n" +
 	"\x1cApproveArtifactActionRequest\x12\x1f\n" +
 	"\vdocument_id\x18\x01 \x01(\tR\n" +
 	"documentId\x12'\n" +
-	"\x0fconfirmation_id\x18\x02 \x01(\tR\x0econfirmationId\"\x1f\n" +
+	"\x0fconfirmation_id\x18\x02 \x01(\tR\x0econfirmationId\x12\x12\n" +
+	"\x04path\x18\x03 \x01(\tR\x04path\"\x1f\n" +
 	"\x1dApproveArtifactActionResponse\"\xf3\x01\n" +
 	"\x15ArtifactResourceQuery\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x12\x1f\n" +

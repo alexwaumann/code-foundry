@@ -11,13 +11,15 @@ import (
 	pagestore "github.com/alexwaumann/code-foundry/internal/store/page"
 )
 
-// page.get and page.trust.set: who owns an HTML page and whether it may use Code Foundry.
+// page.get, page.trust.set and page.update.dismiss: who owns an HTML page, whether it may use
+// Code Foundry, and whether it is to be left as it is.
 // The agent guide leaves them out (NoIndex): trust is the user's to give, not an agent's
 // work; `help page.get` still has them.
 
 // PageBackend is the page store as the page.* commands use it; *pagestore.Store implements it.
 type PageBackend interface {
 	SetTrust(ctx context.Context, path, revision, action string) (pagestore.Access, error)
+	DismissUpdate(ctx context.Context, path string) (pagestore.Access, error)
 	Access(ctx context.Context, path string) (pagestore.Access, error)
 }
 
@@ -41,10 +43,13 @@ type PageView struct {
 	DocumentID    string               `json:"document_id,omitempty"`
 	ArtifactSDK   bool                 `json:"artifact_sdk,omitempty"`
 	DirectPreview bool                 `json:"direct_preview,omitempty"`
-	Path          string               `json:"path"`
-	OwnerThread   string               `json:"owner_thread"`
-	OwnerSource   string               `json:"owner_source"`
-	Owners        []PageOwnerView      `json:"owners"`
+	// UpdateDismissed: the user said that the page works although it was written for an earlier
+	// contract, so it may act.
+	UpdateDismissed bool            `json:"updateDismissed,omitempty"`
+	Path            string          `json:"path"`
+	OwnerThread     string          `json:"owner_thread"`
+	OwnerSource     string          `json:"owner_source"`
+	Owners          []PageOwnerView `json:"owners"`
 }
 
 // PageCredentialView is a saved key in PageView: Service is the only one it is sent to.
@@ -62,6 +67,7 @@ type PageOwnerView struct {
 func pageView(a pagestore.Access) PageView {
 	v := PageView{Path: a.Path, ArtifactID: a.ArtifactID, DocumentID: a.DocumentID, ArtifactSDK: a.ArtifactSDK, DirectPreview: a.DirectPreview, OwnerThread: a.Owner, OwnerSource: a.How(), Owners: []PageOwnerView{}}
 	v.Trusted, v.TrustedByUser, v.TrustRevision, v.TrustHistory = a.Trusted, a.TrustedByUser, a.TrustRevision, a.TrustHistory
+	v.UpdateDismissed = a.UpdateDismissed
 	for _, c := range a.Credentials {
 		v.Credentials = append(v.Credentials, PageCredentialView(c))
 	}
@@ -122,6 +128,7 @@ func RegisterPage(r *Registry, b PageBackend) error {
 		Description: "The page: an .html or .htm file under the home directory (absolute, ~/…, or relative to the current directory)"}
 	return r.RegisterAll(
 		pageTrustCommand(b, pathArg),
+		pageUpdateCommand(b, pathArg),
 		Command{
 			Name:      "page.get",
 			NoPalette: true,
@@ -160,7 +167,7 @@ func pageErr(err error) error {
 		return connect.NewError(connect.CodeFailedPrecondition, err)
 	case errors.Is(err, pagestore.ErrStaleTrust):
 		return connect.NewError(connect.CodeAborted, err)
-	case errors.Is(err, pagestore.ErrGuarded):
+	case errors.Is(err, pagestore.ErrGuarded), errors.Is(err, pagestore.ErrRefused):
 		return connect.NewError(connect.CodePermissionDenied, err)
 	}
 	return err

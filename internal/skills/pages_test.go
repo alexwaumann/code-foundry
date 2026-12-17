@@ -15,7 +15,7 @@ import (
 
 // pagesSkillFiles are the code-foundry-pages skill's files.
 var pagesSkillFiles = []string{"code-foundry-pages/SKILL.md", "code-foundry-pages/reference/examples.md",
-	"code-foundry-pages/reference/storage-and-apis.md", "code-foundry-pages/reference/cf-on.md", "code-foundry-pages/reference/verbs.md", "code-foundry-pages/reference/react.md",
+	"code-foundry-pages/reference/storage-and-apis.md", "code-foundry-pages/reference/earlier-pages.md", "code-foundry-pages/reference/verbs.md", "code-foundry-pages/reference/react.md",
 	"code-foundry-pages/reference/components.md", "code-foundry-pages/reference/errors-and-limits.md",
 	"code-foundry-pages/reference/welcome.md",
 	"code-foundry-pages/reference/welcome.html"}
@@ -23,6 +23,9 @@ var pagesSkillFiles = []string{"code-foundry-pages/SKILL.md", "code-foundry-page
 // cfRun is a cf.run call in a skill file with a literal verb and an args object:
 // cf.run("verb", { a: x, "b-c": y }).
 var cfRun = regexp.MustCompile(`cf\.run\("([a-z.-]+)",\s*\{([^}]*)\}`)
+
+// cfInvoke is a cf.invoke call with a literal action and an object of arguments.
+var cfInvoke = regexp.MustCompile(`cf\.invoke\("([a-z.-]+)",\s*\{([^}]*)\}`)
 
 // backticked is a `word` in a table cell.
 var backticked = regexp.MustCompile("`([a-zA-Z.-]+)`")
@@ -103,15 +106,15 @@ func TestRenderPagesSkill(t *testing.T) {
 	}
 
 	// The API block is bridge.js's header, verbatim, for what a page calls.
-	for _, api := range []string{"cf.run(", "cf.read(", "cf.watch(", "cf.storage(", "cf.fetch("} {
+	for _, api := range []string{"cf.read(", "cf.watch(", "cf.invoke(", "cf.fetch(", "cf.run(", "cf.storage("} {
 		line := bridgeHeaderLine(t, api)
 		if !strings.Contains(body, "\n"+line+"\n") {
 			t.Errorf("SKILL.md lacks bridge.js's header line %q", line)
 		}
 	}
 	errors := string(files[skills.Pages+"/reference/errors-and-limits.md"])
-	for _, code := range bridge.ErrorCodes {
-		if !strings.Contains(errors, "`"+code+"`") || !strings.Contains(errors, "  - `"+code+"`: ") {
+	for _, code := range pageapi.ErrorCodes {
+		if !strings.Contains(errors, "  - `"+string(code)+"`: ") {
 			t.Errorf("errors-and-limits.md does not say what to do on %s", code)
 		}
 	}
@@ -152,6 +155,54 @@ func TestRenderPagesSkill(t *testing.T) {
 	}
 	if n < 3 {
 		t.Errorf("found %d cf.run calls in the pages skill; the pattern no longer matches", n)
+	}
+
+	// Every cf.invoke in the skill names a declared action with its arguments, and so does each row
+	// of the actions table.
+	invokes := 0
+	isAction := func(f, name string) (pageapi.Operation, bool) {
+		op, ok := pageapi.Lookup(name)
+		if !ok || op.Kind == pageapi.Read {
+			t.Errorf("%s: %q is no action", f, name)
+		}
+		return op, ok
+	}
+	hasArg := func(op pageapi.Operation, name string) bool {
+		return slices.ContainsFunc(op.OutsideArgs(), func(a pageapi.Field) bool { return a.Name == name })
+	}
+	for _, f := range pagesSkillFiles {
+		for _, m := range cfInvoke.FindAllStringSubmatch(string(files[f]), -1) {
+			invokes++
+			op, ok := isAction(f, m[1])
+			for _, k := range argKey.FindAllStringSubmatch(m[2], -1) {
+				if name := k[1] + k[2]; ok && !hasArg(op, name) {
+					t.Errorf("%s: cf.invoke(%q) passes %q, which it does not take", f, m[1], name)
+				}
+			}
+		}
+	}
+	if invokes < 3 {
+		t.Errorf("found %d cf.invoke calls in the pages skill; the pattern no longer matches", invokes)
+	}
+	actionsRef := string(files[skills.Pages+"/reference/verbs.md"])
+	_, actions, _ := strings.Cut(actionsRef, "| Action | Args |\n")
+	actions, _, _ = strings.Cut(actions, "\n\n")
+	for _, line := range strings.Split(actions, "\n") {
+		cols := strings.Split(line, " | ")
+		if len(cols) != 2 || !strings.HasPrefix(line, "| `") {
+			continue
+		}
+		var ops []pageapi.Operation
+		for _, v := range backticked.FindAllStringSubmatch(cols[0], -1) {
+			if op, ok := isAction("actions table", v[1]); ok {
+				ops = append(ops, op)
+			}
+		}
+		for _, a := range backticked.FindAllStringSubmatch(cols[1], -1) {
+			if !slices.ContainsFunc(ops, func(op pageapi.Operation) bool { return hasArg(op, a[1]) }) {
+				t.Errorf("actions table: %q is not an argument of %s", a[1], cols[0])
+			}
+		}
 	}
 
 	// "Verbs pages use": each row's verbs are real, its backticked words are their args,
@@ -234,7 +285,7 @@ func TestRenderPagesSkill(t *testing.T) {
 	}
 	react := string(files[skills.Pages+"/reference/react.md"])
 	// What a page loads and the import map, from pagelib.
-	for _, want := range []string{pagelib.JSXPath, pagelib.UICSSPath, pagelib.TailwindPath, "/cf/theme.css", "/cf/bridge.js"} {
+	for _, want := range []string{pagelib.JSXPath, pagelib.UICSSPath, pagelib.TailwindPath, "/cf/theme.css", "/cf/v1/bridge.js"} {
 		if !strings.Contains(react, want) {
 			t.Errorf("reference/react.md lacks %q", want)
 		}

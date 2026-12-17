@@ -4,6 +4,7 @@
  * (PluginService.WatchSurface), acts, logs and the session environment. The only file that
  * uses the generated plugin types.
  */
+import type { PageResult } from "@/pagelib/result";
 import { base64Encode } from "@bufbuild/protobuf/wire";
 import { fromJsonString } from "@bufbuild/protobuf";
 import {
@@ -386,7 +387,7 @@ function toPage(v: SurfaceView, previous: PluginPage | undefined): PluginPage | 
 
 export async function requestPageBackend(req: {
   instance: string; binding: string; version: number; name: string; inputJson: string;
-}, signal: AbortSignal) {
+}, signal: AbortSignal): Promise<PageResult<unknown>> {
   const c = await daemon.client(PluginService);
   const { dataJson } = await c.requestPageBackend({ ...req, version: BigInt(req.version) }, { signal, timeoutMs: 15000 });
   return { ok: true, data: JSON.parse(dataJson) as unknown };

@@ -135,6 +135,10 @@ message PageAccess {
   bool trusted = 16;
   // It is trusted by the user's own decision, not because a thread created it.
   bool trusted_by_user = 17;
+  // The user dismissed the note that the page needs an update, since it was written for an earlier
+  // contract and works all the same. The app then lets it act, and does not say it again
+  // (page.update.dismiss).
+  bool update_dismissed = 18;
 }
 
 message GetPageRequest {
@@ -172,6 +176,8 @@ message ArtifactActionResponse {
 message ApproveArtifactActionRequest {
   string document_id = 1;
   string confirmation_id = 2;
+  // The page, for one in a frame, which has no document_id.
+  string path = 3;
 }
 
 message ApproveArtifactActionResponse {}
@@ -337,7 +343,7 @@ message PageCheckReport {
   // card's default), and the document's own scroll height.
   int32 height = 4;
   int32 page_height = 5;
-  // Whether the page asked for its height (cf.resize, which /cf/bridge.js does by itself).
+  // Whether the page asked for its height (cf.resize, which the bridge's script does by itself).
   bool resized = 6;
   // How long from the frame's start until nothing more happened, in ms; with settled
   // false, the bound it gave up at.
@@ -359,12 +365,12 @@ message PageCheckReport {
 message PageCheckProblem {
   // "script" (an uncaught error), "rejection" (an unhandled promise rejection), "loader"
   // (/cf/jsx.js: a compile, import or evaluation error), "resource" (a script, stylesheet
-  // or image that did not load), "bridge" (a cf.run, cf.fetch, cf.storage, cf.read or cf.watch call
+  // or image that did not load), "bridge" (a cf.run, cf.invoke, cf.fetch, cf.storage, cf.read or cf.watch call
   // the app refused or that failed, or a call that was removed), "unsupported" (alert, confirm, a download, ...).
   string kind = 1;
   // For bridge and unsupported: the call (a verb, cf.watch("resource"), cf.fetch host, alert).
   string call = 2;
-  // For bridge: the bridge error code (invalid, unavailable, failed, timeout, gesture, removed, ...).
+  // For bridge: the bridge error code (one of pageapi.ErrorCodes), or outdated for a page written for an earlier contract.
   string code = 3;
   string message = 4;
   // Where: "page.html:42:13", or the URL that did not load.

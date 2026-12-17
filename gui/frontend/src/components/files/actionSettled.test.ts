@@ -37,7 +37,7 @@ const kinds: Record<string, () => Page> = {
     const posts: Posts = [];
     const host = createBridgeHost({
       page: { kind: "trusted", path: "/a.html", thread: "" }, pageName: "a.html", resources: framedResources, userPresent: () => true,
-      post: m => { posts.push(m.type === "cf:resource" ? m.values.map(v => String(v.result.ok ? v.result.data : v.result.error)).join() : "ok" in m && m.ok ? "done" : "failed"); },
+      post: m => { posts.push(m.type === "cf:resource" ? m.values.map(v => String(v.result.ok ? v.result.data : v.result.error)).join() : m.type === "cf:result" && m.result.ok ? "done" : "failed"); },
     });
     return {
       posts,

@@ -36,7 +36,7 @@ pointer makes a click act on the wrong one. So:
   hovered or focused (`list.matches(":hover")`, `list.contains(document.activeElement)`);
 - each button's handler acts on the id its row was drawn with (`const id = t.id` in the
   closure), never on an index into the latest array;
-- a thread that a button archived has left the watch of `"thread.list"` when `cf.run` resolves, and
+- a thread that a button archived has left the watch of `"thread.list"` when `cf.invoke` resolves, and
   one that it snoozed too with `snoozed: false`: never take the row out yourself.
 
 ## Page storage, in detail
@@ -94,14 +94,16 @@ does not allow the page's origin fails whatever the token, and most internal API
 - `init.method` (GET), `init.headers` an object of strings, `init.body` a string, or an
   object sent as JSON with `Content-Type: application/json` unless you set one;
   `init.timeout` in ms (30 s by default, 120 s at most).
-- It resolves for every status with `{status, statusText, ok, url, headers, text(), json()}`:
-  `headers` a plain object with lower-case names; `text()` and `json()` read the body, which
-  came back whole, and answer at once (`json()` throws on a body that is not JSON). Check
-  `res.ok`; on a 401 or 403 ask for the token again; show the status otherwise.
-- It rejects with `invalid` (a bad URL, a scheme other than http or https, a Cookie, Origin
-  or Host header, a body over 1 MiB, a refused host), `failed` (no answer: DNS, TLS, the
-  network, more than 5 redirects or one to another scheme, an answer over 8 MiB),
-  `timeout`, or `unavailable` (the page is not trusted). Show `e.message`.
+- Every answer, whatever its status, is `{ok: true, data}` with `data` `{status, statusText,
+  url, headers, text(), json()}`: `headers` a plain object with lower-case names; `text()` and
+  `json()` read the body, which came back whole, and answer at once (`json()` throws on a body
+  that is not JSON). A 404 is an answer: check its `status`; on a 401 or 403 ask for the token
+  again; show the status otherwise.
+- With no answer it is `{ok: false, code, error}`, never a rejection: `invalid` (a bad URL, a
+  scheme other than http or https, a Cookie, Origin or Host header, a body over 1 MiB, a refused
+  host), `unavailable` (no such host, offline), `failed` (TLS, the network, more than 5
+  redirects or one to another scheme), `too-large` (an answer over 8 MiB), `timeout`,
+  `cancelled` or `untrusted`. Show `error`.
 - The app sends no cookies and no Origin, and adds `User-Agent: code-foundry/<version>`
   unless you set one. An Authorization header is not sent on to a redirect to another domain.
 - Refused hosts: this Mac's own (localhost, 127.0.0.1, ::1, 0.0.0.0) and link-local

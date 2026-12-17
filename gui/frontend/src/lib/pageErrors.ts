@@ -6,10 +6,12 @@
  * stays up after an uncaught failure of its own lists that too. Pure.
  */
 import type { PageErrorCode } from "@/pagelib/operations";
-import type { BridgeErrorCode } from "./bridge";
 
-/** The codes a page's strip reports: the page's own mistakes and the app's failures. Not `declined` (the user said no) nor `gesture` (no press in the page). */
-export const REPORTED_CODES: ReadonlySet<BridgeErrorCode> = new Set(["invalid", "unavailable", "failed", "timeout"]);
+/** The codes a page's strip reports: the page's own mistakes and the app's failures. Not what the user or the page did ("declined", "gesture", "cancelled"), nor "untrusted", which the footer says. */
+export const REPORTED_CODES: ReadonlySet<PageErrorCode> = new Set(["invalid", "not-found", "changed", "unavailable", "timeout", "too-large", "too-many", "failed"]);
+
+/** Those of a read or a watch: a page shows itself what is only away for now or not there. */
+export const READ_REPORTED: ReadonlySet<PageErrorCode> = new Set(["invalid", "too-large", "too-many", "failed"]);
 
 /** How many distinct errors a frame keeps (the latest). */
 export const PAGE_ERRORS_MAX = 5;
@@ -17,8 +19,7 @@ export const PAGE_ERRORS_MAX = 5;
 export interface PageError {
   /** What the page called: a verb, or `cf.watch("<resource>")`; what happened, for a failure of its own. */
   call: string;
-  /** "removed": the app has that call no more (lib/removedFeeds.ts). */
-  code: BridgeErrorCode | PageErrorCode | "removed";
+  code: PageErrorCode;
   message: string;
   /** When it last happened, epoch ms. */
   atMs: number;

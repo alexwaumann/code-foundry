@@ -3,7 +3,7 @@ import { PluginTabItems } from "./PluginTabItems";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { PageReadFailureSchema } from "@/gen/codefoundry/v1/plugin_pb";
+import { PageCallFailureSchema } from "@/gen/codefoundry/v1/plugin_pb";
 import type { CommandView } from "@/api/command";
 import { documentFetch } from "@/api/documentFetch";
 import { credentialFetch, pageCredential } from "@/api/pageCredential";
@@ -932,7 +932,7 @@ describe("custom plugin pages", () => {
     expect(streams[1]?.signal.aborted).toBe(true);
   });
 
-  it("tells the page what kind of failure a read or a watch ended in, and an action only that it failed", async () => {
+  it("tells the page what kind of failure a read, a watch or an action ended in", async () => {
     enable();
     const tab = makeTab("plugin.hello.demo", "Hello Demo");
     const show = (background: boolean) => (
@@ -952,7 +952,7 @@ describe("custom plugin pages", () => {
     const doc = mount();
     receive(doc, { type: "cf:view:ready" });
     await waitFor(() => { expect(lastPost()?.data).toMatchObject({ type: "cf:view:snapshot" }); });
-    const changed = new ConnectError("failed precondition: head changed", Code.InvalidArgument, undefined, [{ desc: PageReadFailureSchema, value: { code: "changed" } }]);
+    const changed = new ConnectError("failed precondition: head changed", Code.InvalidArgument, undefined, [{ desc: PageCallFailureSchema, value: { code: "changed" } }]);
     vi.mocked(callFrontend).mockReset().mockRejectedValue(changed);
     watchDaemon.answer = () => ({ refused: false, result: { ok: false, error: "offline", code: "unavailable" } });
     interface Answer { id?: number; result?: object }
@@ -962,9 +962,9 @@ describe("custom plugin pages", () => {
       await tick();
       return answers().filter(m => m.id === id).map(m => m.result);
     };
-    expect(await call("read", 1, "pr.branch")).toEqual([{ ok: false, reason: "failed", error: "head changed", code: "changed" }]);
+    expect(await call("read", 1, "pr.branch")).toEqual([{ ok: false, code: "changed", error: "head changed" }]);
     expect(await call("watchResource", 2, "pr.branch")).toEqual([{ ok: false, error: "offline", code: "unavailable" }]);
-    expect(await call("invoke", 3, "thread.pin")).toEqual([{ ok: false, reason: "failed", error: "head changed" }]);
+    expect(await call("invoke", 3, "thread.pin")).toEqual([{ ok: false, code: "changed", error: "head changed" }]);
     const select = ["headSha"];
     await call("read", 7, "pr.branch", select);
     await call("watchResource", 8, "pr.branch", select);
@@ -974,10 +974,10 @@ describe("custom plugin pages", () => {
     const unread = { ok: false, code: "invalid", error: "select is a list of paths to fields" };
     expect(await call("read", 10, "pr.branch", "headSha")).toEqual([unread]);
     expect(await call("watchResource", 11, "pr.branch", [1])).toEqual([unread]);
-    const refused = { ok: false, error: "Command unavailable for this page or gesture" };
-    expect(await call("read", 4, "pr.viewer")).toEqual([{ ...refused, code: "failed" }]);
-    expect(await call("watchResource", 5, "pr.viewer")).toEqual([{ ...refused, code: "failed" }]);
-    expect(await call("invoke", 6, "thread.archive")).toEqual([refused]);
+    const refused = (what: string) => [{ ok: false, code: "invalid", error: `this plugin has no ${what} for its pages` }];
+    expect(await call("read", 4, "pr.viewer")).toEqual(refused('read "pr.viewer"'));
+    expect(await call("watchResource", 5, "pr.viewer")).toEqual(refused('read "pr.viewer"'));
+    expect(await call("invoke", 6, "thread.archive")).toEqual(refused('action "thread.archive"'));
   });
 
   it("parks the document without input, suspends reads and resumes the same subscription", async () => {
@@ -1176,10 +1176,10 @@ describe("custom plugin pages", () => {
     receive(id, { type: "cf:view:invoke", id: 12, command: "thread.pin", version: 2, args: { pinned: true } }, true);
     expect(api).toHaveBeenCalledTimes(2);
     view.rerender(at(true));
-    expect(lastPost()?.data).toMatchObject({ type: "cf:view:response", id: 12, result: { ok: false, reason: "cancelled" } });
+    expect(lastPost()?.data).toMatchObject({ type: "cf:view:response", id: 12, result: { ok: false, code: "cancelled" } });
     expect(api.mock.calls.map(([, signal]) => signal.aborted)).toEqual([false, true]);
     answer(done);
-    await waitFor(() => { expect(lastPost()?.data).toMatchObject({ type: "cf:view:response", id: 11, result: done }); });
+    await waitFor(() => { expect(lastPost()?.data).toMatchObject({ type: "cf:view:response", id: 11, result: { ok: true, data: null } }); });
   });
 
   it("allows background reads, requires a gesture for mutations and cancels on removal", async () => {
@@ -1204,7 +1204,7 @@ describe("custom plugin pages", () => {
     receive(doc, read);
     await tick();
     expect(api).toHaveBeenCalledWith({ instance: INSTANCE, binding: "key", version: 2, command: "thread.get", argsJson: "{}", readOnly: true }, expect.any(AbortSignal));
-    expect(lastPost()?.data).toEqual({ type: "cf:view:response", id: 1, result });
+    expect(lastPost()?.data).toEqual({ type: "cf:view:response", id: 1, result: { ok: true, message: "found", data: { id: "s-3" } } });
     const pin = { type: "cf:view:invoke", id: 2, version: 2, command: "thread.pin", args: { pinned: true }, approved: true, confirmationId: "forged" };
     receive(doc, pin);
     receive(doc, { ...pin, type: "cf:view:read" }, true);

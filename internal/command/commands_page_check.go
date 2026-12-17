@@ -12,6 +12,7 @@ import (
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
+	"github.com/alexwaumann/code-foundry/internal/bridge"
 	"github.com/alexwaumann/code-foundry/internal/shot"
 )
 
@@ -65,7 +66,7 @@ func RegisterPageCheck(r *Registry, b PageChecker) error {
 		Title:     "Check Page",
 		Description: "Render an HTML page once in the app, off screen and unseen, as its thread's card would show it, and say " +
 			"what that render saw: whether it loaded, script, compile and import errors with where, files that did not " +
-			"load, cf.run / cf.fetch / cf.storage / cf.watch calls the app refused or that failed, calls that were removed (cf.on), " +
+			"load, cf.run / cf.invoke / cf.fetch / cf.storage / cf.read / cf.watch calls the app refused or that failed, an address or calls from an earlier version with what to write instead, " +
 			"what the frame cannot do " +
 			"(alert, confirm, downloads), the card's height and how long the page took to settle. Run it after showing a " +
 			"page and after each edit, and fix what it reports. Only what the page does as it loads runs: nothing that needs " +
@@ -180,7 +181,7 @@ func FormatPageCheck(res *v1.CheckPageResponse, shotPath string) string {
 		if r.GetResized() {
 			fmt.Fprintf(&b, "\nthe page is %d px tall; the card shows %d px of it and scrolls", ph, r.GetHeight())
 		} else {
-			fmt.Fprintf(&b, "\nthe page is %d px tall but its card stays %d px: load /cf/bridge.js and the card follows the page", ph, r.GetHeight())
+			fmt.Fprintf(&b, "\nthe page is %d px tall but its card stays %d px: load %s and the card follows the page", ph, r.GetHeight(), bridge.Path)
 		}
 	}
 	if w := r.GetStorageWrites(); w > 0 {

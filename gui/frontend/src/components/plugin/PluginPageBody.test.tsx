@@ -150,7 +150,7 @@ it("runs no late call for the new target, whose version is the same, and answers
   // One that has said yes to the question already runs no more than the others.
   receive(A, { ...call, type: "cf:view:invoke", id: 7, command: "thread.pin", yes: true });
   await tick();
-  const cancelled = { ok: false, reason: "cancelled", error: "The page was given another target" };
+  const cancelled = { ok: false, code: "cancelled", error: "the page was given another target" };
   expect(posts().slice(sent)).toEqual([
     ...[1, 2, 3].map((id) => ({ type: "cf:view:response", id, result: cancelled })),
     { type: "cf:view:resource", id: 4, result: cancelled },
@@ -294,26 +294,6 @@ it("keeps what went wrong with the target and the version it is of", async () =>
   tab.rerender(view(A, { version: 2 }));
   expect(failure()).toBeUndefined();
   expect(mounts()).toHaveLength(before + 1);
-  await tick();
-});
-
-it("says above an installed page that it calls what was removed, while the page stays up", async () => {
-  await opened();
-  receive(A, { type: "cf:view:error", kind: "error", message: "Error: a", where: "" });
-  expect(screen.queryByTestId("page-errors")).toBeNull();
-  receive(A, { type: "cf:view:removed", call: "cfView.on", source: "threads" });
-  fireEvent.click(screen.getByTestId("page-errors"));
-  expect(document.body.textContent).toContain('Use cfView.watch("thread.list", …) instead of cfView.on("threads")');
-  expect(screen.getByTestId("plugin-document")).toBeTruthy();
-  await tick();
-  expect(reported().at(-1)?.[1]).toHaveLength(2);
-});
-
-it("says why a page failed that looks for a part of a result where it was", async () => {
-  render(view(A));
-  receive(undefined, { type: "cf:view:removed", source: "pr.detail", field: "detail.pullRequest" });
-  receive(undefined, { ...broken, message: "TypeError: undefined is not an object" });
-  expect(failure()).toMatch(/^TypeError: undefined is not an object.* pr\.detail has no detail\.pullRequest any more.* Use detail\.summary and detail\.commit instead\.$/);
   await tick();
 });
 

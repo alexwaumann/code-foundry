@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { LoaderCircle, RotateCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useThreadPrompt } from "@/components/plugin/useThreadPrompt";
 import { createBridgeHost, type BridgeHost, type PageBridge } from "@/stores/bridgeHost";
 import { watchFrameAttention } from "@/lib/frameAttention";
 import { frameNonce, nonceMatches, NOT_TRUSTED, withNonce } from "@/lib/bridge";
@@ -18,6 +19,8 @@ import { framedResources } from "./framedResources";
 import { frameReport, grantFiles } from "./frameFiles";
 import { framePath, keepPageScroll, pageScrollNote, pageScrollOf } from "./pageScroll";
 import { isThemeAck, pageFrameNote, pageKey, pageOpenUrl, pageUnsupported, resizeHeight, themedUrl } from "./previewGrant";
+
+const ThreadDialog = lazy(() => import("@/components/plugin/ThreadDialog"));
 
 /**
  * The sandbox of an untrusted page (a File tab on an arbitrary HTML file):
@@ -114,7 +117,7 @@ export const LEFT_WAIT_MS = 400;
  * and asks the document to reload itself (`{ type: "cf:reload" }`) FILES_RELOAD_MS after one
  * is written, so it stays on the file it is at. The page's own file is its host's to watch.
  *
- * The bridge (stores/bridgeHost.ts): a page loading `/cf/bridge.js` runs verbs and
+ * The bridge (stores/bridgeHost.ts): a page loading `/cf/v1/bridge.js` runs verbs and
  * follows the app's state as `bridge` says (docs/notes/page-ownership-gui.md): a trusted
  * page as the thread it acts for, or without one; an untrusted page is in an opaque origin
  * (HTML_PREVIEW_SANDBOX) and has every call refused. A change of `bridge` loads the frame
@@ -142,6 +145,10 @@ export const LEFT_WAIT_MS = 400;
  * (full screen ends).
  * `onPageErrors` hears the errors the bridge answered the frame's document with
  * (lib/pageErrors.ts; deduped, the latest few), and [] again for each new document and on unmount.
+ *
+ * `onOutdated` hears whether the document is one written for an earlier bridge that has asked the
+ * app for anything (lib/outdatedPage.ts), and false again on unmount. `updateDismissed`, the user's
+ * answer to that, never loads the frame again.
  *
  * What a frame cannot do (docs/notes/page-frame-links.md): the daemon writes a script into
  * every document the frame loads (internal/preview/frame.js), bridge or not. A link to
@@ -183,6 +190,8 @@ export function HtmlFrame({
   bridge = UNTRUSTED,
   onStale,
   onPageErrors,
+  onOutdated,
+  updateDismissed = false,
   onKey,
   check,
   onNativeFailure,
@@ -204,6 +213,10 @@ export function HtmlFrame({
   onResize?: (height: number) => void;
   /** The errors the page's bridge answered, for its strip (components/files/PageErrors.tsx). */
   onPageErrors?: (errors: readonly PageError[]) => void;
+  /** The page is from before the bridge's present version and has asked the app for anything, so it needs an update. */
+  onOutdated?: (outdated: boolean) => void;
+  /** The user said that such a page works as it is: it may act. */
+  updateDismissed?: boolean | undefined;
   /** Escape pressed in the page and not consumed there (its bridge forwards it). */
   onKey?: (key: "Escape") => void;
   /** A page check's tap (lib/pageCheck.ts): set for the frame's life, never changed. */
@@ -335,10 +348,16 @@ export function HtmlFrame({
   });
   const nameRef = useRef(name);
   const staleRef = useRef(onStale);
+  const outdatedRef = useRef(onOutdated);
+  const dismissedRef = useRef(updateDismissed);
   useEffect(() => {
     nameRef.current = name;
     staleRef.current = onStale;
+    outdatedRef.current = onOutdated;
+    dismissedRef.current = updateDismissed;
   });
+  useEffect(() => () => outdatedRef.current?.(false), []);
+  const { prompt, request: threadDialog } = useThreadPrompt();
   // The page's access as one value an effect can follow (PageBridge may be a fresh object each render).
   const access = JSON.stringify(bridge);
   // The bridge's host for this frame: one per access, gone on unmount.
@@ -354,7 +373,9 @@ export function HtmlFrame({
       },
       onStale: () => staleRef.current?.(),
       userPresent,
-      resources: framedResources,
+      onOutdated: (outdated) => outdatedRef.current?.(outdated),
+      updateDismissed: () => dismissedRef.current,
+      resources: (path, answer, lost, gate) => framedResources(path, answer, lost, gate, prompt),
       post: (msg) => {
         if (target) send(msg, target);
       },
@@ -375,7 +396,7 @@ export function HtmlFrame({
       attention.stop();
       if (host.current === h) host.current = null;
     };
-  }, [access, target, report, check, send]);
+  }, [access, target, report, check, send, prompt]);
   const resizeRef = useRef(onResize);
   const keyRef = useRef(onKey);
   const scrollKeyRef = useRef(scrollKey);
@@ -433,7 +454,9 @@ export function HtmlFrame({
       // A call the page's bridge refused itself (no click, say): the strip leaves those to the page.
       const refusal = pageRefusalOf(e.data);
       if (refusal) {
-        if (nonceMatches(e.data, nonce)) check?.problem(refusal);
+        if (!nonceMatches(e.data, nonce)) return;
+        check?.problem(refusal);
+        host.current?.receive(e.data);
         return;
       }
       const at = pageScrollNote(e.data);
@@ -572,7 +595,7 @@ export function HtmlFrame({
           sandbox={sandbox}
           name={name}
           testId={testId}
-          blocked={left || !visible}
+          blocked={left || !visible || !!threadDialog}
           onEnter={() => { focusOwnPane(paneRef.current); }}
           onMessage={(message) => { receiveNative.current?.(message); }}
           onLoad={frameLoaded}
@@ -597,6 +620,7 @@ export function HtmlFrame({
           data-shown={visible || undefined}
         />
       )}
+      {threadDialog && <Suspense fallback={null}><ThreadDialog {...threadDialog} /></Suspense>}
       {left && (
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-cf-surface p-4 text-center" role="status" data-testid={`${testId}-left`}>
           <p className="text-body font-medium">This page went to another site</p>

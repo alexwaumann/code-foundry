@@ -4,7 +4,7 @@ import { ConnectError } from "@connectrpc/connect";
 import { expect, it } from "vitest";
 import { CallOrigin, UiContextSchema } from "../src/gen/codefoundry/v1/command_pb";
 import { DictationEndReason } from "../src/gen/codefoundry/v1/dictation_pb";
-import { PageReadFailureSchema } from "../src/gen/codefoundry/v1/plugin_pb";
+import { PageCallFailureSchema } from "../src/gen/codefoundry/v1/plugin_pb";
 import type { ReadTypes } from "../src/pagelib/operations";
 import { EMBER_THREAD } from "./ember";
 import { MockFiles } from "./files";
@@ -25,7 +25,7 @@ function fixture() {
     () => { throw new Error("it was read"); },
     (err: unknown) => {
       const e = ConnectError.from(err);
-      return [e.findDetails(PageReadFailureSchema)[0]?.code, e.rawMessage];
+      return [e.findDetails(PageCallFailureSchema)[0]?.code, e.rawMessage];
     });
   return { world, read, failure };
 }

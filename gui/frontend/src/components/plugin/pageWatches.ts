@@ -1,6 +1,6 @@
 import { isOutdatedDaemon } from "@/api/errors";
 import { changePageWatches, settlePageWatches, type PageWatch, type PageWatchUpdate, type PageWatchValue } from "@/api/pageWatches";
-import { pageFailure, type PageFailure } from "@/api/pageFailure";
+import { failed, pageFailure } from "@/api/pageFailure";
 import { backoffDelay, HEARTBEAT, isPermanent, runStream, type Heartbeat } from "@/api/stream";
 import { frameNonce } from "@/lib/bridge";
 import type { PageStreams } from "./pageStreams";
@@ -15,9 +15,9 @@ const restartWait = 250;
  * lost meanwhile: the page has to hear of its action all the same.
  */
 const settleLimit = 1500;
-const tooMany = { ok: false, code: "too-many", error: `This page already has ${String(maxWatches)} watches, the most it may have. End some, or watch only what is in view.` } as const;
+const tooMany = failed("too-many", `this page already has ${String(maxWatches)} watches, the most it may have: end some, or watch only what is in view`);
 
-type Result = PageWatchValue["result"] | { ok: false; revoked: true; error: string };
+type Result = PageWatchValue["result"];
 /**
  * What the page hears of one of its watches. `ended`: nothing more comes, unless it asks again.
  *
@@ -203,7 +203,7 @@ export class PageWatches {
     const told: WatchTold[] = [];
     for (const { id, result, refused, cleared } of values) {
       if (!this.watches.has(id)) continue;
-      const again = refused && !result.ok && result.code === "unavailable";
+      const again = refused && !result.ok && (result.code === "unavailable" || result.code === "timeout");
       if (again) this.retry(id);
       else this.settle(id);
       if (refused && !again) this.watches.delete(id);
@@ -265,7 +265,7 @@ export class PageWatches {
   private fail(err: unknown) {
     if (err instanceof ChangeFailed) return;
     const lost = this.source.lost?.(err);
-    const result = lost ?? { ok: false as const, ...(pageFailure(err) satisfies PageFailure) };
+    const result = lost ?? pageFailure(err);
     const ended = !!lost || isPermanent(err);
     // The next stream brings again what this one had not finished, but for a watch that is over.
     const over = this.dropRestart().filter(one => one.ended);

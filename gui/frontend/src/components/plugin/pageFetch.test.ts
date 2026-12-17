@@ -1,5 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { documentFetch } from "@/api/documentFetch";
+import { failed } from "@/api/pageFailure";
+import type { PageFailure } from "@/pagelib/result";
 import type { PageHandle } from "@/components/files/NativePage";
 import { fetchCallOf, PageFetches } from "./pageFetch";
 
@@ -14,7 +16,7 @@ function open() {
   const post = vi.fn();
   const port = { post } as unknown as PageHandle;
   const fetches = new PageFetches();
-  return { post, port, fetches, send: (msg: Record<string, unknown>, refused: string | false = false) => fetches.receive(msg, port, caller, refused) };
+  return { post, port, fetches, send: (msg: Record<string, unknown>, refused: PageFailure | false = false) => fetches.receive(msg, port, caller, refused) };
 }
 const reply = (id: number, result: object) => [{ type: "cf:view:response", id, result }, "*"];
 
@@ -40,12 +42,12 @@ it("refuses a malformed, paused or ninth request without asking the daemon", () 
   const { post, send } = open();
   vi.mocked(documentFetch).mockReturnValue(new Promise(() => {}));
   send({ type: "cf:view:fetch", id: 1, args: {} });
-  send({ type: "cf:view:fetch", id: 2, args }, "Paused");
-  expect(post.mock.calls).toEqual([reply(1, { ok: false, reason: "failed", error: "Invalid request" }), reply(2, { ok: false, reason: "failed", error: "Paused" })]);
+  send({ type: "cf:view:fetch", id: 2, args }, failed("unavailable", "paused"));
+  expect(post.mock.calls).toEqual([reply(1, { ok: false, code: "invalid", error: "this request cannot be sent" }), reply(2, { ok: false, code: "unavailable", error: "paused" })]);
   expect(documentFetch).not.toHaveBeenCalled();
   for (let id = 1; id <= 9; id++) send({ type: "cf:view:fetch", id, args });
   expect(documentFetch).toHaveBeenCalledTimes(8);
-  expect(post).toHaveBeenLastCalledWith(...reply(9, { ok: false, reason: "failed", error: "Too many requests at once" }));
+  expect(post).toHaveBeenLastCalledWith(...reply(9, { ok: false, code: "too-many", error: "this page already has 8 requests running, the most it may have" }));
 });
 
 it("drops the late answer of a cancelled request and tells the document when it stops them", async () => {
@@ -60,5 +62,5 @@ it("drops the late answer of a cancelled request and tells the document when it 
   send({ type: "cf:view:fetch", id: 2, args });
   fetches.stop(port);
   expect(vi.mocked(documentFetch).mock.calls.map(c => c[2].aborted)).toEqual([true, true]);
-  expect(post.mock.calls).toEqual([reply(2, { ok: false, reason: "cancelled", error: "Request cancelled" })]);
+  expect(post.mock.calls).toEqual([reply(2, { ok: false, code: "cancelled", error: "this call was cancelled" })]);
 });

@@ -4,6 +4,7 @@ import { PageAccessSchema } from "@/gen/codefoundry/v1/page_pb";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CommandView, ConfirmationView } from "@/api/command";
 import type { ThreadView } from "@/api/threads";
+import { NOT_TRUSTED } from "@/lib/bridge";
 import { answerConfirm, registerConfirmPresenter, requestConfirm, useConfirmStore } from "./confirm";
 import { useThreadsStore } from "./threads";
 
@@ -40,6 +41,8 @@ vi.mock("@/api/page", async (importOriginal) => ({
   },
   proxyPageFetch,
 }));
+const actions = vi.hoisted(() => ({ run: vi.fn() }));
+vi.mock("@/api/artifactActions", async (orig) => ({ ...(await orig<typeof import("@/api/artifactActions")>()), runArtifactAction: actions.run }));
 const noticePageResult = vi.hoisted(() => vi.fn());
 vi.mock("./pageSaved", () => ({ noticePageResult }));
 const { createBridgeHost, applyPageStorageEvent, PAGE_ASKS } = await import("./bridgeHost");
@@ -66,8 +69,7 @@ const thread = (id: string, name: string): ThreadView => ({ id, name, projectId:
 
 /** The page's resolved path (PageAccess.path). */
 const PAGE = "/Users/me/p/page.html";
-const REFUSED: PageBridge = { kind: "refused", error: { code: "unavailable", message: "this page is not trusted to use Code Foundry" } };
-const NOT_TRUSTED_MSG = "this page is not trusted to use Code Foundry";
+const REFUSED: PageBridge = { kind: "refused", error: NOT_TRUSTED };
 
 /** A trusted page's frame, acting for a thread ("" for none); or one that may do nothing. */
 function host(as: string | PageBridge = "t-1", path = PAGE) {
@@ -89,12 +91,15 @@ function host(as: string | PageBridge = "t-1", path = PAGE) {
 }
 
 const run = (id: string, verb: string, args: Record<string, string> = {}) => ({ cf: 1, type: "cf:run", id, verb, args });
+const okOf = (p: Record<string, unknown>) => (p.result as { ok: boolean } | undefined)?.ok;
 const runYes = (id: string, verb: string, args?: Record<string, string>) => ({ ...run(id, verb, args), yes: true });
 /** Moves the host's clock on; timers stay real. */
 const later = (ms: number) => {
   vi.setSystemTime(Date.now() + ms);
 };
-const hello = { cf: 1, type: "cf:hello" };
+/** A call that the host refuses at once, and the strip reports. */
+const mistake = { cf: 1, type: "cf:run", id: "bad", verb: "x", args: { n: 1 } };
+const hello = { cf: 1, type: "cf:hello", contract: 1 };
 /** invokeCommand's last two args for a page's call: the default connection and the call's abort signal. */
 const signalled: unknown[] = [undefined, expect.objectContaining({ signal: expect.any(AbortSignal) as unknown })];
 /** A call the daemon holds until its signal aborts, as a thread.wait does; resolves `aborted` then. */
@@ -114,6 +119,7 @@ function hanging() {
 
 beforeEach(() => {
   noticePageResult.mockReset();
+  actions.run.mockReset();
   invokeCommand.mockReset();
   listCommands.mockReset();
   listCommands.mockResolvedValue(commands);
@@ -152,7 +158,7 @@ describe("bridge host", () => {
     h.loaded();
     h.receive(run("r1", "thread.new", { prompt: "hi" }));
     await vi.waitFor(() => {
-      expect(posts.find((p) => p.type === "cf:result")).toEqual({ type: "cf:result", id: "r1", ok: true, result: { text: "started", json: { id: "t-2" } } });
+      expect(posts.find((p) => p.type === "cf:result")).toEqual({ type: "cf:result", id: "r1", result: { ok: true, message: "started", data: { id: "t-2" } } });
     });
     // focus=false: a page's thread.new does not move the view (unless the page passes focus).
     expect(invokeCommand).toHaveBeenCalledWith("thread.new", expect.objectContaining({ activeThreadId: "t-1" }), { prompt: "hi", "created-by": "t-1", focus: "false" }, ...signalled);
@@ -177,28 +183,19 @@ describe("bridge host", () => {
     const { h, posts } = host();
     h.receive(run("r1", "workspace.members"));
     await vi.waitFor(() => {
-      expect(posts.find((p) => p.type === "cf:result")).toMatchObject({ ok: true });
+      expect(posts.find((p) => p.type === "cf:result")).toMatchObject({ result: { ok: true } });
     });
     expect(invokeCommand).toHaveBeenCalledWith("workspace.members", expect.anything(), { cwd: "/wt/app" }, ...signalled);
-  });
-
-  it("reports where a part of a result is that the page looks for at its old place", () => {
-    const { h, errors } = host();
-    h.receive({ cf: 1, type: "cf:removed", source: "pr.detail", field: "detail.checks" });
-    h.receive({ cf: 1, type: "cf:removed", source: "pr.detail", field: "made up" });
-    expect(errors).toEqual([expect.objectContaining({ call: "pr.detail", code: "removed", message: expect.stringContaining("Use detail.commit.checkRuns instead") as string })]);
   });
 
   it("reports the errors the strip counts, not a decline", async () => {
     invokeCommand.mockRejectedValueOnce(new ConnectError('unknown argument "headSha"', Code.InvalidArgument));
     const { h, posts, errors } = host();
     h.receive(run("r1", "ui.notify", { headSha: "x" }));
-    h.receive({ cf: 1, type: "cf:removed", source: "thread-list" });
     await vi.waitFor(() => {
-      expect(errors).toHaveLength(2);
+      expect(errors).toHaveLength(1);
     });
-    expect(errors[0]).toMatchObject({ call: 'cf.on("thread-list")', code: "removed" });
-    expect(errors[1]).toMatchObject({ call: "ui.notify", code: "invalid" });
+    expect(errors[0]).toMatchObject({ call: "ui.notify", code: "invalid" });
     invokeCommand.mockRejectedValueOnce(archiveConfirm);
     h.receive(run("a", "thread.archive"));
     await vi.waitFor(() => {
@@ -206,14 +203,14 @@ describe("bridge host", () => {
     });
     answerConfirm(false);
     await vi.waitFor(() => {
-      expect(posts.at(-1)).toMatchObject({ id: "a", error: { code: "declined" } });
+      expect(posts.at(-1)).toMatchObject({ id: "a", result: { ok: false, code: "declined" } });
     });
-    expect(errors).toHaveLength(2);
+    expect(errors).toHaveLength(1);
   });
 
   it("maps the daemon's errors", async () => {
     const cases: [Code, string][] = [
-      [Code.NotFound, "unavailable"],
+      [Code.NotFound, "not-found"],
       [Code.FailedPrecondition, "unavailable"],
       [Code.InvalidArgument, "invalid"],
       [Code.Internal, "failed"],
@@ -224,7 +221,7 @@ describe("bridge host", () => {
       h.loaded();
       h.receive(run("r", "ui.notify"));
       await vi.waitFor(() => {
-        expect(posts.find((p) => p.type === "cf:result")).toMatchObject({ ok: false, error: { code: want } });
+        expect(posts.find((p) => p.type === "cf:result")).toMatchObject({ result: { ok: false, code: want } });
       });
     }
   });
@@ -232,7 +229,7 @@ describe("bridge host", () => {
   it("answers a malformed call invalid", () => {
     const { h, posts } = host();
     h.receive({ cf: 1, type: "cf:run", id: "r", verb: "x", args: { n: 1 } });
-    expect(posts).toEqual([{ type: "cf:result", id: "r", ok: false, error: { code: "invalid", message: "cf:run arg n must be a string" } }]);
+    expect(posts).toEqual([{ type: "cf:result", id: "r", result: { ok: false, code: "invalid", error: "cf:run arg n must be a string" } }]);
   });
 
   it("asks before a verb that wants it, as the page; no is declined, yes runs it confirmed", async () => {
@@ -246,7 +243,7 @@ describe("bridge host", () => {
     });
     answerConfirm(false);
     await vi.waitFor(() => {
-      expect(posts.at(-1)).toMatchObject({ type: "cf:result", id: "a", ok: false, error: { code: "declined" } });
+      expect(posts.at(-1)).toMatchObject({ type: "cf:result", id: "a", result: { ok: false, code: "declined" } });
     });
     later(PAGE_ASKS.gapMs);
     h.receive(run("b", "thread.archive"));
@@ -255,7 +252,7 @@ describe("bridge host", () => {
     });
     answerConfirm(true);
     await vi.waitFor(() => {
-      expect(posts.at(-1)).toEqual({ type: "cf:result", id: "b", ok: true, result: { text: "archived", json: null } });
+      expect(posts.at(-1)).toEqual({ type: "cf:result", id: "b", result: { ok: true, message: "archived", data: null } });
     });
   });
 
@@ -281,20 +278,20 @@ describe("bridge host", () => {
     h.receive(run("b", "nope.nope"));
     h.receive(run("c", "thread.list"));
     await vi.waitFor(() => {
-      expect(posts.filter((p) => p.type === "cf:result").map((p) => [p.id, p.ok])).toEqual(expect.arrayContaining([["a", false], ["b", false], ["c", true]]));
+      expect(posts.filter((p) => p.type === "cf:result").map((p) => [p.id, okOf(p)])).toEqual(expect.arrayContaining([["a", false], ["b", false], ["c", true]]));
     });
-    expect(posts.find((p) => p.id === "a")).toMatchObject({ error: { code: "gesture", message: expect.stringContaining("within 5 s of a click") as unknown } });
+    expect(posts.find((p) => p.id === "a")).toMatchObject({ result: { ok: false, code: "gesture", error: expect.stringContaining("within 5 s of a click") as unknown } });
     // A name that is no command says so, and the strip shows it: no click would help.
-    expect(posts.find((p) => p.id === "b")).toMatchObject({ error: { code: "unavailable", message: expect.stringContaining('unknown command "nope.nope"') as unknown } });
+    expect(posts.find((p) => p.id === "b")).toMatchObject({ result: { ok: false, code: "invalid", error: expect.stringContaining('unknown command "nope.nope"') as unknown } });
     expect(invokeCommand.mock.calls.map((c) => c[0] as string)).toEqual(["thread.list"]);
-    expect(errors).toEqual([expect.objectContaining({ call: "nope.nope", code: "unavailable" })]);
+    expect(errors).toEqual([expect.objectContaining({ call: "nope.nope", code: "invalid" })]);
   });
 
   it("answers a name that is no command as unknown from a click too, without asking the daemon", async () => {
     const { h, posts } = host();
     h.receive(run("a", "thread.lst"));
     await vi.waitFor(() => {
-      expect(posts.at(-1)).toMatchObject({ type: "cf:result", id: "a", ok: false, error: { code: "unavailable" } });
+      expect(posts.at(-1)).toMatchObject({ type: "cf:result", id: "a", result: { ok: false, code: "invalid" } });
     });
     expect(invokeCommand).not.toHaveBeenCalled();
   });
@@ -305,7 +302,7 @@ describe("bridge host", () => {
     const { h, posts } = host();
     h.receive(run("a", "thread.lst"));
     await vi.waitFor(() => {
-      expect(posts.at(-1)).toMatchObject({ type: "cf:result", id: "a", ok: false, error: { code: "unavailable" } });
+      expect(posts.at(-1)).toMatchObject({ type: "cf:result", id: "a", result: { ok: false, code: "not-found" } });
     });
     expect(invokeCommand).toHaveBeenCalled();
   });
@@ -316,7 +313,7 @@ describe("bridge host", () => {
     h.receive(run("a", "ui.notify"));
     attention.present = false;
     await vi.waitFor(() => {
-      expect(posts.at(-1)).toMatchObject({ type: "cf:result", id: "a", ok: true });
+      expect(posts.at(-1)).toMatchObject({ type: "cf:result", id: "a", result: { ok: true } });
     });
   });
 
@@ -332,13 +329,13 @@ describe("bridge host", () => {
     const first = useConfirmStore.getState().pending;
     h.receive(run("b", "thread.archive"));
     await vi.waitFor(() => {
-      expect(posts.at(-1)).toMatchObject({ type: "cf:result", id: "b", ok: false, error: { code: "invalid", message: expect.stringMatching(/already has a question open/) as unknown } });
+      expect(posts.at(-1)).toMatchObject({ type: "cf:result", id: "b", result: { ok: false, code: "unavailable", error: expect.stringMatching(/already has a question open/) as unknown } });
     });
-    expect(errors.map((e) => e.code)).toEqual(["invalid"]);
+    expect(errors.map((e) => e.code)).toEqual(["unavailable"]);
     expect(useConfirmStore.getState().pending).toBe(first);
     answerConfirm(true);
     await vi.waitFor(() => {
-      expect(posts.at(-1)).toMatchObject({ type: "cf:result", id: "a", ok: true });
+      expect(posts.at(-1)).toMatchObject({ type: "cf:result", id: "a", result: { ok: true } });
     });
     expect(useConfirmStore.getState().pending).toBeNull();
   });
@@ -349,7 +346,7 @@ describe("bridge host", () => {
     const refused = async (id: string, wait: string) => {
       h.receive(run(id, "thread.archive"));
       await vi.waitFor(() => {
-        expect(posts.find((p) => p.id === id && p.type === "cf:result")).toMatchObject({ ok: false, error: { code: "invalid", message: `this page is asking too often; ask again in ${wait}` } });
+        expect(posts.find((p) => p.id === id && p.type === "cf:result")).toMatchObject({ result: { ok: false, code: "unavailable", error: `this page is asking too often; ask again in ${wait}` } });
       });
       expect(useConfirmStore.getState().pending).toBeNull();
     };
@@ -363,7 +360,7 @@ describe("bridge host", () => {
     await opens("a");
     answerConfirm(false);
     await vi.waitFor(() => {
-      expect(posts.at(-1)).toMatchObject({ id: "a", error: { code: "declined" } });
+      expect(posts.at(-1)).toMatchObject({ id: "a", result: { ok: false, code: "declined" } });
     });
     later(1000);
     await refused("b", "4 s");
@@ -372,7 +369,7 @@ describe("bridge host", () => {
     // The page giving up on its question is no yes either.
     h.receive({ cf: 1, type: "cf:cancel", id: "c" });
     await vi.waitFor(() => {
-      expect(posts.at(-1)).toMatchObject({ id: "c", ok: false });
+      expect(posts.at(-1)).toMatchObject({ id: "c", result: { ok: false } });
     });
     await refused("d", "5 s");
     h.receive(hello);
@@ -381,7 +378,7 @@ describe("bridge host", () => {
     await opens("f");
     answerConfirm(false);
     await vi.waitFor(() => {
-      expect(posts.find((p) => p.id === "f" && p.type === "cf:result")).toMatchObject({ error: { code: "declined" } });
+      expect(posts.find((p) => p.id === "f" && p.type === "cf:result")).toMatchObject({ result: { ok: false, code: "declined" } });
     });
     // Three noes in the minute: the gap alone no longer lets a fourth through; the first no ages out at 60 s.
     later(PAGE_ASKS.gapMs);
@@ -402,7 +399,7 @@ describe("bridge host", () => {
       });
       answerConfirm(true);
       await vi.waitFor(() => {
-        expect(posts.at(-1)).toMatchObject({ type: "cf:result", id, ok: true });
+        expect(posts.at(-1)).toMatchObject({ type: "cf:result", id, result: { ok: true } });
       });
       later(1000);
     }
@@ -413,12 +410,12 @@ describe("bridge host", () => {
     });
     answerConfirm(false);
     await vi.waitFor(() => {
-      expect(posts.at(-1)).toMatchObject({ id: "f", error: { code: "declined" } });
+      expect(posts.at(-1)).toMatchObject({ id: "f", result: { ok: false, code: "declined" } });
     });
     later(1000);
     h.receive(run("g", "thread.archive"));
     await vi.waitFor(() => {
-      expect(posts.at(-1)).toMatchObject({ id: "g", ok: false, error: { code: "invalid", message: "this page is asking too often; ask again in 4 s" } });
+      expect(posts.at(-1)).toMatchObject({ id: "g", result: { ok: false, code: "unavailable", error: "this page is asking too often; ask again in 4 s" } });
     });
   });
 
@@ -439,7 +436,7 @@ describe("bridge host", () => {
     });
     answerConfirm(true);
     await vi.waitFor(() => {
-      expect(posts.at(-1)).toMatchObject({ type: "cf:result", id: "a", ok: true });
+      expect(posts.at(-1)).toMatchObject({ type: "cf:result", id: "a", result: { ok: true } });
     });
   });
 
@@ -455,13 +452,13 @@ describe("bridge host", () => {
     });
     answerConfirm(false);
     await vi.waitFor(() => {
-      expect(posts.at(-1)).toMatchObject({ id: "no", error: { code: "declined" } });
+      expect(posts.at(-1)).toMatchObject({ id: "no", result: { ok: false, code: "declined" } });
     });
     invokeCommand.mockClear();
     const ids = ["1", "2", "3", "4", "5"];
     for (const id of ids) h.receive(runYes(id, "thread.archive"));
     await vi.waitFor(() => {
-      expect(posts.filter((p) => p.ok).map((p) => p.id)).toEqual(ids);
+      expect(posts.filter(okOf).map((p) => p.id)).toEqual(ids);
     });
     expect(invokeCommand).toHaveBeenCalledTimes(5);
     expect(invokeCommand).toHaveBeenLastCalledWith("thread.archive", expect.objectContaining({ origin: "page", pagePath: PAGE }), {}, undefined, { confirmed: false, yes: true, signal: expect.any(AbortSignal) as unknown });
@@ -471,7 +468,7 @@ describe("bridge host", () => {
     attention.present = false;
     h.receive(runYes("late", "thread.archive"));
     await vi.waitFor(() => {
-      expect(posts.at(-1)).toMatchObject({ id: "late", ok: false, error: { code: "gesture" } });
+      expect(posts.at(-1)).toMatchObject({ id: "late", result: { ok: false, code: "gesture" } });
     });
     expect(invokeCommand).toHaveBeenCalledTimes(5);
   });
@@ -489,7 +486,7 @@ describe("bridge host", () => {
     });
     answerConfirm(true);
     await vi.waitFor(() => {
-      expect(posts.at(-1)).toMatchObject({ id: "a", ok: true });
+      expect(posts.at(-1)).toMatchObject({ id: "a", result: { ok: true } });
     });
   });
 
@@ -499,12 +496,12 @@ describe("bridge host", () => {
     const { h, posts } = host();
     h.receive(run("a", "thread.archive", { yes: "true" }));
     await vi.waitFor(() => {
-      expect(posts.at(-1)).toMatchObject({ id: "a", error: { code: "invalid", message: 'thread.archive has no arg yes: say it beside them, cf.run("thread.archive", args, { yes: true })' } });
+      expect(posts.at(-1)).toMatchObject({ id: "a", result: { ok: false, code: "invalid", error: 'thread.archive has no arg yes: say it beside them, cf.run("thread.archive", args, { yes: true })' } });
     });
     expect(invokeCommand).not.toHaveBeenCalled();
     h.receive(run("b", "plugin.poll.vote", { yes: "true" }));
     await vi.waitFor(() => {
-      expect(posts.at(-1)).toMatchObject({ id: "b", ok: true });
+      expect(posts.at(-1)).toMatchObject({ id: "b", result: { ok: true } });
     });
     expect(invokeCommand).toHaveBeenLastCalledWith("plugin.poll.vote", expect.anything(), { yes: "true" }, ...signalled);
   });
@@ -536,7 +533,7 @@ describe("bridge host", () => {
     // Giving up, and going, leave the app's dialog alone.
     one.h.receive({ cf: 1, type: "cf:cancel", id: "a" });
     await vi.waitFor(() => {
-      expect(one.posts.at(-1)).toMatchObject({ type: "cf:result", id: "a", ok: false });
+      expect(one.posts.at(-1)).toMatchObject({ type: "cf:result", id: "a", result: { ok: false } });
     });
     const two = host();
     two.h.receive(run("b", "thread.archive"));
@@ -602,7 +599,7 @@ describe("bridge host", () => {
     });
     h.receive({ cf: 1, type: "cf:cancel", id: "a" });
     await vi.waitFor(() => {
-      expect(posts.filter((p) => p.type === "cf:result").map((p) => [p.id, p.ok])).toEqual([["a", false]]);
+      expect(posts.filter((p) => p.type === "cf:result").map((p) => [p.id, okOf(p)])).toEqual([["a", false]]);
     });
     expect(useConfirmStore.getState().pending).toBeNull();
     expect(invokeCommand.mock.calls.filter((c) => (c[4] as { confirmed?: boolean } | undefined)?.confirmed)).toEqual([]);
@@ -620,7 +617,7 @@ describe("bridge host", () => {
     one.h.receive({ cf: 1, type: "cf:store", id: "w1", key: "visits", value: "3" });
     one.h.receive({ cf: 1, type: "cf:store", id: "w2", key: "note", value: '"hi"' });
     await vi.waitFor(() => {
-      expect(one.posts.filter((p) => p.type === "cf:result").map((p) => [p.id, p.ok])).toEqual([
+      expect(one.posts.filter((p) => p.type === "cf:result").map((p) => [p.id, okOf(p)])).toEqual([
         ["w1", true],
         ["w2", true],
       ]);
@@ -645,7 +642,7 @@ describe("bridge host", () => {
     h.receive({ cf: 1, type: "cf:store", id: "w", key: "d", value: "4" });
     await vi.waitFor(() => {
       expect(posts).toEqual([
-        { type: "cf:result", id: "w", ok: false, error: { code: "invalid", message: expect.stringMatching(/page storage is full/) as unknown } },
+        { type: "cf:result", id: "w", result: { ok: false, code: "invalid", error: expect.stringMatching(/page storage is full/) as unknown } },
         { type: "cf:storage", values: { a: "1", b: "2", c: "3" } },
       ]);
     });
@@ -668,7 +665,7 @@ describe("bridge host", () => {
     const { h, posts, errors } = host();
     h.receive(hello);
     h.receive(run("w", "thread.wait"));
-    h.receive({ cf: 1, type: "cf:removed", source: "thread" });
+    h.receive(mistake);
     expect(errors).toHaveLength(1);
     await vi.waitFor(() => {
       expect(invokeCommand).toHaveBeenCalled();
@@ -676,13 +673,13 @@ describe("bridge host", () => {
     next(h);
     await gone;
     expect(errors).toEqual([]);
-    expect(posts.filter((p) => p.type !== "cf:ready")).toEqual([]);
+    expect(posts.filter((p) => p.type !== "cf:ready" && p.id !== mistake.id)).toEqual([]);
   });
 
   it("keeps what the document that said hello did wrong before its own load", () => {
     const { h, errors } = host();
     h.receive(hello);
-    h.receive({ cf: 1, type: "cf:removed", source: "thread" });
+    h.receive(mistake);
     h.loaded();
     expect(errors).toHaveLength(1);
   });
@@ -722,7 +719,7 @@ describe("bridge host", () => {
     });
     h.receive(run("r", "thread.list"));
     await vi.waitFor(() => {
-      expect(posts).toEqual([{ type: "cf:result", id: "r", ok: false, error: { code: "invalid", message: "a call with id r is already running" } }]);
+      expect(posts).toEqual([{ type: "cf:result", id: "r", result: { ok: false, code: "invalid", error: "a call with id r is already running" } }]);
     });
     answer({ message: "one", resultJson: "" });
     await vi.waitFor(() => {
@@ -731,7 +728,7 @@ describe("bridge host", () => {
     invokeCommand.mockResolvedValueOnce({ message: "two", resultJson: "" });
     h.receive(run("r", "thread.list"));
     await vi.waitFor(() => {
-      expect(posts.at(-1)).toMatchObject({ id: "r", ok: true, result: { text: "two" } });
+      expect(posts.at(-1)).toMatchObject({ id: "r", result: { ok: true, message: "two" } });
     });
     expect(invokeCommand).toHaveBeenCalledTimes(2);
   });
@@ -741,7 +738,7 @@ describe("bridge host", () => {
     const { h, posts } = host();
     for (let i = 0; i < 33; i++) h.receive(run(`r${String(i)}`, "thread.wait"));
     await vi.waitFor(() => {
-      expect(posts).toEqual([{ type: "cf:result", id: "r32", ok: false, error: { code: "invalid", message: "too many calls at once (32); wait for one to finish" } }]);
+      expect(posts).toEqual([{ type: "cf:result", id: "r32", result: { ok: false, code: "too-many", error: "too many calls at once (32); wait for one to finish" } }]);
     });
     await vi.waitFor(() => {
       expect(invokeCommand).toHaveBeenCalledTimes(32);
@@ -754,20 +751,20 @@ describe("bridge host", () => {
     const { h, posts, errors } = host();
     h.receive({ cf: 1, type: "cf:fetch", id: "f", url: "https://a.example/x?token=s", method: "GET", headers: { Authorization: "t" }, body: "", timeout: 5000 });
     await vi.waitFor(() => {
-      expect(posts).toEqual([{ type: "cf:result", id: "f", ok: true, result: { status: 404, statusText: "Not Found", headers: { "content-type": "text/plain" }, body: "nope", url: "https://a.example/x" } }]);
+      expect(posts).toEqual([{ type: "cf:result", id: "f", result: { ok: true, data: { status: 404, statusText: "Not Found", headers: { "content-type": "text/plain" }, body: "nope", url: "https://a.example/x" } } }]);
     });
     expect(proxyPageFetch).toHaveBeenCalledWith(PAGE, { url: "https://a.example/x?token=s", method: "GET", headers: { Authorization: "t" }, body: "", timeoutMs: 5000 }, { signal: expect.any(AbortSignal) as unknown });
     expect(errors).toEqual([]);
   });
 
-  it("maps a fetch's errors, and reports invalid, failed and timeout only, by host", async () => {
+  it("maps a fetch's errors, and reports them by host", async () => {
     const { h, posts, errors } = host();
     const cases: [ConnectError, string][] = [
       [new ConnectError("127.0.0.1 is a loopback address", Code.InvalidArgument), "invalid"],
-      [new ConnectError("GET a.example failed: no such host", Code.Unavailable), "failed"],
-      [new ConnectError("a.example answered more than 8 MiB", Code.ResourceExhausted), "failed"],
+      [new ConnectError("GET a.example failed: no such host", Code.Unavailable), "unavailable"],
+      [new ConnectError("a.example answered more than 8 MiB", Code.ResourceExhausted), "too-large"],
       [new ConnectError("a.example did not answer in 30 s", Code.DeadlineExceeded), "timeout"],
-      [new ConnectError("no thread t-1", Code.NotFound), "unavailable"],
+      [new ConnectError("no page", Code.NotFound), "not-found"],
     ];
     for (const [i, [err]] of cases.entries()) {
       proxyPageFetch.mockRejectedValueOnce(err);
@@ -776,13 +773,8 @@ describe("bridge host", () => {
         expect(posts).toHaveLength(i + 1);
       });
     }
-    expect(posts.map((p) => (p.error as { code: string }).code)).toEqual(cases.map(([, c]) => c));
-    expect(errors.map((e) => [e.call, e.code])).toEqual([
-      ["cf.fetch a.example", "invalid"],
-      ["cf.fetch a.example", "failed"],
-      ["cf.fetch a.example", "failed"],
-      ["cf.fetch a.example", "timeout"],
-    ]);
+    expect(posts.map((p) => (p.result as { code: string }).code)).toEqual(cases.map(([, c]) => c));
+    expect(errors.map((e) => [e.call, e.code])).toEqual(cases.map(([, c]) => ["cf.fetch a.example", c]));
   });
 
   it("aborts a fetch the page gave up on, or whose page went, and answers nothing for it", async () => {
@@ -803,7 +795,7 @@ describe("bridge host", () => {
       expect(proxyPageFetch).toHaveBeenCalledTimes(2);
     });
     // The duplicate id is refused, as for a run.
-    expect(posts).toEqual([{ type: "cf:result", id: "a", ok: false, error: { code: "invalid", message: "a call with id a is already running" } }]);
+    expect(posts).toEqual([{ type: "cf:result", id: "a", result: { ok: false, code: "invalid", error: "a call with id a is already running" } }]);
     expect(errors).toHaveLength(1);
     h.receive({ cf: 1, type: "cf:cancel", id: "a" });
     h.receive({ cf: 1, type: "cf:bye" });
@@ -825,6 +817,153 @@ describe("bridge host", () => {
   });
 });
 
+describe("bridge host: cf.invoke", () => {
+  const invoke = (id: string, name: string, args: object = {}, yes?: boolean) => ({ cf: 1, type: "cf:invoke", id, name, args, ...(yes && { yes }) });
+  const done = { message: "Closed", dataJson: '{"number":7}', exitCode: 0, asked: false };
+  /** The daemon asks first, and answers once the host took it the yes. */
+  const asking = () => {
+    actions.run.mockImplementation(async (_doc: unknown, _action: unknown, signal: AbortSignal, end: (reply: object, signal: AbortSignal, answer: object) => Promise<unknown>) => end(
+      { asked: true, message: "", question: { id: "q", caller: 'Page "page.html"', title: "Close", message: "Close #7?", label: "Close", tone: "" } },
+      signal,
+      { agree: () => Promise.resolve({ asked: false, message: "Closed", data: null }), withdraw: () => {} },
+    ));
+  };
+
+  it("runs an action for the page by its path alone, and gives its answer", async () => {
+    actions.run.mockImplementation(async (_doc: unknown, _action: unknown, signal: AbortSignal, end: (reply: object, signal: AbortSignal) => Promise<unknown>) => end({ asked: false, message: done.message, data: { number: 7 } }, signal));
+    const { h, posts } = host();
+    h.receive(invoke("a", "pr.close", { repo: "o/r", number: 7 }, true));
+    await vi.waitFor(() => {
+      expect(posts).toEqual([{ type: "cf:result", id: "a", result: { ok: true, data: { number: 7 }, message: "Closed" } }]);
+    });
+    expect(actions.run.mock.calls[0]?.slice(0, 2)).toEqual([{ path: PAGE, artifactId: "", documentId: "" }, { command: "pr.close", argsJson: '{"repo":"o/r","number":7}', yes: true }]);
+  });
+
+  it("needs the user in the frame, and says so of a name that is no action whether they are or not", () => {
+    const { h, posts, errors, attention } = host();
+    attention.present = false;
+    h.receive(invoke("a", "pr.close"));
+    h.receive(invoke("b", "pr.shut"));
+    expect(posts).toMatchObject([{ id: "a", result: { ok: false, code: "gesture" } }, { id: "b", result: { ok: false, code: "invalid", error: expect.stringContaining('unknown action "pr.shut"') as unknown } }]);
+    expect(errors.map((e) => e.call)).toEqual(["pr.shut"]);
+    expect(actions.run).not.toHaveBeenCalled();
+  });
+
+  it("shares the limits on questions with cf.run: after a no, the next one waits", async () => {
+    asking();
+    invokeCommand.mockRejectedValue(archiveConfirm);
+    const { h, posts } = host();
+    h.receive(invoke("a", "pr.close"));
+    await vi.waitFor(() => {
+      expect(useConfirmStore.getState().pending).toMatchObject({ guarded: true, message: "Close #7?" });
+    });
+    answerConfirm(false);
+    await vi.waitFor(() => {
+      expect(posts.at(-1)).toMatchObject({ id: "a", result: { ok: false, code: "declined" } });
+    });
+    h.receive(invoke("b", "pr.close"));
+    h.receive(run("c", "thread.archive"));
+    await vi.waitFor(() => {
+      expect(posts).toHaveLength(3);
+    });
+    for (const id of ["b", "c"]) expect(posts.find((p) => p.id === id)).toMatchObject({ result: { ok: false, code: "unavailable", error: expect.stringContaining("asking too often") as unknown } });
+    expect(useConfirmStore.getState().pending).toBeNull();
+  });
+});
+
+// lib/outdatedPage.ts: a page that loads the script at the address without a number.
+describe("bridge host: a page written for an earlier bridge", () => {
+  const oldHello = { cf: 1, type: "cf:hello" };
+  function old(dismissed = false) {
+    const heard: boolean[] = [];
+    const posts: Record<string, unknown>[] = [];
+    const errors: unknown[] = [];
+    const answer = { dismissed };
+    const h = createBridgeHost({
+      page: { kind: "trusted", path: PAGE, thread: "t-1" }, pageName: "page.html", resources: framedResources, userPresent: () => true,
+      post: (m) => posts.push(m as unknown as Record<string, unknown>), onError: (e) => errors.push(e),
+      onOutdated: (outdated) => heard.push(outdated), updateDismissed: () => answer.dismissed,
+    });
+    h.receive(oldHello);
+    return { h, heard, posts, errors, answer };
+  }
+
+  it("says nothing while the page shows itself and keeps its storage, which works as before", async () => {
+    const { h, heard, posts } = old();
+    h.receive({ cf: 1, type: "cf:store", id: "w", key: "k", value: "1" });
+    h.loaded();
+    await vi.waitFor(() => {
+      expect(posts).toContainEqual({ type: "cf:result", id: "w", result: { ok: true, data: null } });
+    });
+    expect(fileStore.values.get(PAGE)).toEqual({ k: "1" });
+    expect(heard).toEqual([]);
+  });
+
+  it.each<[string, object]>([
+    ["reads", { type: "cf:read", id: "a", name: "pr.viewer", args: {} }],
+    ["watches", { type: "cf:watch", id: "a", name: "pr.viewer", args: {} }],
+    ["runs a command", { type: "cf:run", id: "a", verb: "thread.list", args: {} }],
+    ["fetches", { type: "cf:fetch", id: "a", url: "https://a.example/" }],
+    ["looks for what is gone", { type: "cf:gone", member: "cf.on" }],
+    ["makes a call that its script refuses", { type: "cf:refused", call: "cf.read", code: "invalid", message: "no" }],
+  ])("tells the frame when the page %s", (_name, msg) => {
+    invokeCommand.mockReturnValue(new Promise(() => {}));
+    proxyPageFetch.mockReturnValue(new Promise(() => {}));
+    const { h, heard } = old();
+    h.receive({ cf: 1, ...msg });
+    expect(heard).toEqual([true]);
+    h.dispose();
+  });
+
+  it("lets reads through and refuses what changes something, quietly, until the user says the page works", async () => {
+    invokeCommand.mockResolvedValue({ message: "ok", resultJson: "" });
+    actions.run.mockResolvedValue({ ok: true, data: null });
+    const { h, posts, errors, answer } = old();
+    const ask = (n: number) => {
+      h.receive(run(`read${String(n)}`, "thread.list"));
+      h.receive(run(`run${String(n)}`, "ui.notify"));
+      h.receive({ cf: 1, type: "cf:invoke", id: `invoke${String(n)}`, name: "pr.close", args: {} });
+    };
+    const results = async (n: number) => {
+      const of = () => ["read", "run", "invoke"].map((id) => posts.find((p) => p.id === id + String(n))?.result);
+      await vi.waitFor(() => {
+        expect(of()).not.toContain(undefined);
+      });
+      return of();
+    };
+    ask(1);
+    const refused = { ok: false, code: "unavailable", error: expect.stringContaining("written for an earlier Code Foundry") as unknown };
+    expect(await results(1)).toEqual([{ ok: true, data: null, message: "ok" }, refused, refused]);
+    expect(errors).toEqual([]);
+    answer.dismissed = true;
+    ask(2);
+    expect(await results(2)).toMatchObject([{ ok: true }, { ok: true }, { ok: true }]);
+  });
+
+  it("is over when a document of now, or one without the script, takes its place, and not before the next asks", () => {
+    const { h, heard } = old();
+    const look = { cf: 1, type: "cf:gone", member: "cf.on" };
+    h.receive(look);
+    h.receive(oldHello);
+    expect(heard).toEqual([true]);
+    h.receive(hello);
+    h.receive(look);
+    expect(heard).toEqual([true, false]);
+    h.receive(oldHello);
+    h.loaded();
+    h.loaded();
+    expect(heard).toEqual([true, false, false]);
+  });
+
+  it("is told of no page that is not trusted: nothing it asks for is answered anyway", () => {
+    const heard = vi.fn();
+    const h = createBridgeHost({ page: REFUSED, pageName: "page.html", resources: framedResources, userPresent: () => true, post: () => {}, onOutdated: heard });
+    h.receive(oldHello);
+    h.receive({ cf: 1, type: "cf:read", id: "a", name: "pr.viewer", args: {} });
+    expect(heard).not.toHaveBeenCalled();
+  });
+});
+
 describe("bridge host: a page no thread owns", () => {
   it("a ready with no thread, its file's storage, and the read-only verbs", async () => {
     fileStore.values.set(PAGE, { n: "3" });
@@ -833,7 +972,7 @@ describe("bridge host: a page no thread owns", () => {
     await vi.waitFor(() => {
       expect(posts).toHaveLength(1);
     });
-    expect(posts[0]).toMatchObject({ type: "cf:ready", thread: null, readOnly: ["thread.list", "thread.wait"], storage: { n: "3" }, can: { storage: true, fetch: true }, refusal: "" });
+    expect(posts[0]).toMatchObject({ type: "cf:ready", thread: null, readOnly: ["thread.list", "thread.wait"], storage: { n: "3" }, refusal: "" });
     // The commands are listed with no thread in the context, as the CLI outside one.
     expect(listCommands).toHaveBeenCalledWith(expect.objectContaining({ activeThreadId: "", origin: "page" }), { includeUnavailable: true });
   });
@@ -844,7 +983,7 @@ describe("bridge host: a page no thread owns", () => {
     const other = host("", "/Users/me/p/other.html");
     a.h.receive({ cf: 1, type: "cf:store", id: "w", key: "k", value: "1" });
     await vi.waitFor(() => {
-      expect(a.posts).toContainEqual({ type: "cf:result", id: "w", ok: true, result: { text: "", json: null } });
+      expect(a.posts).toContainEqual({ type: "cf:result", id: "w", result: { ok: true, data: null } });
     });
     expect(fileStore.sets).toEqual([`${PAGE} k`]);
     expect(b.posts).toContainEqual({ type: "cf:storage", values: { k: "1" } });
@@ -856,7 +995,7 @@ describe("bridge host: a page no thread owns", () => {
     fileStore.refuse = new ConnectError("not allowed", Code.PermissionDenied);
     h.receive({ cf: 1, type: "cf:store", id: "w", key: "k", value: "1" });
     await vi.waitFor(() => {
-      expect(posts).toContainEqual({ type: "cf:result", id: "w", ok: false, error: { code: "unavailable", message: NOT_TRUSTED_MSG } });
+      expect(posts).toContainEqual({ type: "cf:result", id: "w", result: NOT_TRUSTED });
     });
   });
 
@@ -865,7 +1004,7 @@ describe("bridge host: a page no thread owns", () => {
     const { h, posts } = host("");
     h.receive({ cf: 1, type: "cf:fetch", id: "f", url: "https://api.example.com/x", method: "GET", headers: {}, body: "", timeout: 1000 });
     await vi.waitFor(() => {
-      expect(posts).toContainEqual(expect.objectContaining({ type: "cf:result", id: "f", ok: true }));
+      expect(posts).toContainEqual(expect.objectContaining({ type: "cf:result", id: "f", result: expect.objectContaining({ ok: true }) as unknown }));
     });
     expect(proxyPageFetch).toHaveBeenCalledWith(PAGE, { url: "https://api.example.com/x", method: "GET", headers: {}, body: "", timeoutMs: 1000 }, { signal: expect.any(AbortSignal) as unknown });
   });
@@ -875,7 +1014,7 @@ describe("bridge host: a page no thread owns", () => {
     const { h, posts } = host("");
     h.receive(run("r", "thread.new", { prompt: "go" }));
     await vi.waitFor(() => {
-      expect(posts).toContainEqual(expect.objectContaining({ type: "cf:result", id: "r", ok: true }));
+      expect(posts).toContainEqual(expect.objectContaining({ type: "cf:result", id: "r", result: expect.objectContaining({ ok: true }) as unknown }));
     });
     expect(invokeCommand).toHaveBeenCalledWith("thread.new", expect.objectContaining({ activeThreadId: "", origin: "page" }), { prompt: "go", focus: "false" }, ...signalled);
     // No thread's panel to open a saved file in.
@@ -892,11 +1031,11 @@ describe("bridge host: a page no thread owns", () => {
     const { h, posts } = host("");
     h.receive(run("r", "thread.list"));
     await vi.waitFor(() => {
-      expect(posts).toContainEqual(expect.objectContaining({ type: "cf:result", id: "r", ok: false }));
+      expect(posts).toContainEqual(expect.objectContaining({ type: "cf:result", id: "r", result: expect.objectContaining({ ok: false }) as unknown }));
     });
-    const res = posts.find((p) => p.id === "r") as { error: { code: string; message: string } };
-    expect(res.error.code).toBe("unavailable");
-    expect(res.error.message).toMatch(/^this page has no thread .*thread\.list needs one unless its args name the thread: .*missing --id/);
+    const res = posts.find((p) => p.id === "r") as { result: { code: string; error: string } };
+    expect(res.result.code).toBe("unavailable");
+    expect(res.result.error).toMatch(/^this page has no thread .*thread\.list needs one unless its args name the thread: .*missing --id/);
   });
 
   it("an untrusted page gets a ready that says why, and every call refused with it, unreported", async () => {
@@ -904,13 +1043,12 @@ describe("bridge host: a page no thread owns", () => {
     h.receive(hello);
     h.receive(runYes("r", "thread.list"));
     h.receive({ cf: 1, type: "cf:store", id: "w", key: "k", value: "1" });
-    h.receive({ cf: 1, type: "cf:removed", source: "thread-list" });
     h.receive({ cf: 1, type: "cf:fetch", id: "f", url: "https://a.example/" });
     await vi.waitFor(() => {
       expect(posts).toHaveLength(4);
     });
-    expect(posts[0]).toMatchObject({ type: "cf:ready", thread: null, can: { storage: false, fetch: false }, refusal: NOT_TRUSTED_MSG, readOnly: [] });
-    for (const id of ["r", "w", "f"]) expect(posts).toContainEqual({ type: "cf:result", id, ok: false, error: { code: "unavailable", message: NOT_TRUSTED_MSG } });
+    expect(posts[0]).toMatchObject({ type: "cf:ready", thread: null, refusal: NOT_TRUSTED.error, readOnly: [], actions: [] });
+    for (const id of ["r", "w", "f"]) expect(posts).toContainEqual({ type: "cf:result", id, result: NOT_TRUSTED });
     expect(invokeCommand).not.toHaveBeenCalled();
     expect(listCommands).not.toHaveBeenCalled();
     expect(proxyPageFetch).not.toHaveBeenCalled();
@@ -955,7 +1093,7 @@ describe("bridge host: the page's access changed elsewhere", () => {
     await vi.waitFor(() => {
       expect(posts.filter((p) => p.type === "cf:result")).toHaveLength(2);
     });
-    expect(posts).toContainEqual({ type: "cf:result", id: "a", ok: false, error: { code: "unavailable", message: NOT_TRUSTED_MSG } });
+    expect(posts).toContainEqual({ type: "cf:result", id: "a", result: NOT_TRUSTED });
     expect(errors).toEqual([]);
     expect(stale.n).toBe(1);
   });
@@ -965,9 +1103,9 @@ describe("bridge host: the page's access changed elsewhere", () => {
     const { h, posts, stale } = host("");
     h.receive(run("a", "thread.list"));
     await vi.waitFor(() => {
-      expect(posts).toContainEqual(expect.objectContaining({ type: "cf:result", id: "a", ok: false }));
+      expect(posts).toContainEqual(expect.objectContaining({ type: "cf:result", id: "a", result: expect.objectContaining({ ok: false }) as unknown }));
     });
-    expect(posts).not.toContainEqual(expect.objectContaining({ error: { code: "unavailable", message: NOT_TRUSTED_MSG } }));
+    expect(posts).not.toContainEqual(expect.objectContaining({ result: NOT_TRUSTED }));
     expect(stale.n).toBe(0);
   });
 
@@ -1008,11 +1146,11 @@ describe("bridge host: storage per page file", () => {
     const { h, posts } = host("t-1", FILE);
     h.receive(hello);
     await vi.waitFor(() => {
-      expect(posts.find((p) => p.type === "cf:ready")).toMatchObject({ thread: { id: "t-1" }, storage: { cards: '["plan trip"]' }, can: { storage: true, fetch: true } });
+      expect(posts.find((p) => p.type === "cf:ready")).toMatchObject({ thread: { id: "t-1" }, storage: { cards: '["plan trip"]' } });
     });
     h.receive({ cf: 1, type: "cf:store", id: "w", key: "n", value: "1" });
     await vi.waitFor(() => {
-      expect(posts).toContainEqual(expect.objectContaining({ type: "cf:result", id: "w", ok: true }));
+      expect(posts).toContainEqual(expect.objectContaining({ type: "cf:result", id: "w", result: expect.objectContaining({ ok: true }) as unknown }));
     });
     expect(fileStore.sets).toEqual([`${FILE} n`]);
   });
@@ -1037,7 +1175,7 @@ describe("bridge host: storage per page file", () => {
     h.receive(hello);
     h.receive({ cf: 1, type: "cf:store", id: "w", key: "n", value: "2" });
     await vi.waitFor(() => {
-      expect(posts).toContainEqual(expect.objectContaining({ type: "cf:result", id: "w", ok: true }));
+      expect(posts).toContainEqual(expect.objectContaining({ type: "cf:result", id: "w", result: expect.objectContaining({ ok: true }) as unknown }));
     });
     // The page's next file says goodbye, then hello, in the same frame.
     h.receive({ cf: 1, type: "cf:bye" });
@@ -1080,7 +1218,7 @@ describe("bridge host: storage per page file", () => {
     await vi.waitFor(() => {
       expect(stale.n).toBe(1);
     });
-    expect(posts).toContainEqual(expect.objectContaining({ type: "cf:result", id: "w", ok: false }));
+    expect(posts).toContainEqual(expect.objectContaining({ type: "cf:result", id: "w", result: expect.objectContaining({ ok: false }) as unknown }));
   });
 });
 
@@ -1130,7 +1268,7 @@ describe("a check's copy", () => {
     });
     c.h.receive({ cf: 1, type: "cf:store", id: "w1", key: "seeded", value: "true" });
     expect(c.seen).toContain("stored");
-    expect(c.posts.at(-1)).toMatchObject({ id: "w1", ok: true });
+    expect(c.posts.at(-1)).toMatchObject({ id: "w1", result: { ok: true } });
     expect(fileStore.sets).toEqual([]);
   });
 
@@ -1139,7 +1277,7 @@ describe("a check's copy", () => {
     const c = checked(true);
     c.h.receive(run("a", "thread.list"));
     await vi.waitFor(() => {
-      expect(c.posts.at(-1)).toMatchObject({ id: "a", error: { code: "declined" } });
+      expect(c.posts.at(-1)).toMatchObject({ id: "a", result: { ok: false, code: "declined" } });
     });
     expect(useConfirmStore.getState().pending).toBeNull();
     expect(c.errors).toEqual([expect.objectContaining({ call: "thread.list", code: "declined" })]);

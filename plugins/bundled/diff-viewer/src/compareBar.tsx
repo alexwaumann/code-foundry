@@ -18,8 +18,8 @@ function useRefs(projectId: string): readonly string[] {
     void (async () => {
       const names: string[] = [];
       for (let after: string | undefined, more = true; more; more = after !== undefined) {
-        const part = await view.read("git.refs", { projectId, ...(after !== undefined && { after }) }, stop.signal);
-        if (stop.signal.aborted || !part.ok || part.asked) return;
+        const part = await view.read("git.refs", { projectId, ...(after !== undefined && { after }) }, stop);
+        if (stop.signal.aborted || !part.ok) return;
         names.push(...part.data.refs.map(({ name }) => name));
         after = part.data.next;
         setRefs([...names]);

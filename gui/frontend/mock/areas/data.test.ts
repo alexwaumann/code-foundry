@@ -5,7 +5,7 @@ import { ConnectError } from "@connectrpc/connect";
 import { expect, it } from "vitest";
 import { CallOrigin, UiContextSchema } from "../../src/gen/codefoundry/v1/command_pb";
 import { WatchDataRequestSchema } from "../../src/gen/codefoundry/v1/data_pb";
-import { PageReadFailureSchema } from "../../src/gen/codefoundry/v1/plugin_pb";
+import { PageCallFailureSchema } from "../../src/gen/codefoundry/v1/plugin_pb";
 import { World } from "../world";
 import { dataService } from "./data";
 
@@ -18,7 +18,7 @@ async function run(world: World, name: string, args: Record<string, string>, thr
 }
 const failure = (p: Promise<unknown>) => p.then(
   () => { throw new Error("it was read"); },
-  (err: unknown) => err instanceof ConnectError ? { text: err.rawMessage, code: err.findDetails(PageReadFailureSchema)[0]?.code } : { text: (err as Error).message });
+  (err: unknown) => err instanceof ConnectError ? { text: err.rawMessage, code: err.findDetails(PageCallFailureSchema)[0]?.code } : { text: (err as Error).message });
 
 it("lists the resources a caller without a page can read, and what each takes", async () => {
   const world = new World();

@@ -60,7 +60,7 @@ const stop = cfView.watch("thread.list", { sidebar: true }, (result) => {
 it. Leaving the page ends its watches.
 
 `cfView.on` and `useEvent` were removed. They give no data, and the page says so. What to watch in
-place of each source: the code-foundry-pages skill's `reference/cf-on.md`.
+place of each source: the code-foundry-pages skill's `reference/earlier-pages.md`.
 
 The model holds the surface context. On a thread surface, the threads source enables
 `cfView.open("thread")` and `terminals.open` enables `cfView.open("terminal")`.
@@ -136,20 +136,21 @@ the linked thread ID or pass extra CLI flags.
 | `thread.pin` | `{ pinned: true }` or `{ pinned: false }`. Changes the app's sidebar. |
 | `thread.archive` | None. Archives only the linked thread. |
 
-`read` and `invoke` resolve to `{ ok: false, error }` on refusal or failure. A failed read also
-has a [`code`](reads.md#why-a-read-failed).
+`read`, `watch`, `invoke` and `fetch` give `{ ok: true, data, message? }` or
+`{ ok: false, code, error }`, never a rejection, and are the same in an HTML page's `window.cf`
+(the code-foundry-pages skill). `code` is one list for all of them
+([the codes](reads.md#why-a-read-failed)): `declined` is the user's no, `cancelled` the page's own,
+`timeout` no answer, `failed` anything else.
 On a mounted page, `view.invoke(name, args)` waits for the user to answer a confirmation
-in that window and for the command to finish. On failure, handle `reason`
-when present. It can be `declined`, `cancelled`, `timeout` or `failed`.
-A confirmation times out after 90 seconds. An `AbortSignal` as the third
+in that window and for the action to finish.
+A confirmation times out after 90 seconds. `{ signal }` as the third
 argument withdraws it; `{ yes: true }` there
 [answers it up front](navigation.md#saying-yes-up-front). Cancelling after
 submission may leave a completed change. Never retry automatically: what
 you watch soon shows whether it was done.
 
-On success, check `asked` for compatibility with older hosts and headless
-calls. If true, confirmation is still pending. Otherwise inspect `message`,
-`exitCode` and `data`. Most mutations return null for `data`.
+On success, `message` says what was done, and `data` is the action's result.
+Most actions give null.
 "pr.merge" can return `{ merged, branchDeleted }`. An accepted merge may
 still be pending. "pr.revert" can return `{ number }`, the new PR in the same
 repository, which the lists, "pr.branch" and "pr.summary" usually have by then, and "pr.review" `{ commitSha }`, the commit reviewed. Handle null
@@ -340,7 +341,7 @@ if (dialogs) {
   rename.onclick = async () => {
     const result = await dialogs.open("rename", { text: item.name })
     if (result.ok) updateName(result.data.text)
-    else if (result.reason !== "cancelled") showError(result.error)
+    else if (result.code !== "cancelled") showError(result.error)
   }
   // Call dispose() when removing this control.
 }

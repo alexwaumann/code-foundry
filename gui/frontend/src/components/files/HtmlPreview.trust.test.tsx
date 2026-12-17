@@ -58,9 +58,9 @@ function framePage() {
     posts.push(m as Record<string, unknown>);
   });
   const nonce = /[?&]cf-nonce=([0-9a-f]+)$/.exec(frame.getAttribute("src") ?? "")?.[1] ?? "";
-  const say = (type: string) => {
+  const say = (type: string, more: object = {}) => {
     act(() => {
-      window.dispatchEvent(new MessageEvent("message", { data: { cf: 1, type, nonce }, source: win, origin: frame.getAttribute("sandbox")?.includes("allow-same-origin") ? "http://127.0.0.1:1" : "null" }));
+      window.dispatchEvent(new MessageEvent("message", { data: { cf: 1, type, nonce, ...more }, source: win, origin: frame.getAttribute("sandbox")?.includes("allow-same-origin") ? "http://127.0.0.1:1" : "null" }));
     });
   };
   return { frame, posts, say, of: (type: string) => posts.filter((p) => p.type === type) };
@@ -113,7 +113,7 @@ describe("an untrusted page", () => {
     const { say, of } = framePage();
     say("cf:hello");
     await waitFor(() => { expect(of("cf:ready")).toHaveLength(1); });
-    expect(of("cf:ready")[0]).toMatchObject({ thread: null, can: { storage: false, fetch: false }, refusal: "this page is not trusted to use Code Foundry" });
+    expect(of("cf:ready")[0]).toMatchObject({ thread: null, storage: {}, readOnly: [], actions: [], refusal: "this page is not trusted to use Code Foundry" });
     expect(footerText()).toBe("Untrusted · Sandboxed" + REST);
     expect(screen.getByTestId("page-trust")).toBeTruthy();
     expect(screen.queryByRole("dialog")).toBeNull();
@@ -159,8 +159,40 @@ describe("a trusted page", () => {
     say("cf:hello");
     await waitFor(() => { expect(of("cf:ready")).toHaveLength(1); });
     const ready = of("cf:ready")[0];
-    expect(ready).toMatchObject({ can: { storage: true, fetch: true }, refusal: "", storage: { visits: "1" } });
+    expect(ready).toMatchObject({ refusal: "", storage: { visits: "1" } });
     expect((ready?.thread as { id: string } | null)?.id ?? null).toBe(thread);
     expect(runCommandForResult).not.toHaveBeenCalled();
+  });
+});
+
+describe("a page written for an earlier bridge", () => {
+  const old = async (page: PageAccessView) => {
+    previewFile.mockResolvedValue(grant(page));
+    await showPage(<HtmlPreview path={TAB} text="x" name="board.html" />, inTab("thread:s-2"));
+    const { say } = framePage();
+    say("cf:hello");
+    return () => { say("cf:gone", { member: "cf.on" }); };
+  };
+
+  it("has the notice between the tab's strip and the page once it asks for something, until the user says it works", async () => {
+    const ask = await old(OWNED);
+    expect(screen.queryByTestId("page-update")).toBeNull();
+    ask();
+    const notice = screen.getByTestId("page-update");
+    expect(notice.compareDocumentPosition(screen.getByTestId("file-html-frame")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const frame = screen.getByTestId("file-html-frame");
+    previewFile.mockResolvedValue(grant({ ...OWNED, updateDismissed: true }));
+    runCommandForResult.mockResolvedValue({ message: "", resultJson: "" });
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss and turn its actions on" }));
+    expect(runCommandForResult).toHaveBeenCalledExactlyOnceWith("page.update.dismiss", { path: REAL }, { inView: true });
+    await waitFor(() => { expect(screen.queryByTestId("page-update")).toBeNull(); });
+    // The document goes on as it is.
+    expect(screen.getByTestId("file-html-frame")).toBe(frame);
+  });
+
+  it.each([["one the user dismissed", { ...OWNED, updateDismissed: true }], ["one that is not trusted", access()]])("has none over %s", async (_name, page) => {
+    const ask = await old(page);
+    ask();
+    expect(screen.queryByTestId("page-update")).toBeNull();
   });
 });

@@ -4,11 +4,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
+	"os"
 	"time"
 
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/shot"
 	"github.com/alexwaumann/code-foundry/internal/store/page"
 )
@@ -67,7 +70,25 @@ func (h *Page) CheckPage(ctx context.Context, req *connect.Request[v1.CheckPageR
 	if err != nil {
 		return nil, checkError(err)
 	}
+	if res.PageReport != nil {
+		res.PageReport.Problems = append(res.PageReport.Problems, earlierContract(a.Path)...)
+	}
 	return connect.NewResponse(&v1.CheckPageResponse{Report: res.PageReport, Png: res.PNG, Width: width, ThreadId: thread, Path: a.Path}), nil
+}
+
+// earlierContract is what the page's own file has of an earlier contract, for which the render
+// shows no sign: the calls behind a click did not run in it.
+func earlierContract(path string) []*v1.PageCheckProblem {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil
+	}
+	defer f.Close()
+	text, err := io.ReadAll(io.LimitReader(f, page.MaxArtifactDocument))
+	if err != nil {
+		return nil
+	}
+	return command.EarlierContract(string(text))
 }
 
 // checkSettle is a check's settle bound: PageCheckSettle for 0, else ms within (0, PageCheckSettleMax].

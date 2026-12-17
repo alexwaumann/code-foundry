@@ -22,9 +22,10 @@ import { createHash } from "node:crypto";
 import { Code, ConnectError } from "@connectrpc/connect";
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import { create } from "@bufbuild/protobuf";
-import { PageAccessSchema, PageOwnerSource, type CheckPageResponseSchema, type PageEventSchema } from "../src/gen/codefoundry/v1/page_pb";
+import { PageAccessSchema, PageCheckProblemSchema, PageOwnerSource, type CheckPageResponseSchema, type PageEventSchema } from "../src/gen/codefoundry/v1/page_pb";
 import { HOME } from "./filesystem";
 import { cleanAbs, guarded } from "./fsRules";
+import { earlierContract } from "./pageChecks";
 import { pageCheckError, type MockShots } from "./shots";
 
 type PageAccessInit = MessageInitShape<typeof PageAccessSchema>;
@@ -65,6 +66,8 @@ interface TrustRecord {
   /** The user's own trust, not a thread's page. */
   manual?: boolean;
   suspended?: boolean;
+  /** The user said that the page works although it is from before the bridge of today. */
+  updateDismissed?: boolean;
   binding: string;
   revision: string;
   /** Each saved key's one service, "" for a key with none. */
@@ -166,9 +169,9 @@ export class MockPages {
     return { ...doc, bytes: served, documentId: served ? digest("document", doc.id, doc.binding, served) : "" };
   }
 
-  private trustInfo(abs: string): Pick<PageAccessInit, "trusted" | "trustedByUser" | "trustRevision" | "trustHistory"> {
+  private trustInfo(abs: string): Pick<PageAccessInit, "trusted" | "trustedByUser" | "trustRevision" | "trustHistory" | "updateDismissed"> {
     const doc = this.record(abs);
-    if (doc && !doc.suspended) return { trusted: true, trustedByUser: !!doc.manual, trustRevision: doc.revision };
+    if (doc && !doc.suspended) return { trusted: true, trustedByUser: !!doc.manual, trustRevision: doc.revision, updateDismissed: !!doc.updateDismissed };
     const bytes = this.world?.bytesAt(abs);
     if (!bytes || bytes.length > MAX_DOCUMENT) return {};
     // trustToken: the path and the decision it would replace, not the bytes.
@@ -187,6 +190,14 @@ export class MockPages {
     this.decide(abs, action === "trust");
     this.publish({ paths: [abs] });
     return this.accessOf(abs);
+  }
+
+  /** page.update.dismiss (page.Store.DismissUpdate). */
+  dismissUpdate(path: string): void {
+    const abs = this.allowed(path);
+    const doc = this.record(abs);
+    if (doc) this.artifacts.set(abs, { ...doc, updateDismissed: true });
+    this.publish({ paths: [abs] });
   }
 
   private decide(abs: string, trust: boolean): void {
@@ -229,7 +240,7 @@ export class MockPages {
       ...this.trustInfo(abs),
       artifactId: doc?.id ?? "",
       documentId: doc?.documentId ?? "",
-      artifactSdk: !!doc?.bytes && /^[ \t\r\n]*<!-- cf:artifact -->/.test(new TextDecoder().decode(doc.bytes)),
+      artifactSdk: !!doc?.bytes && /^[ \t\r\n]*<!-- cf:artifact(?: v1)? -->/.test(new TextDecoder().decode(doc.bytes)),
       ownerThread: first?.thread ?? "",
       ownerSource: first ? sourceOf(first.how) : PageOwnerSource.UNSPECIFIED,
       owners: owners.map((o) => ({ threadId: o.thread, source: sourceOf(o.how) })),
@@ -388,7 +399,9 @@ export class MockPages {
     } catch (err) {
       throw pageCheckError(err, NO_WINDOW);
     }
-    return { ...(res.pageReport ? { report: res.pageReport } : {}), png: res.png, width, threadId: thread, path: abs };
+    // earlierContract: what the page's own file has of an earlier one, for which the render shows no sign.
+    const earlier = earlierContract(new TextDecoder().decode(this.world?.bytesAt(abs) ?? new Uint8Array()));
+    return { ...(res.pageReport ? { report: { ...res.pageReport, problems: [...res.pageReport.problems, ...earlier.map((p) => create(PageCheckProblemSchema, p))] } } : {}), png: res.png, width, threadId: thread, path: abs };
   }
 }
 

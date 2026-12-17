@@ -212,7 +212,7 @@ function openComparison(key: string) {
         const last = seen;
         if (changes.ok) seen = changes.data.revision;
         // The checkout is gone, or not for the page to read any more.
-        const lost = changes.data === undefined && (known || (!changes.ok && changes.revoked));
+        const lost = changes.data === undefined && (known || (!changes.ok && changes.code === "untrusted"));
         known = changes.data !== undefined;
         if (first) void read();
         else if (lost) {

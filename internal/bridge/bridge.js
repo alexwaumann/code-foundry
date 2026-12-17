@@ -1,65 +1,71 @@
 /*
- * Code Foundry's page bridge, protocol 1 (docs/notes/bridge-1-daemon.md).
+ * Code Foundry's page bridge.
  *
- *   <script src="/cf/bridge.js"></script>
+ *   <script src="/cf/v1/bridge.js"></script>
  *
  * gives the page window.cf:
- *   cf.ready                      Promise, resolved once the app said hello (cf:ready)
- *   cf.thread {id, name} | null   the thread the page acts for; null: none (errors-and-limits.md)
- *   cf.theme {id, scheme, vars}   the app's theme; cf.onTheme(fn) on every change
- *   cf.run(verb, args?, opts?)    Promise of {text, json}; rejects with {code, message}; opts {timeout, yes}
- *   cf.read(name, args?, opts?)   Promise of {ok: true, data} or {ok: false, code, error}; opts {signal, select}
- *   cf.watch(name, args, fn, opts?)  live data: fn(result) now, then on change; returns what stops it.
- *                                 A failure that says nothing against the last value has it as data too
- *   cf.resize(height?)            the card follows the page's height by itself
- *   cf.storage(prefix?)           the page file's storage, kept across restarts; .onChange(fn) hears other copies
- *   cf.fetch(url, init?)          Promise of {status, ok, headers, text(), json()}; the app makes it: no CORS
+ *   cf.read(name, args?, opts?)      a read of the app; opts {signal, select}
+ *   cf.watch(name, args, fn, opts?)  live data: fn(result) now, then on change; returns what stops
+ *                                    it; opts {select}
+ *   cf.invoke(name, args?, opts?)    an action or a navigation; opts {signal, yes}
+ *   cf.fetch(url, init?)             an HTTP request that the app makes: no CORS; init {method,
+ *                                    headers, body, timeout, signal}
+ *   cf.run(verb, flags?, opts?)      a command of the CLI that is none of the operations above;
+ *                                    opts {signal, yes, timeout}
+ *   cf.ready                         a Promise, resolved once the app said hello (cf:ready)
+ *   cf.thread {id, name} | null      the thread the page acts for; null: none (errors-and-limits.md)
+ *   cf.theme {id, scheme, vars}      the app's theme; cf.onTheme(fn) on every change
+ *   cf.resize(height?)               the card follows the page's height by itself
+ *   cf.storage(prefix?)              the page file's storage, kept across restarts; .onChange(fn) hears other copies
  *
- * A verb that is not read-only runs only within 5 s of a click or key press in the page. One
- * that asks first is asked in the app's dialog, unless opts.yes is true.
- * Every call is a postMessage to the app, which runs it as the page's thread would. A call
- * waiting on the app's confirm dialog does not time out. At most 32 runs and fetches are at the
- * app at once (more wait here, their timeouts running); a call's args, or a stored value, may
- * be up to 256 KiB.
+ * The first four are what window.cfView gives a plugin's page and a self-contained one, where
+ * window.cf has them as well: one way to write them works in every page (calls.js has what both
+ * share). They and cf.run give {ok: true, data, message?} or {ok: false, code, error, data?}. None
+ * of them throws or rejects for what can happen while the page runs, and none has to wait for
+ * cf.ready in the page. An answer to a fetch is {status, statusText, url, headers, text(), json()},
+ * whatever the status: a 404 is an answer, and only a fetch without one has failed.
  *
- * cf.read and cf.watch give the resources that pluginsdk/pageapi declares, as window.cfView
- * does in a self-contained page and a plugin's, where window.cf has these two as well: one way
- * to write it works in every page. Neither throws nor rejects, and neither waits for cf.ready
- * in the page. 8 reads are at the app at once (more wait here), and 1000 different watches. The
- * same resource, arguments and selection are one watch, however many parts of the page ask, and
- * all of them get the same data object. What one change concerns, whichever fields each watch
- * selects, they hear of in one task, so a page never draws two versions of it side by side.
+ * What changes something runs only within 5 s of a click or key press in the page: every action,
+ * and every verb that is not read-only. One that asks first is asked in the app's dialog, unless
+ * opts.yes is true. Every call is a postMessage to the app, which runs it as the page's thread
+ * would. At most 32 runs and fetches are at the app at once (more wait here, their timeouts
+ * running), and eight reads and actions. The same resource, arguments and selection are one watch,
+ * however many parts of the page ask, and all of them get the same data object. What one change
+ * concerns, whichever fields each watch selects, they hear of in one task, so a page never draws
+ * two versions of it side by side.
  *
  * A page the user trusts, or a thread's agent made, has all of this. One no thread owns has no
- * cf.thread, and may run the verbs that need no thread. In a page that is not trusted every call
- * is refused and says so.
+ * cf.thread, and may run what needs no thread. In a page that is not trusted every call is refused
+ * and says so.
+ *
+ * The address names the contract that the page was written for, since a page's calls cannot show
+ * it. A page that loads /cf/bridge.js is from before there was a number in it. It gets this same
+ * script, which tells the app, and the app says that the page needs an update once it asks for
+ * anything (HtmlFrame's onOutdated).
  *
  * The app opens the page with a nonce in its URL's query (?cf-nonce=<nonce>; the fragment
- * stays the page's own), sent back on every message (docs/notes/bridge-fix-frames.md,
- * page-frame-states.md), and carried on to the page's own other files when it goes to one
- * in its frame (the last block below). A page reached any other way (another site's or
- * another grant's link, another tab) has no bridge, and cf.ready rejects at once.
+ * stays the page's own), sent back on every message, and carried on to the page's own other files
+ * when it goes to one in its frame (the last block below). A page reached any other way (another
+ * site's or another grant's link, another tab) has no bridge, and cf.ready rejects at once.
  */
 (function () {
   "use strict";
+  var calls = window.__cfCalls;
+  delete window.__cfCalls;
+  // The daemon puts this in front of the script at the address without a number.
+  var outdated = window.__cfOutdated === true;
+  delete window.__cfOutdated;
   if (window.cf && window.cf.version) return;
 
-  var VERSION = 1;
+  var VERSION = 1; // of the messages
+  var CONTRACT = 1; // what the page is written for, as in /cf/v1/
+  var limits = calls.limits;
+  var failure = calls.failure;
   var GESTURE_MS = 5000; // how long after a press, click or key a call counts as the user's
-  var READY_MS = 10000; // how long cf.run waits for the app to say hello
+  var READY_MS = 10000; // how long a call waits for the app to say hello
   var RUN_MS = 60000; // cf.run's default timeout; opts.timeout overrides it, 0 waits forever
-  var MAX_RUNS = 32; // runs at the app at once; the app refuses more
-  var MAX_CHARS = 256 * 1024; // the largest call the app hears
-  var FETCH_MS = 30000; // cf.fetch's default timeout; init.timeout overrides it
-  var FETCH_MAX_MS = 120000; // the longest a fetch may take
-  var FETCH_GRACE_MS = 5000; // how long past its timeout a fetch waits for the app's own timeout
-  var FETCH_BODY = 1024 * 1024; // the largest request body, in UTF-8 bytes
-  var FETCH_CHARS = FETCH_BODY + 64 * 1024; // the largest cf:fetch the app hears
-  var MAX_READS = 8; // reads at the app at once; the app refuses more
-  var MAX_READS_WAITING = 64; // reads that wait for one of those places
-  var MAX_WATCHES = 1000; // different watches, as in the app (pageClient.js, pageWatches.ts)
-  var READ_MS = 16000; // how long a read may take at the app, which gives up by itself after 15 s
-  var READ_ARGS = 8 * 1024; // the largest arguments of a read or a watch, in UTF-8 bytes
+  var MAX_RUNS = 32; // runs and fetches at the app at once; the app refuses more
+  var MAX_CHARS = 256 * 1024; // the largest run or stored value the app hears
 
   var host = window.parent;
   // A direct preview talks to its own window. The isolated host script
@@ -72,9 +78,10 @@
   var bridged = embedded && NONCE !== "";
   var seq = 0;
   var idBase = "cf" + Math.random().toString(36).slice(2, 10) + "-";
-  var pending = {}; // run id -> {resolve, reject, timer, left, until, verb, total, msg, sent, fetch}
-  var queue = []; // run ids waiting for one of the MAX_RUNS places, oldest first
-  var sending = 0; // runs posted and not answered
+  var pending = {}; // id -> a run, a fetch or an action at the app, or waiting for a place (atApp)
+  var queue = []; // ids of runs and fetches waiting for one of the MAX_RUNS places, oldest first
+  var sending = 0; // runs and fetches posted and not answered
+  var acting = 0; // actions posted and not answered
   var stores = {}; // storage write id -> {key, resolve, reject}
   var stored = {}; // the thread's page storage: key -> the value's JSON text
   var writing = {}; // key -> writes not answered yet; cf:storage leaves those keys alone
@@ -82,7 +89,6 @@
   var readLine = []; // reads waiting for a place, oldest first
   var feeds = {}; // feedKey -> a watch at the app: {id, key, msg, listeners, result, data, ended}
   var feedIds = {}; // the id of a watch at the app -> its feed
-  var movedSaid = {}; // the old places of parts of a result that the app knows the page reads
   var left = []; // the feeds that lost their last listener in this task
   var watchers = []; // cf.storage(prefix).onChange: {base, fn}, in the order added
   var themeFns = [];
@@ -119,12 +125,11 @@
     return e;
   }
 
-  // A call refused here, before it reached the app (no click for a verb that changes
-  // something, args it cannot send): the page gets the error as before, and
-  // the app is told, for a page check (cf:refused; docs/notes/page-self-check.md).
-  function refused(call, e) {
-    if (e && e.name === "CfError") post({ type: "cf:refused", call: String(call).slice(0, 200), code: String(e.code), message: String(e.message).slice(0, 500) });
-    return e;
+  // A call refused here, before it reached the app (no click for what changes something, arguments
+  // it cannot send): the page gets the result, and the app is told, for a page check (cf:refused).
+  function refused(call, result) {
+    post({ type: "cf:refused", call: String(call).slice(0, 200), code: result.code, message: String(result.error).slice(0, 500) });
+    return result;
   }
 
   // Gestures: transient user activation, or a real press, click or key in the page in the
@@ -159,134 +164,179 @@
     });
   }
 
-  // Whether the app gave this page `what` ("storage", "fetch") in its cf:ready. An app from
-  // before pages without a thread sends no `can`: then a page has them only with a thread.
-  function may(what) {
-    if (!readyMsg) return false;
-    var can = readyMsg.can;
-    if (can && typeof can === "object") return can[what] === true;
-    return !!cf.thread;
-  }
-
-  // The refusal of `call` the app gave no `may` for: its reason (the page is not
-  // trusted, or is no page the app gives a bridge), or no thread from an older app.
-  function denied(call) {
-    var why = typeof readyMsg.refusal === "string" && readyMsg.refusal !== "" ? readyMsg.refusal : "this page is not shown in a thread";
-    return cfError("unavailable", call + ": " + why);
-  }
-
   function notShown() {
     return embedded
       ? cfError("unavailable", "this page was not opened by Code Foundry in this frame (a link followed here has no bridge)")
       : cfError("unavailable", "this page is not shown in Code Foundry");
   }
 
-  // Whether the app would ignore msg: it counts the type, id, verb, key, value and each
-  // arg's name and value against MAX_CHARS. The id is not made yet, so its longest.
+  // Whether the app would ignore a run or a stored value: it counts the type, id, verb, key,
+  // value and each flag's name and value against MAX_CHARS. The id is not made yet, so its longest.
   function tooLarge(msg) {
     var n = msg.type.length + idBase.length + 16;
     ["verb", "key", "value"].forEach(function (k) {
       if (typeof msg[k] === "string") n += msg[k].length;
     });
     var args = msg.args || {};
-    var keys = Object.keys(args);
-    for (var i = 0; i < keys.length; i++) n += keys[i].length + args[keys[i]].length;
+    Object.keys(args).forEach(function (k) { n += k.length + args[k].length; });
     return n > MAX_CHARS;
   }
 
-  function normalizeArgs(args) {
-    var out = {};
-    if (args === undefined || args === null) return out;
-    if (typeof args !== "object" || Array.isArray(args)) throw cfError("invalid", "args must be an object of strings");
-    Object.keys(args).forEach(function (k) {
-      var v = args[k];
-      if (v === undefined || v === null) return;
-      if (typeof v === "string") out[k] = v;
-      else if (typeof v === "boolean" || (typeof v === "number" && isFinite(v))) out[k] = String(v);
-      else throw cfError("invalid", "arg " + k + " must be a string, number or boolean");
-    });
-    return out;
+  // The flags of a command, which are texts, as {flags} or what is wrong with them.
+  function flagsOf(verb, args) {
+    var flags = {};
+    var names = Object.keys(args);
+    for (var i = 0; i < names.length; i++) {
+      var v = args[names[i]];
+      if (v === null) continue;
+      if (typeof v === "object") return { failure: failure("invalid", verb + ": " + names[i] + " is a text, a number or a boolean") };
+      flags[names[i]] = String(v);
+    }
+    return { flags: flags };
   }
 
-  function run(verb, args, opts) {
-    // Decided now: an await before the check would let the gesture expire.
-    var gesture = inGesture();
-    var timeout = opts && typeof opts.timeout === "number" ? opts.timeout : RUN_MS;
-    var yes = !!opts && opts.yes === true;
-    var clean;
-    try {
-      if (typeof verb !== "string" || verb === "") throw cfError("invalid", "verb must be a command name");
-      clean = normalizeArgs(args);
-      if (tooLarge({ type: "cf:run", verb: verb, args: clean })) throw cfError("invalid", verb + ": the args are too large: 256 KiB of text at most, all together (base64 makes bytes a third larger)");
-    } catch (e) {
-      return Promise.reject(refused(typeof verb === "string" && verb ? verb : "cf.run", e));
-    }
-    return whenReady(READY_MS).then(function () {
-      // Only a command the app has (cf:ready's verbs; none from an older app, or one that could
-      // not list them, and then every name) needs the gesture: the app answers a name that is
-      // no command, and every call of a page it refused, saying so, instead of sending the
-      // page after a click it does not need.
-      var verbs = readyMsg.verbs;
-      var known = !Array.isArray(verbs) || verbs.length === 0 || verbs.indexOf(verb) >= 0;
-      if (!readOnly[verb] && !gesture && known && !readyMsg.refusal) throw refused(verb, gestureError(verb));
-      return new Promise(function (resolve, reject) {
-        var id = nextId();
-        var msg = { type: "cf:run", id: id, verb: verb, args: clean };
-        if (yes) msg.yes = true;
-        var p = { resolve: resolve, reject: reject, timer: 0, left: timeout, until: 0, verb: verb, total: timeout, msg: msg, sent: false };
-        pending[id] = p;
-        arm(id, p);
-        queue.push(id);
-        pump();
+  // A run, a fetch or an action at the app. `o` has the name a timeout gives it, the timeout, the
+  // page's signal, why it cannot go (asked once the app said hello), and what its result becomes.
+  function atApp(msg, o) {
+    if (o.signal && o.signal.aborted) return Promise.resolve(calls.cancelled());
+    return new Promise(function (resolve) {
+      var p = { id: "", msg: msg, label: o.label, total: o.total || o.timeout, left: o.timeout, until: 0, timer: 0, sent: false, over: false, acts: !!o.acts, finish: finish, stop: stop };
+      function finish(result) {
+        if (p.over) return;
+        p.over = true;
+        clearTimeout(p.timer);
+        if (o.signal) o.signal.removeEventListener("abort", abort);
+        if (p.id) leave(p);
+        if (o.answer) result = o.answer(result);
+        // What the page watches shows what an action did before the action ends.
+        if (result.ok && !o.still && Object.keys(feeds).length > 0) calls.afterValues(function () { resolve(result); });
+        else resolve(result);
+      }
+      // Gives up on it, also at the app, which then never runs one still waiting to ask.
+      function stop(result) {
+        if (p.sent) post({ type: "cf:cancel", id: p.id });
+        finish(result);
+      }
+      function abort() {
+        stop(calls.cancelled());
+      }
+      if (o.signal) o.signal.addEventListener("abort", abort, { once: true });
+      whenReady(READY_MS).then(function () {
+        if (p.over) return;
+        var no = readyMsg.refusal ? null : o.refusal && o.refusal();
+        if (!no && p.acts && acting + Object.keys(reads).length >= limits.calls) no = failure("too-many", "this page already has " + limits.calls + " reads and actions running, the most it may have");
+        if (no) {
+          finish(refused(o.label, no));
+          return;
+        }
+        p.id = msg.id = nextId();
+        pending[p.id] = p;
+        arm(p);
+        if (p.acts) {
+          p.sent = true;
+          acting += 1;
+          post(msg);
+        } else {
+          queue.push(p.id);
+          pump();
+        }
+      }, function (e) {
+        finish(failure(e.code, e.message));
       });
     });
   }
 
-  function gestureError(verb) {
-    return cfError("gesture", verb + " changes something, so it runs only within 5 s of a click or key press in the page: start it in the handler, before slow awaits");
-  }
-
-  // A run's timeout as its error says it: whole seconds, tenths under 10 s ("1.5 s", not "2 s").
-  function seconds(ms) {
-    return ms >= 10000 ? String(Math.round(ms / 1000)) : String(Math.round(ms / 100) / 10);
-  }
-
-  // Posts waiting runs while fewer than MAX_RUNS are at the app.
+  // Posts waiting runs and fetches while fewer than MAX_RUNS are at the app.
   function pump() {
     while (sending < MAX_RUNS && queue.length > 0) {
-      var id = queue.shift();
-      var p = pending[id];
-      if (!p || p.sent) continue;
+      var p = pending[queue.shift()];
       p.sent = true;
       sending += 1;
       post(p.msg);
     }
   }
 
-  // A run is over (answered or given up): its place at the app goes to the next one.
-  function done(id, p) {
-    delete pending[id];
-    clearTimeout(p.timer);
-    if (p.sent) {
+  // A call is over: its place at the app goes to the next one.
+  function leave(p) {
+    delete pending[p.id];
+    if (p.acts) {
+      acting -= 1;
+      pumpReads();
+    } else if (p.sent) {
       sending -= 1;
       pump();
     } else {
-      queue = queue.filter(function (x) { return x !== id; });
+      queue = queue.filter(function (x) { return x !== p.id; });
     }
   }
 
-  // Starts (or, after the app's confirm dialog, resumes) a run's timeout with what is left
-  // of it. Giving up tells the app, which aborts the call and never runs a command still
-  // waiting to ask.
-  function arm(id, p) {
+  function needsGesture(name) {
+    return failure("gesture", name + " changes something, so it runs only within 5 s of a click or key press in the page: start it in the handler, before slow awaits");
+  }
+
+  // cf.run: a command that is no operation.
+  function run(verb, args, options) {
+    // Decided now: an await before the check would let the gesture expire.
+    var gesture = inGesture();
+    var call = calls.checked(verb, args, options, Infinity);
+    if (!call.failure) {
+      var given = flagsOf(verb, call.args);
+      call = given.failure ? given : { args: given.flags };
+    }
+    if (!call.failure && tooLarge({ type: "cf:run", verb: verb, args: call.args })) call = { failure: failure("invalid", verb + ": the flags are too large: 256 KiB of text at most, all together (base64 makes bytes a third larger)") };
+    if (call.failure) return Promise.resolve(refused(typeof verb === "string" && verb ? verb : "cf.run", call.failure));
+    options = options || {};
+    var msg = { type: "cf:run", id: "", verb: verb, args: call.args };
+    if (options.yes === true) msg.yes = true;
+    return atApp(msg, {
+      label: verb,
+      timeout: typeof options.timeout === "number" ? options.timeout : RUN_MS,
+      signal: options.signal,
+      still: !!readOnly[verb],
+      // A name that is no command goes to the app all the same, which says so, instead of sending
+      // the page after a click it does not need.
+      refusal: function () { return !readOnly[verb] && !gesture && known(readyMsg.verbs, verb) ? needsGesture(verb) : null; },
+    });
+  }
+
+  // Whether the app has that verb or action. None are named by an app that could not list them.
+  function known(names, name) {
+    return names.length === 0 || names.indexOf(name) >= 0;
+  }
+
+  // cf.invoke: an action or a navigation that pluginsdk/pageapi declares.
+  function invoke(name, args, options) {
+    var gesture = inGesture();
+    var label = callName("cf.invoke", name);
+    var call = calls.checked(name, args, options, limits.invokeArgs);
+    if (call.failure) return Promise.resolve(refused(label, call.failure));
+    options = options || {};
+    var msg = { type: "cf:invoke", id: "", name: name, args: call.args };
+    if (options.yes === true) msg.yes = true;
+    return atApp(msg, {
+      label: name, timeout: limits.invokeMs, signal: options.signal, acts: true,
+      refusal: function () { return !gesture && known(readyMsg.actions, name) ? needsGesture(name) : null; },
+    });
+  }
+
+  // cf.fetch: the app makes the request, so the API's CORS rules do not apply. No gesture needed:
+  // it changes nothing in the app.
+  function fetchVia(url, init) {
+    var request = calls.request(url, init);
+    if (request.failure) return Promise.resolve(refused("cf.fetch", request.failure));
+    var msg = { type: "cf:fetch", id: "" };
+    Object.keys(request.args).forEach(function (k) { msg[k] = request.args[k]; });
+    return atApp(msg, {
+      label: "cf.fetch " + request.host, timeout: msg.timeout + limits.fetchGraceMs, total: msg.timeout, signal: init && init.signal, still: true,
+      answer: function (result) { return calls.answered(request.host, result); },
+    });
+  }
+
+  // Starts (or, after the app's confirm dialog, resumes) a call's timeout with what is left of it.
+  function arm(p) {
     if (!(p.left > 0)) return;
     p.until = Date.now() + p.left;
-    p.timer = setTimeout(function () {
-      if (pending[id] !== p) return;
-      if (p.sent) post({ type: "cf:cancel", id: id });
-      done(id, p);
-      p.reject(cfError("timeout", p.verb + " did not answer in " + seconds(p.total) + " s"));
-    }, p.left);
+    p.timer = setTimeout(function () { p.stop(calls.timedOut(p.label, p.total)); }, p.left);
   }
 
   // cf:pending: the call waits on the user, so its clock stops until cf:resume.
@@ -298,175 +348,26 @@
     p.left = Math.max(1, p.until - Date.now());
   }
 
-  function hasHeader(headers, name) {
-    return Object.keys(headers).some(function (k) { return k.toLowerCase() === name; });
-  }
-
-  // The cf:fetch for cf.fetch(url, init), shaped like the Fetch API's: a body that is not a
-  // string is sent as JSON (or a form, for URLSearchParams) with its content-type.
-  function fetchMessage(url, init) {
-    if (url && typeof url === "object" && typeof url.href === "string") url = url.href;
-    if (typeof url !== "string") throw cfError("invalid", "cf.fetch(url, init?): url must be a string");
-    var u;
-    try {
-      u = new URL(url);
-    } catch (e) {
-      throw cfError("invalid", "cf.fetch: " + url.slice(0, 80) + " is not an absolute URL");
-    }
-    if (u.protocol !== "http:" && u.protocol !== "https:") throw cfError("invalid", "cf.fetch: only http and https URLs, not " + u.protocol);
-    if (init === undefined || init === null) init = {};
-    if (typeof init !== "object") throw cfError("invalid", "cf.fetch(url, init?): init must be an object");
-    var method = init.method === undefined ? "GET" : String(init.method).toUpperCase();
-    var headers = {};
-    var h = init.headers;
-    if (Array.isArray(h)) h.forEach(function (pair) { headers[String(pair[0])] = String(pair[1]); });
-    else if (h && typeof h.forEach === "function") h.forEach(function (v, k) { headers[k] = String(v); });
-    else if (h && typeof h === "object") Object.keys(h).forEach(function (k) { if (h[k] !== undefined && h[k] !== null) headers[k] = String(h[k]); });
-    else if (h !== undefined && h !== null) throw cfError("invalid", "cf.fetch: headers must be an object of strings");
-    var body = init.body;
-    var type = null;
-    if (body === undefined || body === null) body = "";
-    else if (typeof URLSearchParams === "function" && body instanceof URLSearchParams) {
-      body = body.toString();
-      type = "application/x-www-form-urlencoded;charset=UTF-8";
-    } else if (typeof body === "object") {
-      var kind = Object.prototype.toString.call(body);
-      if (kind !== "[object Object]" && kind !== "[object Array]") throw cfError("invalid", "cf.fetch: body must be a string, or an object sent as JSON (not " + kind.slice(8, -1) + ")");
-      body = JSON.stringify(body);
-      type = "application/json";
-    } else if (typeof body !== "string") throw cfError("invalid", "cf.fetch: body must be a string, or an object sent as JSON");
-    if (type && !hasHeader(headers, "content-type")) headers["Content-Type"] = type;
-    if (body !== "" && (method === "GET" || method === "HEAD")) throw cfError("invalid", "cf.fetch: a " + method + " request has no body");
-    if (new TextEncoder().encode(body).length > FETCH_BODY) throw cfError("invalid", "cf.fetch: the body is too large (1 MiB at most)");
-    var n = u.href.length + method.length + body.length;
-    Object.keys(headers).forEach(function (k) { n += k.length + headers[k].length; });
-    if (n > FETCH_CHARS) throw cfError("invalid", "cf.fetch: the request is too large");
-    var t = init.timeout;
-    var timeout = typeof t === "number" && t > 0 ? Math.min(t, FETCH_MAX_MS) : FETCH_MS;
-    return { type: "cf:fetch", id: "", url: u.href, method: method, headers: headers, body: body, timeout: timeout, host: u.host };
-  }
-
-  // cf.fetch: the app makes the request (PageService.ProxyFetch), so the API's CORS rules
-  // do not apply. Any status resolves; no gesture needed: it changes nothing in the app.
-  function fetchVia(url, init) {
-    var msg;
-    try {
-      msg = fetchMessage(url, init);
-    } catch (e) {
-      return Promise.reject(refused("cf.fetch", e));
-    }
-    return whenReady(READY_MS).then(function () {
-      if (!may("fetch")) throw denied("cf.fetch");
-      return new Promise(function (resolve, reject) {
-        var id = nextId();
-        var host = msg.host;
-        delete msg.host;
-        msg.id = id;
-        var p = { resolve: resolve, reject: reject, timer: 0, left: msg.timeout + FETCH_GRACE_MS, until: 0, verb: "cf.fetch " + host, total: msg.timeout, msg: msg, sent: false, fetch: host };
-        pending[id] = p;
-        arm(id, p);
-        queue.push(id);
-        pump();
-      });
-    });
-  }
-
-  // A fetch's answer: text() and json() read the body, which came back whole.
-  function fetched(host, r) {
-    var text = typeof r.body === "string" ? r.body : "";
-    var status = typeof r.status === "number" ? r.status : 0;
-    return {
-      status: status,
-      statusText: typeof r.statusText === "string" ? r.statusText : "",
-      ok: status >= 200 && status < 300,
-      url: typeof r.url === "string" ? r.url : "",
-      headers: r.headers && typeof r.headers === "object" ? r.headers : {},
-      text: function () {
-        return text;
-      },
-      json: function () {
-        try {
-          return JSON.parse(text);
-        } catch (e) {
-          throw new SyntaxError("cf.fetch: " + host + "'s answer (" + status + ") is not JSON: " + text.slice(0, 80));
-        }
-      },
-    };
-  }
-
-  // cf.on gave a page the app's own state, which cf.watch does now. A page from before still has
-  // the call, so that the rest of its script runs: it gives no data, and the app says on the
-  // page's strip and in a page check what to use in its place (lib/removedFeeds.ts).
-  function on(source, _fn, onError) {
-    var e = cfError("unavailable", "This page uses cf.on, which was removed from Code Foundry. Ask a thread to update the page.");
-    post({ type: "cf:removed", source: String(source).slice(0, 100) });
-    if (window.console) console.error("cf.on(" + JSON.stringify(String(source)) + "): cf.on was removed; use cf.watch(name, args, fn)");
-    if (typeof onError === "function") Promise.resolve().then(function () { onError(e); });
-    return off;
-  }
-
-  function off() {}
-
-  // A read or a watch that failed, as cf.read and cf.watch give it.
-  function failure(e) {
-    return { ok: false, code: e.code, error: e.message };
-  }
-
-  // The message of a read or a watch, or a throw that says what is wrong with it. The
-  // arguments go as JSON, so one that does not clone (a function) cannot keep it from leaving.
-  function resourceMessage(type, name, args, options) {
-    if (typeof name !== "string" || name === "") throw cfError("invalid", "the first argument is the name of a resource, such as pr.dashboard");
-    if (args === undefined || args === null) args = {};
-    if (typeof args !== "object" || Array.isArray(args)) throw cfError("invalid", "args must be an object");
-    var select = options ? options.select : undefined;
-    if (select !== undefined && !(Array.isArray(select) && select.every(function (p) { return typeof p === "string"; }))) throw cfError("invalid", "select is a list of paths to fields");
-    var json;
-    try {
-      json = JSON.stringify(args);
-    } catch (e) {
-      throw cfError("invalid", "the arguments are not JSON");
-    }
-    if (new TextEncoder().encode(json).length > READ_ARGS) throw cfError("invalid", "the arguments exceed 8 KiB");
-    var msg = { type: type, id: "", name: name, args: JSON.parse(json) };
-    if (select !== undefined) msg.select = select.slice();
-    return msg;
-  }
-
-  // What a read or a watch is called in a page check and in the page's error badge.
+  // What a call is named in a page check and in the page's error badge.
   function callName(call, name) {
     return call + "(" + JSON.stringify(typeof name === "string" ? name : "") + ")";
   }
 
-  // Once the app said hello: run() if it has reads. A page it refused sends them all the same,
-  // and hears why. An app from before reads says nothing of them in cf:ready's `can`.
-  function withReads(run, fail) {
-    whenReady(READY_MS).then(function () {
-      if (readyMsg.refusal || may("read")) run();
-      else fail(cfError("unavailable", "this window of Code Foundry is older than the page's cf.read and cf.watch: restart the app"));
-    }, fail);
-  }
-
   function read(name, args, options) {
-    // A signal alone is the older form of the options, as in cfView.read.
-    var signal = options && "aborted" in options ? options : options && options.signal;
-    var cancelled = { ok: false, reason: "cancelled", error: "Read cancelled" };
-    if (signal && signal.aborted) return Promise.resolve(cancelled);
-    var msg;
-    try {
-      msg = resourceMessage("cf:read", name, args, options);
-    } catch (e) {
-      return Promise.resolve(failure(refused(callName("cf.read", name), e)));
-    }
-    if (readLine.length >= MAX_READS_WAITING) return Promise.resolve({ ok: false, code: "unavailable", error: "Too many reads are waiting" });
+    var signal = options && options.signal;
+    if (signal && signal.aborted) return Promise.resolve(calls.cancelled());
+    var checked = calls.checked(name, args, options, limits.readArgs);
+    if (checked.failure) return Promise.resolve(refused(callName("cf.read", name), checked.failure));
+    if (readLine.length >= limits.waiting) return Promise.resolve(calls.tooManyWaiting());
+    var msg = resourceMessage("cf:read", name, checked.args, options);
     return new Promise(function (resolve) {
       var over = false;
       var timer = 0;
-      var call = { msg: msg, start: start, finish: finish };
+      var call = { start: start, finish: finish };
       function finish(result) {
         if (over) return;
         over = true;
         clearTimeout(timer);
-        markMoved(msg.name, result.data);
         if (signal) signal.removeEventListener("abort", abort);
         readLine = readLine.filter(function (x) { return x !== call; });
         delete reads[msg.id];
@@ -479,69 +380,52 @@
         finish(result);
       }
       function abort() {
-        stop(cancelled);
+        stop(calls.cancelled());
       }
       function start() {
         msg.id = nextId();
         reads[msg.id] = call;
-        timer = setTimeout(function () {
-          stop({ ok: false, code: "unavailable", reason: "timeout", error: msg.name + " did not answer in " + seconds(READ_MS) + " s" });
-        }, READ_MS);
+        timer = setTimeout(function () { stop(calls.timedOut(name, limits.readMs)); }, limits.readMs);
         post(msg);
       }
       if (signal) signal.addEventListener("abort", abort, { once: true });
-      withReads(function () {
+      whenReady(READY_MS).then(function () {
         if (over) return;
         readLine.push(call);
         pumpReads();
       }, function (e) {
-        finish(failure(e));
+        finish(failure(e.code, e.message));
       });
     });
   }
 
   function pumpReads() {
-    while (readLine.length > 0 && Object.keys(reads).length < MAX_READS) readLine.shift().start();
+    while (readLine.length > 0 && Object.keys(reads).length < limits.reads && Object.keys(reads).length + acting < limits.calls) readLine.shift().start();
   }
 
-  // JSON with each object's members in one order, so that equal arguments are equal text.
-  function canonical(v) {
-    if (Array.isArray(v)) return "[" + v.map(canonical).join(",") + "]";
-    if (!v || typeof v !== "object") return JSON.stringify(v);
-    return "{" + Object.keys(v).sort().map(function (k) { return JSON.stringify(k) + ":" + canonical(v[k]); }).join(",") + "}";
-  }
-
-  // What makes two watches the same one at the app. No selection and an empty one are both all
-  // of the value, and the order of the paths says nothing.
-  function feedKey(msg) {
-    var paths = (msg.select || []).slice().sort().filter(function (p, i, all) { return p !== all[i - 1]; });
-    return canonical([msg.name, msg.args, paths]);
+  function resourceMessage(type, name, args, options) {
+    var msg = { type: type, id: "", name: name, args: args };
+    if (options && options.select !== undefined) msg.select = options.select.slice();
+    return msg;
   }
 
   // cf.watch: the watches of one thing share one at the app. The last result is kept, so one
   // that joins has it at once, as if it were the first. It never calls back before it returned.
   function watchResource(name, args, fn, options) {
     var label = callName("cf.watch", name);
-    if (typeof fn !== "function") throw refused(label, cfError("invalid", "cf.watch(name, args, fn, options?): a function"));
+    if (typeof fn !== "function") throw new TypeError("watch(name, args, fn, options?): fn is a function");
     var l = { fn: fn, on: true };
-    var feed = null;
-    function give(result) {
-      Promise.resolve().then(function () { hear(l, result); });
-    }
-    var msg;
-    try {
-      msg = resourceMessage("cf:watch", name, args, options);
-    } catch (e) {
-      give(failure(refused(label, e)));
+    function refuse(result) {
+      Promise.resolve().then(function () { hear(l, refused(label, result)); });
       return function () { l.on = false; };
     }
-    var key = feedKey(msg);
-    feed = feeds[key];
-    if (!feed && Object.keys(feeds).length >= MAX_WATCHES) endLeft();
-    if (!feed && Object.keys(feeds).length >= MAX_WATCHES) {
-      give(failure(refused(label, cfError("too-many", "This page already has " + MAX_WATCHES + " watches, the most it may have. End some, or watch only what is in view."))));
-      return function () { l.on = false; };
-    }
+    var checked = calls.checked(name, args, options, limits.readArgs);
+    if (checked.failure) return refuse(checked.failure);
+    var msg = resourceMessage("cf:watch", name, checked.args, options);
+    var key = calls.watchKey(name, msg.args, msg.select);
+    var feed = feeds[key];
+    if (!feed && Object.keys(feeds).length >= limits.watches) endLeft();
+    if (!feed && Object.keys(feeds).length >= limits.watches) return refuse(calls.tooManyWatches());
     if (!feed) {
       feed = feeds[key] = { id: "", key: key, msg: msg, listeners: [l], result: null, data: undefined, ended: false };
       startFeed(feed);
@@ -590,13 +474,13 @@
     feed.ended = false;
     var id = nextId();
     feed.starting = id;
-    withReads(function () {
+    whenReady(READY_MS).then(function () {
       if (feeds[feed.key] !== feed || feed.starting !== id) return;
       feed.id = feed.msg.id = id;
       feedIds[id] = feed;
       post(feed.msg);
     }, function (e) {
-      if (feed.starting === id) tellFeeds([{ feed: feed, result: failure(e), ended: true }]);
+      if (feed.starting === id) tellFeeds([{ feed: feed, result: failure(e.code, e.message), ended: true }]);
     });
   }
 
@@ -609,65 +493,16 @@
     told.forEach(function (t) {
       var result = t.result;
       var data = result.data;
-      if (!result.ok && data === undefined && !t.ended && !t.cleared && !result.revoked) data = t.feed.data;
+      if (!result.ok && data === undefined && !t.ended && !t.cleared) data = t.feed.data;
       // The app gives a value again after its daemon was away. An equal one is the same object.
-      if (same(t.feed.data, data)) data = t.feed.data;
+      if (calls.same(t.feed.data, data)) data = t.feed.data;
       if (data !== undefined) result.data = data;
-      markMoved(t.feed.msg.name, data);
       t.feed.data = data;
       t.feed.result = result;
       t.feed.ended = t.ended;
       t.feed.listeners.forEach(function (l) { hearing.push([l, result]); });
     });
     hearing.forEach(function (h) { hear(h[0], h[1]); });
-  }
-
-  // What a verb did is in the values that came just before its result (the app's bridgeHost.ts).
-  // A component that keeps them with React's setState draws in a task that React asks for when it
-  // hears them, and its effects run in another, so the page's code goes on after both.
-  function afterValues(goOn) {
-    if (Object.keys(feeds).length === 0) {
-      goOn();
-      return;
-    }
-    nextTask(function () { nextTask(goOn); });
-  }
-
-  // Not a timer, which a hidden page gets late.
-  function nextTask(fn) {
-    var channel = new MessageChannel();
-    channel.port1.onmessage = function () {
-      channel.port1.close();
-      fn();
-    };
-    channel.port2.postMessage(null);
-  }
-
-  // A page from before may look for a part of a result where it was. It finds nothing there, as
-  // in any version without the part, and the app says where it is now (lib/removedFeeds.ts). It
-  // is no member of the value, so whatever goes through those does not come across it.
-  function markMoved(name, data) {
-    ((readyMsg && readyMsg.moved && readyMsg.moved[name]) || []).forEach(function (path) {
-      var names = path.split(".");
-      var field = names.pop();
-      var at = names.reduce(function (value, key) { return value ? value[key] : undefined; }, data);
-      if (!at || typeof at !== "object" || Object.prototype.hasOwnProperty.call(at, field)) return;
-      Object.defineProperty(at, field, {
-        get: function () {
-          if (movedSaid[name + " " + path]) return;
-          movedSaid[name + " " + path] = true;
-          post({ type: "cf:removed", source: name, field: path });
-        },
-      });
-    });
-  }
-
-  // Whether two values of JSON are equal.
-  function same(a, b) {
-    if (a === b || !a || !b || typeof a !== "object" || typeof b !== "object") return a === b;
-    var names = Object.keys(a);
-    return Array.isArray(a) === Array.isArray(b) && names.length === Object.keys(b).length &&
-      names.every(function (k) { return Object.prototype.hasOwnProperty.call(b, k) && same(a[k], b[k]); });
   }
 
   // A listener's own error is the page's, and does not keep the others from hearing.
@@ -681,13 +516,10 @@
     }
   }
 
-  // cf:resource: the answers of reads, and the values that watches have now. An app from before
-  // the list has one in each message, and does not say that a watch is over: one that failed may
-  // be.
+  // cf:resource: the answers of reads, and the values that watches have now.
   function resource(m) {
     var told = [];
-    (Array.isArray(m.values) ? m.values : [{ id: m.id, result: m.result, ended: !!m.result && !m.result.ok }]).forEach(function (v) {
-      if (!v || !v.result || typeof v.result !== "object") return;
+    m.values.forEach(function (v) {
       if (reads[v.id]) reads[v.id].finish(v.result);
       else if (feedIds[v.id]) told.push({ feed: feedIds[v.id], result: v.result, ended: !!v.ended, cleared: !!v.cleared });
     });
@@ -805,7 +637,7 @@
 
   function storage(prefix) {
     if (!readyMsg) throw cfError("unavailable", "cf.storage: Code Foundry has not answered this page yet; await cf.ready first");
-    if (!may("storage")) throw denied("cf.storage");
+    if (readyMsg.refusal) throw cfError("untrusted", "cf.storage: " + readyMsg.refusal);
     var base = prefix ? String(prefix) + ":" : "";
     function own() {
       return Object.keys(stored).filter(function (k) { return k.indexOf(base) === 0; });
@@ -898,49 +730,28 @@
     };
   }
 
-  function settle(id, msg) {
+  // cf:result: how a run, a fetch, an action or a write of the storage ended.
+  function settle(id, result) {
     var w = stores[id];
     if (w) {
       delete stores[id];
       if (--writing[w.key] <= 0) delete writing[w.key];
-      if (msg.ok) {
+      if (result.ok) {
         w.resolve();
         return;
       }
       // Refused, and no later write of the key in flight (its value stays): the key as it
       // was, announced, since the page may have drawn the value it set.
       if (!writing[w.key]) {
-        var refused = stored[w.key];
+        var refusedText = stored[w.key];
         if (w.before === undefined) delete stored[w.key];
         else stored[w.key] = w.before;
-        if (stored[w.key] !== refused) announce([w.key]);
+        if (stored[w.key] !== refusedText) announce([w.key]);
       }
-      w.reject(cfError((msg.error && msg.error.code) || "failed", (msg.error && msg.error.message) || "cannot store " + w.key));
+      w.reject(cfError(result.code, result.error));
       return;
     }
-    var p = pending[id];
-    if (p && p.sent) {
-      done(id, p);
-      if (msg.ok && p.fetch) {
-        p.resolve(fetched(p.fetch, msg.result || {}));
-      } else if (msg.ok) {
-        var r = msg.result || {};
-        var json = r.json;
-        if (typeof json === "string" && json !== "") {
-          try {
-            json = JSON.parse(json);
-          } catch (e) {
-            // Leave it as the text it is.
-          }
-        }
-        afterValues(function () {
-          p.resolve({ text: typeof r.text === "string" ? r.text : "", json: json === undefined || json === "" ? null : json });
-        });
-      } else {
-        var err = msg.error || {};
-        p.reject(cfError(typeof err.code === "string" ? err.code : "failed", typeof err.message === "string" ? err.message : "the command failed"));
-      }
-    }
+    if (pending[id]) pending[id].finish(result);
   }
 
   function receive(e) {
@@ -961,11 +772,11 @@
           clearTimeout(w.timer);
           w.resolve(m);
         });
-        resolveReady(cf);
+        resolveReady(window.cf);
         queueResize();
         break;
       case "cf:result":
-        settle(m.id, m);
+        settle(m.id, m.result);
         break;
       case "cf:resource":
         resource(m);
@@ -975,7 +786,7 @@
         break;
       case "cf:resume":
         var r = pending[m.id];
-        if (r && !r.timer) arm(m.id, r);
+        if (r && !r.timer) arm(r);
         break;
       case "cf:storage":
         restore(m.values);
@@ -1014,16 +825,22 @@
     thread: null,
     theme: null,
     readOnly: [],
-    run: run,
     read: read,
     watch: watchResource,
-    on: on,
-    off: off,
+    invoke: invoke,
+    run: run,
     onTheme: onTheme,
     resize: resize,
     storage: storage,
     fetch: fetchVia,
   };
+  // A page from before may look for what is gone before it asks the app for anything, which then
+  // hears of it here, so that it can say that the page needs an update.
+  if (outdated) {
+    ["on", "off"].forEach(function (name) {
+      Object.defineProperty(cf, name, { get: function () { post({ type: "cf:gone", member: "cf." + name }); } });
+    });
+  }
   window.cf = cf;
 
   window.addEventListener("message", receive);
@@ -1048,7 +865,7 @@
   else document.addEventListener("DOMContentLoaded", observe);
   window.addEventListener("load", queueResize);
 
-  post({ type: "cf:hello" });
+  post(outdated ? { type: "cf:hello" } : { type: "cf:hello", contract: CONTRACT });
 })();
 
 // Escape the page left alone goes to the app (docs/notes/page-library-fixes-b.md): keys in

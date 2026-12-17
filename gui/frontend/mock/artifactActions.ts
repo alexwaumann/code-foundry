@@ -12,6 +12,7 @@ import { launches } from "./artifactApps";
 import { navigations, type Args, type Destination } from "./artifactNavigation";
 import { authorized } from "./artifactResources";
 import { diffRefused } from "./diffShow";
+import { goQuote } from "./invoke";
 import { isCommitSha, normalizeSlug } from "./ghRules";
 import { pageCallError, pageReadFailed, pageReadRefused } from "./pageReadFailed";
 import type { PageCaller } from "./pageResources";
@@ -151,26 +152,29 @@ export function artifactActionHandlers(world: World): Handlers {
   return {
     approveArtifactAction(req) {
       const pending = questions.get(req.confirmationId);
-      if (!pending || pending.document !== req.documentId) throw new ConnectError("confirmation no longer available", Code.FailedPrecondition);
+      if (!pending || pending.document !== (req.documentId || req.path)) throw new ConnectError("confirmation no longer available", Code.FailedPrecondition);
       questions.delete(req.confirmationId);
       pending.approve();
       return {};
     },
     async *invokeArtifactAction(req, { signal }) {
-      const { command, documentId } = req;
+      const { command } = req;
+      // A page in a frame is named by its path.
+      const document = req.documentId || req.path;
       const spec = pageOperations.get(command);
-      if (!spec || spec.kind === "read" || spec.needs === "plugin") throw new ConnectError("unavailable artifact action", Code.InvalidArgument);
+      if (!spec || spec.kind === "read" || spec.needs === "plugin") throw pageReadRefused(`${goQuote(command)} is no action that a page has`);
       const check = () => {
         signal.throwIfAborted();
-        if (!req.documentId || !authorized(world, req)) throw new ConnectError("refused", Code.PermissionDenied);
+        if (!authorized(world, req)) throw new ConnectError("refused", Code.PermissionDenied);
       };
       check();
       const args = checkedArgs(command, req.argsJson);
       const run = running(world, command, args, { origin: CallOrigin.PAGE, pagePath: req.path }, req.yes);
       const key = command + JSON.stringify(args, Object.keys(args).sort());
-      const calls = active.get(documentId) ?? new Set<string>();
-      if (calls.has(key) || calls.size >= 8) throw new ConnectError("action already pending or too many active actions", Code.FailedPrecondition);
-      active.set(documentId, calls);
+      const calls = active.get(document) ?? new Set<string>();
+      if (calls.has(key)) throw pageReadFailed("this action is already in progress", "unavailable");
+      if (calls.size >= 8) throw pageReadFailed("too many pending actions", "too-many");
+      active.set(document, calls);
       calls.add(key);
       try {
         let done = await run(false, signal);
@@ -178,9 +182,9 @@ export function artifactActionHandlers(world: World): Handlers {
         if (done.question) {
           const id = randomUUID();
           const { live, leave } = world.events.join(signal, source => source === EventSource.PAGE);
-          const approved = new Promise<void>(approve => { questions.set(id, { document: documentId, approve }); });
+          const approved = new Promise<void>(approve => { questions.set(id, { document, approve }); });
           try {
-            yield { result: { asked: true, confirmation: { ...done.question, id, caller: "HTML artifact " + JSON.stringify(basename(req.path)) } } };
+            yield { result: { asked: true, confirmation: { ...done.question, id, caller: "Page " + JSON.stringify(basename(req.path)) } } };
             await Promise.race([approved, (async () => {
               for await (const event of live) if (event.source === EventSource.PAGE) check();
               throw new ConnectError("disconnected", Code.Canceled);
@@ -199,7 +203,7 @@ export function artifactActionHandlers(world: World): Handlers {
         throw pageCallError(err);
       } finally {
         calls.delete(key);
-        if (!calls.size) active.delete(documentId);
+        if (!calls.size) active.delete(document);
       }
     },
   };

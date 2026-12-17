@@ -4498,8 +4498,8 @@ func (x *PageWatchValue) GetCleared() bool {
 	return false
 }
 
-// PageReadFailure is the error detail of a page's read or watch that was refused or failed.
-type PageReadFailure struct {
+// PageCallFailure is the error detail of a page's call that was refused or failed.
+type PageCallFailure struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// One of pageapi.ErrorCodes (pluginsdk/pageapi), for the page beside the error's text.
 	Code          string `protobuf:"bytes,1,opt,name=code,proto3" json:"code,omitempty"`
@@ -4507,20 +4507,20 @@ type PageReadFailure struct {
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *PageReadFailure) Reset() {
-	*x = PageReadFailure{}
+func (x *PageCallFailure) Reset() {
+	*x = PageCallFailure{}
 	mi := &file_codefoundry_v1_plugin_proto_msgTypes[59]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *PageReadFailure) String() string {
+func (x *PageCallFailure) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*PageReadFailure) ProtoMessage() {}
+func (*PageCallFailure) ProtoMessage() {}
 
-func (x *PageReadFailure) ProtoReflect() protoreflect.Message {
+func (x *PageCallFailure) ProtoReflect() protoreflect.Message {
 	mi := &file_codefoundry_v1_plugin_proto_msgTypes[59]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -4532,12 +4532,12 @@ func (x *PageReadFailure) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use PageReadFailure.ProtoReflect.Descriptor instead.
-func (*PageReadFailure) Descriptor() ([]byte, []int) {
+// Deprecated: Use PageCallFailure.ProtoReflect.Descriptor instead.
+func (*PageCallFailure) Descriptor() ([]byte, []int) {
 	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{59}
 }
 
-func (x *PageReadFailure) GetCode() string {
+func (x *PageCallFailure) GetCode() string {
 	if x != nil {
 		return x.Code
 	}
@@ -7468,7 +7468,7 @@ const file_codefoundry_v1_plugin_proto_rawDesc = "" +
 	"\x04code\x18\x04 \x01(\tR\x04code\x12\x18\n" +
 	"\arefused\x18\x05 \x01(\bR\arefused\x12\x18\n" +
 	"\acleared\x18\x06 \x01(\bR\acleared\"%\n" +
-	"\x0fPageReadFailure\x12\x12\n" +
+	"\x0fPageCallFailure\x12\x12\n" +
 	"\x04code\x18\x01 \x01(\tR\x04code\"7\n" +
 	"\rFrontendAsset\x12\x12\n" +
 	"\x04mime\x18\x01 \x01(\tR\x04mime\x12\x12\n" +
@@ -7838,7 +7838,7 @@ var file_codefoundry_v1_plugin_proto_goTypes = []any{
 	(*PageWatch)(nil),                      // 61: codefoundry.v1.PageWatch
 	(*WatchFrontendResourcesResponse)(nil), // 62: codefoundry.v1.WatchFrontendResourcesResponse
 	(*PageWatchValue)(nil),                 // 63: codefoundry.v1.PageWatchValue
-	(*PageReadFailure)(nil),                // 64: codefoundry.v1.PageReadFailure
+	(*PageCallFailure)(nil),                // 64: codefoundry.v1.PageCallFailure
 	(*FrontendAsset)(nil),                  // 65: codefoundry.v1.FrontendAsset
 	(*SurfaceToast)(nil),                   // 66: codefoundry.v1.SurfaceToast
 	(*SurfaceUpdate)(nil),                  // 67: codefoundry.v1.SurfaceUpdate

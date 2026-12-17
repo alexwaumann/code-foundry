@@ -53,11 +53,12 @@ function host(theme: { scheme: string; slots: Record<string, string> }) {
     const answer = (command: string, args: { path?: string; revision?: string }) => {
       const given = served?.answers ?? {};
       const data = given[`${command} ${args.path ?? ""} ${args.revision ?? ""}`] ?? given[command];
-      return data === undefined ? { ok: false, reason: "failed", error: `No answer to ${command}`, code: "not-found" } : { ...ok, data };
+      return data === undefined ? { ok: false, error: `No answer to ${command}`, code: "not-found" } : { ...ok, data };
     };
     const disk = new Map<string, { text: string; revision: string }>();
     const watches = new Map<number, string>();
-    const ok = { ok: true, asked: false, exitCode: 0, message: "" };
+    const marks = new Map<string, string>();
+    const ok = { ok: true, message: "" };
     const full = ({ path, base }: { path: string; base?: string }) => (base && !path.startsWith("/") ? `${base}/${path}` : path);
     const stat = (path: string) => {
       const at = disk.get(path);
@@ -69,11 +70,14 @@ function host(theme: { scheme: string; slots: Record<string, string> }) {
       if (!at) return { ok: false, error: "Nothing is there.", code: "not-found" };
       const bytes = new TextEncoder().encode(at.text);
       if (command === "file.url") return { ...ok, data: { url: `data:image/svg+xml,${encodeURIComponent(at.text)}#${at.revision}`, mime: "image/svg+xml", size: bytes.length, revision: at.revision } };
-      // A mark here is all of the text up to it.
-      if (args.after && !at.text.startsWith(args.after)) return { ok: false, error: "It was written anew.", code: "changed" };
-      const offset = args.tail ? Math.max(0, bytes.length - (args.length ?? 0)) : args.after ? new TextEncoder().encode(args.after).length : args.offset ?? 0;
+      // A mark is a short token, as the daemon's is, for all of the text up to it.
+      const before = args.after === undefined ? undefined : marks.get(args.after);
+      if (args.after && (before === undefined || !at.text.startsWith(before))) return { ok: false, error: "It was written anew.", code: "changed" };
+      const offset = args.tail ? Math.max(0, bytes.length - (args.length ?? 0)) : before !== undefined ? new TextEncoder().encode(before).length : args.offset ?? 0;
       const end = Math.min(bytes.length, offset + (args.length ?? 2 ** 20));
-      return { ...ok, data: { revision: at.revision, size: bytes.length, offset, mark: new TextDecoder().decode(bytes.slice(0, end)), binary: false, text: new TextDecoder().decode(bytes.slice(offset, end)), ...(end < bytes.length && { next: end }) } };
+      const mark = `m${String(marks.size)}`;
+      marks.set(mark, new TextDecoder().decode(bytes.slice(0, end)));
+      return { ...ok, data: { revision: at.revision, size: bytes.length, offset, mark, binary: false, text: new TextDecoder().decode(bytes.slice(offset, end)), ...(end < bytes.length && { next: end }) } };
     };
     self.write = (path, text) => {
       if (text === null) disk.delete(path);
@@ -141,7 +145,7 @@ function theme(id: string) {
 export async function openPluginPage(page: Page, entry: string, themeId: string): Promise<void> {
   const dir = path.dirname(repo(entry));
   const imports = Object.fromEntries(Object.entries(MODULES).map(([name, file]) => [name, `/cf/${file}.js`]));
-  const head = `<script type="importmap">${JSON.stringify({ imports })}</script><script>(${host.toString()})(${JSON.stringify(theme(themeId))})</script><script>${readFileSync(repo("gui/frontend/src/components/plugin/pageClient.js"), "utf8")}</script>`;
+  const head = `<script type="importmap">${JSON.stringify({ imports })}</script><script>(${host.toString()})(${JSON.stringify(theme(themeId))})</script><script>${["internal/bridge/calls.js", "gui/frontend/src/components/plugin/pageClient.js"].map((file) => readFileSync(repo(file), "utf8")).join("")}</script>`;
   await page.route("**/cf/**", (route) => {
     const { pathname } = new URL(route.request().url());
     const file = pagelibRoute(pathname);

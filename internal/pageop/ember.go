@@ -217,7 +217,9 @@ func emberError(err error) error {
 		code = pageapi.Invalid
 	case errors.Is(err, ember.ErrNotFound):
 		code = pageapi.NotFound
-	case errors.Is(err, context.DeadlineExceeded), errors.Is(err, ember.ErrClosed):
+	case errors.Is(err, context.DeadlineExceeded):
+		code = pageapi.Timeout
+	case errors.Is(err, ember.ErrClosed):
 		code = pageapi.Unavailable
 	}
 	return &pageapi.Error{Code: code, Err: err}

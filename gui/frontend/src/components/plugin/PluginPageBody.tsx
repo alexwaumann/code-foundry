@@ -17,7 +17,7 @@ import { useReviewPreferences } from "./reviewPreferences";
 import { navigationAsks } from "./pageAction";
 import { useThreadPrompt } from "./useThreadPrompt";
 import { callFrontend, requestPageBackend, type PluginPage } from "@/api/plugin";
-import { pageFailure } from "@/api/pageFailure";
+import { cancelled, failed, noGesture, pageFailure, tooManyCalls } from "@/api/pageFailure";
 import { watchFrontendResources } from "@/api/pageWatches";
 import { errorMessage } from "@/api/stream";
 import { NativePage, type PageHandle, type PageMessage } from "@/components/files/NativePage";
@@ -29,7 +29,6 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { frameChordOf } from "@/keys/frameKeys";
 import { notify } from "@/lib/notify";
 import { addPageError, documentErrorOf, documentFailureOf, type PageError } from "@/lib/pageErrors";
-import { MOVED_FIELDS, removedCallOf } from "@/lib/removedFeeds";
 import { useActiveTheme } from "@/lib/theme";
 import type { PageDocument } from "@/components/files/pageDocuments";
 import { useShellPane } from "@/shell/paneContext";
@@ -40,6 +39,7 @@ import { PageCaptureContext } from "./pageCapture";
 import { loadPreferences, rememberTab, savePreferences, tabState } from "./pageState";
 import { documentSource } from "./documentSource";
 import { changeShared, surfaceOf, useSharedPreferences, type SharedValues } from "./sharedPreferences";
+import type { PageResult } from "@/pagelib/result";
 import type { DiffLocation, PullRequestDiffLocation, ViewLocation } from "@/pagelib/view";
 import type { LocationWrite } from "./locationWrites";
 
@@ -59,6 +59,8 @@ const answers: Readonly<Record<string, "response" | "resource" | "result">> = {
   "cf:view:act": "result", "cf:view:watchResource": "resource", "cf:view:read": "response", "cf:view:invoke": "response", "cf:view:request": "response", "cf:view:dialog": "response",
   "cf:view:dictate": "response", "cf:view:fetch": "response", "cf:view:credential": "response", "cf:view:credentialStatus": "response", "cf:view:credentialFetch": "response",
 };
+
+const noCalls = failed("unavailable", "this page has no access to Code Foundry");
 
 /** What stays with a document when another tab takes it. */
 interface DocumentMemory {
@@ -202,7 +204,7 @@ function DocumentBody({ page, version, identity, tabId, provider, location, setL
       call.controller.abort();
       calls.current.delete(seq);
       if (call.readOnly) park(handle.current, seq);
-      else handle.current?.post({ type: "cf:view:response", id: seq, result: { ok: false, reason: "cancelled", error: "Action cancelled" } }, "*");
+      else handle.current?.post({ type: "cf:view:response", id: seq, result: cancelled }, "*");
     }
   }, [hidden, feeds, fetches, prefetches, background]);
   const mounted = useRef({ instance, binding: id ?? "", version });
@@ -302,7 +304,6 @@ function DocumentBody({ page, version, identity, tabId, provider, location, setL
       model: page.model ?? null,
       actions: page.actions ?? [],
       requests: page.details.requests ?? [],
-      moved: MOVED_FIELDS,
       reads: page.bundle?.reads ?? [],
       commands: page.bundle?.commands ?? [],
       version,
@@ -373,11 +374,6 @@ function DocumentBody({ page, version, identity, tabId, provider, location, setL
       if (error) onErrors(list => addPageError(list, error));
       return;
     }
-    const removed = removedCallOf(msg);
-    if (removed) {
-      if (typeof msg.instance !== "string" || msg.instance === instance) onErrors(list => addPageError(list, removed));
-      return;
-    }
     if (msg.type === "cf:view:loading") {
       setWaiting(true);
       return;
@@ -417,7 +413,7 @@ function DocumentBody({ page, version, identity, tabId, provider, location, setL
       // A call of a target that the page has left since, or of none. It never runs for this one.
       const answer = answers[String(msg.type)];
       if (answer && Number.isSafeInteger(msg.id)) {
-        port.post({ type: "cf:view:" + answer, id: msg.id, ...(answer === "result" ? { ok: false } : { result: { ok: false, reason: "cancelled", error: "The page was given another target" } }) }, "*");
+        port.post({ type: "cf:view:" + answer, id: msg.id, ...(answer === "result" ? { ok: false } : { result: failed("cancelled", "the page was given another target") }) }, "*");
       }
       return;
     }
@@ -455,7 +451,7 @@ function DocumentBody({ page, version, identity, tabId, provider, location, setL
       }
       return;
     }
-    if (fetches.receive(msg, port, { instance, binding: id ?? "" }, !id ? "This page cannot make requests" : hidden && !background && "Requests are paused while this tab is hidden")) return;
+    if (fetches.receive(msg, port, { instance, binding: id ?? "" }, !id ? noCalls : hidden && !background && failed("unavailable", "requests are paused while this tab is hidden"))) return;
     if (msg.type === "cf:view:reviewPreference") {
       const entry = usePluginSurfacesStore.getState().watches[watchKey];
       if (id && !capture && !hidden && entry?.phase === "live" && !entry.error && entry.instance === instance &&
@@ -475,7 +471,7 @@ function DocumentBody({ page, version, identity, tabId, provider, location, setL
       const watch = msg.type === "cf:view:watchResource";
       const hostRead = watch || msg.type === "cf:view:read";
       if (resources.current?.has(seq)) return;
-      const respond = (result: object) => {
+      const respond = (result: PageResult<unknown>) => {
         if (handle.current === port) port.post({ type: watch ? "cf:view:resource" : "cf:view:response", id: seq, result }, "*");
       };
       const input = credential ? credentialArgs(msg.type, args) : null;
@@ -486,16 +482,24 @@ function DocumentBody({ page, version, identity, tabId, provider, location, setL
       }
       const allowed = backend ? page.details.requests : readOnly ? page.bundle?.reads : page.bundle?.commands;
       const entry = usePluginSurfacesStore.getState().watches[watchKey];
-      const permitted = typeof command === "string" && (windowPrompt ? !dictation.request && !dialog
-        : dictate ? canDictate && !dialog && !windowDialog.request : credential
-        ? input && (readOnly || !hidden) && !capture && /^[A-Za-z0-9._-]{1,128}$/.test(command)
-        : allowed?.includes(command));
-      if (!id || !permitted ||
-        (hidden && !readOnly) || (!readOnly && (capture || !(credential || dictate ? port.present() : gesture()))) || (!watch && calls.current.size >= 8) ||
-        entry?.phase !== "live" || entry.error || entry.instance !== instance ||
-        entry.page?.preferencesId !== id || entry.version !== version || msg.version !== version ||
-        !args || typeof args !== "object" || Array.isArray(args)) {
-        respond({ ok: false, error: "Command unavailable for this page or gesture", ...(hostRead && { code: "failed" }) });
+      const known = typeof command === "string" && (windowPrompt || dictate
+        || (credential ? !!input && /^[A-Za-z0-9._-]{1,128}$/.test(command) : !!allowed?.includes(command)));
+      const given = !!args && typeof args === "object" && !Array.isArray(args) ? args : null;
+      const refused = !id ? noCalls
+        : !known || !given ? failed("invalid", credential
+          ? "a key is named with up to 128 letters, digits, dots, hyphens and underscores, and its request takes one URL"
+          : `this plugin has no ${backend ? "request" : readOnly ? "read" : "action"} ${JSON.stringify(command)} for its pages`)
+        : capture && (credential || !readOnly) ? failed("unavailable", "a picture of the page changes nothing")
+        : hidden && !readOnly ? failed("unavailable", "this runs only while the page's tab is on screen")
+        : windowPrompt && (dictation.request || dialog) || dictate && (dialog || windowDialog.request) ? failed("unavailable", "another dialog is open")
+        : dictate && !canDictate ? failed("unavailable", "dictation is not available")
+        : !readOnly && !(credential || dictate ? port.present() : gesture()) ? noGesture
+        : !watch && calls.current.size >= 8 ? tooManyCalls
+        : entry?.phase !== "live" || entry.error || entry.instance !== instance || entry.page?.preferencesId !== id ||
+          entry.version !== version || msg.version !== version ? failed("unavailable", "the plugin has just changed: call again")
+        : null;
+      if (refused || !id || !given || typeof command !== "string") {
+        respond(refused ?? noCalls);
         return;
       }
       const fields = hostRead ? selectedFields(msg.select) : {};
@@ -518,7 +522,7 @@ function DocumentBody({ page, version, identity, tabId, provider, location, setL
       const asks = msg.type === "cf:view:invoke" ? navigationAsks(command) : undefined;
       const call: { controller: AbortController; readOnly: boolean; asks: typeof asks; done?: true } = { controller, readOnly, asks };
       calls.current.set(seq, call);
-      const promise = windowPrompt ? windowDialog.open(command, args, controller.signal)
+      const promise: Promise<PageResult<unknown>> = windowPrompt ? windowDialog.open(command, args, controller.signal)
         : dictate ? dictation.start(controller.signal) : input?.url
         ? credentialFetch({ instance, binding: id }, command, input.url, controller.signal)
         : credential
@@ -528,7 +532,7 @@ function DocumentBody({ page, version, identity, tabId, provider, location, setL
         : runFrontendCall({ ...request, command, readOnly, ...(!readOnly && msg.yes === true && { yes: true }) }, controller.signal, prompt, asks?.signal);
       void promise
         .then(async result => {
-          if ((backend || msg.type === "cf:view:invoke") && "ok" in result && result.ok && !controller.signal.aborted) {
+          if ((backend || msg.type === "cf:view:invoke") && result.ok && !controller.signal.aborted) {
             call.done = true;
             await resources.current?.settled();
           }
@@ -538,15 +542,15 @@ function DocumentBody({ page, version, identity, tabId, provider, location, setL
             selection.current = { port, token, until: performance.now() + 1500, version, fromMenu: false };
             port.post({ type: "cf:view:response", id: seq, result, selection: token }, "*");
           } else respond(result);
-          if (!("exitCode" in result) || !result.ok || result.exitCode || result.asked) return;
-          if (msg.type === "cf:view:read" && command === "pr.reviewers") review.searched(args, result.data);
+          if (!result.ok) return;
+          if (msg.type === "cf:view:read" && command === "pr.reviewers") review.searched(given, result.data);
           if (msg.type !== "cf:view:invoke") return;
-          if (command === "pr.review.request") review.requested(args);
+          if (command === "pr.review.request") review.requested(given);
           if (inHostTab && command === "pr.revert" && page.bundle?.commands?.includes("pr.show")) {
-            void followRevert(request, page.model, args, result.data, controller.signal);
+            void followRevert(request, page.model, given, result.data, controller.signal);
           }
         }, (err: unknown) => {
-          if (!controller.signal.aborted) respond({ ok: false, reason: "failed", ...(hostRead ? pageFailure(err) : { error: errorMessage(err) }) });
+          if (!controller.signal.aborted) respond(pageFailure(err));
         })
         .finally(() => {
           if (calls.current.get(seq)?.controller === controller) calls.current.delete(seq);
@@ -688,8 +692,7 @@ export function PluginPageBody({ page, version, identity, tabId, location, setLo
     if (mode === "custom") setFailure(null);
   }, [tabId, identity]);
   const fail = useCallback((reason: string, stalled = false) => { setFailure({ reason, stalled }); }, []);
-  // Whoever develops the plugin sees them on the page, everyone else next to its details. But a
-  // page that calls what was removed shows nothing in that place, so everyone sees why.
+  // Whoever develops the plugin sees them on the page, everyone else next to its details.
   const [errors, setErrors] = useState<readonly PageError[]>([]);
   const { watchKey, instance } = useViewCtx();
   // A frontend-only version identifies the package. For an executable
@@ -707,9 +710,7 @@ export function PluginPageBody({ page, version, identity, tabId, location, setLo
   const plugin = usePluginSurfacesStore(s => s.watches[watchKey]?.plugin);
   const dev = usePluginsStore(s => !!plugin && !!s.byName[plugin]?.dev);
   const failed = mode === "custom" && !!failure;
-  // What a page got nothing from is mostly why it failed, and its own words for that say little.
-  const gone = errors.filter(({ code }) => code === "removed");
-  const reason = failed ? [failure.reason, ...gone.map(({ message }) => message)].filter(Boolean).join(" ") : "";
+  const reason = failed ? failure.reason : "";
   useEffect(() => {
     if (!available) capture?.publish({ error: "WebKit is unavailable for the custom page" });
     else if (failed) capture?.publish({ error: "the custom page failed to load or render" + (reason && ": " + reason) });
@@ -729,7 +730,7 @@ export function PluginPageBody({ page, version, identity, tabId, location, setLo
   if (!available) return fallback;
   return (
     <>
-      {(failed || (!custom && !provider) || (errors.length > 0 && (dev || !custom || gone.length > 0))) && <div className="shrink-0 border-b border-cf-divider bg-cf-surface px-4 py-1.5">
+      {(failed || (!custom && !provider) || (errors.length > 0 && (dev || !custom))) && <div className="shrink-0 border-b border-cf-divider bg-cf-surface px-4 py-1.5">
         <div className="flex items-center gap-1">
           <Button size="xs" variant={custom ? "secondary" : "ghost"} aria-pressed={custom} className="min-w-0" onClick={() => { switchTo("custom"); }}>
             <span className="truncate">{failed ? "Retry " : ""}{provider ?? page.title}</span>

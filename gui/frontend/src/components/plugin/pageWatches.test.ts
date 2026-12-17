@@ -23,7 +23,7 @@ beforeEach(() => {
   watches = new PageWatches(feeds, {
     open: (session, signal) => watchFakes.watchFrontendResources({}, session, signal),
     tell: values => { told.push(values); },
-    lost: err => ConnectError.from(err).code === Code.PermissionDenied ? { ok: false, revoked: true, error: "untrusted" } : null,
+    lost: err => ConnectError.from(err).code === Code.PermissionDenied ? { ok: false, code: "untrusted", error: "not trusted" } : null,
   });
 });
 afterEach(() => { watches.clear(); feeds.dispose(); vi.useRealTimers(); });
@@ -176,7 +176,7 @@ it("ends them all when the page may watch nothing any more", async () => {
   await settled();
   watchDaemon.streams[0]?.end(new ConnectError("no", Code.PermissionDenied));
   await vi.advanceTimersByTimeAsync(60_000);
-  expect(told).toEqual([[1, 2].map(id => ({ id, result: { ok: false, revoked: true, error: "untrusted" }, ended: true }))]);
+  expect(told).toEqual([[1, 2].map(id => ({ id, result: { ok: false, code: "untrusted", error: "not trusted" }, ended: true }))]);
   expect(watchDaemon.streams).toHaveLength(1);
   expect(watches.has(1)).toBe(false);
 });

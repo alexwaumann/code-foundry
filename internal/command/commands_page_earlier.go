@@ -1,0 +1,57 @@
+package command
+
+import (
+	"regexp"
+
+	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/internal/bridge"
+)
+
+// removedCall is a part of window.cf, window.cfView or @cf/view that is gone.
+type removedCall struct {
+	use           *regexp.Regexp
+	name, instead string
+}
+
+// removedCalls are in the order they are told.
+var removedCalls = []removedCall{
+	{regexp.MustCompile(`\bcf\.(?:on|off)\s*\(`), "cf.on", "cf.watch(name, args, fn) follows a resource"},
+	{regexp.MustCompile(`\bcfView\.on\s*\(`), "cfView.on", "cfView.watch(name, args, fn) follows a resource"},
+	{regexp.MustCompile(`\buseEvent\b`), "useEvent", "useResource follows a resource"},
+	{regexp.MustCompile(`\bprefetchPullRequest\b`), "prefetchPullRequest", `prefetch("pr.detail", target), and call what it returns to end it`},
+	{regexp.MustCompile(`\bcfView\.permissions\b`), "cfView.permissions", "a trusted page may use everything, so ask for nothing; cfView.workInBackground() keeps it working behind another tab"},
+}
+
+func init() {
+	pageListChecks = append(pageListChecks, pageListCheck{WarnRemovedCalls, func(p page) []string {
+		var names []string
+		for _, c := range removedCalls {
+			if c.use.MatchString(p.text) {
+				names = append(names, c.name+" ("+c.instead+")")
+			}
+		}
+		return names
+	}})
+}
+
+// EarlierContract is what a page's document has of an earlier contract, as problems of a page
+// check: the address or the marker it starts with, and each call that is gone.
+func EarlierContract(document string) []*v1.PageCheckProblem {
+	var out []*v1.PageCheckProblem
+	add := func(call, message string) {
+		out = append(out, &v1.PageCheckProblem{Kind: "bridge", Call: call, Code: "outdated", Message: message, Count: 1})
+	}
+	p := pageOf(document)
+	if p.earlier {
+		add(bridge.OldPath, earlierBridge)
+	}
+	if p.earlierSelf {
+		add("<!-- cf:artifact -->", earlierArtifact)
+	}
+	for _, c := range removedCalls {
+		if c.use.MatchString(document) {
+			add(c.name, "it is gone: "+c.instead)
+		}
+	}
+	return out
+}

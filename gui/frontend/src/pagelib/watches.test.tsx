@@ -248,7 +248,7 @@ it("refuses arguments that are no JSON", async () => {
   const listener = vi.fn();
   watch(listener, { number: 4n });
   await settled();
-  expect(listener.mock.calls).toEqual([[{ ok: false, code: "invalid", error: "Invalid resource arguments" }]]);
+  expect(listener.mock.calls).toEqual([[{ ok: false, code: "invalid", error: "the arguments of pr.detail are not JSON" }]]);
   expect(sent("watchResource")).toEqual([]);
 });
 

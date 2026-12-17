@@ -27,5 +27,5 @@ export function openLink(href: string, base: string, tell: ((error: string) => v
   const path = localPath(href);
   tell?.("");
   const opened = path === null ? client.invoke("url.open", { url: href }) : client.invoke("file.open", { path, base, ...linkLines(href) });
-  void opened.then((result) => { if (!result.ok && result.reason !== "cancelled") tell?.(result.error); });
+  void opened.then((result) => { if (!result.ok && result.code !== "cancelled") tell?.(result.error); });
 }

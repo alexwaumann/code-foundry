@@ -1,7 +1,7 @@
 import { expect, it, vi } from "vitest";
 import type { ViewClient } from "@/pagelib/view";
 import { documentSource } from "./documentSource";
-import client from "./pageClient.js?raw";
+import { pageClient as client } from "./pageCalls";
 import { testPageChannel } from "./testPageChannel";
 
 function load(artifact: boolean) {
@@ -22,19 +22,23 @@ function load(artifact: boolean) {
   return { ...channel, page: bridge, sdk: bridge.cfView };
 }
 
-it("only includes the permission interface for self-contained artifact documents", () => {
+it("lets only a self-contained document ask to work while its tab is hidden", () => {
   expect(documentSource("<main/>")).not.toContain("<script data-artifact>");
-  expect(load(false).sdk.permissions).toBeUndefined();
+  expect(load(false).sdk).not.toHaveProperty("workInBackground");
+  const { sdk, post } = load(true);
+  sdk.workInBackground?.(); // also before it is connected
+  expect(post).toHaveBeenCalledExactlyOnceWith({ type: "cf:view:background" });
   const src = documentSource("<main/>", { artifact: true });
   expect(src.indexOf("<script data-artifact>")).toBeGreaterThan(0);
   expect(src.indexOf("<script data-artifact>")).toBeLessThan(src.indexOf("<main/>"));
   expect(src).not.toContain("cf-package://");
 });
 
-it.each([true, false])("has read and watch under the name that other pages have them by (artifact %s)", artifact => {
+it.each([true, false])("has the four calls under the name that other pages have them by (artifact %s)", artifact => {
   const { page, sdk } = load(artifact);
-  expect(page.cf).toEqual(Object.fromEntries(Object.entries(sdk).filter(([name]) => name === "read" || name === "watch")));
-  expect(Object.keys(page.cf)).toEqual(["read", "watch"]);
+  const of = Object.entries(sdk).filter(([name]) => ["read", "watch", "invoke", "fetch"].includes(name));
+  expect(page.cf).toEqual(Object.fromEntries(of));
+  expect(of).toHaveLength(4);
 });
 
 it.each([true, false])("uses the credential gesture for setup and read cancellation for service calls (artifact %s)", async artifact => {
@@ -52,7 +56,7 @@ it.each([true, false])("uses the credential gesture for setup and read cancellat
   const read = credentials.fetch("tracker", url, controller.signal);
   expect(post).toHaveBeenCalledWith({ type: "cf:view:credentialFetch", id: 2, version: 1, command: "tracker", args: { url } });
   controller.abort();
-  await expect(read).resolves.toMatchObject({ ok: false, reason: "cancelled" });
+  await expect(read).resolves.toMatchObject({ ok: false, code: "cancelled" });
   expect(post).toHaveBeenCalledWith({ type: "cf:view:cancelRead", id: 2 });
 });
 
@@ -72,7 +76,7 @@ it("keeps credential values and plugin identity out of the SDK calls", async () 
   const edit = credentials.configure("tracker", controller.signal);
   expect(post).toHaveBeenCalledWith({ type: "cf:view:credential", id: 2, version: 2, command: "tracker", args: {} });
   controller.abort();
-  await expect(edit).resolves.toMatchObject({ ok: false, reason: "cancelled" });
+  await expect(edit).resolves.toMatchObject({ ok: false, code: "cancelled" });
   expect(post).toHaveBeenCalledWith({ type: "cf:view:cancelInvoke", id: 2 });
   receive("snapshot", { instance: "demo", version: 3, theme: {}, scheme: "light", capture: true });
   await expect(credentials.configure("tracker")).resolves.toMatchObject({ ok: false });
@@ -82,7 +86,7 @@ it("sends an artifact's early reads at once and holds a plugin's until it is con
   const { sdk, post, receive } = load(true);
   const read = sdk.read("pr.viewer");
   expect(post).toHaveBeenCalledWith({ type: "cf:view:read", id: 1, command: "pr.viewer", args: {}, version: 1 });
-  const result = { ok: true, asked: false, data: { authenticated: false }, exitCode: 0, message: "" };
+  const result = { ok: true, data: { authenticated: false } };
   receive("response", { id: 1, result });
   await expect(read).resolves.toEqual(result);
   const plugin = load(false);
@@ -100,28 +104,9 @@ it("forwards an artifact's explicit thread id without adding a caller", async ()
   const { sdk, post, receive } = load(true);
   const read = sdk.read("thread.get", { id: "s-1" });
   expect(post).toHaveBeenCalledWith({ type: "cf:view:read", id: 1, command: "thread.get", args: { id: "s-1" }, version: 1 });
-  const result = { ok: true, asked: false, data: { id: "s-1" }, exitCode: 0, message: "" };
+  const result = { ok: true, data: { id: "s-1" } };
   receive("response", { id: 1, result });
   await expect(read).resolves.toEqual(result);
-});
-
-it("answers a page that still asks for permissions: all allowed once it may use the API, nothing asked", async () => {
-  const { sdk, post, receive } = load(true);
-  const permissions = sdk.permissions;
-  if (!permissions) throw new Error("expected permissions API");
-  const listen = vi.fn(), answered = vi.fn();
-  permissions.subscribe(listen)();
-  const answers = permissions.request(["pr.read", "projects.read"]);
-  void answers.then(answered);
-  await Promise.resolve();
-  expect(answered).not.toHaveBeenCalled();
-  receive("snapshot", { instance: "demo", version: 1, theme: {}, scheme: "light" });
-  await expect(answers).resolves.toEqual({ ok: true, data: { "pr.read": "allow", "projects.read": "allow" } });
-  expect(post).not.toHaveBeenCalled();
-  expect(listen).not.toHaveBeenCalled();
-  // The one group that says what the page needs: its hidden tab keeps working.
-  await expect(permissions.request(["background.active"])).resolves.toEqual({ ok: true, data: { "background.active": "allow" } });
-  expect(post).toHaveBeenCalledExactlyOnceWith({ type: "cf:view:background" });
 });
 
 it("registers named dialogs only for plugins and consumes a confirmed gesture once", async () => {

@@ -1,13 +1,13 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { Code, ConnectError } from "@connectrpc/connect";
-import { PageReadFailureSchema } from "@/gen/codefoundry/v1/plugin_pb";
+import { PageCallFailureSchema } from "@/gen/codefoundry/v1/plugin_pb";
 import { PREFETCH_BACKOFF_MS, PREFETCH_DWELL_MS, PREFETCH_KEPT_MS, PREFETCH_MAX_CONCURRENT, PREFETCH_MAX_PER_WINDOW, resetPrefetch } from "@/stores/prefetch";
 import { PagePrefetches } from "./pagePrefetches";
 
 beforeEach(() => { vi.useFakeTimers(); resetPrefetch(); });
 afterEach(() => { vi.useRealTimers(); });
 
-const failure = (code: string) => new ConnectError("no such commit", Code.FailedPrecondition, undefined, [{ desc: PageReadFailureSchema, value: { code } }]);
+const failure = (code: string) => new ConnectError("no such commit", Code.FailedPrecondition, undefined, [{ desc: PageCallFailureSchema, value: { code } }]);
 
 function page() {
   const post = vi.fn();

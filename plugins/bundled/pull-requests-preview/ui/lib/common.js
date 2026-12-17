@@ -29,16 +29,13 @@ export function useActions() {
         try {
             const result = await invoke();
             if (!result.ok) {
-                if (result.reason !== "declined" && result.reason !== "cancelled") {
+                if (result.code !== "declined" && result.code !== "cancelled") {
                     setNotice({ error: true, message: result.error });
                 }
             }
-            else if (result.asked || result.exitCode) {
-                setNotice({ error: true, message: result.message || "The action did not complete." });
-            }
             else {
                 if (typeof success === "function")
-                    success(result.message, result.data);
+                    success(result.message ?? "", result.data);
                 else if (success)
                     setNotice({ error: false, message: success });
                 return true;

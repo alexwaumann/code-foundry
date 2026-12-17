@@ -74,7 +74,7 @@ func TestArtifactActionWithYes(t *testing.T) {
 	e := newPageEnv(t)
 	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
 	defer cancel()
-	p := e.artifact(t, "activity.html", "<!-- cf:artifact -->activity")
+	p := e.artifact(t, "activity.html", "<!-- cf:artifact v1 -->activity")
 	var ran atomic.Int32
 	reg := command.NewRegistry()
 	if err := reg.Register(revertCommand(&ran)); err != nil {

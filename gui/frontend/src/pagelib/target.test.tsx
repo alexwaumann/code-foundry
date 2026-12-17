@@ -163,7 +163,7 @@ describe("another target for a page that is up", () => {
     const reads = sent("read").length;
     const fetches = sent("fetch").length;
     deliver("snapshot", next);
-    for (const call of calls) expect(await settled(call)).toMatchObject({ ok: false, reason: "cancelled" });
+    for (const call of calls) expect(await settled(call)).toMatchObject({ ok: false, code: "cancelled" });
     expect(await settled(acted)).toBe(false);
     await changed(view, next);
     // Nothing that waited for a place is sent for the new target.
@@ -174,7 +174,7 @@ describe("another target for a page that is up", () => {
     // Places are free again.
     const read = view.read("pr.viewer");
     const id = sent("read").at(-1)?.id;
-    deliver("response", { id, result: { ok: true, asked: false, exitCode: 0, data: "new" } });
+    deliver("response", { id, result: { ok: true, data: "new" } });
     expect(await settled(read)).toMatchObject({ ok: true, data: "new" });
   });
 
@@ -183,7 +183,7 @@ describe("another target for a page that is up", () => {
     deliver("snapshot", { ...snap, reads: ["pr.viewer"] });
     const heard: string[] = [];
     const at = () => view.getSnapshot<{ path: string }>()?.model.path ?? "";
-    const end = (r: { ok: true } | { ok: false; reason?: string }) => (r.ok ? "ok" : r.reason ?? "");
+    const end = (r: { ok: true } | { ok: false; code: string }) => (r.ok ? "ok" : r.code);
     const retry = () => view.read("pr.viewer").then((r) => { heard.push(`again ${end(r)} at ${at()}`); });
     void view.read("pr.viewer").then((r) => {
       heard.push(`read ${end(r)} at ${at()}`);
@@ -235,8 +235,6 @@ describe("another target for a page that is up", () => {
       void view.fetch("https://api.test/");
       void view.act("click");
       view.watch("pr.viewer", {}, () => {});
-      // oxlint-disable-next-line typescript/no-deprecated
-      view.on("thread");
       view.remember({ fold: 1 });
       view.rememberDraft("draft");
     };
@@ -426,7 +424,7 @@ describe("another target for a page that is up", () => {
     deliver("snapshot", next);
     const read = view.read("pr.viewer");
     deliver("snapshot", snap);
-    expect(await settled(read)).toMatchObject({ reason: "cancelled" });
+    expect(await settled(read)).toMatchObject({ code: "cancelled" });
     await changed(view, snap);
     expect(seen).toEqual([next.instance, snap.instance]);
   });

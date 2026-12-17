@@ -147,6 +147,7 @@ func (h *Page) fetcher(ctx context.Context, m *v1.PageProxyFetchRequest) (page.A
 func PageAccessProto(a page.Access) *v1.PageAccess {
 	out := &v1.PageAccess{Path: a.Path, ArtifactId: a.ArtifactID, DocumentId: a.DocumentID, ArtifactSdk: a.ArtifactSDK, DirectPreview: a.DirectPreview, OwnerThread: a.Owner, OwnerSource: ownerSourceProto(a.How())}
 	out.Trusted, out.TrustedByUser, out.TrustRevision, out.TrustHistory = a.Trusted, a.TrustedByUser, a.TrustRevision, a.TrustHistory
+	out.UpdateDismissed = a.UpdateDismissed
 	for _, o := range a.Owners {
 		out.Owners = append(out.Owners, &v1.PageOwner{ThreadId: o.Thread, Source: ownerSourceProto(o.How)})
 	}

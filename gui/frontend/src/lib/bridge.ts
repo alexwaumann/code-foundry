@@ -1,6 +1,6 @@
 /**
  * The page↔host message contract of the bridge (docs/notes/bridge-2-gui.md): what a page
- * shown in a thread posts to its parent through `/cf/bridge.js`, and what the host
+ * shown in a thread posts to its parent through `/cf/v1/bridge.js`, and what the host
  * (stores/bridgeHost.ts) posts back. Parsing, arg filling and the reply shapes; pure.
  *
  * Every frame's src carries a nonce in its query (`?cf-nonce=<nonce>`, withNonce), and the
@@ -12,13 +12,17 @@
  * Page → host (every message carries `cf: 1` and `nonce`):
  * - `{ type: "cf:run", id, verb, args, yes }`, args an object of strings; yes: true is the
  *   page's answer to the question the command asks first, left out otherwise
- * - `{ type: "cf:removed", source }`: the page called `cf.on`, which is gone (lib/removedFeeds.ts)
- * - `{ type: "cf:removed", source, field }`: it read a part of the read `source`'s result that moved
- * - `{ type: "cf:hello" }`: the script started; the only message `cf:ready` answers
+ * - `{ type: "cf:invoke", id, name, args, yes }`: an action or a navigation of pluginsdk/pageapi,
+ *   args an object of JSON
+ * - `{ type: "cf:hello", contract }`: the script started; the only message `cf:ready` answers.
+ *   `contract` is what the page is written for, left out by a page from before there was one
+ *   (lib/outdatedPage.ts)
+ * - `{ type: "cf:gone", member }`: such a page looked for a part of `window.cf` that is gone
+ * - `{ type: "cf:refused", call, code, message }`: the script refused a call itself
  * - `{ type: "cf:bye" }`: the document goes (pagehide); its calls and watches stop
  * - `{ type: "cf:store", id, key, value }`, value a JSON text or null to remove
  *   (docs/notes/bridge-fix-storage.md)
- * - `{ type: "cf:cancel", id }`: the page gave up on a run or a fetch (its timeout)
+ * - `{ type: "cf:cancel", id }`: the page gave up on a run, an action or a fetch (its timeout)
  * - `{ type: "cf:fetch", id, url, method, headers, body, timeout }`: an HTTP request the
  *   daemon makes (PageService.ProxyFetch), headers an object of strings, body a string,
  *   timeout ms; counted with the runs (docs/notes/bridge-fetch.md)
@@ -28,15 +32,12 @@
  * (`cf:resize` and `cf:theme:ack` predate the bridge: components/files/previewGrant.ts.)
  *
  * Host → page:
- * - `{ type: "cf:ready", cf: 1, thread: { id, name } | null, theme, readOnly, storage, can, moved, refusal }`
- *   (`can` and `refusal`: what the page may use whether or not it has a thread,
- *   docs/notes/page-ownership-gui.md)
- * - `{ type: "cf:result", id, ok: true, result: { text, json } }`, or
- *   `{ type: "cf:result", id, ok: false, error: { code, message } }`; a fetch's ok result
- *   is `{ status, statusText, headers, body, url }`, whatever the status
+ * - `{ type: "cf:ready", cf: 1, thread: { id, name } | null, theme, readOnly, verbs, actions, storage, refusal }`
+ * - `{ type: "cf:result", id, result }`, result a PageResult (pagelib/result.ts): `data` is the JSON
+ *   of a run or an action, `message` its text; a fetch's `data` is
+ *   `{ status, statusText, headers, body, url }`, whatever the status
  * - `{ type: "cf:resource", values: [{ id, result, ended?, cleared? }] }`: a read's answer, or what
- *   watches have now, as cfView.read and cfView.watch give it: `{ ok: true, data }` or
- *   `{ ok: false, code, error, data? }` (`cleared`: ResourceValue). All that one change concerns is in one message, so that the page
+ *   watches have now, a PageResult too (`cleared`: ResourceValue). All that one change concerns is in one message, so that the page
  *   can draw it at once. `ended`: nothing more comes for that watch
  * - `{ type: "cf:pending", id, reason: "confirm" }`: the run waits on the user (its confirm
  *   dialog is open or queued), so the page stops its clock; `{ type: "cf:resume", id }`
@@ -44,21 +45,11 @@
  * - `{ type: "cf:storage", values }`: the page file's whole storage, after another frame
  *   of the thread wrote or a write was refused
  */
+import { artifactActions } from "@/api/artifactActions";
 import type { ArgSpecView } from "@/api/command";
-import type { ArtifactResult } from "@/api/artifactResources";
+import { failed } from "@/api/pageFailure";
 import type { PublishedTheme } from "@/api/ui";
-import { MOVED_FIELDS } from "./removedFeeds";
-
-/**
- * Why a call failed, as the page sees it. `gesture` and `timeout` are the page script's
- * own (a mutation without a click; no answer in time); the host sends the rest.
- */
-export type BridgeErrorCode = "gesture" | "declined" | "unavailable" | "invalid" | "failed" | "timeout";
-
-export interface BridgeError {
-  code: BridgeErrorCode;
-  message: string;
-}
+import type { PageFailure, PageResult } from "@/pagelib/result";
 
 /** A call's id as the page chose it, echoed back as is. */
 export type CallId = string | number;
@@ -66,8 +57,10 @@ export type CallId = string | number;
 /** A page message the host acts on; `bad` is one with an id whose rest does not parse (answered `invalid`). */
 export type PageMessage =
   | { kind: "run"; id: CallId; verb: string; args: Record<string, string>; yes?: true }
-  | { kind: "removed"; source: string; field?: string }
-  | { kind: "hello" }
+  | { kind: "invoke"; id: CallId; name: string; args: object; yes?: true }
+  | { kind: "gone" }
+  | { kind: "refused" }
+  | { kind: "hello"; contract?: number }
   | { kind: "bye" }
   | { kind: "store"; id: CallId; key: string; value: string | null }
   | { kind: "cancel"; id: CallId }
@@ -91,6 +84,8 @@ export const BRIDGE_LIMITS = {
   messageChars: 256 * 1024,
   /** The JSON of a read's or a watch's arguments (bridge.js says so first, in bytes). */
   resourceArgsChars: 8 * 1024,
+  /** The JSON of an action's. */
+  invokeArgsChars: 392 * 1024,
   /** A cf:fetch's url, method, headers and body: a 1 MiB body and some. */
   fetchChars: 1024 * 1024 + 64 * 1024,
   /** cf.fetch's timeout when the page gives none, and the longest it may ask for. */
@@ -140,7 +135,7 @@ export function nonceMatches(data: unknown, nonce: string, optional = false): bo
 /** The characters of a message's own fields the host would pass on, stopping once past the cap. */
 function messageChars(m: Record<string, unknown>): number {
   let n = 0;
-  for (const k of ["type", "verb", "source", "key", "value"]) if (typeof m[k] === "string") n += m[k].length;
+  for (const k of ["type", "verb", "key", "value"]) if (typeof m[k] === "string") n += m[k].length;
   if (typeof m.id === "string") n += m.id.length;
   const args = m.args;
   if (typeof args === "object" && args !== null && !Array.isArray(args)) {
@@ -153,7 +148,7 @@ function messageChars(m: Record<string, unknown>): number {
 }
 
 /** The messages with an id, which names the call they make or end. */
-const CALLS: ReadonlySet<string> = new Set(["cf:run", "cf:store", "cf:cancel", "cf:fetch", "cf:read", "cf:watch", "cf:unwatch"]);
+const CALLS: ReadonlySet<string> = new Set(["cf:run", "cf:invoke", "cf:store", "cf:cancel", "cf:fetch", "cf:read", "cf:watch", "cf:unwatch"]);
 
 /**
  * A bridge message from a page, or null for anything else (cf:resize, cf:theme:ack, stray
@@ -164,13 +159,16 @@ export function parsePageMessage(data: unknown): PageMessage | null {
   if (typeof data !== "object" || data === null) return null;
   const m = data as Record<string, unknown>;
   if (m.cf !== 1 || typeof m.type !== "string") return null;
-  if (m.type === "cf:hello") return { kind: "hello" };
+  if (m.type === "cf:hello") return { kind: "hello", ...(typeof m.contract === "number" && { contract: m.contract }) };
   if (m.type === "cf:bye") return { kind: "bye" };
-  if (messageChars(m) > BRIDGE_LIMITS.messageChars) return null;
-  if (m.type === "cf:removed") return typeof m.source === "string" ? { kind: "removed", source: m.source, ...(typeof m.field === "string" && { field: m.field }) } : null;
+  if (m.type === "cf:gone") return { kind: "gone" };
+  if (m.type === "cf:refused") return { kind: "refused" };
   if (!CALLS.has(m.type)) return null;
   const id = callId(m.id);
   if (id === null) return null;
+  // It may be larger than the others, and says so itself when it is too large.
+  if (m.type === "cf:invoke") return parseInvoke(id, m);
+  if (messageChars(m) > BRIDGE_LIMITS.messageChars) return null;
   if (m.type === "cf:read" || m.type === "cf:watch") return parseResource(id, m.type === "cf:read" ? "read" : "watch", m);
   if (m.type === "cf:unwatch") return { kind: "unwatch", id };
   if (m.type === "cf:fetch") return parseFetch(id, m);
@@ -190,6 +188,16 @@ export function parsePageMessage(data: unknown): PageMessage | null {
     args[k] = v;
   }
   return { kind: "run", id, verb, args, ...(m.yes === true && { yes: true }) };
+}
+
+/** A cf:invoke. Whether the app has that action, and what it takes, are checked later. */
+function parseInvoke(id: CallId, m: Record<string, unknown>): PageMessage {
+  const bad = (message: string): PageMessage => ({ kind: "bad", id, call: "cf.invoke", message });
+  if (typeof m.name !== "string" || m.name === "") return bad("cf:invoke needs a name");
+  const args = m.args ?? {};
+  if (typeof args !== "object" || Array.isArray(args)) return bad("cf:invoke args must be an object");
+  if (JSON.stringify(args).length > BRIDGE_LIMITS.invokeArgsChars) return bad("cf:invoke args are too large");
+  return { kind: "invoke", id, name: m.name, args, ...(m.yes === true && { yes: true }) };
 }
 
 /** A cf:fetch, or null past BRIDGE_LIMITS.fetchChars (ignored, as any message too large). */
@@ -288,16 +296,10 @@ export interface ReadyMessage {
   readOnly: string[];
   /** Every command's name, so the page asks for a click only for one there is: a name that is no command goes to the host, which says so. */
   verbs: string[];
+  /** The same for cf.invoke. */
+  actions: string[];
   /** The page's storage: key → the value's JSON text (its file's). */
   storage: Record<string, string>;
-  /**
-   * What the page may use, whether or not it has a thread (docs/notes/page-ownership-gui.md):
-   * a trusted page no thread owns has storage and fetch with `thread` null.
-   * A page script from before this field reads storage and fetch as there iff `thread` is.
-   */
-  can: { storage: boolean; fetch: boolean; read: boolean };
-  /** By read, the places of what moved in its result, for the script to say that the page still looks there. */
-  moved: Readonly<Record<string, readonly string[]>>;
   /** Why the page may use nothing ("" when it may): every call it makes is refused with it. */
   refusal: string;
 }
@@ -323,9 +325,8 @@ export function readyMessage(
     theme,
     readOnly: some ? [...readOnly].sort() : [],
     verbs: some ? [...verbs].sort() : [],
+    actions: some ? [...artifactActions] : [],
     storage: some ? { ...storage } : {},
-    can: { storage: some, fetch: some, read: some },
-    moved: MOVED_FIELDS,
     refusal: access.kind === "none" ? access.refusal : "",
   };
 }
@@ -358,30 +359,32 @@ export interface FetchResult {
   url: string;
 }
 
-export type ResultMessage =
-  | { type: "cf:result"; id: CallId; ok: true; result: { text: string; json: unknown } }
-  | { type: "cf:result"; id: CallId; ok: true; result: FetchResult }
-  | { type: "cf:result"; id: CallId; ok: false; error: BridgeError; result?: { text: string; json: unknown } };
-
-export function okResult(id: CallId, res: { message: string; resultJson: string }): ResultMessage {
-  return { type: "cf:result", id, ok: true, result: { text: res.message, json: resultJson(res.resultJson) } };
+export interface ResultMessage {
+  type: "cf:result";
+  id: CallId;
+  result: PageResult<unknown>;
 }
 
-export function fetchResult(id: CallId, res: FetchResult): ResultMessage {
-  return { type: "cf:result", id, ok: true, result: { status: res.status, statusText: res.statusText, headers: { ...res.headers }, body: res.body, url: res.url } };
+/** What a command ended with: one that ends with an exit code of its own, which a terminal shows, has failed, with what it found beside that. */
+export function runResult(res: { message: string; resultJson: string; exitCode?: number } | null): PageResult<unknown> {
+  const data = res ? resultJson(res.resultJson) : null;
+  if (res?.exitCode) return { ...failed("failed", res.message || `the command ended with code ${String(res.exitCode)}`), ...(data !== null && { data }) };
+  return { ok: true, data, ...(res?.message && { message: res.message }) };
 }
 
-/** A failed call; `declined` carries what a declined second stage already did, when it did something. */
-export function errorResult(id: CallId, error: BridgeError, declined?: { message: string; resultJson: string } | null): ResultMessage {
-  return declined
-    ? { type: "cf:result", id, ok: false, error, result: { text: declined.message, json: resultJson(declined.resultJson) } }
-    : { type: "cf:result", id, ok: false, error };
+/** The user's no. A command that asks twice may have done something before the second question. */
+export function declinedRun(res: { message: string } | null): PageFailure<never> {
+  return failed("declined", res?.message ? `the user declined, after this: ${res.message}` : "the user declined");
 }
 
-/** A read's answer, or what a watch has now. `ended`: the watch is over. `cleared`: as in WatchTold (components/plugin/pageWatches.ts). */
+export function fetchResult(res: FetchResult): PageResult<FetchResult> {
+  return { ok: true, data: { status: res.status, statusText: res.statusText, headers: { ...res.headers }, body: res.body, url: res.url } };
+}
+
+/** A read's or an action's answer, or what a watch has now. `ended`: the watch is over. `cleared`: as in WatchTold (components/plugin/pageWatches.ts). */
 export interface ResourceValue {
   id: CallId;
-  result: ArtifactResult;
+  result: PageResult<unknown>;
   ended?: true;
   cleared?: true;
 }
@@ -392,29 +395,34 @@ export interface ResourceMessage {
 }
 
 /** The refusal of a page the user has not trusted, or trusts no more. */
-export const NOT_TRUSTED: BridgeError = { code: "unavailable", message: "this page is not trusted to use Code Foundry" };
+export const NOT_TRUSTED: PageFailure<never> = failed("untrusted", "this page is not trusted to use Code Foundry");
 
 /** The refusal of a file the daemon never gives a bridge (PageAccess.unavailable_reason). */
-export function pageUnavailable(reason: string): BridgeError {
-  return { code: "unavailable", message: reason ? `Code Foundry gives this page no bridge: ${reason}` : "Code Foundry gives this page no bridge" };
+export function pageUnavailable(reason: string): PageFailure<never> {
+  return failed("untrusted", reason ? `Code Foundry gives this page no bridge: ${reason}` : "Code Foundry gives this page no bridge");
 }
 
-/** The refusal of a verb that changes something, from a page the user is not in (BridgeFrame.userPresent). */
-export function needsGesture(verb: string): BridgeError {
-  return { code: "gesture", message: `${verb} changes something, so it runs only within 5 s of a click or key press in the page: start it in the handler, before slow awaits` };
+/** The refusal of what changes something, from a page the user is not in (BridgeFrame.userPresent). */
+export function needsGesture(call: string): PageFailure<never> {
+  return failed("gesture", `${call} changes something, so it runs only within 5 s of a click or key press in the page: start it in the handler, before slow awaits`);
 }
 
 /** The refusal of a name that is no command, whatever the gesture: the page's author guessed or misspelt it. */
-export function unknownVerb(verb: string): BridgeError {
-  return { code: "unavailable", message: `unknown command ${JSON.stringify(verb)}: cf.readOnly lists the reads, and code-foundry help the rest` };
+export function unknownVerb(verb: string): PageFailure<never> {
+  return failed("invalid", `unknown command ${JSON.stringify(verb)}: cf.readOnly lists the reads, and code-foundry help the rest`);
+}
+
+/** The same for cf.invoke. */
+export function unknownAction(name: string): PageFailure<never> {
+  return failed("invalid", `unknown action ${JSON.stringify(name)}: code-foundry capabilities lists them, and cf.run runs the other commands`);
 }
 
 /** The refusal of `yes` among a command's args, where the CLI's `--yes` would be. */
-export function yesInArgs(verb: string): BridgeError {
-  return { code: "invalid", message: `${verb} has no arg yes: say it beside them, cf.run(${JSON.stringify(verb)}, args, { yes: true })` };
+export function yesInArgs(verb: string): PageFailure<never> {
+  return failed("invalid", `${verb} has no arg yes: say it beside them, cf.run(${JSON.stringify(verb)}, args, { yes: true })`);
 }
 
 /** The refusal of a call that needs the page's thread, from a page no thread owns. */
-export function needsThread(call: string): BridgeError {
-  return { code: "unavailable", message: `this page has no thread (no thread showed or wrote it), and ${call} needs one` };
+export function needsThread(call: string): PageFailure<never> {
+  return failed("unavailable", `this page has no thread (no thread showed or wrote it), and ${call} needs one`);
 }

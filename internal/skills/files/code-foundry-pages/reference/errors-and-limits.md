@@ -6,24 +6,30 @@ For the code-foundry-pages skill.
 
 ## Errors
 
-`cf.run` rejects with an `Error` whose `code` is one of {{cf.bridgeErrors}}. Catch every call and
-show `e.message` in the page where it happened (that row, that button); `alert()`, `confirm()` and
-`prompt()` show nothing in the app:
+`cf.read`, `cf.watch`, `cf.invoke`, `cf.fetch` and `cf.run` never reject or throw for what can
+happen while the page runs: they give `{ok: true, data, message?}` or `{ok: false, code, error}`.
+Decide by `code`, which is one of {{cf.bridgeErrors}} for every call, and treat one you do not know
+as `failed`. Show `error` in the page where it happened (that row, that button); `alert()`,
+`confirm()` and `prompt()` show nothing in the app:
 
   - `gesture`: called over 5 s after a click or key press: start it in the handler, before slow awaits.
   - `declined`: the user said no: not an error. Button back, at most a muted "Not merged".
-  - `unavailable`: no such verb, or no such thread, PR or repo (gone or misnamed), the page
-    is not trusted, or a thread needed by a page with none.
-  - `invalid`: a wrong or missing arg: fix the call (`code-foundry help <verb>`). Also a second
-    question while one is open, or too soon after a no (the message says how long): ask once
-    per press.
-  - `failed`: the command ran and failed: show the message, keep the rest working.
-  - `timeout`: no answer in 60 s (`{timeout: ms}` as a third arg, 0 waits): offer a retry.
+  - `cancelled`: the page ended the call itself (its `signal`): show nothing.
+  - `untrusted`: the user does not trust the page (any more): every call gets it.
+  - `invalid`: a wrong or missing arg, or no such verb or action: fix the call (`code-foundry help <verb>`).
+  - `not-found`: no such thread, PR or repo (gone or misnamed), or none the user may see.
+  - `changed`: what the args pin (a head commit) is no longer current: read it again, then ask anew.
+  - `unavailable`: not now: offline, signed out, rate limited, a thread needed by a page with none,
+    a second question while one is open or too soon after a no (the message says how long), or an
+    old page's action before the user said it works.
+  - `too-large`: the answer, or what was sent, is over the limit.
+  - `too-many`: too many calls or watches at once: this one did not start.
+  - `failed`: it ran and failed: show the message, keep the rest working. A verb that ends with an
+    error has its `--json` as `data` beside it.
+  - `timeout`: no answer in time (`cf.run`: 60 s, `{timeout: ms}` as a third arg, 0 waits): offer a retry.
 
-`cf.read` and `cf.watch` never reject or throw for this: they give `{ok: false, code, error}`, with
-codes of their own (the table in the code-foundry-plugin skill's `reference/reads.md`). A page
-that is not trusted gets `unavailable`. A watch that failed with `unavailable` tries again by
-itself. If it had a value that may still be right, as while the user is offline, the failure has it
+A read's codes in detail: the table in the code-foundry-plugin skill's `reference/reads.md`. A
+watch that failed with `unavailable` or `timeout` tries again by itself. If it had a value that may still be right, as while the user is offline, the failure has it
 as `data`: show both. If it has no `data`, the value is gone (`not-found`, or no access any more):
 show none. At most 8 reads run at once, the rest wait their turn. A page has 1000 different
 watches, and one more gives `too-many`. All with the same arguments and `select` count as one and

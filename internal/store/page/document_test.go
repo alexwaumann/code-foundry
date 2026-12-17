@@ -12,7 +12,7 @@ func TestArtifactSDKFollowsTheEntry(t *testing.T) {
 	ctx := t.Context()
 	e := newEnv(t)
 	path := e.file(e.home, "queue.html")
-	const marker = "<!-- cf:artifact -->"
+	const marker = "<!-- cf:artifact v1 -->"
 	e.put(path, marker)
 	if a := e.access(path); a.ArtifactSDK {
 		t.Fatalf("the marker enabled the SDK: %+v", a)
@@ -25,6 +25,7 @@ func TestArtifactSDKFollowsTheEntry(t *testing.T) {
 		sdk  bool
 	}{
 		{marker + "<p>hi</p>", true},
+		{"<!-- cf:artifact --><p>of an earlier contract</p>", true},
 		{"<!doctype html>" + marker, false},
 		{"\ufeff\n \t" + marker, true},
 		{"<p>ordinary preview</p>", false},

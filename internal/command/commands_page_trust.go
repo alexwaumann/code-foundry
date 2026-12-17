@@ -7,6 +7,11 @@ import (
 	"connectrpc.com/connect"
 )
 
+// byUser: the app, or a CLI that no thread runs.
+func byUser(caller Context) bool {
+	return caller.FromWindow() || caller.Origin == OriginCLI && caller.CallerThreadID == ""
+}
+
 func pageTrustCommand(b PageBackend, path ArgSpec) Command {
 	return Command{
 		Name: "page.trust.set", Title: "Change Page Trust", Category: pageCategory,
@@ -18,7 +23,7 @@ func pageTrustCommand(b PageBackend, path ArgSpec) Command {
 			{Name: "action", Type: Enum, Enum: []string{"trust", "untrust"}, Required: true, Description: "What to change"},
 		},
 		Run: func(ctx context.Context, caller Context, args Args) (Result, error) {
-			if !caller.FromWindow() && !(caller.Origin == OriginCLI && caller.CallerThreadID == "") {
+			if !byUser(caller) {
 				return Result{}, connect.NewError(connect.CodePermissionDenied, errors.New("only the user can change page trust"))
 			}
 			if b == nil {

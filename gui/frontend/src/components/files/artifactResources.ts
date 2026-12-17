@@ -8,20 +8,22 @@ import {
   artifactAccessLost, holdArtifact, prefetchArtifactResource, readArtifactResource,
 } from "@/api/artifactResources";
 import { watchArtifactResources } from "@/api/pageWatches";
-import { pageFailure } from "@/api/pageFailure";
+import { cancelled, failed, noGesture, pageFailure, tooManyCalls } from "@/api/pageFailure";
 import { errorMessage, runStream } from "@/api/stream";
+import type { PageResult } from "@/pagelib/result";
 import { PageFetches } from "@/components/plugin/pageFetch";
 import { PagePrefetches } from "@/components/plugin/pagePrefetches";
 import { PageStreams } from "@/components/plugin/pageStreams";
 import { PageWatches } from "@/components/plugin/pageWatches";
 import { pageCachePolicy } from "@/shell/pageCache";
-import { endAction, navigationAsks, type ThreadPrompt } from "@/components/plugin/pageAction";
+import { endAction, navigationAsks, type QuestionGate, type ThreadPrompt } from "@/components/plugin/pageAction";
 import type { PageHandle } from "./NativePage";
 
 /** What the page's own window is to its calls. */
 export type PagePort = Pick<PageHandle, "id" | "post" | "present">;
 
-const revoked = { ok: false, error: "This page is no longer trusted to use Code Foundry.", revoked: true } as const;
+const revoked = failed("untrusted", "this page is no longer trusted to use Code Foundry");
+const hiddenTab = failed("unavailable", "this runs only while the page's tab is on screen");
 
 // A read, also one of a connected service, may go on while the tab works in the background.
 type Call = "read" | "invoke" | "credential" | "service";
@@ -47,7 +49,7 @@ export class ArtifactResources {
   private readonly watches: PageWatches;
   private held?: { ready: Promise<void>; stop: () => void } | undefined;
 
-  constructor(private readonly identity: ArtifactDocument, private readonly port: PagePort, private readonly lost: () => void, private readonly askThread?: ThreadPrompt) {
+  constructor(private readonly identity: ArtifactDocument, private readonly port: PagePort, private readonly lost: () => void, private readonly asks: { prompt?: ThreadPrompt; gate?: QuestionGate } = {}) {
     this.watches = new PageWatches(this.feeds, {
       open: (session, signal) => watchArtifactResources(identity, session, signal),
       tell: values => { port.post({ type: "cf:view:resource", values }, "*"); },
@@ -79,7 +81,7 @@ export class ArtifactResources {
       }
       call.controller.abort();
       this.pending.delete(id);
-      if (call.kind === "invoke" || call.kind === "credential") this.respond(id, false, { ok: false, reason: "cancelled", error: "Action cancelled" });
+      if (call.kind === "invoke" || call.kind === "credential") this.respond(id, false, cancelled);
       else this.park(id);
     }
   }
@@ -90,12 +92,12 @@ export class ArtifactResources {
     this.port.post({ type: "cf:view:held", id }, "*");
   }
 
-  private respond(id: number, watch: boolean, result: object) {
+  private respond(id: number, watch: boolean, result: PageResult<unknown>) {
     this.port.post({ type: watch ? "cf:view:resource" : "cf:view:response", id, result }, "*");
   }
 
   receive(msg: Record<string, unknown>) {
-    if (this.fetches.receive(msg, this.port, this.identity, this.feeds.hidden && !this.active && "Requests are paused while this tab is hidden")) return;
+    if (this.fetches.receive(msg, this.port, this.identity, this.feeds.hidden && !this.active && failed("unavailable", "requests are paused while this tab is hidden"))) return;
     if (this.prefetches.receive(msg, this.port, this.feeds.hidden || msg.version !== 1 ? null
       : (resource, argsJson) => prefetchArtifactResource({ ...this.identity, resource, argsJson }, AbortSignal.timeout(15000)))) return;
     const { id, command, args, type } = msg;
@@ -117,10 +119,11 @@ export class ArtifactResources {
         this.park(id);
         return;
       }
-      if (msg.version !== 1 || (this.feeds.hidden && edit) || this.pending.size >= 8 || (edit && !this.port.present()) ||
-          typeof command !== "string" || !/^[A-Za-z0-9._-]{1,128}$/.test(command) ||
-          !input) {
-        this.respond(id, false, { ok: false, reason: "failed", error: "Credential unavailable for this page or gesture" });
+      const refused = msg.version !== 1 || typeof command !== "string" || !/^[A-Za-z0-9._-]{1,128}$/.test(command) || !input
+        ? failed("invalid", "a key is named with up to 128 letters, digits, dots, hyphens and underscores, and its request takes one URL")
+        : edit && this.feeds.hidden ? hiddenTab : edit && !this.port.present() ? noGesture : this.pending.size >= 8 ? tooManyCalls : null;
+      if (refused || !input || typeof command !== "string") {
+        this.respond(id, false, refused ?? cancelled);
         return;
       }
       const { url, origin } = input;
@@ -137,12 +140,14 @@ export class ArtifactResources {
       this.park(id);
       return;
     }
-    if (msg.version !== 1 || typeof command !== "string" || !(invoke ? artifactActions.includes(command) : isArtifactRead(command, watch)) || (invoke && (this.feeds.hidden || !this.port.present())) ||
-        !args || typeof args !== "object" || Array.isArray(args) ||
-        (!watch && this.pending.size >= 8)) {
-      this.respond(id, watch, invoke
-        ? { ok: false, error: "Action unavailable for this page or gesture" }
-        : { ok: false, code: "failed", error: "Invalid or unavailable artifact resource" });
+    const what = invoke ? "action" : "read";
+    const refused = typeof command !== "string" || !(invoke ? artifactActions.includes(command) : isArtifactRead(command, watch))
+      ? failed("invalid", `there is no ${what} ${JSON.stringify(command)} for a page that is not a plugin's: code-foundry capabilities lists them`)
+      : msg.version !== 1 || !args || typeof args !== "object" || Array.isArray(args) ? failed("invalid", `the arguments of ${command} are an object`)
+      : invoke && this.feeds.hidden ? hiddenTab : invoke && !this.port.present() ? noGesture
+      : !watch && this.pending.size >= 8 ? tooManyCalls : null;
+    if (refused || typeof command !== "string") {
+      this.respond(id, watch, refused ?? cancelled);
       return;
     }
     const fields = invoke ? {} : selectedFields(msg.select);
@@ -154,13 +159,13 @@ export class ArtifactResources {
     if (watch) {
       this.watches.add({ id, resource: command, argsJson: query.argsJson, ...fields });
     } else {
-      const asks = invoke ? navigationAsks(command) : undefined;
+      const shown = invoke ? navigationAsks(command) : undefined;
       void this.call(id, invoke ? "invoke" : "read", signal => invoke
         ? runArtifactAction(this.identity, { command, argsJson: query.argsJson, yes: msg.yes === true }, signal,
-          (reply, active, answer) => endAction(command, reply, active, answer, this.askThread, asks?.signal))
+          (reply, active, answer) => endAction(command, reply, active, answer, { ...this.asks, shown: shown?.signal }))
         : needsOpenPage(command)
           ? this.hold().then(() => readArtifactResource({ ...query, viewId: this.port.id }, signal))
-          : readArtifactResource(query, signal), asks);
+          : readArtifactResource(query, signal), shown);
     }
   }
 
@@ -192,20 +197,19 @@ export class ArtifactResources {
   /** PageWatches.settled, for an action of the page that another than this one runs. */
   settled() { return this.watches.settled(); }
 
-  private async call(id: number, kind: Call, run: (signal: AbortSignal) => Promise<object>, asks?: AbortController) {
+  private async call(id: number, kind: Call, run: (signal: AbortSignal) => Promise<PageResult<unknown>>, asks?: AbortController) {
     const controller = new AbortController();
     const call: Pending = { controller, kind, asks };
     this.pending.set(id, call);
     try {
       const result = await run(controller.signal);
-      if (kind === "invoke" && "ok" in result && result.ok) {
+      if (kind === "invoke" && result.ok) {
         call.done = true;
         await this.settled();
       }
       if (!controller.signal.aborted) this.respond(id, false, result);
     } catch (err) {
-      if (!controller.signal.aborted) this.respond(id, false, artifactAccessLost(err) ? revoked
-        : { ok: false, ...(kind === "read" ? pageFailure(err) : { reason: "failed", error: errorMessage(err) }) });
+      if (!controller.signal.aborted) this.respond(id, false, artifactAccessLost(err) ? revoked : pageFailure(err));
     } finally {
       if (this.pending.get(id)?.controller === controller) this.pending.delete(id);
     }

@@ -41,6 +41,8 @@ const { buildRows, buildTurns, decodeTimelineKey, timelineKey } = await import("
 const { structOf, useThreadStore } = await import("@/stores/thread");
 const { useThreadsStore } = await import("@/stores/threads");
 const { thread } = await import("@/test/projectsWorld");
+const { getDraft } = await import("@/stores/compose");
+const { threadDraftKey } = await import("@/stores/threadActions");
 const { ThreadContext } = await import("./context");
 const { PaneOverlay } = await import("./InlineHtml");
 const { TimelineRowView } = await import("./rows");
@@ -240,6 +242,19 @@ describe("the open page (Expand)", () => {
     viewer("hello.html");
     const panel = await screen.findByTestId("thread-html-lightbox");
     expect(await within(panel).findByRole("button", { name: "Page trust" })).toBeTruthy();
+  });
+
+  it("asks for an update of a page made for an earlier bridge, in this thread's composer, and closes", async () => {
+    disk.artifactId = "verified";
+    const host = vi.spyOn(bridgeHost, "createBridgeHost");
+    mount();
+    const open = viewer("hello.html");
+    await screen.findByTestId("thread-html-lightbox-frame");
+    act(() => { host.mock.calls.at(-1)?.[0].onOutdated?.(true); });
+    host.mockRestore();
+    fireEvent.click(within(within(open).getByTestId("page-update")).getByRole("button", { name: "Ask Claude" }));
+    expect(getDraft(threadDraftKey("s-r1")).text).toContain("Please update the page ~/src/code-foundry/docs/hello.html");
+    expect(screen.queryByTestId("thread-html-lightbox")).toBeNull();
   });
 
   it("mounts native WebKit only on Open and blocks input behind menus", async () => {

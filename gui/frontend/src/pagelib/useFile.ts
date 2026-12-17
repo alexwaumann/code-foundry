@@ -95,7 +95,7 @@ function follow<T extends { revision: string }>(target: FileTarget | null, watch
       let known = false;
       const unwatch = watched ? client.watch("file.stat", target, (stat) => {
         unwatched = stat.ok ? {} : { error: stat.error, code: stat.code };
-        const lost = stat.data === undefined && (known || (!stat.ok && stat.revoked));
+        const lost = stat.data === undefined && (known || (!stat.ok && stat.code === "untrusted"));
         known = stat.data !== undefined;
         if (stat.data?.exists === false) {
           // Also while the watch fails: that does not bring the file back.

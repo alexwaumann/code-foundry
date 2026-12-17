@@ -494,7 +494,7 @@ func (f *resourceFeed) run() {
 	if read {
 		f.publish(next)
 		f.retry = time.Time{}
-		if unheard != nil || next.Err != nil && ReadErrorCode(next.Err) == pageapi.Unavailable {
+		if unheard != nil || next.Err != nil && ReadErrorCode(next.Err).Retried() {
 			f.retry = time.Now().Add(watchRetry)
 		}
 	}

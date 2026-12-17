@@ -124,8 +124,10 @@ func terminalError(err error) error {
 	switch {
 	case errors.Is(err, terminal.ErrNotFound):
 		code = pageapi.NotFound
-	case errors.Is(err, terminal.ErrClosed), errors.Is(err, context.DeadlineExceeded):
+	case errors.Is(err, terminal.ErrClosed):
 		code = pageapi.Unavailable
+	case errors.Is(err, context.DeadlineExceeded):
+		code = pageapi.Timeout
 	}
 	return &pageapi.Error{Code: code, Err: err}
 }

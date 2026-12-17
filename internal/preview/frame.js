@@ -29,7 +29,7 @@
 // (docs/notes/pages-tab-polish.md). The app's chords pressed in the page (cmd or ctrl, and
 // an Escape the page left alone) go to the app as { type: "cf:chord", ... }, which runs the
 // few that only change what the window shows (docs/notes/page-frame-keys.md). No bridge is needed: a page that never loads
-// /cf/bridge.js gets this too.
+// the bridge's script gets this too.
 (function () {
   if ((window.parent === window && !window.__cfDirect) || window.__cfFrame) return;
   window.__cfFrame = true;
@@ -603,7 +603,7 @@
   }
   // Whether the document uses the app's theme: its stylesheet, or the bridge, which hands it.
   function themed() {
-    return files.indexOf("/cf/theme.css") >= 0 || files.indexOf("/cf/bridge.js") >= 0 || !!(window.cf && window.cf.version);
+    return files.indexOf("/cf/theme.css") >= 0 || files.some(function (f) { return /^\/cf\/(v\d+\/)?bridge\.js$/.test(f); }) || !!(window.cf && window.cf.version);
   }
   var Observer = window.PerformanceObserver;
   if (typeof Observer === "function") {

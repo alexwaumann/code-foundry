@@ -3,7 +3,7 @@ import { CF, openApp, resetMock, threadsOpenAsTabs } from "./fixtures";
 import { openThread } from "./shell";
 
 /**
- * A page no thread owns, in a real frame through the real /cf/bridge.js: untrusted, it runs
+ * A page no thread owns, in a real frame through the real /cf/v1/bridge.js: untrusted, it runs
  * in the sandbox and every call is refused; trusted once, it has the whole bridge without a
  * thread (storage kept by the daemon per file, a live source) and nothing else is asked; Stop
  * trusting takes it away. Which command each runs and the footer's states are

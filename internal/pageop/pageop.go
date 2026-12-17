@@ -151,19 +151,10 @@ func answer[T any](res *connect.Response[T], err error) (*T, error) {
 	return res.Msg, nil
 }
 
-// failure is what a service's error means to a page. GitHub answers the same for what does
-// not exist and what the user may not see.
+// failure is what a service's error means to a page.
 func failure(err error) pageapi.ErrorCode {
 	if errors.Is(err, gh.ErrNotAuthenticated) {
 		return pageapi.Unavailable
 	}
-	switch connect.CodeOf(err) {
-	case connect.CodeInvalidArgument:
-		return pageapi.Invalid
-	case connect.CodeNotFound, connect.CodePermissionDenied:
-		return pageapi.NotFound
-	case connect.CodeUnavailable, connect.CodeResourceExhausted, connect.CodeDeadlineExceeded:
-		return pageapi.Unavailable
-	}
-	return pageapi.Failed
+	return plugin.ServiceErrorCode(err)
 }

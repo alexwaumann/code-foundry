@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/alexwaumann/code-foundry/internal/bridge"
 	"github.com/alexwaumann/code-foundry/internal/preview"
 	"github.com/alexwaumann/code-foundry/internal/theme"
 )
@@ -134,7 +135,7 @@ func TestWriteFileAtomicPerms(t *testing.T) {
 
 func TestLoopbackHandlerServesNoPageRoutes(t *testing.T) {
 	rest := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
-	h := loopbackHandler("secret", nil, []string{"/preview/", "/cf/", "/cf/bridge.js"}, 4242, nil, rest, http.NotFoundHandler())
+	h := loopbackHandler("secret", nil, []string{"/preview/", "/cf/", bridge.Path, bridge.OldPath}, 4242, nil, rest, http.NotFoundHandler())
 	tests := []struct {
 		name, path, auth string
 		want             int
@@ -145,7 +146,7 @@ func TestLoopbackHandlerServesNoPageRoutes(t *testing.T) {
 		{"preview without token", "/preview/abc/index.html", "", http.StatusNotFound},
 		{"preview with token", "/preview/abc/index.html", "Bearer secret", http.StatusNotFound},
 		{"theme stylesheet", "/cf/theme.css", "", http.StatusNotFound},
-		{"bridge script", "/cf/bridge.js", "Bearer secret", http.StatusNotFound},
+		{"bridge script", bridge.Path, "Bearer secret", http.StatusNotFound},
 		{"page library", "/cf/ui.js", "Bearer secret", http.StatusNotFound},
 		{"preview-ish path outside the prefix", "/previewx", "", http.StatusUnauthorized},
 		{"cf-ish path outside the prefix", "/cfx/theme.css", "", http.StatusUnauthorized},
@@ -216,9 +217,9 @@ func TestPagesHandlerGrantHost(t *testing.T) {
 
 func TestPagesHandlerServesOnlyPageRoutes(t *testing.T) {
 	routes := map[string]http.Handler{
-		"/preview/":     http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusTeapot) }),
-		"/cf/":          http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusAccepted) }),
-		"/cf/bridge.js": http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusCreated) }),
+		"/preview/": http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusTeapot) }),
+		"/cf/":      http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusAccepted) }),
+		bridge.Path: http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusCreated) }),
 	}
 	h := pagesHandler(routes, nil)
 	tests := []struct {
@@ -227,7 +228,7 @@ func TestPagesHandlerServesOnlyPageRoutes(t *testing.T) {
 	}{
 		{"preview", "/preview/abc/index.html", "", http.StatusTeapot},
 		{"theme", "/cf/theme.css", "", http.StatusAccepted},
-		{"bridge, the more specific route", "/cf/bridge.js", "", http.StatusCreated},
+		{"bridge, the more specific route", bridge.Path, "", http.StatusCreated},
 		{"rpc", "/codefoundry.v1.ThreadService/List", "", http.StatusNotFound},
 		{"rpc with a token", "/codefoundry.v1.CommandService/Invoke", "Bearer secret", http.StatusNotFound},
 		{"root", "/", "", http.StatusNotFound},
@@ -393,7 +394,8 @@ func TestPageLibraryRoutes(t *testing.T) {
 		{"tailwind.js", "/cf/tailwind.js", pages, http.StatusOK, "text/javascript; charset=utf-8"},
 		{"ui.css", "/cf/ui.css", pages, http.StatusOK, "text/css; charset=utf-8"},
 		{"theme still", "/cf/theme.css", pages, http.StatusOK, "text/css; charset=utf-8"},
-		{"bridge still", "/cf/bridge.js", pages, http.StatusOK, "text/javascript; charset=utf-8"},
+		{"bridge still", bridge.Path, pages, http.StatusOK, "text/javascript; charset=utf-8"},
+		{"its address from before", bridge.OldPath, pages, http.StatusOK, "text/javascript; charset=utf-8"},
 		{"the export list is not served", "/cf/ui-exports.json", pages, http.StatusNotFound, ""},
 		{"unknown file", "/cf/vue.js", pages, http.StatusNotFound, ""},
 		{"ui.js on the API listener", "/cf/ui.js", api, http.StatusNotFound, ""},

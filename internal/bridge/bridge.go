@@ -1,9 +1,8 @@
-// Package bridge serves /cf/bridge.js, the script an HTML page the model shows loads to
-// call Code Foundry (docs/notes/bridge-1-daemon.md): `<script src="/cf/bridge.js">`
-// gives the page window.cf, which runs registry verbs its thread may run, reads and watches
-// the resources that pluginsdk/pageapi declares, and reads the theme. The page never talks to the API: every call is a
-// postMessage to the GUI, which invokes the command with its own token. The script is
-// plain ES2017 with no build step, embedded as written.
+// Package bridge serves the script with which an HTML page that the app shows calls Code Foundry:
+// `<script src="/cf/v1/bridge.js">` gives the page window.cf. It reads, watches and acts with what
+// pluginsdk/pageapi declares, as every page does, runs the commands its thread may run, and follows
+// the theme. The page never talks to the API: every call is a postMessage to the GUI, which makes
+// it with its own token. The script has no build step and is served as written.
 package bridge
 
 import (
@@ -12,56 +11,61 @@ import (
 	_ "embed"
 	"encoding/hex"
 	"net/http"
+	"regexp"
+	"slices"
 	"time"
 )
 
-// Path is the route the script is served on, on the pages listener beside /cf/theme.css.
-const Path = "/cf/bridge.js"
-
-// Version is the message protocol's version: every message the script posts carries
-// cf: Version.
-const Version = 1
-
-// Error codes a cf.run rejection carries.
 const (
-	// CodeGesture: a verb that is not read-only was called outside a user gesture.
-	CodeGesture = "gesture"
-	// CodeDeclined: the user declined the command's confirmation.
-	CodeDeclined = "declined"
-	// CodeUnavailable: no Code Foundry host answers, or the verb is not available.
-	CodeUnavailable = "unavailable"
-	// CodeInvalid: a bad verb name or argument.
-	CodeInvalid = "invalid"
-	// CodeFailed: the command ran and failed.
-	CodeFailed = "failed"
-	// CodeTimeout: no result in time.
-	CodeTimeout = "timeout"
+	// Contract is the number of the contract that a page is written for, which is in the address
+	// of the script that it loads: what a call takes and gives cannot be told from the call.
+	Contract = 1
+	// Path is the route of the script, on the pages listener beside /cf/theme.css.
+	Path = "/cf/v1/bridge.js"
+	// OldPath is the address from before there was a number in it. A page that loads it gets the
+	// script of today, which says so to the app, and the app tells the user.
+	OldPath = "/cf/bridge.js"
 )
 
-// ErrorCodes is every code a cf.run rejection carries, in the order the capabilities
-// text lists them.
-var ErrorCodes = []string{CodeGesture, CodeDeclined, CodeUnavailable, CodeInvalid, CodeFailed, CodeTimeout}
+// The two files of the script. calls.js is also the app's, for the client of the pages that are
+// no frames, so both give the same results.
+var (
+	//go:embed calls.js
+	calls []byte
+	//go:embed bridge.js
+	client []byte
 
-//go:embed bridge.js
-var script []byte
+	script   = slices.Concat(calls, client)
+	outdated = slices.Concat([]byte("window.__cfOutdated = true;\n"), script)
+)
 
-// etag names this build's script, so a page revalidates it cheaply and picks up a new
-// one after an update.
-var etag = func() string {
-	sum := sha256.Sum256(script)
-	return `"` + hex.EncodeToString(sum[:8]) + `"`
-}()
+// loads is a document's script element with one of the two addresses.
+var loads = regexp.MustCompile(`/cf/(v\d+/)?bridge\.js`)
 
-// Script returns the script's source.
+// Loads says whether a document names the script, and whether it does by the address from before
+// alone.
+func Loads(document string) (loaded, old bool) {
+	found := loads.FindAllStringSubmatch(document, -1)
+	old = len(found) > 0 && !slices.ContainsFunc(found, func(m []string) bool { return m[1] != "" })
+	return len(found) > 0, old
+}
+
+// Script returns the source of the script at Path.
 func Script() []byte { return bytes.Clone(script) }
 
-// Handler serves GET (and HEAD) Path: the script, revalidated by its ETag on every load.
-// It needs no credential (a <script src> sends none) and reveals nothing but itself.
-func Handler() http.Handler {
+// Routes are the script at both addresses, for GET and HEAD, revalidated by its ETag on every
+// load. They need no credential (a <script src> sends none) and reveal nothing but the script.
+func Routes() map[string]http.Handler {
+	return map[string]http.Handler{Path: serve(Path, script), OldPath: serve(OldPath, outdated)}
+}
+
+func serve(path string, script []byte) http.Handler {
+	sum := sha256.Sum256(script)
+	etag := `"` + hex.EncodeToString(sum[:8]) + `"`
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()
 		h.Set("Access-Control-Allow-Origin", "*")
-		if r.URL.Path != Path {
+		if r.URL.Path != path {
 			http.NotFound(w, r)
 			return
 		}

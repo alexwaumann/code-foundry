@@ -1,7 +1,6 @@
 package page
 
 import (
-	"bytes"
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
@@ -12,6 +11,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"regexp"
 	"syscall"
 
 	"github.com/alexwaumann/code-foundry/internal/pagestorage"
@@ -39,6 +39,9 @@ type artifactRecord struct {
 	// Settled: this record is the whole decision. Without it, what the user answered
 	// before trust was the only question still counts (olderTrust).
 	Settled bool `json:"settled,omitempty"`
+	// UpdateDismissed is the number of the contract (bridge.Contract) of which the user last said
+	// that the page works as it is, although it was written for an earlier one. 0: never.
+	UpdateDismissed int `json:"update_dismissed,omitempty"`
 	// Bridge is that older answer for a page trusted by hand. It is only read.
 	Bridge answer `json:"bridge,omitempty"`
 	// Binding is part of every document ID and changes when the user trusts
@@ -218,10 +221,18 @@ func (s *Store) recordCreation(ctx context.Context, real string) (bool, error) {
 }
 
 // An SDK document is self-contained. Don't change the renderer for HTML that
-// depends on preview-relative assets or /cf/bridge.js.
-func sdkEntry(content []byte) bool {
-	content = bytes.TrimPrefix(content, []byte("\ufeff"))
-	return bytes.HasPrefix(bytes.TrimLeft(content, " \t\r\n"), []byte("<!-- cf:artifact -->"))
+// depends on preview-relative assets or the bridge's script.
+func sdkEntry(content []byte) bool { return selfContained.Match(content) }
+
+// selfContained starts a page that runs outside the preview, with the number of the contract
+// (bridge.Contract) that it is written for. One without a number is from before there was one.
+var selfContained = regexp.MustCompile(`^\x{FEFF}?[ \t\r\n]*<!-- cf:artifact(?: v(\d+))? -->`)
+
+// SelfContained says whether a document is a page that runs outside the preview, and whether it
+// is written for an earlier contract than today's.
+func SelfContained(document string) (self, old bool) {
+	m := selfContained.FindStringSubmatch(document)
+	return m != nil, m != nil && m[1] == ""
 }
 
 func writeArtifact(dir string, doc artifactRecord) error {

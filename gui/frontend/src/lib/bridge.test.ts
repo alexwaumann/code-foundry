@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ArgSpecView } from "@/api/command";
-import { BRIDGE_LIMITS, errorResult, fillPageArgs, frameNonce, nonceMatches, okResult, parsePageMessage, readyMessage, resultJson, withNonce, type PageMessage } from "./bridge";
-import { MOVED_FIELDS } from "./removedFeeds";
+import { BRIDGE_LIMITS, declinedRun, fillPageArgs, frameNonce, nonceMatches, parsePageMessage, readyMessage, resultJson, runResult, withNonce, type PageMessage } from "./bridge";
 
 describe("parsePageMessage", () => {
   const cases: { name: string; data: unknown; want: PageMessage | null }[] = [
@@ -12,8 +11,16 @@ describe("parsePageMessage", () => {
     { name: "a run whose arg is not a string", data: { cf: 1, type: "cf:run", id: "r", verb: "x", args: { n: 5 } }, want: { kind: "bad", id: "r", call: "x", message: "cf:run arg n must be a string" } },
     { name: "a run whose args are an array", data: { cf: 1, type: "cf:run", id: "r", verb: "x", args: ["a"] }, want: { kind: "bad", id: "r", call: "x", message: "cf:run args must be an object of strings" } },
     { name: "a run without a verb", data: { cf: 1, type: "cf:run", id: "r", verb: "" }, want: { kind: "bad", id: "r", call: "cf.run", message: "cf:run needs a verb" } },
-    { name: "a call of cf.on", data: { cf: 1, type: "cf:removed", source: "thread-list" }, want: { kind: "removed", source: "thread-list" } },
-    { name: "a hello", data: { cf: 1, type: "cf:hello" }, want: { kind: "hello" } },
+    { name: "an action", data: { cf: 1, type: "cf:invoke", id: "i", name: "pr.close", args: { number: 7 } }, want: { kind: "invoke", id: "i", name: "pr.close", args: { number: 7 } } },
+    { name: "an action that says yes", data: { cf: 1, type: "cf:invoke", id: "i", name: "pr.close", yes: true }, want: { kind: "invoke", id: "i", name: "pr.close", args: {}, yes: true } },
+    { name: "an action without a name", data: { cf: 1, type: "cf:invoke", id: "i" }, want: { kind: "bad", id: "i", call: "cf.invoke", message: "cf:invoke needs a name" } },
+    { name: "an action whose args are a list", data: { cf: 1, type: "cf:invoke", id: "i", name: "pr.close", args: [1] }, want: { kind: "bad", id: "i", call: "cf.invoke", message: "cf:invoke args must be an object" } },
+    { name: "an action with a file's text, past the size cap of a run", data: { cf: 1, type: "cf:invoke", id: "i", name: "file.write", args: { text: "y".repeat(BRIDGE_LIMITS.messageChars) } }, want: { kind: "invoke", id: "i", name: "file.write", args: { text: "y".repeat(BRIDGE_LIMITS.messageChars) } } },
+    { name: "an action past its own cap, which is told", data: { cf: 1, type: "cf:invoke", id: "i", name: "file.write", args: { text: "y".repeat(BRIDGE_LIMITS.invokeArgsChars) } }, want: { kind: "bad", id: "i", call: "cf.invoke", message: "cf:invoke args are too large" } },
+    { name: "a look at what is gone", data: { cf: 1, type: "cf:gone", member: "on" }, want: { kind: "gone" } },
+    { name: "a call the script refused", data: { cf: 1, type: "cf:refused", call: "cf.read", code: "invalid", message: "no" }, want: { kind: "refused" } },
+    { name: "a hello", data: { cf: 1, type: "cf:hello", contract: 1 }, want: { kind: "hello", contract: 1 } },
+    { name: "a hello of a page from before", data: { cf: 1, type: "cf:hello" }, want: { kind: "hello" } },
     { name: "a bye", data: { cf: 1, type: "cf:bye", nonce: "n" }, want: { kind: "bye" } },
     { name: "a run at the size cap", data: { cf: 1, type: "cf:run", id: "r", verb: "x", args: { b: "y".repeat(BRIDGE_LIMITS.messageChars - 12) } }, want: { kind: "run", id: "r", verb: "x", args: { b: "y".repeat(BRIDGE_LIMITS.messageChars - 12) } } },
     { name: "a run past the size cap is ignored", data: { cf: 1, type: "cf:run", id: "r", verb: "x", args: { b: "y".repeat(BRIDGE_LIMITS.messageChars) } }, want: null },
@@ -128,26 +135,29 @@ describe("replies", () => {
       readOnly: ["action.list", "thread.list"],
       verbs: ["action.list", "thread.list"],
       storage: { n: "3" },
-      can: { storage: true, fetch: true, read: true },
-      moved: MOVED_FIELDS,
+      actions: expect.arrayContaining(["pr.close", "file.open"]) as string[],
       refusal: "",
     });
   });
   it("ready for a page alone has no thread, and storage, fetch and verbs all the same", () => {
     const m = readyMessage({ kind: "page" }, { id: "x", scheme: "light", vars: {} }, ["thread.list"], { n: "3" });
-    expect(m).toMatchObject({ thread: null, readOnly: ["thread.list"], storage: { n: "3" }, can: { storage: true, fetch: true }, refusal: "" });
+    expect(m).toMatchObject({ thread: null, readOnly: ["thread.list"], storage: { n: "3" }, refusal: "" });
   });
   it("ready with no bridge offers nothing and says why", () => {
     const m = readyMessage({ kind: "none", refusal: "this page is not trusted to use Code Foundry" }, { id: "x", scheme: "light", vars: {} }, ["thread.list"], { n: "3" });
-    expect(m).toMatchObject({ thread: null, readOnly: [], storage: {}, can: { storage: false, fetch: false }, refusal: "this page is not trusted to use Code Foundry" });
+    expect(m).toMatchObject({ thread: null, readOnly: [], verbs: [], actions: [], storage: {}, refusal: "this page is not trusted to use Code Foundry" });
   });
-  it("a result carries the text and the parsed JSON", () => {
-    expect(okResult("r", { message: "done", resultJson: '{"a":1}' })).toEqual({ type: "cf:result", id: "r", ok: true, result: { text: "done", json: { a: 1 } } });
-    expect(okResult("r", { message: "", resultJson: "" })).toEqual({ type: "cf:result", id: "r", ok: true, result: { text: "", json: null } });
+  it.each([
+    ["its JSON, and its text beside", { message: "done", resultJson: '{"a":1}' }, { ok: true, data: { a: 1 }, message: "done" }],
+    ["no data when it has none", { message: "", resultJson: "" }, { ok: true, data: null }],
+    ["a failure, with what it found, for an exit code of its own", { message: "2 of 3 failed", resultJson: '{"failed":2}', exitCode: 1 }, { ok: false, code: "failed", error: "2 of 3 failed", data: { failed: 2 } }],
+    ["a failure that says so when it printed nothing", { message: "", resultJson: "", exitCode: 3 }, { ok: false, code: "failed", error: "the command ended with code 3" }],
+  ])("a command's result is %s", (_name, res, want) => {
+    expect(runResult(res)).toEqual(want);
   });
-  it("a declined call carries what was already done", () => {
-    expect(errorResult(3, { code: "declined", message: "no" }, { message: "removed 2", resultJson: "" })).toEqual({ type: "cf:result", id: 3, ok: false, error: { code: "declined", message: "no" }, result: { text: "removed 2", json: null } });
-    expect(errorResult(3, { code: "failed", message: "x" })).toEqual({ type: "cf:result", id: 3, ok: false, error: { code: "failed", message: "x" } });
+  it("a declined call says what was already done", () => {
+    expect(declinedRun({ message: "removed 2" })).toEqual({ ok: false, code: "declined", error: "the user declined, after this: removed 2" });
+    expect(declinedRun(null)).toEqual({ ok: false, code: "declined", error: "the user declined" });
   });
   it("resultJson tolerates text that is not JSON", () => {
     expect(resultJson("not json")).toBeNull();
