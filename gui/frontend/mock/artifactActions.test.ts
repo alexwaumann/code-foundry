@@ -97,7 +97,7 @@ it("requires a trusted page and accepts just the public arguments", async () => 
 it("takes the page's yes for a command's question, not for where a link leads", async () => {
   const { run, invoke } = fixture();
   expect((await run("pr.revert", undefined, true).next()).value).toEqual({ result: { message: "private", dataJson: '{"number":8}' } });
-  expect(invoke).toHaveBeenCalledExactlyOnceWith("pr.revert", expect.anything(), { "repo-slug": "org/repo", number: "7" }, "yes", true, expect.anything());
+  expect(invoke).toHaveBeenCalledExactlyOnceWith("pr.revert", expect.anything(), { repo: "org/repo", number: "7" }, "yes", true, expect.anything());
   const link = run("pr.link.open", { repo: "org/repo", number: 7, url: "https://example.org/guide" }, true);
   asked((await link.next()).value);
   await link.return?.();
@@ -113,7 +113,7 @@ it.each([true, false])("honors an answer only while the page is trusted (%s)", a
   if (allowed) {
     await approve(id);
     expect((await pending).value).toEqual({ result: { message: "private", dataJson: '{"number":8}' } });
-    expect(invoke).toHaveBeenLastCalledWith("pr.revert", expect.anything(), { "repo-slug": "org/repo", number: "7", digest: "bound" }, true, true, expect.anything());
+    expect(invoke).toHaveBeenLastCalledWith("pr.revert", expect.anything(), { repo: "org/repo", number: "7", digest: "bound" }, true, true, expect.anything());
   } else {
     decide(false);
     await expect(pending).rejects.toMatchObject({ code: Code.PermissionDenied });
@@ -132,7 +132,7 @@ it("asks for a plugin's page with one call, and takes the answer with the next",
   await expect(plugin(asks.confirmation?.id, true)).rejects.toMatchObject({ code: Code.FailedPrecondition });
   expect(invoke).toHaveBeenCalledTimes(1);
   expect(await plugin((await plugin()).confirmation?.id, true)).toEqual({ message: "private", dataJson: '{"number":8}' });
-  expect(invoke).toHaveBeenLastCalledWith("pr.revert", expect.objectContaining({ origin: CallOrigin.PLUGIN, activeThreadId: "s-2" }), { "repo-slug": "org/repo", number: "7", digest: "bound" }, true, true, expect.anything());
+  expect(invoke).toHaveBeenLastCalledWith("pr.revert", expect.objectContaining({ origin: CallOrigin.PLUGIN, activeThreadId: "s-2" }), { repo: "org/repo", number: "7", digest: "bound" }, true, true, expect.anything());
 });
 
 it.each([true, false])("withdraws the thread chooser with the page's trust (%s)", async allowed => {
@@ -212,10 +212,10 @@ it("holds an action to its declared limits and to what its provider checks", asy
   ] as const) await expect(run(command, args).next(), `${command} ${JSON.stringify(args).slice(0, 80)}`).rejects.toMatchObject({ code: Code.InvalidArgument });
   expect(invoke).not.toHaveBeenCalled();
   for (const [command, args, given] of [
-    ["pr.comment", { ...at, body }, { "repo-slug": "org/repo", number: "7", body }],
-    ["pr.checkbox", { ...at, index: 0, text: "", checked: true }, { "repo-slug": "org/repo", number: "7", index: "0", text: "", checked: "true" }],
-    ["pr.auto-merge", { ...at, off: true }, { "repo-slug": "org/repo", number: "7", off: "true" }],
-    ["pr.auto-merge", { ...at, method: "squash", headSha }, { "repo-slug": "org/repo", number: "7", method: "squash", "head-sha": headSha }],
+    ["pr.comment", { ...at, body }, { repo: "org/repo", number: "7", body }],
+    ["pr.checkbox", { ...at, index: 0, text: "", checked: true }, { repo: "org/repo", number: "7", index: "0", text: "", checked: "true" }],
+    ["pr.auto-merge", { ...at, off: true }, { repo: "org/repo", number: "7", off: "true" }],
+    ["pr.auto-merge", { ...at, method: "squash", headSha }, { repo: "org/repo", number: "7", method: "squash", "head-sha": headSha }],
     ["thread.archive", { id: "s-1" }, { id: "s-1", archived: "true" }],
   ] as const) {
     const action = run(command, args);

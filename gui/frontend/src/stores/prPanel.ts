@@ -144,7 +144,7 @@ export function panelPullRequestTab(ref: PrRef, target: TabTarget): Tab {
   return findTab(target, tab.id) ?? tab;
 }
 
-export const prArgs = (ref: PrRef): Record<string, string> => ({ "repo-slug": ref.slug, number: String(ref.number) });
+export const prArgs = (ref: PrRef): Record<string, string> => ({ repo: ref.slug, number: String(ref.number) });
 
 /**
  * pr.review's args. The body is trimmed (the daemon trims it too); an empty approval sends

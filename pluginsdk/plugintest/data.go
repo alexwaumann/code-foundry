@@ -29,7 +29,7 @@ type dataKey struct{ resource, args string }
 
 // DataOf is the value of resource for args:
 //
-//	h.SetData(plugintest.DataOf(pageapi.PRBranch, args, pageapi.GetBranchPullRequestsResponse{…}))
+//	h.SetData(plugintest.DataOf(pageapi.PRBranch, args, pageapi.BranchPullRequests{…}))
 func DataOf[A, R any](resource pageapi.Readable[A, R], args A, value R) Data {
 	raw, err := json.Marshal(value)
 	if err != nil {

@@ -17,28 +17,29 @@ const sameCommit = (a = "", b = "") => a.toLowerCase() === b.toLowerCase();
 export async function readPullRequestDiff({ repo, number, headSha, baseSha }: PullRequestDiffTarget, signal?: AbortSignal) {
   const decoder = new TextDecoder();
   let text = "";
-  let revision: string | undefined;
+  let etag: string | undefined;
   for (let part = 0; part < 4; part++) {
     signal?.throwIfAborted();
-    const result = await client.read("pr.diff", { repo, number, headSha, ...(baseSha && { baseSha }), part, revision }, { signal });
+    const result = await client.read("pr.diff", { repo, number, headSha, ...(baseSha && { baseSha }), part, etag }, { signal });
     if (!result.ok) throw new Failure(result.error, result.code);
     const data = result.data;
-    if (!data.revision || (revision && revision !== data.revision) || !sameCommit(data.headSha, headSha) || (baseSha && !sameCommit(data.baseSha, baseSha))) {
+    if (!data.etag || (etag && etag !== data.etag) || !sameCommit(data.headSha, headSha) || (baseSha && !sameCommit(data.baseSha, baseSha))) {
       throw new Failure("Diff changed while reading. Try again.", "changed");
     }
-    revision = data.revision;
-    text += decoder.decode(bytes(data.contents), { stream: data.more });
+    etag = data.etag;
+    // Each part begins at a character: one of bytes, where its text was not valid, decodes alone.
+    text += data.text ?? decoder.decode(bytes(data.contents ?? ""));
     if (!data.more) return { text, headSha: data.headSha, baseSha: data.baseSha, truncated: data.truncated };
   }
   throw new Failure("Diff exceeds the host limit", "too-large");
 }
 
-/** A file from the head repository. Check all three flags before expanding context. */
+/** A file from the head repository. Check `exists`, `binary` and `truncated` before expanding context. */
 export async function readPullRequestFile(target: PullRequestRevision & { path: string }, signal?: AbortSignal) {
   const result = await client.read("pr.file", target, { signal });
   if (!result.ok) throw new Failure(result.error, result.code);
-  const { contents, ...flags } = result.data;
-  return { ...flags, text: flags.binary ? "" : new TextDecoder().decode(bytes(contents)) };
+  const { exists, binary, truncated, text, contents } = result.data;
+  return { exists, binary, truncated, text: binary ? "" : text ?? new TextDecoder().decode(bytes(contents ?? "")) };
 }
 
 /** A pull request's diff between two commits. */
@@ -70,7 +71,7 @@ function expandable(file: DiffFile, at: PullRequestRevision): DiffFile {
   let whole: Promise<string> | undefined;
   const read = async () => {
     const head = await readPullRequestFile({ ...at, path: file.path });
-    if (head.notFound) throw new Error("the file is not in the head commit");
+    if (!head.exists) throw new Error("the file is not in the head commit");
     if (head.binary) throw new Error("the file is binary");
     if (head.truncated) throw new Error("the file is over 1 MiB");
     return head.text;

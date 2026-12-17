@@ -5,7 +5,7 @@ import { view, useView } from "@cf/view";
 import { checkSummary, checkTone, readiness, taskLabels } from "./readiness.js";
 function Runs({ detail, links, fix }) {
     const [all, expand] = useState(false);
-    const { checkRuns, checkRunsTruncated } = detail.commit;
+    const { items: checkRuns, more: checkRunsTruncated } = detail.commit.checks;
     const summary = checkSummary(detail);
     const { total, text, failure, waiting, passed } = summary;
     if (!failure && !waiting && !total && !checkRunsTruncated)
@@ -26,7 +26,7 @@ function Runs({ detail, links, fix }) {
 export function Requirements({ target, detail, login, actions, writable, links }) {
     const grants = useView()?.commands;
     const rows = readiness(detail, login).rows;
-    const approvals = detail.commit.checkRuns.filter(c => checkTone(c) === "approval");
+    const approvals = detail.commit.checks.items.filter(c => checkTone(c) === "approval");
     const fix = rows.some(r => r.task === "checks") && grants?.includes("pr.thread.task") && writable && !actions.busy;
     return _jsxs("div", { className: "requirements", children: [_jsx(Runs, { detail: detail, links: links, fix: fix ? () => void actions.run("checks", () => view.invoke("pr.thread.task", { ...target, kind: "checks" })) : undefined }), rows.filter(row => row.check !== "rollup").map(row => {
                 const approval = row.check === "approval";
@@ -37,7 +37,7 @@ export function Requirements({ target, detail, login, actions, writable, links }
                 const text = approval ? approvals.length + (approvals.length === 1 ? " workflow" : " workflows") + " waiting for approval" :
                     request ? "Your review is requested" : row.text;
                 const note = approval ? "A maintainer has to approve the run before it starts." : request ?
-                    (detail.summary.author || "The author") + " asked for your review" : row.detail;
+                    (detail.pullRequest.author.login || "The author") + " asked for your review" : row.detail;
                 return _jsxs("section", { className: "requirement", children: [_jsx(Mark, { className: row.tone }), _jsxs("div", { className: "condition", children: [_jsx("strong", { children: text }), note && _jsx("p", { className: "muted", children: note })] }), row.link && grants?.includes("pr.link.open") && _jsxs("button", { className: "control", disabled: !!actions.busy, onClick: () => links.external(row.link), children: ["Approve on GitHub ", _jsx(ExternalLink, {})] }), kind && grants?.includes("pr.thread.task") && _jsxs("button", { className: "control", disabled: !!actions.busy || !writable, onClick: () => void actions.run(kind, () => view.invoke("pr.thread.task", { ...target, kind })), children: [taskLabels[kind], " in new thread"] })] }, row.text);
             })] });
 }

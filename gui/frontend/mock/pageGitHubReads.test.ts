@@ -24,31 +24,33 @@ it("reads and watches a pull request, its checks and its repository", async () =
 
   // A row of a list and the pull request by itself are the same record.
   const board = await read("pr.dashboard", { projects: true });
-  expect(board).toMatchObject({ authoredTotal: board.authored.length, reviewedTotal: board.reviewed.length });
-  const row = board.authored.find((pr) => pr.number === 142);
-  const summary = watch("pr.summary", { repo: repo.toUpperCase(), number: 142 });
+  expect(board.authored.total).toBeGreaterThanOrEqual(board.authored.items.length);
+  expect(board.reviewed.more).toBe(board.reviewed.total > board.reviewed.items.length);
+  const row = board.authored.items.find((pr) => pr.number === 142);
+  const summary = watch("pr.get", { repo: repo.toUpperCase(), number: 142 });
   expect(await summary()).toEqual(row);
   world.gh.mark(repo, 142, { title: "Renamed" });
   const renamed = await summary();
   expect(renamed.title).toBe("Renamed");
   expect(renamed.revision).toBeGreaterThan(row?.revision ?? 0);
-  expect(renamed).toEqual((await read("pr.dashboard")).authored.find((pr) => pr.number === 142));
+  expect(renamed).toEqual((await read("pr.dashboard")).authored.items.find((pr) => pr.number === 142));
   // After a push the detail keeps the commit that it was read of until it is read again, and its
-  // summary is the new one's at once.
+  // pull request is the new one's at once.
   const head = "a".repeat(40);
-  const { detail: before } = await read("pr.detail", { repo, number: 142 });
-  expect(before?.summary).toEqual(renamed);
-  expect(before?.commit).toMatchObject({ headSha: renamed.headSha, baseSha: renamed.baseSha, isHead: true, checks: renamed.checks, commitCount: before?.commit.commits.length });
+  const before = await read("pr.detail", { repo, number: 142 });
+  expect(before.pullRequest).toEqual(renamed);
+  const { state: _, ...counts } = renamed.checks ?? {};
+  expect(before.commit).toMatchObject({ sha: renamed.head.sha, current: true, checks: counts, commits: { total: before.commit.commits.items.length } });
   expect(world.gh.prDetails.markStale(repo, 142, -1, "", head)).toBe(true);
   const pushed = await summary();
-  expect(pushed.headSha).toBe(head);
+  expect(pushed.head.sha).toBe(head);
   expect(pushed.revision).toBeGreaterThan(renamed.revision);
-  const { detail: behind } = await read("pr.detail", { repo, number: 142 });
-  expect(behind?.summary).toEqual(pushed);
-  expect(behind?.commit).toEqual({ ...before?.commit, isHead: false });
+  const behind = await read("pr.detail", { repo, number: 142 });
+  expect(behind.pullRequest).toEqual(pushed);
+  expect(behind.commit).toEqual({ ...before.commit, current: false });
   // One that is on no list is asked for.
-  expect(await read("pr.summary", { repo, number: 147 })).toMatchObject({ repoSlug: repo, number: 147 });
-  expect(await failure("pr.summary", { repo, number: 99999 })).toBe("not-found");
+  expect(await read("pr.get", { repo, number: 147 })).toMatchObject({ repo, number: 147 });
+  expect(await failure("pr.get", { repo, number: 99999 })).toBe("not-found");
 
   // A thread's checks go over to the pull request that is linked to it.
   const thread = [...world.threads.values()].find((t) => t.linkedPullRequests.length === 0 && !t.projectId);
@@ -60,13 +62,13 @@ it("reads and watches a pull request, its checks and its repository", async () =
   expect(await checks()).toMatchObject({ repo, number: 142 });
 
   const activity = await read("repo.activity", { repo });
-  expect(activity).toMatchObject({ repoSlug: repo, tracked: true, recentlyMergedTruncated: false });
+  expect(activity).toMatchObject({ repo, tracked: true, recentlyMerged: { more: false } });
   expect(activity.defaultBranch?.branch).toBe("main");
-  expect(activity.recentlyMerged.map((pr) => pr.state)).toContain("merged");
-  expect(await read("repo.activity", { repo: "cli/cli" })).toMatchObject({ tracked: false, recentlyMerged: [] });
+  expect(activity.recentlyMerged.items.map((pr) => pr.state)).toContain("merged");
+  expect(await read("repo.activity", { repo: "cli/cli" })).toMatchObject({ tracked: false, recentlyMerged: { items: [] } });
 
   const found = await read("repo.get", { repo: "OCTO-ORG/legacy-api" });
-  expect(found).toMatchObject({ owner: "octo-org", visibility: "internal", isArchived: true });
+  expect(found).toMatchObject({ owner: "octo-org", visibility: "internal", archived: true });
   expect((await read("repo.search", { query: "legacy" })).repositories).toEqual([found]);
   expect(await failure("repo.get", { repo: "octo-org/none" })).toBe("not-found");
   expect(await failure("repo.search", { query: " " })).toBe("invalid");

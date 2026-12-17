@@ -3,6 +3,8 @@ package command
 import (
 	"context"
 	"fmt"
+	"reflect"
+	"slices"
 	"strings"
 	"text/tabwriter"
 	"time"
@@ -36,38 +38,6 @@ type PullRequestChecksDeps struct {
 	ThreadPullRequest func(ctx context.Context, threadID string) (slug string, number int, ok bool)
 }
 
-// CheckRunJSON is one check in pr.checks --json.
-type CheckRunJSON struct {
-	Name     string `json:"name"`
-	Workflow string `json:"workflow,omitempty"`
-	// Status is left out when GitHub gives none that the app knows.
-	Status pageapi.CheckStatus `json:"status,omitempty"`
-	// Conclusion is set once completed.
-	Conclusion pageapi.CheckConclusion `json:"conclusion,omitempty"`
-	// App is the check run's GitHub App slug; Provider is App, else "github-actions"
-	// for an Actions URL, else "status" (pluginsdk.CheckProvider).
-	App         string    `json:"app,omitempty"`
-	Provider    string    `json:"provider"`
-	URL         string    `json:"url,omitempty"`
-	StartedAt   time.Time `json:"startedAt,omitzero"`
-	CompletedAt time.Time `json:"completedAt,omitzero"`
-}
-
-// PullRequestChecksJSON is pr.checks --json.
-type PullRequestChecksJSON struct {
-	Repo      string         `json:"repo"`
-	Number    int            `json:"number"`
-	URL       string         `json:"url,omitempty"`
-	HeadSHA   string         `json:"headSha,omitempty"`
-	FetchedAt time.Time      `json:"fetchedAt,omitzero"`
-	LastError string         `json:"lastError,omitempty"`
-	Checks    []CheckRunJSON `json:"checks"`
-	// ChecksTruncated: the commit has more checks than Checks lists.
-	ChecksTruncated bool `json:"checksTruncated,omitempty"`
-
-	total int // checks on the commit, for the message
-}
-
 // RegisterPullRequestChecks registers pr.checks.
 func RegisterPullRequestChecks(r *Registry, d PullRequestChecksDeps) error {
 	if d.Gh == nil {
@@ -80,34 +50,36 @@ func RegisterPullRequestChecks(r *Registry, d PullRequestChecksDeps) error {
 		Title:     "List Pull Request Checks",
 		Description: "List the checks on a pull request's head commit: name, workflow, status, conclusion, the GitHub App " +
 			"that ran it (provider: github-actions, another app, or status for commit statuses), its details URL, and " +
-			"when it started and completed. A commit with more checks than are fetched says so (checksTruncated). " +
-			"Name the pull request (repo-slug and number) or a thread (--thread, " +
+			"when it started and ended. A commit with more checks than are fetched says so (checks.more). " +
+			"Name the pull request (repo and number) or a thread (--thread, " +
 			"--context-thread): its branch's pull request, else the newest one Claude linked. Cached for about 30 s, " +
 			"and fetched again once the GitHub poll sees the pull request move.",
 		Category:     "Pull Request",
 		NoKeybinding: true,
 		Args: []ArgSpec{
-			{Name: "repo-slug", Type: String, Positional: true, Description: `GitHub repository, "owner/name"`},
+			{Name: "repo", Type: String, Positional: true, Description: `GitHub repository, "owner/name"`},
 			{Name: "number", Type: Int, Positional: true, Description: "Pull request number"},
-			{Name: "thread", Type: String, Context: ContextThread, ID: ThreadID, Description: "A thread whose pull request to read" + IDHelp},
+			// A page names no thread: its tab's is the one it means.
+			{Name: "thread", Type: String, Context: ContextThread, ID: ThreadID, CLIOnly: true, Description: "A thread whose pull request it is: that of its branch, else the newest one it linked" + IDHelp},
 		},
+		JSON: reflect.TypeFor[pageapi.PullRequestChecks](),
 		Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
-			slug, number := strings.TrimSpace(a.String("repo-slug")), a.Int("number")
+			repo, number := strings.TrimSpace(a.String("repo")), a.Int("number")
 			switch {
-			case slug != "" && number > 0:
-			case slug != "" || a.Has("number"):
+			case repo != "" && number > 0:
+			case repo != "" || a.Has("number"):
 				if err := checkPullRequestArgs(a); err != nil {
 					return Result{}, err
 				}
 			case a.String("thread") != "" && d.ThreadPullRequest != nil:
 				var ok bool
-				if slug, number, ok = d.ThreadPullRequest(ctx, a.String("thread")); !ok {
+				if repo, number, ok = d.ThreadPullRequest(ctx, a.String("thread")); !ok {
 					return Result{}, fmt.Errorf("%w: thread %s has no pull request", ErrUnavailable, a.String("thread"))
 				}
 			default:
-				return Result{}, InvalidArg("repo-slug", "name a pull request (repo-slug and number) or a thread (--thread)")
+				return Result{}, InvalidArg("repo", "name a pull request (repo and number) or a thread (--thread)")
 			}
-			out, err := ReadPullRequestChecks(ctx, d.Gh, slug, number)
+			out, err := ReadPullRequestChecks(ctx, d.Gh, repo, number)
 			if err != nil {
 				return Result{}, err
 			}
@@ -117,63 +89,84 @@ func RegisterPullRequestChecks(r *Registry, d PullRequestChecksDeps) error {
 }
 
 // ReadPullRequestChecks is what pr.checks prints of a pull request.
-func ReadPullRequestChecks(ctx context.Context, b PullRequestChecksBackend, slug string, number int) (PullRequestChecksJSON, error) {
-	res, err := b.GetPullRequest(ctx, connect.NewRequest(&v1.GetPullRequestRequest{RepoSlug: slug, Number: int32(number)}))
+func ReadPullRequestChecks(ctx context.Context, b PullRequestChecksBackend, repo string, number int) (pageapi.PullRequestChecks, error) {
+	res, err := b.GetPullRequest(ctx, connect.NewRequest(&v1.GetPullRequestRequest{RepoSlug: repo, Number: int32(number)}))
 	if err != nil {
-		return PullRequestChecksJSON{}, err
+		return pageapi.PullRequestChecks{}, err
 	}
-	out := PullRequestChecksJSON{Repo: slug, Number: number, URL: res.Msg.GetPullRequest().GetUrl(),
-		HeadSHA: res.Msg.GetPullRequest().GetHeadSha(), LastError: res.Msg.GetLastError(), Checks: []CheckRunJSON{},
-		ChecksTruncated: res.Msg.GetChecksTruncated(), total: int(res.Msg.GetPullRequest().GetChecks().GetTotal())}
+	pr := res.Msg.GetPullRequest()
+	rollup := pr.GetChecks()
+	out := pageapi.PullRequestChecks{Repo: repo, Number: int32(number), URL: pr.GetUrl(), HeadSHA: pr.GetHeadSha(),
+		Checks: pageapi.Checks{
+			CheckRollup: pageapi.CheckRollup{
+				State: pageapi.CheckRollupState(knownWord(publicvalue.Of(rollup.GetState()), pageapi.CheckRollupState("").Values())),
+				Total: rollup.GetTotal(), Passed: rollup.GetPassed(), Failed: rollup.GetFailed(), Pending: rollup.GetPending(), Skipped: rollup.GetSkipped(),
+			},
+			Items: []pageapi.Check{}, More: res.Msg.GetChecksTruncated(),
+		},
+		Error: res.Msg.GetLastError()}
 	if t := res.Msg.GetFetchedAt(); t != nil {
 		out.FetchedAt = t.AsTime()
 	}
 	for _, c := range res.Msg.GetChecks() {
-		cj := CheckRunJSON{Name: c.GetName(), Workflow: c.GetWorkflow(),
-			Status:     pageapi.CheckStatus(publicvalue.Of(c.GetStatus())),
-			Conclusion: pageapi.CheckConclusion(publicvalue.Of(c.GetConclusion())),
-			App:        c.GetApp(), Provider: pluginsdk.CheckProvider(c.GetApp(), c.GetUrl()), URL: c.GetUrl()}
-		if t := c.GetStartedAt(); t != nil {
-			cj.StartedAt = t.AsTime()
-		}
-		if t := c.GetCompletedAt(); t != nil {
-			cj.CompletedAt = t.AsTime()
-		}
-		out.Checks = append(out.Checks, cj)
+		out.Checks.Items = append(out.Checks.Items, CheckOf(c))
 	}
 	return out, nil
 }
 
-func formatChecks(p PullRequestChecksJSON) string {
+// CheckOf is a check as the contract has it, in pr.checks and in pr.detail alike.
+func CheckOf(c *v1.CheckRun) pageapi.Check {
+	out := pageapi.Check{Name: c.GetName(), Workflow: c.GetWorkflow(), App: c.GetApp(), Provider: pluginsdk.CheckProvider(c.GetApp(), c.GetUrl()),
+		Status:      pageapi.CheckStatus(knownWord(publicvalue.Of(c.GetStatus()), pageapi.CheckStatus("").Values())),
+		Conclusion:  pageapi.CheckConclusion(knownWord(publicvalue.Of(c.GetConclusion()), pageapi.CheckConclusion("").Values())),
+		Description: c.GetDescription(), URL: c.GetUrl()}
+	if t := c.GetStartedAt(); t != nil {
+		out.StartedAt = t.AsTime()
+	}
+	if t := c.GetCompletedAt(); t != nil {
+		out.EndedAt = t.AsTime()
+	}
+	return out
+}
+
+// knownWord is w if it is one of words, else "": GitHub's sets grow.
+func knownWord(w string, words []string) string {
+	if !slices.Contains(words, w) {
+		return ""
+	}
+	return w
+}
+
+func formatChecks(p pageapi.PullRequestChecks) string {
 	var sb strings.Builder
 	fmt.Fprintf(&sb, "%s#%d", p.Repo, p.Number)
 	if p.URL != "" {
 		sb.WriteString(" " + p.URL)
 	}
-	if p.LastError != "" {
-		sb.WriteString(" (cached; refresh failed: " + p.LastError + ")")
+	if p.Error != "" {
+		sb.WriteString(" (cached; refresh failed: " + p.Error + ")")
 	}
-	if p.ChecksTruncated {
-		_, _ = fmt.Fprintf(&sb, " (incomplete: lists %d", len(p.Checks))
-		if p.total > len(p.Checks) {
-			_, _ = fmt.Fprintf(&sb, " of %d", p.total)
+	if p.Checks.More {
+		_, _ = fmt.Fprintf(&sb, " (incomplete: lists %d", len(p.Checks.Items))
+		if int(p.Checks.Total) > len(p.Checks.Items) {
+			_, _ = fmt.Fprintf(&sb, " of %d", p.Checks.Total)
 		}
 		sb.WriteString(" checks)")
 	}
 	sb.WriteString("\n")
-	if len(p.Checks) == 0 {
+	if len(p.Checks.Items) == 0 {
 		sb.WriteString("no checks")
 		return sb.String()
 	}
 	tw := tabwriter.NewWriter(&sb, 0, 4, 2, ' ', 0)
-	_, _ = fmt.Fprintln(tw, "NAME\tSTATUS\tPROVIDER\tSTARTED\tCOMPLETED\tURL")
+	_, _ = fmt.Fprintln(tw, "NAME\tSTATUS\tPROVIDER\tSTARTED\tENDED\tURL")
 	stamp := func(t time.Time) string {
 		if t.IsZero() {
 			return "-"
 		}
 		return t.Local().Format("01-02 15:04")
 	}
-	for _, c := range p.Checks {
+	for _, c := range p.Checks.Items {
 		name := c.Name
 		if c.Workflow != "" {
 			name = c.Workflow + " / " + c.Name
@@ -182,7 +175,7 @@ func formatChecks(p PullRequestChecksJSON) string {
 		if c.Conclusion != "" {
 			status = string(c.Conclusion)
 		}
-		_, _ = fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\n", name, status, c.Provider, stamp(c.StartedAt), stamp(c.CompletedAt), c.URL)
+		_, _ = fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\n", name, status, c.Provider, stamp(c.StartedAt), stamp(c.EndedAt), c.URL)
 	}
 	_ = tw.Flush()
 	return strings.TrimRight(sb.String(), "\n")

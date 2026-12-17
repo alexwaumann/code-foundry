@@ -268,12 +268,12 @@ export function prTaskCommand(d: PrTaskDeps): CommandEntry {
   return verb("pr.task", {
     run: async (ctx, args) => {
       if (d.delayMs() > 0) await new Promise((r) => setTimeout(r, d.delayMs()));
-      const slug = (args["repo-slug"] ?? "").trim();
+      const slug = (args.repo ?? "").trim();
       const n = Number(args.number);
       const kind = args.kind as (typeof PR_TASK_KINDS)[number];
       // checkPullRequestArgs: the number first, then the slug (the kind is the registry's enum check).
       if (!Number.isInteger(n) || n <= 0) throw new CommandError("invalid", "number must be a positive pull request number");
-      if (!slug) throw new CommandError("invalid", "repo-slug is required");
+      if (!slug) throw new CommandError("invalid", "repo is required");
       // Args only a new thread uses are refused with thread before anything is read
       // (Args.Given: the declaration's focus default does not count).
       const threadId = args.thread ?? "";

@@ -62,9 +62,10 @@ Useful commands: `thread.send` (a message into a thread: `"Send failure to Claud
 context thread and an `id` of another thread it is that thread's message and needs `reply`:
 `wanted` or `none`),
 `pr.checks` (a pull request's checks, `--json` shape `{repo, number, url, headSha,
-checks: [{name, workflow, status, conclusion, app, provider, url, startedAt,
-completedAt}]}`, all on `headSha`; `checksTruncated: true` when that commit has more checks
-than are listed, so never read "all passed" from the list then), `thread.get`, `thread.list`, `project.list`. A plugin that only needs
+checks: {state, total, passed, failed, pending, skipped, items: [{name, workflow, status,
+conclusion, app, provider, url, startedAt, endedAt}], more}, fetchedAt, error}`, all on
+`headSha`; `more: true` when that commit has more checks than are listed, so read "all passed"
+from the counts, never from `items`), `thread.get`, `thread.list`, `project.list`. A plugin that only needs
 GitHub can also run `gh` itself (with the user's login).
 
 **`pr.checks` and how fresh GitHub data is.** The daemon polls GitHub every
@@ -73,7 +74,7 @@ minutes while every window is hidden, and every 15 minutes with no app open (a C
 or isolated daemon). Each poll covers the pull requests in the viewer's scope: their open
 pull requests, those asking for or with their review, those merged in the last week, and the
 viewer's pull requests on branches the app or a `pr.*` fact looked at in the last 10 minutes;
-"pr.dashboard" has them. To follow one pull request, whoever's it is, watch "pr.summary" or
+"pr.dashboard" has them. To follow one pull request, whoever's it is, watch "pr.get" or
 "pr.checks" (`reads.md`); no timer is needed. The `pr.checks` command reads the cached pull
 request detail and fetches it again when it is older than about 30 s or the poll saw the
 pull request move, so it is fresh when called (`when` clauses read `pr.checks.*` from a

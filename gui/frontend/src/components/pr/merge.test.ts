@@ -75,8 +75,8 @@ describe("defaultMergeMethod", () => {
 describe("merge args and labels", () => {
   it("builds pr.merge's args, with the head shown", () => {
     const sha = "e2e0142e2e0142e2e0142e2e0142e2e0142e2e01";
-    expect(mergeArgs({ slug: "o/r", number: 142 }, "squash", true, sha)).toEqual({ "repo-slug": "o/r", number: "142", method: "squash", "delete-branch": "true", "head-sha": sha });
-    expect(mergeArgs({ slug: "o/r", number: 7 }, "merge", false, "")).toEqual({ "repo-slug": "o/r", number: "7", method: "merge", "delete-branch": "false" });
+    expect(mergeArgs({ slug: "o/r", number: 142 }, "squash", true, sha)).toEqual({ repo: "o/r", number: "142", method: "squash", "delete-branch": "true", "head-sha": sha });
+    expect(mergeArgs({ slug: "o/r", number: 7 }, "merge", false, "")).toEqual({ repo: "o/r", number: "7", method: "merge", "delete-branch": "false" });
   });
 
   it.each([

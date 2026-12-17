@@ -488,26 +488,23 @@ func TestDashboardSelection(t *testing.T) {
 		})
 	}
 	rows := func(title string) string {
-		return `{"authored":[{"number":7,"title":"` + title + `","checks":{"state":"success"}}]}`
+		return `{"authored":{"items":[{"number":7,"title":"` + title + `","checks":{"state":"success"}}]}}`
 	}
-	fields := []string{"authored.title", "authored.number", "authored.checks.state"}
+	fields := []string{"authored.items.title", "authored.items.number", "authored.items.checks.state"}
 	poll(0, "First")
 	ctx := t.Context()
 	all := []func() string{p.followMounted(ctx, "pr.dashboard", "{}"), p.followFile(ctx, "pr.dashboard", "{}")}
 	some := []func() string{p.followMounted(ctx, "pr.dashboard", "{}", fields...), p.followFile(ctx, "pr.dashboard", "{}", fields...)}
-	wantAll := func() {
+	// Without a selection each poll is heard, its fetchedAt with it.
+	wantAll := func(minute int) {
 		t.Helper()
-		res, err := NewGh(p.gh).GetDashboard(t.Context(), connect.NewRequest(&v1.GetDashboardRequest{}))
-		if err != nil {
-			t.Fatal(err)
-		}
-		want, err := plugin.ProtoJSON(res.Msg)
-		if err != nil {
-			t.Fatal(err)
-		}
 		for _, next := range all {
-			if got := next(); got != string(want) {
-				t.Fatalf("without a selection: %s\nwant %s", got, want)
+			var got pageapi.Dashboard
+			if err := json.Unmarshal([]byte(next()), &got); err != nil {
+				t.Fatal(err)
+			}
+			if want := at.Add(time.Duration(minute) * time.Minute); !got.FetchedAt.Equal(want) || len(got.Authored.Items) != 1 {
+				t.Fatalf("without a selection: %+v, want the poll of %v", got, want)
 			}
 		}
 	}
@@ -519,14 +516,14 @@ func TestDashboardSelection(t *testing.T) {
 			}
 		}
 	}
-	wantAll()
+	wantAll(0)
 	wantSome("First")
 	for minute := range 3 {
 		poll(minute+1, "First")
-		wantAll()
+		wantAll(minute + 1)
 	}
 	poll(4, "Second")
-	wantAll()
+	wantAll(4)
 	wantSome("Second")
 
 	p.mounted.Command, p.mounted.Select = "pr.dashboard", fields

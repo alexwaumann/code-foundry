@@ -52,7 +52,7 @@ describe("mergePullRequest", () => {
     expect(invokeCommand).toHaveBeenCalledTimes(1);
     const [name, , args] = invokeCommand.mock.calls[0] as [string, unknown, Record<string, string>];
     expect(name).toBe("pr.merge");
-    expect(args).toEqual({ "repo-slug": "acme/repo", number: "142", method: "squash", "delete-branch": "true", "head-sha": HEAD });
+    expect(args).toEqual({ repo: "acme/repo", number: "142", method: "squash", "delete-branch": "true", "head-sha": HEAD });
 
     answer.resolve({ message: "ignored", resultJson: JSON.stringify({ merged: true, sha: "abc", message: "Merged #142 (abc1234); deleted origin/feat/x", branchDeleted: true }) });
     await expect(run).resolves.toBe(true);
@@ -92,7 +92,7 @@ describe("mergePullRequest", () => {
     const run = mergePullRequest(REF, "rebase", false, HEAD, { asked: true });
     await flush();
     expect(invokeCommand).toHaveBeenCalledTimes(1);
-    expect(invokeCommand).toHaveBeenCalledWith("pr.merge", expect.anything(), { "repo-slug": "acme/repo", number: "142", method: "rebase", "delete-branch": "false", "head-sha": HEAD }, undefined, { confirmed: true });
+    expect(invokeCommand).toHaveBeenCalledWith("pr.merge", expect.anything(), { repo: "acme/repo", number: "142", method: "rebase", "delete-branch": "false", "head-sha": HEAD }, undefined, { confirmed: true });
     answer.resolve({ message: "", resultJson: JSON.stringify({ merged: true, sha: "abc", message: "Merged #142 (abc1234)" }) });
     await flush();
     // Read at once, not at the next poll.

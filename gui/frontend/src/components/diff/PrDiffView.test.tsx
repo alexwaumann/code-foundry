@@ -137,7 +137,7 @@ describe("a pull request's diff tab", () => {
     await vi.waitFor(() => {
       expect(within(screen.getByTestId("pr-diff-review-slot")).getByTestId("pr-your-review").textContent).toBe("You approved");
     });
-    expect(invocationsOf("pr.review").map((i) => i.args)).toEqual([{ "repo-slug": SLUG, number: "139", verdict: "approve", body: "Read the diff." }]);
+    expect(invocationsOf("pr.review").map((i) => i.args)).toEqual([{ repo: SLUG, number: "139", verdict: "approve", body: "Read the diff." }]);
   });
 
   it("a file picked in the column shows and is the tab's; a binary says so; Next steps on", async () => {

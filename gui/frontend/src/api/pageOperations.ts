@@ -498,7 +498,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
       repo: { type: "string", required: true },
       number: { type: "number", required: true, min: 1 },
       index: { type: "number", required: true, min: 0 },
-      text: { type: "string", required: true },
+      text: { type: "string", required: false },
       checked: { type: "boolean", required: true },
     },
     argsLimit: 8192,
@@ -545,7 +545,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
       headSha: { type: "string", required: true },
       baseSha: { type: "string", required: false },
       part: { type: "number", required: false, min: 0 },
-      revision: { type: "string", required: false },
+      etag: { type: "string", required: false },
     },
     argsLimit: 8192,
   }],
@@ -570,6 +570,13 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
       number: { type: "number", required: true, min: 1 },
       headSha: { type: "string", required: true },
       path: { type: "string", required: true },
+    },
+    argsLimit: 8192,
+  }],
+  ["pr.get", {
+    kind: "read", watch: true, prefetch: true, needs: "", args: {
+      repo: { type: "string", required: true },
+      number: { type: "number", required: true, min: 1 },
     },
     argsLimit: 8192,
   }],
@@ -677,13 +684,6 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
   }],
   ["pr.show", {
     kind: "navigation", watch: false, needs: "", args: {
-      repo: { type: "string", required: true },
-      number: { type: "number", required: true, min: 1 },
-    },
-    argsLimit: 8192,
-  }],
-  ["pr.summary", {
-    kind: "read", watch: true, prefetch: true, needs: "", args: {
       repo: { type: "string", required: true },
       number: { type: "number", required: true, min: 1 },
     },

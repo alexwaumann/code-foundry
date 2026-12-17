@@ -39,7 +39,7 @@ func TestWrongArguments(t *testing.T) {
 		"pr.reviewers": {`{"repo":"o/r"}`, `{"repo":"o/r","number":7,"query":"` + strings.Repeat("a", 257) + `"}`},
 		"pr.diff": {
 			`{"repo":"o/r","number":7}`, `{"repo":"o/r","number":7,"headSha":"HEAD"}`, at(`,"path":"x"`), at(`,"baseSha":"main"`), at(`,"baseSha":"abc1234"`),
-			at(`,"part":-1`), at(`,"part":1`), at(`,"part":4,"revision":"` + revision + `"`), at(`,"revision":"` + revision + `"`), at(`,"part":1,"revision":"x"`),
+			at(`,"part":-1`), at(`,"part":1`), at(`,"part":4,"etag":"` + revision + `"`), at(`,"etag":"` + revision + `"`), at(`,"part":1,"etag":"x"`),
 		},
 		"pr.file": {
 			at(``), at(`,"path":""`), at(`,"path":"/absolute"`), at(`,"path":"../escape"`), at(`,"path":"a/../b"`), at(`,"path":"."`),
@@ -55,7 +55,7 @@ func TestWrongArguments(t *testing.T) {
 		// A trusted file has no thread of its own.
 		"pr.checks": {
 			`{}`, `{"thread":"s-1"}`, `{"repo":"o/r"}`, `{"number":7}`, `{"repo":"a/..","number":1}`, `{"repo":"o/r","number":0}`,
-			`{"repo-slug":"o/r","number":0}`, `{"repo":"o/r","repo-slug":"o/r","number":7}`,
+			`{"repo":"o/r","number":0}`,
 		},
 		"thread.list":     {`{"all":true}`, `{"archived":"false"}`, `{"limit":1.2}`, `{"limit":0}`, `{"limit":-1}`, `{"status":"asleep"}`, `{"state":"busy"}`},
 		"thread.get":      {`{}`, `{"id":""}`, `{"id":"  "}`, `{"id":123}`},
@@ -65,7 +65,7 @@ func TestWrongArguments(t *testing.T) {
 		"workspace.get":   {`{}`, `{"id":""}`},
 		"git.worktree":    {`{"project":"p"}`, `{"project":"p","worktree":""}`},
 		"project.inspect": {`{}`, `{"path":""}`},
-		"pr.summary":      {`{}`, `{"repo":"nowhere","number":7}`, `{"repo":"o/r","number":0}`},
+		"pr.get":          {`{}`, `{"repo":"nowhere","number":7}`, `{"repo":"o/r","number":0}`},
 		"repo.activity":   {`{}`, `{"repo":"nowhere"}`},
 		"repo.get":        {`{}`, `{"repo":"nowhere"}`, `{"repo":"a/.."}`},
 		"repo.search":     {`{}`, `{"query":" "}`, `{"query":"` + strings.Repeat("a", 257) + `"}`},
@@ -131,15 +131,11 @@ func TestDiffParts(t *testing.T) {
 	d := deps()
 	d.Gh = github
 	m := manager(t, d)
-	type result struct {
-		Revision, HeadSHA, BaseSHA string
-		More, Truncated            bool
-		Contents                   []byte
-	}
+	type result = pageapi.DiffPart
 	read := func(n int, revision string) (out result, err error) {
 		args := map[string]any{"repo": "O/R", "number": 7, "headSha": strings.ToUpper(head), "part": n}
 		if n > 0 {
-			args["revision"] = revision
+			args["etag"] = revision
 		}
 		raw, _ := json.Marshal(args)
 		got := m.ReadArtifactResource(t.Context(), "pr.diff", string(raw))
@@ -154,11 +150,15 @@ func TestDiffParts(t *testing.T) {
 	var revision string
 	for n := range 4 {
 		got, err := read(n, revision)
-		if err != nil || !got.Truncated || got.More != (n < 3) || got.HeadSHA != head || got.BaseSHA != github.patch.BaseSha || len(got.Revision) != 64 {
+		if err != nil || !got.Truncated || got.More != (n < 3) || got.HeadSHA != head || got.BaseSHA != github.patch.BaseSha || len(got.Etag) != 64 {
 			t.Fatalf("part %d: %.200v %v", n, got, err)
 		}
-		whole.Write(got.Contents)
-		revision = got.Revision
+		// A part of text is text, and one whose escapes would make it too long has its bytes.
+		if (n == 0) != (got.Text != nil) {
+			t.Fatalf("part %d: text %v", n, got.Text != nil)
+		}
+		whole.WriteString(patchText(got))
+		revision = got.Etag
 	}
 	if whole.String() != github.patch.Diff {
 		t.Fatal("the parts are not the patch")
@@ -235,7 +235,7 @@ func TestDiffOfAMovedBase(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			if said := cmp.Or(string(part.Contents), string(plugin.ReadErrorCode(got.Err))); said != tc.want || len(github.asked) > before != tc.asks {
+			if said := cmp.Or(patchText(part), string(plugin.ReadErrorCode(got.Err))); said != tc.want || len(github.asked) > before != tc.asks {
 				t.Errorf("read %q (%v) after asking %q, want %q", said, got.Err, github.asked[before:], tc.want)
 			}
 		})
@@ -246,7 +246,7 @@ func TestDiffOfAMovedBase(t *testing.T) {
 	d := deps()
 	d.Gh = github
 	m := manager(t, d)
-	for _, raw := range []string{onC, onD, at(`,"part":1,"revision":"` + strings.Repeat("f", 64) + `","baseSha":"` + baseC + `"`)} {
+	for _, raw := range []string{onC, onD, at(`,"part":1,"etag":"` + strings.Repeat("f", 64) + `","baseSha":"` + baseC + `"`)} {
 		if got := m.ReadArtifactResource(t.Context(), "pr.diff", raw); plugin.ReadErrorCode(got.Err) != pageapi.Changed || !strings.Contains(got.Err.Error(), "base changed") {
 			t.Errorf("%s: %s %v", raw, got.Data, got.Err)
 		}
@@ -412,4 +412,12 @@ func TestThreadCheckouts(t *testing.T) {
 	if string(got) != want || err != nil {
 		t.Errorf("got  %s %v\nwant %s", got, err, want)
 	}
+}
+
+// patchText is what a part of a patch has, as text or as bytes.
+func patchText(p pageapi.DiffPart) string {
+	if p.Text != nil {
+		return *p.Text
+	}
+	return string(p.Contents)
 }

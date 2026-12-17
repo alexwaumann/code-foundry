@@ -58,7 +58,7 @@ describe("refreshPullRequest", () => {
     invokeCommand.mockResolvedValueOnce({ message: "Refreshed #1: t", resultJson: JSON.stringify(fresh) });
 
     await expect(refreshPullRequest(ref)).resolves.toBe(true);
-    expect(invokeCommand).toHaveBeenCalledWith("pr.refresh", expect.anything(), { "repo-slug": SLUG, number: "1" });
+    expect(invokeCommand).toHaveBeenCalledWith("pr.refresh", expect.anything(), { repo: SLUG, number: "1" });
     expect(entry(key)).toMatchObject({ data: { body: "fresh", lastError: "", fetchedAtMs: Date.parse("2026-10-09T10:00:00Z") }, error: null, loading: false });
     expect(getPullRequestDetail).toHaveBeenCalledTimes(1); // the watch's first read only
     expect(notify).not.toHaveBeenCalledWith(expect.objectContaining({ level: "success" }));
@@ -197,7 +197,7 @@ describe("submitReview", () => {
     });
     await expect(submitReview(ref, "approve", "again", "c0ffee")).resolves.toBe(false);
     expect(invokeCommand).toHaveBeenCalledTimes(1);
-    expect(invokeCommand).toHaveBeenCalledWith("pr.review", expect.anything(), { "repo-slug": SLUG, number: "5", verdict: "approve", body: "LGTM", "head-sha": "c0ffee" });
+    expect(invokeCommand).toHaveBeenCalledWith("pr.review", expect.anything(), { repo: SLUG, number: "5", verdict: "approve", body: "LGTM", "head-sha": "c0ffee" });
     expect(busy()).toBe("approve");
     reread.resolve(view("after"));
     await expect(first).resolves.toBe(true);
@@ -221,7 +221,7 @@ describe("submitReview", () => {
     invokeCommand.mockRejectedValueOnce(new ConnectError("failed precondition: Review Can not approve your own pull request", Code.FailedPrecondition));
 
     await expect(submitReview(ref, "approve", "   ", "")).resolves.toBe(false);
-    expect(invokeCommand).toHaveBeenCalledWith("pr.review", expect.anything(), { "repo-slug": SLUG, number: "6", verdict: "approve" });
+    expect(invokeCommand).toHaveBeenCalledWith("pr.review", expect.anything(), { repo: SLUG, number: "6", verdict: "approve" });
     expect(notify).toHaveBeenCalledWith({ level: "error", title: "pr.review failed", description: expect.stringContaining("Can not approve your own") as unknown });
     expect(getPullRequestDetail).toHaveBeenCalledTimes(2);
     // The re-read is still in flight; the busy flag is already gone.
@@ -235,8 +235,8 @@ describe("submitReview", () => {
   });
 
   it("reviewArgs trims the body and leaves an empty one out, as a head nobody knows", () => {
-    expect(reviewArgs({ slug: "o/r", number: 7 }, "request-changes", "  Fix it\n", "c0ffee")).toEqual({ "repo-slug": "o/r", number: "7", verdict: "request-changes", body: "Fix it", "head-sha": "c0ffee" });
-    expect(reviewArgs({ slug: "o/r", number: 7 }, "approve", " \n", "")).toEqual({ "repo-slug": "o/r", number: "7", verdict: "approve" });
+    expect(reviewArgs({ slug: "o/r", number: 7 }, "request-changes", "  Fix it\n", "c0ffee")).toEqual({ repo: "o/r", number: "7", verdict: "request-changes", body: "Fix it", "head-sha": "c0ffee" });
+    expect(reviewArgs({ slug: "o/r", number: 7 }, "approve", " \n", "")).toEqual({ repo: "o/r", number: "7", verdict: "approve" });
   });
 });
 
@@ -246,14 +246,14 @@ describe("setAutoMerge", () => {
     getPullRequestDetail.mockResolvedValue(view("d"));
     invokeCommand.mockRejectedValueOnce(new ConnectError("failed precondition: the head moved", Code.FailedPrecondition));
     await expect(setAutoMerge(ref, "rebase", "abc")).resolves.toBe(false);
-    expect(invokeCommand).toHaveBeenCalledWith("pr.auto-merge", expect.anything(), { "repo-slug": "Acme/Repo", number: "5", method: "rebase", "head-sha": "abc" });
+    expect(invokeCommand).toHaveBeenCalledWith("pr.auto-merge", expect.anything(), { repo: "Acme/Repo", number: "5", method: "rebase", "head-sha": "abc" });
 
     invokeCommand.mockResolvedValueOnce({ message: "Auto-merge on for #5", resultJson: "{}" });
     await expect(setAutoMerge(ref, "rebase", "abc")).resolves.toBe(true);
 
     invokeCommand.mockResolvedValueOnce({ message: "Auto-merge off for #5", resultJson: "{}" });
     await expect(setAutoMerge(ref, null, "")).resolves.toBe(true);
-    expect(invokeCommand).toHaveBeenLastCalledWith("pr.auto-merge", expect.anything(), { "repo-slug": "Acme/Repo", number: "5", off: "true" });
+    expect(invokeCommand).toHaveBeenLastCalledWith("pr.auto-merge", expect.anything(), { repo: "Acme/Repo", number: "5", off: "true" });
     expect(useMergeDefaultsStore.getState().bySlug).toEqual({});
     getPullRequestDetail.mockReset();
   });

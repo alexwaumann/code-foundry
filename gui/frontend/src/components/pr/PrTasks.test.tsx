@@ -149,7 +149,7 @@ describe("running pr.task", () => {
     await openPr(145);
     fireEvent.click(byTestId("pr-task-checks"));
     await settle();
-    expect(tasks()).toEqual([{ "repo-slug": SLUG, number: "145", kind: "checks", thread: "s-1" }]);
+    expect(tasks()).toEqual([{ repo: SLUG, number: "145", kind: "checks", thread: "s-1" }]);
     await settle();
     expect(toastTexts().join(" ")).not.toContain("Sent to s-1");
   });
@@ -169,7 +169,7 @@ describe("running pr.task", () => {
       { text: "In a new thread", default: true },
     ]);
     await pick(within(menu).getAllByTestId("pr-task-target")[0] as HTMLElement);
-    expect(tasks()).toEqual([{ "repo-slug": SLUG, number: "161", kind: "conflicts", thread: "s-3" }]);
+    expect(tasks()).toEqual([{ repo: SLUG, number: "161", kind: "conflicts", thread: "s-3" }]);
     await expectToast("Sent to s-3");
     fireEvent.click(toastOpen("Sent to s-3") as HTMLElement);
     expect(useUiStore.getState().selection).toEqual({ kind: "thread", id: "s-3" });
@@ -193,7 +193,7 @@ describe("running pr.task", () => {
     });
     fireEvent.click(byTestId("pr-task-checks"));
     await settle();
-    expect(tasks()).toEqual([{ "repo-slug": SLUG, number: "145", kind: "checks", thread: "s-1" }]);
+    expect(tasks()).toEqual([{ repo: SLUG, number: "145", kind: "checks", thread: "s-1" }]);
     await expectToast("Sent to Port the fix for this thread");
     expect(toastTexts().join(" ")).not.toContain("thread wait");
     fireEvent.click(toastOpen("Sent to Port the fix for this thread") as HTMLElement);
@@ -213,7 +213,7 @@ describe("running pr.task", () => {
     await openPr(139);
     fireEvent.click(byTestId("pr-task-review-request"));
     await settle();
-    expect(tasks()).toEqual([{ "repo-slug": SLUG, number: "139", kind: "review-request" }]);
+    expect(tasks()).toEqual([{ repo: SLUG, number: "139", kind: "review-request" }]);
     await expectToast("Started thread s-new-");
     const id = /Started thread (s-new-\d+)/.exec(toastTexts().join(" "))?.[1];
     fireEvent.click(toastOpen("Started thread") as HTMLElement);
@@ -310,8 +310,8 @@ describe("the review rows' routing", () => {
     fireEvent.click(byTestId("pr-task-review-request"));
     await settle();
     expect(tasks()).toEqual([
-      { "repo-slug": SLUG, number: "139", kind: "review-request", thread: "s-3" },
-      { "repo-slug": SLUG, number: "139", kind: "review-request" },
+      { repo: SLUG, number: "139", kind: "review-request", thread: "s-3" },
+      { repo: SLUG, number: "139", kind: "review-request" },
     ]);
   });
 
@@ -334,8 +334,8 @@ describe("the review rows' routing", () => {
     await settle();
     await pick(within(openTargets("review-request")).getAllByTestId("pr-task-target")[1] as HTMLElement);
     expect(tasks()).toEqual([
-      { "repo-slug": SLUG, number: "139", kind: "review-request", thread: "s-3" },
-      { "repo-slug": SLUG, number: "139", kind: "review-request" },
+      { repo: SLUG, number: "139", kind: "review-request", thread: "s-3" },
+      { repo: SLUG, number: "139", kind: "review-request" },
     ]);
   });
 
@@ -370,7 +370,7 @@ describe("the review rows' routing", () => {
     expect(useUiStore.getState().selection).toEqual({ kind: "thread", id: "s-3" });
     expect(tasks()).toEqual([]);
     await pick(within(openTargets("review-request")).getAllByTestId("pr-task-target")[1] as HTMLElement);
-    expect(tasks()).toEqual([{ "repo-slug": SLUG, number: "139", kind: "review-request" }]);
+    expect(tasks()).toEqual([{ repo: SLUG, number: "139", kind: "review-request" }]);
   });
 
   it("the thread's name in the line opens it", async () => {
@@ -393,7 +393,7 @@ describe("the review rows' routing", () => {
     expect(buttons()).toEqual({ "review-request": "Review in new thread" });
     fireEvent.click(byTestId("pr-task-review-request"));
     await settle();
-    expect(tasks()).toEqual([{ "repo-slug": SLUG, number: "139", kind: "review-request" }]);
+    expect(tasks()).toEqual([{ repo: SLUG, number: "139", kind: "review-request" }]);
     linkReview("s-3", 139, OLD, Date.now());
     expect(buttons()).toEqual({ "review-request": "Re-review in same thread" });
     expect(lineOf("review-stale")).toBe("Changed since Fix resize race reviewed 9f8e7d6");

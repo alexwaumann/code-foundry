@@ -163,7 +163,7 @@ func TestWatches(t *testing.T) {
 		{"pr.dashboard", `{"projects":true}`, "dashboard projects=true", []string{"a poll", "another viewer", "the dashboard"}, lease},
 		{"pr.branch", `{"repo":"O/R","branch":" topic "}`, "branch o/r topic", []string{"another viewer", "the branch"}, lease},
 		{"pr.detail", `{"repo":"O/R","number":7}`, "detail o/r#7", []string{"another viewer", "its record", "the pull request", "the pull request unchanged"}, time.Minute},
-		{"pr.summary", `{"repo":"O/R","number":7}`, "summary o/r#7", []string{"another viewer", "its record"}, lease},
+		{"pr.get", `{"repo":"O/R","number":7}`, "summary o/r#7", []string{"another viewer", "its record"}, lease},
 		{"pr.checks", `{"repo":"O/R","number":7}`, "checks o/r#7", []string{"another viewer", "its record"}, lease},
 		{"repo.activity", `{"repo":"O/R"}`, "activity o/r", []string{"a poll", "another viewer", "the dashboard", "the repo"}, 0},
 		{"pr.reviewers", `{"repo":"O/R","number":7,"query":" a b"}`, `reviewers o/r#7 " a b"`, []string{"another viewer", "the pull request"}, 0},

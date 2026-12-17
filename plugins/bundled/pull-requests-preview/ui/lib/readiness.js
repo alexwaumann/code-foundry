@@ -25,8 +25,9 @@ export function methodHint(key, count, base) {
     return "Add " + commits + " and a merge commit to " + base + ".";
 }
 export function keepBranchReason(d) {
-    const { headRef, baseRef, isCrossRepository, repoSlug, headRepoSlug } = d.summary;
-    if (isCrossRepository || (headRepoSlug && headRepoSlug.toLowerCase() !== repoSlug.toLowerCase()))
+    const { head, base, crossRepository, repo } = d.pullRequest;
+    const headRef = head.branch, baseRef = base.branch;
+    if (crossRepository || (head.repo && head.repo.toLowerCase() !== repo.toLowerCase()))
         return "The branch belongs to a fork.";
     if (!headRef || !baseRef || !d.defaultBranch)
         return "Branch information is incomplete.";
@@ -44,76 +45,77 @@ export function checkTone(c) {
         case "skipped":
         case "stale": return "skipped";
         case undefined:
-            return c.status === "waiting" || /approv/i.test(c.description) ? "approval" : "pending";
+            return c.status === "waiting" || /approv/i.test(c.description ?? "") ? "approval" : "pending";
         default: return "error";
     }
 }
 function requirements(d, login) {
-    const pr = d.summary;
+    const pr = d.pullRequest;
     const rows = [];
-    const { checks, checkRuns } = d.commit;
+    const { checks } = d.commit, checkRuns = checks.items;
     const waiting = checkRuns.filter(c => checkTone(c) === "approval");
     if (waiting.length)
         rows.push({ check: "approval", tone: "warning", text: "Workflow approval needed", link: waiting.find(c => c.url)?.url, detail: waiting.map(c => c.name).join(", ") });
     const failed = checkRuns.filter(c => checkTone(c) === "error");
-    if (failed.length || checks?.failed || checks?.state === "error" || checks?.state === "failure") {
+    if (failed.length || checks.failed || checks.state === "error" || checks.state === "failure") {
         rows.push({ check: "rollup", tone: "error", text: "Checks failing", task: "checks", detail: failed.slice(0, 3).map(c => c.name).join(", ") });
     }
-    if (checks?.pending || checks?.state === "pending" || checks?.state === "expected" ||
+    if (checks.pending || checks.state === "pending" || checks.state === "expected" ||
         checkRuns.some(c => checkTone(c) === "pending"))
         rows.push({ check: "rollup", tone: "warning", text: "Waiting on checks" });
-    if (checks?.total && !rows.length && checks.passed + checks.skipped === checks.total) {
+    if (checks.total && !rows.length && checks.passed + checks.skipped === checks.total) {
         const passed = checks.passed === 1 ? "1 check passed" : checks.passed + " checks passed";
         rows.push({ check: "rollup", tone: checks.passed ? "success" : "muted", text: passed + (checks.skipped ? " · " + checks.skipped + " skipped" : "") });
     }
-    if (d.commit.checkRunsTruncated)
+    if (checks.more)
         rows.push({ check: "rollup", tone: "muted", text: "Some checks are only available on GitHub" });
-    const pending = d.reviewers.filter(r => r.requested).map(r => "@" + r.login).join(", ");
-    const required = pr.reviewDecision === "review-required";
-    const changes = d.reviewers.filter(r => !r.stale && r.state === "changes-requested");
-    if (pr.reviewDecision === "changes-requested" || changes.length) {
+    const pending = d.reviewers.items.filter(r => r.requested).map(r => "@" + r.login).join(", ");
+    const required = pr.review.decision === "review-required";
+    const changes = d.reviewers.items.filter(r => !r.stale && r.state === "changes-requested");
+    if (pr.review.decision === "changes-requested" || changes.length) {
         rows.push({ tone: "error", text: "Changes requested", task: "review", detail: changes.map(r => "@" + r.login).join(", ") });
     }
-    else if (pr.reviewDecision === "approved") {
+    else if (pr.review.decision === "approved") {
         rows.push({ tone: "success", text: "Review approved" });
     }
     const { requested } = reviewAccess(d, login);
     if (required || pending) {
         rows.push({ requested, tone: required || requested ? "warning" : "accent", task: requested ? "review-request" : undefined, text: required ? "Review required" : "Review requested", detail: pending });
     }
-    if (login && d.reviewers.some(r => r.stale && !r.isTeam && r.login.toLowerCase() === login.toLowerCase())) {
+    if (login && d.reviewers.items.some(r => r.stale && r.kind === "user" && r.login.toLowerCase() === login.toLowerCase())) {
         rows.push({ tone: "warning", task: requested ? undefined : "review-request", text: "New commits since your review" });
     }
-    const threads = d.reviewThreads.filter(t => !t.isResolved);
+    const threads = d.reviewThreads.items.filter(t => !t.resolved);
     if (threads.length) {
-        rows.push({ tone: "warning", task: "conversations", text: threads.length + (d.reviewThreadsTruncated ? "+" : "") +
-                (threads.length === 1 && !d.reviewThreadsTruncated ? " unresolved conversation" : " unresolved conversations"),
+        rows.push({ tone: "warning", task: "conversations", text: threads.length + (d.reviewThreads.more ? "+" : "") +
+                (threads.length === 1 && !d.reviewThreads.more ? " unresolved conversation" : " unresolved conversations"),
             detail: threads.slice(0, 3).map(t => t.path + (t.line ? ":" + t.line : "")).join(", ") });
     }
     return rows;
 }
 export function readiness(d, login) {
-    const pr = d.summary;
-    const base = pr.baseRef || "the base branch";
-    const writer = d.viewerCanUpdate;
+    const pr = d.pullRequest;
+    const base = pr.base.branch || "the base branch";
+    const writer = d.viewer.canUpdate;
     if (pr.state === "merged")
         return {
-            title: "Merged into " + base + (d.mergedBy ? " by @" + d.mergedBy : ""), tone: "merged",
+            title: "Merged into " + base + (d.mergedBy?.login ? " by @" + d.mergedBy.login : ""), tone: "merged",
             main: writer ? "revert" : undefined, secondary: [], rows: [],
         };
     if (pr.state === "closed")
         return {
-            title: "Closed without merging", tone: "muted", main: d.viewerCanReopen ? "reopen" : undefined, secondary: [], rows: [],
+            title: "Closed without merging", tone: "muted", main: d.viewer.canReopen ? "reopen" : undefined, secondary: [], rows: [],
         };
     const rows = requirements(d, login);
     const { own, requested } = reviewAccess(d, login);
     const secondary = [];
     if (!pr.draft && (writer || own))
         secondary.push("draft");
-    if (d.viewerCanClose)
+    if (d.viewer.canClose)
         secondary.push("close");
     const result = (title, tone, main) => ({ title, tone, main, rows, secondary });
-    const { headSha, mergeable, mergeStateStatus: state } = d.commit;
+    const { sha: headSha, mergeable, mergeStatus: state } = d.commit;
+    const { methods: allowed, autoMerge } = d.merging;
     const conflict = mergeable === "conflicting" || state === "dirty";
     const behind = state === "behind";
     const blocked = behind || state === "blocked";
@@ -131,8 +133,8 @@ export function readiness(d, login) {
     if (blocked && !rows.some(r => r.tone === "error" || r.tone === "warning")) {
         rows.unshift({ tone: "warning", text: "Branch protection requirements are still pending" });
     }
-    if (d.autoMergeEnabled) {
-        const method = d.autoMergeMethod;
+    if (autoMerge.enabled) {
+        const method = autoMerge.method;
         return result("Auto-merge on" + (method ? " · " + methods[method].title : ""), "accent", writer ? "cancel" : undefined);
     }
     if (pr.draft)
@@ -141,16 +143,16 @@ export function readiness(d, login) {
         return result("Merge conflicts", "error");
     if (!writer)
         return result(requested ? "Waiting on your review" : "Write access required to merge", "muted");
-    if (!/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/i.test(headSha) || !pr.baseRef)
+    if (!/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/i.test(headSha) || !pr.base.branch)
         return result("Refresh to verify the merge target", "warning");
-    if (!allowedMethods(d.mergeMethodsAllowed).length)
+    if (!allowedMethods(allowed).length)
         return result("No supported merge methods", "warning");
     if (blocked) {
-        if (!d.autoMergeAllowed)
+        if (!autoMerge.allowed)
             rows.push({ tone: "muted", text: "Auto-merge is off for this repository" });
         const title = behind ? "Branch is behind " + base : requested ? "Waiting on your review" :
             rows.find(r => r.tone === "error" || r.tone === "warning")?.text ?? "Merge blocked";
-        return result(title, "warning", d.autoMergeAllowed ? "auto" : undefined);
+        return result(title, "warning", autoMerge.allowed ? "auto" : undefined);
     }
     if (state !== "clean" && state !== "unstable" && state !== "has-hooks") {
         return result("Checking mergeability", "muted", state === "draft" ? undefined : "merge");
@@ -164,16 +166,16 @@ export function readiness(d, login) {
             result("Ready to merge", "success", "merge");
 }
 export function mergeGuard(previous, current, operation, method, deleteBranch, enabled, login) {
-    const before = previous.summary, pr = current.summary;
-    const { headSha, baseSha, isHead, mergeStateStatus } = current.commit;
-    if (!isHead || previous.commit.headSha !== headSha || before.headRef !== pr.headRef || before.baseRef !== pr.baseRef || previous.commit.baseSha !== baseSha) {
+    const before = previous.pullRequest, pr = current.pullRequest;
+    const { sha: headSha, baseSha, current: isHead, mergeStatus } = current.commit;
+    if (!isHead || previous.commit.sha !== headSha || before.head.branch !== pr.head.branch || before.base.branch !== pr.base.branch || previous.commit.baseSha !== baseSha) {
         return "The head or base changed. Close this dialog and review the latest diff.";
     }
     if (!enabled || readiness(current, login).main !== operation)
         return "Merge availability changed. Check the latest status.";
-    if (operation === "merge" && (!mergeStateStatus || mergeStateStatus === "unknown"))
+    if (operation === "merge" && (!mergeStatus || mergeStatus === "unknown"))
         return "Waiting for GitHub to check mergeability.";
-    if (!method || !allowedMethods(current.mergeMethodsAllowed).includes(method))
+    if (!method || !allowedMethods(current.merging.methods).includes(method))
         return "Choose an available method.";
     if (deleteBranch && (operation !== "merge" || keepBranchReason(current)))
         return "Branch deletion is unavailable. Review the latest status.";
@@ -182,7 +184,7 @@ export function mergeGuard(previous, current, operation, method, deleteBranch, e
 // The aggregate and the list of runs can be from different instants.
 // Never hide an aggregate failure just because its run isn't listed.
 export function checkSummary(d) {
-    const { checks: rollup, checkRuns: runs } = d.commit;
+    const rollup = d.commit.checks, runs = rollup.items;
     const count = (tone) => runs.filter(c => checkTone(c) === tone).length;
     const approvals = count("approval");
     const total = Math.max(rollup?.total ?? 0, runs.length);

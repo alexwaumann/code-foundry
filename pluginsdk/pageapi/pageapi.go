@@ -6,7 +6,7 @@
 // Each declaration is one line, with its arguments and result as Go types:
 //
 //	// PRBranch is pr.branch.
-//	var PRBranch = watch[PRBranchArgs, GetBranchPullRequestsResponse](
+//	var PRBranch = watch[PRBranchArgs, BranchPullRequests](
 //		"pr.branch", AnyPage, "The user's pull requests for one branch.")
 //
 //	type PRBranchArgs struct {

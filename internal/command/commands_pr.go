@@ -48,7 +48,7 @@ func RegisterPullRequest(r *Registry, b GhBackend, link PullRequestLinkBackend) 
 	if b == nil {
 		b = codefoundryv1connect.UnimplementedGhServiceHandler{}
 	}
-	slug := ArgSpec{Name: "repo-slug", Type: String, Required: true, Positional: true, Description: `GitHub repository, "owner/name"`}
+	slug := ArgSpec{Name: "repo", Type: String, Required: true, Positional: true, Description: `GitHub repository, "owner/name"`}
 	number := ArgSpec{Name: "number", Type: Int, Required: true, Positional: true, Description: "Pull request number"}
 	if err := r.RegisterAll(reviewCommands(b, slug, number)...); err != nil {
 		return err
@@ -65,14 +65,14 @@ func RegisterPullRequest(r *Registry, b GhBackend, link PullRequestLinkBackend) 
 			Description:  "Open a pull request that reverses a merged one (GitHub's Revert button). It is linked to the thread that ran it, as thread.pr.link.",
 			Category:     "Pull Request",
 			Args:         []ArgSpec{slug, number},
-			Confirm:      "Open a pull request that reverts #{number} in {repo-slug}?",
+			Confirm:      "Open a pull request that reverts #{number} in {repo}?",
 			ConfirmLabel: "Revert",
 			Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
 				if err := checkPullRequestArgs(a); err != nil {
 					return Result{}, err
 				}
 				res, err := b.RevertPullRequest(ctx, connect.NewRequest(&v1.RevertPullRequestRequest{
-					RepoSlug: a.String("repo-slug"), Number: int32(a.Int("number")),
+					RepoSlug: a.String("repo"), Number: int32(a.Int("number")),
 				}))
 				if err != nil {
 					return Result{}, err
@@ -110,7 +110,7 @@ func RegisterPullRequest(r *Registry, b GhBackend, link PullRequestLinkBackend) 
 				}
 				n, requested := a.Int("number"), a.Bool("requested")
 				res, err := b.SetReviewRequest(ctx, connect.NewRequest(&v1.SetReviewRequestRequest{
-					RepoSlug: a.String("repo-slug"), Number: int32(n), Login: login, Kind: kind, Requested: requested,
+					RepoSlug: a.String("repo"), Number: int32(n), Login: login, Kind: kind, Requested: requested,
 				}))
 				if err != nil {
 					return Result{}, err
@@ -135,7 +135,7 @@ func RegisterPullRequest(r *Registry, b GhBackend, link PullRequestLinkBackend) 
 				}
 				n := a.Int("number")
 				res, err := b.GetPullRequestDetail(ctx, connect.NewRequest(&v1.GetPullRequestDetailRequest{
-					RepoSlug: a.String("repo-slug"), Number: int32(n), Refresh: true,
+					RepoSlug: a.String("repo"), Number: int32(n), Refresh: true,
 				}))
 				if err != nil {
 					return Result{}, err
@@ -158,8 +158,8 @@ func checkPullRequestArgs(a Args) error {
 	if a.Int("number") <= 0 {
 		return InvalidArg("number", "number must be a positive pull request number")
 	}
-	if strings.TrimSpace(a.String("repo-slug")) == "" {
-		return InvalidArg("repo-slug", "repo-slug is required")
+	if strings.TrimSpace(a.String("repo")) == "" {
+		return InvalidArg("repo", "repo is required")
 	}
 	return nil
 }

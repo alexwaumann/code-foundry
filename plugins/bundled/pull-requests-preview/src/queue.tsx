@@ -14,13 +14,13 @@ import { filtered, groups, key, queues, sections, target, type Section } from ".
 export function Queue({ hosted }: { hosted: boolean }) {
   const { data, error } = useBoard();
   const status = useStatus().data;
-  if (status?.dashboardsDisabled) return <Empty title="Pull request dashboards are off" detail="Enable dashboards in Source control settings to see your queues." />;
+  if (status?.disabled) return <Empty title="Pull request dashboards are off" detail="Enable dashboards in Source control settings to see your queues." />;
   if (!data || !status) return <Empty title={error ? "Couldn’t load pull requests" : "Loading pull requests…"} detail={error} />;
-  const cached = status.fetchedAt || status.projectsFetchedAt || data.reviewRequested.length || data.authored.length ||
-    data.reviewed.length || data.recentlyMerged.length || data.projectOpen?.pullRequests.length || data.projectMerged?.pullRequests.length;
+  const cached = status.fetchedAt || status.projectsFetchedAt || [data.reviewRequested, data.authored, data.reviewed, data.recentlyMerged,
+    data.projectOpen, data.projectMerged].some(list => list?.items.length);
   if (!cached) {
-    if (!status.authenticated) return <Empty title="Connect GitHub" detail={status.lastError || "Sign in with gh auth login to see your pull requests."} />;
-    const issue = error || status.lastError || status.projectsLastError;
+    if (!status.authenticated) return <Empty title="Connect GitHub" detail={status.error || "Sign in with gh auth login to see your pull requests."} />;
+    const issue = error || status.error || status.projectsError;
     return <Empty title={issue ? "Couldn’t load pull requests" : "Loading pull requests…"} detail={issue} />;
   }
   return <Board data={data} hosted={hosted} />;
@@ -37,7 +37,7 @@ function Freshness({ now }: { now: number }) {
 
 function Problems() {
   const { data, error } = useStatus();
-  const issues = [...new Set([error, data?.lastError, data?.projectsLastError, data?.stats?.lastError].filter(Boolean))];
+  const issues = [...new Set([error, data?.error, data?.projectsError, data?.stats?.error].filter(Boolean))];
   if (!data || data.authenticated && !issues.length) return null;
   return <div className="alert warning" role="status">
     {!data.authenticated && <p>GitHub is disconnected. Showing cached results. Run <code>gh auth login</code> to reconnect.</p>}
@@ -68,7 +68,7 @@ function Board({ data, hosted }: { data: Lists; hosted: boolean }) {
   const [cursor, setCursor] = useDraft("cursor", "");
   const [focus, setFocus] = useState<string>();
   const rows = useMemo(() => queues(data), [data]);
-  const repos = useMemo(() => [...new Set(groups.flatMap(g => rows[g].map(row => row.pr.repoSlug.toLowerCase())))].sort(), [rows]);
+  const repos = useMemo(() => [...new Set(groups.flatMap(g => rows[g].map(row => row.pr.repo.toLowerCase())))].sort(), [rows]);
   const filters = Boolean(query.trim() || attention || repository);
   const matches = useMemo(() => filtered(rows, query, repository, attention), [rows, query, repository, attention]);
   const summary = useMemo(() => summaries(data, matches, filters), [data, matches, filters]);
@@ -164,7 +164,7 @@ function Board({ data, hosted }: { data: Lists; hosted: boolean }) {
           else toggleFilters(!showFilters);
         }}><Search /></Button>
       <span className="text-caption muted freshness">
-        {data.viewer?.login && <><code>@{data.viewer.login}</code> · </>}
+        {data.account?.login && <><code>@{data.account.login}</code> · </>}
         <Freshness now={now} />
       </span>
     </header>
@@ -214,7 +214,7 @@ function Board({ data, hosted }: { data: Lists; hosted: boolean }) {
       if (!item) return null;
       const nav = { id, tabIndex: id === active ? 0 : -1, onFocus: () => { if (cursor !== id) setCursor(id); } };
       if (item.kind === "section") return <TableHeading section={item.section} layout={layouts.get(item.section)!} {...summary[item.section]} />;
-      if (item.kind === "repo") return <h3 className="repo-group text-label">{item.slug} <span className="muted">{item.count}</span></h3>;
+      if (item.kind === "repo") return <h3 className="repo-group text-label">{item.repo} <span className="muted">{item.count}</span></h3>;
       if (item.kind === "cap") {
         const { search, section } = item;
         return <div className="cap muted text-caption">
@@ -253,7 +253,7 @@ function Board({ data, hosted }: { data: Lists; hosted: boolean }) {
         }}
         onClick={e => e.metaKey ? external() : void run("open", () => hosted ? view.invoke("pr.show", target(pr)) :
           view.invoke("surface.open", { surface: "detail", ...target(pr) }))}>
-        <Cells layout={layout} row={item.row} viewer={data.viewer?.login} now={now} />
+        <Cells layout={layout} row={item.row} viewer={data.account?.login} now={now} />
       </button>;
     }} />
     </div>

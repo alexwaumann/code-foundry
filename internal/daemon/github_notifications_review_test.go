@@ -107,7 +107,7 @@ func TestGitHubNotificationReviewThreads(t *testing.T) {
 					labels = append(labels, a.Label)
 				}
 				kind, id, _ := strings.Cut(want, ":")
-				wantArgs := map[string]string{"repo-slug": "Acme/web", "number": "1", "kind": "review-request"}
+				wantArgs := map[string]string{"repo": "Acme/web", "number": "1", "kind": "review-request"}
 				switch kind {
 				case "new":
 					wantArgs["no-clone"] = "true"

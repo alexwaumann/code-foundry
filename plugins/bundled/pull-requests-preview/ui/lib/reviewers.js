@@ -2,7 +2,7 @@ import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "react/jsx-run
 import { Button, Popover, PopoverContent, PopoverTrigger, Command, CommandInput, CommandList, CommandGroup, CommandItem } from "@cf/ui";
 import { useEffect, useState } from "react";
 import { Check, Plus, Users, X } from "@cf/icons";
-import { usePreference, useView, view } from "@cf/view";
+import { useSharedPreference, view } from "@cf/view";
 import { Avatar } from "./images.js";
 import { rememberReviewer, reviewAccess, reviewerKey, reviewers, teamLogin } from "./feedback.js";
 export function ReviewerPicker(props) {
@@ -12,8 +12,8 @@ function ReviewerSearch(props) {
     const { target, detail, actions, login } = props;
     const [input, setInput] = useState("");
     const [result, setResult] = useState();
-    const shared = useView()?.controls?.recentReviewers;
-    const [local, setRecent] = usePreference("recentReviewers", []);
+    // Those asked last in this repository, in every pull request of it.
+    const [recent, setRecent] = useSharedPreference("reviewers:" + target.repo.toLowerCase(), []);
     const [confirmed, setConfirmed] = useState(new Map());
     const term = input.trim().replace(/^@/, "");
     const team = teamLogin(target.repo, term);
@@ -41,7 +41,7 @@ function ReviewerSearch(props) {
             cancel.abort();
         };
     }, [query, repo, number, login, permitted]);
-    const [available, requested] = reviewers(detail.summary.author, detail.reviewers, result?.candidates ?? [], shared ?? local, query || team, team);
+    const [available, requested] = reviewers(detail.pullRequest.author.login ?? "", detail.reviewers.items, result?.candidates ?? [], recent, query || team, team);
     async function toggle(person, requested) {
         if (actions.busy || !permitted)
             return;
@@ -50,7 +50,7 @@ function ReviewerSearch(props) {
         if (!ok)
             return;
         setConfirmed(prev => new Map(prev).set(reviewerKey(person), requested));
-        if (requested && !shared)
+        if (requested)
             setRecent(prev => rememberReviewer(prev, person));
     }
     function group(title, rows) {
@@ -60,12 +60,7 @@ function ReviewerSearch(props) {
                 const key = reviewerKey(person);
                 const requested = confirmed.get(key) ?? pending;
                 const action = requested ? "Withdraw" : label === "Re-request" ? label : "Request";
-                return _jsxs("div", { className: "candidate", children: [_jsxs(CommandItem, { value: key, className: "min-w-0 flex-1", "aria-label": action + " review from @" + person.login, disabled: !!actions.busy, onSelect: () => void toggle(person, !requested), children: [person.kind === "team" ? _jsx(Users, {}) : requested ? _jsx(Check, { className: "success" }) : _jsx(Avatar, { login: person.login }), _jsxs("span", { children: [_jsxs("strong", { children: ["@", person.login] }), person.name && _jsx("small", { children: person.name })] }), _jsx("span", { className: "push text-caption", children: actions.busy === key ? "Updating…" : action })] }), !requested && label === "Recent" && _jsx("button", { className: "icon", "aria-label": "Forget @" + person.login, onClick: () => {
-                                if (shared)
-                                    view.forgetReviewer?.(person.login, person.kind);
-                                else
-                                    setRecent(prev => prev.filter(p => reviewerKey(p) !== key));
-                            }, children: _jsx(X, {}) })] }, key);
+                return _jsxs("div", { className: "candidate", children: [_jsxs(CommandItem, { value: key, className: "min-w-0 flex-1", "aria-label": action + " review from @" + person.login, disabled: !!actions.busy, onSelect: () => void toggle(person, !requested), children: [person.kind === "team" ? _jsx(Users, {}) : requested ? _jsx(Check, { className: "success" }) : _jsx(Avatar, { login: person.login }), _jsxs("span", { children: [_jsxs("strong", { children: ["@", person.login] }), person.name && _jsx("small", { children: person.name })] }), _jsx("span", { className: "push text-caption", children: actions.busy === key ? "Updating…" : action })] }), !requested && label === "Recent" && _jsx("button", { className: "icon", "aria-label": "Forget @" + person.login, onClick: () => setRecent(prev => prev.filter(p => reviewerKey(p) !== key)), children: _jsx(X, {}) })] }, key);
             }) });
     }
     return _jsxs(Command, { shouldFilter: false, label: "Manage reviewers", children: [_jsx(CommandInput, { placeholder: "Find people or enter org/team", "aria-label": "Find reviewers", value: input, disabled: !permitted, onValueChange: setInput }), _jsx(CommandList, { children: !permitted ? _jsx("p", { className: "warning", children: "A current, open pull request and write access are required." }) :

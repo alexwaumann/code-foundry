@@ -104,54 +104,54 @@ func TestPullRequestThreadCommands(t *testing.T) {
 		wantErrMsg   string
 	}{
 		{name: "explain in the main worktree with model and effort, not refreshed", cmd: "pr.explain",
-			args:       map[string]string{"repo-slug": "o/r", "number": "7", "model": "claude-haiku-5-5[1m]", "effort": "medium"},
+			args:       map[string]string{"repo": "o/r", "number": "7", "model": "claude-haiku-5-5[1m]", "effort": "medium"},
 			wantReq:    []proto.Message{detail(false), list},
 			wantThread: &v1.CreateThreadRequest{ProjectId: "r1", WorktreePath: "/src/r", Model: "claude-haiku-5-5[1m]", Effort: "medium"},
 			wantPrompt: "Explain this pull request.\n\nThe pull request is #7, titled `Fix it`",
 			wantMsg:    "Started thread s1 for PR #7"},
 		{name: "ask in the active worktree of the clone, not refreshed", cmd: "pr.ask",
-			args:       map[string]string{"repo-slug": "O/R", "number": "7", "question": "/why?"},
+			args:       map[string]string{"repo": "O/R", "number": "7", "question": "/why?"},
 			uctx:       command.Context{ActiveWorktreePath: "/wt/topic"},
 			wantReq:    []proto.Message{&v1.GetPullRequestDetailRequest{RepoSlug: "O/R", Number: 7}, list},
 			wantThread: &v1.CreateThreadRequest{ProjectId: "r1", WorktreePath: "/wt/topic"},
 			wantPrompt: "Question about PR #7:\n/why?\n\nThe pull request is #7",
 			wantMsg:    "Started thread s1 for PR #7"},
 		{name: "ask needs a question", cmd: "pr.ask",
-			args:    map[string]string{"repo-slug": "o/r", "number": "7", "question": " \x1b "},
+			args:    map[string]string{"repo": "o/r", "number": "7", "question": " \x1b "},
 			wantReq: []proto.Message{},
 			wantErr: command.ErrInvalidArgs},
 		{name: "ask: a prompt over the hard limit fails before any change", cmd: "pr.ask",
-			args:       map[string]string{"repo-slug": "o/r", "number": "7", "question": strings.Repeat("q", command.MaxPRPromptBytes)},
+			args:       map[string]string{"repo": "o/r", "number": "7", "question": strings.Repeat("q", command.MaxPRPromptBytes)},
 			wantReq:    []proto.Message{detail(false)},
 			wantCode:   connect.CodeInvalidArgument,
 			wantErrMsg: "the prompt for #7 would be 201 KiB, over the 200 KiB a thread can start with"},
 		{name: "explain with an explicit worktree skips the project list", cmd: "pr.explain",
-			args:       map[string]string{"repo-slug": "o/r", "number": "7", "worktree": "/some/where"},
+			args:       map[string]string{"repo": "o/r", "number": "7", "worktree": "/some/where"},
 			wantReq:    []proto.Message{detail(false)},
 			wantThread: &v1.CreateThreadRequest{WorktreePath: "/some/where"},
 			wantPrompt: "Explain this pull request.",
 			wantMsg:    "Started thread s1 for PR #7"},
 		{name: "explain: no clone registered", cmd: "pr.explain",
-			args:     map[string]string{"repo-slug": "a/b", "number": "7"},
+			args:     map[string]string{"repo": "a/b", "number": "7"},
 			wantCode: connect.CodeFailedPrecondition},
 		{name: "explain: bad number", cmd: "pr.explain",
-			args:    map[string]string{"repo-slug": "o/r", "number": "0"},
+			args:    map[string]string{"repo": "o/r", "number": "0"},
 			wantErr: command.ErrInvalidArgs},
 		{name: "explain: pull request not found keeps its code", cmd: "pr.explain",
-			args: map[string]string{"repo-slug": "o/r", "number": "7"},
+			args: map[string]string{"repo": "o/r", "number": "7"},
 			setup: func(f *prThreadFixture) {
 				f.gh.Err = connect.NewError(connect.CodeNotFound, errors.New("no such pull request"))
 			},
 			wantCode: connect.CodeNotFound, wantErrMsg: "read #7: no such pull request"},
 		{name: "explain: a project list failure keeps its code", cmd: "pr.explain",
-			args: map[string]string{"repo-slug": "o/r", "number": "7"},
+			args: map[string]string{"repo": "o/r", "number": "7"},
 			setup: func(f *prThreadFixture) {
 				f.project.Err = connect.NewError(connect.CodeUnavailable, errors.New("daemon busy"))
 			},
 			wantReq:  []proto.Message{detail(false), list},
 			wantCode: connect.CodeUnavailable, wantErrMsg: "list projects: daemon busy"},
 		{name: "fix on the head branch's worktree, refreshed, with its state in the prompt", cmd: "pr.fix.findings",
-			args:       map[string]string{"repo-slug": "o/r", "number": "7"},
+			args:       map[string]string{"repo": "o/r", "number": "7"},
 			setup:      addWorktree(&v1.Worktree{Path: "/wt/fix-it", Branch: "fix/it", Status: &v1.GitStatus{Upstream: "origin/fix/it", Behind: 2, Dirty: true}}),
 			wantReq:    []proto.Message{detail(true), list},
 			wantThread: &v1.CreateThreadRequest{ProjectId: "r1", WorktreePath: "/wt/fix-it"},
@@ -162,7 +162,7 @@ func TestPullRequestThreadCommands(t *testing.T) {
 			},
 			wantMsg: "Started thread s1 for PR #7"},
 		{name: "fix with an explicit worktree reads its state", cmd: "pr.fix.findings",
-			args:         map[string]string{"repo-slug": "o/r", "number": "7", "worktree": "/wt/topic/"},
+			args:         map[string]string{"repo": "o/r", "number": "7", "worktree": "/wt/topic/"},
 			setup:        func(f *prThreadFixture) { f.project.Projects[0].Worktrees[1].Status = &v1.GitStatus{Dirty: true} },
 			wantReq:      []proto.Message{detail(true), list},
 			wantThread:   &v1.CreateThreadRequest{WorktreePath: "/wt/topic"},
@@ -170,7 +170,7 @@ func TestPullRequestThreadCommands(t *testing.T) {
 			wantInPrompt: []string{"\nThe checkout has uncommitted changes; do not discard them.\n"},
 			wantMsg:      "Started thread s1 for PR #7"},
 		{name: "fix with an explicit worktree goes ahead when the list fails", cmd: "pr.fix.findings",
-			args: map[string]string{"repo-slug": "o/r", "number": "7", "worktree": "/wt/topic"},
+			args: map[string]string{"repo": "o/r", "number": "7", "worktree": "/wt/topic"},
 			setup: func(f *prThreadFixture) {
 				f.project.Err = connect.NewError(connect.CodeUnavailable, errors.New("daemon busy"))
 			},
@@ -179,34 +179,34 @@ func TestPullRequestThreadCommands(t *testing.T) {
 			wantPrompt: "Fix the actionable findings on PR #7",
 			wantMsg:    "Started thread s1 for PR #7"},
 		{name: "fix fetches the head branch from origin, then creates its worktree", cmd: "pr.fix.findings",
-			args:       map[string]string{"repo-slug": "o/r", "number": "7"},
+			args:       map[string]string{"repo": "o/r", "number": "7"},
 			wantReq:    []proto.Message{detail(true), list, fetch, create},
 			wantThread: &v1.CreateThreadRequest{ProjectId: "r1", WorktreePath: "/wt/fix/it"},
 			wantPrompt: "Fix the actionable findings on PR #7",
 			wantMsg:    "Started thread s1 for PR #7"},
 		{name: "fix: a failed fetch stops before creating a worktree", cmd: "pr.fix.findings",
-			args: map[string]string{"repo-slug": "o/r", "number": "7"},
+			args: map[string]string{"repo": "o/r", "number": "7"},
 			setup: func(f *prThreadFixture) {
 				f.gitops.Op = &v1.GitOp{State: v1.GitOpState_GIT_OP_STATE_FAILED, Title: "Fetch r", Summary: "no network"}
 			},
 			wantReq:  []proto.Message{detail(true), list, fetch},
 			wantCode: connect.CodeUnknown, wantErrMsg: "fetch origin/fix/it: "},
 		{name: "fix: a create failure keeps its code and names the step", cmd: "pr.fix.findings",
-			args: map[string]string{"repo-slug": "o/r", "number": "7"},
+			args: map[string]string{"repo": "o/r", "number": "7"},
 			setup: func(f *prThreadFixture) {
 				f.project.CreateWorktreeErr = connect.NewError(connect.CodeInternal, errors.New("disk full"))
 			},
 			wantReq:  []proto.Message{detail(true), list, fetch, create},
 			wantCode: connect.CodeInternal, wantErrMsg: "create a worktree for fix/it: disk full"},
 		{name: "fix: a create conflict with nothing on the head re-lists once and fails", cmd: "pr.fix.findings",
-			args: map[string]string{"repo-slug": "o/r", "number": "7"},
+			args: map[string]string{"repo": "o/r", "number": "7"},
 			setup: func(f *prThreadFixture) {
 				f.project.CreateWorktreeErr = connect.NewError(connect.CodeFailedPrecondition, errors.New("already exists"))
 			},
 			wantReq:  []proto.Message{detail(true), list, fetch, create, list},
 			wantCode: connect.CodeFailedPrecondition, wantErrMsg: "create a worktree for fix/it: already exists"},
 		{name: "fix: a concurrent run created the worktree, which is used", cmd: "pr.fix.findings",
-			args: map[string]string{"repo-slug": "o/r", "number": "7"},
+			args: map[string]string{"repo": "o/r", "number": "7"},
 			setup: func(f *prThreadFixture) {
 				f.project.CreateWorktreeErr = connect.NewError(connect.CodeFailedPrecondition, errors.New("already exists"))
 				f.project.OnCreateWorktree = func(*v1.CreateWorktreeRequest) {
@@ -219,13 +219,13 @@ func TestPullRequestThreadCommands(t *testing.T) {
 			wantInPrompt: []string{"\nThe checkout is 1 commit behind its upstream.\n"},
 			wantMsg:      "Started thread s1 for PR #7"},
 		{name: "fix: a fork without a worktree", cmd: "pr.fix.findings",
-			args:       map[string]string{"repo-slug": "o/r", "number": "7"},
+			args:       map[string]string{"repo": "o/r", "number": "7"},
 			setup:      func(f *prThreadFixture) { f.gh.Detail.PullRequest.IsCrossRepository = true },
 			wantReq:    []proto.Message{detail(true), list},
 			wantCode:   connect.CodeFailedPrecondition,
 			wantErrMsg: "`gh pr checkout 7`"},
 		{name: "fix: a fork's head found by commit", cmd: "pr.fix.findings",
-			args: map[string]string{"repo-slug": "o/r", "number": "7"},
+			args: map[string]string{"repo": "o/r", "number": "7"},
 			setup: func(f *prThreadFixture) {
 				f.gh.Detail.PullRequest.IsCrossRepository, f.gh.Detail.PullRequest.HeadSha = true, "c0ffee"
 				addWorktree(&v1.Worktree{Path: "/wt/fix-it", Branch: "fix/it", Head: "0ld"})(f) // same name, other commit
@@ -237,7 +237,7 @@ func TestPullRequestThreadCommands(t *testing.T) {
 			wantInPrompt: []string{"on the contributor's fork (for example with `gh pr checkout 7`)"},
 			wantMsg:      "Started thread s1 for PR #7"},
 		{name: "thread create failure keeps its code", cmd: "pr.explain",
-			args: map[string]string{"repo-slug": "o/r", "number": "7"},
+			args: map[string]string{"repo": "o/r", "number": "7"},
 			setup: func(f *prThreadFixture) {
 				f.thread.Err = connect.NewError(connect.CodeFailedPrecondition, errors.New("not trusted"))
 			},
@@ -323,8 +323,8 @@ func TestPullRequestThreadsMarkDefaultedModel(t *testing.T) {
 		name string
 		args map[string]string
 	}{
-		{"pr.explain", map[string]string{"repo-slug": "o/r", "number": "7"}},
-		{"pr.task", map[string]string{"repo-slug": "o/r", "number": "7", "kind": "conflicts"}},
+		{"pr.explain", map[string]string{"repo": "o/r", "number": "7"}},
+		{"pr.task", map[string]string{"repo": "o/r", "number": "7", "kind": "conflicts"}},
 	}
 	tests := []struct {
 		name                string

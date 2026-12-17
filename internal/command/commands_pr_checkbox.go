@@ -34,7 +34,7 @@ func checkboxCommand(b GhBackend, slug, number ArgSpec) Command {
 				return Result{}, InvalidArg("index", "index must be 0 or more")
 			}
 			res, err := b.SetPullRequestCheckbox(ctx, connect.NewRequest(&v1.SetPullRequestCheckboxRequest{
-				RepoSlug: a.String("repo-slug"), Number: int32(a.Int("number")),
+				RepoSlug: a.String("repo"), Number: int32(a.Int("number")),
 				Index: int32(index), Text: a.String("text"), Checked: a.Bool("checked"),
 			}))
 			if err != nil {

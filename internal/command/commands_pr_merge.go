@@ -22,8 +22,8 @@ var (
 )
 
 // mergeCommand is pr.merge: GhService.MergePullRequest, confirmed. The confirmation
-// names the base branch, read from the daemon's cached detail, and, without --head-sha,
-// the commits that will merge (the daemon merges the head it has then).
+// names the base branch, read from the daemon's cached detail. The head the user saw is
+// required: the daemon merges that commit or nothing.
 func mergeCommand(b GhBackend, slug, number ArgSpec) Command {
 	return Command{
 		Name:        "pr.merge",
@@ -34,9 +34,9 @@ func mergeCommand(b GhBackend, slug, number ArgSpec) Command {
 		Args: []ArgSpec{slug, number,
 			{Name: "method", Type: Enum, Enum: []string{"merge", "squash", "rebase"}, Required: true, Description: "How to merge: a merge commit, squash, or rebase"},
 			{Name: "delete-branch", Type: Bool, Description: "Delete the head branch on GitHub (origin) after the merge; never a fork's, the default or the base branch, nor local branches or worktrees"},
-			{Name: "head-sha", Type: String, Description: "Merge only if the head is still this commit (full SHA): refused when the pull request changed since you looked"},
+			{Name: "head-sha", Type: String, Required: true, Description: "Merge only if the head is still this commit (full SHA): refused when the pull request changed since you looked"},
 		},
-		Confirm:      "Merge #{number} in {repo-slug} with {method}?",
+		Confirm:      "Merge #{number} in {repo} with {method}?",
 		ConfirmLabel: "Merge",
 		// A merge is the step the pull request was made for: asked calmly, not as a warning.
 		ConfirmTone: ConfirmToneSuccess,
@@ -58,7 +58,7 @@ func mergeCommand(b GhBackend, slug, number ArgSpec) Command {
 			}
 			n := a.Int("number")
 			res, err := b.MergePullRequest(ctx, connect.NewRequest(&v1.MergePullRequestRequest{
-				RepoSlug: a.String("repo-slug"), Number: int32(n), Method: method, DeleteBranch: a.Bool("delete-branch"),
+				RepoSlug: a.String("repo"), Number: int32(n), Method: method, DeleteBranch: a.Bool("delete-branch"),
 				ExpectedHeadSha: a.String("head-sha"),
 			}))
 			if err != nil {
@@ -78,11 +78,9 @@ func mergeCommand(b GhBackend, slug, number ArgSpec) Command {
 
 // mergeConfirm is "Merge #N “<title>” into <base> in <owner/name> with <method>?", plus
 // the branch it deletes: the title and repository say which pull request when a page
-// asks (docs/notes/bridge-fix-c-daemon.md). Without head-sha it also names what merges
-// ("#N “…” (3 commits, head e2e0142)"): the daemon merges its head at the time, and this
-// is the user's look at it, so the read asks GitHub rather than take a copy that may be
-// behind; with head-sha the daemon refuses any other head, and the cached copy will do.
-// Empty (the static Confirm instead) when the args are bad or the detail cannot be read.
+// asks (docs/notes/bridge-fix-c-daemon.md). The daemon refuses any head but head-sha, so
+// the cached copy will do. Empty (the static Confirm instead) when the args are bad or the
+// detail cannot be read.
 func mergeConfirm(ctx context.Context, b GhBackend, a Args) string {
 	words, ok := mergeMethodWords[a.String("method")]
 	if !ok || checkPullRequestArgs(a) != nil {
@@ -90,7 +88,7 @@ func mergeConfirm(ctx context.Context, b GhBackend, a Args) string {
 	}
 	n := a.Int("number")
 	res, err := b.GetPullRequestDetail(ctx, connect.NewRequest(&v1.GetPullRequestDetailRequest{
-		RepoSlug: a.String("repo-slug"), Number: int32(n), Refresh: a.String("head-sha") == "",
+		RepoSlug: a.String("repo"), Number: int32(n),
 	}))
 	if err != nil {
 		return ""
@@ -104,14 +102,7 @@ func mergeConfirm(ctx context.Context, b GhBackend, a Args) string {
 	if t := strings.TrimSpace(pr.GetTitle()); t != "" {
 		what += " “" + truncateRunes(t, mergeTitleMax) + "”"
 	}
-	if sha := pr.GetHeadSha(); a.String("head-sha") == "" && sha != "" {
-		commits := "1 commit"
-		if c := d.GetCommitCount(); c != 1 {
-			commits = fmt.Sprintf("%d commits", c)
-		}
-		what += fmt.Sprintf(" (%s, head %s)", commits, sha[:min(7, len(sha))])
-	}
-	msg := fmt.Sprintf("Merge %s into %s in %s with %s?", what, pr.GetBaseRef(), a.String("repo-slug"), words)
+	msg := fmt.Sprintf("Merge %s into %s in %s with %s?", what, pr.GetBaseRef(), a.String("repo"), words)
 	if a.Bool("delete-branch") && deletableBranch(d) {
 		msg += fmt.Sprintf(" Branch origin/%s is deleted afterwards.", pr.GetHeadRef())
 	}

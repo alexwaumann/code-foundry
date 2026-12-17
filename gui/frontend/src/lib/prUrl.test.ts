@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { parsePullRequestUrl, type PullRequestUrl } from "./prUrl";
 
-const pr = (slug: string, number: number, anchored = false): PullRequestUrl => ({ slug, number, anchored });
+const pr = (repo: string, number: number, anchored = false): PullRequestUrl => ({ repo, number, anchored });
 
 describe("parsePullRequestUrl", () => {
   const cases: [string, PullRequestUrl | null][] = [
@@ -19,7 +19,7 @@ describe("parsePullRequestUrl", () => {
     ["https://github.com/owner/repo/pull/12/files?w=1#diff-abc", pr("owner/repo", 12, true)],
     ["https://github.com/owner/repo/pull/12?notification_referrer_id=x", pr("owner/repo", 12)],
     ["https://github.com/owner/repo/pull/12#", pr("owner/repo", 12)],
-    // Hosts, schemes and the slug's case (kept as written).
+    // Hosts, schemes and the repository name's case (kept as written).
     ["https://www.github.com/owner/repo/pull/3", pr("owner/repo", 3)],
     ["HTTPS://GitHub.COM/Octo-Org/Hello.World/pull/3", pr("Octo-Org/Hello.World", 3)],
     ["http://github.com/owner/repo/pull/3", pr("owner/repo", 3)],

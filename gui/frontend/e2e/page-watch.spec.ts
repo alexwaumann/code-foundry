@@ -15,12 +15,12 @@ const MAIN = `<!doctype html><script src="/cf/v1/bridge.js"></script>
 const SCRIPT = `
   const $ = (id) => document.getElementById(id);
   const pr = { repo: "alexwaumann/code-foundry", number: 145 };
-  const checks = { select: ["detail.commit.checks.state"] };
+  const checks = { select: ["commit.checks.state"] };
   const show = (id) => (r) => { $(id).textContent = r.ok ? JSON.stringify(r.data) : r.code + ": " + r.error; };
   cf.watch("pr.detail", pr, (r) => { show("checks")(r); $("heard").textContent = Number($("heard").textContent) + 1; }, checks);
   cf.watch("pr.detail", { number: pr.number, repo: pr.repo }, show("again"), checks);
   cf.watch("file.stat", { path: ${JSON.stringify(NOTE)} }, show("size"), { select: ["size"] });
-  cf.read("pr.detail", pr, { select: ["detail.summary.number"] }).then(show("read"));
+  cf.read("pr.detail", pr, { select: ["pullRequest.number"] }).then(show("read"));
 `;
 
 const write = (path: string, text: string) => mockPost(`fs/write?path=${encodeURIComponent(path)}&text=${encodeURIComponent(text)}`);
@@ -49,13 +49,13 @@ test("a trusted page of several files follows the fields it selects while it is 
 
   await page.getByTestId("page-trust").click();
   await page.getByRole("button", { name: "Trust page", exact: true }).click();
-  await expect(inner.locator("#read")).toHaveText('{"detail":{"summary":{"number":145}}}');
+  await expect(inner.locator("#read")).toHaveText('{"pullRequest":{"number":145}}');
   await expect(inner.locator("#size")).toHaveText('{"size":4}');
   await expect(inner.locator("#checks")).toContainText("failure");
   await expect.poll(watches).toBe(1);
 
   await mockPost("gh/pr-checks?number=145&state=success");
-  for (const id of ["checks", "again"]) await expect(inner.locator(`#${id}`)).toHaveText('{"detail":{"commit":{"checks":{"state":"success"}}}}');
+  for (const id of ["checks", "again"]) await expect(inner.locator(`#${id}`)).toHaveText('{"commit":{"checks":{"state":"success"}}}');
   // Another field of the same pull request is no news to it; the file after it is.
   const heard = await inner.locator("#heard").textContent();
   await mockPost("gh/pr-comment?number=145&body=hello");

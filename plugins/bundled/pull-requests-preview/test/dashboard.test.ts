@@ -1,26 +1,29 @@
 import { expect, it } from "bun:test";
-import type { GetDashboardResponse, PullRequest } from "@cf/view";
+import type { Dashboard, PullRequest } from "@cf/view";
 import { chartMonths, queueItems, summaries, updated } from "../src/dashboard";
 import { filtered, queues } from "../src/model";
 
-function pr(number: number, repoSlug = "org/atlas", author = "me") {
+function pr(number: number, repo = "org/atlas", author = "me") {
   return {
-    number, repoSlug, author, title: "Fix " + number, latestReviews: [], reviewRequests: [],
-    mergeStateStatus: "clean", reviewDecision: "approved",
-    updatedAt: new Date(2026, 1, number).toISOString(),
+    number, repo, author: { login: author }, title: "Fix " + number,
+    review: { decision: "approved", requested: [], latest: [] },
+    head: { branch: "b" + number }, base: { branch: "main" },
+    mergeStatus: "clean", updatedAt: new Date(2026, 1, number).toISOString(),
   } as unknown as PullRequest;
 }
+const list = (items: PullRequest[], total = items.length) => ({ items, more: total > items.length, total });
 function fixture() {
   return {
-    viewer: { login: "me" }, trackedSlugs: ["ORG/Atlas", "org/other"],
-    authored: [pr(1)], reviewRequested: [pr(2)], reviewed: [pr(3)],
-    recentlyMerged: [pr(17), pr(18), pr(19, "elsewhere/lib")],
-    projectMerged: { totalCount: 9, searchUrl: "merged", pullRequests: [pr(17), pr(20)] },
-    projectOpen: { totalCount: 14, searchUrl: "open", pullRequests: [
+    authenticated: true, disabled: false,
+    account: { login: "me" }, trackedRepos: ["ORG/Atlas", "org/other"],
+    authored: list([pr(1)]), reviewRequested: list([pr(2)]), reviewed: list([pr(3)]),
+    recentlyMerged: list([pr(17), pr(18), pr(19, "elsewhere/lib")]),
+    projectMerged: { ...list([pr(17), pr(20)], 9), searchUrl: "merged" },
+    projectOpen: { ...list([
       pr(1), pr(2), pr(3), pr(4, "ORG/Atlas"), pr(5, "org/other"), pr(6),
-    ] },
+    ], 14), searchUrl: "open" },
     fetchedAt: "2026-12-06T02:18:00Z", projectsFetchedAt: "2026-12-06T01:11:00Z",
-  } as GetDashboardResponse;
+  } as Dashboard;
 }
 
 it("accounts for the capped searches and only subtracts tracked, hidden personal merges", () => {
@@ -37,7 +40,7 @@ it("accounts for the capped searches and only subtracts tracked, hidden personal
     "projects-org/atlas#6", "projects-org/atlas#4", "projects-org/other#5", "projects-cap",
     "merged-org/atlas#17", "merged-org/atlas#18", "merged-org/atlas#20", "merged-elsewhere/lib#19", "merged-cap",
   ]);
-  expect(page.entries.get("projects:org/atlas")).toEqual({ kind: "repo", slug: "org/atlas", count: 2 });
+  expect(page.entries.get("projects:org/atlas")).toEqual({ kind: "repo", repo: "org/atlas", count: 2 });
 });
 
 it("filters only loaded rows and excludes unmatched searches from keyboard navigation", () => {
@@ -47,7 +50,7 @@ it("filters only loaded rows and excludes unmatched searches from keyboard navig
   expect(s.merged.count).toBe(3);
   expect(s.projects.count).toBe(2);
   expect(queueItems(shown, s, "projects", true).links).toEqual(["projects-org/atlas#6", "projects-org/atlas#4"]);
-  d.projectOpen = { totalCount: 8, pullRequests: [], searchUrl: "" };
+  d.projectOpen = { ...list([], 8), searchUrl: "" };
   const rows = queues(d);
   const capped = queueItems(rows, summaries(d, rows, false), "projects", false);
   expect(capped.links).toEqual([]);
@@ -56,7 +59,7 @@ it("filters only loaded rows and excludes unmatched searches from keyboard navig
 
 it("keeps a personal PR in both relevant queues and labels the viewer's involvement", () => {
   const d = fixture();
-  d.authored.push(pr(3));
+  d.authored.items.push(pr(3));
   const rows = queues(d);
   expect(rows.authored.map(r => r.pr.number)).toEqual([3, 1]);
   expect(rows.reviewed.map(r => r.pr.number)).toEqual([3]);
@@ -68,7 +71,7 @@ it("shows the older timestamp and marks only the actual current month as partial
   expect(updated(d)).toBe(d.projectsFetchedAt);
   delete d.projectsFetchedAt;
   expect(updated(d)).toBe(d.fetchedAt);
-  d.stats = { lastError: "", commitsSource: "", months: ["", "2026-12", "2026-11", "2026-10", "2026-09", "2026-08", "2026-07", "2026-06"]
+  d.stats = { months: ["", "2026-12", "2026-11", "2026-10", "2026-09", "2026-08", "2026-07", "2026-06"]
     .map((month, commits) => ({ month, commits, merged: 0 })) };
   const months = chartMonths(d, new Date(2026, 11, 1).getTime());
   expect(months).toHaveLength(6);

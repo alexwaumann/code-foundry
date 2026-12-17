@@ -84,7 +84,7 @@ describe("description task boxes", () => {
     await show();
     fireEvent.click(box(MANUAL));
     await settle(4);
-    expect(invocationsOf("pr.checkbox").map((i) => i.args)).toEqual([{ "repo-slug": SLUG, number: "145", index: "1", checked: "true", text: MANUAL }]);
+    expect(invocationsOf("pr.checkbox").map((i) => i.args)).toEqual([{ repo: SLUG, number: "145", index: "1", checked: "true", text: MANUAL }]);
     expect(stateOf(box(MANUAL))).toBe("true");
     expect(world.detail(145)?.body).toContain(`- [x] ${MANUAL}`);
     expect(screen.queryByTestId("pr-task-saving")).toBeNull();
@@ -96,7 +96,7 @@ describe("description task boxes", () => {
     const code = "`go test ./internal/store/terminal/...`";
     fireEvent.click(box(code));
     await settle(4);
-    expect(invocationsOf("pr.checkbox").map((i) => i.args)).toEqual([{ "repo-slug": SLUG, number: "145", index: "0", checked: "false", text: code }]);
+    expect(invocationsOf("pr.checkbox").map((i) => i.args)).toEqual([{ repo: SLUG, number: "145", index: "0", checked: "false", text: code }]);
     expect(stateOf(box(code))).toBe("false");
     expect(world.detail(145)?.body).toContain(`- [ ] ${code}`);
   });

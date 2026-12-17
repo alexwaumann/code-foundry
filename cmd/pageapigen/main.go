@@ -342,8 +342,7 @@ func argType(t reflect.Type) string {
 }
 
 // mockOperation is what the mock daemon has to know of a read or an action beyond the table:
-// its result, if it has one, and the names that arguments had in a version that pages were
-// written for. Those are nowhere else, so that no new page uses them.
+// its result, if it has one.
 type mockOperation struct {
 	Result string `json:"result,omitempty"`
 }

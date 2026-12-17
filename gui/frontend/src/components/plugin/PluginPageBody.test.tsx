@@ -10,10 +10,12 @@ import { ViewContext } from "./context";
 import { PluginPageBody } from "./PluginPageBody";
 import { rememberTab, tabState } from "./pageState";
 import { useMenus } from "./tabMenu";
+import { retitleTab } from "@/shell/host";
 
 vi.mock("@/api/documentFetch", () => ({ documentFetch: vi.fn() }));
 vi.mock("@/api/plugin", async (orig) => ({ ...(await orig<typeof import("@/api/plugin")>()), ...(await import("@/test/pluginSurfaceFakes")).surfaceFakes, pagePreferences: vi.fn(), reportPageErrors: vi.fn(), callFrontend: vi.fn(), requestPageBackend: vi.fn() }));
 vi.mock("@/api/pageWatches", async () => (await import("@/test/pageWatchFakes")).watchFakes);
+vi.mock("@/shell/host", async (orig) => ({ ...(await orig<typeof import("@/shell/host")>()), retitleTab: vi.fn() }));
 
 /**
  * One document that goes from tab to tab and from target to target, as a file viewer's does:
@@ -133,6 +135,23 @@ it("sets no location in a tab that has none, and says so for the target that the
   for (const instance of [A, "reader/file/file:1:/w/c.ts", undefined]) receive(instance, { type: "cf:view:location", change });
   await tick();
   expect(reportPageErrors).not.toHaveBeenCalled();
+});
+
+it("names the tab of the target that the page names, on one line", async () => {
+  vi.mocked(retitleTab).mockClear();
+  const tab = await opened();
+  receive(A, { type: "cf:view:title", text: "  a.ts\nchanged " });
+  tab.rerender(view(B));
+  await tick();
+  // Late, of the target that the document has left: that one's tab.
+  receive(A, { type: "cf:view:title", text: "a.ts again" });
+  receive(B, { type: "cf:view:title", text: "b.ts" });
+  for (const [instance, text] of [["reader/file/file:1:/w/c.ts", "never shown"], [undefined, "of none"], [B, "   "], [B, 7]] as const) {
+    receive(instance, { type: "cf:view:title", text });
+  }
+  expect(vi.mocked(retitleTab).mock.calls).toEqual([
+    ["current", tabOf(A), "a.ts changed"], ["current", tabOf(A), "a.ts again"], ["current", tabOf(B), "b.ts"],
+  ]);
 });
 
 it("runs no late call for the new target, whose version is the same, and answers it", async () => {

@@ -424,7 +424,7 @@
         {
           "name": "select",
           "type": "ARG_TYPE_STRING",
-          "description": "Only these fields of the result, as dotted paths separated by commas: detail.summary.title,detail.commit.commits.oid. A path goes through a list, and one to an object takes it whole",
+          "description": "Only these fields of the result, as dotted paths separated by commas: pullRequest.title,commit.commits.items.sha. A path goes through a list, and one to an object takes it whole",
           "repeatable": true
         }
       ],
@@ -452,7 +452,7 @@
         {
           "name": "select",
           "type": "ARG_TYPE_STRING",
-          "description": "Only these fields of the result, as dotted paths separated by commas: detail.summary.title,detail.commit.commits.oid. A path goes through a list, and one to an object takes it whole",
+          "description": "Only these fields of the result, as dotted paths separated by commas: pullRequest.title,commit.commits.items.sha. A path goes through a list, and one to an object takes it whole",
           "repeatable": true
         }
       ],
@@ -3612,7 +3612,7 @@
         {
           "name": "select",
           "type": "ARG_TYPE_STRING",
-          "description": "With --read: Only these fields of the result, as dotted paths separated by commas: detail.summary.title,detail.commit.commits.oid. A path goes through a list, and one to an object takes it whole",
+          "description": "With --read: Only these fields of the result, as dotted paths separated by commas: pullRequest.title,commit.commits.items.sha. A path goes through a list, and one to an object takes it whole",
           "repeatable": true
         },
         {
@@ -4043,7 +4043,7 @@
       "category": "Pull Request",
       "args": [
         {
-          "name": "repo-slug",
+          "name": "repo",
           "type": "ARG_TYPE_STRING",
           "required": true,
           "description": "GitHub repository, \"owner/name\"",
@@ -4066,7 +4066,7 @@
         {
           "name": "worktree",
           "type": "ARG_TYPE_PATH",
-          "description": "Worktree to start the thread in (default: picked from the registered clones of repo-slug and the pull request's branch)"
+          "description": "Worktree to start the thread in (default: picked from the registered clones of repo and the pull request's branch)"
         },
         {
           "name": "model",
@@ -4105,7 +4105,7 @@
       "category": "Pull Request",
       "args": [
         {
-          "name": "repo-slug",
+          "name": "repo",
           "type": "ARG_TYPE_STRING",
           "required": true,
           "description": "GitHub repository, \"owner/name\"",
@@ -4149,7 +4149,7 @@
       "category": "Pull Request",
       "args": [
         {
-          "name": "repo-slug",
+          "name": "repo",
           "type": "ARG_TYPE_STRING",
           "required": true,
           "description": "GitHub repository, \"owner/name\"",
@@ -4173,7 +4173,7 @@
       "category": "Pull Request",
       "args": [
         {
-          "name": "repo-slug",
+          "name": "repo",
           "type": "ARG_TYPE_STRING",
           "required": true,
           "description": "GitHub repository, \"owner/name\"",
@@ -4204,7 +4204,7 @@
       "category": "Pull Request",
       "args": [
         {
-          "name": "repo-slug",
+          "name": "repo",
           "type": "ARG_TYPE_STRING",
           "required": true,
           "description": "GitHub repository, \"owner/name\"",
@@ -4263,7 +4263,7 @@
       "category": "Pull Request",
       "args": [
         {
-          "name": "repo-slug",
+          "name": "repo",
           "type": "ARG_TYPE_STRING",
           "required": true,
           "description": "GitHub repository, \"owner/name\"",
@@ -4279,7 +4279,7 @@
         {
           "name": "worktree",
           "type": "ARG_TYPE_PATH",
-          "description": "Worktree to start the thread in (default: picked from the registered clones of repo-slug and the pull request's branch)"
+          "description": "Worktree to start the thread in (default: picked from the registered clones of repo and the pull request's branch)"
         },
         {
           "name": "model",
@@ -4318,7 +4318,7 @@
       "category": "Pull Request",
       "args": [
         {
-          "name": "repo-slug",
+          "name": "repo",
           "type": "ARG_TYPE_STRING",
           "required": true,
           "description": "GitHub repository, \"owner/name\"",
@@ -4334,7 +4334,7 @@
         {
           "name": "worktree",
           "type": "ARG_TYPE_PATH",
-          "description": "Worktree to start the thread in (default: picked from the registered clones of repo-slug and the pull request's branch)"
+          "description": "Worktree to start the thread in (default: picked from the registered clones of repo and the pull request's branch)"
         },
         {
           "name": "model",
@@ -4373,7 +4373,7 @@
       "category": "Pull Request",
       "args": [
         {
-          "name": "repo-slug",
+          "name": "repo",
           "type": "ARG_TYPE_STRING",
           "required": true,
           "description": "GitHub repository, \"owner/name\"",
@@ -4410,7 +4410,7 @@
         {
           "name": "worktree",
           "type": "ARG_TYPE_PATH",
-          "description": "Worktree to start the thread in (default: picked from the registered clones of repo-slug and the pull request's branch)"
+          "description": "Worktree to start the thread in (default: picked from the registered clones of repo and the pull request's branch)"
         },
         {
           "name": "model",
@@ -4450,11 +4450,11 @@
     {
       "name": "pr.checks",
       "title": "List Pull Request Checks",
-      "description": "List the checks on a pull request's head commit: name, workflow, status, conclusion, the GitHub App that ran it (provider: github-actions, another app, or status for commit statuses), its details URL, and when it started and completed. A commit with more checks than are fetched says so (checksTruncated). Name the pull request (repo-slug and number) or a thread (--thread, --context-thread): its branch's pull request, else the newest one Claude linked. Cached for about 30 s, and fetched again once the GitHub poll sees the pull request move.",
+      "description": "List the checks on a pull request's head commit: name, workflow, status, conclusion, the GitHub App that ran it (provider: github-actions, another app, or status for commit statuses), its details URL, and when it started and ended. A commit with more checks than are fetched says so (checks.more). Name the pull request (repo and number) or a thread (--thread, --context-thread): its branch's pull request, else the newest one Claude linked. Cached for about 30 s, and fetched again once the GitHub poll sees the pull request move.",
       "category": "Pull Request",
       "args": [
         {
-          "name": "repo-slug",
+          "name": "repo",
           "type": "ARG_TYPE_STRING",
           "description": "GitHub repository, \"owner/name\"",
           "positional": true
@@ -4468,7 +4468,7 @@
         {
           "name": "thread",
           "type": "ARG_TYPE_STRING",
-          "description": "A thread whose pull request to read (or a unique suffix of 4+ characters) (default: the active thread)",
+          "description": "A thread whose pull request it is: that of its branch, else the newest one it linked (or a unique suffix of 4+ characters) (default: the active thread)",
           "id": true,
           "contextBound": true
         }
@@ -4483,7 +4483,7 @@
       "category": "Pull Request",
       "args": [
         {
-          "name": "repo-slug",
+          "name": "repo",
           "type": "ARG_TYPE_STRING",
           "required": true,
           "description": "GitHub repository, \"owner/name\"",
@@ -4506,7 +4506,7 @@
       "category": "Pull Request",
       "args": [
         {
-          "name": "repo-slug",
+          "name": "repo",
           "type": "ARG_TYPE_STRING",
           "required": true,
           "description": "GitHub repository, \"owner/name\"",
@@ -4538,6 +4538,7 @@
         {
           "name": "head-sha",
           "type": "ARG_TYPE_STRING",
+          "required": true,
           "description": "Merge only if the head is still this commit (full SHA): refused when the pull request changed since you looked"
         }
       ],
@@ -4566,7 +4567,7 @@
       "category": "Pull Request",
       "args": [
         {
-          "name": "repo-slug",
+          "name": "repo",
           "type": "ARG_TYPE_STRING",
           "required": true,
           "description": "GitHub repository, \"owner/name\"",
@@ -4589,7 +4590,7 @@
       "category": "Pull Request",
       "args": [
         {
-          "name": "repo-slug",
+          "name": "repo",
           "type": "ARG_TYPE_STRING",
           "required": true,
           "description": "GitHub repository, \"owner/name\"",
@@ -4612,7 +4613,7 @@
       "category": "Pull Request",
       "args": [
         {
-          "name": "repo-slug",
+          "name": "repo",
           "type": "ARG_TYPE_STRING",
           "required": true,
           "description": "GitHub repository, \"owner/name\"",
@@ -4658,7 +4659,7 @@
       "category": "Pull Request",
       "args": [
         {
-          "name": "repo-slug",
+          "name": "repo",
           "type": "ARG_TYPE_STRING",
           "required": true,
           "description": "GitHub repository, \"owner/name\"",
@@ -4682,7 +4683,7 @@
       "category": "Pull Request",
       "args": [
         {
-          "name": "repo-slug",
+          "name": "repo",
           "type": "ARG_TYPE_STRING",
           "required": true,
           "description": "GitHub repository, \"owner/name\"",
@@ -4716,6 +4717,7 @@
         {
           "name": "head-sha",
           "type": "ARG_TYPE_STRING",
+          "required": true,
           "description": "Review this commit (full SHA), the head you looked at: refused when the pull request has new commits since"
         }
       ],
@@ -4728,7 +4730,7 @@
       "category": "Pull Request",
       "args": [
         {
-          "name": "repo-slug",
+          "name": "repo",
           "type": "ARG_TYPE_STRING",
           "required": true,
           "description": "GitHub repository, \"owner/name\"",
@@ -8614,18 +8616,18 @@
     {
       "name": "view.open.pr",
       "title": "Open Pull Request Tab",
-      "description": "Open a pull request in a tab beside a thread (from a thread: its own; in the app: the selected one), or focus it where it is when the same one is open: the pull request's summary, checks, reviews, timeline and changed files, with Merge and Review. With --repo-slug and no thread, any pull request GitHub shows you, in a tab of no thread in the user's current space, as the Pull Requests page opens one.",
+      "description": "Open a pull request in a tab beside a thread (from a thread: its own; in the app: the selected one), or focus it where it is when the same one is open: the pull request's summary, checks, reviews, timeline and changed files, with Merge and Review. With --repo and no thread, any pull request GitHub shows you, in a tab of no thread in the user's current space, as the Pull Requests page opens one.",
       "category": "View",
       "args": [
         {
           "name": "number",
           "type": "ARG_TYPE_INT",
           "required": true,
-          "description": "Pull request number: one the thread links, else one in its project's GitHub repository (with --repo-slug: one there)",
+          "description": "Pull request number: one the thread links, else one in its project's GitHub repository (with --repo: one there)",
           "positional": true
         },
         {
-          "name": "repo-slug",
+          "name": "repo",
           "type": "ARG_TYPE_STRING",
           "description": "GitHub repository, \"owner/name\", of the pull request: with no thread, its tab is one of no thread; with one, it names the repository instead of the thread's links and project"
         },

@@ -18,6 +18,7 @@ import { Code, ConnectError } from "@connectrpc/connect";
 import {
   AddPullRequestCommentResponseSchema,
   CheckConclusionSchema,
+  CheckRollupStateSchema,
   CheckStatusSchema,
   type GhService,
   MergePullRequestResponseSchema,
@@ -45,18 +46,19 @@ import type { InvokeOut } from "../gitops";
 import { callerThread } from "../invoke";
 import { methodNames, methodWords, reviewVerdicts } from "../prDetail";
 import { linkOwner } from "../prTask";
+import { checkProvider } from "../prRecords";
 import { publicValue } from "../publicValue";
 import { linkedPullRequestMsg, type World } from "../world";
 import type { AreaCommands, AreaService } from "./area";
 
 type Args = Record<string, string>;
 
-/** checkPullRequestArgs (commands_pr.go): a positive number, then a repo-slug. */
+/** checkPullRequestArgs (commands_pr.go): a positive number, then a repo. */
 function checkPullRequestArgs(a: Args): [string, number] {
   const n = Number(a.number ?? "0");
   if (!(n > 0)) throw new CommandError("invalid", "number must be a positive pull request number");
-  if ((a["repo-slug"] ?? "").trim() === "") throw new CommandError("invalid", "repo-slug is required");
-  return [a["repo-slug"] ?? "", n];
+  if ((a.repo ?? "").trim() === "") throw new CommandError("invalid", "repo is required");
+  return [a.repo ?? "", n];
 }
 
 function argsOk(a: Args): boolean {
@@ -71,7 +73,7 @@ function argsOk(a: Args): boolean {
 /** checkHeadSHA (commands_pr_state.go): why --head-sha is refused, "" when it is not. A page has to give one. */
 function headRefused(ctx: UiContext | undefined, a: Args): string {
   const sha = a["head-sha"] ?? "";
-  if (!sha && ctx?.origin === CallOrigin.PAGE) return "a page has to say which commit the user saw: head-sha is the commit.headSha of pr.detail, whose checks the page shows";
+  if (!sha && ctx?.origin === CallOrigin.PAGE) return "a page has to say which commit the user saw: head-sha is the commit.sha of pr.detail, whose checks the page shows";
   return sha && !isCommitSha(sha) ? "head-sha must be a full commit SHA" : "";
 }
 
@@ -109,16 +111,25 @@ function tabwrite(rows: string[][]): string {
   return rows.map((r) => r.map((c, i) => (i < r.length - 1 ? c + " ".repeat((widths[i] ?? 0) - Array.from(c).length + 2) : c)).join("")).join("\n");
 }
 
-/** pluginsdk.CheckProvider. */
-function checkProvider(app: string, url: string): string {
-  if (app) return app;
-  return /^https:\/\/github\.com\/[^/]+\/[^/]+\/actions\//.test(url) ? "github-actions" : "status";
+
+
+/** command.CheckOf: a check as the contract has it, in pr.checks and in pr.detail alike. */
+function checkOf(c: { name?: string; workflow?: string; app?: string; url?: string; description?: string; status?: unknown; conclusion?: unknown; startedAt?: unknown; completedAt?: unknown }) {
+  const app = c.app ?? "", url = c.url ?? "";
+  return {
+    name: c.name ?? "", workflow: c.workflow ?? "", app, provider: checkProvider(app, url),
+    status: publicValue(CheckStatusSchema, c.status as number), conclusion: publicValue(CheckConclusionSchema, c.conclusion as number),
+    description: c.description ?? "", url,
+    ...(c.startedAt ? { startedAt: goTime(c.startedAt as Timestamp) } : {}),
+    ...(c.completedAt ? { endedAt: goTime(c.completedAt as Timestamp) } : {}),
+    started: c.startedAt as Timestamp | undefined,
+    ended: c.completedAt as Timestamp | undefined,
+  };
 }
 
-
-/** pr.checks: the pull request's checks (commands_pr_checks.go), message and PullRequestChecksJSON. */
+/** pr.checks: the pull request's checks (commands_pr_checks.go), message and pageapi.PullRequestChecks. */
 function prChecks(world: World, a: Args): Promise<InvokeOut> {
-  let slug = (a["repo-slug"] ?? "").trim();
+  let slug = (a.repo ?? "").trim();
   let number = Number(a.number ?? "0");
   if (slug !== "" && number > 0) {
     // both named
@@ -129,45 +140,36 @@ function prChecks(world: World, a: Args): Promise<InvokeOut> {
     if (!pr) throw new CommandError("unavailable", `thread ${a.thread ?? ""} has no pull request`);
     [slug, number] = pr;
   } else {
-    throw new CommandError("invalid", "name a pull request (repo-slug and number) or a thread (--thread)");
+    throw new CommandError("invalid", "name a pull request (repo and number) or a thread (--thread)");
   }
   const res = prDetailCall(() => world.gh.prDetails.pullRequest(slug, number));
-  const checks = res.checks.map((c) => {
-    const app = c.app ?? "";
-    const url = c.url ?? "";
-    return {
-      name: c.name ?? "",
-      ...(c.workflow ? { workflow: c.workflow } : {}),
-      status: publicValue(CheckStatusSchema, c.status),
-      ...(c.conclusion ? { conclusion: publicValue(CheckConclusionSchema, c.conclusion) } : {}),
-      ...(app ? { app } : {}),
-      provider: checkProvider(app, url),
-      ...(url ? { url } : {}),
-      ...(c.startedAt ? { startedAt: goTime(c.startedAt as Timestamp) } : {}),
-      ...(c.completedAt ? { completedAt: goTime(c.completedAt as Timestamp) } : {}),
-      started: c.startedAt as Timestamp | undefined,
-      completed: c.completedAt as Timestamp | undefined,
-    };
-  });
+  const checks = res.checks.map(checkOf);
   const url = res.pullRequest.url ?? "";
   const headSha = res.pullRequest.headSha ?? "";
+  const rollup = res.pullRequest.checks;
+  const error = (res as { lastError?: string }).lastError ?? "";
   const json = {
     repo: slug,
     number,
-    ...(url ? { url } : {}),
-    ...(headSha ? { headSha } : {}),
+    url,
+    headSha,
+    checks: {
+      ...(rollup?.state ? { state: publicValue(CheckRollupStateSchema, rollup.state) } : {}),
+      total: rollup?.total ?? 0, passed: rollup?.passed ?? 0, failed: rollup?.failed ?? 0, pending: rollup?.pending ?? 0, skipped: rollup?.skipped ?? 0,
+      items: checks.map(({ started: _s, ended: _e, ...c }) => Object.fromEntries(Object.entries(c).filter(([k, v]) => v !== "" || k === "name" || k === "status" || k === "provider"))),
+      more: res.checksTruncated,
+    },
     ...(res.fetchedAt ? { fetchedAt: goTime(res.fetchedAt as Timestamp) } : {}),
-    checks: checks.map(({ started: _s, completed: _c, ...c }) => c),
-    ...(res.checksTruncated ? { checksTruncated: true } : {}),
+    ...(error ? { error } : {}),
   };
-  const total = res.pullRequest.checks?.total ?? 0;
+  const total = rollup?.total ?? 0;
   const incomplete = res.checksTruncated ? ` (incomplete: lists ${String(checks.length)}${total > checks.length ? ` of ${String(total)}` : ""} checks)` : "";
-  let msg = `${slug}#${String(number)}${url ? ` ${url}` : ""}${incomplete}\n`;
+  let msg = `${slug}#${String(number)}${url ? ` ${url}` : ""}${error ? ` (cached; refresh failed: ${error})` : ""}${incomplete}\n`;
   if (checks.length === 0) msg += "no checks";
   else {
     msg += tabwrite([
-      ["NAME", "STATUS", "PROVIDER", "STARTED", "COMPLETED", "URL"],
-      ...checks.map((c) => [c.workflow ? `${c.workflow} / ${c.name}` : c.name, c.conclusion ?? c.status, c.provider, stamp(c.started), stamp(c.completed), c.url ?? ""]),
+      ["NAME", "STATUS", "PROVIDER", "STARTED", "ENDED", "URL"],
+      ...checks.map((c) => [c.workflow ? `${c.workflow} / ${c.name}` : c.name, c.conclusion || c.status, c.provider, stamp(c.started), stamp(c.ended), c.url]),
     ]);
   }
   return out(msg.replace(/\n+$/, ""), json);
@@ -205,7 +207,7 @@ export const commands: AreaCommands = (world) => {
   return [
     verb("pr.merge", {
       confirmIf: (ctx, a) => !headRefused(ctx, a),
-      confirm: (_ctx, a) => (argsOk(a) ? d.mergeConfirm(a["repo-slug"] ?? "", Number(a.number), a.method ?? "", a["delete-branch"] === "true", a["head-sha"] ?? "") : ""),
+      confirm: (_ctx, a) => (argsOk(a) ? d.mergeConfirm(a.repo ?? "", Number(a.number), a.method ?? "", a["delete-branch"] === "true", a["head-sha"] ?? "") : ""),
       run: async (ctx, a) => {
         const [slug, n] = checkPullRequestArgs(a);
         checkHeadSha(ctx, a);
@@ -287,7 +289,7 @@ export const commands: AreaCommands = (world) => {
     ),
     verb("pr.close", {
       confirmIf: (_ctx, a) => argsOk(a),
-      confirm: (_ctx, a) => (argsOk(a) ? d.closeConfirm(a["repo-slug"] ?? "", Number(a.number)) : ""),
+      confirm: (_ctx, a) => (argsOk(a) ? d.closeConfirm(a.repo ?? "", Number(a.number)) : ""),
       run: (_ctx, a) => {
         const [slug, n] = checkPullRequestArgs(a);
         const r = prDetailCall(() => d.setClosed(slug, n, true));
@@ -316,7 +318,7 @@ export const commands: AreaCommands = (world) => {
       confirm: (_ctx, a) => {
         const words = methodWords[a.method ?? ""];
         if (!words || !argsOk(a)) return "";
-        return `Turn on auto-merge for #${a.number ?? ""} in ${a["repo-slug"] ?? ""}? GitHub merges it with ${words} once its required checks and reviews pass.`;
+        return `Turn on auto-merge for #${a.number ?? ""} in ${a.repo ?? ""}? GitHub merges it with ${words} once its required checks and reviews pass.`;
       },
       run: (ctx, a) => {
         const [slug, n] = checkPullRequestArgs(a);

@@ -170,7 +170,7 @@ export const menuHint = (t: TaskTarget): string => (t.kind === "new" && t.clones
 
 /** pr.task's args for the target: --thread for a thread, none for a new one. */
 export function prTaskArgs(ref: PrRef, kind: TaskKind, t: TaskTarget): Record<string, string> {
-  const args: Record<string, string> = { "repo-slug": ref.slug, number: String(ref.number), kind };
+  const args: Record<string, string> = { repo: ref.slug, number: String(ref.number), kind };
   if (t.threadId !== null) args.thread = t.threadId;
   return args;
 }

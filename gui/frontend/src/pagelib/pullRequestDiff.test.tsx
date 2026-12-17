@@ -15,9 +15,10 @@ async function openPage() {
     const { type, id, command, args } = data as { type: string; id: number; command: string; args: { headSha: string; baseSha?: string; part: number; path: string } };
     if (type !== "cf:view:read") return;
     const bytes = new TextEncoder().encode(page.patch(args.headSha[0] ?? ""));
-    // The first part ends inside the é.
-    const cut = bytes.indexOf(0xc3) + 1;
-    const read = command === "pr.file" ? page.files[args.path] : { revision: args.headSha, headSha: args.headSha, baseSha: page.base, truncated: page.truncated, more: args.part === 0, contents: btoa(String.fromCharCode(...(args.part === 0 ? bytes.slice(0, cut) : bytes.slice(cut)))) };
+    // The first part is text up to the é, and the second has its bytes.
+    const cut = bytes.indexOf(0xc3);
+    const of = args.part === 0 ? { text: new TextDecoder().decode(bytes.slice(0, cut)) } : { contents: btoa(String.fromCharCode(...bytes.slice(cut))) };
+    const read = command === "pr.file" ? page.files[args.path] : { etag: args.headSha, headSha: args.headSha, baseSha: page.base, truncated: page.truncated, more: args.part === 0, ...of };
     setTimeout(() => { sdk.deliver("response", { id, result: page.fail ? { ok: false, error: page.fail, code: page.code } : { ok: true, asked: false, exitCode: 0, message: "", data: read } }); });
   });
   sdk.deliver("snapshot", snap);
@@ -65,8 +66,8 @@ describe("usePullRequestDiff", () => {
     await soon(() => { expect(result.current.data).toMatchObject({ headSha: sha("1"), baseSha: sha("d") }); });
     expect(result.current.data?.files[0]?.patch).toContain("+rebased\n");
     expect(page.sent("read").map(({ args }) => args)).toMatchObject([
-      { ...at(sha("0")), part: 0 }, { ...at(sha("0")), part: 1, revision: sha("1") },
-      { ...at(sha("d")), part: 0 }, { ...at(sha("d")), part: 1, revision: sha("1") },
+      { ...at(sha("0")), part: 0 }, { ...at(sha("0")), part: 1, etag: sha("1") },
+      { ...at(sha("d")), part: 0 }, { ...at(sha("d")), part: 1, etag: sha("1") },
     ]);
   });
 
@@ -112,9 +113,9 @@ describe("usePullRequestDiff", () => {
     await soon(() => { expect(result.current.data).toBeDefined(); });
     const [a, added] = result.current.data?.files ?? [];
     expect(added?.expand).toBeUndefined();
-    page.files["a.ts"] = { contents: "", truncated: true, binary: false, notFound: false };
+    page.files["a.ts"] = { exists: true, text: "", truncated: true, binary: false };
     await expect(a?.expand?.()).rejects.toThrow("over 1 MiB");
-    page.files["a.ts"] = { contents: btoa("1\n"), truncated: false, binary: false, notFound: false };
+    page.files["a.ts"] = { exists: true, text: "1\n", truncated: false, binary: false };
     await expect(a?.expand?.()).resolves.toBe("1\n");
     await a?.expand?.();
     // "pr.file" takes no base.

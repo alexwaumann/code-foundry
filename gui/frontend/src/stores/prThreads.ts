@@ -35,7 +35,7 @@ export const startingKey = (ref: PrRef, kind: PrThreadKind): string => `${pullRe
 
 /** The command's args: the pull request, and pr.ask's question (trimmed). */
 export function prThreadArgs(kind: PrThreadKind, ref: PrRef, question = ""): Record<string, string> {
-  const args: Record<string, string> = { "repo-slug": ref.slug, number: String(ref.number) };
+  const args: Record<string, string> = { repo: ref.slug, number: String(ref.number) };
   if (kind === "ask") args.question = question.trim();
   return args;
 }

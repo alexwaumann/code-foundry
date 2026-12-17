@@ -42,7 +42,7 @@ func TestPullRequestTask(t *testing.T) {
 		return &v1.LinkThreadPullRequestRequest{Id: id, PullRequest: slug + "#7", Review: true, ReviewHeadSha: head}
 	}
 	args := func(slug, kind string, more ...string) map[string]string {
-		m := map[string]string{"repo-slug": slug, "number": "7", "kind": kind}
+		m := map[string]string{"repo": slug, "number": "7", "kind": kind}
 		for i := 0; i+1 < len(more); i += 2 {
 			m[more[i]] = more[i+1]
 		}
@@ -663,7 +663,7 @@ func TestPullRequestTask(t *testing.T) {
 		{name: "focus and thread together", args: args("o/r", "review-request", "thread", "s-lead0000001", "focus", "false"),
 			wantReq: []proto.Message{}, wantErr: command.ErrInvalidArgs, wantErrMsg: "focus is for a new thread"},
 		{name: "an unknown kind", args: args("o/r", "rebase"), wantReq: []proto.Message{}, wantErr: command.ErrInvalidArgs},
-		{name: "a bad number", args: map[string]string{"repo-slug": "o/r", "number": "0", "kind": "checks"},
+		{name: "a bad number", args: map[string]string{"repo": "o/r", "number": "0", "kind": "checks"},
 			wantReq: []proto.Message{}, wantErr: command.ErrInvalidArgs},
 		{name: "a failed read keeps its code",
 			args: args("o/r", "checks"),

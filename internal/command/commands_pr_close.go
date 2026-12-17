@@ -26,7 +26,7 @@ func closeCommand(b GhBackend, slug, number ArgSpec, closed bool) Command {
 	if closed {
 		c.Name, c.Title = "pr.close", "Close Pull Request"
 		c.Description = "Close an open pull request without merging it (GitHub's Close pull request button); pr.reopen reopens it."
-		c.Confirm = "Close #{number} in {repo-slug} without merging it?"
+		c.Confirm = "Close #{number} in {repo} without merging it?"
 		c.ConfirmLabel = "Close pull request"
 		// A request Run would refuse for its args is refused without a question.
 		c.ConfirmIf = func(_ context.Context, _ Context, a Args) bool { return checkPullRequestArgs(a) == nil }
@@ -37,7 +37,7 @@ func closeCommand(b GhBackend, slug, number ArgSpec, closed bool) Command {
 			return Result{}, err
 		}
 		res, err := b.SetPullRequestClosed(ctx, connect.NewRequest(&v1.SetPullRequestClosedRequest{
-			RepoSlug: a.String("repo-slug"), Number: int32(a.Int("number")), Closed: closed,
+			RepoSlug: a.String("repo"), Number: int32(a.Int("number")), Closed: closed,
 		}))
 		if err != nil {
 			return Result{}, err
@@ -57,7 +57,7 @@ func closeConfirm(ctx context.Context, b GhBackend, a Args) string {
 	}
 	n := a.Int("number")
 	res, err := b.GetPullRequestDetail(ctx, connect.NewRequest(&v1.GetPullRequestDetailRequest{
-		RepoSlug: a.String("repo-slug"), Number: int32(n),
+		RepoSlug: a.String("repo"), Number: int32(n),
 	}))
 	if err != nil {
 		return ""
@@ -66,5 +66,5 @@ func closeConfirm(ctx context.Context, b GhBackend, a Args) string {
 	if t := strings.TrimSpace(res.Msg.GetDetail().GetPullRequest().GetTitle()); t != "" {
 		what += " “" + truncateRunes(t, mergeTitleMax) + "”"
 	}
-	return fmt.Sprintf("Close %s in %s without merging it? It can be reopened later.", what, a.String("repo-slug"))
+	return fmt.Sprintf("Close %s in %s without merging it? It can be reopened later.", what, a.String("repo"))
 }

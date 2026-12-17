@@ -5,7 +5,9 @@ The app supplies GitHub data, the theme, React, icons and Markdown.
 You can run the packaged UI without a build step.
 
 Enable the plugin in Settings → Plugins. Open **Show Pull Requests Preview**
-from the command palette to try it separately. In a standalone queue, a
+from the command palette to try it separately. The tab is named after the
+open pull request, and in a pane the next one opens in the same document,
+as files and diffs do. In a standalone queue, a
 row opens this package's own Review tab. Choose **Open in app** to go to
 the usual PR tab. When you choose the dashboard under **Default views**,
 rows respect the separate preference for individual PRs. Right-click the tab and
@@ -37,12 +39,12 @@ available for retry while the dialog remains open.
 
 Use **+** under **Reviewers** to search by name, request a team
 by entering `org/team`, withdraw a pending request or ask again. The
-picker shares the eight most recent reviewers per repository with Original.
+picker keeps the eight most recent reviewers per repository.
 
 Overview lists check results and merge requirements. Expand **All checks**
 for individual runs. Use **⋯** to convert to draft or close. Depending on your access and the current state,
 you can mark ready, reopen, merge, set or cancel auto-merge, or create
-a revert PR. Choosing a method sets the repository default immediately.
+a revert PR. Choosing a method makes it this plugin's default for the repository.
 As in Original, **Delete remote branch** starts checked when eligible.
 Uncheck it to keep the branch. Code Foundry confirms the target and
 action. The host PR tab follows a successful revert. A standalone view

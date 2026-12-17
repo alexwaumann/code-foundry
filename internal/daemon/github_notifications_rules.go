@@ -374,7 +374,7 @@ const openVerb = "view.open.pr"
 // the card: the card goes when its condition does. The tab links out to GitHub.
 func openAction(p gh.PullRequest) notification.ActionSpec {
 	return notification.ActionSpec{Action: notification.Action{Label: labelOpenPR, Kind: notification.KindCommand, Command: openVerb,
-		Args: map[string]string{"repo-slug": ghRepoName(p), "number": strconv.Itoa(p.Number), "focus": "true"}}, Resolves: noResolve}
+		Args: map[string]string{"repo": ghRepoName(p), "number": strconv.Itoa(p.Number), "focus": "true"}}, Resolves: noResolve}
 }
 
 func startAction(label, prompt string, p gh.PullRequest, in ghNotifyInput) notification.ActionSpec {

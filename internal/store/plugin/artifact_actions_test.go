@@ -35,7 +35,7 @@ func TestArtifactActions(t *testing.T) {
 	const target = `{"repo":"ORG/repo","number":7`
 	sha := strings.Repeat("a", 40)
 	pr := func(more map[string]string) map[string]string {
-		out := map[string]string{"repo-slug": "org/repo", "number": "7"}
+		out := map[string]string{"repo": "org/repo", "number": "7"}
 		maps.Copy(out, more)
 		return out
 	}
@@ -60,7 +60,7 @@ func TestArtifactActions(t *testing.T) {
 		{"pr.close", target + "}", pr(nil)}, {"pr.reopen", target + "}", pr(nil)},
 		{"pr.draft", target + "}", pr(nil)}, {"pr.ready", target + "}", pr(nil)},
 		{"pr.revert", target + "}", pr(nil)},
-		{"pr.checkbox", target + `,"index":0,"text":"","checked":false}`, pr(map[string]string{"index": "0", "text": "", "checked": "false"})},
+		{"pr.checkbox", target + `,"index":0,"text":"","checked":false}`, pr(map[string]string{"index": "0", "checked": "false"})},
 		{"pr.merge", target + `,"headSha":"` + sha + `","method":"merge","deleteBranch":false}`, pr(map[string]string{"head-sha": sha, "method": "merge"})},
 		{"pr.merge", target + `,"headSha":"` + sha + `","method":"merge","deleteBranch":true}`, pr(map[string]string{"head-sha": sha, "method": "merge", "delete-branch": "true"})},
 		{"pr.auto-merge", target + `,"headSha":"` + sha + `","method":"squash"}`, pr(map[string]string{"head-sha": sha, "method": "squash"})},

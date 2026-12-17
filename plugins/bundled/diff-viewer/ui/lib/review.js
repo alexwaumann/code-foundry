@@ -9,23 +9,23 @@ const given = {
     commented: { verdict: "comment", label: "You commented", icon: MessageSquare },
 };
 const fields = [
-    "detail.viewerCanUpdate", "detail.summary.state", "detail.summary.title", "detail.summary.author",
-    "detail.reviewers.login", "detail.reviewers.isTeam", "detail.reviewers.requested", "detail.reviewers.state",
+    "viewer.canUpdate", "pullRequest.state", "pullRequest.title", "pullRequest.author.login",
+    "reviewers.items.login", "reviewers.items.kind", "reviewers.items.requested", "reviewers.items.state",
 ];
 /** The reader's review of the pull request, written in the app's dialog. Shown to those that GitHub takes one from. It is of `head`, the commit whose diff they see, whatever was pushed since. */
 export function Review({ target, head, onProblem }) {
-    const login = useResource("pr.viewer", {}, ["viewer.login"]).data?.viewer?.login.toLowerCase() ?? "";
-    const detail = useResource("pr.detail", target, fields).data?.detail;
+    const login = useResource("pr.viewer", {}, ["account.login"]).data?.account?.login.toLowerCase() ?? "";
+    const detail = useResource("pr.detail", target, fields).data;
     const [draft, setDraft] = useDraft("review", null);
     const [busy, setBusy] = useState(false);
     const asking = useRef(null);
     useEffect(() => () => asking.current?.abort(), []);
-    const pr = detail?.summary;
-    const me = login ? detail?.reviewers.find((one) => !one.isTeam && one.login.toLowerCase() === login) : undefined;
-    if (head === undefined || !pr || pr.state !== "open" || !view.dialogs || !(detail.viewerCanUpdate || me?.requested))
+    const pr = detail?.pullRequest;
+    const me = login ? detail?.reviewers.items.find((one) => one.kind === "user" && one.login.toLowerCase() === login) : undefined;
+    if (head === undefined || !pr || pr.state !== "open" || !view.dialogs || !(detail.viewer.canUpdate || me?.requested))
         return null;
     const mine = me?.requested ? undefined : given[me?.state ?? ""];
-    const own = login !== "" && pr.author.toLowerCase() === login;
+    const own = login !== "" && pr.author.login?.toLowerCase() === login;
     const write = async (dialogs) => {
         if (asking.current)
             return;

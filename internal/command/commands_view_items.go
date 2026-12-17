@@ -25,7 +25,7 @@ import (
 // (Diff tab) and a pull request (Pull request tab) (docs/notes/control-5-fixes.md), as a tab
 // linked to the thread (commands_view_open.go). They are scoped to a thread, the app's
 // selection included (its context names it): the item is the thread's. The one exception is
-// view.open.pr --repo-slug with no thread, which opens any pull request the gh store can read
+// view.open.pr --repo with no thread, which opens any pull request the gh store can read
 // in a tab of no thread, as the Pull Requests page does (runPanelPR; a GitHub notification's
 // Open PR runs it). Each checks the item first, so a call that would show nothing fails instead.
 //
@@ -112,14 +112,14 @@ func (d ViewDeps) itemCommands() []Command {
 			Title:     "Open Pull Request Tab",
 			Description: "Open a pull request in a tab " + openLead +
 				"the pull request's summary, checks, reviews, timeline and changed files, with Merge and Review. " +
-				"With --repo-slug and no thread, any pull request GitHub shows you, in a tab of no thread in the user's current space, as the Pull Requests page opens one.",
+				"With --repo and no thread, any pull request GitHub shows you, in a tab of no thread in the user's current space, as the Pull Requests page opens one.",
 			Category:     "View",
 			NoKeybinding: true,
-			// Any caller: with no thread, --repo-slug names the pull request (Run refuses neither).
+			// Any caller: with no thread, --repo names the pull request (Run refuses neither).
 			Args: []ArgSpec{
 				{Name: "number", Type: Int, Required: true, Positional: true,
-					Description: "Pull request number: one the thread links, else one in its project's GitHub repository (with --repo-slug: one there)"},
-				{Name: "repo-slug", Type: String,
+					Description: "Pull request number: one the thread links, else one in its project's GitHub repository (with --repo: one there)"},
+				{Name: "repo", Type: String,
 					Description: `GitHub repository, "owner/name", of the pull request: with no thread, its tab is one of no thread; with one, it names the repository instead of the thread's links and project`},
 				thread, openFocusArg, openPaneArg,
 			},
@@ -306,7 +306,7 @@ func (d ViewDeps) readCheck(ctx context.Context, t *v1.Thread, a Args) (params m
 	return params, res.Msg.GetOutsideHome(), nil
 }
 
-// runPanelPR is view.open.pr: the thread's tab (showItem, prCheck), or with --repo-slug and
+// runPanelPR is view.open.pr: the thread's tab (showItem, prCheck), or with --repo and
 // no thread a tab of no thread in the current space, placed as the Pull Requests page's rows
 // place theirs (gui/frontend/src/stores/prPanel.ts openPullRequestInPanel: open_surface
 // with no thread, in the focused pane). A pull request tab is one per space whatever its
@@ -317,12 +317,12 @@ func (d ViewDeps) runPanelPR(ctx context.Context, uctx Context, a Args) (Result,
 	if id := a.String("thread"); id != "" {
 		return d.showItem(ctx, uctx, a, id, tabPR, d.prCheck)
 	}
-	slug, err := repoSlugArg(a)
+	slug, err := repoArg(a)
 	if err != nil {
 		return Result{}, err
 	}
 	if slug == "" {
-		return Result{}, InvalidArg("thread", "needs a thread whose tab to open (--thread, or run it inside a thread), or --repo-slug for a pull request's tab of no thread")
+		return Result{}, InvalidArg("thread", "needs a thread whose tab to open (--thread, or run it inside a thread), or --repo for a pull request's tab of no thread")
 	}
 	n, err := prNumber(a)
 	if err != nil {
@@ -350,18 +350,18 @@ func (d ViewDeps) runPanelPR(ctx context.Context, uctx Context, a Args) (Result,
 	return res, nil
 }
 
-// repoSlugArg is view.open.pr's --repo-slug, trimmed: "" when not given, else "owner/name".
-func repoSlugArg(a Args) (string, error) {
-	slug := strings.TrimSpace(a.String("repo-slug"))
+// repoArg is view.open.pr's --repo, trimmed: "" when not given, else "owner/name".
+func repoArg(a Args) (string, error) {
+	slug := strings.TrimSpace(a.String("repo"))
 	if slug == "" {
-		if a.Given("repo-slug") {
-			return "", InvalidArg("repo-slug", `want a GitHub repository, "owner/name"`)
+		if a.Given("repo") {
+			return "", InvalidArg("repo", `want a GitHub repository, "owner/name"`)
 		}
 		return "", nil
 	}
 	owner, name, ok := strings.Cut(slug, "/")
 	if !ok || owner == "" || name == "" || strings.Contains(name, "/") || strings.ContainsFunc(slug, unicode.IsSpace) {
-		return "", InvalidArg("repo-slug", `want a GitHub repository, "owner/name", got %q`, slug)
+		return "", InvalidArg("repo", `want a GitHub repository, "owner/name", got %q`, slug)
 	}
 	return slug, nil
 }
@@ -376,7 +376,7 @@ func prNumber(a Args) (int, error) {
 }
 
 // prCheck is view.open.pr's check for a thread: the number names a pull request in
-// --repo-slug's repository when given, else one the thread links (in whichever
+// --repo's repository when given, else one the thread links (in whichever
 // repository), else one in the thread's project's GitHub repository, and the gh store can
 // read it (from its cache, else GitHub).
 func (d ViewDeps) prCheck(ctx context.Context, t *v1.Thread, a Args) (map[string]string, error) {
@@ -384,7 +384,7 @@ func (d ViewDeps) prCheck(ctx context.Context, t *v1.Thread, a Args) (map[string
 	if err != nil {
 		return nil, err
 	}
-	slug, err := repoSlugArg(a)
+	slug, err := repoArg(a)
 	if err != nil {
 		return nil, err
 	}
@@ -410,7 +410,7 @@ func (d ViewDeps) prCheck(ctx context.Context, t *v1.Thread, a Args) (map[string
 	case 1:
 		slug = linked[0]
 	default:
-		return nil, InvalidArg("number", "thread %s links #%d in %d repositories (%s); name one with --repo-slug", t.GetId(), n, len(linked), strings.Join(linked, ", "))
+		return nil, InvalidArg("number", "thread %s links #%d in %d repositories (%s); name one with --repo", t.GetId(), n, len(linked), strings.Join(linked, ", "))
 	}
 	return d.readPR(ctx, slug, n)
 }

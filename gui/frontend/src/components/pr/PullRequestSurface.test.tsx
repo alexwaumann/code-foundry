@@ -403,7 +403,7 @@ describe("the reviewer picker", () => {
     await type("lee");
     expect(inGroup("pr-reviewer-matches").map((e) => e.dataset.login)).toEqual(["teammate-lee"]);
     await choose(inGroup("pr-reviewer-matches")[0] as HTMLElement);
-    expect(invocationsOf("pr.review.request").map((i) => i.args)).toEqual([{ "repo-slug": SLUG, number: "145", login: "teammate-lee", kind: "user", requested: "true" }]);
+    expect(invocationsOf("pr.review.request").map((i) => i.args)).toEqual([{ repo: SLUG, number: "145", login: "teammate-lee", kind: "user", requested: "true" }]);
     expect(screen.getAllByTestId("pr-reviewer").find((r) => r.dataset.login === "teammate-lee")?.dataset.status).toBe("requested");
     // Read again, it stays under Matches with its check, once.
     expect(candidates().filter((e) => e.dataset.login === "teammate-lee")).toHaveLength(1);
@@ -430,7 +430,7 @@ describe("the reviewer picker", () => {
 
     // Choosing a requested team withdraws it; it is the only request since the ×.
     await choose(candidates().find((e) => e.dataset.login === "acme/core") as HTMLElement);
-    expect(invocationsOf("pr.review.request").slice(before).map((i) => i.args)).toEqual([{ "repo-slug": SLUG, number: "145", login: "acme/core", kind: "team", requested: "false" }]);
+    expect(invocationsOf("pr.review.request").slice(before).map((i) => i.args)).toEqual([{ repo: SLUG, number: "145", login: "acme/core", kind: "team", requested: "false" }]);
     expect(screen.getAllByTestId("pr-reviewer").filter((r) => r.dataset.login === "acme/core")).toHaveLength(0);
 
     // Escape closes the picker; the panel keeps its tab.
@@ -460,7 +460,7 @@ describe("the reviewer picker", () => {
     // Choosing one requests a review; the row stays, checked, once the candidates are read
     // again (requested now, it must match "jane doe" word by word to stay among the results).
     await choose(inGroup("pr-reviewer-matches")[0] as HTMLElement);
-    expect(invocationsOf("pr.review.request").map((i) => i.args)).toEqual([{ "repo-slug": SLUG, number: "145", login: "jdoe", kind: "user", requested: "true" }]);
+    expect(invocationsOf("pr.review.request").map((i) => i.args)).toEqual([{ repo: SLUG, number: "145", login: "jdoe", kind: "user", requested: "true" }]);
     expect(within(inGroup("pr-reviewer-matches")[0] as HTMLElement).getByLabelText("Requested")).toBeTruthy();
     expect(matches()).toEqual([
       ["jdoe", "true"],
@@ -502,7 +502,7 @@ describe("the ⋯ menu", () => {
     // Refresh runs pr.refresh and stays open with the new time; quiet: no toast.
     await pick(byTestId("pr-menu-refresh"));
     await settle();
-    expect(invocationsOf("pr.refresh").map((i) => i.args)).toEqual([{ "repo-slug": SLUG, number: "145" }]);
+    expect(invocationsOf("pr.refresh").map((i) => i.args)).toEqual([{ repo: SLUG, number: "145" }]);
     expect(byTestId("pr-menu")).toBeTruthy();
     expect(byTestId("pr-menu-refresh-hint").textContent).toMatch(/^Updated (just now|[0-5]s ago)$/);
     expect(toastTexts().filter((t) => t.includes("Refreshed #145"))).toEqual([]);
@@ -560,7 +560,7 @@ describe("the ⋯ menu", () => {
     const release = world.hold("pr.close");
     fireEvent.click(byTestId("confirm-ok"));
     await settle();
-    expect(invocationsOf("pr.close").map((i) => i.args)).toEqual([{ "repo-slug": SLUG, number: "142" }, { "repo-slug": SLUG, number: "142" }]);
+    expect(invocationsOf("pr.close").map((i) => i.args)).toEqual([{ repo: SLUG, number: "142" }, { repo: SLUG, number: "142" }]);
     expect(byTestId("pr-menu-button-busy")).toBeTruthy();
     release();
     await vi.waitFor(() => {
@@ -667,7 +667,7 @@ describe("threads about a pull request", () => {
     expect(byTestId("pr-menu-explain").getAttribute("aria-busy")).toBe("true");
     expect(byTestId("pr-menu")).toBeTruthy();
     // No worktree, model or effort args: the daemon picks them.
-    expect(invocationsOf("pr.explain").map((i) => ({ args: i.args, worktree: i.context.activeWorktreePath }))).toEqual([{ args: { "repo-slug": SLUG, number: "145" }, worktree: "" }]);
+    expect(invocationsOf("pr.explain").map((i) => ({ args: i.args, worktree: i.context.activeWorktreePath }))).toEqual([{ args: { repo: SLUG, number: "145" }, worktree: "" }]);
     release();
     await settle();
     await expectToast(/Started thread s-new-\d+ for PR #145/);
@@ -702,8 +702,8 @@ describe("threads about a pull request", () => {
       expect(toastCount("Preparing worktree for #145…")).toBe(0);
     });
     expect(invocationsOf("pr.fix.findings").map((i) => ({ args: i.args, worktree: i.context.activeWorktreePath }))).toEqual([
-      { args: { "repo-slug": SLUG, number: "145" }, worktree: "" },
-      { args: { "repo-slug": SLUG, number: "145" }, worktree: "" },
+      { args: { repo: SLUG, number: "145" }, worktree: "" },
+      { args: { repo: SLUG, number: "145" }, worktree: "" },
     ]);
   });
 
@@ -738,7 +738,7 @@ describe("threads about a pull request", () => {
     await settle();
     // The daemon prefers the caller's worktree: the context carries it, not an arg.
     expect(invocationsOf("pr.ask").map((i) => ({ args: i.args, worktree: i.context.activeWorktreePath }))).toEqual([
-      { args: { "repo-slug": SLUG, number: "145", question: "Why does attach race the first output?\nAnd is the fix covered by a test?" }, worktree: CF },
+      { args: { repo: SLUG, number: "145", question: "Why does attach race the first output?\nAnd is the fix covered by a test?" }, worktree: CF },
     ]);
     expect(queryTestId("pr-ask")).toBeNull();
   });
@@ -775,7 +775,7 @@ describe("threads about a pull request", () => {
 
     release();
     await settle();
-    expect(invocationsOf("pr.ask").map((i) => ({ args: i.args, worktree: i.context.activeWorktreePath }))).toEqual([{ args: { "repo-slug": SLUG, number: "145", question: "What changed?" }, worktree: "" }]);
+    expect(invocationsOf("pr.ask").map((i) => ({ args: i.args, worktree: i.context.activeWorktreePath }))).toEqual([{ args: { repo: SLUG, number: "145", question: "What changed?" }, worktree: "" }]);
     await expectToast(/Started thread s-new-\d+ for PR #145/);
     expect(queryTestId("pr-ask")).toBeNull();
   });
@@ -835,7 +835,7 @@ describe("threads about a pull request", () => {
     await expectToast(/Started thread s-new-\d+ for PR #145/);
     await settle();
     // s-1's question starts its thread; this one was never sent.
-    expect(invocationsOf("pr.ask").map((i) => ({ args: i.args, worktree: i.context.activeWorktreePath }))).toEqual([{ args: { "repo-slug": SLUG, number: "145", question: "From s-1" }, worktree: CF }]);
+    expect(invocationsOf("pr.ask").map((i) => ({ args: i.args, worktree: i.context.activeWorktreePath }))).toEqual([{ args: { repo: SLUG, number: "145", question: "From s-1" }, worktree: CF }]);
 
     // Explain from the Pull Requests page; s-1's menu shows it running and disabled.
     const releaseExplain = world.hold("pr.explain");
@@ -1124,7 +1124,7 @@ describe("the merge button", () => {
     expect(queryTestId("pr-merge-dialog")).toBeNull();
     expect(queryTestId("confirm-dialog")).toBeNull();
     // Sent once, already confirmed, with the head the panel shows.
-    expect(merges()).toEqual([[{ "repo-slug": SLUG, number: "142", method: "squash", "delete-branch": "true", "head-sha": HEAD_142 }, true]]);
+    expect(merges()).toEqual([[{ repo: SLUG, number: "142", method: "squash", "delete-branch": "true", "head-sha": HEAD_142 }, true]]);
     expect(button().getAttribute("aria-busy")).toBe("true");
     expect(button().textContent).toBe("Squashing and merging…");
     release();
@@ -1203,7 +1203,7 @@ describe("the merge button", () => {
     fireEvent.click(byTestId("pr-merge-dialog-method-rebase"));
     fireEvent.click(byTestId("pr-merge-dialog-confirm"));
     await settle(3);
-    expect(merges()).toEqual([[{ "repo-slug": SLUG, number: "142", method: "rebase", "delete-branch": "false", "head-sha": HEAD_142 }, true]]);
+    expect(merges()).toEqual([[{ repo: SLUG, number: "142", method: "rebase", "delete-branch": "false", "head-sha": HEAD_142 }, true]]);
   });
 
   // Four cases that were one test: each opens only what it needs, so none nears the timeout under load.
@@ -1382,7 +1382,7 @@ describe("auto-merge", () => {
     expect(byTestId("confirm-dialog").textContent).toContain("Turn on auto-merge for #163 with rebase?");
     fireEvent.click(byTestId("confirm-cancel"));
     await settle();
-    const args = { "repo-slug": SLUG, number: "163", method: "rebase", "head-sha": head163 };
+    const args = { repo: SLUG, number: "163", method: "rebase", "head-sha": head163 };
     expect(autoMerges()).toEqual([[args, false]]);
     fireEvent.click(byTestId("pr-auto-merge-button"));
     await settle();
@@ -1398,14 +1398,14 @@ describe("auto-merge", () => {
     expect(queryTestId("pr-auto-merge-button")).toBeNull();
     fireEvent.click(byTestId("pr-cancel-auto-merge"));
     await settle(3);
-    expect(autoMerges().at(-1)).toEqual([{ "repo-slug": SLUG, number: "163", off: "true" }, false]);
+    expect(autoMerges().at(-1)).toEqual([{ repo: SLUG, number: "163", off: "true" }, false]);
     await vi.waitFor(() => {
       expect(byTestId("pr-auto-merge-button")).toBeTruthy();
     });
     // The main part uses the method chosen last in this repository.
     fireEvent.click(byTestId("pr-auto-merge-button"));
     await settle();
-    expect(autoMerges().at(-1)).toEqual([{ "repo-slug": SLUG, number: "163", method: "rebase", "head-sha": head163 }, false]);
+    expect(autoMerges().at(-1)).toEqual([{ repo: SLUG, number: "163", method: "rebase", "head-sha": head163 }, false]);
   });
 
   it("#164 (auto-merge on): the words alone, Cancel auto-merge only", async () => {
@@ -1527,7 +1527,7 @@ describe("a stale copy refreshing behind the panel", () => {
     expect(byTestId("pr-stale")).toBeTruthy();
     fireEvent.click(byTestId("pr-stale-retry"));
     await settle();
-    expect(invocationsOf("pr.refresh").map((i) => i.args)).toEqual([{ "repo-slug": SLUG, number: "145" }]);
+    expect(invocationsOf("pr.refresh").map((i) => i.args)).toEqual([{ repo: SLUG, number: "145" }]);
   });
 
   it("a copy that may predate autoMergeAllowed claims nothing about auto-merge until its fetch lands", async () => {
@@ -1555,7 +1555,7 @@ describe("draft and links", () => {
     fireEvent.keyDown(byTestId("pr-menu"), { key: "Escape" });
     fireEvent.click(byTestId("pr-ready-for-review"));
     await settle(3);
-    expect(invocationsOf("pr.ready").map((i) => i.args)).toEqual([{ "repo-slug": SLUG, number: "145" }]);
+    expect(invocationsOf("pr.ready").map((i) => i.args)).toEqual([{ repo: SLUG, number: "145" }]);
     await vi.waitFor(() => {
       expect(byTestId("pr-header").dataset.state).toBe("open");
     });
@@ -1566,7 +1566,7 @@ describe("draft and links", () => {
     openMenu();
     await pick(byTestId("pr-menu-draft"));
     await settle(2);
-    expect(invocationsOf("pr.draft").map((i) => i.args)).toEqual([{ "repo-slug": SLUG, number: "145" }]);
+    expect(invocationsOf("pr.draft").map((i) => i.args)).toEqual([{ repo: SLUG, number: "145" }]);
     await vi.waitFor(() => {
       expect(byTestId("pr-header").dataset.state).toBe("draft");
     });
@@ -1893,7 +1893,7 @@ describe("Review and its dialog", () => {
     await vi.waitFor(() => {
       expect(byTestId("pr-your-review").textContent).toBe("You approved");
     });
-    expect(reviews()).toEqual([{ "repo-slug": SLUG, number: "139", verdict: "approve", body: "Read it through.\nShip it." }]);
+    expect(reviews()).toEqual([{ repo: SLUG, number: "139", verdict: "approve", body: "Read it through.\nShip it." }]);
     // The chip and the review in Comments show it: no success toast.
     expect(toastCount("Approved #139")).toBe(0);
     const chip = byTestId("pr-your-review");
@@ -1960,11 +1960,11 @@ describe("Review and its dialog", () => {
       expect(byTestId("pr-your-review").textContent).toBe("You commented");
     });
     expect(screen.getAllByTestId("pr-comment").filter((c) => c.textContent.includes("Rebased on main."))).toHaveLength(1);
-    expect(reviews()).toEqual([{ "repo-slug": SLUG, number: "145", verdict: "comment", body: "Rebased on main." }]);
+    expect(reviews()).toEqual([{ repo: SLUG, number: "145", verdict: "comment", body: "Rebased on main." }]);
 
     // GitHub's refusal from the palette or CLI (the dialog never sends it) comes back as its message.
     await act(async () => {
-      await runCommandForResult("pr.review", { "repo-slug": SLUG, number: "145", verdict: "approve" });
+      await runCommandForResult("pr.review", { repo: SLUG, number: "145", verdict: "approve" });
     });
     await expectToast("Review Can not approve your own pull request");
 
@@ -1994,7 +1994,7 @@ describe("Review and its dialog", () => {
     for (const v of ["approve", "request-changes", "comment"]) expect(byTestId(`pr-review-dialog-${v}`).hasAttribute("disabled")).toBe(false);
     fireEvent.keyDown(reviewInput(), { key: "Enter", metaKey: true });
     await settle(3);
-    expect(reviews()).toEqual([{ "repo-slug": SLUG, number: "140", verdict: "approve" }]);
+    expect(reviews()).toEqual([{ repo: SLUG, number: "140", verdict: "approve" }]);
   });
 
   it("the dialog shuts when the pull request stops taking reviews (merged meanwhile)", async () => {

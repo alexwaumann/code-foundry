@@ -12,8 +12,8 @@ import (
 
 var branch = pageapi.PRBranchArgs{Repo: "o/r", Branch: "topic"}
 
-func pullRequests(title, state string) pageapi.GetBranchPullRequestsResponse {
-	return pageapi.GetBranchPullRequestsResponse{PullRequests: []pageapi.PullRequest{{Number: 7, Title: title, HeadSHA: state}}}
+func pullRequests(title, state string) pageapi.BranchPullRequests {
+	return pageapi.BranchPullRequests{PullRequests: []pageapi.PullRequest{{Number: 7, Title: title, Head: pageapi.PullRequestHead{SHA: state}}}}
 }
 
 // host runs a plugin that does nothing, and gives both ends.
@@ -62,7 +62,7 @@ func TestReadData(t *testing.T) {
 			if pageapi.CodeOf(err) != tc.code {
 				t.Fatalf("%v", err)
 			}
-			if err == nil && (got.PullRequests[0].Title != tc.title || got.PullRequests[0].HeadSHA != tc.sha) {
+			if err == nil && (got.PullRequests[0].Title != tc.title || got.PullRequests[0].Head.SHA != tc.sha) {
 				t.Errorf("%+v", got.PullRequests[0])
 			}
 		})
@@ -90,7 +90,7 @@ func TestWatchData(t *testing.T) {
 		t.Fatalf("nothing is there yet: %+v", u)
 	}
 	fake.SetData(plugintest.DataOf(pageapi.PRBranch, branch, pullRequests("First", "abc")))
-	if u := next(t, titles); u.Err != nil || u.Value.PullRequests[0].Title != "First" || u.Value.PullRequests[0].HeadSHA != "" {
+	if u := next(t, titles); u.Err != nil || u.Value.PullRequests[0].Title != "First" || u.Value.PullRequests[0].Head.SHA != "" {
 		t.Fatalf("%+v", u)
 	}
 	// Another commit is nothing to a watch of titles, so what comes next is the next title.
@@ -101,7 +101,7 @@ func TestWatchData(t *testing.T) {
 	}
 	// A failure leaves the value, unless it says that there is none. A read never has both.
 	fake.SetData(plugintest.DataError(pageapi.PRBranch, branch, pageapi.Unavailable, "offline"))
-	if u := next(t, titles); pageapi.CodeOf(u.Err) != pageapi.Unavailable || !u.Kept || u.Value.PullRequests[0].Title != "Second" || u.Value.PullRequests[0].HeadSHA != "" {
+	if u := next(t, titles); pageapi.CodeOf(u.Err) != pageapi.Unavailable || !u.Kept || u.Value.PullRequests[0].Title != "Second" || u.Value.PullRequests[0].Head.SHA != "" {
 		t.Fatalf("offline: %+v", u)
 	}
 	if v, err := pluginsdk.Read(ctx, h, pageapi.PRBranch, branch); pageapi.CodeOf(err) != pageapi.Unavailable || len(v.PullRequests) > 0 {

@@ -7,289 +7,64 @@ import "time"
 // one that is renamed or removed breaks them. The host's own messages have more and may
 // change; a field that is not here must not reach a page.
 
-type GetViewerResponse struct {
-	Viewer        *GhViewer `json:"viewer,omitempty"`
-	Authenticated bool      `json:"authenticated"`
-	FetchedAt     time.Time `json:"fetchedAt,omitzero"`
-	LastError     string    `json:"lastError"`
+// Person is somebody on GitHub. A deleted account has no login.
+type Person struct {
+	Login     string `json:"login,omitempty"`
+	Name      string `json:"name,omitempty"`
+	AvatarURL string `json:"avatarUrl,omitempty"`
+	Bot       bool   `json:"bot,omitempty" doc:"Left out where GitHub did not say, as for the author of a pull request."`
 }
 
-type GhViewer struct {
+// Account is the GitHub account that the user is signed in to.
+type Account struct {
 	Login     string `json:"login"`
-	Name      string `json:"name"`
-	AvatarURL string `json:"avatarUrl"`
-	URL       string `json:"url"`
+	Name      string `json:"name,omitempty"`
+	AvatarURL string `json:"avatarUrl,omitempty"`
+	URL       string `json:"url,omitempty"`
 }
 
-type GetDashboardResponse struct {
-	Viewer             *GhViewer            `json:"viewer,omitempty"`
-	Authenticated      bool                 `json:"authenticated"`
-	Authored           []PullRequest        `json:"authored"`
-	ReviewRequested    []PullRequest        `json:"reviewRequested"`
-	RecentlyMerged     []PullRequest        `json:"recentlyMerged"`
-	Stats              *ActivityStats       `json:"stats,omitempty"`
-	FetchedAt          time.Time            `json:"fetchedAt,omitzero"`
-	LastError          string               `json:"lastError"`
-	TrackedSlugs       []string             `json:"trackedSlugs"`
-	Reviewed           []PullRequest        `json:"reviewed"`
-	DashboardsDisabled bool                 `json:"dashboardsDisabled"`
-	ProjectOpen        *ProjectPullRequests `json:"projectOpen,omitempty"`
-	ProjectMerged      *ProjectPullRequests `json:"projectMerged,omitempty"`
-	ProjectsFetchedAt  time.Time            `json:"projectsFetchedAt,omitzero"`
-	ProjectsLastError  string               `json:"projectsLastError"`
-	// How many GitHub has for each list, which holds at most 50 of them.
-	AuthoredTotal        int32 `json:"authoredTotal"`
-	ReviewRequestedTotal int32 `json:"reviewRequestedTotal"`
-	ReviewedTotal        int32 `json:"reviewedTotal"`
-	RecentlyMergedTotal  int32 `json:"recentlyMergedTotal"`
+// Reviewer is somebody who can be asked for a review: a user, which may be a bot, or a team.
+type Reviewer struct {
+	Kind      ReviewerKind `json:"kind"`
+	Login     string       `json:"login" doc:"A user's login, or a team's as org/team."`
+	ID        string       `json:"id,omitempty" doc:"GitHub's node id, where the read has it."`
+	Name      string       `json:"name,omitempty"`
+	AvatarURL string       `json:"avatarUrl,omitempty"`
+	Bot       bool         `json:"bot,omitempty"`
 }
 
-type PullRequest struct {
-	RepoSlug          string              `json:"repoSlug"`
-	Number            int32               `json:"number"`
-	Title             string              `json:"title"`
-	Author            string              `json:"author"`
-	HeadRef           string              `json:"headRef"`
-	HeadSHA           string              `json:"headSha" doc:"The head now. Where pr.detail's checks or commits are shown too, a merge and a review take its commit.headSha."`
-	BaseRef           string              `json:"baseRef"`
-	Draft             bool                `json:"draft"`
-	ReviewDecision    ReviewDecision      `json:"reviewDecision,omitempty"`
-	Mergeable         Mergeable           `json:"mergeable,omitempty"`
-	MergeStateStatus  MergeStateStatus    `json:"mergeStateStatus,omitempty"`
-	IsCrossRepository bool                `json:"isCrossRepository"`
-	HeadRepoSlug      string              `json:"headRepoSlug"`
-	URL               string              `json:"url"`
-	UpdatedAt         time.Time           `json:"updatedAt,omitzero"`
-	Checks            *CheckRollup        `json:"checks,omitempty"`
-	State             PullRequestState    `json:"state"`
-	CreatedAt         time.Time           `json:"createdAt,omitzero"`
-	MergedAt          time.Time           `json:"mergedAt,omitzero"`
-	Additions         int32               `json:"additions"`
-	Deletions         int32               `json:"deletions"`
-	ChangedFiles      int32               `json:"changedFiles"`
-	CommentCount      int32               `json:"commentCount"`
-	ReviewCount       int32               `json:"reviewCount"`
-	LatestReviews     []PullRequestReview `json:"latestReviews"`
-	ReviewRequests    []string            `json:"reviewRequests"`
-	Partial           bool                `json:"partial"`
-	BaseSHA           string              `json:"baseSha"`
-	// NodeID is GitHub's: the same pull request also when its repository has another name.
-	NodeID string `json:"nodeId"`
-	// Revision is a whole number that grows when a field above changes. Of two answers about
-	// one pull request, from any operations, the one with the higher revision is the newer.
-	Revision float64 `json:"revision"`
+// ReviewerKind is what a reviewer is.
+type ReviewerKind string
+
+func (ReviewerKind) Values() []string { return []string{"user", "team"} }
+
+// Review is one submitted review.
+type Review struct {
+	Author      *Person     `json:"author,omitempty" doc:"Left out for a deleted account."`
+	State       ReviewState `json:"state,omitempty" doc:"Left out when it is one that this version of the app does not know."`
+	SubmittedAt time.Time   `json:"submittedAt,omitzero"`
+	CommitSHA   string      `json:"commitSha,omitempty" doc:"The head that was reviewed."`
 }
 
-type ReviewDecision string
+// ReviewState is what a review says.
+type ReviewState string
 
-func (ReviewDecision) Values() []string {
-	return []string{"approved", "changes-requested", "review-required"}
-}
-
-type Mergeable string
-
-func (Mergeable) Values() []string {
-	return []string{"mergeable", "conflicting", "unknown"}
-}
-
-type MergeStateStatus string
-
-func (MergeStateStatus) Values() []string {
-	return []string{"behind", "blocked", "clean", "dirty", "has-hooks", "unknown", "unstable", "draft"}
-}
-
-type CheckRollup struct {
-	State   CheckRollupState `json:"state,omitempty" doc:"Left out when there are no checks."`
-	Total   int32            `json:"total"`
-	Passed  int32            `json:"passed"`
-	Failed  int32            `json:"failed"`
-	Pending int32            `json:"pending"`
-	Skipped int32            `json:"skipped"`
-}
-
-type CheckRollupState string
-
-func (CheckRollupState) Values() []string {
-	return []string{"pending", "success", "failure", "error", "expected"}
-}
-
-type PullRequestState string
-
-func (PullRequestState) Values() []string {
-	return []string{"open", "closed", "merged"}
-}
-
-type PullRequestReview struct {
-	Author      string                 `json:"author"`
-	State       PullRequestReviewState `json:"state,omitempty" doc:"Left out when it is one that this version of the app does not know."`
-	SubmittedAt time.Time              `json:"submittedAt,omitzero"`
-	CommitSHA   string                 `json:"commitSha"`
-}
-
-type PullRequestReviewState string
-
-func (PullRequestReviewState) Values() []string {
+func (ReviewState) Values() []string {
 	return []string{"pending", "commented", "approved", "changes-requested", "dismissed"}
 }
 
-type ActivityStats struct {
-	Months        []MonthActivity `json:"months"`
-	CommitsSource CommitsSource   `json:"commitsSource,omitempty" doc:"What commits counts: those that a search finds, or where that gives none the contributions of the user's profile."`
-	FetchedAt     time.Time       `json:"fetchedAt,omitzero"`
-	LastError     string          `json:"lastError"`
-}
-
-// CommitsSource is where GitHub's numbers of commits are from.
-type CommitsSource string
-
-func (CommitsSource) Values() []string { return []string{"search", "contributions"} }
-
-type MonthActivity struct {
-	Month   string `json:"month"`
-	Commits int32  `json:"commits"`
-	Merged  int32  `json:"merged"`
-}
-
-type ProjectPullRequests struct {
-	PullRequests []PullRequest `json:"pullRequests"`
-	TotalCount   int32         `json:"totalCount"`
-	SearchURL    string        `json:"searchUrl"`
-}
-
-type GetPullRequestDetailResponse struct {
-	Detail *PullRequestDetail `json:"detail,omitempty"`
-}
-
-// PullRequestDetail is everything about a pull request: the pull request as it is now
-// (summary), what was read of one commit of it (commit), and what belongs to neither.
-type PullRequestDetail struct {
-	Summary                PullRequest               `json:"summary" doc:"The pull request now: what pr.summary gives of it."`
-	Commit                 PullRequestAtCommit       `json:"commit" doc:"What was read of one commit. After a push that is the commit before, until GitHub has been asked again."`
-	Body                   string                    `json:"body"`
-	Labels                 []PullRequestLabel        `json:"labels"`
-	Reviewers              []PullRequestReviewer     `json:"reviewers"`
-	Comments               []PullRequestComment      `json:"comments"`
-	CommentsTruncated      bool                      `json:"commentsTruncated"`
-	ReviewThreads          []PullRequestReviewThread `json:"reviewThreads" doc:"Their lines, and what is outdated, are of the diff of commit."`
-	ReviewThreadsTruncated bool                      `json:"reviewThreadsTruncated"`
-	MergeCommitSHA         string                    `json:"mergeCommitSha"`
-	MergedBy               string                    `json:"mergedBy"`
-	ClosedAt               time.Time                 `json:"closedAt,omitzero"`
-	NodeID                 string                    `json:"nodeId"`
-	ViewerCanUpdate        bool                      `json:"viewerCanUpdate"`
-	FetchedAt              time.Time                 `json:"fetchedAt,omitzero"`
-	LastError              string                    `json:"lastError"`
-	ViewerPermission       RepoPermission            `json:"viewerPermission,omitempty"`
-	LabelsTruncated        bool                      `json:"labelsTruncated"`
-	ReviewersTruncated     bool                      `json:"reviewersTruncated"`
-	MergeMethodsAllowed    []MergeMethod             `json:"mergeMethodsAllowed"`
-	AutoMergeEnabled       bool                      `json:"autoMergeEnabled"`
-	DefaultBranch          string                    `json:"defaultBranch"`
-	AutoMergeAllowed       bool                      `json:"autoMergeAllowed"`
-	AutoMergeMethod        MergeMethod               `json:"autoMergeMethod,omitempty"`
-	FetchFailed            bool                      `json:"fetchFailed"`
-	Refreshing             bool                      `json:"refreshing"`
-	ViewerCanClose         bool                      `json:"viewerCanClose"`
-	ViewerCanReopen        bool                      `json:"viewerCanReopen"`
-}
-
-// RepoPermission is what the user may do in a repository.
-type RepoPermission string
-
-func (RepoPermission) Values() []string {
-	return []string{"admin", "maintain", "write", "triage", "read"}
-}
-
-// PullRequestAtCommit is what was read of one commit of a pull request, all of it of that
-// commit. The fields that a PullRequest has too have the same names. They are equal to the
-// summary's while the commit is the pull request's head.
-type PullRequestAtCommit struct {
-	HeadSHA            string              `json:"headSha" doc:"The commit. A merge, auto-merge or review of what is shown here takes it as its headSha."`
-	IsHead             bool                `json:"isHead" doc:"Whether it is still the pull request's head. If not, what belongs to the new one is on its way."`
-	BaseSHA            string              `json:"baseSha"`
-	Checks             *CheckRollup        `json:"checks,omitempty" doc:"The check runs, counted."`
-	CheckRuns          []CheckRun          `json:"checkRuns"`
-	CheckRunsTruncated bool                `json:"checkRunsTruncated"`
-	Mergeable          Mergeable           `json:"mergeable,omitempty"`
-	MergeStateStatus   MergeStateStatus    `json:"mergeStateStatus,omitempty"`
-	Additions          int32               `json:"additions"`
-	Deletions          int32               `json:"deletions"`
-	ChangedFiles       int32               `json:"changedFiles"`
-	Commits            []PullRequestCommit `json:"commits" doc:"The last 100 of the branch up to it, oldest first."`
-	CommitCount        int32               `json:"commitCount" doc:"All of them."`
-}
-
-type PullRequestLabel struct {
-	Name  string `json:"name"`
-	Color string `json:"color"`
-}
-
-type PullRequestReviewer struct {
-	Login       string                 `json:"login"`
-	IsTeam      bool                   `json:"isTeam"`
-	State       PullRequestReviewState `json:"state,omitempty"`
-	SubmittedAt time.Time              `json:"submittedAt,omitzero"`
-	Requested   bool                   `json:"requested"`
-	Stale       bool                   `json:"stale" doc:"The review is of another commit than commit.headSha."`
-	AvatarURL   string                 `json:"avatarUrl"`
-	IsBot       bool                   `json:"isBot"`
-}
-
-type PullRequestCommit struct {
-	SHA         string    `json:"sha"`
-	Headline    string    `json:"headline"`
-	AuthorLogin string    `json:"authorLogin"`
-	AuthorName  string    `json:"authorName"`
-	CommittedAt time.Time `json:"committedAt,omitzero"`
-}
-
-type PullRequestComment struct {
-	ID              string                 `json:"id"`
-	Kind            PullRequestCommentKind `json:"kind"`
-	Author          string                 `json:"author"`
-	AuthorIsBot     bool                   `json:"authorIsBot"`
-	AuthorAvatarURL string                 `json:"authorAvatarUrl"`
-	Body            string                 `json:"body"`
-	CreatedAt       time.Time              `json:"createdAt,omitzero"`
-	URL             string                 `json:"url"`
-	Path            string                 `json:"path"`
-	ReviewState     PullRequestReviewState `json:"reviewState,omitempty"`
-	ReviewID        string                 `json:"reviewId"`
-}
-
-type PullRequestCommentKind string
-
-func (PullRequestCommentKind) Values() []string {
-	return []string{"issue-comment", "review", "review-comment"}
-}
-
-type PullRequestReviewThread struct {
-	ID                string               `json:"id"`
-	Path              string               `json:"path"`
-	Line              int32                `json:"line"`
-	Side              DiffSide             `json:"side,omitempty"`
-	IsResolved        bool                 `json:"isResolved"`
-	IsOutdated        bool                 `json:"isOutdated"`
-	Comments          []PullRequestComment `json:"comments"`
-	CommentsTruncated bool                 `json:"commentsTruncated"`
-}
-
-type DiffSide string
-
-func (DiffSide) Values() []string {
-	return []string{"base", "head"}
-}
-
-type CheckRun struct {
+// Check is one check of a commit: a check run, or a commit status.
+type Check struct {
 	Name        string          `json:"name"`
-	Workflow    string          `json:"workflow"`
+	Workflow    string          `json:"workflow,omitempty" doc:"Of a job of GitHub Actions."`
+	App         string          `json:"app,omitempty" doc:"The GitHub App that ran it. Left out for a commit status."`
+	Provider    string          `json:"provider" doc:"The app, github-actions, or status for a commit status."`
 	Status      CheckStatus     `json:"status,omitempty"`
-	Conclusion  CheckConclusion `json:"conclusion,omitempty"`
-	URL         string          `json:"url"`
-	Description string          `json:"description"`
+	Conclusion  CheckConclusion `json:"conclusion,omitempty" doc:"Once it is completed."`
+	Description string          `json:"description,omitempty" doc:"A commit status's."`
+	URL         string          `json:"url,omitempty"`
 	StartedAt   time.Time       `json:"startedAt,omitzero"`
-	CompletedAt time.Time       `json:"completedAt,omitzero"`
-	App         string          `json:"app"`
+	EndedAt     time.Time       `json:"endedAt,omitzero"`
 }
 
 type CheckStatus string
@@ -304,27 +79,337 @@ func (CheckConclusion) Values() []string {
 	return []string{"success", "failure", "neutral", "cancelled", "skipped", "timed-out", "action-required", "stale", "startup-failure"}
 }
 
-type GetBranchPullRequestsResponse struct {
-	PullRequests []PullRequest `json:"pullRequests"`
-	FetchedAt    time.Time     `json:"fetchedAt,omitzero"`
-	LastError    string        `json:"lastError"`
+// CheckRollup is the checks of a commit, counted.
+type CheckRollup struct {
+	State   CheckRollupState `json:"state,omitempty" doc:"Left out when there are no checks."`
+	Total   int32            `json:"total"`
+	Passed  int32            `json:"passed"`
+	Failed  int32            `json:"failed" doc:"Also errors, time-outs, cancelled ones and those that need an action."`
+	Pending int32            `json:"pending"`
+	Skipped int32            `json:"skipped" doc:"Also neutral and stale ones."`
 }
 
-type ListReviewerCandidatesResponse struct {
+type CheckRollupState string
+
+func (CheckRollupState) Values() []string {
+	return []string{"pending", "success", "failure", "error", "expected"}
+}
+
+// Checks are the checks of a commit: counted, and listed.
+type Checks struct {
+	CheckRollup
+	Items []Check `json:"items" doc:"Those that failed first."`
+	More  bool    `json:"more" doc:"The commit has more checks than are listed, so the listed ones do not say that all passed."`
+	Error string  `json:"error,omitempty" doc:"Why the list is cut short, when a page of it could not be read."`
+}
+
+// PullRequest is one pull request as the lists have it: pr.get gives it, and so do the rows of
+// pr.dashboard, pr.branch and repo.activity.
+type PullRequest struct {
+	Repo   string `json:"repo" doc:"owner/name"`
+	Number int32  `json:"number"`
+	ID     string `json:"id,omitempty" doc:"GitHub's node id: the same pull request also when its repository has another name. Left out until it has been read."`
+	URL    string `json:"url"`
+	// Revision is a whole number that grows when a field changes. Of two answers about one pull
+	// request, from any operations, the one with the higher revision is the newer.
+	Revision float64 `json:"revision"`
+	Partial  bool    `json:"partial" doc:"Only that it exists, and that it changed, is known so far: the title and the rest are empty until GitHub has been asked again."`
+
+	Title           string           `json:"title"`
+	State           PullRequestState `json:"state,omitempty" doc:"Left out while partial."`
+	Draft           bool             `json:"draft"`
+	Author          Person           `json:"author"`
+	CrossRepository bool             `json:"crossRepository" doc:"The head branch is in a fork."`
+	Head            PullRequestHead  `json:"head"`
+	Base            PullRequestBase  `json:"base"`
+
+	Checks      *CheckRollup       `json:"checks,omitempty" doc:"Of the head. Left out when they are not known."`
+	Review      PullRequestReviews `json:"review"`
+	Mergeable   Mergeable          `json:"mergeable,omitempty"`
+	MergeStatus MergeStatus        `json:"mergeStatus,omitempty"`
+
+	Additions    int32 `json:"additions"`
+	Deletions    int32 `json:"deletions"`
+	ChangedFiles int32 `json:"changedFiles"`
+	CommentCount int32 `json:"commentCount" doc:"Comments on the conversation and on lines."`
+	ReviewCount  int32 `json:"reviewCount" doc:"Submitted reviews."`
+
+	CreatedAt time.Time `json:"createdAt,omitzero"`
+	UpdatedAt time.Time `json:"updatedAt,omitzero"`
+	MergedAt  time.Time `json:"mergedAt,omitzero"`
+}
+
+// PullRequestHead is where a pull request's changes are.
+type PullRequestHead struct {
+	Repo   string `json:"repo,omitempty" doc:"owner/name. Left out when the fork is gone, or for a closed pull request, which is read with less."`
+	Branch string `json:"branch"`
+	SHA    string `json:"sha" doc:"The head now. Where pr.detail's checks or commits are shown too, a merge and a review take its commit.sha."`
+}
+
+// PullRequestBase is where a pull request's changes go.
+type PullRequestBase struct {
+	Branch string `json:"branch"`
+	SHA    string `json:"sha,omitempty" doc:"The base branch's commit as GitHub last compared the pull request: the old side of its diff is the merge base of this and the head."`
+}
+
+// PullRequestReviews is what the reviews of a pull request come to.
+type PullRequestReviews struct {
+	Decision  ReviewDecision `json:"decision,omitempty" doc:"Left out where no review is required, and for a closed pull request."`
+	Requested []Reviewer     `json:"requested" doc:"Who is asked for one and has not given it, at most 10."`
+	Latest    []Review       `json:"latest" doc:"Each reviewer's latest review, at most 10."`
+}
+
+type ReviewDecision string
+
+func (ReviewDecision) Values() []string {
+	return []string{"approved", "changes-requested", "review-required"}
+}
+
+type Mergeable string
+
+func (Mergeable) Values() []string {
+	return []string{"mergeable", "conflicting", "unknown"}
+}
+
+// MergeStatus is GitHub's word for whether a pull request can be merged now, with its branch
+// protection and checks.
+type MergeStatus string
+
+func (MergeStatus) Values() []string {
+	return []string{"behind", "blocked", "clean", "dirty", "has-hooks", "unknown", "unstable", "draft"}
+}
+
+type PullRequestState string
+
+func (PullRequestState) Values() []string {
+	return []string{"open", "closed", "merged"}
+}
+
+// PullRequests is a list of pull requests that GitHub has more of than it gives.
+type PullRequests struct {
+	Items []PullRequest `json:"items" doc:"Most recently updated first."`
+	More  bool          `json:"more"`
+	Total int32         `json:"total" doc:"How many GitHub has."`
+}
+
+// Viewer is pr.viewer's result: who is signed in to GitHub.
+type Viewer struct {
+	Account       *Account  `json:"account,omitempty" doc:"Left out until it is known."`
+	Authenticated bool      `json:"authenticated"`
+	FetchedAt     time.Time `json:"fetchedAt,omitzero"`
+	Error         string    `json:"error,omitempty" doc:"Why the last fetch failed."`
+}
+
+// Dashboard is pr.dashboard's result.
+type Dashboard struct {
+	Account       *Account `json:"account,omitempty" doc:"Who the lists are of. Left out until it is known."`
+	Authenticated bool     `json:"authenticated"`
+	Disabled      bool     `json:"disabled" doc:"The setting github.dashboards_enabled is off: the lists are empty and not polled."`
+
+	Authored        PullRequests   `json:"authored" doc:"Open, by the user."`
+	ReviewRequested PullRequests   `json:"reviewRequested" doc:"Open, asking the user for a review."`
+	Reviewed        PullRequests   `json:"reviewed" doc:"Open, reviewed by the user and not by them, except those that ask them again."`
+	RecentlyMerged  PullRequests   `json:"recentlyMerged" doc:"Merged in the last 7 days, of the user, reviewed by them or assigned to them."`
+	Stats           *ActivityStats `json:"stats,omitempty"`
+	FetchedAt       time.Time      `json:"fetchedAt,omitzero"`
+	Error           string         `json:"error,omitempty"`
+
+	TrackedRepos      []string             `json:"trackedRepos" doc:"The repositories of the user's projects, in lower case. The lists above are not cut to them."`
+	ProjectOpen       *ProjectPullRequests `json:"projectOpen,omitempty" doc:"With projects: the open pull requests of the tracked repositories that none of the lists above has."`
+	ProjectMerged     *ProjectPullRequests `json:"projectMerged,omitempty" doc:"With projects: every pull request merged in a tracked repository in the last 7 days."`
+	ProjectsFetchedAt time.Time            `json:"projectsFetchedAt,omitzero"`
+	ProjectsError     string               `json:"projectsError,omitempty" doc:"Why the last fetch of the two project lists failed: they are the last good ones then."`
+}
+
+// ProjectPullRequests is one search over the user's projects.
+type ProjectPullRequests struct {
+	Items     []PullRequest `json:"items" doc:"Most recently updated first."`
+	More      bool          `json:"more"`
+	Total     int32         `json:"total"`
+	SearchURL string        `json:"searchUrl,omitempty" doc:"The same search on GitHub."`
+}
+
+type ActivityStats struct {
+	Months        []MonthActivity `json:"months" doc:"The last six months, the current one first."`
+	CommitsSource CommitsSource   `json:"commitsSource,omitempty" doc:"What commits counts: those that a search finds, or where that gives none the contributions of the user's profile."`
+	FetchedAt     time.Time       `json:"fetchedAt,omitzero"`
+	Error         string          `json:"error,omitempty"`
+}
+
+// CommitsSource is where GitHub's numbers of commits are from.
+type CommitsSource string
+
+func (CommitsSource) Values() []string { return []string{"search", "contributions"} }
+
+type MonthActivity struct {
+	Month   string `json:"month" doc:"YYYY-MM"`
+	Commits int32  `json:"commits"`
+	Merged  int32  `json:"merged"`
+}
+
+// BranchPullRequests is pr.branch's result.
+type BranchPullRequests struct {
+	PullRequests []PullRequest `json:"pullRequests"`
+	FetchedAt    time.Time     `json:"fetchedAt,omitzero"`
+	Error        string        `json:"error,omitempty"`
+}
+
+// PullRequestDetail is pr.detail's result: the pull request as it is now, what was read of one
+// commit of it, and what belongs to neither.
+type PullRequestDetail struct {
+	PullRequest PullRequest         `json:"pullRequest" doc:"The pull request now: what pr.get gives."`
+	Commit      PullRequestAtCommit `json:"commit" doc:"What was read of one commit. After a push that is the commit before, until GitHub has been asked again."`
+
+	Body          string                   `json:"body" doc:"Markdown, as written."`
+	Labels        PullRequestLabels        `json:"labels"`
+	Reviewers     PullRequestReviewers     `json:"reviewers"`
+	Comments      PullRequestComments      `json:"comments"`
+	ReviewThreads PullRequestReviewThreads `json:"reviewThreads" doc:"Their lines, and what is outdated, are of the diff of commit."`
+
+	DefaultBranch  string      `json:"defaultBranch,omitempty" doc:"The repository's. Left out when it is not known."`
+	Viewer         ViewerScope `json:"viewer"`
+	Merging        Merging     `json:"merging"`
+	MergedBy       *Person     `json:"mergedBy,omitempty"`
+	MergeCommitSHA string      `json:"mergeCommitSha,omitempty"`
+	ClosedAt       time.Time   `json:"closedAt,omitzero"`
+
+	FetchedAt  time.Time `json:"fetchedAt,omitzero"`
+	Refreshing bool      `json:"refreshing" doc:"GitHub is being asked again, and this is the copy from before."`
+	Error      string    `json:"error,omitempty" doc:"Why this is the copy from before: the last fetch failed."`
+}
+
+// PullRequestAtCommit is what was read of one commit of a pull request, all of it of that
+// commit. The fields that a PullRequest has too have the same names, and are equal to those of
+// pullRequest while the commit is its head.
+type PullRequestAtCommit struct {
+	SHA          string             `json:"sha" doc:"The commit. A merge, auto-merge or review of what is shown here takes it as its headSha."`
+	BaseSHA      string             `json:"baseSha,omitempty"`
+	Current      bool               `json:"current" doc:"Whether it is still the pull request's head. If not, what belongs to the new one is on its way."`
+	Checks       Checks             `json:"checks"`
+	Commits      PullRequestCommits `json:"commits" doc:"Up to it, oldest first."`
+	Additions    int32              `json:"additions"`
+	Deletions    int32              `json:"deletions"`
+	ChangedFiles int32              `json:"changedFiles"`
+	Mergeable    Mergeable          `json:"mergeable,omitempty"`
+	MergeStatus  MergeStatus        `json:"mergeStatus,omitempty"`
+}
+
+type PullRequestCommits struct {
+	Items []PullRequestCommit `json:"items" doc:"The last 100."`
+	More  bool                `json:"more"`
+	Total int32               `json:"total"`
+}
+
+type PullRequestCommit struct {
+	SHA         string    `json:"sha"`
+	Headline    string    `json:"headline"`
+	Author      Person    `json:"author" doc:"Its login when the commit's email is that of an account, and the name that git has."`
+	CommittedAt time.Time `json:"committedAt,omitzero"`
+}
+
+type PullRequestLabels struct {
+	Items []PullRequestLabel `json:"items" doc:"The first 20."`
+	More  bool               `json:"more"`
+}
+
+type PullRequestLabel struct {
+	Name  string `json:"name"`
+	Color string `json:"color" doc:"Hex, without #."`
+}
+
+type PullRequestReviewers struct {
+	Items []PullRequestReviewer `json:"items" doc:"Those asked first, then by their latest review, the newest first."`
+	More  bool                  `json:"more"`
+}
+
+// PullRequestReviewer is one reviewer of a pull request: asked for a review, one who gave one,
+// or both.
+type PullRequestReviewer struct {
+	Reviewer
+	State       ReviewState `json:"state,omitempty" doc:"Of the latest review. Left out while there is none."`
+	SubmittedAt time.Time   `json:"submittedAt,omitzero"`
+	Requested   bool        `json:"requested" doc:"Asked for a review, also again after one."`
+	Stale       bool        `json:"stale" doc:"The review is of another commit than commit.sha."`
+}
+
+type PullRequestComments struct {
+	Items []PullRequestComment `json:"items" doc:"The conversation's comments and reviews, the last 100 of each, oldest first. Comments on lines are in reviewThreads."`
+	More  bool                 `json:"more"`
+}
+
+type PullRequestComment struct {
+	ID          string                 `json:"id"`
+	Kind        PullRequestCommentKind `json:"kind"`
+	Author      *Person                `json:"author,omitempty" doc:"Left out for a deleted account."`
+	Body        string                 `json:"body" doc:"Markdown, as written."`
+	CreatedAt   time.Time              `json:"createdAt,omitzero"`
+	URL         string                 `json:"url"`
+	Path        string                 `json:"path,omitempty" doc:"A comment on a line's file."`
+	ReviewState ReviewState            `json:"reviewState,omitempty" doc:"A review's."`
+	ReviewID    string                 `json:"reviewId,omitempty" doc:"The review that a comment on a line is part of."`
+}
+
+type PullRequestCommentKind string
+
+func (PullRequestCommentKind) Values() []string {
+	return []string{"issue-comment", "review", "review-comment"}
+}
+
+type PullRequestReviewThreads struct {
+	Items []PullRequestReviewThread `json:"items" doc:"The last 50, oldest first."`
+	More  bool                      `json:"more"`
+}
+
+type PullRequestReviewThread struct {
+	ID       string              `json:"id"`
+	Path     string              `json:"path"`
+	Line     int32               `json:"line" doc:"In the diff, or where it was written when it is outdated."`
+	Side     DiffSide            `json:"side,omitempty"`
+	Resolved bool                `json:"resolved"`
+	Outdated bool                `json:"outdated"`
+	Comments PullRequestComments `json:"comments" doc:"The first 20, oldest first."`
+}
+
+type DiffSide string
+
+func (DiffSide) Values() []string {
+	return []string{"base", "head"}
+}
+
+// ViewerScope is what the user may do with a pull request.
+type ViewerScope struct {
+	CanUpdate  bool           `json:"canUpdate" doc:"Write access: ask for reviews, merge, revert."`
+	CanClose   bool           `json:"canClose"`
+	CanReopen  bool           `json:"canReopen"`
+	Permission RepoPermission `json:"permission,omitempty" doc:"In the repository. Left out when it is not known."`
+}
+
+// RepoPermission is what the user may do in a repository.
+type RepoPermission string
+
+func (RepoPermission) Values() []string {
+	return []string{"admin", "maintain", "write", "triage", "read"}
+}
+
+// Merging is how a pull request can be merged.
+type Merging struct {
+	Methods   []MergeMethod `json:"methods" doc:"Those the repository allows. Empty when they are not known."`
+	AutoMerge AutoMerge     `json:"autoMerge"`
+}
+
+type AutoMerge struct {
+	Allowed bool        `json:"allowed" doc:"The repository allows it."`
+	Enabled bool        `json:"enabled" doc:"GitHub merges the pull request once its requirements pass."`
+	Method  MergeMethod `json:"method,omitempty" doc:"While enabled."`
+}
+
+// ReviewerCandidates is pr.reviewers's result.
+type ReviewerCandidates struct {
 	Candidates []ReviewerCandidate `json:"candidates"`
 }
 
+// ReviewerCandidate is somebody who can be asked for a review.
 type ReviewerCandidate struct {
-	ID          string       `json:"id"`
-	Kind        ReviewerKind `json:"kind"`
-	Login       string       `json:"login"`
-	Name        string       `json:"name"`
-	AvatarURL   string       `json:"avatarUrl"`
-	IsRequested bool         `json:"isRequested"`
-}
-
-type ReviewerKind string
-
-func (ReviewerKind) Values() []string {
-	return []string{"user", "team"}
+	Reviewer
+	Requested bool `json:"requested" doc:"Asked already."`
 }

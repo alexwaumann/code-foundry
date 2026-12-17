@@ -104,11 +104,9 @@ export interface LocationChange {
 }
 
 export interface Snapshot<Model = ViewContext, Location = ViewLocation> {
-  /** Live host controls. Repository preferences require a PR-scoped view. */
+  /** Live host controls. */
   controls?: {
     dictation?: boolean;
-    recentReviewers?: readonly { login: string; kind: "user" | "team"; name: string; avatarUrl: string }[];
-    mergeMethod?: "merge" | "squash" | "rebase" | null;
   };
   /** True when selected as the contents of a host tab, false in a standalone plugin tab. */
   inHostTab?: boolean;
@@ -264,9 +262,6 @@ export interface ViewClient {
   setTabMenu?(items: readonly TabMenuItem[]): () => void;
   /** Gesture required. The user records and approves text in Code Foundry. No audio is shared. */
   dictate?(signal?: AbortSignal): Promise<PageResult<string>>;
-  /** Gesture required. Applies to the current repository in this window. */
-  selectMergeMethod?(method: "merge" | "squash" | "rebase"): void;
-  forgetReviewer?(login: string, kind: "user" | "team"): void;
   /**
    * An HTTP request made by Code Foundry, for a service whose CORS rules refuse the page's own
    * fetch. Every HTTP status is an answer, so look at `data.status` too. No gesture needed.
@@ -336,6 +331,13 @@ export interface ViewClient {
    * Throws for anything but an object. Installed pages only.
    */
   setLocation?(change: LocationChange, instance?: string): void;
+  /**
+   * Name the app's tab that shows this page: what it shows now, such as a pull request's number
+   * and title. One line: the app joins lines with a space and cuts it at 200 characters. Another
+   * target's tab keeps its own name, and a page given that one sets it again. `instance` is as for
+   * `remember`: a late call names the tab of the target it names. Pages in the app's tabs only.
+   */
+  setTitle?(text: string, instance?: string): void;
   /**
    * Keep values for every target of this surface: 8 KiB of JSON at most together, across
    * restarts. Only the members named change, and null removes one. Every open page of the

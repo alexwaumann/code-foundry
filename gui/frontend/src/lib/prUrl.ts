@@ -7,7 +7,8 @@
  * GitHub would not accept are null.
  */
 export interface PullRequestUrl {
-  slug: string;
+  /** owner/name, as the link writes it. */
+  repo: string;
   number: number;
   /** The link points into the page: a tab (`/files`, …) or a fragment (a comment, a diff line). */
   anchored: boolean;
@@ -39,5 +40,5 @@ export function parsePullRequestUrl(href: string): PullRequestUrl | null {
   if (tail.length > 1 || (tail.length === 1 && !TABS.has(tail[0] ?? ""))) return null;
   const number = Number(num);
   if (!Number.isSafeInteger(number)) return null;
-  return { slug: `${owner}/${name}`, number, anchored: tail.length === 1 || u.hash.length > 1 };
+  return { repo: `${owner}/${name}`, number, anchored: tail.length === 1 || u.hash.length > 1 };
 }

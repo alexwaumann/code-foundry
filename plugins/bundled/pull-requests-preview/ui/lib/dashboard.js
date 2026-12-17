@@ -14,7 +14,7 @@ export function chartMonths(d, now) {
     });
 }
 function hidden(list) {
-    return list ? Math.max(0, list.totalCount - list.pullRequests.length) : 0;
+    return list ? Math.max(0, list.total - list.items.length) : 0;
 }
 const join = (...parts) => parts.filter(Boolean).join(" · ");
 export function summaries(d, rows, filtered) {
@@ -31,9 +31,9 @@ export function summaries(d, rows, filtered) {
     const mine = rows.merged.filter(r => r.involved);
     // The project search counts even the viewer's merges missing from its
     // returned page. Remove only those in tracked repos from the hidden count.
-    const tracked = new Set(d.trackedSlugs.map(slug => slug.toLowerCase()));
-    const returned = new Set(d.projectMerged?.pullRequests.map(key));
-    const overlap = mine.filter(({ pr }) => tracked.has(pr.repoSlug.toLowerCase()) && !returned.has(key(pr))).length;
+    const tracked = new Set(d.trackedRepos.map(repo => repo.toLowerCase()));
+    const returned = new Set(d.projectMerged?.items.map(key));
+    const overlap = mine.filter(({ pr }) => tracked.has(pr.repo.toLowerCase()) && !returned.has(key(pr))).length;
     const merged = rows.merged.length + (filtered ? 0 : Math.max(0, hidden(d.projectMerged) - overlap));
     const more = merged - mine.length;
     return {
@@ -70,13 +70,13 @@ export function queueItems(rows, summary, group, filtered) {
         if (section === "projects" || section === "merged") {
             const repos = new Map();
             for (const row of rows[section]) {
-                const slug = row.pr.repoSlug.toLowerCase();
-                const list = repos.get(slug) ?? [];
+                const repo = row.pr.repo.toLowerCase();
+                const list = repos.get(repo) ?? [];
                 list.push(row);
-                repos.set(slug, list);
+                repos.set(repo, list);
             }
-            for (const [slug, list] of repos) {
-                entries.set(section + ":" + slug, { kind: "repo", slug, count: list.length });
+            for (const [repo, list] of repos) {
+                entries.set(section + ":" + repo, { kind: "repo", repo, count: list.length });
                 for (const row of list)
                     add(section, row);
             }

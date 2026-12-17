@@ -34,9 +34,9 @@ export function usePrompt(actions, identity) {
 }
 export function useFeedback(mode, detail, target, login, writable, actions) {
     const review = mode === "review";
-    const pr = detail?.summary;
+    const pr = detail?.pullRequest;
     // What the reader has in front of them is of this commit, so the review is too.
-    const head = detail?.commit.headSha ?? "";
+    const head = detail?.commit.sha ?? "";
     const access = pr && detail && reviewAccess(detail, login);
     const [saved, save] = useDraft(mode, null);
     const [pending, resume] = useDraft(mode + "-pending", false);

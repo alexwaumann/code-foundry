@@ -118,9 +118,9 @@ describe("taskRouting", () => {
   it("args: --thread for a thread, none for a new thread", () => {
     const r = taskRouting({ selection: "a", ref: REF, threads: [linked("a"), linked("b")], isProject: true });
     expect(r.targets.map((t) => prTaskArgs(REF, "checks", t))).toEqual([
-      { "repo-slug": REF.slug, number: "145", kind: "checks", thread: "a" },
-      { "repo-slug": REF.slug, number: "145", kind: "checks", thread: "b" },
-      { "repo-slug": REF.slug, number: "145", kind: "checks" },
+      { repo: REF.slug, number: "145", kind: "checks", thread: "a" },
+      { repo: REF.slug, number: "145", kind: "checks", thread: "b" },
+      { repo: REF.slug, number: "145", kind: "checks" },
     ]);
   });
 });

@@ -13,7 +13,6 @@ import { followRevert, runFrontendCall } from "./frontendAction";
 import { useWindowDialog } from "./windowDialog";
 import { usePageDictation } from "./usePageDictation";
 import { usePageReport } from "./usePageReport";
-import { useReviewPreferences } from "./reviewPreferences";
 import { navigationAsks } from "./pageAction";
 import { useThreadPrompt } from "./useThreadPrompt";
 import { callFrontend, requestPageBackend, type PluginPage } from "@/api/plugin";
@@ -42,6 +41,8 @@ import { changeShared, surfaceOf, useSharedPreferences, type SharedValues } from
 import type { PageResult } from "@/pagelib/result";
 import type { DiffLocation, PullRequestDiffLocation, ViewLocation } from "@/pagelib/view";
 import type { LocationWrite } from "./locationWrites";
+import { retitleTab } from "@/shell/host";
+import { tabTitleOf } from "./tabTitle";
 
 const WindowPrompt = lazy(() => import("./WindowPrompt"));
 const ComposeDialog = lazy(() => import("./ComposeDialog"));
@@ -111,8 +112,6 @@ function DocumentBody({ page, version, identity, tabId, provider, location, setL
   const caller = usePluginSurfacesStore(s => s.watches[watchKey]?.plugin);
   const windowDialog = useWindowDialog(tabId, identity, provider ?? caller ?? instance, version);
   const dictation = usePageDictation(provider ?? caller ?? instance, !!page.preferencesId && !capture && !hidden);
-  const review = useReviewPreferences(page, !!capture);
-  const { mergeMethod, recentReviewers } = review.controls;
   const canDictate = !!page.preferencesId && !capture && dictation.available;
   const handle = useRef<PageHandle | null>(null);
   const [menu, setMenu] = useState<{ port: PageHandle; revision: number; items: PageMenuItem[] }>();
@@ -298,7 +297,7 @@ function DocumentBody({ page, version, identity, tabId, provider, location, setL
     ready.post({
       type: "cf:view:snapshot",
       capture: !!capture,
-      controls: { dictation: canDictate, mergeMethod, recentReviewers },
+      controls: { dictation: canDictate },
       instance,
       inHostTab,
       model: page.model ?? null,
@@ -316,7 +315,7 @@ function DocumentBody({ page, version, identity, tabId, provider, location, setL
       writes,
       ...(isCovered() && { covered: true }),
     }, "*");
-  }, [page, version, theme, ready, loaded, tabId, identity, id, instance, capture, inHostTab, told, setLocation, canDictate, mergeMethod, recentReviewers]);
+  }, [page, version, theme, ready, loaded, tabId, identity, id, instance, capture, inHostTab, told, setLocation, canDictate]);
 
   // After the snapshot, so a page with another target has ended what waited.
   useEffect(() => {
@@ -409,6 +408,12 @@ function DocumentBody({ page, version, identity, tabId, provider, location, setL
       if (refused && msg.instance === instance) onErrors(list => addPageError(list, { call: "setLocation", code: "invalid", message: refused, atMs: Date.now() }));
       return;
     }
+    if (msg.type === "cf:view:title") {
+      // The tab of the target that the page names, which may be behind another by now.
+      const title = typeof msg.text === "string" ? tabTitleOf(msg.text) : "";
+      if (target && title && inHostTab && !capture) retitleTab("current", target.tabId, title);
+      return;
+    }
     if (msg.instance !== instance && !ofDocument.has(String(msg.type))) {
       // A call of a target that the page has left since, or of none. It never runs for this one.
       const answer = answers[String(msg.type)];
@@ -452,14 +457,6 @@ function DocumentBody({ page, version, identity, tabId, provider, location, setL
       return;
     }
     if (fetches.receive(msg, port, { instance, binding: id ?? "" }, !id ? noCalls : hidden && !background && failed("unavailable", "requests are paused while this tab is hidden"))) return;
-    if (msg.type === "cf:view:reviewPreference") {
-      const entry = usePluginSurfacesStore.getState().watches[watchKey];
-      if (id && !capture && !hidden && entry?.phase === "live" && !entry.error && entry.instance === instance &&
-        entry.page?.preferencesId === id && entry.version === version && msg.version === version && port.present()) {
-        review.change(msg);
-      }
-      return;
-    }
     const windowPrompt = msg.type === "cf:view:dialog";
     const dictate = msg.type === "cf:view:dictate";
     const backend = msg.type === "cf:view:request";
@@ -543,9 +540,7 @@ function DocumentBody({ page, version, identity, tabId, provider, location, setL
             port.post({ type: "cf:view:response", id: seq, result, selection: token }, "*");
           } else respond(result);
           if (!result.ok) return;
-          if (msg.type === "cf:view:read" && command === "pr.reviewers") review.searched(given, result.data);
           if (msg.type !== "cf:view:invoke") return;
-          if (command === "pr.review.request") review.requested(given);
           if (inHostTab && command === "pr.revert" && page.bundle?.commands?.includes("pr.show")) {
             void followRevert(request, page.model, given, result.data, controller.signal);
           }

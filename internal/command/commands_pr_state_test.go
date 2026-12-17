@@ -17,7 +17,7 @@ import (
 // auto-merge asks before it turns on, and the daemon's refusals passed through.
 func TestPullRequestStateCommands(t *testing.T) {
 	args := func(kv ...string) map[string]string {
-		m := map[string]string{"repo-slug": "o/r", "number": "142"}
+		m := map[string]string{"repo": "o/r", "number": "142"}
 		for i := 0; i+1 < len(kv); i += 2 {
 			m[kv[i]] = kv[i+1]
 		}
@@ -50,7 +50,7 @@ func TestPullRequestStateCommands(t *testing.T) {
 				g.Err = connect.NewError(connect.CodePermissionDenied, errors.New("Resource not accessible by integration"))
 			},
 			wantReq: &v1.SetPullRequestDraftRequest{RepoSlug: "o/r", Number: 142, Draft: true}, wantCode: connect.CodePermissionDenied},
-		{name: "bad number", cmd: "pr.ready", args: map[string]string{"repo-slug": "o/r", "number": "0"}, wantErr: command.ErrInvalidArgs},
+		{name: "bad number", cmd: "pr.ready", args: map[string]string{"repo": "o/r", "number": "0"}, wantErr: command.ErrInvalidArgs},
 		{name: "auto-merge on asks first", cmd: "pr.auto-merge", args: args("method", "squash"),
 			wantAsk: "Turn on auto-merge for #142 in o/r? GitHub merges it with squash once its required checks and reviews pass."},
 		{name: "auto-merge on, confirmed, with the shown head", cmd: "pr.auto-merge", args: args("method", "merge", "head-sha", head), confirmed: true,
@@ -118,7 +118,7 @@ func TestPullRequestStateCommands(t *testing.T) {
 // pr.checkbox: the request it sends and the daemon's refusals passed through.
 func TestPullRequestCheckboxCommand(t *testing.T) {
 	args := func(kv ...string) map[string]string {
-		m := map[string]string{"repo-slug": "o/r", "number": "142"}
+		m := map[string]string{"repo": "o/r", "number": "142"}
 		for i := 0; i+1 < len(kv); i += 2 {
 			m[kv[i]] = kv[i+1]
 		}
@@ -153,7 +153,7 @@ func TestPullRequestCheckboxCommand(t *testing.T) {
 		{name: "checked is required", args: args("index", "0"), wantErr: command.ErrInvalidArgs},
 		{name: "a negative index", args: args("index", "-1", "checked", "true"), wantErr: command.ErrInvalidArgs},
 		{name: "an index over int32", args: args("index", "4294967296", "checked", "true"), wantErr: command.ErrInvalidArgs},
-		{name: "bad number", args: map[string]string{"repo-slug": "o/r", "number": "0", "index": "0", "checked": "true"}, wantErr: command.ErrInvalidArgs},
+		{name: "bad number", args: map[string]string{"repo": "o/r", "number": "0", "index": "0", "checked": "true"}, wantErr: command.ErrInvalidArgs},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

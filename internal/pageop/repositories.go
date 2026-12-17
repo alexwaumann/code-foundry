@@ -15,9 +15,9 @@ import (
 )
 
 func init() {
-	provide(func(d Deps) plugin.Provider { return plugin.WatchedMessage(pageapi.RepoActivity, repoActivity{d}) })
-	provide(func(d Deps) plugin.Provider { return plugin.OneShotMessage(pageapi.RepoGet, repoGet{d}) })
-	provide(func(d Deps) plugin.Provider { return plugin.OneShotMessage(pageapi.RepoSearch, repoSearch{d}) })
+	provide(func(d Deps) plugin.Provider { return plugin.Watched(pageapi.RepoActivity, repoActivity{d}) })
+	provide(func(d Deps) plugin.Provider { return plugin.OneShot(pageapi.RepoGet, repoGet{d}) })
+	provide(func(d Deps) plugin.Provider { return plugin.OneShot(pageapi.RepoSearch, repoSearch{d}) })
 }
 
 // repoActivity is what the GitHub store's polls found in a repository. A read costs nothing.
@@ -25,8 +25,12 @@ type repoActivity struct{ Deps }
 
 func (repoActivity) Normalize(a *pageapi.RepoArgs) error { return normalizeRepo(&a.Repo) }
 
-func (p repoActivity) Read(ctx context.Context, a pageapi.RepoArgs) (*v1.GetRepoActivityResponse, error) {
-	return answer(p.Gh.GetRepoActivity(ctx, connect.NewRequest(&v1.GetRepoActivityRequest{RepoSlug: a.Repo})))
+func (p repoActivity) Read(ctx context.Context, a pageapi.RepoArgs) (pageapi.RepositoryActivity, error) {
+	r, err := answer(p.Gh.GetRepoActivity(ctx, connect.NewRequest(&v1.GetRepoActivityRequest{RepoSlug: a.Repo})))
+	if err != nil {
+		return pageapi.RepositoryActivity{}, err
+	}
+	return repoActivityOf(r), nil
 }
 
 func (p repoActivity) Changes(a pageapi.RepoArgs) []plugin.Change {
@@ -45,13 +49,13 @@ type repoGet struct{ Deps }
 
 func (repoGet) Normalize(a *pageapi.RepoArgs) error { return normalizeRepo(&a.Repo) }
 
-func (p repoGet) Read(ctx context.Context, a pageapi.RepoArgs) (*v1.GitHubRepository, error) {
+func (p repoGet) Read(ctx context.Context, a pageapi.RepoArgs) (pageapi.GitHubRepository, error) {
 	owner, name, _ := strings.Cut(a.Repo, "/")
 	res, err := answer(p.Project.LookupGitHub(ctx, connect.NewRequest(&v1.LookupGitHubRequest{Owner: owner, Name: name})))
 	if err != nil {
-		return nil, err
+		return pageapi.GitHubRepository{}, err
 	}
-	return res.GetRepository(), nil
+	return repositoryOf(res.GetRepository()), nil
 }
 
 // repoSearch is a search on GitHub.
@@ -65,6 +69,14 @@ func (repoSearch) Normalize(a *pageapi.RepoSearchArgs) error {
 	return nil
 }
 
-func (p repoSearch) Read(ctx context.Context, a pageapi.RepoSearchArgs) (*v1.SearchGitHubResponse, error) {
-	return answer(p.Project.SearchGitHub(ctx, connect.NewRequest(&v1.SearchGitHubRequest{Query: a.Query})))
+func (p repoSearch) Read(ctx context.Context, a pageapi.RepoSearchArgs) (pageapi.GitHubRepositories, error) {
+	res, err := answer(p.Project.SearchGitHub(ctx, connect.NewRequest(&v1.SearchGitHubRequest{Query: a.Query})))
+	if err != nil {
+		return pageapi.GitHubRepositories{}, err
+	}
+	out := pageapi.GitHubRepositories{Repositories: make([]pageapi.GitHubRepository, len(res.GetRepositories()))}
+	for i, r := range res.GetRepositories() {
+		out.Repositories[i] = repositoryOf(r)
+	}
+	return out, nil
 }

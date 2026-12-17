@@ -148,7 +148,7 @@ func TestPRRevertLinksCallingThread(t *testing.T) {
 			if err := command.RegisterPullRequest(reg, &commandtest.Gh{}, tb); err != nil {
 				t.Fatal(err)
 			}
-			res, err := reg.Invoke(context.Background(), tt.ctx, "pr.revert", map[string]string{"repo-slug": "o/r", "number": "7"}, command.Confirmed(true))
+			res, err := reg.Invoke(context.Background(), tt.ctx, "pr.revert", map[string]string{"repo": "o/r", "number": "7"}, command.Confirmed(true))
 			if err != nil {
 				t.Fatal(err)
 			}

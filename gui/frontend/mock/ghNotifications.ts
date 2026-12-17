@@ -163,7 +163,7 @@ const quote = (s: string) => JSON.stringify(s).replaceAll("\u2028", "\\u2028").r
 
 /** openAction: Open PR, the pull request's tab in the app (view.open.pr), which never resolves the card. */
 function openAction(p: PrInit): MockNotificationAction {
-  return { label: "Open PR", kind: "command", arg: "view.open.pr", args: { "repo-slug": repoName(p), number: String(p.number), focus: "true" }, resolves: false };
+  return { label: "Open PR", kind: "command", arg: "view.open.pr", args: { repo: repoName(p), number: String(p.number), focus: "true" }, resolves: false };
 }
 
 function startAction(label: string, prompt: string, p: PrInit, input: GhNotifyInput): MockNotificationAction {
@@ -172,7 +172,7 @@ function startAction(label: string, prompt: string, p: PrInit, input: GhNotifyIn
 
 /** reviewTaskAction: the pull request page's pr.task review-request, which never resolves the card. */
 function reviewTaskAction(label: string, p: PrInit, extra: Record<string, string>): MockNotificationAction {
-  return { label, kind: "command", arg: "pr.task", args: { "repo-slug": repoName(p), number: String(p.number), kind: "review-request", ...extra }, resolves: false };
+  return { label, kind: "command", arg: "pr.task", args: { repo: repoName(p), number: String(p.number), kind: "review-request", ...extra }, resolves: false };
 }
 
 /** reviewActions: a review card's thread and buttons (onlyOpen: the dismissed review a review thread covers). */

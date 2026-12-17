@@ -1030,9 +1030,9 @@ export function showTab(world: World, ctx: Ctx, a: Args, id: string, kind: strin
   return { message: ctx?.activeView ? "" : panelMessage(r), resultJson: panelJson(r) };
 }
 
-/** repoSlugArg: --repo-slug as "owner/name", "" when not given. */
+/** repoSlugArg: --repo as "owner/name", "" when not given. */
 function repoSlugArg(a: Args, given: boolean): string {
-  const slug = (a["repo-slug"] ?? "").trim();
+  const slug = (a.repo ?? "").trim();
   if (!slug) {
     if (given) invalid('want a GitHub repository, "owner/name"');
     return "";
@@ -1219,14 +1219,14 @@ function inPagesRoot(world: World, p: string): boolean {
   return real.startsWith(`${PAGES_ROOT}/`);
 }
 
-/** prCheck: the pull request a thread's tab shows: --repo-slug's, else one the thread links, else its project's. */
+/** prCheck: the pull request a thread's tab shows: --repo's, else one the thread links, else its project's. */
 function prCheck(world: World, thread: string, a: Args, slugGiven: boolean): Record<string, string> {
   const n = prNumber(a);
   const slug = repoSlugArg(a, slugGiven);
   if (slug) return readPR(world, slug, n);
   const t = world.thread(thread);
   const linked = [...new Set(t.linkedPullRequests.filter((l) => l.number === n).map((l) => l.slug.toLowerCase()))];
-  if (linked.length > 1) invalid(`thread ${thread} links #${String(n)} in ${String(linked.length)} repositories (${linked.join(", ")}); name one with --repo-slug`);
+  if (linked.length > 1) invalid(`thread ${thread} links #${String(n)} in ${String(linked.length)} repositories (${linked.join(", ")}); name one with --repo`);
   const own = linked[0] ?? (world.projects.get(t.projectId)?.githubSlug ?? "").toLowerCase();
   if (!own) precondition(`thread ${thread} links no pull request #${String(n)} and its project has no GitHub repository`);
   return readPR(world, own, n);
@@ -1511,11 +1511,11 @@ function itemCommands(world: World): CommandEntry[] {
   const pr = (name: string) =>
     verb(name, {
       run: (ctx, a) => {
-        // An empty --repo-slug is refused as the daemon refuses one given blank.
-        const slugGiven = a["repo-slug"] !== undefined;
+        // An empty --repo is refused as the daemon refuses one given blank.
+        const slugGiven = a.repo !== undefined;
         if (a.thread) return Promise.resolve(showTab(world, ctx, a, a.thread, "pullrequest", (id) => prCheck(world, id, a, slugGiven)));
         const slug = repoSlugArg(a, slugGiven);
-        if (!slug) invalid(`${NEEDS_THREAD}, or --repo-slug for a pull request's tab of no thread`);
+        if (!slug) invalid(`${NEEDS_THREAD}, or --repo for a pull request's tab of no thread`);
         const params = readPR(world, slug, prNumber(a));
         const focus = wantsFocus(ctx, a);
         const c = openTab(world, ctx, itemTab("pullrequest", "", params), a.pane ?? "", focus);

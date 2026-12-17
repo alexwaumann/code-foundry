@@ -21,7 +21,7 @@ export function openPullRequestLink(target: TabTarget): (url: string) => boolean
   return (url) => {
     const parsed = parsePullRequestUrl(url);
     if (parsed === null) return false;
-    const { slug, number, anchored } = parsed;
+    const { repo: slug, number, anchored } = parsed;
     // A link into the page of the pull request already showing (a comment, a diff line)
     // would land on the same tab and lose its anchor: the browser opens it there. The open
     // tab is found by identity, so a link in another letter case is that tab too.

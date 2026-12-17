@@ -55,7 +55,6 @@ func TestFrontendPRActions(t *testing.T) {
 		{"pr.close", target + `,"approved":true}`},
 		{"pr.close", `{"repo":"x/..","number":7}`},
 		{"pr.close", `{"repo":"a/b","number":0}`},
-		{"pr.checkbox", target + `,"index":0,"checked":false}`},
 		{"pr.checkbox", target + `,"index":-1,"text":"a","checked":true}`},
 		{"pr.checkbox", target + `,"index":1,"text":"a","checked":"true"}`},
 		{"pr.merge", target + `,"method":"squash"}`},
@@ -76,6 +75,7 @@ func TestFrontendPRActions(t *testing.T) {
 	for _, tc := range []struct{ command, args string }{
 		{"pr.checkbox", target + `,"index":0,"text":"task","checked":true}`},
 		{"pr.checkbox", target + `,"index":1,"text":"","checked":false}`},
+		{"pr.checkbox", target + `,"index":2,"checked":false}`}, // an empty task: the text left out
 		{"pr.review.request", target + `,"login":"ada","requested":false}`},
 		{"pr.review", target + `,"verdict":"comment","body":"please check","headSha":"` + strings.Repeat("a", 40) + `"}`},
 		{"pr.comment", target + `,"body":"@local-file"}`},
@@ -95,13 +95,16 @@ func TestFrontendPRActions(t *testing.T) {
 		}
 	}
 	got := gh.Requests()
-	if len(got) != 10 {
+	if len(got) != 11 {
 		t.Fatal(got)
 	}
 	if box := got[0].(*v1.SetPullRequestCheckboxRequest); box.Index != 0 || !box.Checked || box.Text != "task" || box.RepoSlug != "org/repo" || box.Number != 7 {
 		t.Fatal(box)
 	}
-	if got[2].(*v1.SetReviewRequestRequest).Requested || got[3].(*v1.SubmitPullRequestReviewRequest).Body != "please check" || got[3].(*v1.SubmitPullRequestReviewRequest).ExpectedHeadSha != strings.Repeat("a", 40) || got[4].(*v1.AddPullRequestCommentRequest).Body != "@local-file" || !got[9].(*v1.GetPullRequestDetailRequest).Refresh {
+	if box := got[2].(*v1.SetPullRequestCheckboxRequest); box.Index != 2 || box.Text != "" {
+		t.Fatal(box)
+	}
+	if got[3].(*v1.SetReviewRequestRequest).Requested || got[4].(*v1.SubmitPullRequestReviewRequest).Body != "please check" || got[4].(*v1.SubmitPullRequestReviewRequest).ExpectedHeadSha != strings.Repeat("a", 40) || got[5].(*v1.AddPullRequestCommentRequest).Body != "@local-file" || !got[10].(*v1.GetPullRequestDetailRequest).Refresh {
 		t.Fatal(got)
 	}
 }

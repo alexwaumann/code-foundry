@@ -48,8 +48,8 @@ const PAGE = `<p id="of"></p><p id="now"></p><button id="sides">Staged</button><
     if (last) return;
     last = "read";
     const pr = await read("pr.detail", { repo, number });
-    const diff = pr && await read("pr.diff", { repo, number, headSha: pr.detail.commit.headSha });
-    if (diff) $("files").textContent = atob(diff.contents).match(/^diff --git .*$/gm).join(", ");
+    const diff = pr && await read("pr.diff", { repo, number, headSha: pr.commit.sha });
+    if (diff) $("files").textContent = diff.text.match(/^diff --git .*$/gm).join(", ");
   }
   cfView.subscribe(({ model, location }) => {
     $("of").textContent = model.worktreePath || model.repo + "#" + model.number + (model.threadId ? " of " + model.threadId : "");

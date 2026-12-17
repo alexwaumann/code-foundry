@@ -47,7 +47,7 @@ func TestSettledPageHasTheMessage(t *testing.T) {
 			t.Errorf("%s: a page that watches nothing waits for message %d", session, got)
 		}
 		if _, err := p.client.plugin.ChangePageWatches(t.Context(), connect.NewRequest(&v1.ChangePageWatchesRequest{Session: session,
-			Start: []*v1.PageWatch{{Id: 1, Resource: "pr.dashboard", ArgsJson: "{}", Select: []string{"authored.title"}}}})); err != nil {
+			Start: []*v1.PageWatch{{Id: 1, Resource: "pr.dashboard", ArgsJson: "{}", Select: []string{"authored.items.title"}}}})); err != nil {
 			t.Fatal(err)
 		}
 		var number uint64

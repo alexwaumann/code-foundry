@@ -17,7 +17,7 @@ import (
 // pr.close and pr.reopen: the request each sends, the confirmation pr.close asks (naming
 // the pull request), and the daemon's refusals passed through.
 func TestPullRequestCloseCommands(t *testing.T) {
-	args := map[string]string{"repo-slug": "o/r", "number": "142"}
+	args := map[string]string{"repo": "o/r", "number": "142"}
 	closeReq := &v1.SetPullRequestClosedRequest{RepoSlug: "o/r", Number: 142, Closed: true}
 	getReq := &v1.GetPullRequestDetailRequest{RepoSlug: "o/r", Number: 142}
 	titled := func(title string) func(*commandtest.Gh) {
@@ -66,8 +66,8 @@ func TestPullRequestCloseCommands(t *testing.T) {
 				g.Err = connect.NewError(connect.CodePermissionDenied, errors.New("GitHub does not let you close pull request #142"))
 			},
 			wantReqs: []proto.Message{closeReq}, wantCode: connect.CodePermissionDenied},
-		{name: "a bad number is refused without asking", cmd: "pr.close", args: map[string]string{"repo-slug": "o/r", "number": "0"}, wantErr: command.ErrInvalidArgs},
-		{name: "a blank slug is refused", cmd: "pr.reopen", args: map[string]string{"repo-slug": " ", "number": "1"}, wantErr: command.ErrInvalidArgs},
+		{name: "a bad number is refused without asking", cmd: "pr.close", args: map[string]string{"repo": "o/r", "number": "0"}, wantErr: command.ErrInvalidArgs},
+		{name: "a blank slug is refused", cmd: "pr.reopen", args: map[string]string{"repo": " ", "number": "1"}, wantErr: command.ErrInvalidArgs},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

@@ -1145,13 +1145,13 @@
         "question": {
           "required": true
         },
-        "repo-slug": {
+        "repo": {
           "required": true
         }
       }
     },
     "pr.auto-merge": {
-      "confirm": "Turn on auto-merge for #{number} in {repo-slug} with {method}?",
+      "confirm": "Turn on auto-merge for #{number} in {repo} with {method}?",
       "confirmLabel": "Turn on",
       "confirmTone": "success",
       "computed": [
@@ -1162,7 +1162,7 @@
         "number": {
           "required": true
         },
-        "repo-slug": {
+        "repo": {
           "required": true
         }
       }
@@ -1178,7 +1178,7 @@
         "number": {
           "required": true
         },
-        "repo-slug": {
+        "repo": {
           "required": true
         }
       }
@@ -1193,7 +1193,7 @@
       }
     },
     "pr.close": {
-      "confirm": "Close #{number} in {repo-slug} without merging it?",
+      "confirm": "Close #{number} in {repo} without merging it?",
       "confirmLabel": "Close pull request",
       "computed": [
         "confirm",
@@ -1203,7 +1203,7 @@
         "number": {
           "required": true
         },
-        "repo-slug": {
+        "repo": {
           "required": true
         }
       }
@@ -1216,7 +1216,7 @@
         "number": {
           "required": true
         },
-        "repo-slug": {
+        "repo": {
           "required": true
         }
       }
@@ -1238,7 +1238,7 @@
         "number": {
           "required": true
         },
-        "repo-slug": {
+        "repo": {
           "required": true
         }
       }
@@ -1248,7 +1248,7 @@
         "number": {
           "required": true
         },
-        "repo-slug": {
+        "repo": {
           "required": true
         }
       }
@@ -1258,14 +1258,14 @@
         "number": {
           "required": true
         },
-        "repo-slug": {
+        "repo": {
           "required": true
         }
       }
     },
     "pr.goto": {},
     "pr.merge": {
-      "confirm": "Merge #{number} in {repo-slug} with {method}?",
+      "confirm": "Merge #{number} in {repo} with {method}?",
       "confirmLabel": "Merge",
       "confirmTone": "success",
       "computed": [
@@ -1273,13 +1273,16 @@
         "confirmIf"
       ],
       "args": {
+        "head-sha": {
+          "required": true
+        },
         "method": {
           "required": true
         },
         "number": {
           "required": true
         },
-        "repo-slug": {
+        "repo": {
           "required": true
         }
       }
@@ -1301,7 +1304,7 @@
         "number": {
           "required": true
         },
-        "repo-slug": {
+        "repo": {
           "required": true
         }
       }
@@ -1311,7 +1314,7 @@
         "number": {
           "required": true
         },
-        "repo-slug": {
+        "repo": {
           "required": true
         }
       }
@@ -1321,29 +1324,32 @@
         "number": {
           "required": true
         },
-        "repo-slug": {
+        "repo": {
           "required": true
         }
       }
     },
     "pr.revert": {
-      "confirm": "Open a pull request that reverts #{number} in {repo-slug}?",
+      "confirm": "Open a pull request that reverts #{number} in {repo}?",
       "confirmLabel": "Revert",
       "args": {
         "number": {
           "required": true
         },
-        "repo-slug": {
+        "repo": {
           "required": true
         }
       }
     },
     "pr.review": {
       "args": {
+        "head-sha": {
+          "required": true
+        },
         "number": {
           "required": true
         },
-        "repo-slug": {
+        "repo": {
           "required": true
         },
         "verdict": {
@@ -1359,7 +1365,7 @@
         "number": {
           "required": true
         },
-        "repo-slug": {
+        "repo": {
           "required": true
         }
       }
@@ -1372,7 +1378,7 @@
         "number": {
           "required": true
         },
-        "repo-slug": {
+        "repo": {
           "required": true
         },
         "thread": {

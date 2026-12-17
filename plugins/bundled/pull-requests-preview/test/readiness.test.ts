@@ -1,71 +1,90 @@
 import { expect, it } from "bun:test";
-import type { CheckRun, MergeMethod, PullRequest, PullRequestDetail, PullRequestReviewer } from "@cf/view";
+import type { Check, Checks, Mergeable, MergeMethod, MergeStatus, PullRequestDetail, PullRequestReviewer, PullRequestReviewThread, PullRequestState, ReviewDecision } from "@cf/view";
 import { allowedMethods, checkSummary, checkTone, keepBranchReason, mergeGuard, preferredMethod, readiness } from "../src/readiness";
 
 const sha = "1".repeat(40);
 const methods: MergeMethod[] = ["rebase", "squash"];
-/** One whose commit is the head: what the summary and the commit both have is equal. */
-function detail(pr: Partial<PullRequest> = {}, extra: Partial<PullRequestDetail> = {}, checkRuns: CheckRun[] = []): PullRequestDetail {
-  const summary = {
-    author: "aria", repoSlug: "org/repo", state: "open", headSha: sha,
-    baseRef: "main", headRef: "topic", baseSha: "2".repeat(40),
-    mergeable: "mergeable", mergeStateStatus: "clean", ...pr,
-  };
-  const { headSha, baseSha, mergeable, mergeStateStatus, checks } = summary;
+type Change = {
+  state?: PullRequestState; draft?: boolean; crossRepository?: boolean; headRepo?: string; headRef?: string; baseRef?: string;
+  decision?: ReviewDecision; sha?: string; baseSha?: string; mergeable?: Mergeable; mergeStatus?: MergeStatus;
+  canUpdate?: boolean; canClose?: boolean; canReopen?: boolean; autoMergeAllowed?: boolean; autoMergeEnabled?: boolean;
+  methods?: MergeMethod[]; reviewers?: PullRequestReviewer[]; reviewThreads?: Partial<PullRequestReviewThread>[];
+  defaultBranch?: string; rollup?: Partial<Checks>;
+};
+const none = { total: 0, passed: 0, failed: 0, pending: 0, skipped: 0 };
+/** One whose commit is the head: what the pull request and the commit both have is equal. */
+function detail(c: Change = {}, items: Check[] = []): PullRequestDetail {
+  const head = c.sha ?? sha, mergeable = c.mergeable ?? "mergeable", mergeStatus = c.mergeStatus ?? "clean";
+  const rollup = { ...none, ...c.rollup };
   return {
-    summary, commit: { headSha, isHead: true, baseSha, mergeable, mergeStateStatus, checks, checkRuns, commits: [] },
-    reviewers: [], reviewThreads: [], mergeMethodsAllowed: methods, defaultBranch: "main",
-    viewerCanUpdate: true, viewerCanClose: true, ...extra,
+    pullRequest: {
+      repo: "org/repo", number: 1, url: "", revision: 1, partial: false, title: "Fix", state: c.state ?? "open", draft: !!c.draft,
+      author: { login: "aria" }, crossRepository: !!c.crossRepository,
+      head: { branch: c.headRef ?? "topic", sha: head, ...(c.headRepo && { repo: c.headRepo }) }, base: { branch: c.baseRef ?? "main" },
+      checks: rollup, review: { decision: c.decision, requested: [], latest: [] }, mergeable, mergeStatus,
+      additions: 0, deletions: 0, changedFiles: 0, commentCount: 0, reviewCount: 0,
+    },
+    commit: {
+      sha: head, baseSha: c.baseSha ?? "2".repeat(40), current: true, checks: { ...rollup, items, more: false },
+      commits: { items: [], more: false, total: 0 }, additions: 0, deletions: 0, changedFiles: 0, mergeable, mergeStatus,
+    },
+    body: "", labels: { items: [], more: false }, comments: { items: [], more: false },
+    reviewers: { items: c.reviewers ?? [], more: false },
+    reviewThreads: { items: (c.reviewThreads ?? []) as PullRequestReviewThread[], more: false },
+    defaultBranch: "defaultBranch" in c ? c.defaultBranch : "main",
+    viewer: { canUpdate: c.canUpdate ?? true, canClose: c.canClose ?? true, canReopen: !!c.canReopen },
+    merging: { methods: c.methods ?? methods, autoMerge: { allowed: !!c.autoMergeAllowed, enabled: !!c.autoMergeEnabled } },
+    refreshing: false,
   } as PullRequestDetail;
 }
 
 it("separates author, reviewer, close, reopen and revert permissions", () => {
-  const reader = { viewerCanUpdate: false, viewerCanClose: false };
-  expect(readiness(detail({}, reader), "reader")).toMatchObject({ secondary: [] });
-  expect(readiness(detail({}, reader), "reader").main).toBeUndefined();
-  expect(readiness(detail({}, reader), "Aria").secondary).toEqual(["draft"]);
-  expect(readiness(detail({ draft: true }, reader), "Aria").main).toBe("ready");
-  expect(readiness(detail({ draft: true }, reader), "else").main).toBeUndefined();
+  const reader = { canUpdate: false, canClose: false };
+  expect(readiness(detail(reader), "reader")).toMatchObject({ secondary: [] });
+  expect(readiness(detail(reader), "reader").main).toBeUndefined();
+  expect(readiness(detail(reader), "Aria").secondary).toEqual(["draft"]);
+  expect(readiness(detail({ draft: true, ...reader }), "Aria").main).toBe("ready");
+  expect(readiness(detail({ draft: true, ...reader }), "else").main).toBeUndefined();
   expect(readiness(detail({ draft: true }), "writer")).toMatchObject({ main: "ready", secondary: ["close"] });
   const closed = { state: "closed" } as const;
   expect(readiness(detail(closed), "writer").main).toBeUndefined();
-  expect(readiness(detail(closed, { ...reader, viewerCanReopen: true }), "reader").main).toBe("reopen");
+  expect(readiness(detail({ ...closed, ...reader, canReopen: true }), "reader").main).toBe("reopen");
   const merged = { state: "merged" } as const;
-  expect(readiness(detail(merged, { viewerCanReopen: true }), "writer")).toMatchObject({ main: "revert", secondary: [] });
-  expect(readiness(detail(merged, reader), "reader").main).toBeUndefined();
+  expect(readiness(detail({ ...merged, canReopen: true }), "writer")).toMatchObject({ main: "revert", secondary: [] });
+  expect(readiness(detail({ ...merged, ...reader }), "reader").main).toBeUndefined();
 });
 
 it("distinguishes immediate merge, auto-merge and unavailable states", () => {
-  for (const mergeStateStatus of ["clean", "has-hooks", "unstable"] as const) {
-    expect(readiness(detail({ mergeStateStatus }), "me").main).toBe("merge");
+  for (const mergeStatus of ["clean", "has-hooks", "unstable"] as const) {
+    expect(readiness(detail({ mergeStatus }), "me").main).toBe("merge");
   }
-  for (const mergeStateStatus of ["behind", "blocked"] as const) {
-    expect(readiness(detail({ mergeStateStatus }), "me").main).toBeUndefined();
-    expect(readiness(detail({ mergeStateStatus }, { autoMergeAllowed: true }), "me").main).toBe("auto");
-    expect(readiness(detail({ mergeStateStatus, mergeable: "conflicting" }, { autoMergeAllowed: true }), "me").main).toBeUndefined();
+  for (const mergeStatus of ["behind", "blocked"] as const) {
+    expect(readiness(detail({ mergeStatus }), "me").main).toBeUndefined();
+    expect(readiness(detail({ mergeStatus, autoMergeAllowed: true }), "me").main).toBe("auto");
+    expect(readiness(detail({ mergeStatus, mergeable: "conflicting", autoMergeAllowed: true }), "me").main).toBeUndefined();
   }
-  for (const mergeStateStatus of ["dirty", "draft"] as const) {
-    expect(readiness(detail({ mergeStateStatus }, { autoMergeAllowed: true }), "me").main).toBeUndefined();
+  for (const mergeStatus of ["dirty", "draft"] as const) {
+    expect(readiness(detail({ mergeStatus, autoMergeAllowed: true }), "me").main).toBeUndefined();
   }
-  expect(readiness(detail({ headSha: "short" }), "me").main).toBeUndefined();
-  expect(readiness(detail({ headSha: "x".repeat(40) }), "me").main).toBeUndefined();
-  expect(readiness(detail({ headSha: "a".repeat(64) }), "me").main).toBe("merge");
-  expect(readiness(detail({ headSha: "" }, { autoMergeEnabled: true }), "me").main).toBe("cancel");
-  expect(readiness(detail({}, { autoMergeEnabled: true, viewerCanUpdate: false }), "me").main).toBeUndefined();
+  expect(readiness(detail({ sha: "short" }), "me").main).toBeUndefined();
+  expect(readiness(detail({ sha: "x".repeat(40) }), "me").main).toBeUndefined();
+  expect(readiness(detail({ sha: "a".repeat(64) }), "me").main).toBe("merge");
+  expect(readiness(detail({ sha: "", autoMergeEnabled: true }), "me").main).toBe("cancel");
+  expect(readiness(detail({ autoMergeEnabled: true, canUpdate: false }), "me").main).toBeUndefined();
 });
 
 it("keeps optional failures informative and surfaces workflow approvals and conversations", () => {
   const checks = [{ name: "Unit", conclusion: "failure" },
-    { name: "Deploy", status: "waiting" }] as CheckRun[];
-  const reviewers = [{ login: "me", requested: true, stale: true }] as PullRequestReviewer[];
-  const d = detail({ mergeStateStatus: "unstable", reviewDecision: "review-required" },
-    { reviewers, reviewThreads: [{ path: "src/main.ts", line: 8, isResolved: false }] as PullRequestDetail["reviewThreads"] }, checks);
+    { name: "Deploy", status: "waiting" }] as Check[];
+  const reviewers = [{ kind: "user", login: "me", requested: true, stale: true }] as PullRequestReviewer[];
+  const d = detail({ mergeStatus: "unstable", decision: "review-required",
+    reviewers, reviewThreads: [{ path: "src/main.ts", line: 8, resolved: false }] }, checks);
   const status = readiness(d, "Me");
   expect(status).toMatchObject({ title: "Waiting on your review", main: "merge" });
   expect(status.rows.map(row => row.detail)).toEqual(expect.arrayContaining(["Unit", "Deploy", "@me", "src/main.ts:8"]));
   expect(status.rows.some(r => r.text.includes("since your review"))).toBe(true);
-  expect(checkTone({ conclusion: "stale" } as CheckRun)).toBe("skipped");
-  expect(checkTone({ conclusion: "action-required" } as CheckRun)).toBe("approval");
+  expect(checkTone({ conclusion: "stale" } as Check)).toBe("skipped");
+  expect(checkTone({ conclusion: "action-required" } as Check)).toBe("approval");
 });
 
 it("orders allowed methods, prefers a valid saved choice and falls back to squash", () => {
@@ -81,52 +100,53 @@ it("guards stale dialogs and rechecks permission, action, method and remote bran
   const start = detail();
   const guard = (d: PullRequestDetail) => mergeGuard(start, d, "merge", "squash", false, true, "me");
   expect(guard(start)).toBe("");
-  for (const change of [{ headSha: "3".repeat(40) }, { baseSha: "4".repeat(40) }, { headRef: "new" }, { baseRef: "release" }]) {
+  for (const change of [{ sha: "3".repeat(40) }, { baseSha: "4".repeat(40) }, { headRef: "new" }, { baseRef: "release" }]) {
     expect(guard(detail(change))).toContain("changed");
   }
-  expect(guard(detail({}, { viewerCanUpdate: false }))).toBeTruthy();
-  expect(guard(detail({}, { autoMergeEnabled: true }))).toBeTruthy();
-  expect(guard(detail({}, { mergeMethodsAllowed: ["rebase"] }))).toContain("method");
+  expect(guard(detail({ canUpdate: false }))).toBeTruthy();
+  expect(guard(detail({ autoMergeEnabled: true }))).toBeTruthy();
+  expect(guard(detail({ methods: ["rebase"] }))).toContain("method");
   expect(mergeGuard(start, start, "merge", "squash", false, false, "me")).toBeTruthy();
   expect(keepBranchReason(start)).toBe("");
-  for (const changed of [detail({ isCrossRepository: true }), detail({ headRepoSlug: "fork/repo" }),
-    detail({ headRef: "main" }), detail({ headRef: "" }), detail({ baseRef: "topic" }), detail({}, { defaultBranch: "" })]) {
+  for (const changed of [detail({ crossRepository: true }), detail({ headRepo: "fork/repo" }),
+    detail({ headRef: "main" }), detail({ headRef: "" }), detail({ baseRef: "topic" }), detail({ defaultBranch: "" })]) {
     expect(keepBranchReason(changed)).toBeTruthy();
     expect(mergeGuard(start, changed, "merge", "squash", true, true, "me")).toBeTruthy();
   }
 });
 
 it("judges the commit that it shows after a push, and lets nobody merge it", () => {
-  const before = detail({ checks: { state: "success", total: 1, passed: 1, failed: 0, pending: 0, skipped: 0 } });
-  const pushed = { ...before, commit: { ...before.commit, isHead: false }, summary: { ...before.summary, headSha: "3".repeat(40),
-    mergeable: "unknown", mergeStateStatus: "unknown", checks: undefined } } satisfies PullRequestDetail;
+  const before = detail({ rollup: { state: "success", total: 1, passed: 1 } });
+  const pr = before.pullRequest;
+  const pushed = { ...before, commit: { ...before.commit, current: false }, pullRequest: { ...pr, head: { ...pr.head, sha: "3".repeat(40) },
+    mergeable: "unknown", mergeStatus: "unknown", checks: undefined } } satisfies PullRequestDetail;
   expect(readiness(pushed, "me")).toEqual(readiness(before, "me"));
   expect(checkSummary(pushed).text).toBe("1 check passed");
   for (const shown of [before, pushed]) expect(mergeGuard(shown, pushed, "merge", "squash", false, true, "me")).toContain("changed");
-  // What the summary alone has is the pull request's own, whatever the commit.
-  expect(readiness({ ...pushed, summary: { ...pushed.summary, state: "closed" } }, "me").title).toBe("Closed without merging");
+  // What the pull request alone has is its own, whatever the commit.
+  expect(readiness({ ...pushed, pullRequest: { ...pushed.pullRequest, state: "closed" } }, "me").title).toBe("Closed without merging");
 });
 
 it("offers a single personal review and restricts tasks that push to the author and writers", () => {
-  const reviewers = [{ login: "me", requested: true, stale: true }] as PullRequestReviewer[];
-  const checks = [{ name: "Unit", conclusion: "failure" }] as CheckRun[];
-  const d = detail({ mergeStateStatus: "behind", reviewDecision: "changes-requested" },
-    { viewerCanUpdate: false, reviewers, reviewThreads: [{ isResolved: false }] as PullRequestDetail["reviewThreads"] }, checks);
+  const reviewers = [{ kind: "user", login: "me", requested: true, stale: true }] as PullRequestReviewer[];
+  const checks = [{ name: "Unit", conclusion: "failure" }] as Check[];
+  const d = detail({ mergeStatus: "behind", decision: "changes-requested",
+    canUpdate: false, reviewers, reviewThreads: [{ resolved: false }] }, checks);
   const tasks = (login: string) => readiness(d, login).rows.flatMap(r => r.task ?? []);
   expect(tasks("me")).toEqual(["review-request"]);
   expect(tasks("other")).toEqual([]);
   expect(tasks("Aria")).toEqual(["behind", "checks", "review", "conversations"]);
-  reviewers[0]!.isTeam = true;
+  reviewers[0]!.kind = "team";
   expect(tasks("me")).toEqual([]);
-  d.viewerCanUpdate = true;
-  d.commit.mergeStateStatus = "dirty";
+  d.viewer.canUpdate = true;
+  d.commit.mergeStatus = "dirty";
   expect(tasks("me")).toEqual(["conflicts", "checks", "review", "conversations"]);
-  d.summary.state = "closed";
+  d.pullRequest.state = "closed";
   expect(tasks("me")).toEqual([]);
 });
 
 it("allows preparing options while GitHub checks the head, without submitting early", () => {
-  const checking = detail({ mergeStateStatus: "unknown" });
+  const checking = detail({ mergeStatus: "unknown" });
   expect(readiness(checking, "me").main).toBe("merge");
   expect(mergeGuard(checking, checking, "merge", "squash", true, true, "me")).toContain("Waiting for GitHub");
   expect(mergeGuard(checking, detail({}), "merge", "squash", true, true, "me")).toBe("");

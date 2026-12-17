@@ -579,7 +579,7 @@ test("Review on #139 sits left of Auto-merge; its dialog opens with the comment 
   await page.keyboard.press("Meta+Enter");
   await expect(dialog).toHaveCount(0);
   await expect(page.getByTestId("pr-your-review")).toHaveText("You approved");
-  expect((await invocations()).filter((i) => i.name === "pr.review").map((i) => i.args)).toEqual([{ "repo-slug": SLUG, number: "139", verdict: "approve", body: "Read it through.\nShip it.", "head-sha": "139".padEnd(40, "0") }]);
+  expect((await invocations()).filter((i) => i.name === "pr.review").map((i) => i.args)).toEqual([{ repo: SLUG, number: "139", verdict: "approve", body: "Read it through.\nShip it.", "head-sha": "139".padEnd(40, "0") }]);
   // Focus is back on the button (now the chip), so the pane's keys keep working.
   await expect(page.getByTestId("pr-your-review")).toBeFocused();
   // Escape cancels.

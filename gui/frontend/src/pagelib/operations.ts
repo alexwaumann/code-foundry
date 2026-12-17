@@ -57,8 +57,8 @@ export type WatchName =
   | "pr.checks"
   | "pr.dashboard"
   | "pr.detail"
+  | "pr.get"
   | "pr.reviewers"
-  | "pr.summary"
   | "pr.viewer"
   | "project.get"
   | "project.list"
@@ -139,8 +139,8 @@ export type PrefetchName =
   | "pr.detail"
   | "pr.diff"
   | "pr.file"
+  | "pr.get"
   | "pr.reviewers"
-  | "pr.summary"
   | "pr.viewer"
   | "project.get"
   | "project.list"
@@ -506,8 +506,8 @@ export interface ReadTypes {
     repo: string;
     /** The head branch. */
     branch: string;
-  }, GetBranchPullRequestsResponse];
-  /** A pull request's checks. Without a target they are those of a thread's pull request: the thread of a plugin's tab, or the one that asks at the command line. While they run, a watch gives a new value each time they move, and fetchedAt moves with each. */
+  }, BranchPullRequests];
+  /** A pull request's checks. Without repo and number they are those of a thread's pull request: the thread of a plugin's tab, or the one that asks at the command line. While they run, a watch gives a new value each time they move, and fetchedAt moves with each. */
   "pr.checks": [{
     /** owner/name */
     repo?: string;
@@ -517,9 +517,9 @@ export interface ReadTypes {
   "pr.dashboard": [{
     /** Also the pull requests of the user's projects, by anyone. */
     projects?: boolean;
-  }, GetDashboardResponse];
-  /** One pull request with its reviews, conversations, commits and checks. summary is the pull request now, as pr.summary gives it. commit has the checks, the commits, the diff's size and the mergeability, all of the one commit that it names: after a push that is the one before, until GitHub has been asked again. */
-  "pr.detail": [PullRequestTarget, GetPullRequestDetailResponse];
+  }, Dashboard];
+  /** One pull request with its reviews, conversations, commits and checks. pullRequest is the pull request now, as pr.get gives it. commit has the checks, the commits, the diff's size and the mergeability, all of the one commit that it names: after a push that is the one before, until GitHub has been asked again. */
+  "pr.detail": [PullRequestTarget, PullRequestDetail];
   /** One part of a pull request's patch at a given head commit. Give baseSha too for the patch of exactly those two commits. */
   "pr.diff": [{
     /** owner/name */
@@ -529,9 +529,10 @@ export interface ReadTypes {
     headSha: string;
     /** The full base commit, commit.baseSha of pr.detail. The same head has another patch when its base moves, so without it the host keeps no prefetched patch. */
     baseSha?: string;
-    /** Counted from 0. A later part needs the first one's revision. */
+    /** Counted from 0. A later part needs the first one's etag. */
     part?: number;
-    revision?: string;
+    /** The etag of the first part, for a later one. */
+    etag?: string;
   }, DiffPart];
   /** One file of the head repository at a pull request's head commit. */
   "pr.file": [{
@@ -543,6 +544,8 @@ export interface ReadTypes {
     /** Relative to the repository. */
     path: string;
   }, PullRequestFile];
+  /** One pull request as a row of pr.dashboard has it, without its description, conversations and checks. Costs no request of its own for one that the daemon knows. */
+  "pr.get": [PullRequestTarget, PullRequest];
   /** A GitHub-hosted raster image from the current pull request. */
   "pr.image": [{
     /** owner/name */
@@ -556,11 +559,9 @@ export interface ReadTypes {
     repo: string;
     number: number;
     query?: string;
-  }, ListReviewerCandidatesResponse];
-  /** One pull request as a row of pr.dashboard has it, without its description, conversations and checks. Costs no request of its own for one that the daemon knows. */
-  "pr.summary": [PullRequestTarget, PullRequest];
+  }, ReviewerCandidates];
   /** The GitHub account the user is signed in to. */
-  "pr.viewer": [Record<string, never>, GetViewerResponse];
+  "pr.viewer": [Record<string, never>, Viewer];
   /** One project. A watch of it is not woken by the others. */
   "project.get": [{
     /** The project's id, as project.list gives it. */
@@ -582,7 +583,7 @@ export interface ReadTypes {
   "repo.activity": [{
     /** owner/name */
     repo: string;
-  }, GetRepoActivityResponse];
+  }, RepositoryActivity];
   /** One repository of GitHub, asked for now. */
   "repo.get": [{
     /** owner/name */
@@ -592,7 +593,7 @@ export interface ReadTypes {
   "repo.search": [{
     /** What GitHub's search takes: words, or a qualifier such as org:name. */
     query: string;
-  }, SearchGitHubResponse];
+  }, GitHubRepositories];
   /** Whether the agent searches now, and whether a result waits that the user has not seen. A step or a hit of a search does not move it. */
   "search.activity": [Record<string, never>, SearchActivityState];
   /** One search: what the agent does, what it has found and its answer. A watch of one that runs follows it step by step, at most ten times a second. It is not-found once the user removes it. */
@@ -874,8 +875,8 @@ export interface CommandTypes {
     number: number;
     /** Counted from 0, in the description. */
     index: number;
-    /** The task as shown. */
-    text: string;
+    /** The task as shown: its source line after the box. Left out, it is empty. Refused unless it still reads the same. */
+    text?: string;
     checked: boolean;
   }, null];
   /** Closes the pull request. */
@@ -914,7 +915,7 @@ export interface CommandTypes {
     repo: string;
     number: number;
     method: MergeMethod;
-    /** The full commit whose checks and diff the user was shown: commit.headSha of pr.detail. */
+    /** The full commit whose checks and diff the user was shown: commit.sha of pr.detail. */
     headSha: string;
     deleteBranch?: boolean;
   }, MergeOutcome | null];
@@ -934,7 +935,7 @@ export interface CommandTypes {
     verdict: ReviewVerdict;
     /** Markdown. At most 65536 characters. */
     body?: string;
-    /** The full commit that the user reviewed: that of the diff, or commit.headSha of pr.detail. The review is of that commit, and refused when the pull request has new ones. */
+    /** The full commit that the user reviewed: that of the diff, or commit.sha of pr.detail. The review is of that commit, and refused when the pull request has new ones. */
     headSha: string;
   }, ReviewOutcome | null];
   /** Asks somebody for a review, or takes the request back. */
@@ -2882,75 +2883,143 @@ export type PluginLogLevel = "debug" | "info" | "warn" | "error";
 /** MergeMethod is how to merge. */
 export type MergeMethod = "merge" | "squash" | "rebase";
 
-export interface GetBranchPullRequestsResponse {
+/** BranchPullRequests is pr.branch's result. */
+export interface BranchPullRequests {
   pullRequests: PullRequest[];
   fetchedAt?: string;
-  lastError: string;
+  error?: string;
 }
 
+/**
+ * PullRequest is one pull request as the lists have it: pr.get gives it, and so do the rows of
+ * pr.dashboard, pr.branch and repo.activity.
+ */
 export interface PullRequest {
-  repoSlug: string;
+  /** owner/name */
+  repo: string;
   number: number;
-  title: string;
-  author: string;
-  headRef: string;
-  /** The head now. Where pr.detail's checks or commits are shown too, a merge and a review take its commit.headSha. */
-  headSha: string;
-  baseRef: string;
-  draft: boolean;
-  reviewDecision?: ReviewDecision;
-  mergeable?: Mergeable;
-  mergeStateStatus?: MergeStateStatus;
-  isCrossRepository: boolean;
-  headRepoSlug: string;
+  /** GitHub's node id: the same pull request also when its repository has another name. Left out until it has been read. */
+  id?: string;
   url: string;
-  updatedAt?: string;
+  revision: number;
+  /** Only that it exists, and that it changed, is known so far: the title and the rest are empty until GitHub has been asked again. */
+  partial: boolean;
+  title: string;
+  /** Left out while partial. */
+  state?: PullRequestState;
+  draft: boolean;
+  author: Person;
+  /** The head branch is in a fork. */
+  crossRepository: boolean;
+  head: PullRequestHead;
+  base: PullRequestBase;
+  /** Of the head. Left out when they are not known. */
   checks?: CheckRollup;
-  state: PullRequestState;
-  createdAt?: string;
-  mergedAt?: string;
+  review: PullRequestReviews;
+  mergeable?: Mergeable;
+  mergeStatus?: MergeStatus;
   additions: number;
   deletions: number;
   changedFiles: number;
+  /** Comments on the conversation and on lines. */
   commentCount: number;
+  /** Submitted reviews. */
   reviewCount: number;
-  latestReviews: PullRequestReview[];
-  reviewRequests: string[];
-  partial: boolean;
-  baseSha: string;
-  nodeId: string;
-  revision: number;
+  createdAt?: string;
+  updatedAt?: string;
+  mergedAt?: string;
 }
 
-export type ReviewDecision = "approved" | "changes-requested" | "review-required";
+export type PullRequestState = "open" | "closed" | "merged";
 
-export type Mergeable = "mergeable" | "conflicting" | "unknown";
+/** Person is somebody on GitHub. A deleted account has no login. */
+export interface Person {
+  login?: string;
+  name?: string;
+  avatarUrl?: string;
+  /** Left out where GitHub did not say, as for the author of a pull request. */
+  bot?: boolean;
+}
 
-export type MergeStateStatus = "behind" | "blocked" | "clean" | "dirty" | "has-hooks" | "unknown" | "unstable" | "draft";
+/** PullRequestHead is where a pull request's changes are. */
+export interface PullRequestHead {
+  /** owner/name. Left out when the fork is gone, or for a closed pull request, which is read with less. */
+  repo?: string;
+  branch: string;
+  /** The head now. Where pr.detail's checks or commits are shown too, a merge and a review take its commit.sha. */
+  sha: string;
+}
 
+/** PullRequestBase is where a pull request's changes go. */
+export interface PullRequestBase {
+  branch: string;
+  /** The base branch's commit as GitHub last compared the pull request: the old side of its diff is the merge base of this and the head. */
+  sha?: string;
+}
+
+/** CheckRollup is the checks of a commit, counted. */
 export interface CheckRollup {
   /** Left out when there are no checks. */
   state?: CheckRollupState;
   total: number;
   passed: number;
+  /** Also errors, time-outs, cancelled ones and those that need an action. */
   failed: number;
   pending: number;
+  /** Also neutral and stale ones. */
   skipped: number;
 }
 
 export type CheckRollupState = "pending" | "success" | "failure" | "error" | "expected";
 
-export type PullRequestState = "open" | "closed" | "merged";
-
-export interface PullRequestReview {
-  author: string;
-  /** Left out when it is one that this version of the app does not know. */
-  state?: PullRequestReviewState;
-  submittedAt?: string;
-  commitSha: string;
+/** PullRequestReviews is what the reviews of a pull request come to. */
+export interface PullRequestReviews {
+  /** Left out where no review is required, and for a closed pull request. */
+  decision?: ReviewDecision;
+  /** Who is asked for one and has not given it, at most 10. */
+  requested: Reviewer[];
+  /** Each reviewer's latest review, at most 10. */
+  latest: Review[];
 }
 
-export type PullRequestReviewState = "pending" | "commented" | "approved" | "changes-requested" | "dismissed";
+export type ReviewDecision = "approved" | "changes-requested" | "review-required";
+
+/** Reviewer is somebody who can be asked for a review: a user, which may be a bot, or a team. */
+export interface Reviewer {
+  kind: ReviewerKind;
+  /** A user's login, or a team's as org/team. */
+  login: string;
+  /** GitHub's node id, where the read has it. */
+  id?: string;
+  name?: string;
+  avatarUrl?: string;
+  bot?: boolean;
+}
+
+/** ReviewerKind is what a reviewer is. */
+export type ReviewerKind = "user" | "team";
+
+/** Review is one submitted review. */
+export interface Review {
+  /** Left out for a deleted account. */
+  author?: Person;
+  /** Left out when it is one that this version of the app does not know. */
+  state?: ReviewState;
+  submittedAt?: string;
+  /** The head that was reviewed. */
+  commitSha?: string;
+}
+
+/** ReviewState is what a review says. */
+export type ReviewState = "pending" | "commented" | "approved" | "changes-requested" | "dismissed";
+
+export type Mergeable = "mergeable" | "conflicting" | "unknown";
+
+/**
+ * MergeStatus is GitHub's word for whether a pull request can be merged now, with its branch
+ * protection and checks.
+ */
+export type MergeStatus = "behind" | "blocked" | "clean" | "dirty" | "has-hooks" | "unknown" | "unstable" | "draft";
 
 /** PullRequestRevision names a pull request at one head commit. */
 export interface PullRequestRevision {
@@ -2961,34 +3030,55 @@ export interface PullRequestRevision {
   headSha: string;
 }
 
-/** PullRequestChecks is pr.checks's result. */
+/** PullRequestChecks is pr.checks's result: the checks of a pull request's head. */
 export interface PullRequestChecks {
+  /** owner/name */
   repo: string;
   number: number;
   url?: string;
   headSha?: string;
+  checks: Checks;
   fetchedAt?: string;
-  /** Why the checks are older than they should be. */
-  lastError?: string;
-  checks: PullRequestCheck[];
-  /** The commit has more checks than are listed, so the listed ones do not say that all passed. */
-  checksTruncated?: boolean;
+  /** Why the checks are older than they should be: the last fetch failed. */
+  error?: string;
 }
 
-/** PullRequestCheck is one check of pr.checks. */
-export interface PullRequestCheck {
+/** Checks are the checks of a commit: counted, and listed. */
+export interface Checks {
+  /** Left out when there are no checks. */
+  state?: CheckRollupState;
+  total: number;
+  passed: number;
+  /** Also errors, time-outs, cancelled ones and those that need an action. */
+  failed: number;
+  pending: number;
+  /** Also neutral and stale ones. */
+  skipped: number;
+  /** Those that failed first. */
+  items: Check[];
+  /** The commit has more checks than are listed, so the listed ones do not say that all passed. */
+  more: boolean;
+  /** Why the list is cut short, when a page of it could not be read. */
+  error?: string;
+}
+
+/** Check is one check of a commit: a check run, or a commit status. */
+export interface Check {
   name: string;
+  /** Of a job of GitHub Actions. */
   workflow?: string;
-  status?: CheckStatus;
-  /** Once it is completed. */
-  conclusion?: CheckConclusion;
-  /** The GitHub App that ran it. */
+  /** The GitHub App that ran it. Left out for a commit status. */
   app?: string;
   /** The app, github-actions, or status for a commit status. */
   provider: string;
+  status?: CheckStatus;
+  /** Once it is completed. */
+  conclusion?: CheckConclusion;
+  /** A commit status's. */
+  description?: string;
   url?: string;
   startedAt?: string;
-  completedAt?: string;
+  endedAt?: string;
 }
 
 export type CheckStatus = "queued" | "in-progress" | "completed" | "waiting" | "pending" | "requested";
@@ -3002,44 +3092,63 @@ export interface PullRequestTarget {
   number: number;
 }
 
-export interface GetDashboardResponse {
-  viewer?: GhViewer;
+/** Dashboard is pr.dashboard's result. */
+export interface Dashboard {
+  /** Who the lists are of. Left out until it is known. */
+  account?: Account;
   authenticated: boolean;
-  authored: PullRequest[];
-  reviewRequested: PullRequest[];
-  recentlyMerged: PullRequest[];
+  /** The setting github.dashboards_enabled is off: the lists are empty and not polled. */
+  disabled: boolean;
+  /** Open, by the user. */
+  authored: PullRequests;
+  /** Open, asking the user for a review. */
+  reviewRequested: PullRequests;
+  /** Open, reviewed by the user and not by them, except those that ask them again. */
+  reviewed: PullRequests;
+  /** Merged in the last 7 days, of the user, reviewed by them or assigned to them. */
+  recentlyMerged: PullRequests;
   stats?: ActivityStats;
   fetchedAt?: string;
-  lastError: string;
-  trackedSlugs: string[];
-  reviewed: PullRequest[];
-  dashboardsDisabled: boolean;
+  error?: string;
+  /** The repositories of the user's projects, in lower case. The lists above are not cut to them. */
+  trackedRepos: string[];
+  /** With projects: the open pull requests of the tracked repositories that none of the lists above has. */
   projectOpen?: ProjectPullRequests;
+  /** With projects: every pull request merged in a tracked repository in the last 7 days. */
   projectMerged?: ProjectPullRequests;
   projectsFetchedAt?: string;
-  projectsLastError: string;
-  authoredTotal: number;
-  reviewRequestedTotal: number;
-  reviewedTotal: number;
-  recentlyMergedTotal: number;
+  /** Why the last fetch of the two project lists failed: they are the last good ones then. */
+  projectsError?: string;
 }
 
-export interface GhViewer {
+/** Account is the GitHub account that the user is signed in to. */
+export interface Account {
   login: string;
-  name: string;
-  avatarUrl: string;
-  url: string;
+  name?: string;
+  avatarUrl?: string;
+  url?: string;
+}
+
+/** PullRequests is a list of pull requests that GitHub has more of than it gives. */
+export interface PullRequests {
+  /** Most recently updated first. */
+  items: PullRequest[];
+  more: boolean;
+  /** How many GitHub has. */
+  total: number;
 }
 
 export interface ActivityStats {
+  /** The last six months, the current one first. */
   months: MonthActivity[];
   /** What commits counts: those that a search finds, or where that gives none the contributions of the user's profile. */
   commitsSource?: CommitsSource;
   fetchedAt?: string;
-  lastError: string;
+  error?: string;
 }
 
 export interface MonthActivity {
+  /** YYYY-MM */
   month: string;
   commits: number;
   merged: number;
@@ -3048,167 +3157,235 @@ export interface MonthActivity {
 /** CommitsSource is where GitHub's numbers of commits are from. */
 export type CommitsSource = "search" | "contributions";
 
+/** ProjectPullRequests is one search over the user's projects. */
 export interface ProjectPullRequests {
-  pullRequests: PullRequest[];
-  totalCount: number;
-  searchUrl: string;
-}
-
-export interface GetPullRequestDetailResponse {
-  detail?: PullRequestDetail;
+  /** Most recently updated first. */
+  items: PullRequest[];
+  more: boolean;
+  total: number;
+  /** The same search on GitHub. */
+  searchUrl?: string;
 }
 
 /**
- * PullRequestDetail is everything about a pull request: the pull request as it is now
- * (summary), what was read of one commit of it (commit), and what belongs to neither.
+ * PullRequestDetail is pr.detail's result: the pull request as it is now, what was read of one
+ * commit of it, and what belongs to neither.
  */
 export interface PullRequestDetail {
-  /** The pull request now: what pr.summary gives of it. */
-  summary: PullRequest;
+  /** The pull request now: what pr.get gives. */
+  pullRequest: PullRequest;
   /** What was read of one commit. After a push that is the commit before, until GitHub has been asked again. */
   commit: PullRequestAtCommit;
+  /** Markdown, as written. */
   body: string;
-  labels: PullRequestLabel[];
-  reviewers: PullRequestReviewer[];
-  comments: PullRequestComment[];
-  commentsTruncated: boolean;
+  labels: PullRequestLabels;
+  reviewers: PullRequestReviewers;
+  comments: PullRequestComments;
   /** Their lines, and what is outdated, are of the diff of commit. */
-  reviewThreads: PullRequestReviewThread[];
-  reviewThreadsTruncated: boolean;
-  mergeCommitSha: string;
-  mergedBy: string;
+  reviewThreads: PullRequestReviewThreads;
+  /** The repository's. Left out when it is not known. */
+  defaultBranch?: string;
+  viewer: ViewerScope;
+  merging: Merging;
+  mergedBy?: Person;
+  mergeCommitSha?: string;
   closedAt?: string;
-  nodeId: string;
-  viewerCanUpdate: boolean;
   fetchedAt?: string;
-  lastError: string;
-  viewerPermission?: RepoPermission;
-  labelsTruncated: boolean;
-  reviewersTruncated: boolean;
-  mergeMethodsAllowed: MergeMethod[];
-  autoMergeEnabled: boolean;
-  defaultBranch: string;
-  autoMergeAllowed: boolean;
-  autoMergeMethod?: MergeMethod;
-  fetchFailed: boolean;
+  /** GitHub is being asked again, and this is the copy from before. */
   refreshing: boolean;
-  viewerCanClose: boolean;
-  viewerCanReopen: boolean;
+  /** Why this is the copy from before: the last fetch failed. */
+  error?: string;
 }
 
 /**
  * PullRequestAtCommit is what was read of one commit of a pull request, all of it of that
- * commit. The fields that a PullRequest has too have the same names. They are equal to the
- * summary's while the commit is the pull request's head.
+ * commit. The fields that a PullRequest has too have the same names, and are equal to those of
+ * pullRequest while the commit is its head.
  */
 export interface PullRequestAtCommit {
   /** The commit. A merge, auto-merge or review of what is shown here takes it as its headSha. */
-  headSha: string;
+  sha: string;
+  baseSha?: string;
   /** Whether it is still the pull request's head. If not, what belongs to the new one is on its way. */
-  isHead: boolean;
-  baseSha: string;
-  /** The check runs, counted. */
-  checks?: CheckRollup;
-  checkRuns: CheckRun[];
-  checkRunsTruncated: boolean;
-  mergeable?: Mergeable;
-  mergeStateStatus?: MergeStateStatus;
+  current: boolean;
+  checks: Checks;
+  /** Up to it, oldest first. */
+  commits: PullRequestCommits;
   additions: number;
   deletions: number;
   changedFiles: number;
-  /** The last 100 of the branch up to it, oldest first. */
-  commits: PullRequestCommit[];
-  /** All of them. */
-  commitCount: number;
+  mergeable?: Mergeable;
+  mergeStatus?: MergeStatus;
 }
 
-export interface CheckRun {
-  name: string;
-  workflow: string;
-  status?: CheckStatus;
-  conclusion?: CheckConclusion;
-  url: string;
-  description: string;
-  startedAt?: string;
-  completedAt?: string;
-  app: string;
+export interface PullRequestCommits {
+  /** The last 100. */
+  items: PullRequestCommit[];
+  more: boolean;
+  total: number;
 }
 
 export interface PullRequestCommit {
   sha: string;
   headline: string;
-  authorLogin: string;
-  authorName: string;
+  /** Its login when the commit's email is that of an account, and the name that git has. */
+  author: Person;
   committedAt?: string;
+}
+
+export interface PullRequestLabels {
+  /** The first 20. */
+  items: PullRequestLabel[];
+  more: boolean;
 }
 
 export interface PullRequestLabel {
   name: string;
+  /** Hex, without #. */
   color: string;
 }
 
+export interface PullRequestReviewers {
+  /** Those asked first, then by their latest review, the newest first. */
+  items: PullRequestReviewer[];
+  more: boolean;
+}
+
+/**
+ * PullRequestReviewer is one reviewer of a pull request: asked for a review, one who gave one,
+ * or both.
+ */
 export interface PullRequestReviewer {
+  kind: ReviewerKind;
+  /** A user's login, or a team's as org/team. */
   login: string;
-  isTeam: boolean;
-  state?: PullRequestReviewState;
+  /** GitHub's node id, where the read has it. */
+  id?: string;
+  name?: string;
+  avatarUrl?: string;
+  bot?: boolean;
+  /** Of the latest review. Left out while there is none. */
+  state?: ReviewState;
   submittedAt?: string;
+  /** Asked for a review, also again after one. */
   requested: boolean;
-  /** The review is of another commit than commit.headSha. */
+  /** The review is of another commit than commit.sha. */
   stale: boolean;
-  avatarUrl: string;
-  isBot: boolean;
+}
+
+export interface PullRequestComments {
+  /** The conversation's comments and reviews, the last 100 of each, oldest first. Comments on lines are in reviewThreads. */
+  items: PullRequestComment[];
+  more: boolean;
 }
 
 export interface PullRequestComment {
   id: string;
   kind: PullRequestCommentKind;
-  author: string;
-  authorIsBot: boolean;
-  authorAvatarUrl: string;
+  /** Left out for a deleted account. */
+  author?: Person;
+  /** Markdown, as written. */
   body: string;
   createdAt?: string;
   url: string;
-  path: string;
-  reviewState?: PullRequestReviewState;
-  reviewId: string;
+  /** A comment on a line's file. */
+  path?: string;
+  /** A review's. */
+  reviewState?: ReviewState;
+  /** The review that a comment on a line is part of. */
+  reviewId?: string;
 }
 
 export type PullRequestCommentKind = "issue-comment" | "review" | "review-comment";
 
+export interface PullRequestReviewThreads {
+  /** The last 50, oldest first. */
+  items: PullRequestReviewThread[];
+  more: boolean;
+}
+
 export interface PullRequestReviewThread {
   id: string;
   path: string;
+  /** In the diff, or where it was written when it is outdated. */
   line: number;
   side?: DiffSide;
-  isResolved: boolean;
-  isOutdated: boolean;
-  comments: PullRequestComment[];
-  commentsTruncated: boolean;
+  resolved: boolean;
+  outdated: boolean;
+  /** The first 20, oldest first. */
+  comments: PullRequestComments;
 }
 
 export type DiffSide = "base" | "head";
 
+/** ViewerScope is what the user may do with a pull request. */
+export interface ViewerScope {
+  /** Write access: ask for reviews, merge, revert. */
+  canUpdate: boolean;
+  canClose: boolean;
+  canReopen: boolean;
+  /** In the repository. Left out when it is not known. */
+  permission?: RepoPermission;
+}
+
 /** RepoPermission is what the user may do in a repository. */
 export type RepoPermission = "admin" | "maintain" | "write" | "triage" | "read";
 
-/** DiffPart is pr.diff's result. */
-export interface DiffPart {
-  revision: string;
-  headSha: string;
-  baseSha: string;
-  truncated: boolean;
-  more: boolean;
-  /** Base64 bytes. A single UTF-8 character can span two parts. */
-  contents: string;
+/** Merging is how a pull request can be merged. */
+export interface Merging {
+  /** Those the repository allows. Empty when they are not known. */
+  methods: MergeMethod[];
+  autoMerge: AutoMerge;
 }
 
-/** PullRequestFile is pr.file's result. */
-export interface PullRequestFile {
-  /** Base64 bytes. */
-  contents: string;
+export interface AutoMerge {
+  /** The repository allows it. */
+  allowed: boolean;
+  /** GitHub merges the pull request once its requirements pass. */
+  enabled: boolean;
+  /** While enabled. */
+  method?: MergeMethod;
+}
+
+/**
+ * DiffPart is pr.diff's result: one part of a patch. The patch is in text, cut between
+ * characters, so that the parts put together are the patch. A part that is not valid UTF-8, or
+ * too long as text, has its bytes in contents.
+ */
+export interface DiffPart {
+  /** Names the one patch that this is a part of. A later part takes it. */
+  etag: string;
+  headSha: string;
+  baseSha: string;
+  /** GitHub's patch was too long to be sent whole, so files at its end are missing. */
   truncated: boolean;
+  /** A later part follows. */
+  more: boolean;
+  /** What the file is, by its name, else by its first bytes. Left out when neither tells. */
+  mime?: string;
+  /** The file, or the part, as text, cut between characters. Empty for an empty file. */
+  text?: string;
+  /** The bytes in base64, in place of text: for a file that is no text, and for text that is not valid UTF-8. */
+  contents?: string;
+}
+
+/**
+ * PullRequestFile is pr.file's result: up to 1 MiB of the file, and nothing of it when the
+ * commit does not have it.
+ */
+export interface PullRequestFile {
+  /** False when the commit has no file at the path. */
+  exists: boolean;
+  /** The file is not text. Its bytes are in contents. */
   binary: boolean;
-  notFound: boolean;
+  /** Only the beginning of the file is here. */
+  truncated: boolean;
+  /** What the file is, by its name, else by its first bytes. Left out when neither tells. */
+  mime?: string;
+  /** The file, or the part, as text, cut between characters. Empty for an empty file. */
+  text?: string;
+  /** The bytes in base64, in place of text: for a file that is no text, and for text that is not valid UTF-8. */
+  contents?: string;
 }
 
 /** PullRequestImage is pr.image's result. */
@@ -3237,19 +3414,23 @@ export interface ReviewOutcome {
   commitSha: string;
 }
 
-export type ReviewerKind = "user" | "team";
-
-export interface ListReviewerCandidatesResponse {
+/** ReviewerCandidates is pr.reviewers's result. */
+export interface ReviewerCandidates {
   candidates: ReviewerCandidate[];
 }
 
+/** ReviewerCandidate is somebody who can be asked for a review. */
 export interface ReviewerCandidate {
-  id: string;
   kind: ReviewerKind;
+  /** A user's login, or a team's as org/team. */
   login: string;
-  name: string;
-  avatarUrl: string;
-  isRequested: boolean;
+  /** GitHub's node id, where the read has it. */
+  id?: string;
+  name?: string;
+  avatarUrl?: string;
+  bot?: boolean;
+  /** Asked already. */
+  requested: boolean;
 }
 
 /** ProjectSearch is one of the dashboard's two searches. */
@@ -3258,11 +3439,14 @@ export type ProjectSearch = "open" | "merged";
 /** PullRequestTaskKind is something a pull request needs done. */
 export type PullRequestTaskKind = "checks" | "review" | "conversations" | "conflicts" | "behind" | "review-request";
 
-export interface GetViewerResponse {
-  viewer?: GhViewer;
+/** Viewer is pr.viewer's result: who is signed in to GitHub. */
+export interface Viewer {
+  /** Left out until it is known. */
+  account?: Account;
   authenticated: boolean;
   fetchedAt?: string;
-  lastError: string;
+  /** Why the last fetch failed. */
+  error?: string;
 }
 
 /** ProjectSummary is a project, as project.list, project.get and the app's project events have it. */
@@ -3331,13 +3515,18 @@ export type PublishOwnerKind = "user" | "organization";
 /** RepoVisibility is who can see a repository on GitHub. */
 export type RepoVisibility = "public" | "internal" | "private";
 
-export interface GetRepoActivityResponse {
-  repoSlug: string;
+/** RepositoryActivity is repo.activity's result. */
+export interface RepositoryActivity {
+  /** owner/name */
+  repo: string;
+  /** The repository of one of the user's projects, which GitHub is polled for. */
   tracked: boolean;
+  /** What the user did in it. */
   stats?: ActivityStats;
+  /** Left out until a poll has read it. */
   defaultBranch?: DefaultBranchStatus;
-  recentlyMerged: PullRequest[];
-  recentlyMergedTruncated: boolean;
+  /** Of the dashboard's pull requests merged lately, those of this repository. */
+  recentlyMerged: RecentlyMerged;
 }
 
 /** DefaultBranchStatus is the last commit of a default branch and its checks. */
@@ -3346,25 +3535,36 @@ export interface DefaultBranchStatus {
   sha: string;
   headline: string;
   committedAt?: string;
-  rollup?: CheckRollup;
-  failing: CheckRun[];
+  checks?: CheckRollup;
+  /** The checks that failed. */
+  failing: Check[];
   fetchedAt?: string;
-  lastError: string;
+  /** Why the last poll of the repository failed: the rest is the last that was known. */
+  error?: string;
+}
+
+/** RecentlyMerged is the pull requests of a repository that were merged lately. */
+export interface RecentlyMerged {
+  items: PullRequest[];
+  /** The dashboard's list, which is of every repository, is cut short, so this one may lack some. */
+  more: boolean;
 }
 
 export interface GitHubRepository {
   owner: string;
   name: string;
-  description: string;
+  description?: string;
   visibility?: RepoVisibility;
-  isArchived: boolean;
+  archived: boolean;
   url: string;
-  isFork: boolean;
+  fork: boolean;
   clonePath: string;
   clonePathExists: boolean;
 }
 
-export interface SearchGitHubResponse {
+/** GitHubRepositories is repo.search's result. */
+export interface GitHubRepositories {
+  /** The best matches first. */
   repositories: GitHubRepository[];
 }
 

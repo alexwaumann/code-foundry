@@ -30,7 +30,7 @@ async function open() {
 
 it("tells a page in one message what one value changes for all of its watches", async () => {
   const { world: { gh }, next, change } = await open();
-  change([[1, "pr.dashboard"], [2, "pr.dashboard", ["authored.title"]], [3, "pr.dashboard", ["viewer.login"]]]);
+  change([[1, "pr.dashboard"], [2, "pr.dashboard", ["authored.items.title"]], [3, "pr.dashboard", ["account.login"]]]);
   expect((await next()).map(({ id }) => id)).toEqual([1, 2, 3]);
   const rename = (title: string) => {
     gh.dashboard = { ...gh.dashboard, authored: gh.dashboard.authored.slice(0, 1).map(pr => ({ ...pr, title })) };
@@ -38,11 +38,11 @@ it("tells a page in one message what one value changes for all of its watches", 
   };
   rename("Renamed");
   const [whole, title, ...others] = await next();
-  expect(whole?.data).toMatchObject({ authored: [{ title: "Renamed" }] });
-  expect(title).toEqual({ id: 2, data: { authored: [{ title: "Renamed" }] } });
+  expect(whole?.data).toMatchObject({ authored: { items: [{ title: "Renamed" }] } });
+  expect(title).toEqual({ id: 2, data: { authored: { items: [{ title: "Renamed" }] } } });
   expect(others).toEqual([]);
   // One that starts later begins with the value of the others, and one that ended hears nothing.
-  change([[4, "pr.dashboard", ["authored.title"]]], [2]);
+  change([[4, "pr.dashboard", ["authored.items.title"]]], [2]);
   expect(await next()).toEqual([{ ...title, id: 4 }]);
   rename("Again");
   expect((await next()).map(({ id }) => id)).toEqual([1, 4]);

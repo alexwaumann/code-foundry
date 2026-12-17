@@ -35,8 +35,8 @@ var words = []struct {
 // gitHubs are the sets whose values are GitHub's, and keep its words: what people read there
 // and in its docs. Only the spelling is ours.
 var gitHubs = []string{
-	"CheckConclusion", "CheckRollupState", "CheckStatus", "Mergeable", "MergeStateStatus",
-	"PullRequestReviewState", "PullRequestState", "ReviewDecision",
+	"CheckConclusion", "CheckRollupState", "CheckStatus", "Mergeable", "MergeStatus",
+	"PullRequestState", "ReviewDecision", "ReviewState",
 }
 
 // kept are the sets that keep a word which the others do not use. A report says how the work

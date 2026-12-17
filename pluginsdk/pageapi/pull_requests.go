@@ -5,17 +5,17 @@ import "time"
 // The pull requests of GitHub, as the user sees them.
 var (
 	// PRViewer is pr.viewer.
-	PRViewer = watch[None, GetViewerResponse]("pr.viewer", AnyPage, "The GitHub account the user is signed in to.")
+	PRViewer = watch[None, Viewer]("pr.viewer", AnyPage, "The GitHub account the user is signed in to.")
 	// PRDashboard is pr.dashboard.
-	PRDashboard = watch[PRDashboardArgs, GetDashboardResponse]("pr.dashboard", AnyPage, "The user's pull requests, the reviews asked of them and their recent activity. Each poll moves fetchedAt and projectsFetchedAt, so a watch of all of it gets every row again about once a minute. One that selects the lists without the times hears only when a row changed.")
-	// PRSummary is pr.summary.
-	PRSummary = watch[PullRequestTarget, PullRequest]("pr.summary", AnyPage, "One pull request as a row of pr.dashboard has it, without its description, conversations and checks. Costs no request of its own for one that the daemon knows.")
+	PRDashboard = watch[PRDashboardArgs, Dashboard]("pr.dashboard", AnyPage, "The user's pull requests, the reviews asked of them and their recent activity. Each poll moves fetchedAt and projectsFetchedAt, so a watch of all of it gets every row again about once a minute. One that selects the lists without the times hears only when a row changed.")
+	// PRGet is pr.get.
+	PRGet = watch[PullRequestTarget, PullRequest]("pr.get", AnyPage, "One pull request as a row of pr.dashboard has it, without its description, conversations and checks. Costs no request of its own for one that the daemon knows.")
 	// PRBranch is pr.branch.
-	PRBranch = watch[PRBranchArgs, GetBranchPullRequestsResponse]("pr.branch", AnyPage, "The user's pull requests for one branch of a repository.")
+	PRBranch = watch[PRBranchArgs, BranchPullRequests]("pr.branch", AnyPage, "The user's pull requests for one branch of a repository.")
 	// PRDetail is pr.detail.
-	PRDetail = watch[PullRequestTarget, GetPullRequestDetailResponse]("pr.detail", AnyPage, "One pull request with its reviews, conversations, commits and checks. summary is the pull request now, as pr.summary gives it. commit has the checks, the commits, the diff's size and the mergeability, all of the one commit that it names: after a push that is the one before, until GitHub has been asked again.")
+	PRDetail = watch[PullRequestTarget, PullRequestDetail]("pr.detail", AnyPage, "One pull request with its reviews, conversations, commits and checks. pullRequest is the pull request now, as pr.get gives it. commit has the checks, the commits, the diff's size and the mergeability, all of the one commit that it names: after a push that is the one before, until GitHub has been asked again.")
 	// PRReviewers is pr.reviewers.
-	PRReviewers = watch[PRReviewersArgs, ListReviewerCandidatesResponse]("pr.reviewers", AnyPage, "Who can be asked to review a pull request, narrowed by a search.")
+	PRReviewers = watch[PRReviewersArgs, ReviewerCandidates]("pr.reviewers", AnyPage, "Who can be asked to review a pull request, narrowed by a search.")
 	// PRDiff is pr.diff.
 	PRDiff = readFixed[PRDiffArgs, DiffPart]("pr.diff", AnyPage, "One part of a pull request's patch at a given head commit. Give baseSha too for the patch of exactly those two commits.")
 	// PRFile is pr.file.
@@ -23,7 +23,7 @@ var (
 	// PRImage is pr.image.
 	PRImage = read[PRImageArgs, PullRequestImage]("pr.image", AnyPage, "A GitHub-hosted raster image from the current pull request.")
 	// PRChecks is pr.checks.
-	PRChecks = watch[PRChecksArgs, PullRequestChecks]("pr.checks", AnyPage, "A pull request's checks. Without a target they are those of a thread's pull request: the thread of a plugin's tab, or the one that asks at the command line. While they run, a watch gives a new value each time they move, and fetchedAt moves with each.")
+	PRChecks = watch[PRChecksArgs, PullRequestChecks]("pr.checks", AnyPage, "A pull request's checks. Without repo and number they are those of a thread's pull request: the thread of a plugin's tab, or the one that asks at the command line. While they run, a watch gives a new value each time they move, and fetchedAt moves with each.")
 
 	// PRRefresh is pr.refresh.
 	PRRefresh = action[PullRequestTarget, None]("pr.refresh", AnyPage, "Fetches the pull request from GitHub now.")
@@ -108,9 +108,9 @@ type PRReviewersArgs struct {
 // PRDiffArgs are pr.diff's.
 type PRDiffArgs struct {
 	PullRequestRevision
-	BaseSHA  string `json:"baseSha,omitempty" doc:"The full base commit, commit.baseSha of pr.detail. The same head has another patch when its base moves, so without it the host keeps no prefetched patch."`
-	Part     int    `json:"part,omitempty" min:"0" doc:"Counted from 0. A later part needs the first one's revision."`
-	Revision string `json:"revision,omitempty"`
+	BaseSHA string `json:"baseSha,omitempty" doc:"The full base commit, commit.baseSha of pr.detail. The same head has another patch when its base moves, so without it the host keeps no prefetched patch."`
+	Part    int    `json:"part,omitempty" min:"0" doc:"Counted from 0. A later part needs the first one's etag."`
+	Etag    string `json:"etag,omitempty" doc:"The etag of the first part, for a later one."`
 }
 
 // PRFileArgs are pr.file's.
@@ -127,7 +127,6 @@ type PRImageArgs struct {
 
 // PRChecksArgs are pr.checks's: a pull request, or without one that of the tab's thread.
 type PRChecksArgs struct {
-	// Pages were first told to spell it as the command of the same name does.
 	Repo   string `json:"repo,omitempty" doc:"owner/name"`
 	Number *int32 `json:"number,omitempty" min:"1"`
 	Thread Thread `json:"thread,omitempty"`
@@ -137,7 +136,7 @@ type PRChecksArgs struct {
 type PRMergeArgs struct {
 	PullRequestTarget
 	Method       MergeMethod `json:"method"`
-	HeadSHA      string      `json:"headSha" doc:"The full commit whose checks and diff the user was shown: commit.headSha of pr.detail."`
+	HeadSHA      string      `json:"headSha" doc:"The full commit whose checks and diff the user was shown: commit.sha of pr.detail."`
 	DeleteBranch bool        `json:"deleteBranch,omitempty"`
 }
 
@@ -154,7 +153,7 @@ type PRReviewArgs struct {
 	PullRequestTarget
 	Verdict ReviewVerdict `json:"verdict"`
 	Body    string        `json:"body,omitempty" max:"65536" doc:"Markdown."`
-	HeadSHA string        `json:"headSha" doc:"The full commit that the user reviewed: that of the diff, or commit.headSha of pr.detail. The review is of that commit, and refused when the pull request has new ones."`
+	HeadSHA string        `json:"headSha" doc:"The full commit that the user reviewed: that of the diff, or commit.sha of pr.detail. The review is of that commit, and refused when the pull request has new ones."`
 }
 
 // PRReviewRequestArgs are pr.review.request's.
@@ -175,7 +174,7 @@ type PRCommentArgs struct {
 type PRCheckboxArgs struct {
 	PullRequestTarget
 	Index   int32  `json:"index" min:"0" doc:"Counted from 0, in the description."`
-	Text    string `json:"text" doc:"The task as shown."`
+	Text    string `json:"text,omitempty" doc:"The task as shown: its source line after the box. Left out, it is empty. Refused unless it still reads the same."`
 	Checked bool   `json:"checked"`
 }
 
@@ -224,22 +223,25 @@ func (PullRequestTaskKind) Values() []string {
 	return []string{"checks", "review", "conversations", "conflicts", "behind", "review-request"}
 }
 
-// DiffPart is pr.diff's result.
+// DiffPart is pr.diff's result: one part of a patch. The patch is in text, cut between
+// characters, so that the parts put together are the patch. A part that is not valid UTF-8, or
+// too long as text, has its bytes in contents.
 type DiffPart struct {
-	Revision  string `json:"revision"`
+	Etag      string `json:"etag" doc:"Names the one patch that this is a part of. A later part takes it."`
 	HeadSHA   string `json:"headSha"`
 	BaseSHA   string `json:"baseSha"`
-	Truncated bool   `json:"truncated"`
-	More      bool   `json:"more"`
-	Contents  []byte `json:"contents" doc:"Base64 bytes. A single UTF-8 character can span two parts."`
+	Truncated bool   `json:"truncated" doc:"GitHub's patch was too long to be sent whole, so files at its end are missing."`
+	More      bool   `json:"more" doc:"A later part follows."`
+	FileContents
 }
 
-// PullRequestFile is pr.file's result.
+// PullRequestFile is pr.file's result: up to 1 MiB of the file, and nothing of it when the
+// commit does not have it.
 type PullRequestFile struct {
-	Contents  []byte `json:"contents" doc:"Base64 bytes."`
-	Truncated bool   `json:"truncated"`
-	Binary    bool   `json:"binary"`
-	NotFound  bool   `json:"notFound"`
+	Exists    bool `json:"exists" doc:"False when the commit has no file at the path."`
+	Binary    bool `json:"binary" doc:"The file is not text. Its bytes are in contents."`
+	Truncated bool `json:"truncated" doc:"Only the beginning of the file is here."`
+	FileContents
 }
 
 // PullRequestImage is pr.image's result.
@@ -248,30 +250,15 @@ type PullRequestImage struct {
 	Contents []byte `json:"contents" doc:"Base64 bytes."`
 }
 
-// PullRequestChecks is pr.checks's result.
+// PullRequestChecks is pr.checks's result: the checks of a pull request's head.
 type PullRequestChecks struct {
-	Repo      string             `json:"repo"`
-	Number    int32              `json:"number"`
-	URL       string             `json:"url,omitempty"`
-	HeadSHA   string             `json:"headSha,omitempty"`
-	FetchedAt time.Time          `json:"fetchedAt,omitzero"`
-	LastError string             `json:"lastError,omitempty" doc:"Why the checks are older than they should be."`
-	Checks    []PullRequestCheck `json:"checks"`
-
-	ChecksTruncated bool `json:"checksTruncated,omitempty" doc:"The commit has more checks than are listed, so the listed ones do not say that all passed."`
-}
-
-// PullRequestCheck is one check of pr.checks.
-type PullRequestCheck struct {
-	Name        string          `json:"name"`
-	Workflow    string          `json:"workflow,omitempty"`
-	Status      CheckStatus     `json:"status,omitempty"`
-	Conclusion  CheckConclusion `json:"conclusion,omitempty" doc:"Once it is completed."`
-	App         string          `json:"app,omitempty" doc:"The GitHub App that ran it."`
-	Provider    string          `json:"provider" doc:"The app, github-actions, or status for a commit status."`
-	URL         string          `json:"url,omitempty"`
-	StartedAt   time.Time       `json:"startedAt,omitzero"`
-	CompletedAt time.Time       `json:"completedAt,omitzero"`
+	Repo      string    `json:"repo" doc:"owner/name"`
+	Number    int32     `json:"number"`
+	URL       string    `json:"url,omitempty"`
+	HeadSHA   string    `json:"headSha,omitempty"`
+	Checks    Checks    `json:"checks"`
+	FetchedAt time.Time `json:"fetchedAt,omitzero"`
+	Error     string    `json:"error,omitempty" doc:"Why the checks are older than they should be: the last fetch failed."`
 }
 
 // MergeOutcome is pr.merge's result, null when the host could not tell.
