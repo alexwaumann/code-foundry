@@ -1,1 +1,0 @@
-when project.slug (name-slug)

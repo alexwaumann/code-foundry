@@ -860,6 +860,8 @@ message ListPublishOwnersResponse {
   repeated PublishOwner owners = 1;
   // The list is older than 10 minutes (only with allow_stale).
   bool stale = 2;
+  // When the list was fetched from GitHub.
+  google.protobuf.Timestamp fetched_at = 3;
 }
 
 message DeleteProjectRequest {

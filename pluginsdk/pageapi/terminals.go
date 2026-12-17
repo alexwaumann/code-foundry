@@ -35,7 +35,7 @@ type Terminal struct {
 	State     TerminalState `json:"state"`
 	ExitCode  *int          `json:"exitCode,omitempty" doc:"Once it has exited. 128 and the signal's number for one that a signal ended."`
 	StartedAt time.Time     `json:"startedAt,omitzero"`
-	ExitedAt  time.Time     `json:"exitedAt,omitzero"`
+	EndedAt   time.Time     `json:"endedAt,omitzero" doc:"When its program exited."`
 	AltScreen bool          `json:"altScreen" doc:"The program fills the screen, as an editor or a pager does, so nothing scrolls off it."`
 	Busy      bool          `json:"busy" doc:"A command runs in its shell. False at the prompt."`
 

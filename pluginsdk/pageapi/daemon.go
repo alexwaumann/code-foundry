@@ -80,9 +80,9 @@ type UpdateStatus struct {
 	Enabled        bool          `json:"enabled" doc:"This build looks for updates."`
 	DisabledReason string        `json:"disabledReason" doc:"Why not, if it does not."`
 	ReleaseRepo    string        `json:"releaseRepo" doc:"The GitHub repository of the releases."`
-	Checking       bool          `json:"checking"`
-	LastCheckedAt  time.Time     `json:"lastCheckedAt,omitzero"`
-	LastCheckError string        `json:"lastCheckError"`
+	Refreshing     bool          `json:"refreshing" doc:"A check for a newer version runs now."`
+	FetchedAt      time.Time     `json:"fetchedAt,omitzero" doc:"When the last check asked for the newest version. Left out before the first."`
+	Error          string        `json:"error,omitempty" doc:"Why the last check failed."`
 	NotesURL       string        `json:"notesUrl" doc:"What is new in targetVersion."`
 	Progress       string        `json:"progress" doc:"The latest line of the download, while there is one."`
 	FailureReason  string        `json:"failureReason" doc:"Why the update failed, when state is failed."`

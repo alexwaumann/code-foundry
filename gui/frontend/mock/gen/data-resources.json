@@ -1,5 +1,5 @@
 {
-  "text": "NAME                       WATCH  ARGUMENTS                                                                                                                                                                           WHAT\naction.get                 yes    id                                                                                                                                                                                  One action.\naction.last                yes    projectId, [threadId]                                                                                                                                                               The action that a thread's card in the app offers to run again: the last one the user ran in the thread, or else in its project, or else the project's first.\naction.list                yes    [projectId]                                                                                                                                                                         The actions of one project or of all, each with the last time it ran. The runs of now are in action.runs.\naction.run.get             yes    id                                                                                                                                                                                  One run of an action. Watch it to hear when it ends.\naction.run.output          yes    id, [limit], [before]                                                                                                                                                               What a run in the background printed: whole lines from the end, or further back with before. A watch has them as it prints, at most about ten times a second. A run in a terminal is invalid here: read terminal.text with its terminalId.\naction.runs                yes    [projectId]                                                                                                                                                                         The runs of one project's actions or of all, newest first, those that ended too. The app forgets them when it restarts, and keeps the newest 50 of a project. What one printed is in action.run.output.\nbackdrop.list              yes    -                                                                                                                                                                                   The pictures the user added as backdrops. The setting appearance.backdrop_file names the one in use.\nbackdrop.read              -      name, [offset]                                                                                                                                                                      One of those pictures, up to 1 MiB at a time.\ncheckout.skills            -      [checkouts], [user]                                                                                                                                                                 The skills and commands in the .claude folders of some checkouts and of the user: what they offer after a slash beside Claude Code's own and those of plugins.\ndaemon.capabilities        yes    -                                                                                                                                                                                   What Code Foundry can do: its commands, the pages and panels they open, what it draws of a reply, and the skills every thread gets. It is long, so select a part. What plugins add is in plugin.list, installed skills in skill.installed, and settings in settings.schema.\ndaemon.version             -      -                                                                                                                                                                                   The version of Code Foundry that runs, and its source.\ndictation.session          yes    -                                                                                                                                                                                   What the user dictates, phrase by phrase, wherever it goes. After a session ends it stays here until the next one begins or the app's daemon restarts.\ndictation.status           yes    -                                                                                                                                                                                   Whether dictation can be used, and what with: the model, the microphones and the permission of macOS. While the model is downloaded model.download moves often: select what you show.\neditor.icon                -      bundleId                                                                                                                                                                            The icon of one of them, or of Finder. An editor whose icon cannot be read is not-found.\neditor.list                -      [refresh]                                                                                                                                                                           The editors installed on this Mac that the app can open a folder or a file in.\nember.archive.list         yes    -                                                                                                                                                                                   Ember's chats from before it was reset, newest first.\nember.archive.read         -      id, [offset]                                                                                                                                                                        One of those chats, 50 messages at a time, the oldest first.\nember.board                yes    -                                                                                                                                                                                   Ember's tasks, each with the thread that works on it, and Ember's timers. While a task's thread works its lastActivityAt moves often: select what you show.\nember.followup.list        yes    -                                                                                                                                                                                   What Ember is to come back to at a certain time, and the changes to that which wait for the user's yes.\nember.memory.list          yes    -                                                                                                                                                                                   What Ember remembers about the user and their work.\nember.recall               -      [query], [from], [to], [limit], [around]                                                                                                                                            A search of everything on record with Ember, newest first: what the user said, what Ember replied, tasks, reports and saved results, also from before its session was renewed.\nember.request.list         yes    -                                                                                                                                                                                   What the user asked Ember for, with the tasks and the messages that belong to each request, the most recently touched first.\nember.request.messages     yes    [query], [from], [to], [limit]                                                                                                                                                      The messages that the user sent to Ember, newest first, each with the request it belongs to.\nember.reset.review         -      -                                                                                                                                                                                   What resetting Ember would clear, and what has to end before it can. Only the user resets it, in Settings.\nember.status               yes    -                                                                                                                                                                                   Whether Ember is on, how full its chat is, how many tasks it has in each state and what keeping its memory has cost. contextTokens moves at the end of every turn.\nember.task                 yes    id                                                                                                                                                                                  One of Ember's tasks, as ember.board has it.\nember.task.version         -      id, version                                                                                                                                                                         The files that differ in a saved result, as they were then, also when the checkout is gone.\nember.task.version.file    -      id, version, path                                                                                                                                                                   Both sides of one file of a saved result. A file of the list whose contents were not saved is not-found.\nember.task.versions        yes    id                                                                                                                                                                                  The results that were saved when a task was completed, newest first. Ember keeps the last 20 of a task.\nfile.directories           -      prefix                                                                                                                                                                              The folders that complete a path as the user types it, in the home folder only. One that does not exist or cannot be listed has none.\nfile.ignored               -      projectId, [text], [limit]                                                                                                                                                          What Git ignores in a project's main checkout, as the app suggests it for the files that searches include, and what a pattern would include.\nfile.infer                 -      checkouts, path, [offset]                                                                                                                                                           The files that a relative path in a text may mean: those whose path is that one or ends in it, and that file.stat calls viewable. Only if the first checkout has none are the others looked in.\nfile.read                  -      path, [base], [offset], [length], [tail], [revision], [after]                                                                                                                       The contents of a file, or a part of it. The parts from next to next, until there is none, are the file byte for byte. Nothing at the path is not-found. A folder, a pipe and a device are invalid, and so is what file.stat refuses.\nfile.search                -      checkouts, [query], [filesOnly], [limit]                                                                                                                                            The files and folders of some checkouts whose names match a query, best first, as the app's file finder ranks them. Cheap enough to ask at each key press. Without a query it is what is at the top.\nfile.search.text           -      checkouts, query, [matchCase], [wholeWord], [regex], [limit]                                                                                                                        The lines of some checkouts' files that contain a text, file by file. It comes in one answer, after up to 12 seconds in a large checkout: an abort stops the search, so give up on the one before when the user types on.\nfile.stat                  yes    path, [base]                                                                                                                                                                        What is at a path: a file, a folder or nothing. A watch tells when it is edited, replaced, removed or made, within about a second, and never has the contents. Anything else there, such as a pipe or a device, is invalid, and so is a path no page may read: keys and tokens in the home folder and Code Foundry's own data.\ngit.changes                yes    projectId, worktree                                                                                                                                                                 The files of one checkout with changes that are not committed, and a revision that moves whenever a comparison in it could have another result: a file was saved, something was staged, committed or checked out, or a branch, a tag or the base branch moved. Watch it and run git.compare again. While nothing changes it starts no Git command.\ngit.commit                 -      projectId, worktree, commit                                                                                                                                                         One commit with its whole message, author, date and parents. A commit never changes, so ask once.\ngit.compare                -      projectId, worktree, [base], [head], [paths], [after]                                                                                                                               The files that differ between two sides of a checkout, with their counts. Either side is the merge base, the files on disk, the index, or any branch, tag or commit. The contents come from git.file.\ngit.file                   -      projectId, worktree, source, path, [revision]                                                                                                                                       One side of one file of a checkout: up to 1 MiB of its contents. A side without the file is a result with exists false, not an error.\ngit.log                    -      projectId, worktree, [base], [head], [after]                                                                                                                                        The commits that one side of a checkout has and the other does not, newest first, 500 at a time. With the sides of a git.compare they are the commits of that comparison.\ngit.operation.get          yes    id                                                                                                                                                                                  One of them. Watch it to hear how it ended. It is not-found after enough others have ended.\ngit.operation.output       yes    id                                                                                                                                                                                  The commands that one of them ran and what they printed, while it runs too. What a command prints comes when it ends.\ngit.operations             yes    [projectId], [worktree]                                                                                                                                                             The fetches, pulls, pushes and pull requests that the app is busy with, and the last one that ended in each checkout. Not what somebody does with Git elsewhere, and not the app's own fetches in between. Since the app started.\ngit.refs                   yes    projectId, [after]                                                                                                                                                                  A project's default branch and its branches, local ones and those of the remotes as of the app's last fetch: what the app's own picker for a side of a diff lists. Tags are not in it, and neither are commits, but a side may name them. While no branch moves, a watch starts no Git command.\ngit.worktree               yes    projectId, worktree                                                                                                                                                                 One checkout, as git.worktrees has it. A watch of it is woken by its own changes and not by those of the project's other checkouts. Reading starts no Git command.\ngit.worktrees              yes    projectId                                                                                                                                                                           A project's checkouts with their branch, changed files and sync state. Reading starts no Git command.\nmemory.get                 yes    -                                                                                                                                                                                   The user's standing preferences, which every thread is given when it starts. The user changes them with code-foundry memory add and remove, in Settings, or by editing the files.\nnotification.get           yes    id                                                                                                                                                                                  One notification, as notification.list has it. A closed one is kept for 30 days.\nnotification.list          yes    [closed]                                                                                                                                                                            The bell's notifications: those it shows, and those that are snoozed or wait for their time.\nplugin.browse              yes    -                                                                                                                                                                                   The plugins that the registries offer, and how each stands to the installed one. The app reads a registry again after an hour, when somebody asks.\nplugin.environment         yes    [name]                                                                                                                                                                              What plugins add to the environment of new threads. Of the variables it gives the names, never the values, which can be tokens.\nplugin.get                 yes    name                                                                                                                                                                                One installed plugin, as plugin.list has it.\nplugin.installs            yes    -                                                                                                                                                                                   The installs and updates of plugins that run, with their progress, and the last 20 that ended since the app started.\nplugin.list                yes    -                                                                                                                                                                                   The installed plugins: their version, how each runs, its update, and the commands, surfaces and wakes it adds.\nplugin.logs                yes    name, [limit], [before]                                                                                                                                                             The newest lines of a plugin's log. The app keeps the last 1000. A watch gives the newest ones again when there are more, at most ten times a second. The text is the plugin's own, and the app does not look for secrets in it.\nplugin.removals            -      -                                                                                                                                                                                   The calls of the plugin SDK that are on their way out, and what to use instead. Only another version of the app changes it.\npr.branch                  yes    repo, branch                                                                                                                                                                        The user's pull requests for one branch of a repository.\npr.checks                  yes    [repo], [number], [thread]                                                                                                                                                          A pull request's checks. Without a target they are those of a thread's pull request: the thread of a plugin's tab, or the one that asks at the command line. While they run, a watch gives a new value each time they move, and fetchedAt moves with each.\npr.dashboard               yes    [projects]                                                                                                                                                                          The user's pull requests, the reviews asked of them and their recent activity. Each poll moves fetchedAt and projectsFetchedAt, so a watch of all of it gets every row again about once a minute. One that selects the lists without the times hears only when a row changed.\npr.detail                  yes    repo, number                                                                                                                                                                        One pull request with its reviews, conversations, commits and checks. summary is the pull request now, as pr.summary gives it. commit has the checks, the commits, the diff's size and the mergeability, all of the one commit that it names: after a push that is the one before, until GitHub has been asked again.\npr.diff                    -      repo, number, headSha, [baseSha], [part], [revision]                                                                                                                                One part of a pull request's patch at a given head commit. Give baseSha too for the patch of exactly those two commits.\npr.file                    -      repo, number, headSha, path                                                                                                                                                         One file of the head repository at a pull request's head commit.\npr.image                   -      repo, number, url                                                                                                                                                                   A GitHub-hosted raster image from the current pull request.\npr.reviewers               yes    repo, number, [query]                                                                                                                                                               Who can be asked to review a pull request, narrowed by a search.\npr.summary                 yes    repo, number                                                                                                                                                                        One pull request as a row of pr.dashboard has it, without its description, conversations and checks. Costs no request of its own for one that the daemon knows.\npr.viewer                  yes    -                                                                                                                                                                                   The GitHub account the user is signed in to.\nproject.get                yes    id                                                                                                                                                                                  One project. A watch of it is not woken by the others.\nproject.inspect            -      path                                                                                                                                                                                What adding a folder as a project would add: its Git repository, or the folder as it is. For the latter also the repositories directly in it, which the app offers to add as a workspace.\nproject.list               yes    -                                                                                                                                                                                   The user's projects. Their checkouts come from git.worktrees.\nproject.publish-owners     -      [allowStale]                                                                                                                                                                        The GitHub accounts in which the user can create a repository to publish a project to. It asks GitHub if the app's list is older than 10 minutes.\nrepo.activity              yes    repo                                                                                                                                                                                The checks of a repository's default branch, and what the user did in it lately. GitHub is polled for the repositories of the user's projects only: any other has tracked false and only the pull requests merged lately.\nrepo.get                   -      repo                                                                                                                                                                                One repository of GitHub, asked for now.\nrepo.search                -      query                                                                                                                                                                               The repositories of GitHub that match best, at most 20. Each call is a search on GitHub.\nsearch.activity            yes    -                                                                                                                                                                                   Whether the agent searches now, and whether a result waits that the user has not seen. A step or a hit of a search does not move it.\nsearch.get                 yes    id                                                                                                                                                                                  One search: what the agent does, what it has found and its answer. A watch of one that runs follows it step by step, at most ten times a second. It is not-found once the user removes it.\nsearch.recent              yes    -                                                                                                                                                                                   The user's last 50 searches, newest first, each as search.get has it. One that runs moves with each of its steps: select what you show.\nsettings.file              yes    -                                                                                                                                                                                   The settings file: where it is, what in it could not be used, and which settings wait for a restart. revision moves with every setting, so select the others in a watch that stays open.\nsettings.get               yes    [keys]                                                                                                                                                                              The settings as they apply, defaults included: those named in keys, or all. A watch with keys hears only when one of those changed.\nsettings.schema            yes    [keys]                                                                                                                                                                              What each setting is: its title, type, default and allowed values, and where the settings page shows it. It changes when a plugin's commands or the user's themes come or go.\nskill.installed            yes    -                                                                                                                                                                                   The skills and Claude Code plugins on this Mac, with the update each has.\nskill.registries           yes    -                                                                                                                                                                                   The marketplaces that Claude Code has. readAt moves about once an hour.\nskill.search               yes    [query], [kind], [tier], [limit], [offset]                                                                                                                                          A search of what the marketplaces offer, best match first. It searches what the app read last.\nterminal.get               yes    id                                                                                                                                                                                  One terminal.\nterminal.list              yes    -                                                                                                                                                                                   The app's terminals, oldest first: shells, actions, plugins' and skills' own, also those that have exited and are still shown. The command that runs in a shell is not among what it tells, since its arguments can hold a secret.\nterminal.text              yes    id, [rows], [before], [unwrap]                                                                                                                                                      What a terminal shows, as plain text: its screen, or more rows of what scrolled off it. A watch has it at most about ten times a second. Reading and watching leave the terminal as it is: neither resizes it, wakes it or keeps it open.\ntheme.check                yes    id                                                                                                                                                                                  Which colors of one of the user's themes are hard to read. The app checks a theme when its file changes and a window is open. Until then checked is false, and a watch hears when it is.\ntheme.get                  yes    id                                                                                                                                                                                  One color theme, as theme.list has it.\ntheme.list                 yes    -                                                                                                                                                                                   The color themes, the app's own and the user's, with their colors, and which are in use.\nthread.agents              yes    id                                                                                                                                                                                  The subagents a thread has started, those of its subagents among them, the oldest first. While one runs, its activity, contextTokens, toolUses and durationMs change up to once a second.\nthread.attachment          -      path, [part]                                                                                                                                                                        An image or a PDF that was sent to a thread, in parts of 1 MiB.\nthread.checkouts           yes    id                                                                                                                                                                                  The checkouts a thread works in, with what git.worktrees has of each, the instructions in it, and the folder of the thread's workspace. Reading starts no Git command.\nthread.commands            yes    id                                                                                                                                                                                  The slash commands of a thread, as its Claude last gave them. There are none before its first start.\nthread.commands.builtin    -      -                                                                                                                                                                                   The slash commands that Claude Code has by itself, for a thread that has not started yet.\nthread.get                 yes    [id]                                                                                                                                                                                One thread, with the same fields as in thread.list.\nthread.item                -      id, itemId                                                                                                                                                                          One item of a conversation, with nothing cut. Select the field you need of one that is large.\nthread.list                yes    [ids], [archived], [onlyArchived], [snoozed], [pinned], [status], [state], [project], [workspace], [label], [sidebar], [createdBy], [descendantsOf], [plugin], [resident], [limit]  The user's threads, all or those a filter matches, the most recently active first. A watch hears of those threads alone, at most 10 times a second.\nthread.mcp                 yes    id                                                                                                                                                                                  The MCP servers of a thread and their tools, as they were last checked. How a server is set up is not in it.\nthread.pending             yes    [id]                                                                                                                                                                                What threads wait for the user to answer: permissions, questions and plans, of one thread or of all of them, the oldest first. The command thread.respond answers one.\nthread.placement           -      projects, [branch], [checkout]                                                                                                                                                      Where a new thread in these projects would work, without making anything.\nthread.prompts             -      [id], [projectIds], [query], [limit]                                                                                                                                                The messages the user sent, the newest first: in one thread, in the threads of projects, or in all of them.\nthread.pull-request-owner  -      id, repo, number                                                                                                                                                                    Which thread a pull request of a thread comes from: itself, or one that it or another one made.\nthread.removed             yes    -                                                                                                                                                                                   The threads that were removed in the last 24 hours, the latest first, with what they reported and cost. Those from before the app last started are forgotten.\nthread.search              -      query, [projectIds], [children], [subagents], [owned], [limit], [perThread]                                                                                                         Searches the names of threads and what was said in them.\nthread.snooze-events       -      id                                                                                                                                                                                  What a thread can be snoozed until, as the app's menu lists it. It may ask GitHub about the thread's pull requests.\nthread.subscriptions       yes    [id]                                                                                                                                                                                What wakes a thread, or all of them: other threads, action runs, pull requests, events of plugins and timers.\nthread.transcript          yes    id, [limit], [before], [after], [agent], [kinds]                                                                                                                                    The conversation of a thread as the items the app shows, oldest first: its last ones, or those before another. Long texts and what tools were given and returned are cut, and thread.item has them whole. While Claude writes, a watch gives the page again at most 10 times a second.\nthread.usage               yes    [id], [agent], [since]                                                                                                                                                              The tokens used and what they cost, by model and day: those of one thread, of one of its subagents, or of all the threads there ever were. A watch has at most one value a second.\nupdate.get                 yes    -                                                                                                                                                                                   Whether there is a newer Code Foundry, and how far its download is. progress moves several times a second during one, so leave it out of select if you do not show it.\nworkspace.get              yes    id                                                                                                                                                                                  One workspace. A watch of it is not woken by the others.\nworkspace.list             yes    -                                                                                                                                                                                   The user's workspaces: projects that threads work in together.",
+  "text": "NAME                       WATCH  ARGUMENTS                                                                                                                                                                           WHAT\naction.get                 yes    id                                                                                                                                                                                  One action.\naction.last                yes    project, [thread]                                                                                                                                                                   The action that a thread's card in the app offers to run again: the last one the user ran in the thread, or else in its project, or else the project's first.\naction.list                yes    [project]                                                                                                                                                                           The actions of one project or of all, each with the last time it ran. The runs of now are in action.runs.\naction.run.get             yes    id                                                                                                                                                                                  One run of an action. Watch it to hear when it ends.\naction.run.output          yes    id, [limit], [before]                                                                                                                                                               What a run in the background printed: whole lines from the end, or further back with before. A watch has them as it prints, at most about ten times a second. A run in a terminal is invalid here: read terminal.text with its terminalId.\naction.runs                yes    [project]                                                                                                                                                                           The runs of one project's actions or of all, newest first, those that ended too. The app forgets them when it restarts, and keeps the newest 50 of a project. What one printed is in action.run.output.\nbackdrop.list              yes    -                                                                                                                                                                                   The pictures the user added as backdrops. The setting appearance.backdrop_file names the one in use.\nbackdrop.read              -      name, [offset]                                                                                                                                                                      One of those pictures, up to 1 MiB at a time.\ncheckout.skills            -      [checkouts], [user]                                                                                                                                                                 The skills and commands in the .claude folders of some checkouts and of the user: what they offer after a slash beside Claude Code's own and those of plugins.\ndaemon.capabilities        yes    -                                                                                                                                                                                   What Code Foundry can do: its commands, the pages and panels they open, what it draws of a reply, and the skills every thread gets. It is long, so select a part. What plugins add is in plugin.list, installed skills in skill.installed, and settings in settings.schema.\ndaemon.version             -      -                                                                                                                                                                                   The version of Code Foundry that runs, and its source.\ndictation.session          yes    -                                                                                                                                                                                   What the user dictates, phrase by phrase, wherever it goes. After a session ends it stays here until the next one begins or the app's daemon restarts.\ndictation.status           yes    -                                                                                                                                                                                   Whether dictation can be used, and what with: the model, the microphones and the permission of macOS. While the model is downloaded model.download moves often: select what you show.\neditor.icon                -      bundle                                                                                                                                                                              The icon of one of them, or of Finder. An editor whose icon cannot be read is not-found.\neditor.list                -      [refresh]                                                                                                                                                                           The editors installed on this Mac that the app can open a folder or a file in.\nember.archive.list         yes    -                                                                                                                                                                                   Ember's chats from before it was reset, newest first.\nember.archive.read         -      id, [offset]                                                                                                                                                                        One of those chats, 50 messages at a time, the oldest first.\nember.board                yes    -                                                                                                                                                                                   Ember's tasks, each with the thread that works on it, and Ember's timers. While a task's thread works its lastActivityAt moves often: select what you show.\nember.followup.list        yes    -                                                                                                                                                                                   What Ember is to come back to at a certain time, and the changes to that which wait for the user's yes.\nember.memory.list          yes    -                                                                                                                                                                                   What Ember remembers about the user and their work.\nember.recall               -      [query], [from], [to], [limit], [around]                                                                                                                                            A search of everything on record with Ember, newest first: what the user said, what Ember replied, tasks, reports and saved results, also from before its session was renewed.\nember.request.list         yes    -                                                                                                                                                                                   What the user asked Ember for, with the tasks and the messages that belong to each request, the most recently touched first.\nember.request.messages     yes    [query], [from], [to], [limit]                                                                                                                                                      The messages that the user sent to Ember, newest first, each with the request it belongs to.\nember.reset.review         -      -                                                                                                                                                                                   What resetting Ember would clear, and what has to end before it can. Only the user resets it, in Settings.\nember.status               yes    -                                                                                                                                                                                   Whether Ember is on, how full its chat is, how many tasks it has in each state and what keeping its memory has cost. contextTokens moves at the end of every turn.\nember.task                 yes    id                                                                                                                                                                                  One of Ember's tasks, as ember.board has it.\nember.task.version         -      id, version                                                                                                                                                                         The files that differ in a saved result, as they were then, also when the checkout is gone.\nember.task.version.file    -      id, version, path                                                                                                                                                                   Both sides of one file of a saved result. A file of the list whose contents were not saved is not-found.\nember.task.versions        yes    id                                                                                                                                                                                  The results that were saved when a task was completed, newest first. Ember keeps the last 20 of a task.\nfile.directories           -      prefix                                                                                                                                                                              The folders that complete a path as the user types it, in the home folder only. One that does not exist or cannot be listed has none.\nfile.ignored               -      project, [text], [limit]                                                                                                                                                            What Git ignores in a project's main checkout, as the app suggests it for the files that searches include, and what a pattern would include.\nfile.infer                 -      checkouts, path, [offset]                                                                                                                                                           The files that a relative path in a text may mean: those whose path is that one or ends in it, and that file.stat calls viewable. Only if the first checkout has none are the others looked in.\nfile.match                 -      checkouts, [query], [filesOnly], [limit]                                                                                                                                            The files and folders of some checkouts whose names match a query, best first, as the app's file finder ranks them. Cheap enough to ask at each key press. Without a query it is what is at the top.\nfile.match.text            -      checkouts, query, [matchCase], [wholeWord], [regex], [limit]                                                                                                                        The lines of some checkouts' files that contain a text, file by file. It comes in one answer, after up to 12 seconds in a large checkout: an abort stops the search, so give up on the one before when the user types on.\nfile.read                  -      path, [base], [offset], [length], [tail], [etag], [after]                                                                                                                           The contents of a file, or a part of it. The parts from next to next, until there is none, are the file byte for byte. Nothing at the path is not-found. A folder, a pipe and a device are invalid, and so is what file.stat refuses.\nfile.stat                  yes    path, [base]                                                                                                                                                                        What is at a path: a file, a folder or nothing. A watch tells when it is edited, replaced, removed or made, within about a second, and never has the contents. Anything else there, such as a pipe or a device, is invalid, and so is a path no page may read: keys and tokens in the home folder and Code Foundry's own data.\ngit.changes                yes    project, worktree                                                                                                                                                                   The files of one checkout with changes that are not committed, and an etag that moves whenever a comparison in it could have another result: a file was saved, something was staged, committed or checked out, or a branch, a tag or the base branch moved. Watch it and run git.compare again. While nothing changes it starts no Git command.\ngit.commit                 -      project, worktree, commit                                                                                                                                                           One commit with its whole message, author, date and parents. A commit never changes, so ask once.\ngit.compare                -      project, worktree, [base], [head], [paths], [after]                                                                                                                                 The files that differ between two sides of a checkout, with their counts. Either side is the merge base, the files on disk, the index, or any branch, tag or commit. The contents come from git.file.\ngit.file                   -      project, worktree, source, path, [etag]                                                                                                                                             One side of one file of a checkout: up to 1 MiB of its contents. A side without the file is a result with exists false, not an error.\ngit.log                    -      project, worktree, [base], [head], [after]                                                                                                                                          The commits that one side of a checkout has and the other does not, newest first, 500 at a time. With the sides of a git.compare they are the commits of that comparison.\ngit.operation.get          yes    id                                                                                                                                                                                  One of them. Watch it to hear how it ended. It is not-found after enough others have ended.\ngit.operation.output       yes    id                                                                                                                                                                                  The commands that one of them ran and what they printed, while it runs too. What a command prints comes when it ends.\ngit.operations             yes    [project], [worktree]                                                                                                                                                               The fetches, pulls, pushes and pull requests that the app is busy with, and the last one that ended in each checkout. Not what somebody does with Git elsewhere, and not the app's own fetches in between. Since the app started.\ngit.refs                   yes    project, [after]                                                                                                                                                                    A project's default branch and its branches, local ones and those of the remotes as of the app's last fetch: what the app's own picker for a side of a diff lists. Tags are not in it, and neither are commits, but a side may name them. While no branch moves, a watch starts no Git command.\ngit.worktree               yes    project, worktree                                                                                                                                                                   One checkout, as git.worktrees has it. A watch of it is woken by its own changes and not by those of the project's other checkouts. Reading starts no Git command.\ngit.worktrees              yes    project                                                                                                                                                                             A project's checkouts with their branch, changed files and sync state. Reading starts no Git command.\nmemory.get                 yes    -                                                                                                                                                                                   The user's standing preferences, which every thread is given when it starts. The user changes them with code-foundry memory add and remove, in Settings, or by editing the files.\nnotification.get           yes    id                                                                                                                                                                                  One notification, as notification.list has it. A closed one is kept for 30 days.\nnotification.list          yes    [closed]                                                                                                                                                                            The bell's notifications: those it shows, and those that are snoozed or wait for their time.\nplugin.browse              yes    -                                                                                                                                                                                   The plugins that the registries offer, and how each stands to the installed one. The app reads a registry again after an hour, when somebody asks.\nplugin.environment         yes    [name]                                                                                                                                                                              What plugins add to the environment of new threads. Of the variables it gives the names, never the values, which can be tokens.\nplugin.get                 yes    name                                                                                                                                                                                One installed plugin, as plugin.list has it.\nplugin.installs            yes    -                                                                                                                                                                                   The installs and updates of plugins that run, with their progress, and the last 20 that ended since the app started.\nplugin.list                yes    -                                                                                                                                                                                   The installed plugins: their version, how each runs, its update, and the commands, surfaces and wakes it adds.\nplugin.logs                yes    name, [limit], [before]                                                                                                                                                             The newest lines of a plugin's log. The app keeps the last 1000. A watch gives the newest ones again when there are more, at most ten times a second. The text is the plugin's own, and the app does not look for secrets in it.\nplugin.removals            -      -                                                                                                                                                                                   The calls of the plugin SDK that are on their way out, and what to use instead. Only another version of the app changes it.\npr.branch                  yes    repo, branch                                                                                                                                                                        The user's pull requests for one branch of a repository.\npr.checks                  yes    [repo], [number], [thread]                                                                                                                                                          A pull request's checks. Without a target they are those of a thread's pull request: the thread of a plugin's tab, or the one that asks at the command line. While they run, a watch gives a new value each time they move, and fetchedAt moves with each.\npr.dashboard               yes    [projects]                                                                                                                                                                          The user's pull requests, the reviews asked of them and their recent activity. Each poll moves fetchedAt and projectsFetchedAt, so a watch of all of it gets every row again about once a minute. One that selects the lists without the times hears only when a row changed.\npr.detail                  yes    repo, number                                                                                                                                                                        One pull request with its reviews, conversations, commits and checks. summary is the pull request now, as pr.summary gives it. commit has the checks, the commits, the diff's size and the mergeability, all of the one commit that it names: after a push that is the one before, until GitHub has been asked again.\npr.diff                    -      repo, number, headSha, [baseSha], [part], [revision]                                                                                                                                One part of a pull request's patch at a given head commit. Give baseSha too for the patch of exactly those two commits.\npr.file                    -      repo, number, headSha, path                                                                                                                                                         One file of the head repository at a pull request's head commit.\npr.image                   -      repo, number, url                                                                                                                                                                   A GitHub-hosted raster image from the current pull request.\npr.reviewers               yes    repo, number, [query]                                                                                                                                                               Who can be asked to review a pull request, narrowed by a search.\npr.summary                 yes    repo, number                                                                                                                                                                        One pull request as a row of pr.dashboard has it, without its description, conversations and checks. Costs no request of its own for one that the daemon knows.\npr.viewer                  yes    -                                                                                                                                                                                   The GitHub account the user is signed in to.\nproject.get                yes    id                                                                                                                                                                                  One project. A watch of it is not woken by the others.\nproject.inspect            -      path                                                                                                                                                                                What adding a folder as a project would add: its Git repository, or the folder as it is. For the latter also the repositories directly in it, which the app offers to add as a workspace.\nproject.list               yes    -                                                                                                                                                                                   The user's projects. Their checkouts come from git.worktrees.\nproject.publish-owners     -      [allowStale]                                                                                                                                                                        The GitHub accounts in which the user can create a repository to publish a project to. It asks GitHub if the app's list is older than 10 minutes.\nrepo.activity              yes    repo                                                                                                                                                                                The checks of a repository's default branch, and what the user did in it lately. GitHub is polled for the repositories of the user's projects only: any other has tracked false and only the pull requests merged lately.\nrepo.get                   -      repo                                                                                                                                                                                One repository of GitHub, asked for now.\nrepo.search                -      query                                                                                                                                                                               The repositories of GitHub that match best, at most 20. Each call is a search on GitHub.\nsearch.activity            yes    -                                                                                                                                                                                   Whether the agent searches now, and whether a result waits that the user has not seen. A step or a hit of a search does not move it.\nsearch.get                 yes    id                                                                                                                                                                                  One search: what the agent does, what it has found and its answer. A watch of one that runs follows it step by step, at most ten times a second. It is not-found once the user removes it.\nsearch.recent              yes    -                                                                                                                                                                                   The user's last 50 searches, newest first, each as search.get has it. One that runs moves with each of its steps: select what you show.\nsettings.file              yes    -                                                                                                                                                                                   The settings file: where it is, what in it could not be used, and which settings wait for a restart. revision moves with every setting, so select the others in a watch that stays open.\nsettings.get               yes    [keys]                                                                                                                                                                              The settings as they apply, defaults included: those named in keys, or all. A watch with keys hears only when one of those changed.\nsettings.schema            yes    [keys]                                                                                                                                                                              What each setting is: its title, type, default and allowed values, and where the settings page shows it. It changes when a plugin's commands or the user's themes come or go.\nskill.installed            yes    -                                                                                                                                                                                   The skills and Claude Code plugins on this Mac, with the update each has.\nskill.registries           yes    -                                                                                                                                                                                   The marketplaces that Claude Code has. The app fetches them about once an hour, and readAt and fetchedAt move then.\nskill.search               yes    [query], [kind], [tier], [limit], [offset]                                                                                                                                          A search of what the marketplaces offer, best match first. It searches what the app read last.\nterminal.get               yes    id                                                                                                                                                                                  One terminal.\nterminal.list              yes    -                                                                                                                                                                                   The app's terminals, oldest first: shells, actions, plugins' and skills' own, also those that have exited and are still shown. The command that runs in a shell is not among what it tells, since its arguments can hold a secret.\nterminal.text              yes    id, [rows], [before], [unwrap]                                                                                                                                                      What a terminal shows, as plain text: its screen, or more rows of what scrolled off it. A watch has it at most about ten times a second. Reading and watching leave the terminal as it is: neither resizes it, wakes it or keeps it open.\ntheme.check                yes    id                                                                                                                                                                                  Which colors of one of the user's themes are hard to read. The app checks a theme when its file changes and a window is open. Until then checked is false, and a watch hears when it is.\ntheme.get                  yes    id                                                                                                                                                                                  One color theme, as theme.list has it.\ntheme.list                 yes    -                                                                                                                                                                                   The color themes, the app's own and the user's, with their colors, and which are in use.\nthread.agents              yes    id                                                                                                                                                                                  The subagents a thread has started, those of its subagents among them, the oldest first. While one runs, its activity, contextTokens, toolUses and durationMs change up to once a second.\nthread.attachment          -      path, [part]                                                                                                                                                                        An image or a PDF that was sent to a thread, in parts of 1 MiB.\nthread.checkouts           yes    id                                                                                                                                                                                  The checkouts a thread works in, with what git.worktrees has of each, the instructions in it, and the folder of the thread's workspace. Reading starts no Git command.\nthread.commands            yes    id                                                                                                                                                                                  The slash commands of a thread, as its Claude last gave them. There are none before its first start.\nthread.commands.builtin    -      -                                                                                                                                                                                   The slash commands that Claude Code has by itself, for a thread that has not started yet.\nthread.get                 yes    [id]                                                                                                                                                                                One thread, with the same fields as in thread.list.\nthread.item                -      id, itemId                                                                                                                                                                          One item of a conversation, with nothing cut. Select the field you need of one that is large.\nthread.list                yes    [ids], [archived], [onlyArchived], [snoozed], [pinned], [status], [state], [project], [workspace], [label], [sidebar], [createdBy], [descendantsOf], [plugin], [resident], [limit]  The user's threads, all or those a filter matches, the most recently active first. A watch hears of those threads alone, at most 10 times a second.\nthread.mcp                 yes    id                                                                                                                                                                                  The MCP servers of a thread and their tools, as they were last checked. How a server is set up is not in it.\nthread.pending             yes    [id]                                                                                                                                                                                What threads wait for the user to answer: permissions, questions and plans, of one thread or of all of them, the oldest first. The command thread.respond answers one.\nthread.placement           -      projects, [branch], [checkout]                                                                                                                                                      Where a new thread in these projects would work, without making anything.\nthread.prompts             -      [id], [projectIds], [query], [limit]                                                                                                                                                The messages the user sent, the newest first: in one thread, in the threads of projects, or in all of them.\nthread.pull-request-owner  -      id, repo, number                                                                                                                                                                    Which thread a pull request of a thread comes from: itself, or one that it or another one made.\nthread.removed             yes    -                                                                                                                                                                                   The threads that were removed in the last 24 hours, the latest first, with what they reported and cost. Those from before the app last started are forgotten.\nthread.search              -      query, [projectIds], [children], [subagents], [owned], [limit], [perThread]                                                                                                         Searches the names of threads and what was said in them.\nthread.snooze-events       -      id                                                                                                                                                                                  What a thread can be snoozed until, as the app's menu lists it. It may ask GitHub about the thread's pull requests.\nthread.subscriptions       yes    [id]                                                                                                                                                                                What wakes a thread, or all of them: other threads, action runs, pull requests, events of plugins and timers.\nthread.transcript          yes    id, [limit], [before], [after], [agent], [kinds]                                                                                                                                    The conversation of a thread as the items the app shows, oldest first: its last ones, or those before another. Long texts and what tools were given and returned are cut, and thread.item has them whole. While Claude writes, a watch gives the page again at most 10 times a second.\nthread.usage               yes    [id], [agent], [since]                                                                                                                                                              The tokens used and what they cost, by model and day: those of one thread, of one of its subagents, or of all the threads there ever were. A watch has at most one value a second.\nupdate.get                 yes    -                                                                                                                                                                                   Whether there is a newer Code Foundry, and how far its download is. progress moves several times a second during one, so leave it out of select if you do not show it.\nworkspace.get              yes    id                                                                                                                                                                                  One workspace. A watch of it is not woken by the others.\nworkspace.list             yes    -                                                                                                                                                                                   The user's workspaces: projects that threads work in together.",
   "resources": [
     {
       "name": "action.get",
@@ -39,15 +39,15 @@
       "watch": true,
       "args": [
         {
-          "name": "projectId",
+          "name": "project",
           "type": "string",
           "doc": "The project's id, as project.list gives it."
         },
         {
-          "name": "threadId",
+          "name": "thread",
           "type": "string",
           "optional": true,
-          "doc": "The thread whose card it is. Without one, only the project counts."
+          "doc": "The thread whose card it is, by its id. Without one, only the project counts."
         }
       ],
       "paths": [
@@ -87,7 +87,7 @@
       "watch": true,
       "args": [
         {
-          "name": "projectId",
+          "name": "project",
           "type": "string",
           "optional": true,
           "doc": "The project's id, as project.list gives it. Every project's if left out."
@@ -139,7 +139,7 @@
         "state",
         "exitCode",
         "startedAt",
-        "finishedAt",
+        "endedAt",
         "trigger",
         "ports"
       ]
@@ -180,7 +180,7 @@
       "watch": true,
       "args": [
         {
-          "name": "projectId",
+          "name": "project",
           "type": "string",
           "optional": true,
           "doc": "The project's id, as project.list gives it. Every project's if left out."
@@ -200,7 +200,7 @@
         "runs.state",
         "runs.exitCode",
         "runs.startedAt",
-        "runs.finishedAt",
+        "runs.endedAt",
         "runs.trigger",
         "runs.ports"
       ]
@@ -236,10 +236,11 @@
         }
       ],
       "paths": [
-        "mimeType",
         "size",
-        "data",
-        "next"
+        "next",
+        "mime",
+        "text",
+        "contents"
       ]
     },
     {
@@ -377,9 +378,9 @@
       "watch": false,
       "args": [
         {
-          "name": "bundleId",
+          "name": "bundle",
           "type": "string",
-          "doc": "As editor.list gives it, or com.apple.finder."
+          "doc": "The app's bundle id, as editor.list gives it, or com.apple.finder."
         }
       ],
       "paths": [
@@ -821,8 +822,8 @@
         "files.deleted",
         "files.binary",
         "files.submodule",
-        "files.baseRevision",
-        "files.headRevision",
+        "files.baseEtag",
+        "files.headEtag",
         "totals",
         "totals.files",
         "totals.added",
@@ -857,20 +858,22 @@
       "paths": [
         "base",
         "base.exists",
-        "base.revision",
+        "base.etag",
         "base.size",
         "base.binary",
         "base.submodule",
         "base.truncated",
+        "base.mime",
         "base.text",
         "base.contents",
         "head",
         "head.exists",
-        "head.revision",
+        "head.etag",
         "head.size",
         "head.binary",
         "head.submodule",
         "head.truncated",
+        "head.mime",
         "head.text",
         "head.contents",
         "error"
@@ -910,13 +913,13 @@
         }
       ],
       "paths": [
-        "entries",
-        "entries.path",
-        "entries.name",
-        "entries.isGit",
-        "entries.registered",
-        "completion",
-        "truncated"
+        "items",
+        "items.path",
+        "items.name",
+        "items.git",
+        "items.registered",
+        "more",
+        "completion"
       ]
     },
     {
@@ -925,7 +928,7 @@
       "watch": false,
       "args": [
         {
-          "name": "projectId",
+          "name": "project",
           "type": "string",
           "doc": "A Git project's id, as project.list gives it."
         },
@@ -943,15 +946,15 @@
         }
       ],
       "paths": [
-        "entries",
-        "entries.path",
-        "entries.isDir",
-        "entries.fileCount",
-        "entries.fileCountCapped",
-        "entries.included",
-        "entries.matchesText",
-        "entries.pathPositions",
-        "truncated",
+        "items",
+        "items.path",
+        "items.dir",
+        "items.fileCount",
+        "items.fileCountCapped",
+        "items.included",
+        "items.matchesText",
+        "items.pathPositions",
+        "more",
         "textFiles",
         "textFilesCapped",
         "textError"
@@ -965,7 +968,7 @@
         {
           "name": "checkouts",
           "type": "list of string",
-          "doc": "As for file.search, with the one that the text is about first. If another one is gone, the first is looked in alone, since nobody could tell that a match elsewhere is the only one."
+          "doc": "As for file.match, with the one that the text is about first. If another one is gone, the first is looked in alone, since nobody could tell that a match elsewhere is the only one."
         },
         {
           "name": "path",
@@ -980,12 +983,114 @@
         }
       ],
       "paths": [
-        "matches",
-        "matches.projectId",
-        "matches.checkout",
-        "matches.path",
-        "matches.ignored",
+        "items",
+        "items.projectId",
+        "items.checkout",
+        "items.path",
+        "items.ignored",
         "more"
+      ]
+    },
+    {
+      "name": "file.match",
+      "doc": "The files and folders of some checkouts whose names match a query, best first, as the app's file finder ranks them. Cheap enough to ask at each key press. Without a query it is what is at the top.",
+      "watch": false,
+      "args": [
+        {
+          "name": "checkouts",
+          "type": "list of string",
+          "doc": "The paths of the checkouts to look in, as git.worktrees gives them, of any projects: 1 to 16. Between equal matches the earlier one is first."
+        },
+        {
+          "name": "query",
+          "type": "string",
+          "optional": true,
+          "doc": "Up to 8 words, each of which matches letters of the path in their order. With several checkouts the first or the last words may be a project's name."
+        },
+        {
+          "name": "filesOnly",
+          "type": "bool",
+          "optional": true,
+          "doc": "No folders."
+        },
+        {
+          "name": "limit",
+          "type": "number",
+          "optional": true,
+          "doc": "At most this many, up to 200. 50 if left out."
+        }
+      ],
+      "paths": [
+        "items",
+        "items.projectId",
+        "items.checkout",
+        "items.path",
+        "items.dir",
+        "items.ignored",
+        "items.pathPositions",
+        "items.projectPositions",
+        "more",
+        "includedCapped"
+      ]
+    },
+    {
+      "name": "file.match.text",
+      "doc": "The lines of some checkouts' files that contain a text, file by file. It comes in one answer, after up to 12 seconds in a large checkout: an abort stops the search, so give up on the one before when the user types on.",
+      "watch": false,
+      "args": [
+        {
+          "name": "checkouts",
+          "type": "list of string",
+          "doc": "As for file.match. The files of the first one come first."
+        },
+        {
+          "name": "query",
+          "type": "string",
+          "doc": "One line of up to 500 characters. Without matchCase an upper-case letter in it makes the case matter."
+        },
+        {
+          "name": "matchCase",
+          "type": "bool",
+          "optional": true
+        },
+        {
+          "name": "wholeWord",
+          "type": "bool",
+          "optional": true
+        },
+        {
+          "name": "regex",
+          "type": "bool",
+          "optional": true,
+          "doc": "query is a regular expression in the syntax of ripgrep, without look-around and back-references."
+        },
+        {
+          "name": "limit",
+          "type": "number",
+          "optional": true,
+          "doc": "At most this many lines, up to 2000. 500 if left out."
+        }
+      ],
+      "paths": [
+        "items",
+        "items.projectId",
+        "items.checkout",
+        "items.path",
+        "items.ignored",
+        "items.lines",
+        "items.lines.line",
+        "items.lines.text",
+        "items.lines.ranges",
+        "items.lines.ranges.start",
+        "items.lines.ranges.end",
+        "items.lines.cutStart",
+        "items.lines.cutEnd",
+        "items.lineCount",
+        "items.lineCountCapped",
+        "more",
+        "timedOut",
+        "caseSensitive",
+        "includedCapped"
       ]
     },
     {
@@ -1023,129 +1128,28 @@
           "doc": "Read the last length bytes in place of an offset, for text from the first line that begins in them."
         },
         {
-          "name": "revision",
+          "name": "etag",
           "type": "string",
           "optional": true,
-          "doc": "Only read this revision, from file.stat or an earlier part. If the file has another one, also when it changes during the read, the error is changed. Give it for every part after the first."
+          "doc": "Only read the file as it was at this etag, from file.stat or an earlier part. If the file has another one, also when it changes during the read, the error is changed. Give it for every part after the first."
         },
         {
           "name": "after",
           "type": "string",
           "optional": true,
-          "doc": "The mark of an earlier part, in place of an offset: go on where that part ended. Only if the file still has the bytes the mark stands for, so it has grown since or is the same. Otherwise it was cut or written anew, and the error is changed. Takes no offset and no tail. Give no revision to follow a file that grows."
+          "doc": "The mark of an earlier part, in place of an offset: go on where that part ended. Only if the file still has the bytes the mark stands for, so it has grown since or is the same. Otherwise it was cut or written anew, and the error is changed. Takes no offset and no tail. Give no etag to follow a file that grows."
         }
       ],
       "paths": [
-        "revision",
+        "etag",
         "size",
         "offset",
         "next",
         "mark",
         "binary",
+        "mime",
         "text",
         "contents"
-      ]
-    },
-    {
-      "name": "file.search",
-      "doc": "The files and folders of some checkouts whose names match a query, best first, as the app's file finder ranks them. Cheap enough to ask at each key press. Without a query it is what is at the top.",
-      "watch": false,
-      "args": [
-        {
-          "name": "checkouts",
-          "type": "list of string",
-          "doc": "The paths of the checkouts to look in, as git.worktrees gives them, of any projects: 1 to 16. Between equal matches the earlier one is first."
-        },
-        {
-          "name": "query",
-          "type": "string",
-          "optional": true,
-          "doc": "Up to 8 words, each of which matches letters of the path in their order. With several checkouts the first or the last words may be a project's name."
-        },
-        {
-          "name": "filesOnly",
-          "type": "bool",
-          "optional": true,
-          "doc": "No folders."
-        },
-        {
-          "name": "limit",
-          "type": "number",
-          "optional": true,
-          "doc": "At most this many, up to 200. 50 if left out."
-        }
-      ],
-      "paths": [
-        "matches",
-        "matches.projectId",
-        "matches.checkout",
-        "matches.path",
-        "matches.isDir",
-        "matches.ignored",
-        "matches.pathPositions",
-        "matches.projectPositions",
-        "truncated",
-        "includedCapped"
-      ]
-    },
-    {
-      "name": "file.search.text",
-      "doc": "The lines of some checkouts' files that contain a text, file by file. It comes in one answer, after up to 12 seconds in a large checkout: an abort stops the search, so give up on the one before when the user types on.",
-      "watch": false,
-      "args": [
-        {
-          "name": "checkouts",
-          "type": "list of string",
-          "doc": "As for file.search. The files of the first one come first."
-        },
-        {
-          "name": "query",
-          "type": "string",
-          "doc": "One line of up to 500 characters. Without matchCase an upper-case letter in it makes the case matter."
-        },
-        {
-          "name": "matchCase",
-          "type": "bool",
-          "optional": true
-        },
-        {
-          "name": "wholeWord",
-          "type": "bool",
-          "optional": true
-        },
-        {
-          "name": "regex",
-          "type": "bool",
-          "optional": true,
-          "doc": "query is a regular expression in the syntax of ripgrep, without look-around and back-references."
-        },
-        {
-          "name": "limit",
-          "type": "number",
-          "optional": true,
-          "doc": "At most this many lines, up to 2000. 500 if left out."
-        }
-      ],
-      "paths": [
-        "files",
-        "files.projectId",
-        "files.checkout",
-        "files.path",
-        "files.ignored",
-        "files.lines",
-        "files.lines.line",
-        "files.lines.text",
-        "files.lines.ranges",
-        "files.lines.ranges.start",
-        "files.lines.ranges.end",
-        "files.lines.cutStart",
-        "files.lines.cutEnd",
-        "files.lineCount",
-        "files.lineCountCapped",
-        "truncated",
-        "timedOut",
-        "caseSensitive",
-        "includedCapped"
       ]
     },
     {
@@ -1169,10 +1173,10 @@
         "path",
         "realPath",
         "exists",
-        "isDir",
+        "dir",
         "size",
         "modifiedAt",
-        "revision",
+        "etag",
         "mime",
         "media",
         "viewable",
@@ -1182,11 +1186,11 @@
     },
     {
       "name": "git.changes",
-      "doc": "The files of one checkout with changes that are not committed, and a revision that moves whenever a comparison in it could have another result: a file was saved, something was staged, committed or checked out, or a branch, a tag or the base branch moved. Watch it and run git.compare again. While nothing changes it starts no Git command.",
+      "doc": "The files of one checkout with changes that are not committed, and an etag that moves whenever a comparison in it could have another result: a file was saved, something was staged, committed or checked out, or a branch, a tag or the base branch moved. Watch it and run git.compare again. While nothing changes it starts no Git command.",
       "watch": true,
       "args": [
         {
-          "name": "projectId",
+          "name": "project",
           "type": "string",
           "doc": "The project's id, as project.list gives it."
         },
@@ -1197,14 +1201,14 @@
         }
       ],
       "paths": [
-        "files",
-        "files.path",
-        "files.oldPath",
-        "files.status",
-        "filesTruncated",
+        "items",
+        "items.path",
+        "items.oldPath",
+        "items.status",
+        "more",
         "error",
         "readAt",
-        "revision"
+        "etag"
       ]
     },
     {
@@ -1213,7 +1217,7 @@
       "watch": false,
       "args": [
         {
-          "name": "projectId",
+          "name": "project",
           "type": "string",
           "doc": "The project's id, as project.list gives it."
         },
@@ -1246,7 +1250,7 @@
       "watch": false,
       "args": [
         {
-          "name": "projectId",
+          "name": "project",
           "type": "string",
           "doc": "The project's id, as project.list gives it."
         },
@@ -1289,16 +1293,17 @@
         "head.kind",
         "head.ref",
         "head.commit",
-        "files",
-        "files.path",
-        "files.oldPath",
-        "files.status",
-        "files.added",
-        "files.deleted",
-        "files.binary",
-        "files.submodule",
-        "files.baseRevision",
-        "files.headRevision",
+        "items",
+        "items.path",
+        "items.oldPath",
+        "items.status",
+        "items.added",
+        "items.deleted",
+        "items.binary",
+        "items.submodule",
+        "items.baseEtag",
+        "items.headEtag",
+        "more",
         "next",
         "totals",
         "totals.files",
@@ -1315,7 +1320,7 @@
       "watch": false,
       "args": [
         {
-          "name": "projectId",
+          "name": "project",
           "type": "string",
           "doc": "The project's id, as project.list gives it."
         },
@@ -1335,19 +1340,20 @@
           "doc": "Relative to the checkout. Never inside .git, and a file on disk never outside the checkout, also not through a symlink. What file.read refuses is invalid, on every side."
         },
         {
-          "name": "revision",
+          "name": "etag",
           "type": "string",
           "optional": true,
-          "doc": "Only read this revision, baseRevision or headRevision of git.compare. If the side has another one by now, the error is changed: compare again."
+          "doc": "Only read the side as it was at this etag, baseEtag or headEtag of git.compare. If the side has another one by now, the error is changed: compare again."
         }
       ],
       "paths": [
         "exists",
-        "revision",
+        "etag",
         "size",
         "binary",
         "submodule",
         "truncated",
+        "mime",
         "text",
         "contents"
       ]
@@ -1358,7 +1364,7 @@
       "watch": false,
       "args": [
         {
-          "name": "projectId",
+          "name": "project",
           "type": "string",
           "doc": "The project's id, as project.list gives it."
         },
@@ -1395,14 +1401,15 @@
         "head.kind",
         "head.ref",
         "head.commit",
-        "commits",
-        "commits.commit",
-        "commits.shortCommit",
-        "commits.parents",
-        "commits.shallow",
-        "commits.subject",
-        "commits.author",
-        "commits.authoredAt",
+        "items",
+        "items.commit",
+        "items.shortCommit",
+        "items.parents",
+        "items.shallow",
+        "items.subject",
+        "items.author",
+        "items.authoredAt",
+        "more",
         "next",
         "total"
       ]
@@ -1428,7 +1435,7 @@
         "branch",
         "queuedAt",
         "startedAt",
-        "finishedAt",
+        "endedAt",
         "summary",
         "url"
       ]
@@ -1454,7 +1461,7 @@
       "watch": true,
       "args": [
         {
-          "name": "projectId",
+          "name": "project",
           "type": "string",
           "optional": true,
           "doc": "Only those of one project, by its id as project.list gives it."
@@ -1477,7 +1484,7 @@
         "operations.branch",
         "operations.queuedAt",
         "operations.startedAt",
-        "operations.finishedAt",
+        "operations.endedAt",
         "operations.summary",
         "operations.url"
       ]
@@ -1488,7 +1495,7 @@
       "watch": true,
       "args": [
         {
-          "name": "projectId",
+          "name": "project",
           "type": "string",
           "doc": "The project's id, as project.list gives it."
         },
@@ -1502,10 +1509,11 @@
       "paths": [
         "defaultBranch",
         "defaultRef",
-        "refs",
-        "refs.name",
-        "refs.remote",
-        "refs.committedAt",
+        "items",
+        "items.name",
+        "items.remote",
+        "items.committedAt",
+        "more",
         "next",
         "total"
       ]
@@ -1516,7 +1524,7 @@
       "watch": true,
       "args": [
         {
-          "name": "projectId",
+          "name": "project",
           "type": "string",
           "doc": "The project's id, as project.list gives it."
         },
@@ -1570,7 +1578,7 @@
       "watch": true,
       "args": [
         {
-          "name": "projectId",
+          "name": "project",
           "type": "string",
           "doc": "Any registered project's id, as project.list gives it."
         }
@@ -1897,7 +1905,7 @@
         "devBuild.command",
         "devBuild.state",
         "devBuild.exitCode",
-        "devBuild.finishedAt",
+        "devBuild.endedAt",
         "protocol",
         "capabilities",
         "minHostVersion",
@@ -1992,7 +2000,7 @@
         "plugins.devBuild.command",
         "plugins.devBuild.state",
         "plugins.devBuild.exitCode",
-        "plugins.devBuild.finishedAt",
+        "plugins.devBuild.endedAt",
         "plugins.protocol",
         "plugins.capabilities",
         "plugins.minHostVersion",
@@ -2850,7 +2858,7 @@
       ],
       "paths": [
         "path",
-        "isRepo",
+        "git",
         "childRepos",
         "childRepos.path",
         "childRepos.name"
@@ -2893,7 +2901,7 @@
         "owners.kind",
         "owners.allowed",
         "owners.known",
-        "stale"
+        "fetchedAt"
       ]
     },
     {
@@ -3264,7 +3272,7 @@
         "installed.description",
         "installed.by",
         "installed.version",
-        "installed.lastUpdated",
+        "installed.updatedAt",
         "installed.dir",
         "installed.scope",
         "installed.skills",
@@ -3272,14 +3280,14 @@
         "installed.needsSetup",
         "installed.update",
         "installed.update.version",
-        "installed.update.lastUpdated",
+        "installed.update.updatedAt",
         "installed.update.commitSha",
         "pluginsError"
       ]
     },
     {
       "name": "skill.registries",
-      "doc": "The marketplaces that Claude Code has. readAt moves about once an hour.",
+      "doc": "The marketplaces that Claude Code has. The app fetches them about once an hour, and readAt and fetchedAt move then.",
       "watch": true,
       "args": [],
       "paths": [
@@ -3295,9 +3303,10 @@
         "registries.skills",
         "registries.shallow",
         "registries.readAt",
-        "registries.refreshedAt",
+        "registries.fetchedAt",
         "registries.error",
         "registries.issues",
+        "refreshing",
         "error",
         "expectedMarketplace"
       ]
@@ -3338,23 +3347,24 @@
         }
       ],
       "paths": [
-        "entries",
-        "entries.kind",
-        "entries.tier",
-        "entries.name",
-        "entries.description",
-        "entries.by",
-        "entries.version",
-        "entries.declaredVersion",
-        "entries.lastUpdated",
-        "entries.registry",
-        "entries.path",
-        "entries.keywords",
-        "entries.skills",
-        "entries.setupScript",
-        "entries.state",
-        "entries.installedVersion",
-        "entries.updateVersion",
+        "items",
+        "items.kind",
+        "items.tier",
+        "items.name",
+        "items.description",
+        "items.by",
+        "items.version",
+        "items.declaredVersion",
+        "items.updatedAt",
+        "items.registry",
+        "items.path",
+        "items.keywords",
+        "items.skills",
+        "items.setupScript",
+        "items.state",
+        "items.installedVersion",
+        "items.updateVersion",
+        "more",
         "total"
       ]
     },
@@ -3381,7 +3391,7 @@
         "state",
         "exitCode",
         "startedAt",
-        "exitedAt",
+        "endedAt",
         "altScreen",
         "busy",
         "kind",
@@ -3417,7 +3427,7 @@
         "terminals.state",
         "terminals.exitCode",
         "terminals.startedAt",
-        "terminals.exitedAt",
+        "terminals.endedAt",
         "terminals.altScreen",
         "terminals.busy",
         "terminals.kind",
@@ -4844,9 +4854,9 @@
         "enabled",
         "disabledReason",
         "releaseRepo",
-        "checking",
-        "lastCheckedAt",
-        "lastCheckError",
+        "refreshing",
+        "fetchedAt",
+        "error",
         "notesUrl",
         "progress",
         "failureReason"
@@ -4898,11 +4908,11 @@
   ],
   "texts": {
     "action.get": "action.get (read and watch): One action.\n  id: string. The action's id, as action.list gives it.",
-    "action.last": "action.last (read and watch): The action that a thread's card in the app offers to run again: the last one the user ran in the thread, or else in its project, or else the project's first.\n  projectId: string. The project's id, as project.list gives it.\n  [threadId]: string. The thread whose card it is. Without one, only the project counts.",
-    "action.list": "action.list (read and watch): The actions of one project or of all, each with the last time it ran. The runs of now are in action.runs.\n  [projectId]: string. The project's id, as project.list gives it. Every project's if left out.",
+    "action.last": "action.last (read and watch): The action that a thread's card in the app offers to run again: the last one the user ran in the thread, or else in its project, or else the project's first.\n  project: string. The project's id, as project.list gives it.\n  [thread]: string. The thread whose card it is, by its id. Without one, only the project counts.",
+    "action.list": "action.list (read and watch): The actions of one project or of all, each with the last time it ran. The runs of now are in action.runs.\n  [project]: string. The project's id, as project.list gives it. Every project's if left out.",
     "action.run.get": "action.run.get (read and watch): One run of an action. Watch it to hear when it ends.\n  id: string. The run's id, as action.runs gives it.",
     "action.run.output": "action.run.output (read and watch): What a run in the background printed: whole lines from the end, or further back with before. A watch has them as it prints, at most about ten times a second. A run in a terminal is invalid here: read terminal.text with its terminalId.\n  id: string. The run's id, as action.runs gives it.\n  [limit]: number. At most this many bytes. 16384 if left out, 65536 at most.\n  [before]: number. Only what was printed before this position: the start of what you have, to read further back. Without it you get the newest.",
-    "action.runs": "action.runs (read and watch): The runs of one project's actions or of all, newest first, those that ended too. The app forgets them when it restarts, and keeps the newest 50 of a project. What one printed is in action.run.output.\n  [projectId]: string. The project's id, as project.list gives it. Every project's if left out.",
+    "action.runs": "action.runs (read and watch): The runs of one project's actions or of all, newest first, those that ended too. The app forgets them when it restarts, and keeps the newest 50 of a project. What one printed is in action.run.output.\n  [project]: string. The project's id, as project.list gives it. Every project's if left out.",
     "backdrop.list": "backdrop.list (read and watch): The pictures the user added as backdrops. The setting appearance.backdrop_file names the one in use.",
     "backdrop.read": "backdrop.read (read only): One of those pictures, up to 1 MiB at a time.\n  name: string\n  [offset]: number. The byte to begin at: the next of the part before.",
     "checkout.skills": "checkout.skills (read only): The skills and commands in the .claude folders of some checkouts and of the user: what they offer after a slash beside Claude Code's own and those of plugins.\n  [checkouts]: list of string. The paths of checkouts, as git.worktrees gives them, up to 16. One that is gone is passed over.\n  [user]: bool. Also those in the home folder.",
@@ -4910,7 +4920,7 @@
     "daemon.version": "daemon.version (read only): The version of Code Foundry that runs, and its source.",
     "dictation.session": "dictation.session (read and watch): What the user dictates, phrase by phrase, wherever it goes. After a session ends it stays here until the next one begins or the app's daemon restarts.",
     "dictation.status": "dictation.status (read and watch): Whether dictation can be used, and what with: the model, the microphones and the permission of macOS. While the model is downloaded model.download moves often: select what you show.",
-    "editor.icon": "editor.icon (read only): The icon of one of them, or of Finder. An editor whose icon cannot be read is not-found.\n  bundleId: string. As editor.list gives it, or com.apple.finder.",
+    "editor.icon": "editor.icon (read only): The icon of one of them, or of Finder. An editor whose icon cannot be read is not-found.\n  bundle: string. The app's bundle id, as editor.list gives it, or com.apple.finder.",
     "editor.list": "editor.list (read only): The editors installed on this Mac that the app can open a folder or a file in.\n  [refresh]: bool. Looks again, for one that was installed since the app last looked. Only when the user asks for it.",
     "ember.archive.list": "ember.archive.list (read and watch): Ember's chats from before it was reset, newest first.",
     "ember.archive.read": "ember.archive.read (read only): One of those chats, 50 messages at a time, the oldest first.\n  id: string. As ember.archive.list gives it.\n  [offset]: number. nextOffset of the page before.",
@@ -4927,23 +4937,23 @@
     "ember.task.version.file": "ember.task.version.file (read only): Both sides of one file of a saved result. A file of the list whose contents were not saved is not-found.\n  id: string. The task's id.\n  version: number. As ember.task.versions gives it.\n  path: string. As files has it.",
     "ember.task.versions": "ember.task.versions (read and watch): The results that were saved when a task was completed, newest first. Ember keeps the last 20 of a task.\n  id: string. The task's id, as ember.board gives it: t- and 8 hex digits.",
     "file.directories": "file.directories (read only): The folders that complete a path as the user types it, in the home folder only. One that does not exist or cannot be listed has none.\n  prefix: string. The path as typed, absolute or with ~. After its last slash is the start of a name, in any case. Names that begin with a dot are only there if it does.",
-    "file.ignored": "file.ignored (read only): What Git ignores in a project's main checkout, as the app suggests it for the files that searches include, and what a pattern would include.\n  projectId: string. A Git project's id, as project.list gives it.\n  [text]: string. What to look for, and the pattern to try.\n  [limit]: number. At most this many, up to 100. 20 if left out.",
-    "file.infer": "file.infer (read only): The files that a relative path in a text may mean: those whose path is that one or ends in it, and that file.stat calls viewable. Only if the first checkout has none are the others looked in.\n  checkouts: list of string. As for file.search, with the one that the text is about first. If another one is gone, the first is looked in alone, since nobody could tell that a match elsewhere is the only one.\n  path: string. Relative and plain: main.go or src/main.go, with no ./ and no .. in it.\n  [offset]: number. How many matches to pass over, to go on after an answer with more.",
-    "file.read": "file.read (read only): The contents of a file, or a part of it. The parts from next to next, until there is none, are the file byte for byte. Nothing at the path is not-found. A folder, a pipe and a device are invalid, and so is what file.stat refuses.\n  path: string. Absolute, or relative to base. A path that is ~ or begins with ~/ is in the home folder. Any other ~ is a plain character.\n  [base]: string. The folder a relative path starts from, such as a checkout's: absolute, or with ~ as in path. A relative path needs it, since a page has no folder of its own. Any other path ignores it.\n  [offset]: number. The byte to begin at. One past the end gives an empty part at the end.\n  [length]: number. The most bytes to read: 1 MiB if left out, and never more, but at least one character of a text. A part can be shorter, so go by next.\n  [tail]: bool. Read the last length bytes in place of an offset, for text from the first line that begins in them.\n  [revision]: string. Only read this revision, from file.stat or an earlier part. If the file has another one, also when it changes during the read, the error is changed. Give it for every part after the first.\n  [after]: string. The mark of an earlier part, in place of an offset: go on where that part ended. Only if the file still has the bytes the mark stands for, so it has grown since or is the same. Otherwise it was cut or written anew, and the error is changed. Takes no offset and no tail. Give no revision to follow a file that grows.",
-    "file.search": "file.search (read only): The files and folders of some checkouts whose names match a query, best first, as the app's file finder ranks them. Cheap enough to ask at each key press. Without a query it is what is at the top.\n  checkouts: list of string. The paths of the checkouts to look in, as git.worktrees gives them, of any projects: 1 to 16. Between equal matches the earlier one is first.\n  [query]: string. Up to 8 words, each of which matches letters of the path in their order. With several checkouts the first or the last words may be a project's name.\n  [filesOnly]: bool. No folders.\n  [limit]: number. At most this many, up to 200. 50 if left out.",
-    "file.search.text": "file.search.text (read only): The lines of some checkouts' files that contain a text, file by file. It comes in one answer, after up to 12 seconds in a large checkout: an abort stops the search, so give up on the one before when the user types on.\n  checkouts: list of string. As for file.search. The files of the first one come first.\n  query: string. One line of up to 500 characters. Without matchCase an upper-case letter in it makes the case matter.\n  [matchCase]: bool\n  [wholeWord]: bool\n  [regex]: bool. query is a regular expression in the syntax of ripgrep, without look-around and back-references.\n  [limit]: number. At most this many lines, up to 2000. 500 if left out.",
+    "file.ignored": "file.ignored (read only): What Git ignores in a project's main checkout, as the app suggests it for the files that searches include, and what a pattern would include.\n  project: string. A Git project's id, as project.list gives it.\n  [text]: string. What to look for, and the pattern to try.\n  [limit]: number. At most this many, up to 100. 20 if left out.",
+    "file.infer": "file.infer (read only): The files that a relative path in a text may mean: those whose path is that one or ends in it, and that file.stat calls viewable. Only if the first checkout has none are the others looked in.\n  checkouts: list of string. As for file.match, with the one that the text is about first. If another one is gone, the first is looked in alone, since nobody could tell that a match elsewhere is the only one.\n  path: string. Relative and plain: main.go or src/main.go, with no ./ and no .. in it.\n  [offset]: number. How many matches to pass over, to go on after an answer with more.",
+    "file.match": "file.match (read only): The files and folders of some checkouts whose names match a query, best first, as the app's file finder ranks them. Cheap enough to ask at each key press. Without a query it is what is at the top.\n  checkouts: list of string. The paths of the checkouts to look in, as git.worktrees gives them, of any projects: 1 to 16. Between equal matches the earlier one is first.\n  [query]: string. Up to 8 words, each of which matches letters of the path in their order. With several checkouts the first or the last words may be a project's name.\n  [filesOnly]: bool. No folders.\n  [limit]: number. At most this many, up to 200. 50 if left out.",
+    "file.match.text": "file.match.text (read only): The lines of some checkouts' files that contain a text, file by file. It comes in one answer, after up to 12 seconds in a large checkout: an abort stops the search, so give up on the one before when the user types on.\n  checkouts: list of string. As for file.match. The files of the first one come first.\n  query: string. One line of up to 500 characters. Without matchCase an upper-case letter in it makes the case matter.\n  [matchCase]: bool\n  [wholeWord]: bool\n  [regex]: bool. query is a regular expression in the syntax of ripgrep, without look-around and back-references.\n  [limit]: number. At most this many lines, up to 2000. 500 if left out.",
+    "file.read": "file.read (read only): The contents of a file, or a part of it. The parts from next to next, until there is none, are the file byte for byte. Nothing at the path is not-found. A folder, a pipe and a device are invalid, and so is what file.stat refuses.\n  path: string. Absolute, or relative to base. A path that is ~ or begins with ~/ is in the home folder. Any other ~ is a plain character.\n  [base]: string. The folder a relative path starts from, such as a checkout's: absolute, or with ~ as in path. A relative path needs it, since a page has no folder of its own. Any other path ignores it.\n  [offset]: number. The byte to begin at. One past the end gives an empty part at the end.\n  [length]: number. The most bytes to read: 1 MiB if left out, and never more, but at least one character of a text. A part can be shorter, so go by next.\n  [tail]: bool. Read the last length bytes in place of an offset, for text from the first line that begins in them.\n  [etag]: string. Only read the file as it was at this etag, from file.stat or an earlier part. If the file has another one, also when it changes during the read, the error is changed. Give it for every part after the first.\n  [after]: string. The mark of an earlier part, in place of an offset: go on where that part ended. Only if the file still has the bytes the mark stands for, so it has grown since or is the same. Otherwise it was cut or written anew, and the error is changed. Takes no offset and no tail. Give no etag to follow a file that grows.",
     "file.stat": "file.stat (read and watch): What is at a path: a file, a folder or nothing. A watch tells when it is edited, replaced, removed or made, within about a second, and never has the contents. Anything else there, such as a pipe or a device, is invalid, and so is a path no page may read: keys and tokens in the home folder and Code Foundry's own data.\n  path: string. Absolute, or relative to base. A path that is ~ or begins with ~/ is in the home folder. Any other ~ is a plain character.\n  [base]: string. The folder a relative path starts from, such as a checkout's: absolute, or with ~ as in path. A relative path needs it, since a page has no folder of its own. Any other path ignores it.",
-    "git.changes": "git.changes (read and watch): The files of one checkout with changes that are not committed, and a revision that moves whenever a comparison in it could have another result: a file was saved, something was staged, committed or checked out, or a branch, a tag or the base branch moved. Watch it and run git.compare again. While nothing changes it starts no Git command.\n  projectId: string. The project's id, as project.list gives it.\n  worktree: string. The checkout's path, as git.worktrees gives it.",
-    "git.commit": "git.commit (read only): One commit with its whole message, author, date and parents. A commit never changes, so ask once.\n  projectId: string. The project's id, as project.list gives it.\n  worktree: string. The checkout's path, as git.worktrees gives it.\n  commit: string. The full SHA, as git.log, git.compare or git.worktrees gives it. Anything else is invalid.",
-    "git.compare": "git.compare (read only): The files that differ between two sides of a checkout, with their counts. Either side is the merge base, the files on disk, the index, or any branch, tag or commit. The contents come from git.file.\n  projectId: string. The project's id, as project.list gives it.\n  worktree: string. The checkout's path, as git.worktrees gives it.\n  [base]: {kind, [ref]}. The old side. {kind: \"merge-base\"} if left out.\n  [head]: {kind, [ref]}. The new side. {kind: \"working-tree\"} if left out. Without both the comparison is everything the branch changed, committed or not.\n  [paths]: list of string. Only these files and folders, relative to the checkout. They are names, not patterns. One that file.read refuses is invalid.\n  [after]: string. next of the page before, with the same other arguments. If the comparison has another result by now, the error is changed: start again without it.",
-    "git.file": "git.file (read only): One side of one file of a checkout: up to 1 MiB of its contents. A side without the file is a result with exists false, not an error.\n  projectId: string. The project's id, as project.list gives it.\n  worktree: string. The checkout's path, as git.worktrees gives it.\n  source: {kind, [ref]}. The side to read. For a comparison that is its base or head argument. To pin a commit, give {kind: \"ref\", ref: commit}.\n  path: string. Relative to the checkout. Never inside .git, and a file on disk never outside the checkout, also not through a symlink. What file.read refuses is invalid, on every side.\n  [revision]: string. Only read this revision, baseRevision or headRevision of git.compare. If the side has another one by now, the error is changed: compare again.",
-    "git.log": "git.log (read only): The commits that one side of a checkout has and the other does not, newest first, 500 at a time. With the sides of a git.compare they are the commits of that comparison.\n  projectId: string. The project's id, as project.list gives it.\n  worktree: string. The checkout's path, as git.worktrees gives it.\n  [base]: {kind, [ref]}. The side whose commits are left out. {kind: \"merge-base\"} if left out. {kind: \"empty\"} leaves out none, so that the result is the whole history of head.\n  [head]: {kind, [ref]}. The side whose commits are listed. {kind: \"working-tree\"} if left out. The files on disk and the index both stand for HEAD, as a base too: what is not committed is no commit and is not listed.\n  [after]: string. next of the page before, with the same other arguments. If a side is at another commit by now, the error is changed: start again without it.",
+    "git.changes": "git.changes (read and watch): The files of one checkout with changes that are not committed, and an etag that moves whenever a comparison in it could have another result: a file was saved, something was staged, committed or checked out, or a branch, a tag or the base branch moved. Watch it and run git.compare again. While nothing changes it starts no Git command.\n  project: string. The project's id, as project.list gives it.\n  worktree: string. The checkout's path, as git.worktrees gives it.",
+    "git.commit": "git.commit (read only): One commit with its whole message, author, date and parents. A commit never changes, so ask once.\n  project: string. The project's id, as project.list gives it.\n  worktree: string. The checkout's path, as git.worktrees gives it.\n  commit: string. The full SHA, as git.log, git.compare or git.worktrees gives it. Anything else is invalid.",
+    "git.compare": "git.compare (read only): The files that differ between two sides of a checkout, with their counts. Either side is the merge base, the files on disk, the index, or any branch, tag or commit. The contents come from git.file.\n  project: string. The project's id, as project.list gives it.\n  worktree: string. The checkout's path, as git.worktrees gives it.\n  [base]: {kind, [ref]}. The old side. {kind: \"merge-base\"} if left out.\n  [head]: {kind, [ref]}. The new side. {kind: \"working-tree\"} if left out. Without both the comparison is everything the branch changed, committed or not.\n  [paths]: list of string. Only these files and folders, relative to the checkout. They are names, not patterns. One that file.read refuses is invalid.\n  [after]: string. next of the page before, with the same other arguments. If the comparison has another result by now, the error is changed: start again without it.",
+    "git.file": "git.file (read only): One side of one file of a checkout: up to 1 MiB of its contents. A side without the file is a result with exists false, not an error.\n  project: string. The project's id, as project.list gives it.\n  worktree: string. The checkout's path, as git.worktrees gives it.\n  source: {kind, [ref]}. The side to read. For a comparison that is its base or head argument. To pin a commit, give {kind: \"ref\", ref: commit}.\n  path: string. Relative to the checkout. Never inside .git, and a file on disk never outside the checkout, also not through a symlink. What file.read refuses is invalid, on every side.\n  [etag]: string. Only read the side as it was at this etag, baseEtag or headEtag of git.compare. If the side has another one by now, the error is changed: compare again.",
+    "git.log": "git.log (read only): The commits that one side of a checkout has and the other does not, newest first, 500 at a time. With the sides of a git.compare they are the commits of that comparison.\n  project: string. The project's id, as project.list gives it.\n  worktree: string. The checkout's path, as git.worktrees gives it.\n  [base]: {kind, [ref]}. The side whose commits are left out. {kind: \"merge-base\"} if left out. {kind: \"empty\"} leaves out none, so that the result is the whole history of head.\n  [head]: {kind, [ref]}. The side whose commits are listed. {kind: \"working-tree\"} if left out. The files on disk and the index both stand for HEAD, as a base too: what is not committed is no commit and is not listed.\n  [after]: string. next of the page before, with the same other arguments. If a side is at another commit by now, the error is changed: start again without it.",
     "git.operation.get": "git.operation.get (read and watch): One of them. Watch it to hear how it ended. It is not-found after enough others have ended.\n  id: string. The operation's id, as git.operations gives it. The app counts anew when it restarts.",
     "git.operation.output": "git.operation.output (read and watch): The commands that one of them ran and what they printed, while it runs too. What a command prints comes when it ends.\n  id: string. The operation's id, as git.operations gives it. The app counts anew when it restarts.",
-    "git.operations": "git.operations (read and watch): The fetches, pulls, pushes and pull requests that the app is busy with, and the last one that ended in each checkout. Not what somebody does with Git elsewhere, and not the app's own fetches in between. Since the app started.\n  [projectId]: string. Only those of one project, by its id as project.list gives it.\n  [worktree]: string. Only those in one checkout, by its path as git.worktrees gives it.",
-    "git.refs": "git.refs (read and watch): A project's default branch and its branches, local ones and those of the remotes as of the app's last fetch: what the app's own picker for a side of a diff lists. Tags are not in it, and neither are commits, but a side may name them. While no branch moves, a watch starts no Git command.\n  projectId: string. The project's id, as project.list gives it.\n  [after]: string. next of the page before. If the branches are others by now, the error is changed: start again without it.",
-    "git.worktree": "git.worktree (read and watch): One checkout, as git.worktrees has it. A watch of it is woken by its own changes and not by those of the project's other checkouts. Reading starts no Git command.\n  projectId: string. The project's id, as project.list gives it.\n  worktree: string. The checkout's path, as git.worktrees gives it.",
-    "git.worktrees": "git.worktrees (read and watch): A project's checkouts with their branch, changed files and sync state. Reading starts no Git command.\n  projectId: string. Any registered project's id, as project.list gives it.",
+    "git.operations": "git.operations (read and watch): The fetches, pulls, pushes and pull requests that the app is busy with, and the last one that ended in each checkout. Not what somebody does with Git elsewhere, and not the app's own fetches in between. Since the app started.\n  [project]: string. Only those of one project, by its id as project.list gives it.\n  [worktree]: string. Only those in one checkout, by its path as git.worktrees gives it.",
+    "git.refs": "git.refs (read and watch): A project's default branch and its branches, local ones and those of the remotes as of the app's last fetch: what the app's own picker for a side of a diff lists. Tags are not in it, and neither are commits, but a side may name them. While no branch moves, a watch starts no Git command.\n  project: string. The project's id, as project.list gives it.\n  [after]: string. next of the page before. If the branches are others by now, the error is changed: start again without it.",
+    "git.worktree": "git.worktree (read and watch): One checkout, as git.worktrees has it. A watch of it is woken by its own changes and not by those of the project's other checkouts. Reading starts no Git command.\n  project: string. The project's id, as project.list gives it.\n  worktree: string. The checkout's path, as git.worktrees gives it.",
+    "git.worktrees": "git.worktrees (read and watch): A project's checkouts with their branch, changed files and sync state. Reading starts no Git command.\n  project: string. Any registered project's id, as project.list gives it.",
     "memory.get": "memory.get (read and watch): The user's standing preferences, which every thread is given when it starts. The user changes them with code-foundry memory add and remove, in Settings, or by editing the files.",
     "notification.get": "notification.get (read and watch): One notification, as notification.list has it. A closed one is kept for 30 days.\n  id: string",
     "notification.list": "notification.list (read and watch): The bell's notifications: those it shows, and those that are snoozed or wait for their time.\n  [closed]: number. How many of the closed ones to give as well, at most 500. None if left out.",
@@ -4978,7 +4988,7 @@
     "settings.get": "settings.get (read and watch): The settings as they apply, defaults included: those named in keys, or all. A watch with keys hears only when one of those changed.\n  [keys]: list of string. Such as appearance.theme. Every setting if left out. One that does not exist is the error not-found.",
     "settings.schema": "settings.schema (read and watch): What each setting is: its title, type, default and allowed values, and where the settings page shows it. It changes when a plugin's commands or the user's themes come or go.\n  [keys]: list of string. Such as appearance.theme. Every setting if left out. One that does not exist is the error not-found.",
     "skill.installed": "skill.installed (read and watch): The skills and Claude Code plugins on this Mac, with the update each has.",
-    "skill.registries": "skill.registries (read and watch): The marketplaces that Claude Code has. readAt moves about once an hour.",
+    "skill.registries": "skill.registries (read and watch): The marketplaces that Claude Code has. The app fetches them about once an hour, and readAt and fetchedAt move then.",
     "skill.search": "skill.search (read and watch): A search of what the marketplaces offer, best match first. It searches what the app read last.\n  [query]: string. Words that all have to be in the name, the description, the keywords or the author. Everything by name if left out.\n  [kind]: plugin or skill\n  [tier]: public or enterprise or community. enterprise or community. All of them if left out.\n  [limit]: number. 50 if left out, 500 at most.\n  [offset]: number. How many matches to skip.",
     "terminal.get": "terminal.get (read and watch): One terminal.\n  id: string. The terminal's id, as terminal.list gives it.",
     "terminal.list": "terminal.list (read and watch): The app's terminals, oldest first: shells, actions, plugins' and skills' own, also those that have exited and are still shown. The command that runs in a shell is not among what it tells, since its arguments can hold a secret.",
@@ -5064,9 +5074,9 @@
     "file.directories": "file.directories cannot be watched, only read",
     "file.ignored": "file.ignored cannot be watched, only read",
     "file.infer": "file.infer cannot be watched, only read",
+    "file.match": "file.match cannot be watched, only read",
+    "file.match.text": "file.match.text cannot be watched, only read",
     "file.read": "file.read cannot be watched, only read",
-    "file.search": "file.search cannot be watched, only read",
-    "file.search.text": "file.search.text cannot be watched, only read",
     "git.commit": "git.commit cannot be watched, only read",
     "git.compare": "git.compare cannot be watched, only read",
     "git.file": "git.file cannot be watched, only read",

@@ -41,7 +41,7 @@ it("answers every read about the app in the declared shape", async () => {
   for (const resource of Object.keys(appReads)) {
     if (resource !== "notification.get" || notification) expect(await read(resource, args[resource]), resource).toBeTypeOf("object");
   }
-  expect((await read<BackdropPart>("backdrop.read", args["backdrop.read"])).mimeType).toBe("image/png");
+  expect((await read<BackdropPart>("backdrop.read", args["backdrop.read"])).mime).toBe("image/png");
   stop.abort();
 });
 

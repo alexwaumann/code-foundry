@@ -21,14 +21,14 @@ func init() {
 type gitWorktrees struct{ Deps }
 
 func (gitWorktrees) Normalize(a *pageapi.GitWorktreesArgs) error {
-	if a.ProjectID == "" {
+	if a.Project == "" {
 		return errors.New("expected a project's id")
 	}
 	return nil
 }
 
 func (p gitWorktrees) Read(_ context.Context, a pageapi.GitWorktreesArgs) (pageapi.ProjectWorktrees, error) {
-	st, err := p.gitStatus(a.ProjectID)
+	st, err := p.gitStatus(a.Project)
 	if err != nil {
 		return pageapi.ProjectWorktrees{}, err
 	}
@@ -93,8 +93,8 @@ func worktree(c project.Checkout, runs []action.Run) pageapi.Worktree {
 
 // setup is the runs that the worktree at path was set up with: of the last thread it was made
 // for, if one was at this path before, and of an action the newest.
-func setup(path string, runs []action.Run) (out []pageapi.WorktreeSetup) {
-	thread, seen := "", map[string]bool{}
+func setup(path string, runs []action.Run) []pageapi.WorktreeSetup {
+	out, thread, seen := []pageapi.WorktreeSetup{}, "", map[string]bool{}
 	for _, r := range runs {
 		if r.Trigger != action.TriggerWorktreeCreate || r.Worktree != path || thread != "" && r.ThreadID != thread || seen[r.ActionID] {
 			continue
@@ -111,7 +111,7 @@ func setup(path string, runs []action.Run) (out []pageapi.WorktreeSetup) {
 }
 
 func (p gitWorktrees) Changes(a pageapi.GitWorktreesArgs) []plugin.Change {
-	return []plugin.Change{p.statusChange(a.ProjectID, ""), p.setupChange(func(r action.Run) bool { return r.ProjectID == a.ProjectID })}
+	return []plugin.Change{p.statusChange(a.Project, ""), p.setupChange(func(r action.Run) bool { return r.ProjectID == a.Project })}
 }
 
 // statusChange is a change of the checkout at path, or of any of the project's for "". Either

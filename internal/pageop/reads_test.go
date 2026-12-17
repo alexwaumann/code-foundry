@@ -63,7 +63,7 @@ func TestWrongArguments(t *testing.T) {
 		"workspace.list":  {`{"id":"w-1"}`},
 		"project.get":     {`{}`, `{"id":""}`},
 		"workspace.get":   {`{}`, `{"id":""}`},
-		"git.worktree":    {`{"projectId":"p"}`, `{"projectId":"p","worktree":""}`},
+		"git.worktree":    {`{"project":"p"}`, `{"project":"p","worktree":""}`},
 		"project.inspect": {`{}`, `{"path":""}`},
 		"pr.summary":      {`{}`, `{"repo":"nowhere","number":7}`, `{"repo":"o/r","number":0}`},
 		"repo.activity":   {`{}`, `{"repo":"nowhere"}`},
@@ -71,7 +71,7 @@ func TestWrongArguments(t *testing.T) {
 		"repo.search":     {`{}`, `{"query":" "}`, `{"query":"` + strings.Repeat("a", 257) + `"}`},
 
 		"action.get":           {`{}`, `{"id":""}`},
-		"action.last":          {`{}`, `{"threadId":"t"}`, `{"projectId":""}`},
+		"action.last":          {`{}`, `{"thread":"t"}`, `{"project":""}`},
 		"action.run.get":       {`{"id":""}`},
 		"action.run.output":    {`{"id":""}`, `{"id":"r","limit":0}`, `{"id":"r","before":0}`},
 		"terminal.get":         {`{"id":""}`},

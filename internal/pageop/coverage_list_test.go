@@ -57,8 +57,8 @@ var covered = map[string][]string{
 	"rpc Filesystem.InferFiles":            {"file.infer"},
 	"rpc Filesystem.ListDirectories":       {"file.directories"},
 	"rpc Filesystem.ListSkills":            {"checkout.skills"},
-	"rpc Filesystem.SearchFiles":           {"file.search"},
-	"rpc Filesystem.SearchText":            {"file.search.text"},
+	"rpc Filesystem.SearchFiles":           {"file.match"},
+	"rpc Filesystem.SearchText":            {"file.match.text"},
 	"rpc Filesystem.SuggestIncludeIgnored": {"file.ignored"},
 	"rpc Filesystem.ViewableFiles":         {"file.stat"},
 	"rpc Memory.Get":                       {"memory.get"},
@@ -176,10 +176,11 @@ var records = map[string]record{
 	"ActionRunRecord": {resource: "action.list", at: "actions.lastRun"},
 	"ActionRun": {
 		resource: "action.run.get",
-		as:       map[string]string{"output": "action.run.output text", "outputTruncated": "action.run.output first"},
+		as:       map[string]string{"output": "action.run.output text", "outputTruncated": "action.run.output first", "finishedAt": "endedAt"},
 	},
 	"Terminal": {
 		resource: "terminal.get",
+		as:       map[string]string{"exitedAt": "endedAt"},
 		without: map[string]string{
 			"foreground":  "a command line, whose arguments can hold a secret. busy says that there is one",
 			"lastCommand": "as foreground",
@@ -187,8 +188,8 @@ var records = map[string]record{
 	},
 	"GitOp": {
 		resource: "git.operation.get",
-		as:       map[string]string{"output": "git.operation.output text"},
-		without:  map[string]string{"durationMs": "from startedAt to finishedAt"},
+		as:       map[string]string{"output": "git.operation.output text", "finishedAt": "endedAt"},
+		without:  map[string]string{"durationMs": "from startedAt to endedAt"},
 	},
 	"EditorApp": {resource: "editor.list", at: "editors"},
 	"AppIcon": {
@@ -260,9 +261,9 @@ var records = map[string]record{
 		resource: "thread.removed", at: "threads",
 		as: map[string]string{"reportStatus": "report.status", "reportSummary": "report.summary", "reportData": "report.data", "reportAt": "report.at"},
 	},
-	"FileMatch":             {resource: "file.search", at: "matches"},
-	"TextFileMatch":         {resource: "file.search.text", at: "files"},
-	"TextLineMatch":         {resource: "file.search.text", at: "files.lines"},
+	"FileMatch":             {resource: "file.match", at: "items", as: map[string]string{"isDir": "dir"}},
+	"TextFileMatch":         {resource: "file.match.text", at: "items"},
+	"TextLineMatch":         {resource: "file.match.text", at: "items.lines"},
 	"EmberStatus":           {resource: "ember.status"},
 	"EmberTask":             {resource: "ember.task"},
 	"EmberTaskThread":       {resource: "ember.task", at: "thread"},
@@ -373,11 +374,11 @@ var records = map[string]record{
 		},
 	},
 	"Backdrop":        {resource: "backdrop.list", at: "backdrops"},
-	"UpdateStatus":    {resource: "update.get"},
+	"UpdateStatus":    {resource: "update.get", as: map[string]string{"checking": "refreshing", "lastCheckedAt": "fetchedAt", "lastCheckError": "error"}},
 	"Notification":    {resource: "notification.list", at: "notifications"}, // and notification.get
-	"InstalledSkill":  {resource: "skill.installed", at: "installed"},
-	"SkillEntry":      {resource: "skill.search", at: "entries"},
-	"SkillRegistry":   {resource: "skill.registries", at: "registries"},
+	"InstalledSkill":  {resource: "skill.installed", at: "installed", as: map[string]string{"lastUpdated": "updatedAt"}},
+	"SkillEntry":      {resource: "skill.search", at: "items", as: map[string]string{"lastUpdated": "updatedAt"}},
+	"SkillRegistry":   {resource: "skill.registries", at: "registries", as: map[string]string{"refreshedAt": "fetchedAt"}},
 	"VersionResponse": {resource: "daemon.version"},
 }
 

@@ -19,9 +19,9 @@ export interface ComparisonTarget extends CheckoutTarget {
 /** A file that differs, with its contents once `Diff` has shown it. */
 export type ComparisonFile = ComparedFile & DiffFile;
 
-export interface CheckoutComparison extends Omit<GitComparison, "files" | "next"> {
-  /** In the order of "git.compare", each ready for `Diff`. One that did not change is the same object as before. */
-  files: ComparisonFile[];
+export interface CheckoutComparison extends Omit<GitComparison, "items" | "next"> {
+  /** The files, in the order of "git.compare", each ready for `Diff`. One that did not change is the same object as before. */
+  items: ComparisonFile[];
   /** A long list comes in parts, and the files after these are still being read. */
   more: boolean;
 }
@@ -40,7 +40,7 @@ export interface ComparisonState {
 
 interface Side {
   path: string;
-  revision: string;
+  etag: string;
   text: string | null;
   binary: boolean;
   truncated: boolean;
@@ -50,7 +50,7 @@ interface Side {
 interface Held {
   compared: ComparedFile;
   file: ComparisonFile;
-  /** As they were last read, which can be at an earlier revision. */
+  /** As they were last read, which can be at an earlier etag. */
   base?: Side;
   head?: Side;
   reading: boolean;
@@ -63,14 +63,14 @@ const COMMIT = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/i;
 const isFixed = (source: DiffSource | undefined) => source?.kind === "empty" || (source?.kind === "ref" && COMMIT.test(source.ref ?? ""));
 
 /** Where a side of a file is, or null when it has none. */
-function placeOf({ path, oldPath, status, baseRevision, headRevision }: ComparedFile, side: LineSide): Pick<Side, "path" | "revision"> | null {
-  if (side === "head") return status === "deleted" ? null : { path, revision: headRevision };
-  return status === "added" || status === "untracked" ? null : { path: oldPath ?? path, revision: baseRevision };
+function placeOf({ path, oldPath, status, baseEtag, headEtag }: ComparedFile, side: LineSide): Pick<Side, "path" | "etag"> | null {
+  if (side === "head") return status === "deleted" ? null : { path, etag: headEtag };
+  return status === "added" || status === "untracked" ? null : { path: oldPath ?? path, etag: baseEtag };
 }
 
 const isCurrent = (compared: ComparedFile, side: LineSide, held: Side | undefined) => {
   const place = placeOf(compared, side);
-  return place === null || (held?.revision === place.revision && held.path === place.path);
+  return place === null || (held?.etag === place.etag && held.path === place.path);
 };
 
 /** The file for `Diff`, with the sides that were read, also when they are earlier ones. */
@@ -106,14 +106,14 @@ function openComparison(key: string) {
     const place = placeOf(one.compared, name);
     if (!target || !place || isCurrent(one.compared, name, one[name])) return one[name];
     const source = target[name] ?? { kind: name === "base" ? "merge-base" : "working-tree" };
-    const { exists, text, contents = "", binary, truncated } = await ask("git.file", { projectId: target.projectId, worktree: target.worktree, source, ...place }, open.signal);
+    const { exists, text, contents = "", binary, truncated } = await ask("git.file", { project: target.project, worktree: target.worktree, source, ...place }, open.signal);
     return { ...place, text: exists ? text ?? (binary ? "" : new TextDecoder().decode(bytes(contents))) : null, binary, truncated };
   }
 
   function put(one: Held, file: ComparisonFile) {
     if (held.get(file.path) !== one || !state.data) return;
     one.file = file;
-    set({ ...state, data: { ...state.data, files: state.data.files.map((other) => (other.path === file.path ? file : other)) } });
+    set({ ...state, data: { ...state.data, items: state.data.items.map((other) => (other.path === file.path ? file : other)) } });
   }
 
   async function load(one: Held): Promise<void> {
@@ -128,7 +128,7 @@ function openComparison(key: string) {
       if (head) one.head = head;
       put(one, drawn(one.compared, one, () => undefined));
     } catch (e) {
-      // The list is an old one by now. The next has the file's revisions.
+      // The list is an old one by now. The next has the file's etags.
       const changed = e instanceof Failure && e.code === "changed";
       one.again = changed || signal.aborted || e instanceof Cancelled;
       if (changed) later();
@@ -147,13 +147,13 @@ function openComparison(key: string) {
     return one;
   }
 
-  function show(compared: readonly ComparedFile[], { files: _, next, ...rest }: GitComparison) {
+  function show(compared: readonly ComparedFile[], { items: _, next: __, ...rest }: GitComparison) {
     held = new Map(compared.map((file) => [file.path, take(file)]));
-    const files = [...held.values()].map(({ file }) => file);
-    const { files: before, ...last } = state.data ?? { files: [] };
-    const all = { ...rest, more: next !== undefined };
-    const same = files.length === before.length && files.every((file, i) => file === before[i]) && JSON.stringify(all) === JSON.stringify(last);
-    set({ loading: false, data: same ? state.data : { files, ...all }, ...unwatched });
+    const items = [...held.values()].map(({ file }) => file);
+    const { items: before, ...last } = state.data ?? { items: [] };
+    const all = { ...rest };
+    const same = items.length === before.length && items.every((file, i) => file === before[i]) && JSON.stringify(all) === JSON.stringify(last);
+    set({ loading: false, data: same ? state.data : { items, ...all }, ...unwatched });
   }
 
   async function read(): Promise<void> {
@@ -165,13 +165,13 @@ function openComparison(key: string) {
     const { signal } = reading = new AbortController();
     const start = performance.now();
     // The first list shows as it comes, and a later one takes its place when all of it is here.
-    const shown = () => (!state.data || state.data.more ? state.data?.files.length ?? -1 : Infinity);
+    const shown = () => (!state.data || state.data.more ? state.data?.items.length ?? -1 : Infinity);
     try {
       const compared: ComparedFile[] = [];
       for (let after: string | undefined, more = true; more; more = after !== undefined) {
         const page = await ask("git.compare", { ...target, ...(target.paths && { paths: [...target.paths] }), ...(after !== undefined && { after }) } as Parameters<typeof ask<"git.compare">>[1], signal);
         if (signal.aborted) return;
-        compared.push(...page.files);
+        compared.push(...page.items);
         after = page.next;
         if (after === undefined || compared.length > shown()) show(compared, page);
       }
@@ -205,12 +205,12 @@ function openComparison(key: string) {
       let first = true;
       /** The watch has an answer, if only the last one. */
       let known = false;
-      const { projectId, worktree } = target;
+      const { project, worktree } = target;
       // What the watch says first is from before the list is read, so no change is between them.
-      const unwatch = isFixed(target.base) && isFixed(target.head) ? void read() : client.watch("git.changes", { projectId, worktree }, (changes) => {
+      const unwatch = isFixed(target.base) && isFixed(target.head) ? void read() : client.watch("git.changes", { project, worktree }, (changes) => {
         unwatched = changes.ok ? {} : { error: changes.error, code: changes.code };
         const last = seen;
-        if (changes.ok) seen = changes.data.revision;
+        if (changes.ok) seen = changes.data.etag;
         // The checkout is gone, or not for the page to read any more.
         const lost = changes.data === undefined && (known || (!changes.ok && changes.code === "untrusted"));
         known = changes.data !== undefined;
@@ -239,7 +239,7 @@ function openComparison(key: string) {
 
 /**
  * The files that differ between two sides of a checkout, as they are now: compared again after
- * each change, at the pace of the repository. Give `data.files` to `Diff`, which has the
+ * each change, at the pace of the repository. Give `data.items` to `Diff`, which has the
  * contents of a file read when it shows it. Null compares nothing. Holds one of the page's 16
  * watches, and none between two commits or with an empty side.
  */

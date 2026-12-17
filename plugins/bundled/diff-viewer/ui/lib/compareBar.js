@@ -16,10 +16,10 @@ function useRefs(projectId) {
         void (async () => {
             const names = [];
             for (let after, more = true; more; more = after !== undefined) {
-                const part = await view.read("git.refs", { projectId, ...(after !== undefined && { after }) }, stop);
+                const part = await view.read("git.refs", { project: projectId, ...(after !== undefined && { after }) }, stop);
                 if (stop.signal.aborted || !part.ok)
                     return;
-                names.push(...part.data.refs.map(({ name }) => name));
+                names.push(...part.data.items.map(({ name }) => name));
                 after = part.data.next;
                 setRefs([...names]);
             }

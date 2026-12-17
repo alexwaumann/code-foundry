@@ -16,7 +16,7 @@ export interface FileRange {
   /** The file is not text. */
   binary: boolean;
   /** The file's when it was read, as in "file.stat". */
-  revision: string;
+  etag: string;
 }
 /** `text` is empty for a binary file. What is not valid UTF-8 in it reads as �. */
 export interface FileText extends FileRange { text: string }
@@ -54,11 +54,11 @@ type State<T> = Pick<FileState<T>, "loading" | "data" | "error" | "code">;
  * again after each change that the watch tells of. A change during a read is read after it, so
  * that a file written to all the time still shows.
  */
-function follow<T extends { revision: string }>(target: FileTarget | null, watched: boolean, load: (target: FileTarget, signal: AbortSignal, again: boolean) => Promise<T>) {
+function follow<T extends { etag: string }>(target: FileTarget | null, watched: boolean, load: (target: FileTarget, signal: AbortSignal, again: boolean) => Promise<T>) {
   let state: State<T> = { loading: target !== null };
   let tell = () => {};
   let reading: AbortController | undefined;
-  /** The revision that the watch told of during a read. */
+  /** The etag that the watch told of during a read. */
   let waiting: string | undefined;
   /** What is wrong with the watch, while the file itself can still be read. */
   let unwatched: Pick<State<T>, "error" | "code"> = {};
@@ -78,7 +78,7 @@ function follow<T extends { revision: string }>(target: FileTarget | null, watch
     reading = undefined;
     const now = waiting;
     waiting = undefined;
-    if (now !== undefined && now !== state.data?.revision) void read();
+    if (now !== undefined && now !== state.data?.etag) void read();
   }
   function stop() {
     reading?.abort();
@@ -105,8 +105,8 @@ function follow<T extends { revision: string }>(target: FileTarget | null, watch
           if (lost) stop();
           set({ ...(!lost && state), loading: false, ...unwatched });
         } else if (reading) {
-          waiting = stat.data.revision;
-        } else if (state.error !== undefined || stat.data.revision !== state.data?.revision) {
+          waiting = stat.data.etag;
+        } else if (state.error !== undefined || stat.data.etag !== state.data?.etag) {
           void read();
         }
       }) : undefined;
@@ -176,7 +176,7 @@ export interface FileUrlState {
   data?: FileAddress;
   error?: string;
   code?: PageErrorCode;
-  /** Asks for another address, once for each revision of the file. For the element's onError: an address ends when Code Foundry restarts. */
+  /** Asks for another address, once for each etag of the file. For the element's onError: an address ends when Code Foundry restarts. */
   onError: () => void;
 }
 
@@ -203,9 +203,9 @@ function openAddress(key: string, watched: boolean) {
   return {
     ...file,
     onError: () => {
-      const revision = file.get().data?.revision;
-      if (revision === undefined || revision === tried) return;
-      tried = revision;
+      const etag = file.get().data?.etag;
+      if (etag === undefined || etag === tried) return;
+      tried = etag;
       void file.read();
     },
   };

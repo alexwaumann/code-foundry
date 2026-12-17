@@ -28,7 +28,7 @@ func (p gitChanges) Read(ctx context.Context, a pageapi.CheckoutTarget) (pageapi
 		return pageapi.CheckoutChanges{}, err
 	}
 	// Before the files: if they change in between, the store says so and they are read again.
-	rev, err := p.Git.CheckoutRevision(ctx, a.ProjectID, a.Worktree)
+	rev, err := p.Git.CheckoutRevision(ctx, a.Project, a.Worktree)
 	if err != nil && !errors.Is(err, project.ErrStatusUnread) {
 		return pageapi.CheckoutChanges{}, compareError(ctx, err, "reading the checkout's status")
 	}
@@ -42,40 +42,40 @@ func (p gitChanges) Read(ctx context.Context, a pageapi.CheckoutTarget) (pageapi
 		}
 		return pageapi.CheckoutChanges{}, compareError(ctx, err, "reading the checkout's status")
 	}
-	out := pageapi.CheckoutChanges{Revision: rev}
+	out := pageapi.CheckoutChanges{Etag: rev}
 	if c.Error != "" {
 		out.Error, out.ReadAt = c.Error, utc(c.ReadAt)
 	}
-	files, truncated := p.Git.Uncommitted(a.ProjectID, a.Worktree)
+	files, truncated := p.Git.Uncommitted(a.Project, a.Worktree)
 	check := p.Files.CheckEach()
 	refused := func(path string) bool { return path != "" && check(filepath.Join(a.Worktree, path)) != nil }
-	out.Files = make([]pageapi.ChangedFile, 0, len(files))
+	out.Items = make([]pageapi.ChangedFile, 0, len(files))
 	for _, f := range files {
 		if !refused(f.Path) && !refused(f.OldPath) {
-			out.Files = append(out.Files, pageapi.ChangedFile{Path: f.Path, OldPath: f.OldPath, Status: fileChange(f.Status)})
+			out.Items = append(out.Items, pageapi.ChangedFile{Path: f.Path, OldPath: f.OldPath, Status: fileChange(f.Status)})
 		}
 	}
-	n, err := pageSize(out.Files, project.DetailFilesMax)
+	n, err := pageSize(out.Items, project.DetailFilesMax)
 	if err != nil {
 		return pageapi.CheckoutChanges{}, err
 	}
-	out.FilesTruncated = truncated || n < len(out.Files)
-	out.Files = out.Files[:n]
+	out.More = truncated || n < len(out.Items)
+	out.Items = out.Items[:n]
 	return out, nil
 }
 
 func (p gitChanges) Changes(a pageapi.CheckoutTarget) []plugin.Change {
 	return []plugin.Change{
 		plugin.On(p.Bus, func(e project.CheckoutChanged) bool {
-			return e.ProjectID == a.ProjectID && (e.Path == "" || e.Path == a.Worktree)
+			return e.ProjectID == a.Project && (e.Path == "" || e.Path == a.Worktree)
 		}),
-		p.statusChange(a.ProjectID, a.Worktree), // it came or went, or cannot be read
+		p.statusChange(a.Project, a.Worktree), // it came or went, or cannot be read
 		p.followCheckout(a),
 	}
 }
 
 func checkTarget(a pageapi.CheckoutTarget) error {
-	if a.ProjectID == "" || a.Worktree == "" {
+	if a.Project == "" || a.Worktree == "" {
 		return errors.New("expected a project's id and the path of one of its checkouts")
 	}
 	return nil
@@ -85,7 +85,7 @@ var errNotGit = pageapi.Errorf(pageapi.NotFound, "the project's folder is not a 
 
 // findCheckout is a checkout that git.worktrees has, spelled as it has it.
 func (d Deps) findCheckout(a pageapi.CheckoutTarget) (project.Checkout, error) {
-	st, err := d.gitStatus(a.ProjectID)
+	st, err := d.gitStatus(a.Project)
 	if err != nil {
 		return project.Checkout{}, err
 	}

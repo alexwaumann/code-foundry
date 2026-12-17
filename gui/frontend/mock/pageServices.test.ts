@@ -36,16 +36,16 @@ function page() {
 
 it("follows a project's actions and a run's output", async () => {
   const { world, read, watch } = page();
-  const list = await watch("action.list", { projectId: "repo-cf" });
+  const list = await watch("action.list", { project: "repo-cf" });
   expect(list.first).toMatchObject({ actions: [{ name: "Dev", icon: "play", inTerminal: true }, { name: "Test" }, {}, {}, { onWorktreeCreate: true }, {}] });
-  expect(await read("action.last", { projectId: "repo-cf" })).toMatchObject({ source: "first", action: { name: "Dev" } });
+  expect(await read("action.last", { project: "repo-cf" })).toMatchObject({ source: "first", action: { name: "Dev" } });
 
   const added = world.actions.create({ projectId: "repo-cf", name: "Count", command: "echo one; sleep 1; echo two; exit 3", icon: 0, inTerminal: false, onWorktreeCreate: false });
   const worktree = world.projects.get("repo-cf")?.worktrees[0]?.path ?? "";
   const started = world.actions.run({ action: added.id ?? "", threadId: "", worktreePath: worktree, projectId: "", mode: 0 });
   const id = started.id ?? "";
   expect((await list.since()).at(-1)).toMatchObject({ actions: [{}, {}, {}, {}, {}, {}, { name: "Count", lastRun: { runId: id, mode: "background", trigger: "user" } }] });
-  expect(await read("action.last", { projectId: "repo-cf" })).toMatchObject({ source: "project", action: { name: "Count" }, lastRun: { runId: id } });
+  expect(await read("action.last", { project: "repo-cf" })).toMatchObject({ source: "project", action: { name: "Count" }, lastRun: { runId: id } });
   const output = await watch("action.run.output", { id }), run = await watch("action.run.get", { id });
   expect(output.first).toEqual({ text: "one\n", start: 0, end: 4, first: 0 });
   expect(run.first).toMatchObject({ state: "running", worktreePath: worktree, ports: [] });

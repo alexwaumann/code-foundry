@@ -1135,8 +1135,10 @@ type ListSkillRegistriesResponse struct {
 	// marketplace add`): ai-marketplace.
 	ExpectedMarketplace string `protobuf:"bytes,3,opt,name=expected_marketplace,json=expectedMarketplace,proto3" json:"expected_marketplace,omitempty"`
 	Epoch               uint64 `protobuf:"varint,4,opt,name=epoch,proto3" json:"epoch,omitempty"`
-	unknownFields       protoimpl.UnknownFields
-	sizeCache           protoimpl.SizeCache
+	// Refresh fetches the marketplaces from their sources now.
+	Refreshing    bool `protobuf:"varint,5,opt,name=refreshing,proto3" json:"refreshing,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ListSkillRegistriesResponse) Reset() {
@@ -1195,6 +1197,13 @@ func (x *ListSkillRegistriesResponse) GetEpoch() uint64 {
 		return x.Epoch
 	}
 	return 0
+}
+
+func (x *ListSkillRegistriesResponse) GetRefreshing() bool {
+	if x != nil {
+		return x.Refreshing
+	}
+	return false
 }
 
 type SkillEvent struct {
@@ -1327,14 +1336,17 @@ const file_codefoundry_v1_skill_proto_rawDesc = "" +
 	"\frefreshed_at\x18\f \x01(\v2\x1a.google.protobuf.TimestampR\vrefreshedAt\x12\x14\n" +
 	"\x05error\x18\r \x01(\tR\x05error\x12\x16\n" +
 	"\x06issues\x18\x0e \x03(\tR\x06issues\"\x1c\n" +
-	"\x1aListSkillRegistriesRequest\"\xbb\x01\n" +
+	"\x1aListSkillRegistriesRequest\"\xdb\x01\n" +
 	"\x1bListSkillRegistriesResponse\x12=\n" +
 	"\n" +
 	"registries\x18\x01 \x03(\v2\x1d.codefoundry.v1.SkillRegistryR\n" +
 	"registries\x12\x14\n" +
 	"\x05error\x18\x02 \x01(\tR\x05error\x121\n" +
 	"\x14expected_marketplace\x18\x03 \x01(\tR\x13expectedMarketplace\x12\x14\n" +
-	"\x05epoch\x18\x04 \x01(\x04R\x05epoch\"\"\n" +
+	"\x05epoch\x18\x04 \x01(\x04R\x05epoch\x12\x1e\n" +
+	"\n" +
+	"refreshing\x18\x05 \x01(\bR\n" +
+	"refreshing\"\"\n" +
 	"\n" +
 	"SkillEvent\x12\x14\n" +
 	"\x05epoch\x18\x01 \x01(\x04R\x05epoch*T\n" +

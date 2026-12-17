@@ -24,7 +24,7 @@ export function gitWorktrees(world: World, projectId: string): ProjectWorktrees 
   };
 }
 
-export function gitWorktree(world: World, { projectId, worktree: path }: CheckoutTarget): Worktree {
+export function gitWorktree(world: World, { project: projectId, worktree: path }: CheckoutTarget): Worktree {
   if (!projectId || !path) throw pageReadRefused("expected a project's id and the path of one of its checkouts");
   const { state, worktrees } = gitWorktrees(world, projectId);
   if (state === "not-git") throw pageReadFailed("the project's folder is not a Git repository", "not-found");
@@ -43,7 +43,7 @@ function setup(world: World, path: string): WorktreeSetup[] {
 }
 
 /** A mock checkout always has a status: one whose read failed keeps what the mock started with. */
-function worktree(w: WorktreeMessage, gone: ReadonlySet<string>, startedAt: number): Worktree {
+function worktree(w: WorktreeMessage, gone: ReadonlySet<string>, startedAt: number): Omit<Worktree, "setup"> {
   const st = w.status;
   return {
     path: w.path, main: w.isMain, managed: w.managed, cleanup: { removable: w.mergedClean, reason: w.cleanupReason },

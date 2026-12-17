@@ -25,7 +25,7 @@ export interface FileTarget { path: string; line?: number; endLine?: number }
 export interface Served {
   model: object;
   location: object;
-  /** The data of a read or a watch by its name, or by its name with the path and the revision it is asked for: "git.file a.ts 2". A name that is not here is refused. */
+  /** The data of a read or a watch by its name, or by its name with the path and the etag (or a pull request's revision) it is asked for: "git.file a.ts 2". A name that is not here is refused. */
   answers: Record<string, unknown>;
 }
 
@@ -50,9 +50,9 @@ function host(theme: { scheme: string; slots: Record<string, string> }) {
     const snapshot = ({ scheme, slots }: typeof theme) => {
       port.postMessage({ type: "cf:view:snapshot", instance, inHostTab: !!file, version: 1, model: {}, state: self.state, draft: self.draft, reads: file ? ["file.stat", "file.read", "file.url"] : Object.keys(served?.answers ?? {}).map((key) => key.split(" ")[0]), commands: file || served ? ["file.open", "editor.open", "file.reveal", "url.open", "composer.stage"] : [], actions: [], requests: [], events: [], scheme, theme: slots, ...file, ...(served && { inHostTab: true, model: served.model, location: served.location }) });
     };
-    const answer = (command: string, args: { path?: string; revision?: string }) => {
+    const answer = (command: string, args: { path?: string; etag?: string; revision?: string }) => {
       const given = served?.answers ?? {};
-      const data = given[`${command} ${args.path ?? ""} ${args.revision ?? ""}`] ?? given[command];
+      const data = given[`${command} ${args.path ?? ""} ${args.etag ?? args.revision ?? ""}`] ?? given[command];
       return data === undefined ? { ok: false, error: `No answer to ${command}`, code: "not-found" } : { ...ok, data };
     };
     const disk = new Map<string, { text: string; revision: string }>();
@@ -63,13 +63,13 @@ function host(theme: { scheme: string; slots: Record<string, string> }) {
     const stat = (path: string) => {
       const at = disk.get(path);
       const media = /\.(?:svg|png)$/.test(path) ? "image" : undefined;
-      return { ...ok, data: { path, exists: !!at, isDir: false, size: at ? new Blob([at.text]).size : 0, outsideHome: false, editable: !!at && !media, ...(at && { revision: at.revision, modifiedAt: new Date().toISOString(), media }) } };
+      return { ...ok, data: { path, exists: !!at, dir: false, size: at ? new Blob([at.text]).size : 0, outsideHome: false, editable: !!at && !media, ...(at && { etag: at.revision, modifiedAt: new Date().toISOString(), media }) } };
     };
     const read = (command: string, args: { path: string; base?: string; offset?: number; length?: number; tail?: boolean; after?: string }) => {
       const at = disk.get(full(args));
       if (!at) return { ok: false, error: "Nothing is there.", code: "not-found" };
       const bytes = new TextEncoder().encode(at.text);
-      if (command === "file.url") return { ...ok, data: { url: `data:image/svg+xml,${encodeURIComponent(at.text)}#${at.revision}`, mime: "image/svg+xml", size: bytes.length, revision: at.revision } };
+      if (command === "file.url") return { ...ok, data: { url: `data:image/svg+xml,${encodeURIComponent(at.text)}#${at.revision}`, mime: "image/svg+xml", size: bytes.length, etag: at.revision } };
       // A mark is a short token, as the daemon's is, for all of the text up to it.
       const before = args.after === undefined ? undefined : marks.get(args.after);
       if (args.after && (before === undefined || !at.text.startsWith(before))) return { ok: false, error: "It was written anew.", code: "changed" };
@@ -77,7 +77,7 @@ function host(theme: { scheme: string; slots: Record<string, string> }) {
       const end = Math.min(bytes.length, offset + (args.length ?? 2 ** 20));
       const mark = `m${String(marks.size)}`;
       marks.set(mark, new TextDecoder().decode(bytes.slice(0, end)));
-      return { ...ok, data: { revision: at.revision, size: bytes.length, offset, mark, binary: false, text: new TextDecoder().decode(bytes.slice(offset, end)), ...(end < bytes.length && { next: end }) } };
+      return { ...ok, data: { etag: at.revision, size: bytes.length, offset, mark, binary: false, text: new TextDecoder().decode(bytes.slice(offset, end)), ...(end < bytes.length && { next: end }) } };
     };
     self.write = (path, text) => {
       if (text === null) disk.delete(path);

@@ -1,5 +1,7 @@
 package pageapi
 
+import "time"
+
 // Projects and workspaces one at a time, and what the app asks before it makes one. Their lists
 // are with the threads.
 var (
@@ -31,7 +33,7 @@ type ProjectInspectArgs struct {
 // InspectedFolder is project.inspect's result.
 type InspectedFolder struct {
 	Path       string             `json:"path" doc:"The folder, absolute and with symlinks resolved."`
-	IsRepo     bool               `json:"isRepo" doc:"It is in a Git repository, whose main checkout would be the project."`
+	Git        bool               `json:"git" doc:"It is in a Git repository, whose main checkout would be the project."`
 	ChildRepos []FolderRepository `json:"childRepos" doc:"The Git repositories directly in the folder, if it is in none itself."`
 }
 
@@ -48,8 +50,8 @@ type PublishOwnersArgs struct {
 
 // PublishOwners is project.publish-owners's result.
 type PublishOwners struct {
-	Owners []PublishOwner `json:"owners" doc:"The user first, then organizations by login."`
-	Stale  bool           `json:"stale" doc:"The list is older than 10 minutes, which happens only with allowStale."`
+	Owners    []PublishOwner `json:"owners" doc:"The user first, then organizations by login."`
+	FetchedAt time.Time      `json:"fetchedAt,omitzero" doc:"When the list was asked of GitHub. It is older than 10 minutes only with allowStale."`
 }
 
 // PublishOwner is an account that can hold a new repository.

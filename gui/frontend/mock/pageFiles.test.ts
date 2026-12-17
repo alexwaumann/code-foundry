@@ -19,24 +19,24 @@ it("cuts a file into parts that are its bytes, as the daemon does", () => {
     const bytes = text.includes("noir") ? Uint8Array.from(text, (c) => c.charCodeAt(0)) : new TextEncoder().encode(text);
     write(disk, path, bytes);
     const got: Buffer[] = [];
-    for (let offset: number | undefined = 0, revision: string | undefined; offset !== undefined;) {
-      const part = fileRead(disk, { path, offset, length, ...(revision ? { revision } : {}) });
+    for (let offset: number | undefined = 0, etag: string | undefined; offset !== undefined;) {
+      const part = fileRead(disk, { path, offset, length, ...(etag ? { etag } : {}) });
       expect(JSON.stringify(part).length).toBeLessThan(2 << 20);
       got.push(part.text === undefined ? Buffer.from(part.contents ?? "", "base64") : Buffer.from(part.text));
-      ({ next: offset, revision } = part);
+      ({ next: offset, etag } = part);
     }
     expect(Buffer.concat(got).equals(bytes)).toBe(true);
-    expect(code(() => fileRead(disk, { path, revision: "another" }))).toBe("changed");
+    expect(code(() => fileRead(disk, { path, etag: "another" }))).toBe("changed");
   }
 });
 
 it("says what is at a path, and refuses what no page reads", () => {
   const disk = files();
   const path = `${HOME}/notes/shot.png`;
-  expect(fileStat(disk, { path })).toEqual({ path, exists: false, isDir: false, size: 0, outsideHome: false, editable: false, viewable: false });
+  expect(fileStat(disk, { path })).toEqual({ path, exists: false, dir: false, size: 0, outsideHome: false, editable: false, viewable: false });
   write(disk, path, new Uint8Array([1, 2]));
   expect(fileStat(disk, { base: "~/notes", path: "shot.png" })).toMatchObject({ path, exists: true, size: 2, mime: "image/png", media: "image", viewable: true });
-  expect(fileStat(disk, { path: "~/notes" })).toMatchObject({ exists: true, isDir: true });
+  expect(fileStat(disk, { path: "~/notes" })).toMatchObject({ exists: true, dir: true });
   expect(() => fileRead(disk, { path: "~/notes" })).toThrow("is a folder");
   expect(code(() => fileRead(disk, { path: "~/notes/none" }))).toBe("not-found");
   for (const secret of ["~/.ssh/id", "~/.claude/.credentials.json", "~/.code-foundry/daemon.token"]) expect(() => fileStat(disk, { path: secret })).toThrow("may not be read");

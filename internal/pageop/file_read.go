@@ -38,7 +38,7 @@ func (p fileRead) Read(_ context.Context, a pageapi.FileReadArgs) (pageapi.FileP
 	}
 	defer func() { _ = f.Close() }()
 	changed := pageapi.Errorf(pageapi.Changed, "%s has changed", a.Path)
-	if a.Revision != "" && a.Revision != c.Revision {
+	if a.Etag != "" && a.Etag != c.Revision {
 		return pageapi.FilePart{}, changed
 	}
 	after, err := parseMark(a.After)
@@ -57,11 +57,12 @@ func (p fileRead) Read(_ context.Context, a pageapi.FileReadArgs) (pageapi.FileP
 	if err != nil {
 		return pageapi.FilePart{}, fileError(err)
 	}
-	if a.Revision != "" && !c.Unchanged(f) {
+	if a.Etag != "" && !c.Unchanged(f) {
 		return pageapi.FilePart{}, changed
 	}
-	out := pageapi.FilePart{Revision: c.Revision, Size: int(s.Size), Offset: int(s.Offset), Next: int(s.Next), Binary: s.Binary,
+	out := pageapi.FilePart{Etag: c.Revision, Size: int(s.Size), Offset: int(s.Offset), Next: int(s.Next), Binary: s.Binary,
 		Mark: markOf(s.Offset, before, s.Contents).String()}
+	out.MIME = fsx.MIMEOf(f, a.Path)
 	if s.Text {
 		text := string(s.Contents)
 		out.Text = &text

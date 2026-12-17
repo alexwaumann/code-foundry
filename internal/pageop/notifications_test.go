@@ -46,10 +46,10 @@ func TestNotifications(t *testing.T) {
 	}
 	equal(t, "the buttons", list.Notifications[0].Actions, []pageapi.NotificationAction{
 		{Label: "Run", Resolves: true, Kind: "command", Command: "demo.run", Args: []pageapi.NameValue{{Name: "a", Value: "1"}, {Name: "b", Value: "2"}}},
-		{Label: "Tell", Kind: "send", ThreadID: "t", Text: "go on"},
-		{Label: "Begin", Kind: "start", Prompt: "fix it", ProjectID: "p"},
-		{Label: "Look", Kind: "open", URL: "https://example.com"},
-		{Label: "Later", Kind: "other"},
+		{Label: "Tell", Kind: "send", Args: []pageapi.NameValue{}, ThreadID: "t", Text: "go on"},
+		{Label: "Begin", Kind: "start", Args: []pageapi.NameValue{}, Prompt: "fix it", ProjectID: "p"},
+		{Label: "Look", Kind: "open", Args: []pageapi.NameValue{}, URL: "https://example.com"},
+		{Label: "Later", Kind: "other", Args: []pageapi.NameValue{}},
 	})
 	equal(t, "notification.get", read[pageapi.Notification](t, m, "notification.get", `{"id":"n1"}`), list.Notifications[0])
 	closed := read[pageapi.Notifications](t, m, "notification.list", `{"closed":2}`).Closed

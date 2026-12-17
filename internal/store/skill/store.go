@@ -113,6 +113,8 @@ type Snapshot struct {
 	Err string
 	// PluginsErr is why installed plugins could not be listed.
 	PluginsErr string
+	// Refreshing: Refresh fetches the marketplaces from their sources now.
+	Refreshing bool
 
 	catalogs map[string]*marketplace.Catalog // by registry name
 }
@@ -140,6 +142,7 @@ type Store struct {
 	epoch      uint64
 	refreshed  map[string]time.Time // RefreshedAt by registry
 	refreshErr map[string]string    // the last refresh's failure by registry
+	refreshing bool                 // Snapshot.Refreshing, guarded by mu
 	snap       atomic.Pointer[Snapshot]
 }
 
@@ -243,7 +246,7 @@ func (s *Store) Load(ctx context.Context) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	prev := s.Snapshot()
-	next := &Snapshot{catalogs: map[string]*marketplace.Catalog{}}
+	next := &Snapshot{catalogs: map[string]*marketplace.Catalog{}, Refreshing: s.refreshing}
 	var errs []error
 
 	infos, err := listMarketplaces(ctx, s.opts.Claude)
@@ -344,15 +347,10 @@ func fill(reg *Registry, cat *marketplace.Catalog) {
 func (s *Store) Refresh(ctx context.Context) error {
 	s.refreshMu.Lock()
 	defer s.refreshMu.Unlock()
+	s.setRefreshing(true, "")
 	infos, err := listMarketplaces(ctx, s.opts.Claude)
 	if err != nil {
-		s.mu.Lock()
-		next := *s.Snapshot()
-		next.Err = err.Error()
-		s.epoch++
-		next.Epoch = s.epoch
-		bus.Commit(s.opts.Bus, func() { s.snap.Store(&next) }, bus.Of[Event](Changed{Epoch: next.Epoch}))
-		s.mu.Unlock()
+		s.setRefreshing(false, err.Error())
 		return err
 	}
 	var errs []error
@@ -385,7 +383,27 @@ func (s *Store) Refresh(ctx context.Context) error {
 	}
 	s.mu.Unlock()
 	if ctx.Err() != nil {
+		s.setRefreshing(false, "")
 		return ctx.Err()
 	}
+	s.mu.Lock()
+	s.refreshing = false // the Load publishes it
+	s.mu.Unlock()
 	return errors.Join(append(errs, s.Load(ctx))...)
+}
+
+// setRefreshing publishes the snapshot as it is, with Refreshing on or off and, if failed is
+// not empty, that as its Err.
+func (s *Store) setRefreshing(on bool, failed string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.refreshing = on
+	next := *s.Snapshot()
+	next.Refreshing = on
+	if failed != "" {
+		next.Err = failed
+	}
+	s.epoch++
+	next.Epoch = s.epoch
+	bus.Commit(s.opts.Bus, func() { s.snap.Store(&next) }, bus.Of[Event](Changed{Epoch: next.Epoch}))
 }

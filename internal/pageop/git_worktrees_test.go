@@ -33,7 +33,7 @@ func TestGitWorktreesResults(t *testing.T) {
 		open  = `{"state":"current","remotes":[],"worktrees":[`
 		main  = `{"path":"/p","main":true,"managed":false,"branch":"main","head":"` + sha + `",`
 		clean = `"status":{"staged":0,"modified":0,"untracked":0,"conflicted":0`
-		kept  = `,"cleanup":{"removable":false,"reason":""}`
+		kept  = `,"cleanup":{"removable":false,"reason":""},"setup":[]`
 	)
 	for _, tc := range []struct {
 		name string
@@ -47,10 +47,10 @@ func TestGitWorktreesResults(t *testing.T) {
 				Operation: project.OpRebase, OperationStep: 2, OperationTotal: 9, OperationBranch: "f",
 				Cleanup: project.CheckoutCleanup{Removable: true, Reason: "branch is in origin/main"}},
 		}}, `{"state":"current","defaultBranch":"main","remotes":["fork","origin"],"worktrees":[` + main +
-			`"state":"current",` + clean + `,"upstream":{"name":"origin/main","gone":false,"ahead":0,"behind":2},"base":{"name":"origin/main","ahead":0,"behind":2,"landed":true}},"cleanup":{"removable":false,"reason":"main worktree"}},` +
+			`"state":"current",` + clean + `,"upstream":{"name":"origin/main","gone":false,"ahead":0,"behind":2},"base":{"name":"origin/main","ahead":0,"behind":2,"landed":true}},"cleanup":{"removable":false,"reason":"main worktree"},"setup":[]},` +
 			`{"path":"/w","main":false,"managed":true,"head":"` + sha + `","state":"stale","error":"git status: exit 128","readAt":"2026-12-15T16:00:00Z",` +
 			`"status":{"staged":1,"modified":2,"untracked":3,"conflicted":4,"upstream":{"name":"origin/f","gone":false,"ahead":5,"behind":6},` +
-			`"base":{"name":"origin/main","ahead":7,"behind":8,"landed":false},"operation":{"kind":"rebase","step":2,"total":9,"branch":"f"}},"cleanup":{"removable":true,"reason":"branch is in origin/main"}}]}`},
+			`"base":{"name":"origin/main","ahead":7,"behind":8,"landed":false},"operation":{"kind":"rebase","step":2,"total":9,"branch":"f"}},"cleanup":{"removable":true,"reason":"branch is in origin/main"},"setup":[]}]}`},
 		{"clean, local only", project.GitStatus{State: project.GitCurrent, Checkouts: row(func(*project.Checkout) {})},
 			open + main + `"state":"current",` + clean + `}` + kept + `}]}`},
 		{"detached", project.GitStatus{State: project.GitCurrent, Checkouts: row(func(c *project.Checkout) { c.Branch, c.Detached = "", true })},
@@ -77,7 +77,7 @@ func TestGitWorktreesResults(t *testing.T) {
 			d.Git = git
 			git.Set("p-1", tc.st)
 			m := manager(t, d)
-			res := m.ReadArtifactResource(t.Context(), "git.worktrees", `{"projectId":"p-1"}`)
+			res := m.ReadArtifactResource(t.Context(), "git.worktrees", `{"project":"p-1"}`)
 			if got := told(res); got != tc.want {
 				t.Errorf("got  %s\nwant %s", got, tc.want)
 			}
@@ -104,10 +104,10 @@ func told(res plugin.ResourceSnapshot) string {
 func TestGitWorktreesArguments(t *testing.T) {
 	m := manager(t, deps())
 	for args, want := range map[string]string{
-		`{"projectId":"p-2"}`:           `not-found: no project with the id "p-2"`,
-		`{"projectId":""}`:              `invalid: invalid argument: expected a project's id`,
-		`{}`:                            `invalid: invalid argument: git.worktrees needs "projectId"`,
-		`{"projectId":"p","path":"/p"}`: `invalid: invalid argument: git.worktrees does not accept "path"`,
+		`{"project":"p-2"}`:           `not-found: no project with the id "p-2"`,
+		`{"project":""}`:              `invalid: invalid argument: expected a project's id`,
+		`{}`:                          `invalid: invalid argument: git.worktrees needs "project"`,
+		`{"project":"p","path":"/p"}`: `invalid: invalid argument: git.worktrees does not accept "path"`,
 	} {
 		if got := told(m.ReadArtifactResource(t.Context(), "git.worktrees", args)); got != want {
 			t.Errorf("%s: %q, want %q", args, got, want)
@@ -123,7 +123,7 @@ func TestGitWorktreesKnowsEveryOperation(t *testing.T) {
 		d.Git = git
 		git.Set("p", project.GitStatus{State: project.GitCurrent, Checkouts: []project.Checkout{{Path: "/p", State: project.GitCurrent, Operation: op}}})
 		m := manager(t, d)
-		if res := m.ReadArtifactResource(t.Context(), "git.worktrees", `{"projectId":"p"}`); !strings.Contains(string(res.Data), `"kind":"`+op+`"`) {
+		if res := m.ReadArtifactResource(t.Context(), "git.worktrees", `{"project":"p"}`); !strings.Contains(string(res.Data), `"kind":"`+op+`"`) {
 			t.Errorf("%s: %s", op, told(res))
 		}
 	}
@@ -140,7 +140,7 @@ func TestGitWorktreesIsReadAgain(t *testing.T) {
 		git.Set("p", one)
 		m := manager(t, d)
 		ctx, leave := context.WithCancel(t.Context())
-		ch, err := m.WatchData(ctx, plugin.DataCall{Resource: "git.worktrees", Args: `{"projectId":"p"}`})
+		ch, err := m.WatchData(ctx, plugin.DataCall{Resource: "git.worktrees", Args: `{"project":"p"}`})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -219,7 +219,7 @@ func TestGitWorktreesFollowsARepository(t *testing.T) {
 	}
 	d.Git = store
 	m := manager(t, d)
-	ch, err := m.WatchData(t.Context(), plugin.DataCall{Resource: "git.worktrees", Args: `{"projectId":"` + p.ID + `"}`})
+	ch, err := m.WatchData(t.Context(), plugin.DataCall{Resource: "git.worktrees", Args: `{"project":"` + p.ID + `"}`})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -314,8 +314,8 @@ func TestWatchedCheckoutIsFollowed(t *testing.T) {
 				t.Errorf("%s: followed by %d, want %d", when, got, n)
 			}
 		}
-		const checkout = `{"projectId":"p","worktree":"/p"}`
-		list := watch("git.worktrees", `{"projectId":"p"}`)
+		const checkout = `{"project":"p","worktree":"/p"}`
+		list := watch("git.worktrees", `{"project":"p"}`)
 		defer list()
 		want("the list", 0)
 		one, other, files := watch("git.worktree", checkout), watch("git.worktree", checkout), watch("git.changes", checkout)

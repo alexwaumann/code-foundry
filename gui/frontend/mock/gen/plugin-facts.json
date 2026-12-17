@@ -10,7 +10,7 @@
   "project.git",
   "project.id",
   "project.name",
-  "project.slug",
+  "project.repo",
   "thread",
   "thread.branch",
   "thread.hasPr",

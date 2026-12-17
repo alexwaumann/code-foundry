@@ -108,7 +108,7 @@ func TestGitReadsRefuseWhatFileReadDoes(t *testing.T) {
 			t.Fatalf("%s: %v", got, err)
 		}
 		var files []string
-		for _, f := range v.Files {
+		for _, f := range v.Items {
 			files = append(files, f.Path)
 		}
 		if strings.Join(files, " ") != tc.files || v.RefusedFiles != tc.refused || v.Totals.Files != len(files) || v.Totals.Added != tc.added || v.SkippedNames != 0 {
@@ -120,7 +120,7 @@ func TestGitReadsRefuseWhatFileReadDoes(t *testing.T) {
 			}
 		}
 	}
-	if got := r.ask(t, "git.changes", ""); !strings.Contains(got, `"files":[{"path":".zshrc","status":"modified"},{"path":"notes.txt","status":"untracked"}],`) {
+	if got := r.ask(t, "git.changes", ""); !strings.Contains(got, `"items":[{"path":".zshrc","status":"modified"},{"path":"notes.txt","status":"untracked"}],`) {
 		t.Errorf("git.changes: %s", got)
 	}
 	if got := r.ask(t, "git.compare", `,"paths":["."]`); !strings.Contains(got, `"refusedFiles":`) {

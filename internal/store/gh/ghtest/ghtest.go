@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"sync"
 	"sync/atomic"
+	"time"
 
 	"github.com/alexwaumann/code-foundry/internal/bus"
 	"github.com/alexwaumann/code-foundry/internal/store/gh"
@@ -17,17 +18,18 @@ type Store struct {
 	bus  *bus.Bus
 	snap atomic.Pointer[gh.Snapshot]
 
-	mu      sync.Mutex
-	details map[string]gh.PullRequestDetail
-	branch  map[string]gh.BranchPullRequests
-	err     error
-	calls   []string
-	detail  detailState                   // detail.go
-	cards   []gh.Repository               // search.go
-	owners  []gh.PublishOwner             // owners.go
-	diffs   map[string]gh.PullRequestDiff // files.go
-	files   map[string]gh.PullRequestFile // files.go
-	watched []string                      // watch.go
+	mu       sync.Mutex
+	details  map[string]gh.PullRequestDetail
+	branch   map[string]gh.BranchPullRequests
+	err      error
+	calls    []string
+	detail   detailState                   // detail.go
+	cards    []gh.Repository               // search.go
+	owners   []gh.PublishOwner             // owners.go
+	ownersAt time.Time                     // owners.go
+	diffs    map[string]gh.PullRequestDiff // files.go
+	files    map[string]gh.PullRequestFile // files.go
+	watched  []string                      // watch.go
 }
 
 var _ gh.Service = (*Store)(nil)

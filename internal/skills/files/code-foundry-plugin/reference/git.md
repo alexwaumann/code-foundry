@@ -6,7 +6,7 @@
 | --- | --- |
 | `git.worktrees` | A project's checkouts with their branch, counts and sync state. Also to watch. |
 | `git.worktree` | One of these checkouts. Also to watch. |
-| `git.changes` | The uncommitted files of one checkout, and a revision that moves when a comparison in it may have another result. Also to watch. |
+| `git.changes` | The uncommitted files of one checkout, and an `etag` that moves when a comparison in it may have another result. Also to watch. |
 | `git.compare` | The files that differ between two sides of a checkout. |
 | `git.file` | One side of one file. |
 | `git.log` | The commits between two sides. |
@@ -19,11 +19,11 @@ None of them writes to the repository or fetches.
 
 "git.worktrees" gives the checkouts of one project: the main one and its linked
 worktrees, each with its branch, changed files and sync state. Pass the `id` of any
-project from "project.list". Read it once or watch it. Every plugin page and every
+project from "project.list" as `project`. Read it once or watch it. Every plugin page and every
 trusted HTML file has it.
 
 ```js
-const stop = cfView.watch("git.worktrees", { projectId }, result => {
+const stop = cfView.watch("git.worktrees", { project }, result => {
   showError(result.ok ? "" : result.error)
   if (!result.data) return clearRows() // the project is gone, or nothing was read yet
   const { state, worktrees } = result.data // the last ones if it cannot be read now
@@ -37,7 +37,7 @@ const stop = cfView.watch("git.worktrees", { projectId }, result => {
 })
 ```
 
-**For one checkout watch "git.worktree"**, with its `projectId` and its path as `worktree`: a
+**For one checkout watch "git.worktree"**, with its project as `project` and its path as `worktree`: a
 thread's row, a badge, a page about one branch. It gives the same row, and the other checkouts of
 the project do not wake it. One that is removed is the error `not-found`, and the watch goes on
 if it comes back.
@@ -57,7 +57,9 @@ out when there is nothing to say:
 | `status.upstream` | The branch was never pushed. With `gone: true` it has an upstream that no longer exists, and its counts mean nothing. |
 | `status.base` | The remote's default branch is not known, as in a project without a remote. |
 | `status.operation` | No rebase, merge, cherry-pick, revert, am or bisect is in progress. A `cached` status never has it. |
-| `setup` | No project action ran because the worktree was made, or the app has forgotten it, as it does at a restart. |
+
+`setup` lists the project actions that ran because the worktree was made. It is empty when none
+did, or when the app has forgotten them, as it does at a restart.
 
 `cleanup.removable` is true if removing the worktree would lose no work, and `cleanup.reason`
 says why or why not, such as "3 commits not in origin/main". It is about Git alone: whether a
@@ -98,12 +100,13 @@ the folder it runs in: one of these, or its workspace's folder, which is no chec
 No Git command runs for it, also in a watch.
 
 ```js
-cfView.watch("git.changes", { projectId, worktree }, result => {
-  if (result.ok) renderFiles(result.data.files) // [{ path, status: "modified" }, …]
-}, { select: ["files", "filesTruncated"] })
+cfView.watch("git.changes", { project, worktree }, result => {
+  if (result.ok) renderFiles(result.data.items) // [{ path, status: "modified" }, …]
+}, { select: ["items", "more"] })
 ```
 
-Select `files` if you do not compare: `revision` moves at each save. With an `error` the last
+Select `items` if you do not compare: `etag` moves at each save. `more` says that there were
+more files than the list has. With an `error` the last
 read failed, and the files are those of `readAt`. Lines added and deleted, and everything that
 the branch changed, come from "git.compare".
 
@@ -113,12 +116,12 @@ In React, `useComparison` lists the files that differ in a checkout, as they are
 `Diff` draws them as the app does, in the current theme. Both are from `@cf/view`.
 
 ```jsx
-const { data, error, loading, reload } = useComparison({ projectId, worktree })
+const { data, error, loading, reload } = useComparison({ project, worktree })
 if (!data) return error ? <Failed why={error} retry={reload} /> : "Comparing…"
 return <>
   {error && <Failed why={error} retry={reload} />}
   {data.refusedFiles > 0 && <p>{data.refusedFiles} private files are not shown.</p>}
-  {data.files.length > 0 ? <Diff name="Changes" files={data.files} /> : !error && "No changes"}
+  {data.items.length > 0 ? <Diff name="Changes" files={data.items} /> : !error && "No changes"}
 </>
 ```
 
@@ -183,7 +186,7 @@ the two sides of the files on screen. `worktree` is the checkout's `path` from
 "git.worktrees".
 
 ```js
-const checkout = { projectId, worktree }
+const checkout = { project, worktree }
 const base = { kind: "merge-base" }, head = { kind: "working-tree" }
 let run = 0
 
@@ -198,9 +201,9 @@ async function refresh() {
   const files = []
   do {
     list = await cfView.read("git.compare", { ...checkout, base, head, ...(after && { after }) })
-    if (mine !== run) return // a newer revision is on its way
+    if (mine !== run) return // a newer one is on its way
     if (!list.ok) return list.code === "changed" ? refresh() : showError(list.error, list.code)
-    files.push(...list.data.files)
+    files.push(...list.data.items)
     after = list.data.next
   } while (after)
   renderList(files, list.data.totals)
@@ -208,8 +211,8 @@ async function refresh() {
 
 async function open(file) {
   const [before, now] = await Promise.all([
-    cfView.read("git.file", { ...checkout, source: base, path: file.oldPath ?? file.path, revision: file.baseRevision }),
-    cfView.read("git.file", { ...checkout, source: head, path: file.path, revision: file.headRevision }),
+    cfView.read("git.file", { ...checkout, source: base, path: file.oldPath ?? file.path, etag: file.baseEtag }),
+    cfView.read("git.file", { ...checkout, source: head, path: file.path, etag: file.headEtag }),
   ])
   const failed = [before, now].find(side => !side.ok)
   if (failed) return failed.code === "changed" ? refresh() : showError(failed.error, failed.code)
@@ -231,30 +234,31 @@ So unstaged changes are `index` to `working-tree`, staged ones `HEAD` to `index`
 one commit is `<sha>^` to `<sha>`. The result's `base.commit` and `head.commit` say which
 commits these were.
 
-**Two versions never mix.** Each file has a `baseRevision` and a `headRevision`. Pass them
+**Two versions never mix.** Each file has a `baseEtag` and a `headEtag`. Pass them as `etag`
 to "git.file": if that side of the file is another one by now, the read fails with the code
-`changed` instead of giving other contents. The revision of a side stays the same until that
+`changed` instead of giving other contents. The etag of a side stays the same until that
 side of that file changes, so an edit elsewhere leaves what you show valid. Use it as a
-cache key. A file that was being written during the comparison has a revision that "git.file"
+cache key. A file that was being written during the comparison has an etag that "git.file"
 refuses. Compare again, as for any `changed`.
 
-A list ends a page at 2000 files and has `next` if there are more. `totals` counts all pages. Files
+A list ends a page at 2000 files and has `more: true` and `next` if there are more. `totals` counts all pages. Files
 that cannot be listed because their name is not UTF-8 are counted in `skippedNames`.
 
 **Private files stay private.** What "file.read" refuses (see [files](files.md)) these reads
 refuse too, on every side, with the same error. It matters when the home folder is itself a
-project. "git.compare" leaves such files out of `files` and `totals` and counts them in
+project. "git.compare" leaves such files out of `items` and `totals` and counts them in
 `refusedFiles`, so say "3 private files are not shown" and not that nothing changed.
 
 "git.file" returns `text`, or `contents` in base64 for a binary file and for text that is
-not UTF-8. It gives at most 1 MiB, with `truncated: true` if the file is longer. A side without the
+not UTF-8, with its `mime`: the same fields as "file.read". It gives at most 1 MiB, with
+`truncated: true` if the file is longer. A side without the
 file has `exists: false` and is no error.
 
 | Code | Meaning |
 | --- | --- |
 | `not-found` | No such project or checkout, or the ref or SHA names no commit here. |
 | `invalid` | A ref that looks like an option, a range or `HEAD:file`, a path outside the checkout or inside `.git`, or one that pages may not read. |
-| `changed` | The revision or the page is of an earlier comparison. |
+| `changed` | The etag or the page is of an earlier comparison. |
 | `unavailable` | Git took more than 15 seconds, or the checkout cannot be read now. |
 | `failed` | Git failed, or a partial clone lacks the contents. A read never downloads them. |
 
@@ -269,8 +273,8 @@ comparison, for example when another branch moves.
 Call it from a click or key press.
 
 ```js
-row.onclick = () => cfView.invoke("diff.show", { projectId, worktree, path: "src/queue.ts" })
-staged.onclick = () => cfView.invoke("diff.show", { projectId, worktree, base: { kind: "ref", ref: "HEAD" }, head: { kind: "index" } })
+row.onclick = () => cfView.invoke("diff.show", { project, worktree, path: "src/queue.ts" })
+staged.onclick = () => cfView.invoke("diff.show", { project, worktree, base: { kind: "ref", ref: "HEAD" }, head: { kind: "index" } })
 ```
 
 The checkout has one such tab, which is the user's. If it is open it comes forward, and a side or
@@ -286,10 +290,10 @@ pull request use "pr.diff.show".
 committed.
 
 ```js
-const log = await cfView.read("git.log", { projectId, worktree, base, head })
+const log = await cfView.read("git.log", { project, worktree, base, head })
 if (!log.ok) return showError(log.error, log.code)
-for (const c of log.data.commits) renderCommit(c.shortCommit, c.subject, c.author, c.authoredAt)
-if (log.data.next) showMoreButton(log.data.next) // 500 at a time: pass it as after
+for (const c of log.data.items) renderCommit(c.shortCommit, c.subject, c.author, c.authoredAt)
+if (log.data.more) showMoreButton(log.data.next) // 500 at a time: pass next as after
 ```
 
 | Side | In "git.log" |
@@ -316,14 +320,14 @@ List again when "git.changes" moves and `base.commit` or `head.commit` is anothe
 its remotes, as the app's own picker lists them, 2000 at a time.
 
 ```js
-const refs = await cfView.read("git.refs", { projectId })
+const refs = await cfView.read("git.refs", { project })
 if (!refs.ok) return showError(refs.error, refs.code)
-const choices = refs.data.refs.map(r => r.name) // "main", "feat/x", "origin/main"
+const choices = refs.data.items.map(r => r.name) // "main", "feat/x", "origin/main"
 const side = { kind: "ref", ref: refs.data.defaultRef }
 ```
 
 Tags and commits are not in it. Let the person type one: any name is a valid `ref`, and one
 that names nothing is the error `not-found`. `committedAt` is when a branch last got a commit:
 sort by it to show the most recent first. Read the list each time the picker opens, or watch it
-while it is open, with `select: ["refs.name"]` if you need no dates. A watch lists the branches
+while it is open, with `select: ["items.name"]` if you need no dates. A watch lists the branches
 again only after one moved.

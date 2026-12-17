@@ -41,14 +41,14 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
   }],
   ["action.last", {
     kind: "read", watch: true, prefetch: true, needs: "", args: {
-      projectId: { type: "string", required: true },
-      threadId: { type: "string", required: false },
+      project: { type: "string", required: true },
+      thread: { type: "string", required: false },
     },
     argsLimit: 8192,
   }],
   ["action.list", {
     kind: "read", watch: true, prefetch: true, needs: "", args: {
-      projectId: { type: "string", required: false },
+      project: { type: "string", required: false },
     },
     argsLimit: 8192,
   }],
@@ -68,7 +68,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
   }],
   ["action.runs", {
     kind: "read", watch: true, prefetch: true, needs: "", args: {
-      projectId: { type: "string", required: false },
+      project: { type: "string", required: false },
     },
     argsLimit: 8192,
   }],
@@ -139,7 +139,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
   }],
   ["diff.show", {
     kind: "navigation", watch: false, needs: "", args: {
-      projectId: { type: "string", required: true },
+      project: { type: "string", required: true },
       worktree: { type: "string", required: true },
       base: { type: "object", required: false, fields: { kind: { type: "string", required: true, values: ["merge-base", "working-tree", "index", "ref", "empty"] }, ref: { type: "string", required: false } } },
       head: { type: "object", required: false, fields: { kind: { type: "string", required: true, values: ["merge-base", "working-tree", "index", "ref", "empty"] }, ref: { type: "string", required: false } } },
@@ -149,7 +149,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
   }],
   ["editor.icon", {
     kind: "read", watch: false, needs: "", args: {
-      bundleId: { type: "string", required: true },
+      bundle: { type: "string", required: true },
     },
     argsLimit: 8192,
   }],
@@ -256,7 +256,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
   }],
   ["file.ignored", {
     kind: "read", watch: false, needs: "", args: {
-      projectId: { type: "string", required: true },
+      project: { type: "string", required: true },
       text: { type: "string", required: false },
       limit: { type: "number", required: false, min: 1 },
     },
@@ -267,6 +267,26 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
       checkouts: { type: "strings", required: true },
       path: { type: "string", required: true },
       offset: { type: "number", required: false },
+    },
+    argsLimit: 8192,
+  }],
+  ["file.match", {
+    kind: "read", watch: false, needs: "", args: {
+      checkouts: { type: "strings", required: true },
+      query: { type: "string", required: false },
+      filesOnly: { type: "boolean", required: false },
+      limit: { type: "number", required: false, min: 1 },
+    },
+    argsLimit: 8192,
+  }],
+  ["file.match.text", {
+    kind: "read", watch: false, needs: "", args: {
+      checkouts: { type: "strings", required: true },
+      query: { type: "string", required: true },
+      matchCase: { type: "boolean", required: false },
+      wholeWord: { type: "boolean", required: false },
+      regex: { type: "boolean", required: false },
+      limit: { type: "number", required: false, min: 1 },
     },
     argsLimit: 8192,
   }],
@@ -287,7 +307,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
       offset: { type: "number", required: false },
       length: { type: "number", required: false },
       tail: { type: "boolean", required: false },
-      revision: { type: "string", required: false },
+      etag: { type: "string", required: false },
       after: { type: "string", required: false },
     },
     argsLimit: 8192,
@@ -296,26 +316,6 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     kind: "action", watch: false, needs: "", args: {
       path: { type: "string", required: true },
       base: { type: "string", required: false },
-    },
-    argsLimit: 8192,
-  }],
-  ["file.search", {
-    kind: "read", watch: false, needs: "", args: {
-      checkouts: { type: "strings", required: true },
-      query: { type: "string", required: false },
-      filesOnly: { type: "boolean", required: false },
-      limit: { type: "number", required: false, min: 1 },
-    },
-    argsLimit: 8192,
-  }],
-  ["file.search.text", {
-    kind: "read", watch: false, needs: "", args: {
-      checkouts: { type: "strings", required: true },
-      query: { type: "string", required: true },
-      matchCase: { type: "boolean", required: false },
-      wholeWord: { type: "boolean", required: false },
-      regex: { type: "boolean", required: false },
-      limit: { type: "number", required: false, min: 1 },
     },
     argsLimit: 8192,
   }],
@@ -335,14 +335,14 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
   }],
   ["git.changes", {
     kind: "read", watch: true, prefetch: true, needs: "", args: {
-      projectId: { type: "string", required: true },
+      project: { type: "string", required: true },
       worktree: { type: "string", required: true },
     },
     argsLimit: 8192,
   }],
   ["git.commit", {
     kind: "read", watch: false, prefetch: true, needs: "", args: {
-      projectId: { type: "string", required: true },
+      project: { type: "string", required: true },
       worktree: { type: "string", required: true },
       commit: { type: "string", required: true },
     },
@@ -350,7 +350,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
   }],
   ["git.compare", {
     kind: "read", watch: false, needs: "", args: {
-      projectId: { type: "string", required: true },
+      project: { type: "string", required: true },
       worktree: { type: "string", required: true },
       base: { type: "object", required: false, fields: { kind: { type: "string", required: true, values: ["merge-base", "working-tree", "index", "ref", "empty"] }, ref: { type: "string", required: false } } },
       head: { type: "object", required: false, fields: { kind: { type: "string", required: true, values: ["merge-base", "working-tree", "index", "ref", "empty"] }, ref: { type: "string", required: false } } },
@@ -361,17 +361,17 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
   }],
   ["git.file", {
     kind: "read", watch: false, needs: "", args: {
-      projectId: { type: "string", required: true },
+      project: { type: "string", required: true },
       worktree: { type: "string", required: true },
       source: { type: "object", required: true, fields: { kind: { type: "string", required: true, values: ["merge-base", "working-tree", "index", "ref", "empty"] }, ref: { type: "string", required: false } } },
       path: { type: "string", required: true },
-      revision: { type: "string", required: false },
+      etag: { type: "string", required: false },
     },
     argsLimit: 8192,
   }],
   ["git.log", {
     kind: "read", watch: false, needs: "", args: {
-      projectId: { type: "string", required: true },
+      project: { type: "string", required: true },
       worktree: { type: "string", required: true },
       base: { type: "object", required: false, fields: { kind: { type: "string", required: true, values: ["merge-base", "working-tree", "index", "ref", "empty"] }, ref: { type: "string", required: false } } },
       head: { type: "object", required: false, fields: { kind: { type: "string", required: true, values: ["merge-base", "working-tree", "index", "ref", "empty"] }, ref: { type: "string", required: false } } },
@@ -393,28 +393,28 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
   }],
   ["git.operations", {
     kind: "read", watch: true, prefetch: true, needs: "", args: {
-      projectId: { type: "string", required: false },
+      project: { type: "string", required: false },
       worktree: { type: "string", required: false },
     },
     argsLimit: 8192,
   }],
   ["git.refs", {
     kind: "read", watch: true, prefetch: true, needs: "", args: {
-      projectId: { type: "string", required: true },
+      project: { type: "string", required: true },
       after: { type: "string", required: false },
     },
     argsLimit: 8192,
   }],
   ["git.worktree", {
     kind: "read", watch: true, prefetch: true, needs: "", args: {
-      projectId: { type: "string", required: true },
+      project: { type: "string", required: true },
       worktree: { type: "string", required: true },
     },
     argsLimit: 8192,
   }],
   ["git.worktrees", {
     kind: "read", watch: true, prefetch: true, needs: "", args: {
-      projectId: { type: "string", required: true },
+      project: { type: "string", required: true },
     },
     argsLimit: 8192,
   }],

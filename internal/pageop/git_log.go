@@ -41,11 +41,11 @@ func (p gitLog) Read(ctx context.Context, a pageapi.GitLogArgs) (pageapi.GitHist
 	}
 	from, id, _ := cutCursor(a.After)
 	l, err := p.Git.Log(ctx, project.LogRequest{Skip: from, CompareCommitsRequest: project.CompareCommitsRequest{
-		ProjectID: a.ProjectID, Path: a.Worktree, Base: base, Head: head}})
+		ProjectID: a.Project, Path: a.Worktree, Base: base, Head: head}})
 	if err != nil {
 		return pageapi.GitHistory{}, compareError(ctx, err, "listing this checkout's commits")
 	}
-	list := digest(a.ProjectID, l.Base.SHA, l.Head.SHA)
+	list := digest(a.Project, l.Base.SHA, l.Head.SHA)
 	if a.After != "" && id != list {
 		return pageapi.GitHistory{}, pageapi.Errorf(pageapi.Changed, "a side is at another commit since the first page")
 	}
@@ -54,17 +54,17 @@ func (p gitLog) Read(ctx context.Context, a pageapi.GitLogArgs) (pageapi.GitHist
 	}
 	out := pageapi.GitHistory{
 		Base: resolved(*a.Base, l.Base, l.BaseRef), Head: resolved(*a.Head, l.Head, l.BaseRef),
-		Commits: make([]pageapi.Commit, len(l.Commits)), Total: l.Total,
+		Items: make([]pageapi.Commit, len(l.Commits)), Total: l.Total,
 	}
 	for i, c := range l.Commits {
-		out.Commits[i] = commit(c)
+		out.Items[i] = commit(c)
 	}
-	n, err := pageSize(out.Commits, project.CompareCommitsMax)
+	n, err := pageSize(out.Items, project.CompareCommitsMax)
 	if err != nil {
 		return pageapi.GitHistory{}, err
 	}
-	out.Commits = out.Commits[:n]
-	if n > 0 && from+n < l.Total {
+	out.Items = out.Items[:n]
+	if out.More = from+n < l.Total; out.More && n > 0 {
 		out.Next = cursor(from+n, list)
 	}
 	return out, nil

@@ -121,34 +121,34 @@ func TestSearchesHideWhatFileReadRefuses(t *testing.T) {
 		args     any
 		want     string
 	}{
-		{"file.search", "by name", pageapi.FileSearchArgs{Checkouts: home, Query: "config", FilesOnly: true}, "src/config.go"},
-		{"file.search", "as many as there are", pageapi.FileSearchArgs{Checkouts: home, Query: "config", FilesOnly: true, Limit: 1}, "src/config.go"},
-		{"file.search", "a link to the keys", pageapi.FileSearchArgs{Checkouts: home, Query: "keys"}, ""},
-		{"file.search", "an ignored one", pageapi.FileSearchArgs{Checkouts: home, Query: "npmrc"}, ""},
-		{"file.search.text", "", pageapi.TextSearchArgs{Checkouts: home, Query: "needle"}, "notes.txt src/config.go"},
-		{"file.search.text", "", pageapi.TextSearchArgs{Checkouts: home, Query: "SECRET|OUTSIDE", Regex: true}, ""},
+		{"file.match", "by name", pageapi.FileMatchArgs{Checkouts: home, Query: "config", FilesOnly: true}, "src/config.go"},
+		{"file.match", "as many as there are", pageapi.FileMatchArgs{Checkouts: home, Query: "config", FilesOnly: true, Limit: 1}, "src/config.go"},
+		{"file.match", "a link to the keys", pageapi.FileMatchArgs{Checkouts: home, Query: "keys"}, ""},
+		{"file.match", "an ignored one", pageapi.FileMatchArgs{Checkouts: home, Query: "npmrc"}, ""},
+		{"file.match.text", "", pageapi.FileMatchTextArgs{Checkouts: home, Query: "needle"}, "notes.txt src/config.go"},
+		{"file.match.text", "", pageapi.FileMatchTextArgs{Checkouts: home, Query: "SECRET|OUTSIDE", Regex: true}, ""},
 		{"file.infer", "of every checkout", pageapi.FileInferArgs{Checkouts: p.in("app", ""), Path: ".netrc"}, ""},
 		{"file.infer", "a link", pageapi.FileInferArgs{Checkouts: home, Path: "config-link"}, ""},
-		{"file.ignored", "", pageapi.FileIgnoredArgs{ProjectID: "home"}, ".config cache app"},
-		{"file.ignored", "by its name", pageapi.FileIgnoredArgs{ProjectID: "home", Text: ".npmrc"}, ""},
+		{"file.ignored", "", pageapi.FileIgnoredArgs{Project: "home"}, ".config cache app"},
+		{"file.ignored", "by its name", pageapi.FileIgnoredArgs{Project: "home", Text: ".npmrc"}, ""},
 	} {
 		t.Run(tc.op+" "+tc.name, func(t *testing.T) {
 			got, err := call[struct {
-				Matches, Files, Entries []struct{ Path string }
-				Truncated, More         bool
-				TextFiles               int
+				Items     []struct{ Path string }
+				More      bool
+				TextFiles int
 			}](p, tc.op, tc.args)
 			if err != nil {
 				t.Fatal(err)
 			}
 			var paths []string
-			for _, m := range slices.Concat(got.Matches, got.Files, got.Entries) {
+			for _, m := range got.Items {
 				paths = append(paths, m.Path)
 			}
 			want := strings.Fields(tc.want)
 			slices.Sort(paths)
 			slices.Sort(want)
-			if !slices.Equal(paths, want) || got.Truncated || got.More || got.TextFiles != 0 {
+			if !slices.Equal(paths, want) || got.More || got.TextFiles != 0 {
 				t.Errorf("%+v, want %v and nothing that tells of more", got, want)
 			}
 		})
@@ -156,8 +156,8 @@ func TestSearchesHideWhatFileReadRefuses(t *testing.T) {
 
 	// A count of files in a folder, and of what a pattern would include.
 	for text, want := range map[string][2]int{"cache/": {2, 2}, ".config/**": {1, 1}} {
-		got, err := call[pageapi.IgnoredFiles](p, "file.ignored", pageapi.FileIgnoredArgs{ProjectID: "home", Text: text, Limit: 1})
-		if err != nil || len(got.Entries) != 1 || got.Entries[0].FileCount != want[0] || got.TextFiles != want[1] {
+		got, err := call[pageapi.IgnoredFiles](p, "file.ignored", pageapi.FileIgnoredArgs{Project: "home", Text: text, Limit: 1})
+		if err != nil || len(got.Items) != 1 || got.Items[0].FileCount != want[0] || got.TextFiles != want[1] {
 			t.Errorf("%s: %+v %v, want %v files", text, got, err, want)
 		}
 	}
@@ -165,7 +165,7 @@ func TestSearchesHideWhatFileReadRefuses(t *testing.T) {
 	folders := func(prefix string) (string, error) {
 		got, err := call[pageapi.DirectoryMatches](p, "file.directories", pageapi.DirectoriesArgs{Prefix: prefix})
 		out := got.Completion + ":"
-		for _, e := range got.Entries {
+		for _, e := range got.Items {
 			out += " " + strings.TrimPrefix(e.Path, p.home+"/")
 			if e.Registered {
 				out += " registered"
@@ -211,17 +211,17 @@ func TestSearchResults(t *testing.T) {
 			t.Errorf("%s: %s %v\nwant %+v", what, text, err, want)
 		}
 	}
-	files, err := call[pageapi.FileMatches](p, "file.search", pageapi.FileSearchArgs{Checkouts: append(both, both...), Query: "notes", Limit: 1})
-	same("file.search", files, pageapi.FileMatches{Truncated: true, Matches: []pageapi.FileMatch{
+	files, err := call[pageapi.FileMatches](p, "file.match", pageapi.FileMatchArgs{Checkouts: append(both, both...), Query: "notes", Limit: 1})
+	same("file.match", files, pageapi.FileMatches{More: true, Items: []pageapi.FileMatch{
 		{ProjectID: "home", Checkout: p.home, Path: "notes.txt", PathPositions: []int{0, 1, 2, 3, 4}, ProjectPositions: []int{}},
 	}}, err)
-	ignored, err := call[pageapi.FileMatches](p, "file.search", pageapi.FileSearchArgs{Checkouts: p.in(""), Query: "a.txt"})
-	if err != nil || len(ignored.Matches) == 0 || ignored.Matches[0].Path != "cache/a.txt" || !ignored.Matches[0].Ignored {
+	ignored, err := call[pageapi.FileMatches](p, "file.match", pageapi.FileMatchArgs{Checkouts: p.in(""), Query: "a.txt"})
+	if err != nil || len(ignored.Items) == 0 || ignored.Items[0].Path != "cache/a.txt" || !ignored.Items[0].Ignored {
 		t.Errorf("an included file: %+v %v", ignored, err)
 	}
 
-	lines, err := call[pageapi.TextMatches](p, "file.search.text", pageapi.TextSearchArgs{Checkouts: both, Query: "needle", Limit: 2})
-	same("file.search.text", lines, pageapi.TextMatches{Truncated: true, Files: []pageapi.TextFileMatch{
+	lines, err := call[pageapi.TextMatches](p, "file.match.text", pageapi.FileMatchTextArgs{Checkouts: both, Query: "needle", Limit: 2})
+	same("file.match.text", lines, pageapi.TextMatches{More: true, Items: []pageapi.TextFileMatch{
 		{ProjectID: "app", Checkout: p.at("app"), Path: "lib/notes.txt", LineCount: 1, Lines: []pageapi.TextLineMatch{
 			{Line: 1, Text: "a needle here", Ranges: []pageapi.TextRange{{Start: 2, End: 8}}},
 		}},
@@ -229,17 +229,17 @@ func TestSearchResults(t *testing.T) {
 			{Line: 1, Text: "needle one", Ranges: []pageapi.TextRange{{Start: 0, End: 6}}},
 		}},
 	}}, err)
-	lines, err = call[pageapi.TextMatches](p, "file.search.text", pageapi.TextSearchArgs{Checkouts: p.in(""), Query: "CAFÉ|Needle", Regex: true})
-	if err != nil || lines.Truncated || !lines.CaseSensitive || len(lines.Files) != 1 || lines.Files[0].Lines[0].Line != 3 {
+	lines, err = call[pageapi.TextMatches](p, "file.match.text", pageapi.FileMatchTextArgs{Checkouts: p.in(""), Query: "CAFÉ|Needle", Regex: true})
+	if err != nil || lines.More || !lines.CaseSensitive || len(lines.Items) != 1 || lines.Items[0].Lines[0].Line != 3 {
 		t.Errorf("a regular expression: %+v %v", lines, err)
 	}
 
 	inferred, err := call[pageapi.InferredFiles](p, "file.infer", pageapi.FileInferArgs{Checkouts: both, Path: "notes.txt"})
-	same("file.infer in the first", inferred, pageapi.InferredFiles{Matches: []pageapi.InferredFile{{ProjectID: "app", Checkout: p.at("app"), Path: "lib/notes.txt"}}}, err)
+	same("file.infer in the first", inferred, pageapi.InferredFiles{Items: []pageapi.InferredFile{{ProjectID: "app", Checkout: p.at("app"), Path: "lib/notes.txt"}}}, err)
 	inferred, err = call[pageapi.InferredFiles](p, "file.infer", pageapi.FileInferArgs{Checkouts: both, Path: "config.go"})
-	same("file.infer in another", inferred, pageapi.InferredFiles{Matches: []pageapi.InferredFile{{ProjectID: "home", Checkout: p.home, Path: "src/config.go"}}}, err)
+	same("file.infer in another", inferred, pageapi.InferredFiles{Items: []pageapi.InferredFile{{ProjectID: "home", Checkout: p.home, Path: "src/config.go"}}}, err)
 	inferred, err = call[pageapi.InferredFiles](p, "file.infer", pageapi.FileInferArgs{Checkouts: append(p.in("app"), "/gone"), Path: "config.go"})
-	same("file.infer with one that is gone", inferred, pageapi.InferredFiles{Matches: []pageapi.InferredFile{}}, err)
+	same("file.infer with one that is gone", inferred, pageapi.InferredFiles{Items: []pageapi.InferredFile{}}, err)
 
 	for i := range 60 {
 		p.write(fmt.Sprintf("app/many/%d/same.txt", i), "x")
@@ -247,8 +247,8 @@ func TestSearchResults(t *testing.T) {
 	p.d.Finder.Index().Invalidate(p.at("app"))
 	first, err := call[pageapi.InferredFiles](p, "file.infer", pageapi.FileInferArgs{Checkouts: both, Path: "same.txt"})
 	rest, err2 := call[pageapi.InferredFiles](p, "file.infer", pageapi.FileInferArgs{Checkouts: both, Path: "same.txt", Offset: 50})
-	if err != nil || err2 != nil || len(first.Matches) != 50 || !first.More || len(rest.Matches) != 10 || rest.More {
-		t.Errorf("file.infer of 60: %d %v, then %d %v (%v %v)", len(first.Matches), first.More, len(rest.Matches), rest.More, err, err2)
+	if err != nil || err2 != nil || len(first.Items) != 50 || !first.More || len(rest.Items) != 10 || rest.More {
+		t.Errorf("file.infer of 60: %d %v, then %d %v (%v %v)", len(first.Items), first.More, len(rest.Items), rest.More, err, err2)
 	}
 }
 
@@ -257,20 +257,20 @@ func TestSearchArguments(t *testing.T) {
 	list := func(n int) string { return `["` + strings.Join(slices.Repeat([]string{p.home}, n), `","`) + `"]` }
 	one := list(1)
 	for _, tc := range []struct{ op, args, want string }{
-		{"file.search", `{"checkouts":[]}`, "invalid: invalid argument: expected the paths of 1 to 16 checkouts"},
-		{"file.search", `{"checkouts":` + list(17) + `}`, "1 to 16 checkouts"},
-		{"file.search", `{"checkouts":["app"]}`, `the checkout "app" is not an absolute path`},
-		{"file.search", `{"checkouts":["/elsewhere"]}`, "not-found: no project has a checkout at /elsewhere"},
-		{"file.search", `{"checkouts":` + one + `,"limit":201}`, "limit is at most 200"},
-		{"file.search", `{"checkouts":` + one + `,"query":"a b c d e f g h i"}`, "query has 9 words, at most 8"},
-		{"file.search.text", `{"checkouts":` + one + `,"query":""}`, "query is empty"},
-		{"file.search.text", `{"checkouts":` + one + `,"query":"a\nb"}`, "invalid: "},
-		{"file.search.text", `{"checkouts":` + one + `,"query":"a","limit":2001}`, "limit is at most 2000"},
+		{"file.match", `{"checkouts":[]}`, "invalid: invalid argument: expected the paths of 1 to 16 checkouts"},
+		{"file.match", `{"checkouts":` + list(17) + `}`, "1 to 16 checkouts"},
+		{"file.match", `{"checkouts":["app"]}`, `the checkout "app" is not an absolute path`},
+		{"file.match", `{"checkouts":["/elsewhere"]}`, "not-found: no project has a checkout at /elsewhere"},
+		{"file.match", `{"checkouts":` + one + `,"limit":201}`, "limit is at most 200"},
+		{"file.match", `{"checkouts":` + one + `,"query":"a b c d e f g h i"}`, "query has 9 words, at most 8"},
+		{"file.match.text", `{"checkouts":` + one + `,"query":""}`, "query is empty"},
+		{"file.match.text", `{"checkouts":` + one + `,"query":"a\nb"}`, "invalid: "},
+		{"file.match.text", `{"checkouts":` + one + `,"query":"a","limit":2001}`, "limit is at most 2000"},
 		{"file.infer", `{"checkouts":` + one + `,"path":"../a"}`, "plain relative path"},
 		{"file.infer", `{"checkouts":` + one + `,"path":"~/a"}`, "plain relative path"},
 		{"file.infer", `{"checkouts":` + one + `,"path":"a","offset":-1}`, "offset is not negative"},
-		{"file.ignored", `{"projectId":""}`, "expected a project's id"},
-		{"file.ignored", `{"projectId":"home","limit":101}`, "limit is at most 100"},
+		{"file.ignored", `{"project":""}`, "expected a project's id"},
+		{"file.ignored", `{"project":"home","limit":101}`, "limit is at most 100"},
 		{"checkout.skills", `{}`, "expected checkouts or user"},
 	} {
 		if got := told(p.m.ReadArtifactResource(t.Context(), tc.op, tc.args)); !strings.Contains(got, tc.want) || strings.HasPrefix(got, "{") {
@@ -291,7 +291,7 @@ func TestTextSearchEndsWithItsPage(t *testing.T) {
 	defer giveUp()
 	done := make(chan error, 1)
 	go func() {
-		_, err := callIn[pageapi.TextMatches](p, ctx, "file.search.text", pageapi.TextSearchArgs{Checkouts: p.in("app"), Query: "needle"})
+		_, err := callIn[pageapi.TextMatches](p, ctx, "file.match.text", pageapi.FileMatchTextArgs{Checkouts: p.in("app"), Query: "needle"})
 		done <- err
 	}()
 	var pid int

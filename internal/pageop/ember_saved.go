@@ -120,7 +120,7 @@ func (p emberVersion) Read(ctx context.Context, a pageapi.EmberVersionArgs) (pag
 		Truncated: c.Truncated, SkippedNames: c.SkippedNames, RefusedFiles: refused, Error: c.Error,
 	}
 	for i := range out.Files {
-		out.Files[i].BaseRevision, out.Files[i].HeadRevision = "", ""
+		out.Files[i].BaseEtag, out.Files[i].HeadEtag = "", ""
 	}
 	return out, nil
 }
@@ -193,7 +193,7 @@ func (p emberVersionFile) Read(ctx context.Context, a pageapi.EmberVersionFileAr
 
 // savedSide is one side of a saved file, with at most half of what an answer holds.
 func savedSide(v project.FileVersion) pageapi.GitFileVersion {
-	out := pageapi.GitFileVersion{Exists: v.Present, Revision: sideRevision(v.Revision), Size: int(v.Size), Binary: v.Binary, Submodule: v.Submodule, Truncated: v.Truncated}
+	out := pageapi.GitFileVersion{Exists: v.Present, Etag: sideRevision(v.Revision), Size: int(v.Size), Binary: v.Binary, Submodule: v.Submodule, Truncated: v.Truncated}
 	if !v.Present {
 		return out
 	}

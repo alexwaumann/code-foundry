@@ -84,7 +84,7 @@ type NotificationAction struct {
 	Resolves  bool                   `json:"resolves,omitempty" doc:"Pressing it closes the notification."`
 	Kind      NotificationActionKind `json:"kind" doc:"command runs a command of the source plugin, send gives a thread a message, start begins a thread, open opens a link."`
 	Command   string                 `json:"command,omitempty"`
-	Args      []NameValue            `json:"args,omitempty" doc:"The command's arguments, by name."`
+	Args      []NameValue            `json:"args" doc:"The command's arguments, by name."`
 	ThreadID  string                 `json:"threadId,omitempty" doc:"The thread that gets the text."`
 	Text      string                 `json:"text,omitempty"`
 	Prompt    string                 `json:"prompt,omitempty" doc:"What the new thread begins with."`

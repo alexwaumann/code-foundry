@@ -33,7 +33,7 @@ function Age({ at }) {
     return at ? _jsx(Tip, { label: new Date(at).toLocaleString(), children: _jsx("span", { className: "age text-caption", children: age(at, now) }) }) : null;
 }
 /** The commits of the comparison. One that is picked is compared with its parent, and the list stays as it is. */
-export function CommitList({ log: { commits, total }, current, open, onOpen, onPick, beside, height }) {
+export function CommitList({ log: { items: commits, total }, current, open, onOpen, onPick, beside, height }) {
     const shas = useMemo(() => commits.map(({ commit }) => commit), [commits]);
     const bySha = useMemo(() => new Map(commits.map((commit) => [commit.commit, commit])), [commits]);
     const pick = useCallback((sha) => { const commit = bySha.get(sha); if (commit)
@@ -49,7 +49,7 @@ export function CommitBand({ projectId, worktree, sha, commit, onUrl }) {
     const slug = useResource("project.get", { id: projectId }, ["githubSlug"]).data?.githubSlug;
     useEffect(() => {
         const stop = new AbortController();
-        void view.read("git.commit", { projectId, worktree, commit: sha }, stop).then((result) => { if (!stop.signal.aborted && result.ok)
+        void view.read("git.commit", { project: projectId, worktree, commit: sha }, stop).then((result) => { if (!stop.signal.aborted && result.ok)
             setDetails(result.data); });
         return () => stop.abort();
     }, [projectId, worktree, sha]);

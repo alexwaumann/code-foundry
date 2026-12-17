@@ -83,7 +83,7 @@ func pageTerminal(t terminal.Terminal) pageapi.Terminal {
 		out.Kind = pageapi.TerminalOther
 	}
 	if t.State == terminal.StateExited {
-		out.State, out.ExitCode, out.ExitedAt = "exited", &t.ExitCode, utc(t.ExitedAt)
+		out.State, out.ExitCode, out.EndedAt = "exited", &t.ExitCode, utc(t.ExitedAt)
 	}
 	for _, name := range slices.Sorted(maps.Keys(l)) {
 		out.Labels = append(out.Labels, pageapi.TerminalLabel{Name: name, Value: l[name]})

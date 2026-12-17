@@ -30,7 +30,7 @@ func (p projectInspect) Read(ctx context.Context, a pageapi.ProjectInspectArgs) 
 	if err != nil {
 		return pageapi.InspectedFolder{}, err
 	}
-	out := pageapi.InspectedFolder{Path: res.GetPath(), IsRepo: res.GetIsRepo()}
+	out := pageapi.InspectedFolder{Path: res.GetPath(), Git: res.GetIsRepo(), ChildRepos: []pageapi.FolderRepository{}}
 	for _, r := range res.GetChildRepos() {
 		out.ChildRepos = append(out.ChildRepos, pageapi.FolderRepository{Path: r.GetPath(), Name: r.GetName()})
 	}

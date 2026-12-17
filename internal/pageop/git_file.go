@@ -51,7 +51,7 @@ func (p gitFile) Read(ctx context.Context, a pageapi.GitFileArgs) (pageapi.GitFi
 	if err := p.Files.Check(path); err != nil {
 		return pageapi.GitFileVersion{}, fileError(err)
 	}
-	v, err := p.Git.ReadSource(ctx, project.SourceFileRequest{ProjectID: a.ProjectID, Path: a.Worktree, Source: src, File: a.Path,
+	v, err := p.Git.ReadSource(ctx, project.SourceFileRequest{ProjectID: a.Project, Path: a.Worktree, Source: src, File: a.Path,
 		Check: func(f *os.File) error { return p.Files.CheckOpen(f, path) }})
 	if errors.Is(err, fsx.ErrRefused) {
 		return pageapi.GitFileVersion{}, fileError(err)
@@ -60,14 +60,17 @@ func (p gitFile) Read(ctx context.Context, a pageapi.GitFileArgs) (pageapi.GitFi
 		return pageapi.GitFileVersion{}, compareError(ctx, err, "reading this file")
 	}
 	out := pageapi.GitFileVersion{
-		Exists: v.Present, Revision: sideRevision(v.Revision), Size: int(v.Size),
+		Exists: v.Present, Etag: sideRevision(v.Revision), Size: int(v.Size),
 		Binary: v.Binary, Submodule: v.Submodule, Truncated: v.Truncated,
 	}
-	if a.Revision != "" && a.Revision != out.Revision {
+	if a.Etag != "" && a.Etag != out.Etag {
 		return pageapi.GitFileVersion{}, pageapi.Errorf(pageapi.Changed, "%s has changed since the comparison", a.Path)
 	}
 	if !v.Present {
 		return out, nil
+	}
+	if !v.Submodule {
+		out.MIME = fsx.DetectMIME(a.Path, v.Contents[:min(len(v.Contents), fsx.BinarySniff)])
 	}
 	text := v.Contents
 	if v.Truncated {

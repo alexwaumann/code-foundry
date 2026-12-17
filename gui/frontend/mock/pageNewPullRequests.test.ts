@@ -48,7 +48,7 @@ it("shows soon after a merge that the branch has landed, unless fetching is turn
       const detail = world.gh.prDetails.get(repo, 142, false);
       detail.viewerCanUpdate = true;
       if (detail.pullRequest) detail.pullRequest.mergeStateStatus = MergeStateStatus.CLEAN;
-      const base = async () => (await read("git.worktrees", { projectId: project.id })).worktrees.find((w) => w.path === worktree.path)?.status?.base;
+      const base = async () => (await read("git.worktrees", { project: project.id })).worktrees.find((w) => w.path === worktree.path)?.status?.base;
       expect(await base()).toMatchObject({ behind: 0, landed: false });
       world.gh.prDetails.merge(repo, 142, PullRequestMergeMethod.SQUASH, false);
       await vi.advanceTimersByTimeAsync(500);

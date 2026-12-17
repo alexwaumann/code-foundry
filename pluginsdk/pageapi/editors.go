@@ -27,7 +27,7 @@ type EditorApp struct {
 
 // EditorIconArgs are editor.icon's.
 type EditorIconArgs struct {
-	BundleID string `json:"bundleId" doc:"As editor.list gives it, or com.apple.finder."`
+	Bundle string `json:"bundle" doc:"The app's bundle id, as editor.list gives it, or com.apple.finder."`
 }
 
 // AppIcon is editor.icon's result.

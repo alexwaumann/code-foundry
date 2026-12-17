@@ -48,7 +48,7 @@ func TestGitOperationsAreFollowed(t *testing.T) {
 			synctest.Wait()
 		}
 		f := follow(t, d, map[string]string{
-			"git.operations": `{"projectId":"p"}`, "git.operation.get": `{"id":"op-2"}`, "git.operation.output": `{"id":"op-2"}`,
+			"git.operations": `{"project":"p"}`, "git.operation.get": `{"id":"op-2"}`, "git.operation.output": `{"id":"op-2"}`,
 		})
 		f.want("at first", map[string][]string{"git.operations": {`{"operations":[]}`}, "git.operation.get": {"not-found: "}, "git.operation.output": {"not-found: "}})
 		start(operation.KindFetch, "p", "/a", nil)
@@ -67,7 +67,7 @@ func TestGitOperationsAreFollowed(t *testing.T) {
 		step <- struct{}{}
 		got = f.want("the second failed", map[string][]string{
 			"git.operations":       {`"id":"op-2"`, `"state":"failed"`, `"summary":"no remote named origin"`},
-			"git.operation.get":    {`"state":"failed"`, `"finishedAt":"`},
+			"git.operation.get":    {`"state":"failed"`, `"endedAt":"`},
 			"git.operation.output": {`{"text":"$ git push\ndone\n"}`},
 		})
 		if strings.Contains(got["git.operations"], "op-1") {
@@ -80,7 +80,7 @@ func TestGitOperationsAreFollowed(t *testing.T) {
 			step <- struct{}{}
 		}
 		f.want("another project's, and things that are opened", nil)
-		for args, want := range map[string]string{`{}`: "op-3", `{"worktree":"/a"}`: "op-2", `{"projectId":"nope"}`: "not-found: "} {
+		for args, want := range map[string]string{`{}`: "op-3", `{"worktree":"/a"}`: "op-2", `{"project":"nope"}`: "not-found: "} {
 			if got := told(f.m.ReadArtifactResource(t.Context(), "git.operations", args)); !strings.Contains(got, want) {
 				t.Errorf("%s: %s, want %s", args, got, want)
 			}

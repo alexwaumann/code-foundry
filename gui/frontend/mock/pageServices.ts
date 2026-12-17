@@ -59,7 +59,7 @@ function actions(world: World, projectId: string): ProjectAction[] {
   });
 }
 
-export const actionList = (world: World, a: Args<"action.list">) => ({ actions: actions(world, knownProject(world, a.projectId)) });
+export const actionList = (world: World, a: Args<"action.list">) => ({ actions: actions(world, knownProject(world, a.project)) });
 
 export function actionGet(world: World, { id }: Args<"action.get">): ProjectAction {
   const found = actions(world, "").find((a) => a.id === needId(id, "an action's"));
@@ -68,8 +68,8 @@ export function actionGet(world: World, { id }: Args<"action.get">): ProjectActi
 }
 
 export function actionLast(world: World, a: Args<"action.last">): OfferedAction {
-  const projectId = knownProject(world, needId(a.projectId, "a project's"));
-  const pick = world.actions.lastRun(projectId, a.threadId ?? "");
+  const projectId = knownProject(world, needId(a.project, "a project's"));
+  const pick = world.actions.lastRun(projectId, a.thread ?? "");
   if (!pick.source || !pick.action) return { source: "none" };
   const action = actions(world, projectId).find((x) => x.id === pick.action?.id);
   return { source: word(ActionPickSource[pick.source]) as OfferedAction["source"], ...(action && { action }), ...(pick.last && { lastRun: record(pick.last) }) };
@@ -84,12 +84,12 @@ function run(init: RunInit): ActionRun {
   return {
     id: r.id, actionId: r.actionId, actionName: r.actionName, command: r.command, projectId: r.projectId, ...(r.threadId && { threadId: r.threadId }),
     worktreePath: r.worktreePath, mode: word(ActionRunMode[r.mode]) as ActionRun["mode"], ...(r.terminalId && { terminalId: r.terminalId }),
-    state: runState(r), ...(exited && { exitCode: r.exitCode }), startedAt: iso(r.startedAt), finishedAt: iso(r.finishedAt),
+    state: runState(r), ...(exited && { exitCode: r.exitCode }), startedAt: iso(r.startedAt), endedAt: iso(r.finishedAt),
     trigger: word(ActionRunTrigger[r.trigger]) as ActionRun["trigger"], ports: r.ports,
   };
 }
 
-export const actionRuns = (world: World, a: Args<"action.runs">) => ({ runs: world.actions.list(knownProject(world, a.projectId)).runs.map(run) });
+export const actionRuns = (world: World, a: Args<"action.runs">) => ({ runs: world.actions.list(knownProject(world, a.project)).runs.map(run) });
 
 export function actionRunGet(world: World, { id }: Args<"action.run.get">): ActionRun {
   const found = world.actions.list("").runs.find((r) => r.id === needId(id, "a run's"));
@@ -124,7 +124,7 @@ function terminal(init: MessageInitShape<typeof TerminalSchema>): Terminal {
   const t = create(TerminalSchema, init), l = t.labels;
   const exited = t.state === TerminalState.EXITED;
   const optional = {
-    title: t.title, name: l.title || l["action.name"], exitedAt: iso(t.exitedAt), threadId: l.thread, projectId: l.project, worktreePath: l.worktree,
+    title: t.title, name: l.title || l["action.name"], endedAt: iso(t.exitedAt), threadId: l.thread, projectId: l.project, worktreePath: l.worktree,
     actionId: l.action, actionRunId: l["action.run"], plugin: l.plugin, skill: l.skill, replaces: l.replaces,
   };
   return {
@@ -182,12 +182,12 @@ function gitOp(o: GitOpMessage): GitOp {
   return {
     id: o.id, kind: word(GitOpKind[o.kind]) as GitOp["kind"], state: word(GitOpState[o.state]) as GitOp["state"], title: o.title,
     ...(o.projectId && { projectId: o.projectId }), worktreePath: o.worktreePath, ...(o.branch && { branch: o.branch }),
-    queuedAt: iso(o.queuedAt), startedAt: iso(o.startedAt), finishedAt: iso(o.finishedAt), ...(o.summary && { summary: o.summary }), ...(o.url && { url: o.url }),
+    queuedAt: iso(o.queuedAt), startedAt: iso(o.startedAt), endedAt: iso(o.finishedAt), ...(o.summary && { summary: o.summary }), ...(o.url && { url: o.url }),
   };
 }
 
 export function gitOperations(world: World, a: Args<"git.operations">) {
-  const projectId = knownProject(world, a.projectId);
+  const projectId = knownProject(world, a.project);
   const { active, last } = world.gitops.git();
   return {
     operations: [...active, ...last].filter((o) => (!projectId || o.projectId === projectId) && (!a.worktree || o.worktreePath === a.worktree)).map(gitOp),
@@ -211,7 +211,7 @@ export const gitOperationOutput = (world: World, a: Args<"git.operation.output">
 export const editorList = (): EditorListResult => ({ editors: EDITOR_APPS });
 
 /** The mock has no app's artwork (GitOpsService.ListAppIcons). */
-export function editorIcon({ bundleId }: Args<"editor.icon">): never {
+export function editorIcon({ bundle: bundleId }: Args<"editor.icon">): never {
   needId(bundleId, "an app's bundle");
   throw pageReadFailed(`no icon for ${goQuote(bundleId)}: it is not an editor that the app found, or its icon cannot be read`, "not-found");
 }

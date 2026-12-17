@@ -5,6 +5,7 @@ import (
 	"errors"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/store/gh"
@@ -63,7 +64,11 @@ func (h *Project) ListPublishOwners(ctx context.Context, req *connect.Request[v1
 		}
 		out[i] = p
 	}
-	return connect.NewResponse(&v1.ListPublishOwnersResponse{Owners: out, Stale: stale}), nil
+	res := &v1.ListPublishOwnersResponse{Owners: out, Stale: stale}
+	if at := h.owners.PublishOwnersFetchedAt(ctx); !at.IsZero() {
+		res.FetchedAt = timestamppb.New(at)
+	}
+	return connect.NewResponse(res), nil
 }
 
 // Delete unregisters a project made by Create and removes its folder.

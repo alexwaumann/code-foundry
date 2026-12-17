@@ -45,7 +45,7 @@ it("gives an open page an address that ends with it, as the daemon does", async 
   expect(first).toMatchObject({ mime: "image/png", size: 10 });
   expect(await read("~/notes/one two.png")).toEqual(first);
   const part = await fetch(first.url, { headers: { Range: "bytes=2-4" } });
-  expect([part.status, await part.text(), part.headers.get("access-control-allow-origin"), part.headers.get("etag")]).toEqual([206, "234", "*", `"${first.revision}"`]);
+  expect([part.status, await part.text(), part.headers.get("access-control-allow-origin"), part.headers.get("etag")]).toEqual([206, "234", "*", `"${first.etag}"`]);
   expect((await fetch(first.url, { method: "POST" })).status).toBe(405);
   expect((await fetch(first.url, { method: "OPTIONS" })).status).toBe(204);
   write("new");

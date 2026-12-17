@@ -26,7 +26,7 @@ func (p projectPublishOwners) Read(ctx context.Context, a pageapi.PublishOwnersA
 	if err != nil {
 		return pageapi.PublishOwners{}, err
 	}
-	out := pageapi.PublishOwners{Stale: res.GetStale()}
+	out := pageapi.PublishOwners{Owners: []pageapi.PublishOwner{}, FetchedAt: timeOf(res.GetFetchedAt())}
 	for _, o := range res.GetOwners() {
 		owner := pageapi.PublishOwner{Login: o.GetLogin(), Kind: pageapi.OwnerUser, Known: o.GetKnown()}
 		if o.GetKind() == v1.PublishOwnerKind_PUBLISH_OWNER_KIND_ORGANIZATION {

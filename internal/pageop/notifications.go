@@ -97,6 +97,7 @@ func notificationRecord(n *v1.Notification) (pageapi.Notification, error) {
 		ArrivedAt: n.GetArrivedAt(), SnoozedUntil: n.GetSnoozedUntil(),
 	}
 	out, err := sameFields[pageapi.Notification](bare)
+	out.Actions = []pageapi.NotificationAction{}
 	for _, a := range actions {
 		out.Actions = append(out.Actions, notificationAction(a))
 	}
@@ -104,11 +105,11 @@ func notificationRecord(n *v1.Notification) (pageapi.Notification, error) {
 }
 
 func notificationAction(a *v1.NotificationAction) pageapi.NotificationAction {
-	out := pageapi.NotificationAction{Label: a.GetLabel(), Resolves: a.GetResolves(), Kind: pageapi.NotificationDoesSomething}
+	out := pageapi.NotificationAction{Label: a.GetLabel(), Resolves: a.GetResolves(), Kind: pageapi.NotificationDoesSomething, Args: []pageapi.NameValue{}}
 	switch k := a.GetKind().(type) {
 	case *v1.NotificationAction_Command:
 		out.Kind, out.Command = pageapi.NotificationRunsCommand, k.Command.GetCommand()
-		out.Args = nameValues(k.Command.GetArgs())
+		out.Args = append(out.Args, nameValues(k.Command.GetArgs())...)
 	case *v1.NotificationAction_Send:
 		out.Kind, out.ThreadID, out.Text = pageapi.NotificationSendsText, k.Send.GetThreadId(), k.Send.GetText()
 	case *v1.NotificationAction_Start:

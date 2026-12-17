@@ -5,6 +5,7 @@
  */
 import { createHash } from "node:crypto";
 import { create, type DescMessage, type MessageInitShape } from "@bufbuild/protobuf";
+import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
 import remarkGfm from "remark-gfm";
 import remarkParse from "remark-parse";
@@ -105,7 +106,7 @@ const reads: Record<string, Answer> = {
     if (!world.pageLinks) throw pageReadFailed("this world has no files");
     return world.pageLinks.url(view, args);
   },
-  "git.worktrees": ({ world, args }) => gitWorktrees(world, text(args.projectId)),
+  "git.worktrees": ({ world, args }) => gitWorktrees(world, text(args.project)),
   "git.worktree": ({ world, args }) => gitWorktree(world, args as unknown as CheckoutTarget),
   "git.changes": ({ world, args }) => gitChanges(world, args as unknown as CheckoutTarget),
   "git.compare": ({ world, args }) => gitCompare(world, args as unknown as ReadTypes["git.compare"][0]),
@@ -239,11 +240,17 @@ const reads: Record<string, Answer> = {
   },
   "project.inspect": ({ world, args }) => {
     if (!args.path) throw pageReadRefused("expected a folder's path");
-    return asked(() => world.inspectFolder(text(args.path)));
+    return asked(() => {
+      const { isRepo, ...folder } = world.inspectFolder(text(args.path));
+      return { path: folder.path, git: isRepo, childRepos: folder.childRepos };
+    });
   },
   "project.publish-owners": () => {
-    const { owners, stale } = listPublishOwners();
-    return { owners: owners.map((o) => ({ ...o, kind: publicWord(PublishOwnerKind[o.kind ?? 0] ?? ""), allowed: o.allowed?.map((v) => publicWord(RepositoryVisibility[v])) })), stale };
+    const { owners, fetchedAt } = listPublishOwners();
+    return {
+      owners: owners.map((o) => ({ ...o, kind: publicWord(PublishOwnerKind[o.kind ?? 0] ?? ""), allowed: o.allowed?.map((v) => publicWord(RepositoryVisibility[v])) })),
+      fetchedAt: timestampDate(fetchedAt).toISOString(),
+    };
   },
   "workspace.list": (read) => command(read, "workspace.list", {}),
   "workspace.get": ({ world, args }) => {

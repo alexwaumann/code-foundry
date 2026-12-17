@@ -29,23 +29,23 @@ export function gitLog(world: World, a: ReadTypes["git.log"][0]): GitHistory {
     // The files on disk and the index stand on HEAD.
     const at = source({ kind: "ref", ref: "HEAD" });
     const onHead = (kind: string) => kind === "working-tree" || kind === "index";
-    const sides = create(CompareWorktreeResponseSchema, files.compare(a.projectId, a.worktree, onHead(base.kind) ? at : from, onHead(head.kind) ? at : to));
-    const log = create(ListCompareCommitsResponseSchema, files.compareCommits(a.projectId, a.worktree, from, to));
+    const sides = create(CompareWorktreeResponseSchema, files.compare(a.project, a.worktree, onHead(base.kind) ? at : from, onHead(head.kind) ? at : to));
+    const log = create(ListCompareCommitsResponseSchema, files.compareCommits(a.project, a.worktree, from, to));
     if (log.error) throw pageReadFailed(log.error, "not-found");
     const ends = { base: resolved(base, sides.base?.sha, sides.baseRef), head: resolved(head, sides.head?.sha, sides.baseRef) };
     const commits = head.kind === "empty" ? [] : log.commits;
-    const id = digest(JSON.stringify([a.projectId, ends.base.commit, ends.head.commit, commits.map((c) => c.sha)])).slice(0, 24);
+    const id = digest(JSON.stringify([a.project, ends.base.commit, ends.head.commit, commits.map((c) => c.sha)])).slice(0, 24);
     if (wanted && wanted !== id) throw pageReadFailed("a side is at another commit since the first page", "changed");
     const end = start + PAGE_COMMITS;
-    return { ...ends, commits: commits.slice(start, end).map(commit), ...(end < commits.length && { next: `${String(end)}.${id}` }), total: commits.length };
+    return { ...ends, items: commits.slice(start, end).map(commit), more: end < commits.length, ...(end < commits.length && { next: `${String(end)}.${id}` }), total: commits.length };
   });
 }
 
 export function gitCommit(world: World, a: ReadTypes["git.commit"][0]): CommitDetails {
   const files = checkout(world, a);
   return asked(() => {
-    const { body, error } = files.compareCommitBody(a.projectId, a.worktree, a.commit);
-    const log = create(ListCompareCommitsResponseSchema, files.compareCommits(a.projectId, a.worktree, undefined, undefined));
+    const { body, error } = files.compareCommitBody(a.project, a.worktree, a.commit);
+    const log = create(ListCompareCommitsResponseSchema, files.compareCommits(a.project, a.worktree, undefined, undefined));
     const found = log.commits.find((c) => c.sha === a.commit);
     if (error || !found) throw pageReadFailed(error || "this commit is not in this checkout", "not-found");
     return { ...commit(found), authorEmail: "ada@example.com", body: body.trim() };
@@ -53,16 +53,16 @@ export function gitCommit(world: World, a: ReadTypes["git.commit"][0]): CommitDe
 }
 
 export function gitRefs(world: World, a: ReadTypes["git.refs"][0]): ProjectRefs {
-  if (!a.projectId) throw pageReadRefused("expected a project's id");
+  if (!a.project) throw pageReadRefused("expected a project's id");
   const { start, id: wanted } = cursor(a.after);
-  const project = world.projects.get(a.projectId);
-  if (!project) throw pageReadFailed(`no project with the id ${goQuote(a.projectId)}`, "not-found");
+  const project = world.projects.get(a.project);
+  if (!project) throw pageReadFailed(`no project with the id ${goQuote(a.project)}`, "not-found");
   if (project.error) throw pageReadFailed(`cannot read the project's checkouts: ${project.error}`, "unavailable");
   if (project.git === false) throw pageReadFailed("the project's folder is not a Git repository", "not-found");
-  const { local, remote, defaultBranch, defaultRef, committedAt } = world.refsOf(a.projectId);
+  const { local, remote, defaultBranch, defaultRef, committedAt } = world.refsOf(a.project);
   const all = [...local.map((name) => ({ name, remote: false, committedAt: committedAt(name) })), ...remote.map((name) => ({ name, remote: true, committedAt: committedAt(name.slice(name.indexOf("/") + 1)) }))];
-  const id = digest(JSON.stringify([a.projectId, defaultBranch, defaultRef, local, remote])).slice(0, 24);
+  const id = digest(JSON.stringify([a.project, defaultBranch, defaultRef, local, remote])).slice(0, 24);
   if (wanted && wanted !== id) throw pageReadFailed("the project's branches have changed since the first page", "changed");
   const end = start + PAGE_REFS;
-  return { ...(defaultBranch && { defaultBranch }), ...(defaultRef && { defaultRef }), refs: all.slice(start, end), ...(end < all.length && { next: `${String(end)}.${id}` }), total: all.length };
+  return { ...(defaultBranch && { defaultBranch }), ...(defaultRef && { defaultRef }), items: all.slice(start, end), more: end < all.length, ...(end < all.length && { next: `${String(end)}.${id}` }), total: all.length };
 }

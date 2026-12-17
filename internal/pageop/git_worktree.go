@@ -28,8 +28,8 @@ func (p gitWorktree) Read(_ context.Context, a pageapi.CheckoutTarget) (pageapi.
 
 func (p gitWorktree) Changes(a pageapi.CheckoutTarget) []plugin.Change {
 	return []plugin.Change{
-		p.statusChange(a.ProjectID, a.Worktree),
-		p.setupChange(func(r action.Run) bool { return r.ProjectID == a.ProjectID && r.Worktree == a.Worktree }),
+		p.statusChange(a.Project, a.Worktree),
+		p.setupChange(func(r action.Run) bool { return r.ProjectID == a.Project && r.Worktree == a.Worktree }),
 		p.followCheckout(a),
 	}
 }
@@ -38,7 +38,7 @@ func (p gitWorktree) Changes(a pageapi.CheckoutTarget) []plugin.Change {
 // checkout as current as one that the app shows.
 func (d Deps) followCheckout(a pageapi.CheckoutTarget) plugin.Change {
 	return plugin.From(func(ctx context.Context, _ func()) error {
-		context.AfterFunc(ctx, d.Git.FollowCheckout(a.ProjectID, a.Worktree))
+		context.AfterFunc(ctx, d.Git.FollowCheckout(a.Project, a.Worktree))
 		return nil
 	})
 }

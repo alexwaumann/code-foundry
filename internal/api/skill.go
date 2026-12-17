@@ -76,7 +76,7 @@ func (h *Skill) Installed(context.Context, *connect.Request[v1.ListInstalledSkil
 // Registries lists the marketplaces.
 func (h *Skill) Registries(context.Context, *connect.Request[v1.ListSkillRegistriesRequest]) (*connect.Response[v1.ListSkillRegistriesResponse], error) {
 	snap := h.store.Snapshot()
-	out := &v1.ListSkillRegistriesResponse{Error: snap.Err, ExpectedMarketplace: skill.ExpectedMarketplace, Epoch: snap.Epoch}
+	out := &v1.ListSkillRegistriesResponse{Error: snap.Err, ExpectedMarketplace: skill.ExpectedMarketplace, Epoch: snap.Epoch, Refreshing: snap.Refreshing}
 	for _, r := range snap.Registries {
 		out.Registries = append(out.Registries, &v1.SkillRegistry{
 			Name: r.Name, Repo: r.Repo, Source: r.Source, Url: r.URL, Ref: r.Ref, Dir: r.Dir, Owner: r.Owner,

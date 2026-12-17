@@ -67,6 +67,9 @@ type Owners interface {
 	// CachedPublishOwners returns the last fetched list however old it is, and whether
 	// it is older than OwnersTTL. ok is false when nothing was fetched yet.
 	CachedPublishOwners(ctx context.Context) (owners []PublishOwner, stale, ok bool)
+	// PublishOwnersFetchedAt is when the list that both give was fetched from GitHub, and
+	// zero when nothing was fetched yet.
+	PublishOwnersFetchedAt(ctx context.Context) time.Time
 }
 
 var _ Owners = (*Store)(nil)
@@ -119,6 +122,16 @@ func (s *Store) loadOwners(ctx context.Context) {
 // CachedPublishOwners implements Owners.
 func (s *Store) CachedPublishOwners(context.Context) ([]PublishOwner, bool, bool) {
 	return s.owners.any(s.opts.Now())
+}
+
+// PublishOwnersFetchedAt implements Owners.
+func (s *Store) PublishOwnersFetchedAt(context.Context) time.Time {
+	s.owners.mu.Lock()
+	defer s.owners.mu.Unlock()
+	if s.owners.owners == nil {
+		return time.Time{}
+	}
+	return s.owners.at
 }
 
 func clonePublishOwners(in []PublishOwner) []PublishOwner {

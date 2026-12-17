@@ -38,5 +38,5 @@ func (p fileURL) Read(ctx context.Context, a pageapi.FileTarget) (pageapi.FileAd
 	if err != nil {
 		return pageapi.FileAddress{}, err
 	}
-	return pageapi.FileAddress{URL: url, MIME: fsx.MIMEOf(f, a.Path), Size: int(c.Size), Revision: c.Revision}, nil
+	return pageapi.FileAddress{URL: url, MIME: fsx.MIMEOf(f, a.Path), Size: int(c.Size), Etag: c.Revision}, nil
 }

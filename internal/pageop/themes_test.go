@@ -135,10 +135,10 @@ func TestBackdropInParts(t *testing.T) {
 	next, parts := int32(0), 0
 	for parts == 0 || next > 0 {
 		p := read[pageapi.BackdropPart](t, m, "backdrop.read", `{"name":"a.png","offset":`+strconv.Itoa(int(next))+`}`)
-		if p.Size != int32(len(data)) || p.MimeType != "image/png" {
-			t.Fatalf("part %d of %d bytes, %s", parts, p.Size, p.MimeType)
+		if p.Size != int32(len(data)) || p.MIME != "image/png" {
+			t.Fatalf("part %d of %d bytes, %s", parts, p.Size, p.MIME)
 		}
-		got, next = append(got, p.Data...), p.Next
+		got, next = append(got, p.Contents...), p.Next
 		parts++
 	}
 	if parts != 3 || string(got) != string(data) {
