@@ -128,6 +128,7 @@ var watched = []string{
 	`thread.pending {"id":"$lead"}`,
 	`thread.subscriptions {"id":"$lead"}`,
 	`thread.transcript {"id":"$lead"}`,
+	`thread.transcript {"id":"$ember"}`,
 	// A thread that is being set up. Its thread.mcp is not here: a read of it waits until
 	// Claude has started.
 	`thread.checkouts {"id":"$setup"}`,
@@ -221,6 +222,7 @@ const (
 	attention = `thread.get {"id":"$thread"} has THREAD_STATUS_NEEDS_ATTENTION`
 	asks      = `thread.pending {"id":"$thread"} has "requestId"`
 	asked     = `thread.transcript {"id":"$lead"} has asks you something`
+	heard     = `thread.transcript {"id":"$ember"} has another "kind":"turn-end"`
 	linked    = `thread.get {"id":"$thread"} has "linkedPullRequests"`
 	ready     = `plugin.logs {"name":"$plugin"} has another ready: `
 	running   = `plugin.get {"name":"$plugin"} has PLUGIN_STATE_RUNNING`
@@ -634,7 +636,7 @@ var app = []Action{
 var emberStory = []Action{
 	{Name: "project.add", Args: Args{"path": "$app"}, Makes: ids{"project": "id"}, Before: steps{repo("app")},
 		Changes: "project.list"},
-	{Name: "ember.enable", User: true, Before: steps{claude("text-table.jsonl", "text-table.jsonl", "text-table.jsonl")},
+	{Name: "ember.enable", User: true, Before: steps{claude("text-table.jsonl", "text-table.jsonl", "image.jsonl")},
 		Changes: "ember.status settings.file settings.get"},
 	{Name: "thread.send", User: true, Args: Args{"id": "$thread", "text": "Remind me of tables"}, Before: steps{read("thread", "ember.status", "threadId")}, Until: []string{finished},
 		Changes: "ember.request.messages thread.get thread.transcript", Later: "ember.status thread.get thread.mcp thread.transcript"},
@@ -654,8 +656,10 @@ var emberStory = []Action{
 		Changes: "ember.board ember.status"},
 	{Name: "ember.task.cancel", User: true, Args: Args{"id": "$task"},
 		Changes: "ember.board ember.status ember.task"},
-	{Name: "ember.task.start", User: true, Args: Args{"title": "Work", "project": "$project", "prompt": "Hello", "new-worktree": false}, Makes: ids{"task": "task.id", "thread": "threadId"}, Until: []string{finished},
-		Changes: "ember.board ember.status thread.get thread.list thread.subscriptions", Later: "ember.board thread.list"},
+	// Ember is told of it a second after the task's thread ends, and has a turn of its own then.
+	{Name: "ember.task.start", User: true, Args: Args{"title": "Work", "project": "$project", "prompt": "Hello", "new-worktree": false}, Before: steps{read("ember", "ember.status", "threadId")},
+		Makes: ids{"task": "task.id", "thread": "threadId"}, Until: []string{finished, heard},
+		Changes: "ember.board ember.status thread.get thread.list thread.subscriptions", Later: "ember.board ember.status thread.list thread.transcript"},
 	{Name: "ember.task.done", User: true, Args: Args{"id": "$task", "outcome": "Done"},
 		Changes: "ember.board ember.status ember.task ember.task.versions"},
 	{Name: "ember.task.revise", User: true, Args: Args{"receipt": "$receipt"}, Before: steps{receipt},
@@ -677,7 +681,7 @@ var emberStory = []Action{
 	{Name: "ember.reseed", User: true,
 		Changes: "ember.status"},
 	{Name: "ember.reset.apply", User: true, Args: Args{"token": "$token", "confirmation": "RESET"}, Before: steps{with("ember.reset.review", nil, ids{"token": "token"})},
-		Changes: "ember.archive.list ember.board ember.followup.list ember.memory.list ember.request.list ember.request.messages ember.status ember.task ember.task.versions"},
+		Changes: "ember.archive.list ember.board ember.followup.list ember.memory.list ember.request.list ember.request.messages ember.status ember.task ember.task.versions thread.transcript"},
 	{Name: "ember.disable", User: true,
 		Changes: "ember.status settings.file settings.get"},
 }
