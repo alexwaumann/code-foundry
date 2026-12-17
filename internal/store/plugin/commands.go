@@ -178,10 +178,11 @@ func (e pluginDown) Error() string { return string(e) }
 func (pluginDown) Unwrap() error { return command.ErrUnavailable }
 
 // commandDownLocked is why a plugin's command cannot run now, with what to do about it:
-// "plugin X is <state>; run `code-foundry plugin restart X`". m.mu held.
+// "plugin X is <state>; run `code-foundry plugin restart X`", or what a command of a plugin
+// that may not run says when its commands are gone (absent.go). m.mu held.
 func (m *Manager) commandDownLocked(e *entry) string {
-	if e.state == StateIncompatible {
-		return e.loadErr
+	if why := m.absentLocked(e); why != "" {
+		return why
 	}
 	restart := fmt.Sprintf("run `code-foundry plugin restart %s`", e.name)
 	switch e.state {
@@ -192,8 +193,6 @@ func (m *Manager) commandDownLocked(e *entry) string {
 		return fmt.Sprintf("plugin %s is crashed (%s); it retries in %s, or %s", e.name, e.lastError, in, restart)
 	case StateFailed:
 		return fmt.Sprintf("plugin %s is failed (%s); %s", e.name, e.lastError, restart)
-	case StateDisabled:
-		return fmt.Sprintf("plugin %s is disabled; run `code-foundry plugin enable %s`", e.name, e.name)
 	}
 	return fmt.Sprintf("plugin %s is %s; %s", e.name, e.state, restart)
 }

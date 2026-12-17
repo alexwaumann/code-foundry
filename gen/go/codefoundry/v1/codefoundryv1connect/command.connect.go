@@ -37,6 +37,8 @@ const (
 	CommandServiceListProcedure = "/codefoundry.v1.CommandService/List"
 	// CommandServiceInvokeProcedure is the fully-qualified name of the CommandService's Invoke RPC.
 	CommandServiceInvokeProcedure = "/codefoundry.v1.CommandService/Invoke"
+	// CommandServiceMissingProcedure is the fully-qualified name of the CommandService's Missing RPC.
+	CommandServiceMissingProcedure = "/codefoundry.v1.CommandService/Missing"
 )
 
 // CommandServiceClient is a client for the codefoundry.v1.CommandService service.
@@ -46,6 +48,11 @@ type CommandServiceClient interface {
 	List(context.Context, *connect.Request[v1.ListCommandsRequest]) (*connect.Response[v1.ListCommandsResponse], error)
 	// Invoke runs a command with string-encoded args.
 	Invoke(context.Context, *connect.Request[v1.InvokeCommandRequest]) (*connect.Response[v1.InvokeCommandResponse], error)
+	// Missing says why a command that List does not have is not there, when the daemon knows:
+	// one of a plugin that is installed but does not run ("Hello is disabled: enable it in
+	// Settings → Plugins"). The CLI and a page's bridge, which resolve names against List, ask
+	// it before they call a name unknown. Invoke answers such a name with the same words.
+	Missing(context.Context, *connect.Request[v1.MissingCommandRequest]) (*connect.Response[v1.MissingCommandResponse], error)
 }
 
 // NewCommandServiceClient constructs a client for the codefoundry.v1.CommandService service. By
@@ -71,13 +78,20 @@ func NewCommandServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(commandServiceMethods.ByName("Invoke")),
 			connect.WithClientOptions(opts...),
 		),
+		missing: connect.NewClient[v1.MissingCommandRequest, v1.MissingCommandResponse](
+			httpClient,
+			baseURL+CommandServiceMissingProcedure,
+			connect.WithSchema(commandServiceMethods.ByName("Missing")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // commandServiceClient implements CommandServiceClient.
 type commandServiceClient struct {
-	list   *connect.Client[v1.ListCommandsRequest, v1.ListCommandsResponse]
-	invoke *connect.Client[v1.InvokeCommandRequest, v1.InvokeCommandResponse]
+	list    *connect.Client[v1.ListCommandsRequest, v1.ListCommandsResponse]
+	invoke  *connect.Client[v1.InvokeCommandRequest, v1.InvokeCommandResponse]
+	missing *connect.Client[v1.MissingCommandRequest, v1.MissingCommandResponse]
 }
 
 // List calls codefoundry.v1.CommandService.List.
@@ -90,6 +104,11 @@ func (c *commandServiceClient) Invoke(ctx context.Context, req *connect.Request[
 	return c.invoke.CallUnary(ctx, req)
 }
 
+// Missing calls codefoundry.v1.CommandService.Missing.
+func (c *commandServiceClient) Missing(ctx context.Context, req *connect.Request[v1.MissingCommandRequest]) (*connect.Response[v1.MissingCommandResponse], error) {
+	return c.missing.CallUnary(ctx, req)
+}
+
 // CommandServiceHandler is an implementation of the codefoundry.v1.CommandService service.
 type CommandServiceHandler interface {
 	// List returns commands available in the given context (all commands when
@@ -97,6 +116,11 @@ type CommandServiceHandler interface {
 	List(context.Context, *connect.Request[v1.ListCommandsRequest]) (*connect.Response[v1.ListCommandsResponse], error)
 	// Invoke runs a command with string-encoded args.
 	Invoke(context.Context, *connect.Request[v1.InvokeCommandRequest]) (*connect.Response[v1.InvokeCommandResponse], error)
+	// Missing says why a command that List does not have is not there, when the daemon knows:
+	// one of a plugin that is installed but does not run ("Hello is disabled: enable it in
+	// Settings → Plugins"). The CLI and a page's bridge, which resolve names against List, ask
+	// it before they call a name unknown. Invoke answers such a name with the same words.
+	Missing(context.Context, *connect.Request[v1.MissingCommandRequest]) (*connect.Response[v1.MissingCommandResponse], error)
 }
 
 // NewCommandServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -118,12 +142,20 @@ func NewCommandServiceHandler(svc CommandServiceHandler, opts ...connect.Handler
 		connect.WithSchema(commandServiceMethods.ByName("Invoke")),
 		connect.WithHandlerOptions(opts...),
 	)
+	commandServiceMissingHandler := connect.NewUnaryHandler(
+		CommandServiceMissingProcedure,
+		svc.Missing,
+		connect.WithSchema(commandServiceMethods.ByName("Missing")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/codefoundry.v1.CommandService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case CommandServiceListProcedure:
 			commandServiceListHandler.ServeHTTP(w, r)
 		case CommandServiceInvokeProcedure:
 			commandServiceInvokeHandler.ServeHTTP(w, r)
+		case CommandServiceMissingProcedure:
+			commandServiceMissingHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -139,4 +171,8 @@ func (UnimplementedCommandServiceHandler) List(context.Context, *connect.Request
 
 func (UnimplementedCommandServiceHandler) Invoke(context.Context, *connect.Request[v1.InvokeCommandRequest]) (*connect.Response[v1.InvokeCommandResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.CommandService.Invoke is not implemented"))
+}
+
+func (UnimplementedCommandServiceHandler) Missing(context.Context, *connect.Request[v1.MissingCommandRequest]) (*connect.Response[v1.MissingCommandResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.CommandService.Missing is not implemented"))
 }

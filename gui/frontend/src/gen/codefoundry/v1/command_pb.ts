@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file codefoundry/v1/command.proto.
  */
 export const file_codefoundry_v1_command: GenFile = /*@__PURE__*/
-  fileDesc("Chxjb2RlZm91bmRyeS92MS9jb21tYW5kLnByb3RvEg5jb2RlZm91bmRyeS52MSKKAgoJVWlDb250ZXh0EhoKEmFjdGl2ZV90ZXJtaW5hbF9pZBgBIAEoCRIYChBhY3RpdmVfdGhyZWFkX2lkGAIgASgJEhkKEWFjdGl2ZV9wcm9qZWN0X2lkGAMgASgJEhwKFGFjdGl2ZV93b3JrdHJlZV9wYXRoGAQgASgJEhMKC2FjdGl2ZV92aWV3GAUgASgJEhsKE2FjdGl2ZV93b3Jrc3BhY2VfaWQYBiABKAkSKgoGb3JpZ2luGAggASgOMhouY29kZWZvdW5kcnkudjEuQ2FsbE9yaWdpbhIRCglwYWdlX3BhdGgYCSABKAlKBAgHEAhSF2FjdGl2ZV9zZXNzaW9uX3JlbmRlcmVkIrgCCgdBcmdTcGVjEgwKBG5hbWUYASABKAkSJQoEdHlwZRgCIAEoDjIXLmNvZGVmb3VuZHJ5LnYxLkFyZ1R5cGUSEAoIcmVxdWlyZWQYAyABKAgSEwoLZGVzY3JpcHRpb24YBCABKAkSEwoLZW51bV92YWx1ZXMYBSADKAkSFQoNZGVmYXVsdF92YWx1ZRgGIAEoCRISCgpwb3NpdGlvbmFsGAcgASgIEhYKDmRlZmF1bHRfdG9fY3dkGAggASgIEh0KFWRlZmF1bHRfdG9fdGhyZWFkX2VudhgJIAEoCBIVCg1maWxlX29yX3N0ZGluGAogASgIEhIKCnJlcGVhdGFibGUYCyABKAgSCgoCaWQYDCABKAgSFQoNY29udGV4dF9ib3VuZBgNIAEoCBIMCgRyZXN0GA4gASgIIvQBCgdDb21tYW5kEgwKBG5hbWUYASABKAkSDQoFdGl0bGUYAiABKAkSEwoLZGVzY3JpcHRpb24YAyABKAkSEAoIY2F0ZWdvcnkYBCABKAkSJQoEYXJncxgFIAMoCzIXLmNvZGVmb3VuZHJ5LnYxLkFyZ1NwZWMSEwoLa2V5YmluZGluZ3MYBiADKAkSEQoJYXZhaWxhYmxlGAcgASgIEh0KFXJlcXVpcmVzX2NvbmZpcm1hdGlvbhgIIAEoCBIRCglyZWFkX29ubHkYCSABKAgSEgoKbm9fcGFsZXR0ZRgKIAEoCBIQCghub19pbmRleBgLIAEoCCJeChNMaXN0Q29tbWFuZHNSZXF1ZXN0EioKB2NvbnRleHQYASABKAsyGS5jb2RlZm91bmRyeS52MS5VaUNvbnRleHQSGwoTaW5jbHVkZV91bmF2YWlsYWJsZRgCIAEoCCJBChRMaXN0Q29tbWFuZHNSZXNwb25zZRIpCghjb21tYW5kcxgBIAMoCzIXLmNvZGVmb3VuZHJ5LnYxLkNvbW1hbmQi2wEKFEludm9rZUNvbW1hbmRSZXF1ZXN0EgwKBG5hbWUYASABKAkSKgoHY29udGV4dBgCIAEoCzIZLmNvZGVmb3VuZHJ5LnYxLlVpQ29udGV4dBI8CgRhcmdzGAMgAygLMi4uY29kZWZvdW5kcnkudjEuSW52b2tlQ29tbWFuZFJlcXVlc3QuQXJnc0VudHJ5EhEKCWNvbmZpcm1lZBgEIAEoCBILCgN5ZXMYBSABKAgaKwoJQXJnc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEiYgoVSW52b2tlQ29tbWFuZFJlc3BvbnNlEg8KB21lc3NhZ2UYASABKAkSEwoLcmVzdWx0X2pzb24YAiABKAkSEQoJZXhpdF9jb2RlGAMgASgFEhAKCHdhcm5pbmdzGAQgAygJIvsCChRDb25maXJtYXRpb25SZXF1aXJlZBIPCgdjb21tYW5kGAEgASgJEg8KB21lc3NhZ2UYAiABKAkSDQoFdGl0bGUYAyABKAkSPAoEYXJncxgEIAMoCzIuLmNvZGVmb3VuZHJ5LnYxLkNvbmZpcm1hdGlvblJlcXVpcmVkLkFyZ3NFbnRyeRI3CghkZWNsaW5lZBgFIAEoCzIlLmNvZGVmb3VuZHJ5LnYxLkludm9rZUNvbW1hbmRSZXNwb25zZRI8CgRiaW5kGAYgAygLMi4uY29kZWZvdW5kcnkudjEuQ29uZmlybWF0aW9uUmVxdWlyZWQuQmluZEVudHJ5EhUKDWNvbmZpcm1fbGFiZWwYByABKAkSDAoEdG9uZRgIIAEoCRorCglBcmdzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ARorCglCaW5kRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASIgCg1Db21tYW5kRmFpbGVkEg8KB2NvbW1hbmQYASABKAkqbAoKQ2FsbE9yaWdpbhIbChdDQUxMX09SSUdJTl9VTlNQRUNJRklFRBAAEhQKEENBTExfT1JJR0lOX1BBR0UQARIWChJDQUxMX09SSUdJTl9QTFVHSU4QAhITCg9DQUxMX09SSUdJTl9DTEkQAyqDAQoHQXJnVHlwZRIYChRBUkdfVFlQRV9VTlNQRUNJRklFRBAAEhMKD0FSR19UWVBFX1NUUklORxABEhEKDUFSR19UWVBFX0JPT0wQAhIQCgxBUkdfVFlQRV9JTlQQAxIRCg1BUkdfVFlQRV9FTlVNEAQSEQoNQVJHX1RZUEVfUEFUSBAFMr4BCg5Db21tYW5kU2VydmljZRJTCgRMaXN0EiMuY29kZWZvdW5kcnkudjEuTGlzdENvbW1hbmRzUmVxdWVzdBokLmNvZGVmb3VuZHJ5LnYxLkxpc3RDb21tYW5kc1Jlc3BvbnNlIgASVwoGSW52b2tlEiQuY29kZWZvdW5kcnkudjEuSW52b2tlQ29tbWFuZFJlcXVlc3QaJS5jb2RlZm91bmRyeS52MS5JbnZva2VDb21tYW5kUmVzcG9uc2UiAELEAQoSY29tLmNvZGVmb3VuZHJ5LnYxQgxDb21tYW5kUHJvdG9QAVpHZ2l0aHViLmNvbS9hbGV4d2F1bWFubi9jb2RlLWZvdW5kcnkvZ2VuL2dvL2NvZGVmb3VuZHJ5L3YxO2NvZGVmb3VuZHJ5djGiAgNDWFiqAg5Db2RlZm91bmRyeS5WMcoCDkNvZGVmb3VuZHJ5XFYx4gIaQ29kZWZvdW5kcnlcVjFcR1BCTWV0YWRhdGHqAg9Db2RlZm91bmRyeTo6VjFiBnByb3RvMw");
+  fileDesc("Chxjb2RlZm91bmRyeS92MS9jb21tYW5kLnByb3RvEg5jb2RlZm91bmRyeS52MSKKAgoJVWlDb250ZXh0EhoKEmFjdGl2ZV90ZXJtaW5hbF9pZBgBIAEoCRIYChBhY3RpdmVfdGhyZWFkX2lkGAIgASgJEhkKEWFjdGl2ZV9wcm9qZWN0X2lkGAMgASgJEhwKFGFjdGl2ZV93b3JrdHJlZV9wYXRoGAQgASgJEhMKC2FjdGl2ZV92aWV3GAUgASgJEhsKE2FjdGl2ZV93b3Jrc3BhY2VfaWQYBiABKAkSKgoGb3JpZ2luGAggASgOMhouY29kZWZvdW5kcnkudjEuQ2FsbE9yaWdpbhIRCglwYWdlX3BhdGgYCSABKAlKBAgHEAhSF2FjdGl2ZV9zZXNzaW9uX3JlbmRlcmVkIrgCCgdBcmdTcGVjEgwKBG5hbWUYASABKAkSJQoEdHlwZRgCIAEoDjIXLmNvZGVmb3VuZHJ5LnYxLkFyZ1R5cGUSEAoIcmVxdWlyZWQYAyABKAgSEwoLZGVzY3JpcHRpb24YBCABKAkSEwoLZW51bV92YWx1ZXMYBSADKAkSFQoNZGVmYXVsdF92YWx1ZRgGIAEoCRISCgpwb3NpdGlvbmFsGAcgASgIEhYKDmRlZmF1bHRfdG9fY3dkGAggASgIEh0KFWRlZmF1bHRfdG9fdGhyZWFkX2VudhgJIAEoCBIVCg1maWxlX29yX3N0ZGluGAogASgIEhIKCnJlcGVhdGFibGUYCyABKAgSCgoCaWQYDCABKAgSFQoNY29udGV4dF9ib3VuZBgNIAEoCBIMCgRyZXN0GA4gASgIIvQBCgdDb21tYW5kEgwKBG5hbWUYASABKAkSDQoFdGl0bGUYAiABKAkSEwoLZGVzY3JpcHRpb24YAyABKAkSEAoIY2F0ZWdvcnkYBCABKAkSJQoEYXJncxgFIAMoCzIXLmNvZGVmb3VuZHJ5LnYxLkFyZ1NwZWMSEwoLa2V5YmluZGluZ3MYBiADKAkSEQoJYXZhaWxhYmxlGAcgASgIEh0KFXJlcXVpcmVzX2NvbmZpcm1hdGlvbhgIIAEoCBIRCglyZWFkX29ubHkYCSABKAgSEgoKbm9fcGFsZXR0ZRgKIAEoCBIQCghub19pbmRleBgLIAEoCCJeChNMaXN0Q29tbWFuZHNSZXF1ZXN0EioKB2NvbnRleHQYASABKAsyGS5jb2RlZm91bmRyeS52MS5VaUNvbnRleHQSGwoTaW5jbHVkZV91bmF2YWlsYWJsZRgCIAEoCCJBChRMaXN0Q29tbWFuZHNSZXNwb25zZRIpCghjb21tYW5kcxgBIAMoCzIXLmNvZGVmb3VuZHJ5LnYxLkNvbW1hbmQiJQoVTWlzc2luZ0NvbW1hbmRSZXF1ZXN0EgwKBG5hbWUYASABKAkiKAoWTWlzc2luZ0NvbW1hbmRSZXNwb25zZRIOCgZyZWFzb24YASABKAki2wEKFEludm9rZUNvbW1hbmRSZXF1ZXN0EgwKBG5hbWUYASABKAkSKgoHY29udGV4dBgCIAEoCzIZLmNvZGVmb3VuZHJ5LnYxLlVpQ29udGV4dBI8CgRhcmdzGAMgAygLMi4uY29kZWZvdW5kcnkudjEuSW52b2tlQ29tbWFuZFJlcXVlc3QuQXJnc0VudHJ5EhEKCWNvbmZpcm1lZBgEIAEoCBILCgN5ZXMYBSABKAgaKwoJQXJnc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEiYgoVSW52b2tlQ29tbWFuZFJlc3BvbnNlEg8KB21lc3NhZ2UYASABKAkSEwoLcmVzdWx0X2pzb24YAiABKAkSEQoJZXhpdF9jb2RlGAMgASgFEhAKCHdhcm5pbmdzGAQgAygJIvsCChRDb25maXJtYXRpb25SZXF1aXJlZBIPCgdjb21tYW5kGAEgASgJEg8KB21lc3NhZ2UYAiABKAkSDQoFdGl0bGUYAyABKAkSPAoEYXJncxgEIAMoCzIuLmNvZGVmb3VuZHJ5LnYxLkNvbmZpcm1hdGlvblJlcXVpcmVkLkFyZ3NFbnRyeRI3CghkZWNsaW5lZBgFIAEoCzIlLmNvZGVmb3VuZHJ5LnYxLkludm9rZUNvbW1hbmRSZXNwb25zZRI8CgRiaW5kGAYgAygLMi4uY29kZWZvdW5kcnkudjEuQ29uZmlybWF0aW9uUmVxdWlyZWQuQmluZEVudHJ5EhUKDWNvbmZpcm1fbGFiZWwYByABKAkSDAoEdG9uZRgIIAEoCRorCglBcmdzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ARorCglCaW5kRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASIgCg1Db21tYW5kRmFpbGVkEg8KB2NvbW1hbmQYASABKAkqbAoKQ2FsbE9yaWdpbhIbChdDQUxMX09SSUdJTl9VTlNQRUNJRklFRBAAEhQKEENBTExfT1JJR0lOX1BBR0UQARIWChJDQUxMX09SSUdJTl9QTFVHSU4QAhITCg9DQUxMX09SSUdJTl9DTEkQAyqDAQoHQXJnVHlwZRIYChRBUkdfVFlQRV9VTlNQRUNJRklFRBAAEhMKD0FSR19UWVBFX1NUUklORxABEhEKDUFSR19UWVBFX0JPT0wQAhIQCgxBUkdfVFlQRV9JTlQQAxIRCg1BUkdfVFlQRV9FTlVNEAQSEQoNQVJHX1RZUEVfUEFUSBAFMpoCCg5Db21tYW5kU2VydmljZRJTCgRMaXN0EiMuY29kZWZvdW5kcnkudjEuTGlzdENvbW1hbmRzUmVxdWVzdBokLmNvZGVmb3VuZHJ5LnYxLkxpc3RDb21tYW5kc1Jlc3BvbnNlIgASVwoGSW52b2tlEiQuY29kZWZvdW5kcnkudjEuSW52b2tlQ29tbWFuZFJlcXVlc3QaJS5jb2RlZm91bmRyeS52MS5JbnZva2VDb21tYW5kUmVzcG9uc2UiABJaCgdNaXNzaW5nEiUuY29kZWZvdW5kcnkudjEuTWlzc2luZ0NvbW1hbmRSZXF1ZXN0GiYuY29kZWZvdW5kcnkudjEuTWlzc2luZ0NvbW1hbmRSZXNwb25zZSIAQsQBChJjb20uY29kZWZvdW5kcnkudjFCDENvbW1hbmRQcm90b1ABWkdnaXRodWIuY29tL2FsZXh3YXVtYW5uL2NvZGUtZm91bmRyeS9nZW4vZ28vY29kZWZvdW5kcnkvdjE7Y29kZWZvdW5kcnl2MaICA0NYWKoCDkNvZGVmb3VuZHJ5LlYxygIOQ29kZWZvdW5kcnlcVjHiAhpDb2RlZm91bmRyeVxWMVxHUEJNZXRhZGF0YeoCD0NvZGVmb3VuZHJ5OjpWMWIGcHJvdG8z");
 
 /**
  * UiContext describes what the caller is looking at. The daemon never guesses it.
@@ -315,6 +315,43 @@ export const ListCommandsResponseSchema: GenMessage<ListCommandsResponse> = /*@_
   messageDesc(file_codefoundry_v1_command, 4);
 
 /**
+ * @generated from message codefoundry.v1.MissingCommandRequest
+ */
+export type MissingCommandRequest = Message<"codefoundry.v1.MissingCommandRequest"> & {
+  /**
+   * @generated from field: string name = 1;
+   */
+  name: string;
+};
+
+/**
+ * Describes the message codefoundry.v1.MissingCommandRequest.
+ * Use `create(MissingCommandRequestSchema)` to create a new message.
+ */
+export const MissingCommandRequestSchema: GenMessage<MissingCommandRequest> = /*@__PURE__*/
+  messageDesc(file_codefoundry_v1_command, 5);
+
+/**
+ * @generated from message codefoundry.v1.MissingCommandResponse
+ */
+export type MissingCommandResponse = Message<"codefoundry.v1.MissingCommandResponse"> & {
+  /**
+   * What the command needs to be there, and what to do about it; empty when the daemon knows
+   * nothing of the name.
+   *
+   * @generated from field: string reason = 1;
+   */
+  reason: string;
+};
+
+/**
+ * Describes the message codefoundry.v1.MissingCommandResponse.
+ * Use `create(MissingCommandResponseSchema)` to create a new message.
+ */
+export const MissingCommandResponseSchema: GenMessage<MissingCommandResponse> = /*@__PURE__*/
+  messageDesc(file_codefoundry_v1_command, 6);
+
+/**
  * @generated from message codefoundry.v1.InvokeCommandRequest
  */
 export type InvokeCommandRequest = Message<"codefoundry.v1.InvokeCommandRequest"> & {
@@ -354,7 +391,7 @@ export type InvokeCommandRequest = Message<"codefoundry.v1.InvokeCommandRequest"
  * Use `create(InvokeCommandRequestSchema)` to create a new message.
  */
 export const InvokeCommandRequestSchema: GenMessage<InvokeCommandRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_command, 5);
+  messageDesc(file_codefoundry_v1_command, 7);
 
 /**
  * @generated from message codefoundry.v1.InvokeCommandResponse
@@ -396,7 +433,7 @@ export type InvokeCommandResponse = Message<"codefoundry.v1.InvokeCommandRespons
  * Use `create(InvokeCommandResponseSchema)` to create a new message.
  */
 export const InvokeCommandResponseSchema: GenMessage<InvokeCommandResponse> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_command, 6);
+  messageDesc(file_codefoundry_v1_command, 8);
 
 /**
  * ConfirmationRequired is the error detail of an Invoke that needs confirmation.
@@ -481,7 +518,7 @@ export type ConfirmationRequired = Message<"codefoundry.v1.ConfirmationRequired"
  * Use `create(ConfirmationRequiredSchema)` to create a new message.
  */
 export const ConfirmationRequiredSchema: GenMessage<ConfirmationRequired> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_command, 7);
+  messageDesc(file_codefoundry_v1_command, 9);
 
 /**
  * CommandFailed is the error detail of an Invoke whose command could not do what it was
@@ -504,7 +541,7 @@ export type CommandFailed = Message<"codefoundry.v1.CommandFailed"> & {
  * Use `create(CommandFailedSchema)` to create a new message.
  */
 export const CommandFailedSchema: GenMessage<CommandFailed> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_command, 8);
+  messageDesc(file_codefoundry_v1_command, 10);
 
 /**
  * CallOrigin says what asked for a command when it is not what the context looks like. A
@@ -622,6 +659,19 @@ export const CommandService: GenService<{
     methodKind: "unary";
     input: typeof InvokeCommandRequestSchema;
     output: typeof InvokeCommandResponseSchema;
+  },
+  /**
+   * Missing says why a command that List does not have is not there, when the daemon knows:
+   * one of a plugin that is installed but does not run ("Hello is disabled: enable it in
+   * Settings → Plugins"). The CLI and a page's bridge, which resolve names against List, ask
+   * it before they call a name unknown. Invoke answers such a name with the same words.
+   *
+   * @generated from rpc codefoundry.v1.CommandService.Missing
+   */
+  missing: {
+    methodKind: "unary";
+    input: typeof MissingCommandRequestSchema;
+    output: typeof MissingCommandResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_codefoundry_v1_command, 0);

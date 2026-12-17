@@ -91,6 +91,11 @@ func TestCLIAgainstDaemon(t *testing.T) {
 		{"help for a command", []string{"help", "ui", "notify"}, nil, "--level success|info|warning|error", ""},
 		{"-h on a command", []string{"ui.notify", "-h"}, nil, "--title string", ""},
 		{"unknown command", []string{"bogus", "thing"}, errUsage, "", `unknown command "bogus thing"`},
+		// A bundled plugin starts disabled: its commands are not there, and what to do is said.
+		{"a disabled plugin's command", []string{"plugin", "file-viewer", "show", "file"}, errReported, "",
+			"code-foundry: File Viewer is disabled: enable it in Settings → Plugins\n"},
+		{"help for a disabled plugin's command", []string{"help", "plugin", "file-viewer", "show", "file"}, errReported, "",
+			"code-foundry: File Viewer is disabled: enable it in Settings → Plugins\n"},
 		{"missing required arg", []string{"workspace", "new"}, errUsage, "", `code-foundry workspace.new: missing required argument "name"`},
 		{"bad enum", []string{"ui.notify", "--title", "x", "--level", "loud"}, errUsage, "", "want one of success, info, warning, error"},
 		{"missing the active id", []string{"terminal", "kill"}, errUsage, "", "terminal.kill: missing --id (default: the active terminal; there is none)"},

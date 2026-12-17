@@ -189,6 +189,15 @@ export async function listCommands(
   return res.commands.map(toCommandView);
 }
 
+/**
+ * Why the daemon has no command called name (CommandService.Missing): what a plugin that is
+ * installed but does not run needs, with what to do. "" when the daemon knows nothing of it.
+ */
+export async function missingCommand(name: string, conn: DaemonConnection = daemon): Promise<string> {
+  const c = await conn.client(CommandService);
+  return (await c.missing({ name })).reason;
+}
+
 export async function invokeCommand(
   name: string,
   ctx: UiContextView,

@@ -9,6 +9,7 @@ import (
 	"io"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"text/tabwriter"
 	"time"
@@ -16,6 +17,7 @@ import (
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/internal/client"
 	"github.com/alexwaumann/code-foundry/internal/guide"
 	"github.com/alexwaumann/code-foundry/internal/paths"
 )
@@ -201,10 +203,35 @@ func (cl *cli) lookup(ctx context.Context, args []string) (*v1.Command, []string
 	if err != nil {
 		return nil, nil, err
 	}
-	return cl.lookupIn(cmds, args)
+	cmd, rest, err := cl.lookupIn(cmds, args)
+	return cmd, rest, cl.unknown(ctx, c, err)
 }
 
-// lookupIn resolves args to one of cmds.
+// unknownCommand is lookupIn's error for words that name no command.
+type unknownCommand struct{ words []string }
+
+func (u *unknownCommand) Error() string {
+	return "unknown command " + strconv.Quote(strings.Join(u.words, " "))
+}
+
+// unknown reports an unknownCommand, and passes any other error on. The daemon may know
+// why the command is not there (a plugin's that is disabled or needs an update: what to do,
+// exit 1), else the name is a mistake (exit 2).
+func (cl *cli) unknown(ctx context.Context, c *client.Client, err error) error {
+	var u *unknownCommand
+	if !errors.As(err, &u) {
+		return err
+	}
+	if why, werr := c.MissingCommand(ctx, strings.Join(u.words, ".")); werr == nil && why != "" {
+		fmt.Fprintf(cl.stderr, "code-foundry: %s\n", why)
+		return errReported
+	}
+	fmt.Fprintf(cl.stderr, "code-foundry: unknown command %q (run `code-foundry commands` to list commands)\n",
+		strings.Join(u.words, " "))
+	return errUsage
+}
+
+// lookupIn resolves args to one of cmds; words that name none are an *unknownCommand.
 func (cl *cli) lookupIn(cmds []*v1.Command, args []string) (*v1.Command, []string, error) {
 	words := leadingWords(args)
 	cmd, n := resolveCommand(cmds, words)
@@ -227,9 +254,7 @@ func (cl *cli) lookupIn(cmds []*v1.Command, args []string) (*v1.Command, []strin
 			writeGroup(cl.stderr, strings.Join(words, " "), group)
 			return nil, nil, errUsage
 		}
-		fmt.Fprintf(cl.stderr, "code-foundry: unknown command %q (run `code-foundry commands` to list commands)\n",
-			strings.Join(words, " "))
-		return nil, nil, errUsage
+		return nil, nil, &unknownCommand{words: words}
 	}
 	return cmd, args[n:], nil
 }
@@ -610,7 +635,7 @@ func (cl *cli) commandHelp(ctx context.Context, words []string) error {
 	}
 	cmd, rest, err := cl.lookupIn(cmds, words)
 	if err != nil {
-		return err
+		return cl.unknown(ctx, c, err)
 	}
 	if len(rest) > 0 {
 		fmt.Fprintf(cl.stderr, "code-foundry help: unexpected arguments %v\n", rest)

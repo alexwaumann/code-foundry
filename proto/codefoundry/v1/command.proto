@@ -10,6 +10,11 @@ service CommandService {
   rpc List(ListCommandsRequest) returns (ListCommandsResponse) {}
   // Invoke runs a command with string-encoded args.
   rpc Invoke(InvokeCommandRequest) returns (InvokeCommandResponse) {}
+  // Missing says why a command that List does not have is not there, when the daemon knows:
+  // one of a plugin that is installed but does not run ("Hello is disabled: enable it in
+  // Settings → Plugins"). The CLI and a page's bridge, which resolve names against List, ask
+  // it before they call a name unknown. Invoke answers such a name with the same words.
+  rpc Missing(MissingCommandRequest) returns (MissingCommandResponse) {}
 }
 
 // CallOrigin says what asked for a command when it is not what the context looks like. A
@@ -132,6 +137,16 @@ message ListCommandsRequest {
 
 message ListCommandsResponse {
   repeated Command commands = 1;
+}
+
+message MissingCommandRequest {
+  string name = 1;
+}
+
+message MissingCommandResponse {
+  // What the command needs to be there, and what to do about it; empty when the daemon knows
+  // nothing of the name.
+  string reason = 1;
 }
 
 message InvokeCommandRequest {

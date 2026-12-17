@@ -1,0 +1,43 @@
+package command
+
+// Absences knows why some commands are not in the registry: those of a plugin that is
+// installed but not running (disabled, or made for another Code Foundry), whose commands are
+// registered only while it runs. WhyAbsent is "" for a name it knows nothing of, which stays an
+// unknown command.
+type Absences interface {
+	WhyAbsent(name string) string
+}
+
+// AbsentError is Invoke's failure for a command that is not registered but whose owner says
+// why, in words that say what to do: "Hello is disabled: enable it in Settings → Plugins". It
+// matches ErrUnavailable, not ErrUnknownCommand: the name is right, and it runs once the user
+// has done what the words say. A page gets the code unavailable, the CLI exits 1 with the
+// words, as for a plugin that is installed and down.
+type AbsentError struct {
+	Name, Why string
+}
+
+func (e *AbsentError) Error() string { return e.Why }
+
+func (e *AbsentError) Unwrap() error { return ErrUnavailable }
+
+// SetAbsences sets who Invoke and WhyAbsent ask about a name that is not registered.
+func (r *Registry) SetAbsences(a Absences) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.absences = a
+}
+
+// WhyAbsent is why the command called name is not registered, "" when it is or when nothing
+// knows. The CLI and a page's bridge ask it (CommandService.Missing) for a name that is not in
+// the list they resolve names against.
+func (r *Registry) WhyAbsent(name string) string {
+	r.mu.RLock()
+	_, ok := r.cmds[name]
+	a := r.absences
+	r.mu.RUnlock()
+	if ok || a == nil {
+		return ""
+	}
+	return a.WhyAbsent(name)
+}

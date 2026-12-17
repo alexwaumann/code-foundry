@@ -10,6 +10,7 @@ import { useThreadsStore } from "./threads";
 
 const invokeCommand = vi.hoisted(() => vi.fn());
 const listCommands = vi.hoisted(() => vi.fn());
+const missingCommand = vi.hoisted(() => vi.fn());
 class NeedsConfirm extends Error {
   constructor(readonly confirm: ConfirmationView) {
     super(confirm.message);
@@ -19,6 +20,7 @@ vi.mock("@/api/command", async (orig) => ({
   ...(await orig<typeof import("@/api/command")>()),
   invokeCommand,
   listCommands,
+  missingCommand,
   confirmationOf: (err: unknown) => (err instanceof NeedsConfirm ? err.confirm : null),
 }));
 // PageService: each page file's storage in memory, full past 3 keys; fetch answered by the test.
@@ -123,6 +125,8 @@ beforeEach(() => {
   invokeCommand.mockReset();
   listCommands.mockReset();
   listCommands.mockResolvedValue(commands);
+  missingCommand.mockReset();
+  missingCommand.mockResolvedValue("");
   fileStore.values.clear();
   fileStore.sets = [];
   fileStore.reads = [];
@@ -287,11 +291,21 @@ describe("bridge host", () => {
     expect(errors).toEqual([expect.objectContaining({ call: "nope.nope", code: "invalid" })]);
   });
 
-  it("answers a name that is no command as unknown from a click too, without asking the daemon", async () => {
+  it("answers a name that is no command as unknown from a click too, without running it", async () => {
     const { h, posts } = host();
     h.receive(run("a", "thread.lst"));
     await vi.waitFor(() => {
       expect(posts.at(-1)).toMatchObject({ type: "cf:result", id: "a", result: { ok: false, code: "invalid" } });
+    });
+    expect(invokeCommand).not.toHaveBeenCalled();
+  });
+
+  it("answers a command of a plugin that does not run with what the daemon says it needs", async () => {
+    missingCommand.mockImplementation((name: string) => Promise.resolve(name === "plugin.hello.open-run" ? "Hello is disabled: enable it in Settings → Plugins" : ""));
+    const { h, posts } = host();
+    h.receive(run("a", "plugin.hello.open-run"));
+    await vi.waitFor(() => {
+      expect(posts.at(-1)).toMatchObject({ type: "cf:result", id: "a", result: { ok: false, code: "unavailable", error: "Hello is disabled: enable it in Settings → Plugins" } });
     });
     expect(invokeCommand).not.toHaveBeenCalled();
   });

@@ -137,6 +137,10 @@ func TestIncompatibleDevPlugin(t *testing.T) {
 	if p := e.waitState("hello", plugin.StateIncompatible); p.LastError != says {
 		t.Errorf("dev plugin: %q", p.LastError)
 	}
+	e.reg.SetAbsences(m)
+	if _, err := e.invoke("plugin.hello.greet", nil, command.Context{}); err == nil || err.Error() != says {
+		t.Errorf("its command: %v", err)
+	}
 	if _, err := m.Dev(t.Context(), src, true, false, true); !errors.Is(err, plugin.ErrInvalidArgument) || !strings.Contains(err.Error(), says) {
 		t.Errorf("plugin dev: %v", err)
 	}

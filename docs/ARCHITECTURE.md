@@ -1888,7 +1888,12 @@ built: `docs/notes/plugins-1-core.md` through `plugins-14-flag-guidance.md`.
 * **Commands.** Manifest commands are `plugin.<name>.<command>` in the one registry
   (`Registry.ReplacePrefix` on enable and restart), so the palette, CLI and agents get
   them; each surface adds `plugin.<name>.show.<surface>`, whose availability is the
-  surface's. `when` clauses compile to predicates the daemon evaluates over host facts
+  surface's. A plugin that is disabled, does not load or was made for another Code Foundry
+  has none in the registry (so the palette and keybindings do not offer them); the registry
+  asks the plugin store about such a name (`command.Absences`), and Invoke, and
+  `CommandService.Missing` for the CLI and a page's bridge, which resolve names against the
+  list, answer with what the plugin needs ("Hello is disabled: enable it in Settings →
+  Plugins") as `ErrUnavailable`, not as an unknown command. `when` clauses compile to predicates the daemon evaluates over host facts
   (thread, project, workspace, the thread's pull request and its checks, fetched
   lazily) and the plugins' own `context/set` facts. The logic is three-valued: a check that
   is missing from a list that was cut off, could not be read again, or is of the commit
