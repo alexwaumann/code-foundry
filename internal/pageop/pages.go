@@ -62,9 +62,13 @@ func pageSize[T any](rest []T, limit int) (int, error) {
 	return min(limit, len(rest)), nil
 }
 
-// checkLimit checks a list's limit, and makes one that was left out usual.
+// checkLimit checks a list's limit, and makes one that was left out usual. It holds a limit to
+// its range itself, as a caller in the daemon does not go through the page's argument checks.
 func checkLimit(limit *int, usual, most int) error {
 	*limit = cmp.Or(*limit, usual)
+	if *limit < 1 {
+		return errors.New("limit is at least 1")
+	}
 	if *limit > most {
 		return fmt.Errorf("limit is at most %d", most)
 	}

@@ -87,8 +87,8 @@ func pullRequestOf(pr *v1.PullRequest) pageapi.PullRequest {
 		Base: pageapi.PullRequestBase{Branch: pr.GetBaseRef(), SHA: pr.GetBaseSha()},
 		Review: pageapi.PullRequestReviews{
 			Decision:  wordOf[pageapi.ReviewDecision](pr.GetReviewDecision()),
-			Requested: requestedOf(pr.GetReviewRequests()),
-			Latest:    make([]pageapi.Review, len(pr.GetLatestReviews())),
+			Requested: pageapi.Reviewers{Items: requestedOf(pr.GetReviewRequests())},
+			Latest:    pageapi.Reviews{Items: make([]pageapi.Review, len(pr.GetLatestReviews()))},
 		},
 		Mergeable: wordOf[pageapi.Mergeable](pr.GetMergeable()), MergeStatus: wordOf[pageapi.MergeStatus](pr.GetMergeStateStatus()),
 		Additions: pr.GetAdditions(), Deletions: pr.GetDeletions(), ChangedFiles: pr.GetChangedFiles(),
@@ -100,7 +100,15 @@ func pullRequestOf(pr *v1.PullRequest) pageapi.PullRequest {
 		out.Checks = &r
 	}
 	for i, r := range pr.GetLatestReviews() {
-		out.Review.Latest[i] = reviewOf(r)
+		out.Review.Latest.Items[i] = reviewOf(r)
+	}
+	if pr.LatestReviewsTotal != nil {
+		out.Review.Latest.Total = new(max(pr.GetLatestReviewsTotal(), int32(len(out.Review.Latest.Items))))
+		out.Review.Latest.More = int(*out.Review.Latest.Total) > len(out.Review.Latest.Items)
+	}
+	if pr.ReviewRequestsTotal != nil {
+		out.Review.Requested.Total = new(max(pr.GetReviewRequestsTotal(), int32(len(out.Review.Requested.Items))))
+		out.Review.Requested.More = int(*out.Review.Requested.Total) > len(out.Review.Requested.Items)
 	}
 	return out
 }

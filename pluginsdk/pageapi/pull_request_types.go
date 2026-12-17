@@ -155,8 +155,22 @@ type PullRequestBase struct {
 // PullRequestReviews is what the reviews of a pull request come to.
 type PullRequestReviews struct {
 	Decision  ReviewDecision `json:"decision,omitempty" doc:"Left out where no review is required, and for a closed pull request."`
-	Requested []Reviewer     `json:"requested" doc:"Who is asked for one and has not given it, at most 10."`
-	Latest    []Review       `json:"latest" doc:"Each reviewer's latest review, at most 10."`
+	Requested Reviewers      `json:"requested" doc:"Who is asked for one and has not given it: the first 10."`
+	Latest    Reviews        `json:"latest" doc:"Each reviewer's latest review: the first 10."`
+}
+
+// Reviewers is a list of reviewers that GitHub may have more of than it gives.
+type Reviewers struct {
+	Items []Reviewer `json:"items"`
+	More  bool       `json:"more"`
+	Total *int32     `json:"total,omitempty" doc:"How many GitHub has. Left out where it was not counted, as for a closed pull request."`
+}
+
+// Reviews is a list of reviews that GitHub may have more of than it gives.
+type Reviews struct {
+	Items []Review `json:"items"`
+	More  bool     `json:"more"`
+	Total *int32   `json:"total,omitempty" doc:"How many GitHub has. Left out where it was not counted, as for a closed pull request."`
 }
 
 type ReviewDecision string

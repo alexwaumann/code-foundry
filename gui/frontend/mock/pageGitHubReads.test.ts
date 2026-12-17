@@ -51,6 +51,15 @@ it("reads and watches a pull request, its checks and its repository", async () =
   // One that is on no list is asked for.
   expect(await read("pr.get", { repo, number: 147 })).toMatchObject({ repo, number: 147 });
   expect(await failure("pr.get", { repo, number: 99999 })).toBe("not-found");
+  // Its reviews and requests are the first few of what GitHub counts, and a closed one has no count.
+  const projects = await read("pr.dashboard", { projects: true });
+  const many = projects.projectOpen?.items.find((pr) => pr.number === 148);
+  expect(many?.review.requested).toEqual({ items: [{ kind: "user", login: "teammate-lee" }, { kind: "user", login: "someone" }], more: true, total: 12 });
+  expect(many?.review.latest).toEqual({ items: [], more: false, total: 0 });
+  const merged = projects.recentlyMerged.items[0];
+  expect(merged?.state).toBe("merged");
+  expect(merged?.review).toMatchObject({ requested: { items: [], more: false }, latest: { items: [], more: false } });
+  expect(merged?.review.requested).not.toHaveProperty("total");
 
   // A thread's checks go over to the pull request that is linked to it.
   const thread = [...world.threads.values()].find((t) => t.linkedPullRequests.length === 0 && !t.projectId);

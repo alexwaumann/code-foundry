@@ -153,7 +153,11 @@ func (s *Store) SetReviewRequest(ctx context.Context, slug string, number int, r
 		s.reviewers.wrote(k, det.Reviewers, s.opts.Now())
 		s.confirm(ctx, k, confirmed{
 			own: ownWrite{updatedAt: det.UpdatedAt, rest: []func(*PullRequest){func(p *PullRequest) {
+				// GitHub's answer has every request, so a count that is known is theirs.
 				p.ReviewRequests = slices.Clone(det.Pending)
+				if p.ReviewRequestsTotal != nil {
+					p.ReviewRequestsTotal = new(len(det.Pending))
+				}
 			}}},
 			detail: func(d *FullPullRequest) { patchReviewRequests(d, det) },
 			lists:  requestLists,

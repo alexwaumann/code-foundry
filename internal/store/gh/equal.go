@@ -124,7 +124,14 @@ func samePullRequestValue(a, b PullRequest) bool {
 		a.ReviewCommits == b.ReviewCommits &&
 		a.Partial == b.Partial &&
 		sameReviews(a.LatestReviews, b.LatestReviews) &&
-		slices.Equal(a.ReviewRequests, b.ReviewRequests)
+		slices.Equal(a.ReviewRequests, b.ReviewRequests) &&
+		sameCount(a.LatestReviewsTotal, b.LatestReviewsTotal) &&
+		sameCount(a.ReviewRequestsTotal, b.ReviewRequestsTotal)
+}
+
+// sameCount reports whether two counts that may be unknown are the same.
+func sameCount(a, b *int) bool {
+	return a == nil && b == nil || a != nil && b != nil && *a == *b
 }
 
 func sameReviews(a, b []Review) bool {

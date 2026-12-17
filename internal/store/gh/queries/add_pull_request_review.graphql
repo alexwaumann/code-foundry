@@ -16,6 +16,7 @@ mutation AddPullRequestReview($id: ID!, $event: PullRequestReviewEvent!, $body: 
         updatedAt
         totalCommentsCount
         reviews { totalCount }
+        latestReviews { totalCount }
         reviewRequests { totalCount }
       }
     }

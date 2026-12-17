@@ -28,7 +28,7 @@ export const ACTION_RANK = 5;
 
 const READY_STATES = new Set(["clean", "has_hooks", "unstable"]);
 
-type Input = Pick<PullRequestView, "draft" | "mergeable" | "mergeState" | "checks" | "review" | "reviewRequests" | "latestReviews">;
+type Input = Pick<PullRequestView, "draft" | "mergeable" | "mergeState" | "checks" | "review" | "reviewRequests" | "latestReviews" | "reviewRequestsTotal" | "latestReviewsTotal">;
 
 /**
  * One status for a pull request the viewer authored, the worst that applies
@@ -52,9 +52,10 @@ export function authoredStatus(pr: Input): AuthoredStatus {
     return { kind: "blocked", label: "Blocked", tone: "warning", rank: 5 };
   }
   if (pr.draft) return { kind: "draft", label: "Draft", tone: "neutral", rank: 6 };
-  const requests = pr.reviewRequests.length;
+  // GitHub's counts where it gave them: the lists have the first few.
+  const requests = pr.reviewRequestsTotal ?? pr.reviewRequests.length;
   if (requests > 0 && pr.review !== "approved") return { kind: "awaiting_review", label: `Awaiting review · ${String(requests)}`, tone: "neutral", rank: 7 };
-  if (requests === 0 && pr.latestReviews.length === 0 && (pr.review === "review_required" || pr.review === null)) {
+  if (requests === 0 && (pr.latestReviewsTotal ?? pr.latestReviews.length) === 0 && (pr.review === "review_required" || pr.review === null)) {
     return { kind: "no_reviewers", label: "No reviewers", tone: "neutral", rank: 8 };
   }
   if (running) return { kind: "ci_running", label: "CI running", tone: "neutral", rank: 9 };

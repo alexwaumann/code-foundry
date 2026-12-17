@@ -158,6 +158,34 @@ func (q FollowUpQuery) Select(s *Snapshot, now time.Time) (FollowUpSelection, st
 	return out, "", nil
 }
 
+// NextChange is when Select's result for s changes with the clock alone, after now, which is in
+// the user's zone: at the start of the next day of q's zone for a day of today or tomorrow, and
+// for a move at the first of its new times, past which it is refused. ok is false when only a
+// change of s changes it.
+func (q FollowUpQuery) NextChange(s *Snapshot, now time.Time) (at time.Time, ok bool) {
+	if _, err := q.Check(); err != nil {
+		return time.Time{}, false
+	}
+	loc, _ := q.location(now.Location())
+	if q.Day == "today" || q.Day == "tomorrow" {
+		y, m, d := now.In(loc).Date()
+		at, ok = time.Date(y, m, d+1, 0, 0, 0, 0, loc), true
+	}
+	if q.MoveTo == "" {
+		return at, ok
+	}
+	sel, _, err := q.Select(s, now)
+	if err != nil {
+		return at, ok
+	}
+	for _, m := range sel.Moves {
+		if !ok || m.At.Before(at) {
+			at, ok = m.At, true
+		}
+	}
+	return at, ok
+}
+
 // FollowUpOnDay is src's clock on day, in src's zone. time.Date silently picks one side of a gap
 // or a fold, so the result is checked against both of the zone's offsets next to it: a repeated
 // hour cannot turn into an arbitrary choice. ok is false for a clock that the day lacks or has

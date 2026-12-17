@@ -113,6 +113,10 @@ func TestTypedEqualityCoversAllFields(t *testing.T) {
 				v.Field(i).Set(distinctValue(f.Type))
 			}
 			return v
+		case reflect.Pointer:
+			p := reflect.New(typ.Elem())
+			p.Elem().Set(distinctValue(typ.Elem()))
+			return p
 		case reflect.Slice:
 			s := reflect.MakeSlice(typ, 1, 1)
 			s.Index(0).Set(distinctValue(typ.Elem()))

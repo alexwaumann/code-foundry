@@ -5,6 +5,7 @@
  * one object per pull request, which its lists and its detail share, so whatever names it
  * tells the same one.
  */
+import { PullRequestState } from "../src/gen/codefoundry/v1/gh_pb";
 import type { PrInit } from "./github";
 
 /** GitHub's node id of a pull request. */
@@ -36,6 +37,19 @@ export class PrRecords {
       at = { of, revision: ++this.revision };
       this.seen.set(key, at);
     }
-    return { ...p, nodeId: prNodeId(p.repoSlug, p.number), revision: at.revision };
+    return { ...p, ...counted(p), nodeId: prNodeId(p.repoSlug, p.number), revision: at.revision };
   }
+}
+
+/**
+ * How many latest reviews and review requests an open pull request has, which its detail fetch
+ * counts (internal/store/gh/decode.go): at least as many as its lists. A closed one and one known
+ * only by its fingerprint have no count.
+ */
+function counted(p: PrInit): Pick<PrInit, "latestReviewsTotal" | "reviewRequestsTotal"> {
+  if (p.state !== PullRequestState.OPEN || p.partial) return { latestReviewsTotal: undefined, reviewRequestsTotal: undefined };
+  return {
+    latestReviewsTotal: Math.max(p.latestReviewsTotal ?? 0, p.latestReviews?.length ?? 0),
+    reviewRequestsTotal: Math.max(p.reviewRequestsTotal ?? 0, p.reviewRequests?.length ?? 0),
+  };
 }

@@ -279,6 +279,13 @@ func unresolved(p PullRequest) bool {
 // ones are fetched without their mergeability, review decision, counts and requests.
 func summaryOnly(p PullRequest) bool { return p.Mergeable == "" && p.MergeStateStatus == "" }
 
+// uncounted reports whether p has a list of reviews or requests that may have been cut short
+// and was not counted: one read before the counts were.
+func uncounted(p PullRequest) bool {
+	return p.LatestReviewsTotal == nil && len(p.LatestReviews) >= detailNodes ||
+		p.ReviewRequestsTotal == nil && len(p.ReviewRequests) >= detailNodes
+}
+
 // take puts a into the record. sent is the last request sent by now. doubtful: a differs
 // and nobody knows which is newer; refused: a is older than the record.
 func (r *record) take(a answer, sent uint64, now time.Time) (worth verdict, doubtful, refused bool) {
@@ -443,6 +450,7 @@ func (r *record) takeRest(p PullRequest) {
 	if summaryOnly(p) {
 		r.pr.ReviewDecision, r.pr.Comments, r.pr.Reviews = held.ReviewDecision, held.Comments, held.Reviews
 		r.pr.LatestReviews, r.pr.ReviewCommits, r.pr.ReviewRequests = held.LatestReviews, held.ReviewCommits, held.ReviewRequests
+		r.pr.LatestReviewsTotal, r.pr.ReviewRequestsTotal = held.LatestReviewsTotal, held.ReviewRequestsTotal
 	}
 	r.pr.Partial = false
 }
@@ -769,8 +777,9 @@ func (rs *records) fill(lists ...*[]PullRequest) {
 
 // needsRead reports whether the poll must read the whole pull request f is of: it was never
 // read, or its updatedAt, state or head is another since, or its check rollup state is
-// (mergeStateStatus depends on it), or it is open and was read with the summary only or with
-// reviews lacking their commits (a cache from before they were fetched). With recheck, also
+// (mergeStateStatus depends on it), or it is open and was read with the summary only, with
+// reviews lacking their commits, or with a full list of reviews or requests that was not counted
+// (a cache from before they were fetched). With recheck, also
 // when GitHub was still computing its mergeability, mergeableRechecks times.
 func (rs *records) needsRead(f prFingerprint, recheck bool) bool {
 	rs.mu.Lock()
@@ -785,7 +794,7 @@ func (rs *records) needsRead(f prFingerprint, recheck bool) bool {
 		return true
 	case f.HasChecks && r.read.Checks.State != f.Checks.State:
 		return true
-	case f.State == PullRequestOpen && (summaryOnly(r.pr) || len(r.pr.LatestReviews) > 0 && !r.pr.ReviewCommits):
+	case f.State == PullRequestOpen && (summaryOnly(r.pr) || len(r.pr.LatestReviews) > 0 && !r.pr.ReviewCommits || uncounted(r.pr)):
 		return true
 	case recheck && r.rechecks > 1:
 		r.rechecks--

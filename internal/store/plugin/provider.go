@@ -342,8 +342,16 @@ func checkField(op, name string, raw json.RawMessage, f pageapi.Field) error {
 	if err := checkArg(op, name, raw, f.Type); err != nil {
 		return err
 	}
-	if n := int32(0); f.Min != nil && json.Unmarshal(raw, &n) == nil && n < *f.Min {
-		return fmt.Errorf("%w: invalid %s argument %q: expected at least %d", ErrInvalidArgument, op, name, *f.Min)
+	if f.Min != nil {
+		// As a whole number of any size: one that the declared type takes but an int32 does not
+		// must not pass unchecked.
+		var n int64
+		if json.Unmarshal(raw, &n) != nil {
+			return fmt.Errorf("%w: invalid %s argument %q: expected a whole number", ErrInvalidArgument, op, name)
+		}
+		if n < int64(*f.Min) {
+			return fmt.Errorf("%w: invalid %s argument %q: expected at least %d", ErrInvalidArgument, op, name, *f.Min)
+		}
 	}
 	if text := ""; f.Max > 0 && json.Unmarshal(raw, &text) == nil && utf8.RuneCountInString(text) > f.Max {
 		return fmt.Errorf("%w: invalid %s argument %q: expected at most %d characters", ErrInvalidArgument, op, name, f.Max)

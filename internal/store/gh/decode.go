@@ -117,7 +117,8 @@ type pullRequestJSON struct {
 	TotalCommentsCount int                `json:"totalCommentsCount"`
 	Reviews            *totalJSON         `json:"reviews"`
 	LatestReviews      *struct {
-		Nodes []struct {
+		TotalCount int `json:"totalCount"`
+		Nodes      []struct {
 			Author      *loginJSON `json:"author"`
 			State       string     `json:"state"`
 			SubmittedAt time.Time  `json:"submittedAt"`
@@ -125,7 +126,8 @@ type pullRequestJSON struct {
 		} `json:"nodes"`
 	} `json:"latestReviews"`
 	ReviewRequests *struct {
-		Nodes []struct {
+		TotalCount int `json:"totalCount"`
+		Nodes      []struct {
 			RequestedReviewer *requestedReviewerJSON `json:"requestedReviewer"`
 		} `json:"nodes"`
 	} `json:"reviewRequests"`
@@ -262,6 +264,7 @@ func mapPullRequest(p *pullRequestJSON) PullRequest {
 			pr.LatestReviews = append(pr.LatestReviews, r)
 		}
 		pr.ReviewCommits = true
+		pr.LatestReviewsTotal = new(max(p.LatestReviews.TotalCount, len(pr.LatestReviews)))
 	}
 	if p.ReviewRequests != nil {
 		for _, n := range p.ReviewRequests.Nodes {
@@ -269,6 +272,7 @@ func mapPullRequest(p *pullRequestJSON) PullRequest {
 				pr.ReviewRequests = append(pr.ReviewRequests, who)
 			}
 		}
+		pr.ReviewRequestsTotal = new(max(p.ReviewRequests.TotalCount, len(pr.ReviewRequests)))
 	}
 	return pr
 }

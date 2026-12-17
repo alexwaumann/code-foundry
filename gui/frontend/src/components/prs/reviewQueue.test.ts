@@ -12,13 +12,15 @@ function pr(number: number, o: Partial<PullRequestView> = {}): PullRequestView {
 }
 
 describe("reviewQueue: requested", () => {
-  it.each<[string, string[], string, NeedsWhy]>([
-    ["named", ["Me", "acme/core"], "me", "requested"],
-    ["team only", ["acme/core"], "me", "requested_team"],
-    ["requests unknown", [], "me", "requested"],
-    ["viewer unknown", ["acme/core"], "", "requested"],
-  ])("%s", (_name, reviewRequests, viewer, why) => {
-    const q = reviewQueue([pr(1, { reviewRequests })], [], viewer);
+  it.each<[string, string[], number | undefined, string, NeedsWhy]>([
+    ["named", ["Me", "acme/core"], 2, "me", "requested"],
+    ["team only", ["acme/core"], 1, "me", "requested_team"],
+    ["team only, not counted", ["acme/core"], undefined, "me", "requested_team"],
+    ["teams first, the viewer maybe past them", ["acme/core"], 11, "me", "requested"],
+    ["requests unknown", [], undefined, "me", "requested"],
+    ["viewer unknown", ["acme/core"], 1, "", "requested"],
+  ])("%s", (_name, reviewRequests, reviewRequestsTotal, viewer, why) => {
+    const q = reviewQueue([pr(1, { reviewRequests, reviewRequestsTotal })], [], viewer);
     expect(q.needs.map((r) => r.why)).toEqual([why]);
     expect(q.reviewed).toEqual([]);
   });

@@ -2,12 +2,12 @@ import { expect, it } from "bun:test";
 import type { Dashboard, PullRequest, PullRequestDetail, Review } from "@cf/view";
 import { activity, age, conversation, filtered, key, matchingFiles, queues, state, target } from "../src/model";
 
-type Change = Partial<PullRequest> & { headSha?: string; requested?: string[]; latest?: Review[] };
-function pr(number: number, { headSha = "new", requested = [], latest = [], ...extra }: Change = {}): PullRequest {
+type Change = Partial<PullRequest> & { headSha?: string; requested?: string[]; moreRequested?: boolean; latest?: Review[] };
+function pr(number: number, { headSha = "new", requested = [], moreRequested = false, latest = [], ...extra }: Change = {}): PullRequest {
   return {
     repo: "Org/Atlas", number, title: "Restore tab focus", author: { login: "Rory" },
     head: { branch: "ui", sha: headSha }, base: { branch: "main" },
-    review: { requested: requested.map(login => ({ kind: "user", login })), latest }, ...extra,
+    review: { requested: { items: requested.map(login => ({ kind: "user", login })), more: moreRequested }, latest: { items: latest, more: false } }, ...extra,
   } as PullRequest;
 }
 const list = (items: PullRequest[], total = items.length) => ({ items, more: total > items.length, total });
@@ -24,14 +24,14 @@ function board(extra: Partial<Record<Lists, PullRequest[]>> & Pick<Partial<Dashb
 it("deduplicates team requests and brings stale and dismissed reviews back to the queue", () => {
   const review: Review = { author: { login: "me" }, commitSha: "old", state: "approved" };
   const d = board({
-    reviewRequested: [pr(4, { requested: ["team"] }), pr(4), pr(9, { requested: ["me"] })],
+    reviewRequested: [pr(4, { requested: ["team"] }), pr(4), pr(9, { requested: ["me"] }), pr(10, { requested: ["team"], moreRequested: true })],
     reviewed: [
       pr(4, { repo: "org/atlas" }), pr(1, { latest: [review] }),
       pr(2, { latest: [{ ...review, commitSha: "new", state: "dismissed" }] }),
       pr(3, { headSha: "", latest: [review] }),
     ],
   });
-  expect(d.needs.map(row => row.reason)).toEqual(["Team request", "Requested", "New commits", "Dismissed"]);
+  expect(d.needs.map(row => row.reason)).toEqual(["Team request", "Requested", "Requested", "New commits", "Dismissed"]);
   expect(d.reviewed.map(row => row.pr.number)).toEqual([3]);
 });
 
@@ -58,6 +58,16 @@ it("orders blockers ahead of newer PRs and combines text, repo and action filter
   expect(filtered(d, "", "", true).authored).toHaveLength(2);
   expect(filtered(d, "focus", "other", false).authored).toHaveLength(0);
   expect(state(pr(5, { partial: true, mergeStatus: "clean" })).label).toBe("Partial data");
+});
+
+it("counts the reviewers GitHub has, past the first few that a list gives", () => {
+  const asked = (requested: string[], total?: number) => {
+    const p = pr(6, { requested });
+    return state({ ...p, review: { ...p.review, requested: { ...p.review.requested, more: (total ?? 0) > requested.length, total } } }).label;
+  };
+  expect(asked(["a", "b"])).toBe("Awaiting review · 2");
+  expect(asked(["a", "b"], 12)).toBe("Awaiting review · 12");
+  expect(asked([], 0)).toBe("No reviewers");
 });
 
 it("presents one conversation with its replies and keeps commits in time order", () => {

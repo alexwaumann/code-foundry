@@ -309,7 +309,7 @@ func branchStates() map[string]*gh.BranchPullRequests {
 		Repo:   "o/r", State: gh.PullRequestMerged, CreatedAt: at.Add(-time.Hour), MergedAt: at.Add(time.Minute),
 		Additions: 120, Deletions: 30, ChangedFiles: 5, Comments: 2, Reviews: 3,
 		LatestReviews:  []gh.Review{{Author: "kim", State: "APPROVED", SubmittedAt: at, CommitSHA: "cccccccccccccccccccccccccccccccccccccccc"}, {Author: "sam", State: "DISMISSED"}},
-		ReviewRequests: []string{"ada", "acme/core"},
+		ReviewRequests: []string{"ada", "acme/core"}, LatestReviewsTotal: new(2), ReviewRequestsTotal: new(12),
 	}
 	return map[string]*gh.BranchPullRequests{
 		"unpolled": nil,

@@ -21,7 +21,7 @@ function detail(c: Change = {}, items: Check[] = []): PullRequestDetail {
       repo: "org/repo", number: 1, url: "", revision: 1, partial: false, title: "Fix", state: c.state ?? "open", draft: !!c.draft,
       author: { login: "aria" }, crossRepository: !!c.crossRepository,
       head: { branch: c.headRef ?? "topic", sha: head, ...(c.headRepo && { repo: c.headRepo }) }, base: { branch: c.baseRef ?? "main" },
-      checks: rollup, review: { decision: c.decision, requested: [], latest: [] }, mergeable, mergeStatus,
+      checks: rollup, review: { decision: c.decision, requested: { items: [], more: false }, latest: { items: [], more: false } }, mergeable, mergeStatus,
       additions: 0, deletions: 0, changedFiles: 0, commentCount: 0, reviewCount: 0,
     },
     commit: {

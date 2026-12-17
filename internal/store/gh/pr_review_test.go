@@ -683,3 +683,35 @@ func checkReviewCalls(t *testing.T, g *fakeGitHub, want *fakeReviewCall) {
 		t.Errorf("mutations = %+v, want [%+v]", calls, *want)
 	}
 }
+
+// A review keeps the counts of the lists known: GitHub's if it gave them, and never fewer than
+// a list has.
+func TestReviewSummaryCounts(t *testing.T) {
+	kim := Review{Author: "kim", State: "APPROVED"}
+	for _, tc := range []struct {
+		name               string
+		was                PullRequest
+		det                reviewDetail
+		latest, requests   *int
+		latestN, requestsN int
+	}{
+		{"not counted stays so", PullRequest{ID: "PR_1"}, reviewDetail{Latest: new(5), Requests: new(3)}, nil, nil, 1, 0},
+		{"GitHub's counts", PullRequest{ID: "PR_1", LatestReviewsTotal: new(1), ReviewRequestsTotal: new(2), ReviewRequests: []string{"me", "acme/core"}},
+			reviewDetail{Latest: new(12), Requests: new(1)}, new(12), new(1), 1, 1},
+		{"a new reviewer of a whole list", PullRequest{ID: "PR_1", LatestReviews: []Review{kim}, LatestReviewsTotal: new(1)}, reviewDetail{}, new(2), nil, 2, 0},
+		{"a reviewer of a cut list may be one of the rest", PullRequest{ID: "PR_1", LatestReviews: []Review{kim}, LatestReviewsTotal: new(11)}, reviewDetail{}, new(11), nil, 2, 0},
+		{"one that was there", PullRequest{ID: "PR_1", LatestReviews: []Review{{Author: "me", State: "COMMENTED"}}, LatestReviewsTotal: new(1)}, reviewDetail{}, new(1), nil, 1, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			tc.det.Submitted = SubmittedReview{Author: "me", State: "APPROVED"}
+			p := tc.was
+			tc.det.summary(tc.was)(&p)
+			if !sameCount(p.LatestReviewsTotal, tc.latest) || !sameCount(p.ReviewRequestsTotal, tc.requests) {
+				t.Errorf("counts %v, %v; want %v, %v", deref(p.LatestReviewsTotal), deref(p.ReviewRequestsTotal), deref(tc.latest), deref(tc.requests))
+			}
+			if len(p.LatestReviews) != tc.latestN || len(p.ReviewRequests) != tc.requestsN {
+				t.Errorf("lists %v, %v", p.LatestReviews, p.ReviewRequests)
+			}
+		})
+	}
+}

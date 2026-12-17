@@ -3025,13 +3025,21 @@ export type CheckRollupState = "pending" | "success" | "failure" | "error" | "ex
 export interface PullRequestReviews {
   /** Left out where no review is required, and for a closed pull request. */
   decision?: ReviewDecision;
-  /** Who is asked for one and has not given it, at most 10. */
-  requested: Reviewer[];
-  /** Each reviewer's latest review, at most 10. */
-  latest: Review[];
+  /** Who is asked for one and has not given it: the first 10. */
+  requested: Reviewers;
+  /** Each reviewer's latest review: the first 10. */
+  latest: Reviews;
 }
 
 export type ReviewDecision = "approved" | "changes-requested" | "review-required";
+
+/** Reviewers is a list of reviewers that GitHub may have more of than it gives. */
+export interface Reviewers {
+  items: Reviewer[];
+  more: boolean;
+  /** How many GitHub has. Left out where it was not counted, as for a closed pull request. */
+  total?: number;
+}
 
 /** Reviewer is somebody who can be asked for a review: a user, which may be a bot, or a team. */
 export interface Reviewer {
@@ -3047,6 +3055,14 @@ export interface Reviewer {
 
 /** ReviewerKind is what a reviewer is. */
 export type ReviewerKind = "user" | "team";
+
+/** Reviews is a list of reviews that GitHub may have more of than it gives. */
+export interface Reviews {
+  items: Review[];
+  more: boolean;
+  /** How many GitHub has. Left out where it was not counted, as for a closed pull request. */
+  total?: number;
+}
 
 /** Review is one submitted review. */
 export interface Review {

@@ -49,12 +49,22 @@
     return new TextEncoder().encode(text).length;
   }
 
+  // Whether a signal is none or one that a call can follow. An AbortSignal of another frame is
+  // one too, so it is told by what it has, not by instanceof.
+  function signalOrNone(signal) {
+    return signal === undefined || signal === null ||
+      (typeof signal === "object" && typeof signal.aborted === "boolean" &&
+        typeof signal.addEventListener === "function" && typeof signal.removeEventListener === "function");
+  }
+  var notASignal = "signal is an AbortSignal, such as an AbortController's signal";
+
   // The options of a call are an object. A signal alone is none: it would be taken for options
   // without one, and the call could not be cancelled.
   function wrongOptions(options) {
     if (options === undefined || options === null) return null;
     if (typeof options !== "object" || Array.isArray(options)) return failure("invalid", "the options of a call are an object, such as { signal }");
     if ("aborted" in options) return failure("invalid", "give the signal in the options, as { signal }");
+    if (!signalOrNone(options.signal)) return failure("invalid", notASignal);
     if (options.select !== undefined && !(Array.isArray(options.select) && options.select.every(function (p) { return typeof p === "string"; }))) {
       return failure("invalid", "select is a list of paths to fields");
     }
@@ -68,14 +78,17 @@
     if (typeof args !== "object" || Array.isArray(args)) return { failure: failure("invalid", "the arguments of " + name + " are an object") };
     var wrong = wrongOptions(options);
     if (wrong) return { failure: wrong };
-    var json;
+    // As JSON has them, which a toJSON of the page's may make into anything, or nothing.
+    var json, sent;
     try {
       json = JSON.stringify(args);
+      sent = typeof json === "string" ? JSON.parse(json) : undefined;
     } catch (e) {
       return { failure: failure("invalid", "the arguments of " + name + " are not JSON") };
     }
+    if (!sent || typeof sent !== "object" || Array.isArray(sent)) return { failure: failure("invalid", "the arguments of " + name + " are an object as JSON has it") };
     if (bytes(json) > limit) return { failure: failure("invalid", "the arguments of " + name + " exceed " + limit / KB + " KiB") };
-    return { args: JSON.parse(json) };
+    return { args: sent };
   }
 
   // A text that is the same for what is one watch at the app: equal arguments, whichever order
@@ -136,6 +149,7 @@
     if (target.protocol !== "http:" && target.protocol !== "https:") throw new Error("fetch takes http and https URLs, not " + target.protocol);
     if (init === undefined || init === null) init = {};
     if (typeof init !== "object") throw new Error("the second argument of fetch is an object, such as { method, headers, body }");
+    if (!signalOrNone(init.signal)) throw new Error(notASignal);
     var method = init.method === undefined ? "GET" : String(init.method).toUpperCase();
     var headers = headersOf(init.headers);
     var body = init.body === undefined || init.body === null ? "" : init.body;

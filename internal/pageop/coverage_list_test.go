@@ -201,7 +201,8 @@ var records = map[string]record{
 		as: map[string]string{
 			"repoSlug": "repo", "nodeId": "id", "author": "author.login", "isCrossRepository": "crossRepository",
 			"headRepoSlug": "head.repo", "headRef": "head.branch", "headSha": "head.sha", "baseRef": "base.branch", "baseSha": "base.sha",
-			"reviewDecision": "review.decision", "reviewRequests": "review.requested", "latestReviews": "review.latest",
+			"reviewDecision": "review.decision", "reviewRequests": "review.requested.items", "latestReviews": "review.latest.items",
+			"reviewRequestsTotal": "review.requested.total", "latestReviewsTotal": "review.latest.total",
 			"mergeStateStatus": "mergeStatus",
 		},
 	},

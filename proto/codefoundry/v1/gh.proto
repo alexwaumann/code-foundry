@@ -286,9 +286,10 @@ message PullRequest {
   int32 comment_count = 23;
   // Submitted reviews.
   int32 review_count = 24;
-  // Each reviewer's latest review (up to 10).
+  // Each reviewer's latest review (the first 10: latest_reviews_total says how many there are).
   repeated PullRequestReview latest_reviews = 25;
-  // Pending review requests: user logins and "org/team" slugs (up to 10).
+  // Pending review requests: user logins and "org/team" slugs (the first 10:
+  // review_requests_total says how many there are).
   repeated string review_requests = 26;
   // Only the poll's fingerprint is known so far (the detail fetch is pending or
   // failed): title and the detail fields are empty. The next poll retries.
@@ -305,6 +306,11 @@ message PullRequest {
   // number, as a double so that JSON has it as a number. 0 is older than any other: a detail
   // that keeps the head before a push (PullRequestDetail.pull_request).
   double revision = 30;
+  // How many latest reviews and pending review requests GitHub has, of which the lists above
+  // are the first. Unset where the lists were not fetched with them: a closed or merged pull
+  // request, and a cache written before they were, until the next detail fetch.
+  optional int32 latest_reviews_total = 31;
+  optional int32 review_requests_total = 32;
 }
 
 message PullRequestReview {

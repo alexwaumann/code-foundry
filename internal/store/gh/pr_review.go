@@ -441,7 +441,7 @@ type reviewDetail struct {
 	ReviewDecision ReviewDecision
 	UpdatedAt      time.Time
 	// What the pull request has after the review; nil when GitHub did not say.
-	Comments, Reviews, Requests *int
+	Comments, Reviews, Latest, Requests *int
 }
 
 // decodeReview maps an AddPullRequestReview mutation response.
@@ -469,6 +469,7 @@ func decodeReviewDetail(data []byte, fallbackBody string) (reviewDetail, error) 
 					UpdatedAt      time.Time      `json:"updatedAt"`
 					Comments       *int           `json:"totalCommentsCount"`
 					Reviews        *totalJSON     `json:"reviews"`
+					LatestReviews  *totalJSON     `json:"latestReviews"`
 					ReviewRequests *totalJSON     `json:"reviewRequests"`
 				} `json:"pullRequest"`
 			} `json:"pullRequestReview"`
@@ -500,6 +501,9 @@ func decodeReviewDetail(data []byte, fallbackBody string) (reviewDetail, error) 
 		if n := r.PullRequest.Reviews; n != nil {
 			out.Reviews = &n.TotalCount
 		}
+		if n := r.PullRequest.LatestReviews; n != nil {
+			out.Latest = &n.TotalCount
+		}
 		if n := r.PullRequest.ReviewRequests; n != nil {
 			out.Requests = &n.TotalCount
 		}
@@ -519,6 +523,10 @@ func (det reviewDetail) summary(was PullRequest) func(*PullRequest) {
 		if det.Requests != nil && *det.Requests == 0 {
 			p.ReviewRequests = nil
 		}
+		// A count that is known follows GitHub's, and never says less than the list has.
+		if det.Requests != nil && p.ReviewRequestsTotal != nil {
+			defer func() { p.ReviewRequestsTotal = new(max(*det.Requests, len(p.ReviewRequests))) }()
+		}
 		if sub.Author == "" || sub.State == "PENDING" {
 			return
 		}
@@ -530,6 +538,11 @@ func (det reviewDetail) summary(was PullRequest) func(*PullRequest) {
 			latest[i] = rev
 		}
 		p.LatestReviews = latest
+		// Without GitHub's count a new reviewer of a whole list is one more. One of a list that
+		// was cut short may have been in it already.
+		if total := p.LatestReviewsTotal; total != nil {
+			p.LatestReviewsTotal = new(max(*cmp.Or(det.Latest, total), len(latest)))
+		}
 		// The request for it is answered. One for a team stays, unless GitHub counted none.
 		p.ReviewRequests = slices.DeleteFunc(slices.Clone(p.ReviewRequests), func(login string) bool {
 			return !strings.Contains(login, "/") && strings.EqualFold(login, sub.Author)

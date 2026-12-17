@@ -1057,9 +1057,10 @@ type PullRequest struct {
 	CommentCount int32 `protobuf:"varint,23,opt,name=comment_count,json=commentCount,proto3" json:"comment_count,omitempty"`
 	// Submitted reviews.
 	ReviewCount int32 `protobuf:"varint,24,opt,name=review_count,json=reviewCount,proto3" json:"review_count,omitempty"`
-	// Each reviewer's latest review (up to 10).
+	// Each reviewer's latest review (the first 10: latest_reviews_total says how many there are).
 	LatestReviews []*PullRequestReview `protobuf:"bytes,25,rep,name=latest_reviews,json=latestReviews,proto3" json:"latest_reviews,omitempty"`
-	// Pending review requests: user logins and "org/team" slugs (up to 10).
+	// Pending review requests: user logins and "org/team" slugs (the first 10:
+	// review_requests_total says how many there are).
 	ReviewRequests []string `protobuf:"bytes,26,rep,name=review_requests,json=reviewRequests,proto3" json:"review_requests,omitempty"`
 	// Only the poll's fingerprint is known so far (the detail fetch is pending or
 	// failed): title and the detail fields are empty. The next poll retries.
@@ -1075,9 +1076,14 @@ type PullRequest struct {
 	// field of this message is the same. It goes on growing when the daemon restarts. A whole
 	// number, as a double so that JSON has it as a number. 0 is older than any other: a detail
 	// that keeps the head before a push (PullRequestDetail.pull_request).
-	Revision      float64 `protobuf:"fixed64,30,opt,name=revision,proto3" json:"revision,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Revision float64 `protobuf:"fixed64,30,opt,name=revision,proto3" json:"revision,omitempty"`
+	// How many latest reviews and pending review requests GitHub has, of which the lists above
+	// are the first. Unset where the lists were not fetched with them: a closed or merged pull
+	// request, and a cache written before they were, until the next detail fetch.
+	LatestReviewsTotal  *int32 `protobuf:"varint,31,opt,name=latest_reviews_total,json=latestReviewsTotal,proto3,oneof" json:"latest_reviews_total,omitempty"`
+	ReviewRequestsTotal *int32 `protobuf:"varint,32,opt,name=review_requests_total,json=reviewRequestsTotal,proto3,oneof" json:"review_requests_total,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
 }
 
 func (x *PullRequest) Reset() {
@@ -1316,6 +1322,20 @@ func (x *PullRequest) GetNodeId() string {
 func (x *PullRequest) GetRevision() float64 {
 	if x != nil {
 		return x.Revision
+	}
+	return 0
+}
+
+func (x *PullRequest) GetLatestReviewsTotal() int32 {
+	if x != nil && x.LatestReviewsTotal != nil {
+		return *x.LatestReviewsTotal
+	}
+	return 0
+}
+
+func (x *PullRequest) GetReviewRequestsTotal() int32 {
+	if x != nil && x.ReviewRequestsTotal != nil {
+		return *x.ReviewRequestsTotal
 	}
 	return 0
 }
@@ -6114,7 +6134,8 @@ const file_codefoundry_v1_gh_proto_rawDesc = "" +
 	"\x06passed\x18\x03 \x01(\x05R\x06passed\x12\x16\n" +
 	"\x06failed\x18\x04 \x01(\x05R\x06failed\x12\x18\n" +
 	"\apending\x18\x05 \x01(\x05R\apending\x12\x18\n" +
-	"\askipped\x18\x06 \x01(\x05R\askipped\"\xb3\t\n" +
+	"\askipped\x18\x06 \x01(\x05R\askipped\"\xd6\n" +
+	"\n" +
 	"\vPullRequest\x12\x1b\n" +
 	"\trepo_slug\x18\x01 \x01(\tR\brepoSlug\x12\x16\n" +
 	"\x06number\x18\x02 \x01(\x05R\x06number\x12\x14\n" +
@@ -6148,7 +6169,11 @@ const file_codefoundry_v1_gh_proto_rawDesc = "" +
 	"\apartial\x18\x1b \x01(\bR\apartial\x12\x19\n" +
 	"\bbase_sha\x18\x1c \x01(\tR\abaseSha\x12\x17\n" +
 	"\anode_id\x18\x1d \x01(\tR\x06nodeId\x12\x1a\n" +
-	"\brevision\x18\x1e \x01(\x01R\brevision\"\xc7\x01\n" +
+	"\brevision\x18\x1e \x01(\x01R\brevision\x125\n" +
+	"\x14latest_reviews_total\x18\x1f \x01(\x05H\x00R\x12latestReviewsTotal\x88\x01\x01\x127\n" +
+	"\x15review_requests_total\x18  \x01(\x05H\x01R\x13reviewRequestsTotal\x88\x01\x01B\x17\n" +
+	"\x15_latest_reviews_totalB\x18\n" +
+	"\x16_review_requests_total\"\xc7\x01\n" +
 	"\x11PullRequestReview\x12\x16\n" +
 	"\x06author\x18\x01 \x01(\tR\x06author\x12<\n" +
 	"\x05state\x18\x02 \x01(\x0e2&.codefoundry.v1.PullRequestReviewStateR\x05state\x12=\n" +
@@ -6910,6 +6935,7 @@ func file_codefoundry_v1_gh_proto_init() {
 	if File_codefoundry_v1_gh_proto != nil {
 		return
 	}
+	file_codefoundry_v1_gh_proto_msgTypes[2].OneofWrappers = []any{}
 	file_codefoundry_v1_gh_proto_msgTypes[9].OneofWrappers = []any{
 		(*GhEvent_ViewerUpdated_)(nil),
 		(*GhEvent_DashboardUpdated_)(nil),
