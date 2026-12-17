@@ -7,7 +7,6 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -17,37 +16,6 @@ import (
 
 	"github.com/alexwaumann/code-foundry/pluginsdk"
 )
-
-// Appends of many empty lines (each under the per-append byte limit) are kept for
-// watchers in a ring bounded by bytes as well as count: 512 of them used to hold 1 GiB
-// (64 here, 128 MB before the bound).
-func TestAppendRingIsBoundedByBytes(t *testing.T) {
-	v, canon, errs := validateView(json.RawMessage(`{"nodes":[{"key":"l","log":{"lines":[{"text":"x"}]}}]}`), "p")
-	if len(errs) > 0 {
-		t.Fatal(errs)
-	}
-	in := newFuzzInstance()
-	in.accept(v, canon, time.Unix(0, 0), &actor{})
-	lines := make([]pluginsdk.AppendLine, 65535)
-	runtime.GC()
-	var before, after runtime.MemStats
-	runtime.ReadMemStats(&before)
-	for range 64 {
-		if _, err := in.appendLog(pluginsdk.ViewAppendParams{Instance: in.key, Key: "l", Lines: lines}); err != nil {
-			t.Fatal(err)
-		}
-	}
-	runtime.GC()
-	runtime.ReadMemStats(&after)
-	if grew := int64(after.HeapAlloc) - int64(before.HeapAlloc); grew > 32<<20 {
-		t.Fatalf("the append ring holds %d MB", grew>>20)
-	}
-	// A watcher that fell behind the ring gets the whole view.
-	w := &watcher{version: 1}
-	if !slices.ContainsFunc(in.pull(w), func(u SurfaceUpdate) bool { return u.View != nil }) {
-		t.Fatal("a watcher behind the ring did not get the view")
-	}
-}
 
 // Setting and clearing a fact for many threads leaves no empty scopes behind.
 func TestClearedFactScopesAreDropped(t *testing.T) {

@@ -80,7 +80,7 @@ actions run may need `actions/checkout` and `actions/setup-go` allowed.
   the change: patch for fixes,
   minor for features, major when commands, args or settings break.
 - A version that needs a newer Code Foundry than the one it was first written for (a host
-  command, view node or SDK call a Code Foundry release added) sets `minHostVersion` in
+  command, page operation or SDK call a Code Foundry release added) sets `minHostVersion` in
   `plugin.json` to that release (`"0.31.0"`, no `v`; `manifest.md`). Users on an older
   Code Foundry keep the version they have: the update is not offered until they update
   the app.

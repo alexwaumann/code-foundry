@@ -1,7 +1,7 @@
 /**
- * The lucide icons a plugin may name, in kebab case, PRIMITIVES.md §A "glyph": all of them
- * and their aliases (`trash-2`), the same names as `ui.Icons` in pluginsdk
- * (scripts/pluginIcons.ts writes that list). A name lucide lacks draws a circle.
+ * The lucide icons a plugin may name, in kebab case: all of them and their aliases
+ * (`trash-2`), the same names as the plugin skill lists (scripts/pluginIcons.ts writes that
+ * list). A name lucide lacks draws a circle.
  */
 import * as lucide from "lucide-react";
 import { Circle, Puzzle, type LucideIcon } from "lucide-react";

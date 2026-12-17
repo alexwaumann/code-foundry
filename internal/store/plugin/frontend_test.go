@@ -4,7 +4,6 @@ import (
 	"context"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 
@@ -37,7 +36,7 @@ func TestFrontendLifecycle(t *testing.T) {
 		}
 	}
 	write("ui/index.html", "first")
-	write("plugin.json", `{"name":"demo","protocol":1,"version":"1.0.0","surfaces":[{"id":"board","title":"Board","entry":"ui/index.html"}]}`)
+	write("plugin.json", `{"name":"demo","protocol":1,"uiVersion":2,"version":"1.0.0","surfaces":[{"id":"board","title":"Board","entry":"ui/index.html"}]}`)
 	ctx := t.Context()
 	m := e.start()
 	res, err := m.Enable(ctx, "demo", false)
@@ -59,14 +58,14 @@ func TestFrontendLifecycle(t *testing.T) {
 	w := watcher{t: t, key: key, ch: ch, cancel: cancel}
 	first := w.view("first", func(v *plugin.SurfaceView) bool { return v.Frontend != nil })
 	pg := first.Frontend
-	if pg.BackgroundOwner != "" || string(pg.Files[pg.Entry].Data) != "first" || !slices.Equal(pg.Actions, []string{"open-thread", "open-terminal"}) || !strings.Contains(string(pg.Context), "s-1") {
+	if pg.BackgroundOwner != "" || string(pg.Files[pg.Entry].Data) != "first" || !strings.Contains(string(first.JSON), `"actions":[{"key":"open-thread","label":"Open thread"},{"key":"open-terminal","label":"New terminal"}]`) || !strings.Contains(string(pg.Context), "s-1") {
 		t.Fatalf("page: %+v", pg)
 	}
 	_, err = m.Act(ctx, plugin.ActRequest{Instance: key, Version: first.Version, Key: "open-terminal", Context: command.Context{ActiveThreadID: "s-2"}})
 	if err != nil || owner != "s-1" {
 		t.Fatalf("linked terminal for %q: %v", owner, err)
 	}
-	for _, req := range []plugin.ActRequest{{Key: "open-terminal", Version: first.Version + 1}, {Key: "open-terminal", Values: map[string]any{"run": "bad"}}, {Key: "terminal.new"}} {
+	for _, req := range []plugin.ActRequest{{Key: "open-terminal", Version: first.Version + 1}, {Key: "terminal.new"}} {
 		req.Instance = key
 		if _, err := m.Act(ctx, req); err == nil {
 			t.Errorf("accepted %+v", req)
@@ -134,10 +133,10 @@ func TestFrontendIndependentViews(t *testing.T) {
 	key, board := see("overview", "")
 	fromThread, alsoBoard := see("overview", "s-1")
 	detailKey, detail := see("detail", "s-1")
-	if board.BackgroundOwner != "demo" || detail.BackgroundOwner != "demo" || board.Entry != "ui/board.html" || string(board.Context) != "{}" || len(board.Actions) != 0 || key != fromThread || board != alsoBoard {
+	if board.BackgroundOwner != "demo" || detail.BackgroundOwner != "demo" || board.Entry != "ui/board.html" || string(board.Context) != "{}" || key != fromThread || board != alsoBoard {
 		t.Fatalf("global view %q %q: %+v", key, fromThread, board)
 	}
-	if detailKey == key || detail.Entry != "ui/thread.html" || !strings.Contains(string(detail.Context), "s-1") || !slices.Equal(detail.Actions, []string{"open-thread", "open-terminal"}) {
+	if detailKey == key || detail.Entry != "ui/thread.html" || !strings.Contains(string(detail.Context), "s-1") {
 		t.Fatalf("linked view %q: %+v", detailKey, detail)
 	}
 	if _, err := m.Act(ctx, plugin.ActRequest{Instance: key, Key: "open-thread", Context: command.Context{ActiveThreadID: "s-1"}}); err == nil {
@@ -167,7 +166,7 @@ func TestHeadlessSurfaceLifetime(t *testing.T) {
 	}
 	for path, content := range map[string]string{
 		"ui/index.html": "page",
-		"plugin.json":   `{"name":"demo","protocol":1,"version":"1.0.0","surfaces":[{"id":"detail","title":"Detail","entry":"ui/index.html"}]}`,
+		"plugin.json":   `{"name":"demo","protocol":1,"uiVersion":2,"version":"1.0.0","surfaces":[{"id":"detail","title":"Detail","entry":"ui/index.html"}]}`,
 	} {
 		if err := os.WriteFile(filepath.Join(dir, path), []byte(content), 0600); err != nil {
 			t.Fatal(err)

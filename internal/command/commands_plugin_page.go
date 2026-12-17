@@ -39,8 +39,8 @@ func pluginPage(ctx context.Context, b PluginSurfaceBackend, c Context, a Args, 
 	if a.Bool("watch") || a.Has("shot") || a.Has("design") {
 		return Result{}, InvalidArg("surface", "inspect a page separately from --shot, --design and --watch")
 	}
-	if a.Has("action") || a.Has("key") || a.Has("value") || a.Has("values") || a.Has("asked") {
-		return Result{}, InvalidArg("surface", "choose either an element or a page operation")
+	if a.Has("action") || a.Has("key") || a.Has("asked") {
+		return Result{}, InvalidArg("surface", "choose either an action or a page operation")
 	}
 	n := 0
 	if a.Bool("model") {

@@ -3,11 +3,9 @@ package plugin
 import (
 	"encoding/json"
 	"path/filepath"
-	"strings"
 	"testing"
 
 	"github.com/alexwaumann/code-foundry/pluginsdk"
-	"github.com/alexwaumann/code-foundry/pluginsdk/ui"
 )
 
 // Exercise the real watch, actor and view/update validation. The helper is
@@ -22,43 +20,33 @@ func TestPackagedWatch(t *testing.T) {
 	}
 	const entry = "ui/dist/index.html"
 	write(t, filepath.Join(r.dir, entry), "<main>First</main>")
-	edit("plugin.json", `{"name":"w","protocol":1,"version":"0.1.0","exec":["bin/plugin"],"surfaces":[
-		{"id":"board","title":"Board","scope":"global","entry":"ui/dist/index.html"},
-		{"id":"detail","title":"Detail","scope":"thread"}]}`)
+	edit("plugin.json", `{"name":"w","protocol":1,"uiVersion":2,"version":"0.1.0","exec":["bin/plugin"],"surfaces":[
+		{"id":"board","title":"Board","scope":"global","entry":"ui/dist/index.html"}]}`)
 	r.waitState(StateRunning)
 	r.m.mu.Lock()
 	a := r.m.entries["w"].actor
 	r.m.mu.Unlock()
 	conn, builds := a.running(), r.builds()
-	open := func(id string) *instance {
-		t.Helper()
-		ref := SurfaceRef{Plugin: "w", Surface: id}
-		if id == "detail" {
-			ref.Context.ActiveThreadID = "s-1"
-		}
-		in, err := r.m.surf.resolve(ref, true)
-		if err != nil {
-			t.Fatal(err)
-		}
-		in.mu.Lock()
-		in.openConn = conn
-		in.mu.Unlock()
-		return in
+	in, err := r.m.surf.resolve(SurfaceRef{Plugin: "w", Surface: "board"}, true)
+	if err != nil {
+		t.Fatal(err)
 	}
-	send := func(in *instance, v ui.View) error {
+	in.mu.Lock()
+	in.openConn = conn
+	in.mu.Unlock()
+	send := func(in *instance, model int) error {
 		t.Helper()
-		raw, err := json.Marshal(v)
+		raw, err := json.Marshal(pluginsdk.Page{Key: "builds", Title: "Builds", Model: model, Actions: []pluginsdk.PageAction{{Key: "retry", Label: "Retry"}}})
 		if err != nil {
 			t.Fatal(err)
 		}
-		params, err := json.Marshal(pluginsdk.ViewUpdateParams{Instance: in.key, View: raw})
+		params, err := json.Marshal(pluginsdk.ViewUpdateParams{Instance: in.key, UIVersion: pluginsdk.UIVersion, View: raw})
 		if err != nil {
 			t.Fatal(err)
 		}
 		_, err = a.viewUpdate(t.Context(), params)
 		return err
 	}
-	in := open("board")
 	pull := func(w *watcher) *SurfaceView {
 		t.Helper()
 		for _, u := range in.pull(w) {
@@ -68,18 +56,7 @@ func TestPackagedWatch(t *testing.T) {
 		}
 		return nil
 	}
-	model := func(n int) ui.View {
-		t.Helper()
-		v, err := ui.NewPackagedView("builds", "Builds", n, ui.EventButton("retry", "Retry", "retry"))
-		if err != nil {
-			t.Fatal(err)
-		}
-		return v
-	}
-	if err := send(open("detail"), model(0)); err == nil || !strings.Contains(err.Error(), "declare an entry") {
-		t.Fatalf("page without an entry: %v", err)
-	}
-	if err := send(in, model(1)); err != nil {
+	if err := send(in, 1); err != nil {
 		t.Fatal(err)
 	}
 	w := &watcher{}
@@ -87,7 +64,7 @@ func TestPackagedWatch(t *testing.T) {
 	if first == nil || first.Frontend != nil || first.PageAssets == nil || first.PageAssets.Entry != entry || first.PreferencesID == "" {
 		t.Fatalf("first frame: %+v", first)
 	}
-	if err := send(in, model(2)); err != nil {
+	if err := send(in, 2); err != nil {
 		t.Fatal(err)
 	}
 	next := pull(w)
@@ -109,18 +86,6 @@ func TestPackagedWatch(t *testing.T) {
 	}
 	if r.plugin().DevBuild.State != DevBuildOK || r.m.conn("w") != conn || r.builds() != builds {
 		t.Fatalf("asset edits rebuilt or restarted the backend: %s", r.logText())
-	}
-	if err := send(in, ui.View{Nodes: []ui.Node{ui.NewText("info", ui.Plain("Native"))}}); err != nil {
-		t.Fatal(err)
-	}
-	if native := pull(w); native == nil || native.PageAssets != nil {
-		t.Fatal("files on native view")
-	}
-	if err := send(in, model(3)); err != nil {
-		t.Fatal(err)
-	}
-	if back := pull(w); back == nil || back.PageAssets != updated.PageAssets {
-		t.Fatal("switching back lost the new files")
 	}
 	edit("main.go", "package main // changed")
 	if r.m.conn("w") == conn || r.builds() != builds+1 {

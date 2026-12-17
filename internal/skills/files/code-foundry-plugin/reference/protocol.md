@@ -83,7 +83,8 @@ nothing: the old process keeps running.
 | `surface/open` | request (5 s) | `SurfaceOpen{instance, surface, context, facts}` → `{}` | `Plugin.Surfaces[surface]` |
 | `surface/visibility` | notification | `{instance, visible}`: viewers went from none to some (also right after open) or back | `Surface.Visibility` |
 | `surface/close` | notification | `{instance, reason}`: `idle` (no viewer for 10 minutes), `context_gone` (thread archived or removed, project removed), `unavailable` (the `when` stopped holding) | `Surface.Close(reason)`; the SDK adds `shutdown` and `reopened` |
-| `surface/act` | request (10 s) | `SurfaceAct{instance, context, version, kind, action, key, data, field, value, values}` → `{}` | `Surface.Act` |
+| `surface/act` | request (10 s) | `SurfaceAct{instance, context, version, action, key}`: one of the page's actions → `{}` | `Surface.Act` |
+| `surface/request` | request (10 s) | `PageRequest{instance, version, name, input}` → the reply, for a request that the page named | `PageRequester.Request` |
 | `events/event` | notification | `Event{subscription, snapshot, event}` | `Plugin.OnEvent` |
 | `terminal/exited` | notification | `{terminalId, exitCode}`: one of its terminals' process exited | `Plugin.OnTerminalExit` |
 | `secret/changed` | notification | `{key, deleted: true}`: the user deleted one of its secrets | `Plugin.OnSecretChanged` |
@@ -91,11 +92,11 @@ nothing: the old process keeps running.
 | `wake/armed` | notification | `{count}`: once after each `initialized`'s replay (also when `count` is 0), before any new subscription; a remembered subscription not replayed ended while the plugin was down | `Plugin.OnWakeArmed` |
 | `wake/unsubscribed` | notification | `{subscription, source}`: it went (unsubscribed, a one-shot fired, its thread archived) | `Plugin.OnWakeUnsubscribed` |
 
-After `surface/open` the plugin sends the instance's view with `view/update` within 10 s
-(else the host shows "not responding"); a view sent before it answers the open counts, so
-render inside the factory. A surface that fetches renders a "Loading" view there (a
-`progress` node) and the data from a goroutine; viewers, and `plugin surface`, see the
-first view first. An error from the factory or from `Act` is shown to the user
+After `surface/open` the plugin sends the instance's page with `view/update` within 10 s
+(else the host shows "not responding"); a page sent before it answers the open counts, so
+publish inside the factory. A surface that fetches publishes a model that says it is loading
+there and the data from a goroutine; viewers, and `plugin surface`, see the first one
+first. An error from the factory or from `Act` is shown to the user
 (the CLI's `plugin act` prints it and exits 1).
 
 ## Plugin → host
@@ -106,8 +107,7 @@ first view first. An error from the factory or from `Act` is shown to the user
 | `host/invoke` | request | `{command, args, context, confirm: never\|ask\|yes}` → `CommandResult` | `Invoke`, `InvokeAsk`, `InvokeYes` |
 | `secret/get` / `set` / `delete` / `list` | request | `{key}` → `{value, found}`; `{key, value}`; `{key}`; → `{secrets: [{key, updatedAt}]}` | `h.Secrets()` |
 | `surface/companion` | request | `{instance, op, task}` → `{state, retained}` | `h.Companion(ctx, instance, op, task)` |
-| `view/update` | request (or notification) | `{instance, view}` → `{version}` | `UpdateView` |
-| `view/append` | request (or notification) | `{instance, key, text \| lines}` → `{version}` | `AppendLog`, `AppendLogLines` |
+| `view/update` | request (or notification) | `{instance, uiVersion: 2, view: Page}` → `{version}` | `UpdatePage` |
 | `view/toast` | notification | `{instance?, level: success\|info\|attention\|error, text, description?}`: text is the title; success and description need capability `view.toast.description` (an older host shows success as info, drops description) | `Toast`, `ToastIn`, `ToastWith` |
 | `context/set` | notification | `{key, value, threadId? \| projectId?}` | `SetContext` |
 | `thread/setFlag` (deprecated: a notification naming the thread; `removals.md`) | request | `{threadId, level, reason, untilSeen}` → `{changed}` | `SetFlag` |
@@ -135,7 +135,7 @@ serve answers -32601.
 |---|---|---|
 | -32700, -32600 | `CodeParseError`, `CodeInvalidRequest` | malformed line or message |
 | -32601 | `CodeMethodNotFound` | unknown method, or one this host does not serve |
-| -32602 | `CodeInvalidParams` | bad params; a refused view (the message names each problem); from a command: a bad argument (Connect `InvalidArgument`; the CLI prints it and exits 1) |
+| -32602 | `CodeInvalidParams` | bad params; a refused page (the message names the problem); from a command: a bad argument (Connect `InvalidArgument`; the CLI prints it and exits 1) |
 | -32603 | `CodeInternal` | any other error, a panic |
 | -32001 | `CodePermissionDenied` | the call is never open to a plugin (a `plugin.<verb>` management command) |
 | -32002 | `CodeUnavailable` | not available in that context (the message says why), an archived thread |
@@ -153,13 +153,13 @@ code; `pluginsdk.ErrClosed` means the host went away (Serve is ending).
 
 ## Capabilities
 
-`initialize` lists what the host supports, so a plugin can work with older and newer
-hosts: `invoke`, `invoke.ask`, `invoke.yes`, `secrets`, `log`, `surfaces`, `surface.companion.v1`, `view.v1`, `view.page.v1` (inline), `view.page.packaged.v1` (surface entry, see `pages.md`), `view.append`,
-`view.node.<kind>` for each node kind it renders, `view.tabs`, `view.fieldset`,
-`view.optionsSource`, `view.duration`, `view.hint`, `view.input.multiline`,
-`view.input.number`, `view.input.live`, `view.select.search`, `view.input.date`, `view.log.ansi`, `context`, `events`, `flags`, `sessionEnv`,
-`threads`, `terminals`, `act.context`, `wakes`, `view.toast.description`, `data`. Check `h.HasCapability("view.node.thread")` before
-relying on something newer than protocol 1's first release.
+`initialize` lists what the host supports, so a plugin can tell an older host from a newer
+one: `invoke`, `invoke.ask`, `invoke.yes`, `secrets`, `secrets.share.v1`, `log`, `surfaces`,
+`surface.companion.v1`, `view.page.v2`, `view.page.request.v1`, `view.toast.description`,
+`context`, `act.context`, `events`, `notifications`, `flags`, `sessionEnv`, `threads`,
+`terminals`, `terminal.read`, `terminal.exited`, `terminal.scrollback`, `wakes`, `data`. Check
+`h.HasCapability("view.page.request.v1")` before relying on something newer than protocol 1's
+first release.
 
 ## Without the SDK
 

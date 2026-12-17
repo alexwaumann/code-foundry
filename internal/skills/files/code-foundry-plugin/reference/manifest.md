@@ -63,8 +63,8 @@ The copy has independent settings and data. App upgrades leave your files alone.
 | `version` | Required. Strict semantic version without a leading `v`: `0.1.0`, `1.0.0-rc.1`. The release tag is `v<version>`. |
 | `description` | Up to 300 characters; shown in Settings and the registry. |
 | `protocol` | Required. Keep it at `1`. |
-| `uiVersion` | Declare `2` for new surfaces. Omit for backend-only packages. Missing or `1` on a UI plugin enters the deprecated compatibility path. Follow the migration guide in `pages.md`. |
-| `minHostVersion` | Optional. The oldest Code Foundry this version runs on, strict semver without a `v`: `"0.31.0"`. Set it when the version uses something a Code Foundry release added (a host command, a view node, an SDK call). An older Code Foundry does not install it, does not offer it as an update (the plugin's row says what it needs) and does not start it. A development build of Code Foundry runs anything; a tip build (`v0.31.0-tip.4`) counts as the release it is built towards (`0.31.0`). Absent: any. `code-foundry version` prints the running one. |
+| `uiVersion` | `2`, required with `surfaces`: each one is an HTML page of the package. Omit it for a backend-only package. A package with surfaces and any other value does not run (`pages.md`, "A plugin whose surfaces are not pages"). |
+| `minHostVersion` | Optional. The oldest Code Foundry this version runs on, strict semver without a `v`: `"0.31.0"`. Set it when the version uses something a Code Foundry release added (a host command, a page operation, an SDK call). An older Code Foundry does not install it, does not offer it as an update (the plugin's row says what it needs) and does not start it. A development build of Code Foundry runs anything; a tip build (`v0.31.0-tip.4`) counts as the release it is built towards (`0.31.0`). Absent: any. `code-foundry version` prints the running one. |
 | `exec` | Omit for frontend-only packages and set `entry` on every surface. Otherwise give the argv the host starts. A path like `bin/gh-actions` must stay inside the package. A bare word like `python3` is looked up on PATH. |
 | `permissions` | Optional, and almost never needed: three things the host sets up for a plugin (below). It limits nothing. |
 | `commands` | Up to 100 (below). |
@@ -102,7 +102,7 @@ host to set something up:
 | Key | What the host does |
 |---|---|
 | `"sessionEnv": true` | A new thread waits up to 2 s for this plugin's first `Host.SetEnvironment` while it starts, and keeps its last one across a restart. Without it the call works, for threads that start after it. |
-| `"capabilities": ["background.active"]` | A UI 2 frontend-only tab keeps its subscriptions and reads while hidden. A limited number of tabs can; hidden tabs cannot invoke actions; the user can pause a plugin, and memory pressure can discard its document. Reconcile from current snapshots on resume. Use a Go backend for independent jobs or reliable scheduling. |
+| `"capabilities": ["background.active"]` | A frontend-only tab keeps its subscriptions and reads while hidden. A limited number of tabs can; hidden tabs cannot invoke actions; the user can pause a plugin, and memory pressure can discard its document. Reconcile from current snapshots on resume. Use a Go backend for independent jobs or reliable scheduling. |
 | `"api": true` | Puts the daemon's endpoint and token in `CODE_FOUNDRY_ENDPOINT` / `CODE_FOUNDRY_TOKEN`: full control of Code Foundry. Prefer `Host.Invoke`. |
 
 A plugin that must also run on a Code Foundry from before this change keeps its old
@@ -137,7 +137,7 @@ Args (`pluginsdk.ArgSpec`); values reach the handler as strings in `req.Args`
 | `default` | A default value (in `enum` for an enum). Not with `required`. |
 | `required` | The command refuses to run without it. |
 | `positional` | Also takes a bare word on the CLI, in declaration order: `plugin gh-actions cancel 123`. One word each: quote text with spaces (`plugin notes add "buy milk"`). |
-| `context` | `thread`, `project`, `worktree` or `terminal` (string and path args only): defaults to the caller's active one (the GUI's selection, `--context-thread` on the CLI, or `$CODE_FOUNDRY_THREAD` in a thread). A thread or terminal id given as a unique suffix (`c820`) is resolved to the full id, also in `req.Context`. A view's command button fills it from the panel's context, so its `args` can leave it out. |
+| `context` | `thread`, `project`, `worktree` or `terminal` (string and path args only): defaults to the caller's active one (the GUI's selection, `--context-thread` on the CLI, or `$CODE_FOUNDRY_THREAD` in a thread). A thread or terminal id given as a unique suffix (`c820`) is resolved to the full id, also in `req.Context`. |
 | `description` | The flag's help. |
 
 The command also gets the caller's context in `req.Context` (`ThreadID`, `ProjectID`,
@@ -157,9 +157,8 @@ restart <name>`".
 
 ## Surfaces
 
-A frontend-only surface loads its packaged page while mounted. See `pages.md`.
-An executable surface can send host components, a custom page or both
-(`reference/primitives.md`). One **instance** exists per scope value; the host opens it
+A surface is an HTML page of the package, loaded while its tab shows it (`pages.md`). With
+an executable, the plugin sends the page its model. One **instance** exists per scope value; the host opens it
 when someone first looks (`surface/open` → `Plugin.Surfaces[<id>]`) and closes it
 (`Surface.Close(reason)`) 10 minutes after the last viewer left (`idle`), or at once when
 its thread is archived or removed or its project removed (`context_gone`) or its `when`
@@ -171,13 +170,13 @@ The context carries ids and one path: `WorktreePath`, the folder the thread work
 | Field | Rules |
 |---|---|
 | `id` | Required, kebab case, unique. |
-| `provides` | Optional on a UI 2 panel without `when`: offers to draw a view of the app, such as the File or Diff tabs. `views.md` lists them with the `scope` of each. The user chooses each in Settings → Plugins. |
+| `provides` | Optional on a surface without `when`: offers to draw a view of the app, such as the File or Diff tabs. `views.md` lists them with the `scope` of each. The user chooses each in Settings → Plugins. |
 | `preferenceVersion` | Optional unsigned integer. Bump it when this surface's saved preferences need a reset. See `pages.md`. |
-| `entry` | A panel HTML path like `ui/index.html`. Required for every UI 2 surface, including those backed by an executable. See `pages.md`. |
+| `entry` | Required. The page's HTML file, like `ui/index.html`, also with an executable. See `pages.md`. |
 | `title` | Required, up to 80 characters: the tab's title and `Show <title>` in the palette. |
 | `icon` | A lucide icon name from the list below; any other name draws a plain circle. |
 | `scope` | What one instance is for (below). Choose per surface. Use `global` to open independently, `thread` (the default) to link to a thread. A plugin can provide either, both or several of each. |
-| `placement` | `["panel"]` (default): a tab in a pane of the window (the name is the old side panel's). UI 2 accepts panel placement only. |
+| `placement` | `["panel"]` (default): a tab in a pane of the window (the name is the old side panel's). The only value. |
 | `when` | A clause; the surface is offered only where it holds (and its scope's context exists). |
 
 | Scope | One instance per | Context the plugin gets (`SurfaceOpen.Context`) | Debug it with |
@@ -185,13 +184,13 @@ The context carries ids and one path: `WorktreePath`, the folder the thread work
 | `global` | Code Foundry | nothing | `plugin surface <name> <id>` |
 | `thread` | thread | the thread, its project, worktree, workspace | `--thread <id>` (default: yours) |
 | `project` | project | the project | `--project <id>` |
-| `worktree` | worktree, and for a Diff tab (UI 2, with `provides: "diff"`) tab | the worktree; for a Diff tab its project and the tab's thread too | `--context-worktree <path>`, or `--worktree /absolute/path` as a Diff tab |
-| `pr` | pull request, and with `provides` (UI 2) thread | UI 2 supplies `repo` and `number`, and with `provides` the tab's thread | `--repo owner/name --number 42` or a linked `--thread` |
-| `item` | plugin item (UI 2) | `item` | `--item build-7` |
-| `file` | file and thread (UI 2, with `provides: "file"`) | `path`, the project and worktree that hold it, the tab's thread | `--file /absolute/path` |
+| `worktree` | worktree, and for a Diff tab (with `provides: "diff"`) tab | the worktree; for a Diff tab its project and the tab's thread too | `--context-worktree <path>`, or `--worktree /absolute/path` as a Diff tab |
+| `pr` | pull request, and with `provides` thread | `repo` and `number`, and with `provides` the tab's thread | `--repo owner/name --number 42` or a linked `--thread` |
+| `item` | plugin item | `item` | `--item build-7` |
+| `file` | file and thread (with `provides: "file"`) | `path`, the project and worktree that hold it, the tab's thread | `--file /absolute/path` |
 
 Use the same flags with `plugin surface` and `plugin act`. The global
-`--context-thread` also works for a thread. For a UI 2 target, use
+`--context-thread` also works for a thread. Use
 `plugin open` to address the tab directly. See `navigation.md` for
 examples of opening related tabs from a page.
 
@@ -201,20 +200,20 @@ that pull request, unless the surface draws one of the app's views ([views](view
 `SurfaceOpen.Facts` carries the facts the surface's `when` clause reads.
 For PRs it also includes the repo, number and URL in `Facts["pr"]`.
 A thread link can place a PR or item beside a conversation. Use a thread
-surface for data or actions that need a specific thread. For an executable
-event, get the acting tab's context from `act.Context`.
+surface for data or actions that need a specific thread. In an
+action, get the acting tab's context from `act.Context`.
 
 Each surface gets a `plugin.<name>.show.<id>` shortcut wherever the
 selection supplies its scope and satisfies its `when` clause. The PR
-shortcut uses the first linked PR. In UI 2 that target stays fixed when
+shortcut uses the first linked PR. That target stays fixed when
 the selection changes. Items need an explicit ID. A second call for the
 same target finds the existing tab within the space. Pass `--focus`
 only when the user asks to see it.
 
 ## Icons
 
-Header and surface icons, glyphs, buttons and notices take any lucide icon by its kebab name
-(`refresh-cw`); any other name draws a plain circle. Check one with `ui.KnownIcon(name)`, or
+A surface's `icon` is any lucide icon by its kebab name (`refresh-cw`); any other name draws a
+plain circle. Find one with
 `grep -o "[a-z0-9-]*git[a-z0-9-]*" reference/icons.md` for names with a word in them.
 
 ## When clauses

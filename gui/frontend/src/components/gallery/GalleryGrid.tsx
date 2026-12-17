@@ -1,6 +1,6 @@
 import { memo, useEffect, useMemo, useState, type RefObject } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { useElementWidth } from "@/components/plugin/layout";
+import { useElementWidth } from "@/lib/useElementWidth";
 import { Tip } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { imageKey, imageLabel, type GalleryImage } from "@/surfaces/galleryTarget";

@@ -20,7 +20,6 @@ import (
 	"github.com/alexwaumann/code-foundry/plugins"
 	"github.com/alexwaumann/code-foundry/pluginsdk"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
-	"github.com/alexwaumann/code-foundry/pluginsdk/ui"
 )
 
 // Plugin is the skill for building Code Foundry plugins (docs/notes/plugins-4-skill.md).
@@ -49,9 +48,8 @@ func placeholders(src Sources) map[string]string {
 		"eventSources":   codeList(pluginsdk.EventSources),
 		"pageOperations": pageOperations(),
 		"viewRoles":      viewRoles(),
-		"limits":         viewLimits(),
 		"eventVariants":  eventVariants(),
-		"iconNames":      strings.Join(ui.Icons, " "),
+		"iconNames":      strings.Join(iconNames, " "),
 		"bridgeAPI":      bridgeAPI(),
 		"bridgeErrors":   codeList(bridge.ErrorCodes),
 		"removals":       removalsTable(pluginsdk.Removals),
@@ -149,57 +147,6 @@ func codeList(items []string) string {
 		out[i] = "`" + s + "`"
 	}
 	return strings.Join(out, ", ")
-}
-
-// viewLimits is a table of pluginsdk/ui's limits, which the host enforces.
-func viewLimits() string {
-	n := func(v ...int) string {
-		out := make([]string, len(v))
-		for i, x := range v {
-			out[i] = fmt.Sprint(x)
-		}
-		return strings.Join(out, " / ")
-	}
-	rows := [][2]string{
-		{"Elements in a view (nodes, columns, grid items, rows, chips, pairs, fields, options, buttons, menu items, tabs)", n(ui.MaxElements)},
-		{"Containers (section, columns, pane, grid, container, masterDetail, tabs) a node sits inside", n(ui.MaxDepth)},
-		{"Columns in a columns node: least / most; a column's weight: most; its width: least / most (px)", n(ui.MinColumns, ui.MaxColumns) + "; " + n(ui.MaxColumnWeight) + "; " + n(ui.MinColumnWidth, ui.MaxColumnWidth)},
-		{"A px height (thread, terminal, pane) and a pane's minHeight: least / most (px)", n(ui.MinHeightPx, ui.MaxHeightPx)},
-		{"Grid: items / least and most minWidth (px) / columns / an item's span", n(ui.MaxGridItems, ui.MinGridMinWidth, ui.MaxGridMinWidth, ui.MaxGridColumns, ui.MaxGridSpan)},
-		{"Items in a group", n(ui.MaxGroupItems)},
-		{"Spacer size: least / most (px)", n(ui.MinSpacer, ui.MaxSpacer)},
-		{"A container's widest: narrow / wide (px)", n(ui.ContainerNarrowWidth, ui.ContainerWideWidth)},
-		{"Nodes in the toolbar / in the footer", n(ui.MaxStripNodes, ui.MaxStripNodes)},
-		{"Master-detail list width: least / default / most; the detail's least beside it (px)", n(ui.MinListWidth, ui.MasterDetailListWidth, ui.MaxListWidth) + "; " + n(ui.MasterDetailMinDetail)},
-		{"Stats: cards least / most; a card's label / value (characters); a card's least width (px)", n(ui.MinStatCards, ui.MaxStatCards) + "; " + n(ui.MaxStatLabel, ui.MaxStatValue) + "; " + n(ui.StatCardMinWidth)},
-		{"Bars: bars / series (palette colors) / an axis or reference label (characters) / a bar's widest (px)", n(ui.MaxBars, ui.MaxBarSeries, ui.MaxAxisLabel, ui.BarMaxWidth)},
-		{"Table: columns / rows (groups' together) / groups / a column label (characters) / priority; a column's width or least width (px); a meter's label (characters)", n(ui.MaxTableColumns, ui.MaxTableRows, ui.MaxTableGroups, ui.MaxTableLabel, ui.MaxColumnPriority) + "; " + n(ui.MinTableColumnWidth, ui.MaxTableColumnWidth) + "; " + n(ui.MaxMeterLabel)},
-		{"Encoded view without log text (bytes)", n(ui.MaxViewBytes)},
-		{"Log nodes per view", n(ui.MaxLogNodes)},
-		{"Log text per render or per append (bytes)", n(ui.MaxLogText)},
-		{"Tabs", n(ui.MaxTabs)},
-		{"Tabs in a tabs node: least / most", n(ui.MinNodeTabs, ui.MaxTabs)},
-		{"Header title / tab title / section title (characters)", n(ui.MaxHeaderTitle, ui.MaxTabTitle, ui.MaxSectionTitle)},
-		{"Labels, row titles, one-line inline text (characters)", n(ui.MaxLabel)},
-		{"A list's add or a row's edit: its text (characters)", n(ui.MaxRowText)},
-		{"Pair label / chip label (characters)", n(ui.MaxPairLabel, ui.MaxChipLabel)},
-		{"Menu: entries in a menu or a submenu (separators too) / an item's label (characters)", n(ui.MaxMenuItems, ui.MaxMenuLabel)},
-		{"Text content / markdown (bytes)", n(ui.MaxTextContent, ui.MaxMarkdown)},
-		{"Notice detail / event data / copy text (bytes)", n(ui.MaxNoticeDetail, ui.MaxEventData, ui.MaxCopy)},
-		{"Select options", n(ui.MaxOptions)},
-		{"A picker: groups (options, results apart) / picked values / an option's detail and avatar (characters) / a query (characters, from)", n(ui.MaxOptionGroups, ui.MaxPicked, ui.MaxOptionDetail, ui.MaxAvatar, ui.MaxSearchQuery) + " (" + n(ui.SearchMinChars) + ")"},
-		{"Buttons in a header / row / notice / section / empty state / terminal / actions bar", n(ui.MaxHeaderButtons, ui.MaxRowButtons, ui.MaxNoticeButtons, ui.MaxSectionButton, ui.MaxEmptyButtons, ui.MaxTerminalButtons, ui.MaxBarButtons)},
-		{"An input's pattern (characters)", n(ui.MaxPattern)},
-		{"A multi-line input's rows: least / most", n(ui.MinInputRows, ui.MaxInputRows)},
-		{"A command action's args: count / names and values together (bytes) / one value (bytes)", n(ui.MaxCommandArgs, ui.MaxCommandArgsBytes, ui.MaxCommandArgValue)},
-		{"An action's form values as the host gets them (bytes, encoded)", n(ui.MaxActValues)},
-	}
-	var b strings.Builder
-	b.WriteString("| Limit | Value |\n|---|---|")
-	for _, r := range rows {
-		fmt.Fprintf(&b, "\n| %s | %s |", r[0], r[1])
-	}
-	return b.String()
 }
 
 // fill replaces the {{cf.<name>}} placeholders in b; an unknown name is an error.
@@ -333,10 +280,10 @@ Not in the registry, built into the CLI:
   plugin's commands and `+"`show`"+` commands follow their `+"`when`"+` clauses.
 
 Reading the output: an error your plugin returned prints as `+"`code-foundry plugin.<name>.<command>: <message>`"+`
-(exit 1). `+"`plugin act`"+` acts as a click: an event goes to your plugin, a command button runs its command; then
-it prints the view once no new one has come for `+"`--settle`"+` (default 500ms). `+"`plugin surface`"+` returns at the
-first view (a surface that loads shows "Loading"): add `+"`--settle 2s`"+` to wait for it. `+"`plugin surface --json`"+` carries the view as a JSON
-string in `+"`view.viewJson`"+` (decode it twice, or use the text output).
+(exit 1). `+"`plugin act`"+` runs an action of the page, as a click would, then prints the page once no new one
+has come for `+"`--settle`"+` (default 500ms). `+"`plugin surface`"+` returns at the first page (a surface that loads may
+say so first): add `+"`--settle 2s`"+` to wait for it. `+"`plugin surface --json`"+` carries the page as a JSON
+string in `+"`view.pageJson`"+` (decode it twice, or use `+"`--model --json`"+`).
 `)
 	var verbs, helpers []*v1.Command
 	for _, c := range src.Commands {
@@ -379,7 +326,7 @@ var hostSplitCategories = []string{"Thread", "View"}
 // hostCommandsReference renders every command a plugin may ask the host to run, apart
 // from hostSplitCategories' (hostThreadViewCommandsReference).
 func hostCommandsReference(w io.Writer, src Sources) {
-	header(w, "Commands a plugin may run (host/invoke, command buttons)", "commands", src)
+	header(w, "Commands a plugin may run (host/invoke)", "commands", src)
 	fmt.Fprint(w, `
 A plugin runs these with `+"`Host.Invoke`"+` or a view's command button. Every enabled
 plugin may run all of them. The host's own `+"`plugin.*`"+` verbs are always refused.

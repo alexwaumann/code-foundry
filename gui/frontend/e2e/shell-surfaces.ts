@@ -78,18 +78,6 @@ export async function focusForNarrow(page: Page, id: string): Promise<void> {
   await expect(page.locator(`[data-testid="shell-pane"][data-pane-id="${id}"]`)).toHaveAttribute("data-focused", "true");
 }
 
-/** The window's size before windowFor first changed it, per page: dragGutterBeside gives it back. */
-const resized = new WeakMap<Page, { width: number; height: number }>();
-
-/** Gives the window back the size it had before windowFor changed it, if it did. */
-export async function restoreWindow(page: Page): Promise<void> {
-  const vp = resized.get(page);
-  if (!vp) return;
-  resized.delete(page);
-  await page.setViewportSize(vp);
-  await frames(page);
-}
-
 /**
  * Resizes the window until `len` measures `px`: proportions cannot draw a pane under its minimum,
  * nor wider than the room the other panes' minimums leave it (docs/notes/shell-25f-sizes.md); a
@@ -99,7 +87,6 @@ export async function restoreWindow(page: Page): Promise<void> {
  */
 export async function windowFor(page: Page, len: () => Promise<number>, px: number, row: boolean): Promise<void> {
   const vp = page.viewportSize() ?? { width: 1280, height: 800 };
-  if (!resized.has(page)) resized.set(page, vp);
   const cur = row ? vp.width : vp.height;
   const now = await len();
   if (Math.abs(now - px) <= 1) return;
@@ -172,39 +159,11 @@ export async function setPaneSize(page: Page, paneId: string, px: number, dir: "
 /** The pane whose body shows an element with this test id (a surface's root). */
 export const paneShowingSurface = (page: Page, testId: string): Locator => page.locator('[data-testid="shell-pane"]').filter({ has: page.getByTestId(testId) });
 
-/** Sizes the pane showing a surface (by its root's test id) to `px` wide: what the side panel's width was. */
-export async function setSurfaceWidth(page: Page, testId: string, px: number): Promise<void> {
-  const id = await paneShowingSurface(page, testId).getAttribute("data-pane-id");
-  if (!id) throw new Error(`no pane shows ${testId}`);
-  await setPaneSize(page, id, px);
-}
-
 /** Shows the pane of a surface full screen (its strip's control; what expanding the side panel was). */
 export async function fullScreenSurface(page: Page, testId: string): Promise<void> {
   const pane = paneShowingSurface(page, testId);
   await pane.getByTestId("shell-fullscreen").click();
   await expect(pane).toHaveAttribute("data-fullscreen", "true");
-}
-
-/**
- * Drags the gutter between the pane left of a surface's pane and that pane by `dx` px (negative:
- * the surface's pane widens), as the side panel's edge was dragged. The pointer is real; the
- * panes keep their minimums.
- */
-export async function dragGutterBeside(page: Page, testId: string, dx: number, steps = 4): Promise<void> {
-  // A pane narrowed under its minimum took a smaller window (windowFor): the drag starts in the window as it was.
-  await restoreWindow(page);
-  const pane = await paneShowingSurface(page, testId).boundingBox();
-  if (!pane) throw new Error(`no pane shows ${testId}`);
-  const gutters = await page.getByTestId("shell-gutter").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().toJSON() as DOMRect));
-  const g = gutters.find((b) => Math.abs(b.right - pane.x) <= 1 && b.top <= pane.y + 1 && b.bottom >= pane.y + pane.height - 1);
-  if (!g) throw new Error(`no gutter left of ${testId}'s pane`);
-  const x = g.left + g.width / 2;
-  const y = g.top + g.height / 2;
-  await page.mouse.move(x, y);
-  await page.mouse.down();
-  await page.mouse.move(x + dx, y, { steps });
-  await page.mouse.up();
 }
 
 /**

@@ -25,6 +25,7 @@ import {
   PluginLogsResponseSchema,
   PluginService,
   RestartPluginResponseSchema,
+  SurfacePhase,
   SurfaceActRequestSchema,
   SurfaceRefSchema,
   UninstallPluginResponseSchema,
@@ -36,7 +37,7 @@ import { verb, type CommandEntry } from "../command";
 import { CommandError } from "../errors";
 import { folderInfo, HOME } from "../filesystem";
 import type { InvokeOut } from "../gitops";
-import { answerIn, callerUnnamed, confirmDigest, type Answer } from "../invoke";
+import { answerIn, callerUnnamed, confirmDigest } from "../invoke";
 import { pageResource } from "../pageResources";
 import { pluginPageActions } from "../artifactActions";
 import { changePageWatches, settlePageWatches, watchPage } from "../pageWatches";
@@ -61,6 +62,7 @@ import {
   wakeSourceJson,
 } from "../pluginFormat";
 import { REMOVALS } from "../pluginRemovals";
+import type { MockPage } from "../plugins";
 import { SHOT } from "../pluginStore";
 import { ConfirmNeeded, type World } from "../world";
 import type { AreaCommands, AreaService } from "./area";
@@ -81,9 +83,6 @@ function uiContext(ctx: UiContext | undefined): UiContext | undefined {
   const { activeTerminalId, activeThreadId, activeProjectId, activeWorktreePath, activeView, activeWorkspaceId, origin } = ctx;
   return { activeTerminalId, activeThreadId, activeProjectId, activeWorktreePath, activeView, activeWorkspaceId, origin } as UiContext;
 }
-
-/** pinsYes: a page's and an unnamed caller's yes counts only for what its question showed. */
-const pinsYes = (ctx: UiContext | undefined) => ctx?.origin === CallOrigin.PAGE || callerUnnamed(ctx);
 
 /** connect.Error.Error() as Go prints an in-process backend's error: "code: message". */
 function goError(err: unknown): string {
@@ -217,140 +216,87 @@ function threadPlace(world: World, t: { projectId?: string; workspaceId?: string
 // -------------------------------------------------------------------------------------
 // plugin.act
 
-/** actAsked: the digest of what the act would do, which a pinned yes is bound to. */
-function actAsked(...parts: unknown[]): string {
-  const sorted = (v: unknown): unknown =>
-    v && typeof v === "object" && !Array.isArray(v)
-      ? Object.fromEntries(
-          Object.keys(v)
-            .sort()
-            .map((k) => [k, sorted((v as Record<string, unknown>)[k])]),
-        )
-      : v;
-  return confirmDigest(JSON.stringify(parts.map(sorted)));
+/** actAsked: the digest of what the act would do, which a yes is bound to. */
+const actAsked = (...parts: unknown[]) => confirmDigest(JSON.stringify(parts));
+
+/** agreedTo: whether the call brings the user's yes to asked; an unnamed caller's counts only with what it was a yes to. */
+function agreedTo(ctx: UiContext | undefined, a: Record<string, string>, asked: string): boolean {
+  if (!callerUnnamed(ctx)) return true;
+  if (!answerIn(ctx) || !a.asked) return false;
+  if (a.asked !== asked) throw new CommandError("unavailable", "plugin.act: this is not what the user agreed to; nothing ran", true);
+  return true;
 }
 
-/** agreedTo: the answer the call brings for asked; one that names another question is refused, and the user's counts only with its name. */
-function agreedTo(ctx: UiContext | undefined, a: Record<string, string>, asked: string): Answer {
-  const said = answerIn(ctx);
-  if (said === false || !pinsYes(ctx) || a.asked === asked) return said;
-  if (a.asked) throw new CommandError("unavailable", "plugin.act: this is not what the user agreed to; nothing ran", true);
-  return said === "yes" && said;
+/** surfaceRef: the surface that the args name, for the caller's context or for the one target given. */
+function surfaceRef(ctx: UiContext | undefined, a: Record<string, string>) {
+  const ref = { plugin: a.name ?? "", surface: a.surface ?? "" };
+  const given = ["file", "worktree", "item", "repo", "number"].filter((k) => a[k] !== undefined && (k !== "number" || a.repo === undefined));
+  for (const k of given) if (!a[k]) throw new CommandError("invalid", "expected a non-empty target");
+  const [kind] = given;
+  if (!kind) return create(SurfaceRefSchema, { ...ref, context: uiContext(ctx) });
+  if (given.length > 1) throw new CommandError("invalid", "choose one of --file, --worktree, --item, or --repo and --number");
+  if (a.project !== undefined) throw new CommandError("invalid", "cannot combine a project with an item, file, worktree or pull request");
+  if ((kind === "repo" || kind === "number") && (!a.repo || int(a, "number") < 1)) throw new CommandError("invalid", "supply --repo owner/name and a positive --number");
+  const target = kind === "repo" ? `pr:${a.repo ?? ""}#${a.number ?? ""}` : `${kind}:${a[kind] ?? ""}`;
+  const context = { origin: ctx?.origin ?? CallOrigin.UNSPECIFIED, ...(a.thread !== undefined && { activeThreadId: ctx?.activeThreadId ?? "" }) };
+  return create(SurfaceRefSchema, { ...ref, target, context });
 }
 
-/** pinToView: a pinned question binds the yes to the view version and what it asked. */
-function pinToView(err: unknown, ctx: UiContext | undefined, version: bigint, asked: string): unknown {
-  if (pinsYes(ctx) && err instanceof ConfirmNeeded && Object.keys(err.args).length === 0) {
-    return new ConfirmNeeded("plugin.act", err.title, err.message, err.confirmLabel, err.args, err.tone, { version: version.toString(), asked }, err.declined);
+/** RunPluginPage for --model and --request: what the page is given, or its backend's reply. */
+async function pluginPage(world: World, ctx: UiContext | undefined, a: Record<string, string>): Promise<InvokeOut> {
+  if (ctx?.origin !== CallOrigin.CLI) throw new CommandError("unavailable", "headless page operations require the CLI", true);
+  if ([yes(a, "model") || undefined, a.read, a.invoke, a.request].filter((v) => v !== undefined).length !== 1) {
+    throw new CommandError("invalid", "choose one operation (--model or --read on plugin surface, --invoke or --request on plugin act)");
   }
-  return err;
-}
-
-type Element = NonNullable<SurfaceInit["elements"]>[number];
-
-/** commandElement: the command element the act names, by key or by a unique action. */
-function commandElement(els: Element[], key: string, action: string): Element | undefined {
-  let found: Element | undefined;
-  for (const el of els) {
-    if (key !== "" && el.key === key) return el.kind === "command" && (action === "" || action === el.action) ? el : undefined;
-    if (key === "" && el.kind === "command" && el.action === action) {
-      if (found) return undefined;
-      found = el;
-    }
+  if (a.select !== undefined && a.read === undefined) throw new CommandError("invalid", "requires --read");
+  if (a.read !== undefined || a.invoke !== undefined) {
+    throw new CommandError("unavailable", "direct host operations require a frontend-only page. Use plugin act --key for an executable plugin", true);
   }
-  return found;
-}
-
-/** argString: a form value as a command arg. */
-function argString(v: unknown): string {
-  if (typeof v === "string") return v;
-  if (typeof v === "boolean") return v ? "true" : "false";
-  if (Array.isArray(v)) return v.map(argString).join(",");
-  if (v === null || v === undefined) return "";
-  return JSON.stringify(v);
-}
-
-/** json.Unmarshal into a map: the object, or why it is not one. */
-function parseValues(s: string): Record<string, unknown> | null {
-  let v: unknown;
-  try {
-    v = JSON.parse(s);
-  } catch (err) {
-    // encoding/json's words: the input ran out, or the first character that cannot start what comes.
-    const at = Number(/position (\d+)/.exec(String(err))?.[1] ?? 0);
-    const c = s.charAt(at);
-    const why = at >= s.trimEnd().length || c === "" ? "unexpected end of JSON input" : `invalid character '${c}' looking for beginning of value`;
-    throw new CommandError("invalid", `not a JSON object: ${why}`);
+  const { view, state } = await world.plugins.getSurface({ ref: surfaceRef(ctx, a), waitMs: 0, settleMs: settleOf(a) });
+  if (!view || state?.phase !== SurfacePhase.LIVE) throw new CommandError("unavailable", state?.message || "the plugin has no live page", true);
+  const { instance = "", version = 0n, preferencesId: binding = "", frontend, pageAssets, pageJson = "{}" } = view;
+  const asked = int(a, "version");
+  if (asked && BigInt(asked) !== version) throw new CommandError("unavailable", `page version ${String(asked)} is stale (current version ${String(version)})`, true);
+  const said = { instance, version: Number(version) };
+  if (a.request !== undefined) {
+    const data = await world.plugins.requestPageBackend({ instance, version, binding, name: a.request, inputJson: a.args ?? "{}" });
+    const message = JSON.stringify({ ...said, request: a.request, data: JSON.parse(data) as unknown });
+    return { message, resultJson: message };
   }
-  if (v === null) return null;
-  if (typeof v !== "object" || Array.isArray(v)) {
-    const kind = Array.isArray(v) ? "array" : typeof v === "string" ? "string" : typeof v === "boolean" ? "bool" : "number";
-    throw new CommandError("invalid", `not a JSON object: json: cannot unmarshal ${kind} into Go value of type map[string]interface {}`);
-  }
-  return v as Record<string, unknown>;
+  const page = JSON.parse(pageJson) as MockPage;
+  const message = JSON.stringify({
+    ...said,
+    ...(!frontend && { details: { ...(page.summary && { summary: page.summary }), labels: Object.fromEntries((page.actions ?? []).map((x) => [x.key, x.label])) } }),
+    ...(frontend
+      ? { kind: "frontend", entry: frontend.entry, model: JSON.parse(frontend.contextJson ?? "{}") as unknown, reads: frontend.reads, commands: frontend.commands }
+      : { kind: "packaged", key: page.key, entry: pageAssets?.entry, title: page.title, model: page.model, actions: page.actions?.map((x) => x.key), requests: page.requests }),
+  });
+  return { message, resultJson: message };
 }
 
 async function pluginAct(world: World, ctx: UiContext | undefined, a: Record<string, string>): Promise<InvokeOut> {
   const name = a.name ?? "";
   const surface = a.surface ?? "";
-  const key = a.key ?? "";
-  const action = a.action ?? "";
-  if (action === "" && key === "") throw new CommandError("invalid", "name the element: its action or --key");
+  const key = a.key || a.action || "";
+  if (key === "") throw new CommandError("invalid", "name the action");
+  if (a.key && a.action && a.action !== key) throw new CommandError("invalid", `${JSON.stringify(key)} and ${JSON.stringify(a.action)} are two actions: name one`);
   const settle = settleOf(a);
-  const values = a.values ? parseValues(a.values) : null;
-  const ref = create(SurfaceRefSchema, { plugin: name, surface, context: uiContext(ctx) });
+  const ref = surfaceRef(ctx, a);
   const got = await world.plugins.getSurface({ ref, waitMs: 0, settleMs: 0 });
   const view = got.view;
   if (!view) throw new Error(`${name} ${surface} sent no view yet (${surfaceStateWords(got.state)})`);
   const viewVersion = view.version ?? 0n;
-  let version = BigInt(Math.max(int(a, "version"), 0));
-  if (version === 0n) version = viewVersion;
-  const res: { version?: number; command?: string; message?: string; result?: unknown; surface?: unknown } = {};
-  let msg: string;
-  const el = commandElement(got.elements ?? [], key, action);
-  if (el && version === viewVersion) {
-    const args: Record<string, string> = { ...(el.args ?? {}) };
-    if (el.form) for (const [k, v] of Object.entries(values ?? {})) args[k] = argString(v);
-    const asked = actAsked("command", name, surface, Number(viewVersion), el.key ?? "", el.action ?? "", args);
-    const agreed = agreedTo(ctx, a, asked);
-    const pins = pinsYes(ctx);
-    const pressed = pins ? (ctx as UiContext) : ({ ...ctx, origin: CallOrigin.PLUGIN } as UiContext);
-    let ran: string | InvokeOut;
-    try {
-      ran = await world.invoke(el.action ?? "", pressed, args, agreed || (el.yes === true && "yes"), pins);
-    } catch (err) {
-      throw pinToView(err, pressed, viewVersion, asked);
-    }
-    const r = typeof ran === "string" ? { message: ran, resultJson: "" } : ran;
-    res.command = el.action;
-    if (r.message) res.message = r.message;
-    if (r.resultJson) res.result = JSON.parse(r.resultJson) as unknown;
-    msg = `ran ${el.action ?? ""} (the command of ${el.key ?? ""})${r.message ? `: ${r.message}` : ""}`;
-  } else {
-    const what = key || action;
-    const value = a.value;
-    const event = (v: bigint) => actAsked("event", name, surface, Number(v), key, action, value ?? null, a.values ?? "");
-    const agreed = agreedTo(ctx, a, event(version));
-    if (callerUnnamed(ctx) && !agreed) {
-      throw new ConfirmNeeded("plugin.act", "Act on Plugin Surface", `Press ${JSON.stringify(what)} on the ${JSON.stringify(surface)} surface of plugin ${JSON.stringify(name)}?`, "Allow", {}, "", {
-        version: viewVersion.toString(),
-        asked: event(viewVersion),
-      });
-    }
-    const req = create(SurfaceActRequestSchema, {
-      ref,
-      instance: view.instance ?? "",
-      version,
-      key,
-      action,
-      context: uiContext(ctx),
-      ...(value !== undefined ? { value } : {}),
-      ...(values ? { values: values as never } : {}),
+  const version = BigInt(Math.max(int(a, "version"), 0)) || viewVersion;
+  const press = (v: bigint) => actAsked(name, surface, Number(v), key);
+  if (!agreedTo(ctx, a, press(version))) {
+    throw new ConfirmNeeded("plugin.act", "Act on Plugin Surface", `Press ${JSON.stringify(key)} on the ${JSON.stringify(surface)} surface of plugin ${JSON.stringify(name)}?`, "Allow", {}, "", {
+      version: viewVersion.toString(),
+      asked: press(viewVersion),
     });
-    const acted = await world.plugins.act(req);
-    res.version = Number(acted);
-    msg = `acted on ${what} (view version ${acted.toString()})`;
   }
+  const acted = await world.plugins.act(create(SurfaceActRequestSchema, { ref, instance: view.instance ?? "", version, key, ...(ref.context && { context: ref.context }) }));
+  const res: { version: number; surface?: unknown } = { version: Number(acted) };
+  const msg = `acted on ${key} (view version ${acted.toString()})`;
   if (yes(a, "quiet")) return { message: msg, resultJson: JSON.stringify(res) };
   let after: SurfaceInit;
   try {
@@ -514,18 +460,10 @@ export const commands: AreaCommands = (world) => {
       run: async (ctx, a) => {
         const settle = settleOf(a);
         shotSizeOK(a);
-        if (a.item !== undefined || a.repo !== undefined || a.number !== undefined) throw new CommandError("unavailable", "parameterized tabs require UI 2", true);
         if (yes(a, "model") || [a.read, a.args, a.version, a.select].some((v) => v !== undefined)) {
-          // The mock's fixtures have native views only.
-          if (ctx?.origin !== CallOrigin.CLI) throw new CommandError("unavailable", "headless page operations require the CLI", true);
-          if ([yes(a, "model") || undefined, a.read].filter((v) => v !== undefined).length !== 1) {
-            throw new CommandError("invalid", "choose one operation (--model or --read on plugin surface, --invoke or --request on plugin act)");
-          }
-          if (a.select !== undefined && a.read === undefined) throw new CommandError("invalid", "requires --read");
-          if (yes(a, "model")) throw new CommandError("unavailable", "this view has no custom page. Use plugin surface without --model to inspect its elements", true);
-          throw new CommandError("unavailable", "direct host operations require a frontend-only page. Use plugin act --key for an executable plugin", true);
+          return pluginPage(world, ctx, a);
         }
-        const res = await plugins.getSurface({ ref: create(SurfaceRefSchema, { plugin: a.name ?? "", surface: a.surface ?? "", context: uiContext(ctx) }), waitMs: 0, settleMs: settle });
+        const res = await plugins.getSurface({ ref: surfaceRef(ctx, a), waitMs: 0, settleMs: settle });
         const json = toJsonString(GetSurfaceResponseSchema, create(GetSurfaceResponseSchema, res));
         return { message: yes(a, "watch") ? "" : formatSurface(res), resultJson: json };
       },
@@ -533,11 +471,7 @@ export const commands: AreaCommands = (world) => {
     verb("plugin.act", {
       confirmIf: () => false,
       run: (ctx, a) => {
-        if (a.item !== undefined || a.repo !== undefined || a.number !== undefined) throw new CommandError("unavailable", "parameterized tabs require UI 2", true);
-        if (a.request !== undefined || a.invoke !== undefined || a.args !== undefined) {
-          if (ctx?.origin !== CallOrigin.CLI) throw new CommandError("unavailable", "headless page operations require the CLI", true);
-          throw new CommandError("unavailable", "direct host operations require a frontend-only page. Use plugin act --key for an executable plugin", true);
-        }
+        if (a.request !== undefined || a.invoke !== undefined || a.args !== undefined) return pluginPage(world, ctx, a);
         return pluginAct(world, ctx, a);
       },
     }),
@@ -628,6 +562,7 @@ export const pluginService: AreaService<typeof PluginService> = (world) => {
     deleteSecret: (req) => (plugins.deleteSecret(req.name, req.key), {}),
     getSurface: (req, ctx) => plugins.getSurface(req, ctx.signal),
     act: async (req) => ({ version: await plugins.act(req) }),
+    requestPageBackend: async (req) => ({ dataJson: await plugins.requestPageBackend(req) }),
     shotSurface: (req, ctx) => plugins.shot(world.shots, { ...(req.ref ? { ref: req.ref } : {}), instance: req.instance, minVersion: req.minVersion, width: req.width, height: req.height }, ctx.signal),
     callFrontend: async (req, ctx) => {
       const { command: resource, argsJson, prefetch, select } = req;
@@ -649,7 +584,7 @@ export const pluginService: AreaService<typeof PluginService> = (world) => {
     uninstall: (req) => plugins.uninstall(req.name, req.purge),
     // A page fetches through its mounted document, and no mock plugin has one.
     proxyFetch: () => {
-      throw new ConnectError("the view changed before this action reached it; try again", Code.FailedPrecondition);
+      throw new ConnectError("the page changed before this action reached it; try again", Code.FailedPrecondition);
     },
   };
 };

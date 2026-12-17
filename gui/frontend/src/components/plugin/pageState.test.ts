@@ -12,9 +12,9 @@ beforeEach(() => { open(); });
 
 it("keeps what a tab remembers by its layout id, a File tab's too, until it closes", () => {
   open("t-1", "t-2");
-  rememberTab("t-1", "page-1", { standard: true });
+  rememberTab("t-1", "page-1", { other: true });
   open("t-1");
-  expect(tabState("page-1")).toMatchObject({ standard: true });
+  expect(tabState("page-1")).toMatchObject({ other: true });
   open("t-3");
   expect(tabState("page-1")).toBeUndefined();
 });

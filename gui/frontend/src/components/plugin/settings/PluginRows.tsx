@@ -1,6 +1,6 @@
 import { ArrowUpCircle, Check, Download, Loader2, RotateCw, X } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
-import type { PluginEnvironmentView, PluginView } from "@/api/plugin";
+import type { PluginEnvironmentView, PluginView, Tone } from "@/api/plugin";
 import { CopyButton } from "@/components/copy/CopyButton";
 import { CatalogRow, RowButton, RowSwitch, RowWorking } from "@/components/settings/catalog/CatalogRow";
 import { Button } from "@/components/ui/button";
@@ -11,12 +11,21 @@ import { dismissInstallFailure, dismissPluginFailure, installPlugin, runPluginAc
 import { usePlugin } from "@/stores/plugins";
 import { useProjectsStore } from "@/stores/projects";
 import { useUpdateRunStore } from "@/stores/updateRun";
-import { PillView } from "../parts";
+import { tonePill } from "../tones";
 import { HostNeedLine, HostNeedMark } from "./HostNeed";
 import { hasUpdate, pluginMain, pluginMenu, rowPill, type PluginMain } from "./model";
 import { entryAction, entryPill, progressWords, shortSource } from "./registry";
 import { SecretsList } from "./SecretsSection";
 import { processLine, scopeWords } from "./state";
+
+/** A small tinted label; never shrinks. */
+function Pill({ pill, className }: { pill: { label: string; tone: Tone }; className?: string }) {
+  return (
+    <span className={cn("shrink-0 rounded-full px-1.5 text-caption-sm font-medium whitespace-nowrap", tonePill[pill.tone], className)} data-testid="plugin-pill" data-tone={pill.tone || undefined}>
+      {pill.label}
+    </span>
+  );
+}
 
 /**
  * What a plugin adds to new threads: env, PATH, add-dirs, who gets it. New shells get the
@@ -222,7 +231,7 @@ export function PluginRow({
       }
       action={
         <>
-          {pill && <PillView pill={pill} />}
+          {pill && <Pill pill={pill} />}
           <MainCell name={p.name} main={pluginMain(p, busy, failure, updatedTo)} busy={busy !== null} />
         </>
       }
@@ -317,7 +326,7 @@ export function EntryRow({ name, first, open, onToggle }: { name: string; first:
               Installed
             </span>
           ) : (
-            e.relation !== "update" && pill && <PillView pill={pill} className={cn(e.relation === "other-source" && "max-w-1/2 truncate")} />
+            e.relation !== "update" && pill && <Pill pill={pill} className={cn(e.relation === "other-source" && "max-w-1/2 truncate")} />
           )}
           {action === "install" && (
             <RowButton

@@ -19,7 +19,6 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/pluginsdk"
-	"github.com/alexwaumann/code-foundry/pluginsdk/ui"
 )
 
 // The surface tests run the test binary as a plugin with surfaces (surfacePlugin), under
@@ -36,68 +35,37 @@ func init() {
 	}
 }
 
-// panel is the test plugin's main surface: a counter, a form, a log.
+// panel is the test plugin's main surface: a counter, and what it was last told.
 type panel struct {
 	h    *pluginsdk.Host
 	inst string
 	mu   sync.Mutex
 	n    int
 	got  string
-	sort ui.TableSort // the table's (table_acts_test.go)
 }
 
-func (p *panel) view() ui.View {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	submit := ui.EventButton("save", "Save", "save")
-	form := ui.NewForm("form", &submit, ui.TextField("name", "name", "Name"), ui.SecretField("tok", "tok", "Token", "tok"))
-	return ui.View{Nodes: []ui.Node{
-		ui.NewText("count", ui.Plain(fmt.Sprintf("count %d; got %s", p.n, p.got))),
-		ui.NewActions("bar", ui.EventButton("inc", "Inc", "inc"), ui.EventButton("append", "Append", "append"),
-			ui.EventButton("bad", "Bad", "bad"), ui.EventButton("flood", "Flood", "flood"), ui.EventButton("fail", "Fail", "fail"),
-			ui.CommandButton("cmd", "Cmd", "plugin.surf.on", nil).WithYes()),
-		ui.NewActions("bar2", ui.EventButton("hang", "Hang", "hang"), ui.EventButton("exit", "Exit", "exit"),
-			ui.EventButton("companion", "Open terminal", "companion")),
-		form,
-		{Key: "out", Log: &ui.Log{}},
-		ui.NewMasterDetail("pmd", ui.List{Rows: []ui.Row{ui.NewRow("pr1", "Run 1"), ui.NewRow("pr2", "Run 2")}}, "pr1",
-			ui.NewTabsNode("ptabs", ui.NewTabs("pt1", ui.NewTab("pt1", "One"), ui.NewTab("pt2", "Two")))),
-		ui.NewForm("pick", nil, ui.PickerField("who", "who", "Who", "people").AsMultiple(), ui.TextField("note", "note", "Note")),
-		p.table(),
-	}}
-}
-
-// table is a table ptable sorted by p.sort: columns pt-num (sortable, descending first),
-// pt-name (sortable) and pt-age, rows ptr1 (an action) and ptr2.
-func (p *panel) table() ui.Node {
-	t := ui.NewTable("ptable", []ui.TableColumn{
-		ui.TableCol("pt-num", "#").AsSortable(ui.SortDesc), ui.TableCol("pt-name", "Name").AsSortable(ui.SortAsc), ui.TableCol("pt-age", "Age")},
-		ui.NewTableRow("ptr1", map[string]ui.Cell{"pt-num": ui.TextCell("#1"), "pt-name": ui.TextCell("One")}).WithAction(ui.EventAction("open-row", "1")),
-		ui.NewTableRow("ptr2", map[string]ui.Cell{"pt-num": ui.TextCell("#2")}))
-	if p.sort.Column != "" {
-		s := p.sort
-		t.Table.Sort = &s
+// said is a page that says text where a test reads it: the SurfaceView's JSON.
+func said(text string, actions ...string) pluginsdk.Page {
+	p := pluginsdk.Page{Key: "page", Title: "Page", Summary: text}
+	for _, a := range actions {
+		p.Actions = append(p.Actions, pluginsdk.PageAction{Key: a, Label: a})
 	}
-	return t
+	return p
+}
+
+func (p *panel) show() error {
+	p.mu.Lock()
+	page := said(fmt.Sprintf("count %d; got %s", p.n, p.got), "inc", "flood", "fail", "hang", "exit", "companion")
+	p.mu.Unlock()
+	return p.h.UpdatePage(p.inst, page)
 }
 
 func (p *panel) Act(ctx context.Context, act pluginsdk.SurfaceAct) error {
+	if act.Key != act.Action {
+		return fmt.Errorf("key %q, action %q", act.Key, act.Action)
+	}
 	if act.Context.ThreadID != "" {
 		p.h.Log().Info("act", "viewer", act.Context.ThreadID)
-	}
-	if act.Kind == pluginsdk.ActSelect || act.Kind == pluginsdk.ActTab || act.Kind == pluginsdk.ActSearch || act.Kind == pluginsdk.ActSort {
-		// Dispatch on the kind: a click's event may be named "select" or "tab" too.
-		p.mu.Lock()
-		if act.Kind == pluginsdk.ActSort {
-			p.sort = ui.TableSort{Column: act.Key, Dir: ui.SortAsc}
-			if act.Descending() {
-				p.sort.Dir = ui.SortDesc
-			}
-		}
-		vals, _ := json.Marshal(act.Values)
-		p.got = fmt.Sprintf("%s:%s key=%s value=%v node=%q values=%s version=%d", act.Kind, act.Action, act.Key, act.Value, act.Node, vals, act.Version)
-		p.mu.Unlock()
-		return p.h.UpdateView(p.inst, p.view())
 	}
 	switch act.Action {
 	case "companion":
@@ -118,26 +86,12 @@ func (p *panel) Act(ctx context.Context, act pluginsdk.SurfaceAct) error {
 		p.mu.Lock()
 		p.n++
 		p.mu.Unlock()
-	case "save":
-		b, _ := json.Marshal(act.Values)
-		p.mu.Lock()
-		p.got = string(b)
-		p.mu.Unlock()
-	case "append":
-		for _, s := range []string{"a\n", "b\n", "c\n"} {
-			if err := p.h.AppendLog(p.inst, "out", s); err != nil {
-				return err
-			}
-		}
-		return nil
-	case "bad":
-		return p.h.UpdateView(p.inst, map[string]any{"nodes": []any{map[string]any{"key": "x", "calendar": map[string]any{}}}})
 	case "flood":
 		for i := range 100 {
 			p.mu.Lock()
 			p.n = 1000 + i
 			p.mu.Unlock()
-			if err := p.h.UpdateView(p.inst, p.view()); err != nil {
+			if err := p.show(); err != nil {
 				return err
 			}
 		}
@@ -153,7 +107,7 @@ func (p *panel) Act(ctx context.Context, act pluginsdk.SurfaceAct) error {
 	case "exit": // the plugin stops while it has the act
 		os.Exit(3)
 	}
-	return p.h.UpdateView(p.inst, p.view())
+	return p.show()
 }
 
 func (p *panel) Visibility(v bool) { p.h.Log().Info("visibility", "instance", p.inst, "visible", v) }
@@ -227,27 +181,22 @@ func surfacePlugin() pluginsdk.Plugin {
 				}
 				p := &panel{h: h, inst: open.Instance}
 				h.Log().Info("open", "instance", open.Instance, "thread", open.Context.ThreadID, "project", open.Context.ProjectID, "facts", len(open.Facts))
-				return p, h.UpdateView(open.Instance, p.view())
+				return p, p.show()
 			},
 			"gated": func(_ context.Context, h *pluginsdk.Host, open pluginsdk.SurfaceOpen) (pluginsdk.Surface, error) {
-				return still{}, h.UpdateView(open.Instance, ui.View{Nodes: []ui.Node{ui.NewText("g", ui.Plain("gated"))}})
+				return still{}, h.UpdatePage(open.Instance, said("gated"))
 			},
 			"checks": func(_ context.Context, h *pluginsdk.Host, open pluginsdk.SurfaceOpen) (pluginsdk.Surface, error) {
 				facts, _ := json.Marshal(open.Facts)
-				return still{}, h.UpdateView(open.Instance, ui.View{Nodes: []ui.Node{ui.NewText("f", ui.Plain(string(facts)))}})
-			},
-			"broken": func(_ context.Context, h *pluginsdk.Host, open pluginsdk.SurfaceOpen) (pluginsdk.Surface, error) {
-				_ = h.UpdateView(open.Instance, map[string]any{"nodes": []any{map[string]any{"key": "x"}}})
-				return still{}, nil
+				return still{}, h.UpdatePage(open.Instance, said(string(facts)))
 			},
 			"silent": func(context.Context, *pluginsdk.Host, pluginsdk.SurfaceOpen) (pluginsdk.Surface, error) {
 				return still{}, nil
 			},
-			"rows": newRowsSurface, // list_rows_test.go
 			// Shows its view, then takes a while to answer surface/open.
 			"slowopen": func(_ context.Context, h *pluginsdk.Host, o pluginsdk.SurfaceOpen) (pluginsdk.Surface, error) {
 				p := &panel{h: h, inst: o.Instance}
-				if err := h.UpdateView(o.Instance, p.view()); err != nil {
+				if err := p.show(); err != nil {
 					return nil, err
 				}
 				time.Sleep(300 * time.Millisecond)
@@ -258,8 +207,8 @@ func surfacePlugin() pluginsdk.Plugin {
 }
 
 func surfaceManifest() pluginsdk.Manifest {
-	return pluginsdk.Manifest{
-		Name: "surf", DisplayName: "Surf", Version: "0.1.0", Protocol: 1, Exec: []string{"bin/plugin"},
+	mf := pluginsdk.Manifest{
+		Name: "surf", DisplayName: "Surf", Version: "0.1.0", Protocol: 1, UIVersion: 2, Exec: []string{"bin/plugin"},
 		Commands: []pluginsdk.CommandSpec{
 			{Name: "on", Title: "On"}, {Name: "off", Title: "Off"}, {Name: "ask", Title: "Ask"},
 			{Name: "toast", Title: "Toast", Args: []pluginsdk.ArgSpec{{Name: "instance"}, {Name: "description"}}},
@@ -271,13 +220,15 @@ func surfaceManifest() pluginsdk.Manifest {
 			{ID: "panel", Title: "Panel"},
 			{ID: "gated", Title: "Gated", When: "surf.on"},
 			{ID: "checks", Title: "Checks", Scope: pluginsdk.ScopePR, When: `"github-actions" in pr.checks.provider`},
-			{ID: "broken", Title: "Broken"},
 			{ID: "silent", Title: "Silent", Scope: pluginsdk.ScopeGlobal},
 			{ID: "proj", Title: "Project", Scope: pluginsdk.ScopeProject},
-			{ID: "rows", Title: "Rows"},
 			{ID: "slowopen", Title: "Slow to open"},
 		},
 	}
+	for i := range mf.Surfaces {
+		mf.Surfaces[i].Entry = "ui/index.html"
+	}
+	return mf
 }
 
 // fakeFacts is a FactSource whose pull request checks wait for release.
@@ -356,7 +307,12 @@ func newSurfEnv(t *testing.T, mod func(*plugin.Options)) *surfEnv {
 		}
 	})
 	pkg := filepath.Join(e.opts.Dir, "surf")
-	if err := os.MkdirAll(filepath.Join(pkg, "bin"), 0o755); err != nil {
+	for _, dir := range []string{"bin", "ui"} {
+		if err := os.MkdirAll(filepath.Join(pkg, dir), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(pkg, "ui", "index.html"), []byte("<main>page</main>"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	b, _ := json.Marshal(surfaceManifest())
@@ -448,14 +404,6 @@ func (e *surfEnv) waitLog(what string) {
 
 var s1 = command.Context{ActiveThreadID: "s-1"}
 
-// stillClock gives the host a clock that stands still, for a test that acts on an older
-// version: it stays kept (keptFor after it was replaced) however long the acts between
-// take in real time, which under -race on a busy machine can pass keptFor.
-func stillClock(o *plugin.Options) {
-	now := time.Now()
-	o.Now = func() time.Time { return now }
-}
-
 func TestSurfaceLifecycle(t *testing.T) {
 	e := newSurfEnv(t, nil)
 	w := e.watch("panel", s1)
@@ -545,42 +493,20 @@ func TestSurfaceCompanions(t *testing.T) {
 }
 
 func TestSurfaceActs(t *testing.T) {
-	e := newSurfEnv(t, stillClock) // the first version stays kept for the act on it below
+	e := newSurfEnv(t, nil)
 	w := e.watch("panel", s1)
 	first := w.view("first", contains("count 0"))
-
-	// A form submit: the secret with store goes to the Keychain, the plugin gets a marker.
-	if _, err := e.act(w.key, plugin.ActRequest{Action: "save", Values: map[string]any{"name": "Ada", "tok": "s3cr3t"}}); err != nil {
-		t.Fatal(err)
-	}
-	got := w.view("saved", contains("Ada"))
-	if !strings.Contains(string(got.JSON), `\"tok\":{\"key\":\"tok\",\"stored\":true}`) || strings.Contains(string(got.JSON), "s3cr3t") {
-		t.Errorf("saved view %s", got.JSON)
-	}
-	if v, ok, _ := e.secrets.Get(context.Background(), "surf", "tok"); !ok || v != "s3cr3t" {
-		t.Errorf("stored secret %q %v", v, ok)
-	}
-	if list, _ := e.m.Secrets(context.Background(), "surf"); len(list) != 1 || list[0].Key != "tok" {
-		t.Errorf("secrets list %+v", list)
-	}
-	if strings.Contains(e.logText("surf"), "s3cr3t") {
-		t.Error("a secret reached the log")
-	}
-
 	tests := []struct {
 		name string
 		req  plugin.ActRequest
 		want error
 		msg  string
 	}{
-		{"unknown field", plugin.ActRequest{Action: "save", Values: map[string]any{"nope": "x"}}, plugin.ErrInvalidArgument, "not a field"},
-		{"unknown key", plugin.ActRequest{Key: "zz"}, plugin.ErrInvalidArgument, "no acting element"},
-		{"host action", plugin.ActRequest{Key: "cmd"}, plugin.ErrInvalidArgument, "command action: the host runs it"},
-		{"wrong action", plugin.ActRequest{Key: "inc", Action: "save"}, plugin.ErrInvalidArgument, `not "save"`},
+		{"no action", plugin.ActRequest{}, plugin.ErrInvalidArgument, "name the action"},
+		{"unknown action", plugin.ActRequest{Key: "zz"}, plugin.ErrInvalidArgument, `no action "zz"`},
+		{"two actions", plugin.ActRequest{Key: "inc", Action: "fail"}, plugin.ErrInvalidArgument, "two actions"},
 		{"plugin error", plugin.ActRequest{Key: "fail"}, plugin.ErrPluginRefused, "it broke"},
-		{"old version", plugin.ActRequest{Key: "inc", Version: 999}, plugin.ErrFailedPrecondition, "the view changed"},
-		{"values too big", plugin.ActRequest{Action: "save", Values: map[string]any{"name": strings.Repeat("x", ui.MaxActValues)}},
-			plugin.ErrInvalidArgument, "values are over 65536 bytes"},
+		{"another version", plugin.ActRequest{Key: "inc", Version: 999}, plugin.ErrFailedPrecondition, "the page changed"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -590,44 +516,19 @@ func TestSurfaceActs(t *testing.T) {
 			}
 		})
 	}
-	// An older version still acts while it is kept (keptFor after it was replaced).
-	if ver, err := e.act(w.key, plugin.ActRequest{Key: "inc", Version: first.Version}); err != nil || ver != first.Version {
+	if ver, err := e.act(w.key, plugin.ActRequest{Action: "inc", Version: first.Version}); err != nil || ver != first.Version {
 		t.Errorf("act on version %d: %d, %v", first.Version, ver, err)
 	}
 	if _, err := e.m.Act(context.Background(), plugin.ActRequest{Instance: "surf/panel/thread:nope", Key: "inc"}); !errors.Is(err, plugin.ErrNotFound) {
 		t.Errorf("unknown instance: %v", err)
 	}
-	elements := e.m.SurfaceElements(w.key, 0)
-	if len(elements) != 18 || elements[0].Key != "inc" || elements[8].Key != "companion" || elements[9].Kind != "submit" || elements[9].Form != "form" || elements[10].Kind != "select" {
-		t.Errorf("elements %+v", elements)
-	}
-	for _, el := range elements {
-		if el.Yes != (el.Key == "cmd") { // WithYes is on that one
-			t.Errorf("%s yes = %v", el.Key, el.Yes)
-		}
-	}
 }
 
-func TestSurfaceAppendsAndCoalescing(t *testing.T) {
+func TestSurfaceCoalescing(t *testing.T) {
 	e := newSurfEnv(t, nil)
 	w := e.watch("panel", s1)
 	w.view("first", contains("count 0"))
-	if _, err := e.act(w.key, plugin.ActRequest{Key: "append"}); err != nil {
-		t.Fatal(err)
-	}
-	var text string
-	for text != "a\nb\nc\n" {
-		u := w.until("appends", func(u plugin.SurfaceUpdate) bool { return u.Append != nil })
-		if u.Append.Key != "out" {
-			t.Fatalf("append %+v", u.Append)
-		}
-		text += u.Append.Text
-	}
-	// A late watcher gets the log in the view.
-	w2 := e.watch("panel", s1)
-	w2.view("late", contains(`"log":{"text":"a\nb\nc\n"}`))
-
-	// 100 views in a burst reach a watcher coalesced, ending with the last.
+	// 100 pages in a burst reach a watcher coalesced, ending with the last.
 	before, _ := e.act(w.key, plugin.ActRequest{Key: "inc"})
 	if _, err := e.act(w.key, plugin.ActRequest{Key: "flood"}); err != nil {
 		t.Fatal(err)
@@ -639,61 +540,6 @@ func TestSurfaceAppendsAndCoalescing(t *testing.T) {
 	})
 	if last.Version < before+100 || seen > 60 {
 		t.Errorf("version %d (from %d), %d views seen", last.Version, before, seen)
-	}
-}
-
-func TestSurfaceInvalidViews(t *testing.T) {
-	e := newSurfEnv(t, nil)
-	w := e.watch("panel", s1)
-	good := w.view("first", contains("count 0"))
-	_, err := e.act(w.key, plugin.ActRequest{Key: "bad"})
-	if !errors.Is(err, plugin.ErrPluginRefused) || !strings.Contains(err.Error(), "view rejected: nodes[0]: a node has exactly one kind") {
-		t.Fatalf("bad view: %v", err)
-	}
-	e.waitLog("host  view for surf/panel/thread:s-1 rejected (1 problems)")
-	e.wait("surf", "the rejected view issue", func(p plugin.Plugin) bool {
-		return strings.Contains(strings.Join(p.Issues, "\n"), "surface panel: its last view was rejected: nodes[0]")
-	})
-	// Not a dev plugin: the last good view stays.
-	if _, err := e.act(w.key, plugin.ActRequest{Key: "inc"}); err != nil {
-		t.Fatal(err)
-	}
-	if v := w.view("next", contains("count 1")); v.Version != good.Version+1 || v.HostRendered {
-		t.Errorf("after a rejected view: %+v", v)
-	}
-	e.wait("surf", "only the rejected view issue cleared", func(p plugin.Plugin) bool {
-		issues := strings.Join(p.Issues, "\n")
-		return !strings.Contains(issues, "surface panel:") && strings.Contains(issues, "commands[5].when:") && strings.Contains(issues, "Legacy UI")
-	})
-
-	// Without a good view the instance shows the host's notice.
-	b := e.watch("broken", s1)
-	v := b.view("notice", contains("Invalid view"))
-	if !v.HostRendered || !strings.Contains(string(v.JSON), `"tone":"error"`) || !strings.Contains(string(v.JSON), "code-foundry plugin logs surf") {
-		t.Errorf("notice %s", v.JSON)
-	}
-	e.wait("surf", "the broken surface's issue", func(p plugin.Plugin) bool {
-		return strings.Contains(strings.Join(p.Issues, "\n"), "surface broken: ")
-	})
-
-	// Removed and put back, the plugin starts without its old surface issues.
-	b.cancel()
-	w.cancel()
-	pkg, away := filepath.Join(e.opts.Dir, "surf"), filepath.Join(t.TempDir(), "surf")
-	if err := os.Rename(pkg, away); err != nil {
-		t.Fatal(err)
-	}
-	if err := e.m.Reload(context.Background()); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Rename(away, pkg); err != nil {
-		t.Fatal(err)
-	}
-	if err := e.m.Reload(context.Background()); err != nil {
-		t.Fatal(err)
-	}
-	if p, ok := e.m.Snapshot().Plugin("surf"); !ok || strings.Contains(strings.Join(p.Issues, "\n"), "surface ") {
-		t.Errorf("put back: %v, issues %q", ok, p.Issues)
 	}
 }
 

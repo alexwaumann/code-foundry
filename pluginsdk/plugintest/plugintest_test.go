@@ -12,7 +12,6 @@ import (
 
 	"github.com/alexwaumann/code-foundry/pluginsdk"
 	"github.com/alexwaumann/code-foundry/pluginsdk/plugintest"
-	"github.com/alexwaumann/code-foundry/pluginsdk/ui"
 )
 
 type surface struct{}
@@ -44,7 +43,7 @@ func TestStartOptionsAndSurfaceFacts(t *testing.T) {
 				if err := json.Unmarshal(open.Facts["pr"], &pr); err != nil {
 					return nil, err
 				}
-				return surface{}, h.UpdateView(open.Instance, ui.View{Nodes: []ui.Node{ui.NewText("pr", ui.Plain(pr.Repo))}})
+				return surface{}, h.UpdatePage(open.Instance, pluginsdk.Page{Key: "runs", Title: "Runs", Model: pr.Repo})
 			},
 		},
 	}
@@ -68,7 +67,7 @@ func TestStartOptionsAndSurfaceFacts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if raw, _ := h.View(inst); string(raw) != `{"nodes":[{"key":"pr","text":{"content":"octo/app"}}]}` {
+	if raw, _ := h.View(inst); string(raw) != `{"key":"runs","title":"Runs","model":"octo/app"}` {
 		t.Errorf("view %s", raw)
 	}
 }
@@ -85,7 +84,7 @@ func TestCloseReasons(t *testing.T) {
 	got := make(chan pluginsdk.CloseReason, 8)
 	p := pluginsdk.Plugin{Surfaces: map[string]pluginsdk.SurfaceFactory{
 		"s": func(_ context.Context, h *pluginsdk.Host, open pluginsdk.SurfaceOpen) (pluginsdk.Surface, error) {
-			return reasonSurface{got: got}, h.UpdateView(open.Instance, ui.View{Nodes: []ui.Node{ui.NewText("t", ui.Plain("x"))}})
+			return reasonSurface{got: got}, h.UpdatePage(open.Instance, pluginsdk.Page{Key: "s", Title: "S"})
 		},
 	}}
 	h := plugintest.Start(t, p, plugintest.Options{})

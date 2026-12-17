@@ -37,9 +37,6 @@ func (m *Manager) locate(ref SurfaceRef) (location, error) {
 	}
 	l.spec = spec
 	target := ref.Target
-	if target != "" && p.Manifest.UIVersion != pluginsdk.UIVersion {
-		return l, fmt.Errorf("%w: parameterized tabs require UI 2", ErrFailedPrecondition)
-	}
 	if target == "" {
 		scope, model, why := m.scopeOf(spec, ref.Context)
 		if why != "" {
@@ -47,8 +44,8 @@ func (m *Manager) locate(ref SurfaceRef) (location, error) {
 		}
 		l.scope, l.model = scope, model
 		// Freeze a linked PR shortcut at open time, even if the thread's
-		// first PR later changes. Older surfaces keep their original contract.
-		if spec.Scope == pluginsdk.ScopePR && p.Manifest.UIVersion == pluginsdk.UIVersion {
+		// first PR later changes.
+		if spec.Scope == pluginsdk.ScopePR {
 			target = scope
 		}
 	}

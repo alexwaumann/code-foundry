@@ -142,7 +142,7 @@ export interface CiteTarget {
 
 /**
  * Registrations per key, newest answering. A thread can show in two views at once (its pane
- * and the Needs you popup's inline thread, a plugin's thread node, the floating composer):
+ * and the Needs you popup's inline thread, the floating composer):
  * each registers, the newest answers, and closing one hands back to the one still mounted.
  */
 function registry<T>() {

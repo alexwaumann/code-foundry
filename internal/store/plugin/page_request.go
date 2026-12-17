@@ -23,7 +23,7 @@ func (m *Manager) RequestPageBackend(ctx context.Context, binding string, req pl
 	}
 	m.mu.Lock()
 	e := m.entries[in.plugin]
-	if m.closed || e == nil || e.state != StateRunning || e.actor == nil || e.manifest.UIVersion != pluginsdk.UIVersion {
+	if m.closed || e == nil || e.state != StateRunning || e.actor == nil {
 		m.mu.Unlock()
 		return nil, staleVersionError{}
 	}
@@ -41,11 +41,10 @@ func (m *Manager) RequestPageBackend(ctx context.Context, binding string, req pl
 	}
 	live := func() bool {
 		return in.openConn == conn && in.page.session == a.pageSession && in.page.id() == binding &&
-			len(in.watchers) > 0 && in.state.Phase == PhaseLive && !in.hostRendered &&
-			in.view != nil && in.view.Page != nil && in.view.Page.Details != nil
+			len(in.watchers) > 0 && in.state.Phase == PhaseLive && in.view != nil
 	}
 	current := live() && in.version == req.Version
-	allowed := current && slices.Contains(in.view.Page.Details.Requests, req.Name)
+	allowed := current && slices.Contains(in.view.Requests, req.Name)
 	in.mu.Unlock()
 	if !current {
 		return nil, staleVersionError{}

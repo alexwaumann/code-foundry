@@ -9,7 +9,6 @@ vi.mock("@/lib/clipboard", () => ({ copyText }));
 vi.mock("@/lib/notify", () => ({ notify }));
 
 const { Markdown } = await import("@/components/pr/Markdown");
-const { InlineView } = await import("@/components/plugin/parts");
 
 const PR = "https://github.com/o/r/pull/42";
 
@@ -31,18 +30,9 @@ function rightClick(el: Element): boolean {
   return !fireEvent.contextMenu(el);
 }
 
-const sources = [
-  {
-    name: "a thread or pull request's markdown",
-    render: () => render(<Markdown>{`See [the pull request](${PR}) for details.`}</Markdown>),
-  },
-  {
-    name: "a plugin's span",
-    render: () => render(<InlineView value={{ spans: [{ text: "See " }, { text: "the pull request", url: PR }] }} />),
-  },
-];
+const show = () => render(<Markdown>{`See [the pull request](${PR}) for details.`}</Markdown>);
 
-describe.each(sources)("a link in $name", ({ render: show }) => {
+describe("a link in a thread or pull request's markdown", () => {
   it("keeps its href and, on a right-click, shows the app's menu instead of WebKit's", async () => {
     show();
     const a = screen.getByRole("link", { name: "the pull request" });

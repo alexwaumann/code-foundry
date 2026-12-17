@@ -30,8 +30,6 @@ type Surfaces struct {
 	PageErrors  func(instance, binding string, version uint64, errs []plugin.PageError) error
 	// ShotLog is what LogPageShot was given.
 	ShotLog []string
-	// Elements is what SurfaceElements returns.
-	Elements []plugin.SurfaceElement
 	// ActErr, when set, is Act's error.
 	ActErr error
 	// SettleErr, when set, is DevSettle's error.
@@ -117,13 +115,6 @@ func (s *Surfaces) Refs() []plugin.SurfaceRef {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return append([]plugin.SurfaceRef(nil), s.refs...)
-}
-
-// SurfaceElements implements plugin.Surfaces.
-func (s *Surfaces) SurfaceElements(string, uint64) []plugin.SurfaceElement {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.Elements
 }
 
 // Act implements plugin.Surfaces: it records req and answers version req.Version (1 for

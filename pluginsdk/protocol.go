@@ -72,15 +72,12 @@ const (
 	// A method a host does not support (yet) answers CodeMethodNotFound; the host's
 	// initialize capabilities say what it supports.
 	//
-	// MethodViewUpdate (request): ViewUpdateParams → ViewUpdateResult. The whole view
-	// of an open instance; the host validates it (an invalid view is refused with
-	// CodeInvalidParams naming each problem, and the previous view stays), numbers it,
+	// MethodViewUpdate (request): ViewUpdateParams → ViewUpdateResult. The whole Page
+	// of an open instance; the host validates it (an invalid page is refused with
+	// CodeInvalidParams naming the problem, and the previous one stays), numbers it,
 	// and coalesces bursts. Sent as a notification it works too, but a refusal then
 	// only reaches the plugin's log.
 	MethodViewUpdate = "view/update"
-	// MethodViewAppend (request or notification): ViewAppendParams → ViewUpdateResult.
-	// Extends one log node of the instance's current view without re-sending it.
-	MethodViewAppend = "view/append"
 	// MethodViewToast (notification): ToastParams, at most one a second.
 	MethodViewToast = "view/toast"
 	// MethodContextSet (notification): ContextParams, a predicate fact
@@ -508,114 +505,37 @@ const (
 	CloseReopened CloseReason = "reopened"
 )
 
-// SurfaceAct kinds.
-const (
-	ActClick  = "click"  // a button, row or chip with an event action
-	ActSubmit = "submit" // a form's submit button
-	ActChange = "change" // a field with a change event was edited
-	// ActTab: the user switched tabs; Key and Value are the new tab's key, Node the tabs
-	// node's key for a node's own tabs (ui.TabsNode) and "" for the view's.
-	ActTab = "tab"
-	// ActSelect: the user chose a row of a master-detail (ui.MasterDetail) that has no
-	// action of its own; Key and Value are the row's key, Node the master-detail's key.
-	ActSelect = "select"
-	// ActSearch: the user typed a query into a picker (ui.Select.Search); Key and Action are
-	// the search's, Field the field's name, Value the query (trimmed, at least
-	// ui.SearchMinChars characters). Answer with a view whose Search echoes it in Query.
-	ActSearch = "search"
-)
-
-// SurfaceAct is surface/act's params: the user acted on a view element.
+// SurfaceAct is surface/act's params: the user ran one of the page's actions.
 type SurfaceAct struct {
 	Instance string `json:"instance"`
 	// Context is what the panel the user acted in shows: its thread (and that thread's
 	// project, worktree, workspace), or its project. A shared instance (scope pr,
-	// project or global) learns from it which thread a click came from. From the CLI
+	// project or global) learns from it which thread an action came from. From the CLI
 	// (plugin act) it is the --context-* flags'.
 	Context UiContext `json:"context"`
-	// Version is the view version the user acted on (it may be older than the latest).
+	// Version is the revision the user acted on (it may be older than the latest).
 	Version uint64 `json:"version"`
-	// Kind is ActClick, ActSubmit, ActChange, ActTab, ActSelect or ActSearch, a list row's
-	// ActCheck, ActMove, ActAdd or ActEdit (list_acts.go), or a table's ActSort
-	// (table_acts.go).
-	Kind string `json:"kind"`
-	// Action is the element's event name ("tab" for a tab, "select" for a select, the
-	// kind's name for a list row's act or a sort).
+	// Action is the PageAction's key, and so is Key.
 	Action string `json:"action"`
-	// Node is the tabs node a tab act is on, the master-detail a select is on, the list a
-	// list row's act is on, or the table a sort is on; "" for the view's own tabs and every
-	// other act.
-	Node string `json:"node,omitempty"`
-	// Key is the element's key; Data the event's data, as the view declared it.
-	Key  string `json:"key,omitempty"`
-	Data string `json:"data,omitempty"`
-	// Field is the name of the field a change or a search is about.
-	Field string `json:"field,omitempty"`
-	// Value is a change's new value, a tab's key, a selected row's key, a search's query or
-	// a sort's direction.
-	Value any `json:"value,omitempty"`
-	// Values are the enclosing form's fields by name (strings, booleans, string lists);
-	// a secret input with store arrives as StoredSecret, and a secret never arrives in a
-	// change.
-	Values map[string]any `json:"values,omitempty"`
-}
-
-// StoredSecret replaces a secret input's value in SurfaceAct.Values when the input has
-// a store key: the host wrote the value to the plugin's secrets (Secrets().Get(Key)).
-// Decoded from JSON it is a map[string]any{"key", "stored"}: read it with
-// SurfaceAct.Stored.
-type StoredSecret struct {
-	Key    string `json:"key"`
-	Stored bool   `json:"stored"`
-}
-
-// Stored returns the secret a submit stored for the field name (a secret input with
-// store), and whether it did: false when the user left the input empty.
-func (a SurfaceAct) Stored(name string) (StoredSecret, bool) {
-	switch v := a.Values[name].(type) {
-	case StoredSecret:
-		return v, v.Stored && v.Key != ""
-	case map[string]any:
-		key, _ := v["key"].(string)
-		stored, _ := v["stored"].(bool)
-		return StoredSecret{Key: key, Stored: stored}, stored && key != ""
-	}
-	return StoredSecret{}, false
+	Key    string `json:"key,omitempty"`
 }
 
 // ViewUpdateParams is view/update's params.
 type ViewUpdateParams struct {
-	// UIVersion selects the wire payload. It must agree with the manifest.
-	// Omitted on legacy updates.
-	UIVersion int             `json:"uiVersion,omitempty"`
-	Instance  string          `json:"instance"`
-	View      json.RawMessage `json:"view"`
+	// UIVersion is the version of the page contract, as in the manifest.
+	UIVersion int    `json:"uiVersion"`
+	Instance  string `json:"instance"`
+	// View is the Page.
+	View json.RawMessage `json:"view"`
 }
 
-// ViewUpdateResult answers view/update and view/append: the instance's view version.
+// ViewUpdateResult answers view/update: the instance's revision.
 type ViewUpdateResult struct {
 	Version uint64 `json:"version"`
 }
 
-// AppendLine is one toned line of a view/append to a lines log.
-type AppendLine struct {
-	Text string `json:"text"`
-	Tone string `json:"tone,omitempty"`
-}
-
-// ViewAppendParams is view/append's params: Text extends a text log, Lines a lines
-// log (each at most 64 KB per append). The host keeps the last 2,000 lines or 256 KB
-// of each log node; a view that sets the node's text or lines replaces the buffer, one
-// that leaves both empty keeps it.
-type ViewAppendParams struct {
-	Instance string       `json:"instance"`
-	Key      string       `json:"key"`
-	Text     string       `json:"text,omitempty"`
-	Lines    []AppendLine `json:"lines,omitempty"`
-}
-
 // ThreadCreateParams is thread/create's params: a Claude thread the plugin owns (hidden
-// from the user's thread list, shown in the plugin's thread nodes). The host checks Env
+// from the user's thread list until thread.open opens it in a tab). The host checks Env
 // and AddDirs like a session environment (reserved keys, paths under home, existing
 // directories) and refuses the call naming each problem.
 type ThreadCreateParams struct {
@@ -695,8 +615,8 @@ type ThreadListResult struct {
 	Threads []PluginThread `json:"threads"`
 }
 
-// TerminalCreateParams is terminal/create's params: a terminal the plugin owns, shown
-// in its terminal nodes and, on the user's request, in a terminal tab.
+// TerminalCreateParams is terminal/create's params: a terminal the plugin owns, which
+// ui.focus.terminal shows in a terminal tab.
 type TerminalCreateParams struct {
 	// Argv is the program and its arguments (argv[0] is looked up on PATH). For the
 	// user's own tools and aliases run "$SHELL", "-lc", "…".

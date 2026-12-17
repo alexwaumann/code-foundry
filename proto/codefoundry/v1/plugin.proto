@@ -4,7 +4,6 @@ package codefoundry.v1;
 
 import "codefoundry/v1/command.proto";
 import "codefoundry/v1/heartbeat.proto";
-import "google/protobuf/struct.proto";
 import "google/protobuf/timestamp.proto";
 
 // PluginService manages plugins: separate executables under ~/.code-foundry/plugins/<name>
@@ -47,10 +46,10 @@ service PluginService {
   // first watcher opens it in the plugin (surface/open), the last one leaving hides it
   // and, after a grace, closes it. It sends the instance's state first, then its current
   // view (a cached one paints at once), then every new view (coalesced to at most one
-  // per 100 ms), log appends, toasts, and heartbeats while quiet. A surface that is not
+  // per 100 ms), toasts, and heartbeats while quiet. A surface that is not
   // available in the context fails with FailedPrecondition.
   rpc WatchSurface(WatchSurfaceRequest) returns (stream SurfaceUpdate) {}
-  // Call an operation published by the current UI 2 executable page.
+  // Call an operation published by the current executable page.
   rpc RequestPageBackend(RequestPageBackendRequest) returns (RequestPageBackendResponse) {}
   // Run a supported command on behalf of a mounted frontend.
   rpc CallFrontend(CallFrontendRequest) returns (CallFrontendResponse) {}
@@ -74,13 +73,11 @@ service PluginService {
   // SurfaceState.page_errors. Each call replaces the list, and a new document empties it.
   rpc ReportPageErrors(ReportPageErrorsRequest) returns (ReportPageErrorsResponse) {}
   // GetSurface opens an instance like WatchSurface, waits up to wait_ms for a view, and
-  // returns it with the actions it offers (the CLI's plugin surface; agents drive
+  // returns it with the actions its page offers (the CLI's plugin surface; agents drive
   // surfaces with it and Act). The instance stays open for the grace afterwards.
   rpc GetSurface(GetSurfaceRequest) returns (GetSurfaceResponse) {}
-  // Act forwards a user action on a view element (a click, a form submit, a field
-  // change, a tab switch) to the plugin as surface/act and returns once the plugin has
-  // answered; its error is the plugin's message (the GUI toasts it). Command, open-url
-  // and copy actions are the host's and never reach Act.
+  // Act forwards one of the page's actions to the plugin as surface/act and returns once
+  // the plugin has answered; its error is the plugin's message (the GUI toasts it).
   rpc Act(SurfaceActRequest) returns (SurfaceActResponse) {}
   // ShotSurface is a PNG of a surface instance as the app draws it (plugin surface --shot;
   // docs/notes/plugin-surface-shot-daemon.md). The daemon hands the request to the app's
@@ -529,18 +526,14 @@ message ReportPageErrorsRequest {
 
 message ReportPageErrorsResponse {}
 
-// SurfaceView is one version of an instance's view: the view model's JSON as the daemon
-// validated and re-encoded it (pluginsdk/ui's schema; log nodes carry everything
-// appended since), never the plugin's bytes as sent.
+// SurfaceView is one version of an instance's view: what its page may know and do.
 message SurfaceView {
   string instance = 1;
   // Grows with every accepted view of the instance; Act names the one acted on.
   uint64 version = 2;
-  string view_json = 3;
-  // The daemon made this view: the plugin's view was invalid (a notice says why, above
-  // the last valid view in dev mode).
-  bool host_rendered = 4;
-  // Supplied only by the daemon for a frontend-only package. Outside the SDK view model.
+  reserved 3, 4;
+  reserved "view_json", "host_rendered";
+  // Supplied only by the daemon for a frontend-only package.
   FrontendPage frontend = 5;
   // Opaque page binding for the shell. Only present on WatchSurface.
   string preferences_id = 6;
@@ -548,6 +541,9 @@ message SurfaceView {
   // again on asset reload. Reuse them for subsequent packaged models on
   // this stream. Reload alone does not change the model's action version.
   PageAssets page_assets = 7;
+  // A pluginsdk.Page: its key, title, summary, model, actions and requests, as the daemon
+  // validated and encoded it, never the plugin's bytes as sent.
+  string page_json = 8;
 }
 
 message PagePreferencesRequest {
@@ -573,7 +569,8 @@ message FrontendPage {
   string context_json = 3;
   reserved 4;
   reserved "events";
-  repeated string actions = 5;
+  reserved 5;
+  reserved "actions";
   repeated string reads = 6;
   repeated string commands = 7;
   // Host-only identity of this running installation and immutable package.
@@ -739,23 +736,6 @@ message FrontendAsset {
   bytes data = 2;
 }
 
-message SurfaceLogLine {
-  string text = 1;
-  string tone = 2;
-}
-
-// SurfaceLogAppend extends one log node of the current version (view/append).
-message SurfaceLogAppend {
-  string instance = 1;
-  uint64 version = 2;
-  // The log node's key.
-  string key = 3;
-  // For a text log: appended as is.
-  string text = 4;
-  // For a lines log: appended lines.
-  repeated SurfaceLogLine lines = 5;
-}
-
 message SurfaceToast {
   string instance = 1;
   // success, info, attention or error.
@@ -770,10 +750,11 @@ message SurfaceUpdate {
   oneof update {
     SurfaceState state = 1;
     SurfaceView view = 2;
-    SurfaceLogAppend append = 3;
     SurfaceToast toast = 4;
     StreamHeartbeat heartbeat = 5;
   }
+  reserved 3;
+  reserved "append";
 }
 
 message WatchSurfaceRequest {
@@ -789,36 +770,12 @@ message GetSurfaceRequest {
   int32 settle_ms = 3;
 }
 
-// SurfaceElement is one element of a view that acts: a button, row, chip, tab, form
-// submit or field with a change event.
-message SurfaceElement {
-  string key = 1;
-  // click, submit, change, tab or select (a master-detail's row without an action of its
-  // own): sent to the plugin with Act; command, open_url or copy: handled by the host (the
-  // GUI), never by Act.
-  string kind = 2;
-  // The event name (an event action), the command name, the URL; "tab" for a tab,
-  // "select" for a select.
-  string action = 3;
-  // The button's or tab's label, the row's title.
-  string label = 4;
-  // The enclosing form's key, if any.
-  string form = 5;
-  // A command element's args as the view sets them (the panel's context fills the
-  // command's context args; a form submit adds the form's values).
-  map<string, string> args = 6;
-  // A node tab's tabs node, a select's master-detail (the act's node); empty otherwise.
-  string node = 7;
-  // A command element whose plugin says yes to the command's question up front
-  // (InvokeCommandRequest.yes).
-  bool yes = 8;
-}
-
 message GetSurfaceResponse {
   SurfaceState state = 1;
   // Unset when no view arrived in time.
   SurfaceView view = 2;
-  repeated SurfaceElement elements = 3;
+  reserved 3;
+  reserved "elements";
 }
 
 message SurfaceActRequest {
@@ -827,16 +784,12 @@ message SurfaceActRequest {
   SurfaceRef ref = 2;
   // The view version the user acted on (0: the current one).
   uint64 version = 3;
-  // The element's key; may be omitted when action names exactly one element.
+  // The action's key (PageAction in page_json). action is another name of it: one of them
+  // is enough.
   string key = 4;
-  // The element's event name ("tab" for a tab); checked against the view when given.
   string action = 5;
-  // A change's new value or a tab's key.
-  optional string value = 6;
-  // The form's values by field name: strings, booleans (toggles), string lists
-  // (multiple selects). A secret input with store is written to the Keychain and the
-  // plugin gets {key, stored: true} instead.
-  google.protobuf.Struct values = 7;
+  reserved 6, 7;
+  reserved "value", "values";
   // What the panel the user acted in shows (its thread, project, …): the plugin gets it
   // as surface/act's context, so a shared instance (scope pr, project, global) knows
   // which thread a click came from. Unset: ref's context when ref is given, else none.

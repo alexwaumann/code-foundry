@@ -6,7 +6,7 @@ With `provides`, a surface offers to draw a view of the app in place of the buil
 
 {{cf.viewRoles}}
 
-The surface needs UI 2, the panel placement and no `when`. The user chooses a view in
+The surface has no `when`. The user chooses a view in
 Settings → Plugins → Default views, and installing a plugin never does. The setting's value
 is the surface's kind, `plugin.<name>.<surface>`. Change it only if the user asks.
 

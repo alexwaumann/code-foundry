@@ -1,5 +1,5 @@
 /**
- * Writes pluginsdk/ui/icons.go from the installed lucide-react: run it after a lucide bump
+ * Writes internal/skills/icons.go from the installed lucide-react: run it after a lucide bump
  * (`bun scripts/pluginIcons.ts` from gui/frontend). src/components/plugin/icons.test.ts
  * fails while the two differ. lucide's dynamic import map has its real kebab names, aliases
  * included (`trash-2` is an alias of `trash`).
@@ -22,23 +22,14 @@ for (const name of names) {
 }
 lines.push(line.trimEnd());
 
-const out = `package ui
+const out = `package skills
 
-import "slices"
-
-// Icons are the lucide icon names (kebab case) the Code Foundry GUI draws in plugin
-// views: header and surface icons, glyphs, buttons, notices. Any other well-formed name
-// passes Validate and draws a plain circle. All of lucide with its aliases, sorted; written by
+// iconNames are the lucide icon names (kebab case) a plugin.json may name. Any other
+// well-formed name draws a plain circle. All of lucide with its aliases, sorted; written by
 // gui/frontend/scripts/pluginIcons.ts.
-var Icons = []string{
+var iconNames = []string{
 ${lines.join("\n")}
 }
-
-// KnownIcon reports whether the GUI draws name (Icons); others draw a circle.
-func KnownIcon(name string) bool {
-	_, ok := slices.BinarySearch(Icons, name)
-	return ok
-}
 `;
-writeFileSync(join(import.meta.dirname, "../../../pluginsdk/ui/icons.go"), out);
+writeFileSync(join(import.meta.dirname, "../../../internal/skills/icons.go"), out);
 console.log(names.length, "icons");

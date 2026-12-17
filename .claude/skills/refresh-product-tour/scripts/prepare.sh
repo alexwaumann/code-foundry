@@ -7,7 +7,7 @@ rev=$(git rev-parse 'origin/main^{commit}')
 run=$(mktemp -d /tmp/cf-tour.XXXXXX)
 echo "Run directory: $run"
 echo "$rev" > "$run/revision"
-git archive "$rev" gui/frontend website docs/GETTING-STARTED.md internal plugins pluginsdk/ui | tar -xf - -C "$run"
+git archive "$rev" gui/frontend website docs/GETTING-STARTED.md internal plugins | tar -xf - -C "$run"
 cd "$run/gui/frontend"
 # Give the fixture access to this process's own mock. No production code is patched.
 printf '\nexport { world, server };\n' >> mock/server.ts

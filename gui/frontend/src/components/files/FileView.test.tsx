@@ -57,8 +57,8 @@ const send = async (...updates: SurfaceUpdateView[]) => {
 };
 const state = (phase: "live" | "failed"): SurfaceUpdateView => ({ kind: "state", instance: INSTANCE, phase, message: "", pluginState: "running" });
 const page: SurfaceUpdateView = {
-  kind: "view", instance: INSTANCE, version: 1, hostRendered: false,
-  view: { nodes: [], page: { key: "ui/index.html", title: "File", html: "<p>file</p>", preferencesId: "binding", model: { path: "/w/src/a.ts" }, bundle: { entry: "ui/index.html", packageSession: "s", assets: {}, reads: [], commands: [] } } },
+  kind: "view", instance: INSTANCE, version: 1,
+  page: { details: { labels: {} }, key: "ui/index.html", title: "File", html: "<p>file</p>", preferencesId: "binding", model: { path: "/w/src/a.ts" }, bundle: { entry: "ui/index.html", packageSession: "s", assets: {}, reads: [], commands: [] } },
 };
 
 function plugins(...list: PluginView[]) {

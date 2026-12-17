@@ -2982,7 +2982,7 @@
     {
       "name": "plugin.act",
       "title": "Act on Plugin Surface",
-      "description": "Act on an element of a plugin surface's current view as a click would: a button, row, chip, tab, a field's change, or a form's submit with --values '{\"field\": \"value\"}'. Name the element by its event or command (the positional action) or --key (code-foundry plugin surface lists them). An event goes to the plugin (its error is the command's); a command button runs its command with the surface's context, as its tab does (a form's values become its args; a command that asks first needs --yes). Then it prints the view once no new one has come for --settle (default 500ms); --quiet prints only what happened.",
+      "description": "Run one of the actions of a plugin surface's page, as a click in the page would. Name it by its key (code-foundry plugin surface lists them). It goes to the plugin, whose error is the command's. Then it prints the view once no new one has come for --settle (default 500ms); --quiet prints only what happened.",
       "category": "Plugin",
       "args": [
         {
@@ -3040,23 +3040,13 @@
         {
           "name": "action",
           "type": "ARG_TYPE_STRING",
-          "description": "The element's event or command name (\"tab\" for a tab)",
+          "description": "The action's key",
           "positional": true
         },
         {
           "name": "key",
           "type": "ARG_TYPE_STRING",
-          "description": "The element's key"
-        },
-        {
-          "name": "value",
-          "type": "ARG_TYPE_STRING",
-          "description": "A change's new value"
-        },
-        {
-          "name": "values",
-          "type": "ARG_TYPE_STRING",
-          "description": "Form values as a JSON object, e.g. {\"name\":\"Ada\",\"notify\":true}"
+          "description": "The action's key, in place of the positional one"
         },
         {
           "name": "request",
@@ -3294,7 +3284,7 @@
     {
       "name": "plugin.terminals",
       "title": "List Plugin Terminals",
-      "description": "List the terminals a plugin owns (terminal/create): id, state, title, program and directory. terminal kill and terminal close take their ids, and the plugin's terminal node or a terminal tab shows them; the plugin closes them, and disabling it does too.",
+      "description": "List the terminals a plugin owns (terminal/create): id, state, title, program and directory. terminal kill and terminal close take their ids, and ui focus terminal shows one in a tab; the plugin closes them, and disabling it does too.",
       "category": "Plugin",
       "args": [
         {
@@ -3525,7 +3515,7 @@
     {
       "name": "plugin.surface",
       "title": "Show Plugin Surface View",
-      "description": "Open a plugin surface for a context (a thread for a thread scoped one: --context-thread) as the tab would, wait for its view, and print the view's JSON and the elements that act (code-foundry plugin act). It returns at the first view; --settle 2s waits until no new view has come for 2 s (a surface that shows \"Loading\" first). --watch keeps printing new views, log appends and toasts (CLI). --shot out.png then writes a PNG of the surface as the open app draws it (CLI).",
+      "description": "Open a plugin surface for a context (a thread for a thread scoped one: --context-thread) as the tab would, wait for its view, and print what its page is given: the model, the actions and the requests (code-foundry plugin act). It returns at the first view; --settle 2s waits until no new view has come for 2 s (a surface that shows \"Loading\" first). --watch keeps printing new views and toasts (CLI). --shot out.png then writes a PNG of the surface as the open app draws it (CLI).",
       "category": "Plugin",
       "args": [
         {

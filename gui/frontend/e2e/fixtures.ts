@@ -394,12 +394,6 @@ export async function threadCalls(): Promise<string[]> {
   return (await res.json()) as string[];
 }
 
-/** What the mock's plugins were asked to do, in order (/__mock/plugin/acts). */
-export async function pluginActs(): Promise<string[]> {
-  const res = await fetch(`${mockUrl}/__mock/plugin/acts`);
-  return (await res.json()) as string[];
-}
-
 /** The app with thread s-3 selected and its panel showing the hello plugin's demo (from the palette), live. */
 export async function openHelloDemo(page: Page): Promise<void> {
   await openApp(page);

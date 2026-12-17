@@ -137,7 +137,7 @@ export function ThreadComposer({
   placeholder?: string | undefined;
   /** The empty prompt's text while Claude works (default "Steer the agent mid-turn. @ files and threads, / skills and commands"). */
   busyPlaceholder?: string | undefined;
-  /** Whether focus requests for the content pane land here: the content pane's composer only, not a plugin's thread node's. */
+  /** Whether focus requests for the content pane land here: the content pane's composer only, not an inline thread's. */
   focusRequests?: boolean;
   /** A shell pane too short for the full ask (shell/askStrip.ts): that pane's id, and the ask docks as one line (AskStrip). */
   askStrip?: string | null;

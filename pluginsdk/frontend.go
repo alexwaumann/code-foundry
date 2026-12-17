@@ -1,17 +1,10 @@
 package pluginsdk
 
 import (
-	"path"
 	"regexp"
 	"slices"
 	"strings"
 )
-
-// LegacyUI reports whether the plugin needs migration before the legacy
-// layout renderer is retired. A command-only executable has no UI to migrate.
-func (m Manifest) LegacyUI() bool {
-	return len(m.Surfaces) != 0 && m.UIVersion < UIVersion
-}
 
 // FrontendOnly reports whether the manifest declares packaged pages in place
 // of an executable. Use it on a validated manifest.
@@ -43,14 +36,5 @@ func FrontendPath(name string) bool {
 func (m Manifest) validateFrontend(bad func(string, string, ...any)) {
 	if len(m.Commands) > 0 || len(m.Wakes) > 0 {
 		bad("exec", "commands and wakes need an executable")
-	}
-}
-
-func (s SurfaceSpec) validateEntry(f string, bad func(string, string, ...any)) {
-	if !FrontendPath(s.Entry) || path.Ext(s.Entry) != ".html" {
-		bad(f+".entry", "expected a package path such as ui/index.html")
-	}
-	if slices.Contains(s.Placement, PlacementSettings) {
-		bad(f+".placement", "a frontend page needs a panel")
 	}
 }

@@ -42,7 +42,7 @@ test("a plugin surface picked in a pane's + opens as a tab in that pane", async 
   await paneEl(page, "p-2").getByTestId("pane-plus").click();
   await page.getByTestId("pane-plus-menu").locator('[data-kind="plugin.test-watcher.runs"]').click();
   await expect.poll(() => activeKind(page, "p-2")).toBe("plugin.test-watcher.runs");
-  await expect(paneEl(page, "p-2").getByTestId("plugin-title")).toHaveText("Test runs");
+  await expect(paneEl(page, "p-2").getByTestId("plugin-surface").getByRole("heading")).toHaveText("Test runs");
 
   // A thread's surface, from the thread's submenu in the other pane: linked to it, in that pane.
   await paneEl(page, "p-1").getByTestId("pane-plus").click();

@@ -1,14 +1,14 @@
 /**
- * How a bordered table (the Pull Requests page's, a plugin's Table node) narrows: it drops
+ * How a bordered table (the Pull Requests page's) narrows: it drops
  * columns, least important first, rather than squeezing them or scrolling sideways
- * (docs/notes/prs-shrink-2-gui.md, docs/notes/plugin-table.md). Pure.
+ * (docs/notes/prs-shrink-2-gui.md). Pure.
  */
 
 /** The gap between columns (gap-3), in px. */
-export const TABLE_GAP_PX = 12;
+const TABLE_GAP_PX = 12;
 
 /** A row's horizontal padding (px-2 each side) inside the body's p-0.5, in px: what a row's columns cannot use. */
-export const TABLE_INSET_PX = 16 + 4;
+const TABLE_INSET_PX = 16 + 4;
 
 /**
  * How many of a ranking's columns (most important first; `floors` their least widths in

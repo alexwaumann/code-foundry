@@ -81,7 +81,7 @@ func (cl *cli) invoke(ctx context.Context, cmd *v1.Command, uctx *v1.UiContext, 
 		}
 		escalates := len(cr.GetArgs()) > 0
 		if escalates && cr.GetCommand() != name {
-			// A command run for this one (plugin.act's button) asks again: its args are
+			// A command run for this one (a notification's action) asks again: its args are
 			// not this command's to merge.
 			fmt.Fprintf(cl.stderr, "code-foundry %s: %s\nRun %s itself to answer this.\n", name, cr.GetMessage(), cr.GetCommand())
 			return nil, errUsage

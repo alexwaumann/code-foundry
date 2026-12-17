@@ -1,7 +1,5 @@
 package plugin
 
-import "github.com/alexwaumann/code-foundry/pluginsdk"
-
 // mountedPage is the running plugin behind a document the shell shows.
 type mountedPage struct {
 	actor   *actor
@@ -14,7 +12,7 @@ type mountedPage struct {
 func (m *Manager) mountedPage(in *instance, binding string) (mountedPage, error) {
 	in.mu.Lock()
 	page := in.page
-	live := !in.hostRendered && len(in.watchers) > 0 && in.state.Phase == PhaseLive && page.session != "" && page.id() == binding
+	live := len(in.watchers) > 0 && in.state.Phase == PhaseLive && page.session != "" && page.id() == binding
 	in.mu.Unlock()
 	if !live || binding == "" {
 		return mountedPage{}, staleVersionError{}
@@ -22,7 +20,7 @@ func (m *Manager) mountedPage(in *instance, binding string) (mountedPage, error)
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	e := m.entries[in.plugin]
-	if m.closed || e == nil || !e.row.Enabled || e.state != StateRunning || e.actor == nil || e.actor.stopping() || e.actor.pageSession != page.session || e.manifest.UIVersion != pluginsdk.UIVersion {
+	if m.closed || e == nil || !e.row.Enabled || e.state != StateRunning || e.actor == nil || e.actor.stopping() || e.actor.pageSession != page.session {
 		return mountedPage{}, staleVersionError{}
 	}
 	return mountedPage{actor: e.actor, source: e.row.Origin, backend: !e.manifest.FrontendOnly()}, nil

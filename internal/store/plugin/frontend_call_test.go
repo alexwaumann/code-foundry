@@ -181,7 +181,7 @@ func (e *env) frontendCalls() (plugin.FrontendCall, plugin.FrontendCall, *watche
 	if err := os.WriteFile(filepath.Join(dir, "ui", "index.html"), []byte("ok"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(dir, "plugin.json"), []byte(`{"name":"demo","protocol":1,"version":"1.0.0","surfaces":[
+	if err := os.WriteFile(filepath.Join(dir, "plugin.json"), []byte(`{"name":"demo","protocol":1,"uiVersion":2,"version":"1.0.0","surfaces":[
 	{"id":"overview","title":"Activity","scope":"global","entry":"ui/index.html"},
 	{"id":"detail","title":"Details","scope":"thread","entry":"ui/index.html"}]}`), 0600); err != nil {
 		t.Fatal(err)

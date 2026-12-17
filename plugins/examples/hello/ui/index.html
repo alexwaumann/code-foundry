@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Hello Demo</title>
+<link rel="stylesheet" href="./style.css">
+<main>
+  <section>
+    <h1>Hello</h1>
+    <p>Clicked <output aria-live="polite">…</output> times.</p>
+    <div>
+      <button type="button" value="click" disabled>Click me</button>
+      <button type="button" value="pin" disabled>Pin to this thread</button>
+      <button type="button" value="unpin" disabled>Unpin</button>
+    </div>
+  </section>
+  <section>
+    <h2>Assistant</h2>
+    <p>A Claude thread of the plugin's own. It opens in a tab.</p>
+    <form>
+      <input name="text" aria-label="Message" placeholder="Message the assistant…" autocomplete="off">
+      <button type="submit" disabled>Send</button>
+      <button type="button" value="open-assistant" disabled>Open</button>
+    </form>
+  </section>
+  <section>
+    <h2>Clock</h2>
+    <p>A terminal of the plugin's own, printing the date. It opens in a tab.</p>
+    <button type="button" value="open-clock" disabled>Open</button>
+  </section>
+  <p role="status"></p>
+  <p role="alert"></p>
+</main>
+<script type="module" src="./app.js"></script>
+</html>

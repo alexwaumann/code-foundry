@@ -13,7 +13,6 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
-	"google.golang.org/protobuf/types/known/structpb"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
@@ -89,27 +88,24 @@ func TestWatchSurface(t *testing.T) {
 	}
 	key := "hello/main/thread:s-1"
 	surfaces.Push(plugin.SurfaceUpdate{State: &plugin.SurfaceState{Instance: key, Phase: plugin.PhaseLive}})
-	surfaces.Push(plugin.SurfaceUpdate{View: &plugin.SurfaceView{Instance: key, Version: 3, JSON: []byte(`{"nodes":[]}`)}})
-	surfaces.Push(plugin.SurfaceUpdate{Append: &plugin.SurfaceAppend{Instance: key, Version: 3, Key: "log", Text: "x\n"}})
+	surfaces.Push(plugin.SurfaceUpdate{View: &plugin.SurfaceView{Instance: key, Version: 3, JSON: []byte(`{"key":"runs"}`)}})
 	surfaces.Push(plugin.SurfaceUpdate{Toast: &plugin.SurfaceToast{Instance: key, Level: "error", Text: "boom"}})
 	var got []string
 	beats := 0
-	for (len(got) < 4 || beats == 0) && stream.Receive() {
+	for (len(got) < 3 || beats == 0) && stream.Receive() {
 		m := stream.Msg()
 		switch {
 		case m.GetState() != nil:
 			got = append(got, "state "+m.GetState().GetPhase().String())
 		case m.GetView() != nil:
-			got = append(got, fmt.Sprintf("view %d %s", m.GetView().GetVersion(), m.GetView().GetViewJson()))
-		case m.GetAppend() != nil:
-			got = append(got, "append "+m.GetAppend().GetKey()+" "+m.GetAppend().GetText())
+			got = append(got, fmt.Sprintf("view %d %s", m.GetView().GetVersion(), m.GetView().GetPageJson()))
 		case m.GetToast() != nil:
 			got = append(got, "toast "+m.GetToast().GetText())
 		case m.GetHeartbeat() != nil:
 			beats++
 		}
 	}
-	want := fmt.Sprint([]string{"state SURFACE_PHASE_LIVE", `view 3 {"nodes":[]}`, "append log x\n", "toast boom"})
+	want := fmt.Sprint([]string{"state SURFACE_PHASE_LIVE", `view 3 {"key":"runs"}`, "toast boom"})
 	if fmt.Sprint(got) != want {
 		t.Errorf("got %q\nwant %q", got, want)
 	}
@@ -120,34 +116,30 @@ func TestGetSurfaceAndAct(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	surfaces.Available["hello/main"] = true
-	surfaces.Elements = []plugin.SurfaceElement{{Key: "go", Kind: "click", Action: "go", Label: "Go"}}
 	key := "hello/main/thread:s-1"
 	go func() {
 		for surfaces.Watches() == 0 {
 			time.Sleep(5 * time.Millisecond)
 		}
 		surfaces.Push(plugin.SurfaceUpdate{State: &plugin.SurfaceState{Instance: key, Phase: plugin.PhaseOpening}})
-		surfaces.Push(plugin.SurfaceUpdate{View: &plugin.SurfaceView{Instance: key, Version: 1, JSON: []byte(`{"nodes":[{"key":"cached"}]}`)}})
+		surfaces.Push(plugin.SurfaceUpdate{View: &plugin.SurfaceView{Instance: key, Version: 1, JSON: []byte(`{"key":"cached"}`)}})
 		surfaces.Push(plugin.SurfaceUpdate{State: &plugin.SurfaceState{Instance: key, Phase: plugin.PhaseLive}})
-		surfaces.Push(plugin.SurfaceUpdate{View: &plugin.SurfaceView{Instance: key, Version: 2, JSON: []byte(`{"nodes":[]}`)}})
+		surfaces.Push(plugin.SurfaceUpdate{View: &plugin.SurfaceView{Instance: key, Version: 2, JSON: []byte(`{"key":"runs"}`)}})
 	}()
 	res, err := c.GetSurface(ctx, connect.NewRequest(&v1.GetSurfaceRequest{Ref: helloRef}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if res.Msg.GetView().GetVersion() != 2 || res.Msg.GetState().GetPhase() != v1.SurfacePhase_SURFACE_PHASE_LIVE ||
-		len(res.Msg.GetElements()) != 1 || res.Msg.GetElements()[0].GetKind() != "click" {
+	if res.Msg.GetView().GetVersion() != 2 || res.Msg.GetState().GetPhase() != v1.SurfacePhase_SURFACE_PHASE_LIVE {
 		t.Errorf("get %v", res.Msg)
 	}
 
-	values, _ := structpb.NewStruct(map[string]any{"name": "Ada", "on": true, "tags": []any{"a"}})
-	v := "x"
-	act, err := c.Act(ctx, connect.NewRequest(&v1.SurfaceActRequest{Instance: key, Version: 2, Key: "go", Action: "go", Value: &v, Values: values}))
+	act, err := c.Act(ctx, connect.NewRequest(&v1.SurfaceActRequest{Instance: key, Version: 2, Key: "go", Action: "go"}))
 	if err != nil || act.Msg.GetVersion() != 2 {
 		t.Fatalf("act %v %v", act, err)
 	}
 	got := surfaces.Acts()[0]
-	if got.Instance != key || got.Key != "go" || *got.Value != "x" || got.Values["on"] != true || fmt.Sprint(got.Values["tags"]) != "[a]" {
+	if got.Instance != key || got.Key != "go" || got.Version != 2 {
 		t.Errorf("act request %+v", got)
 	}
 	surfaces.ActErr = fmt.Errorf("%w: it broke", plugin.ErrPluginRefused)
@@ -175,7 +167,6 @@ func TestGetSurfaceSettles(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	surfaces.Available["hello/main"] = true
-	surfaces.Elements = []plugin.SurfaceElement{{Key: "rerun", Kind: "command", Action: "plugin.hello.rerun", Label: "Rerun", Args: map[string]string{"run": "7"}}}
 	key := "hello/main/thread:s-1"
 	go func() {
 		for surfaces.Watches() == 0 {
@@ -183,7 +174,7 @@ func TestGetSurfaceSettles(t *testing.T) {
 		}
 		surfaces.Push(plugin.SurfaceUpdate{State: &plugin.SurfaceState{Instance: key, Phase: plugin.PhaseLive}})
 		for v := uint64(1); v <= 3; v++ { // "Loading", then two more 100 ms apart
-			surfaces.Push(plugin.SurfaceUpdate{View: &plugin.SurfaceView{Instance: key, Version: v, JSON: []byte(`{"nodes":[]}`)}})
+			surfaces.Push(plugin.SurfaceUpdate{View: &plugin.SurfaceView{Instance: key, Version: v, JSON: []byte(`{"key":"runs"}`)}})
 			time.Sleep(100 * time.Millisecond)
 		}
 	}()
@@ -197,9 +188,6 @@ func TestGetSurfaceSettles(t *testing.T) {
 	}
 	if d := time.Since(start); d < 600*time.Millisecond {
 		t.Errorf("returned after %s: did not wait for quiet", d)
-	}
-	if els := res.Msg.GetElements(); len(els) != 1 || els[0].GetArgs()["run"] != "7" {
-		t.Errorf("elements %v", els)
 	}
 }
 
@@ -225,11 +213,11 @@ func TestGetSurfaceWaitsThroughStarting(t *testing.T) {
 			time.Sleep(5 * time.Millisecond)
 		}
 		surfaces.Push(plugin.SurfaceUpdate{State: &plugin.SurfaceState{Instance: key, Phase: plugin.PhasePluginDown, PluginState: plugin.StateStarting}})
-		surfaces.Push(plugin.SurfaceUpdate{View: &plugin.SurfaceView{Instance: key, Version: 1, JSON: []byte(`{"nodes":[{"key":"old"}]}`)}})
+		surfaces.Push(plugin.SurfaceUpdate{View: &plugin.SurfaceView{Instance: key, Version: 1, JSON: []byte(`{"key":"old"}`)}})
 		time.Sleep(50 * time.Millisecond)
 		surfaces.Push(plugin.SurfaceUpdate{State: &plugin.SurfaceState{Instance: key, Phase: plugin.PhaseOpening, Message: "updating", PluginState: plugin.StateRunning}})
 		surfaces.Push(plugin.SurfaceUpdate{State: &plugin.SurfaceState{Instance: key, Phase: plugin.PhaseLive, PluginState: plugin.StateRunning}})
-		surfaces.Push(plugin.SurfaceUpdate{View: &plugin.SurfaceView{Instance: key, Version: 2, JSON: []byte(`{"nodes":[{"key":"new"}]}`)}})
+		surfaces.Push(plugin.SurfaceUpdate{View: &plugin.SurfaceView{Instance: key, Version: 2, JSON: []byte(`{"key":"new"}`)}})
 	}()
 	res, err := c.GetSurface(ctx, connect.NewRequest(&v1.GetSurfaceRequest{Ref: helloRef}))
 	if err != nil {
@@ -240,9 +228,14 @@ func TestGetSurfaceWaitsThroughStarting(t *testing.T) {
 	}
 }
 
-// A plugin that is down for good (disabled, failed) still answers at once with what is
-// cached.
+// A plugin that is down for good (disabled, failed) answers at once, with what is cached.
 func TestGetSurfaceDownReturnsCached(t *testing.T) {
+	for _, cached := range []bool{true, false} {
+		t.Run(fmt.Sprintf("cached %v", cached), func(t *testing.T) { testSurfaceDown(t, cached) })
+	}
+}
+
+func testSurfaceDown(t *testing.T, cached bool) {
 	_, surfaces, c := newSurfaceServer(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -253,14 +246,16 @@ func TestGetSurfaceDownReturnsCached(t *testing.T) {
 			time.Sleep(5 * time.Millisecond)
 		}
 		surfaces.Push(plugin.SurfaceUpdate{State: &plugin.SurfaceState{Instance: key, Phase: plugin.PhasePluginDown, PluginState: plugin.StateFailed}})
-		surfaces.Push(plugin.SurfaceUpdate{View: &plugin.SurfaceView{Instance: key, Version: 1, JSON: []byte(`{"nodes":[]}`)}})
+		if cached {
+			surfaces.Push(plugin.SurfaceUpdate{View: &plugin.SurfaceView{Instance: key, Version: 1, JSON: []byte(`{"key":"runs"}`)}})
+		}
 	}()
 	start := time.Now()
 	res, err := c.GetSurface(ctx, connect.NewRequest(&v1.GetSurfaceRequest{Ref: helloRef}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if res.Msg.GetView().GetVersion() != 1 || res.Msg.GetState().GetPhase() != v1.SurfacePhase_SURFACE_PHASE_PLUGIN_DOWN || time.Since(start) > 2*time.Second {
+	if (res.Msg.GetView().GetVersion() == 1) != cached || res.Msg.GetState().GetPhase() != v1.SurfacePhase_SURFACE_PHASE_PLUGIN_DOWN || time.Since(start) > 2*time.Second {
 		t.Errorf("got %v after %s", res.Msg, time.Since(start))
 	}
 }

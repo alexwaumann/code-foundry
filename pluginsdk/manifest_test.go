@@ -9,7 +9,7 @@ import (
 
 func validManifest() Manifest {
 	return Manifest{
-		Name: "hello", Version: "0.1.0", Protocol: 1, Exec: []string{"bin/hello"},
+		Name: "hello", Version: "0.1.0", Protocol: 1, UIVersion: 2, Exec: []string{"bin/hello"},
 		Commands: []CommandSpec{
 			{Name: "greet", Title: "Greet", Args: []ArgSpec{{Name: "name", Positional: true}}},
 			{Name: "send", Title: "Send", Confirm: "Send {text}?", Args: []ArgSpec{
@@ -17,7 +17,7 @@ func validManifest() Manifest {
 				{Name: "thread", Context: ArgContextThread},
 			}},
 		},
-		Surfaces: []SurfaceSpec{{ID: "main", Title: "Hello", Icon: "hand", Scope: ScopeThread, Placement: []string{PlacementPanel}}},
+		Surfaces: []SurfaceSpec{{ID: "main", Title: "Hello", Entry: "ui/index.html", Icon: "hand", Scope: ScopeThread, Placement: []string{PlacementPanel}}},
 	}
 }
 
@@ -192,7 +192,6 @@ func TestProvidedViews(t *testing.T) {
 		{ViewPullRequests, ScopeThread, "", nil, false},
 		{ViewPullRequest, ScopeGlobal, "", nil, false},
 		{ViewPullRequest, ScopePR, "thread.hasPr", nil, false},
-		{ViewPullRequest, ScopePR, "", []string{PlacementSettings}, false},
 		{ViewFile, ScopeFile, "", nil, true},
 		{ViewFile, ScopeItem, "", nil, false},
 		{ViewFile, ScopeFile, "thread", nil, false},
@@ -210,13 +209,8 @@ func TestProvidedViews(t *testing.T) {
 			t.Errorf("%+v: %v", tt, err)
 		}
 	}
-	m := validManifest()
-	m.Surfaces = []SurfaceSpec{{ID: "queue", Title: "Queue", Provides: ViewPullRequests, Scope: ScopeGlobal}}
-	if err := m.Validate(); err == nil || !strings.Contains(err.Error(), ".provides") {
-		t.Fatalf("legacy UI provider: %v", err)
-	}
 	// Nothing opens a file surface that the app's File tabs cannot show.
-	m = Manifest{Name: "reader", Version: "1.0.0", Protocol: 1, UIVersion: 2, Surfaces: []SurfaceSpec{{ID: "file", Title: "File", Entry: "ui/index.html", Scope: ScopeFile}}}
+	m := Manifest{Name: "reader", Version: "1.0.0", Protocol: 1, UIVersion: 2, Surfaces: []SurfaceSpec{{ID: "file", Title: "File", Entry: "ui/index.html", Scope: ScopeFile}}}
 	if err := m.Validate(); err == nil || !strings.Contains(err.Error(), ".scope") {
 		t.Fatalf("file surface that provides nothing: %v", err)
 	}

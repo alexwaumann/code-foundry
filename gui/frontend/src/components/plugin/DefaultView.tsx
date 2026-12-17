@@ -57,7 +57,6 @@ function ProvidedBody({ view, panel, tabId, watchKey, target, threadId, location
       tabId={tabId}
       plugin={plugin}
       surface={surface}
-      context={context}
       location={location}
       setLocation={setLocation}
       reusable={viewRoles[view].reuse}

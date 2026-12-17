@@ -7,18 +7,17 @@ import { PageReadFailureSchema } from "@/gen/codefoundry/v1/plugin_pb";
 import type { CommandView } from "@/api/command";
 import { documentFetch } from "@/api/documentFetch";
 import { credentialFetch, pageCredential } from "@/api/pageCredential";
-import { callFrontend, pagePreferences, reportPageErrors, requestPageBackend, type PluginView, type SurfaceUpdateView } from "@/api/plugin";
+import { callFrontend, pagePreferences, reportPageErrors, requestPageBackend, type PluginPage, type PluginView, type SurfaceUpdateView } from "@/api/plugin";
 import { ConfirmDialog } from "@/components/confirm/ConfirmDialog";
 import { useCommandsStore } from "@/stores/commands";
 import { contextKey, getUiContext } from "@/stores/context";
 import { applyIntent } from "@/stores/intents";
 import { findTab, makeTab, openTab, shownTab, tabPlace, type Tab } from "@/shell/host";
 import { applyPluginEvent, usePluginsStore } from "@/stores/plugins";
-import { actOnElement, startSurfaceWatch, usePluginSurfacesStore } from "@/stores/pluginSurfaces";
+import { runPageAction, startSurfaceWatch, usePluginSurfacesStore } from "@/stores/pluginSurfaces";
 import { useUiStore } from "@/stores/ui";
 import { layoutSettled, resetFakeLayout, threadSeed } from "@/test/fakeLayout";
 import { confirmFirst, daemon, invocationsOf, resetDaemon } from "@/test/daemonFakes";
-import { demoView, type DemoTab } from "@/test/pluginFixtures";
 import { watchDaemon } from "@/test/pageWatchFakes";
 import { push, resetSurfaces, surfaces } from "@/test/pluginSurfaceFakes";
 import { seedWorld } from "@/test/projectsWorld";
@@ -39,11 +38,9 @@ vi.mock("@/api/plugin", async (orig) => ({ ...(await orig<typeof import("@/api/p
 vi.mock("@/api/layout", async (orig) => (await import("@/test/fakeLayout")).fakeLayoutApi(await orig()));
 
 /**
- * One plugin surface tab over the hello demo's captured views (src/test/pluginFixtures.ts),
- * its WatchSurface faked (src/test/pluginSurfaceFakes.ts): the header, tabs and tab title,
- * acts and command buttons, a log's appended lines, the plugin going down, and the intents
- * a plugin sends (InvokeCommand, ShowView). What the hello plugin answers to an act (its
- * next view) is the plugin's, not the GUI's.
+ * One plugin surface tab, its WatchSurface faked (src/test/pluginSurfaceFakes.ts): the page
+ * and what it can ask for, its actions, the plugin going down, and the intents a plugin sends
+ * (InvokeCommand, ShowView).
  */
 
 const hello = {
@@ -57,6 +54,10 @@ const hello = {
 
 const command = (name: string, title: string): CommandView => ({ name, title, description: "", category: "Hello", args: [], keybindings: [], available: true });
 const INSTANCE = "hello/demo/thread:s-3";
+/** The surface's page at a version. */
+const pageAt = (version: number, page: Partial<PluginPage> = {}): SurfaceUpdateView => ({
+  kind: "view", instance: INSTANCE, version, page: { key: "demo", title: "Compare", html: "<p>demo</p>", actions: ["click"], details: { labels: { click: "Click me" } }, ...page },
+});
 
 async function tick(): Promise<void> {
   await act(async () => {
@@ -64,8 +65,8 @@ async function tick(): Promise<void> {
   });
 }
 
-/** Thread s-3 selected, a tab linked to it showing the hello demo (the layout's tab), the plugin's first view sent. */
-async function openDemo(view: DemoTab = "overview", capture: PageCapture | null = null): Promise<Tab> {
+/** Thread s-3 selected, a tab linked to it showing the hello demo (the layout's tab), live, without a page yet. */
+async function openDemo(capture: PageCapture | null = null): Promise<Tab> {
   const made = makeTab("plugin.hello.demo", "Hello Demo");
   await act(async () => {
     openTab("current", made);
@@ -79,7 +80,7 @@ async function openDemo(view: DemoTab = "overview", capture: PageCapture | null 
     </PageCaptureContext.Provider>,
   );
   await tick();
-  await send({ kind: "state", instance: INSTANCE, phase: "live", message: "", pluginState: "running" }, { kind: "view", instance: INSTANCE, version: 1, view: demoView(view), hostRendered: false });
+  await send({ kind: "state", instance: INSTANCE, phase: "live", message: "", pluginState: "running" });
   await waitFor(() => {
     expect(screen.getByTestId("plugin-surface").dataset.phase).toBe("live");
   });
@@ -95,7 +96,6 @@ async function send(...updates: SurfaceUpdateView[]): Promise<void> {
 }
 
 const surface = () => screen.getByTestId("plugin-surface");
-const byKey = (testId: string, key: string) => surface().querySelector<HTMLElement>(`[data-testid="${testId}"][data-key="${key}"]`) as HTMLElement;
 
 beforeEach(async () => {
   await resetFakeLayout(threadSeed("s-3"));
@@ -103,7 +103,7 @@ beforeEach(async () => {
   resetSurfaces();
   watchDaemon.reset();
   seedWorld();
-  usePluginSurfacesStore.setState({ watches: {}, drafts: {}, resetTokens: {}, collapsed: {}, pending: {} });
+  usePluginSurfacesStore.setState({ watches: {}, pending: {} });
   usePluginsStore.setState(applyPluginEvent({ byName: {}, order: [], loaded: false, epoch: 0, dirs: null }, { kind: "snapshot", plugins: [hello] }));
   act(() => {
     useUiStore.getState().select({ kind: "thread", id: "s-3" });
@@ -122,19 +122,18 @@ describe("PluginSurface", () => {
     const open = async () => {
       const close = startSurfaceWatch("tab", ref);
       await tick();
-      await send({ kind: "view", instance: INSTANCE, version: 1, view: demoView("overview"), hostRendered: false });
+      await send(pageAt(1));
       return close;
     };
     const answers: ((version: number) => void)[] = [];
     surfaces.answer = () => new Promise((resolve) => { answers.push(resolve); });
     const close = await open();
-    const first = actOnElement("tab", "save", { submitOf: "draft" });
+    const first = runPageAction("tab", "save");
     close();
     const closeNext = await open();
-    const second = actOnElement("tab", "save");
+    const second = runPageAction("tab", "save");
     answers[0]?.(1);
     expect(await first).toBe(false);
-    expect(usePluginSurfacesStore.getState().submitted.draft).toBeUndefined();
     expect(usePluginSurfacesStore.getState().pending.tab?.save).toBeDefined();
     answers[1]?.(1);
     expect(await second).toBe(true);
@@ -142,163 +141,28 @@ describe("PluginSurface", () => {
     closeNext();
   });
 
-  it("opens live with the view's header and tabs; the tab takes the view's title", async () => {
-    const tab = await openDemo();
-    expect(within(surface()).getByTestId("plugin-title").textContent).toBe("Hello demo");
-    expect(within(surface()).getByTestId("plugin-subline").textContent).toContain("thread s-");
-    expect(byKey("plugin-tab", "overview").getAttribute("aria-selected")).toBe("true");
-    await act(async () => {
-      await layoutSettled();
-    });
-    expect(findTab("current", tab.id)?.title).toBe("Hello");
-    expect(within(surface()).getByTestId("plugin-body")).toBeTruthy();
-    // One WatchSurface for the tab, with the panel's thread.
+  it("opens one watch with the panel's thread, the surface's title over the tab until its page comes", async () => {
+    await openDemo();
     expect(surfaces.streams.map((s) => [s.ref.plugin, s.ref.surface, s.ref.context.activeThreadId])).toEqual([["hello", "demo", "s-3"]]);
+    expect(within(surface()).getByTestId("plugin-title").textContent).toBe("Hello Demo");
+    expect(within(surface()).getByTestId("plugin-opening")).toBeTruthy();
+    await send(pageAt(1));
+    expect(within(surface()).queryByTestId("plugin-opening")).toBeNull();
+    expect(within(surface()).queryByTestId("plugin-title")).toBeNull();
   });
 
-  it("a button sends an act on the version on screen with the panel's thread; a command button runs it there; a destructive one asks in the daemon's words", async () => {
+  it("a plugin that goes down says so in place of its page and offers a restart; back up, it is live", async () => {
     await openDemo();
-    fireEvent.click(byKey("plugin-button", "click"));
-    await tick();
-    expect(surfaces.acts.map((a) => [a.instance, a.version, a.key, a.context?.activeThreadId])).toEqual([[INSTANCE, 1, "click", "s-3"]]);
-
-    fireEvent.click(byKey("plugin-button", "greet"));
-    await tick();
-    expect(invocationsOf("plugin.hello.greet").map((i) => [i.args.name, i.context.activeThreadId])).toEqual([["panel", "s-3"]]);
-
-    confirmFirst("plugin.hello.forget", "Forget the remembered word?");
-    fireEvent.click(byKey("plugin-button", "forget"));
-    const dialog = await screen.findByTestId("confirm-dialog");
-    expect(dialog.textContent).toContain("Forget the remembered word?");
-    fireEvent.click(within(dialog).getByTestId("confirm-cancel"));
-    await tick();
-    expect(invocationsOf("plugin.hello.forget").map((i) => i.confirmed)).toEqual([false]);
-  });
-
-  it("a tab is a choice sent to the plugin; the log tab draws its tones and the lines the plugin appends", async () => {
-    await openDemo();
-    fireEvent.click(byKey("plugin-tab", "log"));
-    await tick();
-    expect(surfaces.acts.at(-1)).toMatchObject({ instance: INSTANCE, version: 1, key: "log" });
-    // Read as active while the choice is pending.
-    expect(byKey("plugin-tab", "log").getAttribute("aria-selected")).toBe("true");
-    // The old tab's nodes are still on screen, and still live: the body says so.
-    const body = () => screen.getByTestId("plugin-body");
-    expect(body().getAttribute("aria-busy")).toBe("true");
-    expect(body().className).toContain("opacity-60");
-    await send({ kind: "view", instance: INSTANCE, version: 2, view: demoView("log"), hostRendered: false });
-    expect(body().getAttribute("aria-busy")).toBeNull();
-    expect(body().className).not.toContain("opacity-60");
-    const lint = screen.getAllByTestId("plugin-log")[1] as HTMLElement;
-    expect(lint.querySelector('[data-tone="attention"]')?.textContent).toBe("warning: unused variable x");
-    expect(lint.querySelector('[data-tone="error"]')?.textContent).toBe("error: missing return");
-    fireEvent.click(byKey("plugin-button", "log-start"));
-    await tick();
-    expect(surfaces.acts.at(-1)).toMatchObject({ version: 2, key: "log-start" });
-    const steps = ["fetching sources", "resolving", "compiling", "linking", "testing", "done"];
-    await send(...steps.map((s, i): SurfaceUpdateView => ({ kind: "append", instance: INSTANCE, version: 2, key: "build-log", text: `[${String(i + 1)}/6] ${s}\n`, lines: [] })));
-    const build = screen.getAllByTestId("plugin-log-box")[0] as HTMLElement;
-    expect(build.textContent).toContain("[1/6] fetching sources");
-    expect(build.textContent).toContain("[6/6] done");
-    expect(build.dataset.lines).toBe("6");
-  });
-
-  it("the form checks on the host, keeps its drafts across tabs, submits its values; a stored secret is not echoed", async () => {
-    await openDemo("form");
-    const form = () => within(surface()).getByTestId("plugin-form");
-    const field = (name: string, testId = "plugin-input") => form().querySelector<HTMLInputElement>(`[data-testid="${testId}"][data-name="${name}"]`) as HTMLInputElement;
-    const error = (name: string) => form().querySelector(`[data-testid="plugin-field"][data-name="${name}"] [data-testid="plugin-field-error"]`)?.textContent ?? null;
-    const save = () => form().querySelector<HTMLElement>('[data-testid="plugin-button"][data-key="f-save"]') as HTMLElement;
-    // Required: the host refuses before the plugin hears of it.
-    fireEvent.click(save());
-    await tick();
-    expect(error("name")).toBe("Required");
-    expect(surfaces.acts.filter((a) => a.key === "f-save")).toEqual([]);
-    fireEvent.change(field("name"), { target: { value: "Ada1" } });
-    fireEvent.blur(field("name"));
-    expect(error("name")).toBe("Letters and spaces only");
-    fireEvent.change(field("name"), { target: { value: "Ada" } });
-    // A draft survives a trip to another tab and back (the plugin's views for each).
-    await send({ kind: "view", instance: INSTANCE, version: 2, view: demoView("overview"), hostRendered: false });
-    await send({ kind: "view", instance: INSTANCE, version: 3, view: demoView("form"), hostRendered: false });
-    expect(field("name").value).toBe("Ada");
-    fireEvent.change(field("token"), { target: { value: "tok-123" } });
-    // Multiple without a style: a dropdown over a checklist.
-    fireEvent.click(field("tags", "plugin-select"));
-    const options = await screen.findByTestId("plugin-select-options");
-    fireEvent.click(options.querySelector('[data-value="b"]') as HTMLElement);
-    fireEvent.keyDown(options, { key: "Escape" });
-    await waitFor(() => {
-      expect(screen.queryByTestId("plugin-select-options")).toBeNull();
-    });
-    expect(field("tags", "plugin-select").textContent).toContain("Alpha, Beta");
-    fireEvent.click(field("notifyDone", "plugin-toggle"));
-    fireEvent.click(save());
-    await tick();
-    const sent = surfaces.acts.filter((a) => a.key === "f-save");
-    expect(sent).toHaveLength(1);
-    expect(sent[0]?.values).toMatchObject({ name: "Ada", token: "tok-123", env: "dev", tags: ["a", "b"], notifyFail: true, notifyDone: true });
-    // The plugin took it; its next view says the secret is stored: the field is empty again and says so.
-    const next = demoView("form");
-    const stored = JSON.parse(JSON.stringify(next).replace('"kind":"secret"', '"kind":"secret","hasValue":true')) as typeof next;
-    await send({ kind: "view", instance: INSTANCE, version: 4, view: stored, hostRendered: false });
-    expect(field("token").value).toBe("");
-    expect(field("token").placeholder).toBe("Saved · type to replace");
-  });
-
-  it("the layout tab: Enter in the toolbar's search sends it, a chip acts, the footer's Clear acts once enabled and a new reset token drops the draft; another tab has no strips", async () => {
-    await openDemo("layout");
-    const toolbar = () => within(surface()).getByTestId("plugin-toolbar");
-    const footer = () => within(surface()).getByTestId("plugin-footer");
-    const input = () => within(toolbar()).getByTestId<HTMLInputElement>("plugin-input");
-    expect(input().placeholder).toBe("Filter runs");
-    fireEvent.change(input(), { target: { value: "fix" } });
-    fireEvent.keyDown(input(), { key: "Enter" });
-    await tick();
-    expect(surfaces.acts.at(-1)).toMatchObject({ instance: INSTANCE, key: "layout-search", values: { q: "fix" } });
-    fireEvent.click(toolbar().querySelector('[data-testid="plugin-chip"][data-key="layout-st-failed"]') as HTMLElement);
-    await tick();
-    expect(surfaces.acts.at(-1)).toMatchObject({ key: "layout-st-failed" });
-    // The plugin's next view: the search it took as the field's value, the failed chip selected, Clear enabled.
-    const filtered = demoView("layout");
-    const v2 = JSON.parse(
-      JSON.stringify(filtered)
-        .replace('"placeholder":"Filter runs"', '"placeholder":"Filter runs","value":"fix"')
-        .replace('"selected":true,', "")
-        .replace('"key":"layout-st-failed",', '"key":"layout-st-failed","selected":true,')
-        .replace('"label":"Clear filter","action":{"event":"layout-clear"},"disabled":true', '"label":"Clear filter","action":{"event":"layout-clear"}'),
-    ) as typeof filtered;
-    await send({ kind: "view", instance: INSTANCE, version: 2, view: v2, hostRendered: false });
-    expect(toolbar().querySelector('[data-key="layout-st-failed"]')?.getAttribute("data-selected")).toBe("true");
-    expect(input().value).toBe("fix");
-    const clear = () => footer().querySelector<HTMLButtonElement>('[data-testid="plugin-button"][data-key="layout-clear"]') as HTMLButtonElement;
-    expect(clear().disabled).toBe(false);
-    fireEvent.click(clear());
-    await tick();
-    expect(surfaces.acts.at(-1)).toMatchObject({ key: "layout-clear" });
-    // Cleared: the plugin's view with a new reset token for the search drops its draft, Clear disabled again.
-    const v3 = JSON.parse(JSON.stringify(demoView("layout")).replace('"resetToken":"0"', '"resetToken":"1"')) as typeof filtered;
-    await send({ kind: "view", instance: INSTANCE, version: 3, view: v3, hostRendered: false });
-    expect(input().value).toBe("");
-    expect(clear().disabled).toBe(true);
-    // Another view tab brings its own strips: none.
-    await send({ kind: "view", instance: INSTANCE, version: 4, view: demoView("overview"), hostRendered: false });
-    expect(within(surface()).queryByTestId("plugin-toolbar")).toBeNull();
-    expect(within(surface()).queryByTestId("plugin-footer")).toBeNull();
-  });
-
-  it("a plugin that goes down keeps its last view dimmed and offers a restart; back up, it is live", async () => {
-    await openDemo();
-    await send({ kind: "state", instance: INSTANCE, phase: "plugin-down", message: "", pluginState: "crashed" });
-
+    await send(pageAt(1), { kind: "state", instance: INSTANCE, phase: "plugin-down", message: "", pluginState: "crashed" });
     expect(within(surface()).getByTestId("plugin-down").textContent).toContain("Hello crashed");
-    expect(within(surface()).getByTestId("plugin-body").dataset.stale).toBe("true");
+    expect(screen.queryByText("Compare")).toBeNull();
     fireEvent.click(within(surface()).getByTestId("plugin-restart"));
     await tick();
     expect(invocationsOf("plugin.restart").map((i) => i.args)).toEqual([{ name: "hello" }]);
     await send({ kind: "state", instance: INSTANCE, phase: "live", message: "", pluginState: "running" });
     expect(within(surface()).queryByTestId("plugin-down")).toBeNull();
     expect(surface().dataset.phase).toBe("live");
+    expect(screen.getByText("Compare")).toBeTruthy();
   });
 });
 
@@ -313,18 +177,18 @@ describe("PluginSurface's own states", () => {
     await tick();
     const stream = surfaces.streams[0];
     expect(stream?.ref.context.activeThreadId).toBe("");
-    await send({ kind: "state", instance: INSTANCE, phase: "live", message: "", pluginState: "running" }, { kind: "view", instance: INSTANCE, version: 1, view: demoView("overview"), hostRendered: false });
-    const body = screen.getByTestId("plugin-body");
+    await send({ kind: "state", instance: INSTANCE, phase: "live", message: "", pluginState: "running" }, pageAt(1));
+    const body = screen.getByText("Compare");
     for (const selection of [{ kind: "thread", id: "s-4" }, { kind: "none" }, { kind: "thread", id: "s-3" }] as const) {
       await act(async () => {
         useUiStore.getState().select(selection);
         await layoutSettled();
       });
       expect(surfaces.streams).toEqual([stream]);
-      expect(screen.getByTestId("plugin-body")).toBe(body);
+      expect(screen.getByText("Compare")).toBe(body);
     }
     const watchKey = Object.keys(usePluginSurfacesStore.getState().watches)[0] ?? "";
-    await act(() => actOnElement(watchKey, "save"));
+    await act(() => runPageAction(watchKey, "save"));
     expect(surfaces.acts.at(-1)?.context?.activeThreadId).toBe("s-3");
     mounted.unmount();
   });
@@ -391,7 +255,7 @@ describe("PluginSurface's own states", () => {
     expect(invocationsOf("plugin.enable").map((i) => i.args)).toEqual([{ name: "hello" }]);
   });
 
-  it("just turned on, before its commands re-list: the opening bars, not Not available here; a failed plugin without them says Not available here", async () => {
+  it("just turned on, before its commands re-list: the opening bars, not Not available here; one that cannot load has none either, and says why", async () => {
     usePluginsStore.setState(applyPluginEvent(usePluginsStore.getState(), { kind: "snapshot", plugins: [{ ...hello, enabled: true, state: "running" }] }));
     useCommandsStore.setState({ commands: daemon.commands.filter((c) => !c.name.startsWith("plugin.hello.")) });
     render(<PluginSurface tab={makeTab("plugin.hello.demo", "Hello Demo")} />);
@@ -400,9 +264,12 @@ describe("PluginSurface's own states", () => {
     expect(within(surface()).queryByTestId("plugin-unavailable")).toBeNull();
     expect(within(surface()).queryByTestId("plugin-off")).toBeNull();
     act(() => {
-      usePluginsStore.setState(applyPluginEvent(usePluginsStore.getState(), { kind: "snapshot", plugins: [{ ...hello, enabled: true, state: "failed" }] }));
+      usePluginsStore.setState(applyPluginEvent(usePluginsStore.getState(), { kind: "snapshot", plugins: [{ ...hello, enabled: true, state: "failed", lastError: "Hello 0.1.0 was made for an older Code Foundry and needs an update" }] }));
     });
-    expect(within(surface()).getByTestId("plugin-unavailable")).toBeTruthy();
+    expect(within(surface()).getByTestId("plugin-broken").textContent).toContain("Hello 0.1.0 was made for an older Code Foundry and needs an update");
+    expect(surface().textContent).not.toContain("Loading…");
+    expect(within(surface()).queryByTestId("plugin-unavailable")).toBeNull();
+    expect(surfaces.streams).toEqual([]);
   });
 
   it("a surface no installed plugin offers is gone, with no body", () => {
@@ -462,10 +329,7 @@ describe("a plugin's intents", () => {
 describe("custom plugin pages", () => {
   const messages: Record<string, unknown>[] = [];
   const html = "<p>Custom content</p>";
-  const update = (version: number, document = html): SurfaceUpdateView => ({
-    kind: "view", instance: INSTANCE, version, hostRendered: false,
-    view: { ...demoView("overview"), page: { key: "custom", title: "Compare", html: document, model: { data: "</script>" }, actions: ["click"] } },
-  });
+  const update = (version: number, document = html) => pageAt(version, { html: document, model: { data: "</script>" } });
   function chooseTabItem(tabId: string, name: string) {
     const menu = render(<ContextMenu><ContextMenuTrigger>Test tab</ContextMenuTrigger>
       <ContextMenuContent><PluginTabItems tabId={tabId} /></ContextMenuContent></ContextMenu>);
@@ -586,7 +450,7 @@ describe("custom plugin pages", () => {
       key: entry, title: "Page", html, preferencesId: "binding",
       bundle: { entry, packageSession: "host-only", assets: {} },
     };
-    await send({ kind: "view", instance: INSTANCE, version: 2, hostRendered: false, view: { nodes: [], page } });
+    await send(pageAt(2, page));
     const id = mount();
     expect(messages.find(m => m.type === "mount")?.packageSession).toBe("host-only");
     receive(id, { type: "cf:view:ready" });
@@ -598,14 +462,14 @@ describe("custom plugin pages", () => {
     enable();
     const publish = vi.fn();
     const theme = { id: "day", scheme: "light" as const, vars: { "--cf-surface": "#fafafa" } };
-    await openDemo("overview", { theme, publish });
+    await openDemo({ theme, publish });
     vi.mocked(pagePreferences).mockClear().mockResolvedValue({ state: '{"pins":["a"]}', shared: "" });
     vi.mocked(callFrontend).mockClear();
     const page = {
       key: "ui/index.html", title: "Page", html, preferencesId: "binding", actions: ["click"],
       bundle: { entry: "ui/index.html", packageSession: "host-only", assets: {}, reads: ["pr.viewer"], commands: ["thread.pin"] },
     };
-    await send({ kind: "view", instance: INSTANCE, version: 2, hostRendered: false, view: { ...demoView("overview"), page } });
+    await send(pageAt(2, page));
     const doc = mount();
     expect(messages.find(m => m.type === "mount")).not.toHaveProperty("packageSession");
     receive(doc, { type: "cf:view:ready" });
@@ -642,7 +506,7 @@ describe("custom plugin pages", () => {
     api.mockReset().mockResolvedValue({ ok: true, asked: false, exitCode: 0, message: "done", data: null });
     const page = { key: "ui/index.html", title: "Page", html, preferencesId: "bound",
       bundle: { entry: "ui/index.html", assets: {}, commands: ["thread.pin"] } };
-    await send({ kind: "view", instance: INSTANCE, version: 2, hostRendered: false, view: { nodes: [], page } });
+    await send(pageAt(2, page));
     const doc = mount();
     receive(doc, { type: "cf:view:ready" });
     await waitFor(() => { expect(lastPost()?.data).toMatchObject({ type: "cf:view:snapshot" }); });
@@ -668,7 +532,7 @@ describe("custom plugin pages", () => {
     vi.mocked(pagePreferences).mockResolvedValue({ state: "", shared: "" });
     const page = { key: "ui/index.html", title: "Page", html, preferencesId: "bound",
       bundle: { entry: "ui/index.html", assets: {}, commands: ["thread.pin"] } };
-    await send({ kind: "view", instance: INSTANCE, version: 2, hostRendered: false, view: { nodes: [], page } });
+    await send(pageAt(2, page));
     const doc = mount();
     receive(doc, { type: "cf:view:ready" });
     await waitFor(() => { expect(lastPost()?.data).toMatchObject({ type: "cf:view:snapshot" }); });
@@ -704,13 +568,11 @@ describe("custom plugin pages", () => {
     expect(screen.queryByTestId("plugin-window-dialog")).toBeNull();
   });
 
-  it("exposes current UI 2 actions through Details without layout nodes", async () => {
+  it("exposes the current actions through Details", async () => {
     enable();
     await openDemo();
-    const packet = (version: number, actions: string[]): SurfaceUpdateView => ({
-      kind: "view", instance: INSTANCE, version, hostRendered: false,
-      view: { nodes: [], page: { key: "runs", title: "Runs", html, packaged: true, actions,
-        details: { summary: "One queued run", labels: { start: "Start run" } } } },
+    const packet = (version: number, actions: string[]) => pageAt(version, {
+      key: "runs", title: "Runs", html, packaged: true, actions, details: { summary: "One queued run", labels: { start: "Start run" } },
     });
     await send(packet(2, ["start"]));
     receive(mount(), { type: "cf:view:failed" });
@@ -727,10 +589,7 @@ describe("custom plugin pages", () => {
     enable();
     await openDemo();
     const bundle = { entry: "ui/index.html", assets: {} };
-    const packet = (version: number, files = bundle): SurfaceUpdateView => ({
-      kind: "view", instance: INSTANCE, version, hostRendered: false,
-      view: { ...demoView("overview"), page: { packaged: true, html, key: "runs", title: "Runs", model: version, actions: ["click"], bundle: files } },
-    });
+    const packet = (version: number, files = bundle) => pageAt(version, { packaged: true, html, model: version, bundle: files });
     await send(packet(2));
     const id = mount();
     receive(id, { type: "cf:view:ready" });
@@ -749,10 +608,10 @@ describe("custom plugin pages", () => {
   it("waits for a replacement package after reconnecting at the same version", async () => {
     enable();
     await openDemo();
-    const packet = (data: string): SurfaceUpdateView => {
+    const packet = (data: string) => {
       const assets = { "ui/app.js": { mime: "text/javascript", data } };
       const page = { key: "ui/index.html", title: "Page", html, bundle: { entry: "ui/index.html", assets } };
-      return { kind: "view", instance: INSTANCE, version: 2, hostRendered: false, view: { ...demoView("overview"), page } };
+      return pageAt(2, page);
     };
     await send(packet("eA=="));
     const old = mount();
@@ -765,11 +624,13 @@ describe("custom plugin pages", () => {
     expect(lastPost()).toMatchObject({ id, type: "post", data: { type: "cf:view:snapshot", version: 2 } });
   });
 
-  it("keeps nodes on hosts without a dedicated view", async () => {
+  it("shows Details on hosts without a dedicated view", async () => {
     await openDemo();
     await send(update(2));
-    expect(screen.getByTestId("plugin-body")).toBeTruthy();
-    expect(screen.queryByText("Compare")).toBeNull();
+    expect(screen.getByText("Compare")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Click me" }));
+    await tick();
+    expect(surfaces.acts).toMatchObject([{ instance: INSTANCE, version: 2, key: "click", context: { activeThreadId: "s-3" } }]);
     expect(document.querySelector("iframe")).toBeNull();
   });
 
@@ -809,7 +670,7 @@ describe("custom plugin pages", () => {
     receive(id, click, true);
     await send({ kind: "state", instance: INSTANCE, phase: "plugin-down", message: "", pluginState: "failed" });
     expect(screen.queryByTestId("plugin-document")).toBeNull();
-    expect(screen.getByTestId("plugin-body")).toBeTruthy();
+    expect(screen.getByTestId("plugin-down")).toBeTruthy();
     receive(id, { ...click, version: 3 }, true);
     expect(surfaces.acts).toHaveLength(1);
   });
@@ -866,7 +727,7 @@ describe("custom plugin pages", () => {
       advance(3000);
       expect(screen.getByText("Custom view stopped responding")).toBeTruthy();
       expect(messages).toContainEqual({ type: "close", id });
-      expect(screen.getByTestId("plugin-body")).toBeTruthy();
+      expect(screen.getByRole("heading", { name: "Compare" })).toBeTruthy();
       fireEvent.click(screen.getByRole("button", { name: "Retry Compare" }));
       expect(mount()).not.toBe(id);
       receive(mount(), { type: "cf:view:ready" });
@@ -894,7 +755,7 @@ describe("custom plugin pages", () => {
       act(() => { vi.advanceTimersByTime(2100); });
       expect(screen.getByText("Custom view failed")).toBeTruthy();
       expect(screen.getByTestId("page-failure").textContent).toBe("The page was not ready after 5 seconds. A script in it may not have finished.");
-      expect(screen.getByTestId("plugin-body")).toBeTruthy();
+      expect(screen.getByRole("heading", { name: "Compare" })).toBeTruthy();
     } finally {
       vi.useRealTimers();
     }
@@ -926,7 +787,7 @@ describe("custom plugin pages", () => {
     const tab = await openDemo();
     vi.mocked(pagePreferences).mockResolvedValue({ state: "", shared: "" });
     const page = { key: "custom", title: "Tracker", html, preferencesId: "bound", details: { summary: "", labels: {} }, bundle: { entry: "ui/index.html", assets: {} } };
-    await send({ kind: "view", instance: INSTANCE, version: 2, hostRendered: false, view: { nodes: [], page } });
+    await send(pageAt(2, page));
     const doc = mount();
     receive(doc, { type: "cf:view:ready" });
     await waitFor(() => { expect(lastPost()?.data).toMatchObject({ type: "cf:view:snapshot" }); });
@@ -952,7 +813,7 @@ describe("custom plugin pages", () => {
     vi.mocked(pagePreferences).mockResolvedValue({ state: "", shared: "" });
     const fetch = vi.mocked(documentFetch).mockReset().mockReturnValue(new Promise(() => {}));
     const page = { key: "custom", title: "Tracker", html, preferencesId: "bound", bundle: { entry: "ui/index.html", assets: {} } };
-    await send({ kind: "view", instance: INSTANCE, version: 2, hostRendered: false, view: { nodes: [], page } });
+    await send(pageAt(2, page));
     const doc = mount();
     const args = { url: "https://api.test/", method: "GET", headers: {}, body: "", timeout: 1000 };
     const msg = { type: "cf:view:fetch", id: 1, args, binding: "forged" };
@@ -975,7 +836,7 @@ describe("custom plugin pages", () => {
     const edit = vi.mocked(pageCredential).mockReset().mockResolvedValue({ ok: true, data: { saved: true } });
     const page = { key: "custom", title: "Tracker", html, preferencesId: "bound",
       bundle: { entry: "ui/index.html", assets: {} } };
-    await send({ kind: "view", instance: INSTANCE, version: 2, hostRendered: false, view: { nodes: [], page } });
+    await send(pageAt(2, page));
     const doc = mount();
     receive(doc, { type: "cf:view:ready" });
     await waitFor(() => { expect(lastPost()?.data).toMatchObject({ type: "cf:view:snapshot" }); });
@@ -1012,7 +873,7 @@ describe("custom plugin pages", () => {
     const page = { key: "status", title: "Counter", html, preferencesId: "bound", packaged: true,
       details: { labels: { count: "Count" }, requests: ["set-count"] }, actions: ["count"],
       bundle: { entry: "ui/index.html", assets: {} } };
-    await send({ kind: "view", instance: INSTANCE, version: 2, hostRendered: false, view: { nodes: [], page } });
+    await send(pageAt(2, page));
     const doc = mount();
     receive(doc, { type: "cf:view:ready" });
     await waitFor(() => { expect(lastPost()?.data).toMatchObject({ type: "cf:view:snapshot", requests: ["set-count"] }); });
@@ -1042,7 +903,7 @@ describe("custom plugin pages", () => {
     watchDaemon.answer = () => ({ refused: false, result: { ok: true, data: { authenticated: false } } });
     const page = { key: "global", title: "Board", html, preferencesId: "current",
       bundle: { entry: "ui/index.html", assets: {}, reads: ["pr.viewer"], commands: ["thread.archive"] } };
-    await send({ kind: "view", instance: INSTANCE, version: 2, hostRendered: false, view: { nodes: [], page } });
+    await send(pageAt(2, page));
     const doc = mount();
     receive(doc, { type: "cf:view:ready" });
     await waitFor(() => { expect(lastPost()?.data).toMatchObject({ type: "cf:view:snapshot" }); });
@@ -1086,7 +947,7 @@ describe("custom plugin pages", () => {
       bundle: { entry: "ui/index.html", assets: {}, reads: ["pr.branch"], commands: ["thread.pin"] } };
     await send(
       { kind: "state", instance: INSTANCE, phase: "live", message: "", pluginState: "running" },
-      { kind: "view", instance: INSTANCE, version: 2, hostRendered: false, view: { nodes: [], page } },
+      pageAt(2, page),
     );
     const doc = mount();
     receive(doc, { type: "cf:view:ready" });
@@ -1136,7 +997,7 @@ describe("custom plugin pages", () => {
       bundle: { entry: "ui/index.html", assets: {}, reads: ["pr.viewer"], commands: ["thread.pin"] } };
     await send(
       { kind: "state", instance: INSTANCE, phase: "live", message: "", pluginState: "running" },
-      { kind: "view", instance: INSTANCE, version: 2, hostRendered: false, view: { nodes: [], page } },
+      pageAt(2, page),
     );
     const id = mount();
     receive(id, { type: "cf:view:ready" });
@@ -1194,7 +1055,7 @@ describe("custom plugin pages", () => {
       bundle: { entry: "ui/index.html", assets: {}, reads: ["git.compare", "git.file"], commands: ["thread.pin"] } };
     await send(
       { kind: "state", instance: INSTANCE, phase: "live", message: "", pluginState: "running" },
-      { kind: "view", instance: INSTANCE, version: 2, hostRendered: false, view: { nodes: [], page } },
+      pageAt(2, page),
     );
     const id = mount();
     receive(id, { type: "cf:view:ready" });
@@ -1249,7 +1110,7 @@ describe("custom plugin pages", () => {
       bundle: { entry: "ui/index.html", assets: {}, backgroundOwner: "hello", reads: ["pr.viewer"], commands: ["thread.pin"] } };
     await send(
       { kind: "state", instance: INSTANCE, phase: "live", message: "", pluginState: "running" },
-      { kind: "view", instance: INSTANCE, version: 2, hostRendered: false, view: { nodes: [], page } },
+      pageAt(2, page),
     );
     const id = mount();
     receive(id, { type: "cf:view:ready" });
@@ -1305,7 +1166,7 @@ describe("custom plugin pages", () => {
       bundle: { entry: "ui/index.html", assets: {}, backgroundOwner: "hello", reads: [], commands: ["file.open", "thread.pin"] } };
     await send(
       { kind: "state", instance: INSTANCE, phase: "live", message: "", pluginState: "running" },
-      { kind: "view", instance: INSTANCE, version: 2, hostRendered: false, view: { nodes: [], page } },
+      pageAt(2, page),
     );
     const id = mount();
     receive(id, { type: "cf:view:ready" });
@@ -1332,7 +1193,7 @@ describe("custom plugin pages", () => {
       key: "ui/index.html", title: "Page", html, preferencesId: "key",
       bundle: { entry: "ui/index.html", assets: {}, reads: ["thread.get"], commands: ["thread.pin"] },
     };
-    await send({ kind: "view", instance: INSTANCE, version: 2, hostRendered: false, view: { ...demoView("overview"), page } });
+    await send(pageAt(2, page));
     const doc = mount();
     receive(doc, { type: "cf:view:ready" });
     await waitFor(() => {
@@ -1381,11 +1242,8 @@ describe("custom plugin pages", () => {
       .mockReturnValueOnce(new Promise<Kept>(resolve => { write = (state) => { resolve({ state, shared: "" }); }; }))
       .mockResolvedValue({ state: "", shared: "" });
     enable();
-    await openDemo();
-    const bound = (version: number, preferencesId = "binding"): SurfaceUpdateView => ({
-      kind: "view", instance: INSTANCE, version, hostRendered: false,
-      view: { ...demoView("overview"), page: { key: "custom", title: "Compare", html, preferencesId } },
-    });
+    const tab = await openDemo();
+    const bound = (version: number, preferencesId = "binding") => pageAt(version, { preferencesId });
     await send(bound(2));
     const first = mount();
     receive(first, { type: "cf:view:ready" });
@@ -1405,7 +1263,7 @@ describe("custom plugin pages", () => {
     expect(lastPost()?.data).toMatchObject({ state: [6], version: 3 });
     expect(api).toHaveBeenCalledTimes(2);
     expect(api).toHaveBeenLastCalledWith(INSTANCE, "binding", { state: "[4]" });
-    fireEvent.click(screen.getByRole("button", { name: "Standard" }));
+    chooseTabItem(tab.id, "Plugin details");
     fireEvent.click(screen.getByRole("button", { name: "Compare" }));
     receive(mount(), { type: "cf:view:ready" });
     await tick();
@@ -1430,10 +1288,7 @@ describe("custom plugin pages", () => {
     api.mockReset().mockResolvedValue({ state: "", shared: '{"wrap":true}' });
     enable();
     await openDemo();
-    await send({
-      kind: "view", instance: INSTANCE, version: 2, hostRendered: false,
-      view: { nodes: [], page: { key: "ui/index.html", title: "Page", html, preferencesId: "binding", bundle: { entry: "ui/index.html", packageSession: "s", assets: {} } } },
-    });
+    await send(pageAt(2, { preferencesId: "binding", bundle: { entry: "ui/index.html", packageSession: "s", assets: {} } }));
     const doc = mount();
     receive(doc, { type: "cf:view:ready" });
     await tick();
@@ -1455,10 +1310,7 @@ describe("custom plugin pages", () => {
     api.mockReset().mockRejectedValueOnce(new Error("offline")).mockResolvedValueOnce({ state: "[2]", shared: "" });
     enable();
     await openDemo();
-    await send({
-      kind: "view", instance: INSTANCE, version: 2, hostRendered: false,
-      view: { ...demoView("overview"), page: { key: "custom", title: "Compare", html, preferencesId: "offline" } },
-    });
+    await send(pageAt(2, { preferencesId: "offline" }));
     const retry = await screen.findByRole("button", { name: "Retry Compare" });
     expect(api).toHaveBeenCalledTimes(1);
     fireEvent.click(retry);
@@ -1470,15 +1322,15 @@ describe("custom plugin pages", () => {
 
   it("restores selection after a switch or a failure and ignores messages from a previous document", async () => {
     enable();
-    await openDemo();
+    const tab = await openDemo();
     await send(update(2));
     const first = mount();
     receive(first, { type: "cf:view:ready" });
     receive(first, { type: "cf:view:remember", state: [7, 1] });
     receive(first, { type: "cf:view:remember", state: "x".repeat(8193) });
-    fireEvent.click(screen.getByRole("button", { name: "Standard" }));
+    chooseTabItem(tab.id, "Plugin details");
     expect(messages).toContainEqual({ type: "close", id: first });
-    expect(screen.getByTestId("plugin-body")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Compare" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Compare" }));
     receive(mount(), { type: "cf:view:failed" });
     expect(screen.getByText("Custom view failed").getAttribute("role")).toBe("status");
@@ -1493,11 +1345,10 @@ describe("custom plugin pages", () => {
     await send(update(4, html));
     expect(screen.getByTestId("plugin-document").dataset.nativePage).toBe("blocked");
     receive(mount(), { type: "cf:view:ready" });
-    fireEvent.click(screen.getByRole("button", { name: "Standard" }));
-    await send({ kind: "view", instance: INSTANCE, version: 5, view: demoView("overview"), hostRendered: false });
+    chooseTabItem(tab.id, "Plugin details");
     await send(update(6));
     expect(screen.queryByTestId("plugin-document")).toBeNull();
-    expect(screen.getByRole("button", { name: "Standard" }).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByRole("button", { name: "Details" }).getAttribute("aria-pressed")).toBe("true");
     fireEvent.click(screen.getByRole("button", { name: "Compare" }));
     expect(screen.getByTestId("plugin-document").dataset.nativePage).toBe("blocked");
   });

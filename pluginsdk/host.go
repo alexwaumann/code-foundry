@@ -2,13 +2,11 @@ package pluginsdk
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"log/slog"
 	"os"
 	"slices"
 	"sync"
-	"time"
 )
 
 // Host is the plugin's handle on Code Foundry. Every method is one protocol call over
@@ -152,7 +150,7 @@ func (h *Host) Toast(level, text string) error {
 
 // ToastIn shows a short message in the app's toaster, the text as its title, only to
 // whoever has that surface instance on screen (not inside the panel: a message that
-// should stay belongs in a Notice node).
+// should stay belongs in the page).
 func (h *Host) ToastIn(instance, level, text string) error {
 	return h.conn.Notify(MethodViewToast, ToastParams{Instance: instance, Level: level, Text: text})
 }
@@ -164,53 +162,9 @@ func (h *Host) ToastWith(p ToastParams) error {
 	return h.conn.Notify(MethodViewToast, p)
 }
 
-// viewTimeout bounds one view/update or view/append round trip.
-const viewTimeout = 10 * time.Second
-
-// UpdateView replaces a surface instance's view. view is a ui.View (or any value
-// encoding to the view model's JSON); a value with a Validate method is checked first.
-// It waits for the host's answer, so calls from one goroutine arrive in order, and
-// returns the host's refusal (CodeInvalidParams naming each problem) when the view
-// breaks the schema or its limits.
-func (h *Host) UpdateView(instance string, view any) error {
-	return h.updateView(instance, view, 0)
-}
-
-func (h *Host) updateView(instance string, view any, version int) error {
-	if v, ok := view.(interface{ Validate() error }); ok {
-		if err := v.Validate(); err != nil {
-			return fmt.Errorf("pluginsdk: view for %s: %w", instance, err)
-		}
-	}
-	raw, err := json.Marshal(view)
-	if err != nil {
-		return fmt.Errorf("pluginsdk: encode view: %w", err)
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), viewTimeout)
-	defer cancel()
-	return h.conn.Call(ctx, MethodViewUpdate, ViewUpdateParams{Instance: instance, View: raw, UIVersion: version}, nil)
-}
-
-// AppendLog extends the text of the log node key in the instance's current view (a
-// running build's output) without re-sending the view.
-func (h *Host) AppendLog(instance, key, text string) error {
-	return h.appendLog(ViewAppendParams{Instance: instance, Key: key, Text: text})
-}
-
-// AppendLogLines extends a log node that shows toned lines.
-func (h *Host) AppendLogLines(instance, key string, lines ...AppendLine) error {
-	return h.appendLog(ViewAppendParams{Instance: instance, Key: key, Lines: lines})
-}
-
-func (h *Host) appendLog(p ViewAppendParams) error {
-	ctx, cancel := context.WithTimeout(context.Background(), viewTimeout)
-	defer cancel()
-	return h.conn.Call(ctx, MethodViewAppend, p, nil)
-}
-
 // CreateThread makes a Claude thread the plugin owns and returns
-// its id: hidden from the user's thread list, rendered by ui.Thread nodes, archived when
-// the plugin is disabled or uninstalled. It runs like any thread: a message starts its
+// its id: hidden from the user's thread list, archived when the plugin is disabled or
+// uninstalled. To show it in a tab, Invoke thread.open with its id. It runs like any thread: a message starts its
 // Claude, which stops again once its prompt cache expires, and its cost counts.
 func (h *Host) CreateThread(ctx context.Context, p ThreadCreateParams) (string, error) {
 	var res ThreadCreateResult
@@ -241,8 +195,8 @@ func (h *Host) Threads(ctx context.Context) ([]PluginThread, error) {
 }
 
 // CreateTerminal starts a terminal the plugin owns and returns
-// its id, for a ui.Terminal node. It is closed when the plugin is disabled or
-// uninstalled and does not outlive the daemon.
+// its id. To show it in a tab, Invoke ui.focus.terminal with its id. It is closed when
+// the plugin is disabled or uninstalled and does not outlive the daemon.
 func (h *Host) CreateTerminal(ctx context.Context, p TerminalCreateParams) (string, error) {
 	var res TerminalCreateResult
 	err := h.conn.Call(ctx, MethodTerminalCreate, p, &res)

@@ -117,7 +117,7 @@ func TestCommands(t *testing.T) {
 	if res, err := h.Command(ctx, "mark", map[string]string{"level": "warning", "reason": "look"}, pluginsdk.UiContext{ThreadID: "t-1"}); err != nil || res.Message != "warning mark on t-1: look (unchanged, shown)" {
 		t.Errorf("mark again = %+v, %v", res, err)
 	}
-	if n, status, ok := h.Notification("mark:t-1"); !ok || status != plugintest.StatusShown || n.ThreadID != "t-1" || n.Level != pluginsdk.NotifyWarning || n.Title != "look" {
+	if n, status, ok := h.Notification("mark:t-1"); !ok || status != plugintest.StatusShown || n.ThreadID != "t-1" || n.Level != pluginsdk.NotifyWarning || n.Title != "look" || len(n.Actions) != 1 {
 		t.Errorf("notification = %+v %s %v", n, status, ok)
 	}
 	if res, err := h.Command(ctx, "mark", map[string]string{"level": "none"}, pluginsdk.UiContext{ThreadID: "t-1"}); err != nil || res.Message != "withdrew the mark on t-1" {
@@ -128,5 +128,60 @@ func TestCommands(t *testing.T) {
 	}
 	if err := h.Shutdown(ctx); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// The demo's page: its actions, its request, and the thread and terminal it opens in tabs.
+func TestDemo(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	h := plugintest.Start(t, plugin(), plugintest.Options{
+		Name: "hello",
+		Invoke: func(context.Context, pluginsdk.InvokeParams) (pluginsdk.CommandResult, error) {
+			return pluginsdk.CommandResult{Message: "opened"}, nil
+		},
+	})
+	const inst = "hello/demo/thread:s-1"
+	if err := h.OpenSurface(ctx, inst, "demo", pluginsdk.UiContext{ThreadID: "s-1"}); err != nil {
+		t.Fatal(err)
+	}
+	act := func(action string) {
+		t.Helper()
+		if err := h.Act(ctx, pluginsdk.SurfaceAct{Instance: inst, Action: action, Context: pluginsdk.UiContext{ThreadID: "s-1"}}); err != nil {
+			t.Fatalf("%s: %v", action, err)
+		}
+	}
+	act("click")
+	var page struct {
+		Model demoModel `json:"model"`
+	}
+	if raw, ok := h.View(inst); !ok || json.Unmarshal(raw, &page) != nil || page.Model != (demoModel{Thread: "s-1", Clicks: 1}) {
+		t.Errorf("after a click: %+v", page)
+	}
+	act("pin")
+	// A fact is a notification: it may come after the action's reply.
+	h.WaitFor(10*time.Second, func(h *plugintest.Host) bool { return len(h.Contexts()) > 0 })
+	if cs := h.Contexts(); len(cs) != 1 || cs[0].Key != "pinned" || cs[0].Value != true || cs[0].ThreadID != "s-1" {
+		t.Errorf("contexts %+v", cs)
+	}
+	act("open-assistant")
+	act("open-assistant")
+	act("open-clock")
+	threads, terms := h.PluginThreads(), h.PluginTerminals()
+	if len(threads) != 1 || len(terms) != 1 {
+		t.Fatalf("%d threads and %d terminals, want one of each", len(threads), len(terms))
+	}
+	inv := h.Invocations()
+	if len(inv) != 3 || inv[0].Command != "thread.open" || inv[0].Args["id"] != threads[0].ThreadID || inv[2].Command != "ui.focus.terminal" || inv[2].Args["id"] != terms[0].TerminalID {
+		t.Errorf("invocations %+v", inv)
+	}
+	for input, want := range map[string]string{`{"text":"say hello"}`: "", `{"text":" "}`: "write a message first"} {
+		err := h.RequestPage(ctx, pluginsdk.PageRequest{Instance: inst, Version: h.Version(inst), Name: "ask-assistant", Input: json.RawMessage(input)}, nil)
+		if (err == nil) != (want == "") || err != nil && !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: %v", input, err)
+		}
+	}
+	if s := h.ThreadSends(); len(s) != 1 || s[0].Text != "say hello" {
+		t.Errorf("sent %+v", s)
 	}
 }

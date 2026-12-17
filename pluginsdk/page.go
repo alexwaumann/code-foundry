@@ -1,13 +1,15 @@
 package pluginsdk
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"strings"
+	"time"
 	"unicode/utf8"
 )
 
-// PageCapability is the UI 2 model and action contract carried by view/update.
+// PageCapability is the model and action contract carried by view/update.
 const PageCapability = "view.page.v2"
 
 // Page describes one revision of a packaged surface. The document comes
@@ -73,8 +75,12 @@ func (p Page) Validate() error {
 	return nil
 }
 
-// UpdatePage publishes a model, actions and requests available on
-// this revision, without a Go layout. Declare uiVersion 2 in plugin.json.
+// updateTimeout bounds one view/update round trip.
+const updateTimeout = 10 * time.Second
+
+// UpdatePage publishes the model, the actions and the requests of one revision of a
+// surface instance. It waits for the host's answer, so calls from one goroutine arrive in
+// order, and returns the host's refusal.
 func (h *Host) UpdatePage(instance string, page Page) error {
 	if !h.HasCapability(PageCapability) {
 		return fmt.Errorf("this page requires UI %d. Update Code Foundry", UIVersion)
@@ -82,5 +88,14 @@ func (h *Host) UpdatePage(instance string, page Page) error {
 	if len(page.Requests) != 0 && !h.HasCapability(PageRequestCapability) {
 		return fmt.Errorf("this page requires %s. Update Code Foundry", PageRequestCapability)
 	}
-	return h.updateView(instance, page, UIVersion)
+	if err := page.Validate(); err != nil {
+		return fmt.Errorf("pluginsdk: page for %s: %w", instance, err)
+	}
+	raw, err := json.Marshal(page)
+	if err != nil {
+		return fmt.Errorf("pluginsdk: encode page: %w", err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), updateTimeout)
+	defer cancel()
+	return h.conn.Call(ctx, MethodViewUpdate, ViewUpdateParams{Instance: instance, View: raw, UIVersion: UIVersion}, nil)
 }

@@ -209,8 +209,8 @@ internal/
   preview/, proxyfetch/,   route, cf.fetch, and the daemon's view of the colour themes (§13)
   theme/
 pluginsdk/                 the plugin SDK, its own module (stdlib only, Go 1.24): manifest, protocol,
-                           Serve, Host, ui (view model), pageapi (the page operations), plugintest (§10)
-plugins/                   example plugins, built by `make plugins`: hello (every protocol method),
+                           Serve, Host, pageapi (the page operations), plugintest (§10)
+plugins/                   example plugins, built by `make plugins`: hello (what a Go backend adds),
                            minimal (the plugin skill's template, embedded by embed.go),
                            reader (a page of code and Markdown files),
                            changes (a thread's live diff)
@@ -586,8 +586,8 @@ Services (v1):
   the daemon speaks newline-delimited JSON-RPC 2.0 over stdio. Their manifest commands are
   `plugin.<name>.<command>` (§10; `docs/notes/plugins-1-core.md`; design in
   `docs/sketches/plugins/`).
-  WatchSurface, GetSurface and Act serve plugin surfaces: views (the `pluginsdk/ui`
-  JSON the daemon validates) per instance `<plugin>/<surface>/<scope>`, opened on the
+  WatchSurface, GetSurface and Act serve plugin surfaces: an HTML page and the model, actions
+  and requests that a backend publishes for it, per instance `<plugin>/<surface>/<scope>`, opened on the
   first watcher; each surface's `plugin.<name>.show.<surface>` command carries its
   availability (a when clause over host facts) in CommandService.List and opens a thread or
   pr surface as a tab linked to the thread, placed by the layout's rules (`--focus` moves the
@@ -1082,9 +1082,9 @@ the new command goes without it, reported on its row.
   re-render on daemon events.
 * Streams: the GUI holds one `EventService.Watch` stream, one `ThreadService.WatchThread` per
   visible thread view (a thread's tab, the floating composer while it is expanded, the Needs-you
-  popup, a plugin's thread node; one stream when several show the same thread) and one
-  `TerminalService.Attach` per visible terminal view (a terminal tab, a thread's quick terminal,
-  a plugin's terminal node), each only while it is visible. These streams stop for an
+  popup; one stream when several show the same thread) and one
+  `TerminalService.Attach` per visible terminal view (a terminal tab, a thread's quick terminal),
+  each only while it is visible. These streams stop for an
   inactive tab, a pane folded to a rail (it mounts no body), a pane behind full screen
   (not mounted), another space's
   panes, and a quick terminal whose thread's tab is not active. The rest follow
@@ -1151,8 +1151,7 @@ the new command goes without it, reported on its row.
   (`terminal/find.ts`, `docs/notes/terminal-find.md`).
 * Only visible views are watched or attached: one WatchThread per thread on screen
   (`stores/thread.ts` `startThreadWatch` counts its holders), one Attach per terminal
-  view (a plugin terminal shown in a tab is not attached in its node too; the node steps
-  aside). Switching a pane's tab, folding a pane or switching space ends the old stream and
+  view. Switching a pane's tab, folding a pane or switching space ends the old stream and
   opens the new one. Background
   threads cost nothing in the frontend. Watching is also how the daemon knows a thread
   is being looked at: while a thread has a WatchThread subscriber and a GUI window is
@@ -1507,18 +1506,19 @@ the new command goes without it, reported on its row.
 
 ## 10. Plugins
 
-See the [plugin roadmap](PLUGIN-ROADMAP.md) for the planned UI migration,
-the public SDK requirements and the Pull Requests Preview evaluation.
+See the [plugin roadmap](PLUGIN-ROADMAP.md) for the public SDK requirements and the Pull Requests Preview evaluation.
 
 Plugins contribute surfaces (tabs) through packaged pages or executables. Executables
 can also add commands, notifications, a share of every new thread's environment, and
 Claude threads and terminals of their own. Design: `docs/sketches/plugins/` (`DECISIONS.md` wins); what was
 built: `docs/notes/plugins-1-core.md` through `plugins-14-flag-guidance.md`.
 
-* **[UI 2](notes/plugin-ui-contract.md).** New surfaces declare `uiVersion: 2`
-  separately from executable protocol 1. Every surface has a packaged document.
-  A backend sends models and independent actions through `Host.UpdatePage`.
-  The Go layout schema remains available for legacy installations during migration.
+* **[Surfaces are pages](notes/plugin-ui-contract.md).** Every surface is an HTML document of the
+  package, which the manifest's `uiVersion: 2` says, apart from the executable protocol 1. A
+  backend sends models, actions and requests through `Host.UpdatePage`. A plugin with surfaces
+  and another `uiVersion` was made for an older Code Foundry. It stays installed with its data,
+  in state failed, and nothing of it starts: Settings, `plugin list` and its open tabs say that
+  it needs an update (`internal/store/plugin/old_plugin.go`).
 * **Trust.** A plugin is trusted or it is not. The user agrees once, before it first
   runs, to a question that says what is added, where it comes from and whether it runs
   programs (`plugin.ConsentText`). From then on it may use the whole public API: the
@@ -1548,7 +1548,7 @@ built: `docs/notes/plugins-1-core.md` through `plugins-14-flag-guidance.md`.
   [PR thread actions](notes/preview-threads.md) open a guarded window dialog.
   The host chooses available destinations, collects user input and checks
   the live page again before dispatching a command.
-* **[Default views](notes/plugin-view-defaults.md).** UI 2 panels can offer
+* **[Default views](notes/plugin-view-defaults.md).** Surfaces can offer
   the pull requests dashboard, a specific PR view, the file viewer, the Diff tab or a pull
   request's Diff tab. User settings select
   the content independently. The host owns tab identity, links and fallback
@@ -1839,10 +1839,10 @@ built: `docs/notes/plugins-1-core.md` through `plugins-14-flag-guidance.md`.
   in the originating window. Approval is single-use and bound to the
   live page, revision and normalized arguments.
 * **[Page requests](notes/plugin-backend-requests.md).** An executable can
-  publish named requests alongside its UI 2 actions. The host routes JSON
+  publish named requests alongside its actions. The host routes JSON
   input to the current surface and returns the result to the caller.
   The backend publishes shared changes through the usual model updates.
-* **[Navigation](notes/plugin-navigation.md).** UI 2 item and pull request
+* **[Navigation](notes/plugin-navigation.md).** Item and pull request
   tabs store a validated target in the existing per-space scope key. The
   same target works from another surface, an app intent or the CLI.
   A thread link is optional. The host handles focus and tab reuse.
@@ -1875,9 +1875,9 @@ built: `docs/notes/plugins-1-core.md` through `plugins-14-flag-guidance.md`.
   `pluginfacts.go`).
 * **Protocol.** Newline-delimited JSON-RPC 2.0 over the plugin's stdio, proxy-only (no
   token unless `api`). Host → plugin: `initialize`, `initialized`, `ping`, `shutdown`,
-  `command/invoke`, `surface/open|visibility|close|act`, `events/event`. Plugin → host:
+  `command/invoke`, `surface/open|visibility|close|act|request`, `events/event`. Plugin → host:
   `log`, `host/invoke` (a command's question fails it; `confirm: ask` hands it to the
-  GUI, `confirm: yes` answers it), `secret/*`, `view/update|append|toast`,
+  GUI, `confirm: yes` answers it), `secret/*`, `view/update|toast`,
   `context/set`, `thread/setFlag`, `events/subscribe`, `session/setEnvironment`,
   `thread/create|send|archive|list`, `terminal/create|close|list`, `wake/fire`,
   `notification/post|withdraw`. A `surface/act`
@@ -1896,14 +1896,10 @@ built: `docs/notes/plugins-1-core.md` through `plugins-14-flag-guidance.md`.
   project:id | worktree:path | item:id | pr:owner/repo#n>`), opened on the first watcher, closed
   10 minutes after the last (`idle`), or at once when its thread or project goes
   (`context_gone`, on the daemon's thread and project events) or its `when` stops
-  holding (`unavailable`). Views are the `pluginsdk/ui` JSON, validated by the daemon
-  (schema, limits, keys, URLs, the commands a view may run, secrets), re-encoded
-  (unknown fields dropped, so an older daemon shows a newer table cell, a meter, as empty),
-  versioned and coalesced per watcher; log nodes take appends. `PluginService.WatchSurface`,
-  `GetSurface` and `Act` serve them; an act names an element of a recent version and the
-  daemon fills in the rest. `ShotSurface` returns a PNG the app's host draws (§4
-  WatchShots), which the CLI writes; with no app open it fails and never starts one. A form's secret input with `store` goes to the Keychain, and
-  the plugin sees only `{key, stored}`.
+  holding (`unavailable`). What a backend publishes is a `pluginsdk.Page`, validated by the daemon, versioned and
+  coalesced per watcher. `PluginService.WatchSurface`,
+  `GetSurface` and `Act` serve it; an act names an action of the current version. `ShotSurface` returns a PNG the app's host draws (§4
+  WatchShots), which the CLI writes; with no app open it fails and never starts one.
 * **Events, flags, environment.** `events/subscribe` feeds a plugin the EventService
   sources it asks for, on the same loop as `Watch`, through a bounded drop-oldest
   queue that resends a snapshot after drops. `thread/setFlag` (deprecated) is a notification naming the thread under the key
@@ -1924,12 +1920,11 @@ built: `docs/notes/plugins-1-core.md` through `plugins-14-flag-guidance.md`.
   (checked like a session environment, applied on every spawn in place of the plugin's
   session environment): hidden from filtered lists (`thread list --plugin`), the sidebar,
   attention and the dock, still running, stopping and costing like any. Its terminal is
-  labelled `kind=plugin` (`internal/termlabel`). Both are rendered by `thread` and
-  `terminal` view nodes; disabling or removing the plugin archives the threads and closes
+  labelled `kind=plugin` (`internal/termlabel`). The plugin opens both in tabs (`thread.open`,
+  `ui.focus.terminal`); disabling or removing the plugin archives the threads and closes
   the terminals.
 * **SDK** (`pluginsdk/`, a nested module, stdlib only, Go 1.24, `replace`d into the
   main module): manifest types and validation, the JSON-RPC `Conn`, `Serve` and `Host`;
-  `pluginsdk/ui` (typed nodes, builders, `Validate` with the host's rules);
   `pluginsdk/plugintest` (a fake host); `removals.go`, the dated list of calls on their way
   out (deprecated: works, logged once per run by the host; retired: same signature, does
   nothing, warns; deleted on the user's say), printed by `plugin removals` and rendered
@@ -1939,14 +1934,12 @@ built: `docs/notes/plugins-1-core.md` through `plugins-14-flag-guidance.md`.
 * **GUI**: plugin surfaces are a generic tab kind (`plugin.<name>.<surface>`), linked to a
   thread when thread-scoped and placed by the daemon's rules, as wide as their pane (at
   least 480 px, the whole grid in full screen), available exactly when their show command
-  is (which opens the tab from the window through a ShowView `panel.<kind>`); one
-  renderer per node kind using the app's components. An optional `view.page.v1`
-  document replaces the active tab's body in a dedicated macOS WebKit view.
-  The app owns the surrounding controls and keeps the nodes for Standard and
-  shots (`docs/notes/plugin-pages.md`). Each surface uses one
+  is (which opens the tab from the window through a ShowView `panel.<kind>`). The page
+  fills the tab in a dedicated macOS WebKit view. The app owns the surrounding controls and the
+  Details view, which has the page's title, summary and actions when the document has failed or
+  no native view exists (`components/plugin/PluginPageBody.tsx`). Each surface uses one
   `WatchSurface` while mounted, including a retained frontend document so revocation
-  or replacement still takes effect. The host handles `command`, `openUrl` and `copy`,
-  keeps form drafts per instance and tab and presents `plugin.enable` for consent.
+  or replacement still takes effect. The host presents `plugin.enable` for consent.
   `shot.html`
   (`src/shot`) draws one surface alone in the published theme and reports its height when
   ready, for `plugin surface --shot` (`docs/notes/plugin-surface-shot-page.md`); the Wails
@@ -1960,7 +1953,7 @@ built: `docs/notes/plugins-1-core.md` through `plugins-14-flag-guidance.md`.
   the runner the user names and for a release by hand when they have none), the
   registry pull request. Its CLI and host
   command references are rendered from the registry at start; reserved names, event
-  sources, host facts and view limits are filled in from the code.
+  sources and host facts are filled in from the code.
 * **Registry**: `alexwaumann/code-foundry-plugins` serves `index.json` built from
   `plugins/<name>.json` entries (release tarball URLs per macOS architecture with
   SHA-256, and the manifest's permissions for app versions that still enforce them), validated by its CI. No registry is

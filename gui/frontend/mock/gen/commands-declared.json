@@ -922,7 +922,7 @@
       }
     },
     "plugin.act": {
-      "confirm": "Run the command of {key}?",
+      "confirm": "Run {invoke}?",
       "confirmLabel": "Run",
       "noKeybinding": true,
       "computed": [

@@ -2,28 +2,22 @@ package main
 
 import (
 	"context"
-	"errors"
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
 	"sync"
 
 	"github.com/alexwaumann/code-foundry/pluginsdk"
-	"github.com/alexwaumann/code-foundry/pluginsdk/ui"
 )
 
-// The demo's Assistant and Shell tabs: a Claude thread and a terminal the plugin owns
-// of its own. Both are made the first time a tab needs them and
-// found again with thread/list and terminal/list after a restart, so every demo instance
-// (one per thread) shows the same two.
+// A Claude thread and a terminal the plugin owns. Both are made the first time they are
+// needed and found again after a restart (Host.Threads, Host.Terminals), so every demo
+// instance (one per thread) opens the same two.
 
 const (
 	assistantTitle = "Hello assistant"
 	shellTitle     = "Clock"
-	// helloPrompt is what Send hello sends to the assistant.
-	helloPrompt = "say hello in one line"
-	// askMainPrompt is what Ask the main thread sends to the thread the panel shows.
-	askMainPrompt = "The hello plugin says hi from its Assistant tab. Answer in one short line."
 )
 
 // clockArgv prints the date every two seconds.
@@ -55,9 +49,6 @@ func (o *owned) assistant(ctx context.Context, h *pluginsdk.Host) (string, error
 	defer o.mu.Unlock()
 	if o.threadID != "" {
 		return o.threadID, nil
-	}
-	if !h.HasCapability("threads") {
-		return "", errors.New("this Code Foundry has no plugin threads")
 	}
 	list, err := h.Threads(ctx)
 	if err != nil {
@@ -94,9 +85,6 @@ func (o *owned) assistant(ctx context.Context, h *pluginsdk.Host) (string, error
 func (o *owned) shell(ctx context.Context, h *pluginsdk.Host) (string, error) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
-	if !h.HasCapability("terminals") {
-		return "", errors.New("this Code Foundry has no plugin terminals")
-	}
 	list, err := h.Terminals(ctx)
 	if err != nil {
 		return "", err
@@ -115,80 +103,50 @@ func (o *owned) shell(ctx context.Context, h *pluginsdk.Host) (string, error) {
 	return id, nil
 }
 
-// restartShell closes the clock terminal and starts a new one.
-func (o *owned) restartShell(ctx context.Context, h *pluginsdk.Host) error {
-	o.mu.Lock()
-	old := o.termID
-	o.termID = ""
-	o.mu.Unlock()
-	if old != "" {
-		if err := h.CloseTerminal(ctx, old); err != nil {
-			h.Log().Warn("close the clock", "err", err.Error())
-		}
-	}
-	_, err := o.shell(ctx, h)
-	return err
-}
-
-func (o *owned) ids() (thread, term string) {
-	o.mu.Lock()
-	defer o.mu.Unlock()
-	return o.threadID, o.termID
-}
-
-// assistantNodes is the Assistant tab: the thread inline with its composer, and two
-// buttons: one sends to the assistant, one (through host/invoke of thread.send) to the
-// thread the panel shows, which the act's context names.
-func assistantNodes(threadID string, err error) []ui.Node {
-	intro := ui.NewText("assistant-intro", ui.Spans(
-		ui.T("A Claude thread the plugin owns, in its data directory with a small skill and "),
-		ui.T("CF_HELLO_THREAD=1").AsMono(), ui.T(". It is not in the sidebar: "), ui.T("code-foundry plugin threads hello").AsMono(), ui.T(" lists it."),
-	))
+// readShell is the read-shell command: the clock terminal's whole output (its scrollback
+// and its screen). It starts the clock when it is not running.
+func (o *owned) readShell(ctx context.Context, h *pluginsdk.Host, _ pluginsdk.CommandRequest) (pluginsdk.CommandResult, error) {
+	id, err := o.shell(ctx, h)
 	if err != nil {
-		return []ui.Node{intro, ui.NewNotice("assistant-error", ui.ToneError, "No assistant", ui.Plain(err.Error()))}
+		return pluginsdk.CommandResult{}, err
 	}
-	bar := ui.Node{Key: "assistant-actions", Actions: &ui.Actions{Buttons: []ui.Button{
-		ui.EventButton("send-hello", "Send hello", "send-hello").WithStyle(ui.ButtonAttention).WithIcon("send"),
-		ui.EventButton("ask-main", "Ask the main thread", "ask-main").WithIcon("message-square"),
-	}}}
-	return []ui.Node{intro, bar, {Key: "assistant-thread", Thread: &ui.Thread{
-		ThreadID: threadID, Placeholder: "Message the assistant…", Height: ui.HeightFill,
-	}}}
-}
-
-// shellNodes is the Shell tab: the clock terminal with a Restart button.
-func shellNodes(termID string, err error) []ui.Node {
-	intro := ui.NewText("shell-intro", ui.Plain("A terminal the plugin owns, printing the date every two seconds. Open it in a tab to keep it in view while you work."))
+	out, err := h.ReadTerminalWith(ctx, id, pluginsdk.ReadTerminalOptions{Scrollback: true})
 	if err != nil {
-		return []ui.Node{intro, ui.NewNotice("shell-error", ui.ToneError, "No terminal", ui.Plain(err.Error()))}
+		return pluginsdk.CommandResult{}, err
 	}
-	return []ui.Node{intro, {Key: "clock", Terminal: &ui.Terminal{
-		TerminalID: termID, Title: shellTitle, Height: ui.HeightPx(320),
-		Actions: []ui.Button{ui.EventButton("restart-shell", "Restart", "restart-shell").WithIcon("rotate-ccw")},
-	}}}
+	js, err := json.Marshal(map[string]any{"terminalId": id, "lines": out.Lines, "truncated": out.Truncated, "text": out.Text})
+	if err != nil {
+		return pluginsdk.CommandResult{}, err
+	}
+	return pluginsdk.CommandResult{Message: fmt.Sprintf("%s %s: %d lines\n%s", shellTitle, id, out.Lines, out.Text), JSON: js}, nil
 }
 
-// sendHello sends the assistant its prompt.
-func (o *owned) sendHello(ctx context.Context, h *pluginsdk.Host) error {
+// openAssistant shows the assistant thread in a tab: a plugin's page does not draw a live
+// thread or terminal, it opens one.
+func (o *owned) openAssistant(ctx context.Context, h *pluginsdk.Host, uctx pluginsdk.UiContext) error {
 	id, err := o.assistant(ctx, h)
 	if err != nil {
 		return err
 	}
-	return h.SendThread(ctx, id, helloPrompt)
+	_, err = h.Invoke(ctx, "thread.open", map[string]string{"id": id, "focus": "true"}, uctx)
+	return err
 }
 
-// askMain sends a message to the thread the acting panel shows (act.Context), through
-// the host's thread.send.
-func askMain(ctx context.Context, h *pluginsdk.Host, act pluginsdk.SurfaceAct, fallback string) error {
-	target := act.Context.ThreadID
-	if target == "" {
-		target = fallback
+// openShell shows the clock terminal in a tab.
+func (o *owned) openShell(ctx context.Context, h *pluginsdk.Host, uctx pluginsdk.UiContext) error {
+	id, err := o.shell(ctx, h)
+	if err != nil {
+		return err
 	}
-	if target == "" {
-		return errors.New("no thread: open the panel on a thread")
+	_, err = h.Invoke(ctx, "ui.focus.terminal", map[string]string{"id": id}, uctx)
+	return err
+}
+
+// ask sends the assistant a message.
+func (o *owned) ask(ctx context.Context, h *pluginsdk.Host, text string) error {
+	id, err := o.assistant(ctx, h)
+	if err != nil {
+		return err
 	}
-	if _, err := h.Invoke(ctx, "thread.send", map[string]string{"text": askMainPrompt}, pluginsdk.UiContext{ThreadID: target}); err != nil {
-		return fmt.Errorf("thread.send: %w", err)
-	}
-	return nil
+	return h.SendThread(ctx, id, text)
 }

@@ -1,7 +1,6 @@
 /**
  * Threads' items (docs/notes/rendered-threads-2-gui.md). One ThreadService.WatchThread per
- * visible thread view (the content pane's thread, and a plugin's thread node:
- * docs/notes/plugins-6-thread-terminal.md): a view of another thread opens its own, the
+ * visible thread view (the content pane's thread, and the Needs you popup's): a view of another thread opens its own, the
  * same thread shown twice shares one (startThreadWatch counts its holders). It is what
  * marks the thread's turns seen. The Watch
  * sends a snapshot, then events with the thread's seq: an event whose seq is not above the

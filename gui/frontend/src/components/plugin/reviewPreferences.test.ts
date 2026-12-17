@@ -5,7 +5,7 @@ import { useReviewerRecentsStore } from "@/stores/reviewerRecents";
 import { useReviewPreferences } from "./reviewPreferences";
 
 const model = { repo: "Org/Project", number: 8 };
-const page = { key: "detail", title: "PR", html: "", preferencesId: "bound", model, bundle: {
+const page = { key: "detail", title: "PR", html: "", preferencesId: "bound", model, details: { labels: {} }, bundle: {
   entry: "ui/index.html", assets: {}, reads: ["pr.detail", "pr.reviewers"], commands: ["pr.merge", "pr.review.request"],
 } };
 afterEach(() => {

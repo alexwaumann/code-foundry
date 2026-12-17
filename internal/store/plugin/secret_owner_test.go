@@ -130,14 +130,11 @@ func TestSecretQueuedCallsRecheckInstallation(t *testing.T) {
 		t.Fatal(err)
 	}
 	old := &secretWait{Context: ctx, waiting: make(chan struct{})}
-	form := &secretWait{Context: ctx, waiting: make(chan struct{})}
 	remove := &secretWait{Context: ctx, waiting: make(chan struct{})}
-	setDone, formDone, removeDone := make(chan error, 1), make(chan error, 1), make(chan error, 1)
+	setDone, removeDone := make(chan error, 1), make(chan error, 1)
 	go func() { _, err := a.secretSet(old, json.RawMessage(setToken)); setDone <- err }()
-	go func() { formDone <- m.storeSecret(form, a.conn, a.name, "token", "form") }()
 	go func() { removeDone <- m.DeleteSecret(remove, a.name, "token") }()
 	old.queued(t)
-	form.queued(t)
 	remove.queued(t)
 	next := newActor(m, a.name)
 	next.conn = &pluginsdk.Conn{}
@@ -152,9 +149,6 @@ func TestSecretQueuedCallsRecheckInstallation(t *testing.T) {
 	}
 	if err := <-removeDone; !errors.Is(err, ErrFailedPrecondition) {
 		t.Fatalf("deletion queued for old source: %v", err)
-	}
-	if err := <-formDone; !errors.Is(err, ErrFailedPrecondition) || k.value != "" {
-		t.Fatalf("retired form: %v", err)
 	}
 	if _, err := next.secretSet(ctx, json.RawMessage(setToken)); err != nil {
 		t.Fatal(err)

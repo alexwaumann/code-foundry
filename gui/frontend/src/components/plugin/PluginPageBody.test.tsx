@@ -42,11 +42,11 @@ function view(instance: string, { pane = "p", session = "s", reusable = true, ve
   const page = { key: "ui/index.html", title: "File", html: "<p>file</p>", preferencesId: id(instance), actions: ["click"], details: { labels: {}, requests: ["save"] }, bundle: { ...bundle, packageSession: session } };
   const watchKey = "w " + instance;
   act(() => {
-    usePluginSurfacesStore.setState((s) => ({ watches: { ...s.watches, [watchKey]: { plugin: "reader", surface: "file", context: emptyContext, instance, phase: "live", message: "", pluginState: "running", version, view: { nodes: [], page }, hostRendered: false, error: null } } }));
+    usePluginSurfacesStore.setState((s) => ({ watches: { ...s.watches, [watchKey]: { plugin: "reader", surface: "file", context: emptyContext, instance, phase: "live", message: "", pluginState: "running", version, page, error: null } } }));
   });
   return (
     <ShellPaneContext key={tabOf(instance)} value={{ paneId: pane, tabId: tabOf(instance), focused: true }}>
-      <ViewContext value={{ watchKey, instance, viewTab: "", uiContext: emptyContext, inert: false }}>
+      <ViewContext value={{ watchKey, instance }}>
         <PluginPageBody page={page} version={version} identity={tabOf(instance)} tabId={tabOf(instance)} provider="Reader" reusable={reusable}>viewer</PluginPageBody>
       </ViewContext>
     </ShellPaneContext>
@@ -427,7 +427,7 @@ describe("a target that has a document of its own", () => {
     tab.rerender(view(A));
     expect(screen.getByText("viewer")).toBeTruthy();
     expect(menu(A)?.title).toBe("Show Reader");
-    rememberTab(tabOf(A), tabOf(A), { standard: false });
+    rememberTab(tabOf(A), tabOf(A), { other: false });
   });
 
   it("is the second chance of one that fails in a document that another had, and the last", async () => {
