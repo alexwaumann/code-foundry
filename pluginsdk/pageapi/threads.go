@@ -79,7 +79,7 @@ type ThreadRenameArgs struct {
 
 // ThreadPinArgs are thread.pin's.
 type ThreadPinArgs struct {
-	Pinned bool `json:"pinned"`
+	Pinned *bool `json:"pinned,omitempty" doc:"false: unpin it. true if left out."`
 	OnThread
 }
 

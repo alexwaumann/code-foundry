@@ -9,7 +9,8 @@ import (
 )
 
 // threadPin is thread.pin: pin a thread to the top of the GUI's thread list, or unpin
-// it with --pinned=false.
+// it with --pinned=false. It sets, as thread.archive does, so that the palette and a
+// page say which; the GUI's menus pass the opposite of the thread's pin.
 func threadPin(b ThreadBackend, idArg ArgSpec) Command {
 	return Command{
 		Name:        "thread.pin",
@@ -19,7 +20,7 @@ func threadPin(b ThreadBackend, idArg ArgSpec) Command {
 		Category:    "Thread",
 		Args: []ArgSpec{
 			positional(idArg),
-			{Name: "pinned", Type: Bool, Required: true, Description: "Pin (true) or unpin (false)"},
+			{Name: "pinned", Type: Bool, Default: "true", Description: "Pin (default) or unpin (false)"},
 		},
 		When: hasThread,
 		Run: func(ctx context.Context, c Context, a Args) (Result, error) {

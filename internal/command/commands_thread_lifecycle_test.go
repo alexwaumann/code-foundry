@@ -230,7 +230,10 @@ func TestThreadLifecycleCommands(t *testing.T) {
 			current:  &v1.Thread{Pinned: true},
 			wantMsg:  "pinned thread s5",
 			wantReqs: []proto.Message{&v1.PinThreadRequest{Id: "s5", Pinned: true}}},
-		{name: "pin needs pinned", cmd: "thread.pin", args: map[string]string{"id": "s5"}, wantErr: command.ErrInvalidArgs},
+		{name: "pin without pinned pins", cmd: "thread.pin", args: map[string]string{"id": "s5"},
+			current:  &v1.Thread{Pinned: true},
+			wantMsg:  "pinned thread s5",
+			wantReqs: []proto.Message{&v1.PinThreadRequest{Id: "s5", Pinned: true}}},
 		// The summary says what placement did with the primary (fuzz finding A7).
 		{name: "like: a worktree another thread has", cmd: "thread.new", args: map[string]string{"like": "s-0", "project": "web", "worktree": "/wt/web"},
 			placement: &v1.CreateThreadResponse{ExistingWorktree: true, SharedWith: "race-a (s-0)"},

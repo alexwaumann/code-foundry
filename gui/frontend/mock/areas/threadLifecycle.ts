@@ -535,8 +535,7 @@ function archiveConfirm(w: World, c: Ctx, a: Args): string {
   const t = w.threads.get(ids[0] ?? "");
   if (!t) return "";
   const s = msg(w, t);
-  const archiving = has(a, "archived") ? bool(a, "archived") : s.archivedAt === undefined;
-  return archiving ? archiveOneConfirm(w, c, s) : "";
+  return archiveTarget(a) ? archiveOneConfirm(w, c, s) : "";
 }
 
 /** removeConfirm. */
@@ -966,7 +965,7 @@ export const commands: AreaCommands = (w) => {
     verb("thread.pin", {
       when: hasThread,
       run: (c, a) => {
-        const s = msg(w, B.pin(w, a.id ?? "", bool(a, "pinned"), askingThread(c)));
+        const s = msg(w, B.pin(w, a.id ?? "", !has(a, "pinned") || bool(a, "pinned"), askingThread(c)));
         return out(result(`${s.pinned ? "pinned" : "unpinned"} thread ${threadLabel(s)}`));
       },
     }),

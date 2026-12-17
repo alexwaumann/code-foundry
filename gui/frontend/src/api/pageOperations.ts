@@ -958,7 +958,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
   }],
   ["thread.pin", {
     kind: "action", watch: false, needs: "thread", args: {
-      pinned: { type: "boolean", required: true },
+      pinned: { type: "boolean", required: false },
       id: { type: "string", required: false, thread: true },
     },
     argsLimit: 8192,

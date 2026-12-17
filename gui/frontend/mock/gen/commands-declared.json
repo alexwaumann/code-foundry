@@ -2613,9 +2613,6 @@
           "context": "thread",
           "required": true,
           "id": "thread"
-        },
-        "pinned": {
-          "required": true
         }
       }
     },

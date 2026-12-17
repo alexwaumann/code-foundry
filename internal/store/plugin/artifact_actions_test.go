@@ -93,7 +93,7 @@ func TestArtifactActions(t *testing.T) {
 	for _, tc := range []struct{ name, raw string }{
 		{"pr.viewer", "{}"}, {"pr.thread.ask", "{}"}, {"thread.get", `{"id":"s-abc"}`}, {"terminal.new", "{}"}, {"thread.remove", `{"id":"s-abc"}`},
 		{"plugin.enable", `{"name":"demo"}`}, {"surface.open", `{"surface":"main"}`}, {"companion.open", `{"task":"a"}`}, {"pr.merge ", target + "}"},
-		{"thread.pin", `{"id":"s-abc"}`}, {"thread.pin", `{"pinned":true}`}, {"thread.pin", `{"id":"suffix","pinned":true}`}, {"thread.pin", `{"id":"s-a,s-b","pinned":true}`},
+		{"thread.pin", `{"pinned":true}`}, {"thread.pin", `{"id":"suffix","pinned":true}`}, {"thread.pin", `{"id":"s-a,s-b","pinned":true}`},
 		{"thread.archive", `{"ids":"s-a,s-b"}`},
 		// What an older page sends whose commit is no longer where it looks: JSON has no undefined.
 		{"pr.merge", target + `,"method":"merge"}`}, {"pr.auto-merge", target + `,"method":"merge"}`},

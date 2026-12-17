@@ -7032,8 +7032,8 @@
         {
           "name": "pinned",
           "type": "ARG_TYPE_BOOL",
-          "required": true,
-          "description": "Pin (true) or unpin (false)"
+          "description": "Pin (default) or unpin (false)",
+          "defaultValue": "true"
         }
       ]
     },

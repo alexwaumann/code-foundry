@@ -992,7 +992,8 @@ export interface CommandTypes {
   }, NavigationResult];
   /** Pins the thread in the sidebar, or unpins it. */
   "thread.pin": [{
-    pinned: boolean;
+    /** false: unpin it. true if left out. */
+    pinned?: boolean;
     /** The thread. A plugin's page has one from its tab and leaves this out; any other page names it. */
     id?: string;
   }, null];
