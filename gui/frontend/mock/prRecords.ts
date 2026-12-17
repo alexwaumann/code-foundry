@@ -41,6 +41,13 @@ const requestedOf = (logins: unknown) => (Array.isArray(logins) ? (logins as unk
 
 const reviewOf = (r: Json) => ({ author: someone(r.author), state: r.state ?? "", submittedAt: r.submittedAt, commitSha: r.commitSha });
 
+/** A list of the first few of what GitHub counts, if it was counted. */
+function cut<T>(items: T[], total: unknown) {
+  if (total === undefined) return { items, more: false };
+  const n = Math.max(num(total), items.length);
+  return { items, more: n > items.length, total: n };
+}
+
 /** pullRequestOf: a pull request as the lists have it. */
 export function pullRequestOf(pr: Json) {
   return {
@@ -48,7 +55,11 @@ export function pullRequestOf(pr: Json) {
     title: pr.title, state: pr.state ?? "", draft: !!pr.draft, author: { login: pr.author }, crossRepository: !!pr.isCrossRepository,
     head: { repo: pr.headRepoSlug, branch: pr.headRef, sha: pr.headSha }, base: { branch: pr.baseRef, sha: pr.baseSha },
     ...(pr.checks ? { checks: rollupOf(pr.checks as Json) } : {}),
-    review: { decision: pr.reviewDecision ?? "", requested: requestedOf(pr.reviewRequests), latest: list(pr.latestReviews).map(reviewOf) },
+    review: {
+      decision: pr.reviewDecision ?? "",
+      requested: cut(requestedOf(pr.reviewRequests), pr.reviewRequestsTotal),
+      latest: cut(list(pr.latestReviews).map(reviewOf), pr.latestReviewsTotal),
+    },
     mergeable: pr.mergeable ?? "", mergeStatus: pr.mergeStateStatus ?? "",
     additions: num(pr.additions), deletions: num(pr.deletions), changedFiles: num(pr.changedFiles),
     commentCount: num(pr.commentCount), reviewCount: num(pr.reviewCount),

@@ -198,6 +198,12 @@ func pullRequestToProto(slug string, p *gh.PullRequest) *v1.PullRequest {
 		NodeId:            p.ID,
 		Revision:          float64(p.Revision),
 	}
+	if p.LatestReviewsTotal != nil {
+		out.LatestReviewsTotal = new(int32(*p.LatestReviewsTotal))
+	}
+	if p.ReviewRequestsTotal != nil {
+		out.ReviewRequestsTotal = new(int32(*p.ReviewRequestsTotal))
+	}
 	for _, r := range p.LatestReviews {
 		out.LatestReviews = append(out.LatestReviews, &v1.PullRequestReview{
 			Author:      r.Author,

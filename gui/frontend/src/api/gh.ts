@@ -92,9 +92,13 @@ export interface PullRequestView {
   changedFiles: number;
   comments: number;
   reviews: number;
+  /** The first 10 of them. */
   latestReviews: ReviewEntryView[];
-  /** Pending review requests: logins and "org/team". */
+  /** Pending review requests: logins and "org/team". The first 10 of them. */
   reviewRequests: string[];
+  /** How many of each GitHub has; undefined where it was not counted (a closed pull request). */
+  latestReviewsTotal?: number;
+  reviewRequestsTotal?: number;
   isCrossRepository: boolean;
   /** "owner/name" of the head repository (open pull requests only); "" when unknown or the fork was deleted. */
   headRepoSlug: string;
@@ -449,6 +453,8 @@ export function toPullRequestView(p: PullRequest): PullRequestView {
     reviews: p.reviewCount,
     latestReviews: p.latestReviews.map((r) => ({ author: r.author, state: enumName(PullRequestReviewState, r.state), submittedAtMs: ms(r.submittedAt), commitSha: r.commitSha })),
     reviewRequests: p.reviewRequests,
+    latestReviewsTotal: p.latestReviewsTotal,
+    reviewRequestsTotal: p.reviewRequestsTotal,
     isCrossRepository: p.isCrossRepository,
     headRepoSlug: p.headRepoSlug,
     partial: p.partial,

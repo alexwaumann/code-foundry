@@ -6059,11 +6059,11 @@
         },
         {
           "name": "requested",
-          "type": "Reviewer[]"
+          "type": "Reviewers"
         },
         {
           "name": "latest",
-          "type": "Review[]"
+          "type": "Reviews"
         }
       ]
     },
@@ -6401,6 +6401,42 @@
       "values": [
         "user",
         "team"
+      ]
+    },
+    "Reviewers": {
+      "fields": [
+        {
+          "name": "items",
+          "type": "Reviewer[]"
+        },
+        {
+          "name": "more",
+          "type": "boolean"
+        },
+        {
+          "name": "total",
+          "type": "number",
+          "optional": true,
+          "empty": true
+        }
+      ]
+    },
+    "Reviews": {
+      "fields": [
+        {
+          "name": "items",
+          "type": "Review[]"
+        },
+        {
+          "name": "more",
+          "type": "boolean"
+        },
+        {
+          "name": "total",
+          "type": "number",
+          "optional": true,
+          "empty": true
+        }
       ]
     },
     "SearchActivityState": {

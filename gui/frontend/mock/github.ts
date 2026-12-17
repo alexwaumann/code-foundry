@@ -58,6 +58,9 @@ export interface PrInit {
   reviewRequests?: string[];
   /** Each reviewer's latest review; commitSha is the head it was submitted on ("" when GitHub has none). */
   latestReviews?: { author: string; state: PullRequestReviewState; submittedAt?: Timestamp; commitSha: string }[];
+  /** How many of each GitHub has, where it has more than the lists above: the record counts the lists otherwise (mock/ghRecords.ts). */
+  latestReviewsTotal?: number;
+  reviewRequestsTotal?: number;
   /**
    * The store's gh.PullRequest.ReviewCommits (not on the wire): its reviews' commits were read, so
    * a review's commit is known; the GitHub notifications' review-again and changes-requested
@@ -269,7 +272,7 @@ export class GhWorld {
     // open PRs in the two tracked repositories, and every PR merged in them this week.
     const repos = `(repo:${cf} OR repo:${gp})`; // github.com ANDs repeated repo: qualifiers
     const projectOpen = [
-      this.pr(cf, 148, "feat(prs): per-project open pull requests", { author: "teammate-kim", headRef: "prs-per-project", reviewRequests: ["teammate-lee", "someone"], checks: rollup(CheckRollupState.SUCCESS, 30), additions: 412, deletions: 58, changedFiles: 14, commentCount: 3, reviewCount: 0, ageMs: 50 * MIN }),
+      this.pr(cf, 148, "feat(prs): per-project open pull requests", { author: "teammate-kim", headRef: "prs-per-project", reviewRequests: ["teammate-lee", "someone"], reviewRequestsTotal: 12, checks: rollup(CheckRollupState.SUCCESS, 30), additions: 412, deletions: 58, changedFiles: 14, commentCount: 3, reviewCount: 0, ageMs: 50 * MIN }),
       this.pr(cf, 149, "feat(usage): weekly totals on the Usage page", { author: "teammate-kim", headRef: "usage-weekly", draft: true, checks: rollup(CheckRollupState.PENDING, 8, 0, 22), additions: 188, deletions: 20, changedFiles: 6, commentCount: 0, reviewCount: 0, ageMs: 4 * HOUR }),
       this.pr(gp, 16, "fix: font fallback on Linux", {
         author: "someone",

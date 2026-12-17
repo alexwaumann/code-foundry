@@ -284,8 +284,12 @@ type PullRequest struct {
 	// Open pull requests only (closed and merged ones are fetched with the summary).
 	Comments int `json:"comments,omitempty"`
 	Reviews  int `json:"reviews,omitempty"`
-	// LatestReviews is each reviewer's latest review (up to 10).
+	// LatestReviews is each reviewer's latest review: the first detailNodes of them.
 	LatestReviews []Review `json:"latestReviews,omitempty"`
+	// LatestReviewsTotal and ReviewRequestsTotal are how many of each GitHub has. Nil where
+	// they were not fetched: a closed pull request, and a cache written before they were.
+	LatestReviewsTotal  *int `json:"latestReviewsTotal,omitempty"`
+	ReviewRequestsTotal *int `json:"reviewRequestsTotal,omitempty"`
 	// ReviewCommits: LatestReviews were fetched with each review's commit. False in a
 	// cache written before they were, so the poll refetches such an open pull request
 	// once (records.needsRead).

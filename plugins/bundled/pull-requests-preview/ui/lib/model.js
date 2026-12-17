@@ -41,9 +41,11 @@ export function state(pr) {
         return status("Draft");
     if (pr.partial)
         return status("Partial data");
-    if (requested.length && decision !== "approved")
-        return status("Awaiting review · " + requested.length);
-    if (!requested.length && !latest.length && decision !== "approved")
+    // Counted by GitHub where it was: the lists have the first few.
+    const asked = requested.total ?? requested.items.length, reviewed = latest.total ?? latest.items.length;
+    if (asked && decision !== "approved")
+        return status("Awaiting review · " + asked);
+    if (!asked && !reviewed && decision !== "approved")
         return status("No reviewers");
     if (running)
         return status("Checks running", "warning");
@@ -68,15 +70,16 @@ export function queues(d) {
     }
     for (const pr of d.reviewRequested.items) {
         if (include(pr)) {
+            // A request of the viewer's own may be past the first few: only a whole list says it is a team's.
             const { requested } = pr.review;
-            const team = viewer && requested.length && !requested.some(r => r.kind === "user" && r.login.toLowerCase() === viewer);
+            const team = viewer && requested.items.length && !requested.more && !requested.items.some(r => r.kind === "user" && r.login.toLowerCase() === viewer);
             rows.needs.push(row(pr, team ? "Team request" : "Requested"));
         }
     }
     for (const pr of d.reviewed.items) {
         if (!include(pr))
             continue;
-        const mine = pr.review.latest.find(r => r.author?.login?.toLowerCase() === viewer);
+        const mine = pr.review.latest.items.find(r => r.author?.login?.toLowerCase() === viewer);
         if (mine && pr.head.sha && mine.commitSha !== pr.head.sha)
             rows.needs.push(row(pr, "New commits"));
         else if (mine?.state === "dismissed")

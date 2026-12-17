@@ -50,8 +50,10 @@ export function reviewQueue(requested: readonly PullRequestView[], reviewed: rea
   for (const pr of requested) {
     if (seen.has(prId(pr))) continue;
     seen.add(prId(pr));
-    // Requests not known (a partial row, no viewer yet): plainly "requested".
-    const viaTeam = viewer !== "" && pr.reviewRequests.length > 0 && !pr.reviewRequests.some((r) => sameLogin(r, viewer));
+    // Requests not known (a partial row, no viewer yet, the viewer's own maybe past the first few
+    // that the list has): plainly "requested".
+    const whole = (pr.reviewRequestsTotal ?? 0) <= pr.reviewRequests.length;
+    const viaTeam = viewer !== "" && whole && pr.reviewRequests.length > 0 && !pr.reviewRequests.some((r) => sameLogin(r, viewer));
     needs.push({ pr, why: viaTeam ? "requested_team" : "requested" });
   }
   for (const pr of reviewed) {

@@ -277,6 +277,12 @@ func TestNeedsRead(t *testing.T) {
 		{"open, stored as summary", func(p *PullRequest) { p.Mergeable, p.MergeStateStatus = "", "" }, nil, true, true},
 		{"reviews without commits", func(p *PullRequest) { p.LatestReviews, p.ReviewCommits = []Review{{Author: "a"}}, false }, nil, true, true},
 		{"reviews with commits", func(p *PullRequest) { p.LatestReviews, p.ReviewCommits = []Review{{Author: "a"}}, true }, nil, true, false},
+		{"ten requests, not counted", func(p *PullRequest) { p.ReviewRequests = make([]string, detailNodes) }, nil, true, true},
+		{"ten requests, counted", func(p *PullRequest) { p.ReviewRequests, p.ReviewRequestsTotal = make([]string, detailNodes), new(12) }, nil, true, false},
+		{"fewer requests, not counted", func(p *PullRequest) { p.ReviewRequests = make([]string, detailNodes-1) }, nil, true, false},
+		{"ten reviews, not counted", func(p *PullRequest) {
+			p.LatestReviews, p.ReviewCommits = make([]Review, detailNodes), true
+		}, nil, true, true},
 		{"merged, reviews without commits", func(p *PullRequest) {
 			p.State, p.LatestReviews, p.ReviewCommits = PullRequestMerged, []Review{{Author: "a"}}, false
 		}, func(f *prFingerprint) { f.State = PullRequestMerged }, true, false},

@@ -114,9 +114,11 @@ fragment PullRequestDetail on PullRequest {
   totalCommentsCount
   reviews { totalCount }
   latestReviews(first: 10) {
+    totalCount
     nodes { author { login } state submittedAt commit { oid } }
   }
   reviewRequests(first: 10) {
+    totalCount
     nodes {
       requestedReviewer {
         __typename

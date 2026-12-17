@@ -39,6 +39,8 @@ describe("authoredStatus", () => {
     ["blocked on required checks running", { mergeState: "blocked", checks: running, latestReviews: [] , reviewRequests: ["kim"], review: "approved" }, "ci_running", "CI running"],
     ["draft", { draft: true, mergeState: "draft" }, "draft", "Draft"],
     ["awaiting review", { review: "review_required", reviewRequests: ["kim"], mergeState: "clean" }, "awaiting_review", "Awaiting review · 1"],
+    ["awaiting more reviewers than the list has", { review: "review_required", reviewRequests: ["kim"], reviewRequestsTotal: 12, mergeState: "clean" }, "awaiting_review", "Awaiting review · 12"],
+    ["reviewed past the list's first few", { review: "review_required", latestReviews: [], latestReviewsTotal: 11, mergeState: "clean" }, "open", "Open"],
     ["approved with a request still pending: not awaiting", { reviewRequests: ["kim"] }, "ready", "Ready to merge"],
     ["no reviewers, no decision", { review: null, latestReviews: [] }, "no_reviewers", "No reviewers"],
     ["checks running", { checks: running }, "ci_running", "CI running"],

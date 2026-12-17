@@ -1,6 +1,7 @@
 package gh
 
 import (
+	"encoding/json"
 	"errors"
 	"testing"
 )
@@ -130,4 +131,38 @@ func TestMapContext(t *testing.T) {
 			}
 		})
 	}
+}
+
+// The lists of reviews and requests are the first few of what GitHub counts: a pull request
+// read without them has no count.
+func TestDecodeReviewCounts(t *testing.T) {
+	for _, tc := range []struct {
+		name             string
+		json             string
+		latest, requests *int
+	}{
+		{"read with the summary", `{"number":1}`, nil, nil},
+		{"none", `{"number":1,"latestReviews":{"totalCount":0,"nodes":[]},"reviewRequests":{"totalCount":0,"nodes":[]}}`, new(0), new(0)},
+		{"more than the first", `{"number":1,"latestReviews":{"totalCount":14,"nodes":[{"author":{"login":"kim"},"state":"APPROVED"}]},
+			"reviewRequests":{"totalCount":11,"nodes":[{"requestedReviewer":{"__typename":"User","login":"ada"}}]}}`, new(14), new(11)},
+		{"a count that says fewer than the list", `{"number":1,"latestReviews":{"nodes":[{"author":{"login":"kim"},"state":"APPROVED"}]}}`, new(1), nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var p pullRequestJSON
+			if err := json.Unmarshal([]byte(tc.json), &p); err != nil {
+				t.Fatal(err)
+			}
+			pr := mapPullRequest(&p)
+			if !sameCount(pr.LatestReviewsTotal, tc.latest) || !sameCount(pr.ReviewRequestsTotal, tc.requests) {
+				t.Errorf("counts %v, %v; want %v, %v", deref(pr.LatestReviewsTotal), deref(pr.ReviewRequestsTotal), deref(tc.latest), deref(tc.requests))
+			}
+		})
+	}
+}
+
+func deref(n *int) any {
+	if n == nil {
+		return nil
+	}
+	return *n
 }
