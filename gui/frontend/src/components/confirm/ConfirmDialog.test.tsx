@@ -238,7 +238,7 @@ describe("ConfirmDialog", () => {
     render(<ConfirmDialog />);
     let done!: Promise<boolean>;
     act(() => {
-      done = runCommand("pr.merge", { "repo-slug": "o/r", number: "142", method: "squash" }, ctx);
+      done = runCommand("pr.merge", { repo: "o/r", number: "142", method: "squash" }, ctx);
     });
     expect((await screen.findByTestId("confirm-dialog")).dataset.tone).toBe("success");
     fireEvent.click(screen.getByTestId("confirm-cancel"));

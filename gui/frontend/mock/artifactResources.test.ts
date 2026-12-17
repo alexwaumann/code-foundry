@@ -9,7 +9,7 @@ import { pageOperations } from "../src/api/pageOperations";
 import { ArtifactResourceQuerySchema, type ArtifactResourceQuery } from "../src/gen/codefoundry/v1/page_pb";
 import { PageCallFailureSchema } from "../src/gen/codefoundry/v1/plugin_pb";
 import type {
-  CheckoutChanges, CommitDetails, DiffPart, GetDashboardResponse, GitComparison, GitFileVersion, GitHistory, ProjectRefs, ProjectWorktrees, PublishOwners, PullRequestChecks, PullRequestImage, ThreadListResult, ThreadSummary, Worktree,
+  CheckoutChanges, CommitDetails, DiffPart, Dashboard, GitComparison, GitFileVersion, GitHistory, ProjectRefs, ProjectWorktrees, PublishOwners, PullRequestChecks, PullRequestImage, ThreadListResult, ThreadSummary, Worktree,
 } from "../src/pagelib/operations";
 import { artifactCaller, artifactResource } from "./artifactResources";
 import { MockFiles } from "./files";
@@ -70,8 +70,10 @@ it.each(readdirSync(results).flatMap(op => readdirSync(new URL(op + "/", results
 it("gives what is declared and nothing else, with the zero values the daemon writes", () => {
   expect(declaredResult("thread.get", { id: "s", flags: [{ reason: "private" }], seedPending: true, pinned: false, labels: [], createdAt: "2026-01-01T00:00:00.12Z" }))
     .toEqual({ id: "s", projectIds: [], checkouts: [], linkedPullRequests: [], labels: [], createdAt: "2026-01-01T00:00:00.120Z" });
-  expect(declaredResult("pr.checks", { repo: "o/r", number: 7, checks: [{ name: "ci", status: "queued" }] }))
-    .toEqual({ repo: "o/r", number: 7, checks: [{ name: "ci", status: "queued", provider: "" }] });
+  expect(declaredResult("pr.checks", { repo: "o/r", number: 7, checks: { items: [{ name: "ci", status: "queued" }] } })).toEqual({
+    repo: "o/r", number: 7,
+    checks: { total: 0, passed: 0, failed: 0, pending: 0, skipped: 0, items: [{ name: "ci", status: "queued", provider: "" }], more: false },
+  });
   expect(declaredResult("thread.list", {})).toEqual({ items: [], more: false, total: 0, depths: [] });
   // An empty file is not a file that is not there.
   const file = { exists: true, etag: "r", size: 0, binary: false, submodule: false, truncated: false };
@@ -119,7 +121,7 @@ it("refuses arguments as the daemon does", async () => {
     ["pr.detail", { repo, number: 0 }, 'invalid pr.detail argument "number": expected at least 1'],
     ["pr.diff", { repo, number, headSha: "HEAD" }, "expected the full pull request head SHA"],
     ["pr.diff", { repo, number, headSha, baseSha: "main" }, "expected the full pull request base SHA"],
-    ["pr.diff", { repo, number, headSha, part: 1 }, "expected the first diff part or its revision and a continuation"],
+    ["pr.diff", { repo, number, headSha, part: 1 }, "expected the first diff part, or its etag and a later part"],
     ["pr.file", { repo, number, headSha, path: "../x" }, "expected a repository-relative file path"],
     ["pr.image", { repo, number, url: "https://example.com/x.png" }, "expected a GitHub image URL"],
     ["pr.checks", {}, "name a pull request with repo and number"],
@@ -132,18 +134,18 @@ it("refuses arguments as the daemon does", async () => {
 
 it("gives a page the fields it selects, in the declared shape", async () => {
   const { read, failure } = trustedPage();
-  const { authored, viewer } = await read<GetDashboardResponse>("pr.dashboard");
-  expect(await read("pr.dashboard", {}, ["viewer.login", "authored.checks.state", "authored.number"])).toEqual({
-    viewer: { login: viewer?.login }, authored: authored.map(({ number, checks }) => ({ number, ...(checks && { checks: { state: checks.state } }) })),
+  const { authored, account } = await read<Dashboard>("pr.dashboard");
+  expect(await read("pr.dashboard", {}, ["account.login", "authored.items.checks.state", "authored.items.number"])).toEqual({
+    account: { login: account?.login }, authored: { items: authored.items.map(({ number, checks }) => ({ number, ...(checks && { checks: { state: checks.state } }) })) },
   });
-  expect(await read("pr.dashboard", {}, ["authored.number", "authored"])).toEqual({ authored });
+  expect(await read("pr.dashboard", {}, ["authored.items.number", "authored"])).toEqual({ authored });
   expect(await read("pr.dashboard", {}, [])).toHaveProperty("fetchedAt");
   for (const [paths, text] of [
     [["authored.nope"], 'pr.dashboard has no field "authored.nope" to select'],
-    [["authored.number.x"], 'pr.dashboard has no field "authored.number.x" to select'],
-    [["viewer", ""], 'pr.dashboard has no field "" to select'],
+    [["authored.items.number.x"], 'pr.dashboard has no field "authored.items.number.x" to select'],
+    [["account", ""], 'pr.dashboard has no field "" to select'],
     [["x".repeat(257)], "a path of select is at most 256 characters"],
-    [Array.from({ length: 513 }, () => "viewer"), "select takes at most 512 fields"],
+    [Array.from({ length: 513 }, () => "account"), "select takes at most 512 fields"],
   ] as const) {
     expect(await failure("pr.dashboard", {}, paths), paths[0]).toEqual({ text, code: "invalid", refused: true });
   }
@@ -155,12 +157,12 @@ it("tells a watch only of the fields it selects", async () => {
   const stop = new AbortController();
   const watch = (select?: string[]) => {
     const updates = follow(world, query("pr.dashboard", {}, select), stop.signal);
-    return async () => JSON.parse(((await updates.next()).value as { dataJson: string }).dataJson) as GetDashboardResponse;
+    return async () => JSON.parse(((await updates.next()).value as { dataJson: string }).dataJson) as Dashboard;
   };
-  const whole = watch(), titles = watch(["authored.title"]);
+  const whole = watch(), titles = watch(["authored.items.title"]);
   const before = await whole();
   const { authored } = await titles();
-  expect(authored.length).toBeGreaterThan(1);
+  expect(authored.items.length).toBeGreaterThan(1);
   const next = titles(); // asked before the polls: it hears of each as it comes
   // A poll that found nothing new moves the clock alone, which only the whole value has.
   const poll = async (second: number) => {
@@ -171,7 +173,7 @@ it("tells a watch only of the fields it selects", async () => {
   for (const second of [1, 2, 3]) expect(await poll(second)).toEqual({ ...before, fetchedAt: `2030-01-01T00:00:0${String(second)}Z` });
   gh.dashboard = { ...gh.dashboard, authored: gh.dashboard.authored.map((pr, i) => i ? pr : { ...pr, title: "Renamed" }) };
   await poll(4);
-  expect(await next).toEqual({ authored: [{ title: "Renamed" }, ...authored.slice(1)] });
+  expect(await next).toEqual({ authored: { items: [{ title: "Renamed" }, ...authored.items.slice(1)] } });
   stop.abort();
 });
 
@@ -208,11 +210,11 @@ it("reads threads, checks and patches of the mock's world", async () => {
 
   const checks = await read<PullRequestChecks>("pr.checks", { ...withChecks, repo: repo.toUpperCase() });
   expect(checks).toMatchObject(withChecks);
-  expect(checks.checks).toHaveLength(7);
+  expect(checks.checks.items).toHaveLength(7);
 
   const whole = await read<DiffPart>("pr.diff", { repo, number, headSha });
   expect(whole).toMatchObject({ headSha, more: false });
-  expect(Buffer.from(whole.contents, "base64").toString()).toContain("diff --git");
+  expect(whole.text).toContain("diff --git");
   expect(await read("pr.diff", { repo, number, headSha, baseSha: whole.baseSha.toUpperCase() })).toEqual(whole);
 });
 

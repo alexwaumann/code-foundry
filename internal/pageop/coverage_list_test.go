@@ -26,7 +26,7 @@ var covered = map[string][]string{
 	"rpc Gh.GetBranchPullRequests":         {"pr.branch"},
 	"rpc Gh.GetBranchesPullRequests":       {"pr.branch"},
 	"rpc Gh.GetDashboard":                  {"pr.dashboard"},
-	"rpc Gh.GetPullRequest":                {"pr.checks", "pr.summary"},
+	"rpc Gh.GetPullRequest":                {"pr.checks", "pr.get"},
 	"rpc Gh.GetPullRequestDetail":          {"pr.detail"},
 	"rpc Gh.GetPullRequestDiff":            {"pr.diff"}, // the patch between two commits is always the same
 	"rpc Gh.GetPullRequestFile":            {"pr.file", "pr.image"},
@@ -116,10 +116,10 @@ var covered = map[string][]string{
 	// What was asked of a review is in reviewRequests, and of the user in the dashboard's
 	// reviewRequested. Each other change it names is a field whose value before the watcher has,
 	// and one that appeared is a row that was not there.
-	"topic gh.PullRequestChanged":       {"pr.summary", "pr.dashboard", "pr.branch"},
+	"topic gh.PullRequestChanged":       {"pr.get", "pr.dashboard", "pr.branch"},
 	"topic gh.PullRequestDetailUpdated": {"pr.detail"},
-	"topic gh.PullRequestUpdated":       {"pr.summary", "pr.checks"},
-	"topic gh.PullRequestLanded":        {"pr.summary"},
+	"topic gh.PullRequestUpdated":       {"pr.get", "pr.checks"},
+	"topic gh.PullRequestLanded":        {"pr.get"},
 	"topic gh.RepoActivityUpdated":      {"repo.activity"},
 	"topic gh.ViewerUpdated":            {"pr.viewer"},
 	"topic project.CheckoutChanged":     {"git.changes", "git.refs"},
@@ -196,22 +196,51 @@ var records = map[string]record{
 		as:       map[string]string{"png": "contents"},
 		without:  map[string]string{"bundleId": "the app that was asked for"},
 	},
-	"PullRequest": {resource: "pr.summary"},
-	"PullRequestDetail": {
-		resource: "pr.detail", at: "detail",
+	"PullRequest": {
+		resource: "pr.get",
 		as: map[string]string{
-			"pullRequest": "summary", "commits": "commit.commits", "commitCount": "commit.commitCount",
-			"checks": "commit.checkRuns", "checksTruncated": "commit.checkRunsTruncated",
+			"repoSlug": "repo", "nodeId": "id", "author": "author.login", "isCrossRepository": "crossRepository",
+			"headRepoSlug": "head.repo", "headRef": "head.branch", "headSha": "head.sha", "baseRef": "base.branch", "baseSha": "base.sha",
+			"reviewDecision": "review.decision", "reviewRequests": "review.requested", "latestReviews": "review.latest",
+			"mergeStateStatus": "mergeStatus",
 		},
 	},
-	"PullRequestLabel":        {resource: "pr.detail", at: "detail.labels"},
-	"PullRequestReviewer":     {resource: "pr.detail", at: "detail.reviewers"},
-	"PullRequestComment":      {resource: "pr.detail", at: "detail.comments"},
-	"PullRequestReviewThread": {resource: "pr.detail", at: "detail.reviewThreads"},
-	"PullRequestCommit":       {resource: "pr.detail", at: "detail.commit.commits"},
-	"CheckRun":                {resource: "pr.detail", at: "detail.commit.checkRuns"},
-	"DefaultBranchStatus":     {resource: "repo.activity", at: "defaultBranch"},
-	"GitHubRepository":        {resource: "repo.get"},
+	"PullRequestDetail": {
+		resource: "pr.detail",
+		as: map[string]string{
+			"nodeId": "pullRequest.id", "commits": "commit.commits.items", "commitCount": "commit.commits.total",
+			"checks": "commit.checks.items", "checksTruncated": "commit.checks.more",
+			"labelsTruncated": "labels.more", "reviewersTruncated": "reviewers.more", "commentsTruncated": "comments.more",
+			"reviewThreadsTruncated": "reviewThreads.more",
+			"viewerCanUpdate":        "viewer.canUpdate", "viewerCanClose": "viewer.canClose", "viewerCanReopen": "viewer.canReopen",
+			"viewerPermission": "viewer.permission", "mergeMethodsAllowed": "merging.methods", "autoMergeAllowed": "merging.autoMerge.allowed",
+			"autoMergeEnabled": "merging.autoMerge.enabled", "autoMergeMethod": "merging.autoMerge.method", "mergedBy": "mergedBy.login",
+			"lastError": "error", "fetchFailed": "error",
+		},
+	},
+	"PullRequestLabel": {resource: "pr.detail", at: "labels.items"},
+	"PullRequestReviewer": {
+		resource: "pr.detail", at: "reviewers.items",
+		as: map[string]string{"isTeam": "kind", "isBot": "bot"},
+	},
+	"PullRequestComment": {
+		resource: "pr.detail", at: "comments.items",
+		as: map[string]string{"author": "author.login", "authorIsBot": "author.bot", "authorAvatarUrl": "author.avatarUrl"},
+	},
+	"PullRequestReviewThread": {
+		resource: "pr.detail", at: "reviewThreads.items",
+		as: map[string]string{"isResolved": "resolved", "isOutdated": "outdated", "comments": "comments.items", "commentsTruncated": "comments.more"},
+	},
+	"PullRequestCommit": {
+		resource: "pr.detail", at: "commit.commits.items",
+		as: map[string]string{"authorLogin": "author.login", "authorName": "author.name"},
+	},
+	"CheckRun": {resource: "pr.detail", at: "commit.checks.items", as: map[string]string{"completedAt": "endedAt"}},
+	"DefaultBranchStatus": {
+		resource: "repo.activity", at: "defaultBranch",
+		as: map[string]string{"rollup": "checks", "lastError": "error"},
+	},
+	"GitHubRepository": {resource: "repo.get", as: map[string]string{"isArchived": "archived", "isFork": "fork"}},
 	"Project": {
 		resource: "project.list", at: "projects",
 		as: map[string]string{"remotes": "git.worktrees remotes", "worktrees": "git.worktrees worktrees", "githubSlug": "repo"},

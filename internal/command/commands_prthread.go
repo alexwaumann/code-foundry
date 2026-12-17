@@ -253,12 +253,12 @@ func RegisterPullRequestThreads(r *Registry, d PullRequestThreadDeps) error {
 			return nil, connect.NewError(connect.CodeUnimplemented, errors.New("clone is not configured"))
 		}
 	}
-	slug := ArgSpec{Name: "repo-slug", Type: String, Required: true, Positional: true, Description: `GitHub repository, "owner/name"`}
+	slug := ArgSpec{Name: "repo", Type: String, Required: true, Positional: true, Description: `GitHub repository, "owner/name"`}
 	number := ArgSpec{Name: "number", Type: Int, Required: true, Positional: true, Description: "Pull request number"}
 	// Not context-bound: an explicit worktree must be told apart from the active one,
 	// which pr.ask and pr.explain use only when it is a clone of the slug and
 	// pr.fix.findings and pr.task ignore.
-	worktree := ArgSpec{Name: "worktree", Type: Path, Description: "Worktree to start the thread in (default: picked from the registered clones of repo-slug and the pull request's branch)"}
+	worktree := ArgSpec{Name: "worktree", Type: Path, Description: "Worktree to start the thread in (default: picked from the registered clones of repo and the pull request's branch)"}
 	model := ArgSpec{Name: "model", Type: Enum, Enum: ThreadModels, Description: threadModelHelp + " (default: settings threads.default_model, else Claude's default)"}
 	effort := ArgSpec{Name: "effort", Type: Enum, Enum: ThreadEfforts, Description: "Reasoning level (default: settings threads.default_effort, else Claude's default)"}
 
@@ -266,7 +266,7 @@ func RegisterPullRequestThreads(r *Registry, d PullRequestThreadDeps) error {
 		if err := checkPullRequestArgs(a); err != nil {
 			return Result{}, err
 		}
-		s, n := strings.TrimSpace(a.String("repo-slug")), a.Int("number")
+		s, n := strings.TrimSpace(a.String("repo")), a.Int("number")
 		detail, err := d.readPR(ctx, s, n, kind == prThreadFix)
 		if err != nil {
 			return Result{}, err

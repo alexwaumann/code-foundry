@@ -118,7 +118,7 @@ func TestEverydayVerbsRunUnaskedFromAPage(t *testing.T) {
 		{"a folder to add", "project.add", map[string]string{"path": "/w/repo"}, `project.add --path "/w/repo"`},
 		{"a folder of repositories", "project.add-workspace", map[string]string{"folder": "/w"}, `project.add-workspace --folder "/w"`},
 		{"a fetch", "git.fetch", map[string]string{"worktree": "/w"}, `git.fetch --worktree "/w"`},
-		{"ready for review", "pr.ready", map[string]string{"repo-slug": "o/r", "number": "1"}, `pr.ready --repo-slug "o/r" --number 1`},
+		{"ready for review", "pr.ready", map[string]string{"repo": "o/r", "number": "1"}, `pr.ready --repo "o/r" --number 1`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

@@ -64,7 +64,7 @@ type DataErrorData struct {
 //	pr, err := pluginsdk.Read(ctx, h, pageapi.PRDetail, pageapi.PullRequestTarget{Repo: "o/r", Number: 7})
 //
 // With paths it selects fields of the result: dotted names as they are in JSON, which go
-// through a list to each of its elements ("detail.summary.title", "detail.commit.checkRuns.name").
+// through a list to each of its elements ("pullRequest.title", "commit.checks.items.name").
 // The result has those fields alone, and the others are zero. A path that the result does not
 // have is refused.
 //
@@ -103,7 +103,7 @@ type Update[R any] struct {
 // hears of nothing but a change in those. Everybody who watches the same resource with the same
 // arguments shares the host's work, whatever they select.
 //
-//	updates, err := pluginsdk.Watch(ctx, h, pageapi.PRDetail, target, "detail.summary.title")
+//	updates, err := pluginsdk.Watch(ctx, h, pageapi.PRDetail, target, "pullRequest.title")
 //	for u := range updates {
 //
 // It ends, and the channel closes, with ctx or the plugin's process. The process ends with the

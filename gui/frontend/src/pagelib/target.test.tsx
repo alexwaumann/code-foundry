@@ -153,8 +153,8 @@ describe("another target for a page that is up", () => {
     deliver("snapshot", snap);
     const calls = [
       ...Array.from({ length: 9 }, () => view.read("pr.viewer")),
-      view.invoke("pr.comment", { "repo-slug": "o/r", number: 1, body: "Hi" } as never),
-      view.invoke("pr.comment", { "repo-slug": "o/r", number: 1, body: "Sure" } as never, { yes: true }),
+      view.invoke("pr.comment", { repo: "o/r", number: 1, body: "Hi" }),
+      view.invoke("pr.comment", { repo: "o/r", number: 1, body: "Sure" }, { yes: true }),
       view.fetch("https://api.test/"),
       ...Array.from({ length: 8 }, () => view.fetch("https://api.test/waiting")),
     ];
@@ -231,7 +231,7 @@ describe("another target for a page that is up", () => {
     const { view, deliver, named } = await loadSDK();
     const calls = () => {
       void view.read("pr.viewer");
-      void view.invoke("pr.comment", { "repo-slug": "o/r", number: 1, body: "Hi" } as never);
+      void view.invoke("pr.comment", { repo: "o/r", number: 1, body: "Hi" });
       void view.fetch("https://api.test/");
       void view.act("click");
       view.watch("pr.viewer", {}, () => {});

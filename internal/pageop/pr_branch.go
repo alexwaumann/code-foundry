@@ -14,7 +14,7 @@ import (
 )
 
 func init() {
-	provide(func(d Deps) plugin.Provider { return plugin.WatchedMessage(pageapi.PRBranch, prBranch{d}) })
+	provide(func(d Deps) plugin.Provider { return plugin.Watched(pageapi.PRBranch, prBranch{d}) })
 }
 
 // prBranch is the user's pull requests for one branch, from the GitHub store's cache. A read
@@ -33,8 +33,12 @@ func (prBranch) Normalize(a *pageapi.PRBranchArgs) error {
 	return nil
 }
 
-func (p prBranch) Read(ctx context.Context, a pageapi.PRBranchArgs) (*v1.GetBranchPullRequestsResponse, error) {
-	return answer(p.Gh.GetBranchPullRequests(ctx, connect.NewRequest(&v1.GetBranchPullRequestsRequest{RepoSlug: a.Repo, HeadRef: a.Branch})))
+func (p prBranch) Read(ctx context.Context, a pageapi.PRBranchArgs) (pageapi.BranchPullRequests, error) {
+	b, err := answer(p.Gh.GetBranchPullRequests(ctx, connect.NewRequest(&v1.GetBranchPullRequestsRequest{RepoSlug: a.Repo, HeadRef: a.Branch})))
+	if err != nil {
+		return pageapi.BranchPullRequests{}, err
+	}
+	return branchOf(b), nil
 }
 
 func (p prBranch) Changes(a pageapi.PRBranchArgs) []plugin.Change {

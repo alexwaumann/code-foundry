@@ -193,7 +193,7 @@ func TestPullRequestChangesInOneMessage(t *testing.T) {
 		d := deps()
 		g := &oneRecord{title: "title 0", behind: 30 * time.Millisecond}
 		d.Gh, d.PullRequests = g, g
-		p := showing(t, d, `pr.summary {"repo":"o/r","number":7}`, `pr.dashboard {}`, `pr.detail {"repo":"o/r","number":7}`)
+		p := showing(t, d, `pr.get {"repo":"o/r","number":7}`, `pr.dashboard {}`, `pr.detail {"repo":"o/r","number":7}`)
 		for n := range 5 {
 			title := fmt.Sprint("title ", n+1)
 			g.rename(d.Bus, title)

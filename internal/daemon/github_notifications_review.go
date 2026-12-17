@@ -92,7 +92,7 @@ const (
 const taskVerb = "pr.task"
 
 func reviewTaskAction(label string, p gh.PullRequest, args map[string]string) notification.ActionSpec {
-	a := map[string]string{"repo-slug": ghRepoName(p), "number": strconv.Itoa(p.Number), "kind": "review-request"}
+	a := map[string]string{"repo": ghRepoName(p), "number": strconv.Itoa(p.Number), "kind": "review-request"}
 	for k, v := range args {
 		a[k] = v
 	}

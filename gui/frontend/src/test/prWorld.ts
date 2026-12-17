@@ -606,7 +606,7 @@ class PrWorld {
   }
 
   private target(inv: Invocation): [string, number, PullRequestDetailView] {
-    const slug = inv.args["repo-slug"] ?? "";
+    const slug = inv.args.repo ?? "";
     const n = Number(inv.args.number);
     const d = this.details.get(key(slug, n));
     if (!d) throw new ConnectError(`Could not resolve to a PullRequest with the number of ${String(n)}.`, Code.NotFound);

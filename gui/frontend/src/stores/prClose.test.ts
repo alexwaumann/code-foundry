@@ -81,7 +81,7 @@ describe("closePullRequest / reopenPullRequest", () => {
     await expect(reopenPullRequest(ref)).resolves.toBe(false);
     await expect(closePullRequest(ref)).resolves.toBe(false);
     expect(invokeCommand).toHaveBeenCalledTimes(1);
-    expect(invokeCommand).toHaveBeenCalledWith("pr.close", expect.anything(), { "repo-slug": SLUG, number: "5" });
+    expect(invokeCommand).toHaveBeenCalledWith("pr.close", expect.anything(), { repo: SLUG, number: "5" });
     expect(busy()).toBe("close");
     reread.resolve(detail("closed", { canClose: true, canReopen: true }));
     await expect(first).resolves.toBe(true);
@@ -95,7 +95,7 @@ describe("closePullRequest / reopenPullRequest", () => {
   it("runs pr.reopen, quietly when the control shows the change", async () => {
     invokeCommand.mockResolvedValueOnce({ message: "Reopened #6", resultJson: "{}" });
     await expect(reopenPullRequest({ slug: SLUG, number: 6 }, { inView: true })).resolves.toBe(true);
-    expect(invokeCommand).toHaveBeenCalledWith("pr.reopen", expect.anything(), { "repo-slug": SLUG, number: "6" });
+    expect(invokeCommand).toHaveBeenCalledWith("pr.reopen", expect.anything(), { repo: SLUG, number: "6" });
     expect(notify).not.toHaveBeenCalled();
     expect(usePrCloseStore.getState().closing).toEqual({});
   });

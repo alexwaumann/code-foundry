@@ -2,7 +2,7 @@ import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
 import { Button, DropdownMenuItem, DropdownMenuItemContent } from "@cf/ui";
 import { useLayoutEffect, useMemo, useRef } from "react";
 import { ArrowLeft, Check, ChevronDown, CircleAlert, CircleCheck, Ellipsis, GitMerge, GitPullRequest, GitPullRequestClosed, GitPullRequestDraft, RotateCcw, X, Zap } from "@cf/icons";
-import { useDraft, usePreference, useView, view } from "@cf/view";
+import { useDraft, useSharedPreference, useView, view } from "@cf/view";
 import { ActionMenu } from "./actionMenu.js";
 import { Time } from "./common.js";
 import { usePrompt } from "./compose.js";
@@ -20,17 +20,11 @@ export function Lifecycle(props) {
     const { target, detail, login, writable, actions, now, hosted } = props;
     const snapshot = useView();
     const grants = snapshot?.commands;
-    const [local, remember] = usePreference("method", null);
-    const shared = snapshot?.controls?.mergeMethod;
-    const allowed = allowedMethods(detail.mergeMethodsAllowed);
-    const method = preferredMethod(allowed, shared === undefined ? local : shared);
-    function select(key) {
-        if (shared === undefined)
-            remember(key);
-        else
-            view.selectMergeMethod?.(key);
-    }
-    const { summary: pr, commit } = detail;
+    // The method chosen last in this repository, in every pull request of it.
+    const [chosen, select] = useSharedPreference("method:" + target.repo.toLowerCase(), null);
+    const allowed = allowedMethods(detail.merging.methods);
+    const method = preferredMethod(allowed, chosen);
+    const { pullRequest: pr, commit } = detail;
     const status = useMemo(() => readiness(detail, login), [detail, login]);
     const current = useRef({ detail, login, writable, grants });
     useLayoutEffect(() => { current.current = { detail, login, writable, grants }; });
@@ -53,14 +47,14 @@ export function Lifecycle(props) {
             const auto = key === "auto";
             const keep = keepBranchReason(detail);
             const note = [auto && "GitHub will merge when required reviews and checks pass.",
-                commit.mergeStateStatus === "unstable" && "Some optional checks have failed."].filter(Boolean).join(" ");
+                commit.mergeStatus === "unstable" && "Some optional checks have failed."].filter(Boolean).join(" ");
             prompt(key, {
                 kind: "confirm", title: auto ? "Set up auto-merge" : "Merge pull request",
-                subject: target.repo + " #" + target.number, description: pr.headRef + " at " + commit.headSha.slice(0, 7) + " into " + pr.baseRef,
+                subject: target.repo + " #" + target.number, description: pr.head.branch + " at " + commit.sha.slice(0, 7) + " into " + pr.base.branch,
                 confirm: "Continue to confirmation", ...(note && { note }),
-                choices: allowed.map(m => ({ id: m, label: methods[m].title, tone: "success", hint: methodHint(m, commit.commitCount, pr.baseRef) })),
+                choices: allowed.map(m => ({ id: m, label: methods[m].title, tone: "success", hint: methodHint(m, commit.commits.total, pr.base.branch) })),
                 ...(!auto && { checkbox: { label: "Delete remote branch after merge", disabled: !!keep,
-                        hint: keep || "Deletes origin/" + pr.headRef + ". Local branches and worktrees stay in place." } }),
+                        hint: keep || "Deletes origin/" + pr.head.branch + ". Local branches and worktrees stay in place." } }),
             }, { choice: method, checked: !auto && !keep }, answer => {
                 // Keep the approved head pinned and recheck live authority and branch protection.
                 const latest = current.current;
@@ -70,7 +64,7 @@ export function Lifecycle(props) {
                     actions.fail(problem || "Select a merge method.");
                     return;
                 }
-                const args = { ...target, method: chosen, headSha: commit.headSha };
+                const args = { ...target, method: chosen, headSha: commit.sha };
                 if (auto)
                     void actions.run(key, () => view.invoke("pr.auto-merge", args), message => record(key, { text: message || "Auto-merge requested" }));
                 else
@@ -111,7 +105,7 @@ export function Lifecycle(props) {
     }
     const revert = outcome?.revert;
     const pending = outcome?.pending && !merged;
-    return _jsxs("header", { className: "review-header wash-" + status.tone, children: [_jsxs("div", { className: "headline", children: [_jsxs("span", { className: "repo text-caption muted", children: [pr.repoSlug, " ", _jsxs("span", { children: ["#", pr.number] })] }), _jsx(ActionMenu, { label: "Pull request actions", icon: _jsx(Ellipsis, {}), children: props.menu(status.secondary.map(key => control(key, true))) })] }), _jsx("h1", { className: "text-heading", tabIndex: -1, children: pr.title || "#" + pr.number }), _jsxs("div", { className: "branches muted text-caption", title: pr.baseRef + " ← " + pr.headRef, children: [_jsx("span", { children: pr.baseRef }), _jsx(ArrowLeft, {}), _jsx("span", { children: pr.headRef })] }), _jsxs("div", { className: "headline readiness", "aria-label": "Merge status", children: [_jsxs("div", { className: "status text-heading " + status.tone, children: [_jsx(Icon, {}), status.title] }), merged && detail.mergeCommitSha && _jsx("code", { title: detail.mergeCommitSha, children: detail.mergeCommitSha.slice(0, 7) }), _jsx(Time, { value: merged ? pr.mergedAt : detail.closedAt, now: now, relative: true }), _jsxs("div", { className: "tools push decisions", children: [props.review, status.main && control(status.main)] })] }), outcome && !(outcome.pending && merged) && _jsxs("div", { className: "headline outcome", role: "status", children: [pending || outcome.warning ? _jsx(CircleAlert, { className: "warning" }) : _jsx(CircleCheck, { className: "success" }), _jsx("span", { children: outcome.text }), revert && _jsxs("button", { className: "text-link", disabled: busy, onClick: () => void actions.run("open", () => hosted
+    return _jsxs("header", { className: "review-header wash-" + status.tone, children: [_jsxs("div", { className: "headline", children: [_jsxs("span", { className: "repo text-caption muted", children: [pr.repo, " ", _jsxs("span", { children: ["#", pr.number] })] }), _jsx(ActionMenu, { label: "Pull request actions", icon: _jsx(Ellipsis, {}), children: props.menu(status.secondary.map(key => control(key, true))) })] }), _jsx("h1", { className: "text-heading", tabIndex: -1, children: pr.title || "#" + pr.number }), _jsxs("div", { className: "branches muted text-caption", title: pr.base.branch + " ← " + pr.head.branch, children: [_jsx("span", { children: pr.base.branch }), _jsx(ArrowLeft, {}), _jsx("span", { children: pr.head.branch })] }), _jsxs("div", { className: "headline readiness", "aria-label": "Merge status", children: [_jsxs("div", { className: "status text-heading " + status.tone, children: [_jsx(Icon, {}), status.title] }), merged && detail.mergeCommitSha && _jsx("code", { title: detail.mergeCommitSha, children: detail.mergeCommitSha.slice(0, 7) }), _jsx(Time, { value: merged ? pr.mergedAt : detail.closedAt, now: now, relative: true }), _jsxs("div", { className: "tools push decisions", children: [props.review, status.main && control(status.main)] })] }), outcome && !(outcome.pending && merged) && _jsxs("div", { className: "headline outcome", role: "status", children: [pending || outcome.warning ? _jsx(CircleAlert, { className: "warning" }) : _jsx(CircleCheck, { className: "success" }), _jsx("span", { children: outcome.text }), revert && _jsxs("button", { className: "text-link", disabled: busy, onClick: () => void actions.run("open", () => hosted
                             ? view.invoke("pr.show", { repo: target.repo, number: revert })
                             : view.invoke("surface.open", { surface: "detail", repo: target.repo, number: revert })), children: ["Open #", revert] }), _jsx("button", { className: "icon push", "aria-label": "Dismiss outcome", onClick: () => setOutcome(null), children: _jsx(X, {}) })] })] });
 }

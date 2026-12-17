@@ -97,17 +97,17 @@ func TestArtifactActions(t *testing.T) {
 		},
 	}, command.Command{
 		Name: "pr.revert", Title: "Revert", Category: "Test", Confirm: "Revert #{number}?", BindConfirm: "digest",
-		Args: []command.ArgSpec{{Name: "repo-slug", Type: command.String}, {Name: "number", Type: command.Int}, {Name: "digest", Type: command.String}},
+		Args: []command.ArgSpec{{Name: "repo", Type: command.String}, {Name: "number", Type: command.Int}, {Name: "digest", Type: command.String}},
 		Run: func(_ context.Context, c command.Context, a command.Args) (command.Result, error) {
 			runs.Add(1)
-			if c.Origin != command.OriginPage || a.String("repo-slug") != "org/repo" || a.Int("number") != 7 || a.String("digest") != command.ConfirmDigest("Revert #7?") {
+			if c.Origin != command.OriginPage || a.String("repo") != "org/repo" || a.Int("number") != 7 || a.String("digest") != command.ConfirmDigest("Revert #7?") {
 				t.Errorf("wrong confirmed call %+v %+v", c, a)
 			}
 			return command.Result{Message: "private", JSON: map[string]any{"number": 8, "private": "private"}}, nil
 		},
 	}, command.Command{
 		Name: "pr.comment", Title: "Comment", Category: "Test",
-		Args: []command.ArgSpec{{Name: "repo-slug", Type: command.String}, {Name: "number", Type: command.Int}, {Name: "body", Type: command.String}},
+		Args: []command.ArgSpec{{Name: "repo", Type: command.String}, {Name: "number", Type: command.Int}, {Name: "body", Type: command.String}},
 		Run: func(ctx context.Context, _ command.Context, a command.Args) (command.Result, error) {
 			runs.Add(1)
 			if a.String("body") == "wait" {

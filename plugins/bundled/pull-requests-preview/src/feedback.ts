@@ -19,17 +19,17 @@ function same(a: string, b: string) {
 }
 
 export function reviewAccess(d: Detail, login: string) {
-  const pr = d.summary;
-  const own = same(login, pr.author);
-  const me = d.reviewers.find(r => !r.isTeam && same(login, r.login));
+  const pr = d.pullRequest;
+  const own = same(login, pr.author.login ?? "");
+  const me = d.reviewers.items.find(r => r.kind === "user" && same(login, r.login));
   const mine: Verdict | null = me?.state === "approved" ? "approve" :
     me?.state === "changes-requested" ? "request-changes" :
     me?.state === "commented" ? "comment" : null;
   const open = pr.state === "open";
   return {
     mine, own, requested: !!me?.requested,
-    review: open && (d.viewerCanUpdate || !!me?.requested),
-    request: open && d.viewerCanUpdate,
+    review: open && (d.viewer.canUpdate || !!me?.requested),
+    request: open && d.viewer.canUpdate,
     choose(draft?: Verdict): Verdict {
       return own ? "comment" : draft ?? mine ?? "approve";
     },
@@ -80,12 +80,12 @@ export function reviewers(
   }
   for (const r of candidates) {
     const person: Reviewer = { login: r.login, name: r.name, kind: r.kind };
-    add(person, r.isRequested, "Request");
+    add(person, r.requested, "Request");
   }
   if (team) add({ login: team, kind: "team" }, false, "Request");
   if (!term) {
     for (const r of existing) {
-      if (!r.isBot) add({ login: r.login, kind: r.isTeam ? "team" : "user" }, r.requested, "Re-request");
+      if (!r.bot) add({ login: r.login, kind: r.kind }, r.requested, "Re-request");
     }
     for (const r of recents) add(r, false, "Recent");
   }

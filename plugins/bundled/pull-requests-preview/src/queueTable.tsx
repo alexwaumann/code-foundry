@@ -42,9 +42,9 @@ export function Cells({ layout, row, viewer, now }: { layout: Layout; row: Row; 
   const checks = checksBadge(pr.checks);
   const Badge = checks.tone === "error" ? CircleX : checks.tone === "warning" ? CircleDot : checks.tone === "success" ? CircleCheck : CircleDashed;
   const cells = {
-    Repository: <span title={pr.repoSlug} className="muted">{pr.repoSlug.split("/").at(-1)}</span>,
+    Repository: <span title={pr.repo} className="muted">{pr.repo.split("/").at(-1)}</span>,
     "#": <span className="muted num"><PullIcon pr={pr} />#{pr.number}</span>,
-    Author: <span className="muted">{viewer && pr.author?.toLowerCase() === viewer.toLowerCase() ? "you" : pr.author || "ghost"}</span>,
+    Author: <span className="muted">{viewer && pr.author.login?.toLowerCase() === viewer.toLowerCase() ? "you" : pr.author.login || "ghost"}</span>,
     Title: <span className="row-title" title={pr.title}>{pr.draft && <small>DRAFT</small>}{pr.title || key(pr)}</span>,
     Why: <Reason reason={reason} />,
     "Your review": <Reason reason={reason} />,

@@ -25,7 +25,7 @@ export interface FileTarget { path: string; line?: number; endLine?: number }
 export interface Served {
   model: object;
   location: object;
-  /** The data of a read or a watch by its name, or by its name with the path and the etag (or a pull request's revision) it is asked for: "git.file a.ts 2". A name that is not here is refused. */
+  /** The data of a read or a watch by its name, or by its name with the path and the etag it is asked for: "git.file a.ts 2". A name that is not here is refused. */
   answers: Record<string, unknown>;
 }
 
@@ -50,9 +50,9 @@ function host(theme: { scheme: string; slots: Record<string, string> }) {
     const snapshot = ({ scheme, slots }: typeof theme) => {
       port.postMessage({ type: "cf:view:snapshot", instance, inHostTab: !!file, version: 1, model: {}, state: self.state, draft: self.draft, reads: file ? ["file.stat", "file.read", "file.url"] : Object.keys(served?.answers ?? {}).map((key) => key.split(" ")[0]), commands: file || served ? ["file.open", "editor.open", "file.reveal", "url.open", "composer.stage"] : [], actions: [], requests: [], events: [], scheme, theme: slots, ...file, ...(served && { inHostTab: true, model: served.model, location: served.location }) });
     };
-    const answer = (command: string, args: { path?: string; etag?: string; revision?: string }) => {
+    const answer = (command: string, args: { path?: string; etag?: string }) => {
       const given = served?.answers ?? {};
-      const data = given[`${command} ${args.path ?? ""} ${args.etag ?? args.revision ?? ""}`] ?? given[command];
+      const data = given[`${command} ${args.path ?? ""} ${args.etag ?? ""}`] ?? given[command];
       return data === undefined ? { ok: false, error: `No answer to ${command}`, code: "not-found" } : { ...ok, data };
     };
     const disk = new Map<string, { text: string; revision: string }>();

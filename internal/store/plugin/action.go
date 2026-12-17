@@ -232,12 +232,8 @@ func commandResult[R any](result any) (R, error) {
 	return out, json.Unmarshal(raw, &out)
 }
 
-// CommandArg is the registry's name for a page's argument: the same words with hyphens, and
-// repo-slug for a repository.
+// CommandArg is the registry's name for a page's argument: the same words with hyphens.
 func CommandArg(name string) string {
-	if name == "repo" {
-		return "repo-slug"
-	}
 	var b strings.Builder
 	for _, r := range name {
 		if 'A' <= r && r <= 'Z' {

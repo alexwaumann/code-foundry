@@ -36,14 +36,14 @@ describe("the plugin SDK and injected client", () => {
       port1.onmessage = () => { port1.close(); run(); };
       port2.postMessage(null);
     };
-    const value = (login: string) => ({ ok: true, data: { authenticated: true, viewer: { login } } });
+    const value = (login: string) => ({ ok: true, data: { authenticated: true, account: { login } } });
 
     it("goes on once what its listeners draw with a setState is there, for every kind of action", async () => {
       const { view, deliver, sent } = await loadSDK();
       deliver("snapshot", snap);
       const log: string[] = [];
       // React asks for a task to draw in, and that one for another to run the effects in.
-      view.watch("pr.viewer", {}, ({ data }) => { task(() => { log.push("drawn " + String(data?.viewer?.login)); task(() => { log.push("effects"); }); }); });
+      view.watch("pr.viewer", {}, ({ data }) => { task(() => { log.push("drawn " + String(data?.account?.login)); task(() => { log.push("effects"); }); }); });
       const id = sent("watchResource")[0]?.id;
       for (const [type, act] of Object.entries({
         invoke: () => view.invoke("thread.pin", { id: "s-1", pinned: true }), request: () => view.request("save", {}), act: () => view.act("click"),
@@ -77,7 +77,7 @@ describe("the plugin SDK and injected client", () => {
       const id = sent("watchResource")[0]?.id;
       deliver("resource", { values: [{ id, result: value("old") }] });
       let seen;
-      const done = view.invoke("thread.pin", { id: "s-1", pinned: true }).then(() => { seen = live.result.current.data?.viewer?.login; });
+      const done = view.invoke("thread.pin", { id: "s-1", pinned: true }).then(() => { seen = live.result.current.data?.account?.login; });
       deliver("resource", { values: [{ id, result: value("new") }] });
       deliver("response", { id: sent("invoke")[0]?.id, result: { ok: true, data: null } });
       await done;
@@ -111,29 +111,29 @@ describe("the plugin SDK and injected client", () => {
     expect(errors()).toEqual(["prefetch: pr.merge is unavailable", "prefetch: invalid arguments", "prefetch: git.compare cannot be prefetched"]);
   });
 
-  it("reassembles bytes across parts, pins the patch and reads file flags", async () => {
+  it("puts parts of text and of bytes together, pins the patch and reads file flags", async () => {
     const { readPullRequestDiff, readPullRequestFile, deliver, post } = await loadSDK();
     const target = { repo: "o/r", number: 3, headSha: "abc" };
     deliver("snapshot", { instance: "demo", version: 1, reads: ["pr.diff", "pr.file"], commands: [], actions: [], theme: {} });
-    const data = { headSha: "abc", baseSha: "def", truncated: true, revision: "hash" };
-    function part(id: number, contents: string, more: boolean, revision = "hash") {
-      deliver("response", { id, result: { ok: true, data: { ...data, contents, more, revision } } });
+    const data = { headSha: "abc", baseSha: "def", truncated: true, etag: "hash" };
+    function part(id: number, of: { text: string } | { contents: string }, more: boolean, etag = "hash") {
+      deliver("response", { id, result: { ok: true, data: { ...data, ...of, more, etag } } });
     }
     const reading = readPullRequestDiff(target);
-    part(1, "8J8=", true);
+    part(1, { text: "a" }, true);
     await Promise.resolve();
-    expect(post.mock.calls.at(-1)?.[0]).toMatchObject({ command: "pr.diff", args: { ...target, revision: "hash", part: 1 } });
-    part(2, "mIA=", false);
-    expect(await reading).toEqual({ text: "😀", baseSha: "def", headSha: "abc", truncated: true });
+    expect(post.mock.calls.at(-1)?.[0]).toMatchObject({ command: "pr.diff", args: { ...target, etag: "hash", part: 1 } });
+    part(2, { contents: "8J+YgA==" }, false);
+    expect(await reading).toEqual({ text: "a😀", baseSha: "def", headSha: "abc", truncated: true });
     const next = readPullRequestDiff(target);
-    part(3, "YQ==", true);
+    part(3, { text: "a" }, true);
     await Promise.resolve();
-    part(4, "Yg==", false, "different");
+    part(4, { text: "b" }, false, "different");
     await expect(next).rejects.toThrow("changed");
     const file = readPullRequestFile({ ...target, path: "hello" });
     deliver("response", { id: 5, result: { ok: true,
-      data: { contents: "YWJj", binary: true, truncated: true, notFound: false } } });
-    expect(await file).toEqual({ text: "", binary: true, truncated: true, notFound: false });
+      data: { mime: "application/octet-stream", contents: "YWJj", exists: true, binary: true, truncated: true } } });
+    expect(await file).toEqual({ text: "", exists: true, binary: true, truncated: true });
     await expect(readPullRequestDiff(target, AbortSignal.abort())).rejects.toThrow();
   });
 
@@ -153,7 +153,7 @@ describe("the plugin SDK and injected client", () => {
     expect(counts("watchResource")).toBe(0);
     deliver("snapshot", { instance: "demo", version: 1, reads: ["pr.detail"], commands: [], actions: [], theme: {} });
     expect(post.mock.calls.at(-1)?.[0]).toEqual({ type: "cf:view:watchResource", id: 1, version: 1, command: "pr.detail", args: { repo: "org/repo", number: 4 } });
-    const data = { detail: { body: "First" } };
+    const data = { body: "First" };
     deliver("resource", { id: 1, result: { ok: true, data } });
     expect(live.result.current).toEqual({ loading: false, data });
     live.rerender(4);
@@ -177,19 +177,19 @@ describe("the plugin SDK and injected client", () => {
   it("subscribes again for other fields, and not for the same ones written anew or in another order", async () => {
     const { useResource, deliver, sent } = await loadSDK();
     deliver("snapshot", { instance: "demo", version: 1, reads: ["pr.detail"], commands: [], actions: [], theme: {} });
-    type Fields = Parameters<typeof useResource<"pr.detail", "detail.body" | "detail.fetchedAt">>[2];
-    const live = renderHook((select: Fields) => useResource("pr.detail", { repo: "org/repo", number: 4 }, select && [...select]), { initialProps: ["detail.fetchedAt", "detail.body"] as Fields });
+    type Fields = Parameters<typeof useResource<"pr.detail", "body" | "fetchedAt">>[2];
+    const live = renderHook((select: Fields) => useResource("pr.detail", { repo: "org/repo", number: 4 }, select && [...select]), { initialProps: ["fetchedAt", "body"] as Fields });
     const selected = () => sent("watchResource").map(({ select }) => select);
-    expect(selected()).toEqual([["detail.body", "detail.fetchedAt"]]);
-    const data = { detail: { body: "First" } };
+    expect(selected()).toEqual([["body", "fetchedAt"]]);
+    const data = { body: "First" };
     deliver("resource", { id: 1, result: { ok: true, data } });
-    live.rerender(["detail.body", "detail.fetchedAt", "detail.body"]);
+    live.rerender(["body", "fetchedAt", "body"]);
     expect(selected()).toHaveLength(1);
     expect(live.result.current).toEqual({ loading: false, data });
-    live.rerender(["detail.body"]);
+    live.rerender(["body"]);
     expect(live.result.current).toEqual({ loading: true });
     live.rerender(undefined);
-    expect(selected()).toEqual([["detail.body", "detail.fetchedAt"], ["detail.body"], undefined]);
+    expect(selected()).toEqual([["body", "fetchedAt"], ["body"], undefined]);
     await Promise.resolve();
     expect(sent("unwatchResource")).toHaveLength(2);
   });
@@ -199,7 +199,7 @@ describe("the plugin SDK and injected client", () => {
     deliver("snapshot", { instance: "demo", version: 1, reads: ["pr.detail"], commands: [], actions: [], theme: {} });
     const args = { repo: "a/b", number: 4 };
     const { signal } = new AbortController();
-    const select = ["detail.body"] as const;
+    const select = ["body"] as const;
     const from = post.mock.calls.length;
     void view.read("pr.detail", args, { select });
     void view.read("pr.detail", args, { signal, select });

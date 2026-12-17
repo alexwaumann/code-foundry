@@ -9,7 +9,7 @@ import { pageReadRefused } from "./pageReadFailed";
 
 interface Field { name: string; type: string; optional?: boolean; empty?: boolean }
 const declared = JSON.parse(readFileSync(new URL("./gen/page-operations.json", import.meta.url), "utf8")) as {
-  operations: Record<string, { result?: string; was?: Record<string, string> }>;
+  operations: Record<string, { result?: string }>;
   types: Record<string, { fields?: Field[]; values?: string[] }>;
   keepsValue: string[];
 };

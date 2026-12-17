@@ -47,14 +47,14 @@ func TestWatchedPagesAgreeAfterAFastPoll(t *testing.T) {
 	agree := func(passed int32) float64 {
 		t.Helper()
 		counted := func(p pageapi.PullRequest) bool { return p.Checks != nil && p.Checks.Passed == passed }
-		row := until(t, dashboard, func(list pageapi.GetDashboardResponse) bool {
-			return len(list.Authored) == 1 && counted(list.Authored[0])
-		}).Authored[0]
-		one := until(t, detail, func(one pageapi.GetPullRequestDetailResponse) bool { return counted(one.Detail.Summary) }).Detail
-		if !reflect.DeepEqual(row, one.Summary) || row.Revision == 0 {
-			t.Errorf("with %d passed the dashboard has %+v, the detail %+v", passed, row, one.Summary)
+		row := until(t, dashboard, func(list pageapi.Dashboard) bool {
+			return len(list.Authored.Items) == 1 && counted(list.Authored.Items[0])
+		}).Authored.Items[0]
+		one := until(t, detail, func(one pageapi.PullRequestDetail) bool { return counted(one.PullRequest) })
+		if !reflect.DeepEqual(row, one.PullRequest) || row.Revision == 0 {
+			t.Errorf("with %d passed the dashboard has %+v, the detail %+v", passed, row, one.PullRequest)
 		}
-		if !reflect.DeepEqual(row.Checks, one.Commit.Checks) || !one.Commit.IsHead {
+		if !reflect.DeepEqual(*row.Checks, one.Commit.Checks.CheckRollup) || !one.Commit.Current {
 			t.Errorf("with %d passed the dashboard has %+v, the detail's commit %+v", passed, row.Checks, one.Commit)
 		}
 		return row.Revision

@@ -591,10 +591,13 @@
       },
       /** @param {AbortSignal} [signal] */
       dictate(signal) { return call("dictate", "dictate", {}, signal); },
-      /** @param {string} method */
-      selectMergeMethod(method) { send("reviewPreference", { action: "method", method, version: snapshot?.version }); },
-      /** @param {string} login @param {string} kind */
-      forgetReviewer(login, kind) { send("reviewPreference", { action: "forget", login, kind, version: snapshot?.version }); },
+      // The tab's title changes once the tab has it. A target that the page has left names its own tab.
+      /** @param {string} text @param {string} [instance] */
+      setTitle(text, instance) {
+        if (typeof text !== "string") throw new TypeError("setTitle takes a string");
+        const of = typeof instance === "string" ? instance : snapshot?.instance;
+        if (of !== undefined && kept.has(of)) send("title", { text: text.slice(0, 1000), instance: of });
+      },
     }),
     fetch: fetchPage,
     credentials: Object.freeze({

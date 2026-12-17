@@ -39,10 +39,10 @@ afterEach(() => {
 
 describe("prThreadArgs", () => {
   it.each([
-    ["explain", "", { "repo-slug": "acme/repo", number: "12" }],
-    ["fix", "ignored", { "repo-slug": "acme/repo", number: "12" }],
-    ["ask", "  why the lock?\nand the retry  ", { "repo-slug": "acme/repo", number: "12", question: "why the lock?\nand the retry" }],
-    ["ask", "", { "repo-slug": "acme/repo", number: "12", question: "" }],
+    ["explain", "", { repo: "acme/repo", number: "12" }],
+    ["fix", "ignored", { repo: "acme/repo", number: "12" }],
+    ["ask", "  why the lock?\nand the retry  ", { repo: "acme/repo", number: "12", question: "why the lock?\nand the retry" }],
+    ["ask", "", { repo: "acme/repo", number: "12", question: "" }],
   ] as const)("%s with %j", (kind, question, want) => {
     // No worktree, model or effort: the daemon reads the active worktree from the context
     // and the defaults from settings.
@@ -61,7 +61,7 @@ describe("startPrThread", () => {
     await expect(startPrThread(kind, REF, question)).resolves.toBe("s-9");
     // No FocusThread selected it within the grace: the toast with Open.
     vi.advanceTimersByTime(FOCUS_GRACE_MS);
-    expect(invokeCommand).toHaveBeenCalledWith(name, expect.anything(), { "repo-slug": "acme/repo", number: "12", ...extra });
+    expect(invokeCommand).toHaveBeenCalledWith(name, expect.anything(), { repo: "acme/repo", number: "12", ...extra });
     expect(notify).toHaveBeenCalledTimes(1); // runCommandForResult's own toast is skipped
     const opts = notify.mock.calls[0]?.[0];
     expect(opts).toMatchObject({ level: "success", title: "Thread started", description: "Started thread s-9 for PR #12" });

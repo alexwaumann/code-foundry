@@ -40,10 +40,10 @@ list updates.
 
   await cf.ready;
 
-  type PR = { repoSlug: string; number: number; title: string; url: string; draft: boolean; mergeable?: string;
-    headSha: string; checks?: { state?: string } };
+  type PR = { repo: string; number: number; title: string; url: string; draft: boolean; mergeable?: string;
+    head: { sha: string }; checks?: { state?: string } };
   // Only these fields, so a change of another one does not draw the list again.
-  const FIELDS = ["authenticated", ...["repoSlug", "number", "title", "url", "draft", "mergeable", "headSha", "checks.state"].map((f) => `authored.${f}`)];
+  const FIELDS = ["authenticated", ...["repo", "number", "title", "url", "draft", "mergeable", "head.sha", "checks.state"].map((f) => `authored.items.${f}`)];
   const checks = (pr: PR) => pr.checks?.state ?? "none";
   const green = (pr: PR) => checks(pr) === "success" && !pr.draft && pr.mergeable !== "conflicting";
   const tone = (state: string) => (state === "success" ? "default" : state === "failure" ? "destructive" : "secondary");
@@ -54,14 +54,14 @@ list updates.
     const merge = () => {
       setBusy(true);
       // In the click handler, before any await: a merge changes something.
-      cf.invoke("pr.merge", { repo: pr.repoSlug, number: pr.number, method: "merge", headSha: pr.headSha }).then((r) => {
+      cf.invoke("pr.merge", { repo: pr.repo, number: pr.number, method: "merge", headSha: pr.head.sha }).then((r) => {
         setBusy(false); // the button back either way
         if (!r.ok) setNote(r.code === "declined" ? { text: "not merged", tone: "muted" } : { text: r.error, tone: "text-cf-error-text" });
       });
     };
     return (
       <TableRow>
-        <TableCell className="max-w-96 truncate"><a className="text-link" href={pr.url} target="_blank">{pr.repoSlug}#{pr.number} {pr.title}</a></TableCell>
+        <TableCell className="max-w-96 truncate"><a className="text-link" href={pr.url} target="_blank">{pr.repo}#{pr.number} {pr.title}</a></TableCell>
         <TableCell><Badge variant={tone(checks(pr))}>{checks(pr)}</Badge></TableCell>
         <TableCell className="text-right">
           {note && <span className={note.tone === "muted" ? "mr-2 text-cf-text-muted" : `mr-2 ${note.tone}`}>{note.text}</span>}
@@ -72,16 +72,16 @@ list updates.
   }
 
   // A stable order (repository, then number): rows never move under the pointer.
-  const byKey = (a: PR, b: PR) => a.repoSlug.localeCompare(b.repoSlug) || a.number - b.number;
+  const byKey = (a: PR, b: PR) => a.repo.localeCompare(b.repo) || a.number - b.number;
 
   function App() {
-    const [dash, setDash] = useState<{ authenticated: boolean; authored: PR[] } | null>(null);
+    const [dash, setDash] = useState<{ authenticated: boolean; authored: { items: PR[] } } | null>(null);
     const [error, setError] = useState("");
     useEffect(() => cf.watch("pr.dashboard", {}, (r) => {
       setDash(r.data ?? null); // after a failure the last list, while it may be right
       setError(r.ok ? "" : r.error);
     }, { select: FIELDS }), []);
-    const prs = [...(dash?.authored ?? [])].sort(byKey);
+    const prs = [...(dash?.authored.items ?? [])].sort(byKey);
     return (
       <Card className="m-3">
         <CardHeader>
@@ -95,7 +95,7 @@ list updates.
           {prs.length > 0 && (
             <Table>
               <TableHeader><TableRow><TableHead>Pull request</TableHead><TableHead>Checks</TableHead><TableHead /></TableRow></TableHeader>
-              <TableBody>{prs.map((pr) => <Row key={`${pr.repoSlug}#${pr.number}`} pr={pr} />)}</TableBody>
+              <TableBody>{prs.map((pr) => <Row key={`${pr.repo}#${pr.number}`} pr={pr} />)}</TableBody>
             </Table>
           )}
         </CardContent>

@@ -166,6 +166,22 @@ function allChanges() {
 }
 ```
 
+## Name the tab
+
+The app names a tab after what it shows: `#12` for a pull request, `Diff #12` for its diff. Once your
+page knows better, give the tab its name:
+
+```js
+cfView.setTitle(`#${number} ${pullRequest.title}`)
+```
+
+- One line: the app makes line breaks spaces and cuts it at 200 characters. An empty one changes
+  nothing.
+- Only in a tab of the app (`snapshot.inHostTab`). The page's other places keep their own names.
+- The name stays with the tab until it is given another target: then the app names it again, and
+  your page names it after the new one. After an `await`, pass the instance that you started with:
+  `cfView.setTitle(text, instance)`.
+
 ## Keep a choice for all files
 
 `usePreference` and `useDraft` keep a value for one target. For line wrap or a split mode, use
@@ -180,7 +196,7 @@ when they are full, those of the files saved longest ago go. Shared values never
 
 ## When the page is given another target
 
-In a pane, the tabs that one surface draws as `file`, `diff` or `pull-request-diff` share their
+In a pane, the tabs that one surface draws as `file`, `diff`, `pull-request` or `pull-request-diff` share their
 documents. The one in view has one, and the one before it keeps its own for a while, so going
 back to that is instant. The next tab gets the document of the one before those. Write the page
 for that: one document shows many files, or many checkouts. This section says "file" for each.

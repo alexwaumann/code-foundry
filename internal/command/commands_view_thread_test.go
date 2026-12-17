@@ -369,7 +369,7 @@ func TestPanelPR(t *testing.T) {
 		name     string
 		thread   *v1.Thread
 		number   string
-		repo     string // --repo-slug
+		repo     string // --repo
 		prs      *commandtest.PullRequestChecks
 		wantSlug string
 		code     connect.Code
@@ -388,21 +388,21 @@ func TestPanelPR(t *testing.T) {
 		{name: "GitHub unreachable keeps its code", thread: richThread(), number: "12", code: connect.CodeUnavailable,
 			prs: &commandtest.PullRequestChecks{Err: connect.NewError(connect.CodeUnavailable, errors.New("offline"))}},
 		{name: "zero", thread: richThread(), number: "0", prs: ok(), argErr: "number"},
-		// --repo-slug names the repository: neither the links nor the project are asked.
-		{name: "--repo-slug over a link", thread: richThread(), number: "7", repo: "Other/Place", prs: ok(), wantSlug: "Other/Place"},
-		{name: "--repo-slug picks one of two linked repositories", number: "7", repo: "o/other", prs: ok(), wantSlug: "o/other",
+		// --repo names the repository: neither the links nor the project are asked.
+		{name: "--repo over a link", thread: richThread(), number: "7", repo: "Other/Place", prs: ok(), wantSlug: "Other/Place"},
+		{name: "--repo picks one of two linked repositories", number: "7", repo: "o/other", prs: ok(), wantSlug: "o/other",
 			thread: &v1.Thread{ProjectId: "r1", LinkedPullRequests: []*v1.LinkedPullRequest{{Slug: "o/r", Number: 7}, {Slug: "o/other", Number: 7}}}},
-		{name: "--repo-slug for a thread of no project", thread: &v1.Thread{}, number: "3", repo: "a/b", prs: ok(), wantSlug: "a/b"},
-		{name: "--repo-slug unknown to GitHub", thread: richThread(), number: "3", repo: "a/b", code: connect.CodeNotFound,
+		{name: "--repo for a thread of no project", thread: &v1.Thread{}, number: "3", repo: "a/b", prs: ok(), wantSlug: "a/b"},
+		{name: "--repo unknown to GitHub", thread: richThread(), number: "3", repo: "a/b", code: connect.CodeNotFound,
 			prs: &commandtest.PullRequestChecks{Err: connect.NewError(connect.CodeNotFound, errors.New("not found"))}},
-		{name: "--repo-slug not owner/name", thread: richThread(), number: "3", repo: "just-a-name", prs: ok(), argErr: "repo-slug"},
+		{name: "--repo not owner/name", thread: richThread(), number: "3", repo: "just-a-name", prs: ok(), argErr: "repo"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			reg, emit := panelRegistryWith(t, &commandtest.Thread{Current: tt.thread}, panelDeps{windows: 1, projects: projects, prs: tt.prs})
 			args := map[string]string{"number": tt.number}
 			if tt.repo != "" {
-				args["repo-slug"] = tt.repo
+				args["repo"] = tt.repo
 			}
 			res, err := reg.Invoke(context.Background(), inThread, "view.open.pr", args)
 			if checkItemErr(t, err, tt.code, tt.argErr) {

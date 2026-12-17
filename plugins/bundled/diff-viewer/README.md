@@ -23,7 +23,7 @@ lines in the composer of the tab's thread and sends nothing. A tab without a thr
 
 The app keeps the two sides, the file and the commit that you are at with the tab, also when you
 change viewers. The layout and line wrap are kept for all
-tabs of a kind.
+tabs of a kind. A pull request's tab is named after the file it shows, with `cfView.setTitle`.
 
 ## Make it yours
 

@@ -20,7 +20,7 @@ import { declaredArgs, declaredResult } from "./pageResults";
 import { ConfirmNeeded, type World } from "./world";
 
 /** The registry's name of a page's argument (internal/store/plugin CommandArg). */
-const commandArg = (name: string) => (name === "repo" ? "repo-slug" : name.replace(/[A-Z]/g, (c) => "-" + c.toLowerCase()));
+const commandArg = (name: string) => name.replace(/[A-Z]/g, (c) => "-" + c.toLowerCase());
 
 const isSha = (value: unknown) => typeof value === "string" && isCommitSha(value);
 

@@ -37,16 +37,30 @@ var notificationActionCalls = map[notification.ActionKind]notificationActionCall
 	// registry verb the action names.
 	notification.KindCommand: func(n notification.Notification, a notification.Action) (string, map[string]string) {
 		if slices.Contains(verbSources, n.Source) {
-			return a.Command, maps.Clone(a.Args)
+			return a.Command, presentArgs(a.Args)
 		}
 		return "plugin." + n.Source + "." + a.Command, maps.Clone(a.Args)
 	},
 }
 
+// presentArgs are a host's action args with the flags' names of today. The bell keeps what it
+// was posted with, and a GitHub notification from before pull request commands took --repo
+// names it --repo-slug.
+func presentArgs(args map[string]string) map[string]string {
+	out := maps.Clone(args)
+	if repo, ok := out["repo-slug"]; ok {
+		delete(out, "repo-slug")
+		if _, named := out["repo"]; !named {
+			out["repo"] = repo
+		}
+	}
+	return out
+}
+
 // verbSources are the host sources whose command actions name a registry verb themselves
 // rather than a plugin's manifest command: the daemon's plugin health notifications
 // (Restart is plugin.restart, Open plugins is view.settings --page plugins), its GitHub
-// ones (Open PR is view.open.pr --repo-slug --number --focus, the pull request's tab of no
+// ones (Open PR is view.open.pr --repo --number --focus, the pull request's tab of no
 // thread; Review in new thread and Re-review in same thread are pr.task review-request,
 // --no-clone or --thread), its notices about the app (Open settings is view.settings --setting) and its
 // auto-tidy ones (Open settings is view.settings --page general). No plugin can post as one

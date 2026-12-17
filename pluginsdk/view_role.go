@@ -16,7 +16,7 @@ type ViewRole struct {
 	Title, Description string
 	// Reuse: a page that draws the view can be given another target while it is open, and
 	// follows what reference/views.md of the plugin skill says about that. It is a promise of
-	// every page with this role, so a role that has shipped without it never gets it.
+	// every page with this role, so a role gains it only in a breaking release.
 	Reuse bool
 	// Keeps are the members of the page's location that the tab keeps, and the page may set
 	// (cfView.setLocation). The place in the app that draws the view checks the values.
@@ -36,6 +36,7 @@ var ViewRoles = []ViewRole{
 	{
 		Name: ViewPullRequest, Scope: ScopePR, Setting: "plugins.pull_request_view",
 		Title: "Pull request details", Description: "The overview and activity for an individual pull request.",
+		Reuse: true,
 	},
 	{
 		Name: ViewFile, Scope: ScopeFile, Setting: "plugins.file_view",

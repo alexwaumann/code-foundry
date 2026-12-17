@@ -11,7 +11,7 @@ import (
 )
 
 func init() {
-	provide(func(d Deps) plugin.Provider { return plugin.WatchedMessage(pageapi.PRViewer, prViewer{d}) })
+	provide(func(d Deps) plugin.Provider { return plugin.Watched(pageapi.PRViewer, prViewer{d}) })
 }
 
 // prViewer is who is signed in to GitHub, or why nobody is.
@@ -19,8 +19,12 @@ type prViewer struct{ Deps }
 
 func (prViewer) Normalize(*pageapi.None) error { return nil }
 
-func (p prViewer) Read(ctx context.Context, _ pageapi.None) (*v1.GetViewerResponse, error) {
-	return answer(p.Gh.GetViewer(ctx, connect.NewRequest(&v1.GetViewerRequest{})))
+func (p prViewer) Read(ctx context.Context, _ pageapi.None) (pageapi.Viewer, error) {
+	v, err := answer(p.Gh.GetViewer(ctx, connect.NewRequest(&v1.GetViewerRequest{})))
+	if err != nil {
+		return pageapi.Viewer{}, err
+	}
+	return viewerOf(v), nil
 }
 
 func (p prViewer) Changes(pageapi.None) []plugin.Change {

@@ -153,7 +153,7 @@ On success, `message` says what was done, and `data` is the action's result.
 Most actions give null.
 "pr.merge" can return `{ merged, branchDeleted }`. An accepted merge may
 still be pending. "pr.revert" can return `{ number }`, the new PR in the same
-repository, which the lists, "pr.branch" and "pr.summary" usually have by then, and "pr.review" `{ commitSha }`, the commit reviewed. Handle null
+repository, which the lists, "pr.branch" and "pr.get" usually have by then, and "pr.review" `{ commitSha }`, the commit reviewed. Handle null
 on earlier hosts. A missing result field is no reason to retry a write.
 
 The host runs eight calls per page at once and takes 32 per second across the
@@ -185,8 +185,8 @@ with the additional fields in the same object.
 | "pr.merge" | `method` ("merge", "squash" or "rebase"), full `headSha` and optional boolean `deleteBranch`. |
 | "pr.auto-merge" | `method` and full `headSha` to enable, only `off: true` to disable. |
 
-These three need the commit the user saw when they started: `detail.commit.headSha` of
-"pr.detail", whose checks and commits are of it. Not `detail.summary.headSha`: after a push
+These three need the commit the user saw when they started: `commit.sha` of
+"pr.detail", whose checks and commits are of it. Not `pullRequest.head.sha`: after a push
 that is the new commit already ([the two parts](reads.md#the-two-parts-of-prdetail)). A review
 of a diff sends the `headSha` of the diff. If the head changed, the call fails: keep what the
 user typed, show fresh detail and let them decide again. Disable the button during its call.
@@ -212,7 +212,7 @@ Disk files: `files.md`.
 Open the app's diff with "pr.diff.show" (`navigation.md`), or draw it with
 [`Diff`](git.md#draw-a-diff).
 For source read "pr.diff" for a PR patch or "pr.file" for any file at its
-head, changed or not. Use the full SHAs of `detail.commit`: both for the
+head, changed or not. Use the full SHAs of `commit` of "pr.detail" (`sha` and `baseSha`): both for the
 patch, the head for a file. On a new target cancel them and discard stale
 results.
 
@@ -224,16 +224,18 @@ const patch = await readPullRequestDiff({ ...target, baseSha }, signal)
 if (patch.truncated) showWarning("Only part of this patch is available.")
 const files = await parsePatch(patch.text)
 const file = await readPullRequestFile({ ...target, path }, signal)
-if (!file.binary && !file.truncated && !file.notFound) showSource(file.text)
+if (file.exists && !file.binary && !file.truncated) showSource(file.text)
 ```
 
 Handle rejected reads, including a changed head or base. Check the hunks
 against the head file before expanding context.
 With the raw `cfView.read("pr.diff", { ...target, baseSha }, signal)`, pass
-the first `revision` and increment `part` from 1 while `more` is true.
-Decode the base64 `contents` of each part with a streaming UTF-8 decoder.
-The host caps patches at 4 MiB and files at 1 MiB. The raw "pr.file"
-result is base64 too.
+the first part's `etag` and increment `part` from 1 while `more` is true.
+Each part has its `text`, or its bytes in base64 `contents` where they are not
+text; each begins at a character, so the parts put together are the patch.
+The host caps patches at 4 MiB and files at 1 MiB. The raw "pr.file" result
+has `exists`, `binary` and `truncated`, and the file as "git.file" has it: `text`,
+or `contents` with its `mime`.
 
 For credentials use `cfView.credentials.status(key)` and open
 `cfView.credentials.configure(key)` from a click. See the Keychain example

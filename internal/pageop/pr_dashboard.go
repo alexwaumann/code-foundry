@@ -12,7 +12,7 @@ import (
 )
 
 func init() {
-	provide(func(d Deps) plugin.Provider { return plugin.WatchedMessage(pageapi.PRDashboard, prDashboard{d}) })
+	provide(func(d Deps) plugin.Provider { return plugin.Watched(pageapi.PRDashboard, prDashboard{d}) })
 }
 
 // prDashboard is the user's pull requests everywhere, from the GitHub store's polls. The
@@ -21,8 +21,12 @@ type prDashboard struct{ Deps }
 
 func (prDashboard) Normalize(*pageapi.PRDashboardArgs) error { return nil }
 
-func (p prDashboard) Read(ctx context.Context, a pageapi.PRDashboardArgs) (*v1.GetDashboardResponse, error) {
-	return answer(p.Gh.GetDashboard(ctx, connect.NewRequest(&v1.GetDashboardRequest{WatchProjects: a.Projects})))
+func (p prDashboard) Read(ctx context.Context, a pageapi.PRDashboardArgs) (pageapi.Dashboard, error) {
+	d, err := answer(p.Gh.GetDashboard(ctx, connect.NewRequest(&v1.GetDashboardRequest{WatchProjects: a.Projects})))
+	if err != nil {
+		return pageapi.Dashboard{}, err
+	}
+	return dashboardOf(d), nil
 }
 
 func (p prDashboard) Changes(a pageapi.PRDashboardArgs) []plugin.Change {

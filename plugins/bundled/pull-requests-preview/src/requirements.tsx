@@ -10,7 +10,7 @@ type Props = Omit<EditorProps, "close"> & { links: Links };
 
 function Runs({ detail, links, fix }: { detail: Detail; links: Links; fix?: () => void }) {
   const [all, expand] = useState(false);
-  const { checkRuns, checkRunsTruncated } = detail.commit;
+  const { items: checkRuns, more: checkRunsTruncated } = detail.commit.checks;
   const summary = checkSummary(detail);
   const { total, text, failure, waiting, passed } = summary;
   if (!failure && !waiting && !total && !checkRunsTruncated) return null;
@@ -30,7 +30,7 @@ function Runs({ detail, links, fix }: { detail: Detail; links: Links; fix?: () =
         const result = outcome === "pending" ? check.status : check.conclusion;
         return <div key={i} className="check">
           <Mark className={outcome === "pending" || outcome === "approval" ? "warning" : skip ? "muted" : outcome} />
-          {check.url ? <button className="check-link" onClick={() => links.external(check.url)}>{label}<ExternalLink /></button> : label}
+          {check.url ? <button className="check-link" onClick={() => links.external(check.url!)}>{label}<ExternalLink /></button> : label}
           <span className="push muted">{outcome === "approval" ? "Needs approval" : (result ?? "").replaceAll("-", " ")}</span>
         </div>;
       })}
@@ -49,7 +49,7 @@ function Runs({ detail, links, fix }: { detail: Detail; links: Links; fix?: () =
 export function Requirements({ target, detail, login, actions, writable, links }: Props) {
   const grants = useView()?.commands;
   const rows = readiness(detail, login).rows;
-  const approvals = detail.commit.checkRuns.filter(c => checkTone(c) === "approval");
+  const approvals = detail.commit.checks.items.filter(c => checkTone(c) === "approval");
   const fix = rows.some(r => r.task === "checks") && grants?.includes("pr.thread.task") && writable && !actions.busy;
   return <div className="requirements">
     <Runs detail={detail} links={links} fix={fix ? () => void actions.run("checks", () => view.invoke("pr.thread.task", { ...target, kind: "checks" })) : undefined} />
@@ -62,7 +62,7 @@ export function Requirements({ target, detail, login, actions, writable, links }
       const text = approval ? approvals.length + (approvals.length === 1 ? " workflow" : " workflows") + " waiting for approval" :
         request ? "Your review is requested" : row.text;
       const note = approval ? "A maintainer has to approve the run before it starts." : request ?
-        (detail.summary.author || "The author") + " asked for your review" : row.detail;
+        (detail.pullRequest.author.login || "The author") + " asked for your review" : row.detail;
       return <section key={row.text} className="requirement">
         <Mark className={row.tone} />
         <div className="condition"><strong>{text}</strong>{note && <p className="muted">{note}</p>}</div>

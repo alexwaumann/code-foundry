@@ -14,16 +14,16 @@ import { filtered, groups, key, queues, sections, target } from "./model.js";
 export function Queue({ hosted }) {
     const { data, error } = useBoard();
     const status = useStatus().data;
-    if (status?.dashboardsDisabled)
+    if (status?.disabled)
         return _jsx(Empty, { title: "Pull request dashboards are off", detail: "Enable dashboards in Source control settings to see your queues." });
     if (!data || !status)
         return _jsx(Empty, { title: error ? "Couldn’t load pull requests" : "Loading pull requests…", detail: error });
-    const cached = status.fetchedAt || status.projectsFetchedAt || data.reviewRequested.length || data.authored.length ||
-        data.reviewed.length || data.recentlyMerged.length || data.projectOpen?.pullRequests.length || data.projectMerged?.pullRequests.length;
+    const cached = status.fetchedAt || status.projectsFetchedAt || [data.reviewRequested, data.authored, data.reviewed, data.recentlyMerged,
+        data.projectOpen, data.projectMerged].some(list => list?.items.length);
     if (!cached) {
         if (!status.authenticated)
-            return _jsx(Empty, { title: "Connect GitHub", detail: status.lastError || "Sign in with gh auth login to see your pull requests." });
-        const issue = error || status.lastError || status.projectsLastError;
+            return _jsx(Empty, { title: "Connect GitHub", detail: status.error || "Sign in with gh auth login to see your pull requests." });
+        const issue = error || status.error || status.projectsError;
         return _jsx(Empty, { title: issue ? "Couldn’t load pull requests" : "Loading pull requests…", detail: issue });
     }
     return _jsx(Board, { data: data, hosted: hosted });
@@ -36,7 +36,7 @@ function Freshness({ now }) {
 }
 function Problems() {
     const { data, error } = useStatus();
-    const issues = [...new Set([error, data?.lastError, data?.projectsLastError, data?.stats?.lastError].filter(Boolean))];
+    const issues = [...new Set([error, data?.error, data?.projectsError, data?.stats?.error].filter(Boolean))];
     if (!data || data.authenticated && !issues.length)
         return null;
     return _jsxs("div", { className: "alert warning", role: "status", children: [!data.authenticated && _jsxs("p", { children: ["GitHub is disconnected. Showing cached results. Run ", _jsx("code", { children: "gh auth login" }), " to reconnect."] }), issues.map(issue => _jsx("p", { children: issue }, issue))] });
@@ -67,7 +67,7 @@ function Board({ data, hosted }) {
     const [cursor, setCursor] = useDraft("cursor", "");
     const [focus, setFocus] = useState();
     const rows = useMemo(() => queues(data), [data]);
-    const repos = useMemo(() => [...new Set(groups.flatMap(g => rows[g].map(row => row.pr.repoSlug.toLowerCase())))].sort(), [rows]);
+    const repos = useMemo(() => [...new Set(groups.flatMap(g => rows[g].map(row => row.pr.repo.toLowerCase())))].sort(), [rows]);
     const filters = Boolean(query.trim() || attention || repository);
     const matches = useMemo(() => filtered(rows, query, repository, attention), [rows, query, repository, attention]);
     const summary = useMemo(() => summaries(data, matches, filters), [data, matches, filters]);
@@ -177,7 +177,7 @@ function Board({ data, hosted }) {
                                 search.current?.focus();
                             else
                                 toggleFilters(!showFilters);
-                        }, children: _jsx(Search, {}) }), _jsxs("span", { className: "text-caption muted freshness", children: [data.viewer?.login && _jsxs(_Fragment, { children: [_jsxs("code", { children: ["@", data.viewer.login] }), " \u00B7 "] }), _jsx(Freshness, { now: now })] })] }), _jsxs("div", { className: "board", ref: board, children: [_jsx(Problems, {}), _jsx(Charts, { data: data, now: now }), (showFilters || filters) && _jsxs("div", { className: "filters", children: [_jsxs("label", { className: "search", children: [_jsx(Search, {}), _jsx("input", { type: "search", ref: search, placeholder: "Filter pull requests\u2026", "aria-label": "Filter pull requests", maxLength: 180, value: query, onChange: e => setQuery(e.target.value), onKeyDown: e => {
+                        }, children: _jsx(Search, {}) }), _jsxs("span", { className: "text-caption muted freshness", children: [data.account?.login && _jsxs(_Fragment, { children: [_jsxs("code", { children: ["@", data.account.login] }), " \u00B7 "] }), _jsx(Freshness, { now: now })] })] }), _jsxs("div", { className: "board", ref: board, children: [_jsx(Problems, {}), _jsx(Charts, { data: data, now: now }), (showFilters || filters) && _jsxs("div", { className: "filters", children: [_jsxs("label", { className: "search", children: [_jsx(Search, {}), _jsx("input", { type: "search", ref: search, placeholder: "Filter pull requests\u2026", "aria-label": "Filter pull requests", maxLength: 180, value: query, onChange: e => setQuery(e.target.value), onKeyDown: e => {
                                             if (e.nativeEvent.isComposing)
                                                 return;
                                             if (e.key === "Escape") {
@@ -208,7 +208,7 @@ function Board({ data, hosted }) {
                             if (item.kind === "section")
                                 return _jsx(TableHeading, { section: item.section, layout: layouts.get(item.section), ...summary[item.section] });
                             if (item.kind === "repo")
-                                return _jsxs("h3", { className: "repo-group text-label", children: [item.slug, " ", _jsx("span", { className: "muted", children: item.count })] });
+                                return _jsxs("h3", { className: "repo-group text-label", children: [item.repo, " ", _jsx("span", { className: "muted", children: item.count })] });
                             if (item.kind === "cap") {
                                 const { search, section } = item;
                                 return _jsxs("div", { className: "cap muted text-caption", children: ["Showing ", matches[section].length, " of ", summary[section].count, search && _jsxs("button", { ...nav, className: "text-link", onClick: () => void run("search", () => view.invoke("pr.search.open", { kind: search })), children: ["See all on GitHub ", _jsx(ExternalLink, {})] })] });
@@ -235,6 +235,6 @@ function Board({ data, hosted }) {
                                             external();
                                     }
                                 }, onClick: e => e.metaKey ? external() : void run("open", () => hosted ? view.invoke("pr.show", target(pr)) :
-                                    view.invoke("surface.open", { surface: "detail", ...target(pr) })), children: _jsx(Cells, { layout: layout, row: item.row, viewer: data.viewer?.login, now: now }) });
+                                    view.invoke("surface.open", { surface: "detail", ...target(pr) })), children: _jsx(Cells, { layout: layout, row: item.row, viewer: data.account?.login, now: now }) });
                         } })] })] });
 }

@@ -123,7 +123,7 @@ export function branchDelete(d: PullRequestDetailView): BranchDelete {
  * merge if GitHub's head is another one, so nothing unseen is merged.
  */
 export function mergeArgs(ref: PrRef, method: MergeMethodView, deleteBranch: boolean, headSha: string): Record<string, string> {
-  const args: Record<string, string> = { "repo-slug": ref.slug, number: String(ref.number), method, "delete-branch": String(deleteBranch) };
+  const args: Record<string, string> = { repo: ref.slug, number: String(ref.number), method, "delete-branch": String(deleteBranch) };
   if (headSha) args["head-sha"] = headSha;
   return args;
 }

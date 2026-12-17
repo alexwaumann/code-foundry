@@ -1,26 +1,34 @@
 import { expect, it } from "bun:test";
-import type { GetDashboardResponse, PullRequest, PullRequestDetail } from "@cf/view";
+import type { Dashboard, PullRequest, PullRequestDetail, Review } from "@cf/view";
 import { activity, age, conversation, filtered, key, matchingFiles, queues, state, target } from "../src/model";
 
-function pr(number: number, extra: Partial<PullRequest> = {}): PullRequest {
+type Change = Partial<PullRequest> & { headSha?: string; requested?: string[]; latest?: Review[] };
+function pr(number: number, { headSha = "new", requested = [], latest = [], ...extra }: Change = {}): PullRequest {
   return {
-    repoSlug: "Org/Atlas", number, title: "Restore tab focus", author: "Rory",
-    headRef: "ui", headSha: "new", reviewRequests: [], latestReviews: [], ...extra,
+    repo: "Org/Atlas", number, title: "Restore tab focus", author: { login: "Rory" },
+    head: { branch: "ui", sha: headSha }, base: { branch: "main" },
+    review: { requested: requested.map(login => ({ kind: "user", login })), latest }, ...extra,
   } as PullRequest;
 }
+const list = (items: PullRequest[], total = items.length) => ({ items, more: total > items.length, total });
 
-function board(extra: Partial<GetDashboardResponse>) {
-  return queues({ viewer: { login: "ME" }, reviewRequested: [], reviewed: [], authored: [], recentlyMerged: [], ...extra } as GetDashboardResponse);
+type Lists = "reviewRequested" | "reviewed" | "authored" | "recentlyMerged";
+function board(extra: Partial<Record<Lists, PullRequest[]>> & Pick<Partial<Dashboard>, "projectOpen" | "projectMerged"> = {}) {
+  const { reviewRequested = [], reviewed = [], authored = [], recentlyMerged = [], ...rest } = extra;
+  return queues({
+    authenticated: true, disabled: false, trackedRepos: [], account: { login: "ME" },
+    reviewRequested: list(reviewRequested), reviewed: list(reviewed), authored: list(authored), recentlyMerged: list(recentlyMerged), ...rest,
+  } as Dashboard);
 }
 
 it("deduplicates team requests and brings stale and dismissed reviews back to the queue", () => {
-  const review = { author: "me", commitSha: "old", state: "approved" as const };
+  const review: Review = { author: { login: "me" }, commitSha: "old", state: "approved" };
   const d = board({
-    reviewRequested: [pr(4, { reviewRequests: ["team"] }), pr(4), pr(9, { reviewRequests: ["me"] })],
+    reviewRequested: [pr(4, { requested: ["team"] }), pr(4), pr(9, { requested: ["me"] })],
     reviewed: [
-      pr(4, { repoSlug: "org/atlas" }), pr(1, { latestReviews: [review] }),
-      pr(2, { latestReviews: [{ ...review, commitSha: "new", state: "dismissed" }] }),
-      pr(3, { headSha: "", latestReviews: [review] }),
+      pr(4, { repo: "org/atlas" }), pr(1, { latest: [review] }),
+      pr(2, { latest: [{ ...review, commitSha: "new", state: "dismissed" }] }),
+      pr(3, { headSha: "", latest: [review] }),
     ],
   });
   expect(d.needs.map(row => row.reason)).toEqual(["Team request", "Requested", "New commits", "Dismissed"]);
@@ -28,11 +36,11 @@ it("deduplicates team requests and brings stale and dismissed reviews back to th
 });
 
 it("keeps the repository in the identity and removes repeated project rows", () => {
-  const other = pr(7, { repoSlug: "Org/Other" });
+  const other = pr(7, { repo: "Org/Other" });
   const d = board({
     authored: [pr(7)], recentlyMerged: [pr(2)],
-    projectOpen: { totalCount: 2, searchUrl: "", pullRequests: [pr(7), other] },
-    projectMerged: { totalCount: 2, searchUrl: "", pullRequests: [pr(2), pr(3)] },
+    projectOpen: list([pr(7), other]),
+    projectMerged: list([pr(2), pr(3)]),
   });
   expect(d.projects.map(row => key(row.pr))).toEqual(["org/other#7"]);
   expect(d.merged).toHaveLength(2);
@@ -49,15 +57,15 @@ it("orders blockers ahead of newer PRs and combines text, repo and action filter
   expect(filtered(d, "Focus @rOrY #2", "Org/Atlas", true).authored.map(row => row.pr.number)).toEqual([2]);
   expect(filtered(d, "", "", true).authored).toHaveLength(2);
   expect(filtered(d, "focus", "other", false).authored).toHaveLength(0);
-  expect(state(pr(5, { partial: true, mergeStateStatus: "clean" })).label).toBe("Partial data");
+  expect(state(pr(5, { partial: true, mergeStatus: "clean" })).label).toBe("Partial data");
 });
 
 it("presents one conversation with its replies and keeps commits in time order", () => {
   const reply = { id: "r", createdAt: "2026-01-02" };
   const detail = {
-    comments: [reply, { id: "c", createdAt: "2026-01-01" }],
-    reviewThreads: [{ id: "t", comments: [reply] }],
-    summary: {}, commit: { commits: [{ sha: "abc", committedAt: "2026-01-03" }] },
+    comments: { items: [reply, { id: "c", createdAt: "2026-01-01" }] },
+    reviewThreads: { items: [{ id: "t", comments: { items: [reply] } }] },
+    pullRequest: { author: {} }, commit: { commits: { items: [{ sha: "abc", committedAt: "2026-01-03" }] } },
   } as PullRequestDetail;
   expect(activity(detail).map(row => row.id)).toEqual(["commit-abc", "comment-c", "opened"]);
   expect(conversation(detail).map(row => row.id)).toEqual(["thread-t", "comment-c"]);
@@ -67,26 +75,26 @@ it("presents one conversation with its replies and keeps commits in time order",
 
 it("orders the conversation by first reply and preserves the internal reply order", () => {
   const detail = {
-    comments: [{ id: "missing" }, { id: "mid", createdAt: "2026-12-03" }],
-    reviewThreads: [{ id: "alpha", comments: [{ id: "start", createdAt: "2026-12-01" }, { id: "latest", createdAt: "2026-12-04" }] }],
+    comments: { items: [{ id: "missing" }, { id: "mid", createdAt: "2026-12-03" }] },
+    reviewThreads: { items: [{ id: "alpha", comments: { items: [{ id: "start", createdAt: "2026-12-01" }, { id: "latest", createdAt: "2026-12-04" }] } }] },
   } as PullRequestDetail;
   expect(conversation(detail).map(r => r.id)).toEqual(["comment-mid", "thread-alpha", "comment-missing"]);
   expect(conversation(detail, true).map(r => r.id)).toEqual(["thread-alpha", "comment-mid", "comment-missing"]);
-  expect(detail.reviewThreads[0]?.comments.map(c => c.id)).toEqual(["start", "latest"]);
+  expect(detail.reviewThreads.items[0]?.comments.items.map(c => c.id)).toEqual(["start", "latest"]);
 });
 
 it("orders tied timeline events and treats an undated close as the final event", () => {
   const at = "2026-02-08";
   const detail = {
-    summary: { author: "me", createdAt: at, state: "closed" },
-    comments: [{ id: "review", kind: "review", createdAt: at }, { id: "first", createdAt: at }],
-    reviewThreads: [], commit: { commits: [{ sha: "abc", committedAt: at }] },
+    pullRequest: { author: { login: "me" }, createdAt: at, state: "closed" },
+    comments: { items: [{ id: "review", kind: "review", createdAt: at }, { id: "first", createdAt: at }] },
+    reviewThreads: { items: [] }, commit: { commits: { items: [{ sha: "abc", committedAt: at }] } },
   } as PullRequestDetail;
   const order = ["closed", "comment-review", "comment-first", "commit-abc", "opened"];
   expect(activity(detail).map(r => r.id)).toEqual(order);
   expect(activity(detail, true).map(r => r.id)).toEqual(order.toReversed());
-  detail.summary.state = "merged";
-  detail.mergedBy = "morgan";
+  detail.pullRequest.state = "merged";
+  detail.mergedBy = { login: "morgan" };
   detail.closedAt = at;
   expect(activity(detail)[0]).toMatchObject({ id: "merged", at, actor: "morgan" });
 });

@@ -22,7 +22,7 @@ To update one: load `/cf/v1/bridge.js` (a self-contained page: first line
 | `cf.on(source, fn)`, `cf.off`, `cf.sources`; `cfView.on`, `useEvent` | `cf.watch(name, args, fn)` (`cfView.watch`, `useResource`): the table below |
 | `cfView.permissions.request(["background.active"])` | `cfView.workInBackground()`; nothing else is asked for |
 | `cfView.prefetchPullRequest(pr)` | `cfView.prefetch("pr.detail", pr)`, and call what it returns to end it |
-| `pr.detail`'s `detail.pullRequest`, `detail.checks`, `detail.commits` | `detail.summary`, and the commit's parts in `detail.commit` (`headSha`, `checks`, `checkRuns`, `commits`) |
+| `pr.detail`'s `detail.pullRequest`, `detail.checks`, `detail.commits` | No `detail` around it: `pullRequest`, and the commit's parts in `commit` (`sha`, `checks` with its `items`, `commits.items`) |
 | `thread.list`'s `threads`, `thread.prompts`'s `prompts`, `ember.request.messages`'s `messages`, `ember.recall`'s `entries` | `items`, with `more`; Ember's two also `next`, to give back as `after` for the older ones |
 | `thread.transcript`'s `earlier`, `later` and `revision`, and `before: items[0].id` | `before` and `after`, there when there are more that way: give either back under the same name. `etag` |
 | `thread.transcript`'s `agent`: a subagent's `toolUseId` | its `id` in `thread.agents`, as `thread.usage` takes it |
@@ -44,7 +44,7 @@ What a `cf.on` source gave has other names too:
 | --- | --- | --- |
 | `thread-list` | `thread.list`: `items` | The last active first, 50 unless you give a `limit`. The archived ones only with `archived: true`. `slug` of a linked PR is `repo`, `backgroundShellsRunning` is `background.shellCount`. Usage by model and day is `thread.usage`. |
 | `thread` | `thread.get` with the thread's `id`, and `thread.pending` with it: `requests` | `toolName` is `tool`. `question` is `kind`: permission, question or plan. |
-| `gh` | `pr.dashboard`, with `projects: true` for `projectOpen` and `projectMerged`. One PR: `pr.summary`, `pr.checks`, `pr.detail` | `review` is `reviewDecision`, `mergeState` is `mergeStateStatus`, `comments` is `commentCount`. `pr.detail` has the PR in `summary`, and its checks and commits in `commit`. |
+| `gh` | `pr.dashboard`, with `projects: true` for `projectOpen` and `projectMerged`. One PR: `pr.get`, `pr.checks`, `pr.detail` | Each list's rows are in its `items`. `slug` is `repo`, `review` is `review.decision`, `mergeState` is `mergeStatus`, `comments` is `commentCount`, `headSha` is `head.sha`. `pr.detail` has the PR in `pullRequest`, and its checks and commits in `commit`. |
 | `action` | `action.list`: `actions`, and `action.runs`: `runs` | `running` is `state`: running, done or failed. |
 | `plugin` | `plugin.list`: `plugins` | |
 | `terminal` | `terminal.list`: `terminals` | `labels` is a list of `name` and `value`. `threadId`, `projectId` and `actionId` are fields now. |

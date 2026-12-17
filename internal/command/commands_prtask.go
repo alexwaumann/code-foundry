@@ -114,7 +114,7 @@ func prTaskCommand(d PullRequestThreadDeps, slug, number, worktree, model, effor
 			if err := checkPRTaskNoClone(a, task); err != nil {
 				return Result{}, err
 			}
-			s, n := strings.TrimSpace(a.String("repo-slug")), a.Int("number")
+			s, n := strings.TrimSpace(a.String("repo")), a.Int("number")
 			detail, err := d.readPR(ctx, s, n, task.push)
 			if err != nil {
 				return Result{}, err

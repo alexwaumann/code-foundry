@@ -12,7 +12,7 @@ import (
 )
 
 func init() {
-	provide(func(d Deps) plugin.Provider { return plugin.WatchedMessage(pageapi.PRReviewers, prReviewers{d}) })
+	provide(func(d Deps) plugin.Provider { return plugin.Watched(pageapi.PRReviewers, prReviewers{d}) })
 }
 
 // prReviewers is who can be asked to review a pull request. A search goes to GitHub.
@@ -25,8 +25,12 @@ func (prReviewers) Normalize(a *pageapi.PRReviewersArgs) error {
 	return normalizeTarget(&a.PullRequestTarget)
 }
 
-func (p prReviewers) Read(ctx context.Context, a pageapi.PRReviewersArgs) (*v1.ListReviewerCandidatesResponse, error) {
-	return answer(p.Gh.ListReviewerCandidates(ctx, connect.NewRequest(&v1.ListReviewerCandidatesRequest{RepoSlug: a.Repo, Number: a.Number, Query: a.Query})))
+func (p prReviewers) Read(ctx context.Context, a pageapi.PRReviewersArgs) (pageapi.ReviewerCandidates, error) {
+	r, err := answer(p.Gh.ListReviewerCandidates(ctx, connect.NewRequest(&v1.ListReviewerCandidatesRequest{RepoSlug: a.Repo, Number: a.Number, Query: a.Query})))
+	if err != nil {
+		return pageapi.ReviewerCandidates{}, err
+	}
+	return reviewerCandidatesOf(r), nil
 }
 
 // Changes has no lease: the list is not polled, and reading it again for nothing is a search.

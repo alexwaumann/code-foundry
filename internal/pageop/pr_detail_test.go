@@ -29,7 +29,7 @@ func (o onePullRequest) PullRequestDetail(context.Context, string, int) (*v1.Pul
 	return o.detail, o.now, nil
 }
 
-// detailAndSummary are pr.detail and pr.summary of it.
+// detailAndSummary are pr.detail and pr.get of it.
 func detailAndSummary(t *testing.T, o onePullRequest) (pageapi.PullRequestDetail, pageapi.PullRequest) {
 	t.Helper()
 	d := deps()
@@ -37,15 +37,16 @@ func detailAndSummary(t *testing.T, o onePullRequest) (pageapi.PullRequestDetail
 	m := manager(t, d)
 	const target = `{"repo":"o/r","number":7}`
 	res := m.ReadArtifactResource(t.Context(), "pr.detail", target)
-	// With every field: a name that is not the message's would leave one empty.
-	if err := plugintest.CheckResult(pageapi.PRDetail.Operation, res.Data, true); err != nil || res.Err != nil {
+	// Not with every field: a person has what GitHub told of them, and of a pull request's author
+	// that is the login. That none of the message's is missing is TestEveryFieldIsPublic's.
+	if err := plugintest.CheckResult(pageapi.PRDetail.Operation, res.Data, false); err != nil || res.Err != nil {
 		t.Errorf("%v %v", err, res.Err)
 	}
-	return *value[pageapi.GetPullRequestDetailResponse](t, res).Detail, value[pageapi.PullRequest](t, m.ReadArtifactResource(t.Context(), "pr.summary", target))
+	return value[pageapi.PullRequestDetail](t, res), value[pageapi.PullRequest](t, m.ReadArtifactResource(t.Context(), "pr.get", target))
 }
 
-// The summary is pr.summary's value, also after a push. What was read of the commit before it
-// then stays under that commit's name.
+// pullRequest is pr.get's value, also after a push. What was read of the commit before it then
+// stays under that commit's name.
 func TestPullRequestDetail(t *testing.T) {
 	was, is := strings.Repeat("a", 40), strings.Repeat("b", 40)
 	for n := range 12 { // of each enum each value
@@ -54,36 +55,29 @@ func TestPullRequestDetail(t *testing.T) {
 		now := proto.CloneOf(stored.PullRequest)
 
 		detail, summary := detailAndSummary(t, onePullRequest{detail: stored, now: now})
-		if !reflect.DeepEqual(detail.Summary, summary) || !detail.Commit.IsHead {
-			t.Errorf("the summary is %+v, want %+v", detail.Summary, summary)
+		if !reflect.DeepEqual(detail.PullRequest, summary) || !detail.Commit.Current {
+			t.Errorf("the pull request is %+v, want %+v", detail.PullRequest, summary)
 		}
 		// All that the two have under one name is the same.
-		a, b := reflect.ValueOf(detail.Commit), reflect.ValueOf(summary)
-		same := 0
-		for f := range a.Type().Fields() {
-			if of := b.FieldByName(f.Name); of.IsValid() {
-				same++
-				if x, y := a.FieldByIndex(f.Index).Interface(), of.Interface(); !reflect.DeepEqual(x, y) {
-					t.Errorf("the commit has %s %v and the summary %v", f.Name, x, y)
-				}
-			}
-		}
-		if same != 8 {
-			t.Errorf("%d fields are in both", same)
+		c := detail.Commit
+		if c.SHA != summary.Head.SHA || c.BaseSHA != summary.Base.SHA || c.Checks.CheckRollup != *summary.Checks ||
+			c.Additions != summary.Additions || c.Deletions != summary.Deletions || c.ChangedFiles != summary.ChangedFiles ||
+			c.Mergeable != summary.Mergeable || c.MergeStatus != summary.MergeStatus {
+			t.Errorf("the commit has %+v and the pull request %+v", c, summary)
 		}
 
 		now.HeadSha, now.BaseSha, now.Title, now.Additions, now.Revision = is, is, "Retitled", now.Additions+1, now.Revision+1
 		now.Checks.Passed++
 		pushed, summary := detailAndSummary(t, onePullRequest{detail: stored, now: now})
-		if !reflect.DeepEqual(pushed.Summary, summary) || pushed.Summary.HeadSHA != is || pushed.Summary.Title != "Retitled" {
-			t.Errorf("after a push the summary is %+v, want %+v", pushed.Summary, summary)
+		if !reflect.DeepEqual(pushed.PullRequest, summary) || pushed.PullRequest.Head.SHA != is || pushed.PullRequest.Title != "Retitled" {
+			t.Errorf("after a push the pull request is %+v, want %+v", pushed.PullRequest, summary)
 		}
 		want := detail.Commit
-		want.IsHead = false
-		if !reflect.DeepEqual(pushed.Commit, want) || want.HeadSHA != was || len(want.CheckRuns) == 0 || len(want.Commits) == 0 {
+		want.Current = false
+		if !reflect.DeepEqual(pushed.Commit, want) || want.SHA != was || len(want.Checks.Items) == 0 || len(want.Commits.Items) == 0 {
 			t.Errorf("after a push the commit has %+v, want %+v", pushed.Commit, want)
 		}
-		pushed.Summary, pushed.Commit = detail.Summary, detail.Commit
+		pushed.PullRequest, pushed.Commit = detail.PullRequest, detail.Commit
 		if !reflect.DeepEqual(pushed, detail) {
 			t.Errorf("the push moved something else: %+v", pushed)
 		}

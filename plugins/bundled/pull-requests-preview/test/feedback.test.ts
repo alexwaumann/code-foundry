@@ -4,9 +4,9 @@ import { bodyStatus, rememberReviewer, reviewAccess, reviewerKey, reviewers, tea
 
 function detail(reviewer: Partial<PullRequestReviewer>, writer = false, closed = false) {
   return {
-    viewerCanUpdate: writer,
-    summary: { author: "Aria", draft: true, state: closed ? "closed" : "open" },
-    reviewers: [{ login: "Morgan", requested: true, ...reviewer }],
+    viewer: { canUpdate: writer, canClose: writer, canReopen: false },
+    pullRequest: { author: { login: "Aria" }, draft: true, state: closed ? "closed" : "open" },
+    reviewers: { items: [{ kind: "user", login: "Morgan", requested: true, stale: false, ...reviewer }], more: false },
   } as PullRequestDetail;
 }
 
@@ -15,7 +15,7 @@ it("offers reviews to individual invitees on open drafts and reserves requests f
   expect(reader.review).toBe(true);
   expect(reader.request).toBe(false);
   expect(reader.choose()).toBe("approve");
-  expect(reviewAccess(detail({ isTeam: true }), "Morgan").review).toBe(false);
+  expect(reviewAccess(detail({ kind: "team" }), "Morgan").review).toBe(false);
   expect(reviewAccess(detail({}), "").review).toBe(false);
   expect(reviewAccess(detail({}, true), "Sam").request).toBe(true);
   expect(reviewAccess(detail({}, true, true), "Morgan")).toMatchObject({ review: false, request: false });
@@ -45,10 +45,10 @@ it("keeps teams distinct, deduplicates by login, and only addresses teams of thi
     expect(teamLogin("Acme/repo", invalid)).toBe("");
   }
   const candidates = [
-    { login: "Mo", kind: "user", isRequested: true },
-    { login: "mo", kind: "user" },
-    { login: "mo", kind: "team", isRequested: true },
-    { login: "Aria", kind: "user" },
+    { login: "Mo", kind: "user", requested: true },
+    { login: "mo", kind: "user", requested: false },
+    { login: "mo", kind: "team", requested: true },
+    { login: "Aria", kind: "user", requested: false },
   ] as ReviewerCandidate[];
   const [all, pending] = reviewers("aria", [], candidates, [], "", "");
   expect(all).toHaveLength(0);
@@ -56,7 +56,7 @@ it("keeps teams distinct, deduplicates by login, and only addresses teams of thi
 });
 
 it("offers re-requests, limits recents, and excludes unrelated suggestions from a search", () => {
-  const former = [{ login: "jules", requested: false }, { login: "bot", isBot: true }] as PullRequestReviewer[];
+  const former = [{ kind: "user", login: "jules", requested: false }, { kind: "user", login: "bot", bot: true }] as PullRequestReviewer[];
   let recent: Reviewer[] = [];
   for (const login of ["a", "b", "c", "d", "e", "f", "g", "h", "i", "B"]) recent = rememberReviewer(recent, { login, kind: "user" });
   expect(recent.map(r => r.login)).toEqual(["B", "i", "h", "g", "f", "e", "d", "c"]);

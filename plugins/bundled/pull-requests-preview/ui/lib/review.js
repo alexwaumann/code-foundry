@@ -19,7 +19,7 @@ function Description({ detail, prTarget, actions, allowWrites, manage, links, no
     // This component is keyed by the source. Drop local values when the
     // authoritative description changes, including a change to task order.
     const [checked, setChecked] = useState(new Map());
-    const editable = allowWrites && detail.viewerCanUpdate && !actions.busy;
+    const editable = allowWrites && detail.viewer.canUpdate && !actions.busy;
     const [hidden, hide] = useDraft("hideDescription", false);
     return _jsxs("div", { className: "overview", children: [_jsx(Metadata, { detail: detail, manage: manage, links: links, now: now }), _jsxs("section", { className: "body", children: [_jsx(Requirements, { detail: detail, target: prTarget, links: links, login: login, actions: actions, writable: writable }), _jsx("h2", { className: "text-heading", children: _jsxs("button", { className: "disclosure", "aria-expanded": !hidden, onClick: () => hide(!hidden), children: ["Description ", _jsx(ChevronDown, { className: "muted" })] }) }), !hidden && (detail.body ? _jsx("div", { className: "markdown", children: _jsx(Markdown, { ...links.markdown, text: detail.body, taskOverrides: checked, onTask: editable ? async ({ index, text }, value) => {
                                 const previous = checked;
@@ -36,8 +36,8 @@ const threadActions = [
 export function Review({ prTarget, hosted }) {
     const { detail: d, error, loading } = useDetail(prTarget);
     const snapshot = useView();
-    const viewer = useResource("pr.viewer", snapshot?.reads.includes("pr.viewer") ? {} : null, ["authenticated", "lastError", "viewer.login"]);
-    const login = viewer.data?.authenticated && !viewer.error && !viewer.data.lastError ? viewer.data.viewer?.login ?? "" : "";
+    const viewer = useResource("pr.viewer", snapshot?.reads.includes("pr.viewer") ? {} : null, ["authenticated", "error", "account.login"]);
+    const login = viewer.data?.authenticated && !viewer.error && !viewer.data.error ? viewer.data.account?.login ?? "" : "";
     const available = threadActions.filter(([name]) => snapshot?.commands.includes(name));
     const [tab, setTab] = useDraft("tab", "overview");
     const [, selectFile] = useDraft("file", "");
@@ -47,7 +47,7 @@ export function Review({ prTarget, hosted }) {
     const now = useClock();
     const actions = useActions();
     const { run, busy, message } = actions;
-    const pr = d?.summary, commit = d?.commit;
+    const pr = d?.pullRequest, commit = d?.commit;
     const [oldest, order] = useDraft("oldest", false);
     const timeline = useMemo(() => d && section === "activity" ? activity(d, oldest) : undefined, [d, section, oldest]);
     function switchTab(next) {
@@ -61,20 +61,20 @@ export function Review({ prTarget, hosted }) {
     const external = (url) => void run("link", () => view.invoke("pr.link.open", { ...prTarget, url }));
     function follow(url) {
         const ref = parsePullRequestUrl(url);
-        if (!ref || (ref.anchored && ref.number === prTarget.number && ref.slug.toLowerCase() === prTarget.repo.toLowerCase())) {
+        if (!ref || (ref.anchored && ref.number === prTarget.number && ref.repo.toLowerCase() === prTarget.repo.toLowerCase())) {
             external(url);
             return;
         }
-        const next = { repo: ref.slug, number: ref.number };
+        const next = { repo: ref.repo, number: ref.number };
         void run("open", () => hosted ? view.invoke("pr.show", next) : view.invoke("surface.open", { surface: "detail", ...next }));
     }
     const links = {
         thread: t => {
-            if (!hasFiles || !commit?.headSha || t.isOutdated || t.line < 1 || !t.side) {
+            if (!hasFiles || !commit?.sha || t.outdated || t.line < 1 || !t.side) {
                 diff(t.path);
                 return;
             }
-            locate({ path: t.path, line: t.line, side: t.side, head: commit.headSha, at: Date.now() });
+            locate({ path: t.path, line: t.line, side: t.side, head: commit.sha, at: Date.now() });
             selectFile(t.path);
             setTab("files");
         },
@@ -94,11 +94,15 @@ export function Review({ prTarget, hosted }) {
         document.addEventListener("keydown", shortcut);
         return () => document.removeEventListener("keydown", shortcut);
     });
-    const stale = d?.fetchFailed || error || d?.lastError;
+    const stale = error || d?.error;
+    const title = pr?.title;
+    // The tab says which pull request this is: "#12 Fix the parser".
+    useEffect(() => { if (title)
+        view.setTitle?.("#" + prTarget.number + " " + title, snapshot?.instance); }, [title, prTarget.number]);
     const access = d && pr && reviewAccess(d, login);
     const fresh = !!d && !stale && !d.refreshing && !!pr && !pr.partial;
     // The patch is one click away, for the Files tab and the app's own diff tab.
-    const headSha = fresh && hasFiles ? d.commit.headSha : "", baseSha = commit?.baseSha;
+    const headSha = fresh && hasFiles ? d.commit.sha : "", baseSha = commit?.baseSha;
     useEffect(() => headSha && baseSha ? view.prefetch("pr.diff", { ...prTarget, headSha, baseSha }) : undefined, [prTarget.repo, prTarget.number, headSha, baseSha]);
     const granted = {
         comment: snapshot?.commands.includes("pr.comment"),
@@ -119,14 +123,14 @@ export function Review({ prTarget, hosted }) {
     const fetched = age(d?.fetchedAt, now);
     const hint = refreshing ? "Refreshing…" : (fetched ? "Updated " + fetched + (fetched === "now" ? "" : " ago") : "Not fetched yet") +
         (stale ? " · last fetch failed" : "");
-    const menu = (secondary) => _jsxs(_Fragment, { children: [!!available.length && _jsx(Label, { children: "Start a thread" }), available.map(([name, label]) => _jsx(Item, { disabled: !!busy || (name === "pr.thread.fix" && !fresh), onSelect: () => void run(name, () => view.invoke(name, prTarget)), children: _jsx(Content, { title: label }) }, name)), !!available.length && _jsx(Separator, {}), _jsx(Label, { children: "This pull request" }), !hosted && _jsx(Item, { disabled: !!busy, onSelect: () => void run("show", () => view.invoke("pr.show", prTarget)), children: _jsx(Content, { title: "Open in app" }) }), granted.comment && _jsx(Item, { disabled: !!busy || !writable, onSelect: comment.open, children: _jsx(Content, { title: comment.draft ? "Edit comment" : "Comment" }) }), secondary, snapshot?.commands.includes("pr.thread.link") && _jsx(Item, { disabled: !!busy, onSelect: () => void run("link", () => view.invoke("pr.thread.link", prTarget), "Thread linked"), children: _jsx(Content, { title: "Link to thread" }) }), _jsx(Separator, {}), _jsx(Item, { disabled: !!busy, onSelect: links.github, children: _jsx(Content, { title: "Open on GitHub" }) }), _jsx(Item, { "aria-keyshortcuts": "Meta+Shift+C", disabled: !!busy, onSelect: copy, children: _jsx(Content, { title: "Copy link", children: _jsx(DropdownMenuShortcut, { children: "\u21E7\u2318C" }) }) }), pr?.headRef && commit?.headSha && snapshot?.commands.includes("pr.branch.copy") &&
-                _jsx(Item, { disabled: !!busy, onSelect: () => void run("branch", () => view.invoke("pr.branch.copy", { ...prTarget, headSha: commit.headSha }), "Branch copied"), children: _jsx(Content, { title: "Copy branch name" }) }), _jsx(Item, { disabled: !!busy || refreshing, onSelect: (e) => { e.preventDefault(); refresh(); }, children: _jsx(Content, { title: "Refresh", busy: refreshing, hint: hint }) })] });
+    const menu = (secondary) => _jsxs(_Fragment, { children: [!!available.length && _jsx(Label, { children: "Start a thread" }), available.map(([name, label]) => _jsx(Item, { disabled: !!busy || (name === "pr.thread.fix" && !fresh), onSelect: () => void run(name, () => view.invoke(name, prTarget)), children: _jsx(Content, { title: label }) }, name)), !!available.length && _jsx(Separator, {}), _jsx(Label, { children: "This pull request" }), !hosted && _jsx(Item, { disabled: !!busy, onSelect: () => void run("show", () => view.invoke("pr.show", prTarget)), children: _jsx(Content, { title: "Open in app" }) }), granted.comment && _jsx(Item, { disabled: !!busy || !writable, onSelect: comment.open, children: _jsx(Content, { title: comment.draft ? "Edit comment" : "Comment" }) }), secondary, snapshot?.commands.includes("pr.thread.link") && _jsx(Item, { disabled: !!busy, onSelect: () => void run("link", () => view.invoke("pr.thread.link", prTarget), "Thread linked"), children: _jsx(Content, { title: "Link to thread" }) }), _jsx(Separator, {}), _jsx(Item, { disabled: !!busy, onSelect: links.github, children: _jsx(Content, { title: "Open on GitHub" }) }), _jsx(Item, { "aria-keyshortcuts": "Meta+Shift+C", disabled: !!busy, onSelect: copy, children: _jsx(Content, { title: "Copy link", children: _jsx(DropdownMenuShortcut, { children: "\u21E7\u2318C" }) }) }), pr?.head.branch && commit?.sha && snapshot?.commands.includes("pr.branch.copy") &&
+                _jsx(Item, { disabled: !!busy, onSelect: () => void run("branch", () => view.invoke("pr.branch.copy", { ...prTarget, headSha: commit.sha }), "Branch copied"), children: _jsx(Content, { title: "Copy branch name" }) }), _jsx(Item, { disabled: !!busy || refreshing, onSelect: (e) => { e.preventDefault(); refresh(); }, children: _jsx(Content, { title: "Refresh", busy: refreshing, hint: hint }) })] });
     const reviewButton = access?.review && granted.review && _jsxs(Button, { size: "sm", variant: access.requested ? "default" : "outline", disabled: !!busy || !writable, onClick: review.open, children: [_jsx(Eye, {}), review.draft ? "Resume review" : access.mine ? verdicts[access.mine].mine : "Review"] });
-    return _jsxs("div", { className: "review", children: [stale && _jsxs("p", { className: "alert warning", role: "alert", children: [pr && "Last known version. ", error || d?.lastError || "Refresh failed."] }), message, !pr || !commit ? _jsxs(_Fragment, { children: [_jsxs("header", { className: "headline queue-title", children: [_jsxs("span", { className: "repo", children: [prTarget.repo, " #", prTarget.number] }), _jsx(Button, { className: "push", variant: "outline", size: "sm", disabled: !!busy || refreshing, onClick: refresh, children: refreshLabel })] }), _jsx(Empty, { title: loading || d?.refreshing || !stale ? "Loading pull request…" : "Couldn’t load pull request", detail: stale ? "Check your GitHub connection and refresh." : undefined })] }) : _jsxs(_Fragment, { children: [_jsx(Lifecycle, { detail: d, target: prTarget, actions: actions, login: login, writable: writable, now: now, hosted: hosted, menu: menu, review: reviewButton }), _jsxs("div", { className: "detail-nav", children: [_jsx(SegmentedTabs, { label: "Pull request", value: section, onChange: switchTab, items: [
+    return _jsxs("div", { className: "review", children: [stale && _jsxs("p", { className: "alert warning", role: "alert", children: [pr && "Last known version. ", error || d?.error || "Refresh failed."] }), message, !pr || !commit ? _jsxs(_Fragment, { children: [_jsxs("header", { className: "headline queue-title", children: [_jsxs("span", { className: "repo", children: [prTarget.repo, " #", prTarget.number] }), _jsx(Button, { className: "push", variant: "outline", size: "sm", disabled: !!busy || refreshing, onClick: refresh, children: refreshLabel })] }), _jsx(Empty, { title: loading || d?.refreshing || !stale ? "Loading pull request…" : "Couldn’t load pull request", detail: stale ? "Check your GitHub connection and refresh." : undefined })] }) : _jsxs(_Fragment, { children: [_jsx(Lifecycle, { detail: d, target: prTarget, actions: actions, login: login, writable: writable, now: now, hosted: hosted, menu: menu, review: reviewButton }), _jsxs("div", { className: "detail-nav", children: [_jsx(SegmentedTabs, { label: "Pull request", value: section, onChange: switchTab, items: [
                                     { id: "overview", label: "Overview" }, { id: "activity", label: "Activity" },
                                     ...(hasFiles ? [{ id: "files", label: "Files" }] : []),
-                                ] }), timeline && _jsxs(_Fragment, { children: [_jsxs("span", { className: "activity-count muted text-caption", children: [_jsx(History, {}), timeline.length, " ", timeline.length === 1 ? "entry" : "entries", " \u00B7 ", _jsx(GitCommitHorizontal, {}), commit.commitCount] }), _jsxs("button", { className: "sort", onClick: () => order(!oldest), "aria-label": oldest ? "Show newest first" : "Show oldest first", children: [_jsx(ArrowDownUp, {}), _jsx("span", { children: oldest ? "Oldest first" : "Newest first" })] })] }), _jsxs(Button, { variant: "outline", size: "xs", className: "push diff", title: commit.changedFiles + " files, +" + commit.additions + " −" + commit.deletions, disabled: !!busy, onClick: () => diff(), children: [_jsx(FileDiff, {}), "Diff ", _jsxs("span", { className: "muted file-count", children: [commit.changedFiles, " ", commit.changedFiles === 1 ? "file" : "files"] }), _jsx(Changes, { pr: commit })] })] }), !login && !viewer.loading && _jsx("p", { className: "alert warning", children: viewer.error || viewer.data?.lastError || "Sign in to GitHub to post feedback." }), section === "files" ? commit.headSha ?
-                        _jsx(Files, { target: { ...prTarget, headSha: commit.headSha, baseSha: commit.baseSha }, diff: diff, location: location?.head === commit.headSha ? location : undefined, clearLocation: () => locate(undefined) }) :
+                                ] }), timeline && _jsxs(_Fragment, { children: [_jsxs("span", { className: "activity-count muted text-caption", children: [_jsx(History, {}), timeline.length, " ", timeline.length === 1 ? "entry" : "entries", " \u00B7 ", _jsx(GitCommitHorizontal, {}), commit.commits.total] }), _jsxs("button", { className: "sort", onClick: () => order(!oldest), "aria-label": oldest ? "Show newest first" : "Show oldest first", children: [_jsx(ArrowDownUp, {}), _jsx("span", { children: oldest ? "Oldest first" : "Newest first" })] })] }), _jsxs(Button, { variant: "outline", size: "xs", className: "push diff", title: commit.changedFiles + " files, +" + commit.additions + " −" + commit.deletions, disabled: !!busy, onClick: () => diff(), children: [_jsx(FileDiff, {}), "Diff ", _jsxs("span", { className: "muted file-count", children: [commit.changedFiles, " ", commit.changedFiles === 1 ? "file" : "files"] }), _jsx(Changes, { pr: commit })] })] }), !login && !viewer.loading && _jsx("p", { className: "alert warning", children: viewer.error || viewer.data?.error || "Sign in to GitHub to post feedback." }), section === "files" ? commit.sha ?
+                        _jsx(Files, { target: { ...prTarget, headSha: commit.sha, baseSha: commit.baseSha }, diff: diff, location: location?.head === commit.sha ? location : undefined, clearLocation: () => locate(undefined) }) :
                         _jsx(Empty, { title: "Refresh to load the latest commit" }) :
                         section === "activity" ? _jsx(Discussion, { detail: d, now: now, timeline: timeline, links: links }) :
                             _jsx(Description, { detail: d, prTarget: prTarget, actions: actions, allowWrites: fresh, login: login, writable: writable, links: links, now: now, manage: access?.request && granted.reviewers && _jsx(ReviewerPicker, { detail: d, target: prTarget, login: login, writable: writable, actions: actions }, login) }, d.body)] })] });

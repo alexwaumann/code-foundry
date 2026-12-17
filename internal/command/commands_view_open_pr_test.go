@@ -48,7 +48,7 @@ func readablePR() *commandtest.PullRequestChecks {
 // The GUI's caller as notification.act passes it on: the window's view, no thread.
 var appNoThread = command.Context{ActiveView: "thread"}
 
-// view.open.pr --repo-slug with no thread: the pull request's tab of no thread in the current
+// view.open.pr --repo with no thread: the pull request's tab of no thread in the current
 // space, by the placement the Pull Requests page's rows use (the focused pane), focused for the
 // user's call; refused, opening nothing, without a repository or when the gh store cannot read it.
 func TestViewOpenPRWithoutThread(t *testing.T) {
@@ -64,17 +64,17 @@ func TestViewOpenPRWithoutThread(t *testing.T) {
 		argErr    string
 		inMessage string
 	}{
-		{name: "the CLI outside a thread", ctx: fromCLI, args: map[string]string{"repo-slug": "Acme/Web", "number": "77"}, prs: readablePR(), wantFocus: true,
+		{name: "the CLI outside a thread", ctx: fromCLI, args: map[string]string{"repo": "Acme/Web", "number": "77"}, prs: readablePR(), wantFocus: true,
 			inMessage: "(of no thread) in pane p-main of space sp-main (in the focused pane); it has the user's focus; windows=1"},
-		{name: "the app with no thread (a notification's button)", ctx: appNoThread, args: map[string]string{"repo-slug": "Acme/Web", "number": "77"}, prs: readablePR(), wantFocus: true},
-		{name: "the CLI with --focus=false", ctx: fromCLI, args: map[string]string{"repo-slug": "Acme/Web", "number": "77", "focus": "false"}, prs: readablePR()},
-		{name: "--pane", ctx: fromCLI, args: map[string]string{"repo-slug": "Acme/Web", "number": "77", "pane": "p-two"}, prs: readablePR(), wantFocus: true},
+		{name: "the app with no thread (a notification's button)", ctx: appNoThread, args: map[string]string{"repo": "Acme/Web", "number": "77"}, prs: readablePR(), wantFocus: true},
+		{name: "the CLI with --focus=false", ctx: fromCLI, args: map[string]string{"repo": "Acme/Web", "number": "77", "focus": "false"}, prs: readablePR()},
+		{name: "--pane", ctx: fromCLI, args: map[string]string{"repo": "Acme/Web", "number": "77", "pane": "p-two"}, prs: readablePR(), wantFocus: true},
 		{name: "no thread and no repository", ctx: fromCLI, args: map[string]string{"number": "77"}, prs: readablePR(), argErr: "thread"},
-		{name: "not owner/name", ctx: fromCLI, args: map[string]string{"repo-slug": "acme/web/extra", "number": "77"}, prs: readablePR(), argErr: "repo-slug"},
-		{name: "an empty --repo-slug", ctx: fromCLI, args: map[string]string{"repo-slug": " ", "number": "77"}, prs: readablePR(), argErr: "repo-slug"},
-		{name: "number 0", ctx: fromCLI, args: map[string]string{"repo-slug": "acme/web", "number": "0"}, prs: readablePR(), argErr: "number"},
-		{name: "unknown to GitHub", ctx: fromCLI, args: map[string]string{"repo-slug": "acme/web", "number": "99999"}, prs: notFound, code: connect.CodeNotFound},
-		{name: "GitHub unreachable", ctx: appNoThread, args: map[string]string{"repo-slug": "acme/web", "number": "77"}, prs: offline, code: connect.CodeUnavailable},
+		{name: "not owner/name", ctx: fromCLI, args: map[string]string{"repo": "acme/web/extra", "number": "77"}, prs: readablePR(), argErr: "repo"},
+		{name: "an empty --repo", ctx: fromCLI, args: map[string]string{"repo": " ", "number": "77"}, prs: readablePR(), argErr: "repo"},
+		{name: "number 0", ctx: fromCLI, args: map[string]string{"repo": "acme/web", "number": "0"}, prs: readablePR(), argErr: "number"},
+		{name: "unknown to GitHub", ctx: fromCLI, args: map[string]string{"repo": "acme/web", "number": "99999"}, prs: notFound, code: connect.CodeNotFound},
+		{name: "GitHub unreachable", ctx: appNoThread, args: map[string]string{"repo": "acme/web", "number": "77"}, prs: offline, code: connect.CodeUnavailable},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -95,7 +95,7 @@ func TestViewOpenPRWithoutThread(t *testing.T) {
 				t.Fatalf("pull request tabs %+v, want one", prs)
 			}
 			tb := prs[0]
-			want := map[string]string{"slug": tt.args["repo-slug"], "number": tt.args["number"]}
+			want := map[string]string{"slug": tt.args["repo"], "number": tt.args["number"]}
 			if tb.Thread != "" || !maps.Equal(tb.Params, want) || tb.Key != "pr:acme/web#77" || tb.Title != "#77" {
 				t.Errorf("tab = %+v, want one of no thread showing %v", tb, want)
 			}
@@ -147,11 +147,11 @@ func TestViewOpenPRIsOneTab(t *testing.T) {
 	}
 	byThread := func(t *testing.T, f prFixture) string {
 		t.Helper()
-		return f.run(t, selfCLI, "view.open.pr", map[string]string{"number": "77", "repo-slug": "acme/web"}).JSON.(command.PanelResult).Tab
+		return f.run(t, selfCLI, "view.open.pr", map[string]string{"number": "77", "repo": "acme/web"}).JSON.(command.PanelResult).Tab
 	}
 	byCommand := func(t *testing.T, f prFixture) string {
 		t.Helper()
-		id := f.run(t, fromCLI, "view.open.pr", map[string]string{"number": "77", "repo-slug": "Acme/Web"}).JSON.(command.PanelResult).Tab
+		id := f.run(t, fromCLI, "view.open.pr", map[string]string{"number": "77", "repo": "Acme/Web"}).JSON.(command.PanelResult).Tab
 		f.run(t, fromCLI, "tab.focus", map[string]string{"tab": "t-a"})
 		return id
 	}
@@ -167,7 +167,7 @@ func TestViewOpenPRIsOneTab(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			f := newPRFixture(t, readablePR())
 			first := tt.first(t, f)
-			res := f.run(t, appNoThread, "view.open.pr", map[string]string{"number": "77", "repo-slug": "ACME/web", "focus": "true"})
+			res := f.run(t, appNoThread, "view.open.pr", map[string]string{"number": "77", "repo": "ACME/web", "focus": "true"})
 			out := res.JSON.(command.PanelResult)
 			if prs := f.tabsOf("pullrequest"); len(prs) != 1 || out.Tab != first || !out.Existing || out.TabThread != tt.wantThread {
 				t.Fatalf("tabs %+v, JSON %+v: want the first tab %s, used where it is", prs, out, first)
@@ -181,7 +181,7 @@ func TestViewOpenPRIsOneTab(t *testing.T) {
 	t.Run("from the CLI the message says whose it is", func(t *testing.T) {
 		f := newPRFixture(t, readablePR())
 		byCommand(t, f)
-		if res := f.run(t, fromCLI, "view.open.pr", map[string]string{"number": "77", "repo-slug": "acme/web"}); !strings.Contains(res.Message, "(of no thread) is already open in pane p-main") {
+		if res := f.run(t, fromCLI, "view.open.pr", map[string]string{"number": "77", "repo": "acme/web"}); !strings.Contains(res.Message, "(of no thread) is already open in pane p-main") {
 			t.Errorf("message = %q", res.Message)
 		}
 	})
@@ -197,7 +197,7 @@ func TestGitHubNotificationOpensThePRTab(t *testing.T) {
 		t.Helper()
 		res, err := f.notes.Post(ctx, notification.Post{Source: notification.SourceGitHub, Key: "pr/acme/web#77/review-requested", Title: "Review requested",
 			Actions: []notification.ActionSpec{{Action: notification.Action{Label: "Open PR", Kind: notification.KindCommand, Command: "view.open.pr",
-				Args: map[string]string{"repo-slug": "Acme/web", "number": "77", "focus": "true"}}, Resolves: new(false)}}})
+				Args: map[string]string{"repo": "Acme/web", "number": "77", "focus": "true"}}, Resolves: new(false)}}})
 		if err != nil {
 			t.Fatal(err)
 		}

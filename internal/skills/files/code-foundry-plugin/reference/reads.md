@@ -17,13 +17,13 @@ and in every page with `/cf/v1/bridge.js` (the code-foundry-pages skill).
 
 | Read | Arguments | Data |
 | --- | --- | --- |
-| "pr.viewer" | `{}` | Authentication state, optional viewer, fetch time and last error. |
-| "pr.dashboard" | `{}` or `{ projects: true }` | Viewer, authored and review queues, merged and reviewed PRs, activity, tracked repositories and optional project queues. |
-| "pr.branch" | `{ repo, branch }` | PRs for the head branch. |
-| "pr.summary" | `{ repo, number }` | One PR with the fields that a row of the lists above has: title, state, head, counts of its checks, review decision. |
-| "pr.checks" | `{ repo, number }`, or `{}` for the thread's PR | Each check with its state and link. |
-| "pr.detail" | `{ repo, number }` | Optional `detail` with the PR now (`summary`), the checks, commits and mergeability of one `commit`, and body, labels, reviews, comments and refresh state. [The two parts](#the-two-parts-of-prdetail). |
-| "pr.reviewers" | `{ repo, number, query? }` | Reviewer candidates. Limit the search text to 256 UTF-8 bytes. |
+| "pr.viewer" | `{}` | `authenticated`, the signed-in `account`, `fetchedAt` and `error`. |
+| "pr.dashboard" | `{}` or `{ projects: true }` | `account`, the lists `authored`, `reviewRequested`, `reviewed` and `recentlyMerged`, `stats` (monthly activity), `trackedRepos`, and with `projects` the lists `projectOpen` and `projectMerged`. |
+| "pr.branch" | `{ repo, branch }` | `pullRequests` whose head is the branch. |
+| "pr.get" | `{ repo, number }` | One `PullRequest`, as a row of the lists above has it: title, state, `head` and `base`, the counts of its `checks`, `review`. |
+| "pr.checks" | `{ repo, number }`, or `{}` for the thread's PR | `checks`: the counts and `items`, each check with its status, conclusion and link. |
+| "pr.detail" | `{ repo, number }` | The PR now (`pullRequest`), the checks, commits and mergeability of one `commit`, and `body`, `labels`, `reviewers`, `comments`, `reviewThreads`, what the user may do (`viewer`, `merging`) and `refreshing`. [The two parts](#the-two-parts-of-prdetail). |
+| "pr.reviewers" | `{ repo, number, query? }` | `candidates`: users and teams to ask for a review. Limit the search text to 256 UTF-8 bytes. |
 | "repo.activity" | `{ repo }` | The default branch's last commit and its checks, the user's recently merged PRs and monthly counts. For a repository that no project is of, `tracked` is false and only those PRs are there. |
 | "repo.get" | `{ repo }` | One repository of GitHub and where the app would clone it. Not a watch. |
 | "repo.search" | `{ query }` | At most 20 repositories of GitHub. Not a watch. |
@@ -32,7 +32,7 @@ Take the one that has what you show. They differ in what they ask of GitHub, whi
 user only so many requests an hour:
 
 - **None of their own**: "pr.viewer", "pr.dashboard", "pr.branch" and "repo.activity" are what the
-  app polls about once a minute. "pr.summary" joins that poll while you watch it, for up to 100
+  app polls about once a minute. "pr.get" joins that poll while you watch it, for up to 100
   PRs at a time that are on no list, and asks once for a PR that the app has never seen.
 - **When something moved**: a watch of "pr.checks" asks for the checks when their counts or the
   head changed. While checks run and the app is in front, the app looks about every 15
@@ -41,41 +41,40 @@ user only so many requests an hour:
   many watch it. It is for the one PR that is open, not for rows.
 - **Every call**: "repo.get", "repo.search" and a search with "pr.reviewers".
 
-Lists hold the first rows only. `authoredTotal`, `reviewRequestedTotal`, `reviewedTotal` and
-`recentlyMergedTotal` of "pr.dashboard", and the `totalCount` of `projectOpen` and
-`projectMerged`, say how many there are: "30 of 112". "repo.activity" has
-`recentlyMergedTruncated`, since GitHub does not count them for each repository.
+A list that can be cut short is `{ items, more, total? }`: `items` are the first rows, `more` says
+there are others, and `total`, where GitHub counts them, how many: "30 of 112". The lists of
+"pr.dashboard" have `total`; "repo.activity"'s `recentlyMerged` has only `more`, since GitHub does
+not count them for each repository.
 
-The dashboard includes viewer data. Detail and branch reads take any
-target available to the signed-in account, even without a linked thread.
-All give what the app has of GitHub: `lastError` says why that is older than it should be, and
-`detail.refreshing` that newer is on its way. Handle missing data, disabled dashboards and
-truncated lists.
+Detail and branch reads take any target available to the signed-in account, even without a
+linked thread. All give what the app has of GitHub: `fetchedAt` is when it was read, `error` says
+why that is older than it should be, and `refreshing` that newer is on its way. Handle missing
+data, `disabled` dashboards and lists with `more`.
 
-Tell pull requests apart by `nodeId`, which stays when a repository is renamed. The answers of single
+Tell pull requests apart by `id`, GitHub's node id, which stays when a repository is renamed. The answers of single
 reads can arrive in any order: of two with the same pull request the higher `revision` is the newer.
 Watches need no such check ([why](#what-belongs-together-comes-together)).
 
 ### The two parts of "pr.detail"
 
-- `detail.summary` is what "pr.summary" gives at that moment, the same in every field.
-- `detail.commit` is what was read of one commit, all of it of the commit in its `headSha`:
-  `checks` (the counts), `checkRuns`, `commits`, `commitCount`, `mergeable`, `mergeStateStatus`,
+- `pullRequest` is what "pr.get" gives at that moment, the same in every field.
+- `commit` is what was read of one commit, all of it of the commit in its `sha`: `checks` (the
+  counts and their `items`), `commits` (`{ items, more, total }`), `mergeable`, `mergeStatus`,
   `additions`, `deletions`, `changedFiles` and `baseSha`.
 
-After a push `summary` has the new head at once. `commit` keeps the one before until GitHub has been
-asked, and says so with `isHead: false`. Otherwise `isHead` is true, and what both have is equal. The
-`stale` of a reviewer and the lines of `reviewThreads` are of `commit` too.
+After a push `pullRequest.head.sha` is the new head at once. `commit` keeps the one before until
+GitHub has been asked, and says so with `current: false`. Otherwise `current` is true, and what both
+have is equal. The `stale` of a reviewer and the lines of `reviewThreads` are of `commit` too.
 
-Take the title, state and branches from `summary`, and whatever says how ready it is from `commit`.
-**A merge, auto-merge or review sends `commit.headSha`**, the commit whose checks your page
-shows. `summary.headSha` can be one that the user has seen nothing of.
+Take the title, state and branches from `pullRequest`, and whatever says how ready it is from
+`commit`. **A merge, auto-merge or review sends `commit.sha`** as `headSha`, the commit whose checks
+your page shows. `pullRequest.head.sha` can be one that the user has seen nothing of.
 
 ```js
 const stop = cfView.watch("pr.dashboard", {}, result => {
   showError(result.ok ? "" : result.error)
-  renderQueue(result.data?.reviewRequested) // without data there is none to show
-}, { select: ["reviewRequested.url", "reviewRequested.title"] })
+  renderQueue(result.data?.reviewRequested.items) // without data there is none to show
+}, { select: ["reviewRequested.items.url", "reviewRequested.items.title"] })
 // Call stop() when leaving the queue.
 ```
 
@@ -87,7 +86,7 @@ Stop watching targets you no longer display. For React, import `useResource` fro
 
 ```tsx
 function Title({ target }) {
-  const { data, error } = useResource("pr.summary", target, ["title"])
+  const { data, error } = useResource("pr.get", target, ["title"])
   return <h2>{data?.title ?? error ?? "Loading…"}</h2>
 }
 ```
@@ -104,7 +103,7 @@ To inspect a single result as that view gets it, run
 
 ```sh
 code-foundry plugin surface my-board board --read pr.detail \
-  --args '{"repo":"owner/name","number":42}' --select detail.summary.title --json
+  --args '{"repo":"owner/name","number":42}' --select pullRequest.title --json
 ```
 
 ## Let each component watch for itself
@@ -114,7 +113,7 @@ keep it in a store of your own:
 
 ```tsx
 function Row({ pr }) {
-  const { data } = useResource("pr.summary", pr, ["title", "checks.state"])
+  const { data } = useResource("pr.get", pr, ["title", "checks.state"])
   return <li>{data?.title} {data?.checks?.state}</li>
 }
 ```
@@ -201,7 +200,7 @@ a check or the list itself changed. Other pages may watch the same value and sel
 fields: the app still reads it once for all.
 
 ```js
-const stop = cfView.watch("pr.detail", target, render, { select: ["detail.summary.title", "detail.commit.checkRuns"] })
+const stop = cfView.watch("pr.detail", target, render, { select: ["pullRequest.title", "commit.checks.items"] })
 const result = await cfView.read("thread.list", {}, { signal, select: ["items.id", "items.name"] })
 ```
 
@@ -218,7 +217,7 @@ A prefetch takes none: it serves any selection.
 
 Everything that one change means for the watches of a page reaches it in one message, and React
 draws it in one commit. An archived thread leaves the one "thread.list" as it enters the other, a
-new name is in "thread.list" and "thread.get" at once, and "pr.summary", "pr.dashboard" and
+new name is in "thread.list" and "thread.get" at once, and "pr.get", "pr.dashboard" and
 "pr.detail" show one state of a pull request. So let each component watch what it draws. Do not
 merge two watches, compare their revisions, or wait for a second one.
 
@@ -339,7 +338,7 @@ and plugin that wants the same, also where they select other fields. In tests, `
 ```sh
 code-foundry data list                       # every resource, its arguments, whether it can be watched
 code-foundry data list pr.detail --paths     # one, with what each argument is and the fields to select
-code-foundry data read pr.detail --args '{"repo":"owner/name","number":42}' --select detail.summary.title
+code-foundry data read pr.detail --args '{"repo":"owner/name","number":42}' --select pullRequest.title
 code-foundry data watch git.worktrees --args '{"project":"…"}' --select worktrees.branch
 ```
 

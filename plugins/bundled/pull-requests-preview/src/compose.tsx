@@ -43,9 +43,9 @@ export function usePrompt(actions: EditorProps["actions"], identity: string) {
 export function useFeedback(mode: "comment" | "review", detail: Detail | undefined, target: PullRequestTarget,
   login: string, writable: boolean, actions: EditorProps["actions"]) {
   const review = mode === "review";
-  const pr = detail?.summary;
+  const pr = detail?.pullRequest;
   // What the reader has in front of them is of this commit, so the review is too.
-  const head = detail?.commit.headSha ?? "";
+  const head = detail?.commit.sha ?? "";
   const access = pr && detail && reviewAccess(detail, login);
   const [saved, save] = useDraft<ReviewDraft | null>(mode, null);
   const [pending, resume] = useDraft(mode + "-pending", false);

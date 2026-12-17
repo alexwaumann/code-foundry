@@ -28,11 +28,11 @@ type prDiff struct{ Deps }
 const diffPartBytes = 1 << 20
 
 func (prDiff) Normalize(a *pageapi.PRDiffArgs) error {
-	if a.Part < 0 || a.Part >= gh.PullRequestDiffMax/diffPartBytes || (a.Part == 0) != (a.Revision == "") {
-		return errors.New("expected the first diff part or its revision and a continuation")
+	if a.Part < 0 || a.Part >= gh.PullRequestDiffMax/diffPartBytes || (a.Part == 0) != (a.Etag == "") {
+		return errors.New("expected the first diff part, or its etag and a later part")
 	}
-	if raw, err := hex.DecodeString(a.Revision); a.Part > 0 && (err != nil || len(raw) != sha256.Size) {
-		return errors.New("invalid diff revision")
+	if raw, err := hex.DecodeString(a.Etag); a.Part > 0 && (err != nil || len(raw) != sha256.Size) {
+		return errors.New("invalid diff etag")
 	}
 	if a.BaseSHA != "" && !gh.IsCommitSHA(a.BaseSHA) {
 		return errors.New("expected the full pull request base SHA")
@@ -69,24 +69,33 @@ func (p prDiff) Read(ctx context.Context, a pageapi.PRDiffArgs) (pageapi.DiffPar
 	if a.BaseSHA != "" && !strings.EqualFold(d.GetBaseSha(), a.BaseSHA) {
 		return none, errBaseChanged()
 	}
-	revision, start := patchRevision(a.PullRequestTarget, d), a.Part*diffPartBytes
-	if a.Part > 0 && (revision != a.Revision || start >= len(d.GetDiff())) {
+	patch := []byte(d.GetDiff())
+	// Each part begins at a character, so that each is whole text.
+	etag, start := patchEtag(a.PullRequestTarget, d), runeStart(patch, a.Part*diffPartBytes)
+	if a.Part > 0 && (etag != a.Etag || start >= len(patch)) {
 		return none, pageapi.Errorf(pageapi.Changed, "diff changed or part unavailable, reload the file list")
 	}
-	end := min(start+diffPartBytes, len(d.GetDiff()))
+	end := runeStart(patch, (a.Part+1)*diffPartBytes)
+	part, cut := textOrBytes(patchMIME, patch[start:end], false)
+	if cut { // its escapes make it too long as text
+		part = pageapi.FileContents{MIME: patchMIME, Contents: patch[start:end]}
+	}
 	return pageapi.DiffPart{
-		Revision: revision, HeadSHA: d.GetHeadSha(), BaseSHA: d.GetBaseSha(), Truncated: d.GetTruncated(),
-		More: end < len(d.GetDiff()), Contents: []byte(d.GetDiff()[start:end]),
+		Etag: etag, HeadSHA: d.GetHeadSha(), BaseSHA: d.GetBaseSha(), Truncated: d.GetTruncated(),
+		More: end < len(patch), FileContents: part,
 	}, nil
 }
+
+// patchMIME is what a patch is.
+const patchMIME = "text/x-diff"
 
 func errBaseChanged() error {
 	return pageapi.Errorf(pageapi.Changed, "pull request base changed, refresh before reading changes")
 }
 
-// patchRevision names one exact patch: the same head can have another base or a refreshed
+// patchEtag names one exact patch: the same head can have another base or a refreshed
 // patch, and the store may have dropped the one the first part came from.
-func patchRevision(t pageapi.PullRequestTarget, d *v1.GetPullRequestDiffResponse) string {
+func patchEtag(t pageapi.PullRequestTarget, d *v1.GetPullRequestDiffResponse) string {
 	hash := sha256.New()
 	fmt.Fprintf(hash, "%s\x00pr.diff\x00%d\x00%s\x00%s\x00%t\x00", t.Repo, t.Number, d.GetHeadSha(), d.GetBaseSha(), d.GetTruncated())
 	_, _ = hash.Write([]byte(d.GetDiff()))

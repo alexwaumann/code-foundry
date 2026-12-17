@@ -61,14 +61,7 @@ func (p prChecks) Read(ctx context.Context, a pageapi.PRChecksArgs) (pageapi.Pul
 	if err != nil {
 		return pageapi.PullRequestChecks{}, &pageapi.Error{Code: failure(err), Err: err}
 	}
-	out := pageapi.PullRequestChecks{
-		Repo: c.Repo, Number: int32(c.Number), URL: c.URL, HeadSHA: c.HeadSHA, FetchedAt: c.FetchedAt, LastError: c.LastError,
-		Checks: make([]pageapi.PullRequestCheck, len(c.Checks)), ChecksTruncated: c.ChecksTruncated,
-	}
-	for i, check := range c.Checks {
-		out.Checks[i] = pageapi.PullRequestCheck(check)
-	}
-	return out, nil
+	return c, nil
 }
 
 // followedChecks are the checks for a watch. The store's polls have the counts, so it asks

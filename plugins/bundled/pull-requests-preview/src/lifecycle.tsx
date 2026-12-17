@@ -1,7 +1,7 @@
 import { Button, DropdownMenuItem, DropdownMenuItemContent } from "@cf/ui";
 import { useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
 import { ArrowLeft, Check, ChevronDown, CircleAlert, CircleCheck, CircleX, Ellipsis, GitMerge, GitPullRequest, GitPullRequestClosed, GitPullRequestDraft, RotateCcw, X, Zap } from "@cf/icons";
-import { useDraft, usePreference, useView, view } from "@cf/view";
+import { useDraft, useSharedPreference, useView, view } from "@cf/view";
 import { ActionMenu } from "./actionMenu.js";
 import { Time } from "./common.js";
 import { usePrompt, type EditorProps } from "./compose.js";
@@ -26,15 +26,11 @@ export function Lifecycle(props: Omit<EditorProps, "close"> & { now: number; hos
   const { target, detail, login, writable, actions, now, hosted } = props;
   const snapshot = useView();
   const grants = snapshot?.commands;
-  const [local, remember] = usePreference<Method | null>("method", null);
-  const shared = snapshot?.controls?.mergeMethod;
-  const allowed = allowedMethods(detail.mergeMethodsAllowed);
-  const method = preferredMethod(allowed, shared === undefined ? local : shared);
-  function select(key: Method) {
-    if (shared === undefined) remember(key);
-    else view.selectMergeMethod?.(key);
-  }
-  const { summary: pr, commit } = detail;
+  // The method chosen last in this repository, in every pull request of it.
+  const [chosen, select] = useSharedPreference<Method | null>("method:" + target.repo.toLowerCase(), null);
+  const allowed = allowedMethods(detail.merging.methods);
+  const method = preferredMethod(allowed, chosen);
+  const { pullRequest: pr, commit } = detail;
   const status = useMemo(() => readiness(detail, login), [detail, login]);
   const current = useRef({ detail, login, writable, grants });
   useLayoutEffect(() => { current.current = { detail, login, writable, grants }; });
@@ -57,14 +53,14 @@ export function Lifecycle(props: Omit<EditorProps, "close"> & { now: number; hos
       const auto = key === "auto";
       const keep = keepBranchReason(detail);
       const note = [auto && "GitHub will merge when required reviews and checks pass.",
-        commit.mergeStateStatus === "unstable" && "Some optional checks have failed."].filter(Boolean).join(" ");
+        commit.mergeStatus === "unstable" && "Some optional checks have failed."].filter(Boolean).join(" ");
       prompt(key, {
         kind: "confirm", title: auto ? "Set up auto-merge" : "Merge pull request",
-        subject: target.repo + " #" + target.number, description: pr.headRef + " at " + commit.headSha.slice(0, 7) + " into " + pr.baseRef,
+        subject: target.repo + " #" + target.number, description: pr.head.branch + " at " + commit.sha.slice(0, 7) + " into " + pr.base.branch,
         confirm: "Continue to confirmation", ...(note && { note }),
-        choices: allowed.map(m => ({ id: m, label: methods[m].title, tone: "success", hint: methodHint(m, commit.commitCount, pr.baseRef) })),
+        choices: allowed.map(m => ({ id: m, label: methods[m].title, tone: "success", hint: methodHint(m, commit.commits.total, pr.base.branch) })),
         ...(!auto && { checkbox: { label: "Delete remote branch after merge", disabled: !!keep,
-          hint: keep || "Deletes origin/" + pr.headRef + ". Local branches and worktrees stay in place." } }),
+          hint: keep || "Deletes origin/" + pr.head.branch + ". Local branches and worktrees stay in place." } }),
       }, { choice: method, checked: !auto && !keep }, answer => {
         // Keep the approved head pinned and recheck live authority and branch protection.
         const latest = current.current;
@@ -72,7 +68,7 @@ export function Lifecycle(props: Omit<EditorProps, "close"> & { now: number; hos
         const problem = mergeGuard(detail, latest.detail, key, chosen, answer.checked,
           latest.writable && login === latest.login && !!latest.grants?.includes(commands[key]), latest.login);
         if (problem || !chosen) { actions.fail(problem || "Select a merge method."); return; }
-        const args = { ...target, method: chosen, headSha: commit.headSha };
+        const args = { ...target, method: chosen, headSha: commit.sha };
         if (auto) void actions.run(key, () => view.invoke("pr.auto-merge", args),
           message => record(key, { text: message || "Auto-merge requested" }));
         else void actions.run(key, () => view.invoke("pr.merge", { ...args, deleteBranch: answer.checked }), (message, data) => {
@@ -121,14 +117,14 @@ export function Lifecycle(props: Omit<EditorProps, "close"> & { now: number; hos
   const pending = outcome?.pending && !merged;
   return <header className={"review-header wash-" + status.tone}>
     <div className="headline">
-      <span className="repo text-caption muted">{pr.repoSlug} <span>#{pr.number}</span></span>
+      <span className="repo text-caption muted">{pr.repo} <span>#{pr.number}</span></span>
       <ActionMenu label="Pull request actions" icon={<Ellipsis />}>
         {props.menu(status.secondary.map(key => control(key, true)))}
       </ActionMenu>
     </div>
     <h1 className="text-heading" tabIndex={-1}>{pr.title || "#" + pr.number}</h1>
-    <div className="branches muted text-caption" title={pr.baseRef + " ← " + pr.headRef}>
-      <span>{pr.baseRef}</span><ArrowLeft /><span>{pr.headRef}</span>
+    <div className="branches muted text-caption" title={pr.base.branch + " ← " + pr.head.branch}>
+      <span>{pr.base.branch}</span><ArrowLeft /><span>{pr.head.branch}</span>
     </div>
     <div className="headline readiness" aria-label="Merge status">
       <div className={"status text-heading " + status.tone}><Icon />{status.title}</div>

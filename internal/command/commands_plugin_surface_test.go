@@ -119,11 +119,11 @@ func TestPullRequestChecks(t *testing.T) {
 		wantErr string
 		wantReq *v1.GetPullRequestRequest
 	}{
-		{"explicit", map[string]string{"repo-slug": "o/r", "number": "7"}, command.Context{}, "", &v1.GetPullRequestRequest{RepoSlug: "o/r", Number: 7}},
+		{"explicit", map[string]string{"repo": "o/r", "number": "7"}, command.Context{}, "", &v1.GetPullRequestRequest{RepoSlug: "o/r", Number: 7}},
 		{"thread", nil, command.Context{ActiveThreadID: "s-1"}, "", &v1.GetPullRequestRequest{RepoSlug: "o/r", Number: 7}},
 		{"thread without one", nil, command.Context{ActiveThreadID: "s-2"}, "has no pull request", nil},
 		{"nothing", nil, command.Context{}, "name a pull request", nil},
-		{"slug only", map[string]string{"repo-slug": "o/r"}, command.Context{}, "positive pull request number", nil},
+		{"slug only", map[string]string{"repo": "o/r"}, command.Context{}, "positive pull request number", nil},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -142,8 +142,8 @@ func TestPullRequestChecks(t *testing.T) {
 				t.Errorf("request %v", got)
 			}
 			js, _ := json.Marshal(res.JSON)
-			for _, want := range []string{`"repo":"o/r","number":7`, `"status":"completed","conclusion":"failure","app":"github-actions","provider":"github-actions"`,
-				`"name":"lint","status":"in-progress","provider":"github-actions"`, `"name":"jenkins","status":"pending","provider":"status"`} {
+			for _, want := range []string{`"repo":"o/r","number":7`, `"checks":{"total":0,`, `"items":[{"name":"test","workflow":"CI","app":"github-actions","provider":"github-actions","status":"completed","conclusion":"failure"`,
+				`{"name":"lint","provider":"github-actions","status":"in-progress"`, `{"name":"jenkins","provider":"status","status":"pending"`, `"more":false`} {
 				if !strings.Contains(string(js), want) {
 					t.Errorf("json lacks %s:\n%s", want, js)
 				}
@@ -151,7 +151,7 @@ func TestPullRequestChecks(t *testing.T) {
 			if !strings.Contains(res.Message, "CI / test  failure      github-actions") {
 				t.Errorf("message:\n%s", res.Message)
 			}
-			if strings.Contains(string(js), "checksTruncated") || strings.Contains(res.Message, "incomplete") {
+			if strings.Contains(string(js), `"more":true`) || strings.Contains(res.Message, "incomplete") {
 				t.Errorf("a whole list is called incomplete:\n%s\n%s", js, res.Message)
 			}
 		})
@@ -159,11 +159,11 @@ func TestPullRequestChecks(t *testing.T) {
 
 	// More checks on the commit than the list has.
 	b.Res.ChecksTruncated, b.Res.PullRequest.Checks = true, &v1.CheckRollup{Total: 512}
-	res, err := reg.Invoke(ctx, command.Context{}, "pr.checks", map[string]string{"repo-slug": "o/r", "number": "7"})
+	res, err := reg.Invoke(ctx, command.Context{}, "pr.checks", map[string]string{"repo": "o/r", "number": "7"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if js, _ := json.Marshal(res.JSON); !strings.Contains(string(js), `"checksTruncated":true`) {
+	if js, _ := json.Marshal(res.JSON); !strings.Contains(string(js), `"total":512,`) || !strings.Contains(string(js), `"more":true`) {
 		t.Errorf("json does not say the list is incomplete:\n%s", js)
 	}
 	if !strings.Contains(res.Message, "(incomplete: lists 3 of 512 checks)\n") {

@@ -98,10 +98,10 @@ A value from before a change is never used, nor is a failure: that call reads fo
 
 | You can prefetch | |
 | --- | --- |
-| Every read that can be watched | "pr.detail", "pr.dashboard", "pr.branch", "pr.summary", "pr.checks", "pr.reviewers", "pr.viewer", "repo.activity", "project.list", "project.get", "workspace.list", "workspace.get", "git.worktrees", "git.worktree", "git.changes", "git.refs", "file.stat" |
+| Every read that can be watched | "pr.detail", "pr.dashboard", "pr.branch", "pr.get", "pr.checks", "pr.reviewers", "pr.viewer", "repo.activity", "project.list", "project.get", "workspace.list", "workspace.get", "git.worktrees", "git.worktree", "git.changes", "git.refs", "file.stat" |
 | Reads of one commit | "pr.diff", "pr.file", "git.commit" |
 
-For "pr.diff" give both the `headSha` and the `baseSha` of `detail.commit` of "pr.detail", here and in the read. The
+For "pr.diff" give the `sha` of `commit` of "pr.detail" as `headSha`, and its `baseSha`, here and in the read. The
 same head has another patch when its base moves, so with `headSha` alone the app keeps no patch
 and the read asks again.
 
@@ -156,11 +156,10 @@ Cancel on unmount. The page receives no audio or partial transcript.
 
 ### Repository preferences
 
-For a PR-scoped frontend, `snapshot.controls` can include the repository's
-`recentReviewers` and `mergeMethod`. These preferences are shared
-with Original. The host records successful requests. From a user gesture
-call `view.forgetReviewer(login, kind)` or `view.selectMergeMethod(method)`.
-Check for the corresponding field first. An unset method is null.
+Keep what a page remembers of a repository, such as the merge method it chose last or the
+reviewers it asked recently, with `useSharedPreference` keyed by the repository
+(`"method:" + repo.toLowerCase()`): it is the plugin's own, for every tab, and the app shares
+nothing of its own with it.
 When a selected PR provider successfully reverts its current PR, the host
 can follow the new PR with a separate "pr.show" check. Keep a manual link.
 
@@ -169,7 +168,7 @@ can follow the new PR with a separate "pr.show" check. Keep a manual link.
 An interactive page can use destinations in the current PR.
 
 ```js
-const { headSha } = detail.commit
+const headSha = detail.commit.sha
 copyBranch.onclick = () => cfView.invoke("pr.branch.copy", { ...pr, headSha })
 checkButton.onclick = () => cfView.invoke("pr.link.open", { ...pr, url: check.url })
 ```
@@ -185,7 +184,7 @@ resolve relative URLs and `onExternalLink` for modified clicks. For PR
 links, set the base to `https://github.com/` to match the host.
 
 For a GitHub PR link in Markdown, use `parsePullRequestUrl(url)` from
-`@cf/view` to get the slug, number and whether it has an anchor or tab.
+`@cf/view` to get the repo (`owner/name`), number and whether it has an anchor or tab.
 Use the usual PR tab command for an in-app link. To preserve an anchor in
 the current PR, open the original link in the browser.
 
@@ -248,7 +247,7 @@ The app asks in its own dialog before a merge, a close, a revert or an archive t
 would lose something. A page can answer that itself, beside the arguments:
 
 ```js
-const { headSha } = detail.commit // the one whose checks are shown
+const headSha = detail.commit.sha // the one whose checks are shown
 mergeNow.onclick = () => cfView.invoke("pr.merge", { ...pr, headSha, method }, { yes: true })
 ```
 

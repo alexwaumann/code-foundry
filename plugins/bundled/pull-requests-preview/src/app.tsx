@@ -8,8 +8,10 @@ function App() {
   if (!snapshot) return null;
   const { repo, number } = snapshot.model ?? {};
   const hosted = !!snapshot.inHostTab;
+  // One document shows one pull request after another in a pane: everything of the one before
+  // goes with its instance, and a new one draws its loading state at once.
   return repo && number
-    ? <Review key={repo + "#" + number} prTarget={{ repo, number }} hosted={hosted} />
+    ? <Review key={snapshot.instance} prTarget={{ repo, number }} hosted={hosted} />
     : <Queue hosted={hosted} />;
 }
 

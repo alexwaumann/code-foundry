@@ -67,11 +67,11 @@ func TestPageWatchStreams(t *testing.T) {
 		watch := func(id uint64, resource string, fields ...string) *v1.PageWatch {
 			return &v1.PageWatch{Id: id, Resource: resource, ArgsJson: "{}", Select: fields}
 		}
-		if err := change(pg.session, watch(1, "pr.dashboard", "authored.title"), watch(2, "pr.dashboard", "authored.title", "authored.number")); err != nil {
+		if err := change(pg.session, watch(1, "pr.dashboard", "authored.items.title"), watch(2, "pr.dashboard", "authored.items.title", "authored.items.number")); err != nil {
 			t.Fatal(err)
 		}
 		row := func(title string) string {
-			return fmt.Sprintf("1={\"authored\":[{\"title\":%q}]} false\n2={\"authored\":[{\"number\":7,\"title\":%q}]} false\n", title, title)
+			return fmt.Sprintf("1={\"authored\":{\"items\":[{\"title\":%q}]}} false\n2={\"authored\":{\"items\":[{\"number\":7,\"title\":%q}]}} false\n", title, title)
 		}
 		// The two may start on either side of the first value.
 		for got := next(); got != row("First"); got += next() {
@@ -142,7 +142,7 @@ func TestPageWatchAfterAnEdit(t *testing.T) {
 			t.Fatal(stream.Err())
 		}
 		if _, err := p.client.plugin.ChangePageWatches(t.Context(), connect.NewRequest(&v1.ChangePageWatchesRequest{Session: tc.name,
-			Start: []*v1.PageWatch{{Id: 1, Resource: "pr.dashboard", ArgsJson: "{}", Select: []string{"authored.title"}}}})); err != nil {
+			Start: []*v1.PageWatch{{Id: 1, Resource: "pr.dashboard", ArgsJson: "{}", Select: []string{"authored.items.title"}}}})); err != nil {
 			t.Fatal(err)
 		}
 		if _, ok := values(); !ok {
@@ -156,7 +156,7 @@ func TestPageWatchAfterAnEdit(t *testing.T) {
 		if tc.ends && (ok || connect.CodeOf(stream.Err()) != connect.CodePermissionDenied) {
 			t.Errorf("%s: got %s, %v", tc.name, got, stream.Err())
 		}
-		if !tc.ends && got != `{"authored":[{"title":"New"}]}` {
+		if !tc.ends && got != `{"authored":{"items":[{"title":"New"}]}}` {
 			t.Errorf("%s: got %s, %v", tc.name, got, stream.Err())
 		}
 	}

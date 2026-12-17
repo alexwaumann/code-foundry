@@ -48,7 +48,7 @@ func draftCommand(b GhBackend, slug, number ArgSpec, draft bool) Command {
 			return Result{}, err
 		}
 		res, err := b.SetPullRequestDraft(ctx, connect.NewRequest(&v1.SetPullRequestDraftRequest{
-			RepoSlug: a.String("repo-slug"), Number: int32(a.Int("number")), Draft: draft,
+			RepoSlug: a.String("repo"), Number: int32(a.Int("number")), Draft: draft,
 		}))
 		if err != nil {
 			return Result{}, err
@@ -72,7 +72,7 @@ func autoMergeCommand(b GhBackend, slug, number ArgSpec) Command {
 			{Name: "off", Type: Bool, Description: "Turn auto-merge off instead"},
 			{Name: "head-sha", Type: String, Description: "Turn it on only if the head is still this commit (full SHA): refused when the pull request changed since you looked"},
 		},
-		Confirm:      "Turn on auto-merge for #{number} in {repo-slug} with {method}?",
+		Confirm:      "Turn on auto-merge for #{number} in {repo} with {method}?",
 		ConfirmLabel: "Turn on",
 		// A merge to come, asked like pr.merge: calmly.
 		ConfirmTone: ConfirmToneSuccess,
@@ -87,13 +87,13 @@ func autoMergeCommand(b GhBackend, slug, number ArgSpec) Command {
 				return ""
 			}
 			return fmt.Sprintf("Turn on auto-merge for #%d in %s? GitHub merges it with %s once its required checks and reviews pass.",
-				a.Int("number"), a.String("repo-slug"), words)
+				a.Int("number"), a.String("repo"), words)
 		},
 		Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
 			if err := checkPullRequestArgs(a); err != nil {
 				return Result{}, err
 			}
-			req := &v1.SetPullRequestAutoMergeRequest{RepoSlug: a.String("repo-slug"), Number: int32(a.Int("number"))}
+			req := &v1.SetPullRequestAutoMergeRequest{RepoSlug: a.String("repo"), Number: int32(a.Int("number"))}
 			switch m := a.String("method"); {
 			case a.Bool("off") && (m != "" || strings.TrimSpace(a.String("head-sha")) != ""):
 				return Result{}, InvalidArg("off", "--off takes no --method or --head-sha")
@@ -126,7 +126,7 @@ func autoMergeCommand(b GhBackend, slug, number ArgSpec) Command {
 func checkHeadSHA(uctx Context, a Args) error {
 	switch sha := a.String("head-sha"); {
 	case sha == "" && uctx.Origin == OriginPage:
-		return InvalidArg("head-sha", "a page has to say which commit the user saw: head-sha is the commit.headSha of pr.detail, whose checks the page shows")
+		return InvalidArg("head-sha", "a page has to say which commit the user saw: head-sha is the commit.sha of pr.detail, whose checks the page shows")
 	case sha != "" && !gh.IsCommitSHA(sha):
 		return InvalidArg("head-sha", "head-sha must be a full commit SHA")
 	}

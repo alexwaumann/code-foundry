@@ -1494,7 +1494,7 @@ the new command goes without it, reported on its row.
   answered, also without the pull request. The fast poll shares its few places the same way.
   `PullRequestChecks` follows it too, and asks GitHub for the checks only when the record's
   counts or head are others than those of the checks it holds. Pages watch them as
-  `pr.summary` and `pr.checks`. A watch of `pr.detail` reads it again each minute, as the app's
+  `pr.get` and `pr.checks`. A watch of `pr.detail` reads it again each minute, as the app's
   own pull request tab does, and one request to GitHub serves all who read it in that minute.
 
 ## 10. Plugins
@@ -1590,7 +1590,10 @@ built: `docs/notes/plugins-1-core.md` through `plugins-14-flag-guidance.md`.
 * **One document for several files** (`components/files/pageDocuments.ts`, `NativePage.tsx`,
   `plugin/PluginPageBody.tsx`). A new document costs a process and some hundred milliseconds,
   so the File tabs of one pane, surface and package session are a group, and so are the tabs of
-  each role with `Reuse`. The warm page cache
+  each role with `Reuse` (`file`, `diff`, `pull-request-diff`, `pull-request`). A role gains it
+  only in a breaking release: a page written for one target at a time would show the old one under
+  the new tab's name. A page names its tab with `cfView.setTitle`, a `cf:view:title` message
+  that the window takes only from the current target of a tab of the app. The warm page cache
   (`shell/pageCache.ts`) keeps the last page left of a group, and the one before it goes: its
   tab leaves the document, hidden, and the tab that comes up takes it. If none does in two
   seconds it closes. React state is never passed on. Each target has a `PluginPageBody` of its
@@ -1718,7 +1721,7 @@ built: `docs/notes/plugins-1-core.md` through `plugins-14-flag-guidance.md`.
   never has a value that shows a change while another watch of the same page, which the change
   concerns too, still shows the state before it. So a thread that is archived goes from one
   `thread.list` to the other, a rename is in `thread.list` and `thread.get` at once, and
-  `pr.summary`, `pr.dashboard` and `pr.detail` have one state of a pull request, whichever of
+  `pr.get`, `pr.dashboard` and `pr.detail` have one state of a pull request, whichever of
   them was read first. Nobody has to compare revisions or merge two watches. A failure takes part
   like a value. The limit is `pageWait`, 250 ms: who is not ready by then follows alone.
   * *Marking.* The pool has one queue on the bus (`bus.Queue`), not a subscription for each
@@ -1753,7 +1756,7 @@ built: `docs/notes/plugins-1-core.md` through `plugins-14-flag-guidance.md`.
   * *What remains.* Settings and the user's themes are to be read some microseconds before their
     event, as their hooks run in between. A pull request is to be read from its record as soon as
     GitHub's answer is in there, and its events go out when the lists have it too, with no request
-    in between. A page that happens to read just then may have the new "pr.summary" beside the old
+    in between. A page that happens to read just then may have the new "pr.get" beside the old
     "pr.dashboard" until the events come. Files and Git's own files change on the disk before
     anybody hears of it, so a read may be ahead of the file event by its delay.
   A plugin's backend and the command line have one stream for each watch. Each value there is

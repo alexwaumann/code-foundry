@@ -21,7 +21,7 @@ import (
 func revertCommand(ran *atomic.Int32) command.Command {
 	return command.Command{
 		Name: "pr.revert", Title: "Revert", Category: "Test", Confirm: "Revert #{number}?", BindConfirm: "digest",
-		Args: []command.ArgSpec{{Name: "repo-slug", Type: command.String}, {Name: "number", Type: command.Int}, {Name: "digest", Type: command.String}},
+		Args: []command.ArgSpec{{Name: "repo", Type: command.String}, {Name: "number", Type: command.Int}, {Name: "digest", Type: command.String}},
 		Run: func(context.Context, command.Context, command.Args) (command.Result, error) {
 			ran.Add(1)
 			return command.Result{JSON: map[string]any{"number": 8}}, nil
@@ -57,7 +57,7 @@ func TestInvokeWithYes(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			ran.Store(0)
 			_, err := h.Invoke(t.Context(), connect.NewRequest(&v1.InvokeCommandRequest{Name: "pr.revert",
-				Args: map[string]string{"repo-slug": "org/repo", "number": "7"}, Context: tt.ctx, Yes: tt.yes}))
+				Args: map[string]string{"repo": "org/repo", "number": "7"}, Context: tt.ctx, Yes: tt.yes}))
 			if tt.runs != (err == nil) || tt.runs != (ran.Load() == 1) {
 				t.Errorf("err = %v, ran %d, want it to run = %v", err, ran.Load(), tt.runs)
 			}

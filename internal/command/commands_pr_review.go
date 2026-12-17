@@ -37,7 +37,7 @@ func reviewCommands(b GhBackend, slug, number ArgSpec) []Command {
 					Description: "The review: approve, request-changes, or comment"},
 				{Name: "body", Type: String, Positional: true, FileOrStdin: true,
 					Description: "The review's text (Markdown); required for request-changes and comment" + FileInput},
-				{Name: "head-sha", Type: String, Description: "Review this commit (full SHA), the head you looked at: refused when the pull request has new commits since"},
+				{Name: "head-sha", Type: String, Required: true, Description: "Review this commit (full SHA), the head you looked at: refused when the pull request has new commits since"},
 			},
 			Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
 				if err := checkPullRequestArgs(a); err != nil {
@@ -50,7 +50,7 @@ func reviewCommands(b GhBackend, slug, number ArgSpec) []Command {
 					return Result{}, err
 				}
 				res, err := b.SubmitPullRequestReview(ctx, connect.NewRequest(&v1.SubmitPullRequestReviewRequest{
-					RepoSlug: a.String("repo-slug"), Number: int32(n), Event: v.event, Body: a.String("body"),
+					RepoSlug: a.String("repo"), Number: int32(n), Event: v.event, Body: a.String("body"),
 					ExpectedHeadSha: a.String("head-sha"),
 				}))
 				if err != nil {
@@ -78,7 +78,7 @@ func reviewCommands(b GhBackend, slug, number ArgSpec) []Command {
 				}
 				n := a.Int("number")
 				res, err := b.AddPullRequestComment(ctx, connect.NewRequest(&v1.AddPullRequestCommentRequest{
-					RepoSlug: a.String("repo-slug"), Number: int32(n), Body: a.String("body"),
+					RepoSlug: a.String("repo"), Number: int32(n), Body: a.String("body"),
 				}))
 				if err != nil {
 					return Result{}, err

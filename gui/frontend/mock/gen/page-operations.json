@@ -181,16 +181,16 @@
       "result": "PluginLog"
     },
     "pr.branch": {
-      "result": "GetBranchPullRequestsResponse"
+      "result": "BranchPullRequests"
     },
     "pr.checks": {
       "result": "PullRequestChecks"
     },
     "pr.dashboard": {
-      "result": "GetDashboardResponse"
+      "result": "Dashboard"
     },
     "pr.detail": {
-      "result": "GetPullRequestDetailResponse"
+      "result": "PullRequestDetail"
     },
     "pr.diff": {
       "result": "DiffPart"
@@ -200,6 +200,9 @@
     },
     "pr.file": {
       "result": "PullRequestFile"
+    },
+    "pr.get": {
+      "result": "PullRequest"
     },
     "pr.image": {
       "result": "PullRequestImage"
@@ -214,16 +217,13 @@
       "result": "ReviewOutcome"
     },
     "pr.reviewers": {
-      "result": "ListReviewerCandidatesResponse"
+      "result": "ReviewerCandidates"
     },
     "pr.show": {
       "result": "NavigationResult"
     },
-    "pr.summary": {
-      "result": "PullRequest"
-    },
     "pr.viewer": {
-      "result": "GetViewerResponse"
+      "result": "Viewer"
     },
     "project.get": {
       "result": "ProjectSummary"
@@ -238,13 +238,13 @@
       "result": "PublishOwners"
     },
     "repo.activity": {
-      "result": "GetRepoActivityResponse"
+      "result": "RepositoryActivity"
     },
     "repo.get": {
       "result": "GitHubRepository"
     },
     "repo.search": {
-      "result": "SearchGitHubResponse"
+      "result": "GitHubRepositories"
     },
     "search.activity": {
       "result": "SearchActivityState"
@@ -368,6 +368,29 @@
     }
   },
   "types": {
+    "Account": {
+      "fields": [
+        {
+          "name": "login",
+          "type": "string"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "avatarUrl",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "url",
+          "type": "string",
+          "optional": true
+        }
+      ]
+    },
     "ActionIcon": {
       "values": [
         "play",
@@ -554,8 +577,9 @@
           "optional": true
         },
         {
-          "name": "lastError",
-          "type": "string"
+          "name": "error",
+          "type": "string",
+          "optional": true
         }
       ]
     },
@@ -635,6 +659,23 @@
           "type": "string",
           "optional": true,
           "empty": true
+        }
+      ]
+    },
+    "AutoMerge": {
+      "fields": [
+        {
+          "name": "allowed",
+          "type": "boolean"
+        },
+        {
+          "name": "enabled",
+          "type": "boolean"
+        },
+        {
+          "name": "method",
+          "type": "MergeMethod",
+          "optional": true
         }
       ]
     },
@@ -725,6 +766,24 @@
         {
           "name": "ports",
           "type": "number[]"
+        }
+      ]
+    },
+    "BranchPullRequests": {
+      "fields": [
+        {
+          "name": "pullRequests",
+          "type": "PullRequest[]"
+        },
+        {
+          "name": "fetchedAt",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "error",
+          "type": "string",
+          "optional": true
         }
       ]
     },
@@ -842,6 +901,58 @@
         }
       ]
     },
+    "Check": {
+      "fields": [
+        {
+          "name": "name",
+          "type": "string"
+        },
+        {
+          "name": "workflow",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "app",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "provider",
+          "type": "string"
+        },
+        {
+          "name": "status",
+          "type": "CheckStatus",
+          "optional": true
+        },
+        {
+          "name": "conclusion",
+          "type": "CheckConclusion",
+          "optional": true
+        },
+        {
+          "name": "description",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "url",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "startedAt",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "endedAt",
+          "type": "time",
+          "optional": true
+        }
+      ]
+    },
     "CheckConclusion": {
       "values": [
         "success",
@@ -891,50 +1002,6 @@
         "failure",
         "error",
         "expected"
-      ]
-    },
-    "CheckRun": {
-      "fields": [
-        {
-          "name": "name",
-          "type": "string"
-        },
-        {
-          "name": "workflow",
-          "type": "string"
-        },
-        {
-          "name": "status",
-          "type": "CheckStatus",
-          "optional": true
-        },
-        {
-          "name": "conclusion",
-          "type": "CheckConclusion",
-          "optional": true
-        },
-        {
-          "name": "url",
-          "type": "string"
-        },
-        {
-          "name": "description",
-          "type": "string"
-        },
-        {
-          "name": "startedAt",
-          "type": "time",
-          "optional": true
-        },
-        {
-          "name": "completedAt",
-          "type": "time",
-          "optional": true
-        },
-        {
-          "name": "app",
-          "type": "string"
-        }
       ]
     },
     "CheckStatus": {
@@ -1005,6 +1072,48 @@
         {
           "name": "skills",
           "type": "CheckoutSkill[]"
+        }
+      ]
+    },
+    "Checks": {
+      "fields": [
+        {
+          "name": "state",
+          "type": "CheckRollupState",
+          "optional": true
+        },
+        {
+          "name": "total",
+          "type": "number"
+        },
+        {
+          "name": "passed",
+          "type": "number"
+        },
+        {
+          "name": "failed",
+          "type": "number"
+        },
+        {
+          "name": "pending",
+          "type": "number"
+        },
+        {
+          "name": "skipped",
+          "type": "number"
+        },
+        {
+          "name": "items",
+          "type": "Check[]"
+        },
+        {
+          "name": "more",
+          "type": "boolean"
+        },
+        {
+          "name": "error",
+          "type": "string",
+          "optional": true
         }
       ]
     },
@@ -1231,6 +1340,82 @@
         }
       ]
     },
+    "Dashboard": {
+      "fields": [
+        {
+          "name": "account",
+          "type": "Account",
+          "optional": true,
+          "empty": true
+        },
+        {
+          "name": "authenticated",
+          "type": "boolean"
+        },
+        {
+          "name": "disabled",
+          "type": "boolean"
+        },
+        {
+          "name": "authored",
+          "type": "PullRequests"
+        },
+        {
+          "name": "reviewRequested",
+          "type": "PullRequests"
+        },
+        {
+          "name": "reviewed",
+          "type": "PullRequests"
+        },
+        {
+          "name": "recentlyMerged",
+          "type": "PullRequests"
+        },
+        {
+          "name": "stats",
+          "type": "ActivityStats",
+          "optional": true,
+          "empty": true
+        },
+        {
+          "name": "fetchedAt",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "error",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "trackedRepos",
+          "type": "string[]"
+        },
+        {
+          "name": "projectOpen",
+          "type": "ProjectPullRequests",
+          "optional": true,
+          "empty": true
+        },
+        {
+          "name": "projectMerged",
+          "type": "ProjectPullRequests",
+          "optional": true,
+          "empty": true
+        },
+        {
+          "name": "projectsFetchedAt",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "projectsError",
+          "type": "string",
+          "optional": true
+        }
+      ]
+    },
     "DefaultBranchStatus": {
       "fields": [
         {
@@ -1251,14 +1436,14 @@
           "optional": true
         },
         {
-          "name": "rollup",
+          "name": "checks",
           "type": "CheckRollup",
           "optional": true,
           "empty": true
         },
         {
           "name": "failing",
-          "type": "CheckRun[]"
+          "type": "Check[]"
         },
         {
           "name": "fetchedAt",
@@ -1266,8 +1451,9 @@
           "optional": true
         },
         {
-          "name": "lastError",
-          "type": "string"
+          "name": "error",
+          "type": "string",
+          "optional": true
         }
       ]
     },
@@ -1553,7 +1739,7 @@
     "DiffPart": {
       "fields": [
         {
-          "name": "revision",
+          "name": "etag",
           "type": "string"
         },
         {
@@ -1573,8 +1759,21 @@
           "type": "boolean"
         },
         {
+          "name": "mime",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "text",
+          "type": "string",
+          "optional": true,
+          "empty": true
+        },
+        {
           "name": "contents",
-          "type": "string"
+          "type": "string",
+          "optional": true,
+          "empty": true
         }
       ]
     },
@@ -2950,198 +3149,6 @@
         }
       ]
     },
-    "GetBranchPullRequestsResponse": {
-      "fields": [
-        {
-          "name": "pullRequests",
-          "type": "PullRequest[]"
-        },
-        {
-          "name": "fetchedAt",
-          "type": "time",
-          "optional": true
-        },
-        {
-          "name": "lastError",
-          "type": "string"
-        }
-      ]
-    },
-    "GetDashboardResponse": {
-      "fields": [
-        {
-          "name": "viewer",
-          "type": "GhViewer",
-          "optional": true,
-          "empty": true
-        },
-        {
-          "name": "authenticated",
-          "type": "boolean"
-        },
-        {
-          "name": "authored",
-          "type": "PullRequest[]"
-        },
-        {
-          "name": "reviewRequested",
-          "type": "PullRequest[]"
-        },
-        {
-          "name": "recentlyMerged",
-          "type": "PullRequest[]"
-        },
-        {
-          "name": "stats",
-          "type": "ActivityStats",
-          "optional": true,
-          "empty": true
-        },
-        {
-          "name": "fetchedAt",
-          "type": "time",
-          "optional": true
-        },
-        {
-          "name": "lastError",
-          "type": "string"
-        },
-        {
-          "name": "trackedSlugs",
-          "type": "string[]"
-        },
-        {
-          "name": "reviewed",
-          "type": "PullRequest[]"
-        },
-        {
-          "name": "dashboardsDisabled",
-          "type": "boolean"
-        },
-        {
-          "name": "projectOpen",
-          "type": "ProjectPullRequests",
-          "optional": true,
-          "empty": true
-        },
-        {
-          "name": "projectMerged",
-          "type": "ProjectPullRequests",
-          "optional": true,
-          "empty": true
-        },
-        {
-          "name": "projectsFetchedAt",
-          "type": "time",
-          "optional": true
-        },
-        {
-          "name": "projectsLastError",
-          "type": "string"
-        },
-        {
-          "name": "authoredTotal",
-          "type": "number"
-        },
-        {
-          "name": "reviewRequestedTotal",
-          "type": "number"
-        },
-        {
-          "name": "reviewedTotal",
-          "type": "number"
-        },
-        {
-          "name": "recentlyMergedTotal",
-          "type": "number"
-        }
-      ]
-    },
-    "GetPullRequestDetailResponse": {
-      "fields": [
-        {
-          "name": "detail",
-          "type": "PullRequestDetail",
-          "optional": true,
-          "empty": true
-        }
-      ]
-    },
-    "GetRepoActivityResponse": {
-      "fields": [
-        {
-          "name": "repoSlug",
-          "type": "string"
-        },
-        {
-          "name": "tracked",
-          "type": "boolean"
-        },
-        {
-          "name": "stats",
-          "type": "ActivityStats",
-          "optional": true,
-          "empty": true
-        },
-        {
-          "name": "defaultBranch",
-          "type": "DefaultBranchStatus",
-          "optional": true,
-          "empty": true
-        },
-        {
-          "name": "recentlyMerged",
-          "type": "PullRequest[]"
-        },
-        {
-          "name": "recentlyMergedTruncated",
-          "type": "boolean"
-        }
-      ]
-    },
-    "GetViewerResponse": {
-      "fields": [
-        {
-          "name": "viewer",
-          "type": "GhViewer",
-          "optional": true,
-          "empty": true
-        },
-        {
-          "name": "authenticated",
-          "type": "boolean"
-        },
-        {
-          "name": "fetchedAt",
-          "type": "time",
-          "optional": true
-        },
-        {
-          "name": "lastError",
-          "type": "string"
-        }
-      ]
-    },
-    "GhViewer": {
-      "fields": [
-        {
-          "name": "login",
-          "type": "string"
-        },
-        {
-          "name": "name",
-          "type": "string"
-        },
-        {
-          "name": "avatarUrl",
-          "type": "string"
-        },
-        {
-          "name": "url",
-          "type": "string"
-        }
-      ]
-    },
     "GitComparison": {
       "fields": [
         {
@@ -3257,6 +3264,14 @@
         }
       ]
     },
+    "GitHubRepositories": {
+      "fields": [
+        {
+          "name": "repositories",
+          "type": "GitHubRepository[]"
+        }
+      ]
+    },
     "GitHubRepository": {
       "fields": [
         {
@@ -3269,7 +3284,8 @@
         },
         {
           "name": "description",
-          "type": "string"
+          "type": "string",
+          "optional": true
         },
         {
           "name": "visibility",
@@ -3277,7 +3293,7 @@
           "optional": true
         },
         {
-          "name": "isArchived",
+          "name": "archived",
           "type": "boolean"
         },
         {
@@ -3285,7 +3301,7 @@
           "type": "string"
         },
         {
-          "name": "isFork",
+          "name": "fork",
           "type": "boolean"
         },
         {
@@ -3672,14 +3688,6 @@
         "review"
       ]
     },
-    "ListReviewerCandidatesResponse": {
-      "fields": [
-        {
-          "name": "candidates",
-          "type": "ReviewerCandidate[]"
-        }
-      ]
-    },
     "MCPServer": {
       "fields": [
         {
@@ -3939,7 +3947,7 @@
         }
       ]
     },
-    "MergeStateStatus": {
+    "MergeStatus": {
       "values": [
         "behind",
         "blocked",
@@ -3956,6 +3964,18 @@
         "mergeable",
         "conflicting",
         "unknown"
+      ]
+    },
+    "Merging": {
+      "fields": [
+        {
+          "name": "methods",
+          "type": "MergeMethod[]"
+        },
+        {
+          "name": "autoMerge",
+          "type": "AutoMerge"
+        }
       ]
     },
     "MessageDelivery": {
@@ -4358,6 +4378,30 @@
         "supervised",
         "accept-edits",
         "auto"
+      ]
+    },
+    "Person": {
+      "fields": [
+        {
+          "name": "login",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "avatarUrl",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "bot",
+          "type": "boolean",
+          "optional": true
+        }
       ]
     },
     "PlacedInProject": {
@@ -5227,16 +5271,21 @@
     "ProjectPullRequests": {
       "fields": [
         {
-          "name": "pullRequests",
+          "name": "items",
           "type": "PullRequest[]"
         },
         {
-          "name": "totalCount",
+          "name": "more",
+          "type": "boolean"
+        },
+        {
+          "name": "total",
           "type": "number"
         },
         {
           "name": "searchUrl",
-          "type": "string"
+          "type": "string",
+          "optional": true
         }
       ]
     },
@@ -5396,7 +5445,7 @@
     "PullRequest": {
       "fields": [
         {
-          "name": "repoSlug",
+          "name": "repo",
           "type": "string"
         },
         {
@@ -5404,60 +5453,50 @@
           "type": "number"
         },
         {
-          "name": "title",
-          "type": "string"
-        },
-        {
-          "name": "author",
-          "type": "string"
-        },
-        {
-          "name": "headRef",
-          "type": "string"
-        },
-        {
-          "name": "headSha",
-          "type": "string"
-        },
-        {
-          "name": "baseRef",
-          "type": "string"
-        },
-        {
-          "name": "draft",
-          "type": "boolean"
-        },
-        {
-          "name": "reviewDecision",
-          "type": "ReviewDecision",
+          "name": "id",
+          "type": "string",
           "optional": true
-        },
-        {
-          "name": "mergeable",
-          "type": "Mergeable",
-          "optional": true
-        },
-        {
-          "name": "mergeStateStatus",
-          "type": "MergeStateStatus",
-          "optional": true
-        },
-        {
-          "name": "isCrossRepository",
-          "type": "boolean"
-        },
-        {
-          "name": "headRepoSlug",
-          "type": "string"
         },
         {
           "name": "url",
           "type": "string"
         },
         {
-          "name": "updatedAt",
-          "type": "time",
+          "name": "revision",
+          "type": "number"
+        },
+        {
+          "name": "partial",
+          "type": "boolean"
+        },
+        {
+          "name": "title",
+          "type": "string"
+        },
+        {
+          "name": "state",
+          "type": "PullRequestState",
           "optional": true
+        },
+        {
+          "name": "draft",
+          "type": "boolean"
+        },
+        {
+          "name": "author",
+          "type": "Person"
+        },
+        {
+          "name": "crossRepository",
+          "type": "boolean"
+        },
+        {
+          "name": "head",
+          "type": "PullRequestHead"
+        },
+        {
+          "name": "base",
+          "type": "PullRequestBase"
         },
         {
           "name": "checks",
@@ -5466,17 +5505,17 @@
           "empty": true
         },
         {
-          "name": "state",
-          "type": "PullRequestState"
+          "name": "review",
+          "type": "PullRequestReviews"
         },
         {
-          "name": "createdAt",
-          "type": "time",
+          "name": "mergeable",
+          "type": "Mergeable",
           "optional": true
         },
         {
-          "name": "mergedAt",
-          "type": "time",
+          "name": "mergeStatus",
+          "type": "MergeStatus",
           "optional": true
         },
         {
@@ -5500,68 +5539,44 @@
           "type": "number"
         },
         {
-          "name": "latestReviews",
-          "type": "PullRequestReview[]"
+          "name": "createdAt",
+          "type": "time",
+          "optional": true
         },
         {
-          "name": "reviewRequests",
-          "type": "string[]"
+          "name": "updatedAt",
+          "type": "time",
+          "optional": true
         },
         {
-          "name": "partial",
-          "type": "boolean"
-        },
-        {
-          "name": "baseSha",
-          "type": "string"
-        },
-        {
-          "name": "nodeId",
-          "type": "string"
-        },
-        {
-          "name": "revision",
-          "type": "number"
+          "name": "mergedAt",
+          "type": "time",
+          "optional": true
         }
       ]
     },
     "PullRequestAtCommit": {
       "fields": [
         {
-          "name": "headSha",
+          "name": "sha",
           "type": "string"
-        },
-        {
-          "name": "isHead",
-          "type": "boolean"
         },
         {
           "name": "baseSha",
-          "type": "string"
+          "type": "string",
+          "optional": true
         },
         {
-          "name": "checks",
-          "type": "CheckRollup",
-          "optional": true,
-          "empty": true
-        },
-        {
-          "name": "checkRuns",
-          "type": "CheckRun[]"
-        },
-        {
-          "name": "checkRunsTruncated",
+          "name": "current",
           "type": "boolean"
         },
         {
-          "name": "mergeable",
-          "type": "Mergeable",
-          "optional": true
+          "name": "checks",
+          "type": "Checks"
         },
         {
-          "name": "mergeStateStatus",
-          "type": "MergeStateStatus",
-          "optional": true
+          "name": "commits",
+          "type": "PullRequestCommits"
         },
         {
           "name": "additions",
@@ -5576,58 +5591,26 @@
           "type": "number"
         },
         {
-          "name": "commits",
-          "type": "PullRequestCommit[]"
+          "name": "mergeable",
+          "type": "Mergeable",
+          "optional": true
         },
         {
-          "name": "commitCount",
-          "type": "number"
+          "name": "mergeStatus",
+          "type": "MergeStatus",
+          "optional": true
         }
       ]
     },
-    "PullRequestCheck": {
+    "PullRequestBase": {
       "fields": [
         {
-          "name": "name",
+          "name": "branch",
           "type": "string"
         },
         {
-          "name": "workflow",
+          "name": "sha",
           "type": "string",
-          "optional": true
-        },
-        {
-          "name": "status",
-          "type": "CheckStatus",
-          "optional": true
-        },
-        {
-          "name": "conclusion",
-          "type": "CheckConclusion",
-          "optional": true
-        },
-        {
-          "name": "app",
-          "type": "string",
-          "optional": true
-        },
-        {
-          "name": "provider",
-          "type": "string"
-        },
-        {
-          "name": "url",
-          "type": "string",
-          "optional": true
-        },
-        {
-          "name": "startedAt",
-          "type": "time",
-          "optional": true
-        },
-        {
-          "name": "completedAt",
-          "type": "time",
           "optional": true
         }
       ]
@@ -5653,22 +5636,17 @@
           "optional": true
         },
         {
+          "name": "checks",
+          "type": "Checks"
+        },
+        {
           "name": "fetchedAt",
           "type": "time",
           "optional": true
         },
         {
-          "name": "lastError",
+          "name": "error",
           "type": "string",
-          "optional": true
-        },
-        {
-          "name": "checks",
-          "type": "PullRequestCheck[]"
-        },
-        {
-          "name": "checksTruncated",
-          "type": "boolean",
           "optional": true
         }
       ]
@@ -5685,15 +5663,9 @@
         },
         {
           "name": "author",
-          "type": "string"
-        },
-        {
-          "name": "authorIsBot",
-          "type": "boolean"
-        },
-        {
-          "name": "authorAvatarUrl",
-          "type": "string"
+          "type": "Person",
+          "optional": true,
+          "empty": true
         },
         {
           "name": "body",
@@ -5710,16 +5682,18 @@
         },
         {
           "name": "path",
-          "type": "string"
+          "type": "string",
+          "optional": true
         },
         {
           "name": "reviewState",
-          "type": "PullRequestReviewState",
+          "type": "ReviewState",
           "optional": true
         },
         {
           "name": "reviewId",
-          "type": "string"
+          "type": "string",
+          "optional": true
         }
       ]
     },
@@ -5728,6 +5702,18 @@
         "issue-comment",
         "review",
         "review-comment"
+      ]
+    },
+    "PullRequestComments": {
+      "fields": [
+        {
+          "name": "items",
+          "type": "PullRequestComment[]"
+        },
+        {
+          "name": "more",
+          "type": "boolean"
+        }
       ]
     },
     "PullRequestCommit": {
@@ -5741,12 +5727,8 @@
           "type": "string"
         },
         {
-          "name": "authorLogin",
-          "type": "string"
-        },
-        {
-          "name": "authorName",
-          "type": "string"
+          "name": "author",
+          "type": "Person"
         },
         {
           "name": "committedAt",
@@ -5755,10 +5737,26 @@
         }
       ]
     },
+    "PullRequestCommits": {
+      "fields": [
+        {
+          "name": "items",
+          "type": "PullRequestCommit[]"
+        },
+        {
+          "name": "more",
+          "type": "boolean"
+        },
+        {
+          "name": "total",
+          "type": "number"
+        }
+      ]
+    },
     "PullRequestDetail": {
       "fields": [
         {
-          "name": "summary",
+          "name": "pullRequest",
           "type": "PullRequest"
         },
         {
@@ -5771,35 +5769,43 @@
         },
         {
           "name": "labels",
-          "type": "PullRequestLabel[]"
+          "type": "PullRequestLabels"
         },
         {
           "name": "reviewers",
-          "type": "PullRequestReviewer[]"
+          "type": "PullRequestReviewers"
         },
         {
           "name": "comments",
-          "type": "PullRequestComment[]"
-        },
-        {
-          "name": "commentsTruncated",
-          "type": "boolean"
+          "type": "PullRequestComments"
         },
         {
           "name": "reviewThreads",
-          "type": "PullRequestReviewThread[]"
+          "type": "PullRequestReviewThreads"
         },
         {
-          "name": "reviewThreadsTruncated",
-          "type": "boolean"
+          "name": "defaultBranch",
+          "type": "string",
+          "optional": true
         },
         {
-          "name": "mergeCommitSha",
-          "type": "string"
+          "name": "viewer",
+          "type": "ViewerScope"
+        },
+        {
+          "name": "merging",
+          "type": "Merging"
         },
         {
           "name": "mergedBy",
-          "type": "string"
+          "type": "Person",
+          "optional": true,
+          "empty": true
+        },
+        {
+          "name": "mergeCommitSha",
+          "type": "string",
+          "optional": true
         },
         {
           "name": "closedAt",
@@ -5807,82 +5813,25 @@
           "optional": true
         },
         {
-          "name": "nodeId",
-          "type": "string"
-        },
-        {
-          "name": "viewerCanUpdate",
-          "type": "boolean"
-        },
-        {
           "name": "fetchedAt",
           "type": "time",
           "optional": true
-        },
-        {
-          "name": "lastError",
-          "type": "string"
-        },
-        {
-          "name": "viewerPermission",
-          "type": "RepoPermission",
-          "optional": true
-        },
-        {
-          "name": "labelsTruncated",
-          "type": "boolean"
-        },
-        {
-          "name": "reviewersTruncated",
-          "type": "boolean"
-        },
-        {
-          "name": "mergeMethodsAllowed",
-          "type": "MergeMethod[]"
-        },
-        {
-          "name": "autoMergeEnabled",
-          "type": "boolean"
-        },
-        {
-          "name": "defaultBranch",
-          "type": "string"
-        },
-        {
-          "name": "autoMergeAllowed",
-          "type": "boolean"
-        },
-        {
-          "name": "autoMergeMethod",
-          "type": "MergeMethod",
-          "optional": true
-        },
-        {
-          "name": "fetchFailed",
-          "type": "boolean"
         },
         {
           "name": "refreshing",
           "type": "boolean"
         },
         {
-          "name": "viewerCanClose",
-          "type": "boolean"
-        },
-        {
-          "name": "viewerCanReopen",
-          "type": "boolean"
+          "name": "error",
+          "type": "string",
+          "optional": true
         }
       ]
     },
     "PullRequestFile": {
       "fields": [
         {
-          "name": "contents",
-          "type": "string"
-        },
-        {
-          "name": "truncated",
+          "name": "exists",
           "type": "boolean"
         },
         {
@@ -5890,8 +5839,42 @@
           "type": "boolean"
         },
         {
-          "name": "notFound",
+          "name": "truncated",
           "type": "boolean"
+        },
+        {
+          "name": "mime",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "text",
+          "type": "string",
+          "optional": true,
+          "empty": true
+        },
+        {
+          "name": "contents",
+          "type": "string",
+          "optional": true,
+          "empty": true
+        }
+      ]
+    },
+    "PullRequestHead": {
+      "fields": [
+        {
+          "name": "repo",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "branch",
+          "type": "string"
+        },
+        {
+          "name": "sha",
+          "type": "string"
         }
       ]
     },
@@ -5919,43 +5902,24 @@
         }
       ]
     },
+    "PullRequestLabels": {
+      "fields": [
+        {
+          "name": "items",
+          "type": "PullRequestLabel[]"
+        },
+        {
+          "name": "more",
+          "type": "boolean"
+        }
+      ]
+    },
     "PullRequestOwner": {
       "fields": [
         {
           "name": "threadId",
           "type": "string"
         }
-      ]
-    },
-    "PullRequestReview": {
-      "fields": [
-        {
-          "name": "author",
-          "type": "string"
-        },
-        {
-          "name": "state",
-          "type": "PullRequestReviewState",
-          "optional": true
-        },
-        {
-          "name": "submittedAt",
-          "type": "time",
-          "optional": true
-        },
-        {
-          "name": "commitSha",
-          "type": "string"
-        }
-      ]
-    },
-    "PullRequestReviewState": {
-      "values": [
-        "pending",
-        "commented",
-        "approved",
-        "changes-requested",
-        "dismissed"
       ]
     },
     "PullRequestReviewThread": {
@@ -5978,19 +5942,27 @@
           "optional": true
         },
         {
-          "name": "isResolved",
+          "name": "resolved",
           "type": "boolean"
         },
         {
-          "name": "isOutdated",
+          "name": "outdated",
           "type": "boolean"
         },
         {
           "name": "comments",
-          "type": "PullRequestComment[]"
+          "type": "PullRequestComments"
+        }
+      ]
+    },
+    "PullRequestReviewThreads": {
+      "fields": [
+        {
+          "name": "items",
+          "type": "PullRequestReviewThread[]"
         },
         {
-          "name": "commentsTruncated",
+          "name": "more",
           "type": "boolean"
         }
       ]
@@ -5998,16 +5970,36 @@
     "PullRequestReviewer": {
       "fields": [
         {
+          "name": "kind",
+          "type": "ReviewerKind"
+        },
+        {
           "name": "login",
           "type": "string"
         },
         {
-          "name": "isTeam",
-          "type": "boolean"
+          "name": "id",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "avatarUrl",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "bot",
+          "type": "boolean",
+          "optional": true
         },
         {
           "name": "state",
-          "type": "PullRequestReviewState",
+          "type": "ReviewState",
           "optional": true
         },
         {
@@ -6022,14 +6014,35 @@
         {
           "name": "stale",
           "type": "boolean"
+        }
+      ]
+    },
+    "PullRequestReviewers": {
+      "fields": [
+        {
+          "name": "items",
+          "type": "PullRequestReviewer[]"
         },
         {
-          "name": "avatarUrl",
-          "type": "string"
-        },
-        {
-          "name": "isBot",
+          "name": "more",
           "type": "boolean"
+        }
+      ]
+    },
+    "PullRequestReviews": {
+      "fields": [
+        {
+          "name": "decision",
+          "type": "ReviewDecision",
+          "optional": true
+        },
+        {
+          "name": "requested",
+          "type": "Reviewer[]"
+        },
+        {
+          "name": "latest",
+          "type": "Review[]"
         }
       ]
     },
@@ -6038,6 +6051,22 @@
         "open",
         "closed",
         "merged"
+      ]
+    },
+    "PullRequests": {
+      "fields": [
+        {
+          "name": "items",
+          "type": "PullRequest[]"
+        },
+        {
+          "name": "more",
+          "type": "boolean"
+        },
+        {
+          "name": "total",
+          "type": "number"
+        }
       ]
     },
     "QuestionAnswer": {
@@ -6062,6 +6091,18 @@
           "name": "description",
           "type": "string",
           "optional": true
+        }
+      ]
+    },
+    "RecentlyMerged": {
+      "fields": [
+        {
+          "name": "items",
+          "type": "PullRequest[]"
+        },
+        {
+          "name": "more",
+          "type": "boolean"
         }
       ]
     },
@@ -6148,6 +6189,34 @@
         "private"
       ]
     },
+    "RepositoryActivity": {
+      "fields": [
+        {
+          "name": "repo",
+          "type": "string"
+        },
+        {
+          "name": "tracked",
+          "type": "boolean"
+        },
+        {
+          "name": "stats",
+          "type": "ActivityStats",
+          "optional": true,
+          "empty": true
+        },
+        {
+          "name": "defaultBranch",
+          "type": "DefaultBranchStatus",
+          "optional": true,
+          "empty": true
+        },
+        {
+          "name": "recentlyMerged",
+          "type": "RecentlyMerged"
+        }
+      ]
+    },
     "RequestDecision": {
       "values": [
         "allow",
@@ -6182,6 +6251,31 @@
         }
       ]
     },
+    "Review": {
+      "fields": [
+        {
+          "name": "author",
+          "type": "Person",
+          "optional": true,
+          "empty": true
+        },
+        {
+          "name": "state",
+          "type": "ReviewState",
+          "optional": true
+        },
+        {
+          "name": "submittedAt",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "commitSha",
+          "type": "string",
+          "optional": true
+        }
+      ]
+    },
     "ReviewDecision": {
       "values": [
         "approved",
@@ -6197,12 +6291,17 @@
         }
       ]
     },
-    "ReviewerCandidate": {
+    "ReviewState": {
+      "values": [
+        "pending",
+        "commented",
+        "approved",
+        "changes-requested",
+        "dismissed"
+      ]
+    },
+    "Reviewer": {
       "fields": [
-        {
-          "name": "id",
-          "type": "string"
-        },
         {
           "name": "kind",
           "type": "ReviewerKind"
@@ -6212,16 +6311,68 @@
           "type": "string"
         },
         {
+          "name": "id",
+          "type": "string",
+          "optional": true
+        },
+        {
           "name": "name",
-          "type": "string"
+          "type": "string",
+          "optional": true
         },
         {
           "name": "avatarUrl",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "bot",
+          "type": "boolean",
+          "optional": true
+        }
+      ]
+    },
+    "ReviewerCandidate": {
+      "fields": [
+        {
+          "name": "kind",
+          "type": "ReviewerKind"
+        },
+        {
+          "name": "login",
           "type": "string"
         },
         {
-          "name": "isRequested",
+          "name": "id",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "avatarUrl",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "bot",
+          "type": "boolean",
+          "optional": true
+        },
+        {
+          "name": "requested",
           "type": "boolean"
+        }
+      ]
+    },
+    "ReviewerCandidates": {
+      "fields": [
+        {
+          "name": "candidates",
+          "type": "ReviewerCandidate[]"
         }
       ]
     },
@@ -6346,14 +6497,6 @@
           "name": "findHits",
           "type": "number",
           "optional": true
-        }
-      ]
-    },
-    "SearchGitHubResponse": {
-      "fields": [
-        {
-          "name": "repositories",
-          "type": "GitHubRepository[]"
         }
       ]
     },
@@ -9522,6 +9665,51 @@
         {
           "name": "unpriced",
           "type": "boolean",
+          "optional": true
+        }
+      ]
+    },
+    "Viewer": {
+      "fields": [
+        {
+          "name": "account",
+          "type": "Account",
+          "optional": true,
+          "empty": true
+        },
+        {
+          "name": "authenticated",
+          "type": "boolean"
+        },
+        {
+          "name": "fetchedAt",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "error",
+          "type": "string",
+          "optional": true
+        }
+      ]
+    },
+    "ViewerScope": {
+      "fields": [
+        {
+          "name": "canUpdate",
+          "type": "boolean"
+        },
+        {
+          "name": "canClose",
+          "type": "boolean"
+        },
+        {
+          "name": "canReopen",
+          "type": "boolean"
+        },
+        {
+          "name": "permission",
+          "type": "RepoPermission",
           "optional": true
         }
       ]

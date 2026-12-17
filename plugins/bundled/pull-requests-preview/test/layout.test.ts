@@ -1,5 +1,5 @@
 import { expect, it } from "bun:test";
-import type { CheckRun, PullRequestDetail } from "@cf/view";
+import type { Check, PullRequestDetail } from "@cf/view";
 import { checksBadge, columns } from "../src/columns";
 import { countScale } from "../src/dashboard";
 import { groups } from "../src/model";
@@ -38,14 +38,14 @@ it("counts failing or pending checks instead of successful runs in the dashboard
 });
 
 it("separates workflow approvals, running checks and aggregate-only failures", () => {
-  const checkRuns = [
+  const items = [
     { conclusion: "action-required" },
     { status: "in-progress" },
     { conclusion: "success" },
-  ] as CheckRun[];
-  const commit = { checks: { pending: 2, total: 3 }, checkRuns } as PullRequestDetail["commit"];
+  ] as Check[];
+  const commit = { checks: { pending: 2, total: 3, items } } as PullRequestDetail["commit"];
   const detail = { commit } as PullRequestDetail;
   expect(checkSummary(detail)).toMatchObject({ text: "1 check running", detail: "1 passed", approvals: 1 });
-  commit.checks!.failed = 1;
+  commit.checks.failed = 1;
   expect(checkSummary(detail)).toMatchObject({ text: "1 check failing", failure: true });
 });

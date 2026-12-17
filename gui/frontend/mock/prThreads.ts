@@ -25,8 +25,8 @@ export function prThreadCommands(d: PrThreadDeps): CommandEntry[] {
     if (d.delayMs() > 0) await new Promise((r) => setTimeout(r, d.delayMs()));
     const n = Number(a.number ?? "0");
     if (!(n > 0)) throw new CommandError("invalid", "number must be a positive pull request number");
-    if ((a["repo-slug"] ?? "").trim() === "") throw new CommandError("invalid", "repo-slug is required");
-    const slug = (a["repo-slug"] ?? "").trim();
+    if ((a.repo ?? "").trim() === "") throw new CommandError("invalid", "repo is required");
+    const slug = (a.repo ?? "").trim();
     // POST /__mock/gh/pr-fail?command=…: the next run fails, codes as the daemon's: the
     // fork is a FailedPrecondition, a GitHub 502 while reading the pull request Unavailable.
     if (d.failNext.delete(name)) {

@@ -134,7 +134,7 @@ func pageReads() []pageReadCase {
 				AuthoredTotal: 112, ReviewRequestedTotal: 1, ReviewedTotal: 4, ReviewedElsewhere: 1, RecentlyMergedTotal: 3})
 			p.gh.SetProjects(gh.ProjectPullRequests{Open: gh.ProjectList{PullRequests: []gh.PullRequest{pr}, Total: 90, WebQuery: "is:pr is:open (repo:o/r OR repo:o/s)"}, FetchedAt: readAt})
 		}},
-		{op: "pr.summary", name: "full", args: target, watch: true, set: func(p *operationPages) {
+		{op: "pr.get", name: "full", args: target, watch: true, set: func(p *operationPages) {
 			p.gh.SetDashboard(gh.Dashboard{ReviewRequested: []gh.PullRequest{readDetail().PullRequest}, ReviewRequestedTotal: 1, FetchedAt: readAt})
 		}},
 		{op: "repo.activity", name: "untracked", args: `{"repo":"O/R"}`, watch: true},
@@ -325,8 +325,8 @@ func TestPageCallFailures(t *testing.T) {
 		{"pr.reviewers", target, nil, "not-found"},
 		{"pr.checks", target, nil, "not-found"},
 		{"pr.checks", target, fails(gh.ErrNotAuthenticated), "unavailable"},
-		{"pr.summary", target, nil, "not-found"},
-		{"pr.summary", target, fails(gh.ErrNetwork), "unavailable"},
+		{"pr.get", target, nil, "not-found"},
+		{"pr.get", target, fails(gh.ErrNetwork), "unavailable"},
 		{"repo.get", `{"repo":"o/r"}`, nil, "not-found"},
 		{"repo.get", `{"repo":"o/r"}`, fails(gh.ErrNotAuthenticated), "unavailable"},
 		{"repo.search", `{"query":"a"}`, fails(gh.ErrRateLimited), "unavailable"},

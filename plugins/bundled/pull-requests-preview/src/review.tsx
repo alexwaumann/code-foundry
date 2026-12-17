@@ -23,7 +23,7 @@ function Description({ detail, prTarget, actions, allowWrites, manage, links, no
   // This component is keyed by the source. Drop local values when the
   // authoritative description changes, including a change to task order.
   const [checked, setChecked] = useState(new Map<number, boolean>());
-  const editable = allowWrites && detail.viewerCanUpdate && !actions.busy;
+  const editable = allowWrites && detail.viewer.canUpdate && !actions.busy;
   const [hidden, hide] = useDraft("hideDescription", false);
   return <div className="overview">
     <Metadata detail={detail} manage={manage} links={links} now={now} />
@@ -54,8 +54,8 @@ const threadActions = [
 export function Review({ prTarget, hosted }: { prTarget: PullRequestTarget; hosted: boolean }) {
   const { detail: d, error, loading } = useDetail(prTarget);
   const snapshot = useView();
-  const viewer = useResource("pr.viewer", snapshot?.reads.includes("pr.viewer") ? {} : null, ["authenticated", "lastError", "viewer.login"]);
-  const login = viewer.data?.authenticated && !viewer.error && !viewer.data.lastError ? viewer.data.viewer?.login ?? "" : "";
+  const viewer = useResource("pr.viewer", snapshot?.reads.includes("pr.viewer") ? {} : null, ["authenticated", "error", "account.login"]);
+  const login = viewer.data?.authenticated && !viewer.error && !viewer.data.error ? viewer.data.account?.login ?? "" : "";
   const available = threadActions.filter(([name]) => snapshot?.commands.includes(name));
   const [tab, setTab] = useDraft<"overview" | "activity" | "files">("tab", "overview");
   const [, selectFile] = useDraft("file", "");
@@ -65,7 +65,7 @@ export function Review({ prTarget, hosted }: { prTarget: PullRequestTarget; host
   const now = useClock();
   const actions = useActions();
   const { run, busy, message } = actions;
-  const pr = d?.summary, commit = d?.commit;
+  const pr = d?.pullRequest, commit = d?.commit;
   const [oldest, order] = useDraft("oldest", false);
   const timeline = useMemo(() => d && section === "activity" ? activity(d, oldest) : undefined, [d, section, oldest]);
   function switchTab(next: typeof tab) {
@@ -77,20 +77,20 @@ export function Review({ prTarget, hosted }: { prTarget: PullRequestTarget; host
   const external = (url: string) => void run("link", () => view.invoke("pr.link.open", { ...prTarget, url }));
   function follow(url: string) {
     const ref = parsePullRequestUrl(url);
-    if (!ref || (ref.anchored && ref.number === prTarget.number && ref.slug.toLowerCase() === prTarget.repo.toLowerCase())) {
+    if (!ref || (ref.anchored && ref.number === prTarget.number && ref.repo.toLowerCase() === prTarget.repo.toLowerCase())) {
       external(url);
       return;
     }
-    const next = { repo: ref.slug, number: ref.number };
+    const next = { repo: ref.repo, number: ref.number };
     void run("open", () => hosted ? view.invoke("pr.show", next) : view.invoke("surface.open", { surface: "detail", ...next }));
   }
   const links: Links = {
     thread: t => {
-      if (!hasFiles || !commit?.headSha || t.isOutdated || t.line < 1 || !t.side) {
+      if (!hasFiles || !commit?.sha || t.outdated || t.line < 1 || !t.side) {
         diff(t.path);
         return;
       }
-      locate({ path: t.path, line: t.line, side: t.side, head: commit.headSha, at: Date.now() });
+      locate({ path: t.path, line: t.line, side: t.side, head: commit.sha, at: Date.now() });
       selectFile(t.path);
       setTab("files");
     },
@@ -108,11 +108,14 @@ export function Review({ prTarget, hosted }: { prTarget: PullRequestTarget; host
     document.addEventListener("keydown", shortcut);
     return () => document.removeEventListener("keydown", shortcut);
   });
-  const stale = d?.fetchFailed || error || d?.lastError;
+  const stale = error || d?.error;
+  const title = pr?.title;
+  // The tab says which pull request this is: "#12 Fix the parser".
+  useEffect(() => { if (title) view.setTitle?.("#" + prTarget.number + " " + title, snapshot?.instance); }, [title, prTarget.number]);
   const access = d && pr && reviewAccess(d, login);
   const fresh = !!d && !stale && !d.refreshing && !!pr && !pr.partial;
   // The patch is one click away, for the Files tab and the app's own diff tab.
-  const headSha = fresh && hasFiles ? d.commit.headSha : "", baseSha = commit?.baseSha;
+  const headSha = fresh && hasFiles ? d.commit.sha : "", baseSha = commit?.baseSha;
   useEffect(() => headSha && baseSha ? view.prefetch("pr.diff", { ...prTarget, headSha, baseSha }) : undefined, [prTarget.repo, prTarget.number, headSha, baseSha]);
   const granted = {
     comment: snapshot?.commands.includes("pr.comment"),
@@ -154,9 +157,9 @@ export function Review({ prTarget, hosted }: { prTarget: PullRequestTarget; host
     <Separator />
     <Item disabled={!!busy} onSelect={links.github}><Content title="Open on GitHub" /></Item>
     <Item aria-keyshortcuts="Meta+Shift+C" disabled={!!busy} onSelect={copy}><Content title="Copy link"><DropdownMenuShortcut>⇧⌘C</DropdownMenuShortcut></Content></Item>
-    {pr?.headRef && commit?.headSha && snapshot?.commands.includes("pr.branch.copy") &&
+    {pr?.head.branch && commit?.sha && snapshot?.commands.includes("pr.branch.copy") &&
       <Item disabled={!!busy} onSelect={() => void run("branch", () =>
-        view.invoke("pr.branch.copy", { ...prTarget, headSha: commit.headSha }), "Branch copied")}><Content title="Copy branch name" /></Item>}
+        view.invoke("pr.branch.copy", { ...prTarget, headSha: commit.sha }), "Branch copied")}><Content title="Copy branch name" /></Item>}
     <Item disabled={!!busy || refreshing} onSelect={(e: Event) => { e.preventDefault(); refresh(); }}>
       <Content title="Refresh" busy={refreshing} hint={hint} />
     </Item>
@@ -166,7 +169,7 @@ export function Review({ prTarget, hosted }: { prTarget: PullRequestTarget; host
     <Eye />{review.draft ? "Resume review" : access.mine ? verdicts[access.mine].mine : "Review"}
   </Button>;
   return <div className="review">
-    {stale && <p className="alert warning" role="alert">{pr && "Last known version. "}{error || d?.lastError || "Refresh failed."}</p>}
+    {stale && <p className="alert warning" role="alert">{pr && "Last known version. "}{error || d?.error || "Refresh failed."}</p>}
     {message}
     {!pr || !commit ? <>
       <header className="headline queue-title"><span className="repo">{prTarget.repo} #{prTarget.number}</span>
@@ -183,7 +186,7 @@ export function Review({ prTarget, hosted }: { prTarget: PullRequestTarget; host
         ]} />
         {timeline && <>
           <span className="activity-count muted text-caption">
-            <History />{timeline.length} {timeline.length === 1 ? "entry" : "entries"} · <GitCommitHorizontal />{commit.commitCount}
+            <History />{timeline.length} {timeline.length === 1 ? "entry" : "entries"} · <GitCommitHorizontal />{commit.commits.total}
           </span>
           <button className="sort" onClick={() => order(!oldest)} aria-label={oldest ? "Show newest first" : "Show oldest first"}>
             <ArrowDownUp /><span>{oldest ? "Oldest first" : "Newest first"}</span>
@@ -193,10 +196,10 @@ export function Review({ prTarget, hosted }: { prTarget: PullRequestTarget; host
           <FileDiff />Diff <span className="muted file-count">{commit.changedFiles} {commit.changedFiles === 1 ? "file" : "files"}</span><Changes pr={commit} />
         </Button>
       </div>
-      {!login && !viewer.loading && <p className="alert warning">{viewer.error || viewer.data?.lastError || "Sign in to GitHub to post feedback."}</p>}
-      {section === "files" ? commit.headSha ?
-        <Files target={{ ...prTarget, headSha: commit.headSha, baseSha: commit.baseSha }} diff={diff}
-          location={location?.head === commit.headSha ? location : undefined} clearLocation={() => locate(undefined)} /> :
+      {!login && !viewer.loading && <p className="alert warning">{viewer.error || viewer.data?.error || "Sign in to GitHub to post feedback."}</p>}
+      {section === "files" ? commit.sha ?
+        <Files target={{ ...prTarget, headSha: commit.sha, baseSha: commit.baseSha }} diff={diff}
+          location={location?.head === commit.sha ? location : undefined} clearLocation={() => locate(undefined)} /> :
         <Empty title="Refresh to load the latest commit" /> :
         section === "activity" ? <Discussion detail={d} now={now} timeline={timeline} links={links} /> :
         <Description key={d.body} detail={d} prTarget={prTarget} actions={actions} allowWrites={fresh} login={login} writable={writable} links={links} now={now}

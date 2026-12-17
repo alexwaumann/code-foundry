@@ -13,7 +13,7 @@ import remarkRehype from "remark-rehype";
 import { unified } from "unified";
 import { CallOrigin, UiContextSchema } from "../src/gen/codefoundry/v1/command_pb";
 import {
-  GetBranchPullRequestsResponseSchema, GetDashboardResponseSchema, GetPullRequestFileResponseSchema,
+  GetBranchPullRequestsResponseSchema, GetDashboardResponseSchema,
   GetRepoActivityResponseSchema, GetViewerResponseSchema, ListReviewerCandidatesResponseSchema, PullRequestDetailSchema, PullRequestSchema,
 } from "../src/gen/codefoundry/v1/gh_pb";
 import { GitHubRepositorySchema, ProjectSchema, PublishOwnerKind, RepositoryVisibility, SearchGitHubResponseSchema } from "../src/gen/codefoundry/v1/project_pb";
@@ -25,6 +25,7 @@ import { appReads } from "./appReads";
 import { isCommitSha, normalizeSlug, prDetailCall } from "./ghRules";
 import { listPublishOwners } from "./create";
 import { asked, gitChanges, gitCompare, gitFile } from "./gitCompare";
+import { detectMime } from "./files";
 import { gitCommit, gitLog, gitRefs } from "./gitLog";
 import { gitWorktree, gitWorktrees } from "./gitWorktrees";
 import { goQuote } from "./invoke";
@@ -37,6 +38,7 @@ import {
   terminalGet, terminalList, terminalText,
 } from "./pageServices";
 import { fixturePng } from "./png";
+import { branchOf, dashboardOf, detailOf, pullRequestOf, repoActivityOf, repositoryOf, reviewerCandidatesOf, viewerOf } from "./prRecords";
 import { publicJson, publicWord } from "./publicValue";
 import { threadReads } from "./threadReads";
 import type { World } from "./world";
@@ -51,8 +53,6 @@ export interface PageRead {
   thread?: string;
   signal: AbortSignal;
 }
-/** A detail as the GitHub store has it: the pull request and what was read of it as one thing. */
-interface JsonDetail { pullRequest: { headSha: string }; checks: unknown; checksTruncated: unknown; commits: unknown; commitCount: unknown }
 export type Answer = (read: PageRead) => unknown;
 
 /** A message as a page gets it: every field, also one with its zero value. */
@@ -68,6 +68,24 @@ function target(args: Record<string, unknown>) {
   const repo = repository(args), number = Number(args.number ?? 0);
   if (number < 1) throw pageReadRefused("number must be a positive integer");
   return { repo, number };
+}
+
+/** What a result can hold of a file as text (git_file.go's contentsBytes). */
+const CONTENTS_BYTES = (2 << 20) - (8 << 10);
+
+/** The first place at or after i that begins a character, or the end (contents.go). */
+function runeStart(b: Uint8Array, i: number) {
+  for (const end = Math.min(i + 4, b.length); i < end && ((b[i] ?? 0) & 0xc0) === 0x80; i++);
+  return Math.min(i, b.length);
+}
+
+/** The bytes as text, or undefined when they are not UTF-8. A cut one may end inside a character. */
+function utf8(bytes: Uint8Array, cut = false) {
+  try {
+    return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes, { stream: cut });
+  } catch {
+    return undefined;
+  }
 }
 
 function revision(args: Record<string, unknown>) {
@@ -120,37 +138,34 @@ const reads: Record<string, Answer> = {
   "git.commit": ({ world, args }) => gitCommit(world, args as unknown as ReadTypes["git.commit"][0]),
   "git.refs": ({ world, args }) => gitRefs(world, args as unknown as ReadTypes["git.refs"][0]),
 
-  "pr.viewer": ({ world: { gh } }) => message(GetViewerResponseSchema, {
+  "pr.viewer": ({ world: { gh } }) => viewerOf(message(GetViewerResponseSchema, {
     viewer: gh.dashboard.viewer, authenticated: gh.authenticated, fetchedAt: gh.dashboard.fetchedAt,
-  }),
-  "pr.dashboard": ({ world }) => message(GetDashboardResponseSchema, world.gh.getDashboard()),
+  })),
+  "pr.dashboard": ({ world }) => dashboardOf(message(GetDashboardResponseSchema, world.gh.getDashboard())),
   "pr.branch": ({ world, args }) => {
     const repo = repository(args), branch = text(args.branch).trim();
     if (!branch || branch.length > 255 || /\p{Cc}/u.test(branch)) throw pageReadRefused("expected a branch name");
-    return message(GetBranchPullRequestsResponseSchema, prDetailCall(() => world.gh.getBranchPullRequests(repo, branch)));
+    return branchOf(message(GetBranchPullRequestsResponseSchema, prDetailCall(() => world.gh.getBranchPullRequests(repo, branch))));
   },
-  "pr.summary": ({ world, args }) => {
+  "pr.get": ({ world, args }) => {
     const { repo, number } = target(args);
-    return message(PullRequestSchema, prDetailCall(() => world.gh.getPullRequestSummary(repo, number)));
+    return pullRequestOf(message(PullRequestSchema, prDetailCall(() => world.gh.getPullRequestSummary(repo, number))));
   },
   "pr.detail": ({ world, args }) => {
     const { repo, number } = target(args);
-    const { checks, checksTruncated, commits, commitCount, pullRequest, ...rest } =
-      message(PullRequestDetailSchema, prDetailCall(() => world.gh.prDetails.get(repo, number, false))) as unknown as JsonDetail;
-    const summary = message(PullRequestSchema, prDetailCall(() => world.gh.getPullRequestSummary(repo, number))) as typeof pullRequest;
-    const commit = { ...pullRequest, isHead: pullRequest.headSha === summary.headSha, checkRuns: checks, checkRunsTruncated: checksTruncated, commits, commitCount };
-    return { detail: { ...rest, summary, commit } };
+    const stored = message(PullRequestDetailSchema, prDetailCall(() => world.gh.prDetails.get(repo, number, false)));
+    return detailOf(stored, message(PullRequestSchema, prDetailCall(() => world.gh.getPullRequestSummary(repo, number))));
   },
   "pr.reviewers": ({ world, args }) => {
     const query = text(args.query);
     if (Buffer.byteLength(query) > 256) throw pageReadRefused("reviewer search is limited to 256 bytes");
     const { repo, number } = target(args);
-    return message(ListReviewerCandidatesResponseSchema, prDetailCall(() => world.gh.prDetails.listCandidates(repo, number, query)));
+    return reviewerCandidatesOf(message(ListReviewerCandidatesResponseSchema, prDetailCall(() => world.gh.prDetails.listCandidates(repo, number, query))));
   },
   "pr.diff": ({ world, args }) => {
-    const part = Number(args.part ?? 0), wanted = text(args.revision);
-    if (part < 0 || part > 3 || (part === 0) !== (wanted === "")) throw pageReadRefused("expected the first diff part or its revision and a continuation");
-    if (part && !/^[0-9a-f]{64}$/i.test(wanted)) throw pageReadRefused("invalid diff revision");
+    const part = Number(args.part ?? 0), wanted = text(args.etag);
+    if (part < 0 || part > 3 || (part === 0) !== (wanted === "")) throw pageReadRefused("expected the first diff part, or its etag and a later part");
+    if (part && !/^[0-9a-f]{64}$/i.test(wanted)) throw pageReadRefused("invalid diff etag");
     const base = text(args.baseSha).toLowerCase();
     if (base && !isCommitSha(base)) throw pageReadRefused("expected the full pull request base SHA");
     const at = revision(args);
@@ -169,10 +184,13 @@ const reads: Record<string, Answer> = {
     ofBase(d.baseSha);
     const patch = Buffer.from(d.diff), size = 1 << 20;
     const of = createHash("sha256").update(d.headSha + "\0" + d.baseSha + "\0" + d.diff).digest("hex");
-    if (part && (of !== wanted || part * size >= patch.length)) throw pageReadFailed("diff changed or part unavailable, reload the file list", "changed");
+    // pr_diff.go: each part begins at a character, so that each is whole text.
+    const start = runeStart(patch, part * size), end = runeStart(patch, (part + 1) * size);
+    if (part && (of !== wanted || start >= patch.length)) throw pageReadFailed("diff changed or part unavailable, reload the file list", "changed");
+    const bytes = patch.subarray(start, end), asText = utf8(bytes);
     return {
-      revision: of, headSha: d.headSha, baseSha: d.baseSha, truncated: d.truncated,
-      more: (part + 1) * size < patch.length, contents: patch.subarray(part * size, (part + 1) * size).toString("base64"),
+      etag: of, headSha: d.headSha, baseSha: d.baseSha, truncated: d.truncated, more: end < patch.length, mime: "text/x-diff",
+      ...(asText !== undefined && JSON.stringify(asText).length <= CONTENTS_BYTES ? { text: asText } : { contents: bytes.toString("base64") }),
     };
   },
   "pr.file": ({ world, args }) => {
@@ -182,7 +200,14 @@ const reads: Record<string, Answer> = {
     }
     const at = revision(args);
     const pr = pullRequestAt(world, at);
-    return message(GetPullRequestFileResponseSchema, world.gh.prDiffs.file(pr.headRepoSlug || at.repo, at.headSha, path));
+    // pr_file.go: the file as git.file gives one.
+    const f = world.gh.prDiffs.file(pr.headRepoSlug || at.repo, at.headSha, path);
+    if (f.notFound) return { exists: false, binary: false, truncated: f.truncated };
+    const asText = f.binary ? undefined : utf8(f.contents, f.truncated);
+    return {
+      exists: true, binary: f.binary, truncated: f.truncated, mime: detectMime(path, f.binary ? "application/octet-stream" : "text/plain; charset=utf-8"),
+      ...(asText === undefined ? { contents: Buffer.from(f.contents).toString("base64") } : { text: asText }),
+    };
   },
   "pr.image": ({ world, args }) => {
     const url = text(args.url);
@@ -203,18 +228,19 @@ const reads: Record<string, Answer> = {
       return command(read, "pr.checks", { thread: read.thread });
     }
     const { repo, number } = target(read.args);
-    return command(read, "pr.checks", { "repo-slug": repo, number });
+    return command(read, "pr.checks", { repo, number });
   },
 
-  "repo.activity": ({ world, args }) => message(GetRepoActivityResponseSchema, world.gh.getRepoActivity(repository(args))),
+  "repo.activity": ({ world, args }) => repoActivityOf(message(GetRepoActivityResponseSchema, world.gh.getRepoActivity(repository(args)))),
   "repo.get": ({ args }) => {
     const [owner = "", name = ""] = repository(args).split("/");
-    return message(GitHubRepositorySchema, lookupGitHub(owner, name).repository);
+    return repositoryOf(message(GitHubRepositorySchema, lookupGitHub(owner, name).repository));
   },
   "repo.search": ({ args }) => {
     const query = text(args.query).trim();
     if (!query || Array.from(query).length > 256) throw pageReadRefused("expected what to search for, of at most 256 characters");
-    return message(SearchGitHubResponseSchema, searchGitHub(query));
+    const found = message(SearchGitHubResponseSchema, searchGitHub(query));
+    return { repositories: (found.repositories as Record<string, unknown>[] | undefined ?? []).map(repositoryOf) };
   },
 
   ...threadReads,

@@ -17,14 +17,14 @@ function Comment({ comment, now, links, timeline }: { timeline?: boolean; commen
   const review = comment.kind === "review";
   return <div className="comment">
     <div className="meta text-caption">
-      <Avatar login={comment.author} url={comment.authorAvatarUrl} />
-      <strong>{comment.author || "unknown"}</strong>
+      <Avatar login={comment.author?.login ?? ""} url={comment.author?.avatarUrl} />
+      <strong>{comment.author?.login || "unknown"}</strong>
       {comment.reviewState === "approved" ? <span className="success">approved</span> :
         comment.reviewState === "changes-requested" ? <span className="error">Changes requested</span> :
         comment.reviewState === "dismissed" ? "Review dismissed" : review ? "reviewed" : timeline ? "commented" : null}
       <Time value={comment.createdAt} now={now} relative />
       {comment.url && <button className="permalink push" title="Open on GitHub"
-        aria-label={"Open " + (review ? "review" : "comment") + " by " + comment.author + " on GitHub"}
+        aria-label={"Open " + (review ? "review" : "comment") + " by " + (comment.author?.login || "unknown") + " on GitHub"}
         onClick={() => links.external(comment.url)}><ExternalLink /></button>}
     </div>
     {comment.body && <div className="markdown"><Markdown {...links.markdown} text={comment.body} /></div>}
@@ -38,7 +38,7 @@ export function Discussion({ detail, now, links, timeline }: {
   const [collapsed, setCollapsed] = useDraft("hideComments", false);
   const rows = useMemo(() => timeline ?? conversation(detail, oldest), [timeline, detail, oldest]);
   const items = useMemo(() => rows.map(row => row.id), [rows]);
-  const count = rows.reduce((n, row) => n + (row.kind === "thread" ? row.thread.comments.length : 1), 0);
+  const count = rows.reduce((n, row) => n + (row.kind === "thread" ? row.thread.comments.items.length : 1), 0);
   // End's animated native scroll can stop early when virtual rows
   // replace estimates with measured heights. Mount its target directly.
   const [jump, setJump] = useState(false);
@@ -66,7 +66,7 @@ export function Discussion({ detail, now, links, timeline }: {
     setJump(false);
   }, [jump]);
   const name = timeline ? "Activity" : "Comments";
-  const truncated = detail.commentsTruncated || (timeline ? detail.commit.commitCount > detail.commit.commits.length : detail.reviewThreadsTruncated);
+  const truncated = detail.comments.more || (timeline ? detail.commit.commits.more : detail.reviewThreads.more);
   return <section className={timeline ? "discussion timeline" : "discussion"}>
     {!timeline && <div className="headline">
       <h2 className="text-heading">
@@ -96,8 +96,8 @@ export function Discussion({ detail, now, links, timeline }: {
         if (row.kind === "commit") {
           const { commit } = row;
           return <button className="commit" ref={atEnd} title={commit.sha}
-            onClick={() => links.external("https://github.com/" + detail.summary.repoSlug + "/commit/" + commit.sha)}>
-            <Avatar login={commit.authorLogin || commit.authorName} />
+            onClick={() => links.external("https://github.com/" + detail.pullRequest.repo + "/commit/" + commit.sha)}>
+            <Avatar login={commit.author.login || commit.author.name || ""} />
             <span><strong>{commit.headline}</strong>
               <code>{commit.sha.slice(0, 7)}</code> <Time value={row.at} now={now} relative />
             </span>
@@ -108,11 +108,11 @@ export function Discussion({ detail, now, links, timeline }: {
         return <article className="conversation" ref={atEnd} tabIndex={-1}>
           <div className="meta thread"><FileCode2 />
             <button className="text-link" onClick={() => links.thread(thread)}>{thread.path}{thread.line > 0 && ":" + thread.line}</button>
-            {thread.isResolved && <span className="success">Resolved</span>}
-            {thread.isOutdated && <span>Outdated</span>}
+            {thread.resolved && <span className="success">Resolved</span>}
+            {thread.outdated && <span>Outdated</span>}
           </div>
-          {thread.comments.map(c => <Comment key={c.id} comment={c} now={now} links={links} />)}
-          {thread.commentsTruncated && <button className="text-link" onClick={links.github}>More replies on GitHub</button>}
+          {thread.comments.items.map(c => <Comment key={c.id} comment={c} now={now} links={links} />)}
+          {thread.comments.more && <button className="text-link" onClick={links.github}>More replies on GitHub</button>}
         </article>;
       }} />
     </>}
