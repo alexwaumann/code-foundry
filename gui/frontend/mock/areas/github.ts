@@ -118,9 +118,10 @@ function checkOf(c: { name?: string; workflow?: string; app?: string; url?: stri
   };
 }
 
-/** pr.checks: the pull request's checks (commands_pr_checks.go), message and pageapi.PullRequestChecks. */
+/** pr.checks: the pull request's checks (commands_pr_checks.go), message and pageapi.PullRequestChecks: what the read of
+ * that name gives, which has the repository in lower case (gh.NormalizeSlug). */
 function prChecks(world: World, a: Args): Promise<InvokeOut> {
-  let slug = (a.repo ?? "").trim();
+  let slug = (a.repo ?? "").trim().toLowerCase();
   let number = Number(a.number ?? "0");
   if (slug !== "" && number > 0) {
     // both named
@@ -128,7 +129,7 @@ function prChecks(world: World, a: Args): Promise<InvokeOut> {
     checkPullRequestArgs(a);
   } else if ((a.thread ?? "") !== "") {
     const pr = threadPullRequest(world, a.thread ?? "");
-    if (!pr) throw new CommandError("unavailable", `thread ${a.thread ?? ""} has no pull request`);
+    if (!pr) throw new CommandError("unavailable", "the thread has no pull request");
     [slug, number] = pr;
   } else {
     throw new CommandError("invalid", "name a pull request (repo and number) or a thread (--thread)");

@@ -35,12 +35,14 @@ func threadPrompts(r *Registry, b PromptsBackend) Command {
 		Description: "List the prompts you sent, newest first: one line each, `<age>  <thread id>  <thread name>  <prompt>`. " +
 			"Only your own: wakes, messages threads sent, and attachment-only messages are left out, and so are hidden child " +
 			"threads outside a thread's own; archived threads count. A run of the same prompt in a thread shows once. " +
-			"One thread's (id, yours by default), the projects' (projects), or every thread's when there is neither.",
+			"One thread's (id), the projects' (projects), or every thread's when there is neither, as the read thread.prompts. " +
+			"In a thread, yours are --id \"$CODE_FOUNDRY_THREAD\".",
 		Category:     "Thread",
 		NoKeybinding: true,
 		Args: []ArgSpec{
-			{Name: "id", Type: String, Context: ContextThread, ID: ThreadID, Description: "Thread id" + IDHelp +
-				" (default: yours, unless projects is given)"},
+			// Every thread's if left out, as the read: a default from the caller's thread could not be
+			// undone by a page in a thread's tab.
+			{Name: "id", Type: String, ID: ThreadID, Description: "Only this thread's" + IDHelp + " (default: every thread's)"},
 			{Name: "projects", Type: String, Repeatable: true, Description: "Comma-separated projects (id, name, or a path inside one) " +
 				"whose threads' prompts to list, instead of one thread's"},
 			{Name: "query", Type: String, Description: "Only prompts containing this text (case-insensitive)"},
@@ -51,11 +53,8 @@ func threadPrompts(r *Registry, b PromptsBackend) Command {
 				return Result{}, InvalidArg("limit", "limit must be 1 to 200, not %d", a.Int("limit"))
 			}
 			id, projects := strings.TrimSpace(a.String("id")), projectRefs(a.String("projects"))
-			switch {
-			case len(projects) > 0 && a.Given("id"):
+			if len(projects) > 0 && id != "" {
 				return Result{}, InvalidArg("projects", "give id or projects, not both")
-			case len(projects) > 0:
-				id = ""
 			}
 			req := &v1.ListPromptsRequest{Scope: v1.PromptScope_PROMPT_SCOPE_ALL, ThreadId: id, ProjectIds: projects,
 				Query: a.String("query"), Limit: int32(a.Int("limit"))}

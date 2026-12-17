@@ -150,9 +150,9 @@ a thread in it next ends a turn. A read always looks.
 
 | Read | Arguments | Data |
 | --- | --- | --- |
-| "action.list", "action.get" | `{ project? }`, `{ id }` | A project's actions, each with its `lastRun`. |
+| "action.list", "action.get" | `{ project? }`, `{ id }` | A project's actions, or every project's without `project`, each with its `lastRun`. |
 | "action.last" | `{ project, thread? }` | The action a thread's card offers to run again, and why it is that one. |
-| "action.runs", "action.run.get" | `{ project? }`, `{ id }` | The runs since the app started: `state` (running, done or failed), `exitCode`, `startedAt`, `endedAt`, `ports`, `terminalId`. |
+| "action.runs", "action.run.get" | `{ project? }`, `{ id }` | The runs since the app started, of every project without `project`: `state` (running, done or failed), `exitCode`, `startedAt`, `endedAt`, `ports`, `terminalId`. |
 | "action.run.output" | `{ id, limit?, before? }` | What a run in the background printed. One that ran in a terminal is `invalid`: its terminal has it. |
 | "terminal.list", "terminal.get" | `{}`, `{ id }` | What each terminal belongs to, its folder, size and `state`, and whether a command runs (`busy`). Which command is left out: it can hold a secret. |
 | "terminal.text" | `{ id, rows?, before?, unwrap? }` | What a terminal shows, as plain text. |

@@ -2,13 +2,10 @@ package command
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"reflect"
 	"strings"
 	"time"
-
-	"connectrpc.com/connect"
 
 	"github.com/alexwaumann/code-foundry/internal/publicrecord"
 	"github.com/alexwaumann/code-foundry/internal/store/ember"
@@ -40,10 +37,8 @@ func emberFollowUpList(r *Registry, d EmberDeps) Command {
 			if err := followUpAccess(c, d.Ember, false); err != nil {
 				return Result{}, err
 			}
+			// Follow-ups that could not be read are no failure: the list says why, as the read's does.
 			snap := d.Ember.Snapshot()
-			if snap.FollowUpError != "" {
-				return Result{}, connect.NewError(connect.CodeFailedPrecondition, errors.New(snap.FollowUpError))
-			}
 			// An unset shell variable should never widen a batch preview.
 			for _, key := range []string{"zone", "day", "from", "to", "id", "request", "title", "project", "state", "exclude", "move-to"} {
 				if a.Blank(key) || a.Has(key) && strings.TrimSpace(a.String(key)) == "" {
@@ -80,6 +75,9 @@ func emberFollowUpList(r *Registry, d EmberDeps) Command {
 // the JSON leaves out, so that a watch of the read is woken by a change and not by the clock.
 func formatFollowUps(now time.Time, l pageapi.EmberFollowUpListResult) string {
 	lines := []string{fmt.Sprintf("%s · %s", now.Format(time.RFC3339), l.Zone)}
+	if l.Error != "" {
+		lines = append(lines, "Follow-ups could not be read: "+l.Error)
+	}
 	if len(l.FollowUps) == 0 {
 		lines = append(lines, "No matching follow-ups.")
 	}

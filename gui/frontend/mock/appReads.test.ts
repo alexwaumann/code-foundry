@@ -3,7 +3,7 @@ import { ConnectError } from "@connectrpc/connect";
 import { expect, it, onTestFinished, vi } from "vitest";
 import { PageCallFailureSchema, PluginInstallPhase } from "../src/gen/codefoundry/v1/plugin_pb";
 import type {
-  BackdropPart, Notifications, PluginDetails, PluginEnvironmentList, PluginInstallList, PluginLog, Plugins, SettingSchema, SettingValues, Theme, ThemeContrast, Themes,
+  BackdropPart, Notification, Notifications, PluginDetails, PluginEnvironmentList, PluginInstallList, PluginLog, Plugins, SettingSchema, SettingValues, Theme, ThemeContrast, Themes,
 } from "../src/pagelib/operations";
 import { appReads } from "./appReads";
 import { pageResource, watchPageResource } from "./pageResources";
@@ -96,5 +96,30 @@ it("follows an install, a plugin's log and a theme's check", async () => {
   expect(checked).toBe(false);
   world.themes.publishReports([{ $typeName: "codefoundry.v1.ThemeReport", id: "ocean-dusk", version, issues: [], stale: [] }]);
   expect(await check<ThemeContrast>()).toEqual({ checked: true, version });
+  stop.abort();
+});
+
+it("reads a notification that is shown and one that closed, and the closed ones page by page", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  onTestFinished(() => { vi.useRealTimers(); });
+  const { world, read, failure, stop } = reader();
+  world.notifications.reset();
+  const shown = world.notifications.post({ key: "shown", title: "Shown" });
+  const gone = world.notifications.post({ key: "gone", title: "Gone" });
+  const older = world.notifications.post({ key: "older", title: "Older" });
+  world.notifications.withdraw("older");
+  vi.advanceTimersByTime(1000);
+  world.notifications.withdraw("gone");
+  expect(await read<Notification>("notification.get", { id: shown.id })).toMatchObject({ id: shown.id, status: "shown" });
+  expect(await read<Notification>("notification.get", { id: gone.id })).toMatchObject({ id: gone.id, status: "withdrawn" });
+  expect(await failure("notification.get", { id: "n-nope" })).toBe('not-found: no notification "n-nope"');
+
+  expect((await read<Notifications>("notification.list")).closed).toBeUndefined();
+  const first = (await read<Notifications>("notification.list", { closed: 1 })).closed;
+  expect(first).toMatchObject({ items: [{ id: gone.id }], more: true, total: 2 });
+  const second = (await read<Notifications>("notification.list", { closed: 1, after: first?.next })).closed;
+  expect(second).toEqual({ items: [expect.objectContaining({ id: older.id })], more: false, total: 2 });
+  expect(await failure("notification.list", { after: first?.next })).toBe("invalid: after is a page of closed ones: give closed too");
+  expect(await failure("notification.list", { closed: 1, after: "nope" })).toBe("invalid: after is not the next of a page of notification.list");
   stop.abort();
 });

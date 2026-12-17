@@ -1,6 +1,7 @@
 package command
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -90,10 +91,6 @@ func utc(t time.Time) time.Time {
 	return t.UTC()
 }
 
-// maxClosedNotifications is how many closed notifications notification.list gives at most,
-// as the read of that name.
-const maxClosedNotifications = 500
-
 var notificationLevelNames = []string{string(notification.LevelInfo), string(notification.LevelWarning), string(notification.LevelError)}
 
 // notificationIDArg is the notification an id-taking verb acts on.
@@ -170,23 +167,35 @@ func RegisterNotification(r *Registry, d NotificationDeps) error {
 			Category:     "Notifications",
 			NoKeybinding: true,
 			Args: []ArgSpec{
-				{Name: "closed", Type: Int, Description: fmt.Sprintf("Also this many of the dismissed, withdrawn and resolved ones, the latest first (at most %d)", maxClosedNotifications)},
-				{Name: "all", Type: Bool, CLIOnly: true, Description: "Also every dismissed, withdrawn and resolved one the daemon keeps"},
+				{Name: "closed", Type: Int, Description: fmt.Sprintf("Also a page of this many of the dismissed, withdrawn and resolved ones, the latest change first (at most %d)", notification.MaxClosedPage)},
+				{Name: "after", Type: String, Description: "With closed: the page that follows this one's closed.next"},
+				{Name: "all", Type: Bool, CLIOnly: true, Description: "Also every dismissed, withdrawn and resolved one the daemon keeps, all pages"},
 			},
 			Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
-				closed := a.Int("closed")
-				if a.Bool("all") {
-					closed = maxClosedNotifications
-				}
-				if closed < 0 || closed > maxClosedNotifications {
-					return Result{}, InvalidArg("closed", "closed must be 0 to %d, not %d", maxClosedNotifications, closed)
+				closed, after := a.Int("closed"), a.String("after")
+				switch {
+				case a.Bool("all") && (a.Has("closed") || after != ""):
+					return Result{}, InvalidArg("all", "all is every page: give it without closed and after")
+				case closed < 0 || closed > notification.MaxClosedPage:
+					return Result{}, InvalidArg("closed", "closed must be 0 to %d, not %d", notification.MaxClosedPage, closed)
+				case after != "" && closed == 0:
+					return Result{}, InvalidArg("after", "after is a page of closed ones: give closed too")
 				}
 				ns := s.List(false)
-				if closed > 0 {
+				if closed > 0 || a.Bool("all") {
 					all := s.List(true)
-					ns = all[:min(len(all), len(ns)+closed)]
+					page, _, err := notification.ClosedPage(all[len(ns):], func(n notification.Notification) (time.Time, string) { return n.UpdatedAt, n.ID },
+						after, cmp.Or(closed, len(all)))
+					if err != nil {
+						return Result{}, InvalidArg("after", "%v", err)
+					}
+					ns = append(ns, page...)
 				}
-				return withRead[pageapi.Notifications](ctx, r, uctx, "notification.list", a, Result{Message: formatNotifications(ns, now())}, map[string]any{"closed": closed})
+				res := Result{Message: formatNotifications(ns, now())}
+				if !a.Bool("all") {
+					return withRead[pageapi.Notifications](ctx, r, uctx, "notification.list", a, res, nil)
+				}
+				return allNotifications(ctx, r, uctx, res)
 			},
 		},
 		Command{
@@ -407,3 +416,28 @@ func (noNotifications) Act(context.Context, string, int, func(context.Context, n
 }
 func (noNotifications) ThreadGone(context.Context, string) (int, error) { return 0, errNoNotifications }
 func (noNotifications) See(context.Context, string) (int, error)        { return 0, errNoNotifications }
+
+// allNotifications is res with notification.list's every page of closed ones as one: --all.
+func allNotifications(ctx context.Context, r *Registry, uctx Context, res Result) (Result, error) {
+	args := map[string]any{"closed": notification.MaxClosedPage}
+	var out pageapi.Notifications
+	var items []pageapi.Notification
+	for {
+		page, ok, err := readAs[pageapi.Notifications](ctx, r, uctx, "notification.list", args)
+		if err != nil || !ok {
+			return res, err
+		}
+		out = page
+		if page.Closed == nil {
+			return res, Failed(errors.New("notification.list gave no closed ones"))
+		}
+		items = append(items, page.Closed.Items...)
+		if page.Closed.Next == "" {
+			break
+		}
+		args["after"] = page.Closed.Next
+	}
+	out.Closed.Items, out.Closed.More, out.Closed.Next = items, false, ""
+	res.JSON = out
+	return res, nil
+}

@@ -4,8 +4,11 @@ import (
 	"context"
 	"strings"
 	"testing"
+	"time"
 
 	"connectrpc.com/connect"
+
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
@@ -29,8 +32,11 @@ func (bell) List(_ context.Context, r *connect.Request[v1.ListNotificationsReque
 		},
 	}}}}
 	if r.Msg.GetIncludeClosed() {
-		for _, id := range []string{"c1", "c2", "c3"} {
-			out.Closed = append(out.Closed, &v1.Notification{Id: id, Level: v1.NotificationLevel_NOTIFICATION_LEVEL_INFO, Status: v1.NotificationStatus_NOTIFICATION_STATUS_DISMISSED})
+		// The latest change first; c2 and c3 changed at the same time.
+		at := time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)
+		for i, id := range []string{"c1", "c2", "c3"} {
+			out.Closed = append(out.Closed, &v1.Notification{Id: id, Level: v1.NotificationLevel_NOTIFICATION_LEVEL_INFO,
+				Status: v1.NotificationStatus_NOTIFICATION_STATUS_DISMISSED, UpdatedAt: timestamppb.New(at.Add(-time.Duration(min(i, 1)) * time.Minute))})
 		}
 	}
 	return connect.NewResponse(out), nil
@@ -41,7 +47,7 @@ func TestNotifications(t *testing.T) {
 	d.Notification = bell{}
 	m := manager(t, d)
 	list := read[pageapi.Notifications](t, m, "notification.list", `{}`)
-	if len(list.Notifications) != 1 || list.Unseen != 1 || len(list.Closed) != 0 {
+	if len(list.Notifications) != 1 || list.Unseen != 1 || list.Closed != nil {
 		t.Fatalf("the open ones = %+v", list)
 	}
 	equal(t, "the buttons", list.Notifications[0].Actions, []pageapi.NotificationAction{
@@ -52,9 +58,24 @@ func TestNotifications(t *testing.T) {
 		{Label: "Later", Kind: "other", Args: []pageapi.NameValue{}},
 	})
 	equal(t, "notification.get", read[pageapi.Notification](t, m, "notification.get", `{"id":"n1"}`), list.Notifications[0])
-	closed := read[pageapi.Notifications](t, m, "notification.list", `{"closed":2}`).Closed
-	if len(closed) != 2 || closed[0].ID != "c1" {
-		t.Errorf("the last two that closed = %+v", closed)
+	// Two pages of the closed ones, the second after the first's next.
+	var ids []string
+	args := `{"closed":2}`
+	for range 2 {
+		closed := read[pageapi.Notifications](t, m, "notification.list", args).Closed
+		for _, n := range closed.Items {
+			ids = append(ids, n.ID)
+		}
+		if closed.Total != 3 || closed.More != (closed.Next != "") {
+			t.Errorf("a page = %+v", closed)
+		}
+		args = `{"closed":2,"after":"` + closed.Next + `"}`
+	}
+	equal(t, "the closed ones, page by page", ids, []string{"c1", "c2", "c3"})
+	for _, args := range []string{`{"closed":2,"after":"c1"}`, `{"after":"1.c1"}`, `{"closed":501}`} {
+		if got := told(m.ReadArtifactResource(t.Context(), "notification.list", args)); !strings.HasPrefix(got, "invalid: ") {
+			t.Errorf("%s: %s", args, got)
+		}
 	}
 	if got := read[pageapi.Notification](t, m, "notification.get", `{"id":"c3"}`); got.Status != "dismissed" {
 		t.Errorf("a closed one = %+v", got)

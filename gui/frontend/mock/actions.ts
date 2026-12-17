@@ -937,6 +937,13 @@ export class MockActions {
    * else the project of the owner terminal.new would pick (thread, worktree, the CLI's
    * working directory).
    */
+  /** actionListProject: the project --project names, "" for every one, and for every one's list the projects' names by id. */
+  private listProject(args: Record<string, string>): { projectId: string; names: Map<string, string> | null } {
+    const ref = (args.project ?? "").trim();
+    if (ref) return { projectId: this.projectRef(ref), names: null };
+    return { projectId: "", names: new Map(this.host.projects().map((r) => [r.id, r.name])) };
+  }
+
   private projectFor(ctx: UiContext | undefined, args: Record<string, string>): string {
     const ref = (args.project ?? "").trim();
     if (ref) return this.projectRef(ref);
@@ -1021,15 +1028,13 @@ export class MockActions {
     const noActions = "no actions in this project (add one: code-foundry action add <name> --command '<command line>')";
     return [
       verb("action.list", {
-        when: canUse,
-        whyUnavailable: whyNoProject,
         run: async (ctx, args) => {
-          const projectId = this.projectFor(ctx, args);
+          const { projectId, names } = this.listProject(args);
           const res = this.list(projectId);
           const thread = ctx?.activeThreadId ?? "";
           const now = Date.now();
           const lastOf = new Map<string, MockRecord>();
-          for (const r of this.records) if (r.projectId === projectId && this.actions.has(r.actionId) && !lastOf.has(r.actionId)) lastOf.set(r.actionId, r);
+          for (const r of this.records) if ((!projectId || r.projectId === projectId) && this.actions.has(r.actionId) && !lastOf.has(r.actionId)) lastOf.set(r.actionId, r);
           // lastRunCell: "never", else when and where.
           const lastCell = (id: string) => {
             const r = lastOf.get(id);
@@ -1037,12 +1042,17 @@ export class MockActions {
             const where = thread && r.threadId === thread ? "here" : r.threadId ? `thread ${r.threadId}` : "worktree";
             return `${ago(now - r.startedAt.getTime())}, ${where}`;
           };
+          // projectColumn and projectCell: every project's list says whose each one is.
+          const whose = (id: string) => (names ? [names.get(id) || id] : []);
           let message =
             res.actions.length === 0
-              ? noActions
+              ? names
+                ? "no actions in any project (add one: code-foundry action add <name> --command '<command line>')"
+                : noActions
               : table([
-                  ["NAME", "ID", "ICON", "RUNS IN", "ON NEW WORKTREE", "LAST RUN", "COMMAND"],
+                  [...(names ? ["PROJECT"] : []), "NAME", "ID", "ICON", "RUNS IN", "ON NEW WORKTREE", "LAST RUN", "COMMAND"],
                   ...res.actions.map((a) => [
+                    ...whose(a.projectId ?? ""),
                     a.name ?? "",
                     a.id ?? "",
                     iconName(a.icon ?? ActionIcon.PLAY),
@@ -1052,9 +1062,11 @@ export class MockActions {
                     oneLine(a.command ?? ""),
                   ]),
                 ]);
-          const pick = this.pickLine(this.lastRun(projectId, thread), thread, now);
-          if (pick) message += `\n${pick}`;
-          return { message, resultJson: await read("action.list", { project: projectId }) };
+          if (projectId) {
+            const pick = this.pickLine(this.lastRun(projectId, thread), thread, now);
+            if (pick) message += `\n${pick}`;
+          }
+          return { message, resultJson: await read("action.list", projectId ? { project: projectId } : {}) };
         },
       }),
       verb("action.add", {
@@ -1151,19 +1163,20 @@ export class MockActions {
         },
       }),
       verb("action.runs", {
-        when: canUse,
-        whyUnavailable: whyNoProject,
-        run: async (ctx, args) => {
-          const projectId = this.projectFor(ctx, args);
+        run: async (_ctx, args) => {
+          const { projectId, names } = this.listProject(args);
           const res = this.list(projectId);
           const message =
             res.runs.length === 0
-              ? "no action runs in this project since the daemon started"
+              ? names
+                ? "no action runs since the daemon started"
+                : "no action runs in this project since the daemon started"
               : table([
-                  ["RUN", "ACTION", "STATE", "WHERE", "OWNER", "STARTED", "PORTS"],
+                  [...(names ? ["PROJECT"] : []), "RUN", "ACTION", "STATE", "WHERE", "OWNER", "STARTED", "PORTS"],
                   ...this.runs
                     .filter((r) => res.runs.some((x) => x.id === r.id))
                     .map((r) => [
+                      ...(names ? [names.get(r.projectId) || r.projectId] : []),
                       r.id,
                       r.actionName,
                       r.state === ActionRunState.EXITED ? `exited ${String(r.exitCode)}` : "running",
@@ -1173,7 +1186,7 @@ export class MockActions {
                       r.ports.map((p) => `localhost:${String(p)}`).join(", "),
                     ]),
                 ]);
-          return { message, resultJson: await read("action.runs", { project: projectId }) };
+          return { message, resultJson: await read("action.runs", projectId ? { project: projectId } : {}) };
         },
       }),
       verb("action.last", {

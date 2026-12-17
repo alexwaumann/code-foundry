@@ -506,6 +506,8 @@ export interface ReadTypes {
   "notification.list": [{
     /** How many of the closed ones to give as well, at most 500. None if left out. */
     closed?: number;
+    /** next of the page of closed ones before, with closed. The first page if left out. */
+    after?: string;
   }, Notifications];
   /** The plugins that the registries offer, and how each stands to the installed one. The app reads a registry again after an hour, when somebody asks. */
   "plugin.browse": [Record<string, never>, PluginCatalog];
@@ -2610,8 +2612,19 @@ export interface Notifications {
   unseen: number;
   /** How many of those shown are time-sensitive. */
   timeSensitive: number;
-  /** The latest change first. Empty unless asked for. */
-  closed: Notification[];
+  /** The dismissed, withdrawn and resolved ones that the app keeps, a page of them. Left out unless closed is given. */
+  closed?: ClosedNotifications;
+}
+
+/** ClosedNotifications are a page of the closed notifications, the latest change first. */
+export interface ClosedNotifications {
+  items: Notification[];
+  /** More come after these. */
+  more: boolean;
+  /** How many closed ones the app keeps. */
+  total: number;
+  /** Give it as after for the page that follows. Left out on the last page. */
+  next?: string;
 }
 
 /** PluginCatalog is plugin.browse's result. */

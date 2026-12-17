@@ -1331,6 +1331,8 @@ declare module "@cf/internal/pagelib/operations" {
           {
               /** How many of the closed ones to give as well, at most 500. None if left out. */
               closed?: number;
+              /** next of the page of closed ones before, with closed. The first page if left out. */
+              after?: string;
           },
           Notifications
       ];
@@ -3473,8 +3475,18 @@ declare module "@cf/internal/pagelib/operations" {
       unseen: number;
       /** How many of those shown are time-sensitive. */
       timeSensitive: number;
-      /** The latest change first. Empty unless asked for. */
-      closed: Notification[];
+      /** The dismissed, withdrawn and resolved ones that the app keeps, a page of them. Left out unless closed is given. */
+      closed?: ClosedNotifications;
+  }
+  /** ClosedNotifications are a page of the closed notifications, the latest change first. */
+  export interface ClosedNotifications {
+      items: Notification[];
+      /** More come after these. */
+      more: boolean;
+      /** How many closed ones the app keeps. */
+      total: number;
+      /** Give it as after for the page that follows. Left out on the last page. */
+      next?: string;
   }
   /** PluginCatalog is plugin.browse's result. */
   export interface PluginCatalog {
@@ -6682,12 +6694,21 @@ declare module "@cf/view" {
   /** Keep a small JSON draft for this target while the tab is hidden, in memory only. Its setter is
    * as that of usePreference. */
   export function useDraft<T>(name: string, initial: T): [T, (next: SetStateAction<T>) => void];
+  /** The user's threads, as useThreads gives them. */
+  export interface Threads {
+      /** The last active first, and the archived ones after the others: up to 1000 of each. */
+      readonly items: readonly ThreadSummary[];
+      /** There are more than 1000 active or more than 1000 archived ones, and items lacks the oldest of them. */
+      readonly more: boolean;
+      /** How many there are, those that items lacks too. */
+      readonly total: number;
+  }
   /**
    * The user's threads with all their fields, the last active first and the archived ones after the
-   * others: up to 1000 of each. Null until they are there. For a list of your own, `useResource`
-   * of "thread.list" takes filters and only the fields you draw.
+   * others: up to 1000 of each, and more says that there are others. Null until they are there. For a
+   * list of your own, `useResource` of "thread.list" takes filters and only the fields you draw.
    */
-  export function useThreads(): readonly ThreadSummary[] | null;
+  export function useThreads(): Threads | null;
   /** One thread with all its fields. Null while it is not known, undefined if absent. */
   export function useThread(id: string | undefined): ThreadSummary | null | undefined;
 }

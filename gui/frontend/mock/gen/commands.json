@@ -158,20 +158,13 @@
     {
       "name": "action.runs",
       "title": "List Action Runs",
-      "description": "List a project's recent action runs (the daemon remembers the last 50 per project until it restarts), newest first.",
+      "description": "List the recent runs of a project's actions, or of every project's (the daemon remembers the last 50 per project until it restarts), newest first. Every project's unless --project names one, as the read action.runs.",
       "category": "Action",
       "args": [
         {
           "name": "project",
           "type": "ARG_TYPE_STRING",
-          "description": "Project: id, name, or a path inside it (default: the thread's, the worktree's, or the working directory's)",
-          "contextBound": true
-        },
-        {
-          "name": "here",
-          "type": "ARG_TYPE_PATH",
-          "description": "Where the CLI runs: without a thread, worktree or --project, its project is used (CLI default: the working directory)",
-          "defaultToCwd": true
+          "description": "Only this project's: its id, name, or a path inside it (default: every project's)"
         }
       ],
       "readOnly": true,
@@ -180,20 +173,13 @@
     {
       "name": "action.list",
       "title": "List Actions",
-      "description": "List a project's actions: the commands `action run` starts, in order, with their ids. The project is the thread's, else the worktree's, else the working directory's.",
+      "description": "List the actions of a project, or of every project: the commands `action run` starts, in order, with their ids. Every project's unless --project names one, as the read action.list.",
       "category": "Action",
       "args": [
         {
           "name": "project",
           "type": "ARG_TYPE_STRING",
-          "description": "Project: id, name, or a path inside it (default: the thread's, the worktree's, or the working directory's)",
-          "contextBound": true
-        },
-        {
-          "name": "here",
-          "type": "ARG_TYPE_PATH",
-          "description": "Where the CLI runs: without a thread, worktree or --project, its project is used (CLI default: the working directory)",
-          "defaultToCwd": true
+          "description": "Only this project's: its id, name, or a path inside it (default: every project's)"
         }
       ],
       "readOnly": true,
@@ -2753,12 +2739,17 @@
         {
           "name": "closed",
           "type": "ARG_TYPE_INT",
-          "description": "Also this many of the dismissed, withdrawn and resolved ones, the latest first (at most 500)"
+          "description": "Also a page of this many of the dismissed, withdrawn and resolved ones, the latest change first (at most 500)"
+        },
+        {
+          "name": "after",
+          "type": "ARG_TYPE_STRING",
+          "description": "With closed: the page that follows this one's closed.next"
         },
         {
           "name": "all",
           "type": "ARG_TYPE_BOOL",
-          "description": "Also every dismissed, withdrawn and resolved one the daemon keeps"
+          "description": "Also every dismissed, withdrawn and resolved one the daemon keeps, all pages"
         }
       ],
       "readOnly": true,
@@ -6414,15 +6405,14 @@
     {
       "name": "thread.prompts",
       "title": "List Sent Prompts",
-      "description": "List the prompts you sent, newest first: one line each, `<age>  <thread id>  <thread name>  <prompt>`. Only your own: wakes, messages threads sent, and attachment-only messages are left out, and so are hidden child threads outside a thread's own; archived threads count. A run of the same prompt in a thread shows once. One thread's (id, yours by default), the projects' (projects), or every thread's when there is neither.",
+      "description": "List the prompts you sent, newest first: one line each, `<age>  <thread id>  <thread name>  <prompt>`. Only your own: wakes, messages threads sent, and attachment-only messages are left out, and so are hidden child threads outside a thread's own; archived threads count. A run of the same prompt in a thread shows once. One thread's (id), the projects' (projects), or every thread's when there is neither, as the read thread.prompts. In a thread, yours are --id \"$CODE_FOUNDRY_THREAD\".",
       "category": "Thread",
       "args": [
         {
           "name": "id",
           "type": "ARG_TYPE_STRING",
-          "description": "Thread id (or a unique suffix of 4+ characters) (default: yours, unless projects is given)",
-          "id": true,
-          "contextBound": true
+          "description": "Only this thread's (or a unique suffix of 4+ characters) (default: every thread's)",
+          "id": true
         },
         {
           "name": "projects",

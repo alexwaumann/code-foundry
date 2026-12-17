@@ -522,6 +522,35 @@ func TestReadErrorCodes(t *testing.T) {
 	}
 }
 
+// A page gets at most MaxReadBytes of a read, and a watch holds at most 16 MiB. The command line
+// has neither: it gets the whole value, and the fields it selects of it.
+func TestCommandLineReadsWhole(t *testing.T) {
+	long := value{N: 7, Text: strings.Repeat("a", 17<<20)}
+	e := testOps(t, func(*bus.Bus) []plugin.Provider {
+		return []plugin.Provider{plugin.Watched(onBranch, fake[pageapi.PRBranchArgs]{
+			read: func(context.Context, pageapi.PRBranchArgs) (value, error) { return long, nil },
+		})}
+	})
+	e.start()
+	if got := e.m.ReadArtifactResource(t.Context(), "test.branch", branchArgs); plugin.ReadErrorCode(got.Err) != pageapi.TooLarge {
+		t.Errorf("a page's read = %v", got.Err)
+	}
+	for _, tc := range []struct {
+		name   string
+		fields []string
+		want   value
+	}{
+		{"all of it", nil, long},
+		{"what it selects", []string{"n"}, value{N: 7}},
+	} {
+		got := e.m.ReadData(t.Context(), plugin.DataCall{Resource: "test.branch", Args: branchArgs, Select: tc.fields})
+		var v value
+		if got.Err != nil || json.Unmarshal(got.Data, &v) != nil || v != tc.want {
+			t.Errorf("%s: %d bytes, %v", tc.name, len(got.Data), got.Err)
+		}
+	}
+}
+
 // A page gets the sentence, without the kinds of error that were put in front of it on the way.
 func TestPageErrorText(t *testing.T) {
 	signedOut := errors.New("gh is not authenticated")

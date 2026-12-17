@@ -52,11 +52,24 @@ type DataCall struct {
 
 // ReadData answers a resource once. The daemon's own door has checked who calls; whoever may
 // call the daemon may read all of them, but for the few that threads are kept from (ThreadGuard).
+//
+// The command line gets the whole value, however long: MaxReadBytes is what fits through a
+// page's window, and maxHeldBytes what a watch holds, and a read for the command line has
+// neither. So `thread list` of many threads with long reports prints them all, as its --json
+// is the read's.
 func (m *Manager) ReadData(ctx context.Context, c DataCall) ResourceSnapshot {
 	if err := m.checkCaller(c.Resource, c.Thread, false); err != nil {
 		return ResourceSnapshot{Err: err}
 	}
-	return m.readResource(ctx, c.Resource, c.call())
+	r, err := m.resource(c.Resource, c.call())
+	if err != nil {
+		return ResourceSnapshot{Err: err}
+	}
+	data, err := r.produce(ctx)
+	if err != nil {
+		return resourceResult(nil, err)
+	}
+	return r.selection.project(ResourceSnapshot{Data: data})
 }
 
 // WatchData gives a resource's value and each later one that is different in what is selected,

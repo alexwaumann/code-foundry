@@ -260,15 +260,19 @@ it("puts the active and the archived threads together, with an archived one once
   const other = renderHook(useThreads);
   expect(sent("watchResource").map(m => m.args)).toEqual([{ limit: 1000 }, { limit: 1000, onlyArchived: true }]);
   const [active, archived] = ids();
-  say([active, { items: [{ id: "b" }, { id: "a" }] }]);
+  say([active, { items: [{ id: "b" }, { id: "a" }], more: false, total: 2 }]);
   expect(result.current).toBeNull();
-  say([archived, { items: [{ id: "c" }] }]);
-  expect(result.current?.map(t => t.id)).toEqual(["b", "a", "c"]);
-  expect(other.result.current?.[0]).toBe(result.current?.[0]);
-  say([archived, { items: [{ id: "a", archivedAt: "now" }, { id: "c" }] }]);
-  expect(result.current).toEqual([{ id: "b" }, { id: "a", archivedAt: "now" }, { id: "c" }]);
+  say([archived, { items: [{ id: "c" }], more: false, total: 1 }]);
+  expect(result.current?.items.map(t => t.id)).toEqual(["b", "a", "c"]);
+  expect(result.current).toMatchObject({ more: false, total: 3 });
+  expect(other.result.current?.items[0]).toBe(result.current?.items[0]);
+  say([archived, { items: [{ id: "a", archivedAt: "now" }, { id: "c" }], more: false, total: 2 }]);
+  expect(result.current?.items).toEqual([{ id: "b" }, { id: "a", archivedAt: "now" }, { id: "c" }]);
   other.unmount();
-  expect(result.current).toHaveLength(3);
+  expect(result.current?.items).toHaveLength(3);
+  // More archived ones than one list has: the page is told that it lacks some.
+  say([archived, { items: [{ id: "c" }], more: true, total: 1001 }]);
+  expect(result.current).toMatchObject({ more: true, total: 1003 });
 });
 
 it("has one thread, null until it is known and undefined where there is none", async () => {

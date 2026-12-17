@@ -134,7 +134,7 @@ the linked thread ID or pass extra CLI flags.
 | --- | --- |
 | `thread.rename` | `{ name: "New title" }` |
 | `thread.pin` | `{ pinned: true }` or `{ pinned: false }`. Changes the app's sidebar. |
-| `thread.archive` | None. Archives only the linked thread. |
+| `thread.archive` | `{ archived: false }` brings the linked thread back. Archives it if left out. |
 
 `read`, `watch`, `invoke` and `fetch` give `{ ok: true, data, message? }` or
 `{ ok: false, code, error }`, never a rejection, and are the same in an HTML page's `window.cf`
@@ -278,7 +278,7 @@ components and type roles, Lucide React icons and the following `@cf/view` expor
 | `view` | The same client as `window.cfView`. Read `view.getSnapshot()` for the current snapshot or null before mounting. |
 | `useView<Model>()` | React snapshot or null. The default model is the scope context. Pass the model type for an executable-backed document. |
 | `useResource(name, args, select)` | A value of the app that stays current: threads, PRs, files, Git. Select the fields you draw, in the component that draws them (`reads.md`). |
-| `useThreads()`, `useThread(id)` | Threads with all their fields, the archived ones too (`archivedAt`). Null while loading; `useThread` is undefined for a missing ID. To draw a few fields, use `useResource("thread.list", …)`. |
+| `useThreads()`, `useThread(id)` | Threads with all their fields, the archived ones too (`archivedAt`). `useThreads()` gives `{ items, more, total }`: up to 1000 active and 1000 archived ones in `items`, and `more` when there are others, which `items` lacks. Null while loading; `useThread` is undefined for a missing ID. To draw a few fields, or other threads, use `useResource("thread.list", …)`. |
 | `VirtualList` | Pass `label`, `items` (unique string IDs), `renderItem(id, index)` and an optional `estimateSize` in CSS pixels. Rows scroll with the document and measure their own height. Set `activeItem` to keep a keyboard target mounted outside the visible range. |
 | `useFile`, `useFileUrl`, `Code` | Read and draw a [file](files.md#a-file-in-react). |
 | `Diff`, `useComparison`, `usePullRequestDiff` | Read and draw a [diff](git.md#draw-a-diff). |

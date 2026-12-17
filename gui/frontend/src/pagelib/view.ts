@@ -428,18 +428,32 @@ function useValue<T>(field: "state" | "draft" | "shared", name: string, initial:
 
 const active = { limit: 1000 }, archived = { onlyArchived: true, limit: 1000 };
 
+/** The user's threads, as useThreads gives them. */
+export interface Threads {
+  /** The last active first, and the archived ones after the others: up to 1000 of each. */
+  readonly items: readonly ThreadSummary[];
+  /** There are more than 1000 active or more than 1000 archived ones, and items lacks the oldest of them. */
+  readonly more: boolean;
+  /** How many there are, those that items lacks too. */
+  readonly total: number;
+}
+
 /**
  * The user's threads with all their fields, the last active first and the archived ones after the
- * others: up to 1000 of each. Null until they are there. For a list of your own, `useResource`
- * of "thread.list" takes filters and only the fields you draw.
+ * others: up to 1000 of each, and more says that there are others. Null until they are there. For a
+ * list of your own, `useResource` of "thread.list" takes filters and only the fields you draw.
  */
-export function useThreads(): readonly ThreadSummary[] | null {
+export function useThreads(): Threads | null {
   // The archived ones apart, so that they are not sent again at each change of the others.
-  const open = useResource("thread.list", active).data?.items;
-  const closed = useResource("thread.list", archived).data?.items;
+  const open = useResource("thread.list", active).data;
+  const closed = useResource("thread.list", archived).data;
   // One that is archived or brought back comes in one message for both lists. Only when one of them
   // takes long to read can it be in both.
-  return useMemo(() => open && closed ? [...new Map([...open, ...closed].map(thread => [thread.id, thread])).values()] : null, [open, closed]);
+  return useMemo(() => {
+    if (!open || !closed) return null;
+    const items = [...new Map([...open.items, ...closed.items].map(thread => [thread.id, thread])).values()];
+    return { items, more: open.more || closed.more, total: open.total + closed.total };
+  }, [open, closed]);
 }
 
 /** One thread with all its fields. Null while it is not known, undefined if absent. */

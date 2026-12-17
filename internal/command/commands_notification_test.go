@@ -2,8 +2,12 @@ package command_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"maps"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -11,8 +15,10 @@ import (
 	"connectrpc.com/connect"
 
 	"github.com/alexwaumann/code-foundry/internal/command"
+	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
 	"github.com/alexwaumann/code-foundry/internal/store/notification"
 	"github.com/alexwaumann/code-foundry/internal/store/notification/notificationtest"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // call is one command the action dispatch ran.
@@ -386,5 +392,63 @@ func TestNotificationSeen(t *testing.T) {
 	}
 	if s.Snapshot().Unseen != 0 {
 		t.Errorf("store: %d unseen", s.Snapshot().Unseen)
+	}
+}
+
+// notification list --all reads every page of the closed ones, as many as the daemon keeps,
+// and prints them as one page.
+func TestNotificationListAll(t *testing.T) {
+	r, _, _ := newNotificationRegistry(t, nil)
+	data := commandtest.WithData(r)
+	const kept = 1200
+	data.AnswerFunc("notification.list", func(raw json.RawMessage) (any, error) {
+		var a pageapi.NotificationListArgs
+		if err := json.Unmarshal(raw, &a); err != nil {
+			return nil, err
+		}
+		start := 0
+		if a.After != "" {
+			start, _ = strconv.Atoi(a.After)
+		}
+		end := min(kept, start+int(a.Closed))
+		page := &pageapi.ClosedNotifications{Items: []pageapi.Notification{}, Total: kept, More: end < kept}
+		for i := start; i < end; i++ {
+			page.Items = append(page.Items, pageapi.Notification{ID: fmt.Sprintf("n-%d", i)})
+		}
+		if page.More {
+			page.Next = strconv.Itoa(end)
+		}
+		return pageapi.Notifications{Notifications: []pageapi.Notification{}, Closed: page}, nil
+	})
+	res, err := r.Invoke(context.Background(), command.Context{}, "notification.list", map[string]string{"all": "true"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := res.JSON.(pageapi.Notifications).Closed
+	if len(got.Items) != kept || got.Items[kept-1].ID != fmt.Sprintf("n-%d", kept-1) || got.More || got.Next != "" || got.Total != kept {
+		t.Errorf("--all = %d items, more %t, next %q, total %d", len(got.Items), got.More, got.Next, got.Total)
+	}
+	var afters []string
+	for _, q := range data.Asked() {
+		var a pageapi.NotificationListArgs
+		_ = json.Unmarshal([]byte(q.ArgsJSON), &a)
+		afters = append(afters, a.After)
+	}
+	if want := []string{"", "500", "1000"}; !slices.Equal(afters, want) {
+		t.Errorf("pages read after %q, want %q", afters, want)
+	}
+
+	for _, tt := range []struct {
+		args map[string]string
+		want string
+	}{
+		{map[string]string{"all": "true", "closed": "5"}, "without closed and after"},
+		{map[string]string{"after": "x"}, "give closed too"},
+		{map[string]string{"closed": "501"}, "closed must be 0 to 500"},
+		{map[string]string{"closed": "5", "after": "x"}, "after is not the next"},
+	} {
+		if _, err := r.Invoke(context.Background(), command.Context{}, "notification.list", tt.args); err == nil || !strings.Contains(err.Error(), tt.want) {
+			t.Errorf("%v: err = %v, want %q", tt.args, err, tt.want)
+		}
 	}
 }

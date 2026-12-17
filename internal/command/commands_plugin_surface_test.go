@@ -14,6 +14,7 @@ import (
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 func TestPluginSurfaceCommands(t *testing.T) {
@@ -106,12 +107,25 @@ func TestPullRequestChecks(t *testing.T) {
 		},
 	}}
 	reg := newRegistry()
-	err := command.RegisterPullRequestChecks(reg, command.PullRequestChecksDeps{Gh: b,
-		ThreadPullRequest: func(_ context.Context, id string) (string, int, bool) { return "o/r", 7, id == "s-1" }})
-	if err != nil {
+	if err := command.RegisterPullRequestChecks(reg); err != nil {
 		t.Fatal(err)
 	}
 	ctx := context.Background()
+	// The read pr.checks, as internal/pageop has it: a pull request it names, in lower case, or that of a thread.
+	data := commandtest.WithData(reg)
+	data.AnswerFunc("pr.checks", func(raw json.RawMessage) (any, error) {
+		var a pageapi.PRChecksArgs
+		if err := json.Unmarshal(raw, &a); err != nil {
+			return nil, err
+		}
+		switch {
+		case a.Number != nil:
+			return command.ReadPullRequestChecks(ctx, b, strings.ToLower(a.Repo), int(*a.Number))
+		case a.Thread == "s-1":
+			return command.ReadPullRequestChecks(ctx, b, "o/r", 7)
+		}
+		return nil, pageapi.Errorf(pageapi.NotFound, "the thread has no pull request")
+	})
 	tests := []struct {
 		name    string
 		args    map[string]string
@@ -119,7 +133,7 @@ func TestPullRequestChecks(t *testing.T) {
 		wantErr string
 		wantReq *v1.GetPullRequestRequest
 	}{
-		{"explicit", map[string]string{"repo": "o/r", "number": "7"}, command.Context{}, "", &v1.GetPullRequestRequest{RepoSlug: "o/r", Number: 7}},
+		{"explicit", map[string]string{"repo": "O/R", "number": "7"}, command.Context{}, "", &v1.GetPullRequestRequest{RepoSlug: "o/r", Number: 7}},
 		{"thread", nil, command.Context{ActiveThreadID: "s-1"}, "", &v1.GetPullRequestRequest{RepoSlug: "o/r", Number: 7}},
 		{"thread without one", nil, command.Context{ActiveThreadID: "s-2"}, "has no pull request", nil},
 		{"nothing", nil, command.Context{}, "name a pull request", nil},

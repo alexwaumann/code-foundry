@@ -2,6 +2,7 @@ package command
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"reflect"
 	"slices"
@@ -29,20 +30,8 @@ var (
 	_ PullRequestChecksBackend = codefoundryv1connect.GhServiceClient(nil)
 )
 
-// PullRequestChecksDeps are pr.checks' dependencies.
-type PullRequestChecksDeps struct {
-	// Gh reads the checks. Nil registers against UnimplementedGhServiceHandler.
-	Gh PullRequestChecksBackend
-	// ThreadPullRequest is a thread's pull request: its branch's (an open one first),
-	// else the newest one Claude linked. Nil: only explicit pull requests.
-	ThreadPullRequest func(ctx context.Context, threadID string) (slug string, number int, ok bool)
-}
-
-// RegisterPullRequestChecks registers pr.checks.
-func RegisterPullRequestChecks(r *Registry, d PullRequestChecksDeps) error {
-	if d.Gh == nil {
-		d.Gh = codefoundryv1connect.UnimplementedGhServiceHandler{}
-	}
+// RegisterPullRequestChecks registers pr.checks, which prints what the read of its name gives.
+func RegisterPullRequestChecks(r *Registry) error {
 	return r.Register(Command{
 		Name:      "pr.checks",
 		NoPalette: true,
@@ -63,25 +52,27 @@ func RegisterPullRequestChecks(r *Registry, d PullRequestChecksDeps) error {
 			{Name: "thread", Type: String, Context: ContextThread, ID: ThreadID, CLIOnly: true, Description: "A thread whose pull request it is: that of its branch, else the newest one it linked" + IDHelp},
 		},
 		JSON: reflect.TypeFor[pageapi.PullRequestChecks](),
-		Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
+		Run: func(ctx context.Context, c Context, a Args) (Result, error) {
 			repo, number := strings.TrimSpace(a.String("repo")), a.Int("number")
+			more := map[string]any{}
 			switch {
 			case repo != "" && number > 0:
 			case repo != "" || a.Has("number"):
 				if err := checkPullRequestArgs(a); err != nil {
 					return Result{}, err
 				}
-			case a.String("thread") != "" && d.ThreadPullRequest != nil:
-				var ok bool
-				if repo, number, ok = d.ThreadPullRequest(ctx, a.String("thread")); !ok {
-					return Result{}, fmt.Errorf("%w: thread %s has no pull request", ErrUnavailable, a.String("thread"))
-				}
+			case a.String("thread") != "":
+				more["thread"] = a.String("thread")
 			default:
 				return Result{}, InvalidArg("repo", "name a pull request (repo and number) or a thread (--thread)")
 			}
-			out, err := ReadPullRequestChecks(ctx, d.Gh, repo, number)
+			// The read's own: the repository as it has it, the checks as a page watching them sees them.
+			out, ok, err := sameRead[pageapi.PullRequestChecks](ctx, r, c, "pr.checks", a, more)
 			if err != nil {
 				return Result{}, err
+			}
+			if !ok {
+				return Result{}, Failed(errors.New("the app's data cannot be read here"))
 			}
 			return Result{Message: formatChecks(out), JSON: out}, nil
 		},

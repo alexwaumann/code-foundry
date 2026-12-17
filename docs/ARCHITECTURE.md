@@ -1633,7 +1633,10 @@ built: `docs/notes/plugins-1-core.md` through `plugins-14-flag-guidance.md`.
   fields (`select`). That is no part of what is read: the feed holds the whole value, and
   `selection.go` copies each selection out of it, once for all watches with the same one, which
   hear of it only when it changed. The 2 MiB limit of a page's read is about what is selected; the
-  feed itself holds up to 16 MiB. `readResource`, `watchResource`, `prefetchResource` and, for
+  feed itself holds up to 16 MiB. A read for the command line (`data.read`, and a command that
+  prints its read's JSON) has neither limit: it goes through no page's window and nothing holds
+  it, so `thread list` prints every thread it lists however long their reports are
+  (`Manager.ReadData`). `readResource`, `watchResource`, `prefetchResource` and, for
   all the watches of a page, `PageWatches` are the one way in, whoever asks. A watch that is
   `unavailable`, or whose changes cannot be followed, tries again each minute while somebody
   watches, and a provider that panics fails that call alone. An action has a provider too:

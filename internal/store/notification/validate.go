@@ -246,7 +246,11 @@ func sameContent(a, b Notification) bool {
 	return fingerprint(a) == fingerprint(b)
 }
 
+// fingerprint is what n says, with its actions as this version names them (Present): a card
+// that an earlier version stored says the same as the source's re-post of it, so one the user
+// dismissed stays dismissed after an upgrade.
 func fingerprint(n Notification) string {
+	n = n.Present()
 	c := content{Level: n.Level, TimeSensitive: n.TimeSensitive, Title: n.Title, Body: n.Body, ThreadID: n.ThreadID,
 		Actions: n.Actions, ShowAt: n.ShowAt.UTC()}
 	if c.Actions == nil {
