@@ -120,6 +120,4 @@ res, err := h.FireWakeNotify(ctx, "checks-done", match, "3 of 12 checks failed",
   raises the notification.
 - This is the way to report an event. A plugin that fires and also calls `Notify` for the
   same event reaches the user twice; the host cannot tell.
-- The notification is checked before the wake goes: with a bad one, nothing fires. `FireWakeNotify` refuses (`pluginsdk.ErrNoNotifications`)
-  on a host without `pluginsdk.NotificationsCapability`, which would fire and drop the
-  notification: fall back to `FireWake` there.
+- The notification is checked before the wake goes: with a bad one, nothing fires.

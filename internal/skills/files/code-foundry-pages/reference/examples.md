@@ -130,8 +130,8 @@ A single number that follows the app needs no React: plain DOM and the theme's c
   cf.watch("pr.dashboard", {}, (r) => {
     err.hidden = r.ok;
     err.textContent = r.ok ? "" : r.error;
-    n.textContent = r.data ? r.data.authored.filter((pr) => pr.checks?.state === "success" && !pr.draft).length : "–";
-  }, { select: ["authored.checks.state", "authored.draft"] });
+    n.textContent = r.data ? r.data.authored.items.filter((pr) => pr.checks?.state === "success" && !pr.draft).length : "–";
+  }, { select: ["authored.items.checks.state", "authored.items.draft"] });
 </script>
 ```
 

@@ -237,7 +237,7 @@ Settings and logs. Never put a value in the key, page model or request.
       credentials.configure("tracker-token").then(show)
     }
   } else {
-    notice.textContent = "This version of Code Foundry has no credential editor."
+    notice.textContent = "Only an installed plugin's page has the credential editor."
   }
 </script>
 ```

@@ -40,9 +40,9 @@ publishes the new count and replies with the previous value.
 code-foundry plugin dev "$PWD" --watch --yes      # link it; build and restart on every edit
 make test                                         # plugintest
 code-foundry plugin surface minimal status --thread <id> --model --json
-code-foundry plugin act minimal status --thread <id> --key count
+code-foundry plugin act minimal status count --thread <id>
 code-foundry plugin act minimal status --thread <id> --request set-count --args '{"count":42}' --json
-code-foundry plugin logs minimal --lines 50
+code-foundry plugin logs minimal --limit 50
 ```
 
 CI runs `make check` (vet, race tests) on each push and pull request. A release: bump

@@ -36,7 +36,8 @@ make gui-dev    # make build, then the GUI with hot reload (auto-starts the daem
   action or resource gets its entry in `internal/daemon/daemontest`, whose tests say what is missing.
 - The names and values of the public contract (page operations, commands and flags, `--json`, the
   plugin protocol) follow the rules in `docs/ARCHITECTURE.md` §15, which `go run ./cmd/contractlint`
-  (in `make check`) holds them to. Its `known/` lists only get shorter: never add a line.
+  (in `make check`) holds them to. It refuses any violation: a rule that is wrong for a name is
+  changed, with its reason.
 - Features add files, not edits. Registries over switch statements.
 
 ## Go

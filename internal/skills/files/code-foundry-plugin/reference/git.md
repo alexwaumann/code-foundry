@@ -135,7 +135,7 @@ return <>
   view, and shows on its row why one could not be, with Retry.
 - `more` is true while a list of over 2000 files is still coming. `totals` has all of them.
 
-For a pull request, give the head and base commits that `detail.commit` of "pr.detail" has:
+For a pull request, give the head and base commits that `commit` of "pr.detail" has:
 
 ```jsx
 const { data, error } = usePullRequestDiff(headSha ? { repo, number, headSha, baseSha } : null)

@@ -59,11 +59,11 @@ const stop = cfView.watch("thread.list", { sidebar: true }, (result) => {
 `reads.md` has what a page can watch, and what a watch promises. Call the returned function to stop
 it. Leaving the page ends its watches.
 
-`cfView.on` and `useEvent` were removed. They give no data, and the page says so. What to watch in
-place of each source: the code-foundry-pages skill's `reference/earlier-pages.md`.
+A page written for an earlier Code Foundry, and what to write now: the code-foundry-pages skill's
+`reference/earlier-pages.md`.
 
-The model holds the surface context. On a thread surface, the threads source enables
-`cfView.open("thread")` and `terminals.open` enables `cfView.open("terminal")`.
+The model holds the surface context. On a thread surface the actions `open-thread` and
+`open-terminal` are there, for `cfView.open("thread")` and `cfView.open("terminal")`.
 Call from a user gesture and check the returned boolean. The app supplies the
 thread and places the tabs. A terminal starts a normal shell. **Details** shows
 package information, reads and available actions even if the page fails.
@@ -117,7 +117,7 @@ same for every plugin page and trusted HTML file. An empty optional field is lef
 | `thread.list`, `thread.get` | Threads, also to watch. See `threads.md`. `thread.get` without `id` is the linked thread. |
 | The other `thread.*` reads | What was said in a thread, what it waits for, its subagents, usage and so on. See `threads.md`. |
 | `project.list`, `workspace.list` | None. All of the app's. `reads.md` has these and those for one of them. |
-| `git.worktrees` | `{ projectId }`. A project's checkouts and their Git status, also to watch. See `git.md`. |
+| `git.worktrees` | `{ project }`. A project's checkouts and their Git status, also to watch. See `git.md`. |
 | The other `git.*` reads | One checkout, its diff, files, commits, branches. See `git.md`. |
 | `pr.checks` | `{ repo: "owner/repo", number: 123 }`. Omit both fields to use the linked thread's pull request. Also to watch. |
 
@@ -153,8 +153,8 @@ On success, `message` says what was done, and `data` is the action's result.
 Most actions give null.
 "pr.merge" can return `{ merged, branchDeleted }`. An accepted merge may
 still be pending. "pr.revert" can return `{ number }`, the new PR in the same
-repository, which the lists, "pr.branch" and "pr.get" usually have by then, and "pr.review" `{ commitSha }`, the commit reviewed. Handle null
-on earlier hosts. A missing result field is no reason to retry a write.
+repository, which the lists, "pr.branch" and "pr.get" usually have by then, and "pr.review" `{ commitSha }`, the commit reviewed. Handle null:
+the host gives it when it cannot tell how the action went. A missing result field is no reason to retry a write.
 
 The host runs eight calls per page at once and takes 32 per second across the
 plugin. Reads past six wait in the SDK, up to 64 of them. A read's 16 seconds
@@ -163,8 +163,8 @@ start when it is sent, and an aborted signal takes it out of the line. An action
 click or key handler. With eight calls running it fails at once with
 "Too many actions are running". Arguments take up to
 8 KiB of UTF-8 JSON and responses 2 MiB, counted after `select`. A Markdown `body` has 65,536
-characters of its own, and staged text 16,384. Pass JSON booleans and numbers directly. Check
-the capabilities in `view.getSnapshot()` before calling a newer host API.
+characters of its own, and staged text 16,384. Pass JSON booleans and numbers directly. Before
+calling what a newer app added, check that the snapshot's `reads` or `commands` name it.
 
 ## Acting on a pull request
 
@@ -229,7 +229,7 @@ if (file.exists && !file.binary && !file.truncated) showSource(file.text)
 
 Handle rejected reads, including a changed head or base. Check the hunks
 against the head file before expanding context.
-With the raw `cfView.read("pr.diff", { ...target, baseSha }, signal)`, pass
+With the raw `cfView.read("pr.diff", { ...target, baseSha }, { signal })`, pass
 the first part's `etag` and increment `part` from 1 while `more` is true.
 Each part has its `text`, or its bytes in base64 `contents` where they are not
 text; each begins at a character, so the parts put together are the patch.
@@ -364,7 +364,7 @@ Changing the context requires acknowledgement. For a retry after a failed
 operation supply the previous value and `initialContext`. A confirmed
 dialog releases its draft, so retain the submitted text until success.
 A hidden or detached view loses its prompt. Captures and artifacts cannot
-open one. Feature-detect `dialogs` for older hosts.
+open one. `dialogs` is there only in an installed plugin's page.
 
 ## Pair a packaged frontend with a Go backend
 

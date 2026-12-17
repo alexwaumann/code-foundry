@@ -153,7 +153,7 @@ a thread in it next ends a turn. A read always looks.
 | "action.list", "action.get" | `{ project? }`, `{ id }` | A project's actions, each with its `lastRun`. |
 | "action.last" | `{ project, thread? }` | The action a thread's card offers to run again, and why it is that one. |
 | "action.runs", "action.run.get" | `{ project? }`, `{ id }` | The runs since the app started: `state` (running, done or failed), `exitCode`, `startedAt`, `endedAt`, `ports`, `terminalId`. |
-| "action.run.output" | `{ id, limit?, before? }` | What a run in the background printed. One with a `terminalId` is `invalid`: its terminal has it. |
+| "action.run.output" | `{ id, limit?, before? }` | What a run in the background printed. One that ran in a terminal is `invalid`: its terminal has it. |
 | "terminal.list", "terminal.get" | `{}`, `{ id }` | What each terminal belongs to, its folder, size and `state`, and whether a command runs (`busy`). Which command is left out: it can hold a secret. |
 | "terminal.text" | `{ id, rows?, before?, unwrap? }` | What a terminal shows, as plain text. |
 | "git.operations", "git.operation.get" | `{ project?, worktree? }`, `{ id }` | The app's fetches, pulls, pushes and pull requests that run, and the last that ended in each checkout, with `summary`, which says why one failed. |
@@ -182,10 +182,10 @@ import { useResource } from "@cf/view"
 
 function ReviewQueue() {
   const { data, error } = useResource("pr.dashboard", {}, [
-    "reviewRequested.url", "reviewRequested.title", "reviewRequested.checks.state",
+    "reviewRequested.items.url", "reviewRequested.items.title", "reviewRequested.items.checks.state",
   ])
   if (!data) return <p>{error ?? "Loading…"}</p>
-  return <ul>{data.reviewRequested.map(pr => <li key={pr.url}>{pr.title} {pr.checks?.state}</li>)}</ul>
+  return <ul>{data.reviewRequested.items.map(pr => <li key={pr.url}>{pr.title} {pr.checks?.state}</li>)}</ul>
 }
 ```
 

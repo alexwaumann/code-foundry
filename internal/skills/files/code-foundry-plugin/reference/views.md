@@ -72,8 +72,8 @@ when the snapshot has another one.
 { "id": "diff", "title": "Diff", "icon": "git-compare", "entry": "ui/diff.html", "scope": "worktree", "provides": "diff" }
 ```
 
-The target is a checkout. `snapshot.model` has its `projectId` and `worktreePath`, which is
-`worktree` for "git.changes", "git.compare" and "git.file" ([Git](git.md#draw-a-diff)), and the
+The target is a checkout. `snapshot.model` has its `projectId` and `worktreePath`, which are
+`project` and `worktree` for "git.changes", "git.compare" and "git.file" ([Git](git.md#draw-a-diff)), and the
 tab's `threadId` if it has a thread. What the tab shows of the checkout is `snapshot.location`.
 It changes while the page and its `instance` stay:
 
@@ -91,7 +91,7 @@ still goes to "git.compare" as it is.
 
 ```js
 const { base, head, paths } = location
-const list = await cfView.read("git.compare", { projectId: model.projectId, worktree: model.worktreePath, base, head, ...(paths && { paths }) })
+const list = await cfView.read("git.compare", { project: model.projectId, worktree: model.worktreePath, base, head, ...(paths && { paths }) })
 ```
 
 The same object comes back until something in it changes, so an effect can depend on it. A page
@@ -206,7 +206,7 @@ target, also when it is one that the page had before.
 What the app promises, in this order:
 
 1. Every read, action, request, dialog and `cfView.fetch` that is still open ends with
-   `reason: "cancelled"`, and `act` with false. The page hears this while `cfView.getSnapshot()`
+   `code: "cancelled"`, and `act` with false. The page hears this while `cfView.getSnapshot()`
    still has the old target. What it calls in answer is not sent and ends the same way.
 2. One snapshot then changes everything: `instance`, `model`, `location`, `state`, `draft`,
    `reads`, `commands`, `actions` and `requests` are all of the new target. `shared` stays. A
@@ -225,7 +225,7 @@ document gets no other target.
 - A call belongs to the target it was made for. It is never run for another, and no answer
   comes after the change. An action that the app already had may have been done:
   `cancelled` does not say.
-- Watches, event listeners, dialogs and the tab menu belong to the page and stay until you
+- Watches, `subscribe` listeners, dialogs and the tab menu belong to the page and stay until you
   dispose of them. The app asks each watch that is left again, after the page has heard of the
   new target. What a listener hears from then on is from after the change.
 - A value that you keep is kept for the target that it names. The setters of `usePreference`
@@ -239,7 +239,7 @@ What the page does:
 - Compare `instance`, never `version`. Versions count within one instance.
 - Drop everything that shows or describes the old target in the same update. In React a key
   is enough: `<Viewer key={view.instance} />`.
-- Ignore a result with `reason: "cancelled"`, and never repeat that action by yourself.
+- Ignore a result with `code: "cancelled"`, and never repeat that action by yourself.
 - Take the target from the current snapshot in each handler, not from the first one.
 - After your own `await`, timer or plain `fetch`, check that `cfView.getSnapshot()?.instance` is
   still the one you started with.

@@ -1,6 +1,6 @@
 # Diff Viewer
 
-This is a standalone UI 2 plugin that shows what the app's Diff tabs show: the changes of a
+This is a standalone page plugin that shows what the app's Diff tabs show: the changes of a
 checkout, and the diff of a pull request. It uses only the public page SDK, as any plugin can.
 The app supplies Git's answers, the theme, React, icons and the diff view. You can run the
 packaged UI without a build step.

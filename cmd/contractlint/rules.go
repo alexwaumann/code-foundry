@@ -8,14 +8,12 @@ import (
 	"strings"
 )
 
-// report takes a problem: the declaration, what of it is wrong, and what to write instead.
-type report func(at decl, part, format string, args ...any)
+// report takes a problem: the declaration and what to write instead.
+type report func(at decl, format string, args ...any)
 
 // rule is one rule of the contract. docs/ARCHITECTURE.md §15 says why there is one.
 type rule struct {
-	name string
-	// area is the list in known/ for its problems, if not that of the declaration.
-	area  string
+	name  string
 	check func(contract, report)
 }
 
@@ -24,30 +22,30 @@ type rule struct {
 var rules = []rule{
 	{name: "value-unset", check: eachValue(func(e enum, i int, r report) {
 		if unset(e, spelled(e)[i]) {
-			r(e.decl, e.values[i], "%s has the value %q for none; leave the field out instead", e.name, e.values[i])
+			r(e.decl, "%s has the value %q for none; leave the field out instead", e.name, e.values[i])
 		}
 	})},
 	{name: "value-spelling", check: eachValue(func(e enum, i int, r report) {
 		if v := e.values[i]; !kebab.MatchString(v) && !isID(e) && !unset(e, spelled(e)[i]) {
-			r(e.decl, v, "%s has the value %q; write %q", e.name, v, word(e, spelled(e)[i], spelled(e)))
+			r(e.decl, "%s has the value %q; write %q", e.name, v, word(e, spelled(e)[i], spelled(e)))
 		}
 	})},
 	{name: "value-word", check: eachValue(func(e enum, i int, r report) {
 		v := e.values[i]
 		if better := word(e, v, slices.Concat(spelled(e), e.beside)); kebab.MatchString(v) && better != v {
-			r(e.decl, v, "%s has the value %q; the contract's word is %q", e.name, v, better)
+			r(e.decl, "%s has the value %q; the contract's word is %q", e.name, v, better)
 		}
 	})},
 	{name: "value-twin", check: twins},
 	{name: "value-in-doc", check: eachField(func(_ object, m member, r report) {
 		if m.kind == text && listsValues.MatchString(m.doc) {
-			r(m.decl, m.name, "%s is a text whose doc lists its values; declare a type with them", m.name)
+			r(m.decl, "%s is a text whose doc lists its values; declare a type with them", m.name)
 		}
 	})},
 
 	{name: "name-spelling", check: eachField(func(_ object, m member, r report) {
 		if !camel.MatchString(m.name) {
-			r(m.decl, m.name, "the field %q is not spelled like the others; write %q", m.name, join(split(m.name), ""))
+			r(m.decl, "the field %q is not spelled like the others; write %q", m.name, join(split(m.name), ""))
 		}
 	})},
 	{name: "name-slug", check: eachName(noSlug, "a repository is named repo everywhere")},
@@ -60,20 +58,20 @@ var rules = []rule{
 
 	{name: "number-as-text", check: eachField(func(_ object, m member, r report) {
 		if m.kind == numeral {
-			r(m.decl, m.name, "%s is a number written as text; make it a number, or an etag if it is only compared", m.name)
+			r(m.decl, "%s is a number written as text; make it a number, or an etag if it is only compared", m.name)
 		}
 	})},
 	{name: "type-name", check: func(c contract, r report) {
 		for _, t := range c.types {
 			if strings.HasSuffix(t.name, "Response") {
-				r(t.decl, "", "%s is named for the call that gives it; name it for what it is, like PullRequest", t.name)
+				r(t.decl, "%s is named for the call that gives it; name it for what it is, like PullRequest", t.name)
 			}
 		}
 	}},
 	{name: "operation-name", check: func(c contract, r report) {
 		for _, op := range c.operations {
 			if !operationName.MatchString(op.name) {
-				r(op.decl, "", "the operation %q is not words separated by dots; write it like pr.review.request", op.name)
+				r(op.decl, "the operation %q is not words separated by dots; write it like pr.review.request", op.name)
 			}
 		}
 	}},
@@ -82,12 +80,12 @@ var rules = []rule{
 	{name: "list-items", check: pagedLists},
 	{name: "list-absent", check: eachField(func(t object, m member, r report) {
 		if m.kind == list && m.optional && !t.args {
-			r(m.decl, m.name, "the list %s is left out when it is empty; take omitempty away and give [] instead", m.name)
+			r(m.decl, "the list %s is left out when it is empty; take omitempty away and give [] instead", m.name)
 		}
 	})},
 
 	{name: "command-args", check: sameArgs},
-	{name: "command-result", area: "command-results", check: results},
+	{name: "command-result", check: results},
 }
 
 var (
@@ -113,10 +111,7 @@ func eachField(check func(t object, m member, r report)) func(contract, report) 
 	return func(c contract, r report) {
 		for _, t := range c.types {
 			for _, m := range t.fields {
-				at := m
-				at.decl.name = t.name // the problem is the type's, with the field as its part
-				check(t, member{decl: decl{name: m.name, area: m.area, pos: m.pos}, kind: m.kind, optional: m.optional, arg: m.arg, doc: m.doc},
-					func(_ decl, part, format string, args ...any) { r(at.decl, part, t.name+": "+format, args...) })
+				check(t, m, func(at decl, format string, args ...any) { r(at, t.name+": "+format, args...) })
 			}
 		}
 	}
@@ -135,10 +130,10 @@ func eachName(f fix, why string) func(contract, report) {
 				return
 			}
 			if len(better) == 0 {
-				r(at, flag+m.name, "%s: %s is the wrong name; %s", at.name, flag+m.name, why)
+				r(at, "%s: %s is the wrong name; %s", at.name, flag+m.name, why)
 				return
 			}
-			r(at, flag+m.name, "%s: %s is the wrong name; write %s, since %s", at.name, flag+m.name, flag+join(better, m.name), why)
+			r(at, "%s: %s is the wrong name; write %s, since %s", at.name, flag+m.name, flag+join(better, m.name), why)
 		}
 		for _, t := range c.types {
 			for _, m := range t.fields {
@@ -259,7 +254,7 @@ func twins(c contract, r report) {
 		if a.name > e.name {
 			a, e = e, a
 		}
-		r(e.decl, a.name, "%s has the same values as %s; use one type for both", e.name, a.name)
+		r(e.decl, "%s has the same values as %s; use one type for both", e.name, a.name)
 	}
 }
 
@@ -277,9 +272,9 @@ func cutLists(c contract, r report) {
 			switch last := w[len(w)-1]; {
 			case len(lists(t)) == 0:
 			case m.kind == yesNo && (last == "truncated" || slices.Equal(w, []string{"has", "more"})):
-				r(at, m.name, "%s: %s is another word for more; give the list as {items, more, total}", t.name, m.name)
+				r(at, "%s: %s is another word for more; give the list as {items, more, total}", t.name, m.name)
 			case m.kind == number && slices.ContainsFunc(lists(t), of):
-				r(at, m.name, "%s: %s is another word for total; give the list as {items, more, total}", t.name, m.name)
+				r(at, "%s: %s is another word for total; give the list as {items, more, total}", t.name, m.name)
 			}
 		}
 	}
@@ -299,13 +294,13 @@ func pagedLists(c contract, r report) {
 			continue
 		}
 		if l[0].name != "items" {
-			r(t.decl, l[0].name, "%s: the list %s can be cut short; name it items", t.name, l[0].name)
+			r(t.decl, "%s: the list %s can be cut short; name it items", t.name, l[0].name)
 		}
 		switch {
 		case both && (has("more") || has("next")):
-			r(t.decl, "more", "%s is read both ways, and its before and after say where there are more; leave out more and next", t.name)
+			r(t.decl, "%s is read both ways, and its before and after say where there are more; leave out more and next", t.name)
 		case !both && !has("more"):
-			r(t.decl, "more", "%s does not say whether there are more; add more beside its list", t.name)
+			r(t.decl, "%s does not say whether there are more; add more beside its list", t.name)
 		}
 	}
 }
@@ -326,16 +321,16 @@ func sameArgs(c contract, r report) {
 			flag, ok := flags[name]
 			delete(flags, name)
 			if !ok || flag.cliOnly {
-				r(v.decl, "--"+name, "%s has no --%s, which the page operation of that name takes; add it", v.name, name)
+				r(v.decl, "%s has no --%s, which the page operation of that name takes; add it", v.name, name)
 				continue
 			}
 			if why := differ(flag, arg); why != "" {
-				r(v.decl, "--"+name, "%s: --%s %s; make them the same", v.name, name, why)
+				r(v.decl, "%s: --%s %s; make them the same", v.name, name, why)
 			}
 		}
 		for name, flag := range flags {
 			if !flag.cliOnly {
-				r(v.decl, "--"+name, "%s has --%s, which the page operation of that name does not take; add it there, or set CLIOnly", v.name, name)
+				r(v.decl, "%s has --%s, which the page operation of that name does not take; add it there, or set CLIOnly", v.name, name)
 			}
 		}
 	}
@@ -370,16 +365,16 @@ func differ(flag flagged, arg member) string {
 func results(c contract, r report) {
 	for _, v := range c.commands {
 		if v.json == nil {
-			r(v.decl, "", "%s does not declare its --json; set JSON to the type, or to NoJSON", v.name)
+			r(v.decl, "%s does not declare its --json; set JSON to the type, or to NoJSON", v.name)
 			continue
 		}
 		if why := undeclared(v.json); why != "" {
-			r(v.decl, "", "the --json of %s is %s; give a type of its own", v.name, why)
+			r(v.decl, "the --json of %s is %s; give a type of its own", v.name, why)
 			continue
 		}
 		for _, op := range c.operations {
 			if op.name == v.name && bare(op.result) != bare(v.json) {
-				r(v.decl, "", "the --json of %s is %s, and the page operation of that name gives %s; give that", v.name, v.json, op.result)
+				r(v.decl, "the --json of %s is %s, and the page operation of that name gives %s; give that", v.name, v.json, op.result)
 			}
 		}
 	}

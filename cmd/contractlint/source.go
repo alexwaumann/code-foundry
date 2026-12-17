@@ -8,7 +8,6 @@ import (
 	"path"
 	"path/filepath"
 	"reflect"
-	"slices"
 	"strconv"
 	"strings"
 )
@@ -92,7 +91,7 @@ func (s *source) index(dir string) map[string]token.Pos {
 func (s *source) decl(name string, pos token.Pos) decl {
 	p := s.fset.Position(pos)
 	file, _ := filepath.Rel(s.root, p.Filename)
-	return decl{name: name, area: areaOf(file), pos: position{file, p.Line}}
+	return decl{name: name, pos: position{file, p.Line}}
 }
 
 func directory(t reflect.Type) string { return strings.TrimPrefix(t.PkgPath(), module) }
@@ -117,7 +116,7 @@ func (s *source) literal(dir, name string) decl {
 		i := strings.LastIndexAny(beginning[:len(beginning)-1], ".-")
 		beginning = beginning[:i+1]
 	}
-	return decl{name: name, area: areaOf(dir + "/"), pos: position{file: dir}}
+	return decl{name: name, pos: position{file: dir}}
 }
 
 // constants are the text constants of the plugin protocol in dir that are values: not a
@@ -249,27 +248,4 @@ func (s *source) specs(dir string, tok token.Token, each func([]ast.Spec)) {
 			}
 		}
 	}
-}
-
-// areas are the lists in known/ that the files of pageapi have besides "app".
-var areas = map[string][]string{
-	"pull-requests": {"pull_request_types.go", "pull_requests.go", "repositories.go"},
-	"threads":       {"ember.go", "memory.go", "searches.go", "thread_data.go", "threads.go"},
-}
-
-// areaOf is the list in known/ for what a file declares.
-func areaOf(file string) string {
-	dir, base := path.Split(file)
-	switch dir {
-	case "internal/command/":
-		return "commands"
-	case "pluginsdk/pageapi/":
-		for area, files := range areas {
-			if slices.Contains(files, base) {
-				return area
-			}
-		}
-		return "app"
-	}
-	return "plugins"
 }

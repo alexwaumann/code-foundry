@@ -11,7 +11,7 @@ complete. List such files in the second one's `shared.txt`, and
 `scripts/bundled-plugins.sh` keeps them as they are in `file-viewer`.
 
 Use the same public SDK as independently installed plugins.
-New packages start disabled. The user reviews access before enabling them.
+New packages start disabled. The user agrees to each before it first runs.
 
 ## Design and review
 

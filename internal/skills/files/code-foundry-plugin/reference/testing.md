@@ -10,8 +10,8 @@ then the real daemon (`plugin dev`, `plugin surface`, `plugin act`, `plugin logs
 `plugintest.Start(t, plugin(), opts)` runs the plugin's `pluginsdk.Plugin` over in-memory
 pipes, does the handshake, **waits for `Init` to return** (up to 5 s), records everything
 the plugin asks of the host, and shuts the plugin down when the test ends. So what Init
-sets up (subscriptions, the environment, state loaded from the data dir) is in place when
-Start returns; a plugin whose Init blocks sets `NoInitWait` (commands, events and wake
+sets up (watches, the environment, state loaded from the data dir) is in place when
+Start returns; a plugin whose Init blocks sets `NoInitWait` (commands, surface opens and wake
 notifications wait for Init then, as with the real host). As on the real host, no call
 needs a permission.
 
@@ -136,11 +136,9 @@ Start one host with a `DataDir`, act, shut it down, start a second with the same
 assert `h.Invocations()`. Test a failure too: answer an error and check the plugin
 reports it sensibly.
 
-**Events**: feed the JSON `code-foundry events --json --source <source>` printed (a
-snapshot first, `Snapshot: true`), then `WaitFor` the effect (a flag, a view, a log
-line). Wait on the last thing the plugin does, not an intermediate counter. That JSON is
-diagnostic output with no promise about its shape: capture it again when a release
-changes it, and never parse it in the plugin itself.
+**Watches**: change what a resource answers with `h.SetData` (the read's own record, built
+with the `pageapi` types), then `WaitFor` the effect (a notification, a view, a log line).
+Wait on the last thing the plugin does, not an intermediate counter.
 
 **Secrets**: assert no log line, toast or page contains a secret's value
 (`strings.Contains(fmt.Sprint(h.Logs()), value)`).
@@ -180,7 +178,8 @@ code-foundry plugin surface pulse overview --read thread.list --json
 code-foundry plugin surface pulse activity --thread "$thread" --model --json
 ```
 
-Read `instance`, `version`, `kind`, `model` and `actions`. A standalone view
+Read `instance`, `version`, `phase`, `pageErrors` and `model` (its `kind`,
+`model`, `actions`, `requests`, `reads` and `commands`). A standalone view
 and a linked one can have different models and operations. `--model`
 omits package files, storage and document handles. The model
 contains whatever the plugin published, so treat it as application data.
@@ -190,15 +189,14 @@ contains whatever the plugin published, so treat it as application data.
 - **Backend requests** take JSON input and return `data` to the caller.
   For Minimal, inspect `requests` in the model and run
   `code-foundry plugin act minimal status --thread "$thread" --request set-count --args '{"count":0}' --json`.
-  Add `--version` with the observed revision to reject stale form input.
+  Add `--version` with the observed version to reject stale form input.
   Verify both the previous count in the reply and the updated model.
   Use `plugintest.Host.RequestPage` in Go tests.
-- **Frontend-only pages** report their initial context as `model`. Retrieve
-  data with a name from `reads` or `events`. A read returns its result in
-  `data`. A snapshot returns an array of all initial event payloads, possibly
-  empty. A source can include other threads. No subscription stays open.
-- Pass a name from `commands` to `plugin act --invoke`. The `arguments` map
-  lists accepted field names for each operation with arguments. Supply typed
+- **Frontend-only pages** report their initial context as `model`. Read
+  data with a name from `reads` (`--read`, with `--args` and `--select`). A read
+  returns its result in `data`, as the page gets it. No watch stays open.
+- Pass a name from `commands` to `plugin act --invoke`. Each entry of `reads`
+  and `commands` lists the argument names it takes in `args`. Supply typed
   JSON in `--args` (up to 8 KiB). The host derives the target thread.
   A command returns its own result. If `asked` is true, approval is still
   pending in the app. Do not report success or retry the command automatically.
@@ -216,7 +214,7 @@ code-foundry plugin surface board detail --thread "$thread" --read thread.get --
 
 The optional `--version` guards against changes to the inspected view in the
 running daemon. Refresh the model after a restart, idle expiry or stale
-version error. Data from events and reads can change without a view update.
+version error. Data from reads can change without a view update.
 Run `--shot`, `--design`, `--watch` and the one-shot inspections separately.
 
 ## When a page fails
