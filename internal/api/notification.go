@@ -16,7 +16,7 @@ import (
 // this service's.
 type NotificationStore interface {
 	Snapshot() *notification.Snapshot
-	List(closed bool) []notification.Notification
+	Closed() (*notification.Snapshot, []notification.Notification)
 }
 
 var _ NotificationStore = (*notification.Manager)(nil)
@@ -38,16 +38,16 @@ func (h *Notification) Route(opts ...connect.HandlerOption) Route {
 	return Route{Path: path, Handler: handler}
 }
 
-// List returns the active notifications, and the closed ones on request.
+// List returns the active notifications, and the closed ones on request: both as they were
+// at one moment, so that a notification closing meanwhile is in one of them.
 func (h *Notification) List(_ context.Context, req *connect.Request[v1.ListNotificationsRequest]) (*connect.Response[v1.ListNotificationsResponse], error) {
-	snap := h.store.Snapshot()
+	if !req.Msg.GetIncludeClosed() {
+		return connect.NewResponse(&v1.ListNotificationsResponse{Snapshot: NotificationSnapshotToProto(h.store.Snapshot())}), nil
+	}
+	snap, closed := h.store.Closed()
 	out := &v1.ListNotificationsResponse{Snapshot: NotificationSnapshotToProto(snap)}
-	if req.Msg.GetIncludeClosed() {
-		for _, n := range h.store.List(true) {
-			if n.State != notification.StateActive {
-				out.Closed = append(out.Closed, NotificationToProto(n))
-			}
-		}
+	for _, n := range closed {
+		out.Closed = append(out.Closed, NotificationToProto(n))
 	}
 	return connect.NewResponse(out), nil
 }

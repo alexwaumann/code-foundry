@@ -445,7 +445,7 @@ func threadSubscriptions(r *Registry, b ThreadBackend) Command {
 			{Name: "id", Type: String, Context: ContextThread, ID: ThreadID, Description: "Subscribed thread id (default: the thread this runs in)" + IDHelp},
 			{Name: "all", Type: Bool, CLIOnly: true, Description: "Every thread's subscriptions"},
 		},
-		Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
+		Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
 			id := a.String("id")
 			if a.Bool("all") {
 				id = ""
@@ -456,7 +456,8 @@ func threadSubscriptions(r *Registry, b ThreadBackend) Command {
 			if err != nil {
 				return Result{}, err
 			}
-			return withRecord[pageapi.ThreadSubscriptionList](ctx, r, uctx, Result{Message: formatSubscriptions(res.Msg.GetSubscriptions(), id)}, "thread.subscriptions", map[string]any{"id": id})
+			// The text and --json (as thread.subscriptions reads it) of one answer.
+			return Result{Message: formatSubscriptions(res.Msg.GetSubscriptions(), id), JSON: pageapi.ThreadSubscriptionList{Subscriptions: publicrecord.Subscriptions(res.Msg.GetSubscriptions())}}, nil
 		},
 	}
 }

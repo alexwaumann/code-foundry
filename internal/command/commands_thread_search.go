@@ -11,6 +11,7 @@ import (
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/internal/publicrecord"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
@@ -51,7 +52,7 @@ func threadSearch(r *Registry, b SearchBackend) Command {
 			{Name: "limit", Type: Int, Default: "50", Description: "Most hits (and names) shown, up to 500"},
 			{Name: "per-thread", Type: Int, Default: "5", Description: "Most hits per thread, up to 500"},
 		},
-		Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
+		Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
 			if a.Int("limit") < 1 || a.Int("limit") > 500 {
 				return Result{}, InvalidArg("limit", "limit must be 1 to 500, not %d", a.Int("limit"))
 			}
@@ -63,24 +64,21 @@ func threadSearch(r *Registry, b SearchBackend) Command {
 			}
 			req := &v1.SearchThreadsRequest{Query: a.String("query"), ProjectIds: projectRefs(a.String("projects")),
 				Limit: int32(a.Int("limit")), PerThread: int32(a.Int("per-thread"))}
-			more := map[string]any{}
-			if len(req.ProjectIds) > 0 {
-				more["projects"] = req.ProjectIds
-			}
 			for _, inc := range []struct {
 				name string
 				v    v1.SearchInclude
 			}{{"children", v1.SearchInclude_SEARCH_INCLUDE_CHILDREN}, {"subagents", v1.SearchInclude_SEARCH_INCLUDE_SUBAGENTS}, {"owned", v1.SearchInclude_SEARCH_INCLUDE_OWNED}} {
 				if a.Bool(inc.name) || a.Bool("all") {
 					req.Include = append(req.Include, inc.v)
-					more[inc.name] = true
 				}
 			}
 			res, err := b.Search(ctx, connect.NewRequest(req))
 			if err != nil {
 				return Result{}, err
 			}
-			return withRead[pageapi.ThreadSearchResult](ctx, r, uctx, "thread.search", a, Result{Message: FormatSearch(res.Msg, time.Now())}, more)
+			// One search, which the text and --json (as thread.search reads it) both show: a
+			// second one could find something else.
+			return Result{Message: FormatSearch(res.Msg, time.Now()), JSON: publicrecord.ThreadSearch(res.Msg)}, nil
 		},
 	}
 }

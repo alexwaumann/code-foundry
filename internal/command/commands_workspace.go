@@ -77,7 +77,7 @@ func RegisterWorkspace(r *Registry, b WorkspaceBackend) error {
 					return Result{}, err
 				}
 				w := res.Msg.GetWorkspace()
-				return workspaceResult(ctx, r, "created workspace "+describeWorkspace(w, r.projectNamer(ctx)), w.GetId())
+				return workspaceResult("created workspace "+describeWorkspace(w, r.projectNamer(ctx)), w)
 			},
 		},
 		Command{
@@ -131,7 +131,7 @@ func RegisterWorkspace(r *Registry, b WorkspaceBackend) error {
 					return Result{}, err
 				}
 				name := r.projectNamer(ctx)
-				return workspaceResult(ctx, r, "added "+name(a.String("project"))+" to workspace "+describeWorkspace(res.Msg.GetWorkspace(), name), res.Msg.GetWorkspace().GetId())
+				return workspaceResult("added "+name(a.String("project"))+" to workspace "+describeWorkspace(res.Msg.GetWorkspace(), name), res.Msg.GetWorkspace())
 			},
 		},
 		Command{
@@ -161,7 +161,7 @@ func RegisterWorkspace(r *Registry, b WorkspaceBackend) error {
 					return Result{}, err
 				}
 				name := r.projectNamer(ctx)
-				return workspaceResult(ctx, r, "removed "+name(a.String("project"))+" from workspace "+describeWorkspace(res.Msg.GetWorkspace(), name), res.Msg.GetWorkspace().GetId())
+				return workspaceResult("removed "+name(a.String("project"))+" from workspace "+describeWorkspace(res.Msg.GetWorkspace(), name), res.Msg.GetWorkspace())
 			},
 		},
 		Command{
@@ -183,7 +183,7 @@ func RegisterWorkspace(r *Registry, b WorkspaceBackend) error {
 				if err != nil {
 					return Result{}, err
 				}
-				return workspaceResult(ctx, r, "renamed workspace "+describeWorkspace(res.Msg.GetWorkspace(), r.projectNamer(ctx)), res.Msg.GetWorkspace().GetId())
+				return workspaceResult("renamed workspace "+describeWorkspace(res.Msg.GetWorkspace(), r.projectNamer(ctx)), res.Msg.GetWorkspace())
 			},
 		},
 		Command{
@@ -206,7 +206,7 @@ func RegisterWorkspace(r *Registry, b WorkspaceBackend) error {
 				if err != nil {
 					return Result{}, err
 				}
-				return workspaceResult(ctx, r, "workspace "+describeWorkspace(res.Msg.GetWorkspace(), r.projectNamer(ctx)), res.Msg.GetWorkspace().GetId())
+				return workspaceResult("workspace "+describeWorkspace(res.Msg.GetWorkspace(), r.projectNamer(ctx)), res.Msg.GetWorkspace())
 			},
 		},
 		Command{
@@ -228,7 +228,7 @@ func RegisterWorkspace(r *Registry, b WorkspaceBackend) error {
 				if err != nil {
 					return Result{}, err
 				}
-				return workspaceResult(ctx, r, "workspace "+describeWorkspace(res.Msg.GetWorkspace(), r.projectNamer(ctx)), res.Msg.GetWorkspace().GetId())
+				return workspaceResult("workspace "+describeWorkspace(res.Msg.GetWorkspace(), r.projectNamer(ctx)), res.Msg.GetWorkspace())
 			},
 		},
 		Command{

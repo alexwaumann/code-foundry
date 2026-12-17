@@ -12,6 +12,7 @@ import (
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
+	"github.com/alexwaumann/code-foundry/internal/publicrecord"
 	"github.com/alexwaumann/code-foundry/internal/theme"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
@@ -184,11 +185,8 @@ func RegisterThemeAsk(r *Registry, d ThemeAskDeps) error {
 			}
 			th := created.Msg.GetThread()
 			focusCreated(d.Emitter, a, th)
-			out, err := readOperation[pageapi.ThreadSummary](ctx, r, "thread.get", pageapi.ThreadGetArgs{ID: pageapi.Thread(th.GetId())})
-			if err != nil {
-				return Result{}, err
-			}
-			return Result{Message: fmt.Sprintf("started thread %s to make the theme (no project)", threadLabel(th)), JSON: out}, nil
+			// The thread as its creation answered it, the record thread.get gives.
+			return Result{Message: fmt.Sprintf("started thread %s to make the theme (no project)", threadLabel(th)), JSON: publicrecord.Thread(th)}, nil
 		},
 	})
 }

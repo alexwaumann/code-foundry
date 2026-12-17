@@ -2,6 +2,7 @@ package command_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"maps"
 	"strings"
@@ -13,6 +14,7 @@ import (
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 type prThreadFixture struct {
@@ -307,8 +309,9 @@ func TestPullRequestThreadCommands(t *testing.T) {
 			if res.Message != tt.wantMsg {
 				t.Errorf("message = %q, want %q", res.Message, tt.wantMsg)
 			}
-			if asked := f.data.Asked(); len(asked) != 1 || asked[0].Resource != "thread.get" || asked[0].ArgsJSON != `{"id":"s1"}` {
-				t.Errorf("JSON read %v, want the thread s1", asked)
+			// --json is the thread as its creation answered it, with nothing read after.
+			if js, ok := res.JSON.(pageapi.ThreadSummary); !ok || js.ID != "s1" || len(f.data.Asked()) != 0 {
+				t.Errorf("JSON %+v after reads %v, want the thread s1 as created", res.JSON, f.data.Asked())
 			}
 			intents := f.emit.Intents()
 			if len(intents) != 1 || intents[0].GetFocusThread().GetThreadId() != "s1" {
@@ -359,5 +362,25 @@ func TestPullRequestThreadsMarkDefaultedModel(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+// pr ask's thread is made when a read after it would fail: --json is the thread as its
+// creation answered it, so that a caller does not start it again.
+func TestPRAskThreadStandsWhenAReadFails(t *testing.T) {
+	f := newPRThreadFixture(t)
+	f.data.AnswerFunc("thread.get", func(json.RawMessage) (any, error) { return nil, errors.New("the daemon is shutting down") })
+	res, err := f.reg.Invoke(t.Context(), command.Context{ActiveWorktreePath: "/wt/topic"}, "pr.ask", map[string]string{"repo": "O/R", "number": "7", "question": "Why?"})
+	if err != nil {
+		t.Fatalf("err = %v, want the thread", err)
+	}
+	created := 0
+	for _, req := range f.thread.Requests() {
+		if _, ok := req.(*v1.CreateThreadRequest); ok {
+			created++
+		}
+	}
+	if js, ok := res.JSON.(pageapi.ThreadSummary); created != 1 || !ok || js.ID != "s1" || res.Message != "Started thread s1 for PR #7" {
+		t.Errorf("%d made; message %q, json %+v", created, res.Message, res.JSON)
 	}
 }

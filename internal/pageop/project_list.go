@@ -6,6 +6,7 @@ import (
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/internal/publicrecord"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/internal/store/project"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
@@ -55,9 +56,4 @@ func ProjectListResult(list []*v1.Project) (out pageapi.ProjectListResult) {
 }
 
 // ProjectSummary is what a page gets of a project, from a read and from an event.
-func ProjectSummary(p *v1.Project) pageapi.ProjectSummary {
-	return pageapi.ProjectSummary{
-		ID: p.GetId(), Path: p.GetPath(), Name: p.GetName(), DefaultBranch: p.GetDefaultBranch(), Repo: p.GetGithubSlug(), Git: p.GetGit(),
-		RegisteredAt: timeOf(p.GetRegisteredAt()), Error: p.GetError(), OriginPath: p.GetOriginPath(), IncludeIgnored: p.GetIncludeIgnored(),
-	}
-}
+func ProjectSummary(p *v1.Project) pageapi.ProjectSummary { return publicrecord.Project(p) }

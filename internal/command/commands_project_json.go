@@ -5,6 +5,7 @@ import (
 	"reflect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/internal/publicrecord"
 	"github.com/alexwaumann/code-foundry/internal/publicvalue"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
@@ -13,13 +14,10 @@ import (
 // project.get has it.
 var projectJSON = reflect.TypeFor[pageapi.ProjectSummary]()
 
-// projectResult is a change to project id: msg, and the project as project.get has it now.
-func projectResult(ctx context.Context, r *Registry, msg, id string) (Result, error) {
-	p, err := readOperation[pageapi.ProjectSummary](ctx, r, "project.get", pageapi.ProjectGetArgs{ID: id})
-	if err != nil {
-		return Result{}, err
-	}
-	return Result{Message: msg, JSON: p}, nil
+// projectResult is a change to project p: msg, and the project as the change answered it, the
+// record project.get gives.
+func projectResult(msg string, p *v1.Project) (Result, error) {
+	return Result{Message: msg, JSON: publicrecord.Project(p)}, nil
 }
 
 // worktreeJSON is the --json of a verb that makes a checkout: the checkout as git.worktree has it.
@@ -27,11 +25,7 @@ var worktreeJSON = reflect.TypeFor[pageapi.Worktree]()
 
 // worktreeResult is the checkout path of project: msg, and the checkout as git.worktree has it.
 func worktreeResult(ctx context.Context, r *Registry, msg, project, path string) (Result, error) {
-	wt, err := readOperation[pageapi.Worktree](ctx, r, "git.worktree", pageapi.CheckoutTarget{Project: project, Worktree: path})
-	if err != nil {
-		return Result{}, err
-	}
-	return Result{Message: msg, JSON: wt}, nil
+	return changed[pageapi.Worktree](ctx, r, Result{Message: msg}, "git.worktree", pageapi.CheckoutTarget{Project: project, Worktree: path}, nil), nil
 }
 
 // DeletedBranch is project.branch.delete's --json.
@@ -76,13 +70,10 @@ func worktreeCleanupOf(res *v1.CleanupWorktreesResponse) WorktreeCleanup {
 // workspace.get has it.
 var workspaceJSON = reflect.TypeFor[pageapi.WorkspaceSummary]()
 
-// workspaceResult is a change to workspace id: msg, and the workspace as workspace.get has it now.
-func workspaceResult(ctx context.Context, r *Registry, msg, id string) (Result, error) {
-	w, err := readOperation[pageapi.WorkspaceSummary](ctx, r, "workspace.get", pageapi.WorkspaceGetArgs{ID: id})
-	if err != nil {
-		return Result{}, err
-	}
-	return Result{Message: msg, JSON: w}, nil
+// workspaceResult is a change to workspace w: msg, and the workspace as the change answered it,
+// the record workspace.get gives.
+func workspaceResult(msg string, w *v1.Workspace) (Result, error) {
+	return Result{Message: msg, JSON: publicrecord.Workspace(w)}, nil
 }
 
 // actionJSON is the --json of a verb that makes or changes an action: the action as action.get
@@ -91,11 +82,7 @@ var actionJSON = reflect.TypeFor[pageapi.ProjectAction]()
 
 // actionResult is a change to action id: msg, and the action as action.get has it now.
 func actionResult(ctx context.Context, r *Registry, msg, id string) (Result, error) {
-	act, err := readOperation[pageapi.ProjectAction](ctx, r, "action.get", pageapi.ActionTarget{ID: id})
-	if err != nil {
-		return Result{}, err
-	}
-	return Result{Message: msg, JSON: act}, nil
+	return changed[pageapi.ProjectAction](ctx, r, Result{Message: msg}, "action.get", pageapi.ActionTarget{ID: id}, nil), nil
 }
 
 // ActionRunOutcome is the --json of action.run, action.wait and action.stop: the run as
@@ -111,11 +98,8 @@ var actionRunJSON = reflect.TypeFor[ActionRunOutcome]()
 
 // actionRunResult is run id: msg, and the run as action.run.get has it now.
 func actionRunResult(ctx context.Context, r *Registry, msg, id string) (Result, error) {
-	run, err := readOperation[pageapi.ActionRun](ctx, r, "action.run.get", pageapi.ActionRunTarget{ID: id})
-	if err != nil {
-		return Result{}, err
-	}
-	return Result{Message: msg, JSON: ActionRunOutcome{ActionRun: run}}, nil
+	return changed(ctx, r, Result{Message: msg}, "action.run.get", pageapi.ActionRunTarget{ID: id},
+		func(run pageapi.ActionRun) any { return ActionRunOutcome{ActionRun: run} }), nil
 }
 
 // terminalJSON is the --json of a verb that starts a terminal: the terminal as terminal.get has it.
@@ -123,9 +107,5 @@ var terminalJSON = reflect.TypeFor[pageapi.Terminal]()
 
 // terminalResult is terminal id: msg, and the terminal as terminal.get has it now.
 func terminalResult(ctx context.Context, r *Registry, msg, id string) (Result, error) {
-	t, err := readOperation[pageapi.Terminal](ctx, r, "terminal.get", pageapi.TerminalTarget{ID: id})
-	if err != nil {
-		return Result{}, err
-	}
-	return Result{Message: msg, JSON: t}, nil
+	return changed[pageapi.Terminal](ctx, r, Result{Message: msg}, "terminal.get", pageapi.TerminalTarget{ID: id}, nil), nil
 }

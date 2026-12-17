@@ -2,6 +2,7 @@ package pageop_test
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -12,6 +13,10 @@ import (
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
+	"github.com/alexwaumann/code-foundry/internal/api"
+	"github.com/alexwaumann/code-foundry/internal/command"
+	"github.com/alexwaumann/code-foundry/internal/store/notification"
+	"github.com/alexwaumann/code-foundry/internal/store/notification/notificationtest"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
@@ -82,5 +87,118 @@ func TestNotifications(t *testing.T) {
 	}
 	if got := told(m.ReadArtifactResource(t.Context(), "notification.get", `{"id":"x"}`)); !strings.HasPrefix(got, "not-found: ") {
 		t.Errorf("no such one: %s", got)
+	}
+}
+
+// changingBell is a notification store where a notification is dismissed just before the
+// read of the closed ones that is read number at: a change that lands while a read is made.
+type changingBell struct {
+	*notificationtest.Store
+	t     *testing.T
+	at    int
+	reads int
+	id    string
+}
+
+func (s *changingBell) closing() {
+	if s.reads++; s.reads != s.at {
+		return
+	}
+	s.Clock.Advance(time.Minute) // its change is the latest
+	if _, err := s.Dismiss(s.t.Context(), s.id); err != nil {
+		s.t.Fatal(err)
+	}
+}
+
+func (s *changingBell) List(closed bool) []notification.Notification {
+	if closed {
+		s.closing()
+	}
+	return s.Store.List(closed)
+}
+
+func (s *changingBell) Closed() (*notification.Snapshot, []notification.Notification) {
+	s.closing()
+	return s.Store.Closed()
+}
+
+// onceEach fails unless every id is in the lists once, and nothing else is.
+func onceEach(t *testing.T, ids []string, lists ...[]pageapi.Notification) {
+	t.Helper()
+	seen := map[string]int{}
+	for _, l := range lists {
+		for _, n := range l {
+			seen[n.ID]++
+		}
+	}
+	for _, id := range ids {
+		if seen[id] != 1 {
+			t.Errorf("%s is in the answer %d times", id, seen[id])
+		}
+		delete(seen, id)
+	}
+	if len(seen) > 0 {
+		t.Errorf("unknown ones: %v", seen)
+	}
+}
+
+// A notification dismissed while notification.list is read is shown or closed in its answer,
+// not both: the two come from one moment of the store.
+func TestNotificationListIsOneMoment(t *testing.T) {
+	s := notificationtest.New(t, notificationtest.Options{})
+	var ids []string
+	for _, key := range []string{"build", "deploy"} {
+		p, err := s.Post(t.Context(), notification.Post{Source: "ci", Key: key, Title: key})
+		if err != nil {
+			t.Fatal(err)
+		}
+		ids = append(ids, p.Notification.ID)
+	}
+	d := deps()
+	d.Notification = api.NewNotification(&changingBell{Store: s, t: t, at: 1, id: ids[0]})
+	list := read[pageapi.Notifications](t, manager(t, d), "notification.list", `{"closed":10}`)
+	onceEach(t, ids, list.Notifications, list.Closed.Items)
+	if len(list.Notifications) == 2 && list.Unseen != 2 || len(list.Notifications) == 1 && list.Unseen != 1 {
+		t.Errorf("%d shown, %d unseen", len(list.Notifications), list.Unseen)
+	}
+}
+
+// notification list --all reads its pages of closed ones again when a notification closed
+// between two of them: else it would be in neither the closed ones (it closed after the
+// first page) nor the shown ones (of the last page).
+func TestNotificationListAllIsOneMoment(t *testing.T) {
+	s := notificationtest.New(t, notificationtest.Options{})
+	var ids []string
+	for i := range notification.MaxClosedPage + 2 {
+		p, err := s.Post(t.Context(), notification.Post{Source: "ci", Key: fmt.Sprint(i), Title: "build"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		ids = append(ids, p.Notification.ID)
+		if i < notification.MaxClosedPage+1 {
+			if _, err := s.Dismiss(t.Context(), p.Notification.ID); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	bell := &changingBell{Store: s, t: t, at: 2, id: ids[len(ids)-1]} // while the second page is read
+	d := deps()
+	d.Notification = api.NewNotification(bell)
+	r := command.NewRegistry()
+	r.SetData(api.NewData(manager(t, d)))
+	if err := command.RegisterNotification(r, command.NotificationDeps{Store: bell, Now: s.Clock.Now}); err != nil {
+		t.Fatal(err)
+	}
+	res, err := r.Invoke(t.Context(), command.Context{}, "notification.list", map[string]string{"all": "true"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := res.JSON.(pageapi.Notifications)
+	onceEach(t, ids, out.Notifications, out.Closed.Items)
+	if len(out.Notifications) != 0 || out.Closed.Total != int32(len(ids)) {
+		t.Errorf("%d shown, %d closed of %d", len(out.Notifications), len(out.Closed.Items), out.Closed.Total)
+	}
+	if strings.Count(res.Message, "dismissed") != len(ids) {
+		t.Errorf("the table has %d dismissed, want %d", strings.Count(res.Message, "dismissed"), len(ids))
 	}
 }

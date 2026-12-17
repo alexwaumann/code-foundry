@@ -40,7 +40,7 @@ func includeCommand(r *Registry, b ProjectBackend, projectArg ArgSpec) Command {
 			if ps := p.GetIncludeIgnored(); len(ps) > 0 {
 				msg = "project " + p.GetName() + " includes ignored files matching " + strings.Join(ps, ", ")
 			}
-			return projectResult(ctx, r, msg, p.GetId())
+			return projectResult(msg, p)
 		},
 	}
 }

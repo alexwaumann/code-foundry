@@ -261,11 +261,9 @@ func RegisterPlugin(r *Registry, b PluginBackend) error {
 				if ids := res.Msg.GetRemovedThreadIds(); len(ids) > 0 {
 					msg += "\nremoved the replaced plugin's threads: " + strings.Join(ids, ", ")
 				}
-				details, err := readOperation[pageapi.PluginDetails](ctx, r, "plugin.get", pageapi.PluginArgs{Name: p.GetName()})
-				if err != nil {
-					return Result{}, err
-				}
-				return Result{Message: msg, JSON: DevPlugin{Plugin: details, RemovedThreadIDs: append([]string{}, res.Msg.GetRemovedThreadIds()...)}}, nil
+				return changed(ctx, r, Result{Message: msg}, "plugin.get", pageapi.PluginArgs{Name: p.GetName()}, func(details pageapi.PluginDetails) any {
+					return DevPlugin{Plugin: details, RemovedThreadIDs: append([]string{}, res.Msg.GetRemovedThreadIds()...)}
+				}), nil
 			},
 		},
 		Command{
@@ -337,11 +335,7 @@ type PluginSecret struct {
 
 // pluginResult is a change to plugin name: msg, and the plugin as plugin.get has it now.
 func pluginResult(ctx context.Context, r *Registry, msg, name string) (Result, error) {
-	p, err := readOperation[pageapi.PluginDetails](ctx, r, "plugin.get", pageapi.PluginArgs{Name: name})
-	if err != nil {
-		return Result{}, err
-	}
-	return Result{Message: msg, JSON: p}, nil
+	return changed[pageapi.PluginDetails](ctx, r, Result{Message: msg}, "plugin.get", pageapi.PluginArgs{Name: name}, nil), nil
 }
 
 // pluginJSON is the --json of a verb that changes one plugin.

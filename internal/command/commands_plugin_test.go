@@ -2,6 +2,7 @@ package command_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"strings"
 	"testing"
@@ -190,5 +191,38 @@ func TestPluginListIssues(t *testing.T) {
 	res, err := r.Invoke(t.Context(), command.Context{}, "plugin.list", nil)
 	if err != nil || !strings.Contains(res.Message, "Unknown icon") {
 		t.Errorf("plugin list = %s, %v", res.Message, err)
+	}
+}
+
+// A change to a plugin that is made stands when the read of the plugin after it fails: the
+// command succeeds with its message and a warning, so that a caller does not make it again.
+func TestPluginChangeStandsWhenItsReadFails(t *testing.T) {
+	for _, tt := range []struct {
+		cmd     string
+		args    map[string]string
+		wantMsg string
+		want    proto.Message
+	}{
+		{cmd: "plugin.disable", args: map[string]string{"name": "hello"}, wantMsg: "disabled hello", want: &v1.DisablePluginRequest{Name: "hello"}},
+		{cmd: "plugin.enable", args: map[string]string{"name": "quiet"}, wantMsg: "enabled quiet 1.0.0 (running)", want: &v1.EnablePluginRequest{Name: "quiet", Consent: true}},
+		{cmd: "plugin.dev", args: map[string]string{"path": "/src/hello"}, wantMsg: "linked /src/hello as dev plugin hello", want: &v1.DevPluginRequest{Path: "/src/hello", Consent: true}},
+	} {
+		t.Run(tt.cmd, func(t *testing.T) {
+			reg, b := pluginFixture(t)
+			commandtest.WithData(reg).AnswerFunc("plugin.get", func(json.RawMessage) (any, error) {
+				return nil, errors.New("the daemon is shutting down")
+			})
+			res, err := reg.Invoke(context.Background(), command.Context{}, tt.cmd, tt.args, command.Confirmed(true))
+			if err != nil {
+				t.Fatalf("err = %v, want the change's result", err)
+			}
+			if reqs := b.Requests(); !proto.Equal(reqs[len(reqs)-1], tt.want) {
+				t.Errorf("request %v, want %v", reqs[len(reqs)-1], tt.want)
+			}
+			if !strings.Contains(res.Message, tt.wantMsg) || res.JSON != nil ||
+				len(res.Warnings) != 1 || !strings.Contains(res.Warnings[0], "plugin.get") || !strings.Contains(res.Warnings[0], "shutting down") {
+				t.Errorf("message %q, json %v, warnings %q", res.Message, res.JSON, res.Warnings)
+			}
+		})
 	}
 }

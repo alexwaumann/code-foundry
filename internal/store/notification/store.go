@@ -139,11 +139,18 @@ func (m *Manager) now() time.Time { return m.opts.Now().Round(0).Truncate(time.M
 
 // List implements Store.
 func (m *Manager) List(closed bool) []Notification {
-	out := slices.Clone(m.Snapshot().Notifications)
 	if !closed {
-		return out
+		return slices.Clone(m.Snapshot().Notifications)
 	}
+	snap, shut := m.Closed()
+	return append(slices.Clone(snap.Notifications), shut...)
+}
+
+// Closed implements Store. The snapshot is the one published with the last change, which
+// is made under m.mu, so reading both under it sees no change between them.
+func (m *Manager) Closed() (*Snapshot, []Notification) {
 	m.mu.Lock()
+	snap := m.Snapshot()
 	var shut []Notification
 	for _, n := range m.byID {
 		if n.State != StateActive {
@@ -154,7 +161,7 @@ func (m *Manager) List(closed bool) []Notification {
 	slices.SortFunc(shut, func(a, b Notification) int {
 		return cmp.Or(b.UpdatedAt.Compare(a.UpdatedAt), cmp.Compare(a.ID, b.ID))
 	})
-	return append(out, shut...)
+	return snap, shut
 }
 
 // Get implements Store.

@@ -67,7 +67,7 @@ func RegisterProjectAddWorkspace(r *Registry, projects FolderBackend, workspaces
 		Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
 			res, err := addFolderAsWorkspace(ctx, projects, workspaces, a.Path("folder"), r.projectNamer(ctx))
 			if w, ok := res.JSON.(*v1.Workspace); err == nil && ok {
-				return workspaceResult(ctx, r, res.Message, w.GetId())
+				return workspaceResult(res.Message, w)
 			}
 			return res, err
 		},

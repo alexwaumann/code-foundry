@@ -438,6 +438,8 @@ func TestNotificationListAll(t *testing.T) {
 		t.Errorf("pages read after %q, want %q", afters, want)
 	}
 
+	// The cursor is the read's to check; without the app's data, the store's.
+	bare, _, _ := newNotificationRegistry(t, nil)
 	for _, tt := range []struct {
 		args map[string]string
 		want string
@@ -447,7 +449,7 @@ func TestNotificationListAll(t *testing.T) {
 		{map[string]string{"closed": "501"}, "closed must be 0 to 500"},
 		{map[string]string{"closed": "5", "after": "x"}, "after is not the next"},
 	} {
-		if _, err := r.Invoke(context.Background(), command.Context{}, "notification.list", tt.args); err == nil || !strings.Contains(err.Error(), tt.want) {
+		if _, err := bare.Invoke(context.Background(), command.Context{}, "notification.list", tt.args); err == nil || !strings.Contains(err.Error(), tt.want) {
 			t.Errorf("%v: err = %v, want %q", tt.args, err, tt.want)
 		}
 	}

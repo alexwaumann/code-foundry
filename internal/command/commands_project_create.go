@@ -91,7 +91,7 @@ func RegisterNewProjects(r *Registry, d NewProjectDeps) error {
 					return Result{}, err
 				}
 				project := res.Msg.GetProject()
-				return projectResult(ctx, r, "created "+project.GetName()+" in "+project.GetPath()+" ("+project.GetId()+")", project.GetId())
+				return projectResult("created "+project.GetName()+" in "+project.GetPath()+" ("+project.GetId()+")", project)
 			},
 		},
 		Command{
@@ -137,7 +137,7 @@ func RegisterNewProjects(r *Registry, d NewProjectDeps) error {
 					msg += " to https://github.com/" + slug
 				}
 				msg += " (" + vis + ")"
-				return projectResult(ctx, r, msg, project.GetId())
+				return projectResult(msg, project)
 			},
 		},
 		Command{

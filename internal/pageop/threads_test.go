@@ -22,6 +22,8 @@ import (
 	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/internal/api"
 	"github.com/alexwaumann/code-foundry/internal/bus"
+	"github.com/alexwaumann/code-foundry/internal/command"
+	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
 	"github.com/alexwaumann/code-foundry/internal/pageop"
 	"github.com/alexwaumann/code-foundry/internal/publicvalue"
 	"github.com/alexwaumann/code-foundry/internal/store/action"
@@ -726,4 +728,38 @@ func TestThreadWords(t *testing.T) {
 			t.Errorf("%s: the app has %v, a page %v", name, all, words)
 		}
 	}
+}
+
+// changingSearch finds the thread under another name each time it is asked.
+type changingSearch struct {
+	commandtest.Thread
+	asked int
+}
+
+func (s *changingSearch) Search(context.Context, *connect.Request[v1.SearchThreadsRequest]) (*connect.Response[v1.SearchThreadsResponse], error) {
+	s.asked++
+	return connect.NewResponse(&v1.SearchThreadsResponse{TotalNames: 1, Threads: []*v1.SearchThreadName{{ThreadId: "s-1", Name: fmt.Sprintf("found %d", s.asked)}}}), nil
+}
+
+// thread search searches once, and its text and --json show that one search's threads, as
+// thread.search reads them.
+func TestThreadSearchCommandSearchesOnce(t *testing.T) {
+	search := &changingSearch{}
+	d := threadDeps()
+	d.Thread = search
+	r := command.NewRegistry()
+	r.SetData(api.NewData(manager(t, d.Deps)))
+	if err := command.RegisterThreadLifecycle(r, search, &commandtest.Emitter{}); err != nil {
+		t.Fatal(err)
+	}
+	res, err := r.Invoke(t.Context(), command.Context{}, "thread.search", map[string]string{"query": "found"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, ok := res.JSON.(pageapi.ThreadSearchResult)
+	if search.asked != 1 || !strings.Contains(res.Message, "found 1") || !ok || len(got.Threads.Items) != 1 || got.Threads.Items[0].Name != "found 1" {
+		t.Errorf("searched %d times; text %q, --json %+v", search.asked, res.Message, res.JSON)
+	}
+	search.asked = 0 // the read finds what the command found
+	equal(t, "as thread.search reads it", got, read[pageapi.ThreadSearchResult](t, manager(t, d.Deps), "thread.search", `{"query":"found"}`))
 }

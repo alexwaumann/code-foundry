@@ -18,6 +18,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/project/projecttest"
 	"github.com/alexwaumann/code-foundry/internal/store/workspace"
 	"github.com/alexwaumann/code-foundry/internal/store/workspace/workspacetest"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // refusingRegister fails Register for one path, like a child the store cannot add.
@@ -154,8 +155,9 @@ func TestProjectAddWorkspace(t *testing.T) {
 			if w.RootPath != tt.folder || w.DefaultPrimary != workspace.PrimaryWorkspace || !slices.Equal(w.Members, wantMembers) {
 				t.Errorf("workspace = %+v, want root %s, primary workspace, members %v", w, tt.folder, wantMembers)
 			}
-			if asked := data.Asked(); len(asked) != 1 || asked[0].Resource != "workspace.get" || !strings.Contains(asked[0].ArgsJSON, `"`+w.ID+`"`) {
-				t.Errorf("JSON read %v, want the workspace %s", asked, w.ID)
+			// --json is the workspace as its creation answered it, with nothing read after.
+			if js, ok := res.JSON.(pageapi.WorkspaceSummary); !ok || js.ID != w.ID || len(data.Asked()) != 0 {
+				t.Errorf("JSON %+v after reads %v, want the workspace %s as created", res.JSON, data.Asked(), w.ID)
 			}
 			if tt.wantMsg != "" && !strings.Contains(res.Message, tt.wantMsg) {
 				t.Errorf("message = %q, want containing %q", res.Message, tt.wantMsg)
