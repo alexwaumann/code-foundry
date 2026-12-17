@@ -33,12 +33,24 @@ const SELF_CONTAINED = `<!-- cf:artifact --><!doctype html>${BODY}
 
 const write = (path: string, text: string) => mockPost(`fs/write?path=${encodeURIComponent(path)}&text=${encodeURIComponent(text)}`);
 
-/** The file in a tab beside thread s-1, trusted. */
-async function openTab(page: Page, path: string): Promise<void> {
+/**
+ * The file in a tab beside thread s-1, trusted. `framed`: the untrusted page is shown in a frame
+ * already (a self-contained one is not, until it is trusted).
+ */
+async function openTab(page: Page, path: string, framed = true): Promise<void> {
   await seedLayout(paneNode("p-1", [threadTab("s-1"), { id: "t-page", kind: "file", thread: "s-1", title: "Board", params: { project: "repo-cf", base: CF, path } }], "t-page"));
   await openShellApp(page);
+  // Trusting it loads the page again. Mark the untrusted load first, and wait until the new one
+  // is in: a click on the first one's button is answered untrusted, and the new one takes over.
+  const frame = page.frameLocator('[data-testid="file-html-frame"]');
+  if (framed) {
+    await frame.locator("body").evaluate((b) => {
+      b.setAttribute("data-untrusted-load", "");
+    });
+  }
   await page.getByTestId("page-trust").click();
   await page.getByRole("button", { name: "Trust page", exact: true }).click();
+  if (framed) await expect(frame.locator("body:not([data-untrusted-load])")).toHaveCount(1);
 }
 
 const notice = (page: Page) => page.getByTestId("page-update");
@@ -83,7 +95,7 @@ test("an old self-contained page has the notice too", async ({ page }) => {
   await nativePages(page);
   const path = "/Users/dev/notes/self.html";
   await write(path, SELF_CONTAINED);
-  await openTab(page, path);
+  await openTab(page, path, false);
   await asks(page, page.frameLocator('[data-testid="native-page"]'));
 });
 
