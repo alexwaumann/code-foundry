@@ -107,6 +107,9 @@ type ArgSpec struct {
 	// ShowSize makes an unnamed caller's question (Context.Unnamed) show this value's size,
 	// not the value: a file's contents, which would not fit the dialog (String args only).
 	ShowSize bool
+	// CLIOnly: the arg is only for the command line, so the page operation of the command's
+	// name has none like it (--follow). cmd/contractlint holds every other arg to the operation.
+	CLIOnly bool
 }
 
 // FileInput is how a FileOrStdin arg's description says it reads a file or stdin; every

@@ -125,7 +125,7 @@ func RegisterAction(r *Registry, d ActionDeps) error {
 	r.SetIDLister(RunID, runIDs(d.Action))
 	projectArg := ArgSpec{Name: "project", Type: String, Context: ContextProject,
 		Description: "Project: id, name, or a path inside it (default: the thread's, the worktree's, or the working directory's)"}
-	hereArg := ArgSpec{Name: "here", Type: Path, DefaultToCwd: true,
+	hereArg := ArgSpec{Name: "here", Type: Path, DefaultToCwd: true, CLIOnly: true,
 		Description: "Where the CLI runs: without a thread, worktree or --project, its project is used (CLI default: the working directory)"}
 	refArg := ArgSpec{Name: "action", Type: String, Required: true, Positional: true, Description: "Action name (ignoring case) or id"}
 	iconArg := ArgSpec{Name: "icon", Type: Enum, Enum: actionIconNames(), Description: "Icon"}

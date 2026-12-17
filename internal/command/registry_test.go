@@ -3,6 +3,7 @@ package command
 import (
 	"context"
 	"errors"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -260,6 +261,35 @@ func TestInvoke(t *testing.T) {
 			}
 			if tt.check != nil {
 				tt.check(t, got)
+			}
+		})
+	}
+}
+
+// A command gives the JSON that it declares, or none.
+func TestInvokeHoldsJSONToItsDeclaration(t *testing.T) {
+	type thing struct{ Name string }
+	for name, tt := range map[string]struct {
+		declared reflect.Type
+		gives    any
+		ok       bool
+	}{
+		"as declared":    {reflect.TypeFor[thing](), thing{}, true},
+		"none this time": {reflect.TypeFor[thing](), nil, true},
+		"another":        {reflect.TypeFor[thing](), map[string]string{}, false},
+		"none declared":  {NoJSON, thing{}, false},
+		"no declaration": {nil, thing{}, true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			r := NewRegistry()
+			if err := r.Register(valid(func(c *Command) {
+				c.JSON = tt.declared
+				c.Run = func(context.Context, Context, Args) (Result, error) { return Result{JSON: tt.gives}, nil }
+			})); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := r.Invoke(t.Context(), Context{}, valid(nil).Name, nil); (err == nil) != tt.ok {
+				t.Errorf("err = %v", err)
 			}
 		})
 	}

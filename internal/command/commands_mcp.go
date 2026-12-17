@@ -60,7 +60,7 @@ func RegisterMcp(r *Registry, b McpBackend, e Emitter, opts ...McpOption) error 
 			NoKeybinding: true,
 			Args: []ArgSpec{
 				positional(idArg),
-				{Name: "refresh", Type: Bool, Description: "Ask Claude now instead of showing the last check (starts Claude if it is not running)"},
+				{Name: "refresh", Type: Bool, CLIOnly: true, Description: "Ask Claude now instead of showing the last check (starts Claude if it is not running)"},
 				{Name: "full", Type: Bool, Description: "List each server's tools with their hints"},
 			},
 			When: hasThread,

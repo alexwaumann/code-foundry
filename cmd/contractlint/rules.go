@@ -1,0 +1,388 @@
+package main
+
+import (
+	"fmt"
+	"reflect"
+	"regexp"
+	"slices"
+	"strings"
+)
+
+// report takes a problem: the declaration, what of it is wrong, and what to write instead.
+type report func(at decl, part, format string, args ...any)
+
+// rule is one rule of the contract. docs/ARCHITECTURE.md §15 says why there is one.
+type rule struct {
+	name string
+	// area is the list in known/ for its problems, if not that of the declaration.
+	area  string
+	check func(contract, report)
+}
+
+// rules are all of them. Each looks at one thing, and a declaration breaks only the one that
+// says what to write instead.
+var rules = []rule{
+	{name: "value-unset", check: eachValue(func(e enum, i int, r report) {
+		if unset(e, spelled(e)[i]) {
+			r(e.decl, e.values[i], "%s has the value %q for none; leave the field out instead", e.name, e.values[i])
+		}
+	})},
+	{name: "value-spelling", check: eachValue(func(e enum, i int, r report) {
+		if v := e.values[i]; !kebab.MatchString(v) && !isID(e) && !unset(e, spelled(e)[i]) {
+			r(e.decl, v, "%s has the value %q; write %q", e.name, v, word(e, spelled(e)[i], spelled(e)))
+		}
+	})},
+	{name: "value-word", check: eachValue(func(e enum, i int, r report) {
+		v := e.values[i]
+		if better := word(e, v, slices.Concat(spelled(e), e.beside)); kebab.MatchString(v) && better != v {
+			r(e.decl, v, "%s has the value %q; the contract's word is %q", e.name, v, better)
+		}
+	})},
+	{name: "value-twin", check: twins},
+	{name: "value-in-doc", check: eachField(func(_ object, m member, r report) {
+		if m.kind == text && listsValues.MatchString(m.doc) {
+			r(m.decl, m.name, "%s is a text whose doc lists its values; declare a type with them", m.name)
+		}
+	})},
+
+	{name: "name-spelling", check: eachField(func(_ object, m member, r report) {
+		if !camel.MatchString(m.name) {
+			r(m.decl, m.name, "the field %q is not spelled like the others; write %q", m.name, join(split(m.name), ""))
+		}
+	})},
+	{name: "name-slug", check: eachName(noSlug, "a repository is named repo everywhere")},
+	{name: "name-id", check: eachName(noID, "an argument is named for what it names; only a result has its id")},
+	{name: "name-is", check: eachName(noIs, "a yes/no name needs no is")},
+	{name: "name-time", check: eachName(timeAt, "a time ends in At, and what ran has startedAt and endedAt")},
+	{name: "name-bytes", check: eachName(bytesName, "bytes are contents, with mime beside them")},
+	{name: "name-etag", check: eachName(etag, "a token that is only compared is an etag; a revision is a number")},
+	{name: "name-error", check: eachName(errorName, "what was fetched has fetchedAt, refreshing and error")},
+
+	{name: "number-as-text", check: eachField(func(_ object, m member, r report) {
+		if m.kind == numeral {
+			r(m.decl, m.name, "%s is a number written as text; make it a number, or an etag if it is only compared", m.name)
+		}
+	})},
+	{name: "type-name", check: func(c contract, r report) {
+		for _, t := range c.types {
+			if strings.HasSuffix(t.name, "Response") {
+				r(t.decl, "", "%s is named for the call that gives it; name it for what it is, like PullRequest", t.name)
+			}
+		}
+	}},
+	{name: "operation-name", check: func(c contract, r report) {
+		for _, op := range c.operations {
+			if !operationName.MatchString(op.name) {
+				r(op.decl, "", "the operation %q is not words separated by dots; write it like pr.review.request", op.name)
+			}
+		}
+	}},
+
+	{name: "list-cut", check: cutLists},
+	{name: "list-items", check: pagedLists},
+	{name: "list-absent", check: eachField(func(t object, m member, r report) {
+		if m.kind == list && m.optional && !t.args {
+			r(m.decl, m.name, "the list %s is left out when it is empty; take omitempty away and give [] instead", m.name)
+		}
+	})},
+
+	{name: "command-args", check: sameArgs},
+	{name: "command-result", area: "command-results", check: results},
+}
+
+var (
+	camel         = regexp.MustCompile(`^[a-z][a-zA-Z0-9]*$`)
+	operationName = regexp.MustCompile(`^[a-z]+(\.[a-z-]+)+$`)
+	// listsValues is a sentence, or what follows a colon, that is nothing but words in lower case
+	// with commas and an or between them: "Of a log line: debug, info or error."
+	listsValues = regexp.MustCompile(`(^|: |\. )([a-z0-9_-]+, )*[a-z0-9_-]+ or [a-z0-9_-]+[.:]`)
+)
+
+func eachValue(check func(e enum, i int, r report)) func(contract, report) {
+	return func(c contract, r report) {
+		for _, e := range c.enums {
+			for i := range e.values {
+				check(e, i, r)
+			}
+		}
+	}
+}
+
+// eachField is for the fields of the JSON objects, those of the arguments too.
+func eachField(check func(t object, m member, r report)) func(contract, report) {
+	return func(c contract, r report) {
+		for _, t := range c.types {
+			for _, m := range t.fields {
+				at := m
+				at.decl.name = t.name // the problem is the type's, with the field as its part
+				check(t, member{decl: decl{name: m.name, area: m.area, pos: m.pos}, kind: m.kind, optional: m.optional, arg: m.arg, doc: m.doc},
+					func(_ decl, part, format string, args ...any) { r(at.decl, part, t.name+": "+format, args...) })
+			}
+		}
+	}
+}
+
+// A fix gives the words of a name as they should be, or nothing where that takes somebody who
+// knows what it is; ok is false for a name that is right.
+type fix func(words []string, m member, beside []member) (better []string, ok bool)
+
+// eachName is for everything that has a name: fields, flags and facts.
+func eachName(f fix, why string) func(contract, report) {
+	return func(c contract, r report) {
+		name := func(at decl, m member, flag string, beside []member) {
+			better, wrong := f(split(m.name), m, beside)
+			if !wrong {
+				return
+			}
+			if len(better) == 0 {
+				r(at, flag+m.name, "%s: %s is the wrong name; %s", at.name, flag+m.name, why)
+				return
+			}
+			r(at, flag+m.name, "%s: %s is the wrong name; write %s, since %s", at.name, flag+m.name, flag+join(better, m.name), why)
+		}
+		for _, t := range c.types {
+			for _, m := range t.fields {
+				at := m.decl
+				at.name = t.name
+				name(at, m, "", t.fields)
+			}
+		}
+		for _, v := range c.commands {
+			for _, a := range v.args {
+				name(v.decl, a.member, "--", nil)
+			}
+		}
+		for _, m := range c.facts {
+			at := m.decl
+			at.name = "when"
+			name(at, m, "", nil)
+		}
+	}
+}
+
+func noSlug(w []string, _ member, _ []member) ([]string, bool) {
+	i := slices.IndexFunc(w, func(s string) bool { return s == "slug" || s == "slugs" })
+	if i < 0 {
+		return nil, false
+	}
+	before := w[:i]
+	if i > 0 && (w[i-1] == "repo" || w[i-1] == "github") {
+		before = w[:i-1]
+	}
+	return slices.Concat(before, []string{strings.Replace(w[i], "slug", "repo", 1)}, w[i+1:]), true
+}
+
+func noID(w []string, m member, _ []member) ([]string, bool) {
+	last := len(w) - 1
+	if !m.arg || last == 0 || w[last] != "id" && w[last] != "ids" {
+		return nil, false
+	}
+	better := slices.Clone(w[:last])
+	if w[last] == "ids" {
+		better[last-1] += "s"
+	}
+	return better, true
+}
+
+func noIs(w []string, m member, _ []member) ([]string, bool) {
+	i := slices.Index(w, "is")
+	if m.kind != yesNo || i < 0 {
+		return nil, false
+	}
+	better := slices.Concat(w[:i], w[i+1:])
+	if name := join(better, m.name); name == "repo" || name == "error" {
+		return nil, true // that is the name of something else
+	}
+	return better, true
+}
+
+func timeAt(w []string, m member, _ []member) ([]string, bool) {
+	last := len(w) - 1
+	if m.kind == moment && w[last] != "at" {
+		return nil, true
+	}
+	if last > 0 && w[last] == "at" && slices.Contains([]string{"finished", "exited", "completed", "done"}, w[last-1]) {
+		return slices.Concat(w[:last-1], []string{"ended", "at"}), true
+	}
+	return nil, false
+}
+
+func bytesName(w []string, m member, _ []member) ([]string, bool) {
+	if m.kind == bytes && m.name != "contents" {
+		return []string{"contents"}, true
+	}
+	return []string{"mime"}, slices.Equal(w, []string{"mime", "type"})
+}
+
+func etag(w []string, m member, _ []member) ([]string, bool) {
+	last := len(w) - 1
+	return slices.Concat(w[:last], []string{"etag"}), m.kind == text && w[last] == "revision"
+}
+
+func errorName(w []string, _ member, beside []member) ([]string, bool) {
+	fetched := slices.ContainsFunc(beside, func(m member) bool { return m.name == "fetchedAt" })
+	if i := len(w) - 2; fetched && i >= 0 && (w[i] == "last" && w[i+1] == "error" || w[i] == "fetch" && w[i+1] == "failed") {
+		return slices.Concat(w[:i], []string{"error"}), true
+	}
+	return nil, false
+}
+
+// right is a name as it would be without its problems, to compare a flag with an argument.
+func right(m member) string {
+	for _, f := range []fix{noSlug, noID, noIs, bytesName, etag} {
+		if better, wrong := f(split(m.name), m, nil); wrong {
+			m.name = join(better, m.name)
+		}
+	}
+	return strings.Join(split(m.name), "-")
+}
+
+// running are the values of everything that runs. Two sets of nothing else say the same of
+// two things, as they should, and are not one type for that.
+var running = []string{"cancelled", "done", "failed", "pending", "queued", "running"}
+
+// twins are types with the same values, as far as they will be once their values are right.
+func twins(c contract, r report) {
+	first := map[string]enum{}
+	for _, e := range c.enums {
+		values := agreed(e)
+		// A flag has the values of its operation's type, and a protocol constant only its own.
+		if strings.ContainsAny(e.name, " .") || !slices.ContainsFunc(values, func(v string) bool { return !slices.Contains(running, v) }) {
+			continue
+		}
+		key := strings.Join(values, " ")
+		a, ok := first[key]
+		if !ok {
+			first[key] = e
+			continue
+		}
+		if a.name > e.name {
+			a, e = e, a
+		}
+		r(e.decl, a.name, "%s has the same values as %s; use one type for both", e.name, a.name)
+	}
+}
+
+func lists(t object) []member {
+	return slices.DeleteFunc(slices.Clone(t.fields), func(m member) bool { return m.kind != list })
+}
+
+// cutLists finds the other names for a list's more and total.
+func cutLists(c contract, r report) {
+	for _, t := range c.types {
+		for _, m := range t.fields {
+			at, w := m.decl, split(m.name)
+			at.name = t.name
+			of := func(l member) bool { return l.name+"Total" == m.name || m.name == "totalCount" }
+			switch last := w[len(w)-1]; {
+			case len(lists(t)) == 0:
+			case m.kind == yesNo && (last == "truncated" || slices.Equal(w, []string{"has", "more"})):
+				r(at, m.name, "%s: %s is another word for more; give the list as {items, more, total}", t.name, m.name)
+			case m.kind == number && slices.ContainsFunc(lists(t), of):
+				r(at, m.name, "%s: %s is another word for total; give the list as {items, more, total}", t.name, m.name)
+			}
+		}
+	}
+}
+
+// pagedLists finds a list that has the right words beside it and is not {items, more}. Of
+// several lists nobody could tell which one they are about, so those are left to cutLists.
+func pagedLists(c contract, r report) {
+	for _, t := range c.types {
+		has := func(name string) bool {
+			return slices.ContainsFunc(t.fields, func(m member) bool { return m.name == name })
+		}
+		l := lists(t)
+		if t.args || len(l) != 1 || !has("more") && !has("next") && !has("total") {
+			continue
+		}
+		if l[0].name != "items" {
+			r(t.decl, l[0].name, "%s: the list %s can be cut short; name it items", t.name, l[0].name)
+		}
+		if !has("more") {
+			r(t.decl, "more", "%s does not say whether there are more; add more beside its list", t.name)
+		}
+	}
+}
+
+// sameArgs holds a command to the operation of its name.
+func sameArgs(c contract, r report) {
+	for _, v := range c.commands {
+		i := slices.IndexFunc(c.operations, func(op operation) bool { return op.name == v.name })
+		if i < 0 {
+			continue
+		}
+		flags := map[string]flagged{}
+		for _, a := range v.args {
+			flags[right(a.member)] = a
+		}
+		for _, arg := range c.operations[i].args {
+			name := right(arg)
+			flag, ok := flags[name]
+			delete(flags, name)
+			if !ok || flag.cliOnly {
+				r(v.decl, "--"+name, "%s has no --%s, which the page operation of that name takes; add it", v.name, name)
+				continue
+			}
+			if why := differ(flag, arg); why != "" {
+				r(v.decl, "--"+name, "%s: --%s %s; make them the same", v.name, name, why)
+			}
+		}
+		for name, flag := range flags {
+			if !flag.cliOnly {
+				r(v.decl, "--"+name, "%s has --%s, which the page operation of that name does not take; add it there, or set CLIOnly", v.name, name)
+			}
+		}
+	}
+}
+
+// elsewise is a default in an argument's doc: an operation declares it nowhere else.
+var elsewise = regexp.MustCompile(`(\d+) if left out`)
+
+// differ says how a flag is not the argument, or "".
+func differ(flag flagged, arg member) string {
+	standard := ""
+	if m := elsewise.FindStringSubmatch(arg.doc); m != nil {
+		standard = m[1]
+	}
+	sorted := func(values []string) []string { return slices.Sorted(slices.Values(values)) }
+	switch {
+	case flag.kind != arg.kind:
+		return "is a " + string(flag.kind) + ", and the page operation's a " + string(arg.kind)
+	case flag.kind == oneOf && !slices.Equal(sorted(flag.values), sorted(arg.values)):
+		return "has other values than the page operation's"
+	case flag.optional && !arg.optional && !flag.filled:
+		return "can be left out, and the page operation's cannot"
+	case !flag.optional && arg.optional && !flag.filled:
+		return "is required, and the page operation's is not"
+	case flag.kind == number && flag.standard != standard:
+		return fmt.Sprintf("has the default %q, and the doc of the page operation's says %q", flag.standard, standard)
+	}
+	return ""
+}
+
+// results holds a command's --json to a type that is declared, and to its operation's.
+func results(c contract, r report) {
+	for _, v := range c.commands {
+		if v.json == nil {
+			r(v.decl, "", "%s does not declare its --json; set JSON to the type, or to NoJSON", v.name)
+			continue
+		}
+		if why := undeclared(v.json); why != "" {
+			r(v.decl, "", "the --json of %s is %s; give a type of its own", v.name, why)
+			continue
+		}
+		for _, op := range c.operations {
+			if op.name == v.name && bare(op.result) != bare(v.json) {
+				r(v.decl, "", "the --json of %s is %s, and the page operation of that name gives %s; give that", v.name, v.json, op.result)
+			}
+		}
+	}
+}
+
+func bare(t reflect.Type) reflect.Type {
+	if t.Kind() == reflect.Pointer {
+		return t.Elem()
+	}
+	return t
+}

@@ -55,7 +55,7 @@ func pluginByName(ctx context.Context, b PluginBackend, name string) (*v1.Plugin
 // (plugin.<name>.<command>) come from the plugin store (Registry.ReplacePrefix).
 func RegisterPlugin(r *Registry, b PluginBackend) error {
 	nameArg := ArgSpec{Name: "name", Type: String, Required: true, Positional: true, Description: "Plugin name (code-foundry plugin list)"}
-	followArg := ArgSpec{Name: "follow", Type: Bool, Description: "CLI: keep printing new log lines until interrupted"}
+	followArg := ArgSpec{Name: "follow", Type: Bool, CLIOnly: true, Description: "CLI: keep printing new log lines until interrupted"}
 	// consentArg binds the consent to the text the prompt showed (Command.BindConfirm).
 	consentArg := ArgSpec{Name: "consent-digest", Type: String, Description: "Set by the consent prompt: the digest of the " +
 		"text you were shown; enabling refuses if the plugin is another one by then (--yes alone consents to it as it is)"}
