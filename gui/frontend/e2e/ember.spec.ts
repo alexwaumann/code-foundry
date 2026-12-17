@@ -55,6 +55,30 @@ test("Ember's flame changes shape in WebKit even with Reduce Motion on", async (
   await expect.poll(lengths).not.toEqual(initial);
 });
 
+test("the flame tracks a nearby pointer, leans into strokes and still opens the chat on click", async ({ page }) => {
+  await enable();
+  await openApp(page);
+  const row = emberRow(page).getByTestId("ember-flame");
+  await row.click();
+  const flame = pane(page).getByTestId("ember-title").getByTestId("ember-flame");
+  const box = await flame.boundingBox();
+  if (!box) throw new Error("missing header flame");
+  const move = (x: number) => page.mouse.move(box.x + x * box.width, box.y + box.height / 2);
+  const direction = () => flame.locator(".gaze").evaluate((g) => new DOMMatrix(getComputedStyle(g).transform).m41);
+  await move(-.5);
+  await expect.poll(direction).toBeLessThan(-1);
+  await move(1.5);
+  await expect.poll(direction).toBeGreaterThan(1);
+  await move(.15);
+  await move(.85);
+  await move(.15);
+  await expect(flame.locator(".heart")).toHaveCount(1);
+  await expect.poll(() => flame.locator("svg").evaluate((svg) => new DOMMatrix(getComputedStyle(svg).transform).m12)).toBeLessThan(-.05);
+  // Holding still yields the prompt again without another pointer event.
+  await expect(flame.locator(".heart")).toHaveCount(0);
+  await expect(flame.locator(".command")).toHaveCSS("opacity", "1");
+});
+
 test("the first message takes Ember from the composer to the header, where the last task gets one celebration", async ({ page }) => {
   await mockPost("ember?enabled=true&empty=true");
   await openApp(page);

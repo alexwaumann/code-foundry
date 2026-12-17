@@ -44,3 +44,24 @@ are played, so opening the chat later can’t replay a finish.
 The mock’s `POST /__mock/ember?enabled=true&empty=true` starts with a fresh
 chat and board. The WebKit tests exercise first send, task completion,
 sleep and wake, and the moving flame curves with Reduce Motion enabled.
+
+## Working and playing
+
+The foreground flame also reacts on the welcome perch. The hands and
+sparks still let clicks through. A nearby pointer draws Ember’s eyes for a
+moment. Crossing the flame and reversing direction makes it lean into the
+stroke, brighten and send up a heart. A tap gets a bounce. The flame never
+captures the pointer or consumes a click, so the row still opens the chat.
+
+Ember’s own turn and its workers share a clock while the flame is live.
+A short keyboard solo alternates with a squint and head shake at irregular
+intervals. A sneeze can sneak in after a minute of work. A long run ends
+with a stretch once Ember is idle. Returning to the window after a minute
+away earns a wave. The helper flies out or comes home when the number of
+working threads rises or falls on the live board. Batch changes get one
+helper. A reset or reconnect sets a new baseline.
+
+Each gesture animates the sprite once. Its animationend restores the
+ordinary status, ignoring events from the paws, sparks and eyes. Attention
+interrupts work poses, and finishing the board still takes priority over a
+pet. The pet heart never marks the board complete.

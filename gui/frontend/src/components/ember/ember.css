@@ -120,7 +120,7 @@
 .cf-flame[data-state="thinking"] .gaze {
   animation: cf-flame-track 1.8s ease-in-out infinite;
 }
-.cf-flame[data-state="thinking"] .eyes rect:first-child {
+.cf-flame[data-state="thinking"]:not([data-motion]) .eyes rect:first-child {
   transform: scaleY(0.65);
 }
 .cf-flame .thought circle {
@@ -168,17 +168,17 @@
 }
 
 /* A single greeting, so resting the pointer here never hides the status. */
-.cf-flame:where(:not([data-celebration], [data-still], [data-asleep])):hover .face {
+.cf-flame:where([data-size="setting"]:not([data-still], [data-asleep])):hover .face {
   animation: cf-flame-hello 1.2s ease-in-out;
 }
-.cf-flame:where(:not([data-celebration], [data-still], [data-asleep])):hover .sparks,
-.cf-flame:where(:not([data-celebration], [data-still], [data-asleep])):hover .expression {
+.cf-flame:where([data-size="setting"]:not([data-still], [data-asleep])):hover .sparks,
+.cf-flame:where([data-size="setting"]:not([data-still], [data-asleep])):hover .expression {
   animation: cf-flame-hide 1.2s ease-in-out;
 }
-.cf-flame:where(:not([data-celebration], [data-still], [data-asleep])):hover .smile {
+.cf-flame:where([data-size="setting"]:not([data-still], [data-asleep])):hover .smile {
   animation: cf-flame-smile 1.2s ease-in-out;
 }
-.cf-flame:where(:not([data-celebration], [data-still], [data-asleep])):hover .glint {
+.cf-flame:where([data-size="setting"]:not([data-still], [data-asleep])):hover .glint {
   fill: var(--cf-flame-tip);
   animation: cf-flame-glint 1.2s ease-out;
 }
@@ -453,6 +453,7 @@
 .cf-ember-welcome .perch .cf-flame {
   width: 100%;
   height: 100%;
+  pointer-events: auto;
 }
 .cf-ember-welcome .perch::before {
   content: "";

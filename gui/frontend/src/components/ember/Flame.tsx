@@ -1,8 +1,9 @@
-import { useId } from "react";
+import { useId, type Ref } from "react";
 import type { FlameState } from "@/lib/ember";
-import type { Celebration } from "@/lib/emberFinish";
+import { isCelebration, type Celebration } from "@/lib/emberFinish";
 import { cn } from "@/lib/utils";
 import "./ember.css";
+import "./flame-motion.css";
 
 export type FlameSize = "pane" | "row" | "header" | "nav" | "hero" | "rail" | "setting";
 
@@ -95,23 +96,85 @@ function Confetti({ kind }: { kind: Celebration }) {
   );
 }
 
+export type FlameMotion = Celebration | "hello" | "pet" | "boop" | "typing" | "focus" | "sneeze" | "send" | "return" | "wave" | "stretch";
+
+function Paws({ core }: { core: string }) {
+  return (
+    <g fill={core} stroke="var(--cf-flame-orange)" strokeWidth="1.5">
+      <ellipse className="paw left" cx="17" cy="62" rx="6.5" ry="5.4" />
+      <ellipse className="paw right" cx="47" cy="62" rx="6.5" ry="5.4" />
+    </g>
+  );
+}
+
+/** The props only exist for the duration of their gesture. */
+function Accessories({ motion, core }: { motion: FlameMotion; core: string }) {
+  if (isCelebration(motion)) return <Confetti kind={motion} />;
+  switch (motion) {
+    case "pet":
+      return <Confetti kind="heart" />;
+    case "typing":
+      return (
+        <g className="desk">
+          <g className="keyboard">
+            <rect x="1" y="62" width="62" height="12" rx="4" fill="var(--cf-flame-ink)" />
+            <path d="M2 67 5 61Q6 59 9 59H55Q58 59 59 61L62 67Q63 71 59 71H5Q1 71 2 67Z" fill="var(--cf-flame-coal)" />
+            <path d="M7 63H57M5 67H20M43 67H53" stroke="var(--cf-flame-eye)" strokeWidth="2.8" strokeDasharray="5 2" opacity=".64" />
+            <path d="M23 67H41" stroke="var(--cf-flame-eye)" strokeWidth="2.8" />
+            <path d="M54 67H59" stroke="var(--cf-flame-tip)" strokeWidth="3" />
+          </g>
+          <Paws core={core} />
+        </g>
+      );
+    case "send":
+    case "return":
+      return (
+        <g className="helper">
+          <path d="M-9 1Q-9 -3 -6 -7L-5 -4Q0 -7 0 -14Q6 -10 5 -5L7 -7Q12 2 7 6Q4 9 0 9Q-9 9 -9 1" fill="var(--cf-flame-orange)" />
+          <path d="M-7 2Q-7 -1 -4 -3L-3 -1Q1 -4 1 -7Q7 -1 7 3Q7 7 0 7Q-7 7 -7 2" fill={core} />
+          <path d="M-2.8 0V2M2.8 0V2" stroke="var(--cf-flame-ink)" strokeWidth="2.2" strokeLinecap="round" />
+        </g>
+      );
+    case "wave":
+    case "stretch":
+      return <Paws core={core} />;
+    case "sneeze":
+      return (
+        <g fill="var(--cf-flame-tip)">
+          {[-67, -47, -23, -6, 14, 31, 56, 74].map((angle, i) => (
+            <g key={angle} transform={`translate(35 22) rotate(${String(angle)})`}>
+              <path className={i % 2 ? "fleck" : "flash"} d={i % 2 ? "M0 4Q-6 2 0 -6Q6 2 0 4Z" : STAR} />
+            </g>
+          ))}
+          <path className="puff" d="M0 4Q-6 2 0 -6Q6 2 0 4Z" />
+        </g>
+      );
+    default:
+      return null;
+  }
+}
+
 interface FlameProps {
+  ref?: Ref<HTMLSpanElement>;
   state: FlameState;
   size: FlameSize;
   className?: string;
   still?: boolean;
   asleep?: boolean;
-  celebration?: Celebration | null;
-  onCelebrated?: () => void;
+  motion?: FlameMotion | null;
+  onMotionEnd?: () => void;
 }
 
 /** Ember is decorative. Its row, tooltip or header carries the actual status. */
-export function Flame({ state, size, className, still = false, asleep = false, celebration, onCelebrated }: FlameProps) {
+export function Flame({ ref, state, size, className, still = false, asleep = false, motion = null, onMotionEnd }: FlameProps) {
   const id = useId();
+  const celebration = isCelebration(motion) ? motion : null;
   const duration = still || asleep ? null : state === "working" ? "1.2s" : "2.8s";
   return (
     <span
+      ref={ref}
       className={cn("cf-flame", className)}
+      data-motion={celebration ? undefined : motion}
       data-size={size}
       data-state={state}
       data-still={still || undefined}
@@ -140,7 +203,7 @@ export function Flame({ state, size, className, still = false, asleep = false, c
         <g
           className="sprite"
           onAnimationEnd={(event) => {
-            if (event.target === event.currentTarget && celebration) onCelebrated?.();
+            if (event.target === event.currentTarget && motion) onMotionEnd?.();
           }}
         >
           <Plume poses={FIRE} fill={`url(#${id}-fire)`} duration={duration} />
@@ -148,30 +211,30 @@ export function Flame({ state, size, className, still = false, asleep = false, c
           <g className="face">
             <path fill={`url(#${id}-coal)`} d="M11 48C11 38 20 34 32 34S53 38 53 48S44 61 32 61S11 58 11 48Z" />
             <g className="expression">
-              {state === "working" ? (
+              {(state === "working" || motion === "typing") && (
                 <g className="command">
                   <path d="M21 41.5 28 47.5 21 53.5" />
                   <path d="M34 53.5H43" />
                 </g>
-              ) : (
-                <>
-                  <g className="cheeks">
-                    <ellipse cx="17.7" cy="53.2" rx="2.1" ry="1.3" />
-                    <ellipse cx="46.3" cy="53.2" rx="2.1" ry="1.3" />
-                  </g>
-                  <g className="gaze">
-                    <g className="eyes">
-                      <rect x="21" y="41" width="6.4" height="12" rx="3.2" />
-                      <rect x="36.6" y="41" width="6.4" height="12" rx="3.2" />
-                    </g>
-                  </g>
-                </>
               )}
+              <g className="cheeks">
+                <ellipse cx="17.7" cy="53.2" rx="2.1" ry="1.3" />
+                <ellipse cx="46.3" cy="53.2" rx="2.1" ry="1.3" />
+              </g>
+              <g className="gaze">
+                <g className="eyes">
+                  <rect x="21" y="41" width="6.4" height="12" rx="3.2" />
+                  <rect x="36.6" y="41" width="6.4" height="12" rx="3.2" />
+                </g>
+              </g>
+              {(motion === "stretch" || motion === "sneeze") && <ellipse className="yawn" cx="32" cy="52" rx="2.6" ry="3.5" />}
+              {motion === "sneeze" && <path className="squint" d="M21 42L27 46L21 50M43 42L37 46L43 50" />}
             </g>
             <path className="smile" d="M20 49Q24 40 28 49M36 49Q40 40 44 49" />
           </g>
         </g>
-        {celebration ? <Confetti kind={celebration} /> : <Signals state={state} />}
+        {(!motion || state === "attention") && <Signals state={state} />}
+        {motion && <Accessories motion={motion} core={`url(#${id}-core)`} />}
         <path className="glint" d="M2 -4Q3 5 10 6Q3 7 2 16Q1 7 -6 6Q1 5 2 -4Z" />
       </svg>
     </span>
