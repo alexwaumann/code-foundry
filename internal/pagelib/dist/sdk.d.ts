@@ -5773,8 +5773,8 @@ declare module "@cf/internal/pagelib/operations" {
       more: boolean;
       /** How many threads have hits. */
       total: number;
-      /** How many hits there are in all, those over limit and perThread too. */
-      hits: number;
+      /** How many hits there are in all threads, those over limit and perThread too. */
+      hitCount: number;
   }
   /**
    * ThreadHits is what a search found in one thread: its best hits, in the order of the

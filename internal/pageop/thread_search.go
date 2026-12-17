@@ -42,7 +42,7 @@ func (p threadSearch) Read(ctx context.Context, a pageapi.ThreadSearchArgs) (out
 	}
 	out = pageapi.ThreadSearchResult{
 		Threads: pageapi.ThreadNameMatches{Items: []pageapi.ThreadNameMatch{}, Total: res.GetTotalNames()},
-		Groups:  pageapi.ThreadHitGroups{Items: []pageapi.ThreadHits{}, Total: res.GetTotalThreads(), Hits: res.GetTotalHits()},
+		Groups:  pageapi.ThreadHitGroups{Items: []pageapi.ThreadHits{}, Total: res.GetTotalThreads(), HitCount: res.GetTotalHits()},
 		Partial: res.GetTruncated(), CaseSensitive: res.GetCaseSensitive(), NamesOnly: res.GetNamesOnly(),
 	}
 	for _, t := range res.GetThreads() {

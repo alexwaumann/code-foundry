@@ -244,7 +244,7 @@ function search({ world, args }: PageRead) {
         const hits = list(g.hits), total = number(g.totalHits);
         return { ...g, items: hits.map((h) => ({ ...h, ordinal: number(h.ordinal) })), more: hits.length < total, total };
       }),
-      more: groups.length < totalThreads, total: totalThreads, hits: number(m.totalHits),
+      more: groups.length < totalThreads, total: totalThreads, hitCount: number(m.totalHits),
     },
   };
 }

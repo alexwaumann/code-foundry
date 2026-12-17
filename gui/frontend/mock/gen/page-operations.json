@@ -8090,7 +8090,7 @@
           "type": "number"
         },
         {
-          "name": "hits",
+          "name": "hitCount",
           "type": "number"
         }
       ]

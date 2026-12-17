@@ -4914,7 +4914,7 @@
         "groups.items.total",
         "groups.more",
         "groups.total",
-        "groups.hits",
+        "groups.hitCount",
         "partial",
         "caseSensitive",
         "namesOnly"
