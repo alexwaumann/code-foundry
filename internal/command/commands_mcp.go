@@ -107,7 +107,7 @@ func RegisterMcp(r *Registry, b McpBackend, e Emitter, opts ...McpOption) error 
 				// The check after the attempt, as thread.mcp reads it.
 				st, _, err := readAs[pageapi.ThreadMCPStatus](ctx, r, uctx, "thread.mcp", map[string]any{"id": a.String("id")})
 				if err != nil {
-					return Result{}, err
+					return readFailed(Result{Message: msg}, "thread.mcp", err), nil
 				}
 				return Result{Message: msg, JSON: McpReconnected{Status: st, Error: res.Msg.GetError()}}, nil
 			},

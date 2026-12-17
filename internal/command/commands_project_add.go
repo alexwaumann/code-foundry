@@ -98,7 +98,7 @@ func RegisterProjectAdd(r *Registry, projects ProjectRegistrar, clone CloneFunc,
 					return Result{}, err
 				}
 				project := res.Msg.GetProject()
-				return projectResult(ctx, r, "registered "+project.GetName()+" ("+project.GetId()+")", project.GetId())
+				return projectResult("registered "+project.GetName()+" ("+project.GetId()+")", project)
 			},
 		},
 		Command{
@@ -116,7 +116,7 @@ func RegisterProjectAdd(r *Registry, projects ProjectRegistrar, clone CloneFunc,
 				if err != nil {
 					return Result{}, err
 				}
-				return projectResult(ctx, r, "cloned "+project.GetName()+" into "+project.GetPath()+" ("+project.GetId()+")", project.GetId())
+				return projectResult("cloned "+project.GetName()+" into "+project.GetPath()+" ("+project.GetId()+")", project)
 			},
 		},
 	)

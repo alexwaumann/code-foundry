@@ -65,13 +65,17 @@ func (m Merged) Entry(name string) (Entry, bool) {
 	return m.Entries[i], true
 }
 
-// Fingerprint changes whenever an entry is added, removed, bumped or moves registry, and
-// when the configured registries change (adding the first one to the empty default must
-// re-read Browse even before its index is fetched).
+// Fingerprint changes whenever anything of an entry changes (it is added, removed, bumped or
+// moves registry, and when a registry corrects an entry in place: its protocol or the host it
+// needs decide whether it can be installed, its other fields are what Browse shows), and when
+// the configured registries change (adding the first one to the empty default must re-read
+// Browse even before its index is fetched).
 func (m Merged) Fingerprint() string {
 	h := sha256.New()
 	for _, e := range m.Entries {
-		_, _ = fmt.Fprintf(h, "%s\x00%s\x00%s\x00", e.Name, e.Version, e.Registry)
+		// The whole entry as the index has it, so that a field added to it counts too.
+		js, _ := json.Marshal(e) // a struct of strings, numbers and a map of them: it cannot fail
+		_, _ = fmt.Fprintf(h, "%s\x00%s\x00", js, e.Registry)
 	}
 	for _, r := range m.Registries {
 		_, _ = fmt.Fprintf(h, "registry\x00%s\x00", r.URL)

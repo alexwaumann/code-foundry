@@ -2371,8 +2371,13 @@ its word table, with the reason beside it, so that the next name like it is judg
   at a command line alone (`--follow`) says so with `CLIOnly`. Every command declares what `--json`
   prints (`Command.JSON`, checked on each `Invoke` in a test). That is never a protobuf message:
   those change with the app's insides. A command with a read of its name prints what the read
-  gives, by asking it (`internal/command/same_read.go`); a command that makes or changes a thing
-  prints it as the read of it has it, read through the same operations (`readOperation`); a command
+  gives, by asking it once, its text made of the same answer (`internal/command/same_read.go`), or
+  by making both of one answer of the app with the read's own converter in `internal/publicrecord`
+  (`thread.search`); a command that makes or changes a thing prints it as the change answered it
+  when that answer is the record (a thread, a project, a workspace: `publicrecord`), else as the
+  read of it has it, read through the same operations (`changed` over `readOperation`). A change
+  that is made never fails because that read did: the command then succeeds with its text, no
+  JSON and a warning naming the read, so that a caller does not make the change again. A command
   that gives a record a read has (a thread, a transcript item) builds it with
   `internal/publicrecord`, which the reads use too. Both are written by `publicrecord.Encode`: a
   list is never null and a time is spelled as protojson does, in the offset it was given: a record

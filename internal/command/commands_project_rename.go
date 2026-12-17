@@ -31,7 +31,7 @@ func renameCommand(r *Registry, b ProjectBackend, projectArg ArgSpec) Command {
 				return Result{}, err
 			}
 			p := res.Msg.GetProject()
-			return projectResult(ctx, r, "renamed project "+p.GetId()+" to "+p.GetName(), p.GetId())
+			return projectResult("renamed project "+p.GetId()+" to "+p.GetName(), p)
 		},
 	}
 }

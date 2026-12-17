@@ -357,9 +357,5 @@ var dictationJSON = reflect.TypeFor[pageapi.DictationSummary]()
 
 // dictationResult is msg, and dictation as dictation.status has it now.
 func dictationResult(ctx context.Context, r *Registry, msg string) (Result, error) {
-	s, err := readOperation[pageapi.DictationSummary](ctx, r, "dictation.status", nil)
-	if err != nil {
-		return Result{}, err
-	}
-	return Result{Message: msg, JSON: s}, nil
+	return changed[pageapi.DictationSummary](ctx, r, Result{Message: msg}, "dictation.status", nil, nil), nil
 }

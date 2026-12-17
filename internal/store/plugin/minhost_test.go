@@ -236,3 +236,58 @@ func TestMinHostRefusesStart(t *testing.T) {
 		})
 	}
 }
+
+// A registry that corrects an entry in place, its version kept, changes whether it can be
+// installed: Browse's watchers hear of it as they do of a new version.
+func TestRegistryCorrectionInPlace(t *testing.T) {
+	g := newRegRig(t)
+	g.opts.HostVersion = oldHost
+	ctx := context.Background()
+	g.publish(g.build("hello", "0.1.0"))
+	m := g.start()
+	sub := bus.Subscribe[plugin.Event](m.Bus(), 256)
+	defer sub.Close()
+	changed := func() bool {
+		for {
+			select {
+			case ev := <-sub.C():
+				if _, ok := ev.(plugin.RegistryChanged); ok {
+					return true
+				}
+			default:
+				return false
+			}
+		}
+	}
+	if br, err := m.Browse(ctx, true); err != nil || len(br.Entries) != 1 || br.Entries[0].NeedsUpdate != "" {
+		t.Fatalf("browse = %+v, %v", br, err)
+	}
+	changed()
+	for _, tt := range []struct {
+		name    string
+		correct func(*pack.Entry)
+		want    plugin.UpdateNeed
+	}{
+		{name: "protocol", correct: func(e *pack.Entry) { e.Protocol = 1 }, want: plugin.NeedsPluginUpdate},
+		{name: "host it needs", correct: func(e *pack.Entry) { e.MinHostVersion = "0.31.0" }, want: plugin.NeedsAppUpdate},
+		{name: "description", correct: func(e *pack.Entry) { e.Description = "Says hello" }},
+	} {
+		e := g.entries["hello"]
+		saved := e
+		tt.correct(&e)
+		g.entries["hello"] = e
+		g.writeIndex()
+		br, err := m.Browse(ctx, true)
+		if err != nil || len(br.Entries) != 1 || br.Entries[0].Version != "0.1.0" || br.Entries[0].NeedsUpdate != tt.want {
+			t.Fatalf("%s: browse = %+v, %v", tt.name, br, err)
+		}
+		if !changed() {
+			t.Errorf("%s corrected: no RegistryChanged", tt.name)
+		}
+		g.entries["hello"] = saved
+		g.writeIndex()
+		if _, err := m.Browse(ctx, true); err != nil || !changed() {
+			t.Fatalf("%s put back: %v, or no RegistryChanged", tt.name, err)
+		}
+	}
+}

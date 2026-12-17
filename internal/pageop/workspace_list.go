@@ -7,6 +7,7 @@ import (
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/internal/publicrecord"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/internal/store/workspace"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
@@ -63,10 +64,4 @@ func WorkspaceListResult(list []*v1.Workspace) (out pageapi.WorkspaceListResult)
 }
 
 // WorkspaceSummary is what a page gets of a workspace, from a read and from an event.
-func WorkspaceSummary(w *v1.Workspace) pageapi.WorkspaceSummary {
-	return pageapi.WorkspaceSummary{
-		ID: w.GetId(), Name: w.GetName(), Members: w.GetMembers(), RootPath: w.GetRootPath(), RootMissing: w.GetRootMissing(),
-		CreatedAt: timeOf(w.GetCreatedAt()), DefaultPrimary: w.GetDefaultPrimary(), ManagedDir: w.GetManagedDir(),
-		Instructions: w.GetInstructions(), Skills: w.GetSkills(),
-	}
-}
+func WorkspaceSummary(w *v1.Workspace) pageapi.WorkspaceSummary { return publicrecord.Workspace(w) }

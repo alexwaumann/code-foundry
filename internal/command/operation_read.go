@@ -34,6 +34,39 @@ func readOperation[T any](ctx context.Context, r *Registry, name string, args an
 	return out, nil
 }
 
+// changed is res, the result of a change that is made, with as its JSON what the read name
+// gives for args now (readOperation), through record when it is not nil. The change stands
+// whatever the read gives: a read that fails then is no failure of the command, which would
+// tell a caller to make the change again. res is then left without JSON, with a warning that
+// says which read failed.
+func changed[T any](ctx context.Context, r *Registry, res Result, name string, args any, record func(T) any) Result {
+	v, err := readOperation[T](ctx, r, name, args)
+	if err != nil {
+		return readFailed(res, name, err)
+	}
+	res.JSON = any(v)
+	if record != nil {
+		res.JSON = record(v)
+	}
+	return res
+}
+
+// changedRecord is withRecord for res of a change that is made: a read that fails leaves res
+// as it is, with a warning (changed).
+func changedRecord[R any](ctx context.Context, r *Registry, uctx Context, res Result, name string, args map[string]any) Result {
+	out, err := withRecord[R](ctx, r, uctx, res, name, args)
+	if err != nil {
+		return readFailed(res, name, err)
+	}
+	return out
+}
+
+// readFailed is res of a change that is made when name, the read of what it made, failed with err.
+func readFailed(res Result, name string, err error) Result {
+	res.Warnings = append(res.Warnings, fmt.Sprintf("done, but %s, which reads the result, failed: %v", name, err))
+	return res
+}
+
 // timeOf is ts as a time, the zero time for none, which --json leaves out.
 func timeOf(ts interface {
 	AsTime() time.Time

@@ -317,11 +317,7 @@ func RegisterUpdate(r *Registry, d UpdateDeps) error {
 					}
 				}
 				msg += channelSuffix(st)
-				js, err := updateStatusJSON(ctx, r)
-				if err != nil {
-					return Result{}, err
-				}
-				return Result{Message: msg, JSON: js}, nil
+				return changed[pageapi.UpdateStatus](ctx, r, Result{Message: msg}, "update.get", nil, nil), nil
 			},
 		},
 		Command{
@@ -343,11 +339,7 @@ func RegisterUpdate(r *Registry, d UpdateDeps) error {
 				if err != nil {
 					return Result{}, err
 				}
-				js, err := updateStatusJSON(ctx, r)
-				if err != nil {
-					return Result{}, err
-				}
-				return Result{Message: "downloading " + res.Msg.GetStatus().GetTargetVersion(), JSON: js}, nil
+				return changed[pageapi.UpdateStatus](ctx, r, Result{Message: "downloading " + res.Msg.GetStatus().GetTargetVersion()}, "update.get", nil, nil), nil
 			},
 		},
 		Command{

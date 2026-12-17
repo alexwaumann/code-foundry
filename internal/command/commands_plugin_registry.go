@@ -44,16 +44,15 @@ type PluginUninstalled struct {
 	Purged           []string `json:"purged" doc:"With --purge, what else it deleted: its data, secrets, logs and consent."`
 }
 
-// pluginInstalled is plugin.install's JSON for res, with the plugin read as plugin.get has it.
-func pluginInstalled(ctx context.Context, r *Registry, res *v1.InstallPluginResponse) (PluginInstalled, error) {
-	p, err := readOperation[pageapi.PluginDetails](ctx, r, "plugin.get", pageapi.PluginArgs{Name: res.GetPlugin().GetName()})
-	if err != nil {
-		return PluginInstalled{}, err
-	}
-	return PluginInstalled{
-		Plugin: p, PreviousVersion: res.GetPreviousVersion(), Changed: res.GetChanged(),
-		Warnings: res.GetWarnings(), RemovedThreadIDs: res.GetRemovedThreadIds(),
-	}, nil
+// pluginInstalled is out, plugin.install's result for res, with its JSON: the plugin read as
+// plugin.get has it (changed).
+func pluginInstalled(ctx context.Context, r *Registry, out Result, res *v1.InstallPluginResponse) Result {
+	return changed(ctx, r, out, "plugin.get", pageapi.PluginArgs{Name: res.GetPlugin().GetName()}, func(p pageapi.PluginDetails) any {
+		return PluginInstalled{
+			Plugin: p, PreviousVersion: res.GetPreviousVersion(), Changed: res.GetChanged(),
+			Warnings: res.GetWarnings(), RemovedThreadIDs: res.GetRemovedThreadIds(),
+		}
+	})
 }
 
 // pluginUpdates is plugin.update's JSON.
@@ -127,7 +126,7 @@ func RegisterPluginRegistry(r *Registry, b PluginRegistryBackend, threads Plugin
 				}
 				p, err := readOperation[pageapi.PluginDetails](ctx, r, "plugin.get", pageapi.PluginArgs{Name: name})
 				if err != nil {
-					return Result{}, err
+					return readFailed(Result{Message: fmt.Sprintf("Created %s. Review access with code-foundry plugin enable %s", name, name)}, "plugin.get", err), nil
 				}
 				return Result{Message: fmt.Sprintf("Created %s in %s. Review access with code-foundry plugin enable %s", p.Name, p.Dir, p.Name), JSON: p}, nil
 			},
@@ -190,11 +189,7 @@ func RegisterPluginRegistry(r *Registry, b PluginRegistryBackend, threads Plugin
 				if err != nil {
 					return Result{}, err
 				}
-				out, err := pluginInstalled(ctx, r, res.Msg)
-				if err != nil {
-					return Result{}, err
-				}
-				return Result{Message: installedMessage(res.Msg, enable), JSON: out}, nil
+				return pluginInstalled(ctx, r, Result{Message: installedMessage(res.Msg, enable)}, res.Msg), nil
 			},
 		},
 		Command{

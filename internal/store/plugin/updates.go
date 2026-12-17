@@ -40,7 +40,7 @@ type UpdateOffer struct {
 }
 
 // RegistryChanged is published when the merged index changes (an entry added, removed,
-// bumped, or moved to another registry) or the configured registries do: clients
+// bumped, moved to another registry, or corrected in place) or the configured registries do: clients
 // showing Browse read it again. Epoch grows by one per change in this daemon's lifetime.
 type RegistryChanged struct{ Epoch uint64 }
 

@@ -6,6 +6,7 @@ import (
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/internal/publicrecord"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
@@ -40,11 +41,6 @@ func (p builtinCommands) Read(ctx context.Context, _ pageapi.None) (pageapi.Buil
 	return pageapi.BuiltinCommands{Commands: slashCommands(res.GetCommands()), Version: res.GetClaudeCodeVersion()}, err
 }
 
-func slashCommands(list []*v1.SlashCommand) (out []pageapi.SlashCommand) {
-	for _, c := range list {
-		out = append(out, pageapi.SlashCommand{
-			Name: c.GetName(), Description: c.GetDescription(), ArgumentHint: c.GetArgumentHint(), Aliases: c.GetAliases(), Builtin: c.GetBuiltin(),
-		})
-	}
-	return out
+func slashCommands(list []*v1.SlashCommand) []pageapi.SlashCommand {
+	return publicrecord.SlashCommands(list)
 }

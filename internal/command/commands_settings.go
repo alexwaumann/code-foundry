@@ -42,14 +42,16 @@ func RevealInFinder(ctx context.Context, path string) error {
 
 // settingResult is setting key: msg, and the setting as settings.get has it now.
 func settingResult(ctx context.Context, r *Registry, msg, key string, warnings []string) (Result, error) {
+	res := Result{Message: msg, Warnings: warnings}
 	vals, err := readOperation[pageapi.SettingValues](ctx, r, "settings.get", pageapi.SettingsArgs{Keys: []string{key}})
+	if err == nil && len(vals.Values) != 1 {
+		err = fmt.Errorf("%d values of %s", len(vals.Values), key)
+	}
 	if err != nil {
-		return Result{}, err
+		return readFailed(res, "settings.get", err), nil
 	}
-	if len(vals.Values) != 1 {
-		return Result{}, fmt.Errorf("read setting %s: %d values", key, len(vals.Values))
-	}
-	return Result{Message: msg, JSON: vals.Values[0], Warnings: warnings}, nil
+	res.JSON = vals.Values[0]
+	return res, nil
 }
 
 // settingJSON is the --json of settings.set and settings.reset: the setting as settings.get has it.

@@ -92,9 +92,9 @@ func RegisterEmber(r *Registry, d EmberDeps) error {
 		d.NewTaskID = ember.NewTaskID
 	}
 	r.SetIDLister(EmberTaskID, func(context.Context) ([]string, error) { return d.Ember.TaskIDs(), nil })
-	// status is res with Ember's state as ember.status gives it.
+	// status is res, of a change to Ember, with Ember's state as ember.status gives it.
 	status := func(ctx context.Context, c Context, res Result) (Result, error) {
-		return withRecord[pageapi.EmberState](ctx, r, c, res, "ember.status", nil)
+		return changedRecord[pageapi.EmberState](ctx, r, c, res, "ember.status", nil), nil
 	}
 	setEnabled := func(ctx context.Context, c Context, on bool) (Result, error) {
 		if d.Settings == nil {

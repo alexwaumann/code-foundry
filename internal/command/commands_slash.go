@@ -11,6 +11,7 @@ import (
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
+	"github.com/alexwaumann/code-foundry/internal/publicrecord"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
@@ -43,12 +44,13 @@ func RegisterSlash(r *Registry, b SlashBackend) error {
 		NoKeybinding: true,
 		Args:         []ArgSpec{{Name: "id", Type: String, Required: true, Positional: true, Context: ContextThread, ID: ThreadID, Description: "Thread id" + IDHelp}},
 		When:         hasThread,
-		Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
+		Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
 			res, err := b.SlashCommands(ctx, connect.NewRequest(&v1.SlashCommandsRequest{ThreadId: a.String("id")}))
 			if err != nil {
 				return Result{}, err
 			}
-			return withRead[pageapi.SlashCommandList](ctx, r, uctx, "thread.commands", a, Result{Message: FormatSlashCommands(res.Msg.GetCommands())}, nil)
+			// The text and --json (as thread.commands reads it) of one answer.
+			return Result{Message: FormatSlashCommands(res.Msg.GetCommands()), JSON: pageapi.SlashCommandList{Commands: publicrecord.SlashCommands(res.Msg.GetCommands())}}, nil
 		},
 	})
 }

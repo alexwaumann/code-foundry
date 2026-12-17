@@ -172,3 +172,13 @@ func Subscriptions(list []*v1.ThreadSubscription) []pageapi.ThreadSubscription {
 	}
 	return out
 }
+
+// SlashCommands are a thread's slash commands as thread.commands gives them.
+func SlashCommands(list []*v1.SlashCommand) (out []pageapi.SlashCommand) {
+	for _, c := range list {
+		out = append(out, pageapi.SlashCommand{
+			Name: c.GetName(), Description: c.GetDescription(), ArgumentHint: c.GetArgumentHint(), Aliases: c.GetAliases(), Builtin: c.GetBuiltin(),
+		})
+	}
+	return out
+}

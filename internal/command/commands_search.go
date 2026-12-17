@@ -64,9 +64,9 @@ func RegisterSearch(r *Registry, d SearchDeps) error {
 		b = codefoundryv1connect.UnimplementedSearchServiceHandler{}
 	}
 	idArg := ArgSpec{Name: "id", Type: String, Required: true, Positional: true, Description: "The search's id (q-…; search.recent lists them)"}
-	// entry is res with the search as search.get gives it.
+	// entry is res, of a change to a search, with the search as search.get gives it.
 	entry := func(ctx context.Context, c Context, res Result, id string) (Result, error) {
-		return withRecord[pageapi.SearchEntry](ctx, r, c, res, "search.get", map[string]any{"id": id})
+		return changedRecord[pageapi.SearchEntry](ctx, r, c, res, "search.get", map[string]any{"id": id}), nil
 	}
 	entryResult := func(ctx context.Context, c Context, e *v1.SearchEntry) (Result, error) {
 		return entry(ctx, c, Result{Message: FormatSearchEntry(e, time.Now())}, e.GetId())
@@ -148,7 +148,8 @@ func RegisterSearch(r *Registry, d SearchDeps) error {
 				if err != nil {
 					return Result{}, err
 				}
-				return entryResult(ctx, c, res.Msg.GetEntry())
+				e := res.Msg.GetEntry()
+				return withRecord[pageapi.SearchEntry](ctx, r, c, Result{Message: FormatSearchEntry(e, time.Now())}, "search.get", map[string]any{"id": e.GetId()})
 			},
 		},
 		Command{
@@ -292,8 +293,11 @@ func RegisterSearch(r *Registry, d SearchDeps) error {
 				out := SearchReported{QuoteTrimmed: res.Msg.GetQuoteTrimmed(), Left: int(res.Msg.GetLeft())}
 				// The hit as search.get has it.
 				e, ok, err := readAs[pageapi.SearchEntry](ctx, r, c, "search.get", map[string]any{"id": a.String("search")})
-				if err != nil || !ok {
-					return Result{Message: msg}, err
+				if err != nil {
+					return readFailed(Result{Message: msg}, "search.get", err), nil
+				}
+				if !ok {
+					return Result{Message: msg}, nil
 				}
 				if i := slices.IndexFunc(e.Hits, func(x pageapi.SearchHit) bool { return x.N == int(h.GetN()) }); i >= 0 {
 					out.Hit = e.Hits[i]

@@ -15,6 +15,7 @@ import (
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
+	"github.com/alexwaumann/code-foundry/internal/publicrecord"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
@@ -314,11 +315,9 @@ func RegisterPullRequestThreads(r *Registry, d PullRequestThreadDeps) error {
 		}
 		th := created.Msg.GetThread()
 		focusCreated(d.Emitter, a, th)
-		out, err := readOperation[pageapi.ThreadSummary](ctx, r, "thread.get", pageapi.ThreadGetArgs{ID: pageapi.Thread(th.GetId())})
-		if err != nil {
-			return Result{}, err
-		}
-		return Result{Message: fmt.Sprintf("Started thread %s for PR #%d", threadLabel(th), n), JSON: out}, nil
+		// The thread as its creation answered it, the record thread.get gives: the thread is
+		// made, and a read after it that failed must not say otherwise.
+		return Result{Message: fmt.Sprintf("Started thread %s for PR #%d", threadLabel(th), n), JSON: publicrecord.Thread(th)}, nil
 	}
 
 	return r.RegisterAll(

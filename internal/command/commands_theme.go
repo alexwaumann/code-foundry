@@ -76,25 +76,22 @@ var themeJSON = reflect.TypeFor[pageapi.Theme]()
 
 // themeResult is theme id: msg, and the theme as theme.get has it now.
 func themeResult(ctx context.Context, r *Registry, msg, id string) (Result, error) {
-	t, err := readOperation[pageapi.Theme](ctx, r, "theme.get", pageapi.ThemeArgs{ID: id})
-	if err != nil {
-		return Result{}, err
-	}
-	return Result{Message: msg, JSON: t}, nil
+	return changed[pageapi.Theme](ctx, r, Result{Message: msg}, "theme.get", pageapi.ThemeArgs{ID: id}, nil), nil
 }
 
-// themeSavedResult is a saved theme as ThemeSaved: the theme and the app's check of it, as
-// the reads have them now.
-func themeSavedResult(ctx context.Context, r *Registry, s usertheme.Saved, applied bool) (ThemeSaved, error) {
+// themeSavedResult is res of a saved theme with ThemeSaved: the theme and the app's check of
+// it, as the reads have them now. The theme is saved whatever they give (changed).
+func themeSavedResult(ctx context.Context, r *Registry, res Result, s usertheme.Saved, applied bool) Result {
 	t, err := readOperation[pageapi.Theme](ctx, r, "theme.get", pageapi.ThemeArgs{ID: s.File.ID})
 	if err != nil {
-		return ThemeSaved{}, err
+		return readFailed(res, "theme.get", err)
 	}
 	c, err := readOperation[pageapi.ThemeContrast](ctx, r, "theme.check", pageapi.ThemeArgs{ID: s.File.ID})
 	if err != nil {
-		return ThemeSaved{}, err
+		return readFailed(res, "theme.check", err)
 	}
-	return ThemeSaved{Theme: t, Replaced: s.Replaced, Applied: applied, Contrast: c}, nil
+	res.JSON = ThemeSaved{Theme: t, Replaced: s.Replaced, Applied: applied, Contrast: c}
+	return res
 }
 
 // themeCaller is the thread a theme write comes from: the CLI's thread
@@ -277,7 +274,11 @@ func RegisterTheme(r *Registry, d ThemeDeps) error {
 				if err != nil {
 					return Result{}, themeErr("theme", err)
 				}
-				return themeResult(ctx, r, strings.TrimRight(string(f.Marshal()), "\n"), f.ID)
+				t, err := readOperation[pageapi.Theme](ctx, r, "theme.get", pageapi.ThemeArgs{ID: f.ID})
+				if err != nil {
+					return Result{}, err
+				}
+				return Result{Message: strings.TrimRight(string(f.Marshal()), "\n"), JSON: t}, nil
 			},
 		},
 		Command{
@@ -363,11 +364,7 @@ func RegisterTheme(r *Registry, d ThemeDeps) error {
 					lines = append(append(lines, warnings...), "not applied: "+strings.TrimPrefix(errMessage(applyErr), "invalid settings: "))
 					return Result{}, Failed(errors.New(strings.Join(lines, "\n")))
 				}
-				out, err := themeSavedResult(ctx, r, saved, appliedNow)
-				if err != nil {
-					return Result{}, err
-				}
-				return Result{Message: strings.Join(lines, "\n"), JSON: out, Warnings: warnings}, nil
+				return themeSavedResult(ctx, r, Result{Message: strings.Join(lines, "\n"), Warnings: warnings}, saved, appliedNow), nil
 			},
 		},
 		Command{
@@ -391,11 +388,7 @@ func RegisterTheme(r *Registry, d ThemeDeps) error {
 				}
 				lines := themeSaved(saved, set())
 				lines = slices.Insert(lines, themeContrastAt, themeCheck(ctx, d, saved.File, uctx.ActiveView == "").lines(false)...)
-				out, err := themeSavedResult(ctx, r, saved, false)
-				if err != nil {
-					return Result{}, err
-				}
-				return Result{Message: strings.Join(lines, "\n"), JSON: out}, nil
+				return themeSavedResult(ctx, r, Result{Message: strings.Join(lines, "\n")}, saved, false), nil
 			},
 		},
 		Command{
@@ -422,11 +415,7 @@ func RegisterTheme(r *Registry, d ThemeDeps) error {
 				lines := themeSaved(saved, set())
 				lines[0] = fmt.Sprintf("restored %s (%s) to an earlier version", saved.File.Name, saved.File.ID)
 				lines = slices.Insert(lines, themeContrastAt, themeCheck(ctx, d, saved.File, uctx.ActiveView == "").lines(false)...)
-				out, err := themeSavedResult(ctx, r, saved, false)
-				if err != nil {
-					return Result{}, err
-				}
-				return Result{Message: strings.Join(lines, "\n"), JSON: out}, nil
+				return themeSavedResult(ctx, r, Result{Message: strings.Join(lines, "\n")}, saved, false), nil
 			},
 		},
 		themeDeleteCommand(d, values, set, setSlot),

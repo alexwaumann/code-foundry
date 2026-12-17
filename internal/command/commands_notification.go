@@ -181,21 +181,31 @@ func RegisterNotification(r *Registry, d NotificationDeps) error {
 				case after != "" && closed == 0:
 					return Result{}, InvalidArg("after", "after is a page of closed ones: give closed too")
 				}
-				ns := s.List(false)
-				if closed > 0 || a.Bool("all") {
-					all := s.List(true)
-					page, _, err := notification.ClosedPage(all[len(ns):], func(n notification.Notification) (time.Time, string) { return n.UpdatedAt, n.ID },
-						after, cmp.Or(closed, len(all)))
+				// The table and --json are one read's.
+				var out pageapi.Notifications
+				var read bool
+				var err error
+				if a.Bool("all") {
+					out, read, err = allNotifications(ctx, r, uctx, s)
+				} else {
+					out, read, err = sameRead[pageapi.Notifications](ctx, r, uctx, "notification.list", a, nil)
+				}
+				if err != nil {
+					return Result{}, err
+				}
+				if !read {
+					// Without the app's data (a test that registers only this domain): the store's.
+					ns, err := storeNotifications(s, closed, after, a.Bool("all"))
 					if err != nil {
 						return Result{}, InvalidArg("after", "%v", err)
 					}
-					ns = append(ns, page...)
+					return Result{Message: formatNotifications(ns, now())}, nil
 				}
-				res := Result{Message: formatNotifications(ns, now())}
-				if !a.Bool("all") {
-					return withRead[pageapi.Notifications](ctx, r, uctx, "notification.list", a, res, nil)
+				ns := out.Notifications
+				if out.Closed != nil {
+					ns = append(slices.Clone(ns), out.Closed.Items...)
 				}
-				return allNotifications(ctx, r, uctx, res)
+				return Result{Message: formatNotifications(ns, now()), JSON: out}, nil
 			},
 		},
 		Command{
@@ -342,8 +352,28 @@ func postMessage(res notification.PostResult, now time.Time) string {
 	return fmt.Sprintf("unchanged: notification %s says this already (%s)", n.ID, n.Status())
 }
 
+// storeNotifications are the store's active notifications and, with closed or all, a page of
+// the closed ones (all: every one), as notification.list has them.
+func storeNotifications(s notification.Store, closed int, after string, all bool) ([]pageapi.Notification, error) {
+	snap, shut := s.Closed()
+	ns := snap.Notifications
+	if closed > 0 || all {
+		page, _, err := notification.ClosedPage(shut, func(n notification.Notification) (time.Time, string) { return n.UpdatedAt, n.ID },
+			after, cmp.Or(closed, len(shut)))
+		if err != nil {
+			return nil, err
+		}
+		ns = append(slices.Clone(ns), page...)
+	}
+	out := make([]pageapi.Notification, 0, len(ns))
+	for _, n := range ns {
+		out = append(out, notificationRecord(n))
+	}
+	return out, nil
+}
+
 // formatNotifications is notification.list's table.
-func formatNotifications(ns []notification.Notification, now time.Time) string {
+func formatNotifications(ns []pageapi.Notification, now time.Time) string {
 	if len(ns) == 0 {
 		return "no notifications"
 	}
@@ -351,8 +381,8 @@ func formatNotifications(ns []notification.Notification, now time.Time) string {
 	tw := tabwriter.NewWriter(&b, 0, 4, 2, ' ', 0)
 	_, _ = fmt.Fprintln(tw, "ID\tSTATUS\tLEVEL\tSOURCE\tTITLE\tACTIONS")
 	for _, n := range ns {
-		status := string(n.Status())
-		switch n.Status() {
+		status := string(n.Status)
+		switch notification.Status(n.Status) {
 		case notification.StatusSnoozed:
 			status += " until " + formatSnoozeTime(n.SnoozedUntil, now, time.Local)
 		case notification.StatusScheduled:
@@ -395,6 +425,9 @@ var errNoNotifications = connect.NewError(connect.CodeUnimplemented, errors.New(
 
 func (noNotifications) Snapshot() *notification.Snapshot      { return &notification.Snapshot{} }
 func (noNotifications) List(bool) []notification.Notification { return nil }
+func (noNotifications) Closed() (*notification.Snapshot, []notification.Notification) {
+	return &notification.Snapshot{}, nil
+}
 func (noNotifications) Get(string) (notification.Notification, error) {
 	return notification.Notification{}, errNoNotifications
 }
@@ -417,19 +450,40 @@ func (noNotifications) Act(context.Context, string, int, func(context.Context, n
 func (noNotifications) ThreadGone(context.Context, string) (int, error) { return 0, errNoNotifications }
 func (noNotifications) See(context.Context, string) (int, error)        { return 0, errNoNotifications }
 
-// allNotifications is res with notification.list's every page of closed ones as one: --all.
-func allNotifications(ctx context.Context, r *Registry, uctx Context, res Result) (Result, error) {
+// allNotificationsTries is how often --all reads its pages before it gives up on the store
+// holding still between the first and the last.
+const allNotificationsTries = 3
+
+// allNotifications is notification.list with every page of the closed ones as one: --all. Each
+// page is one moment's, and its cursor keeps the next page's place, but between two pages a
+// notification can close (then it is in neither the closed pages before it nor the shown ones
+// of the last page) or open again (then it is in both). So the pages are read again when the
+// store changed while they were read; read is false without the app's data.
+func allNotifications(ctx context.Context, r *Registry, uctx Context, s notification.Store) (out pageapi.Notifications, read bool, err error) {
+	for range allNotificationsTries {
+		before := s.Snapshot().Version
+		out, read, err = notificationPages(ctx, r, uctx)
+		if err != nil || !read || s.Snapshot().Version == before {
+			return out, read, err
+		}
+	}
+	return out, false, Failed(fmt.Errorf("the notifications changed while their pages were read, %d times in a row; try again", allNotificationsTries))
+}
+
+// notificationPages is notification.list's every page of closed ones as one, with the shown
+// ones of the last page.
+func notificationPages(ctx context.Context, r *Registry, uctx Context) (pageapi.Notifications, bool, error) {
 	args := map[string]any{"closed": notification.MaxClosedPage}
 	var out pageapi.Notifications
 	var items []pageapi.Notification
 	for {
 		page, ok, err := readAs[pageapi.Notifications](ctx, r, uctx, "notification.list", args)
 		if err != nil || !ok {
-			return res, err
+			return out, ok, err
 		}
 		out = page
 		if page.Closed == nil {
-			return res, Failed(errors.New("notification.list gave no closed ones"))
+			return out, false, Failed(errors.New("notification.list gave no closed ones"))
 		}
 		items = append(items, page.Closed.Items...)
 		if page.Closed.Next == "" {
@@ -438,6 +492,5 @@ func allNotifications(ctx context.Context, r *Registry, uctx Context, res Result
 		args["after"] = page.Closed.Next
 	}
 	out.Closed.Items, out.Closed.More, out.Closed.Next = items, false, ""
-	res.JSON = out
-	return res, nil
+	return out, true, nil
 }

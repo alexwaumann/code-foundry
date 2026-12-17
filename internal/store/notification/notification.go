@@ -291,6 +291,10 @@ type Store interface {
 	// List returns the active notifications as Snapshot orders them, and with closed
 	// the dismissed, withdrawn and resolved ones kept, newest change first, after them.
 	List(closed bool) []Notification
+	// Closed returns the snapshot and, as they were at the same moment, the dismissed,
+	// withdrawn and resolved ones kept, newest change first: what one answer shows of both
+	// has no notification in both and none in neither.
+	Closed() (*Snapshot, []Notification)
 	// Get returns a notification by id, whatever its state.
 	Get(id string) (Notification, error)
 	// Post applies the key rules (see Outcome).

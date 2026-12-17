@@ -66,7 +66,7 @@ func gitInitCommand(r *Registry, b ProjectBackend, projectArg ArgSpec, notGit No
 			if b := project.GetDefaultBranch(); b != "" {
 				msg += " on " + b
 			}
-			return projectResult(ctx, r, msg, project.GetId())
+			return projectResult(msg, project)
 		},
 	}
 }

@@ -514,6 +514,14 @@ func TestFingerprint(t *testing.T) {
 	reg := registry.Merged{Registries: []registry.Status{{URL: "https://github.com/o/reg"}}}
 	listed := registry.Merged{Registries: reg.Registries, Entries: []registry.Entry{{Name: "hello", Version: "0.1.0", Registry: "https://github.com/o/reg"}}}
 	bumped := registry.Merged{Registries: reg.Registries, Entries: []registry.Entry{{Name: "hello", Version: "0.2.0", Registry: "https://github.com/o/reg"}}}
+	// corrected is listed with one field of the entry changed in place, its version kept.
+	corrected := func(change func(*registry.Entry)) registry.Merged {
+		e := registry.Entry{Name: "hello", Version: "0.1.0", Registry: "https://github.com/o/reg",
+			Artifacts: map[string]registry.Artifact{"darwin/arm64": {URL: "https://example.invalid/a.tgz", SHA256: strings.Repeat("a", 64)}}}
+		change(&e)
+		return registry.Merged{Registries: reg.Registries, Entries: []registry.Entry{e}}
+	}
+	withArtifact := corrected(func(*registry.Entry) {})
 	tests := []struct {
 		name string
 		a, b registry.Merged
@@ -523,6 +531,18 @@ func TestFingerprint(t *testing.T) {
 		{name: "first registry configured, nothing fetched yet", a: none, b: reg},
 		{name: "an entry listed", a: reg, b: listed},
 		{name: "an entry bumped", a: listed, b: bumped},
+		{name: "the same entry again", a: withArtifact, b: corrected(func(*registry.Entry) {}), same: true},
+		{name: "protocol corrected", a: withArtifact, b: corrected(func(e *registry.Entry) { e.Protocol = 1 })},
+		{name: "host it needs corrected", a: withArtifact, b: corrected(func(e *registry.Entry) { e.MinHostVersion = "0.31.0" })},
+		{name: "description corrected", a: withArtifact, b: corrected(func(e *registry.Entry) { e.Description = "Says hello" })},
+		{name: "display name corrected", a: withArtifact, b: corrected(func(e *registry.Entry) { e.DisplayName = "Hello" })},
+		{name: "repo corrected", a: withArtifact, b: corrected(func(e *registry.Entry) { e.Repo = "o/hello" })},
+		{name: "a platform added", a: withArtifact, b: corrected(func(e *registry.Entry) {
+			e.Artifacts = map[string]registry.Artifact{"darwin/arm64": e.Artifacts["darwin/arm64"], "darwin/amd64": {URL: "https://example.invalid/b.tgz", SHA256: strings.Repeat("b", 64)}}
+		})},
+		{name: "a tarball replaced", a: withArtifact, b: corrected(func(e *registry.Entry) {
+			e.Artifacts = map[string]registry.Artifact{"darwin/arm64": {URL: "https://example.invalid/a.tgz", SHA256: strings.Repeat("c", 64)}}
+		})},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
