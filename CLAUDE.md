@@ -32,6 +32,8 @@ make gui-dev    # make build, then the GUI with hot reload (auto-starts the daem
 - The frontend talks only to the daemon over Connect-Web. The Wails host is a window shell.
 - Every user action is a command in `internal/command`. Palette, keybindings, and CLI verbs
   are generated from it. Do not add a user action anywhere else.
+- A page's watches show what its action changed before the action resolves. A new command, page
+  action or resource gets its entry in `internal/daemon/daemontest`, whose tests say what is missing.
 - Features add files, not edits. Registries over switch statements.
 
 ## Go

@@ -15,7 +15,7 @@ the repository and home. Never read other threads' folders or the app's home. Us
 **Read first**, whole: `reference/components.md` (`@cf/ui`) and `reference/react.md`. Grep the
 rest: `storage-and-apis.md` (threads' statuses, storage, `cf.fetch`; contents at the top),
 `verbs.md`, `errors-and-limits.md`, `examples.md` (whole pages, plain HTML too), `welcome.md`
-(first run), `cf-on.md` (a page that still calls `cf.on`).
+(first run), `cf-on.md` (a page that calls `cf.on`: removed).
 
 ## Page, wake, plugin or reply
 
@@ -85,7 +85,8 @@ A **mockup of another product** ("make it look real"): leave out both stylesheet
   `submit`) handler, never on load, from a timer or a callback. The press counts for 5 seconds:
   start the call before any slow await. For several, start them all in the handler: `await Promise.all(items.map((x) => cf.run(…)))`; a slider on `change`, not `input`.
 - **The app asks the user** before a merge, delete, restart or replaced file: add no `confirm()`. A third arg `{yes: true}` skips it, for a button like "Merge now" (`verbs.md`). Others (push, comment) run on the click. One question at a time, 5 s apart, 3 a minute (more reject `invalid`): no loop.
-- **On success** your watches have the change: never refetch, never print `text`.
+- **On success** your watches have the change, an earlier `cf.read` has not: watch what an action
+  changes, never refetch, never print `text`.
 - **This thread**: pass `id` (`id: cf.thread?.id` for the page's own: without one, archive, remove and snooze
   refuse it). Leave `cf.thread?.id` out of lists of threads to act on: archiving it closes the page.
 - **Threads a page starts** (`thread.new`) are this thread's hidden children (`"created-by": ""` and a `project` id: the user's own);
@@ -103,11 +104,9 @@ const stop = cf.watch("pr.dashboard", {}, (r) => { warn(r.ok ? "" : r.error); dr
 `select` what you draw: you hear only changes to that. Watch in the part that draws it: equal
 watches are one, and a change to several comes at once, so never reconcile two. On `ok: false` show `r.error`, and `r.data` if it is
 there: the last data, still right as far as known. Without it show none. PRs, projects, threads, files, git, terminals, app, Ember: the
-code-foundry-plugin skill's `reads.md`, `threads.md`, `files.md`, `git.md`, `app.md`, `own-data.md`.
+code-foundry-plugin skill's `reads.md` ("After an action": what comes later), `threads.md`, `files.md`, `git.md`, `app.md`, `own-data.md`.
 
-`cf.on` was removed and gives no data: move a page that calls it (`reference/cf-on.md`).
-
-Never poll the app. A timer may redraw ("5m ago") or refetch external APIs (a minute or more
+A timer may only redraw ("5m ago") or refetch external APIs (a minute or more
 apart). Group threads as the sidebar does (`storage-and-apis.md`).
 
 **Rows stay put**: sort by id or the user's order, re-sort only on a Refresh

@@ -106,7 +106,8 @@ gui/frontend/src/gen/      generated TS (protobuf-es + connect-es)
 internal/
   daemon/                  bootstrap, listeners (UDS, loopback API, loopback pages), token file, lifecycle,
                            and the glue between stores (layout.go: thread and terminal events to
-                           layout ops, §14)
+                           layout ops, §14); daemontest runs the whole of it for a test, and holds
+                           the list of what each action changes (§10)
   wstunnel/                one Connect server stream over one WebSocket, replayed through
                            the loopback listener's bearer check and handlers
   presence/                whether the user is looking at the app (GUI clients' visibility
@@ -1686,7 +1687,24 @@ built: `docs/notes/plugins-1-core.md` through `plugins-14-flag-guidance.md`.
   tells of one. A text search has 12 seconds of its own, and it ends with the read that asked.
 * **Every read is public.** `internal/pageop/coverage_list_test.go` names each rpc, bus topic and
   read-only command with the resource that gives the same, or with why it has none: a secret,
-  the state of the windows, or plumbing. A new one fails the test until it is there.
+  the state of the windows, or plumbing. A new one fails the test until it is there. Whoever adds a
+  resource also adds a call of it to `watched` (`TestEveryResourceIsWatched`, next).
+* **Every action is checked against every resource** (`internal/daemon/daemontest`). `TestActions`
+  starts the whole daemon on scratch homes and repositories with a stand-in `claude`, and runs one
+  story of actions after the other as a page does. `TestPullRequestActions` (`internal/store/gh`)
+  does the same with the fake GitHub. A page watches all that can be watched about what the
+  actions work on. After each action, every value that the page has must be what a new read gives,
+  also once the work after the reply is over. What came only after the promise would have resolved
+  has to be listed as such.
+  * *Who adds an action*, as a command or in `pluginsdk/pageapi`, adds an entry to a story in
+    `actions.go`: its arguments, and the resources that it `Changes` by the time it replies and
+    `Later`. `TestEveryActionIsListed` fails until it is there, and `TestActions` names each resource
+    that is missing or too many. One that changes no public data goes under its reason in
+    `list_test.go`, and one that cannot run there, as it needs a microphone or a plugin registry,
+    beside the test that covers it.
+  * *"The page shows an old …"* means that nothing told the page. Either the store does not publish
+    the change, or does so after its reply, or the resource's provider does not listen for it
+    (`plugin.On`). Mend it there. The comparison leaves out nothing but `fetchedAt`, the time of asking.
 * **A page's watches** are shared at each step. In the page (`pageClient.js`, and `bridge.js` for
   a page in a frame) every `useResource` and `view.watch` for the same read, arguments and fields
   is a listener of one watch, with one value object. It ends a microtask after its last listener,

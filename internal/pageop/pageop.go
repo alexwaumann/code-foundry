@@ -10,7 +10,8 @@
 // daemon answers a read in gui/frontend/mock/pageReads.ts. Last, move what the read now gives to
 // covered in coverage_list_test.go: every rpc, topic and read-only command of the daemon is
 // there, with the resource that gives the same or why there is none. So is every field of the
-// records that a resource gives one by one.
+// records that a resource gives one by one. A resource and an action each have an entry in
+// internal/daemon/daemontest too, which checks that pages hear of all that an action changes.
 //
 // A read gives no token, password or key: what it returns is logged, shown and given to models.
 //

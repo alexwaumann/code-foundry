@@ -36,9 +36,8 @@ pointer makes a click act on the wrong one. So:
   hovered or focused (`list.matches(":hover")`, `list.contains(document.activeElement)`);
 - each button's handler acts on the id its row was drawn with (`const id = t.id` in the
   closure), never on an index into the latest array;
-- an archived or snoozed thread leaves the list at once (filter on `archivedAt`,
-  `snoozedUntil`, `savedAt`); after your own Archive click remove the row from the result, not
-  from the next update.
+- a thread that a button archived has left the watch of `"thread.list"` when `cf.run` resolves, and
+  one that it snoozed too with `snoozed: false`: never take the row out yourself.
 
 ## Page storage, in detail
 
