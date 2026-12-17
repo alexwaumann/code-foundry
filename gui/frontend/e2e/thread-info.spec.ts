@@ -42,6 +42,12 @@ test("one project: the toggle, the usage card's lines, an open fold's background
   await expect(toggle(page)).toHaveAttribute("aria-pressed", "true");
 
   const c = card(page);
+  // The git and pull request rows (Changes, PR #78, Merged and closed with #63) come after the card
+  // shows, each above Usage and pushing it down: hovered before they are in, the pointer is left
+  // above Usage and its hover card closes. Wait for them first.
+  await expect(c.getByTestId("ti-changes")).toBeVisible();
+  await expect(c.getByTestId("ti-pr")).toHaveCount(1);
+  await expect(c.getByTestId("ti-pr-fold")).toBeVisible();
   // Usage's hover card: each model's share sits on its cost's line, never wrapped under it.
   const usage = c.getByTestId("ti-usage");
   await page.mouse.move(0, 0);
