@@ -3,6 +3,7 @@ package gh
 import (
 	"encoding/json"
 	"errors"
+	"strings"
 	"testing"
 )
 
@@ -111,16 +112,21 @@ func TestMapContext(t *testing.T) {
 		want CheckRun
 		ok   bool
 	}{
-		{"check run without suite", contextNodeJSON{Typename: "CheckRun", Name: "lint", Status: "QUEUED"},
-			CheckRun{Name: "lint", Status: StatusQueued}, true},
+		{"check run without suite", contextNodeJSON{Typename: "CheckRun", ID: "CR_1", DatabaseID: 1, Name: "lint", Status: "QUEUED"},
+			CheckRun{ID: "CR_1", CheckRunID: 1, Name: "lint", Status: StatusQueued}, true},
+		{"job of GitHub Actions", func() contextNodeJSON {
+			n := contextNodeJSON{Typename: "CheckRun", ID: "CR_2", DatabaseID: 2, Name: "test", Status: "IN_PROGRESS"}
+			_ = json.Unmarshal([]byte(`{"app":{"slug":"github-actions"},"workflowRun":{"databaseId":7,"workflow":{"name":"CI"}}}`), &n.CheckSuite)
+			return n
+		}(), CheckRun{ID: "CR_2", CheckRunID: 2, WorkflowRunID: 7, Name: "test", Workflow: "CI", App: "github-actions", Status: StatusInProgress}, true},
 		{"status success", contextNodeJSON{Typename: "StatusContext", Context: "ci", State: "SUCCESS", TargetURL: "u"},
-			CheckRun{Name: "ci", Status: StatusCompleted, Conclusion: ConclusionSuccess, URL: "u"}, true},
+			CheckRun{ID: "ci", Name: "ci", Status: StatusCompleted, Conclusion: ConclusionSuccess, URL: "u"}, true},
 		{"status error", contextNodeJSON{Typename: "StatusContext", Context: "ci", State: "ERROR"},
-			CheckRun{Name: "ci", Status: StatusCompleted, Conclusion: ConclusionFailure}, true},
+			CheckRun{ID: "ci", Name: "ci", Status: StatusCompleted, Conclusion: ConclusionFailure}, true},
 		{"status failure", contextNodeJSON{Typename: "StatusContext", Context: "ci", State: "FAILURE"},
-			CheckRun{Name: "ci", Status: StatusCompleted, Conclusion: ConclusionFailure}, true},
+			CheckRun{ID: "ci", Name: "ci", Status: StatusCompleted, Conclusion: ConclusionFailure}, true},
 		{"status expected", contextNodeJSON{Typename: "StatusContext", Context: "ci", State: "EXPECTED"},
-			CheckRun{Name: "ci", Status: StatusPending}, true},
+			CheckRun{ID: "ci", Name: "ci", Status: StatusPending}, true},
 		{"unknown type", contextNodeJSON{Typename: "Other"}, CheckRun{}, false},
 	}
 	for _, tt := range tests {
@@ -165,4 +171,23 @@ func deref(n *int) any {
 		return nil
 	}
 	return *n
+}
+
+// Checks of the same name, workflow and outcome (a job run again, the jobs of a matrix) are in
+// the order of their ids, whatever order GitHub lists them in, so two reads of the same checks
+// list them alike.
+func TestSortRunsSameName(t *testing.T) {
+	runs := []CheckRun{
+		{ID: "CR_b", Name: "test", Workflow: "CI", Status: StatusInProgress},
+		{ID: "CR_c", Name: "lint", Workflow: "CI", Status: StatusInProgress},
+		{ID: "CR_a", Name: "test", Workflow: "CI", Status: StatusInProgress},
+	}
+	sortRuns(runs)
+	var ids []string
+	for _, r := range runs {
+		ids = append(ids, r.ID)
+	}
+	if got := strings.Join(ids, ","); got != "CR_c,CR_a,CR_b" {
+		t.Errorf("order %s", got)
+	}
 }

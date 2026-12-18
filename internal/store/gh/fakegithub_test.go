@@ -224,7 +224,7 @@ func (g *fakeGitHub) respond(op, doc string, vars map[string]any) (json.RawMessa
 			}
 			nodes := []any{}
 			for _, c := range r.failing {
-				nodes = append(nodes, map[string]any{"__typename": "CheckRun", "name": c.Name, "status": "COMPLETED",
+				nodes = append(nodes, map[string]any{"__typename": "CheckRun", "id": "CR_" + c.Name, "name": c.Name, "status": "COMPLETED",
 					"conclusion": string(c.Conclusion), "detailsUrl": c.URL})
 			}
 			ctx := rollupJSONMap(r.rollup)["contexts"].(map[string]any)

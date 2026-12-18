@@ -37,13 +37,15 @@ fragment CheckContexts on StatusCheckRollupContextConnection {
   nodes {
     __typename
     ... on CheckRun {
+      id
+      databaseId
       name
       status
       conclusion
       detailsUrl
       startedAt
       completedAt
-      checkSuite { app { slug } workflowRun { workflow { name } } }
+      checkSuite { app { slug } workflowRun { databaseId workflow { name } } }
     }
     ... on StatusContext {
       context

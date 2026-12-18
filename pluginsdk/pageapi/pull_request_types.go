@@ -55,16 +55,19 @@ func (ReviewState) Values() []string {
 
 // Check is one check of a commit: a check run, or a commit status.
 type Check struct {
-	Name        string          `json:"name"`
-	Workflow    string          `json:"workflow,omitempty" doc:"Of a job of GitHub Actions."`
-	App         string          `json:"app,omitempty" doc:"The GitHub App that ran it. Left out for a commit status."`
-	Provider    string          `json:"provider" doc:"The app, github-actions, or status for a commit status."`
-	Status      CheckStatus     `json:"status,omitempty"`
-	Conclusion  CheckConclusion `json:"conclusion,omitempty" doc:"Once it is completed."`
-	Description string          `json:"description,omitempty" doc:"A commit status's."`
-	URL         string          `json:"url,omitempty"`
-	StartedAt   time.Time       `json:"startedAt,omitzero"`
-	EndedAt     time.Time       `json:"endedAt,omitzero"`
+	ID            string          `json:"id" doc:"Which check of the commit it is, the same in every read, so that a check that changed is told from a new one (a job run again is a new one): a check run's GitHub node id, a commit status's name, as a commit has one status of each name."`
+	CheckRunID    int             `json:"checkRunId,omitempty" doc:"GitHub's number of the check run, which its REST API takes; of GitHub Actions, the job's. Left out for a commit status."`
+	WorkflowRunID int             `json:"workflowRunId,omitempty" doc:"GitHub's number of the run of GitHub Actions that the job is part of: its logs, re-runs and page. Left out for other checks."`
+	Name          string          `json:"name"`
+	Workflow      string          `json:"workflow,omitempty" doc:"Of a job of GitHub Actions."`
+	App           string          `json:"app,omitempty" doc:"The GitHub App that ran it. Left out for a commit status."`
+	Provider      string          `json:"provider" doc:"The app, github-actions, or status for a commit status."`
+	Status        CheckStatus     `json:"status,omitempty"`
+	Conclusion    CheckConclusion `json:"conclusion,omitempty" doc:"Once it is completed."`
+	Description   string          `json:"description,omitempty" doc:"A commit status's."`
+	URL           string          `json:"url,omitempty"`
+	StartedAt     time.Time       `json:"startedAt,omitzero"`
+	EndedAt       time.Time       `json:"endedAt,omitzero"`
 }
 
 type CheckStatus string

@@ -72,7 +72,7 @@ it("gives what is declared and nothing else, with the zero values the daemon wri
     .toEqual({ id: "s", projectIds: [], checkouts: [], linkedPullRequests: [], labels: [], createdAt: "2026-01-01T00:00:00.120Z" });
   expect(declaredResult("pr.checks", { repo: "o/r", number: 7, checks: { items: [{ name: "ci", status: "queued" }] } })).toEqual({
     repo: "o/r", number: 7,
-    checks: { total: 0, passed: 0, failed: 0, pending: 0, skipped: 0, items: [{ name: "ci", status: "queued", provider: "" }], more: false },
+    checks: { total: 0, passed: 0, failed: 0, pending: 0, skipped: 0, items: [{ id: "", name: "ci", status: "queued", provider: "" }], more: false },
   });
   expect(declaredResult("thread.list", {})).toEqual({ items: [], more: false, total: 0, depths: [] });
   // An empty file is not a file that is not there.

@@ -100,10 +100,10 @@ func TestPullRequestChecks(t *testing.T) {
 	b := &commandtest.PullRequestChecks{Res: &v1.GetPullRequestResponse{
 		PullRequest: &v1.PullRequest{Url: "https://github.com/o/r/pull/7", HeadSha: "abc"},
 		Checks: []*v1.CheckRun{
-			{Name: "test", Workflow: "CI", Status: v1.CheckStatus_CHECK_STATUS_COMPLETED, Conclusion: v1.CheckConclusion_CHECK_CONCLUSION_FAILURE,
+			{Id: "CR_2", CheckRunId: 2, WorkflowRunId: 1, Name: "test", Workflow: "CI", Status: v1.CheckStatus_CHECK_STATUS_COMPLETED, Conclusion: v1.CheckConclusion_CHECK_CONCLUSION_FAILURE,
 				App: "github-actions", Url: "https://github.com/o/r/actions/runs/1/job/2", StartedAt: timestamppb.New(at), CompletedAt: timestamppb.New(at.Add(time.Minute))},
-			{Name: "lint", Status: v1.CheckStatus_CHECK_STATUS_IN_PROGRESS, Url: "https://github.com/o/r/actions/runs/1/job/3"},
-			{Name: "jenkins", Status: v1.CheckStatus_CHECK_STATUS_PENDING, Url: "https://ci.example/1"},
+			{Id: "CR_3", CheckRunId: 3, WorkflowRunId: 1, Name: "lint", Status: v1.CheckStatus_CHECK_STATUS_IN_PROGRESS, Url: "https://github.com/o/r/actions/runs/1/job/3"},
+			{Id: "jenkins", Name: "jenkins", Status: v1.CheckStatus_CHECK_STATUS_PENDING, Url: "https://ci.example/1"},
 		},
 	}}
 	reg := newRegistry()
@@ -156,8 +156,8 @@ func TestPullRequestChecks(t *testing.T) {
 				t.Errorf("request %v", got)
 			}
 			js, _ := json.Marshal(res.JSON)
-			for _, want := range []string{`"repo":"o/r","number":7`, `"checks":{"total":0,`, `"items":[{"name":"test","workflow":"CI","app":"github-actions","provider":"github-actions","status":"completed","conclusion":"failure"`,
-				`{"name":"lint","provider":"github-actions","status":"in-progress"`, `{"name":"jenkins","provider":"status","status":"pending"`, `"more":false`} {
+			for _, want := range []string{`"repo":"o/r","number":7`, `"checks":{"total":0,`, `"items":[{"id":"CR_2","checkRunId":2,"workflowRunId":1,"name":"test","workflow":"CI","app":"github-actions","provider":"github-actions","status":"completed","conclusion":"failure"`,
+				`{"id":"CR_3","checkRunId":3,"workflowRunId":1,"name":"lint","provider":"github-actions","status":"in-progress"`, `{"id":"jenkins","name":"jenkins","provider":"status","status":"pending"`, `"more":false`} {
 				if !strings.Contains(string(js), want) {
 					t.Errorf("json lacks %s:\n%s", want, js)
 				}

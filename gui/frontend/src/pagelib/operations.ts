@@ -3142,6 +3142,12 @@ export interface Checks {
 
 /** Check is one check of a commit: a check run, or a commit status. */
 export interface Check {
+  /** Which check of the commit it is, the same in every read, so that a check that changed is told from a new one (a job run again is a new one): a check run's GitHub node id, a commit status's name, as a commit has one status of each name. */
+  id: string;
+  /** GitHub's number of the check run, which its REST API takes; of GitHub Actions, the job's. Left out for a commit status. */
+  checkRunId?: number;
+  /** GitHub's number of the run of GitHub Actions that the job is part of: its logs, re-runs and page. Left out for other checks. */
+  workflowRunId?: number;
   name: string;
   /** Of a job of GitHub Actions. */
   workflow?: string;

@@ -1495,7 +1495,10 @@ the new command goes without it, reported on its row.
   answered, also without the pull request. The fast poll shares its few places the same way.
   `PullRequestChecks` follows it too, and asks GitHub for the checks only when the record's
   counts or head are others than those of the checks it holds. Pages watch them as
-  `pr.get` and `pr.checks`. The check runs of a head are one record (`pr_check_rows.go`)
+  `pr.get` and `pr.checks`. Each check has an `id` that is the same in every read (a check
+  run's node id, a commit status's context), with GitHub's numbers of the check run and of its
+  Actions run, all from the queries that read the checks; rows of the same name are in the
+  order of their ids. The check runs of a head are one record (`pr_check_rows.go`)
   that every read of them lands in, the detail's too, and each answers from: the latest
   request's rows, how complete they are and why not, never a late answer about an older head
   once the new head's are there. A request whose answer came late answers with the rows that

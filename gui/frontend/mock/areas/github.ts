@@ -105,9 +105,12 @@ function tabwrite(rows: string[][]): string {
 
 
 /** command.CheckOf: a check as the contract has it, in pr.checks and in pr.detail alike. */
-function checkOf(c: { name?: string; workflow?: string; app?: string; url?: string; description?: string; status?: unknown; conclusion?: unknown; startedAt?: unknown; completedAt?: unknown }) {
+function checkOf(c: { id?: string; checkRunId?: bigint; workflowRunId?: bigint; name?: string; workflow?: string; app?: string; url?: string; description?: string; status?: unknown; conclusion?: unknown; startedAt?: unknown; completedAt?: unknown }) {
   const app = c.app ?? "", url = c.url ?? "";
   return {
+    id: c.id ?? "",
+    ...(c.checkRunId ? { checkRunId: Number(c.checkRunId) } : {}),
+    ...(c.workflowRunId ? { workflowRunId: Number(c.workflowRunId) } : {}),
     name: c.name ?? "", workflow: c.workflow ?? "", app, provider: checkProvider(app, url),
     status: publicValue(CheckStatusSchema, c.status as number), conclusion: publicValue(CheckConclusionSchema, c.conclusion as number),
     description: c.description ?? "", url,

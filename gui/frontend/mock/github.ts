@@ -26,6 +26,7 @@ import { cleanPath, PrDetailError, normalizeSlug } from "./ghRules";
 import { applyMark, changedEvent, diffSeen, seenOf, type MarkedLists, type Section, type Seen } from "./ghMarks";
 import { PrRecords } from "./ghRecords";
 import { goQuote } from "./invoke";
+import { withCheckIds } from "./checkIds";
 import { PullRequestChangeKind } from "../src/gen/codefoundry/v1/gh_pb";
 
 /** Plain init shapes (no $typeName arm), so spreads stay assignable to the RPC responses. */
@@ -380,10 +381,10 @@ export class GhWorld {
             headline: "Merge pull request #138 from alexwaumann/gh-pacing",
             committedAt: this.at(DAY),
             rollup: rollup(CheckRollupState.FAILURE, 14, 2),
-            failing: [
+            failing: withCheckIds([
               { name: "error", workflow: "Jenkins", status: CheckStatus.COMPLETED, conclusion: CheckConclusion.FAILURE, url: "https://ci.example.com/job/code-foundry/main/812/" },
               { name: "continuous-integration/jenkins/branch", workflow: "", status: CheckStatus.COMPLETED, conclusion: CheckConclusion.FAILURE, url: "https://ci.example.com/job/code-foundry/main/812/console" },
-            ],
+            ]),
             fetchedAt: this.at(20_000),
           },
           recentlyMerged: [],

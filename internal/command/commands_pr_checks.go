@@ -107,7 +107,7 @@ func ReadPullRequestChecks(ctx context.Context, b PullRequestChecksBackend, repo
 
 // CheckOf is a check as the contract has it, in pr.checks and in pr.detail alike.
 func CheckOf(c *v1.CheckRun) pageapi.Check {
-	out := pageapi.Check{Name: c.GetName(), Workflow: c.GetWorkflow(), App: c.GetApp(), Provider: pluginsdk.CheckProvider(c.GetApp(), c.GetUrl()),
+	out := pageapi.Check{ID: c.GetId(), CheckRunID: int(c.GetCheckRunId()), WorkflowRunID: int(c.GetWorkflowRunId()), Name: c.GetName(), Workflow: c.GetWorkflow(), App: c.GetApp(), Provider: pluginsdk.CheckProvider(c.GetApp(), c.GetUrl()),
 		Status:      pageapi.CheckStatus(knownWord(publicvalue.Of(c.GetStatus()), pageapi.CheckStatus("").Values())),
 		Conclusion:  pageapi.CheckConclusion(knownWord(publicvalue.Of(c.GetConclusion()), pageapi.CheckConclusion("").Values())),
 		Description: c.GetDescription(), URL: c.GetUrl()}

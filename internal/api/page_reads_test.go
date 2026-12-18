@@ -105,16 +105,16 @@ func pageReads() []pageReadCase {
 		p.gh.SetPullRequest("o/r", gh.PullRequestDetail{
 			PullRequest: gh.PullRequest{Number: 7, Repo: "o/r", URL: "https://github.com/o/r/pull/7", HeadSHA: readHead},
 			Checks: []gh.CheckRun{
-				{Name: "test & <lint>", Workflow: "CI", Status: gh.StatusCompleted, Conclusion: gh.ConclusionFailure, App: "github-actions",
+				{ID: "CR_kwDOAAAAAAAAAAI", CheckRunID: 2, WorkflowRunID: 1, Name: "test & <lint>", Workflow: "CI", Status: gh.StatusCompleted, Conclusion: gh.ConclusionFailure, App: "github-actions",
 					URL: "https://github.com/o/r/actions/runs/1/job/2", StartedAt: readAt, CompletedAt: readAt.Add(time.Minute)},
-				{Name: "deploy", Status: gh.StatusQueued},
+				{ID: "deploy", Name: "deploy", Status: gh.StatusQueued},
 			}, FetchedAt: readAt, LastError: "stale",
 		})
 	}
 	truncatedChecks := func(p *operationPages) {
 		p.gh.SetPullRequest("o/r", gh.PullRequestDetail{
 			PullRequest: gh.PullRequest{Number: 7, Repo: "o/r", HeadSHA: readHead},
-			Checks:      []gh.CheckRun{{Name: "lint", Status: gh.StatusCompleted, Conclusion: gh.ConclusionSuccess}}, ChecksTruncated: true, FetchedAt: readAt,
+			Checks:      []gh.CheckRun{{ID: "lint", Name: "lint", Status: gh.StatusCompleted, Conclusion: gh.ConclusionSuccess}}, ChecksTruncated: true, FetchedAt: readAt,
 		})
 	}
 	repositories := func(p *operationPages) {
@@ -143,7 +143,7 @@ func pageReads() []pageReadCase {
 			p.gh.SetActivity("o/r", gh.RepoActivity{
 				DefaultBranch: gh.BranchCI{Branch: "main", SHA: readHead, Headline: "Fix <b>", CommittedAt: readAt, FetchedAt: readAt, LastError: "partial",
 					Rollup:  gh.CheckRollup{State: gh.RollupFailure, Total: 2, Passed: 1, Failed: 1},
-					Failing: []gh.CheckRun{{Name: "lint", Status: gh.StatusCompleted, Conclusion: gh.ConclusionFailure, App: "github-actions"}}},
+					Failing: []gh.CheckRun{{ID: "CR_kwDOAAAAAAAAAAM", CheckRunID: 3, WorkflowRunID: 1, Name: "lint", Status: gh.StatusCompleted, Conclusion: gh.ConclusionFailure, App: "github-actions"}}},
 				Stats: gh.MonthlyStats{Months: []gh.MonthCount{{Month: "2026-12", Commits: 4, Merged: 2}}, CommitsSource: gh.CommitsFromSearch, FetchedAt: readAt},
 			})
 			merged := readDetail().PullRequest

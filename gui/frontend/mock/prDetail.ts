@@ -95,6 +95,7 @@ import { PrDetailError, prDetailCall, fullKeyOf, isCommitSha, prNotFound, REVIEW
 import { behind, ofCommit, prNodeId, type OfCommit } from "./ghRecords";
 import type { PrInit } from "./github";
 import { goQuote } from "./invoke";
+import { withCheckIds } from "./checkIds";
 
 type DetailInit = MessageInitShape<typeof PullRequestDetailSchema>;
 type CandidateInit = MessageInitShape<typeof ReviewerCandidateSchema>;
@@ -788,7 +789,8 @@ export class PrDetailWorld {
     if (refresh) d.fetchedAt = timestampFromDate(new Date());
     const now = closeFields(this.staleFirst(slug, number, d), this.h.viewer);
     // A copy: the fixture's own pull request stays the one its lists hold.
-    return now.pullRequest ? ({ ...now, pullRequest: this.told(slug, now.pullRequest as PrInit) } as DetailInit) : now;
+    const out = { ...now, checks: withCheckIds(now.checks) } as DetailInit;
+    return now.pullRequest ? ({ ...out, pullRequest: this.told(slug, now.pullRequest as PrInit) } as DetailInit) : out;
   }
 
   /** The pull request of a detail: told as everything tells it, but with the commit that the detail is of (records.show). */
@@ -1466,7 +1468,7 @@ export class PrDetailWorld {
       throw e;
     }
     const pr: Partial<PrInit> = { ...(d.pullRequest ? this.told(slug, d.pullRequest as PrInit) : undefined), repoSlug: d.pullRequest?.repoSlug || slug.trim().toLowerCase() };
-    return { pullRequest: pr, checks: d.checks ?? [], fetchedAt: d.fetchedAt, lastError: "", checksTruncated: d.checksTruncated ?? false };
+    return { pullRequest: pr, checks: withCheckIds(d.checks), fetchedAt: d.fetchedAt, lastError: "", checksTruncated: d.checksTruncated ?? false };
   }
 }
 
