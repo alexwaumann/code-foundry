@@ -230,15 +230,18 @@ func checkRunsToProto(runs []gh.CheckRun) []*v1.CheckRun {
 	out := make([]*v1.CheckRun, 0, len(runs))
 	for _, r := range runs {
 		out = append(out, &v1.CheckRun{
-			Name:        r.Name,
-			Workflow:    r.Workflow,
-			App:         r.App,
-			Status:      enumOf[v1.CheckStatus](v1.CheckStatus_value, "CHECK_STATUS_", string(r.Status)),
-			Conclusion:  enumOf[v1.CheckConclusion](v1.CheckConclusion_value, "CHECK_CONCLUSION_", string(r.Conclusion)),
-			Url:         r.URL,
-			Description: r.Description,
-			StartedAt:   timestamp(r.StartedAt),
-			CompletedAt: timestamp(r.CompletedAt),
+			Id:            r.ID,
+			CheckRunId:    r.CheckRunID,
+			WorkflowRunId: r.WorkflowRunID,
+			Name:          r.Name,
+			Workflow:      r.Workflow,
+			App:           r.App,
+			Status:        enumOf[v1.CheckStatus](v1.CheckStatus_value, "CHECK_STATUS_", string(r.Status)),
+			Conclusion:    enumOf[v1.CheckConclusion](v1.CheckConclusion_value, "CHECK_CONCLUSION_", string(r.Conclusion)),
+			Url:           r.URL,
+			Description:   r.Description,
+			StartedAt:     timestamp(r.StartedAt),
+			CompletedAt:   timestamp(r.CompletedAt),
 		})
 	}
 	return out

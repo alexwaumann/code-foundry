@@ -24,8 +24,8 @@ var schemaSQL string
 // cacheVersion is bumped when the cached JSON shape changes incompatibly. Rows with
 // another version are treated as missing. 2: viewer-scoped polling (pull requests carry
 // ids and detail fields; the dashboard has the reviewed list). 3: six months of stats
-// (MonthlyStats.Months).
-const cacheVersion = 3
+// (MonthlyStats.Months). 4: check runs carry their ids (CheckRun.ID).
+const cacheVersion = 4
 
 // cacheRetention is how long on-demand detail rows (PR details, ref checks, and the
 // branch: and pr_detail: activity rows) are kept.

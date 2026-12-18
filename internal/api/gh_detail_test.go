@@ -41,7 +41,7 @@ func detailFixture(at time.Time) gh.FullPullRequest {
 		LabelsTruncated:    true,
 		ReviewersTruncated: true,
 		ChecksTruncated:    true,
-		Checks:             []gh.CheckRun{{Name: "test", Status: gh.StatusCompleted, Conclusion: gh.ConclusionFailure}},
+		Checks:             []gh.CheckRun{{ID: "test", Name: "test", Status: gh.StatusCompleted, Conclusion: gh.ConclusionFailure}},
 		ViewerPermission:   "WRITE",
 		FetchedAt:          at,
 		LastError:          "stale",

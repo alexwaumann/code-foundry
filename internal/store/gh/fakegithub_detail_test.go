@@ -232,10 +232,13 @@ func (g *fakeGitHub) openPR(repo string, number int, head string) *PullRequest {
 	return &p
 }
 
-// checkNodes is the one check run the fake has of a pull request. Its name says the counts.
+// checkNodes is the one check run the fake has of a pull request. Its name says the counts; its
+// ids are the pull request's number, the same as it runs and ends.
 func (g *fakeGitHub) checkNodes(p *PullRequest) []any {
 	return []any{map[string]any{
 		"__typename": "CheckRun",
+		"id":         fmt.Sprintf("CR_%d", p.Number),
+		"databaseId": p.Number,
 		"name":       fmt.Sprintf("ci-%d-of-%d", p.Checks.Passed, p.Checks.Total),
 		"status":     cmpString(g.detail.checkStatus, "IN_PROGRESS"),
 		"conclusion": "",

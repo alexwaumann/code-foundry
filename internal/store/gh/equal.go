@@ -154,7 +154,10 @@ func sameCheckRuns(a, b []CheckRun) bool {
 		return false
 	}
 	for i := range a {
-		if a[i].Name != b[i].Name ||
+		if a[i].ID != b[i].ID ||
+			a[i].CheckRunID != b[i].CheckRunID ||
+			a[i].WorkflowRunID != b[i].WorkflowRunID ||
+			a[i].Name != b[i].Name ||
 			a[i].Workflow != b[i].Workflow ||
 			a[i].Status != b[i].Status ||
 			a[i].Conclusion != b[i].Conclusion ||

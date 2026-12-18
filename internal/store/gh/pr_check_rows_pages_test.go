@@ -132,6 +132,37 @@ func TestLateCheckAnswerWatched(t *testing.T) {
 	}
 }
 
+// A check has the same id in pr.checks and in pr.detail, and keeps it from the queue to running,
+// so that a page follows it across reads rather than by its place in the list.
+func TestCheckIDAcrossReads(t *testing.T) {
+	c := startChecks(t)
+	ids := func() map[string]pageapi.Check {
+		t.Helper()
+		out := map[string]pageapi.Check{}
+		for _, resource := range []string{"pr.checks", "pr.detail"} {
+			items, err := c.items(t.Context(), resource)
+			if err != nil || len(items) != 1 {
+				t.Fatalf("%s: %+v, %v", resource, items, err)
+			}
+			out[resource] = items[0]
+		}
+		return out
+	}
+	queued := ids()
+	c.gate.Run()
+	c.age()
+	running := ids()
+	for resource, q := range queued {
+		r := running[resource]
+		if q.ID == "" || q.CheckRunID == 0 || r.ID != q.ID || r.CheckRunID != q.CheckRunID || r.Status != "in-progress" {
+			t.Errorf("%s: queued %+v, running %+v", resource, q, r)
+		}
+	}
+	if queued["pr.checks"].ID != queued["pr.detail"].ID {
+		t.Errorf("pr.checks has %q, pr.detail %q", queued["pr.checks"].ID, queued["pr.detail"].ID)
+	}
+}
+
 type checkDaemon struct {
 	d    *daemontest.Daemon
 	gate *gh.CheckGate
@@ -158,13 +189,22 @@ const checksTarget = `{"repo":"o/web","number":1}`
 
 // read reads resource once and says the check's status.
 func (c checkDaemon) read(ctx context.Context, resource string) (string, error) {
+	items, err := c.items(ctx, resource)
+	if err != nil || len(items) != 1 {
+		return "", err
+	}
+	return string(items[0].Status), nil
+}
+
+// items reads resource once: the checks in it.
+func (c checkDaemon) items(ctx context.Context, resource string) ([]pageapi.Check, error) {
 	res, err := c.d.Command.Invoke(ctx, connect.NewRequest(&v1.InvokeCommandRequest{
 		Name: "data.read", Args: map[string]string{"resource": resource, "args": checksTarget},
 		Context: &v1.UiContext{ActiveView: "settings"}, Yes: true, Confirmed: true}))
 	if err != nil {
-		return "", err
+		return nil, err
 	}
-	return statusIn(resource, []byte(res.Msg.ResultJson))
+	return itemsIn(resource, []byte(res.Msg.ResultJson))
 }
 
 func (c checkDaemon) refresh(ctx context.Context) error {
@@ -174,26 +214,16 @@ func (c checkDaemon) refresh(ctx context.Context) error {
 	return err
 }
 
-// statusIn is the status of the one check in data, a value of resource.
-func statusIn(resource string, data []byte) (string, error) {
-	var items []pageapi.Check
+// itemsIn are the checks in data, a value of resource.
+func itemsIn(resource string, data []byte) ([]pageapi.Check, error) {
 	if resource == "pr.detail" {
 		var d pageapi.PullRequestDetail
-		if err := json.Unmarshal(data, &d); err != nil {
-			return "", err
-		}
-		items = d.Commit.Checks.Items
-	} else {
-		var c pageapi.PullRequestChecks
-		if err := json.Unmarshal(data, &c); err != nil {
-			return "", err
-		}
-		items = c.Checks.Items
+		err := json.Unmarshal(data, &d)
+		return d.Commit.Checks.Items, err
 	}
-	if len(items) != 1 {
-		return "", nil
-	}
-	return string(items[0].Status), nil
+	var c pageapi.PullRequestChecks
+	err := json.Unmarshal(data, &c)
+	return c.Checks.Items, err
 }
 
 // checksWatch is a watch of pr.checks and every status it showed.
@@ -223,10 +253,11 @@ func (w *checksWatch) until(t *testing.T, status string) {
 		if m.Error != "" {
 			t.Fatalf("the watch failed: %s", m.Error)
 		}
-		got, err := statusIn("pr.checks", []byte(m.DataJson))
-		if err != nil {
-			t.Fatal(err)
+		items, err := itemsIn("pr.checks", []byte(m.DataJson))
+		if err != nil || len(items) != 1 {
+			t.Fatalf("the watch showed %s: %v", m.DataJson, err)
 		}
+		got := string(items[0].Status)
 		if w.shown = append(w.shown, got); got == status {
 			return
 		}

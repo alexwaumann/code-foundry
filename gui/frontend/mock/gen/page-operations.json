@@ -907,6 +907,20 @@
     "Check": {
       "fields": [
         {
+          "name": "id",
+          "type": "string"
+        },
+        {
+          "name": "checkRunId",
+          "type": "number",
+          "optional": true
+        },
+        {
+          "name": "workflowRunId",
+          "type": "number",
+          "optional": true
+        },
+        {
           "name": "name",
           "type": "string"
         },

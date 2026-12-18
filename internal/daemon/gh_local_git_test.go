@@ -136,7 +136,7 @@ func TestGhLocalGitBridgeEndToEndAndPerf(t *testing.T) {
 
 	// Seed cached FullPullRequest in SQLite gh_activity so Store.PullRequestDiff knows base+head.
 	seedFull := func(slug string, number int, base, head string) {
-		payload := fmt.Sprintf(`{"v":3,"data":{"pullRequest":{"number":%d,"repo":%q,"baseSha":%q,"headSha":%q,"state":"OPEN"},"fetchedAt":"2026-11-25T00:00:00Z"}}`,
+		payload := fmt.Sprintf(`{"v":4,"data":{"pullRequest":{"number":%d,"repo":%q,"baseSha":%q,"headSha":%q,"state":"OPEN"},"fetchedAt":"2026-11-25T00:00:00Z"}}`,
 			number, slug, base, head)
 		if _, err := sqldb.ExecContext(ctx,
 			`INSERT INTO gh_activity (key, fetched_at, payload) VALUES (?, ?, ?)

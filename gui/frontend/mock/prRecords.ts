@@ -33,6 +33,7 @@ export function checkProvider(app: string, url: string): string {
 
 /** command.CheckOf, of a CheckRun as JSON. */
 const checkOf = (c: Json) => ({
+  id: str(c.id), ...(num(c.checkRunId) ? { checkRunId: num(c.checkRunId) } : {}), ...(num(c.workflowRunId) ? { workflowRunId: num(c.workflowRunId) } : {}),
   name: c.name, workflow: c.workflow, app: c.app, provider: checkProvider(str(c.app), str(c.url)), status: c.status ?? "", conclusion: c.conclusion ?? "",
   description: c.description, url: c.url, startedAt: c.startedAt, endedAt: c.completedAt,
 });

@@ -1424,7 +1424,14 @@ type CheckRun struct {
 	StartedAt   *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=started_at,json=startedAt,proto3" json:"started_at,omitempty"`
 	CompletedAt *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=completed_at,json=completedAt,proto3" json:"completed_at,omitempty"`
 	// The GitHub App that made a check run ("github-actions"); empty for commit statuses.
-	App           string `protobuf:"bytes,9,opt,name=app,proto3" json:"app,omitempty"`
+	App string `protobuf:"bytes,9,opt,name=app,proto3" json:"app,omitempty"`
+	// Which check of the commit it is, the same in every read: a check run's GitHub node id, a
+	// commit status's context.
+	Id string `protobuf:"bytes,10,opt,name=id,proto3" json:"id,omitempty"`
+	// GitHub's number of a check run (of GitHub Actions, the job's); 0 for a commit status.
+	CheckRunId int64 `protobuf:"varint,11,opt,name=check_run_id,json=checkRunId,proto3" json:"check_run_id,omitempty"`
+	// GitHub's number of the run of GitHub Actions that the job is part of; 0 otherwise.
+	WorkflowRunId int64 `protobuf:"varint,12,opt,name=workflow_run_id,json=workflowRunId,proto3" json:"workflow_run_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1520,6 +1527,27 @@ func (x *CheckRun) GetApp() string {
 		return x.App
 	}
 	return ""
+}
+
+func (x *CheckRun) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *CheckRun) GetCheckRunId() int64 {
+	if x != nil {
+		return x.CheckRunId
+	}
+	return 0
+}
+
+func (x *CheckRun) GetWorkflowRunId() int64 {
+	if x != nil {
+		return x.WorkflowRunId
+	}
+	return 0
 }
 
 type GetViewerRequest struct {
@@ -6179,7 +6207,7 @@ const file_codefoundry_v1_gh_proto_rawDesc = "" +
 	"\x05state\x18\x02 \x01(\x0e2&.codefoundry.v1.PullRequestReviewStateR\x05state\x12=\n" +
 	"\fsubmitted_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\vsubmittedAt\x12\x1d\n" +
 	"\n" +
-	"commit_sha\x18\x04 \x01(\tR\tcommitSha\"\xf0\x02\n" +
+	"commit_sha\x18\x04 \x01(\tR\tcommitSha\"\xca\x03\n" +
 	"\bCheckRun\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x1a\n" +
 	"\bworkflow\x18\x02 \x01(\tR\bworkflow\x123\n" +
@@ -6192,7 +6220,12 @@ const file_codefoundry_v1_gh_proto_rawDesc = "" +
 	"\n" +
 	"started_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\tstartedAt\x12=\n" +
 	"\fcompleted_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\vcompletedAt\x12\x10\n" +
-	"\x03app\x18\t \x01(\tR\x03app\"\x12\n" +
+	"\x03app\x18\t \x01(\tR\x03app\x12\x0e\n" +
+	"\x02id\x18\n" +
+	" \x01(\tR\x02id\x12 \n" +
+	"\fcheck_run_id\x18\v \x01(\x03R\n" +
+	"checkRunId\x12&\n" +
+	"\x0fworkflow_run_id\x18\f \x01(\x03R\rworkflowRunId\"\x12\n" +
 	"\x10GetViewerRequest\"\xc5\x01\n" +
 	"\x11GetViewerResponse\x120\n" +
 	"\x06viewer\x18\x01 \x01(\v2\x18.codefoundry.v1.GhViewerR\x06viewer\x12$\n" +

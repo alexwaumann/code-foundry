@@ -62,10 +62,14 @@ Useful commands: `thread.send` (a message into a thread: `"Send failure to Claud
 context thread and an `id` of another thread it is that thread's message and needs `reply`:
 `wanted` or `none`),
 `pr.checks` (a pull request's checks, `--json` shape `{repo, number, url, headSha,
-checks: {state, total, passed, failed, pending, skipped, items: [{name, workflow, status,
-conclusion, app, provider, url, startedAt, endedAt}], more}, fetchedAt, error}`, all on
-`headSha`; `more: true` when that commit has more checks than are listed, so read "all passed"
-from the counts, never from `items`), `thread.get`, `thread.list`, `project.list`. A plugin that only needs
+checks: {state, total, passed, failed, pending, skipped, items: [{id, checkRunId?,
+workflowRunId?, name, workflow, status, conclusion, app, provider, url, startedAt, endedAt}],
+more}, fetchedAt, error}`, all on `headSha`; `more: true` when that commit has more checks than
+are listed, so read "all passed" from the counts, never from `items`. `id` is the same check in
+every read and watch, also in `pr.detail` (a check run's GitHub node id, a commit status's
+name): key rows by it, and a job run again comes as a new `id`. `checkRunId` is the number
+GitHub's REST API takes for the check run (of GitHub Actions, the job: its log), `workflowRunId`
+that of the Actions run (its re-runs); both are left out for a commit status), `thread.get`, `thread.list`, `project.list`. A plugin that only needs
 GitHub can also run `gh` itself (with the user's login).
 
 **`pr.checks` and how fresh GitHub data is.** The daemon polls GitHub every

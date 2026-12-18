@@ -336,6 +336,13 @@ message CheckRun {
   google.protobuf.Timestamp completed_at = 8;
   // The GitHub App that made a check run ("github-actions"); empty for commit statuses.
   string app = 9;
+  // Which check of the commit it is, the same in every read: a check run's GitHub node id, a
+  // commit status's context.
+  string id = 10;
+  // GitHub's number of a check run (of GitHub Actions, the job's); 0 for a commit status.
+  int64 check_run_id = 11;
+  // GitHub's number of the run of GitHub Actions that the job is part of; 0 otherwise.
+  int64 workflow_run_id = 12;
 }
 
 message GetViewerRequest {}

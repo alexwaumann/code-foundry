@@ -319,14 +319,21 @@ type Review struct {
 // CheckRun is one check on a commit: a check run (GitHub Actions job, app check) or a
 // legacy commit status context mapped onto the same shape.
 type CheckRun struct {
-	Name        string          `json:"name"`
-	Workflow    string          `json:"workflow,omitempty"`
-	Status      CheckStatus     `json:"status"`
-	Conclusion  CheckConclusion `json:"conclusion,omitempty"`
-	URL         string          `json:"url,omitempty"`
-	Description string          `json:"description,omitempty"`
-	StartedAt   time.Time       `json:"startedAt,omitzero"`
-	CompletedAt time.Time       `json:"completedAt,omitzero"`
+	// ID is which check of its commit it is, the same in every read: a check run's GitHub
+	// node id, a commit status's context (a commit has one status of each).
+	ID string `json:"id,omitempty"`
+	// CheckRunID is GitHub's number of a check run (of GitHub Actions, the job's), and
+	// WorkflowRunID that of the run of GitHub Actions it is part of. 0 for a commit status.
+	CheckRunID    int64           `json:"checkRunId,omitempty"`
+	WorkflowRunID int64           `json:"workflowRunId,omitempty"`
+	Name          string          `json:"name"`
+	Workflow      string          `json:"workflow,omitempty"`
+	Status        CheckStatus     `json:"status"`
+	Conclusion    CheckConclusion `json:"conclusion,omitempty"`
+	URL           string          `json:"url,omitempty"`
+	Description   string          `json:"description,omitempty"`
+	StartedAt     time.Time       `json:"startedAt,omitzero"`
+	CompletedAt   time.Time       `json:"completedAt,omitzero"`
 	// App is the slug of the GitHub App that made a check run ("github-actions");
 	// empty for a commit status, and in caches written before it was fetched.
 	App string `json:"app,omitempty"`

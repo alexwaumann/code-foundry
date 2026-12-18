@@ -31,6 +31,8 @@ type stateCountJSON struct {
 type contextNodeJSON struct {
 	Typename string `json:"__typename"`
 	// CheckRun
+	ID          string    `json:"id"`
+	DatabaseID  int64     `json:"databaseId"`
 	Name        string    `json:"name"`
 	Status      string    `json:"status"`
 	Conclusion  string    `json:"conclusion"`
@@ -42,7 +44,8 @@ type contextNodeJSON struct {
 			Slug string `json:"slug"`
 		} `json:"app"`
 		WorkflowRun *struct {
-			Workflow struct {
+			DatabaseID int64 `json:"databaseId"`
+			Workflow   struct {
 				Name string `json:"name"`
 			} `json:"workflow"`
 		} `json:"workflowRun"`
@@ -349,6 +352,8 @@ func mapContext(n *contextNodeJSON) (CheckRun, bool) {
 	switch n.Typename {
 	case "CheckRun":
 		run := CheckRun{
+			ID:          n.ID,
+			CheckRunID:  n.DatabaseID,
 			Name:        n.Name,
 			Status:      CheckStatus(n.Status),
 			Conclusion:  CheckConclusion(n.Conclusion),
@@ -358,6 +363,7 @@ func mapContext(n *contextNodeJSON) (CheckRun, bool) {
 		}
 		if n.CheckSuite != nil && n.CheckSuite.WorkflowRun != nil {
 			run.Workflow = n.CheckSuite.WorkflowRun.Workflow.Name
+			run.WorkflowRunID = n.CheckSuite.WorkflowRun.DatabaseID
 		}
 		if n.CheckSuite != nil && n.CheckSuite.App != nil {
 			run.App = n.CheckSuite.App.Slug
@@ -365,6 +371,7 @@ func mapContext(n *contextNodeJSON) (CheckRun, bool) {
 		return run, true
 	case "StatusContext":
 		run := CheckRun{
+			ID:          n.Context, // GitHub keeps one status of each context on a commit
 			Name:        n.Context,
 			URL:         n.TargetURL,
 			Description: n.Description,
@@ -393,7 +400,8 @@ func runBucket(r CheckRun) checkBucket {
 }
 
 // sortRuns orders checks for display: failed, pending, passed, skipped; then by
-// workflow and name. The sort is stable so equal keys keep GitHub's order.
+// workflow and name, and two of the same name (a job run again, the jobs of a matrix) by
+// id, so two reads of the same checks list them in the same order.
 func sortRuns(runs []CheckRun) {
 	sort.SliceStable(runs, func(i, j int) bool {
 		bi, bj := runBucket(runs[i]), runBucket(runs[j])
@@ -403,6 +411,9 @@ func sortRuns(runs []CheckRun) {
 		if runs[i].Workflow != runs[j].Workflow {
 			return runs[i].Workflow < runs[j].Workflow
 		}
-		return runs[i].Name < runs[j].Name
+		if runs[i].Name != runs[j].Name {
+			return runs[i].Name < runs[j].Name
+		}
+		return runs[i].ID < runs[j].ID
 	})
 }

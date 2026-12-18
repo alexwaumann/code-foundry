@@ -105,6 +105,7 @@ func TestCheckRowsLand(t *testing.T) {
 		"the new head, asked for earlier":         {rows("a", 3, StatusQueued), rows("b", 2, StatusQueued), "b", true, true, next},
 		"a late answer from the old head":         {rows("b", 3, StatusQueued), rows("a", 2, StatusInProgress), "b", false, false, held},
 		"two commits, neither the head":           {rows("c", 3, StatusQueued), rows("a", 2, StatusInProgress), "b", false, false, next},
+		"a job run again":                         {rows("a", 1, StatusCompleted), func() checksCopy { c := rows("a", 2, StatusCompleted); c.runs[0].ID = "again"; return c }(), "a", true, true, next},
 		"incomplete now":                          {rows("a", 1, StatusQueued), incomplete(rows("a", 2, StatusQueued)), "a", true, true, next},
 	}
 	for name, tt := range tests {
