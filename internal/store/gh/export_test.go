@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"sync"
 	"testing"
 	"time"
 
@@ -73,4 +74,70 @@ func (o byHand) GraphQL(ctx context.Context, q string, vars map[string]any) (jso
 	// the action did, because that is asked for again, does so each time.
 	time.Sleep(5 * time.Millisecond)
 	return o.fakeWriter.GraphQL(ctx, q, vars)
+}
+
+// CheckGate is NewFakeGitHub with the one check of o/web#1 queued, one pending of one, until
+// Run starts it: the counts stay the same. Hold has GitHub's next answer to an operation, as it
+// was when asked for, wait until Release.
+type CheckGate struct {
+	mu            sync.Mutex
+	g             *fakeGitHub
+	op            string
+	held, release chan struct{}
+	released      sync.Once
+}
+
+func NewCheckGate() (func(*Options), *CheckGate) {
+	gate, config := &CheckGate{}, NewFakeGitHub()
+	return func(o *Options) {
+		config(o)
+		h := o.Runner.(byHand)
+		h.g.setCheckStatus(string(StatusQueued))
+		h.g.edit("PR_1", func(p *PullRequest) { p.Checks = CheckRollup{State: RollupPending, Total: 1, Pending: 1} })
+		gate.mu.Lock()
+		gate.g = h.g
+		gate.mu.Unlock()
+		h.fakeRunner.setDoc(func(op, doc string, vars map[string]any) (json.RawMessage, error) {
+			data, err := h.g.respond(op, doc, vars)
+			gate.mu.Lock()
+			hold := op == gate.op
+			if hold {
+				gate.op = ""
+			}
+			held, release := gate.held, gate.release
+			gate.mu.Unlock()
+			if hold {
+				close(held)
+				<-release
+			}
+			return data, err
+		})
+	}, gate
+}
+
+// Run has the check run, as it goes from the queue to a runner.
+func (c *CheckGate) Run() { c.Set(StatusInProgress) }
+
+// Set gives the check the status st.
+func (c *CheckGate) Set(st CheckStatus) {
+	c.mu.Lock()
+	g := c.g
+	c.mu.Unlock()
+	g.setCheckStatus(string(st))
+}
+
+// Hold has the next answer to op wait until Release. The channel is closed once GitHub answered.
+func (c *CheckGate) Hold(op string) <-chan struct{} {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.op, c.held, c.release = op, make(chan struct{}), make(chan struct{})
+	return c.held
+}
+
+// Release lets the answer held go, once.
+func (c *CheckGate) Release() {
+	c.mu.Lock()
+	release := c.release
+	c.mu.Unlock()
+	c.released.Do(func() { close(release) })
 }

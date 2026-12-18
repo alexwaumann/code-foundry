@@ -735,7 +735,7 @@ func (s *Store) fetchChecksOnly(ctx context.Context, k fullKey, base fullEntry, 
 		d.Checks = runs
 		d.ChecksTruncated = truncated
 	})
-	rows := s.landRows(k, checksCopy{head: page.SHA, rollup: page.Rollup, runs: runs, truncated: truncated, err: lastError, at: now, seq: fetchSeq}, true)
+	_, rows := s.landRows(k, checksCopy{head: page.SHA, rollup: page.Rollup, runs: runs, truncated: truncated, err: lastError, at: now, seq: fetchSeq}, true)
 	return s.fullLanded(ctx, k, l, announce, rows...), nil
 }
 
@@ -800,7 +800,7 @@ func (s *Store) fetchFull(ctx context.Context, k fullKey, announce bool) (FullPu
 	d.ChecksTruncated = truncated
 	d.FetchedAt = s.opts.Now()
 	l := s.full.land(k, d, fetchSeq)
-	rows := s.landRows(k, checksCopy{head: d.PullRequest.HeadSHA, rollup: page.Rollup, runs: runs, truncated: truncated, err: d.LastError, at: d.FetchedAt, seq: fetchSeq}, true)
+	_, rows := s.landRows(k, checksCopy{head: d.PullRequest.HeadSHA, rollup: page.Rollup, runs: runs, truncated: truncated, err: d.LastError, at: d.FetchedAt, seq: fetchSeq}, true)
 	return s.fullLanded(ctx, k, l, announce, rows...), nil
 }
 

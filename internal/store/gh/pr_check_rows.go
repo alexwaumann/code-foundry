@@ -17,7 +17,12 @@ import (
 //
 // A request's answer lands unless one sent after it already did, or it is of another commit
 // than the pull request's head while the rows held are of the head: a read that started
-// before a push and ends after it does not take the place of the new commit's checks.
+// before a push and ends after it does not take the place of the new commit's checks. The
+// head's rows take the place of another commit's, whenever they were asked for.
+//
+// Every request answers with what the record holds once its own rows went to land (land's
+// now): its own, or the rows that won over them. A late answer is never handed on to who asked,
+// nor published, after a newer one was.
 //
 // Rows that changed, also with the same counts (a check that waited runs now), are told to
 // who reads them: PullRequestUpdated to those who follow the pull request, and
@@ -84,13 +89,18 @@ func (c *checksCache) newer(k fullKey, head string, seq uint64) (checksCopy, boo
 }
 
 // land stores e unless the copy held is the answer to a later request, or is of head, the pull
-// request's head now, while e is not. changed: what a reader sees moved.
-func (c *checksCache) land(k fullKey, e checksCopy, head string) (changed bool) {
+// request's head now, while e is not (takes). now is what a reader of e's request is to have:
+// e when it landed, else the copy held when that is of e's commit or of the head, else e.
+// changed: what a reader sees moved.
+func (c *checksCache) land(k fullKey, e checksCopy, head string) (now checksCopy, changed bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	old, ok := c.m[k]
-	if ok && (old.seq > e.seq || head != "" && old.head == head && e.head != head) {
-		return false
+	if ok && !takes(old, e, head) {
+		if old.head == e.head || old.head == head {
+			return old, false
+		}
+		return e, false
 	}
 	if c.m == nil {
 		c.m = map[fullKey]checksCopy{}
@@ -107,16 +117,30 @@ func (c *checksCache) land(k fullKey, e checksCopy, head string) (changed bool) 
 		}
 		delete(c.m, oldest)
 	}
-	return !ok || !old.sameRows(e)
+	return e, !ok || !old.sameRows(e)
 }
 
-// landRows lands c, what a request read of k's checks, and returns the events for who reads them
-// when that changed them. The record has the answer of that request by then, so it knows the
-// head. ownDetail: the caller tells the detail itself (fullLanded).
-func (s *Store) landRows(k fullKey, c checksCopy, ownDetail bool) []bus.Event {
+// takes reports whether e, the rows a request read, take the place of old when head is the pull
+// request's head: the head's rows over another commit's, else the later request's.
+func takes(old, e checksCopy, head string) bool {
+	switch {
+	case head != "" && e.head == head && old.head != head:
+		return true
+	case head != "" && old.head == head && e.head != head:
+		return false
+	}
+	return e.seq >= old.seq
+}
+
+// landRows lands c, what a request read of k's checks, and returns the rows that request answers
+// with (checksCache.land) and the events for who reads them when that changed them. The record
+// has the answer of that request by then, so it knows the head. ownDetail: the caller tells the
+// detail itself (fullLanded).
+func (s *Store) landRows(k fullKey, c checksCopy, ownDetail bool) (checksCopy, []bus.Event) {
 	p, _ := s.records.get(k)
-	if !s.checks.land(k, c, p.HeadSHA) {
-		return nil
+	now, changed := s.checks.land(k, c, p.HeadSHA)
+	if !changed {
+		return now, nil
 	}
 	var events []bus.Event
 	s.mu.Lock()
@@ -128,7 +152,7 @@ func (s *Store) landRows(k fullKey, c checksCopy, ownDetail bool) []bus.Event {
 	if e, ok := s.full.entry(k); ok && !ownDetail && e.d.PullRequest.HeadSHA == c.head {
 		events = append(events, detailUpdated(k, false))
 	}
-	return events
+	return now, events
 }
 
 // takeRows puts the rows c into a detail's checks, truncated and lastError. A detail whose fetch

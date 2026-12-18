@@ -1140,8 +1140,10 @@ func (s *Store) fetchPullRequest(ctx context.Context, slug string, number int) (
 	d := PullRequestDetail{PullRequest: pr, Checks: runs, ChecksTruncated: truncated, FetchedAt: s.opts.Now()}
 	k := fullKey{slug, number}
 	o, current := s.prDetails.land(k, d, fetchSeq)
-	s.show(fullKey{}, o, s.landRows(k, checksCopy{head: pr.HeadSHA, rollup: page.Rollup, runs: runs, truncated: truncated, at: d.FetchedAt, seq: fetchSeq}, false)...)
-	d.PullRequest = o.pr
+	rows, events := s.landRows(k, checksCopy{head: pr.HeadSHA, rollup: page.Rollup, runs: runs, truncated: truncated, at: d.FetchedAt, seq: fetchSeq}, false)
+	s.show(fullKey{}, o, events...)
+	// The rows of the pull request as it is shown now: these, or those that won over them.
+	d = rows.detail(o.pr)
 	if !current {
 		return d, nil // a row says nothing of its order, so it would be read as current
 	}
