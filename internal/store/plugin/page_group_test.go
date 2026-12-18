@@ -146,8 +146,12 @@ func stocked(t *testing.T, shelves map[string]*shelf) *stock {
 	}
 	e := testOps(t, func(b *bus.Bus) []plugin.Provider {
 		s.bus = b
-		return []plugin.Provider{plugin.Watched(onBranch, fake[pageapi.PRBranchArgs]{read: s.read, changes: s.changes})}
+		return []plugin.Provider{
+			plugin.Watched(onBranch, fake[pageapi.PRBranchArgs]{read: s.read, changes: s.changes}),
+			plugin.Watched(elsewhere, fake[pageapi.PRBranchArgs]{read: s.read, changes: s.changes}),
+		}
 	})
+	e.opts.Operations = append(e.opts.Operations, stocking.Operation, shelving.Operation)
 	e.start()
 	s.m = e.m
 	return s
@@ -167,6 +171,15 @@ func (s *stock) commit(things string, events ...bus.Event) {
 	}
 	bus.Commit(s.bus, func() { s.now.Store(&next) }, events...)
 }
+
+var (
+	// elsewhere is the shelves through another read, which no action of the stock changes.
+	elsewhere = pageapi.NewWatch[pageapi.PRBranchArgs, value]("test.elsewhere", pageapi.AnyPage)
+	// stocking is an action that changes the shelves as test.branch shows them.
+	stocking = pageapi.NewAction[pageapi.None, pageapi.None]("test.stock", pageapi.AnyPage, onBranch.Name)
+	// shelving is an action that changes no read.
+	shelving = pageapi.NewAction[pageapi.None, pageapi.None]("test.shelve", pageapi.AnyPage)
+)
 
 // stockPage is a page, and what it shows of each shelf.
 type stockPage struct {
@@ -189,7 +202,8 @@ func (s *stock) page(ctx context.Context, names ...string) *stockPage {
 	return p
 }
 
-// change starts to watch some, and ends the watch of others.
+// change starts to watch some, and ends the watch of others. A name that begins with ~ is the
+// shelf through test.elsewhere.
 func (p *stockPage) change(names []string, end ...string) {
 	p.t.Helper()
 	var start []plugin.PageWatch
@@ -202,7 +216,11 @@ func (p *stockPage) change(names []string, end ...string) {
 	for _, name := range names {
 		p.last++
 		p.ids[name] = p.last
-		start = append(start, plugin.PageWatch{ID: p.last, Resource: "test.branch", ArgsJSON: shelfArgs(name)})
+		resource, shelf := onBranch.Name, name
+		if rest, ok := strings.CutPrefix(name, "~"); ok {
+			resource, shelf = elsewhere.Name, rest
+		}
+		start = append(start, plugin.PageWatch{ID: p.last, Resource: resource, ArgsJSON: shelfArgs(shelf)})
 	}
 	if err := p.m.ChangePageWatches(p.session, start, over); err != nil {
 		p.t.Fatal(err)

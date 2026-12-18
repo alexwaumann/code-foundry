@@ -111,21 +111,22 @@ export class PageWatches {
   /**
    * Resolves once the page was told all that had changed since `began` (Date.now() when its action
    * began) until the call, so that the result of its action can follow. A watch that the action did
-   * not change is not waited for. Whoever calls it posts that result next: both go through one
-   * port, which keeps their order. It never fails, and takes settleLimit at most.
+   * not change is not waited for, nor, for a declared `action` (pageapi), one of a read that it does
+   * not declare it changes. Whoever calls it posts that result next: both go through one port,
+   * which keeps their order. It never fails, and takes settleLimit at most.
    */
-  async settled(began?: number): Promise<void> {
+  async settled(began?: number, action?: string): Promise<void> {
     if (!this.watches.size) return;
     const late = new AbortController();
     const timer = setTimeout(() => {
       late.abort();
       this.wake();
     }, settleLimit);
-    await Promise.race([this.upToDate(late.signal, began), new Promise(resolve => { late.signal.addEventListener("abort", resolve); })]);
+    await Promise.race([this.upToDate(late.signal, began, action), new Promise(resolve => { late.signal.addEventListener("abort", resolve); })]);
     clearTimeout(timer);
   }
 
-  private async upToDate(late: AbortSignal, began: number | undefined) {
+  private async upToDate(late: AbortSignal, began: number | undefined, action: string | undefined) {
     const inTime = () => !late.aborted;
     while (this.watches.size && inTime()) {
       const { live } = this;
@@ -134,7 +135,7 @@ export class PageWatches {
       if (!live && !this.shown.size) return;
       // A daemon from before this call has no number to wait for.
       const number = live && !this.changing
-        ? await settlePageWatches(live.session, live.signal, began).catch((err: unknown) => isOutdatedDaemon(err) ? 0 : undefined)
+        ? await settlePageWatches(live.session, live.signal, began, action).catch((err: unknown) => isOutdatedDaemon(err) ? 0 : undefined)
         : undefined;
       if (live && number !== undefined) {
         while (this.live === live && inTime() && (live.number < number || this.restart)) await this.another();

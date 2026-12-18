@@ -144,9 +144,16 @@ func (p *page) act(t *testing.T, name string, args map[string]any) (result strin
 // settle takes what the page has when an action of it resolves now.
 func (p *page) settle(t *testing.T) {
 	t.Helper()
+	p.settleFor(t, "")
+}
+
+// settleFor is settle for the page's own action of that name, which waits only for what the
+// action declares it changes, as the window has it wait.
+func (p *page) settleFor(t *testing.T, action string) {
+	t.Helper()
 	for {
 		began := time.Now()
-		res, err := p.d.Plugin.SettlePageWatches(t.Context(), connect.NewRequest(&v1.SettlePageWatchesRequest{Session: session}))
+		res, err := p.d.Plugin.SettlePageWatches(t.Context(), connect.NewRequest(&v1.SettlePageWatchesRequest{Session: session, Action: action}))
 		if err != nil {
 			t.Fatal(err)
 		}

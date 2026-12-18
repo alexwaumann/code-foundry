@@ -26,54 +26,54 @@ var (
 	PRChecks = watch[PRChecksArgs, PullRequestChecks]("pr.checks", AnyPage, "A pull request's checks. Without repo and number they are those of a thread's pull request: the thread of a plugin's tab, or the one that asks at the command line. While they run, a watch gives a new value each time they move, and fetchedAt moves with each.")
 
 	// PRRefresh is pr.refresh.
-	PRRefresh = action[PullRequestTarget, None]("pr.refresh", AnyPage, "Fetches the pull request from GitHub now.")
+	PRRefresh = action[PullRequestTarget, None]("pr.refresh", AnyPage, changes("pr.branch", "pr.checks", "pr.dashboard", "pr.detail", "pr.get"), "Fetches the pull request from GitHub now.")
 	// PRReady is pr.ready.
-	PRReady = action[PullRequestTarget, None]("pr.ready", AnyPage, "Marks a draft ready for review.")
+	PRReady = action[PullRequestTarget, None]("pr.ready", AnyPage, changes("pr.branch", "pr.dashboard", "pr.detail", "pr.get"), "Marks a draft ready for review.")
 	// PRDraft is pr.draft.
-	PRDraft = action[PullRequestTarget, None]("pr.draft", AnyPage, "Turns the pull request back into a draft.")
+	PRDraft = action[PullRequestTarget, None]("pr.draft", AnyPage, changes("pr.branch", "pr.dashboard", "pr.detail", "pr.get"), "Turns the pull request back into a draft.")
 	// PRClose is pr.close.
-	PRClose = action[PullRequestTarget, None]("pr.close", AnyPage, "Closes the pull request.")
+	PRClose = action[PullRequestTarget, None]("pr.close", AnyPage, changes("pr.branch", "pr.dashboard", "pr.detail", "pr.get"), "Closes the pull request.")
 	// PRReopen is pr.reopen.
-	PRReopen = action[PullRequestTarget, None]("pr.reopen", AnyPage, "Reopens the pull request.")
+	PRReopen = action[PullRequestTarget, None]("pr.reopen", AnyPage, changes("pr.branch", "pr.dashboard", "pr.detail", "pr.get"), "Reopens the pull request.")
 	// PRRevert is pr.revert.
-	PRRevert = action[PullRequestTarget, *RevertOutcome]("pr.revert", AnyPage, "Opens a pull request that reverts a merged one.")
+	PRRevert = action[PullRequestTarget, *RevertOutcome]("pr.revert", AnyPage, changes("pr.branch", "pr.dashboard"), "Opens a pull request that reverts a merged one.")
 	// PRMerge is pr.merge.
-	PRMerge = action[PRMergeArgs, *MergeOutcome]("pr.merge", AnyPage, "Merges the pull request if its head is still the commit shown.")
+	PRMerge = action[PRMergeArgs, *MergeOutcome]("pr.merge", AnyPage, changes("pr.branch", "pr.dashboard", "pr.detail", "pr.get", "repo.activity"), "Merges the pull request if its head is still the commit shown.")
 	// PRAutoMerge is pr.auto-merge.
-	PRAutoMerge = action[PRAutoMergeArgs, None]("pr.auto-merge", AnyPage, "Merges the pull request once its requirements are met, or stops waiting with off.")
+	PRAutoMerge = action[PRAutoMergeArgs, None]("pr.auto-merge", AnyPage, changes("pr.branch", "pr.dashboard", "pr.detail", "pr.get"), "Merges the pull request once its requirements are met, or stops waiting with off.")
 	// PRReview is pr.review.
-	PRReview = action[PRReviewArgs, *ReviewOutcome]("pr.review", AnyPage, "Submits a review. Only an approval may leave the body out.")
+	PRReview = action[PRReviewArgs, *ReviewOutcome]("pr.review", AnyPage, changes("pr.branch", "pr.dashboard", "pr.detail", "pr.get", "pr.reviewers"), "Submits a review. Only an approval may leave the body out.")
 	// PRReviewRequest is pr.review.request.
-	PRReviewRequest = action[PRReviewRequestArgs, None]("pr.review.request", AnyPage, "Asks somebody for a review, or takes the request back.")
+	PRReviewRequest = action[PRReviewRequestArgs, None]("pr.review.request", AnyPage, changes("pr.branch", "pr.dashboard", "pr.detail", "pr.get", "pr.reviewers"), "Asks somebody for a review, or takes the request back.")
 	// PRComment is pr.comment.
-	PRComment = action[PRCommentArgs, None]("pr.comment", AnyPage, "Comments on the pull request.")
+	PRComment = action[PRCommentArgs, None]("pr.comment", AnyPage, changes("pr.branch", "pr.dashboard", "pr.detail", "pr.get"), "Comments on the pull request.")
 	// PRCheckbox is pr.checkbox.
-	PRCheckbox = action[PRCheckboxArgs, None]("pr.checkbox", AnyPage, "Ticks or clears a task in the description.")
+	PRCheckbox = action[PRCheckboxArgs, None]("pr.checkbox", AnyPage, changes("pr.branch", "pr.dashboard", "pr.detail", "pr.get"), "Ticks or clears a task in the description.")
 
 	// PRShow is pr.show.
-	PRShow = navigation[PullRequestTarget, NavigationResult]("pr.show", AnyPage, "Opens the pull request in a tab.")
+	PRShow = navigation[PullRequestTarget, NavigationResult]("pr.show", AnyPage, changes(), "Opens the pull request in a tab.")
 	// PRDiffShow is pr.diff.show.
-	PRDiffShow = navigation[PRDiffShowArgs, NavigationResult]("pr.diff.show", AnyPage, "Opens the pull request's diff in a tab, at a file.")
+	PRDiffShow = navigation[PRDiffShowArgs, NavigationResult]("pr.diff.show", AnyPage, changes(), "Opens the pull request's diff in a tab, at a file.")
 	// PRSearchOpen is pr.search.open.
-	PRSearchOpen = navigation[PRSearchOpenArgs, None]("pr.search.open", AnyPage, "Opens the dashboard's project search on GitHub.")
+	PRSearchOpen = navigation[PRSearchOpenArgs, None]("pr.search.open", AnyPage, changes(), "Opens the dashboard's project search on GitHub.")
 	// PRGithubOpen is pr.github.open.
-	PRGithubOpen = navigation[PullRequestTarget, None]("pr.github.open", AnyPage, "Opens the pull request on GitHub.")
+	PRGithubOpen = navigation[PullRequestTarget, None]("pr.github.open", AnyPage, changes(), "Opens the pull request on GitHub.")
 	// PRLinkOpen is pr.link.open.
-	PRLinkOpen = navigation[PRLinkOpenArgs, None]("pr.link.open", AnyPage, "Opens a link found in this pull request. Other sites require a host prompt.")
+	PRLinkOpen = navigation[PRLinkOpenArgs, None]("pr.link.open", AnyPage, changes(), "Opens a link found in this pull request. Other sites require a host prompt.")
 	// PRLinkCopy is pr.link.copy.
-	PRLinkCopy = navigation[PullRequestTarget, None]("pr.link.copy", AnyPage, "Copies the pull request's link.")
+	PRLinkCopy = navigation[PullRequestTarget, None]("pr.link.copy", AnyPage, changes(), "Copies the pull request's link.")
 	// PRBranchCopy is pr.branch.copy.
-	PRBranchCopy = navigation[PullRequestRevision, None]("pr.branch.copy", AnyPage, "Copies the host's branch name for the expected head.")
+	PRBranchCopy = navigation[PullRequestRevision, None]("pr.branch.copy", AnyPage, changes(), "Copies the host's branch name for the expected head.")
 	// PRThreadLink is pr.thread.link.
-	PRThreadLink = navigation[PullRequestTarget, None]("pr.thread.link", AnyPage, "Links the pull request to a thread the user picks.")
+	PRThreadLink = navigation[PullRequestTarget, None]("pr.thread.link", AnyPage, changes("thread.get", "thread.list"), "Links the pull request to a thread the user picks.")
 	// PRThreadAsk is pr.thread.ask.
-	PRThreadAsk = navigation[PullRequestTarget, None]("pr.thread.ask", AnyPage, "Asks a thread the user picks about the pull request.")
+	PRThreadAsk = navigation[PullRequestTarget, None]("pr.thread.ask", AnyPage, changes("thread.get", "thread.list", "thread.transcript"), "Asks a thread the user picks about the pull request.")
 	// PRThreadExplain is pr.thread.explain.
-	PRThreadExplain = navigation[PullRequestTarget, None]("pr.thread.explain", AnyPage, "Has a thread the user picks explain the pull request.")
+	PRThreadExplain = navigation[PullRequestTarget, None]("pr.thread.explain", AnyPage, changes("thread.get", "thread.list", "thread.transcript"), "Has a thread the user picks explain the pull request.")
 	// PRThreadFix is pr.thread.fix.
-	PRThreadFix = navigation[PullRequestTarget, None]("pr.thread.fix", AnyPage, "Has a thread the user picks fix the review's findings.")
+	PRThreadFix = navigation[PullRequestTarget, None]("pr.thread.fix", AnyPage, changes("thread.get", "thread.list", "thread.transcript"), "Has a thread the user picks fix the review's findings.")
 	// PRThreadTask is pr.thread.task.
-	PRThreadTask = navigation[PRThreadTaskArgs, None]("pr.thread.task", AnyPage, "Gives a thread the user picks one task of the pull request.")
+	PRThreadTask = navigation[PRThreadTaskArgs, None]("pr.thread.task", AnyPage, changes("thread.get", "thread.list", "thread.transcript"), "Gives a thread the user picks one task of the pull request.")
 )
 
 // PullRequestTarget names a pull request.

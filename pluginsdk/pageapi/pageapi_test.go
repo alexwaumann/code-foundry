@@ -36,6 +36,11 @@ func TestDeclarations(t *testing.T) {
 			if op.Kind == Read && op.result == reflect.TypeFor[None]() {
 				t.Error("a read without a result")
 			}
+			for _, name := range op.Changes() {
+				if read, ok := Lookup(name); !ok || !read.Watch {
+					t.Errorf("changes %q, which is no read that a page can watch", name)
+				}
+			}
 		})
 	}
 }

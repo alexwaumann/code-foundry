@@ -2,6 +2,7 @@ import { timestampMs } from "@bufbuild/protobuf/wkt";
 /** Everything that one page watches, on one stream (internal/store/plugin page_watches.go). */
 import { Code, ConnectError } from "@connectrpc/connect";
 import type { ChangePageWatchesRequest, PageWatch, SettlePageWatchesRequest } from "../src/gen/codefoundry/v1/plugin_pb";
+import { pageOperations } from "../src/api/pageOperations";
 import { pageReadFailed } from "./pageReadFailed";
 import { pageFailureOf, selectedOf, watchWhole, type Marks, type PageCaller, type Whole } from "./pageResources";
 import { declaredArgs, declaredSelection } from "./pageResults";
@@ -17,7 +18,7 @@ const settleWait = 1000;
 interface Value { id: bigint; dataJson?: string; error?: string; code?: string; cleared?: boolean; refused?: boolean }
 interface Watch { id: bigint; feed: Feed; selected: (value: unknown) => unknown; said?: string }
 /** One resource with its arguments, read once for all of the page's watches of it. */
-interface Feed extends Marks { key: string; area: string; stop: AbortController; watches: Set<Watch>; latest?: Whole; shown?: boolean; group?: Group | undefined; /** The changes that the page has of it. */ given: number }
+interface Feed extends Marks { key: string; resource: string; area: string; stop: AbortController; watches: Set<Watch>; latest?: Whole; shown?: boolean; group?: Group | undefined; /** The changes that the page has of it. */ given: number }
 /** Feeds that changed together. The page hears of none before all that it shows were read again, or pageWait has passed (page_group.go). */
 interface Group { feeds: Set<Feed>; timer: ReturnType<typeof setTimeout> }
 
@@ -50,12 +51,13 @@ class Session {
     for (const watch of start) this.start(watch);
   }
 
-  /** The number of the message that has all that has changed by now (SettlePageWatches). */
-  async settled(began?: number) {
+  /** The number of the message that has all that has changed by now (SettlePageWatches), of the reads in `of` if given. */
+  async settled(began?: number, of?: readonly string[]) {
     // A change is heard of in the task that it is made in (outdate), so in the next one all are.
     await new Promise(resolve => { setImmediate(resolve); });
     // One whose last change came before the action began is none of the action's.
-    const need = [...this.feeds.values()].filter(feed => began === undefined || (feed.changedAt ?? 0) >= began).map(feed => ({ feed, number: feed.changed }));
+    // Nor is one of a read that the action does not declare it changes.
+    const need = [...this.feeds.values()].filter(feed => (began === undefined || (feed.changedAt ?? 0) >= began) && (!of || of.includes(feed.resource))).map(feed => ({ feed, number: feed.changed }));
     return await new Promise<bigint>(resolve => {
       const done = () => {
         clearTimeout(late);
@@ -80,7 +82,7 @@ class Session {
       const key = JSON.stringify([resource, declaredArgs(resource, argsJson, caller.thread)]);
       if (this.watches.size >= maxWatches) throw pageReadFailed(`this page already has ${String(maxWatches)} watches, the most it may have; end some, or watch only what is in view`, "too-many");
       const there = this.feeds.get(key);
-      const feed: Feed = there ?? { key, area: resource.slice(0, resource.indexOf(".")), stop: new AbortController(), watches: new Set(), changed: 0, has: 0, given: 0 };
+      const feed: Feed = there ?? { key, resource, area: resource.slice(0, resource.indexOf(".")), stop: new AbortController(), watches: new Set(), changed: 0, has: 0, given: 0 };
       const watch: Watch = { id, feed, selected };
       this.watches.set(id, watch);
       feed.watches.add(watch);
@@ -262,5 +264,7 @@ export function changePageWatches(world: World, q: ChangePageWatchesRequest) {
 export async function settlePageWatches(world: World, q: SettlePageWatchesRequest) {
   const session = sessionsOf(world).get(q.session);
   if (!session) throw new ConnectError("the page's watches are over", Code.NotFound);
-  return { number: await session.settled(q.began && timestampMs(q.began)) };
+  // An action that the page may ask for says what it changes; without one, anything may have.
+  const op = q.action ? pageOperations.get(q.action) : undefined;
+  return { number: await session.settled(q.began && timestampMs(q.began), op?.kind === "read" ? undefined : op?.changes) };
 }

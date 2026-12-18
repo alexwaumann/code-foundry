@@ -532,7 +532,8 @@ function DocumentBody({ page, version, identity, tabId, provider, location, setL
         .then(async result => {
           if ((backend || msg.type === "cf:view:invoke") && result.ok && !controller.signal.aborted) {
             call.done = true;
-            await resources.current?.settled(began);
+            // A request to the plugin's backend may have done anything; an action says what it changes.
+            await resources.current?.settled(began, backend ? undefined : command);
           }
           if (controller.signal.aborted) return;
           if (windowPrompt && result.ok && handle.current === port) {

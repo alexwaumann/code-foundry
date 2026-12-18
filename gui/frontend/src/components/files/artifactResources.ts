@@ -165,7 +165,7 @@ export class ArtifactResources {
           (reply, active, answer) => endAction(command, reply, active, answer, { ...this.asks, shown: shown?.signal }))
         : needsOpenPage(command)
           ? this.hold().then(() => readArtifactResource({ ...query, viewId: this.port.id }, signal))
-          : readArtifactResource(query, signal), shown);
+          : readArtifactResource(query, signal), shown, invoke ? command : undefined);
     }
   }
 
@@ -195,9 +195,9 @@ export class ArtifactResources {
   }
 
   /** PageWatches.settled, for an action of the page that another than this one runs. */
-  settled(began?: number) { return this.watches.settled(began); }
+  settled(began?: number, action?: string) { return this.watches.settled(began, action); }
 
-  private async call(id: number, kind: Call, run: (signal: AbortSignal) => Promise<PageResult<unknown>>, asks?: AbortController) {
+  private async call(id: number, kind: Call, run: (signal: AbortSignal) => Promise<PageResult<unknown>>, asks?: AbortController, action?: string) {
     const controller = new AbortController();
     const call: Pending = { controller, kind, asks };
     this.pending.set(id, call);
@@ -206,7 +206,7 @@ export class ArtifactResources {
       const result = await run(controller.signal);
       if (kind === "invoke" && result.ok) {
         call.done = true;
-        await this.settled(began);
+        await this.settled(began, action);
       }
       if (!controller.signal.aborted) this.respond(id, false, result);
     } catch (err) {

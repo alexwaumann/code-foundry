@@ -108,7 +108,7 @@ func types(ops []pageapi.Operation, docs map[string]string) string {
 		if op.Prefetch() {
 			fmt.Fprintf(&prefetches, "\n  | %s", quote(op.Name))
 		}
-		fmt.Fprintf(out, "  /** %s */\n  %s: [%s, %s];\n", op.Doc, quote(op.Name), w.args(op), w.ref(op.Result()))
+		fmt.Fprintf(out, "  /** %s%s */\n  %s: [%s, %s];\n", op.Doc, waitsFor(op), quote(op.Name), w.args(op), w.ref(op.Result()))
 	}
 	var b strings.Builder
 	b.WriteString(header)
@@ -124,6 +124,17 @@ func types(ops []pageapi.Operation, docs map[string]string) string {
 		b.WriteString("\n" + w.named[name])
 	}
 	return b.String()
+}
+
+// waitsFor tells an author which watches the result of an action or a navigation waits for.
+func waitsFor(op pageapi.Operation) string {
+	if op.Kind == pageapi.Read {
+		return ""
+	}
+	if len(op.Changes()) == 0 {
+		return " Changes no watch: the result does not wait."
+	}
+	return " The result waits for the page's watches of " + strings.Join(op.Changes(), ", ") + "."
 }
 
 // writer collects the named types the operations use, in the order they are met.
@@ -266,6 +277,8 @@ export interface PageOperation {
   args: Readonly<Record<string, PageArg>>;
   /** The most bytes the arguments may have as JSON: sharedArgs, and room for each text with a max. */
   argsLimit: number;
+  /** Of an action or a navigation: the watchable reads that it can change, which the result of one waits for. */
+  changes?: readonly string[];
 }
 
 export const sharedArgs = ` + strconv.Itoa(pageapi.SharedArgs) + `;
@@ -289,7 +302,15 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
 		if len(fields) > 0 {
 			b.WriteString("\n    ")
 		}
-		fmt.Fprintf(&b, "},\n    argsLimit: %d,\n  }],\n", op.ArgsLimit())
+		fmt.Fprintf(&b, "},\n    argsLimit: %d,\n", op.ArgsLimit())
+		if op.Kind != pageapi.Read {
+			names := make([]string, 0, len(op.Changes()))
+			for _, name := range op.Changes() {
+				names = append(names, quote(name))
+			}
+			fmt.Fprintf(&b, "    changes: [%s],\n", strings.Join(names, ", "))
+		}
+		b.WriteString("  }],\n")
 	}
 	b.WriteString("]);\n")
 	return b.String()

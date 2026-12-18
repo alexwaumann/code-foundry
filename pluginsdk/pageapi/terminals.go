@@ -11,7 +11,7 @@ var (
 	// TerminalText is terminal.text.
 	TerminalText = watch[TerminalTextArgs, TerminalRows]("terminal.text", AnyPage, "What a terminal shows, as plain text: its screen, or more rows of what scrolled off it. A watch has it at most about ten times a second. Reading and watching leave the terminal as it is: neither resizes it, wakes it or keeps it open.")
 	// TerminalOpen is terminal.open.
-	TerminalOpen = navigation[TerminalTarget, NavigationResult]("terminal.open", AnyPage, "Opens a terminal's tab, or shows the one it has. A thread's quick terminal opens under its thread.")
+	TerminalOpen = navigation[TerminalTarget, NavigationResult]("terminal.open", AnyPage, changes(), "Opens a terminal's tab, or shows the one it has. A thread's quick terminal opens under its thread.")
 )
 
 // TerminalListResult is terminal.list's result.

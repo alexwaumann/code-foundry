@@ -36,6 +36,7 @@ import (
 	"cmp"
 	"reflect"
 	"slices"
+	"strings"
 )
 
 // Kind is what a call does.
@@ -89,7 +90,22 @@ type Operation struct {
 	// Doc says what it does, in one line.
 	Doc          string
 	args, result reflect.Type
+	// changes are the reads that an action or a navigation can change, by name (Changes).
+	changes string
 }
+
+// Changes are the watchable reads whose values an action or a navigation can change, by name.
+// When one that a page asked for has succeeded, the window waits for the page's watches of
+// these, and of no other, to show what changed since it began; one that changes none of them
+// resolves at once. Every action and navigation declares them (changes), and the host's tests
+// fail when one changes a read that it does not name.
+func (o Operation) Changes() []string { return strings.Fields(o.changes) }
+
+// changed is what an action or a navigation declares it can change: watchable reads, by name,
+// or none. It is part of each such declaration, so none can leave it out.
+type changed struct{ names string }
+
+func changes(names ...string) changed { return changed{strings.Join(names, " ")} }
 
 // ReadOp is a read that cannot be watched, with the types of its arguments and its result.
 type ReadOp[A, R any] struct{ Operation }
@@ -117,8 +133,8 @@ func NewWatch[A, R any](name string, needs Needs) WatchOp[A, R] {
 }
 
 // NewAction is NewRead for an action.
-func NewAction[A, R any](name string, needs Needs) ActionOp[A, R] {
-	return ActionOp[A, R]{operation[A, R](Operation{Name: name, Kind: Action, Needs: needs})}
+func NewAction[A, R any](name string, needs Needs, changes ...string) ActionOp[A, R] {
+	return ActionOp[A, R]{operation[A, R](Operation{Name: name, Kind: Action, Needs: needs, changes: strings.Join(changes, " ")})}
 }
 
 // NewNavigation is NewRead for a navigation.
@@ -161,12 +177,12 @@ func watch[A, R any](name string, needs Needs, doc string) WatchOp[A, R] {
 	return WatchOp[A, R]{declare[A, R](Operation{Name: name, Kind: Read, Watch: true, Needs: needs, Doc: doc})}
 }
 
-func action[A, R any](name string, needs Needs, doc string) ActionOp[A, R] {
-	return ActionOp[A, R]{declare[A, R](Operation{Name: name, Kind: Action, Needs: needs, Doc: doc})}
+func action[A, R any](name string, needs Needs, c changed, doc string) ActionOp[A, R] {
+	return ActionOp[A, R]{declare[A, R](Operation{Name: name, Kind: Action, Needs: needs, Doc: doc, changes: c.names})}
 }
 
-func navigation[A, R any](name string, needs Needs, doc string) NavigationOp[A, R] {
-	return NavigationOp[A, R]{declare[A, R](Operation{Name: name, Kind: Navigation, Needs: needs, Doc: doc})}
+func navigation[A, R any](name string, needs Needs, c changed, doc string) NavigationOp[A, R] {
+	return NavigationOp[A, R]{declare[A, R](Operation{Name: name, Kind: Navigation, Needs: needs, Doc: doc, changes: c.names})}
 }
 
 // Lookup is the operation of that name.

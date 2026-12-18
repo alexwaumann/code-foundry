@@ -20,8 +20,8 @@ export interface FramedResources {
   start: (call: ResourceCall) => void;
   /** Ends a read, a watch or an action, which answers nothing from then on. */
   stop: (id: CallId) => void;
-  /** Resolves once the page was told all that has changed since `began` (Date.now() when the action began), as PageWatches.settled. */
-  settled: (began?: number) => Promise<void>;
+  /** Resolves once the page was told all that has changed since `began` (Date.now() when the action began), of what `action` declares it changes if given, as PageWatches.settled. */
+  settled: (began?: number, action?: string) => Promise<void>;
   close: () => void;
 }
 
@@ -68,7 +68,7 @@ export function framedResources(path: string, answer: (values: ResourceValue[]) 
       forget(id);
       resources.receive({ type: ends[kind], id: number });
     },
-    settled: (began) => resources.settled(began),
+    settled: (began, action) => resources.settled(began, action),
     close: () => {
       numbers.clear();
       calls.clear();
