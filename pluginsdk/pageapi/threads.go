@@ -14,17 +14,17 @@ var (
 	WorkspaceList = watch[None, WorkspaceListResult]("workspace.list", AnyPage, "The user's workspaces: projects that threads work in together.")
 
 	// ThreadRename is thread.rename.
-	ThreadRename = action[ThreadRenameArgs, None]("thread.rename", LinkedThread, "Renames the thread.")
+	ThreadRename = action[ThreadRenameArgs, None]("thread.rename", LinkedThread, changes("thread.get", "thread.list"), "Renames the thread.")
 	// ThreadPin is thread.pin.
-	ThreadPin = action[ThreadPinArgs, None]("thread.pin", LinkedThread, "Pins the thread in the sidebar, or unpins it.")
+	ThreadPin = action[ThreadPinArgs, None]("thread.pin", LinkedThread, changes("thread.get", "thread.list"), "Pins the thread in the sidebar, or unpins it.")
 	// ThreadArchive is thread.archive.
-	ThreadArchive = action[ThreadArchiveArgs, *ThreadBatch]("thread.archive", LinkedThread, "Archives the thread, or unarchives it. Archiving a thread that works ends its turn, but for one that archives itself, which is archived when its turn ends and is among deferred.")
+	ThreadArchive = action[ThreadArchiveArgs, *ThreadBatch]("thread.archive", LinkedThread, changes("terminal.get", "terminal.list", "thread.get", "thread.list"), "Archives the thread, or unarchives it. Archiving a thread that works ends its turn, but for one that archives itself, which is archived when its turn ends and is among deferred.")
 
 	// ThreadOpen is thread.open.
-	ThreadOpen = navigation[ThreadIDArgs, ThreadOpenResult]("thread.open", AnyPage, "Opens a thread's tab, or shows the one it has.")
+	ThreadOpen = navigation[ThreadIDArgs, ThreadOpenResult]("thread.open", AnyPage, changes(), "Opens a thread's tab, or shows the one it has.")
 
 	// ComposerStage is composer.stage.
-	ComposerStage = action[ComposerStageArgs, *ComposerStaged]("composer.stage", AnyPage, "Puts text in a thread's composer for the user to read, change and send. It goes on a new line after what they have typed, and is never sent. Only a thread that is on screen takes it, an archived one too. For any other, staged is false and nothing has changed. A thread that is gone is an error.")
+	ComposerStage = action[ComposerStageArgs, *ComposerStaged]("composer.stage", AnyPage, changes(), "Puts text in a thread's composer for the user to read, change and send. It goes on a new line after what they have typed, and is never sent. Only a thread that is on screen takes it, an archived one too. For any other, staged is false and nothing has changed. A thread that is gone is an error.")
 )
 
 // ThreadGetArgs are thread.get's.

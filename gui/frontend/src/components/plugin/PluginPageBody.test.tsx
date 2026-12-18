@@ -209,6 +209,8 @@ it("hands a page the result of an action, a request or an element after what the
     expect(posts().slice(sent)).toMatchObject([{ type: "cf:view:resource", values: [{ id: 1 }] }, { id: msg.id }]);
   }
   expect(posts("result").at(-1)).toMatchObject({ id: 4, ok: true });
+  // An action says which of the page's watches it can change; a request or an element may change any.
+  expect(watchFakes.settlePageWatches.mock.calls.slice(-3).map(c => c[3])).toEqual(["thread.pin", undefined, undefined]);
 
   // A refused one says so at once.
   watchDaemon.settle = () => new Promise(() => {});

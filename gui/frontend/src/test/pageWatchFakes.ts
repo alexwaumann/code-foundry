@@ -82,7 +82,7 @@ export const watchFakes = {
     if (values.length) stream.say(values);
     return Promise.resolve();
   }),
-  settlePageWatches: vi.fn(async (session: string): Promise<number> => {
+  settlePageWatches: vi.fn<(session: string, signal?: AbortSignal, began?: number, action?: string) => Promise<number>>(async session => {
     const stream = sessions.get(session);
     if (!stream) throw new Error("the page's watches are over");
     return await (watchDaemon.settle?.(stream) ?? stream.number);

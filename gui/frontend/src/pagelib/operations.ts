@@ -836,26 +836,26 @@ export interface ReadTypes {
 
 /** Every action and navigation: what it takes, and its result. */
 export interface CommandTypes {
-  /** Lets go of the task's companion terminal and keeps it open. */
+  /** Lets go of the task's companion terminal and keeps it open. The result waits for the page's watches of terminal.get, terminal.list. */
   "companion.detach": [{
     task: string;
   }, null];
-  /** Focuses the task's companion terminal if it is open. */
+  /** Focuses the task's companion terminal if it is open. Changes no watch: the result does not wait. */
   "companion.focus": [{
     task: string;
   }, null];
-  /** Opens the task's companion terminal, or focuses it. */
+  /** Opens the task's companion terminal, or focuses it. The result waits for the page's watches of terminal.get, terminal.list. */
   "companion.open": [{
     task: string;
   }, null];
-  /** Puts text in a thread's composer for the user to read, change and send. It goes on a new line after what they have typed, and is never sent. Only a thread that is on screen takes it, an archived one too. For any other, staged is false and nothing has changed. A thread that is gone is an error. */
+  /** Puts text in a thread's composer for the user to read, change and send. It goes on a new line after what they have typed, and is never sent. Only a thread that is on screen takes it, an archived one too. For any other, staged is false and nothing has changed. A thread that is gone is an error. Changes no watch: the result does not wait. */
   "composer.stage": [{
     /** Plain text as the user would type it, such as a path with its lines and a quote. Not blank. At most 16384 characters. */
     text: string;
     /** The thread's id. A plugin's page in a thread's tab may leave it out, and it is then the tab's thread. Any other page names one. */
     thread?: string;
   }, ComposerStaged | null];
-  /** Opens a checkout's diff in a tab of the app, in the viewer that the user has chosen, or shows its tab if it is open. A side or a file you leave out stays as the open tab has it. */
+  /** Opens a checkout's diff in a tab of the app, in the viewer that the user has chosen, or shows its tab if it is open. A side or a file you leave out stays as the open tab has it. Changes no watch: the result does not wait. */
   "diff.show": [{
     /** The project's id, as project.list gives it. */
     project: string;
@@ -868,7 +868,7 @@ export interface CommandTypes {
     /** The file to show, as git.file takes it. The whole comparison stays listed, and a file that is not in it is no error. */
     path?: string;
   }, NavigationResult];
-  /** Opens a file or a folder in the user's editor, as the app's own Open in editor does. Nothing at the path is not-found. What file.stat refuses is invalid, and so is a file in a temp folder. */
+  /** Opens a file or a folder in the user's editor, as the app's own Open in editor does. Nothing at the path is not-found. What file.stat refuses is invalid, and so is a file in a temp folder. Changes no watch: the result does not wait. */
   "editor.open": [{
     /** Absolute, or relative to base. A path that is ~ or begins with ~/ is in the home folder. Any other ~ is a plain character. */
     path: string;
@@ -877,7 +877,7 @@ export interface CommandTypes {
     /** The line to go to, counted from 1, if the editor takes one. Nothing for a folder. */
     line?: number;
   }, null];
-  /** Opens a file in a tab of the app, in the viewer that the user has chosen, or shows its tab if it is open. Nothing at the path is not-found, and a folder is invalid. A file that no page may read opens too: the user sees it, and the page is not told whether there is anything at that path. */
+  /** Opens a file in a tab of the app, in the viewer that the user has chosen, or shows its tab if it is open. Nothing at the path is not-found, and a folder is invalid. A file that no page may read opens too: the user sees it, and the page is not told whether there is anything at that path. Changes no watch: the result does not wait. */
   "file.open": [{
     /** Absolute, or relative to base. A path that is ~ or begins with ~/ is in the home folder. Any other ~ is a plain character. */
     path: string;
@@ -890,9 +890,9 @@ export interface CommandTypes {
     /** Open it in the app's own editor, at the line. A file that the editor does not take, such as a binary one or one in a temp folder, opens in the viewer, and the page is not told. */
     edit?: boolean;
   }, null];
-  /** Shows a file or a folder in Finder, selected in the folder that it is in. Never opens or runs it. Nothing at the path is not-found. What file.stat refuses is invalid, and so is a file in a temp folder. */
+  /** Shows a file or a folder in Finder, selected in the folder that it is in. Never opens or runs it. Nothing at the path is not-found. What file.stat refuses is invalid, and so is a file in a temp folder. Changes no watch: the result does not wait. */
   "file.reveal": [FileTarget, null];
-  /** Merges the pull request once its requirements are met, or stops waiting with off. */
+  /** Merges the pull request once its requirements are met, or stops waiting with off. The result waits for the page's watches of pr.branch, pr.dashboard, pr.detail, pr.get. */
   "pr.auto-merge": [{
     /** owner/name */
     repo: string;
@@ -902,9 +902,9 @@ export interface CommandTypes {
     /** Needed unless off: as pr.merge's. */
     headSha?: string;
   }, null];
-  /** Copies the host's branch name for the expected head. */
+  /** Copies the host's branch name for the expected head. Changes no watch: the result does not wait. */
   "pr.branch.copy": [PullRequestRevision, null];
-  /** Ticks or clears a task in the description. */
+  /** Ticks or clears a task in the description. The result waits for the page's watches of pr.branch, pr.dashboard, pr.detail, pr.get. */
   "pr.checkbox": [{
     /** owner/name */
     repo: string;
@@ -915,9 +915,9 @@ export interface CommandTypes {
     text?: string;
     checked: boolean;
   }, null];
-  /** Closes the pull request. */
+  /** Closes the pull request. The result waits for the page's watches of pr.branch, pr.dashboard, pr.detail, pr.get. */
   "pr.close": [PullRequestTarget, null];
-  /** Comments on the pull request. */
+  /** Comments on the pull request. The result waits for the page's watches of pr.branch, pr.dashboard, pr.detail, pr.get. */
   "pr.comment": [{
     /** owner/name */
     repo: string;
@@ -925,27 +925,27 @@ export interface CommandTypes {
     /** Markdown. At most 65536 characters. */
     body: string;
   }, null];
-  /** Opens the pull request's diff in a tab, at a file. */
+  /** Opens the pull request's diff in a tab, at a file. Changes no watch: the result does not wait. */
   "pr.diff.show": [{
     /** owner/name */
     repo: string;
     number: number;
     path?: string;
   }, NavigationResult];
-  /** Turns the pull request back into a draft. */
+  /** Turns the pull request back into a draft. The result waits for the page's watches of pr.branch, pr.dashboard, pr.detail, pr.get. */
   "pr.draft": [PullRequestTarget, null];
-  /** Opens the pull request on GitHub. */
+  /** Opens the pull request on GitHub. Changes no watch: the result does not wait. */
   "pr.github.open": [PullRequestTarget, null];
-  /** Copies the pull request's link. */
+  /** Copies the pull request's link. Changes no watch: the result does not wait. */
   "pr.link.copy": [PullRequestTarget, null];
-  /** Opens a link found in this pull request. Other sites require a host prompt. */
+  /** Opens a link found in this pull request. Other sites require a host prompt. Changes no watch: the result does not wait. */
   "pr.link.open": [{
     /** owner/name */
     repo: string;
     number: number;
     url: string;
   }, null];
-  /** Merges the pull request if its head is still the commit shown. */
+  /** Merges the pull request if its head is still the commit shown. The result waits for the page's watches of pr.branch, pr.dashboard, pr.detail, pr.get, repo.activity. */
   "pr.merge": [{
     /** owner/name */
     repo: string;
@@ -955,15 +955,15 @@ export interface CommandTypes {
     headSha: string;
     deleteBranch?: boolean;
   }, MergeOutcome | null];
-  /** Marks a draft ready for review. */
+  /** Marks a draft ready for review. The result waits for the page's watches of pr.branch, pr.dashboard, pr.detail, pr.get. */
   "pr.ready": [PullRequestTarget, null];
-  /** Fetches the pull request from GitHub now. */
+  /** Fetches the pull request from GitHub now. The result waits for the page's watches of pr.branch, pr.checks, pr.dashboard, pr.detail, pr.get. */
   "pr.refresh": [PullRequestTarget, null];
-  /** Reopens the pull request. */
+  /** Reopens the pull request. The result waits for the page's watches of pr.branch, pr.dashboard, pr.detail, pr.get. */
   "pr.reopen": [PullRequestTarget, null];
-  /** Opens a pull request that reverts a merged one. */
+  /** Opens a pull request that reverts a merged one. The result waits for the page's watches of pr.branch, pr.dashboard. */
   "pr.revert": [PullRequestTarget, RevertOutcome | null];
-  /** Submits a review. Only an approval may leave the body out. */
+  /** Submits a review. Only an approval may leave the body out. The result waits for the page's watches of pr.branch, pr.dashboard, pr.detail, pr.get, pr.reviewers. */
   "pr.review": [{
     /** owner/name */
     repo: string;
@@ -974,7 +974,7 @@ export interface CommandTypes {
     /** The full commit that the user reviewed: that of the diff, or commit.sha of pr.detail. The review is of that commit, and refused when the pull request has new ones. */
     headSha: string;
   }, ReviewOutcome | null];
-  /** Asks somebody for a review, or takes the request back. */
+  /** Asks somebody for a review, or takes the request back. The result waits for the page's watches of pr.branch, pr.dashboard, pr.detail, pr.get, pr.reviewers. */
   "pr.review.request": [{
     /** owner/name */
     repo: string;
@@ -984,62 +984,62 @@ export interface CommandTypes {
     /** False takes the request back. */
     requested?: boolean;
   }, null];
-  /** Opens the dashboard's project search on GitHub. */
+  /** Opens the dashboard's project search on GitHub. Changes no watch: the result does not wait. */
   "pr.search.open": [{
     kind: ProjectSearch;
   }, null];
-  /** Opens the pull request in a tab. */
+  /** Opens the pull request in a tab. Changes no watch: the result does not wait. */
   "pr.show": [PullRequestTarget, NavigationResult];
-  /** Asks a thread the user picks about the pull request. */
+  /** Asks a thread the user picks about the pull request. The result waits for the page's watches of thread.get, thread.list, thread.transcript. */
   "pr.thread.ask": [PullRequestTarget, null];
-  /** Has a thread the user picks explain the pull request. */
+  /** Has a thread the user picks explain the pull request. The result waits for the page's watches of thread.get, thread.list, thread.transcript. */
   "pr.thread.explain": [PullRequestTarget, null];
-  /** Has a thread the user picks fix the review's findings. */
+  /** Has a thread the user picks fix the review's findings. The result waits for the page's watches of thread.get, thread.list, thread.transcript. */
   "pr.thread.fix": [PullRequestTarget, null];
-  /** Links the pull request to a thread the user picks. */
+  /** Links the pull request to a thread the user picks. The result waits for the page's watches of thread.get, thread.list. */
   "pr.thread.link": [PullRequestTarget, null];
-  /** Gives a thread the user picks one task of the pull request. */
+  /** Gives a thread the user picks one task of the pull request. The result waits for the page's watches of thread.get, thread.list, thread.transcript. */
   "pr.thread.task": [{
     /** owner/name */
     repo: string;
     number: number;
     kind: PullRequestTaskKind;
   }, null];
-  /** Opens another surface of this plugin, for an item or a pull request if it has that scope. */
+  /** Opens another surface of this plugin, for an item or a pull request if it has that scope. Changes no watch: the result does not wait. */
   "surface.open": [{
     surface: string;
     repo?: string;
     number?: number;
     item?: string;
   }, NavigationResult];
-  /** Opens a terminal's tab, or shows the one it has. A thread's quick terminal opens under its thread. */
+  /** Opens a terminal's tab, or shows the one it has. A thread's quick terminal opens under its thread. Changes no watch: the result does not wait. */
   "terminal.open": [TerminalTarget, NavigationResult];
-  /** Archives the thread, or unarchives it. Archiving a thread that works ends its turn, but for one that archives itself, which is archived when its turn ends and is among deferred. */
+  /** Archives the thread, or unarchives it. Archiving a thread that works ends its turn, but for one that archives itself, which is archived when its turn ends and is among deferred. The result waits for the page's watches of terminal.get, terminal.list, thread.get, thread.list. */
   "thread.archive": [{
     /** false: unarchive it. true if left out. */
     archived?: boolean;
     /** The thread. A plugin's page has one from its tab and leaves this out; any other page names it. */
     id?: string;
   }, ThreadBatch | null];
-  /** Opens a thread's tab, or shows the one it has. */
+  /** Opens a thread's tab, or shows the one it has. Changes no watch: the result does not wait. */
   "thread.open": [{
     /** The thread's id. A plugin's page in a thread's tab has it from its view. */
     id: string;
   }, ThreadOpenResult];
-  /** Pins the thread in the sidebar, or unpins it. */
+  /** Pins the thread in the sidebar, or unpins it. The result waits for the page's watches of thread.get, thread.list. */
   "thread.pin": [{
     /** false: unpin it. true if left out. */
     pinned?: boolean;
     /** The thread. A plugin's page has one from its tab and leaves this out; any other page names it. */
     id?: string;
   }, null];
-  /** Renames the thread. */
+  /** Renames the thread. The result waits for the page's watches of thread.get, thread.list. */
   "thread.rename": [{
     name: string;
     /** The thread. A plugin's page has one from its tab and leaves this out; any other page names it. */
     id?: string;
   }, null];
-  /** Opens a web address in the user's browser, as a link in a thread does. */
+  /** Opens a web address in the user's browser, as a link in a thread does. Changes no watch: the result does not wait. */
   "url.open": [{
     /** An absolute http or https address without a user name or a password. Any other is invalid. */
     url: string;

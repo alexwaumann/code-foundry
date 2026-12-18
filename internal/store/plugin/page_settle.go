@@ -3,7 +3,10 @@ package plugin
 import (
 	"context"
 	"fmt"
+	"slices"
 	"time"
+
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // settleWait is the longest that a page waits for the result of its action because of what it
@@ -27,12 +30,18 @@ type settling struct {
 // page has succeeded, and hands the page the result after the message of the returned number
 // (Taken), so that the page's code goes on with watches that show what the action did.
 //
-// A watch whose last change came before began is none of the action's: a slow read of it, under
-// way since before, does not hold up the result. A zero began is the start of time.
+// action is the page's action or navigation that succeeded. Only its watches of the reads that
+// the operation declares it changes (pageapi.Operation.Changes) are waited for: what else
+// changed meanwhile, such as a file that another program writes, is none of its doing and does
+// not hold up its result. One that changes no read is not waited for at all. Without an action
+// that is declared, as for a request to a plugin's backend, every watch may be the action's.
+//
+// A watch whose last change came before began is none of the action's either: a slow read of
+// it, under way since before, does not hold up the result. A zero began is the start of time.
 //
 // Nobody waits for a read that waits for the network, nor for longer than settleWait, and what
 // changes during the wait does not prolong it.
-func (m *Manager) SettlePageWatches(ctx context.Context, session string, began time.Time) (number uint64, err error) {
+func (m *Manager) SettlePageWatches(ctx context.Context, session string, began time.Time, action string) (number uint64, err error) {
 	p := &m.resources
 	p.hear()
 	p.mu.Lock()
@@ -41,7 +50,7 @@ func (m *Manager) SettlePageWatches(ctx context.Context, session string, began t
 		p.mu.Unlock()
 		return 0, fmt.Errorf("%w: the page's watches are over", ErrNotFound)
 	}
-	s := w.settle(time.Now(), began)
+	s := w.settle(time.Now(), began, m.changedBy(action))
 	p.mu.Unlock()
 	if s != nil {
 		ctx, cancel := context.WithTimeout(ctx, settleWait)
@@ -61,14 +70,24 @@ func (m *Manager) SettlePageWatches(ctx context.Context, session string, began t
 	return w.taken, nil
 }
 
+// changedBy are the reads that the action can change, or nil if any may be its: it is none that
+// a page can ask for.
+func (m *Manager) changedBy(action string) []string {
+	op, ok := m.operations[action]
+	if !ok || op.Kind != pageapi.Action && op.Kind != pageapi.Navigation {
+		return nil
+	}
+	return append([]string{}, op.Changes()...)
+}
+
 // settle begins to wait for the feeds that the page shows as they were before the last change,
-// if that came after began, nil if there is none. They are read now, whatever their pace.
-// Caller holds the pool lock.
-func (w *PageWatches) settle(now, began time.Time) *settling {
+// if that came after began, nil if there is none. Of reads it waits only for those named in of,
+// unless that is nil. They are read now, whatever their pace. Caller holds the pool lock.
+func (w *PageWatches) settle(now, began time.Time, of []string) *settling {
 	s := &settling{need: make(map[*pageFeed]uint64), done: make(chan struct{})}
 	for _, watch := range w.watches {
 		f := watch.of
-		if f.feed.changedAt.Before(began) {
+		if f.feed.changedAt.Before(began) || of != nil && !slices.Contains(of, f.feed.read.key.op) {
 			continue
 		}
 		// One that shows nothing yet is as good as read again if its first read began later.

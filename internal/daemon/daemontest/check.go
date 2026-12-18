@@ -203,15 +203,17 @@ func (w *world) do(t *testing.T, a Action) {
 	filled := w.args(t, a.Args)
 	var result string
 	var err error
+	acted := ""
 	if op, ok := pageapi.Lookup(a.Name); ok && op.Kind == pageapi.Action && op.Needs == "" && !a.User {
 		result, err = w.page.act(t, a.Name, filled)
+		acted = a.Name
 	} else {
 		result, err = w.run(t, a.User, a.Name, filled)
 	}
 	if err != nil {
 		t.Fatalf("%v: %v", filled, err)
 	}
-	w.page.settle(t)
+	w.page.settleFor(t, acted)
 	reply := maps.Clone(w.page.shows)
 	for id, path := range a.Makes {
 		w.ids[id] = at(t, result, path)
@@ -254,6 +256,22 @@ func listed(a Action, before, reply, end map[string]string) (problems []string) 
 	for _, call := range differ(reply, end, times...) {
 		if !slices.Contains(later, resource(call)) {
 			problems = append(problems, fmt.Sprintf("%s changed after the action had resolved. If that is work that goes on after the reply, add it to Later; if not, the reply has to wait for it%s", call, apart(reply[call], end[call])))
+		}
+	}
+	return append(problems, undeclared(a, append(atReply, atEnd...))...)
+}
+
+// undeclared is what a page's action or navigation changed of the reads that it does not say it
+// changes, which a page that asked for it would not be shown when it resolves
+// (pageapi.Operation.Changes).
+func undeclared(a Action, changed []string) (problems []string) {
+	op, ok := pageapi.Lookup(a.Name)
+	if !ok || op.Kind == pageapi.Read {
+		return nil
+	}
+	for _, name := range resources(changed) {
+		if !slices.Contains(op.Changes(), name) {
+			problems = append(problems, fmt.Sprintf("it changed %s, which %s does not declare: add it to its changes in pluginsdk/pageapi", name, a.Name))
 		}
 	}
 	return problems

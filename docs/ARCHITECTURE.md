@@ -1789,7 +1789,15 @@ built: `docs/notes/plugins-1-core.md` through `plugins-14-flag-guidance.md`.
     all that was published, notes which of the page's watches are outdated by a change since then,
     and waits until each was read after its mark and its group has let it go (`pageFeed.given`).
     A watch whose last change came before the action is none of the action's, so a slow read of
-    it that was under way already does not hold the reply. A change that comes later adds
+    it that was under way already does not hold the reply.
+  * *An action says what it can change.* Each action and navigation in `pluginsdk/pageapi` declares
+    the watchable reads it can change (`changes(...)`, `Operation.Changes`), and the window sends the
+    action's name with the settle call. The daemon then waits only for the page's watches of those
+    reads, so a watch that something else changed at the same moment does not hold the reply, and an
+    action that declares none replies at once. A declaration is required by the constructor; the
+    pageapi tests refuse a name that is not a watchable read, and daemontest fails an action whose
+    story changes a watch it did not declare, naming what to add. A backend `request`, an element's
+    `act` and a call without a name are unknown to the daemon and wait for every watch that changed. A change that comes later adds
     nothing, so a terminal that prints all the time costs one read of its own. A paced read starts
     at once.
   * *The order is a number, not luck.* The answer and the values take two connections. So the

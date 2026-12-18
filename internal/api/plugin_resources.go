@@ -63,7 +63,7 @@ func (h *Plugin) SettlePageWatches(ctx context.Context, req *connect.Request[v1.
 	if req.Msg.Began != nil {
 		began = req.Msg.Began.AsTime()
 	}
-	number, err := h.surfaces.SettlePageWatches(ctx, req.Msg.Session, began)
+	number, err := h.surfaces.SettlePageWatches(ctx, req.Msg.Session, began, req.Msg.Action)
 	if err != nil {
 		return nil, pluginError(err)
 	}

@@ -71,9 +71,10 @@ export async function changePageWatches(session: string, start: PageWatch[], end
  * Waits until what has changed since `began` (Date.now() when the action began) is in the watches
  * of the open stream, and returns the number of the message that has the last of it. That message
  * comes on another connection, before or after this answer. Without `began` it is all that has
- * changed by now.
+ * changed by now. `action` is the page's action or navigation (pageapi): only its watches of the
+ * reads that it declares it changes are waited for. Without one, all of them.
  */
-export async function settlePageWatches(session: string, signal: AbortSignal, began?: number): Promise<number> {
+export async function settlePageWatches(session: string, signal: AbortSignal, began?: number, action?: string): Promise<number> {
   const client = await daemon.client(PluginService);
-  return Number((await client.settlePageWatches({ session, ...(began !== undefined && { began: timestampFromMs(began) }) }, { signal })).number);
+  return Number((await client.settlePageWatches({ session, ...(began !== undefined && { began: timestampFromMs(began) }), ...(action && { action }) }, { signal })).number);
 }

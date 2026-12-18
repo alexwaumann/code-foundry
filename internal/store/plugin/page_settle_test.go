@@ -27,7 +27,7 @@ func (p *stockPage) settle() (after time.Duration, told string) {
 func (p *stockPage) settleSince(began time.Time) (after time.Duration, told string) {
 	p.t.Helper()
 	start := time.Now()
-	number, err := p.m.SettlePageWatches(p.t.Context(), p.session, began)
+	number, err := p.m.SettlePageWatches(p.t.Context(), p.session, began, "")
 	if err != nil {
 		p.t.Error(err)
 	}
@@ -231,7 +231,7 @@ func TestPageEndsWhileItSettles(t *testing.T) {
 			s.count("s")
 			start := time.Now()
 			go func() { time.Sleep(10 * ms); f() }()
-			number, err := s.m.SettlePageWatches(ctx, p.session, time.Time{})
+			number, err := s.m.SettlePageWatches(ctx, p.session, time.Time{}, "")
 			if err != nil {
 				t.Errorf("%s: %v", what, err)
 			}
@@ -254,7 +254,7 @@ func TestPageEndsWhileItSettles(t *testing.T) {
 		p.during(time.Second, func() {})
 		ends("the page ends", t.Context(), end)
 		synctest.Wait()
-		if _, err := s.m.SettlePageWatches(t.Context(), p.session, time.Time{}); !errors.Is(err, plugin.ErrNotFound) {
+		if _, err := s.m.SettlePageWatches(t.Context(), p.session, time.Time{}, ""); !errors.Is(err, plugin.ErrNotFound) {
 			t.Errorf("a page that is over: %v", err)
 		}
 	})
@@ -309,6 +309,60 @@ func TestPageSettlesAmongOthers(t *testing.T) {
 				}
 				if waits == 0 || waits > 80*ms { // a read under way, and one more, of 18ms at most, and the rest of a group
 					t.Errorf("the longest wait was %v", waits)
+				}
+			})
+		})
+	}
+}
+
+// An action's page waits only for the reads that the action declares it changes. Another read
+// that changed meanwhile and is slow does not hold up the result, whether its change came just
+// before the action began or just after. Without a declared action anything may be its doing.
+func TestPageSettlesWhatItsActionChanges(t *testing.T) {
+	for _, tc := range []struct {
+		name, action string
+		before       bool // the other read's change comes before the action began, not after
+		after        time.Duration
+	}{
+		{"the other changed just before", stocking.Name, true, 20 * ms},
+		{"the other changed just after", stocking.Name, false, 20 * ms},
+		{"an action that changes no read", shelving.Name, false, 0},
+		{"no action, the other just before", "", true, 20 * ms},
+		{"no action, the other just after", "", false, time.Second},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				s := stocked(t, map[string]*shelf{"summary": {things: "a", looks: ms}, "list": {things: "a", looks: 20 * ms}, "other": {things: "b", looks: ms}})
+				p := s.page(t.Context(), "summary", "list", "~other")
+				p.during(time.Second, func() {})
+				s.shelves["other"].set(func(f *shelf) { f.looks = 1500 * ms })
+				if tc.before {
+					s.count("b")
+					time.Sleep(ms)
+				}
+				began := time.Now()
+				if !tc.before {
+					time.Sleep(ms)
+					s.count("b")
+				}
+				time.Sleep(ms)
+				s.count("a")
+				start := time.Now()
+				number, err := s.m.SettlePageWatches(t.Context(), p.session, began, tc.action)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if after := time.Since(start); after != tc.after {
+					t.Errorf("the reply waits %v, want %v", after, tc.after)
+				}
+				if tc.after == 0 {
+					return
+				}
+				for p.w.Taken() < number {
+					p.take()
+				}
+				if list, summary := p.shows[p.ids["list"]], p.shows[p.ids["summary"]]; list != "a1" || summary != "a1" {
+					t.Errorf("the page shows list %q and summary %q when it goes on, want both a1", list, summary)
 				}
 			})
 		})

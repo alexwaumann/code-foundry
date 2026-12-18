@@ -196,6 +196,7 @@ func TestListed(t *testing.T) {
 		{"not all in time", Action{Changes: "a.get"}, map[string]string{"a.get": `{"n":2}`, "a.list": `[1]`}, map[string]string{"a.get": `{"n":3}`, "a.list": `[1]`}, "a.get changed after the action had resolved"},
 		{"only a time", Action{Changes: "a.list"}, map[string]string{"a.get": `{"n":1,"fetchedAt":"x"}`, "a.list": `[2]`}, map[string]string{"a.get": `{"n":1,"fetchedAt":"y"}`, "a.list": `[2]`}, ""},
 		{"no longer watched", Action{Changes: "a.list"}, map[string]string{"a.list": `[2]`}, map[string]string{"a.list": `[2]`}, ""},
+		{"not declared", Action{Name: "thread.rename", Changes: "a.list"}, map[string]string{"a.get": `{"n":1}`, "a.list": `[2]`}, map[string]string{"a.get": `{"n":1}`, "a.list": `[2]`}, "it changed a.list, which thread.rename does not declare: add it to its changes in pluginsdk/pageapi"},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {

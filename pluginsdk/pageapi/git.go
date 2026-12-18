@@ -21,7 +21,7 @@ var (
 	// GitRefs is git.refs.
 	GitRefs = watch[GitRefsArgs, ProjectRefs]("git.refs", AnyPage, "A project's default branch and its branches, local ones and those of the remotes as of the app's last fetch: what the app's own picker for a side of a diff lists. Tags are not in it, and neither are commits, but a side may name them. While no branch moves, a watch starts no Git command.")
 	// DiffShow is diff.show.
-	DiffShow = navigation[DiffShowArgs, NavigationResult]("diff.show", AnyPage, "Opens a checkout's diff in a tab of the app, in the viewer that the user has chosen, or shows its tab if it is open. A side or a file you leave out stays as the open tab has it.")
+	DiffShow = navigation[DiffShowArgs, NavigationResult]("diff.show", AnyPage, changes(), "Opens a checkout's diff in a tab of the app, in the viewer that the user has chosen, or shows its tab if it is open. A side or a file you leave out stays as the open tab has it.")
 )
 
 // Comparing. A page watches git.changes, asks git.compare for the list at each new etag, and

@@ -5,11 +5,11 @@ package pageapi
 // given a file, and nothing runs one.
 var (
 	// EditorOpen is editor.open.
-	EditorOpen = action[EditorOpenArgs, None]("editor.open", AnyPage, "Opens a file or a folder in the user's editor, as the app's own Open in editor does. Nothing at the path is not-found. What file.stat refuses is invalid, and so is a file in a temp folder.")
+	EditorOpen = action[EditorOpenArgs, None]("editor.open", AnyPage, changes(), "Opens a file or a folder in the user's editor, as the app's own Open in editor does. Nothing at the path is not-found. What file.stat refuses is invalid, and so is a file in a temp folder.")
 	// FileReveal is file.reveal.
-	FileReveal = action[FileTarget, None]("file.reveal", AnyPage, "Shows a file or a folder in Finder, selected in the folder that it is in. Never opens or runs it. Nothing at the path is not-found. What file.stat refuses is invalid, and so is a file in a temp folder.")
+	FileReveal = action[FileTarget, None]("file.reveal", AnyPage, changes(), "Shows a file or a folder in Finder, selected in the folder that it is in. Never opens or runs it. Nothing at the path is not-found. What file.stat refuses is invalid, and so is a file in a temp folder.")
 	// URLOpen is url.open.
-	URLOpen = action[URLOpenArgs, None]("url.open", AnyPage, "Opens a web address in the user's browser, as a link in a thread does.")
+	URLOpen = action[URLOpenArgs, None]("url.open", AnyPage, changes(), "Opens a web address in the user's browser, as a link in a thread does.")
 )
 
 // EditorOpenArgs are editor.open's.

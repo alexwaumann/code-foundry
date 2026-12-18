@@ -1782,28 +1782,28 @@ declare module "@cf/internal/pagelib/operations" {
   }
   /** Every action and navigation: what it takes, and its result. */
   export interface CommandTypes {
-      /** Lets go of the task's companion terminal and keeps it open. */
+      /** Lets go of the task's companion terminal and keeps it open. The result waits for the page's watches of terminal.get, terminal.list. */
       "companion.detach": [
           {
               task: string;
           },
           null
       ];
-      /** Focuses the task's companion terminal if it is open. */
+      /** Focuses the task's companion terminal if it is open. Changes no watch: the result does not wait. */
       "companion.focus": [
           {
               task: string;
           },
           null
       ];
-      /** Opens the task's companion terminal, or focuses it. */
+      /** Opens the task's companion terminal, or focuses it. The result waits for the page's watches of terminal.get, terminal.list. */
       "companion.open": [
           {
               task: string;
           },
           null
       ];
-      /** Puts text in a thread's composer for the user to read, change and send. It goes on a new line after what they have typed, and is never sent. Only a thread that is on screen takes it, an archived one too. For any other, staged is false and nothing has changed. A thread that is gone is an error. */
+      /** Puts text in a thread's composer for the user to read, change and send. It goes on a new line after what they have typed, and is never sent. Only a thread that is on screen takes it, an archived one too. For any other, staged is false and nothing has changed. A thread that is gone is an error. Changes no watch: the result does not wait. */
       "composer.stage": [
           {
               /** Plain text as the user would type it, such as a path with its lines and a quote. Not blank. At most 16384 characters. */
@@ -1813,7 +1813,7 @@ declare module "@cf/internal/pagelib/operations" {
           },
           ComposerStaged | null
       ];
-      /** Opens a checkout's diff in a tab of the app, in the viewer that the user has chosen, or shows its tab if it is open. A side or a file you leave out stays as the open tab has it. */
+      /** Opens a checkout's diff in a tab of the app, in the viewer that the user has chosen, or shows its tab if it is open. A side or a file you leave out stays as the open tab has it. Changes no watch: the result does not wait. */
       "diff.show": [
           {
               /** The project's id, as project.list gives it. */
@@ -1829,7 +1829,7 @@ declare module "@cf/internal/pagelib/operations" {
           },
           NavigationResult
       ];
-      /** Opens a file or a folder in the user's editor, as the app's own Open in editor does. Nothing at the path is not-found. What file.stat refuses is invalid, and so is a file in a temp folder. */
+      /** Opens a file or a folder in the user's editor, as the app's own Open in editor does. Nothing at the path is not-found. What file.stat refuses is invalid, and so is a file in a temp folder. Changes no watch: the result does not wait. */
       "editor.open": [
           {
               /** Absolute, or relative to base. A path that is ~ or begins with ~/ is in the home folder. Any other ~ is a plain character. */
@@ -1841,7 +1841,7 @@ declare module "@cf/internal/pagelib/operations" {
           },
           null
       ];
-      /** Opens a file in a tab of the app, in the viewer that the user has chosen, or shows its tab if it is open. Nothing at the path is not-found, and a folder is invalid. A file that no page may read opens too: the user sees it, and the page is not told whether there is anything at that path. */
+      /** Opens a file in a tab of the app, in the viewer that the user has chosen, or shows its tab if it is open. Nothing at the path is not-found, and a folder is invalid. A file that no page may read opens too: the user sees it, and the page is not told whether there is anything at that path. Changes no watch: the result does not wait. */
       "file.open": [
           {
               /** Absolute, or relative to base. A path that is ~ or begins with ~/ is in the home folder. Any other ~ is a plain character. */
@@ -1857,9 +1857,9 @@ declare module "@cf/internal/pagelib/operations" {
           },
           null
       ];
-      /** Shows a file or a folder in Finder, selected in the folder that it is in. Never opens or runs it. Nothing at the path is not-found. What file.stat refuses is invalid, and so is a file in a temp folder. */
+      /** Shows a file or a folder in Finder, selected in the folder that it is in. Never opens or runs it. Nothing at the path is not-found. What file.stat refuses is invalid, and so is a file in a temp folder. Changes no watch: the result does not wait. */
       "file.reveal": [FileTarget, null];
-      /** Merges the pull request once its requirements are met, or stops waiting with off. */
+      /** Merges the pull request once its requirements are met, or stops waiting with off. The result waits for the page's watches of pr.branch, pr.dashboard, pr.detail, pr.get. */
       "pr.auto-merge": [
           {
               /** owner/name */
@@ -1872,9 +1872,9 @@ declare module "@cf/internal/pagelib/operations" {
           },
           null
       ];
-      /** Copies the host's branch name for the expected head. */
+      /** Copies the host's branch name for the expected head. Changes no watch: the result does not wait. */
       "pr.branch.copy": [PullRequestRevision, null];
-      /** Ticks or clears a task in the description. */
+      /** Ticks or clears a task in the description. The result waits for the page's watches of pr.branch, pr.dashboard, pr.detail, pr.get. */
       "pr.checkbox": [
           {
               /** owner/name */
@@ -1888,9 +1888,9 @@ declare module "@cf/internal/pagelib/operations" {
           },
           null
       ];
-      /** Closes the pull request. */
+      /** Closes the pull request. The result waits for the page's watches of pr.branch, pr.dashboard, pr.detail, pr.get. */
       "pr.close": [PullRequestTarget, null];
-      /** Comments on the pull request. */
+      /** Comments on the pull request. The result waits for the page's watches of pr.branch, pr.dashboard, pr.detail, pr.get. */
       "pr.comment": [
           {
               /** owner/name */
@@ -1901,7 +1901,7 @@ declare module "@cf/internal/pagelib/operations" {
           },
           null
       ];
-      /** Opens the pull request's diff in a tab, at a file. */
+      /** Opens the pull request's diff in a tab, at a file. Changes no watch: the result does not wait. */
       "pr.diff.show": [
           {
               /** owner/name */
@@ -1911,13 +1911,13 @@ declare module "@cf/internal/pagelib/operations" {
           },
           NavigationResult
       ];
-      /** Turns the pull request back into a draft. */
+      /** Turns the pull request back into a draft. The result waits for the page's watches of pr.branch, pr.dashboard, pr.detail, pr.get. */
       "pr.draft": [PullRequestTarget, null];
-      /** Opens the pull request on GitHub. */
+      /** Opens the pull request on GitHub. Changes no watch: the result does not wait. */
       "pr.github.open": [PullRequestTarget, null];
-      /** Copies the pull request's link. */
+      /** Copies the pull request's link. Changes no watch: the result does not wait. */
       "pr.link.copy": [PullRequestTarget, null];
-      /** Opens a link found in this pull request. Other sites require a host prompt. */
+      /** Opens a link found in this pull request. Other sites require a host prompt. Changes no watch: the result does not wait. */
       "pr.link.open": [
           {
               /** owner/name */
@@ -1927,7 +1927,7 @@ declare module "@cf/internal/pagelib/operations" {
           },
           null
       ];
-      /** Merges the pull request if its head is still the commit shown. */
+      /** Merges the pull request if its head is still the commit shown. The result waits for the page's watches of pr.branch, pr.dashboard, pr.detail, pr.get, repo.activity. */
       "pr.merge": [
           {
               /** owner/name */
@@ -1940,15 +1940,15 @@ declare module "@cf/internal/pagelib/operations" {
           },
           MergeOutcome | null
       ];
-      /** Marks a draft ready for review. */
+      /** Marks a draft ready for review. The result waits for the page's watches of pr.branch, pr.dashboard, pr.detail, pr.get. */
       "pr.ready": [PullRequestTarget, null];
-      /** Fetches the pull request from GitHub now. */
+      /** Fetches the pull request from GitHub now. The result waits for the page's watches of pr.branch, pr.checks, pr.dashboard, pr.detail, pr.get. */
       "pr.refresh": [PullRequestTarget, null];
-      /** Reopens the pull request. */
+      /** Reopens the pull request. The result waits for the page's watches of pr.branch, pr.dashboard, pr.detail, pr.get. */
       "pr.reopen": [PullRequestTarget, null];
-      /** Opens a pull request that reverts a merged one. */
+      /** Opens a pull request that reverts a merged one. The result waits for the page's watches of pr.branch, pr.dashboard. */
       "pr.revert": [PullRequestTarget, RevertOutcome | null];
-      /** Submits a review. Only an approval may leave the body out. */
+      /** Submits a review. Only an approval may leave the body out. The result waits for the page's watches of pr.branch, pr.dashboard, pr.detail, pr.get, pr.reviewers. */
       "pr.review": [
           {
               /** owner/name */
@@ -1962,7 +1962,7 @@ declare module "@cf/internal/pagelib/operations" {
           },
           ReviewOutcome | null
       ];
-      /** Asks somebody for a review, or takes the request back. */
+      /** Asks somebody for a review, or takes the request back. The result waits for the page's watches of pr.branch, pr.dashboard, pr.detail, pr.get, pr.reviewers. */
       "pr.review.request": [
           {
               /** owner/name */
@@ -1975,24 +1975,24 @@ declare module "@cf/internal/pagelib/operations" {
           },
           null
       ];
-      /** Opens the dashboard's project search on GitHub. */
+      /** Opens the dashboard's project search on GitHub. Changes no watch: the result does not wait. */
       "pr.search.open": [
           {
               kind: ProjectSearch;
           },
           null
       ];
-      /** Opens the pull request in a tab. */
+      /** Opens the pull request in a tab. Changes no watch: the result does not wait. */
       "pr.show": [PullRequestTarget, NavigationResult];
-      /** Asks a thread the user picks about the pull request. */
+      /** Asks a thread the user picks about the pull request. The result waits for the page's watches of thread.get, thread.list, thread.transcript. */
       "pr.thread.ask": [PullRequestTarget, null];
-      /** Has a thread the user picks explain the pull request. */
+      /** Has a thread the user picks explain the pull request. The result waits for the page's watches of thread.get, thread.list, thread.transcript. */
       "pr.thread.explain": [PullRequestTarget, null];
-      /** Has a thread the user picks fix the review's findings. */
+      /** Has a thread the user picks fix the review's findings. The result waits for the page's watches of thread.get, thread.list, thread.transcript. */
       "pr.thread.fix": [PullRequestTarget, null];
-      /** Links the pull request to a thread the user picks. */
+      /** Links the pull request to a thread the user picks. The result waits for the page's watches of thread.get, thread.list. */
       "pr.thread.link": [PullRequestTarget, null];
-      /** Gives a thread the user picks one task of the pull request. */
+      /** Gives a thread the user picks one task of the pull request. The result waits for the page's watches of thread.get, thread.list, thread.transcript. */
       "pr.thread.task": [
           {
               /** owner/name */
@@ -2002,7 +2002,7 @@ declare module "@cf/internal/pagelib/operations" {
           },
           null
       ];
-      /** Opens another surface of this plugin, for an item or a pull request if it has that scope. */
+      /** Opens another surface of this plugin, for an item or a pull request if it has that scope. Changes no watch: the result does not wait. */
       "surface.open": [
           {
               surface: string;
@@ -2012,9 +2012,9 @@ declare module "@cf/internal/pagelib/operations" {
           },
           NavigationResult
       ];
-      /** Opens a terminal's tab, or shows the one it has. A thread's quick terminal opens under its thread. */
+      /** Opens a terminal's tab, or shows the one it has. A thread's quick terminal opens under its thread. Changes no watch: the result does not wait. */
       "terminal.open": [TerminalTarget, NavigationResult];
-      /** Archives the thread, or unarchives it. Archiving a thread that works ends its turn, but for one that archives itself, which is archived when its turn ends and is among deferred. */
+      /** Archives the thread, or unarchives it. Archiving a thread that works ends its turn, but for one that archives itself, which is archived when its turn ends and is among deferred. The result waits for the page's watches of terminal.get, terminal.list, thread.get, thread.list. */
       "thread.archive": [
           {
               /** false: unarchive it. true if left out. */
@@ -2024,7 +2024,7 @@ declare module "@cf/internal/pagelib/operations" {
           },
           ThreadBatch | null
       ];
-      /** Opens a thread's tab, or shows the one it has. */
+      /** Opens a thread's tab, or shows the one it has. Changes no watch: the result does not wait. */
       "thread.open": [
           {
               /** The thread's id. A plugin's page in a thread's tab has it from its view. */
@@ -2032,7 +2032,7 @@ declare module "@cf/internal/pagelib/operations" {
           },
           ThreadOpenResult
       ];
-      /** Pins the thread in the sidebar, or unpins it. */
+      /** Pins the thread in the sidebar, or unpins it. The result waits for the page's watches of thread.get, thread.list. */
       "thread.pin": [
           {
               /** false: unpin it. true if left out. */
@@ -2042,7 +2042,7 @@ declare module "@cf/internal/pagelib/operations" {
           },
           null
       ];
-      /** Renames the thread. */
+      /** Renames the thread. The result waits for the page's watches of thread.get, thread.list. */
       "thread.rename": [
           {
               name: string;
@@ -2051,7 +2051,7 @@ declare module "@cf/internal/pagelib/operations" {
           },
           null
       ];
-      /** Opens a web address in the user's browser, as a link in a thread does. */
+      /** Opens a web address in the user's browser, as a link in a thread does. Changes no watch: the result does not wait. */
       "url.open": [
           {
               /** An absolute http or https address without a user name or a password. Any other is invalid. */

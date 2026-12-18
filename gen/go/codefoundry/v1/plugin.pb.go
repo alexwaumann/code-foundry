@@ -4262,7 +4262,11 @@ type SettlePageWatchesRequest struct {
 	// When the action began. Only what changed since then is waited for, so a slow read of
 	// something that the action did not touch does not hold its result. Left out: everything that
 	// changed before the call.
-	Began         *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=began,proto3" json:"began,omitempty"`
+	Began *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=began,proto3" json:"began,omitempty"`
+	// The page's action or navigation that succeeded (pageapi). Only the watches of the reads that
+	// it declares it changes are waited for. Left out, as for a request to a plugin's backend:
+	// every watch.
+	Action        string `protobuf:"bytes,3,opt,name=action,proto3" json:"action,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -4309,6 +4313,13 @@ func (x *SettlePageWatchesRequest) GetBegan() *timestamppb.Timestamp {
 		return x.Began
 	}
 	return nil
+}
+
+func (x *SettlePageWatchesRequest) GetAction() string {
+	if x != nil {
+		return x.Action
+	}
+	return ""
 }
 
 type SettlePageWatchesResponse struct {
@@ -7548,10 +7559,11 @@ const file_codefoundry_v1_plugin_proto_rawDesc = "" +
 	"\asession\x18\x01 \x01(\tR\asession\x12\x10\n" +
 	"\x03end\x18\x02 \x03(\x04R\x03end\x12/\n" +
 	"\x05start\x18\x03 \x03(\v2\x19.codefoundry.v1.PageWatchR\x05start\"\x1b\n" +
-	"\x19ChangePageWatchesResponse\"f\n" +
+	"\x19ChangePageWatchesResponse\"~\n" +
 	"\x18SettlePageWatchesRequest\x12\x18\n" +
 	"\asession\x18\x01 \x01(\tR\asession\x120\n" +
-	"\x05began\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x05began\"3\n" +
+	"\x05began\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x05began\x12\x16\n" +
+	"\x06action\x18\x03 \x01(\tR\x06action\"3\n" +
 	"\x19SettlePageWatchesResponse\x12\x16\n" +
 	"\x06number\x18\x01 \x01(\x04R\x06number\"l\n" +
 	"\tPageWatch\x12\x0e\n" +
