@@ -1025,10 +1025,12 @@ func (x *WatchArtifactResourcesRequest) GetSession() string {
 
 // As WatchFrontendResourcesResponse.
 type WatchArtifactResourcesResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Values        []*PageWatchValue      `protobuf:"bytes,1,rep,name=values,proto3" json:"values,omitempty"`
-	Heartbeat     *StreamHeartbeat       `protobuf:"bytes,2,opt,name=heartbeat,proto3" json:"heartbeat,omitempty"`
-	Number        uint64                 `protobuf:"varint,3,opt,name=number,proto3" json:"number,omitempty"`
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	Values    []*PageWatchValue      `protobuf:"bytes,1,rep,name=values,proto3" json:"values,omitempty"`
+	Heartbeat *StreamHeartbeat       `protobuf:"bytes,2,opt,name=heartbeat,proto3" json:"heartbeat,omitempty"`
+	Number    uint64                 `protobuf:"varint,3,opt,name=number,proto3" json:"number,omitempty"`
+	// As WatchFrontendResourcesResponse.later.
+	Later         []uint64 `protobuf:"varint,4,rep,packed,name=later,proto3" json:"later,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1082,6 +1084,13 @@ func (x *WatchArtifactResourcesResponse) GetNumber() uint64 {
 		return x.Number
 	}
 	return 0
+}
+
+func (x *WatchArtifactResourcesResponse) GetLater() []uint64 {
+	if x != nil {
+		return x.Later
+	}
+	return nil
 }
 
 type PageFileStorageRequest struct {
@@ -2242,11 +2251,12 @@ const file_codefoundry_v1_page_proto_rawDesc = "" +
 	"artifactId\x12\x1f\n" +
 	"\vdocument_id\x18\x03 \x01(\tR\n" +
 	"documentId\x12\x18\n" +
-	"\asession\x18\x04 \x01(\tR\asession\"\xaf\x01\n" +
+	"\asession\x18\x04 \x01(\tR\asession\"\xc5\x01\n" +
 	"\x1eWatchArtifactResourcesResponse\x126\n" +
 	"\x06values\x18\x01 \x03(\v2\x1e.codefoundry.v1.PageWatchValueR\x06values\x12=\n" +
 	"\theartbeat\x18\x02 \x01(\v2\x1f.codefoundry.v1.StreamHeartbeatR\theartbeat\x12\x16\n" +
-	"\x06number\x18\x03 \x01(\x04R\x06number\",\n" +
+	"\x06number\x18\x03 \x01(\x04R\x06number\x12\x14\n" +
+	"\x05later\x18\x04 \x03(\x04R\x05later\",\n" +
 	"\x16PageFileStorageRequest\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\"\xa1\x01\n" +
 	"\x17PageFileStorageResponse\x12K\n" +

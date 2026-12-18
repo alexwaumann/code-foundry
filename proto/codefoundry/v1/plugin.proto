@@ -728,6 +728,11 @@ message WatchFrontendResourcesResponse {
   // Counts the messages with values, from 1. One that was promised (SettlePageWatchesResponse)
   // has a number though its values are gone. 0 in every other message.
   uint64 number = 3;
+  // Watches whose value is still to come for a change of which this message has the rest: their
+  // read was slow or waits for the network, so the others did not wait for it. A page that sees
+  // one thing leave a list can tell so whether the other list, where it may be going, is still to
+  // say so.
+  repeated uint64 later = 4;
 }
 
 message PageWatchValue {

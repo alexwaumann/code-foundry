@@ -510,7 +510,7 @@ function DocumentBody({ page, version, identity, tabId, provider, location, setL
       if (watch) {
         resources.current ??= new PageWatches(feeds, {
           open: (session, signal) => watchFrontendResources(mounted.current, session, signal),
-          tell: values => { handle.current?.post({ type: "cf:view:resource", values }, "*"); },
+          tell: (values, later) => { handle.current?.post({ type: "cf:view:resource", values, ...(later.length && { later }) }, "*"); },
         });
         resources.current.add({ id: seq, resource: command, argsJson, ...fields });
         return;

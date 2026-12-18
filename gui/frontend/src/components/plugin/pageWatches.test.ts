@@ -7,6 +7,8 @@ import { PageWatches, type WatchTold } from "./pageWatches";
 vi.mock("@/api/pageWatches", async () => (await import("@/test/pageWatchFakes")).watchFakes);
 
 const told: WatchTold[][] = [];
+/** The watches whose value was still to come, beside each message that said so. */
+const later: number[][] = [];
 let feeds: PageStreams;
 let watches: PageWatches;
 const ok = (data: unknown) => ({ refused: false, result: { ok: true, data } as const });
@@ -19,10 +21,14 @@ beforeEach(() => {
   vi.clearAllMocks();
   watchDaemon.reset();
   told.length = 0;
+  later.length = 0;
   feeds = new PageStreams();
   watches = new PageWatches(feeds, {
     open: (session, signal) => watchFakes.watchFrontendResources({}, session, signal),
-    tell: values => { told.push(values); },
+    tell: (values, coming) => {
+      told.push(values);
+      if (coming.length) later.push(coming);
+    },
     lost: err => ConnectError.from(err).code === Code.PermissionDenied ? { ok: false, code: "untrusted", error: "not trusted" } : null,
   });
 });
@@ -69,7 +75,7 @@ it("starts every watch again on another stream", async () => {
 
 describe("on another stream", () => {
   const value = (id: number, data: unknown) => ({ id, result: { ok: true, data } });
-  const say = (stream: number, ...values: [id: number, data: unknown][]) => {
+  const say = (stream: number, ...values: (readonly [id: number, data: unknown])[]) => {
     watchDaemon.streams[stream]?.say(values.map(([id, data]) => ({ id, ...ok(data) })));
     return settled();
   };
@@ -98,13 +104,14 @@ describe("on another stream", () => {
     expect(told.slice(1)).toEqual([[value(1, "later")]]);
   });
 
-  it("waits for a watch no longer than for a change", async () => {
+  it("waits for a watch no longer than for a change, and says that its value is still to come", async () => {
     await reopened();
     await say(1, [1, "new"]);
     await vi.advanceTimersByTimeAsync(249);
     expect(told).toEqual([]);
     await vi.advanceTimersByTimeAsync(1);
     expect(told).toEqual([[value(1, "new")]]);
+    expect(later).toEqual([[2]]);
     await say(1, [2, "new"]);
     expect(told.slice(1)).toEqual([[value(2, "new")]]);
   });
@@ -141,6 +148,41 @@ describe("on another stream", () => {
     expect(told).toEqual([[{ id: 1, result: gone, cleared: true }, { id: 2, result: gone }, { id: 3, result: gone }]]);
   });
 
+  it("keeps a value gone across any number of new streams before the rest answer", async () => {
+    await reopened();
+    const notFound = { ok: false, error: "deleted", code: "not-found" } as const;
+    watchDaemon.streams[1]?.say([{ id: 1, refused: false, result: notFound, cleared: true }]);
+    await settled();
+    for (const stream of [2, 3]) {
+      feeds.setHidden(true, 0);
+      feeds.setHidden(false, 0);
+      await settled();
+      expect(watchDaemon.streams).toHaveLength(stream + 1);
+    }
+    expect(told).toEqual([]);
+    watchDaemon.streams[3]?.end(new ConnectError("gone", Code.Unavailable));
+    await settled();
+    // The others keep what they showed, as on any outage.
+    const gone = { ok: false, error: "gone", code: "unavailable" };
+    expect(told).toEqual([[{ id: 1, result: gone, cleared: true }, { id: 2, result: gone }, { id: 3, result: gone }]]);
+  });
+
+  it.each([
+    ["is still gone when the rest answer", [[2, "new"]], [{ id: 1, result: { ok: false, error: "deleted", code: "not-found" }, cleared: true }, value(2, "new")]],
+    ["came again", [[1, "made again"], [2, "new"]], [value(1, "made again"), value(2, "new")]],
+  ] as const)("tells a value gone on a stream before as the next one says: one that %s", async (_, values, expected) => {
+    await reopened();
+    const notFound = { ok: false, error: "deleted", code: "not-found" } as const;
+    watchDaemon.streams[1]?.say([{ id: 1, refused: false, result: notFound, cleared: true }]);
+    await settled();
+    feeds.setHidden(true, 0);
+    feeds.setHidden(false, 0);
+    await settled();
+    await say(2, ...values);
+    await vi.advanceTimersByTimeAsync(250);
+    expect(told).toEqual([expected]);
+  });
+
   it("brings back a value that came again after it was gone", async () => {
     await reopened();
     const notFound = { ok: false, error: "deleted", code: "not-found" } as const;
@@ -148,6 +190,15 @@ describe("on another stream", () => {
     await say(1, [1, "made again"], [2, "new"]);
     expect(told).toEqual([[value(1, "made again"), value(2, "new")]]);
   });
+});
+
+it("says with the values of a change which watches have theirs still to come", async () => {
+  add(1, 2, 3);
+  await settled();
+  watchDaemon.streams[0]?.say([{ id: 1, ...ok("a") }], [2, 4]);
+  await settled();
+  // Only of the page's own watches.
+  expect([told, later]).toEqual([[[{ id: 1, result: { ok: true, data: "a" } }]], [[2]]]);
 });
 
 it("hands on the last value beside a failure, and that a value was cleared", async () => {

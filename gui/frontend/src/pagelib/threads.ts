@@ -3,13 +3,13 @@ import { client } from "./client";
 import type { ThreadListResult, ThreadSummary } from "./operations";
 import type { Threads } from "./view";
 
-const active = { limit: 1000 }, archived = { onlyArchived: true, limit: 1000 };
+const limit = 1000;
+const active = { limit }, archived = { onlyArchived: true, limit };
 
 /**
- * How long a thread that left one list stays while the other list says nothing new: as long as the
- * window waits for a page's watches after an action (settleWait in internal/store/plugin). The
- * two lists change in one message, unless one of them was slow to read or failed; a thread that
- * was deleted is in neither, and goes after this.
+ * How long a thread that left one list stays while the other list, which the host said is still to
+ * come, says nothing new: as long as the window waits for a page's watches after an action
+ * (settleWait in internal/store/plugin).
  */
 const threadMoveWait = 1000;
 
@@ -18,10 +18,13 @@ type List = ThreadListResult | undefined;
 interface Moving { row: ThreadSummary; archived: boolean; other: ThreadListResult; until: number }
 
 /**
- * Both lists as one, whichever of them hears of a thread's move first. A thread in both is the one
- * of the list that changed last, and counts once; one that has left a list is kept until the other
- * list changes, for threadMoveWait at most. So a thread that is archived or brought back is one
- * row all along, and `total` counts the rows that `items` has.
+ * Both lists as one, whichever of them hears of a thread's move first. The two change in one
+ * message, unless the read of one was slow: the host then says that its value is still to come
+ * (`later`). A thread in both is the one of the list that changed last, and counts once. One that
+ * has left a list while the other is still to come is kept until that one changes, for
+ * threadMoveWait at most. So a thread that is archived or brought back is one row all along, and
+ * `total` counts the rows that `items` has. One that has left a list while the other has nothing
+ * to come is gone, as is one that fell off the end of a full list: neither is kept.
  */
 export function threadsStore() {
   const open = client.watched(client.watchKey("thread.list", active));
@@ -53,17 +56,38 @@ export function threadsStore() {
       for (const [id, one] of moving) {
         if (there.has(id) || (one.archived ? o : c) !== one.other) moving.delete(id);
       }
-      // Only one of them changed: what left it may be on its way to the other.
-      if (openChanged !== closedChanged) {
-        const [before, other] = openChanged ? [was.open, c] : [was.closed, o];
-        const until = Date.now() + threadMoveWait;
+      // Only one of them changed, and the other is still to come: what left the one may be on
+      // its way to the other.
+      const since = openChanged === closedChanged ? undefined : (openChanged ? closed : open).later();
+      if (since !== undefined && Date.now() - since < threadMoveWait) {
+        const [before, now, other] = openChanged ? [was.open, o, c] : [was.closed, c, o];
+        const until = since + threadMoveWait;
+        const off = fellOff(before, now);
         for (const row of before.items) {
-          if (!there.has(row.id)) moving.set(row.id, { row, archived: closedChanged, other, until });
+          if (!there.has(row.id) && !off.has(row.id)) moving.set(row.id, { row, archived: closedChanged, other, until });
         }
       }
     }
     value = merged(o, c);
     plan();
+  }
+
+  /**
+   * The rows that a full list no longer has room for, as others came in above them: those after
+   * the last that it still has. They are no move, as they may well be there still. A list that ends
+   * with one that it did not have reaches further down than before, so nothing fell off it.
+   */
+  function fellOff(before: ThreadListResult, now: ThreadListResult) {
+    const off = new Set<string>();
+    const was = new Set(before.items.map(thread => thread.id));
+    const last = now.items.at(-1);
+    if (now.items.length < limit || !last || !was.has(last.id)) return off;
+    const kept = new Set(now.items.map(thread => thread.id));
+    for (const thread of [...before.items].reverse()) {
+      if (kept.has(thread.id)) break;
+      off.add(thread.id);
+    }
+    return off;
   }
 
   function merged(o: ThreadListResult, c: ThreadListResult): Threads {

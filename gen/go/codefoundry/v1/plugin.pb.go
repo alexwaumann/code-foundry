@@ -4437,7 +4437,12 @@ type WatchFrontendResourcesResponse struct {
 	Heartbeat *StreamHeartbeat       `protobuf:"bytes,2,opt,name=heartbeat,proto3" json:"heartbeat,omitempty"`
 	// Counts the messages with values, from 1. One that was promised (SettlePageWatchesResponse)
 	// has a number though its values are gone. 0 in every other message.
-	Number        uint64 `protobuf:"varint,3,opt,name=number,proto3" json:"number,omitempty"`
+	Number uint64 `protobuf:"varint,3,opt,name=number,proto3" json:"number,omitempty"`
+	// Watches whose value is still to come for a change of which this message has the rest: their
+	// read was slow or waits for the network, so the others did not wait for it. A page that sees
+	// one thing leave a list can tell so whether the other list, where it may be going, is still to
+	// say so.
+	Later         []uint64 `protobuf:"varint,4,rep,packed,name=later,proto3" json:"later,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -4491,6 +4496,13 @@ func (x *WatchFrontendResourcesResponse) GetNumber() uint64 {
 		return x.Number
 	}
 	return 0
+}
+
+func (x *WatchFrontendResourcesResponse) GetLater() []uint64 {
+	if x != nil {
+		return x.Later
+	}
+	return nil
 }
 
 type PageWatchValue struct {
@@ -7546,11 +7558,12 @@ const file_codefoundry_v1_plugin_proto_rawDesc = "" +
 	"\x02id\x18\x01 \x01(\x04R\x02id\x12\x1a\n" +
 	"\bresource\x18\x02 \x01(\tR\bresource\x12\x1b\n" +
 	"\targs_json\x18\x03 \x01(\tR\bargsJson\x12\x16\n" +
-	"\x06select\x18\x04 \x03(\tR\x06select\"\xaf\x01\n" +
+	"\x06select\x18\x04 \x03(\tR\x06select\"\xc5\x01\n" +
 	"\x1eWatchFrontendResourcesResponse\x126\n" +
 	"\x06values\x18\x01 \x03(\v2\x1e.codefoundry.v1.PageWatchValueR\x06values\x12=\n" +
 	"\theartbeat\x18\x02 \x01(\v2\x1f.codefoundry.v1.StreamHeartbeatR\theartbeat\x12\x16\n" +
-	"\x06number\x18\x03 \x01(\x04R\x06number\"\x9b\x01\n" +
+	"\x06number\x18\x03 \x01(\x04R\x06number\x12\x14\n" +
+	"\x05later\x18\x04 \x03(\x04R\x05later\"\x9b\x01\n" +
 	"\x0ePageWatchValue\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x04R\x02id\x12\x1b\n" +
 	"\tdata_json\x18\x02 \x01(\tR\bdataJson\x12\x14\n" +

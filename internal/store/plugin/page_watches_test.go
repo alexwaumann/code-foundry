@@ -47,7 +47,8 @@ func (f *follower) next() map[uint64]string {
 			f.t.Fatal("no message")
 		}
 		out := map[uint64]string{}
-		for _, v := range f.Take() {
+		values, _ := f.Take()
+		for _, v := range values {
 			text := string(v.Data)
 			if v.Err != nil {
 				text = string(plugin.ReadErrorCode(v.Err)) + ": " + plugin.PageErrorText(v.Err)
@@ -238,7 +239,7 @@ func TestPageWatchesEnd(t *testing.T) {
 			if !errors.Is(err, plugin.ErrNotFound) {
 				t.Fatalf("a change of watches that are over: %v", err)
 			}
-			if got := f.Take(); len(got) != 0 || listeners != 0 {
+			if got, later := f.Take(); len(got) != 0 || len(later) != 0 || listeners != 0 {
 				t.Fatalf("left behind: %v and %d listeners", got, listeners)
 			}
 		})

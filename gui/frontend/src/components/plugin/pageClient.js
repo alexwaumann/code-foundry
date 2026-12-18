@@ -320,7 +320,9 @@
    * One watch of the host. `last` is what it said last, and `state` the same for useResource.
    * `ended`: the host has given it up, and says nothing more under this id.
    * `stale`: said for the last target, so it is nothing to begin with for who comes now.
-   * @typedef {{id: number, key: string, name: string, args: object, select: unknown, listeners: Set<{hear: Listener}>, last?: Reply, state?: WatchState, ended?: boolean, stale?: boolean}} Watch
+   * `later`: when the host said that its value for a change of which others have come is still
+   * to come, until that value is there.
+   * @typedef {{id: number, key: string, name: string, args: object, select: unknown, listeners: Set<{hear: Listener}>, last?: Reply, state?: WatchState, ended?: boolean, stale?: boolean, later?: number}} Watch
    */
   /** As WatchTold (pageWatches.ts), where it says what becomes of the data of a watch that fails. @typedef {{id: number, result: Reply, ended?: boolean, cleared?: boolean}} Told */
   /** @type {Map<string, Watch>} */
@@ -342,13 +344,18 @@
     send("watchResource", { id, command: at.name, args: at.args, version: snapshot.version, ...(at.select !== undefined && { select: at.select }) });
   }
 
-  /** What the host says of some watches. @param {Told[]} values */
-  function told(values) {
+  /**
+   * What the host says of some watches, and which others have a value still to come for the same
+   * change. All of it is in place before anybody hears of it.
+   * @param {Told[]} values @param {number[]} [later]
+   */
+  function told(values, later = []) {
     /** @type {[{hear: Listener}, Reply][]} */
     const hearing = [];
     for (const { id, result, ended, cleared } of values) {
       const at = resources.get(id);
       loading.delete("resource:" + String(id));
+      if (at) delete at.later;
       // A picture is of one value of each.
       if (!at || (capture && at.last)) continue;
       const { state } = at;
@@ -366,6 +373,11 @@
         at.state = { loading: false, ...(data !== undefined && { data }), ...(!result.ok && { error, code }) };
       }
       for (const listener of at.listeners) hearing.push([listener, at.last]);
+    }
+    const now = Date.now();
+    for (const id of later) {
+      const at = resources.get(id);
+      if (at) at.later = now;
     }
     for (const [listener, value] of hearing) {
       // One that another has just ended hears nothing more.
@@ -655,6 +667,8 @@
           if (!value.ok && !watches.has(key)) shown = { loading: false, error: value.error, code: value.code };
           notify();
         }),
+        // Since when its value for a change that others have shown is still to come, if it is.
+        later: () => watches.get(key)?.later,
       };
     },
     /** @param {string} name @param {object} [given] @param {import("../../pagelib/view").ReadOptions<string>} [options] */
@@ -803,7 +817,7 @@
       later.push(data);
       return;
     }
-    const msg = /** @type {Update | {type: "cf:view:tabSelected", id: string, revision: number, selection: string} | {type: "cf:view:ping", id: number} | {type: "cf:view:shared", values: Record<string, unknown>, seq: number} | {type: "cf:view:response", id: number, result: Reply, selection?: string} | {type: "cf:view:resource", id: number, result: Reply, values?: Told[]} | {type: "cf:view:result", id: number, ok: boolean} | {type: "cf:view:held", id: number} | {type: "cf:view:prefetchRefused", error: string} | {type: "cf:view:resume"} | null} */ (data);
+    const msg = /** @type {Update | {type: "cf:view:tabSelected", id: string, revision: number, selection: string} | {type: "cf:view:ping", id: number} | {type: "cf:view:shared", values: Record<string, unknown>, seq: number} | {type: "cf:view:response", id: number, result: Reply, selection?: string} | {type: "cf:view:resource", id: number, result: Reply, values?: Told[], later?: number[]} | {type: "cf:view:result", id: number, ok: boolean} | {type: "cf:view:held", id: number} | {type: "cf:view:prefetchRefused", error: string} | {type: "cf:view:resume"} | null} */ (data);
     if (msg?.type === "cf:view:tabSelected" && !artifact && !capture && msg.revision === menuRevision) {
       const item = menu.find(i => i.id === msg.id);
       if (!item || item.disabled) return;
@@ -818,7 +832,7 @@
       reportPaint();
     } else if (msg?.type === "cf:view:resource") {
       // Without values it is the answer to one that the host does not start.
-      told(msg.values ?? [{ id: msg.id, result: msg.result, ended: !msg.result.ok }]);
+      told(msg.values ?? [{ id: msg.id, result: msg.result, ended: !msg.result.ok }], msg.later);
     } else if (msg?.type === "cf:view:response") {
       fetches.get(msg.id)?.(msg.result);
       // Only the first continuation of a confirmed dialog inherits its gesture.

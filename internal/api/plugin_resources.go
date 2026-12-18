@@ -34,7 +34,7 @@ func (h *Plugin) WatchFrontendResources(ctx context.Context, req *connect.Reques
 		return pageCallError(err)
 	}
 	return sendPageWatches(w, h.beat, func() error { return nil }, func(m pageWatchMessage) error {
-		return stream.Send(&v1.WatchFrontendResourcesResponse{Values: m.values, Heartbeat: m.beat, Number: m.number})
+		return stream.Send(&v1.WatchFrontendResourcesResponse{Values: m.values, Heartbeat: m.beat, Number: m.number, Later: m.later})
 	})
 }
 
@@ -74,6 +74,7 @@ func (h *Plugin) SettlePageWatches(ctx context.Context, req *connect.Request[v1.
 // and so has one that was promised, whose values may be gone.
 type pageWatchMessage struct {
 	values []*v1.PageWatchValue
+	later  []uint64
 	beat   *v1.StreamHeartbeat
 	number uint64
 }
@@ -95,7 +96,9 @@ func sendPageWatches(w *plugin.PageWatches, every time.Duration, allowed func() 
 		case <-beat.C():
 			m.beat = &v1.StreamHeartbeat{}
 		case <-w.Changed():
-			for _, v := range w.Take() {
+			values, later := w.Take()
+			m.later = later
+			for _, v := range values {
 				value := &v1.PageWatchValue{Id: v.ID, Refused: v.Refused, DataJson: string(v.Data), Cleared: v.Cleared}
 				if v.Err != nil {
 					value.Error, value.Code = plugin.PageErrorText(v.Err), string(plugin.ReadErrorCode(v.Err))

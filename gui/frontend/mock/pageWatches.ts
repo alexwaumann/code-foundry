@@ -32,6 +32,8 @@ class Session {
   private readonly watches = new Map<bigint, Watch>();
   private readonly feeds = new Map<string, Feed>();
   private readonly told = new Map<bigint, Value>();
+  /** Watches whose value for a change of which the next message has the rest is still to come (pageFeed.later). */
+  private readonly later = new Set<bigint>();
   /** How many messages the page has, and whether another one was promised (Taken). */
   private taken = 0;
   private owed = false;
@@ -150,7 +152,11 @@ class Session {
     if (this.gathering === group) this.gathering = undefined;
     for (const feed of group.feeds) {
       feed.group = undefined;
+      const behind = feed.shown && feed.has < feed.changed;
       this.tellAll(feed);
+      if (!behind) continue;
+      for (const watch of feed.watches) this.later.add(watch.id);
+      this.wake?.();
     }
     group.feeds.clear();
   }
@@ -169,6 +175,7 @@ class Session {
     if (said === watch.said) return;
     watch.said = said;
     this.told.set(watch.id, { id: watch.id, ...value });
+    this.later.delete(watch.id);
     this.wake?.();
   }
 
@@ -186,6 +193,7 @@ class Session {
   private end(id: bigint) {
     const watch = this.watches.get(id);
     this.told.delete(id);
+    this.later.delete(id);
     if (!watch) return;
     this.watches.delete(id);
     watch.feed.watches.delete(watch);
@@ -207,18 +215,20 @@ class Session {
   }
 
   async *values() {
-    yield { values: [] };
+    yield { values: [], later: [] };
     for (;;) {
-      if (!this.told.size && !this.owed && !this.over) await new Promise<void>(resolve => { this.wake = resolve; });
+      if (!this.told.size && !this.later.size && !this.owed && !this.over) await new Promise<void>(resolve => { this.wake = resolve; });
       if (this.over) {
         if (this.over.err) throw this.over.err as Error;
         return;
       }
       const values = [...this.told.values()].sort((a, b) => Number(a.id - b.id));
+      const later = [...this.later].sort((a, b) => Number(a - b));
       this.told.clear();
-      if (!values.length && !this.owed) continue;
+      this.later.clear();
+      if (!values.length && !later.length && !this.owed) continue;
       this.owed = false;
-      yield { values, number: BigInt(++this.taken) };
+      yield { values, later, number: BigInt(++this.taken) };
     }
   }
 }

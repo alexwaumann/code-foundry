@@ -26,6 +26,8 @@ type pageFeed struct {
 	need  uint64
 	group *pageGroup
 	held  map[uint64]PageWatchValue // by watch, until the group lets it go
+	// late: the page was told that its value for the group's change is still to come (later).
+	late bool
 }
 
 // behind: the value that is there may be from before a change, or from the middle of it.
@@ -68,6 +70,23 @@ func (f *pageFeed) leave() {
 	f.page.settled()
 }
 
+// later tells the page that the value of each of its watches of the feed is still to come for the
+// change whose other values it gets now: the rest of its group goes without it. What the page does
+// with half of a change can depend on that, as a thread that has left one list may be on its way
+// to another, or gone. A value that comes before the page has been told so says it instead.
+func (f *pageFeed) later() {
+	if f.late {
+		return
+	}
+	f.late = true
+	for id, watch := range f.page.watches {
+		if watch.of == f {
+			f.page.later[id] = struct{}{}
+		}
+	}
+	f.page.wake()
+}
+
 // pageGroup is feeds of one page that a change concerns, or several changes that have feeds
 // in common or belong to one action (bus.Begin). The page gets nothing of a feed that is in a
 // group before
@@ -99,7 +118,7 @@ func (w *PageWatches) group(n uint64, feeds []*pageFeed, g *pageGroup) *pageGrou
 		g.timer = time.AfterFunc(pageWait, g.late)
 	}
 	for _, f := range feeds {
-		f.group, f.need = g, max(f.need, n)
+		f.group, f.need, f.late = g, max(f.need, n), false
 		g.feeds[f] = struct{}{}
 	}
 	return g
@@ -145,13 +164,21 @@ func (g *pageGroup) check() {
 			return
 		}
 	}
+	left := false
 	for f := range g.feeds {
 		if !f.behind() {
 			f.leave()
+			left = true
 		}
 	}
 	if len(g.feeds) == 0 {
 		g.end()
+		return
+	}
+	if left {
+		for f := range g.feeds {
+			f.later()
+		}
 	}
 }
 
@@ -163,7 +190,11 @@ func (g *pageGroup) late() {
 		return
 	}
 	for f := range g.feeds {
+		behind := f.behind()
 		f.leave()
+		if behind {
+			f.later()
+		}
 	}
 	g.end()
 }

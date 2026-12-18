@@ -1,5 +1,5 @@
 import { isOutdatedDaemon } from "@/api/errors";
-import { changePageWatches, settlePageWatches, type PageWatch, type PageWatchUpdate, type PageWatchValue } from "@/api/pageWatches";
+import { changePageWatches, settlePageWatches, type PageWatch, type PageWatchMessage, type PageWatchUpdate, type PageWatchValue } from "@/api/pageWatches";
 import { failed, pageFailure } from "@/api/pageFailure";
 import { backoffDelay, HEARTBEAT, isPermanent, runStream, type Heartbeat } from "@/api/stream";
 import { frameNonce } from "@/lib/bridge";
@@ -30,8 +30,12 @@ export interface WatchTold { id: number; result: Result; ended?: true; cleared?:
 
 interface Source {
   open: (session: string, signal: AbortSignal) => AsyncIterable<PageWatchUpdate>;
-  /** All that one message of the daemon says goes to the page in one, so that it shows it in one frame. */
-  tell: (values: WatchTold[]) => void;
+  /**
+   * All that one message of the daemon says goes to the page in one, so that it shows it in one
+   * frame. `later` are the watches whose value for what changed is still to come, as the page may
+   * want to know of half of a change (PageWatchMessage).
+   */
+  tell: (values: WatchTold[], later: number[]) => void;
   /** What to tell the page when an error means that it may watch nothing any more. */
   lost?: (err: unknown) => Result | null;
 }
@@ -66,7 +70,7 @@ export class PageWatches {
    * answer may have changed with others since the last stream, of which the page still shows the
    * old value. So it gets all of them together.
    */
-  private restart: { missing: Set<number>; held: Map<number, WatchTold>; timer: ReturnType<typeof setTimeout> } | undefined;
+  private restart: { missing: Set<number>; held: Map<number, WatchTold>; later: Set<number>; timer: ReturnType<typeof setTimeout> } | undefined;
   /** Who waits for any of the above to be another (settled). */
   private readonly waiting = new Set<() => void>();
 
@@ -76,16 +80,16 @@ export class PageWatches {
 
   add(watch: PageWatch) {
     if (this.watches.size >= maxWatches) {
-      this.source.tell([{ id: watch.id, result: tooMany, ended: true }]);
+      this.source.tell([{ id: watch.id, result: tooMany, ended: true }], []);
       return;
     }
     this.watches.set(watch.id, watch);
     this.start.add(watch.id);
     if (this.close) this.change();
     else this.close = this.feeds.subscribe(() => {
-      const stop = runStream<PageWatchValue[]>({
+      const stop = runStream<PageWatchMessage>({
         open: signal => this.attempt(signal),
-        onEvent: values => { this.hear(values); },
+        onEvent: ({ values, later }) => { this.hear(values, later); },
         onError: err => { this.fail(err); },
       });
       return () => { this.live = undefined; stop(); };
@@ -97,6 +101,7 @@ export class PageWatches {
     this.settle(id);
     this.shown.delete(id);
     this.restart?.held.delete(id);
+    this.restart?.later.delete(id);
     this.arrived(id);
     if (!this.start.delete(id)) this.end.add(id);
     if (this.watches.size) this.change();
@@ -160,7 +165,7 @@ export class PageWatches {
     this.wake();
   }
 
-  private async *attempt(outer: AbortSignal): AsyncGenerator<PageWatchValue[] | Heartbeat> {
+  private async *attempt(outer: AbortSignal): AsyncGenerator<PageWatchMessage | Heartbeat> {
     const session = frameNonce();
     const own = new AbortController();
     const signal = AbortSignal.any([outer, own.signal]);
@@ -172,7 +177,7 @@ export class PageWatches {
           this.wake();
           continue;
         }
-        if (Array.isArray(update) && !update.length) {
+        if (update !== HEARTBEAT && !update.values.length && !update.later.length) {
           this.live = live;
           this.end.clear();
           for (const id of this.watches.keys()) this.start.add(id);
@@ -205,7 +210,7 @@ export class PageWatches {
     });
   }
 
-  private hear(values: PageWatchValue[]) {
+  private hear(values: PageWatchValue[], later: number[]) {
     const told: WatchTold[] = [];
     for (const { id, result, refused, cleared } of values) {
       if (!this.watches.has(id)) continue;
@@ -215,23 +220,36 @@ export class PageWatches {
       if (refused && !again) this.watches.delete(id);
       told.push({ id, result, ...(refused && !again && { ended: true }), ...(cleared && { cleared }) });
     }
-    if (!told.length) return;
+    const coming = later.filter(id => this.watches.has(id));
+    if (!told.length && !coming.length) return;
     for (const { id, ended } of told) {
       if (ended) this.shown.delete(id);
       else this.shown.add(id);
     }
     if (!this.restart) {
-      this.source.tell(told);
+      this.source.tell(told, coming);
       return;
     }
-    for (const one of told) this.restart.held.set(one.id, heldAfter(this.restart.held.get(one.id), one));
+    for (const one of told) {
+      this.restart.held.set(one.id, heldAfter(this.restart.held.get(one.id), one));
+      this.restart.later.delete(one.id);
+    }
+    for (const id of coming) this.restart.later.add(id);
     for (const { id } of told) this.arrived(id);
   }
 
+  /**
+   * A stream begins. What the one before had brought and not told yet is newer than what the page
+   * shows, a value that it said is gone above all: the new buffer starts with it, so that it is told
+   * with the rest of the new stream, or with its failure, however many streams begin before then.
+   */
   private restarted() {
-    this.dropRestart();
-    if (!this.shown.size) return;
-    this.restart = { missing: new Set(this.shown), held: new Map(), timer: setTimeout(() => { this.release(); }, restartWait) };
+    const held = new Map(this.dropRestart().map(one => [one.id, one]));
+    if (!this.shown.size) {
+      if (held.size) this.source.tell([...held.values()], []);
+      return;
+    }
+    this.restart = { missing: new Set(this.shown), held, later: new Set(), timer: setTimeout(() => { this.release(); }, restartWait) };
   }
 
   /** Nothing has to wait for this watch any more. */
@@ -239,9 +257,11 @@ export class PageWatches {
     if (this.restart?.missing.delete(id) && !this.restart.missing.size) this.release();
   }
 
+  /** Gives the page what the new stream has brought, and says which of the rest are still to come. */
   private release() {
+    const later = [...new Set([...this.restart?.later ?? [], ...this.restart?.missing ?? []])];
     const held = this.dropRestart();
-    if (held.length) this.source.tell(held);
+    if (held.length || later.length) this.source.tell(held, later);
   }
 
   private dropRestart() {
@@ -282,6 +302,6 @@ export class PageWatches {
       id, result, ...(ended && { ended: true as const }), ...(gone.has(id) && { cleared: true as const }),
     }))];
     if (ended) this.clear();
-    this.source.tell(told);
+    this.source.tell(told, []);
   }
 }
