@@ -7,6 +7,7 @@ import (
 
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
+	"github.com/alexwaumann/code-foundry/internal/publicrecord"
 )
 
 // changing is data whose read of one resource gives another answer each time, so that a
@@ -51,7 +52,9 @@ func readOnce(t *testing.T, c *changing, res command.Result, want string) {
 // mustJSON is v as JSON.
 func mustJSON(t *testing.T, v any) string {
 	t.Helper()
-	b, err := json.Marshal(v)
+	// As the command line prints it (intent.go): encoding/json spells a time with fewer digits
+	// of a second than the read does when the last are zeros.
+	b, err := publicrecord.Encode(v, "result")
 	if err != nil {
 		t.Fatal(err)
 	}

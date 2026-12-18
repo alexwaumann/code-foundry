@@ -47,10 +47,16 @@ test("a queued steer is the last row and turns solid where it is when Claude rea
   await page.setViewportSize({ width: 1280, height: 1100 });
   await openStreaming(page);
   await steer(page, "Also add a README table");
-  // What arrives while it waits goes above it.
-  await mockPost("thread/tool?command=bun%20test%20sidebar");
   const last = timeline(page).locator("[data-index]").last();
+  const queuedAt = Number(await last.getAttribute("data-index"));
+  // What arrives while it waits goes above it: the message moves down one row, and every row
+  // above it is mounted before their places are taken.
+  await mockPost("thread/tool?command=bun%20test%20sidebar");
+  await expect(last).toHaveAttribute("data-index", String(queuedAt + 1));
   await expect(last.locator('[data-delivery="queued"]')).toBeVisible();
+  await expect
+    .poll(async () => (await tops(page)).map((t) => Number(t.split(" ")[0])).every((n, i, all) => i === 0 || n === (all[i - 1] ?? 0) + 1))
+    .toBe(true);
   const before = await tops(page);
   const queuedBox = await last.locator(".bubble").boundingBox();
   await mockPost("thread/steer?id=s-r1&do=read&reply=0");
