@@ -26,21 +26,28 @@ export interface PageWatchValue {
 }
 
 /**
- * The watches of one page that have another value, all of one revision together. The first one has
- * none: from then on changePageWatches knows the session. `number` follows the values of each
- * message, to be known once they were taken (settlePageWatches).
+ * The watches of one page that have another value, all of one revision together, and those whose
+ * value for that revision is still to come (`later`): their read was slow, and the others did not
+ * wait for it.
  */
-export type PageWatchUpdate = PageWatchValue[] | { number: number } | Heartbeat;
+export interface PageWatchMessage { values: PageWatchValue[]; later: number[] }
 
-function* toUpdates({ values, heartbeat, number }: { values: WireValue[]; heartbeat?: unknown; number: bigint }): Generator<PageWatchUpdate> {
+/**
+ * One message of the daemon. The first one has no values: from then on changePageWatches knows the
+ * session. `number` follows the values of each message, to be known once they were taken
+ * (settlePageWatches).
+ */
+export type PageWatchUpdate = PageWatchMessage | { number: number } | Heartbeat;
+
+function* toUpdates({ values, later, heartbeat, number }: { values: WireValue[]; later: bigint[]; heartbeat?: unknown; number: bigint }): Generator<PageWatchUpdate> {
   if (heartbeat) {
     yield HEARTBEAT;
     return;
   }
-  if (values.length || !number) yield values.map((v) => {
+  if (values.length || later.length || !number) yield { later: later.map(Number), values: values.map((v) => {
     const data = v.dataJson ? { data: JSON.parse(v.dataJson) as unknown } : undefined;
-    return { id: Number(v.id), refused: v.refused, result: v.error ? { ...streamedFailure(v), ...data } : { ok: true, data: data?.data }, ...(v.cleared && { cleared: true }) };
-  });
+    return { id: Number(v.id), refused: v.refused, result: v.error ? { ...streamedFailure(v), ...data } : { ok: true, data: data?.data }, ...(v.cleared && { cleared: true as const }) };
+  }) };
   if (number) yield { number: Number(number) };
 }
 

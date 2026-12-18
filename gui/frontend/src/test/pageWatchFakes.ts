@@ -8,8 +8,8 @@ export interface WatchStream {
   watches: Map<number, PageWatch>;
   /** How many messages it has said. */
   number: number;
-  /** One message. Nothing takes it once the stream has ended. */
-  say: (values: PageWatchValue[]) => void;
+  /** One message, with the watches whose value of it is still to come. Nothing takes it once the stream has ended. */
+  say: (values: PageWatchValue[], later?: number[]) => void;
   end: (err: unknown) => void;
 }
 
@@ -41,9 +41,9 @@ async function* open(page: object, session: string, signal: AbortSignal): AsyncG
   const put = (next: () => PageWatchUpdate) => { queue.push(next); wake(); };
   const stream: WatchStream = {
     page, signal, watches: new Map(), number: 0,
-    say: values => {
+    say: (values, later = []) => {
       const number = ++stream.number;
-      put(() => values);
+      put(() => ({ values, later }));
       put(() => ({ number }));
     },
     end: err => { put(() => { throw err as Error; }); },
@@ -52,7 +52,7 @@ async function* open(page: object, session: string, signal: AbortSignal): AsyncG
   watchDaemon.streams.push(stream);
   sessions.set(session, stream);
   try {
-    yield [];
+    yield { values: [], later: [] };
     while (!signal.aborted) {
       const next = queue.shift();
       if (next) yield next();

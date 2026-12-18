@@ -41,7 +41,8 @@ func (e *env) oneWatch(ctx context.Context, watch plugin.PageWatch, open func(co
 	// The latest value alone, as a page that does not take its values finds it.
 	out := make(chan plugin.ResourceSnapshot, 1)
 	take := func() error {
-		for _, v := range w.Take() {
+		values, _ := w.Take()
+		for _, v := range values {
 			if v.Refused {
 				return v.Err
 			}

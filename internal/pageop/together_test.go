@@ -62,7 +62,7 @@ func (p *shownPage) settle(each func(message int)) (messages int) {
 	for {
 		select {
 		case <-p.w.Changed():
-			values := p.w.Take()
+			values, _ := p.w.Take()
 			if len(values) == 0 {
 				continue
 			}

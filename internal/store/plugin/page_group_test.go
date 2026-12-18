@@ -214,7 +214,15 @@ func shelfArgs(name string) string { return fmt.Sprintf(`{"repo":"o/r","branch":
 // take is what one message says, "" if there is none.
 func (p *stockPage) take() string {
 	var said []string
-	for _, v := range p.w.Take() {
+	values, later := p.w.Take()
+	for _, id := range later {
+		for name, of := range p.ids {
+			if of == id {
+				said = append(said, name+" later")
+			}
+		}
+	}
+	for _, v := range values {
 		_, text, _ := strings.Cut(string(v.Data), `"text":"`)
 		text = strings.TrimSuffix(text, `"}`)
 		if v.Err != nil {
@@ -294,7 +302,7 @@ func TestPageShowsAChangeInOneMessage(t *testing.T) {
 		"one that says it waits for the network": {
 			map[string]*shelf{"quick": {things: "a", looks: ms}, "far": {things: "a", looks: 80 * ms, network: true}},
 			func(s *stock) { s.count("a") },
-			[]string{"1ms quick: a1", "80ms far: a1"},
+			[]string{"1ms far later, quick: a1", "80ms far: a1"},
 		},
 		"one that fails": {
 			map[string]*shelf{"quick": {things: "a", looks: ms}, "broken": {things: "a", looks: 80 * ms}},
@@ -343,8 +351,8 @@ func TestPageWaitsOnlySoLong(t *testing.T) {
 
 		p.want("both are quick", change, "20ms quick: a1, slow: a1")
 		takes(600 * ms)
-		p.want("it has become slow", change, "250ms quick: a2", "600ms slow: a2")
-		p.want("it still is", change, "250ms quick: a3", "600ms slow: a3")
+		p.want("it has become slow", change, "250ms quick: a2, slow later", "600ms slow: a2")
+		p.want("it still is", change, "250ms quick: a3, slow later", "600ms slow: a3")
 		takes(20 * ms)
 		p.want("it was", change, "20ms quick: a4, slow: a4")
 	})
@@ -368,7 +376,7 @@ func TestPageWaitsOnlySoLongForSeveralChanges(t *testing.T) {
 			s.count("b")
 			time.Sleep(100 * ms)
 			s.count("ab")
-		}, "250ms a: a2, b: b2", "450ms slow a: a2", "550ms slow b: b2")
+		}, "250ms a: a2, b: b2, slow a later, slow b later", "450ms slow a: a2", "550ms slow b: b2")
 	})
 }
 

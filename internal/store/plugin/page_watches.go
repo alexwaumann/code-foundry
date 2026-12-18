@@ -26,8 +26,11 @@ type PageWatches struct {
 
 	// The pool's lock guards the rest. taken counts the messages that Take made, and owed is
 	// that there is to be another one, though nothing may be left to tell (SettlePageWatches).
-	watches  map[uint64]pageWatch
-	told     map[uint64]PageWatchValue
+	watches map[uint64]pageWatch
+	told    map[uint64]PageWatchValue
+	// later are watches whose value for a change that the next message brings part of is still
+	// to come (pageFeed.later).
+	later    map[uint64]struct{}
 	taken    uint64
 	owed     bool
 	settling map[*settling]struct{}
@@ -122,7 +125,7 @@ func (p *resourcePool) page(ctx context.Context, session string, owner resourceO
 	}
 	ctx, cancel := context.WithCancel(ctx)
 	w := &PageWatches{pool: p, open: open, changed: make(chan struct{}, 1), over: ctx.Done(),
-		watches: make(map[uint64]pageWatch), told: make(map[uint64]PageWatchValue)}
+		watches: make(map[uint64]pageWatch), told: make(map[uint64]PageWatchValue), later: make(map[uint64]struct{})}
 	if p.pages == nil {
 		p.pages = make(map[string]*PageWatches)
 	}
@@ -188,6 +191,7 @@ func (w *PageWatches) end(id uint64) {
 		}
 	}
 	delete(w.told, id) // of one that was refused
+	delete(w.later, id)
 }
 
 func (w *PageWatches) isOver() bool {
@@ -201,6 +205,11 @@ func (w *PageWatches) isOver() bool {
 
 func (w *PageWatches) tell(v PageWatchValue) {
 	w.told[v.ID] = v
+	delete(w.later, v.ID)
+	w.wake()
+}
+
+func (w *PageWatches) wake() {
 	select {
 	case w.changed <- struct{}{}:
 	default:
@@ -220,6 +229,7 @@ func (m pageMail) put(s ResourceSnapshot) {
 func (m pageMail) end() {
 	delete(m.of.held, m.id)
 	delete(m.of.page.told, m.id)
+	delete(m.of.page.later, m.id)
 }
 
 // Changed is sent to when there may be something to Take.
@@ -229,17 +239,20 @@ func (w *PageWatches) Changed() <-chan struct{} { return w.changed }
 func (w *PageWatches) Over() <-chan struct{} { return w.over }
 
 // Take is the latest value of each watch that has another one than when it was last taken, the
-// oldest watch first.
-func (w *PageWatches) Take() []PageWatchValue {
+// oldest watch first, and the watches whose value for a change of which these are a part is still
+// to come (pageFeed.later), in one message.
+func (w *PageWatches) Take() (values []PageWatchValue, later []uint64) {
 	w.pool.mu.Lock()
 	defer w.pool.mu.Unlock()
-	out := slices.SortedFunc(maps.Values(w.told), func(a, b PageWatchValue) int { return cmp.Compare(a.ID, b.ID) })
+	values = slices.SortedFunc(maps.Values(w.told), func(a, b PageWatchValue) int { return cmp.Compare(a.ID, b.ID) })
+	later = slices.Sorted(maps.Keys(w.later))
 	clear(w.told)
-	if len(out) > 0 || w.owed {
+	clear(w.later)
+	if len(values) > 0 || len(later) > 0 || w.owed {
 		w.taken++
 		w.owed = false
 	}
-	return out
+	return values, later
 }
 
 // Taken is the number of the last message that the page gets, the first being 1. After a Take

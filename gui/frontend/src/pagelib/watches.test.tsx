@@ -1,6 +1,6 @@
 import { act, cleanup, render, renderHook } from "@testing-library/react";
 import { Profiler, StrictMode, type ReactNode } from "react";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { loadSDK } from "./testSDK";
 import type { Bridge } from "./bridge";
 
@@ -23,12 +23,16 @@ async function load() {
   const sdk = await loadSDK();
   const ids = () => sdk.sent("watchResource").map(m => m.id as number);
   const say = (...values: [id: number | undefined, data: unknown][]) => { sdk.deliver("resource", { values: values.map(([id, data]) => ({ id, result: { ok: true, data } })) }); };
+  /** One message whose change the watches `later` have still to show. */
+  const sayBefore = (later: (number | undefined)[], ...values: [id: number | undefined, data: unknown][]) => {
+    sdk.deliver("resource", { values: values.map(([id, data]) => ({ id, result: { ok: true, data } })), later });
+  };
   const fail = (id: number | undefined, code: string, more: { data?: unknown; ended?: true; cleared?: true } = {}) => {
     const { data, ...rest } = more;
     sdk.deliver("resource", { values: [{ id, result: { ok: false, error: code, code, ...(data !== undefined && { data }) }, ...rest }] });
   };
   const watch = (listener: (value: unknown) => void, of: object = args, select?: string[]) => sdk.view.watch("pr.detail", of as typeof args, listener, { select } as never);
-  return { ...sdk, ids, say, fail, watch };
+  return { ...sdk, ids, say, sayBefore, fail, watch };
 }
 
 it("has one watch for the same resource, arguments and fields, and ends it with its last listener", async () => {
@@ -276,7 +280,7 @@ it("puts the active and the archived threads together, with an archived one once
 });
 
 it.each(["active", "archived"] as const)("keeps one row and one count for a thread that moves, when the %s list hears of it first", async (list) => {
-  const { useThreads, ids, say } = await open(threadSnap);
+  const { useThreads, ids, say, sayBefore } = await open(threadSnap);
   const { result } = renderHook(useThreads);
   const [active, archived] = ids();
   const row = { id: "a", name: "One" }, moved = { ...row, archivedAt: "2026-12-15T10:00:00Z" };
@@ -285,7 +289,7 @@ it.each(["active", "archived"] as const)("keeps one row and one count for a thre
   expect(result.current).toEqual({ items: [row], more: false, total: 1 });
   const left: [number | undefined, unknown] = [active, of()], came: [number | undefined, unknown] = [archived, of(moved)];
   const [first, second] = list === "active" ? [left, came] : [came, left];
-  say(first);
+  sayBefore([second[0]], first);
   // Between the two messages it is still one row, the one of the list that spoke last.
   expect(result.current).toEqual({ items: [list === "active" ? row : moved], more: false, total: 1 });
   say(second);
@@ -295,12 +299,12 @@ it.each(["active", "archived"] as const)("keeps one row and one count for a thre
 it("lets a thread go that left one list and never came to the other", async () => {
   vi.useFakeTimers();
   try {
-    const { useThreads, ids, say, fail } = await open(threadSnap);
+    const { useThreads, ids, say, sayBefore, fail } = await open(threadSnap);
     const { result } = renderHook(useThreads);
     const [active, archived] = ids();
     const of = (...items: object[]) => ({ items, more: false, total: items.length });
     say([active, of({ id: "a" }, { id: "b" })], [archived, of()]);
-    say([active, of({ id: "b" })]);
+    sayBefore([archived], [active, of({ id: "b" })]);
     // The archived list fails meanwhile: it keeps its value, and says nothing new of the thread.
     fail(archived, "unavailable", { data: of() });
     expect(result.current?.items.map(t => t.id)).toEqual(["b", "a"]);
@@ -311,6 +315,46 @@ it("lets a thread go that left one list and never came to the other", async () =
   } finally {
     vi.useRealTimers();
   }
+});
+
+it("drops at once a thread that left one list while the other had nothing still to come", async () => {
+  const { useThreads, ids, say } = await open(threadSnap);
+  const { result } = renderHook(useThreads);
+  const [active, archived] = ids();
+  const of = (...items: object[]) => ({ items, more: false, total: items.length });
+  say([active, of({ id: "a" }, { id: "b" })], [archived, of({ id: "c" })]);
+  // Deleted: the archived list was read for the same change, and is as it was.
+  say([active, of({ id: "b" })]);
+  expect(result.current).toEqual({ items: [{ id: "b" }, { id: "c" }], more: false, total: 2 });
+});
+
+describe("a full list", () => {
+  const rows = (from: number, to: number) => Array.from({ length: to - from }, (_, n) => ({ id: "t" + String(from + n) }));
+  const list = (items: object[], total: number) => ({ items, more: total > items.length, total });
+
+  it.each([false, true])("has no room for one that a new thread pushed off its end, archived list still to come: %s", async (later) => {
+    const { useThreads, ids, say, sayBefore } = await open(threadSnap);
+    const { result } = renderHook(useThreads);
+    const [active, archived] = ids();
+    say([active, list(rows(1, 1001), 1000)], [archived, list([], 0)]);
+    sayBefore(later ? [archived] : [], [active, list([{ id: "new" }, ...rows(1, 1000)], 1001)]);
+    expect(result.current?.items).toHaveLength(1000);
+    expect(result.current).toMatchObject({ more: true, total: 1001 });
+  });
+
+  it("keeps the last one when it moves and an older one comes into view", async () => {
+    const { useThreads, ids, say, sayBefore } = await open(threadSnap);
+    const { result } = renderHook(useThreads);
+    const [active, archived] = ids();
+    say([active, list(rows(1, 1001), 1001)], [archived, list([], 0)]);
+    sayBefore([archived], [active, list(rows(1, 1000).concat({ id: "t1001" }), 1000)]);
+    expect(result.current?.items).toHaveLength(1001);
+    expect(result.current?.items.at(-1)).toEqual({ id: "t1000" });
+    expect(result.current).toMatchObject({ total: 1001 });
+    say([archived, list([{ id: "t1000" }], 1)]);
+    expect(result.current?.items).toHaveLength(1001);
+    expect(result.current).toMatchObject({ total: 1001 });
+  });
 });
 
 it("has one thread, null until it is known and undefined where there is none", async () => {

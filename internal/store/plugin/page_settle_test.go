@@ -80,7 +80,7 @@ func TestPageSettles(t *testing.T) {
 		"one that waits for the network": {
 			map[string]*shelf{"a": {things: "a", looks: 5 * ms}, "far": {things: "a", looks: 500 * ms, network: true}},
 			func(p *stockPage) { p.count("a") },
-			5 * ms, "a: a1", []string{"495ms far: a1"},
+			5 * ms, "a: a1, far later", []string{"495ms far: a1"},
 		},
 		"one that takes longer than anybody waits": {
 			map[string]*shelf{"a": {things: "a", looks: ms}, "s": {things: "s", looks: 50 * ms}},
@@ -88,7 +88,7 @@ func TestPageSettles(t *testing.T) {
 				p.shelves["s"].set(func(f *shelf) { f.looks = 1500 * ms })
 				p.count("as")
 			},
-			time.Second, "a: a1", []string{"500ms s: s1"},
+			time.Second, "a: a1, s later", []string{"500ms s: s1"},
 		},
 		"one that changes all the time": {
 			map[string]*shelf{"a": {things: "a", looks: ms}, "text": {things: "t", looks: 20 * ms, pace: 100 * ms}},

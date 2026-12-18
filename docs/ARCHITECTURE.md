@@ -1754,7 +1754,10 @@ built: `docs/notes/plugins-1-core.md` through `plugins-14-flag-guidance.md`.
     (`internal/slowread`, said by the one place that asks GitHub). How long the read before took
     does not count: a quick read after a slow one is waited for, so that the values of one change
     come together again at once, and one that is slow each time holds the others for the limit,
-    never longer.
+    never longer. The message that goes without them names them (`later`), so the page knows that
+    it has half of a change: `useThreads` keeps a thread that has left one list only while the
+    other list is still to come, and drops one that has left while the other has nothing to come
+    (deleted) or that a full list no longer has room for.
   * *Pace.* `plugin.Paced` counts from one clock for all watches, so those that change together
     are also read together, and agreeing costs neither time nor reads.
   * *Several events of one action.* What a store knows at once it publishes in one `Commit`. An
@@ -1767,7 +1770,9 @@ built: `docs/notes/plugins-1-core.md` through `plugins-14-flag-guidance.md`.
     the daemon knows nothing of what the page has. The window holds the values until each watch
     that the page had a value of has answered, for the same 250 ms (`pageWatches.ts`). A value
     that the new stream said is gone (`cleared`) stays gone when that stream breaks before the
-    rest have answered: the failure that the page hears then says so too.
+    rest have answered: the failure that the page hears then says so too. What a stream brought
+    and the page was not told yet goes on into the next one, however many begin before the rest
+    answer. Those that have not answered when the window stops waiting are named `later`.
   * *What remains.* Settings and the user's themes are to be read some microseconds before their
     event, as their hooks run in between. A pull request is to be read from its record as soon as
     GitHub's answer is in there, and its events go out when the lists have it too, with no request
