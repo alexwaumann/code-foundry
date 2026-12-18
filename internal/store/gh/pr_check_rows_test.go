@@ -2,6 +2,9 @@ package gh
 
 import (
 	"context"
+	"encoding/json"
+	"reflect"
+	"sync"
 	"testing"
 	"time"
 
@@ -77,35 +80,89 @@ func TestCheckRowsAgreeAcrossReads(t *testing.T) {
 }
 
 // The rows held are those of the latest request, never of a commit that is no longer the
-// head once the head's own are there.
+// head once the head's own are there. The request answers with what is held after it: its own
+// rows, or those that won over them, as complete as they are and with why not.
 func TestCheckRowsLand(t *testing.T) {
 	k := fullKey{"o/r", 1}
 	rows := func(head string, seq uint64, status CheckStatus) checksCopy {
 		return checksCopy{head: head, seq: seq, runs: []CheckRun{{Name: "ci", Status: status}}}
 	}
+	incomplete := func(c checksCopy) checksCopy { c.truncated, c.err = true, "boom"; return c }
+	const held, next = "held", "next"
 	tests := map[string]struct {
 		held, next  checksCopy
 		head        string // the pull request's, as its record has it
 		lands, news bool
+		answers     string // which of the two the request of next answers with
 	}{
-		"a later answer":                  {rows("a", 1, StatusQueued), rows("a", 2, StatusInProgress), "a", true, true},
-		"a later answer, the same rows":   {rows("a", 1, StatusQueued), rows("a", 2, StatusQueued), "a", true, false},
-		"an earlier answer":               {rows("a", 2, StatusQueued), rows("a", 1, StatusInProgress), "a", false, false},
-		"the old head's, asked for later": {rows("b", 2, StatusQueued), rows("a", 3, StatusInProgress), "b", false, false},
-		"the old head's, none of the new": {rows("a", 1, StatusQueued), rows("a", 2, StatusInProgress), "b", true, true},
-		"the new head":                    {rows("a", 1, StatusQueued), rows("b", 2, StatusQueued), "b", true, true},
-		"a late answer from the old head": {rows("b", 3, StatusQueued), rows("a", 2, StatusInProgress), "b", false, false},
-		"incomplete now":                  {rows("a", 1, StatusQueued), func() checksCopy { c := rows("a", 2, StatusQueued); c.truncated, c.err = true, "boom"; return c }(), "a", true, true},
+		"a later answer":                          {rows("a", 1, StatusQueued), rows("a", 2, StatusInProgress), "a", true, true, next},
+		"a later answer, the same rows":           {rows("a", 1, StatusQueued), rows("a", 2, StatusQueued), "a", true, false, next},
+		"an earlier answer":                       {rows("a", 2, StatusInProgress), rows("a", 1, StatusQueued), "a", false, false, held},
+		"an earlier answer, the later incomplete": {incomplete(rows("a", 2, StatusInProgress)), rows("a", 1, StatusQueued), "a", false, false, held},
+		"the old head's, asked for later":         {rows("b", 2, StatusQueued), rows("a", 3, StatusInProgress), "b", false, false, held},
+		"the old head's, none of the new":         {rows("a", 1, StatusQueued), rows("a", 2, StatusInProgress), "b", true, true, next},
+		"the new head":                            {rows("a", 1, StatusQueued), rows("b", 2, StatusQueued), "b", true, true, next},
+		"the new head, asked for earlier":         {rows("a", 3, StatusQueued), rows("b", 2, StatusQueued), "b", true, true, next},
+		"a late answer from the old head":         {rows("b", 3, StatusQueued), rows("a", 2, StatusInProgress), "b", false, false, held},
+		"two commits, neither the head":           {rows("c", 3, StatusQueued), rows("a", 2, StatusInProgress), "b", false, false, next},
+		"incomplete now":                          {rows("a", 1, StatusQueued), incomplete(rows("a", 2, StatusQueued)), "a", true, true, next},
 	}
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {
 			var c checksCache
 			c.land(k, tt.held, tt.head)
-			news := c.land(k, tt.next, tt.head)
+			now, news := c.land(k, tt.next, tt.head)
 			got, _ := c.get(k)
 			if lands := got.seq == tt.next.seq; lands != tt.lands || news != tt.news {
 				t.Errorf("landed %v, news %v; want %v, %v", lands, news, tt.lands, tt.news)
 			}
+			want := map[string]checksCopy{held: tt.held, next: tt.next}[tt.answers]
+			if now.used = 0; !reflect.DeepEqual(now, want) {
+				t.Errorf("answers with %+v, want the %s rows %+v", now, tt.answers, want)
+			}
 		})
+	}
+}
+
+// A push that is told of while the checks are read: what comes back is of the commit
+// before, so the read asks once more, for the new commit's, and never shows the old ones as
+// the pull request's now.
+func TestCheckRowsAfterAPushMeanwhile(t *testing.T) {
+	w := newFollowWorld(t)
+	w.checks(t)
+	w.clk.advance(confirmedMaxAge)
+	answer := answerPullRequest(w.g)
+	got, release := make(chan struct{}), make(chan struct{})
+	var hold sync.Once
+	w.f.setDoc(func(op, doc string, vars map[string]any) (json.RawMessage, error) {
+		data, err := answer(op, doc, vars)
+		if op == "Checks" {
+			hold.Do(func() {
+				close(got)
+				<-release
+			})
+		}
+		return data, err
+	})
+	type result struct {
+		d   PullRequestDetail
+		err error
+	}
+	done := make(chan result, 1)
+	go func() {
+		d, err := w.s.PullRequestChecks(context.Background(), "o/r", 9)
+		done <- result{d, err}
+	}()
+	<-got
+	var pushed PullRequest
+	w.g.edit("PR_x", func(p *PullRequest) {
+		p.HeadSHA, p.UpdatedAt, p.Checks = "pushed", w.t0.Add(time.Hour), w.pendingOf(1)
+		pushed = *p
+	})
+	w.s.records.observe(fullKey{}, readAnswer(pushed, w.s.reqSeq.Add(1), w.clk.now())) // as a poll tells it
+	close(release)
+	r := <-done
+	if r.err != nil || r.d.PullRequest.HeadSHA != "pushed" || len(r.d.Checks) != 1 || r.d.Checks[0].Name != "ci-1-of-12" {
+		t.Errorf("the checks read over a push: %+v, %v", r.d, r.err)
 	}
 }

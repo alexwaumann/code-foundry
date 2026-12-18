@@ -494,6 +494,10 @@ func (s *Store) PullRequest(ctx context.Context, slug string, number int) (PullR
 	}
 	if res.err != nil {
 		if ok && ctx.Err() == nil {
+			// What another request read meanwhile stands.
+			if now, _, held := s.cachedPullRequestDetail(k); held {
+				cached = now
+			}
 			cached.LastError = res.err.Error()
 			return cached, nil
 		}

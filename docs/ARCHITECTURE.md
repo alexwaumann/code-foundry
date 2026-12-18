@@ -1498,7 +1498,10 @@ the new command goes without it, reported on its row.
   `pr.get` and `pr.checks`. The check runs of a head are one record (`pr_check_rows.go`)
   that every read of them lands in, the detail's too, and each answers from: the latest
   request's rows, how complete they are and why not, never a late answer about an older head
-  once the new head's are there. A change of the rows, also with the same counts, is told to
+  once the new head's are there. A request whose answer came late answers with the rows that
+  won over it, never its own, so neither a read nor a watch shows them going back; a checks
+  read whose commit a push replaced meanwhile asks once more, for the new head's. A change
+  of the rows, also with the same counts, is told to
   `pr.checks` and `pr.detail` alike. A watch of `pr.detail` reads it again each minute, as the app's
   own pull request tab does, and one request to GitHub serves all who read it in that minute.
 

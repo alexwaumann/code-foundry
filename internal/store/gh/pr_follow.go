@@ -197,7 +197,18 @@ func (s *Store) PullRequestChecks(ctx context.Context, slug string, number int) 
 	if ok && s.checksCurrent(k, held, p) {
 		return held.detail(p), nil
 	}
-	fetched, err := submitRead(ctx, s, "checks|"+k.String(), func(ctx context.Context) (checksCopy, error) { return s.fetchChecks(ctx, k) })
+	read := func() (checksCopy, error) {
+		return submitRead(ctx, s, "checks|"+k.String(), func(ctx context.Context) (checksCopy, error) { return s.fetchChecks(ctx, k) })
+	}
+	// What came of the request: its rows, or those that won over them (checksCache.land).
+	fetched, err := read()
+	if now, ok := s.records.get(k); err == nil && ok && now.HeadSHA != "" && now.HeadSHA != fetched.head {
+		// The pull request moved on while they were read, and nothing has the new head's
+		// rows yet: ask for those, once. Failing that, the older commit's stay its own.
+		if again, err := read(); err == nil {
+			fetched = again
+		}
+	}
 	switch {
 	case err == nil:
 		if now, ok := s.records.get(k); ok {
@@ -210,6 +221,9 @@ func (s *Store) PullRequestChecks(ctx context.Context, slug string, number int) 
 		return s.PullRequest(ctx, k.slug, k.number)
 	case ctx.Err() != nil:
 		return PullRequestDetail{}, err
+	}
+	if now, ok := s.checks.get(k); ok {
+		held = now // what another request read meanwhile stands
 	}
 	d := held.detail(p)
 	d.LastError = err.Error()
@@ -263,6 +277,7 @@ func (s *Store) fetchChecks(ctx context.Context, k fullKey) (checksCopy, error) 
 		p.HeadSHA, p.Checks = c.head, c.rollup
 		o = s.records.observe(k, answer{pr: p, has: hasChecks, seq: seq, at: sent})
 	}
-	s.show(fullKey{}, o, s.landRows(k, c, false)...)
-	return c, nil
+	now, events := s.landRows(k, c, false)
+	s.show(fullKey{}, o, events...)
+	return now, nil
 }
