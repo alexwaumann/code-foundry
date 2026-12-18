@@ -2388,10 +2388,13 @@ its word table, with the reason beside it, so that the next name like it is judg
   (`headSha` is `--head-sha`), with the same defaults, and give the same JSON. A flag that makes sense
   at a command line alone (`--follow`) says so with `CLIOnly`. Every command declares what `--json`
   prints (`Command.JSON`, checked on each `Invoke` in a test). That is never a protobuf message:
-  those change with the app's insides. A command with a read of its name prints what the read
-  gives, by asking it once, its text made of the same answer (`internal/command/same_read.go`), or
-  by making both of one answer of the app with the read's own converter in `internal/publicrecord`
-  (`thread.search`); a command that makes or changes a thing prints it as the change answered it
+  those change with the app's insides. A command's text and its `--json` come from one answer, so
+  the two never disagree: a command with a read of its name (or that lists what a read lists)
+  asks that read once and builds its text from the read's value (`readOnce` in
+  `internal/command/same_read.go`), or makes both of one answer of the app with the read's own
+  converter in `internal/publicrecord` (`thread.get`, `thread.search`, `ember.board`). What the
+  text would show and the read lacks is either added to the read, when a page would want it too,
+  or left out of the text. A command that makes or changes a thing prints it as the change answered it
   when that answer is the record (a thread, a project, a workspace: `publicrecord`), else as the
   read of it has it, read through the same operations (`changed` over `readOperation`). A change
   that is made never fails because that read did: the command then succeeds with its text, no

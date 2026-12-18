@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"fmt"
 	"maps"
 	"os"
 	"path/filepath"
@@ -18,6 +19,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
 	"github.com/alexwaumann/code-foundry/internal/termlabel"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 func TestTerminalNewOwner(t *testing.T) {
@@ -241,24 +243,30 @@ func TestTerminalClose(t *testing.T) {
 }
 
 func TestTerminalList(t *testing.T) {
-	term := &commandtest.Terminal{Terminals: []*v1.Terminal{
-		{Id: "t-1", Cwd: "/src/app/sub", State: v1.TerminalState_TERMINAL_STATE_RUNNING, Labels: termlabel.Shell("", "r1", "/src/app")},
-		{Id: "t-3", Cwd: "/home", LiveCwd: "/home/src", Foreground: "sleep 5", State: v1.TerminalState_TERMINAL_STATE_RUNNING, Labels: termlabel.Free()},
-		{Id: "t-2", Cwd: "/tmp", State: v1.TerminalState_TERMINAL_STATE_EXITED, ExitCode: 2},
-	}}
 	reg := newRegistry()
-	if err := command.RegisterTerminal(reg, command.TerminalDeps{Terminal: term}); err != nil {
+	if err := command.RegisterTerminal(reg, command.TerminalDeps{Terminal: &commandtest.Terminal{}}); err != nil {
 		t.Fatal(err)
 	}
+	two := 2
+	// Each read answers another folder for t-1: the text and --json show the one read.
+	data := changingData(reg, "terminal.list", func(n int) any {
+		return pageapi.TerminalListResult{Terminals: []pageapi.Terminal{
+			{ID: "t-1", Cwd: "/src/app/sub", LiveCwd: fmt.Sprintf("/src/app/sub%d", n), State: "running",
+				Labels: []pageapi.TerminalLabel{{Name: "kind", Value: "shell"}, {Name: "project", Value: "r1"}, {Name: "worktree", Value: "/src/app"}}},
+			{ID: "t-3", Cwd: "/home", LiveCwd: "/home/src", State: "running", Busy: true, Labels: []pageapi.TerminalLabel{{Name: "kind", Value: "shell"}}},
+			{ID: "t-2", Cwd: "/tmp", State: "exited", ExitCode: &two, Labels: []pageapi.TerminalLabel{}},
+		}}
+	})
 	res, err := reg.Invoke(context.Background(), command.Context{}, "terminal.list", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
+	readOnce(t, data, res, "/src/app/sub1")
 	lines := strings.Split(res.Message, "\n")
 	want := [][]string{
-		{"ID", "STATE", "CWD", "RUNNING", "LABELS"},
-		{"t-1", "running", "/src/app/sub", "-", "kind=shell", "project=r1", "worktree=/src/app"},
-		{"t-3", "running", "/home/src", "sleep", "5", "kind=shell"},
+		{"ID", "STATE", "CWD", "BUSY", "LABELS"},
+		{"t-1", "running", "/src/app/sub1", "-", "kind=shell", "project=r1", "worktree=/src/app"},
+		{"t-3", "running", "/home/src", "yes", "kind=shell"},
 		{"t-2", "exited", "2", "/tmp", "-", "-"},
 	}
 	if len(lines) != len(want) {

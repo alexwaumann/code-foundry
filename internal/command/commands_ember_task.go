@@ -149,13 +149,14 @@ func registerEmberTasks(r *Registry, d EmberDeps) error {
 				if err := emberPrivateAccess(c, d.Ember, "versions"); err != nil {
 					return Result{}, err
 				}
-				versions, err := d.Ember.ListVersions(ctx, a.String("id"))
+				// One read, which the text shows and --json is.
+				list, err := readOnce[pageapi.EmberVersionListResult](ctx, r, c, "ember.task.versions", a, nil)
 				if err != nil {
-					return Result{}, emberErr("id", err)
+					return Result{}, err
 				}
 				var lines []string
-				for _, v := range versions {
-					line := fmt.Sprintf("v%d %s@%d %s", v.Version, v.TaskID, v.UpdatedAtMs, v.Title)
+				for _, v := range list.Versions {
+					line := fmt.Sprintf("v%d %s@%d %s", v.Version, v.TaskID, v.UpdatedAt.UnixMilli(), v.Title)
 					for _, part := range []string{v.Branch, v.Outcome, v.Warning} {
 						if part != "" {
 							line += " · " + part
@@ -166,7 +167,7 @@ func registerEmberTasks(r *Registry, d EmberDeps) error {
 				if len(lines) == 0 {
 					lines = append(lines, "No saved versions.")
 				}
-				return withRead[pageapi.EmberVersionListResult](ctx, r, c, "ember.task.versions", a, Result{Message: strings.Join(lines, "\n")}, nil)
+				return Result{Message: strings.Join(lines, "\n"), JSON: list}, nil
 			},
 		},
 		Command{

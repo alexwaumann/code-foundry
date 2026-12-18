@@ -13,7 +13,6 @@ import (
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
-	"github.com/alexwaumann/code-foundry/internal/termlabel"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
@@ -49,23 +48,21 @@ func RegisterPluginOwned(r *Registry, d PluginOwnedDeps) error {
 				if limit < 1 {
 					return Result{}, InvalidArg("limit", "must be a positive integer")
 				}
+				// One read, which the text shows and --json is.
 				list, err := readOperation[pageapi.ThreadListResult](ctx, r, "thread.list", pageapi.ThreadFilter{Plugin: a.String("name"), Archived: true, Limit: &limit})
 				if err != nil {
 					return Result{}, err
 				}
-				f := &v1.ThreadFilter{Owner: PluginOwner(a.String("name")), IncludeArchived: true, Limit: limit}
-				res, err := d.Thread.List(ctx, connect.NewRequest(&v1.ListThreadsRequest{Filter: f}))
-				if err != nil {
-					return Result{}, err
-				}
-				if len(res.Msg.GetThreads()) == 0 {
+				if len(list.Items) == 0 {
 					return Result{Message: fmt.Sprintf("plugin %s has no threads", a.String("name")), JSON: list}, nil
 				}
 				projects, err := d.Project.List(ctx, connect.NewRequest(&v1.ListProjectsRequest{}))
 				if err != nil {
 					return Result{}, err
 				}
-				return Result{Message: formatThreadList(res.Msg.GetThreads(), nil, projects.Msg.GetProjects(), nil, nil, f, time.Now()), JSON: list}, nil
+				f := &v1.ThreadFilter{Owner: PluginOwner(a.String("name")), IncludeArchived: true, Limit: limit}
+				rows := threadRows{list: list, projects: projects.Msg.GetProjects()}
+				return Result{Message: rows.format(nil, f, time.Now()), JSON: list}, nil
 			},
 		},
 		Command{
@@ -81,6 +78,7 @@ func RegisterPluginOwned(r *Registry, d PluginOwnedDeps) error {
 			JSON:         reflect.TypeFor[pageapi.TerminalListResult](),
 			Args:         []ArgSpec{nameArg},
 			Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
+				// One read, which the text shows and --json is.
 				all, err := readOperation[pageapi.TerminalListResult](ctx, r, "terminal.list", nil)
 				if err != nil {
 					return Result{}, err
@@ -91,26 +89,14 @@ func RegisterPluginOwned(r *Registry, d PluginOwnedDeps) error {
 						mine.Terminals = append(mine.Terminals, t)
 					}
 				}
-				res, err := d.Terminal.List(ctx, connect.NewRequest(&v1.ListTerminalsRequest{}))
-				if err != nil {
-					return Result{}, err
-				}
-				name := a.String("name")
-				out := &v1.ListTerminalsResponse{}
-				for _, t := range res.Msg.GetTerminals() {
-					if l := t.GetLabels(); termlabel.IsPlugin(l) && l[termlabel.Plugin] == name {
-						out.Terminals = append(out.Terminals, t)
-					}
-				}
-				out.Terminals = terminalsFor(uctx, out.GetTerminals()) // command_lines.go
-				return Result{Message: formatPluginTerminals(name, out.GetTerminals()), JSON: mine}, nil
+				return Result{Message: formatPluginTerminals(a.String("name"), mine.Terminals), JSON: mine}, nil
 			},
 		},
 	)
 }
 
 // formatPluginTerminals is plugin.terminals' text: one aligned line per terminal.
-func formatPluginTerminals(name string, terms []*v1.Terminal) string {
+func formatPluginTerminals(name string, terms []pageapi.Terminal) string {
 	if len(terms) == 0 {
 		return fmt.Sprintf("plugin %s has no terminals", name)
 	}
@@ -118,15 +104,11 @@ func formatPluginTerminals(name string, terms []*v1.Terminal) string {
 	tw := tabwriter.NewWriter(&sb, 0, 4, 2, ' ', 0)
 	_, _ = fmt.Fprintln(tw, "ID\tSTATE\tTITLE\tPROGRAM\tCWD")
 	for _, t := range terms {
-		state := "running"
-		if t.GetState() == v1.TerminalState_TERMINAL_STATE_EXITED {
-			state = fmt.Sprintf("exited (%d)", t.GetExitCode())
-		}
 		prog := "-"
-		if argv := t.GetArgv(); len(argv) > 0 {
-			prog = filepath.Base(argv[0])
+		if len(t.Argv) > 0 {
+			prog = filepath.Base(t.Argv[0])
 		}
-		_, _ = fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\n", t.GetId(), state, cmp.Or(t.GetLabels()[termlabel.Title], t.GetTitle(), "-"), prog, t.GetCwd())
+		_, _ = fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\n", t.ID, pageTerminalState(t, "exited (%d)"), cmp.Or(t.Name, t.Title, "-"), prog, t.Cwd)
 	}
 	_ = tw.Flush()
 	return strings.TrimRight(sb.String(), "\n")

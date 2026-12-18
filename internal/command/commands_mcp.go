@@ -12,6 +12,7 @@ import (
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
+	"github.com/alexwaumann/code-foundry/internal/publicrecord"
 	layoutstore "github.com/alexwaumann/code-foundry/internal/store/layout"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
@@ -66,13 +67,15 @@ func RegisterMcp(r *Registry, b McpBackend, e Emitter, opts ...McpOption) error 
 				{Name: "full", Type: Bool, CLIOnly: true, Description: "List each server's tools with their hints"},
 			},
 			When: hasThread,
-			Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
+			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
 				res, err := b.McpStatus(ctx, connect.NewRequest(&v1.McpStatusRequest{ThreadId: a.String("id"), Refresh: a.Bool("refresh")}))
 				if err != nil {
 					return Result{}, err
 				}
 				st := res.Msg.GetStatus()
-				return withRead[pageapi.ThreadMCPStatus](ctx, r, uctx, "thread.mcp", a, Result{Message: FormatMcpStatus(st, a.Bool("full"), time.Now())}, nil)
+				// The text and --json (as thread.mcp reads it) of one answer, also of one that
+				// --refresh asked Claude for.
+				return Result{Message: FormatMcpStatus(st, a.Bool("full"), time.Now()), JSON: publicrecord.ThreadMCP(st)}, nil
 			},
 		},
 		Command{
@@ -88,7 +91,7 @@ func RegisterMcp(r *Registry, b McpBackend, e Emitter, opts ...McpOption) error 
 				{Name: "server", Type: String, Required: true, Description: "The server's name as thread.mcp prints it"},
 			},
 			When: hasThread,
-			Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
+			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
 				name := a.String("server")
 				res, err := b.McpReconnect(ctx, connect.NewRequest(&v1.McpReconnectRequest{ThreadId: a.String("id"), ServerName: name}))
 				if err != nil {
@@ -104,12 +107,8 @@ func RegisterMcp(r *Registry, b McpBackend, e Emitter, opts ...McpOption) error 
 				if e := res.Msg.GetError(); e != "" {
 					msg = fmt.Sprintf("reconnect %s failed: %s (%s)", name, e, status)
 				}
-				// The check after the attempt, as thread.mcp reads it.
-				st, _, err := readAs[pageapi.ThreadMCPStatus](ctx, r, uctx, "thread.mcp", map[string]any{"id": a.String("id")})
-				if err != nil {
-					return readFailed(Result{Message: msg}, "thread.mcp", err), nil
-				}
-				return Result{Message: msg, JSON: McpReconnected{Status: st, Error: res.Msg.GetError()}}, nil
+				// The check after the attempt, which the answer has, as thread.mcp reads it.
+				return Result{Message: msg, JSON: McpReconnected{Status: publicrecord.ThreadMCP(res.Msg.GetStatus()), Error: res.Msg.GetError()}}, nil
 			},
 		},
 	}

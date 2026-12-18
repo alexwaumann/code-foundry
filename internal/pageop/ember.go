@@ -9,7 +9,6 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/ember"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/internal/store/project"
-	"github.com/alexwaumann/code-foundry/internal/store/thread"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
@@ -91,18 +90,7 @@ type emberBoard struct{ Deps }
 func (emberBoard) Normalize(*pageapi.None) error { return nil }
 
 func (p emberBoard) Read(context.Context, pageapi.None) (pageapi.EmberBoardResult, error) {
-	snap := p.Ember.Snapshot()
-	out := pageapi.EmberBoardResult{Tasks: make([]pageapi.EmberTaskSummary, len(snap.Tasks)), Timers: make([]pageapi.EmberTimer, len(snap.Timers))}
-	for i, t := range snap.Tasks {
-		out.Tasks[i] = emberTaskSummary(t, snap.Tasks)
-	}
-	for i, t := range snap.Timers {
-		out.Timers[i] = pageapi.EmberTimer{ID: t.ID, NextAt: utc(t.NextAt), Note: t.Note, CreatedAt: utc(t.CreatedAt)}
-		if t.Every > 0 {
-			out.Timers[i].Every = thread.FormatEvery(t.Every)
-		}
-	}
-	return out, nil
+	return publicrecord.EmberBoard(p.Ember.Snapshot()), nil
 }
 
 func (p emberBoard) Changes(pageapi.None) []plugin.Change { return p.emberChanges() }

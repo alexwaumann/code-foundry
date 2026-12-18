@@ -250,16 +250,11 @@ func RegisterSettings(r *Registry, b SettingsBackend, reveal RevealFunc) error {
 			Category:     "Settings",
 			NoKeybinding: true,
 			Run: func(ctx context.Context, _ Context, _ Args) (Result, error) {
-				res, err := b.Get(ctx, connect.NewRequest(&v1.GetSettingsRequest{}))
-				if err != nil {
-					return Result{}, err
-				}
-				p := res.Msg.GetSettings().GetPath()
 				file, err := readOperation[pageapi.SettingsFileState](ctx, r, "settings.file", nil)
 				if err != nil {
 					return Result{}, err
 				}
-				return Result{Message: p, JSON: file}, nil
+				return Result{Message: file.Path, JSON: file}, nil
 			},
 		},
 		Command{

@@ -3,6 +3,7 @@ package command
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 )
@@ -42,6 +43,17 @@ func sameRead[R any](ctx context.Context, r *Registry, uctx Context, name string
 	return readAs[R](ctx, r, uctx, name, args)
 }
 
+// readOnce is sameRead for a command that prints the read both as its text and as --json: the
+// two are made of one answer, so that they cannot differ. Without the app's data it fails, as
+// the command has nothing else to print.
+func readOnce[R any](ctx context.Context, r *Registry, uctx Context, name string, a Args, more map[string]any) (R, error) {
+	v, ok, err := sameRead[R](ctx, r, uctx, name, a, more)
+	if err == nil && !ok {
+		err = Failed(errors.New("the app's data cannot be read here"))
+	}
+	return v, err
+}
+
 // readAs is what the read called name gives with args, as R: a command that prints a record
 // that a read has (the message that thread.send sent, as thread.item gives it). ok is false
 // without data to read.
@@ -60,7 +72,13 @@ func readAs[R any](ctx context.Context, r *Registry, uctx Context, name string, 
 	if err != nil {
 		return out, false, fmt.Errorf("%s: %w", name, err)
 	}
-	raw, err := b.ReadData(ctx, DataRequest{Resource: name, ArgsJSON: string(js), ThreadID: uctx.CallerThreadID})
+	// The thread a read names is the one whose agent asks; the user in a window that shows a
+	// thread is no thread's agent, and reads what the user may (Context.FromUser).
+	thread := uctx.CallerThreadID
+	if uctx.FromUser() {
+		thread = ""
+	}
+	raw, err := b.ReadData(ctx, DataRequest{Resource: name, ArgsJSON: string(js), ThreadID: thread})
 	if err != nil {
 		return out, false, err
 	}

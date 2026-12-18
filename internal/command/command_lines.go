@@ -1,9 +1,6 @@
 package command
 
 import (
-	"google.golang.org/protobuf/proto"
-
-	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	core "github.com/alexwaumann/code-foundry/internal/layout"
 )
 
@@ -18,21 +15,6 @@ import (
 
 // hidesCommandLines reports whether uctx's caller does not get terminal command lines.
 func hidesCommandLines(uctx Context) bool { return uctx.Unnamed() }
-
-// terminalsFor is terms as uctx's caller may read them: copies without the command lines when
-// it may not, terms itself otherwise.
-func terminalsFor(uctx Context, terms []*v1.Terminal) []*v1.Terminal {
-	if !hidesCommandLines(uctx) {
-		return terms
-	}
-	out := make([]*v1.Terminal, len(terms))
-	for i, t := range terms {
-		c := proto.Clone(t).(*v1.Terminal)
-		c.Foreground, c.LastCommand = "", ""
-		out[i] = c
-	}
-	return out
-}
 
 // layoutFor is st as uctx's caller may read it: a copy without the command lines snoozed
 // terminals keep (a tab's "ran" param, a remembered tab's Fresh.Ran, a quick terminal's Ran)

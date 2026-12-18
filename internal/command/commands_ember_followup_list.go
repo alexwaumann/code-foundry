@@ -60,13 +60,9 @@ func emberFollowUpList(r *Registry, d EmberDeps) Command {
 				}
 				return Result{}, InvalidArg(field, "%v", err)
 			}
+			// The text and --json of one snapshot, made as ember.followup.list makes its read.
 			out := publicrecord.EmberFollowUps(snap, sel)
-			// An exclusion may have a comma, which a repeated flag's list would split at.
-			var more map[string]any
-			if len(exclude) > 0 {
-				more = map[string]any{"exclude": exclude}
-			}
-			return withRead[pageapi.EmberFollowUpListResult](ctx, r, c, "ember.followup.list", a, Result{Message: formatFollowUps(sel.Now, out), JSON: out}, more)
+			return Result{Message: formatFollowUps(sel.Now, out), JSON: out}, nil
 		},
 	}
 }

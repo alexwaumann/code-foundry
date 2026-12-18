@@ -13,6 +13,7 @@ import (
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
+	"github.com/alexwaumann/code-foundry/internal/publicrecord"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
@@ -69,7 +70,7 @@ func RegisterSearch(r *Registry, d SearchDeps) error {
 		return changedRecord[pageapi.SearchEntry](ctx, r, c, res, "search.get", map[string]any{"id": id}), nil
 	}
 	entryResult := func(ctx context.Context, c Context, e *v1.SearchEntry) (Result, error) {
-		return entry(ctx, c, Result{Message: FormatSearchEntry(e, time.Now())}, e.GetId())
+		return entry(ctx, c, Result{Message: FormatSearchEntry(publicrecord.SearchEntry(e), time.Now())}, e.GetId())
 	}
 	return r.RegisterAll(
 		Command{
@@ -126,11 +127,11 @@ func RegisterSearch(r *Registry, d SearchDeps) error {
 			Category:     searchCategory,
 			NoKeybinding: true,
 			Run: func(ctx context.Context, c Context, a Args) (Result, error) {
-				res, err := b.ListRecent(ctx, connect.NewRequest(&v1.ListRecentSearchesRequest{}))
+				list, err := readOnce[pageapi.SearchHistory](ctx, r, c, "search.recent", a, nil)
 				if err != nil {
 					return Result{}, err
 				}
-				return withRead[pageapi.SearchHistory](ctx, r, c, "search.recent", a, Result{Message: FormatSearchHistory(res.Msg.GetEntries(), time.Now())}, nil)
+				return Result{Message: FormatSearchHistory(list.Entries, time.Now()), JSON: list}, nil
 			},
 		},
 		Command{
@@ -144,12 +145,11 @@ func RegisterSearch(r *Registry, d SearchDeps) error {
 			NoKeybinding: true,
 			Args:         []ArgSpec{idArg},
 			Run: func(ctx context.Context, c Context, a Args) (Result, error) {
-				res, err := b.Get(ctx, connect.NewRequest(&v1.GetSearchRequest{Id: a.String("id")}))
+				e, err := readOnce[pageapi.SearchEntry](ctx, r, c, "search.get", a, nil)
 				if err != nil {
 					return Result{}, err
 				}
-				e := res.Msg.GetEntry()
-				return withRecord[pageapi.SearchEntry](ctx, r, c, Result{Message: FormatSearchEntry(e, time.Now())}, "search.get", map[string]any{"id": e.GetId()})
+				return Result{Message: FormatSearchEntry(e, time.Now()), JSON: e}, nil
 			},
 		},
 		Command{
@@ -343,77 +343,79 @@ func cmpName(name, id string) string {
 	return fmt.Sprintf("%q (%s)", name, id)
 }
 
-var searchStatusWords = map[v1.SearchStatus]string{
-	v1.SearchStatus_SEARCH_STATUS_RUNNING: "running",
-	v1.SearchStatus_SEARCH_STATUS_DONE:    "done",
-	v1.SearchStatus_SEARCH_STATUS_FAILED:  "failed",
-	v1.SearchStatus_SEARCH_STATUS_STOPPED: "stopped",
+// searchStatusWord is how the CLI says a search's status: one that somebody stopped (status
+// cancelled) is stopped, as `search stop` did.
+func searchStatusWord(s pageapi.SearchStatus) string {
+	if s == "cancelled" {
+		return "stopped"
+	}
+	return string(s)
 }
 
 // FormatSearchHistory renders search.recent: one line per entry.
-func FormatSearchHistory(list []*v1.SearchEntry, now time.Time) string {
+func FormatSearchHistory(list []pageapi.SearchEntry, now time.Time) string {
 	if len(list) == 0 {
 		return "no searches"
 	}
 	var b strings.Builder
 	for _, e := range list {
-		if e.GetMode() == v1.SearchMode_SEARCH_MODE_FIND {
-			fmt.Fprintf(&b, "%s  find    %-8s  %s", e.GetId(), age(e.GetCreatedAt().AsTime(), now), e.GetQuery())
-			if e.GetFindHits() > 0 {
-				fmt.Fprintf(&b, " (%s)", plural(int(e.GetFindHits()), "hit"))
+		if e.Mode == "find" {
+			fmt.Fprintf(&b, "%s  find    %-8s  %s", e.ID, age(e.CreatedAt, now), e.Query)
+			if e.FindHits > 0 {
+				fmt.Fprintf(&b, " (%s)", plural(e.FindHits, "hit"))
 			}
 			b.WriteString("\n")
 			continue
 		}
-		status := searchStatusWords[e.GetStatus()]
-		if e.GetUnseen() {
+		status := searchStatusWord(e.Status)
+		if e.Unseen {
 			status += "*"
 		}
-		fmt.Fprintf(&b, "%s  agent   %-8s  %s (%s, %s)\n", e.GetId(), age(e.GetCreatedAt().AsTime(), now), e.GetQuery(), status, plural(len(e.GetHits()), "hit"))
+		fmt.Fprintf(&b, "%s  agent   %-8s  %s (%s, %s)\n", e.ID, age(e.CreatedAt, now), e.Query, status, plural(len(e.Hits), "hit"))
 	}
 	return strings.TrimRight(b.String(), "\n")
 }
 
 // FormatSearchEntry renders one search: an agent search's summary line, hits and answer.
-func FormatSearchEntry(e *v1.SearchEntry, now time.Time) string {
-	if e.GetMode() == v1.SearchMode_SEARCH_MODE_FIND {
-		return fmt.Sprintf("%s  find  %s  %s", e.GetId(), age(e.GetCreatedAt().AsTime(), now), e.GetQuery())
+func FormatSearchEntry(e pageapi.SearchEntry, now time.Time) string {
+	if e.Mode == "find" {
+		return fmt.Sprintf("%s  find  %s  %s", e.ID, age(e.CreatedAt, now), e.Query)
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "%s  %s", e.GetId(), searchStatusWords[e.GetStatus()])
-	if e.GetDurationMs() > 0 {
-		fmt.Fprintf(&b, " in %s", (time.Duration(e.GetDurationMs()) * time.Millisecond).Round(time.Second))
+	fmt.Fprintf(&b, "%s  %s", e.ID, searchStatusWord(e.Status))
+	if e.DurationMs > 0 {
+		fmt.Fprintf(&b, " in %s", (time.Duration(e.DurationMs) * time.Millisecond).Round(time.Second))
 	}
-	fmt.Fprintf(&b, " · %s, read %s", searchesWord(int(e.GetSearches())), plural(int(e.GetThreadsRead()), "thread"))
-	if e.GetCostUsd() > 0 {
-		fmt.Fprintf(&b, " · $%.4f", e.GetCostUsd())
+	fmt.Fprintf(&b, " · %s, read %s", searchesWord(e.Searches), plural(e.ThreadsRead, "thread"))
+	if e.CostUSD > 0 {
+		fmt.Fprintf(&b, " · $%.4f", e.CostUSD)
 	}
-	if e.GetError() != "" {
-		b.WriteString(" · " + e.GetError())
+	if e.Error != "" {
+		b.WriteString(" · " + e.Error)
 	}
 	b.WriteString("\n")
-	for _, h := range e.GetHits() {
+	for _, h := range e.Hits {
 		b.WriteString(FormatSearchHit(h) + "\n")
 	}
-	if len(e.GetHits()) == 0 && e.GetStatus() != v1.SearchStatus_SEARCH_STATUS_RUNNING {
+	if len(e.Hits) == 0 && e.Status != "running" {
 		b.WriteString("no verified hits\n")
 	}
-	if a := e.GetAnswer(); a != "" {
-		b.WriteString("\n" + a + "\n")
+	if e.Answer != "" {
+		b.WriteString("\n" + e.Answer + "\n")
 	}
-	if e.GetPromotedThreadId() != "" {
-		b.WriteString("\ncontinued as thread " + e.GetPromotedThreadId())
-	} else if e.GetStatus() != v1.SearchStatus_SEARCH_STATUS_RUNNING && e.GetClaudeSessionId() != "" {
-		b.WriteString("\nContinue it as a thread: code-foundry search promote " + e.GetId())
+	if e.PromotedThreadID != "" {
+		b.WriteString("\ncontinued as thread " + e.PromotedThreadID)
+	} else if e.Status != "running" && e.ClaudeSessionID != "" {
+		b.WriteString("\nContinue it as a thread: code-foundry search promote " + e.ID)
 	}
 	return strings.TrimRight(b.String(), "\n")
 }
 
 // FormatSearchHit renders one verified hit: `[n] <thread> #N (<id>): "<quote>" — <why>`.
-func FormatSearchHit(h *v1.AgentSearchHit) string {
-	name := h.GetThreadName()
+func FormatSearchHit(h pageapi.SearchHit) string {
+	name := h.ThreadName
 	if name == "" {
 		name = "(unnamed)"
 	}
-	return fmt.Sprintf("[%d] %s #%d (%s): %q — %s", h.GetN(), name, h.GetOrdinal(), h.GetThreadId(), h.GetQuote(), h.GetWhy())
+	return fmt.Sprintf("[%d] %s #%d (%s): %q — %s", h.N, name, h.Ordinal, h.ThreadID, h.Quote, h.Why)
 }

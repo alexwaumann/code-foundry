@@ -19,6 +19,7 @@ import (
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
+	"github.com/alexwaumann/code-foundry/internal/publicrecord"
 )
 
 // FolderBackend is the slice of ProjectService project.add-workspace needs, in generated
@@ -193,7 +194,7 @@ func addFolderAsWorkspace(ctx context.Context, projects FolderBackend, workspace
 		return Result{}, err
 	}
 	w := res.Msg.GetWorkspace()
-	msg := "created workspace " + describeWorkspace(w, named)
+	msg := "created workspace " + describeWorkspace(publicrecord.Workspace(w), named)
 	switch {
 	case len(reused) > 0 && len(added) == 0:
 		msg += "; every project was already added"
@@ -218,9 +219,9 @@ func addToRootedWorkspace(ctx context.Context, workspaces WorkspaceBackend, w *v
 		w = res.Msg.GetWorkspace()
 		joined = append(joined, name(id))
 	}
-	msg := "workspace " + describeWorkspace(w, name) + " already has this folder as its root and every repository inside"
+	msg := "workspace " + describeWorkspace(publicrecord.Workspace(w), name) + " already has this folder as its root and every repository inside"
 	if len(joined) > 0 {
-		msg = "added " + strings.Join(joined, ", ") + " to workspace " + describeWorkspace(w, name) + ", which already has this folder as its root"
+		msg = "added " + strings.Join(joined, ", ") + " to workspace " + describeWorkspace(publicrecord.Workspace(w), name) + ", which already has this folder as its root"
 	}
 	if len(added) > 0 {
 		msg += "; new projects: " + strings.Join(added, ", ")

@@ -18,12 +18,10 @@ import (
 // A thread's subagent runs (docs/notes/agents-1-daemon.md): thread.agents prints them;
 // the GUI shows them on the thread info card.
 
-// AgentsBackend is the slice of ThreadService the agents commands need (the runs come
-// with the items snapshot), in generated Connect signatures.
+// AgentsBackend is the slice of ThreadService the subagent view's commands need (the runs
+// come with the items snapshot), in generated Connect signatures. thread.agents prints its read.
 type AgentsBackend interface {
 	ListItems(context.Context, *connect.Request[v1.ListThreadItemsRequest]) (*connect.Response[v1.ListThreadItemsResponse], error)
-	// Get reads the thread's count of background shells (on its Thread).
-	Get(context.Context, *connect.Request[v1.GetThreadRequest]) (*connect.Response[v1.GetThreadResponse], error)
 }
 
 var (
@@ -52,86 +50,56 @@ func RegisterAgents(r *Registry, b AgentsBackend, e Emitter) error {
 			Args:         []ArgSpec{{Name: "id", Type: String, Required: true, Positional: true, Context: ContextThread, ID: ThreadID, Description: "Thread id" + IDHelp}},
 			When:         hasThread,
 			Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
-				res, err := b.ListItems(ctx, connect.NewRequest(&v1.ListThreadItemsRequest{ThreadId: a.String("id")}))
+				// One read, which the text shows and --json is.
+				list, err := readOnce[pageapi.ThreadAgentList](ctx, r, uctx, "thread.agents", a, nil)
 				if err != nil {
 					return Result{}, err
 				}
-				snap := res.Msg.GetSnapshot()
-				runs := snap.GetAgents()
-				got, err := b.Get(ctx, connect.NewRequest(&v1.GetThreadRequest{Id: a.String("id")}))
-				if err != nil {
-					return Result{}, err
-				}
-				shells := int(got.Msg.GetThread().GetBackgroundShellsRunning())
-				return withRead[pageapi.ThreadAgentList](ctx, r, uctx, "thread.agents", a, Result{Message: FormatAgents(runs, shells, time.Now())}, nil)
+				return Result{Message: FormatAgents(list.Agents, time.Now()), JSON: list}, nil
 			},
 		},
 	)
 }
 
-var agentStatusWords = map[v1.ThreadAgentStatus]string{
-	v1.ThreadAgentStatus_THREAD_AGENT_STATUS_RUNNING: "running",
-	v1.ThreadAgentStatus_THREAD_AGENT_STATUS_DONE:    "done",
-	v1.ThreadAgentStatus_THREAD_AGENT_STATUS_FAILED:  "failed",
-}
-
-func agentStatusWord(s v1.ThreadAgentStatus) string {
-	if w, ok := agentStatusWords[s]; ok {
-		return w
-	}
-	return "unknown"
-}
-
 // agentRunning counts running runs: all, and the thread's own background ones (as the
-// Thread counts them).
-func agentRunning(runs []*v1.ThreadAgentRun) (all, background int) {
+// thread counts them).
+func agentRunning(runs []pageapi.ThreadAgent) (all, background int) {
 	for _, r := range runs {
-		if r.GetStatus() != v1.ThreadAgentStatus_THREAD_AGENT_STATUS_RUNNING {
+		if r.Status != "running" {
 			continue
 		}
 		all++
-		if r.GetBackground() && r.GetSpawnDepth() <= 1 {
+		if r.Background && r.SpawnDepth <= 1 {
 			background++
 		}
 	}
 	return all, background
 }
 
-// shellsNote is " · N shell(s) in the background", "" for none.
-func shellsNote(n int) string {
-	switch {
-	case n <= 0:
-		return ""
-	case n == 1:
-		return " · 1 shell in the background"
-	}
-	return fmt.Sprintf(" · %d shells in the background", n)
-}
-
 // agentLabel is a run's name: its description, else its type.
-func agentLabel(r *v1.ThreadAgentRun) string {
-	if name := r.GetDescription(); name != "" {
-		return name
+func agentLabel(r pageapi.ThreadAgent) string {
+	if r.Description != "" {
+		return r.Description
 	}
-	return dash(r.GetAgentType())
+	return dash(r.AgentType)
 }
 
 // agentName is a run's name in the table, nested runs marked under their parent.
-func agentName(r *v1.ThreadAgentRun) string {
+func agentName(r pageapi.ThreadAgent) string {
 	name := agentLabel(r)
-	if d := r.GetSpawnDepth(); d > 1 {
+	if d := r.SpawnDepth; d > 1 {
 		name = strings.Repeat("  ", int(d)-2) + "↳ " + name
 	}
 	return name
 }
 
 // agentModel is the model as requested, with its effort; "inherit" when the thread's.
-func agentModel(r *v1.ThreadAgentRun) string {
-	m := r.GetModel()
+func agentModel(r pageapi.ThreadAgent) string {
+	m := r.Model
 	if m == "" {
 		m = "inherit"
 	}
-	if e := r.GetEffort(); e != "" {
+	if e := r.Effort; e != "" {
 		m += " " + e
 	}
 	return m
@@ -139,18 +107,18 @@ func agentModel(r *v1.ThreadAgentRun) string {
 
 // agentElapsed is how long a run has run: since it started (or last woke) while
 // running, else Claude's duration, else its start to its end. 0 when unknown.
-func agentElapsed(r *v1.ThreadAgentRun, now time.Time) time.Duration {
-	from := r.GetStartedAt()
-	if r.GetResumedAt() != nil {
-		from = r.GetResumedAt()
+func agentElapsed(r pageapi.ThreadAgent, now time.Time) time.Duration {
+	from := r.StartedAt
+	if !r.ResumedAt.IsZero() {
+		from = r.ResumedAt
 	}
 	switch {
-	case r.GetStatus() == v1.ThreadAgentStatus_THREAD_AGENT_STATUS_RUNNING && from != nil:
-		return max(now.Sub(from.AsTime()), 0)
-	case r.GetDurationMs() > 0:
-		return time.Duration(r.GetDurationMs()) * time.Millisecond
-	case from != nil && r.GetEndedAt() != nil:
-		return max(r.GetEndedAt().AsTime().Sub(from.AsTime()), 0)
+	case r.Status == "running" && !from.IsZero():
+		return max(now.Sub(from), 0)
+	case r.DurationMS > 0:
+		return time.Duration(r.DurationMS) * time.Millisecond
+	case !from.IsZero() && !r.EndedAt.IsZero():
+		return max(r.EndedAt.Sub(from), 0)
 	}
 	return 0
 }
@@ -183,44 +151,43 @@ func shortTokens(n int64) string {
 	}
 }
 
-// FormatAgents renders a thread's runs as a table (now times the running ones), then
-// each running run's activity and each finished one's report or error. shells, the
-// thread's own background shells running, ends the header when there are any.
-func FormatAgents(runs []*v1.ThreadAgentRun, shells int, now time.Time) string {
+// FormatAgents renders a thread's runs as thread.agents reads them, as a table (now times the
+// running ones), then each running run's activity and each finished one's report or error.
+func FormatAgents(runs []pageapi.ThreadAgent, now time.Time) string {
 	if len(runs) == 0 {
-		return "no subagent runs in this thread" + shellsNote(shells)
+		return "no subagent runs in this thread"
 	}
 	all, background := agentRunning(runs)
 	var b strings.Builder
-	fmt.Fprintf(&b, "Agents: %d running (%d in the background) · %d this thread%s\n", all, background, len(runs), shellsNote(shells))
+	fmt.Fprintf(&b, "Agents: %d running (%d in the background) · %d this thread\n", all, background, len(runs))
 	tw := tabwriter.NewWriter(&b, 0, 0, 2, ' ', 0)
 	fmt.Fprintln(tw, "NAME\tTYPE\tMODEL\tMODE\tSTATUS\tELAPSED\tTOOLS\tTOKENS")
 	for _, r := range runs {
 		mode := "foreground"
-		if r.GetBackground() {
+		if r.Background {
 			mode = "background"
 		}
 		tools := "-"
-		if n := r.GetToolUses(); n > 0 {
+		if n := r.ToolUses; n > 0 {
 			tools = fmt.Sprint(n)
 		}
-		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", agentName(r), dash(r.GetAgentType()), agentModel(r), mode,
-			agentStatusWord(r.GetStatus()), shortDuration(agentElapsed(r, now)), tools, shortTokens(r.GetTotalTokens()))
+		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", agentName(r), dash(r.AgentType), agentModel(r), mode,
+			dash(string(r.Status)), shortDuration(agentElapsed(r, now)), tools, shortTokens(int64(r.ContextTokens)))
 	}
 	_ = tw.Flush()
 	var lines []string
 	for _, r := range runs {
 		var what string
-		switch r.GetStatus() {
-		case v1.ThreadAgentStatus_THREAD_AGENT_STATUS_RUNNING:
-			what = firstLine(r.GetActivity())
-			if t := r.GetLastTool(); t != "" {
+		switch r.Status {
+		case "running":
+			what = firstLine(r.Activity)
+			if t := r.LastTool; t != "" {
 				what = strings.TrimSpace(what + " (" + t + ")")
 			}
-		case v1.ThreadAgentStatus_THREAD_AGENT_STATUS_FAILED:
-			what = "error: " + firstLine(r.GetError())
+		case "failed":
+			what = "error: " + firstLine(r.Error)
 		default:
-			what = firstLine(r.GetSummary())
+			what = firstLine(r.Summary)
 		}
 		if what != "" {
 			lines = append(lines, fmt.Sprintf("%s: %s", agentLabel(r), what))

@@ -15,7 +15,7 @@ import (
 )
 
 // thread.prompts lists one thread's prompts, the projects' or every thread's, one line
-// per prompt.
+// per prompt. It asks for one more than the limit, as the read does, to know whether there are more.
 func TestThreadPrompts(t *testing.T) {
 	thread := v1.PromptScope_PROMPT_SCOPE_THREAD
 	projectScope := v1.PromptScope_PROMPT_SCOPE_PROJECT
@@ -28,12 +28,12 @@ func TestThreadPrompts(t *testing.T) {
 		wantErr string
 	}{
 		{name: "inside a thread: every thread, as the read", ctx: command.Context{ActiveThreadID: "s1"},
-			wantReq: &v1.ListPromptsRequest{Scope: all, Limit: 50}},
-		{name: "outside a thread: every thread", wantReq: &v1.ListPromptsRequest{Scope: all, Limit: 50}},
+			wantReq: &v1.ListPromptsRequest{Scope: all, Limit: 51}},
+		{name: "outside a thread: every thread", wantReq: &v1.ListPromptsRequest{Scope: all, Limit: 51}},
 		{name: "a thread by flag", args: map[string]string{"id": "s1", "query": "fix", "limit": "5"},
-			wantReq: &v1.ListPromptsRequest{Scope: thread, ThreadId: "s1", Query: "fix", Limit: 5}},
+			wantReq: &v1.ListPromptsRequest{Scope: thread, ThreadId: "s1", Query: "fix", Limit: 6}},
 		{name: "projects", ctx: command.Context{ActiveThreadID: "s1"},
-			args: map[string]string{"projects": "web, api"}, wantReq: &v1.ListPromptsRequest{Scope: projectScope, ProjectIds: []string{"web", "api"}, Limit: 50}},
+			args: map[string]string{"projects": "web, api"}, wantReq: &v1.ListPromptsRequest{Scope: projectScope, ProjectIds: []string{"web", "api"}, Limit: 51}},
 		{name: "a thread and projects", args: map[string]string{"id": "s1", "projects": "web"}, wantErr: "give id or projects, not both"},
 		{name: "a limit over the cap", args: map[string]string{"limit": "201"}, wantErr: "limit must be 1 to 200"},
 	}

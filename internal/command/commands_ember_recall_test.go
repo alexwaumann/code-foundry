@@ -112,7 +112,8 @@ func TestEmberRecall(t *testing.T) {
 	if got := recall(map[string]string{"query": "hidden"}, false); len(got) != 0 {
 		t.Fatalf("private: %+v", got)
 	}
-	if _, err := f.reg.Invoke(t.Context(), command.Context{}, "ember.recall", map[string]string{"around": "draft"}); connect.CodeOf(err) != connect.CodeNotFound {
+	// The read's refusal, as data.read gives it.
+	if _, err := f.reg.Invoke(t.Context(), command.Context{}, "ember.recall", map[string]string{"around": "draft"}); err == nil || !strings.Contains(err.Error(), "no visible Ember chat item draft") {
 		t.Errorf("draft: %v", err)
 	}
 	for _, args := range []map[string]string{{"around": "a", "query": "other"}, {"around": "a", "limit": "1"}, {"to": "yesterday"}, {"limit": "-1"}, {"limit": "0"}, {"limit": "201"}} {

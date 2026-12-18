@@ -5,9 +5,6 @@ import (
 	"reflect"
 	"strings"
 
-	"connectrpc.com/connect"
-
-	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
@@ -15,12 +12,7 @@ import (
 // Claude threads (session/setEnvironment), as applied, with the issues found; new
 // shells get the env and PATH entries too (plugins-env-restart.md).
 
-// PluginEnvBackend is the slice of PluginService plugin.env needs.
-type PluginEnvBackend interface {
-	Environment(context.Context, *connect.Request[v1.PluginEnvironmentRequest]) (*connect.Response[v1.PluginEnvironmentResponse], error)
-}
-
-func pluginEnvCmd(r *Registry, b PluginBackend) Command {
+func pluginEnvCmd(r *Registry) Command {
 	return Command{
 		Name:      "plugin.env",
 		NoPalette: true,
@@ -35,20 +27,17 @@ func pluginEnvCmd(r *Registry, b PluginBackend) Command {
 		JSON: reflect.TypeFor[pageapi.PluginEnvironmentList](),
 		Args: []ArgSpec{{Name: "name", Type: String, Positional: true, Description: "Plugin name (default: every plugin)"}},
 		Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
-			res, err := b.Environment(ctx, connect.NewRequest(&v1.PluginEnvironmentRequest{Name: a.String("name")}))
-			if err != nil {
-				return Result{}, err
-			}
+			// One read, which the text shows and --json is.
 			envs, err := readOperation[pageapi.PluginEnvironmentList](ctx, r, "plugin.environment", pageapi.PluginEnvironmentArgs{Name: a.String("name")})
 			if err != nil {
 				return Result{}, err
 			}
-			return Result{Message: formatPluginEnvs(a.String("name"), res.Msg.GetEnvironments()), JSON: envs}, nil
+			return Result{Message: formatPluginEnvs(a.String("name"), envs.Environments), JSON: envs}, nil
 		},
 	}
 }
 
-func formatPluginEnvs(name string, envs []*v1.PluginEnvironment) string {
+func formatPluginEnvs(name string, envs []pageapi.PluginEnvironment) string {
 	if len(envs) == 0 {
 		if name != "" {
 			return "plugin " + name + " adds nothing to new threads"
@@ -57,29 +46,29 @@ func formatPluginEnvs(name string, envs []*v1.PluginEnvironment) string {
 	}
 	var blocks []string
 	for _, e := range envs {
-		lines := []string{"plugin " + e.GetPlugin()}
+		lines := []string{"plugin " + e.Plugin}
 		scope := "every project"
-		if len(e.GetProjects()) > 0 {
-			scope = "projects " + strings.Join(e.GetProjects(), ", ")
+		if len(e.Projects) > 0 {
+			scope = "projects " + strings.Join(e.Projects, ", ")
 		}
-		if e.GetNoProject() {
+		if e.NoProject {
 			scope += ", and threads without a project"
 		}
 		lines = append(lines, "  scope: "+scope)
-		for _, kv := range e.GetEnv() {
-			lines = append(lines, "  env "+kv.GetKey()) // the daemon never sends the value
+		for _, name := range e.Variables {
+			lines = append(lines, "  env "+name) // the read never has the value
 		}
-		for _, p := range e.GetPathPrepend() {
+		for _, p := range e.PathPrepend {
 			lines = append(lines, "  PATH += "+p)
 		}
-		for _, d := range e.GetAddDirs() {
+		for _, d := range e.AddDirs {
 			lines = append(lines, "  --add-dir "+d)
 		}
-		for _, is := range e.GetIssues() {
+		for _, is := range e.Issues {
 			lines = append(lines, "  issue: "+is)
 		}
-		if at := e.GetUpdatedAt(); at != nil {
-			lines = append(lines, "  pushed: "+at.AsTime().Local().Format("2006-01-02 15:04:05"))
+		if !e.UpdatedAt.IsZero() {
+			lines = append(lines, "  pushed: "+e.UpdatedAt.Local().Format("2006-01-02 15:04:05"))
 		}
 		blocks = append(blocks, strings.Join(lines, "\n"))
 	}

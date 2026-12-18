@@ -32,23 +32,27 @@ func registerEmberRequests(r *Registry, d EmberDeps) error {
 				if err := emberRequestAccess(c, d.Ember); err != nil {
 					return Result{}, err
 				}
-				filter, err := requestFilter(a)
-				if err != nil {
+				if _, err := requestFilter(a); err != nil {
 					return Result{}, err
+				}
+				// A list is one read, which the text shows and --json is.
+				switch name {
+				case "messages":
+					page, err := readOnce[pageapi.EmberMessagePage](ctx, r, c, "ember.request.messages", a, nil)
+					if err != nil {
+						return Result{}, err
+					}
+					return Result{Message: formatRequestMessages(page), JSON: page}, nil
+				case "list":
+					list, err := readOnce[pageapi.EmberRequestListResult](ctx, r, c, "ember.request.list", a, nil)
+					if err != nil {
+						return Result{}, err
+					}
+					return Result{Message: formatRequests(list), JSON: list}, nil
 				}
 				h, err := d.Ember.RequestHistory(ctx)
 				if err != nil {
 					return Result{}, emberErr("", err)
-				}
-				switch name {
-				case "messages":
-					older, err := ember.MessagesAfter(h.Messages, a.String("after"))
-					if err != nil {
-						return Result{}, emberErr("after", err)
-					}
-					return withRead[pageapi.EmberMessagePage](ctx, r, c, "ember.request.messages", a, listRequestMessages(older, filter), nil)
-				case "list":
-					return withRead[pageapi.EmberRequestListResult](ctx, r, c, "ember.request.list", a, listRequests(h, filter), nil)
 				}
 				return showRequest(h, a.String("id"), d.Now())
 			},
@@ -63,7 +67,8 @@ func registerEmberRequests(r *Registry, d EmberDeps) error {
 		if err != nil {
 			return Result{}, emberErr("", err)
 		}
-		return Result{Message: requestLine(req), JSON: publicrecord.EmberRequest(req)}, nil
+		rec := publicrecord.EmberRequest(req)
+		return Result{Message: requestLine(rec), JSON: rec}, nil
 	}
 	return r.RegisterAll(
 		emberRecall(r, d.Ember, search),
@@ -106,45 +111,48 @@ func requestFilter(a Args) (ember.Search, error) {
 	return f, nil
 }
 
-func messageLine(m ember.RequestMessage, brief bool) string {
+func messageLine(m pageapi.EmberMessage, brief bool) string {
 	text := strings.Join(append([]string{m.Text}, m.Attachments...), "\n")
 	if brief {
 		text = truncateRunes(oneLineText(text), 200)
 	}
-	label := strings.TrimSpace(strings.Join([]string{m.Kind, m.RequestID, m.TaskID}, " "))
+	label := strings.TrimSpace(strings.Join([]string{string(m.Kind), m.RequestID, m.TaskID}, " "))
 	if label != "" {
 		label = " [" + label + "]"
 	}
 	return fmt.Sprintf("%s %s%s %s", m.At.Local().Format("2006-01-02 15:04"), m.ItemID, label, text)
 }
 
-func listRequestMessages(all []ember.RequestMessage, f ember.Search) Result {
-	out, more := f.Messages(all)
+// formatRequestMessages is ember.request.messages's text, of its read.
+func formatRequestMessages(page pageapi.EmberMessagePage) string {
 	var lines []string
-	for _, m := range out {
+	for _, m := range page.Items {
 		lines = append(lines, messageLine(m, true))
 	}
-	if more {
-		lines = append(lines, "More matches: narrow the search, or go on with --after "+out[len(out)-1].ItemID)
+	switch {
+	case page.More && page.Next != "":
+		lines = append(lines, "More matches: narrow the search, or go on with --after "+page.Next)
+	case page.More:
+		lines = append(lines, "More matches: narrow the search")
 	}
-	return Result{Message: cmp.Or(strings.Join(lines, "\n"), "no matching user messages")}
+	return cmp.Or(strings.Join(lines, "\n"), "no matching user messages")
 }
 
-func requestLine(r ember.Request) string {
+func requestLine(r pageapi.EmberRequest) string {
 	return fmt.Sprintf("%s %s %s · updated %s · tasks %s", r.CreatedAt.Local().Format(time.DateOnly), r.ID, r.Title,
 		r.UpdatedAt.Local().Format("2006-01-02 15:04"), cmp.Or(strings.Join(r.TaskIDs, ", "), "none"))
 }
 
-func listRequests(h ember.RequestHistory, f ember.Search) Result {
-	found, more := f.Requests(h)
+// formatRequests is ember.request.list's text, of its read.
+func formatRequests(list pageapi.EmberRequestListResult) string {
 	var lines []string
-	for _, r := range found {
+	for _, r := range list.Items {
 		lines = append(lines, requestLine(r))
 	}
-	if more {
+	if list.More {
 		lines = append(lines, "More matches: narrow the search")
 	}
-	return Result{Message: cmp.Or(strings.Join(lines, "\n"), "no matching requests")}
+	return cmp.Or(strings.Join(lines, "\n"), "no matching requests")
 }
 
 // EmberRequestDetail is ember.request.show's JSON.
@@ -161,11 +169,12 @@ func showRequest(h ember.RequestHistory, id string, now time.Time) (Result, erro
 	}
 	req := h.Board.Requests[i]
 	v := EmberRequestDetail{Request: publicrecord.EmberRequest(req), Messages: []pageapi.EmberMessage{}, Tasks: []pageapi.EmberTaskSummary{}}
-	lines := []string{requestLine(req)}
+	lines := []string{requestLine(v.Request)}
 	for _, m := range h.Messages {
 		if m.RequestID == id {
-			v.Messages = append(v.Messages, publicrecord.EmberMessage(m))
-			lines = append(lines, messageLine(m, false))
+			msg := publicrecord.EmberMessage(m)
+			v.Messages = append(v.Messages, msg)
+			lines = append(lines, messageLine(msg, false))
 		}
 	}
 	for _, t := range h.Board.Tasks {

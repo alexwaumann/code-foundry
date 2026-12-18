@@ -19,6 +19,7 @@ import { readFor, readSync } from "../readRegistry";
 import { callerIsUser, answerIn, callerThread, givenArg, goQuote } from "../invoke";
 import { table } from "../tabwriter";
 import type { World } from "../world";
+import type { EmberMemoryListResult, EmberMessage, EmberMessagePage, EmberRecallResult, EmberRecord, EmberRequest, EmberRequestListResult, EmberState, EmberVersionListResult } from "../../src/pagelib/operations";
 import type { AreaCommands } from "./area";
 
 export { emberService } from "../emberVersions";
@@ -269,29 +270,30 @@ function call<T>(f: () => T): T {
   }
 }
 
-interface StatusView {
-  enabled: boolean;
-  threadId?: string;
-  dir: string;
-  epoch?: number;
-  epochStartedAt?: string;
-  epochAgeSeconds?: number;
-  contextTokens: number;
-  epochContextTokens: number;
-  consolidating?: boolean;
-  lastConsolidatedAt?: string;
-  lastConsolidationError?: string;
-  counts: { todo: number; doing: number; blocked: number; done: number; cancelled: number };
-  openTasks: number;
+/** requestLine, of a request as the reads give it. */
+const requestLine = (r: EmberRequest) =>
+  `${goTime(new Date(r.createdAt ?? 0)).slice(0, 10)} ${r.id} ${r.title} · updated ${goTime(new Date(r.updatedAt ?? 0)).slice(0, 16).replace("T", " ")} · tasks ${r.taskIds.join(", ") || "none"}`;
+
+/** messageLine, of a message as the reads give it. */
+function messageLine(m: EmberMessage, brief: boolean): string {
+  const text = [m.text, ...m.attachments].join("\n");
+  const label = [m.kind, m.requestId, m.taskId].filter(Boolean).join(" ");
+  return `${goTime(new Date(m.at ?? 0)).slice(0, 16).replace("T", " ")} ${m.itemId}${label ? ` [${label}]` : ""} ${brief ? oneLine(text, 200) : text}`;
 }
 
-const requestLine = (r: MockRequest) =>
-  `${goTime(r.createdAt).slice(0, 10)} ${r.id} ${r.title} · updated ${goTime(r.updatedAt).slice(0, 16).replace("T", " ")} · tasks ${r.taskIds.join(", ") || "none"}`;
-
-function messageLine(m: RequestMessage, brief: boolean): string {
-  const text = [m.text, ...(m.attachments ?? [])].join("\n");
-  const label = [m.kind, m.requestId, m.taskId].filter(Boolean).join(" ");
-  return `${goTime(m.at).slice(0, 16).replace("T", " ")} ${m.itemId}${label ? ` [${label}]` : ""} ${brief ? oneLine(text, 200) : text}`;
+/** recordLabel and recordText: what a record of ember.recall is, and its text after a task's detail. */
+function recordLine(e: EmberRecord): string {
+  let label = e.kind + (e.itemId ? " " + e.itemId : "");
+  if (e.requestId) label += ` · request ${e.requestId} ${goQuote(e.requestTitle ?? "")}`;
+  if (e.taskId) {
+    label += " · cf-task://" + e.taskId;
+    if (e.version) label += " v" + String(e.version);
+    if (e.taskTitle) label += " " + goQuote(e.taskTitle);
+    if (e.state) label += ` [${e.state}]`;
+    if (e.branch) label += " · " + e.branch;
+  }
+  const runes = Array.from(((e.detail ? e.detail + " · " : "") + e.text).trim().replace(/\s+/g, " "));
+  return `${goTime(new Date(e.at ?? 0)).slice(0, 16).replace("T", " ")} ${label} · ${runes.length > 300 ? runes.slice(0, 299).join("").trim() + "…" : runes.join("")}`;
 }
 
 /** A search of Ember's records (internal/store/ember search.go): by local day and by text in any case, at most limit, 0 for all. */
@@ -432,15 +434,12 @@ export const publicMessage = (m: RequestMessage) => JSON.parse(JSON.stringify({ 
 
 function requestCommands(world: World): CommandEntry[] {
   const ember = world.ember;
-  /** withRead: the text, and the read of the command's name as its JSON. */
-  const read = async (message: string, name: string, args: Record<string, unknown>) =>
-    ({ message, resultJson: goJSON(await readFor(world, name, Object.fromEntries(Object.entries(args).filter(([, v]) => v !== undefined && v !== "")))) });
   const change = (ctx: UiContext | undefined, a: Record<string, string>) => {
     requestAccess(world, ctx);
-    const r = call(() => ember.recordRequest(a));
-    return Promise.resolve({ message: requestLine(r), resultJson: goJSON(publicRequest(r, ember.requestHistory().messages)) });
+    const r = publicRequest(call(() => ember.recordRequest(a)), ember.requestHistory().messages);
+    return Promise.resolve({ message: requestLine(r), resultJson: goJSON(r) });
   };
-  const search = (kind: "messages" | "list" | "recall") => (ctx: UiContext | undefined, a: Record<string, string>) => {
+  const search = (kind: "messages" | "list" | "recall") => async (ctx: UiContext | undefined, a: Record<string, string>) => {
     requestAccess(world, ctx);
     const { from, to } = a;
     const query = (a.query ?? "").trim().toLowerCase();
@@ -448,22 +447,26 @@ function requestCommands(world: World): CommandEntry[] {
     if (givenArg(ctx, "limit") && (limit < 1 || limit > 200)) throw new CommandError("invalid", `limit is 1 to 200, not ${String(limit)}`);
     const bad = recordSearchError({ query, from, to, limit });
     if (bad) throw new CommandError("invalid", bad.text);
+    // One read, which the text shows and --json is.
+    const readArgs = (args: Record<string, unknown>) => Object.fromEntries(Object.entries(args).filter(([, v]) => v !== undefined && v !== ""));
     if (kind === "recall") {
       if (a.around && (query || from || to || givenArg(ctx, "limit") || a.after)) throw new CommandError("invalid", "use --around alone with an exact chat item id");
-      const { lines } = afterArg(() => searchRecords(world, { query, from, to, limit, around: a.around, after: a.after ?? "" }));
-      const args = a.around ? { around: a.around } : { query, from, to, limit, after: a.after };
-      return read(lines.join("\n") || "no matching Ember history", "ember.recall", args);
+      const got = (await readFor(world, "ember.recall", readArgs(a.around ? { around: a.around } : { query, from, to, limit, after: a.after }))) as EmberRecallResult;
+      const lines = got.items.map(recordLine);
+      if (got.more) lines.push(got.next ? `More matches: narrow the search, or go on with --after ${got.next}` : "More matches: narrow the search");
+      if (got.warning) lines.push(got.warning);
+      return { message: lines.join("\n") || "no matching Ember history", resultJson: goJSON(got) };
     }
     if (kind === "messages") {
-      const { rows, more } = afterArg(() => searchMessages(world, { query, from, to, limit, after: a.after ?? "" }));
-      const lines = rows.map((m) => messageLine(m, true));
-      if (more) lines.push(`More matches: narrow the search, or go on with --after ${rows.at(-1)?.itemId ?? ""}`);
-      return read(lines.join("\n") || "no matching user messages", "ember.request.messages", { query, from, to, limit, after: a.after });
+      const page = (await readFor(world, "ember.request.messages", readArgs({ query, from, to, limit, after: a.after }))) as EmberMessagePage;
+      const lines = page.items.map((m) => messageLine(m, true));
+      if (page.more) lines.push(page.next ? `More matches: narrow the search, or go on with --after ${page.next}` : "More matches: narrow the search");
+      return { message: lines.join("\n") || "no matching user messages", resultJson: goJSON(page) };
     }
-    const { rows, more } = searchRequests(world, { query, from, to, limit });
-    const lines = rows.map(requestLine);
-    if (more) lines.push("More matches: narrow the search");
-    return read(lines.join("\n") || "no matching requests", "ember.request.list", { query, from, to, limit });
+    const list = (await readFor(world, "ember.request.list", readArgs({ query, from, to, limit }))) as EmberRequestListResult;
+    const lines = list.items.map(requestLine);
+    if (list.more) lines.push("More matches: narrow the search");
+    return { message: lines.join("\n") || "no matching requests", resultJson: goJSON(list) };
   };
   return [
     verb("ember.request.add", { run: change }),
@@ -481,21 +484,13 @@ function requestCommands(world: World): CommandEntry[] {
         const messages = h.messages.filter((m) => m.requestId === r.id);
         const tasks = all.filter((t) => r.taskIds.includes(t.parentId || t.id));
         const now = new Date();
-        const message = [requestLine(r), ...messages.map((m) => messageLine(m, false)), ...tasks.map((t) => formatTask(t, all, now))].join("\n\n");
-        return Promise.resolve({ message, resultJson: goJSON({ request: publicRequest(r, h.messages), messages: messages.map(publicMessage), tasks: tasks.map((t) => taskRecord(world, t.id)) }) });
+        const request = publicRequest(r, h.messages);
+        const shown = messages.map((m) => publicMessage(m) as unknown as EmberMessage);
+        const message = [requestLine(request), ...shown.map((m) => messageLine(m, false)), ...tasks.map((t) => formatTask(t, all, now))].join("\n\n");
+        return Promise.resolve({ message, resultJson: goJSON({ request, messages: shown, tasks: tasks.map((t) => taskRecord(world, t.id)) }) });
       },
     }),
   ];
-}
-
-/** emberErr of --after: a message that is gone, or a next that no recall gave, is an invalid argument. */
-function afterArg<T>(read: () => T): T {
-  try {
-    return read();
-  } catch (err) {
-    if (err instanceof GoneAfter || err instanceof BadAfter) throw new CommandError("invalid", err.message);
-    throw err;
-  }
 }
 
 function requestAccess(world: World, ctx: UiContext | undefined, what = "requests"): void {
@@ -518,47 +513,30 @@ export const commands: AreaCommands = (world) => {
     const entry = call(() => ember.saveMemory(args, source));
     return Promise.resolve({ message: `${args.id ? "Updated" : "Added"} Ember memory ${entry.id}`, resultJson: goJSON(entry) });
   };
-  /** EmberStatusView: ember.status's JSON, in the daemon's field order. */
-  const statusView = (): StatusView => {
-    const s = ember.status();
-    const c = { todo: 0, doing: 0, blocked: 0, done: 0, cancelled: 0, ...s.counts };
-    const ageS = Math.floor((Date.now() - ember.epochStartedAt.getTime()) / 1000);
-    return {
-      enabled: s.enabled ?? false,
-      ...(s.threadId ? { threadId: s.threadId } : {}),
-      dir: EMBER_DIR,
-      ...(ember.epoch ? { epoch: ember.epoch } : {}),
-      epochStartedAt: goTime(ember.epochStartedAt),
-      ...(ageS ? { epochAgeSeconds: ageS } : {}),
-      contextTokens: ember.contextTokens,
-      epochContextTokens: Number(s.epochContextTokens ?? 0),
-      ...(ember.consolidating ? { consolidating: true } : {}),
-      ...(ember.lastConsolidatedAt ? { lastConsolidatedAt: goTime(ember.lastConsolidatedAt) } : {}),
-      ...(ember.lastConsolidationError ? { lastConsolidationError: ember.lastConsolidationError } : {}),
-      counts: { todo: c.todo, doing: c.doing, blocked: c.blocked, done: c.done, cancelled: c.cancelled },
-      openTasks: c.todo + c.doing + c.blocked,
-    };
-  };
-  const formatStatus = (v: StatusView) => {
+  /** formatEmberStatus: ember.status's text, of its read. */
+  const formatStatus = (v: EmberState) => {
     const c = v.counts;
     let b = `Ember: ${v.enabled ? "on" : "off"} (${v.dir})\n`;
     if (!v.threadId) b += "thread: none yet (code-foundry ember enable)\n";
     else {
-      let epoch = `epoch ${String(v.epoch ?? 0)}`;
-      if (v.epochStartedAt) epoch += ` since ${short(ember.epochStartedAt)} (${age((v.epochAgeSeconds ?? 0) * 1000)})`;
+      let epoch = `epoch ${String(v.epoch)}`;
+      if (v.epochStartedAt) {
+        const at = new Date(v.epochStartedAt);
+        epoch += ` since ${short(at)} (${age(Math.floor((Date.now() - at.getTime()) / 1000) * 1000)})`;
+      }
       b += `thread: ${v.threadId}, ${epoch}, context ${compactTokens(v.contextTokens)} of ${compactTokens(v.epochContextTokens)} tokens\n`;
     }
     b += `tasks: ${String(c.doing)} doing, ${String(c.todo)} todo, ${String(c.blocked)} blocked, ${String(c.done)} done, ${String(c.cancelled)} cancelled\n`;
-    if (ember.consolidating) b += "a new epoch is being prepared (consolidating its memory)\n";
-    else if (ember.lastConsolidatedAt && ember.lastConsolidationError) b += `last consolidation ${short(ember.lastConsolidatedAt)} failed: ${ember.lastConsolidationError}\n`;
-    else if (ember.lastConsolidatedAt) b += `last consolidation ${short(ember.lastConsolidatedAt)}\n`;
+    if (v.consolidating) b += "a new epoch is being prepared (consolidating its memory)\n";
+    else if (v.lastConsolidatedAt && v.lastConsolidationError) b += `last consolidation ${short(new Date(v.lastConsolidatedAt))} failed: ${v.lastConsolidationError}\n`;
+    else if (v.lastConsolidatedAt) b += `last consolidation ${short(new Date(v.lastConsolidatedAt))}\n`;
     return b.trimEnd();
   };
   /** EmberState: what the read ember.status gives. */
   const stateJSON = () => goJSON(readSync(world, "ember.status", {}));
   const setEnabled = (on: boolean) => {
     world.settings.update({ "ember.enabled": String(on) });
-    const tid = statusView().threadId ?? "";
+    const tid = ember.status().threadId ?? "";
     if (!on) return { message: `Ember is off; its thread stays (${tid})`, resultJson: stateJSON() };
     if (!tid) return { message: "Ember is on; its thread is being made (code-foundry ember status)", resultJson: stateJSON() };
     return { message: `Ember is on: thread ${tid} in ${EMBER_DIR}`, resultJson: stateJSON() };
@@ -611,7 +589,11 @@ export const commands: AreaCommands = (world) => {
       },
     })),
     verb("ember.status", {
-      run: () => Promise.resolve({ message: formatStatus(statusView()), resultJson: stateJSON() }),
+      run: () => {
+        // One read, which the text shows and --json is.
+        const st = readSync(world, "ember.status", {}) as EmberState;
+        return Promise.resolve({ message: formatStatus(st), resultJson: goJSON(st) });
+      },
     }),
     verb("ember.board", {
       run: () => {
@@ -622,9 +604,9 @@ export const commands: AreaCommands = (world) => {
     verb("ember.memory.list", {
       run: (c) => {
         memoryAccess(c);
-        const entries = ember.memory;
-        const lines = entries.map((e) => `${e.id} [${[e.kind, e.project, e.date, e.source].filter(Boolean).join(" · ")}] ${e.text}`);
-        return Promise.resolve({ message: lines.join("\n") || "No private memories yet.", resultJson: goJSON(readSync(world, "ember.memory.list", {})) });
+        const list = readSync(world, "ember.memory.list", {}) as EmberMemoryListResult;
+        const lines = list.entries.map((e) => `${e.id} [${[e.kind, e.project, e.date, e.source].filter(Boolean).join(" · ")}] ${e.text}`);
+        return Promise.resolve({ message: lines.join("\n") || "No private memories yet.", resultJson: goJSON(list) });
       },
     }),
     verb("ember.memory.add", { run: saveMemory }),
@@ -683,9 +665,9 @@ export const commands: AreaCommands = (world) => {
     verb("ember.task.versions", {
       run: (c, a) => {
         requestAccess(world, c, "versions");
-        const versions = world.emberVersions.list(a.id ?? "");
-        const lines = versions.map((v) => [`v${String(v.version)} ${v.taskId}@${String(v.updatedAtMs)} ${v.title}`, v.branch, v.outcome, v.warning].filter(Boolean).join(" · "));
-        return Promise.resolve({ message: lines.join("\n") || "No saved versions.", resultJson: goJSON(readSync(world, "ember.task.versions", { id: a.id })) });
+        const list = readSync(world, "ember.task.versions", { id: a.id }) as EmberVersionListResult;
+        const lines = list.versions.map((v) => [`v${String(v.version)} ${v.taskId}@${String(Date.parse(v.updatedAt ?? ""))} ${v.title}`, v.branch, v.outcome, v.warning].filter(Boolean).join(" · "));
+        return Promise.resolve({ message: lines.join("\n") || "No saved versions.", resultJson: goJSON(list) });
       },
     }),
     verb("ember.task.revise", {

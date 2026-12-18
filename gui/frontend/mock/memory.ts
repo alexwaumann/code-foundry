@@ -372,8 +372,10 @@ export class MockMemory {
       verb("memory.show", {
         run: (_c, a) => {
           record("memory.show", a);
-          const { views } = this.annotated();
-          return Promise.resolve({ message: formatMemory(views), resultJson: goJSON(this.appMemory()) });
+          // One read, which the text shows and --json is; a folder it could not read is the command's failure.
+          const m = this.appMemory();
+          if (typeof m.error === "string" && m.error) throw new CommandError("unavailable", m.error, true);
+          return Promise.resolve({ message: formatMemory(m.entries), resultJson: goJSON(m) });
         },
       }),
       verb("memory.add", {
@@ -440,18 +442,18 @@ function storeCall<T>(f: () => T): T {
   }
 }
 
-/** leftOutWords: why threads do not get an entry. */
+/** leftOutWords: why threads do not get an entry (memory.get's leftOut). */
 function leftOutWords(reason: string): string {
-  if (reason === "too_long") return `longer than ${String(MAX_ENTRY_CHARS)} characters; remove it and say it shorter`;
+  if (reason === "too-long") return `longer than ${String(MAX_ENTRY_CHARS)} characters; remove it and say it shorter`;
   if (reason === "entries") return `past the ${String(MAX_ENTRIES)}-entry limit`;
   if (reason === "bytes") return "past the 4 KiB limit";
   return reason;
 }
 
 /** formatMemory: memory.show's text, an entry threads do not get marked with why. */
-function formatMemory(views: EntryView[]): string {
-  if (views.length === 0) return 'No preferences remembered. Add one with: code-foundry memory add "<preference>"';
-  return views.map((v) => `${String(v.index)}. ${v.text}${v.left_out ? ` [not given to threads: ${leftOutWords(v.left_out)}]` : ""}`).join("\n");
+function formatMemory(entries: { index: number; text: string; leftOut?: string }[]): string {
+  if (entries.length === 0) return 'No preferences remembered. Add one with: code-foundry memory add "<preference>"';
+  return entries.map((e) => `${String(e.index)}. ${e.text}${e.leftOut ? ` [not given to threads: ${leftOutWords(e.leftOut)}]` : ""}`).join("\n");
 }
 
 /** truncateRunes: at most max characters, the cut marked with an ellipsis. */

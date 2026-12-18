@@ -2,21 +2,18 @@ package command_test
 
 import (
 	"context"
-	"errors"
-	"strings"
+	"encoding/json"
+	"fmt"
 	"testing"
 	"time"
 
-	"connectrpc.com/connect"
-	"google.golang.org/protobuf/types/known/timestamppb"
-
-	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/api"
 	"github.com/alexwaumann/code-foundry/internal/bus"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
 	"github.com/alexwaumann/code-foundry/internal/store/thread/threadtest"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 func newAgentsRegistry(t *testing.T) (*command.Registry, *threadtest.Fake, *commandtest.Emitter) {
@@ -53,81 +50,66 @@ func TestAgentsCommandsAvailability(t *testing.T) {
 	}
 }
 
-func TestThreadAgentsCommand(t *testing.T) {
-	reg, fake, _ := newAgentsRegistry(t)
-	fake.Put(thread.Thread{ID: "s1", Name: "fix", State: thread.StateConnected, BackgroundShellsRunning: 2})
-	start := time.Now().Add(-90 * time.Second)
-	fake.PutAgents("s1",
-		thread.AgentRun{ID: "a1", Description: "Slow count", AgentType: "general-purpose", Model: "haiku", Background: true, SpawnDepth: 1,
-			Status: thread.AgentRunning, Activity: "Running Sleep 6 seconds", LastTool: "Bash", ToolUses: 1, TotalTokens: 14140, StartedAt: start},
-		thread.AgentRun{ID: "a2", Description: "Outer agent", AgentType: "general-purpose", SpawnDepth: 1, Status: thread.AgentDone,
-			Summary: "outer done\nmore", ToolUses: 2, TotalTokens: 18138, DurationMS: 5939, StartedAt: start},
-	)
+// thread agents reads thread.agents once, and its text and --json show that one answer.
+func TestThreadAgentsCommandReadsOnce(t *testing.T) {
+	reg, _, _ := newAgentsRegistry(t)
+	data := changingData(reg, "thread.agents", func(n int) any {
+		return pageapi.ThreadAgentList{Agents: []pageapi.ThreadAgent{{ID: "a1", Description: fmt.Sprintf("answer %d", n), SpawnDepth: 1, Status: "done"}}}
+	})
 	res, err := reg.Invoke(context.Background(), command.Context{}, "thread.agents", map[string]string{"id": "s1"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, w := range []string{
-		"Agents: 1 running (1 in the background) · 2 this thread · 2 shells in the background\n",
-		"NAME         TYPE             MODEL    MODE        STATUS   ELAPSED  TOOLS  TOKENS\n",
-		"Slow count   general-purpose  haiku    background  running  1m 30s   1      14.1k\n",
-		"Outer agent  general-purpose  inherit  foreground  done     5s       2      18.1k\n",
-		"\nSlow count: Running Sleep 6 seconds (Bash)\nOuter agent: outer done",
-	} {
-		if !strings.Contains(res.Message, w) {
-			t.Errorf("message lacks %q:\n%s", w, res.Message)
-		}
+	readOnce(t, data, res, "answer 1")
+	if got := data.Asked()[0].ArgsJSON; got != `{"id":"s1"}` {
+		t.Errorf("read with %s", got)
 	}
-	// Its --json is the read thread.agents's, which internal/pageop tests.
-	_, err = reg.Invoke(context.Background(), command.Context{}, "thread.agents", map[string]string{"id": "nope"})
-	var ce *connect.Error
-	if !errors.As(err, &ce) || ce.Code() != connect.CodeNotFound {
-		t.Errorf("unknown thread: %v", err)
+	data.AnswerFunc("thread.agents", func(json.RawMessage) (any, error) { return nil, pageapi.Errorf(pageapi.NotFound, "no thread") })
+	if _, err := reg.Invoke(context.Background(), command.Context{}, "thread.agents", map[string]string{"id": "nope"}); err == nil {
+		t.Error("a read that fails: no error")
 	}
 }
 
 func TestFormatAgents(t *testing.T) {
 	now := time.Date(2026, 10, 14, 12, 0, 0, 0, time.UTC)
-	at := func(d time.Duration) *timestamppb.Timestamp { return timestamppb.New(now.Add(-d)) }
+	at := func(d time.Duration) time.Time { return now.Add(-d) }
 	tests := []struct {
-		name   string
-		runs   []*v1.ThreadAgentRun
-		shells int
-		want   string
+		name string
+		runs []pageapi.ThreadAgent
+		want string
 	}{
 		{name: "none", want: "no subagent runs in this thread"},
-		{name: "no runs, a shell", shells: 1, want: "no subagent runs in this thread · 1 shell in the background"},
 		{
-			name:   "a run and shells",
-			runs:   []*v1.ThreadAgentRun{{Description: "Outer", AgentType: "general-purpose", SpawnDepth: 1, Status: v1.ThreadAgentStatus_THREAD_AGENT_STATUS_DONE, DurationMs: 4000}},
-			shells: 3,
-			want: "Agents: 0 running (0 in the background) · 1 this thread · 3 shells in the background\n" +
+			name: "a run",
+			runs: []pageapi.ThreadAgent{{Description: "Outer", AgentType: "general-purpose", SpawnDepth: 1, Status: "done", DurationMS: 4000}},
+			want: "Agents: 0 running (0 in the background) · 1 this thread\n" +
 				"NAME   TYPE             MODEL    MODE        STATUS  ELAPSED  TOOLS  TOKENS\n" +
 				"Outer  general-purpose  inherit  foreground  done    4s       -      -",
 		},
 		{
 			name: "every state, nested, woken",
-			runs: []*v1.ThreadAgentRun{
+			runs: []pageapi.ThreadAgent{
 				{Description: "Slow count", AgentType: "general-purpose", Model: "haiku", Effort: "low", Background: true, SpawnDepth: 1,
-					Status: v1.ThreadAgentStatus_THREAD_AGENT_STATUS_RUNNING, StartedAt: at(time.Hour), ResumedAt: at(12 * time.Second), ToolUses: 3, TotalTokens: 16137},
-				{Description: "Outer", AgentType: "general-purpose", SpawnDepth: 1, Status: v1.ThreadAgentStatus_THREAD_AGENT_STATUS_DONE,
-					StartedAt: at(2 * time.Hour), EndedAt: at(2*time.Hour - 65*time.Second), TotalTokens: 950},
-				{Description: "Inner", SpawnDepth: 2, Status: v1.ThreadAgentStatus_THREAD_AGENT_STATUS_FAILED, Error: "stopped", DurationMs: 2*3600_000 + 5*60_000},
-				{AgentType: "Explore", SpawnDepth: 3, Status: v1.ThreadAgentStatus_THREAD_AGENT_STATUS_UNSPECIFIED, TotalTokens: 1_250_000},
+					Status: "running", StartedAt: at(time.Hour), ResumedAt: at(12 * time.Second), ToolUses: 3, ContextTokens: 16137,
+					Activity: "Running Sleep 6 seconds", LastTool: "Bash"},
+				{Description: "Outer", AgentType: "general-purpose", SpawnDepth: 1, Status: "done",
+					StartedAt: at(2 * time.Hour), EndedAt: at(2*time.Hour - 65*time.Second), ContextTokens: 950, Summary: "outer done\nmore"},
+				{Description: "Inner", SpawnDepth: 2, Status: "failed", Error: "stopped", DurationMS: 2*3600_000 + 5*60_000},
+				{AgentType: "Explore", SpawnDepth: 3, ContextTokens: 1_250_000},
 			},
 			want: "Agents: 1 running (1 in the background) · 4 this thread\n" +
 				"NAME         TYPE             MODEL      MODE        STATUS   ELAPSED  TOOLS  TOKENS\n" +
 				"Slow count   general-purpose  haiku low  background  running  12s      3      16.1k\n" +
 				"Outer        general-purpose  inherit    foreground  done     1m 05s   -      950\n" +
 				"↳ Inner      -                inherit    foreground  failed   2h 05m   -      -\n" +
-				"  ↳ Explore  Explore          inherit    foreground  unknown  -        -      1.2M\n" +
+				"  ↳ Explore  Explore          inherit    foreground  -        -        -      1.2M\n" +
 				"\n" +
-				"Inner: error: stopped",
+				"Slow count: Running Sleep 6 seconds (Bash)\nOuter: outer done\nInner: error: stopped",
 		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := command.FormatAgents(tt.runs, tt.shells, now); got != tt.want {
+			if got := command.FormatAgents(tt.runs, now); got != tt.want {
 				t.Errorf("got\n%s\nwant\n%s", got, tt.want)
 			}
 		})

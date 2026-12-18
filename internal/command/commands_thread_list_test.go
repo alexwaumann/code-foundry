@@ -15,6 +15,8 @@ import (
 	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
+	"github.com/alexwaumann/code-foundry/internal/publicrecord"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 func TestThreadList(t *testing.T) {
@@ -33,18 +35,19 @@ func TestThreadList(t *testing.T) {
 	inWorkspace := &v1.Thread{Id: "s-00000000000b", ProjectIds: []string{"r1"}, WorkspaceId: "w-000000000001", WorktreePath: "/cf/workspaces/w-000000000001"}
 	inGoneWorkspace := &v1.Thread{Id: "s-00000000000c", WorkspaceId: "w-0000000000ff", WorktreePath: "/cf/workspaces/w-0000000000ff"}
 	tests := []struct {
-		name       string
-		args       map[string]string
-		caller     string // the context thread
-		threads    []*v1.Thread
-		removed    []*v1.RemovedThread
-		wantFilter *v1.ThreadFilter
-		wantLines  []string // substrings, one per output line
-		wantLookup bool     // a creator is looked up in an unfiltered list
-		wantCode   connect.Code
+		name        string
+		args        map[string]string
+		caller      string // the context thread
+		threads     []*v1.Thread
+		removed     []*v1.RemovedThread
+		wantArgs    string   // the read's arguments
+		wantRemoved bool     // the removed threads are asked for
+		wantLines   []string // substrings, one per output line
+		wantLookup  bool     // every thread is listed: a created-by suffix or a creator is looked up
+		wantCode    connect.Code
 	}{
 		{name: "defaults", threads: []*v1.Thread{busy, child, home},
-			wantFilter: &v1.ThreadFilter{Limit: 50},
+			wantArgs: `{"limit":50}`,
 			wantLines: []string{
 				"s-7754a478e649  busy                  Fix the login  app@cf/fix  5m",
 				"s-867564981c98  attention (finished)  (unnamed)      app@main    3h  ↳ Fix the login",
@@ -52,7 +55,7 @@ func TestThreadList(t *testing.T) {
 			}},
 		// The caller's own row says so (W3: an orchestrator took itself for another).
 		{name: "the caller's row", caller: "s-7754a478e649", threads: []*v1.Thread{busy, child},
-			wantFilter: &v1.ThreadFilter{Limit: 50},
+			wantArgs: `{"limit":50}`,
 			wantLines: []string{
 				"s-7754a478e649  busy                  Fix the login (you)  app@cf/fix  5m",
 				"s-867564981c98  attention (finished)  (unnamed)            app@main    3h  ↳ Fix the login",
@@ -61,19 +64,19 @@ func TestThreadList(t *testing.T) {
 		{name: "residents", args: map[string]string{"resident": "true"}, threads: []*v1.Thread{
 			{Id: "s-0000000000e1", Name: "Ember", Kind: v1.ThreadKind_THREAD_KIND_RESIDENT, ResidentName: "ember", WorktreePath: "/home/residents/ember",
 				Status: v1.ThreadStatus_THREAD_STATUS_IDLE, StatusReason: "at prompt", LastActivityAt: ago(time.Minute)}},
-			wantFilter: &v1.ThreadFilter{IncludeResident: true, Limit: 50},
-			wantLines:  []string{"s-0000000000e1  idle  Ember  no project  1m  [resident ember]"}},
+			wantArgs:  `{"limit":50,"resident":true}`,
+			wantLines: []string{"s-0000000000e1  idle  Ember  no project  1m  [resident ember]"}},
 		// A thread whose transcript Claude Code deleted cannot continue: marked first.
 		{name: "transcript deleted", threads: []*v1.Thread{{Id: "s-0000000000d1", Name: "old work", WorktreePath: "/Users/me",
 			Status: v1.ThreadStatus_THREAD_STATUS_IDLE, StatusReason: "at prompt", LastActivityAt: ago(40 * 24 * time.Hour),
 			TranscriptMissing: true, ArchivedAt: ago(time.Hour)}},
-			wantFilter: &v1.ThreadFilter{Limit: 50},
-			wantLines:  []string{"s-0000000000d1  idle  old work  no project  40d  [transcript deleted, archived]"}},
+			wantArgs:  `{"limit":50}`,
+			wantLines: []string{"s-0000000000d1  idle  old work  no project  40d  [transcript deleted, archived]"}},
 		{name: "a caller not in the list", caller: "s-999999999999", threads: []*v1.Thread{busy},
-			wantFilter: &v1.ThreadFilter{Limit: 50}, wantLines: []string{"s-7754a478e649  busy  Fix the login  app@cf/fix  5m"}},
+			wantArgs: `{"limit":50}`, wantLines: []string{"s-7754a478e649  busy  Fix the login  app@cf/fix  5m"}},
 		// The creator is resolved by its id: its current name, not the recorded one.
 		{name: "a renamed creator shows its current name", threads: []*v1.Thread{renamed, child},
-			wantFilter: &v1.ThreadFilter{Limit: 50},
+			wantArgs: `{"limit":50}`,
 			wantLines: []string{
 				"s-7754a478e649  busy                  Fix the login, again",
 				"s-867564981c98  attention (finished)  (unnamed)             app@main    3h  ↳ Fix the login, again",
@@ -81,47 +84,53 @@ func TestThreadList(t *testing.T) {
 		// A creator not in the list (left out by the filter, or removed) is looked up in
 		// one unfiltered list; a removed one keeps its recorded name.
 		{name: "a creator not in the list", args: map[string]string{"status": "attention"}, threads: []*v1.Thread{child},
-			wantFilter: &v1.ThreadFilter{Status: v1.ThreadStatus_THREAD_STATUS_NEEDS_ATTENTION, Limit: 50}, wantLookup: true,
+			wantArgs: `{"limit":50,"status":"attention"}`, wantLookup: true,
 			wantLines: []string{"s-867564981c98  attention (finished)  (unnamed)  app@main  3h  ↳ Fix the login"}},
 		{name: "every filter", args: map[string]string{"archived": "true", "status": "attention", "state": "disconnected", "project": "app",
 			"workspace": "w", "created-by": "user", "label": "a, b", "limit": "500"},
-			wantFilter: &v1.ThreadFilter{IncludeArchived: true, Status: v1.ThreadStatus_THREAD_STATUS_NEEDS_ATTENTION,
-				State: v1.ThreadState_THREAD_STATE_DISCONNECTED, Project: "app", Workspace: "w", CreatedBy: "user", Labels: []string{"a", "b"}, Limit: 500},
+			wantArgs:  `{"archived":true,"createdBy":"user","label":"a, b","limit":500,"project":"app","state":"disconnected","status":"attention","workspace":"w"}`,
 			wantLines: []string{"no threads"}},
-		{name: "all", args: map[string]string{"all": "true"}, wantFilter: &v1.ThreadFilter{All: true, IncludeRemoved: true, Limit: 50}, wantLines: []string{"no threads"}},
+		{name: "all", args: map[string]string{"all": "true"}, wantArgs: `{"all":true,"limit":50}`, wantRemoved: true, wantLines: []string{"no threads"}},
 		// --all composes: the other filters go to the daemon with it.
 		{name: "all with filters", args: map[string]string{"all": "true", "label": "x", "status": "error"}, threads: []*v1.Thread{home},
-			wantFilter: &v1.ThreadFilter{All: true, IncludeRemoved: true, Status: v1.ThreadStatus_THREAD_STATUS_ERROR, Labels: []string{"x"}, Limit: 50},
-			wantLines:  []string{"s-000000000001  error (interrupted)  notes  no project  3d  [archived]"}},
+			wantArgs: `{"all":true,"label":"x","limit":50,"status":"error"}`, wantRemoved: true,
+			wantLines: []string{"s-000000000001  error (interrupted)  notes  no project  3d  [archived]"}},
 		// Removed threads follow, aligned with the others; their creator by current name.
 		{name: "all lists removed threads", args: map[string]string{"all": "true"}, threads: []*v1.Thread{busy},
-			removed:    []*v1.RemovedThread{{Id: "s-00000000000a", Name: "Slow child", CreatedBy: "s-7754a478e649", RemovedAt: ago(2 * time.Minute)}},
-			wantFilter: &v1.ThreadFilter{All: true, IncludeRemoved: true, Limit: 50},
+			removed:  []*v1.RemovedThread{{Id: "s-00000000000a", Name: "Slow child", CreatedBy: "s-7754a478e649", RemovedAt: ago(2 * time.Minute)}},
+			wantArgs: `{"all":true,"limit":50}`, wantRemoved: true,
 			wantLines: []string{
 				"s-7754a478e649  busy  Fix the login  app@cf/fix  5m",
 				"s-00000000000a  -     Slow child     -           2m  [removed]  ↳ Fix the login",
 			}},
 		{name: "only removed threads", args: map[string]string{"all": "true"},
-			removed:    []*v1.RemovedThread{{Id: "s-00000000000a", RemovedAt: ago(time.Minute)}},
-			wantFilter: &v1.ThreadFilter{All: true, IncludeRemoved: true, Limit: 50},
-			wantLines:  []string{"s-00000000000a  -  (unnamed)  -  1m  [removed]"}},
-		{name: "empty says archived threads are left out", wantFilter: &v1.ThreadFilter{Limit: 50},
+			removed:  []*v1.RemovedThread{{Id: "s-00000000000a", RemovedAt: ago(time.Minute)}},
+			wantArgs: `{"all":true,"limit":50}`, wantRemoved: true,
+			wantLines: []string{"s-00000000000a  -  (unnamed)  -  1m  [removed]"}},
+		{name: "empty says archived threads are left out", wantArgs: `{"limit":50}`,
 			wantLines: []string{"no threads (archived threads are left out; --archived includes them)"}},
 		{name: "the limit is said when reached", args: map[string]string{"limit": "1"}, threads: []*v1.Thread{busy},
-			wantFilter: &v1.ThreadFilter{Limit: 1},
-			wantLines:  []string{"s-7754a478e649", "(the 1 most recently active; a larger --limit lists more)"}},
+			wantArgs:  `{"limit":1}`,
+			wantLines: []string{"s-7754a478e649", "(the 1 most recently active; a larger --limit lists more)"}},
 		{name: "created-by takes a suffix", args: map[string]string{"created-by": "a478e649"}, threads: []*v1.Thread{busy},
-			wantFilter: &v1.ThreadFilter{CreatedBy: "s-7754a478e649", Limit: 50}, wantLines: []string{"s-7754a478e649"}},
+			wantArgs: `{"createdBy":"s-7754a478e649","limit":50}`, wantLookup: true, wantLines: []string{"s-7754a478e649"}},
 		{name: "created-by an unknown suffix", args: map[string]string{"created-by": "ffff"}, wantCode: connect.CodeNotFound},
 		{name: "a negative limit", args: map[string]string{"limit": "-1"}, wantCode: connect.CodeInvalidArgument},
 		// A thread in its workspace's folder shows the workspace's name, not the folder's (fuzz finding A9).
-		{name: "a thread in its workspace folder", threads: []*v1.Thread{inWorkspace, inGoneWorkspace}, wantFilter: &v1.ThreadFilter{Limit: 50},
+		{name: "a thread in its workspace folder", threads: []*v1.Thread{inWorkspace, inGoneWorkspace}, wantArgs: `{"limit":50}`,
 			wantLines: []string{"s-00000000000b  starting  (unnamed)  shop            -", "s-00000000000c  starting  (unnamed)  w-0000000000ff  -"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			reg := command.NewRegistry()
 			b := &commandtest.Thread{Removed: tt.removed}
+			// The read gives the threads: those of the list the daemon would select.
+			rows := make([]pageapi.ThreadSummary, len(tt.threads))
+			for i, th := range tt.threads {
+				rows[i] = publicrecord.Thread(th)
+			}
+			read := pageapi.ThreadListResult{Items: rows, Total: int32(len(rows)), Depths: []int32{}}
+			data := commandtest.WithData(reg).Answer("thread.list", read)
 			if len(tt.threads) > 0 {
 				b.Current, b.Others = tt.threads[0], tt.threads[1:]
 			}
@@ -129,7 +138,7 @@ func TestThreadList(t *testing.T) {
 				Workspace: listWorkspaces{ws: []*v1.Workspace{{Id: "w-000000000001", Name: "shop"}}}}); err != nil {
 				t.Fatal(err)
 			}
-			res, err := reg.Invoke(context.Background(), command.Context{ActiveThreadID: tt.caller}, "thread.list", tt.args)
+			res, err := reg.Invoke(context.Background(), command.Context{ActiveThreadID: tt.caller, CallerThreadID: tt.caller}, "thread.list", tt.args)
 			if tt.wantCode == connect.CodeInvalidArgument {
 				if !errors.Is(err, command.ErrInvalidArgs) {
 					t.Fatalf("err = %v, want an argument error", err)
@@ -145,25 +154,30 @@ func TestThreadList(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			var got *v1.ThreadFilter
-			// The last but the lookups (filter all, no limit): created-by's suffix lists
-			// them all first, a creator left out of the list is looked up after.
-			lookup := &v1.ThreadFilter{All: true}
-			lookedUp := false
+			if asked := data.Asked(); len(asked) != 1 || asked[0].ArgsJSON != tt.wantArgs {
+				t.Errorf("read %v, want one with %s", asked, tt.wantArgs)
+			}
+			// The --json is the read's answer, the one the text was built from.
+			if got, want := mustJSON(t, res.JSON), mustJSON(t, read); got != want {
+				t.Errorf("--json %s, the read gave %s", got, want)
+			}
+			// Asked of the daemon besides: the removed threads (filter all and include_removed),
+			// and every thread (filter all) for created-by's suffix or a creator left out of the list.
+			removed, lookedUp := false, false
 			for _, r := range b.Requests() {
 				if l, ok := r.(*v1.ListThreadsRequest); ok {
-					if !proto.Equal(l.GetFilter(), lookup) {
-						got = l.GetFilter()
-					} else if got != nil {
+					switch {
+					case proto.Equal(l.GetFilter(), &v1.ThreadFilter{All: true, IncludeRemoved: true}):
+						removed = true
+					case proto.Equal(l.GetFilter(), &v1.ThreadFilter{All: true}):
 						lookedUp = true
+					default:
+						t.Errorf("listed with %v", l.GetFilter())
 					}
 				}
 			}
-			if lookedUp != tt.wantLookup {
-				t.Errorf("looked up creators = %v, want %v", lookedUp, tt.wantLookup)
-			}
-			if !proto.Equal(got, tt.wantFilter) {
-				t.Errorf("filter = %v, want %v", got, tt.wantFilter)
+			if lookedUp != tt.wantLookup || removed != tt.wantRemoved {
+				t.Errorf("looked up creators = %v, asked for the removed = %v; want %v, %v", lookedUp, removed, tt.wantLookup, tt.wantRemoved)
 			}
 			lines := strings.Split(res.Message, "\n")
 			if len(lines) != len(tt.wantLines) {
@@ -173,9 +187,6 @@ func TestThreadList(t *testing.T) {
 				if !strings.Contains(lines[i], want) {
 					t.Errorf("line %d = %q, want %q in it", i, lines[i], want)
 				}
-			}
-			if busy.GetIsCaller() {
-				t.Error("the backend's thread was changed")
 			}
 		})
 	}

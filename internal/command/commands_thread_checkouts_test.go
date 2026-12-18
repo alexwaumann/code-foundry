@@ -2,6 +2,7 @@ package command_test
 
 import (
 	"context"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -10,24 +11,27 @@ import (
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/command"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
-// thread.checkouts prints the thread, one line per project and its workspace; the
-// thread is --id, else the palette's active thread, else the one holding --cwd.
+// thread.checkouts prints the read thread.checkouts, one line per project and its
+// workspace; the thread is --id, else the palette's active thread, else the one holding
+// --cwd. It reads once, and its text and --json show that one answer.
 func TestThreadCheckouts(t *testing.T) {
-	resp := &v1.ThreadCheckoutsResponse{
-		Thread: &v1.Thread{Id: "s1", Name: "login", CreatedWorktree: true, Branch: "feat/login"},
-		Checkouts: []*v1.ThreadCheckout{
-			{ProjectId: "api", ProjectName: "api", Path: "/wt/api/feat-login", Missing: true, Git: true, WorktreeMode: true, CreatedBranch: "feat/login"},
-			{ProjectId: "cli", ProjectName: "cli", Path: "/wt/cli/feat-login", Detached: true, Head: "0badc0ffee", Git: true, WorktreeMode: true,
-				CreatedBranch: "feat/login", Moved: true},
-			{ProjectId: "docs", ProjectName: "docs", Path: "/src/docs"},
-			{ProjectId: "web", ProjectName: "web", Path: "/wt/web/feat-login", Branch: "feat/login-2", Primary: true, Current: true,
-				Instructions: "/wt/web/feat-login/CLAUDE.md", Git: true, WorktreeMode: true, CreatedBranch: "feat/login", Moved: true},
-		},
-		WorkspaceId: "w-1", WorkspaceName: "shop",
+	list := func(n int) any {
+		return pageapi.ThreadCheckoutList{
+			Checkouts: []pageapi.ThreadCheckoutDetails{
+				{ProjectID: "api", ProjectName: "api", Path: "/wt/api/feat-login", Missing: true, Git: true, Own: true, CreatedBranch: "feat/login"},
+				{ProjectID: "cli", ProjectName: "cli", Path: "/wt/cli/feat-login", Git: true, Own: true, CreatedBranch: "feat/login", Moved: true,
+					Worktree: &pageapi.Worktree{Path: "/wt/cli/feat-login", Head: "0badc0ffee"}},
+				{ProjectID: "docs", ProjectName: "docs", Path: "/src/docs"},
+				{ProjectID: "web", ProjectName: "web", Path: "/wt/web/feat-login", Primary: true, Instructions: "/wt/web/feat-login/CLAUDE.md", Git: true, Own: true,
+					CreatedBranch: "feat/login", Moved: true, Worktree: &pageapi.Worktree{Path: "/wt/web/feat-login", Branch: fmt.Sprintf("feat/login-%d", n+1)}},
+			},
+			WorkspaceID: "w-1", WorkspaceName: "shop", Strays: []string{},
+		}
 	}
-	const want = "thread login (s1): worktrees made for branch feat/login\n" +
+	const want = "thread s1: worktrees made for branch feat/login\n" +
 		"PROJECT  PATH                BRANCH                                          INSTRUCTIONS\n" +
 		"api      /wt/api/feat-login  feat/login (missing)                            -\n" +
 		"cli      /wt/cli/feat-login  (detached 0badc0f) (moved from feat/login)      -\n" +
@@ -38,16 +42,17 @@ func TestThreadCheckouts(t *testing.T) {
 		name    string
 		ctx     command.Context
 		args    map[string]string
-		wantReq *v1.ThreadCheckoutsRequest
+		wantReq []proto.Message // the call that finds the thread that holds cwd
 	}{
-		{name: "by id", args: map[string]string{"id": "s1"}, wantReq: &v1.ThreadCheckoutsRequest{Id: "s1"}},
-		{name: "by cwd", args: map[string]string{"cwd": "/wt/web/feat-login/src"}, wantReq: &v1.ThreadCheckoutsRequest{Cwd: "/wt/web/feat-login/src"}},
-		{name: "the palette's thread", ctx: command.Context{ActiveThreadID: "s1", ActiveView: "thread"}, wantReq: &v1.ThreadCheckoutsRequest{Id: "s1"}},
+		{name: "by id", args: map[string]string{"id": "s1"}},
+		{name: "by cwd", args: map[string]string{"cwd": "/wt/web/feat-login/src"}, wantReq: []proto.Message{&v1.ThreadCheckoutsRequest{Cwd: "/wt/web/feat-login/src"}}},
+		{name: "the palette's thread", ctx: command.Context{ActiveThreadID: "s1", ActiveView: "thread"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			reg, b, _ := newLifecycleRegistry(t)
-			b.CheckoutsResp = resp
+			b.CheckoutsResp = &v1.ThreadCheckoutsResponse{Thread: &v1.Thread{Id: "s1"}}
+			data := changingData(reg, "thread.checkouts", list)
 			res, err := reg.Invoke(context.Background(), tt.ctx, "thread.checkouts", tt.args)
 			if err != nil {
 				t.Fatal(err)
@@ -55,7 +60,11 @@ func TestThreadCheckouts(t *testing.T) {
 			if res.Message != want {
 				t.Errorf("message:\n%s\nwant:\n%s", res.Message, want)
 			}
-			if got := b.Requests(); !slices.EqualFunc(got, []proto.Message{tt.wantReq}, proto.Equal) {
+			readOnce(t, data, res, "feat/login-2")
+			if got := data.Asked()[0].ArgsJSON; got != `{"id":"s1"}` {
+				t.Errorf("read with %s", got)
+			}
+			if got := b.Requests(); !slices.EqualFunc(got, tt.wantReq, proto.Equal) {
 				t.Errorf("requests = %v, want %v", got, tt.wantReq)
 			}
 		})

@@ -12,7 +12,6 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
-	"google.golang.org/protobuf/proto"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
@@ -102,89 +101,33 @@ func RegisterThreadList(r *Registry, d ThreadListDeps) error {
 			if by != "" {
 				more["createdBy"] = by
 			}
-			// The read chooses the threads, and the text shows those: the list asked of the
-			// daemon then keeps only what the read's arguments alone cannot say (the removed ones).
-			list, read, err := sameRead[pageapi.ThreadListResult](ctx, r, uctx, "thread.list", a, more)
+			// One read, which the text shows and --json is. The rest is what the text adds: the
+			// names of projects, workspaces and creators, and with --all the removed threads.
+			list, err := readOnce[pageapi.ThreadListResult](ctx, r, uctx, "thread.list", a, more)
 			if err != nil {
 				return Result{}, err
 			}
-			ask := f
-			if read {
-				ask = &v1.ThreadFilter{All: true, IncludeRemoved: f.GetIncludeRemoved(), DescendantsOf: f.GetDescendantsOf()}
-			}
-			res, err := d.Thread.List(ctx, connect.NewRequest(&v1.ListThreadsRequest{Filter: ask}))
-			if err != nil {
-				return Result{}, err
-			}
-			threads := res.Msg.GetThreads()
-			if read {
-				threads = inOrder(threads, list.Items)
+			var removed []*v1.RemovedThread
+			if f.GetIncludeRemoved() {
+				res, err := d.Thread.List(ctx, connect.NewRequest(&v1.ListThreadsRequest{Filter: &v1.ThreadFilter{All: true, IncludeRemoved: true, DescendantsOf: f.GetDescendantsOf()}}))
+				if err != nil {
+					return Result{}, err
+				}
+				removed = res.Msg.GetRemoved()
 			}
 			projects, err := d.Project.List(ctx, connect.NewRequest(&v1.ListProjectsRequest{}))
 			if err != nil {
 				return Result{}, err
 			}
-			names, err := threadNames(ctx, d.Thread, threads)
+			names, err := rowNames(ctx, d.Thread, list.Items)
 			if err != nil {
 				return Result{}, err
 			}
-			markCaller(threads, uctx.CallerThreadID)
-			ws := workspaceNames(ctx, d.Workspace, threads)
-			out := Result{Message: formatThreadList(threads, res.Msg.GetRemoved(), projects.Msg.GetProjects(), ws, names, f, time.Now())}
-			if read {
-				out.JSON = list
-			}
-			return out, nil
+			rows := threadRows{list: list, caller: uctx.CallerThreadID, projects: projects.Msg.GetProjects(),
+				workspaces: rowWorkspaceNames(ctx, d.Workspace, list.Items), names: names}
+			return Result{Message: rows.format(removed, f, time.Now()), JSON: list}, nil
 		},
 	})
-}
-
-// inOrder are those of threads that items has, in its order.
-func inOrder(threads []*v1.Thread, items []pageapi.ThreadSummary) []*v1.Thread {
-	byID := make(map[string]*v1.Thread, len(threads))
-	for _, t := range threads {
-		byID[t.GetId()] = t
-	}
-	out := make([]*v1.Thread, 0, len(items))
-	for _, it := range items {
-		if t := byID[it.ID]; t != nil {
-			out = append(out, t)
-		}
-	}
-	return out
-}
-
-// workspaceNames are the names of the workspaces threads run in the folder of (no
-// project as the primary), by id; nil when none does, or b is nil or fails (the folder's
-// name is shown then).
-func workspaceNames(ctx context.Context, b WorkspaceBackend, threads []*v1.Thread) map[string]string {
-	if b == nil || !slices.ContainsFunc(threads, func(s *v1.Thread) bool { return s.GetProjectId() == "" && s.GetWorkspaceId() != "" }) {
-		return nil
-	}
-	res, err := b.List(ctx, connect.NewRequest(&v1.ListWorkspacesRequest{}))
-	if err != nil {
-		return nil
-	}
-	out := map[string]string{}
-	for _, w := range res.Msg.GetWorkspaces() {
-		out[w.GetId()] = w.GetName()
-	}
-	return out
-}
-
-// markCaller sets is_caller on the row of the thread the command runs in (its context
-// thread): W3's orchestrator took its own busy row for another orchestrator. The row is
-// a copy, so a backend's own messages are not changed.
-func markCaller(threads []*v1.Thread, caller string) {
-	if caller == "" {
-		return
-	}
-	for i, s := range threads {
-		if s.GetId() == caller {
-			threads[i] = proto.CloneOf(s)
-			threads[i].IsCaller = true
-		}
-	}
 }
 
 // PluginOwner is ThreadFilter.owner for thread.list's plugin arg: "plugin:<name>",
@@ -265,13 +208,24 @@ func creatorName(s *v1.Thread, names map[string]string) (name string, exists boo
 	return cmp.Or(s.GetCreatedByName(), by), false
 }
 
-// formatThreadList is thread.list's text: one aligned line per thread, then one per
-// removed thread (removedListLine), then a hint when the limit cut the list, or why it
-// is empty. names resolves creators (threadNames). With f.descendants_of the threads
-// are a subtree in tree order: each name indented for its depth (subtreeName) instead
-// of the creator after it, its cost after its age, and a total line.
-func formatThreadList(threads []*v1.Thread, removed []*v1.RemovedThread, projects []*v1.Project, workspaces, names map[string]string, f *v1.ThreadFilter,
-	now time.Time) string {
+// threadRows are the threads of the read thread.list as its text shows them, with the names
+// it adds: of the projects (and their branches), of the workspaces that threads run in the
+// folder of (workspaceNames), and of their creators (threadNames).
+type threadRows struct {
+	list       pageapi.ThreadListResult
+	caller     string // the thread the command runs in: "(you)"
+	projects   []*v1.Project
+	workspaces map[string]string
+	names      map[string]string
+}
+
+// format is thread.list's text: one aligned line per thread, then one per removed thread
+// (removedListLine), then a hint when the limit cut the list, or why it is empty. With
+// f.descendants_of the threads are a subtree in tree order: each name indented for its
+// depth (subtreeName) instead of the creator after it, its cost after its age, and a total
+// line.
+func (rows threadRows) format(removed []*v1.RemovedThread, f *v1.ThreadFilter, now time.Time) string {
+	threads := rows.list.Items
 	if len(threads) == 0 && len(removed) == 0 {
 		if f.GetOwner() != "" {
 			return "no threads"
@@ -285,51 +239,50 @@ func formatThreadList(threads []*v1.Thread, removed []*v1.RemovedThread, project
 	var cost float64
 	var sb strings.Builder
 	tw := tabwriter.NewWriter(&sb, 0, 4, 2, ' ', 0)
-	for _, s := range threads {
-		name := threadDisplayName(s)
-		if s.GetIsCaller() {
+	for i, s := range threads {
+		name := cmp.Or(s.Name, "(unnamed)")
+		if s.ID == rows.caller && rows.caller != "" {
 			name += " (you)"
 		}
-		if tree {
-			name = subtreeName(name, s.GetDepth())
+		if tree && i < len(rows.list.Depths) {
+			name = subtreeName(name, rows.list.Depths[i])
 		}
-		line := fmt.Sprintf("%s\t%s\t%s\t%s\t%s", s.GetId(), threadStatusWord(s), name, threadPlace(s, projects, workspaces), age(lastActivity(s), now))
+		line := fmt.Sprintf("%s\t%s\t%s\t%s\t%s", s.ID, rowStatusWord(s), name, rows.place(s), age(cmp.Or(s.LastActivityAt, s.CreatedAt), now))
 		if tree {
-			line += "\t" + formatUSD(s.GetCostUsd())
-			cost += s.GetCostUsd()
+			line += "\t" + formatUSD(s.CostUSD)
+			cost += s.CostUSD
 		}
 		var marks []string
-		if s.GetTranscriptMissing() { // it cannot continue (commands_thread_transcript.go)
+		if s.TranscriptMissing { // it cannot continue (commands_thread_transcript.go)
 			marks = append(marks, transcriptMissingMark)
 		}
-		if s.GetArchivedAt() != nil {
+		if !s.ArchivedAt.IsZero() {
 			marks = append(marks, "archived")
 		}
-		if s.GetSnoozedUntil() != nil {
+		if !s.SnoozedUntil.IsZero() {
 			marks = append(marks, "snoozed")
 		}
-		if s.GetSavedAt() != nil && s.GetAutoSavedAfter() != nil {
+		if !s.SavedAt.IsZero() && s.AutoSavedAfter > 0 {
 			marks = append(marks, "saved automatically") // auto-tidy (docs/notes/auto-tidy.md)
-		} else if s.GetSavedAt() != nil {
+		} else if !s.SavedAt.IsZero() {
 			marks = append(marks, "saved")
 		}
-		if m := residentMark(s); m != "" { // commands_thread_reseed.go
-			marks = append(marks, m)
+		if s.ResidentName != "" {
+			marks = append(marks, "resident "+s.ResidentName)
 		}
 		if len(marks) > 0 {
 			line += "  [" + strings.Join(marks, ", ") + "]"
 		}
-		if s.GetCreatedBy() != "" && !tree {
-			name, _ := creatorName(s, names)
-			line += "  ↳ " + name
+		if s.CreatedBy != "" && !tree {
+			line += "  ↳ " + rowCreatorName(s, rows.names)
 		}
-		if o := s.GetOwner(); o != "" {
+		if o := s.Owner; o != "" {
 			line += "  (" + o + ")"
 		}
 		_, _ = fmt.Fprintln(tw, line)
 	}
 	for _, r := range removed {
-		_, _ = fmt.Fprintln(tw, removedListLine(r, names, now))
+		_, _ = fmt.Fprintln(tw, removedListLine(r, rows.names, now))
 	}
 	_ = tw.Flush()
 	out := strings.TrimRight(sb.String(), "\n")
@@ -338,6 +291,91 @@ func formatThreadList(threads []*v1.Thread, removed []*v1.RemovedThread, project
 	}
 	if n := f.GetLimit(); n > 0 && len(threads) == int(n) {
 		out += fmt.Sprintf("\n(the %d most recently active; a larger --limit lists more)", n)
+	}
+	return out
+}
+
+// rowStatusWord is threadStatusWord of a thread as the read has it.
+func rowStatusWord(s pageapi.ThreadSummary) string {
+	var w string
+	switch s.Status {
+	case "busy":
+		return "busy"
+	case "idle":
+		if w, ok := waitingWord(s.StatusReason); ok {
+			return w
+		}
+		return "idle"
+	case "attention", "error":
+		w = string(s.Status)
+	default:
+		if s.State == "disconnected" {
+			return "not started"
+		}
+		return "starting"
+	}
+	if r := s.StatusReason; r != "" {
+		w += " (" + r + ")"
+	}
+	return w
+}
+
+// place is threadPlace of a thread as the read has it.
+func (rows threadRows) place(s pageapi.ThreadSummary) string {
+	if s.ProjectID == "" && s.WorkspaceID == "" {
+		return "no project"
+	}
+	if s.ProjectID == "" {
+		if n := rows.workspaces[s.WorkspaceID]; n != "" {
+			return n
+		}
+	}
+	for _, r := range rows.projects {
+		if r.GetId() != s.ProjectID {
+			continue
+		}
+		for _, w := range r.GetWorktrees() {
+			if filepath.Clean(w.GetPath()) == filepath.Clean(s.WorktreePath) && w.GetBranch() != "" {
+				return r.GetName() + "@" + w.GetBranch()
+			}
+		}
+		return r.GetName()
+	}
+	return cmp.Or(s.ProjectID, filepath.Base(s.WorktreePath))
+}
+
+// rowCreatorName is creatorName of a thread as the read has it.
+func rowCreatorName(s pageapi.ThreadSummary, names map[string]string) string {
+	if n, ok := names[s.CreatedBy]; ok {
+		return cmp.Or(n, s.CreatedBy)
+	}
+	return cmp.Or(s.CreatedByName, s.CreatedBy)
+}
+
+// rowNames is threadNames for the threads of a read: their names, and those of every thread
+// when a creator of one of them is not among them.
+func rowNames(ctx context.Context, b ThreadBackend, rows []pageapi.ThreadSummary) (map[string]string, error) {
+	threads := make([]*v1.Thread, len(rows))
+	for i, s := range rows {
+		threads[i] = &v1.Thread{Id: s.ID, Name: s.Name, CreatedBy: s.CreatedBy}
+	}
+	return threadNames(ctx, b, threads)
+}
+
+// rowWorkspaceNames are the names of the workspaces threads run in the folder of (no project
+// as the primary), by id; nil when none does, or b is nil or fails (the folder's name is shown
+// then).
+func rowWorkspaceNames(ctx context.Context, b WorkspaceBackend, rows []pageapi.ThreadSummary) map[string]string {
+	if b == nil || !slices.ContainsFunc(rows, func(s pageapi.ThreadSummary) bool { return s.ProjectID == "" && s.WorkspaceID != "" }) {
+		return nil
+	}
+	res, err := b.List(ctx, connect.NewRequest(&v1.ListWorkspacesRequest{}))
+	if err != nil {
+		return nil
+	}
+	out := map[string]string{}
+	for _, w := range res.Msg.GetWorkspaces() {
+		out[w.GetId()] = w.GetName()
 	}
 	return out
 }
@@ -376,49 +414,6 @@ func noStatusWord(s *v1.Thread) string {
 		return "not started"
 	}
 	return "starting"
-}
-
-// threadDisplayName is the name, or "(unnamed)".
-func threadDisplayName(s *v1.Thread) string {
-	if s.GetName() != "" {
-		return s.GetName()
-	}
-	return "(unnamed)"
-}
-
-// threadPlace is "<project>@<branch>" for a thread's cwd ("<project>" alone when the
-// branch is unknown), "no project" for a thread without one, and "<workspace>" for one
-// that runs in its workspace's folder (workspaces: names by id; the folder's name when
-// the workspace is gone).
-func threadPlace(s *v1.Thread, projects []*v1.Project, workspaces map[string]string) string {
-	if s.GetProjectId() == "" && s.GetWorkspaceId() == "" {
-		return "no project"
-	}
-	if s.GetProjectId() == "" {
-		if n := workspaces[s.GetWorkspaceId()]; n != "" {
-			return n
-		}
-	}
-	for _, r := range projects {
-		if r.GetId() != s.GetProjectId() {
-			continue
-		}
-		for _, w := range r.GetWorktrees() {
-			if filepath.Clean(w.GetPath()) == filepath.Clean(s.GetWorktreePath()) && w.GetBranch() != "" {
-				return r.GetName() + "@" + w.GetBranch()
-			}
-		}
-		return r.GetName()
-	}
-	return cmp.Or(s.GetProjectId(), filepath.Base(s.GetWorktreePath()))
-}
-
-// lastActivity is when the thread last did something (else when it was created).
-func lastActivity(s *v1.Thread) time.Time {
-	if t := s.GetLastActivityAt(); t != nil {
-		return t.AsTime()
-	}
-	return s.GetCreatedAt().AsTime()
 }
 
 // age is how long ago t was, in one unit: "now", "42s", "5m", "3h", "2d".

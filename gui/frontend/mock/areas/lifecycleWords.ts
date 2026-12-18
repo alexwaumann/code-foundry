@@ -5,7 +5,8 @@
  */
 import { Code, ConnectError } from "@connectrpc/connect";
 import { timestampDate, type Timestamp } from "@bufbuild/protobuf/wkt";
-import type { CheckPlacementResponse, RemovedThread, SnoozeEventsResponse, Thread, ThreadCheckoutsResponse } from "../../src/gen/codefoundry/v1/thread_lifecycle_pb";
+import type { CheckPlacementResponse, RemovedThread, SnoozeEventsResponse, Thread } from "../../src/gen/codefoundry/v1/thread_lifecycle_pb";
+import type { ThreadCheckoutDetails, ThreadCheckoutList } from "../../src/pagelib/operations";
 import { PlacementOutcome, ThreadKind, ThreadReportStatus, ThreadSetupPhase, ThreadState, ThreadStatus } from "../../src/gen/codefoundry/v1/thread_lifecycle_pb";
 import type { InvokeOut } from "../gitops";
 import { CommandError } from "../errors";
@@ -704,40 +705,54 @@ export function keptClause(kept: readonly string[]): string {
 
 // ---- thread.checkouts, thread.placement.check, thread.snooze.events ----------------
 
-/** FormatCheckouts. */
-export function formatCheckouts(m: ThreadCheckoutsResponse): string {
-  const t = m.thread;
+/** currentCheckout: the checkout that holds cwd, the deepest one, or without cwd the primary one; -1 for none. */
+function currentCheckout(list: readonly ThreadCheckoutDetails[], cwd: string): number {
+  if (!cwd) return list.findIndex((c) => c.primary === true);
+  let current = -1;
+  list.forEach((c, i) => {
+    const path = c.path ?? "";
+    if (!path || (cwd !== path && !cwd.startsWith(`${path.replace(/\/$/, "")}/`))) return;
+    if (current < 0 || path.length > (list[current]?.path ?? "").length) current = i;
+  });
+  return current;
+}
+
+/** FormatCheckouts: thread.checkouts as the read has it. */
+export function formatCheckouts(id: string, l: ThreadCheckoutList, cwd: string): string {
   let out = "";
   let mode = "each project in its own checkout";
-  if (t?.createdWorktree && t.branch) mode = `worktrees made for branch ${t.branch}`;
-  if (t && !t.projectId && t.workspaceId) mode += `; runs in its workspace's folder ${t.worktreePath}`;
-  out += `thread ${t ? threadLabel(t) : ""}: ${mode}\n`;
-  if (m.checkouts.length === 0) out += `no projects (the thread runs in ${t?.worktreePath ?? ""})\n`;
+  const made = l.checkouts.find((c) => c.worktreeMode === true && Boolean(c.createdBranch));
+  if (made) mode = `worktrees made for branch ${made.createdBranch ?? ""}`;
+  if (!l.checkouts.some((c) => c.primary === true) && l.workspaceDir) mode += `; runs in its workspace's folder ${l.workspaceDir}`;
+  out += `thread ${id}: ${mode}\n`;
+  if (l.checkouts.length === 0) out += "no projects\n";
   else {
+    const current = currentCheckout(l.checkouts, cwd);
     const rows = ["PROJECT\tPATH\tBRANCH\tINSTRUCTIONS"];
-    for (const c of m.checkouts) {
+    l.checkouts.forEach((c, i) => {
       const name = c.projectName || `${c.projectId} (not registered)`;
-      let branch = c.branch;
+      let branch = c.worktree?.branch ?? "";
+      const head = c.worktree?.head ?? "";
       if (branch) {
         // as it is
-      } else if (c.detached) branch = `(detached ${c.head.slice(0, 7)})`;
+      } else if (head) branch = `(detached ${head.slice(0, 7)})`;
       else if (c.missing && c.createdBranch) branch = c.createdBranch;
       else if (!c.git && c.projectName) branch = "(folder)";
       else branch = "-";
-      if (c.moved) branch += ` (moved from ${c.createdBranch})`;
-      if (c.current) branch += " (current)";
+      if (c.moved) branch += ` (moved from ${c.createdBranch ?? ""})`;
+      if (i === current) branch += " (current)";
       if (c.missing) branch += " (missing)";
       rows.push(`${name}\t${c.path || "-"}\t${branch}\t${c.instructions || "-"}`);
-    }
+    });
     out += `${tabwrite(rows, 0, 2)}\n`;
   }
-  if (m.workspaceId) {
-    const name = m.workspaceName || `${m.workspaceId} (gone)`;
-    let dir = m.workspaceDir;
+  if (l.workspaceId) {
+    const name = l.workspaceName || `${l.workspaceId} (gone)`;
+    let dir = l.workspaceDir ?? "";
     if (!dir) dir = "-";
-    else if (m.workspaceDirMissing) dir += " (missing)";
+    else if (l.workspaceDirMissing) dir += " (missing)";
     out += `WORKSPACE ${name}  ${dir}\n`;
-    for (const p of m.workspaceStrays) out += `${p} is a real file; the workspace's root has the one Claude loads\n`;
+    for (const p of l.workspaceStrays) out += `${p} is a real file; the workspace's root has the one Claude loads\n`;
   }
   return out.replace(/\n+$/, "");
 }

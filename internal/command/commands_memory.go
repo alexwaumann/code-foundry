@@ -88,12 +88,16 @@ func RegisterMemory(r *Registry, d MemoryDeps) error {
 				"Every thread's system prompt carries them from its start.",
 			Category:     "Settings",
 			NoKeybinding: true,
-			Run: func(ctx context.Context, uctx Context, _ Args) (Result, error) {
-				entries, err := b.Entries()
+			Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
+				// One read, which the text shows and --json is.
+				m, err := readOnce[pageapi.AppMemory](ctx, r, uctx, "memory.get", a, nil)
 				if err != nil {
-					return Result{}, memoryErr("", err)
+					return Result{}, err
 				}
-				return withRecord[pageapi.AppMemory](ctx, r, uctx, Result{Message: formatMemory(entries)}, "memory.get", nil)
+				if m.Error != "" {
+					return Result{}, Failed(errors.New(m.Error))
+				}
+				return Result{Message: formatMemory(m.Entries), JSON: m}, nil
 			},
 		},
 		Command{
@@ -257,7 +261,7 @@ func memoryNotify(e Emitter, c memoryCallerInfo, title string) {
 
 // formatMemory is memory.show's text: one numbered line per entry, an entry threads do
 // not get marked with why.
-func formatMemory(entries []memory.Entry) string {
+func formatMemory(entries []pageapi.MemoryEntry) string {
 	if len(entries) == 0 {
 		return "No preferences remembered. Add one with: code-foundry memory add \"<preference>\""
 	}
@@ -274,20 +278,19 @@ func formatMemory(entries []memory.Entry) string {
 	return b.String()
 }
 
-// leftOutWords says why threads do not get an entry (memory.Entry.LeftOut); "" when
-// they do.
-func leftOutWords(reason string) string {
+// leftOutWords says why threads do not get an entry (memory.get's leftOut); "" when they do.
+func leftOutWords(reason pageapi.MemoryLeftOut) string {
 	switch reason {
-	case memory.LeftOutTooLong:
+	case "too-long":
 		return fmt.Sprintf("longer than %d characters; remove it and say it shorter", memory.MaxEntryChars)
-	case memory.LeftOutEntries:
+	case "entries":
 		return fmt.Sprintf("past the %d-entry limit", memory.MaxEntries)
-	case memory.LeftOutBytes:
+	case "bytes":
 		return "past the 4 KiB limit"
 	case "":
 		return ""
 	}
-	return reason
+	return string(reason)
 }
 
 // memoryErr maps the memory store's errors to the command's: a bad entry or reference

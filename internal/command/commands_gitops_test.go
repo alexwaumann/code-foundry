@@ -13,6 +13,7 @@ import (
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 func newGitOpsRegistry(t *testing.T) (*command.Registry, *commandtest.GitOps) {
@@ -341,9 +342,10 @@ func TestGitOpsKeybindings(t *testing.T) {
 	}
 }
 
+// worktree.editors looks for the apps again when asked, then prints the read editor.list.
 func TestWorktreeEditors(t *testing.T) {
 	reg, be := newGitOpsRegistry(t)
-	be.Apps = []*v1.EditorApp{{Name: "Zed", BundleId: "dev.zed.Zed", Path: "/Applications/Zed.app"}}
+	data := commandtest.WithData(reg).Answer("editor.list", pageapi.EditorListResult{Editors: []pageapi.EditorApp{{Name: "Zed", BundleID: "dev.zed.Zed", Path: "/Applications/Zed.app"}}})
 	res, err := reg.Invoke(context.Background(), command.Context{}, "worktree.editors", map[string]string{"refresh": "true"})
 	if err != nil {
 		t.Fatal(err)
@@ -354,8 +356,11 @@ func TestWorktreeEditors(t *testing.T) {
 	if reqs := be.Requests(); len(reqs) != 1 || !proto.Equal(reqs[0], &v1.ListEditorAppsRequest{Refresh: true}) {
 		t.Errorf("requests = %v", reqs)
 	}
-	be.Apps = nil
+	data.Answer("editor.list", pageapi.EditorListResult{Editors: []pageapi.EditorApp{}})
 	if res, _ := reg.Invoke(context.Background(), command.Context{}, "worktree.editors", nil); !strings.Contains(res.Message, "no known editor app") {
 		t.Errorf("empty message = %q", res.Message)
+	}
+	if reqs := be.Requests(); len(reqs) != 1 {
+		t.Errorf("without --refresh it asked %v", reqs[1:])
 	}
 }
