@@ -4,19 +4,20 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"fmt"
 	"maps"
 	"strings"
 	"testing"
 	"time"
 
 	"google.golang.org/protobuf/proto"
-	"google.golang.org/protobuf/types/known/timestamppb"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
 	core "github.com/alexwaumann/code-foundry/internal/layout"
 	"github.com/alexwaumann/code-foundry/internal/store/layout/layouttest"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 const (
@@ -239,8 +240,8 @@ func TestActionProject(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			act := &commandtest.Action{}
-			reg := actionRegistry(t, act, tt.thread)
+			reg := actionRegistry(t, &commandtest.Action{}, tt.thread)
+			data := commandtest.WithData(reg)
 			_, err := reg.Invoke(context.Background(), tt.ctx, "action.last", tt.args)
 			if tt.wantErr != nil {
 				if !errors.Is(err, tt.wantErr) || !strings.Contains(err.Error(), tt.wantMsg) {
@@ -251,9 +252,9 @@ func TestActionProject(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			reqs := act.Requests()
-			if lr, ok := reqs[len(reqs)-1].(*v1.LastActionRunRequest); !ok || lr.GetProjectId() != tt.wantProject || lr.GetThreadId() != tt.ctx.ActiveThreadID {
-				t.Errorf("requests = %v, want LastRun in %s for thread %q", reqs, tt.wantProject, tt.ctx.ActiveThreadID)
+			want := mustJSON(t, pageapi.ActionLastArgs{Project: tt.wantProject, Thread: tt.ctx.ActiveThreadID})
+			if asked := data.Asked(); len(asked) != 1 || asked[0].Resource != "action.last" || asked[0].ArgsJSON != want {
+				t.Errorf("read %+v, want action.last %s", asked, want)
 			}
 		})
 	}
@@ -316,48 +317,47 @@ func TestActionAddEditRemove(t *testing.T) {
 	}
 }
 
-// action.list shows when each action last ran and the action a thread's card offers;
-// action.last is that pick alone.
+// action.list shows when each action last ran; action.last is the action a thread's card offers.
 func TestActionLastRun(t *testing.T) {
-	ago := func(d time.Duration) *timestamppb.Timestamp { return timestamppb.New(time.Now().Add(-d)) }
-	acts := []*v1.Action{
-		{Id: "a-1", ProjectId: "r1", Name: "Test", Command: "go test ./...", InTerminal: true},
-		{Id: "a-2", ProjectId: "r1", Name: "Build", Command: "make"},
-		{Id: "a-3", ProjectId: "r1", Name: "Lint", Command: "golangci-lint run"},
-	}
-	last := []*v1.ActionRunRecord{
-		{RunId: "r-2", ActionId: "a-2", ProjectId: "r1", ThreadId: "s1", StartedAt: ago(3 * time.Minute)},
-		{RunId: "r-1", ActionId: "a-1", ProjectId: "r1", ThreadId: "s9", StartedAt: ago(2 * time.Hour)},
-		{RunId: "r-3", ActionId: "a-3", ProjectId: "r1", StartedAt: ago(5 * time.Hour)},
+	ago := func(d time.Duration) time.Time { return time.Now().Add(-d) }
+	acts := []pageapi.ProjectAction{
+		{ID: "a-1", ProjectID: "r1", Name: "Test", Command: "go test ./...", InTerminal: true,
+			LastRun: &pageapi.ActionRunRecord{RunID: "r-1", ActionID: "a-1", ProjectID: "r1", ThreadID: "s9", StartedAt: ago(2 * time.Hour)}},
+		{ID: "a-2", ProjectID: "r1", Name: "Build", Command: "make",
+			LastRun: &pageapi.ActionRunRecord{RunID: "r-2", ActionID: "a-2", ProjectID: "r1", ThreadID: "s1", StartedAt: ago(3 * time.Minute)}},
+		{ID: "a-3", ProjectID: "r1", Name: "Lint", Command: "golangci-lint run",
+			LastRun: &pageapi.ActionRunRecord{RunID: "r-3", ActionID: "a-3", ProjectID: "r1", StartedAt: ago(5 * time.Hour)}},
+		{ID: "a-4", ProjectID: "r1", Name: "Fmt", Command: "gofmt -l .", Icon: "play"},
 	}
 	tests := []struct {
 		name string
 		cmd  string
 		ctx  command.Context
 		args map[string]string
-		pick *v1.LastActionRunResponse
+		pick pageapi.OfferedAction
 		want []string
-		req  *v1.LastActionRunRequest
+		read string // the read's args
 	}{
 		{name: "list in a thread", cmd: "action.list", ctx: command.Context{ActiveThreadID: "s1"}, args: map[string]string{"project": "app"},
-			pick: &v1.LastActionRunResponse{Source: v1.ActionPickSource_ACTION_PICK_SOURCE_THREAD, Action: acts[1], Last: last[0]},
-			want: []string{"LAST RUN", "3 min ago, here", "2 h ago, thread s9", "5 h ago, worktree",
-				"to run again for thread s1: Build (a-2), ran last in this thread, 3 min ago"},
-			req: &v1.LastActionRunRequest{ProjectId: "r1", ThreadId: "s1"}},
+			want: []string{"LAST RUN", "3 min ago, here", "2 h ago, thread s9", "5 h ago, worktree", "Fmt    a-4  play  background  no               never"},
+			read: `{"project":"r1"}`},
 		{name: "last for another thread", cmd: "action.last", ctx: command.Context{ActiveProjectID: "r1", ActiveView: "projects"}, args: map[string]string{"thread": "s2"},
-			pick: &v1.LastActionRunResponse{Source: v1.ActionPickSource_ACTION_PICK_SOURCE_PROJECT, Action: acts[1], Last: last[0]},
+			pick: pageapi.OfferedAction{Source: "project", Action: &acts[1], LastRun: acts[1].LastRun},
 			want: []string{"to run again for thread s2: Build (a-2), ran last in this project, 3 min ago"},
-			req:  &v1.LastActionRunRequest{ProjectId: "r1", ThreadId: "s2"}},
+			read: `{"project":"r1","thread":"s2"}`},
 		{name: "last with nothing run", cmd: "action.last", ctx: command.Context{ActiveProjectID: "r1", ActiveView: "projects"},
+			pick: pageapi.OfferedAction{Source: "first", Action: &acts[0]},
 			want: []string{"to run again for the project: Test (a-1), the project's first action; none has run yet"},
-			req:  &v1.LastActionRunRequest{ProjectId: "r1"}},
+			read: `{"project":"r1"}`},
 		{name: "last without actions", cmd: "action.last", ctx: command.Context{ActiveProjectID: "r2", ActiveView: "projects"},
-			want: []string{"no actions in this project"}, req: &v1.LastActionRunRequest{ProjectId: "r2"}},
+			pick: pageapi.OfferedAction{Source: "none"}, want: []string{"no actions in this project"}, read: `{"project":"r2"}`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			act := &commandtest.Action{Actions: acts, LastRuns: last, Pick: tt.pick}
-			res, err := actionRegistry(t, act, nil).Invoke(context.Background(), tt.ctx, tt.cmd, tt.args)
+			act := &commandtest.Action{}
+			reg := actionRegistry(t, act, nil)
+			data := commandtest.WithData(reg).Answer("action.list", pageapi.ActionListResult{Actions: acts}).Answer("action.last", tt.pick)
+			res, err := reg.Invoke(context.Background(), tt.ctx, tt.cmd, tt.args)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -366,9 +366,11 @@ func TestActionLastRun(t *testing.T) {
 					t.Errorf("message lacks %q:\n%s", w, res.Message)
 				}
 			}
-			reqs := act.Requests()
-			if got := reqs[len(reqs)-1]; !proto.Equal(got, tt.req) {
-				t.Errorf("LastRun request = %v, want %v", got, tt.req)
+			if asked := data.Asked(); len(asked) != 1 || asked[0].Resource != tt.cmd || asked[0].ArgsJSON != tt.read {
+				t.Errorf("read %+v, want %s %s", asked, tt.cmd, tt.read)
+			}
+			if reqs := act.Requests(); len(reqs) != 0 {
+				t.Errorf("asked the action service %v; the read has it all", reqs)
 			}
 		})
 	}
@@ -377,26 +379,26 @@ func TestActionLastRun(t *testing.T) {
 // action.list and action.runs list every project's unless --project names one, wherever they run,
 // as their reads do, and give the read the project's id.
 func TestActionListEveryProject(t *testing.T) {
-	acts := []*v1.Action{{Id: "a-1", ProjectId: "r1", Name: "Test"}, {Id: "a-2", ProjectId: "r2", Name: "Build"}}
-	runs := []*v1.ActionRun{{Id: "x-1", ActionName: "Test", ProjectId: "r1"}, {Id: "x-2", ActionName: "Build", ProjectId: "r2"}}
+	acts := []pageapi.ProjectAction{{ID: "a-1", ProjectID: "r1", Name: "Test"}, {ID: "a-2", ProjectID: "r2", Name: "Build"}}
+	runs := []pageapi.ActionRun{{ID: "x-1", ActionName: "Test", ProjectID: "r1"}, {ID: "x-2", ActionName: "Build", ProjectID: "r2"}}
 	for _, tt := range []struct {
 		name, cmd string
 		ctx       command.Context
 		args      map[string]string
-		project   string // asked of the action store and given to the read
+		project   string // given to the read
 		rows      []string
 	}{
 		{name: "list in a thread", cmd: "action.list", ctx: command.Context{ActiveThreadID: "s1"}, rows: []string{"app      Test", "lib      Build"}},
 		{name: "list outside one", cmd: "action.list", rows: []string{"PROJECT  NAME"}},
 		{name: "list of a project by name", cmd: "action.list", ctx: command.Context{ActiveThreadID: "s1"}, args: map[string]string{"project": "lib"},
-			project: "r2", rows: []string{"Build  a-2", "to run again for thread s1"}},
+			project: "r2", rows: []string{"Build  a-2"}},
 		{name: "runs in a thread", cmd: "action.runs", ctx: command.Context{ActiveThreadID: "s1"}, rows: []string{"app      x-1", "lib      x-2"}},
 		{name: "runs of a project by path", cmd: "action.runs", args: map[string]string{"project": actFeat}, project: "r1", rows: []string{"x-1  Test"}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			act := &commandtest.Action{Actions: acts, Runs: runs}
-			reg := actionRegistry(t, act, nil)
-			data := commandtest.WithData(reg)
+			reg := actionRegistry(t, &commandtest.Action{}, nil)
+			// The read answers every project's; the text shows what it gave.
+			data := commandtest.WithData(reg).Answer("action.list", pageapi.ActionListResult{Actions: acts}).Answer("action.runs", pageapi.ActionRunsResult{Runs: runs})
 			res, err := reg.Invoke(context.Background(), tt.ctx, tt.cmd, tt.args)
 			if err != nil {
 				t.Fatal(err)
@@ -408,9 +410,6 @@ func TestActionListEveryProject(t *testing.T) {
 			}
 			if strings.Contains(res.Message, "PROJECT") != (tt.project == "") {
 				t.Errorf("a PROJECT column only for every project's:\n%s", res.Message)
-			}
-			if got := act.Requests()[0].(*v1.ListActionsRequest).GetProjectId(); got != tt.project {
-				t.Errorf("listed project %q, want %q", got, tt.project)
 			}
 			want := "{}"
 			if tt.project != "" {
@@ -424,21 +423,25 @@ func TestActionListEveryProject(t *testing.T) {
 }
 
 func TestActionRunsPorts(t *testing.T) {
+	two := 2
 	tests := []struct {
-		name  string
-		ports []uint32
-		want  string
+		name string
+		run  pageapi.ActionRun
+		want string
 	}{
-		{"no port", nil, ""},
-		{"one", []uint32{5173}, "localhost:5173"},
-		{"several", []uint32{5173, 24678}, "localhost:5173, localhost:24678"},
+		{"no port", pageapi.ActionRun{State: "running", Ports: []int{}}, "running  background  /w"},
+		{"one", pageapi.ActionRun{State: "running", Ports: []int{5173}}, "localhost:5173"},
+		{"several", pageapi.ActionRun{State: "running", Ports: []int{5173, 24678}}, "localhost:5173, localhost:24678"},
+		{"ended", pageapi.ActionRun{State: "failed", ExitCode: &two, Mode: "terminal", TerminalID: "t-1", ThreadID: "s1", Ports: []int{}},
+			"exited 2  terminal t-1  thread s1"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			act := &commandtest.Action{Runs: []*v1.ActionRun{{
-				Id: "r-1", ActionName: "Dev", ProjectId: "r1", State: v1.ActionRunState_ACTION_RUN_STATE_RUNNING, Ports: tt.ports,
-			}}}
-			res, err := actionRegistry(t, act, nil).Invoke(context.Background(), command.Context{}, "action.runs", map[string]string{"project": "r1"})
+			run := tt.run
+			run.ID, run.ActionName, run.ProjectID, run.WorktreePath = "r-1", "Dev", "r1", "/w"
+			reg := actionRegistry(t, &commandtest.Action{}, nil)
+			commandtest.WithData(reg).Answer("action.runs", pageapi.ActionRunsResult{Runs: []pageapi.ActionRun{run}})
+			res, err := reg.Invoke(context.Background(), command.Context{}, "action.runs", map[string]string{"project": "r1"})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -446,9 +449,38 @@ func TestActionRunsPorts(t *testing.T) {
 			if len(lines) != 2 || !strings.HasSuffix(lines[0], "PORTS") {
 				t.Fatalf("table %q", lines)
 			}
-			if got := strings.TrimRight(lines[1], " "); !strings.HasSuffix(got, tt.want) || (tt.want == "" && strings.Contains(got, "localhost")) {
-				t.Errorf("row %q, want it to end in %q", got, tt.want)
+			if got := strings.TrimRight(lines[1], " "); !strings.Contains(got, tt.want) || (len(tt.run.Ports) == 0 && strings.Contains(got, "localhost")) {
+				t.Errorf("row %q, want %q in it", got, tt.want)
 			}
+		})
+	}
+}
+
+// Each action read is read once, and the text and --json are that answer.
+func TestActionCommandsReadOnce(t *testing.T) {
+	for _, tt := range []struct {
+		cmd  string
+		next func(n int) any
+		want string
+	}{
+		{"action.list", func(n int) any {
+			return pageapi.ActionListResult{Actions: []pageapi.ProjectAction{{ID: "a-1", ProjectID: "r1", Name: fmt.Sprintf("answer %d", n)}}}
+		}, "answer 1"},
+		{"action.runs", func(n int) any {
+			return pageapi.ActionRunsResult{Runs: []pageapi.ActionRun{{ID: "x-1", ProjectID: "r1", ActionName: fmt.Sprintf("answer %d", n), Ports: []int{}}}}
+		}, "answer 1"},
+		{"action.last", func(n int) any {
+			return pageapi.OfferedAction{Source: "first", Action: &pageapi.ProjectAction{ID: "a-1", ProjectID: "r1", Name: fmt.Sprintf("answer %d", n)}}
+		}, "answer 1"},
+	} {
+		t.Run(tt.cmd, func(t *testing.T) {
+			reg := actionRegistry(t, &commandtest.Action{}, nil)
+			data := changingData(reg, tt.cmd, tt.next)
+			res, err := reg.Invoke(context.Background(), command.Context{}, tt.cmd, map[string]string{"project": "r1"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			readOnce(t, data, res, tt.want)
 		})
 	}
 }

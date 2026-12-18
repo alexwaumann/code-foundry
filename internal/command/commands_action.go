@@ -81,15 +81,6 @@ func actionIcon(name string) v1.ActionIcon {
 	return v1.ActionIcon_ACTION_ICON_UNSPECIFIED
 }
 
-func actionIconName(i v1.ActionIcon) string {
-	for _, x := range actionIcons {
-		if x.icon == i {
-			return x.name
-		}
-	}
-	return "play"
-}
-
 // canUseActions: a thread, a project or worktree in context, or the CLI (which finds
 // the project from its working directory).
 func canUseActions(c Context) bool {
@@ -154,22 +145,13 @@ func RegisterAction(r *Registry, d ActionDeps) error {
 				if err != nil {
 					return Result{}, err
 				}
-				res, err := d.Action.List(ctx, connect.NewRequest(&v1.ListActionsRequest{ProjectId: projectID}))
+				// One read, which the text shows and --json is. The action a thread's card offers is
+				// action.last's, which `action last` prints.
+				list, err := readOnce[pageapi.ActionListResult](ctx, r, c, "action.list", a, map[string]any{"project": nilIfEmpty(projectID)})
 				if err != nil {
 					return Result{}, err
 				}
-				now := time.Now()
-				msg := formatActions(res.Msg.GetActions(), res.Msg.GetLastRuns(), c.ActiveThreadID, names, now)
-				if projectID != "" {
-					pick, err := d.Action.LastRun(ctx, connect.NewRequest(&v1.LastActionRunRequest{ProjectId: projectID, ThreadId: c.ActiveThreadID}))
-					if err != nil {
-						return Result{}, err
-					}
-					if line := formatPick(pick.Msg, c.ActiveThreadID, now); line != "" {
-						msg += "\n" + line
-					}
-				}
-				return withRead[pageapi.ActionListResult](ctx, r, c, "action.list", a, Result{Message: msg}, map[string]any{"project": nilIfEmpty(projectID)})
+				return Result{Message: formatActions(list.Actions, c.ActiveThreadID, names, time.Now()), JSON: list}, nil
 			},
 		},
 		Command{
@@ -418,11 +400,11 @@ func RegisterAction(r *Registry, d ActionDeps) error {
 				if err != nil {
 					return Result{}, err
 				}
-				res, err := d.Action.List(ctx, connect.NewRequest(&v1.ListActionsRequest{ProjectId: projectID}))
+				runs, err := readOnce[pageapi.ActionRunsResult](ctx, r, c, "action.runs", a, map[string]any{"project": nilIfEmpty(projectID)})
 				if err != nil {
 					return Result{}, err
 				}
-				return withRead[pageapi.ActionRunsResult](ctx, r, c, "action.runs", a, Result{Message: formatRuns(res.Msg.GetRuns(), names)}, map[string]any{"project": nilIfEmpty(projectID)})
+				return Result{Message: formatRuns(runs.Runs, names), JSON: runs}, nil
 			},
 		},
 		Command{
@@ -448,17 +430,13 @@ func RegisterAction(r *Registry, d ActionDeps) error {
 				if err != nil {
 					return Result{}, err
 				}
-				res, err := d.Action.LastRun(ctx, connect.NewRequest(&v1.LastActionRunRequest{ProjectId: projectID, ThreadId: thread}))
-				if err != nil {
-					return Result{}, err
-				}
-				msg := formatPick(res.Msg, thread, time.Now())
-				if msg == "" {
-					msg = "no actions in this project (add one: code-foundry action add <name> --command '<command line>')"
-				}
 				offered, err := readOperation[pageapi.OfferedAction](ctx, r, "action.last", pageapi.ActionLastArgs{Project: projectID, Thread: thread})
 				if err != nil {
 					return Result{}, err
+				}
+				msg := formatPick(offered, thread, time.Now())
+				if msg == "" {
+					msg = "no actions in this project (add one: code-foundry action add <name> --command '<command line>')"
 				}
 				return Result{Message: msg, JSON: offered}, nil
 			},
@@ -633,7 +611,7 @@ func waitRun(ctx context.Context, r *Registry, d ActionDeps, id string) (Result,
 
 // formatActions is action.list's table: each action and when it last ran (its newest
 // run record), relative to now; "here" is a run in thread.
-func formatActions(acts []*v1.Action, last []*v1.ActionRunRecord, thread string, projects map[string]string, now time.Time) string {
+func formatActions(acts []pageapi.ProjectAction, thread string, projects map[string]string, now time.Time) string {
 	if len(acts) == 0 {
 		where := "in this project"
 		if projects != nil {
@@ -641,23 +619,19 @@ func formatActions(acts []*v1.Action, last []*v1.ActionRunRecord, thread string,
 		}
 		return "no actions " + where + " (add one: code-foundry action add <name> --command '<command line>')"
 	}
-	lastOf := make(map[string]*v1.ActionRunRecord, len(last))
-	for _, r := range last {
-		lastOf[r.GetActionId()] = r
-	}
 	var sb strings.Builder
 	tw := tabwriter.NewWriter(&sb, 0, 4, 2, ' ', 0)
 	_, _ = fmt.Fprintln(tw, projectColumn(projects, "PROJECT\t")+"NAME\tID\tICON\tRUNS IN\tON NEW WORKTREE\tLAST RUN\tCOMMAND")
 	for _, a := range acts {
 		where, onCreate := "background", "no"
-		if a.GetInTerminal() {
+		if a.InTerminal {
 			where = "terminal"
 		}
-		if a.GetOnWorktreeCreate() {
+		if a.OnWorktreeCreate {
 			onCreate = "yes"
 		}
-		_, _ = fmt.Fprintf(tw, "%s%s\t%s\t%s\t%s\t%s\t%s\t%s\n", projectCell(projects, a.GetProjectId()), a.GetName(), a.GetId(),
-			actionIconName(a.GetIcon()), where, onCreate, lastRunCell(lastOf[a.GetId()], thread, now), oneLine(a.GetCommand()))
+		_, _ = fmt.Fprintf(tw, "%s%s\t%s\t%s\t%s\t%s\t%s\t%s\n", projectCell(projects, a.ProjectID), a.Name, a.ID,
+			a.Icon, where, onCreate, lastRunCell(a.LastRun, thread, now), oneLine(a.Command))
 	}
 	_ = tw.Flush()
 	return strings.TrimRight(sb.String(), "\n")
@@ -681,45 +655,45 @@ func projectCell(projects map[string]string, id string) string {
 
 // lastRunCell is "never", else when and where: "3 min ago, here", "2 h ago, thread s-1",
 // "just now, worktree".
-func lastRunCell(r *v1.ActionRunRecord, thread string, now time.Time) string {
-	if r == nil || r.GetStartedAt() == nil {
+func lastRunCell(r *pageapi.ActionRunRecord, thread string, now time.Time) string {
+	if r == nil || r.StartedAt.IsZero() {
 		return "never"
 	}
 	where := "worktree"
 	switch {
-	case thread != "" && r.GetThreadId() == thread:
+	case thread != "" && r.ThreadID == thread:
 		where = "here"
-	case r.GetThreadId() != "":
-		where = "thread " + r.GetThreadId()
+	case r.ThreadID != "":
+		where = "thread " + r.ThreadID
 	}
-	return mcpAgo(now.Sub(r.GetStartedAt().AsTime())) + ", " + where
+	return mcpAgo(now.Sub(r.StartedAt)) + ", " + where
 }
 
-// actionPickReasons is why LastRun chose its action, by source.
-var actionPickReasons = map[v1.ActionPickSource]string{
-	v1.ActionPickSource_ACTION_PICK_SOURCE_THREAD:  "ran last in this thread",
-	v1.ActionPickSource_ACTION_PICK_SOURCE_PROJECT: "ran last in this project",
-	v1.ActionPickSource_ACTION_PICK_SOURCE_FIRST:   "the project's first action; none has run yet",
+// actionPickReasons is why action.last chose its action, by source.
+var actionPickReasons = map[pageapi.OfferedActionSource]string{
+	"thread":  "ran last in this thread",
+	"project": "ran last in this project",
+	"first":   "the project's first action; none has run yet",
 }
 
 // formatPick is the action a thread's card offers and why; "" without one.
-func formatPick(p *v1.LastActionRunResponse, thread string, now time.Time) string {
-	if p.GetAction() == nil {
+func formatPick(p pageapi.OfferedAction, thread string, now time.Time) string {
+	if p.Action == nil {
 		return ""
 	}
 	who := "the project"
 	if thread != "" {
 		who = "thread " + thread
 	}
-	line := fmt.Sprintf("to run again for %s: %s (%s), %s", who, p.GetAction().GetName(), p.GetAction().GetId(), actionPickReasons[p.GetSource()])
-	if l := p.GetLast(); l != nil && l.GetStartedAt() != nil {
-		line += ", " + mcpAgo(now.Sub(l.GetStartedAt().AsTime()))
+	line := fmt.Sprintf("to run again for %s: %s (%s), %s", who, p.Action.Name, p.Action.ID, actionPickReasons[p.Source])
+	if l := p.LastRun; l != nil && !l.StartedAt.IsZero() {
+		line += ", " + mcpAgo(now.Sub(l.StartedAt))
 	}
 	return line
 }
 
 // formatRuns is action.runs' table.
-func formatRuns(runs []*v1.ActionRun, projects map[string]string) string {
+func formatRuns(runs []pageapi.ActionRun, projects map[string]string) string {
 	if len(runs) == 0 {
 		if projects != nil {
 			return "no action runs since the daemon started"
@@ -731,26 +705,26 @@ func formatRuns(runs []*v1.ActionRun, projects map[string]string) string {
 	_, _ = fmt.Fprintln(tw, projectColumn(projects, "PROJECT\t")+"RUN\tACTION\tSTATE\tWHERE\tOWNER\tSTARTED\tPORTS")
 	for _, r := range runs {
 		state := "running"
-		if r.GetState() == v1.ActionRunState_ACTION_RUN_STATE_EXITED {
-			state = "exited " + strconv.Itoa(int(r.GetExitCode()))
+		if r.ExitCode != nil {
+			state = "exited " + strconv.Itoa(*r.ExitCode)
 		}
 		where := "background"
-		if r.GetMode() == v1.ActionRunMode_ACTION_RUN_MODE_TERMINAL {
-			where = "terminal " + r.GetTerminalId()
+		if r.Mode == "terminal" {
+			where = "terminal " + r.TerminalID
 		}
-		owner := r.GetWorktreePath()
-		if r.GetThreadId() != "" {
-			owner = "thread " + r.GetThreadId()
+		owner := r.WorktreePath
+		if r.ThreadID != "" {
+			owner = "thread " + r.ThreadID
 		}
 		started := ""
-		if t := r.GetStartedAt(); t != nil {
-			started = t.AsTime().Local().Format("15:04:05")
+		if !r.StartedAt.IsZero() {
+			started = r.StartedAt.Local().Format("15:04:05")
 		}
-		ports := make([]string, len(r.GetPorts()))
-		for i, p := range r.GetPorts() {
-			ports[i] = "localhost:" + strconv.Itoa(int(p))
+		ports := make([]string, len(r.Ports))
+		for i, p := range r.Ports {
+			ports[i] = "localhost:" + strconv.Itoa(p)
 		}
-		_, _ = fmt.Fprintf(tw, "%s%s\t%s\t%s\t%s\t%s\t%s\t%s\n", projectCell(projects, r.GetProjectId()), r.GetId(), r.GetActionName(), state, where, owner, started, strings.Join(ports, ", "))
+		_, _ = fmt.Fprintf(tw, "%s%s\t%s\t%s\t%s\t%s\t%s\t%s\n", projectCell(projects, r.ProjectID), r.ID, r.ActionName, state, where, owner, started, strings.Join(ports, ", "))
 	}
 	_ = tw.Flush()
 	return strings.TrimRight(sb.String(), "\n")

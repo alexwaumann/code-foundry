@@ -10,6 +10,7 @@ import (
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/internal/publicrecord"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
@@ -29,13 +30,13 @@ func threadSnoozeEvents(r *Registry, b ThreadBackend, idArg ArgSpec) Command {
 		NoPalette:    true,
 		NoKeybinding: true,
 		Args:         []ArgSpec{positional(idArg)},
-		Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
+		Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
 			res, err := b.SnoozeEvents(ctx, connect.NewRequest(&v1.SnoozeEventsRequest{Id: a.String("id")}))
 			if err != nil {
 				return Result{}, err
 			}
-			// What the read thread.snooze-events gives.
-			return withRecord[pageapi.SnoozeChoices](ctx, r, uctx, Result{Message: snoozeEventsText(res.Msg)}, "thread.snooze-events", map[string]any{"id": a.String("id")})
+			// The text and --json (as thread.snooze-events reads it) of one answer.
+			return Result{Message: snoozeEventsText(res.Msg), JSON: publicrecord.SnoozeChoices(res.Msg)}, nil
 		},
 	}
 }

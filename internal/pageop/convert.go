@@ -3,13 +3,12 @@ package pageop
 import (
 	"encoding/json"
 	"fmt"
-	"net/url"
 	"reflect"
-	"regexp"
 	"slices"
 
 	"google.golang.org/protobuf/proto"
 
+	"github.com/alexwaumann/code-foundry/internal/publicrecord"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
@@ -67,24 +66,8 @@ func allSameFields[T any, M proto.Message](list []M) ([]T, error) {
 	return out, nil
 }
 
-var addressIn = regexp.MustCompile(`[a-zA-Z][a-zA-Z0-9+.-]*://[^\s"'<>]+`)
-
-// cleanAddresses is text whose addresses have no user, query or fragment, any of which can be a
-// password or a token. Each address that had one ends with mark. One that cannot be read is
-// left out whole.
-func cleanAddresses(text, mark string) string {
-	return addressIn.ReplaceAllStringFunc(text, func(address string) string {
-		u, err := url.Parse(address)
-		if err != nil {
-			return "…"
-		}
-		if u.User == nil && u.RawQuery == "" && u.Fragment == "" {
-			return address
-		}
-		u.User, u.RawQuery, u.Fragment = nil, "", ""
-		return u.String() + mark
-	})
-}
+// cleanAddresses is text whose addresses have no user, query or fragment (publicrecord.CleanAddresses).
+func cleanAddresses(text, mark string) string { return publicrecord.CleanAddresses(text, mark) }
 
 // withoutLogin is cleanAddresses for a text that is an address, or that quotes one as somebody
 // typed it. An address that git was given can have a token in it.

@@ -43,6 +43,7 @@ import { goJSON } from "./goJson";
 import { goQuote } from "./invoke";
 import { readSync } from "./readRegistry";
 import type { World } from "./world";
+import type { SearchEntry as ReadEntry, SearchHistory, SearchHit } from "../src/pagelib/operations";
 import { quoteForm, quoteSpan, readsRendered, renderedQuote } from "./quoteSpan";
 
 type EntryInit = MessageInitShape<typeof SearchEntrySchema>;
@@ -313,48 +314,43 @@ function age(t: Date | null, now: Date): string {
 
 const plural = (n: number, word: string) => (n === 1 ? `1 ${word}` : `${String(n)} ${word}s`);
 const searchesWord = (n: number) => (n === 1 ? "1 search" : `${String(n)} searches`);
-const STATUS_WORDS: Partial<Record<SearchStatus, string>> = {
-  [SearchStatus.RUNNING]: "running",
-  [SearchStatus.DONE]: "done",
-  [SearchStatus.FAILED]: "failed",
-  [SearchStatus.STOPPED]: "stopped",
-};
-const tsDate = (t: EntryInit["createdAt"]) => (t ? new Date(Number(t.seconds ?? 0) * 1000 + Math.floor((t.nanos ?? 0) / 1e6)) : null);
+/** searchStatusWord: a search that somebody stopped (cancelled in the read) is stopped, as `search stop` did. */
+const statusWord = (s: ReadEntry["status"]) => (s === "cancelled" ? "stopped" : (s ?? ""));
+const readDate = (t: string | undefined) => (t ? new Date(t) : null);
 
 /** FormatSearchHit: `[n] <thread> #N (<id>): "<quote>" — <why>`. */
-function formatHit(h: HitInit): string {
-  return `[${String(h.n ?? 0)}] ${h.threadName || "(unnamed)"} #${String(h.ordinal ?? 0)} (${h.threadId ?? ""}): ${goQuote(h.quote ?? "")} — ${h.why ?? ""}`;
+function formatHit(h: SearchHit): string {
+  return `[${String(h.n)}] ${h.threadName || "(unnamed)"} #${String(h.ordinal)} (${h.threadId}): ${goQuote(h.quote)} — ${h.why}`;
 }
 
-/** FormatSearchEntry: an agent search's summary line, hits and answer; a Find entry's one line. */
-export function formatSearchEntry(e: EntryInit, now = new Date()): string {
-  if (e.mode === SearchMode.FIND) return `${e.id ?? ""}  find  ${age(tsDate(e.createdAt), now)}  ${e.query ?? ""}`;
-  const hits = e.hits ?? [];
-  let b = `${e.id ?? ""}  ${STATUS_WORDS[e.status ?? SearchStatus.UNSPECIFIED] ?? ""}`;
-  const ms = Number(e.durationMs ?? 0);
+/** FormatSearchEntry: an agent search's summary line, hits and answer; a Find entry's one line. From search.get's read. */
+export function formatSearchEntry(e: ReadEntry, now = new Date()): string {
+  if (e.mode === "find") return `${e.id}  find  ${age(readDate(e.createdAt), now)}  ${e.query}`;
+  let b = `${e.id}  ${statusWord(e.status)}`;
+  const ms = e.durationMs ?? 0;
   if (ms > 0) b += ` in ${goSeconds(Math.round(ms / 1000))}`;
-  b += ` · ${searchesWord(e.searches ?? 0)}, read ${plural(e.threadsRead ?? 0, "thread")}`;
+  b += ` · ${searchesWord(e.searches)}, read ${plural(e.threadsRead, "thread")}`;
   if ((e.costUsd ?? 0) > 0) b += ` · $${(e.costUsd ?? 0).toFixed(4)}`;
   if (e.error) b += ` · ${e.error}`;
   b += "\n";
-  for (const h of hits) b += `${formatHit(h)}\n`;
-  if (hits.length === 0 && e.status !== SearchStatus.RUNNING) b += "no verified hits\n";
+  for (const h of e.hits) b += `${formatHit(h)}\n`;
+  if (e.hits.length === 0 && e.status !== "running") b += "no verified hits\n";
   if (e.answer) b += `\n${e.answer}\n`;
   if (e.promotedThreadId) b += `\ncontinued as thread ${e.promotedThreadId}`;
-  else if (e.status !== SearchStatus.RUNNING && e.claudeSessionId) b += `\nContinue it as a thread: code-foundry search promote ${e.id ?? ""}`;
+  else if (e.status !== "running" && e.claudeSessionId) b += `\nContinue it as a thread: code-foundry search promote ${e.id}`;
   return b.replace(/\n+$/, "");
 }
 
-/** FormatSearchHistory: search.recent's lines. */
-function formatHistory(list: EntryInit[], now = new Date()): string {
+/** FormatSearchHistory: search.recent's lines, from its read. */
+function formatHistory(list: ReadEntry[], now = new Date()): string {
   if (list.length === 0) return "no searches";
   const pad = (t: string) => t + " ".repeat(Math.max(0, 8 - runes(t)));
   return list
     .map((e) => {
-      const at = pad(age(tsDate(e.createdAt), now));
-      if (e.mode === SearchMode.FIND) return `${e.id ?? ""}  find    ${at}  ${e.query ?? ""}${(e.findHits ?? 0) > 0 ? ` (${plural(e.findHits ?? 0, "hit")})` : ""}`;
-      const status = `${STATUS_WORDS[e.status ?? SearchStatus.UNSPECIFIED] ?? ""}${e.unseen ? "*" : ""}`;
-      return `${e.id ?? ""}  agent   ${at}  ${e.query ?? ""} (${status}, ${plural(e.hits?.length ?? 0, "hit")})`;
+      const at = pad(age(readDate(e.createdAt), now));
+      if (e.mode === "find") return `${e.id}  find    ${at}  ${e.query}${(e.findHits ?? 0) > 0 ? ` (${plural(e.findHits ?? 0, "hit")})` : ""}`;
+      const status = `${statusWord(e.status)}${e.unseen ? "*" : ""}`;
+      return `${e.id}  agent   ${at}  ${e.query} (${status}, ${plural(e.hits.length, "hit")})`;
     })
     .join("\n");
 }
@@ -889,8 +885,11 @@ export class MockSearches {
   /** search.* (internal/command commands_search.go): what each does; the declarations are the daemon's. */
   commands(world: World): CommandEntry[] {
     /** The search as search.get gives it. */
-    const record = (id: string | undefined) => readSync(world, "search.get", { id }) as { hits?: { n?: number }[] };
-    const entryOut = (e: EntryInit): InvokeOut => ({ message: formatSearchEntry(e), resultJson: goJSON(record(e.id)) });
+    const record = (id: string | undefined) => readSync(world, "search.get", { id }) as ReadEntry;
+    const entryOut = (e: EntryInit): InvokeOut => {
+      const got = record(e.id);
+      return { message: formatSearchEntry(got), resultJson: goJSON(got) };
+    };
     return [
       verb("search.agent", {
         // Waits for the run's end, as the daemon's Run does (SearchDeps.Wait).
@@ -899,8 +898,9 @@ export class MockSearches {
       verb("search.stop", { run: (_c, a) => Promise.resolve(entryOut(this.stop(a.id ?? ""))) }),
       verb("search.recent", {
         run: () => {
-          const entries = this.list();
-          return Promise.resolve({ message: formatHistory(entries), resultJson: goJSON(readSync(world, "search.recent", {})) });
+          // One read, which the text shows and --json is.
+          const history = readSync(world, "search.recent", {}) as SearchHistory;
+          return Promise.resolve({ message: formatHistory(history.entries), resultJson: goJSON(history) });
         },
       }),
       verb("search.get", { run: (_c, a) => Promise.resolve(entryOut(this.getMsg(a.id ?? ""))) }),
@@ -944,7 +944,7 @@ export class MockSearches {
           let message = `hit [${String(h.n ?? 0)}] accepted: #${String(h.ordinal ?? 0)} of ${name}`;
           if (res.quoteTrimmed) message += `; the quote was too long, so it was trimmed at a word to its first ${String(runes(h.quote ?? ""))} characters: ${goQuote(h.quote ?? "")}`;
           message += res.left === 0 ? "; that was the last one a search keeps: write your answer now" : `; ${String(res.left ?? 0)} more allowed`;
-          const found = record(a.search).hits?.find((x) => x.n === h.n);
+          const found = record(a.search).hits.find((x) => x.n === h.n);
           return Promise.resolve({ message, resultJson: goJSON({ hit: found, quoteTrimmed: res.quoteTrimmed ?? false, left: res.left ?? 0 }) });
         },
       }),

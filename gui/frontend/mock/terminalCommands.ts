@@ -12,9 +12,10 @@ import { verb, type CommandEntry } from "./command";
 import { CommandError } from "./errors";
 import { HOME } from "./filesystem";
 import type { InvokeOut } from "./gitops";
-import { askingThread, callerIsUser, callerUnnamed, givenArg, goQuote } from "./invoke";
+import { askingThread, callerIsUser, givenArg, goQuote } from "./invoke";
 import { layoutChange, layoutRpcError, panes, type Op, type Result, type State, type Tab } from "./layout";
 import type { World } from "./world";
+import type { TerminalListResult } from "../src/pagelib/operations";
 
 /** defaultShell: the user's login shell ($SHELL of the mock's user). */
 export const DEFAULT_SHELL: readonly string[] = ["/bin/zsh", "-l"];
@@ -322,11 +323,6 @@ function killTerminalName(world: World, id: string): string {
   return name ? `“${name}”` : id;
 }
 
-/** formatLabels: "k=v" sorted by key, or "-". */
-function formatLabels(l: Record<string, string>): string {
-  const keys = Object.keys(l).sort();
-  return keys.length === 0 ? "-" : keys.map((k) => `${k}=${l[k] ?? ""}`).join(" ");
-}
 
 /** A tabwriter table (minwidth 0, padding 2), the last column not padded. */
 function table(rows: string[][]): string {
@@ -410,16 +406,16 @@ export function terminalCommands(world: World): CommandEntry[] {
       },
     }),
     verb("terminal.list", {
-      run: async (ctx) => {
-        // An unnamed caller does not read what was typed in a terminal (terminalsFor).
-        const hide = callerUnnamed(ctx);
-        const terms = world.terminalList().map((t) => (hide ? { ...t, foreground: "", lastCommand: "" } : t));
-        const rows = [["ID", "STATE", "CWD", "RUNNING", "LABELS"]];
-        for (const t of terms) {
-          const state = t.state === TerminalState.EXITED ? `exited ${String(t.exitCode ?? 0)}` : "running";
-          rows.push([t.id ?? "", state, t.liveCwd || t.cwd || "", t.foreground || "-", formatLabels(t.labels ?? {})]);
+      run: async () => {
+        // One read, which the text shows and the JSON is. It has no command lines, so the text says only whether something runs.
+        const list = (await world.operationResult("terminal.list")) as TerminalListResult;
+        const rows = [["ID", "STATE", "CWD", "BUSY", "LABELS"]];
+        for (const t of list.terminals) {
+          const state = t.state === "exited" && t.exitCode !== undefined ? `exited ${String(t.exitCode)}` : t.state;
+          const labels = t.labels.length === 0 ? "-" : t.labels.map((l) => `${l.name}=${l.value}`).join(" ");
+          rows.push([t.id, state, t.liveCwd || t.cwd, t.busy ? "yes" : "-", labels]);
         }
-        return { message: table(rows), resultJson: JSON.stringify(await world.operationResult("terminal.list")) };
+        return { message: table(rows), resultJson: JSON.stringify(list) };
       },
     }),
     verb("terminal.close", {

@@ -61,13 +61,14 @@ func registerEmberMemory(r *Registry, store EmberBackend) error {
 				if err := emberMemoryAccess(c, store); err != nil {
 					return Result{}, err
 				}
-				entries, err := store.MemoryEntries()
+				// One read, which the text shows and --json is.
+				list, err := readOnce[pageapi.EmberMemoryListResult](ctx, r, c, "ember.memory.list", a, nil)
 				if err != nil {
-					return Result{}, emberErr("", err)
+					return Result{}, err
 				}
 				var lines []string
-				for _, e := range entries {
-					label := e.Kind
+				for _, e := range list.Entries {
+					label := string(e.Kind)
 					for _, part := range []string{e.Project, e.Date, e.Source} {
 						if part != "" {
 							label += " · " + part
@@ -78,7 +79,7 @@ func registerEmberMemory(r *Registry, store EmberBackend) error {
 				if len(lines) == 0 {
 					lines = append(lines, "No private memories yet.")
 				}
-				return withRead[pageapi.EmberMemoryListResult](ctx, r, c, "ember.memory.list", a, Result{Message: strings.Join(lines, "\n")}, nil)
+				return Result{Message: strings.Join(lines, "\n"), JSON: list}, nil
 			},
 		},
 		Command{

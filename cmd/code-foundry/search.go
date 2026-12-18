@@ -6,11 +6,11 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
-	"google.golang.org/protobuf/encoding/protojson"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/client"
 	"github.com/alexwaumann/code-foundry/internal/command"
+	"github.com/alexwaumann/code-foundry/internal/publicrecord"
 )
 
 // presentAgentSearch starts an agent search for vals["question"] and follows it: steps
@@ -39,7 +39,7 @@ func presentAgentSearch(ctx context.Context, cl *cli, c *client.Client, _ *v1.Ui
 		}
 		shownHits[h.GetN()] = true
 		out.end()
-		fmt.Fprintln(cl.stdout, command.FormatSearchHit(h))
+		fmt.Fprintln(cl.stdout, command.FormatSearchHit(publicrecord.SearchEntry(&v1.SearchEntry{Hits: []*v1.AgentSearchHit{h}}).Hits[0]))
 	}
 	shownSteps := map[int32]bool{}
 	showStep := func(s *v1.AgentSearchStep) {
@@ -84,11 +84,12 @@ func presentAgentSearch(ctx context.Context, cl *cli, c *client.Client, _ *v1.Ui
 	}
 	e := got.Msg.GetEntry()
 	if asJSON {
-		b, err := protojson.Marshal(e)
+		// The search as search.get has it, the record that search.agent declares.
+		js, err := command.Result{JSON: publicrecord.SearchEntry(e)}.EncodeJSON()
 		if err != nil {
 			return fmt.Errorf("encode result: %w", err)
 		}
-		fmt.Fprintln(cl.stdout, string(b))
+		fmt.Fprintln(cl.stdout, js)
 		return nil
 	}
 	for _, h := range e.GetHits() {
@@ -102,8 +103,8 @@ func presentAgentSearch(ctx context.Context, cl *cli, c *client.Client, _ *v1.Ui
 	} else if len(e.GetHits()) == 0 {
 		fmt.Fprintln(cl.stdout, "no verified hits")
 	}
-	summary := command.FormatSearchEntry(&v1.SearchEntry{Id: e.GetId(), Mode: e.GetMode(), Status: e.GetStatus(), DurationMs: e.GetDurationMs(),
-		Searches: e.GetSearches(), ThreadsRead: e.GetThreadsRead(), CostUsd: e.GetCostUsd(), Error: e.GetError(), Hits: e.GetHits()}, time.Now())
+	// The summary line alone: the hits and the answer are printed above, the way to go on below.
+	summary := command.FormatSearchEntry(publicrecord.SearchEntry(e), time.Now())
 	if i := firstLine(summary); i != "" {
 		fmt.Fprintln(cl.stderr, i)
 	}

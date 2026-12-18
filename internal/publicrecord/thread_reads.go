@@ -1,0 +1,132 @@
+package publicrecord
+
+import (
+	"net/url"
+	"regexp"
+
+	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
+)
+
+// The reads of a thread that one answer of the thread service makes, each as its read gives it
+// and its command prints it with --json: the read and the command make theirs of one answer
+// here, so that the command's text and its --json are of the same answer.
+
+// Prompts is thread.prompts of an answer that was asked for one more than limit, to know
+// whether there are more.
+func Prompts(prompts []*v1.SentPrompt, limit int) pageapi.PromptList {
+	out := pageapi.PromptList{Items: []pageapi.SentPrompt{}, More: len(prompts) > limit}
+	for _, s := range prompts[:min(len(prompts), limit)] {
+		sent := pageapi.SentPrompt{ThreadID: s.GetThreadId(), ThreadName: s.GetThreadName(), ItemID: s.GetItemId(), SentAt: Time(s.GetSentAt())}
+		// 200 of them fit in one value.
+		sent.Text, sent.Cut = Cut(s.GetText(), MaxToolText)
+		if composer, long := Cut(s.GetComposerText(), MaxToolText); long {
+			sent.Cut = true
+		} else if !sent.Cut {
+			sent.ComposerText = composer
+		}
+		out.Items = append(out.Items, sent)
+	}
+	return out
+}
+
+// Placement is thread.placement: where a new thread would work.
+func Placement(res *v1.CheckPlacementResponse) pageapi.PlacementReport {
+	out := pageapi.PlacementReport{Branch: res.GetBranch(), BranchNamedAtCreate: res.GetBranchNamedAtCreate()}
+	for _, m := range res.GetMembers() {
+		out.Projects = append(out.Projects, pageapi.PlacedInProject{
+			ProjectID: m.GetProjectId(), ProjectName: m.GetProjectName(), Outcome: Named[pageapi.PlacementOutcome](m.GetOutcome()),
+			Path: m.GetPath(), Branch: m.GetBranch(), Message: m.GetMessage(),
+		})
+	}
+	return out
+}
+
+// SnoozeChoices is thread.snooze-events: what a thread can be snoozed until.
+func SnoozeChoices(res *v1.SnoozeEventsResponse) pageapi.SnoozeChoices {
+	out := pageapi.SnoozeChoices{PullRequests: []pageapi.SnoozePullRequest{}, Plugins: []pageapi.SnoozePluginEvent{}, RecentPlugins: append([]string{}, res.GetRecentPlugins()...)}
+	for _, e := range res.GetPullRequests() {
+		out.PullRequests = append(out.PullRequests, pageapi.SnoozePullRequest{Target: e.GetTarget(), Number: e.GetNumber(), Title: e.GetTitle(), Conditions: AllClosed[pageapi.ThreadSubscriptionCondition](e.GetConditions())})
+	}
+	for _, e := range res.GetPlugins() {
+		out.Plugins = append(out.Plugins, pageapi.SnoozePluginEvent{Target: e.GetTarget(), Title: e.GetTitle(), PluginName: e.GetPluginName(), Args: NameValues(e.GetArgs())})
+	}
+	return out
+}
+
+// AllClosed is Closed for each of a list, without those that T does not have.
+func AllClosed[T interface {
+	comparable
+	pageapi.Enum
+}](words []string) []T {
+	var none T
+	var out []T
+	for _, w := range words {
+		if v := Closed[T](w); v != none {
+			out = append(out, v)
+		}
+	}
+	return out
+}
+
+// ThreadMCP is thread.mcp: a thread's MCP servers as Claude last reported them, nil for never.
+// The app knows nothing of how one is set up, so its command, address, headers and environment
+// are nowhere here. Only the text of an error can quote them, and WithoutCredentials takes
+// what can be a credential out of it.
+func ThreadMCP(st *v1.ThreadMcpStatus) pageapi.ThreadMCPStatus {
+	var out pageapi.ThreadMCPStatus
+	if st == nil {
+		return out
+	}
+	out.Checked, out.CheckedAt = true, Time(st.GetCheckedAt())
+	for _, s := range st.GetServers() {
+		server := pageapi.MCPServer{
+			Name: s.GetName(), Status: Named[pageapi.MCPServerStatus](s.GetStatus()), ServerName: s.GetServerName(), Version: s.GetVersion(),
+			Error: WithoutCredentials(s.GetError()), Scope: s.GetScope(), Source: s.GetSource(), Transport: Closed[pageapi.MCPTransport](s.GetTransport()),
+		}
+		if server.Status == "" { // one that this version of the app does not know
+			server.Status = "pending"
+		}
+		for _, t := range s.GetTools() {
+			server.Tools = append(server.Tools, pageapi.MCPTool{
+				Name: t.GetName(), Description: t.GetDescription(), ReadOnly: t.GetReadOnly(), Destructive: t.GetDestructive(), OpenWorld: t.GetOpenWorld(),
+			})
+		}
+		out.Servers = append(out.Servers, server)
+	}
+	return out
+}
+
+var (
+	// schemeIn is the value of an Authorization header, whatever is in front of it.
+	schemeIn = regexp.MustCompile(`(?i)\b(bearer|basic)\s+[^\s"',;]+`)
+	// settingIn is a setting whose name says what it is, as in API_KEY=... or "x-api-key": "...".
+	settingIn = regexp.MustCompile(`(?i)([\w-]*(?:token|secret|passw|key|credential|cookie)[\w-]*["']?\s*[:=]\s*["']?)[^\s"',;]+`)
+)
+
+// WithoutCredentials is text without what can hold a credential: that of its addresses, the
+// value of an Authorization header, and that of a setting which is named like a credential.
+func WithoutCredentials(text string) string {
+	text = CleanAddresses(text, "…")
+	text = schemeIn.ReplaceAllString(text, "$1 …")
+	return settingIn.ReplaceAllString(text, "$1…")
+}
+
+var addressIn = regexp.MustCompile(`[a-zA-Z][a-zA-Z0-9+.-]*://[^\s"'<>]+`)
+
+// CleanAddresses is text whose addresses have no user, query or fragment, any of which can be a
+// password or a token. Each address that had one ends with mark. One that cannot be read is
+// left out whole.
+func CleanAddresses(text, mark string) string {
+	return addressIn.ReplaceAllStringFunc(text, func(address string) string {
+		u, err := url.Parse(address)
+		if err != nil {
+			return "…"
+		}
+		if u.User == nil && u.RawQuery == "" && u.Fragment == "" {
+			return address
+		}
+		u.User, u.RawQuery, u.Fragment = nil, "", ""
+		return u.String() + mark
+	})
+}

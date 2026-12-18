@@ -1,11 +1,10 @@
 /**
  * thread.agents and thread.agent.open (internal/command/commands_agents.go,
- * commands_agents_view.go): the FormatAgents table with ThreadAgentsChange JSON, and the
+ * commands_agents_view.go): the FormatAgents table of the read thread.agents with its JSON, and the
  * subagent view's intent with EmitResult JSON (its message only from the CLI).
  */
-import { timestampDate, type Timestamp } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
-import { ThreadAgentStatus } from "../../../src/gen/codefoundry/v1/thread_pb";
+import type { ThreadAgent, ThreadAgentList } from "../../../src/pagelib/operations";
 import type { AgentRunInit } from "../../agents";
 import { verb, type CommandEntry } from "../../command";
 import type { World } from "../../world";
@@ -15,8 +14,6 @@ import { trimSpace } from "../../goStrings";
 
 const hasThread = (ctx: { activeThreadId?: string } | undefined) => Boolean(ctx?.activeThreadId);
 
-const STATUS: Partial<Record<ThreadAgentStatus, string>> = { [ThreadAgentStatus.RUNNING]: "running", [ThreadAgentStatus.DONE]: "done", [ThreadAgentStatus.FAILED]: "failed" };
-
 const dash = (s: string | undefined) => s || "-";
 
 function firstLine(s: string | undefined): string {
@@ -25,29 +22,24 @@ function firstLine(s: string | undefined): string {
   return r.length > 100 ? `${r.slice(0, 100).join("")}…` : line;
 }
 
-function shellsNote(n: number): string {
-  if (n <= 0) return "";
-  return n === 1 ? " · 1 shell in the background" : ` · ${String(n)} shells in the background`;
-}
+const label = (r: ThreadAgent) => r.description || dash(r.agentType);
 
-const label = (r: AgentRunInit) => r.description || dash(r.agentType);
-
-function name(r: AgentRunInit): string {
-  const d = r.spawnDepth ?? 0;
+function name(r: ThreadAgent): string {
+  const d = r.spawnDepth;
   return d > 1 ? `${"  ".repeat(d - 2)}↳ ${label(r)}` : label(r);
 }
 
-function model(r: AgentRunInit): string {
+function model(r: ThreadAgent): string {
   const m = r.model || "inherit";
   return r.effort ? `${m} ${r.effort}` : m;
 }
 
-const at = (t: unknown) => (t ? timestampDate(t as Timestamp).getTime() : undefined);
+const at = (t: string | undefined) => (t ? Date.parse(t) : undefined);
 
-function elapsed(r: AgentRunInit, now: number): number {
+function elapsed(r: ThreadAgent, now: number): number {
   const from = at(r.resumedAt) ?? at(r.startedAt);
-  if (r.status === ThreadAgentStatus.RUNNING && from !== undefined) return Math.max(now - from, 0);
-  if (Number(r.durationMs ?? 0) > 0) return Number(r.durationMs);
+  if (r.status === "running" && from !== undefined) return Math.max(now - from, 0);
+  if ((r.durationMs ?? 0) > 0) return r.durationMs ?? 0;
   const end = at(r.endedAt);
   if (from !== undefined && end !== undefined) return Math.max(end - from, 0);
   return 0;
@@ -68,24 +60,24 @@ function shortTokens(n: number): string {
   return `${(n / 1_000_000).toFixed(1)}M`;
 }
 
-/** FormatAgents. */
-export function formatAgents(runs: readonly AgentRunInit[], shells: number, now = Date.now()): string {
-  if (runs.length === 0) return `no subagent runs in this thread${shellsNote(shells)}`;
-  const running = runs.filter((r) => r.status === ThreadAgentStatus.RUNNING);
-  const background = running.filter((r) => r.background && (r.spawnDepth ?? 0) <= 1).length;
-  const head = `Agents: ${String(running.length)} running (${String(background)} in the background) · ${String(runs.length)} this thread${shellsNote(shells)}`;
+/** FormatAgents: the runs as thread.agents reads them. */
+export function formatAgents(runs: readonly ThreadAgent[], now = Date.now()): string {
+  if (runs.length === 0) return "no subagent runs in this thread";
+  const running = runs.filter((r) => r.status === "running");
+  const background = running.filter((r) => r.background && r.spawnDepth <= 1).length;
+  const head = `Agents: ${String(running.length)} running (${String(background)} in the background) · ${String(runs.length)} this thread`;
   const rows = [["NAME", "TYPE", "MODEL", "MODE", "STATUS", "ELAPSED", "TOOLS", "TOKENS"]];
   for (const r of runs) {
-    const tools = Number(r.toolUses ?? 0);
-    rows.push([name(r), dash(r.agentType), model(r), r.background ? "background" : "foreground", STATUS[r.status ?? ThreadAgentStatus.UNSPECIFIED] ?? "unknown", shortDuration(elapsed(r, now)), tools > 0 ? String(tools) : "-", shortTokens(Number(r.totalTokens ?? 0))]);
+    const tools = r.toolUses ?? 0;
+    rows.push([name(r), dash(r.agentType), model(r), r.background ? "background" : "foreground", dash(r.status), shortDuration(elapsed(r, now)), tools > 0 ? String(tools) : "-", shortTokens(r.contextTokens ?? 0)]);
   }
   const lines: string[] = [];
   for (const r of runs) {
     let what: string;
-    if (r.status === ThreadAgentStatus.RUNNING) {
+    if (r.status === "running") {
       what = firstLine(r.activity);
       if (r.lastTool) what = trimSpace(`${what} (${r.lastTool})`);
-    } else if (r.status === ThreadAgentStatus.FAILED) what = `error: ${firstLine(r.error)}`;
+    } else if (r.status === "failed") what = `error: ${firstLine(r.error)}`;
     else what = firstLine(r.summary);
     if (what) lines.push(`${label(r)}: ${what}`);
   }
@@ -112,9 +104,9 @@ export function agentCommands(world: World): CommandEntry[] {
         const id = a.id ?? "";
         world.logs.calls.push(`agents ${id}`);
         world.thread(id);
-        const snap = world.logs.snapshotValue(id);
-        const shells = world.logs.shellsOf(id);
-        return { message: formatAgents(snap.agents, shells), resultJson: JSON.stringify(await readFor(world, "thread.agents", { id })) };
+        // One read, which the text shows and the JSON is.
+        const list = (await readFor(world, "thread.agents", { id })) as ThreadAgentList;
+        return { message: formatAgents(list.agents), resultJson: JSON.stringify(list) };
       },
     }),
     verb("thread.agent.open", {

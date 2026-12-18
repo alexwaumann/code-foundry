@@ -103,22 +103,18 @@ func RegisterProject(r *Registry, b ProjectBackend, notGit NotGitFunc) error {
 			Category:     "Project",
 			NoKeybinding: true,
 			Run: func(ctx context.Context, _ Context, _ Args) (Result, error) {
+				// One read, which the text shows and --json is.
 				list, err := readOperation[pageapi.ProjectListResult](ctx, r, "project.list", nil)
 				if err != nil {
 					return Result{}, err
 				}
-				res, err := b.List(ctx, connect.NewRequest(&v1.ListProjectsRequest{}))
-				if err != nil {
-					return Result{}, err
-				}
-				ps := res.Msg.GetProjects()
-				if len(ps) == 0 {
+				if len(list.Projects) == 0 {
 					return Result{Message: "no projects", JSON: list}, nil
 				}
-				lines := make([]string, len(ps))
-				for i, p := range ps {
-					lines[i] = fmt.Sprintf("%s (%s) %s", p.GetName(), p.GetId(), p.GetPath())
-					if !p.GetGit() {
+				lines := make([]string, len(list.Projects))
+				for i, p := range list.Projects {
+					lines[i] = fmt.Sprintf("%s (%s) %s", p.Name, p.ID, p.Path)
+					if !p.Git {
 						lines[i] += " (no git)"
 					}
 				}

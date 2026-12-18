@@ -25,6 +25,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
 	"github.com/alexwaumann/code-foundry/internal/pageop"
+	"github.com/alexwaumann/code-foundry/internal/publicrecord"
 	"github.com/alexwaumann/code-foundry/internal/publicvalue"
 	"github.com/alexwaumann/code-foundry/internal/store/action"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
@@ -762,4 +763,34 @@ func TestThreadSearchCommandSearchesOnce(t *testing.T) {
 	}
 	search.asked = 0 // the read finds what the command found
 	equal(t, "as thread.search reads it", got, read[pageapi.ThreadSearchResult](t, manager(t, d.Deps), "thread.search", `{"query":"found"}`))
+}
+
+// thread get prints the thread as thread.get reads it, made of the one answer its text shows.
+func TestThreadGetCommandIsTheRead(t *testing.T) {
+	d := threadDeps()
+	now := time.Now().UTC().Truncate(time.Millisecond)
+	d.store.Put(thread.Thread{
+		ID: "s-1", Name: "fix", State: thread.StateConnected, Status: thread.StatusBusy, StatusReason: "Bash", Labels: []string{"api"},
+		Branch: "fix/one", CreatedAt: now, LastActivityAt: now, BudgetUSD: 5,
+		Report: thread.Report{Status: thread.ReportDone, Summary: "done", At: now},
+	})
+	r := command.NewRegistry()
+	m := manager(t, d.Deps)
+	r.SetData(api.NewData(m))
+	if err := command.RegisterThreadLifecycle(r, d.Thread, &commandtest.Emitter{}); err != nil {
+		t.Fatal(err)
+	}
+	res, err := r.Invoke(t.Context(), command.Context{}, "thread.get", map[string]string{"id": "s-1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, ok := res.JSON.(pageapi.ThreadSummary)
+	if !ok || !strings.Contains(res.Message, "report: done: done") {
+		t.Fatalf("text %q, --json %T", res.Message, res.JSON)
+	}
+	gotJSON, _ := publicrecord.Encode(got, "thread") // as the CLI prints it
+	readJSON, _ := json.Marshal(read[pageapi.ThreadSummary](t, m, "thread.get", `{"id":"s-1"}`))
+	if string(gotJSON) != string(readJSON) {
+		t.Errorf("--json\n%s\nthread.get reads\n%s", gotJSON, readJSON)
+	}
 }

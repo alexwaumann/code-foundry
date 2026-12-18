@@ -24,8 +24,8 @@
  * precondition: this project already has…"), which Connect's rawMessage keeps.
  */
 import { randomBytes } from "node:crypto";
-import { create, type MessageInitShape } from "@bufbuild/protobuf";
-import { timestampDate, timestampFromDate, TimestampSchema } from "@bufbuild/protobuf/wkt";
+import type { MessageInitShape } from "@bufbuild/protobuf";
+import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
 import {
   ActionIcon,
@@ -40,6 +40,7 @@ import {
   type ActionRunRecordSchema,
 } from "../src/gen/codefoundry/v1/action_pb";
 import type { UiContext } from "../src/gen/codefoundry/v1/command_pb";
+import type { ActionListResult, ActionRunRecord, ActionRunsResult, OfferedAction } from "../src/pagelib/operations";
 import { verb, type CommandEntry } from "./command";
 import { callSignal, expandPath, goQuote } from "./invoke";
 import { CommandError } from "./errors";
@@ -330,7 +331,6 @@ const ICONS: readonly { name: string; icon: ActionIcon }[] = [
   { name: "build", icon: ActionIcon.BUILD },
   { name: "debug", icon: ActionIcon.DEBUG },
 ];
-const iconName = (i: ActionIcon) => ICONS.find((x) => x.icon === i)?.name ?? "play";
 
 function cleanName(raw: string): string {
   const name = raw.trim();
@@ -379,11 +379,11 @@ function ago(ms: number): string {
   return `${String(Math.floor(ms / 3_600_000))} h ago`;
 }
 
-/** actionPickReasons: why LastRun chose its action. */
-const PICK_REASONS: Partial<Record<ActionPickSource, string>> = {
-  [ActionPickSource.THREAD]: "ran last in this thread",
-  [ActionPickSource.PROJECT]: "ran last in this project",
-  [ActionPickSource.FIRST]: "the project's first action; none has run yet",
+/** actionPickReasons: why action.last chose its action. */
+const PICK_REASONS: Partial<Record<OfferedAction["source"], string>> = {
+  thread: "ran last in this thread",
+  project: "ran last in this project",
+  first: "the project's first action; none has run yet",
 };
 
 function recordMsg(r: MockRecord): RecordInit {
@@ -1004,13 +1004,12 @@ export class MockActions {
     return { message: msg, resultJson: JSON.stringify({ ...got, ...printed }), exitCode: code < 0 || code > 255 ? 1 : code };
   }
 
-  /** formatPick: the action a thread's card offers and why; "" without one. */
-  private pickLine(p: PickInit, thread: string, now: number): string {
+  /** formatPick: the action a thread's card offers and why, from action.last's read; "" without one. */
+  private pickLine(p: OfferedAction, thread: string, now: number): string {
     if (!p.action) return "";
     const who = thread ? `thread ${thread}` : "the project";
-    let line = `to run again for ${who}: ${p.action.name ?? ""} (${p.action.id ?? ""}), ${PICK_REASONS[p.source ?? ActionPickSource.UNSPECIFIED] ?? ""}`;
-    const at = p.last?.startedAt;
-    if (at) line += `, ${ago(now - timestampDate(create(TimestampSchema, at)).getTime())}`;
+    let line = `to run again for ${who}: ${p.action.name} (${p.action.id}), ${PICK_REASONS[p.source] ?? ""}`;
+    if (p.lastRun?.startedAt) line += `, ${ago(now - Date.parse(p.lastRun.startedAt))}`;
     return line;
   }
 
@@ -1030,43 +1029,37 @@ export class MockActions {
       verb("action.list", {
         run: async (ctx, args) => {
           const { projectId, names } = this.listProject(args);
-          const res = this.list(projectId);
+          // One read, which the text shows and --json is.
+          const list = (await world.operationResult("action.list", projectId ? { project: projectId } : {})) as ActionListResult;
           const thread = ctx?.activeThreadId ?? "";
           const now = Date.now();
-          const lastOf = new Map<string, MockRecord>();
-          for (const r of this.records) if ((!projectId || r.projectId === projectId) && this.actions.has(r.actionId) && !lastOf.has(r.actionId)) lastOf.set(r.actionId, r);
           // lastRunCell: "never", else when and where.
-          const lastCell = (id: string) => {
-            const r = lastOf.get(id);
-            if (!r) return "never";
+          const lastCell = (r: ActionRunRecord | undefined) => {
+            if (!r?.startedAt) return "never";
             const where = thread && r.threadId === thread ? "here" : r.threadId ? `thread ${r.threadId}` : "worktree";
-            return `${ago(now - r.startedAt.getTime())}, ${where}`;
+            return `${ago(now - Date.parse(r.startedAt))}, ${where}`;
           };
           // projectColumn and projectCell: every project's list says whose each one is.
           const whose = (id: string) => (names ? [names.get(id) || id] : []);
-          let message =
-            res.actions.length === 0
+          const message =
+            list.actions.length === 0
               ? names
                 ? "no actions in any project (add one: code-foundry action add <name> --command '<command line>')"
                 : noActions
               : table([
                   [...(names ? ["PROJECT"] : []), "NAME", "ID", "ICON", "RUNS IN", "ON NEW WORKTREE", "LAST RUN", "COMMAND"],
-                  ...res.actions.map((a) => [
-                    ...whose(a.projectId ?? ""),
-                    a.name ?? "",
-                    a.id ?? "",
-                    iconName(a.icon ?? ActionIcon.PLAY),
+                  ...list.actions.map((a) => [
+                    ...whose(a.projectId),
+                    a.name,
+                    a.id,
+                    a.icon,
                     a.inTerminal ? "terminal" : "background",
                     a.onWorktreeCreate ? "yes" : "no",
-                    lastCell(a.id ?? ""),
-                    oneLine(a.command ?? ""),
+                    lastCell(a.lastRun),
+                    oneLine(a.command),
                   ]),
                 ]);
-          if (projectId) {
-            const pick = this.pickLine(this.lastRun(projectId, thread), thread, now);
-            if (pick) message += `\n${pick}`;
-          }
-          return { message, resultJson: await read("action.list", projectId ? { project: projectId } : {}) };
+          return { message, resultJson: JSON.stringify(list) };
         },
       }),
       verb("action.add", {
@@ -1165,7 +1158,7 @@ export class MockActions {
       verb("action.runs", {
         run: async (_ctx, args) => {
           const { projectId, names } = this.listProject(args);
-          const res = this.list(projectId);
+          const res = (await world.operationResult("action.runs", projectId ? { project: projectId } : {})) as ActionRunsResult;
           const message =
             res.runs.length === 0
               ? names
@@ -1173,20 +1166,18 @@ export class MockActions {
                 : "no action runs in this project since the daemon started"
               : table([
                   [...(names ? ["PROJECT"] : []), "RUN", "ACTION", "STATE", "WHERE", "OWNER", "STARTED", "PORTS"],
-                  ...this.runs
-                    .filter((r) => res.runs.some((x) => x.id === r.id))
-                    .map((r) => [
-                      ...(names ? [names.get(r.projectId) || r.projectId] : []),
-                      r.id,
-                      r.actionName,
-                      r.state === ActionRunState.EXITED ? `exited ${String(r.exitCode)}` : "running",
-                      r.mode === ActionRunMode.TERMINAL ? `terminal ${r.terminalId}` : "background",
-                      r.threadId ? `thread ${r.threadId}` : r.worktreePath,
-                      r.startedAt.toTimeString().slice(0, 8),
-                      r.ports.map((p) => `localhost:${String(p)}`).join(", "),
-                    ]),
+                  ...res.runs.map((r) => [
+                    ...(names ? [names.get(r.projectId) || r.projectId] : []),
+                    r.id,
+                    r.actionName,
+                    r.exitCode !== undefined ? `exited ${String(r.exitCode)}` : "running",
+                    r.mode === "terminal" ? `terminal ${r.terminalId ?? ""}` : "background",
+                    r.threadId ? `thread ${r.threadId}` : r.worktreePath,
+                    r.startedAt ? new Date(r.startedAt).toTimeString().slice(0, 8) : "",
+                    r.ports.map((p) => `localhost:${String(p)}`).join(", "),
+                  ]),
                 ]);
-          return { message, resultJson: await read("action.runs", projectId ? { project: projectId } : {}) };
+          return { message, resultJson: JSON.stringify(res) };
         },
       }),
       verb("action.last", {
@@ -1195,9 +1186,8 @@ export class MockActions {
         run: async (ctx, args) => {
           const thread = args.thread ?? "";
           const projectId = this.projectFor({ ...(ctx ?? {}), activeThreadId: thread } as UiContext, args);
-          const pick = this.lastRun(projectId, thread);
-          const message = this.pickLine(pick, thread, Date.now()) || noActions;
-          return { message, resultJson: await read("action.last", { project: projectId, ...(thread ? { thread } : {}) }) };
+          const pick = (await world.operationResult("action.last", { project: projectId, ...(thread ? { thread } : {}) })) as OfferedAction;
+          return { message: this.pickLine(pick, thread, Date.now()) || noActions, resultJson: JSON.stringify(pick) };
         },
       }),
     ];

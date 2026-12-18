@@ -206,23 +206,5 @@ func named[T pageapi.Enum](e protoreflect.Enum) T { return publicrecord.Named[T]
 // closed is a word of a store as one of T's values, "" for one that T does not have.
 func closed[T pageapi.Enum](word string) T { return publicrecord.Closed[T](word) }
 
-// allClosed is closed for each of a list, without those that T does not have.
-func allClosed[T interface {
-	comparable
-	pageapi.Enum
-}](words []string) []T {
-	var none T
-	var out []T
-	for _, w := range words {
-		if v := closed[T](w); v != none {
-			out = append(out, v)
-		}
-	}
-	return out
-}
-
 // nameValues is m in the order of its names.
 func nameValues(m map[string]string) []pageapi.NameValue { return publicrecord.NameValues(m) }
-
-// cut is the start of s, at most most bytes of it and no half character.
-func cut(s string, most int) (string, bool) { return publicrecord.Cut(s, most) }

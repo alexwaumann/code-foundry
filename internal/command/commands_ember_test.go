@@ -2,9 +2,12 @@ package command_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"log/slog"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"sync"
 	"testing"
@@ -16,6 +19,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/bus"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/db/dbtest"
+	"github.com/alexwaumann/code-foundry/internal/pageop/pageoptest"
 	"github.com/alexwaumann/code-foundry/internal/store/ember"
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
 	"github.com/alexwaumann/code-foundry/internal/store/thread/threadtest"
@@ -74,6 +78,10 @@ func newEmberFixture(t *testing.T) *emberFixture {
 	if err := command.RegisterEmber(f.reg, command.EmberDeps{Ember: s, Settings: f.settings}); err != nil {
 		t.Fatal(err)
 	}
+	// The ember reads the commands print, over the same store as the daemon reads it.
+	d := pageoptest.Deps()
+	d.Ember = s
+	f.reg.SetData(pageData(t, d))
 	return f
 }
 
@@ -212,5 +220,66 @@ func TestEmberCommandsWithoutStore(t *testing.T) {
 	_, err := reg.Invoke(context.Background(), command.Context{}, "ember.task.add", map[string]string{"title": "x"})
 	if connect.CodeOf(err) != connect.CodeUnimplemented {
 		t.Errorf("err = %v", err)
+	}
+}
+
+// Each Ember list is one read, which the text shows and --json is.
+func TestEmberCommandsReadOnce(t *testing.T) {
+	for _, tt := range []struct {
+		cmd  string
+		args map[string]string
+		next func(n int) any
+		want string
+	}{
+		{"ember.status", nil, func(n int) any {
+			return pageapi.EmberState{Enabled: true, ThreadID: fmt.Sprintf("s-answer%d", n), Dir: "/e", Epoch: 2}
+		}, "thread: s-answer1, epoch 2"},
+		{"ember.memory.list", nil, func(n int) any {
+			return pageapi.EmberMemoryListResult{Entries: []pageapi.EmberMemory{{ID: "m-1", Kind: "working", Text: fmt.Sprintf("answer %d", n)}}}
+		}, "m-1 [working] answer 1"},
+		{"ember.task.versions", map[string]string{"id": "t-00000001"}, func(n int) any {
+			return pageapi.EmberVersionListResult{Versions: []pageapi.EmberVersion{{TaskID: "t-00000001", Version: 1, Title: fmt.Sprintf("answer %d", n)}}}
+		}, "v1 t-00000001@"},
+		{"ember.request.list", nil, func(n int) any {
+			return pageapi.EmberRequestListResult{Items: []pageapi.EmberRequest{{ID: "r-1", Title: fmt.Sprintf("answer %d", n), TaskIDs: []string{}}}, More: true}
+		}, "r-1 answer 1 · updated"},
+		{"ember.request.messages", nil, func(n int) any {
+			return pageapi.EmberMessagePage{Items: []pageapi.EmberMessage{{ItemID: "i-1", Text: fmt.Sprintf("answer %d", n), Attachments: []string{}, Kind: "follow-up"}}, More: true, Next: "i-1"}
+		}, "i-1 [follow-up] answer 1\nMore matches: narrow the search, or go on with --after i-1"},
+		{"ember.recall", nil, func(n int) any {
+			return pageapi.EmberRecallResult{Items: []pageapi.EmberRecord{{Kind: "task", Text: fmt.Sprintf("answer %d", n), TaskID: "t-1", State: "doing", Detail: "d"}}}
+		}, "task · cf-task://t-1 [doing] · d · answer 1"},
+	} {
+		t.Run(tt.cmd, func(t *testing.T) {
+			f := newEmberFixture(t)
+			data := changingData(f.reg, tt.cmd, tt.next)
+			readOnce(t, data, f.invoke(t, tt.cmd, tt.args), tt.want)
+		})
+	}
+}
+
+// ember.board's markdown and --json are of one snapshot, the one its read makes its own of.
+func TestEmberBoardIsTheRead(t *testing.T) {
+	f := newEmberFixture(t)
+	f.invoke(t, "ember.task.add", map[string]string{"title": "Ship the docs"})
+	res := f.invoke(t, "ember.board", nil)
+	d := pageoptest.Deps()
+	d.Ember = f.store
+	raw, err := pageData(t, d).ReadData(t.Context(), command.DataRequest{Resource: "ember.board", ArgsJSON: "{}"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got, want any
+	if err := json.Unmarshal([]byte(mustJSON(t, res.JSON)), &got); err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(raw, &want); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("--json %v, the read gives %v", got, want)
+	}
+	if !strings.Contains(res.Message, "Ship the docs") {
+		t.Errorf("board lacks the task:\n%s", res.Message)
 	}
 }

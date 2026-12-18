@@ -144,7 +144,7 @@ another branch stays yours, marked `(moved from <branch>)`.
 
 ```
 code-foundry thread checkouts
-# thread Checkout v2 (s-0a1b2c3d4e5f): worktrees made for branch feat/checkout-v2
+# thread s-0a1b2c3d4e5f: worktrees made for branch feat/checkout-v2
 # PROJECT  PATH                                             BRANCH                      INSTRUCTIONS
 # api      ~/.code-foundry/worktrees/acme/api/checkout-v2   feat/checkout-v2 (current)  ~/.code-foundry/worktrees/acme/api/checkout-v2/CLAUDE.md
 # web      ~/.code-foundry/worktrees/acme/web/checkout-v2   feat/checkout-v2            ~/.code-foundry/worktrees/acme/web/checkout-v2/CLAUDE.md

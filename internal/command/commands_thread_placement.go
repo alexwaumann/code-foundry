@@ -10,6 +10,7 @@ import (
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/internal/publicrecord"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
@@ -42,15 +43,14 @@ func threadPlacementCheck(r *Registry, b PlacementBackend) Command {
 			{Name: "branch", Type: String, Description: "The branch a new worktree asks for, as thread new --branch (empty: named when the thread is made)"},
 			{Name: "mode", Type: Enum, Enum: placementModes, Default: "worktree", Description: "worktree: new worktrees on the branch; checkout: each project's own checkout"},
 		},
-		Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
+		Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
 			projects, branch, checkout := projectRefs(a.String("projects")), strings.TrimSpace(a.String("branch")), a.String("mode") == "checkout"
 			res, err := b.CheckPlacement(ctx, connect.NewRequest(&v1.CheckPlacementRequest{ProjectIds: projects, Branch: branch, CheckoutMode: checkout}))
 			if err != nil {
 				return Result{}, err
 			}
-			// What thread.placement reads.
-			return withRecord[pageapi.PlacementReport](ctx, r, uctx, Result{Message: formatPlacement(res.Msg)}, "thread.placement",
-				map[string]any{"projects": projects, "branch": branch, "checkout": checkout})
+			// The text and --json (as thread.placement reads it) of one answer.
+			return Result{Message: formatPlacement(res.Msg), JSON: publicrecord.Placement(res.Msg)}, nil
 		},
 	}
 }

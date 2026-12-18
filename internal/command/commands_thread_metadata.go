@@ -12,7 +12,6 @@ import (
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/publicrecord"
-	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // Thread metadata for agents that create and supervise other threads
@@ -167,7 +166,7 @@ func threadDetail(s *v1.Thread, names map[string]string) string {
 }
 
 // pendingLine is thread.get's line for the pending request: `permission Bash (request
-// r1)`, `question "Which color?" [Red | Blue] (request r2)`; --json has the input.
+// r1)`, `question "Which color?" [Red | Blue] (request r2)`; thread.pending has the input.
 func pendingLine(p *v1.ThreadPendingDetail) string {
 	line := p.GetKind()
 	switch {
@@ -198,7 +197,7 @@ func threadGet(r *Registry, b ThreadBackend, idArg ArgSpec) Command {
 		NoKeybinding: true,
 		Args:         []ArgSpec{idArg},
 		When:         hasThread,
-		Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
+		Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
 			res, err := b.Get(ctx, connect.NewRequest(&v1.GetThreadRequest{Id: a.String("id"), WithDetail: true}))
 			if gone, ok := removedFrom(err); ok {
 				return Result{}, removedError(gone, "")
@@ -211,7 +210,9 @@ func threadGet(r *Registry, b ThreadBackend, idArg ArgSpec) Command {
 			if err != nil {
 				return Result{}, err
 			}
-			return withRead[pageapi.ThreadSummary](ctx, r, uctx, "thread.get", a, Result{Message: threadDetail(s, names)}, nil)
+			// The text and --json (as thread.get reads it) of one answer. The pending request is
+			// thread.pending's record, not the thread's: the text names it from the same answer.
+			return Result{Message: threadDetail(s, names), JSON: publicrecord.Thread(s)}, nil
 		},
 	}
 }

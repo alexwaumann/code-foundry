@@ -9,6 +9,7 @@ import (
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/internal/publicrecord"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
@@ -38,18 +39,8 @@ func (p threadPrompts) Read(ctx context.Context, a pageapi.ThreadPromptsArgs) (o
 		q.Scope = v1.PromptScope_PROMPT_SCOPE_PROJECT
 	}
 	res, err := answer(p.Thread.ListPrompts(ctx, connect.NewRequest(q)))
-	prompts := res.GetPrompts()
-	out.Items, out.More = []pageapi.SentPrompt{}, len(prompts) > int(*a.Limit)
-	for _, s := range prompts[:min(len(prompts), int(*a.Limit))] {
-		sent := pageapi.SentPrompt{ThreadID: s.GetThreadId(), ThreadName: s.GetThreadName(), ItemID: s.GetItemId(), SentAt: timeOf(s.GetSentAt())}
-		// 200 of them fit in one value.
-		sent.Text, sent.Cut = cut(s.GetText(), maxToolText)
-		if composer, long := cut(s.GetComposerText(), maxToolText); long {
-			sent.Cut = true
-		} else if !sent.Cut {
-			sent.ComposerText = composer
-		}
-		out.Items = append(out.Items, sent)
+	if err != nil {
+		return out, err
 	}
-	return out, err
+	return publicrecord.Prompts(res.GetPrompts(), int(*a.Limit)), nil
 }

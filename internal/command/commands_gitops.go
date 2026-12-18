@@ -311,16 +311,18 @@ func RegisterGitOps(r *Registry, d GitOpsDeps) error {
 			NoKeybinding: true,
 			Args:         []ArgSpec{{Name: "refresh", Type: Bool, Description: "Look for installed apps again instead of using the list found earlier"}},
 			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
-				res, err := b.ListEditorApps(ctx, connect.NewRequest(&v1.ListEditorAppsRequest{Refresh: a.Bool("refresh")}))
-				if err != nil {
-					return Result{}, err
+				if a.Bool("refresh") {
+					// Look again; the read then has what was found.
+					if _, err := b.ListEditorApps(ctx, connect.NewRequest(&v1.ListEditorAppsRequest{Refresh: true})); err != nil {
+						return Result{}, err
+					}
 				}
-				// After the call above, which looked again if asked to.
+				// One read, which the text shows and --json is.
 				list, err := readOperation[pageapi.EditorListResult](ctx, r, "editor.list", nil)
 				if err != nil {
 					return Result{}, err
 				}
-				return Result{Message: formatEditorApps(res.Msg.GetApps()), JSON: list}, nil
+				return Result{Message: formatEditorApps(list.Editors), JSON: list}, nil
 			},
 		},
 		Command{
@@ -354,7 +356,7 @@ func RegisterGitOps(r *Registry, d GitOpsDeps) error {
 }
 
 // formatEditorApps is worktree.editors' table.
-func formatEditorApps(apps []*v1.EditorApp) string {
+func formatEditorApps(apps []pageapi.EditorApp) string {
 	if len(apps) == 0 {
 		return "no known editor app found in /Applications or ~/Applications"
 	}
@@ -362,7 +364,7 @@ func formatEditorApps(apps []*v1.EditorApp) string {
 	tw := tabwriter.NewWriter(&sb, 0, 4, 2, ' ', 0)
 	_, _ = fmt.Fprintln(tw, "NAME\tBUNDLE ID\tPATH")
 	for _, a := range apps {
-		_, _ = fmt.Fprintf(tw, "%s\t%s\t%s\n", a.GetName(), a.GetBundleId(), a.GetPath())
+		_, _ = fmt.Fprintf(tw, "%s\t%s\t%s\n", a.Name, a.BundleID, a.Path)
 	}
 	_ = tw.Flush()
 	return strings.TrimRight(sb.String(), "\n")

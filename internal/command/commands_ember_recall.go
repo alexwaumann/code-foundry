@@ -8,7 +8,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/alexwaumann/code-foundry/internal/store/ember"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
@@ -31,37 +30,71 @@ func emberRecall(r *Registry, store EmberBackend, search []ArgSpec) Command {
 			if around != "" && (f.Query != "" || f.From != "" || f.To != "" || a.Given("limit") || a.String("after") != "") {
 				return Result{}, InvalidArg("around", "use --around alone with an exact chat item id")
 			}
-			h, err := store.Recall(ctx, around)
-			if err != nil {
-				return Result{}, emberErr("around", err)
-			}
-			entries, err := ember.EvidenceAfter(h.Entries, a.String("after"))
-			if err != nil {
-				return Result{}, emberErr("after", err)
-			}
-			h.Entries = entries
 			var more map[string]any
 			if around != "" {
 				more = map[string]any{"limit": nil} // the read takes no limit with around, not even the flag's default
 			}
-			return withRead[pageapi.EmberRecallResult](ctx, r, c, "ember.recall", a, recallResult(h, f), more)
+			// One read, which the text shows and --json is.
+			got, err := readOnce[pageapi.EmberRecallResult](ctx, r, c, "ember.recall", a, more)
+			if err != nil {
+				return Result{}, err
+			}
+			return Result{Message: formatRecall(got), JSON: got}, nil
 		},
 	}
 }
 
-func recallResult(h ember.RecallHistory, f ember.Search) Result {
-	found, more := f.Evidence(h.Entries)
+// formatRecall is ember.recall's text, of its read.
+func formatRecall(got pageapi.EmberRecallResult) string {
 	var lines []string
-	for _, e := range found {
-		lines = append(lines, fmt.Sprintf("%s %s · %s", e.At.Local().Format("2006-01-02 15:04"), e.Label(), truncateRunes(oneLineText(e.FullText()), 300)))
+	for _, e := range got.Items {
+		lines = append(lines, fmt.Sprintf("%s %s · %s", e.At.Local().Format("2006-01-02 15:04"), recordLabel(e), truncateRunes(oneLineText(recordText(e)), 300)))
 	}
-	if more {
-		lines = append(lines, "More matches: narrow the search, or go on with --after "+found[len(found)-1].Next())
+	switch {
+	case got.More && got.Next != "":
+		lines = append(lines, "More matches: narrow the search, or go on with --after "+got.Next)
+	case got.More:
+		lines = append(lines, "More matches: narrow the search")
 	}
-	if h.Warning != "" {
-		lines = append(lines, h.Warning)
+	if got.Warning != "" {
+		lines = append(lines, got.Warning)
 	}
-	return Result{Message: cmp.Or(strings.Join(lines, "\n"), "no matching Ember history")}
+	return cmp.Or(strings.Join(lines, "\n"), "no matching Ember history")
+}
+
+// recordLabel is what a record is: its kind and item, and its request and task with theirs.
+func recordLabel(e pageapi.EmberRecord) string {
+	label := string(e.Kind)
+	if e.ItemID != "" {
+		label += " " + e.ItemID
+	}
+	if e.RequestID != "" {
+		label += fmt.Sprintf(" · request %s %q", e.RequestID, e.RequestTitle)
+	}
+	if e.TaskID != "" {
+		label += " · cf-task://" + e.TaskID
+		if e.Version != 0 {
+			label += fmt.Sprintf(" v%d", e.Version)
+		}
+		if e.TaskTitle != "" {
+			label += fmt.Sprintf(" %q", e.TaskTitle)
+		}
+		if e.State != "" {
+			label += " [" + string(e.State) + "]"
+		}
+		if e.Branch != "" {
+			label += " · " + e.Branch
+		}
+	}
+	return label
+}
+
+// recordText is a record's text, after a task's detail.
+func recordText(e pageapi.EmberRecord) string {
+	if e.Detail != "" {
+		return e.Detail + " · " + e.Text
+	}
+	return e.Text
 }
 
 // afterArg is --after of a search of Ember's records that goes on after a page of the same

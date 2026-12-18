@@ -11,6 +11,7 @@ import (
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
+	"github.com/alexwaumann/code-foundry/internal/publicrecord"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
@@ -77,7 +78,7 @@ func RegisterWorkspace(r *Registry, b WorkspaceBackend) error {
 					return Result{}, err
 				}
 				w := res.Msg.GetWorkspace()
-				return workspaceResult("created workspace "+describeWorkspace(w, r.projectNamer(ctx)), w)
+				return workspaceResult("created workspace "+describeWorkspace(publicrecord.Workspace(w), r.projectNamer(ctx)), w)
 			},
 		},
 		Command{
@@ -90,21 +91,17 @@ func RegisterWorkspace(r *Registry, b WorkspaceBackend) error {
 			Category:     "Workspace",
 			NoKeybinding: true,
 			Run: func(ctx context.Context, _ Context, _ Args) (Result, error) {
+				// One read, which the text shows and --json is.
 				list, err := readOperation[pageapi.WorkspaceListResult](ctx, r, "workspace.list", nil)
 				if err != nil {
 					return Result{}, err
 				}
-				res, err := b.List(ctx, connect.NewRequest(&v1.ListWorkspacesRequest{}))
-				if err != nil {
-					return Result{}, err
-				}
-				ws := res.Msg.GetWorkspaces()
-				if len(ws) == 0 {
+				if len(list.Workspaces) == 0 {
 					return Result{Message: "no workspaces", JSON: list}, nil
 				}
-				lines := make([]string, len(ws))
+				lines := make([]string, len(list.Workspaces))
 				name := r.projectNamer(ctx)
-				for i, w := range ws {
+				for i, w := range list.Workspaces {
 					lines[i] = describeWorkspace(w, name)
 				}
 				return Result{Message: strings.Join(lines, "\n"), JSON: list}, nil
@@ -131,7 +128,7 @@ func RegisterWorkspace(r *Registry, b WorkspaceBackend) error {
 					return Result{}, err
 				}
 				name := r.projectNamer(ctx)
-				return workspaceResult("added "+name(a.String("project"))+" to workspace "+describeWorkspace(res.Msg.GetWorkspace(), name), res.Msg.GetWorkspace())
+				return workspaceResult("added "+name(a.String("project"))+" to workspace "+describeWorkspace(publicrecord.Workspace(res.Msg.GetWorkspace()), name), res.Msg.GetWorkspace())
 			},
 		},
 		Command{
@@ -161,7 +158,7 @@ func RegisterWorkspace(r *Registry, b WorkspaceBackend) error {
 					return Result{}, err
 				}
 				name := r.projectNamer(ctx)
-				return workspaceResult("removed "+name(a.String("project"))+" from workspace "+describeWorkspace(res.Msg.GetWorkspace(), name), res.Msg.GetWorkspace())
+				return workspaceResult("removed "+name(a.String("project"))+" from workspace "+describeWorkspace(publicrecord.Workspace(res.Msg.GetWorkspace()), name), res.Msg.GetWorkspace())
 			},
 		},
 		Command{
@@ -183,7 +180,7 @@ func RegisterWorkspace(r *Registry, b WorkspaceBackend) error {
 				if err != nil {
 					return Result{}, err
 				}
-				return workspaceResult("renamed workspace "+describeWorkspace(res.Msg.GetWorkspace(), r.projectNamer(ctx)), res.Msg.GetWorkspace())
+				return workspaceResult("renamed workspace "+describeWorkspace(publicrecord.Workspace(res.Msg.GetWorkspace()), r.projectNamer(ctx)), res.Msg.GetWorkspace())
 			},
 		},
 		Command{
@@ -206,7 +203,7 @@ func RegisterWorkspace(r *Registry, b WorkspaceBackend) error {
 				if err != nil {
 					return Result{}, err
 				}
-				return workspaceResult("workspace "+describeWorkspace(res.Msg.GetWorkspace(), r.projectNamer(ctx)), res.Msg.GetWorkspace())
+				return workspaceResult("workspace "+describeWorkspace(publicrecord.Workspace(res.Msg.GetWorkspace()), r.projectNamer(ctx)), res.Msg.GetWorkspace())
 			},
 		},
 		Command{
@@ -228,7 +225,7 @@ func RegisterWorkspace(r *Registry, b WorkspaceBackend) error {
 				if err != nil {
 					return Result{}, err
 				}
-				return workspaceResult("workspace "+describeWorkspace(res.Msg.GetWorkspace(), r.projectNamer(ctx)), res.Msg.GetWorkspace())
+				return workspaceResult("workspace "+describeWorkspace(publicrecord.Workspace(res.Msg.GetWorkspace()), r.projectNamer(ctx)), res.Msg.GetWorkspace())
 			},
 		},
 		Command{
@@ -261,17 +258,17 @@ func RegisterWorkspace(r *Registry, b WorkspaceBackend) error {
 
 // describeWorkspace is "shop (w-…): 2 projects (api, web), starts in api, folder /…",
 // project ids named through name.
-func describeWorkspace(w *v1.Workspace, name func(string) string) string {
-	n := len(w.GetMembers())
+func describeWorkspace(w pageapi.WorkspaceSummary, name func(string) string) string {
+	n := len(w.Members)
 	noun := "projects"
 	if n == 1 {
 		noun = "project"
 	}
-	s := fmt.Sprintf("%s (%s): %d %s", w.GetName(), w.GetId(), n, noun)
+	s := fmt.Sprintf("%s (%s): %d %s", w.Name, w.ID, n, noun)
 	if n > 0 {
-		s += " (" + strings.Join(mapNames(w.GetMembers(), name), ", ") + ")"
+		s += " (" + strings.Join(mapNames(w.Members, name), ", ") + ")"
 	}
-	if p := w.GetDefaultPrimary(); p != "" {
+	if p := w.DefaultPrimary; p != "" {
 		if p != "workspace" {
 			if n := name(p); strings.EqualFold(n, "workspace") {
 				p = "project " + n + " (" + p + ")" // not the keyword
@@ -281,11 +278,11 @@ func describeWorkspace(w *v1.Workspace, name func(string) string) string {
 		}
 		s += ", starts in " + p
 	}
-	if r := w.GetRootPath(); r != "" {
+	if r := w.RootPath; r != "" {
 		s += ", root " + r
-		if w.GetRootMissing() {
+		if w.RootMissing {
 			s += " (missing: workspace set-root)"
 		}
 	}
-	return s + ", folder " + w.GetManagedDir()
+	return s + ", folder " + w.ManagedDir
 }

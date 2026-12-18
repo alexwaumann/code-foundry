@@ -18,7 +18,9 @@ import (
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
+	"github.com/alexwaumann/code-foundry/internal/pageop/pageoptest"
 	"github.com/alexwaumann/code-foundry/internal/store/memory"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // memoryT0 is the memory stores' clock in these tests: every add is at it, so entries
@@ -37,6 +39,10 @@ func newMemoryRegistry(t *testing.T) (*command.Registry, *memory.Store) {
 	if err := command.RegisterMemory(r, command.MemoryDeps{Memory: s}); err != nil {
 		t.Fatal(err)
 	}
+	// memory.show prints memory.get, read over the same store as the daemon reads it.
+	d := pageoptest.Deps()
+	d.Memory = s
+	r.SetData(pageData(t, d))
 	return r, s
 }
 
@@ -173,8 +179,29 @@ func TestMemoryCommandsWithoutStore(t *testing.T) {
 	if err := command.RegisterMemory(r, command.MemoryDeps{}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := r.Invoke(context.Background(), command.Context{}, "memory.show", nil); connect.CodeOf(err) != connect.CodeUnimplemented {
-		t.Errorf("show without a store = %v", err)
+	if _, err := r.Invoke(context.Background(), command.Context{}, "memory.add", map[string]string{"text": "x"}); connect.CodeOf(err) != connect.CodeUnimplemented {
+		t.Errorf("add without a store = %v", err)
+	}
+}
+
+// memory.show reads memory.get once, and its text and --json are that answer; a folder that
+// could not be read is the command's failure.
+func TestMemoryShowReadsOnce(t *testing.T) {
+	r := command.NewRegistry()
+	if err := command.RegisterMemory(r, command.MemoryDeps{}); err != nil {
+		t.Fatal(err)
+	}
+	data := changingData(r, "memory.get", func(n int) any {
+		return pageapi.AppMemory{Entries: []pageapi.MemoryEntry{{ID: "a", Index: 1, Text: fmt.Sprintf("answer %d", n), LeftOut: "too-long"}}}
+	})
+	res, err := r.Invoke(context.Background(), command.Context{}, "memory.show", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	readOnce(t, data, res, "1. answer 1 [not given to threads: longer than 500 characters")
+	commandtest.WithData(r).Answer("memory.get", pageapi.AppMemory{Error: "permission denied", Entries: []pageapi.MemoryEntry{}})
+	if _, err := r.Invoke(context.Background(), command.Context{}, "memory.show", nil); !command.IsFailed(err) || !strings.Contains(err.Error(), "permission denied") {
+		t.Errorf("show of a folder that cannot be read = %v", err)
 	}
 }
 
@@ -259,6 +286,9 @@ func TestMemoryCaller(t *testing.T) {
 			if err := command.RegisterMemory(r, command.MemoryDeps{Memory: s, Threads: memoryThreads{threads, tt.lookupErr}, Emitter: em}); err != nil {
 				t.Fatal(err)
 			}
+			d := pageoptest.Deps()
+			d.Memory = s
+			r.SetData(pageData(t, d))
 			_, err := r.Invoke(context.Background(), tt.uctx, tt.cmd, tt.args, command.Confirmed(true))
 			switch {
 			case tt.errHas != "":

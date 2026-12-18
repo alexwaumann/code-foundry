@@ -8,12 +8,12 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
-	"google.golang.org/protobuf/types/known/timestamppb"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // searchBackend answers StartAgent and Report, recording the report.
@@ -136,9 +136,9 @@ func TestSearchFindHits(t *testing.T) {
 		})
 	}
 	now := time.Date(2026, 11, 3, 12, 0, 0, 0, time.UTC)
-	list := []*v1.SearchEntry{
-		{Id: "q-1", Mode: v1.SearchMode_SEARCH_MODE_FIND, Query: "fingerprint", CreatedAt: timestamppb.New(now.Add(-time.Hour)), FindHits: 14},
-		{Id: "q-2", Mode: v1.SearchMode_SEARCH_MODE_FIND, Query: "older", CreatedAt: timestamppb.New(now.Add(-time.Hour))},
+	list := []pageapi.SearchEntry{
+		{ID: "q-1", Mode: "find", Query: "fingerprint", CreatedAt: now.Add(-time.Hour), FindHits: 14},
+		{ID: "q-2", Mode: "find", Query: "older", CreatedAt: now.Add(-time.Hour)},
 	}
 	got := command.FormatSearchHistory(list, now)
 	for _, w := range []string{"fingerprint (14 hits)\n", "older"} {
@@ -148,5 +148,38 @@ func TestSearchFindHits(t *testing.T) {
 	}
 	if strings.Contains(got, "older (") {
 		t.Errorf("an entry without a count shows one:\n%s", got)
+	}
+}
+
+// search.recent and search.get read once, and their text and --json are that answer. A search
+// that somebody stopped (cancelled in the read) is said to be stopped.
+func TestSearchReadsOnce(t *testing.T) {
+	for _, tt := range []struct {
+		cmd  string
+		args map[string]string
+		next func(n int) any
+		want string
+	}{
+		{"search.recent", nil, func(n int) any {
+			return pageapi.SearchHistory{Entries: []pageapi.SearchEntry{{ID: "q-1", Mode: "agent", Query: fmt.Sprintf("answer %d", n),
+				Status: "cancelled", Unseen: true, Hits: []pageapi.SearchHit{}, Steps: []pageapi.SearchStep{}}}}
+		}, "answer 1 (stopped*, 0 hits)"},
+		{"search.get", map[string]string{"id": "q-1"}, func(n int) any {
+			return pageapi.SearchEntry{ID: "q-1", Mode: "agent", Query: "where?", Status: "done", Answer: fmt.Sprintf("answer %d", n), ClaudeSessionID: "sid",
+				Hits: []pageapi.SearchHit{{N: 1, ThreadID: "s-a", Ordinal: 12, Quote: "do not refetch", Why: "the decision"}}, Steps: []pageapi.SearchStep{}}
+		}, "q-1  done · 0 searches, read 0 threads\n[1] (unnamed) #12 (s-a): \"do not refetch\" — the decision\n\nanswer 1\n\nContinue it as a thread"},
+	} {
+		t.Run(tt.cmd, func(t *testing.T) {
+			r := command.NewRegistry()
+			if err := command.RegisterSearch(r, command.SearchDeps{}); err != nil {
+				t.Fatal(err)
+			}
+			data := changingData(r, tt.cmd, tt.next)
+			res, err := r.Invoke(context.Background(), command.Context{}, tt.cmd, tt.args)
+			if err != nil {
+				t.Fatal(err)
+			}
+			readOnce(t, data, res, tt.want)
+		})
 	}
 }

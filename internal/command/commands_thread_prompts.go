@@ -11,6 +11,7 @@ import (
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/internal/publicrecord"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
@@ -48,7 +49,7 @@ func threadPrompts(r *Registry, b PromptsBackend) Command {
 			{Name: "query", Type: String, Description: "Only prompts containing this text (case-insensitive)"},
 			{Name: "limit", Type: Int, Default: "50", Description: "At most this many prompts (at most 200)"},
 		},
-		Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
+		Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
 			if a.Int("limit") < 1 || a.Int("limit") > 200 {
 				return Result{}, InvalidArg("limit", "limit must be 1 to 200, not %d", a.Int("limit"))
 			}
@@ -56,8 +57,9 @@ func threadPrompts(r *Registry, b PromptsBackend) Command {
 			if len(projects) > 0 && id != "" {
 				return Result{}, InvalidArg("projects", "give id or projects, not both")
 			}
+			// One more than the limit, to know whether there are more, as the read asks.
 			req := &v1.ListPromptsRequest{Scope: v1.PromptScope_PROMPT_SCOPE_ALL, ThreadId: id, ProjectIds: projects,
-				Query: a.String("query"), Limit: int32(a.Int("limit"))}
+				Query: a.String("query"), Limit: int32(a.Int("limit")) + 1}
 			switch {
 			case id != "":
 				req.Scope = v1.PromptScope_PROMPT_SCOPE_THREAD
@@ -68,14 +70,9 @@ func threadPrompts(r *Registry, b PromptsBackend) Command {
 			if err != nil {
 				return Result{}, err
 			}
-			args := map[string]any{"query": a.String("query"), "limit": a.Int("limit")}
-			if id != "" {
-				args["id"] = id
-			}
-			if len(projects) > 0 {
-				args["projects"] = projects
-			}
-			return withRecord[pageapi.PromptList](ctx, r, uctx, Result{Message: FormatPrompts(res.Msg.GetPrompts(), time.Now())}, "thread.prompts", args)
+			// The text and --json (as thread.prompts reads it) of one answer.
+			prompts := res.Msg.GetPrompts()
+			return Result{Message: FormatPrompts(prompts[:min(len(prompts), a.Int("limit"))], time.Now()), JSON: publicrecord.Prompts(prompts, a.Int("limit"))}, nil
 		},
 	}
 }

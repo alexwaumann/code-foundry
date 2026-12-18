@@ -53,6 +53,21 @@ func EmberTask(t ember.Task, all []ember.Task) pageapi.EmberTaskSummary {
 	return out
 }
 
+// EmberBoard is ember.board of a snapshot of Ember's board: its tasks and its timers.
+func EmberBoard(snap *ember.Snapshot) pageapi.EmberBoardResult {
+	out := pageapi.EmberBoardResult{Tasks: make([]pageapi.EmberTaskSummary, len(snap.Tasks)), Timers: make([]pageapi.EmberTimer, len(snap.Timers))}
+	for i, t := range snap.Tasks {
+		out.Tasks[i] = EmberTask(t, snap.Tasks)
+	}
+	for i, t := range snap.Timers {
+		out.Timers[i] = pageapi.EmberTimer{ID: t.ID, NextAt: In(t.NextAt, time.UTC), Note: t.Note, CreatedAt: In(t.CreatedAt, time.UTC)}
+		if t.Every > 0 {
+			out.Timers[i].Every = thread.FormatEvery(t.Every)
+		}
+	}
+	return out
+}
+
 // EmberTaskState is a task's state, "" for none.
 func EmberTaskState(s ember.State) pageapi.EmberTaskState {
 	return Named[pageapi.EmberTaskState](v1.EmberTaskState(s))

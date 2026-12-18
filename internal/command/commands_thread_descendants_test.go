@@ -13,6 +13,8 @@ import (
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
+	"github.com/alexwaumann/code-foundry/internal/publicrecord"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // subtree is an orchestrator, two leads and their workers as the daemon answers a List
@@ -39,15 +41,16 @@ func subtree() []*v1.Thread {
 
 func TestThreadListDescendants(t *testing.T) {
 	tests := []struct {
-		name       string
-		args       map[string]string
-		caller     string
-		wantFilter *v1.ThreadFilter
-		want       string
+		name        string
+		args        map[string]string
+		caller      string
+		wantArgs    string // the read's
+		wantRemoved *v1.ThreadFilter
+		want        string
 	}{
 		{name: "the tree, each row's cost, the total",
-			args:       map[string]string{"descendants-of": "s-0rch00000000"},
-			wantFilter: &v1.ThreadFilter{DescendantsOf: "s-0rch00000000", Limit: 50},
+			args:     map[string]string{"descendants-of": "s-0rch00000000"},
+			wantArgs: `{"descendantsOf":"s-0rch00000000","limit":50}`,
 			want: "s-0rch00000000  idle  Orchestrator  no project  2m  $0.05\n" +
 				"s-1eada0000000  idle  ↳ Lead A      no project  2m  $0.01\n" +
 				"s-a10000000000  busy    ↳ Worker 1  no project  2m  $0.0040\n" +
@@ -56,8 +59,9 @@ func TestThreadListDescendants(t *testing.T) {
 				"total: 5 threads, $1.57"},
 		// It composes: the other filters go to the daemon with it; the caller's row says so.
 		{name: "with other filters and the caller", caller: "s-0rch00000000",
-			args:       map[string]string{"descendants-of": "s-0rch00000000", "all": "true", "label": "x", "limit": "500"},
-			wantFilter: &v1.ThreadFilter{DescendantsOf: "s-0rch00000000", All: true, IncludeRemoved: true, Labels: []string{"x"}, Limit: 500},
+			args:        map[string]string{"descendants-of": "s-0rch00000000", "all": "true", "label": "x", "limit": "500"},
+			wantArgs:    `{"all":true,"descendantsOf":"s-0rch00000000","label":"x","limit":500}`,
+			wantRemoved: &v1.ThreadFilter{DescendantsOf: "s-0rch00000000", All: true, IncludeRemoved: true},
 			want: "s-0rch00000000  idle  Orchestrator (you)  no project  2m  $0.05\n" +
 				"s-1eada0000000  idle  ↳ Lead A            no project  2m  $0.01\n" +
 				"s-a10000000000  busy    ↳ Worker 1        no project  2m  $0.0040\n" +
@@ -68,16 +72,28 @@ func TestThreadListDescendants(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			reg := command.NewRegistry()
-			b := &commandtest.Thread{Others: subtree()}
+			// The read gives the tree with each row's depth; the daemon's list only the
+			// removed threads, which here are none.
+			var read pageapi.ThreadListResult
+			for _, th := range subtree() {
+				read.Items = append(read.Items, publicrecord.Thread(th))
+				read.Depths = append(read.Depths, th.GetDepth())
+			}
+			read.Total = int32(len(read.Items))
+			data := commandtest.WithData(reg).Answer("thread.list", read)
+			b := &commandtest.Thread{}
 			if err := command.RegisterThreadList(reg, command.ThreadListDeps{Thread: b, Project: &commandtest.Project{}}); err != nil {
 				t.Fatal(err)
 			}
-			res, err := reg.Invoke(context.Background(), command.Context{ActiveThreadID: tt.caller}, "thread.list", tt.args)
+			res, err := reg.Invoke(context.Background(), command.Context{ActiveThreadID: tt.caller, CallerThreadID: tt.caller}, "thread.list", tt.args)
 			if err != nil {
 				t.Fatal(err)
 			}
-			if got := firstList(b); !proto.Equal(got, tt.wantFilter) {
-				t.Errorf("filter = %v, want %v", got, tt.wantFilter)
+			if asked := data.Asked(); len(asked) != 1 || asked[0].ArgsJSON != tt.wantArgs {
+				t.Errorf("read %v, want one with %s", asked, tt.wantArgs)
+			}
+			if got := firstList(b); !proto.Equal(got, tt.wantRemoved) {
+				t.Errorf("listed the removed with %v, want %v", got, tt.wantRemoved)
 			}
 			if res.Message != tt.want {
 				t.Errorf("output =\n%s\nwant\n%s", res.Message, tt.want)

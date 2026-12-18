@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"maps"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -223,24 +222,23 @@ func RegisterTerminal(r *Registry, d TerminalDeps) error {
 			Category:     "Terminal",
 			NoKeybinding: true,
 			Run: func(ctx context.Context, uctx Context, _ Args) (Result, error) {
-				res, err := d.Terminal.List(ctx, connect.NewRequest(&v1.ListTerminalsRequest{}))
-				if err != nil {
-					return Result{}, err
-				}
-				// An unnamed caller does not read what was typed in a terminal (command_lines.go).
-				res.Msg.Terminals = terminalsFor(uctx, res.Msg.GetTerminals())
-				var sb strings.Builder
-				tw := tabwriter.NewWriter(&sb, 0, 4, 2, ' ', 0)
-				_, _ = fmt.Fprintln(tw, "ID\tSTATE\tCWD\tRUNNING\tLABELS")
-				for _, t := range res.Msg.GetTerminals() {
-					_, _ = fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\n", t.GetId(), terminalState(t), cmp.Or(t.GetLiveCwd(), t.GetCwd()),
-						cmp.Or(t.GetForeground(), "-"), formatLabels(t.GetLabels()))
-				}
-				_ = tw.Flush()
+				// One read, which the text shows and --json is. It has no command lines (what runs
+				// in a terminal), so the text says only whether something runs.
 				list, err := readOperation[pageapi.TerminalListResult](ctx, r, "terminal.list", nil)
 				if err != nil {
 					return Result{}, err
 				}
+				var sb strings.Builder
+				tw := tabwriter.NewWriter(&sb, 0, 4, 2, ' ', 0)
+				_, _ = fmt.Fprintln(tw, "ID\tSTATE\tCWD\tBUSY\tLABELS")
+				for _, t := range list.Terminals {
+					busy := "-"
+					if t.Busy {
+						busy = "yes"
+					}
+					_, _ = fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\n", t.ID, pageTerminalState(t, "exited %d"), cmp.Or(t.LiveCwd, t.Cwd), busy, pageLabels(t.Labels))
+				}
+				_ = tw.Flush()
 				return Result{Message: strings.TrimRight(sb.String(), "\n"), JSON: list}, nil
 			},
 		},
@@ -392,22 +390,22 @@ func typeRun(ctx context.Context, d TerminalDeps, id, text string) error {
 	return nil
 }
 
-// terminalState is "running", or "exited <code>".
-func terminalState(t *v1.Terminal) string {
-	if t.GetState() == v1.TerminalState_TERMINAL_STATE_EXITED {
-		return fmt.Sprintf("exited %d", t.GetExitCode())
+// pageTerminalState is "running", or exited with its code in exited's words.
+func pageTerminalState(t pageapi.Terminal, exited string) string {
+	if t.State == "exited" && t.ExitCode != nil {
+		return fmt.Sprintf(exited, *t.ExitCode)
 	}
-	return "running"
+	return string(t.State)
 }
 
-// formatLabels is "k=v" pairs sorted by key, or "-".
-func formatLabels(l map[string]string) string {
+// pageLabels is "k=v" pairs in the read's order (sorted by name), or "-".
+func pageLabels(l []pageapi.TerminalLabel) string {
 	if len(l) == 0 {
 		return "-"
 	}
-	parts := make([]string, 0, len(l))
-	for _, k := range slices.Sorted(maps.Keys(l)) {
-		parts = append(parts, k+"="+l[k])
+	parts := make([]string, len(l))
+	for i, x := range l {
+		parts[i] = x.Name + "=" + x.Value
 	}
 	return strings.Join(parts, " ")
 }

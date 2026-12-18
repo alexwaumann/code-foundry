@@ -11,6 +11,7 @@ import (
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/internal/publicrecord"
 	"github.com/alexwaumann/code-foundry/internal/store/ember"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
@@ -131,8 +132,12 @@ func RegisterEmber(r *Registry, d EmberDeps) error {
 			Category:     emberCategory,
 			NoKeybinding: true,
 			Run: func(ctx context.Context, c Context, a Args) (Result, error) {
-				v := emberStatusView(d.Ember.Snapshot().Status, d.Ember.Dir(), d.Now())
-				return withRead[pageapi.EmberState](ctx, r, c, "ember.status", a, Result{Message: formatEmberStatus(v)}, nil)
+				// One read, which the text shows and --json is.
+				st, err := readOnce[pageapi.EmberState](ctx, r, c, "ember.status", a, nil)
+				if err != nil {
+					return Result{}, err
+				}
+				return Result{Message: formatEmberStatus(st, d.Now()), JSON: st}, nil
 			},
 		},
 		Command{
@@ -145,9 +150,10 @@ func RegisterEmber(r *Registry, d EmberDeps) error {
 			Category:     emberCategory,
 			NoKeybinding: true,
 			Run: func(ctx context.Context, c Context, a Args) (Result, error) {
+				// The markdown and --json of one snapshot, which ember.board reads too.
 				snap := d.Ember.Snapshot()
-				res := Result{Message: strings.TrimRight(ember.RenderBoard(snap.Tasks, snap.Timers, d.Now(), time.Local), "\n")}
-				return withRead[pageapi.EmberBoardResult](ctx, r, c, "ember.board", a, res, nil)
+				return Result{Message: strings.TrimRight(ember.RenderBoard(snap.Tasks, snap.Timers, d.Now(), time.Local), "\n"),
+					JSON: publicrecord.EmberBoard(snap)}, nil
 			},
 		},
 		Command{
@@ -236,56 +242,8 @@ type EmberRemembered struct {
 	Line string `json:"line" doc:"The line that MEMORY.md got, with its date."`
 }
 
-// emberStatusText is what ember.status's text says.
-type emberStatusText struct {
-	Enabled                bool            `json:"enabled"`
-	ThreadID               string          `json:"threadId,omitempty"`
-	Dir                    string          `json:"dir"`
-	Epoch                  int             `json:"epoch,omitempty"`
-	EpochStartedAt         *time.Time      `json:"epochStartedAt,omitempty"`
-	EpochAgeSeconds        int64           `json:"epochAgeSeconds,omitempty"`
-	ContextTokens          int64           `json:"contextTokens"`
-	EpochContextTokens     int64           `json:"epochContextTokens"`
-	Consolidating          bool            `json:"consolidating,omitempty"`
-	LastConsolidatedAt     *time.Time      `json:"lastConsolidatedAt,omitempty"`
-	LastConsolidationError string          `json:"lastConsolidationError,omitempty"`
-	Counts                 emberCountsText `json:"counts"`
-	OpenTasks              int             `json:"openTasks"`
-
-	// Consolidation is what memory consolidations cost (ember_consolidation_usage.go).
-	Consolidation *EmberConsolidationView `json:"consolidation,omitempty"`
-}
-
-// emberCountsText is the tasks per state.
-type emberCountsText struct {
-	Todo      int `json:"todo"`
-	Doing     int `json:"doing"`
-	Blocked   int `json:"blocked"`
-	Done      int `json:"done"`
-	Cancelled int `json:"cancelled"`
-}
-
-func emberStatusView(s ember.Status, dir string, now time.Time) emberStatusText {
-	v := emberStatusText{
-		Enabled: s.Enabled, ThreadID: s.ThreadID, Dir: dir, Epoch: s.Epoch, ContextTokens: s.ContextTokens,
-		EpochContextTokens: s.EpochContextTokens, Consolidating: s.Consolidating, LastConsolidationError: s.LastConsolidationError,
-		Counts:    emberCountsText{Todo: s.Counts.Todo, Doing: s.Counts.Doing, Blocked: s.Counts.Blocked, Done: s.Counts.Done, Cancelled: s.Counts.Cancelled},
-		OpenTasks: s.Counts.Todo + s.Counts.Doing + s.Counts.Blocked,
-	}
-	v.Consolidation = emberConsolidationView(s)
-	if !s.EpochStartedAt.IsZero() {
-		at := s.EpochStartedAt
-		v.EpochStartedAt, v.EpochAgeSeconds = &at, int64(now.Sub(at)/time.Second)
-	}
-	if !s.LastConsolidatedAt.IsZero() {
-		at := s.LastConsolidatedAt
-		v.LastConsolidatedAt = &at
-	}
-	return v
-}
-
-// formatEmberStatus is ember.status's text.
-func formatEmberStatus(v emberStatusText) string {
+// formatEmberStatus is ember.status's text, of its read.
+func formatEmberStatus(v pageapi.EmberState, now time.Time) string {
 	var b strings.Builder
 	state := "off"
 	if v.Enabled {
@@ -296,19 +254,19 @@ func formatEmberStatus(v emberStatusText) string {
 		b.WriteString("thread: none yet (code-foundry ember enable)\n")
 	} else {
 		epoch := fmt.Sprintf("epoch %d", v.Epoch)
-		if v.EpochStartedAt != nil {
-			epoch += fmt.Sprintf(" since %s (%s)", v.EpochStartedAt.Local().Format("Jan 2 15:04"), ember.Age(time.Duration(v.EpochAgeSeconds)*time.Second))
+		if !v.EpochStartedAt.IsZero() {
+			epoch += fmt.Sprintf(" since %s (%s)", v.EpochStartedAt.Local().Format("Jan 2 15:04"), ember.Age(now.Sub(v.EpochStartedAt).Truncate(time.Second)))
 		}
-		fmt.Fprintf(&b, "thread: %s, %s, context %s of %s tokens\n", v.ThreadID, epoch, compactTokens(v.ContextTokens), compactTokens(v.EpochContextTokens))
+		fmt.Fprintf(&b, "thread: %s, %s, context %s of %s tokens\n", v.ThreadID, epoch, compactTokens(int64(v.ContextTokens)), compactTokens(int64(v.EpochContextTokens)))
 	}
 	c := v.Counts
 	fmt.Fprintf(&b, "tasks: %d doing, %d todo, %d blocked, %d done, %d cancelled\n", c.Doing, c.Todo, c.Blocked, c.Done, c.Cancelled)
 	switch {
 	case v.Consolidating:
 		b.WriteString("a new epoch is being prepared (consolidating its memory)\n")
-	case v.LastConsolidatedAt != nil && v.LastConsolidationError != "":
+	case !v.LastConsolidatedAt.IsZero() && v.LastConsolidationError != "":
 		fmt.Fprintf(&b, "last consolidation %s failed: %s\n", v.LastConsolidatedAt.Local().Format("Jan 2 15:04"), v.LastConsolidationError)
-	case v.LastConsolidatedAt != nil:
+	case !v.LastConsolidatedAt.IsZero():
 		fmt.Fprintf(&b, "last consolidation %s\n", v.LastConsolidatedAt.Local().Format("Jan 2 15:04"))
 	}
 	b.WriteString(emberConsolidationLine(v.Consolidation))
