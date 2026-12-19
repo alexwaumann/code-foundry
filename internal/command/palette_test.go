@@ -34,7 +34,7 @@ var noPalette = []string{
 	"memory.show", "notification.act", "notification.dismiss", "notification.list", "notification.post", "notification.seen", "notification.snooze",
 	"notification.withdraw", "page.check", "page.get", "page.trust.set", "page.update.dismiss",
 	"plugin.act", "plugin.browse", "plugin.dev", "plugin.disable", "plugin.enable",
-	"plugin.env", "plugin.install", "plugin.list", "plugin.logs", "plugin.copy", "plugin.new", "plugin.open", "plugin.restart",
+	"plugin.env", "plugin.install", "plugin.list", "plugin.logs", "plugin.menu", "plugin.copy", "plugin.new", "plugin.open", "plugin.restart",
 	"plugin.secrets.delete", "plugin.secrets.list", "plugin.skills.disable", "plugin.skills.enable", "plugin.surface", "plugin.terminals",
 	"plugin.threads", "plugin.uninstall", "plugin.wakes", "pr.ask", "pr.auto-merge", "pr.checkbox", "pr.checks", "pr.close", "pr.comment", "pr.draft",
 	"pr.explain", "pr.fix.findings", "pr.merge", "pr.ready", "pr.refresh", "pr.reopen", "pr.revert", "pr.review",

@@ -93,9 +93,36 @@ type PluginHostNeed struct {
 
 // PluginCommand is a command that a plugin adds.
 type PluginCommand struct {
-	Name        string `json:"name" doc:"Its whole name: plugin.<plugin>.<command>."`
-	Title       string `json:"title"`
-	Description string `json:"description,omitempty"`
+	Name        string       `json:"name" doc:"Its whole name: plugin.<plugin>.<command>."`
+	Title       string       `json:"title"`
+	Description string       `json:"description,omitempty"`
+	Menus       []PluginMenu `json:"menus" doc:"The app's menus that offer it for their thread or pull request."`
+}
+
+// PluginMenu is a menu of the app's that offers plugins' commands for what it belongs to: a
+// thread's (its header's, its tab's and its sidebar row's) or a pull request's.
+type PluginMenu string
+
+func (PluginMenu) Values() []string { return []string{"thread", "pull-request"} }
+
+// PluginMenuGroup is one plugin's commands in a menu of the app's, for one thread or pull
+// request.
+type PluginMenuGroup struct {
+	Plugin      string              `json:"plugin"`
+	DisplayName string              `json:"displayName"`
+	Commands    []PluginMenuCommand `json:"commands" doc:"In the order that the plugin declares them."`
+}
+
+// PluginMenuCommand is a plugin's command that a menu offers for its thread or pull request.
+type PluginMenuCommand struct {
+	Name    string `json:"name" doc:"Its whole name: plugin.<plugin>.<command>."`
+	Title   string `json:"title"`
+	Confirm bool   `json:"confirm" doc:"It asks the user before it runs."`
+	Arg     string `json:"arg" doc:"Its argument that takes the thread's id or the pull request (owner/name#123)."`
+	// Available is false only while its condition waits on what is not known yet, a pull
+	// request's checks: one that does not hold is not offered at all.
+	Available bool   `json:"available" doc:"False while its condition waits on what is not known yet, such as a pull request's checks. Run then, it says why it cannot."`
+	Reason    string `json:"reason,omitempty" doc:"Why it is not available yet."`
 }
 
 // PluginSkill is a skill that a plugin teaches every thread.

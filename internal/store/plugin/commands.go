@@ -29,6 +29,7 @@ var argIDs = map[pluginsdk.ArgContext]command.IDKind{
 var argContexts = map[pluginsdk.ArgContext]command.ContextField{
 	"": command.NoContext, pluginsdk.ArgContextThread: command.ContextThread, pluginsdk.ArgContextProject: command.ContextProject,
 	pluginsdk.ArgContextWorktree: command.ContextWorktree, pluginsdk.ArgContextTerminal: command.ContextTerminal,
+	pluginsdk.ArgContextPR: command.ContextPullRequest,
 }
 
 // commandsFor maps a manifest's commands onto registry commands, plus a show command per
@@ -42,6 +43,11 @@ func (m *Manager) commandsFor(name string, mf pluginsdk.Manifest) []command.Comm
 			args[i] = command.ArgSpec{
 				Name: a.Name, Type: argTypes[a.Type], Required: a.Required, Description: a.Description,
 				Enum: a.Enum, Default: a.Default, Positional: a.Positional, Context: argContexts[a.Context],
+			}
+			if a.Context == pluginsdk.ArgContextPR {
+				// The thread's pull request is the default after the context's, which only the
+				// plugin store knows: runCommand fills it, and refuses a required one without.
+				args[i].Required = false
 			}
 			if args[i].Type == command.String {
 				args[i].ID = argIDs[a.Context]
@@ -138,12 +144,16 @@ func (m *Manager) runCommand(ctx context.Context, name string, spec pluginsdk.Co
 	if conn == nil {
 		return command.Result{}, command.Failed(pluginDown(why))
 	}
+	raw, err := m.prArgs(spec.Args, uctx, rawArgs(spec.Args, a))
+	if err != nil {
+		return command.Result{}, err
+	}
 	timeout := time.Duration(spec.Timeout()) * time.Second
 	cctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	var res pluginsdk.CommandResult
-	err := conn.Call(cctx, pluginsdk.MethodCommandInvoke, pluginsdk.CommandRequest{
-		Command: spec.Name, Args: rawArgs(spec.Args, a),
+	err = conn.Call(cctx, pluginsdk.MethodCommandInvoke, pluginsdk.CommandRequest{
+		Command: spec.Name, Args: raw,
 		Context: UiContextOf(uctx),
 	}, &res)
 	if err != nil {
@@ -167,6 +177,39 @@ func (m *Manager) runCommand(ctx context.Context, name string, spec pluginsdk.Co
 		out.JSON = res.JSON
 	}
 	return out, nil
+}
+
+// prArgs fills the pr args of a call: the value given or the context's pull request tab
+// (parsed when the registry took it), else the thread's first pull request, spelled
+// owner/name#123. A required one with none, or a context value that is no pull request,
+// is the caller's error.
+func (m *Manager) prArgs(specs []pluginsdk.ArgSpec, uctx command.Context, raw map[string]string) (map[string]string, error) {
+	for _, s := range specs {
+		if s.Context != pluginsdk.ArgContextPR {
+			continue
+		}
+		v := raw[s.Name]
+		if v == "" {
+			if pr, ok := m.factEnv(uctx).contextPR(); ok {
+				v = command.PullRequestRef(pr.Slug, pr.Number)
+			} else if uctx.ActivePullRequest != "" {
+				v = uctx.ActivePullRequest
+			}
+		}
+		if v == "" {
+			if s.Required {
+				return nil, command.InvalidArg(s.Name, "missing --%s (default: %s; there is none)", s.Name, command.ContextPullRequest.Describe())
+			}
+			delete(raw, s.Name)
+			continue
+		}
+		ref, err := command.NormalizePullRequestRef(v)
+		if err != nil {
+			return nil, command.InvalidArg(s.Name, "%v", err)
+		}
+		raw[s.Name] = ref
+	}
+	return raw, nil
 }
 
 // pluginDown is a command's failure because its plugin is not running: it reads as why

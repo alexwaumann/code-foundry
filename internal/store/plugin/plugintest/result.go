@@ -199,6 +199,7 @@ func fill(m protoreflect.Message, n int) {
 var texts = map[protoreflect.FullName]pageapi.Enum{
 	"codefoundry.v1.ActivityStats.commits_source":        pageapi.CommitsSource(""),
 	"codefoundry.v1.InstalledSkill.scope":                pageapi.SkillScope(""),
+	"codefoundry.v1.PluginCommand.menus":                 pageapi.PluginMenu(""),
 	"codefoundry.v1.PluginInstall.kind":                  pageapi.PluginSourceKind(""),
 	"codefoundry.v1.PluginSurface.placements":            pageapi.PluginPlacement(""),
 	"codefoundry.v1.PluginSurface.scope":                 pageapi.PluginScope(""),

@@ -20,10 +20,10 @@
  */
 import { statSync } from "node:fs";
 import { posix } from "node:path";
-import type { MessageInitShape } from "@bufbuild/protobuf";
+import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
-import { ArgType, CallOrigin, type UiContext } from "../src/gen/codefoundry/v1/command_pb";
+import { ArgType, CallOrigin, UiContextSchema, type UiContext } from "../src/gen/codefoundry/v1/command_pb";
 import {
   PluginDevBuildState,
   PluginInstallPhase,
@@ -49,14 +49,28 @@ import type { DeclaredArg, DeclaredCommand } from "./gen";
 import type { InvokeOut } from "./gitops";
 import { goJSON } from "./goJson";
 import { Hub } from "./hub";
-import { askingThread, confirmDigest as confirmDigestOf, goQuote, type CallContext } from "./invoke";
+import { askingThread, confirmDigest as confirmDigestOf, goQuote, normalizePullRequestRef, type CallContext } from "./invoke";
 import { pageReadFailed } from "./pageReadFailed";
 import type { PageCaller } from "./pageResources";
 import { predicateIssues } from "./pluginPredicate";
 import { loadManifest, readManifest, type PluginSource, type UpdateNeed } from "./pluginSource";
 import { ACME_REGISTRY, FIXTURE_REGISTRY, MockRegistry, newer, sourceLabel, type Entry, type PluginEventInit } from "./pluginRegistry";
 import { frontendOnly, PagePreferences, pageView, placeTarget, type PageContext, type TargetDeps } from "./pluginPages";
-import { consentText, devFolder, displayName, HELLO_DEV_PATH, helloManifest, manifest, originWords, skillName, wakeSubscribeLine, type Manifest, type ManifestSurface } from "./pluginManifests";
+import {
+  consentText,
+  devFolder,
+  displayName,
+  HELLO_DEV_PATH,
+  helloManifest,
+  manifest,
+  originWords,
+  skillName,
+  wakeSubscribeLine,
+  type Manifest,
+  type ManifestSurface,
+  type PluginMenuCommandJSON,
+  type PluginMenuGroupJSON,
+} from "./pluginManifests";
 import { backendOf, HELLO_TERMINAL, HELLO_THREAD, SurfaceInstance, type PageHost, type SurfaceUpdateInit } from "./plugins";
 import { threadsWords } from "./pluginFormat";
 import { describeWake, HelloTicker, resolveWake, type WakePlugin } from "./pluginWakes";
@@ -300,6 +314,7 @@ function seedPlugins(): { plugins: MockPlugin[]; rows: Map<string, Row> } {
     sessionEnv: true,
     surfaces: [{ id: "access", title: "Data access", icon: "database", scope: "global", entry: "ui/index.html" }],
   });
+  const threadArg = { name: "thread", context: "thread", description: "The thread" };
   const crasher = manifest({ name: "crasher", displayName: "Crasher", version: "0.0.1", description: "Exits at start: a plugin the daemon keeps restarting." });
   const watcher = manifest({
     name: "test-watcher",
@@ -312,6 +327,12 @@ function seedPlugins(): { plugins: MockPlugin[]; rows: Map<string, Row> } {
     skillList: [
       { folder: "test-watcher", description: "Run the tests, read failures, and wait for a run to finish instead of polling." },
       { folder: "setup", description: "Find and set the test command for a project." },
+    ],
+    // In every thread's menu (Plugins ▸), as the sketches show them.
+    commands: [
+      { name: "run", title: "Run Tests Now", description: "Run the tests in a thread's worktree now.", args: [threadArg], menus: ["thread"] },
+      { name: "send-failures", title: "Send Test Failures to Claude", description: "Send the last run's failures to a thread.", args: [threadArg], menus: ["thread"] },
+      { name: "stop", title: "Stop Watching", description: "Stop running a thread's tests on change.", confirm: "Stop watching this thread's tests?", args: [threadArg], menus: ["thread"] },
     ],
   });
   const hello = helloManifest();
@@ -403,6 +424,7 @@ interface Instance {
 /** commandToProto: a context-bound arg's description, as List gives it, says its default (ContextField.Describe). */
 function listed(desc: string, context: string | undefined): string {
   if (!context || desc.includes("(default:")) return desc;
+  if (context === "pr") return `${desc} (default: the pull request tab, else the active thread's pull request)`;
   return `${desc} (default: the active ${context})`;
 }
 
@@ -566,7 +588,7 @@ export class MockPlugins {
       // pluginsdk's initialize answer: ping, surfaces when it declares some; kept from the last start.
       capabilities: p.caps ?? [],
       minHostVersion: m.minHostVersion ?? "",
-      commands: m.commands.map((c) => ({ name: `plugin.${p.name}.${c.name}`, title: c.title, description: c.description })),
+      commands: m.commands.map((c) => ({ name: `plugin.${p.name}.${c.name}`, title: c.title, description: c.description, menus: [...(c.menus ?? [])] })),
       surfaces: m.surfaces.map((s) => {
         const a = ctx !== undefined ? this.surfaceAvailable(p, s, ctx === "none" ? undefined : ctx) : undefined;
         return {
@@ -2052,7 +2074,7 @@ export class MockPlugins {
         const declArgs: Record<string, DeclaredArg> = {};
         for (const a of c.args ?? []) {
           const type = ARG_TYPES[a.type ?? ""] ?? ArgType.STRING;
-          const context = (["thread", "project", "worktree", "terminal"] as const).find((x) => x === a.context);
+          const context = (["thread", "project", "worktree", "terminal", "pr"] as const).find((x) => x === a.context);
           const id = type === ArgType.STRING && (a.context === "thread" || a.context === "terminal") ? a.context : undefined;
           args.push({
             name: a.name,
@@ -2065,7 +2087,8 @@ export class MockPlugins {
             ...(id ? { id: true } : {}),
             ...(context ? { contextBound: true } : {}),
           });
-          declArgs[a.name] = { ...(context ? { context } : {}), ...(a.required ? { required: true } : {}), ...(id ? { id } : {}) };
+          // A pr arg's last default, the thread's pull request, is the plugin store's (prArgs), which refuses a required one without.
+          declArgs[a.name] = { ...(context ? { context } : {}), ...(a.required && context !== "pr" ? { required: true } : {}), ...(id ? { id } : {}) };
         }
         const when = c.when ?? "";
         out.push({
@@ -2088,10 +2111,63 @@ export class MockPlugins {
     return out;
   }
 
+  /** contextPR: the context's pull request tab, else its thread's first pull request; "" for none. */
+  private contextPR(ctx: UiContext | undefined): string {
+    if (ctx?.activePullRequest) return ctx.activePullRequest;
+    const pr = this.env(ctx).thread?.pr;
+    return pr ? `${pr.slug.toLowerCase()}#${String(pr.number)}` : "";
+  }
+
+  /** prArgs: a command's pr args filled from the context, else the thread's pull request, and checked. */
+  private prArgs(name: string, cmd: string, ctx: UiContext | undefined, a: Record<string, string>): Record<string, string> {
+    const spec = this.plugins.get(name)?.manifest.commands.find((c) => c.name === cmd);
+    const prArgs = new Set((spec?.args ?? []).filter((arg) => arg.context === "pr").map((arg) => arg.name));
+    const out = Object.fromEntries(Object.entries(a).filter(([k]) => !prArgs.has(k)));
+    for (const arg of spec?.args ?? []) {
+      if (arg.context !== "pr") continue;
+      const v = a[arg.name] || this.contextPR(ctx);
+      if (!v) {
+        if (arg.required) throw new CommandError("invalid", `missing --${arg.name} (default: the pull request tab, else the active thread's pull request; there is none)`);
+        continue;
+      }
+      try {
+        out[arg.name] = normalizePullRequestRef(v);
+      } catch (err) {
+        throw new CommandError("invalid", (err as Error).message);
+      }
+    }
+    return out;
+  }
+
+  /**
+   * Manager.Menu: what a thread's menu (item: its id) or a pull request's (owner/name#123)
+   * offers of the enabled plugins' commands, by plugin (display name order), each in the
+   * manifest's order: those that list the menu and whose when clause holds for the item.
+   */
+  menu(menu: "thread" | "pull-request", item: string): PluginMenuGroupJSON[] {
+    const ctx = create(UiContextSchema, menu === "pull-request" ? { activePullRequest: item } : { activeThreadId: item });
+    const want = menu === "pull-request" ? "pr" : "thread";
+    const out: PluginMenuGroupJSON[] = [];
+    for (const p of this.plugins.values()) {
+      if (!p.enabled || p.loadErr) continue;
+      const commands: PluginMenuCommandJSON[] = [];
+      for (const c of p.manifest.commands) {
+        const arg = c.args?.find((x) => x.context === want);
+        if (!arg || !(c.menus ?? []).includes(menu)) continue;
+        const a = this.evalWhen(c.when ?? "", ctx);
+        if (!a.ok && !a.unknown) continue;
+        commands.push({ name: `plugin.${p.name}.${c.name}`, title: c.title, confirm: (c.confirm ?? "") !== "", arg: arg.name, available: a.ok, ...(a.ok ? {} : { reason: a.reason }) });
+      }
+      if (commands.length > 0) out.push({ plugin: p.name, displayName: displayName(p.manifest), commands });
+    }
+    return out.sort((x, y) => x.displayName.toLowerCase().localeCompare(y.displayName.toLowerCase()) || x.plugin.localeCompare(y.plugin));
+  }
+
   /** runCommand: refused while the plugin is not running; else what the plugin answers. */
-  private runCommand(name: string, cmd: string, ctx: UiContext | undefined, a: Record<string, string>): string | Promise<InvokeOut> {
+  private runCommand(name: string, cmd: string, ctx: UiContext | undefined, given: Record<string, string>): string | Promise<InvokeOut> {
     const p = this.plugins.get(name);
     if (p?.state !== PluginState.RUNNING) throw new CommandError("unavailable", this.commandDown(p, name), true);
+    const a = this.prArgs(name, cmd, ctx, given);
     // hello's greet and minimal's hello: the greeting, and its JSON for --json.
     const greeting = (who: string) => Promise.resolve({ message: `Hello, ${who}!`, resultJson: JSON.stringify({ greeting: `Hello, ${who}!` }) });
     if (name === "minimal" && cmd === "hello") return greeting(a.name ?? "");
@@ -2101,6 +2177,11 @@ export class MockPlugins {
     switch (cmd) {
       case "greet":
         return greeting(a.name ?? "");
+      case "greet-pr": {
+        if (!a.pr) throw new CommandError("unavailable", "no pull request: run it from a pull request's menu, or pass --pr owner/name#123", true);
+        const said = `Hello, ${a.pr}!`;
+        return Promise.resolve({ message: said, resultJson: JSON.stringify({ greeting: said, pr: a.pr }) });
+      }
       case "send":
         this.deps.sendToThread(thread, a.text || "Hello from the hello plugin.");
         return `sent: sent to thread ${thread}`;

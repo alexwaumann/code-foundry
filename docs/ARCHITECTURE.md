@@ -1938,7 +1938,12 @@ built: `docs/notes/plugins-1-core.md` through `plugins-14-flag-guidance.md`.
   is missing from a list that was cut off, could not be read again, or is of the commit
   before a push is unknown, never absent, while one that is in it counts. A failed read is
   tried again at growing intervals while a client asks, and `AvailabilityChanged` tells the
-  clients when to.
+  clients when to. A command's `menus` offers it in a thread's or a pull request's menu:
+  `plugin.menu` (the plugin store's `Menu`) evaluates each such command's `when` for the
+  item clicked, not the window's selection, and answers by plugin; a false one is left out,
+  an unknown one is listed as not available yet. A `pr` context arg and the `pr.checks`
+  facts read the context's pull request (`UiContext.active_pull_request`, `--context-pr`),
+  else the thread's first.
 * **Surfaces.** An instance per scope value (`<plugin>/<surface>/<global | thread:id |
   project:id | worktree:path | item:id | pr:owner/repo#n>`), opened on the first watcher, closed
   10 minutes after the last (`idle`), or at once when its thread or project goes

@@ -270,7 +270,11 @@ func pluginToProto(p plugin.Plugin) *v1.Plugin {
 	}
 	fillInstall(out, p)
 	for _, c := range mf.Commands {
-		out.Commands = append(out.Commands, &v1.PluginCommand{Name: plugin.Prefix(p.Name) + c.Name, Title: c.Title, Description: c.Description})
+		menus := make([]string, len(c.Menus))
+		for i, m := range c.Menus {
+			menus[i] = string(m)
+		}
+		out.Commands = append(out.Commands, &v1.PluginCommand{Name: plugin.Prefix(p.Name) + c.Name, Title: c.Title, Description: c.Description, Menus: menus})
 	}
 	for _, s := range mf.Surfaces {
 		scope, placements := s.Scope, s.Placement

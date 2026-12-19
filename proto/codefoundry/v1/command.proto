@@ -55,6 +55,10 @@ message UiContext {
   // page): Invoke refuses the call PermissionDenied, with a PageAccess detail, unless the
   // page is trusted. Empty for a call that comes from no page.
   string page_path = 9;
+  // The pull request tab that is active, "owner/name#123": the GUI's focused tab, or the
+  // CLI's --context-pr. A plugin command's pr arg defaults to it, else to the active
+  // thread's pull request.
+  string active_pull_request = 10;
 }
 
 enum ArgType {

@@ -29,6 +29,25 @@ export interface ManifestCommand {
   args?: ManifestArg[];
   confirm?: string;
   when?: string;
+  /** The app's menus that offer it: "thread", "pull-request". */
+  menus?: string[];
+}
+
+/** pageapi.PluginMenuCommand: a plugin command a menu offers (plugin.menu --json). */
+export interface PluginMenuCommandJSON {
+  name: string;
+  title: string;
+  confirm: boolean;
+  arg: string;
+  available: boolean;
+  reason?: string;
+}
+
+/** pageapi.PluginMenuGroup: one plugin's commands in a menu. */
+export interface PluginMenuGroupJSON {
+  plugin: string;
+  displayName: string;
+  commands: PluginMenuCommandJSON[];
 }
 
 export interface ManifestSurface {

@@ -31,6 +31,7 @@ The copy has independent settings and data. App upgrades leave your files alone.
       "description": "Rerun the failed jobs of the thread's pull request's latest run.",
       "when": "\"github-actions\" in pr.checks.provider",
       "timeoutSeconds": 60,
+      "menus": ["thread"],
       "args": [{ "name": "thread", "context": "thread", "description": "The thread (default: the active one)" }]
     },
     {
@@ -140,6 +141,7 @@ Each becomes `plugin.<name>.<command>`: a palette entry under the display name, 
 | `when` | A clause (below) deciding where the command is available; elsewhere it is unavailable, and running it says why. Default: always. |
 | `confirm` | Makes it ask first: the host shows this text and runs it only on yes; the CLI needs `--yes`. A button or a call of the plugin can say yes to it (`host-api.md`, "When to say yes"). `{arg}` placeholders take the arg's value after defaults (a bool `true`/`false`); an arg neither given nor defaulted shows `(none)`. The text is rendered before the plugin runs, so it cannot name what the plugin would pick ("the newest run"): word it to read well with `(none)`, or leave the placeholder out. |
 | `timeoutSeconds` | How long one run may take: default 30, at most 600. |
+| `menus` | Optional: also offer it in these menus, under Plugins ▸ and the display name: `thread` (a thread's ⋯, its tab's and its sidebar row's right-click menus) or `pull-request` (a pull request's ⋯). Each needs an arg with the matching context (`thread`, `pr`), which takes the thread or pull request clicked, and `when` is read for that item: a menu leaves the command out where the clause is false, and shows it where it is not known yet (it says why when picked). |
 | `args` | Below. |
 
 Args (`pluginsdk.ArgSpec`); values reach the handler as strings in `req.Args`
@@ -153,7 +155,7 @@ Args (`pluginsdk.ArgSpec`); values reach the handler as strings in `req.Args`
 | `default` | A default value (in `enum` for an enum). Not with `required`. |
 | `required` | The command refuses to run without it. |
 | `positional` | Also takes a bare word on the CLI, in declaration order: `plugin gh-actions cancel 123`. One word each: quote text with spaces (`plugin notes add "buy milk"`). |
-| `context` | `thread`, `project`, `worktree` or `terminal` (string and path args only): defaults to the caller's active one (the GUI's selection, `--context-thread` on the CLI, or `$CODE_FOUNDRY_THREAD` in a thread). A thread or terminal id given as a unique suffix (`c820`) is resolved to the full id, also in `req.Context`. |
+| `context` | `thread`, `project`, `worktree`, `terminal` (string and path args only) or `pr` (string only): defaults to the caller's active one (the GUI's selection, `--context-thread` on the CLI, or `$CODE_FOUNDRY_THREAD` in a thread). A thread or terminal id given as a unique suffix (`c820`) is resolved to the full id, also in `req.Context`. A `pr` arg is a pull request as `owner/name#123` (a pull request URL is taken too and becomes that form); it defaults to the pull request tab in focus (`--context-pr owner/name#123` on the CLI), else the active thread's first pull request. |
 | `description` | The flag's help. |
 
 The command also gets the caller's context in `req.Context` (`ThreadID`, `ProjectID`,
@@ -323,12 +325,16 @@ Host facts (this build): {{cf.facts}}.
 | `thread.pr`, `thread.pr.url` (list), `thread.pr.number`, `thread.pr.repo` | the thread has a pull request; the thread's pull requests: its branch's first, then ones Claude linked |
 | `project`, `project.id`, `.name`, `.repo` (`owner/name`), `.git` | the context's project, else the thread's |
 | `workspace`, `workspace.id` | the context's workspace, else the thread's |
-| `pr.checks` (any), `pr.checks.provider`, `.app`, `.name`, `.workflow`, `.url`, `.conclusion` (lists) | the checks of the thread's first pull request. `provider` is the GitHub App's slug (`github-actions`), `github-actions` for an Actions URL, else `status` (a commit status: Jenkins and other external CI); `pluginsdk.CheckProvider` computes it the same way. `.conclusion` is `success`, `failure`, `neutral`, `cancelled`, `timed-out`, `action-required`, `skipped`, `stale` or `startup-failure` |
+| `pr.checks` (any), `pr.checks.provider`, `.app`, `.name`, `.workflow`, `.url`, `.conclusion` (lists) | the checks of the context's pull request (the pull request tab in focus or clicked, `--context-pr`), else of the thread's first pull request. `provider` is the GitHub App's slug (`github-actions`), `github-actions` for an Actions URL, else `status` (a commit status: Jenkins and other external CI); `pluginsdk.CheckProvider` computes it the same way. `.conclusion` is `success`, `failure`, `neutral`, `cancelled`, `timed-out`, `action-required`, `skipped`, `stale` or `startup-failure` |
 | `<plugin>.<key>` | what a plugin set with `Host.SetContext` (`reference/host-api.md`): the thread's value, else the project's, else the global one |
 
 Examples: `thread.pr`, `project.repo == "acme/api"`, `!thread || thread.status == "idle"`,
 `gh-actions.failing` (a fact the plugin sets per thread), `"status" in pr.checks.provider
 && pr.checks.url =~ /jenkins\.acme\.com/`.
+
+What a menu offers an item, as the GUI asks for it: `code-foundry plugin menu --thread <id>`
+or `--repo owner/name --number 123` (`--json`: the groups by display name, each command with
+its arg and whether it is available yet).
 
 Check availability from the CLI: `code-foundry commands --context-thread <id>` (the
 AVAILABLE column: yes or no), `code-foundry plugin list --context-thread <id>`

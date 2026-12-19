@@ -149,6 +149,9 @@ type Context struct {
 	// workspace, or the workspace a composer or page is for). Empty for a project
 	// thread and, unless --context-workspace is given, from the CLI.
 	ActiveWorkspaceID string
+	// ActivePullRequest is the pull request tab the caller is on, "owner/name#123": the
+	// GUI's focused tab, or the CLI's --context-pr. Empty otherwise.
+	ActivePullRequest string
 	// CallerThreadID is ActiveThreadID as the caller sent it, before Invoke overlaid an
 	// explicit thread arg (--id): the thread a CLI call runs in ($CODE_FOUNDRY_THREAD),
 	// or the GUI's active thread. Invoke sets it for ConfirmIf, DynamicConfirm and Run;
@@ -210,6 +213,9 @@ const (
 	ContextProject
 	// ContextWorktree is Context.ActiveWorktreePath.
 	ContextWorktree
+	// ContextPullRequest is Context.ActivePullRequest ("owner/name#123"). An explicit
+	// value is checked and spelled as ParsePullRequestRef has it.
+	ContextPullRequest
 )
 
 // Get returns field f of c.
@@ -223,6 +229,8 @@ func (c Context) Get(f ContextField) string {
 		return c.ActiveProjectID
 	case ContextWorktree:
 		return c.ActiveWorktreePath
+	case ContextPullRequest:
+		return c.ActivePullRequest
 	default:
 		return ""
 	}
@@ -239,6 +247,8 @@ func (c Context) With(f ContextField, v string) Context {
 		c.ActiveProjectID = v
 	case ContextWorktree:
 		c.ActiveWorktreePath = v
+	case ContextPullRequest:
+		c.ActivePullRequest = v
 	}
 	return c
 }
@@ -254,6 +264,8 @@ func (f ContextField) Describe() string {
 		return "the active project"
 	case ContextWorktree:
 		return "the active worktree"
+	case ContextPullRequest:
+		return "the pull request tab, else the active thread's pull request"
 	default:
 		return ""
 	}
@@ -287,7 +299,7 @@ var argNamePattern = regexp.MustCompile(`^[a-z][a-z0-9]*(-[a-z0-9]+)*$`)
 // ReservedArgNames are CLI flags every generated verb has; commands may not use them.
 var ReservedArgNames = []string{
 	"json", "help", "h", "yes",
-	"context-terminal", "context-thread", "context-project", "context-worktree", "context-workspace",
+	"context-terminal", "context-thread", "context-project", "context-worktree", "context-workspace", "context-pr",
 }
 
 // Sentinel errors. Use errors.Is; internal/api maps them to Connect codes.

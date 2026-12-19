@@ -3283,6 +3283,32 @@
       "noPalette": true
     },
     {
+      "name": "plugin.menu",
+      "title": "List Plugin Menu Commands",
+      "description": "List the plugin commands that the menu of a thread (--thread) or of a pull request (--repo, --number) offers, by plugin: those whose plugin lists that menu and whose condition holds for that thread or pull request. One whose condition waits on the pull request's checks is listed as not available yet. Run one with the item in its arg.",
+      "category": "Plugin",
+      "args": [
+        {
+          "name": "thread",
+          "type": "ARG_TYPE_STRING",
+          "description": "The thread whose menu it is (or a unique suffix of 4+ characters)",
+          "id": true
+        },
+        {
+          "name": "repo",
+          "type": "ARG_TYPE_STRING",
+          "description": "The repository (owner/name) of the pull request whose menu it is, with --number"
+        },
+        {
+          "name": "number",
+          "type": "ARG_TYPE_INT",
+          "description": "The number of that pull request"
+        }
+      ],
+      "readOnly": true,
+      "noPalette": true
+    },
+    {
       "name": "plugin.secrets.list",
       "title": "List Plugin Secrets",
       "description": "List the names of the secrets a plugin keeps in the Keychain (service code-foundry-plugin), never their values.",

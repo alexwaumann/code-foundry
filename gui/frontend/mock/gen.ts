@@ -32,7 +32,7 @@ export function daemonCommand(name: string): Command | undefined {
 /** One arg's part of what the registry declares beyond the listing (cmd/mockgen DeclaredArg). */
 export interface DeclaredArg {
   /** ArgSpec.Context: the context field the arg defaults from and stands in for. */
-  context?: "terminal" | "thread" | "project" | "worktree";
+  context?: "terminal" | "thread" | "project" | "worktree" | "pr";
   /** ArgSpec.Required as declared: the listing sends a required context-bound arg as not required. */
   required?: boolean;
   /** ArgSpec.ID: the kind of id it holds, a key of ID_KINDS. */

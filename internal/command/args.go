@@ -142,10 +142,12 @@ func (s ArgSpec) validate() error {
 		return errors.New("an enum arg listed by a function cannot have a default")
 	case s.Required && s.Default != "":
 		return errors.New("required arg cannot have a default")
-	case s.Context < NoContext || s.Context > ContextWorktree:
+	case s.Context < NoContext || s.Context > ContextPullRequest:
 		return fmt.Errorf("unknown context field %d", s.Context)
 	case s.Context != NoContext && s.Type != String && s.Type != Path:
 		return errors.New("context-bound arg must be a string or path")
+	case s.Context == ContextPullRequest && (s.Type != String || s.ID != NoID):
+		return errors.New("a pull request arg is a string and no id")
 	case s.DefaultToCwd && s.Type != Path && s.ID != ProjectID:
 		return errors.New("only a path or project arg can default to the working directory")
 	case s.DefaultToThreadEnv && (s.Type != String || s.Context != NoContext || s.Default != ""):
@@ -378,6 +380,9 @@ func (s ArgSpec) parse(v string) (any, error) {
 		}
 		return strings.Join(paths, "\n"), nil
 	default:
+		if s.Context == ContextPullRequest {
+			return NormalizePullRequestRef(v)
+		}
 		return v, nil
 	}
 }

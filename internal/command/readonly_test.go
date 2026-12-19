@@ -40,7 +40,7 @@ var readOnly = []string{
 	"ember.followup.list",
 	"ember.memory.list", "ember.recall", "ember.request.list", "ember.request.messages", "ember.request.show", "ember.status", "ember.task.list", "ember.task.show", "ember.task.versions",
 	"memory.show", "notification.list", "page.check", "page.get",
-	"plugin.env", "plugin.list", "plugin.logs", "plugin.secrets.list", "plugin.terminals", "plugin.threads", "plugin.wakes",
+	"plugin.env", "plugin.list", "plugin.logs", "plugin.menu", "plugin.secrets.list", "plugin.terminals", "plugin.threads", "plugin.wakes",
 	"pr.checks",
 	"project.list",
 	"settings.get", "settings.path",

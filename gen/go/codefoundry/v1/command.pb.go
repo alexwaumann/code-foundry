@@ -160,9 +160,13 @@ type UiContext struct {
 	// The page a call comes from (PageAccess.path; the GUI's bridge host sets it, never the
 	// page): Invoke refuses the call PermissionDenied, with a PageAccess detail, unless the
 	// page is trusted. Empty for a call that comes from no page.
-	PagePath      string `protobuf:"bytes,9,opt,name=page_path,json=pagePath,proto3" json:"page_path,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	PagePath string `protobuf:"bytes,9,opt,name=page_path,json=pagePath,proto3" json:"page_path,omitempty"`
+	// The pull request tab that is active, "owner/name#123": the GUI's focused tab, or the
+	// CLI's --context-pr. A plugin command's pr arg defaults to it, else to the active
+	// thread's pull request.
+	ActivePullRequest string `protobuf:"bytes,10,opt,name=active_pull_request,json=activePullRequest,proto3" json:"active_pull_request,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *UiContext) Reset() {
@@ -247,6 +251,13 @@ func (x *UiContext) GetOrigin() CallOrigin {
 func (x *UiContext) GetPagePath() string {
 	if x != nil {
 		return x.PagePath
+	}
+	return ""
+}
+
+func (x *UiContext) GetActivePullRequest() string {
+	if x != nil {
+		return x.ActivePullRequest
 	}
 	return ""
 }
@@ -1072,7 +1083,7 @@ var File_codefoundry_v1_command_proto protoreflect.FileDescriptor
 
 const file_codefoundry_v1_command_proto_rawDesc = "" +
 	"\n" +
-	"\x1ccodefoundry/v1/command.proto\x12\x0ecodefoundry.v1\"\x82\x03\n" +
+	"\x1ccodefoundry/v1/command.proto\x12\x0ecodefoundry.v1\"\xb2\x03\n" +
 	"\tUiContext\x12,\n" +
 	"\x12active_terminal_id\x18\x01 \x01(\tR\x10activeTerminalId\x12(\n" +
 	"\x10active_thread_id\x18\x02 \x01(\tR\x0eactiveThreadId\x12*\n" +
@@ -1082,7 +1093,9 @@ const file_codefoundry_v1_command_proto_rawDesc = "" +
 	"activeView\x12.\n" +
 	"\x13active_workspace_id\x18\x06 \x01(\tR\x11activeWorkspaceId\x122\n" +
 	"\x06origin\x18\b \x01(\x0e2\x1a.codefoundry.v1.CallOriginR\x06origin\x12\x1b\n" +
-	"\tpage_path\x18\t \x01(\tR\bpagePathJ\x04\b\a\x10\bR\x17active_session_rendered\"\xd4\x03\n" +
+	"\tpage_path\x18\t \x01(\tR\bpagePath\x12.\n" +
+	"\x13active_pull_request\x18\n" +
+	" \x01(\tR\x11activePullRequestJ\x04\b\a\x10\bR\x17active_session_rendered\"\xd4\x03\n" +
 	"\aArgSpec\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12+\n" +
 	"\x04type\x18\x02 \x01(\x0e2\x17.codefoundry.v1.ArgTypeR\x04type\x12\x1a\n" +

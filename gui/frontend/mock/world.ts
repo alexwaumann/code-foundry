@@ -6544,6 +6544,7 @@ export class World {
             activeWorktreePath: ctx.activeWorktreePath,
             activeView: ctx.activeView,
             activeWorkspaceId: ctx.activeWorkspaceId,
+            activePullRequest: ctx.activePullRequest,
           }
         : null,
       args: raw,

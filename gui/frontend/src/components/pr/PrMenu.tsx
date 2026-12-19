@@ -14,7 +14,9 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { PluginsSubmenu } from "@/components/plugins/PluginsSubmenu";
 import { FETCH_AGE } from "@/components/prs/format";
+import { dropdownMenuKit } from "@/components/thread/menuKit";
 import { Tip } from "@/components/ui/tooltip";
 import { formatChord } from "@/keys/chord";
 import { useNow } from "@/lib/clock";
@@ -164,8 +166,8 @@ function LinkToThread({ prRef, onDone }: { prRef: PrRef; onDone: () => void }) {
 
 /**
  * The header's ⋯ menu: Start a thread (Ask a question, Explain this PR, Fix findings), This
- * pull request (Convert to draft, Close or Reopen pull request, each when allowed, and Link
- * to thread), Open on GitHub, Copy link and Copy branch name, then Refresh with how fresh the
+ * pull request (Convert to draft, Close or Reopen pull request, each when allowed, Link
+ * to thread, and Plugins ▸ when a plugin offers a command for it: PluginsSubmenu), Open on GitHub, Copy link and Copy branch name, then Refresh with how fresh the
  * copy is. Every action is a registry command or a store action. Ask a question opens the
  * surface's composer (onAsk), or focuses it again when it is open; Explain, Fix findings,
  * Convert to draft, Close (after pr.close's own confirmation), Reopen and a link run at
@@ -349,6 +351,7 @@ export function PrMenu({ prRef, detail, onAsk }: { prRef: PrRef; detail: PullReq
           </DropdownMenuItem>
         )}
         <LinkToThread prRef={prRef} onDone={close} />
+        <PluginsSubmenu menu="pr" item={`${prRef.slug.toLowerCase()}#${String(prRef.number)}`} kit={dropdownMenuKit} trigger={<Item title="Plugins" />} testId="pr-menu-plugins" />
         <DropdownMenuSeparator />
         <DropdownMenuItem data-testid="pr-menu-open" onSelect={() => void openUrl(url)}>
           <Item title="Open on GitHub" />

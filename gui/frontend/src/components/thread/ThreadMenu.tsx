@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { PluginsSubmenu } from "@/components/plugins/PluginsSubmenu";
 import { MoveToSpaceItems, ThreadSurfaceItems } from "@/components/shell/ThreadSurfaceItems";
 import { formatChord } from "@/keys/chord";
 import { closeThreadAction, type LinkedAction } from "@/shell/linked";
@@ -11,7 +12,8 @@ import { ThreadMenuItems } from "./ThreadMenuItems";
 /**
  * The thread's one menu (docs/notes/shell-model.md, "The thread's header"), as the header's
  * "…" and a right click on the thread's tab both show it: for a preview tab, Keep open
- * (tab.keep), then Open ▸ (its surfaces, shell/linked.ts), Move to space ▸, the thread's own
+ * (tab.keep), then Open ▸ (its surfaces, shell/linked.ts), Move to space ▸, Plugins ▸ (the plugin
+ * commands offered for this thread, PluginsSubmenu; absent when there are none), the thread's own
  * items (the sidebar row's, ThreadMenuItems: rename, pin, snooze, archive, …, fork, remove), with
  * Close (thread.close: its tab leaves the space) after Archive. `preview`: the id of the thread's
  * tab when it is a preview. `onPick` runs an Open ▸ item or Close. `afterClose`: what follows
@@ -45,6 +47,7 @@ export function ThreadMenuBody({ threadId, spaceId, preview, kit, onPick, afterC
           <MoveToSpaceItems threadId={threadId} kit={kit} />
         </kit.SubContent>
       </kit.Sub>
+      <PluginsSubmenu menu="thread" item={threadId} kit={kit} />
       <kit.Separator />
       <ThreadMenuItems
         id={threadId}

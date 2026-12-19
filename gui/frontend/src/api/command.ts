@@ -95,6 +95,8 @@ export interface UiContextView {
   origin?: "page" | "plugin";
   /** The page a page with no thread is (its PageAccess.path): the daemon runs its call only while the page may use Code Foundry. */
   pagePath?: string;
+  /** The pull request tab the user is on, owner/name#123 (a plugin command's pr arg defaults to it); absent for none. */
+  activePullRequest?: string;
 }
 
 export interface InvokeResultView {
@@ -173,6 +175,7 @@ export function toUiContext(ctx: UiContextView): UiContext {
     activeWorkspaceId: ctx.activeWorkspaceId,
     origin: ctx.origin === "page" ? CallOrigin.PAGE : ctx.origin === "plugin" ? CallOrigin.PLUGIN : CallOrigin.UNSPECIFIED,
     pagePath: ctx.pagePath ?? "",
+    activePullRequest: ctx.activePullRequest ?? "",
   });
 }
 

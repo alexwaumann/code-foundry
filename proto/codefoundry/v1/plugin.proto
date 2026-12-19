@@ -145,6 +145,8 @@ message PluginCommand {
   string name = 1;
   string title = 2;
   string description = 3;
+  // The app's menus that offer it for their item: "thread", "pull-request".
+  repeated string menus = 4;
 }
 
 // PluginSkill is one of the skills a plugin's package teaches every thread.

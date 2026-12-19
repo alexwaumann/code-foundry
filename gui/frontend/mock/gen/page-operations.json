@@ -4559,6 +4559,10 @@
           "name": "description",
           "type": "string",
           "optional": true
+        },
+        {
+          "name": "menus",
+          "type": "PluginMenu[]"
         }
       ]
     },
@@ -4963,6 +4967,12 @@
         "stderr",
         "build",
         "host"
+      ]
+    },
+    "PluginMenu": {
+      "values": [
+        "thread",
+        "pull-request"
       ]
     },
     "PluginOffer": {
