@@ -3,9 +3,10 @@
  * plugin.json, read from plugins/examples/hello so its commands, surfaces and wake sources
  * are the real ones; the other installed plugins' and the dev folders plugin.dev and a
  * folder install can link. Also what the daemon derives from a manifest: the consent text
- * (plugin.ConsentText) and a wake source's subscribe line (WakeSubscribeLine).
+ * (plugin.ConsentText), a wake source's subscribe line (WakeSubscribeLine) and a skill's name
+ * (pluginsdk.SkillName).
  */
-import { readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { HOME } from "./filesystem";
 import { readManifest } from "./pluginSource";
 
@@ -64,6 +65,21 @@ export interface Manifest {
   surfaces: ManifestSurface[];
   wakes: ManifestWake[];
   minHostVersion?: string;
+  /** The package's skills folder (plugin.json skills). */
+  skills?: string;
+  /** What the daemon reads in that folder (pluginskills.Read): the good skills, by folder. Not in plugin.json. */
+  skillList?: ManifestSkill[];
+}
+
+/** One skill of a package's skills folder: its folder and its SKILL.md's description. */
+export interface ManifestSkill {
+  folder: string;
+  description: string;
+}
+
+/** pluginsdk.SkillName: a folder named like the plugin is /<plugin>, any other /<plugin>-<folder>. */
+export function skillName(plugin: string, folder: string): string {
+  return folder === plugin ? plugin : `${plugin}-${folder}`;
 }
 
 /** A manifest with its lists filled (LoadManifest's defaults). */
@@ -100,7 +116,9 @@ export function originWords(origin: string): string {
 export function consentText(m: Manifest, origin: string): string {
   const from = origin ? `comes from ${originWords(origin)}. It ` : "";
   const what = m.exec.length === 0 ? "adds pages that can read your files and use Code Foundry for you. It runs no program of its own." : `can read your files and runs programs as you (${m.exec.join(" ")}).`;
-  return `Enable ${displayName(m)} ${m.version}? It ${from}${what}`;
+  const n = m.skillList?.length ?? 0;
+  const skills = n === 1 ? " It also teaches your agents 1 skill." : n > 1 ? ` It also teaches your agents ${String(n)} skills.` : "";
+  return `Enable ${displayName(m)} ${m.version}? It ${from}${what}${skills}`;
 }
 
 const PLAIN_WORD = /^[A-Za-z0-9._/#:=@%+,-]+$/;
@@ -127,7 +145,21 @@ const EXAMPLE_MANIFESTS = {
 function exampleManifest(name: keyof typeof EXAMPLE_MANIFESTS): Manifest {
   const url = new URL(EXAMPLE_MANIFESTS[name], import.meta.url);
   // Read as the store reads a plugin.json, so the same file on the mock disk is the same manifest.
-  return readManifest(readFileSync(url, "utf8")).m;
+  const m = readManifest(readFileSync(url, "utf8")).m;
+  if (m.skills) m.skillList = readSkills(new URL(`${m.skills}/`, url));
+  return m;
+}
+
+/** The skills in a package's skills folder: each folder with a SKILL.md and its description. */
+function readSkills(dir: URL): ManifestSkill[] {
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir, { withFileTypes: true })
+    .filter((e) => e.isDirectory() && existsSync(new URL(`${e.name}/SKILL.md`, dir)))
+    .map((e) => {
+      const text = readFileSync(new URL(`${e.name}/SKILL.md`, dir), "utf8");
+      const desc = /^description:\s*(.*)$/m.exec(text)?.[1]?.trim().replace(/^["']|["']$/g, "") ?? "";
+      return { folder: e.name, description: desc };
+    });
 }
 
 /** The hello example's plugin.json. */

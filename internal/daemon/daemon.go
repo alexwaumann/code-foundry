@@ -299,6 +299,8 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 		Threads:       pluginThreads{threads: st.thread, settings: st.settings}, Terminals: pluginTerminals{terminals: st.terminal},
 		Registry: pluginRegistryClient(p, st.settings.Settings(), log.With("component", "plugin-registry")),
 		Secrets:  plugin.Keychain{Service: pluginKeychainService(p)},
+		// The enabled plugins' skills go beside the daemon's own (skills.go).
+		SkillsDir: filepath.Join(p.Claude(), skills.SkillsDir), SkillChoices: p.PluginSkills(),
 	})
 	if err != nil {
 		return err
@@ -448,6 +450,9 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 	})()
 	commandAPI := api.NewCommand(commands).WithPages(pages, st.home)
 	installSkills(ctx, log.With("component", "skills"), p.Claude(), p.Pages(), opts.Version, commandAPI, settingsAPI, st.settings)
+	// The install carried the plugins' skills over; one whose name a skill of this build
+	// takes now is reported on its plugin.
+	plugins.SyncSkills()
 	placeWelcome(ctx, log.With("component", "skills"), p.Pages(), pages)
 	routes := []api.Route{
 		healthAPI.Route(),

@@ -56,6 +56,21 @@ func TestInstall(t *testing.T) {
 			want: map[string]string{".claude/skills/a/SKILL.md": "a2", "VERSION": "v1.0.0\n"},
 		},
 		{
+			name: "the plugins' skills stay, but for one whose name a shipped skill takes",
+			before: map[string]string{
+				".claude/skills/a/SKILL.md":     "old",
+				".claude/skills/hello/SKILL.md": "plugin", ".claude/skills/hello/ref/x.md": "x", ".claude/skills/hello/" + PluginMarker: "{}",
+				".claude/skills/b/SKILL.md": "plugin's b", ".claude/skills/b/" + PluginMarker: "{}",
+				".claude/skills/user/SKILL.md": "no marker",
+			},
+			version: "v1.0.0", files: Files{"a/SKILL.md": []byte("a2"), "b/SKILL.md": []byte("b2")},
+			want: map[string]string{
+				".claude/skills/a/SKILL.md": "a2", ".claude/skills/b/SKILL.md": "b2",
+				".claude/skills/hello/SKILL.md": "plugin", ".claude/skills/hello/ref/x.md": "x", ".claude/skills/hello/" + PluginMarker: "{}",
+				"VERSION": "v1.0.0\n",
+			},
+		},
+		{
 			name: "leftovers of an interrupted install and an older layout go",
 			before: map[string]string{
 				".new-123/skills/a/SKILL.md": "half", ".new-456-old/skills/a/SKILL.md": "older",

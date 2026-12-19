@@ -3,6 +3,7 @@ package commandtest
 import (
 	"context"
 	"slices"
+	"strings"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
@@ -96,6 +97,24 @@ func (f *Plugin) Restart(_ context.Context, r *connect.Request[v1.RestartPluginR
 	}
 	p.State = v1.PluginState_PLUGIN_STATE_RUNNING
 	return connect.NewResponse(&v1.RestartPluginResponse{Plugin: p}), nil
+}
+
+// SetSkill sets the switch of the plugin's skill of that name; one it lacks is not found.
+func (f *Plugin) SetSkill(_ context.Context, r *connect.Request[v1.SetPluginSkillRequest]) (*connect.Response[v1.SetPluginSkillResponse], error) {
+	if err := f.do(r.Msg); err != nil {
+		return nil, err
+	}
+	p, err := f.find(r.Msg.GetName())
+	if err != nil {
+		return nil, err
+	}
+	skill := strings.TrimPrefix(r.Msg.GetSkill(), "/")
+	i := slices.IndexFunc(p.GetSkills(), func(s *v1.PluginSkill) bool { return s.GetName() == skill })
+	if i < 0 {
+		return nil, connect.NewError(connect.CodeNotFound, nil)
+	}
+	p.Skills[i].Enabled = r.Msg.GetEnabled()
+	return connect.NewResponse(&v1.SetPluginSkillResponse{Plugin: p}), nil
 }
 
 // Dev enables the first plugin whose dev_path is the request's path.

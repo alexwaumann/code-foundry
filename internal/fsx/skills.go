@@ -12,6 +12,11 @@ import (
 	"unicode/utf8"
 )
 
+// PluginSkillMarker is the file in a skill folder that a plugin's skill was copied into
+// (internal/pluginskills). The skills install keeps those folders: the plugin store owns
+// them. It lives here so both can name it without importing each other.
+const PluginSkillMarker = ".code-foundry-plugin"
+
 // Skills and slash commands for the composer's "/" completion
 // (FilesystemService.ListSkills).
 
@@ -156,6 +161,22 @@ func SkillDescription(text string, command bool) string {
 		return clip(l)
 	}
 	return ""
+}
+
+// FrontmatterDescription is the description in a SKILL.md's YAML frontmatter as
+// SkillDescription reads it, whole: on one line, but not cut short. "" when there is none.
+func FrontmatterDescription(text string) string {
+	text = strings.TrimPrefix(text, "\xef\xbb\xbf")
+	lines := strings.Split(strings.ReplaceAll(text, "\r\n", "\n"), "\n")
+	if len(lines) == 0 || strings.TrimSpace(lines[0]) != "---" {
+		return ""
+	}
+	end := slices.IndexFunc(lines[1:], func(l string) bool { return strings.TrimSpace(l) == "---" })
+	if end < 0 {
+		return ""
+	}
+	d, _ := frontmatterDescription(lines[1 : end+1])
+	return strings.Join(strings.Fields(d), " ")
 }
 
 // frontmatterDescription finds the top-level "description:" key in YAML lines.

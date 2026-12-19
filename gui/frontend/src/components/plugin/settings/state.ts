@@ -30,3 +30,9 @@ export function scopeWords(names: readonly string[], noProject: boolean): string
   const base = names.length === 0 ? "every project" : names.join(", ");
   return noProject ? `${base} and threads without a project` : base;
 }
+
+/** The meta line's count of a plugin's skills: "1 skill for agents", "2 skills for agents"; "" for none. */
+export function skillsWords(n: number): string {
+  if (n === 0) return "";
+  return `${String(n)} ${n === 1 ? "skill" : "skills"} for agents`;
+}

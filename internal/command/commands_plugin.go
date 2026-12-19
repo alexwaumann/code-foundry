@@ -24,6 +24,7 @@ type PluginBackend interface {
 	Enable(context.Context, *connect.Request[v1.EnablePluginRequest]) (*connect.Response[v1.EnablePluginResponse], error)
 	Disable(context.Context, *connect.Request[v1.DisablePluginRequest]) (*connect.Response[v1.DisablePluginResponse], error)
 	Restart(context.Context, *connect.Request[v1.RestartPluginRequest]) (*connect.Response[v1.RestartPluginResponse], error)
+	SetSkill(context.Context, *connect.Request[v1.SetPluginSkillRequest]) (*connect.Response[v1.SetPluginSkillResponse], error)
 	Dev(context.Context, *connect.Request[v1.DevPluginRequest]) (*connect.Response[v1.DevPluginResponse], error)
 	Reload(context.Context, *connect.Request[v1.ReloadPluginsRequest]) (*connect.Response[v1.ReloadPluginsResponse], error)
 	Logs(context.Context, *connect.Request[v1.PluginLogsRequest]) (*connect.Response[v1.PluginLogsResponse], error)
@@ -52,7 +53,8 @@ func pluginByName(ctx context.Context, b PluginBackend, name string) (*v1.Plugin
 
 // RegisterPlugin registers the plugin management verbs: plugin.list, plugin.enable,
 // plugin.disable, plugin.restart, plugin.reload, plugin.logs, plugin.dev,
-// plugin.secrets.list, plugin.secrets.delete, plugin.env and plugin.wakes. A plugin's own commands
+// plugin.secrets.list, plugin.secrets.delete, plugin.env, plugin.wakes and
+// plugin.skills.enable|disable. A plugin's own commands
 // (plugin.<name>.<command>) come from the plugin store (Registry.ReplacePrefix).
 func RegisterPlugin(r *Registry, b PluginBackend) error {
 	nameArg := ArgSpec{Name: "name", Type: String, Required: true, Positional: true, Description: "Plugin name (code-foundry plugin list)"}
@@ -315,6 +317,8 @@ func RegisterPlugin(r *Registry, b PluginBackend) error {
 		},
 		pluginEnvCmd(r),
 		pluginWakesCmd(r),
+		pluginSkillCmd(r, b, true),
+		pluginSkillCmd(r, b, false),
 	)
 }
 

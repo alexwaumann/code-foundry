@@ -83,6 +83,7 @@ function plugin(o: Partial<PluginView> & { name: string }): PluginView {
     updateRegistry: "",
     heldUpdate: null,
     wakes: [],
+    skills: [],
     needsUpdate: null,
     ...o,
   };
@@ -299,6 +300,8 @@ describe("Settings → Plugins: the default list", () => {
     expect(env.textContent).toContain("A running thread shows “Plugin environment changed” until you restart it.");
     expect(details("crasher").getByTestId("plugin-last-error").textContent).toBe("exited with status 1: crasher: cannot read config");
     expect(details("test-watcher").getByTestId("plugin-installed-from").textContent).toBe("from alexwaumann/code-foundry-plugins");
+    expect(within(installed("test-watcher")).queryByTestId("plugin-skills-count")).toBeNull();
+    expect(within(installed("test-watcher")).queryByTestId("plugin-skills")).toBeNull();
     expect(within(installed("test-watcher")).getByTestId("plugin-version").textContent).toBe("0.0.9, 0.1.0 available");
   });
 
@@ -901,5 +904,19 @@ describe("Settings → Plugins: the uninstall dialog", () => {
       setPlugins(PLUGINS.filter((p) => p.name !== "test-watcher"));
     });
     expect(document.querySelector('[data-plugin="test-watcher"][data-testid="plugin-row-settings"]')).toBeNull();
+  });
+});
+
+describe("Settings → Plugins: skills", () => {
+  it("counts a plugin's skills on its meta line and lists them in its details", () => {
+    setPlugins([
+      plugin({ name: "one", skills: [{ name: "one", description: "Use one.", enabled: true }] }),
+      plugin({ name: "two", skills: [{ name: "two", description: "", enabled: true }, { name: "two-setup", description: "", enabled: false }] }),
+    ]);
+    show();
+    expect(details("one").getByTestId("plugin-skills-count").textContent).toBe("1 skill for agents");
+    const two = details("two");
+    expect(two.getByTestId("plugin-skills-count").textContent).toBe("2 skills for agents");
+    expect(two.getAllByTestId("plugin-skill").map((r) => r.dataset.skill)).toEqual(["two", "two-setup"]);
   });
 });

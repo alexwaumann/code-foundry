@@ -31,6 +31,7 @@ function plugin(name: string, surfaces: string[] = []): PluginView {
     updateRegistry: "",
     heldUpdate: null,
     wakes: [],
+    skills: [],
     needsUpdate: null,
   };
 }

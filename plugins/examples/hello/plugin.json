@@ -6,6 +6,7 @@
   "protocol": 2,
   "exec": ["bin/hello"],
   "sessionEnv": true,
+  "skills": "skills",
   "commands": [
     {
       "name": "greet",

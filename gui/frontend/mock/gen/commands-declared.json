@@ -1069,6 +1069,28 @@
         }
       }
     },
+    "plugin.skills.disable": {
+      "noKeybinding": true,
+      "args": {
+        "name": {
+          "required": true
+        },
+        "skill": {
+          "required": true
+        }
+      }
+    },
+    "plugin.skills.enable": {
+      "noKeybinding": true,
+      "args": {
+        "name": {
+          "required": true
+        },
+        "skill": {
+          "required": true
+        }
+      }
+    },
     "plugin.surface": {
       "noKeybinding": true,
       "args": {

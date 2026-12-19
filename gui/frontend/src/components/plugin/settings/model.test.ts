@@ -32,6 +32,7 @@ function plugin(o: Partial<PluginView> & { name: string }): PluginView {
     updateRegistry: "",
     heldUpdate: null,
     wakes: [],
+    skills: [],
     ...o,
   };
 }

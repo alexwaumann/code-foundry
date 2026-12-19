@@ -347,6 +347,18 @@ export const commands: AreaCommands = (world) => {
         return pluginResult(`disabled ${a.name ?? ""}`, a.name ?? "");
       },
     }),
+    verb("plugin.skills.enable", {
+      run: (_ctx, a) => {
+        plugins.setSkill(a.name ?? "", a.skill ?? "", true);
+        return pluginResult(`turned on skill ${a.skill ?? ""} of plugin ${a.name ?? ""}`, a.name ?? "");
+      },
+    }),
+    verb("plugin.skills.disable", {
+      run: (_ctx, a) => {
+        plugins.setSkill(a.name ?? "", a.skill ?? "", false);
+        return pluginResult(`turned off skill ${a.skill ?? ""} of plugin ${a.name ?? ""}`, a.name ?? "");
+      },
+    }),
     verb("plugin.restart", {
       run: (_ctx, a) => {
         const p = plugins.restart(a.name ?? "");

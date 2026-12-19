@@ -80,6 +80,15 @@ func (h *Plugin) Disable(ctx context.Context, req *connect.Request[v1.DisablePlu
 	return connect.NewResponse(&v1.DisablePluginResponse{Plugin: pluginToProto(p)}), nil
 }
 
+// SetSkill turns one of a plugin's skills on or off.
+func (h *Plugin) SetSkill(ctx context.Context, req *connect.Request[v1.SetPluginSkillRequest]) (*connect.Response[v1.SetPluginSkillResponse], error) {
+	p, err := h.store.SetSkill(ctx, req.Msg.GetName(), req.Msg.GetSkill(), req.Msg.GetEnabled())
+	if err != nil {
+		return nil, pluginError(err)
+	}
+	return connect.NewResponse(&v1.SetPluginSkillResponse{Plugin: pluginToProto(p)}), nil
+}
+
 // Restart starts a plugin afresh.
 func (h *Plugin) Restart(ctx context.Context, req *connect.Request[v1.RestartPluginRequest]) (*connect.Response[v1.RestartPluginResponse], error) {
 	p, err := h.store.Restart(ctx, req.Msg.GetName())
@@ -279,6 +288,9 @@ func pluginToProto(p plugin.Plugin) *v1.Plugin {
 			Provides: s.Provides, When: s.When, ShowCommand: plugin.ShowCommand(p.Name, s.ID), Kind: plugin.SurfaceKind(p.Name, s.ID)})
 	}
 	out.Wakes = pluginWakesToProto(p.Name, mf.Wakes)
+	for _, s := range p.Skills {
+		out.Skills = append(out.Skills, &v1.PluginSkill{Name: s.Name, Description: s.Description, Enabled: s.Enabled})
+	}
 	if p.Dev {
 		out.DevWatch = p.DevWatch
 		b := p.DevBuild

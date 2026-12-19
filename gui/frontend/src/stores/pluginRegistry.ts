@@ -13,7 +13,7 @@ import { errorMessage } from "@/api/stream";
 import { requestConfirm, registerConfirmPresenter, type ConfirmRequest } from "./confirm";
 import { runCommand, runCommandForResult } from "./commands";
 
-export type RegistryAction = "install" | "update" | "uninstall" | "enable" | "disable" | "restart" | "reload";
+export type RegistryAction = "install" | "update" | "uninstall" | "enable" | "disable" | "restart" | "reload" | "skill";
 
 /** A failed action on a plugin, shown under its row (the daemon's words). */
 export interface PluginFailure {
@@ -194,6 +194,18 @@ export function dismissPluginFailure(name: string): void {
  */
 export async function runPluginAction(name: string, action: "enable" | "disable" | "restart" | "reload"): Promise<boolean> {
   return (await act(name, action, `plugin.${action}`, action === "reload" ? {} : { name })) !== null;
+}
+
+/**
+ * Turns one of a plugin's skills on or off (plugin.skills.enable|disable). Not a busy row: the
+ * plugin's own switch and menu stay usable. Its failure is kept under the row like the others';
+ * false when it failed.
+ */
+export async function setPluginSkill(name: string, skill: string, on: boolean): Promise<boolean> {
+  let failure = "";
+  const res = await runCommandForResult(`plugin.skills.${on ? "enable" : "disable"}`, { name, skill }, { inView: true, onError: (m) => (failure = m) });
+  usePluginRegistryStore.setState((s) => ({ failures: applyPluginFailure(s.failures, name, res === null && failure ? { action: "skill", message: failure } : null) }));
+  return res !== null;
 }
 
 /** Installs the newer version a registry lists (plugin.update <name>). */

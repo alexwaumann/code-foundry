@@ -1957,6 +1957,16 @@ built: `docs/notes/plugins-1-core.md` through `plugins-14-flag-guidance.md`.
   notification attached to `wake/fire` is raised only when no subscribed thread got the
   wake, a time-sensitive one always. Disabling or removing a plugin withdraws its
   notifications (`docs/notes/notifications-2-plugins.md`).
+* **Skills.** A manifest's `skills` names a folder of Claude Code skills (at most 10, named
+  `/<plugin>` or `/<plugin>-<folder>`, `pluginsdk.SkillName`). While the plugin is enabled and
+  runs on this Code Foundry, the store copies each one the user has not turned off into the
+  skills folder every thread loads (`paths.Paths.Claude`'s `.claude/skills`, beside the
+  daemon's own), each staged and renamed in, marked as the plugin's (`internal/pluginskills`),
+  after every enable, disable, restart, update, reload, uninstall and switch
+  (`internal/store/plugin/skills.go`). Claude Code picks a change up in running sessions. The
+  daemon's start-time install carries the marked folders over. The off switches are a small
+  file (`paths.Paths.PluginSkills`), not a table; an uninstall forgets them. A broken skill is
+  an issue of the plugin, never a failure.
 * **Own threads and terminals** (`docs/notes/plugins-6-thread-terminal.md`). A plugin's thread is an ordinary thread
   owned by `plugin:<name>` (`threads.owner`) with a cwd and env/add-dirs of its own
   (checked like a session environment, applied on every spawn in place of the plugin's

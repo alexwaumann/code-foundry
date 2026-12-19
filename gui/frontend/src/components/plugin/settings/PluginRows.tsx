@@ -15,8 +15,9 @@ import { tonePill } from "../tones";
 import { HostNeedLine, HostNeedMark } from "./HostNeed";
 import { hasUpdate, hostNeedWords, pluginMain, pluginMenu, rowPill, type PluginMain } from "./model";
 import { entryAction, entryPill, progressWords, shortSource } from "./registry";
+import { PluginSkills } from "./PluginSkills";
 import { SecretsList } from "./SecretsSection";
-import { processLine, scopeWords } from "./state";
+import { processLine, scopeWords, skillsWords } from "./state";
 
 /** A small tinted label; never shrinks. */
 function Pill({ pill, className }: { pill: { label: string; tone: Tone }; className?: string }) {
@@ -139,6 +140,7 @@ function FailureLine({ name, message, action }: { name: string; message: string;
 /** A row's details: the description, the process and source, problems, what it adds to new threads, its secrets when asked for. */
 function PluginDetails({ p, env, secrets }: { p: PluginView; env: PluginEnvironmentView | undefined; secrets: boolean }) {
   const proc = processLine(p);
+  const skills = skillsWords(p.skills.length);
   const version = hasUpdate(p) ? `${p.version}, ${p.updateVersion} available` : p.version;
   return (
     <>
@@ -157,6 +159,12 @@ function PluginDetails({ p, env, secrets }: { p: PluginView; env: PluginEnvironm
             <span data-testid="plugin-installed-from">from {shortSource(p.install.source)}</span>
           </>
         )}
+        {skills && (
+          <>
+            {" · "}
+            <span data-testid="plugin-skills-count">{skills}</span>
+          </>
+        )}
       </p>
       {p.dev && p.devPath && (
         <div className="flex items-center gap-1">
@@ -164,6 +172,7 @@ function PluginDetails({ p, env, secrets }: { p: PluginView; env: PluginEnvironm
           <CopyButton text={p.devPath} label="Copy plugin folder path" testId="plugin-copy-path" />
         </div>
       )}
+      <PluginSkills plugin={p.name} skills={p.skills} />
       {p.heldUpdate && !p.dev && <HostNeedLine need={p.heldUpdate} />}
       {p.state === "incompatible" ? (
         <NeedsUpdateLine p={p} />

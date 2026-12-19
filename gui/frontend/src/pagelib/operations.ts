@@ -2760,6 +2760,8 @@ export interface PluginDetails {
   surfaces: PluginSurface[];
   /** The events that a thread can wait for. */
   wakes: PluginWake[];
+  /** The skills that it teaches every thread while it is enabled. */
+  skills: PluginSkill[];
   /** Where it came from. Left out if somebody put it in the folder. */
   install?: PluginInstallSource;
   dir: string;
@@ -2847,6 +2849,16 @@ export type PluginWakeArgType = "string" | "int" | "bool" | "enum" | "duration";
 
 /** PluginWakeContext is what of the waiting thread an argument is when nobody gives it. */
 export type PluginWakeContext = "thread" | "pr" | "project";
+
+/** PluginSkill is a skill that a plugin teaches every thread. */
+export interface PluginSkill {
+  /** What a thread calls it, without the slash: the plugin's name, or the plugin's name, a hyphen and the skill's folder. */
+  name: string;
+  /** When a thread uses it, in the plugin's words. */
+  description: string;
+  /** The user's switch, on unless they turned it off. Threads have it while it is on and the plugin is enabled. */
+  enabled: boolean;
+}
 
 /** PluginInstallSource is where a plugin came from. */
 export interface PluginInstallSource {

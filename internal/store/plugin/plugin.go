@@ -120,8 +120,11 @@ type Plugin struct {
 	DevBuild DevBuild
 	// Manifest is the parsed plugin.json; zero when it could not be read.
 	Manifest pluginsdk.Manifest
-	// Issues are manifest warnings (unknown fields) and registration problems.
-	Issues  []string
+	// Issues are manifest warnings (unknown fields), registration problems and what is wrong
+	// with its skills.
+	Issues []string
+	// Skills are the package's skills with the user's switches (skills.go).
+	Skills  []Skill
 	Enabled bool
 	// ConsentedAt is when the user agreed to add it; zero when never.
 	ConsentedAt time.Time
@@ -237,6 +240,9 @@ type Store interface {
 	EnableShown(ctx context.Context, name, shown string) (EnableResult, error)
 	// Disable stops a plugin and removes its commands. Its secrets stay.
 	Disable(ctx context.Context, name string) (Plugin, error)
+	// SetSkill turns one of a plugin's skills (by name) on or off for every thread
+	// (skills.go).
+	SetSkill(ctx context.Context, name, skill string, on bool) (Plugin, error)
 	// Restart re-reads the manifest and starts the plugin afresh (also from failed).
 	Restart(ctx context.Context, name string) (Plugin, error)
 	// Dev links a plugin folder into the plugins dir and enables it (consent as Enable).
@@ -270,9 +276,10 @@ type Store interface {
 
 // ConsentText is the one question a plugin is added with: what it is, where it comes from
 // (origin, as in the plugins row; "" when not known), that it can read the user's files
-// and, for an executable, that it runs programs as the user. Installing it is trusting it: from then on it may use the
+// and, for an executable, that it runs programs as the user, and how many skills it teaches
+// the user's agents. Installing it is trusting it: from then on it may use the
 // whole plugin API, so there is nothing more to list.
-func ConsentText(m pluginsdk.Manifest, origin string) string {
+func ConsentText(m pluginsdk.Manifest, origin string, skills int) string {
 	from := ""
 	if origin != "" {
 		from = "comes from " + originWords(origin) + ". It "
@@ -281,5 +288,12 @@ func ConsentText(m pluginsdk.Manifest, origin string) string {
 	if m.FrontendOnly() {
 		what = "adds pages that can read your files and use Code Foundry for you. It runs no program of its own."
 	}
-	return fmt.Sprintf("Enable %s %s? It %s%s", m.DisplayNameOr(), m.Version, from, what)
+	text := fmt.Sprintf("Enable %s %s? It %s%s", m.DisplayNameOr(), m.Version, from, what)
+	switch {
+	case skills == 1:
+		text += " It also teaches your agents 1 skill."
+	case skills > 1:
+		text += fmt.Sprintf(" It also teaches your agents %d skills.", skills)
+	}
+	return text
 }
