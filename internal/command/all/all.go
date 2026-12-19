@@ -86,8 +86,6 @@ type Deps struct {
 	PluginRegistry command.PluginRegistryBackend
 	// PluginScaffolder backs plugin.new. Nil makes it fail with Unimplemented.
 	PluginScaffolder command.PluginScaffolder
-	// PluginMenus backs plugin.menu. Nil makes it fail with Unimplemented.
-	PluginMenus command.PluginMenuSource
 	// PullRequests backs view.open.pr's check (a nil one works like Terminal).
 	PullRequests command.PullRequestChecksBackend
 	// Skills backs skill.* (skill.setup also uses Terminal, Project and Thread). Nil
@@ -251,7 +249,7 @@ func Register(r *command.Registry, d Deps) error {
 		command.RegisterPluginOwned(r, command.PluginOwnedDeps{Thread: d.Thread, Project: d.Project, Terminal: d.Terminal}),
 		command.RegisterPluginRegistry(r, d.PluginRegistry, d.Thread),
 		command.RegisterPluginNew(r, d.PluginScaffolder),
-		command.RegisterPluginMenu(r, d.PluginMenus),
+		command.RegisterPluginMenu(r),
 		command.RegisterPullRequestChecks(r),
 		command.RegisterSkill(r, command.SkillDeps{Skills: d.Skills, Terminal: d.Terminal, Project: d.Project, Thread: d.Thread}),
 		command.RegisterEmber(r, command.EmberDeps{Ember: d.Ember, Settings: d.Settings, Thread: d.Thread}),

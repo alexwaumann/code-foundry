@@ -27,7 +27,8 @@ When GitHub caps a list, the unfiltered summary includes results beyond the cap.
 A text, repository or action filter counts only the rows you can inspect.
 
 The **⋯** menu at the top right contains **Refresh**, **Comment**, thread
-actions, links, and branch copy. Refresh fetches the latest details for
+actions, links, and branch copy. **Plugins** lists the actions other
+plugins offer for the pull request, as the app's own menu does. Refresh fetches the latest details for
 the open PR. Use **Review** next to the merge status for a formal review.
 You can also tick tasks in the description. The Comment verdict inside Review submits a
 formal review. Preview Markdown, submit with ⌘Enter, or press Escape to

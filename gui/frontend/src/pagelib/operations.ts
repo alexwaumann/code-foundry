@@ -53,6 +53,7 @@ export type WatchName =
   | "plugin.installs"
   | "plugin.list"
   | "plugin.logs"
+  | "plugin.menu"
   | "pr.branch"
   | "pr.checks"
   | "pr.dashboard"
@@ -133,6 +134,7 @@ export type PrefetchName =
   | "plugin.installs"
   | "plugin.list"
   | "plugin.logs"
+  | "plugin.menu"
   | "pr.branch"
   | "pr.checks"
   | "pr.dashboard"
@@ -536,6 +538,14 @@ export interface ReadTypes {
     /** after of a page: the lines after that page, the first of them. Not with before. */
     after?: string;
   }, PluginLog];
+  /** The plugins' commands that the app's menus of a thread or of a pull request offer for it, under Plugins, by plugin: each whose condition holds for that thread or pull request, or waits on what is not known yet. plugin.menu.run runs one. */
+  "plugin.menu": [{
+    /** The thread's id. Not with repo. */
+    thread?: string;
+    /** owner/name of the pull request, with number. */
+    repo?: string;
+    number?: number;
+  }, PluginMenuList];
   /** The user's pull requests for one branch of a repository. */
   "pr.branch": [{
     /** owner/name */
@@ -892,6 +902,16 @@ export interface CommandTypes {
   }, null];
   /** Shows a file or a folder in Finder, selected in the folder that it is in. Never opens or runs it. Nothing at the path is not-found. What file.stat refuses is invalid, and so is a file in a temp folder. Changes no watch: the result does not wait. */
   "file.reveal": [FileTarget, null];
+  /** Run one of the commands that plugin.menu offers for a thread or a pull request, as the app's menu does: with that thread or pull request in its argument and as its context. It is refused when plugin.menu does not offer it there now, and asks the user what the command asks. The message is the command's. Changes no watch: the result does not wait. */
+  "plugin.menu.run": [{
+    /** Its whole name, as plugin.menu gives it: plugin.<plugin>.<command>. */
+    command: string;
+    /** The thread's id. Not with repo. */
+    thread?: string;
+    /** owner/name of the pull request, with number. */
+    repo?: string;
+    number?: number;
+  }, null];
   /** Merges the pull request once its requirements are met, or stops waiting with off. The result waits for the page's watches of pr.branch, pr.dashboard, pr.detail, pr.get. */
   "pr.auto-merge": [{
     /** owner/name */
@@ -2961,6 +2981,38 @@ export type PluginLogSource = "log" | "stderr" | "build" | "host";
 
 /** PluginLogLevel is how bad a logged line is. */
 export type PluginLogLevel = "debug" | "info" | "warn" | "error";
+
+/** PluginMenuList is plugin.menu's result. */
+export interface PluginMenuList {
+  /** One for each plugin that offers a command here, by display name. */
+  groups: PluginMenuGroup[];
+}
+
+/**
+ * PluginMenuGroup is one plugin's commands in a menu of the app's, for one thread or pull
+ * request.
+ */
+export interface PluginMenuGroup {
+  plugin: string;
+  displayName: string;
+  /** In the order that the plugin declares them. */
+  commands: PluginMenuCommand[];
+}
+
+/** PluginMenuCommand is a plugin's command that a menu offers for its thread or pull request. */
+export interface PluginMenuCommand {
+  /** Its whole name: plugin.<plugin>.<command>. */
+  name: string;
+  title: string;
+  /** It asks the user before it runs. */
+  confirm: boolean;
+  /** Its argument that takes the thread's id or the pull request (owner/name#123). */
+  arg: string;
+  /** False while its condition waits on what is not known yet, such as a pull request's checks. Run then, it says why it cannot. */
+  available: boolean;
+  /** Why it is not available yet. */
+  reason?: string;
+}
 
 /** MergeMethod is how to merge. */
 export type MergeMethod = "merge" | "squash" | "rebase";

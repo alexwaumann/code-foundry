@@ -36,6 +36,9 @@ type Plugins struct {
 type PluginStore interface {
 	FollowLogs(ctx context.Context, name string, n int) (<-chan plugin.LogLine, error)
 	Installs() []plugin.Install
+	// Menu is what a thread's (menu thread, item its id) or a pull request's menu (pull-request,
+	// owner/name#123) offers of the plugins' commands.
+	Menu(menu pageapi.PluginMenu, item string) []pageapi.PluginMenuGroup
 }
 
 // installedChanged is the events after which the installed plugins, or the one called name,

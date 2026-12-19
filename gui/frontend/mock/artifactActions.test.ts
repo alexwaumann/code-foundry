@@ -7,7 +7,7 @@ import { EventSource } from "../src/gen/codefoundry/v1/events_pb";
 import { ApproveArtifactActionRequestSchema, InvokeArtifactActionRequestSchema } from "../src/gen/codefoundry/v1/page_pb";
 import { GitOpState } from "../src/gen/codefoundry/v1/gitops_pb";
 import { pageOperations } from "../src/api/pageOperations";
-import { artifactActionHandlers, ownTabs, pluginPageActions } from "./artifactActions";
+import { artifactActionHandlers, ownRuns, ownTabs, pluginPageActions } from "./artifactActions";
 import { launches } from "./artifactApps";
 import { navigations } from "./artifactNavigation";
 import { CommandError } from "./errors";
@@ -75,7 +75,7 @@ it("answers every navigation that a trusted file can make", () => {
 
 it("answers every action that a trusted file can ask for", () => {
   const unanswered = [...pageOperations].flatMap(([name, op]) =>
-    op.kind === "action" && op.needs !== "plugin" && !(name in launches) && !daemonCommand(name) ? [name] : []);
+    op.kind === "action" && op.needs !== "plugin" && !(name in launches) && !ownRuns.has(name) && !daemonCommand(name) ? [name] : []);
   expect(unanswered).toEqual([]);
 });
 

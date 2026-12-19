@@ -15,6 +15,9 @@ const (
 	ends reason = "ends"
 	// private: no page may read what it changes.
 	private reason = "private"
+	// plugins: it runs a plugin's own command, whose work is the plugin's: what that changes of
+	// the app goes through its calls to the host, each checked where it is made.
+	plugins reason = "plugins"
 )
 
 // nothing are the actions that change no public data.
@@ -42,6 +45,7 @@ var nothing = map[reason]string{
 		workspace.open.editor workspace.reveal worktree.open.editor worktree.reveal`,
 	ends:    `app.relaunch app.restart daemon.restart`,
 	private: `page.trust.set page.update.dismiss plugin.act plugin.secrets.delete plugin.surface`,
+	plugins: `plugin.menu.run`,
 }
 
 // elsewhere are the actions that change public data and cannot be run here.

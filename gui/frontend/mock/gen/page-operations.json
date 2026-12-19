@@ -180,6 +180,9 @@
     "plugin.logs": {
       "result": "PluginLog"
     },
+    "plugin.menu": {
+      "result": "PluginMenuList"
+    },
     "pr.branch": {
       "result": "BranchPullRequests"
     },
@@ -4973,6 +4976,59 @@
       "values": [
         "thread",
         "pull-request"
+      ]
+    },
+    "PluginMenuCommand": {
+      "fields": [
+        {
+          "name": "name",
+          "type": "string"
+        },
+        {
+          "name": "title",
+          "type": "string"
+        },
+        {
+          "name": "confirm",
+          "type": "boolean"
+        },
+        {
+          "name": "arg",
+          "type": "string"
+        },
+        {
+          "name": "available",
+          "type": "boolean"
+        },
+        {
+          "name": "reason",
+          "type": "string",
+          "optional": true
+        }
+      ]
+    },
+    "PluginMenuGroup": {
+      "fields": [
+        {
+          "name": "plugin",
+          "type": "string"
+        },
+        {
+          "name": "displayName",
+          "type": "string"
+        },
+        {
+          "name": "commands",
+          "type": "PluginMenuCommand[]"
+        }
+      ]
+    },
+    "PluginMenuList": {
+      "fields": [
+        {
+          "name": "groups",
+          "type": "PluginMenuGroup[]"
+        }
       ]
     },
     "PluginOffer": {

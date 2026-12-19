@@ -124,6 +124,8 @@ type stepResult struct {
 type commandConfirm struct {
 	err  *command.ConfirmError
 	args map[string]string
+	// command is the one that asks.
+	command string
 }
 
 // askFirst is do with args, after the question of who answers the operation, if it is an Asker
@@ -148,27 +150,47 @@ func askFirst[A any](who any, args A, do func(context.Context, actionCaller, A) 
 }
 
 func commandStep[A, R any](m *Manager, op pageapi.ActionOp[A, R], args map[string]string, agreed bool) actionStep {
+	return namedCommandStep(m, namedCommand{op: op.Operation, name: op.Name, result: func(v any) (any, error) { return commandResult[R](v) }}, args, agreed)
+}
+
+// namedCommand is the app's command that answers an action: the one of the action's name
+// (ByCommand), or one the page names (ByMenu), with the context it runs in.
+type namedCommand struct {
+	op   pageapi.Operation
+	name string
+	// context, when not nil, replaces the page's, but for who asks (Origin).
+	context *command.Context
+	// result is the declared result of the command's JSON; nil for an action without one.
+	result func(any) (any, error)
+}
+
+func namedCommandStep(m *Manager, c namedCommand, args map[string]string, agreed bool) actionStep {
 	return func(ctx context.Context, by actionCaller) (stepResult, error) {
-		res, err := m.invoke(ctx, by, op.Name, args, agreed)
+		if c.context != nil {
+			uctx := *c.context
+			uctx.Origin = by.context.Origin
+			by.context = uctx
+		}
+		res, err := m.invoke(ctx, by, c.name, args, agreed)
 		var ce *command.ConfirmError
 		// A question with Args or Declined is about something that the command has done in
 		// part already, which no declared action has an answer for.
-		if !agreed && errors.As(err, &ce) && ce.Command == op.Name && len(ce.Args) == 0 && ce.Declined == nil {
+		if !agreed && errors.As(err, &ce) && ce.Command == c.name && len(ce.Args) == 0 && ce.Declined == nil {
 			bound := maps.Clone(args)
 			maps.Copy(bound, ce.Bind)
 			return stepResult{
 				asks:    &Question{Title: ce.Title, Message: ce.Message, Label: ce.Label, Tone: ce.Tone},
-				yes:     commandStep(m, op, bound, true),
-				confirm: &commandConfirm{err: ce, args: args},
+				yes:     namedCommandStep(m, c, bound, true),
+				confirm: &commandConfirm{err: ce, args: args, command: c.name},
 			}, nil
 		}
 		if err != nil {
-			m.invokeFailed(by, op.Name, err)
+			m.invokeFailed(by, c.name, err)
 			return stepResult{}, &pageapi.Error{Code: commandErrorCode(err), Err: invokeError(err)}
 		}
 		out := ActionResult{Message: res.Message, ExitCode: res.ExitCode}
-		if res.ExitCode == 0 && res.JSON != nil {
-			out.Data = m.actionData(op.Operation, func() (any, error) { return commandResult[R](res.JSON) })
+		if res.ExitCode == 0 && res.JSON != nil && c.result != nil {
+			out.Data = m.actionData(c.op, func() (any, error) { return c.result(res.JSON) })
 		}
 		return stepResult{ActionResult: out}, nil
 	}

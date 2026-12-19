@@ -7,6 +7,7 @@ import (
 	"cmp"
 	"context"
 	"fmt"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 	"slices"
 	"strings"
 	"sync"
@@ -35,6 +36,7 @@ type Fake struct {
 	// follows are FollowLogs' channels, by plugin.
 	follows  map[string][]chan plugin.LogLine
 	installs []plugin.Install
+	menus    map[string][]pageapi.PluginMenuGroup
 	// Calls records mutations ("enable hello consent=true", "disable hello", …).
 	calls []string
 }
@@ -90,6 +92,24 @@ func (f *Fake) Installs() []plugin.Install {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return slices.Clone(f.installs)
+}
+
+// PutMenu sets what Menu gives for a menu's item, and publishes AvailabilityChanged.
+func (f *Fake) PutMenu(menu pageapi.PluginMenu, item string, groups []pageapi.PluginMenuGroup) {
+	f.mu.Lock()
+	if f.menus == nil {
+		f.menus = map[string][]pageapi.PluginMenuGroup{}
+	}
+	f.menus[string(menu)+" "+item] = groups
+	f.mu.Unlock()
+	bus.Publish[plugin.Event](f.bus, plugin.AvailabilityChanged{})
+}
+
+// Menu is what PutMenu put for the menu's item, none if nothing.
+func (f *Fake) Menu(menu pageapi.PluginMenu, item string) []pageapi.PluginMenuGroup {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return slices.Clone(f.menus[string(menu)+" "+item])
 }
 
 // Follows is how many follow the plugin's log.

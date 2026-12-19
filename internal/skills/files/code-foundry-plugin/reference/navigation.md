@@ -20,6 +20,10 @@ Only visible, interactive plugin documents receive picks. A pick can run
 one operation synchronously, subject to the usual scope and
 confirmation checks. It confers no background privileges.
 
+A tab about one thread or one pull request also gets **Plugins ▸** from the app: the actions
+that plugins offer for it, as in its own menus. Do not add them again; for the page's own menus
+see [Plugin actions in your menu](views.md#plugin-actions-in-your-menu).
+
 ## Open another tab from a page
 
 Give each destination its own surface. A plugin can offer all of these at once.

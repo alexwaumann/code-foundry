@@ -17,6 +17,7 @@ import { pageReadFailed, pageReadRefused } from "./pageReadFailed";
 import { MAX_CLOSED_PAGE } from "./notifications";
 import { limited } from "./pageOwnReads";
 import { WELCOME_PAGE } from "./pages";
+import { pluginMenuList } from "./pluginMenu";
 import { parsePublic, publicJson, publicWord } from "./publicValue";
 import { groups as settingGroups, PATH as SETTINGS_PATH } from "./settings";
 import { versionOf } from "./userThemes";
@@ -278,6 +279,7 @@ export const appReads: Record<string, (read: { world: World; args: Args }) => un
     installs: world.plugins.registry.installs.map((i) => ({ ...i, phase: publicWord(PluginInstallPhase[i.phase]), message: withoutLogin(i.message), updatedAt: i.at.toISOString() })),
   }),
   "plugin.browse": ({ world }) => message(BrowsePluginsResponseSchema, world.plugins.registry.browse(false)),
+  "plugin.menu": ({ world, args }) => pluginMenuList(world, args),
 
 };
 
@@ -303,6 +305,8 @@ export const appSources: Readonly<Record<string, readonly EventSource[]>> = {
   "plugin.environment": [EventSource.PLUGIN],
   "plugin.installs": [EventSource.PLUGIN],
   "plugin.browse": [EventSource.PLUGIN],
+  // A thread's facts, its project's and its branch's pull requests, and what the plugins say.
+  "plugin.menu": [EventSource.PLUGIN, EventSource.THREAD, EventSource.PROJECT, EventSource.GH],
 };
 
 /** What changes one of them and is no event of the app's stream. */

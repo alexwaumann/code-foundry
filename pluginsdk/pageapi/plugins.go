@@ -17,7 +17,29 @@ var (
 	PluginInstalls = watch[None, PluginInstallList]("plugin.installs", AnyPage, "The installs and updates of plugins that run, with their progress, and the last 20 that ended since the app started.")
 	// PluginBrowse is plugin.browse.
 	PluginBrowse = watch[None, PluginCatalog]("plugin.browse", AnyPage, "The plugins that the registries offer, and how each stands to the installed one. The app reads a registry again after an hour, when somebody asks.")
+	// PluginMenuCommands is plugin.menu.
+	PluginMenuCommands = watch[PluginMenuArgs, PluginMenuList]("plugin.menu", AnyPage, "The plugins' commands that the app's menus of a thread or of a pull request offer for it, under Plugins, by plugin: each whose condition holds for that thread or pull request, or waits on what is not known yet. plugin.menu.run runs one.")
+	// PluginMenuRun is plugin.menu.run.
+	PluginMenuRun = action[PluginMenuRunArgs, None]("plugin.menu.run", AnyPage, changes(), "Run one of the commands that plugin.menu offers for a thread or a pull request, as the app's menu does: with that thread or pull request in its argument and as its context. It is refused when plugin.menu does not offer it there now, and asks the user what the command asks. The message is the command's.")
 )
+
+// PluginMenuArgs are plugin.menu's: the thread, or the pull request, whose menu it is.
+type PluginMenuArgs struct {
+	Thread string `json:"thread,omitempty" doc:"The thread's id. Not with repo."`
+	Repo   string `json:"repo,omitempty" doc:"owner/name of the pull request, with number."`
+	Number *int32 `json:"number,omitempty" min:"1"`
+}
+
+// PluginMenuList is plugin.menu's result.
+type PluginMenuList struct {
+	Groups []PluginMenuGroup `json:"groups" doc:"One for each plugin that offers a command here, by display name."`
+}
+
+// PluginMenuRunArgs are plugin.menu.run's.
+type PluginMenuRunArgs struct {
+	Command string `json:"command" doc:"Its whole name, as plugin.menu gives it: plugin.<plugin>.<command>."`
+	PluginMenuArgs
+}
 
 // PluginArgs name an installed plugin.
 type PluginArgs struct {

@@ -3285,7 +3285,7 @@
     {
       "name": "plugin.menu",
       "title": "List Plugin Menu Commands",
-      "description": "List the plugin commands that the menu of a thread (--thread) or of a pull request (--repo, --number) offers, by plugin: those whose plugin lists that menu and whose condition holds for that thread or pull request. One whose condition waits on the pull request's checks is listed as not available yet. Run one with the item in its arg.",
+      "description": "List the plugin commands that the menu of a thread (--thread) or of a pull request (--repo, --number) offers, by plugin: those whose plugin lists that menu and whose condition holds for that thread or pull request. One whose condition waits on the pull request's checks is listed as not available yet. Run one with the item in its arg. As the read plugin.menu.",
       "category": "Plugin",
       "args": [
         {

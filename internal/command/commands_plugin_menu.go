@@ -2,12 +2,9 @@ package command
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"reflect"
 	"strings"
-
-	"connectrpc.com/connect"
 
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
@@ -16,16 +13,8 @@ import (
 // that thread or pull request (a manifest command's menus), with their when clauses evaluated
 // for it and not for what the caller has open. The app's menus list them under Plugins ▸.
 
-// PluginMenuSource answers plugin.menu (the plugin store, plugin.Manager.Menu): menu is the
-// menu, item its thread's id or its pull request as owner/name#123.
-type PluginMenuSource interface {
-	Menu(menu pageapi.PluginMenu, item string) []pageapi.PluginMenuGroup
-}
-
-var errNoPluginMenu = connect.NewError(connect.CodeUnimplemented, errors.New("plugin menu is not available"))
-
-// RegisterPluginMenu registers plugin.menu. A nil s registers it failing with Unimplemented.
-func RegisterPluginMenu(r *Registry, s PluginMenuSource) error {
+// RegisterPluginMenu registers plugin.menu. It prints the read of its name (plugin.Manager.Menu).
+func RegisterPluginMenu(r *Registry) error {
 	return r.Register(Command{
 		Name:      "plugin.menu",
 		NoPalette: true,
@@ -33,28 +22,31 @@ func RegisterPluginMenu(r *Registry, s PluginMenuSource) error {
 		Title:     "List Plugin Menu Commands",
 		Description: "List the plugin commands that the menu of a thread (--thread) or of a pull request (--repo, --number) offers, " +
 			"by plugin: those whose plugin lists that menu and whose condition holds for that thread or pull request. " +
-			"One whose condition waits on the pull request's checks is listed as not available yet. Run one with the item in its arg.",
+			"One whose condition waits on the pull request's checks is listed as not available yet. Run one with the item in its arg. " +
+			"As the read plugin.menu.",
 		Category:     "Plugin",
 		NoKeybinding: true,
-		JSON:         reflect.TypeFor[[]pageapi.PluginMenuGroup](),
+		JSON:         reflect.TypeFor[pageapi.PluginMenuList](),
 		Args: []ArgSpec{
 			{Name: "thread", Type: String, ID: ThreadID, Description: "The thread whose menu it is" + IDHelp},
 			{Name: "repo", Type: String, Description: "The repository (owner/name) of the pull request whose menu it is, with --number"},
 			{Name: "number", Type: Int, Description: "The number of that pull request"},
 		},
-		Run: func(_ context.Context, _ Context, a Args) (Result, error) {
-			if s == nil {
-				return Result{}, errNoPluginMenu
-			}
+		Run: func(ctx context.Context, c Context, a Args) (Result, error) {
 			menu, item, err := pluginMenuItem(a)
 			if err != nil {
 				return Result{}, err
 			}
-			groups := s.Menu(menu, item)
-			if groups == nil {
-				groups = []pageapi.PluginMenuGroup{}
+			more := map[string]any{"thread": item}
+			if menu != "thread" {
+				i := strings.LastIndexByte(item, '#')
+				more = map[string]any{"repo": item[:i], "number": a.Int("number")}
 			}
-			return Result{Message: formatPluginMenu(groups), JSON: groups}, nil
+			list, err := readOnce[pageapi.PluginMenuList](ctx, r, c, "plugin.menu", a, more)
+			if err != nil {
+				return Result{}, err
+			}
+			return Result{Message: formatPluginMenu(list.Groups), JSON: list}, nil
 		},
 	})
 }

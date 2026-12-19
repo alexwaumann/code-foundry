@@ -4,6 +4,7 @@
  * the pane and its strip look surfaces up by kind and never switch on it.
  */
 import type { ComponentType, ReactNode } from "react";
+import type { PluginMenuTarget } from "@/api/pluginMenu";
 import type { StatusLineKind } from "@/lib/statusLine";
 import type { TabEntry } from "@/stores/layout";
 
@@ -40,6 +41,13 @@ export interface ShellSurface {
    * tab it opened, a rename field), so the menu must not hand it back to the tab.
    */
   tabMenuKeepsFocus?: (tab: TabEntry) => boolean;
+  /**
+   * A hook: the thread or the pull request the tab is about. Its context menu then offers that
+   * one's plugin actions (Plugins ▸) near its top, before the close items, so a plugin page that
+   * stands in for an app view never loses them. Not for a kind whose own `tabMenu` has them (a
+   * thread's).
+   */
+  useMenuTarget?: (tab: TabEntry) => PluginMenuTarget | null;
   /**
    * A kind that can belong to a thread: the noun of the row under the strip of a linked tab
    * ("Diff" of ● thread, components/shell/LinkedRow.tsx) and of the tab's hover.

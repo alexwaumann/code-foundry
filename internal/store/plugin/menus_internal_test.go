@@ -2,7 +2,9 @@ package plugin
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
+	"maps"
 	"slices"
 	"strings"
 	"testing"
@@ -26,7 +28,7 @@ func (menuFacts) Thread(id string) (ThreadFacts, bool) {
 	case "s-b":
 		return ThreadFacts{ID: id, PullRequests: []PullRequestRef{{Slug: "o/r", Number: 2}}}, true
 	case "s-none":
-		return ThreadFacts{ID: id}, true
+		return ThreadFacts{ID: id, ProjectID: "p-1", WorktreePath: "/w/none", WorkspaceID: "w-1"}, true
 	}
 	return ThreadFacts{}, false
 }
@@ -180,4 +182,119 @@ func TestPRArgs(t *testing.T) {
 			}
 		})
 	}
+}
+
+// ranCommands is menuCommands that records what it ran, and asks first for plugin.gha.cancel
+// until the user agreed.
+type ranCommands struct {
+	menuCommands
+	ran []string
+}
+
+func (c *ranCommands) Invoke(_ context.Context, uctx command.Context, name string, raw map[string]string, _ ...command.InvokeOption) (command.Result, error) {
+	words := name
+	for _, k := range slices.Sorted(maps.Keys(raw)) {
+		words += " " + k + "=" + raw[k]
+	}
+	c.ran = append(c.ran, fmt.Sprintf("%s in %+v", words, uctx))
+	if name == "plugin.gha.cancel" && len(c.ran) == 1 {
+		return command.Result{}, &command.ConfirmError{Command: name, Title: "Cancel Run", Message: "Cancel?"}
+	}
+	return command.Result{Message: "done: " + name}, nil
+}
+
+// plugin.menu.run runs a command that Menu offers for the item, with the item in its menu arg
+// and in its context, as the app's menus do, and refuses one that Menu does not offer there.
+func TestMenuRun(t *testing.T) {
+	all := []string{"plugin.gha.rerun-failed", "plugin.gha.pr-rerun", "plugin.gha.cancel", "plugin.gha.logs", "plugin.acme.ping"}
+	page := command.Context{ActiveThreadID: "s-page", ActiveView: "thread", Origin: command.OriginPage}
+	tests := []struct {
+		name, command string
+		menu          pageapi.PluginMenu
+		item          string
+		known         bool // the checks fetched first
+		want          []string
+		code          pageapi.ErrorCode
+	}{
+		{name: "thread", command: "plugin.acme.ping", menu: pluginsdk.MenuThread, item: "s-none",
+			want: []string{"plugin.acme.ping thread=s-none in {ActiveTerminalID: ActiveThreadID:s-none ActiveProjectID:p-1 ActiveWorktreePath:/w/none ActiveView: ActiveWorkspaceID:w-1 ActivePullRequest: CallerThreadID: Origin:CALL_ORIGIN_PAGE}"}},
+		{name: "pull request", command: "plugin.gha.pr-rerun", menu: pluginsdk.MenuPullRequest, item: "o/r#1", known: true,
+			want: []string{"plugin.gha.pr-rerun pr=o/r#1 in {ActiveTerminalID: ActiveThreadID: ActiveProjectID: ActiveWorktreePath: ActiveView: ActiveWorkspaceID: ActivePullRequest:o/r#1 CallerThreadID: Origin:CALL_ORIGIN_PAGE}"}},
+		{name: "condition does not hold", command: "plugin.gha.rerun-failed", menu: pluginsdk.MenuThread, item: "s-b", known: true, code: pageapi.NotFound},
+		{name: "not in the menu", command: "plugin.gha.logs", menu: pluginsdk.MenuThread, item: "s-a", known: true, code: pageapi.NotFound},
+		{name: "the other menu's", command: "plugin.gha.pr-rerun", menu: pluginsdk.MenuThread, item: "s-a", known: true, code: pageapi.NotFound},
+		{name: "not registered", command: "plugin.acme.gone", menu: pluginsdk.MenuThread, item: "s-a", code: pageapi.NotFound},
+		{name: "checks not known yet", command: "plugin.gha.rerun-failed", menu: pluginsdk.MenuThread, item: "s-a", code: pageapi.Unavailable},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				m := menuManager(all...)
+				reg := &ranCommands{menuCommands: m.opts.Commands.(menuCommands)}
+				m.opts.Commands = reg
+				if tt.known {
+					m.Menu(tt.menu, tt.item)
+					synctest.Wait()
+				}
+				a := menuAction(t, m, page, MenuItem{Command: tt.command, Menu: tt.menu, Item: tt.item})
+				res, err := a.Run(t.Context())
+				if tt.code != "" {
+					if ReadErrorCode(err) != tt.code || len(reg.ran) > 0 {
+						t.Fatalf("err %v (%s), ran %q; want %s and nothing run", err, ReadErrorCode(err), reg.ran, tt.code)
+					}
+					return
+				}
+				if err != nil || res.Message != "done: "+tt.command {
+					t.Fatalf("%+v, %v", res, err)
+				}
+				if !slices.Equal(reg.ran, tt.want) {
+					t.Errorf("ran %q\nwant %q", reg.ran, tt.want)
+				}
+				synctest.Wait()
+			})
+		})
+	}
+}
+
+// The command's own question is the user's, and the yes runs it for the same item, in its
+// context: not the page's.
+func TestMenuRunAsksFirst(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		m := menuManager("plugin.gha.cancel")
+		reg := &ranCommands{menuCommands: m.opts.Commands.(menuCommands)}
+		m.opts.Commands = reg
+		m.Menu(pluginsdk.MenuPullRequest, "o/r#1")
+		synctest.Wait()
+		page := command.Context{ActiveThreadID: "s-page", Origin: command.OriginPage}
+		a := menuAction(t, m, page, MenuItem{Command: "plugin.gha.cancel", Menu: pluginsdk.MenuPullRequest, Item: "o/r#1"})
+		res, err := a.Run(t.Context())
+		if err != nil || res.Question == nil || res.Question.Message != "Cancel?" || res.Question.confirm.command != "plugin.gha.cancel" {
+			t.Fatalf("%+v, %v: want the command's question", res, err)
+		}
+		res, err = res.Question.Yes.Run(t.Context())
+		if err != nil || res.Message != "done: plugin.gha.cancel" {
+			t.Fatalf("%+v, %v", res, err)
+		}
+		if len(reg.ran) != 2 || reg.ran[0] != reg.ran[1] || !strings.Contains(reg.ran[1], "pr=o/r#1 ") || !strings.Contains(reg.ran[1], "ActiveThreadID: ") {
+			t.Errorf("ran %q", reg.ran)
+		}
+		synctest.Wait()
+	})
+}
+
+// menuAction is plugin.menu.run as a page with uctx asks for it, for it.
+func menuAction(t *testing.T, m *Manager, uctx command.Context, it MenuItem) *PageAction {
+	t.Helper()
+	p := ByMenu(pageapi.NewAction[pageapi.PluginMenuRunArgs, pageapi.None]("plugin.menu.run", pageapi.AnyPage), func(a *pageapi.PluginMenuRunArgs) (MenuItem, error) {
+		if a.Command != it.Command {
+			t.Errorf("command %q", a.Command)
+		}
+		return it, nil
+	})
+	m.providers = map[string]Provider{p.op.Name: p}
+	a, err := m.action(p.op, pageCall{args: `{"command":"` + it.Command + `","thread":"x"}`}, actionCaller{context: uctx, window: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return a
 }

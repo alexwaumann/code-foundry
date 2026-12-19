@@ -9,32 +9,23 @@ import (
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
-// menuSource answers plugin.menu with one group, and keeps what it was asked.
-type menuSource struct {
-	menu pageapi.PluginMenu
-	item string
-}
-
-func (s *menuSource) Menu(menu pageapi.PluginMenu, item string) []pageapi.PluginMenuGroup {
-	s.menu, s.item = menu, item
-	return []pageapi.PluginMenuGroup{{Plugin: "gha", DisplayName: "GitHub Actions", Commands: []pageapi.PluginMenuCommand{
-		{Name: "plugin.gha.rerun", Title: "Rerun Failed Jobs", Arg: "thread", Available: true},
-		{Name: "plugin.gha.cancel", Title: "Cancel Run", Confirm: true, Arg: "thread", Reason: "not known yet (checks)"},
-	}}}
-}
+// menuGroups is what the read plugin.menu gives in these tests.
+var menuGroups = pageapi.PluginMenuList{Groups: []pageapi.PluginMenuGroup{{Plugin: "gha", DisplayName: "GitHub Actions", Commands: []pageapi.PluginMenuCommand{
+	{Name: "plugin.gha.rerun", Title: "Rerun Failed Jobs", Arg: "thread", Available: true},
+	{Name: "plugin.gha.cancel", Title: "Cancel Run", Confirm: true, Arg: "thread", Reason: "not known yet (checks)"},
+}}}}
 
 func TestPluginMenu(t *testing.T) {
 	tests := []struct {
 		name     string
 		args     map[string]string
-		menu     pageapi.PluginMenu
-		item     string
+		read     string
 		invalid  bool
 		wantText string
 	}{
-		{name: "thread", args: map[string]string{"thread": "s-0123456789ab"}, menu: "thread", item: "s-0123456789ab",
+		{name: "thread", args: map[string]string{"thread": "s-0123456789ab"}, read: `{"thread":"s-0123456789ab"}`,
 			wantText: "GitHub Actions\n  plugin.gha.rerun  Rerun Failed Jobs (--thread)\n  plugin.gha.cancel  Cancel Run… (--thread): not available yet, not known yet (checks)"},
-		{name: "pull request", args: map[string]string{"repo": "Octo/Repo", "number": "12"}, menu: "pull-request", item: "octo/repo#12"},
+		{name: "pull request", args: map[string]string{"repo": "Octo/Repo", "number": "12"}, read: `{"number":12,"repo":"octo/repo"}`},
 		{name: "both", args: map[string]string{"thread": "s-0123456789ab", "repo": "o/r", "number": "1"}, invalid: true},
 		{name: "neither", args: map[string]string{}, invalid: true},
 		{name: "repo without number", args: map[string]string{"repo": "o/r"}, invalid: true},
@@ -43,24 +34,25 @@ func TestPluginMenu(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			src := &menuSource{}
 			reg := newRegistry()
-			if err := command.RegisterPluginMenu(reg, src); err != nil {
+			if err := command.RegisterPluginMenu(reg); err != nil {
 				t.Fatal(err)
 			}
+			c := changingData(reg, "plugin.menu", func(int) any { return menuGroups })
 			res, err := reg.Invoke(context.Background(), command.Context{}, "plugin.menu", tt.args)
 			if tt.invalid {
-				if !errors.Is(err, command.ErrInvalidArgs) || src.item != "" {
-					t.Fatalf("wanted an argument error before asking, got %v, item %q", err, src.item)
+				if !errors.Is(err, command.ErrInvalidArgs) || len(c.Asked()) > 0 {
+					t.Fatalf("wanted an argument error before asking, got %v, asked %v", err, c.Asked())
 				}
 				return
 			}
 			if err != nil {
 				t.Fatal(err)
 			}
-			if src.menu != tt.menu || src.item != tt.item {
-				t.Errorf("Menu(%q, %q), want (%q, %q)", src.menu, src.item, tt.menu, tt.item)
+			if asked := c.Asked(); len(asked) != 1 || asked[0].ArgsJSON != tt.read {
+				t.Errorf("read %+v, want plugin.menu with %s", asked, tt.read)
 			}
+			readOnce(t, c, res, "GitHub Actions")
 			if tt.wantText != "" && res.Message != tt.wantText {
 				t.Errorf("message =\n%s\nwant\n%s", res.Message, tt.wantText)
 			}

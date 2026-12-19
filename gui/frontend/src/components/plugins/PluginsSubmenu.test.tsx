@@ -59,7 +59,7 @@ beforeEach(async () => {
   useThreadsStore.setState({ byId: Object.fromEntries(all.map((t) => [t.id, t])), order: all.map((t) => t.id) });
   useProjectsStore.setState({ byId: { web: PROJECT } as never, order: ["web"] });
   useUiStore.setState({ selection: { kind: "thread", id: "s-1" } });
-  daemon.handlers.set("plugin.menu", (inv) => ({ message: "", resultJson: JSON.stringify(inv.args.thread === "s-2" ? S2_GROUPS : []) }));
+  daemon.handlers.set("plugin.menu", (inv) => ({ message: "", resultJson: JSON.stringify({ groups: inv.args.thread === "s-2" ? S2_GROUPS : [] }) }));
 });
 
 afterEach(() => {

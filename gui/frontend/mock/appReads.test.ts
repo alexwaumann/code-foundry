@@ -36,7 +36,7 @@ it("answers every read about the app in the declared shape", async () => {
   const notification = (await read<Notifications>("notification.list", { closed: 5 })).notifications[0];
   const args: Record<string, object> = {
     "plugin.get": { name: "hello" }, "plugin.logs": { name: "hello" }, "theme.get": { id: "nord" }, "theme.check": { id: "ocean-dusk" },
-    "notification.get": { id: notification?.id }, "backdrop.read": { name: world.backdrops.list()[0]?.name },
+    "notification.get": { id: notification?.id }, "backdrop.read": { name: world.backdrops.list()[0]?.name }, "plugin.menu": { repo: "org/repo", number: 7 },
   };
   for (const resource of Object.keys(appReads)) {
     if (resource !== "notification.get" || notification) expect(await read(resource, args[resource]), resource).toBeTypeOf("object");

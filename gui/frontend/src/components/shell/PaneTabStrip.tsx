@@ -24,6 +24,7 @@ import { usePane, useTab, type TabEntry } from "@/stores/layout";
 import { ClosesWithThreadItem } from "./ClosesWithThreadItem";
 import { TabCloseItem, TabCloseOthersItem } from "./TabCloseItems";
 import { takeClosedFromMenu } from "@/shell/tabMenuClose";
+import { TabPluginsItems } from "@/components/plugins/TabPluginsItems";
 import { PanePlusMenu } from "./PanePlusMenu";
 import { Kbd } from "@/components/ui/kbd";
 import { toggleFullscreen } from "@/shell/fullscreen";
@@ -157,7 +158,8 @@ export function LinkedTip({ tab, tabName, cut }: { tab: TabEntry; tabName: strin
 
 /**
  * A tab's context menu around its element (the strip's tab, the rail's icon, a pane's header):
- * the surface's own items (`tabMenu`), a linked tab's "Closes with thread" switch, then Close and
+ * what its page adds, Plugins ▸ for the thread or pull request the tab is about (`useMenuTarget`,
+ * TabPluginsItems), the surface's own items (`tabMenu`), a linked tab's "Closes with thread" switch, then Close and
  * Close others (docs/notes/tab-close-others.md), which a surface with its own Close places itself
  * (`tabMenuHasClose`). The element must take a context menu trigger's props (Radix's Slot: its ref
  * and handlers). `wrap` puts something around the trigger, inside the menu: the rail's tooltip,
@@ -172,6 +174,7 @@ export function TabContextMenu({ tab, children, wrap = (trigger) => trigger }: {
   const menu = (t: TabEntry) => (
     <>
       <PluginTabItems tabId={t.id} />
+      {surface.useMenuTarget && <TabPluginsItems tab={t} useTarget={surface.useMenuTarget} />}
       {own?.(t, placesClose ? <TabCloseOthersItem tab={t} /> : null)}
       {own && closes && <ContextMenuSeparator />}
       {closes && <ClosesWithThreadItem tabId={t.id} />}

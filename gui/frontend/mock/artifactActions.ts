@@ -15,6 +15,7 @@ import { diffRefused } from "./diffShow";
 import { goQuote } from "./invoke";
 import { isCommitSha, normalizeSlug } from "./ghRules";
 import { pageCallError, pageReadFailed, pageReadRefused } from "./pageReadFailed";
+import { menuContext, menuItemOf, offered } from "./pluginMenu";
 import type { PageCaller } from "./pageResources";
 import { declaredArgs, declaredResult } from "./pageResults";
 import { ConfirmNeeded, type World } from "./world";
@@ -126,8 +127,33 @@ function byCommand(world: World, name: string, args: Args, by: MessageInitShape<
   };
 }
 
+/** The actions this file runs itself, neither a command nor a launch. */
+export const ownRuns: ReadonlySet<string> = new Set(["plugin.menu.run"]);
+
+// plugin.menu.run (internal/store/plugin ByMenu): a command that plugin.menu offers for the
+// item now, with the item in its menu arg and as its context, asking what the command asks.
+function byMenu(world: World, args: Args, by: MessageInitShape<typeof UiContextSchema>, said: boolean): Run {
+  const command = String(args.command ?? "").trim();
+  if (!command.startsWith("plugin.")) throw pageReadRefused("command is a plugin's, plugin.<plugin>.<command>, as plugin.menu gives it");
+  const it = menuItemOf(world, args);
+  return async (yes, signal) => {
+    const c = offered(world, it, command);
+    try {
+      const result = await world.invoke(command, menuContext(world, it, by.origin ?? CallOrigin.PAGE), { [c.arg]: it.item }, yes || (said && "yes"), true, signal);
+      return { result: { message: typeof result === "string" ? result : result.message } };
+    } catch (error) {
+      if (!(error instanceof ConfirmNeeded)) throw error;
+      if (yes || error.command !== command || error.declined || Object.keys(error.args).length) {
+        throw pageReadFailed(`${error.command} asks the user first: ${error.message}`);
+      }
+      return { question: { title: error.title, message: error.message, label: error.confirmLabel, tone: error.tone } };
+    }
+  };
+}
+
 function running(world: World, name: string, args: Args, by: MessageInitShape<typeof UiContextSchema>, said: boolean): Run {
-  return ownTabs.has(name) ? ownTab(world, name, args, by)
+  return name === "plugin.menu.run" ? byMenu(world, args, by, said)
+    : ownTabs.has(name) ? ownTab(world, name, args, by)
     : pageOperations.get(name)?.kind === "navigation" ? navigation(world, name, args)
     : name in launches ? launch(world, name, args) : byCommand(world, name, args, by, said);
 }
