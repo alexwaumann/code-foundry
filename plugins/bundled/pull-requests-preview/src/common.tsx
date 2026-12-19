@@ -52,7 +52,10 @@ export function useActions() {
       <button className="icon" aria-label="Dismiss" onClick={() => setNotice(undefined)}><X /></button>
     </div>
   );
-  return { run, busy, message, fail: (message: string) => setNotice({ error: true, message }), clear: () => setNotice(undefined) };
+  return {
+    run, busy, message, fail: (message: string) => setNotice({ error: true, message }),
+    note: (message: string) => setNotice({ error: false, message }), clear: () => setNotice(undefined),
+  };
 }
 
 export function PullIcon({ pr }: { pr: Pick<PullRequest, "state" | "draft"> }) {

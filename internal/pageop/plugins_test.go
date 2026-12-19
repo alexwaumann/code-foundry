@@ -12,6 +12,8 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/pageop"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin/plugintest"
+	"github.com/alexwaumann/code-foundry/internal/store/thread"
+	"github.com/alexwaumann/code-foundry/internal/store/thread/threadtest"
 	"github.com/alexwaumann/code-foundry/pluginsdk"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
@@ -261,5 +263,64 @@ func TestForeignPluginRecord(t *testing.T) {
 		names(len(later.Surfaces), func(i int) string { return later.Surfaces[i].ID }) != "board" ||
 		names(len(later.Wakes), func(i int) string { return later.Wakes[i].Name }) != "done" {
 		t.Errorf("record = %+v", later)
+	}
+}
+
+// plugin.menu is what the plugin store's Menu gives for the thread or the pull request named,
+// and a watch hears when that may be another: a plugin changed, or what its conditions read.
+func TestPluginMenuRead(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		d := deps()
+		store := plugintest.New(d.Bus)
+		d.Plugins = func() pageop.Plugins { return pageop.Plugins{PluginServiceHandler: api.NewPlugin(store), Store: store} }
+		threads := d.Threads.ThreadStore.(*threadtest.Fake)
+		threads.Put(thread.Thread{ID: "s-a"})
+		m := manager(t, d)
+		hello := []pageapi.PluginMenuGroup{{Plugin: "hello", DisplayName: "Hello", Commands: []pageapi.PluginMenuCommand{
+			{Name: "plugin.hello.greet-pr", Title: "Say Hello to Pull Request", Arg: "pr", Available: true},
+		}}}
+		pr := following(t, m, "plugin.menu", `{"repo":" O/R ","number":7}`)
+		equal(t, "nothing offered", pr(), `{"groups":[]}`)
+		store.PutMenu("pull-request", "o/r#7", hello)
+		equal(t, "a command offered", pr(), `{"groups":[{"plugin":"hello","displayName":"Hello","commands":[{"name":"plugin.hello.greet-pr","title":"Say Hello to Pull Request","confirm":false,"arg":"pr","available":true}]}]}`)
+		store.PutMenu("pull-request", "o/r#8", nil)
+		equal(t, "another pull request's", pr(), "")
+
+		th := following(t, m, "plugin.menu", `{"thread":"s-a"}`, "groups.commands.name")
+		equal(t, "a thread", th(), `{"groups":[]}`)
+		store.PutMenu("thread", "s-a", []pageapi.PluginMenuGroup{{Plugin: "hello", DisplayName: "Hello", Commands: []pageapi.PluginMenuCommand{{Name: "plugin.hello.send", Arg: "thread", Available: true}}}})
+		equal(t, "a thread's command", th(), `{"groups":[{"commands":[{"name":"plugin.hello.send"}]}]}`)
+
+		for args, want := range map[string]string{
+			`{"thread":"s-gone"}`:                      `not-found: no thread "s-gone"`,
+			`{"thread":"s-a","repo":"o/r","number":1}`: "invalid: give thread, or repo with number, not both",
+			`{}`:                         "invalid: give thread, or repo with number",
+			`{"repo":"o/r"}`:             "invalid: a pull request is repo, owner/name, with number",
+			`{"repo":"nope","number":3}`: "invalid",
+		} {
+			if got := told(m.ReadArtifactResource(t.Context(), "plugin.menu", args)); !strings.HasPrefix(got, want) {
+				t.Errorf("%s: %s, want %s", args, got, want)
+			}
+		}
+	})
+}
+
+// plugin.menu.run names a plugin's command and a thread that there is, or a pull request.
+func TestPluginMenuRunArgs(t *testing.T) {
+	d := deps()
+	d.Threads.ThreadStore.(*threadtest.Fake).Put(thread.Thread{ID: "s-a"})
+	m := manager(t, d)
+	for _, raw := range []string{
+		`{"command":"thread.archive","thread":"s-a"}`, `{"command":"plugin.hello.send","thread":"s-gone"}`,
+		`{"command":"plugin.hello.send"}`, `{"command":"plugin.hello.send","thread":"s-a","repo":"o/r","number":1}`,
+	} {
+		if _, err := m.ArtifactAction("plugin.menu.run", raw, "a file", false); err == nil {
+			t.Errorf("%s: no error", raw)
+		}
+	}
+	for _, raw := range []string{`{"command":"plugin.hello.send","thread":"s-a"}`, `{"command":"plugin.hello.greet-pr","repo":"O/R","number":7}`} {
+		if _, err := m.ArtifactAction("plugin.menu.run", raw, "a file", false); err != nil {
+			t.Errorf("%s: %v", raw, err)
+		}
 	}
 }

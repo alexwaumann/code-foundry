@@ -52,6 +52,7 @@ import {
   uninstallConfirm,
   wakeSourceJson,
 } from "../pluginFormat";
+import type { PluginMenuGroupJSON } from "../pluginManifests";
 import type { MockPage } from "../plugins";
 import { SHOT } from "../pluginStore";
 import { ConfirmNeeded, type World } from "../world";
@@ -449,26 +450,26 @@ export const commands: AreaCommands = (world) => {
       },
     }),
     verb("plugin.menu", {
-      // commands_plugin_menu.go: a thread's menu (--thread) or a pull request's (--repo, --number).
-      run: (_ctx, a) => {
+      // commands_plugin_menu.go: a thread's menu (--thread) or a pull request's (--repo, --number), as the read plugin.menu.
+      run: async (_ctx, a) => {
         const thread = (a.thread ?? "").trim();
         const repo = (a.repo ?? "").trim();
         const hasNumber = a.number !== undefined && a.number !== "";
-        let menu: "thread" | "pull-request" = "thread";
-        let item = thread;
+        let args: Record<string, unknown> = { thread };
         if (thread && (repo || hasNumber)) throw new CommandError("invalid", "give --thread, or --repo with --number, not both");
         if (!thread) {
           if (!repo && !hasNumber) throw new CommandError("invalid", "give --thread, or --repo with --number");
           if (!repo || Number(a.number) < 1) throw new CommandError("invalid", "a pull request is --repo owner/name with --number, a positive number");
+          let item: string;
           try {
             item = normalizePullRequestRef(`${repo}#${a.number ?? ""}`);
           } catch (err) {
             throw new CommandError("invalid", (err as Error).message);
           }
-          menu = "pull-request";
+          args = { repo: item.slice(0, item.lastIndexOf("#")), number: Number(a.number) };
         }
-        const groups = plugins.menu(menu, item);
-        return out(formatPluginMenu(groups), groups);
+        const list = await world.operationResult("plugin.menu", args) as { groups: PluginMenuGroupJSON[] };
+        return out(formatPluginMenu(list.groups), list);
       },
     }),
     verb("plugin.copy", {

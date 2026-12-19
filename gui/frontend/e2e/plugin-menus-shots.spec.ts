@@ -6,9 +6,9 @@ import { openHeaderMenu } from "./shell-threads";
 /**
  * Plugins ▸ in a thread's ⋯ and a pull request's ⋯: screenshots only. What the menus offer,
  * their order and what a pick runs are tested in vitest (components/plugins/PluginsSubmenu.test.tsx,
- * components/pr/PullRequestSurface.test.tsx). SHOTS=<dir> saves thread s-1 with #145 beside it,
- * each menu open and then its Plugins submenu (where there is one), in both schemes (WebKit,
- * 1280x800 at 2x).
+ * components/pr/PullRequestSurface.test.tsx, components/shell/tabPluginsMenu.test.tsx). SHOTS=<dir>
+ * saves thread s-1 with #145 beside it, each menu open and then its Plugins submenu (where there is
+ * one), in both schemes (WebKit, 1280x800 at 2x).
  */
 
 test.beforeEach(async () => {
@@ -48,6 +48,19 @@ for (const scheme of ["dark", "light"] as const) {
       await plugins.hover();
       await expect(page.getByTestId("pr-menu-plugins-commands")).toBeVisible();
       await shot(page, "pr-menu-plugins");
+    });
+
+    test("the pull request tab's right-click menu", async ({ page }) => {
+      await openPrBesideThread(page, "s-1", 145);
+      await page.locator('[data-testid="shell-tab"][data-kind="pullrequest"]').click({ button: "right" });
+      const menu = page.getByTestId("shell-tab-menu");
+      await expect(menu).toBeVisible();
+      await shot(page, "tab-menu");
+      const plugins = menu.getByTestId("tab-menu-plugins");
+      if ((await plugins.count()) === 0) return;
+      await plugins.hover();
+      await expect(page.getByTestId("tab-menu-plugins-commands")).toBeVisible();
+      await shot(page, "tab-menu-plugins");
     });
   });
 }

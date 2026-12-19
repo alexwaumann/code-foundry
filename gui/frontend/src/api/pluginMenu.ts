@@ -41,7 +41,7 @@ export function pluginMenuArgs(t: PluginMenuTarget): Record<string, string> {
   return { repo: t.ref.slice(0, i), number: t.ref.slice(i + 1) };
 }
 
-/** plugin.menu's JSON as view models; groups or commands it cannot read are left out. */
+/** plugin.menu's JSON ({groups}, pageapi.PluginMenuList) as view models; groups or commands it cannot read are left out. */
 export function parsePluginMenu(json: string): PluginMenuGroupView[] {
   let raw: unknown;
   try {
@@ -49,9 +49,10 @@ export function parsePluginMenu(json: string): PluginMenuGroupView[] {
   } catch {
     return [];
   }
-  if (!Array.isArray(raw)) return [];
+  const groups = raw && typeof raw === "object" ? (raw as { groups?: unknown }).groups : undefined;
+  if (!Array.isArray(groups)) return [];
   const out: PluginMenuGroupView[] = [];
-  for (const g of raw as unknown[]) {
+  for (const g of groups as unknown[]) {
     if (!g || typeof g !== "object") continue;
     const { plugin, displayName, commands } = g as Record<string, unknown>;
     if (typeof plugin !== "string" || !Array.isArray(commands)) continue;

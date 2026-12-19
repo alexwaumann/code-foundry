@@ -208,11 +208,11 @@ func actHeadless(ctx context.Context, a *actor, uctx pluginsdk.UiContext, act *P
 		return FrontendResult{CommandResult: out}, nil
 	}
 	if q.confirm != nil {
-		asked, ok := a.askUser(q.confirm.err, pluginsdk.InvokeParams{Command: act.key.op, Args: q.confirm.args, Context: uctx, Confirm: pluginsdk.ConfirmAsk})
+		asked, ok := a.askUser(q.confirm.err, pluginsdk.InvokeParams{Command: q.confirm.command, Args: q.confirm.args, Context: uctx, Confirm: pluginsdk.ConfirmAsk})
 		if ok {
 			return FrontendResult{CommandResult: pluginsdk.CommandResult{Message: asked.Message}, Asked: true}, nil
 		}
-		a.m.invokeFailed(act.by, act.key.op, q.confirm.err)
+		a.m.invokeFailed(act.by, q.confirm.command, q.confirm.err)
 	}
 	return FrontendResult{}, fmt.Errorf("%w: %s asks the user first: %s", ErrFailedPrecondition, act.key.op, q.Message)
 }

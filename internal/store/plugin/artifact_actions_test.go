@@ -80,8 +80,9 @@ func TestArtifactActions(t *testing.T) {
 			t.Errorf("%s %s ran %s %v as %+v, want %v", tc.name, tc.raw, reg.name, reg.args, reg.uctx, tc.args)
 		}
 	}
-	// These are no commands. Their own tests are in internal/pageop.
-	for _, name := range []string{"editor.open", "file.reveal", "url.open"} {
+	// These are no commands. Their own tests are in internal/pageop, and plugin.menu.run's in
+	// menus_internal_test.go.
+	for _, name := range []string{"editor.open", "file.reveal", "url.open", "plugin.menu.run"} {
 		tried[name] = true
 	}
 	for _, op := range pageapi.Operations() {

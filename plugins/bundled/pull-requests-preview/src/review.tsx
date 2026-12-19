@@ -1,7 +1,7 @@
 import { Button, SegmentedTabs, DropdownMenuItem as Item, DropdownMenuItemContent as Content, DropdownMenuLabel as Label, DropdownMenuSeparator as Separator, DropdownMenuShortcut } from "@cf/ui";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { ArrowDownUp, ChevronDown, Eye, FileDiff, GitCommitHorizontal, History, RefreshCw } from "@cf/icons";
-import { Markdown, parsePullRequestUrl, useDraft, useResource, useView, view, type PullRequestTarget } from "@cf/view";
+import { Markdown, parsePullRequestUrl, PluginsMenu, useDraft, useResource, useView, view, type PullRequestTarget } from "@cf/view";
 import { Changes, Empty, useActions, useClock } from "./common.js";
 import { useDetail } from "./data.js";
 import { missingText, type Missing } from "./detail.js";
@@ -157,6 +157,11 @@ export function Review({ prTarget, hosted }: { prTarget: PullRequestTarget; host
       onSelect={() => void run("link", () => view.invoke("pr.thread.link", prTarget), "Thread linked")}>
       <Content title="Link to thread" />
     </Item>}
+    {/* The plugins' actions for this pull request, as the app's own ⋯ menu has them. */}
+    <PluginsMenu target={prTarget} disabled={!!busy}
+      onRun={(go, c) => void run(c.name, go, message => { if (message) actions.note(message); })}>
+      <Content title="Plugins" />
+    </PluginsMenu>
     <Separator />
     <Item disabled={!!busy} onSelect={links.github}><Content title="Open on GitHub" /></Item>
     <Item aria-keyshortcuts="Meta+Shift+C" disabled={!!busy} onSelect={copy}><Content title="Copy link"><DropdownMenuShortcut>⇧⌘C</DropdownMenuShortcut></Content></Item>

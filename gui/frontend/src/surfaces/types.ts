@@ -1,5 +1,6 @@
 import type { ComponentType, ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
+import type { PluginMenuTarget } from "@/api/pluginMenu";
 import type { SurfaceKind, Tab } from "@/shell/host";
 import type { Selection } from "@/stores/ui";
 
@@ -59,6 +60,12 @@ export interface SurfaceSpec {
    * prevents the default). cmd+w and the panel's letters are the panel's, not offered here.
    */
   onKey?: (chord: string, tab: Tab) => boolean;
+  /**
+   * A hook: the thread or the pull request the tab is about, whose plugin actions its context
+   * menu offers under Plugins ▸ (components/plugins/TabPluginsItems.tsx); null for none.
+   * `linkedThread` is the thread a linked tab belongs to, "" for none.
+   */
+  useMenuTarget?: (tab: Tab, linkedThread: string) => PluginMenuTarget | null;
   /**
    * Asked before one of the surface's tabs closes, by any of the closing gestures. `true`
    * closes it at once; a promise (a question to the user) closes it if it answers true.

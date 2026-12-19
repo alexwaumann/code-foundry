@@ -87,6 +87,8 @@ var watched = []string{
 	`plugin.installs`,
 	`plugin.list`,
 	`plugin.logs {"name":"$plugin"}`,
+	`plugin.menu {"thread":"$thread"}`,
+	`plugin.menu {"repo":"o/web","number":$pr}`,
 	`pr.branch {"repo":"o/web","branch":"$branch"}`,
 	`pr.checks {"repo":"o/web","number":$pr}`,
 	`pr.dashboard {"projects":true}`,
@@ -345,7 +347,7 @@ var threads = []Action{
 	{Name: "thread.new-like", Args: Args{"id": "$thread"}, Makes: ids{"like": "id"}, Until: []string{resumed},
 		Changes: "thread.list", Later: "thread.list"},
 	{Name: "thread.remove", Args: Args{"id": "$thread"},
-		Changes: "thread.agents thread.checkouts thread.commands thread.get thread.mcp thread.pending thread.removed thread.subscriptions thread.transcript thread.usage"},
+		Changes: "plugin.menu thread.agents thread.checkouts thread.commands thread.get thread.mcp thread.pending thread.removed thread.subscriptions thread.transcript thread.usage"},
 	// A thread that works on, with a child.
 	{Name: "thread.new", Args: Args{"project": "$project", "prompt": "Hello", "name": "Lead"}, Before: steps{claude("interrupt-pending.jsonl")}, Makes: ids{"thread": "id", "lead": "id"}, Until: []string{asks, attention},
 		Changes: "thread.list", Later: "thread.list"},

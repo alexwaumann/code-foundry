@@ -122,6 +122,44 @@ instance for every viewer and is told of no thread.
 In React, `usePullRequestDiff` gives an `error` its `code`. "too-large" means that GitHub writes no
 patch of this pull request, so offer the way to GitHub and not a retry.
 
+## Plugin actions in your menu
+
+Commands that plugins offer for a thread or a pull request (a manifest command's `menus`) are
+under **Plugins ▸** in the app's own menus. A page that draws a pull request or a thread offers
+them too: drop `PluginsMenu` of `@cf/view` into your own `DropdownMenu` or `ContextMenu` of
+`@cf/ui`. It reads `plugin.menu` and runs a pick with `plugin.menu.run`: one group per plugin
+under its display name, its commands in the plugin's order, "…" after one that asks first, and
+nothing at all while no plugin offers one. The app asks the user what the command asks.
+
+```tsx
+import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger, Button } from "@cf/ui"
+import { PluginsMenu } from "@cf/view"
+
+<DropdownMenu>
+  <DropdownMenuTrigger asChild><Button size="icon-xs" variant="ghost" aria-label="Actions">⋯</Button></DropdownMenuTrigger>
+  <DropdownMenuContent align="end">
+    {/* … your items … */}
+    <PluginsMenu target={{ repo, number }} onRun={(run) => void run().then((r) => show(r.ok ? r.message : r.error))} />
+  </DropdownMenuContent>
+</DropdownMenu>
+```
+
+`target` is `{ thread: id }` or `{ repo, number }`; `menu="context"` for a `ContextMenu`;
+`children` replaces the "Plugins" label; `disabled` while the page is busy. Without `onRun` a pick
+just runs. To draw them your own way, `usePluginActions(target)` gives `groups` and `run(command)`:
+
+```tsx
+const { groups, run } = usePluginActions({ thread: threadId })
+return groups.flatMap((g) => g.commands).map((c) =>
+  <button key={c.name} onClick={() => void run(c)}>{c.title}</button>)
+```
+
+An action whose condition waits on what is not known yet, such as the pull request's checks, has
+`available: false` and a `reason`; run, it is refused with that reason. In plain JavaScript read
+`plugin.menu` with `{ thread }` or `{ repo, number }` and invoke `plugin.menu.run` with the same and
+`command`, the `name` it gave. The tab's own right-click menu always has the same **Plugins ▸**
+for a tab about one thread or pull request, whichever page draws it.
+
 ## Set what the tab shows
 
 When the user picks other sides or another file in your page, tell the tab. It keeps them across

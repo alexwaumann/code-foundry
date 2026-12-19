@@ -813,6 +813,41 @@ declare module "@cf/internal/pagelib/Markdown" {
    */
   export function Markdown(props: MarkdownProps): import("react").JSX.Element;
 }
+declare module "@cf/internal/pagelib/PluginsMenu" {
+  /**
+   * The plugins' actions for a thread or a pull request, as the app's own menus offer them under
+   * Plugins ▸ (components/plugins/PluginsSubmenu.tsx): the read plugin.menu, and plugin.menu.run to
+   * run one for that thread or pull request (usePluginActions.ts). A page that stands in for one of the
+   * app's views drops `PluginsMenu` into its own menu, so the user keeps these actions; one that
+   * draws its own uses `usePluginActions`.
+   */
+  import { type ReactNode } from "react";
+  import type { PluginMenuCommand } from "@cf/internal/pagelib/operations";
+  import type { PageResult } from "@cf/internal/pagelib/result";
+  import { type PluginActionsTarget } from "@cf/internal/pagelib/usePluginActions";
+  export interface PluginsMenuProps {
+      /** The thread or the pull request whose actions it offers. */
+      target: PluginActionsTarget;
+      /** The menu it is in: a DropdownMenu (the default) or a ContextMenu of `@cf/ui`. */
+      menu?: "dropdown" | "context";
+      /** The submenu's trigger: "Plugins" if left out. */
+      children?: ReactNode;
+      /** Its items cannot be picked, such as while the page does something else. */
+      disabled?: boolean;
+      /**
+       * Called when the user picks an action, with what runs it: to show its message, or to wrap it in
+       * the page's own busy state. Without it the action just runs.
+       */
+      onRun?: (run: () => Promise<PageResult<null>>, command: PluginMenuCommand) => void;
+  }
+  /**
+   * Plugins ▸, for a page's own DropdownMenu or ContextMenu: the actions that the app's menus offer
+   * for the thread or the pull request, as they show them. One group for each plugin, its display
+   * name over its actions in the plugin's order, a separator between groups, and "…" after an action
+   * that asks first. Nothing at all while no plugin offers one.
+   */
+  export function PluginsMenu({ target, menu, children, disabled, onRun }: PluginsMenuProps): import("react").JSX.Element | null;
+}
 declare module "@cf/internal/pagelib/Sortable" {
   import { type ReactNode } from "react";
   export interface SortableProps {
@@ -900,9 +935,9 @@ declare module "@cf/internal/pagelib/operations" {
   /** Why a call of a page failed, the same list for every call. Treat one you do not know as "failed": a later app may have more. */
   export type PageErrorCode = "invalid" | "not-found" | "changed" | "unavailable" | "timeout" | "too-large" | "too-many" | "cancelled" | "declined" | "gesture" | "untrusted" | "failed";
   /** The reads a page can also watch. */
-  export type WatchName = "action.get" | "action.last" | "action.list" | "action.run.get" | "action.run.output" | "action.runs" | "backdrop.list" | "daemon.capabilities" | "dictation.session" | "dictation.status" | "ember.archive.list" | "ember.board" | "ember.followup.list" | "ember.memory.list" | "ember.request.list" | "ember.request.messages" | "ember.status" | "ember.task" | "ember.task.versions" | "file.stat" | "git.changes" | "git.operation.get" | "git.operation.output" | "git.operations" | "git.refs" | "git.worktree" | "git.worktrees" | "memory.get" | "notification.get" | "notification.list" | "plugin.browse" | "plugin.environment" | "plugin.get" | "plugin.installs" | "plugin.list" | "plugin.logs" | "pr.branch" | "pr.checks" | "pr.dashboard" | "pr.detail" | "pr.get" | "pr.reviewers" | "pr.viewer" | "project.get" | "project.list" | "repo.activity" | "search.activity" | "search.get" | "search.recent" | "settings.file" | "settings.get" | "settings.schema" | "skill.installed" | "skill.registries" | "skill.search" | "terminal.get" | "terminal.list" | "terminal.text" | "theme.check" | "theme.get" | "theme.list" | "thread.agents" | "thread.checkouts" | "thread.commands" | "thread.get" | "thread.list" | "thread.mcp" | "thread.pending" | "thread.removed" | "thread.subscriptions" | "thread.transcript" | "thread.usage" | "update.get" | "workspace.get" | "workspace.list";
+  export type WatchName = "action.get" | "action.last" | "action.list" | "action.run.get" | "action.run.output" | "action.runs" | "backdrop.list" | "daemon.capabilities" | "dictation.session" | "dictation.status" | "ember.archive.list" | "ember.board" | "ember.followup.list" | "ember.memory.list" | "ember.request.list" | "ember.request.messages" | "ember.status" | "ember.task" | "ember.task.versions" | "file.stat" | "git.changes" | "git.operation.get" | "git.operation.output" | "git.operations" | "git.refs" | "git.worktree" | "git.worktrees" | "memory.get" | "notification.get" | "notification.list" | "plugin.browse" | "plugin.environment" | "plugin.get" | "plugin.installs" | "plugin.list" | "plugin.logs" | "plugin.menu" | "pr.branch" | "pr.checks" | "pr.dashboard" | "pr.detail" | "pr.get" | "pr.reviewers" | "pr.viewer" | "project.get" | "project.list" | "repo.activity" | "search.activity" | "search.get" | "search.recent" | "settings.file" | "settings.get" | "settings.schema" | "skill.installed" | "skill.registries" | "skill.search" | "terminal.get" | "terminal.list" | "terminal.text" | "theme.check" | "theme.get" | "theme.list" | "thread.agents" | "thread.checkouts" | "thread.commands" | "thread.get" | "thread.list" | "thread.mcp" | "thread.pending" | "thread.removed" | "thread.subscriptions" | "thread.transcript" | "thread.usage" | "update.get" | "workspace.get" | "workspace.list";
   /** What a page may ask for ahead of the read or watch that needs it. */
-  export type PrefetchName = "action.get" | "action.last" | "action.list" | "action.run.get" | "action.run.output" | "action.runs" | "backdrop.list" | "backdrop.read" | "daemon.capabilities" | "dictation.session" | "dictation.status" | "ember.archive.list" | "ember.board" | "ember.followup.list" | "ember.memory.list" | "ember.request.list" | "ember.request.messages" | "ember.status" | "ember.task" | "ember.task.versions" | "file.stat" | "git.changes" | "git.commit" | "git.operation.get" | "git.operation.output" | "git.operations" | "git.refs" | "git.worktree" | "git.worktrees" | "memory.get" | "notification.get" | "notification.list" | "plugin.browse" | "plugin.environment" | "plugin.get" | "plugin.installs" | "plugin.list" | "plugin.logs" | "pr.branch" | "pr.checks" | "pr.dashboard" | "pr.detail" | "pr.diff" | "pr.file" | "pr.get" | "pr.reviewers" | "pr.viewer" | "project.get" | "project.list" | "repo.activity" | "search.activity" | "search.get" | "search.recent" | "settings.file" | "settings.get" | "settings.schema" | "skill.installed" | "skill.registries" | "skill.search" | "terminal.get" | "terminal.list" | "terminal.text" | "theme.check" | "theme.get" | "theme.list" | "thread.agents" | "thread.checkouts" | "thread.commands" | "thread.get" | "thread.list" | "thread.mcp" | "thread.pending" | "thread.removed" | "thread.subscriptions" | "thread.transcript" | "thread.usage" | "update.get" | "workspace.get" | "workspace.list";
+  export type PrefetchName = "action.get" | "action.last" | "action.list" | "action.run.get" | "action.run.output" | "action.runs" | "backdrop.list" | "backdrop.read" | "daemon.capabilities" | "dictation.session" | "dictation.status" | "ember.archive.list" | "ember.board" | "ember.followup.list" | "ember.memory.list" | "ember.request.list" | "ember.request.messages" | "ember.status" | "ember.task" | "ember.task.versions" | "file.stat" | "git.changes" | "git.commit" | "git.operation.get" | "git.operation.output" | "git.operations" | "git.refs" | "git.worktree" | "git.worktrees" | "memory.get" | "notification.get" | "notification.list" | "plugin.browse" | "plugin.environment" | "plugin.get" | "plugin.installs" | "plugin.list" | "plugin.logs" | "plugin.menu" | "pr.branch" | "pr.checks" | "pr.dashboard" | "pr.detail" | "pr.diff" | "pr.file" | "pr.get" | "pr.reviewers" | "pr.viewer" | "project.get" | "project.list" | "repo.activity" | "search.activity" | "search.get" | "search.recent" | "settings.file" | "settings.get" | "settings.schema" | "skill.installed" | "skill.registries" | "skill.search" | "terminal.get" | "terminal.list" | "terminal.text" | "theme.check" | "theme.get" | "theme.list" | "thread.agents" | "thread.checkouts" | "thread.commands" | "thread.get" | "thread.list" | "thread.mcp" | "thread.pending" | "thread.removed" | "thread.subscriptions" | "thread.transcript" | "thread.usage" | "update.get" | "workspace.get" | "workspace.list";
   /** Every read: what it takes, and its result. */
   export interface ReadTypes {
       /** One action. */
@@ -1371,6 +1406,17 @@ declare module "@cf/internal/pagelib/operations" {
               after?: string;
           },
           PluginLog
+      ];
+      /** The plugins' commands that the app's menus of a thread or of a pull request offer for it, under Plugins, by plugin: each whose condition holds for that thread or pull request, or waits on what is not known yet. plugin.menu.run runs one. */
+      "plugin.menu": [
+          {
+              /** The thread's id. Not with repo. */
+              thread?: string;
+              /** owner/name of the pull request, with number. */
+              repo?: string;
+              number?: number;
+          },
+          PluginMenuList
       ];
       /** The user's pull requests for one branch of a repository. */
       "pr.branch": [
@@ -1859,6 +1905,19 @@ declare module "@cf/internal/pagelib/operations" {
       ];
       /** Shows a file or a folder in Finder, selected in the folder that it is in. Never opens or runs it. Nothing at the path is not-found. What file.stat refuses is invalid, and so is a file in a temp folder. Changes no watch: the result does not wait. */
       "file.reveal": [FileTarget, null];
+      /** Run one of the commands that plugin.menu offers for a thread or a pull request, as the app's menu does: with that thread or pull request in its argument and as its context. It is refused when plugin.menu does not offer it there now, and asks the user what the command asks. The message is the command's. Changes no watch: the result does not wait. */
+      "plugin.menu.run": [
+          {
+              /** Its whole name, as plugin.menu gives it: plugin.<plugin>.<command>. */
+              command: string;
+              /** The thread's id. Not with repo. */
+              thread?: string;
+              /** owner/name of the pull request, with number. */
+              repo?: string;
+              number?: number;
+          },
+          null
+      ];
       /** Merges the pull request once its requirements are met, or stops waiting with off. The result waits for the page's watches of pr.branch, pr.dashboard, pr.detail, pr.get. */
       "pr.auto-merge": [
           {
@@ -3789,6 +3848,35 @@ declare module "@cf/internal/pagelib/operations" {
   export type PluginLogSource = "log" | "stderr" | "build" | "host";
   /** PluginLogLevel is how bad a logged line is. */
   export type PluginLogLevel = "debug" | "info" | "warn" | "error";
+  /** PluginMenuList is plugin.menu's result. */
+  export interface PluginMenuList {
+      /** One for each plugin that offers a command here, by display name. */
+      groups: PluginMenuGroup[];
+  }
+  /**
+   * PluginMenuGroup is one plugin's commands in a menu of the app's, for one thread or pull
+   * request.
+   */
+  export interface PluginMenuGroup {
+      plugin: string;
+      displayName: string;
+      /** In the order that the plugin declares them. */
+      commands: PluginMenuCommand[];
+  }
+  /** PluginMenuCommand is a plugin's command that a menu offers for its thread or pull request. */
+  export interface PluginMenuCommand {
+      /** Its whole name: plugin.<plugin>.<command>. */
+      name: string;
+      title: string;
+      /** It asks the user before it runs. */
+      confirm: boolean;
+      /** Its argument that takes the thread's id or the pull request (owner/name#123). */
+      arg: string;
+      /** False while its condition waits on what is not known yet, such as a pull request's checks. Run then, it says why it cannot. */
+      available: boolean;
+      /** Why it is not available yet. */
+      reason?: string;
+  }
   /** MergeMethod is how to merge. */
   export type MergeMethod = "merge" | "squash" | "rebase";
   /** BranchPullRequests is pr.branch's result. */
@@ -6273,6 +6361,36 @@ declare module "@cf/internal/pagelib/useFile" {
   /** Without `watched` the address is of the file as it is when it is first asked for. */
   export function useAddress(file: FileTarget | null, watched: boolean): FileUrlState;
 }
+declare module "@cf/internal/pagelib/usePluginActions" {
+  import type { PageErrorCode, PluginMenuCommand, PluginMenuGroup } from "@cf/internal/pagelib/operations";
+  import type { PageResult } from "@cf/internal/pagelib/result";
+  /** What the actions are for: a thread, by its id, or a pull request. */
+  export type PluginActionsTarget = {
+      thread: string;
+  } | {
+      repo: string;
+      number: number;
+  };
+  /** What usePluginActions gives. */
+  export interface PluginActions {
+      /** One for each plugin that offers an action here, by display name; empty when none does, and until they are read. */
+      groups: readonly PluginMenuGroup[];
+      loading: boolean;
+      error?: string;
+      code?: PageErrorCode;
+      /**
+       * Runs one of them for the target, from a click or a key press, as the app's menu does. The app
+       * asks the user first when the command asks. The result's message is the command's.
+       */
+      run: (command: PluginMenuCommand) => Promise<PageResult<null>>;
+  }
+  /**
+   * The plugins' actions that the app's menus offer for a thread or a pull request (plugin.menu),
+   * kept up to date: a plugin turned on or off, or a pull request's checks that a condition waits
+   * on. Pass null to read nothing.
+   */
+  export function usePluginActions(target: PluginActionsTarget | null): PluginActions;
+}
 declare module "@cf/ui" {
   /**
    * /cf/ui.js (`@cf/ui`, docs/notes/page-library.md): every component in components/ui as the
@@ -6330,6 +6448,8 @@ declare module "@cf/view" {
   export { copyText } from "@cf/internal/pagelib/copyText";
   export { Markdown, type MarkdownProps } from "@cf/internal/pagelib/Markdown";
   export { Sortable, type SortableProps } from "@cf/internal/pagelib/Sortable";
+  export { PluginsMenu, type PluginsMenuProps } from "@cf/internal/pagelib/PluginsMenu";
+  export { usePluginActions, type PluginActions, type PluginActionsTarget } from "@cf/internal/pagelib/usePluginActions";
   import type { CommandTypes, DiffSource, MergeMethod, PageErrorCode, PullRequestTarget, PrefetchName, ReadTypes, ThreadSummary, WatchName } from "@cf/internal/pagelib/operations";
   export type * from "@cf/internal/pagelib/operations";
   /** What a page shows. */

@@ -2034,7 +2034,7 @@ describe("⋯ → Plugins", () => {
               },
             ]
           : [];
-      return { message: "", resultJson: JSON.stringify(groups) };
+      return { message: "", resultJson: JSON.stringify({ groups }) };
     });
   };
 

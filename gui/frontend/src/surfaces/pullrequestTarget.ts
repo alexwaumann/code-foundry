@@ -5,6 +5,7 @@
  * Pure: the surface spec feeds it the stores' current state.
  */
 import type { PullRequestView } from "@/api/gh";
+import type { PluginMenuTarget } from "@/api/pluginMenu";
 import { deriveContext } from "@/stores/context";
 import { makeTab, pullRequestTabId, type Tab } from "@/shell/host";
 import { findWorktree, type ProjectsData } from "@/stores/projects";
@@ -23,6 +24,11 @@ export interface PrRef {
 export function pullRequestTab(ref: PrRef): Tab {
   const number = String(ref.number);
   return { ...makeTab(PULL_REQUEST_KIND, `#${number}`, { slug: ref.slug, number }), id: pullRequestTabId(ref.slug, number) };
+}
+
+/** A pull request as a Plugins ▸ menu names it (owner/name#123, in lower case). */
+export function pluginMenuTargetOf(ref: PrRef): PluginMenuTarget {
+  return { kind: "pr", ref: `${ref.slug.toLowerCase()}#${String(ref.number)}` };
 }
 
 /** The pull request a tab names, or null when its params are not one. */

@@ -10,7 +10,7 @@ import { useProjectsStore } from "@/stores/projects";
 import { pullRequestsAt, usePullRequestsStore } from "@/stores/pullRequests";
 import { useThreadsStore } from "@/stores/threads";
 import type { Selection } from "@/stores/ui";
-import { PULL_REQUEST_KIND, prRefOfTab, selectionBranch, selectionPullRequest, type PrRef } from "./pullrequestTarget";
+import { PULL_REQUEST_KIND, pluginMenuTargetOf, prRefOfTab, selectionBranch, selectionPullRequest, type PrRef } from "./pullrequestTarget";
 import { noProjectNow } from "./noProject";
 import type { SurfaceSpec } from "./types";
 
@@ -61,6 +61,11 @@ export const pullRequestSurface: SurfaceSpec = {
       for (const stop of stops) stop();
       release();
     };
+  },
+  // Its tab's menu offers the pull request's plugin actions, whichever view draws it.
+  useMenuTarget: (tab) => {
+    const ref = prRefOfTab(tab);
+    return ref ? pluginMenuTargetOf(ref) : null;
   },
   onKey: (chord, tab) => {
     const ref = prRefOfTab(tab);

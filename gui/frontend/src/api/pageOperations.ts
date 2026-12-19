@@ -497,6 +497,24 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     },
     argsLimit: 8192,
   }],
+  ["plugin.menu", {
+    kind: "read", watch: true, prefetch: true, needs: "", args: {
+      thread: { type: "string", required: false },
+      repo: { type: "string", required: false },
+      number: { type: "number", required: false, min: 1 },
+    },
+    argsLimit: 8192,
+  }],
+  ["plugin.menu.run", {
+    kind: "action", watch: false, needs: "", args: {
+      command: { type: "string", required: true },
+      thread: { type: "string", required: false },
+      repo: { type: "string", required: false },
+      number: { type: "number", required: false, min: 1 },
+    },
+    argsLimit: 8192,
+    changes: [],
+  }],
   ["pr.auto-merge", {
     kind: "action", watch: false, needs: "", args: {
       repo: { type: "string", required: true },

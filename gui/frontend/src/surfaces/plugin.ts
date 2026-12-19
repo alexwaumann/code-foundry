@@ -12,11 +12,12 @@
 import { createElement, useSyncExternalStore } from "react";
 import { PluginSurface } from "@/components/plugin/PluginSurface";
 import { pluginIcon } from "@/components/plugin/icons";
+import type { PluginMenuTarget } from "@/api/pluginMenu";
 import { makeTab, type Tab } from "@/shell/host";
 import { useCommandsStore } from "@/stores/commands";
 import { contextKey, getUiContext } from "@/stores/context";
 import { surfaceManifestOf, usePluginsStore, type SurfaceManifest } from "@/stores/plugins";
-import type { Selection } from "@/stores/ui";
+import { useUiStore, type Selection } from "@/stores/ui";
 import type { SurfaceAvailability, SurfaceSpec } from "./types";
 
 export const PLUGIN_KIND_PREFIX = "plugin.";
@@ -75,6 +76,20 @@ export function surfaceTab(m: SurfaceManifest): Tab {
   return makeTab(m.kind, m.title || m.id);
 }
 
+/**
+ * What a plugin tab is about, for its menu's Plugins ▸: the pull request of a tab opened for one
+ * (params.scope pr:owner/name#123), else for a surface of thread scope the thread it draws for, its
+ * linked one or the window's selected one (PluginSurface).
+ */
+export function usePluginMenuTarget(kind: string, tab: Tab, linked: string): PluginMenuTarget | null {
+  const threadScope = usePluginsStore((s) => surfaceManifestOf(kind, s)?.scope === "thread");
+  const selected = useUiStore((s) => (s.selection.kind === "thread" ? s.selection.id : ""));
+  const scope = tab.params.scope ?? "";
+  if (scope.startsWith("pr:")) return { kind: "pr", ref: scope.slice("pr:".length).toLowerCase() };
+  const thread = linked || selected;
+  return threadScope && thread ? { kind: "thread", id: thread } : null;
+}
+
 const specs = new Map<string, SurfaceSpec>();
 
 /** The spec of a plugin surface kind (one object per kind, so lookups stay cheap); undefined for any other kind. */
@@ -94,6 +109,7 @@ export function pluginSurfaceSpec(kind: string): SurfaceSpec | undefined {
     available: (ctx) => showAvailability(manifest(), ctx.selection),
     watches: [useCommandsStore, usePluginsStore],
     render: (tab) => createElement(PluginSurface, { tab }),
+    useMenuTarget: (tab, linked) => usePluginMenuTarget(kind, tab, linked),
     openDefault: (ctx) => {
       const m = manifest();
       return m && showAvailability(m, ctx.selection) === "enabled" ? surfaceTab(m) : null;

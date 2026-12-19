@@ -19,6 +19,8 @@ export { readPullRequestDiff, readPullRequestFile, usePullRequestDiff, type Pull
 export { copyText } from "./copyText";
 export { Markdown, type MarkdownProps } from "./Markdown";
 export { Sortable, type SortableProps } from "./Sortable";
+export { PluginsMenu, type PluginsMenuProps } from "./PluginsMenu";
+export { usePluginActions, type PluginActions, type PluginActionsTarget } from "./usePluginActions";
 
 import type { CommandTypes, DiffSource, MergeMethod, PageErrorCode, PullRequestTarget, PrefetchName, ReadTypes, ThreadSummary, WatchName } from "./operations";
 export type * from "./operations";
