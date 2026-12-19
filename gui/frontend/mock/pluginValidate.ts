@@ -122,6 +122,7 @@ const STRUCTS: Record<string, [string, Ty][]> = {
     ["confirm", "string"],
     ["timeoutSeconds", "int"],
     ["args", L(S("ArgSpec"))],
+    ["menus", L("string")],
   ],
   ArgSpec: [
     ["name", "string"],
@@ -305,6 +306,7 @@ interface Cmd {
   confirm?: string;
   timeoutSeconds?: number;
   args?: Arg[];
+  menus?: string[];
 }
 interface Surf {
   entry?: string;
@@ -347,8 +349,10 @@ const CMD_NAME = /^[a-z][a-z0-9]*(-[a-z0-9]+)*(\.[a-z][a-z0-9]*(-[a-z0-9]+)*)*$/
 const ICON = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const PLACEHOLDER = /\{([a-z][a-z0-9]*(?:-[a-z0-9]+)*)\}/g;
 const SEMVER = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\.(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\+([0-9a-zA-Z-]+(?:\.[0-9a-zA-Z-]+)*))?$/;
-const RESERVED = ["list", "show", "install", "uninstall", "enable", "disable", "restart", "logs", "dev", "reload", "surface", "act", "secrets", "update", "env", "threads", "terminals", "browse", "wakes", "new", "skills"];
-const RESERVED_ARGS = ["json", "help", "h", "yes", "context-terminal", "context-thread", "context-project", "context-worktree", "context-workspace"];
+const RESERVED = ["list", "show", "install", "uninstall", "enable", "disable", "restart", "logs", "dev", "reload", "surface", "act", "secrets", "update", "env", "threads", "terminals", "browse", "wakes", "new", "skills", "menu"];
+/** menuContexts: the arg context a command offered in a menu takes the menu's item in. */
+const MENU_CONTEXTS: Record<string, string> = { thread: "thread", "pull-request": "pr" };
+const RESERVED_ARGS = ["json", "help", "h", "yes", "context-terminal", "context-thread", "context-project", "context-worktree", "context-workspace", "context-pr"];
 /** pluginsdk.ProtocolVersion: what a manifest's protocol must be for this Code Foundry to run it. */
 export const PROTOCOL = 2;
 const MAX_DISPLAY_NAME = 60;
@@ -488,8 +492,9 @@ function argError(a: Arg): string {
   if (t === "enum" && en.length === 0) return "an enum arg needs values";
   if (t !== "enum" && en.length > 0) return "enum values on a non-enum arg";
   if (a.required && def !== "") return "a required arg cannot have a default";
-  if (ctx !== "" && !["thread", "project", "worktree", "terminal"].includes(ctx)) return `unknown context ${goQuote(ctx)}`;
+  if (ctx !== "" && !["thread", "project", "worktree", "terminal", "pr"].includes(ctx)) return `unknown context ${goQuote(ctx)}`;
   if (ctx !== "" && t !== "string" && t !== "path") return "a context arg must be a string or a path";
+  if (ctx === "pr" && t !== "string") return "a pr arg is a string (owner/name#123)";
   if (t === "enum" && def !== "" && !en.includes(def)) return `default ${goQuote(def)} is not one of the values`;
   if (def !== "") {
     const e = argValueError(t, en, def);
@@ -572,6 +577,15 @@ export function validateManifest(m: DecodedManifest): string[] {
     });
     for (const ph of (c.confirm ?? "").matchAll(PLACEHOLDER)) {
       if (!args.has(ph[1] ?? "")) bad(`${f}.confirm`, `names unknown arg ${goQuote(ph[1] ?? "")}`);
+    }
+    // validateMenus: known, once each, and an arg for each menu's item.
+    const menus = new Set<string>();
+    for (const menu of c.menus ?? []) {
+      const want = MENU_CONTEXTS[menu];
+      if (want === undefined) bad(`${f}.menus`, `unknown menu ${goQuote(menu)} (thread or pull-request)`);
+      else if (menus.has(menu)) bad(`${f}.menus`, `${goQuote(menu)} listed twice`);
+      else if (!(c.args ?? []).some((a) => a.context === want)) bad(`${f}.menus`, `${goQuote(menu)} needs an arg with context ${goQuote(want)}, which takes the ${menu === "thread" ? "thread" : "pull request"} clicked`);
+      menus.add(menu);
     }
   });
   if (surfaces.length > MAX_SURFACES) bad("surfaces", `more than ${String(MAX_SURFACES)}`);

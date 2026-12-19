@@ -2016,3 +2016,61 @@ describe("Review and its dialog", () => {
     expect(reviews()).toEqual([]);
   });
 });
+
+describe("⋯ → Plugins", () => {
+  /** plugin.menu answers for #145 alone: GitHub Actions' rerun and a cancel that asks first. */
+  const offerFor145 = () => {
+    daemon.handlers.set("plugin.menu", (inv) => {
+      const groups =
+        inv.args.repo === SLUG && inv.args.number === "145"
+          ? [
+              {
+                plugin: "gha",
+                displayName: "GitHub Actions",
+                commands: [
+                  { name: "plugin.gha.rerun", title: "Rerun Failed Jobs", confirm: false, arg: "pr", available: true },
+                  { name: "plugin.gha.cancel", title: "Cancel Run", confirm: true, arg: "pr", available: true },
+                ],
+              },
+            ]
+          : [];
+      return { message: "", resultJson: JSON.stringify(groups) };
+    });
+  };
+
+  it("after Link to thread: the plugin commands offered for this pull request, under the plugin's name; a pick runs it for this pull request alone", async () => {
+    offerFor145();
+    // The window's thread is s-1: the command is still this pull request's, not its.
+    await resetPrStores({ kind: "thread", id: "s-1" });
+    renderPrPanel();
+    await openPr(145);
+    const menu = openMenu();
+    await vi.waitFor(() => {
+      expect(within(menu).queryByTestId("pr-menu-plugins")).not.toBeNull();
+    });
+    expect(invocationsOf("plugin.menu").at(-1)?.args).toEqual({ repo: SLUG, number: "145" });
+    const items = menuItems(menu);
+    expect(items.indexOf("Plugins")).toBe(items.indexOf("Link to thread") + 1);
+    fireEvent.keyDown(byTestId("pr-menu-plugins"), { key: "ArrowRight" });
+    const sub = await vi.waitFor(() => byTestId("pr-menu-plugins-commands"));
+    expect(within(sub).getByText("GitHub Actions")).toBeTruthy();
+    expect(menuItems(sub)).toEqual(["Rerun Failed Jobs", "Cancel Run…"]);
+    await pick(within(sub).getByText("Rerun Failed Jobs"));
+    const run = invocationsOf("plugin.gha.rerun");
+    expect(run).toHaveLength(1);
+    expect(run[0]?.args).toEqual({ pr: `${SLUG}#145` });
+    expect(run[0]?.context).toMatchObject({ activePullRequest: `${SLUG}#145`, activeThreadId: "", activeProjectId: "" });
+  });
+
+  it("no Plugins item where no plugin offers a command for the pull request", async () => {
+    offerFor145();
+    renderPrPanel();
+    await openPr(142);
+    const menu = openMenu();
+    await vi.waitFor(() => {
+      expect(invocationsOf("plugin.menu").at(-1)?.args).toEqual({ repo: SLUG, number: "142" });
+    });
+    await settle();
+    expect(menuItems(menu)).not.toContain("Plugins");
+  });
+});

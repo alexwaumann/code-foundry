@@ -3641,7 +3641,14 @@ declare module "@cf/internal/pagelib/operations" {
       name: string;
       title: string;
       description?: string;
+      /** The app's menus that offer it for their thread or pull request. */
+      menus: PluginMenu[];
   }
+  /**
+   * PluginMenu is a menu of the app's that offers plugins' commands for what it belongs to: a
+   * thread's (its header's, its tab's and its sidebar row's) or a pull request's.
+   */
+  export type PluginMenu = "thread" | "pull-request";
   /** PluginSurface is a tab or a page that a plugin adds. */
   export interface PluginSurface {
       id: string;

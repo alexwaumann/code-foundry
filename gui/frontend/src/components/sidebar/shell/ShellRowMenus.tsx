@@ -1,5 +1,6 @@
 import { useRef } from "react";
 import { ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuSub, ContextMenuSubContent, ContextMenuSubTrigger } from "@/components/ui/context-menu";
+import { PluginsSubmenu } from "@/components/plugins/PluginsSubmenu";
 import { MoveToSpaceItems, ThreadSurfaceItems } from "@/components/shell/ThreadSurfaceItems";
 import { contextMenuKit } from "@/components/thread/menuKit";
 import type { LinkedAction } from "@/shell/linked";
@@ -20,7 +21,7 @@ import { OpenBesideItem } from "./OpenBesideItem";
  * New space; not for an archived thread with no tab open, which lives in no space: lib/threadSpace.ts), then the classic row's items (RowMenu: rename, pin, snooze, archive, …, fork, remove) without its old
  * "New terminal here" (Open ▸ has New terminal tab). For a thread whose tab is open the items follow the placement rules;
  * for a closed one they open in the focused pane (the daemon's rule for a thread not open).
- * Plugins will add thread actions here.
+ * Plugins ▸ follows Move to space: the plugin commands offered for this thread (PluginsSubmenu).
  */
 export function ShellRowMenu({ id }: { id: string }) {
   const spaceId = useLayoutStore((s) => spaceOfThread(s, id));
@@ -59,6 +60,7 @@ export function ShellRowMenu({ id }: { id: string }) {
               </ContextMenuSubContent>
             </ContextMenuSub>
           )}
+          <PluginsSubmenu menu="thread" item={id} kit={contextMenuKit} testId="row-menu-plugins" />
           <ContextMenuSeparator />
         </>
       }

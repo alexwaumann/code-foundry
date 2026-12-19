@@ -239,8 +239,18 @@ func contextFromProto(c *v1.UiContext) command.Context {
 		ActiveWorktreePath: c.GetActiveWorktreePath(),
 		ActiveView:         c.GetActiveView(),
 		ActiveWorkspaceID:  c.GetActiveWorkspaceId(),
+		ActivePullRequest:  pullRequestRef(c.GetActivePullRequest()),
 		Origin:             c.GetOrigin(),
 	}
+}
+
+// pullRequestRef is a context's pull request as command.PullRequestRef spells it; one that is
+// none is kept as it is, for what reads it to refuse.
+func pullRequestRef(v string) string {
+	if ref, err := command.NormalizePullRequestRef(v); err == nil {
+		return ref
+	}
+	return v
 }
 
 var argTypes = map[command.ArgType]v1.ArgType{

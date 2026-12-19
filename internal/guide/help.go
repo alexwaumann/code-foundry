@@ -116,6 +116,7 @@ func writeCommonFlags(tw io.Writer, confirm bool) {
 	fmt.Fprintln(tw, "  --context-project id\tactive project")
 	fmt.Fprintln(tw, "  --context-worktree path\tactive worktree")
 	fmt.Fprintln(tw, "  --context-workspace id\tactive workspace")
+	fmt.Fprintln(tw, "  --context-pr owner/name#123\tactive pull request (a plugin command's pr arg defaults to it, else to the thread's)")
 }
 
 // PositionalUsage is " <key> [<value>]" for a command's positional args, "[<path>…]" for one

@@ -25,7 +25,7 @@ import { verb, type CommandEntry } from "../command";
 import { CommandError } from "../errors";
 import { folderInfo, HOME } from "../filesystem";
 import type { InvokeOut } from "../gitops";
-import { answerIn, callerUnnamed, confirmDigest } from "../invoke";
+import { answerIn, callerUnnamed, confirmDigest, normalizePullRequestRef } from "../invoke";
 import { pageResource } from "../pageResources";
 import { pageOperations } from "../../src/api/pageOperations";
 import { publicValue } from "../publicValue";
@@ -37,6 +37,7 @@ import {
   formatOwnedThreads,
   formatPluginEnvs,
   formatPluginLog,
+  formatPluginMenu,
   formatPlugins,
   formatPluginTerminals,
   formatSurface,
@@ -445,6 +446,29 @@ export const commands: AreaCommands = (world) => {
         const sources = mine.flatMap((p) => wakeSourceJson(p));
         if (sources.length === 0) return out(name ? `plugin ${name} declares no wake sources` : "no plugin declares wake sources", sources);
         return out(formatWakeSources(sources), sources);
+      },
+    }),
+    verb("plugin.menu", {
+      // commands_plugin_menu.go: a thread's menu (--thread) or a pull request's (--repo, --number).
+      run: (_ctx, a) => {
+        const thread = (a.thread ?? "").trim();
+        const repo = (a.repo ?? "").trim();
+        const hasNumber = a.number !== undefined && a.number !== "";
+        let menu: "thread" | "pull-request" = "thread";
+        let item = thread;
+        if (thread && (repo || hasNumber)) throw new CommandError("invalid", "give --thread, or --repo with --number, not both");
+        if (!thread) {
+          if (!repo && !hasNumber) throw new CommandError("invalid", "give --thread, or --repo with --number");
+          if (!repo || Number(a.number) < 1) throw new CommandError("invalid", "a pull request is --repo owner/name with --number, a positive number");
+          try {
+            item = normalizePullRequestRef(`${repo}#${a.number ?? ""}`);
+          } catch (err) {
+            throw new CommandError("invalid", (err as Error).message);
+          }
+          menu = "pull-request";
+        }
+        const groups = plugins.menu(menu, item);
+        return out(formatPluginMenu(groups), groups);
       },
     }),
     verb("plugin.copy", {

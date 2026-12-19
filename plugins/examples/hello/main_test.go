@@ -65,6 +65,7 @@ func TestCommands(t *testing.T) {
 		want string
 	}{
 		{"greet", map[string]string{"name": "Ada"}, pluginsdk.UiContext{}, "Hello, Ada!"},
+		{"greet-pr", map[string]string{"pr": "octo/repo#12"}, pluginsdk.UiContext{}, "Hello, octo/repo#12!"},
 		{"send", map[string]string{"text": "hi"}, pluginsdk.UiContext{ThreadID: "t-1"}, "sent: to t-1: hi"},
 		{"send", map[string]string{"text": "hi", "thread": "t-2"}, pluginsdk.UiContext{ThreadID: "t-1"}, "sent: to t-2: hi"},
 		{"recall", nil, pluginsdk.UiContext{}, "nothing remembered yet"},

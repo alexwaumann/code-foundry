@@ -18,6 +18,7 @@ import (
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/client"
+	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/guide"
 	"github.com/alexwaumann/code-foundry/internal/paths"
 )
@@ -38,7 +39,7 @@ func quietHelp(err error) error {
 // contextFlags are the --context-* flags that set UiContext for availability checks
 // and context-defaulted args.
 type contextFlags struct {
-	terminal, thread, project, worktree, workspace string
+	terminal, thread, project, worktree, workspace, pr string
 }
 
 // overrides reports whether an explicit --context-* flag stands in for a context-bound
@@ -62,6 +63,7 @@ func (cl *cli) addContextFlags(fs *flag.FlagSet) *contextFlags {
 	fs.StringVar(&cf.project, "context-project", "", "active project `id`")
 	fs.StringVar(&cf.worktree, "context-worktree", "", "active worktree `path`")
 	fs.StringVar(&cf.workspace, "context-workspace", "", "active workspace `id`")
+	fs.StringVar(&cf.pr, "context-pr", "", "active pull request `owner/name#123`")
 	return cf
 }
 
@@ -94,7 +96,14 @@ func (cl *cli) uiContext(cf *contextFlags) (*v1.UiContext, error) {
 	if err != nil {
 		return nil, err
 	}
+	pr := cf.pr
+	if pr != "" {
+		if pr, err = command.NormalizePullRequestRef(pr); err != nil {
+			return nil, fmt.Errorf("--context-pr: %w", err)
+		}
+	}
 	return &v1.UiContext{
+		ActivePullRequest:  pr,
 		ActiveTerminalId:   cf.terminal,
 		ActiveThreadId:     cf.thread,
 		ActiveProjectId:    cf.project,

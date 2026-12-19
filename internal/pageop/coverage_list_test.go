@@ -466,6 +466,7 @@ var private = map[reason]map[string]string{
 		"topic page.StorageChanged":         "as Page.PageStorage",
 		"verb daemon.status":                "as Health.Ping",
 		"verb data.list":                    "the resources that there are",
+		"verb plugin.menu":                  "the plugin commands a thread's or pull request's menu offers: Command.List for that item",
 		"verb data.read":                    "how the command line reads a resource",
 		"verb data.watch":                   "how the command line watches a resource",
 		"verb page.check":                   "as Page.CheckPage",

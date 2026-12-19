@@ -126,7 +126,8 @@ var hostFacts = map[string]hostFact{
 	"project.git":  func(e *factEnv) value { p, ok := e.project(); return boolValue(ok && p.Git) },
 	"workspace":    func(e *factEnv) value { return boolValue(e.workspaceID() != "") },
 	"workspace.id": func(e *factEnv) value { return optString(e.workspaceID()) },
-	// pr.checks*: the checks of the thread's pull request (async: unknown until fetched).
+	// pr.checks*: the checks of the context's pull request (contextPR; async: unknown until
+	// fetched).
 	"pr.checks":          func(e *factEnv) value { return e.checks(func(CheckRun) string { return "x" }).truthyList() },
 	"pr.checks.provider": func(e *factEnv) value { return e.checks(CheckRun.Provider) },
 	"pr.checks.app":      func(e *factEnv) value { return e.checks(func(c CheckRun) string { return c.App }) },
@@ -161,6 +162,8 @@ type factEnv struct {
 	thOK  bool
 	pr    *PullRequestRef
 	prOK  bool
+	cpr   *PullRequestRef
+	cprOK bool
 	pj    *ProjectFacts
 	pjOK  bool
 	// ck are the checks that every pr.checks fact of this context is of.
@@ -213,6 +216,20 @@ func (e *factEnv) pullRequest() (PullRequestRef, bool) {
 	return *e.pr, e.prOK
 }
 
+// contextPR is the pull request the context is about: the pull request tab it is on
+// (ActivePullRequest), else its thread's first pull request.
+func (e *factEnv) contextPR() (PullRequestRef, bool) {
+	if e.cpr == nil {
+		e.cpr = &PullRequestRef{}
+		if repo, n, err := command.ParsePullRequestRef(e.uctx.ActivePullRequest); err == nil {
+			*e.cpr, e.cprOK = PullRequestRef{Slug: repo, Number: n, URL: fmt.Sprintf("https://github.com/%s/pull/%d", repo, n)}, true
+		} else if e.uctx.ActivePullRequest == "" {
+			*e.cpr, e.cprOK = e.pullRequest()
+		}
+	}
+	return *e.cpr, e.cprOK
+}
+
 func (e *factEnv) projectID() string {
 	if e.uctx.ActiveProjectID != "" {
 		return e.uctx.ActiveProjectID
@@ -252,11 +269,11 @@ func (e *factEnv) project() (ProjectFacts, bool) {
 	return *e.pj, e.pjOK
 }
 
-// checks is one string per check of the thread's pull request (empty strings
+// checks is one string per check of the context's pull request (contextPR; empty strings
 // dropped, distinct): null without a pull request, unknown until they are fetched, partial
 // while some may be missing.
 func (e *factEnv) checks(field func(CheckRun) string) value {
-	pr, ok := e.pullRequest()
+	pr, ok := e.contextPR()
 	if !ok || e.m.opts.Facts == nil {
 		return nullValue
 	}

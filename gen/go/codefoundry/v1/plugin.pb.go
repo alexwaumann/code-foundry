@@ -403,9 +403,11 @@ func (PluginIndexRelation) EnumDescriptor() ([]byte, []int) {
 type PluginCommand struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The registry name, plugin.<plugin>.<command>.
-	Name          string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
-	Title         string `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
-	Description   string `protobuf:"bytes,3,opt,name=description,proto3" json:"description,omitempty"`
+	Name        string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Title       string `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
+	Description string `protobuf:"bytes,3,opt,name=description,proto3" json:"description,omitempty"`
+	// The app's menus that offer it for their item: "thread", "pull-request".
+	Menus         []string `protobuf:"bytes,4,rep,name=menus,proto3" json:"menus,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -459,6 +461,13 @@ func (x *PluginCommand) GetDescription() string {
 		return x.Description
 	}
 	return ""
+}
+
+func (x *PluginCommand) GetMenus() []string {
+	if x != nil {
+		return x.Menus
+	}
+	return nil
 }
 
 // PluginSkill is one of the skills a plugin's package teaches every thread.
@@ -7444,11 +7453,12 @@ var File_codefoundry_v1_plugin_proto protoreflect.FileDescriptor
 
 const file_codefoundry_v1_plugin_proto_rawDesc = "" +
 	"\n" +
-	"\x1bcodefoundry/v1/plugin.proto\x12\x0ecodefoundry.v1\x1a\x1ccodefoundry/v1/command.proto\x1a\x1ecodefoundry/v1/heartbeat.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"[\n" +
+	"\x1bcodefoundry/v1/plugin.proto\x12\x0ecodefoundry.v1\x1a\x1ccodefoundry/v1/command.proto\x1a\x1ecodefoundry/v1/heartbeat.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"q\n" +
 	"\rPluginCommand\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12 \n" +
-	"\vdescription\x18\x03 \x01(\tR\vdescription\"]\n" +
+	"\vdescription\x18\x03 \x01(\tR\vdescription\x12\x14\n" +
+	"\x05menus\x18\x04 \x03(\tR\x05menus\"]\n" +
 	"\vPluginSkill\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12 \n" +
 	"\vdescription\x18\x02 \x01(\tR\vdescription\x12\x18\n" +

@@ -21,7 +21,8 @@
       "args": [
         { "name": "text", "positional": true, "description": "The message", "default": "Hello from the hello plugin." },
         { "name": "thread", "context": "thread", "description": "The thread (default: the active one, or --context-thread)" }
-      ]
+      ],
+      "menus": ["thread"]
     },
     {
       "name": "remember",
@@ -55,7 +56,15 @@
         { "name": "level", "type": "enum", "enum": ["warning", "error", "info", "none"], "default": "warning", "description": "warning, error, info or none" },
         { "name": "reason", "default": "Hello wants a look", "description": "The notification's title: one short line" },
         { "name": "thread", "context": "thread", "description": "The thread (default: the active one, or --context-thread)" }
-      ]
+      ],
+      "menus": ["thread"]
+    },
+    {
+      "name": "greet-pr",
+      "title": "Say Hello to Pull Request",
+      "description": "Answer with a greeting for a pull request: the one whose menu ran it, else the pull request tab, else the thread's.",
+      "args": [{ "name": "pr", "context": "pr", "required": true, "description": "The pull request, owner/name#123" }],
+      "menus": ["pull-request"]
     },
     {
       "name": "read-shell",

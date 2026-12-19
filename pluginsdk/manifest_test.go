@@ -71,6 +71,23 @@ func TestManifestValidate(t *testing.T) {
 		}, want: "string or a path"},
 		{name: "arg context unknown", mutate: func(m *Manifest) { m.Commands[0].Args[0].Context = "session" }, want: "unknown context"},
 		{name: "arg duplicate", mutate: func(m *Manifest) { m.Commands[1].Args[1].Name = "text" }, want: "declared twice"},
+		{name: "menus thread", mutate: func(m *Manifest) { m.Commands[1].Menus = []pageapi.PluginMenu{MenuThread} }},
+		{name: "menus pull request", mutate: func(m *Manifest) {
+			m.Commands[1].Args = append(m.Commands[1].Args, ArgSpec{Name: "pr", Context: ArgContextPR})
+			m.Commands[1].Menus = []pageapi.PluginMenu{MenuThread, MenuPullRequest}
+		}},
+		{name: "menus unknown", mutate: func(m *Manifest) { m.Commands[1].Menus = []pageapi.PluginMenu{"tab"} }, want: `unknown menu "tab"`},
+		{name: "menus twice", mutate: func(m *Manifest) { m.Commands[1].Menus = []pageapi.PluginMenu{MenuThread, MenuThread} }, want: "listed twice"},
+		{name: "menus thread without a thread arg", mutate: func(m *Manifest) { m.Commands[0].Menus = []pageapi.PluginMenu{MenuThread} },
+			want: `commands[0].menus: "thread" needs an arg with context "thread"`},
+		{name: "menus pull request without a pr arg", mutate: func(m *Manifest) { m.Commands[1].Menus = []pageapi.PluginMenu{MenuPullRequest} },
+			want: `"pull-request" needs an arg with context "pr"`},
+		{name: "arg context pr", mutate: func(m *Manifest) { m.Commands[0].Args[0].Context = ArgContextPR }},
+		{name: "arg context pr on a path", mutate: func(m *Manifest) {
+			m.Commands[0].Args[0] = ArgSpec{Name: "x", Type: ArgPath, Context: ArgContextPR}
+		}, want: "a pr arg is a string"},
+		{name: "arg named context-pr", mutate: func(m *Manifest) { m.Commands[0].Args[0].Name = "context-pr" }, want: "reserved"},
+		{name: "plugin named menu", mutate: func(m *Manifest) { m.Name = "menu" }, want: "reserved"},
 		{name: "confirm unknown placeholder", mutate: func(m *Manifest) { m.Commands[1].Confirm = "Drop {what}?" }, want: "unknown arg"},
 		{name: "surface id bad", mutate: func(m *Manifest) { m.Surfaces[0].ID = "Main" }, want: "surfaces[0].id"},
 		{name: "surface scope bad", mutate: func(m *Manifest) { m.Surfaces[0].Scope = "repo" }, want: "unknown scope"},

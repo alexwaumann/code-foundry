@@ -333,7 +333,7 @@ type DeclaredCommand struct {
 // DeclaredArg is one arg's part: only args with something to say are listed.
 type DeclaredArg struct {
 	// Context is the context field the arg defaults from and stands in for: "terminal",
-	// "thread", "project" or "worktree".
+	// "thread", "project", "worktree" or "pr".
 	Context string `json:"context,omitempty"`
 	// Required: the spec's own word. The listing sends a required context-bound arg as
 	// not required, since a caller with a context may leave it out.
@@ -352,6 +352,7 @@ type DeclaredArg struct {
 var contextNames = map[command.ContextField]string{
 	command.ContextTerminal: "terminal", command.ContextThread: "thread",
 	command.ContextProject: "project", command.ContextWorktree: "worktree",
+	command.ContextPullRequest: "pr",
 }
 
 var idNames = map[command.IDKind]string{

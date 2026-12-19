@@ -6,6 +6,7 @@
  */
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import { HOME } from "./filesystem";
+import type { PluginMenuGroupJSON } from "./pluginManifests";
 import { timestampDate, timestampFromDate, type Timestamp, type TimestampSchema } from "@bufbuild/protobuf/wkt";
 import type { PluginDetails, PluginLog, PluginWake } from "../src/pagelib/operations";
 import { ThreadKind, ThreadState, ThreadStatus, type ThreadSchema } from "../src/gen/codefoundry/v1/thread_lifecycle_pb";
@@ -416,4 +417,15 @@ export function formatOwnedThreads(threads: ThreadInit[], place: (t: ThreadInit)
     return line;
   });
   return tabulate(lines);
+}
+
+/** formatPluginMenu (commands_plugin_menu.go): each plugin's name, then its commands. */
+export function formatPluginMenu(groups: PluginMenuGroupJSON[]): string {
+  if (groups.length === 0) return "no plugin command is offered here";
+  return groups
+    .map((g) => {
+      const lines = g.commands.map((c) => `  ${c.name}  ${c.title}${c.confirm ? "…" : ""} (--${c.arg})${c.available ? "" : `: not available yet, ${c.reason ?? ""}`}`);
+      return [g.displayName, ...lines].join("\n");
+    })
+    .join("\n\n");
 }

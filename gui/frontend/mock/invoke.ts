@@ -19,11 +19,12 @@ import { HOME } from "./filesystem";
 /** command.Context's fields an arg can bind to (ArgSpec.Context). */
 type ContextField = NonNullable<DeclaredArg["context"]>;
 
-const CONTEXT_KEY: Record<ContextField, "activeTerminalId" | "activeThreadId" | "activeProjectId" | "activeWorktreePath"> = {
+const CONTEXT_KEY: Record<ContextField, "activeTerminalId" | "activeThreadId" | "activeProjectId" | "activeWorktreePath" | "activePullRequest"> = {
   terminal: "activeTerminalId",
   thread: "activeThreadId",
   project: "activeProjectId",
   worktree: "activeWorktreePath",
+  pr: "activePullRequest",
 };
 
 /** ContextField.Describe. */
@@ -32,7 +33,22 @@ const CONTEXT_PHRASE: Record<ContextField, string> = {
   thread: "the active thread",
   project: "the active project",
   worktree: "the active worktree",
+  pr: "the pull request tab, else the active thread's pull request",
 };
+
+const PR_REF = /^([^#\s]+)#([1-9][0-9]{0,9})$/;
+const PR_URL = /^https:\/\/github\.com\/([^/\s]+\/[^/\s]+)\/pull\/([1-9][0-9]{0,9})\/?$/;
+const SLUG = /^[a-z0-9](?:[a-z0-9-]{0,38})\/[a-z0-9._-]{1,100}$/;
+
+/** command.NormalizePullRequestRef: owner/name#123 (or the pull request's URL), the slug lower case. */
+export function normalizePullRequestRef(v: string): string {
+  const t = v.trim();
+  const m = PR_REF.exec(t) ?? PR_URL.exec(t);
+  const slug = (m?.[1] ?? "").toLowerCase();
+  const n = Number(m?.[2] ?? "");
+  if (!m || !SLUG.test(slug) || slug.endsWith("/.") || slug.endsWith("/..") || n > 2147483647) throw new Error(`want a pull request as owner/name#123, got ${goQuote(t)}`);
+  return `${slug}#${String(n)}`;
+}
 
 /**
  * What a call says to its command's question before anybody asks it (command.invokeOptions):
@@ -244,7 +260,7 @@ export function parseArgs(command: string, specs: ArgDef[], declared: DeclaredCo
     const v = raw[s.name];
     if (v === undefined || v === "") continue;
     try {
-      values[s.name] = parseValue(s, v);
+      values[s.name] = declared?.args?.[s.name]?.context === "pr" ? normalizePullRequestRef(v) : parseValue(s, v);
     } catch (err) {
       throw new CommandError("invalid", `${command}: argument ${goQuote(s.name)}: ${(err as Error).message}`);
     }

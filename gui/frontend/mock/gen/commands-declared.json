@@ -1010,6 +1010,14 @@
         }
       }
     },
+    "plugin.menu": {
+      "noKeybinding": true,
+      "args": {
+        "thread": {
+          "id": "thread"
+        }
+      }
+    },
     "plugin.new": {
       "noKeybinding": true,
       "args": {

@@ -78,7 +78,7 @@ export function deriveContext(sel: Selection, projects: ProjectsData, threads: T
 }
 
 export function contextKey(c: UiContextView): string {
-  return [c.activeView, c.activeTerminalId, c.activeThreadId, c.activeProjectId, c.activeWorktreePath, c.activeWorkspaceId].join("\u0000");
+  return [c.activeView, c.activeTerminalId, c.activeThreadId, c.activeProjectId, c.activeWorktreePath, c.activeWorkspaceId, c.activePullRequest ?? ""].join("\u0000");
 }
 
 /**
@@ -118,7 +118,30 @@ function withTerminal(ctx: UiContextView): UiContextView {
  */
 export function getUiContext(sel?: Selection): UiContextView {
   if (sel !== undefined) return deriveContext(sel, useProjectsStore.getState(), useThreadsStore.getState());
-  return withTerminal(deriveContext(useUiStore.getState().selection, useProjectsStore.getState(), useThreadsStore.getState()));
+  return withPullRequest(withTerminal(deriveContext(useUiStore.getState().selection, useProjectsStore.getState(), useThreadsStore.getState())));
+}
+
+/** The pull request tab's kind (surfaces/pullrequestTarget.ts PULL_REQUEST_KIND). */
+const PULL_REQUEST_TAB = "pullrequest";
+
+/**
+ * The pull request the user is on: the current space's focused tab when it shows one, as
+ * owner/name#123; "" for none. A plugin command's pr arg defaults to it.
+ */
+export function activePullRequest(): string {
+  const s = useLayoutStore.getState();
+  const pane = s.panes[s.spaces[s.currentSpaceId]?.focus ?? ""];
+  const tab = pane ? s.tabs[pane.active] : undefined;
+  if (tab?.kind !== PULL_REQUEST_TAB) return "";
+  const slug = tab.params.slug ?? "";
+  const number = Number(tab.params.number);
+  return slug.includes("/") && Number.isInteger(number) && number > 0 ? `${slug.toLowerCase()}#${String(number)}` : "";
+}
+
+/** The window's context with the pull request tab the user is on (activePullRequest), when there is one. */
+function withPullRequest(ctx: UiContextView): UiContextView {
+  const pr = activePullRequest();
+  return pr ? { ...ctx, activePullRequest: pr } : ctx;
 }
 
 const SEP = "\u0001";

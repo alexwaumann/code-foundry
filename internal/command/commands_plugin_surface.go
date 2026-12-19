@@ -37,7 +37,7 @@ func UiContextToProto(c Context) *v1.UiContext {
 	return &v1.UiContext{
 		ActiveTerminalId: c.ActiveTerminalID, ActiveThreadId: c.ActiveThreadID, ActiveProjectId: c.ActiveProjectID,
 		ActiveWorktreePath: c.ActiveWorktreePath, ActiveView: c.ActiveView, ActiveWorkspaceId: c.ActiveWorkspaceID,
-		Origin: c.Origin,
+		ActivePullRequest: c.ActivePullRequest, Origin: c.Origin,
 	}
 }
 

@@ -85,6 +85,38 @@ type CommandSpec struct {
 	// TimeoutSeconds bounds one invocation (default 30, at most 600).
 	TimeoutSeconds int       `json:"timeoutSeconds,omitempty"`
 	Args           []ArgSpec `json:"args,omitempty"`
+	// Menus are the app's menus that offer the command for the item they belong to: a
+	// thread's (MenuThread) or a pull request's (MenuPullRequest). The command needs an arg
+	// of the matching context (thread, pr), which the host fills with the item clicked.
+	// Where its when clause does not hold for that item the menu leaves it out.
+	Menus []pageapi.PluginMenu `json:"menus,omitempty"`
+}
+
+// Menus a command can be offered in.
+const (
+	MenuThread      pageapi.PluginMenu = "thread"
+	MenuPullRequest pageapi.PluginMenu = "pull-request"
+)
+
+// menuContexts is the arg context a command offered in a menu takes the menu's item in.
+var menuContexts = map[pageapi.PluginMenu]ArgContext{
+	MenuThread:      ArgContextThread,
+	MenuPullRequest: ArgContextPR,
+}
+
+// MenuArg is the arg that takes the item of menu: the command's first arg with the menu's
+// context. False when it has none (Validate refuses such a manifest).
+func (c CommandSpec) MenuArg(menu pageapi.PluginMenu) (ArgSpec, bool) {
+	want, ok := menuContexts[menu]
+	if !ok {
+		return ArgSpec{}, false
+	}
+	for _, a := range c.Args {
+		if a.Context == want {
+			return a, true
+		}
+	}
+	return ArgSpec{}, false
 }
 
 // ArgType is what the text of a command's argument stands for. Values travel as strings.
@@ -104,19 +136,21 @@ const (
 )
 
 // ArgContext is what of the caller an argument is when nobody gives it: its active thread,
-// project, worktree or terminal.
+// project, worktree, terminal or pull request.
 type ArgContext string
 
 func (ArgContext) Values() []string {
-	return []string{string(ArgContextThread), string(ArgContextProject), string(ArgContextWorktree), string(ArgContextTerminal)}
+	return []string{string(ArgContextThread), string(ArgContextProject), string(ArgContextWorktree), string(ArgContextTerminal), string(ArgContextPR)}
 }
 
-// Arg contexts.
+// Arg contexts. A pr arg's value is "owner/name#123": the pull request tab the caller is
+// on, else the first pull request of its thread (its branch's, else the newest it linked).
 const (
 	ArgContextThread   ArgContext = "thread"
 	ArgContextProject  ArgContext = "project"
 	ArgContextWorktree ArgContext = "worktree"
 	ArgContextTerminal ArgContext = "terminal"
+	ArgContextPR       ArgContext = "pr"
 )
 
 // ArgSpec declares one command argument. Values travel as strings.
@@ -180,13 +214,13 @@ const (
 var ReservedNames = []string{
 	"list", "show", "install", "uninstall", "enable", "disable", "restart", "logs", "dev",
 	"reload", "surface", "act", "secrets", "update", "env", "threads", "terminals", "browse", "wakes", "new",
-	"skills",
+	"skills", "menu",
 }
 
 // ReservedArgNames are CLI flags every command has; args may not use them.
 var ReservedArgNames = []string{
 	"json", "help", "h", "yes",
-	"context-terminal", "context-thread", "context-project", "context-worktree", "context-workspace",
+	"context-terminal", "context-thread", "context-project", "context-worktree", "context-workspace", "context-pr",
 }
 
 var (
@@ -283,7 +317,7 @@ func jsonFieldNames(schema any) []string {
 	case Manifest:
 		return []string{"name", "displayName", "version", "description", "protocol", "minHostVersion", "exec", "sessionEnv", "background", "commands", "surfaces", "wakes", "skills"}
 	case CommandSpec:
-		return []string{"name", "title", "description", "when", "confirm", "timeoutSeconds", "args"}
+		return []string{"name", "title", "description", "when", "confirm", "timeoutSeconds", "args", "menus"}
 	case ArgSpec:
 		return []string{"name", "type", "description", "required", "enum", "default", "positional", "context"}
 	case SurfaceSpec:
@@ -381,6 +415,7 @@ func (m Manifest) Validate() error {
 				bad(f+".confirm", "names unknown arg %q", ph[1])
 			}
 		}
+		validateMenus(f, c, bad)
 	}
 	if len(m.Surfaces) > MaxSurfaces {
 		bad("surfaces", "more than %d", MaxSurfaces)
@@ -432,6 +467,26 @@ func (m Manifest) Validate() error {
 	return errors.Join(errs...)
 }
 
+// validateMenus checks a command's menus: known, once each, and an arg for each menu's item.
+func validateMenus(f string, c CommandSpec, bad func(field, format string, a ...any)) {
+	seen := map[pageapi.PluginMenu]bool{}
+	for _, menu := range c.Menus {
+		switch {
+		case !known(menu):
+			bad(f+".menus", "unknown menu %q (thread or pull-request)", menu)
+		case seen[menu]:
+			bad(f+".menus", "%q listed twice", menu)
+		default:
+			if _, ok := c.MenuArg(menu); !ok {
+				bad(f+".menus", "%q needs an arg with context %q, which takes the %s clicked", menu, menuContexts[menu], menuNoun[menu])
+			}
+		}
+		seen[menu] = true
+	}
+}
+
+var menuNoun = map[pageapi.PluginMenu]string{MenuThread: "thread", MenuPullRequest: "pull request"}
+
 func validateExec(argv []string) error {
 	if len(argv) == 0 || strings.TrimSpace(argv[0]) == "" {
 		return errors.New("required: the argv to start")
@@ -471,6 +526,8 @@ func (a ArgSpec) validate() error {
 		return fmt.Errorf("unknown context %q", a.Context)
 	case a.Context != "" && t != ArgString && t != ArgPath:
 		return errors.New("a context arg must be a string or a path")
+	case a.Context == ArgContextPR && t != ArgString:
+		return errors.New("a pr arg is a string (owner/name#123)")
 	case t == ArgEnum && a.Default != "" && !slices.Contains(a.Enum, a.Default):
 		return fmt.Errorf("default %q is not one of the values", a.Default)
 	case a.Default != "":

@@ -85,6 +85,7 @@ func plugin() pluginsdk.Plugin {
 		},
 		Commands: map[string]pluginsdk.CommandFunc{
 			"greet":      greet,
+			"greet-pr":   greetPR,
 			"send":       send,
 			"remember":   remember,
 			"recall":     recall,
@@ -117,6 +118,14 @@ func greet(_ context.Context, h *pluginsdk.Host, req pluginsdk.CommandRequest) (
 	h.Log().Debug("greeting", "name", name)
 	js, _ := json.Marshal(map[string]string{"greeting": "Hello, " + name + "!"})
 	return pluginsdk.CommandResult{Message: "Hello, " + name + "!", JSON: js}, nil
+}
+
+// greetPR greets the pull request its menu ran it for: the host fills the pr arg
+// ("owner/name#123") with the one clicked, the pull request tab, else the thread's.
+func greetPR(_ context.Context, _ *pluginsdk.Host, req pluginsdk.CommandRequest) (pluginsdk.CommandResult, error) {
+	pr := req.Arg("pr")
+	js, _ := json.Marshal(map[string]string{"greeting": "Hello, " + pr + "!", "pr": pr})
+	return pluginsdk.CommandResult{Message: "Hello, " + pr + "!", JSON: js}, nil
 }
 
 // threadArg is a command's thread arg, else the thread it was run in.

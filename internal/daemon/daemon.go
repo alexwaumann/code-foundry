@@ -386,6 +386,7 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 		PluginSurface:   pluginAPI,
 		Data:            dataAPI,
 		PluginRegistry:  pluginAPI,
+		PluginMenus:     plugins,
 		PullRequests:    ghAPI,
 		Skills:          st.skills,
 		Ember:           st.ember,
