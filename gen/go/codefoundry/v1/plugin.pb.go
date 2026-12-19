@@ -461,6 +461,70 @@ func (x *PluginCommand) GetDescription() string {
 	return ""
 }
 
+// PluginSkill is one of the skills a plugin's package teaches every thread.
+type PluginSkill struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// What threads call it, without the slash: the plugin's name, or <plugin>-<folder>.
+	Name        string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Description string `protobuf:"bytes,2,opt,name=description,proto3" json:"description,omitempty"`
+	// The user's switch: on unless they turned it off. Threads have it while it is on and
+	// the plugin is enabled.
+	Enabled       bool `protobuf:"varint,3,opt,name=enabled,proto3" json:"enabled,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PluginSkill) Reset() {
+	*x = PluginSkill{}
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PluginSkill) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PluginSkill) ProtoMessage() {}
+
+func (x *PluginSkill) ProtoReflect() protoreflect.Message {
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PluginSkill.ProtoReflect.Descriptor instead.
+func (*PluginSkill) Descriptor() ([]byte, []int) {
+	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *PluginSkill) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *PluginSkill) GetDescription() string {
+	if x != nil {
+		return x.Description
+	}
+	return ""
+}
+
+func (x *PluginSkill) GetEnabled() bool {
+	if x != nil {
+		return x.Enabled
+	}
+	return false
+}
+
 // PluginSurface is one manifest surface.
 type PluginSurface struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -492,7 +556,7 @@ type PluginSurface struct {
 
 func (x *PluginSurface) Reset() {
 	*x = PluginSurface{}
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[1]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -504,7 +568,7 @@ func (x *PluginSurface) String() string {
 func (*PluginSurface) ProtoMessage() {}
 
 func (x *PluginSurface) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[1]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -517,7 +581,7 @@ func (x *PluginSurface) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PluginSurface.ProtoReflect.Descriptor instead.
 func (*PluginSurface) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{1}
+	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *PluginSurface) GetId() string {
@@ -664,14 +728,16 @@ type Plugin struct {
 	// subscriptions while hidden, within the shared budget.
 	BackgroundTabs bool `protobuf:"varint,37,opt,name=background_tabs,json=backgroundTabs,proto3" json:"background_tabs,omitempty"`
 	// With state INCOMPATIBLE: what to update. last_error says it in words.
-	NeedsUpdate   PluginUpdateNeed `protobuf:"varint,38,opt,name=needs_update,json=needsUpdate,proto3,enum=codefoundry.v1.PluginUpdateNeed" json:"needs_update,omitempty"`
+	NeedsUpdate PluginUpdateNeed `protobuf:"varint,38,opt,name=needs_update,json=needsUpdate,proto3,enum=codefoundry.v1.PluginUpdateNeed" json:"needs_update,omitempty"`
+	// The skills its package teaches every thread while it is enabled, by name.
+	Skills        []*PluginSkill `protobuf:"bytes,39,rep,name=skills,proto3" json:"skills,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Plugin) Reset() {
 	*x = Plugin{}
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[2]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -683,7 +749,7 @@ func (x *Plugin) String() string {
 func (*Plugin) ProtoMessage() {}
 
 func (x *Plugin) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[2]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -696,7 +762,7 @@ func (x *Plugin) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Plugin.ProtoReflect.Descriptor instead.
 func (*Plugin) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{2}
+	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *Plugin) GetName() string {
@@ -937,6 +1003,13 @@ func (x *Plugin) GetNeedsUpdate() PluginUpdateNeed {
 	return PluginUpdateNeed_PLUGIN_UPDATE_NEED_UNSPECIFIED
 }
 
+func (x *Plugin) GetSkills() []*PluginSkill {
+	if x != nil {
+		return x.Skills
+	}
+	return nil
+}
+
 // PluginHostNeed is a plugin version this Code Foundry is too old for
 // (docs/notes/plugin-min-host-version.md).
 type PluginHostNeed struct {
@@ -954,7 +1027,7 @@ type PluginHostNeed struct {
 
 func (x *PluginHostNeed) Reset() {
 	*x = PluginHostNeed{}
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[3]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -966,7 +1039,7 @@ func (x *PluginHostNeed) String() string {
 func (*PluginHostNeed) ProtoMessage() {}
 
 func (x *PluginHostNeed) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[3]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -979,7 +1052,7 @@ func (x *PluginHostNeed) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PluginHostNeed.ProtoReflect.Descriptor instead.
 func (*PluginHostNeed) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{3}
+	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *PluginHostNeed) GetVersion() string {
@@ -1017,7 +1090,7 @@ type PluginDevBuild struct {
 
 func (x *PluginDevBuild) Reset() {
 	*x = PluginDevBuild{}
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[4]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1029,7 +1102,7 @@ func (x *PluginDevBuild) String() string {
 func (*PluginDevBuild) ProtoMessage() {}
 
 func (x *PluginDevBuild) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[4]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1042,7 +1115,7 @@ func (x *PluginDevBuild) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PluginDevBuild.ProtoReflect.Descriptor instead.
 func (*PluginDevBuild) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{4}
+	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *PluginDevBuild) GetCommand() string {
@@ -1092,7 +1165,7 @@ type PluginWake struct {
 
 func (x *PluginWake) Reset() {
 	*x = PluginWake{}
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[5]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1104,7 +1177,7 @@ func (x *PluginWake) String() string {
 func (*PluginWake) ProtoMessage() {}
 
 func (x *PluginWake) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[5]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1117,7 +1190,7 @@ func (x *PluginWake) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PluginWake.ProtoReflect.Descriptor instead.
 func (*PluginWake) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{5}
+	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *PluginWake) GetName() string {
@@ -1181,7 +1254,7 @@ type PluginWakeArg struct {
 
 func (x *PluginWakeArg) Reset() {
 	*x = PluginWakeArg{}
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[6]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1193,7 +1266,7 @@ func (x *PluginWakeArg) String() string {
 func (*PluginWakeArg) ProtoMessage() {}
 
 func (x *PluginWakeArg) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[6]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1206,7 +1279,7 @@ func (x *PluginWakeArg) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PluginWakeArg.ProtoReflect.Descriptor instead.
 func (*PluginWakeArg) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{6}
+	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *PluginWakeArg) GetName() string {
@@ -1268,7 +1341,7 @@ type ListPluginsRequest struct {
 
 func (x *ListPluginsRequest) Reset() {
 	*x = ListPluginsRequest{}
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[7]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1280,7 +1353,7 @@ func (x *ListPluginsRequest) String() string {
 func (*ListPluginsRequest) ProtoMessage() {}
 
 func (x *ListPluginsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[7]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1293,7 +1366,7 @@ func (x *ListPluginsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListPluginsRequest.ProtoReflect.Descriptor instead.
 func (*ListPluginsRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{7}
+	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *ListPluginsRequest) GetContext() *UiContext {
@@ -1316,7 +1389,7 @@ type ListPluginsResponse struct {
 
 func (x *ListPluginsResponse) Reset() {
 	*x = ListPluginsResponse{}
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[8]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1328,7 +1401,7 @@ func (x *ListPluginsResponse) String() string {
 func (*ListPluginsResponse) ProtoMessage() {}
 
 func (x *ListPluginsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[8]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1341,7 +1414,7 @@ func (x *ListPluginsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListPluginsResponse.ProtoReflect.Descriptor instead.
 func (*ListPluginsResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{8}
+	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *ListPluginsResponse) GetPlugins() []*Plugin {
@@ -1380,7 +1453,7 @@ type EnablePluginRequest struct {
 
 func (x *EnablePluginRequest) Reset() {
 	*x = EnablePluginRequest{}
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[9]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1392,7 +1465,7 @@ func (x *EnablePluginRequest) String() string {
 func (*EnablePluginRequest) ProtoMessage() {}
 
 func (x *EnablePluginRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[9]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1405,7 +1478,7 @@ func (x *EnablePluginRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EnablePluginRequest.ProtoReflect.Descriptor instead.
 func (*EnablePluginRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{9}
+	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *EnablePluginRequest) GetName() string {
@@ -1441,7 +1514,7 @@ type EnablePluginResponse struct {
 
 func (x *EnablePluginResponse) Reset() {
 	*x = EnablePluginResponse{}
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[10]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1453,7 +1526,7 @@ func (x *EnablePluginResponse) String() string {
 func (*EnablePluginResponse) ProtoMessage() {}
 
 func (x *EnablePluginResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[10]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1466,7 +1539,7 @@ func (x *EnablePluginResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EnablePluginResponse.ProtoReflect.Descriptor instead.
 func (*EnablePluginResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{10}
+	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *EnablePluginResponse) GetPlugin() *Plugin {
@@ -1499,7 +1572,7 @@ type DisablePluginRequest struct {
 
 func (x *DisablePluginRequest) Reset() {
 	*x = DisablePluginRequest{}
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[11]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1511,7 +1584,7 @@ func (x *DisablePluginRequest) String() string {
 func (*DisablePluginRequest) ProtoMessage() {}
 
 func (x *DisablePluginRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[11]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1524,7 +1597,7 @@ func (x *DisablePluginRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DisablePluginRequest.ProtoReflect.Descriptor instead.
 func (*DisablePluginRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{11}
+	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *DisablePluginRequest) GetName() string {
@@ -1543,7 +1616,7 @@ type DisablePluginResponse struct {
 
 func (x *DisablePluginResponse) Reset() {
 	*x = DisablePluginResponse{}
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[12]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1555,7 +1628,7 @@ func (x *DisablePluginResponse) String() string {
 func (*DisablePluginResponse) ProtoMessage() {}
 
 func (x *DisablePluginResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[12]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1568,10 +1641,116 @@ func (x *DisablePluginResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DisablePluginResponse.ProtoReflect.Descriptor instead.
 func (*DisablePluginResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{12}
+	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *DisablePluginResponse) GetPlugin() *Plugin {
+	if x != nil {
+		return x.Plugin
+	}
+	return nil
+}
+
+type SetPluginSkillRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The plugin.
+	Name string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	// The skill, as PluginSkill.name (a leading slash is fine).
+	Skill         string `protobuf:"bytes,2,opt,name=skill,proto3" json:"skill,omitempty"`
+	Enabled       bool   `protobuf:"varint,3,opt,name=enabled,proto3" json:"enabled,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetPluginSkillRequest) Reset() {
+	*x = SetPluginSkillRequest{}
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetPluginSkillRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetPluginSkillRequest) ProtoMessage() {}
+
+func (x *SetPluginSkillRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetPluginSkillRequest.ProtoReflect.Descriptor instead.
+func (*SetPluginSkillRequest) Descriptor() ([]byte, []int) {
+	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *SetPluginSkillRequest) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *SetPluginSkillRequest) GetSkill() string {
+	if x != nil {
+		return x.Skill
+	}
+	return ""
+}
+
+func (x *SetPluginSkillRequest) GetEnabled() bool {
+	if x != nil {
+		return x.Enabled
+	}
+	return false
+}
+
+type SetPluginSkillResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Plugin        *Plugin                `protobuf:"bytes,1,opt,name=plugin,proto3" json:"plugin,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetPluginSkillResponse) Reset() {
+	*x = SetPluginSkillResponse{}
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetPluginSkillResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetPluginSkillResponse) ProtoMessage() {}
+
+func (x *SetPluginSkillResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetPluginSkillResponse.ProtoReflect.Descriptor instead.
+func (*SetPluginSkillResponse) Descriptor() ([]byte, []int) {
+	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *SetPluginSkillResponse) GetPlugin() *Plugin {
 	if x != nil {
 		return x.Plugin
 	}
@@ -1587,7 +1766,7 @@ type RestartPluginRequest struct {
 
 func (x *RestartPluginRequest) Reset() {
 	*x = RestartPluginRequest{}
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[13]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1599,7 +1778,7 @@ func (x *RestartPluginRequest) String() string {
 func (*RestartPluginRequest) ProtoMessage() {}
 
 func (x *RestartPluginRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[13]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1612,7 +1791,7 @@ func (x *RestartPluginRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RestartPluginRequest.ProtoReflect.Descriptor instead.
 func (*RestartPluginRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{13}
+	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *RestartPluginRequest) GetName() string {
@@ -1631,7 +1810,7 @@ type RestartPluginResponse struct {
 
 func (x *RestartPluginResponse) Reset() {
 	*x = RestartPluginResponse{}
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[14]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1643,7 +1822,7 @@ func (x *RestartPluginResponse) String() string {
 func (*RestartPluginResponse) ProtoMessage() {}
 
 func (x *RestartPluginResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[14]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1656,7 +1835,7 @@ func (x *RestartPluginResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RestartPluginResponse.ProtoReflect.Descriptor instead.
 func (*RestartPluginResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{14}
+	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *RestartPluginResponse) GetPlugin() *Plugin {
@@ -1688,7 +1867,7 @@ type DevPluginRequest struct {
 
 func (x *DevPluginRequest) Reset() {
 	*x = DevPluginRequest{}
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[15]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1700,7 +1879,7 @@ func (x *DevPluginRequest) String() string {
 func (*DevPluginRequest) ProtoMessage() {}
 
 func (x *DevPluginRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[15]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1713,7 +1892,7 @@ func (x *DevPluginRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DevPluginRequest.ProtoReflect.Descriptor instead.
 func (*DevPluginRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{15}
+	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *DevPluginRequest) GetPath() string {
@@ -1778,7 +1957,7 @@ type DevPluginResponse struct {
 
 func (x *DevPluginResponse) Reset() {
 	*x = DevPluginResponse{}
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[16]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1790,7 +1969,7 @@ func (x *DevPluginResponse) String() string {
 func (*DevPluginResponse) ProtoMessage() {}
 
 func (x *DevPluginResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[16]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1803,7 +1982,7 @@ func (x *DevPluginResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DevPluginResponse.ProtoReflect.Descriptor instead.
 func (*DevPluginResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{16}
+	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *DevPluginResponse) GetPlugin() *Plugin {
@@ -1842,7 +2021,7 @@ type ReloadPluginsRequest struct {
 
 func (x *ReloadPluginsRequest) Reset() {
 	*x = ReloadPluginsRequest{}
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[17]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1854,7 +2033,7 @@ func (x *ReloadPluginsRequest) String() string {
 func (*ReloadPluginsRequest) ProtoMessage() {}
 
 func (x *ReloadPluginsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[17]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1867,7 +2046,7 @@ func (x *ReloadPluginsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReloadPluginsRequest.ProtoReflect.Descriptor instead.
 func (*ReloadPluginsRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{17}
+	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{20}
 }
 
 type ReloadPluginsResponse struct {
@@ -1878,7 +2057,7 @@ type ReloadPluginsResponse struct {
 
 func (x *ReloadPluginsResponse) Reset() {
 	*x = ReloadPluginsResponse{}
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[18]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1890,7 +2069,7 @@ func (x *ReloadPluginsResponse) String() string {
 func (*ReloadPluginsResponse) ProtoMessage() {}
 
 func (x *ReloadPluginsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[18]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1903,7 +2082,7 @@ func (x *ReloadPluginsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReloadPluginsResponse.ProtoReflect.Descriptor instead.
 func (*ReloadPluginsResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{18}
+	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{21}
 }
 
 type PluginLogsRequest struct {
@@ -1917,7 +2096,7 @@ type PluginLogsRequest struct {
 
 func (x *PluginLogsRequest) Reset() {
 	*x = PluginLogsRequest{}
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[19]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1929,7 +2108,7 @@ func (x *PluginLogsRequest) String() string {
 func (*PluginLogsRequest) ProtoMessage() {}
 
 func (x *PluginLogsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[19]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1942,7 +2121,7 @@ func (x *PluginLogsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PluginLogsRequest.ProtoReflect.Descriptor instead.
 func (*PluginLogsRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{19}
+	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *PluginLogsRequest) GetName() string {
@@ -1977,7 +2156,7 @@ type PluginLogLine struct {
 
 func (x *PluginLogLine) Reset() {
 	*x = PluginLogLine{}
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[20]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1989,7 +2168,7 @@ func (x *PluginLogLine) String() string {
 func (*PluginLogLine) ProtoMessage() {}
 
 func (x *PluginLogLine) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[20]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2002,7 +2181,7 @@ func (x *PluginLogLine) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PluginLogLine.ProtoReflect.Descriptor instead.
 func (*PluginLogLine) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{20}
+	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *PluginLogLine) GetSeq() uint64 {
@@ -2051,7 +2230,7 @@ type PluginLogsResponse struct {
 
 func (x *PluginLogsResponse) Reset() {
 	*x = PluginLogsResponse{}
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[21]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2063,7 +2242,7 @@ func (x *PluginLogsResponse) String() string {
 func (*PluginLogsResponse) ProtoMessage() {}
 
 func (x *PluginLogsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[21]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2076,7 +2255,7 @@ func (x *PluginLogsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PluginLogsResponse.ProtoReflect.Descriptor instead.
 func (*PluginLogsResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{21}
+	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *PluginLogsResponse) GetLines() []*PluginLogLine {
@@ -2104,7 +2283,7 @@ type FollowPluginLogsRequest struct {
 
 func (x *FollowPluginLogsRequest) Reset() {
 	*x = FollowPluginLogsRequest{}
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[22]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2116,7 +2295,7 @@ func (x *FollowPluginLogsRequest) String() string {
 func (*FollowPluginLogsRequest) ProtoMessage() {}
 
 func (x *FollowPluginLogsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[22]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2129,7 +2308,7 @@ func (x *FollowPluginLogsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FollowPluginLogsRequest.ProtoReflect.Descriptor instead.
 func (*FollowPluginLogsRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{22}
+	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *FollowPluginLogsRequest) GetName() string {
@@ -2157,7 +2336,7 @@ type PluginSecret struct {
 
 func (x *PluginSecret) Reset() {
 	*x = PluginSecret{}
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[23]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2169,7 +2348,7 @@ func (x *PluginSecret) String() string {
 func (*PluginSecret) ProtoMessage() {}
 
 func (x *PluginSecret) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[23]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2182,7 +2361,7 @@ func (x *PluginSecret) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PluginSecret.ProtoReflect.Descriptor instead.
 func (*PluginSecret) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{23}
+	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *PluginSecret) GetKey() string {
@@ -2215,7 +2394,7 @@ type ListPluginSecretsRequest struct {
 
 func (x *ListPluginSecretsRequest) Reset() {
 	*x = ListPluginSecretsRequest{}
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[24]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2227,7 +2406,7 @@ func (x *ListPluginSecretsRequest) String() string {
 func (*ListPluginSecretsRequest) ProtoMessage() {}
 
 func (x *ListPluginSecretsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[24]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2240,7 +2419,7 @@ func (x *ListPluginSecretsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListPluginSecretsRequest.ProtoReflect.Descriptor instead.
 func (*ListPluginSecretsRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{24}
+	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *ListPluginSecretsRequest) GetName() string {
@@ -2259,7 +2438,7 @@ type ListPluginSecretsResponse struct {
 
 func (x *ListPluginSecretsResponse) Reset() {
 	*x = ListPluginSecretsResponse{}
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[25]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2271,7 +2450,7 @@ func (x *ListPluginSecretsResponse) String() string {
 func (*ListPluginSecretsResponse) ProtoMessage() {}
 
 func (x *ListPluginSecretsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[25]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2284,7 +2463,7 @@ func (x *ListPluginSecretsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListPluginSecretsResponse.ProtoReflect.Descriptor instead.
 func (*ListPluginSecretsResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{25}
+	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *ListPluginSecretsResponse) GetSecrets() []*PluginSecret {
@@ -2304,7 +2483,7 @@ type DeletePluginSecretRequest struct {
 
 func (x *DeletePluginSecretRequest) Reset() {
 	*x = DeletePluginSecretRequest{}
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[26]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2316,7 +2495,7 @@ func (x *DeletePluginSecretRequest) String() string {
 func (*DeletePluginSecretRequest) ProtoMessage() {}
 
 func (x *DeletePluginSecretRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[26]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2329,7 +2508,7 @@ func (x *DeletePluginSecretRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeletePluginSecretRequest.ProtoReflect.Descriptor instead.
 func (*DeletePluginSecretRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{26}
+	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *DeletePluginSecretRequest) GetName() string {
@@ -2354,7 +2533,7 @@ type DeletePluginSecretResponse struct {
 
 func (x *DeletePluginSecretResponse) Reset() {
 	*x = DeletePluginSecretResponse{}
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[27]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2366,7 +2545,7 @@ func (x *DeletePluginSecretResponse) String() string {
 func (*DeletePluginSecretResponse) ProtoMessage() {}
 
 func (x *DeletePluginSecretResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[27]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2379,7 +2558,7 @@ func (x *DeletePluginSecretResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeletePluginSecretResponse.ProtoReflect.Descriptor instead.
 func (*DeletePluginSecretResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{27}
+	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{30}
 }
 
 type ListSecretSharesRequest struct {
@@ -2390,7 +2569,7 @@ type ListSecretSharesRequest struct {
 
 func (x *ListSecretSharesRequest) Reset() {
 	*x = ListSecretSharesRequest{}
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[28]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2402,7 +2581,7 @@ func (x *ListSecretSharesRequest) String() string {
 func (*ListSecretSharesRequest) ProtoMessage() {}
 
 func (x *ListSecretSharesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[28]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2415,7 +2594,7 @@ func (x *ListSecretSharesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListSecretSharesRequest.ProtoReflect.Descriptor instead.
 func (*ListSecretSharesRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{28}
+	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{31}
 }
 
 type PluginSecretShare struct {
@@ -2433,7 +2612,7 @@ type PluginSecretShare struct {
 
 func (x *PluginSecretShare) Reset() {
 	*x = PluginSecretShare{}
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[29]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2445,7 +2624,7 @@ func (x *PluginSecretShare) String() string {
 func (*PluginSecretShare) ProtoMessage() {}
 
 func (x *PluginSecretShare) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[29]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2458,7 +2637,7 @@ func (x *PluginSecretShare) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PluginSecretShare.ProtoReflect.Descriptor instead.
 func (*PluginSecretShare) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{29}
+	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *PluginSecretShare) GetId() string {
@@ -2512,7 +2691,7 @@ type ListSecretSharesResponse struct {
 
 func (x *ListSecretSharesResponse) Reset() {
 	*x = ListSecretSharesResponse{}
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[30]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2524,7 +2703,7 @@ func (x *ListSecretSharesResponse) String() string {
 func (*ListSecretSharesResponse) ProtoMessage() {}
 
 func (x *ListSecretSharesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[30]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2537,7 +2716,7 @@ func (x *ListSecretSharesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListSecretSharesResponse.ProtoReflect.Descriptor instead.
 func (*ListSecretSharesResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{30}
+	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *ListSecretSharesResponse) GetShares() []*PluginSecretShare {
@@ -2557,7 +2736,7 @@ type DecideSecretShareRequest struct {
 
 func (x *DecideSecretShareRequest) Reset() {
 	*x = DecideSecretShareRequest{}
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[31]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2569,7 +2748,7 @@ func (x *DecideSecretShareRequest) String() string {
 func (*DecideSecretShareRequest) ProtoMessage() {}
 
 func (x *DecideSecretShareRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[31]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2582,7 +2761,7 @@ func (x *DecideSecretShareRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DecideSecretShareRequest.ProtoReflect.Descriptor instead.
 func (*DecideSecretShareRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{31}
+	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *DecideSecretShareRequest) GetId() string {
@@ -2607,7 +2786,7 @@ type DecideSecretShareResponse struct {
 
 func (x *DecideSecretShareResponse) Reset() {
 	*x = DecideSecretShareResponse{}
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[32]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2619,7 +2798,7 @@ func (x *DecideSecretShareResponse) String() string {
 func (*DecideSecretShareResponse) ProtoMessage() {}
 
 func (x *DecideSecretShareResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[32]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2632,7 +2811,7 @@ func (x *DecideSecretShareResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DecideSecretShareResponse.ProtoReflect.Descriptor instead.
 func (*DecideSecretShareResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{32}
+	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{35}
 }
 
 type PluginEvent struct {
@@ -2652,7 +2831,7 @@ type PluginEvent struct {
 
 func (x *PluginEvent) Reset() {
 	*x = PluginEvent{}
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[33]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2664,7 +2843,7 @@ func (x *PluginEvent) String() string {
 func (*PluginEvent) ProtoMessage() {}
 
 func (x *PluginEvent) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[33]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2677,7 +2856,7 @@ func (x *PluginEvent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PluginEvent.ProtoReflect.Descriptor instead.
 func (*PluginEvent) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{33}
+	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *PluginEvent) GetEvent() isPluginEvent_Event {
@@ -2799,7 +2978,7 @@ type PluginSnapshot struct {
 
 func (x *PluginSnapshot) Reset() {
 	*x = PluginSnapshot{}
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[34]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2811,7 +2990,7 @@ func (x *PluginSnapshot) String() string {
 func (*PluginSnapshot) ProtoMessage() {}
 
 func (x *PluginSnapshot) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[34]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2824,7 +3003,7 @@ func (x *PluginSnapshot) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PluginSnapshot.ProtoReflect.Descriptor instead.
 func (*PluginSnapshot) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{34}
+	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *PluginSnapshot) GetPlugins() []*Plugin {
@@ -2859,7 +3038,7 @@ type SurfaceRef struct {
 
 func (x *SurfaceRef) Reset() {
 	*x = SurfaceRef{}
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[35]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2871,7 +3050,7 @@ func (x *SurfaceRef) String() string {
 func (*SurfaceRef) ProtoMessage() {}
 
 func (x *SurfaceRef) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[35]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2884,7 +3063,7 @@ func (x *SurfaceRef) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SurfaceRef.ProtoReflect.Descriptor instead.
 func (*SurfaceRef) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{35}
+	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *SurfaceRef) GetPlugin() string {
@@ -2938,7 +3117,7 @@ type SurfaceState struct {
 
 func (x *SurfaceState) Reset() {
 	*x = SurfaceState{}
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[36]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2950,7 +3129,7 @@ func (x *SurfaceState) String() string {
 func (*SurfaceState) ProtoMessage() {}
 
 func (x *SurfaceState) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[36]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2963,7 +3142,7 @@ func (x *SurfaceState) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SurfaceState.ProtoReflect.Descriptor instead.
 func (*SurfaceState) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{36}
+	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *SurfaceState) GetInstance() string {
@@ -3016,7 +3195,7 @@ type PageError struct {
 
 func (x *PageError) Reset() {
 	*x = PageError{}
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[37]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3028,7 +3207,7 @@ func (x *PageError) String() string {
 func (*PageError) ProtoMessage() {}
 
 func (x *PageError) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[37]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3041,7 +3220,7 @@ func (x *PageError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PageError.ProtoReflect.Descriptor instead.
 func (*PageError) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{37}
+	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *PageError) GetMessage() string {
@@ -3078,7 +3257,7 @@ type ReportPageErrorsRequest struct {
 
 func (x *ReportPageErrorsRequest) Reset() {
 	*x = ReportPageErrorsRequest{}
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[38]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3090,7 +3269,7 @@ func (x *ReportPageErrorsRequest) String() string {
 func (*ReportPageErrorsRequest) ProtoMessage() {}
 
 func (x *ReportPageErrorsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[38]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3103,7 +3282,7 @@ func (x *ReportPageErrorsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReportPageErrorsRequest.ProtoReflect.Descriptor instead.
 func (*ReportPageErrorsRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{38}
+	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *ReportPageErrorsRequest) GetInstance() string {
@@ -3142,7 +3321,7 @@ type ReportPageErrorsResponse struct {
 
 func (x *ReportPageErrorsResponse) Reset() {
 	*x = ReportPageErrorsResponse{}
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[39]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3154,7 +3333,7 @@ func (x *ReportPageErrorsResponse) String() string {
 func (*ReportPageErrorsResponse) ProtoMessage() {}
 
 func (x *ReportPageErrorsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[39]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3167,7 +3346,7 @@ func (x *ReportPageErrorsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReportPageErrorsResponse.ProtoReflect.Descriptor instead.
 func (*ReportPageErrorsResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{39}
+	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{42}
 }
 
 // SurfaceView is one version of an instance's view: what its page may know and do.
@@ -3193,7 +3372,7 @@ type SurfaceView struct {
 
 func (x *SurfaceView) Reset() {
 	*x = SurfaceView{}
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[40]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3205,7 +3384,7 @@ func (x *SurfaceView) String() string {
 func (*SurfaceView) ProtoMessage() {}
 
 func (x *SurfaceView) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[40]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3218,7 +3397,7 @@ func (x *SurfaceView) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SurfaceView.ProtoReflect.Descriptor instead.
 func (*SurfaceView) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{40}
+	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *SurfaceView) GetInstance() string {
@@ -3278,7 +3457,7 @@ type PagePreferencesRequest struct {
 
 func (x *PagePreferencesRequest) Reset() {
 	*x = PagePreferencesRequest{}
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[41]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3290,7 +3469,7 @@ func (x *PagePreferencesRequest) String() string {
 func (*PagePreferencesRequest) ProtoMessage() {}
 
 func (x *PagePreferencesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[41]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3303,7 +3482,7 @@ func (x *PagePreferencesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PagePreferencesRequest.ProtoReflect.Descriptor instead.
 func (*PagePreferencesRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{41}
+	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *PagePreferencesRequest) GetInstance() string {
@@ -3346,7 +3525,7 @@ type PagePreferencesResponse struct {
 
 func (x *PagePreferencesResponse) Reset() {
 	*x = PagePreferencesResponse{}
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[42]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3358,7 +3537,7 @@ func (x *PagePreferencesResponse) String() string {
 func (*PagePreferencesResponse) ProtoMessage() {}
 
 func (x *PagePreferencesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[42]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3371,7 +3550,7 @@ func (x *PagePreferencesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PagePreferencesResponse.ProtoReflect.Descriptor instead.
 func (*PagePreferencesResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{42}
+	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *PagePreferencesResponse) GetStateJson() string {
@@ -3407,7 +3586,7 @@ type FrontendPage struct {
 
 func (x *FrontendPage) Reset() {
 	*x = FrontendPage{}
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[43]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3419,7 +3598,7 @@ func (x *FrontendPage) String() string {
 func (*FrontendPage) ProtoMessage() {}
 
 func (x *FrontendPage) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[43]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3432,7 +3611,7 @@ func (x *FrontendPage) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FrontendPage.ProtoReflect.Descriptor instead.
 func (*FrontendPage) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{43}
+	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *FrontendPage) GetEntry() string {
@@ -3499,7 +3678,7 @@ type RequestPageBackendRequest struct {
 
 func (x *RequestPageBackendRequest) Reset() {
 	*x = RequestPageBackendRequest{}
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[44]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3511,7 +3690,7 @@ func (x *RequestPageBackendRequest) String() string {
 func (*RequestPageBackendRequest) ProtoMessage() {}
 
 func (x *RequestPageBackendRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[44]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3524,7 +3703,7 @@ func (x *RequestPageBackendRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RequestPageBackendRequest.ProtoReflect.Descriptor instead.
 func (*RequestPageBackendRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{44}
+	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *RequestPageBackendRequest) GetInstance() string {
@@ -3578,7 +3757,7 @@ type RequestPageBackendResponse struct {
 
 func (x *RequestPageBackendResponse) Reset() {
 	*x = RequestPageBackendResponse{}
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[45]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3590,7 +3769,7 @@ func (x *RequestPageBackendResponse) String() string {
 func (*RequestPageBackendResponse) ProtoMessage() {}
 
 func (x *RequestPageBackendResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[45]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3603,7 +3782,7 @@ func (x *RequestPageBackendResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RequestPageBackendResponse.ProtoReflect.Descriptor instead.
 func (*RequestPageBackendResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{45}
+	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{48}
 }
 
 func (x *RequestPageBackendResponse) GetDataJson() string {
@@ -3644,7 +3823,7 @@ type CallFrontendRequest struct {
 
 func (x *CallFrontendRequest) Reset() {
 	*x = CallFrontendRequest{}
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[46]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3656,7 +3835,7 @@ func (x *CallFrontendRequest) String() string {
 func (*CallFrontendRequest) ProtoMessage() {}
 
 func (x *CallFrontendRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[46]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3669,7 +3848,7 @@ func (x *CallFrontendRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CallFrontendRequest.ProtoReflect.Descriptor instead.
 func (*CallFrontendRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{46}
+	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *CallFrontendRequest) GetInstance() string {
@@ -3773,7 +3952,7 @@ type FrontendConfirmation struct {
 
 func (x *FrontendConfirmation) Reset() {
 	*x = FrontendConfirmation{}
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[47]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3785,7 +3964,7 @@ func (x *FrontendConfirmation) String() string {
 func (*FrontendConfirmation) ProtoMessage() {}
 
 func (x *FrontendConfirmation) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[47]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3798,7 +3977,7 @@ func (x *FrontendConfirmation) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FrontendConfirmation.ProtoReflect.Descriptor instead.
 func (*FrontendConfirmation) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{47}
+	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{50}
 }
 
 func (x *FrontendConfirmation) GetId() string {
@@ -3865,7 +4044,7 @@ type ThreadWork struct {
 
 func (x *ThreadWork) Reset() {
 	*x = ThreadWork{}
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[48]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3877,7 +4056,7 @@ func (x *ThreadWork) String() string {
 func (*ThreadWork) ProtoMessage() {}
 
 func (x *ThreadWork) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[48]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3890,7 +4069,7 @@ func (x *ThreadWork) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ThreadWork.ProtoReflect.Descriptor instead.
 func (*ThreadWork) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{48}
+	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{51}
 }
 
 func (x *ThreadWork) GetRepo() string {
@@ -3935,7 +4114,7 @@ type Handover struct {
 
 func (x *Handover) Reset() {
 	*x = Handover{}
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[49]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3947,7 +4126,7 @@ func (x *Handover) String() string {
 func (*Handover) ProtoMessage() {}
 
 func (x *Handover) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[49]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3960,7 +4139,7 @@ func (x *Handover) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Handover.ProtoReflect.Descriptor instead.
 func (*Handover) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{49}
+	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{52}
 }
 
 func (x *Handover) GetValue() isHandover_Value {
@@ -4021,7 +4200,7 @@ type CallFrontendResponse struct {
 
 func (x *CallFrontendResponse) Reset() {
 	*x = CallFrontendResponse{}
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[50]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4033,7 +4212,7 @@ func (x *CallFrontendResponse) String() string {
 func (*CallFrontendResponse) ProtoMessage() {}
 
 func (x *CallFrontendResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[50]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4046,7 +4225,7 @@ func (x *CallFrontendResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CallFrontendResponse.ProtoReflect.Descriptor instead.
 func (*CallFrontendResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{50}
+	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{53}
 }
 
 func (x *CallFrontendResponse) GetMessage() string {
@@ -4104,7 +4283,7 @@ type WatchFrontendResourcesRequest struct {
 
 func (x *WatchFrontendResourcesRequest) Reset() {
 	*x = WatchFrontendResourcesRequest{}
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[51]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4116,7 +4295,7 @@ func (x *WatchFrontendResourcesRequest) String() string {
 func (*WatchFrontendResourcesRequest) ProtoMessage() {}
 
 func (x *WatchFrontendResourcesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[51]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4129,7 +4308,7 @@ func (x *WatchFrontendResourcesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WatchFrontendResourcesRequest.ProtoReflect.Descriptor instead.
 func (*WatchFrontendResourcesRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{51}
+	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{54}
 }
 
 func (x *WatchFrontendResourcesRequest) GetInstance() string {
@@ -4171,7 +4350,7 @@ type ChangePageWatchesRequest struct {
 
 func (x *ChangePageWatchesRequest) Reset() {
 	*x = ChangePageWatchesRequest{}
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[52]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[55]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4183,7 +4362,7 @@ func (x *ChangePageWatchesRequest) String() string {
 func (*ChangePageWatchesRequest) ProtoMessage() {}
 
 func (x *ChangePageWatchesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[52]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[55]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4196,7 +4375,7 @@ func (x *ChangePageWatchesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChangePageWatchesRequest.ProtoReflect.Descriptor instead.
 func (*ChangePageWatchesRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{52}
+	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{55}
 }
 
 func (x *ChangePageWatchesRequest) GetSession() string {
@@ -4228,7 +4407,7 @@ type ChangePageWatchesResponse struct {
 
 func (x *ChangePageWatchesResponse) Reset() {
 	*x = ChangePageWatchesResponse{}
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[53]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[56]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4240,7 +4419,7 @@ func (x *ChangePageWatchesResponse) String() string {
 func (*ChangePageWatchesResponse) ProtoMessage() {}
 
 func (x *ChangePageWatchesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[53]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[56]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4253,7 +4432,7 @@ func (x *ChangePageWatchesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChangePageWatchesResponse.ProtoReflect.Descriptor instead.
 func (*ChangePageWatchesResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{53}
+	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{56}
 }
 
 type SettlePageWatchesRequest struct {
@@ -4273,7 +4452,7 @@ type SettlePageWatchesRequest struct {
 
 func (x *SettlePageWatchesRequest) Reset() {
 	*x = SettlePageWatchesRequest{}
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[54]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[57]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4285,7 +4464,7 @@ func (x *SettlePageWatchesRequest) String() string {
 func (*SettlePageWatchesRequest) ProtoMessage() {}
 
 func (x *SettlePageWatchesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[54]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[57]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4298,7 +4477,7 @@ func (x *SettlePageWatchesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SettlePageWatchesRequest.ProtoReflect.Descriptor instead.
 func (*SettlePageWatchesRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{54}
+	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{57}
 }
 
 func (x *SettlePageWatchesRequest) GetSession() string {
@@ -4334,7 +4513,7 @@ type SettlePageWatchesResponse struct {
 
 func (x *SettlePageWatchesResponse) Reset() {
 	*x = SettlePageWatchesResponse{}
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[55]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[58]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4346,7 +4525,7 @@ func (x *SettlePageWatchesResponse) String() string {
 func (*SettlePageWatchesResponse) ProtoMessage() {}
 
 func (x *SettlePageWatchesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[55]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[58]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4359,7 +4538,7 @@ func (x *SettlePageWatchesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SettlePageWatchesResponse.ProtoReflect.Descriptor instead.
 func (*SettlePageWatchesResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{55}
+	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{58}
 }
 
 func (x *SettlePageWatchesResponse) GetNumber() uint64 {
@@ -4383,7 +4562,7 @@ type PageWatch struct {
 
 func (x *PageWatch) Reset() {
 	*x = PageWatch{}
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[56]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[59]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4395,7 +4574,7 @@ func (x *PageWatch) String() string {
 func (*PageWatch) ProtoMessage() {}
 
 func (x *PageWatch) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[56]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[59]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4408,7 +4587,7 @@ func (x *PageWatch) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PageWatch.ProtoReflect.Descriptor instead.
 func (*PageWatch) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{56}
+	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{59}
 }
 
 func (x *PageWatch) GetId() uint64 {
@@ -4460,7 +4639,7 @@ type WatchFrontendResourcesResponse struct {
 
 func (x *WatchFrontendResourcesResponse) Reset() {
 	*x = WatchFrontendResourcesResponse{}
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[57]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[60]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4472,7 +4651,7 @@ func (x *WatchFrontendResourcesResponse) String() string {
 func (*WatchFrontendResourcesResponse) ProtoMessage() {}
 
 func (x *WatchFrontendResourcesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[57]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[60]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4485,7 +4664,7 @@ func (x *WatchFrontendResourcesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WatchFrontendResourcesResponse.ProtoReflect.Descriptor instead.
 func (*WatchFrontendResourcesResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{57}
+	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{60}
 }
 
 func (x *WatchFrontendResourcesResponse) GetValues() []*PageWatchValue {
@@ -4538,7 +4717,7 @@ type PageWatchValue struct {
 
 func (x *PageWatchValue) Reset() {
 	*x = PageWatchValue{}
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[58]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[61]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4550,7 +4729,7 @@ func (x *PageWatchValue) String() string {
 func (*PageWatchValue) ProtoMessage() {}
 
 func (x *PageWatchValue) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[58]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[61]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4563,7 +4742,7 @@ func (x *PageWatchValue) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PageWatchValue.ProtoReflect.Descriptor instead.
 func (*PageWatchValue) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{58}
+	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{61}
 }
 
 func (x *PageWatchValue) GetId() uint64 {
@@ -4619,7 +4798,7 @@ type PageCallFailure struct {
 
 func (x *PageCallFailure) Reset() {
 	*x = PageCallFailure{}
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[59]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[62]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4631,7 +4810,7 @@ func (x *PageCallFailure) String() string {
 func (*PageCallFailure) ProtoMessage() {}
 
 func (x *PageCallFailure) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[59]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[62]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4644,7 +4823,7 @@ func (x *PageCallFailure) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PageCallFailure.ProtoReflect.Descriptor instead.
 func (*PageCallFailure) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{59}
+	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{62}
 }
 
 func (x *PageCallFailure) GetCode() string {
@@ -4664,7 +4843,7 @@ type FrontendAsset struct {
 
 func (x *FrontendAsset) Reset() {
 	*x = FrontendAsset{}
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[60]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[63]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4676,7 +4855,7 @@ func (x *FrontendAsset) String() string {
 func (*FrontendAsset) ProtoMessage() {}
 
 func (x *FrontendAsset) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[60]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[63]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4689,7 +4868,7 @@ func (x *FrontendAsset) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FrontendAsset.ProtoReflect.Descriptor instead.
 func (*FrontendAsset) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{60}
+	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{63}
 }
 
 func (x *FrontendAsset) GetMime() string {
@@ -4721,7 +4900,7 @@ type SurfaceToast struct {
 
 func (x *SurfaceToast) Reset() {
 	*x = SurfaceToast{}
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[61]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[64]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4733,7 +4912,7 @@ func (x *SurfaceToast) String() string {
 func (*SurfaceToast) ProtoMessage() {}
 
 func (x *SurfaceToast) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[61]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[64]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4746,7 +4925,7 @@ func (x *SurfaceToast) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SurfaceToast.ProtoReflect.Descriptor instead.
 func (*SurfaceToast) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{61}
+	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{64}
 }
 
 func (x *SurfaceToast) GetInstance() string {
@@ -4792,7 +4971,7 @@ type SurfaceUpdate struct {
 
 func (x *SurfaceUpdate) Reset() {
 	*x = SurfaceUpdate{}
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[62]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[65]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4804,7 +4983,7 @@ func (x *SurfaceUpdate) String() string {
 func (*SurfaceUpdate) ProtoMessage() {}
 
 func (x *SurfaceUpdate) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[62]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[65]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4817,7 +4996,7 @@ func (x *SurfaceUpdate) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SurfaceUpdate.ProtoReflect.Descriptor instead.
 func (*SurfaceUpdate) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{62}
+	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{65}
 }
 
 func (x *SurfaceUpdate) GetUpdate() isSurfaceUpdate_Update {
@@ -4900,7 +5079,7 @@ type WatchSurfaceRequest struct {
 
 func (x *WatchSurfaceRequest) Reset() {
 	*x = WatchSurfaceRequest{}
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[63]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[66]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4912,7 +5091,7 @@ func (x *WatchSurfaceRequest) String() string {
 func (*WatchSurfaceRequest) ProtoMessage() {}
 
 func (x *WatchSurfaceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[63]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[66]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4925,7 +5104,7 @@ func (x *WatchSurfaceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WatchSurfaceRequest.ProtoReflect.Descriptor instead.
 func (*WatchSurfaceRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{63}
+	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{66}
 }
 
 func (x *WatchSurfaceRequest) GetRef() *SurfaceRef {
@@ -4949,7 +5128,7 @@ type GetSurfaceRequest struct {
 
 func (x *GetSurfaceRequest) Reset() {
 	*x = GetSurfaceRequest{}
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[64]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[67]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4961,7 +5140,7 @@ func (x *GetSurfaceRequest) String() string {
 func (*GetSurfaceRequest) ProtoMessage() {}
 
 func (x *GetSurfaceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[64]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[67]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4974,7 +5153,7 @@ func (x *GetSurfaceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSurfaceRequest.ProtoReflect.Descriptor instead.
 func (*GetSurfaceRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{64}
+	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{67}
 }
 
 func (x *GetSurfaceRequest) GetRef() *SurfaceRef {
@@ -5009,7 +5188,7 @@ type GetSurfaceResponse struct {
 
 func (x *GetSurfaceResponse) Reset() {
 	*x = GetSurfaceResponse{}
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[65]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[68]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5021,7 +5200,7 @@ func (x *GetSurfaceResponse) String() string {
 func (*GetSurfaceResponse) ProtoMessage() {}
 
 func (x *GetSurfaceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[65]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[68]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5034,7 +5213,7 @@ func (x *GetSurfaceResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSurfaceResponse.ProtoReflect.Descriptor instead.
 func (*GetSurfaceResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{65}
+	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{68}
 }
 
 func (x *GetSurfaceResponse) GetState() *SurfaceState {
@@ -5070,7 +5249,7 @@ type SurfaceActRequest struct {
 
 func (x *SurfaceActRequest) Reset() {
 	*x = SurfaceActRequest{}
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[66]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[69]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5082,7 +5261,7 @@ func (x *SurfaceActRequest) String() string {
 func (*SurfaceActRequest) ProtoMessage() {}
 
 func (x *SurfaceActRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[66]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[69]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5095,7 +5274,7 @@ func (x *SurfaceActRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SurfaceActRequest.ProtoReflect.Descriptor instead.
 func (*SurfaceActRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{66}
+	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{69}
 }
 
 func (x *SurfaceActRequest) GetInstance() string {
@@ -5143,7 +5322,7 @@ type SurfaceActResponse struct {
 
 func (x *SurfaceActResponse) Reset() {
 	*x = SurfaceActResponse{}
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[67]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[70]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5155,7 +5334,7 @@ func (x *SurfaceActResponse) String() string {
 func (*SurfaceActResponse) ProtoMessage() {}
 
 func (x *SurfaceActResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[67]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[70]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5168,7 +5347,7 @@ func (x *SurfaceActResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SurfaceActResponse.ProtoReflect.Descriptor instead.
 func (*SurfaceActResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{67}
+	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{70}
 }
 
 func (x *SurfaceActResponse) GetVersion() uint64 {
@@ -5198,7 +5377,7 @@ type ShotSurfaceRequest struct {
 
 func (x *ShotSurfaceRequest) Reset() {
 	*x = ShotSurfaceRequest{}
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[68]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[71]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5210,7 +5389,7 @@ func (x *ShotSurfaceRequest) String() string {
 func (*ShotSurfaceRequest) ProtoMessage() {}
 
 func (x *ShotSurfaceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[68]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[71]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5223,7 +5402,7 @@ func (x *ShotSurfaceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ShotSurfaceRequest.ProtoReflect.Descriptor instead.
 func (*ShotSurfaceRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{68}
+	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{71}
 }
 
 func (x *ShotSurfaceRequest) GetRef() *SurfaceRef {
@@ -5285,7 +5464,7 @@ type ShotSurfaceResponse struct {
 
 func (x *ShotSurfaceResponse) Reset() {
 	*x = ShotSurfaceResponse{}
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[69]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[72]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5297,7 +5476,7 @@ func (x *ShotSurfaceResponse) String() string {
 func (*ShotSurfaceResponse) ProtoMessage() {}
 
 func (x *ShotSurfaceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[69]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[72]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5310,7 +5489,7 @@ func (x *ShotSurfaceResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ShotSurfaceResponse.ProtoReflect.Descriptor instead.
 func (*ShotSurfaceResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{69}
+	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{72}
 }
 
 func (x *ShotSurfaceResponse) GetPng() []byte {
@@ -5358,7 +5537,7 @@ type PluginEnvironmentRequest struct {
 
 func (x *PluginEnvironmentRequest) Reset() {
 	*x = PluginEnvironmentRequest{}
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[70]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[73]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5370,7 +5549,7 @@ func (x *PluginEnvironmentRequest) String() string {
 func (*PluginEnvironmentRequest) ProtoMessage() {}
 
 func (x *PluginEnvironmentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[70]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[73]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5383,7 +5562,7 @@ func (x *PluginEnvironmentRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PluginEnvironmentRequest.ProtoReflect.Descriptor instead.
 func (*PluginEnvironmentRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{70}
+	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{73}
 }
 
 func (x *PluginEnvironmentRequest) GetName() string {
@@ -5405,7 +5584,7 @@ type PluginEnvVar struct {
 
 func (x *PluginEnvVar) Reset() {
 	*x = PluginEnvVar{}
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[71]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[74]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5417,7 +5596,7 @@ func (x *PluginEnvVar) String() string {
 func (*PluginEnvVar) ProtoMessage() {}
 
 func (x *PluginEnvVar) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[71]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[74]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5430,7 +5609,7 @@ func (x *PluginEnvVar) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PluginEnvVar.ProtoReflect.Descriptor instead.
 func (*PluginEnvVar) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{71}
+	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{74}
 }
 
 func (x *PluginEnvVar) GetKey() string {
@@ -5464,7 +5643,7 @@ type PluginEnvironment struct {
 
 func (x *PluginEnvironment) Reset() {
 	*x = PluginEnvironment{}
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[72]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[75]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5476,7 +5655,7 @@ func (x *PluginEnvironment) String() string {
 func (*PluginEnvironment) ProtoMessage() {}
 
 func (x *PluginEnvironment) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[72]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[75]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5489,7 +5668,7 @@ func (x *PluginEnvironment) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PluginEnvironment.ProtoReflect.Descriptor instead.
 func (*PluginEnvironment) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{72}
+	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{75}
 }
 
 func (x *PluginEnvironment) GetPlugin() string {
@@ -5558,7 +5737,7 @@ type PluginEnvironmentResponse struct {
 
 func (x *PluginEnvironmentResponse) Reset() {
 	*x = PluginEnvironmentResponse{}
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[73]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[76]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5570,7 +5749,7 @@ func (x *PluginEnvironmentResponse) String() string {
 func (*PluginEnvironmentResponse) ProtoMessage() {}
 
 func (x *PluginEnvironmentResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[73]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[76]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5583,7 +5762,7 @@ func (x *PluginEnvironmentResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PluginEnvironmentResponse.ProtoReflect.Descriptor instead.
 func (*PluginEnvironmentResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{73}
+	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{76}
 }
 
 func (x *PluginEnvironmentResponse) GetEnvironments() []*PluginEnvironment {
@@ -5610,7 +5789,7 @@ type PluginInstall struct {
 
 func (x *PluginInstall) Reset() {
 	*x = PluginInstall{}
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[74]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[77]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5622,7 +5801,7 @@ func (x *PluginInstall) String() string {
 func (*PluginInstall) ProtoMessage() {}
 
 func (x *PluginInstall) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[74]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[77]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5635,7 +5814,7 @@ func (x *PluginInstall) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PluginInstall.ProtoReflect.Descriptor instead.
 func (*PluginInstall) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{74}
+	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{77}
 }
 
 func (x *PluginInstall) GetKind() string {
@@ -5692,7 +5871,7 @@ type PluginInstallProgress struct {
 
 func (x *PluginInstallProgress) Reset() {
 	*x = PluginInstallProgress{}
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[75]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[78]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5704,7 +5883,7 @@ func (x *PluginInstallProgress) String() string {
 func (*PluginInstallProgress) ProtoMessage() {}
 
 func (x *PluginInstallProgress) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[75]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[78]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5717,7 +5896,7 @@ func (x *PluginInstallProgress) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PluginInstallProgress.ProtoReflect.Descriptor instead.
 func (*PluginInstallProgress) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{75}
+	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{78}
 }
 
 func (x *PluginInstallProgress) GetRef() string {
@@ -5782,7 +5961,7 @@ type PluginRegistry struct {
 
 func (x *PluginRegistry) Reset() {
 	*x = PluginRegistry{}
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[76]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[79]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5794,7 +5973,7 @@ func (x *PluginRegistry) String() string {
 func (*PluginRegistry) ProtoMessage() {}
 
 func (x *PluginRegistry) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[76]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[79]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5807,7 +5986,7 @@ func (x *PluginRegistry) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PluginRegistry.ProtoReflect.Descriptor instead.
 func (*PluginRegistry) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{76}
+	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{79}
 }
 
 func (x *PluginRegistry) GetUrl() string {
@@ -5865,7 +6044,7 @@ type PluginIndexArtifact struct {
 
 func (x *PluginIndexArtifact) Reset() {
 	*x = PluginIndexArtifact{}
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[77]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[80]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5877,7 +6056,7 @@ func (x *PluginIndexArtifact) String() string {
 func (*PluginIndexArtifact) ProtoMessage() {}
 
 func (x *PluginIndexArtifact) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[77]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[80]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5890,7 +6069,7 @@ func (x *PluginIndexArtifact) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PluginIndexArtifact.ProtoReflect.Descriptor instead.
 func (*PluginIndexArtifact) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{77}
+	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{80}
 }
 
 func (x *PluginIndexArtifact) GetPlatform() string {
@@ -5952,7 +6131,7 @@ type PluginIndexEntry struct {
 
 func (x *PluginIndexEntry) Reset() {
 	*x = PluginIndexEntry{}
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[78]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[81]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5964,7 +6143,7 @@ func (x *PluginIndexEntry) String() string {
 func (*PluginIndexEntry) ProtoMessage() {}
 
 func (x *PluginIndexEntry) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[78]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[81]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5977,7 +6156,7 @@ func (x *PluginIndexEntry) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PluginIndexEntry.ProtoReflect.Descriptor instead.
 func (*PluginIndexEntry) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{78}
+	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{81}
 }
 
 func (x *PluginIndexEntry) GetName() string {
@@ -6109,7 +6288,7 @@ type BrowsePluginsRequest struct {
 
 func (x *BrowsePluginsRequest) Reset() {
 	*x = BrowsePluginsRequest{}
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[79]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[82]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6121,7 +6300,7 @@ func (x *BrowsePluginsRequest) String() string {
 func (*BrowsePluginsRequest) ProtoMessage() {}
 
 func (x *BrowsePluginsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[79]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[82]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6134,7 +6313,7 @@ func (x *BrowsePluginsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BrowsePluginsRequest.ProtoReflect.Descriptor instead.
 func (*BrowsePluginsRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{79}
+	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{82}
 }
 
 func (x *BrowsePluginsRequest) GetRefresh() bool {
@@ -6158,7 +6337,7 @@ type BrowsePluginsResponse struct {
 
 func (x *BrowsePluginsResponse) Reset() {
 	*x = BrowsePluginsResponse{}
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[80]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[83]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6170,7 +6349,7 @@ func (x *BrowsePluginsResponse) String() string {
 func (*BrowsePluginsResponse) ProtoMessage() {}
 
 func (x *BrowsePluginsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[80]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[83]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6183,7 +6362,7 @@ func (x *BrowsePluginsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BrowsePluginsResponse.ProtoReflect.Descriptor instead.
 func (*BrowsePluginsResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{80}
+	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{83}
 }
 
 func (x *BrowsePluginsResponse) GetEntries() []*PluginIndexEntry {
@@ -6229,7 +6408,7 @@ type InstallPluginRequest struct {
 
 func (x *InstallPluginRequest) Reset() {
 	*x = InstallPluginRequest{}
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[81]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[84]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6241,7 +6420,7 @@ func (x *InstallPluginRequest) String() string {
 func (*InstallPluginRequest) ProtoMessage() {}
 
 func (x *InstallPluginRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[81]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[84]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6254,7 +6433,7 @@ func (x *InstallPluginRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InstallPluginRequest.ProtoReflect.Descriptor instead.
 func (*InstallPluginRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{81}
+	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{84}
 }
 
 func (x *InstallPluginRequest) GetRef() string {
@@ -6316,7 +6495,7 @@ type InstallPluginResponse struct {
 
 func (x *InstallPluginResponse) Reset() {
 	*x = InstallPluginResponse{}
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[82]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[85]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6328,7 +6507,7 @@ func (x *InstallPluginResponse) String() string {
 func (*InstallPluginResponse) ProtoMessage() {}
 
 func (x *InstallPluginResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[82]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[85]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6341,7 +6520,7 @@ func (x *InstallPluginResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InstallPluginResponse.ProtoReflect.Descriptor instead.
 func (*InstallPluginResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{82}
+	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{85}
 }
 
 func (x *InstallPluginResponse) GetPlugin() *Plugin {
@@ -6428,7 +6607,7 @@ type UpdatePluginsRequest struct {
 
 func (x *UpdatePluginsRequest) Reset() {
 	*x = UpdatePluginsRequest{}
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[83]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[86]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6440,7 +6619,7 @@ func (x *UpdatePluginsRequest) String() string {
 func (*UpdatePluginsRequest) ProtoMessage() {}
 
 func (x *UpdatePluginsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[83]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[86]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6453,7 +6632,7 @@ func (x *UpdatePluginsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdatePluginsRequest.ProtoReflect.Descriptor instead.
 func (*UpdatePluginsRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{83}
+	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{86}
 }
 
 func (x *UpdatePluginsRequest) GetName() string {
@@ -6502,7 +6681,7 @@ type PluginUpdate struct {
 
 func (x *PluginUpdate) Reset() {
 	*x = PluginUpdate{}
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[84]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[87]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6514,7 +6693,7 @@ func (x *PluginUpdate) String() string {
 func (*PluginUpdate) ProtoMessage() {}
 
 func (x *PluginUpdate) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[84]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[87]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6527,7 +6706,7 @@ func (x *PluginUpdate) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PluginUpdate.ProtoReflect.Descriptor instead.
 func (*PluginUpdate) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{84}
+	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{87}
 }
 
 func (x *PluginUpdate) GetName() string {
@@ -6602,7 +6781,7 @@ type UpdatePluginsResponse struct {
 
 func (x *UpdatePluginsResponse) Reset() {
 	*x = UpdatePluginsResponse{}
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[85]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[88]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6614,7 +6793,7 @@ func (x *UpdatePluginsResponse) String() string {
 func (*UpdatePluginsResponse) ProtoMessage() {}
 
 func (x *UpdatePluginsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[85]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[88]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6627,7 +6806,7 @@ func (x *UpdatePluginsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdatePluginsResponse.ProtoReflect.Descriptor instead.
 func (*UpdatePluginsResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{85}
+	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{88}
 }
 
 func (x *UpdatePluginsResponse) GetUpdates() []*PluginUpdate {
@@ -6648,7 +6827,7 @@ type UninstallPluginRequest struct {
 
 func (x *UninstallPluginRequest) Reset() {
 	*x = UninstallPluginRequest{}
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[86]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[89]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6660,7 +6839,7 @@ func (x *UninstallPluginRequest) String() string {
 func (*UninstallPluginRequest) ProtoMessage() {}
 
 func (x *UninstallPluginRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[86]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[89]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6673,7 +6852,7 @@ func (x *UninstallPluginRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UninstallPluginRequest.ProtoReflect.Descriptor instead.
 func (*UninstallPluginRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{86}
+	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{89}
 }
 
 func (x *UninstallPluginRequest) GetName() string {
@@ -6704,7 +6883,7 @@ type UninstallPluginResponse struct {
 
 func (x *UninstallPluginResponse) Reset() {
 	*x = UninstallPluginResponse{}
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[87]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[90]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6716,7 +6895,7 @@ func (x *UninstallPluginResponse) String() string {
 func (*UninstallPluginResponse) ProtoMessage() {}
 
 func (x *UninstallPluginResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[87]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[90]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6729,7 +6908,7 @@ func (x *UninstallPluginResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UninstallPluginResponse.ProtoReflect.Descriptor instead.
 func (*UninstallPluginResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{87}
+	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{90}
 }
 
 func (x *UninstallPluginResponse) GetRemoved() string {
@@ -6764,7 +6943,7 @@ type PageAssets struct {
 
 func (x *PageAssets) Reset() {
 	*x = PageAssets{}
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[88]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[91]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6776,7 +6955,7 @@ func (x *PageAssets) String() string {
 func (*PageAssets) ProtoMessage() {}
 
 func (x *PageAssets) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[88]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[91]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6789,7 +6968,7 @@ func (x *PageAssets) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PageAssets.ProtoReflect.Descriptor instead.
 func (*PageAssets) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{88}
+	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{91}
 }
 
 func (x *PageAssets) GetEntry() string {
@@ -6819,7 +6998,7 @@ type SurfaceMetrics struct {
 
 func (x *SurfaceMetrics) Reset() {
 	*x = SurfaceMetrics{}
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[89]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[92]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6831,7 +7010,7 @@ func (x *SurfaceMetrics) String() string {
 func (*SurfaceMetrics) ProtoMessage() {}
 
 func (x *SurfaceMetrics) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[89]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[92]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6844,7 +7023,7 @@ func (x *SurfaceMetrics) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SurfaceMetrics.ProtoReflect.Descriptor instead.
 func (*SurfaceMetrics) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{89}
+	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{92}
 }
 
 func (x *SurfaceMetrics) GetScheme() string {
@@ -6888,7 +7067,7 @@ type PageCredentialRequest struct {
 
 func (x *PageCredentialRequest) Reset() {
 	*x = PageCredentialRequest{}
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[90]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[93]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6900,7 +7079,7 @@ func (x *PageCredentialRequest) String() string {
 func (*PageCredentialRequest) ProtoMessage() {}
 
 func (x *PageCredentialRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[90]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[93]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6913,7 +7092,7 @@ func (x *PageCredentialRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PageCredentialRequest.ProtoReflect.Descriptor instead.
 func (*PageCredentialRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{90}
+	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{93}
 }
 
 func (x *PageCredentialRequest) GetInstance() string {
@@ -6994,7 +7173,7 @@ type PageCredentialResponse struct {
 
 func (x *PageCredentialResponse) Reset() {
 	*x = PageCredentialResponse{}
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[91]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[94]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7006,7 +7185,7 @@ func (x *PageCredentialResponse) String() string {
 func (*PageCredentialResponse) ProtoMessage() {}
 
 func (x *PageCredentialResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[91]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[94]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7019,7 +7198,7 @@ func (x *PageCredentialResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PageCredentialResponse.ProtoReflect.Descriptor instead.
 func (*PageCredentialResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{91}
+	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{94}
 }
 
 func (x *PageCredentialResponse) GetPlugin() string {
@@ -7105,7 +7284,7 @@ type PluginProxyFetchRequest struct {
 
 func (x *PluginProxyFetchRequest) Reset() {
 	*x = PluginProxyFetchRequest{}
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[92]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[95]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7117,7 +7296,7 @@ func (x *PluginProxyFetchRequest) String() string {
 func (*PluginProxyFetchRequest) ProtoMessage() {}
 
 func (x *PluginProxyFetchRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[92]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[95]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7130,7 +7309,7 @@ func (x *PluginProxyFetchRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PluginProxyFetchRequest.ProtoReflect.Descriptor instead.
 func (*PluginProxyFetchRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{92}
+	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{95}
 }
 
 func (x *PluginProxyFetchRequest) GetInstance() string {
@@ -7198,7 +7377,7 @@ type PluginProxyFetchResponse struct {
 
 func (x *PluginProxyFetchResponse) Reset() {
 	*x = PluginProxyFetchResponse{}
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[93]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[96]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7210,7 +7389,7 @@ func (x *PluginProxyFetchResponse) String() string {
 func (*PluginProxyFetchResponse) ProtoMessage() {}
 
 func (x *PluginProxyFetchResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[93]
+	mi := &file_codefoundry_v1_plugin_proto_msgTypes[96]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7223,7 +7402,7 @@ func (x *PluginProxyFetchResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PluginProxyFetchResponse.ProtoReflect.Descriptor instead.
 func (*PluginProxyFetchResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{93}
+	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{96}
 }
 
 func (x *PluginProxyFetchResponse) GetStatus() uint32 {
@@ -7269,7 +7448,11 @@ const file_codefoundry_v1_plugin_proto_rawDesc = "" +
 	"\rPluginCommand\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12 \n" +
-	"\vdescription\x18\x03 \x01(\tR\vdescription\"\xcd\x02\n" +
+	"\vdescription\x18\x03 \x01(\tR\vdescription\"]\n" +
+	"\vPluginSkill\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12 \n" +
+	"\vdescription\x18\x02 \x01(\tR\vdescription\x12\x18\n" +
+	"\aenabled\x18\x03 \x01(\bR\aenabled\"\xcd\x02\n" +
 	"\rPluginSurface\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x12\n" +
@@ -7285,7 +7468,7 @@ const file_codefoundry_v1_plugin_proto_rawDesc = "" +
 	"\x12unavailable_reason\x18\n" +
 	" \x01(\tR\x11unavailableReason\x12\x18\n" +
 	"\aunknown\x18\v \x01(\bR\aunknown\x12\x1a\n" +
-	"\bprovides\x18\f \x01(\tR\bprovides\"\xad\v\n" +
+	"\bprovides\x18\f \x01(\tR\bprovides\"\xe2\v\n" +
 	"\x06Plugin\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12!\n" +
 	"\fdisplay_name\x18\x02 \x01(\tR\vdisplayName\x12\x18\n" +
@@ -7324,7 +7507,8 @@ const file_codefoundry_v1_plugin_proto_rawDesc = "" +
 	"\vheld_update\x18# \x01(\v2\x1e.codefoundry.v1.PluginHostNeedR\n" +
 	"heldUpdate\x12'\n" +
 	"\x0fbackground_tabs\x18% \x01(\bR\x0ebackgroundTabs\x12C\n" +
-	"\fneeds_update\x18& \x01(\x0e2 .codefoundry.v1.PluginUpdateNeedR\vneedsUpdateJ\x04\b\a\x10\bJ\x04\b\r\x10\x0eJ\x04\b\x0e\x10\x0fJ\x04\b$\x10%R\x0fdisabled_reasonR\vpermissionsR\agrantedR\x10page_credentials\"w\n" +
+	"\fneeds_update\x18& \x01(\x0e2 .codefoundry.v1.PluginUpdateNeedR\vneedsUpdate\x123\n" +
+	"\x06skills\x18' \x03(\v2\x1b.codefoundry.v1.PluginSkillR\x06skillsJ\x04\b\a\x10\bJ\x04\b\r\x10\x0eJ\x04\b\x0e\x10\x0fJ\x04\b$\x10%R\x0fdisabled_reasonR\vpermissionsR\agrantedR\x10page_credentials\"w\n" +
 	"\x0ePluginHostNeed\x12\x18\n" +
 	"\aversion\x18\x01 \x01(\tR\aversion\x12(\n" +
 	"\x10min_host_version\x18\x02 \x01(\tR\x0eminHostVersion\x12!\n" +
@@ -7370,6 +7554,12 @@ const file_codefoundry_v1_plugin_proto_rawDesc = "" +
 	"\x14DisablePluginRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\"G\n" +
 	"\x15DisablePluginResponse\x12.\n" +
+	"\x06plugin\x18\x01 \x01(\v2\x16.codefoundry.v1.PluginR\x06plugin\"[\n" +
+	"\x15SetPluginSkillRequest\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
+	"\x05skill\x18\x02 \x01(\tR\x05skill\x12\x18\n" +
+	"\aenabled\x18\x03 \x01(\bR\aenabled\"H\n" +
+	"\x16SetPluginSkillResponse\x12.\n" +
 	"\x06plugin\x18\x01 \x01(\v2\x16.codefoundry.v1.PluginR\x06plugin\"*\n" +
 	"\x14RestartPluginRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\"G\n" +
@@ -7842,12 +8032,13 @@ const file_codefoundry_v1_plugin_proto_rawDesc = "" +
 	"\x1fPLUGIN_INDEX_RELATION_INSTALLED\x10\x02\x12 \n" +
 	"\x1cPLUGIN_INDEX_RELATION_UPDATE\x10\x03\x12\x1d\n" +
 	"\x19PLUGIN_INDEX_RELATION_DEV\x10\x04\x12&\n" +
-	"\"PLUGIN_INDEX_RELATION_OTHER_SOURCE\x10\x052\xc4\x16\n" +
+	"\"PLUGIN_INDEX_RELATION_OTHER_SOURCE\x10\x052\xa1\x17\n" +
 	"\rPluginService\x12Q\n" +
 	"\x04List\x12\".codefoundry.v1.ListPluginsRequest\x1a#.codefoundry.v1.ListPluginsResponse\"\x00\x12U\n" +
 	"\x06Enable\x12#.codefoundry.v1.EnablePluginRequest\x1a$.codefoundry.v1.EnablePluginResponse\"\x00\x12X\n" +
 	"\aDisable\x12$.codefoundry.v1.DisablePluginRequest\x1a%.codefoundry.v1.DisablePluginResponse\"\x00\x12X\n" +
-	"\aRestart\x12$.codefoundry.v1.RestartPluginRequest\x1a%.codefoundry.v1.RestartPluginResponse\"\x00\x12L\n" +
+	"\aRestart\x12$.codefoundry.v1.RestartPluginRequest\x1a%.codefoundry.v1.RestartPluginResponse\"\x00\x12[\n" +
+	"\bSetSkill\x12%.codefoundry.v1.SetPluginSkillRequest\x1a&.codefoundry.v1.SetPluginSkillResponse\"\x00\x12L\n" +
 	"\x03Dev\x12 .codefoundry.v1.DevPluginRequest\x1a!.codefoundry.v1.DevPluginResponse\"\x00\x12W\n" +
 	"\x06Reload\x12$.codefoundry.v1.ReloadPluginsRequest\x1a%.codefoundry.v1.ReloadPluginsResponse\"\x00\x12O\n" +
 	"\x04Logs\x12!.codefoundry.v1.PluginLogsRequest\x1a\".codefoundry.v1.PluginLogsResponse\"\x00\x12X\n" +
@@ -7892,7 +8083,7 @@ func file_codefoundry_v1_plugin_proto_rawDescGZIP() []byte {
 }
 
 var file_codefoundry_v1_plugin_proto_enumTypes = make([]protoimpl.EnumInfo, 6)
-var file_codefoundry_v1_plugin_proto_msgTypes = make([]protoimpl.MessageInfo, 98)
+var file_codefoundry_v1_plugin_proto_msgTypes = make([]protoimpl.MessageInfo, 101)
 var file_codefoundry_v1_plugin_proto_goTypes = []any{
 	(PluginState)(0),                       // 0: codefoundry.v1.PluginState
 	(PluginUpdateNeed)(0),                  // 1: codefoundry.v1.PluginUpdateNeed
@@ -7901,250 +8092,257 @@ var file_codefoundry_v1_plugin_proto_goTypes = []any{
 	(PluginInstallPhase)(0),                // 4: codefoundry.v1.PluginInstallPhase
 	(PluginIndexRelation)(0),               // 5: codefoundry.v1.PluginIndexRelation
 	(*PluginCommand)(nil),                  // 6: codefoundry.v1.PluginCommand
-	(*PluginSurface)(nil),                  // 7: codefoundry.v1.PluginSurface
-	(*Plugin)(nil),                         // 8: codefoundry.v1.Plugin
-	(*PluginHostNeed)(nil),                 // 9: codefoundry.v1.PluginHostNeed
-	(*PluginDevBuild)(nil),                 // 10: codefoundry.v1.PluginDevBuild
-	(*PluginWake)(nil),                     // 11: codefoundry.v1.PluginWake
-	(*PluginWakeArg)(nil),                  // 12: codefoundry.v1.PluginWakeArg
-	(*ListPluginsRequest)(nil),             // 13: codefoundry.v1.ListPluginsRequest
-	(*ListPluginsResponse)(nil),            // 14: codefoundry.v1.ListPluginsResponse
-	(*EnablePluginRequest)(nil),            // 15: codefoundry.v1.EnablePluginRequest
-	(*EnablePluginResponse)(nil),           // 16: codefoundry.v1.EnablePluginResponse
-	(*DisablePluginRequest)(nil),           // 17: codefoundry.v1.DisablePluginRequest
-	(*DisablePluginResponse)(nil),          // 18: codefoundry.v1.DisablePluginResponse
-	(*RestartPluginRequest)(nil),           // 19: codefoundry.v1.RestartPluginRequest
-	(*RestartPluginResponse)(nil),          // 20: codefoundry.v1.RestartPluginResponse
-	(*DevPluginRequest)(nil),               // 21: codefoundry.v1.DevPluginRequest
-	(*DevPluginResponse)(nil),              // 22: codefoundry.v1.DevPluginResponse
-	(*ReloadPluginsRequest)(nil),           // 23: codefoundry.v1.ReloadPluginsRequest
-	(*ReloadPluginsResponse)(nil),          // 24: codefoundry.v1.ReloadPluginsResponse
-	(*PluginLogsRequest)(nil),              // 25: codefoundry.v1.PluginLogsRequest
-	(*PluginLogLine)(nil),                  // 26: codefoundry.v1.PluginLogLine
-	(*PluginLogsResponse)(nil),             // 27: codefoundry.v1.PluginLogsResponse
-	(*FollowPluginLogsRequest)(nil),        // 28: codefoundry.v1.FollowPluginLogsRequest
-	(*PluginSecret)(nil),                   // 29: codefoundry.v1.PluginSecret
-	(*ListPluginSecretsRequest)(nil),       // 30: codefoundry.v1.ListPluginSecretsRequest
-	(*ListPluginSecretsResponse)(nil),      // 31: codefoundry.v1.ListPluginSecretsResponse
-	(*DeletePluginSecretRequest)(nil),      // 32: codefoundry.v1.DeletePluginSecretRequest
-	(*DeletePluginSecretResponse)(nil),     // 33: codefoundry.v1.DeletePluginSecretResponse
-	(*ListSecretSharesRequest)(nil),        // 34: codefoundry.v1.ListSecretSharesRequest
-	(*PluginSecretShare)(nil),              // 35: codefoundry.v1.PluginSecretShare
-	(*ListSecretSharesResponse)(nil),       // 36: codefoundry.v1.ListSecretSharesResponse
-	(*DecideSecretShareRequest)(nil),       // 37: codefoundry.v1.DecideSecretShareRequest
-	(*DecideSecretShareResponse)(nil),      // 38: codefoundry.v1.DecideSecretShareResponse
-	(*PluginEvent)(nil),                    // 39: codefoundry.v1.PluginEvent
-	(*PluginSnapshot)(nil),                 // 40: codefoundry.v1.PluginSnapshot
-	(*SurfaceRef)(nil),                     // 41: codefoundry.v1.SurfaceRef
-	(*SurfaceState)(nil),                   // 42: codefoundry.v1.SurfaceState
-	(*PageError)(nil),                      // 43: codefoundry.v1.PageError
-	(*ReportPageErrorsRequest)(nil),        // 44: codefoundry.v1.ReportPageErrorsRequest
-	(*ReportPageErrorsResponse)(nil),       // 45: codefoundry.v1.ReportPageErrorsResponse
-	(*SurfaceView)(nil),                    // 46: codefoundry.v1.SurfaceView
-	(*PagePreferencesRequest)(nil),         // 47: codefoundry.v1.PagePreferencesRequest
-	(*PagePreferencesResponse)(nil),        // 48: codefoundry.v1.PagePreferencesResponse
-	(*FrontendPage)(nil),                   // 49: codefoundry.v1.FrontendPage
-	(*RequestPageBackendRequest)(nil),      // 50: codefoundry.v1.RequestPageBackendRequest
-	(*RequestPageBackendResponse)(nil),     // 51: codefoundry.v1.RequestPageBackendResponse
-	(*CallFrontendRequest)(nil),            // 52: codefoundry.v1.CallFrontendRequest
-	(*FrontendConfirmation)(nil),           // 53: codefoundry.v1.FrontendConfirmation
-	(*ThreadWork)(nil),                     // 54: codefoundry.v1.ThreadWork
-	(*Handover)(nil),                       // 55: codefoundry.v1.Handover
-	(*CallFrontendResponse)(nil),           // 56: codefoundry.v1.CallFrontendResponse
-	(*WatchFrontendResourcesRequest)(nil),  // 57: codefoundry.v1.WatchFrontendResourcesRequest
-	(*ChangePageWatchesRequest)(nil),       // 58: codefoundry.v1.ChangePageWatchesRequest
-	(*ChangePageWatchesResponse)(nil),      // 59: codefoundry.v1.ChangePageWatchesResponse
-	(*SettlePageWatchesRequest)(nil),       // 60: codefoundry.v1.SettlePageWatchesRequest
-	(*SettlePageWatchesResponse)(nil),      // 61: codefoundry.v1.SettlePageWatchesResponse
-	(*PageWatch)(nil),                      // 62: codefoundry.v1.PageWatch
-	(*WatchFrontendResourcesResponse)(nil), // 63: codefoundry.v1.WatchFrontendResourcesResponse
-	(*PageWatchValue)(nil),                 // 64: codefoundry.v1.PageWatchValue
-	(*PageCallFailure)(nil),                // 65: codefoundry.v1.PageCallFailure
-	(*FrontendAsset)(nil),                  // 66: codefoundry.v1.FrontendAsset
-	(*SurfaceToast)(nil),                   // 67: codefoundry.v1.SurfaceToast
-	(*SurfaceUpdate)(nil),                  // 68: codefoundry.v1.SurfaceUpdate
-	(*WatchSurfaceRequest)(nil),            // 69: codefoundry.v1.WatchSurfaceRequest
-	(*GetSurfaceRequest)(nil),              // 70: codefoundry.v1.GetSurfaceRequest
-	(*GetSurfaceResponse)(nil),             // 71: codefoundry.v1.GetSurfaceResponse
-	(*SurfaceActRequest)(nil),              // 72: codefoundry.v1.SurfaceActRequest
-	(*SurfaceActResponse)(nil),             // 73: codefoundry.v1.SurfaceActResponse
-	(*ShotSurfaceRequest)(nil),             // 74: codefoundry.v1.ShotSurfaceRequest
-	(*ShotSurfaceResponse)(nil),            // 75: codefoundry.v1.ShotSurfaceResponse
-	(*PluginEnvironmentRequest)(nil),       // 76: codefoundry.v1.PluginEnvironmentRequest
-	(*PluginEnvVar)(nil),                   // 77: codefoundry.v1.PluginEnvVar
-	(*PluginEnvironment)(nil),              // 78: codefoundry.v1.PluginEnvironment
-	(*PluginEnvironmentResponse)(nil),      // 79: codefoundry.v1.PluginEnvironmentResponse
-	(*PluginInstall)(nil),                  // 80: codefoundry.v1.PluginInstall
-	(*PluginInstallProgress)(nil),          // 81: codefoundry.v1.PluginInstallProgress
-	(*PluginRegistry)(nil),                 // 82: codefoundry.v1.PluginRegistry
-	(*PluginIndexArtifact)(nil),            // 83: codefoundry.v1.PluginIndexArtifact
-	(*PluginIndexEntry)(nil),               // 84: codefoundry.v1.PluginIndexEntry
-	(*BrowsePluginsRequest)(nil),           // 85: codefoundry.v1.BrowsePluginsRequest
-	(*BrowsePluginsResponse)(nil),          // 86: codefoundry.v1.BrowsePluginsResponse
-	(*InstallPluginRequest)(nil),           // 87: codefoundry.v1.InstallPluginRequest
-	(*InstallPluginResponse)(nil),          // 88: codefoundry.v1.InstallPluginResponse
-	(*UpdatePluginsRequest)(nil),           // 89: codefoundry.v1.UpdatePluginsRequest
-	(*PluginUpdate)(nil),                   // 90: codefoundry.v1.PluginUpdate
-	(*UpdatePluginsResponse)(nil),          // 91: codefoundry.v1.UpdatePluginsResponse
-	(*UninstallPluginRequest)(nil),         // 92: codefoundry.v1.UninstallPluginRequest
-	(*UninstallPluginResponse)(nil),        // 93: codefoundry.v1.UninstallPluginResponse
-	(*PageAssets)(nil),                     // 94: codefoundry.v1.PageAssets
-	(*SurfaceMetrics)(nil),                 // 95: codefoundry.v1.SurfaceMetrics
-	(*PageCredentialRequest)(nil),          // 96: codefoundry.v1.PageCredentialRequest
-	(*PageCredentialResponse)(nil),         // 97: codefoundry.v1.PageCredentialResponse
-	(*PluginProxyFetchRequest)(nil),        // 98: codefoundry.v1.PluginProxyFetchRequest
-	(*PluginProxyFetchResponse)(nil),       // 99: codefoundry.v1.PluginProxyFetchResponse
-	nil,                                    // 100: codefoundry.v1.FrontendPage.FilesEntry
-	nil,                                    // 101: codefoundry.v1.PageAssets.FilesEntry
-	nil,                                    // 102: codefoundry.v1.PluginProxyFetchRequest.HeadersEntry
-	nil,                                    // 103: codefoundry.v1.PluginProxyFetchResponse.HeadersEntry
-	(*timestamppb.Timestamp)(nil),          // 104: google.protobuf.Timestamp
-	(*UiContext)(nil),                      // 105: codefoundry.v1.UiContext
-	(*StreamHeartbeat)(nil),                // 106: codefoundry.v1.StreamHeartbeat
+	(*PluginSkill)(nil),                    // 7: codefoundry.v1.PluginSkill
+	(*PluginSurface)(nil),                  // 8: codefoundry.v1.PluginSurface
+	(*Plugin)(nil),                         // 9: codefoundry.v1.Plugin
+	(*PluginHostNeed)(nil),                 // 10: codefoundry.v1.PluginHostNeed
+	(*PluginDevBuild)(nil),                 // 11: codefoundry.v1.PluginDevBuild
+	(*PluginWake)(nil),                     // 12: codefoundry.v1.PluginWake
+	(*PluginWakeArg)(nil),                  // 13: codefoundry.v1.PluginWakeArg
+	(*ListPluginsRequest)(nil),             // 14: codefoundry.v1.ListPluginsRequest
+	(*ListPluginsResponse)(nil),            // 15: codefoundry.v1.ListPluginsResponse
+	(*EnablePluginRequest)(nil),            // 16: codefoundry.v1.EnablePluginRequest
+	(*EnablePluginResponse)(nil),           // 17: codefoundry.v1.EnablePluginResponse
+	(*DisablePluginRequest)(nil),           // 18: codefoundry.v1.DisablePluginRequest
+	(*DisablePluginResponse)(nil),          // 19: codefoundry.v1.DisablePluginResponse
+	(*SetPluginSkillRequest)(nil),          // 20: codefoundry.v1.SetPluginSkillRequest
+	(*SetPluginSkillResponse)(nil),         // 21: codefoundry.v1.SetPluginSkillResponse
+	(*RestartPluginRequest)(nil),           // 22: codefoundry.v1.RestartPluginRequest
+	(*RestartPluginResponse)(nil),          // 23: codefoundry.v1.RestartPluginResponse
+	(*DevPluginRequest)(nil),               // 24: codefoundry.v1.DevPluginRequest
+	(*DevPluginResponse)(nil),              // 25: codefoundry.v1.DevPluginResponse
+	(*ReloadPluginsRequest)(nil),           // 26: codefoundry.v1.ReloadPluginsRequest
+	(*ReloadPluginsResponse)(nil),          // 27: codefoundry.v1.ReloadPluginsResponse
+	(*PluginLogsRequest)(nil),              // 28: codefoundry.v1.PluginLogsRequest
+	(*PluginLogLine)(nil),                  // 29: codefoundry.v1.PluginLogLine
+	(*PluginLogsResponse)(nil),             // 30: codefoundry.v1.PluginLogsResponse
+	(*FollowPluginLogsRequest)(nil),        // 31: codefoundry.v1.FollowPluginLogsRequest
+	(*PluginSecret)(nil),                   // 32: codefoundry.v1.PluginSecret
+	(*ListPluginSecretsRequest)(nil),       // 33: codefoundry.v1.ListPluginSecretsRequest
+	(*ListPluginSecretsResponse)(nil),      // 34: codefoundry.v1.ListPluginSecretsResponse
+	(*DeletePluginSecretRequest)(nil),      // 35: codefoundry.v1.DeletePluginSecretRequest
+	(*DeletePluginSecretResponse)(nil),     // 36: codefoundry.v1.DeletePluginSecretResponse
+	(*ListSecretSharesRequest)(nil),        // 37: codefoundry.v1.ListSecretSharesRequest
+	(*PluginSecretShare)(nil),              // 38: codefoundry.v1.PluginSecretShare
+	(*ListSecretSharesResponse)(nil),       // 39: codefoundry.v1.ListSecretSharesResponse
+	(*DecideSecretShareRequest)(nil),       // 40: codefoundry.v1.DecideSecretShareRequest
+	(*DecideSecretShareResponse)(nil),      // 41: codefoundry.v1.DecideSecretShareResponse
+	(*PluginEvent)(nil),                    // 42: codefoundry.v1.PluginEvent
+	(*PluginSnapshot)(nil),                 // 43: codefoundry.v1.PluginSnapshot
+	(*SurfaceRef)(nil),                     // 44: codefoundry.v1.SurfaceRef
+	(*SurfaceState)(nil),                   // 45: codefoundry.v1.SurfaceState
+	(*PageError)(nil),                      // 46: codefoundry.v1.PageError
+	(*ReportPageErrorsRequest)(nil),        // 47: codefoundry.v1.ReportPageErrorsRequest
+	(*ReportPageErrorsResponse)(nil),       // 48: codefoundry.v1.ReportPageErrorsResponse
+	(*SurfaceView)(nil),                    // 49: codefoundry.v1.SurfaceView
+	(*PagePreferencesRequest)(nil),         // 50: codefoundry.v1.PagePreferencesRequest
+	(*PagePreferencesResponse)(nil),        // 51: codefoundry.v1.PagePreferencesResponse
+	(*FrontendPage)(nil),                   // 52: codefoundry.v1.FrontendPage
+	(*RequestPageBackendRequest)(nil),      // 53: codefoundry.v1.RequestPageBackendRequest
+	(*RequestPageBackendResponse)(nil),     // 54: codefoundry.v1.RequestPageBackendResponse
+	(*CallFrontendRequest)(nil),            // 55: codefoundry.v1.CallFrontendRequest
+	(*FrontendConfirmation)(nil),           // 56: codefoundry.v1.FrontendConfirmation
+	(*ThreadWork)(nil),                     // 57: codefoundry.v1.ThreadWork
+	(*Handover)(nil),                       // 58: codefoundry.v1.Handover
+	(*CallFrontendResponse)(nil),           // 59: codefoundry.v1.CallFrontendResponse
+	(*WatchFrontendResourcesRequest)(nil),  // 60: codefoundry.v1.WatchFrontendResourcesRequest
+	(*ChangePageWatchesRequest)(nil),       // 61: codefoundry.v1.ChangePageWatchesRequest
+	(*ChangePageWatchesResponse)(nil),      // 62: codefoundry.v1.ChangePageWatchesResponse
+	(*SettlePageWatchesRequest)(nil),       // 63: codefoundry.v1.SettlePageWatchesRequest
+	(*SettlePageWatchesResponse)(nil),      // 64: codefoundry.v1.SettlePageWatchesResponse
+	(*PageWatch)(nil),                      // 65: codefoundry.v1.PageWatch
+	(*WatchFrontendResourcesResponse)(nil), // 66: codefoundry.v1.WatchFrontendResourcesResponse
+	(*PageWatchValue)(nil),                 // 67: codefoundry.v1.PageWatchValue
+	(*PageCallFailure)(nil),                // 68: codefoundry.v1.PageCallFailure
+	(*FrontendAsset)(nil),                  // 69: codefoundry.v1.FrontendAsset
+	(*SurfaceToast)(nil),                   // 70: codefoundry.v1.SurfaceToast
+	(*SurfaceUpdate)(nil),                  // 71: codefoundry.v1.SurfaceUpdate
+	(*WatchSurfaceRequest)(nil),            // 72: codefoundry.v1.WatchSurfaceRequest
+	(*GetSurfaceRequest)(nil),              // 73: codefoundry.v1.GetSurfaceRequest
+	(*GetSurfaceResponse)(nil),             // 74: codefoundry.v1.GetSurfaceResponse
+	(*SurfaceActRequest)(nil),              // 75: codefoundry.v1.SurfaceActRequest
+	(*SurfaceActResponse)(nil),             // 76: codefoundry.v1.SurfaceActResponse
+	(*ShotSurfaceRequest)(nil),             // 77: codefoundry.v1.ShotSurfaceRequest
+	(*ShotSurfaceResponse)(nil),            // 78: codefoundry.v1.ShotSurfaceResponse
+	(*PluginEnvironmentRequest)(nil),       // 79: codefoundry.v1.PluginEnvironmentRequest
+	(*PluginEnvVar)(nil),                   // 80: codefoundry.v1.PluginEnvVar
+	(*PluginEnvironment)(nil),              // 81: codefoundry.v1.PluginEnvironment
+	(*PluginEnvironmentResponse)(nil),      // 82: codefoundry.v1.PluginEnvironmentResponse
+	(*PluginInstall)(nil),                  // 83: codefoundry.v1.PluginInstall
+	(*PluginInstallProgress)(nil),          // 84: codefoundry.v1.PluginInstallProgress
+	(*PluginRegistry)(nil),                 // 85: codefoundry.v1.PluginRegistry
+	(*PluginIndexArtifact)(nil),            // 86: codefoundry.v1.PluginIndexArtifact
+	(*PluginIndexEntry)(nil),               // 87: codefoundry.v1.PluginIndexEntry
+	(*BrowsePluginsRequest)(nil),           // 88: codefoundry.v1.BrowsePluginsRequest
+	(*BrowsePluginsResponse)(nil),          // 89: codefoundry.v1.BrowsePluginsResponse
+	(*InstallPluginRequest)(nil),           // 90: codefoundry.v1.InstallPluginRequest
+	(*InstallPluginResponse)(nil),          // 91: codefoundry.v1.InstallPluginResponse
+	(*UpdatePluginsRequest)(nil),           // 92: codefoundry.v1.UpdatePluginsRequest
+	(*PluginUpdate)(nil),                   // 93: codefoundry.v1.PluginUpdate
+	(*UpdatePluginsResponse)(nil),          // 94: codefoundry.v1.UpdatePluginsResponse
+	(*UninstallPluginRequest)(nil),         // 95: codefoundry.v1.UninstallPluginRequest
+	(*UninstallPluginResponse)(nil),        // 96: codefoundry.v1.UninstallPluginResponse
+	(*PageAssets)(nil),                     // 97: codefoundry.v1.PageAssets
+	(*SurfaceMetrics)(nil),                 // 98: codefoundry.v1.SurfaceMetrics
+	(*PageCredentialRequest)(nil),          // 99: codefoundry.v1.PageCredentialRequest
+	(*PageCredentialResponse)(nil),         // 100: codefoundry.v1.PageCredentialResponse
+	(*PluginProxyFetchRequest)(nil),        // 101: codefoundry.v1.PluginProxyFetchRequest
+	(*PluginProxyFetchResponse)(nil),       // 102: codefoundry.v1.PluginProxyFetchResponse
+	nil,                                    // 103: codefoundry.v1.FrontendPage.FilesEntry
+	nil,                                    // 104: codefoundry.v1.PageAssets.FilesEntry
+	nil,                                    // 105: codefoundry.v1.PluginProxyFetchRequest.HeadersEntry
+	nil,                                    // 106: codefoundry.v1.PluginProxyFetchResponse.HeadersEntry
+	(*timestamppb.Timestamp)(nil),          // 107: google.protobuf.Timestamp
+	(*UiContext)(nil),                      // 108: codefoundry.v1.UiContext
+	(*StreamHeartbeat)(nil),                // 109: codefoundry.v1.StreamHeartbeat
 }
 var file_codefoundry_v1_plugin_proto_depIdxs = []int32{
 	0,   // 0: codefoundry.v1.Plugin.state:type_name -> codefoundry.v1.PluginState
-	104, // 1: codefoundry.v1.Plugin.consented_at:type_name -> google.protobuf.Timestamp
-	104, // 2: codefoundry.v1.Plugin.started_at:type_name -> google.protobuf.Timestamp
-	104, // 3: codefoundry.v1.Plugin.next_restart_at:type_name -> google.protobuf.Timestamp
+	107, // 1: codefoundry.v1.Plugin.consented_at:type_name -> google.protobuf.Timestamp
+	107, // 2: codefoundry.v1.Plugin.started_at:type_name -> google.protobuf.Timestamp
+	107, // 3: codefoundry.v1.Plugin.next_restart_at:type_name -> google.protobuf.Timestamp
 	6,   // 4: codefoundry.v1.Plugin.commands:type_name -> codefoundry.v1.PluginCommand
-	7,   // 5: codefoundry.v1.Plugin.surfaces:type_name -> codefoundry.v1.PluginSurface
-	80,  // 6: codefoundry.v1.Plugin.install:type_name -> codefoundry.v1.PluginInstall
-	11,  // 7: codefoundry.v1.Plugin.wakes:type_name -> codefoundry.v1.PluginWake
-	10,  // 8: codefoundry.v1.Plugin.dev_build:type_name -> codefoundry.v1.PluginDevBuild
-	9,   // 9: codefoundry.v1.Plugin.held_update:type_name -> codefoundry.v1.PluginHostNeed
+	8,   // 5: codefoundry.v1.Plugin.surfaces:type_name -> codefoundry.v1.PluginSurface
+	83,  // 6: codefoundry.v1.Plugin.install:type_name -> codefoundry.v1.PluginInstall
+	12,  // 7: codefoundry.v1.Plugin.wakes:type_name -> codefoundry.v1.PluginWake
+	11,  // 8: codefoundry.v1.Plugin.dev_build:type_name -> codefoundry.v1.PluginDevBuild
+	10,  // 9: codefoundry.v1.Plugin.held_update:type_name -> codefoundry.v1.PluginHostNeed
 	1,   // 10: codefoundry.v1.Plugin.needs_update:type_name -> codefoundry.v1.PluginUpdateNeed
-	2,   // 11: codefoundry.v1.PluginDevBuild.state:type_name -> codefoundry.v1.PluginDevBuildState
-	104, // 12: codefoundry.v1.PluginDevBuild.finished_at:type_name -> google.protobuf.Timestamp
-	12,  // 13: codefoundry.v1.PluginWake.args:type_name -> codefoundry.v1.PluginWakeArg
-	105, // 14: codefoundry.v1.ListPluginsRequest.context:type_name -> codefoundry.v1.UiContext
-	8,   // 15: codefoundry.v1.ListPluginsResponse.plugins:type_name -> codefoundry.v1.Plugin
-	8,   // 16: codefoundry.v1.EnablePluginResponse.plugin:type_name -> codefoundry.v1.Plugin
-	8,   // 17: codefoundry.v1.DisablePluginResponse.plugin:type_name -> codefoundry.v1.Plugin
-	8,   // 18: codefoundry.v1.RestartPluginResponse.plugin:type_name -> codefoundry.v1.Plugin
-	8,   // 19: codefoundry.v1.DevPluginResponse.plugin:type_name -> codefoundry.v1.Plugin
-	104, // 20: codefoundry.v1.PluginLogLine.time:type_name -> google.protobuf.Timestamp
-	26,  // 21: codefoundry.v1.PluginLogsResponse.lines:type_name -> codefoundry.v1.PluginLogLine
-	104, // 22: codefoundry.v1.PluginSecret.updated_at:type_name -> google.protobuf.Timestamp
-	29,  // 23: codefoundry.v1.ListPluginSecretsResponse.secrets:type_name -> codefoundry.v1.PluginSecret
-	35,  // 24: codefoundry.v1.ListSecretSharesResponse.shares:type_name -> codefoundry.v1.PluginSecretShare
-	40,  // 25: codefoundry.v1.PluginEvent.snapshot:type_name -> codefoundry.v1.PluginSnapshot
-	8,   // 26: codefoundry.v1.PluginEvent.updated:type_name -> codefoundry.v1.Plugin
-	81,  // 27: codefoundry.v1.PluginEvent.install_progress:type_name -> codefoundry.v1.PluginInstallProgress
-	8,   // 28: codefoundry.v1.PluginSnapshot.plugins:type_name -> codefoundry.v1.Plugin
-	105, // 29: codefoundry.v1.SurfaceRef.context:type_name -> codefoundry.v1.UiContext
-	3,   // 30: codefoundry.v1.SurfaceState.phase:type_name -> codefoundry.v1.SurfacePhase
-	0,   // 31: codefoundry.v1.SurfaceState.plugin_state:type_name -> codefoundry.v1.PluginState
-	43,  // 32: codefoundry.v1.SurfaceState.page_errors:type_name -> codefoundry.v1.PageError
-	43,  // 33: codefoundry.v1.ReportPageErrorsRequest.errors:type_name -> codefoundry.v1.PageError
-	49,  // 34: codefoundry.v1.SurfaceView.frontend:type_name -> codefoundry.v1.FrontendPage
-	94,  // 35: codefoundry.v1.SurfaceView.page_assets:type_name -> codefoundry.v1.PageAssets
-	100, // 36: codefoundry.v1.FrontendPage.files:type_name -> codefoundry.v1.FrontendPage.FilesEntry
-	105, // 37: codefoundry.v1.RequestPageBackendRequest.context:type_name -> codefoundry.v1.UiContext
-	54,  // 38: codefoundry.v1.FrontendConfirmation.thread:type_name -> codefoundry.v1.ThreadWork
-	53,  // 39: codefoundry.v1.CallFrontendResponse.confirmation:type_name -> codefoundry.v1.FrontendConfirmation
-	55,  // 40: codefoundry.v1.CallFrontendResponse.handover:type_name -> codefoundry.v1.Handover
-	62,  // 41: codefoundry.v1.ChangePageWatchesRequest.start:type_name -> codefoundry.v1.PageWatch
-	104, // 42: codefoundry.v1.SettlePageWatchesRequest.began:type_name -> google.protobuf.Timestamp
-	64,  // 43: codefoundry.v1.WatchFrontendResourcesResponse.values:type_name -> codefoundry.v1.PageWatchValue
-	106, // 44: codefoundry.v1.WatchFrontendResourcesResponse.heartbeat:type_name -> codefoundry.v1.StreamHeartbeat
-	42,  // 45: codefoundry.v1.SurfaceUpdate.state:type_name -> codefoundry.v1.SurfaceState
-	46,  // 46: codefoundry.v1.SurfaceUpdate.view:type_name -> codefoundry.v1.SurfaceView
-	67,  // 47: codefoundry.v1.SurfaceUpdate.toast:type_name -> codefoundry.v1.SurfaceToast
-	106, // 48: codefoundry.v1.SurfaceUpdate.heartbeat:type_name -> codefoundry.v1.StreamHeartbeat
-	41,  // 49: codefoundry.v1.WatchSurfaceRequest.ref:type_name -> codefoundry.v1.SurfaceRef
-	41,  // 50: codefoundry.v1.GetSurfaceRequest.ref:type_name -> codefoundry.v1.SurfaceRef
-	42,  // 51: codefoundry.v1.GetSurfaceResponse.state:type_name -> codefoundry.v1.SurfaceState
-	46,  // 52: codefoundry.v1.GetSurfaceResponse.view:type_name -> codefoundry.v1.SurfaceView
-	41,  // 53: codefoundry.v1.SurfaceActRequest.ref:type_name -> codefoundry.v1.SurfaceRef
-	105, // 54: codefoundry.v1.SurfaceActRequest.context:type_name -> codefoundry.v1.UiContext
-	41,  // 55: codefoundry.v1.ShotSurfaceRequest.ref:type_name -> codefoundry.v1.SurfaceRef
-	95,  // 56: codefoundry.v1.ShotSurfaceResponse.metrics:type_name -> codefoundry.v1.SurfaceMetrics
-	77,  // 57: codefoundry.v1.PluginEnvironment.env:type_name -> codefoundry.v1.PluginEnvVar
-	104, // 58: codefoundry.v1.PluginEnvironment.updated_at:type_name -> google.protobuf.Timestamp
-	78,  // 59: codefoundry.v1.PluginEnvironmentResponse.environments:type_name -> codefoundry.v1.PluginEnvironment
-	104, // 60: codefoundry.v1.PluginInstall.installed_at:type_name -> google.protobuf.Timestamp
-	4,   // 61: codefoundry.v1.PluginInstallProgress.phase:type_name -> codefoundry.v1.PluginInstallPhase
-	104, // 62: codefoundry.v1.PluginRegistry.fetched_at:type_name -> google.protobuf.Timestamp
-	83,  // 63: codefoundry.v1.PluginIndexEntry.artifacts:type_name -> codefoundry.v1.PluginIndexArtifact
-	8,   // 64: codefoundry.v1.PluginIndexEntry.installed:type_name -> codefoundry.v1.Plugin
-	5,   // 65: codefoundry.v1.PluginIndexEntry.relation:type_name -> codefoundry.v1.PluginIndexRelation
-	9,   // 66: codefoundry.v1.PluginIndexEntry.needs_host:type_name -> codefoundry.v1.PluginHostNeed
-	1,   // 67: codefoundry.v1.PluginIndexEntry.needs_update:type_name -> codefoundry.v1.PluginUpdateNeed
-	84,  // 68: codefoundry.v1.BrowsePluginsResponse.entries:type_name -> codefoundry.v1.PluginIndexEntry
-	82,  // 69: codefoundry.v1.BrowsePluginsResponse.registries:type_name -> codefoundry.v1.PluginRegistry
-	8,   // 70: codefoundry.v1.InstallPluginResponse.plugin:type_name -> codefoundry.v1.Plugin
-	90,  // 71: codefoundry.v1.UpdatePluginsResponse.updates:type_name -> codefoundry.v1.PluginUpdate
-	101, // 72: codefoundry.v1.PageAssets.files:type_name -> codefoundry.v1.PageAssets.FilesEntry
-	102, // 73: codefoundry.v1.PluginProxyFetchRequest.headers:type_name -> codefoundry.v1.PluginProxyFetchRequest.HeadersEntry
-	103, // 74: codefoundry.v1.PluginProxyFetchResponse.headers:type_name -> codefoundry.v1.PluginProxyFetchResponse.HeadersEntry
-	66,  // 75: codefoundry.v1.FrontendPage.FilesEntry.value:type_name -> codefoundry.v1.FrontendAsset
-	66,  // 76: codefoundry.v1.PageAssets.FilesEntry.value:type_name -> codefoundry.v1.FrontendAsset
-	13,  // 77: codefoundry.v1.PluginService.List:input_type -> codefoundry.v1.ListPluginsRequest
-	15,  // 78: codefoundry.v1.PluginService.Enable:input_type -> codefoundry.v1.EnablePluginRequest
-	17,  // 79: codefoundry.v1.PluginService.Disable:input_type -> codefoundry.v1.DisablePluginRequest
-	19,  // 80: codefoundry.v1.PluginService.Restart:input_type -> codefoundry.v1.RestartPluginRequest
-	21,  // 81: codefoundry.v1.PluginService.Dev:input_type -> codefoundry.v1.DevPluginRequest
-	23,  // 82: codefoundry.v1.PluginService.Reload:input_type -> codefoundry.v1.ReloadPluginsRequest
-	25,  // 83: codefoundry.v1.PluginService.Logs:input_type -> codefoundry.v1.PluginLogsRequest
-	28,  // 84: codefoundry.v1.PluginService.FollowLogs:input_type -> codefoundry.v1.FollowPluginLogsRequest
-	30,  // 85: codefoundry.v1.PluginService.ListSecrets:input_type -> codefoundry.v1.ListPluginSecretsRequest
-	32,  // 86: codefoundry.v1.PluginService.DeleteSecret:input_type -> codefoundry.v1.DeletePluginSecretRequest
-	34,  // 87: codefoundry.v1.PluginService.ListSecretShares:input_type -> codefoundry.v1.ListSecretSharesRequest
-	37,  // 88: codefoundry.v1.PluginService.DecideSecretShare:input_type -> codefoundry.v1.DecideSecretShareRequest
-	69,  // 89: codefoundry.v1.PluginService.WatchSurface:input_type -> codefoundry.v1.WatchSurfaceRequest
-	50,  // 90: codefoundry.v1.PluginService.RequestPageBackend:input_type -> codefoundry.v1.RequestPageBackendRequest
-	52,  // 91: codefoundry.v1.PluginService.CallFrontend:input_type -> codefoundry.v1.CallFrontendRequest
-	57,  // 92: codefoundry.v1.PluginService.WatchFrontendResources:input_type -> codefoundry.v1.WatchFrontendResourcesRequest
-	58,  // 93: codefoundry.v1.PluginService.ChangePageWatches:input_type -> codefoundry.v1.ChangePageWatchesRequest
-	60,  // 94: codefoundry.v1.PluginService.SettlePageWatches:input_type -> codefoundry.v1.SettlePageWatchesRequest
-	47,  // 95: codefoundry.v1.PluginService.PagePreferences:input_type -> codefoundry.v1.PagePreferencesRequest
-	44,  // 96: codefoundry.v1.PluginService.ReportPageErrors:input_type -> codefoundry.v1.ReportPageErrorsRequest
-	70,  // 97: codefoundry.v1.PluginService.GetSurface:input_type -> codefoundry.v1.GetSurfaceRequest
-	72,  // 98: codefoundry.v1.PluginService.Act:input_type -> codefoundry.v1.SurfaceActRequest
-	74,  // 99: codefoundry.v1.PluginService.ShotSurface:input_type -> codefoundry.v1.ShotSurfaceRequest
-	76,  // 100: codefoundry.v1.PluginService.Environment:input_type -> codefoundry.v1.PluginEnvironmentRequest
-	85,  // 101: codefoundry.v1.PluginService.Browse:input_type -> codefoundry.v1.BrowsePluginsRequest
-	87,  // 102: codefoundry.v1.PluginService.Install:input_type -> codefoundry.v1.InstallPluginRequest
-	89,  // 103: codefoundry.v1.PluginService.Update:input_type -> codefoundry.v1.UpdatePluginsRequest
-	92,  // 104: codefoundry.v1.PluginService.Uninstall:input_type -> codefoundry.v1.UninstallPluginRequest
-	96,  // 105: codefoundry.v1.PluginService.PageCredential:input_type -> codefoundry.v1.PageCredentialRequest
-	98,  // 106: codefoundry.v1.PluginService.ProxyFetch:input_type -> codefoundry.v1.PluginProxyFetchRequest
-	14,  // 107: codefoundry.v1.PluginService.List:output_type -> codefoundry.v1.ListPluginsResponse
-	16,  // 108: codefoundry.v1.PluginService.Enable:output_type -> codefoundry.v1.EnablePluginResponse
-	18,  // 109: codefoundry.v1.PluginService.Disable:output_type -> codefoundry.v1.DisablePluginResponse
-	20,  // 110: codefoundry.v1.PluginService.Restart:output_type -> codefoundry.v1.RestartPluginResponse
-	22,  // 111: codefoundry.v1.PluginService.Dev:output_type -> codefoundry.v1.DevPluginResponse
-	24,  // 112: codefoundry.v1.PluginService.Reload:output_type -> codefoundry.v1.ReloadPluginsResponse
-	27,  // 113: codefoundry.v1.PluginService.Logs:output_type -> codefoundry.v1.PluginLogsResponse
-	26,  // 114: codefoundry.v1.PluginService.FollowLogs:output_type -> codefoundry.v1.PluginLogLine
-	31,  // 115: codefoundry.v1.PluginService.ListSecrets:output_type -> codefoundry.v1.ListPluginSecretsResponse
-	33,  // 116: codefoundry.v1.PluginService.DeleteSecret:output_type -> codefoundry.v1.DeletePluginSecretResponse
-	36,  // 117: codefoundry.v1.PluginService.ListSecretShares:output_type -> codefoundry.v1.ListSecretSharesResponse
-	38,  // 118: codefoundry.v1.PluginService.DecideSecretShare:output_type -> codefoundry.v1.DecideSecretShareResponse
-	68,  // 119: codefoundry.v1.PluginService.WatchSurface:output_type -> codefoundry.v1.SurfaceUpdate
-	51,  // 120: codefoundry.v1.PluginService.RequestPageBackend:output_type -> codefoundry.v1.RequestPageBackendResponse
-	56,  // 121: codefoundry.v1.PluginService.CallFrontend:output_type -> codefoundry.v1.CallFrontendResponse
-	63,  // 122: codefoundry.v1.PluginService.WatchFrontendResources:output_type -> codefoundry.v1.WatchFrontendResourcesResponse
-	59,  // 123: codefoundry.v1.PluginService.ChangePageWatches:output_type -> codefoundry.v1.ChangePageWatchesResponse
-	61,  // 124: codefoundry.v1.PluginService.SettlePageWatches:output_type -> codefoundry.v1.SettlePageWatchesResponse
-	48,  // 125: codefoundry.v1.PluginService.PagePreferences:output_type -> codefoundry.v1.PagePreferencesResponse
-	45,  // 126: codefoundry.v1.PluginService.ReportPageErrors:output_type -> codefoundry.v1.ReportPageErrorsResponse
-	71,  // 127: codefoundry.v1.PluginService.GetSurface:output_type -> codefoundry.v1.GetSurfaceResponse
-	73,  // 128: codefoundry.v1.PluginService.Act:output_type -> codefoundry.v1.SurfaceActResponse
-	75,  // 129: codefoundry.v1.PluginService.ShotSurface:output_type -> codefoundry.v1.ShotSurfaceResponse
-	79,  // 130: codefoundry.v1.PluginService.Environment:output_type -> codefoundry.v1.PluginEnvironmentResponse
-	86,  // 131: codefoundry.v1.PluginService.Browse:output_type -> codefoundry.v1.BrowsePluginsResponse
-	88,  // 132: codefoundry.v1.PluginService.Install:output_type -> codefoundry.v1.InstallPluginResponse
-	91,  // 133: codefoundry.v1.PluginService.Update:output_type -> codefoundry.v1.UpdatePluginsResponse
-	93,  // 134: codefoundry.v1.PluginService.Uninstall:output_type -> codefoundry.v1.UninstallPluginResponse
-	97,  // 135: codefoundry.v1.PluginService.PageCredential:output_type -> codefoundry.v1.PageCredentialResponse
-	99,  // 136: codefoundry.v1.PluginService.ProxyFetch:output_type -> codefoundry.v1.PluginProxyFetchResponse
-	107, // [107:137] is the sub-list for method output_type
-	77,  // [77:107] is the sub-list for method input_type
-	77,  // [77:77] is the sub-list for extension type_name
-	77,  // [77:77] is the sub-list for extension extendee
-	0,   // [0:77] is the sub-list for field type_name
+	7,   // 11: codefoundry.v1.Plugin.skills:type_name -> codefoundry.v1.PluginSkill
+	2,   // 12: codefoundry.v1.PluginDevBuild.state:type_name -> codefoundry.v1.PluginDevBuildState
+	107, // 13: codefoundry.v1.PluginDevBuild.finished_at:type_name -> google.protobuf.Timestamp
+	13,  // 14: codefoundry.v1.PluginWake.args:type_name -> codefoundry.v1.PluginWakeArg
+	108, // 15: codefoundry.v1.ListPluginsRequest.context:type_name -> codefoundry.v1.UiContext
+	9,   // 16: codefoundry.v1.ListPluginsResponse.plugins:type_name -> codefoundry.v1.Plugin
+	9,   // 17: codefoundry.v1.EnablePluginResponse.plugin:type_name -> codefoundry.v1.Plugin
+	9,   // 18: codefoundry.v1.DisablePluginResponse.plugin:type_name -> codefoundry.v1.Plugin
+	9,   // 19: codefoundry.v1.SetPluginSkillResponse.plugin:type_name -> codefoundry.v1.Plugin
+	9,   // 20: codefoundry.v1.RestartPluginResponse.plugin:type_name -> codefoundry.v1.Plugin
+	9,   // 21: codefoundry.v1.DevPluginResponse.plugin:type_name -> codefoundry.v1.Plugin
+	107, // 22: codefoundry.v1.PluginLogLine.time:type_name -> google.protobuf.Timestamp
+	29,  // 23: codefoundry.v1.PluginLogsResponse.lines:type_name -> codefoundry.v1.PluginLogLine
+	107, // 24: codefoundry.v1.PluginSecret.updated_at:type_name -> google.protobuf.Timestamp
+	32,  // 25: codefoundry.v1.ListPluginSecretsResponse.secrets:type_name -> codefoundry.v1.PluginSecret
+	38,  // 26: codefoundry.v1.ListSecretSharesResponse.shares:type_name -> codefoundry.v1.PluginSecretShare
+	43,  // 27: codefoundry.v1.PluginEvent.snapshot:type_name -> codefoundry.v1.PluginSnapshot
+	9,   // 28: codefoundry.v1.PluginEvent.updated:type_name -> codefoundry.v1.Plugin
+	84,  // 29: codefoundry.v1.PluginEvent.install_progress:type_name -> codefoundry.v1.PluginInstallProgress
+	9,   // 30: codefoundry.v1.PluginSnapshot.plugins:type_name -> codefoundry.v1.Plugin
+	108, // 31: codefoundry.v1.SurfaceRef.context:type_name -> codefoundry.v1.UiContext
+	3,   // 32: codefoundry.v1.SurfaceState.phase:type_name -> codefoundry.v1.SurfacePhase
+	0,   // 33: codefoundry.v1.SurfaceState.plugin_state:type_name -> codefoundry.v1.PluginState
+	46,  // 34: codefoundry.v1.SurfaceState.page_errors:type_name -> codefoundry.v1.PageError
+	46,  // 35: codefoundry.v1.ReportPageErrorsRequest.errors:type_name -> codefoundry.v1.PageError
+	52,  // 36: codefoundry.v1.SurfaceView.frontend:type_name -> codefoundry.v1.FrontendPage
+	97,  // 37: codefoundry.v1.SurfaceView.page_assets:type_name -> codefoundry.v1.PageAssets
+	103, // 38: codefoundry.v1.FrontendPage.files:type_name -> codefoundry.v1.FrontendPage.FilesEntry
+	108, // 39: codefoundry.v1.RequestPageBackendRequest.context:type_name -> codefoundry.v1.UiContext
+	57,  // 40: codefoundry.v1.FrontendConfirmation.thread:type_name -> codefoundry.v1.ThreadWork
+	56,  // 41: codefoundry.v1.CallFrontendResponse.confirmation:type_name -> codefoundry.v1.FrontendConfirmation
+	58,  // 42: codefoundry.v1.CallFrontendResponse.handover:type_name -> codefoundry.v1.Handover
+	65,  // 43: codefoundry.v1.ChangePageWatchesRequest.start:type_name -> codefoundry.v1.PageWatch
+	107, // 44: codefoundry.v1.SettlePageWatchesRequest.began:type_name -> google.protobuf.Timestamp
+	67,  // 45: codefoundry.v1.WatchFrontendResourcesResponse.values:type_name -> codefoundry.v1.PageWatchValue
+	109, // 46: codefoundry.v1.WatchFrontendResourcesResponse.heartbeat:type_name -> codefoundry.v1.StreamHeartbeat
+	45,  // 47: codefoundry.v1.SurfaceUpdate.state:type_name -> codefoundry.v1.SurfaceState
+	49,  // 48: codefoundry.v1.SurfaceUpdate.view:type_name -> codefoundry.v1.SurfaceView
+	70,  // 49: codefoundry.v1.SurfaceUpdate.toast:type_name -> codefoundry.v1.SurfaceToast
+	109, // 50: codefoundry.v1.SurfaceUpdate.heartbeat:type_name -> codefoundry.v1.StreamHeartbeat
+	44,  // 51: codefoundry.v1.WatchSurfaceRequest.ref:type_name -> codefoundry.v1.SurfaceRef
+	44,  // 52: codefoundry.v1.GetSurfaceRequest.ref:type_name -> codefoundry.v1.SurfaceRef
+	45,  // 53: codefoundry.v1.GetSurfaceResponse.state:type_name -> codefoundry.v1.SurfaceState
+	49,  // 54: codefoundry.v1.GetSurfaceResponse.view:type_name -> codefoundry.v1.SurfaceView
+	44,  // 55: codefoundry.v1.SurfaceActRequest.ref:type_name -> codefoundry.v1.SurfaceRef
+	108, // 56: codefoundry.v1.SurfaceActRequest.context:type_name -> codefoundry.v1.UiContext
+	44,  // 57: codefoundry.v1.ShotSurfaceRequest.ref:type_name -> codefoundry.v1.SurfaceRef
+	98,  // 58: codefoundry.v1.ShotSurfaceResponse.metrics:type_name -> codefoundry.v1.SurfaceMetrics
+	80,  // 59: codefoundry.v1.PluginEnvironment.env:type_name -> codefoundry.v1.PluginEnvVar
+	107, // 60: codefoundry.v1.PluginEnvironment.updated_at:type_name -> google.protobuf.Timestamp
+	81,  // 61: codefoundry.v1.PluginEnvironmentResponse.environments:type_name -> codefoundry.v1.PluginEnvironment
+	107, // 62: codefoundry.v1.PluginInstall.installed_at:type_name -> google.protobuf.Timestamp
+	4,   // 63: codefoundry.v1.PluginInstallProgress.phase:type_name -> codefoundry.v1.PluginInstallPhase
+	107, // 64: codefoundry.v1.PluginRegistry.fetched_at:type_name -> google.protobuf.Timestamp
+	86,  // 65: codefoundry.v1.PluginIndexEntry.artifacts:type_name -> codefoundry.v1.PluginIndexArtifact
+	9,   // 66: codefoundry.v1.PluginIndexEntry.installed:type_name -> codefoundry.v1.Plugin
+	5,   // 67: codefoundry.v1.PluginIndexEntry.relation:type_name -> codefoundry.v1.PluginIndexRelation
+	10,  // 68: codefoundry.v1.PluginIndexEntry.needs_host:type_name -> codefoundry.v1.PluginHostNeed
+	1,   // 69: codefoundry.v1.PluginIndexEntry.needs_update:type_name -> codefoundry.v1.PluginUpdateNeed
+	87,  // 70: codefoundry.v1.BrowsePluginsResponse.entries:type_name -> codefoundry.v1.PluginIndexEntry
+	85,  // 71: codefoundry.v1.BrowsePluginsResponse.registries:type_name -> codefoundry.v1.PluginRegistry
+	9,   // 72: codefoundry.v1.InstallPluginResponse.plugin:type_name -> codefoundry.v1.Plugin
+	93,  // 73: codefoundry.v1.UpdatePluginsResponse.updates:type_name -> codefoundry.v1.PluginUpdate
+	104, // 74: codefoundry.v1.PageAssets.files:type_name -> codefoundry.v1.PageAssets.FilesEntry
+	105, // 75: codefoundry.v1.PluginProxyFetchRequest.headers:type_name -> codefoundry.v1.PluginProxyFetchRequest.HeadersEntry
+	106, // 76: codefoundry.v1.PluginProxyFetchResponse.headers:type_name -> codefoundry.v1.PluginProxyFetchResponse.HeadersEntry
+	69,  // 77: codefoundry.v1.FrontendPage.FilesEntry.value:type_name -> codefoundry.v1.FrontendAsset
+	69,  // 78: codefoundry.v1.PageAssets.FilesEntry.value:type_name -> codefoundry.v1.FrontendAsset
+	14,  // 79: codefoundry.v1.PluginService.List:input_type -> codefoundry.v1.ListPluginsRequest
+	16,  // 80: codefoundry.v1.PluginService.Enable:input_type -> codefoundry.v1.EnablePluginRequest
+	18,  // 81: codefoundry.v1.PluginService.Disable:input_type -> codefoundry.v1.DisablePluginRequest
+	22,  // 82: codefoundry.v1.PluginService.Restart:input_type -> codefoundry.v1.RestartPluginRequest
+	20,  // 83: codefoundry.v1.PluginService.SetSkill:input_type -> codefoundry.v1.SetPluginSkillRequest
+	24,  // 84: codefoundry.v1.PluginService.Dev:input_type -> codefoundry.v1.DevPluginRequest
+	26,  // 85: codefoundry.v1.PluginService.Reload:input_type -> codefoundry.v1.ReloadPluginsRequest
+	28,  // 86: codefoundry.v1.PluginService.Logs:input_type -> codefoundry.v1.PluginLogsRequest
+	31,  // 87: codefoundry.v1.PluginService.FollowLogs:input_type -> codefoundry.v1.FollowPluginLogsRequest
+	33,  // 88: codefoundry.v1.PluginService.ListSecrets:input_type -> codefoundry.v1.ListPluginSecretsRequest
+	35,  // 89: codefoundry.v1.PluginService.DeleteSecret:input_type -> codefoundry.v1.DeletePluginSecretRequest
+	37,  // 90: codefoundry.v1.PluginService.ListSecretShares:input_type -> codefoundry.v1.ListSecretSharesRequest
+	40,  // 91: codefoundry.v1.PluginService.DecideSecretShare:input_type -> codefoundry.v1.DecideSecretShareRequest
+	72,  // 92: codefoundry.v1.PluginService.WatchSurface:input_type -> codefoundry.v1.WatchSurfaceRequest
+	53,  // 93: codefoundry.v1.PluginService.RequestPageBackend:input_type -> codefoundry.v1.RequestPageBackendRequest
+	55,  // 94: codefoundry.v1.PluginService.CallFrontend:input_type -> codefoundry.v1.CallFrontendRequest
+	60,  // 95: codefoundry.v1.PluginService.WatchFrontendResources:input_type -> codefoundry.v1.WatchFrontendResourcesRequest
+	61,  // 96: codefoundry.v1.PluginService.ChangePageWatches:input_type -> codefoundry.v1.ChangePageWatchesRequest
+	63,  // 97: codefoundry.v1.PluginService.SettlePageWatches:input_type -> codefoundry.v1.SettlePageWatchesRequest
+	50,  // 98: codefoundry.v1.PluginService.PagePreferences:input_type -> codefoundry.v1.PagePreferencesRequest
+	47,  // 99: codefoundry.v1.PluginService.ReportPageErrors:input_type -> codefoundry.v1.ReportPageErrorsRequest
+	73,  // 100: codefoundry.v1.PluginService.GetSurface:input_type -> codefoundry.v1.GetSurfaceRequest
+	75,  // 101: codefoundry.v1.PluginService.Act:input_type -> codefoundry.v1.SurfaceActRequest
+	77,  // 102: codefoundry.v1.PluginService.ShotSurface:input_type -> codefoundry.v1.ShotSurfaceRequest
+	79,  // 103: codefoundry.v1.PluginService.Environment:input_type -> codefoundry.v1.PluginEnvironmentRequest
+	88,  // 104: codefoundry.v1.PluginService.Browse:input_type -> codefoundry.v1.BrowsePluginsRequest
+	90,  // 105: codefoundry.v1.PluginService.Install:input_type -> codefoundry.v1.InstallPluginRequest
+	92,  // 106: codefoundry.v1.PluginService.Update:input_type -> codefoundry.v1.UpdatePluginsRequest
+	95,  // 107: codefoundry.v1.PluginService.Uninstall:input_type -> codefoundry.v1.UninstallPluginRequest
+	99,  // 108: codefoundry.v1.PluginService.PageCredential:input_type -> codefoundry.v1.PageCredentialRequest
+	101, // 109: codefoundry.v1.PluginService.ProxyFetch:input_type -> codefoundry.v1.PluginProxyFetchRequest
+	15,  // 110: codefoundry.v1.PluginService.List:output_type -> codefoundry.v1.ListPluginsResponse
+	17,  // 111: codefoundry.v1.PluginService.Enable:output_type -> codefoundry.v1.EnablePluginResponse
+	19,  // 112: codefoundry.v1.PluginService.Disable:output_type -> codefoundry.v1.DisablePluginResponse
+	23,  // 113: codefoundry.v1.PluginService.Restart:output_type -> codefoundry.v1.RestartPluginResponse
+	21,  // 114: codefoundry.v1.PluginService.SetSkill:output_type -> codefoundry.v1.SetPluginSkillResponse
+	25,  // 115: codefoundry.v1.PluginService.Dev:output_type -> codefoundry.v1.DevPluginResponse
+	27,  // 116: codefoundry.v1.PluginService.Reload:output_type -> codefoundry.v1.ReloadPluginsResponse
+	30,  // 117: codefoundry.v1.PluginService.Logs:output_type -> codefoundry.v1.PluginLogsResponse
+	29,  // 118: codefoundry.v1.PluginService.FollowLogs:output_type -> codefoundry.v1.PluginLogLine
+	34,  // 119: codefoundry.v1.PluginService.ListSecrets:output_type -> codefoundry.v1.ListPluginSecretsResponse
+	36,  // 120: codefoundry.v1.PluginService.DeleteSecret:output_type -> codefoundry.v1.DeletePluginSecretResponse
+	39,  // 121: codefoundry.v1.PluginService.ListSecretShares:output_type -> codefoundry.v1.ListSecretSharesResponse
+	41,  // 122: codefoundry.v1.PluginService.DecideSecretShare:output_type -> codefoundry.v1.DecideSecretShareResponse
+	71,  // 123: codefoundry.v1.PluginService.WatchSurface:output_type -> codefoundry.v1.SurfaceUpdate
+	54,  // 124: codefoundry.v1.PluginService.RequestPageBackend:output_type -> codefoundry.v1.RequestPageBackendResponse
+	59,  // 125: codefoundry.v1.PluginService.CallFrontend:output_type -> codefoundry.v1.CallFrontendResponse
+	66,  // 126: codefoundry.v1.PluginService.WatchFrontendResources:output_type -> codefoundry.v1.WatchFrontendResourcesResponse
+	62,  // 127: codefoundry.v1.PluginService.ChangePageWatches:output_type -> codefoundry.v1.ChangePageWatchesResponse
+	64,  // 128: codefoundry.v1.PluginService.SettlePageWatches:output_type -> codefoundry.v1.SettlePageWatchesResponse
+	51,  // 129: codefoundry.v1.PluginService.PagePreferences:output_type -> codefoundry.v1.PagePreferencesResponse
+	48,  // 130: codefoundry.v1.PluginService.ReportPageErrors:output_type -> codefoundry.v1.ReportPageErrorsResponse
+	74,  // 131: codefoundry.v1.PluginService.GetSurface:output_type -> codefoundry.v1.GetSurfaceResponse
+	76,  // 132: codefoundry.v1.PluginService.Act:output_type -> codefoundry.v1.SurfaceActResponse
+	78,  // 133: codefoundry.v1.PluginService.ShotSurface:output_type -> codefoundry.v1.ShotSurfaceResponse
+	82,  // 134: codefoundry.v1.PluginService.Environment:output_type -> codefoundry.v1.PluginEnvironmentResponse
+	89,  // 135: codefoundry.v1.PluginService.Browse:output_type -> codefoundry.v1.BrowsePluginsResponse
+	91,  // 136: codefoundry.v1.PluginService.Install:output_type -> codefoundry.v1.InstallPluginResponse
+	94,  // 137: codefoundry.v1.PluginService.Update:output_type -> codefoundry.v1.UpdatePluginsResponse
+	96,  // 138: codefoundry.v1.PluginService.Uninstall:output_type -> codefoundry.v1.UninstallPluginResponse
+	100, // 139: codefoundry.v1.PluginService.PageCredential:output_type -> codefoundry.v1.PageCredentialResponse
+	102, // 140: codefoundry.v1.PluginService.ProxyFetch:output_type -> codefoundry.v1.PluginProxyFetchResponse
+	110, // [110:141] is the sub-list for method output_type
+	79,  // [79:110] is the sub-list for method input_type
+	79,  // [79:79] is the sub-list for extension type_name
+	79,  // [79:79] is the sub-list for extension extendee
+	0,   // [0:79] is the sub-list for field type_name
 }
 
 func init() { file_codefoundry_v1_plugin_proto_init() }
@@ -8154,8 +8352,8 @@ func file_codefoundry_v1_plugin_proto_init() {
 	}
 	file_codefoundry_v1_command_proto_init()
 	file_codefoundry_v1_heartbeat_proto_init()
-	file_codefoundry_v1_plugin_proto_msgTypes[15].OneofWrappers = []any{}
-	file_codefoundry_v1_plugin_proto_msgTypes[33].OneofWrappers = []any{
+	file_codefoundry_v1_plugin_proto_msgTypes[18].OneofWrappers = []any{}
+	file_codefoundry_v1_plugin_proto_msgTypes[36].OneofWrappers = []any{
 		(*PluginEvent_Snapshot)(nil),
 		(*PluginEvent_Updated)(nil),
 		(*PluginEvent_RemovedName)(nil),
@@ -8163,25 +8361,25 @@ func file_codefoundry_v1_plugin_proto_init() {
 		(*PluginEvent_InstallProgress)(nil),
 		(*PluginEvent_RegistryEpoch)(nil),
 	}
-	file_codefoundry_v1_plugin_proto_msgTypes[41].OneofWrappers = []any{}
-	file_codefoundry_v1_plugin_proto_msgTypes[49].OneofWrappers = []any{
+	file_codefoundry_v1_plugin_proto_msgTypes[44].OneofWrappers = []any{}
+	file_codefoundry_v1_plugin_proto_msgTypes[52].OneofWrappers = []any{
 		(*Handover_OpenUrl)(nil),
 		(*Handover_Copy)(nil),
 	}
-	file_codefoundry_v1_plugin_proto_msgTypes[62].OneofWrappers = []any{
+	file_codefoundry_v1_plugin_proto_msgTypes[65].OneofWrappers = []any{
 		(*SurfaceUpdate_State)(nil),
 		(*SurfaceUpdate_View)(nil),
 		(*SurfaceUpdate_Toast)(nil),
 		(*SurfaceUpdate_Heartbeat)(nil),
 	}
-	file_codefoundry_v1_plugin_proto_msgTypes[90].OneofWrappers = []any{}
+	file_codefoundry_v1_plugin_proto_msgTypes[93].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_codefoundry_v1_plugin_proto_rawDesc), len(file_codefoundry_v1_plugin_proto_rawDesc)),
 			NumEnums:      6,
-			NumMessages:   98,
+			NumMessages:   101,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

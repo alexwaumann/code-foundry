@@ -8,6 +8,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -188,6 +189,26 @@ func (f *Fake) mutate(call, name string, fn func(p *plugin.Plugin)) (plugin.Plug
 // Disable implements plugin.Store.
 func (f *Fake) Disable(_ context.Context, name string) (plugin.Plugin, error) {
 	return f.mutate("disable", name, func(p *plugin.Plugin) { p.Enabled, p.State = false, plugin.StateDisabled })
+}
+
+// SetSkill implements plugin.Store: the plugin's skill of that name (a slash before it is
+// fine) gets enabled; one it does not have is not found.
+func (f *Fake) SetSkill(_ context.Context, name, skill string, on bool) (plugin.Plugin, error) {
+	skill = strings.TrimPrefix(skill, "/")
+	var missing bool
+	p, err := f.mutate(fmt.Sprintf("skill %s %v", skill, on), name, func(p *plugin.Plugin) {
+		i := slices.IndexFunc(p.Skills, func(s plugin.Skill) bool { return s.Name == skill })
+		if i < 0 {
+			missing = true
+			return
+		}
+		p.Skills = slices.Clone(p.Skills)
+		p.Skills[i].Enabled = on
+	})
+	if err == nil && missing {
+		return plugin.Plugin{}, fmt.Errorf("%w: plugin %s has no skill %q", plugin.ErrNotFound, name, skill)
+	}
+	return p, err
 }
 
 // Restart implements plugin.Store.

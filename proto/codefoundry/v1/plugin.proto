@@ -24,6 +24,9 @@ service PluginService {
   rpc Disable(DisablePluginRequest) returns (DisablePluginResponse) {}
   // Restart re-reads the manifest and starts the plugin afresh, also from failed.
   rpc Restart(RestartPluginRequest) returns (RestartPluginResponse) {}
+  // SetSkill turns one of a plugin's skills on or off for every thread, running ones too.
+  // The choice outlives updates; an uninstall forgets it.
+  rpc SetSkill(SetPluginSkillRequest) returns (SetPluginSkillResponse) {}
   // Dev links a plugin folder (under the home directory) into the plugins directory as
   // <name> and enables it, with consent as Enable. Dev plugins back off at most 2 s and
   // never fail for crashing. dry_run only reads the folder's manifest.
@@ -144,6 +147,16 @@ message PluginCommand {
   string description = 3;
 }
 
+// PluginSkill is one of the skills a plugin's package teaches every thread.
+message PluginSkill {
+  // What threads call it, without the slash: the plugin's name, or <plugin>-<folder>.
+  string name = 1;
+  string description = 2;
+  // The user's switch: on unless they turned it off. Threads have it while it is on and
+  // the plugin is enabled.
+  bool enabled = 3;
+}
+
 // PluginSurface is one manifest surface.
 message PluginSurface {
   string id = 1;
@@ -232,6 +245,8 @@ message Plugin {
   bool background_tabs = 37;
   // With state INCOMPATIBLE: what to update. last_error says it in words.
   PluginUpdateNeed needs_update = 38;
+  // The skills its package teaches every thread while it is enabled, by name.
+  repeated PluginSkill skills = 39;
 }
 
 // PluginUpdateNeed is what has to be updated before this Code Foundry runs a plugin.
@@ -337,6 +352,18 @@ message DisablePluginRequest {
 }
 
 message DisablePluginResponse {
+  Plugin plugin = 1;
+}
+
+message SetPluginSkillRequest {
+  // The plugin.
+  string name = 1;
+  // The skill, as PluginSkill.name (a leading slash is fine).
+  string skill = 2;
+  bool enabled = 3;
+}
+
+message SetPluginSkillResponse {
   Plugin plugin = 1;
 }
 

@@ -7,6 +7,8 @@ import (
 	"path"
 	"path/filepath"
 	"strings"
+
+	"github.com/alexwaumann/code-foundry/internal/fsx"
 )
 
 // Layout of the directory Install owns (paths.Paths.Claude): every thread's claude
@@ -19,12 +21,17 @@ const (
 	SkillsDir = ConfigDir + "/skills"
 	// VersionFile holds the version of the daemon that wrote the skills.
 	VersionFile = "VERSION"
+	// PluginMarker is the file in a skill folder that a plugin's skill was copied into
+	// (internal/pluginskills). Install keeps those folders: the plugin store owns them.
+	PluginMarker = fsx.PluginSkillMarker
 )
 
 // Install writes files under dir/.claude/skills and version to dir/VERSION, replacing
 // whatever an earlier start wrote. The new .claude is written in full beside the old one
 // first, then swapped in by rename, so a claude starting meanwhile sees the old skills
 // or the new ones, never a half-written file (between the two renames, briefly, none).
+// The plugins' skills (folders with a PluginMarker) are carried over into the new .claude,
+// so they never go missing, unless one of files takes their name.
 // Everything else in dir is removed: files of an older layout and leftovers of an
 // interrupted Install. dir itself is created when missing and never removed (claude
 // refuses a missing --add-dir).
@@ -57,6 +64,9 @@ func Install(dir, version string, files Files) error {
 		}
 	}
 	live := filepath.Join(dir, ConfigDir)
+	if err := carryPluginSkills(filepath.Join(live, "skills"), filepath.Join(staged, "skills"), files); err != nil {
+		return err
+	}
 	old := staged + "-old"
 	switch err := os.Rename(live, old); {
 	case errors.Is(err, os.ErrNotExist):
@@ -71,6 +81,44 @@ func Install(dir, version string, files Files) error {
 		return err
 	}
 	return prune(dir)
+}
+
+// carryPluginSkills copies the plugins' skill folders of from (the live skills) into to
+// (the staged ones), but for those whose name one of files takes.
+func carryPluginSkills(from, to string, files Files) error {
+	ents, err := os.ReadDir(from)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("skills: %w", err)
+	}
+	for _, e := range ents {
+		name := e.Name()
+		if !e.IsDir() || shipsSkill(files, name) {
+			continue
+		}
+		if _, err := os.Lstat(filepath.Join(from, name, PluginMarker)); err != nil {
+			continue
+		}
+		if err := os.MkdirAll(to, 0o755); err != nil {
+			return fmt.Errorf("skills: %w", err)
+		}
+		if err := os.CopyFS(filepath.Join(to, name), os.DirFS(filepath.Join(from, name))); err != nil {
+			return fmt.Errorf("skills: keep the plugin skill %s: %w", name, err)
+		}
+	}
+	return nil
+}
+
+// shipsSkill reports whether files has a skill called name.
+func shipsSkill(files Files, name string) bool {
+	for p := range files {
+		if strings.HasPrefix(p, name+"/") {
+			return true
+		}
+	}
+	return false
 }
 
 // prune removes every entry of dir but ConfigDir and VersionFile.

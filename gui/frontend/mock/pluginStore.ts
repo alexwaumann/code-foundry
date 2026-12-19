@@ -56,7 +56,7 @@ import { predicateIssues } from "./pluginPredicate";
 import { loadManifest, readManifest, type PluginSource, type UpdateNeed } from "./pluginSource";
 import { ACME_REGISTRY, FIXTURE_REGISTRY, MockRegistry, newer, sourceLabel, type Entry, type PluginEventInit } from "./pluginRegistry";
 import { frontendOnly, PagePreferences, pageView, placeTarget, type PageContext, type TargetDeps } from "./pluginPages";
-import { consentText, devFolder, displayName, HELLO_DEV_PATH, helloManifest, manifest, originWords, wakeSubscribeLine, type Manifest, type ManifestSurface } from "./pluginManifests";
+import { consentText, devFolder, displayName, HELLO_DEV_PATH, helloManifest, manifest, originWords, skillName, wakeSubscribeLine, type Manifest, type ManifestSurface } from "./pluginManifests";
 import { backendOf, HELLO_TERMINAL, HELLO_THREAD, SurfaceInstance, type PageHost, type SurfaceUpdateInit } from "./plugins";
 import { threadsWords } from "./pluginFormat";
 import { describeWake, HelloTicker, resolveWake, type WakePlugin } from "./pluginWakes";
@@ -308,6 +308,11 @@ function seedPlugins(): { plugins: MockPlugin[]; rows: Map<string, Row> } {
     description: "Runs the project's tests in a thread's worktree whenever files change, shows failures and output in a tab beside the thread, tells the thread while tests fail, and sends failures to Claude.",
     surfaces: [{ id: "runs", title: "Test runs", icon: "flask-conical", scope: "global", entry: "ui/index.html" }],
     wakes: [{ name: "tests-finished", title: "Tests finished" }],
+    skills: "skills",
+    skillList: [
+      { folder: "test-watcher", description: "Run the tests, read failures, and wait for a run to finish instead of polling." },
+      { folder: "setup", description: "Find and set the test command for a project." },
+    ],
   });
   const hello = helloManifest();
   const fillers: [Manifest, string][] = [
@@ -420,6 +425,8 @@ export const SHOT = { minWidth: 280, maxWidth: 1600, minHeight: 200, maxHeight: 
 export class MockPlugins {
   private plugins = new Map<string, MockPlugin>();
   private rows = new Map<string, Row>();
+  /** The skills turned off, by plugin, by folder (Options.SkillChoices): test-watcher's setup is off in the seed. */
+  private skillOff = new Map<string, Set<string>>([["test-watcher", new Set(["setup"])]]);
   private secrets = seedSecrets();
   private logBufs = new Map<string, LogLine[]>();
   private dataDirs = new Set<string>();
@@ -576,6 +583,9 @@ export class MockPlugins {
         };
       }),
       logPath: this.logPath(p.name),
+      skills: (m.skillList ?? [])
+        .map((k) => ({ name: skillName(p.name, k.folder), description: k.description, enabled: !this.skillOff.get(p.name)?.has(k.folder) }))
+        .sort((a, b) => a.name.localeCompare(b.name)),
       wakes: m.wakes.map((w) => ({
         name: w.name,
         title: w.title,
@@ -987,6 +997,27 @@ export class MockPlugins {
     if (!wasEnabled || (p.state !== PluginState.RUNNING && p.state !== PluginState.STARTING && p.state !== PluginState.CRASHED)) this.start(p);
     else this.changed(p);
     return { plugin: this.msg(p) };
+  }
+
+  /** SetSkill: one of a plugin's skills on or off (a slash before its name is fine); one it lacks is not found. */
+  setSkill(name: string, skill: string, on: boolean): PluginInit {
+    const p = this.plugin(name);
+    const want = skill.trim().replace(/^\//, "");
+    const list = p.manifest.skillList ?? [];
+    const k = list.find((x) => skillName(name, x.folder) === want);
+    if (!k) {
+      const names = list.map((x) => `/${skillName(name, x.folder)}`).sort();
+      throw notFound(`plugin ${name} has no skill ${q(want)} (its skills: ${names.length ? names.join(", ") : "none"})`);
+    }
+    const off = this.skillOff.get(name) ?? new Set<string>();
+    if (off.has(k.folder) !== on) return this.msg(p);
+    if (on) off.delete(k.folder);
+    else off.add(k.folder);
+    if (off.size) this.skillOff.set(name, off);
+    else this.skillOff.delete(name);
+    this.log(name, `skill /${want} turned ${on ? "on" : "off"}`);
+    this.changed(p);
+    return this.msg(p);
   }
 
   /** Disable: STOPPING then DISABLED, its commands gone, its threads, terminals, environment, notifications and wakes let go. */
@@ -1583,6 +1614,8 @@ export class MockPlugins {
       if (p.state === PluginState.RUNNING || p.state === PluginState.STARTING) this.pluginDown(p);
     }
     const removedThreadIds = this.discard(p, name, "the plugin was uninstalled");
+    // A reinstall starts with every skill on.
+    this.skillOff.delete(name);
     let removed = "";
     if (p) {
       removed = this.link(name);

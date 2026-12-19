@@ -70,6 +70,7 @@ type PluginDetails struct {
 	Commands        []PluginCommand      `json:"commands"`
 	Surfaces        []PluginSurface      `json:"surfaces"`
 	Wakes           []PluginWake         `json:"wakes" doc:"The events that a thread can wait for."`
+	Skills          []PluginSkill        `json:"skills" doc:"The skills that it teaches every thread while it is enabled."`
 	Install         *PluginInstallSource `json:"install,omitempty" doc:"Where it came from. Left out if somebody put it in the folder."`
 	Dir             string               `json:"dir"`
 	LogPath         string               `json:"logPath"`
@@ -95,6 +96,13 @@ type PluginCommand struct {
 	Name        string `json:"name" doc:"Its whole name: plugin.<plugin>.<command>."`
 	Title       string `json:"title"`
 	Description string `json:"description,omitempty"`
+}
+
+// PluginSkill is a skill that a plugin teaches every thread.
+type PluginSkill struct {
+	Name        string `json:"name" doc:"What a thread calls it, without the slash: the plugin's name, or the plugin's name, a hyphen and the skill's folder."`
+	Description string `json:"description" doc:"When a thread uses it, in the plugin's words."`
+	Enabled     bool   `json:"enabled" doc:"The user's switch, on unless they turned it off. Threads have it while it is on and the plugin is enabled."`
 }
 
 // PluginSurface is a tab or a page that a plugin adds.

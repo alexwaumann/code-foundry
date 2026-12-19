@@ -4667,6 +4667,10 @@
           "type": "PluginWake[]"
         },
         {
+          "name": "skills",
+          "type": "PluginSkill[]"
+        },
+        {
           "name": "install",
           "type": "PluginInstallSource",
           "optional": true,
@@ -5091,6 +5095,22 @@
         "pr",
         "item",
         "file"
+      ]
+    },
+    "PluginSkill": {
+      "fields": [
+        {
+          "name": "name",
+          "type": "string"
+        },
+        {
+          "name": "description",
+          "type": "string"
+        },
+        {
+          "name": "enabled",
+          "type": "boolean"
+        }
       ]
     },
     "PluginSourceKind": {

@@ -851,6 +851,8 @@ func (m *Manager) Uninstall(ctx context.Context, name string, purge bool) (Unins
 		return UninstallResult{}, err
 	}
 	res.RemovedThreads = m.discard(ctx, name, logs, "the plugin was uninstalled")
+	// A reinstall starts with every skill on.
+	m.forgetSkillChoices(name)
 	if (ok && e.bundle != nil) || (!ok && rec.Kind == removedBundle) {
 		if ok {
 			rec = *e.bundle.record()

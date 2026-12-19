@@ -64,6 +64,10 @@ type Manifest struct {
 	// Wakes are the events an agent's thread may subscribe to (wake.go): `code-foundry
 	// thread subscribe --plugin <name>/<wake>`. The plugin fires them (Host.FireWake).
 	Wakes []WakeSpec `json:"wakes,omitempty"`
+	// Skills is a folder of the package ("skills") whose subfolders with a SKILL.md are
+	// Claude Code skills that every thread loads while the plugin is enabled (skills.go):
+	// at most MaxSkills, each named by SkillName.
+	Skills string `json:"skills,omitempty"`
 }
 
 // CommandSpec declares one plugin command.
@@ -176,6 +180,7 @@ const (
 var ReservedNames = []string{
 	"list", "show", "install", "uninstall", "enable", "disable", "restart", "logs", "dev",
 	"reload", "surface", "act", "secrets", "update", "env", "threads", "terminals", "browse", "wakes", "new",
+	"skills",
 }
 
 // ReservedArgNames are CLI flags every command has; args may not use them.
@@ -276,7 +281,7 @@ func unknownFields(prefix string, raw map[string]json.RawMessage, schema any) []
 func jsonFieldNames(schema any) []string {
 	switch schema.(type) {
 	case Manifest:
-		return []string{"name", "displayName", "version", "description", "protocol", "minHostVersion", "exec", "sessionEnv", "background", "commands", "surfaces", "wakes"}
+		return []string{"name", "displayName", "version", "description", "protocol", "minHostVersion", "exec", "sessionEnv", "background", "commands", "surfaces", "wakes", "skills"}
 	case CommandSpec:
 		return []string{"name", "title", "description", "when", "confirm", "timeoutSeconds", "args"}
 	case ArgSpec:
@@ -419,6 +424,11 @@ func (m Manifest) Validate() error {
 		}
 	}
 	validateWakes(m.Wakes, bad)
+	if m.Skills != "" {
+		if err := validateSkillsDir(m.Skills); err != nil {
+			bad("skills", "%v", err)
+		}
+	}
 	return errors.Join(errs...)
 }
 

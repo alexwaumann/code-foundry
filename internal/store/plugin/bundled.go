@@ -116,7 +116,9 @@ func (m *Manager) includeBundles(pkgs map[string]found, rows map[string]row) {
 		r := rows[name]
 		r.Origin = origin
 		rows[name] = r
-		pkgs[name] = found{bundle: b, manifest: b.manifest, warnings: b.warnings}
+		f := found{bundle: b, manifest: b.manifest, warnings: b.warnings}
+		readSkills(&f)
+		pkgs[name] = f
 	}
 }
 

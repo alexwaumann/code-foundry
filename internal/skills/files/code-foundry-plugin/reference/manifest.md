@@ -69,6 +69,7 @@ The copy has independent settings and data. App upgrades leave your files alone.
 | `commands` | Up to 100 (below). |
 | `surfaces` | Up to 20 (below). |
 | `wakes` | Up to 50 wake sources (`wakes.md`). |
+| `skills` | A folder of the package (`"skills"`) of Claude Code skills that every thread loads while the plugin is enabled (below, "Skills for agents"). |
 
 ## What a plugin may do
 
@@ -225,6 +226,42 @@ shortcut uses the first linked PR. That target stays fixed when
 the selection changes. Items need an explicit ID. A second call for the
 same target finds the existing tab within the space. Pass `--focus`
 only when the user asks to see it.
+
+## Skills for agents
+
+`"skills": "skills"` names a folder of the package. Each folder in it with a `SKILL.md` is one
+Claude Code skill. While the plugin is enabled, the host copies each one into the skills that
+every thread loads, running threads too, and takes it away on disable or uninstall. The user
+can turn each one off in Settings → Plugins or with `code-foundry plugin skills disable
+<plugin> <skill>`. The consent question says how many skills the plugin adds. Skills alone
+are no plugin: the package still has an `exec` or a page.
+
+- **Name.** The host names each skill after the plugin, so two plugins never collide. A
+  folder named like the plugin is `/<plugin>`; any other is `/<plugin>-<folder>`. It
+  rewrites the `name` in the copied `SKILL.md` to match. The name follows Claude Code's
+  rules: at most 64 characters, lower-case letters, digits and single hyphens, and neither
+  `claude` nor `anthropic` in it.
+- **Limits.** At most 10 skills. A `description` of at most 500 characters. At most 100
+  files and 1 MiB per skill, 4 folders deep, no links. A skill that breaks a rule is left
+  out and named in the plugin's issues (`plugin list`, Settings). The plugin still runs.
+- **Updates.** An update, `plugin restart` or a dev reload copies the new text. An off
+  switch survives updates; an uninstall forgets it.
+
+A good companion skill is short. Its `description` says when to use it, in the words an
+agent meets the task with. Its body names the plugin's commands
+(`code-foundry plugin <plugin> <command>`, with their flags) and the wakes to subscribe to
+instead of polling (`code-foundry thread subscribe --plugin <plugin>/<wake>`, `wakes.md`).
+It says what each answer means, and what to do when the plugin is disabled. Do not repeat
+what `code-foundry plugin list --json` and `code-foundry help` print: point to them.
+
+```markdown
+---
+description: Read and rerun GitHub Actions for this thread's pull request. Use when checks fail.
+---
+- `code-foundry plugin gh-actions rerun-failed` reruns the failed jobs.
+- Wait for the run: `code-foundry thread subscribe --plugin gh-actions/run-finished`.
+  Do not poll.
+```
 
 ## Icons
 

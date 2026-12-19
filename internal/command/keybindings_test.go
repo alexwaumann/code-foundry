@@ -27,7 +27,7 @@ func TestNoKeybindingCommands(t *testing.T) {
 		"file.export", "memory.show", "memory.add", "memory.remove", "memory.clear",
 		"notification.act", "notification.clear", "notification.dismiss", "notification.list", "notification.post", "notification.seen", "notification.snooze", "notification.withdraw",
 		"page.check", "page.get", "page.trust.set", "page.update.dismiss",
-		"plugin.act", "plugin.browse", "plugin.env", "plugin.list", "plugin.logs", "plugin.copy", "plugin.new", "plugin.open", "plugin.reload", "plugin.secrets.list", "plugin.surface", "plugin.terminals", "plugin.threads", "plugin.wakes",
+		"plugin.act", "plugin.browse", "plugin.env", "plugin.list", "plugin.logs", "plugin.copy", "plugin.new", "plugin.open", "plugin.reload", "plugin.secrets.list", "plugin.skills.disable", "plugin.skills.enable", "plugin.surface", "plugin.terminals", "plugin.threads", "plugin.wakes",
 		"pr.checks", "project.list",
 		"search.agent", "search.clear", "search.find", "search.forget", "search.get", "search.open-hit", "search.promote", "search.recent", "search.report", "search.seen", "search.stop",
 		"settings.get", "settings.path", "settings.reset", "settings.set",

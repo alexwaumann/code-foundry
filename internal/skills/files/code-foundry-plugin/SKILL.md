@@ -35,6 +35,7 @@ linked (`thread`) surfaces can coexist. Read `reference/pages.md` before buildin
 | Call the host: `h.Log`, `h.DataDir`, Invoke, notifications, context facts, session env, secrets, toasts | `host-api.md` |
 | Follow what changes in the app | `reads.md` (Watch) |
 | Let agents wait on the plugin | `wakes.md` |
+| Teach agents to use the plugin (skills) | `manifest.md` |
 | Run its own Claude threads or terminals | `owned.md` |
 | Debug the wire: lifecycle, errors, crashes | `protocol.md` |
 | Test, drive the daemon, review layout and accessibility with `--design` | `testing.md` |

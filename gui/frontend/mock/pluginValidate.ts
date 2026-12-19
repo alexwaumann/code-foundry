@@ -112,6 +112,7 @@ const STRUCTS: Record<string, [string, Ty][]> = {
     ["commands", L(S("CommandSpec"))],
     ["surfaces", L(S("SurfaceSpec"))],
     ["wakes", L(S("WakeSpec"))],
+    ["skills", "string"],
   ],
   CommandSpec: [
     ["name", "string"],
@@ -336,6 +337,7 @@ export interface DecodedManifest {
   commands?: Cmd[];
   surfaces?: Surf[];
   wakes?: Wake[];
+  skills?: string;
 }
 
 const NAME = "^[a-z0-9][a-z0-9-]{0,63}$";
@@ -345,7 +347,7 @@ const CMD_NAME = /^[a-z][a-z0-9]*(-[a-z0-9]+)*(\.[a-z][a-z0-9]*(-[a-z0-9]+)*)*$/
 const ICON = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const PLACEHOLDER = /\{([a-z][a-z0-9]*(?:-[a-z0-9]+)*)\}/g;
 const SEMVER = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\.(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\+([0-9a-zA-Z-]+(?:\.[0-9a-zA-Z-]+)*))?$/;
-const RESERVED = ["list", "show", "install", "uninstall", "enable", "disable", "restart", "logs", "dev", "reload", "surface", "act", "secrets", "update", "env", "threads", "terminals", "browse", "wakes", "new"];
+const RESERVED = ["list", "show", "install", "uninstall", "enable", "disable", "restart", "logs", "dev", "reload", "surface", "act", "secrets", "update", "env", "threads", "terminals", "browse", "wakes", "new", "skills"];
 const RESERVED_ARGS = ["json", "help", "h", "yes", "context-terminal", "context-thread", "context-project", "context-worktree", "context-workspace"];
 /** pluginsdk.ProtocolVersion: what a manifest's protocol must be for this Code Foundry to run it. */
 export const PROTOCOL = 2;
@@ -615,7 +617,26 @@ export function validateManifest(m: DecodedManifest): string[] {
       seenArgs.add(a.name ?? "");
     });
   });
+  if (m.skills) {
+    const e = skillsDirError(m.skills);
+    if (e) bad("skills", e);
+  }
   return errs;
+}
+
+/** pluginsdk's validateSkillsDir: a folder of the package, below its top. */
+function skillsDirError(dir: string): string {
+  const parts: string[] = [];
+  for (const part of dir.split("/")) {
+    if (part === "" || part === ".") continue;
+    if (part === ".." && parts.length > 0 && parts[parts.length - 1] !== "..") parts.pop();
+    else parts.push(part);
+  }
+  if (dir.startsWith("/") || dir.startsWith("~")) return `${goQuote(dir)} must be relative to the package directory`;
+  if (parts[0] === "..") return `${goQuote(dir)} leaves the package directory`;
+  if (parts.length === 0) return "expected a folder of the package, such as skills";
+  if (dir.includes("\\")) return `${goQuote(dir)}: use / between folders`;
+  return "";
 }
 
 /**

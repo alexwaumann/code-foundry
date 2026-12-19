@@ -22,7 +22,8 @@ func pluginFixture(t *testing.T) (*command.Registry, *commandtest.Plugin) {
 	b := &commandtest.Plugin{Plugins: []*v1.Plugin{
 		{Name: "hello", Version: "0.1.0", State: v1.PluginState_PLUGIN_STATE_DISABLED, NeedsConsent: true,
 			ConsentText: "Enable Hello 0.1.0? It comes from the folder /src/hello. It can read your files and runs programs as you (bin/hello).", DevPath: "/src/hello",
-			Commands: []*v1.PluginCommand{{Name: "plugin.hello.greet", Title: "Greet"}}},
+			Commands: []*v1.PluginCommand{{Name: "plugin.hello.greet", Title: "Greet"}},
+			Skills:   []*v1.PluginSkill{{Name: "hello", Description: "Greet.", Enabled: true}}},
 		{Name: "quiet", Version: "1.0.0", State: v1.PluginState_PLUGIN_STATE_DISABLED,
 			UpdateAvailable: true, UpdateVersion: "1.1.0",
 			Surfaces: []*v1.PluginSurface{{Id: "runs", Available: true}, {Id: "checks", Unknown: true}, {Id: "logs"}}},
@@ -70,6 +71,11 @@ func TestPluginCommands(t *testing.T) {
 		{name: "secrets delete", cmd: "plugin.secrets.delete", args: map[string]string{"name": "hello", "key": "token"}, confirmed: true,
 			wantMsg: "deleted secret token of plugin hello", want: &v1.DeletePluginSecretRequest{Name: "hello", Key: "token"}},
 		{name: "reload", cmd: "plugin.reload", wantMsg: "rescanned"},
+		{name: "skill off", cmd: "plugin.skills.disable", args: map[string]string{"name": "hello", "skill": "hello"},
+			wantMsg: "turned off skill hello of plugin hello", want: &v1.SetPluginSkillRequest{Name: "hello", Skill: "hello"}},
+		{name: "skill on", cmd: "plugin.skills.enable", args: map[string]string{"name": "hello", "skill": "/hello"},
+			wantMsg: "turned on skill /hello of plugin hello", want: &v1.SetPluginSkillRequest{Name: "hello", Skill: "/hello", Enabled: true}},
+		{name: "skill unknown", cmd: "plugin.skills.enable", args: map[string]string{"name": "hello", "skill": "nope"}, wantErr: "not_found"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

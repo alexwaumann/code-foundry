@@ -41,6 +41,8 @@ const (
 	PluginServiceDisableProcedure = "/codefoundry.v1.PluginService/Disable"
 	// PluginServiceRestartProcedure is the fully-qualified name of the PluginService's Restart RPC.
 	PluginServiceRestartProcedure = "/codefoundry.v1.PluginService/Restart"
+	// PluginServiceSetSkillProcedure is the fully-qualified name of the PluginService's SetSkill RPC.
+	PluginServiceSetSkillProcedure = "/codefoundry.v1.PluginService/SetSkill"
 	// PluginServiceDevProcedure is the fully-qualified name of the PluginService's Dev RPC.
 	PluginServiceDevProcedure = "/codefoundry.v1.PluginService/Dev"
 	// PluginServiceReloadProcedure is the fully-qualified name of the PluginService's Reload RPC.
@@ -125,6 +127,9 @@ type PluginServiceClient interface {
 	Disable(context.Context, *connect.Request[v1.DisablePluginRequest]) (*connect.Response[v1.DisablePluginResponse], error)
 	// Restart re-reads the manifest and starts the plugin afresh, also from failed.
 	Restart(context.Context, *connect.Request[v1.RestartPluginRequest]) (*connect.Response[v1.RestartPluginResponse], error)
+	// SetSkill turns one of a plugin's skills on or off for every thread, running ones too.
+	// The choice outlives updates; an uninstall forgets it.
+	SetSkill(context.Context, *connect.Request[v1.SetPluginSkillRequest]) (*connect.Response[v1.SetPluginSkillResponse], error)
 	// Dev links a plugin folder (under the home directory) into the plugins directory as
 	// <name> and enables it, with consent as Enable. Dev plugins back off at most 2 s and
 	// never fail for crashing. dry_run only reads the folder's manifest.
@@ -251,6 +256,12 @@ func NewPluginServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			httpClient,
 			baseURL+PluginServiceRestartProcedure,
 			connect.WithSchema(pluginServiceMethods.ByName("Restart")),
+			connect.WithClientOptions(opts...),
+		),
+		setSkill: connect.NewClient[v1.SetPluginSkillRequest, v1.SetPluginSkillResponse](
+			httpClient,
+			baseURL+PluginServiceSetSkillProcedure,
+			connect.WithSchema(pluginServiceMethods.ByName("SetSkill")),
 			connect.WithClientOptions(opts...),
 		),
 		dev: connect.NewClient[v1.DevPluginRequest, v1.DevPluginResponse](
@@ -418,6 +429,7 @@ type pluginServiceClient struct {
 	enable                 *connect.Client[v1.EnablePluginRequest, v1.EnablePluginResponse]
 	disable                *connect.Client[v1.DisablePluginRequest, v1.DisablePluginResponse]
 	restart                *connect.Client[v1.RestartPluginRequest, v1.RestartPluginResponse]
+	setSkill               *connect.Client[v1.SetPluginSkillRequest, v1.SetPluginSkillResponse]
 	dev                    *connect.Client[v1.DevPluginRequest, v1.DevPluginResponse]
 	reload                 *connect.Client[v1.ReloadPluginsRequest, v1.ReloadPluginsResponse]
 	logs                   *connect.Client[v1.PluginLogsRequest, v1.PluginLogsResponse]
@@ -464,6 +476,11 @@ func (c *pluginServiceClient) Disable(ctx context.Context, req *connect.Request[
 // Restart calls codefoundry.v1.PluginService.Restart.
 func (c *pluginServiceClient) Restart(ctx context.Context, req *connect.Request[v1.RestartPluginRequest]) (*connect.Response[v1.RestartPluginResponse], error) {
 	return c.restart.CallUnary(ctx, req)
+}
+
+// SetSkill calls codefoundry.v1.PluginService.SetSkill.
+func (c *pluginServiceClient) SetSkill(ctx context.Context, req *connect.Request[v1.SetPluginSkillRequest]) (*connect.Response[v1.SetPluginSkillResponse], error) {
+	return c.setSkill.CallUnary(ctx, req)
 }
 
 // Dev calls codefoundry.v1.PluginService.Dev.
@@ -608,6 +625,9 @@ type PluginServiceHandler interface {
 	Disable(context.Context, *connect.Request[v1.DisablePluginRequest]) (*connect.Response[v1.DisablePluginResponse], error)
 	// Restart re-reads the manifest and starts the plugin afresh, also from failed.
 	Restart(context.Context, *connect.Request[v1.RestartPluginRequest]) (*connect.Response[v1.RestartPluginResponse], error)
+	// SetSkill turns one of a plugin's skills on or off for every thread, running ones too.
+	// The choice outlives updates; an uninstall forgets it.
+	SetSkill(context.Context, *connect.Request[v1.SetPluginSkillRequest]) (*connect.Response[v1.SetPluginSkillResponse], error)
 	// Dev links a plugin folder (under the home directory) into the plugins directory as
 	// <name> and enables it, with consent as Enable. Dev plugins back off at most 2 s and
 	// never fail for crashing. dry_run only reads the folder's manifest.
@@ -730,6 +750,12 @@ func NewPluginServiceHandler(svc PluginServiceHandler, opts ...connect.HandlerOp
 		PluginServiceRestartProcedure,
 		svc.Restart,
 		connect.WithSchema(pluginServiceMethods.ByName("Restart")),
+		connect.WithHandlerOptions(opts...),
+	)
+	pluginServiceSetSkillHandler := connect.NewUnaryHandler(
+		PluginServiceSetSkillProcedure,
+		svc.SetSkill,
+		connect.WithSchema(pluginServiceMethods.ByName("SetSkill")),
 		connect.WithHandlerOptions(opts...),
 	)
 	pluginServiceDevHandler := connect.NewUnaryHandler(
@@ -898,6 +924,8 @@ func NewPluginServiceHandler(svc PluginServiceHandler, opts ...connect.HandlerOp
 			pluginServiceDisableHandler.ServeHTTP(w, r)
 		case PluginServiceRestartProcedure:
 			pluginServiceRestartHandler.ServeHTTP(w, r)
+		case PluginServiceSetSkillProcedure:
+			pluginServiceSetSkillHandler.ServeHTTP(w, r)
 		case PluginServiceDevProcedure:
 			pluginServiceDevHandler.ServeHTTP(w, r)
 		case PluginServiceReloadProcedure:
@@ -973,6 +1001,10 @@ func (UnimplementedPluginServiceHandler) Disable(context.Context, *connect.Reque
 
 func (UnimplementedPluginServiceHandler) Restart(context.Context, *connect.Request[v1.RestartPluginRequest]) (*connect.Response[v1.RestartPluginResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.PluginService.Restart is not implemented"))
+}
+
+func (UnimplementedPluginServiceHandler) SetSkill(context.Context, *connect.Request[v1.SetPluginSkillRequest]) (*connect.Response[v1.SetPluginSkillResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.PluginService.SetSkill is not implemented"))
 }
 
 func (UnimplementedPluginServiceHandler) Dev(context.Context, *connect.Request[v1.DevPluginRequest]) (*connect.Response[v1.DevPluginResponse], error) {

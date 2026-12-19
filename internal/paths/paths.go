@@ -249,6 +249,10 @@ func (p Paths) LoweredAudio() string { return filepath.Join(p.home, "audio-lower
 // microphone that is not connected.
 func (p Paths) InputNames() string { return filepath.Join(p.home, "input-names.json") }
 
+// PluginSkills is the plugin store's record of the plugin skills the user turned off
+// (internal/store/plugin/skills.go): a small file, so no table holds it.
+func (p Paths) PluginSkills() string { return filepath.Join(p.home, "plugin-skills.json") }
+
 // Ensure creates the home and logs directories with 0700 permissions and checks that
 // the socket path fits in sun_path.
 func (p Paths) Ensure() error {

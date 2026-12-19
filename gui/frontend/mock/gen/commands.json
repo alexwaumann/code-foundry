@@ -3658,6 +3658,52 @@
       "noPalette": true
     },
     {
+      "name": "plugin.skills.disable",
+      "title": "Turn Off Plugin Skill",
+      "description": "Take one of a plugin's skills from every thread, running ones too, while the plugin stays on. The choice outlives updates; uninstalling the plugin forgets it.",
+      "category": "Plugin",
+      "args": [
+        {
+          "name": "name",
+          "type": "ARG_TYPE_STRING",
+          "required": true,
+          "description": "Plugin name (code-foundry plugin list)",
+          "positional": true
+        },
+        {
+          "name": "skill",
+          "type": "ARG_TYPE_STRING",
+          "required": true,
+          "description": "The skill, as plugin list --json names it (skills[].name)",
+          "positional": true
+        }
+      ],
+      "noPalette": true
+    },
+    {
+      "name": "plugin.skills.enable",
+      "title": "Turn On Plugin Skill",
+      "description": "Give one of a plugin's skills back to every thread, running ones too, while the plugin is on. Skills are on unless turned off.",
+      "category": "Plugin",
+      "args": [
+        {
+          "name": "name",
+          "type": "ARG_TYPE_STRING",
+          "required": true,
+          "description": "Plugin name (code-foundry plugin list)",
+          "positional": true
+        },
+        {
+          "name": "skill",
+          "type": "ARG_TYPE_STRING",
+          "required": true,
+          "description": "The skill, as plugin list --json names it (skills[].name)",
+          "positional": true
+        }
+      ],
+      "noPalette": true
+    },
+    {
       "name": "plugin.uninstall",
       "title": "Uninstall Plugin",
       "description": "Disable a plugin, stop it, remove its threads (as thread remove does) and its package (for a dev plugin only the link, never your folder). Its data, secrets and consent stay for a reinstall; --purge deletes them too.",

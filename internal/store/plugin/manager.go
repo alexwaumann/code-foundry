@@ -23,6 +23,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/bus"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/fsx"
+	"github.com/alexwaumann/code-foundry/internal/pluginskills"
 	"github.com/alexwaumann/code-foundry/internal/proxyfetch"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin/registry"
 	"github.com/alexwaumann/code-foundry/pluginsdk"
@@ -137,6 +138,12 @@ type Options struct {
 	// take DefaultDevWatchInterval and DefaultDevBuildTimeout.
 	Shell                             string
 	DevWatchInterval, DevBuildTimeout time.Duration
+
+	// SkillsDir is the skills folder every thread's claude loads (paths.Paths.Claude's
+	// .claude/skills), where the enabled plugins' skills are copied (skills.go); "" places
+	// none. SkillChoices is the file of the skills the user turned off
+	// (paths.Paths.PluginSkills); "" keeps them in memory only.
+	SkillsDir, SkillChoices string
 }
 
 func (o *Options) defaults() {
@@ -236,6 +243,13 @@ type Manager struct {
 
 	// devw is the watched dev plugins (devwatch.go).
 	devw devWatchState
+
+	// skillOff and skillSyncIssues (guarded by mu) are the skills the user turned off and what
+	// went wrong putting skills in place, by plugin; skillBatch (opMu) holds syncSkills
+	// back during a reload, which syncs once at its end (skills.go).
+	skillOff        skillChoices
+	skillSyncIssues map[string][]string
+	skillBatch      bool
 }
 
 var _ Store = (*Manager)(nil)
@@ -253,6 +267,9 @@ type entry struct {
 	warnings []string
 	regErr   string
 	row      row
+	// skills are the package's skills (skills.go); skillIssues what is wrong with the others.
+	skills      []pluginskills.Skill
+	skillIssues []string
 
 	state         State
 	pid           int
@@ -302,6 +319,9 @@ func New(opts Options) (*Manager, error) {
 // Start scans the plugins dir, loads the user's choices and starts every enabled plugin
 // (in parallel, without waiting for them).
 func (m *Manager) Start(ctx context.Context) error {
+	if err := m.loadSkillChoices(); err != nil {
+		m.log.Warn("plugin: skill switches", "err", err)
+	}
 	// The last session environments first: a plugin starting now may push a newer one.
 	if err := m.loadEnvironments(ctx); err != nil {
 		m.log.Warn("plugin: saved session environments", "err", err)
@@ -356,9 +376,12 @@ func (m *Manager) publicLocked(e *entry) Plugin {
 		p.DevBuild.Command = devBuildCommand(e.row.DevBuild, e.manifest.FrontendOnly())
 	}
 	if e.loadErr == "" && e.row.ConsentedAt.IsZero() {
-		p.NeedsConsent, p.Consent = true, ConsentText(e.manifest, cmp.Or(e.row.Origin, m.currentOriginLocked(e.name)))
+		p.NeedsConsent, p.Consent = true, ConsentText(e.manifest, cmp.Or(e.row.Origin, m.currentOriginLocked(e.name)), len(e.skills))
 	}
+	p.Skills = m.skillsLocked(e)
 	p.Issues = slices.Clone(e.warnings)
+	p.Issues = append(p.Issues, e.skillIssues...)
+	p.Issues = append(p.Issues, m.skillSyncIssues[e.name]...)
 	if e.regErr != "" {
 		p.Issues = append(p.Issues, e.regErr)
 	}
@@ -405,6 +428,9 @@ type found struct {
 	manifest  pluginsdk.Manifest
 	warnings  []string
 	err       error
+	// skills and skillIssues are read with the manifest (readSkills).
+	skills      []pluginskills.Skill
+	skillIssues []string
 }
 
 // discover scans Dir: every directory (or symlink to one) not starting with a dot.
@@ -432,6 +458,7 @@ func (m *Manager) discover() (map[string]found, error) {
 			if (f.err == nil || updateNeed(f.err) != "") && f.manifest.Name != name {
 				f.err = fmt.Errorf("the directory is %q but plugin.json names %q", name, f.manifest.Name)
 			}
+			readSkills(&f)
 		}
 		out[name] = f
 	}
@@ -480,6 +507,14 @@ func (m *Manager) reloadLocked(ctx context.Context) error {
 	if m.isClosed() {
 		return ErrClosed
 	}
+	// One sync for every plugin at the end, so no skill goes and comes back on the way.
+	if !m.skillBatch {
+		m.skillBatch = true
+		defer func() {
+			m.skillBatch = false
+			m.syncSkills()
+		}()
+	}
 	pkgs, err := m.discover()
 	if err != nil {
 		return err
@@ -527,6 +562,7 @@ func (m *Manager) reloadLocked(ctx context.Context) error {
 // its actor. opMu held.
 func (m *Manager) apply(ctx context.Context, name string, f found, r row, restart bool) {
 	defer m.syncDevWatch(name)
+	defer m.syncSkills()
 	r.Name = name
 	m.mu.Lock()
 	e, ok := m.entries[name]
@@ -538,6 +574,7 @@ func (m *Manager) apply(ctx context.Context, name string, f found, r row, restar
 	changed := e.bundle != f.bundle || e.dir != f.dir || !reflect.DeepEqual(e.manifest, f.manifest) || (e.loadErr == "") != (f.err == nil)
 	e.bundle = f.bundle
 	e.link, e.dir, e.dev, e.manifest, e.warnings, e.row = f.link, f.dir, f.dev, f.manifest, f.warnings, r
+	e.skills, e.skillIssues = f.skills, f.skillIssues
 	e.loadErr, e.needs = "", updateNeed(f.err)
 	switch {
 	case f.err == nil:
@@ -671,7 +708,7 @@ func (m *Manager) enableLocked(ctx context.Context, name string, consent bool, s
 	}
 	asks := r.ConsentedAt.IsZero()
 	if asks {
-		text := ConsentText(mf, r.Origin)
+		text := ConsentText(mf, r.Origin, len(e.skills))
 		if !consent {
 			return EnableResult{Plugin: m.public(name), NeedsConsent: true, Consent: text}, nil
 		}
@@ -685,7 +722,7 @@ func (m *Manager) enableLocked(ctx context.Context, name string, consent bool, s
 	}
 	m.mu.Lock()
 	e.row = r
-	f := found{link: e.link, dir: e.dir, dev: e.dev, manifest: e.manifest, warnings: e.warnings, bundle: e.bundle}
+	f := found{link: e.link, dir: e.dir, dev: e.dev, manifest: e.manifest, warnings: e.warnings, bundle: e.bundle, skills: e.skills, skillIssues: e.skillIssues}
 	m.mu.Unlock()
 	if asks {
 		e.logs.add("host", "", "enabled with your consent, from "+originWords(r.Origin))
@@ -718,6 +755,7 @@ func (m *Manager) Disable(ctx context.Context, name string) (Plugin, error) {
 		return Plugin{}, err
 	}
 	m.update(name, nil, func(e *entry) { e.row = r })
+	m.syncSkills()
 	m.unregister(name)
 	m.stopActor(e, StateDisabled)
 	m.syncDevWatch(name)
@@ -815,12 +853,17 @@ func (m *Manager) dev(ctx context.Context, dir string, consent, dryRun, force bo
 	}
 	r := rows[name]
 	needs := took != nil || r.ConsentedAt.IsZero()
-	text := ConsentText(mf, origin)
+	probe := found{dir: real, manifest: mf}
+	readSkills(&probe)
+	text := ConsentText(mf, origin, len(probe.skills))
 	if took != nil {
 		text += takeoverConsent(name, took)
 	}
 	if dryRun || (needs && !consent) {
-		p := Plugin{Name: name, Dir: real, Dev: true, DevPath: real, Manifest: mf, Issues: warnings, State: StateDisabled, NeedsConsent: needs}
+		p := Plugin{Name: name, Dir: real, Dev: true, DevPath: real, Manifest: mf, Issues: append(slices.Clone(warnings), probe.skillIssues...), State: StateDisabled, NeedsConsent: needs}
+		for _, s := range probe.skills {
+			p.Skills = append(p.Skills, Skill{Name: s.Name, Folder: s.Folder, Description: s.Description, Enabled: true})
+		}
 		if cur, ok := m.Snapshot().Plugin(name); ok {
 			p.State, p.Enabled = cur.State, cur.Enabled
 		}
@@ -831,7 +874,7 @@ func (m *Manager) dev(ctx context.Context, dir string, consent, dryRun, force bo
 	}
 	if shown != "" {
 		// Enabling re-reads plugin.json after linking: bind it to the manifest checked here.
-		shown = command.ConfirmDigest(ConsentText(mf, origin))
+		shown = command.ConfirmDigest(ConsentText(mf, origin, len(probe.skills)))
 	}
 	took, err = m.claimLocked(ctx, name, origin, force)
 	if err != nil {

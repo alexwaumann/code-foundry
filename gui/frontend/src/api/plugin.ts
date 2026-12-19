@@ -130,6 +130,15 @@ export interface PluginView {
   heldUpdate: HostNeedView | null;
   /** Its wake sources (manifest wakes): name and title. A snooze can wait on one (docs/notes/snooze-until-event.md). */
   wakes: { name: string; title: string }[];
+  /** The skills it teaches every thread while enabled, by name: each one's switch. */
+  skills: PluginSkillView[];
+}
+
+/** One of a plugin's skills: what threads call it (no slash), its description and the user's switch. */
+export interface PluginSkillView {
+  name: string;
+  description: string;
+  enabled: boolean;
 }
 
 /**
@@ -196,6 +205,7 @@ export function toPluginView(p: Plugin): PluginView {
     updateRegistry: p.updateRegistry,
     heldUpdate: toHostNeed(p.heldUpdate),
     wakes: p.wakes.map((w) => ({ name: w.name, title: w.title })),
+    skills: p.skills.map((k) => ({ name: k.name, description: k.description, enabled: k.enabled })),
   };
 }
 
