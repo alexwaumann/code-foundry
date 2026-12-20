@@ -160,31 +160,48 @@ func (e *env) setupEnded(id string, want SetupPhase) Thread {
 }
 
 // waitPidIn waits for a pid in the file.
+// waitPidIn waits for the pid a process writes to path. Nothing tells of a file being
+// written, so it looks again every few milliseconds; go test's timeout guards a hang.
 func waitPidIn(t *testing.T, path string) int {
 	t.Helper()
-	deadline := time.Now().Add(10 * time.Second)
-	for time.Now().Before(deadline) {
+	for {
 		if b, err := os.ReadFile(path); err == nil {
 			if pid, err := strconv.Atoi(strings.TrimSpace(string(b))); err == nil {
 				return pid
 			}
 		}
-		time.Sleep(5 * time.Millisecond)
+		select {
+		case <-t.Context().Done():
+			t.Fatalf("no pid in %s", path)
+		case <-time.After(5 * time.Millisecond):
+		}
 	}
-	t.Fatalf("no pid in %s", path)
-	return 0
 }
 
+// waitProcessGone waits for pid, not a child of the test, to exit: the kernel says so
+// (kqueue's EVFILT_PROC). go test's timeout guards one that never does.
 func waitProcessGone(t *testing.T, pid int) {
 	t.Helper()
-	deadline := time.Now().Add(5 * time.Second)
-	for time.Now().Before(deadline) {
-		if errors.Is(syscall.Kill(pid, 0), syscall.ESRCH) {
-			return
-		}
-		time.Sleep(5 * time.Millisecond)
+	kq, err := syscall.Kqueue()
+	if err != nil {
+		t.Fatal(err)
 	}
-	t.Errorf("process %d outlived the cancel", pid)
+	defer syscall.Close(kq)
+	ev := []syscall.Kevent_t{{Ident: uint64(pid), Filter: syscall.EVFILT_PROC, Flags: syscall.EV_ADD | syscall.EV_ONESHOT, Fflags: syscall.NOTE_EXIT}}
+	for {
+		n, err := syscall.Kevent(kq, ev, ev, nil)
+		switch {
+		case errors.Is(err, syscall.EINTR):
+			continue
+		case errors.Is(err, syscall.ESRCH): // gone before it was watched
+			return
+		case err != nil:
+			t.Fatal(err)
+		case n > 0 && ev[0].Flags&syscall.EV_ERROR != 0 && syscall.Errno(ev[0].Data) != syscall.ESRCH:
+			t.Fatal(syscall.Errno(ev[0].Data))
+		}
+		return
+	}
 }
 
 // A cancel during a real `git worktree add`, half way through its checkout: git is
