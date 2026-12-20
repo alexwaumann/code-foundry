@@ -83,7 +83,7 @@ plugins:
 
 .PHONY: all gen build check check-unlocked attest go-check go-lint go-test frontend-check frontend-deps bun-version gui-dist-stub pagelib pagelib-check \
         dev drive gui-build gui-drive gui-dev gui-e2e gui-mock mockgen mockgen-check ghostty-vt whisper-cpp ripgrep package release promote clean fuzz \
-        guide-eval guide-eval-compare sweep-install sweep-uninstall sweep-status
+        guide-eval guide-eval-compare sweep-install sweep-uninstall sweep-status starve
 
 all: build
 
@@ -178,6 +178,12 @@ check-unlocked:
 	@$(MAKE) --no-print-directory go-check
 	@if scripts/check-scope.sh frontend; then $(MAKE) --no-print-directory frontend-check; fi
 	@scripts/attest.sh record
+
+## starve: the whole check, round after round, at background priority, to find a test that
+## fails only on a slow machine (docs/notes/slow-suite.md). Not part of check; it takes no slot
+## and slows nobody else's. STARVE_ROUNDS=3 (stops at the first red), STARVE_LOGS=<dir>.
+starve:
+	@scripts/starve-check.sh
 
 ## attest: post a "local-check" commit status on the pushed HEAD, provided its tree is the
 ## one `make check` last passed on and every commit the branch adds has a conventional
