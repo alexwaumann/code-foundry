@@ -170,8 +170,10 @@ func (e *env) restart(mutate ...func(*Options)) {
 	e.open(mutate...)
 }
 
+// ctx is a call's context: it ends with the test. A call that should return does, however
+// busy the machine; go test's timeout guards one that hangs.
 func (e *env) ctx() context.Context {
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithCancel(context.Background())
 	e.t.Cleanup(cancel)
 	return ctx
 }
