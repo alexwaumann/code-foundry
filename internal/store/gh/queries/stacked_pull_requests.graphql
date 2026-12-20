@@ -1,0 +1,11 @@
+# The open pull requests based on a branch, forks' included: GitHub closes them when the
+# branch is deleted (MergePullRequest with the branch deleted).
+query StackedPullRequests($owner: String!, $name: String!, $base: String!) {
+  rateLimit { ...RateLimitFields }
+  repository(owner: $owner, name: $name) {
+    pullRequests(baseRefName: $base, states: OPEN, first: 100) {
+      totalCount
+      nodes { id number }
+    }
+  }
+}

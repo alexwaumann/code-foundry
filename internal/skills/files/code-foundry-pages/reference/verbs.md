@@ -12,7 +12,7 @@ arguments in camelCase (all of them: the code-foundry-plugin skill's `pages.md`)
 
 | Action | Args |
 |---|---|
-| `pr.merge` (asks first) | `repo` owner/name, `number`, `method` merge, squash or rebase, `headSha` (needed) the commit whose checks the user sees: in a detail the `headSha` of its commit part, never of its summary; in a list that of the row; `deleteBranch` |
+| `pr.merge` (asks first) | `repo` owner/name, `number`, `method` merge, squash or rebase, `headSha` (needed) the commit whose checks the user sees: in a detail the `headSha` of its commit part, never of its summary; in a list that of the row; `deleteBranch` (open pull requests based on the branch move to the merged one's base first) |
 | `pr.auto-merge` (asks first) | `repo`, `number`, `method`, `headSha` as for a merge; or `off` true |
 | `pr.review` | `repo`, `number`, `verdict` approve, comment or request-changes, `body`, `headSha` as for a merge |
 | `pr.comment` | `repo`, `number`, `body` |

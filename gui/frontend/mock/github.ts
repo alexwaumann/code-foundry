@@ -437,6 +437,10 @@ export class GhWorld {
       addAuthored: (pr) => {
         this.openedPullRequest(pr);
       },
+      basedOn: (slug, branch) => {
+        const all = [...this.listed(), ...this.dashboard.projectOpen.pullRequests];
+        return [...new Map(all.filter((p) => p.repoSlug.toLowerCase() === slug.toLowerCase() && p.baseRef === branch && p.state === PullRequestState.OPEN).map((p) => [p.number, p])).values()];
+      },
       landed: (slug, headRef, baseRef) => {
         this.lookup.landed?.(slug, headRef, baseRef);
       },

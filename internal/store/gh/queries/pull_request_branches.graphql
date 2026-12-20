@@ -1,0 +1,13 @@
+# Whether a pull request's branches are still there, a deleted one being null: why GitHub does
+# not reopen it (SetPullRequestClosed).
+query PullRequestBranches($owner: String!, $name: String!, $number: Int!) {
+  rateLimit { ...RateLimitFields }
+  repository(owner: $owner, name: $name) {
+    pullRequest(number: $number) {
+      baseRefName
+      headRefName
+      baseRef { name }
+      headRef { name }
+    }
+  }
+}

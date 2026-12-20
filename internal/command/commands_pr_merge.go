@@ -36,7 +36,7 @@ func mergeCommand(b GhBackend, slug, number ArgSpec) Command {
 		JSON:        reflect.TypeFor[*pageapi.MergeOutcome](),
 		Args: []ArgSpec{slug, number,
 			{Name: "method", Type: Enum, Enum: []string{"merge", "squash", "rebase"}, Required: true, Description: "How to merge: a merge commit, squash, or rebase"},
-			{Name: "delete-branch", Type: Bool, Description: "Delete the head branch on GitHub (origin) after the merge; never a fork's, the default or the base branch, nor local branches or worktrees"},
+			{Name: "delete-branch", Type: Bool, Description: "Delete the head branch on GitHub (origin) after the merge; never a fork's, the default or the base branch, nor local branches or worktrees. Open pull requests based on it are moved to the merged one's base first; if one cannot be, the branch stays"},
 			{Name: "head-sha", Type: String, Required: true, Description: "Merge only if the head is still this commit (full SHA): refused when the pull request changed since you looked"},
 		},
 		Confirm:      "Merge #{number} in {repo} with {method}?",

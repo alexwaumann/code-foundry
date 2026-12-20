@@ -4617,7 +4617,7 @@
         {
           "name": "delete-branch",
           "type": "ARG_TYPE_BOOL",
-          "description": "Delete the head branch on GitHub (origin) after the merge; never a fork's, the default or the base branch, nor local branches or worktrees"
+          "description": "Delete the head branch on GitHub (origin) after the merge; never a fork's, the default or the base branch, nor local branches or worktrees. Open pull requests based on it are moved to the merged one's base first; if one cannot be, the branch stays"
         },
         {
           "name": "head-sha",

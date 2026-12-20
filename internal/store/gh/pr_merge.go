@@ -24,8 +24,9 @@ const queryMergePullRequest = "merge_pull_request"
 // segment).
 const restGitRef = "repos/%s/%s/git/refs/heads/%s"
 
-// branchDeleteTimeout bounds the branch delete after a merge. It runs even when the
-// caller has gone (the merge happened, and the user asked for the delete).
+// branchDeleteTimeout bounds the branch delete after a merge, and what comes before it
+// (moveStacked). Both run even when the caller has gone (the merge happened, and the user
+// asked for the delete).
 const branchDeleteTimeout = 30 * time.Second
 
 // MergePullRequest implements Service. The pull request must be open and not a draft,
@@ -228,7 +229,7 @@ func repeatMerge(m writeMemo[mergeMemo], r MergeRequest, err error) (MergeResult
 }
 
 // finishMerge runs on the worker: it deletes the head branch on GitHub when asked and
-// allowed, writes the message, and remembers the complete result for repeats.
+// allowed, once no open pull request is based on it any more (moveStacked), writes the message, and remembers the complete result for repeats.
 func (s *Store) finishMerge(ctx context.Context, k fullKey, d *FullPullRequest, r MergeRequest, res MergeResult) MergeResult {
 	pr := d.PullRequest
 	if !res.Merged {
@@ -247,9 +248,17 @@ func (s *Store) finishMerge(ctx context.Context, k fullKey, d *FullPullRequest, 
 		case keepBranch(d) != "":
 			res.Message += fmt.Sprintf("; kept %s: %s", remote, keepBranch(d))
 		default:
-			ctx, cancel := context.WithTimeout(ctx, branchDeleteTimeout)
-			err := s.deleteBranch(ctx, k, pr.HeadRef)
+			mctx, cancel := context.WithTimeout(ctx, branchDeleteTimeout)
+			moved, err := s.moveStacked(mctx, k, pr.HeadRef, pr.BaseRef)
 			cancel()
+			if len(moved) > 0 {
+				res.Message += fmt.Sprintf("; moved %s to %s", numbers(moved), pr.BaseRef)
+			}
+			if err == nil {
+				dctx, cancel := context.WithTimeout(ctx, branchDeleteTimeout)
+				err = s.deleteBranch(dctx, k, pr.HeadRef)
+				cancel()
+			}
 			if err != nil {
 				s.log.Warn("gh head branch delete failed", "pr", k.String(), "branch", pr.HeadRef, "err", err)
 				res.Message += fmt.Sprintf("; kept %s: %v", remote, err)
