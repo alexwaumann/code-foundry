@@ -37,7 +37,7 @@ export function Checkout({ model, given }: { model: ViewContext & Required<Pick<
   const beside = useWidthOver(BESIDE);
   const height = useHeight();
   const look = useLook();
-  const { act, problem } = useAct();
+  const { act, problem, setProblem } = useAct();
   const [query, setQuery] = useDraft("filter", "");
   const [folded, setFolded] = usePreference<boolean | null>("folded", null);
   const [commitsOpen, setCommitsOpen] = usePreference("commits", false);
@@ -128,7 +128,7 @@ export function Checkout({ model, given }: { model: ViewContext & Required<Pick<
   return <main>
     {!hide.includes("compare") && <CompareBar projectId={projectId} base={base} head={head} names={names} wide={beside} look={look} onSides={setSides}
       onAll={visit ? () => go(allChanges(visit)) : undefined} />}
-    {problem && <Notice>{problem}</Notice>}
+    {problem && <Notice onDismiss={() => setProblem("")}>{problem}</Notice>}
     {data && error && <Notice>Refresh failed: {error}</Notice>}
     {body()}
   </main>;

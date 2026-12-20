@@ -34,7 +34,7 @@ export function Checkout({ model, given }) {
     const beside = useWidthOver(BESIDE);
     const height = useHeight();
     const look = useLook();
-    const { act, problem } = useAct();
+    const { act, problem, setProblem } = useAct();
     const [query, setQuery] = useDraft("filter", "");
     const [folded, setFolded] = usePreference("folded", null);
     const [commitsOpen, setCommitsOpen] = usePreference("commits", false);
@@ -104,5 +104,5 @@ export function Checkout({ model, given }) {
             return shown();
         return _jsxs("div", { className: beside ? "columns" : "stack", children: [!hide.includes("files") && _jsx(FileList, { files: listed.items, current: found?.path, onPick: pick, beside: beside, height: height, query: query, onQuery: setQuery, folded: folded, onFold: setFolded, totals: listed.totals, notes: notes, footHeight: commits.length ? commitsHeight(commits.length, height, beside, commitsOpen) : 0, foot: log && commits.length > 0 && _jsx(CommitList, { log: log, current: visit?.sha, open: commitsOpen, onOpen: setCommitsOpen, onPick: pickCommit, beside: beside, height: height }) }, String(beside)), _jsxs("div", { className: "right", children: [visit && _jsx(CommitBand, { projectId: projectId, worktree: worktree, sha: visit.sha, commit: commits.find(({ commit }) => commit === visit.sha), onUrl: (url) => void act(view.invoke("url.open", { url })) }, visit.sha), shown()] })] });
     }
-    return _jsxs("main", { children: [!hide.includes("compare") && _jsx(CompareBar, { projectId: projectId, base: base, head: head, names: names, wide: beside, look: look, onSides: setSides, onAll: visit ? () => go(allChanges(visit)) : undefined }), problem && _jsx(Notice, { children: problem }), data && error && _jsxs(Notice, { children: ["Refresh failed: ", error] }), body()] });
+    return _jsxs("main", { children: [!hide.includes("compare") && _jsx(CompareBar, { projectId: projectId, base: base, head: head, names: names, wide: beside, look: look, onSides: setSides, onAll: visit ? () => go(allChanges(visit)) : undefined }), problem && _jsx(Notice, { onDismiss: () => setProblem(""), children: problem }), data && error && _jsxs(Notice, { children: ["Refresh failed: ", error] }), body()] });
 }

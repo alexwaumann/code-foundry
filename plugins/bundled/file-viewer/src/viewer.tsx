@@ -82,7 +82,7 @@ function Shown({ model, path, location, file, error }: { model: ViewContext; pat
       onEditor={() => void act(open.editor(path, line()))} onFinder={() => void act(open.finder(path))}>
       {there && [needs === "address" ? details.of === shown && details.text : lines, formatSize(file.size), ago(file.modifiedAt, now)].filter(Boolean).join(" · ")}
     </Header>
-    {problem && <Notice>{problem}</Notice>}
+    {problem && <Notice onDismiss={() => setProblem("")}>{problem}</Notice>}
     {there && (error || read && text.error) && <Notice>{error || text.error}</Notice>}
     {there && read && !read.binary && !whole && <Notice>
       {read.start > 0 ? `The last ${formatSize(read.end - read.start)} of ${formatSize(read.size)}` : `The first ${formatSize(read.end)} of ${formatSize(read.size)}`}

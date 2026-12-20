@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { Info, type LucideIcon } from "@cf/icons";
+import { Info, X, type LucideIcon } from "@cf/icons";
+import { IconButton } from "./buttons.js";
 
 /** A tab with nothing to draw: what is the matter, and what can be done. */
 export function State({ icon: Icon, title, detail, children }: { icon: LucideIcon; title: string; detail?: string; children?: ReactNode }) {
@@ -8,6 +9,7 @@ export function State({ icon: Icon, title, detail, children }: { icon: LucideIco
   </div>;
 }
 
-export function Notice({ children }: { children: ReactNode }) {
-  return <div className="notice text-caption-sm"><Info />{children}</div>;
+/** A line over the body. With `onDismiss` the reader can take it away: nothing else ends what it says. */
+export function Notice({ children, onDismiss }: { children: ReactNode; onDismiss?: () => void }) {
+  return <div className="notice text-caption-sm"><Info />{children}{onDismiss && <IconButton icon={X} label="Dismiss" onClick={onDismiss} />}</div>;
 }

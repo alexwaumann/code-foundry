@@ -83,7 +83,7 @@ export function PullRequest({ target, threadId, given }: { target: PullRequestTa
       <Layout look={look} />
       <Review target={target} head={data?.headSha || commit?.sha} onProblem={setProblem} />
     </div>
-    {problem && <Notice>{problem}</Notice>}
+    {problem && <Notice onDismiss={() => setProblem("")}>{problem}</Notice>}
     {data?.truncated && <Notice>The diff is over 4 MiB: showing its first {count(totals.files, "file")}. <button type="button" className="link" onClick={onGitHub}>Open on GitHub</button></Notice>}
     {data && error && <Notice>Could not refresh: {error}</Notice>}
     {body()}
