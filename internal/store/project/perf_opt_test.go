@@ -7,7 +7,6 @@ import (
 	"path/filepath"
 	"sync/atomic"
 	"testing"
-	"time"
 )
 
 // CreateWorktree registers the new worktree directly and waits only for that new
@@ -59,7 +58,7 @@ func TestResolveBaseUnchangedSkipsStatusFanout(t *testing.T) {
 	if err := h.store.sched.wait(ctx, jobKey{kind: jobBase, projectID: r.ID}); err != nil {
 		t.Fatal(err)
 	}
-	time.Sleep(100 * time.Millisecond)
+	h.settle()
 	if got := cr.count("status") - before; got != 0 {
 		t.Fatalf("unchanged resolveBase triggered %d status runs, want 0", got)
 	}
@@ -104,13 +103,13 @@ func TestFetchCoalescesWatcherBurst(t *testing.T) {
 		}
 	}
 	h.fsChanged() // flush setup changes into fakeStream baseline
-	time.Sleep(200 * time.Millisecond)
+	h.settle()
 
 	// No-op fetch: 0 reconciles, 0 status runs.
 	beforeStatus, beforeWT := cr.count("status"), cr.count("worktree")
 	h.store.fetch(ctx, r.ID)
 	h.fsChanged()
-	time.Sleep(200 * time.Millisecond)
+	h.settle()
 	if got := cr.count("worktree") - beforeWT; got != 0 {
 		t.Fatalf("no-op fetch triggered %d reconciles, want 0", got)
 	}
@@ -129,15 +128,12 @@ func TestFetchCoalescesWatcherBurst(t *testing.T) {
 	h.store.fetch(ctx, r.ID)
 	beforeFER := cr.count("for-each-ref")
 	h.fsChanged()
-	eventually(t, "moved fetch updates all 5 worktrees", 5*time.Second, func() bool {
-		for _, w := range h.store.Snapshot().Projects[0].Worktrees {
-			if w.Status.BaseBehind != 1 {
-				return false
-			}
-		}
-		return true
-	})
 	h.settle()
+	for _, w := range h.store.Snapshot().Projects[0].Worktrees {
+		if w.Status.BaseBehind != 1 {
+			t.Fatalf("%s after the moved fetch: %+v", w.Path, w.Status)
+		}
+	}
 	if got := cr.count("worktree") - beforeWT; got != 0 {
 		t.Fatalf("moved fetch triggered %d reconciles, want 0", got)
 	}
@@ -323,14 +319,14 @@ func TestRemoteFeatureRefUpdatesOnlyMatchingWorktree(t *testing.T) {
 		t.Fatal(err)
 	}
 	h.fsChanged() // flush setup changes into fakeStream baseline
-	time.Sleep(200 * time.Millisecond)
+	h.settle()
 
 	// Push feat: only refs/remotes/origin/feat changes (origin/main is unchanged).
 	before := cr.count("status")
 	git(t, feat.Path, "push", "-q", "origin", "feat")
 	h.fsChanged()
 	h.waitFor("feat ahead cleared after push", worktreeUpdated(feat.Path, func(w Worktree) bool { return w.Status.Ahead == 0 }))
-	time.Sleep(150 * time.Millisecond)
+	h.settle()
 	if got := cr.count("status") - before; got != 1 {
 		t.Fatalf("pushing feature branch ran status %d times across 3 worktrees, want 1", got)
 	}
