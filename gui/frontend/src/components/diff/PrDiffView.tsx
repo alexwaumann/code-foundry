@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Tip } from "@/components/ui/tooltip";
 import { useHeight, useWidth } from "@/lib/useWidth";
-import { setTabParams } from "@/shell/host";
+import { retitleTab, setTabParams } from "@/shell/host";
 import { openUrl, pullRequestDetailResource, pullRequestKey, usePullRequestDetail } from "@/stores/gh";
 import { pullRequestAt, usePullRequestsStore } from "@/stores/pullRequests";
 import { pullRequestDiffResource, pullRequestFileLoader, refreshPullRequestDiff } from "@/stores/prDiff";
@@ -237,6 +237,9 @@ export function PrDiffView({ tabId, target, review }: { tabId: string; target: P
   useEffect(() => pullRequestDetailResource.watch(key), [key]);
   const ready = pullRequestDetailResource.store((s) => s.entries[key]?.data != null || s.entries[key]?.error != null);
   const base = usePullRequestsStore((s) => pullRequestAt(s, key)?.baseRef ?? "");
+  // A plugin's page that was here may have named the tab after the file it showed.
+  const { title } = prDiffTab(target);
+  useEffect(() => { retitleTab("current", tabId, title); }, [tabId, title]);
   const head = usePullRequestsStore((s) => pullRequestAt(s, key)?.headRef ?? "");
   const url = usePullRequestsStore((s) => pullRequestAt(s, key)?.url ?? "") || pullRequestUrl(target);
   const [ref, width] = useWidth(PR_RAIL_MIN);

@@ -118,6 +118,20 @@ describe("a pull request's diff tab", () => {
     expect(diffTab()?.title).toBe("Diff #145");
   });
 
+  it("has its own name again after a plugin's page named it after a file", async () => {
+    await openDiff();
+    cleanup();
+    const { retitleTab } = await import("@/shell/host");
+    await act(async () => {
+      retitleTab("current", diffTab()?.id ?? "", "Diff #145 · mod8.ts");
+      await layoutSettled();
+    });
+    expect(diffTab()?.title).toBe("Diff #145 · mod8.ts");
+    renderPrPanel();
+    await settle(3);
+    expect(diffTab()?.title).toBe("Diff #145");
+  });
+
   it("the bar's Review is the pull request's: small, at the right end, opening the same review dialog, whose submit reviews that pull request", async () => {
     await openDiff(139);
     const slot = screen.getByTestId("pr-diff-review-slot");
