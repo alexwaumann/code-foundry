@@ -40,7 +40,9 @@ export default defineConfig({
     baseURL: `http://127.0.0.1:${String(VITE_PORT)}`,
     viewport: { width: 1280, height: 800 },
     colorScheme: "dark",
-    trace: "retain-on-failure",
+    // No screenshots in the trace: the film of every test holds macOS window surfaces until the
+    // browser closes, and the whole suite's took the display server down (docs/notes/e2e-surfaces.md).
+    trace: { mode: "retain-on-failure", screenshots: false, snapshots: true, sources: true },
   },
   // WebKit only: it is what WKWebView (the Wails window) runs, and the app runs nowhere
   // else. A Chromium pass used to double the run and was the flakier of the two.

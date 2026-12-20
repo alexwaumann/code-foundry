@@ -32,7 +32,8 @@ export default defineConfig({
     baseURL: process.env.LIVE_APP_URL ?? driveUrl(),
     viewport: { width: 1200, height: 720 },
     colorScheme: "dark",
-    trace: "retain-on-failure",
+    // No film: see playwright.config.ts.
+    trace: { mode: "retain-on-failure", screenshots: false, snapshots: true, sources: true },
   },
   // WebKit is what the Wails window (WKWebView) runs.
   // deviceScaleFactor 1 keeps the screenshots small.
