@@ -10,6 +10,8 @@ const patch = (to: string) => `diff --git a/a.ts b/a.ts\n--- a/a.ts\n+++ b/a.ts\
 
 async function openPage() {
   const sdk = await loadSDK();
+  // The hook loads it with its first read: here, so that no wait below is for the parser to load.
+  await import("./code/patchFiles");
   const page = { ...sdk, base: sha("0"), files: {} as Record<string, object>, truncated: false, patch, fail: null as string | null, code: undefined as string | undefined };
   sdk.post.mockImplementation((data) => {
     const { type, id, command, args } = data as { type: string; id: number; command: string; args: { headSha: string; baseSha?: string; part: number; path: string } };

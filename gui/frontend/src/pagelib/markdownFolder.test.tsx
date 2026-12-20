@@ -12,6 +12,8 @@ const snap = {
 
 async function openPage() {
   const sdk = await loadSDK();
+  // `Markdown` loads it when first drawn: here, so that no wait below is for the parser to load.
+  await import("./MarkdownBody");
   sdk.deliver("snapshot", snap);
   const last = (type: string) => sdk.sent(type).at(-1) as unknown as { id: number; command: string; args: object };
   return {
