@@ -20,8 +20,7 @@ model, nodes and inline HTML. Each WatchSurface cursor sends the files on
 entry, reconnect and reload. The shell caches them only for that stream.
 GetSurface and the action index stay free of asset bytes.
 
-Only frontend-only instances receive the direct event and host command
-bridge. Executables keep their existing permissions and event handlers. A
+A page has the app's operations with a backend too (`backend-pages.md`). A
 document can request only the current view's exposed event keys. The host
 resolves the action and data using the model version.
 

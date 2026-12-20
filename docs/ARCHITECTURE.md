@@ -1871,12 +1871,13 @@ built: `docs/notes/plugins-1-core.md` through `plugins-14-flag-guidance.md`.
   An operation declared `WhileOpen` is told how long its page lives (`plugin.OpenPage`): for a
   plugin's page that is its surface, for a trusted HTML file the stream the window keeps while
   it shows the file (`PageService.HoldArtifact`).
-* **[Live resources](notes/plugin-resources.md).** Frontend-only pages can
-  read or watch typed GitHub snapshots. The daemon
+* **[Live resources](notes/plugin-resources.md).** Every page can read or watch
+  typed snapshots, also one of a plugin with a backend (`page_open.go`). The daemon
   shares matching queries across pages and stops work when the
   last subscription ends. The GitHub store owns caching and polling.
 * **[Page actions](notes/plugin-page-actions.md).** An interactive page
-  invokes a page operation from a gesture. The app handles confirmations
+  invokes page operations from a gesture. The native view says which input a
+  message came just after, and `pageGesture.ts` how long it counts. The app handles confirmations
   in the originating window. Approval is single-use and bound to the
   live page, revision and normalized arguments.
 * **[Page requests](notes/plugin-backend-requests.md).** An executable can

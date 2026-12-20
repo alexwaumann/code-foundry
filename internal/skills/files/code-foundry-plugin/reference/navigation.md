@@ -272,7 +272,7 @@ board and each thread's detail view have independent keys. Pick a stable key
 such as `review.42` with 1–64 ASCII letters, digits, dots, underscores or hyphens.
 Start with a letter or digit. Avoid timestamps and random IDs on each click.
 
-In a frontend-only view, invoke directly from a click or key press.
+Invoke from a click or key press in the page.
 
 ```js
 import { view } from '@cf/view'
@@ -303,10 +303,7 @@ with thread** or choose **Detach**. Closing the plugin leaves the terminal
 alone. Opening the same task after detach starts a separate shell. These
 operations expose no terminal ID, shell input or output.
 
-In an executable plugin, handle a surface action in Go. Use the instance
-from `SurfaceOpen`.
-For a packaged page backed by Go, use the usual declared event button and
-`view.act(key)` to reach that action.
+A backend can do the same for a surface, with the instance from `SurfaceOpen`:
 
 ```go
 state, err := h.Companion(ctx, instance, pluginsdk.CompanionOpen, "review.42")

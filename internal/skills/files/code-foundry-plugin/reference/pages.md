@@ -121,19 +121,20 @@ same for every plugin page and trusted HTML file. An empty optional field is lef
 | The other `git.*` reads | One checkout, its diff, files, commits, branches. See `git.md`. |
 | `pr.checks` | `{ repo: "owner/repo", number: 123 }`. Omit both fields to use the linked thread's pull request. Also to watch. |
 
-Only a frontend-only plugin's page and a self-contained file have these reads and the commands below.
-In a plugin with a backend, Go reads, watches and acts for the page
-([how](#pair-a-packaged-frontend-with-a-go-backend)).
+Every plugin's page has these reads and the commands below, with a backend or without, and so has a
+self-contained file.
 
 `reads.md` has the reads of pull requests and repositories, how to watch a value, how to get only the fields you
 show (`select`), and what a failed read means.
 
 A thread can have several `checkouts` (see `git.md`). `worktreePath` is the folder it runs in.
 
-Call `view.invoke(name, args)` directly from a click or key press, within 2 seconds of it. The app
-allows one action per click: a second one, also in a `Promise.all`, fails with `gesture`. Give it
-a click of its own, or have a backend do them all in one request. The host supplies the linked thread. A page cannot set
-the linked thread ID or pass extra CLI flags.
+Call `view.invoke(name, args)` from a click or key press. It lets the page start actions for 2 seconds,
+for as long as one of them runs and for 2 seconds after that, up to a minute in all; the user's yes in a
+dialog that one of them opens counts as a click, and a no ends it. So several can start together
+(`Promise.all`) or one after another (`await`), and anything later fails with `gesture`. `request`, `act`,
+dialogs, dictation and `credentials` follow the same rule.
+The host supplies the linked thread. A page cannot set the linked thread ID or pass extra CLI flags.
 
 | Command | Arguments |
 | --- | --- |
@@ -284,7 +285,7 @@ components and type roles, Lucide React icons and the following `@cf/view` expor
 | --- | --- |
 | `view` | The same client as `window.cfView`. Read `view.getSnapshot()` for the current snapshot or null before mounting. |
 | `useView<Model>()` | React snapshot or null. The default model is the scope context. Pass the model type for an executable-backed document. |
-| `useResource(name, args, select)` | Not with a backend. A value of the app that stays current: threads, PRs, files, Git. Select the fields you draw, in the component that draws them (`reads.md`). |
+| `useResource(name, args, select)` | A value of the app that stays current: threads, PRs, files, Git. Select the fields you draw, in the component that draws them (`reads.md`). |
 | `useThreads()`, `useThread(id)` | Threads with all their fields, the archived ones too (`archivedAt`). `useThreads()` gives `{ items, more, total }`: up to 1000 active and 1000 archived ones in `items`, and `more` when there are others, which `items` lacks. A thread that is archived or brought back is one row all along, and counts once. Null while loading; `useThread` is undefined for a missing ID. To draw a few fields, or other threads, use `useResource("thread.list", …)`. |
 | `VirtualList` | Pass `label`, `items` (unique string IDs), `renderItem(id, index)` and an optional `estimateSize` in CSS pixels. Rows scroll with the document and measure their own height. Set `activeItem` to keep a keyboard target mounted outside the visible range. |
 | `useFile`, `useFileUrl`, `Code` | Read and draw a [file](files.md#a-file-in-react). |
@@ -396,17 +397,15 @@ and a linked detail can share a document or use different ones.
 }
 ```
 
-A page of a plugin with `exec` has no reads, watches or actions of the app: `cfView.read`, `watch`
-and `invoke`, and with them `useResource`, `useThreads`, `useThread` and the hooks for files and
-diffs, fail with `invalid`, and the snapshot's `reads` and `commands` are empty. Follow the
-app in Go (`pluginsdk.Watch`, [reads.md](reads.md#in-the-backend-go)), send the page what it shows
-as its model, and run commands with `Host.Invoke` when the page calls `act` or `request`. `fetch`,
-`credentials`, `dialogs`, preferences and drafts work as in any page. A plugin that only shows
-and changes what the app has needs no `exec`.
+The page has all that one without a backend has: what it shows of the app it watches itself
+(`useResource`, `cfView.watch`), and it acts with `invoke`. Do not send that through Go. The backend
+adds its own data as the model, and its own operations with `act` and `request`. A plugin that
+only shows and changes what the app has needs no `exec`. A new model leaves the page's watches as they
+are. While the backend is down, the app shows that in the page's place, and the page opens anew
+when it is back.
 
 Register a Go surface factory for each ID. The board opens without a thread.
-The run gets its link in `open.Context.ThreadID`. Use the Go SDK for watches,
-secrets and host operations. Send a new model and the operations
+The run gets its link in `open.Context.ThreadID`. Send a new model and the operations
 available at this revision. Keep the page key stable to preserve focus.
 
 ```go
@@ -419,7 +418,7 @@ return h.UpdatePage(open.Instance, pluginsdk.Page{
 
 Use `cfView.subscribe` to paint the model and enable Retry only while
 `snapshot.actions.includes("retry")`. Call `await cfView.act("retry")`
-directly from a user gesture. The backend receives `SurfaceAct.Action`
+from a click or key press. The backend receives `SurfaceAct.Action`
 set to `retry`, and in `SurfaceAct.Context` the thread the page is about. Recheck business rules in the backend.
 A revision can omit an operation at any time. The host rejects stale action
 versions. The same operations work from Details and `code-foundry plugin act <name> <surface> retry`.
@@ -469,7 +468,7 @@ form.onsubmit = async event => {
 }
 ```
 
-Call directly from a user gesture. With TypeScript, use
+Call from a click or key press. With TypeScript, use
 `view.request<{ previous: number }>("set-count", { count: 42 })` from
 `@cf/view`. Its options are the third argument, `{ signal }`. Input
 is a JSON object up to 8 KiB and replies can use 256 KiB. Honor the Go
@@ -531,7 +530,7 @@ the old one. Give the key of a `useDraft` whose shape changes another name.
   8 KiB of UTF-8 JSON and in-memory drafts take 800 KiB. Pass null to clear. React hooks use named fields
   of these same objects. Save the final selection on drop.
 - `await cfView.act(key)` asks to activate one of the keys in `actions` and returns
-  whether the plugin took it. Call directly from a click or key press. The
+  whether the plugin took it. Call from a click or key press. The
   backend is told the tab that asked. An old version, missing user input or a pending action can
   decline the request. A timeout also returns false. Check the next model before
   retrying a request with side effects.
