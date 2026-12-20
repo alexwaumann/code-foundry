@@ -287,6 +287,8 @@ export function listSkills(
   projects: ReadonlyMap<string, CompletionProject>,
   sources: readonly { projectId: string; path: string }[],
   includeUser: boolean,
+  /** include_app: the app's own and the enabled plugins' skills (WithAppSkills), by name. */
+  app: readonly { name: string; description: string }[] = [],
 ): SkillInit[] {
   completionCalls.push(`skills ${sources.map((s) => s.projectId).join(",") || "-"} ${String(includeUser)}`);
   const out: SkillInit[] = [];
@@ -306,6 +308,11 @@ export function listSkills(
   }
   if (includeUser) {
     for (const s of USER_SKILLS) out.push({ name: s.name, description: s.description, scope: SkillScope.USER, projectId: "", path: s.path });
+  }
+  for (const s of app) {
+    // "/name" is the project's or the user's skill when they share it.
+    if (out.some((o) => o.name === s.name)) continue;
+    out.push({ ...s, scope: SkillScope.APP, projectId: "", path: `${HOME}/.code-foundry/claude/.claude/skills/${s.name}/SKILL.md` });
   }
   return out;
 }

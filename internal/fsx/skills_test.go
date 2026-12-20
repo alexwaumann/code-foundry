@@ -117,6 +117,23 @@ func TestReadSkills(t *testing.T) {
 	}
 }
 
+// A skill only Claude loads says so in its frontmatter.
+func TestReadSkillsHidden(t *testing.T) {
+	claude := filepath.Join(realTemp(t), ".claude")
+	for name, front := range map[string]string{
+		"hidden": "user-invocable: false\n", "open": "user-invocable: true\n", "plain": "", "body": "---\nuser-invocable: false\n",
+	} {
+		dir := filepath.Join(claude, "skills", name)
+		mkdir(t, dir)
+		write(t, filepath.Join(dir, "SKILL.md"), "---\ndescription: D.\n"+front+"---\n")
+	}
+	for _, s := range ReadSkills(claude, false, nil) {
+		if s.Hidden != (s.Name == "hidden") || s.Description != "D." {
+			t.Errorf("%+v", s)
+		}
+	}
+}
+
 // A commands directory that is a symlink (a dotfiles checkout, say) is listed like a
 // skill directory that is one, under the symlink's path.
 func TestReadSkillsSymlinkedCommands(t *testing.T) {

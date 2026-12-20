@@ -138,13 +138,15 @@ export interface SkillGroup {
  * The skills matching a query, grouped: the projects in member order, then the user's.
  * Within a group: best score first, then the daemon's order (by name). A skill listed
  * twice in one group (a skill and a command of the same name) shows once. Project
- * skills of a project that is not a member are left out.
+ * skills of a project that is not a member are left out, and so are the app's, which
+ * commandItems lists.
  */
 export function groupSkills(skills: readonly SkillView[], query: string, members: readonly string[]): SkillGroup[] {
   const order = [...members, ""];
   const buckets = new Map<string, { s: SkillView; score: number; i: number }[]>(order.map((id) => [id, []]));
   const seen = new Set<string>();
   skills.forEach((s, i) => {
+    if (s.scope === "app") return;
     const projectId = s.scope === "user" ? "" : s.projectId;
     const bucket = buckets.get(projectId);
     const key = `${projectId}\u0000${s.name}`;

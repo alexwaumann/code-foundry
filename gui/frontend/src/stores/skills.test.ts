@@ -1,9 +1,15 @@
+import { cleanup, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { SkillSourceView, SkillView } from "@/api/filesystem";
+import { listSkills, type SkillSourceView, type SkillView } from "@/api/filesystem";
+import type { PluginView } from "@/api/plugin";
 import { skillSourcesKey } from "@/lib/completion";
-import { loadSkills, resetSkills, useSkillsStore, type ListSkillsFn } from "./skills";
+import { usePluginsStore } from "./plugins";
+import { loadSkills, resetSkills, useSkillsLoaded, useSkillsStore, type ListSkillsFn } from "./skills";
+
+vi.mock("@/api/filesystem", () => ({ listSkills: vi.fn(() => Promise.resolve([])) }));
 
 afterEach(() => {
+  cleanup();
   resetSkills();
 });
 
@@ -73,5 +79,44 @@ describe("skills store", () => {
   it("a first load that fails: nothing to offer", async () => {
     await loadSkills(R1, () => Promise.reject(new Error("boom")));
     expect(entry(R1)).toEqual({ status: "error", skills: [] });
+  });
+});
+
+describe("useSkillsLoaded", () => {
+  const plugins = (enabled: boolean, skill = true) => {
+    const hello = { name: "hello", enabled, skills: [{ name: "hello", enabled: skill }] } as unknown as PluginView;
+    usePluginsStore.setState({ byName: { hello } });
+  };
+
+  it("loads on mount and when the list changes, then on a / only after the plugins' skills changed", () => {
+    const calls = vi.mocked(listSkills);
+    calls.mockClear();
+    plugins(false);
+    const hook = renderHook(({ sources, slash }) => {
+      useSkillsLoaded(sources, slash);
+    }, { initialProps: { sources: R1, slash: false } });
+    const slash = (sources: SkillSourceView[]) => {
+      hook.rerender({ sources, slash: false });
+      hook.rerender({ sources, slash: true });
+    };
+    expect(calls).toHaveBeenCalledTimes(1);
+    slash([...R1]); // an equal list anew, and no plugin changed
+    expect(calls).toHaveBeenCalledTimes(1);
+
+    resetSkills(); // nothing in flight
+    plugins(true);
+    expect(calls).toHaveBeenCalledTimes(1); // not before it is looked at
+    slash(R1);
+    expect(calls).toHaveBeenCalledTimes(2);
+    slash(R1);
+    expect(calls).toHaveBeenCalledTimes(2);
+
+    resetSkills();
+    plugins(true, false); // the one skill turned off
+    slash(R1);
+    expect(calls).toHaveBeenCalledTimes(3);
+
+    hook.rerender({ sources: [{ projectId: "r2" }], slash: false });
+    expect(calls).toHaveBeenCalledTimes(4);
   });
 });

@@ -779,6 +779,17 @@ export class MockPlugins {
     for await (const ev of live) if (ev.name === name) yield this.lineMsg(ev.line);
   }
 
+  /** The skills every thread has (paths.Claude): the app's own that "/name" runs, and the enabled plugins' but those turned off, by name. */
+  appSkills(): { name: string; description: string }[] {
+    const plugins = [...this.plugins.values()].filter((p) => p.enabled && !p.loadErr && !p.needs);
+    return [
+      { name: "code-foundry-help", description: "Answer how-to questions about Code Foundry, the app this thread runs in." },
+      { name: "code-foundry-pages", description: "Build an HTML or React page that reads Code Foundry live and acts on it." },
+      { name: "code-foundry-plugin", description: "Build, debug and publish a Code Foundry plugin." },
+      ...plugins.flatMap((p) => (this.pluginMsg(p.name)?.skills ?? []).filter((s) => s.enabled).map((s) => ({ name: s.name ?? "", description: s.description ?? "" }))),
+    ].sort((a, b) => a.name.localeCompare(b.name));
+  }
+
   /** A plugin's secrets, names and when set (PluginService.ListSecrets); also an uninstalled plugin's leftovers. */
   listSecrets(name: string): { key: string; updatedAt: ReturnType<typeof timestampFromDate> }[] {
     if (!VALID_NAME.test(name)) throw invalid(`${q(name)} is not a plugin name`);

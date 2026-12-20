@@ -29,6 +29,9 @@ type Skill struct {
 	Description string
 	// Path is the absolute path of the SKILL.md or command file.
 	Path string
+	// Hidden is a SKILL.md with "user-invocable: false": Claude loads it by itself, and does
+	// not offer it after "/".
+	Hidden bool
 }
 
 // maxDescription bounds a description, in runes.
@@ -57,12 +60,12 @@ func ReadSkills(claudeDir string, nested bool, log *slog.Logger) []Skill {
 				}
 				continue
 			}
-			desc, err := readDescription(p, false)
+			head, err := readHead(p)
 			if err != nil {
 				log.Debug("skill skipped", "path", p, "err", err)
 				continue
 			}
-			out = append(out, Skill{Name: e.Name(), Description: desc, Path: p})
+			out = append(out, Skill{Name: e.Name(), Description: SkillDescription(head, false), Path: p, Hidden: notUserInvocable(head)})
 		}
 	} else if !os.IsNotExist(err) {
 		log.Debug("skills directory skipped", "path", skillsDir, "err", err)
@@ -97,7 +100,7 @@ func ReadSkills(claudeDir string, nested bool, log *slog.Logger) []Skill {
 		if fi, err := os.Stat(p); err != nil || !fi.Mode().IsRegular() {
 			return nil
 		}
-		desc, err := readDescription(p, true)
+		head, err := readHead(p)
 		if err != nil {
 			log.Debug("command skipped", "path", p, "err", err)
 			return nil
@@ -106,7 +109,7 @@ func ReadSkills(claudeDir string, nested bool, log *slog.Logger) []Skill {
 		if rel, err := filepath.Rel(root, p); err == nil {
 			p = filepath.Join(cmdDir, rel)
 		}
-		out = append(out, Skill{Name: name, Description: desc, Path: p})
+		out = append(out, Skill{Name: name, Description: SkillDescription(head, true), Path: p})
 		return nil
 	}
 	_ = filepath.WalkDir(root, walk) // walk never returns an error itself
@@ -117,9 +120,8 @@ func ReadSkills(claudeDir string, nested bool, log *slog.Logger) []Skill {
 	return out
 }
 
-// readDescription reads the head of a skill or command file and returns its
-// description (see SkillDescription).
-func readDescription(path string, command bool) (string, error) {
+// readHead reads the head of a skill or command file, which has its frontmatter.
+func readHead(path string) (string, error) {
 	f, err := os.Open(path)
 	if err != nil {
 		return "", err
@@ -129,7 +131,29 @@ func readDescription(path string, command bool) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return SkillDescription(string(head), command), nil
+	return string(head), nil
+}
+
+// notUserInvocable reports whether a SKILL.md's frontmatter says "user-invocable: false".
+func notUserInvocable(text string) bool {
+	return slices.ContainsFunc(frontmatter(text), func(l string) bool {
+		v, ok := strings.CutPrefix(l, "user-invocable:")
+		return ok && strings.TrimSpace(v) == "false"
+	})
+}
+
+// frontmatter is the lines of a SKILL.md's YAML frontmatter, nil when it has none.
+func frontmatter(text string) []string {
+	text = strings.TrimPrefix(text, "\xef\xbb\xbf")
+	lines := strings.Split(strings.ReplaceAll(text, "\r\n", "\n"), "\n")
+	if len(lines) == 0 || strings.TrimSpace(lines[0]) != "---" {
+		return nil
+	}
+	end := slices.IndexFunc(lines[1:], func(l string) bool { return strings.TrimSpace(l) == "---" })
+	if end < 0 {
+		return nil
+	}
+	return lines[1 : end+1]
 }
 
 // SkillDescription extracts a description from a SKILL.md or command file's text: the
@@ -166,16 +190,7 @@ func SkillDescription(text string, command bool) string {
 // FrontmatterDescription is the description in a SKILL.md's YAML frontmatter as
 // SkillDescription reads it, whole: on one line, but not cut short. "" when there is none.
 func FrontmatterDescription(text string) string {
-	text = strings.TrimPrefix(text, "\xef\xbb\xbf")
-	lines := strings.Split(strings.ReplaceAll(text, "\r\n", "\n"), "\n")
-	if len(lines) == 0 || strings.TrimSpace(lines[0]) != "---" {
-		return ""
-	}
-	end := slices.IndexFunc(lines[1:], func(l string) bool { return strings.TrimSpace(l) == "---" })
-	if end < 0 {
-		return ""
-	}
-	d, _ := frontmatterDescription(lines[1 : end+1])
+	d, _ := frontmatterDescription(frontmatter(text))
 	return strings.Join(strings.Fields(d), " ")
 }
 

@@ -638,7 +638,7 @@ function routes(base: ConnectRouter): void {
       const registered = new Set([...world.projects.values()].flatMap((r) => [r.path, ...r.worktrees.map((w) => w.path)]));
       return listDirectories(req.prefix, registered);
     },
-    listSkills: (req) => ({ skills: listSkills(world.projects, req.sources, req.includeUser) }),
+    listSkills: (req) => ({ skills: listSkills(world.projects, req.sources, req.includeUser, req.includeApp ? world.plugins.appSkills() : []) }),
     searchFiles: (req) => searchFiles(world.projects, req, splitIncludeSetting(world.settings.value("files.include_ignored"))),
     searchText: (req, ctx) =>
       tracked(

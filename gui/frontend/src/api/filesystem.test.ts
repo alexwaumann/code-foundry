@@ -15,6 +15,11 @@ describe("toSkillView", () => {
       { name: "review", description: "Review it.", scope: "project", projectId: "r-1", path: "/w/.claude/skills/review/SKILL.md" },
     ],
     [
+      "from the app or a plugin",
+      { name: "hello", description: "Say hello.", scope: SkillScope.APP, path: "/h/.code-foundry/claude/.claude/skills/hello/SKILL.md" },
+      { name: "hello", description: "Say hello.", scope: "app", projectId: "", path: "/h/.code-foundry/claude/.claude/skills/hello/SKILL.md" },
+    ],
+    [
       "user scope, no description",
       { name: "commit", scope: SkillScope.USER, path: "/h/.claude/commands/commit.md" },
       { name: "commit", description: "", scope: "user", projectId: "", path: "/h/.claude/commands/commit.md" },

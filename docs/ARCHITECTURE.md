@@ -1126,7 +1126,8 @@ the new command goes without it, reported on its row.
   (`docs/notes/rendered-threads-2-gui.md`, `docs/notes/rendered-threads-3-interaction.md`).
   The follow-up composer's `/` card offers the running process's slash commands from the
   thread's log (Claude Code's own in a last "Claude Code" group, inserted as plain text),
-  and while there are none (as in the new-thread composer) the ListSkills scan followed by
+  and while there are none (as in the new-thread composer) the ListSkills scan (the projects',
+  the user's, the app's and the enabled plugins') followed by
   Claude Code's own commands from BuiltinSlashCommands (`docs/notes/slash-commands-2-gui.md`).
   Every fenced code block and Bash command has Copy; a shell block in Claude's reply also
   has Run in terminal, a new terminal tab linked to the thread through `terminal.new

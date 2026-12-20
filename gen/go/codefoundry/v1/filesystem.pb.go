@@ -29,6 +29,8 @@ const (
 	SkillScope_SKILL_SCOPE_USER SkillScope = 1
 	// <checkout>/.claude/skills or <checkout>/.claude/commands.
 	SkillScope_SKILL_SCOPE_PROJECT SkillScope = 2
+	// The app's own or an enabled plugin's, in every thread.
+	SkillScope_SKILL_SCOPE_APP SkillScope = 3
 )
 
 // Enum value maps for SkillScope.
@@ -37,11 +39,13 @@ var (
 		0: "SKILL_SCOPE_UNSPECIFIED",
 		1: "SKILL_SCOPE_USER",
 		2: "SKILL_SCOPE_PROJECT",
+		3: "SKILL_SCOPE_APP",
 	}
 	SkillScope_value = map[string]int32{
 		"SKILL_SCOPE_UNSPECIFIED": 0,
 		"SKILL_SCOPE_USER":        1,
 		"SKILL_SCOPE_PROJECT":     2,
+		"SKILL_SCOPE_APP":         3,
 	}
 )
 
@@ -314,7 +318,11 @@ type ListSkillsRequest struct {
 	state   protoimpl.MessageState `protogen:"open.v1"`
 	Sources []*SkillSource         `protobuf:"bytes,1,rep,name=sources,proto3" json:"sources,omitempty"`
 	// Also list the user's skills and commands under ~/.claude.
-	IncludeUser   bool `protobuf:"varint,2,opt,name=include_user,json=includeUser,proto3" json:"include_user,omitempty"`
+	IncludeUser bool `protobuf:"varint,2,opt,name=include_user,json=includeUser,proto3" json:"include_user,omitempty"`
+	// Also list the skills the app gives every thread, its own and the enabled plugins', but
+	// those only Claude loads ("user-invocable: false") and those that share their name with a
+	// listed project's or user's, which "/name" then runs.
+	IncludeApp    bool `protobuf:"varint,3,opt,name=include_app,json=includeApp,proto3" json:"include_app,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -359,6 +367,13 @@ func (x *ListSkillsRequest) GetSources() []*SkillSource {
 func (x *ListSkillsRequest) GetIncludeUser() bool {
 	if x != nil {
 		return x.IncludeUser
+	}
+	return false
+}
+
+func (x *ListSkillsRequest) GetIncludeApp() bool {
+	if x != nil {
+		return x.IncludeApp
 	}
 	return false
 }
@@ -2561,10 +2576,12 @@ const file_codefoundry_v1_filesystem_proto_rawDesc = "" +
 	"\vSkillSource\x12\x1d\n" +
 	"\n" +
 	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x12\n" +
-	"\x04path\x18\x02 \x01(\tR\x04path\"m\n" +
+	"\x04path\x18\x02 \x01(\tR\x04path\"\x8e\x01\n" +
 	"\x11ListSkillsRequest\x125\n" +
 	"\asources\x18\x01 \x03(\v2\x1b.codefoundry.v1.SkillSourceR\asources\x12!\n" +
-	"\finclude_user\x18\x02 \x01(\bR\vincludeUser\"\xa2\x01\n" +
+	"\finclude_user\x18\x02 \x01(\bR\vincludeUser\x12\x1f\n" +
+	"\vinclude_app\x18\x03 \x01(\bR\n" +
+	"includeApp\"\xa2\x01\n" +
 	"\x05Skill\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12 \n" +
 	"\vdescription\x18\x02 \x01(\tR\vdescription\x120\n" +
@@ -2739,12 +2756,13 @@ const file_codefoundry_v1_filesystem_proto_rawDesc = "" +
 	"\amatches\x18\x02 \x03(\v2\x19.codefoundry.v1.FileMatchR\amatches\x12\x12\n" +
 	"\x04more\x18\x03 \x01(\bR\x04more\"L\n" +
 	"\x12InferFilesResponse\x126\n" +
-	"\aresults\x18\x01 \x03(\v2\x1c.codefoundry.v1.InferredFileR\aresults*X\n" +
+	"\aresults\x18\x01 \x03(\v2\x1c.codefoundry.v1.InferredFileR\aresults*m\n" +
 	"\n" +
 	"SkillScope\x12\x1b\n" +
 	"\x17SKILL_SCOPE_UNSPECIFIED\x10\x00\x12\x14\n" +
 	"\x10SKILL_SCOPE_USER\x10\x01\x12\x17\n" +
-	"\x13SKILL_SCOPE_PROJECT\x10\x022\x88\b\n" +
+	"\x13SKILL_SCOPE_PROJECT\x10\x02\x12\x13\n" +
+	"\x0fSKILL_SCOPE_APP\x10\x032\x88\b\n" +
 	"\x11FilesystemService\x12^\n" +
 	"\rViewableFiles\x12$.codefoundry.v1.ViewableFilesRequest\x1a%.codefoundry.v1.ViewableFilesResponse\"\x00\x12U\n" +
 	"\n" +

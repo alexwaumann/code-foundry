@@ -38,6 +38,9 @@ func completionHome(t *testing.T) (root, outside string, c codefoundryv1connect.
 		".claude/skills/commit/SKILL.md":           "---\ndescription: Commit.\n---\n",
 		".claude/commands/user-cmd.md":             "User command.\n",
 		".claude/commands/nested/skip.md":          "Not listed for the user.\n",
+		"app/.claude/skills/hello/SKILL.md":        "---\ndescription: A plugin's.\n---\n",
+		"app/.claude/skills/demo/SKILL.md":         "---\ndescription: Named like the project's.\n---\n",
+		"app/.claude/skills/lead/SKILL.md":         "---\ndescription: Claude's alone.\nuser-invocable: false\n---\n",
 		"../outside/x.md":                          "x\n",
 	}
 	for p, s := range files {
@@ -67,7 +70,7 @@ func completionHome(t *testing.T) (root, outside string, c codefoundryv1connect.
 	plain := filepath.Join(root, "plain")
 	fake.Put(project.Project{ID: "n", Name: "plain", Path: plain, Worktrees: []project.Worktree{{ProjectID: "n", Path: plain, IsMain: true}}})
 
-	route := NewFilesystem(root, fake, testGrants(root)).Route()
+	route := NewFilesystem(root, fake, testGrants(root)).WithAppSkills(filepath.Join(root, "app")).Route()
 	mux := http.NewServeMux()
 	mux.Handle(route.Path, route.Handler)
 	srv := httptest.NewServer(mux)
@@ -94,7 +97,7 @@ func TestFilesystemListSkills(t *testing.T) {
 		scope        v1.SkillScope
 		project, rel string
 	}
-	P, U := v1.SkillScope_SKILL_SCOPE_PROJECT, v1.SkillScope_SKILL_SCOPE_USER
+	P, U, A := v1.SkillScope_SKILL_SCOPE_PROJECT, v1.SkillScope_SKILL_SCOPE_USER, v1.SkillScope_SKILL_SCOPE_APP
 	tests := []struct {
 		name string
 		req  *v1.ListSkillsRequest
@@ -118,6 +121,17 @@ func TestFilesystemListSkills(t *testing.T) {
 		{name: "user only", req: &v1.ListSkillsRequest{IncludeUser: true}, want: []item{
 			{"commit", "Commit.", U, "", ".claude/skills/commit/SKILL.md"},
 			{"user-cmd", "User command.", U, "", ".claude/commands/user-cmd.md"},
+		}},
+		{name: "the app's and the plugins' last, but one whose name the project's has and one only Claude loads", req: &v1.ListSkillsRequest{
+			Sources: []*v1.SkillSource{{ProjectId: "p"}}, IncludeApp: true,
+		}, want: []item{
+			{"demo", "A demo skill.", P, "p", "proj/.claude/skills/demo/SKILL.md"},
+			{"fix", "Fix the bug.", P, "p", "proj/.claude/commands/fix.md"},
+			{"hello", "A plugin's.", A, "", "app/.claude/skills/hello/SKILL.md"},
+		}},
+		{name: "the app's without a project", req: &v1.ListSkillsRequest{IncludeApp: true}, want: []item{
+			{"demo", "Named like the project's.", A, "", "app/.claude/skills/demo/SKILL.md"},
+			{"hello", "A plugin's.", A, "", "app/.claude/skills/hello/SKILL.md"},
 		}},
 		{name: "unknown project is skipped", req: &v1.ListSkillsRequest{Sources: []*v1.SkillSource{{ProjectId: "zz"}}}},
 		{name: "bad sources are skipped, the good one and the user's listed", req: &v1.ListSkillsRequest{

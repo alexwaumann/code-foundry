@@ -27,7 +27,8 @@ service FilesystemService {
   // checkouts (the composer's "/" completion): .claude/skills/<name>/SKILL.md and
   // .claude/commands/**/*.md in each source, then ~/.claude/skills and
   // ~/.claude/commands/*.md when include_user. Project skills come in request order,
-  // sorted by name within a source; user skills last. Unreadable entries are skipped,
+  // sorted by name within a source; then the user's, then with include_app the app's and the
+  // enabled plugins', which every thread has. Unreadable entries are skipped,
   // and so is a source whose project or checkout is gone (logged). A source without a
   // project id, or with a path that is relative or outside the home directory, is
   // InvalidArgument.
@@ -221,6 +222,10 @@ message ListSkillsRequest {
   repeated SkillSource sources = 1;
   // Also list the user's skills and commands under ~/.claude.
   bool include_user = 2;
+  // Also list the skills the app gives every thread, its own and the enabled plugins', but
+  // those only Claude loads ("user-invocable: false") and those that share their name with a
+  // listed project's or user's, which "/name" then runs.
+  bool include_app = 3;
 }
 
 enum SkillScope {
@@ -229,6 +234,8 @@ enum SkillScope {
   SKILL_SCOPE_USER = 1;
   // <checkout>/.claude/skills or <checkout>/.claude/commands.
   SKILL_SCOPE_PROJECT = 2;
+  // The app's own or an enabled plugin's, in every thread.
+  SKILL_SCOPE_APP = 3;
 }
 
 message Skill {
