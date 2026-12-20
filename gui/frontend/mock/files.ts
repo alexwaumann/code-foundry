@@ -704,6 +704,12 @@ export class MockFiles {
     return false;
   }
 
+  /** The files on disk anywhere under the folder at `abs`, in byte order. */
+  filesUnder(abs: string): string[] {
+    const under = `${systemReal(abs)}/`;
+    return [...this.disk].filter(([p, e]) => !e.dir && p.startsWith(under) && !this.removed(p)).map(([p]) => p).sort((a, b) => Buffer.compare(Buffer.from(a), Buffer.from(b)));
+  }
+
   /** A fixture supplied before completion opts this checkout into saved reviews. */
   readonly comparisonFixtures = new Set<string>();
 

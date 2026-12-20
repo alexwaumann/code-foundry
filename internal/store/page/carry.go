@@ -196,11 +196,23 @@ func (s *Store) claim(ctx context.Context, real, id string, at int64) {
 
 // pagesDirPages are the pages (resolved keys) in thread id's pages directory.
 func (s *Store) pagesDirPages(id string) []string {
-	if s.o.PagesRoot == "" || id == "" || strings.ContainsAny(id, `/\`) {
+	var out []string
+	for _, p := range ThreadPages(s.o.PagesRoot, id) {
+		if real, err := s.Resolve(p); err == nil && !slices.Contains(out, real) {
+			out = append(out, real)
+		}
+	}
+	return out
+}
+
+// ThreadPages are the HTML files in thread id's pages directory under root, which go with
+// the thread when it is removed, and what is saved in them (ThreadRemoved).
+func ThreadPages(root, id string) []string {
+	if root == "" || id == "" || strings.ContainsAny(id, `/\`) {
 		return nil
 	}
 	var out []string
-	_ = filepath.WalkDir(filepath.Join(s.o.PagesRoot, id), func(p string, d fs.DirEntry, err error) error {
+	_ = filepath.WalkDir(filepath.Join(root, id), func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return filepath.SkipDir
 		}
@@ -212,11 +224,8 @@ func (s *Store) pagesDirPages(id string) []string {
 		default:
 			return nil
 		}
-		if !d.Type().IsRegular() {
-			return nil
-		}
-		if real, err := s.Resolve(p); err == nil && !slices.Contains(out, real) {
-			out = append(out, real)
+		if d.Type().IsRegular() {
+			out = append(out, p)
 		}
 		return nil
 	})
