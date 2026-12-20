@@ -13,6 +13,8 @@ export function sideName({ kind, ref = "" }, mergeBase) {
         default: return ref || kind;
     }
 }
+/** The branch that a checkout's one left: the remote's default branch, or without one the project's own, unless that is the one checked out. */
+export const baseBranch = ({ head, branch, status }, defaultBranch) => status?.base?.name ?? (head && defaultBranch && branch !== defaultBranch ? defaultBranch : "HEAD");
 /** What a tab shows that nothing was asked of: all that the branch changed, committed or not. */
 export const fresh = { base: { kind: "merge-base" }, head: { kind: "working-tree" }, seq: 0 };
 /** `now` after a change, as the app makes it when a page sets one: null is what a new tab has, a path without an `oldPath` has none, and another side leaves the commit. */

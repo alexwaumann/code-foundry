@@ -1,4 +1,4 @@
-import type { Commit, DiffCommit, DiffLocation, DiffSource, LocationChange, ResolvedSource } from "@cf/view";
+import type { Commit, DiffCommit, DiffLocation, DiffSource, LocationChange, ResolvedSource, Worktree } from "@cf/view";
 
 const COMMIT = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
 
@@ -17,6 +17,10 @@ export function sideName({ kind, ref = "" }: DiffSource | ResolvedSource, mergeB
     default: return ref || kind;
   }
 }
+
+/** The branch that a checkout's one left: the remote's default branch, or without one the project's own, unless that is the one checked out. */
+export const baseBranch = ({ head, branch, status }: Pick<Worktree, "head" | "branch"> & { status?: { base?: { name: string } } }, defaultBranch: string | undefined) =>
+  status?.base?.name ?? (head && defaultBranch && branch !== defaultBranch ? defaultBranch : "HEAD");
 
 /** What a tab shows that nothing was asked of: all that the branch changed, committed or not. */
 export const fresh: DiffLocation = { base: { kind: "merge-base" }, head: { kind: "working-tree" }, seq: 0 };

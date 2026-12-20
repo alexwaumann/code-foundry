@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { allChanges, moved, sideName, toCommit } from "../src/sides.ts";
+import { allChanges, baseBranch, moved, sideName, toCommit } from "../src/sides.ts";
 
 const sha = (c: string) => c.repeat(40);
 const commit = (c: string, ...parents: string[]) => ({ commit: sha(c), shortCommit: c.repeat(7), parents: parents.map(sha), shallow: false, subject: c, author: "" });
@@ -37,4 +37,12 @@ test("only what a change names is another", () => {
   expect(moved(tab, { base: { kind: "index" } })).toEqual({ ...tab, base: { kind: "index" } });
   expect(moved(tab, { path: "a.ts" })).toEqual({ base: tab.base, head: tab.head, path: "a.ts", seq: 2 });
   expect(moved({ ...tab, head: { kind: "index" } }, { head: null, path: null })).toEqual({ base: tab.base, head: tab.head, seq: 2 });
+});
+
+test("the branch that a checkout's one left, with and without a remote", () => {
+  const at = { head: sha("a"), branch: "feat" };
+  expect(baseBranch({ ...at, status: { base: { name: "origin/main" } } }, "main")).toBe("origin/main");
+  expect(baseBranch(at, "main")).toBe("main");
+  expect(baseBranch({ head: sha("a") }, "main")).toBe("main");
+  expect([baseBranch({ ...at, branch: "main" }, "main"), baseBranch({ branch: "feat" }, "main"), baseBranch(at, undefined)]).toEqual(["HEAD", "HEAD", "HEAD"]);
 });

@@ -32,7 +32,9 @@ export function DiffBand({ target, keep }: { target: DiffTarget; keep: (change: 
 
 /**
  * Both for a tab that a plugin's page draws. Nothing is compared for the name: the sides are called
- * what the app's own comparison calls them, which the projects store knows without one.
+ * what the app's own comparison calls them, which the projects store knows without one: without a
+ * remote that is the default branch, unless it is checked out here (detailBase in the daemon's
+ * internal/store/project/detail.go).
  */
 export function PageFrame({ tabId, tabTitle, target, keep }: { tabId: string; tabTitle: string; target: DiffTarget; keep: (change: Partial<DiffTarget>) => void }) {
   const { project, worktree, base, head, own } = target;
@@ -41,8 +43,10 @@ export function PageFrame({ tabId, tabTitle, target, keep }: { tabId: string; ta
   const branch = useProjectsStore((s) => findWorktree(s, project, worktree)?.branch ?? "");
   // "" until the checkout's status was read.
   const mergeBase = useProjectsStore((s) => {
-    const status = findWorktree(s, project, worktree)?.status;
-    return status?.refreshedAtMs ? status.baseRef || "HEAD" : "";
+    const tree = findWorktree(s, project, worktree);
+    if (!tree?.status.refreshedAtMs) return "";
+    const local = s.byId[project]?.defaultBranch;
+    return tree.status.baseRef || (tree.head && local && local !== tree.branch ? local : "HEAD");
   });
   const side = (source: CompareSource) => ({ source, label: source.kind === "ref" && source.ref === EMPTY_TREE ? "Empty tree" : sourceLabel(source, mergeBase), sha: "" });
   const sides = { base: side(base), head: side(head) };
