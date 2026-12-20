@@ -228,8 +228,10 @@ test("the header stays over what scrolls sideways, and a long name is cut before
     await page.setViewportSize({ width, height: 700 });
     await showFile(page, { path: `/r/src/${name}` });
     await expect(title(page)).toHaveText(name);
-    const end = await title(page).evaluate((el) => el.getBoundingClientRect().right);
-    const button = await page.getByRole("button", { name: "Copy path" }).evaluate((el) => el.getBoundingClientRect().left);
-    expect(end).toBeLessThanOrEqual(button);
+    // With the text comes the Edit button, which leaves the name less room.
+    await expect(page.getByRole("button", { name: "Edit", exact: true })).toBeVisible();
+    const button = page.getByRole("button", { name: "Copy path" });
+    const left = (await button.boundingBox())?.x ?? 0;
+    expect(await title(page).evaluate((el) => el.getBoundingClientRect().right)).toBeLessThanOrEqual(left);
   }
 });

@@ -84,6 +84,7 @@ test("invoking a command sends the current context: a thread's", async ({ page }
     activeWorktreePath: CF,
     activeView: "thread",
     activeWorkspaceId: "",
+    activePullRequest: "",
   });
 });
 
