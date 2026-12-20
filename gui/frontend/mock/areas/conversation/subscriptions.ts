@@ -1657,7 +1657,7 @@ export function subscriptionCommands(world: World): CommandEntry[] {
       run: async (_ctx, a) => {
         let id = a.id ?? "";
         if (a.all === "true") id = "";
-        else if (id === "") throw new CommandError("invalid", "give a thread id, or all");
+        else if (id === "") throw new CommandError("invalid", "give a thread with --id, or --all for every thread");
         const subs = listSubscriptions(world, id);
         return plainResult(formatSubscriptions(subs, id), await readFor(world, "thread.subscriptions", { id }));
       },

@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"errors"
 	"net/http"
@@ -22,7 +23,8 @@ import (
 // a daemon going away does (code), the rest succeed.
 type dropOnce struct {
 	codefoundryv1connect.UnimplementedCommandServiceHandler
-	code connect.Code
+	code connect.Code // 0: the connection breaks, as a killed daemon's does
+	msg  string       // "" is "context canceled"
 
 	mu      sync.Mutex
 	invoked []*v1.InvokeCommandRequest
@@ -52,7 +54,10 @@ func (f *dropOnce) Invoke(_ context.Context, req *connect.Request[v1.InvokeComma
 	defer f.mu.Unlock()
 	f.invoked = append(f.invoked, req.Msg)
 	if len(f.invoked) == 1 {
-		return nil, connect.NewError(f.code, errors.New("context canceled"))
+		if f.code == 0 {
+			panic(http.ErrAbortHandler)
+		}
+		return nil, connect.NewError(f.code, errors.New(cmp.Or(f.msg, "context canceled")))
 	}
 	return connect.NewResponse(&v1.InvokeCommandResponse{Message: "thread s-1 is idle"}), nil
 }
@@ -76,10 +81,10 @@ func TestCLIWaitsAgainAfterADaemonRestart(t *testing.T) {
 		{name: "a reconnect that fails is tried again", code: connect.CodeCanceled, failFirst: true,
 			args:      []string{"thread", "wait", "s-1"},
 			wantRetry: map[string]string{"id": "s-1", "for": "9m59s"}},
-		{name: "send --wait waits, not sends, again", code: connect.CodeUnavailable,
+		{name: "send --wait waits, not sends, again",
 			args:      []string{"thread", "send", "--id", "s-1", "hi", "--wait"},
 			wantRetry: map[string]string{"id": "s-1", "for": "9m59s"}},
-		{name: "send without wait is not retried", code: connect.CodeUnavailable,
+		{name: "send without wait is not retried",
 			args: []string{"thread", "send", "--id", "s-1", "hi"}, wantErr: true},
 		{name: "action wait says what happened", code: connect.CodeCanceled,
 			args: []string{"action", "wait", "r-1"}, wantErr: true},
@@ -105,6 +110,7 @@ func TestCLIWaitsAgainAfterADaemonRestart(t *testing.T) {
 				},
 				getwd: func() (string, error) { return "/work", nil }}
 			err := cl.dispatch(context.Background(), tt.args)
+			srv.Close() // waits for the handler whose connection broke
 			if tt.wantErr {
 				if !errors.Is(err, errConnLost) || !strings.Contains(err.Error(), "daemon connection lost (it stopped or restarted)") || len(f.invoked) != 1 {
 					t.Fatalf("err = %v after %d invokes, want the connection lost once", err, len(f.invoked))
@@ -141,6 +147,20 @@ func TestCLIWaitsAgainAfterADaemonRestart(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// A live daemon's own unavailable answer (GitHub is down) is its words, and no wait is
+// taken up again for it.
+func TestCLIUnavailableIsNotALostDaemon(t *testing.T) {
+	for _, args := range [][]string{{"thread", "wait", "s-1"}, {"action", "wait", "r-1"}} {
+		f := &dropOnce{code: connect.CodeUnavailable, msg: "cannot reach github"}
+		cl, _, stderr := fakeCommandCLI(t, f)
+		err := cl.dispatch(t.Context(), args)
+		want := strings.Join(args[:2], ".") + ": cannot reach github (unavailable)"
+		if err == nil || err.Error() != want || len(f.invoked) != 1 || stderr.String() != "" {
+			t.Errorf("%v: err = %v after %d invokes, want %s\nstderr: %s", args, err, len(f.invoked), want, stderr.String())
+		}
 	}
 }
 

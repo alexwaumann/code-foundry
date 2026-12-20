@@ -53,7 +53,7 @@ func TestViewSettingsPage(t *testing.T) {
 			wantView: "settings.layout", wantParam: "layout.threads_open_as"},
 		{name: "a setting on General", args: map[string]string{"setting": "threads.default_model"},
 			wantView: "settings.general", wantParam: "threads.default_model"},
-		{name: "an unknown setting", args: map[string]string{"setting": "layout.nope"}, wantErr: `no setting "layout.nope"`},
+		{name: "an unknown setting", args: map[string]string{"setting": "layout.nope"}, wantErr: "no setting \"layout.nope\" (run `code-foundry settings get` to list them)"},
 		{name: "a setting and a page", args: map[string]string{"setting": "layout.threads_open_as", "page": "appearance"}, wantErr: "give --page or --setting, not both"},
 		{name: "a setting without a schema", noSchema: true, args: map[string]string{"setting": "layout.threads_open_as"}, wantErr: `no setting "layout.threads_open_as"`},
 		{name: "a setting from a thread no window shows", ctx: inThread, args: map[string]string{"setting": "layout.threads_open_as"}, wantCode: connect.CodeFailedPrecondition},

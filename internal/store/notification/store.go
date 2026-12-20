@@ -170,7 +170,7 @@ func (m *Manager) Get(id string) (Notification, error) {
 	defer m.mu.Unlock()
 	n, ok := m.byID[id]
 	if !ok {
-		return Notification{}, fmt.Errorf("%w: notification %s", ErrNotFound, id)
+		return Notification{}, fmt.Errorf("%w: no notification %s", ErrNotFound, id)
 	}
 	return *n, nil
 }
@@ -374,7 +374,7 @@ func (m *Manager) closeAs(ctx context.Context, n Notification, s State) (Notific
 func (m *Manager) lookup(id string) (Notification, error) {
 	n, ok := m.byID[id]
 	if !ok {
-		return Notification{}, fmt.Errorf("%w: notification %s", ErrNotFound, id)
+		return Notification{}, fmt.Errorf("%w: no notification %s", ErrNotFound, id)
 	}
 	return *n, nil
 }

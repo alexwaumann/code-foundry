@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strconv"
 	"strings"
@@ -79,7 +80,7 @@ func (h *Thread) Wait(ctx context.Context, req *connect.Request[v1.WaitThreadReq
 			return connect.NewResponse(&v1.WaitThreadResponse{Thread: p, TimedOut: true}), nil
 		case ev, open := <-itemsC:
 			if !open {
-				return nil, connect.NewError(connect.CodeUnavailable, fmt.Errorf("the daemon is stopping"))
+				return nil, errDaemonStopping()
 			}
 			if d := items.Dropped(); d != itemsDropped {
 				// Missed items: read them again.
@@ -97,7 +98,7 @@ func (h *Thread) Wait(ctx context.Context, req *connect.Request[v1.WaitThreadReq
 			}
 		case ev, open := <-sub.C():
 			if !open {
-				return nil, connect.NewError(connect.CodeUnavailable, fmt.Errorf("the daemon is stopping"))
+				return nil, errDaemonStopping()
 			}
 			if d := sub.Dropped(); d != dropped {
 				// Missed changes: the snapshot has them.
@@ -260,4 +261,10 @@ func threadWaitMet(until v1.ThreadWaitCondition, t thread.Thread) bool {
 		c = thread.CondSettled
 	}
 	return thread.Meets(c, t)
+}
+
+// errDaemonStopping ends a wait as a handler's cancelled context does at shutdown, so that
+// the CLI waits again in the next daemon.
+func errDaemonStopping() error {
+	return connect.NewError(connect.CodeCanceled, errors.New("the daemon is stopping"))
 }

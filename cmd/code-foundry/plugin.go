@@ -59,17 +59,41 @@ var cliFollowers = map[string]cliFollower{
 	}},
 }
 
-// wantsFollow: the follower's flag (--follow; plugin surface: --watch) given (true), or
-// not given and the follower follows on a terminal and this is one.
-func (cl *cli) wantsFollow(f cliFollower, flags []*argFlag) bool {
-	flag := cmp.Or(f.flag, "follow")
+// flagName is the follower's flag: --follow; plugin surface: --watch.
+func (f cliFollower) flagName() string { return cmp.Or(f.flag, "follow") }
+
+// asked: the follower's flag as it was given (on), and whether it was.
+func (f cliFollower) asked(flags []*argFlag) (on, given bool) {
 	for _, a := range flags {
-		if a.spec.GetName() == flag && a.set {
+		if a.spec.GetName() == f.flagName() && a.set {
 			b, err := strconv.ParseBool(a.value)
-			return err == nil && b
+			return err == nil && b, true
 		}
 	}
+	return false, false
+}
+
+// wantsFollow: the follower's flag given (true), or not given and the follower follows on
+// a terminal and this is one.
+func (cl *cli) wantsFollow(f cliFollower, flags []*argFlag) bool {
+	if on, given := f.asked(flags); given {
+		return on
+	}
 	return f.onTerminal && cl.interactive != nil && cl.interactive()
+}
+
+// refuseFollowJSON refuses --json with a follower's flag, before the command runs: what
+// follows is text, and --json is the one value that the command declares.
+func (cl *cli) refuseFollowJSON(name string, flags []*argFlag) error {
+	f, ok := cliFollowers[name]
+	if !ok {
+		return nil
+	}
+	if on, _ := f.asked(flags); !on {
+		return nil
+	}
+	fmt.Fprintf(cl.stderr, "code-foundry %s: --%s prints text as it comes, so it does not go with --json: leave one of them out\n", name, f.flagName())
+	return errUsage
 }
 
 // watchSurface prints a surface instance's updates (PluginService.WatchSurface) until
@@ -115,12 +139,15 @@ func (cl *cli) followPluginLog(ctx context.Context, c *client.Client, name strin
 }
 
 // cliAfter runs after a command's result is printed and before any follower, for a "CLI:"
-// arg the daemon's command does not act on: plugin surface --shot. out is where its lines
-// go (stderr under --json, so stdout stays one JSON value).
+// arg the daemon's command does not act on (plugin surface --shot), or for what is done
+// only once the daemon has answered (a restart). out is where its lines go (stderr under
+// --json, so stdout stays one JSON value).
 type cliAfter func(ctx context.Context, cl *cli, c *client.Client, uctx *v1.UiContext, vals map[string]string, res *v1.InvokeCommandResponse, out io.Writer) error
 
 var cliAfters = map[string]cliAfter{
 	"plugin.surface": writeSurfaceShot,
+	"daemon.restart": waitForStop,
+	"app.restart":    waitForStop,
 }
 
 // writeSurfaceShot is plugin surface --shot: a PNG of the instance the command printed,

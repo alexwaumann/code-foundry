@@ -86,7 +86,7 @@ func emberTaskStart(r *Registry, d EmberDeps) Command {
 				}
 			}
 			if a.String("base") != "" && !a.Bool("new-worktree") {
-				return Result{}, InvalidArg("base", "only applies with new-worktree")
+				return Result{}, InvalidArg("base", "--base only applies with --new-worktree")
 			}
 			p, err := startPiece(d, a)
 			if err != nil {

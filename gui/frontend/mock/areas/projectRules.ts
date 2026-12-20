@@ -129,7 +129,7 @@ export function resolveWorkspace<W extends WorkspaceLike>(workspaces: Iterable<W
   if (key === "") throw new CommandError("invalid", "invalid argument: a workspace id or name is required");
   const all = [...workspaces];
   const w = all.find((x) => x.id === key) ?? named(all, key);
-  if (!w) throw new CommandError("notfound", `not found: workspace ${goQuote(key)}`);
+  if (!w) throw new CommandError("notfound", `not found: no workspace ${goQuote(key)} (code-foundry workspace list)`);
   return w;
 }
 

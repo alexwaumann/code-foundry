@@ -664,7 +664,7 @@ export class MockNotifications {
   /** Store.Get: any notification by id, closed ones too. */
   private find(id: string): Note {
     const n = this.notes.find((x) => x.id === id);
-    if (!n) throw new NoteError("notfound", `not found: notification ${id}`);
+    if (!n) throw new NoteError("notfound", `not found: no notification ${id}`);
     return n;
   }
 

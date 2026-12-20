@@ -314,7 +314,7 @@ func (m *Manager) GetRun(_ context.Context, id string) (Run, error) {
 	defer m.mu.Unlock()
 	rec, ok := m.runs[id]
 	if !ok {
-		return Run{}, fmt.Errorf("%w: run %q", ErrNotFound, id)
+		return Run{}, fmt.Errorf("%w: no run %q (code-foundry action runs)", ErrNotFound, id)
 	}
 	return rec.public(true), nil
 }
@@ -326,7 +326,7 @@ func (m *Manager) Output(_ context.Context, id string, o OutputOptions) (Output,
 	m.mu.Unlock()
 	switch {
 	case !ok:
-		return Output{}, fmt.Errorf("%w: run %q", ErrNotFound, id)
+		return Output{}, fmt.Errorf("%w: no run %q (code-foundry action runs)", ErrNotFound, id)
 	case rec.out == nil:
 		return Output{}, fmt.Errorf("%w: run %q prints to its terminal %s", ErrFailedPrecondition, id, rec.run.TerminalID)
 	}
@@ -340,7 +340,7 @@ func (m *Manager) StopRun(ctx context.Context, id string) (Run, error) {
 	rec, ok := m.runs[id]
 	if !ok {
 		m.mu.Unlock()
-		return Run{}, fmt.Errorf("%w: run %q", ErrNotFound, id)
+		return Run{}, fmt.Errorf("%w: no run %q (code-foundry action runs)", ErrNotFound, id)
 	}
 	out := rec.public(false)
 	if out.State != RunRunning {
@@ -376,7 +376,7 @@ func (m *Manager) Wait(ctx context.Context, id string) (Run, error) {
 	rec, ok := m.runs[id]
 	m.mu.Unlock()
 	if !ok {
-		return Run{}, fmt.Errorf("%w: run %q", ErrNotFound, id)
+		return Run{}, fmt.Errorf("%w: no run %q (code-foundry action runs)", ErrNotFound, id)
 	}
 	var tick <-chan time.Time
 	if rec.run.Mode == ModeTerminal && m.opts.Terminals != nil {

@@ -3201,7 +3201,7 @@
         {
           "name": "follow",
           "type": "ARG_TYPE_BOOL",
-          "description": "CLI: keep printing new log lines until interrupted"
+          "description": "CLI: keep printing new log lines until interrupted (text, so not with --json)"
         },
         {
           "name": "consent-digest",
@@ -3542,7 +3542,7 @@
         {
           "name": "follow",
           "type": "ARG_TYPE_BOOL",
-          "description": "CLI: keep printing new log lines until interrupted"
+          "description": "CLI: keep printing new log lines until interrupted (text, so not with --json)"
         }
       ],
       "readOnly": true,
@@ -3656,7 +3656,7 @@
         {
           "name": "watch",
           "type": "ARG_TYPE_BOOL",
-          "description": "CLI: keep printing updates until interrupted"
+          "description": "CLI: keep printing updates until interrupted (text, so not with --json)"
         },
         {
           "name": "design",
@@ -6530,7 +6530,7 @@
     {
       "name": "thread.subscriptions",
       "title": "List Thread Wake Subscriptions",
-      "description": "List a thread's wake subscriptions (default: the thread this runs in; all for every thread) with their targets' status and how often they fired.",
+      "description": "List a thread's wake subscriptions (default: the thread this runs in; --all for every thread) with their targets' status and how often they fired.",
       "category": "Thread",
       "args": [
         {
@@ -8871,7 +8871,7 @@
         {
           "name": "setting",
           "type": "ARG_TYPE_STRING",
-          "description": "A setting's key (settings list): open its page with its row in view and focused; leave out --page"
+          "description": "A setting's key (settings get lists them): open its page with its row in view and focused; leave out --page"
         }
       ],
       "keybindings": [

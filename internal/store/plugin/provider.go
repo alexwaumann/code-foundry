@@ -312,8 +312,13 @@ func argFields(op, raw string, declared []pageapi.Field) (map[string]json.RawMes
 		}
 	}
 	var fields map[string]json.RawMessage
-	if len(raw) > limit || json.Unmarshal([]byte(raw), &fields) != nil || fields == nil {
+	switch {
+	case len(raw) > limit:
 		return nil, fmt.Errorf("%w: expected an argument object of at most %d KiB", ErrInvalidArgument, limit>>10)
+	case !json.Valid([]byte(raw)):
+		return nil, fmt.Errorf("%w: the arguments are not valid JSON", ErrInvalidArgument)
+	case json.Unmarshal([]byte(raw), &fields) != nil || fields == nil:
+		return nil, fmt.Errorf("%w: the arguments are not a JSON object", ErrInvalidArgument)
 	}
 	shared := len(raw)
 	for _, name := range own {

@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	"cmp"
 	"context"
 	"errors"
 	"flag"
@@ -14,6 +15,7 @@ import (
 	"unicode"
 
 	"connectrpc.com/connect"
+	"golang.org/x/sys/unix"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 )
@@ -23,10 +25,13 @@ var errCancelled = errors.New("canceled")
 
 // stdinIsTerminal reports whether stdin and stderr are terminals, so a prompt can be
 // shown and answered.
-func stdinIsTerminal() bool {
-	for _, f := range []*os.File{os.Stdin, os.Stderr} {
-		fi, err := f.Stat()
-		if err != nil || fi.Mode()&os.ModeCharDevice == 0 {
+func stdinIsTerminal() bool { return areTerminals(os.Stdin, os.Stderr) }
+
+// areTerminals asks each file for its terminal settings: /dev/null, a script's usual
+// stdin, is a character device too.
+func areTerminals(files ...*os.File) bool {
+	for _, f := range files {
+		if _, err := unix.IoctlGetTermios(int(f.Fd()), unix.TIOCGETA); err != nil {
 			return false
 		}
 	}
@@ -270,14 +275,22 @@ func (cl *cli) assignPositionals(fs *flag.FlagSet, flags []*argFlag, words []str
 		}
 	}
 	if len(words) > 0 {
-		hint := enumFlagHint(flags, words)
-		if hint == "" {
-			hint = idFlagHint(flags, took, words)
-		}
+		hint := cmp.Or(switchHint(flags, words), enumFlagHint(flags, words), idFlagHint(flags, took, words))
 		fmt.Fprintf(cl.stderr, "%s: unexpected arguments %v%s\n", fs.Name(), words, hint)
 		return errUsage
 	}
 	return nil
+}
+
+// switchHint names the unset yes/no flag a stray word is the name of: `thread
+// subscriptions all` says " (did you mean --all?)".
+func switchHint(flags []*argFlag, rest []string) string {
+	for _, f := range flags {
+		if !f.set && f.spec.GetType() == v1.ArgType_ARG_TYPE_BOOL && f.spec.GetName() == rest[0] {
+			return fmt.Sprintf(" (did you mean --%s?)", rest[0])
+		}
+	}
+	return ""
 }
 
 // enumFlagHint names the flag a stray word was meant for when it is a value of exactly

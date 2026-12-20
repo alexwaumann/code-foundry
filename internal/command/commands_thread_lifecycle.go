@@ -246,7 +246,7 @@ func RegisterThreadLifecycle(r *Registry, b ThreadBackend, e Emitter, opts ...Th
 					return Result{}, InvalidArg("notify", "needs created-by (the thread to wake; the CLI defaults it to $CODE_FOUNDRY_THREAD inside a thread)")
 				}
 				if req.NotifyRepeat && !req.Notify {
-					return Result{}, InvalidArg("notify-repeat", "only applies with notify or notify-group")
+					return Result{}, InvalidArg("notify-repeat", "--notify-repeat only applies with --notify or --notify-group")
 				}
 				if a.Has("budget") {
 					usd, err := parseUSD("budget", a.String("budget"))
@@ -266,11 +266,11 @@ func RegisterThreadLifecycle(r *Registry, b ThreadBackend, e Emitter, opts ...Th
 				case newBranch:
 					req.NewWorktree = &v1.NewWorktree{BaseRef: a.String("base"), Branch: a.String("branch"), BaseFromOrigin: fromOrigin}
 				case a.String("base") != "":
-					return Result{}, InvalidArg("base", "only applies with new-worktree or new-branch")
+					return Result{}, InvalidArg("base", "--base only applies with --new-worktree or --new-branch")
 				case fromOrigin != nil:
-					return Result{}, InvalidArg("base-from-origin", "only applies with new-worktree or new-branch")
+					return Result{}, InvalidArg("base-from-origin", "--base-from-origin only applies with --new-worktree or --new-branch")
 				case a.String("branch") != "":
-					return Result{}, InvalidArg("branch", "only applies with new-worktree or new-branch")
+					return Result{}, InvalidArg("branch", "--branch only applies with --new-worktree or --new-branch")
 				case a.Given("new-worktree"):
 					// --new-worktree=false: each project's own checkout, also when the copied
 					// thread (like, or the creating one) works in worktrees.

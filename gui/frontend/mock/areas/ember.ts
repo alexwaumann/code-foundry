@@ -740,7 +740,7 @@ function taskStart(world: World): CommandEntry {
         if (raw.trim() === "" || !Number.isFinite(v) || v < 0) throw new CommandError("invalid", `${goQuote(raw)} is not an amount in USD (5, 5.00, 0.25; 0 for none)`);
       }
       const newWorktree = a["new-worktree"] !== "false";
-      if ((a.base ?? "") !== "" && !newWorktree) throw new CommandError("invalid", "only applies with new-worktree");
+      if ((a.base ?? "") !== "" && !newWorktree) throw new CommandError("invalid", "--base only applies with --new-worktree");
       const p = startPiece(world, a);
       const labels = ["ember", p.id];
       for (const l of (a.labels ?? "").split(",").map((x) => x.trim()).filter(Boolean)) if (!labels.includes(l)) labels.push(l);

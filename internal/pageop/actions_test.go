@@ -97,7 +97,7 @@ func TestActionReadsThatFail(t *testing.T) {
 		{"action.last", `{"project":"nope"}`, `not-found: no project with the id "nope"`},
 		{"action.runs", `{"project":"nope"}`, `not-found: no project with the id "nope"`},
 		{"action.run.get", `{"id":"nope"}`, `not-found: no run with the id "nope"`},
-		{"action.run.output", `{"id":"nope"}`, `not-found: not found: run "nope"`},
+		{"action.run.output", `{"id":"nope"}`, `not-found: not found: no run "nope" (code-foundry action runs)`},
 		{"action.run.output", `{"id":"` + r.ID + `"}`, `invalid: the run prints to its terminal: read terminal.text with the id "` + r.TerminalID + `"`},
 	} {
 		if got := told(m.ReadArtifactResource(t.Context(), tc.op, tc.args)); got != tc.want {
