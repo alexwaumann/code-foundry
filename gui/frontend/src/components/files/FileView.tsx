@@ -1,13 +1,15 @@
-import { useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { lookAtPath } from "@/api/files";
 import { pageFailure } from "@/api/pageFailure";
 import { DefaultView } from "@/components/plugin/DefaultView";
 import { Opening } from "@/components/plugin/PluginSurface";
+import { leaveReaderAt } from "@/components/plugin/pageState";
 import { resolvePath } from "@/lib/filePath";
 import type { ViewLocation } from "@/pagelib/view";
 import { useShellPane } from "@/shell/paneContext";
 import { usePanelKey } from "@/shell/panelKeyContext";
 import { fileEditKey, useFileEdit } from "@/stores/fileEdit";
+import { readerPlaceOf } from "@/stores/fileFind";
 import { useChosenSurface } from "@/stores/pluginViews";
 import { fileTab, type FileTarget } from "@/surfaces/fileTarget";
 import { FileTab } from "./FileTab";
@@ -28,28 +30,48 @@ export function FileView({ tabId, target }: { tabId: string; target: FileTarget 
   const pane = useShellPane();
   const panelKey = usePanelKey();
   const chosen = useChosenSurface("file") !== null;
-  const editing = useFileEdit(fileEditKey(panelKey, fileTab(target).id)) !== undefined;
+  const editKey = fileEditKey(panelKey, fileTab(target).id);
+  const session = useFileEdit(editKey);
+  const editing = session !== undefined;
   const page = previewKindOf(resolvePath(target.base, target.path), null)?.id === "html";
   const builtIn = !chosen || page || editing || !!(target.page || target.edit || target.ask || target.heldFor);
   // The plugin gave way to the viewer: the user switched to it, or the page cannot be shown.
   // The viewer has one place here, whatever it is drawn for, so an edit that starts or ends
   // while it stands in for the page leaves it as it is.
   const [gaveWay, setGaveWay] = useState(false);
+  const shownIn = pane?.tabId ?? tabId;
+  // The page goes on where the editor was, which knows its own lines only.
+  const onLeave = () => {
+    const at = chosen && session?.view ? readerPlaceOf(editKey) : null;
+    if (at && session) leaveReaderAt(shownIn, { path: session.path, line: at.line + 1, seq: target.line ? target.seq ?? 0 : undefined });
+  };
   return (
     <>
       {chosen && (!builtIn || gaveWay) && (
         // What the plugin's side has to say, such as Retry, is not for a file being edited.
         <div className={builtIn ? "hidden" : "contents"}>
-          <PageView tabId={pane?.tabId ?? tabId} target={target}>
+          <PageView tabId={shownIn} target={target}>
             <GaveWay tell={setGaveWay} />
           </PageView>
         </div>
       )}
       {/* Of the viewer's files only an HTML page is kept behind another tab. The pane keeps a
           plugin's page there too, whose viewer must not start when the page goes. */}
-      {(builtIn || gaveWay) && (page || !pane?.background) && <FileTab target={target} />}
+      {(builtIn || gaveWay) && (page || !pane?.background) && (
+        <Leaving tell={onLeave}>
+          <FileTab target={target} />
+        </Leaving>
+      )}
     </>
   );
+}
+
+/** Tells that what is in it goes, while that is still on screen: React ends a parent's layout effects first. */
+function Leaving({ tell, children }: { tell: () => void; children: ReactNode }) {
+  const last = useRef(tell);
+  useLayoutEffect(() => { last.current = tell; });
+  useLayoutEffect(() => () => { last.current(); }, []);
+  return children;
 }
 
 /** Where PageView would draw the app's viewer. It tells FileView, which has it, before anything is painted. */

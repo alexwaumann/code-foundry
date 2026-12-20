@@ -35,7 +35,7 @@ import { runPageAction, usePluginSurfacesStore } from "@/stores/pluginSurfaces";
 import { usePluginsStore } from "@/stores/plugins";
 import { useViewCtx } from "./context";
 import { PageCaptureContext } from "./pageCapture";
-import { loadPreferences, rememberTab, savePreferences, tabState } from "./pageState";
+import { landReader, loadPreferences, rememberTab, savePreferences, tabState } from "./pageState";
 import { documentSource } from "./documentSource";
 import { changeShared, surfaceOf, useSharedPreferences, type SharedValues } from "./sharedPreferences";
 import type { PageResult } from "@/pagelib/result";
@@ -239,7 +239,12 @@ function DocumentBody({ page, version, identity, tabId, provider, location, setL
     handle.current = h;
     // A reconnect can deliver a new package with the same version number.
     if (h) {
-      const { sharedSeq, menu } = memoryOf(h.document);
+      const { sharedSeq, menu, targets } = memoryOf(h.document);
+      // A document that had this very target goes by the place it has itself.
+      if (landReader(tabId, identity) && h.taken && targets.has(instance)) {
+        h.document.fit = false;
+        setFresh(true);
+      }
       setReady(h.taken ? h : null);
       setStage(h.taken ? "given" : "drawn");
       setMenu(menu && { port: h, ...menu });
@@ -247,7 +252,7 @@ function DocumentBody({ page, version, identity, tabId, provider, location, setL
       setSharedSeq(sharedSeq);
       onErrors(() => replaced.current ? [{ call: "Page opened again", code: "failed", message: replaced.current, atMs: Date.now(), count: 1 }] : []);
     }
-  }, [capture, endCalls, feeds, identity, onErrors]);
+  }, [capture, endCalls, feeds, identity, instance, onErrors, tabId]);
   const lastChord = useRef(-Infinity);
   const assetEntry = page.bundle?.entry;
   const srcDoc = useMemo(() => documentSource(page.html, { entry: assetEntry }), [page.html, assetEntry]);
