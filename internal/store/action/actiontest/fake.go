@@ -103,7 +103,7 @@ func (f *Fake) Update(_ context.Context, o action.UpdateOptions) (action.Action,
 	}
 	i := slices.IndexFunc(f.actions, func(a action.Action) bool { return a.ID == o.ID })
 	if i < 0 {
-		return action.Action{}, fmt.Errorf("%w: action %q", action.ErrNotFound, o.ID)
+		return action.Action{}, fmt.Errorf("%w: no action %q", action.ErrNotFound, o.ID)
 	}
 	a := &f.actions[i]
 	set := func(dst *string, src *string) {
@@ -133,7 +133,7 @@ func (f *Fake) Delete(_ context.Context, id string) error {
 	}
 	i := slices.IndexFunc(f.actions, func(a action.Action) bool { return a.ID == id })
 	if i < 0 {
-		return fmt.Errorf("%w: action %q", action.ErrNotFound, id)
+		return fmt.Errorf("%w: no action %q", action.ErrNotFound, id)
 	}
 	f.actions = slices.Delete(f.actions, i, i+1)
 	bus.Publish[action.Event](f.bus, action.Removed{ID: id})
@@ -180,7 +180,7 @@ func (f *Fake) Print(id, output string) error {
 	defer f.mu.Unlock()
 	i := slices.IndexFunc(f.runs, func(r action.Run) bool { return r.ID == id })
 	if i < 0 {
-		return fmt.Errorf("%w: run %q", action.ErrNotFound, id)
+		return fmt.Errorf("%w: no run %q (code-foundry action runs)", action.ErrNotFound, id)
 	}
 	f.runs[i].Output = output
 	bus.Publish(f.bus, action.RunOutput{RunID: id})
@@ -201,7 +201,7 @@ func (f *Fake) Finish(id string, code int, output string) error {
 	defer f.mu.Unlock()
 	i := slices.IndexFunc(f.runs, func(r action.Run) bool { return r.ID == id })
 	if i < 0 {
-		return fmt.Errorf("%w: run %q", action.ErrNotFound, id)
+		return fmt.Errorf("%w: no run %q (code-foundry action runs)", action.ErrNotFound, id)
 	}
 	r := &f.runs[i]
 	r.State, r.ExitCode, r.Output, r.FinishedAt = action.RunExited, code, output, time.Now()
@@ -223,7 +223,7 @@ func (f *Fake) StopRun(_ context.Context, id string) (action.Run, error) {
 	i := slices.IndexFunc(f.runs, func(r action.Run) bool { return r.ID == id })
 	if i < 0 {
 		f.mu.Unlock()
-		return action.Run{}, fmt.Errorf("%w: run %q", action.ErrNotFound, id)
+		return action.Run{}, fmt.Errorf("%w: no run %q (code-foundry action runs)", action.ErrNotFound, id)
 	}
 	f.stopped = append(f.stopped, id)
 	running := f.runs[i].State == action.RunRunning
@@ -249,7 +249,7 @@ func (f *Fake) GetRun(_ context.Context, id string) (action.Run, error) {
 	defer f.mu.Unlock()
 	i := slices.IndexFunc(f.runs, func(r action.Run) bool { return r.ID == id })
 	if i < 0 {
-		return action.Run{}, fmt.Errorf("%w: run %q", action.ErrNotFound, id)
+		return action.Run{}, fmt.Errorf("%w: no run %q (code-foundry action runs)", action.ErrNotFound, id)
 	}
 	return f.runs[i], nil
 }
@@ -280,7 +280,7 @@ func (f *Fake) Wait(ctx context.Context, id string) (action.Run, error) {
 	done, ok := f.done[id]
 	f.mu.Unlock()
 	if !ok {
-		return action.Run{}, fmt.Errorf("%w: run %q", action.ErrNotFound, id)
+		return action.Run{}, fmt.Errorf("%w: no run %q (code-foundry action runs)", action.ErrNotFound, id)
 	}
 	select {
 	case <-done:

@@ -110,7 +110,8 @@ it("refuses arguments as the daemon does", async () => {
   const { failure } = trustedPage();
   const big = JSON.stringify({ project: "x".repeat(8192) });
   for (const [op, args, text] of [
-    ["thread.list", "[]", "expected an argument object of at most 8 KiB"],
+    ["thread.list", "[]", "the arguments are not a JSON object"],
+    ["thread.list", "{every", "the arguments are not valid JSON"],
     ["thread.list", big, "expected an argument object of at most 8 KiB"],
     ["thread.list", { every: true }, 'thread.list does not accept "every"'],
     ["thread.list", { limit: 1.5 }, 'invalid thread.list argument "limit"'],

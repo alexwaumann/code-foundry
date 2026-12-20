@@ -33,7 +33,7 @@ func ResolveWorkspace(snap *Snapshot, ref string) (Workspace, error) {
 	if w, ok := snap.Named(norm.NFC.String(key)); ok {
 		return w, nil
 	}
-	return Workspace{}, fmt.Errorf("%w: workspace %q", ErrNotFound, key)
+	return Workspace{}, fmt.Errorf("%w: no workspace %q (code-foundry workspace list)", ErrNotFound, key)
 }
 
 // ResolveProject finds a registered project by id, by name when exactly one has it,

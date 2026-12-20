@@ -99,7 +99,7 @@ export function actionRunGet(world: World, { id }: Args<"action.run.get">): Acti
 
 export function actionRunOutput(world: World, a: Args<"action.run.output">): ActionRunText {
   const out = world.actions.printed(needId(a.id, "a run's"));
-  if (!out) throw pageReadFailed(`not found: run ${goQuote(a.id)}`, "not-found");
+  if (!out) throw pageReadFailed(`not found: no run ${goQuote(a.id)} (code-foundry action runs)`, "not-found");
   if (out.terminalId) throw pageReadRefused(`the run prints to its terminal: read terminal.text with the id ${goQuote(out.terminalId)}`);
   const kept = Buffer.from(out.text), limit = limited(a.limit, 16 << 10, 64 << 10);
   const first = out.total - kept.length, end = a.before ? Math.max(Math.min(a.before, out.total), first) : out.total;

@@ -20,9 +20,10 @@ export const keepsValue = (code: string) => declared.keepsValue.includes(code);
 /** The manager's check of a page's arguments (internal/store/plugin provider.go decodeArgs). `thread` is the caller's own, if it is in one. */
 export function declaredArgs(name: string, json: string, thread = ""): Record<string, unknown> {
   const { args = {}, argsLimit = sharedArgs } = pageOperations.get(name) ?? {};
+  if (Buffer.byteLength(json) > argsLimit) throw pageReadRefused(`expected an argument object of at most ${String(argsLimit >> 10)} KiB`);
   let data: unknown;
-  try { data = Buffer.byteLength(json) <= argsLimit ? JSON.parse(json) : null; } catch { data = null; }
-  if (!data || typeof data !== "object" || Array.isArray(data)) throw pageReadRefused(`expected an argument object of at most ${String(argsLimit >> 10)} KiB`);
+  try { data = JSON.parse(json); } catch { throw pageReadRefused("the arguments are not valid JSON"); }
+  if (!data || typeof data !== "object" || Array.isArray(data)) throw pageReadRefused("the arguments are not a JSON object");
   const given = { ...data } as Record<string, unknown>;
   // A text with a limit of its own takes no room from the others.
   const own = Object.keys(args).filter((key) => args[key]?.max);

@@ -88,9 +88,9 @@ func (r *Registry) moveRequest(ctx context.Context, a Args) (*v1.MoveThreadReque
 	case a.Bool("new-worktree"):
 		req.NewWorktree = &v1.NewWorktree{BaseRef: a.String("base"), Branch: a.String("branch")}
 	case a.String("base") != "":
-		return nil, InvalidArg("base", "only applies with new-worktree")
+		return nil, InvalidArg("base", "--base only applies with --new-worktree")
 	case a.String("branch") != "":
-		return nil, InvalidArg("branch", "only applies with new-worktree")
+		return nil, InvalidArg("branch", "--branch only applies with --new-worktree")
 	case a.Given("new-worktree"):
 		req.CheckoutMode = true // =false: the project's folder
 	}

@@ -884,7 +884,7 @@ export function setWorkspace(w: World, id: string, ref: string): MockThread {
   let wsId = "";
   if (ref) {
     const ws = w.workspaces.get(ref) ?? [...w.workspaces.values()].find((x) => x.name.toLowerCase() === ref.toLowerCase());
-    if (!ws) throw notFound(`workspace: not found: workspace "${ref}"`);
+    if (!ws) throw notFound(`workspace: not found: no workspace "${ref}" (code-foundry workspace list)`);
     wsId = ws.id;
   }
   const s = w.thread(id);

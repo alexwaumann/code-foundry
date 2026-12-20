@@ -105,6 +105,18 @@ func TestCLIAgainstDaemon(t *testing.T) {
 		{"git fetch defaults to the working directory", []string{"git", "fetch"}, errUsage, "",
 			"code-foundry git.fetch: /work is not inside a registered project: run it inside a project's worktree, or pass --worktree"},
 		{"workspace list", []string{"workspace", "list"}, nil, "no workspaces", ""},
+		// A refusal says what is wrong, and names only what can be typed.
+		{"an unknown workspace", []string{"workspace", "rename", "x", "--workspace", "nope"}, errReported, "",
+			"code-foundry workspace.rename: no workspace \"nope\" (code-foundry workspace list)\n"},
+		{"an unknown run", []string{"action", "wait", "r-deadbeef"}, errReported, "", "code-foundry action.wait: no run \"r-deadbeef\" (code-foundry action runs)\n"},
+		{"an unknown notification", []string{"notification", "seen", "n-nope"}, errReported, "", "code-foundry notification.seen: no notification n-nope\n"},
+		{"a base without a new worktree", []string{"thread", "new", "--worktree", "/work", "--base", "main"}, errUsage, "",
+			"code-foundry thread.new: --base only applies with --new-worktree or --new-branch\n"},
+		{"args that are not JSON", []string{"data", "read", "thread.get", "--args", "{bad"}, errUsage, "", "data.read: invalid: the arguments are not valid JSON\n"},
+		{"subscriptions of no thread", []string{"thread", "subscriptions"}, errUsage, "",
+			"code-foundry thread.subscriptions: give a thread with --id, or --all for every thread\n"},
+		{"a flag's name without its dashes", []string{"thread", "subscriptions", "all"}, errUsage, "", "unexpected arguments [all] (did you mean --all?)\n"},
+		{"subscriptions --all", []string{"thread", "subscriptions", "--all"}, nil, "", ""},
 		// Not found: a state, not a usage mistake (exit 1, no pointer to help).
 		{"thread checkouts defaults to the working directory", []string{"thread", "checkouts"}, errReported, "", "no thread has a checkout holding /work\n"},
 		{"kebab-case verb with a positional", []string{"workspace", "add-project", "api"}, errUsage, "", "code-foundry workspace.add-project: name the workspace"},

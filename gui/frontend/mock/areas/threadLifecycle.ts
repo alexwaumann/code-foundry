@@ -223,15 +223,16 @@ function threadNewAsk(w: World, c: Ctx, a: Args): CreateAsk {
     if (ask.noProject && noProjectAlone(a)) throw B.argError("the thread this runs in has no project, so the new thread has none either; name a project for a worktree or branch");
   }
   if (ask.notify && !trimSpace(ask.createdBy)) throw B.argError("needs created-by (the thread to wake; the CLI defaults it to $CODE_FOUNDRY_THREAD inside a thread)");
-  if (ask.notifyRepeat && !ask.notify) throw B.argError("only applies with notify or notify-group");
+  if (ask.notifyRepeat && !ask.notify) throw B.argError("--notify-repeat only applies with --notify or --notify-group");
   if (a.budget !== undefined) ask.budgetUsd = parseUsd(a.budget);
   const fromOrigin = a["base-from-origin"] ?? "";
   if (fromOrigin && fromOrigin !== "yes" && fromOrigin !== "no") throw B.argError(`must be yes or no, not "${fromOrigin}"`);
   const newBranch = bool(a, "new-worktree") || ask.newBranch;
   if (ask.newBranch && givenArg(c, "new-worktree") && !bool(a, "new-worktree")) throw B.argError("a new branch is made in new worktrees; it does not go with new-worktree=false");
   if (newBranch) ask.newWorktree = { base: a.base ?? "", branch: a.branch ?? "" };
-  else if (has(a, "base") || fromOrigin) throw B.argError("only applies with new-worktree or new-branch");
-  else if (has(a, "branch")) throw B.argError("only applies with new-worktree or new-branch");
+  else if (has(a, "base")) throw B.argError("--base only applies with --new-worktree or --new-branch");
+  else if (fromOrigin) throw B.argError("--base-from-origin only applies with --new-worktree or --new-branch");
+  else if (has(a, "branch")) throw B.argError("--branch only applies with --new-worktree or --new-branch");
   else if (givenArg(c, "new-worktree")) ask.checkoutMode = true;
   checkComposer(w, a.compose ?? "");
   return ask;
@@ -370,7 +371,7 @@ async function createThread(w: World, ask: CreateAsk): Promise<Created> {
     };
     if (trimSpace(ask.workspace)) {
       const ws = w.workspaces.get(ask.workspace) ?? [...w.workspaces.values()].find((x) => x.name.toLowerCase() === ask.workspace.toLowerCase());
-      if (!ws) throw B.notFound(`workspace: not found: workspace "${ask.workspace}"`);
+      if (!ws) throw B.notFound(`workspace: not found: no workspace "${ask.workspace}" (code-foundry workspace list)`);
       args.workspace = ws.id;
     }
     if (ask.projects.length > 0) {
@@ -1149,7 +1150,7 @@ async function storeMove(w: World, req: { id: string; project: string; workspace
   const s = w.thread(req.id);
   checkMove(w, s);
   if (req.project && !req.workspace && !w.projects.has(req.project) && ![...w.projects.values()].some((p) => p.name === req.project)) throw B.notFound(`project ${req.project} is not registered`);
-  if (req.workspace && !w.workspaces.has(req.workspace) && ![...w.workspaces.values()].some((x) => x.name.toLowerCase() === req.workspace.toLowerCase())) throw B.notFound(`workspace: not found: workspace "${req.workspace}"`);
+  if (req.workspace && !w.workspaces.has(req.workspace) && ![...w.workspaces.values()].some((x) => x.name.toLowerCase() === req.workspace.toLowerCase())) throw B.notFound(`workspace: not found: no workspace "${req.workspace}" (code-foundry workspace list)`);
   refuseMove(s);
   const args: Args = {};
   if (req.project) args.project = req.project;
@@ -1184,8 +1185,8 @@ async function moveThread(w: World, _c: Ctx, a: Args): Promise<{ t: Thread; mess
   }
   if (!req.project && !req.workspace && !req.worktree) throw B.argError("name the project or workspace to move the thread to");
   if (bool(a, "new-worktree")) req.newWorktree = { base: a.base ?? "", branch: a.branch ?? "" };
-  else if (has(a, "base")) throw B.argError("only applies with new-worktree");
-  else if (has(a, "branch")) throw B.argError("only applies with new-worktree");
+  else if (has(a, "base")) throw B.argError("--base only applies with --new-worktree");
+  else if (has(a, "branch")) throw B.argError("--branch only applies with --new-worktree");
   else if (givenArg(_c, "new-worktree")) req.checkoutMode = true;
   let r: Awaited<ReturnType<typeof storeMove>>;
   try {

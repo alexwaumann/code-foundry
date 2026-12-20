@@ -236,7 +236,7 @@ func (m *Manager) Update(ctx context.Context, o UpdateOptions) (Action, error) {
 	defer m.mu.Unlock()
 	a, ok := m.byID[o.ID]
 	if !ok {
-		return Action{}, fmt.Errorf("%w: action %q", ErrNotFound, o.ID)
+		return Action{}, fmt.Errorf("%w: no action %q", ErrNotFound, o.ID)
 	}
 	siblings := m.projectActions(a.ProjectID)
 	if o.Name != nil {
@@ -305,7 +305,7 @@ func (m *Manager) Delete(ctx context.Context, id string) error {
 	defer m.mu.Unlock()
 	a, ok := m.byID[id]
 	if !ok {
-		return fmt.Errorf("%w: action %q", ErrNotFound, id)
+		return fmt.Errorf("%w: no action %q", ErrNotFound, id)
 	}
 	if err := deleteAction(context.WithoutCancel(ctx), m.opts.DB, id); err != nil {
 		return err

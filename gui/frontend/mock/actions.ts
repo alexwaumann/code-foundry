@@ -520,7 +520,7 @@ export class MockActions {
 
   private action(id: string): MockAction {
     const a = this.actions.get(id);
-    if (!a) throw new CommandError("notfound", `not found: action "${id}"`);
+    if (!a) throw new CommandError("notfound", `not found: no action "${id}"`);
     return a;
   }
 
@@ -595,7 +595,7 @@ export class MockActions {
 
   private run_(id: string): MockRun {
     const r = this.runs.find((x) => x.id === id);
-    if (!r) throw new CommandError("notfound", `not found: run "${id}"`);
+    if (!r) throw new CommandError("notfound", `not found: no run "${id}" (code-foundry action runs)`);
     return r;
   }
 
@@ -872,7 +872,7 @@ export class MockActions {
    */
   stopRun(id: string): RunInit {
     const r = this.runs.find((x) => x.id === id);
-    if (!r) throw new CommandError("notfound", `not found: run "${id}"`);
+    if (!r) throw new CommandError("notfound", `not found: no run "${id}" (code-foundry action runs)`);
     const out = this.runMsg(r, false);
     if (r.state !== ActionRunState.RUNNING) return out;
     if (r.mode === ActionRunMode.BACKGROUND) {
