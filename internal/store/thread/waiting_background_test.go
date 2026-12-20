@@ -146,8 +146,8 @@ func TestWaitingOnBackgroundWorkUntilTheReport(t *testing.T) {
 
 			// The report's turn is busy as ever; the fake replays it faster than the
 			// status debounce, which may fold that busy away (the live check saw it).
-			seen := shownStatuses(sub, s.ID)
 			want := []string{"idle (" + tt.reason + ")", "idle (waiting)", "needs attention (finished)"}
+			seen := shownStatuses(sub, s.ID, want[2])
 			at := slices.Index(seen, want[0])
 			rest := slices.DeleteFunc(slices.Clone(seen[max(at, 0):]), func(w string) bool { return w == "busy (working)" })
 			if at < 0 || !slices.Equal(rest, want) {
@@ -181,10 +181,11 @@ func TestWaitingOnBackgroundWorkNoReport(t *testing.T) {
 	})
 }
 
-// shownStatuses drains sub's updates of thread id into their distinct statuses in order.
-func shownStatuses(sub *bus.Subscription[Event], id string) []string {
+// shownStatuses is the distinct statuses in sub's updates of thread id, in order, up to last. The
+// thread has that one by now; its update may still be on its way (bus.Commit).
+func shownStatuses(sub *bus.Subscription[Event], id, last string) []string {
 	var seen []string
-	for len(sub.C()) > 0 {
+	for !slices.Contains(seen, last) {
 		if u, ok := (<-sub.C()).(Updated); ok && u.Thread.ID == id {
 			w := statusWords(u.Thread)
 			if len(seen) == 0 || seen[len(seen)-1] != w {
