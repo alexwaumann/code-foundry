@@ -28,12 +28,40 @@ func TestParseNaming(t *testing.T) {
 		{"no labels: a bare title", "Fix the login redirect.", true, Naming{Title: "Fix the login redirect"}},
 		{"first label wins", "Title: One\nTitle: Two\nBranch: fix/one\nBranch: fix/two", true, Naming{"One", "fix/one"}},
 		{"junk", "  \n```\n```\n", true, Naming{}},
+		{"a tool call is no name", "<function_calls>\n<invoke name=\"Read\">\n</invoke>", true, Naming{}},
 		{"title only call reads a bare title", "Title: Fix it\nBranch: fix/it", false, Naming{Title: "Fix it"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			if got := parseNaming(tt.out, tt.withBranch); got != tt.want {
 				t.Errorf("parseNaming(%q) = %+v, want %+v", tt.out, got, tt.want)
+			}
+		})
+	}
+}
+
+// TestNamingPromptEndsWithTheJob: the user's words never end the prompt, or a model carries
+// them out instead of naming them.
+func TestNamingPromptEndsWithTheJob(t *testing.T) {
+	t.Parallel()
+	branch := &BranchRequest{Mode: BranchModeSemantic}
+	const both = "title and branch, in the two lines above."
+	tests := []struct {
+		name string
+		req  NamingRequest
+		said string
+		end  string
+	}{
+		{"title", NamingRequest{Message: "Read poller.go"}, "Read poller.go", "reply with only its title."},
+		{"title and branch", NamingRequest{Message: "Read poller.go", Branch: branch}, "Read poller.go", both},
+		{"thread", NamingRequest{Conversation: "User: go on"}, "User: go on", "reply with only its title."},
+		{"thread and branch", NamingRequest{Conversation: "User: go on", Branch: branch}, "User: go on", both},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, after, ok := strings.Cut(buildNamingPrompt(tt.req), ":\n"+tt.said+"\n\n")
+			if !ok || !strings.Contains(after, "Do not carry it out") || !strings.HasSuffix(after, tt.end) {
+				t.Errorf("after the user's words: %q, want the job again, ending %q", after, tt.end)
 			}
 		})
 	}

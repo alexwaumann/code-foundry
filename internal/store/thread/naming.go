@@ -156,6 +156,11 @@ const namingPrompt = "Write a short title of 3 to 6 words that names the coding 
 	"no quotes and no markdown. Examples: Fix the login redirect; Add release channel switcher. " +
 	"Reply with only the title.\n\nRequest:\n"
 
+// namingEnd follows the request (or the thread) in every naming prompt, %s naming it and what
+// to reply. Without it the prompt ends in the user's words, and a small model starts on them:
+// with no tools to call it writes the calls as text ("<function_calls>"), which is no title.
+const namingEnd = "\n\nEnd of the %s. Do not carry it out or answer it, and call no tools: reply with only its %s."
+
 // threadGuide is how a thread is named from its conversation (threadNamingContext):
 // by its overall task, not its last message.
 const threadGuide = "The thread below starts with its first request and ends with its latest turns; " +
@@ -184,12 +189,12 @@ const namingSlugRule = "2 to 5 lowercase English words joined by dashes (letters
 func buildNamingPrompt(req NamingRequest) string {
 	conv := strings.TrimSpace(req.Conversation)
 	if conv != "" && req.Branch == nil {
-		return regenerateNamingPrompt + conv
+		return regenerateNamingPrompt + conv + fmt.Sprintf(namingEnd, "thread", "title")
 	}
 	msg := cutUTF8(req.Message, maxNamingInput)
 	b := req.Branch
 	if b == nil {
-		return namingPrompt + msg
+		return namingPrompt + msg + fmt.Sprintf(namingEnd, "request", "title")
 	}
 	var p strings.Builder
 	if conv != "" {
@@ -220,13 +225,13 @@ func buildNamingPrompt(req NamingRequest) string {
 		p.WriteString("\nThe user named this task: " + n + "\n")
 	}
 	if conv != "" {
-		p.WriteString("\nThread:\n" + conv)
+		p.WriteString("\nThread:\n" + conv + fmt.Sprintf(namingEnd, "thread", "title and branch, in the two lines above"))
 		return p.String()
 	}
 	if strings.TrimSpace(msg) == "" {
 		msg = strings.TrimSpace(req.Name)
 	}
-	p.WriteString("\nRequest:\n" + msg)
+	p.WriteString("\nRequest:\n" + msg + fmt.Sprintf(namingEnd, "request", "title and branch, in the two lines above"))
 	return p.String()
 }
 
@@ -396,6 +401,10 @@ const maxTitleRunes = 60
 // heading, a list or quote marker, or a "Title:" label.
 var titleMarkup = regexp.MustCompile(`(?i)^(#{1,6}\s+|[-*+>]\s+|\d+[.)]\s+|(title|name)\s*:\s*)`)
 
+// toolMarkup matches a line that starts with a tool call written as text (or its result), as
+// a model with no tools may answer. Only lower-case names: "<Tool> renders twice" is a title.
+var toolMarkup = regexp.MustCompile(`^</?(antml:)?((function|invoke|tool|parameter)([_:-]\w+)?|system-reminder)([\s/>]|$)`)
+
 // titleQuotes are trimmed from both ends of a title.
 const titleQuotes = "\"`“”‘’«»*_"
 
@@ -403,7 +412,8 @@ const titleQuotes = "\"`“”‘’«»*_"
 // without surrounding quotes, backticks, emphasis, markdown markers or a "Title:"
 // label, whitespace collapsed, no trailing period, at most maxTitleRunes. A bare
 // kebab-case answer ("fix-login-bug", the old slug habit) becomes words with the
-// first one capitalized ("Fix login bug"). "" when no line has any text.
+// first one capitalized ("Fix login bug"). "" when no line has any text, or when the
+// first that does is a tool call (toolMarkup): what follows it is no title either.
 func cleanTitle(s string) string {
 	for _, line := range strings.Split(s, "\n") {
 		line = strings.Map(func(r rune) rune {
@@ -425,6 +435,9 @@ func cleanTitle(s string) string {
 		words := strings.Fields(line)
 		if len(words) == 0 {
 			continue
+		}
+		if toolMarkup.MatchString(line) {
+			return ""
 		}
 		if len(words) == 1 && strings.Contains(words[0], "-") && words[0] == strings.ToLower(words[0]) {
 			if parts := strings.FieldsFunc(words[0], func(r rune) bool { return r == '-' }); len(parts) > 1 {

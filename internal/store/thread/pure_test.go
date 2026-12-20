@@ -251,6 +251,16 @@ func TestCleanTitle(t *testing.T) {
 		{"long single word cut", strings.Repeat("a", 80), strings.Repeat("a", 60)},
 		{"empty", "", ""},
 		{"only quotes and markup", "\"\"\n**\n  ", ""},
+		{"a tool call", "<invoke_tool>\n<tool_name>Read</tool_name>\n</invoke_tool>", ""},
+		{"a tool call block", "\n<function_calls>\n<invoke name=\"Bash\">\n<parameter name=\"command\">ls</parameter>", ""},
+		{"a prefixed tool call", "<antml:invoke name=\"Read\">", ""},
+		{"a tool call, empty", "<invoke/>\n<invoke>", ""},
+		{"a tool call, dashed", "<invoke-tool>", ""},
+		{"a tool call, its tool in the tag", "<invoke:Bash>", ""},
+		{"a tool call cut short", "<invoke", ""},
+		{"a tool's result", "<function_results>\nok\n</function_results>", ""},
+		{"a component's name kept", "<Button> focus ring is cut off", "<Button> focus ring is cut off"},
+		{"a tag inside kept", "Fix <tool_use> parsing", "Fix <tool_use> parsing"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
