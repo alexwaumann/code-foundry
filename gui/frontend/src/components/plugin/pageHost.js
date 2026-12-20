@@ -53,7 +53,7 @@
   const preview = location.protocol === "http:";
   if (preview) {
     const requests = new Set([
-      "cf:hello", "cf:bye", "cf:run", "cf:fetch", "cf:cancel", "cf:store",
+      "cf:hello", "cf:bye", "cf:gone", "cf:run", "cf:invoke", "cf:read", "cf:watch", "cf:unwatch", "cf:fetch", "cf:cancel", "cf:store",
       "cf:key", "cf:chord", "cf:files", "cf:going", "cf:here", "cf:loader", "cf:open", "cf:refused", "cf:removed",
       "cf:resize", "cf:script-error", "cf:scroll", "cf:theme:ack", "cf:unsupported",
     ]);
