@@ -20,8 +20,10 @@ import (
 // memory. Viewing a thread never recreates anything.
 //
 // It applies when the cwd is missing, lies under the app's worktrees directory
-// (Options.WorktreeRoot) and the row has a branch. Anything else keeps the refusal
-// resumeLaunch gives a missing worktree. The branch is the one the worktree had checked
+// (Options.WorktreeRoot) and its branch is known: the row has one, or, for a thread
+// started in a worktree made for something else (checkout mode: no branch of its own),
+// the cleanup recorded it. Anything else keeps the refusal resumeLaunch gives a missing
+// worktree. The branch is the one the worktree had checked
 // out when the cleanup removed it (Thread.LastHeads, recorded by RememberHead; it may
 // have moved off the created-for branch: the path is the thread's checkout,
 // docs/notes/thread-checkouts.md) while that branch exists locally or on origin, else
@@ -64,11 +66,16 @@ func movedFrom(created string) string {
 	return ", where this thread had moved from " + created
 }
 
+// recreateFor is the branch s's cwd worktree is made again for when its last HEAD is not
+// to be had: the created-for branch, or the one a cleanup recorded when s has none; ""
+// when neither is known.
+func recreateFor(s Thread) string { return cmp.Or(s.Branch, s.LastHeads[s.ProjectID]) }
+
 // recreatable reports whether s's missing cwd may be made again (see above). A
 // workspace reference no longer stops it: ensureMembers makes the other members'
 // worktrees again too (checkouts.go).
 func (m *Manager) recreatable(s Thread) bool {
-	return s.Branch != "" && s.ProjectID != "" && m.opts.Projects != nil &&
+	return recreateFor(s) != "" && s.ProjectID != "" && m.opts.Projects != nil &&
 		project.InsideRoot(s.WorktreePath, m.opts.WorktreeRoot)
 }
 
@@ -139,7 +146,7 @@ func (m *Manager) ensureWorktree(ctx context.Context, s Thread) (*recreatedWorkt
 
 // recreateWorktree makes s's worktree again through the project store, on the branch
 // recreateBranch picks: the worktree's last HEAD (Thread.LastHeads) when it exists, at
-// s.WorktreePath (that branch's default path is elsewhere); else s.Branch: the local
+// s.WorktreePath (that branch's default path is elsewhere); else recreateFor: the local
 // branch when it exists, else origin's (fetched first when no remote-tracking ref has
 // it), else a new branch from s.BaseRef (origin/<default branch> when the row has none).
 // The result must be at s.WorktreePath: the project store picks the path from the
@@ -155,7 +162,7 @@ func (m *Manager) recreateWorktree(ctx context.Context, s Thread) (recreatedWork
 	if !r.Git {
 		return recreatedWorktree{}, gone(r.Name + " is not a git repository")
 	}
-	branch, local, remote := recreateBranch(m.lastHead(s, r), s.Branch, func(b string) (bool, bool) { return m.findBranch(ctx, r.Path, b) })
+	branch, local, remote := recreateBranch(m.lastHead(s, r), recreateFor(s), func(b string) (bool, bool) { return m.findBranch(ctx, r.Path, b) })
 	if err := mainCheckoutBusy(r, branch); err != nil {
 		return recreatedWorktree{}, err // never a second worktree on that branch
 	}
@@ -232,7 +239,8 @@ func (m *Manager) originHas(ctx context.Context, dir, branch string) bool {
 }
 
 // RememberHead records w's branch as the last HEAD (Thread.LastHeads) of every thread
-// whose worktree-mode checkout of w's project is at w's path: the daemon's cleanups call
+// whose worktree-mode checkout of w's project is at w's path, and of every thread without
+// a branch of its own that runs there (started in an existing worktree): the daemon's cleanups call
 // it right before they remove w (project.CleanupOptions.Removing), since the project
 // snapshot forgets HEAD with the worktree. A detached HEAD, or the created-for branch,
 // drops the entry: the created-for branch is then the one made again. Persisted.
@@ -242,7 +250,7 @@ func (m *Manager) RememberHead(w project.Worktree) {
 	}
 	at := func(t Thread) bool {
 		p, ok := t.CheckoutPath(w.ProjectID)
-		return t.worktreeMode() && ok && samePath(p, w.Path)
+		return (t.worktreeMode() || t.ProjectID == w.ProjectID) && ok && samePath(p, w.Path)
 	}
 	for _, t := range m.Snapshot().Threads {
 		if !at(t) {
