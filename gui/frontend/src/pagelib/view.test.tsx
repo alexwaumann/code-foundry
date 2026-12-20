@@ -489,6 +489,19 @@ describe("the plugin SDK and injected client", () => {
     expect(await alone).toMatchObject({ ok: false, code: "cancelled" });
   });
 
+  it("says where a plugin with a backend does what its page cannot", async () => {
+    const { view, deliver, counts } = await loadSDK();
+    deliver("snapshot", { instance: "board", version: 2, reads: [], commands: [], actions: ["retry"], theme: {} });
+    const inGo = (name: string, how: string) => ({ ok: false, code: "invalid", error: expect.stringMatching(new RegExp(`^a page of a plugin with a backend cannot .*"${name}" in Go \\(${how}\\)`)) as unknown });
+    const heard = vi.fn();
+    view.watch("thread.list", {}, heard);
+    await Promise.resolve();
+    expect(heard).toHaveBeenCalledWith(inGo("thread.list", "pluginsdk.Watch"));
+    expect(await view.read("thread.list")).toEqual(inGo("thread.list", "pluginsdk.Watch"));
+    expect(await view.invoke("thread.open", { id: "t" })).toEqual(inGo("thread.open", "Host.Invoke"));
+    expect(counts("read") + counts("watchResource") + counts("invoke")).toBe(0);
+  });
+
   it("cancels an outstanding search, ignores late replies and releases its slot", async () => {
     const { view, deliver, counts, post } = await loadSDK();
     deliver("snapshot", { instance: "board", version: 2, reads: ["pr.reviewers"], commands: [], actions: [], theme: {} });
