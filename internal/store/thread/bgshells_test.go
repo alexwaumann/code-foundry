@@ -341,7 +341,14 @@ func (e *env) restartBegun(id string) bool {
 	if _, err := e.m.SetEffort(e.ctx(), id, s.Effort); err != nil {
 		e.t.Fatal(err)
 	}
-	return r.st.restart != restartNone
+	begun := false
+	if _, err := e.m.verbItem(e.ctx(), id, func(Thread) (Item, error) { return Item{Kind: KindHTML}, nil }, func(itemWriter) (Item, bool) {
+		begun = r.st.restart != restartNone // the runner's own, so read on its goroutine
+		return Item{}, true
+	}); err != nil {
+		e.t.Fatal(err)
+	}
+	return begun
 }
 
 // A shell that task_updated ended keeps that end when its process goes before the
