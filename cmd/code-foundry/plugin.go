@@ -139,12 +139,15 @@ func (cl *cli) followPluginLog(ctx context.Context, c *client.Client, name strin
 }
 
 // cliAfter runs after a command's result is printed and before any follower, for a "CLI:"
-// arg the daemon's command does not act on: plugin surface --shot. out is where its lines
-// go (stderr under --json, so stdout stays one JSON value).
+// arg the daemon's command does not act on (plugin surface --shot), or for what is done
+// only once the daemon has answered (a restart). out is where its lines go (stderr under
+// --json, so stdout stays one JSON value).
 type cliAfter func(ctx context.Context, cl *cli, c *client.Client, uctx *v1.UiContext, vals map[string]string, res *v1.InvokeCommandResponse, out io.Writer) error
 
 var cliAfters = map[string]cliAfter{
 	"plugin.surface": writeSurfaceShot,
+	"daemon.restart": waitForStop,
+	"app.restart":    waitForStop,
 }
 
 // writeSurfaceShot is plugin surface --shot: a PNG of the instance the command printed,
