@@ -1,0 +1,327 @@
+//go:build mcp
+
+// What scripts/gui-drive.sh does in the app's own window (drive_darwin.go): real input, through
+// NSApp's queue, script in a page's own web view, and the window's pixels. All of it is the app
+// acting on itself, so macOS asks for neither Accessibility nor Screen Recording.
+#import <Cocoa/Cocoa.h>
+#import <ScreenCaptureKit/ScreenCaptureKit.h>
+#import <WebKit/WebKit.h>
+#import <objc/message.h>
+#import <objc/runtime.h>
+#include <dlfcn.h>
+
+extern WKWebView *cfShotWebView(NSView *view);
+// cfDriveDone is Go's (drive_export_darwin.go): the result of request token, or why there is none.
+extern void cfDriveDone(uintptr_t token, const char *result, const char *err);
+
+static void done(uintptr_t token, id result, NSString *err) {
+    NSData *json = result ? [NSJSONSerialization dataWithJSONObject:result options:NSJSONWritingFragmentsAllowed error:nil] : nil;
+    NSString *text = json ? [[[NSString alloc] initWithData:json encoding:NSUTF8StringEncoding] autorelease] : @"null";
+    cfDriveDone(token, text.UTF8String, err.UTF8String);
+}
+
+// The pages are the shell's siblings (pageview_darwin.m, which keeps its classes to itself).
+static NSArray<WKWebView *> *pagesOf(NSWindow *win) {
+    NSMutableArray *pages = [NSMutableArray array];
+    for (NSView *view in win.contentView.subviews) {
+        if ([view isKindOfClass:NSClassFromString(@"CFPageView")]) [pages addObject:view];
+    }
+    return pages;
+}
+
+static WKWebView *viewNamed(NSWindow *win, NSString *identifier) {
+    if (!identifier.length) return cfShotWebView(win.contentView);
+    for (WKWebView *page in pagesOf(win)) {
+        if ([[page valueForKey:@"pageID"] isEqual:identifier]) return page;
+    }
+    return nil;
+}
+
+// Simulated focus, for a locked screen: the driven window says that it is the key window of an
+// active app, and WebKit draws its views though nobody can see them. Off until asked for.
+static BOOL simulated;
+static NSWindow *driven;
+static BOOL (*windowIsKey)(id, SEL), (*windowIsMain)(id, SEL), (*appIsActive)(id, SEL);
+static NSWindow *(*appKeyWindow)(id, SEL), *(*appMainWindow)(id, SEL);
+static void (*pageMoved)(id, SEL);
+
+static BOOL isKey(id self, SEL sel) {
+    // Its sheet has the keyboard while it is open, as for a user.
+    return simulated && self == driven ? driven.attachedSheet == nil : windowIsKey(self, sel);
+}
+static BOOL isMain(id self, SEL sel) { return (simulated && self == driven) || windowIsMain(self, sel); }
+static BOOL isActive(id self, SEL sel) { return simulated || appIsActive(self, sel); }
+
+// Where a menu's key equivalent goes, such as Select All.
+static NSWindow *theKeyWindow(id self, SEL sel) { return simulated ? driven.attachedSheet ?: driven : appKeyWindow(self, sel); }
+static NSWindow *theMainWindow(id self, SEL sel) { return simulated ? driven : appMainWindow(self, sel); }
+
+static void watchOcclusion(WKWebView *view, BOOL on) {
+    SEL sel = NSSelectorFromString(@"_setWindowOcclusionDetectionEnabled:");
+    if ([view respondsToSelector:sel]) ((void (*)(id, SEL, BOOL))objc_msgSend)(view, sel, on);
+}
+
+static void didMove(id self, SEL sel) {
+    pageMoved(self, sel);
+    if (simulated) watchOcclusion(self, NO);
+}
+
+static IMP override(Class cls, SEL sel, IMP with) {
+    Method method = class_getInstanceMethod(cls, sel);
+    IMP was = method_getImplementation(method);
+    if (!class_addMethod(cls, sel, with, method_getTypeEncoding(method))) method_setImplementation(method, with);
+    return was;
+}
+
+void cfDriveFocus(void *window, bool simulate, uintptr_t token) {
+    static dispatch_once_t once;
+    driven = (__bridge NSWindow *)window;
+    dispatch_once(&once, ^{
+        windowIsKey = (BOOL (*)(id, SEL))override(driven.class, @selector(isKeyWindow), (IMP)isKey);
+        windowIsMain = (BOOL (*)(id, SEL))override(driven.class, @selector(isMainWindow), (IMP)isMain);
+        appIsActive = (BOOL (*)(id, SEL))override(NSApp.class, @selector(isActive), (IMP)isActive);
+        appKeyWindow = (NSWindow *(*)(id, SEL))override(NSApp.class, @selector(keyWindow), (IMP)theKeyWindow);
+        appMainWindow = (NSWindow *(*)(id, SEL))override(NSApp.class, @selector(mainWindow), (IMP)theMainWindow);
+        pageMoved = (void (*)(id, SEL))override(NSClassFromString(@"CFPageView"), @selector(viewDidMoveToWindow), (IMP)didMove);
+    });
+    simulated = simulate;
+    for (WKWebView *view in [pagesOf(driven) arrayByAddingObject:cfShotWebView(driven.contentView)]) watchOcclusion(view, !simulate);
+    // WebKit asks again when the window says so.
+    [NSNotificationCenter.defaultCenter postNotificationName:driven.keyWindow ? NSWindowDidBecomeKeyNotification : NSWindowDidResignKeyNotification object:driven];
+    done(token, @YES, nil);
+}
+
+static BOOL focused(NSView *view) {
+    NSResponder *first = view.window.firstResponder;
+    return [first isKindOfClass:NSView.class] && [(NSView *)first isDescendantOf:view];
+}
+
+// The window as the drive sees it. Boxes are in points from the top left of the shell.
+void cfDriveViews(void *window, uintptr_t token) {
+    NSWindow *win = (__bridge NSWindow *)window;
+    WKWebView *shell = cfShotWebView(win.contentView);
+    NSMutableArray *pages = [NSMutableArray array];
+    for (WKWebView *page in pagesOf(win)) {
+        NSRect box = [page convertRect:page.bounds toView:shell];
+        [pages addObject:@{
+            @"id":[page valueForKey:@"pageID"], @"url":page.URL.absoluteString ?: @"", @"zoom":@(page.pageZoom),
+            @"x":@(NSMinX(box)), @"y":@(NSMinY(box)), @"w":@(NSWidth(box)), @"h":@(NSHeight(box)),
+            @"hidden":@(page.hidden), @"blocked":[page valueForKey:@"blocked"], @"keyboard":@(focused(page)),
+        }];
+    }
+    done(token, @{@"zoom":@(shell.pageZoom), @"key":@(win.keyWindow), @"focus":simulated ? @"simulated" : @"real", @"keyboard":@(focused(shell)), @"pages":pages}, nil);
+}
+
+static void evalIn(WKWebView *view, WKFrameInfo *frame, NSString *js, uintptr_t token) {
+    [view callAsyncJavaScript:js arguments:nil inFrame:frame inContentWorld:WKContentWorld.pageWorld
+            completionHandler:^(id result, NSError *error) {
+                done(token, error ? nil : result, error ? (error.userInfo[@"WKJavaScriptExceptionMessage"] ?: error.localizedDescription) : nil);
+            }];
+}
+
+// js runs where the file's own script does. A page that is not trusted is a frame in its view's
+// document (pageframe.html), and only WebKit's private frame tree names that frame from outside.
+void cfDriveEval(void *window, const char *identifier, const char *script, uintptr_t token) {
+    WKWebView *view = viewNamed((__bridge NSWindow *)window, [NSString stringWithUTF8String:identifier]);
+    NSString *js = [NSString stringWithUTF8String:script];
+    if (!view) {
+        done(token, nil, @"the page has closed");
+        return;
+    }
+    SEL frames = NSSelectorFromString(@"_frames:");
+    if (!*identifier || [[view valueForKey:@"direct"] boolValue] || ![view respondsToSelector:frames]) {
+        evalIn(view, nil, js, token);
+        return;
+    }
+    ((void (*)(id, SEL, void (^)(id)))objc_msgSend)(view, frames, ^(id tree) {
+        id file = [[tree valueForKey:@"childFrames"] firstObject];
+        evalIn(view, [file valueForKey:@"info"], js, token);
+    });
+}
+
+static NSEvent *eventFor(NSDictionary *in, NSWindow *win, WKWebView *shell) {
+    NSString *type = in[@"type"];
+    NSEventModifierFlags flags = [in[@"flags"] unsignedIntegerValue];
+    NSTimeInterval now = NSProcessInfo.processInfo.systemUptime;
+    if ([type isEqual:@"keyDown"] || [type isEqual:@"keyUp"] || [type isEqual:@"flags"]) {
+        NSEventType kind = [type isEqual:@"keyDown"] ? NSEventTypeKeyDown : [type isEqual:@"keyUp"] ? NSEventTypeKeyUp : NSEventTypeFlagsChanged;
+        // A sheet has the keyboard while it is open.
+        return [NSEvent keyEventWithType:kind location:NSZeroPoint modifierFlags:flags timestamp:now
+                            windowNumber:(NSApp.keyWindow ?: win).windowNumber context:nil characters:in[@"chars"]
+             charactersIgnoringModifiers:in[@"plain"] isARepeat:NO keyCode:[in[@"code"] unsignedShortValue]];
+    }
+    NSPoint at = [shell convertPoint:NSMakePoint([in[@"x"] doubleValue], [in[@"y"] doubleValue]) toView:nil];
+    if ([type isEqual:@"wheel"]) {
+        // AppKit makes no wheel events. One made here is never posted to the system. Which window
+        // it is in, and where, has no public name: without both it has no window and is dropped.
+        void (*setLocation)(CGEventRef, CGPoint) = dlsym(RTLD_DEFAULT, "CGEventSetWindowLocation");
+        if (!setLocation) return nil;
+        const CGEventField ownWindow = 51;
+        CGEventRef cg = CGEventCreateScrollWheelEvent2(NULL, kCGScrollEventUnitPixel, 2, -[in[@"dy"] intValue], -[in[@"dx"] intValue], 0);
+        CGEventSetIntegerValueField(cg, ownWindow, win.windowNumber);
+        setLocation(cg, CGPointMake(at.x, NSHeight(win.frame) - at.y));
+        CGEventSetFlags(cg, (CGEventFlags)flags);
+        NSEvent *event = [NSEvent eventWithCGEvent:cg];
+        CFRelease(cg);
+        return event;
+    }
+    NSDictionary *kinds = @{@"move":@(NSEventTypeMouseMoved), @"down":@(NSEventTypeLeftMouseDown), @"up":@(NSEventTypeLeftMouseUp),
+                            @"rightDown":@(NSEventTypeRightMouseDown), @"rightUp":@(NSEventTypeRightMouseUp)};
+    return [NSEvent mouseEventWithType:[kinds[type] unsignedIntegerValue] location:at modifierFlags:flags timestamp:now
+                          windowNumber:win.windowNumber context:nil eventNumber:0
+                            clickCount:[in[@"clicks"] integerValue] pressure:[type hasSuffix:@"own"] ? 1 : 0];
+}
+
+// Posts the events behind each other on the app's own queue, as the window server does with a
+// user's, so monitors and hit testing see them. Done once the app has taken the last one and
+// each page on screen has answered after it.
+static void post(NSWindow *win, NSArray *events, uintptr_t token) {
+    WKWebView *shell = cfShotWebView(win.contentView);
+    NSMutableArray<NSEvent *> *made = [NSMutableArray array];
+    for (NSDictionary *in in events) {
+        NSEvent *event = eventFor(in, win, shell);
+        if (!event) {
+            done(token, nil, @"this macOS does not let the app make that event");
+            return;
+        }
+        [made addObject:event];
+    }
+    __block id monitor = nil;
+    monitor = [[NSEvent addLocalMonitorForEventsMatchingMask:NSEventMaskApplicationDefined handler:^NSEvent *(NSEvent *event) {
+        if (event.data1 != (NSInteger)token) return event;
+        [NSEvent removeMonitor:monitor];
+        [monitor release];
+        dispatch_group_t answers = dispatch_group_create();
+        for (WKWebView *view in [pagesOf(win) arrayByAddingObject:shell]) {
+            if (view.hidden) continue;
+            dispatch_group_enter(answers);
+            [view evaluateJavaScript:@"0" completionHandler:^(id result, NSError *error) { dispatch_group_leave(answers); }];
+        }
+        dispatch_group_notify(answers, dispatch_get_main_queue(), ^{ done(token, @YES, nil); });
+        dispatch_release(answers);
+        return nil;
+    }] retain];
+    for (NSEvent *event in made) [NSApp postEvent:event atStart:NO];
+    [NSApp postEvent:[NSEvent otherEventWithType:NSEventTypeApplicationDefined location:NSZeroPoint modifierFlags:0
+                                       timestamp:NSProcessInfo.processInfo.systemUptime windowNumber:win.windowNumber
+                                         context:nil subtype:0 data1:(NSInteger)token data2:0] atStart:NO];
+}
+
+// A page may act only in the key window (tellShell in pageview_darwin.m), so the window is first
+// brought forward if it is not the one the user's keyboard is in.
+static void whenKey(NSWindow *win, int tries, void (^then)(BOOL)) {
+    if (NSApp.active && NSApp.keyWindow) {
+        then(YES);
+        return;
+    }
+    if (tries == 0) {
+        then(NO);
+        return;
+    }
+    [NSApp activateIgnoringOtherApps:YES];
+    [win makeKeyAndOrderFront:nil];
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 100 * NSEC_PER_MSEC), dispatch_get_main_queue(), ^{ whenKey(win, tries - 1, then); });
+}
+
+void cfDriveInput(void *window, const char *json, uintptr_t token) {
+    NSWindow *win = (__bridge NSWindow *)window;
+    NSArray *events = [NSJSONSerialization JSONObjectWithData:[NSData dataWithBytes:json length:strlen(json)] options:0 error:nil];
+    whenKey(win, 20, ^(BOOL key) {
+        if (key) post(win, events, token);
+        else done(token, nil, @"macOS did not let the window come to the front: is the screen locked?");
+    });
+}
+
+// The same from WebKit's own pictures of the views, which need no screen: the pages below, the
+// shell above them, transparent where they are. No title bar, sheet or native menu is in it.
+static void composeShot(NSWindow *win, NSString *path, uintptr_t token) {
+    WKWebView *shell = cfShotWebView(win.contentView);
+    NSMutableArray<WKWebView *> *views = [NSMutableArray array];
+    for (WKWebView *page in pagesOf(win)) {
+        if (!page.hidden) [views addObject:page];
+    }
+    [views addObject:shell];
+    NSMapTable *pictures = [NSMapTable strongToStrongObjectsMapTable];
+    __block NSString *why = nil;
+    dispatch_group_t all = dispatch_group_create();
+    for (WKWebView *view in views) {
+        dispatch_group_enter(all);
+        WKSnapshotConfiguration *config = [[[WKSnapshotConfiguration alloc] init] autorelease];
+        [view takeSnapshotWithConfiguration:config completionHandler:^(NSImage *image, NSError *error) {
+            if (image) [pictures setObject:image forKey:view];
+            else why = [(error.localizedDescription ?: @"a view has no picture") copy];
+            dispatch_group_leave(all);
+        }];
+    }
+    dispatch_group_notify(all, dispatch_get_main_queue(), ^{
+        if (why) {
+            done(token, nil, why);
+            return;
+        }
+        NSSize size = shell.bounds.size;
+        CGFloat scale = win.backingScaleFactor;
+        NSBitmapImageRep *rep = [[[NSBitmapImageRep alloc] initWithBitmapDataPlanes:NULL pixelsWide:(NSInteger)(size.width * scale)
+            pixelsHigh:(NSInteger)(size.height * scale) bitsPerSample:8 samplesPerPixel:4 hasAlpha:YES isPlanar:NO
+            colorSpaceName:NSCalibratedRGBColorSpace bytesPerRow:0 bitsPerPixel:0] autorelease];
+        rep.size = size;
+        [NSGraphicsContext saveGraphicsState];
+        NSGraphicsContext.currentContext = [NSGraphicsContext graphicsContextWithBitmapImageRep:rep];
+        [win.backgroundColor setFill];
+        NSRectFill((NSRect){NSZeroPoint, size});
+        for (WKWebView *view in views) {
+            NSRect box = [view convertRect:view.bounds toView:shell];
+            if (shell.isFlipped) box.origin.y = size.height - NSMaxY(box);
+            NSColor *canvas = view == shell ? nil : [view valueForKey:@"canvas"];
+            if (canvas) {
+                [canvas setFill];
+                NSRectFill(box);
+            }
+            [[pictures objectForKey:view] drawInRect:box fromRect:NSZeroRect operation:NSCompositingOperationSourceOver fraction:1];
+        }
+        [NSGraphicsContext restoreGraphicsState];
+        NSError *failed = nil;
+        NSData *png = [rep representationUsingType:NSBitmapImageFileTypePNG properties:@{}];
+        BOOL wrote = [png writeToFile:path options:NSDataWritingAtomic error:&failed];
+        done(token, @YES, wrote ? nil : failed.localizedDescription ?: @"the picture could not be written");
+    });
+    dispatch_release(all);
+}
+
+// The window with its title bar, its pages and its sheet, as the window server has them. An app
+// may have the pictures of its own windows without the user's consent (SCShareableContent.h).
+void cfDriveShot(void *window, const char *file, uintptr_t token) {
+    NSWindow *win = (__bridge NSWindow *)window;
+    CGWindowID number = (CGWindowID)win.windowNumber;
+    NSString *path = [NSString stringWithUTF8String:file];
+    if (simulated) {
+        composeShot(win, path, token);
+        return;
+    }
+    if (@available(macOS 14.4, *)) {
+        [SCShareableContent getCurrentProcessShareableContentWithCompletionHandler:^(SCShareableContent *content, NSError *error) {
+            SCWindow *own = nil;
+            for (SCWindow *each in content.windows) {
+                if (each.windowID == number) own = each;
+            }
+            if (!own) {
+                done(token, nil, error.localizedDescription ?: @"the window is not on screen");
+                return;
+            }
+            SCContentFilter *filter = [[[SCContentFilter alloc] initWithDesktopIndependentWindow:own] autorelease];
+            SCStreamConfiguration *config = [[[SCStreamConfiguration alloc] init] autorelease];
+            config.width = (size_t)(NSWidth(filter.contentRect) * filter.pointPixelScale);
+            config.height = (size_t)(NSHeight(filter.contentRect) * filter.pointPixelScale);
+            config.showsCursor = NO;
+            config.ignoreShadowsSingleWindow = YES;
+            [SCScreenshotManager captureImageWithFilter:filter configuration:config completionHandler:^(CGImageRef image, NSError *failed) {
+                NSBitmapImageRep *rep = image ? [[[NSBitmapImageRep alloc] initWithCGImage:image] autorelease] : nil;
+                NSData *png = [rep representationUsingType:NSBitmapImageFileTypePNG properties:@{}];
+                if (!png) done(token, nil, failed.localizedDescription ?: @"the window has no picture");
+                else if (![png writeToFile:path options:NSDataWritingAtomic error:&failed]) done(token, nil, failed.localizedDescription);
+                else done(token, @YES, nil);
+            }];
+        }];
+    } else {
+        done(token, nil, @"a picture of the window needs macOS 14.4");
+    }
+}

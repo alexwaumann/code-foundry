@@ -207,6 +207,7 @@ go-lint: gui-dist-stub ghostty-vt whisper-cpp
 	@unformatted=$$(gofmt -l cmd internal gui/*.go pluginsdk plugins scripts docs 2>/dev/null); if [ -n "$$unformatted" ]; then echo "gofmt needed:" $$unformatted; exit 1; fi
 	go vet ./...
 	go tool staticcheck ./...
+	go vet -tags mcp ./gui
 	go run ./cmd/contractlint
 	export GOTOOLCHAIN="$$(go env GOVERSION)" && cd pluginsdk && go vet ./... && "$$(cd .. && go tool -n staticcheck)" ./...
 
@@ -286,7 +287,7 @@ gui-mock: frontend-deps
 
 ## gui-drive: run the real Wails GUI for an agent to drive (.claude/skills/drive-app, "The real
 ## window"): gui/bin/drive/Code Foundry, built with Wails's `mcp` tag (an in-app server that
-## evaluates JS, sends input and sets native zoom), on a scratch home (DRIVE_HOME, else a new
+## evaluates JS and sets native zoom; gui/drive_darwin.go for input and pages), on a scratch home (DRIVE_HOME, else a new
 ## /tmp dir). Foreground; scripts/gui-drive.sh call|eval|shot talk to it. Never a release build.
 gui-drive: build
 	cd gui && $(WAILS3) build EXTRA_TAGS=mcp OUTPUT="bin/drive/Code Foundry"

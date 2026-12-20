@@ -131,6 +131,7 @@ func main() {
 		},
 	})
 	appService.window = window
+	addDrive(app, window)
 	// With dictation.anywhere on, closing the window leaves the app in the menu bar (menubar.go).
 	bar = installMenuBar(app, window, appService, log)
 	forwardFileDrops(window)

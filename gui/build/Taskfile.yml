@@ -74,7 +74,9 @@ tasks:
     generates:
       - frontend/bindings/**/*
     cmds:
-      - wails3 generate bindings -f '{{.BUILD_FLAGS}}' -clean=true{{if eq .OBFUSCATED "true"}} -obfuscated{{end}} -ts -i
+      # code-foundry: never with the mcp tag. Its service (gui/drive_darwin.go) is for
+      # scripts/gui-drive.sh, and bindings are committed and ship with the frontend.
+      - wails3 generate bindings -f '{{.BUILD_FLAGS | replace ",mcp" ""}}' -clean=true{{if eq .OBFUSCATED "true"}} -obfuscated{{end}} -ts -i
 
   generate:icons:
     summary: Generates Windows `.ico` and Mac `.icns` from an image; on macOS, `-iconcomposerinput appicon.icon -macassetdir darwin` also produces `Assets.car` from a `.icon` file (skipped on other platforms).
