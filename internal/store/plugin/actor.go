@@ -1,6 +1,7 @@
 package plugin
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"errors"
@@ -308,7 +309,7 @@ func (a *actor) once(info spawnInfo) (err error) {
 	info.logs.add("host", "", "running")
 	a.armWakes(conn) // after initialized: the plugin re-arms its wake sources
 	// Its Init (which pushes its session environment) runs now; a spawn waits a moment.
-	settle := time.AfterFunc(envSettle, func() { closeOnce(envReady) })
+	settle := time.AfterFunc(cmp.Or(o.EnvSettle, envSettle), func() { closeOnce(envReady) })
 	defer settle.Stop()
 
 	ping := time.NewTicker(o.PingInterval)

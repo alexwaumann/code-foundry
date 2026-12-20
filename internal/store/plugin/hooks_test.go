@@ -123,7 +123,9 @@ func TestPluginHooks(t *testing.T) {
 // plugin still starting, and a plugin that never pushes holds a spawn only until it
 // settles.
 func TestSessionEnvironmentPersistsAndWaits(t *testing.T) {
-	e := newEnv(t, nil)
+	// No wait here ends at EnvWait: one that ends shows the plugin settled or pushed. go
+	// test's own timeout is the guard if one does not.
+	e := newEnv(t, func(o *plugin.Options) { o.EnvWait = time.Hour })
 	pkg := e.install(e.opts.Dir, "hooks", "pushenv", hooksManifest("hooks"))
 	m := e.start()
 	if _, err := m.Enable(context.Background(), "hooks", true); err != nil {
@@ -141,11 +143,8 @@ func TestSessionEnvironmentPersistsAndWaits(t *testing.T) {
 	if !slices.Equal(c.Env, []string{"CF_HELLO=1"}) {
 		t.Errorf("saved contribution after restart = %+v", c)
 	}
-	start := time.Now()
+	// A quiet plugin holds the spawn only until it settles.
 	m.SessionEnvironment(context.Background(), plugin.SpawnScope{ProjectID: "p"}, true)
-	if d := time.Since(start); d > 2*time.Second {
-		t.Errorf("a quiet plugin held the spawn %s", d)
-	}
 	if err := m.Close(); err != nil {
 		t.Fatal(err)
 	}
@@ -155,6 +154,8 @@ func TestSessionEnvironmentPersistsAndWaits(t *testing.T) {
 		t.Fatal(err)
 	}
 	e.setMode(pkg, "slowenv")
+	// It pushes 300 ms into its run, which must not race the moment it counts as settled.
+	e.opts.EnvSettle = time.Hour
 	m = e.start()
 	c = m.SessionEnvironment(context.Background(), plugin.SpawnScope{ProjectID: "p"}, true)
 	if !slices.Equal(c.Env, []string{"CF_HELLO=1"}) {
