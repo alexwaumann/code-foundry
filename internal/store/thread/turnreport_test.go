@@ -171,26 +171,28 @@ func TestGitCheckoutFacts(t *testing.T) {
 	write("a.txt", "two\nthree\n")
 	git(repo, "commit", "-am", "two")
 
+	// What git says, however long it takes: the limit on a wake's git calls is not what this
+	// is about.
 	ctx := context.Background()
-	f, ok := gitCheckoutFacts(ctx, repo, "main")
+	f, ok := readCheckoutFacts(ctx, repo, "main")
 	if !ok || f.Branch != "cf/work" || f.Head == "" || f.Pushed || f.Unpushed != 1 || f.Base != "origin/main" || f.Files != 1 || f.Added != 2 || f.Deleted != 1 {
 		t.Fatalf("before the push: %+v %v", f, ok)
 	}
 	git(repo, "push", "origin", "HEAD")
-	if f, _ = gitCheckoutFacts(ctx, repo, "main"); !f.Pushed || f.Unpushed != 0 || f.touched() != true {
+	if f, _ = readCheckoutFacts(ctx, repo, "main"); !f.Pushed || f.Unpushed != 0 || f.touched() != true {
 		t.Fatalf("pushed: %+v", f)
 	}
 	write("a.txt", "four\n")
 	write("b.txt", "new\n")
 	git(repo, "commit", "-m", "three", "a.txt")
-	if f, _ = gitCheckoutFacts(ctx, repo, "main"); f.Pushed || f.Unpushed != 1 || f.Uncommitted != 1 {
+	if f, _ = readCheckoutFacts(ctx, repo, "main"); f.Pushed || f.Unpushed != 1 || f.Uncommitted != 1 {
 		t.Fatalf("ahead of its push, with an untracked file: %+v", f)
 	}
 	// No default branch known yet: what can be read still is.
-	if f, ok = gitCheckoutFacts(ctx, repo, ""); !ok || f.Base != "" || f.Files != 0 || f.Unpushed != 1 {
+	if f, ok = readCheckoutFacts(ctx, repo, ""); !ok || f.Base != "" || f.Files != 0 || f.Unpushed != 1 {
 		t.Fatalf("no base: %+v %v", f, ok)
 	}
-	if _, ok := gitCheckoutFacts(ctx, filepath.Join(dir, "missing"), "main"); ok {
+	if _, ok := readCheckoutFacts(ctx, filepath.Join(dir, "missing"), "main"); ok {
 		t.Fatal("a missing folder has facts")
 	}
 }
