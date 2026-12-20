@@ -91,6 +91,16 @@ describe("the waiting segment and its panel", () => {
     expect(screen.getByTestId("waiting-stop-all").textContent).toBe("Stop waiting on all");
   });
 
+  // thread.stop-waiting refuses a resident thread (internal/store/thread/stop_waiting.go): its wakes are its board's.
+  it.each([false, true])("in Ember's chat nothing offers to stop every wait, only each one (working: %s)", (working) => {
+    setup({ wakes: [wake("sub-1", "thread")], shells: [shell("b1", "npm run dev")], self: { resident: "ember" }, working });
+    expect(screen.getByTestId("pill-waiting")).not.toBeNull();
+    expect(screen.queryByTestId("waiting-stop")).toBeNull();
+    expand();
+    expect(screen.queryByTestId("waiting-stop-all")).toBeNull();
+    expect(within(rowOf("sub-1")).getAllByRole("button").length).toBeGreaterThan(0);
+  });
+
   it("the panel's Stop waiting on all runs thread.stop-waiting, once", async () => {
     setup({ wakes: [wake("sub-1", "timer"), wake("sub-2", "thread")], working: true });
     expand();
