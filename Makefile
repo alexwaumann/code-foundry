@@ -145,6 +145,8 @@ build: ghostty-vt whisper-cpp ripgrep
 ## (docs/notes/ci-rethink.md). Several at once starve each other until timing tests and the
 ## FSEvents tests fail at random, and every agent then re-runs into the same load. The lock
 ## is the kernel's (lockf), so a killed check frees it. CHECK_LOCK= (empty) runs without it.
+## On an 18-core M5 Max three at once held and four did not, and were no faster per check
+## than three (docs/notes/parallel-checks.md).
 ## -k keeps the file, without which lockf serves the waiting checks in no particular order.
 CHECK_LOCK ?= $(HOME)/Library/Caches/code-foundry/check.lock
 check:

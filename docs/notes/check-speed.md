@@ -1,7 +1,8 @@
 # A faster `make check`: the slow Go packages run in groups (2026-11-11)
 
 `make check` is the only gate for a pull request and runs one at a time per machine
-(`docs/notes/ci-rethink.md`), so its length is every agent's queue. A full run with
+(`docs/notes/ci-rethink.md`; what several at once cost, `docs/notes/parallel-checks.md`),
+so its length is every agent's queue. A full run with
 nothing cached took 439 s; it now takes 186 s.
 
 ## Where the time was

@@ -64,6 +64,8 @@ tree, with fast follow-up instead of a gate in between.
   `lockf` lock in `~/Library/Caches/code-foundry/` and a second check waits its turn; the
   kernel frees the lock when a check dies. A queue of checks that pass beats parallel
   checks that fail and re-run. `CHECK_LOCK=` runs without it.
+  On 2026-12-20 an 18-core M5 Max ran three checks at once green, and four not reliably and no
+  faster per check; the lock stayed (`docs/notes/parallel-checks.md`).
   The lock is taken with `lockf -k`. Without `-k` each release removes the file and whoever
   makes the next one is served: on 2026-12-20, with six checks queued, one waited 34 minutes
   while a check that came 24 minutes after it ran. A branch from before this still removes the file,
