@@ -69,7 +69,7 @@ func (a *actor) sharedSecret(ctx context.Context, p pluginsdk.SecretAccessParams
 		return nil, unavailable
 	}
 	if created {
-		m.sharesChanged(p.Owner)
+		m.secretsChanged(p.Owner)
 	}
 	if request {
 		if decision == "" {

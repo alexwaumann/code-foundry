@@ -76,6 +76,7 @@ func (m *Manager) PageCredential(ctx context.Context, req PageCredentialRequest)
 		if err != nil {
 			return PageCredentialInfo{}, fmt.Errorf("%w: credential saved without service access", ErrFailedPrecondition)
 		}
+		m.secretsChanged(name) // the list names the service
 	}
 	slot.actor.hostLog("secret set in the credential editor: %s", req.Key)
 	info.ServiceOrigin = req.ServiceOrigin

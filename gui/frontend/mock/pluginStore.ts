@@ -775,6 +775,13 @@ export class MockPlugins {
       list.filter((x) => x.key !== key),
     );
     if (this.plugins.has(name)) this.log(name, `secret deleted by the user: ${key}`);
+    this.secretsChanged(name);
+  }
+
+  /** secretsChanged: an open Settings reads the plugin's secrets again. */
+  private secretsChanged(name: string): void {
+    const p = this.plugins.get(name);
+    if (p) this.changed(p);
   }
 
   /** hello's tick wake source (plugins/examples/hello/wakes.go): a loop per every while hello runs. */
@@ -846,6 +853,7 @@ export class MockPlugins {
     list.push({ key, updatedAt: new Date() });
     list.sort((a, b) => a.key.localeCompare(b.key));
     this.secrets.set(name, list);
+    this.secretsChanged(name);
   }
 
   /** PluginService.Environment: what running plugins add to new threads; `name` narrows it to one. */
@@ -2202,6 +2210,7 @@ export class MockPlugins {
           "hello",
           (this.secrets.get("hello") ?? []).filter((x) => x.key !== "word"),
         );
+        this.secretsChanged("hello");
         return "forgotten";
       case "unpin":
         this.pinned.delete(thread);

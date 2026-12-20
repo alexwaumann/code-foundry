@@ -844,6 +844,20 @@ describe("Settings → Plugins: a plugin's secrets", () => {
     expect(token?.textContent).toContain("set 3d ago");
   });
 
+  it("is read again when the daemon says the plugin changed, for a secret set or deleted elsewhere", async () => {
+    let list = [{ key: "word", updatedAtMs: null }];
+    m.secrets.mockImplementation(() => Promise.resolve(list));
+    show();
+    await pick("hello", "plugin-menu-secrets");
+    const hello = within(installed("hello"));
+    await hello.findByTestId("plugin-secret");
+    list = [];
+    act(() => {
+      usePluginsStore.setState((s) => ({ byName: { ...s.byName, hello: { ...s.byName.hello } as PluginView } }));
+    });
+    expect((await hello.findByTestId("plugin-secrets-none")).textContent).toBe("No secrets in the Keychain.");
+  });
+
   it("delete runs plugin.secrets.delete (the daemon confirms) and reads the list again", async () => {
     let list = [{ key: "word", updatedAtMs: null }];
     m.secrets.mockImplementation(() => Promise.resolve(list));

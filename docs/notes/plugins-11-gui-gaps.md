@@ -35,8 +35,9 @@ plus one small proto addition. Siblings off the same commit: plugins 8 (secrets)
   `ThreadService.ClearFlags`), not the RPC directly: every user action is a command.
 * **Secret delete is `plugin.secrets.delete`**, whose `Confirm` is the daemon's generic
   confirm ("Delete secret token of plugin acme-data from the Keychain?"); the list
-  (`PluginService.ListSecrets`) is read when the toggle opens it and again after a delete.
-  No dependency on a secret-changed event.
+  (`PluginService.ListSecrets`) is read when the toggle opens it, after a delete, and
+  whenever the plugin's `Changed` event comes, which the store also publishes when a secret
+  was set or deleted (by the plugin, a page's editor or the CLI), without naming it.
 * **Install failure text**: the daemon's failed `install_progress` message when it sent
   one, else the command's error (`onError`), else (a declined confirm) the row clears.
 * **Directories via `PluginService.List`** (read once when Settings → Plugins opens), not on
