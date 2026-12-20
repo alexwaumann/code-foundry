@@ -24,7 +24,9 @@ the plugin skill's per-edit `make build && plugin restart <name>`.
   `plugins.dev_watch`, `plugins.dev_build`); no manifest field. `--watch` set turns the
   watch on (and builds now, synchronously: a failed first build exits 1 with its last 20
   lines) or off; unset leaves it as it was, so a plain `plugin dev` re-run does not drop
-  the watch. Running `plugin dev --watch` again is the way to rebuild by hand. Store API:
+  the watch. Running `plugin dev --watch` again is the way to rebuild by hand; `plugin
+  restart` does it too while the last build failed, since what it would start is the package
+  from before that build. Store API:
   `SetDevWatch(ctx, name, on, build)`; `Dev`/`DevShown` keep their signatures and the API
   calls `SetDevWatch` after a successful link.
 - **Success** restarts the plugin and waits until it leaves `starting` (at most
@@ -38,6 +40,12 @@ the plugin skill's per-edit `make build && plugin restart <name>`.
   on. `Close` stops the watchers before taking `opMu`, because a watcher may be inside
   `Restart`. A config change (folder, build, exec) updates the running watcher in place.
   Installing over the link or uninstalling clears the watch with the dev path.
+- **A manifest that is refused** (a typo in `plugin.json`) says nothing about how the folder is
+  built. The watcher keeps to the last one that was not refused, reads the folder's own again
+  before each build, and with none yet runs only a `--build` the user gave. So a typo in a
+  frontend-only plugin does not run `make build`, and the save that mends it brings the plugin
+  back. The log then says "build ok in 0s; not restarted: plugin w cannot run: manifest: …",
+  and `plugin surface`, `plugin dev --watch` and `plugin restart` fail with the same words.
 - **After a daemon restart** the watch resumes from a fresh baseline and builds nothing
   until something changes: edits made while the daemon was down are not picked up until
   the next edit (or `plugin dev --watch` again).

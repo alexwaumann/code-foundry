@@ -150,7 +150,12 @@ func newDevRig(t *testing.T, build string, mod func(*Options)) *devRig {
 	if mod != nil {
 		mod(&r.opts)
 	}
-	r.manifest("0.1.0")
+	if _, err := os.Stat(filepath.Join(r.dir, "ui")); err == nil {
+		write(t, filepath.Join(r.dir, "plugin.json"), fmt.Sprintf(
+			`{"name":"w","version":"0.1.0","protocol":%d,"surfaces":[{"id":"main","title":"W","scope":"global","entry":"ui/index.html"}]}`, pluginsdk.ProtocolVersion))
+	} else {
+		r.manifest("0.1.0")
+	}
 	write(t, filepath.Join(r.dir, "main.go"), "package main\n")
 	write(t, filepath.Join(r.dir, "bin", "plugin"), fmt.Sprintf("#!/bin/sh\nCF_PLUGIN_HELPER=ok exec '%s'\n", HelperBin(t)))
 	if err := os.Chmod(filepath.Join(r.dir, "bin", "plugin"), 0o755); err != nil {
@@ -446,5 +451,112 @@ func TestSetDevWatchRefusesInstalled(t *testing.T) {
 	r.m.mu.Unlock()
 	if _, err := r.m.SetDevWatch(context.Background(), "w", true, ""); !errors.Is(err, ErrFailedPrecondition) {
 		t.Errorf("installed: %v", err)
+	}
+}
+
+// frontendRig is newDevRig for a plugin of packaged pages only, which has nothing to build.
+func frontendRig(t *testing.T) *devRig {
+	t.Helper()
+	return newDevRig(t, "", func(o *Options) {
+		dir := filepath.Join(filepath.Dir(o.Dir), "src", "w")
+		write(t, filepath.Join(dir, "ui", "index.html"), "<!doctype html>")
+	})
+}
+
+// A typo in plugin.json refuses the plugin, says so, and the next save that mends it brings
+// the plugin back: what the folder is built with does not come from a manifest nobody could read.
+func TestDevWatchManifestMended(t *testing.T) {
+	const good = `{"name":"w","version":"0.1.0","protocol":%d,"surfaces":[{"id":"main","title":"W","scope":"global","entry":"ui/index.html"}]}`
+	for _, tt := range []struct{ name, from, to, says string }{
+		{"not JSON", `"version"`, `,"version"`, "invalid character"},
+		{"a word it does not know", `"global"`, `"globl"`, `unknown scope "globl"`},
+		{"a surface without its page", `"entry"`, `"entri"`, "surfaces[0].entry"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			r := frontendRig(t)
+			text := fmt.Sprintf(good, pluginsdk.ProtocolVersion)
+			write(t, filepath.Join(r.dir, "plugin.json"), strings.Replace(text, tt.from, tt.to, 1))
+			before := strings.Count(r.logText(), "; restarted")
+			if err := r.m.DevSettle(t.Context(), "w"); err == nil || !strings.Contains(err.Error(), tt.says) {
+				t.Errorf("settle on the typo: %v", err)
+			}
+			if p := r.plugin(); p.State != StateFailed || !strings.Contains(p.LastError, tt.says) || p.DevBuild.Command != "" {
+				t.Errorf("on the typo: %s %q, build %q", p.State, p.LastError, p.DevBuild.Command)
+			}
+			if log := r.logText(); !strings.Contains(log, tt.says) || strings.Count(log, "; restarted") != before {
+				t.Errorf("the log does not say the manifest was refused:\n%s", log)
+			}
+			write(t, filepath.Join(r.dir, "plugin.json"), text)
+			if err := r.m.DevSettle(t.Context(), "w"); err != nil {
+				t.Fatalf("settle once mended: %v\n%s", err, r.logText())
+			}
+			if p := r.waitState(StateRunning); p.LastError != "" || r.builds() != 0 {
+				t.Errorf("once mended: %q, %d builds\n%s", p.LastError, r.builds(), r.logText())
+			}
+		})
+	}
+}
+
+// With a manifest that was refused when the daemon started, nothing says yet how the plugin is
+// built: mending it builds an executable one, and only then.
+func TestDevWatchManifestMendedAfterStart(t *testing.T) {
+	r := newDevRig(t, "", func(o *Options) {
+		write(t, filepath.Join(filepath.Dir(o.Dir), "src", "w", "Makefile"), "build:\n\t@echo compiled\n")
+	})
+	if err := r.m.Close(); err != nil {
+		t.Fatal(err)
+	}
+	write(t, filepath.Join(r.dir, "plugin.json"), "{")
+	r.start()
+	r.tick() // the watch has seen the folder as it is
+	before := r.builds()
+	write(t, filepath.Join(r.dir, "main.go"), "package main // edited\n")
+	if err := r.m.DevSettle(t.Context(), "w"); err == nil || errors.Is(err, ErrDevBuildFailed) {
+		t.Errorf("settle with no manifest: %v", err)
+	}
+	r.manifest("0.2.0")
+	if err := r.m.DevSettle(t.Context(), "w"); err != nil {
+		t.Fatal(err)
+	}
+	if p := r.waitState(StateRunning); p.Manifest.Version != "0.2.0" || r.builds()-before != 1 {
+		t.Errorf("once mended: %s, %d builds\n%s", p.Manifest.Version, r.builds()-before, r.logText())
+	}
+}
+
+// A restart by hand after a failed build builds again, since what is in the folder is still the
+// build before it: the failure goes once its cause outside the folder is gone, and stays while not.
+func TestRestartAfterFailedBuild(t *testing.T) {
+	r := newDevRig(t, "true", nil)
+	ready := filepath.Join(t.TempDir(), "ready")
+	if _, err := r.m.SetDevWatch(t.Context(), "w", true, "echo checking; test -e '"+ready+"'"); !errors.Is(err, ErrDevBuildFailed) {
+		t.Fatalf("first build: %v", err)
+	}
+	pid := r.plugin().PID
+	if _, err := r.m.Restart(t.Context(), "w"); !errors.Is(err, ErrDevBuildFailed) || !strings.Contains(err.Error(), "checking") {
+		t.Errorf("restart with a build that still fails: %v", err)
+	}
+	if p := r.plugin(); p.PID != pid || p.DevBuild.State != DevBuildFailed {
+		t.Errorf("still failing: pid %d (was %d), build %+v", p.PID, pid, p.DevBuild)
+	}
+	write(t, ready, "")
+	p, err := r.m.Restart(t.Context(), "w")
+	if err != nil || p.DevBuild.State != DevBuildOK || p.PID == pid {
+		t.Errorf("restart once it builds: %v, pid %d (was %d), build %+v", err, p.PID, pid, p.DevBuild)
+	}
+	if err := r.m.DevSettle(t.Context(), "w"); err != nil {
+		t.Errorf("settle after it: %v", err)
+	}
+}
+
+// A restart of a plugin whose manifest is refused starts nothing, and says so.
+func TestRestartRefusedManifest(t *testing.T) {
+	r := newDevRig(t, "true", nil)
+	if _, err := r.m.SetDevWatch(t.Context(), "w", false, ""); err != nil {
+		t.Fatal(err)
+	}
+	r.manifest("x")
+	want := `plugin w cannot run: manifest: version: "x" is not a semantic version (1.2.3, no leading v)`
+	if _, err := r.m.Restart(t.Context(), "w"); !errors.Is(err, ErrFailedPrecondition) || err.Error() != want {
+		t.Errorf("restart: %v", err)
 	}
 }
