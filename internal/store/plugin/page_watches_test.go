@@ -233,17 +233,15 @@ func testPageWatchesEnd(t *testing.T, backend bool) {
 			case <-time.After(3 * time.Second):
 				t.Fatal("the watches go on")
 			}
+			if err := e.m.ChangePageWatches("s", nil, nil); !errors.Is(err, plugin.ErrNotFound) {
+				t.Fatalf("a change of watches that are over: %v", err)
+			}
 			listeners := 1
 			for range 3000 {
-				if err = e.m.ChangePageWatches("s", nil, nil); err != nil {
-					if listeners = e.touch("topic"); listeners == 0 {
-						break
-					}
+				if listeners = e.touch("topic"); listeners == 0 {
+					break
 				}
 				time.Sleep(time.Millisecond)
-			}
-			if !errors.Is(err, plugin.ErrNotFound) {
-				t.Fatalf("a change of watches that are over: %v", err)
 			}
 			if got, later := f.Take(); len(got) != 0 || len(later) != 0 || listeners != 0 {
 				t.Fatalf("left behind: %v and %d listeners", got, listeners)

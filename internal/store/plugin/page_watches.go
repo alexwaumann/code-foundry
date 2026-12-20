@@ -95,7 +95,7 @@ func (m *Manager) WatchArtifactResources(ctx context.Context, session string) (*
 func (m *Manager) ChangePageWatches(session string, start []PageWatch, end []uint64) error {
 	p := &m.resources
 	p.mu.Lock()
-	w := p.pages[session]
+	w := p.open(session)
 	if w == nil {
 		p.mu.Unlock()
 		return fmt.Errorf("%w: the page's watches are over", ErrNotFound)
@@ -110,6 +110,15 @@ func (m *Manager) ChangePageWatches(session string, start []PageWatch, end []uin
 		p.mu.Lock()
 		w.start(watch.ID, r, err)
 		p.mu.Unlock()
+	}
+	return nil
+}
+
+// open is the open page called session, or nil. One that is over is not, though the pool may still
+// have to let go of it. Caller holds the pool lock.
+func (p *resourcePool) open(session string) *PageWatches {
+	if w := p.pages[session]; w != nil && !w.isOver() {
+		return w
 	}
 	return nil
 }

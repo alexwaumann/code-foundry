@@ -45,7 +45,7 @@ func (m *Manager) SettlePageWatches(ctx context.Context, session string, began t
 	p := &m.resources
 	p.hear()
 	p.mu.Lock()
-	w := p.pages[session]
+	w := p.open(session)
 	if w == nil {
 		p.mu.Unlock()
 		return 0, fmt.Errorf("%w: the page's watches are over", ErrNotFound)
