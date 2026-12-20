@@ -1828,15 +1828,16 @@ export class MockPlugins {
     });
   }
 
-  /** Manager.authorizePage: the page on screen that reads name; its `check` refuses another one in its place. */
+  /** Manager.authorizePage: the page on screen that reads name; its `check` refuses another one in its place. Another model of a backend is not one. */
   pageCaller(q: { instance: string; version: bigint; binding: string }, name?: string, readOnly = true): PageCaller {
     const { extras, threadId } = this.instances.get(q.instance)?.view ?? {};
+    const page = extras?.frontend ?? extras?.pageAssets;
     const check = () => {
       const view = this.instances.get(q.instance)?.view;
-      if (!extras?.frontend || view?.extras !== extras || q.version !== BigInt(view.version) || q.binding !== extras.preferencesId) throw pageReadFailed("the page changed before this action reached it; try again");
+      if (!extras || !page || view?.extras !== extras || (extras.frontend ? q.version !== BigInt(view.version) : q.version > BigInt(view.version)) || q.binding !== extras.preferencesId) throw pageReadFailed("the page changed before this action reached it; try again");
     };
     check();
-    if (name !== undefined && !(readOnly ? extras?.frontend?.reads : extras?.frontend?.commands)?.includes(name)) throw pageReadFailed(`this page cannot run ${goQuote(name)}`);
+    if (name !== undefined && !(readOnly ? page?.reads : page?.commands)?.includes(name)) throw pageReadFailed(`this page cannot run ${goQuote(name)}`);
     return { path: "", view: q.instance, check, ...(threadId && { thread: threadId }) };
   }
 

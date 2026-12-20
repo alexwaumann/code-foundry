@@ -15,14 +15,19 @@ function updateButtons() {
 }
 
 cfView.subscribe(snapshot => {
-  const { count, opened, thread } = snapshot.model
+  const { count, opened } = snapshot.model
   document.querySelector('output').textContent = String(count)
-  document.querySelector('#thread').textContent = thread
   document.querySelector('#opened').textContent = new Date(opened).toLocaleString()
   form.hidden = !snapshot.requests?.includes('set-count')
   actions = snapshot.actions
   updateButtons()
 })
+
+// The app's own data needs no Go: a page watches it directly, with the thread of its tab as the
+// default.
+cfView.watch('thread.get', {}, result => {
+  document.querySelector('#thread').textContent = result.ok ? result.data.name : result.error
+}, { select: ['name'] })
 
 for (const button of buttons) {
   button.addEventListener('click', async () => {

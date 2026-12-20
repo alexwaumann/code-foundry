@@ -3,7 +3,6 @@ package plugin
 import (
 	"context"
 	"fmt"
-	"slices"
 	"time"
 
 	"github.com/alexwaumann/code-foundry/pluginsdk"
@@ -39,10 +38,12 @@ type FrontendResult struct {
 
 type pageCaller struct {
 	in    *instance
-	page  *FrontendPage
+	page  *openPage
 	actor *actor
-	uctx  pluginsdk.UiContext
-	op    pageapi.Operation
+	// name is what the user knows the plugin by.
+	name string
+	uctx pluginsdk.UiContext
+	op   pageapi.Operation
 }
 
 // authorizePage checks that the document is the one mounted and that a page may run
@@ -72,8 +73,8 @@ func (m *Manager) callingPage(req FrontendCall) (pageCaller, error) {
 		return pageCaller{}, staleVersionError{}
 	}
 	in.mu.Lock()
-	pg, uctx := in.frontend, in.pctx
-	live := pg != nil && len(in.watchers) > 0 && in.state.Phase == PhaseLive && in.version == req.Version && req.Binding != "" && req.Binding == in.page.id()
+	pg, uctx, session := in.open, in.pctx, in.page.session
+	live := pg != nil && len(in.watchers) > 0 && in.state.Phase == PhaseLive && pg.first <= req.Version && req.Version <= in.version && req.Binding != "" && req.Binding == in.page.id()
 	in.mu.Unlock()
 	if !live {
 		return pageCaller{}, staleVersionError{}
@@ -81,20 +82,16 @@ func (m *Manager) callingPage(req FrontendCall) (pageCaller, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	e := m.entries[in.plugin]
-	if e == nil || e.state != StateRunning || e.actor == nil || e.actor.frontend != pg.owner {
+	if e == nil || e.state != StateRunning || e.actor == nil || e.actor.pageSession != session {
 		return pageCaller{}, staleVersionError{}
 	}
-	return pageCaller{in: in, page: pg, actor: e.actor, uctx: uctx}, nil
+	return pageCaller{in: in, page: pg, actor: e.actor, name: e.manifest.DisplayNameOr(), uctx: uctx}, nil
 }
 
 // pageOperation is the operation called name, if g's page may run it.
 func (m *Manager) pageOperation(g pageCaller, name string, readOnly bool) (pageapi.Operation, error) {
-	allowed := g.page.Commands
-	if readOnly {
-		allowed = g.page.Reads
-	}
 	op, ok := m.operations[name]
-	if !ok || (op.Kind == pageapi.Read) != readOnly || !slices.Contains(allowed, name) || (op.Needs == pageapi.LinkedThread && g.uctx.ThreadID == "") {
+	if !ok || (op.Kind == pageapi.Read) != readOnly || !offers(op, g.uctx.ThreadID) {
 		return op, fmt.Errorf("%w: this page cannot run %q", ErrFailedPrecondition, name)
 	}
 	return op, nil
@@ -137,7 +134,7 @@ func (m *Manager) CallFrontend(ctx context.Context, req FrontendCall) (FrontendR
 	select {
 	case <-pg.done:
 		return FrontendResult{}, staleVersionError{}
-	case <-pg.owner.stop:
+	case <-pg.stop:
 		return FrontendResult{}, staleVersionError{}
 	default:
 	}
@@ -145,7 +142,7 @@ func (m *Manager) CallFrontend(ctx context.Context, req FrontendCall) (FrontendR
 		select {
 		case <-pg.done:
 			cancel()
-		case <-pg.owner.stop:
+		case <-pg.stop:
 			cancel()
 		case <-ctx.Done():
 		}
@@ -168,7 +165,7 @@ func (m *Manager) CallFrontend(ctx context.Context, req FrontendCall) (FrontendR
 		return FrontendResult{CommandResult: pluginsdk.CommandResult{JSON: result.Data}}, nil
 	}
 	by := a.caller(uctx)
-	by.window, by.yes = req.Interactive, req.Yes
+	by.name, by.window, by.yes = g.name, req.Interactive, req.Yes
 	act, err := m.action(spec, g.call(req), by)
 	if err != nil {
 		return FrontendResult{}, err

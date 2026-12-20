@@ -48,16 +48,15 @@ func inspectPage(v *plugin.SurfaceView) (*command.SurfacePageModel, error) {
 	for _, a := range page.Actions {
 		p.Actions = append(p.Actions, command.SurfaceAction{Key: a.Key, Label: a.Label})
 	}
-	f := v.Frontend
-	if f == nil {
+	if f := v.Frontend; f != nil {
+		p.Kind, p.Entry, p.Model = "frontend", f.Entry, f.Context
+	} else {
 		p.Requests = append(p.Requests, page.Requests...)
 		p.Key, p.Title, p.Summary, p.Model = page.Key, page.Title, page.Summary, page.Model
 		if v.PageAssets != nil {
 			p.Entry = v.PageAssets.Entry
 		}
-		return p, nil
 	}
-	p.Kind, p.Entry, p.Model = "frontend", f.Entry, f.Context
 	operations := func(names []string) []command.SurfaceOperation {
 		out := make([]command.SurfaceOperation, 0, len(names))
 		for _, name := range names {
@@ -69,7 +68,7 @@ func inspectPage(v *plugin.SurfaceView) (*command.SurfacePageModel, error) {
 		}
 		return out
 	}
-	p.Reads, p.Commands = operations(f.Reads), operations(f.Commands)
+	p.Reads, p.Commands = operations(v.Reads), operations(v.Commands)
 	return p, nil
 }
 
@@ -103,9 +102,6 @@ func (h *Plugin) RunPluginPage(ctx context.Context, q command.PluginPageRequest)
 			page, err := inspectPage(v)
 			out.Model = page
 			return err
-		}
-		if v.Frontend == nil || v.PreferencesID == "" {
-			return command.Failed(errors.New("direct host operations require a frontend-only page. Use plugin act <plugin> <surface> <action> for an executable plugin"))
 		}
 		r, err := h.surfaces.CallFrontend(ctx, plugin.FrontendCall{
 			Instance: v.Instance, Version: v.Version, Binding: v.PreferencesID,

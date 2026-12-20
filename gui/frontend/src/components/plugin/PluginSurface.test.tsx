@@ -7,7 +7,6 @@ import { PageCallFailureSchema } from "@/gen/codefoundry/v1/plugin_pb";
 import type { CommandView } from "@/api/command";
 import { documentFetch } from "@/api/documentFetch";
 import { credentialFetch, pageCredential } from "@/api/pageCredential";
-import { inBackend } from "@/api/pageFailure";
 import { wakeAllStreams } from "@/api/stream";
 import { callFrontend, pagePreferences, reportPageErrors, requestPageBackend, type PluginPage, type PluginStateView, type PluginView, type SurfacePhaseView, type SurfaceUpdateView } from "@/api/plugin";
 import { ConfirmDialog } from "@/components/confirm/ConfirmDialog";
@@ -1145,22 +1144,36 @@ describe("custom plugin pages", () => {
     expect(await call("invoke", 6, "thread.archive")).toEqual(refused('action "thread.archive"'));
   });
 
-  it("tells the page of a plugin with a backend that Go reads and acts for it", async () => {
+  it("reads, watches and acts for a page whose backend sends it other models meanwhile", async () => {
     enable();
-    render(<PluginSurface tab={makeTab("plugin.hello.demo", "Hello Demo")} />);
-    await tick();
+    await openDemo();
     vi.mocked(pagePreferences).mockResolvedValue({ state: "", shared: "" });
-    await send(
-      { kind: "state", instance: INSTANCE, phase: "live", message: "", pluginState: "running" },
-      pageAt(2, { key: "custom", title: "Review", html, preferencesId: "key", bundle: { entry: "ui/index.html", assets: {}, reads: [], commands: [] } }),
-    );
+    const api = vi.mocked(callFrontend).mockReset().mockResolvedValue({ ok: true, asked: false, exitCode: 0, message: "", data: null });
+    watchDaemon.answer = () => ({ refused: false, result: { ok: true, data: {} } });
+    const model = (version: number) => pageAt(version, { key: "board", html, preferencesId: "bound", packaged: true, model: version,
+      actions: ["next"], details: { labels: {}, requests: ["save"] },
+      bundle: { entry: "ui/index.html", assets: {}, reads: ["pr.viewer"], commands: ["thread.pin"] } });
+    await send(model(2));
     const doc = mount();
     receive(doc, { type: "cf:view:ready" });
-    await waitFor(() => { expect(lastPost()?.data).toMatchObject({ type: "cf:view:snapshot" }); });
-    receive(doc, { type: "cf:view:read", id: 1, command: "pr.branch", version: 2, args: {} });
-    expect(lastPost()?.data).toEqual({ type: "cf:view:response", id: 1, result: inBackend("pr.branch", true) });
-    receive(doc, { type: "cf:view:invoke", id: 2, command: "thread.pin", version: 2, args: {} }, true);
-    expect(lastPost()?.data).toEqual({ type: "cf:view:response", id: 2, result: inBackend("thread.pin", false) });
+    await waitFor(() => { expect(lastPost()?.data).toMatchObject({ type: "cf:view:snapshot", reads: ["pr.viewer"], commands: ["thread.pin"] }); });
+    const call = (type: string, id: number, command: string) => { receive(doc, { type: "cf:view:" + type, id, command, version: 2, args: {} }, true); };
+    call("watchResource", 1, "pr.viewer");
+    await tick();
+    await send(model(3));
+    // The page has not drawn the model yet that the window has.
+    call("read", 2, "pr.viewer");
+    call("invoke", 3, "thread.pin");
+    receive(doc, { type: "cf:view:prefetch", id: 4, command: "pr.viewer", version: 2, args: {} });
+    await tick();
+    expect(api.mock.calls.map(([{ command, version, binding }]) => [command, version, binding])).toEqual([["pr.viewer", 3, "bound"], ["thread.pin", 3, "bound"]]);
+    expect(watchDaemon.streams).toHaveLength(1);
+    expect(watchDaemon.streams[0]?.signal.aborted).toBe(false);
+    // What it asks of its backend is about the model that it shows.
+    call("request", 5, "save");
+    expect(lastPost()?.data).toMatchObject({ id: 5, result: { ok: false, error: "the plugin has just changed: call again" } });
+    receive(doc, { type: "cf:view:act", id: 6, key: "next", version: 2 }, true);
+    expect(surfaces.acts).toHaveLength(0);
   });
 
   it("parks the document without input, suspends reads and resumes the same subscription", async () => {

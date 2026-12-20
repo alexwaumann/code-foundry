@@ -30,12 +30,13 @@ export function tellEnd(command: string, caller: string, result: PageResult<unkn
 // A PR provider follows a successful revert in the same repository. The
 // original gesture covers only the PR the daemon actually created. The
 // separate pr.show call checks the live installation and navigation grant.
-export async function followRevert(request: Omit<FrontendCall, "command" | "readOnly">, model: unknown, args: object, result: unknown, signal: AbortSignal) {
-  if (signal.aborted || !model || typeof model !== "object" || !("repo" in model) || typeof model.repo !== "string" ||
-    !("number" in model) || !("repo" in args) || typeof args.repo !== "string" || args.repo.toLowerCase() !== model.repo.toLowerCase() ||
-    !("number" in args) || args.number !== model.number || !result || typeof result !== "object" || !("number" in result) ||
+export async function followRevert(request: Omit<FrontendCall, "command" | "readOnly">, args: object, result: unknown, signal: AbortSignal) {
+  // The pull request of the tab, as its instance names it (target.go), whatever the page's model is.
+  const [, repo, number] = /\/pr:(?:[0-9a-f]{12}:)?([^/:#]+\/[^/#]+)#(\d+)$/.exec(request.instance) ?? [];
+  if (signal.aborted || !repo || !("repo" in args) || typeof args.repo !== "string" || args.repo.toLowerCase() !== repo.toLowerCase() ||
+    !("number" in args) || args.number !== Number(number) || !result || typeof result !== "object" || !("number" in result) ||
     typeof result.number !== "number" || !Number.isSafeInteger(result.number) || result.number < 1) return;
-  const argsJson = JSON.stringify({ repo: model.repo, number: result.number });
+  const argsJson = JSON.stringify({ repo, number: result.number });
   // A navigation failure must never turn a completed write into a retry.
   // The page retains the result and its manual link.
   await callFrontend({ ...request, command: "pr.show", readOnly: false, argsJson }, signal).catch(() => {});

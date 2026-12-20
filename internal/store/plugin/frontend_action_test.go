@@ -45,8 +45,11 @@ func actionEnv(t *testing.T) (*env, *commandtest.Gh, *atomic.Int64) {
 	return e, gh, &clock
 }
 
-func TestFrontendPRActions(t *testing.T) {
+func TestFrontendPRActions(t *testing.T) { onBothPages(t, testFrontendPRActions) }
+
+func testFrontendPRActions(t *testing.T, backend bool) {
 	e, gh, _ := actionEnv(t)
+	e.backend = backend
 	req, _, _, call := e.frontendCalls()
 	req.Interactive = true
 	bad := plugin.ErrInvalidArgument

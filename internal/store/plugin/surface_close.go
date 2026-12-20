@@ -159,7 +159,7 @@ func (h *surfaceHub) closeNow(in *instance, reason pluginsdk.CloseReason, why st
 		return
 	}
 	in.openConn = nil
-	in.closeFrontendLocked()
+	in.closePageLocked()
 	in.endOpeningLocked()
 	in.stopTimersLocked()
 	in.closedAt, in.closedFor = h.m.opts.Now(), reason

@@ -18,7 +18,7 @@ Code Foundry asks once before it adds the plugin, which can read your files and 
 | | |
 |---|---|
 | `code-foundry plugin minimal hello [name]` | "Hello, name!" (palette: *Say Hello*) |
-| **Minimal** tab (each thread's side panel) | the thread's id, when the tab opened, and a counter with Count and Reset |
+| **Minimal** tab (each thread's side panel) | the thread's name, when the tab opened, and a counter with Count and Reset |
 
 ## What it touches
 
@@ -27,7 +27,8 @@ Nothing outside its own tab. (Say in the user's words what the plugin does on th
 
 ## How it works
 
-The packaged HTML in `ui/` receives the count through `cfView.subscribe`.
+The packaged HTML in `ui/` receives the count through `cfView.subscribe`, and watches the
+thread's name itself with `cfView.watch`.
 The Go backend publishes a page model and the available actions with
 `Host.UpdatePage`. Reset becomes available after the first click. The same
 actions work in Details and from `code-foundry plugin act`. Set count sends

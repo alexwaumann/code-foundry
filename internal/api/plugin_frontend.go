@@ -12,12 +12,20 @@ import (
 	"github.com/alexwaumann/code-foundry/pluginsdk/pack"
 )
 
-func frontendToProto(p *plugin.FrontendPage) *v1.FrontendPage {
+func frontendToProto(v *plugin.SurfaceView) *v1.FrontendPage {
+	p := v.Frontend
 	if p == nil {
 		return nil
 	}
-	out := &v1.FrontendPage{PackageSession: p.PackageSession, BackgroundOwner: p.BackgroundOwner, Entry: p.Entry, Reads: p.Reads, Commands: p.Commands, ContextJson: string(p.Context), Files: assetsToProto(p.Files)}
-	return out
+	return &v1.FrontendPage{PackageSession: p.PackageSession, BackgroundOwner: p.BackgroundOwner, Entry: p.Entry, Reads: v.Reads, Commands: v.Commands, ContextJson: string(p.Context), Files: assetsToProto(p.Files)}
+}
+
+func pageAssetsToProto(v *plugin.SurfaceView) *v1.PageAssets {
+	p := v.PageAssets
+	if p == nil {
+		return nil
+	}
+	return &v1.PageAssets{Entry: p.Entry, Reads: v.Reads, Commands: v.Commands, Files: assetsToProto(p.Files)}
 }
 
 func assetsToProto(files map[string]pack.Asset) map[string]*v1.FrontendAsset {

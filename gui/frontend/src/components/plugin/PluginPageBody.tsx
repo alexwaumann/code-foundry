@@ -16,7 +16,7 @@ import { usePageReport } from "./usePageReport";
 import { isNavigation } from "./pageAction";
 import { useThreadPrompt } from "./useThreadPrompt";
 import { callFrontend, requestPageBackend, type PluginPage } from "@/api/plugin";
-import { cancelled, failed, inBackend, noGesture, pageFailure, tooManyCalls } from "@/api/pageFailure";
+import { cancelled, failed, noGesture, pageFailure, tooManyCalls } from "@/api/pageFailure";
 import { watchFrontendResources } from "@/api/pageWatches";
 import { errorMessage } from "@/api/stream";
 import { NativePage, type PageHandle, type PageMessage } from "@/components/files/NativePage";
@@ -129,7 +129,7 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
   const canDictate = !!page.preferencesId && !capture && dictation.available;
   const handle = useRef<PageHandle | null>(null);
   const [menu, setMenu] = useState<{ port: PageHandle; revision: number; items: PageMenuItem[] }>();
-  const selection = useRef<{ port: PageHandle; token: string; until: number; version: number; fromMenu: boolean } | null>(null);
+  const selection = useRef<{ port: PageHandle; token: string; until: number; opened: number; fromMenu: boolean } | null>(null);
   const [ready, setReady] = useState<PageHandle | null>(null);
   const [waiting, setWaiting] = useState(false);
   // A document from another tab still shows what that one had. It is covered until it has drawn
@@ -151,7 +151,7 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
     setFresh(true);
   }, [onFail]);
   const id = page.preferencesId;
-  useLayoutEffect(() => () => { selection.current = null; }, [ready, hidden, capture, version]);
+  useLayoutEffect(() => () => { selection.current = null; }, [ready, hidden, capture, opened]);
   useLayoutEffect(() => {
     if (!menu?.items.length || hidden || capture || covered || !ready || menu.port !== ready) return;
     const remove = bindTabMenu(tabId, "contribution", {
@@ -159,12 +159,12 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
       select(key) {
         if (handle.current !== ready) return;
         const token = frameNonce();
-        selection.current = { port: ready, token, until: performance.now() + 1500, version, fromMenu: true };
+        selection.current = { port: ready, token, until: performance.now() + 1500, opened, fromMenu: true };
         ready.post({ type: "cf:view:tabSelected", revision: menu.revision, id: key, selection: token }, "*");
       },
     });
     return () => { remove(); if (selection.current?.fromMenu) selection.current = null; };
-  }, [tabId, menu, hidden, capture, covered, ready, caller, provider, instance, version]);
+  }, [tabId, menu, hidden, capture, covered, ready, caller, provider, instance, opened]);
   const shared = useSharedPreferences(instance);
   const [sharedSeq, setSharedSeq] = useState(0);
   const saved = useRef<unknown>(tabState(identity)?.state ?? null);
@@ -219,8 +219,8 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
       else handle.current?.post({ type: "cf:view:response", id: seq, result: cancelled }, "*");
     }
   }, [hidden, feeds, fetches, prefetches, background]);
-  const mounted = useRef({ instance, binding: id ?? "", version });
-  useLayoutEffect(() => { mounted.current = { instance, binding: id ?? "", version }; });
+  const mounted = useRef({ opened, page: { instance, binding: id ?? "", version } });
+  useLayoutEffect(() => { mounted.current = { opened, page: { instance, binding: id ?? "", version } }; });
   const resources = useRef<PageWatches>(undefined);
   const endCalls = useCallback(() => {
     resources.current?.clear();
@@ -446,7 +446,7 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
       const pick = selection.current;
       if (!pick || pick.token !== msg.selection) return port?.present();
       selection.current = null;
-      return (msg.type !== "cf:view:dialog" || pick.fromMenu) && pick.port === port && !hidden && !capture && pick.version === version && performance.now() <= pick.until;
+      return (msg.type !== "cf:view:dialog" || pick.fromMenu) && pick.port === port && !hidden && !capture && pick.opened === opened && performance.now() <= pick.until;
     }
     if (msg.type === "cf:view:pong") {
       if (probe.current?.id === msg.id) probe.current = null;
@@ -459,7 +459,7 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
       }
       return;
     }
-    if (prefetches.receive(msg, port, !id || capture || hidden || msg.version !== version ? null
+    if (prefetches.receive(msg, port, !id || capture || hidden || (msg.version !== version && !page.packaged) ? null
       : (command, argsJson) => callFrontend({ instance, binding: id, version, command, argsJson, readOnly: true, prefetch: true }, AbortSignal.timeout(15000)))) return;
     if (msg.type === "cf:view:unwatchResource" || msg.type === "cf:view:cancelRead" || msg.type === "cf:view:cancelInvoke") {
       if (typeof msg.id !== "number") return;
@@ -485,6 +485,8 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
       if (typeof seq !== "number" || !Number.isSafeInteger(seq) || calls.current.has(seq)) return;
       const watch = msg.type === "cf:view:watchResource";
       const hostRead = watch || msg.type === "cf:view:read";
+      // What it asks the app itself goes on while its backend sends it other models.
+      const ownCall = hostRead || msg.type === "cf:view:invoke";
       if (resources.current?.has(seq)) return;
       const respond = (result: PageResult<unknown>) => {
         if (handle.current === port) port.post({ type: watch ? "cf:view:resource" : "cf:view:response", id: seq, result }, "*");
@@ -501,7 +503,6 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
         || (credential ? !!input && /^[A-Za-z0-9._-]{1,128}$/.test(command) : !!allowed?.includes(command)));
       const given = !!args && typeof args === "object" && !Array.isArray(args) ? args : null;
       const refused = !id ? noCalls
-        : !backend && !known && !credential && !page.bundle?.reads?.length ? inBackend(command, readOnly)
         : !known || !given ? failed("invalid", credential
           ? "a key is named with up to 128 letters, digits, dots, hyphens and underscores, and its request takes one URL"
           : `this plugin has no ${backend ? "request" : readOnly ? "read" : "action"} ${JSON.stringify(command)} for its pages`)
@@ -513,7 +514,7 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
         : !watch && calls.current.size >= 8 ? tooManyCalls
         : entry?.error ? failed("unavailable", entry.error)
         : entry?.phase !== "live" || entry.instance !== instance || entry.page?.preferencesId !== id ||
-          entry.version !== version || msg.version !== version ? failed("unavailable", "the plugin has just changed: call again")
+          (entry.version !== version || msg.version !== version) && !(ownCall && page.packaged) ? failed("unavailable", "the plugin has just changed: call again")
         : null;
       if (refused || !id || !given || typeof command !== "string") {
         respond(refused ?? noCalls);
@@ -525,11 +526,11 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
         return;
       }
       const argsJson = JSON.stringify(args);
-      const request = { instance, binding: id, version, argsJson, ...fields };
+      const request = { instance, binding: id, version: entry?.version ?? version, argsJson, ...fields };
       // A page in a capture draws the first value of each and takes no other (pageClient.js).
       if (watch) {
         resources.current ??= new PageWatches(feeds, {
-          open: (session, signal) => watchFrontendResources(mounted.current, session, signal),
+          open: (session, signal) => watchFrontendResources(mounted.current.page, session, signal),
           tell: (values, later) => { handle.current?.post({ type: "cf:view:resource", values, ...(later.length && { later }) }, "*"); },
         });
         resources.current.add({ id: seq, resource: command, argsJson, ...fields });
@@ -562,13 +563,13 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
           if (controller.signal.aborted) return;
           if (windowPrompt && result.ok && handle.current === port) {
             const token = frameNonce();
-            selection.current = { port, token, until: performance.now() + 1500, version: mounted.current.version, fromMenu: false };
+            selection.current = { port, token, until: performance.now() + 1500, opened: mounted.current.opened, fromMenu: false };
             port.post({ type: "cf:view:response", id: seq, result, selection: token }, "*");
           } else respond(result);
           if (!result.ok) return;
           if (msg.type !== "cf:view:invoke") return;
           if (inHostTab && command === "pr.revert" && page.bundle?.commands?.includes("pr.show")) {
-            void followRevert(request, page.model, given, result.data, controller.signal);
+            void followRevert(request, given, result.data, controller.signal);
           }
         }, (err: unknown) => {
           if (call.left) tellEnd(command, provider ?? caller ?? page.title, pageFailure(err));

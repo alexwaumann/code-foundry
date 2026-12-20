@@ -3,6 +3,7 @@ package plugin_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -15,7 +16,9 @@ import (
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
-func TestFrontendCalls(t *testing.T) {
+func TestFrontendCalls(t *testing.T) { onBothPages(t, testFrontendCalls) }
+
+func testFrontendCalls(t *testing.T, backend bool) {
 	emit := &commandtest.Emitter{Delivered: 1, OpenWindows: 1}
 	e := newEnv(t, func(o *plugin.Options) {
 		o.Facts = &fakeFacts{threads: map[string]plugin.ThreadFacts{"s-1": {ID: "s-1"}}}
@@ -47,6 +50,7 @@ func TestFrontendCalls(t *testing.T) {
 	); err != nil {
 		t.Fatal(err)
 	}
+	e.backend = backend
 	board, detail, w, call := e.frontendCalls()
 	denied := plugin.ErrFailedPrecondition
 	call(board, true, "thread.list", "{}", denied)
@@ -90,12 +94,15 @@ func (r companionSink) Companion(_ context.Context, p plugin.CompanionRequest) (
 	return pageapi.CompanionState{State: "open", Retained: true}, nil
 }
 
-func TestFrontendCompanions(t *testing.T) {
+func TestFrontendCompanions(t *testing.T) { onBothPages(t, testFrontendCompanions) }
+
+func testFrontendCompanions(t *testing.T, backend bool) {
 	record := make(companionSink, 24)
 	e := newEnv(t, func(o *plugin.Options) {
 		o.Companions = record
 		o.Facts = &fakeFacts{threads: map[string]plugin.ThreadFacts{"s-1": {ID: "s-1"}}}
 	})
+	e.backend = backend
 	board, detail, w, call := e.frontendCalls()
 	const task = `{"task":"review.42"}`
 	denied := plugin.ErrFailedPrecondition
@@ -146,7 +153,9 @@ func (e *env) openPage(surface, thread string) (plugin.FrontendCall, *watcher) {
 		t.Fatal(err)
 	}
 	w := &watcher{t: t, key: key, ch: ch, cancel: cancel}
-	v := w.view("bound page", func(v *plugin.SurfaceView) bool { return v.Frontend != nil })
+	v := w.view("bound page", func(v *plugin.SurfaceView) bool {
+		return v.Frontend != nil && !e.backend || v.PageAssets != nil && e.backend
+	})
 	ops := e.opts.Operations
 	if ops == nil {
 		ops = pageapi.Operations()
@@ -162,25 +171,36 @@ func (e *env) openPage(surface, thread string) (plugin.FrontendCall, *watcher) {
 			writes = append(writes, op.Name)
 		}
 	}
-	if !slices.Equal(v.Frontend.Reads, reads) || !slices.Equal(v.Frontend.Commands, writes) {
-		t.Fatalf("wrong reads or commands: %+v", v.Frontend)
+	if !slices.Equal(v.Reads, reads) || !slices.Equal(v.Commands, writes) {
+		t.Fatalf("wrong reads or commands: %q, %q", v.Reads, v.Commands)
 	}
 	return plugin.FrontendCall{Instance: key, Binding: v.PreferencesID, Version: v.Version}, w
 }
 
-// Load both scopes with the same active thread and bind each document separately.
+// Load both scopes with the same active thread and bind each document separately. With e.backend
+// the plugin has a Go backend that sends the pages.
 func (e *env) frontendCalls() (plugin.FrontendCall, plugin.FrontendCall, *watcher, frontendCaller) {
 	t := e.t
 	t.Helper()
 	ctx := t.Context()
 	dir := filepath.Join(e.opts.Dir, "demo")
-	if err := os.MkdirAll(filepath.Join(dir, "ui"), 0700); err != nil {
-		t.Fatal(err)
+	for _, name := range []string{"ui", "bin"} {
+		if err := os.MkdirAll(filepath.Join(dir, name), 0700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	exec := ""
+	if e.backend {
+		exec = `"exec":["bin/plugin"],`
+		script := fmt.Sprintf("#!/bin/sh\n%s=1 exec '%s'\n", surfaceHelperEnv, plugin.HelperBin(t))
+		if err := os.WriteFile(filepath.Join(dir, "bin", "plugin"), []byte(script), 0700); err != nil {
+			t.Fatal(err)
+		}
 	}
 	if err := os.WriteFile(filepath.Join(dir, "ui", "index.html"), []byte("ok"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(dir, "plugin.json"), []byte(`{"name":"demo","protocol":2,"version":"1.0.0","surfaces":[
+	if err := os.WriteFile(filepath.Join(dir, "plugin.json"), []byte(`{"name":"demo","protocol":2,"version":"1.0.0",`+exec+`"surfaces":[
 	{"id":"overview","title":"Activity","scope":"global","entry":"ui/index.html"},
 	{"id":"detail","title":"Details","scope":"thread","entry":"ui/index.html"}]}`), 0600); err != nil {
 		t.Fatal(err)

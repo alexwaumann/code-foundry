@@ -148,10 +148,10 @@ func (e *env) doors(name string, surface pluginsdk.SurfaceSpec) (plugin.Frontend
 	w := &watcher{t: e.t, key: key, ch: ch, cancel: cancel}
 	v := w.view("the page", func(v *plugin.SurfaceView) bool { return v.Frontend != nil })
 	var out []string
-	for _, read := range v.Frontend.Reads {
+	for _, read := range v.Reads {
 		out = append(out, door(read, true))
 	}
-	for _, run := range v.Frontend.Commands {
+	for _, run := range v.Commands {
 		out = append(out, door(run, false))
 	}
 	slices.Sort(out)

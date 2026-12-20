@@ -3,7 +3,7 @@
  * document, read from the plugin's folder on the mock disk, with the context it is told
  * (internal/store/plugin frontend.go, target.go, file_surface.go, worktree_surface.go); a page keeps its own values and shares
  * some with its surface's other pages (page_preferences.go). Of the operations a page can ask for
- * it has the reads (pageResources.ts); its commands and events are empty.
+ * it has the reads (pageResources.ts) and the actions (artifactActions.ts).
  */
 import { createHash } from "node:crypto";
 import { posix } from "node:path";
@@ -94,7 +94,10 @@ export function placeTarget(scope: string, target: string, threadId: string, dep
 }
 
 /** What a page may read or do here: what needs a thread only if it has one, and not what needs the page to be held open. */
-const operationsFor = (read: boolean, threadId?: string) => [...pageOperations].flatMap(([name, op]) => ((op.kind === "read") === read && (!op.needs || (op.needs === "thread" && threadId)) && !op.whileOpen ? [name] : []));
+export function operationsOf(threadId: string | undefined): { reads: string[]; commands: string[] } {
+  const named = (read: boolean) => [...pageOperations].flatMap(([name, op]) => ((op.kind === "read") === read && (!op.needs || (op.needs === "thread" && threadId)) && !op.whileOpen ? [name] : []));
+  return { reads: named(true), commands: named(false) };
+}
 
 /** The document of a surface, and the files beside it that it names. */
 export function pageView(dir: string, entry: string, context: PageContext, session: string, text: (path: string) => string | null): PageView {
@@ -105,7 +108,7 @@ export function pageView(dir: string, entry: string, context: PageContext, sessi
     const body = text(posix.join(dir, file));
     if (body !== null) files[file] = { mime: MIME[posix.extname(file)] ?? "text/plain", data: new TextEncoder().encode(body) };
   }
-  return { frontend: { entry, files, contextJson: JSON.stringify(context), reads: operationsFor(true, context.threadId), commands: operationsFor(false, context.threadId), packageSession: session } };
+  return { frontend: { entry, files, contextJson: JSON.stringify(context), ...operationsOf(context.threadId), packageSession: session } };
 }
 
 const MAX_PREFERENCES = 8 << 10;

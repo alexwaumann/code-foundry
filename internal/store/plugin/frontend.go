@@ -6,13 +6,11 @@ import (
 	"fmt"
 	"slices"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/pluginsdk"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pack"
-	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // One immutable copy of the public files per enabled installation. The actor
@@ -80,35 +78,7 @@ type FrontendPage struct {
 	Entry           string
 	Files           map[string]pack.Asset
 	Context         json.RawMessage
-	Reads, Commands []string
 	owner           *frontendPackage
-	done            chan struct{}
-	// open ends with the page: at done, or when its package stops.
-	open    func() context.Context
-	actions frontendActions
-}
-
-// untilClosed is a context that ends at the first of these. It is made, with its goroutine,
-// for the first operation that is WhileOpen.
-func untilClosed(done, stop <-chan struct{}) func() context.Context {
-	return sync.OnceValue(func() context.Context {
-		ctx, end := context.WithCancel(context.Background())
-		go func() {
-			defer end()
-			select {
-			case <-done:
-			case <-stop:
-			}
-		}()
-		return ctx
-	})
-}
-
-func (in *instance) closeFrontendLocked() {
-	if in.frontend != nil {
-		close(in.frontend.done)
-		in.frontend = nil
-	}
 }
 
 var linkedTabs = []struct{ key, label, command string }{
@@ -127,7 +97,7 @@ func (in *instance) openFrontend(pkg *frontendPackage) {
 	if len(in.watchers) == 0 || in.frontend != nil && in.frontend.owner == pkg {
 		return
 	}
-	in.closeFrontendLocked()
+	in.closePageLocked()
 	in.endOpeningLocked()
 	in.stopTimer(&in.firstView)
 	in.openConn = nil
@@ -139,18 +109,7 @@ func (in *instance) openFrontend(pkg *frontendPackage) {
 	}
 	spec := m.Surfaces[i]
 	contextJSON, _ := json.Marshal(in.pctx)
-	pg := &FrontendPage{PackageSession: pkg.pageSession, BackgroundOwner: pkg.backgroundOwner, owner: pkg, done: make(chan struct{}), Entry: spec.Entry, Files: pkg.files, Context: contextJSON}
-	pg.open = untilClosed(pg.done, pkg.stop)
-	for _, op := range in.h.m.opts.Operations {
-		if op.Needs == pageapi.LinkedThread && in.pctx.ThreadID == "" {
-			continue
-		}
-		if op.Kind == pageapi.Read {
-			pg.Reads = append(pg.Reads, op.Name)
-		} else {
-			pg.Commands = append(pg.Commands, op.Name)
-		}
-	}
+	pg := &FrontendPage{PackageSession: pkg.pageSession, BackgroundOwner: pkg.backgroundOwner, owner: pkg, Entry: spec.Entry, Files: pkg.files, Context: contextJSON}
 	v := &pluginsdk.Page{Key: in.surfaceID, Title: spec.Title, Summary: m.DisplayNameOr() + " " + m.Version}
 	if in.pctx.ThreadID != "" && strings.HasPrefix(in.scope, "thread:") {
 		for _, tab := range linkedTabs {
@@ -164,6 +123,7 @@ func (in *instance) openFrontend(pkg *frontendPackage) {
 	in.assets = nil
 	in.page = bindPage(pkg.pageSession, savedKey(in), pg.Entry)
 	in.setStateLocked(PhaseLive, "", StateRunning)
+	in.openPageLocked(pkg.pageSession, pkg.stop)
 }
 
 // A page supplies a key. The instance supplies the thread. No page-supplied
