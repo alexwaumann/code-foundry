@@ -252,7 +252,7 @@ func commandIndex(w io.Writer, src Sources) {
 func settingsReference(w io.Writer, src Sources) {
 	header(w, "Settings", "settings schema", src)
 	fmt.Fprint(w, `
-Read a value with `+"`code-foundry settings get <key>`"+`, change it with `+"`code-foundry settings set <key> <value>`"+`
+Read a value with `+"`code-foundry settings get --keys <key>`"+`, change it with `+"`code-foundry settings set <key> <value>`"+`
 (validated against the type below), return it to the default with `+"`code-foundry settings reset <key>`"+`.
 Never edit the settings file by hand. The Settings page (⌘,) shows the same settings.
 `)

@@ -178,6 +178,9 @@ func TestRender(t *testing.T) {
 
 	// The settings reference has one entry per setting with its type and default.
 	set := string(files[skills.Help+"/reference/settings.md"])
+	if !strings.Contains(set, "`code-foundry settings get --keys <key>`") {
+		t.Error("settings.md does not read a value with settings get --keys")
+	}
 	for _, f := range src.Settings {
 		if n := strings.Count(set, "- `"+f.GetKey()+"` "); n != 1 {
 			t.Errorf("settings.md lists %s %d times", f.GetKey(), n)
