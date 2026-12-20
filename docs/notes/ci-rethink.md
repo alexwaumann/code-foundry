@@ -64,6 +64,10 @@ tree, with fast follow-up instead of a gate in between.
   `lockf` lock in `~/Library/Caches/code-foundry/` and a second check waits its turn; the
   kernel frees the lock when a check dies. A queue of checks that pass beats parallel
   checks that fail and re-run. `CHECK_LOCK=` runs without it.
+  The lock is taken with `lockf -k`. Without `-k` each release removes the file and whoever
+  makes the next one is served: on 2026-12-20, with six checks queued, one waited 34 minutes
+  while a check that came 24 minutes after it ran. A branch from before this still removes the file,
+  which can let two checks run at once until it is rebased.
 - **A red sweep is one issue.** The sweep's last job (`report`, `scripts/sweep-report.sh`)
   opens an issue labelled `main-red` when a sweep is red, comments on it while main stays
   red, and closes it on the next green sweep, so a red stretch is one issue however many
