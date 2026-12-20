@@ -141,21 +141,35 @@ build: ghostty-vt whisper-cpp ripgrep
 ## `make attest` can vouch for it once committed and pushed (scripts/attest.sh); a tree
 ## edited while the checks ran is not recorded.
 ##
-## One check runs at a time on this machine, across worktrees: a second one waits its turn
-## (docs/notes/ci-rethink.md). Several at once starve each other until timing tests and the
-## FSEvents tests fail at random, and every agent then re-runs into the same load. The lock
-## is the kernel's (lockf), so a killed check frees it. CHECK_LOCK= (empty) runs without it.
-## On an 18-core M5 Max three at once held and four did not, and were no faster per check
-## than three (docs/notes/parallel-checks.md).
-## -k keeps the file, without which lockf serves the waiting checks in no particular order.
-CHECK_LOCK ?= $(HOME)/Library/Caches/code-foundry/check.lock
+## Up to CHECK_SLOTS checks (3) run at once on this machine, across worktrees; a later one waits
+## for a slot, first come first served, and says so (cmd/checkslot, docs/notes/parallel-checks.md).
+## The slots are the kernel's locks (flock), so a killed check frees its slot. CHECK_LOCK= (empty)
+## runs without them.
+##
+## Each check uses its share of the machine, the cores divided by the slots (CHECK_CORES): go's
+## processes, go-test.sh's groups, vitest's workers, the type checker's and oxlint's threads.
+## Sized from the whole machine, every check ran as many processes as there are cores, and three
+## made a load average of 135 on 18 cores. The sweep runs the targets directly, on the whole runner.
+CHECK_LOCK  ?= $(HOME)/Library/Caches/code-foundry/check.lock
+CHECK_SLOTS ?= 3
+NCPU        := $(shell getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4)
+CHECK_SHARE := $(or $(CHECK_CORES),$(shell n=$$(( $(NCPU) / $(CHECK_SLOTS) )); echo $$(( n < 1 ? 1 : n ))))
 check:
 ifeq ($(strip $(CHECK_LOCK)),)
-	@$(MAKE) --no-print-directory check-unlocked
+	@$(MAKE) --no-print-directory check-unlocked CHECK_CORES=$(CHECK_SHARE)
 else
 	@mkdir -p "$(dir $(CHECK_LOCK))"
-	@lockf -k -s -t 0 "$(CHECK_LOCK)" true || echo "make check: another worktree's check is running; waiting for it"
-	@lockf -k "$(CHECK_LOCK)" $(MAKE) --no-print-directory check-unlocked
+	@go run ./cmd/checkslot -lock "$(CHECK_LOCK)" -slots $(CHECK_SLOTS) -- \
+		$(MAKE) --no-print-directory check-unlocked CHECK_CORES=$(CHECK_SHARE)
+endif
+
+# Within a check (CHECK_CORES set) every Go process (the go command and the compiler, vet,
+# staticcheck, the test binaries) runs on that many threads, and go runs that many packages
+# at once (its -p is GOMAXPROCS); scripts/go-test.sh and frontend-check size themselves by it
+# too. Run on their own (the sweep, a target by hand), the targets use the whole machine.
+ifneq ($(CHECK_CORES),)
+export GOMAXPROCS := $(CHECK_CORES)
+export CHECK_CORES
 endif
 
 check-unlocked:
@@ -255,11 +269,11 @@ bun-version:
 
 frontend-check: frontend-deps pagelib-check
 	bash scripts/bundled-plugins.sh
-	$(BUN) typecheck
-	$(BUN) lint
+	$(BUN) typecheck $(if $(CHECK_CORES),--threads=$(CHECK_CORES))
+	$(BUN) lint $(if $(CHECK_CORES),--threads=$(CHECK_CORES))
 	@# gui-e2e is not part of check, so at least load every spec: one import Node refuses stops the whole suite.
 	@out=$$($(BUN) e2e:list 2>&1) || { echo "$$out"; exit 1; }
-	$(BUN) test
+	$(BUN) test $(if $(CHECK_CORES),--maxWorkers=$(CHECK_CORES))
 
 ## dev: run the daemon in the foreground with text logs on stderr.
 # Builds then execs the binary (not `go run`, which exits 1 on Ctrl-C).

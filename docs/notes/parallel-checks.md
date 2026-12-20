@@ -5,10 +5,10 @@ M3 MacBook Pro, half of whose cores are efficiency cores (`docs/notes/ci-rethink
 measured an M5 Max, 18 cores (6 super, 12 performance, no efficiency cores), 64 GB, with other
 agents' work running beside it, and repaired what failed.
 
-## The rule: the lock stays
+## The rule: three slots, a queue after them
 
-One check at a time is still the rule everywhere. Three at once held here; four did not, and
-were no faster. A limit of three slots would be the next step, not built here.
+Three at once held here; four did not, and were no faster. One check at a time was the rule
+when this was written; three slots replaced it (below).
 
 | At once | Wall time | Per check | Green | Load average, peak |
 |---|---|---|---|---|
@@ -180,3 +180,47 @@ the client's timers with the test, as a page's go with its document.
 | The effort tests, 3 runs, the send 700 ms later (only for the check) | 3 | 0 |
 
 TestHotPollAntiDuplication did not fail in 80 runs of the old test; its race is from reading the code.
+
+## Three slots, each check on its share (2026-12-20)
+
+`make check` runs through `cmd/checkslot`: up to `CHECK_SLOTS` (3) at once across worktrees, then
+a queue.
+
+- **Slots are flock(2) locks**, one file each: the old lock's `check.lock` is the first, then
+  `check.lock.2` and `check.lock.3`. A killed check's lock goes with its process. lockf(1) takes
+  the same lock, so a check from a branch made before this holds the first slot and counts.
+- **First come, first served.** A waiting check writes a ticket into `check.lock.queue/`, named by
+  the time it came and locked for as long as it waits (locked under a temporary name and then
+  renamed, so no one sees it unlocked). Only the oldest live ticket takes a free slot. A ticket
+  whose lock is free belongs to a check that died; whoever sees it removes it. flock's own waiters
+  are woken in no order, which is why there is a queue at all.
+- **It says when it waits** (how many slots are taken and how many wait ahead), and when it starts,
+  for how long it waited.
+- **Each check is sized to the cores divided by the slots** (`CHECK_CORES`, 6 on 18 cores):
+  `GOMAXPROCS` for every Go process of the check (go's `-p` follows it), `scripts/go-test.sh`'s
+  groups, vitest's `--maxWorkers`, `bun check`'s and oxlint's `--threads`. Every one of them sized
+  itself to the whole machine before, so three checks ran three machines' worth. The sweep calls the
+  targets directly and does not set `CHECK_CORES`, so it runs as it did.
+- `CHECK_LOCK=` still runs without slots, at the same share. `CHECK_CORES=n` overrides the share.
+
+### Measured
+
+M5 Max, 18 cores, nothing else running; worktrees of this change's own on scratch locks (not the
+machine's), `GOFLAGS=-count=1 CHECK_ALL=1 make check`, so nothing was cached. Before is main at
+0bdd8ca0b.
+
+| | Wall time per check | Load average, peak | Green |
+|---|---|---|---|
+| Before, one alone | 178 to 263 s | 22 to 29 | 2 of 2 |
+| After, one alone | 233 to 235 s | 10 to 15 | 2 of 2 |
+| Before, three at once | 256 to 461 s | 79 to 105 | 4 of 6 |
+| After, three at once | 335 to 375 s | 53 to 58 | 5 of 6 |
+| After, four at once | 372 to 373 s for three; the fourth waited 6 min 12 s, then took 338 s (710 s in all) | 62 | 4 of 4 |
+
+- A check alone is slower: 233 s against about 180 s warm. Vitest takes 100 s on six workers against
+  53 s on seventeen, and the Go tests about 115 s (the project store's two groups) against 102 s.
+  Three at once are as fast or faster, at half the load, and a fourth waits instead of starving
+  the other three.
+- The failures were tests that fail when slow: before, `TestActions/app/skill.remove`
+  (daemontest) and `TestRenderedWatchItemsAcknowledges` (thread store); after,
+  `TestConsolidationKeepsMemory/an_error` (ember). They are the next change's to repair.
