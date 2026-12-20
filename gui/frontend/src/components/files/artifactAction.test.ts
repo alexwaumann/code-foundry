@@ -19,9 +19,9 @@ const reply = (more: object = {}) => ({ result: { message: "", dataJson: "", exi
 const thread = { repo: args.repo, number: args.number, operation: "ask", task: "" };
 
 function open(askThread?: ThreadPrompt) {
-  const post = vi.fn(), present = vi.fn(() => true);
-  const session = new ArtifactResources(doc, { post, present } as unknown as PageHandle, vi.fn(), askThread && { prompt: askThread });
-  return { session, post, present };
+  const post = vi.fn(), press = vi.fn(() => 1);
+  const session = new ArtifactResources(doc, { post, press } as unknown as PageHandle, vi.fn(), askThread && { prompt: askThread });
+  return { session, post, press };
 }
 
 function prompt(more: object = {}, result = reply({ dataJson: '{"number":8}' })) {
@@ -45,8 +45,8 @@ afterEach(() => {
 });
 
 it("requires presence and routes only the host identity and an offered operation", async () => {
-  const { session, post, present } = open();
-  present.mockReturnValueOnce(false);
+  const { session, post, press } = open();
+  press.mockReturnValueOnce(0);
   session.receive(request);
   session.receive({ ...request, command: "thread.remove" });
   session.receive({ ...request, command: "__proto__" });
@@ -87,8 +87,8 @@ it.each(["closed", "cancelled", "declined", "lost", "hidden"] as const)("withdra
 });
 
 it("hands the page's yes to the daemon, and asks what the daemon asks all the same", async () => {
-  const { session, post, present } = open();
-  present.mockReturnValueOnce(false);
+  const { session, post, press } = open();
+  press.mockReturnValueOnce(0);
   session.receive({ ...request, yes: true });
   expect(rpc.invokeArtifactAction).not.toHaveBeenCalled();
   rpc.invokeArtifactAction.mockReturnValueOnce((async function* () { yield await Promise.resolve(reply({ dataJson: '{"number":8}' })); })());
@@ -185,4 +185,33 @@ it("tells the page why its action failed", async () => {
   session.receive(request);
   await vi.waitFor(() => { expect(post).toHaveBeenCalledOnce(); });
   expect(post.mock.calls[0]?.[0]).toMatchObject({ id: 1, result: { ok: false, code: "unavailable", error: "the branch is protected" } });
+});
+
+it("runs several actions from one click, and takes the user's yes as another and the no as the end", async () => {
+  const { session, post, press } = open();
+  const go = (id: number, at = 0) => {
+    press.mockReturnValue(at);
+    session.receive({ ...request, id, args: { ...args, number: id } });
+  };
+  const answered = (id: number, result: object) => vi.waitFor(() => { expect(post.mock.calls.map(c => c[0] as object)).toContainEqual(expect.objectContaining({ id, result: expect.objectContaining(result) as object })); });
+  rpc.invokeArtifactAction.mockImplementation(async function* () { yield await Promise.resolve(reply({ dataJson: "{}" })); });
+  go(1, 5);
+  go(2, 5);
+  await answered(1, { ok: true });
+  await answered(2, { ok: true });
+  prompt();
+  go(3);
+  await vi.waitFor(() => { expect(useConfirmStore.getState().pending).toBeTruthy(); });
+  answerConfirm(true);
+  await answered(3, { ok: true });
+  prompt();
+  go(4);
+  await vi.waitFor(() => { expect(useConfirmStore.getState().pending).toBeTruthy(); });
+  answerConfirm(false);
+  await answered(4, { code: "declined" });
+  go(5);
+  await answered(5, { code: "gesture" });
+  go(6, 5);
+  await answered(6, { code: "gesture" });
+  expect(rpc.invokeArtifactAction).toHaveBeenCalledTimes(4);
 });

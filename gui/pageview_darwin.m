@@ -251,14 +251,15 @@ static void deliver(CFPageView *view, NSDictionary *packet) {
     if (!page || self.pages[page.pageID] != page) return;
     BOOL present = !self.capture && page.entered && !page.hidden && !page.blocked &&
                    page.window.keyWindow && hasKeyboard(page);
-    // At most one command or event per recent AppKit gesture in a plugin.
-    // State messages (including ready) never consume the gesture.
+    // The real input that an action of a direct page came just after. Which
+    // others may follow it without one is the shell's to say (pageGesture.ts).
+    NSTimeInterval press = 0;
     if (page.direct && [packet[@"input"] boolValue]) {
         present = present && page.lastInput > 0 && NSProcessInfo.processInfo.systemUptime - page.lastInput < 2;
-        page.lastInput = 0;
+        if (present) press = page.lastInput;
     }
-    [self.shell callAsyncJavaScript:@"window.dispatchEvent(new CustomEvent('cf-page-view',{detail:{id,packet,present}}))"
-                          arguments:@{@"id":page.pageID, @"packet":packet, @"present":@(present)}
+    [self.shell callAsyncJavaScript:@"window.dispatchEvent(new CustomEvent('cf-page-view',{detail:{id,packet,present,press}}))"
+                          arguments:@{@"id":page.pageID, @"packet":packet, @"present":@(present), @"press":@(press)}
                             inFrame:nil inContentWorld:WKContentWorld.pageWorld completionHandler:nil];
 }
 

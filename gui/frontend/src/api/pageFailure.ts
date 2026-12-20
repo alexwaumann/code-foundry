@@ -38,9 +38,9 @@ export function failed(code: PageErrorCode, error: string): PageFailure<never> {
 
 export const cancelled = failed("cancelled", "this call was cancelled");
 export const declined = failed("declined", "the user declined");
-/** To a plugin's page and a self-contained one, whose window takes one action for each input
- * (pageview_darwin.m). A page in a frame has other rules (lib/bridge.ts). */
-export const noGesture = failed("gesture", "this runs only within 2 s of a click or key press in the page, while it is on screen, and each click or key press runs one action: start it in the handler, before slow awaits, and give another action a click of its own");
+/** To a plugin's page and a self-contained one (pageGesture.ts). A page in a frame has other rules
+ * (lib/bridge.ts). */
+export const noGesture = failed("gesture", "this runs only within 2 s of a click or key press in the page, or of the end of another action that it started, up to a minute after it, while the page is on screen: start it in the handler, before slow awaits");
 export const tooManyCalls = failed("too-many", "this page already has 8 reads and actions running, the most it may have");
 
 /** A failure that a watch's stream delivered. */

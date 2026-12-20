@@ -24,7 +24,7 @@ const kinds: Record<string, () => Page> = {
     const post = (m: { type: string; values?: { result: { data: unknown } }[]; result?: { ok: boolean } }) => {
       posts.push(m.values ? m.values.map(v => String(v.result.data)).join() : m.result?.ok ? "done" : "failed");
     };
-    const page = new ArtifactResources({ path: "/a.html", artifactId: "a", documentId: "d" }, { id: "p", post, present: () => true } as unknown as PageHandle, vi.fn());
+    const page = new ArtifactResources({ path: "/a.html", artifactId: "a", documentId: "d" }, { id: "p", post, press: () => 1 } as unknown as PageHandle, vi.fn());
     return {
       posts,
       watch: () => { page.receive({ type: "cf:view:watchResource", id: 1, version: 1, command: "pr.viewer", args: {} }); },

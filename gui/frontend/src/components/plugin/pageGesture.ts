@@ -1,0 +1,77 @@
+/**
+ * What a click or key press lets a page do, for a plugin's page and a self-contained one. The
+ * window's native view says which real input a message of the page came just after, if any
+ * (PageHandle.press). That lets it start actions, as many as it likes, and so does each of them
+ * while it runs and for a moment after, so one can follow another. A page that goes on like that
+ * has to stop a minute after the click. The user's yes in a dialog that an action opened is as
+ * good as a click, and a no ends it all.
+ */
+
+/** How long after the end of an action the next can start. The native view has the same for an input. */
+const followMs = 2000;
+/** How long after a click it is over, whatever still follows. */
+const mostMs = 60_000;
+
+/** An action that has started. */
+export interface GestureAction {
+  /** The user said yes to what it asked. */
+  agreed: () => void;
+  /** The page hears how it went. `declined`: the user said no. */
+  end: (declined?: boolean) => void;
+}
+
+const none = () => ({
+  /** The last input, and how many clicks there were with it: inputs and picks in the tab's menu. */
+  press: 0, clicks: 0,
+  since: -Infinity,
+  /** The actions that run, and when the last one ended. */
+  running: 0, ended: -Infinity,
+  over: false,
+});
+
+export class PageGesture {
+  private state = none();
+
+  /** Whether the page may start an action now. `press` is the input it came just after, later ones higher, 0 for none. */
+  allows(press: number): boolean {
+    const { state } = this;
+    if (press > state.press) {
+      state.press = press;
+      this.click();
+    }
+    const now = performance.now();
+    return !state.over && now - state.since < mostMs && (press !== 0 || state.running > 0 || now - state.ended < followMs);
+  }
+
+  /** One that was allowed starts. */
+  start(): GestureAction {
+    const { state } = this, { clicks } = state;
+    state.running++;
+    return {
+      agreed: () => { state.since = performance.now(); },
+      end: declined => {
+        state.running--;
+        state.ended = performance.now();
+        // A click since then is for something else.
+        if (declined && clicks === state.clicks) state.over = true;
+      },
+    };
+  }
+
+  /** The user chose something of the page's in the app's own menu, which is a click in the page. */
+  pick() {
+    this.click();
+    this.state.ended = performance.now();
+  }
+
+  /** The page is another one or out of sight. */
+  reset() {
+    this.state = none();
+  }
+
+  private click() {
+    this.state.clicks++;
+    this.state.since = performance.now();
+    this.state.over = false;
+  }
+}

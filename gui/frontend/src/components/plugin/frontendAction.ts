@@ -4,7 +4,7 @@ import type { PageResult } from "@/pagelib/result";
 import { commandSuccessNotice, useCommandsStore } from "@/stores/commands";
 import { endAction, type ThreadPrompt } from "./pageAction";
 
-export async function runFrontendCall(req: FrontendCall, signal: AbortSignal, prompt?: ThreadPrompt, asks?: AbortSignal) {
+export async function runFrontendCall(req: FrontendCall, signal: AbortSignal, prompt?: ThreadPrompt, asks?: AbortSignal, agreed?: () => void) {
   const reply = await callFrontend(req, signal);
   if (req.readOnly && (reply.question || reply.handover)) throw new Error("Invalid answer to a read");
   const confirmationId = reply.question?.id ?? "";
@@ -13,7 +13,7 @@ export async function runFrontendCall(req: FrontendCall, signal: AbortSignal, pr
     // Release the slot even after the originating document disappears.
     // A lost dismissal expires on the daemon and can never run the command.
     withdraw: () => { void callFrontend(req, new AbortController().signal, { confirmationId, approved: false }).catch(() => {}); },
-  }, { prompt, shown: asks });
+  }, { prompt, shown: asks, agreed });
 }
 
 /** Tells the user how an action ended that its page can no longer show, as the app does for its

@@ -39,12 +39,12 @@ export async function nativePages(page: Page): Promise<{ /** How many documents 
         input.set(id, performance.now());
         return;
       }
-      // Each input is good for one action within two seconds (pageview_darwin.m).
-      const present = /^{"type":"cf:view:(?:invoke|request|act|dialog)"/.test(e.data.json ?? "") && performance.now() - (input.get(id) ?? -Infinity) < 2000;
-      if (present) input.delete(id);
-      window.dispatchEvent(new CustomEvent("cf-page-view", { detail: { id, packet: { type: e.data.page, json: e.data.json, origin: "null" }, present } }));
+      // The input that an action came within two seconds of (pageview_darwin.m).
+      const at = input.get(id) ?? -Infinity;
+      const present = /^{"type":"cf:view:(?:invoke|request|act|dialog)"/.test(e.data.json ?? "") && performance.now() - at < 2000;
+      window.dispatchEvent(new CustomEvent("cf-page-view", { detail: { id, packet: { type: e.data.page, json: e.data.json, origin: "null" }, present, press: present ? at : 0 } }));
     });
-    const postMessage = (p: { type: string; id: string; srcDoc?: string; data?: unknown; x: number; y: number; w: number; h: number }) => {
+    const postMessage = (p: { type: string; id: string; srcDoc?: string; data?: unknown; blocked?: boolean; x: number; y: number; w: number; h: number }) => {
       const frame = frames.get(p.id);
       if (p.type === "mount" && p.srcDoc !== undefined) {
         shown.__pages++;
@@ -56,6 +56,7 @@ export async function nativePages(page: Page): Promise<{ /** How many documents 
         frames.set(p.id, f);
         document.documentElement.append(f);
       } else if (p.type === "layout" && frame) {
+        if (p.blocked) input.delete(p.id);
         Object.assign(frame.style, { left: `${String(p.x)}px`, top: `${String(p.y)}px`, width: `${String(p.w)}px`, height: `${String(p.h)}px` });
       } else if (p.type === "post") {
         frame?.contentWindow?.postMessage(p.data, "*");

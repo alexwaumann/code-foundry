@@ -351,10 +351,11 @@ describe("custom plugin pages", () => {
     const id = mount();
     return messages.filter((m) => m.id === id && m.type === "post").at(-1);
   }
+  let presses = 0;
   function receive(id: string, data: object, present = false, origin = "null") {
     const packet = { type: "message", origin, json: JSON.stringify({ instance: INSTANCE, ...data }) };
     act(() => {
-      window.dispatchEvent(new CustomEvent("cf-page-view", { detail: { id, packet, present } }));
+      window.dispatchEvent(new CustomEvent("cf-page-view", { detail: { id, packet, present, press: present ? ++presses : 0 } }));
     });
   }
   function enable() {
@@ -501,7 +502,7 @@ describe("custom plugin pages", () => {
     expect(reportPageErrors).not.toHaveBeenCalled();
   });
 
-  it("routes a live tab menu pick once, through the usual command checks", async () => {
+  it("takes a pick in its tab's menu as a click in the page", async () => {
     enable();
     const tab = await openDemo();
     vi.mocked(pagePreferences).mockResolvedValue({ state: "", shared: "" });
@@ -516,20 +517,17 @@ describe("custom plugin pages", () => {
     expect(screen.queryByTestId("plugin-top")).toBeNull();
     expect(screen.queryByRole("button", { name: "Details" })).toBeNull();
     receive(doc, { type: "cf:view:tabMenu", revision: 42, items: [{ id: "pin", label: "Pin thread" }] });
-    chooseTabItem(tab.id, "Pin thread");
-    const pick = lastPost()?.data as { selection: string };
-    expect(pick).toMatchObject({ type: "cf:view:tabSelected", revision: 42, id: "pin" });
-    expect(pick.selection).toMatch(/^[a-f0-9]{32}$/);
     const invoke = { type: "cf:view:invoke", version: 2, args: { pinned: true }, command: "thread.pin" };
-    receive(doc, { ...invoke, id: 1, selection: "fake" });
+    receive(doc, { ...invoke, id: 1 });
     expect(api).not.toHaveBeenCalled();
-    receive(doc, { ...invoke, id: 2, selection: pick.selection });
-    receive(doc, { ...invoke, id: 3, selection: pick.selection });
+    chooseTabItem(tab.id, "Pin thread");
+    expect(lastPost()?.data).toEqual({ type: "cf:view:tabSelected", revision: 42, id: "pin" });
+    receive(doc, { ...invoke, id: 2 });
     expect(api).toHaveBeenCalledTimes(1);
     await tick();
   });
 
-  it("anchors window dialogs to a visible gesture, returns one receipt and cancels pending forms", async () => {
+  it("anchors window dialogs to a click, takes their yes as one and cancels pending forms", async () => {
     enable();
     await openDemo();
     vi.mocked(pagePreferences).mockResolvedValue({ state: "", shared: "" });
@@ -555,20 +553,74 @@ describe("custom plugin pages", () => {
     await waitFor(() => { expect(confirm.hasAttribute("disabled")).toBe(false); });
     fireEvent.click(confirm);
     await waitFor(() => { expect(lastPost()?.data).toMatchObject({ id: 3, result: { ok: true } }); });
-    const response = lastPost()?.data as { selection: string };
-    const selection = response.selection;
-    expect(selection).toMatch(/^[a-f0-9]{32}$/);
     const api = vi.mocked(callFrontend);
     api.mockReset().mockResolvedValue({ ok: true, asked: false, exitCode: 0, message: "done", data: null });
-    const invoke = { type: "cf:view:invoke", version: 2, selection, command: "thread.pin", args: { pinned: true } };
+    const invoke = { type: "cf:view:invoke", version: 2, command: "thread.pin", args: { pinned: true } };
     receive(doc, { ...invoke, id: 4 });
     receive(doc, { ...invoke, id: 5 });
-    expect(api).toHaveBeenCalledTimes(1);
+    expect(api).toHaveBeenCalledTimes(2);
     await tick();
     receive(doc, { ...dialog, id: 6 }, true);
     await screen.findByTestId("plugin-window-dialog");
     receive(doc, { type: "cf:view:cancelInvoke", id: 6 });
     expect(screen.queryByTestId("plugin-window-dialog")).toBeNull();
+    // The user's no ends what the click allowed, the page's own cancel does not.
+    receive(doc, { ...dialog, id: 7 });
+    fireEvent.click(within(await screen.findByTestId("plugin-window-dialog")).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => { expect(lastPost()?.data).toMatchObject({ id: 7, result: { code: "declined" } }); });
+    await tick();
+    receive(doc, { ...invoke, id: 8 });
+    expect(lastPost()?.data).toMatchObject({ id: 8, result: { code: "gesture" } });
+    expect(api).toHaveBeenCalledTimes(2);
+  });
+
+  it("runs several actions from one click, together and one after another, and none of a hidden page", async () => {
+    enable();
+    await openDemo();
+    vi.mocked(pagePreferences).mockResolvedValue({ state: "", shared: "" });
+    const page = { key: "ui/index.html", title: "Page", html, preferencesId: "bound", actions: ["click"],
+      bundle: { entry: "ui/index.html", assets: {}, commands: ["thread.pin", "thread.rename"] } };
+    await send(pageAt(2, page));
+    const doc = mount();
+    receive(doc, { type: "cf:view:ready" });
+    await waitFor(() => { expect(lastPost()?.data).toMatchObject({ type: "cf:view:snapshot" }); });
+    let now = 10_000;
+    const clock = vi.spyOn(performance, "now").mockImplementation(() => now);
+    const ends: (() => void)[] = [];
+    const api = vi.mocked(callFrontend);
+    api.mockReset().mockImplementation(() => new Promise(resolve => {
+      ends.push(() => { resolve({ ok: true, asked: false, exitCode: 0, message: "done", data: null }); });
+    }));
+    const pin = { type: "cf:view:invoke", version: 2, command: "thread.pin", args: { pinned: true } };
+    const press = 7;
+    const click = (data: object) => {
+      const packet = { type: "message", origin: "null", json: JSON.stringify({ instance: INSTANCE, ...data }) };
+      act(() => { window.dispatchEvent(new CustomEvent("cf-page-view", { detail: { id: doc, packet, present: true, press } })); });
+    };
+    try {
+      click({ ...pin, id: 1, command: "thread.rename", args: { name: "New" } });
+      click({ ...pin, id: 2 });
+      // The same event of the page twice: the first still runs.
+      click({ type: "cf:view:act", id: 3, key: "click", version: 2 });
+      click({ type: "cf:view:act", id: 4, key: "click", version: 2 });
+      expect(api).toHaveBeenCalledTimes(2);
+      await tick();
+      expect(surfaces.acts).toHaveLength(1);
+      expect(messages.filter(m => m.type === "post").map(m => m.data)).toContainEqual({ type: "cf:view:result", id: 4, ok: false });
+      now += 20_000;
+      for (const end of ends.splice(0)) end();
+      await tick();
+      receive(doc, { ...pin, id: 5 });
+      expect(api).toHaveBeenCalledTimes(3);
+      for (const end of ends.splice(0)) end();
+      await tick();
+      now += 2000;
+      receive(doc, { ...pin, id: 6 });
+      expect(lastPost()?.data).toMatchObject({ id: 6, result: { code: "gesture" } });
+      expect(api).toHaveBeenCalledTimes(3);
+    } finally {
+      clock.mockRestore();
+    }
   });
 
   it("exposes the current actions through Details", async () => {

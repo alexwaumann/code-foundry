@@ -18,10 +18,11 @@ import { PageStreams } from "@/components/plugin/pageStreams";
 import { PageWatches } from "@/components/plugin/pageWatches";
 import { pageCachePolicy } from "@/shell/pageCache";
 import { endAction, navigationAsks, type QuestionGate, type ThreadPrompt } from "@/components/plugin/pageAction";
+import { PageGesture } from "@/components/plugin/pageGesture";
 import type { PageHandle } from "./NativePage";
 
 /** What the page's own window is to its calls. */
-export type PagePort = Pick<PageHandle, "id" | "post" | "present">;
+export type PagePort = Pick<PageHandle, "id" | "post" | "press">;
 
 const revoked = failed("untrusted", "this page is no longer trusted to use Code Foundry");
 const hiddenTab = failed("unavailable", "this runs only while the page's tab is on screen");
@@ -44,6 +45,7 @@ export class ArtifactResources {
   private readonly feeds = new PageStreams();
   private readonly fetches = new PageFetches();
   private readonly prefetches = new PagePrefetches();
+  private readonly gesture = new PageGesture();
   private active = false;
   /** The page was given a read back that met it hidden, and asks nothing until it hears that it is in view. */
   private parked = false;
@@ -72,6 +74,7 @@ export class ArtifactResources {
       this.port.post({ type: "cf:view:resume" }, "*");
     }
     if (!hidden) return;
+    this.gesture.reset();
     this.prefetches.stop();
     if (active === false) this.fetches.stop(this.port);
     for (const [id, call] of this.pending) {
@@ -122,7 +125,7 @@ export class ArtifactResources {
       }
       const refused = msg.version !== 1 || typeof command !== "string" || !/^[A-Za-z0-9._-]{1,128}$/.test(command) || !input
         ? failed("invalid", "a key is named with up to 128 letters, digits, dots, hyphens and underscores, and its request takes one URL")
-        : edit && this.feeds.hidden ? hiddenTab : edit && !this.port.present() ? noGesture : this.pending.size >= 8 ? tooManyCalls : null;
+        : edit && this.feeds.hidden ? hiddenTab : edit && !this.gesture.allows(this.port.press()) ? noGesture : this.pending.size >= 8 ? tooManyCalls : null;
       if (refused || !input || typeof command !== "string") {
         this.respond(id, false, refused ?? cancelled);
         return;
@@ -145,7 +148,7 @@ export class ArtifactResources {
     const refused = typeof command !== "string" || !(invoke ? artifactActions.includes(command) : isArtifactRead(command, watch))
       ? failed("invalid", `there is no ${what} ${JSON.stringify(command)} for a page that is not a plugin's: ${LISTED[what]}`)
       : msg.version !== 1 || !args || typeof args !== "object" || Array.isArray(args) ? failed("invalid", `the arguments of ${command} are an object`)
-      : invoke && this.feeds.hidden ? hiddenTab : invoke && !this.port.present() ? noGesture
+      : invoke && this.feeds.hidden ? hiddenTab : invoke && !this.gesture.allows(this.port.press()) ? noGesture
       : !watch && this.pending.size >= 8 ? tooManyCalls : null;
     if (refused || typeof command !== "string") {
       this.respond(id, watch, refused ?? cancelled);
@@ -161,9 +164,9 @@ export class ArtifactResources {
       this.watches.add({ id, resource: command, argsJson: query.argsJson, ...fields });
     } else {
       const shown = invoke ? navigationAsks(command) : undefined;
-      void this.call(id, invoke ? "invoke" : "read", signal => invoke
+      void this.call(id, invoke ? "invoke" : "read", (signal, agreed) => invoke
         ? runArtifactAction(this.identity, { command, argsJson: query.argsJson, yes: msg.yes === true }, signal,
-          (reply, active, answer) => endAction(command, reply, active, answer, { ...this.asks, shown: shown?.signal }))
+          (reply, active, answer) => endAction(command, reply, active, answer, { ...this.asks, shown: shown?.signal, agreed }))
         : needsOpenPage(command)
           ? this.hold().then(() => readArtifactResource({ ...query, viewId: this.port.id }, signal))
           : readArtifactResource(query, signal), shown, invoke ? command : undefined);
@@ -198,13 +201,17 @@ export class ArtifactResources {
   /** PageWatches.settled, for an action of the page that another than this one runs. */
   settled(began?: number, action?: string) { return this.watches.settled(began, action); }
 
-  private async call(id: number, kind: Call, run: (signal: AbortSignal) => Promise<PageResult<unknown>>, asks?: AbortController, action?: string) {
+  private async call(id: number, kind: Call, run: (signal: AbortSignal, agreed: () => void) => Promise<PageResult<unknown>>, asks?: AbortController, action?: string) {
     const controller = new AbortController();
     const call: Pending = { controller, kind, asks };
     this.pending.set(id, call);
+    const acts = kind === "invoke" || kind === "credential" ? this.gesture.start() : undefined;
+    let declined = false;
     try {
       const began = Date.now();
-      const result = await run(controller.signal);
+      const result = await run(controller.signal, () => { acts?.agreed(); });
+      declined = !result.ok && result.code === "declined";
+      if (kind === "credential" && result.ok) acts?.agreed();
       if (kind === "invoke" && result.ok) {
         call.done = true;
         await this.settled(began, action);
@@ -213,6 +220,7 @@ export class ArtifactResources {
     } catch (err) {
       if (!controller.signal.aborted) this.respond(id, false, artifactAccessLost(err) ? revoked : pageFailure(err));
     } finally {
+      acts?.end(declined);
       if (this.pending.get(id)?.controller === controller) this.pending.delete(id);
     }
   }

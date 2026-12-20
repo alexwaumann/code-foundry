@@ -47,6 +47,7 @@ export function checkedPort(port: PageHandle, check: PageCheckTap, source: Error
     port: {
       ...port,
       present: () => false,
+      press: () => 0,
       post(data: unknown, target: string) {
         port.post(data, target);
         const msg = data as Answer & { type?: unknown; values?: Answer[] };

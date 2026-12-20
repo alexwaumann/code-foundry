@@ -99,9 +99,9 @@ it("fetches for the mounted document, in view or with a background slot", () => 
 });
 
 it("checks the credential gesture and cancels the editor even on an active hidden tab", async () => {
-  const present = vi.fn().mockReturnValue(false);
+  const press = vi.fn().mockReturnValue(0);
   const post = vi.fn();
-  const session = new ArtifactResources(doc, { id: "view", post, present }, vi.fn());
+  const session = new ArtifactResources(doc, { id: "view", post, press }, vi.fn());
   const msg = { ...read, type: "cf:view:credential", command: "tracker", artifactId: "forged" };
   const api = vi.mocked(artifactCredential).mockResolvedValueOnce({ ok: true, data: { saved: false } });
   session.receive(msg);
@@ -110,7 +110,7 @@ it("checks the credential gesture and cancels the editor even on an active hidde
   session.receive({ ...msg, type: "cf:view:credentialStatus" });
   await Promise.resolve();
   expect(api).toHaveBeenCalledWith("view", doc, "tracker", false, expect.any(AbortSignal), undefined);
-  present.mockReturnValue(true);
+  press.mockReturnValue(1);
   session.receive({ ...msg, id: 3, args: { value: "test" } });
   session.receive({ ...msg, id: 4 });
   expect(api).toHaveBeenCalledWith("view", doc, "tracker", true, expect.any(AbortSignal), undefined);
@@ -252,13 +252,13 @@ it("continues existing watches for 15 seconds and starts them again with fresh v
 });
 
 it("needs a slot to read in the background and never runs actions even with a stale gesture", async () => {
-  const post = vi.fn(), present = vi.fn(() => true);
-  const client = new ArtifactResources(doc, { post, present } as unknown as PageHandle, vi.fn());
+  const post = vi.fn(), press = vi.fn(() => 1);
+  const client = new ArtifactResources(doc, { post, press } as unknown as PageHandle, vi.fn());
   const hold = pendingRead();
   vi.mocked(readArtifactResource).mockReturnValue(hold.promise);
   client.setHidden(true, true);
   client.receive({ ...read, type: "cf:view:invoke", command: "pr.show", args: { repo: "org/repo", number: 7 } });
-  expect(present).not.toHaveBeenCalled();
+  expect(press).not.toHaveBeenCalled();
   expect(post.mock.lastCall?.[0]).toMatchObject({ result: { ok: false } });
   client.receive(read);
   client.receive(watch);

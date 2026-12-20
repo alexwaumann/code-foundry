@@ -31,9 +31,10 @@ const mounts = () => messages.filter((m) => m.type === "mount").map((m) => m.id 
 const posts = (type?: string) => messages.filter((m) => m.type === "post").map((m) => m.data as Record<string, unknown>).filter((m) => !type || m.type === "cf:view:" + type);
 const tick = () => act(async () => { await new Promise((r) => setTimeout(r, 0)); });
 
+let presses = 0;
 function receive(instance: string | undefined, data: object, { present = true, doc = mounts().at(-1) } = {}) {
   act(() => {
-    window.dispatchEvent(new CustomEvent("cf-page-view", { detail: { id: doc, packet: { type: "message", origin: "null", json: JSON.stringify({ instance, ...data }) }, present } }));
+    window.dispatchEvent(new CustomEvent("cf-page-view", { detail: { id: doc, packet: { type: "message", origin: "null", json: JSON.stringify({ instance, ...data }) }, present, press: present ? ++presses : 0 } }));
   });
 }
 
