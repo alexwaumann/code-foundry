@@ -44,7 +44,7 @@ function view(instance: string, { pane = "p", session = "s", reusable = true, ve
   const page = { key: "ui/index.html", title: "File", html: "<p>file</p>", preferencesId: id(instance), actions: ["click"], details: { labels: {}, requests: ["save"] }, bundle: { ...bundle, packageSession: session } };
   const watchKey = "w " + instance;
   act(() => {
-    usePluginSurfacesStore.setState((s) => ({ watches: { ...s.watches, [watchKey]: { plugin: "reader", surface: "file", context: emptyContext, instance, phase: "live", message: "", pluginState: "running", version, page, error: null } } }));
+    usePluginSurfacesStore.setState((s) => ({ watches: { ...s.watches, [watchKey]: { plugin: "reader", surface: "file", context: emptyContext, instance, phase: "live", message: "", pluginState: "running", version, page, error: null, away: false, opened: { version, preferencesId: page.preferencesId } } } }));
   });
   return (
     <ShellPaneContext key={tabOf(instance)} value={{ paneId: pane, tabId: tabOf(instance), focused: true }}>

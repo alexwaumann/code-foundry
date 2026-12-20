@@ -364,7 +364,8 @@ on a choice to permit a blank response.
 Cancel and Escape answer `declined`. `cancelled` is for a dialog that went
 with its page or `signal`. Neither is an error to show, and neither has the text.
 
-With `draftContext` the host keeps edits in the tab when the dialog closes.
+With `draftContext` the host keeps edits in the tab when the dialog closes, also
+over a restart of the plugin or of Code Foundry's daemon.
 The answer then has `draftSaved: true`, so the page can offer to resume.
 The user can discard the draft: `declined` with `discarded: true`. Drop any
 copy that the page kept.
@@ -498,6 +499,8 @@ page, call `view.remember(null)`. To discard incompatible layouts, increment
 `preferenceVersion` on that surface in `plugin.json` (unsigned integer, default
 0). The host drops old data when that page is next opened. Drafts are best
 effort and can be evicted. Closing a tab or restarting the app clears them.
+They outlive a run of the plugin, so a new version of it can meet a draft of
+the old one. Give the key of a `useDraft` whose shape changes another name.
 
 ## The page contract
 
@@ -505,6 +508,9 @@ effort and can be evicted. Closing a tab or restarting the app clears them.
   gets the latest `{ instance, version, model, actions, state, draft, reads, commands }` when available and on each new
   version. Executables supply their own JSON model. Read `state` defensively.
   Either may be null. A change to the page key or document reloads the page.
+  While the daemon cannot be reached, after a sleep or while it restarts, the page
+  stays as it is: its watches and calls say `unavailable`. Afterwards the same
+  document goes on with the next version, if the plugin runs with the same files.
 - `cfView.remember(value)` replaces `state` and saves it asynchronously.
   `cfView.rememberDraft(value)` replaces `draft` in memory. Preferences take at most
   8 KiB of UTF-8 JSON and in-memory drafts take 800 KiB. Pass null to clear. React hooks use named fields

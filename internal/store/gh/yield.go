@@ -131,7 +131,7 @@ func (s *Store) claimWaiting() *job {
 	j := s.queue[i]
 	s.queue = slices.Delete(s.queue, i, i+1)
 	s.ahead++
-	s.registerInflightLocked(j)
+	s.claimedLocked(j)
 	return j
 }
 

@@ -272,6 +272,8 @@ export function PluginSurfaceBody({ watchKey, tabId = watchKey, originalView, ab
   const version = useSurfaceEntry(watchKey, (e) => e?.version ?? 0);
   const instance = useSurfaceEntry(watchKey, (e) => e?.instance ?? "");
   const error = useSurfaceEntry(watchKey, (e) => e?.error ?? null);
+  const away = useSurfaceEntry(watchKey, (e) => e?.away ?? false);
+  const opened = useSurfaceEntry(watchKey, (e) => e?.opened);
 
   const down = phase === "plugin-down" || phase === "not-responding" || phase === "failed";
   const ctx = useMemo<ViewCtx>(() => ({ watchKey, instance }), [watchKey, instance]);
@@ -297,6 +299,8 @@ export function PluginSurfaceBody({ watchKey, tabId = watchKey, originalView, ab
         {title} does not apply to this selection.
       </StateNotice>
     );
+  } else if (away) {
+    // The page stays as it is: the stream is being opened again, or the plugin starts with the daemon.
   } else if (error !== null && !down) {
     banner = (
       <StateNotice tone="attention" heading={`Cannot reach ${title}`} testId="plugin-stream-error">
@@ -328,9 +332,12 @@ export function PluginSurfaceBody({ watchKey, tabId = watchKey, originalView, ab
     );
   }
 
-  const pageDocument = page && phase === "live" && !banner
-    ? { tabId, identity: JSON.stringify([tabId, instance, page.key, page.preferencesId]), page, version }
+  // What the tab remembers of a page outlives the plugin's run (identity). Its document does not,
+  // unless the next run goes on with it (opened).
+  const pageDocument = page && opened && (phase === "live" || away) && !banner
+    ? { tabId, identity: JSON.stringify([tabId, instance, page.key]), page, version, opened: opened.version, away }
     : undefined;
+  const documentKey = pageDocument && JSON.stringify([pageDocument.identity, opened?.preferencesId]);
 
   // Never start a fallback behind another tab when the retained document loses its binding.
   const hidden = useShellPane()?.background;
@@ -343,7 +350,7 @@ export function PluginSurfaceBody({ watchKey, tabId = watchKey, originalView, ab
     if (!pageDocument) return <>{above}<Opening late /></>;
     return (
       <ViewContext.Provider value={ctx}>
-        <PluginPageBody key={pageDocument.identity} {...pageDocument} provider={pluginName} above={above} location={location} setLocation={setLocation} reusable={reusable}>{originalView}</PluginPageBody>
+        <PluginPageBody key={documentKey} {...pageDocument} provider={pluginName} above={above} location={location} setLocation={setLocation} reusable={reusable}>{originalView}</PluginPageBody>
       </ViewContext.Provider>
     );
   }
@@ -358,7 +365,7 @@ export function PluginSurfaceBody({ watchKey, tabId = watchKey, originalView, ab
         data-phase={phase}
         data-version={version || undefined}
       >
-        {pageDocument ? <PluginPageBody key={pageDocument.identity} {...pageDocument} /> : (
+        {pageDocument ? <PluginPageBody key={documentKey} {...pageDocument} /> : (
           <>
             <SurfaceHeader name={title} icon={icon} loading={!page && !banner} />
             <div className="min-h-0 flex-1 overflow-auto pb-4">{banner ?? <Opening />}</div>

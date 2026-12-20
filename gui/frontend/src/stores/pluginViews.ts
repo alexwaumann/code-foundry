@@ -2,6 +2,7 @@ import { useShallow } from "zustand/react/shallow";
 import type { PluginView } from "@/api/plugin";
 import { viewRoles } from "@/api/viewRoles";
 import { surfaceManifestOf, usePluginsStore, type PluginsState, type SurfaceManifest } from "./plugins";
+import { usePluginSurfacesStore } from "./pluginSurfaces";
 import { useSettingValue } from "./settings";
 
 /** A view of the app that a plugin's surface can draw. The roles are declared in
@@ -32,15 +33,18 @@ export function readyProvider(plugin: PluginView | undefined): boolean {
   return plugin?.enabled === true && plugin.state === "running" && !plugin.needsConsent;
 }
 
-export function selectedProvider(state: PluginsState, view: ProvidedView, kind: string | undefined): SurfaceManifest | null {
+/** `onScreen`: a page of the surface is open. It stays while its plugin starts with the daemon. */
+export function selectedProvider(state: PluginsState, view: ProvidedView, kind: string | undefined, onScreen = false): SurfaceManifest | null {
   if (!kind) return null;
   const surface = surfaceManifestOf(kind, state);
-  if (!surface || !canProvide(view, surface) || !readyProvider(state.byName[surface.plugin])) return null;
-  return surface;
+  if (!surface || !canProvide(view, surface)) return null;
+  const plugin = state.byName[surface.plugin];
+  return readyProvider(plugin) || (onScreen && plugin?.enabled && plugin.state === "starting" && !plugin.needsConsent) ? surface : null;
 }
 
 /** The surface chosen in Settings for a view, while its plugin can draw it. */
 export function useChosenSurface(view: ProvidedView): SurfaceManifest | null {
   const choice = useSettingValue(viewRoles[view].setting);
-  return usePluginsStore(useShallow((s) => selectedProvider(s, view, choice)));
+  const onScreen = usePluginSurfacesStore((s) => Object.values(s.watches).some((w) => (w.away || w.phase === "live") && `plugin.${w.plugin}.${w.surface}` === choice));
+  return usePluginsStore(useShallow((s) => selectedProvider(s, view, choice, onScreen)));
 }

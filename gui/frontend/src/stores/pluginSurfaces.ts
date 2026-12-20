@@ -5,10 +5,10 @@
  */
 import { create } from "zustand";
 import { notify, type Notice, type NoticeLevel } from "@/lib/notify";
-import { invalidateOnTransportError } from "@/api/endpoint";
+import { invalidateOnTransportError, isTransportError } from "@/api/endpoint";
 import { actOnSurface, watchSurface, type PluginPage, type PluginStateView, type SurfacePhaseView, type SurfaceRefView, type SurfaceUpdateView, type ToastLevel } from "@/api/plugin";
 import type { UiContextView } from "@/api/command";
-import { errorMessage, runStream } from "@/api/stream";
+import { errorMessage, isAbort, runStream } from "@/api/stream";
 
 export interface SurfaceEntry {
   plugin: string;
@@ -25,6 +25,12 @@ export interface SurfaceEntry {
   page: PluginPage | null;
   /** Why the stream failed (not available here, the daemon gone); null while it is fine. */
   error: string | null;
+  /** The stream broke off under a live page, and no page has come since. The page stays on screen
+   * until the daemon says that the plugin is not there to go on with it. */
+  away: boolean;
+  /** The version and binding that the document on screen was opened with. They stay when a new
+   * run of the plugin goes on with it. */
+  opened: { version: number; preferencesId: string | undefined };
   /** The panel's context, which acts carry (SurfaceAct.context): the watch's, until setActContext. */
   context?: UiContextView;
 }
@@ -43,7 +49,42 @@ export function watchKeyOf(panelKey: string, tabId: string): string {
 }
 
 export function emptyEntry(ref: Pick<SurfaceRefView, "plugin" | "surface">): SurfaceEntry {
-  return { plugin: ref.plugin, surface: ref.surface, instance: "", phase: "connecting", message: "", pluginState: "unknown", version: 0, page: null, error: null };
+  return { plugin: ref.plugin, surface: ref.surface, instance: "", phase: "connecting", message: "", pluginState: "unknown", version: 0, page: null, error: null, away: false, opened: { version: 0, preferencesId: undefined } };
+}
+
+/** Whether a document that shows one page can go on with the other: it runs the same files. */
+function sameDocument(a: PluginPage, b: PluginPage): boolean {
+  const [x, y] = [a.bundle, b.bundle];
+  if (a.key !== b.key || a.html !== b.html || !a.packaged !== !b.packaged || !a.preferencesId !== !b.preferencesId || x?.entry !== y?.entry) return false;
+  const [files, others] = [x?.assets ?? {}, y?.assets ?? {}];
+  if (files === others) return true;
+  const names = Object.keys(files);
+  return names.length === Object.keys(others).length
+    && names.every((name) => files[name]?.mime === others[name]?.mime && files[name]?.data === others[name]?.data);
+}
+
+/** An entry with its plugin's next page. The first one after the stream broke off is of another
+ * run of the plugin when the daemon restarted. With the same files it goes to the document on
+ * screen, which keeps the assets and the package session that it was opened with. Pure. */
+function withPage(e: SurfaceEntry, { instance, version, page }: Extract<SurfaceUpdateView, { kind: "view" }>): SurfaceEntry {
+  const was = e.page;
+  const sameRun = was?.preferencesId === page?.preferencesId;
+  const kept = was?.bundle && page?.bundle && (sameRun || e.away) && sameDocument(was, page) ? was.bundle : null;
+  return {
+    ...e, instance: instance || e.instance, version, error: null, away: false,
+    page: kept && page?.bundle ? { ...page, bundle: { ...page.bundle, assets: kept.assets, packageSession: kept.packageSession, backgroundOwner: kept.backgroundOwner } } : page,
+    opened: { version: kept ? e.opened.version : version, preferencesId: was && (sameRun || kept) ? e.opened.preferencesId : page?.preferencesId },
+  };
+}
+
+/** An entry whose stream broke off or was refused (`message`). Pure. */
+function withoutStream(e: SurfaceEntry, message: string, refused: boolean): SurfaceEntry {
+  return { ...e, error: message, away: !refused && (e.away || (e.phase === "live" && e.error === null && e.page !== null)) };
+}
+
+/** What a surface is on its way through when its plugin starts with the daemon. */
+function starting(u: Extract<SurfaceUpdateView, { kind: "state" }>): boolean {
+  return u.phase === "live" || u.phase === "opening" || (u.phase === "plugin-down" && u.pluginState === "starting");
 }
 
 /** An entry after one update (toasts are side effects: see startSurfaceWatch). Pure. */
@@ -53,10 +94,10 @@ export function applySurfaceUpdate(e: SurfaceEntry, u: SurfaceUpdateView): Surfa
       // The target is another instance now, as a file is when its project is removed: what the
       // old one drew is not a page of it.
       const moved = e.instance !== "" && u.instance !== "" && u.instance !== e.instance;
-      return { ...e, ...(moved && { version: 0, page: null }), instance: u.instance || e.instance, phase: u.phase, message: u.message, pluginState: u.pluginState, error: null };
+      return { ...e, ...(moved && { version: 0, page: null }), instance: u.instance || e.instance, phase: u.phase, message: u.message, pluginState: u.pluginState, error: null, away: e.away && !moved && starting(u) };
     }
     case "view":
-      return { ...e, instance: u.instance || e.instance, version: u.version, page: u.page, error: null };
+      return withPage(e, u);
     case "toast":
       return e;
   }
@@ -89,7 +130,7 @@ function onUpdate(watchKey: string, u: SurfaceUpdateView): void {
 
 /**
  * Holds a surface open while its tab shows: WatchSurface with reconnects (a daemon or
- * plugin restart reopens it; the cached page paints first). Returns the stop function,
+ * plugin restart reopens it; an open page stays while it does). Returns the stop function,
  * which forgets the watch.
  */
 export function startSurfaceWatch(watchKey: string, ref: SurfaceRefView): () => void {
@@ -99,10 +140,14 @@ export function startSurfaceWatch(watchKey: string, ref: SurfaceRefView): () => 
     onEvent: (u) => {
       onUpdate(watchKey, u);
     },
-    onStatus: (status, err) => {
-      if (status === "retrying" || status === "stopped") setEntry(watchKey, (e) => ({ ...e, error: err ?? "the surface's stream ended" }));
+    onStatus: (status) => {
+      // It ended without an error, which onError would have told.
+      if (status === "retrying") setEntry(watchKey, (e) => (e.error === null ? withoutStream(e, "the surface's stream ended", false) : e));
     },
-    onError: invalidateOnTransportError,
+    onError: (err) => {
+      invalidateOnTransportError(err);
+      setEntry(watchKey, (e) => withoutStream(e, errorMessage(err), !isTransportError(err) && !isAbort(err)));
+    },
   });
   return () => {
     stop();

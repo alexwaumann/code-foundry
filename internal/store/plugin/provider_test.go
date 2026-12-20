@@ -18,6 +18,7 @@ import (
 
 	"github.com/alexwaumann/code-foundry/internal/bus"
 	"github.com/alexwaumann/code-foundry/internal/command"
+	"github.com/alexwaumann/code-foundry/internal/slowread"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
@@ -623,6 +624,36 @@ func TestReadTimeLimit(t *testing.T) {
 			t.Fatal("a watch's read had no limit")
 		}
 		wantFailure(t, <-ch, pageapi.Timeout, "context deadline exceeded")
+	})
+}
+
+// A page has a watch for each of its rows, and GitHub is asked for one at a time. The last row waits
+// for longer than a read may take, and gets its value all the same.
+func TestReadTimeLimitWithoutTheLine(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		github := make(chan struct{}, 1)
+		e := withBranches(t, func(ctx context.Context, _ pageapi.PRBranchArgs) (value, error) {
+			turn := slowread.InLine(ctx)
+			select {
+			case github <- struct{}{}:
+			case <-ctx.Done():
+				return value{}, ctx.Err()
+			}
+			turn()
+			defer func() { <-github }()
+			nap(ctx, 1200*time.Millisecond)
+			return value{N: 1}, ctx.Err()
+		})
+		e.start()
+		var rows []<-chan plugin.ResourceSnapshot
+		for i := range 35 {
+			rows = append(rows, e.follow(t.Context(), "test.branch", fmt.Sprintf(`{"repo":"o/r","branch":"b%d"}`, i)))
+		}
+		time.Sleep(35*1200*time.Millisecond + time.Second)
+		synctest.Wait()
+		for i, row := range rows {
+			wantValue(t, fmt.Sprintf("row %d", i), row, 1)
+		}
 	})
 }
 

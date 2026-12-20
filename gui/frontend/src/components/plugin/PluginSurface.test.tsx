@@ -7,7 +7,8 @@ import { PageCallFailureSchema } from "@/gen/codefoundry/v1/plugin_pb";
 import type { CommandView } from "@/api/command";
 import { documentFetch } from "@/api/documentFetch";
 import { credentialFetch, pageCredential } from "@/api/pageCredential";
-import { callFrontend, pagePreferences, reportPageErrors, requestPageBackend, type PluginPage, type PluginView, type SurfaceUpdateView } from "@/api/plugin";
+import { wakeAllStreams } from "@/api/stream";
+import { callFrontend, pagePreferences, reportPageErrors, requestPageBackend, type PluginPage, type PluginStateView, type PluginView, type SurfacePhaseView, type SurfaceUpdateView } from "@/api/plugin";
 import { ConfirmDialog } from "@/components/confirm/ConfirmDialog";
 import * as notices from "@/lib/notify";
 import { useCommandsStore } from "@/stores/commands";
@@ -21,7 +22,7 @@ import { useUiStore } from "@/stores/ui";
 import { layoutSettled, resetFakeLayout, threadSeed } from "@/test/fakeLayout";
 import { confirmFirst, daemon, invocationsOf, resetDaemon } from "@/test/daemonFakes";
 import { watchDaemon } from "@/test/pageWatchFakes";
-import { push, resetSurfaces, surfaces } from "@/test/pluginSurfaceFakes";
+import { drop, push, resetSurfaces, surfaces } from "@/test/pluginSurfaceFakes";
 import { seedWorld } from "@/test/projectsWorld";
 import { PageCaptureContext, type PageCapture } from "./pageCapture";
 import { PanelKeyContext } from "@/shell/panelKeyContext";
@@ -624,6 +625,167 @@ describe("custom plugin pages", () => {
     expect(messages.filter((m) => m.id === id && m.type === "post")).toHaveLength(0);
     receive(id, { type: "cf:view:ready" });
     expect(lastPost()).toMatchObject({ id, type: "post", data: { type: "cf:view:snapshot", version: 2 } });
+  });
+
+  /** What a call says that never reached the daemon (src/api/stream.ts, isUnreachable). */
+  const unreachable = () => new ConnectError("Load failed", Code.Unknown, undefined, undefined, new TypeError("Load failed"));
+  const state = (phase: SurfacePhaseView, pluginState: PluginStateView = "running"): SurfaceUpdateView => ({ kind: "state", instance: INSTANCE, phase, message: "", pluginState });
+  /** A page of one run of its plugin. Its files are read anew for each, as a new stream sends them. */
+  const pageOfRun = (run: string, version: number, page: Partial<PluginPage> = {}, data = "eA==") => pageAt(version, {
+    key: "ui/index.html", html, preferencesId: "binding-" + run, ...page,
+    bundle: { entry: "ui/index.html", packageSession: "session-" + run, commands: ["thread.pin"], assets: { "ui/app.js": { mime: "text/javascript", data } } },
+  });
+  /** The surface's stream breaks off, and its next try meets the daemon again. */
+  async function reconnect(): Promise<void> {
+    act(() => { drop(unreachable()); });
+    await tick();
+    expect(surfaces.streams).toHaveLength(0);
+  }
+  async function retry(): Promise<void> {
+    act(() => { wakeAllStreams(); });
+    await tick();
+    expect(surfaces.streams).toHaveLength(1);
+  }
+
+  it.each([["files", {}], ["an executable", { packaged: true }]])("keeps the page of a plugin that is %s while its stream retries, and goes on with it in the next run", async (_kind, kind) => {
+    const preferences = vi.mocked(pagePreferences).mockReset().mockResolvedValue({ state: "", shared: "" });
+    const api = vi.mocked(callFrontend).mockReset().mockResolvedValue({ ok: true, asked: false, exitCode: 0, message: "done", data: null });
+    enable();
+    await openDemo();
+    await send(pageOfRun("1", 2, kind));
+    const doc = mount();
+    receive(doc, { type: "cf:view:ready" });
+    await tick();
+    const pin = (id: number, version: number) => { receive(doc, { type: "cf:view:invoke", id, version, command: "thread.pin", args: {} }, true); };
+
+    await reconnect();
+    expect(screen.queryByTestId("plugin-stream-error")).toBeNull();
+    expect(screen.getByTestId("plugin-document")).toBeTruthy();
+    pin(1, 2);
+    expect(lastPost()?.data).toMatchObject({ id: 1, result: { ok: false, code: "unavailable", error: "Code Foundry's daemon is not reachable." } });
+    expect(api).not.toHaveBeenCalled();
+
+    await retry();
+    for (const next of [state("plugin-down", "starting"), state("opening"), state("live")]) {
+      await send(next);
+      expect(screen.getByTestId("plugin-document")).toBeTruthy();
+    }
+    await send(pageOfRun("2", 1, kind));
+    expect(messages.filter((m) => m.type === "mount" || m.type === "close")).toHaveLength(1);
+    expect(lastPost()).toMatchObject({ id: doc, data: { type: "cf:view:snapshot", version: 1 } });
+    // The document has its values. An old read must not replace them.
+    expect(preferences).toHaveBeenCalledTimes(1);
+    pin(2, 1);
+    expect(api).toHaveBeenCalledWith(expect.objectContaining({ binding: "binding-2", version: 1 }), expect.any(AbortSignal));
+    await tick();
+
+    // Later views are of the same run, and leave the document alone as before.
+    await send(pageOfRun("2", 2, { ...kind, model: 2 }));
+    expect(mount()).toBe(doc);
+    expect(lastPost()).toMatchObject({ id: doc, data: { type: "cf:view:snapshot", version: 2, model: 2 } });
+    await send(pageOfRun("2", 3, kind, "eQ=="));
+    expect(mount()).not.toBe(doc);
+  });
+
+  it("opens a new document when the plugin comes back with other files", async () => {
+    vi.mocked(pagePreferences).mockReset().mockResolvedValue({ state: "", shared: "" });
+    enable();
+    await openDemo();
+    await send(pageOfRun("1", 1));
+    const doc = mount();
+    await reconnect();
+    await retry();
+    await send(state("live"), pageOfRun("2", 1, {}, "eQ=="));
+    expect(mount()).not.toBe(doc);
+    expect(messages).toContainEqual({ type: "close", id: doc });
+  });
+
+  it("gives a page that failed meanwhile another try once the plugin is back", async () => {
+    vi.mocked(pagePreferences).mockReset().mockResolvedValue({ state: "", shared: "" });
+    enable();
+    await openDemo();
+    await send(pageOfRun("1", 1));
+    await reconnect();
+    receive(mount(), { type: "cf:view:failed" });
+    expect(screen.queryByTestId("plugin-document")).toBeNull();
+    await retry();
+    await send(state("live"), pageOfRun("2", 1));
+    expect(screen.getByTestId("plugin-document")).toBeTruthy();
+  });
+
+  it.each<[string, string, () => Promise<void>]>([
+    ["crashed", "plugin-down", () => send(state("plugin-down", "crashed"))],
+    ["failed", "plugin-down", () => send(state("plugin-down", "failed"))],
+    ["disabled", "plugin-down", () => send(state("plugin-down", "disabled"))],
+    ["not responding", "plugin-not-responding", () => send(state("not-responding"))],
+    ["without its page", "plugin-failed", () => send(state("failed"))],
+    ["removed", "plugin-stream-error", async () => {
+      act(() => { drop(new ConnectError("no plugin hello", Code.NotFound)); });
+      await tick();
+    }],
+  ])("says so in place of the page when the plugin comes back %s", async (_how, notice, back) => {
+    vi.mocked(pagePreferences).mockReset().mockResolvedValue({ state: "", shared: "" });
+    enable();
+    await openDemo();
+    await send(pageOfRun("1", 1));
+    await reconnect();
+    await retry();
+    await back();
+    expect(screen.getByTestId(notice)).toBeTruthy();
+    expect(screen.queryByTestId("plugin-document")).toBeNull();
+  });
+
+  it("keeps the provider's page, not the app's own view, while its stream retries", async () => {
+    vi.mocked(pagePreferences).mockReset().mockResolvedValue({ state: "", shared: "" });
+    enable();
+    const queue = { id: "demo", title: "Queue", kind: "plugin.hello.demo", provides: "pull-requests", scope: "global", when: "", icon: "", showCommand: "plugin.hello.show.demo" };
+    const installed: PluginView = { ...hello, enabled: true, state: "running", needsConsent: false, surfaces: [queue] };
+    const setPlugin = (plugin: PluginView) => { act(() => { usePluginsStore.setState((s) => applyPluginEvent(s, { kind: "snapshot", plugins: [plugin] })); }); };
+    setPlugin(installed);
+    useSettingsStore.setState({ snapshot: { values: { "plugins.pull_requests_view": queue.kind }, path: "", revision: 1, loadError: "", issues: [], restartPending: [] } });
+    const { unmount } = render(<DefaultView view="pull-requests" tabId="host-queue">Original list</DefaultView>);
+    await tick();
+    await send(state("live"), pageOfRun("1", 1));
+    await reconnect();
+    expect(screen.queryByText("Original list")).toBeNull();
+    // The plugins are listed again before the surface's stream is back. One with a process starts first.
+    setPlugin({ ...installed, state: "starting" });
+    await tick();
+    expect(screen.queryByText("Original list")).toBeNull();
+    await retry();
+    await send(state("live"), pageOfRun("2", 1));
+    expect(screen.queryByText("Original list")).toBeNull();
+    setPlugin(installed);
+    expect(messages.filter((m) => m.type === "mount" || m.type === "close")).toHaveLength(1);
+    await send(state("plugin-down", "crashed"));
+    expect(screen.getByText("Original list")).toBeTruthy();
+    unmount();
+    useSettingsStore.setState({ snapshot: null });
+  });
+
+  it("keeps a dialog's draft over a new run of its plugin", async () => {
+    vi.mocked(pagePreferences).mockReset().mockResolvedValue({ state: "", shared: "" });
+    enable();
+    await openDemo();
+    const dialog = { type: "cf:view:dialog", command: "review",
+      args: { spec: { kind: "compose", title: "Review", confirm: "Submit", draftContext: "PR #42" }, initial: {} } };
+    const box = async () => await screen.findByRole<HTMLTextAreaElement>("textbox");
+    const review = async (run: string, id: number) => {
+      await send(pageOfRun(run, 1));
+      receive(mount(), { type: "cf:view:ready" });
+      await tick();
+      receive(mount(), { ...dialog, id, version: 1 }, true);
+      return box();
+    };
+    const text = await review("1", 1);
+    expect(text.value).toBe("");
+    fireEvent.change(text, { target: { value: "Half a review" } });
+    const old = mount();
+    // A restart of the plugin alone: the stream stays, and the page is of another run.
+    await send(state("plugin-down", "crashed"), state("live"));
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect((await review("2", 2)).value).toBe("Half a review");
+    expect(mount()).not.toBe(old);
   });
 
   it("shows Details on hosts without a dedicated view", async () => {
@@ -1327,7 +1489,8 @@ describe("custom plugin pages", () => {
     receive(old, { type: "cf:view:remember", state: [7] });
     receive(mount(), { type: "cf:view:ready" });
     await tick();
-    expect(lastPost()?.data).toMatchObject({ state: null, draft: null });
+    // Another run of the plugin: the saved values are the daemon's to say, the draft is the tab's.
+    expect(lastPost()?.data).toMatchObject({ state: null, draft });
     expect(api).toHaveBeenCalledTimes(5);
   });
 

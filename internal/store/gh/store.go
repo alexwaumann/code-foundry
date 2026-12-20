@@ -252,6 +252,8 @@ type job struct {
 	// (LookupPullRequest's "ask GitHub now" contract).
 	noDedup bool
 	waiters []chan jobResult
+	// turn, if anyone asked for it (turnLocked), is closed when the job leaves the queue to run.
+	turn chan struct{}
 }
 
 func (j *job) key() string {
@@ -535,6 +537,10 @@ func (s *Store) submit(ctx context.Context, j *job) jobResult {
 		return jobResult{err: err}
 	}
 	joinedInflight := s.enqueueLocked(j, ch)
+	var turn <-chan struct{}
+	if !joinedInflight {
+		turn = s.turnLocked(j.key())
+	}
 	s.mu.Unlock()
 	if !joinedInflight {
 		s.nudge()
@@ -543,6 +549,18 @@ func (s *Store) submit(ctx context.Context, j *job) jobResult {
 		}
 	}
 	slowread.OnNetwork(ctx)
+	if turn != nil {
+		// Others' requests go first, one at a time: that is not the caller's to pay for.
+		begin := slowread.InLine(ctx)
+		defer begin()
+		select {
+		case <-turn:
+			begin()
+		case r := <-ch:
+			return r
+		case <-ctx.Done():
+		}
+	}
 	select {
 	case r := <-ch:
 		return r
@@ -550,6 +568,20 @@ func (s *Store) submit(ctx context.Context, j *job) jobResult {
 		s.abandon(j, ch)
 		return jobResult{err: ctx.Err()}
 	}
+}
+
+// turnLocked is closed once the queued job with that key runs; nil when none is queued. Called
+// with s.mu held.
+func (s *Store) turnLocked(key string) <-chan struct{} {
+	i := slices.IndexFunc(s.queue, func(q *job) bool { return q.key() == key })
+	if i < 0 {
+		return nil
+	}
+	q := s.queue[i]
+	if q.turn == nil {
+		q.turn = make(chan struct{})
+	}
+	return q.turn
 }
 
 // abandon takes ch off j's queued or in-flight job. A queued read with nobody left
@@ -746,7 +778,7 @@ func (s *Store) next() (*job, time.Duration) {
 		if due {
 			s.ahead++
 		}
-		s.registerInflightLocked(j)
+		s.claimedLocked(j)
 		return j, 0
 	}
 	return sched, laterOf(at, s.lastEnd.Add(s.opts.MinGap)).Sub(now)
