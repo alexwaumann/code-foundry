@@ -1,3 +1,30 @@
+/** What a value shows beside its name: itself, or how much is in it. */
+export function shown(value) {
+    if ("text" in value)
+        return value.kind === "string" ? JSON.stringify(JSON.parse(value.text)) : value.text;
+    return value.kind === "list" ? `[${value.members.length}]` : `{${value.members.length}}`;
+}
+/** Every value of a file, in its order. */
+export function allNodes(root) {
+    const nodes = [];
+    function add(node) {
+        const parent = nodes.push(node) - 1;
+        const { value } = node;
+        if (value.kind === "list")
+            value.members.forEach((value, at) => add({ name: String(at), value, parent, at }));
+        else if (value.kind === "object")
+            value.members.forEach(([name, value], at) => add({ name, value, parent, at }));
+    }
+    add({ name: "", value: root, parent: -1, at: 0 });
+    return nodes;
+}
+/** The places that lead from the root to a node. */
+export function pathTo(nodes, index) {
+    const path = [];
+    for (let node = nodes[index]; node && node.parent >= 0; node = nodes[node.parent])
+        path.push(node.at);
+    return path.reverse();
+}
 /** The files that every editor reads with comments and trailing commas. */
 export const hasComments = (path) => /(?:\/\.vscode\/[^/]+|\/[tj]sconfig(?:\.[^/]+)?|\/\.?devcontainer)\.json$/i.test(path);
 const SPACE = /[ \t\r\n]*/y;

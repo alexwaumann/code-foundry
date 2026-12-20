@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { hasComments, parseJson, type Json } from "../src/json";
+import { allNodes, hasComments, parseJson, pathTo, shown, type Json } from "../src/json";
 
 /** As text again, with nothing between. */
 const written = (value: Json): string => "text" in value ? value.text
@@ -26,4 +26,11 @@ test("comments and trailing commas are for the files that have them", () => {
   for (const text of ["[,]", "{,}", "[1,,2]", "/* open"]) expect(() => parseJson(text, true), text).toThrow(SyntaxError);
   expect(["/r/tsconfig.json", "/r/tsconfig.app.json", "/r/jsconfig.json", "/r/.vscode/settings.json", "/r/.devcontainer/devcontainer.json"].filter((path) => !hasComments(path))).toEqual([]);
   expect(["/r/package.json", "/r/my-tsconfig.json", "/r/vscode/settings.json"].filter(hasComments)).toEqual([]);
+});
+
+test("every value has its place, for a find in what is closed", () => {
+  const nodes = allNodes(parseJson('{"a":[1,{"b":"x\\n"}],"a":null}'));
+  expect(nodes.map(({ name, value }, i) => [pathTo(nodes, i).join("."), name, shown(value)])).toEqual([
+    ["", "", "{2}"], ["0", "a", "[2]"], ["0.0", "0", "1"], ["0.1", "1", "{1}"], ["0.1.0", "b", '"x\\n"'], ["1", "a", "null"],
+  ]);
 });

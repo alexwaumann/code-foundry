@@ -26,6 +26,9 @@ your words in the composer of the tab's thread and sends nothing. **Edit** opens
 editor in the same tab, for text of up to 1 MiB. Wrap and the choice of source are kept for
 all files, your place in each file for its tab.
 
+⌘F finds in all of the file that was read, drawn or not: a long file's lines, a log, every row
+of a table, and what is closed in a JSON tree, which opens for a match. It does not find in a PDF.
+
 ## Make it yours
 
 Choose **Create editable copy** in the plugin menu. The new folder contains TypeScript, the
