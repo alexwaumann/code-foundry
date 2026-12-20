@@ -49,7 +49,7 @@ func (j *job) readLaneEligible() bool {
 
 // dedupInflight reports whether callers submitting the same key while j is running
 // should coalesce onto j's result instead of sending a duplicate request. Background
-// reads are still registered in s.inflight (see registerInflightLocked) so the read lane
+// reads are still registered in s.inflight (see claimedLocked) so the read lane
 // never launches a concurrent duplicate of an in-flight background refresh.
 func (j *job) dedupInflight() bool {
 	return j.read && !j.noDedup &&
@@ -137,9 +137,14 @@ func (s *Store) leaveWrite(prev bool) {
 	}
 }
 
-// registerInflightLocked records a claimed user-waited read job so concurrent callers
-// for the same key share its in-flight result. Called with s.mu held.
-func (s *Store) registerInflightLocked(j *job) {
+// claimedLocked is for a job that was just taken off the queue to run: who waits for its turn
+// hears of it, and concurrent callers for the key of a user-waited read share its in-flight
+// result. Called with s.mu held.
+func (s *Store) claimedLocked(j *job) {
+	if j.turn != nil {
+		close(j.turn)
+		j.turn = nil
+	}
 	if !j.dedupInflight() {
 		return
 	}
@@ -241,7 +246,7 @@ func (s *Store) claimReadLane(ctx context.Context) (*job, time.Duration) {
 	s.queue = slices.Delete(s.queue, i, i+1)
 	s.readLaneBusy = true
 	s.readLaneDone = make(chan struct{})
-	s.registerInflightLocked(j)
+	s.claimedLocked(j)
 	return j, 0
 }
 

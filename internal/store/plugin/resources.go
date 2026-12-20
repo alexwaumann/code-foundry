@@ -13,6 +13,8 @@ import (
 )
 
 const (
+	// maxReadTime is how long a read may take, without the time that it waits for its turn at
+	// GitHub (slowread.InLine). A page may well ask for more at once than that line takes in 15 s.
 	maxReadTime = 15 * time.Second
 	// MaxReadBytes is the most that a page gets of a read, as JSON: the value, or the fields it
 	// selected (selection.of).
@@ -78,7 +80,7 @@ func (r pageRead) run(ctx context.Context) ResourceSnapshot {
 
 // produce is the read's value, of any length.
 func (r pageRead) produce(ctx context.Context) (data json.RawMessage, err error) {
-	ctx, cancel := context.WithTimeout(ctx, maxReadTime)
+	ctx, cancel := slowread.WithLimit(ctx, maxReadTime)
 	defer cancel()
 	err = guard(r.log, func() (err error) {
 		data, err = r.read(ctx)

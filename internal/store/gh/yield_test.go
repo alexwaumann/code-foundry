@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/alexwaumann/code-foundry/internal/bus"
+	"github.com/alexwaumann/code-foundry/internal/slowread"
 )
 
 // opLookup is the request testJob sends: nothing else in these tests uses it.
@@ -701,6 +702,41 @@ func TestCallerLeaves(t *testing.T) {
 				t.Errorf("%d requests, want %d", n, tt.wantSent)
 			}
 		})
+	}
+}
+
+// The time that a job waits for its turn is none of its caller's limit, whether it queued the job or
+// came to one that was there. The time of the request is.
+func TestTurnIsNotTheCallersTime(t *testing.T) {
+	w := newYieldWorld(t, singleLane)
+	w.holdGitHub("Poll", false)
+	w.kickPoll(t)
+	w.waitHeld(t)
+	var callers []context.Context
+	var ends []<-chan error
+	for range 2 {
+		ctx, cancel := slowread.WithLimit(context.Background(), time.Hour)
+		defer cancel()
+		callers = append(callers, ctx)
+		out := make(chan error, 1)
+		go func() { out <- w.testJob(ctx, "late") }()
+		ends = append(ends, out)
+	}
+	counts := func(ctx context.Context) bool { _, ok := ctx.Deadline(); return ok }
+	waitFor(t, "both to stand in line", func() bool { return !counts(callers[0]) && !counts(callers[1]) })
+
+	w.mu.Lock()
+	poll := w.release
+	w.mu.Unlock()
+	w.holdGitHub(opLookup, false)
+	close(poll)
+	w.waitHeld(t)
+	waitFor(t, "the request to count for both", func() bool { return counts(callers[0]) && counts(callers[1]) })
+	w.free()
+	for _, end := range ends {
+		if err := recv(t, end); err != nil {
+			t.Error(err)
+		}
 	}
 }
 
