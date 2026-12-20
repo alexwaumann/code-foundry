@@ -1072,6 +1072,42 @@ describe("bridge.js at the address without a number", () => {
     expect(h.sent("cf:gone")).toEqual([{ type: "cf:gone", cf: 1, nonce: N, member: "cf.on" }]);
   });
 
+  // A page from then goes on in then() and looks for a failure in catch(): reference/earlier-pages.md.
+  it("rejects a run that was refused or failed, as it did then, and resolves one that worked", async () => {
+    const h = load({ outdated: true, userActivation: { isActive: true } });
+    h.ready();
+    const refused = { ok: false, code: "unavailable", error: "this page was written for an earlier Code Foundry" };
+    const [a, b] = [h.cf.run("thread.archive"), h.cf.run("thread.archive")];
+    await flush();
+    const [one, two] = h.sent("cf:run");
+    h.send({ type: "cf:result", id: one?.id, result: refused });
+    h.send({ type: "cf:result", id: two?.id, result: { ok: true, data: null, message: "archived" } });
+    await expect(a).rejects.toMatchObject({ name: "CfError", code: "unavailable", message: refused.error });
+    await expect(b).resolves.toMatchObject({ ok: true });
+    // What the script refuses itself too.
+    await expect(h.cf.run("")).rejects.toMatchObject({ code: "invalid" });
+  });
+
+  it("rejects a fetch with no answer, and one whose answer is an error, which had ok: false then", async () => {
+    const h = load({ outdated: true });
+    h.ready();
+    const asked = [h.cf.fetch("https://a.example/x"), h.cf.fetch("https://a.example/x"), h.cf.fetch("https://a.example/x")];
+    await flush();
+    const answer = (status: number) => ({ ok: true, data: { status, statusText: "", url: "https://a.example/x", headers: {}, body: "{}" } });
+    const results = [{ ok: false, code: "unavailable", error: "offline" }, answer(401), answer(201)];
+    h.sent("cf:fetch").forEach((m, i) => { h.send({ type: "cf:result", id: m.id, result: results[i] }); });
+    await expect(asked[0]).rejects.toMatchObject({ code: "unavailable", message: "offline" });
+    await expect(asked[1]).rejects.toMatchObject({ code: "failed", message: "a.example answered 401" });
+    await expect(asked[2]).resolves.toMatchObject({ ok: true, data: { status: 201 } });
+  });
+
+  it("gives a result for what came after then", async () => {
+    const h = load({ outdated: true });
+    h.ready();
+    await expect(h.cf.invoke("pr.close", {})).resolves.toMatchObject({ ok: false, code: "gesture" });
+    await expect(h.cf.read("")).resolves.toMatchObject({ ok: false, code: "invalid" });
+  });
+
   it("leaves a page of now without them, unheard", () => {
     const h = load();
     expect("on" in h.cf || "off" in h.cf).toBe(false);

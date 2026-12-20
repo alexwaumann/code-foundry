@@ -2127,7 +2127,9 @@ without giving its content to the shell.
   with Ask Claude, which puts a request to update the file in its thread's composer (a new
   thread's without one), and a dismiss. Until the user dismisses it, its actions and every verb
   that is not read-only are refused `unavailable`, since they may mean something else by now;
-  reads, watches and fetches run. Dismissing is `page.update.dismiss`, kept with the page's
+  reads, watches and fetches run. In such a page `cf.run` and `cf.fetch` reject when they fail, before
+  and after the dismissal, as they did then (`cf.fetch` also on an HTTP error status, which was its
+  `ok: false`): a result with `ok: false` would read as success there. Dismissing is `page.update.dismiss`, kept with the page's
   trust record by path (`store/page`, `update_dismissed`), so it lasts and does not come back for
   that file. Only a trusted page gets the notice. `page.check` reports the old address and every
   removed call with what to write instead, and the address of a contract that this app does not
