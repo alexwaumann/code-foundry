@@ -8,7 +8,7 @@ import { resetLayout } from "./layout";
 import { useProjectsStore } from "./projects";
 import { useTerminalsStore } from "./terminals";
 import { useThreadsStore } from "./threads";
-import { HOME, useUiStore } from "./ui";
+import { HOME, PROJECTS_INDEX, projectPage, useUiStore, workspacePage } from "./ui";
 
 describe("getUiContext", () => {
   beforeEach(() => {
@@ -21,6 +21,17 @@ describe("getUiContext", () => {
     expect(getUiContext()).toEqual(deriveContext({ kind: "thread", id: "s1" }, useProjectsStore.getState()));
     expect(getUiContext()).toMatchObject({ activeThreadId: "s1", activeTerminalId: "" });
     expect(getUiContext({ kind: "view", name: "projects" })).toMatchObject({ activeThreadId: "", activeView: "projects" });
+  });
+});
+
+describe("the Projects pages' context", () => {
+  const none = { activeThreadId: "", activeProjectId: "", activeWorktreePath: "", activeWorkspaceId: "", activeView: "projects" };
+  it.each([
+    ["the index: none", PROJECTS_INDEX, none],
+    ["a project's page: that project", projectPage("r1"), { ...none, activeProjectId: "r1" }],
+    ["a workspace's page: that workspace", workspacePage("w1"), { ...none, activeWorkspaceId: "w1" }],
+  ])("%s", (_name, sel, want) => {
+    expect(getUiContext(sel)).toMatchObject(want);
   });
 });
 
