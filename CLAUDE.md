@@ -117,9 +117,9 @@ changed, why, and for a UI change what the app looks like before and after.
   red without it, and the suite does not run on a pull request. If `make attest` refuses
   (the tree changed since the check), run `make check` again and re-attest; a PR opened
   before `make attest` has its red check re-run by it. Never attest a tree you did not check.
-- One `make check` runs at a time on the machine; yours waits its turn behind other
-  worktrees'. Do not go around the lock or loop on re-runs: fix what you touched, and
-  re-run an unrelated timing failure once, naming it.
+- Up to three `make check` run at once on the machine, each on its share of the cores; a
+  fourth waits its turn behind other worktrees'. Do not go around the slots or loop on
+  re-runs: fix what you touched, and re-run an unrelated timing failure once, naming it.
 - Screenshots go in the body with `gh pr create --attach <file>` (or `gh pr edit --attach`),
   dark and light, before and after for a UI change. No shots branches.
 - A UI change is compared with what was agreed before it was built. It must match on

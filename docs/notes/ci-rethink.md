@@ -70,6 +70,8 @@ tree, with fast follow-up instead of a gate in between.
   makes the next one is served: on 2026-12-20, with six checks queued, one waited 34 minutes
   while a check that came 24 minutes after it ran. A branch from before this still removes the file,
   which can let two checks run at once until it is rebased.
+  Since 2026-12-20 the lock is three slots and a queue, each check sized to a third of the
+  machine (`cmd/checkslot`, `docs/notes/parallel-checks.md`).
 - **A red sweep is one issue.** The sweep's last job (`report`, `scripts/sweep-report.sh`)
   opens an issue labelled `main-red` when a sweep is red, comments on it while main stays
   red, and closes it on the next green sweep, so a red stretch is one issue however many

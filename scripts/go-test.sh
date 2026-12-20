@@ -16,6 +16,8 @@
 #                                    12-core machine; fewer cores get fewer groups, and
 #                                    one group is the plain run. parallel is each group's
 #                                    -parallel. Empty: no splitting.
+#   CHECK_CORES                      the cores to size by: make check sets it to the
+#                                    check's share of the machine. Unset: all of them.
 set -euo pipefail
 
 # The race detector, but not in SQLite's translated C (a quarter of a million lines) and
@@ -41,7 +43,7 @@ expect_race yes modernc.org/sqlite '\.\(\*conn\)\.bindBlob$'
 expect_race yes ./internal/db '\.OpenWith$'
 
 SPLIT="${GO_TEST_SPLIT-internal/store/thread:4:3 internal/store/plugin:4 internal/store/project:3}"
-cores="$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4)"
+cores="${CHECK_CORES:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4)}"
 
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
