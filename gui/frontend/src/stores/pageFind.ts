@@ -4,9 +4,9 @@ import { afterPalette } from "./fileFind";
 import { useLayoutStore } from "./layout";
 
 /**
- * The find in a plugin's page (docs/notes/page-find.md): one session per page while its bar is
+ * The find in a page (docs/notes/page-find.md): one session per page while its bar is
  * open, by the page's tab id, or an id of its own for a page that is in no tab of its own. The
- * page searches itself (components/plugin/pageFind.js) and says what it found, so only the query
+ * page searches itself (internal/preview/find.js) and says what it found, so only the query
  * and the count are here.
  */
 interface PageFindSession {

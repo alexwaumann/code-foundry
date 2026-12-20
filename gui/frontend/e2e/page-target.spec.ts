@@ -42,7 +42,7 @@ const at = (page: Page) => page.evaluate(() => scrollY);
 const frames = (page: Page) => page.evaluate(() => new Promise<void>((resolve) => { requestAnimationFrame(() => { requestAnimationFrame(() => { requestAnimationFrame(() => { resolve(); }); }); }); }));
 
 test.beforeEach(async ({ page }) => {
-  const client = ["../../../internal/bridge/calls.js", "../src/components/plugin/pageFind.js", "../src/components/plugin/pageClient.js"].map((file) => readFileSync(fileURLToPath(new URL(file, import.meta.url)), "utf8")).join("");
+  const client = ["../../../internal/bridge/calls.js", "../../../internal/preview/find.js", "../src/components/plugin/pageClient.js"].map((file) => readFileSync(fileURLToPath(new URL(file, import.meta.url)), "utf8")).join("");
   await page.route("**/target-page", (route) => route.fulfill({
     contentType: "text/html",
     body: `<!doctype html><script>(${host.toString()})()</script><script>${client}</script><main style="height:8000px"></main>

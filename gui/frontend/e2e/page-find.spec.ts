@@ -6,11 +6,11 @@ import { CF, invokeAs, mockPost, mockUrl, openApp, resetMock, row } from "./fixt
 import { nativePages } from "./page-port";
 
 /**
- * ⌘F in a plugin's page (docs/notes/page-find.md), for what only a browser shows: the keyboard
+ * ⌘F in a plugin's page and in an HTML page (docs/notes/page-find.md), for what only a browser shows: the keyboard
  * between the page and the app's bar, scrolling to a match and its mark, and a search in all of a
  * list that draws some of it. What counts as a match is src/components/plugin/pageFind.test.ts's,
  * which page a key goes to src/components/plugin/usePageFind.test.tsx's.
- * SHOTS=<dir> saves a plain page and both bundled viewers in both schemes.
+ * SHOTS=<dir> saves a plain page, an HTML page and both bundled viewers in both schemes.
  */
 const manifest = (name: string, surface: object) => JSON.stringify({
   name, displayName: name, version: "0.1.0", protocol: 2, surfaces: [{ id: "main", title: "Page", scope: "file", provides: "file", entry: "ui/index.html", ...surface }],
@@ -19,10 +19,11 @@ const manifest = (name: string, surface: object) => JSON.stringify({
 const viewer = (page: Page) => page.frameLocator('[data-testid="native-page"]:not([style*="width: 0px"])');
 const field = (page: Page) => page.getByTestId("page-find-input");
 const count = (page: Page) => page.getByTestId("page-find-count");
-const inPage = <T>(page: Page, run: () => T) => viewer(page).locator("body").evaluate(run);
+const htmlPage = (page: Page) => page.frameLocator('[data-testid="file-html-frame"]');
+const inPage = <T>(page: Page, run: () => T, at = viewer(page)) => at.locator("body").evaluate(run);
 
 /** The current match: its text, what is around it, and whether all that scrolls has it in view. */
-const current = (page: Page) => inPage(page, () => {
+const current = (page: Page, at = viewer(page)) => inPage(page, () => {
   const [range] = [...(CSS.highlights.get("cf-page-find-current") ?? [])] as Range[];
   if (!range) return null;
   const rect = range.getBoundingClientRect();
@@ -34,7 +35,7 @@ const current = (page: Page) => inPage(page, () => {
     hit = inner;
   }
   return { match: range.toString(), text, seen: !!hit && (hit.contains(range.startContainer) || range.startContainer.contains(hit)) };
-});
+}, at);
 
 async function openFile(page: Page, dir: string, files: Record<string, string>, path: string) {
   const name = dir.split("/").at(-1) ?? "";
@@ -133,6 +134,38 @@ function App() {
 createRoot(document.getElementById("root")).render(h(App));
 </script>`;
 
+async function openHtml(page: Page, html: string) {
+  const path = `${CF}/docs/find.html`;
+  await mockPost("thread?state=idle"); // s-r1, in the project
+  await writeFile(path, html);
+  await openApp(page);
+  await row(page, "s:s-r1").click();
+  expect(await invokeAs("s-r1", "view.open.file", { path })).toMatchObject({ ok: true });
+  await expect(htmlPage(page).locator("#start")).toBeVisible();
+}
+
+test("the same bar finds in an HTML page that allows itself nothing and knows nothing of the app", async ({ page }) => {
+  const csp = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'">`;
+  await openHtml(page, `<!doctype html><html><head>${csp}<title>Orders</title></head><body>${PLAIN}</body></html>`);
+  const at = htmlPage(page);
+  await at.locator("#start").click();
+  await page.keyboard.press("Meta+f");
+  await expect(field(page)).toBeFocused();
+  await page.keyboard.type("lynx");
+  await expect(count(page)).toHaveText("1 of 4");
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Enter");
+  await expect(count(page)).toHaveText("4 of 4");
+  await expect.poll(() => current(page, at)).toMatchObject({ match: "lynx", text: "The last lynx", seen: true });
+  // The colours are the search's own, in a style sheet that the page's policy is not asked about.
+  expect(await inPage(page, () => getComputedStyle(document.body, "::highlight(cf-page-find-current)").backgroundColor, at)).toBe("rgb(240, 165, 0)");
+  await page.keyboard.press("Escape");
+  await expect(field(page)).toHaveCount(0);
+  await expect.poll(() => inPage(page, () => [document.hasFocus(), String(getSelection()), CSS.highlights.size], at)).toEqual([true, "lynx", 0]);
+  expect(await inPage(page, () => (window as unknown as { heard: string[] }).heard, at)).toEqual([]);
+});
+
 test("several parts that draw some of what they have, and the text around them, are one search", async ({ page }) => {
   await openFile(page, "/Users/dev/src/parts", { "ui/index.html": PARTS, "plugin.json": manifest("parts", {}) }, `${CF}/src/app.ts`);
   await expect(viewer(page).locator("[data-line]").first()).toBeVisible();
@@ -215,11 +248,11 @@ for (const scheme of ["dark", "light"] as const) {
   test.describe(`page find shots (${scheme})`, () => {
     test.use({ colorScheme: scheme, deviceScaleFactor: 2, viewport: { width: 1280, height: 800 } });
     test.skip(!process.env.SHOTS, "SHOTS=<dir>");
-    const shot = async (page: Page, name: string, query: string) => {
+    const shot = async (page: Page, name: string, query: string, at = viewer(page)) => {
       await page.screenshot({ path: `${String(process.env.SHOTS)}/${name}-before-${scheme}.png` });
       await page.keyboard.press("Meta+f");
       await page.keyboard.type(query);
-      await expect.poll(() => current(page)).toMatchObject({ seen: true });
+      await expect.poll(() => current(page, at)).toMatchObject({ seen: true });
       await page.screenshot({ path: `${String(process.env.SHOTS)}/${name}-${scheme}.png` });
     };
     test("a plain page", async ({ page }) => {
@@ -228,6 +261,12 @@ for (const scheme of ["dark", "light"] as const) {
       await openFile(page, "/Users/dev/src/plain", { "ui/index.html": html, "plugin.json": manifest("plain", {}) }, `${CF}/src/app.ts`);
       await viewer(page).locator("h1").click();
       await shot(page, "plain", "lynx");
+    });
+    test("an HTML page", async ({ page }) => {
+      const rows = ["Kestrel,ready,12", "Lynx,waiting,4", "Marten,ready,31", "Lynx cub,ready,2", "Otter,late,9", "Pine marten,ready,18"].map((r) => `<tr>${r.split(",").map((c) => `<td>${c}</td>`).join("")}</tr>`).join("");
+      await openHtml(page, `<!doctype html><html><head><title>Orders</title><style>body{margin:24px;font:14px system-ui}table{border-collapse:collapse;width:100%}td,th{padding:8px 12px;text-align:left;border-bottom:1px solid #ddd}</style></head><body><h1 id="start">Orders</h1><p>Six orders today. The lynx ones go out first.</p><table><tr><th>Name</th><th>State</th><th>Count</th></tr>${rows}</table></body></html>`);
+      await htmlPage(page).locator("h1").click();
+      await shot(page, "html", "lynx", htmlPage(page));
     });
     test("the file viewer", async ({ page }) => {
       const body = readFileSync(new URL("../src/lib/threadFind.ts", import.meta.url), "utf8").slice(0, 9000);

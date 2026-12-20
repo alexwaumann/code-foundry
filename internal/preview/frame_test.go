@@ -32,8 +32,11 @@ func TestHandlerFrameScript(t *testing.T) {
 	srv := httptest.NewServer(Handler(g, paint, slog.New(slog.DiscardHandler)))
 	t.Cleanup(srv.Close)
 	script, painted := string(frameTag), string(paintTag("dark"))
-	if strings.Contains(strings.ToLower(string(frameJS)), "</script") {
-		t.Fatal("frame.js would end its own inline script tag")
+	// After "<!--" and "<script", the tag's own end would not end it.
+	for _, part := range []string{"</script", "<script", "<!--"} {
+		if strings.Contains(strings.ToLower(string(findJS)+string(frameJS)), part) {
+			t.Fatalf("find.js or frame.js has %s, so its inline script tag would end elsewhere", part)
+		}
 	}
 
 	tests := []struct {

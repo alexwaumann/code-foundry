@@ -25,6 +25,7 @@ internal/bridge/
 internal/command/
 internal/layout/testdata/
 internal/pageop/testdata/
+internal/preview/find.js
 internal/preview/frame.js
 internal/skills/files/code-foundry-pages/reference/
 internal/skills/files/code-foundry-plugin/reference/

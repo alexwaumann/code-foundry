@@ -11,15 +11,18 @@ import {
 } from "@/stores/pageFind";
 
 const ACTIONS: Readonly<Record<string, PageFindAction>> = { "page.find": "open", "page.find.next": "next", "page.find.previous": "previous" };
-/** As in the page (pageFind.js), which is not to be trusted with it. */
+/** As in the page (internal/preview/find.js), which is not to be trusted with it. */
 const MAX_MATCHES = 10_000;
 /** How long the last count stands for a query that the page has not answered. */
 const STALE_MS = 300;
 
+/** What the bar needs of the view. `document` is another object for each document. */
+export type PageFindPort = Pick<PageHandle, "post" | "focusShell" | "focusPage"> & { document: object };
+
 /** The documents that were last told to search. One may go on to show another tab, whose bar is closed. */
-const searching = new WeakSet<PageHandle["document"]>();
+const searching = new WeakSet();
 /** Those that have keys to leave to the app. */
-const keyed = new WeakSet<PageHandle["document"]>();
+const keyed = new WeakSet();
 
 /** The page's answer to the query with this number, if it is one. */
 function foundOf(msg: Record<string, unknown>, id: number): Omit<PageFound, "answered"> | null {
@@ -30,16 +33,16 @@ function foundOf(msg: Record<string, unknown>, id: number): Omit<PageFound, "ans
 }
 
 /**
- * ⌘F in a plugin's page or a self-contained one (docs/notes/page-find.md), for the view that has
- * its document. The bar and its keys are the app's, the search is the page's own
- * (pageFind.js). `port` is the document once it shows its target, `box` what holds the page.
+ * ⌘F in a page of a plugin, a self-contained one or any HTML page (docs/notes/page-find.md), for the
+ * view that has its document. The bar and its keys are the app's, the search is the page's own
+ * (internal/preview/find.js). `port` is the document once it shows its target, `box` what holds the page.
  */
 export function usePageFind({ id, fills, port, box, paneId, on }: {
   /** The page's tab, or an id of its own. */
   id: string;
   /** It is all of its tab, whose header is then its place too. */
   fills: boolean;
-  port: PageHandle | null;
+  port: PageFindPort | null;
   box: RefObject<HTMLElement | null>;
   paneId: string | null;
   /** On screen, and not for a picture. */

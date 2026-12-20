@@ -14,7 +14,7 @@ const (
 )
 
 // pageFindCommands are page.find, page.find.next and page.find.previous, for the pages that
-// plugins draw and for self-contained ones. Their chords are thread.find's (SharedChords): the
+// plugins draw, for self-contained ones and for any HTML page shown as one. Their chords are thread.find's (SharedChords): the
 // GUI runs them while the keyboard is in such a page or on its tab, and the app keeps them from
 // the page, whatever it listens to. The GUI's palette lists them only while a page is on screen
 // (keys/bindings.ts inPalette). The CLI's reach every window through ShowView.
@@ -36,7 +36,7 @@ func (d ViewDeps) pageFindCommands() []Command {
 	}
 	return []Command{
 		cmd(ViewPageFind, "Find in Page",
-			"Find in a plugin's page. Searches the page on screen, or a self-contained HTML page; case-sensitive once the query has a capital letter.", "cmd+f"),
+			"Find in the page on screen: a plugin's or an HTML page. Searches the text it shows; case-sensitive once the query has a capital letter.", "cmd+f"),
 		cmd(ViewPageFindNext, "Find Next in Page",
 			"Next match in the page. Opens the page's find bar when it is closed.", "cmd+g"),
 		cmd(ViewPageFindPrevious, "Find Previous in Page",

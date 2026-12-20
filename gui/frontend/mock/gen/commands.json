@@ -8425,7 +8425,7 @@
     {
       "name": "page.find",
       "title": "Find in Page",
-      "description": "Find in a plugin's page. Searches the page on screen, or a self-contained HTML page; case-sensitive once the query has a capital letter.",
+      "description": "Find in the page on screen: a plugin's or an HTML page. Searches the text it shows; case-sensitive once the query has a capital letter.",
       "category": "View",
       "keybindings": [
         "cmd+f"

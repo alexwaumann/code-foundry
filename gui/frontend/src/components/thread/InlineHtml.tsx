@@ -290,6 +290,8 @@ function Lightbox({ onClose, returnFocus, children }: { onClose: () => void; ret
       // viewer. Its original target has since lost focus to the new viewer.
       if (!e.isTrusted && t !== document.activeElement && t instanceof Element && !root.current?.contains(t)) return;
       if (t instanceof Element && t !== document.body && t !== document.documentElement && !pane?.contains(t)) return;
+      // The page's find bar closes first.
+      if (t instanceof Element && t.closest('[role="search"]') && root.current?.contains(t)) return;
       e.preventDefault();
       e.stopPropagation();
       close.current();

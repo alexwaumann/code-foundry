@@ -1,6 +1,7 @@
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useId, useMemo, useRef, useState, type CSSProperties } from "react";
 import { LoaderCircle, RotateCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { usePageFind, type PageFindPort } from "@/components/plugin/usePageFind";
 import { useThreadPrompt } from "@/components/plugin/useThreadPrompt";
 import { createBridgeHost, type BridgeHost, type PageBridge } from "@/stores/bridgeHost";
 import { watchFrameAttention } from "@/lib/frameAttention";
@@ -144,6 +145,14 @@ export const LEFT_WAIT_MS = 400;
  * takes as a key pressed there. Escape (this message, or the bridge's `cf:key`) goes to `onKey`
  * when the host gave one (the lightbox: it closes, full screen stays), else is replayed too
  * (full screen ends).
+ *
+ * ⌘F and its like (docs/notes/page-find.md) are the app's in every page: the document that answered
+ * the last ping searches itself (internal/preview/find.js, which the daemon writes in front of
+ * frame.js), and the bar is over the frame. In a tab (`tabId`) the keys are the page's wherever the
+ * keyboard is in the tab, else only while it is in this box: the thread behind an expanded page keeps
+ * its own. The page is told the keys and the query, and is heard for the count alone. A key it posts
+ * counts as any chord does, only while the user is in the page.
+ *
  * `onPageErrors` hears the errors the bridge answered the frame's document with
  * (lib/pageErrors.ts; deduped, the latest few), and [] again for each new document and on unmount.
  *
@@ -200,6 +209,7 @@ export function HtmlFrame({
   onFollow,
   scope = null,
   scrollKey = "",
+  tabId,
 }: {
   url: string;
   /** The directory the page's grant serves (none for a one-file grant): the files its document loaded under it are watched. */
@@ -230,6 +240,8 @@ export function HtmlFrame({
   testId: string;
   /** The place and file the page's scroll is kept under (pageScrollKey); "" keeps none. */
   scrollKey?: string;
+  /** The tab that the page fills; absent: it is in no tab of its own. */
+  tabId?: string | undefined;
 }) {
   const frameRef = useRef<HTMLIFrameElement>(null);
   const native = useRef<PageHandle | null>(null);
@@ -345,11 +357,14 @@ export function HtmlFrame({
   const openedAt = useRef(Number.NEGATIVE_INFINITY);
   const chordAt = useRef(Number.NEGATIVE_INFINITY);
   // The shell pane the frame is in (none: the lightbox, a popup, a page check).
-  const paneId = useShellPane()?.paneId ?? null;
+  const shellPane = useShellPane();
+  const paneId = shellPane?.paneId ?? null;
   const paneRef = useRef(paneId);
   useEffect(() => {
     paneRef.current = paneId;
   });
+  const box = useRef<HTMLDivElement>(null);
+  const own = useId();
   const nameRef = useRef(name);
   const staleRef = useRef(onStale);
   const outdatedRef = useRef(onOutdated);
@@ -364,9 +379,20 @@ export function HtmlFrame({
   const { prompt, request: threadDialog } = useThreadPrompt();
   // The page's access as one value an effect can follow (PageBridge may be a fresh object each render).
   const access = JSON.stringify(bridge);
+  const frameKey = `${String(load)}:${access}`;
+  const frameKeyRef = useRef(frameKey);
+  useEffect(() => { frameKeyRef.current = frameKey; });
+  // The document that answered, and the frame's load it came in. One that went to another site, or is
+  // still loading, is not searched.
+  const [answered, setAnswered] = useState<{ load: string; port: PageFindPort } | null>(null);
+  const searchable = !check && answered?.load === frameKey ? answered.port : null;
+  const find = usePageFind({ id: tabId ?? own, fills: !!tabId, port: searchable, box, paneId, on: !shellPane?.background });
+  const findRef = useRef({ ...find, port: searchable });
+  useEffect(() => { findRef.current = { ...find, port: searchable }; });
   // The bridge's host for this frame: one per access, gone on unmount.
   useEffect(() => {
     const attention = watchFrameAttention(() => frameRef.current, () => {
+      findRef.current.entered();
       focusOwnPane(paneRef.current);
     });
     const userPresent = () => native.current?.present() ?? attention.present();
@@ -418,9 +444,11 @@ export function HtmlFrame({
       if (!origin || e.origin !== origin) return;
       const chord = frameChordOf(e.data);
       if (chord) {
-        if (!check && present.current()) forwardFrameChord(chord, paneRef.current, chordAt, replay, keyRef.current);
+        const { port, chord: finds } = findRef.current;
+        if (!check && present.current() && !(port && finds(chord))) forwardFrameChord(chord, paneRef.current, chordAt, replay, keyRef.current);
         return;
       }
+      if (typeof e.data === "object" && e.data && findRef.current.hear(e.data as Record<string, unknown>)) return;
       if (isThemeAck(e.data)) {
         if (nonceMatches(e.data, nonce, true)) acked.current = posted.current;
         return;
@@ -478,7 +506,20 @@ export function HtmlFrame({
       if (note) {
         const h = here.current;
         if (note.note === "going") h.going = true;
-        else if (note.seq === h.ping) here.current = { ...h, seen: true, answered: note.seq, going: false };
+        else if (note.seq === h.ping) {
+          if (h.answered !== note.seq && target) {
+            setAnswered({ load: frameKeyRef.current, port: {
+              document: {},
+              post: (data) => { send(data, target); },
+              focusShell: () => { native.current?.focusShell(); },
+              focusPage: () => {
+                if (native.current) native.current.focusPage();
+                else frameRef.current?.focus();
+              },
+            } });
+          }
+          here.current = { ...h, seen: true, answered: note.seq, going: false };
+        }
         return;
       }
       const key = pageKey(e.data);
@@ -506,7 +547,7 @@ export function HtmlFrame({
       receiveNative.current = null;
       window.removeEventListener("message", onMessage);
     };
-  }, [origin, nonce, report, threadless, url, check]);
+  }, [origin, target, send, nonce, report, threadless, url, check]);
   // A check pings the document itself, for its height once the page is quiet.
   useEffect(() => {
     if (!check) return;
@@ -533,7 +574,6 @@ export function HtmlFrame({
   }, [files, target, send, previewID]);
   // The frame's load: visible once its `load` came (or FRAME_REVEAL_MS passed). A new grant's
   // URL for the same frame (a daemon restart) keeps it visible: that page is up.
-  const frameKey = `${String(load)}:${access}`;
   // What the document stores as it goes comes once it is out of the window (lastWrites.ts). Here
   // the host and the view are still the ones it had.
   useLayoutEffect(() => () => {
@@ -559,9 +599,7 @@ export function HtmlFrame({
   // The frame load whose document went to another site.
   const [leftKey, setLeftKey] = useState<string | null>(null);
   const left = leftKey === frameKey;
-  const frameKeyRef = useRef(frameKey);
   useEffect(() => {
-    frameKeyRef.current = frameKey;
     here.current = { seen: false, ping: 0, answered: 0, going: false };
     clearTimeout(leftTimer.current);
   }, [frameKey]);
@@ -596,6 +634,7 @@ export function HtmlFrame({
   }, [frameKey, visible]);
   const frameLoaded = () => {
     themed.current = false;
+    setAnswered(null);
     setVisibleKey(frameKey);
     post();
     host.current?.loaded();
@@ -604,69 +643,72 @@ export function HtmlFrame({
   };
   const sandbox = opaque ? HTML_PREVIEW_SANDBOX : THREAD_PAGE_SANDBOX;
   return (
-    <div className={cn("relative w-full", (!onNativeFailure || !visible || left) && "bg-cf-surface", className)} style={style} data-testid={`${testId}-box`}>
-      {onNativeFailure ? (
-        <NativePage
-          key={frameKey}
-          attach={attachNative}
-          src={src}
-          previewID={previewID}
-          onNavigate={next => {
-            if (next === src) setLoad(n => n + 1);
-            else onFollow?.(next);
-          }}
-          scheme={scheme}
-          background={opaque ? "Canvas" : theme.slots["--cf-surface"] ?? "Canvas"}
-          sandbox={sandbox}
-          name={name}
-          testId={testId}
-          blocked={left || !visible || !!threadDialog}
-          onEnter={() => { focusOwnPane(paneRef.current); }}
-          onMessage={(message) => { receiveNative.current?.(message); }}
-          onLoad={frameLoaded}
-          onFailed={onNativeFailure}
-        />
-      ) : (
-        <iframe
-          key={frameKey}
-          ref={frameRef}
-          onLoad={frameLoaded}
-          aria-label={`${name} (rendered)`}
-          src={src}
-          sandbox={sandbox}
-          allow="clipboard-write"
-          referrerPolicy="no-referrer"
-          // Transparent: the box's surface shows until the page paints, and behind a trusted
-          // page with no background. An opaque frame's page turns white once shown, as in a browser.
-          className={cn("absolute inset-0 size-full border-0 transition-opacity duration-120 ease-out motion-reduce:transition-none", visible ? "opacity-100" : "opacity-0", visible && opaque && "bg-white")}
-          style={{ colorScheme: scheme }}
-          data-testid={testId}
-          data-load={load}
-          data-shown={visible || undefined}
-        />
-      )}
-      {threadDialog && <Suspense fallback={null}><ThreadDialog {...threadDialog} /></Suspense>}
-      {left && (
-        <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-cf-surface p-4 text-center" role="status" data-testid={`${testId}-left`}>
-          <p className="text-body font-medium">This page went to another site</p>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              setLoad((n) => n + 1);
+    <div ref={box} className={cn("flex w-full flex-col", (!onNativeFailure || !visible || left) && "bg-cf-surface", className)} style={style} data-testid={`${testId}-box`}>
+      {find.bar}
+      <div className="relative min-h-0 flex-1">
+        {onNativeFailure ? (
+          <NativePage
+            key={frameKey}
+            attach={attachNative}
+            src={src}
+            previewID={previewID}
+            onNavigate={next => {
+              if (next === src) setLoad(n => n + 1);
+              else onFollow?.(next);
             }}
-            data-testid={`${testId}-left-reload`}
-          >
-            <RotateCw />
-            Reload
-          </Button>
-        </div>
-      )}
-      {!visible && (
-        <div className="pointer-events-none absolute inset-0 flex items-center justify-center text-cf-text-muted" data-testid={`${testId}-loading`}>
-          <LoaderCircle className="size-4 animate-spin" aria-label="Loading" />
-        </div>
-      )}
+            scheme={scheme}
+            background={opaque ? "Canvas" : theme.slots["--cf-surface"] ?? "Canvas"}
+            sandbox={sandbox}
+            name={name}
+            testId={testId}
+            blocked={left || !visible || !!threadDialog}
+            onEnter={() => { find.entered(); focusOwnPane(paneRef.current); }}
+            onMessage={(message) => { receiveNative.current?.(message); }}
+            onLoad={frameLoaded}
+            onFailed={onNativeFailure}
+          />
+        ) : (
+          <iframe
+            key={frameKey}
+            ref={frameRef}
+            onLoad={frameLoaded}
+            aria-label={`${name} (rendered)`}
+            src={src}
+            sandbox={sandbox}
+            allow="clipboard-write"
+            referrerPolicy="no-referrer"
+            // Transparent: the box's surface shows until the page paints, and behind a trusted
+            // page with no background. An opaque frame's page turns white once shown, as in a browser.
+            className={cn("absolute inset-0 size-full border-0 transition-opacity duration-120 ease-out motion-reduce:transition-none", visible ? "opacity-100" : "opacity-0", visible && opaque && "bg-white")}
+            style={{ colorScheme: scheme }}
+            data-testid={testId}
+            data-load={load}
+            data-shown={visible || undefined}
+          />
+        )}
+        {threadDialog && <Suspense fallback={null}><ThreadDialog {...threadDialog} /></Suspense>}
+        {left && (
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-cf-surface p-4 text-center" role="status" data-testid={`${testId}-left`}>
+            <p className="text-body font-medium">This page went to another site</p>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setLoad((n) => n + 1);
+              }}
+              data-testid={`${testId}-left-reload`}
+            >
+              <RotateCw />
+              Reload
+            </Button>
+          </div>
+        )}
+        {!visible && (
+          <div className="pointer-events-none absolute inset-0 flex items-center justify-center text-cf-text-muted" data-testid={`${testId}-loading`}>
+            <LoaderCircle className="size-4 animate-spin" aria-label="Loading" />
+          </div>
+        )}
+      </div>
     </div>
   );
 }

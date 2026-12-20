@@ -9,9 +9,9 @@ import { usePagePortAvailable } from "./pagePort";
 import type { usePreviewNavigation } from "./usePreviewNavigation";
 import { FileEmptyState } from "./states";
 
-type FrameProps = Omit<ComponentProps<typeof HtmlFrame>, "onNativeFailure" | "previewID" | "onFollow" | "updateDismissed">;
+type FrameProps = Omit<ComponentProps<typeof HtmlFrame>, "onNativeFailure" | "previewID" | "onFollow" | "updateDismissed" | "tabId">;
 
-type PreviewProps = FrameProps & Pick<ComponentProps<typeof HtmlFrame>, "updateDismissed">;
+type PreviewProps = FrameProps & Pick<ComponentProps<typeof HtmlFrame>, "updateDismissed" | "tabId">;
 
 type DedicatedProps = FrameProps & {
   navigation: ReturnType<typeof usePreviewNavigation>;
@@ -33,7 +33,7 @@ function PageDocument({ access, cacheTabId, navigation, ...given }: DedicatedPro
   const props = { ...given, updateDismissed: access?.updateDismissed };
   const available = usePagePortAvailable();
   const [failed, setFailed] = useState(false);
-  if (!available && !inWails() && !access?.artifactSdk) return <HtmlFrame {...props} />;
+  if (!available && !inWails() && !access?.artifactSdk) return <HtmlFrame {...props} tabId={cacheTabId} />;
   if (failed || !available) {
     return (
       <FileEmptyState icon={TriangleAlert} heading="Could not display this page"
@@ -49,9 +49,9 @@ function PageDocument({ access, cacheTabId, navigation, ...given }: DedicatedPro
     return <ArtifactView {...props} cacheTabId={cacheTabId} path={path} artifactId={artifactId} documentId={documentId} />;
   }
   if (access?.directPreview && access.artifactId && access.path && access.documentId) {
-    return <VerifiedPreview {...props} navigation={navigation} previewID={access.documentId} failed={() => { setFailed(true); }} />;
+    return <VerifiedPreview {...props} tabId={cacheTabId} navigation={navigation} previewID={access.documentId} failed={() => { setFailed(true); }} />;
   }
-  return <HtmlFrame {...props} onNativeFailure={() => { setFailed(true); }} />;
+  return <HtmlFrame {...props} tabId={cacheTabId} onNativeFailure={() => { setFailed(true); }} />;
 }
 
 // A neighboring document is outside the verified entry. Keep its grant
@@ -71,7 +71,7 @@ function VerifiedPreview({ previewID, failed, navigation, ...props }: PreviewPro
         <Button variant="outline" size="xs" onClick={() => { follow(""); }}>Back to original</Button>
         Linked file · Sandboxed
       </div>
-      <HtmlFrame url={linked} name="Linked file" scope={props.scope ?? null} testId={props.testId} className="min-h-0 flex-1"
+      <HtmlFrame url={linked} name="Linked file" scope={props.scope ?? null} testId={props.testId} tabId={props.tabId} className="min-h-0 flex-1"
         {...(props.onKey && { onKey: props.onKey })} onNativeFailure={failed} />
     </>
   );

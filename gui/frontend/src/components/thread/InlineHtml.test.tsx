@@ -42,6 +42,7 @@ const { structOf, useThreadStore } = await import("@/stores/thread");
 const { useThreadsStore } = await import("@/stores/threads");
 const { thread } = await import("@/test/projectsWorld");
 const { getDraft } = await import("@/stores/compose");
+const { presentPageFind } = await import("@/stores/pageFind");
 const { threadDraftKey } = await import("@/stores/threadActions");
 const { ThreadContext } = await import("./context");
 const { PaneOverlay } = await import("./InlineHtml");
@@ -334,6 +335,20 @@ describe("the open page (Expand)", () => {
     expect(outside).toHaveBeenCalledWith("Escape");
     expect(screen.getByTestId("thread-html-lightbox")).toBeTruthy();
     fireEvent.keyDown(within(screen.getByTestId("thread-html-lightbox")).getByTestId("thread-html-close"), { key: "Escape" });
+    expect(screen.queryByTestId("thread-html-lightbox")).toBeNull();
+  });
+
+  it("leaves Escape to the page's find bar, which closes first", async () => {
+    mount();
+    viewer("hello.html");
+    const frame = await screen.findByTestId<HTMLIFrameElement>("thread-html-lightbox-frame");
+    fireEvent.load(frame);
+    act(() => { window.dispatchEvent(new MessageEvent("message", { data: { type: "cf:here", seq: 1, files: [], theme: false }, origin: "null", source: frame.contentWindow })); });
+    act(() => { expect(presentPageFind("open")).toBe(true); });
+    fireEvent.keyDown(screen.getByTestId("page-find-input"), { key: "Escape" });
+    expect(screen.queryByTestId("page-find")).toBeNull();
+    expect(screen.getByTestId("thread-html-lightbox")).toBeTruthy();
+    fireEvent.keyDown(document, { key: "Escape" });
     expect(screen.queryByTestId("thread-html-lightbox")).toBeNull();
   });
 });
