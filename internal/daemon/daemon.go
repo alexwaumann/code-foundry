@@ -88,6 +88,8 @@ type Options struct {
 	// answer (it is still shutting down): auto-started daemons (daemon --wait-lock).
 	// Zero fails at once with ErrAlreadyRunning.
 	LockWait time.Duration
+	// LockBusy is called when that wait begins, for a test that holds the lock until then.
+	LockBusy func()
 	// GitHub changes how GitHub is asked, for a test: it answers itself, and needs no pauses.
 	GitHub func(*gh.Options)
 }
@@ -103,7 +105,7 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 	if err := p.Ensure(); err != nil {
 		return err
 	}
-	lock, waited, err := acquireLock(ctx, p.Lock(), p.Socket(), opts.LockWait)
+	lock, waited, err := acquireLock(ctx, p.Lock(), p.Socket(), opts.LockWait, opts.LockBusy)
 	if err != nil {
 		return err
 	}

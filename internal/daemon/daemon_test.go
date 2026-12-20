@@ -13,6 +13,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/alexwaumann/code-foundry/internal/bridge"
@@ -24,17 +25,17 @@ func TestLockIsExclusive(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "daemon.lock")
 	sock := filepath.Join(t.TempDir(), "none.sock")
-	first, _, err := acquireLock(ctx, path, sock, 0)
+	first, _, err := acquireLock(ctx, path, sock, 0, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := acquireLock(ctx, path, sock, 0); !errors.Is(err, ErrAlreadyRunning) {
+	if _, _, err := acquireLock(ctx, path, sock, 0, nil); !errors.Is(err, ErrAlreadyRunning) {
 		t.Fatalf("second acquire err = %v, want ErrAlreadyRunning", err)
 	}
 	if err := first.release(); err != nil {
 		t.Fatal(err)
 	}
-	again, w, err := acquireLock(ctx, path, sock, 0)
+	again, w, err := acquireLock(ctx, path, sock, 0, nil)
 	if err != nil {
 		t.Fatalf("acquire after release: %v", err)
 	}
@@ -63,47 +64,50 @@ func TestLockWait(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			ctx := context.Background()
-			dir, err := os.MkdirTemp("/tmp", "cf-lock-")
-			if err != nil {
-				t.Fatal(err)
-			}
-			t.Cleanup(func() { _ = os.RemoveAll(dir) })
-			path, sock := filepath.Join(dir, "daemon.lock"), filepath.Join(dir, "daemon.sock")
-			holder, _, err := acquireLock(ctx, path, sock, 0)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if tt.listen {
-				ln, err := net.Listen("unix", sock)
+			// The holder lets go once the other one waits, however slow the machine is.
+			synctest.Test(t, func(t *testing.T) {
+				ctx := context.Background()
+				dir, err := os.MkdirTemp("/tmp", "cf-lock-")
 				if err != nil {
 					t.Fatal(err)
 				}
-				t.Cleanup(func() { _ = ln.Close() })
-			}
-			if tt.releaseIn > 0 {
-				time.AfterFunc(tt.releaseIn, func() { _ = holder.release() })
-			} else {
-				t.Cleanup(func() { _ = holder.release() })
-			}
-			start := time.Now()
-			l, w, err := acquireLock(ctx, path, sock, tt.wait)
-			if took := time.Since(start); took > tt.maxTime {
-				t.Errorf("took %s, want under %s", took, tt.maxTime)
-			}
-			if tt.wantErr {
-				if !errors.Is(err, ErrAlreadyRunning) || !strings.Contains(err.Error(), tt.wantMsg) {
-					t.Fatalf("err = %v, want ErrAlreadyRunning containing %q", err, tt.wantMsg)
+				t.Cleanup(func() { _ = os.RemoveAll(dir) })
+				path, sock := filepath.Join(dir, "daemon.lock"), filepath.Join(dir, "daemon.sock")
+				holder, _, err := acquireLock(ctx, path, sock, 0, nil)
+				if err != nil {
+					t.Fatal(err)
 				}
-				return
-			}
-			if err != nil {
-				t.Fatal(err)
-			}
-			defer func() { _ = l.release() }()
-			if !w.busy || w.holder != os.Getpid() || w.waited < tt.releaseIn/2 {
-				t.Fatalf("wait = %+v, want busy, holder %d, waited about %s", w, os.Getpid(), tt.releaseIn)
-			}
+				if tt.listen {
+					ln, err := net.Listen("unix", sock)
+					if err != nil {
+						t.Fatal(err)
+					}
+					t.Cleanup(func() { _ = ln.Close() })
+				}
+				if tt.releaseIn > 0 {
+					time.AfterFunc(tt.releaseIn, func() { _ = holder.release() })
+				} else {
+					t.Cleanup(func() { _ = holder.release() })
+				}
+				start := time.Now()
+				l, w, err := acquireLock(ctx, path, sock, tt.wait, nil)
+				if took := time.Since(start); took > tt.maxTime {
+					t.Errorf("took %s, want under %s", took, tt.maxTime)
+				}
+				if tt.wantErr {
+					if !errors.Is(err, ErrAlreadyRunning) || !strings.Contains(err.Error(), tt.wantMsg) {
+						t.Fatalf("err = %v, want ErrAlreadyRunning containing %q", err, tt.wantMsg)
+					}
+					return
+				}
+				if err != nil {
+					t.Fatal(err)
+				}
+				defer func() { _ = l.release() }()
+				if !w.busy || w.holder != os.Getpid() || w.waited < tt.releaseIn/2 {
+					t.Fatalf("wait = %+v, want busy, holder %d, waited about %s", w, os.Getpid(), tt.releaseIn)
+				}
+			})
 		})
 	}
 }
