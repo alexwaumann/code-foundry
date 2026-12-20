@@ -14,9 +14,9 @@ Right-click a File tab and choose **Switch to Original** for the app's own viewe
 | Images | what the app knows as an image | Fitted to the tab. An SVG also as source |
 | PDF | `.pdf` | Its pages, drawn as you reach them |
 | Video and audio | what the app knows as such | The system's player |
-| Logs | `.log`, `.out`, `.ansi` | The last 1 MiB with terminal colours. Stays at the end while you are there |
-| Tables | `.csv`, `.tsv` | A grid, or source |
-| JSON | `.json` | A tree, or source |
+| Logs | `.log`, `.out`, `.ansi` | The last 1 MiB with terminal colours. Stays at the end while you are there, and comes back where you left it |
+| Tables | `.csv`, `.tsv` | A grid, or source. Cells beyond the header get a column of their own |
+| JSON | `.json` | A tree, or source. Every key and digit as the file has them. Comments are fine where tools allow them, as in `tsconfig.json` |
 
 HTML pages, folders and files being edited stay with the app's own viewer.
 
