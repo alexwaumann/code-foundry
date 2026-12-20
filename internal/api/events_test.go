@@ -251,8 +251,7 @@ func describe(ev *v1.Event) string {
 
 func TestEventsSnapshotOrderThenLive(t *testing.T) {
 	f := newEventsFixture(t)
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
+	ctx := t.Context()
 	f.project.Put(projectNamed("a"))
 	t1, _ := f.term.Create(ctx, terminal.Spec{Argv: []string{"zsh"}})
 	t2, _ := f.term.Create(ctx, terminal.Spec{Argv: []string{"zsh"}, Labels: map[string]string{"kind": "shell", "thread": "s1"}})
@@ -386,8 +385,7 @@ func TestEventsSourceFilter(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			f := newEventsFixture(t)
-			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-			defer cancel()
+			ctx := t.Context()
 			// Watch returns once headers arrive, so a source with no snapshot still
 			// has its subscription in place.
 			s := f.watch(t, ctx, tt.sources...)
@@ -403,8 +401,7 @@ func TestEventsSourceFilter(t *testing.T) {
 
 func TestEventsResyncsSourceAfterDrops(t *testing.T) {
 	f := newEventsFixture(t)
-	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
-	defer cancel()
+	ctx := t.Context()
 	s := f.watch(t, ctx, v1.EventSource_EVENT_SOURCE_PROJECT, v1.EventSource_EVENT_SOURCE_UI)
 	if got := describe(s.next()); got != "project.snapshot(0)" {
 		t.Fatalf("first = %q", got)
@@ -432,8 +429,7 @@ func TestEventsResyncsSourceAfterDrops(t *testing.T) {
 
 func TestEventsDoneEndsStream(t *testing.T) {
 	f := newEventsFixture(t)
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
+	ctx := t.Context()
 	s := f.watch(t, ctx, v1.EventSource_EVENT_SOURCE_UI)
 	close(f.done)
 	for s.s.Receive() {
