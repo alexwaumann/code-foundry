@@ -115,6 +115,16 @@ test("lines that are selected go to the message with their file, their numbers a
   expect(await invoked(page)).toEqual([["composer.stage", { text: "src/b.ts:3-4, in the diff of Working tree against origin/main\n> +const b3 = 3; // now another\n>  const b4 = 4;" }]]);
 });
 
+test("what went wrong with an action stays until the reader takes it away", async ({ page }) => {
+  await serve(page, { model: checkout, location: sides, answers: { ...answers(files), "file.open": "there is nothing at /r/docs/guide.md" } });
+  await ready(page);
+  await page.getByRole("button", { name: "Open file" }).click();
+  const notice = page.locator(".notice");
+  await expect(notice).toHaveText("there is nothing at /r/docs/guide.md");
+  await notice.getByRole("button", { name: "Dismiss" }).click();
+  await expect(notice).toHaveCount(0);
+});
+
 test("at a commit that the app's viewer went to, All changes goes back to what that one showed", async ({ page }) => {
   const at = (commit: string, parent: string) => ({ commit, shortCommit: commit.slice(0, 7), parents: [parent], shallow: false, subject: `Commit ${commit.slice(0, 1)}`, author: "o" });
   const [b, c] = ["b".repeat(40), "c".repeat(40)];

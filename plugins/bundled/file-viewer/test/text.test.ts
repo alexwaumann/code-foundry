@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { ansiLine } from "../src/ansi";
-import { parseRows } from "../src/csv";
+import { parseRows, readTable } from "../src/csv";
 import { ago, countLines, formatSize } from "../src/format";
 import { shownFolder } from "../src/paths";
 import { quoteLines } from "../src/quote";
@@ -34,4 +34,10 @@ test("the header's words", () => {
   expect(shownFolder("/r/x/a.ts", "a.ts", false)).toBe("");
   expect(shownFolder("/Users/me/notes/a.md", undefined, false)).toBe("~/notes");
   expect(shownFolder("/tmp/a.md", undefined, true)).toBe("/tmp");
+});
+
+test("a table has every cell: of a row that is longer than the first, and of a .TSV", () => {
+  expect(readTable("/r/a.csv", "name,qty\npear,3,EXTRA,4\nfig\n")).toEqual({ head: ["name", "qty", "column 3", "column 4"], rows: [["pear", "3", "EXTRA", "4"], ["fig"]] });
+  for (const name of ["data/a.tsv", "A.TSV"]) expect(readTable(`/r/${name}`, "a,b\tc\n1\t2").head).toEqual(["a,b", "c"]);
+  expect(readTable("/r/empty.csv", "")).toEqual({ head: [], rows: [] });
 });

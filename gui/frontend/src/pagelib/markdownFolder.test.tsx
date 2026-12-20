@@ -25,6 +25,7 @@ const soon = (check: () => void) => act(() => vi.waitFor(check));
 it("takes a link for a path beside the document unless it is an address, with the lines it names", async () => {
   await loadSDK();
   const { linkLines, localPath } = await import("./markdownLinks");
+  expect(["C%23.md", "Q%26A%3F.md?raw=1#L2", "img%20%231%20%26%202.png", "a%2523%2Bb%3Dc.md"].map(localPath)).toEqual(["C#.md", "Q&A?.md", "img #1 & 2.png", "a%23+b=c.md"]);
   expect(["docs/a%20b.md#x", "../a.png?raw=1", "100%.png", "https://a.example/x", "//a.example", "#top", "mailto:a@b.example"].map(localPath))
     .toEqual(["docs/a b.md", "../a.png", "100%.png", null, null, null, null]);
   expect(["a.ts#L28", "a.ts#L28-L35", "a.ts#L2-3", "a.ts", "a.md#Lines", "a.ts#L0"].map(linkLines))

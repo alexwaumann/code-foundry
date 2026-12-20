@@ -2,11 +2,15 @@
 body { margin: 0; background: var(--cf-surface); color: var(--cf-text) }
 main { display: flex; flex-direction: column; min-height: 100dvh }
 main.fills { height: 100dvh }
+/* As wide as what it holds, or a header that stays at the left would go with its end. */
+main:has(> .grid-table, > .widest) { width: max-content; min-width: 100% }
 
 header { position: sticky; top: 0; left: 0; z-index: 2; flex: none; box-sizing: border-box; width: 100%; max-width: 100vw; padding: 8px 12px 6px; background: var(--cf-surface); border-bottom: 1px solid var(--cf-divider) }
 .path { display: flex; flex: 1; align-items: baseline; gap: 8px; min-width: 0; white-space: nowrap }
-.path strong { font-weight: 500 }
-.path span, .details { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--cf-text-muted) }
+.path strong, .path span, .details { min-width: 0; overflow: hidden; text-overflow: ellipsis }
+/* The folder gives way first. */
+.path strong { flex: none; max-width: 100%; font-weight: 500 }
+.path span, .details { color: var(--cf-text-muted) }
 .details { flex: 1; white-space: nowrap; font-variant-numeric: tabular-nums }
 
 .code { flex: 1; min-height: 0 }
@@ -25,8 +29,10 @@ header { position: sticky; top: 0; left: 0; z-index: 2; flex: none; box-sizing: 
 .sheets { display: flex; flex-direction: column; gap: 16px; padding: 16px }
 .sheet { box-sizing: border-box; width: 100%; border: 1px solid var(--cf-border); background: var(--cf-surface-sunken) }
 
-.log { font-size: 12px; line-height: 20px }
-.log code { display: block; padding: 0 12px; white-space: pre }
+.log, .widest { font-size: 12px; line-height: 20px }
+.log code, .widest code { display: block; padding: 0 12px; white-space: pre }
+/* The rows of a long list take no width of their own, so its longest line does. */
+.widest { height: 0; overflow: hidden; visibility: hidden }
 .log.wraps code { white-space: pre-wrap; overflow-wrap: anywhere }
 
 .grid-table { width: max-content; min-width: 100%; font-size: 12px; line-height: 20px }

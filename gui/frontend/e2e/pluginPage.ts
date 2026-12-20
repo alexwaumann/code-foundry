@@ -25,7 +25,7 @@ export interface FileTarget { path: string; line?: number; endLine?: number }
 export interface Served {
   model: object;
   location: object;
-  /** The data of a read or a watch by its name, or by its name with the path and the etag it is asked for: "git.file a.ts 2". A name that is not here is refused. */
+  /** The data of a read or a watch by its name, or by its name with the path and the etag it is asked for: "git.file a.ts 2". A name that is not here is refused. For an action: why it is refused, as text. */
   answers: Record<string, unknown>;
 }
 
@@ -110,7 +110,8 @@ function host(theme: { scheme: string; slots: Record<string, string> }) {
       if (data.type === "cf:view:read" && args) setTimeout(() => { port.postMessage({ type: "cf:view:response", id, result: served ? answer(command, args) : read(command, args) }); }, 5);
       if (data.type === "cf:view:invoke") {
         self.invoked.push([command, args]);
-        port.postMessage({ type: "cf:view:response", id, result: { ...ok, data: command === "composer.stage" ? { staged: true, threadId: "s-1" } : null } });
+        const refused = served?.answers[command];
+        port.postMessage({ type: "cf:view:response", id, result: typeof refused === "string" ? { ok: false, error: refused, code: "not-found" } : { ...ok, data: command === "composer.stage" ? { staged: true, threadId: "s-1" } : null } });
       }
       if (data.type === "cf:view:unwatchResource") watches.delete(id);
       if (data.type === "cf:view:location" && data.change && served) {
@@ -182,7 +183,7 @@ export async function serve(page: Page, next: Partial<Served>): Promise<void> {
   await page.evaluate((next) => { (window as unknown as HostWindow).pluginHost.serve?.(next); }, next);
 }
 
-/** What the page asked the app to do, in order. All of it succeeds and none of it happens. */
+/** What the page asked the app to do, in order. All of it succeeds, but for what `serve` refuses, and none of it happens. */
 export function invoked(page: Page): Promise<[command: string, args: unknown][]> {
   return page.evaluate(() => (window as unknown as HostWindow).pluginHost.invoked);
 }

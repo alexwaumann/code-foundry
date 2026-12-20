@@ -10,7 +10,7 @@ import { FileList } from "./fileList.js";
 import { FileView } from "./fileView.js";
 import { useLook } from "./layout.js";
 import { count } from "./rows.js";
-import { allChanges, sideName, toCommit } from "./sides.js";
+import { allChanges, baseBranch, sideName, toCommit } from "./sides.js";
 import { Notice, State } from "./states.js";
 import { open, useAct } from "./useAct.js";
 import { useLocation } from "./useLocation.js";
@@ -34,7 +34,7 @@ export function Checkout({ model, given }) {
     const beside = useWidthOver(BESIDE);
     const height = useHeight();
     const look = useLook();
-    const { act, problem } = useAct();
+    const { act, problem, setProblem } = useAct();
     const [query, setQuery] = useDraft("filter", "");
     const [folded, setFolded] = usePreference("folded", null);
     const [commitsOpen, setCommitsOpen] = usePreference("commits", false);
@@ -55,10 +55,12 @@ export function Checkout({ model, given }) {
     // The first file shown is the tab's from here on, or the next one to sort above it takes over.
     useEffect(() => { if (!location.path && found)
         go(at(found)); }, [location.path, found, go]);
-    const checkout = useResource("git.worktree", { project: projectId, worktree }, ["head", "status.base"]);
+    const checkout = useResource("git.worktree", { project: projectId, worktree }, ["head", "branch", "status.base"]);
     const branch = checkout.data?.status?.base;
-    const named = [data?.base, data?.head].find((side) => side?.kind === "merge-base")?.ref ?? branch?.name;
-    const mergeBase = named ?? (checkout.data || checkout.error || error ? "HEAD" : "…");
+    const local = useResource("git.worktrees", checkout.data && !branch ? { project: projectId } : null, ["defaultBranch"]);
+    const waits = checkout.data ? !branch && !local.data && !local.error : !checkout.error && !error;
+    const mergeBase = [data?.base, data?.head].find((side) => side?.kind === "merge-base")?.ref
+        ?? (waits ? "…" : baseBranch(checkout.data ?? {}, local.data?.defaultBranch));
     const names = { base: sideName(base, mergeBase), head: sideName(head, mergeBase), mergeBase };
     const compared = `${names.head} against ${names.base}`;
     const same = `${names.head} and ${names.base} are the same here.`;
@@ -104,5 +106,5 @@ export function Checkout({ model, given }) {
             return shown();
         return _jsxs("div", { className: beside ? "columns" : "stack", children: [!hide.includes("files") && _jsx(FileList, { files: listed.items, current: found?.path, onPick: pick, beside: beside, height: height, query: query, onQuery: setQuery, folded: folded, onFold: setFolded, totals: listed.totals, notes: notes, footHeight: commits.length ? commitsHeight(commits.length, height, beside, commitsOpen) : 0, foot: log && commits.length > 0 && _jsx(CommitList, { log: log, current: visit?.sha, open: commitsOpen, onOpen: setCommitsOpen, onPick: pickCommit, beside: beside, height: height }) }, String(beside)), _jsxs("div", { className: "right", children: [visit && _jsx(CommitBand, { projectId: projectId, worktree: worktree, sha: visit.sha, commit: commits.find(({ commit }) => commit === visit.sha), onUrl: (url) => void act(view.invoke("url.open", { url })) }, visit.sha), shown()] })] });
     }
-    return _jsxs("main", { children: [!hide.includes("compare") && _jsx(CompareBar, { projectId: projectId, base: base, head: head, names: names, wide: beside, look: look, onSides: setSides, onAll: visit ? () => go(allChanges(visit)) : undefined }), problem && _jsx(Notice, { children: problem }), data && error && _jsxs(Notice, { children: ["Refresh failed: ", error] }), body()] });
+    return _jsxs("main", { children: [!hide.includes("compare") && _jsx(CompareBar, { projectId: projectId, base: base, head: head, names: names, wide: beside, look: look, onSides: setSides, onAll: visit ? () => go(allChanges(visit)) : undefined }), problem && _jsx(Notice, { onDismiss: () => setProblem(""), children: problem }), data && error && _jsxs(Notice, { children: ["Refresh failed: ", error] }), body()] });
 }

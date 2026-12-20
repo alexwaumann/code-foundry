@@ -9,7 +9,7 @@ import { FileList } from "./fileList.js";
 import { FileView } from "./fileView.js";
 import { useLook } from "./layout.js";
 import { count } from "./rows.js";
-import { allChanges, sideName, toCommit } from "./sides.js";
+import { allChanges, baseBranch, sideName, toCommit } from "./sides.js";
 import { Notice, State } from "./states.js";
 import { open, useAct } from "./useAct.js";
 import { useLocation } from "./useLocation.js";
@@ -37,7 +37,7 @@ export function Checkout({ model, given }: { model: ViewContext & Required<Pick<
   const beside = useWidthOver(BESIDE);
   const height = useHeight();
   const look = useLook();
-  const { act, problem } = useAct();
+  const { act, problem, setProblem } = useAct();
   const [query, setQuery] = useDraft("filter", "");
   const [folded, setFolded] = usePreference<boolean | null>("folded", null);
   const [commitsOpen, setCommitsOpen] = usePreference("commits", false);
@@ -59,10 +59,12 @@ export function Checkout({ model, given }: { model: ViewContext & Required<Pick<
   // The first file shown is the tab's from here on, or the next one to sort above it takes over.
   useEffect(() => { if (!location.path && found) go(at(found)); }, [location.path, found, go]);
 
-  const checkout = useResource("git.worktree", { project: projectId, worktree }, ["head", "status.base"]);
+  const checkout = useResource("git.worktree", { project: projectId, worktree }, ["head", "branch", "status.base"]);
   const branch = checkout.data?.status?.base;
-  const named = [data?.base, data?.head].find((side) => side?.kind === "merge-base")?.ref ?? branch?.name;
-  const mergeBase = named ?? (checkout.data || checkout.error || error ? "HEAD" : "…");
+  const local = useResource("git.worktrees", checkout.data && !branch ? { project: projectId } : null, ["defaultBranch"]);
+  const waits = checkout.data ? !branch && !local.data && !local.error : !checkout.error && !error;
+  const mergeBase = [data?.base, data?.head].find((side) => side?.kind === "merge-base")?.ref
+    ?? (waits ? "…" : baseBranch(checkout.data ?? {}, local.data?.defaultBranch));
   const names = { base: sideName(base, mergeBase), head: sideName(head, mergeBase), mergeBase };
   const compared = `${names.head} against ${names.base}`;
   const same = `${names.head} and ${names.base} are the same here.`;
@@ -128,7 +130,7 @@ export function Checkout({ model, given }: { model: ViewContext & Required<Pick<
   return <main>
     {!hide.includes("compare") && <CompareBar projectId={projectId} base={base} head={head} names={names} wide={beside} look={look} onSides={setSides}
       onAll={visit ? () => go(allChanges(visit)) : undefined} />}
-    {problem && <Notice>{problem}</Notice>}
+    {problem && <Notice onDismiss={() => setProblem("")}>{problem}</Notice>}
     {data && error && <Notice>Refresh failed: {error}</Notice>}
     {body()}
   </main>;

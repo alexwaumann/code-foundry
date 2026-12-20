@@ -10,6 +10,7 @@ import { fileEditKey, useFileEditStore, type FileEdit } from "@/stores/fileEdit"
 import { applyPluginEvent, usePluginsStore } from "@/stores/plugins";
 import { useMenus } from "@/components/plugin/tabMenu";
 import { useSettingsStore } from "@/stores/settings";
+import { registerFileFindHost } from "@/stores/fileFind";
 import { useUiStore } from "@/stores/ui";
 import { fileTab, type FileTarget } from "@/surfaces/fileTarget";
 import { push, resetSurfaces, surfaces } from "@/test/pluginSurfaceFakes";
@@ -208,6 +209,27 @@ describe("the viewer in the page's place", () => {
     expect(viewers).toEqual({ mounted: 1, gone: 0 });
     fireEvent.click(retry);
     expect(viewers.gone).toBe(1);
+  });
+
+  it("gives the page the line that the editor was at, and no line to follow again", async () => {
+    await opened({ ...file, line: 12, seq: 7 });
+    expect(snapshots().at(-1)).toMatchObject({ draft: null, location: { line: 12, seq: 7 } });
+    const key = fileEditKey("thread:s-1", fileTab(file).id);
+    for (const [line, documents] of [[1140, 2], [3, 3]] as const) {
+      act(() => { useFileEditStore.setState({ sessions: { [key]: { view: {}, path: "/w/src/a.ts" } as FileEdit } }); });
+      await tick();
+      const gone = registerFileFindHost(key, { root: document.body, step: vi.fn(), opened: vi.fn(), finish: vi.fn(), handOff: vi.fn(), place: () => ({ line: line - 1, character: 0 }) });
+      act(() => { useFileEditStore.setState({ sessions: {} }); });
+      gone();
+      await tick();
+      await send(state("live"), page);
+      await tick();
+      // Not the document that has this file at its old place, which is still there for a moment.
+      expect(mounts()).toHaveLength(documents);
+      receive({ type: "cf:view:ready" });
+      await tick();
+      expect(snapshots().at(-1)?.draft).toEqual({ "cf.code": { "/w/src/a.ts": { line, offset: 0, left: 0, reveal: 7 } } });
+    }
   });
 
   it("goes when the plugin is back during an edit only once that ends", async () => {

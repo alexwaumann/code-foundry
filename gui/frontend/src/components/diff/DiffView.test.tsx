@@ -633,6 +633,13 @@ describe("the file's states", () => {
     expect(screen.queryByTestId("code-diff")).toBeNull();
   });
 
+  it("says that something beside the contents changed, for a file that Git lists as modified", async () => {
+    list([file("run.sh", { added: 0, deleted: 0 })]);
+    api.sides.set("run.sh", { old: side({ text: "same\n" }), new: side({ text: "same\n" }), status: "" });
+    await show();
+    expect(screen.getByTestId("diff-none").textContent).toContain("Something else about the file changed, such as its permissions.");
+  });
+
   it("a deleted file has nothing to open; a truncated one says so", async () => {
     list([file("a.ts", { status: "D" })]);
     api.sides.set("a.ts", { old: side({ text: "x\n", truncated: true }), new: side({ present: false }), status: "D" });

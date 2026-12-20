@@ -23,3 +23,9 @@ export function parseRows(text, separator) {
     }
     return rows;
 }
+/** A file's rows as a table. The first one names the columns, and a row that has more cells than it gets columns of its own. */
+export function readTable(path, text) {
+    const [names = [], ...rows] = parseRows(text, /\.tsv$/i.test(path) ? "\t" : ",");
+    const width = rows.reduce((most, row) => Math.max(most, row.length), names.length);
+    return { head: Array.from({ length: width }, (_, i) => names[i] ?? `column ${i + 1}`), rows };
+}

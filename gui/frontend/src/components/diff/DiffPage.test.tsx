@@ -236,6 +236,28 @@ describe("a Diff tab", () => {
     expect(tabNow()?.title).toBe("Staged vs 0000000");
   });
 
+  it("is named after the project's own default branch without a remote, unless that is checked out", async () => {
+    const local = (branch: string, head = "abc") => {
+      act(() => {
+        useProjectsStore.setState((s) => {
+          const web = s.byId.web as ProjectView;
+          return { byId: { web: { ...web, remotes: [], worktrees: web.worktrees.map((w) => ({ ...w, branch, head, status: { ...w.status, baseRef: "" } })) } } };
+        });
+      });
+    };
+    local("feat/demo");
+    await show(diffTab(target()));
+    await live(I);
+    expect(tabNow()?.title).toBe("feat/demo vs main");
+    local("main");
+    await settle();
+    expect(tabNow()?.title).toBe("main vs HEAD");
+    // No commit yet.
+    local("feat/new", "");
+    await settle();
+    expect(tabNow()?.title).toBe("feat/new vs HEAD");
+  });
+
   it("has a thread's words in the app's band, and the way back from what it left out", async () => {
     const framed = target({ thread: "s-2", heading: "Review", note: "Look here", paths: ["src"], hide: ["compare", "files"] });
     await show(diffTab(framed));

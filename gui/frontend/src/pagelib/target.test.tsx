@@ -509,6 +509,67 @@ describe("the place of each target", () => {
     expect(saved()).toEqual([]);
   });
 
+  describe("while an image is to come", () => {
+    async function waiting() {
+      const image = document.body.appendChild(document.createElement("img"));
+      let complete = false;
+      Object.defineProperty(image, "complete", { get: () => complete });
+      onTestFinished(() => { image.remove(); });
+      const page = await opened();
+      page.grow(4000);
+      page.deliver("snapshot", { ...a, instance: "reader/file/file:1:/w/0.md" });
+      page.frame();
+      // The event of that scroll is nobody's.
+      page.frame();
+      expect(window.scrollY).toBe(900);
+      return { ...page, load: () => { complete = true; } };
+    }
+
+    it("keeps the place when the browser scrolls on with the text under it, and saves nothing", async () => {
+      const { deliver, grow, to, frame, load, saved } = await waiting();
+      grow(4700);
+      to(1600);
+      frame();
+      expect(window.scrollY).toBe(900);
+      grow(5000);
+      to(1200);
+      // Also for a reader who is gone before the event comes.
+      deliver("snapshot", next);
+      frame();
+      expect(saved()).toEqual([]);
+      deliver("snapshot", { ...a, instance: "reader/file/file:1:/w/0.md" });
+      frame();
+      expect(window.scrollY).toBe(900);
+      load();
+      frame();
+      to(1200);
+      frame();
+      expect(saved()).toEqual([["0", 1200]]);
+    });
+
+    it("lets the page go to a new location", async () => {
+      const { deliver, view, grow, frame } = await waiting();
+      view.subscribe((s) => { if (s.location) window.scrollTo({ top: s.location.line * 20 }); });
+      grow(4700);
+      deliver("snapshot", { ...a, instance: "reader/file/file:1:/w/0.md", version: 2, location: { line: 60, seq: 1 } });
+      frame();
+      expect(window.scrollY).toBe(1200);
+    });
+
+    it("follows a reader who goes on meanwhile", async () => {
+      const { page, grow, to, frame, saved } = await waiting();
+      to(1000);
+      frame();
+      grow(4700);
+      to(1700);
+      frame();
+      expect(saved()).toEqual([["0", 1000], ["0", 1700]]);
+      page.dispatchEvent(new Event("wheel"));
+      frame();
+      expect(window.scrollY).toBe(1700);
+    });
+  });
+
   it("leaves the page where it scrolled for the new target itself, and saves that", async () => {
     const { deliver, view, frame, saved, to } = await opened();
     to(300);

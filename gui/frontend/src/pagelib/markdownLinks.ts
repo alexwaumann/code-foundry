@@ -1,10 +1,10 @@
 /** Where the links and images of a document on the disk lead, from the folder that it is in. */
 import { client } from "./client";
 
-/** As typed when it is no valid percent-encoding: "100%.png". */
+/** A path's name for "C%23.md" is "C#.md". As typed when it is no valid percent-encoding: "100%.png". */
 export function decoded(text: string): string {
   try {
-    return decodeURI(text);
+    return decodeURIComponent(text);
   } catch {
     return text;
   }
