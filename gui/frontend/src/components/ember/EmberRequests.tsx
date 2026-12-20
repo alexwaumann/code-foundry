@@ -12,6 +12,7 @@ import { focusCiteTarget } from "@/stores/cite";
 import { updateDraft, useDraft } from "@/stores/compose";
 import { useEmberEnabled, useEmberResetId, useEmberStore } from "@/stores/ember";
 import { useThreadStore } from "@/stores/thread";
+import { useAgenda } from "./useAgenda";
 import { EmberFocusContext } from "./useEmberFocus";
 import { FollowUpsLink } from "./EmberAgendaHost";
 import { EmberArchiveLink } from "./EmberArchive";
@@ -134,11 +135,14 @@ function RequestHistory({ threadId, close }: { threadId: string; close: (compose
 export function EmberRequests({ threadId, className }: { threadId: string; className: string }) {
   const [open, setOpen] = useState(false);
   const resetId = useEmberResetId(threadId);
-  const compose = useRef(false);
+  const agenda = useAgenda();
+  const trigger = useRef<HTMLButtonElement>(null);
+  /** Where the keyboard goes once the dialog has closed; the button that opened it without one. */
+  const next = useRef<"compose" | "agenda" | null>(null);
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button type="button" variant="ghost" size="xs" className={className} aria-label="Requests" data-testid="ember-requests">
+        <Button ref={trigger} type="button" variant="ghost" size="xs" className={className} aria-label="Requests" data-testid="ember-requests">
           <History aria-hidden /><span className="cf-ember-action-label">Requests</span>
         </Button>
       </DialogTrigger>
@@ -148,10 +152,15 @@ export function EmberRequests({ threadId, className }: { threadId: string; class
           if (event.currentTarget instanceof HTMLElement) event.currentTarget.querySelector("input")?.focus();
         }}
         onCloseAutoFocus={(event) => {
-          if (compose.current) {
-            event.preventDefault();
-            compose.current = false;
-            focusCiteTarget(threadDraftKey(threadId));
+          const to = next.current;
+          next.current = null;
+          if (!to) return;
+          event.preventDefault();
+          if (to === "compose") focusCiteTarget(threadDraftKey(threadId));
+          else {
+            // The button first: the agenda gives the keyboard back to what had it.
+            trigger.current?.focus({ preventScroll: true });
+            agenda?.show();
           }
         }}>
         <div className="flex items-center gap-3 border-b border-cf-divider bg-linear-to-r from-cf-warning-surface/40 to-transparent p-4">
@@ -164,9 +173,9 @@ export function EmberRequests({ threadId, className }: { threadId: string; class
             <Button size="icon-sm" variant="ghost" aria-label="Close requests"><X /></Button>
           </DialogClose>
         </div>
-        <FollowUpsLink close={() => { setOpen(false); }} />
+        <FollowUpsLink open={() => { next.current = "agenda"; setOpen(false); }} />
         {resetId && <EmberArchiveLink resetId={resetId} />}
-        <RequestHistory threadId={threadId} close={(reply) => { compose.current = reply; setOpen(false); }} />
+        <RequestHistory threadId={threadId} close={(reply) => { next.current = reply ? "compose" : null; setOpen(false); }} />
       </DialogContent>
     </Dialog>
   );

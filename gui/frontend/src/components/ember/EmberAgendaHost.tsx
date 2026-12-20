@@ -42,15 +42,13 @@ export function FollowUpClock({ threadId }: { threadId: string }) {
   );
 }
 
-export function FollowUpsLink({ close }: { close: () => void }) {
+/** In the Requests dialog. `open` closes it and shows the agenda once it has given the keyboard back. */
+export function FollowUpsLink({ open }: { open: () => void }) {
   const agenda = useAgenda();
   const count = useEmberStore((s) => s.board?.followUps?.filter((f) => f.state === "scheduled").length ?? 0);
   if (!agenda) return null;
   return (
-    <Button type="button" variant="ghost" className="mx-4 mt-4 justify-start gap-2 bg-cf-info-surface text-cf-info-text" onClick={() => {
-      close();
-      agenda.show();
-    }}>
+    <Button type="button" variant="ghost" className="mx-4 mt-4 justify-start gap-2 bg-cf-info-surface text-cf-info-text" onClick={open}>
       <CalendarClock aria-hidden />Follow-ups
       <span className="ml-auto text-caption">{count > 0 && String(count) + " upcoming"}</span><ChevronRight aria-hidden />
     </Button>
@@ -74,9 +72,11 @@ export function EmberAgendaHost({ threadId, header, children }: { threadId: stri
   const now = useFollowUpNow();
   const show = useCallback((id = "") => {
     if (!open) origin.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    // Already over the chat: nothing mounts to take the keyboard, and Escape is read in the panel.
+    else if (!pinned) panel.current?.focus({ preventScroll: true });
     select(id);
     setOpen(true);
-  }, [open]);
+  }, [open, pinned]);
   const context = useMemo(() => ({ show, visible: open, selection: open ? selection : "" }), [show, open, selection]);
   function close(restore = true) {
     setOpen(false);
