@@ -146,8 +146,9 @@ static void cfShotSnapshot(void* nsWindow, uintptr_t token, double clip, const c
 				return;
 			}
 			NSRect dest = frame;
-			if (view.isFlipped) dest.origin.y = NSHeight(view.bounds) - NSMaxY(frame);
-			cfShotComposite(token, image, body, cfShotCanvas(page), view.bounds.size, dest);
+			// In the picture's own coordinates, which start at the bottom of the part it has.
+			dest.origin.y = view.isFlipped ? NSMaxY(rect) - NSMaxY(frame) : NSMinY(frame) - NSMinY(rect);
+			cfShotComposite(token, image, body, cfShotCanvas(page), rect.size, dest);
 		}];
 		[config release];
 	}];
@@ -237,7 +238,7 @@ func (s *shotWindow) show(width, height int, req shotPageRequest) error {
 	application.InvokeSync(func() {
 		C.cfShotSize(w.NativeWindow(), C.double(width), C.double(height))
 		in = bool(C.cfShotOrderIn(w.NativeWindow()))
-		if in && req.Page == nil {
+		if in {
 			installPageRouter(w.NativeWindow(), true)
 		}
 	})

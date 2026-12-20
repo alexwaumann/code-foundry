@@ -16,7 +16,7 @@ import { usePageReport } from "./usePageReport";
 import { isNavigation } from "./pageAction";
 import { useThreadPrompt } from "./useThreadPrompt";
 import { callFrontend, requestPageBackend, type PluginPage } from "@/api/plugin";
-import { cancelled, failed, noGesture, pageFailure, tooManyCalls } from "@/api/pageFailure";
+import { cancelled, failed, inBackend, noGesture, pageFailure, tooManyCalls } from "@/api/pageFailure";
 import { watchFrontendResources } from "@/api/pageWatches";
 import { errorMessage } from "@/api/stream";
 import { NativePage, type PageHandle, type PageMessage } from "@/components/files/NativePage";
@@ -501,6 +501,7 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
         || (credential ? !!input && /^[A-Za-z0-9._-]{1,128}$/.test(command) : !!allowed?.includes(command)));
       const given = !!args && typeof args === "object" && !Array.isArray(args) ? args : null;
       const refused = !id ? noCalls
+        : !backend && !known && !credential && !page.bundle?.reads?.length ? inBackend(command, readOnly)
         : !known || !given ? failed("invalid", credential
           ? "a key is named with up to 128 letters, digits, dots, hyphens and underscores, and its request takes one URL"
           : `this plugin has no ${backend ? "request" : readOnly ? "read" : "action"} ${JSON.stringify(command)} for its pages`)

@@ -57,7 +57,7 @@ async function seed(focus: string) {
 }
 
 const noop = () => {};
-const quietCheck: PageCheckTap = { loaded: noop, note: noop, resize: noop, problem: noop, busy: noop, call: noop, stored: noop, attach: () => noop };
+const quietCheck: PageCheckTap = { loaded: noop, fail: noop, note: noop, resize: noop, problem: noop, busy: noop, call: noop, stored: noop, attach: () => noop };
 
 /** Mounts a frame (in pane `paneId`, or in none), recording the key-downs replayed on its iframe. */
 function mount(opts: { paneId?: string | null; onKey?: (k: "Escape") => void; check?: PageCheckTap } = {}) {

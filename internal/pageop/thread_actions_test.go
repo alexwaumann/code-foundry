@@ -32,7 +32,7 @@ func TestComposerStage(t *testing.T) {
 		{name: "in one on no screen", args: map[string]any{"text": "a", "thread": "s-2"}, data: `{"staged":false,"threadId":"s-2"}`},
 		{name: "the longest text", args: map[string]any{"text": strings.Repeat("é", longest), "thread": "s-1"}, data: `{"staged":true,"threadId":"s-1"}`, sent: strings.Repeat("é", longest)},
 		{name: "in one that is gone", args: map[string]any{"text": "a", "thread": "s-1"}, gone: true, code: pageapi.NotFound, text: "thread s-1 not found"},
-		{name: "in none", args: map[string]any{"text": "a"}, code: pageapi.Invalid, text: "needs a thread"},
+		{name: "in none", args: map[string]any{"text": "a"}, code: pageapi.Invalid, text: "needs a thread: pass its id as thread"},
 		{name: "blank", args: map[string]any{"text": " \n", "thread": "s-1"}, code: pageapi.Invalid, text: "is empty"},
 		{name: "too long", args: map[string]any{"text": strings.Repeat("é", longest+1), "thread": "s-1"}, code: pageapi.Invalid, text: "text"},
 		{name: "to send", args: map[string]any{"text": "a", "thread": "s-1", "send": true}, code: pageapi.Invalid, text: "send"},

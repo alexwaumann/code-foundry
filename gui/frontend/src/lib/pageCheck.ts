@@ -55,6 +55,8 @@ export interface PageCheckReport {
   calls: number;
   failure: string;
   shotError: string;
+  /** The document of a self-contained page, which the host's snapshot puts in its place. */
+  documentId?: string;
 }
 
 /** What a document says of itself: its height, and how far the TSX loader got. */
@@ -67,6 +69,8 @@ export interface FrameShape {
 export interface PageCheckTap {
   /** The frame's `load`. */
   loaded: () => void;
+  /** There is no render, and why: the check ends. */
+  fail: (reason: string) => void;
   /** A document answered a ping (`cf:here`, with its seq) or the loader ended (`cf:loader`). */
   note: (n: FrameShape & { seq?: number }) => void;
   /** The page asked for its height (`cf:resize`). */
@@ -78,8 +82,9 @@ export interface PageCheckTap {
   call: () => void;
   /** The page wrote its cf.storage (kept in the check, never saved). */
   stored: () => void;
-  /** The frame hands the check a way to ping its document; returns the detach. */
-  attach: (ping: (seq: number) => void) => () => void;
+  /** The frame hands the check a way to ping its document, and the document's id when it is one
+   * of its own (NativePage); returns the detach. */
+  attach: (ping: (seq: number) => void, documentId?: string) => () => void;
 }
 
 /** A frame script's `cf:script-error` (internal/preview/frame.js) as a problem; null for any other message. */
@@ -142,6 +147,7 @@ export class PageCheck implements PageCheckTap {
   private calls = 0;
   private readonly problems = new Map<string, CheckProblem>();
   private ping: ((seq: number) => void) | null = null;
+  private documentId = "";
   private seq = PING_BASE;
   /** The last ping's seq and whether it was answered, while one is out. */
   private pinging: { seq: number; at: number; answered: boolean } | null = null;
@@ -226,8 +232,9 @@ export class PageCheck implements PageCheckTap {
     this.touch();
   }
 
-  attach(ping: (seq: number) => void): () => void {
+  attach(ping: (seq: number) => void, documentId = ""): () => void {
     this.ping = ping;
+    this.documentId = documentId;
     return () => {
       if (this.ping === ping) this.ping = null;
     };
@@ -283,6 +290,7 @@ export class PageCheck implements PageCheckTap {
       calls: this.calls,
       failure,
       shotError: "",
+      ...(this.documentId && { documentId: this.documentId }),
     });
   }
 }

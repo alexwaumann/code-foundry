@@ -9,9 +9,11 @@ notifications, skills and updates in `app.md`. All of them are there for
 [a Go backend](#in-the-backend-go) and [in a terminal](#in-a-terminal) too, with the same
 arguments, fields and codes.
 
-Every page has these two calls, with the same names, arguments and results: `cfView.read` and
-`cfView.watch` in a plugin's page and a self-contained file, `cf.read` and `cf.watch` there too
-and in every page with `/cf/v1/bridge.js` (the code-foundry-pages skill).
+These two calls have the same names, arguments and results in every page that has them:
+`cfView.read` and `cfView.watch` in a frontend-only plugin's page and a self-contained file,
+`cf.read` and `cf.watch` there too and in every page with `/cf/v1/bridge.js` (the
+code-foundry-pages skill). A page of a plugin with a backend (`exec`) has none: they fail with
+`invalid`. [Read in Go](#in-the-backend-go) and send the page a model (`pages.md`).
 
 ## Pull requests and repositories
 
@@ -273,7 +275,7 @@ app may have more: treat one you do not know as `failed`.
 | `timeout` | No answer in time. What an action started may still happen. | Show `error`. A watch tries again by itself. Never repeat an action by yourself. |
 | `cancelled` | The page ended the call (its `signal`). | Nothing. |
 | `declined` | The user was asked and said no. | Not an error: put the button back. Do not ask again by yourself. |
-| `gesture` | An action without a click or key press in the page just before. | Start it from the click. |
+| `gesture` | An action without a click or key press in the page just before: 2 seconds in a plugin's page and a self-contained file, which take one action for each, and 5 in a page with `/cf/v1/bridge.js`. | Start it from the click, and a second one from a click of its own. |
 | `untrusted` | The user does not trust the page, or not any more. | Nothing to do: the app shows how to trust it. |
 | `failed` | Anything else. | Show `error`, and a watch's `data` with it. |
 

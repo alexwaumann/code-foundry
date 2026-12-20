@@ -49,3 +49,29 @@ it("waits for the first value of a watch, a read and fonts before measuring a cu
     vi.useRealTimers();
   }
 });
+
+it("says what it refuses itself to whoever checks the page, and to nobody else", async () => {
+  const page = new EventTarget();
+  const { Channel, post, receive } = testPageChannel();
+  const bridge = { postMessage: vi.fn() } as unknown as { cfView: {
+    watch: (name: string, args: object, listener: (value: unknown) => void) => void;
+    read: (name: string) => Promise<unknown>;
+    invoke: (name: string) => Promise<unknown>;
+  } };
+  const doc = { currentScript: { hasAttribute: (name: string) => name === "data-artifact" }, querySelector: () => null, readyState: "complete", fonts: { ready: Promise.resolve() }, documentElement: { style: {}, scrollHeight: 740 } };
+  // oxlint-disable-next-line typescript/no-implied-eval
+  const run = new Function("window", "MessageChannel", "document", "innerHeight", "addEventListener", "requestAnimationFrame", client) as (...args: unknown[]) => void;
+  run(bridge, Channel, doc, 500, page.addEventListener.bind(page), () => 0);
+  const refused = () => post.mock.calls.map(([m]) => m as { type: string; call?: string }).filter((m) => m.type === "cf:view:refused").map((m) => m.call);
+  const snapshot = { theme: {}, reads: ["thread.list"], commands: ["pr.merge"] };
+  receive("snapshot", { ...snapshot, capture: true, version: 1 });
+  await bridge.cfView.read("thraed.list");
+  await bridge.cfView.invoke("thread.send");
+  bridge.cfView.watch("thraed.list", {}, () => {});
+  expect(refused()).toEqual(['cf.read("thraed.list")', "thread.send", 'cf.watch("thraed.list")']);
+  receive("ping", { id: 7 });
+  expect(post).toHaveBeenLastCalledWith({ type: "cf:view:pong", id: 7, height: 740 });
+  receive("snapshot", { ...snapshot, version: 2 });
+  await bridge.cfView.invoke("thread.send");
+  expect(refused()).toHaveLength(3);
+});

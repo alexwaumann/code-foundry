@@ -110,7 +110,28 @@ func TestViewInline(t *testing.T) {
 		{name: "a self-contained page has no cf.run", uctx: inThread, args: map[string]string{"path": "/wt/docs/page.html"}, windows: 1,
 			contents: "<!-- cf:artifact v1 -->" + good + `<script>cf.watch("pr.dashboard", {}, draw); cf.run("thread.list")</script>`,
 			wantReq:  &v1.ShowThreadHtmlRequest{ThreadId: "s-aaaaaaaaaaa1", Path: "/wt/docs/page.html"},
-			wantMsg:  "shown docs/page.html in thread Usage week", wantWarn: []string{command.WarnNoBridge}},
+			wantMsg:  "shown docs/page.html in thread Usage week", wantWarn: []string{command.WarnSelfContainedCalls}},
+		{name: "a self-contained page with the theme, React and @cf/ui, as it has them", uctx: inThread, args: map[string]string{"path": "/wt/docs/page.html"}, windows: 1,
+			contents: "<!-- cf:artifact v1 -->" + `<link rel="stylesheet" href="cf-sdk://v1/ui.css"><style>p { color: var(--cf-text) }</style><div id="app" class="min-h-[420px]"></div>` +
+				`<script type="module">import { createRoot } from "react-dom/client"; import { Button } from "@cf/ui"; cfView.watch("thread.list", {}, draw)</script>`,
+			wantReq: &v1.ShowThreadHtmlRequest{ThreadId: "s-aaaaaaaaaaa1", Path: "/wt/docs/page.html"},
+			wantMsg: "shown docs/page.html in thread Usage week"},
+		{name: "a self-contained page with nothing of the app", uctx: inThread, args: map[string]string{"path": "/wt/docs/page.html"}, windows: 1,
+			contents: "<!-- cf:artifact v1 -->" + `<p>hi</p>`,
+			wantReq:  &v1.ShowThreadHtmlRequest{ThreadId: "s-aaaaaaaaaaa1", Path: "/wt/docs/page.html"},
+			wantMsg:  "shown docs/page.html in thread Usage week"},
+		{name: "@cf/ui without its stylesheet in a self-contained page", uctx: inThread, args: map[string]string{"path": "/wt/docs/page.html"}, windows: 1,
+			contents: "<!-- cf:artifact v1 -->" + `<script type="module">import { Button } from "@cf/ui"</script>`,
+			wantReq:  &v1.ShowThreadHtmlRequest{ThreadId: "s-aaaaaaaaaaa1", Path: "/wt/docs/page.html"},
+			wantMsg:  "shown docs/page.html in thread Usage week", wantWarn: []string{command.WarnSelfContainedUICSS}},
+		{name: "TSX in a self-contained page, which has no loader", uctx: inThread, args: map[string]string{"path": "/wt/docs/page.html"}, windows: 1,
+			contents: "<!-- cf:artifact v1 -->" + `<script type="text/tsx">const App = () => <div/></script>`,
+			wantReq:  &v1.ShowThreadHtmlRequest{ThreadId: "s-aaaaaaaaaaa1", Path: "/wt/docs/page.html"},
+			wantMsg:  "shown docs/page.html in thread Usage week", wantWarn: []string{command.WarnSelfContainedTSX}},
+		{name: "the bridge's script in a self-contained page", uctx: inThread, args: map[string]string{"path": "/wt/docs/page.html"}, windows: 1,
+			contents: "<!-- cf:artifact v1 -->" + `<script src="/cf/v1/bridge.js"></script><script>cf.ready.then(draw)</script>`,
+			wantReq:  &v1.ShowThreadHtmlRequest{ThreadId: "s-aaaaaaaaaaa1", Path: "/wt/docs/page.html"},
+			wantMsg:  "shown docs/page.html in thread Usage week", wantWarn: []string{command.WarnSelfContainedCalls}},
 		{name: "setInterval in a page that calls cf.run", uctx: inThread, args: map[string]string{"path": "/wt/docs/page.html"}, windows: 1,
 			contents: `<link rel="stylesheet" href="/cf/theme.css"><script src="/cf/v1/bridge.js"></script>` + `<script>async function load() { await cf.run("thread.list") } setInterval(load, 5000)</script>`,
 			wantReq:  &v1.ShowThreadHtmlRequest{ThreadId: "s-aaaaaaaaaaa1", Path: "/wt/docs/page.html"},
@@ -180,6 +201,10 @@ func TestViewInline(t *testing.T) {
 		{name: "shown in an earlier turn: a card, and a warning", uctx: inThread, args: map[string]string{"path": "/wt/docs/page.html"}, windows: 1, earlier: "html-0",
 			wantReq: &v1.ShowThreadHtmlRequest{ThreadId: "s-aaaaaaaaaaa1", Path: "/wt/docs/page.html"},
 			wantMsg: "shown docs/page.html in thread Usage week", wantWarn: []string{fmt.Sprintf(command.WarnShownBefore, "html-0")}},
+		{name: "shown in an earlier turn, with a mistake in the file", uctx: inThread, args: map[string]string{"path": "/wt/docs/page.html"}, windows: 1, earlier: "html-0",
+			contents: "<p>hi</p>",
+			wantReq:  &v1.ShowThreadHtmlRequest{ThreadId: "s-aaaaaaaaaaa1", Path: "/wt/docs/page.html"},
+			wantMsg:  "shown docs/page.html in thread Usage week", wantWarn: []string{command.WarnNoResize, fmt.Sprintf(command.WarnShownBefore, "html-0")}},
 		{name: "--again: a second card on purpose, no warning", uctx: inThread, args: map[string]string{"path": "/wt/docs/page.html", "again": "true"}, windows: 1, earlier: "html-0",
 			wantReq: &v1.ShowThreadHtmlRequest{ThreadId: "s-aaaaaaaaaaa1", Path: "/wt/docs/page.html", Again: true},
 			wantMsg: "shown docs/page.html in thread Usage week"},
@@ -224,8 +249,13 @@ func TestViewInline(t *testing.T) {
 			if got.String() != tt.wantReq.String() {
 				t.Errorf("ShowHtml request = %v, want %v", got, tt.wantReq)
 			}
-			if msg, next, _ := strings.Cut(res.Message, "\n"); msg != tt.wantMsg || !strings.HasPrefix(next, "static checks: ") {
-				t.Errorf("message = %q, want %q and the next step", res.Message, tt.wantMsg)
+			// The next step counts what is wrong with the file, not that it was shown before.
+			checks := tt.wantWarn
+			if tt.earlier != "" && len(checks) > 0 {
+				checks = checks[:len(checks)-1]
+			}
+			if msg, next, _ := strings.Cut(res.Message, "\n"); msg != tt.wantMsg || next != command.NextCheckLine(tt.args["path"], len(checks)) {
+				t.Errorf("message = %q, want %q and the next step after %d warnings", res.Message, tt.wantMsg, len(checks))
 			}
 			out, ok := res.JSON.(command.InlineResult)
 			if !ok || out.Item != "html-1" || out.Thread != "s-aaaaaaaaaaa1" || (out.Panel != nil) != tt.wantPanel || out.Reused != (tt.shown && tt.args["again"] == "") {

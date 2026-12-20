@@ -49,6 +49,11 @@ export interface PageChecked {
     "storageWrites": number;
     "calls": number;
     "failure": string;
+
+    /**
+     * DocumentID is the view a self-contained page ran in, beside the shot page's own.
+     */
+    "documentId"?: string;
 }
 
 /**

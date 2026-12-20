@@ -97,7 +97,9 @@ it("sends an artifact's early reads at once and holds a plugin's until it is con
   plugin.receive("response", { id: 1, result });
   await expect(early).resolves.toEqual(result);
   await expect(sdk.read("pr.branch", { repo: "a/b", branch: "b".repeat(8192) })).resolves.toMatchObject({ ok: false, code: "invalid" });
-  expect(post).toHaveBeenCalledTimes(1);
+  // The shell hears that it was refused, for a check of the page.
+  expect(post).toHaveBeenCalledTimes(2);
+  expect(post).toHaveBeenLastCalledWith(expect.objectContaining({ type: "cf:view:refused", call: 'cf.read("pr.branch")', code: "invalid" }));
 });
 
 it("forwards an artifact's explicit thread id without adding a caller", async () => {

@@ -7,6 +7,7 @@ import { PageCallFailureSchema } from "@/gen/codefoundry/v1/plugin_pb";
 import type { CommandView } from "@/api/command";
 import { documentFetch } from "@/api/documentFetch";
 import { credentialFetch, pageCredential } from "@/api/pageCredential";
+import { inBackend } from "@/api/pageFailure";
 import { wakeAllStreams } from "@/api/stream";
 import { callFrontend, pagePreferences, reportPageErrors, requestPageBackend, type PluginPage, type PluginStateView, type PluginView, type SurfacePhaseView, type SurfaceUpdateView } from "@/api/plugin";
 import { ConfirmDialog } from "@/components/confirm/ConfirmDialog";
@@ -1142,6 +1143,24 @@ describe("custom plugin pages", () => {
     expect(await call("read", 4, "pr.viewer")).toEqual(refused('read "pr.viewer"'));
     expect(await call("watchResource", 5, "pr.viewer")).toEqual(refused('read "pr.viewer"'));
     expect(await call("invoke", 6, "thread.archive")).toEqual(refused('action "thread.archive"'));
+  });
+
+  it("tells the page of a plugin with a backend that Go reads and acts for it", async () => {
+    enable();
+    render(<PluginSurface tab={makeTab("plugin.hello.demo", "Hello Demo")} />);
+    await tick();
+    vi.mocked(pagePreferences).mockResolvedValue({ state: "", shared: "" });
+    await send(
+      { kind: "state", instance: INSTANCE, phase: "live", message: "", pluginState: "running" },
+      pageAt(2, { key: "custom", title: "Review", html, preferencesId: "key", bundle: { entry: "ui/index.html", assets: {}, reads: [], commands: [] } }),
+    );
+    const doc = mount();
+    receive(doc, { type: "cf:view:ready" });
+    await waitFor(() => { expect(lastPost()?.data).toMatchObject({ type: "cf:view:snapshot" }); });
+    receive(doc, { type: "cf:view:read", id: 1, command: "pr.branch", version: 2, args: {} });
+    expect(lastPost()?.data).toEqual({ type: "cf:view:response", id: 1, result: inBackend("pr.branch", true) });
+    receive(doc, { type: "cf:view:invoke", id: 2, command: "thread.pin", version: 2, args: {} }, true);
+    expect(lastPost()?.data).toEqual({ type: "cf:view:response", id: 2, result: inBackend("thread.pin", false) });
   });
 
   it("parks the document without input, suspends reads and resumes the same subscription", async () => {

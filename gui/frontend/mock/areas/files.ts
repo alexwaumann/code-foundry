@@ -215,6 +215,8 @@ function inlineCommand(world: World): CommandEntry {
       } catch {
         warnings = [];
       }
+      // What is said of the showing is no check of the file.
+      const checks = warnings.length;
       if (res.earlierItemId && !again) warnings.push(WARN_SHOWN_BEFORE.replace("%s", res.earlierItemId));
       let msg = `shown ${out.path} in thread ${name}`;
       if (out.reused) {
@@ -237,7 +239,7 @@ function inlineCommand(world: World): CommandEntry {
       if (warnings.length > 0) out.warnings = warnings;
       // InlineResult's field order.
       const json = { threadId: out.thread, itemId: out.item, path: out.path, ...(out.panel ? { panel: out.panel } : {}), ...(out.reused ? { reused: true } : {}), warnings: out.warnings ?? [] };
-      msg += `\n${nextCheckLine(path, warnings.length)}`;
+      msg += `\n${nextCheckLine(path, checks)}`;
       return { message: msg, resultJson: JSON.stringify(json), warnings };
     },
   });

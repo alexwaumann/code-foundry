@@ -12,12 +12,12 @@ What they all do: every `cf.watch` shows the `error` of a result that is not `ok
 it has, which is then the last one that may still be right;
 every call's `ok: false` is shown where it happened (its `error`); a decline (`declined`)
 is the user's no, shown muted with the button back, never in the error colour; a success
-is said in the page's own words from `json`, never the CLI's `text` sentence.
+is said in the page's own words from `data`, never the CLI's sentence in `message`.
 
 ## A dashboard with an action: open PRs, merge the green ones (React)
 
 `cf.watch` gives the selected fields now and after a change of one of them: no polling. The
-merge runs from the button's click; the app asks the user before it merges, and `head-sha`
+merge runs from the button's click; the app asks the user before it merges, and `headSha`
 refuses a PR that moved since the page drew it. Once it is merged the watch leaves it out, and its
 row goes. Each row keeps its own state, so a merge in flight or a decline stays on its row while the
 list updates.
@@ -108,7 +108,7 @@ list updates.
 ```
 
 Keep one button per PR: `pr.merge` asks each time, and a page has one question open at a
-time, so a loop over several gets one of them asked and the rest refused `invalid`.
+time, so a loop over several gets one of them asked and the rest refused `unavailable`.
 
 ## Something small in plain HTML: one live figure
 

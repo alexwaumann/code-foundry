@@ -29,6 +29,7 @@ function tap() {
     };
   const t: PageCheckTap = {
     loaded: rec("loaded"),
+    fail: rec("fail"),
     note: rec("note"),
     resize: rec("resize"),
     problem: rec("problem"),

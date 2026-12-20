@@ -121,20 +121,25 @@ same for every plugin page and trusted HTML file. An empty optional field is lef
 | The other `git.*` reads | One checkout, its diff, files, commits, branches. See `git.md`. |
 | `pr.checks` | `{ repo: "owner/repo", number: 123 }`. Omit both fields to use the linked thread's pull request. Also to watch. |
 
+Only a frontend-only plugin's page and a self-contained file have these reads and the commands below.
+In a plugin with a backend, Go reads, watches and acts for the page
+([how](#pair-a-packaged-frontend-with-a-go-backend)).
+
 `reads.md` has the reads of pull requests and repositories, how to watch a value, how to get only the fields you
 show (`select`), and what a failed read means.
 
 A thread can have several `checkouts` (see `git.md`). `worktreePath` is the folder it runs in.
 
-Call `view.invoke(name, args)` directly from a click or key press. The app allows one
-action per gesture. The host supplies the linked thread. A page cannot set
+Call `view.invoke(name, args)` directly from a click or key press, within 2 seconds of it. The app
+allows one action per click: a second one, also in a `Promise.all`, fails with `gesture`. Give it
+a click of its own, or have a backend do them all in one request. The host supplies the linked thread. A page cannot set
 the linked thread ID or pass extra CLI flags.
 
 | Command | Arguments |
 | --- | --- |
 | `thread.rename` | `{ name: "New title" }` |
 | `thread.pin` | `{ pinned: true }` or `{ pinned: false }`. Changes the app's sidebar. |
-| `thread.archive` | `{ archived: false }` brings the linked thread back. Archives it if left out. |
+| `thread.archive` | `{}`. The thread's tabs close with it, this page too, so offer no Undo here. |
 
 `read`, `watch`, `invoke` and `fetch` give `{ ok: true, data, message? }` or
 `{ ok: false, code, error }`, never a rejection, and are the same in an HTML page's `window.cf`
@@ -198,7 +203,7 @@ button.onclick = async () => {
   button.disabled = true
   try {
     const result = await cfView.invoke("pr.checkbox", {
-      repo, number, index: 0, text: firstItem.source, checked: true
+      repo, number, index: 0, text: firstItem.text, checked: true
     })
     statusLine.textContent = result.ok ? result.message : result.error
   } finally {
@@ -279,12 +284,12 @@ components and type roles, Lucide React icons and the following `@cf/view` expor
 | --- | --- |
 | `view` | The same client as `window.cfView`. Read `view.getSnapshot()` for the current snapshot or null before mounting. |
 | `useView<Model>()` | React snapshot or null. The default model is the scope context. Pass the model type for an executable-backed document. |
-| `useResource(name, args, select)` | A value of the app that stays current: threads, PRs, files, Git. Select the fields you draw, in the component that draws them (`reads.md`). |
+| `useResource(name, args, select)` | Not with a backend. A value of the app that stays current: threads, PRs, files, Git. Select the fields you draw, in the component that draws them (`reads.md`). |
 | `useThreads()`, `useThread(id)` | Threads with all their fields, the archived ones too (`archivedAt`). `useThreads()` gives `{ items, more, total }`: up to 1000 active and 1000 archived ones in `items`, and `more` when there are others, which `items` lacks. A thread that is archived or brought back is one row all along, and counts once. Null while loading; `useThread` is undefined for a missing ID. To draw a few fields, or other threads, use `useResource("thread.list", …)`. |
 | `VirtualList` | Pass `label`, `items` (unique string IDs), `renderItem(id, index)` and an optional `estimateSize` in CSS pixels. Rows scroll with the document and measure their own height. Set `activeItem` to keep a keyboard target mounted outside the visible range. |
 | `useFile`, `useFileUrl`, `Code` | Read and draw a [file](files.md#a-file-in-react). |
 | `Diff`, `useComparison`, `usePullRequestDiff` | Read and draw a [diff](git.md#draw-a-diff). |
-| `Markdown` | Pass `text`. See [files](files.md) and [images and links](navigation.md#pr-detail-links). `onTask(item, checked)` receives the zero-based index and original text in `item`. Map indices to booleans in `taskOverrides` while saving. Clear on source change. |
+| `Markdown` | Pass `text`. See [files](files.md) and [images and links](navigation.md#pr-detail-links). `onTask(item, checked)` receives the zero-based index and original text in `item`. While saving, `taskOverrides` is a `Map<number, boolean>` from index to checked, never a plain object. Clear it on source change. |
 | `copyText(text)` | Copies text on a click or key press. See [files](files.md). |
 | `usePreference(key, initial)` | A saved JSON value and setter. Keys share 8 KiB per page and context. |
 | `useSharedPreference(key, initial)` | The same for [all targets](views.md#keep-a-choice-for-all-files). |
@@ -391,6 +396,14 @@ and a linked detail can share a document or use different ones.
 }
 ```
 
+A page of a plugin with `exec` has no reads, watches or actions of the app: `cfView.read`, `watch`
+and `invoke`, and with them `useResource`, `useThreads`, `useThread` and the hooks for files and
+diffs, fail with `invalid`, and the snapshot's `reads` and `commands` are empty. Follow the
+app in Go (`pluginsdk.Watch`, [reads.md](reads.md#in-the-backend-go)), send the page what it shows
+as its model, and run commands with `Host.Invoke` when the page calls `act` or `request`. `fetch`,
+`credentials`, `dialogs`, preferences and drafts work as in any page. A plugin that only shows
+and changes what the app has needs no `exec`.
+
 Register a Go surface factory for each ID. The board opens without a thread.
 The run gets its link in `open.Context.ThreadID`. Use the Go SDK for watches,
 secrets and host operations. Send a new model and the operations
@@ -440,6 +453,8 @@ if input.Count == nil || *input.Count < 0 || *input.Count > 999999 {
 The pointer distinguishes zero from missing input. Decoding rejects unknown
 fields. Check business rules in Go and use the opened surface for the target.
 Return JSON for the caller and publish changes for everyone with `Host.UpdatePage`.
+The new model can reach the page a moment after its `request` or `act` has resolved: draw from
+`subscribe` or `useView`, and take what you need at once from the reply, not from `getSnapshot()`.
 Keep secrets out of the model, reply and errors. See the Minimal starter for
 the full handler, including how it updates state under a lock.
 

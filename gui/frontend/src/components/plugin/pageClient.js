@@ -113,6 +113,21 @@
       call.start();
     }
   }
+  /** @param {"read" | "watch"} method @param {string} name */
+  const named = (method, name) => "cf." + method + "(" + JSON.stringify(name) + ")";
+  // Only a page without a process behind it calls the app itself. The same words as inBackend of api/pageFailure.ts.
+  const withBackend = () => !artifact && !!snapshot && !snapshot.reads.length;
+  /** @param {string} name @param {boolean} read */
+  const inBackend = (name, read) => failure("invalid", read
+    ? "a page of a plugin with a backend cannot read the app itself: read or watch " + JSON.stringify(name) + " in Go (pluginsdk.Watch) and send the page what it shows as its model (Host.UpdatePage)"
+    : "a page of a plugin with a backend cannot run the app's actions itself: run " + JSON.stringify(name) + " in Go (Host.Invoke), in the page action or request that the page calls");
+  // A call that is refused here is one the shell never hears of, and a check of the page lists it.
+  // Before the snapshot the page does not know whether this is one.
+  /** @template {Reply} T @param {string} call @param {T} result @returns {T} */
+  function refused(call, result) {
+    if (!snapshot || capture) send("refused", { call, code: result.ok ? "" : result.code, error: result.ok ? "" : result.error });
+    return result;
+  }
   /** @typedef {import("../../pagelib/view").CallOptions} CallOptions */
   // A call whose options are not { signal } is refused, as read and invoke refuse them.
   /** @param {unknown} options @param {() => Promise<Reply>} run @returns {Promise<Reply>} */
@@ -132,16 +147,17 @@
       const allowed = type === "read" ? snapshot?.reads : type === "request" ? snapshot?.requests : snapshot?.commands;
       return type === "dialog" ? !artifact && !capture
         : type === "dictate" ? !artifact && !capture && snapshot?.controls?.dictation
-        : credential ? !capture
+        : credential ? artifact || !capture
         : !snapshot || allowed?.includes(command);
     };
     // A name that is wrong stays wrong. What needs a page on screen works in another place.
-    const unavailable = () => type === "read" ? failure("invalid", "there is no read " + JSON.stringify(command))
+    const unavailable = () => (type === "read" || type === "invoke") && withBackend() ? inBackend(command, type === "read")
+      : type === "read" ? failure("invalid", "there is no read " + JSON.stringify(command))
       : type === "invoke" ? failure("invalid", "there is no action " + JSON.stringify(command))
       : type === "request" ? failure("invalid", "the page's backend declares no request " + JSON.stringify(command))
       : failure("unavailable", "this is not available here");
     if (credential && (typeof command !== "string" || !/^[A-Za-z0-9._-]{1,128}$/.test(command))) return Promise.resolve(failure("invalid", "the key of a credential is at most 128 letters, digits, dots, dashes and underscores"));
-    if (connected() && !available()) return Promise.resolve(unavailable());
+    if (connected() && !available()) return Promise.resolve(refused(type === "read" ? named("read", command) : command, unavailable()));
     const waits = read || !connected();
     const asks = { type, command, args, select };
     const like = read && parked ? [...line].find(call => common.same(call.asks, asks)) : undefined;
@@ -188,7 +204,7 @@
       const start = () => {
         clearTimeout(timer);
         if (!available()) {
-          finish(unavailable());
+          finish(refused(type === "read" ? named("read", command) : command, unavailable()));
           return;
         }
         id = ++seq;
@@ -337,7 +353,7 @@
     const { id } = at;
     const { failure: wrong } = common.checked(at.name, at.args, { select: at.select }, limits.readArgs);
     if (wrong || !snapshot.reads.includes(at.name)) {
-      told([{ id, result: wrong ?? failure("invalid", "there is no resource " + JSON.stringify(at.name)), ended: true }]);
+      told([{ id, result: refused(named("watch", at.name), wrong ?? (withBackend() ? inBackend(at.name, true) : failure("invalid", "there is no resource " + JSON.stringify(at.name)))), ended: true }]);
       return;
     }
     if (capture) loading.add("resource:" + String(id));
@@ -641,7 +657,7 @@
       };
       let stop = () => {};
       const checked = common.checked(name, args, options, limits.readArgs);
-      if (checked.failure) hear(checked.failure);
+      if (checked.failure) hear(refused(named("watch", name), checked.failure));
       else stop = listen(common.watchKey(name, checked.args, options?.select), hear, true);
       returned = true;
       return () => {
@@ -674,12 +690,12 @@
     /** @param {string} name @param {object} [given] @param {import("../../pagelib/view").ReadOptions<string>} [options] */
     read(name, given, options) {
       const { args, failure: wrong } = common.checked(name, given, options, limits.readArgs);
-      return wrong ? Promise.resolve(wrong) : call("read", name, args, options?.signal, { select: options?.select });
+      return wrong ? Promise.resolve(refused(named("read", name), wrong)) : call("read", name, args, options?.signal, { select: options?.select });
     },
     /** @param {string} name @param {object} [given] @param {import("../../pagelib/view").InvokeOptions} [options] */
     invoke(name, given, options) {
       const { args, failure: wrong } = common.checked(name, given, options, limits.invokeArgs);
-      return wrong ? Promise.resolve(wrong) : call("invoke", name, args, options?.signal, { yes: options?.yes === true });
+      return wrong ? Promise.resolve(refused(name, wrong)) : call("invoke", name, args, options?.signal, { yes: options?.yes === true });
     },
     /** @param {string} name @param {object} input @param {CallOptions} [options] */
     request(name, input, options) {
@@ -841,7 +857,7 @@
       selection = msg.selection;
       try { item.onSelect(); } finally { selection = ""; }
     } else if (msg?.type === "cf:view:ping") {
-      send("pong", { id: msg.id });
+      send("pong", { id: msg.id, ...(capture && { height: (document.scrollingElement || document.documentElement).scrollHeight }) });
     } else if (msg?.type === "cf:view:result") {
       const act = pending.get(msg.id);
       pending.delete(msg.id);
@@ -1003,7 +1019,10 @@
   function draws() {
     if (!started || !snapshot || drawn) return;
     const broken = capture && held.find(problem => !problem.remote);
-    if (broken) failed(broken);
+    if (broken) {
+      failed(broken);
+      held = held.filter(problem => problem !== broken);
+    }
     requestAnimationFrame(() => { requestAnimationFrame(draw); });
     // A hidden document gets no frames.
     setTimeout(draw, 1000);

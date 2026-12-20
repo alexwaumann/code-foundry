@@ -22,7 +22,7 @@ export function stageCommands(world: World): CommandEntry[] {
         // Go counts runes: code points, as Array.from does.
         const n = Array.from(text).length;
         if (n > STAGE_MOST) throw new CommandError("invalid", `is ${String(n)} characters, more than ${String(STAGE_MOST)}`);
-        if (!id) throw new CommandError("invalid", "needs a thread (--thread, or run it inside a thread)");
+        if (!id) throw new CommandError("invalid", "needs a thread: pass its id as thread (--thread in the CLI, or run it inside a thread)");
         world.thread(id);
         const windows = world.clients.windows();
         let staged = false;

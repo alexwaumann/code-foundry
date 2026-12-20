@@ -41,7 +41,7 @@ func firstArbitraryClass(text string) string {
 }
 
 // arbitraryWithoutRuntime reports whether the page uses an arbitrary class and does not load
-// the Tailwind runtime, which alone makes them.
+// the Tailwind runtime, which alone makes them. A self-contained page cannot load the app's.
 func arbitraryWithoutRuntime(p page) bool {
-	return !strings.Contains(p.text, pagelib.TailwindPath) && firstArbitraryClass(p.text) != ""
+	return !p.self && !strings.Contains(p.text, pagelib.TailwindPath) && firstArbitraryClass(p.text) != ""
 }
