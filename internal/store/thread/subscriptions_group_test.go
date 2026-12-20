@@ -12,9 +12,12 @@ import (
 )
 
 // newGroupEnv is n children of one parent in wake group g, all working.
+// The batch window moves only when the test ends it (endWindow), so what one window holds
+// does not depend on how fast the machine runs the steps.
 func newGroupEnv(t *testing.T, n int) *batchEnv {
 	t.Helper()
-	b := &batchEnv{env: newEnv(t, func(o *Options) { o.WakeBatch = 20 * time.Millisecond })}
+	clock := newManualClock()
+	b := &batchEnv{env: newEnv(t, func(o *Options) { o.WakeBatch = groupWindow }, withManualClock(clock)), clock: clock}
 	b.parent = b.stopped("parent")
 	for i := range n {
 		k := b.stopped("c" + string(rune('0'+i)))
@@ -30,9 +33,21 @@ func newGroupEnv(t *testing.T, n int) *batchEnv {
 	return b
 }
 
-// quiet waits out a batch window and says how many wake messages the parent got.
+const groupWindow = 20 * time.Millisecond
+
+// endWindow ends the batch window: what the steps before it queued goes out.
+func (b *batchEnv) endWindow() { b.clock.Advance(groupWindow) }
+
+// quiet ends the batch window, waits until all that it let go is delivered, and says how
+// many wake messages the parent got (a wake held for its group is held as the window ends).
+// With the wall clock (an env made by hand), it waits out a window.
 func (b *batchEnv) quiet() int {
-	time.Sleep(120 * time.Millisecond)
+	if b.clock == nil {
+		time.Sleep(120 * time.Millisecond)
+	} else {
+		b.endWindow()
+		b.waitDrained(b.parent.ID)
+	}
 	return len(wakes(b.items(b.parent.ID).Items))
 }
 
@@ -45,6 +60,7 @@ func TestGroupWakeWaitsForTheLastThread(t *testing.T) {
 		t.Fatalf("%d wakes while one works", n)
 	}
 	b.setStep(b.kids[2].ID, finished)
+	b.endWindow()
 	items := b.waitItems(b.parent.ID, "the group's wake", func(items []Item) bool { return len(wakes(items)) > 0 })
 	if got := wakeSizes(t, items); len(got) != 1 || got[0] != 3 {
 		t.Fatalf("wake sizes = %v, want one of 3:\n%s", got, describeItems(items))
@@ -52,6 +68,7 @@ func TestGroupWakeWaitsForTheLastThread(t *testing.T) {
 	// After that a follow-up to one child wakes on its own: the group is not working.
 	b.setStep(b.kids[1].ID, busy)
 	b.setStep(b.kids[1].ID, finished)
+	b.endWindow()
 	b.waitItems(b.parent.ID, "the follow-up's wake", func(items []Item) bool { return len(wakes(items)) == 2 })
 }
 
@@ -81,6 +98,7 @@ func TestGroupWakeComesAtOnceWhenNeeded(t *testing.T) {
 			t.Parallel()
 			b := newGroupEnv(t, 2)
 			tt.do(b, b.kids[0].ID)
+			b.endWindow()
 			items := b.waitItems(b.parent.ID, "the wake", func(items []Item) bool { return len(wakes(items)) == 1 })
 			if w := wakes(items)[0]; !strings.Contains(w.WakeTitle, b.kids[0].ID) {
 				t.Errorf("wake = %s", w.WakeTitle)
@@ -113,6 +131,7 @@ func TestGroupWakeReleasedWhenTheLastThreadStopsWorking(t *testing.T) {
 				t.Fatalf("%d wakes while one works", n)
 			}
 			tt.end(b, b.kids[1].ID)
+			b.endWindow()
 			items := b.waitItems(b.parent.ID, "the held wake", func(items []Item) bool { return sum(wakeSizes(t, items)) >= tt.want })
 			if !strings.Contains(strings.Join(titlesOf(wakes(items)), " "), b.kids[0].ID) {
 				t.Errorf("the held thread's wake did not come:\n%s", describeItems(items))
@@ -140,6 +159,7 @@ func TestGroupWakeForgotten(t *testing.T) {
 		t.Fatal(err)
 	}
 	b.setStep(b.kids[1].ID, finished)
+	b.endWindow()
 	items := b.waitItems(b.parent.ID, "the last wake", func(items []Item) bool { return len(wakes(items)) == 1 })
 	if got := titlesOf(wakes(items))[0]; strings.Contains(got, b.kids[0].ID) {
 		t.Errorf("a wake of a dropped subscription came: %s", got)
@@ -160,8 +180,8 @@ func TestGroupWakeThreadThatRanAgainComesOnce(t *testing.T) {
 		t.Fatalf("%d wakes while one works", n)
 	}
 	b.setStep(b.kids[0].ID, finished)
-	items := b.waitItems(b.parent.ID, "the group's wake", func(items []Item) bool { return len(wakes(items)) > 0 })
-	time.Sleep(120 * time.Millisecond)
+	b.quiet()
+	items := b.items(b.parent.ID).Items
 	if got := wakeSizes(t, b.items(b.parent.ID).Items); sum(got) != 2 {
 		t.Errorf("wake sizes = %v, want 2 threads in all:\n%s", got, describeItems(items))
 	}
@@ -361,6 +381,7 @@ func TestHeldWakeGoesWithItsThread(t *testing.T) {
 	}
 	listed("at first", true)
 	b.setStep(once, finished)
+	b.endWindow()
 	b.waitFor(b.parent.ID, "the wake held", func(Thread) bool {
 		b.m.subs.mu.Lock()
 		defer b.m.subs.mu.Unlock()

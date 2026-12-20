@@ -15,6 +15,8 @@ type batchEnv struct {
 	parent Thread
 	kids   []Thread
 	subs   []string
+	// clock is the batch window's, when the test moves it (newGroupEnv).
+	clock *manualClock
 }
 
 func newBatchEnv(t *testing.T, n int, mutate ...func(*Options)) *batchEnv {

@@ -270,6 +270,7 @@ func TestRenotify(t *testing.T) {
 		b.m.subs.mu.Unlock()
 		b.m.mu.Unlock()
 		b.setStep(kid, finished)
+		b.endWindow()
 		b.waitItems(b.parent.ID, "the wake", func(items []Item) bool { return len(wakes(items)) == 1 })
 		b.m.renotify(b.ctx(), kid, Message{ByThreadID: b.parent.ID}, Item{Ordinal: 7})
 		subs := b.subsOf(b.parent.ID)
@@ -288,6 +289,7 @@ func TestRenotify(t *testing.T) {
 		b.setStep(kid, busy)
 		b.m.update(kid, false, func(rec *record) { rec.s.HandledThrough = 7 })
 		b.setStep(kid, finished)
+		b.endWindow()
 		b.waitItems(b.parent.ID, "the answer's wake", func(items []Item) bool { return len(wakes(items)) == 2 })
 		if subs := b.subsOf(b.parent.ID); len(subs) != 0 {
 			t.Errorf("subscriptions after the answer = %+v", subs)
