@@ -230,6 +230,8 @@ const (
 	running   = `plugin.get {"name":"$plugin"} has "state":"running"`
 	fetching  = `thread.get {"id":"$setup"} has "status":"running"`
 	canceled  = `thread.get {"id":"$setup"} has "phase":"cancelled"`
+	// The daemon notes that a setup script has run only after its terminal says that it exited.
+	setUp = `skill.installed has "setupScript":"install.sh"}`
 )
 
 func repo(name string) step {
@@ -618,7 +620,7 @@ var app = []Action{
 	{Name: "skill.install", Args: Args{"name": "pr-review"},
 		Changes: "skill.installed skill.registries"},
 	{Name: "skill.setup", User: true, Args: Args{"name": "pr-review"}, Before: steps{func(_ *testing.T, w *world) { w.Active = w.ids["app"] }},
-		Makes: ids{"terminal": "id"}, Until: []string{`terminal.get {"id":"$terminal"} has "state":"exited"`},
+		Makes: ids{"terminal": "id"}, Until: []string{`terminal.get {"id":"$terminal"} has "state":"exited"`, setUp},
 		Changes: "terminal.list", Later: "skill.installed skill.registries terminal.list"},
 	{Name: "terminal.remove", Args: Args{"id": "$terminal"},
 		Changes: "terminal.get terminal.list terminal.text"},
