@@ -826,8 +826,9 @@ export const GitOpsService: GenService<{
     output: typeof GitPushResponseSchema;
   },
   /**
-   * CreatePullRequest pushes the branch (as Push) and runs `gh pr create`. GitOp.url is
-   * the pull request.
+   * CreatePullRequest pushes the branch to origin under its own name, whatever it tracks,
+   * and runs `gh pr create`. GitOp.url is the pull request. On the default or the base
+   * branch it fails before anything is pushed.
    *
    * @generated from rpc codefoundry.v1.GitOpsService.CreatePullRequest
    */

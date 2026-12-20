@@ -94,7 +94,7 @@ func (f *fakeRunner) steps() []string {
 	defer f.mu.Unlock()
 	var out []string
 	for _, c := range f.calls {
-		if k := key(c); k != "rev-parse" && k != "remote" && !slices.Contains(c.Args, "--get") {
+		if k := key(c); !slices.Contains([]string{"rev-parse", "remote", "ls-remote", "merge-base"}, k) && !slices.Contains(c.Args, "--get") {
 			out = append(out, c.String())
 		}
 	}
@@ -379,6 +379,93 @@ func TestCreateFails(t *testing.T) {
 	}
 }
 
+// Commits that nobody reviewed never land on the base or the default branch: on one of those
+// creating is refused before anything is pushed.
+func TestCreateOnTheBaseBranch(t *testing.T) {
+	const first = "nothing was pushed. Make a branch for your commits first (git switch -c <name>), then create the pull request"
+	release := func(t *testing.T, dir string) { git(t, dir, "push", "-q", "origin", "main:release") }
+	tests := []struct {
+		name    string
+		base    string
+		prepare func(t *testing.T, dir string)
+		summary string // "" when it is created
+	}{
+		{name: "on the default branch", summary: "you are on main, the default branch: " + first,
+			prepare: func(t *testing.T, dir string) { commit(t, dir, "x", "unreviewed") }},
+		{name: "on the default branch, named as the base", base: "main", summary: "you are on main, the default branch: " + first,
+			prepare: func(t *testing.T, dir string) { commit(t, dir, "x", "unreviewed") }},
+		{name: "on another base", base: "release", summary: "you are on release, the base branch: " + first,
+			prepare: func(t *testing.T, dir string) {
+				release(t, dir)
+				git(t, dir, "switch", "-q", "-c", "release", "--no-track")
+				commit(t, dir, "x", "unreviewed")
+			}},
+		{name: "on the default branch into another, with commits of its own", base: "release",
+			summary: "you are on main, the default branch, with commits that origin does not have: " + first,
+			prepare: func(t *testing.T, dir string) { release(t, dir); commit(t, dir, "x", "unreviewed") }},
+		{name: "the default branch as origin has it, into another", base: "release", prepare: release},
+		{name: "on what became the default branch on origin since", summary: "you are on trunk, the default branch: " + first,
+			prepare: func(t *testing.T, dir string) {
+				git(t, dir, "switch", "-q", "-c", "trunk")
+				git(t, dir, "push", "-q", "-u", "origin", "trunk")
+				git(t, filepath.Join(dir, "..", "origin.git"), "symbolic-ref", "HEAD", "refs/heads/trunk")
+				commit(t, dir, "x", "unreviewed")
+			}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			w := newWorld(t, map[string]operation.Result{"gh pr create": {Stdout: prURL42 + "\n"}})
+			tt.prepare(t, w.dir)
+			before := git(t, w.dir, "ls-remote", "origin")
+			op := done(t)(w.prs.Create(t.Context(), CreateOptions{WorktreePath: w.dir, Title: "T", Base: tt.base}))
+			if tt.summary == "" {
+				wantOp(t, op, true, "created pull request #42", prURL42)
+			} else {
+				wantOp(t, op, false, tt.summary, "")
+				if got := w.steps(); len(got) != 0 {
+					t.Errorf("ran %q", got)
+				}
+			}
+			if after := git(t, w.dir, "ls-remote", "origin"); after != before {
+				t.Errorf("origin was\n%s\nand is\n%s", before, after)
+			}
+		})
+	}
+}
+
+// A branch made with `git switch -c feat origin/main` tracks main. It is pushed under its own
+// name, whatever push.default makes of that.
+func TestCreateFromABranchThatTracksItsBase(t *testing.T) {
+	for _, pushDefault := range []string{"", "upstream", "current", "matching", "nothing"} {
+		for _, tracking := range []string{"known here", "pruned here"} {
+			t.Run(pushDefault+", "+tracking, func(t *testing.T) {
+				w := newWorld(t, map[string]operation.Result{"gh pr create": {Stdout: prURL42 + "\n"}})
+				git(t, w.dir, "switch", "-q", "-c", "feat", "origin/main")
+				commit(t, w.dir, "f.txt", "feat: add thing")
+				if pushDefault != "" {
+					git(t, w.dir, "config", "push.default", pushDefault)
+				}
+				if tracking != "known here" {
+					git(t, w.dir, "update-ref", "-d", "refs/remotes/origin/main")
+				}
+				main := git(t, w.dir, "ls-remote", "origin", "refs/heads/main")
+				op := done(t)(w.prs.Create(t.Context(), CreateOptions{WorktreePath: w.dir}))
+				wantOp(t, op, true, "created pull request #42", prURL42)
+				if got := git(t, w.dir, "ls-remote", "origin", "refs/heads/main"); got != main {
+					t.Errorf("origin's main was %s and is %s", main, got)
+				}
+				if got, want := git(t, w.dir, "ls-remote", "origin", "refs/heads/feat"), git(t, w.dir, "rev-parse", "HEAD")+"\trefs/heads/feat"; got != want {
+					t.Errorf("origin's feat is %q, want %q", got, want)
+				}
+				if got := git(t, w.dir, "rev-parse", "--abbrev-ref", "feat@{upstream}"); got != "origin/feat" {
+					t.Errorf("upstream = %q", got)
+				}
+				w.wantAfter(t, []string{"AfterOperation " + w.dir}, []string{"me/a|feat"})
+			})
+		}
+	}
+}
+
 // When gh cannot say whether GitHub created the pull request, it is looked for, once, and
 // never asked for again.
 func TestCreateUnclear(t *testing.T) {
@@ -582,24 +669,28 @@ func (w *world) nest(t *testing.T, url string) string {
 // the checkout lies in: not its slug, nor a pull request of its branch of the same name.
 func TestNestedRepository(t *testing.T) {
 	const libURL = "https://github.com/other/lib/pull/7"
-	reply := map[string]operation.Result{"gh pr view": {Stdout: libURL + "\n"}, "gh pr create": {Stdout: libURL + "\n"}}
+	reply := map[string]operation.Result{"gh pr view": {Stdout: libURL + "\n"}, "gh pr create": {Stdout: libURL + "\n"},
+		"ls-remote": {Stdout: "ref: refs/heads/main\tHEAD\n"}}
 	for _, localOuter := range []bool{false, true} {
 		w := newWorld(t, reply)
-		w.github.prs = []gh.PullRequest{cached(42, time.Time{})}
+		outer := cached(42, time.Time{})
+		outer.HeadRef = "feat"
+		w.github.prs = []gh.PullRequest{outer}
 		if localOuter { // the project around it has no remote: that is not about this one
 			w.projects.Put(project.Project{ID: "ra", Path: w.dir, Name: "a", Worktrees: []project.Worktree{{ProjectID: "ra", Path: w.dir, IsMain: true}}})
 		}
 		dir := w.nest(t, "git@github.com:other/lib.git")
+		git(t, dir, "switch", "-q", "-c", "feat")
 		wantOp(t, done(t)(w.prs.Create(t.Context(), CreateOptions{WorktreePath: dir, Title: "T"})), true, "created pull request #7", libURL)
 		wantOp(t, done(t)(w.prs.Open(t.Context(), dir)), true, "opened pull request #7", libURL)
-		want := []string{"git push origin main", "git config --replace-all branch.main.remote origin", "git config --replace-all branch.main.merge refs/heads/main",
-			"gh pr create --head main --title T --body '' --repo other/lib",
-			"gh pr view main --json url,number --jq .url --repo other/lib", "open " + libURL}
+		want := []string{"git push origin feat", "git config --replace-all branch.feat.remote origin", "git config --replace-all branch.feat.merge refs/heads/feat",
+			"gh pr create --head feat --title T --body '' --repo other/lib",
+			"gh pr view feat --json url,number --jq .url --repo other/lib", "open " + libURL}
 		if got := w.steps(); !slices.Equal(got, want) {
 			t.Errorf("ran %q\nwant %q", got, want)
 		}
 		_ = w.git.Close()
-		if got := w.github.notified; !slices.Equal(got, []string{"other/lib|main"}) {
+		if got := w.github.notified; !slices.Equal(got, []string{"other/lib|feat"}) {
 			t.Errorf("GitHub was told of %q", got)
 		}
 	}

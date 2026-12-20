@@ -78,8 +78,9 @@ func New(o Options) *Coordinator { return &Coordinator{opts: o} }
 // repository among the checkout's other remotes.
 var errNotOnGitHub = errors.New("this repository is not on GitHub: its origin is no github.com repository")
 
-// Create implements Workflows: push the branch (setting its upstream if needed), then `gh
-// pr create`. An existing pull request for the branch counts as success and returns its URL.
+// Create implements Workflows: push the branch under its own name (setting its upstream if
+// needed), then `gh pr create`. On the base or the default branch it is refused before
+// anything is pushed (push). An existing pull request for the branch counts as success and returns its URL.
 // When only the push worked, the failure's summary says both.
 func (c *Coordinator) Create(ctx context.Context, o CreateOptions) (operation.Op, error) {
 	return c.opts.Git.Do(ctx, gitops.Job{
@@ -109,7 +110,7 @@ func (c *Coordinator) create(ctx context.Context, x *gitops.Run, o CreateOptions
 			return "", "", errors.New("no title given and HEAD has no commit subject")
 		}
 	}
-	pushed, err := x.Push(ctx, branch, false)
+	pushed, err := push(ctx, x, branch, o.Base)
 	if err != nil {
 		return "", "", err
 	}
@@ -121,6 +122,27 @@ func (c *Coordinator) create(ctx context.Context, x *gitops.Run, o CreateOptions
 		c.list(ctx, x, url)
 	}
 	return summary, url, err
+}
+
+// push brings branch to GitHub under its own name. The base and the default branch are where
+// a pull request's commits go once they are reviewed, so nothing is ever pushed to those.
+func push(ctx context.Context, x *gitops.Run, branch, base string) (string, error) {
+	def, err := x.DefaultBranch(ctx)
+	if err != nil {
+		return "", err
+	}
+	const first = "nothing was pushed. Make a branch for your commits first (git switch -c <name>), then create the pull request"
+	switch {
+	case branch == def && (base == "" || base == def):
+		return "", fmt.Errorf("you are on %s, the default branch: %s", branch, first)
+	case branch == base:
+		return "", fmt.Errorf("you are on %s, the base branch: %s", branch, first)
+	case branch == def && !x.OnOrigin(ctx, branch):
+		return "", fmt.Errorf("you are on %s, the default branch, with commits that origin does not have: %s", branch, first)
+	case branch == def: // a release: what is on main already, into another branch
+		return gitops.UpToDate, nil
+	}
+	return x.PushOwn(ctx, branch)
 }
 
 // listTime is how long Create waits for its pull request to be in the lists. It exists by

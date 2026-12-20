@@ -48,10 +48,17 @@ func TestCreatePullRequestRunsTheConfiguredGh(t *testing.T) {
 
 	origin, checkout := filepath.Join(base, "origin.git"), filepath.Join(base, "proj")
 	run(t, base, "init", "-q", "--bare", "-b", "main", origin)
-	run(t, base, "init", "-q", "-b", "feature", checkout)
+	run(t, base, "init", "-q", "-b", "main", checkout)
+	run(t, checkout, "commit", "-q", "--allow-empty", "-m", "first")
+	run(t, checkout, "push", "-q", origin, "main")
+	run(t, checkout, "switch", "-q", "-c", "feature")
 	run(t, checkout, "commit", "-q", "--allow-empty", "-m", "work")
-	run(t, checkout, "remote", "add", "origin", "https://github.com/o/r.git")
-	run(t, checkout, "remote", "set-url", "--push", "origin", origin)
+	run(t, checkout, "remote", "add", "origin", "git@github.com:o/r.git")
+	// GitHub's end of the connection is origin: what git wants to run there runs here.
+	ssh := filepath.Join(base, "ssh")
+	write(ssh, fmt.Sprintf("#!/bin/sh\nfor last; do :; done\nexec \"${last%%%% *}\" '%s'\n", origin), 0o755)
+	run(t, checkout, "config", "core.sshCommand", "'"+ssh+"'")
+	run(t, checkout, "config", "ssh.variant", "simple")
 
 	home, err := os.MkdirTemp("/tmp", "cf-e2e-") // short: a socket is in it
 	if err != nil {

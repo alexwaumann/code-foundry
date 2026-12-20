@@ -180,9 +180,22 @@ function pushOp(world: World, path: string, force: boolean): Promise<GitOp> {
   );
 }
 
-function createPROp(world: World, path: string): Promise<GitOp> {
+/** internal/workflow/pr push: why a pull request cannot be made of t's branch, before anything is pushed; "" when it can. */
+function createRefusal(world: World, t: OpTarget & { project?: MockProject }, into: string): string {
+  const def = t.project?.defaultBranch ?? "";
+  const first = "nothing was pushed. Make a branch for your commits first (git switch -c <name>), then create the pull request";
+  if (t.branch === def && (into === "" || into === def)) return `you are on ${t.branch}, the default branch: ${first}`;
+  if (t.branch === into) return `you are on ${t.branch}, the base branch: ${first}`;
+  if (t.branch === def && (worktreeAt(world, t.path)?.wt.status?.ahead ?? 0) > 0) return `you are on ${t.branch}, the default branch, with commits that origin does not have: ${first}`;
+  return "";
+}
+
+function createPROp(world: World, path: string, into: string): Promise<GitOp> {
   const t = resolveRemote(world, path);
-  const pushed = `$ git push origin ${t.branch}\n * [new branch]      ${t.branch} -> ${t.branch}\n$ git config --replace-all branch.${t.branch}.remote origin\n$ git config --replace-all branch.${t.branch}.merge refs/heads/${t.branch}\n$ gh pr create --head ${t.branch} --title 'Sidebar tree' --body ''\n`;
+  const asked = `$ git ls-remote --symref origin HEAD\nref: refs/heads/${t.project?.defaultBranch ?? "main"}\tHEAD\n`;
+  const refused = t.branch === "" ? "" : createRefusal(world, t, into);
+  if (refused) world.gitops.failNext.add(GitOpKind.PR_CREATE);
+  const pushed = `${asked}$ git push origin ${t.branch}\n * [new branch]      ${t.branch} -> ${t.branch}\n$ git config --replace-all branch.${t.branch}.remote origin\n$ git config --replace-all branch.${t.branch}.merge refs/heads/${t.branch}\n$ gh pr create --head ${t.branch} --title 'Sidebar tree' --body ''\n`;
   const refusal = "GraphQL: No commits between main and the branch (createPullRequest)";
   return world.gitops.submit(
     GitOpKind.PR_CREATE,
@@ -193,7 +206,7 @@ function createPROp(world: World, path: string): Promise<GitOp> {
       world.gh.createPullRequest("alexwaumann/code-foundry", 128, "Sidebar tree", t.branch, worktreeAt(world, t.path)?.wt.head ?? "");
       return { summary: "created pull request #128", url: PR, output: `${pushed}${PR}\n` };
     },
-    () => ({
+    () => refused ? { summary: refused, output: asked } : ({
       summary: `pushed ${t.branch} to origin (new branch), but creating the pull request failed: ${refusal}`,
       output: `${pushed}pull request create failed: ${refusal}\n(exit 1)\n`,
     }),
@@ -502,7 +515,7 @@ export function gitOpsCommands(world: World): CommandEntry[] {
       whyUnavailable: whyNoGitHub,
       // linkCallerPR: the pull request goes to the calling thread (Context.CallerThreadID), as thread.pr.link.
       run: guarded(async (ctx, a) => {
-        const op = await createPROp(world, a.worktree ?? "");
+        const op = await createPROp(world, a.worktree ?? "", a.base ?? "");
         const out = gitOpResult(op);
         const thread = callerThread(ctx);
         if (!thread || !op.url) return out;
@@ -545,7 +558,7 @@ export const gitOpsService: AreaService<typeof GitOpsService> = (world) => ({
     }),
   pull: (req) => rpc(async () => ({ op: await pullOp(world, req.worktreePath, req.rebase) })),
   push: (req) => rpc(async () => ({ op: await pushOp(world, req.worktreePath, req.forceWithLease) })),
-  createPullRequest: (req) => rpc(async () => ({ op: await createPROp(world, req.worktreePath) })),
+  createPullRequest: (req) => rpc(async () => ({ op: await createPROp(world, req.worktreePath, req.base) })),
   openPullRequest: (req) => rpc(async () => ({ op: await openPROp(world, req.worktreePath) })),
   openEditor: (req) => rpc(async () => ({ op: await openEditorOp(world, req.worktreePath, req.file, req.line, req.app.trim()) })),
   reveal: (req) => rpc(async () => ({ op: await revealOp(world, req.worktreePath, req.file) })),

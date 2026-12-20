@@ -549,3 +549,37 @@ func TestLocalOnly(t *testing.T) {
 		t.Errorf("%d ops recorded, want none", n)
 	}
 }
+
+// Git's advice for a branch that tracks one of another name starts with how to push to that
+// one, here main. It is not passed on, not in the transcript either. What the user set for such
+// branches still holds.
+func TestPushOfABranchThatTracksAnother(t *testing.T) {
+	for _, tt := range []struct{ name, key, value, pushed string }{
+		{"by default", "", "", ""},
+		{"simple", "push.default", "simple", ""},
+		{"current", "push.default", "current", "feat"},
+		{"upstream", "push.default", "upstream", "main"},
+		{"a refspec", "remote.origin.push", "refs/heads/feat:refs/heads/mine", "mine"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			w := newWorld(t, Options{})
+			git(t, w.a, "switch", "-q", "-c", "feat", "origin/main")
+			commit(t, w.a, "f", "1\n", "feat: one")
+			if tt.key != "" {
+				git(t, w.a, "config", tt.key, tt.value)
+			}
+			op := mustOp(t)(w.m.Push(context.Background(), PushOptions{WorktreePath: w.a}))
+			if tt.pushed != "" {
+				wantOK(t, op, "")
+				if got, want := git(t, w.origin, "rev-parse", tt.pushed), git(t, w.a, "rev-parse", "HEAD"); got != want {
+					t.Errorf("origin's %s is %s, want %s", tt.pushed, got, want)
+				}
+				return
+			}
+			wantFailed(t, op, "feat tracks origin/main, a branch of another name, so nothing was pushed; to push it under its own name: git push -u origin feat")
+			if strings.Contains(op.Output, "HEAD:main") {
+				t.Errorf("transcript:\n%s", op.Output)
+			}
+		})
+	}
+}

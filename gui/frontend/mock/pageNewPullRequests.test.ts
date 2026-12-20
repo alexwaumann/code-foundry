@@ -58,3 +58,14 @@ it("shows soon after a merge that the branch has landed, unless fetching is turn
     vi.useRealTimers();
   }
 });
+
+it("makes no pull request on the default branch or on its base", async () => {
+  const { world, read } = reads();
+  const project = [...world.projects.values()].find((p) => p.githubSlug === repo);
+  const main = project?.worktrees.find((w) => w.isMain);
+  const feat = project?.worktrees.find((w) => !w.isMain && w.branch !== "");
+  if (!main || !feat) throw new Error("no worktree");
+  await expect(world.invoke("pr.create", undefined, { worktree: main.path })).rejects.toThrow("you are on main, the default branch: nothing was pushed. Make a branch");
+  await expect(world.invoke("pr.create", undefined, { worktree: feat.path, base: feat.branch })).rejects.toThrow(`you are on ${feat.branch}, the base branch: nothing was pushed.`);
+  expect((await read("pr.dashboard")).authored.items.some((pr) => pr.number === 128)).toBe(false);
+});
