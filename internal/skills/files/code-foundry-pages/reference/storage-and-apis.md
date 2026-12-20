@@ -43,7 +43,11 @@ pointer makes a click act on the wrong one. So:
 
 `get(key)` and `keys()` answer at once from the copy the page got with `cf.ready`; `set`,
 `remove` and `clear` change that copy at once and return a Promise that rejects when the
-storage is full or the write was refused: the value is then put back.
+storage is full or the write was refused: the value is then put back. An untrusted page's
+storage is empty, and each write to it rejects with `untrusted`.
+
+Save as the user types. A write made in `pagehide` is kept too when the page is closed, reloaded,
+hidden or edited, but not when the app quits.
 
 Limits: 256 KiB per page file for everything in it, keys and values as JSON text in UTF-8 bytes.
 One value may be any size within that: a list in one key (`s.set("cards", cards)`) is fine, and

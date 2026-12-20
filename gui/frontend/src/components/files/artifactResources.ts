@@ -10,6 +10,7 @@ import {
 import { watchArtifactResources } from "@/api/pageWatches";
 import { cancelled, failed, noGesture, pageFailure, tooManyCalls } from "@/api/pageFailure";
 import { errorMessage, runStream } from "@/api/stream";
+import { LISTED } from "@/lib/bridge";
 import type { PageResult } from "@/pagelib/result";
 import { PageFetches } from "@/components/plugin/pageFetch";
 import { PagePrefetches } from "@/components/plugin/pagePrefetches";
@@ -142,7 +143,7 @@ export class ArtifactResources {
     }
     const what = invoke ? "action" : "read";
     const refused = typeof command !== "string" || !(invoke ? artifactActions.includes(command) : isArtifactRead(command, watch))
-      ? failed("invalid", `there is no ${what} ${JSON.stringify(command)} for a page that is not a plugin's: code-foundry capabilities lists them`)
+      ? failed("invalid", `there is no ${what} ${JSON.stringify(command)} for a page that is not a plugin's: ${LISTED[what]}`)
       : msg.version !== 1 || !args || typeof args !== "object" || Array.isArray(args) ? failed("invalid", `the arguments of ${command} are an object`)
       : invoke && this.feeds.hidden ? hiddenTab : invoke && !this.port.present() ? noGesture
       : !watch && this.pending.size >= 8 ? tooManyCalls : null;

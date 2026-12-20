@@ -1,5 +1,7 @@
 import { expect, it, vi } from "vitest";
 import { pageOperations } from "@/api/pageOperations";
+import BRIDGE from "../../../../../internal/bridge/bridge.js?raw";
+import FRAME from "../../../../../internal/preview/frame.js?raw";
 import relay from "./pageHost.js?raw";
 
 const documentURL = "cf-document://plugin/one/index.html";
@@ -27,21 +29,63 @@ function documentPort() {
   return { native, connect, deliver: world.deliver };
 }
 
-it("isolates the verified preview channel from SDK ports, subframes and host replies", () => {
+const origin = "http://127.0.0.1:12345";
+const href = origin + "/preview/a/report.html";
+
+/** The same in a trusted HTML page, which the daemon serves: the page is a window of its own, with the bridge in it. */
+function previewDocument() {
   const postMessage = vi.fn();
   const world = { webkit: { messageHandlers: { pagePort: { postMessage } } }, postMessage: vi.fn(),
+    dispatchEvent: vi.fn<(event: Event) => void>(), leave: vi.fn<() => Promise<void>>(),
     deliver: vi.fn<(packet: object, url: string) => void>() };
   const listeners = new Map<string, (event: object) => void>();
-  const origin = "http://127.0.0.1:12345";
-  const href = origin + "/preview/a/report.html";
   // oxlint-disable-next-line typescript/no-implied-eval
   const run = new Function("window", "location", "addEventListener", relay) as (...args: unknown[]) => void;
   run(world, { protocol: "http:", href, origin }, listeners.set.bind(listeners));
+  return { postMessage, world, receive: listeners.get("message") };
+}
+
+it("sends on every message of the page's two scripts", () => {
+  const { postMessage, world, receive } = previewDocument();
+  // A frame within a page hands these two to the page itself (frame.js), and the app sends them.
+  const down = new Set(["cf:ping", "cf:reload"]);
+  const types = [...new Set([...(BRIDGE + FRAME).matchAll(/"(cf:[a-z:-]+)"/g)].flatMap(([, type]) => type && !down.has(type) ? [type] : []))];
+  const replies = ["cf:ready", "cf:result", "cf:resource", "cf:pending", "cf:resume", "cf:storage", "cf:theme", "cf:jsx"];
+  const asks = types.filter((type) => !replies.includes(type));
+  expect(asks).toEqual(expect.arrayContaining(["cf:read", "cf:watch", "cf:unwatch", "cf:invoke", "cf:gone", "cf:store", "cf:here"]));
+  for (const type of types) {
+    postMessage.mockClear();
+    receive?.({ isTrusted: true, source: world, origin, data: { type } });
+    expect([type, postMessage.mock.calls.length]).toEqual([type, asks.includes(type) ? 1 : 0]);
+  }
+});
+
+it("tells a page whose view closes that it goes, and is done once all it said then was sent on", async () => {
+  const { postMessage, world, receive } = previewDocument();
+  const queue: object[] = [];
+  world.postMessage.mockImplementation((data: object) => queue.push(data));
+  world.dispatchEvent.mockImplementation((event) => { if (event.type === "pagehide") queue.push({ type: "cf:store" }); });
+  postMessage.mockClear();
+  let done = false;
+  const left = world.leave().then(() => { done = true; });
+  const stop = vi.fn();
+  for (const data of queue) {
+    await Promise.resolve();
+    expect(done).toBe(false);
+    receive?.({ isTrusted: true, source: world, origin, data, stopImmediatePropagation: stop });
+  }
+  await left;
+  expect(postMessage).toHaveBeenCalledExactlyOnceWith({ type: "message", documentURL: href, origin, json: JSON.stringify({ type: "cf:store" }) });
+  // The page never sees the relay's own message.
+  expect(stop).toHaveBeenCalledOnce();
+});
+
+it("isolates the verified preview channel from SDK ports, subframes and host replies", () => {
+  const { postMessage, world, receive } = previewDocument();
   expect(postMessage).toHaveBeenCalledExactlyOnceWith({ type: "ready", documentURL: href });
   postMessage.mockClear();
   const data = { type: "cf:hello", nonce: "token" };
   const event = { isTrusted: true, source: world, origin, data };
-  const receive = listeners.get("message");
   for (const partial of [{ source: {} }, { isTrusted: false }, { origin: "null" }, { data: "cf:view:connect" },
     { data: { type: "cf:ready" } }, { data: { type: "cf:view:invoke" } }]) receive?.({ ...event, ...partial });
   expect(postMessage).not.toHaveBeenCalled();

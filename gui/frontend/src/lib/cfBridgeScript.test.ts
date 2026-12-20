@@ -729,12 +729,30 @@ describe("bridge.js: a page no thread owns (docs/notes/page-ownership-gui.md)", 
     expect(h.sent("cf:fetch")).toHaveLength(1);
   });
 
-  it("refused: storage and fetch say why, and never that the page should await cf.ready", async () => {
+  it("refused: storage is empty and throws nothing, and a write is refused as untrusted and put back", async () => {
     const why = "this page is not trusted to use Code Foundry";
     const h = load();
     h.ready({ thread: null, readOnly: [], storage: {}, refusal: why });
     await h.cf.ready;
-    expect(() => h.cf.storage()).toThrow(`cf.storage: ${why}`);
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const s = h.cf.storage("notes");
+    expect(s.get("text")).toBeNull();
+    expect(s.keys()).toEqual([]);
+    const heard = vi.fn();
+    s.onChange(heard);
+    const w = s.set("text", "hi");
+    h.send({ type: "cf:result", id: h.sent("cf:store")[0]?.id, result: { ok: false, code: "untrusted", error: why } });
+    await expect(w).rejects.toMatchObject({ code: "untrusted", message: why });
+    error.mockRestore();
+    expect(s.get("text")).toBeNull();
+    expect(heard).toHaveBeenCalledWith(["text"]);
+  });
+
+  it("refused: fetch says why, and never that the page should await cf.ready", async () => {
+    const why = "this page is not trusted to use Code Foundry";
+    const h = load();
+    h.ready({ thread: null, readOnly: [], storage: {}, refusal: why });
+    await h.cf.ready;
     const p = h.cf.fetch("https://a.example/");
     await flush();
     h.send({ type: "cf:result", id: h.sent("cf:fetch")[0]?.id, result: { ok: false, code: "untrusted", error: why } });
@@ -925,6 +943,22 @@ describe("bridge.js: cf.read and cf.watch", () => {
     expect(say({ ok: false, code: "untrusted", error: "not trusted" }, { ended: true })).toEqual({ ok: false, code: "untrusted", error: "not trusted" });
   });
 
+  it("gives each watch its own last value when one failure is told to all of them, as one object", async () => {
+    const h = open();
+    const [threads, projects] = [vi.fn(), vi.fn()];
+    h.cf.watch("thread.list", {}, threads);
+    h.cf.watch("project.list", {}, projects);
+    await flush();
+    const ids = h.sent("cf:watch").map((m) => m.id);
+    const say = (results: object[]) => { h.send({ type: "cf:resource", cf: 1, nonce: N, values: ids.map((id, i) => ({ id, result: results[i] })) }); };
+    say([ok({ items: [1] }), ok({ projects: [2] })]);
+    const gone = { ok: false, code: "unavailable", error: "offline" };
+    say([gone, gone]);
+    expect(threads).toHaveBeenLastCalledWith({ ...gone, data: { items: [1] } });
+    expect(projects).toHaveBeenLastCalledWith({ ...gone, data: { projects: [2] } });
+    expect(gone).not.toHaveProperty("data");
+  });
+
   it("asks again only for a watch that the app says is over", async () => {
     const h = open();
     const failed = { ok: false, code: "unavailable", error: "offline" };
@@ -1036,6 +1070,42 @@ describe("bridge.js at the address without a number", () => {
     expect(h.sent("cf:gone")).toEqual([]);
     expect((h.cf as unknown as { on?: unknown }).on).toBeUndefined();
     expect(h.sent("cf:gone")).toEqual([{ type: "cf:gone", cf: 1, nonce: N, member: "cf.on" }]);
+  });
+
+  // A page from then goes on in then() and looks for a failure in catch(): reference/earlier-pages.md.
+  it("rejects a run that was refused or failed, as it did then, and resolves one that worked", async () => {
+    const h = load({ outdated: true, userActivation: { isActive: true } });
+    h.ready();
+    const refused = { ok: false, code: "unavailable", error: "this page was written for an earlier Code Foundry" };
+    const [a, b] = [h.cf.run("thread.archive"), h.cf.run("thread.archive")];
+    await flush();
+    const [one, two] = h.sent("cf:run");
+    h.send({ type: "cf:result", id: one?.id, result: refused });
+    h.send({ type: "cf:result", id: two?.id, result: { ok: true, data: null, message: "archived" } });
+    await expect(a).rejects.toMatchObject({ name: "CfError", code: "unavailable", message: refused.error });
+    await expect(b).resolves.toMatchObject({ ok: true });
+    // What the script refuses itself too.
+    await expect(h.cf.run("")).rejects.toMatchObject({ code: "invalid" });
+  });
+
+  it("rejects a fetch with no answer, and one whose answer is an error, which had ok: false then", async () => {
+    const h = load({ outdated: true });
+    h.ready();
+    const asked = [h.cf.fetch("https://a.example/x"), h.cf.fetch("https://a.example/x"), h.cf.fetch("https://a.example/x")];
+    await flush();
+    const answer = (status: number) => ({ ok: true, data: { status, statusText: "", url: "https://a.example/x", headers: {}, body: "{}" } });
+    const results = [{ ok: false, code: "unavailable", error: "offline" }, answer(401), answer(201)];
+    h.sent("cf:fetch").forEach((m, i) => { h.send({ type: "cf:result", id: m.id, result: results[i] }); });
+    await expect(asked[0]).rejects.toMatchObject({ code: "unavailable", message: "offline" });
+    await expect(asked[1]).rejects.toMatchObject({ code: "failed", message: "a.example answered 401" });
+    await expect(asked[2]).resolves.toMatchObject({ ok: true, data: { status: 201 } });
+  });
+
+  it("gives a result for what came after then", async () => {
+    const h = load({ outdated: true });
+    h.ready();
+    await expect(h.cf.invoke("pr.close", {})).resolves.toMatchObject({ ok: false, code: "gesture" });
+    await expect(h.cf.read("")).resolves.toMatchObject({ ok: false, code: "invalid" });
   });
 
   it("leaves a page of now without them, unheard", () => {

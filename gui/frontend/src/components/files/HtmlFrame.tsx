@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { LoaderCircle, RotateCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useThreadPrompt } from "@/components/plugin/useThreadPrompt";
@@ -17,6 +17,7 @@ import { frameChordAllowed, frameChordOf } from "@/keys/frameKeys";
 import { NativePage, type PageHandle, type PageMessage } from "./NativePage";
 import { framedResources } from "./framedResources";
 import { frameReport, grantFiles } from "./frameFiles";
+import { hearAWhile, isWrite } from "./lastWrites";
 import { framePath, keepPageScroll, pageScrollNote, pageScrollOf } from "./pageScroll";
 import { isThemeAck, pageFrameNote, pageKey, pageOpenUrl, pageUnsupported, resizeHeight, themedUrl } from "./previewGrant";
 
@@ -232,8 +233,11 @@ export function HtmlFrame({
 }) {
   const frameRef = useRef<HTMLIFrameElement>(null);
   const native = useRef<PageHandle | null>(null);
+  // The native view of the document shown last.
+  const nativeId = useRef("");
   const attachNative = useCallback((handle: PageHandle | null) => {
     native.current = handle;
+    if (handle) nativeId.current = handle.id;
   }, []);
   const receiveNative = useRef<((message: PageMessage) => void) | null>(null);
   const send = useCallback((data: unknown, target: string) => {
@@ -530,6 +534,27 @@ export function HtmlFrame({
   // The frame's load: visible once its `load` came (or FRAME_REVEAL_MS passed). A new grant's
   // URL for the same frame (a daemon restart) keeps it visible: that page is up.
   const frameKey = `${String(load)}:${access}`;
+  // What the document stores as it goes comes once it is out of the window (lastWrites.ts). Here
+  // the host and the view are still the ones it had.
+  useLayoutEffect(() => () => {
+    const h = host.current;
+    const id = nativeId.current;
+    const take = ({ origin: from, data }: PageMessage) => {
+      if (from === pageOrigin && nonceMatches(data, nonce) && isWrite(data)) h?.receive(data);
+    };
+    if (!id) {
+      hearAWhile("message", (e) => {
+        const { source, origin: from, data } = e as MessageEvent<unknown>;
+        // The next document's are heard as always.
+        if (!source || source !== frameRef.current?.contentWindow) take({ origin: from, data });
+      });
+      return;
+    }
+    hearAWhile("cf-page-view", (e) => {
+      const { detail } = e as CustomEvent<{ id: string; packet: { type: string; origin: string; json: string } }>;
+      if (detail.id === id && detail.packet.type === "message") take({ origin: detail.packet.origin, data: JSON.parse(detail.packet.json) });
+    });
+  }, [frameKey, src, pageOrigin, nonce]);
   const [visibleKey, setVisibleKey] = useState<string | null>(null);
   // The frame load whose document went to another site.
   const [leftKey, setLeftKey] = useState<string | null>(null);

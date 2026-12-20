@@ -2127,7 +2127,9 @@ without giving its content to the shell.
   with Ask Claude, which puts a request to update the file in its thread's composer (a new
   thread's without one), and a dismiss. Until the user dismisses it, its actions and every verb
   that is not read-only are refused `unavailable`, since they may mean something else by now;
-  reads, watches and fetches run. Dismissing is `page.update.dismiss`, kept with the page's
+  reads, watches and fetches run. In such a page `cf.run` and `cf.fetch` reject when they fail, before
+  and after the dismissal, as they did then (`cf.fetch` also on an HTTP error status, which was its
+  `ok: false`): a result with `ok: false` would read as success there. Dismissing is `page.update.dismiss`, kept with the page's
   trust record by path (`store/page`, `update_dismissed`), so it lasts and does not come back for
   that file. Only a trusted page gets the notice. `page.check` reports the old address and every
   removed call with what to write instead, and the address of a contract that this app does not
@@ -2190,7 +2192,10 @@ without giving its content to the shell.
 * **Page storage**: WebKit keeps a cross-site frame's localStorage for the session only, so
   `cf.storage` goes through the GUI to `PageService.PageStorage/SetPageStorage`, one JSON file
   per page file (at most 256 KiB) whichever thread the page acts for, handed back to a page as it
-  loads; the daemon allows it for a trusted page. Each thread's own file of before was carried
+  loads; the daemon allows it for a trusted page. What a page stores in `pagehide` arrives once its
+  frame or native view is gone, so whoever showed it hears its writes, and nothing else, for two
+  seconds more (`files/lastWrites.ts`), and the host lets a native page say them before it closes
+  the view (`leavePage` in `gui/pageview_darwin.m`; `docs/notes/html-pages.md`). Each thread's own file of before was carried
   into its pages once (migration 0068; `docs/notes/bridge-fix-storage.md`,
   `page-storage-per-file.md`).
 * **Proxy fetch**: `cf.fetch` is `PageService.ProxyFetch` (`internal/proxyfetch`): the daemon

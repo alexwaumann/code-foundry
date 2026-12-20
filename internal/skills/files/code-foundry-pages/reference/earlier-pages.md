@@ -7,8 +7,9 @@ A page that loads `/cf/bridge.js`, or a self-contained one whose first line is
 its calls had other shapes. It still opens and shows itself, with its theme and its storage. Once
 it asks the app for something, the app says above it that it needs an update. Its reads, watches
 and fetches go through; its actions and every verb that is not read-only are refused with
-`unavailable` until the user dismisses that (they think it works). `code-foundry page.check <path>`
-names what is old in it.
+`unavailable` until the user dismisses that (they think it works). Its `cf.run` and `cf.fetch`
+still reject when they fail (`cf.fetch` also on an HTTP error status), but what they resolve with
+has the new shape. `code-foundry page.check <path>` names what is old in it.
 
 To update one: load `/cf/v1/bridge.js` (a self-contained page: first line
 `<!-- cf:artifact v1 -->`), then go through every call:

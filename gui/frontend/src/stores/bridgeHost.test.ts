@@ -662,6 +662,31 @@ describe("bridge host", () => {
     });
   });
 
+  it.each([
+    ["said bye", (h: ReturnType<typeof host>["h"]) => { h.receive({ cf: 1, type: "cf:bye" }); }],
+    ["is gone with its frame", (h: ReturnType<typeof host>["h"]) => { h.dispose(); }],
+  ])("keeps what a document writes once it %s, and tells the file's other frames", async (_name, go) => {
+    const { h, posts } = host();
+    const other = host();
+    h.receive(hello);
+    go(h);
+    const before = posts.length;
+    h.receive({ cf: 1, type: "cf:store", id: "w", key: "draft", value: '"hi"' });
+    await vi.waitFor(() => {
+      expect(other.posts.at(-1)).toEqual({ type: "cf:storage", values: { draft: '"hi"' } });
+    });
+    expect(fileStore.values.get(PAGE)).toEqual({ draft: '"hi"' });
+    // The next document in the frame reads it, and a frame that is gone hears and runs nothing.
+    if (_name === "said bye") {
+      h.receive(hello);
+      await vi.waitFor(() => { expect(posts.filter((p) => p.type === "cf:ready").at(-1)).toMatchObject({ storage: { draft: '"hi"' } }); });
+      return;
+    }
+    h.receive(run("late", "thread.list"));
+    expect(posts).toHaveLength(before);
+    expect(invokeCommand).not.toHaveBeenCalled();
+  });
+
   // How each new document announces itself: a hello, the last one's bye, or a load with no hello since the one before.
   it.each([
     ["the next document's hello", (h: ReturnType<typeof host>["h"]) => {

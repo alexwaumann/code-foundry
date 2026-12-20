@@ -21,7 +21,8 @@ const FRAMED = `<!doctype html><link rel="stylesheet" href="/cf/theme.css"><scri
 <script>
   const out = document.getElementById("out");
   document.getElementById("read").onclick = async () => { const r = await cf.read("thread.list", {}); out.textContent = r.ok ? "read" : r.code; };
-  document.getElementById("pin").onclick = async () => { const r = await cf.run("thread.pin", { id: "s-1", pinned: true }); out.textContent = r.ok ? "pinned" : r.code; };
+  // As a page from then runs a command: what went wrong is thrown.
+  document.getElementById("pin").onclick = () => cf.run("thread.pin", { id: "s-1", pinned: true }).then(() => { out.textContent = "pinned"; }, (e) => { out.textContent = e.code; });
 </script>`;
 
 /** A self-contained page whose first line has no number. */

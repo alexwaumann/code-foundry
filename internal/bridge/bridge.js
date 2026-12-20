@@ -41,7 +41,7 @@
  * The address names the contract that the page was written for, since a page's calls cannot show
  * it. A page that loads /cf/bridge.js is from before there was a number in it. It gets this same
  * script, which tells the app, and the app says that the page needs an update once it asks for
- * anything (HtmlFrame's onOutdated).
+ * anything (HtmlFrame's onOutdated). There cf.run and cf.fetch reject when they fail, as they did.
  *
  * The app opens the page with a nonce in its URL's query (?cf-nonce=<nonce>; the fragment
  * stays the page's own), sent back on every message, and carried on to the page's own other files
@@ -506,11 +506,12 @@
     var hearing = [];
     told.forEach(function (t) {
       var result = t.result;
+      // One failure of the app's can be the same object for every watch: it is never written to.
       var data = result.data;
       if (!result.ok && data === undefined && !t.ended && !t.cleared) data = t.feed.data;
       // The app gives a value again after its daemon was away. An equal one is the same object.
       if (calls.same(t.feed.data, data)) data = t.feed.data;
-      if (data !== undefined) result.data = data;
+      if (data !== undefined) result = Object.assign({}, result, { data: data });
       t.feed.data = data;
       t.feed.result = result;
       t.feed.ended = t.ended;
@@ -649,9 +650,9 @@
     return done;
   }
 
+  // In a page that is not trusted it is empty, and the app refuses each write (settle).
   function storage(prefix) {
     if (!readyMsg) throw cfError("unavailable", "cf.storage: Code Foundry has not answered this page yet; await cf.ready first");
-    if (readyMsg.refusal) throw cfError("untrusted", "cf.storage: " + readyMsg.refusal);
     var base = prefix ? String(prefix) + ":" : "";
     function own() {
       return Object.keys(stored).filter(function (k) { return k.indexOf(base) === 0; });
@@ -848,6 +849,25 @@
     storage: storage,
     fetch: fetchVia,
   };
+  // In a page from before, then() goes on when a run or a fetch worked, and catch() has what went
+  // wrong. These two fail to it as they did, so that no refusal passes for a success. What came
+  // later (read, watch, invoke) never rejected in any page.
+  function rejecting(call, wrong) {
+    return function () {
+      return call.apply(null, arguments).then(function (result) {
+        var no = result.ok ? wrong && wrong(result.data) : result;
+        if (no) throw cfError(no.code, no.error);
+        return result;
+      });
+    };
+  }
+  if (outdated) {
+    cf.run = rejecting(run);
+    // An error status had ok: false. Now ok says that there is an answer.
+    cf.fetch = rejecting(fetchVia, function (answer) {
+      return answer.status >= 200 && answer.status < 300 ? null : failure("failed", new URL(answer.url).host + " answered " + answer.status);
+    });
+  }
   // A page from before may look for what is gone before it asks the app for anything, which then
   // hears of it here, so that it can say that the page needs an update.
   if (outdated) {

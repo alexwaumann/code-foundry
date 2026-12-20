@@ -237,6 +237,20 @@ describe("direct artifact documents", () => {
     expect(mountAt(2).previewID).toBeUndefined();
   });
 
+  it("hears what a page stored as it went from its view, which closes after the tab, and nothing else of it", () => {
+    const view = render(tab({ ...access, artifactSdk: false, directPreview: true }));
+    const { id, nonce } = mountAt();
+    view.unmount();
+    expect(messages).toContainEqual({ type: "close", id });
+    const store = { cf: 1, type: "cf:store", id: "w", key: "draft", value: "1", nonce };
+    const say = (from: string, data: object) => { deliver(from, { type: "message", origin, json: JSON.stringify(data) }); };
+    say(id, { cf: 1, type: "cf:bye", nonce });
+    say("another", store);
+    expect(received).not.toHaveBeenCalled();
+    say(id, store);
+    expect(received).toHaveBeenCalledExactlyOnceWith(store, false);
+  });
+
   it("never hands another document the entry's direct view, including a same-grant link", () => {
     render(tab({ ...access, artifactSdk: false, directPreview: true }));
     const direct = mountAt();

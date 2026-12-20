@@ -303,6 +303,25 @@ static void deliver(CFPageView *view, NSDictionary *packet) {
     }
 }
 
+// A page saves what it must not lose as it goes, so a trusted HTML page hears
+// that it does (pageHost.js), out of sight, and the shell what it says then.
+// One that does not answer in time is closed all the same.
+- (void)leavePage:(CFPageView *)page {
+    if (!page.source.previewID.length || page.mount) {
+        [self closePage:page];
+        return;
+    }
+    if (hasKeyboard(page)) [self.window makeFirstResponder:self.shell];
+    page.hidden = YES;
+    page.blocked = YES;
+    page.entered = NO;
+    page.lastInput = 0;
+    void (^close)(void) = ^{ if (self.pages[page.pageID] == page) [self closePage:page]; };
+    [page callAsyncJavaScript:@"return window.leave()" arguments:nil inFrame:nil inContentWorld:pluginWorld()
+            completionHandler:^(id result, NSError *error) { close(); }];
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 500 * NSEC_PER_MSEC), dispatch_get_main_queue(), close);
+}
+
 // A capacity eviction can arrive just before the replacement surface
 // finishes opening. Retire its mount now. Hold at most one detached view
 // per window for the next mount only, with no bridge, input or subscriptions.
@@ -462,7 +481,7 @@ static void deliver(CFPageView *view, NSDictionary *packet) {
             [self closePage:page];
             if (!self.capture || packet[@"srcDoc"]) [self mountPage:packet];
         } else if (page) {
-            if ([type isEqual:@"close"]) [self closePage:page];
+            if ([type isEqual:@"close"]) [self leavePage:page];
             else if ([type isEqual:@"evict"]) [self evictPage:page];
             else if ([type isEqual:@"layout"]) [self layoutPage:page packet:packet];
             else if ([type isEqual:@"shell"] && hasKeyboard(page)) {
