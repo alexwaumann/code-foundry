@@ -105,6 +105,14 @@ describe("Follow-ups, opened from Requests", () => {
       await waitFor(() => { expect(document.activeElement).toBe(requests()); });
     }
   });
+
+  it("dims the chat behind it as every other overlay does, so it never gets lighter", async () => {
+    render(<EmberAgendaHost threadId={EMBER_THREAD} header={<EmberRequests threadId={EMBER_THREAD} className="" />}><textarea /></EmberAgendaHost>);
+    click("Requests");
+    fireEvent.click(screen.getByRole("button", { name: /^Follow-ups/ }));
+    await agenda();
+    expect(screen.getByRole("button", { name: "Dismiss follow-ups" }).className.split(" ")).toContain("bg-cf-scrim");
+  });
 });
 
 describe("reviewing a result", () => {

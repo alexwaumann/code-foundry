@@ -94,7 +94,7 @@ export function EmberAgendaHost({ threadId, header, children }: { threadId: stri
         </div>
         {board && <>
           {!pinned && <button type="button" aria-label="Dismiss follow-ups" tabIndex={-1}
-            className="absolute inset-0 z-20 bg-cf-text/10" onClick={() => { close(); }} />}
+            className="absolute inset-0 z-20 bg-cf-scrim" onClick={() => { close(); }} />}
           <aside ref={panel} data-testid="ember-agenda" tabIndex={-1} aria-label="Follow-ups"
             onKeyDown={(e) => {
               if (e.key !== "Escape" || e.defaultPrevented || e.nativeEvent.isComposing || !e.currentTarget.contains(e.target as Node)) return;
