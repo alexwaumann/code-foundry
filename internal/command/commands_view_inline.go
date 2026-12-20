@@ -97,6 +97,14 @@ const (
 		`<link rel="stylesheet" href="/cf/ui.css">` + " after /cf/theme.css"
 	WarnCDN = "page loads React, Babel or Tailwind from the internet: use the app's own, /cf/jsx.js (React, @cf/ui, " +
 		"@cf/icons, TSX) and /cf/tailwind.js, which work offline and match the app"
+	// A self-contained page (pagestore.SelfContained) loads nothing from /cf/ and has the theme's
+	// variables, its size and the libraries' names without it, so what it may get wrong is its own.
+	WarnSelfContainedCalls = "page starts with <!-- cf:artifact v1 --> and uses cf.run, cf.on, cf.ready, cf.storage or cf.thread, which a " +
+		"self-contained page does not have: its cf has read, watch, invoke and fetch. Use those, or leave out that first line and load " + bridge.Path
+	WarnSelfContainedTSX = "page starts with <!-- cf:artifact v1 --> and has text/tsx, text/jsx or text/babel scripts, which do not run in a " +
+		"self-contained page: write the code as JavaScript in <script type=\"module\">, with createElement"
+	WarnSelfContainedUICSS = "page imports @cf/ui but does not link its stylesheet, so the components are unstyled; add " +
+		`<link rel="stylesheet" href="cf-sdk://v1/ui.css">`
 	// WarnShownBefore takes the earlier card's item id.
 	WarnShownBefore = "this page was already shown in this thread (%s), and both links open the current file; after an edit, do not run view.inline for the same file"
 )
@@ -169,24 +177,30 @@ var pageListChecks []pageListCheck
 // tests: a page that names them only in a comment passes, or warns, which is fine for a
 // hint.
 var pageChecks = []pageCheck{
-	{WarnNoThemeCSS, func(p page) bool { return p.app && !strings.Contains(p.text, theme.FrameCSSPath) }},
+	{WarnNoThemeCSS, func(p page) bool { return p.app && !p.self && !strings.Contains(p.text, theme.FrameCSSPath) }},
 	// The bridge posts cf:resize itself; a page that uses cf.* without it gets
 	// WarnNoBridge instead, which fixes both (hand-written resize code is what the
 	// bridge replaced).
 	{WarnNoResize, func(p page) bool {
-		return !p.hasBridge && !strings.Contains(p.text, "cf:resize") && !bridgeCall.MatchString(p.text)
+		return !p.hasBridge && !p.self && !strings.Contains(p.text, "cf:resize") && !bridgeCall.MatchString(p.text)
 	}},
-	{WarnNoBridge, func(p page) bool {
-		return !p.hasBridge && bridgeCall.MatchString(p.text) && (scriptCall.MatchString(p.text) || !p.self)
-	}},
+	{WarnNoBridge, func(p page) bool { return !p.hasBridge && !p.self && bridgeCall.MatchString(p.text) }},
+	{WarnSelfContainedCalls, func(p page) bool { return p.self && scriptCall.MatchString(p.text) }},
 	{WarnEarlierBridge, func(p page) bool { return p.earlier }},
 	{WarnEarlierArtifact, func(p page) bool { return p.earlierSelf }},
 	{WarnNoJSXLoader, func(p page) bool {
 		// A page with an import map of its own may import the libraries from plain modules.
-		return !strings.Contains(p.text, pagelib.JSXPath) &&
+		return !p.self && !strings.Contains(p.text, pagelib.JSXPath) &&
 			(jsxScript.MatchString(p.text) || libImport.MatchString(p.text) && !strings.Contains(p.text, `type="importmap"`))
 	}},
-	{WarnNoUICSS, func(p page) bool { return uiImport.MatchString(p.text) && !strings.Contains(p.text, pagelib.UICSSPath) }},
+	{WarnNoUICSS, func(p page) bool {
+		return uiImport.MatchString(p.text) && !p.self && !strings.Contains(p.text, pagelib.UICSSPath)
+	}},
+	// Babel from the internet runs them there.
+	{WarnSelfContainedTSX, func(p page) bool { return p.self && jsxScript.MatchString(p.text) && !cdnLib.MatchString(p.text) }},
+	{WarnSelfContainedUICSS, func(p page) bool {
+		return p.self && uiImport.MatchString(p.text) && !strings.Contains(p.text, "cf-sdk://v1/ui.css")
+	}},
 	{WarnCDN, func(p page) bool { return cdnLib.MatchString(p.text) && !p.self }},
 	{WarnPolling, func(p page) bool { return pollsCfRun(p.text) }},
 	{WarnConfirm, func(p page) bool { return confirmCall.MatchString(p.text) }},
@@ -398,6 +412,8 @@ func (d ViewDeps) runInline(ctx context.Context, uctx Context, a Args) (Result, 
 	it := res.Msg.GetItem()
 	out := InlineResult{Thread: id, Item: it.GetId(), Path: cmp.Or(it.GetHtml().GetPath(), a.Path("path")), Reused: res.Msg.GetReused()}
 	out.Warnings = append([]string{}, d.pageWarnings(ctx, it.GetHtml().GetBaseDir(), a.Path("path"))...)
+	// What is said below of the showing is no check of the file.
+	checks := len(out.Warnings)
 	if e := res.Msg.GetEarlierItemId(); e != "" && !a.Bool("again") {
 		out.Warnings = append(out.Warnings, fmt.Sprintf(WarnShownBefore, e))
 	}
@@ -422,6 +438,6 @@ func (d ViewDeps) runInline(ctx context.Context, uctx Context, a Args) (Result, 
 			}
 		}
 	}
-	msg += "\n" + NextCheckLine(a.Path("path"), len(out.Warnings))
+	msg += "\n" + NextCheckLine(a.Path("path"), checks)
 	return Result{JSON: out, Message: msg, Warnings: out.Warnings}, nil
 }

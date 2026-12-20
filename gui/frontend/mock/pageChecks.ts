@@ -1,11 +1,12 @@
 /**
  * view.inline's static page checks, as the daemon runs them on the page it showed
  * (internal/command commands_view_inline.go pageChecks and pageListChecks, with
- * commands_view_inline_arbitrary.go, _classes.go and _scan.go): what a page the model wrote
+ * commands_view_inline_arbitrary.go, _classes.go, _actions.go and _scan.go): what a page the model wrote
  * misses or gets wrong, said back at once. The class set is read from the /cf/ui.css the
  * daemon serves (internal/pagelib/dist), as pagelib.UIClass reads it.
  */
 import { readFileSync } from "node:fs";
+import { pageOperations } from "../src/api/pageOperations";
 
 const THEME_CSS = "/cf/theme.css";
 const BRIDGE = "/cf/v1/bridge.js";
@@ -54,6 +55,17 @@ const WARN_UNKNOWN_CLASS =
   "not all of Tailwind: layout, spacing, sizes on the 4px scale, the type roles, rounded-*, the cf colors " +
   "(bg-, text-, border- and hover:bg-cf-surface-raised, text-cf-text-muted, bg-cf-error-surface…); use one of those, " +
   `a style attribute or a rule in the page's own <style>, or add <script src="/cf/tailwind.js"></script> for any utility`;
+const WARN_SELF_CONTAINED_CALLS =
+  "page starts with <!-- cf:artifact v1 --> and uses cf.run, cf.on, cf.ready, cf.storage or cf.thread, which a " +
+  `self-contained page does not have: its cf has read, watch, invoke and fetch. Use those, or leave out that first line and load ${BRIDGE}`;
+const WARN_SELF_CONTAINED_TSX =
+  "page starts with <!-- cf:artifact v1 --> and has text/tsx, text/jsx or text/babel scripts, which do not run in a " +
+  'self-contained page: write the code as JavaScript in <script type="module">, with createElement';
+const WARN_SELF_CONTAINED_UI_CSS =
+  "page imports @cf/ui but does not link its stylesheet, so the components are unstyled; add " + `<link rel="stylesheet" href="cf-sdk://v1/ui.css">`;
+const WARN_UNKNOWN_ACTION =
+  "page calls actions in a way that always fails: %s. The code-foundry-pages skill's reference/verbs.md has " +
+  "what goes through cf.invoke and what through cf.run, with their arguments";
 /** WarnShownBefore, with the earlier card's item id for %s. */
 export const WARN_SHOWN_BEFORE =
   "this page was already shown in this thread (%s), and both links open the current file; after an edit, do not run view.inline for the same file";
@@ -90,6 +102,7 @@ interface Page {
   earlier: boolean;
   /** The addresses of the script for contracts that this Code Foundry does not have. */
   unsupported: string[];
+  self: boolean;
   earlierSelf: boolean;
   app: boolean;
 }
@@ -390,20 +403,91 @@ function unknownClasses(p: Page): string[] {
   return out;
 }
 
+/** How many calls the warning of unknown actions names before "…". */
+const UNKNOWN_ACTION_MAX = 8;
+const invokeCall = /\b(cf|cfView|view)\.invoke\(\s*(?:"([^"\n]*)"|'([^'\n]*)')\s*([,)])/g;
+const viewImport = /["']@cf\/view["']/;
+const literalKey = /^(?:([A-Za-z_$][\w$]*)|"([^"]*)"|'([^']*)')\s*(?::|$)/;
+
+function unknownActions(p: Page): string[] {
+  const out: string[] = [];
+  for (const m of p.text.matchAll(invokeCall)) {
+    const client = m[1] ?? "";
+    if (client === "view" && !viewImport.test(p.text)) continue;
+    const name = (m[2] ?? "") + (m[3] ?? "");
+    const call = `${client}.invoke("${name}")`;
+    const op = pageOperations.get(name);
+    let wrong: string;
+    if (!op || op.needs === "plugin") wrong = call + (p.self ? " (no such action)" : " (no such action; a verb goes through cf.run)");
+    else if (op.kind === "read") wrong = `${call} (a read: use ${client}.read or ${client}.watch)`;
+    else {
+      const takes = Object.keys(op.args);
+      const not = m[4] === "," ? [...new Set(literalKeys(p.text, m.index + m[0].length))].filter((k) => !takes.includes(k)) : [];
+      if (not.length === 0) continue;
+      wrong = call + (takes.length === 0 ? " (takes no arguments)" : ` (does not take ${not.join(", ")}; it takes ${takes.join(", ")})`);
+    }
+    if (out.includes(wrong)) continue;
+    if (out.length === UNKNOWN_ACTION_MAX) return [...out, "…"];
+    out.push(wrong);
+  }
+  return out;
+}
+
+function literalKeys(s: string, from: number): string[] {
+  let i = skipSpace(s, from);
+  if (s[i] !== "{") return [];
+  const end = closeOf(s, i);
+  const out: string[] = [];
+  for (i++; i < end; i++) {
+    i = skipSpace(s, i);
+    const to = memberEnd(s, i, end);
+    const m = literalKey.exec(s.slice(i, to));
+    if (m) out.push((m[1] ?? "") + (m[2] ?? "") + (m[3] ?? ""));
+    i = to;
+  }
+  return out;
+}
+
+function memberEnd(s: string, from: number, end: number): number {
+  for (let i = from; i < end; i++) {
+    const j = skipJS(s, i);
+    if (j !== i) {
+      i = j - 1;
+      continue;
+    }
+    const c = s[i];
+    if (c === ",") return i;
+    if (c === "(" || c === "[" || c === "{") i = Math.max(i, closeOf(s, i));
+  }
+  return end;
+}
+
+function skipSpace(s: string, from: number): number {
+  for (let i = from; ; ) {
+    const j = s[i] === "/" ? skipJS(s, i) : i;
+    if (j !== i) i = j;
+    else if (/\s/.test(s[i] ?? "")) i++;
+    else return i;
+  }
+}
+
 const pageChecks: [string, (p: Page) => boolean][] = [
-  [WARN_NO_THEME_CSS, (p) => p.app && !p.text.includes(THEME_CSS)],
-  [WARN_NO_RESIZE, (p) => !p.hasBridge && !p.text.includes("cf:resize") && !bridgeCall.test(p.text)],
-  [WARN_NO_BRIDGE, (p) => !p.hasBridge && bridgeCall.test(p.text) && (scriptCall.test(p.text) || !selfContained.test(p.text))],
+  [WARN_NO_THEME_CSS, (p) => p.app && !p.self && !p.text.includes(THEME_CSS)],
+  [WARN_NO_RESIZE, (p) => !p.hasBridge && !p.self && !p.text.includes("cf:resize") && !bridgeCall.test(p.text)],
+  [WARN_NO_BRIDGE, (p) => !p.hasBridge && !p.self && bridgeCall.test(p.text)],
+  [WARN_SELF_CONTAINED_CALLS, (p) => p.self && scriptCall.test(p.text)],
   [`page loads ${OLD_BRIDGE}: ${EARLIER_BRIDGE}`, (p) => p.earlier],
   [`page starts with <!-- cf:artifact -->: ${EARLIER_ARTIFACT}`, (p) => p.earlierSelf],
-  [WARN_NO_JSX_LOADER, (p) => !p.text.includes(JSX) && (jsxScript.test(p.text) || (libImport.test(p.text) && !p.text.includes('type="importmap"')))],
-  [WARN_NO_UI_CSS, (p) => uiImport.test(p.text) && !p.text.includes(UI_CSS)],
-  [WARN_CDN, (p) => cdnLib.test(p.text) && !selfContained.test(p.text)],
+  [WARN_NO_JSX_LOADER, (p) => !p.self && !p.text.includes(JSX) && (jsxScript.test(p.text) || (libImport.test(p.text) && !p.text.includes('type="importmap"')))],
+  [WARN_NO_UI_CSS, (p) => uiImport.test(p.text) && !p.self && !p.text.includes(UI_CSS)],
+  [WARN_SELF_CONTAINED_TSX, (p) => p.self && jsxScript.test(p.text) && !cdnLib.test(p.text)],
+  [WARN_SELF_CONTAINED_UI_CSS, (p) => p.self && uiImport.test(p.text) && !p.text.includes("cf-sdk://v1/ui.css")],
+  [WARN_CDN, (p) => cdnLib.test(p.text) && !p.self],
   [WARN_POLLING, (p) => pollsCfRun(p.text)],
   [WARN_CONFIRM, (p) => confirmCall.test(p.text)],
   [WARN_RESERVED_ARG, (p) => reservedArg.test(p.text)],
   // commands_view_inline_arbitrary.go's init appends it.
-  [WARN_ARBITRARY_CLASS, (p) => !p.text.includes(TAILWIND) && firstArbitraryClass(p.text) !== ""],
+  [WARN_ARBITRARY_CLASS, (p) => !p.self && !p.text.includes(TAILWIND) && firstArbitraryClass(p.text) !== ""],
 ];
 
 /** pageOf, with bridge.Loads and page.SelfContained. */
@@ -414,7 +498,7 @@ function pageOf(text: string): Page {
   const self = selfContained.exec(text);
   return {
     text, hasBridge: served.length > 0, earlier: served.length > 0 && !served.some((m) => m[1]), unsupported,
-    earlierSelf: !!self && !self[1], app: appPage(text),
+    self: !!self, earlierSelf: !!self && !self[1], app: appPage(text),
   };
 }
 
@@ -432,13 +516,15 @@ export function otherContract(text: string) {
   ];
 }
 
-/** pageWarnings over a page's text: pageChecks' warnings in order, then the class list's. */
+/** pageWarnings over a page's text: pageChecks' warnings in order, then pageListChecks' in the order of Go's files. */
 export function pageWarnings(text: string): string[] {
   const p = pageOf(text);
   const out = pageChecks.filter(([, warn]) => warn(p)).map(([w]) => w);
   if (p.unsupported.length > 0) out.push(WARN_UNSUPPORTED_BRIDGE.replace("%s", p.unsupported.join(", ")));
   const gone = removedCalls.filter(([use]) => use.test(text)).map(([, name, instead]) => `${name} (${instead})`);
   if (gone.length > 0) out.push(WARN_REMOVED_CALLS.replace("%s", gone.join(", ")));
+  const actions = unknownActions(p);
+  if (actions.length > 0) out.push(WARN_UNKNOWN_ACTION.replace("%s", () => actions.join(", ")));
   const names = unknownClasses(p);
   if (names.length > 0) out.push(WARN_UNKNOWN_CLASS.replace("%s", names.join(", ")));
   return out;
