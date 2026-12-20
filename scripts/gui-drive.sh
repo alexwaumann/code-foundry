@@ -2,12 +2,25 @@
 # gui-drive.sh: run the real Wails GUI for an agent to drive (.claude/skills/drive-app, "The
 # real window"). The build is gui/bin/drive/Code Foundry (`make gui-drive`), compiled with
 # Wails's `mcp` tag: an HTTP server inside the app that evaluates JS in the window, sends it
-# input and controls it (native zoom included). Release builds never carry the tag.
+# input and controls it (native zoom included), and gui/drive_darwin.go, which gives the window
+# real input through AppKit and reaches the pages. Release builds never carry the tag.
 #
-#   scripts/gui-drive.sh                 start: the GUI and its own daemon on a scratch home
-#   scripts/gui-drive.sh call TOOL JSON  one tool of the app's server (tools/list names them)
-#   scripts/gui-drive.sh eval 'JS'       run a function body in the page; `return` the value
-#   scripts/gui-drive.sh shot FILE.png   the window's pixels, title bar included
+#   gui-drive.sh                    start: the GUI and its own daemon on a scratch home
+#   gui-drive.sh eval 'JS'          run a function body in the app; `return` the value
+#   gui-drive.sh click AT [HOW...]  HOW: right, double, cmd, shift, alt, ctrl
+#   gui-drive.sh move AT            the pointer, for a hover
+#   gui-drive.sh scroll AT DX DY    the wheel, in CSS pixels
+#   gui-drive.sh type TEXT          where the keyboard is, in the app or in a page
+#   gui-drive.sh press CHORD...     cmd+shift+k, escape, down, ...
+#   gui-drive.sh pages              the window's pages, and who has the keyboard
+#   gui-drive.sh page PAGE eval|click|move|scroll ...   the same in a page
+#   gui-drive.sh shot FILE.png      the window's pixels with its pages and title bar
+#   gui-drive.sh focus simulated|real   drive it behind a locked screen; `pages` says which it is
+#   gui-drive.sh call TOOL JSON     one tool of the app's server (tools/list names them)
+#
+# AT is a point (120,80, in CSS pixels of the app, or of the page), a CSS selector, or
+# text=Save. PAGE is an id from `pages` or its start, the page's name, or - for the one on
+# screen.
 #
 # Start stays in the foreground until interrupted or the window is closed, then stops the GUI
 # and the daemon it started, by PID. The home is DRIVE_HOME or a new directory under /tmp,
@@ -41,7 +54,73 @@ rpc() {
       if (r.result.isError) process.exit(1);'
 }
 
+# drive METHOD ARG...: a method of DriveService (gui/drive_darwin.go). Arguments are strings; one
+# that starts with "json:" is taken as JSON.
+drive() {
+  # Caught in the app: an error that leaves js_eval is a stack without its message.
+  rpc js_eval "$(bun -e '
+    const [method, ...args] = process.argv.slice(1);
+    const value = (a) => (a.startsWith("json:") ? JSON.parse(a.slice(5)) : a);
+    const call = JSON.stringify(["main.DriveService." + method, ...args.map(value)]);
+    const js = `const { Call } = await import("/wails/runtime.js");
+      return Call.ByName(...${call}).then((value) => ({ value: value ?? null }), (e) => ({ error: String(e.message) }));`;
+    console.log(JSON.stringify({ js, timeout_ms: 45000 }));' -- "$@")" |
+    bun -e '
+      const { value, error } = JSON.parse(await Bun.stdin.text());
+      if (error !== undefined) { console.error("gui-drive: " + error); process.exit(1); }
+      console.log(typeof value === "string" ? value : JSON.stringify(value, null, 2));'
+}
+
+# words WORD...: them as one JSON array for drive.
+words() { printf 'json:'; bun -e 'console.log(JSON.stringify(process.argv.slice(1)))' -- "$@"; }
+
+# in_page PAGE VERB ARG...: PAGE is "" for the app itself.
+in_page() {
+  local page="$1" verb="${2:-}"
+  shift 2 || true
+  case "$verb" in
+    eval) drive Eval "$page" "${1:?usage: gui-drive.sh page PAGE eval JS}" ;;
+    click) drive Mouse "$page" "${1:?where to click}" "$(words "${@:2}")" ;;
+    move) drive Mouse "$page" "${1:?where to move}" "$(words move)" ;;
+    scroll) drive Wheel "$page" "${1:?where to scroll}" "json:${2:?DX}" "json:${3:?DY}" ;;
+    *)
+      echo "gui-drive: page PAGE eval|click|move|scroll" >&2
+      exit 2
+      ;;
+  esac
+}
+
 case "${1:-start}" in
+  click | move | scroll)
+    load
+    in_page "" "$@"
+    exit
+    ;;
+  page)
+    load
+    in_page "${2:?usage: gui-drive.sh page PAGE eval|click|move|scroll ...}" "${@:3}"
+    exit
+    ;;
+  pages)
+    load
+    drive Window
+    exit
+    ;;
+  focus)
+    load
+    drive Focus "${2:?usage: gui-drive.sh focus simulated|real}" >/dev/null
+    exit
+    ;;
+  type)
+    load
+    drive Type "${2:?usage: gui-drive.sh type TEXT}" >/dev/null
+    exit
+    ;;
+  press)
+    load
+    drive Press "$(words "${@:2}")" >/dev/null
+    exit
+    ;;
   call)
     load
     args="${3:-}"
@@ -56,24 +135,13 @@ case "${1:-start}" in
   shot)
     load
     out="${2:?usage: gui-drive.sh shot FILE.png}"
-    # The app's one on-screen window, by PID: other sessions' windows share the name.
-    id="$(osascript -l JavaScript -e '
-      ObjC.import("CoreGraphics");
-      function run(argv) {
-        const all = ObjC.deepUnwrap(ObjC.castRefToObject($.CGWindowListCopyWindowInfo($.kCGWindowListOptionOnScreenOnly, 0)));
-        const w = all.find((x) => x.kCGWindowOwnerPID === parseInt(argv[0], 10) && x.kCGWindowLayer === 0);
-        return w ? String(w.kCGWindowNumber) : "";
-      }' "$GUI_DRIVE_PID")"
-    if [ -z "$id" ]; then
-      echo "gui-drive: the window is not on screen" >&2
-      exit 1
-    fi
-    screencapture -x -o -l "$id" "$out"
+    case "$out" in /*) ;; *) out="$PWD/$out" ;; esac
+    drive Shot "$out" >/dev/null
     exit
     ;;
   start) ;;
   *)
-    echo "usage: scripts/gui-drive.sh [start | call TOOL [JSON] | eval JS | shot FILE.png]" >&2
+    echo "usage: scripts/gui-drive.sh [start | eval JS | click AT | move AT | scroll AT DX DY | type TEXT | press CHORD... | pages | page PAGE VERB ... | shot FILE.png | focus simulated|real | call TOOL [JSON]]" >&2
     exit 2
     ;;
 esac

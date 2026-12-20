@@ -94,6 +94,8 @@ for pkg in ${split_pkgs[@]+"${split_pkgs[@]}"}; do
 done
 # shellcheck disable=SC2086 # one argument per package
 job rest go test "${RACE[@]}" $rest
+# The part of the GUI that only `make gui-drive` has.
+job drive go test "${RACE[@]}" -tags mcp -run '^TestDrive' ./gui
 # pluginsdk/ is its own module, so ./... does not reach it.
 job pluginsdk sh -c 'cd pluginsdk && go test -race ./...'
 

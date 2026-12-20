@@ -97,28 +97,49 @@ make gui-drive           # background; builds gui/bin/drive/Code Foundry and ope
 G=scripts/gui-drive.sh
 $G eval 'return { w: innerWidth, dpr: devicePixelRatio }'      # a function body; `return` the value
 $G eval 'return mcp.snapshot(8)'                                # the visible DOM as a tree
+$G click 'button[aria-label=Settings]'                          # a selector, text=Save or a point 120,80
+$G click 400,300 right                                          # also double, cmd, shift, alt, ctrl
+$G move 'text=Projects'                                         # hover
+$G scroll 400,300 0 600                                         # DX DY of the wheel, in CSS px
+$G type 'hello'; $G press cmd+shift+k escape                    # where the keyboard is, a page too
+$G pages                                                        # the page views, and who has the keyboard
+$G page - eval 'return document.title'                          # in the page on screen; else its name or id
+$G page long.go click 'text=Edit'; $G page - scroll 200,200 0 300
+$G shot /tmp/x.png                                              # the window's pixels: title bar, pages, sheet
 $G call window_control '{"action":"set_zoom","zoom":1.25}'      # native zoom (WKWebView pageZoom)
-$G call mouse_click '{"selector":"button[aria-label=Settings]"}'      # or {"x":120,"y":80}
-$G call keyboard_type '{"text":"hello"}'
-$G shot /tmp/x.png                                              # the window's pixels, title bar included
 ```
 
+- Plugin pages, the bundled viewers and HTML pages in a tab are web views of their own under the
+  app's: `eval` and the server's `dom_*` tools do not see them, `page` does. A page that the app
+  blocks (a menu or a dialog is open) refuses input, as it does a user's.
+- `click`, `move`, `scroll`, `type` and `press` are the app's own AppKit events (`gui/drive_darwin.go`):
+  they take the way of a user's, through the menus, the page router and the native text system, and
+  bring the window to the front. They reach no other app. `cmd+c` writes the user's clipboard, and
+  `cmd+q` quits the window.
+- **Input needs the window in front**, and so an unlocked screen with no system alert on it. When
+  macOS does not let it there, a command fails and says so. `$G focus simulated` is for that: the
+  window says that it is the key window of an active app, WebKit draws it unseen, and `shot` puts
+  WebKit's own pictures together (no title bar, sheet or native menu in them). It takes nothing
+  from the app in front. `$G focus real` ends it, and `pages` says which of the two it is.
+- **Name the focus a check was made under.** Under simulated focus trust layout, page content, text
+  editing, scrolling, what is drawn over a page, and data and streams. Do not trust it for what the
+  window does when it comes to the front or goes, the keyboard between the app and others, native
+  menus and dialogs, or whether a page may act after real input: check those with `focus real`.
+- `shot` asks for no permission: an app may have the pictures of its own windows. Never ask the
+  user for Accessibility or Screen Recording for this.
 - The build carries Wails's `mcp` tag: a loopback HTTP server inside the app, behind a token in
-  `gui/frontend/.playwright/gui-drive.env`. Its tools:
-  `app_info`, `windows_list`, `window_control`, `js_eval`, `dom_html`, `dom_query`, `mouse_move`,
-  `mouse_click`, `mouse_drag`, `mouse_scroll`, `keyboard_type`, `keyboard_press`,
-  `call_bound_method`, `emit_event`, `wait_for_event` and `screenshot_dom` (a DOM tree, not
-  pixels). Arguments: the tool's schema in Wails's `pkg/application/mcp_tools_enabled.go`.
+  `gui/frontend/.playwright/gui-drive.env`. `call` takes any of its tools, such as `windows_list`,
+  `window_control`, `emit_event` and `wait_for_event`. Its `mouse_*` and `keyboard_*` are synthetic
+  DOM events, which the commands above replace. Arguments: the tool's schema in Wails's
+  `pkg/application/mcp_tools_enabled.go`.
 - It is a production frontend: no `window.__cfModule`, no hot reload. Rebuild to see an edit.
   Change state through the page, or the CLI with `CODE_FOUNDRY_HOME` set to the drive's home
   (printed at start) on every call.
-- Input is synthetic DOM events. What goes through AppKit is out of reach and stays a check
-  by hand: a file dropped from Finder, dragging the window by its title band, native menus.
-  So do drags a component follows with pointer capture (pane gutters, the sidebar's edge).
-  A Finder drop can be replayed from where AppKit hands it over (`docs/notes/gui-drive.md`).
-- The window opens on the user's screen and takes focus once. Do not leave it up: stop the
+- Out of reach, and a check by hand: a file dropped from Finder, and drags (the window by its title
+  band, pane gutters, the sidebar's edge). A Finder drop can be replayed from where AppKit hands it
+  over (`docs/notes/gui-drive.md`).
+- The window opens on the user's screen and takes focus. Do not leave it up: stop the
   background task when done (it stops the GUI and its daemon by PID).
-- `shot` needs the window on screen and Screen Recording permission for the terminal.
 
 Host checks worth a pass in the real window before a stable release, and after a Wails upgrade
 (`docs/notes/gui-drive.md` has the list): zoom at 80/125/150%, the traffic lights on the title

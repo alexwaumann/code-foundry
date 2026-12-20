@@ -12,14 +12,68 @@ WKWebView settings. `make gui-drive` runs the real GUI so an agent can look at t
   pass no extra tag, so the installed and released GUI never has the server.
 - `scripts/gui-drive.sh` starts that build on a scratch `CODE_FOUNDRY_HOME` (the GUI starts its
   own daemon there with this checkout's CLI), on a free loopback port with a random bearer
-  token, and writes both to `gui/frontend/.playwright/gui-drive.env`. `call`, `eval` and `shot`
-  read that file.
+  token, and writes both to `gui/frontend/.playwright/gui-drive.env`, which its other commands
+  read.
 - The server speaks MCP over HTTP; the script posts one `tools/call` with curl, so no MCP
   client is needed. `eval` is `js_eval`: a function body with the server's helper library as
   `mcp` (`mcp.snapshot`, `mcp.query`, `mcp.click`, ...).
-- Pixels: the server's `screenshot_dom` is a DOM tree. `shot` finds the window id by the GUI's
-  PID (CGWindowList through JXA) and runs `screencapture -l`, so the title bar and traffic
-  lights are in the picture.
+- Input, pages and pixels are the app's own (`gui/drive_darwin.go`, `.m`, `drive_keys.go`), behind
+  the same `mcp` tag: a bound service, `DriveService`, which the script calls through `js_eval`.
+  `gui/drive_off.go` is what every other build has in its place, an empty function. The bindings
+  step drops the tag, so the service never gets into the committed bindings.
+
+### Input
+
+- Events are made with `NSEvent` and posted on the app's own queue (`postEvent:atStart:`). They go
+  where a user's go: local event monitors (a page's right to act comes from one), `hitTest:`, menu
+  key equivalents, the text input system. It needs no Accessibility, which is for events to others.
+- AppKit makes no wheel events, so one is made as a `CGEvent` and turned into an `NSEvent`. It needs
+  its window (field 51) and its place there (`CGEventSetWindowLocation`), neither of which is
+  public: without them the event has no window and is dropped. It is never posted to the system.
+- A command returns once the app has taken the last event (an application-defined event behind
+  them says so) and each web view has answered after it, so an `eval` next sees the result.
+- The window is first brought to the front and made the key window, as a page may act only there.
+- A target is found by script in its own document, scrolled into view and refused when something
+  covers it. A page that the app blocks refuses too, or the click would land on the app.
+- Keys are those of a US keyboard. A character without one (`é`) goes as text with no key.
+
+### Simulated focus
+
+`gui-drive.sh focus simulated` is for a locked screen, or a system alert that keeps the front. It is
+off at start, and `pages` says `"focus": "simulated"` while it is on.
+
+- The window and `NSApp` answer `isKeyWindow`, `isMainWindow`, `isActive`, `keyWindow` and
+  `mainWindow` as if the window were in front, by overriding these in the running app. WebKit and
+  the page router ask them, and a menu's key equivalent (Select All) goes to `NSApp.keyWindow`.
+- WebKit's occlusion detection is off for the app's view and every page, as in the shot window
+  (`plugin-surface-shot-host.md`), so they get animation frames unseen.
+- The picture is made of each view's `takeSnapshot`: the pages, then the app's transparent view
+  over them. It is the same as the real one but for the title bar, sheets and native menus.
+- It changes nothing outside the app: no wake, no unlock, no activation.
+
+| | Simulated | Real |
+| --- | --- | --- |
+| Layout, text, scrolling, menus and dialogs of the app, over a page too | yes | yes |
+| Data, watches, saving, restarts of the daemon | yes | yes |
+| Coming to the front, going behind another app, the keyboard after that | no | yes |
+| Native menus, sheets and alerts, the title bar | no | yes |
+| Whether a page may act after a click, and not without one | no | yes |
+
+### Pages
+
+- A page view is found by `CFPageView`'s `pageID`; its name is the `aria-label` of the place the app
+  keeps for it. A page that is not trusted is a frame in its view's document, and script gets into
+  that frame through WebKit's private `_frames:`.
+
+### Pixels
+
+- The server's `screenshot_dom` is a DOM tree. `shot` uses ScreenCaptureKit on the app's own window:
+  `getCurrentProcessShareableContent` is there for that, with no user consent (macOS 14.4).
+
+### Not in a release
+
+`strings` finds `DriveService` and `cfDrive` in `gui/bin/drive/Code Foundry` and not in a build
+without the tag, and `otool -L` shows ScreenCaptureKit linked only in the first.
 
 ## Gotchas
 
@@ -28,11 +82,12 @@ WKWebView settings. `make gui-drive` runs the real GUI so an agent can look at t
   listening on the port.
 - Stopping is by PID: the GUI's, then the daemon named in the scratch home's `daemon.lock`,
   and only while that PID still runs this checkout's `bin/code-foundry`.
-- Input is synthetic DOM events dispatched in the page. Nothing that goes through AppKit can
-  be driven: a Finder file drop, a window drag by the title band, native menus, system dialogs.
-- A drag that a component follows with pointer capture (the pane gutters, the sidebar's
-  resize handle) does not follow `mouse_drag`: the synthetic moves never reach the capturing
-  element. Clicks, hovers, typing and menus do work.
+- With the screen locked or asleep the window cannot be the key window, WebKit gives it no animation
+  frames (a dialog stays in its closing animation, and blocks the page under it) and
+  ScreenCaptureKit fails with -3811: simulated focus.
+- An alert of macOS itself (`UserNotificationCenter`) keeps every other app from the front until the
+  user answers it. Leave it to them.
+- Out of reach: a Finder file drop and drags (the window by the title band, pane gutters).
 - A native file drop can be replayed from the point where AppKit hands it to the page, which
   covers everything but AppKit's own delivery: `window._wails.handleDragEnter()`,
   `window._wails.handleDragOver(x, y)`, then `window._wails.handlePlatformFileDrop([path], x, y)`
