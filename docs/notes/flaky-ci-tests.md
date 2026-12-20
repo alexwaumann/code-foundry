@@ -430,3 +430,12 @@ record. Both resources change in that one reload.
 
 Verified with the record held back by 700 ms: before, 3 of 3 runs failed with the same two lines;
 after, 0 of 3, and 0 of 6 without the delay.
+
+## TestRenderedWritePermissionEndToEnd (internal/store/thread), 2026-12-20
+
+CI: `stdin = [map[request:map[subtype:initialize] ...]]` (sweep run 50625290172).
+
+Cause: the test read what the fake Claude had been sent once the thread was connected, and wanted
+two messages. The prompt goes out just after the handshake, so a slow machine had only the first.
+
+Fix: wait for the prompt, as the next line already did, and then look at what came first.

@@ -111,7 +111,11 @@ test("Focus and Main chat restore their own row, selections and attachment chips
   // after the chip. Establish the start of the draft before selecting.
   await editor.press("Meta+a");
   await expect.poll(selected).toContain("Adjust the headings");
-  await editor.press("ArrowLeft");
+  // A key pressed within milliseconds of the selection can be lost. At the start another one changes nothing.
+  await expect(async () => {
+    await editor.press("ArrowLeft");
+    expect(await selected()).toBe("");
+  }).toPass();
   await editor.press("ArrowRight");
   await editor.press("ArrowRight");
   await editor.press("Shift+ArrowLeft");

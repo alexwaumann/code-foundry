@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { invoked, openPluginPage, showFile, writeFile } from "./pluginPage";
 
 /**
@@ -201,6 +201,15 @@ test("a log that was scrolled up comes back there, and one left at its end at it
   expect(await page.evaluate(() => scrollY)).toBe(20_000);
 });
 
+test("the names of a table's columns stand over their cells", async ({ page }) => {
+  await writeFile(page, "/r/wide.csv", Array.from({ length: 3 }, (_, r) => Array.from({ length: 20 }, (_, c) => `value ${String(r)} ${String(c)}`).join(",")).join("\n"));
+  await showFile(page, { path: "/r/wide.csv" });
+  const lefts = (row: Locator) => row.locator("span").evaluateAll((cells) => cells.map((cell) => cell.getBoundingClientRect().left));
+  const names = page.locator(".grid-head .grid-row");
+  await expect(names.locator("span")).toHaveCount(21);
+  expect(await lefts(names)).toEqual(await lefts(page.locator(".grid-row").nth(1)));
+});
+
 test("the header stays over what scrolls sideways, and a long name is cut before its buttons", async ({ page }) => {
   await page.setViewportSize({ width: 476, height: 700 });
   const header = () => page.locator("header").evaluate((el) => { const { left, right } = el.getBoundingClientRect(); return [left, right]; });
@@ -219,8 +228,10 @@ test("the header stays over what scrolls sideways, and a long name is cut before
     await page.setViewportSize({ width, height: 700 });
     await showFile(page, { path: `/r/src/${name}` });
     await expect(title(page)).toHaveText(name);
-    const end = await title(page).evaluate((el) => el.getBoundingClientRect().right);
-    const button = await page.getByRole("button", { name: "Copy path" }).evaluate((el) => el.getBoundingClientRect().left);
-    expect(end).toBeLessThanOrEqual(button);
+    // With the text comes the Edit button, which leaves the name less room.
+    await expect(page.getByRole("button", { name: "Edit", exact: true })).toBeVisible();
+    const button = page.getByRole("button", { name: "Copy path" });
+    const left = (await button.boundingBox())?.x ?? 0;
+    expect(await title(page).evaluate((el) => el.getBoundingClientRect().right)).toBeLessThanOrEqual(left);
   }
 });
