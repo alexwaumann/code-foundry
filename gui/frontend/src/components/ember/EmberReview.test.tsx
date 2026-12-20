@@ -3,7 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { compareWorktree, getCompareFile, type CompareFileView, type CompareSideView, type CompareView } from "@/api/compare";
 import { ThreadContext } from "@/components/thread/context";
 import { useEmberStore } from "@/stores/ember";
-import { EMBER_THREAD, EmberWorld, putEmberThread } from "@/test/emberBoard";
+import { forgetEmberNotes } from "@/stores/emberNotes";
+import { EMBER_THREAD, EmberWorld, putEmberThread, setEmberEnabled } from "@/test/emberBoard";
 import { CF, FEAT, seedWorld, thread } from "@/test/projectsWorld";
 import { EmberResult } from "./EmberResult";
 import { EmberReviewHost } from "./EmberReview";
@@ -49,6 +50,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.resetAllMocks();
+  forgetEmberNotes();
   useEmberStore.setState({ board: null });
 });
 
@@ -136,5 +138,34 @@ describe("review from an Ember result", () => {
     show();
     fireEvent.click(open().getByRole("button", { name: "Close review" }));
     await waitFor(() => { expect(vi.mocked(compareWorktree).mock.calls[0]?.[3]?.aborted).toBe(true); });
+  });
+
+  it("keeps an unsent note over Escape and a revised result, until Cancel", () => {
+    setEmberEnabled(true);
+    show();
+    let dialog = open();
+    fireEvent.click(dialog.getByRole("button", { name: "Request changes" }));
+    fireEvent.change(dialog.getByRole("textbox", { name: "Request changes" }), { target: { value: "Keep the links." } });
+    const escape = () => { fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" }); };
+    escape();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    dialog = open();
+    expect(dialog.getByRole<HTMLTextAreaElement>("textbox", { name: "Request changes" }).value).toBe("Keep the links.");
+    escape();
+    act(() => { 
+      world.task(root, { outcome: "Drafted them again." });
+      const board = world.board();
+      useEmberStore.setState({ board: { ...board, tasks: board.tasks.map((t) => ({ ...t, updatedAtMs: (t.updatedAtMs ?? 0) + 1 })) } });
+    });
+    dialog = open();
+    expect(dialog.getByRole<HTMLTextAreaElement>("textbox", { name: "Request changes" }).value).toBe("Keep the links.");
+    fireEvent.click(dialog.getByRole("button", { name: "Cancel" }));
+    escape();
+    dialog = open();
+    expect(dialog.queryByRole("textbox")).toBeNull();
+    // Opened and left without a word: the choices again.
+    fireEvent.click(dialog.getByRole("button", { name: "Feedback" }));
+    escape();
+    expect(open().queryByRole("textbox")).toBeNull();
   });
 });

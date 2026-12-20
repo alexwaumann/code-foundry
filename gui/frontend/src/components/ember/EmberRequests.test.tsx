@@ -6,6 +6,7 @@ import { resultKey, reviewIndex, reviewMessage } from "@/lib/emberReviewDecision
 import { threadDraftKey } from "@/lib/threadDraft";
 import { clearDraft, getDraft, updateDraft } from "@/stores/compose";
 import { useEmberStore } from "@/stores/ember";
+import { forgetEmberNotes } from "@/stores/emberNotes";
 import { EMBER_THREAD, EmberWorld, setEmberEnabled } from "@/test/emberBoard";
 import { EmberRequests, RequestReference } from "./EmberRequests";
 import { EmberReviewActions } from "./EmberReviewActions";
@@ -31,6 +32,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   clearDraft(key);
+  forgetEmberNotes();
   useEmberStore.setState({ board: null });
 });
 

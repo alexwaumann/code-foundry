@@ -8,6 +8,7 @@ import { Tip } from "@/components/ui/tooltip";
 import { kinds, memoryArgs, memoryKinds, memorySources, readMemories, sourceText, validEntry, type EmberMemoryEntry } from "@/lib/emberMemory";
 import { cn } from "@/lib/utils";
 import { runCommandForResult } from "@/stores/commands";
+import { keepMemoryDraft, latestMemoryDraft, memoryDraft } from "@/stores/emberNotes";
 import { getThreadItems } from "@/stores/thread";
 import { threadContext } from "@/stores/threadActions";
 
@@ -27,7 +28,11 @@ function MemoryEditor({ draft, sources, busy, cancel, save }: {
   cancel: () => void;
   save: (entry: EmberMemoryEntry) => void;
 }) {
-  const [entry, setEntry] = useState(draft);
+  const [entry, change] = useState(() => memoryDraft(draft)?.entry ?? draft);
+  const setEntry = (next: EmberMemoryEntry) => {
+    change(next);
+    keepMemoryDraft(draft, next);
+  };
   const [choosing, setChoosing] = useState(false);
   const [query, setQuery] = useState("");
   const editing = !!draft.id;
@@ -176,7 +181,7 @@ function MemoryLibrary({ threadId, initial }: { threadId: string; initial: Ember
   const [entries, setEntries] = useState<EmberMemoryEntry[] | null>();
   const [sources] = useState(() => memorySources(getThreadItems(threadId)));
   const [query, setQuery] = useState("");
-  const [draft, setDraft] = useState(initial);
+  const [draft, setDraft] = useState(() => initial ?? latestMemoryDraft()?.base ?? null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [reload, setReload] = useState(0);
@@ -190,11 +195,13 @@ function MemoryLibrary({ threadId, initial }: { threadId: string; initial: Ember
     return () => { live = false; };
   }, [reload, draft, threadId]);
 
-  async function write(command: string, args: Record<string, string>, success: Notice) {
+  /** `done`: the memory whose editor this finishes, or that is gone. */
+  async function write(command: string, args: Record<string, string>, success: Notice, done?: EmberMemoryEntry) {
     setBusy(true);
     try {
       const result = await runCommandForResult(command, args, { ctx: threadContext(threadId), quiet: true });
       if (!result) return;
+      if (done) keepMemoryDraft(done);
       setDraft(null);
       setNotice(success.undo ? { ...success, undo: forgotten(result.resultJson, success.undo) } : success);
       if (command !== "memory.add") {
@@ -210,10 +217,14 @@ function MemoryLibrary({ threadId, initial }: { threadId: string; initial: Ember
   if (draft) {
     return (
       <MemoryEditor
-        draft={draft} sources={sources} busy={busy} cancel={() => { setDraft(null); }}
+        draft={draft} sources={sources} busy={busy}
+        cancel={() => {
+          keepMemoryDraft(draft);
+          setDraft(null);
+        }}
         save={(entry) => {
           setQuery("");
-          void write(entry.id ? "ember.memory.edit" : "ember.memory.add", memoryArgs(entry, !!entry.id), { text: entry.id ? "Memory updated" : "Saved for Ember" });
+          void write(entry.id ? "ember.memory.edit" : "ember.memory.add", memoryArgs(entry, !!entry.id), { text: entry.id ? "Memory updated" : "Saved for Ember" }, draft);
         }}
       />
     );
@@ -257,7 +268,7 @@ function MemoryLibrary({ threadId, initial }: { threadId: string; initial: Ember
             <MemoryRow
               key={entry.id} entry={entry} sources={sources} busy={busy}
               edit={() => { setDraft(entry); }}
-              forget={() => { void write("ember.memory.forget", { id: entry.id }, { text: "Memory forgotten", undo: entry }); }}
+              forget={() => { void write("ember.memory.forget", { id: entry.id }, { text: "Memory forgotten", undo: entry }, entry); }}
               share={() => { void write("memory.add", { text: entry.text }, { text: "Copied to all threads" }); }}
             />
           ))}

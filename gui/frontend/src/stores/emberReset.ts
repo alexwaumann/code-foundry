@@ -7,6 +7,7 @@ import { threadTarget } from "@/shell/host";
 import { useCiteStore } from "./cite";
 import { emberThreadOf, useEmberStore } from "./ember";
 import { forgetEmberFeedback } from "./emberFeedback";
+import { forgetEmberNotes } from "./emberNotes";
 import { resetFailedNotice } from "./failedNotice";
 import { useNeedsStore } from "./needs";
 import { useRecentFilesStore } from "./recentFiles";
@@ -53,6 +54,7 @@ function forgetConversation(id: string) {
   if (needs.destination?.threadId === id) useNeedsStore.setState({ destination: null });
   resetThreadView(id);
   clearPersisted(() => { forgetEmberFeedback(id); });
+  forgetEmberNotes();
   // File tabs, edits and files themselves stay. Just drop the resident's list of recents.
   const { [threadTarget(id)]: recent, ...byKey } = useRecentFilesStore.getState().byKey;
   if (recent) clearPersisted(() => { useRecentFilesStore.setState({ byKey }); });
