@@ -19,7 +19,7 @@ func TestMutationsPatchFullInPlaceZeroRefetch(t *testing.T) {
 	head1 := fmt.Sprintf("%040d", 1)
 
 	t.Run("comment appends to comments and increments count", func(t *testing.T) {
-		g, w, s, _, events := mergeWorld(t)
+		g, w, s, _, events := mergeWorld(t, unlisted)
 		d0, err := s.FullPullRequest(ctx, "o/r", 1, false)
 		if err != nil {
 			t.Fatal(err)
@@ -59,7 +59,7 @@ func TestMutationsPatchFullInPlaceZeroRefetch(t *testing.T) {
 	})
 
 	t.Run("review appends to comments, updates reviewers, and sets reviewDecision", func(t *testing.T) {
-		g, w, s, _, events := mergeWorld(t)
+		g, w, s, _, events := mergeWorld(t, unlisted)
 		g.edit("PR_1", func(p *PullRequest) {
 			p.Author = "kim"
 			p.ReviewRequests = []string{"octocat", "org/core"}

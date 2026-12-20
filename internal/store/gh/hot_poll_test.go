@@ -624,9 +624,7 @@ func TestHotPollAntiDuplication(t *testing.T) {
 			p.Checks = CheckRollup{State: RollupPending, Total: 2, Pending: 2}
 		})
 		f := (&fakeRunner{}).serve(g)
-		b := bus.New()
-		polled := bus.Subscribe[Polled](b, 16)
-		s := startHotStore(t, f, b, func(o *Options) {
+		s := startHotStore(t, f, nil, func(o *Options) {
 			o.Now = clk.now
 			o.MinGap = time.Millisecond
 			o.HotPollInterval = 15 * time.Second
@@ -641,7 +639,12 @@ func TestHotPollAntiDuplication(t *testing.T) {
 		if err := s.Refresh(ctx, ""); err != nil {
 			t.Fatal(err)
 		}
-		<-polled.C()
+		// Polled goes out before the next polls are planned; lastPoll is set after.
+		waitFor(t, "the end of the poll", func() bool {
+			s.mu.Lock()
+			defer s.mu.Unlock()
+			return s.lastPoll.After(pollStart)
+		})
 		pollEnd := clk.now()
 
 		// Regular poll must have pushed hotNext forward to [pollStart+15s, pollEnd+15s] (not +5s).

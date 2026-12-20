@@ -93,7 +93,7 @@ func TestSetPullRequestCheckbox(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			g, _, s, _, events := mergeWorld(t)
+			g, _, s, _, events := mergeWorld(t, unlisted)
 			for _, id := range []string{"PR_1", "PR_2", "PR_3", "PR_4"} {
 				g.setBody(id, body)
 			}
