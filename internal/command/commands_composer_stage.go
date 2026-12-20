@@ -56,7 +56,7 @@ func (d ViewDeps) composerStageCommand() Command {
 				return Result{}, InvalidArg("text", "is %d characters, more than %d", n, composerStageMost)
 			}
 			if id == "" {
-				return Result{}, InvalidArg("thread", "needs a thread (--thread, or run it inside a thread)")
+				return Result{}, InvalidArg("thread", "needs a thread: pass its id as thread (--thread in the CLI, or run it inside a thread)")
 			}
 			if d.Thread != nil {
 				if _, err := d.Thread.Get(ctx, connect.NewRequest(&v1.GetThreadRequest{Id: id})); err != nil {
