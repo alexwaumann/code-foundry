@@ -7,8 +7,10 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"testing"
 	"time"
 
@@ -324,5 +326,26 @@ func TestExecRunner(t *testing.T) {
 	}
 	if err := (ExecRunner{}).Run(context.Background(), t.TempDir(), "/nonexistent/gh", nil, func(Progress) {}); err == nil {
 		t.Fatal("missing binary: want error")
+	}
+}
+
+// A cancelled gh takes git and index-pack with it: cleanup removes the folder they write to.
+func TestExecRunnerCancelled(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	var child int
+	err := ExecRunner{}.Run(ctx, t.TempDir(), "sh", []string{"-c", "sleep 60 >/dev/null 2>&1 & echo $!; wait"},
+		func(p Progress) {
+			child, _ = strconv.Atoi(p.Line)
+			cancel()
+		})
+	if !errors.Is(err, context.Canceled) || child == 0 {
+		t.Fatalf("err = %v, child %d", err, child)
+	}
+	t.Cleanup(func() { _ = syscall.Kill(child, syscall.SIGKILL) })
+	for deadline := time.Now().Add(10 * time.Second); !errors.Is(syscall.Kill(child, 0), syscall.ESRCH); time.Sleep(time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("the child outlived gh")
+		}
 	}
 }

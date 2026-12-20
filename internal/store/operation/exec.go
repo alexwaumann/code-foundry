@@ -10,6 +10,8 @@ import (
 	"sync"
 	"syscall"
 	"time"
+
+	"github.com/alexwaumann/code-foundry/internal/childproc"
 )
 
 // Cmd is one process to run.
@@ -69,6 +71,9 @@ type ExecRunner struct {
 	// WaitDelay bounds how long Wait waits for output pipes held open by a grandchild
 	// (ssh, or an editor the launcher forked) after the child exits. Default 2s.
 	WaitDelay time.Duration
+	// KeepChildren ends only the process itself when ctx does, not what it started: for a
+	// launcher, whose children are the user's apps.
+	KeepChildren bool
 }
 
 // scrubbedEnv redirect git away from the directory we point it at; a daemon started
@@ -143,6 +148,11 @@ func (r ExecRunner) Run(ctx context.Context, c Cmd) Result {
 	cmd.Env = childEnv(os.Environ(), c.Env)
 	cmd.Stdin = nil // /dev/null
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+	if !r.KeepChildren {
+		// What git started (ssh, index-pack) goes with it: Setsid made it the leader of its
+		// own group. Left alone they would go on writing to a repository whose turn is over.
+		cmd.Cancel = func() error { return childproc.SignalGroup(cmd.Process.Pid, syscall.SIGKILL) }
+	}
 	cmd.WaitDelay = r.WaitDelay
 	if cmd.WaitDelay <= 0 {
 		cmd.WaitDelay = 2 * time.Second

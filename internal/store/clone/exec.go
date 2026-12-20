@@ -10,6 +10,8 @@ import (
 	"sync"
 	"syscall"
 	"time"
+
+	"github.com/alexwaumann/code-foundry/internal/childproc"
 )
 
 // Runner runs a process and streams its output. ExecRunner runs real ones; tests use
@@ -92,6 +94,9 @@ func (ExecRunner) Run(ctx context.Context, dir, name string, args []string, line
 	cmd.Env = childEnv(os.Environ())
 	cmd.Stdin = nil
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+	// git goes with a cancelled gh, and index-pack with git: they would go on writing into
+	// the folder that cleanup removes. Setsid made gh the leader of their group.
+	cmd.Cancel = func() error { return childproc.SignalGroup(cmd.Process.Pid, syscall.SIGKILL) }
 	cmd.WaitDelay = 2 * time.Second
 	w := &lineWriter{emit: line}
 	cmd.Stdout, cmd.Stderr = w, w

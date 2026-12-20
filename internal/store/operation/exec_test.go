@@ -2,10 +2,16 @@ package operation
 
 import (
 	"context"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
+	"syscall"
 	"testing"
 	"time"
 
@@ -78,6 +84,50 @@ func TestExecRunner(t *testing.T) {
 			t.Errorf("took %s, want about WaitDelay", d)
 		}
 	})
+}
+
+// A cancelled process takes what it started with it, so nothing of it still writes once Run
+// has returned. A launcher's children are the user's apps and stay.
+func TestExecRunnerCancelled(t *testing.T) {
+	for _, keep := range []bool{false, true} {
+		t.Run(fmt.Sprintf("KeepChildren %t", keep), func(t *testing.T) {
+			pidFile := filepath.Join(t.TempDir(), "pid")
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			ran := make(chan Result, 1)
+			go func() {
+				ran <- ExecRunner{KeepChildren: keep}.Run(ctx, Cmd{Dir: "/", Name: "/bin/sh",
+					Args: []string{"-c", `sleep 60 >/dev/null 2>&1 & echo $! >"$0"; wait`, pidFile}})
+			}()
+			var child int
+			waitUntil(t, "the child", func() bool {
+				b, _ := os.ReadFile(pidFile)
+				child, _ = strconv.Atoi(strings.TrimSpace(string(b)))
+				return child > 0 && strings.HasSuffix(string(b), "\n")
+			})
+			t.Cleanup(func() { _ = syscall.Kill(child, syscall.SIGKILL) })
+			cancel()
+			if res := <-ran; res.Err != context.Canceled {
+				t.Errorf("err = %v, want canceled", res.Err)
+			}
+			if keep {
+				if err := syscall.Kill(child, 0); err != nil {
+					t.Errorf("the child is gone: %v", err)
+				}
+				return
+			}
+			waitUntil(t, "the end of the child", func() bool { return errors.Is(syscall.Kill(child, 0), syscall.ESRCH) })
+		})
+	}
+}
+
+func waitUntil(t *testing.T, what string, cond func() bool) {
+	t.Helper()
+	for deadline := time.Now().Add(10 * time.Second); !cond(); time.Sleep(time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatalf("timed out waiting for %s", what)
+		}
+	}
 }
 
 func TestQuoteForDisplay(t *testing.T) {

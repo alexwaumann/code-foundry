@@ -80,7 +80,7 @@ type Options struct {
 	// Projects names the project and branch of a folder in its operation. May be nil.
 	Projects Projects
 	Log      *slog.Logger
-	// Runner runs processes. Default operation.ExecRunner{}.
+	// Runner runs processes. Default operation.ExecRunner, keeping the apps it starts.
 	Runner operation.Runner
 	// Workers bounds launches running at once. Default operation.DefaultWorkers.
 	Workers int
@@ -129,6 +129,9 @@ func New(o Options) *Manager {
 		} else {
 			o.Log.Warn("no home directory: opening files is refused", "err", err)
 		}
+	}
+	if o.Runner == nil {
+		o.Runner = operation.ExecRunner{KeepChildren: true}
 	}
 	timeouts := maps.Clone(DefaultTimeouts)
 	maps.Copy(timeouts, o.Timeouts)
