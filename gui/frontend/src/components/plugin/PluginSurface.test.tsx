@@ -7,7 +7,7 @@ import { PageCallFailureSchema } from "@/gen/codefoundry/v1/plugin_pb";
 import type { CommandView } from "@/api/command";
 import { documentFetch } from "@/api/documentFetch";
 import { credentialFetch, pageCredential } from "@/api/pageCredential";
-import { callFrontend, pagePreferences, reportPageErrors, requestPageBackend, type PluginPage, type PluginView, type SurfaceUpdateView } from "@/api/plugin";
+import { callFrontend, pagePreferences, reportPageErrors, requestPageBackend, type PluginPage, type PluginStateView, type PluginView, type SurfacePhaseView, type SurfaceUpdateView } from "@/api/plugin";
 import { ConfirmDialog } from "@/components/confirm/ConfirmDialog";
 import * as notices from "@/lib/notify";
 import { useCommandsStore } from "@/stores/commands";
@@ -624,6 +624,38 @@ describe("custom plugin pages", () => {
     expect(messages.filter((m) => m.id === id && m.type === "post")).toHaveLength(0);
     receive(id, { type: "cf:view:ready" });
     expect(lastPost()).toMatchObject({ id, type: "post", data: { type: "cf:view:snapshot", version: 2 } });
+  });
+
+  const state = (phase: SurfacePhaseView, pluginState: PluginStateView = "running"): SurfaceUpdateView => ({ kind: "state", instance: INSTANCE, phase, message: "", pluginState });
+  /** A page of one run of its plugin. Its files are read anew for each, as a new stream sends them. */
+  const pageOfRun = (run: string, version: number, page: Partial<PluginPage> = {}, data = "eA==") => pageAt(version, {
+    key: "ui/index.html", html, preferencesId: "binding-" + run, ...page,
+    bundle: { entry: "ui/index.html", packageSession: "session-" + run, commands: ["thread.pin"], assets: { "ui/app.js": { mime: "text/javascript", data } } },
+  });
+
+  it("keeps a dialog's draft over a new run of its plugin", async () => {
+    vi.mocked(pagePreferences).mockReset().mockResolvedValue({ state: "", shared: "" });
+    enable();
+    await openDemo();
+    const dialog = { type: "cf:view:dialog", command: "review",
+      args: { spec: { kind: "compose", title: "Review", confirm: "Submit", draftContext: "PR #42" }, initial: {} } };
+    const box = async () => await screen.findByRole<HTMLTextAreaElement>("textbox");
+    const review = async (run: string, id: number) => {
+      await send(pageOfRun(run, 1));
+      receive(mount(), { type: "cf:view:ready" });
+      await tick();
+      receive(mount(), { ...dialog, id, version: 1 }, true);
+      return box();
+    };
+    const text = await review("1", 1);
+    expect(text.value).toBe("");
+    fireEvent.change(text, { target: { value: "Half a review" } });
+    const old = mount();
+    // A restart of the plugin alone: the stream stays, and the page is of another run.
+    await send(state("plugin-down", "crashed"), state("live"));
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect((await review("2", 2)).value).toBe("Half a review");
+    expect(mount()).not.toBe(old);
   });
 
   it("shows Details on hosts without a dedicated view", async () => {
@@ -1327,7 +1359,8 @@ describe("custom plugin pages", () => {
     receive(old, { type: "cf:view:remember", state: [7] });
     receive(mount(), { type: "cf:view:ready" });
     await tick();
-    expect(lastPost()?.data).toMatchObject({ state: null, draft: null });
+    // Another run of the plugin: the saved values are the daemon's to say, the draft is the tab's.
+    expect(lastPost()?.data).toMatchObject({ state: null, draft });
     expect(api).toHaveBeenCalledTimes(5);
   });
 

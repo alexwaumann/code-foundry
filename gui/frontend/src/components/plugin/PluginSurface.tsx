@@ -328,9 +328,11 @@ export function PluginSurfaceBody({ watchKey, tabId = watchKey, originalView, ab
     );
   }
 
+  // What the tab remembers of a page outlives the plugin's run (identity). Its document does not.
   const pageDocument = page && phase === "live" && !banner
-    ? { tabId, identity: JSON.stringify([tabId, instance, page.key, page.preferencesId]), page, version }
+    ? { tabId, identity: JSON.stringify([tabId, instance, page.key]), page, version }
     : undefined;
+  const documentKey = pageDocument && JSON.stringify([pageDocument.identity, page?.preferencesId]);
 
   // Never start a fallback behind another tab when the retained document loses its binding.
   const hidden = useShellPane()?.background;
@@ -343,7 +345,7 @@ export function PluginSurfaceBody({ watchKey, tabId = watchKey, originalView, ab
     if (!pageDocument) return <>{above}<Opening late /></>;
     return (
       <ViewContext.Provider value={ctx}>
-        <PluginPageBody key={pageDocument.identity} {...pageDocument} provider={pluginName} above={above} location={location} setLocation={setLocation} reusable={reusable}>{originalView}</PluginPageBody>
+        <PluginPageBody key={documentKey} {...pageDocument} provider={pluginName} above={above} location={location} setLocation={setLocation} reusable={reusable}>{originalView}</PluginPageBody>
       </ViewContext.Provider>
     );
   }
@@ -358,7 +360,7 @@ export function PluginSurfaceBody({ watchKey, tabId = watchKey, originalView, ab
         data-phase={phase}
         data-version={version || undefined}
       >
-        {pageDocument ? <PluginPageBody key={pageDocument.identity} {...pageDocument} /> : (
+        {pageDocument ? <PluginPageBody key={documentKey} {...pageDocument} /> : (
           <>
             <SurfaceHeader name={title} icon={icon} loading={!page && !banner} />
             <div className="min-h-0 flex-1 overflow-auto pb-4">{banner ?? <Opening />}</div>
