@@ -167,3 +167,61 @@ func TestCheckRowsAfterAPushMeanwhile(t *testing.T) {
 		t.Errorf("the checks read over a push: %+v, %v", r.d, r.err)
 	}
 }
+
+// GitHub lists the first check of a new commit between a poll's fingerprints and its read of
+// the pull requests, which it reads for their mergeability. Whoever reads the checks next gets
+// them, not the rows from before beside the new counts.
+func TestCheckRowsAfterThePollReadTheCounts(t *testing.T) {
+	ctx := context.Background()
+	reads := map[string]struct {
+		rows func(t *testing.T, s *Store) ([]CheckRun, CheckRollup)
+	}{
+		"the lightweight read": {func(t *testing.T, s *Store) ([]CheckRun, CheckRollup) {
+			d, err := s.PullRequest(ctx, "o/r", 9)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return d.Checks, d.PullRequest.Checks
+		}},
+		"the detail": {func(t *testing.T, s *Store) ([]CheckRun, CheckRollup) {
+			d, err := s.FullPullRequest(ctx, "o/r", 9, false)
+			if err == nil && d.Refreshing { // an old copy says that a newer one is on its way
+				d, err = s.FullPullRequest(ctx, "o/r", 9, true)
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			return d.Checks, d.PullRequest.Checks
+		}},
+	}
+	for name, tt := range reads {
+		t.Run(name, func(t *testing.T) {
+			w := newFollowWorld(t)
+			w.g.mu.Lock()
+			w.g.detail.named = true
+			w.g.mu.Unlock()
+			w.g.edit("PR_x", func(p *PullRequest) {
+				p.Checks, p.Mergeable, p.MergeStateStatus = CheckRollup{}, MergeableUnknown, "UNKNOWN"
+			})
+			one := CheckRollup{State: RollupPending, Total: 1, Pending: 1}
+			w.f.setDoc(w.g.respond)
+			w.summary(t, 9) // the polls ask for it
+			if rows, counts := tt.rows(t, w.s); len(rows) != 0 || counts != (CheckRollup{}) {
+				t.Fatalf("before: %+v, %+v", rows, counts)
+			}
+			w.f.setDoc(func(op, doc string, vars map[string]any) (json.RawMessage, error) {
+				if op == "PullRequestDetails" {
+					w.g.edit("PR_x", func(p *PullRequest) { p.Checks = one })
+				}
+				return w.g.respond(op, doc, vars)
+			})
+			pollOnce(t, w.s, w.f)
+			if p := w.summary(t, 9); p.Checks != one {
+				t.Fatalf("the poll told of %+v, want %+v", p.Checks, one)
+			}
+			if rows, counts := tt.rows(t, w.s); len(rows) != 1 || counts != one {
+				t.Errorf("after: %d rows beside %+v, want the one that is counted", len(rows), counts)
+			}
+		})
+	}
+}

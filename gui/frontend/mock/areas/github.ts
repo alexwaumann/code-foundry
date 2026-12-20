@@ -121,6 +121,14 @@ function checkOf(c: { id?: string; checkRunId?: bigint; workflowRunId?: bigint; 
   };
 }
 
+/** What the counts say, above the checks (commands_pr_checks.go countsLine). */
+export function countsLine(c: { state?: string; total: number; failed: number; pending: number; passed: number; skipped: number; items: readonly unknown[] }): string {
+  const listed = c.items.length > 0;
+  if (!c.state && c.total === 0 && !listed) return "no checks";
+  const counts = (["failed", "pending", "passed", "skipped"] as const).filter((k) => c[k] > 0).map((k) => `${String(c[k])} ${k}`).join(", ");
+  return `${c.state ?? "checks"}${counts ? `: ${counts}` : ""}${listed ? "" : " (not listed yet)"}`;
+}
+
 /** pr.checks: the pull request's checks (commands_pr_checks.go), message and pageapi.PullRequestChecks: what the read of
  * that name gives, which has the repository in lower case (gh.NormalizeSlug). */
 function prChecks(world: World, a: Args): Promise<InvokeOut> {
@@ -159,10 +167,9 @@ function prChecks(world: World, a: Args): Promise<InvokeOut> {
   };
   const total = rollup?.total ?? 0;
   const incomplete = res.checksTruncated ? ` (incomplete: lists ${String(checks.length)}${total > checks.length ? ` of ${String(total)}` : ""} checks)` : "";
-  let msg = `${slug}#${String(number)}${url ? ` ${url}` : ""}${error ? ` (cached; refresh failed: ${error})` : ""}${incomplete}\n`;
-  if (checks.length === 0) msg += "no checks";
-  else {
-    msg += tabwrite([
+  let msg = `${slug}#${String(number)}${url ? ` ${url}` : ""}${error ? ` (cached; refresh failed: ${error})` : ""}${incomplete}\n${countsLine(json.checks)}`;
+  if (checks.length > 0) {
+    msg += "\n" + tabwrite([
       ["NAME", "STATUS", "PROVIDER", "STARTED", "ENDED", "URL"],
       ...checks.map((c) => [c.workflow ? `${c.workflow} / ${c.name}` : c.name, c.conclusion || c.status, c.provider, stamp(c.started), stamp(c.ended), c.url]),
     ]);
