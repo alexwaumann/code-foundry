@@ -147,7 +147,9 @@ A confirmation times out after 90 seconds. `{ signal }` as the third
 argument withdraws it; `{ yes: true }` there
 [answers it up front](navigation.md#saying-yes-up-front). Cancelling after
 submission may leave a completed change. Never retry automatically: what
-you watch soon shows whether it was done.
+you watch soon shows whether it was done. When the user goes to another tab
+meanwhile, the page gets `cancelled` and the action goes on: the app tells the
+user in a toast that it failed, or what it said. Show nothing for `cancelled`.
 
 On success, `message` says what was done, and `data` is the action's result.
 Most actions give null.
@@ -343,7 +345,8 @@ if (dialogs) {
   rename.onclick = async () => {
     const result = await dialogs.open("rename", { text: item.name })
     if (result.ok) updateName(result.data.text)
-    else if (result.code !== "cancelled") showError(result.error)
+    // Cancel or Escape, or the page went away: not an error.
+    else if (result.code !== "declined" && result.code !== "cancelled") showError(result.error)
   }
   // Call dispose() when removing this control.
 }
@@ -358,8 +361,13 @@ Use `checkbox` for a single independent option. The result returns
 (`markdown: true`) and text up to 65,536 characters. Set `optionalText`
 on a choice to permit a blank response.
 
-With `draftContext` the host keeps edits in the tab on Cancel or Escape.
-Cancelled replies never contain the text. The user can discard the draft.
+Cancel and Escape answer `declined`. `cancelled` is for a dialog that went
+with its page or `signal`. Neither is an error to show, and neither has the text.
+
+With `draftContext` the host keeps edits in the tab when the dialog closes.
+The answer then has `draftSaved: true`, so the page can offer to resume.
+The user can discard the draft: `declined` with `discarded: true`. Drop any
+copy that the page kept.
 Changing the context requires acknowledgement. For a retry after a failed
 operation supply the previous value and `initialContext`. A confirmed
 dialog releases its draft, so retain the submitted text until success.

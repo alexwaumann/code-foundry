@@ -223,7 +223,7 @@ Settings and logs. Never put a value in the key, page model or request.
       if (result.ok) {
         button.textContent = result.data.saved ? "Replace credential" : "Save credential"
         notice.textContent = result.data.saved ? "Saved in Keychain" : ""
-      } else if (result.code !== "cancelled") {
+      } else if (result.code !== "declined" && result.code !== "cancelled") {
         notice.textContent = result.error
       }
       button.disabled = false
@@ -271,7 +271,7 @@ async function refresh() {
 button.onclick = async () => {
   const r = await c.connect("tracker-token", origin)
   if (r.ok) await refresh()
-  else if (r.code !== "cancelled") showError(r.error)
+  else if (r.code !== "declined" && r.code !== "cancelled") showError(r.error)
 }
 ```
 

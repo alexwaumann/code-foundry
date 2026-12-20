@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef } from "react";
 import { useDraft, view } from "@cf/view";
-import { bodyStatus, reviewAccess, verdicts } from "./feedback.js";
+import { bodyStatus, ended, reviewAccess, verdicts } from "./feedback.js";
 // Register at the gesture so the dialog describes the exact snapshot the
 // user saw. Abandon an outstanding prompt when its target changes.
 export function usePrompt(actions, identity) {
@@ -25,7 +25,7 @@ export function usePrompt(actions, identity) {
                 return;
             if (result.ok)
                 submit(result.data);
-            else if (result.code === "cancelled")
+            else if (ended(result))
                 cancel?.(!!result.draftSaved, !!result.discarded);
             else
                 actions.fail(result.error);

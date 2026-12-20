@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef } from "react";
 import { useDraft, view, type DialogValue, type PullRequestTarget, type WindowDialog } from "@cf/view";
 import type { useActions } from "./common.js";
 import type { Detail } from "./data.js";
-import { bodyStatus, reviewAccess, verdicts, type ReviewDraft, type Verdict } from "./feedback.js";
+import { bodyStatus, ended, reviewAccess, verdicts, type ReviewDraft, type Verdict } from "./feedback.js";
 
 export interface EditorProps {
   target: PullRequestTarget;
@@ -34,7 +34,7 @@ export function usePrompt(actions: EditorProps["actions"], identity: string) {
       active.current = undefined;
       if (request.signal.aborted) return;
       if (result.ok) submit(result.data);
-      else if (result.code === "cancelled") cancel?.(!!result.draftSaved, !!result.discarded);
+      else if (ended(result)) cancel?.(!!result.draftSaved, !!result.discarded);
       else actions.fail(result.error);
     });
   };

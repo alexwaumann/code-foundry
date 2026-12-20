@@ -49,7 +49,7 @@ export function Review({ target, head, onProblem }) {
         if (!answer.ok) {
             if (answer.discarded)
                 setDraft(null);
-            else if (answer.code !== "cancelled")
+            else if (answer.code !== "declined" && answer.code !== "cancelled")
                 onProblem(answer.error);
             return;
         }
