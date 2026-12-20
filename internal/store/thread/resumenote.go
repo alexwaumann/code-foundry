@@ -53,6 +53,11 @@ type ResumeNote struct {
 	ByName string `json:"by_name,omitempty"`
 	// At is when the turn was stopped.
 	At time.Time `json:"at"`
+	// Told: a subscriber heard after a restart that the stop cut this thread's turn, so the
+	// thread is the subscriber's to resume and no later restart speaks of that stop again
+	// (interruptedByStop). It is about the status it was set with: setStatus drops it. It can
+	// stand without a pending note.
+	Told bool `json:"told,omitempty"`
 }
 
 // Pending reports whether n is a note to send.
@@ -91,7 +96,7 @@ func (n ResumeNote) Text(budget float64) string {
 
 // resumeNoteJSON is the resume_note column: "" for none.
 func resumeNoteJSON(n ResumeNote) string {
-	if !n.Pending() {
+	if !n.Pending() && !n.Told {
 		return ""
 	}
 	b, err := json.Marshal(n)

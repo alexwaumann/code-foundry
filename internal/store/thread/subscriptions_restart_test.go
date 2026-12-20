@@ -329,6 +329,28 @@ func TestRestartWakesDelivered(t *testing.T) {
 		!strings.Contains(w.WakeJSON, `"kind": "restart"`) {
 		t.Errorf("second restart's wake: %s\n%s", w.WakeTitle, w.WakeJSON)
 	}
+	// Nor are the children woken themselves: the parent was told, and this stop did not cut
+	// them. The message that resumes one still says what happened to its turn.
+	for _, k := range r.kids {
+		if got, _ := r.m.Get(r.ctx(), k.ID); got.State != StateDisconnected || got.StatusReason != ReasonInterrupted || got.ResumeNote.Cause != ResumeRestart {
+			t.Errorf("child %s after the second restart: %v %q, note %+v", k.Name, got.State, got.StatusReason, got.ResumeNote)
+		}
+		if n := len(wakes(r.items(k.ID).Items)); n != 0 {
+			t.Errorf("child %s was woken %d times by a restart that did not interrupt it", k.Name, n)
+		}
+	}
+	// One that runs again and is cut by a later stop is told about like any other.
+	if _, err := r.m.Send(r.ctx(), r.kids[0].ID, Message{Text: "go on", ByThreadID: r.parent.ID, Reply: ReplyNone}); err != nil {
+		t.Fatal(err)
+	}
+	r.waitFor(r.kids[0].ID, "working again", func(s Thread) bool { return s.State == StateConnected && s.Status == StatusBusy })
+	r.waitFor(r.parent.ID, "the parent working", func(s Thread) bool { return s.State == StateConnected && s.Status == StatusBusy })
+	r.restart(r.restartMutate...)
+	r.m.DeliverRestartWakes()
+	items = r.waitItems(r.parent.ID, "the third restart's wake", func(items []Item) bool { return len(wakes(items)) == 3 })
+	if w := wakes(items)[2]; !strings.Contains(w.WakeTitle, `1 of your child threads was interrupted: "Tests"`) {
+		t.Errorf("third restart's wake: %s", w.WakeTitle)
+	}
 }
 
 // A crash records nothing at its stop: a child left busy is loaded interrupted

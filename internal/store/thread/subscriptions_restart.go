@@ -33,6 +33,8 @@ import (
 //     the app restarted, which of the threads it watches were interrupted, and how many
 //     subscriptions it holds. The notice goes first, the thread wakes after it, as one
 //     message (the batch path; one wake limit slot);
+//   - a thread a subscriber was told about is that one's to resume from then on: it is
+//     marked (ResumeNote.Told), and a later restart, which did not cut it, says nothing;
 //   - a thread whose own turn the stop cut while it worked on the user's message gets
 //     the notice too, subscriptions or not, unless a subscriber hears about it (that
 //     one resumes it): the notice quotes the message it was handling
@@ -107,10 +109,11 @@ type wakeInterrupted struct {
 	Reason wakeWord `json:"reason"` // the disconnect reason: "daemon stopped", "daemon restarted"
 }
 
-// interruptedByStop reports whether t's turn was cut by the daemon stopping (or dying):
-// stopped, error "interrupted", disconnected "daemon stopped" or "daemon restarted".
+// interruptedByStop reports whether t's turn was cut by the daemon stopping (or dying) and
+// no subscriber was told yet: stopped, error "interrupted", disconnected "daemon stopped" or
+// "daemon restarted".
 func interruptedByStop(t Thread) bool {
-	return t.State == StateDisconnected && t.Status == StatusError && t.StatusReason == ReasonInterrupted &&
+	return !t.ResumeNote.Told && t.State == StateDisconnected && t.Status == StatusError && t.StatusReason == ReasonInterrupted &&
 		(t.DisconnectReason == ReasonDaemonStopped || t.DisconnectReason == ReasonDaemonRestarts)
 }
 
@@ -309,7 +312,14 @@ func planRestartWakes(in restartInput, now time.Time) (plans []restartPlan, clea
 func (m *Manager) DeliverRestartWakes() {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	for _, id := range m.deliverRestartWakesLocked() {
+	lost, told := m.deliverRestartWakesLocked()
+	for _, id := range told {
+		if rec, ok := m.recs[id]; ok {
+			rec.s.ResumeNote.Told = true
+			m.commitLocked(rec, true)
+		}
+	}
+	for _, id := range lost {
 		if rec, ok := m.recs[id]; ok && rec.s.SetupStopped() && rec.s.ArchivedAt.IsZero() {
 			m.tellSetupStoppedLocked(rec)
 		}
@@ -317,16 +327,17 @@ func (m *Manager) DeliverRestartWakes() {
 }
 
 // deliverRestartWakesLocked is DeliverRestartWakes for the subscriptions. It returns the
-// threads whose setup the stop lost, once. Callers hold m.mu.
-func (m *Manager) deliverRestartWakesLocked() []string {
+// threads whose setup the stop lost, once, and the interrupted threads a subscriber is told
+// about now. Callers hold m.mu.
+func (m *Manager) deliverRestartWakesLocked() (lost, told []string) {
 	s := m.subs
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if m.closed || s.restarted {
-		return nil
+		return nil, nil
 	}
 	s.restarted = true
-	lost := slices.Sorted(maps.Keys(s.lostSetups))
+	lost = slices.Sorted(maps.Keys(s.lostSetups))
 	for _, id := range lost {
 		if rec, ok := m.recs[id]; ok {
 			m.rearmQueuedLocked(rec.s)
@@ -379,6 +390,9 @@ func (m *Manager) deliverRestartWakesLocked() []string {
 			m.log.Info("wake subscription fired after the restart", "subscription", sub.ID, "subscriber", p.subscriber,
 				"target", t.ID, "condition", sub.Condition, "interrupted", stopped, "fired_count", sub.FiredCount)
 			m.firedThreadLocked(r, t)
+			if stopped {
+				told = append(told, t.ID)
+			}
 		}
 		m.enqueueLocked(p.subscriber, delivery{restart: rw, queued: m.opts.batchClock.Now(), slot: now})
 		m.log.Info("restart wake queued", "thread", p.subscriber, "interrupted", len(p.notice.interrupted),
@@ -394,7 +408,7 @@ func (m *Manager) deliverRestartWakesLocked() []string {
 		}
 	}
 	s.lostSetups = nil
-	return lost
+	return lost, told
 }
 
 // keepLive drops what a restart's wakes say about threads archived or removed since
