@@ -160,3 +160,24 @@ test("a document's links go to a heading, to a file's lines and to the browser",
     ["url.open", { url: "https://example.org/x" }],
   ]);
 });
+
+test("a document with images above the reader comes back where it was left, each time", async ({ page }) => {
+  const picture = (n: number) => `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="${String(300 + n)}"/>`;
+  for (const n of [1, 2, 3]) await writeFile(page, `/r/docs/p${String(n)}.svg`, picture(n));
+  await writeFile(page, "/r/guide.md", `# Guide\n\n![One](docs/p1.svg)\n\n![Two](docs/p2.svg)\n\n![Three](docs/p3.svg)\n\n${"A paragraph.\n\n".repeat(200)}`);
+  const drawn = () => page.evaluate(() => [...document.images].filter((i) => i.naturalHeight > 300).length);
+  await showFile(page, { path: "/r/guide.md" });
+  await expect.poll(drawn).toBe(3);
+  await page.evaluate(() => { scrollTo(0, 2000); });
+  for (let i = 0; i < 3; i++) {
+    for (const path of ["/r/a.ts", "/r/b.ts"]) {
+      await showFile(page, { path });
+      await expect(title(page)).toHaveText(path.slice(3));
+      await expect(row(page, 1)).toBeVisible();
+    }
+    await showFile(page, { path: "/r/guide.md" });
+    await expect.poll(drawn).toBe(3);
+    await page.evaluate(() => new Promise<void>((done) => { let n = 0; const next = () => { if (++n > 5) done(); else requestAnimationFrame(next); }; next(); }));
+    expect(await page.evaluate(() => scrollY)).toBe(2000);
+  }
+});

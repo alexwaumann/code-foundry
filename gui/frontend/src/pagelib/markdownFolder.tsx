@@ -13,7 +13,8 @@ function styleOf({ width, height }: ImageSize): CSSProperties {
 function LocalImage({ path, base, src, alt, ...size }: ImageSize & { path: string; base: string; src: string; alt: string }) {
   const { data, error, onError } = useAddress({ path, base }, false);
   if (data) return <img src={data.url} alt={alt} {...size} style={styleOf(size)} onError={onError} />;
-  return error === undefined ? null : <span className="text-caption" data-missing-image>{alt || src}</span>;
+  // Marked as still to come: what is below moves once it has its height.
+  return error === undefined ? <span hidden data-cf-loading /> : <span className="text-caption" data-missing-image>{alt || src}</span>;
 }
 
 /** An image beside the document, or one on the web, which loads from there as in the app. */

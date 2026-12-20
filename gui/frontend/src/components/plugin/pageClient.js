@@ -778,6 +778,12 @@
   // loads. Wait for enough content, but never fight a user's own scroll.
   /** Ends the wait, if there is one. @type {(() => void) | undefined} */
   let stopRestoring;
+  /** Whether a scroll is not the reader's: the document was laid out anew since the place was found,
+   * which is then put back, for the browser scrolls on with the text when something above it grows.
+   * Or it is the event of putting it there. @type {(() => boolean) | undefined} */
+  let heldPlace;
+  /** Images and parts of the SDK that are still to come take their height later. */
+  const unfinished = () => !!document.querySelector("[data-cf-loading]") || [...document.images].some(image => !image.complete);
   /** @param {{x: number, y: number} | undefined} position */
   function restoreScroll({ x, y } = { x: 0, y: 0 }) {
     if (!x && !y) return;
@@ -785,13 +791,24 @@
       observer.disconnect();
       clearTimeout(timer);
       for (const type of ["wheel", "touchstart", "keydown"]) removeEventListener(type, stop);
-      stopRestoring = undefined;
+      stopRestoring = heldPlace = undefined;
+    };
+    /** The document's height when the place was last found. */
+    let height = -1;
+    const place = () => {
+      const root = document.scrollingElement || document.documentElement;
+      if (root.scrollHeight === height) return window.scrollX === seen.x && window.scrollY === seen.y;
+      if (root.scrollHeight - root.clientHeight >= y && root.scrollWidth - root.clientWidth >= x) {
+        height = root.scrollHeight;
+        scrollToPlace(x, y);
+        // Until here a scroll is the page's own, such as to the line of a location.
+        heldPlace = place;
+      }
+      return height >= 0;
     };
     const observer = new ResizeObserver(() => {
-      const root = document.scrollingElement || document.documentElement;
-      if (root.scrollHeight - root.clientHeight < y || root.scrollWidth - root.clientWidth < x) return;
-      stop();
-      scrollToPlace(x, y);
+      place();
+      if (height >= 0 && !unfinished()) stop();
     });
     const timer = setTimeout(stop, 5000);
     for (const type of ["wheel", "touchstart", "keydown"]) addEventListener(type, stop, { passive: true });
@@ -804,7 +821,7 @@
   addEventListener("scroll", () => {
     const own = jumped && !window.scrollX && !window.scrollY;
     jumped = false;
-    if (own) return;
+    if (own || heldPlace?.()) return;
     stopRestoring?.();
     keepScroll();
   }, { passive: true });
@@ -897,10 +914,12 @@
     const initial = !snapshot;
     capture = !!msg.capture;
     if (initial && capture) limitRemote();
+    // The page goes to a new location from where it was.
+    if (!moved && !same) stopRestoring?.();
     if (moved) {
       // A scroll of the old target whose event is still to come. Without one, a place that the
       // document never got back to stays as it was saved.
-      if (window.scrollX !== seen.x || window.scrollY !== seen.y) keepScroll();
+      if ((window.scrollX !== seen.x || window.scrollY !== seen.y) && !heldPlace?.()) keepScroll();
       stopRestoring?.();
       scrollToTop();
     }

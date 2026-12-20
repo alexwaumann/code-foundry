@@ -250,7 +250,8 @@ What the app promises, in this order:
    `reads`, `commands`, `actions` and `requests` are all of the new target. `shared` stays. A
    target in between can be skipped.
 3. The document scrolls to where the reader left the new target, or to the top. If the page
-   scrolls it to a line of its own, that stays.
+   scrolls it to a line of its own, that stays. While images are still to come, the place is kept
+   for up to 5 seconds, until the reader scrolls.
 4. The page is covered until the frame after it heard of the new target, so the old one is
    never seen under the new tab's name. What you draw later than that is seen to change: draw
    the new file's name and a loading state at once.
