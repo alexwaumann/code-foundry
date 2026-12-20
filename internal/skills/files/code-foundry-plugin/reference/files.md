@@ -195,7 +195,8 @@ code font. The font loads when the page first shows text in it, so do not ship o
 each time `reveal` changes, so count up to show the same line twice. `onSelect` lets the
 reader select lines by number or text. It receives `{start, end}`, or null. `onTop` gets the
 line at the top when the reader's place is kept, for an Edit button to open the editor there.
-Pass `language` when the path does not tell it, such as "xml" for an SVG.
+Pass `language` when the path does not tell it, such as "xml" for an SVG. The app's find (⌘F)
+finds in all of `text`.
 
 A view can be [given another target](views.md#when-the-page-is-given-another-target) while
 it is up, so let `name` and `text` follow the model. When the text of the same file changes,

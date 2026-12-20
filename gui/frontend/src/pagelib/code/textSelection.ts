@@ -60,7 +60,7 @@ export function linesOfRange(root: ShadowRoot, range: Omit<AbstractRange, "colla
   return { start, end: end > start && rows.without ? end - 1 : end };
 }
 
-const sideOfRow = (row: HTMLElement) => (row.dataset.lineType === "change-deletion" || row.closest("[data-deletions]") ? "deletions" : "additions");
+export const sideOfRow = (row: HTMLElement) => (row.dataset.lineType === "change-deletion" || row.closest("[data-deletions]") ? "deletions" : "additions");
 
 /** The lines of a diff that the selected text is on, each with the side it is of. */
 export function diffLinesOfSelection(root: ShadowRoot): SelectedLineRange | null {

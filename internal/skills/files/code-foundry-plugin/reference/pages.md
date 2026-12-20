@@ -291,6 +291,7 @@ components and type roles, Lucide React icons and the following `@cf/view` expor
 | `useFile`, `useFileUrl`, `Code` | Read and draw a [file](files.md#a-file-in-react). |
 | `Diff`, `useComparison`, `usePullRequestDiff` | Read and draw a [diff](git.md#draw-a-diff). |
 | `Markdown` | Pass `text`. See [files](files.md) and [images and links](navigation.md#pr-detail-links). `onTask(item, checked)` receives the zero-based index and original text in `item`. While saving, `taskOverrides` is a `Map<number, boolean>` from index to checked, never a plain object. Clear it on source change. |
+| `useFind(ref, items)` | [Find](views.md#find-in-a-page) in items that are not drawn. |
 | `copyText(text)` | Copies text on a click or key press. See [files](files.md). |
 | `usePreference(key, initial)` | A saved JSON value and setter. Keys share 8 KiB per page and context. |
 | `useSharedPreference(key, initial)` | The same for [all targets](views.md#keep-a-choice-for-all-files). |
@@ -300,8 +301,13 @@ components and type roles, Lucide React icons and the following `@cf/view` expor
 For a large collection, filter and sort before passing the IDs to `VirtualList`.
 Keep drafts keyed by ID outside the row. Rows outside the viewport can unmount.
 Use normal document scrolling and put padding inside the rows. Keep a separate
-short `Sortable` list for pins, as Pulse does. Only mounted text is available
-to the browser's find command. Offer a filter or search for the entire dataset.
+short `Sortable` list for pins, as Pulse does.
+
+⌘F, ⌘G and ⇧⌘G are the app's, also in a page: its find bar searches the text you
+have drawn, and a page never gets those keys. `Code` and `Diff` answer with all their
+lines. For a long list give `VirtualList` `getText(id, index)`, the text a row shows. For
+a list of your own that draws some of its items, use `view.onFind` ([find](views.md#find-in-a-page)).
+A search field of your own is ordinary UI beside it.
 
 A live page fills the tab. Right-click its tab for **Plugin details** or
 **Switch to Original** in a provider tab. Code Foundry owns those actions

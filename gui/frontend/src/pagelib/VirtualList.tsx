@@ -1,11 +1,14 @@
 import { defaultRangeExtractor, useWindowVirtualizer } from "@tanstack/react-virtual";
-import { useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useFind } from "./useFind";
 
 export interface VirtualListProps {
   label: string;
   /** Unique keys in display order. Keep row state outside the list. */
   items: readonly string[];
   renderItem: (key: string, index: number) => ReactNode;
+  /** The text that a row shows, drawn or not. With it ⌘F finds in all rows, without it in those near the view of a list of more than 40. */
+  getText?: (key: string, index: number) => string;
   /** Approximate row height in CSS pixels until measured. Defaults to 48. */
   estimateSize?: number;
   /** Keep a keyboard navigation target mounted until it receives focus. */
@@ -17,16 +20,31 @@ const reset = { margin: 0, padding: 0, listStyle: "none" };
 
 /** A vertical list that scrolls with the document. Rows can wrap and change height. */
 export function VirtualList(props: VirtualListProps) {
+  return props.items.length > 40 ? <WindowList {...props} /> : <WholeList {...props} />;
+}
+
+/** What ⌘F finds in is the rows' texts at any length, so that it counts the same. */
+function useRowFind(list: RefObject<HTMLUListElement | null>, { items, getText }: VirtualListProps, reveal: (index: number) => void) {
+  useFind(list, getText ? {
+    texts: () => items.map(getText),
+    element: (index) => list.current?.querySelector(`:scope > [data-index="${String(index)}"]`),
+    reveal,
+  } : null);
+}
+
+function WholeList(props: VirtualListProps) {
   const { items, label, className, renderItem } = props;
-  if (items.length > 40) return <WindowList {...props} />;
+  const list = useRef<HTMLUListElement>(null);
+  useRowFind(list, props, () => undefined);
   return (
-    <ul aria-label={label} className={className} style={reset}>
-      {items.map((id, index) => <li key={id}>{renderItem(id, index)}</li>)}
+    <ul ref={list} aria-label={label} className={className} style={reset}>
+      {items.map((id, index) => <li key={id} data-index={index}>{renderItem(id, index)}</li>)}
     </ul>
   );
 }
 
-function WindowList({ label, items, renderItem, activeItem, estimateSize = 48, className }: VirtualListProps) {
+function WindowList(props: VirtualListProps) {
+  const { label, items, renderItem, activeItem, estimateSize = 48, className } = props;
   const list = useRef<HTMLUListElement>(null);
   const [margin, setMargin] = useState(0);
   // Headers, filters and earlier lists can resize independently of the viewport.
@@ -71,6 +89,7 @@ function WindowList({ label, items, renderItem, activeItem, estimateSize = 48, c
       return indices.sort((a, b) => a - b);
     },
   });
+  useRowFind(list, props, (index) => { v.scrollToIndex(index, { align: "center" }); });
   return (
     <ul ref={list} aria-label={label} className={className} style={{ ...reset, position: "relative", height: v.getTotalSize() }}>
       {v.getVirtualItems().map(({ index, key, start }) => {
