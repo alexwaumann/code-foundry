@@ -354,6 +354,11 @@ func (cl *cli) runRegistry(ctx context.Context, args []string) error {
 	if err := cl.refuseEmptyIDs(cmd.GetName(), flags); err != nil {
 		return err
 	}
+	if *asJSON {
+		if err := cl.refuseFollowJSON(cmd.GetName(), flags); err != nil {
+			return err
+		}
+	}
 
 	uctx, err := cl.uiContext(cf)
 	if err != nil {

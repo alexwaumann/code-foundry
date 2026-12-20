@@ -173,7 +173,7 @@ func RegisterPluginSurface(r *Registry, b PluginSurfaceBackend) error {
 				ArgSpec{Name: "read", Type: String, Description: "Run a read listed by --model, such as thread.list"},
 				pageArgsArg, pageVersionArg,
 				ArgSpec{Name: "select", Type: String, Repeatable: true, Description: "With --read: " + selectDescription},
-				ArgSpec{Name: "watch", Type: Bool, Description: "CLI: keep printing updates until interrupted"},
+				ArgSpec{Name: "watch", Type: Bool, Description: "CLI: keep printing updates until interrupted (text, so not with --json)"},
 				ArgSpec{Name: "design", Type: Path, Description: "CLI: write four PNGs and report.json to a new directory. Checks light and dark at 320 and 840 CSS pixels wide with the app open"},
 				ArgSpec{Name: "shot", Type: Path, Description: "CLI: after the view, write a PNG of the surface as the app draws it to this file (the app must be open)"},
 				withDefault(ArgSpec{Name: "width", Type: Int, Description: fmt.Sprintf("--shot's viewport width in CSS pixels (%d to %d)", shot.MinWidth, shot.MaxWidth)}, strconv.Itoa(shot.DefaultWidth)),

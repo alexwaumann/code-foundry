@@ -3201,7 +3201,7 @@
         {
           "name": "follow",
           "type": "ARG_TYPE_BOOL",
-          "description": "CLI: keep printing new log lines until interrupted"
+          "description": "CLI: keep printing new log lines until interrupted (text, so not with --json)"
         },
         {
           "name": "consent-digest",
@@ -3542,7 +3542,7 @@
         {
           "name": "follow",
           "type": "ARG_TYPE_BOOL",
-          "description": "CLI: keep printing new log lines until interrupted"
+          "description": "CLI: keep printing new log lines until interrupted (text, so not with --json)"
         }
       ],
       "readOnly": true,
@@ -3656,7 +3656,7 @@
         {
           "name": "watch",
           "type": "ARG_TYPE_BOOL",
-          "description": "CLI: keep printing updates until interrupted"
+          "description": "CLI: keep printing updates until interrupted (text, so not with --json)"
         },
         {
           "name": "design",
