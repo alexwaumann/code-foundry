@@ -373,7 +373,7 @@ func (m *Manager) Update(ctx context.Context, name string, check, refresh bool) 
 		}
 		res, err := m.Install(ctx, InstallRequest{Ref: ref})
 		if err != nil {
-			u.Error = err.Error()
+			u.Error = plainWords(err)
 			continue
 		}
 		u.Updated, u.Version = res.Changed, res.Version

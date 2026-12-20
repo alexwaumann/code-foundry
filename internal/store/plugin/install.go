@@ -450,19 +450,19 @@ func (m *Manager) Install(ctx context.Context, req InstallRequest) (InstallResul
 	m.progress(InstallProgress{Ref: req.Ref, Phase: InstallResolving, Message: "resolving " + req.Ref})
 	p, err := m.resolve(ctx, ref, req.Refresh)
 	if err != nil {
-		m.progress(InstallProgress{Ref: req.Ref, Phase: InstallFailed, Message: err.Error()})
+		m.progress(InstallProgress{Ref: req.Ref, Phase: InstallFailed, Message: plainWords(err)})
 		return InstallResult{}, err
 	}
 	if !m.inst.begin(p.name) {
 		err := fmt.Errorf("%w: plugin %s is being installed already", ErrFailedPrecondition, p.name)
 		// By ref only: the running install's steps are keyed by the name.
-		m.progress(InstallProgress{Ref: req.Ref, Phase: InstallFailed, Message: err.Error()})
+		m.progress(InstallProgress{Ref: req.Ref, Phase: InstallFailed, Message: plainWords(err)})
 		return InstallResult{}, err
 	}
 	defer m.inst.end(p.name)
 	res, err := m.install(ctx, req, p)
 	if err != nil {
-		m.progress(InstallProgress{Ref: req.Ref, Name: p.name, Version: p.version, Phase: InstallFailed, Message: err.Error()})
+		m.progress(InstallProgress{Ref: req.Ref, Name: p.name, Version: p.version, Phase: InstallFailed, Message: plainWords(err)})
 		return InstallResult{}, err
 	}
 	msg := fmt.Sprintf("installed %s %s", p.name, p.version)

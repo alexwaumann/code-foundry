@@ -57,6 +57,16 @@ type causedError struct {
 func (e causedError) Error() string { return e.msg }
 func (e causedError) Unwrap() error { return e.cause }
 
+// plainWords is err as the user reads it, without the sentinel it leads with: for a text that
+// keeps no error, such as an install's last step.
+func plainWords(err error) string {
+	msg := err.Error()
+	for _, s := range []error{ErrFailedPrecondition, ErrInvalidArgument, ErrNotFound} {
+		msg = strings.TrimPrefix(msg, s.Error()+": ")
+	}
+	return msg
+}
+
 // State is where a plugin is in its lifecycle.
 type State int
 

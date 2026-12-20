@@ -112,6 +112,11 @@ function precondition(msg: string): ConnectError {
   return new ConnectError(`failed precondition: ${msg}`, Code.FailedPrecondition);
 }
 
+/** plainWords: an error as the user reads it, without its code or the sentinel it leads with. */
+function plainWords(err: unknown): string {
+  return (err instanceof Error ? err.message : String(err)).replace(/^\[\w+\] /, "").replace(/^(not found|invalid argument|failed precondition): /, "");
+}
+
 /** registry.ValidName (namePattern): lowercase letters, digits and hyphens, not a hyphen first, at most 64. */
 export const VALID_NAME = /^[a-z0-9][a-z0-9-]{0,63}$/;
 /** registry.ValidVersion: X.Y.Z. */
@@ -1069,6 +1074,7 @@ export class MockPlugins {
     this.log(name, "restart requested");
     this.reapply(p, f, true);
     if (p.state === PluginState.INCOMPATIBLE) throw precondition(p.loadErr ?? "");
+    if (f.err) throw precondition(`plugin ${name} cannot run: ${f.err}`);
     return this.msg(p);
   }
 
@@ -1488,7 +1494,7 @@ export class MockPlugins {
     const ref = this.parseRef(req.ref);
     if (ref.kind === "path") return this.installLink(ref.target, req);
     const fail = (err: unknown, name = "", version = ""): never => {
-      this.registry.progress(req.ref, name, version, PluginInstallPhase.FAILED, err instanceof Error ? err.message.replace(/^\[\w+\] /, "") : String(err));
+      this.registry.progress(req.ref, name, version, PluginInstallPhase.FAILED, plainWords(err));
       throw err;
     };
     this.registry.progress(req.ref, "", "", PluginInstallPhase.RESOLVING, `resolving ${req.ref}`);
@@ -1613,7 +1619,7 @@ export class MockPlugins {
         u.updated = res.changed ?? false;
         u.version = res.version ?? u.version;
       } catch (err) {
-        u.error = err instanceof Error ? err.message.replace(/^\[\w+\] /, "") : String(err);
+        u.error = plainWords(err);
       }
     }
     return offers;
