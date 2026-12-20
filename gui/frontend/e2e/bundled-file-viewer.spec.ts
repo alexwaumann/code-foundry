@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { invoked, openPluginPage, showFile, writeFile } from "./pluginPage";
 
 /**
@@ -199,6 +199,15 @@ test("a log that was scrolled up comes back there, and one left at its end at it
   await away();
   await expect(page.locator(".log code", { hasText: /^step 1000\s*$/ })).toBeInViewport();
   expect(await page.evaluate(() => scrollY)).toBe(20_000);
+});
+
+test("the names of a table's columns stand over their cells", async ({ page }) => {
+  await writeFile(page, "/r/wide.csv", Array.from({ length: 3 }, (_, r) => Array.from({ length: 20 }, (_, c) => `value ${String(r)} ${String(c)}`).join(",")).join("\n"));
+  await showFile(page, { path: "/r/wide.csv" });
+  const lefts = (row: Locator) => row.locator("span").evaluateAll((cells) => cells.map((cell) => cell.getBoundingClientRect().left));
+  const names = page.locator(".grid-head .grid-row");
+  await expect(names.locator("span")).toHaveCount(21);
+  expect(await lefts(names)).toEqual(await lefts(page.locator(".grid-row").nth(1)));
 });
 
 test("the header stays over what scrolls sideways, and a long name is cut before its buttons", async ({ page }) => {
