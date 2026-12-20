@@ -67,3 +67,15 @@ it.each<[string, number, [string, (d: PrDetailWorld, n: number) => unknown, stri
     if (before.names.length + after.names.length > 0) expect(told.slice(0, 2), step).toEqual(["dashboardUpdated", "pullRequestDetailUpdated"]);
   }
 });
+
+it("a comment review of the viewer's own pull request counts, and makes no reviewer of them", () => {
+  const gh = new GhWorld(() => {}, () => {}, { setting: () => undefined, projects: () => [{ id: "cf", githubSlug: CF }] as never });
+  const before = gh.prDetails.get(CF, 142, false);
+  const reviewers = before.reviewers;
+  expect(before.pullRequest?.author).toBe(VIEWER);
+  gh.prDetails.submitReview(CF, 142, PullRequestReviewEvent.COMMENT, "note");
+  const after = gh.prDetails.get(CF, 142, false);
+  expect(after.reviewers).toEqual(reviewers);
+  expect(after.pullRequest?.latestReviews ?? []).toEqual(before.pullRequest?.latestReviews ?? []);
+  expect(after.pullRequest?.reviewCount).toBe((before.pullRequest?.reviewCount ?? 0) + 1);
+});

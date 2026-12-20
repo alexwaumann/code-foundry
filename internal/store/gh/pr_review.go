@@ -527,7 +527,7 @@ func (det reviewDetail) summary(was PullRequest) func(*PullRequest) {
 		if det.Requests != nil && p.ReviewRequestsTotal != nil {
 			defer func() { p.ReviewRequestsTotal = new(max(*det.Requests, len(p.ReviewRequests))) }()
 		}
-		if sub.Author == "" || sub.State == "PENDING" {
+		if !det.reviewerOf(*p) {
 			return
 		}
 		latest := slices.Clone(p.LatestReviews)
@@ -548,6 +548,12 @@ func (det reviewDetail) summary(was PullRequest) func(*PullRequest) {
 			return !strings.Contains(login, "/") && strings.EqualFold(login, sub.Author)
 		})
 	}
+}
+
+// reviewerOf reports whether the review makes its author one of p's reviewers. GitHub's
+// latestReviews never have the pull request's own author, who may comment on it in a review.
+func (det reviewDetail) reviewerOf(p PullRequest) bool {
+	return det.Submitted.Author != "" && det.Submitted.State != "PENDING" && !strings.EqualFold(det.Submitted.Author, p.Author)
 }
 
 // opinionated reports whether a review of that state is a verdict. A comment after one does not
@@ -573,7 +579,7 @@ func patchPullRequestReview(d *FullPullRequest, det reviewDetail) {
 			d.Comments = append(slices.Clone(d.Comments), c)
 		}
 	}
-	if sub.Author != "" && sub.State != "PENDING" {
+	if det.reviewerOf(d.PullRequest) {
 		commitSHA := cmp.Or(sub.CommitSHA, d.PullRequest.HeadSHA)
 		stale := d.PullRequest.HeadSHA != "" && commitSHA != "" && commitSHA != d.PullRequest.HeadSHA
 		revs := slices.Clone(d.Reviewers)

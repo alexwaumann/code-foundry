@@ -123,8 +123,10 @@ func (g *fakeGitHub) reviewOp(op string, vars map[string]any, data map[string]an
 		}
 		by := strings.ToLower(g.viewer.Login)
 		p.Reviews++
-		p.LatestReviews = append(slices.DeleteFunc(slices.Clone(p.LatestReviews), func(r Review) bool { return r.Author == by }),
-			Review{Author: by, State: state, SubmittedAt: time.Date(2026, 10, 15, 12, 0, 0, 0, time.UTC), CommitSHA: commit})
+		if !strings.EqualFold(p.Author, by) { // GitHub leaves the author out of latestReviews
+			p.LatestReviews = append(slices.DeleteFunc(slices.Clone(p.LatestReviews), func(r Review) bool { return r.Author == by }),
+				Review{Author: by, State: state, SubmittedAt: time.Date(2026, 10, 15, 12, 0, 0, 0, time.UTC), CommitSHA: commit})
+		}
 		p.ReviewRequests = slices.DeleteFunc(slices.Clone(p.ReviewRequests), func(r string) bool { return r == by })
 		var dec any
 		if p.ReviewDecision != "" {
@@ -139,7 +141,7 @@ func (g *fakeGitHub) reviewOp(op string, vars map[string]any, data map[string]an
 			"author":      map[string]any{"__typename": "User", "login": strings.ToLower(g.viewer.Login), "avatarUrl": g.viewer.AvatarURL},
 			"commit":      map[string]any{"oid": commit},
 			"pullRequest": map[string]any{"reviewDecision": dec, "updatedAt": g.moved(p), "totalCommentsCount": p.Comments,
-				"reviews": map[string]any{"totalCount": p.Reviews}, "reviewRequests": map[string]any{"totalCount": len(p.ReviewRequests)}},
+				"reviews": map[string]any{"totalCount": p.Reviews}, "latestReviews": map[string]any{"totalCount": len(p.LatestReviews)}, "reviewRequests": map[string]any{"totalCount": len(p.ReviewRequests)}},
 		}
 		g.keep(&g.detail.reviews, id, review)
 		data[field] = map[string]any{"pullRequestReview": review}
