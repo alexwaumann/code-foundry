@@ -64,9 +64,11 @@ type DriveWindow struct {
 	// Focus is "real", or "simulated" after Focus: then Key says nothing about the user's screen.
 	Focus string `json:"focus"`
 	// Key: the window is the one the user's keyboard is in.
-	Key      bool        `json:"key"`
-	Keyboard bool        `json:"keyboard"`
-	Pages    []DrivePage `json:"pages"`
+	Key      bool `json:"key"`
+	Keyboard bool `json:"keyboard"`
+	// Sheet: a native sheet is open and has the keyboard.
+	Sheet bool        `json:"sheet"`
+	Pages []DrivePage `json:"pages"`
 }
 
 const driveTimeout = 10 * time.Second
@@ -147,6 +149,66 @@ func (s *DriveService) send(events []driveEvent) error {
 		defer C.free(unsafe.Pointer(text))
 		C.cfDriveInput(window, text, token)
 	})
+}
+
+// driveView is a document that input may go to, "" for the app's, and where in it.
+type driveView struct {
+	id string
+	at *DrivePoint
+}
+
+// deliver sends events and fails unless the documents count them (drive_arrive.go).
+func (s *DriveService) deliver(events []driveEvent, in driveInput, views []driveView) error {
+	before := make([]driveCounts, len(views))
+	sure := len(views) > 0
+	for i, view := range views {
+		at, err := json.Marshal(view.at)
+		if err != nil {
+			return err
+		}
+		if err := s.eval(view.id, "const at = "+string(at)+";"+driveCount, &before[i]); err != nil {
+			return err
+		}
+		sure = sure && before[i] != nil
+	}
+	if err := s.send(events); err != nil || !sure {
+		return err
+	}
+	return in.await(before, func() []driveCounts {
+		now := make([]driveCounts, len(views))
+		for i, view := range views {
+			// No answer is a page that the input closed or sent elsewhere: it arrived.
+			_ = s.eval(view.id, driveCounted, &now[i])
+		}
+		return now
+	}, time.Sleep)
+}
+
+// keyboardViews are the app's document and the page that has the keyboard, if one does: a key can
+// move it from one to the other. None while a native sheet has it.
+func (w DriveWindow) keyboardViews() []driveView {
+	if w.Sheet {
+		return nil
+	}
+	views := []driveView{{}}
+	for _, p := range w.Pages {
+		if p.Keyboard {
+			views = append(views, driveView{id: p.ID})
+		}
+	}
+	return views
+}
+
+// viewsAt are the app's document and the page under a point, which gets the input unless something
+// of the app's is drawn there.
+func (w DriveWindow) viewsAt(at DrivePoint) []driveView {
+	views := []driveView{{at: &at}}
+	for _, p := range w.Pages {
+		if !p.Hidden && !p.Blocked && at.X >= p.X && at.X < p.X+p.W && at.Y >= p.Y && at.Y < p.Y+p.H {
+			views = append(views, driveView{id: p.ID, at: &DrivePoint{X: at.X - p.X, Y: at.Y - p.Y}})
+		}
+	}
+	return views
 }
 
 // Window lists the pages, those behind another tab too.
@@ -241,22 +303,32 @@ const driveFind = `
 	return { x, y };`
 
 // point resolves a target, "120,80" or a selector or "text=Save", in a page or for "" in the
-// app's document.
-func (s *DriveService) point(page, target string) (at DrivePoint, zoom float64, err error) {
-	w, err := s.Window()
+// app's document, in the window as it is then.
+func (s *DriveService) point(page, target string) (at DrivePoint, w DriveWindow, err error) {
+	w, err = s.Window()
 	if err != nil {
-		return at, 0, err
+		return at, w, err
 	}
 	var p DrivePage
 	if page != "" {
 		if p, err = w.page(page); err != nil {
-			return at, 0, err
+			return at, w, err
+		}
+		// A dialog that closes and a tab that just came up hold a page for a moment.
+		for i := 0; p.Blocked && !p.Hidden && i < 40; i++ {
+			time.Sleep(50 * time.Millisecond)
+			if w, err = s.Window(); err != nil {
+				return at, w, err
+			}
+			if p, err = w.page(p.ID); err != nil {
+				return at, w, err
+			}
 		}
 		if p.Hidden {
-			return at, 0, fmt.Errorf("the page %s is behind another tab", p.ID)
+			return at, w, fmt.Errorf("the page %s is behind another tab", p.ID)
 		}
 		if p.Blocked {
-			return at, 0, fmt.Errorf("a menu or a dialog of the app is over the page %s and takes its input", p.ID)
+			return at, w, fmt.Errorf("a menu or a dialog of the app is over the page %s and takes its input", p.ID)
 		}
 	}
 	a, b, _ := strings.Cut(target, ",")
@@ -264,21 +336,24 @@ func (s *DriveService) point(page, target string) (at DrivePoint, zoom float64, 
 	y, errY := strconv.ParseFloat(strings.TrimSpace(b), 64)
 	if errX == nil && errY == nil {
 		at = DrivePoint{X: x, Y: y}
+		if page != "" && (x < 0 || y < 0 || x >= p.W || y >= p.H) {
+			return at, w, fmt.Errorf("%s is outside the page, which is %.0f by %.0f", target, p.W, p.H)
+		}
 	} else if err = s.eval(p.ID, "const target = "+strconv.Quote(target)+";"+driveFind, &at); err != nil {
-		return at, 0, err
+		return at, w, err
 	}
 	// A page has the window's zoom, so its pixels are as large as the app's.
-	return DrivePoint{X: p.X + at.X, Y: p.Y + at.Y}, w.Zoom, nil
+	return DrivePoint{X: p.X + at.X, Y: p.Y + at.Y}, w, nil
 }
 
 // Mouse moves the pointer to a target and clicks there. how holds the words of the click:
 // right, double, cmd, shift, alt, ctrl, or move for no click at all.
 func (s *DriveService) Mouse(page, target string, how []string) (DrivePoint, error) {
-	at, zoom, err := s.point(page, target)
+	at, w, err := s.point(page, target)
 	if err != nil {
 		return at, err
 	}
-	event := driveEvent{Type: "move", X: at.X * zoom, Y: at.Y * zoom}
+	event := driveEvent{Type: "move", X: at.X * w.Zoom, Y: at.Y * w.Zoom}
 	down, up, clicks := "down", "up", 1
 	for _, word := range how {
 		m, modifier := driveModifiers[word]
@@ -303,12 +378,15 @@ func (s *DriveService) Mouse(page, target string, how []string) (DrivePoint, err
 			events = append(events, next)
 		}
 	}
-	return at, s.send(events)
+	if clicks == 0 {
+		return at, s.send(events) // A pointer that is there already makes no event.
+	}
+	return at, s.deliver(events, driveInput{"pointerdown", "pointerup", clicks}, w.viewsAt(at))
 }
 
 // Wheel scrolls at a target by CSS pixels: down and to the right when positive.
 func (s *DriveService) Wheel(page, target string, dx, dy float64) (DrivePoint, error) {
-	at, zoom, err := s.point(page, target)
+	at, w, err := s.point(page, target)
 	if err != nil {
 		return at, err
 	}
@@ -316,13 +394,20 @@ func (s *DriveService) Wheel(page, target string, dx, dy float64) (DrivePoint, e
 	const steps = 10
 	var events []driveEvent
 	for range steps {
-		events = append(events, driveEvent{Type: "wheel", X: at.X * zoom, Y: at.Y * zoom, DX: dx * zoom / steps, DY: dy * zoom / steps})
+		events = append(events, driveEvent{Type: "wheel", X: at.X * w.Zoom, Y: at.Y * w.Zoom, DX: dx * w.Zoom / steps, DY: dy * w.Zoom / steps})
 	}
-	return at, s.send(events)
+	return at, s.deliver(events, driveInput{"wheel", "wheel", 1}, w.viewsAt(at))
 }
 
 // Type types text where the keyboard is.
-func (s *DriveService) Type(text string) error { return s.send(driveText(text)) }
+func (s *DriveService) Type(text string) error {
+	w, err := s.Window()
+	if err != nil {
+		return err
+	}
+	events := driveText(text)
+	return s.deliver(events, driveInput{"keydown", "keyup", len(events) / 2}, w.keyboardViews())
+}
 
 // Press presses chords one after another where the keyboard is.
 func (s *DriveService) Press(chords []string) error {
@@ -331,8 +416,12 @@ func (s *DriveService) Press(chords []string) error {
 		if err != nil {
 			return err
 		}
-		if err := s.send(events); err != nil {
+		w, err := s.Window()
+		if err != nil {
 			return err
+		}
+		if err := s.deliver(events, driveChordInput(events), w.keyboardViews()); err != nil {
+			return fmt.Errorf("%s: %w", chord, err)
 		}
 	}
 	return nil
@@ -345,9 +434,20 @@ func (s *DriveService) Focus(mode string) error {
 	if mode != "simulated" && mode != "real" {
 		return fmt.Errorf("%q is not simulated or real", mode)
 	}
-	return s.ask(nil, func(window unsafe.Pointer, token C.uintptr_t) {
+	if err := s.ask(nil, func(window unsafe.Pointer, token C.uintptr_t) {
 		C.cfDriveFocus(window, C.bool(mode == "simulated"), token)
-	})
+	}); err != nil || mode == "real" {
+		return err
+	}
+	var state string
+	if err := s.eval("", `for (let i = 0; i < 40 && document.hidden; i++) await new Promise((r) => setTimeout(r, 50));
+		return document.visibilityState;`, &state); err != nil {
+		return err
+	}
+	if state != "visible" {
+		return errors.New("WebKit does not take the window for a visible one: nothing seen in it can be trusted")
+	}
+	return nil
 }
 
 // Shot writes a PNG of the window to an absolute path.

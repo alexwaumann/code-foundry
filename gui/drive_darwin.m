@@ -44,6 +44,7 @@ static NSWindow *driven;
 static BOOL (*windowIsKey)(id, SEL), (*windowIsMain)(id, SEL), (*appIsActive)(id, SEL);
 static NSWindow *(*appKeyWindow)(id, SEL), *(*appMainWindow)(id, SEL);
 static void (*pageMoved)(id, SEL);
+static BOOL (*takesFirstClick)(id, SEL, NSEvent *);
 
 static BOOL isKey(id self, SEL sel) {
     // Its sheet has the keyboard while it is open, as for a user.
@@ -56,14 +57,21 @@ static BOOL isActive(id self, SEL sel) { return simulated || appIsActive(self, s
 static NSWindow *theKeyWindow(id self, SEL sel) { return simulated ? driven.attachedSheet ?: driven : appKeyWindow(self, sel); }
 static NSWindow *theMainWindow(id self, SEL sel) { return simulated ? driven : appMainWindow(self, sel); }
 
+// AppKit knows better than isKeyWindow whether the window is really in front, and then gives a
+// click only to a view that takes the one which brings a window forward.
+static BOOL firstClick(id self, SEL sel, NSEvent *event) {
+    return (simulated && [self window] == driven) || takesFirstClick(self, sel, event);
+}
+
 static void watchOcclusion(WKWebView *view, BOOL on) {
     SEL sel = NSSelectorFromString(@"_setWindowOcclusionDetectionEnabled:");
     if ([view respondsToSelector:sel]) ((void (*)(id, SEL, BOOL))objc_msgSend)(view, sel, on);
 }
 
 static void didMove(id self, SEL sel) {
-    pageMoved(self, sel);
+    // Before WebKit takes the move as its reason to look whether the page can be seen.
     if (simulated) watchOcclusion(self, NO);
+    pageMoved(self, sel);
 }
 
 static IMP override(Class cls, SEL sel, IMP with) {
@@ -82,11 +90,14 @@ void cfDriveFocus(void *window, bool simulate, uintptr_t token) {
         appIsActive = (BOOL (*)(id, SEL))override(NSApp.class, @selector(isActive), (IMP)isActive);
         appKeyWindow = (NSWindow *(*)(id, SEL))override(NSApp.class, @selector(keyWindow), (IMP)theKeyWindow);
         appMainWindow = (NSWindow *(*)(id, SEL))override(NSApp.class, @selector(mainWindow), (IMP)theMainWindow);
+        takesFirstClick = (BOOL (*)(id, SEL, NSEvent *))override(WKWebView.class, @selector(acceptsFirstMouse:), (IMP)firstClick);
         pageMoved = (void (*)(id, SEL))override(NSClassFromString(@"CFPageView"), @selector(viewDidMoveToWindow), (IMP)didMove);
     });
     simulated = simulate;
     for (WKWebView *view in [pagesOf(driven) arrayByAddingObject:cfShotWebView(driven.contentView)]) watchOcclusion(view, !simulate);
-    // WebKit asks again when the window says so.
+    // WebKit asks again when the window says so, and only then: until it does, a document that was
+    // hidden stays so, gets no frames, and a dialog closing in it blocks the page under it for good.
+    [NSNotificationCenter.defaultCenter postNotificationName:NSWindowDidChangeOcclusionStateNotification object:driven];
     [NSNotificationCenter.defaultCenter postNotificationName:driven.keyWindow ? NSWindowDidBecomeKeyNotification : NSWindowDidResignKeyNotification object:driven];
     done(token, @YES, nil);
 }
@@ -109,7 +120,7 @@ void cfDriveViews(void *window, uintptr_t token) {
             @"hidden":@(page.hidden), @"blocked":[page valueForKey:@"blocked"], @"keyboard":@(focused(page)),
         }];
     }
-    done(token, @{@"zoom":@(shell.pageZoom), @"key":@(win.keyWindow), @"focus":simulated ? @"simulated" : @"real", @"keyboard":@(focused(shell)), @"pages":pages}, nil);
+    done(token, @{@"zoom":@(shell.pageZoom), @"key":@(win.keyWindow), @"focus":simulated ? @"simulated" : @"real", @"keyboard":@(focused(shell)), @"sheet":@((BOOL)(win.attachedSheet != nil)), @"pages":pages}, nil);
 }
 
 static void evalIn(WKWebView *view, WKFrameInfo *frame, NSString *js, uintptr_t token) {
@@ -148,7 +159,7 @@ static NSEvent *eventFor(NSDictionary *in, NSWindow *win, WKWebView *shell) {
         // A sheet has the keyboard while it is open.
         return [NSEvent keyEventWithType:kind location:NSZeroPoint modifierFlags:flags timestamp:now
                             windowNumber:(NSApp.keyWindow ?: win).windowNumber context:nil characters:in[@"chars"]
-             charactersIgnoringModifiers:in[@"plain"] isARepeat:NO keyCode:[in[@"code"] unsignedShortValue]];
+             charactersIgnoringModifiers:in[@"plain"] isARepeat:[in[@"repeat"] boolValue] keyCode:[in[@"code"] unsignedShortValue]];
     }
     NSPoint at = [shell convertPoint:NSMakePoint([in[@"x"] doubleValue], [in[@"y"] doubleValue]) toView:nil];
     if ([type isEqual:@"wheel"]) {

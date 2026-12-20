@@ -18,7 +18,7 @@ func driveLine(events []driveEvent) string {
 				flags = append(flags, names[bit])
 			}
 		}
-		out = append(out, strings.TrimRight(strings.Join([]string{e.Type, string(rune('0' + e.Code/100)), string(rune('0' + e.Code/10%10)), string(rune('0' + e.Code%10)), "[" + strings.Join(flags, " ") + "]", e.Chars, e.Plain}, " "), " "))
+		out = append(out, strings.TrimRight(strings.Join([]string{e.Type, string(rune('0' + e.Code/100)), string(rune('0' + e.Code/10%10)), string(rune('0' + e.Code%10)), "[" + strings.Join(flags, " ") + "]", e.Chars, e.Plain}, " "), " ")+map[bool]string{true: " held"}[e.Repeat])
 	}
 	return strings.Join(out, "\n")
 }
@@ -26,6 +26,7 @@ func driveLine(events []driveEvent) string {
 func TestDriveChord(t *testing.T) {
 	for _, tc := range []struct{ chord, want string }{
 		{"a", "keyDown 0 0 0 [] a a\nkeyUp 0 0 0 [] a a"},
+		{"a*3", "keyDown 0 0 0 [] a a\nkeyDown 0 0 0 [] a a held\nkeyDown 0 0 0 [] a a held\nkeyUp 0 0 0 [] a a"},
 		{"escape", "keyDown 0 5 3 [] \x1b \x1b\nkeyUp 0 5 3 [] \x1b \x1b"},
 		{"down", "keyDown 1 2 5 [fn] \uf701 \uf701\nkeyUp 1 2 5 [fn] \uf701 \uf701"},
 		{"cmd+k", "flags 0 5 5 [cmd]\nkeyDown 0 4 0 [cmd] k k\nkeyUp 0 4 0 [cmd] k k\nflags 0 5 5 []"},

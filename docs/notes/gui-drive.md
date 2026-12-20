@@ -30,8 +30,14 @@ WKWebView settings. `make gui-drive` runs the real GUI so an agent can look at t
 - AppKit makes no wheel events, so one is made as a `CGEvent` and turned into an `NSEvent`. It needs
   its window (field 51) and its place there (`CGEventSetWindowLocation`), neither of which is
   public: without them the event has no window and is dropped. It is never posted to the system.
-- A command returns once the app has taken the last event (an application-defined event behind
-  them says so) and each web view has answered after it, so an `eval` next sees the result.
+- A command returns once its input has arrived, so an `eval` next sees the result, and fails when it
+  has not (`gui/drive_arrive.go`). AppKit and WebKit drop input without a word, so each document
+  counts the clicks, wheel turns and keys it gets. WebKit gives a page its keys one by one, so a long
+  text is in the page well after the app has taken the last event. Not counted, so not checked: a
+  frame inside a page, a page whose scripts are off, a native sheet, and a `move`.
+- The app takes its own chords (cmd+F, cmd+G) before any other listener of a page, which so counts
+  only their modifiers. These go down before the key and up after it, so for a chord, held or not,
+  they are what is waited for. A chord that does nothing is therefore not an error.
 - The window is first brought to the front and made the key window, as a page may act only there.
 - A target is found by script in its own document, scrolled into view and refused when something
   covers it. A page that the app blocks refuses too, or the click would land on the app.
@@ -46,7 +52,12 @@ off at start, and `pages` says `"focus": "simulated"` while it is on.
   `mainWindow` as if the window were in front, by overriding these in the running app. WebKit and
   the page router ask them, and a menu's key equivalent (Select All) goes to `NSApp.keyWindow`.
 - WebKit's occlusion detection is off for the app's view and every page, as in the shot window
-  (`plugin-surface-shot-host.md`), so they get animation frames unseen.
+  (`plugin-surface-shot-host.md`), so they get animation frames unseen. WebKit looks at that switch
+  only when the window's occlusion changes, so it is told that it did. Without that a window started
+  behind a locked screen stayed `hidden` with no frames: a dialog never ended its closing animation
+  and the page under it took no input. `focus simulated` fails if the app's document is not visible.
+- AppKit still knows that the window is not in front, and gives a click there only to a view that
+  takes the one which brings a window forward (`acceptsFirstMouse:`), so the web views say yes.
 - The picture is made of each view's `takeSnapshot`: the pages, then the app's transparent view
   over them. It is the same as the real one but for the title bar, sheets and native menus.
 - It changes nothing outside the app: no wake, no unlock, no activation.
