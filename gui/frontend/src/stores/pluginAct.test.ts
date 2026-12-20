@@ -12,7 +12,7 @@ describe("runPageAction", () => {
     const context = { activeThreadId: "s-viewer", activeProjectId: "p1", activeWorktreePath: "", activeTerminalId: "", activeView: "thread", activeWorkspaceId: "" };
     usePluginSurfacesStore.setState({
       watches: {
-        w: { plugin: "hello", surface: "demo", instance: "hello/demo/pr:o/r#1", phase: "live", message: "", pluginState: "running", version: 2, page: null, error: null, context },
+        w: { plugin: "hello", surface: "demo", instance: "hello/demo/pr:o/r#1", phase: "live", message: "", pluginState: "running", version: 2, page: null, error: null, away: false, opened: { version: 2, preferencesId: undefined }, context },
       },
     });
     expect(await runPageAction("w", "ask-main")).toBe(true);

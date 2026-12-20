@@ -508,6 +508,9 @@ the old one. Give the key of a `useDraft` whose shape changes another name.
   gets the latest `{ instance, version, model, actions, state, draft, reads, commands }` when available and on each new
   version. Executables supply their own JSON model. Read `state` defensively.
   Either may be null. A change to the page key or document reloads the page.
+  While the daemon cannot be reached, after a sleep or while it restarts, the page
+  stays as it is: its watches and calls say `unavailable`. Afterwards the same
+  document goes on with the next version, if the plugin runs with the same files.
 - `cfView.remember(value)` replaces `state` and saves it asynchronously.
   `cfView.rememberDraft(value)` replaces `draft` in memory. Preferences take at most
   8 KiB of UTF-8 JSON and in-memory drafts take 800 KiB. Pass null to clear. React hooks use named fields

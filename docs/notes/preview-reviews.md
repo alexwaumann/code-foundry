@@ -17,7 +17,8 @@ their own work. An unsent verdict takes precedence over a prior review.
 
 Each editor supports a Markdown preview, Cancel or Escape to keep a
 draft, explicit discard and ⌘Enter to submit. A failed submission leaves
-the editor open. Each draft belongs to the tab and stays in memory.
+the editor open. Each draft belongs to the tab and stays in memory, over a
+restart of the plugin or the daemon too ([plugin-page-restarts.md](plugin-page-restarts.md)).
 Closing the tab or restarting the app ends that draft. A successful
 submission clears only the matching draft. A stale or partial PR, a
 refresh or a missing viewer blocks submission. A changed account or an

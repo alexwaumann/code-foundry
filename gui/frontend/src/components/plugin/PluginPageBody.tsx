@@ -113,7 +113,7 @@ type DocumentProps = PageBodyProps & {
 
 /** A page for one target. Another target, or the same one in another tab, is another body, also
  * when it goes on with the same document. So nothing that is known here of one is left for the next. */
-function DocumentBody({ page, version, identity, tabId, provider, location, setLocation, reusable, onFail, onErrors }: DocumentProps) {
+function DocumentBody({ page, version, opened = version, identity, tabId, provider, location, setLocation, reusable, onFail, onErrors }: DocumentProps) {
   const { instance, watchKey } = useViewCtx();
   const inHostTab = !!provider;
   const pane = useShellPane();
@@ -124,7 +124,7 @@ function DocumentBody({ page, version, identity, tabId, provider, location, setL
   const theme = useMemo(() => capture ? { slots: capture.theme.vars, scheme: capture.theme.scheme } : active, [active, capture]);
   const { prompt, request: dialog } = useThreadPrompt();
   const caller = usePluginSurfacesStore(s => s.watches[watchKey]?.plugin);
-  const windowDialog = useWindowDialog(tabId, identity, provider ?? caller ?? instance, version);
+  const windowDialog = useWindowDialog(tabId, identity, provider ?? caller ?? instance, opened);
   const dictation = usePageDictation(provider ?? caller ?? instance, !!page.preferencesId && !capture && !hidden);
   const canDictate = !!page.preferencesId && !capture && dictation.available;
   const handle = useRef<PageHandle | null>(null);
@@ -170,9 +170,9 @@ function DocumentBody({ page, version, identity, tabId, provider, location, setL
   const saved = useRef<unknown>(tabState(identity)?.state ?? null);
   const [loaded, setLoaded] = useState(!id);
   // Read once for the target, in parallel with WebKit startup. A model
-  // refresh must never replace the page's latest edits with an old read.
+  // refresh or a new run of the plugin must never replace the page's latest edits with an old read.
   useEffect(() => {
-    if (!id) return;
+    if (!id || loaded) return;
     const controller = new AbortController();
     const signal = controller.signal;
     void loadPreferences(instance, id, signal).then((state) => {
@@ -186,7 +186,7 @@ function DocumentBody({ page, version, identity, tabId, provider, location, setL
       onFail("The page's saved preferences could not be read: " + errorMessage(err));
     });
     return () => { controller.abort(); };
-  }, [instance, id, onFail]);
+  }, [instance, id, loaded, onFail]);
   const calls = useRef(new Map<number, PageCall>());
   const [prefetches] = useState(() => new PagePrefetches());
   const [feeds] = useState(() => new PageStreams());
@@ -505,7 +505,8 @@ function DocumentBody({ page, version, identity, tabId, provider, location, setL
         : dictate && !canDictate ? failed("unavailable", "dictation is not available")
         : !readOnly && !(credential || dictate ? port.present() : gesture()) ? noGesture
         : !watch && calls.current.size >= 8 ? tooManyCalls
-        : entry?.phase !== "live" || entry.error || entry.instance !== instance || entry.page?.preferencesId !== id ||
+        : entry?.error ? failed("unavailable", entry.error)
+        : entry?.phase !== "live" || entry.instance !== instance || entry.page?.preferencesId !== id ||
           entry.version !== version || msg.version !== version ? failed("unavailable", "the plugin has just changed: call again")
         : null;
       if (refused || !id || !given || typeof command !== "string") {
@@ -555,7 +556,7 @@ function DocumentBody({ page, version, identity, tabId, provider, location, setL
           if (controller.signal.aborted) return;
           if (windowPrompt && result.ok && handle.current === port) {
             const token = frameNonce();
-            selection.current = { port, token, until: performance.now() + 1500, version, fromMenu: false };
+            selection.current = { port, token, until: performance.now() + 1500, version: mounted.current.version, fromMenu: false };
             port.post({ type: "cf:view:response", id: seq, result, selection: token }, "*");
           } else respond(result);
           if (!result.ok) return;
@@ -687,6 +688,10 @@ export interface PageBodyProps {
   identity: string;
   page: PluginPage;
   version: number;
+  /** The version its document was opened with, which a new run of the plugin can go on with. */
+  opened?: number;
+  /** The plugin's stream broke off, and the page waits for it. */
+  away?: boolean;
   location?: PageLocation | undefined;
   setLocation?: LocationWrite | undefined;
   /** The page's document can be given another target, so the next tab of the surface can have it. */
@@ -696,7 +701,7 @@ export interface PageBodyProps {
 /** `children` is the app's own view of the tab, for a page that takes its place (`provider`).
  * The switch and fallback live in the shell, so even a stuck document can
  * be dismissed. A screenshot must never pass off a fallback as the page. */
-export function PluginPageBody({ page, version, identity, tabId, location, setLocation, reusable, above, children, provider }: PageBodyProps & { above?: ReactNode; children?: ReactNode; provider?: string }) {
+export function PluginPageBody({ page, version, opened = version, away = false, identity, tabId, location, setLocation, reusable, above, children, provider }: PageBodyProps & { above?: ReactNode; children?: ReactNode; provider?: string }) {
   const available = usePagePortAvailable();
   const hidden = useShellPane()?.background;
   const capture = useContext(PageCaptureContext);
@@ -714,13 +719,15 @@ export function PluginPageBody({ page, version, identity, tabId, location, setLo
   // A frontend-only version identifies the package. For an executable
   // the version belongs to the model. NativePage reloads on new assets.
   const frontendOnly = page.bundle && !page.packaged;
-  const documentKey = frontendOnly ? version : page.html;
+  const documentKey = frontendOnly ? opened : page.html;
   // What went wrong belongs to this target in this document, and goes with either.
-  const [of, setOf] = useState({ instance, documentKey, assets: page.bundle?.assets });
-  if (of.instance !== instance || of.documentKey !== documentKey || of.assets !== page.bundle?.assets) {
-    setOf({ instance, documentKey, assets: page.bundle?.assets });
-    setFailure(null);
-    setErrors([]);
+  const [of, setOf] = useState({ instance, documentKey, assets: page.bundle?.assets, away });
+  const replaced = of.instance !== instance || of.documentKey !== documentKey || of.assets !== page.bundle?.assets;
+  if (replaced || of.away !== away) {
+    setOf({ instance, documentKey, assets: page.bundle?.assets, away });
+    // A page that could not open while the plugin was away gets another try once it is back.
+    if (replaced || !away) setFailure(null);
+    if (replaced) setErrors([]);
   }
   usePageReport({ instance, preferencesId: capture ? undefined : page.preferencesId, version }, failure && (failure.reason || (failure.stalled ? "The page stopped responding" : "The page did not say why")), errors);
   const plugin = usePluginSurfacesStore(s => s.watches[watchKey]?.plugin);
@@ -759,7 +766,7 @@ export function PluginPageBody({ page, version, identity, tabId, location, setLo
       </div>}
       {custom && above}
       {/* A new document must complete its own handshake, even if its HTML reverts during load. */}
-      {custom ? <DocumentBody key={documentKey} page={page} version={version} identity={identity} tabId={tabId} provider={provider} location={location} setLocation={setLocation} reusable={reusable} onFail={fail} onErrors={setErrors} /> : fallback}
+      {custom ? <DocumentBody key={documentKey} page={page} version={version} opened={opened} identity={identity} tabId={tabId} provider={provider} location={location} setLocation={setLocation} reusable={reusable} onFail={fail} onErrors={setErrors} /> : fallback}
     </>
   );
 }

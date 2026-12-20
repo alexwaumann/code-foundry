@@ -123,6 +123,10 @@ export const daemon = new DaemonConnection(defaultResolver());
  * NotFound or Unimplemented keep it.
  */
 export function invalidateOnTransportError(err: unknown, conn: DaemonConnection = daemon): void {
-  if (err instanceof ConnectError && err.code !== Code.Unavailable && err.code !== Code.Unauthenticated && err.code !== Code.Unknown) return;
-  conn.invalidate();
+  if (isTransportError(err)) conn.invalidate();
+}
+
+/** Whether an error is of the way to the daemon, and not an answer of a command or a store. */
+export function isTransportError(err: unknown): boolean {
+  return !(err instanceof ConnectError) || err.code === Code.Unavailable || err.code === Code.Unauthenticated || err.code === Code.Unknown;
 }

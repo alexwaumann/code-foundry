@@ -11,6 +11,8 @@ interface Stream {
   ref: SurfaceRefView;
   queue: SurfaceUpdateView[];
   wake: (() => void) | null;
+  /** Why it breaks off, once it does. */
+  broken?: Error;
 }
 
 export const surfaces = {
@@ -38,6 +40,14 @@ export function push(updates: SurfaceUpdateView[], surface?: string): void {
   }
 }
 
+/** Breaks every open stream off with `err`, as a daemon that went away does. */
+export function drop(err: Error): void {
+  for (const s of surfaces.streams) {
+    s.broken = err;
+    s.wake?.();
+  }
+}
+
 export const surfaceFakes = {
   watchSurface: async function* (ref: SurfaceRefView, signal: AbortSignal): AsyncGenerator<SurfaceUpdateView> {
     if (surfaces.refusal) throw surfaces.refusal;
@@ -50,6 +60,7 @@ export const surfaceFakes = {
           yield next;
           continue;
         }
+        if (s.broken) throw s.broken;
         await new Promise<void>((resolve) => {
           s.wake = resolve;
           signal.addEventListener("abort", () => {
