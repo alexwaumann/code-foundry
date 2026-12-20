@@ -203,7 +203,7 @@
  *   POST /__mock/compare/files?count=500[&first=10]  (that many more files in every comparison, and that many sorting above them all; reset: none)
  *   POST /__mock/compare/commits?count=800[&subject=N]   (that many more commits on every comparison's list, older than the rest;
  *        subject: N more characters on the newest commit's subject; reset: none)
- *   POST /__mock/fs/write?path=…&text=…[&touch=1] (a file's contents on disk, or touch=1: only its time; reset restores the fixtures)
+ *   POST /__mock/fs/write?path=…&text=…[&touch=1] (a file's contents on disk, the request's body without text, or touch=1: only its time; reset restores the fixtures)
  *   POST /__mock/fs/remove?path=…                 (a file or folder gone from disk, as rm -rf; a write under it brings the folders back; reset restores)
  *   POST /__mock/env?VISUAL=…&EDITOR=…            (the daemon's environment: each key set, or unset when empty; reset clears it: mock/daemonEnv.ts)
  *                                                 A plugin's folder is read by plugin.restart and plugin.reload: write its plugin.json
@@ -1956,10 +1956,21 @@ function control(req: IncomingMessage, res: ServerResponse, path: string, q: URL
       mockFiles.longCommitSubject = Number(q.get("subject") ?? "0");
       json(res, 200, { ok: true });
       break;
-    case "POST /__mock/fs/write":
-      mockFiles.write(q.get("path") ?? "", q.get("text") ?? "", q.get("touch") === "1");
-      json(res, 200, { ok: true });
+    case "POST /__mock/fs/write": {
+      const write = (text: string) => {
+        mockFiles.write(q.get("path") ?? "", text, q.get("touch") === "1");
+        json(res, 200, { ok: true });
+      };
+      const text = q.get("text");
+      if (text !== null || q.get("touch") === "1") {
+        write(text ?? "");
+        break;
+      }
+      const chunks: Buffer[] = [];
+      req.on("data", (c: Buffer) => chunks.push(c));
+      req.on("end", () => { write(Buffer.concat(chunks).toString("utf8")); });
       break;
+    }
     case "POST /__mock/fs/remove":
       mockFiles.removeTree(q.get("path") ?? "");
       json(res, 200, { ok: true });

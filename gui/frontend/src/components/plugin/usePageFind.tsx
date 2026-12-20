@@ -1,0 +1,121 @@
+import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, type ReactNode, type RefObject } from "react";
+import type { PageHandle } from "@/components/files/NativePage";
+import { focusOwnPane } from "@/components/files/frameInput";
+import { PageFindBar } from "./PageFindBar";
+import { pageCommand } from "@/keys/bindings";
+import { chordFromEvent, normalizeChord, pressesOf } from "@/keys/chord";
+import { useCommandsStore } from "@/stores/commands";
+import {
+  actOnPageFind, closePageFind, notePageKeyboard, registerPageFindHost, setPageFound, usePageFindStore,
+  type PageFindAction, type PageFound,
+} from "@/stores/pageFind";
+
+const ACTIONS: Readonly<Record<string, PageFindAction>> = { "page.find": "open", "page.find.next": "next", "page.find.previous": "previous" };
+/** As in the page (pageFind.js), which is not to be trusted with it. */
+const MAX_MATCHES = 10_000;
+/** How long the last count stands for a query that the page has not answered. */
+const STALE_MS = 300;
+
+/** The documents that were last told to search. One may go on to show another tab, whose bar is closed. */
+const searching = new WeakSet<PageHandle["document"]>();
+/** Those that have keys to leave to the app. */
+const keyed = new WeakSet<PageHandle["document"]>();
+
+/** The page's answer to the query with this number, if it is one. */
+function foundOf(msg: Record<string, unknown>, id: number): Omit<PageFound, "answered"> | null {
+  const { index, total, capped } = msg;
+  const count = (n: unknown): n is number => typeof n === "number" && Number.isSafeInteger(n);
+  if (msg.id !== id || !count(index) || !count(total) || total < 0 || total > MAX_MATCHES || index < -1 || index >= total || typeof capped !== "boolean") return null;
+  return { index, total, capped };
+}
+
+/**
+ * ⌘F in a plugin's page or a self-contained one (docs/notes/page-find.md), for the view that has
+ * its document. The bar and its keys are the app's, the search is the page's own
+ * (pageFind.js). `port` is the document once it shows its target, `box` what holds the page.
+ */
+export function usePageFind({ id, fills, port, box, paneId, on }: {
+  /** The page's tab, or an id of its own. */
+  id: string;
+  /** It is all of its tab, whose header is then its place too. */
+  fills: boolean;
+  port: PageHandle | null;
+  box: RefObject<HTMLElement | null>;
+  paneId: string | null;
+  /** On screen, and not for a picture. */
+  on: boolean;
+}): { bar: ReactNode; entered: () => void; hear: (msg: Record<string, unknown>) => boolean; chord: (init: KeyboardEventInit) => boolean } {
+  const query = usePageFindStore((s) => s.byPage[id]?.query ?? null);
+  const commands = useCommandsStore((s) => s.commands);
+  const keys = useMemo(() => JSON.stringify(commands.filter((c) => c.name in ACTIONS).flatMap((c) => c.keybindings.flatMap((k) => {
+    const chord = normalizeChord(k);
+    // A command's chord runs only where it wins over others of the same.
+    return chord !== null && pageCommand(chord) ? (pressesOf(chord) ?? []) : [];
+  }))), [commands]);
+  const asked = useRef(0);
+  const answer = useRef<ReturnType<typeof setTimeout>>(undefined);
+
+  useEffect(() => {
+    if (!port) return;
+    const none = keys === "[]";
+    if (none && !keyed.has(port.document)) return;
+    if (none) keyed.delete(port.document);
+    else keyed.add(port.document);
+    port.post({ type: "cf:view:findKeys", keys: JSON.parse(keys) as unknown }, "*");
+  }, [port, keys]);
+  useEffect(() => {
+    if (!port) return;
+    if (query === null) {
+      if (searching.delete(port.document)) port.post({ type: "cf:view:findEnd" }, "*");
+      return;
+    }
+    searching.add(port.document);
+    port.post({ type: "cf:view:find", id: ++asked.current, query }, "*");
+    answer.current = setTimeout(() => { setPageFound(id, null); }, STALE_MS);
+    return () => { clearTimeout(answer.current); };
+  }, [port, query, id]);
+
+  const step = useEffectEvent((dir: 1 | -1) => {
+    if (port && query !== null) port.post({ type: "cf:view:find", id: asked.current, query, step: dir }, "*");
+  });
+  useLayoutEffect(() => {
+    const root = fills ? (box.current?.closest<HTMLElement>("section[data-pane-id]") ?? box.current) : box.current;
+    if (!on || !port || !root) return;
+    return registerPageFindHost(id, {
+      root,
+      paneId,
+      step: (dir) => { step(dir); },
+      opened: () => { port.focusShell(); },
+      finish: () => {
+        port.post({ type: "cf:view:findEnd", select: true }, "*");
+        port.focusPage();
+      },
+    });
+  }, [on, port, id, fills, box, paneId]);
+  useEffect(() => fills ? undefined : () => { closePageFind(id); }, [fills, id]);
+
+  return {
+    bar: query !== null && <PageFindBar id={id} query={query} />,
+    entered: () => { notePageKeyboard(id); },
+    hear: (msg) => {
+      if (msg.type !== "cf:view:found") return false;
+      const found = foundOf(msg, asked.current);
+      if (found) {
+        clearTimeout(answer.current);
+        setPageFound(id, found);
+      }
+      return true;
+    },
+    // Pressed in the page, where the user is: it acts on this page, whichever others are there.
+    // Steps leave the keyboard where it is, so holding the key steps on.
+    chord: (init) => {
+      const name = chordFromEvent({ key: init.key ?? "", code: init.code ?? "", metaKey: !!init.metaKey, ctrlKey: !!init.ctrlKey, altKey: !!init.altKey, shiftKey: !!init.shiftKey });
+      const action = name === null ? undefined : ACTIONS[pageCommand(name)?.name ?? ""];
+      if (!action) return false;
+      notePageKeyboard(id);
+      focusOwnPane(paneId);
+      actOnPageFind(id, action);
+      return true;
+    },
+  };
+}

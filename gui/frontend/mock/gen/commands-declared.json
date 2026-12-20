@@ -728,6 +728,9 @@
         }
       }
     },
+    "page.find": {},
+    "page.find.next": {},
+    "page.find.previous": {},
     "page.get": {
       "noKeybinding": true,
       "args": {

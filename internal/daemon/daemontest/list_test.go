@@ -27,6 +27,7 @@ var nothing = map[reason]string{
 		composer.draft.clear composer.draft.discard composer.draft.label composer.draft.open composer.draft.start
 		composer.history composer.new composer.stage
 		file.find file.find.text file.search file.search.next file.search.previous
+		page.find page.find.next page.find.previous
 		pane.close pane.collapse pane.focus pane.focus.down pane.focus.left pane.focus.right pane.focus.up pane.fullscreen
 		pane.move pane.move.down pane.move.left pane.move.right pane.move.up pane.resize pane.split
 		plugin.open pr.goto search.open

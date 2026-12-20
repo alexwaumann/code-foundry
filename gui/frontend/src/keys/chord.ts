@@ -117,6 +117,27 @@ export function eventKey(e: Pick<KeyboardEvent, "key" | "code">): string {
   return normalizeKey(e.key);
 }
 
+/** A chord as a page compares its own key events with it, which has no `eventKey`. */
+export interface Press {
+  /** The physical keys that stand for the chord's key. None: it goes by `key`. */
+  codes: string[];
+  key: string;
+  meta: boolean;
+  ctrl: boolean;
+  alt: boolean;
+  shift: boolean;
+}
+
+/** The other way round from `chordFromEvent`; null for a chord that does not parse. */
+export function pressesOf(chord: string): Press | null {
+  const c = parseChord(chord);
+  if (!c) return null;
+  const { key } = c;
+  const codes = /^[a-z]$/.test(key) ? [`Key${key.toUpperCase()}`] : /^[0-9]$/.test(key) ? [`Digit${key}`, `Numpad${key}`]
+    : Object.keys(codeKeys).filter((code) => codeKeys[code] === key);
+  return { codes, key, meta: c.cmd, ctrl: c.ctrl, alt: c.alt, shift: c.shift };
+}
+
 const modifierKeys = new Set(["meta", "control", "alt", "shift", "capslock", "fn", "os"]);
 
 /** Chord for a keydown event, or null for a bare modifier press. */

@@ -22,6 +22,7 @@ import { presentSearch } from "./threadSearch";
 import { presentGotoThread } from "./gotoThread";
 import { presentGotoPullRequest } from "./gotoPullRequest";
 import { presentFileFind } from "./fileFind";
+import { presentPageFind } from "./pageFind";
 import { presentTerminalFind } from "@/stores/terminalFind";
 import { presentThreadFind } from "./threadFind";
 import { presentDictationHold, presentDictationToggle } from "./dictation";
@@ -206,6 +207,13 @@ export function showView(name: string, params?: Readonly<Record<string, string>>
       return presentFileFind("next");
     case "file.search.previous":
       return presentFileFind("previous");
+    case "page.find":
+      // page.find: the find bar of the plugin's page with the keyboard, else of the one on screen.
+      return presentPageFind("open");
+    case "page.find.next":
+      return presentPageFind("next");
+    case "page.find.previous":
+      return presentPageFind("previous");
     case "search.open":
       // search.open: the palette's Find dialog over every thread, whatever the window shows,
       // on the agent search in `id` when it names one.

@@ -1144,7 +1144,11 @@ the new command goes without it, reported on its row.
   (`components/thread/find`, `docs/notes/search-2-thread-find.md`). With the keyboard in a
   terminal the same chords are `terminal.find` and its siblings: the same bar over the
   terminal, searching its scrollback, or only the screen in the alternate screen (vim, less)
-  (`terminal/find.ts`, `docs/notes/terminal-find.md`).
+  (`terminal/find.ts`, `docs/notes/terminal-find.md`). In a plugin's or a self-contained page
+  they are `page.find` and its siblings: the same bar over the page, which takes the keys before
+  the page does. The page's side (`plugin/pageFind.js`, in front of `pageClient.js`) reads the
+  drawn text, asks each list that draws some of its items for all of them (`view.onFind`), and
+  matches, marks and scrolls there; the window hears only the count (`docs/notes/page-find.md`).
 * Only visible views are watched or attached: one WatchThread per thread on screen
   (`stores/thread.ts` `startThreadWatch` counts its holders), one Attach per terminal
   view. Switching a pane's tab, folding a pane or switching space ends the old stream and

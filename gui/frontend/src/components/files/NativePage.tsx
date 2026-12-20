@@ -12,6 +12,8 @@ export type PageHandle = {
   press: () => number;
   element: HTMLElement;
   focusShell: () => void;
+  /** Gives the page the keyboard that the shell has, where it was in the page. */
+  focusPage: () => void;
   evict: () => void;
   document: PageDocument;
   /** The document had another tab before this one. It has drawn what that one showed. */
@@ -160,6 +162,7 @@ export function NativePage(props: ({
       present: () => present,
       press: () => press,
       focusShell: () => { write({ type: "shell" }); },
+      focusPage: () => { write({ type: "return" }); },
       // A document of a group is left for the next tab as it is, and not its process alone.
       evict: () => { if (packageSession && !group) write({ type: "evict" }); },
       document: doc,

@@ -490,6 +490,13 @@ static void deliver(CFPageView *view, NSDictionary *packet) {
                 page.lastInput = 0;
                 [self.window makeFirstResponder:self.shell];
             }
+            // The find bar over the page closes: the keyboard goes back to where it was in the
+            // page. It is no input of the user's in the page, so it is good for no action.
+            else if ([type isEqual:@"return"] && !self.capture && !page.blocked && !page.hidden && hasKeyboard(self.shell)) {
+                for (CFPageView *other in self.pages.allValues) other.entered = other == page;
+                page.lastInput = 0;
+                [self.window makeFirstResponder:page];
+            }
             else if ([type isEqual:@"focus"] && !self.capture && !page.blocked && !page.hidden) {
                 if (!self.tabAt || NSProcessInfo.processInfo.systemUptime - self.tabAt > 0.25) return;
                 self.tabAt = 0;

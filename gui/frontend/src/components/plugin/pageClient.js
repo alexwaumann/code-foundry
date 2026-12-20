@@ -7,6 +7,10 @@
   const common = /** @type {import("./pageCalls").PageCalls} */ (before.__cfCalls);
   delete before.__cfCalls;
   const { limits, failure } = common;
+  // ⌘F and its like (pageFind.js), which listens for the app's keys from here on, before the page.
+  const parts = /** @type {{__cfFind?: import("./pageCalls").PageFind}} */ (/** @type {unknown} */ (window));
+  const find = /** @type {import("./pageCalls").PageFind} */ (parts.__cfFind)({ send: (type, fields) => { send(type, fields); }, chord: e => { chord(e); }, nextTask: common.nextTask });
+  delete parts.__cfFind;
   /** @typedef {{controls?: {dictation?: boolean}, instance: string, inHostTab: boolean, version: number, model: unknown, location?: unknown, state: unknown, draft: unknown, shared?: Record<string, unknown>, reads: string[], commands: string[], actions: string[], requests: string[]}} Snapshot */
   /** @type {Snapshot | undefined} */
   let snapshot;
@@ -68,6 +72,11 @@
   const send = (type, fields) => {
     host.postMessage({ type: "cf:view:" + type, ...(snapshot && { instance: snapshot.instance }), ...fields });
   };
+
+  /** @param {KeyboardEvent} e */
+  function chord(e) {
+    host.postMessage({ type: "cf:chord", key: e.key, code: e.code, meta: e.metaKey, ctrl: e.ctrlKey, alt: e.altKey, shift: e.shiftKey });
+  }
 
   /** @typedef {import("../../pagelib/result").PageResult<unknown>} Reply */
   /**
@@ -551,6 +560,7 @@
   /** @type {Map<string, import("../../pagelib/view").WindowDialog>} */
   const dialogs = new Map();
   const client = {
+    onFind: find.onFind,
     // Asked for at any time, also before the first snapshot.
     ...(artifact && { workInBackground() { send("background", {}); } }),
     ...(!artifact && {
@@ -839,7 +849,7 @@
       later.push(data);
       return;
     }
-    const msg = /** @type {Update | {type: "cf:view:tabSelected", id: string, revision: number} | {type: "cf:view:ping", id: number} | {type: "cf:view:shared", values: Record<string, unknown>, seq: number} | {type: "cf:view:response", id: number, result: Reply} | {type: "cf:view:resource", id: number, result: Reply, values?: Told[], later?: number[]} | {type: "cf:view:result", id: number, ok: boolean} | {type: "cf:view:held", id: number} | {type: "cf:view:prefetchRefused", error: string} | {type: "cf:view:resume"} | null} */ (data);
+    const msg = /** @type {Update | {type: "cf:view:tabSelected", id: string, revision: number} | {type: "cf:view:ping", id: number} | {type: "cf:view:shared", values: Record<string, unknown>, seq: number} | {type: "cf:view:response", id: number, result: Reply} | {type: "cf:view:resource", id: number, result: Reply, values?: Told[], later?: number[]} | {type: "cf:view:result", id: number, ok: boolean} | {type: "cf:view:held", id: number} | {type: "cf:view:prefetchRefused", error: string} | {type: "cf:view:resume"} | {type: "cf:view:find" | "cf:view:findKeys" | "cf:view:findEnd"} | null} */ (data);
     if (msg?.type === "cf:view:tabSelected" && !artifact && !capture && msg.revision === menuRevision) {
       const item = menu.find(i => i.id === msg.id);
       if (item && !item.disabled) item.onSelect();
@@ -861,6 +871,8 @@
         afterValues(msg.result.ok && call.acts, () => { call.finish(msg.result); });
       }
       reportPaint();
+    } else if (msg?.type === "cf:view:find" || msg?.type === "cf:view:findKeys" || msg?.type === "cf:view:findEnd") {
+      find.receive(msg);
     } else if (msg?.type === "cf:view:prefetchRefused") {
       refusePrefetch(msg.error);
     } else if (msg?.type === "cf:view:held") {
@@ -948,7 +960,7 @@
   }
   addEventListener("keydown", (e) => {
     if (!e.isTrusted || e.isComposing || e.repeat || e.defaultPrevented || !(e.metaKey || e.ctrlKey || e.key === "Escape")) return;
-    host.postMessage({ type: "cf:chord", key: e.key, code: e.code, meta: e.metaKey, ctrl: e.ctrlKey, alt: e.altKey, shift: e.shiftKey });
+    chord(e);
   });
   // An uncaught failure ends a document only if it leaves nothing to show. A page that has
   // drawn its content stays up, and the shell lists the failure for whoever is debugging it.

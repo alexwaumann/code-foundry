@@ -250,5 +250,5 @@ func RegisterView(r *Registry, d ViewDeps) error {
 	}
 	cmds = append(append(cmds, d.itemCommands()...), d.panelPageCommand(), d.panelGalleryCommand())
 	cmds = append(cmds, d.threadDiffCommand(), d.inlineCommand(), d.visualCommand(), d.composerHistoryCommand(), d.composerStageCommand(), d.threadInfoCommand(), d.needsNextCommand(), d.finishedNextCommand(), d.paneFullscreenCommand(), d.fileFindCommand(), d.fileFindTextCommand(), d.fileSaveCommand(), d.searchOpenCommand(), d.threadGotoCommand(), d.prGotoCommand())
-	return r.RegisterAll(append(append(append(cmds, d.threadFindCommands()...), d.terminalFindCommands()...), d.fileSearchCommands()...)...)
+	return r.RegisterAll(append(append(append(cmds, d.threadFindCommands()...), d.terminalFindCommands()...), append(d.fileSearchCommands(), d.pageFindCommands()...)...)...)
 }
