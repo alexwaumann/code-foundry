@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ThreadItemView } from "@/api/thread";
 import { memorySources, readMemories, sourceText, type EmberMemoryEntry } from "@/lib/emberMemory";
+import { forgetEmberNotes } from "@/stores/emberNotes";
 import { EmberMemory } from "./EmberMemory";
 
 const command = vi.hoisted(() => vi.fn());
@@ -28,7 +29,10 @@ beforeEach(() => {
   command.mockReset().mockResolvedValue(list(fact));
   items.mockReturnValue([user("u1", message)]);
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  forgetEmberNotes();
+});
 
 describe("Ember memory", () => {
   it("only offers messages the user actually sent, keeping just a reference as provenance", () => {
@@ -125,5 +129,61 @@ describe("Ember memory", () => {
     await screen.findByText("Couldn’t load memories.");
     click("Retry");
     await screen.findByText(fact.text);
+  });
+
+  const field = () => screen.getByLabelText<HTMLTextAreaElement>("What should Ember remember?");
+  const type = (value: string) => { fireEvent.change(field(), { target: { value } }); };
+  const escape = () => { fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" }); };
+
+  it.each([["New memory", "Remember"], ["Edit", "Save changes"]])("%s: what was typed is there after Escape, and after leaving the chat", async (start, submit) => {
+    open();
+    await screen.findByText(fact.text);
+    click(start);
+    type("Half a thought");
+    escape();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    click("Memory");
+    expect(field().value).toBe("Half a thought");
+    cleanup();
+    render(<EmberMemory threadId="ember" className="" />);
+    click("Memory");
+    expect(field().value).toBe("Half a thought");
+    click(submit);
+    await screen.findByText(fact.text);
+    escape();
+    click("Memory");
+    await screen.findByText(fact.text);
+    expect(screen.queryByLabelText("What should Ember remember?")).toBeNull();
+  });
+
+  it.each(["Cancel", "Back to memories"])("%s drops what was typed, and an untouched editor is not kept", async (leave) => {
+    open();
+    await screen.findByText(fact.text);
+    click("New memory");
+    type("Never mind");
+    click(leave);
+    await screen.findByText(fact.text);
+    click("New memory");
+    expect(field().value).toBe("");
+    escape();
+    click("Memory");
+    await screen.findByText(fact.text);
+  });
+
+  it("a message remembered meanwhile opens its own editor and leaves the unfinished memory", async () => {
+    const prompt: EmberMemoryEntry = { id: "", kind: "personal", text: message, source: "Ember chat · u1" };
+    const clear = vi.fn();
+    open();
+    await screen.findByText(fact.text);
+    click("New memory");
+    type("Half a thought");
+    escape();
+    cleanup();
+    render(<EmberMemory threadId="ember" className="" initial={prompt} clear={clear} />);
+    expect(field().value).toBe(message);
+    click("Cancel");
+    await screen.findByText(fact.text);
+    click("New memory");
+    expect(field().value).toBe("Half a thought");
   });
 });

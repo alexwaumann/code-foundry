@@ -47,8 +47,18 @@ export interface WaitData {
   /** Anything to show: the thread is live, the Watch is not failing, and something will wake it. */
   shown: boolean;
   counts: WaitCounts;
-  /** Stop waiting can do something: a subscription or a shell (a subagent cannot be stopped). */
   canStop: boolean;
+}
+
+/**
+ * Whether Stop waiting can do something: there is a subscription or a shell (a subagent cannot be
+ * stopped), and the thread is no resident. The daemon refuses Ember's, whose wakes run its board
+ * (internal/store/thread/stop_waiting.go); each row of its panel keeps its own ×.
+ */
+export function useCanStopWaiting(threadId: string): boolean {
+  const any = useWakes(threadId).length + useWaitShells(threadId).length > 0;
+  const resident = useThreadsStore((s) => s.byId[threadId]?.resident !== undefined);
+  return any && !resident;
 }
 
 /**
@@ -65,8 +75,9 @@ export function useWaitData(threadId: string): WaitData {
   const runs = useStripRunIds(threadId);
   const live = useThreadsStore((s) => s.byId[threadId]?.archivedAtMs === null);
   const shown = useWaitListShown(threadId);
+  const canStop = useCanStopWaiting(threadId);
   const counts = useMemo(() => waitCounts(wakes, shells.length, runs.length), [wakes, shells.length, runs.length]);
-  return { shown: live && shown && wakes.length + shells.length + runs.length > 0, counts, canStop: wakes.length + shells.length > 0 };
+  return { shown: live && shown && wakes.length + shells.length + runs.length > 0, counts, canStop };
 }
 
 /**

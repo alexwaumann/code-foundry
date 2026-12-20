@@ -10,6 +10,7 @@ import { useCiteStore } from "./cite";
 import { getDraft, updateDraft, useComposeStore } from "./compose";
 import { holdEmberBoard, useEmberStore } from "./ember";
 import { saveFeedback, useFeedbackStore } from "./emberFeedback";
+import { keepMemoryDraft, keepReviewDraft, useEmberNotesStore } from "./emberNotes";
 import { applyEmberReset, startEmberResetSync } from "./emberReset";
 import { useRecentFilesStore } from "./recentFiles";
 import { useSubagentViewStore } from "./subagentView";
@@ -65,6 +66,9 @@ describe("Ember reset", () => {
     saveFeedback(feedback);
     const elsewhere = { ...feedback, threadId: other };
     saveFeedback(elsewhere);
+    const memory = { id: "m1", kind: "personal", text: "Half a thought" } as const;
+    keepMemoryDraft(memory, memory);
+    keepReviewDraft("t-1", { action: "changes", note: "Keep the links." });
     const key = feedbackKey(feedback);
     useFeedbackStore.setState({ addressed: { [key + "item/1"]: { version: 2, updatedAtMs: 22 } }, sending: { [key]: true } });
     const place = { index: 0, offset: 42, rows: [{ key: "answer" }] };
@@ -89,6 +93,7 @@ describe("Ember reset", () => {
     expect(useCiteStore.getState()).toMatchObject({ editing: { [worker]: "c" }, texts: { [worker]: "c" } });
     expect(useCiteStore.getState().texts[focus]).toBeUndefined();
     expect(useFeedbackStore.getState()).toEqual({ drafts: { [feedbackKey(elsewhere)]: elsewhere }, errors: { [feedbackKey(elsewhere)]: "" }, sending: {}, addressed: {} });
+    expect(useEmberNotesStore.getState()).toEqual({ memories: [], reviews: {} });
     expect(localStorage.getItem("code-foundry.emberFeedback")).not.toContain('"threadId":"' + threadId + '"');
     expect(localStorage.getItem(checkpointKey(threadId))).toBeNull();
     expect(localStorage.getItem(checkpointKey(other))).toBe("visit");

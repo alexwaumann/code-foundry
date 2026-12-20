@@ -7,6 +7,7 @@ import { decisions, resultKey, reviewMessage, type Decision, type reviewIndex } 
 import { cn } from "@/lib/utils";
 import { runCommandForResult } from "@/stores/commands";
 import { useEmberEnabled, useEmberStore } from "@/stores/ember";
+import { keepReviewDraft, useEmberNotesStore, type ReviewDraft } from "@/stores/emberNotes";
 import { THREAD_COMMANDS, threadContext } from "@/stores/threadActions";
 import { jumpToRequestItem } from "./requestJump";
 
@@ -36,27 +37,21 @@ export function ReviewStatus({ threadId, task }: { threadId: string; task: Ember
 }
 
 type ReviewProps = { threadId: string; task: EmberTaskView; onSent?: () => void; preview?: string };
-type ReviewDraft = { action: "comment" | "changes"; note: string };
 
-/** Switching pieces within one review preserves the separate notes for each revision. */
+/** Each piece of a review has its own note, kept until it is sent or cancelled (stores/emberNotes.ts). */
 export function EmberReviewActions(props: ReviewProps) {
-  const [drafts, setDrafts] = useState<Record<string, ReviewDraft | undefined>>({});
-  return (
-    <ReviewEditor key={props.task.id} {...props} drafts={drafts} update={(key, draft) => {
-      setDrafts((old) => ({ ...old, [key]: draft }));
-    }} />
-  );
+  return <ReviewEditor key={props.task.id} {...props} />;
 }
 
-function ReviewEditor({ threadId, task, onSent, preview, drafts, update }: ReviewProps & {
-  drafts: Readonly<Record<string, ReviewDraft | undefined>>; update: (key: string, draft?: ReviewDraft) => void;
-}) {
+function ReviewEditor({ threadId, task, onSent, preview }: ReviewProps) {
   const enabled = useEmberEnabled();
   const [version] = useState(() => resultKey(task));
-  const draft = drafts[version];
-  const edit = (value?: ReviewDraft) => { update(version, value); };
-  const action = draft?.action;
-  const note = draft?.note ?? "";
+  const [action, setAction] = useState(() => useEmberNotesStore.getState().reviews[task.id]?.action);
+  const note = useEmberNotesStore((s) => s.reviews[task.id]?.note ?? "");
+  const edit = (draft?: ReviewDraft) => {
+    setAction(draft?.action);
+    keepReviewDraft(task.id, draft?.note ? draft : undefined);
+  };
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const sending = useRef(false);
@@ -89,6 +84,7 @@ function ReviewEditor({ threadId, task, onSent, preview, drafts, update }: Revie
     const args = reviewMessage(latest, request?.id, choice, choice === "approve" ? "" : note);
     const result = await runCommandForResult(THREAD_COMMANDS.send, { id: threadId, ...args }, { ctx: threadContext(threadId), quiet: true });
     if (result) {
+      if (choice !== "approve") keepReviewDraft(task.id);
       // The modal closes. In Preview keep the button locked until the
       // resident stream delivers the receipt, including a queued review.
       onSent?.();

@@ -72,8 +72,9 @@ export function deriveContext(sel: Selection, projects: ProjectsData, threads: T
     // either (the daemon offers thread.new in the compose view for it).
     case "compose":
       return { ...emptyContext, activeProjectId: sel.projectId, activeView: "compose", activeWorkspaceId: sel.workspaceId ?? "" };
+    // A project's or a workspace's page: its commands are offered for it, as in its menus.
     case "view":
-      return { ...emptyContext, activeView: sel.name };
+      return { ...emptyContext, activeView: sel.name, activeProjectId: sel.projectId ?? "", activeWorkspaceId: sel.workspaceId ?? "" };
   }
 }
 

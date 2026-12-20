@@ -6,7 +6,9 @@ import { resultKey, reviewIndex, reviewMessage } from "@/lib/emberReviewDecision
 import { threadDraftKey } from "@/lib/threadDraft";
 import { clearDraft, getDraft, updateDraft } from "@/stores/compose";
 import { useEmberStore } from "@/stores/ember";
+import { forgetEmberNotes } from "@/stores/emberNotes";
 import { EMBER_THREAD, EmberWorld, setEmberEnabled } from "@/test/emberBoard";
+import { EmberAgendaHost } from "./EmberAgendaHost";
 import { EmberRequests, RequestReference } from "./EmberRequests";
 import { EmberReviewActions } from "./EmberReviewActions";
 
@@ -31,6 +33,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   clearDraft(key);
+  forgetEmberNotes();
   useEmberStore.setState({ board: null });
 });
 
@@ -75,6 +78,32 @@ describe("resuming a request", () => {
     expect(getDraft(key).emberRequest).toBeUndefined();
     expect(getDraft(key).text).toBe("My draft");
     expect(command).not.toHaveBeenCalled();
+  });
+});
+
+describe("Follow-ups, opened from Requests", () => {
+  const requests = () => screen.getByRole("button", { name: "Requests" });
+  const agenda = () => screen.findByTestId("ember-agenda");
+
+  it("takes the keyboard once the dialog is gone, closes on Escape and gives it back to Requests", async () => {
+    render(<EmberAgendaHost threadId={EMBER_THREAD} header={<EmberRequests threadId={EMBER_THREAD} className="" />}><textarea /></EmberAgendaHost>);
+    // Twice: the second time the panel is already open when the dialog closes over it.
+    for (const open of [false, true]) {
+      click("Requests");
+      fireEvent.click(screen.getByRole("button", { name: /^Follow-ups/ }));
+      const panel = await agenda();
+      await waitFor(() => {
+        expect(screen.queryByRole("dialog")).toBeNull();
+        expect(document.activeElement).toBe(panel);
+      });
+      // Radix hands focus back a task after its dialog is gone.
+      await act(() => new Promise((r) => setTimeout(r, 0)));
+      expect(document.activeElement).toBe(panel);
+      if (!open) continue;
+      fireEvent.keyDown(panel, { key: "Escape" });
+      expect(screen.queryByTestId("ember-agenda")).toBeNull();
+      await waitFor(() => { expect(document.activeElement).toBe(requests()); });
+    }
   });
 });
 

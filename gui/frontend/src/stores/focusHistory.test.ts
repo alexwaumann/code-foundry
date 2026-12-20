@@ -195,6 +195,27 @@ describe("back and forward", () => {
     expect(runs.at(-1)).toEqual({ name: "space.switch", args: { space: "sp-c", focus: "true" } });
   });
 
+  it("goes nowhere to the empty space that is now the one on screen, and back leaves a new space in one press", async () => {
+    const opened = (tabs: boolean) => [
+      ...LAYOUT.spaces.filter((sp) => sp.id !== "sp-c"),
+      space(tabs ? pane("p-c", [tab("t-c", "projects")]) : null, tabs ? "p-c" : "", { id: "sp-c", name: "New" }),
+    ];
+    // A fresh window: an empty space, then its first tab. There is nothing behind it.
+    resetFocusHistory();
+    await seedLayout({ ...LAYOUT, rev: 2, spaces: opened(false), currentSpaceId: "sp-c" });
+    await flush();
+    await seedLayout({ ...LAYOUT, rev: 3, spaces: opened(true), currentSpaceId: "sp-c" });
+    await flush();
+    expect(tabsOf()).toEqual(["", "t-c"]);
+    expect(canStepFocusNow(-1)).toBe(false);
+    expect(await stepFocus(-1)).toBe(false);
+    expect(runs).toEqual([]);
+    // The same with another space visited before it: straight back there.
+    useFocusHistoryStore.setState((h) => ({ entries: [{ space: "sp-b", pane: "p-9", tab: "t-x" }, ...h.entries], index: h.index + 1 }));
+    expect(await stepFocus(-1)).toBe(true);
+    expect(runs.at(-1)).toEqual({ name: "tab.focus", args: { tab: "t-x", focus: "true" } });
+  });
+
   // Threads open as panes or single (docs/notes/threads-open-as-1-rules.md): opening a thread
   // replaces the one its pane showed, so back and forward are the pane's thread history.
   it("under panes, back opens a replaced thread again; under tabs it skips it", async () => {

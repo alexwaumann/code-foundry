@@ -13,7 +13,7 @@ import { openAgentRun, useCanOpenAgents } from "@/stores/subagentActions";
 import { stopShell } from "@/stores/threadActions";
 import { useThreadsStore } from "@/stores/threads";
 import { removeWake, useWaitListCurrent, useWaitShells, useWakes } from "@/stores/waitList";
-import { useStopWaiting } from "./pillData";
+import { useCanStopWaiting, useStopWaiting } from "./pillData";
 
 const ICON = "size-3.5 shrink-0 text-cf-text-muted";
 const ROW = "flex min-h-8 min-w-0 items-center gap-2.5 border-t border-cf-border py-1 pr-2 pl-3";
@@ -174,13 +174,14 @@ function SubagentRow({ threadId, id }: { threadId: string; id: string }) {
 
 /**
  * The waiting segment's panel, opened upward from the pill (ComposerRow): "Waiting on N" and
- * "Stop waiting on all" in its header (left out with only subagents, which nothing can stop),
+ * "Stop waiting on all" in its header (left out when it could do nothing: useCanStopWaiting),
  * then a row per thing with its live status and its own stop control.
  */
 export function WaitingPanel({ threadId }: { threadId: string }) {
   const wakes = useWakes(threadId);
   const shells = useWaitShells(threadId);
   const runs = useStripRunIds(threadId);
+  const canStop = useCanStopWaiting(threadId);
   const { stop, disabled } = useStopWaiting(threadId);
   const total = waitTotal(waitCounts(wakes, shells.length, runs.length));
   return (
@@ -189,7 +190,7 @@ export function WaitingPanel({ threadId }: { threadId: string }) {
         <span className="min-w-0 flex-1 truncate font-medium" data-testid="waiting-panel-title">
           Waiting on {total}
         </span>
-        {wakes.length + shells.length > 0 && (
+        {canStop && (
           <Button variant="outline" size="xs" disabled={disabled} data-testid="waiting-stop-all" onClick={stop}>
             Stop waiting on all
           </Button>

@@ -127,14 +127,17 @@ export function liveEntry(e: FocusEntry, s: Pick<LayoutState, "spaces" | "panes"
 
 /**
  * The index back (-1) or forward (1) would go to: the nearest entry that way that is live and is
- * not what is focused now. Null when there is none.
+ * not what is focused now. Null when there is none. The entry of a space that was empty then goes
+ * nowhere while that space is on screen: it has a tab by now, and can only be switched to.
  */
 export function stepIndex(h: FocusHistoryState, s: LayoutView, by: 1 | -1, reopen = false, exists: ThreadExists = ALWAYS): number | null {
   const now = focusedEntry(s);
   for (let i = h.index + by; i >= 0 && i < h.entries.length; i += by) {
     const e = h.entries[i];
     const live = e ? liveEntry(e, s, reopen, exists) : null;
-    if (live && !sameEntry(live, now)) return i;
+    if (!live || sameEntry(live, now)) continue;
+    if (!live.tab && !live.thread && live.space === s.currentSpaceId) continue;
+    return i;
   }
   return null;
 }
