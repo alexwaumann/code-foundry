@@ -2,7 +2,8 @@ import { expect, test, type Page } from "@playwright/test";
 import { composeProject, invocations, invoked, mockUrl, openApp, resetMock } from "./fixtures";
 
 // The mock's skills (mock/filesystem.ts): every project has deploy ("Ship the current
-// branch to staging.") and review; the user has commit.
+// branch to staging.") and review; the user has commit; the app and its plugins have five
+// (mock/pluginStore.ts appSkills).
 
 test.beforeEach(async () => {
   await resetMock();
@@ -57,14 +58,14 @@ async function expectAnchored(page: Page, before: { composer: Box; row: Box }): 
 const DEPLOY = "[/deploy](cf-skill://repo-cf/deploy)";
 const COMMIT = "[/commit](cf-skill://~/commit)";
 
-test("type /dep: the card offers /deploy, Enter inserts a tag and a space without sending; send gets /deploy", async ({ page }) => {
+test("type /deploy: the card offers /deploy, Enter inserts a tag and a space without sending; send gets /deploy", async ({ page }) => {
   await openApp(page);
   await composeProject(page);
   await expect.poll(completionCalls).toContain("skills repo-cf true");
   const skillCalls = async () => (await completionCalls()).filter((c) => c.startsWith("skills ")).length;
   const loaded = await skillCalls();
   const before = await composerBoxes(page);
-  await page.keyboard.type("/dep");
+  await page.keyboard.type("/deploy");
   await expect(card(page)).toBeVisible();
   // A single project: no project heading; the card hangs under the worktree row.
   await expect(card(page).getByTestId("completion-group")).toHaveCount(0);
@@ -108,12 +109,12 @@ test("Escape leaves the text; no matches says so once, then closes; Tab and a cl
   await page.keyboard.type("l");
   await expect(card(page)).toHaveCount(0);
 
-  // A new trigger: everything, the user's skills under "User", then Claude Code's own
-  // commands (there is no thread, so no list of Claude's: the daemon's built-ins).
+  // A new trigger: everything, the user's skills under "User", the app's and the plugins', then Claude
+  // Code's own commands (there is no thread, so no list of Claude's: the daemon's built-ins).
   await page.keyboard.type(" /");
-  await expect(rows(page)).toHaveCount(12);
+  await expect(rows(page)).toHaveCount(17);
   await expect(rows(page)).toContainText(["/deploy", "/review", "/commit", "/code-review", "/compact"]);
-  await expect(card(page).getByTestId("completion-group")).toHaveText(["User", "Claude Code"]);
+  await expect(card(page).getByTestId("completion-group")).toHaveText(["User", "Skills", "Claude Code"]);
   await page.keyboard.press("ArrowDown");
   await expect(rows(page).nth(1)).toHaveAttribute("aria-selected", "true");
   await page.keyboard.press("ArrowUp");
@@ -128,7 +129,7 @@ test("Escape leaves the text; no matches says so once, then closes; Tab and a cl
   await page.keyboard.press("Backspace");
   await expect(card(page).getByTestId("completion-empty")).toHaveText("No commands match");
   await page.keyboard.press("Backspace");
-  await expect(rows(page)).toHaveCount(12);
+  await expect(rows(page)).toHaveCount(17);
   // Description words match too ("message" is in commit's).
   await page.keyboard.type("messa");
   await expect(rows(page)).toHaveText([/\/commit/]);
@@ -207,9 +208,9 @@ test("a second project: skills grouped by project", async ({ page }) => {
 
   await page.getByTestId("composer-input").click();
   await page.keyboard.type("/");
-  await expect(card(page).getByTestId("completion-group")).toHaveText(["code-foundry", "sketches", "User", "Claude Code"]);
-  await expect(rows(page)).toHaveCount(14);
-  await page.keyboard.type("dep");
+  await expect(card(page).getByTestId("completion-group")).toHaveText(["code-foundry", "sketches", "User", "Skills", "Claude Code"]);
+  await expect(rows(page)).toHaveCount(19);
+  await page.keyboard.type("deploy");
   await expect(card(page).getByTestId("completion-group")).toHaveText(["code-foundry", "sketches"]);
   await expect(rows(page)).toHaveCount(2);
   await page.keyboard.press("ArrowDown");

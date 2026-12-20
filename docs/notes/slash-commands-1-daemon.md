@@ -3,6 +3,9 @@
 Update 2026-10-15 (`thread-lifecycle.md`): the list is kept and persisted while the thread is
 stopped (migration 0021), and the next handshake replaces it.
 
+Update 2026-12-20 (`plugin-tools.md`): of that list a thread offers what still runs. A
+plugin's skill is marked when Claude reports it, and left out while its folder is gone.
+
 Status: built on branch `t3code/composer-slash-command-shortlist`. `make check` green;
 exercised end to end with an isolated daemon, the CLI and a haiku thread (below). PR 2
 (the GUI's "/" card reading this instead of `FilesystemService.ListSkills` for a running

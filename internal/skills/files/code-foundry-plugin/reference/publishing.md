@@ -125,7 +125,7 @@ toolchain, other file times), so the registry entry's hashes must come from the
 release's own `SHA256SUMS`, never a local one (`make registry-entry` downloads it). To try a release by hand, unpack it into a
 folder **under the home directory** and `code-foundry plugin dev <folder> --yes`
 (`plugin dev` refuses folders elsewhere, `/tmp` included; a plugin linked from another
-folder before needs `--force`, which deletes that link's secrets and data and asks again).
+folder before needs `--force`, not only `--yes`: it deletes that link's secrets and data).
 
 ## The registry entry
 
@@ -211,7 +211,8 @@ repository's newer releases as updates.
 To try the install as a user would (`plugin install <owner>/<repo>`, the question it asks),
 remove a dev link first with `plugin uninstall <name> --purge`: without `--purge` the
 secrets, data and the user's yes stay and the reinstall asks nothing; installing the same name
-from another source than before needs `--force`, which deletes them.
+from another source than before asks whether to delete them, which `--yes` does not answer
+and `--force` does.
 
 **Updating**: release the new version, `make registry-entry` again, and a pull request
 replacing `plugins/<name>.json` in the registry that lists it. Users who installed from

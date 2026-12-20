@@ -67,9 +67,9 @@ export interface SkillView {
   name: string;
   /** May be empty. */
   description: string;
-  /** "user": ~/.claude; "project": a checkout's .claude. */
-  scope: "user" | "project";
-  /** The project, for project scope; "" for user scope. */
+  /** "user": ~/.claude; "project": a checkout's .claude; "app": the app's own or an enabled plugin's, in every thread. */
+  scope: "user" | "project" | "app";
+  /** The project, for project scope; else "". */
   projectId: string;
   /** Absolute path of the SKILL.md or command file. */
   path: string;
@@ -98,11 +98,13 @@ export interface FileSearchView {
   truncated: boolean;
 }
 
+const skillScopes: Partial<Record<SkillScope, SkillView["scope"]>> = { [SkillScope.USER]: "user", [SkillScope.APP]: "app" };
+
 export function toSkillView(s: Skill): SkillView {
   return {
     name: s.name,
     description: s.description,
-    scope: s.scope === SkillScope.USER ? "user" : "project",
+    scope: skillScopes[s.scope] ?? "project",
     projectId: s.projectId,
     path: s.path,
   };
@@ -113,7 +115,8 @@ export function toFileSearchView(res: SearchFilesResponse): FileSearchView {
 }
 
 /**
- * Lists the skills of each source checkout (in order), then the user's when includeUser.
+ * Lists the skills of each source checkout (in order), then the user's when includeUser,
+ * then the ones every thread has from the app and the enabled plugins.
  * A daemon older than the RPC fails with OutdatedDaemonError.
  */
 export async function listSkills(
@@ -124,7 +127,7 @@ export async function listSkills(
 ): Promise<SkillView[]> {
   const c = await conn.client(FilesystemService);
   try {
-    const res = await c.listSkills({ sources: sources.map((s) => ({ projectId: s.projectId, path: s.path ?? "" })), includeUser }, { signal });
+    const res = await c.listSkills({ sources: sources.map((s) => ({ projectId: s.projectId, path: s.path ?? "" })), includeUser, includeApp: true }, { signal });
     return res.skills.map(toSkillView);
   } catch (err) {
     throw orOutdatedDaemon(err);

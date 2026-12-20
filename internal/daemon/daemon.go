@@ -261,7 +261,8 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 		return html, nil
 	})
 	filesystemAPI := api.NewFilesystem(st.home, st.project, grants).WithFileIndex(st.files).WithTemp(tempRoots).WithPagesPort(pagesPort).
-		WithIncludeIgnored(includeIgnored(st.settings)).WithRipgrep(st.ripgrep).WithPages(pages).WithWritten(st.project.FileWritten)
+		WithIncludeIgnored(includeIgnored(st.settings)).WithRipgrep(st.ripgrep).WithPages(pages).WithWritten(st.project.FileWritten).
+		WithAppSkills(p.Claude())
 	commands := command.NewRegistry()
 	commands.SetLogger(log)
 	facts := pluginFacts{thread: st.thread, project: st.project, gh: st.gh}
@@ -301,6 +302,7 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 		Secrets:  plugin.Keychain{Service: pluginKeychainService(p)},
 		// The enabled plugins' skills go beside the daemon's own (skills.go).
 		SkillsDir: filepath.Join(p.Claude(), skills.SkillsDir), SkillChoices: p.PluginSkills(),
+		SkillsChanged: st.thread.PluginSkillsChanged,
 	})
 	if err != nil {
 		return err

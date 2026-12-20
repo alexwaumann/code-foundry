@@ -266,6 +266,32 @@ func TestForeignPluginRecord(t *testing.T) {
 	}
 }
 
+// One plugin whose manifest has a word nobody knows is refused, and its record says why: the
+// list of every plugin still reads.
+func TestMisspelledPluginRecord(t *testing.T) {
+	for _, tt := range []struct {
+		word string
+		mf   pluginsdk.Manifest
+	}{
+		{"surface scope", pluginsdk.Manifest{Surfaces: []pluginsdk.SurfaceSpec{{ID: "main", Title: "Main", Scope: "globl"}}}},
+		{"placement", pluginsdk.Manifest{Surfaces: []pluginsdk.SurfaceSpec{{ID: "main", Title: "Main", Placement: []pageapi.PluginPlacement{"tabb"}}}}},
+		{"command argument", pluginsdk.Manifest{Commands: []pluginsdk.CommandSpec{{Name: "go", Title: "Go", Args: []pluginsdk.ArgSpec{{Name: "who", Type: "strin"}}}}}},
+		{"wake scope", pluginsdk.Manifest{Wakes: []pluginsdk.WakeSpec{{Name: "done", Title: "Done", Scope: "globl"}}}},
+		{"wake argument", pluginsdk.Manifest{Wakes: []pluginsdk.WakeSpec{{Name: "done", Title: "Done", Args: []pluginsdk.WakeArgSpec{{Name: "at", Type: "strin"}}}}}},
+	} {
+		t.Run(tt.word, func(t *testing.T) {
+			m, store := withPlugins(t)
+			tt.mf.Version, tt.mf.Protocol = "0.1.0", pluginsdk.ProtocolVersion
+			store.Put(plugin.Plugin{Name: "bad", State: plugin.StateFailed, Enabled: true, LastError: "manifest: unknown word", Manifest: tt.mf})
+			store.Put(plugin.Plugin{Name: "good", State: plugin.StateRunning, Manifest: pluginsdk.Manifest{Version: "1.0.0"}})
+			list := read[pageapi.Plugins](t, m, "plugin.list", `{}`)
+			if len(list.Plugins) != 2 || list.Plugins[0].State != "failed" || list.Plugins[0].Error != "manifest: unknown word" || list.Plugins[1].Name != "good" {
+				t.Errorf("plugins = %+v", list.Plugins)
+			}
+		})
+	}
+}
+
 // plugin.menu is what the plugin store's Menu gives for the thread or the pull request named,
 // and a watch hears when that may be another: a plugin changed, or what its conditions read.
 func TestPluginMenuRead(t *testing.T) {

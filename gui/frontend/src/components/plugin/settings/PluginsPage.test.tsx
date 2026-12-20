@@ -633,6 +633,19 @@ describe("Settings → Plugins: searching and Browse all", () => {
     fireEvent.click(within(entryRow("hello")).getByTestId("catalog-chevron"));
   });
 
+  it("the step the daemon failed to ask about stays away while the question is open", () => {
+    show();
+    fireEvent.click(screen.getByTestId("plugin-browse-all"));
+    act(() => {
+      usePluginRegistryStore.setState({ busy: { "gh-actions": "install" }, progress: { "gh-actions": step("failed", { message: "plugin gh-actions came from the folder /a" }) } });
+    });
+    expect(within(entryRow("gh-actions")).queryByTestId("registry-progress")).toBeNull();
+    act(() => {
+      usePluginRegistryStore.setState({ busy: {} });
+    });
+    expect(within(entryRow("gh-actions")).getByTestId("registry-progress").textContent).toContain("came from the folder /a");
+  });
+
   it("an install's steps and its failure show under the row", () => {
     show();
     fireEvent.click(screen.getByTestId("plugin-browse-all"));
@@ -842,6 +855,20 @@ describe("Settings → Plugins: a plugin's secrets", () => {
     expect(m.secrets).toHaveBeenCalledWith("acme-data", expect.anything());
     const token = acme.getAllByTestId("plugin-secret").find((s) => s.dataset.key === "token");
     expect(token?.textContent).toContain("set 3d ago");
+  });
+
+  it("is read again when the daemon says the plugin changed, for a secret set or deleted elsewhere", async () => {
+    let list = [{ key: "word", updatedAtMs: null }];
+    m.secrets.mockImplementation(() => Promise.resolve(list));
+    show();
+    await pick("hello", "plugin-menu-secrets");
+    const hello = within(installed("hello"));
+    await hello.findByTestId("plugin-secret");
+    list = [];
+    act(() => {
+      usePluginsStore.setState((s) => ({ byName: { ...s.byName, hello: { ...s.byName.hello } as PluginView } }));
+    });
+    expect((await hello.findByTestId("plugin-secrets-none")).textContent).toBe("No secrets in the Keychain.");
   });
 
   it("delete runs plugin.secrets.delete (the daemon confirms) and reads the list again", async () => {

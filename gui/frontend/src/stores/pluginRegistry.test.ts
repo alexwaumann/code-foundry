@@ -42,6 +42,7 @@ describe("failedProgress", () => {
     ["puts the command's error on a step in flight", { hello: step("downloading") }, "no plugin \"hello\" in the registries", { phase: "failed", message: 'no plugin "hello" in the registries' }],
     ["puts the command's error where nothing was", {}, "gh: not logged in", { phase: "failed", message: "gh: not logged in" }],
     ["drops the step when the user declined (no error)", { hello: step("resolving") }, "", undefined],
+    ["drops the step the daemon failed to ask, once the user declined", { hello: step("failed") }, "", undefined],
   ])("%s", (_name, before, error, want) => {
     const s = failedProgress(before, "hello", error);
     if (want === undefined) expect(s.hello).toBeUndefined();

@@ -210,7 +210,7 @@ func RegisterPlugin(r *Registry, b PluginBackend) error {
 				"and enable it, asking for consent like plugin enable. A dev plugin restarts within 2 s after a crash and " +
 				"never gives up. With --watch the daemon rebuilds and restarts on source changes. Edits confined to a packaged " +
 				"ui/ directory reload the pages of a running executable in place. A failed build leaves the running plugin in place. " +
-				"From a terminal the CLI then follows its log (--follow=false to skip).",
+				"From a terminal the CLI then follows its log (--follow=false to skip)." + takeoverNote,
 			Category: "Plugin",
 			Args: []ArgSpec{
 				{Name: "path", Type: Path, Required: true, Positional: true, Description: "The plugin's folder"},
@@ -244,6 +244,16 @@ func RegisterPlugin(r *Registry, b PluginBackend) error {
 					req.Watch = &w
 				}
 				res, err := b.Dev(ctx, connect.NewRequest(req))
+				if t := takeoverOf(err); t != nil {
+					// The yes also enables it, so the question is the consent, which says what is deleted.
+					asked, derr := b.Dev(ctx, connect.NewRequest(&v1.DevPluginRequest{Path: req.GetPath(), DryRun: true, Force: true}))
+					if derr != nil {
+						return Result{}, derr
+					}
+					ask := takeoverConfirm("plugin.dev", t, asked.Msg.GetConsentText())
+					ask.Bind = map[string]string{consentArg.Name: ConfirmDigest(ask.Message)}
+					return Result{}, ask
+				}
 				if err != nil {
 					return Result{}, err
 				}

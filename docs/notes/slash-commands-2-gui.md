@@ -27,7 +27,8 @@ thread that did no work (below).
   `insertText(range, text)` (the text and one space, or step over a space already there;
   one undo step), which `useCompletion` uses for a string row. `CompletionCard` renders the
   hint (`text-xs`, dimmer than the description, at most 40% of the row, truncated) and the
-  label headings. The new-thread composer is untouched (no process: the disk scan).
+  label headings. The new-thread composer is untouched (no process: the disk scan, which
+  since `plugin-tools.md` has the app's and the plugins' skills under "Skills" too).
 * **Mock** (`mock/slashCommands.ts`): a 14-entry list in Claude's order (the scan's
   `deploy` and `review` with " (project)", the user's `commit`, nine built-ins including
   `code-review` (alias `review`), `compact`, `usage` (aliases `cost`, `stats`), then the

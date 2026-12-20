@@ -38,7 +38,7 @@ import { addAttachments, draftLifetime, openPreview, updateDraft, useDraft } fro
 import { useKeepPreviewOnDraft } from "@/shell/preview";
 import { useThreadsStore } from "@/stores/threads";
 import { loadBuiltinCommands } from "@/stores/builtinCommands";
-import { loadSkills } from "@/stores/skills";
+import { useSkillsLoaded } from "@/stores/skills";
 import { useSlashCommands } from "@/stores/thread";
 import { interruptThread, sendThreadDraft, setThreadEffort, setThreadModel, setThreadPermission, threadDraftKey } from "@/stores/threadActions";
 import { useUiStore } from "@/stores/ui";
@@ -196,9 +196,7 @@ export function ThreadComposer({
   // The daemon takes a message in any state but those two: a stopped thread starts on it.
   const canSend = !focusUnavailable && !inputOff && !setupBlocks && (text.trim() !== "" || hasAttachments);
 
-  useEffect(() => {
-    void loadSkills(sources.checkouts);
-  }, [sources.checkouts]);
+  useSkillsLoaded(sources.checkouts, trigger?.char === "/");
   useEffect(() => {
     void loadBuiltinCommands();
   }, []);

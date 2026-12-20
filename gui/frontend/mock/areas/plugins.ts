@@ -54,7 +54,7 @@ import {
 } from "../pluginFormat";
 import type { PluginMenuGroupJSON } from "../pluginManifests";
 import type { MockPage } from "../plugins";
-import { SHOT } from "../pluginStore";
+import { SHOT, takeoverOf } from "../pluginStore";
 import { ConfirmNeeded, type World } from "../world";
 import type { AreaCommands, AreaService } from "./area";
 
@@ -402,14 +402,20 @@ export const commands: AreaCommands = (world) => {
       },
       run: async (_ctx, a) => {
         const path = a.path ?? "";
-        const res = plugins.dev(path, {
-          consent: true,
-          dryRun: false,
-          force: yes(a, "force"),
-          shown: a["consent-digest"] ?? "",
-          ...(a.watch !== undefined ? { watch: yes(a, "watch") } : {}),
-          ...(a.build ? { build: a.build } : {}),
-        });
+        let res: ReturnType<typeof plugins.dev>;
+        try {
+          res = plugins.dev(path, {
+            consent: true,
+            dryRun: false,
+            force: yes(a, "force"),
+            shown: a["consent-digest"] ?? "",
+            ...(a.watch !== undefined ? { watch: yes(a, "watch") } : {}),
+            ...(a.build ? { build: a.build } : {}),
+          });
+        } catch (err) {
+          // The yes also enables it, so the question is the consent, which says what is deleted.
+          throw takeoverConfirm("plugin.dev", err, () => plugins.dev(path, { consent: false, dryRun: true, force: true }).consentText ?? "");
+        }
         const p = res.plugin;
         let msg = `linked ${path} as dev plugin ${p.name ?? ""}; ${enabledMessage(p)}`;
         if (p.devWatch) msg += `\nwatching ${p.devPath ?? ""}: build command \`${p.devBuild?.command ?? ""}\` (plugin logs ${p.name ?? ""})`;
@@ -534,7 +540,9 @@ export const commands: AreaCommands = (world) => {
       confirm: (_ctx, a) => installConsent(world, a.ref ?? "", yes(a, "force")),
       run: async (_ctx, a) => {
         const enable = yes(a, "enable");
-        const res = await plugins.install({ ref: a.ref ?? "", force: yes(a, "force"), enable, consent: enable });
+        const res = await plugins.install({ ref: a.ref ?? "", force: yes(a, "force"), enable, consent: enable }).catch((err: unknown) => {
+          throw takeoverConfirm("plugin.install", err);
+        });
         return out(installedMessage(res, enable), {
           plugin: await world.operationResult("plugin.get", { name: res.plugin?.name ?? "" }),
           ...(res.previousVersion ? { previousVersion: res.previousVersion } : {}), changed: res.changed ?? false,
@@ -546,7 +554,11 @@ export const commands: AreaCommands = (world) => {
       run: async (_ctx, a) => {
         const check = yes(a, "check");
         const updates = await plugins.update(a.name ?? "", check);
-        return out(formatUpdates(updates, check), updates.map((u) => ({
+        const { plugins: list } = await world.operationResult("plugin.list") as Plugins;
+        const waiting = list
+          .filter((p) => p.state === "incompatible" && !p.dev && (!a.name || p.name === a.name) && !updates.some((u) => u.name === p.name))
+          .map((p) => `${p.error ?? ""}${p.needsUpdate === "plugin" ? "; no version for this one is available yet" : ""}`);
+        return out(formatUpdates(updates, waiting, check), updates.map((u) => ({
           name: u.name ?? "", currentVersion: u.currentVersion ?? "", version: u.version ?? "", registry: u.registry ?? "", updated: u.updated ?? false,
           ...(u.error ? { error: u.error } : {}), ...(u.installedFrom ? { installedFrom: u.installedFrom } : {}),
           ...(u.hostVersion ? { needsHost: { version: u.version ?? "", ...(u.needsHost ? { minHostVersion: u.needsHost } : {}), hostVersion: u.hostVersion } } : {}),
@@ -569,6 +581,14 @@ export const commands: AreaCommands = (world) => {
   // What the enabled plugins register: their own commands and a Show command per surface.
   return [...entries, ...plugins.commands()];
 };
+
+/** takeoverConfirm: the second stage of a command refused for another source's name, or err when it is no such refusal. */
+function takeoverConfirm(command: string, err: unknown, consent?: () => string): unknown {
+  const t = takeoverOf(err);
+  if (!t) return err;
+  const message = consent?.() ?? `Plugin ${t.name} came from ${t.from}. The one from ${t.to} would take its name and start fresh.\n\nThat deletes ${t.inherits} for good. Replace it?`;
+  return new ConfirmNeeded(command, "Replace Plugin", message, "Replace", { force: "true" }, "", consent ? { "consent-digest": confirmDigest(message) } : {});
+}
 
 /** installConsent: what plugin install --enable asks: what is added, where it comes from, and that it may read files and run programs. */
 function installConsent(world: World, ref: string, force: boolean): string {

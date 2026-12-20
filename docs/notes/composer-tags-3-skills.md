@@ -53,6 +53,7 @@ green; exercised against a real scratch daemon with a haiku thread (below).
   project's chosen existing worktree (incl. a no-git project's folder); else each project's
   main worktree (no path). User scope always. Cached per source list
   (`skillSourcesKey`); the composer calls `loadSkills` on mount and when the list changes;
+  since `plugin-tools.md` also when "/" is typed after a plugin's skills came or went;
   a reload keeps the old list, concurrent loads share one request. A failed reload keeps a
   loaded list; an outdated daemon (Unimplemented) empties it and the card never opens (no
   notice).

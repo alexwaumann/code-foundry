@@ -59,9 +59,10 @@ export interface CompletionSource {
  * What "/" offers before Claude reported a list (the new-thread composer, a thread Claude
  * never ran in): the skills of the disk scan (stores/skills.ts, loaded by the composer for
  * `sourcesKey`), grouped by project in member order with headings when the draft has more
- * than one project, then the user's under "User"; then Claude Code's own commands
- * (stores/builtinCommands.ts, loaded by the composer) under "Claude Code", as plain text
- * (lib/completion commandItems). A skill named like one of those is left out: "/name"
+ * than one project, then the user's under "User"; then, as plain text (lib/completion
+ * commandItems), the app's and the plugins' under "Skills", where a running thread has them
+ * too, and Claude Code's own commands (stores/builtinCommands.ts, loaded by the composer)
+ * under "Claude Code". A skill named like one of those is left out: "/name"
  * runs Claude's.
  */
 export function useSkillSource(trigger: EditorTrigger | null, sourcesKey: string, members: readonly string[]): CompletionSource {
@@ -86,7 +87,8 @@ export function useSkillSource(trigger: EditorTrigger | null, sourcesKey: string
         tag: { tagKind: "skill", name: s.name, projectId: g.projectId },
       })),
     }));
-    return [...fromScan, ...commandItems(builtins, NO_SKILLS, query, NO_MEMBERS)];
+    const app = skills.filter((s) => s.scope === "app").map((s) => ({ name: s.name, description: s.description, argumentHint: "", aliases: [], builtin: false }));
+    return [...fromScan, ...commandItems([...app, ...builtins], NO_SKILLS, query, NO_MEMBERS)];
   }, [skills, builtins, query, members]);
   const commands = builtins.length > 0;
   return {

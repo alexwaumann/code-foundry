@@ -144,6 +144,9 @@ type Options struct {
 	// none. SkillChoices is the file of the skills the user turned off
 	// (paths.Paths.PluginSkills); "" keeps them in memory only.
 	SkillsDir, SkillChoices string
+	// SkillsChanged, when set, is called after the plugins' skills were put in place, which may
+	// have added or taken away some (the threads' slash commands).
+	SkillsChanged func()
 }
 
 func (o *Options) defaults() {
@@ -262,8 +265,9 @@ type entry struct {
 	dir      string // link resolved
 	dev      bool
 	manifest pluginsdk.Manifest
-	loadErr  string     // "" when the manifest is valid and this Code Foundry runs the plugin
-	needs    UpdateNeed // what loadErr says has to be updated; "" when it says something else
+	loaded   pluginsdk.Manifest // the last one without a loadErr; zero until there was one
+	loadErr  string             // "" when the manifest is valid and this Code Foundry runs the plugin
+	needs    UpdateNeed         // what loadErr says has to be updated; "" when it says something else
 	warnings []string
 	regErr   string
 	row      row
@@ -373,7 +377,7 @@ func (m *Manager) publicLocked(e *entry) Plugin {
 		p.DevPath = e.dir
 		p.DevWatch = e.row.DevWatch && e.row.Enabled && e.devWatchOff == ""
 		p.DevBuild = e.devBuild
-		p.DevBuild.Command = devBuildCommand(e.row.DevBuild, e.manifest.FrontendOnly())
+		p.DevBuild.Command = devConfig(e.dir, e.row.DevBuild, e.loaded).build
 	}
 	if e.loadErr == "" && e.row.ConsentedAt.IsZero() {
 		p.NeedsConsent, p.Consent = true, ConsentText(e.manifest, cmp.Or(e.row.Origin, m.currentOriginLocked(e.name)), len(e.skills))
@@ -576,6 +580,9 @@ func (m *Manager) apply(ctx context.Context, name string, f found, r row, restar
 	e.link, e.dir, e.dev, e.manifest, e.warnings, e.row = f.link, f.dir, f.dev, f.manifest, f.warnings, r
 	e.skills, e.skillIssues = f.skills, f.skillIssues
 	e.loadErr, e.needs = "", updateNeed(f.err)
+	if f.err == nil {
+		e.loaded = f.manifest
+	}
 	switch {
 	case f.err == nil:
 	case e.needs == "":
@@ -764,8 +771,22 @@ func (m *Manager) Disable(ctx context.Context, name string) (Plugin, error) {
 	return m.public(name), nil
 }
 
-// Restart implements Store.
+// Restart implements Store. A watched dev plugin whose last build failed is built again first:
+// what would start otherwise is the package from before that build. It fails as the watch does,
+// with the running plugin as it was.
 func (m *Manager) Restart(ctx context.Context, name string) (Plugin, error) {
+	if w := m.devWatcher(name); w != nil && m.public(name).DevBuild.State == DevBuildFailed {
+		if err := w.ask(ctx, true); err != nil {
+			return Plugin{}, err
+		}
+		return m.public(name), nil
+	}
+	return m.restart(ctx, name)
+}
+
+// restart reads the plugin's package again and starts it afresh. It fails when nothing can
+// start: the manifest is refused, or was made for another Code Foundry.
+func (m *Manager) restart(ctx context.Context, name string) (Plugin, error) {
 	m.opMu.Lock()
 	defer m.opMu.Unlock()
 	if m.isClosed() {
@@ -798,6 +819,9 @@ func (m *Manager) Restart(ctx context.Context, name string) (Plugin, error) {
 	p := m.public(name)
 	if p.State == StateIncompatible {
 		return Plugin{}, causedError{msg: p.LastError, cause: ErrFailedPrecondition}
+	}
+	if f.err != nil {
+		return Plugin{}, causedError{msg: fmt.Sprintf("plugin %s cannot run: %s", name, p.LastError), cause: ErrFailedPrecondition}
 	}
 	return p, nil
 }

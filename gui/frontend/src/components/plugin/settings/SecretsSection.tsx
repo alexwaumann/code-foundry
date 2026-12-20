@@ -4,19 +4,21 @@ import { Button } from "@/components/ui/button";
 import { useNow } from "@/lib/clock";
 import { formatAge } from "@/lib/duration";
 import { deletePluginSecret, loadPluginSecrets, usePluginSecrets } from "@/stores/pluginSecrets";
+import { usePlugin } from "@/stores/plugins";
 
 /**
  * A plugin's secrets in the Keychain: each name and when it was set, never a value, with a
- * delete (plugin.secrets.delete, which the daemon confirms). Read when it opens and after a
- * delete; no event says a secret changed.
+ * delete (plugin.secrets.delete, which the daemon confirms). Read when it opens, and again
+ * whenever the daemon says the plugin changed, which it does when a secret was set or deleted.
  */
 export function SecretsList({ name }: { name: string }) {
   const entry = usePluginSecrets(name);
   const now = useNow(30_000);
+  const plugin = usePlugin(name);
   const [deleting, setDeleting] = useState<string | null>(null);
   useEffect(() => {
     void loadPluginSecrets(name);
-  }, [name]);
+  }, [name, plugin]);
   const list = entry?.list ?? null;
   return (
     <div className="flex min-w-0 flex-col rounded-md border border-cf-border px-3 py-1.5" data-testid="plugin-secrets">

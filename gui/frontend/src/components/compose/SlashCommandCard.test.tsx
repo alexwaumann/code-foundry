@@ -1,6 +1,6 @@
-import { act, cleanup, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { useRef, type RefObject } from "react";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SkillView } from "@/api/filesystem";
 import type { SlashCommandView } from "@/api/slashCommands";
 import { skillSourcesKey } from "@/lib/completion";
@@ -51,8 +51,11 @@ const SCANNED: SkillView[] = [
 
 const SLASH: EditorTrigger = { char: "/", query: "", from: 0, to: 1 };
 
+const insertTag = vi.fn();
+const insertText = vi.fn();
+
 function Card({ commands }: { commands: readonly SlashCommandView[] }) {
-  const editorRef = useRef({ insertTag: () => undefined, insertText: () => undefined } as unknown as PromptEditorHandle) as RefObject<PromptEditorHandle | null>;
+  const editorRef = useRef({ insertTag, insertText } as unknown as PromptEditorHandle) as RefObject<PromptEditorHandle | null>;
   const source = useSlashSource(SLASH, commands, KEY, ["repo-cf"]);
   const completion = useCompletion(SLASH, () => undefined, source, editorRef);
   return <CompletionCard completion={completion} above />;
@@ -73,6 +76,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  vi.clearAllMocks();
   useSkillsStore.setState({ byKey: {} });
   resetBuiltinCommands();
 });
@@ -129,6 +133,18 @@ describe("the / card before Claude reported a list", () => {
       view.rerender(<Card commands={[skill("pdf", "PDF files."), builtin("context", "Show current context usage")]} />);
     });
     expect(labels()).toEqual(["/pdf", "/context"]);
+  });
+
+  it("offers the app's and the plugins' skills under Skills, as text: no tag names their folder", () => {
+    const hello: SkillView = { name: "hello", description: "Say hello.", scope: "app", projectId: "", path: "/h/.code-foundry/claude/skills/hello/SKILL.md" };
+    useSkillsStore.setState({ byKey: { [KEY]: { status: "ready", skills: [...SCANNED, hello] } } });
+    useBuiltinCommandsStore.setState({ commands: BUILTINS });
+    render(<Card commands={[]} />);
+    expect(headings()).toEqual(["User", "Skills", "Claude Code"]);
+    expect(labels()).toEqual(["/deploy", "/review", "/commit", "/hello", "/code-review", "/compact", "/context"]);
+    fireEvent.click(item("/hello"));
+    expect(insertTag).not.toHaveBeenCalled();
+    expect(insertText).toHaveBeenCalledWith({ from: 0, to: 1 }, "/hello");
   });
 
   it("leaves out a scanned skill named like one of Claude Code's commands: /name runs Claude's", () => {

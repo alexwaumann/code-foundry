@@ -136,15 +136,16 @@ export async function installPlugin(name: string): Promise<void> {
 }
 
 /**
- * The progress after a failed install of name: the daemon's failed step stays as it said
- * it; otherwise the command's error (the daemon's text) replaces the step in flight; no
- * error (the user declined a confirm) drops the entry. Pure.
+ * The progress after an install of name that did not happen: no error (the user declined a
+ * confirm) drops the entry, also the step the daemon failed to ask it (a name another plugin
+ * left its data behind under); the daemon's failed step stays as it said it; otherwise the
+ * command's error (the daemon's text) replaces the step in flight. Pure.
  */
 export function failedProgress(s: Readonly<Record<string, InstallProgressView>>, name: string, error: string): Record<string, InstallProgressView> {
   const p = s[name];
-  if (p?.phase === "failed") return { ...s };
   const { [name]: _gone, ...rest } = s;
   if (!error) return rest;
+  if (p?.phase === "failed") return { ...s };
   return { ...rest, [name]: { ref: p?.ref ?? name, name, version: p?.version ?? "", phase: "failed", message: error, bytes: 0 } };
 }
 

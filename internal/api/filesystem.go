@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -46,7 +47,10 @@ type Filesystem struct {
 	// includeAll reads the files.include_ignored setting's patterns (WithIncludeIgnored);
 	// nil: none.
 	includeAll func() []string
-	log        *slog.Logger
+	// appSkills is the directory every thread's claude loads besides its checkout
+	// (WithAppSkills); "" for none.
+	appSkills string
+	log       *slog.Logger
 }
 
 var _ codefoundryv1connect.FilesystemServiceHandler = (*Filesystem)(nil)
@@ -66,6 +70,13 @@ func NewFilesystem(root string, projects ProjectSnapshots, grants *preview.Grant
 		text:   textsearch.New(files, engine, log),
 		writer: &fsx.Writer{Root: root, Protected: grants.ConfigHome}, log: log,
 	}
+}
+
+// WithAppSkills lists the skills under dir/.claude, which every thread's claude loads (the
+// app's and the enabled plugins': paths.Paths.Claude), for ListSkills's include_app.
+func (h *Filesystem) WithAppSkills(dir string) *Filesystem {
+	h.appSkills = dir
+	return h
 }
 
 // WithFileIndex uses files for SearchFiles and SearchText so the daemon can connect
@@ -209,7 +220,8 @@ func (h *Filesystem) ListDirectories(_ context.Context, req *connect.Request[v1.
 	return connect.NewResponse(out), nil
 }
 
-// ListSkills lists project skills of each source checkout, then the user's. A source
+// ListSkills lists project skills of each source checkout, then the user's, then the app's
+// and the plugins' that "/name" runs. A source
 // whose project or checkout is gone is skipped (the composer may hold a stale one); a
 // malformed one fails the request.
 func (h *Filesystem) ListSkills(_ context.Context, req *connect.Request[v1.ListSkillsRequest]) (*connect.Response[v1.ListSkillsResponse], error) {
@@ -235,6 +247,13 @@ func (h *Filesystem) ListSkills(_ context.Context, req *connect.Request[v1.ListS
 	}
 	if req.Msg.GetIncludeUser() {
 		add(fsx.ReadSkills(filepath.Join(h.root, ".claude"), false, h.log), v1.SkillScope_SKILL_SCOPE_USER, "")
+	}
+	if req.Msg.GetIncludeApp() && h.appSkills != "" {
+		skills := fsx.ReadSkills(filepath.Join(h.appSkills, ".claude"), false, h.log)
+		add(slices.DeleteFunc(skills, func(s fsx.Skill) bool {
+			// "/name" is the project's or the user's skill when they share it.
+			return s.Hidden || slices.ContainsFunc(out.Skills, func(o *v1.Skill) bool { return o.Name == s.Name })
+		}), v1.SkillScope_SKILL_SCOPE_APP, "")
 	}
 	return connect.NewResponse(out), nil
 }

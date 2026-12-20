@@ -131,7 +131,9 @@ func TestTakeoverAfterUninstall(t *testing.T) {
 	if _, err := m.Uninstall(ctx, "hello", false); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := m.Install(ctx, plugin.InstallRequest{Ref: "evil/hello"}); !errors.Is(err, plugin.ErrFailedPrecondition) {
+	_, err := m.Install(ctx, plugin.InstallRequest{Ref: "evil/hello"})
+	if taken, ok := errors.AsType[*command.TakeoverError](err); !errors.Is(err, plugin.ErrFailedPrecondition) || !ok || taken.Name != "hello" ||
+		!strings.Contains(taken.Inherits, "the consent you gave it, its 1 secret(s) in the Keychain") {
 		t.Fatalf("install of another source after uninstall: %v", err)
 	}
 	if _, ok := m.Snapshot().Plugin("hello"); ok {

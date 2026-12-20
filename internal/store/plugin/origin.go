@@ -143,7 +143,8 @@ func (t *takeover) done() string {
 
 // checkOrigin reports whether a package from origin may take name: nil when the origin
 // is the same, unknown, or nothing would be inherited. Otherwise it is a takeover:
-// without force an ErrFailedPrecondition saying what and how; with force the takeover
+// without force an ErrFailedPrecondition with a command.TakeoverError, which the commands ask
+// about; with force the takeover
 // to carry out (claimLocked).
 func (m *Manager) checkOrigin(ctx context.Context, name, origin string, force bool) (*takeover, error) {
 	if m.bundledSource(m.Snapshot(), name) != nil {
@@ -166,9 +167,8 @@ func (m *Manager) checkOrigin(ctx context.Context, name, origin string, force bo
 		return nil, nil
 	}
 	if !force {
-		return nil, fmt.Errorf("%w: plugin %s came from %s, and a package from %s would inherit %s; "+
-			"--force deletes them and starts it fresh (it asks for consent again), or run `code-foundry plugin uninstall %s --purge` first",
-			ErrFailedPrecondition, name, originWords(r.Origin), originWords(origin), t.inherits(), name)
+		return nil, fmt.Errorf("%w: %w", ErrFailedPrecondition,
+			&command.TakeoverError{Name: name, From: originWords(r.Origin), To: originWords(origin), Inherits: t.inherits()})
 	}
 	return t, nil
 }

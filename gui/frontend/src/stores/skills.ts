@@ -1,12 +1,15 @@
 /**
  * Skills and slash commands the composer offers after "/" (FilesystemService.ListSkills),
  * cached per source list (lib/completion skillSourcesKey: the draft's projects and their
- * checkouts) with the user's included. The composer loads its list on mount and whenever
- * its members change; a reload keeps showing the previous list.
+ * checkouts) with the user's, the app's and the enabled plugins' included. The composer
+ * loads its list on mount, whenever its members change, and when "/" is typed after a
+ * plugin's skills came or went (useSkillsLoaded); a reload keeps showing the previous list.
  */
+import { useEffect, useRef } from "react";
 import { create } from "zustand";
 import { listSkills, type SkillSourceView, type SkillView } from "@/api/filesystem";
 import { skillSourcesKey } from "@/lib/completion";
+import { usePluginsStore } from "./plugins";
 
 export interface SkillsEntry {
   status: "loading" | "ready" | "error";
@@ -51,6 +54,34 @@ export function loadSkills(sources: readonly SkillSourceView[], list: ListSkills
   })();
   inFlight.set(key, run);
   return run;
+}
+
+/** The skills the plugins give every thread now, as one string. */
+function pluginSkillsKey(): string {
+  return Object.values(usePluginsStore.getState().byName)
+    .flatMap((p) => (p.enabled ? p.skills.filter((s) => s.enabled).map((s) => s.name) : []))
+    .sort()
+    .join(" ");
+}
+
+/**
+ * Keeps a composer's skills loaded: its source list's (by key, not by array: a shell composer
+ * starting its draft gets an equal list anew), and again when "/" is typed (slash)
+ * after a plugin was turned on or off, as in Settings over this composer.
+ */
+export function useSkillsLoaded(sources: readonly SkillSourceView[], slash: boolean): void {
+  const key = skillSourcesKey(sources);
+  const latest = useRef(sources);
+  const loaded = useRef<{ key: string; plugins: string } | null>(null);
+  useEffect(() => {
+    latest.current = sources;
+  });
+  useEffect(() => {
+    const now = { key, plugins: pluginSkillsKey() };
+    if (loaded.current?.key === key && loaded.current.plugins === now.plugins) return;
+    loaded.current = now;
+    void loadSkills(latest.current);
+  }, [key, slash]);
 }
 
 const NONE: readonly SkillView[] = [];

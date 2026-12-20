@@ -78,9 +78,9 @@ func (m *Manager) SecretShares(ctx context.Context) ([]SecretShare, error) {
 	return out, nil
 }
 
-// Invalidate open Settings panels without publishing the names of keys,
-// requests or decisions on the general event stream.
-func (m *Manager) sharesChanged(name string) {
+// Invalidate open Settings panels (a plugin's secrets and who may use them) without
+// publishing the names of keys, requests or decisions on the general event stream.
+func (m *Manager) secretsChanged(name string) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if p, ok := m.Snapshot().Plugin(name); ok {
@@ -160,7 +160,7 @@ func (m *Manager) DecideSecretShare(ctx context.Context, id string, allow bool) 
 	if err := m.decideShare(ctx, id, allow, from, to); err != nil {
 		return err
 	}
-	m.sharesChanged(s.Owner)
+	m.secretsChanged(s.Owner)
 	return nil
 }
 
@@ -214,7 +214,7 @@ func (m *Manager) forgetShares(name, key string) error {
 	}
 	m.shareMu.Unlock()
 	if err == nil && len(rows) != n {
-		m.sharesChanged(name)
+		m.secretsChanged(name)
 	}
 	return err
 }

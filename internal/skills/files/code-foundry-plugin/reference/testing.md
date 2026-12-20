@@ -290,7 +290,9 @@ home directory; so must an unpacked release tarball you try):
   and restarts the plugin. `plugin surface` and `plugin act` first wait for the build of
   any edit you just made and the restart, so their view is your source's; when the build
   failed they fail with `build failed: code-foundry plugin logs <name>`, where its output
-  is (source `build`). `plugin dev "$PWD" --watch` again rebuilds by hand;
+  is (source `build`). A `plugin.json` that is refused fails them too, saying what is wrong
+  with it; saving it mended brings the plugin back. `plugin dev "$PWD" --watch` again rebuilds
+  by hand, as `plugin restart <name>` does while the last build failed;
   `--build "<cmd>"` changes the command (kept), `--watch=false` stops watching. A build
   that rewrites a watched file with new content every time loops: generate into an
   ignored folder.

@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/alexwaumann/code-foundry/internal/bus"
+	"github.com/alexwaumann/code-foundry/pluginsdk"
 )
 
 // `plugin dev --watch` (docs/notes/plugin-dev-watch.md): one goroutine per watched dev
@@ -180,10 +181,20 @@ func realTicker(d time.Duration) (<-chan time.Time, func()) {
 	return t.C, t.Stop
 }
 
-// devWatchConfig is what a watcher reads from its entry.
+// devWatchConfig is what a watcher reads from its entry. build is the command it runs, ""
+// for none; command is the one the user gave, "" for the default of what the manifest has.
 type devWatchConfig struct {
-	dir, build, skip string
-	frontend, hybrid bool
+	dir, build, skip, command string
+	frontend, hybrid          bool
+}
+
+// devConfig is how the folder dir is watched and built, by the last manifest of it that was not
+// refused: a typo says nothing about what there is to build. With none yet (the zero manifest)
+// only the user's own command is run.
+func devConfig(dir, command string, mf pluginsdk.Manifest) devWatchConfig {
+	frontend := mf.Name == "" || mf.FrontendOnly()
+	return devWatchConfig{dir: dir, command: command, frontend: frontend, hybrid: !frontend && mf.HasFrontend(),
+		build: devBuildCommand(command, frontend), skip: execSkip(mf.Exec)}
 }
 
 // devWatcher watches one dev plugin's folder.
@@ -216,8 +227,7 @@ func (m *Manager) syncDevWatch(name string) {
 	want := e != nil && e.dev && e.row.DevWatch && e.row.Enabled && !m.closed
 	var cfg devWatchConfig
 	if want {
-		frontend := e.manifest.FrontendOnly()
-		cfg = devWatchConfig{dir: e.dir, frontend: frontend, hybrid: !frontend && e.manifest.HasFrontend(), build: devBuildCommand(e.row.DevBuild, frontend), skip: execSkip(e.manifest.Exec)}
+		cfg = devConfig(e.dir, e.row.DevBuild, e.loaded)
 	}
 	m.mu.Unlock()
 	dw := &m.devw
@@ -344,7 +354,7 @@ func (m *Manager) setDevWatchRow(ctx context.Context, name string, on bool, buil
 		return fmt.Errorf("%w: no plugin %q", ErrNotFound, name)
 	}
 	m.mu.Lock()
-	dev, r, frontend := e.dev, e.row, e.manifest.FrontendOnly()
+	dev, r, loaded := e.dev, e.row, e.loaded
 	m.mu.Unlock()
 	if !dev {
 		return fmt.Errorf("%w: plugin %s is not a dev plugin (link it with `code-foundry plugin dev <folder>`)", ErrFailedPrecondition, name)
@@ -364,7 +374,7 @@ func (m *Manager) setDevWatchRow(ctx context.Context, name string, on bool, buil
 	})
 	if on {
 		msg := "watching " + e.dir
-		if cmd := devBuildCommand(r.DevBuild, frontend); cmd != "" {
+		if cmd := devConfig(e.dir, r.DevBuild, loaded).build; cmd != "" {
 			msg += " (build: " + cmd + ")"
 		}
 		e.logs.add("host", "", msg)
@@ -477,6 +487,10 @@ func (w *devWatcher) build(assetsOnly bool) (first, settle error) {
 	w.mu.Lock()
 	cfg := w.cfg
 	w.mu.Unlock()
+	if mf, _, err := m.readManifest(cfg.dir); err == nil {
+		// The edit may be what says how to build it.
+		cfg = devConfig(cfg.dir, cfg.command, mf)
+	}
 	m.update(w.name, nil, func(e *entry) { e.devBuild.State = DevBuildRunning })
 	var res devBuildResult
 	var reloaded bool
@@ -513,8 +527,8 @@ func (w *devWatcher) build(assetsOnly bool) (first, settle error) {
 	}
 	sub := bus.Subscribe[Event](m.opts.Bus, 64)
 	defer sub.Close()
-	if _, err := m.Restart(w.ctx, w.name); err != nil {
-		logs.add("host", "", fmt.Sprintf("build ok in %s; restart failed: %v", roundDuration(res.took), err))
+	if _, err := m.restart(w.ctx, w.name); err != nil {
+		logs.add("host", "", fmt.Sprintf("build ok in %s; not restarted: %v", roundDuration(res.took), err))
 		return err, err
 	}
 	logs.add("host", "", fmt.Sprintf("build ok in %s; restarted", roundDuration(res.took)))

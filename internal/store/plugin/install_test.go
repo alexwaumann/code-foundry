@@ -287,6 +287,21 @@ func TestInstallRefusals(t *testing.T) {
 	g.entries["victim"] = e
 	g.writeIndex()
 	m := g.start()
+	sub := bus.Subscribe[plugin.Event](m.Bus(), 256)
+	defer sub.Close()
+	// failedWith is the last step the install published, which Settings shows as it is.
+	failedWith := func(ref string) string {
+		for {
+			select {
+			case ev := <-sub.C():
+				if p, ok := ev.(plugin.InstallProgress); ok && p.Ref == ref && p.Phase == plugin.InstallFailed {
+					return p.Message
+				}
+			case <-time.After(5 * time.Second):
+				return "(no failed step)"
+			}
+		}
+	}
 
 	tests := []struct {
 		ref     string
@@ -305,6 +320,11 @@ func TestInstallRefusals(t *testing.T) {
 			_, err := m.Install(ctx, plugin.InstallRequest{Ref: tt.ref})
 			if !errors.Is(err, tt.wantErr) || !strings.Contains(err.Error(), tt.msg) {
 				t.Fatalf("err = %v, want %v %q", err, tt.wantErr, tt.msg)
+			}
+			if tt.wantErr != plugin.ErrInvalidArgument {
+				if got := failedWith(tt.ref); got != strings.TrimPrefix(err.Error(), tt.wantErr.Error()+": ") {
+					t.Errorf("the failed step says %q for %v", got, err)
+				}
 			}
 			if _, ok := m.Snapshot().Plugin(strings.Split(tt.ref, "@")[0]); ok {
 				t.Error("installed anyway")

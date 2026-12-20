@@ -149,6 +149,10 @@ describe("groupSkills", () => {
     expect(groupSkills(skills, query, members).map((g) => [g.projectId, g.skills.map((s) => s.name)])).toEqual(want);
   });
 
+  it("leaves the app's and the plugins' to commandItems", () => {
+    expect(groupSkills([{ ...skill("hello", ""), scope: "app" }], "", ["r1"])).toEqual([]);
+  });
+
   it("keeps the first of a duplicate", () => {
     expect(groupSkills(skills, "deploy", ["r1"])[0]?.skills[0]?.description).toBe("Build and push a release");
   });

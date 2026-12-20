@@ -112,6 +112,32 @@ function precondition(msg: string): ConnectError {
   return new ConnectError(`failed precondition: ${msg}`, Code.FailedPrecondition);
 }
 
+/** command.TakeoverError: a name another source's plugin left its data behind under, which plugin.install and plugin.dev ask about. */
+export interface Takeover {
+  name: string;
+  from: string;
+  to: string;
+  inherits: string;
+}
+
+/** The refusal of a takeover, which carries it (a ConnectError subclass would match every ConnectError). */
+function takeoverError(t: Takeover): ConnectError & { takeover: Takeover } {
+  const err = precondition(
+    `plugin ${t.name} came from ${t.from}, and a package from ${t.to} would inherit ${t.inherits}; --force deletes them and starts it fresh (it asks for consent again), or run \`code-foundry plugin uninstall ${t.name} --purge\` first`,
+  );
+  return Object.assign(err, { takeover: t });
+}
+
+/** The takeover err refuses, or null for any other error. */
+export function takeoverOf(err: unknown): Takeover | null {
+  return err instanceof ConnectError && "takeover" in err ? (err as { takeover: Takeover }).takeover : null;
+}
+
+/** plainWords: an error as the user reads it, without its code or the sentinel it leads with. */
+function plainWords(err: unknown): string {
+  return (err instanceof Error ? err.message : String(err)).replace(/^\[\w+\] /, "").replace(/^(not found|invalid argument|failed precondition): /, "");
+}
+
 /** registry.ValidName (namePattern): lowercase letters, digits and hyphens, not a hyphen first, at most 64. */
 export const VALID_NAME = /^[a-z0-9][a-z0-9-]{0,63}$/;
 /** registry.ValidVersion: X.Y.Z. */
@@ -753,6 +779,17 @@ export class MockPlugins {
     for await (const ev of live) if (ev.name === name) yield this.lineMsg(ev.line);
   }
 
+  /** The skills every thread has (paths.Claude): the app's own that "/name" runs, and the enabled plugins' but those turned off, by name. */
+  appSkills(): { name: string; description: string }[] {
+    const plugins = [...this.plugins.values()].filter((p) => p.enabled && !p.loadErr && !p.needs);
+    return [
+      { name: "code-foundry-help", description: "Answer how-to questions about Code Foundry, the app this thread runs in." },
+      { name: "code-foundry-pages", description: "Build an HTML or React page that reads Code Foundry live and acts on it." },
+      { name: "code-foundry-plugin", description: "Build, debug and publish a Code Foundry plugin." },
+      ...plugins.flatMap((p) => (this.pluginMsg(p.name)?.skills ?? []).filter((s) => s.enabled).map((s) => ({ name: s.name ?? "", description: s.description ?? "" }))),
+    ].sort((a, b) => a.name.localeCompare(b.name));
+  }
+
   /** A plugin's secrets, names and when set (PluginService.ListSecrets); also an uninstalled plugin's leftovers. */
   listSecrets(name: string): { key: string; updatedAt: ReturnType<typeof timestampFromDate> }[] {
     if (!VALID_NAME.test(name)) throw invalid(`${q(name)} is not a plugin name`);
@@ -770,6 +807,13 @@ export class MockPlugins {
       list.filter((x) => x.key !== key),
     );
     if (this.plugins.has(name)) this.log(name, `secret deleted by the user: ${key}`);
+    this.secretsChanged(name);
+  }
+
+  /** secretsChanged: an open Settings reads the plugin's secrets again. */
+  private secretsChanged(name: string): void {
+    const p = this.plugins.get(name);
+    if (p) this.changed(p);
   }
 
   /** hello's tick wake source (plugins/examples/hello/wakes.go): a loop per every while hello runs. */
@@ -841,6 +885,7 @@ export class MockPlugins {
     list.push({ key, updatedAt: new Date() });
     list.sort((a, b) => a.key.localeCompare(b.key));
     this.secrets.set(name, list);
+    this.secretsChanged(name);
   }
 
   /** PluginService.Environment: what running plugins add to new threads; `name` narrows it to one. */
@@ -1069,6 +1114,7 @@ export class MockPlugins {
     this.log(name, "restart requested");
     this.reapply(p, f, true);
     if (p.state === PluginState.INCOMPATIBLE) throw precondition(p.loadErr ?? "");
+    if (f.err) throw precondition(`plugin ${name} cannot run: ${f.err}`);
     return this.msg(p);
   }
 
@@ -1320,9 +1366,7 @@ export class MockPlugins {
     if (what.length === 0 && threads === 0) return null;
     if (!force) {
       const inherits = andList(threads > 0 ? [...what, threadsWords(threads)] : what);
-      throw precondition(
-        `plugin ${name} came from ${originWords(row.origin)}, and a package from ${originWords(origin)} would inherit ${inherits}; --force deletes them and starts it fresh (it asks for consent again), or run \`code-foundry plugin uninstall ${name} --purge\` first`,
-      );
+      throw takeoverError({ name, from: originWords(row.origin), to: originWords(origin), inherits });
     }
     return { from: row.origin, what, threads };
   }
@@ -1488,7 +1532,7 @@ export class MockPlugins {
     const ref = this.parseRef(req.ref);
     if (ref.kind === "path") return this.installLink(ref.target, req);
     const fail = (err: unknown, name = "", version = ""): never => {
-      this.registry.progress(req.ref, name, version, PluginInstallPhase.FAILED, err instanceof Error ? err.message.replace(/^\[\w+\] /, "") : String(err));
+      this.registry.progress(req.ref, name, version, PluginInstallPhase.FAILED, plainWords(err));
       throw err;
     };
     this.registry.progress(req.ref, "", "", PluginInstallPhase.RESOLVING, `resolving ${req.ref}`);
@@ -1613,7 +1657,7 @@ export class MockPlugins {
         u.updated = res.changed ?? false;
         u.version = res.version ?? u.version;
       } catch (err) {
-        u.error = err instanceof Error ? err.message.replace(/^\[\w+\] /, "") : String(err);
+        u.error = plainWords(err);
       }
     }
     return offers;
@@ -2196,6 +2240,7 @@ export class MockPlugins {
           "hello",
           (this.secrets.get("hello") ?? []).filter((x) => x.key !== "word"),
         );
+        this.secretsChanged("hello");
         return "forgotten";
       case "unpin":
         this.pinned.delete(thread);

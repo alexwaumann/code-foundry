@@ -503,6 +503,10 @@ type threadLog struct {
 	// commands: the slash commands Claude last reported (slashcommands.go); kept, and
 	// persisted, while the thread is not running.
 	commands []SlashCommand
+	// offered are those of commands the thread offers now: without the plugins' skills gone
+	// from skillsDir (Options.SkillsDir).
+	offered   []SlashCommand
+	skillsDir string
 	// agents: the thread's subagent runs (agents_runner.go setAgents).
 	agents []AgentRun
 	// saveCommands and saveMcp persist the commands and the MCP status when they change
@@ -544,7 +548,7 @@ func (t *threadLog) snapshot() ItemsSnapshot {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	return ItemsSnapshot{ThreadID: t.id, Seq: t.seq, ConversationSeq: t.seq - t.bookkeeping, Items: slices.Clone(t.items), Pending: pendingOf(t.items),
-		Mcp: t.mcp.status, Commands: t.commands, Agents: t.agents}
+		Mcp: t.mcp.status, Commands: t.offered, Agents: t.agents}
 }
 
 // pending returns the seq and the pending requests, without cloning the items.
@@ -845,7 +849,9 @@ func (m *Manager) thread(ctx context.Context, id string) (*threadLog, error) {
 	if err != nil {
 		m.log.Warn("load thread cache", "thread", id, "err", err)
 	}
+	t.skillsDir = m.opts.SkillsDir
 	t.commands, t.mcp.status = cmds, mcp
+	t.offered = t.offeredLocked() // not published yet: nobody else has it
 	t.saveCommands = func(cs []SlashCommand) {
 		if err := saveSlashCommands(context.Background(), m.opts.DB, id, cs); err != nil {
 			m.log.Error("persist slash commands", "thread", id, "err", err)

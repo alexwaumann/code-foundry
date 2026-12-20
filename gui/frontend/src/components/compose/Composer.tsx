@@ -70,7 +70,7 @@ import { requestConfirm } from "@/stores/confirm";
 import { useProjectsStore } from "@/stores/projects";
 import { useModelChoices, useSettingValue } from "@/stores/settings";
 import { loadBuiltinCommands } from "@/stores/builtinCommands";
-import { loadSkills } from "@/stores/skills";
+import { useSkillsLoaded } from "@/stores/skills";
 import { useThreadsStore } from "@/stores/threads";
 import { HOME, projectPage, useUiStore, workspacePage } from "@/stores/ui";
 import { loadWelcomePage, prefillWelcome, useWelcome, useWelcomeStore } from "@/stores/welcome";
@@ -333,15 +333,7 @@ function ComposerCard({
     [like, likeSrc.paths, single, existingPath],
   );
   const sources = useMemo(() => skillSources({ projectIds: sourceIds, paths: sourcePaths }), [sourceIds, sourcePaths]);
-  // Loaded per list, not per array: a shell composer starting its draft gets an equal list anew.
   const sourcesKey = skillSourcesKey(sources);
-  const latestSources = useRef(sources);
-  useLayoutEffect(() => {
-    latestSources.current = sources;
-  });
-  useEffect(() => {
-    void loadSkills(latestSources.current);
-  }, [sourcesKey]);
   // Claude Code's own commands, offered with the skills: no thread, so no list of Claude's.
   useEffect(() => {
     void loadBuiltinCommands();
@@ -354,6 +346,7 @@ function ComposerCard({
   // checkout the thread will work in, the primary's main checkout for new worktrees, else home.
   const hostFiles = useHostFiles({ draftKey, editorRef, disabled: busy, startDir: existingPath || sourcePaths[primaryProject] || primaryMain || "" });
   const [trigger, setTrigger] = useState<EditorTrigger | null>(null);
+  useSkillsLoaded(sources, trigger?.char === "/");
   const skillSource = useSkillSource(trigger, sourcesKey, sourceIds);
   const fileSource = useFileSource(trigger, sources, sourceIds, primaryProject);
   const mentionSource = useMentionSource(trigger, home ? null : fileSource, "");

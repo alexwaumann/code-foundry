@@ -127,6 +127,9 @@ func (m *Manager) writeSecretLocked(ctx context.Context, name, key, value string
 		defer stop()
 		return errors.Join(err, m.opts.Secrets.Delete(cleanup, name, key))
 	}
+	if err == nil {
+		m.secretsChanged(name)
+	}
 	return err
 }
 
@@ -143,7 +146,11 @@ func (m *Manager) deleteSecretLocked(ctx context.Context, name, key string) (boo
 	}
 	finish, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
 	defer cancel()
-	return dropSecret(finish, m.opts.DB, name, key)
+	dropped, err := dropSecret(finish, m.opts.DB, name, key)
+	if dropped {
+		m.secretsChanged(name)
+	}
+	return dropped, err
 }
 
 func (m *Manager) purgeSecrets(ctx context.Context, name string) (int, error) {

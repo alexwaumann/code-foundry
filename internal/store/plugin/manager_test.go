@@ -224,6 +224,10 @@ func TestEnableConsentCommandsAndHost(t *testing.T) {
 		t.Errorf("thread.send got %q", got)
 	}
 
+	helloChanged := func(ev plugin.Event) bool { c, ok := ev.(plugin.Changed); return ok && c.Plugin.Name == "hello" }
+	told := bus.Subscribe[plugin.Event](e.opts.Bus, 16)
+	defer told.Close()
+
 	tests := []struct{ cmd, want string }{
 		{"plugin.hello.archive", fmt.Sprintf("code %d: thread.archive asks the user first: Archive it?", pluginsdk.CodeConfirmationRequired)},
 		{"plugin.hello.manage", fmt.Sprintf("code %d: permission denied: plugins cannot run plugin.enable", pluginsdk.CodePermissionDenied)},
@@ -242,6 +246,7 @@ func TestEnableConsentCommandsAndHost(t *testing.T) {
 			t.Errorf("%s = %q, %v; want %q", tt.cmd, r.Message, err, tt.want)
 		}
 	}
+	waitEvent(t, told, helloChanged) // the secret it set: Settings lists it
 	if v, ok, _ := e.secrets.Get(context.Background(), "hello", "word"); !ok || v != "s3cret" {
 		t.Errorf("keychain fake: %q %v", v, ok)
 	}
@@ -249,10 +254,13 @@ func TestEnableConsentCommandsAndHost(t *testing.T) {
 	if err != nil || len(list) != 1 || list[0].Key != "word" {
 		t.Errorf("secrets list %+v, %v", list, err)
 	}
-	// The user deleting a secret tells the plugin (secret/changed).
+	// The user deleting a secret tells the plugin (secret/changed), and Settings.
+	deleted := bus.Subscribe[plugin.Event](e.opts.Bus, 16)
+	defer deleted.Close()
 	if err := m.DeleteSecret(context.Background(), "hello", "word"); err != nil {
 		t.Fatal(err)
 	}
+	waitEvent(t, deleted, helloChanged)
 	e.eventually("secret/changed", func() bool {
 		r, err := e.invoke("plugin.hello.changed", nil, command.Context{})
 		return err == nil && r.Message == "word deleted=true"

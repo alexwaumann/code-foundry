@@ -1,9 +1,9 @@
 /**
  * Plugins' secrets for Settings → Plugins (docs/notes/plugins-11-gui-gaps.md): each
  * plugin's secret names and when they were set (PluginService.ListSecrets, read when its
- * row opens them), never a value. Deleting runs plugin.secrets.delete, whose confirm the
- * daemon asks for (the generic confirm dialog); the list is read again after it, since no
- * event says a secret changed.
+ * row opens them and when the plugin changes), never a value. Deleting runs
+ * plugin.secrets.delete, whose confirm the daemon asks for (the generic confirm dialog); the
+ * list is read again after it, so one the daemon no longer had goes too.
  */
 import { create } from "zustand";
 import { listPluginSecrets, type PluginSecretView } from "@/api/plugin";

@@ -63,6 +63,8 @@ func placed(t *testing.T, target string) []string {
 func TestPluginSkillsLifecycle(t *testing.T) {
 	e, target := skillsEnv(t)
 	ctx := t.Context()
+	var told []string // what is in place when the threads are told
+	e.opts.SkillsChanged = func() { told = placed(t, target) }
 	m := e.start()
 
 	p, _ := m.Snapshot().Plugin("teach")
@@ -83,8 +85,8 @@ func TestPluginSkillsLifecycle(t *testing.T) {
 	if _, err := m.Enable(ctx, "teach", true); err != nil {
 		t.Fatal(err)
 	}
-	if got := placed(t, target); !slices.Equal(got, []string{"teach", "teach-setup"}) {
-		t.Fatalf("after enable: %v", got)
+	if got := placed(t, target); !slices.Equal(got, []string{"teach", "teach-setup"}) || !slices.Equal(told, got) {
+		t.Fatalf("after enable: %v, told %v", got, told)
 	}
 	b, err := os.ReadFile(filepath.Join(target, "teach", "SKILL.md"))
 	if err != nil || string(b) != "---\nname: teach\ndescription: Use teach's commands.\n---\nRun them (1.0.0)." {
@@ -101,8 +103,8 @@ func TestPluginSkillsLifecycle(t *testing.T) {
 	if i := slices.IndexFunc(p.Skills, func(s plugin.Skill) bool { return s.Name == "teach-setup" }); p.Skills[i].Enabled {
 		t.Errorf("record still on: %+v", p.Skills)
 	}
-	if got := placed(t, target); !slices.Equal(got, []string{"teach"}) {
-		t.Fatalf("after off: %v", got)
+	if got := placed(t, target); !slices.Equal(got, []string{"teach"}) || !slices.Equal(told, got) {
+		t.Fatalf("after off: %v, told %v", got, told)
 	}
 	if _, err := m.SetSkill(ctx, "teach", "nope", false); !errors.Is(err, plugin.ErrNotFound) || !strings.Contains(err.Error(), "/teach, /teach-setup") {
 		t.Errorf("unknown skill: %v", err)

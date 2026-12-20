@@ -86,7 +86,7 @@ func (m *Manager) ResetResident(ctx context.Context, id string, expected ItemsSn
 	if err != nil {
 		return err
 	}
-	commands, checked := log.commands != nil, log.mcp.status != nil
+	commands, checked := log.offered != nil, log.mcp.status != nil
 	if err := m.replaceResident(ctx, rec.s, next, log, prepare); err != nil {
 		return err
 	}
@@ -100,7 +100,7 @@ func (m *Manager) ResetResident(ctx context.Context, id string, expected ItemsSn
 	log.items, log.byID, log.nextOrd = nil, map[string]int{}, 1
 	log.taken, log.handled, log.turnStart, log.turnDirty = 0, 0, time.Time{}, true
 	log.held, log.takingBack, log.cancelled = nil, nil, nil
-	log.agents, log.commands = nil, nil
+	log.agents, log.commands, log.offered = nil, nil, nil
 	// Its new conversation is one change, though the thread and the log have events of their own.
 	defer bus.Begin(m.opts.Bus, func(event any) bool {
 		switch e := event.(type) {

@@ -286,14 +286,15 @@ export function installedMessage(r: InstallInit, enable: boolean): string {
   return lines.join("\n");
 }
 
-/** formatUpdates: plugin.update's text. */
-export function formatUpdates(ups: UpdateInit[], check: boolean): string {
+/** formatUpdates: plugin.update's text; waiting has a line for each plugin that cannot run here and has no update. */
+export function formatUpdates(ups: UpdateInit[], waiting: string[], check: boolean): string {
   const offers = ups.filter((u) => !u.hostVersion && !u.installedFrom);
   const held = ups.filter((u) => u.hostVersion);
   const others = ups.filter((u) => !u.hostVersion && u.installedFrom);
   const lines: string[] = [];
-  if (offers.length === 0) lines.push("every plugin is up to date");
-  else if (check) {
+  if (offers.length === 0) {
+    if (waiting.length === 0) lines.push("every plugin is up to date");
+  } else if (check) {
     const t = ["NAME\tINSTALLED\tAVAILABLE\tREGISTRY", ...offers.map((u) => `${u.name ?? ""}\t${u.currentVersion ?? ""}\t${u.version ?? ""}\t${u.registry ?? ""}`)];
     lines.push(`${tabulate(t)}\ninstall with: code-foundry plugin update [<name>]`);
   } else {
@@ -303,6 +304,7 @@ export function formatUpdates(ups: UpdateInit[], check: boolean): string {
       else lines.push(`updated ${u.name ?? ""} ${u.currentVersion ?? ""} → ${u.version ?? ""}`);
     }
   }
+  lines.push(...waiting);
   for (const u of held) lines.push(`not offered: ${u.name ?? ""} ${u.version ?? ""} needs ${hostWords(u.needsHost ?? "")}; this is ${u.hostVersion ?? ""} (update Code Foundry first: code-foundry update)`);
   for (const u of others)
     lines.push(
