@@ -30,6 +30,15 @@ export function step<F extends DiffFile>(files: readonly F[], path: string | und
   return files[at < 0 ? 0 : at + by];
 }
 
+/** Why a file whose contents did not change is listed, where that is known: a patch says it, and Git lists a modified file for nothing else. */
+export function besideContents({ status, patch, added, deleted, truncated }: DiffFile): string | undefined {
+  if (patch !== undefined) {
+    const [, from, to] = /^old mode (\d+)\r?\nnew mode (\d+)/m.exec(patch) ?? [];
+    return from && to && `Its mode changed from ${from} to ${to}.`;
+  }
+  return status === "modified" && !added && !deleted && !truncated ? "Something else about the file changed, such as its permissions." : undefined;
+}
+
 export const ROW = 30;
 /** How many rows the list has above the diff, and how few are no list. */
 const TOP_ROWS = 5;

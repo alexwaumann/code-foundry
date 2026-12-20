@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { age, commitRows, filterFiles, firstChange, fitTop, splitPath, step } from "../src/rows.ts";
+import { age, besideContents, commitRows, filterFiles, firstChange, fitTop, splitPath, step } from "../src/rows.ts";
 
 test("a path's folder and name", () => {
   expect(splitPath("src/a/b.ts")).toEqual({ folder: "src/a/", name: "b.ts" });
@@ -43,4 +43,14 @@ test("the first changed line", () => {
   expect(firstChange("a\nb\nc\n", "a\nB\nc\n")).toBe(2);
   expect(firstChange("a\n", "a\nb\n")).toBe(2);
   expect(firstChange(null, "a\n")).toBeUndefined();
+});
+
+test("a file whose contents are the same is listed for something else", () => {
+  const patch = "diff --git a/run.sh b/run.sh\nold mode 100644\nnew mode 100755\n";
+  expect(besideContents({ path: "bin/run.sh", status: "modified", patch })).toBe("Its mode changed from 100644 to 100755.");
+  expect(besideContents({ path: "empty", status: "added", patch: "diff --git a/empty b/empty\nnew file mode 100644\n" })).toBeUndefined();
+  const file = { path: "bin/run.sh", status: "modified", added: 0, deleted: 0 } as const;
+  expect(besideContents(file)).toContain("permissions");
+  // Their contents did change: past the first MiB, or between the list and the read.
+  for (const more of [{ truncated: true }, { added: 1 }, { status: "conflicted" }] as const) expect(besideContents({ ...file, ...more })).toBeUndefined();
 });

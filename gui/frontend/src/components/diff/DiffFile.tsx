@@ -27,6 +27,9 @@ function useParsed(d: CompareFileSidesView | null, name: string, oldName: string
   return { parsed, comparing: text !== null && !parsed };
 }
 
+/** Git lists the file as modified, for what is not in its contents: those of the two sides are equal. */
+const onlyBeside = (d: CompareFileSidesView, row: FileRow) => !d.status && d.old.present && d.new.present && row.status === "M" && !row.added && !row.deleted;
+
 function Body({ d, error, reload, parsed, comparing, row, listed, compared }: { d: CompareFileSidesView | null; error: string | null; reload: () => void; parsed: ReturnType<typeof useParsed>["parsed"]; comparing: boolean; row: FileRow; listed: boolean; compared: string }) {
   if (!d && error)
     return (
@@ -41,7 +44,7 @@ function Body({ d, error, reload, parsed, comparing, row, listed, compared }: { 
   if (d.old.binary || d.new.binary) return <FileEmptyState icon={FileX} heading="Binary file" detail={d.status === "A" ? "Added" : d.status === "D" ? "Deleted" : "Changed"} testId="diff-binary" />;
   if (d.status === "R" && parsed?.lines === 0) return <FileEmptyState icon={GitCompare} heading="Renamed" detail={`From ${row.oldPath}; the contents are the same.`} testId="diff-renamed" />;
   if ((!parsed || !d.status || parsed.lines === 0) && !listed) return <FileEmptyState icon={GitCompare} heading="No changes" detail={`${row.path} is no longer in this comparison.`} testId="diff-unlisted" />;
-  if (!parsed || !d.status || parsed.lines === 0) return <FileEmptyState icon={GitCompare} heading="No changes in the contents" detail={`${compared}.`} testId="diff-none" />;
+  if (!parsed || !d.status || parsed.lines === 0) return <FileEmptyState icon={GitCompare} heading="No changes in the contents" detail={onlyBeside(d, row) ? "Something else about the file changed, such as its permissions." : `${compared}.`} testId="diff-none" />;
   return <DiffCode input={parsed} lines={parsed.lines} />;
 }
 

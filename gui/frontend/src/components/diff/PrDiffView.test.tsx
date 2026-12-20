@@ -132,6 +132,12 @@ describe("a pull request's diff tab", () => {
     expect(diffTab()?.title).toBe("Diff #145");
   });
 
+  it("says what changed of a file whose contents did not", async () => {
+    answer = (n, head) => Promise.resolve(diffFor(n, head, "diff --git a/run.sh b/run.sh\nold mode 100644\nnew mode 100755\n"));
+    await openDiff();
+    expect(screen.getByTestId("pr-diff-none").textContent).toContain("Its mode changed from 100644 to 100755.");
+  });
+
   it("the bar's Review is the pull request's: small, at the right end, opening the same review dialog, whose submit reviews that pull request", async () => {
     await openDiff(139);
     const slot = screen.getByTestId("pr-diff-review-slot");
