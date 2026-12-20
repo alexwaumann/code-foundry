@@ -268,19 +268,29 @@ export const MergedRow = memo(function MergedRow({ row, viewer }: { row: MergedR
 }, (a, b) => sameRow(a, b) && a.row.involved === b.row.involved);
 
 /**
- * A capped project-wide list's last line: how many of GitHub's matches show, and the
- * search there.
+ * A capped list's last line: how many of GitHub's matches show, and the search there, if
+ * there is one for all of them.
  *
- * An option of the page's listbox like the rows (no button inside it): Enter, click and
+ * With a search it is an option of the page's listbox like the rows (no button inside it): Enter, click and
  * cmd+click open the search on GitHub (the page's nav item does it).
  */
 function CapFooter({ section, cap }: { section: Section; cap: Cap }) {
+  const count = (
+    <span className="tabular-nums">
+      Showing {cap.shown} of {cap.total}
+    </span>
+  );
+  if (!cap.searchUrl) {
+    return (
+      <div className="border-t p-0.5" data-testid="prs-cap">
+        <div className="flex h-7 items-center px-2 text-caption">{count}</div>
+      </div>
+    );
+  }
   return (
     <div className="border-t p-0.5" data-testid="prs-cap">
       <NavRow navKey={capKey(section)} activateOnClick onCmdClick={() => void openUrl(cap.searchUrl)} className="flex h-7 items-center gap-1.5 px-2 text-caption">
-        <span className="tabular-nums">
-          Showing {cap.shown} of {cap.total}
-        </span>
+        {count}
         <span aria-hidden>·</span>
         <span className="text-link" data-testid="prs-cap-link">
           See all on GitHub

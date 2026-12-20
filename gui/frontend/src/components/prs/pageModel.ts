@@ -19,7 +19,7 @@ export interface OtherRow {
   status: AuthoredStatus;
 }
 
-/** A row of "Merged in the last 7 days"; `involved` when it is in the viewer's own merged search (not dimmed). */
+/** A row of "Merged in the last 7 days"; `involved` when the viewer's own merged search has it (not dimmed), also beyond what GitHub returned of it. */
 export interface MergedRowModel {
   pr: PullRequestView;
   involved: boolean;
@@ -40,7 +40,8 @@ export interface PageModel {
   /**
    * A section whose project-wide list GitHub capped: the rows the section shows, the
    * count its title and card give (the same numbers as the table above the footer), and
-   * the search on GitHub. Null when the list is not capped.
+   * the search on GitHub. Null when the list is not capped. Merged is capped by the viewer's
+   * own search too, which has no page on GitHub here: searchUrl is "" when only that one is.
    */
   othersCap: Cap | null;
   mergedCap: Cap | null;
@@ -95,9 +96,10 @@ export function otherRows(open: readonly PullRequestView[], shown: ReadonlySet<s
 /**
  * "Merged in the last 7 days": the viewer's merged search (any repository) and the
  * project-wide one, deduplicated, newest merge first. A row only in the project list is
- * not the viewer's (dimmed).
+ * not the viewer's (dimmed), unless they wrote it: GitHub returned only the first of theirs.
  */
-export function mergedRows(involved: readonly PullRequestView[], project: readonly PullRequestView[]): MergedRowModel[] {
+export function mergedRows(involved: readonly PullRequestView[], project: readonly PullRequestView[], viewer: string): MergedRowModel[] {
+  const wrote = (pr: PullRequestView) => viewer !== "" && pr.author.toLowerCase() === viewer.toLowerCase();
   const seen = new Set<string>();
   const out: MergedRowModel[] = [];
   for (const [list, mine] of [
@@ -108,7 +110,7 @@ export function mergedRows(involved: readonly PullRequestView[], project: readon
       const id = prId(pr);
       if (seen.has(id)) continue;
       seen.add(id);
-      out.push({ pr, involved: mine });
+      out.push({ pr, involved: mine || wrote(pr) });
     }
   }
   return out.sort((a, b) => (b.pr.mergedAtMs ?? -Infinity) - (a.pr.mergedAtMs ?? -Infinity));
@@ -166,21 +168,24 @@ export function tableItems<T extends { pr: Pick<PullRequestView, "repoSlug"> }>(
 }
 
 /**
- * The merged section's counts. `more` counts the rows not involving the viewer, plus the
- * project matches GitHub did not return when capped, less the viewer's own merges in
- * tracked repositories that are among those (they are counted as involving already).
- * Never fewer than the rows shown.
+ * The merged section's counts. `involved` is what GitHub counts of the viewer's (mineTotal),
+ * also when it returned only the first of them. `more` counts the rows not involving the
+ * viewer, plus the project matches GitHub did not return when capped, less the viewer's own
+ * merges that are among those (they are counted as involving already): the ones shown that are
+ * in tracked repositories, and the ones not returned either, whose repositories nobody knows,
+ * so the sum may be too low and not too high. Never fewer than the rows shown.
  */
-export function mergedCounts(rows: readonly MergedRowModel[], project: ProjectPullRequestsView, trackedSlugs: readonly string[]): { involved: number; more: number } {
-  const involved = rows.filter((r) => r.involved).length;
-  const shownMore = rows.length - involved;
+export function mergedCounts(rows: readonly MergedRowModel[], project: ProjectPullRequestsView, trackedSlugs: readonly string[], mineTotal: number): { involved: number; more: number } {
+  const mine = rows.filter((r) => r.involved).length;
+  const involved = Math.max(mine, mineTotal);
+  const shownMore = rows.length - mine;
   const hidden = hiddenCount(project);
   if (hidden === 0) return { involved, more: shownMore };
   const tracked = new Set(trackedSlugs.map((s) => s.toLowerCase()));
   const inProject = new Set(project.pullRequests.map(prId));
   // The viewer's merges in a tracked repository that the capped list did not return: GitHub counted them in its total.
   const hiddenMine = rows.filter((r) => r.involved && tracked.has(r.pr.repoSlug.toLowerCase()) && !inProject.has(prId(r.pr))).length;
-  return { involved, more: shownMore + Math.max(0, hidden - hiddenMine) };
+  return { involved, more: shownMore + Math.max(0, hidden - hiddenMine - (involved - mine)) };
 }
 
 export function pageModel(d: DashboardView): PageModel {
@@ -189,8 +194,8 @@ export function pageModel(d: DashboardView): PageModel {
   const authored = authoredRows(d.authored);
   const mine = new Set([...d.reviewRequested, ...d.reviewed, ...d.authored].map(prId));
   const others = groupByRepo(otherRows(d.projectOpen.pullRequests, mine));
-  const merged = groupByRepo(mergedRows(d.recentlyMerged, d.projectMerged.pullRequests));
-  const m = mergedCounts(merged, d.projectMerged, d.trackedSlugs);
+  const merged = groupByRepo(mergedRows(d.recentlyMerged, d.projectMerged.pullRequests, viewer));
+  const m = mergedCounts(merged, d.projectMerged, d.trackedSlugs, d.recentlyMergedTotal);
   // Beyond the cap, the search's negations already left out the viewer's own.
   const elseCount = others.length + hiddenCount(d.projectOpen);
   const mergedCount = m.involved + m.more;
@@ -210,7 +215,7 @@ export function pageModel(d: DashboardView): PageModel {
     mergedInvolved: m.involved,
     mergedMore: m.more,
     othersCap: cap(d.projectOpen, others.length, elseCount),
-    mergedCap: cap(d.projectMerged, merged.length, mergedCount),
+    mergedCap: cap(d.projectMerged, merged.length, mergedCount) ?? (mergedCount > merged.length ? { shown: merged.length, total: mergedCount, searchUrl: "" } : null),
   };
 }
 

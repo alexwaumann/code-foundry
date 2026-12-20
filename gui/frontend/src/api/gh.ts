@@ -139,6 +139,8 @@ export interface DashboardView {
   /** Open PRs the viewer reviewed and did not author. */
   reviewed: PullRequestView[];
   recentlyMerged: PullRequestView[];
+  /** GitHub's match count for recentlyMerged, which has the first 50. */
+  recentlyMergedTotal: number;
   /** github.dashboards_enabled is off: the lists are empty and not polled. */
   dashboardsDisabled: boolean;
   stats: StatsView;
@@ -530,6 +532,7 @@ export async function getDashboard(conn: DaemonConnection = daemon, signal?: Abo
     reviewRequested: r.reviewRequested.map(toPullRequestView),
     reviewed: r.reviewed.map(toPullRequestView),
     recentlyMerged: r.recentlyMerged.map(toPullRequestView),
+    recentlyMergedTotal: r.recentlyMergedTotal,
     dashboardsDisabled: r.dashboardsDisabled,
     stats: toStatsView(r.stats),
     fetchedAtMs: ms(r.fetchedAt),

@@ -21,6 +21,7 @@ vi.mock("@/api/gh", async (orig) => ({
       reviewRequested: [],
       reviewed: [],
       recentlyMerged: [],
+      recentlyMergedTotal: 0,
       dashboardsDisabled: false,
       stats: { months: [], commitsSource: "", fetchedAtMs: null, lastError: "" },
       fetchedAtMs: 1000,

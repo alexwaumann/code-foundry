@@ -65,7 +65,7 @@ function Body({ d }: { d: DashboardView }) {
           secondary: () => void openUrl(p.url),
         }));
         const cap = s === "else" ? m.othersCap : s === "merged" ? m.mergedCap : null;
-        if (!cap) return rows;
+        if (!cap?.searchUrl) return rows;
         const open = () => void openUrl(cap.searchUrl);
         return [...rows, { key: capKey(s), activate: open, secondary: open }];
       }),

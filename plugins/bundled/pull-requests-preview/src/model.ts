@@ -104,7 +104,8 @@ export function queues(d: Board) {
   }
   seen.clear();
   for (const pr of d.recentlyMerged.items) if (include(pr)) rows.merged.push({ ...row(pr), involved: true });
-  for (const pr of d.projectMerged?.items ?? []) if (include(pr)) rows.merged.push(row(pr));
+  // GitHub returns only the first of the viewer's merges: one that they wrote is theirs without that.
+  for (const pr of d.projectMerged?.items ?? []) if (include(pr)) rows.merged.push({ ...row(pr), involved: !!viewer && pr.author.login?.toLowerCase() === viewer });
   for (const section of groups) {
     rows[section].sort((a, b) => {
       if (section === "merged") return time(b.pr.mergedAt) - time(a.pr.mergedAt);

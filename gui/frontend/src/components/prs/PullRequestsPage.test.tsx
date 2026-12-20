@@ -332,6 +332,15 @@ describe("the Pull Requests page", () => {
     expect(sections()).toHaveLength(5);
   });
 
+  it("a list cut of the viewer's own merges says so, with nothing to open", async () => {
+    world.dashboard = { ...world.dashboard, recentlyMergedTotal: 163 };
+    await openPage();
+    expect(within(screen.getByTestId("prs-merged")).getByTestId("prs-cap").textContent).toBe("Showing 7 of 166");
+    expect(within(screen.getByTestId("prs-card-merged")).getByTestId("prs-card-count").textContent).toBe("166");
+    const options = within(screen.getByTestId("prs-list")).getAllByRole("option");
+    expect(options.at(-1)?.dataset.navKey).not.toBe("cap:merged");
+  });
+
   it("a capped project list ends with the count shown and the search on GitHub; the cards use GitHub's totals", async () => {
     const d = world.dashboard;
     world.dashboard = { ...d, projectOpen: { ...d.projectOpen, totalCount: 116 }, projectMerged: { ...d.projectMerged, pullRequests: d.projectMerged.pullRequests.slice(0, 3), totalCount: 64 } };
