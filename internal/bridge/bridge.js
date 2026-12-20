@@ -650,9 +650,9 @@
     return done;
   }
 
+  // In a page that is not trusted it is empty, and the app refuses each write (settle).
   function storage(prefix) {
     if (!readyMsg) throw cfError("unavailable", "cf.storage: Code Foundry has not answered this page yet; await cf.ready first");
-    if (readyMsg.refusal) throw cfError("untrusted", "cf.storage: " + readyMsg.refusal);
     var base = prefix ? String(prefix) + ":" : "";
     function own() {
       return Object.keys(stored).filter(function (k) { return k.indexOf(base) === 0; });

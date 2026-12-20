@@ -729,12 +729,30 @@ describe("bridge.js: a page no thread owns (docs/notes/page-ownership-gui.md)", 
     expect(h.sent("cf:fetch")).toHaveLength(1);
   });
 
-  it("refused: storage and fetch say why, and never that the page should await cf.ready", async () => {
+  it("refused: storage is empty and throws nothing, and a write is refused as untrusted and put back", async () => {
     const why = "this page is not trusted to use Code Foundry";
     const h = load();
     h.ready({ thread: null, readOnly: [], storage: {}, refusal: why });
     await h.cf.ready;
-    expect(() => h.cf.storage()).toThrow(`cf.storage: ${why}`);
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const s = h.cf.storage("notes");
+    expect(s.get("text")).toBeNull();
+    expect(s.keys()).toEqual([]);
+    const heard = vi.fn();
+    s.onChange(heard);
+    const w = s.set("text", "hi");
+    h.send({ type: "cf:result", id: h.sent("cf:store")[0]?.id, result: { ok: false, code: "untrusted", error: why } });
+    await expect(w).rejects.toMatchObject({ code: "untrusted", message: why });
+    error.mockRestore();
+    expect(s.get("text")).toBeNull();
+    expect(heard).toHaveBeenCalledWith(["text"]);
+  });
+
+  it("refused: fetch says why, and never that the page should await cf.ready", async () => {
+    const why = "this page is not trusted to use Code Foundry";
+    const h = load();
+    h.ready({ thread: null, readOnly: [], storage: {}, refusal: why });
+    await h.cf.ready;
     const p = h.cf.fetch("https://a.example/");
     await flush();
     h.send({ type: "cf:result", id: h.sent("cf:fetch")[0]?.id, result: { ok: false, code: "untrusted", error: why } });
