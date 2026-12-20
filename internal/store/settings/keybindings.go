@@ -59,7 +59,7 @@ func resolveKeybindings(raw map[string]string, cmds []CommandInfo) (over map[str
 	if cmds != nil {
 		// Drop colliding overrides until none collide. Reverting one may expose its
 		// default to another override, hence the loop; it ends because every pass
-		// removes at least one override and defaults never collide among themselves
+		// removes at least one override and defaults only share a chord on purpose
 		// (TestKeybindingsAreUniqueAndNotReserved).
 		for {
 			owners := map[string][]string{} // chord -> commands
@@ -71,7 +71,10 @@ func resolveKeybindings(raw map[string]string, cmds []CommandInfo) (over map[str
 			}
 			var drop []string
 			for chord, names := range owners {
-				if len(names) < 2 {
+				// Commands that share a default keep sharing it when one is set to it by hand.
+				if len(names) < 2 || !slices.ContainsFunc(names, func(n string) bool {
+					return !slices.Contains(effectiveChords(known[n], nil), chord)
+				}) {
 					continue
 				}
 				for _, n := range names {

@@ -413,7 +413,8 @@ function resolveKeybindings(raw: Record<string, string>, cmds: BindInfo[]): { ov
     }
     const drop: string[] = [];
     for (const [chord, names] of owners) {
-      if (names.length < 2) continue;
+      // Commands that share a default keep sharing it when one is set to it by hand.
+      if (names.length < 2 || names.every((n) => effectiveChords(known.get(n) as BindInfo, {}).includes(chord))) continue;
       for (const n of names) {
         if (!(n in over)) continue;
         issues.push({ key: `${KEYBINDING_PREFIX}${n}`, message: `${chord} is already bound to ${names.filter((o) => o !== n).join(", ")}` });

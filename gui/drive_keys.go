@@ -4,6 +4,7 @@ package main
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 )
 
@@ -21,6 +22,8 @@ type driveEvent struct {
 	// Chars is what the key types with its modifiers, Plain without them but Shift.
 	Chars string `json:"chars"`
 	Plain string `json:"plain"`
+	// Repeat: the key is held, and this is not its first press.
+	Repeat bool `json:"repeat,omitempty"`
 }
 
 // driveModifier is a modifier's flag (NSEventModifierFlags) and key code.
@@ -97,8 +100,14 @@ func driveText(text string) []driveEvent {
 }
 
 // driveChord are the events of a chord such as "cmd+shift+k", "escape" or "cmd++": its
-// modifiers go down, then its key, and all come up again.
+// modifiers go down, then its key, and all come up again. "cmd+g*5" holds it for 5 key downs.
 func driveChord(chord string) ([]driveEvent, error) {
+	held := 1
+	if i := strings.LastIndex(chord, "*"); i > 0 {
+		if n, err := strconv.Atoi(chord[i+1:]); err == nil && n > 0 && n <= 200 {
+			chord, held = chord[:i], n
+		}
+	}
 	names := strings.Split(strings.ToLower(chord), "+")
 	if strings.HasSuffix(chord, "+") {
 		names = append(names[:max(len(names)-2, 0)], "+")
@@ -143,5 +152,9 @@ func driveChord(chord string) ([]driveEvent, error) {
 	}
 	release := key
 	release.Type = "keyUp"
-	return append(append(out, key, release), up...), nil
+	for range held {
+		out = append(out, key)
+		key.Repeat = true
+	}
+	return append(append(out, release), up...), nil
 }

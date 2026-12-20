@@ -401,6 +401,14 @@ export function PromptEditor({
           .scrollIntoView()
           .run();
       };
+      /**
+       * A prompt that mounts with its text has the caret before it, where nobody put it: the first
+       * focus moves it after the text, as a text set on a mounted prompt has it.
+       */
+      const caretAfterFirstText = (): void => {
+        if (focused.current) return;
+        editor.view.dispatch(editor.state.tr.setSelection(TextSelection.atEnd(editor.state.doc)));
+      };
       return {
         bookmark: () => ({ text: shown.current, selection: editor.state.selection.getBookmark() }),
         restore: (bookmark) => {
@@ -417,6 +425,7 @@ export function PromptEditor({
         focus: () => {
           if (editor.isDestroyed) return;
           try {
+            caretAfterFirstText();
             editor.view.focus();
             editor.commands.scrollIntoView();
           } catch {
@@ -458,6 +467,7 @@ export function PromptEditor({
         },
         focusCollapsed: () => {
           if (editor.isDestroyed) return;
+          caretAfterFirstText();
           editor.chain().focus().setTextSelection(editor.state.selection.to).run();
         },
         insertPlain: (text) => {

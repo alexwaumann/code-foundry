@@ -166,6 +166,12 @@ var testCmds = []CommandInfo{
 // to a chord users could bind before (docs/notes/put-away-chords.md).
 var yieldCmds = append(slices.Clone(testCmds), CommandInfo{Name: "thread.needs.next", Title: "Next Thread Needing You", Category: "View", Keybindings: []string{"cmd+shift+n"}, KeybindingsYield: true})
 
+// sharedCmds share a default, as the find commands share cmd+f: the window picks by where the user is.
+var sharedCmds = append(slices.Clone(testCmds),
+	CommandInfo{Name: "page.find", Title: "Find in Page", Category: "View", Keybindings: []string{"cmd+f"}},
+	CommandInfo{Name: "thread.find", Title: "Find in Thread", Category: "Thread", Keybindings: []string{"cmd+f"}},
+)
+
 func TestResolveKeybindings(t *testing.T) {
 	tests := []struct {
 		name      string
@@ -233,6 +239,12 @@ func TestResolveKeybindings(t *testing.T) {
 				"keybindings.terminal.new": "cmd+j is already bound to thread.new",
 				"keybindings.thread.new":   "cmd+j is already bound to terminal.new",
 			}},
+		{name: "a shared default set by hand", cmds: sharedCmds, raw: map[string]string{"keybindings.page.find": "cmd+f"},
+			wantOver:  map[string]string{"page.find": "cmd+f"},
+			wantValue: map[string]string{"keybindings.page.find": "cmd+f", "keybindings.thread.find": "cmd+f"}},
+		{name: "another command on a shared default", cmds: sharedCmds, raw: map[string]string{"keybindings.project.refresh": "cmd+f"},
+			wantOver:  map[string]string{},
+			wantIssue: map[string]string{"keybindings.project.refresh": "cmd+f is already bound to page.find, thread.find"}},
 		{name: "unknown command", cmds: testCmds, raw: map[string]string{"keybindings.nope.nope": "cmd+j"},
 			wantOver: map[string]string{}, wantIssue: map[string]string{"keybindings.nope.nope": `unknown command "nope.nope"`}},
 		{name: "syntax only before commands are known", raw: map[string]string{"keybindings.nope.nope": "cmd+j", "keybindings.x.y": "cmd+q"},

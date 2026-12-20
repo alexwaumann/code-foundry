@@ -11,7 +11,7 @@
 #   gui-drive.sh move AT            the pointer, for a hover
 #   gui-drive.sh scroll AT DX DY    the wheel, in CSS pixels
 #   gui-drive.sh type TEXT          where the keyboard is, in the app or in a page
-#   gui-drive.sh press CHORD...     cmd+shift+k, escape, down, ...
+#   gui-drive.sh press CHORD...     cmd+shift+k, escape, down, ...; cmd+g*5 holds it for 5 key downs
 #   gui-drive.sh pages              the window's pages, and who has the keyboard
 #   gui-drive.sh page PAGE eval|click|move|scroll ...   the same in a page
 #   gui-drive.sh shot FILE.png      the window's pixels with its pages and title bar

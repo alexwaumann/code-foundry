@@ -121,6 +121,8 @@ $G call window_control '{"action":"set_zoom","zoom":1.25}'      # native zoom (W
   window says that it is the key window of an active app, WebKit draws it unseen, and `shot` puts
   WebKit's own pictures together (no title bar, sheet or native menu in them). It takes nothing
   from the app in front. `$G focus real` ends it, and `pages` says which of the two it is.
+- **A command fails when its click or keys did not arrive** in the page, so one that passed was
+  received. Read its exit code: do not go on after `the input did not arrive`.
 - **Name the focus a check was made under.** Under simulated focus trust layout, page content, text
   editing, scrolling, what is drawn over a page, and data and streams. Do not trust it for what the
   window does when it comes to the front or goes, the keyboard between the app and others, native

@@ -100,6 +100,14 @@ Only "none" is cleared. A user who moved New Terminal to another chord in the cl
 window still has New Terminal on that chord; clearing it would drop a binding that works,
 and that state does not fit the report.
 
+## Setting a shared default by hand
+
+Some commands share a default on purpose (cmd+F: Find in Page, in Thread, in Terminal, Search in
+Files), and the window picks by where the keyboard is. An override was compared with the other
+commands' chords only, so after a rebind `settings set keybindings.page.find cmd+f`, or recording
+cmd+F on the page, was refused as already bound, and only a reset brought it back. A chord whose
+holders all have it as a default is no collision now. Any other command on it is still refused.
+
 ## Verification
 
 - `go test ./internal/store/settings/ ./internal/daemon/ ./internal/command/ ./internal/api/`
