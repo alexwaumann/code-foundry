@@ -414,3 +414,19 @@ A temporary test overlay made the receiver wait for the shell callback to
 start. With one scheduler thread the old version reproduced the timeout.
 The fix passed 100 runs with that ordering and 300 ordinary runs across
 one, four and twelve scheduler threads, all with the race detector.
+
+## TestActions/app/skill.setup (internal/daemon/daemontest), 2026-12-20
+
+CI: `Later has skill.installed: it did not change`, and the same of `skill.registries` (sweep run
+50620259492). Two `make check` runs of unrelated branches failed on it the same day.
+
+Cause: the test took the setup for over once its terminal said `exited`. The daemon hears of that
+exit on the bus and only then writes the skill's record and reads the skills again
+(`internal/daemon/skill_setup_exits.go`, `Store.SetupExited`), so on a busy machine the page was
+compared before either resource had changed.
+
+Fix: it also waits until `skill.installed` shows the skill without `needsSetup`, which is the
+record. Both resources change in that one reload.
+
+Verified with the record held back by 700 ms: before, 3 of 3 runs failed with the same two lines;
+after, 0 of 3, and 0 of 6 without the delay.
