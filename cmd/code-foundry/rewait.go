@@ -21,14 +21,20 @@ var errConnLost = errors.New("daemon connection lost (it stopped or restarted)")
 
 // connLost reports whether err is the daemon going away rather than the CLI giving up:
 // the call was cancelled (the daemon's handler context on shutdown) or the connection
-// broke, while the CLI's own ctx is still live. A stream that a killed daemon left in the
-// middle has the code of a protocol error.
+// broke, while the CLI's own ctx is still live. An Unavailable that the daemon sent is its
+// answer (GitHub cannot be reached), not its end. A stream that a killed daemon left in
+// the middle has the code of a protocol error.
 func connLost(ctx context.Context, err error) bool {
 	if ctx.Err() != nil {
 		return false
 	}
-	c := connect.CodeOf(err)
-	return c == connect.CodeCanceled || c == connect.CodeUnavailable || errors.Is(err, io.ErrUnexpectedEOF)
+	switch connect.CodeOf(err) {
+	case connect.CodeCanceled:
+		return true
+	case connect.CodeUnavailable:
+		return !connect.IsWireError(err)
+	}
+	return errors.Is(err, io.ErrUnexpectedEOF)
 }
 
 // rewaitDefaultFor is thread.wait's and thread.send's default for, when the command's

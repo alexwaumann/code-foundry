@@ -39,8 +39,8 @@ func (h *Data) Route(opts ...connect.HandlerOption) Route {
 }
 
 // dataFailure is a refused or failed read, with the resource's own code as a detail. Connect's
-// is one of two whatever went wrong: CodeUnavailable or CodeCanceled would say that the daemon
-// is gone, and the CLI would look for another.
+// is one of two whatever went wrong: CodeCanceled would say that the daemon is gone, and the
+// CLI would look for another.
 func dataFailure(err error) error {
 	code, about := connect.CodeFailedPrecondition, plugin.ReadErrorCode(err)
 	if about == pageapi.Invalid {

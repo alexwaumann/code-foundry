@@ -79,7 +79,7 @@ func TestDataWatch(t *testing.T) {
 	rewaitPause = 0
 	const again = "code-foundry data.watch: the daemon stopped or restarted; watching again\n"
 	beat := &v1.WatchDataResponse{Heartbeat: &v1.StreamHeartbeat{}}
-	gone := connect.NewError(connect.CodeUnavailable, errors.New("connection refused"))
+	gone := connect.NewError(connect.CodeCanceled, errors.New("context canceled"))
 	// Over a restart: the next daemon is not ready at first, and begins with a value that has
 	// been printed.
 	restart := []dataScript{
