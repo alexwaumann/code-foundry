@@ -21,6 +21,9 @@ and your review in the app's dialog.
 Select lines by their numbers or their text to quote them: **Add to message** puts the place and the
 lines in the composer of the tab's thread and sends nothing. A tab without a thread does not have it.
 
+⌘F finds in all of the open file, also in the lines that the diff leaves out. Of a pull request's
+patch it finds in what GitHub's patch has.
+
 The app keeps the two sides, the file and the commit that you are at with the tab, also when you
 change viewers. The layout and line wrap are kept for all
 tabs of a kind. A pull request's tab is named after the file it shows, with `cfView.setTitle`.

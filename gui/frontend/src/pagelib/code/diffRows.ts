@@ -2,7 +2,7 @@
 import type { FileDiffMetadata, SelectedLineRange } from "@pierre/diffs";
 import type { DiffLines, DiffSelection, LineSide } from "../Diff";
 
-interface Row {
+export interface Row {
   base?: number;
   head?: number;
   sign: "+" | "-" | " ";
@@ -11,7 +11,8 @@ interface Row {
 
 const firstLine = (start: number, count: number) => (count === 0 ? start + 1 : start);
 
-function* rowsOf(diff: FileDiffMetadata): Generator<Row> {
+/** Every line that the diff has, also those that it leaves out between hunks, unless it is a patch. */
+export function* rowsOf(diff: FileDiffMetadata): Generator<Row> {
   const { additionLines, deletionLines, isPartial } = diff;
   let base = 1;
   let head = 1;

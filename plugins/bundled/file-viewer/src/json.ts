@@ -5,6 +5,35 @@ export type Json =
   | { kind: "list"; members: Json[] }
   | { kind: "string" | "number" | "boolean" | "null"; text: string };
 
+/** One value of a file: `at` is its place among those of its parent, which is another's index here. */
+export interface JsonNode { name: string; value: Json; parent: number; at: number }
+
+/** What a value shows beside its name: itself, or how much is in it. */
+export function shown(value: Json): string {
+  if ("text" in value) return value.kind === "string" ? JSON.stringify(JSON.parse(value.text)) : value.text;
+  return value.kind === "list" ? `[${value.members.length}]` : `{${value.members.length}}`;
+}
+
+/** Every value of a file, in its order. */
+export function allNodes(root: Json): JsonNode[] {
+  const nodes: JsonNode[] = [];
+  function add(node: JsonNode) {
+    const parent = nodes.push(node) - 1;
+    const { value } = node;
+    if (value.kind === "list") value.members.forEach((value, at) => add({ name: String(at), value, parent, at }));
+    else if (value.kind === "object") value.members.forEach(([name, value], at) => add({ name, value, parent, at }));
+  }
+  add({ name: "", value: root, parent: -1, at: 0 });
+  return nodes;
+}
+
+/** The places that lead from the root to a node. */
+export function pathTo(nodes: readonly JsonNode[], index: number): number[] {
+  const path: number[] = [];
+  for (let node = nodes[index]; node && node.parent >= 0; node = nodes[node.parent]) path.push(node.at);
+  return path.reverse();
+}
+
 /** The files that every editor reads with comments and trailing commas. */
 export const hasComments = (path: string) => /(?:\/\.vscode\/[^/]+|\/[tj]sconfig(?:\.[^/]+)?|\/\.?devcontainer)\.json$/i.test(path);
 

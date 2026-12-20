@@ -88,6 +88,8 @@ func TestAvailability(t *testing.T) {
 		{"terminal.find", command.Context{ActiveView: "thread", ActiveThreadID: "s1", ActiveTerminalID: "t1"}, true},
 		{"terminal.find.next", command.Context{ActiveView: "projects", ActiveTerminalID: "t1"}, true},
 		{"terminal.find.previous", command.Context{ActiveView: "projects"}, false},
+		{"page.find", command.Context{}, true},
+		{"page.find", command.Context{ActiveView: "prs"}, true}, // a page is in any view: the window knows
 		{"project.add", command.Context{}, true},
 		{"project.unregister", command.Context{}, false},
 		{"project.unregister", command.Context{ActiveProjectID: "r1"}, true},

@@ -10,6 +10,7 @@ import { movedLine, movedRange, sameLines, savedPlace, withPlace, type LineRange
 import { PlaceKeeper } from "./PlaceKeeper";
 import { SLOT_SHADOW_CSS, SLOT_THEME } from "./slotTheme";
 import { linesOfSelection, onLineNumber } from "./textSelection";
+import { useFind } from "../useFind";
 import "@/components/code/code.css";
 import "./code.css";
 
@@ -168,6 +169,12 @@ function Reader({ instance, name, text, language, wrap = false, marked = null, r
   useEffect(() => { tell(lines); }, [lines]);
   // The next file starts with nothing selected.
   useEffect(() => () => { tell(null); }, []);
+
+  useFind(box, {
+    texts: () => file.contents.split("\n"),
+    element: (index) => keeper.row(index + 1),
+    reveal: (index) => { keeper.goTo(index + 1, file.contents); },
+  });
 
   const keepSelection = useKeptSelection(false);
   const options = useMemo((): FileOptions<undefined, undefined> => ({

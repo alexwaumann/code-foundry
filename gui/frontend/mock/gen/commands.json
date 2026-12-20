@@ -8358,6 +8358,16 @@
       ]
     },
     {
+      "name": "page.find.next",
+      "title": "Find Next in Page",
+      "description": "Next match in the page. Opens the page's find bar when it is closed.",
+      "category": "View",
+      "keybindings": [
+        "cmd+g"
+      ],
+      "noIndex": true
+    },
+    {
       "name": "terminal.find.next",
       "title": "Find Next in Terminal",
       "description": "Go to the next match of the terminal's find bar (opens the bar when it is closed).",
@@ -8385,6 +8395,16 @@
       ]
     },
     {
+      "name": "page.find.previous",
+      "title": "Find Previous in Page",
+      "description": "Previous match in the page. Opens the page's find bar when it is closed.",
+      "category": "View",
+      "keybindings": [
+        "cmd+shift+g"
+      ],
+      "noIndex": true
+    },
+    {
       "name": "terminal.find.previous",
       "title": "Find Previous in Terminal",
       "description": "Go to the previous match of the terminal's find bar (opens the bar when it is closed).",
@@ -8401,6 +8421,16 @@
       "keybindings": [
         "cmd+f"
       ]
+    },
+    {
+      "name": "page.find",
+      "title": "Find in Page",
+      "description": "Find in a plugin's page. Searches the page on screen, or a self-contained HTML page; case-sensitive once the query has a capital letter.",
+      "category": "View",
+      "keybindings": [
+        "cmd+f"
+      ],
+      "noIndex": true
     },
     {
       "name": "terminal.find",

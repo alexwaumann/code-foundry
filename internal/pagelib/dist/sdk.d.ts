@@ -868,6 +868,8 @@ declare module "@cf/internal/pagelib/VirtualList" {
       /** Unique keys in display order. Keep row state outside the list. */
       items: readonly string[];
       renderItem: (key: string, index: number) => ReactNode;
+      /** The text that a row shows, drawn or not. With it ⌘F finds in all rows, without it in those near the view of a list of more than 40. */
+      getText?: (key: string, index: number) => string;
       /** Approximate row height in CSS pixels until measured. Defaults to 48. */
       estimateSize?: number;
       /** Keep a keyboard navigation target mounted until it receives focus. */
@@ -6361,6 +6363,16 @@ declare module "@cf/internal/pagelib/useFile" {
   /** Without `watched` the address is of the file as it is when it is first asked for. */
   export function useAddress(file: FileTarget | null, watched: boolean): FileUrlState;
 }
+declare module "@cf/internal/pagelib/useFind" {
+  import { type RefObject } from "react";
+  import type { FindItems } from "@cf/view";
+  /**
+   * `view.onFind` for the element of a ref, for as long as it is there. Give the items as the
+   * component has them now, written in the call: each render replaces the ones before. Null while
+   * the app should search what the element draws.
+   */
+  export function useFind(ref: RefObject<Element | null>, items: FindItems | null): void;
+}
 declare module "@cf/internal/pagelib/usePluginActions" {
   import type { PageErrorCode, PluginMenuCommand, PluginMenuGroup } from "@cf/internal/pagelib/operations";
   import type { PageResult } from "@cf/internal/pagelib/result";
@@ -6441,6 +6453,7 @@ declare module "@cf/view" {
   export { parsePullRequestUrl, type PullRequestUrl } from "@cf/internal/lib/prUrl";
   export { useFile, useFileUrl, type FileBytes, type FileOptions, type FileRange, type FileState, type FileText, type FileUrlState } from "@cf/internal/pagelib/useFile";
   export { VirtualList, type VirtualListProps } from "@cf/internal/pagelib/VirtualList";
+  export { useFind } from "@cf/internal/pagelib/useFind";
   export { Code, type CodeProps, type LineRange } from "@cf/internal/pagelib/Code";
   export { Diff, type DiffFile, type DiffInsert, type DiffLines, type DiffProps, type DiffSelection, type LineSide } from "@cf/internal/pagelib/Diff";
   export { useComparison, type CheckoutComparison, type ComparisonFile, type ComparisonState, type ComparisonTarget } from "@cf/internal/pagelib/useComparison";
@@ -6705,7 +6718,24 @@ declare module "@cf/view" {
        */
       yes?: boolean;
   }
+  /** The items of a list that draws only some of them, for the app's find (onFind). */
+  export interface FindItems {
+      /** The text of every item in order, drawn or not, as the item shows it. */
+      texts: () => readonly string[];
+      /** The element that shows an item, null while it is not drawn. */
+      element: (index: number) => Element | null | undefined;
+      /** Get an item drawn, as by scrolling to it or opening what it is in. The app waits for its element. */
+      reveal: (index: number) => void;
+  }
   export interface ViewClient {
+      /**
+       * Lets ⌘F find what `element` has not drawn. The app's find searches a page's drawn text by
+       * itself, so this is only for a list that draws some of its items, and `Code`, `Diff` and
+       * `VirtualList` (with `getText`) do it already. The app matches, counts, steps, scrolls and
+       * highlights. A page can have several such elements: they and the text around them are one
+       * search, from top to bottom. Returns what ends it. With React, `useFind`.
+       */
+      onFind(element: Element, items: FindItems): () => void;
       /** Registered window dialogs are available to installed pages only. */
       dialogs?: WindowDialogs;
       /** Replace this document's tab actions. Dispose to remove this exact registration. */

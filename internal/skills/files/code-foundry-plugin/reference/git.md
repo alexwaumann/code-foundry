@@ -179,6 +179,10 @@ state. The place is in the draft key `cf.diff`, which `useDraft` leaves alone. I
 `cfView.rememberDraft` yourself, carry it over. `plugins/examples/changes` in the Code Foundry
 repository is a whole page of this.
 
+The app's find (⌘F) finds in the paths and in the lines of every file that has its contents, also
+in those that are folded or left out. It does not find in a file that is not loaded yet, in the lines that a
+patch leaves out, or in your `inserts`.
+
 ## The reads
 
 This is what `useComparison` does, for a page without React. Watch "git.changes", and at each value ask "git.compare" for the list and "git.file" for

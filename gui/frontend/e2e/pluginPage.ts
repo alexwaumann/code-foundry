@@ -146,7 +146,7 @@ function theme(id: string) {
 export async function openPluginPage(page: Page, entry: string, themeId: string): Promise<void> {
   const dir = path.dirname(repo(entry));
   const imports = Object.fromEntries(Object.entries(MODULES).map(([name, file]) => [name, `/cf/${file}.js`]));
-  const head = `<script type="importmap">${JSON.stringify({ imports })}</script><script>(${host.toString()})(${JSON.stringify(theme(themeId))})</script><script>${["internal/bridge/calls.js", "gui/frontend/src/components/plugin/pageClient.js"].map((file) => readFileSync(repo(file), "utf8")).join("")}</script>`;
+  const head = `<script type="importmap">${JSON.stringify({ imports })}</script><script>(${host.toString()})(${JSON.stringify(theme(themeId))})</script><script>${["internal/bridge/calls.js", "gui/frontend/src/components/plugin/pageFind.js", "gui/frontend/src/components/plugin/pageClient.js"].map((file) => readFileSync(repo(file), "utf8")).join("")}</script>`;
   await page.route("**/cf/**", (route) => {
     const { pathname } = new URL(route.request().url());
     const file = pagelibRoute(pathname);

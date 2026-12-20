@@ -16,7 +16,7 @@ const (
 
 // SharedChords maps a command to the one whose default chord it shares: the chord runs the
 // key while the keyboard is in its place (a terminal for terminal.*, a File tab for
-// file.search*), and the value everywhere else. The GUI decides at the key press from where
+// file.search*, a plugin's page for page.find*), and the value everywhere else. The GUI decides at the key press from where
 // the keyboard is (scopedCommand in gui/frontend/src/keys/bindings.ts), so a stale command
 // list still gets its own. No other two commands may share a chord (TestKeybindingsAreUniqueAndNotReserved).
 var SharedChords = map[string]string{
@@ -26,6 +26,9 @@ var SharedChords = map[string]string{
 	"file.search":            "thread.find",
 	"file.search.next":       "thread.find.next",
 	"file.search.previous":   "thread.find.previous",
+	"page.find":              "thread.find",
+	"page.find.next":         "thread.find.next",
+	"page.find.previous":     "thread.find.previous",
 }
 
 // canFindInTerminal is the find verbs' availability: a terminal with the keyboard, which

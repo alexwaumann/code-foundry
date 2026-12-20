@@ -16,7 +16,7 @@ function Grid({ file, content }: BodyProps) {
   </div>;
   return <div className="grid-table">
     <div className="grid-head">{line("", head)}</div>
-    <VirtualList label="Rows" items={keys} estimateSize={28} renderItem={(_, i) => line(String(i + 1), rows[i]!)} />
+    <VirtualList label="Rows" items={keys} estimateSize={28} getText={(_, i) => rows[i]!.join("\n")} renderItem={(_, i) => line(String(i + 1), rows[i]!)} />
   </div>;
 }
 

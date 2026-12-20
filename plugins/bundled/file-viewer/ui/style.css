@@ -41,7 +41,7 @@ header { position: sticky; top: 0; left: 0; z-index: 2; flex: none; box-sizing: 
 .grid-head span { font-weight: 500 }
 .grid-row { display: grid; border-bottom: 1px solid var(--cf-divider) }
 .grid-row > span { padding: 4px 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-right: 1px solid var(--cf-divider) }
-.grid-row > .number { color: var(--cf-text-muted); text-align: right; font-variant-numeric: tabular-nums }
+.grid-row > .number { -webkit-user-select: none; color: var(--cf-text-muted); text-align: right; font-variant-numeric: tabular-nums }
 
 .json, .json ul { margin: 0; padding: 0; list-style: none }
 .json { padding: 12px }

@@ -10,6 +10,7 @@ import { DiffFileRow, Retry } from "./DiffFileRow";
 import { DiffKeeper } from "./DiffKeeper";
 import { DiffModels, isPlain, type DiffEntry } from "./diffModels";
 import { savedDiff, withDiff, type DiffPlace } from "./diffPlace";
+import { DiffFind, type FoundAt } from "./diffFind";
 import { headLineOf, rangeOf, selectionOf } from "./diffRows";
 import { noteOf, problemOf, ROW_HEIGHT, RowsContext, type Rows } from "./fileRow";
 import { oldFromNew } from "./oldFromNew";
@@ -18,6 +19,7 @@ import { movedLine } from "./place";
 import { SLOT_SHADOW_CSS, SLOT_THEME } from "./slotTheme";
 import { diffLinesOfSelection, onLineNumber } from "./textSelection";
 import { atOnce, inTurns } from "./turns";
+import { useFind } from "../useFind";
 import "@/components/code/code.css";
 import "./code.css";
 
@@ -386,6 +388,22 @@ function Reader({ instance, name, files, patch, split = false, wrap = false, who
     if (folded?.[path] === undefined) setFolds((now) => ({ ...now, [entry.id]: next }));
     onFold?.(path, next);
   }, [isFolded, folded, onFold]);
+  // The app's find: the files that were read, and their rows. One that the reader folded opens
+  // for a match in it. One that the page keeps folded, and does not hear of, stays so.
+  const [finding] = useState(() => new DiffFind());
+  const [goal, setGoal] = useState<FoundAt | null>(null);
+  useLayoutEffect(() => { if (goal) keeper.reveal(goal.id, goal.side, goal.line); }, [keeper, goal]);
+  useFind(root, drawing ? {
+    texts: () => finding.texts(entries, header, (entry) => !onFold && folded?.[entry.file.path] === true),
+    element: (index) => finding.element(index, (id) => drawn.current.get(id)?.box),
+    reveal: (index) => {
+      const at = finding.at(index);
+      const entry = at && byId.get(at.id);
+      if (!entry) return;
+      if (at.line > 0 && isFolded(entry)) fold(entry);
+      setGoal({ ...at });
+    },
+  } : null);
   const rows = useMemo((): Rows => ({ entries: byId, folded: isFolded, fold, unread, actions }), [byId, isFolded, fold, unread, actions]);
   const contents = useMemo(() => new Map(inserts?.map((insert) => [`${insert.path}\n${keyOf(insert)}`, insert.content])), [inserts]);
 

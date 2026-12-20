@@ -13,6 +13,7 @@ import { followRevert, runFrontendCall, tellEnd } from "./frontendAction";
 import { useWindowDialog } from "./windowDialog";
 import { usePageDictation } from "./usePageDictation";
 import { usePageReport } from "./usePageReport";
+import { usePageFind } from "./usePageFind";
 import { isNavigation } from "./pageAction";
 import { useThreadPrompt } from "./useThreadPrompt";
 import { callFrontend, requestPageBackend, type PluginPage } from "@/api/plugin";
@@ -370,6 +371,10 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
     else rememberTab(tabId, identity, { state: msg.state });
   }
 
+  // Behind the effects that give the page its target, which it must have first.
+  const box = useRef<HTMLDivElement>(null);
+  const find = usePageFind({ id: tabId, fills: true, port: covered || !loaded || capture ? null : ready, box, paneId, on: !hidden });
+
   // The document is the SDK's script and then the page's HTML.
   const source = (port: PageHandle) => ({ entry: assetEntry, before: srcDoc.slice(0, -page.html.length).split("\n").length - 1, missing: memoryOf(port.document).missing });
   function receive({ origin, data }: PageMessage) {
@@ -439,6 +444,7 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
       }
       return;
     }
+    if (find.hear(msg)) return;
     if (msg.type === "cf:view:pong") {
       if (probe.current?.id === msg.id) probe.current = null;
       return;
@@ -590,6 +596,7 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
     }
     const chord = frameChordOf(data);
     if (chord && port.present()) {
+      if (find.chord(chord)) return;
       forwardFrameChord(chord, paneId, lastChord, (key) => {
         port.focusShell();
         replayKey(port.element, key);
@@ -620,8 +627,9 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
     }).finally(() => { acts.end(); });
   }
 
-  return (
-    <div className="relative min-h-0 flex-1">
+  return <>
+    {find.bar}
+    <div ref={box} className="relative min-h-0 flex-1">
       <NativePage
         key={String(fresh)}
         group={group}
@@ -637,7 +645,7 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
         blocked={!ready || !loaded || covered}
         backgrounded={hidden}
         onMessage={receive}
-        onEnter={() => { focusOwnPane(paneId); }}
+        onEnter={() => { find.entered(); focusOwnPane(paneId); }}
         onLoad={() => {}}
         onFailed={fail}
         onMissing={url => {
@@ -651,7 +659,7 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
       {covered ? <div className="absolute inset-0 bg-cf-surface" role="status" aria-label="Loading view" />
         : (!ready || !loaded) && <div className="absolute inset-0 bg-cf-surface p-4" role="status" aria-label="Loading view"><Skeleton className="h-20" /></div>}
     </div>
-  );
+  </>;
 }
 
 /** A plugin's operations stay usable when its document is not. Check the

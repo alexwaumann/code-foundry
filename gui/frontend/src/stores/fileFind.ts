@@ -187,7 +187,7 @@ export function presentFileFind(action: "open" | "next" | "previous"): boolean {
 }
 
 /** Picked in the palette, which hands the keyboard back as it closes: the bar takes it after that. */
-function afterPalette(run: () => void): void {
+export function afterPalette(run: () => void): void {
   if (!useUiStore.getState().palette.open) {
     run();
     return;

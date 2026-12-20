@@ -41,6 +41,6 @@ function Log({ content, wrap }) {
         addEventListener("scroll", look);
         return () => { sizes.disconnect(); removeEventListener("scroll", look); };
     }, []);
-    return _jsxs(_Fragment, { children: [!wrap && _jsx("div", { className: "widest", "aria-hidden": "true", children: _jsx("code", { children: ansiLine(widest).map((run) => run.text) }) }), _jsx(VirtualList, { className: wrap ? "log wraps" : "log", label: "Log", items: keys, estimateSize: 20, renderItem: (_, i) => _jsxs("code", { children: [ansiLine(lines[i]).map((run, k) => run.style ? _jsx("span", { style: css(run.style), children: run.text }, k) : run.text), "\n"] }) })] });
+    return _jsxs(_Fragment, { children: [!wrap && _jsx("div", { className: "widest", "aria-hidden": "true", children: _jsx("code", { children: ansiLine(widest).map((run) => run.text) }) }), _jsx(VirtualList, { className: wrap ? "log wraps" : "log", label: "Log", items: keys, estimateSize: 20, getText: (_, i) => ansiLine(lines[i]).map((run) => run.text).join(""), renderItem: (_, i) => _jsxs("code", { children: [ansiLine(lines[i]).map((run, k) => run.style ? _jsx("span", { style: css(run.style), children: run.text }, k) : run.text), "\n"] }) })] });
 }
 export const log = { id: "log", look: "Log", read: "end", shows: endsIn("log", "out", "ansi"), wraps: true, Body: Log };

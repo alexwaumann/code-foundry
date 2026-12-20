@@ -1,10 +1,11 @@
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type ComponentProps } from "react";
+import { lazy, Suspense, useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ComponentProps } from "react";
 import { AlertTriangle } from "lucide-react";
 import { artifactActions } from "@/api/artifactActions";
 import { artifactReads } from "@/api/artifactReads";
 import { getArtifactDocument, type ArtifactDocument } from "@/api/page";
 import { errorMessage } from "@/api/stream";
 import { documentSource } from "@/components/plugin/documentSource";
+import { usePageFind } from "@/components/plugin/usePageFind";
 import { useThreadPrompt } from "@/components/plugin/useThreadPrompt";
 import { Button } from "@/components/ui/button";
 import { frameChordOf } from "@/keys/frameKeys";
@@ -116,6 +117,10 @@ export function ArtifactView({ path, artifactId, documentId, cacheTabId, name, t
     }, "*");
   }, [ready, theme, check]);
 
+  const own = useId();
+  const box = useRef<HTMLDivElement>(null);
+  const find = usePageFind({ id: cacheTabId ?? own, fills: !!cacheTabId, port: check ? null : ready, box, paneId, on: !hidden });
+
   const outdated = !!entry && "outdated" in entry && entry.outdated;
   const outdatedRef = useRef(onOutdated);
   useEffect(() => { outdatedRef.current = onOutdated; });
@@ -135,6 +140,7 @@ export function ArtifactView({ path, artifactId, documentId, cacheTabId, name, t
     const { port } = current;
     const msg = data as Record<string, unknown>;
     if (current.checked?.hear(msg)) return;
+    if (find.hear(msg)) return;
     if (msg.type === "cf:view:ready") setReady(port);
     else if (msg.type === "cf:view:failed") fail();
     else if (msg.type === "cf:view:background") setBackground(true);
@@ -152,7 +158,7 @@ export function ArtifactView({ path, artifactId, documentId, cacheTabId, name, t
       current.resources.receive(msg);
       if (hidden) return;
       const chord = frameChordOf(data);
-      if (chord && port.present()) forwardFrameChord(chord, paneId, lastChord, key => {
+      if (chord && port.present() && !find.chord(chord)) forwardFrameChord(chord, paneId, lastChord, key => {
         port.focusShell();
         replayKey(port.element, key);
       }, onKey);
@@ -167,14 +173,17 @@ export function ArtifactView({ path, artifactId, documentId, cacheTabId, name, t
   );
   if (hidden && (!cacheTabId || !ready)) return null;
   return (
-    <div className={cn("relative w-full", className)} data-testid={testId + "-box"}>
-      <NativePage
-        srcDoc={entry.source} name={name} testId={testId} backgrounded={hidden} blocked={!ready || !!threadDialog}
-        scheme={theme.scheme} background={theme.slots["--cf-surface"] ?? "Canvas"}
-        attach={attach} onMessage={receive} onLoad={() => { check?.loaded(); }} onEnter={() => { focusOwnPane(paneId); }} onFailed={fail}
-      />
-      {/* The native page has nothing to draw while a remote script holds it up. */}
-      {!ready && <div className="absolute inset-0 flex bg-cf-surface"><FileLoading /></div>}
+    <div ref={box} className={cn("relative flex w-full flex-col", className)} data-testid={testId + "-box"}>
+      {find.bar}
+      <div className="relative min-h-0 flex-1">
+        <NativePage
+          srcDoc={entry.source} name={name} testId={testId} backgrounded={hidden} blocked={!ready || !!threadDialog}
+          scheme={theme.scheme} background={theme.slots["--cf-surface"] ?? "Canvas"}
+          attach={attach} onMessage={receive} onLoad={() => { check?.loaded(); }} onEnter={() => { find.entered(); focusOwnPane(paneId); }} onFailed={fail}
+        />
+        {/* The native page has nothing to draw while a remote script holds it up. */}
+        {!ready && <div className="absolute inset-0 flex bg-cf-surface"><FileLoading /></div>}
+      </div>
       {!hidden && threadDialog && <Suspense fallback={null}><ThreadDialog {...threadDialog} /></Suspense>}
     </div>
   );

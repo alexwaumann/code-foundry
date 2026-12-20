@@ -381,6 +381,7 @@ export const commands: AreaCommands = (world) => [
   verb("file.find", { when: canFindFiles, whyUnavailable: whyNoFind, run: (ctx) => showView(world, ctx, "file.find") }),
   verb("file.find.text", { when: canFindFiles, whyUnavailable: whyNoFind, run: (ctx) => showView(world, ctx, "file.find.text") }),
   ...["file.search", "file.search.next", "file.search.previous"].map((name) => verb(name, { when: canSearchFile, whyUnavailable: () => "no thread is on screen", run: (ctx) => showView(world, ctx, name) })),
+  ...["page.find", "page.find.next", "page.find.previous"].map((name) => verb(name, { run: (ctx) => showView(world, ctx, name) })),
   // Listed for the chord; the window presents it, and anything that invokes it is refused.
   verb("file.save", {
     run: () => {

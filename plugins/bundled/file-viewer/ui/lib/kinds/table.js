@@ -12,6 +12,6 @@ function Grid({ file, content }) {
         return { head, rows, keys: rows.map((_, i) => String(i)), columns: ["6ch", ...widths.map((w) => `${w + 3}ch`)].join(" ") };
     }, [content.text, file.path]);
     const line = (number, cells) => _jsxs("div", { className: "grid-row", style: { gridTemplateColumns: columns }, children: [_jsx("span", { className: "number", children: number }), head.map((_, i) => _jsx("span", { children: cells[i] }, i))] });
-    return _jsxs("div", { className: "grid-table", children: [_jsx("div", { className: "grid-head", children: line("", head) }), _jsx(VirtualList, { label: "Rows", items: keys, estimateSize: 28, renderItem: (_, i) => line(String(i + 1), rows[i]) })] });
+    return _jsxs("div", { className: "grid-table", children: [_jsx("div", { className: "grid-head", children: line("", head) }), _jsx(VirtualList, { label: "Rows", items: keys, estimateSize: 28, getText: (_, i) => rows[i].join("\n"), renderItem: (_, i) => line(String(i + 1), rows[i]) })] });
 }
 export const table = { id: "table", look: "Table", read: "text", shows: endsIn("csv", "tsv"), Body: Grid };

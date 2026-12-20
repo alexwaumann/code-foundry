@@ -1,11 +1,19 @@
 import calls from "../../../../../internal/bridge/calls.js?raw";
 import type { PageErrorCode } from "../../pagelib/operations";
+import type { ViewClient } from "../../pagelib/view";
 import type { PageFailure, PageFetchResponse, PageResult } from "../../pagelib/result";
 import client from "./pageClient.js?raw";
+import find from "./pageFind.js?raw";
 
 /** The client that the app puts into a document, behind what it shares with bridge.js. That part
  * is the daemon's, which serves it in front of bridge.js as well. */
-export const pageClient = calls + client;
+export const pageClient = calls + find + client;
+
+/** What pageFind.js leaves on the window (`__cfFind`) for the client behind it. */
+export type PageFind = (page: { send: (type: string, fields: object) => void; chord: (e: KeyboardEvent) => void; nextTask: (run: () => void) => void }) => {
+  onFind: ViewClient["onFind"];
+  receive: (msg: { type: string }) => void;
+};
 
 /** An answer to fetch as the app passes it on. */
 export interface FetchAnswer { status: number; statusText: string; url: string; headers: Record<string, string>; body: string }

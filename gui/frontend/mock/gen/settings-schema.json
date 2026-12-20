@@ -2640,6 +2640,17 @@
       "section": "view"
     },
     {
+      "key": "keybindings.page.find.next",
+      "title": "Find Next in Page",
+      "description": "Next match in the page. Opens the page's find bar when it is closed.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "defaultValue": "cmd+g",
+      "placeholder": "page.find.next",
+      "page": "keybindings",
+      "section": "view"
+    },
+    {
       "key": "keybindings.terminal.find.next",
       "title": "Find Next in Terminal",
       "description": "Go to the next match of the terminal's find bar (opens the bar when it is closed).",
@@ -2673,6 +2684,17 @@
       "section": "view"
     },
     {
+      "key": "keybindings.page.find.previous",
+      "title": "Find Previous in Page",
+      "description": "Previous match in the page. Opens the page's find bar when it is closed.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "defaultValue": "cmd+shift+g",
+      "placeholder": "page.find.previous",
+      "page": "keybindings",
+      "section": "view"
+    },
+    {
       "key": "keybindings.terminal.find.previous",
       "title": "Find Previous in Terminal",
       "description": "Go to the previous match of the terminal's find bar (opens the bar when it is closed).",
@@ -2691,6 +2713,17 @@
       "type": "SETTING_TYPE_KEYBINDING",
       "defaultValue": "cmd+f",
       "placeholder": "file.search",
+      "page": "keybindings",
+      "section": "view"
+    },
+    {
+      "key": "keybindings.page.find",
+      "title": "Find in Page",
+      "description": "Find in a plugin's page. Searches the page on screen, or a self-contained HTML page; case-sensitive once the query has a capital letter.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "defaultValue": "cmd+f",
+      "placeholder": "page.find",
       "page": "keybindings",
       "section": "view"
     },

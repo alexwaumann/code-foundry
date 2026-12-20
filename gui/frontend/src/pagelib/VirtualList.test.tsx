@@ -1,6 +1,13 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { VirtualList } from "./VirtualList";
+import type { FindItems } from "./view";
+
+const find = vi.hoisted(() => {
+  const now = new Map<Element, unknown>();
+  Object.assign(window, { cfView: { onFind: (box: Element, items: unknown) => { now.set(box, items); return () => now.delete(box); } } });
+  return now;
+});
 
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
@@ -66,5 +73,28 @@ describe("VirtualList", () => {
     ui.rerender(list(ids.slice(0, 3)));
     expect(screen.getAllByRole("listitem")).toHaveLength(3);
     expect(screen.getByRole("list").style.height).toBe("");
+  });
+
+  it("gives the app's find all rows of a list that says their text, at any length", () => {
+    vi.stubGlobal("innerHeight", 500);
+    const to = vi.fn();
+    vi.stubGlobal("scrollTo", to);
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(50);
+    const rows = (items: string[], getText?: (key: string, index: number) => string) => <VirtualList label="Recent" items={items} estimateSize={50} {...(getText && { getText })} renderItem={(key) => key} />;
+    const ui = render(rows(ids));
+    expect(find.size).toBe(0);
+    ui.rerender(rows(ids, (key, i) => `${key}/${String(i)}`));
+    const items = () => find.get(screen.getByRole("list")) as FindItems;
+    expect(items().texts()).toHaveLength(10000);
+    expect(items().texts()[7000]).toBe("row-7000/7000");
+    expect(items().element(1)?.textContent).toBe("row-1");
+    expect(items().element(7000)).toBeNull();
+    act(() => { items().reveal(7000); });
+    expect(to).toHaveBeenCalled();
+    ui.rerender(rows(ids.slice(0, 2), (key) => key));
+    expect(items().texts()).toEqual(["row-0", "row-1"]);
+    expect(items().element(1)?.textContent).toBe("row-1");
+    ui.unmount();
+    expect(find.size).toBe(0);
   });
 });

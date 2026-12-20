@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chordFromEvent, formatChord, normalizeChord, parseChord } from "./chord";
+import { chordFromEvent, formatChord, normalizeChord, parseChord, pressesOf } from "./chord";
 
 describe("parseChord", () => {
   it.each([
@@ -72,4 +72,16 @@ describe("formatChord", () => {
   ])("%s -> %s", (input, want) => {
     expect(formatChord(input)).toBe(want);
   });
+});
+
+describe("pressesOf", () => {
+  it.each(["cmd+f", "cmd+shift+g", "ctrl+alt+3", "cmd+=", "cmd+[", "alt+space", "cmd+f3"])("%s is what its own key event is", (chord) => {
+    const press = pressesOf(chord);
+    expect(press).not.toBeNull();
+    if (!press) return;
+    for (const code of press.codes.length ? press.codes : [press.key.toUpperCase()]) {
+      expect(chordFromEvent({ key: press.key, code, metaKey: press.meta, ctrlKey: press.ctrl, altKey: press.alt, shiftKey: press.shift })).toBe(chord);
+    }
+  });
+  it("has none for what is no chord", () => { expect(pressesOf("hyper+f")).toBeNull(); });
 });

@@ -12,7 +12,9 @@ const STABLE_FRAMES = 3;
 const SAVE_MS = 150;
 
 /** A line to keep at an offset, once the text it is a line of is drawn. */
-interface Target extends Place {
+interface Target extends Omit<Place, "left"> {
+  /** Left out, the box stays where it is sideways. */
+  left?: number | undefined;
   text: string;
   until?: number;
 }
@@ -121,6 +123,16 @@ export class PlaceKeeper {
     this.#hold({ line: Math.min(Math.max(1, line), lineCount(text)), offset: Math.round(height * LINE_AT), left: 0, text });
   }
 
+  /** Brings a line of `text` into view, as `reveal` does, for a match of the app's find in it. */
+  goTo(line: number, text: string): void {
+    this.#hold({ line, offset: Math.round((this.#root?.clientHeight ?? 0) * LINE_AT), text });
+  }
+
+  /** What a line is drawn in; null while it is not. */
+  row(line: number): HTMLElement | null {
+    return this.#shadow()?.querySelector<HTMLElement>(`[data-content] [data-line="${String(line)}"]`) ?? null;
+  }
+
   /** The rows are about to be laid out another way. */
   keep(): void {
     if (this.#text === undefined) return;
@@ -130,7 +142,7 @@ export class PlaceKeeper {
   /** The place the reader is at, also when the box was scrolled on since it was noted, a frame ago at most. */
   #now(): Place {
     const root = this.#root;
-    const place = this.#target ?? this.#place;
+    const place = { ...this.#place, ...this.#target, left: this.#target?.left ?? this.#place.left };
     // At its end the box may have been moved by a text that got shorter.
     if (!root || root.scrollTop >= root.scrollHeight - root.clientHeight - 1) return place;
     return { ...place, offset: place.offset - (root.scrollTop - this.#at) };
@@ -158,7 +170,7 @@ export class PlaceKeeper {
     if (!root || !target || target.text !== this.#text) return;
     target.until ??= performance.now() + HOLD_MS;
     const shadow = this.#shadow();
-    const row = shadow?.querySelector<HTMLElement>(`[data-content] [data-line="${String(target.line)}"]`);
+    const row = this.row(target.line);
     const from = root.scrollTop;
     if (row) {
       const offset = row.getBoundingClientRect().top - root.getBoundingClientRect().top;
@@ -170,7 +182,7 @@ export class PlaceKeeper {
     else root.scrollTop = (this.#file?.getLinePosition(target.line)?.top ?? 0) - target.offset;
     this.#at = root.scrollTop;
     const code = shadow?.querySelector("[data-code]");
-    if (code) code.scrollLeft = target.left;
+    if (code && target.left !== undefined) code.scrollLeft = target.left;
     this.#stable = row && Math.abs(root.scrollTop - from) < 1 ? this.#stable + 1 : 0;
     if (this.#stable < STABLE_FRAMES && performance.now() < target.until) {
       this.#frame = requestAnimationFrame(this.#step);

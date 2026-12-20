@@ -4,6 +4,7 @@ import type { ThreadView } from "@/api/threads";
 import { useCommandsStore } from "@/stores/commands";
 import { contextKey, getUiContext } from "@/stores/context";
 import { registerFileFindHost, useFileFindStore, type FileFindHost } from "@/stores/fileFind";
+import { registerPageFindHost, usePageFindStore } from "@/stores/pageFind";
 import { registerTerminalFindHost, useTerminalFindStore } from "@/stores/terminalFind";
 import { useThreadFindStore } from "@/stores/threadFind";
 import { useSubagentViewStore } from "@/stores/subagentView";
@@ -1420,5 +1421,54 @@ describe("the find chords in a File tab", () => {
     press(code(), { key: "f", code: "KeyF", metaKey: true });
     expect(fileOpen()).toBe(false);
     useUiStore.getState().closePalette();
+  });
+});
+
+describe("the find chords on a plugin's page", () => {
+  const list = [cmd({ name: "thread.find", keybindings: ["cmd+f"] }), cmd({ name: "page.find", keybindings: ["cmd+f"] }), cmd({ name: "page.find.next", keybindings: ["cmd+g"] })];
+  let ends: (() => void)[] = [];
+  let tab: HTMLElement;
+  const open = () => Object.keys(usePageFindStore.getState().byPage);
+  const threadOpen = () => "s-1" in useThreadFindStore.getState().byThread;
+  const on = (parent: HTMLElement, tag: string) => {
+    const el = document.createElement(tag);
+    el.tabIndex = -1;
+    parent.append(el);
+    el.focus();
+    return el;
+  };
+
+  beforeEach(() => {
+    tab = document.createElement("div");
+    document.body.append(tab);
+    ends = [installKeybindings(), registerPageFindHost("p1", { root: tab, paneId: null, step: vi.fn(), opened: vi.fn(), finish: vi.fn() })];
+    useThreadsStore.setState({ byId: { "s-1": thread("s-1") }, order: ["s-1"] });
+    useUiStore.getState().select({ kind: "thread", id: "s-1" });
+    useCommandsStore.setState({ commands: list, contextKey: contextKey(getUiContext()) });
+  });
+  afterEach(() => {
+    for (const end of ends) end();
+    document.body.replaceChildren();
+    usePageFindStore.setState({ byPage: {} });
+    useThreadFindStore.setState({ byThread: {} });
+    useThreadsStore.setState({ byId: {}, order: [] });
+    useUiStore.getState().select(HOME);
+  });
+
+  it("are the page's on its tab, and the thread's elsewhere or in a field there", () => {
+    press(on(tab, "div"), { key: "f", code: "KeyF", metaKey: true });
+    expect([open(), threadOpen()]).toEqual([["p1"], false]);
+    usePageFindStore.setState({ byPage: {} });
+    press(on(tab, "input"), { key: "f", code: "KeyF", metaKey: true });
+    expect(open()).toEqual([]);
+    press(on(document.body, "div"), { key: "f", code: "KeyF", metaKey: true });
+    expect([open(), threadOpen()]).toEqual([[], true]);
+  });
+
+  it("are in the palette only while there is such a page on screen", () => {
+    const listed = () => list.filter(inPalette).map((c) => c.name);
+    expect(listed()).toContain("page.find.next");
+    ends.pop()?.();
+    expect(listed()).toEqual(["thread.find"]);
   });
 });

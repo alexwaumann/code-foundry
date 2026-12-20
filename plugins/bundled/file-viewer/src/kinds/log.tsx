@@ -42,7 +42,8 @@ function Log({ content, wrap }: BodyProps) {
   }, []);
   return <>
     {!wrap && <div className="widest" aria-hidden="true"><code>{ansiLine(widest).map((run) => run.text)}</code></div>}
-    <VirtualList className={wrap ? "log wraps" : "log"} label="Log" items={keys} estimateSize={20} renderItem={(_, i) =>
+    <VirtualList className={wrap ? "log wraps" : "log"} label="Log" items={keys} estimateSize={20}
+      getText={(_, i) => ansiLine(lines[i]!).map((run) => run.text).join("")} renderItem={(_, i) =>
       <code>{ansiLine(lines[i]!).map((run, k) => run.style ? <span key={k} style={css(run.style)}>{run.text}</span> : run.text)}{"\n"}</code>} />
   </>;
 }

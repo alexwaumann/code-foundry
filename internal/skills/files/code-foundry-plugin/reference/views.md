@@ -310,3 +310,25 @@ async function load(instance, path) {
   else showError(file.error)
 }
 ```
+
+## Find in a page
+
+The app's find bar (⌘F) searches what a page has drawn, hidden text left out. An element
+that draws only some of its items says what all of them are:
+
+```js
+const stop = view.onFind(listElement, {
+  texts: () => rows.map(row => row.title),      // what each item shows, in order
+  element: index => drawnRows.get(index),       // its element, or null when it is not drawn
+  reveal: index => scrollToRow(index),          // get it drawn: scroll, or open what it is in
+})
+```
+
+With React it is `useFind(ref, items)`, with null for none. `cfView.onFind` is the same in a
+page without modules. The app does the rest: it matches, counts, steps, scrolls to the match and
+highlights it. `texts` is called when the bar opens and after the page changes, so give it what
+you have and do not read more for it. Keep each text as its element draws it, or the match has
+no highlight.
+
+A page can have several such elements. They and the text around them are one search, from top to
+bottom. Of one inside another, the outer one answers for both. One that is hidden or gone is left out.
