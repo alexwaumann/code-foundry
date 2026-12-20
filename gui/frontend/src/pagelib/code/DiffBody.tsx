@@ -375,7 +375,8 @@ function Reader({ instance, name, files, patch, split = false, wrap = false, who
       queueMicrotask(() => { latest.current(); });
       scrolled();
     },
-    ...(expands && { loadDiffFiles }),
+    // Without it the library shows no way to more lines, and throws when it is asked for them all.
+    ...((expands || whole) && { loadDiffFiles }),
     ...(selectable && { enableLineSelection: true, onLineSelectionEnd: (range: SelectedLineRange | null, { item }: { item: { id: string } }) => { if (range) pick(item.id, range, false); else setPicked(null); } }),
   }), [split, wraps, whole, header, keepSideways, keepSelection, keeper, scrolled, expands, loadDiffFiles, selectable, pick]);
 

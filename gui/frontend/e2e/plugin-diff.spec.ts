@@ -249,6 +249,19 @@ test("a patch's files are shown whole, and one that cannot be read is told once"
   expect(await asked()).toBe(2);
 });
 
+test("asking for all lines of a file that cannot give more shows it as it is", async ({ page }) => {
+  await openDiffPage(page);
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  // What a reader left on at a file that could.
+  await show(page, { whole: true, files: [{ path: "icon.png", status: "added", binary: true }] });
+  await expect(fileRow(page, "icon.png")).toContainText("Binary file");
+  await show(page, { files: [{ path: "gone.ts", status: "deleted", patch: "--- a/gone.ts\n+++ /dev/null\n@@ -1 +0,0 @@\n-old\n" }] });
+  await expect(line(page, "gone.ts", 1, "base")).toContainText("old");
+  await ready(page);
+  expect(errors).toEqual([]);
+});
+
 test("the line at the top stays there when the lines around the changes come and go", async ({ page }) => {
   await openDiffPage(page);
   await page.evaluate(([patch, whole]) => {
