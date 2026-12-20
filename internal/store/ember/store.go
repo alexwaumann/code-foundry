@@ -595,9 +595,11 @@ func (s *Store) onThreads() {
 	if s.resetting.Load() {
 		return
 	}
+	// The threads are read with s.mu held: read before, they could be older than an epoch a
+	// boundary recorded meanwhile, and would take the epoch back.
+	s.mu.Lock()
 	snap := s.opts.Threads.Snapshot()
 	now := s.opts.Now()
-	s.mu.Lock()
 	s.blockFailedLocked(snap, now)
 	res, ok := residentOf(snap)
 	if ok && res.Epoch != s.st.Epoch {
