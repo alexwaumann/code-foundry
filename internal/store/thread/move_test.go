@@ -873,14 +873,16 @@ func TestFailedMoveStopsItsStart(t *testing.T) {
 				e.waitFor(s.ID, "starting for the move", func(s Thread) bool { return s.State == StateStarting })
 				// Starting is published while the start is still reserved, before the
 				// runner is in the record: wait for the runner itself.
-				job = nil
-				for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); time.Sleep(5 * time.Millisecond) {
-					if r := e.runnerOf(s.ID); r != nil {
-						job = r.startedFor
-						break
+				// Nothing announces it, so this polls until the test ends.
+				r := e.runnerOf(s.ID)
+				for ; r == nil; r = e.runnerOf(s.ID) {
+					select {
+					case <-t.Context().Done():
+						t.Fatal("the move's start never had a runner")
+					case <-time.After(5 * time.Millisecond):
 					}
 				}
-				if job == nil {
+				if job = r.startedFor; job == nil {
 					t.Fatal("the move's start does not know its move")
 				}
 				defer func() { _ = os.WriteFile(gate, nil, 0o644) }()
@@ -895,9 +897,13 @@ func TestFailedMoveStopsItsStart(t *testing.T) {
 				}
 				return
 			}
-			time.Sleep(settle)
-			if got, _ := e.m.Get(e.ctx(), s.ID); got.State != StateConnected {
-				t.Errorf("a process started by a send stopped: %+v", got)
+			// stopMoveStart asks for its close before it returns, and the first reason asked
+			// for is the one a close keeps: closed now for another reason, the thread says
+			// that reason unless stopMoveStart asked first.
+			const other = "closed by the test"
+			e.runnerOf(s.ID).requestCloseAs(other)
+			if got := e.waitFor(s.ID, "closed", func(s Thread) bool { return s.State == StateDisconnected }); got.DisconnectReason != other {
+				t.Errorf("a process started by a send was stopped as %q: %+v", got.DisconnectReason, got)
 			}
 		})
 	}
