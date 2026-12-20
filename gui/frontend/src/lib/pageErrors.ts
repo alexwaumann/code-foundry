@@ -100,6 +100,14 @@ export function documentErrorOf(msg: Record<string, unknown>, source: ErrorSourc
   return { call, code: "failed", message: textOf(msg, source, 1000), atMs: Date.now() };
 }
 
+/** A failure the document reports, as a page check lists it; null for any other message. */
+export function documentProblemOf({ type, kind, message, where }: Record<string, unknown>, source: ErrorSource): { kind: "script" | "rejection" | "resource"; call: ""; code: ""; message: string; where: string } | null {
+  if ((type !== "cf:view:error" && type !== "cf:view:failed") || typeof message !== "string") return null;
+  if (kind === "load") return { kind: "resource", call: "", code: "", message: "", where: plain(message, 300) };
+  const at = placeOf(where, source);
+  return { kind: kind === "rejection" ? "rejection" : "script", call: "", code: "", message: message === "Script error." && !at ? MUTED : plain(message, 1000), where: at };
+}
+
 /** Every error's occurrences. */
 export function pageErrorCount(list: readonly PageError[]): number {
   return list.reduce((n, e) => n + e.count, 0);

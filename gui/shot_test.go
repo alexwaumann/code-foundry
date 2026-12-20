@@ -78,7 +78,11 @@ func (p *fakeShotPanel) snapshot(clip int, documentID string) <-chan shotPicture
 	p.mu.Lock()
 	id := p.shown
 	if documentID != "" {
-		p.logs = append(p.logs, "snapshot:"+id+" document="+documentID)
+		log := "snapshot:" + id + " document=" + documentID
+		if clip > 0 {
+			log += fmt.Sprintf(" clip=%d", clip)
+		}
+		p.logs = append(p.logs, log)
 	} else if clip > 0 {
 		p.logs = append(p.logs, fmt.Sprintf("snapshot:%s clip=%d", id, clip))
 	} else {

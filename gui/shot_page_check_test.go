@@ -29,6 +29,8 @@ func (p *publishedChecks) publish(_ context.Context, r *v1.PublishShotRequest) e
 // in the report, and no snapshot of a page that did not render.
 func TestShotPageCheck(t *testing.T) {
 	report := PageChecked{Loaded: true, Settled: true, Height: 312, SettleMs: 800, Problems: []PageCheckIssue{{Kind: "script", Message: "x is not defined", Where: "p.html:3:1", Count: 2}}}
+	document := report
+	document.DocumentID = "view-1"
 	tests := []struct {
 		name      string
 		png       bool
@@ -41,6 +43,8 @@ func TestShotPageCheck(t *testing.T) {
 		{name: "report alone", report: report, wantPanel: []string{"open", "show:a 720x2400", "hide"}},
 		{name: "report and the frame's snapshot", png: true, report: report,
 			wantPanel: []string{"open", "show:a 720x2400", "snapshot:a clip=312", "hide"}, wantPNG: "png:a"},
+		{name: "a self-contained page's own view is in its snapshot", png: true, report: document,
+			wantPanel: []string{"open", "show:a 720x2400", "snapshot:a document=view-1 clip=312", "hide"}, wantPNG: "png:a"},
 		{name: "a snapshot that fails is said in the report", png: true, report: report,
 			picture:   func(string) shotPicture { return shotPicture{err: errors.New("no image")} },
 			wantPanel: []string{"open", "show:a 720x2400", "snapshot:a clip=312", "hide"}, wantShot: "the snapshot failed: no image"},

@@ -144,6 +144,8 @@ type PageChecked struct {
 	StorageWrites int              `json:"storageWrites"`
 	Calls         int              `json:"calls"`
 	Failure       string           `json:"failure"`
+	// DocumentID is the view a self-contained page ran in, beside the shot page's own.
+	DocumentID string `json:"documentId,omitempty"`
 }
 
 // PageCheckIssue is one problem a page check saw.
@@ -337,7 +339,7 @@ func (s *ShotService) checked(jctx, ctx context.Context, job shotJob, got shotAn
 			report.ShotError = "the page was not rendered"
 		} else {
 			select {
-			case pic := <-s.panel.snapshot(got.checked.Height, ""):
+			case pic := <-s.panel.snapshot(got.checked.Height, got.checked.DocumentID):
 				if pic.err != nil {
 					report.ShotError = "the snapshot failed: " + pic.err.Error()
 				} else {

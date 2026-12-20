@@ -62,6 +62,22 @@ or toasts). It waits up to 2 s for the threads list before the page starts.
 File tab); a page the user allowed acts with no thread. A page no thread owns and the user
 has not allowed is refused before anything renders: it would run without the bridge.
 
+## A self-contained page (2026-12-20)
+
+A page that starts with `<!-- cf:artifact v1 -->` runs in a view of its own, with the SDK's
+modules and `cfView`. A check put it in the card's frame like any other page, where neither
+exists, and called a page that works broken. The stage now mounts `ArtifactView` for it, as
+`DedicatedHtml` does, so the shot window gets the native page router for page checks too.
+
+- `components/files/artifactCheck.ts` hears the page through its port: each call and its
+  answer, and what the client says of itself. Nothing is ever "present", so nothing acts.
+- The snapshot says `capture`, which the client already has for pictures of plugin pages: it
+  reports every failure, answers a ping with its height, and says which calls it refused itself.
+- The frame takes the page's height once. A page as tall as its window plus a margin would
+  otherwise grow with every ping.
+- The report carries `documentId`, with which the host puts the page's own view in the PNG. The
+  composite takes the clipped rect, which a plugin surface's picture never has.
+
 ## No side effects beyond the page's own load
 
 - The check's frame is never "present" (no click, no key): a verb that changes something is

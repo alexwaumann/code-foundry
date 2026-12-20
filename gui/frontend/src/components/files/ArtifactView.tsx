@@ -11,9 +11,11 @@ import { frameChordOf } from "@/keys/frameKeys";
 import { NEEDS_UPDATE } from "@/lib/outdatedPage";
 import { addPageError, documentErrorOf, type PageError } from "@/lib/pageErrors";
 import { useActiveTheme } from "@/lib/theme";
+import type { PageCheckTap } from "@/lib/pageCheck";
 import { cn } from "@/lib/utils";
 import { artifactOwner, useCacheablePage } from "@/shell/pageCache";
 import { useShellPane } from "@/shell/paneContext";
+import { checkedPort } from "./artifactCheck";
 import { ArtifactResources } from "./artifactResources";
 import { focusOwnPane, forwardFrameChord, replayKey } from "./frameInput";
 import type { HtmlFrame } from "./HtmlFrame";
@@ -22,7 +24,11 @@ import { FileEmptyState, FileLoading } from "./states";
 
 const ThreadDialog = lazy(() => import("@/components/plugin/ThreadDialog"));
 
-type Props = ArtifactDocument & { cacheTabId?: string | undefined } & Pick<ComponentProps<typeof HtmlFrame>, "name" | "testId" | "className" | "onKey" | "onPageErrors" | "onOutdated" | "updateDismissed">;
+type Props = ArtifactDocument & {
+  cacheTabId?: string | undefined;
+  /** A page check's tap: the page stays up whatever fails, and nothing of it acts. Set for the view's life. */
+  check?: PageCheckTap;
+} & Pick<ComponentProps<typeof HtmlFrame>, "name" | "testId" | "className" | "onKey" | "onPageErrors" | "onOutdated" | "updateDismissed">;
 
 /** The first line of a self-contained page, with what it is written for. One without that is from an earlier version. */
 const marker = /^\s*<!-- cf:artifact( v1)? -->/;
@@ -31,14 +37,14 @@ const asks = new Set(["cf:view:read", "cf:view:watchResource", "cf:view:invoke",
 
 /** Keyed by the host's verified edition. Never fall back to the preview URL
  * on failure. Every retry creates a separate channel and document. */
-export function ArtifactView({ path, artifactId, documentId, cacheTabId, name, testId, className, onKey, onPageErrors, onOutdated, updateDismissed }: Props) {
+export function ArtifactView({ path, artifactId, documentId, cacheTabId, name, testId, className, onKey, onPageErrors, onOutdated, updateDismissed, check }: Props) {
   const pane = useShellPane();
   const { prompt: askThread, request: threadDialog } = useThreadPrompt();
   const hidden = !!pane?.background;
   const paneId = pane?.paneId ?? null;
   const [retry, setRetry] = useState(0);
-  const [entry, setEntry] = useState<{ source: string; outdated: boolean } | { error: string }>();
-  const session = useRef<{ port: PageHandle; resources: ArtifactResources } | null>(null);
+  const [entry, setEntry] = useState<{ source: string; before: number; outdated: boolean } | { error: string }>();
+  const session = useRef<{ port: PageHandle; resources: ArtifactResources; checked?: ReturnType<typeof checkedPort> | undefined } | null>(null);
   const [ready, setReady] = useState<PageHandle | null>(null);
   // The page asked to keep working while its tab is hidden.
   const [background, setBackground] = useState(false);
@@ -57,12 +63,15 @@ export function ArtifactView({ path, artifactId, documentId, cacheTabId, name, t
       const html = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
       const [first, written] = marker.exec(html) ?? [];
       if (!first) throw new Error("This document has changed.");
-      setEntry({ source: documentSource(html, { artifact: true, outdated: !written }), outdated: !written });
+      const source = documentSource(html, { artifact: true, outdated: !written });
+      setEntry({ source, before: source.slice(0, -html.length).split("\n").length - 1, outdated: !written });
     }).catch((error: unknown) => {
-      if (!signal.aborted) setEntry({ error: errorMessage(error) });
+      if (signal.aborted) return;
+      setEntry({ error: errorMessage(error) });
+      check?.fail(`Could not render this page: ${errorMessage(error)}`);
     });
     return () => { controller.abort(); };
-  }, [path, artifactId, documentId, retry]);
+  }, [path, artifactId, documentId, retry, check]);
 
   // The uncaught failures this document survived.
   const errors = useRef<readonly PageError[]>([]);
@@ -73,6 +82,7 @@ export function ArtifactView({ path, artifactId, documentId, cacheTabId, name, t
     errors.current = list;
     errorsRef.current?.(list);
   }, []);
+  const before = entry && "before" in entry ? entry.before : 0;
   const attach = useCallback((port: PageHandle | null) => {
     session.current?.resources.close();
     setBackground(false);
@@ -87,10 +97,12 @@ export function ArtifactView({ path, artifactId, documentId, cacheTabId, name, t
         setRetry(n => n + 1);
       }, () => {});
     };
-    session.current = port ? { port, resources: new ArtifactResources(document, port, lost, { prompt: askThread }) } : null;
+    const checked = port && check ? checkedPort(port, check, { entry: name, before }) : undefined;
+    checked?.attach();
+    session.current = port ? { port, checked, resources: new ArtifactResources(document, checked?.port ?? port, lost, { prompt: askThread }) } : null;
     setReady(null);
     report([]);
-  }, [path, artifactId, documentId, askThread, report]);
+  }, [path, artifactId, documentId, askThread, report, check, name, before]);
   useLayoutEffect(() => {
     session.current?.resources.setHidden(hidden, active);
   }, [hidden, active, ready]);
@@ -100,14 +112,19 @@ export function ArtifactView({ path, artifactId, documentId, cacheTabId, name, t
       type: "cf:view:snapshot", instance: "artifact", version: 1, model: {},
       theme: theme.slots, scheme: theme.scheme,
       reads: artifactReads, commands: artifactActions, actions: [], requests: [],
+      ...(check && { capture: true }),
     }, "*");
-  }, [ready, theme]);
+  }, [ready, theme, check]);
 
   const outdated = !!entry && "outdated" in entry && entry.outdated;
   const outdatedRef = useRef(onOutdated);
   useEffect(() => { outdatedRef.current = onOutdated; });
   useEffect(() => () => { outdatedRef.current?.(false); }, []);
-  const fail = () => {
+  const fail = (reason?: string) => {
+    if (check) {
+      check.fail(`Could not render this page: ${reason ?? "it stopped"}`);
+      return;
+    }
     // What it imports may be gone.
     if (outdated) onOutdated?.(true);
     setEntry({ error: "The artifact stopped. Retry to reload it." });
@@ -117,6 +134,7 @@ export function ArtifactView({ path, artifactId, documentId, cacheTabId, name, t
     if (!current || origin !== "null" || typeof data !== "object" || !data) return;
     const { port } = current;
     const msg = data as Record<string, unknown>;
+    if (current.checked?.hear(msg)) return;
     if (msg.type === "cf:view:ready") setReady(port);
     else if (msg.type === "cf:view:failed") fail();
     else if (msg.type === "cf:view:background") setBackground(true);
@@ -153,7 +171,7 @@ export function ArtifactView({ path, artifactId, documentId, cacheTabId, name, t
       <NativePage
         srcDoc={entry.source} name={name} testId={testId} backgrounded={hidden} blocked={!ready || !!threadDialog}
         scheme={theme.scheme} background={theme.slots["--cf-surface"] ?? "Canvas"}
-        attach={attach} onMessage={receive} onLoad={() => {}} onEnter={() => { focusOwnPane(paneId); }} onFailed={fail}
+        attach={attach} onMessage={receive} onLoad={() => { check?.loaded(); }} onEnter={() => { focusOwnPane(paneId); }} onFailed={fail}
       />
       {/* The native page has nothing to draw while a remote script holds it up. */}
       {!ready && <div className="absolute inset-0 flex bg-cf-surface"><FileLoading /></div>}
