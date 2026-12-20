@@ -11,6 +11,7 @@ import type { UiContext } from "../src/gen/codefoundry/v1/command_pb";
 import { PluginState, SurfacePhase, type SurfaceUpdateSchema, type SurfaceViewSchema } from "../src/gen/codefoundry/v1/plugin_pb";
 import { Hub } from "./hub";
 import { goQuote } from "./invoke";
+import { operationsOf } from "./pluginPages";
 
 export type SurfaceUpdateInit = MessageInitShape<typeof SurfaceUpdateSchema>;
 type ViewInit = MessageInitShape<typeof SurfaceViewSchema>;
@@ -112,7 +113,7 @@ const BACKENDS: Record<string, Backend> = {
       key: "status",
       title: "Minimal",
       summary: `Count is ${String(i.count)}`,
-      model: { thread: i.threadId, opened: new Date(i.openedAt).toISOString(), count: i.count },
+      model: { opened: new Date(i.openedAt).toISOString(), count: i.count },
       actions: [{ key: "count", label: "Count" }, ...(i.count > 0 ? [{ key: "reset", label: "Reset" }] : [])],
       requests: ["set-count"],
     }),
@@ -194,7 +195,7 @@ export class SurfaceInstance {
     this.count = 0;
     this.openedAt = Date.now();
     this.pageErrors = [];
-    this.extras = { pageAssets: b.files, preferencesId: `page:${this.key}` };
+    this.extras = { pageAssets: { ...b.files, ...operationsOf(this.threadId) }, preferencesId: `page:${this.key}` };
     this.render();
   }
 

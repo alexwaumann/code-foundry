@@ -59,7 +59,7 @@ func errorCodes() []string {
 	return codes
 }
 
-// pageOperations are the operations a frontend-only page has (pageapi.Operations), with
+// pageOperations are the operations a page has (pageapi.Operations), with
 // the arguments each takes.
 func pageOperations() string {
 	var b strings.Builder

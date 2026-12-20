@@ -8,6 +8,8 @@ export type PageHandle = {
   id: string;
   post: (data: unknown, target: string) => void;
   present: () => boolean;
+  /** The real input that this message came just after, another number for each, 0 for none (PageGesture.allows). */
+  press: () => number;
   element: HTMLElement;
   focusShell: () => void;
   evict: () => void;
@@ -17,7 +19,7 @@ export type PageHandle = {
 };
 
 type Packet = { type: "navigate" | "missing"; url: string } | { type: "failed"; reason?: string } | { type: "ready" | "load" | "enter" | "leave" } | { type: "message"; json: string; origin: string };
-type Delivery = { id: string; packet: Packet; present: boolean };
+type Delivery = { id: string; packet: Packet; present: boolean; press?: number };
 
 function bounds(el: Element) {
   const { x, y, width: w, height: h } = el.getBoundingClientRect();
@@ -150,12 +152,13 @@ export function NativePage(props: ({
     let gone = false;
     const write = (packet: Record<string, unknown>) => { if (!gone) channel.postMessage({ ...packet, id }); };
     send.current = write;
-    let present = false;
+    let present = false, press = 0;
     attach({
       id,
       element: el,
       post: (data, target) => { write({ type: "post", data, target }); },
       present: () => present,
+      press: () => press,
       focusShell: () => { write({ type: "shell" }); },
       // A document of a group is left for the next tab as it is, and not its process alone.
       evict: () => { if (packageSession && !group) write({ type: "evict" }); },
@@ -194,10 +197,12 @@ export function NativePage(props: ({
           // Native focus is sampled for this delivery only, never cached for
           // the next request. Origin, nonce and command checks live in HtmlFrame.
           present = delivery.present && !current.current.blocked && !current.current.backgrounded;
+          press = present && delivery.press || 0;
           try {
             current.current.onMessage({ origin: packet.origin, data: JSON.parse(packet.json) as unknown });
           } finally {
             present = false;
+            press = 0;
           }
       }
     };

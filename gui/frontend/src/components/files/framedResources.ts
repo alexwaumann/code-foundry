@@ -30,13 +30,13 @@ const ends = { read: "cf:view:cancelRead", watch: "cf:view:unwatchResource", inv
 
 /** `answer` hears together what came together. `lost` hears that the page at `path` (PageAccess.path) is not trusted any more. */
 export function framedResources(path: string, answer: (values: ResourceValue[]) => void, lost: () => void, gate?: QuestionGate, prompt?: ThreadPrompt): FramedResources {
-  let last = 0;
+  let last = 0, presses = 0;
   const calls = new Map<number, { id: CallId; kind: ResourceCall["kind"] }>();
   const numbers = new Map<CallId, number>();
   const resources = new ArtifactResources({ path, artifactId: "", documentId: "" }, {
     // Another for every document: what its reads get while it is open ends with it.
     id: frameNonce(),
-    present: () => true,
+    press: () => ++presses,
     post: (data) => {
       type Value = Omit<ResourceValue, "id"> & { id: number };
       const one = data as Value & { values?: Value[] };

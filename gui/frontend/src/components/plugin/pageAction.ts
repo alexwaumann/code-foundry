@@ -76,21 +76,26 @@ function either(a: AbortSignal, b: AbortSignal): AbortSignal {
 
 /** Ends an action of a page: asks the user what the daemon asks, and does in this window what
  * the daemon leaves to it. The page gets the result and learns neither the question nor the
- * destination. Its promise stays pending until then. `shown` ends what needs the page on screen. */
-export async function endAction(command: string, reply: PageReply, life: AbortSignal, answer: Answer, { prompt, gate = ask => ask(), shown }: { prompt?: ThreadPrompt | undefined; gate?: QuestionGate | undefined; shown?: AbortSignal | undefined } = {}): Promise<PageResult<unknown>> {
+ * destination. Its promise stays pending until then. `shown` ends what needs the page on screen. `agreed`
+ * hears the user's yes. */
+export async function endAction(command: string, reply: PageReply, life: AbortSignal, answer: Answer, { prompt, gate = ask => ask(), shown, agreed: onAgreed }: { prompt?: ThreadPrompt | undefined; gate?: QuestionGate | undefined; shown?: AbortSignal | undefined; agreed?: (() => void) | undefined } = {}): Promise<PageResult<unknown>> {
   const signal = shown ? either(life, shown) : life;
   let done = reply;
   const { question } = reply;
   if (question) {
     if (!question.id || !reply.asked) throw new Error("Invalid action confirmation");
     let agreed: PageReply | undefined;
+    const agree = () => {
+      onAgreed?.();
+      return answer.agree();
+    };
     const stopped = await gate(() => question.thread
-      ? pickThread(question, signal, async () => { agreed = await answer.agree(); }, prompt)
+      ? pickThread(question, signal, async () => { agreed = await agree(); }, prompt)
       : confirmAction(command, question, signal));
     if (!agreed && (stopped || signal.aborted)) answer.withdraw();
     if (stopped) return stopped;
     if (!agreed && signal.aborted) return cancelled;
-    done = agreed ?? await answer.agree();
+    done = agreed ?? await agree();
     if (done.question || done.asked) throw new Error("Action needs another confirmation");
   }
   // What it says of itself with an exit code, which a terminal shows, is a failure here.

@@ -1,11 +1,11 @@
 import { lazy, Suspense, useCallback, useContext, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { pageCachePolicy, useCacheablePage } from "@/shell/pageCache";
-import { frameNonce } from "@/lib/bridge";
 import { bindTabMenu, parseMenu, type PageMenuItem } from "./tabMenu";
 import { PageStreams } from "./pageStreams";
 import { PageWatches } from "./pageWatches";
 import { PagePrefetches } from "./pagePrefetches";
 import { PageFetches } from "./pageFetch";
+import { PageGesture } from "./pageGesture";
 import { credentialArgs } from "./credentialArgs";
 import { notSelected, selectedFields } from "./selectedFields";
 import { credentialFetch, pageCredential } from "@/api/pageCredential";
@@ -16,7 +16,7 @@ import { usePageReport } from "./usePageReport";
 import { isNavigation } from "./pageAction";
 import { useThreadPrompt } from "./useThreadPrompt";
 import { callFrontend, requestPageBackend, type PluginPage } from "@/api/plugin";
-import { cancelled, failed, inBackend, noGesture, pageFailure, tooManyCalls } from "@/api/pageFailure";
+import { cancelled, failed, noGesture, pageFailure, tooManyCalls } from "@/api/pageFailure";
 import { watchFrontendResources } from "@/api/pageWatches";
 import { errorMessage } from "@/api/stream";
 import { NativePage, type PageHandle, type PageMessage } from "@/components/files/NativePage";
@@ -129,7 +129,7 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
   const canDictate = !!page.preferencesId && !capture && dictation.available;
   const handle = useRef<PageHandle | null>(null);
   const [menu, setMenu] = useState<{ port: PageHandle; revision: number; items: PageMenuItem[] }>();
-  const selection = useRef<{ port: PageHandle; token: string; until: number; version: number; fromMenu: boolean } | null>(null);
+  const [gesture] = useState(() => new PageGesture());
   const [ready, setReady] = useState<PageHandle | null>(null);
   const [waiting, setWaiting] = useState(false);
   // A document from another tab still shows what that one had. It is covered until it has drawn
@@ -151,20 +151,19 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
     setFresh(true);
   }, [onFail]);
   const id = page.preferencesId;
-  useLayoutEffect(() => () => { selection.current = null; }, [ready, hidden, capture, version]);
+  useLayoutEffect(() => () => { gesture.reset(); }, [gesture, ready, hidden, capture, opened]);
   useLayoutEffect(() => {
     if (!menu?.items.length || hidden || capture || covered || !ready || menu.port !== ready) return;
     const remove = bindTabMenu(tabId, "contribution", {
       items: menu.items, owner: provider ?? caller ?? instance,
       select(key) {
         if (handle.current !== ready) return;
-        const token = frameNonce();
-        selection.current = { port: ready, token, until: performance.now() + 1500, version, fromMenu: true };
-        ready.post({ type: "cf:view:tabSelected", revision: menu.revision, id: key, selection: token }, "*");
+        gesture.pick();
+        ready.post({ type: "cf:view:tabSelected", revision: menu.revision, id: key }, "*");
       },
     });
-    return () => { remove(); if (selection.current?.fromMenu) selection.current = null; };
-  }, [tabId, menu, hidden, capture, covered, ready, caller, provider, instance, version]);
+    return remove;
+  }, [tabId, menu, hidden, capture, covered, ready, caller, provider, instance, gesture]);
   const shared = useSharedPreferences(instance);
   const [sharedSeq, setSharedSeq] = useState(0);
   const saved = useRef<unknown>(tabState(identity)?.state ?? null);
@@ -440,14 +439,6 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
       }
       return;
     }
-    // Tab picks and dialog confirmations originate in the shell. Consume one receipt for
-    // this exact visible document. All ordinary grant checks still apply.
-    function gesture() {
-      const pick = selection.current;
-      if (!pick || pick.token !== msg.selection) return port?.present();
-      selection.current = null;
-      return (msg.type !== "cf:view:dialog" || pick.fromMenu) && pick.port === port && !hidden && !capture && pick.version === version && performance.now() <= pick.until;
-    }
     if (msg.type === "cf:view:pong") {
       if (probe.current?.id === msg.id) probe.current = null;
       return;
@@ -459,7 +450,7 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
       }
       return;
     }
-    if (prefetches.receive(msg, port, !id || capture || hidden || msg.version !== version ? null
+    if (prefetches.receive(msg, port, !id || capture || hidden || (msg.version !== version && !page.packaged) ? null
       : (command, argsJson) => callFrontend({ instance, binding: id, version, command, argsJson, readOnly: true, prefetch: true }, AbortSignal.timeout(15000)))) return;
     if (msg.type === "cf:view:unwatchResource" || msg.type === "cf:view:cancelRead" || msg.type === "cf:view:cancelInvoke") {
       if (typeof msg.id !== "number") return;
@@ -485,6 +476,8 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
       if (typeof seq !== "number" || !Number.isSafeInteger(seq) || calls.current.has(seq)) return;
       const watch = msg.type === "cf:view:watchResource";
       const hostRead = watch || msg.type === "cf:view:read";
+      // What it asks the app itself goes on while its backend sends it other models.
+      const ownCall = hostRead || msg.type === "cf:view:invoke";
       if (resources.current?.has(seq)) return;
       const respond = (result: PageResult<unknown>) => {
         if (handle.current === port) port.post({ type: watch ? "cf:view:resource" : "cf:view:response", id: seq, result }, "*");
@@ -501,7 +494,6 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
         || (credential ? !!input && /^[A-Za-z0-9._-]{1,128}$/.test(command) : !!allowed?.includes(command)));
       const given = !!args && typeof args === "object" && !Array.isArray(args) ? args : null;
       const refused = !id ? noCalls
-        : !backend && !known && !credential && !page.bundle?.reads?.length ? inBackend(command, readOnly)
         : !known || !given ? failed("invalid", credential
           ? "a key is named with up to 128 letters, digits, dots, hyphens and underscores, and its request takes one URL"
           : `this plugin has no ${backend ? "request" : readOnly ? "read" : "action"} ${JSON.stringify(command)} for its pages`)
@@ -509,11 +501,11 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
         : hidden && !readOnly ? failed("unavailable", "this runs only while the page's tab is on screen")
         : windowPrompt && (dictation.request || dialog) || dictate && (dialog || windowDialog.request) ? failed("unavailable", "another dialog is open")
         : dictate && !canDictate ? failed("unavailable", "dictation is not available")
-        : !readOnly && !(credential || dictate ? port.present() : gesture()) ? noGesture
+        : !readOnly && !gesture.allows(port.press()) ? noGesture
         : !watch && calls.current.size >= 8 ? tooManyCalls
         : entry?.error ? failed("unavailable", entry.error)
         : entry?.phase !== "live" || entry.instance !== instance || entry.page?.preferencesId !== id ||
-          entry.version !== version || msg.version !== version ? failed("unavailable", "the plugin has just changed: call again")
+          (entry.version !== version || msg.version !== version) && !(ownCall && page.packaged) ? failed("unavailable", "the plugin has just changed: call again")
         : null;
       if (refused || !id || !given || typeof command !== "string") {
         respond(refused ?? noCalls);
@@ -525,7 +517,7 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
         return;
       }
       const argsJson = JSON.stringify(args);
-      const request = { instance, binding: id, version, argsJson, ...fields };
+      const request = { instance, binding: id, version: entry?.version ?? version, argsJson, ...fields };
       // A page in a capture draws the first value of each and takes no other (pageClient.js).
       if (watch) {
         resources.current ??= new PageWatches(feeds, {
@@ -539,6 +531,8 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
       const asks = msg.type === "cf:view:invoke" ? new AbortController() : undefined;
       const call: PageCall = { controller, readOnly, asks, navigates: !!asks && isNavigation(command) };
       calls.current.set(seq, call);
+      const acts = readOnly ? undefined : gesture.start();
+      let declined = false;
       const began = Date.now();
       const promise: Promise<PageResult<unknown>> = windowPrompt ? windowDialog.open(command, args, controller.signal)
         : dictate ? dictation.start(controller.signal) : input?.url
@@ -547,9 +541,11 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
         ? pageCredential(port.id, instance, id, command, !readOnly, controller.signal, input?.origin)
         : backend
         ? requestPageBackend({ instance, binding: id, version, name: command, inputJson: argsJson, context: usePluginSurfacesStore.getState().watches[watchKey]?.context }, controller.signal)
-        : runFrontendCall({ ...request, command, readOnly, ...(!readOnly && msg.yes === true && { yes: true }) }, controller.signal, prompt, asks?.signal);
+        : runFrontendCall({ ...request, command, readOnly, ...(!readOnly && msg.yes === true && { yes: true }) }, controller.signal, prompt, asks?.signal, acts?.agreed);
       void promise
         .then(async result => {
+          declined = !result.ok && result.code === "declined";
+          if (result.ok && (windowPrompt || dictate || credential)) acts?.agreed();
           if (call.left) {
             tellEnd(command, provider ?? caller ?? page.title, result);
             return;
@@ -560,21 +556,18 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
             await resources.current?.settled(began, backend ? undefined : command);
           }
           if (controller.signal.aborted) return;
-          if (windowPrompt && result.ok && handle.current === port) {
-            const token = frameNonce();
-            selection.current = { port, token, until: performance.now() + 1500, version: mounted.current.version, fromMenu: false };
-            port.post({ type: "cf:view:response", id: seq, result, selection: token }, "*");
-          } else respond(result);
+          respond(result);
           if (!result.ok) return;
           if (msg.type !== "cf:view:invoke") return;
           if (inHostTab && command === "pr.revert" && page.bundle?.commands?.includes("pr.show")) {
-            void followRevert(request, page.model, given, result.data, controller.signal);
+            void followRevert(request, given, result.data, controller.signal);
           }
         }, (err: unknown) => {
           if (call.left) tellEnd(command, provider ?? caller ?? page.title, pageFailure(err));
           else if (!controller.signal.aborted) respond(pageFailure(err));
         })
         .finally(() => {
+          acts?.end(declined);
           if (calls.current.get(seq)?.controller === controller) calls.current.delete(seq);
         });
       return;
@@ -612,18 +605,19 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
     const { watches, pending } = usePluginSurfacesStore.getState();
     const entry = watches[watchKey];
     if (
-      !gesture() || entry?.phase !== "live" || entry.error || entry.instance !== instance ||
+      !gesture.allows(port.press()) || entry?.phase !== "live" || entry.error || entry.instance !== instance ||
       entry.version !== version || msg.version !== version || typeof msg.key !== "string" ||
       pending[watchKey]?.[msg.key] || !entry.page?.actions?.includes(msg.key)
     ) {
       reply(false);
       return;
     }
+    const acts = gesture.start();
     const began = Date.now();
     void runPageAction(watchKey, msg.key).then(async ok => {
       if (ok) await resources.current?.settled(began);
       reply(ok);
-    });
+    }).finally(() => { acts.end(); });
   }
 
   return (

@@ -3581,8 +3581,9 @@ type FrontendPage struct {
 	Entry       string                    `protobuf:"bytes,1,opt,name=entry,proto3" json:"entry,omitempty"`
 	Files       map[string]*FrontendAsset `protobuf:"bytes,2,rep,name=files,proto3" json:"files,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
 	ContextJson string                    `protobuf:"bytes,3,opt,name=context_json,json=contextJson,proto3" json:"context_json,omitempty"`
-	Reads       []string                  `protobuf:"bytes,6,rep,name=reads,proto3" json:"reads,omitempty"`
-	Commands    []string                  `protobuf:"bytes,7,rep,name=commands,proto3" json:"commands,omitempty"`
+	// The page operations that the page may run.
+	Reads    []string `protobuf:"bytes,6,rep,name=reads,proto3" json:"reads,omitempty"`
+	Commands []string `protobuf:"bytes,7,rep,name=commands,proto3" json:"commands,omitempty"`
 	// Host-only identity of this running installation and immutable package.
 	// Empty disables native view reuse. Never a substitute for a page binding.
 	PackageSession string `protobuf:"bytes,8,opt,name=package_session,json=packageSession,proto3" json:"package_session,omitempty"`
@@ -6943,9 +6944,12 @@ func (x *UninstallPluginResponse) GetRemovedThreadIds() []string {
 
 // Public files of an executable-backed WebKit page on WatchSurface.
 type PageAssets struct {
-	state         protoimpl.MessageState    `protogen:"open.v1"`
-	Entry         string                    `protobuf:"bytes,1,opt,name=entry,proto3" json:"entry,omitempty"`
-	Files         map[string]*FrontendAsset `protobuf:"bytes,2,rep,name=files,proto3" json:"files,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	state protoimpl.MessageState    `protogen:"open.v1"`
+	Entry string                    `protobuf:"bytes,1,opt,name=entry,proto3" json:"entry,omitempty"`
+	Files map[string]*FrontendAsset `protobuf:"bytes,2,rep,name=files,proto3" json:"files,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	// As in FrontendPage.
+	Reads         []string `protobuf:"bytes,3,rep,name=reads,proto3" json:"reads,omitempty"`
+	Commands      []string `protobuf:"bytes,4,rep,name=commands,proto3" json:"commands,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -6990,6 +6994,20 @@ func (x *PageAssets) GetEntry() string {
 func (x *PageAssets) GetFiles() map[string]*FrontendAsset {
 	if x != nil {
 		return x.Files
+	}
+	return nil
+}
+
+func (x *PageAssets) GetReads() []string {
+	if x != nil {
+		return x.Reads
+	}
+	return nil
+}
+
+func (x *PageAssets) GetCommands() []string {
+	if x != nil {
+		return x.Commands
 	}
 	return nil
 }
@@ -7942,11 +7960,13 @@ const file_codefoundry_v1_plugin_proto_rawDesc = "" +
 	"\x17UninstallPluginResponse\x12\x18\n" +
 	"\aremoved\x18\x01 \x01(\tR\aremoved\x12\x16\n" +
 	"\x06purged\x18\x02 \x03(\tR\x06purged\x12,\n" +
-	"\x12removed_thread_ids\x18\x03 \x03(\tR\x10removedThreadIds\"\xb8\x01\n" +
+	"\x12removed_thread_ids\x18\x03 \x03(\tR\x10removedThreadIds\"\xea\x01\n" +
 	"\n" +
 	"PageAssets\x12\x14\n" +
 	"\x05entry\x18\x01 \x01(\tR\x05entry\x12;\n" +
-	"\x05files\x18\x02 \x03(\v2%.codefoundry.v1.PageAssets.FilesEntryR\x05files\x1aW\n" +
+	"\x05files\x18\x02 \x03(\v2%.codefoundry.v1.PageAssets.FilesEntryR\x05files\x12\x14\n" +
+	"\x05reads\x18\x03 \x03(\tR\x05reads\x12\x1a\n" +
+	"\bcommands\x18\x04 \x03(\tR\bcommands\x1aW\n" +
 	"\n" +
 	"FilesEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x123\n" +

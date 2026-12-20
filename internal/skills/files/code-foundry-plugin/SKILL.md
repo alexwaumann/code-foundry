@@ -16,8 +16,9 @@ linked (`thread`) surfaces can coexist. Read `reference/pages.md` before buildin
   are optional. Prefer `@cf/ui` controls in React.
 - **Frontend with a backend.** Add an executable for integrations,
   credentials, commands and long-running work. The default starter uses
-  Go ({{cf.version}}) and a packaged frontend. Publish data and available
-  operations with `Host.UpdatePage`. Backend-only plugins omit surfaces.
+  Go ({{cf.version}}) and a packaged frontend. The page reads, watches and acts
+  in the app itself, as without a backend. Send it only what the backend adds,
+  with `Host.UpdatePage`. Backend-only plugins omit surfaces.
 
 ## Read only what the task needs
 

@@ -77,10 +77,13 @@ func branch(id uint64, fields ...string) plugin.PageWatch {
 
 // Whatever one value changes for a page is one message, and only for those whose fields it
 // changes. The page of a plugin and a trusted file have the same.
-func TestPageWatches(t *testing.T) {
+func TestPageWatches(t *testing.T) { onBothPages(t, testPageWatches) }
+
+func testPageWatches(t *testing.T, backend bool) {
 	for _, kind := range []string{"plugin", "file"} {
 		t.Run(kind, func(t *testing.T) {
 			c := newClock(t)
+			c.backend = backend
 			board, _, _, _ := c.frontendCalls()
 			open := func() (*plugin.PageWatches, error) { return c.m.WatchArtifactResources(t.Context(), "s") }
 			if kind == "plugin" {
@@ -203,7 +206,9 @@ func TestPageWatchesLimit(t *testing.T) {
 }
 
 // A page's watches end with its stream and with the page, and nothing is followed for it then.
-func TestPageWatchesEnd(t *testing.T) {
+func TestPageWatchesEnd(t *testing.T) { onBothPages(t, testPageWatchesEnd) }
+
+func testPageWatchesEnd(t *testing.T, backend bool) {
 	for who, end := range map[string]func(e *env, leave, closeTab func()) error{
 		"its stream": func(_ *env, leave, _ func()) error { leave(); return nil },
 		"its tab":    func(_ *env, _, closeTab func()) error { closeTab(); return nil },
@@ -212,6 +217,7 @@ func TestPageWatchesEnd(t *testing.T) {
 		t.Run(who, func(t *testing.T) {
 			var calls atomic.Int32
 			e := withBranches(t, numbered(&calls))
+			e.backend = backend
 			_, detail, tab, _ := e.frontendCalls()
 			ctx, leave := context.WithCancel(t.Context())
 			defer leave()

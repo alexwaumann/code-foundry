@@ -88,7 +88,7 @@ yes, `host-api.md`).
 
 An executable runs any host command in `reference/host-commands.md` and
 `reference/host-commands-thread-view.md` with `Host.Invoke`. Only the `plugin.<verb>`
-management commands are refused. A frontend-only plugin's pages, and an executable for its own,
+management commands are refused. A plugin's pages, and an executable for its own data,
 follow the app through the page operations, which they read and watch (`reads.md`, `pages.md`, `navigation.md`):
 
 {{cf.pageOperations}}

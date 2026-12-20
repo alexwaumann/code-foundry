@@ -246,8 +246,7 @@ Settings and logs. Never put a value in the key, page model or request.
 </script>
 ```
 
-Call `configure` directly from the click or key press. It counts for 2 seconds and
-one action, so awaiting other work first can lose it. Both take options as their last argument, `{ signal }`,
+Call `configure` from a click or key press, before slow awaits. Both take options as their last argument, `{ signal }`,
 as `read` does. Status also includes any connected origin. A Go backend
 can use `h.Secrets().Get(ctx, "tracker-token")`. Users manage saved keys
 under Settings → Plugins → Secrets.

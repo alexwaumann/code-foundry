@@ -164,12 +164,18 @@ it("tells a command that ended with an exit code as a failure, with what it prin
 
 it("only follows the returned revert for the pinned PR, with a fresh pr.show check", async () => {
   const signal = new AbortController().signal;
-  const model = { repo: "org/repo", number: 7 };
+  const reverted = { repo: "Org/Repo", number: 7 };
+  const shown = (scope: string) => ({ ...req, instance: "review/detail/" + scope });
+  const tab = shown("pr:0123456789ab:org/repo#7");
   api.mockReset().mockRejectedValue(new Error("grant lost"));
-  await followRevert(req, model, { ...model, number: 42 }, { number: 8 }, signal);
-  await followRevert(req, model, model, null, signal);
-  await followRevert(req, model, model, { number: 8 }, AbortSignal.abort());
+  await followRevert(tab, { ...reverted, number: 42 }, { number: 8 }, signal);
+  await followRevert(tab, reverted, null, signal);
+  await followRevert(tab, reverted, { number: 8 }, AbortSignal.abort());
+  await followRevert(shown("thread:s-1"), reverted, { number: 8 }, signal);
   expect(api).not.toHaveBeenCalled();
-  await followRevert(req, model, model, { repo: "other/repo", number: 8 }, signal);
-  expect(api).toHaveBeenCalledExactlyOnceWith({ ...req, command: "pr.show", argsJson: '{"repo":"org/repo","number":8}' }, signal);
+  for (const at of [tab, shown("pr:org/repo#7")]) {
+    api.mockClear();
+    await followRevert(at, reverted, { repo: "other/repo", number: 8 }, signal);
+    expect(api).toHaveBeenCalledExactlyOnceWith({ ...at, command: "pr.show", argsJson: '{"repo":"org/repo","number":8}' }, signal);
+  }
 });

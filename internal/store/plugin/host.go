@@ -198,15 +198,11 @@ func (a *actor) hostInvoke(ctx context.Context, params json.RawMessage) (any, er
 
 // caller is the plugin as the one that runs a command, in the context of one of its tabs.
 func (a *actor) caller(in pluginsdk.UiContext) actionCaller {
-	by := actionCaller{actor: a, context: command.Context{
+	return actionCaller{actor: a, context: command.Context{
 		ActiveThreadID: in.ThreadID, ActiveProjectID: in.ProjectID, ActiveWorktreePath: in.WorktreePath,
 		ActiveTerminalID: in.TerminalID, ActiveWorkspaceID: in.WorkspaceID, ActiveView: in.View,
 		Origin: command.OriginPlugin,
 	}}
-	if a.frontend != nil {
-		by.name = a.frontend.manifest.DisplayNameOr()
-	}
-	return by
 }
 
 // invoke is how a plugin and a page enter the registry. agreed: the user has said yes to the

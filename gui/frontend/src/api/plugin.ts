@@ -411,8 +411,8 @@ function toPage(v: SurfaceView, previous: PluginPage | undefined): PluginPage | 
     actions: p.actions?.map((a) => a.key) ?? [],
     details: { ...(p.summary && { summary: p.summary }), labels: Object.fromEntries(p.actions?.map((a) => [a.key, a.label]) ?? []), ...(p.requests && { requests: p.requests }) },
     ...(v.preferencesId && { preferencesId: v.preferencesId }),
-    ...(own ? { bundle: { ...doc.bundle, packageSession: own.packageSession, backgroundOwner: own.backgroundOwner, reads: own.reads, commands: own.commands } }
-      : { packaged: true, bundle: doc.bundle }),
+    bundle: files ? { ...doc.bundle, reads: files.reads, commands: files.commands, ...(own && { packageSession: own.packageSession, backgroundOwner: own.backgroundOwner }) } : doc.bundle,
+    ...(!own && { packaged: true }),
   };
 }
 

@@ -252,16 +252,13 @@ function surfaceRef(ctx: UiContext | undefined, a: Record<string, string>) {
   return create(SurfaceRefSchema, { ...ref, target, context });
 }
 
-/** RunPluginPage for --model and --request: what the page is given, or its backend's reply. */
+/** RunPluginPage: what the page is given and may call, the result of one of those calls, or its backend's reply. */
 async function pluginPage(world: World, ctx: UiContext | undefined, a: Record<string, string>): Promise<InvokeOut> {
   if (ctx?.origin !== CallOrigin.CLI) throw new CommandError("unavailable", "headless page operations require the CLI", true);
   if ([yes(a, "model") || undefined, a.read, a.invoke, a.request].filter((v) => v !== undefined).length !== 1) {
     throw new CommandError("invalid", "choose one operation (--model or --read on plugin surface, --invoke or --request on plugin act)");
   }
   if (a.select !== undefined && a.read === undefined) throw new CommandError("invalid", "requires --read");
-  if (a.read !== undefined || a.invoke !== undefined) {
-    throw new CommandError("unavailable", "direct host operations require a frontend-only page. Use plugin act <plugin> <surface> <action> for an executable plugin", true);
-  }
   const ref = surfaceRef(ctx, a);
   const { view, state } = await world.plugins.getSurface({ ref, waitMs: 0, settleMs: settleOf(a) });
   if (!view || state?.phase !== SurfacePhase.LIVE) throw new CommandError("unavailable", state?.message || "the plugin has no live page", true);
@@ -277,17 +274,28 @@ async function pluginPage(world: World, ctx: UiContext | undefined, a: Record<st
     const data = await world.plugins.requestPageBackend({ instance, version, binding, name: a.request, inputJson: a.args ?? "{}", ...(ref.context ? { context: ref.context } : {}) });
     return done({ ...said, request: a.request, data: JSON.parse(data) as unknown });
   }
+  if (a.read !== undefined || a.invoke !== undefined) {
+    const name = a.read ?? a.invoke ?? "", argsJson = a.args ?? "{}", signal = new AbortController().signal;
+    const caller = world.plugins.pageCaller({ instance, version, binding }, name, a.read !== undefined);
+    if (a.read !== undefined) {
+      const data = await pageResource(world, caller, { resource: name, argsJson, prefetch: false, select: a.select?.split(",") ?? [] }, signal);
+      return done({ ...said, read: name, data: JSON.parse(data) as unknown });
+    }
+    const { asked, message, dataJson } = await pluginPageActions(world)(caller, { command: name, argsJson, yes: false, confirmationId: "", approved: false }, signal);
+    return done({ ...said, invoke: name, ...(asked && { asked }), ...(message && { message }), ...(dataJson && { data: JSON.parse(dataJson) as unknown }) });
+  }
   const page = JSON.parse(pageJson) as MockPage;
-  // inspectPage: a frontend page's reads and commands with the names of their args.
+  // inspectPage: a page's reads and commands with the names of their args.
   const operations = (names: string[] | undefined) => (names ?? []).map((name) => ({ name, args: Object.keys(pageOperations.get(name)?.args ?? {}) }));
   const model = frontend
-    ? { kind: "frontend", entry: frontend.entry, model: JSON.parse(frontend.contextJson ?? "{}") as unknown, actions: [], requests: [], reads: operations(frontend.reads), commands: operations(frontend.commands) }
+    ? { kind: "frontend", entry: frontend.entry, model: JSON.parse(frontend.contextJson ?? "{}") as unknown, actions: [], requests: [] }
     : {
       kind: "packaged", ...(page.key ? { key: page.key } : {}), ...(pageAssets?.entry ? { entry: pageAssets.entry } : {}), ...(page.title ? { title: page.title } : {}),
       ...(page.summary ? { summary: page.summary } : {}), model: page.model ?? null,
-      actions: (page.actions ?? []).map((x) => ({ key: x.key, label: x.label })), requests: page.requests ?? [], reads: [], commands: [],
+      actions: (page.actions ?? []).map((x) => ({ key: x.key, label: x.label })), requests: page.requests ?? [],
     };
-  return done({ ...said, model });
+  const may = frontend ?? pageAssets;
+  return done({ ...said, model: { ...model, reads: operations(may?.reads), commands: operations(may?.commands) } });
 }
 
 async function pluginAct(world: World, ctx: UiContext | undefined, a: Record<string, string>): Promise<InvokeOut> {

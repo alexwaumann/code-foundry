@@ -58,7 +58,6 @@
   /** @type {readonly import("../../pagelib/view").TabMenuItem[]} */
   let menu = [];
   let menuRevision = 0;
-  let selection = "";
   function publishMenu() {
     if (!snapshot || !menuRevision || capture) return;
     send("tabMenu", { revision: menuRevision, items: menu.map(({ id, label, disabled }) => ({ id, label, disabled: !!disabled })) });
@@ -67,9 +66,7 @@
   // could not tell a late call by its version.
   /** @param {string} type @param {object} [fields] */
   const send = (type, fields) => {
-    const action = selection && (type === "invoke" || type === "request" || type === "act" || type === "dialog");
-    host.postMessage({ type: "cf:view:" + type, ...(snapshot && { instance: snapshot.instance }), ...fields, ...(action && { selection }) });
-    if (action) selection = "";
+    host.postMessage({ type: "cf:view:" + type, ...(snapshot && { instance: snapshot.instance }), ...fields });
   };
 
   /** @typedef {import("../../pagelib/result").PageResult<unknown>} Reply */
@@ -115,12 +112,6 @@
   }
   /** @param {"read" | "watch"} method @param {string} name */
   const named = (method, name) => "cf." + method + "(" + JSON.stringify(name) + ")";
-  // Only a page without a process behind it calls the app itself. The same words as inBackend of api/pageFailure.ts.
-  const withBackend = () => !artifact && !!snapshot && !snapshot.reads.length;
-  /** @param {string} name @param {boolean} read */
-  const inBackend = (name, read) => failure("invalid", read
-    ? "a page of a plugin with a backend cannot read the app itself: read or watch " + JSON.stringify(name) + " in Go (pluginsdk.Watch) and send the page what it shows as its model (Host.UpdatePage)"
-    : "a page of a plugin with a backend cannot run the app's actions itself: run " + JSON.stringify(name) + " in Go (Host.Invoke), in the page action or request that the page calls");
   // A call that is refused here is one the shell never hears of, and a check of the page lists it.
   // Before the snapshot the page does not know whether this is one.
   /** @template {Reply} T @param {string} call @param {T} result @returns {T} */
@@ -151,8 +142,7 @@
         : !snapshot || allowed?.includes(command);
     };
     // A name that is wrong stays wrong. What needs a page on screen works in another place.
-    const unavailable = () => (type === "read" || type === "invoke") && withBackend() ? inBackend(command, type === "read")
-      : type === "read" ? failure("invalid", "there is no read " + JSON.stringify(command))
+    const unavailable = () => type === "read" ? failure("invalid", "there is no read " + JSON.stringify(command))
       : type === "invoke" ? failure("invalid", "there is no action " + JSON.stringify(command))
       : type === "request" ? failure("invalid", "the page's backend declares no request " + JSON.stringify(command))
       : failure("unavailable", "this is not available here");
@@ -353,7 +343,7 @@
     const { id } = at;
     const { failure: wrong } = common.checked(at.name, at.args, { select: at.select }, limits.readArgs);
     if (wrong || !snapshot.reads.includes(at.name)) {
-      told([{ id, result: refused(named("watch", at.name), wrong ?? (withBackend() ? inBackend(at.name, true) : failure("invalid", "there is no resource " + JSON.stringify(at.name)))), ended: true }]);
+      told([{ id, result: refused(named("watch", at.name), wrong ?? failure("invalid", "there is no resource " + JSON.stringify(at.name))), ended: true }]);
       return;
     }
     if (capture) loading.add("resource:" + String(id));
@@ -498,7 +488,6 @@
     line.clear();
     waiting.clear();
     pending.clear();
-    selection = "";
     for (const settle of open) settle(failure("cancelled", "this page was given another target"));
     for (const settle of acts) settle(false);
     return open.length + acts.length > 0;
@@ -850,12 +839,10 @@
       later.push(data);
       return;
     }
-    const msg = /** @type {Update | {type: "cf:view:tabSelected", id: string, revision: number, selection: string} | {type: "cf:view:ping", id: number} | {type: "cf:view:shared", values: Record<string, unknown>, seq: number} | {type: "cf:view:response", id: number, result: Reply, selection?: string} | {type: "cf:view:resource", id: number, result: Reply, values?: Told[], later?: number[]} | {type: "cf:view:result", id: number, ok: boolean} | {type: "cf:view:held", id: number} | {type: "cf:view:prefetchRefused", error: string} | {type: "cf:view:resume"} | null} */ (data);
+    const msg = /** @type {Update | {type: "cf:view:tabSelected", id: string, revision: number} | {type: "cf:view:ping", id: number} | {type: "cf:view:shared", values: Record<string, unknown>, seq: number} | {type: "cf:view:response", id: number, result: Reply} | {type: "cf:view:resource", id: number, result: Reply, values?: Told[], later?: number[]} | {type: "cf:view:result", id: number, ok: boolean} | {type: "cf:view:held", id: number} | {type: "cf:view:prefetchRefused", error: string} | {type: "cf:view:resume"} | null} */ (data);
     if (msg?.type === "cf:view:tabSelected" && !artifact && !capture && msg.revision === menuRevision) {
       const item = menu.find(i => i.id === msg.id);
-      if (!item || item.disabled) return;
-      selection = msg.selection;
-      try { item.onSelect(); } finally { selection = ""; }
+      if (item && !item.disabled) item.onSelect();
     } else if (msg?.type === "cf:view:ping") {
       send("pong", { id: msg.id, ...(capture && { height: (document.scrollingElement || document.documentElement).scrollHeight }) });
     } else if (msg?.type === "cf:view:result") {
@@ -868,14 +855,11 @@
       told(msg.values ?? [{ id: msg.id, result: msg.result, ended: !msg.result.ok }], msg.later);
     } else if (msg?.type === "cf:view:response") {
       fetches.get(msg.id)?.(msg.result);
-      // Only the first continuation of a confirmed dialog inherits its gesture.
-      if (msg.selection && calls.has(msg.id)) selection = msg.selection;
       const call = calls.get(msg.id);
       if (call) {
         call.answer = msg.result;
         afterValues(msg.result.ok && call.acts, () => { call.finish(msg.result); });
       }
-      if (msg.selection) queueMicrotask(() => { selection = ""; });
       reportPaint();
     } else if (msg?.type === "cf:view:prefetchRefused") {
       refusePrefetch(msg.error);

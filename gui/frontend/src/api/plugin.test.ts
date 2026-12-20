@@ -51,7 +51,7 @@ describe("mapping", () => {
     const frame = (n: number, previous?: PluginPage, script?: string) => {
       const entry = "ui/index.html";
       const pageAssets = script && {
-        entry, files: {
+        entry, reads: ["thread.get"], commands: ["thread.pin"], files: {
           [entry]: { mime: "text/html", data: new TextEncoder().encode("<main></main>") },
           "ui/app.js": { mime: "text/javascript", data: new TextEncoder().encode(script) },
         },
@@ -64,7 +64,7 @@ describe("mapping", () => {
       return u && u !== HEARTBEAT && u.kind === "view" ? u.page ?? undefined : undefined;
     };
     const first = frame(1, undefined, "a");
-    expect(first).toMatchObject({ html: "<main></main>", model: 1, preferencesId: "binding", bundle: { assets: { "ui/app.js": { data: "YQ==" } } } });
+    expect(first).toMatchObject({ html: "<main></main>", model: 1, preferencesId: "binding", bundle: { reads: ["thread.get"], commands: ["thread.pin"], assets: { "ui/app.js": { data: "YQ==" } } } });
     const next = frame(2, first);
     expect(next).toMatchObject({ key: "board", title: "Board", model: 2, actions: ["2"] });
     expect(next?.bundle).toBe(first?.bundle);

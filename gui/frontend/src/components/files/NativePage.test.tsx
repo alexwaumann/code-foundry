@@ -56,9 +56,10 @@ function mountAt(i = 0) {
   return { id: m.id, previewID: m.previewID, src: m.src, nonce: new URL(m.src).searchParams.get("cf-nonce"), sandbox: m.sandbox, background: m.background };
 }
 
+let presses = 0;
 function deliver(id: string, packet: object, present = false) {
   act(() => {
-    window.dispatchEvent(new CustomEvent("cf-page-view", { detail: { id, packet, present } }));
+    window.dispatchEvent(new CustomEvent("cf-page-view", { detail: { id, packet, present, press: present ? ++presses : 0 } }));
   });
 }
 

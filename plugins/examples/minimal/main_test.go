@@ -74,7 +74,7 @@ func TestStatusSurface(t *testing.T) {
 		if err := json.Unmarshal(raw, &p); err != nil {
 			t.Fatal(err)
 		}
-		if p.Model.Thread != "s-1" || len(p.Actions) == 0 || p.Actions[0].Key != "count" || (len(p.Actions) == 2) != (p.Model.Count > 0) {
+		if p.Model.Opened.IsZero() || len(p.Actions) == 0 || p.Actions[0].Key != "count" || (len(p.Actions) == 2) != (p.Model.Count > 0) {
 			t.Fatalf("unexpected page %s", raw)
 		}
 		return p.Model.Count

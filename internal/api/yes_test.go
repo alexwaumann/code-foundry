@@ -165,7 +165,7 @@ func TestPluginPageWithYes(t *testing.T) {
 				time.Sleep(time.Millisecond)
 			}
 			s.Push(plugin.SurfaceUpdate{State: &plugin.SurfaceState{Instance: key, Phase: plugin.PhaseLive}})
-			s.Push(plugin.SurfaceUpdate{View: &plugin.SurfaceView{Instance: key, Version: 7, PreferencesID: "b", Frontend: &plugin.FrontendPage{Entry: "ui/index.html", Commands: []string{"pr.merge"}}}})
+			s.Push(plugin.SurfaceUpdate{View: &plugin.SurfaceView{Instance: key, Version: 7, PreferencesID: "b", Frontend: &plugin.FrontendPage{Entry: "ui/index.html"}, Commands: []string{"pr.merge"}}})
 		}()
 		if _, err := reg.Invoke(ctx, command.Context{Origin: command.OriginCLI}, "plugin.act",
 			map[string]string{"name": "demo", "surface": "main", "thread": "s-1", "invoke": "pr.merge", "args": "{}"}, command.Confirmed(yes)); err != nil {

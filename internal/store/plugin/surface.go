@@ -115,6 +115,9 @@ type SurfaceView struct {
 	Frontend      *FrontendPage
 	PageAssets    *PageAssets
 	PreferencesID string
+	// Reads and Commands are the operations that the page may run, sent with Frontend and
+	// PageAssets.
+	Reads, Commands []string
 }
 
 // SurfaceToast is a toast for an instance's viewers.
@@ -276,7 +279,7 @@ func (h *surfaceHub) close() {
 	for _, in := range all {
 		in.mu.Lock()
 		in.stopTimersLocked()
-		in.closeFrontendLocked()
+		in.closePageLocked()
 		in.stopTimer(&in.flood)
 		in.mu.Unlock()
 	}
@@ -318,13 +321,14 @@ func (h *surfaceHub) pluginChanged(name string) {
 		state, why := h.m.whyDown(name)
 		reopen := false
 		if in.frontend != nil && in.frontend.owner != frontend {
-			in.closeFrontendLocked()
+			in.closePageLocked()
 		}
 		switch {
 		case frontend != nil:
 			reopen = len(in.watchers) > 0 && in.frontend == nil && in.closedFor == ""
 		case conn == nil:
 			in.openConn = nil
+			in.closePageLocked()
 			in.endOpeningLocked()
 			in.stopTimer(&in.firstView)
 			if len(in.watchers) > 0 && (in.state.Phase != PhasePluginDown || in.state.Message != why) {
@@ -371,8 +375,9 @@ type instance struct {
 	pctx         pluginsdk.UiContext
 	facts        map[string]json.RawMessage
 	watchers     map[*watcher]struct{}
-	frontend     *FrontendPage
-	headlessOnly bool // no mounted document in this group of watchers
+	frontend     *FrontendPage // nil for a plugin with a backend
+	open         *openPage     // nil while nobody may act for the page
+	headlessOnly bool          // no mounted document in this group of watchers
 	assets       *PageAssets
 	page         pageBinding
 	// pageErrors are of the document the app shows (ReportPageErrors), and pageErrorLines
@@ -593,7 +598,7 @@ func (h *surfaceHub) resolve(ref SurfaceRef, create bool) (*instance, error) {
 	in.mu.Lock()
 	if len(in.watchers) == 0 && in.pctx != pctx {
 		// A retained headless model is valid only for its original context.
-		in.closeFrontendLocked()
+		in.closePageLocked()
 	}
 	in.facts, in.uctx, in.target, in.pctx = facts, ref.Context, ref.Target, pctx
 	in.mu.Unlock()
@@ -722,7 +727,7 @@ func (h *surfaceHub) release(in *instance, w *watcher) {
 	// even with no window. Retain only a headless descriptor for the same
 	// grace as an executable. Mounted pages always release their streams.
 	if !in.headlessOnly {
-		in.closeFrontendLocked()
+		in.closePageLocked()
 	}
 	in.stopTimer(&in.grace)
 	in.grace = time.AfterFunc(h.m.opts.SurfaceGrace, func() { h.graceOver(in) })
@@ -741,7 +746,7 @@ func (h *surfaceHub) graceOver(in *instance) {
 	}
 	conn := in.openConn
 	in.openConn, in.grace = nil, nil
-	in.closeFrontendLocked()
+	in.closePageLocked()
 	in.endOpeningLocked()
 	in.stopTimer(&in.firstView)
 	in.closedAt = h.m.opts.Now()
@@ -762,7 +767,7 @@ func (h *surfaceHub) activate(in *instance) {
 		in.openFrontend(pkg)
 		return
 	}
-	conn := h.m.conn(in.plugin)
+	conn, session, stop := h.m.run(in.plugin)
 	state, why := h.m.whyDown(in.plugin)
 	in.mu.Lock()
 	switch {
@@ -771,13 +776,16 @@ func (h *surfaceHub) activate(in *instance) {
 		in.mu.Unlock()
 		return
 	case in.openConn == conn:
+		in.openPageLocked(session, stop)
 		in.mu.Unlock()
 		_ = conn.Notify(pluginsdk.MethodSurfaceVisibility, pluginsdk.SurfaceVisibility{Instance: in.key, Visible: true})
 		return
 	case in.openingConn == conn:
+		in.openPageLocked(session, stop)
 		in.mu.Unlock()
 		return
 	}
+	in.closePageLocked()
 	in.endOpeningLocked()
 	in.openingConn, in.openConn = conn, nil
 	in.opened = make(chan struct{})
@@ -863,6 +871,9 @@ func (in *instance) pull(w *watcher) []SurfaceUpdate {
 		// on every update, without handing the inspector the file map.
 		if w.headless && in.assets != nil {
 			view.PageAssets = &PageAssets{Entry: in.assets.Entry}
+		}
+		if view.Frontend != nil || view.PageAssets != nil {
+			view.Reads, view.Commands = in.offered()
 		}
 		out = append(out, SurfaceUpdate{View: view})
 		w.version = in.version
@@ -965,10 +976,12 @@ func (in *instance) accept(v *pluginsdk.Page, canon []byte, now time.Time, a *ac
 		if in.state.Phase != PhaseLive {
 			in.setStateLocked(PhaseLive, "", StateRunning)
 		}
+		in.openPageLocked(a.pageSession, a.stopCh)
 		return in.version, flooding
 	}
 	if page != in.page {
 		in.forgetPageErrorsLocked()
+		in.closePageLocked()
 	}
 	in.version++
 	in.viewJSON, in.view, in.page = canon, v, page
@@ -979,6 +992,7 @@ func (in *instance) accept(v *pluginsdk.Page, canon []byte, now time.Time, a *ac
 	if in.state.Phase != PhaseLive {
 		in.setStateLocked(PhaseLive, "", StateRunning)
 	}
+	in.openPageLocked(a.pageSession, a.stopCh)
 	in.wakeLocked()
 	return in.version, flooding
 }

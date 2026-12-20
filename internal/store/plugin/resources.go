@@ -103,21 +103,21 @@ func tooLarge(limit int) error {
 	return fmt.Errorf("%w: %w", ErrFailedPrecondition, pageapi.Errorf(pageapi.TooLarge, "resource exceeds %d MiB", limit>>20))
 }
 
-// resourceOwner has a budget of watches: an installation page, or one who has no page, a plugin's
+// resourceOwner has a budget of watches: a plugin's page, or one who has no page, a plugin's
 // backend or a caller at the command line (data.go).
 type resourceOwner struct {
-	page    *FrontendPage
+	page    *openPage
 	backend *backendData
 	caller  string
 }
 
 // ends are closed when the owner is over, and with it all that it watches. The watch of anyone
-// but an installation page ends with the context of its call.
+// but a plugin's page ends with the context of its call.
 func (o resourceOwner) ends() (done, stop <-chan struct{}) {
 	if o.page == nil {
 		return nil, nil
 	}
-	return o.page.done, o.page.owner.stop
+	return o.page.done, o.page.stop
 }
 
 // over is why the owner, or a call of it, cannot watch any more.

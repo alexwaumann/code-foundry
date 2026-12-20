@@ -775,13 +775,20 @@ func scopeProject(id string) string {
 
 // conn returns the plugin's live connection; nil when it is not running.
 func (m *Manager) conn(name string) *pluginsdk.Conn {
+	conn, _, _ := m.run(name)
+	return conn
+}
+
+// run is conn, with what its pages belong to: the session in their binding, and what closes when
+// the plugin is stopped or replaced.
+func (m *Manager) run(name string) (conn *pluginsdk.Conn, session string, stop <-chan struct{}) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	e := m.entries[name]
 	if e == nil || e.actor == nil || e.state != StateRunning {
-		return nil
+		return nil, "", nil
 	}
-	return e.actor.running()
+	return e.actor.running(), e.actor.pageSession, e.actor.stopCh
 }
 
 // contextSet serves context/set: a plugin's predicate fact.

@@ -3069,12 +3069,12 @@
         {
           "name": "request",
           "type": "ARG_TYPE_STRING",
-          "description": "Send --args to a request listed by the current executable page and print its JSON reply"
+          "description": "Send --args to a request listed by the current page of a plugin with a backend and print its JSON reply"
         },
         {
           "name": "invoke",
           "type": "ARG_TYPE_STRING",
-          "description": "Run one frontend command listed by plugin surface --model and print its result. A question it has goes to the app's window, unless --yes answers it."
+          "description": "Run one of the actions of the app listed as commands by plugin surface --model and print its result. A question it has goes to the app's window, unless --yes answers it."
         },
         {
           "name": "args",

@@ -281,7 +281,7 @@ func TestSurfaceDevSettle(t *testing.T) {
 
 func TestExecutablePageStream(t *testing.T) {
 	const entry = "ui/board.html"
-	v := &plugin.SurfaceView{Instance: "demo/board/global", Version: 7, PreferencesID: "binding",
+	v := &plugin.SurfaceView{Instance: "demo/board/global", Version: 7, PreferencesID: "binding", Reads: []string{"thread.list"}, Commands: []string{"pr.refresh"},
 		PageAssets: &plugin.PageAssets{Entry: entry, Files: map[string]pack.Asset{
 			entry: {MIME: "text/html", Data: []byte("board")},
 		}}}
@@ -290,7 +290,8 @@ func TestExecutablePageStream(t *testing.T) {
 	}
 	got := surfaceUpdateToProto(plugin.SurfaceUpdate{View: v}).GetView()
 	if got.Frontend != nil || got.GetPageAssets().GetEntry() != entry ||
-		string(got.GetPageAssets().GetFiles()[entry].GetData()) != "board" || got.PreferencesId != "binding" {
+		string(got.GetPageAssets().GetFiles()[entry].GetData()) != "board" || got.PreferencesId != "binding" ||
+		fmt.Sprint(got.GetPageAssets().GetReads(), got.GetPageAssets().GetCommands()) != "[thread.list] [pr.refresh]" {
 		t.Fatalf("wrong executable page stream: %v", got)
 	}
 }
@@ -300,8 +301,8 @@ func TestFrontendPageStream(t *testing.T) {
 	view := &plugin.SurfaceView{Instance: key, Version: 2, PreferencesID: "binding", Frontend: &plugin.FrontendPage{
 		PackageSession: "installation",
 		Entry:          entry, Files: map[string]pack.Asset{entry: {MIME: "text/html", Data: []byte("hello")}},
-		Reads: []string{"thread.get"}, Commands: []string{"thread.rename"}, Context: []byte(`{"threadId":"s-1"}`),
-	}}
+		Context: []byte(`{"threadId":"s-1"}`),
+	}, Reads: []string{"thread.get"}, Commands: []string{"thread.rename"}}
 	if v := surfaceViewToProto(view); v.Frontend != nil || v.PreferencesId != "" {
 		t.Fatal("attached page assets or binding to GetSurface")
 	}

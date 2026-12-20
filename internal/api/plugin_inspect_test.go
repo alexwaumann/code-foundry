@@ -21,8 +21,7 @@ import (
 func TestHeadlessPluginPage(t *testing.T) {
 	const key = "demo/main/thread:s-1"
 	frontend := &plugin.FrontendPage{Entry: "ui/index.html", Context: json.RawMessage(`{"threadId":"s-1"}`),
-		Files: map[string]pack.Asset{"ui/index.html": {Data: []byte("private-file")}},
-		Reads: []string{"thread.get"}, Commands: []string{"thread.pin"}}
+		Files: map[string]pack.Asset{"ui/index.html": {Data: []byte("private-file")}}}
 	for _, tc := range []struct {
 		name  string
 		flags map[string]string
@@ -36,11 +35,12 @@ func TestHeadlessPluginPage(t *testing.T) {
 		{"navigate", map[string]string{"invoke": "surface.open", "args": `{"surface":"queue"}`}, "", []string{`"data":{"existing":true,"focused":false}`}, false},
 		{"act", map[string]string{"invoke": "composer.stage", "args": `{"text":"a"}`}, "", []string{`"data":{"staged":false,"thread":"s-1"}`}, false},
 		{"version changed", map[string]string{"invoke": "thread.pin", "version": "6"}, "", nil, true},
-		{"packaged", map[string]string{"model": "true"}, `{"key":"compare","title":"Compare","summary":"Two runs","model":[1,9007199254740993],"actions":[{"key":"retry","label":"Retry"}]}`, []string{`"kind":"packaged"`, `"key":"compare"`, `"title":"Compare"`, `"model":[1,9007199254740993]`, `"summary":"Two runs"`, `"actions":[{"key":"retry","label":"Retry"}]`, `"entry":"ui/compare.html"`, `"pageErrors":[{"message":"boom (ui/app.js:3:5)","failed":true,"count":2}]`}, false},
+		{"packaged", map[string]string{"model": "true"}, `{"key":"compare","title":"Compare","summary":"Two runs","model":[1,9007199254740993],"actions":[{"key":"retry","label":"Retry"}]}`, []string{`"kind":"packaged"`, `"key":"compare"`, `"title":"Compare"`, `"reads":[{"name":"thread.get","args":["id"]}]`, `"commands":[{"name":"thread.pin","args":["pinned"]}]`, `"model":[1,9007199254740993]`, `"summary":"Two runs"`, `"actions":[{"key":"retry","label":"Retry"}]`, `"entry":"ui/compare.html"`, `"pageErrors":[{"message":"boom (ui/app.js:3:5)","failed":true,"count":2}]`}, false},
 		{"requests", map[string]string{"model": "true"}, `{"key":"compare","requests":["save"]}`, []string{`"requests":["save"]`}, false},
 		{"request", map[string]string{"request": "save", "args": `{"count":0}`}, `{"key":"compare","requests":["save"]}`, []string{`"request":"save"`, `"data":{"previous":2}`}, false},
 		{"stale request", map[string]string{"request": "save", "version": "3"}, `{"key":"compare","requests":["save"]}`, nil, true},
-		{"no direct host calls for executable", map[string]string{"read": "thread.get"}, `{"key":"page"}`, nil, true},
+		{"read beside a backend", map[string]string{"read": "thread.get", "select": "name,id"}, `{"key":"page"}`, []string{`"data":{"name":"ready"}`}, false},
+		{"invoke beside a backend", map[string]string{"invoke": "thread.pin", "args": `{"pinned":false}`}, `{"key":"page"}`, []string{`"asked":true`}, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
@@ -53,6 +53,7 @@ func TestHeadlessPluginPage(t *testing.T) {
 				t.Fatal(err)
 			}
 			view := &plugin.SurfaceView{Instance: key, Version: 7, PreferencesID: "private-binding", Frontend: frontend,
+				Reads: []string{"thread.get"}, Commands: []string{"thread.pin"},
 				JSON: []byte(`{"key":"main","title":"Main","actions":[{"key":"open-thread","label":"Open thread"}]}`)}
 			if tc.page != "" {
 				view.JSON = []byte(tc.page)

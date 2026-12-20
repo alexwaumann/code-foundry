@@ -165,6 +165,8 @@ func surfacePlugin() pluginsdk.Plugin {
 		},
 		Surfaces: map[string]pluginsdk.SurfaceFactory{
 			"requests": newRequestSurface,
+			"overview": newModelSurface,
+			"detail":   newModelSurface,
 			"panel": func(ctx context.Context, h *pluginsdk.Host, open pluginsdk.SurfaceOpen) (pluginsdk.Surface, error) {
 				openGate.mu.Lock()
 				gate := openGate.ch

@@ -8,7 +8,7 @@ action, and takes none of the other's flags.
 
 ## Actions: cf.invoke
 
-The app's declared actions, the same in an HTML page and in a frontend-only plugin's: `cf.invoke(name,
+The app's declared actions, the same in an HTML page and in a plugin's: `cf.invoke(name,
 {arg: value})`, its arguments in camelCase. The code-foundry-plugin skill has the rest: its
 `manifest.md` lists every operation with its arguments, and what they mean is in `pages.md` (pull
 requests), `navigation.md` (what opens something), `threads.md`, `files.md` and `git.md`. A

@@ -14,12 +14,7 @@ import (
 // either running (no question), or waiting for exactly one answer.
 type frontendActions struct {
 	mu     sync.Mutex
-	active map[actionKey]actionSlot
-}
-
-type actionKey struct {
-	version uint64
-	action  string
+	active map[string]actionSlot // by PageAction.Key
 }
 
 type actionSlot struct {
@@ -32,11 +27,11 @@ type actionSlot struct {
 // one the user was asked about. It returns what to run, nil if the user said no, and how to
 // tell that it ended, with a question or without.
 func (a *frontendActions) begin(req FrontendCall, act *PageAction, now time.Time) (*PageAction, func(*FrontendConfirmation), error) {
-	key := actionKey{req.Version, act.Key()}
+	key := act.Key()
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if a.active == nil {
-		a.active = make(map[actionKey]actionSlot)
+		a.active = make(map[string]actionSlot)
 	}
 	for k, s := range a.active {
 		if s.question != nil && !now.Before(s.expires) {

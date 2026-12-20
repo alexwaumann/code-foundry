@@ -111,7 +111,7 @@ it("forwards an artifact's explicit thread id without adding a caller", async ()
   await expect(read).resolves.toEqual(result);
 });
 
-it("registers named dialogs only for plugins and consumes a confirmed gesture once", async () => {
+it("registers named dialogs only for plugins, and an action can follow one", async () => {
   expect(load(true).sdk.dialogs).toBeUndefined();
   const { sdk, post, receive } = load(false);
   if (!sdk.dialogs) throw new Error("Missing dialog client");
@@ -125,13 +125,11 @@ it("registers named dialogs only for plugins and consumes a confirmed gesture on
   const action = answer.then(result => {
     if (!result.ok) throw new Error("Expected confirmation");
     void sdk.invoke("pr.refresh", { repo: "owner/repo", number: 1 });
-    void sdk.invoke("pr.refresh", { repo: "owner/repo", number: 1 });
   });
-  receive("response", { id: 1, result: { ok: true, data: {} }, selection: "once" });
+  receive("response", { id: 1, result: { ok: true, data: {} } });
   await action;
-  expect(post.mock.calls.at(-2)?.[0]).toMatchObject({ selection: "once" });
-  expect(post.mock.calls.at(-1)?.[0]).not.toHaveProperty("selection");
-  for (const id of [2, 3]) receive("response", { id, result: { ok: true } });
+  expect(post.mock.lastCall?.[0]).toMatchObject({ type: "cf:view:invoke", id: 2, command: "pr.refresh" });
+  receive("response", { id: 2, result: { ok: true } });
   current();
   await expect(sdk.dialogs.open("sync")).resolves.toMatchObject({ ok: false });
 });

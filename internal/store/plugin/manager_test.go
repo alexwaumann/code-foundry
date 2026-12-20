@@ -33,6 +33,7 @@ type env struct {
 	m       *plugin.Manager
 	sent    chan string
 	origin  atomic.Int32 // the last thread.send's Context.Origin
+	backend bool         // frontendCalls has a plugin with a backend
 }
 
 // newEnv makes a plugins dir with a registry holding thread.send (records) and

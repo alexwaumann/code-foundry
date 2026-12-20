@@ -192,8 +192,8 @@ contains whatever the plugin published, so treat it as application data.
   Add `--version` with the observed version to reject stale form input.
   Verify both the previous count in the reply and the updated model.
   Use `plugintest.Host.RequestPage` in Go tests.
-- **Frontend-only pages** report their initial context as `model`. Read
-  data with a name from `reads` (`--read`, with `--args` and `--select`). A read
+- **Frontend-only pages** report their initial context as `model`.
+- **Any page**: read data with a name from `reads` (`--read`, with `--args` and `--select`). A read
   returns its result in `data`, as the page gets it. No watch stays open.
 - Pass a name from `commands` to `plugin act --invoke`. Each entry of `reads`
   and `commands` lists the argument names it takes in `args`. Supply typed

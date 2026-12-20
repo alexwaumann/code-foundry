@@ -615,6 +615,7 @@ message FrontendPage {
   reserved "events";
   reserved 5;
   reserved "actions";
+  // The page operations that the page may run.
   repeated string reads = 6;
   repeated string commands = 7;
   // Host-only identity of this running installation and immutable package.
@@ -1142,6 +1143,9 @@ message UninstallPluginResponse {
 message PageAssets {
   string entry = 1;
   map<string, FrontendAsset> files = 2;
+  // As in FrontendPage.
+  repeated string reads = 3;
+  repeated string commands = 4;
 }
 
 message SurfaceMetrics {
