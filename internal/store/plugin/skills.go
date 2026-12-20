@@ -226,6 +226,9 @@ func (m *Manager) syncSkills() {
 	if m.opts.SkillsDir == "" || m.skillBatch {
 		return
 	}
+	if m.opts.SkillsChanged != nil {
+		defer m.opts.SkillsChanged() // after m.mu is let go
+	}
 	m.mu.Lock()
 	if m.closed {
 		m.mu.Unlock()

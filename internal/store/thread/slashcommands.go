@@ -2,18 +2,25 @@ package thread
 
 import (
 	"context"
+	"maps"
+	"os"
+	"path/filepath"
 	"slices"
+	"strings"
 
 	"github.com/alexwaumann/code-foundry/internal/bus"
 	"github.com/alexwaumann/code-foundry/internal/claudestream"
+	"github.com/alexwaumann/code-foundry/internal/fsx"
 )
 
 // A thread's slash commands (docs/notes/slash-commands-1-daemon.md): the list Claude
 // reports in its initialize reply, replaced by every system/commands_changed push, minus
 // the deny table (slashdeny.go). Cached on the thread's log and persisted
 // (threadcache_db.go): a thread whose process stopped (lifecycle.go) keeps offering the
-// last list, also across a daemon restart, until the next handshake replaces it. Every
-// change is a SlashCommandsChanged event in the thread's seq order, so
+// last list, also across a daemon restart, until the next handshake replaces it. Of that
+// list it offers what "/name" still runs: a plugin's skill whose folder is gone (the plugin
+// was turned off or removed, or the skill's switch is off) is left out until it is back.
+// Every change is a SlashCommandsChanged event in the thread's seq order, so
 // ThreadService.Watch carries it.
 
 // SlashCommand is one slash command a thread offers. A value: never mutate one
@@ -30,6 +37,9 @@ type SlashCommand struct {
 	// Builtin marks Claude Code's own commands, bundled skills included; false for
 	// user, project and plugin skills and commands.
 	Builtin bool
+	// PluginSkill is the folder of the plugin's skill it was when Claude reported it
+	// (markPluginSkills); "" for any other.
+	PluginSkill string `json:",omitempty"`
 }
 
 // SlashCommandsChanged is published on the bus (as a ThreadEvent) when a thread's slash
@@ -79,25 +89,88 @@ func sameSlashCommands(a, b []SlashCommand) bool {
 	}
 	return slices.EqualFunc(a, b, func(x, y SlashCommand) bool {
 		return x.Name == y.Name && x.Description == y.Description && x.ArgumentHint == y.ArgumentHint &&
-			x.Builtin == y.Builtin && slices.Equal(x.Aliases, y.Aliases)
+			x.Builtin == y.Builtin && x.PluginSkill == y.PluginSkill && slices.Equal(x.Aliases, y.Aliases)
 	})
 }
 
-// setSlashCommands caches cs (nil: none), publishes the change, if it is one, and
-// persists it.
-func (t *threadLog) setSlashCommands(cs []SlashCommand) {
-	t.mu.Lock()
-	if sameSlashCommands(t.commands, cs) {
-		t.mu.Unlock()
+// markPluginSkills notes which of cs, as Claude just reported them, are plugins' skills now in
+// the skills folder dir (Options.SkillsDir). Claude names one that a project's or the user's
+// skill shares its name with after the folder ("claude:hello"), and "/hello" is then the other.
+func markPluginSkills(cs []SlashCommand, dir string) {
+	if dir == "" {
 		return
 	}
+	prefix := filepath.Base(dir) + ":"
+	shared := map[string]bool{}
+	for _, c := range cs {
+		if name, ok := strings.CutPrefix(c.Name, prefix); ok {
+			shared[name] = true
+		}
+	}
+	for i, c := range cs {
+		name, qualified := strings.CutPrefix(c.Name, prefix)
+		if !c.Builtin && (qualified || !shared[name]) && pluginSkillPlaced(dir, name) {
+			cs[i].PluginSkill = name
+		}
+	}
+}
+
+// pluginSkillPlaced reports whether the skills folder dir has a plugin's skill called name.
+func pluginSkillPlaced(dir, name string) bool {
+	if !filepath.IsLocal(name) {
+		return false
+	}
+	_, err := os.Stat(filepath.Join(dir, ".claude", "skills", name, fsx.PluginSkillMarker))
+	return err == nil
+}
+
+// setSlashCommands caches cs (nil: none), publishes what the thread offers now, if that
+// changed, and persists cs.
+func (t *threadLog) setSlashCommands(cs []SlashCommand) {
+	t.mu.Lock()
+	same := sameSlashCommands(t.commands, cs)
 	t.commands = cs
+	t.offerLocked()
+	t.mu.Unlock()
+	if !same && t.saveCommands != nil {
+		t.saveCommands(cs)
+	}
+}
+
+// offerLocked works out what the thread offers of its cached commands now, and publishes a
+// change. t.mu held.
+func (t *threadLog) offerLocked() {
+	offered := t.offeredLocked()
+	if sameSlashCommands(t.offered, offered) {
+		return
+	}
+	t.offered = offered
 	t.seq++
 	t.bookkeeping++
-	bus.Publish[ThreadEvent](t.bus, SlashCommandsChanged{ThreadID: t.id, Seq: t.seq, Commands: cs})
-	t.mu.Unlock()
-	if t.saveCommands != nil {
-		t.saveCommands(cs)
+	bus.Publish[ThreadEvent](t.bus, SlashCommandsChanged{ThreadID: t.id, Seq: t.seq, Commands: offered})
+}
+
+// offeredLocked is the cached commands without the plugins' skills that are gone.
+func (t *threadLog) offeredLocked() []SlashCommand {
+	gone := func(c SlashCommand) bool {
+		return c.PluginSkill != "" && !pluginSkillPlaced(t.skillsDir, c.PluginSkill)
+	}
+	if !slices.ContainsFunc(t.commands, gone) {
+		return t.commands
+	}
+	return slices.DeleteFunc(slices.Clone(t.commands), gone)
+}
+
+// PluginSkillsChanged is called once plugins' skills came to or went from Options.SkillsDir:
+// the threads offer them, or no longer. A thread whose log is not loaded reads them when it is.
+func (m *Manager) PluginSkillsChanged() {
+	m.tmu.Lock()
+	logs := slices.Collect(maps.Values(m.threads))
+	m.tmu.Unlock()
+	for _, t := range logs {
+		t.mu.Lock()
+		t.offerLocked()
+		t.mu.Unlock()
 	}
 }
 
@@ -105,13 +178,13 @@ func (t *threadLog) setSlashCommands(cs []SlashCommand) {
 func (t *threadLog) offersSlashCommand(name string) bool {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	return slices.ContainsFunc(t.commands, func(c SlashCommand) bool { return c.Name == name })
+	return slices.ContainsFunc(t.offered, func(c SlashCommand) bool { return c.Name == name })
 }
 
 func (t *threadLog) slashCommands() []SlashCommand {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	return t.commands
+	return t.offered
 }
 
 // onSlashCommands takes a list from Claude: initialize's reply (pushed false) or a
@@ -124,7 +197,9 @@ func (r *runner) onSlashCommands(cs []claudestream.SlashCommand, pushed bool) {
 		return
 	}
 	st.commandsPushed = st.commandsPushed || pushed
-	st.log.setSlashCommands(visibleSlashCommands(cs))
+	visible := visibleSlashCommands(cs)
+	markPluginSkills(visible, st.log.skillsDir)
+	st.log.setSlashCommands(visible)
 }
 
 // SlashCommands implements Store.

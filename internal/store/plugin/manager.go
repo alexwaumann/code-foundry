@@ -144,6 +144,9 @@ type Options struct {
 	// none. SkillChoices is the file of the skills the user turned off
 	// (paths.Paths.PluginSkills); "" keeps them in memory only.
 	SkillsDir, SkillChoices string
+	// SkillsChanged, when set, is called after the plugins' skills were put in place, which may
+	// have added or taken away some (the threads' slash commands).
+	SkillsChanged func()
 }
 
 func (o *Options) defaults() {

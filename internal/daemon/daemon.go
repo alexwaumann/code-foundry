@@ -301,6 +301,7 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 		Secrets:  plugin.Keychain{Service: pluginKeychainService(p)},
 		// The enabled plugins' skills go beside the daemon's own (skills.go).
 		SkillsDir: filepath.Join(p.Claude(), skills.SkillsDir), SkillChoices: p.PluginSkills(),
+		SkillsChanged: st.thread.PluginSkillsChanged,
 	})
 	if err != nil {
 		return err
