@@ -35,11 +35,11 @@ func newTestManager(t *testing.T, opts Options) *Manager {
 	return m
 }
 
+// testCtx is the context of a test's calls. They end when they are done, and the context
+// with the test; go test's timeout guards a hang.
 func testCtx(t *testing.T) context.Context {
 	t.Helper()
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	t.Cleanup(cancel)
-	return ctx
+	return t.Context()
 }
 
 // collector reads an Attach channel in the background and replays everything into a
@@ -82,10 +82,10 @@ func (c *collector) signal() {
 	}
 }
 
-// waitFor polls cond under the lock until it is true or the deadline passes.
+// waitFor looks at cond under the lock each time an event comes, until it is true. It gives
+// up when the test ends.
 func (c *collector) waitFor(t *testing.T, what string, cond func(c *collector) bool) {
 	t.Helper()
-	deadline := time.After(10 * time.Second)
 	for {
 		c.mu.Lock()
 		ok := cond(c)
@@ -95,8 +95,7 @@ func (c *collector) waitFor(t *testing.T, what string, cond func(c *collector) b
 		}
 		select {
 		case <-c.changed:
-		case <-time.After(20 * time.Millisecond):
-		case <-deadline:
+		case <-t.Context().Done():
 			c.mu.Lock()
 			defer c.mu.Unlock()
 			t.Fatalf("timed out waiting for %s; raw=%q events=%d closed=%v", what, c.raw.String(), len(c.events), c.closed)
