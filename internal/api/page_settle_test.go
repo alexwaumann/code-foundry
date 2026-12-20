@@ -51,12 +51,13 @@ func TestSettledPageHasTheMessage(t *testing.T) {
 			Start: []*v1.PageWatch{{Id: 1, Resource: "pr.dashboard", ArgsJson: "{}", Select: []string{"authored.items.title"}}}})); err != nil {
 			t.Fatal(err)
 		}
-		var number uint64
+		// Until the first value is there, no action waits for it: it will have what the action did.
+		number := receive().GetNumber()
 		for n := range 20 {
 			title := fmt.Sprint("Title ", n)
 			p.gh.SetDashboard(gh.Dashboard{Authored: []gh.PullRequest{{Repo: "o/r", Number: 7, Title: title}}})
 			want := settle()
-			if want <= number && n > 0 {
+			if want <= number {
 				t.Fatalf("%s: message %d is to have %q, and the page had that one before", session, want, title)
 			}
 			said := ""
