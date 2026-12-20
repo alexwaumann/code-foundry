@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"slices"
 	"strings"
 	"text/tabwriter"
 
@@ -214,7 +215,8 @@ func RegisterPluginRegistry(r *Registry, b PluginRegistryBackend, threads Plugin
 				if err != nil {
 					return Result{}, err
 				}
-				return Result{Message: formatUpdates(res.Msg.GetUpdates(), a.Bool("check")), JSON: pluginUpdates(res.Msg.GetUpdates())}, nil
+				ups := res.Msg.GetUpdates()
+				return Result{Message: formatUpdates(ups, waitingForUpdate(ctx, r, a.String("name"), ups), a.Bool("check")), JSON: pluginUpdates(ups)}, nil
 			},
 		},
 		Command{
@@ -394,7 +396,31 @@ func notOffered(u *v1.PluginUpdate) string {
 		u.GetName(), u.GetVersion(), u.GetRegistry(), u.GetInstalledFrom(), u.GetName())
 }
 
-func formatUpdates(ups []*v1.PluginUpdate, check bool) string {
+// waitingForUpdate is a line for each installed plugin (only name's, when given) that this Code
+// Foundry cannot run and ups has nothing for. It adds to the update's own answer, so a list
+// that cannot be read adds nothing. Dev plugins are never updated.
+func waitingForUpdate(ctx context.Context, r *Registry, name string, ups []*v1.PluginUpdate) []string {
+	list, err := readOperation[pageapi.Plugins](ctx, r, "plugin.list", nil)
+	if err != nil {
+		return nil
+	}
+	var lines []string
+	for _, p := range list.Plugins {
+		if p.State != "incompatible" || p.Dev || name != "" && p.Name != name ||
+			slices.ContainsFunc(ups, func(u *v1.PluginUpdate) bool { return u.GetName() == p.Name }) {
+			continue
+		}
+		line := p.Error
+		if p.NeedsUpdate == "plugin" {
+			line += "; no version for this one is available yet"
+		}
+		lines = append(lines, line)
+	}
+	return lines
+}
+
+// formatUpdates is plugin.update's text: waiting are the lines of waitingForUpdate.
+func formatUpdates(ups []*v1.PluginUpdate, waiting []string, check bool) string {
 	var offers, held, others []*v1.PluginUpdate
 	for _, u := range ups {
 		switch {
@@ -408,8 +434,9 @@ func formatUpdates(ups []*v1.PluginUpdate, check bool) string {
 	}
 	var lines []string
 	switch {
-	case len(offers) == 0:
+	case len(offers) == 0 && len(waiting) == 0:
 		lines = append(lines, "every plugin is up to date")
+	case len(offers) == 0:
 	case check:
 		var sb strings.Builder
 		tw := tabwriter.NewWriter(&sb, 0, 4, 2, ' ', 0)
@@ -423,6 +450,7 @@ func formatUpdates(ups []*v1.PluginUpdate, check bool) string {
 	default:
 		lines = append(lines, updatedLines(offers)...)
 	}
+	lines = append(lines, waiting...)
 	for _, u := range held {
 		lines = append(lines, heldOffer(u))
 	}

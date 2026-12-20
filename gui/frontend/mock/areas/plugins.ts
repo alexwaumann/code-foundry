@@ -546,7 +546,11 @@ export const commands: AreaCommands = (world) => {
       run: async (_ctx, a) => {
         const check = yes(a, "check");
         const updates = await plugins.update(a.name ?? "", check);
-        return out(formatUpdates(updates, check), updates.map((u) => ({
+        const { plugins: list } = await world.operationResult("plugin.list") as Plugins;
+        const waiting = list
+          .filter((p) => p.state === "incompatible" && !p.dev && (!a.name || p.name === a.name) && !updates.some((u) => u.name === p.name))
+          .map((p) => `${p.error ?? ""}${p.needsUpdate === "plugin" ? "; no version for this one is available yet" : ""}`);
+        return out(formatUpdates(updates, waiting, check), updates.map((u) => ({
           name: u.name ?? "", currentVersion: u.currentVersion ?? "", version: u.version ?? "", registry: u.registry ?? "", updated: u.updated ?? false,
           ...(u.error ? { error: u.error } : {}), ...(u.installedFrom ? { installedFrom: u.installedFrom } : {}),
           ...(u.hostVersion ? { needsHost: { version: u.version ?? "", ...(u.needsHost ? { minHostVersion: u.needsHost } : {}), hostVersion: u.hostVersion } } : {}),

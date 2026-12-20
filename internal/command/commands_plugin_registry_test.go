@@ -2,6 +2,7 @@ package command_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"strings"
 	"testing"
@@ -12,6 +13,7 @@ import (
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 func TestPluginRegistryCommands(t *testing.T) {
@@ -149,6 +151,58 @@ func TestPluginRegistryCommands(t *testing.T) {
 				if !proto.Equal(reqs[len(reqs)-1], tt.want) {
 					t.Errorf("request %v, want %v", reqs[len(reqs)-1], tt.want)
 				}
+			}
+		})
+	}
+}
+
+// pluginData answers the read of plugin.list with plugins, or fails with err.
+type pluginData struct {
+	plugins []pageapi.PluginDetails
+	err     error
+}
+
+func (d pluginData) ReadData(context.Context, command.DataRequest) (json.RawMessage, error) {
+	js, err := json.Marshal(pageapi.Plugins{Plugins: d.plugins})
+	return js, errors.Join(d.err, err)
+}
+
+// A plugin this Code Foundry cannot run is not up to date, whether or not the registries have
+// a version for it.
+func TestPluginUpdateNamesWhatWaits(t *testing.T) {
+	const older = "Actions 0.2.0 was made for an older Code Foundry and needs an update"
+	actions := pageapi.PluginDetails{Name: "gh-actions", State: "incompatible", NeedsUpdate: "plugin", Error: older}
+	later := pageapi.PluginDetails{Name: "later", State: "incompatible", NeedsUpdate: "app", Error: "Later 3.0.0 was made for a newer Code Foundry: update Code Foundry to use it"}
+	dev := pageapi.PluginDetails{Name: "mine", State: "incompatible", NeedsUpdate: "plugin", Error: "Mine", Dev: true}
+	hello := pageapi.PluginDetails{Name: "hello", State: "running"}
+	offer := func(name string) *v1.UpdatePluginsResponse {
+		return &v1.UpdatePluginsResponse{Updates: []*v1.PluginUpdate{{Name: name, CurrentVersion: "0.2.0", Version: "0.3.0", Updated: true}}}
+	}
+	for _, tt := range []struct {
+		name    string
+		args    map[string]string
+		plugins []pageapi.PluginDetails
+		err     error
+		update  *v1.UpdatePluginsResponse
+		want    string
+	}{
+		{name: "every one", plugins: []pageapi.PluginDetails{actions, dev, hello, later}, want: older + "; no version for this one is available yet\n" + later.Error},
+		{name: "only listed", args: map[string]string{"check": "true"}, plugins: []pageapi.PluginDetails{actions}, want: older + "; no version for this one is available yet"},
+		{name: "the one named", args: map[string]string{"name": "gh-actions"}, plugins: []pageapi.PluginDetails{actions, later}, want: older + "; no version for this one is available yet"},
+		{name: "another one named", args: map[string]string{"name": "hello"}, plugins: []pageapi.PluginDetails{actions, hello}, want: "every plugin is up to date"},
+		{name: "it was updated", plugins: []pageapi.PluginDetails{actions}, update: offer("gh-actions"), want: "updated gh-actions 0.2.0 → 0.3.0"},
+		{name: "another was updated", plugins: []pageapi.PluginDetails{actions, hello}, update: offer("hello"), want: "updated hello 0.2.0 → 0.3.0\n" + older + "; no version for this one is available yet"},
+		{name: "the list cannot be read", err: errors.New("no"), want: "every plugin is up to date"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			reg := newRegistry()
+			if err := command.RegisterPluginRegistry(reg, &commandtest.PluginRegistry{UpdateRes: tt.update}, &commandtest.Thread{}); err != nil {
+				t.Fatal(err)
+			}
+			reg.SetData(pluginData{plugins: tt.plugins, err: tt.err})
+			res, err := reg.Invoke(t.Context(), command.Context{}, "plugin.update", tt.args)
+			if err != nil || res.Message != tt.want {
+				t.Errorf("message %q, %v; want %q", res.Message, err, tt.want)
 			}
 		})
 	}
