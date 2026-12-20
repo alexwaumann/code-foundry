@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
-import { VirtualList } from "@cf/view";
+import { useDraft, VirtualList } from "@cf/view";
 import { ansiLine, type AnsiStyle } from "../ansi.js";
 import { endsIn, type BodyProps, type Kind } from "./kind.js";
 
@@ -11,13 +11,20 @@ const css = ({ color, background, bold, dim, italic, underline }: AnsiStyle) => 
 /** How near the end still counts as being there, in CSS pixels. */
 const NEAR = 24;
 
-/** The last part of a file that something writes to. A reader at its end stays there. */
+/** The last part of a file that something writes to. A reader at its end stays there, and one who
+ * left it further up comes back to that place, which the app keeps. */
 function Log({ content, wrap }: BodyProps) {
   const lines = useMemo(() => content.text.replace(/\n$/, "").split("\n"), [content.text]);
   const keys = useMemo(() => lines.map((_, i) => String(i)), [lines]);
-  const atEnd = useRef(true);
+  const widest = useMemo(() => wrap ? "" : lines.reduce((a, b) => b.length > a.length ? b : a, ""), [lines, wrap]);
+  const [stays, setStays] = useDraft("atEnd", true);
+  const atEnd = useRef(stays);
   const put = useRef(0);
-  const look = () => { atEnd.current = innerHeight + scrollY >= document.documentElement.scrollHeight - NEAR; };
+  const look = () => {
+    const now = innerHeight + scrollY >= document.documentElement.scrollHeight - NEAR;
+    if (now !== atEnd.current) setStays(now);
+    atEnd.current = now;
+  };
   const end = () => {
     // Further up than it was put: the reader scrolled, and the event for it is still to come.
     if (scrollY < put.current) look();
@@ -33,8 +40,11 @@ function Log({ content, wrap }: BodyProps) {
     addEventListener("scroll", look);
     return () => { sizes.disconnect(); removeEventListener("scroll", look); };
   }, []);
-  return <VirtualList className={wrap ? "log wraps" : "log"} label="Log" items={keys} estimateSize={20} renderItem={(_, i) =>
-    <code>{ansiLine(lines[i]!).map((run, k) => run.style ? <span key={k} style={css(run.style)}>{run.text}</span> : run.text)}{"\n"}</code>} />;
+  return <>
+    {!wrap && <div className="widest" aria-hidden="true"><code>{ansiLine(widest).map((run) => run.text)}</code></div>}
+    <VirtualList className={wrap ? "log wraps" : "log"} label="Log" items={keys} estimateSize={20} renderItem={(_, i) =>
+      <code>{ansiLine(lines[i]!).map((run, k) => run.style ? <span key={k} style={css(run.style)}>{run.text}</span> : run.text)}{"\n"}</code>} />
+  </>;
 }
 
 export const log: Kind = { id: "log", look: "Log", read: "end", shows: endsIn("log", "out", "ansi"), wraps: true, Body: Log };

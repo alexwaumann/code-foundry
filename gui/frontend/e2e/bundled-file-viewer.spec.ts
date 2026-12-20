@@ -181,3 +181,46 @@ test("a document with images above the reader comes back where it was left, each
     expect(await page.evaluate(() => scrollY)).toBe(2000);
   }
 });
+
+test("a log that was scrolled up comes back there, and one left at its end at its end", async ({ page }) => {
+  await writeFile(page, "/r/long.log", Array.from({ length: 3000 }, (_, i) => `step ${String(i)}`).join("\n") + "\n");
+  const away = async () => {
+    await showFile(page, { path: "/r/b.ts" });
+    await expect(row(page, 1)).toBeVisible();
+    await showFile(page, { path: "/r/long.log" });
+    await expect(page.locator(".log")).toBeVisible();
+  };
+  await showFile(page, { path: "/r/long.log" });
+  await expect.poll(() => atEnd(page)).toBe(true);
+  await away();
+  await expect.poll(() => atEnd(page)).toBe(true);
+  await page.evaluate(() => { scrollTo(0, 20_000); });
+  await expect(page.locator(".log code", { hasText: /^step 1000\s*$/ })).toBeInViewport();
+  await away();
+  await expect(page.locator(".log code", { hasText: /^step 1000\s*$/ })).toBeInViewport();
+  expect(await page.evaluate(() => scrollY)).toBe(20_000);
+});
+
+test("the header stays over what scrolls sideways, and a long name is cut before its buttons", async ({ page }) => {
+  await page.setViewportSize({ width: 476, height: 700 });
+  const header = () => page.locator("header").evaluate((el) => { const { left, right } = el.getBoundingClientRect(); return [left, right]; });
+  await writeFile(page, "/r/wide.csv", Array.from({ length: 80 }, (_, r) => Array.from({ length: 20 }, (_, c) => `value ${String(r)} ${String(c)}`).join(",")).join("\n"));
+  await writeFile(page, "/r/wide.log", `${"wide ".repeat(200)}\n`.repeat(80));
+  for (const [path, body] of [["/r/wide.csv", ".grid-table"], ["/r/wide.log", ".log"]] as const) {
+    await showFile(page, { path });
+    await expect(page.locator(body)).toBeVisible();
+    await page.evaluate(() => { scrollTo(800, 100); });
+    expect(await page.evaluate(() => scrollX), path).toBe(800);
+    expect(await header(), path).toEqual([0, 476]);
+  }
+  const name = "PullRequestReviewCommentsTimeline.test.tsx";
+  await writeFile(page, `/r/src/${name}`, "x");
+  for (const width of [476, 320]) {
+    await page.setViewportSize({ width, height: 700 });
+    await showFile(page, { path: `/r/src/${name}` });
+    await expect(title(page)).toHaveText(name);
+    const end = await title(page).evaluate((el) => el.getBoundingClientRect().right);
+    const button = await page.getByRole("button", { name: "Copy path" }).evaluate((el) => el.getBoundingClientRect().left);
+    expect(end).toBeLessThanOrEqual(button);
+  }
+});
