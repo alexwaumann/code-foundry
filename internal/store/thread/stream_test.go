@@ -193,7 +193,11 @@ func TestRenderedWritePermissionEndToEnd(t *testing.T) {
 
 func TestRenderedWatchItemsAcknowledges(t *testing.T) {
 	t.Parallel()
-	re := newFixtureEnv(t, "text-table")
+	// Claude does not answer before the watch has begun: a turn streamed whole before it
+	// leaves no deltas to replay.
+	gate := initGate(t)
+	re := newFixtureEnvAt(t, fixturePath("text-table"), []string{"CF_FAKE_CLAUDE_INIT_GATE=" + gate.path})
+	t.Cleanup(gate.open) // before the env's shutdown (cleanups run last first)
 	sub := bus.Subscribe[ThreadEvent](re.bus, 4096)
 	defer sub.Close()
 	ctx, cancel := context.WithCancel(context.Background())
@@ -202,6 +206,7 @@ func TestRenderedWatchItemsAcknowledges(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	gate.open()
 	items := re.waitItems(s.ID, "turn end", hasTurnEnd)
 	// A viewer saw the turn finish: idle, not "finished".
 	re.waitFor(s.ID, "idle", func(s Thread) bool { return s.Status == StatusIdle && s.StatusReason == "at prompt" })
