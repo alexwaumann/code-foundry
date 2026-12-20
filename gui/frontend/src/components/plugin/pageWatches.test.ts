@@ -2,7 +2,7 @@ import { Code, ConnectError } from "@connectrpc/connect";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { watchDaemon, watchFakes } from "@/test/pageWatchFakes";
 import { PageStreams } from "./pageStreams";
-import { PageWatches, type WatchTold } from "./pageWatches";
+import { PageWatches, quietWait, type WatchTold } from "./pageWatches";
 
 vi.mock("@/api/pageWatches", async () => (await import("@/test/pageWatchFakes")).watchFakes);
 
@@ -64,13 +64,69 @@ it("starts every watch again on another stream", async () => {
   add(1, 2);
   await settled();
   watches.remove(1);
+  told.length = 0;
   watchDaemon.streams[0]?.end(new ConnectError("gone", Code.Unavailable));
-  await settled();
-  expect(told.at(-1)).toEqual([{ id: 2, result: { ok: false, error: "gone", code: "unavailable" } }]);
-  await vi.advanceTimersByTimeAsync(5000);
+  await vi.advanceTimersByTimeAsync(60_000);
   expect(watchDaemon.streams).toHaveLength(2);
   expect([...watchDaemon.streams[1]?.watches.keys() ?? []]).toEqual([2]);
-  expect(told.at(-1)).toEqual([{ id: 2, result: { ok: true, data: 2 } }]);
+  // The page never hears of the gap.
+  expect(told).toEqual([[{ id: 2, result: { ok: true, data: 2 } }]]);
+});
+
+describe("cut off from the daemon", () => {
+  const down = new ConnectError("page changed", Code.FailedPrecondition);
+  const gone = (...ids: number[]) => ids.map(id => ({ id, result: { ok: false, error: "page changed", code: "unavailable" } }));
+  /** No stream opens for this long, as while the daemon restarts. */
+  const away = async (ms: number) => {
+    const open = watchFakes.watchFrontendResources.getMockImplementation();
+    // oxlint-disable-next-line require-yield -- it fails before it says anything
+    watchFakes.watchFrontendResources.mockImplementation(async function* () { await Promise.resolve(); throw down; });
+    watchDaemon.streams.at(-1)?.end(new TypeError("Load failed"));
+    await vi.advanceTimersByTimeAsync(ms);
+    if (open) watchFakes.watchFrontendResources.mockImplementation(open);
+  };
+  beforeEach(async () => {
+    watchDaemon.answer = ({ id }) => ok(id);
+    add(1, 2);
+    await settled();
+    told.length = 0;
+  });
+
+  it("says nothing for as long as a restart takes, also to a watch that starts then", async () => {
+    await away(1000);
+    add(3);
+    await away(1000);
+    expect(told).toEqual([]);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(told.flat().sort((a, b) => a.id - b.id)).toEqual([1, 2, 3].map(id => ({ id, result: { ok: true, data: id } })));
+  });
+
+  it("says so once it takes longer, with what was wrong last, and then each time", async () => {
+    await away(quietWait - 1);
+    watches.remove(2);
+    expect(told).toEqual([]);
+    await away(1);
+    expect(told).toEqual([gone(1)]);
+    await away(60_000);
+    expect(told.length).toBeGreaterThan(1);
+  });
+
+  it("says so of a stream that opens and fails again and again", async () => {
+    watchDaemon.answer = undefined;
+    for (let i = 0; i < 20; i++) {
+      watchDaemon.streams.at(-1)?.end(down);
+      await vi.advanceTimersByTimeAsync(1000);
+    }
+    expect(told.flat().slice(0, 2)).toEqual(gone(1, 2));
+  });
+
+  it("begins to count anew once there was a value", async () => {
+    await away(2000);
+    await vi.advanceTimersByTimeAsync(60_000);
+    told.length = 0;
+    await away(quietWait - 1);
+    expect(told).toEqual([]);
+  });
 });
 
 describe("on another stream", () => {
@@ -128,8 +184,7 @@ describe("on another stream", () => {
     watchDaemon.streams[1]?.say([{ id: 1, ...ok("new") }, { id: 3, ...failed("failed") }]);
     watchDaemon.streams[1]?.end(new ConnectError("gone", Code.Unavailable));
     await settled();
-    const gone = { ok: false, error: "gone", code: "unavailable" };
-    expect(told).toEqual([[{ id: 3, result: { ok: false, error: "failed", code: "failed" }, ended: true }, { id: 1, result: gone }, { id: 2, result: gone }]]);
+    expect(told).toEqual([[{ id: 3, result: { ok: false, error: "failed", code: "failed" }, ended: true }]]);
     watchDaemon.answer = ({ id }) => ok(id);
     await vi.advanceTimersByTimeAsync(5000);
     expect(told.slice(1)).toEqual([[value(1, 1), value(2, 2)]]);
@@ -145,7 +200,8 @@ describe("on another stream", () => {
     watchDaemon.streams[1]?.end(new ConnectError("gone", Code.Unavailable));
     await settled();
     const gone = { ok: false, error: "gone", code: "unavailable" };
-    expect(told).toEqual([[{ id: 1, result: gone, cleared: true }, { id: 2, result: gone }, { id: 3, result: gone }]]);
+    // At once, as only the window knows of it.
+    expect(told).toEqual([[{ id: 1, result: gone, cleared: true }]]);
   });
 
   it("keeps a value gone across any number of new streams before the rest answer", async () => {
@@ -162,9 +218,9 @@ describe("on another stream", () => {
     expect(told).toEqual([]);
     watchDaemon.streams[3]?.end(new ConnectError("gone", Code.Unavailable));
     await settled();
-    // The others keep what they showed, as on any outage.
     const gone = { ok: false, error: "gone", code: "unavailable" };
-    expect(told).toEqual([[{ id: 1, result: gone, cleared: true }, { id: 2, result: gone }, { id: 3, result: gone }]]);
+    // At once, as only the window knows of it.
+    expect(told).toEqual([[{ id: 1, result: gone, cleared: true }]]);
   });
 
   it.each([
