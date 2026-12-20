@@ -502,6 +502,7 @@ static void deliver(CFPageView *view, NSDictionary *packet) {
                 self.tabAt = 0;
                 page.entered = YES;
                 [self.window makeFirstResponder:page];
+                [self tellShell:page packet:@{@"type":@"enter"}];
                 deliver(page, page.direct ? @{@"type":@"focus", @"backwards":@(self.tabBackwards)} : packet);
             } else if ([type isEqual:@"post"] || [type isEqual:@"theme"]) deliver(page, packet);
         }

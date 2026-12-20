@@ -43,7 +43,7 @@ function opaqueStorage() {
   };
 }
 
-function load(opts: { at?: string; embedded?: boolean; navigation?: object; nested?: boolean; opaque?: boolean; resources?: string[]; observe?: (cb: () => void) => void } = {}) {
+function load(opts: { at?: string; embedded?: boolean; navigation?: object; nested?: boolean; opaque?: boolean; resources?: string[]; observe?: (cb: () => void) => void; find?: unknown } = {}) {
   const posted: Msg[] = [];
   /** What the script says of the document (cf:here, cf:going), apart from the rest. */
   const notes: string[] = [];
@@ -101,6 +101,7 @@ function load(opts: { at?: string; embedded?: boolean; navigation?: object; nest
   /** The page's own frames' windows (window.frames). */
   const frames: unknown[] = [];
   win.frames = frames;
+  if (opts.find) win.__cfFind = opts.find;
   win.name = "";
   /** What reached the browser's own window.open (a frame of the page by its name). */
   const opened: unknown[][] = [];
@@ -957,6 +958,48 @@ describe("the page's scroll (docs/notes/pages-tab-polish.md)", () => {
   });
 });
 
+describe("the app's find bar over the page (docs/notes/page-find.md)", () => {
+  interface Page { send: (type: string, fields: object) => void; chord: (e: object) => void }
+  const finder = () => {
+    const receive = vi.fn();
+    let page: Page | undefined;
+    const find = vi.fn((given: Page) => {
+      page = given;
+      return { receive };
+    });
+    return { find, receive, page: () => page as Page };
+  };
+
+  it("hands the bar's messages to the search in front of it, and what that says to the app", () => {
+    const { find, receive, page } = finder();
+    const f = load({ find });
+    const asks = [{ type: "cf:view:findKeys", keys: [] }, { type: "cf:view:find", id: 1, query: "fox" }, { type: "cf:view:findEnd" }];
+    for (const ask of asks) f.message(ask);
+    // Only the app's own.
+    f.message({ type: "cf:view:find", id: 2, query: "lynx" }, {});
+    expect(receive.mock.calls).toEqual(asks.map((ask) => [ask]));
+    page().send("found", { id: 1, index: 0, total: 2, capped: false });
+    page().chord({ key: "f", code: "KeyF", metaKey: true, ctrlKey: false, altKey: false, shiftKey: false });
+    expect(f.posted).toEqual([
+      { type: "cf:view:found", id: 1, index: 0, total: 2, capped: false },
+      { type: "cf:chord", key: "f", code: "KeyF", meta: true, ctrl: false, alt: false, shift: false },
+    ]);
+  });
+
+  it.each([[{}, 1], [{ nested: true }, 0], [{ embedded: false }, 0]])("leaves nothing of it to the page: %o", (opts, made) => {
+    const { find } = finder();
+    const f = load({ ...opts, find });
+    expect(find).toHaveBeenCalledTimes(made);
+    expect("__cfFind" in f.win).toBe(false);
+  });
+
+  it("sends a ⌘F pressed in a frame inside the page up to it", () => {
+    const f = load({ nested: true });
+    f.key({ key: "f", code: "KeyF", metaKey: true });
+    expect(f.posted).toMatchObject([{ type: "cf:chord", code: "KeyF" }]);
+  });
+});
+
 describe("the app's chords pressed in the page (docs/notes/page-frame-keys.md)", () => {
   const chord = (key: string, code: string, mods: { meta?: boolean; ctrl?: boolean; alt?: boolean; shift?: boolean } = {}) => ({
     type: "cf:chord",
@@ -989,7 +1032,7 @@ describe("the app's chords pressed in the page (docs/notes/page-frame-keys.md)",
 
   it("keeps the page's own editing keys, what is typed, a lone modifier and a script's key", () => {
     const f = load();
-    for (const [k, code] of [["c", "KeyC"], ["v", "KeyV"], ["x", "KeyX"], ["a", "KeyA"], ["z", "KeyZ"], ["f", "KeyF"]] as const) f.key({ key: k, code, metaKey: true });
+    for (const [k, code] of [["c", "KeyC"], ["v", "KeyV"], ["x", "KeyX"], ["a", "KeyA"], ["z", "KeyZ"]] as const) f.key({ key: k, code, metaKey: true });
     f.key({ key: "z", code: "KeyZ", metaKey: true, shiftKey: true });
     for (const k of ["ArrowLeft", "ArrowUp", "Backspace", "Delete", "Home", "End", "Tab", "Enter"]) f.key({ key: k, code: k, metaKey: true });
     f.key({ key: "ArrowRight", code: "ArrowRight", metaKey: true, shiftKey: true });

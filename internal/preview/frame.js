@@ -28,9 +28,12 @@
 // loaded again where it was shown before opens where the reader left it
 // (docs/notes/pages-tab-polish.md). The app's chords pressed in the page (cmd or ctrl, and
 // an Escape the page left alone) go to the app as { type: "cf:chord", ... }, which runs the
-// few that only change what the window shows (docs/notes/page-frame-keys.md). No bridge is needed: a page that never loads
-// the bridge's script gets this too.
+// few that only change what the window shows (docs/notes/page-frame-keys.md). The app's find bar
+// searches the page through the script in front of this one (find.js; docs/notes/page-find.md).
+// No bridge is needed: a page that never loads the bridge's script gets this too.
 (function () {
+  var pageFind = window.__cfFind;
+  delete window.__cfFind;
   if ((window.parent === window && !window.__cfDirect) || window.__cfFrame) return;
   window.__cfFrame = true;
   var parent = window.parent;
@@ -85,6 +88,29 @@
 
   // Whether this document is the page itself, in the app's frame, rather than a frame inside it.
   var pageTop = parent === window.top;
+
+  // The find in the page itself, not in its frames. Made before any other listener here: the
+  // app's keys for it come to it first.
+  var find =
+    pageTop && pageFind
+      ? pageFind({
+          send: function (_type, fields) {
+            post(Object.assign({ type: "cf:view:found" }, fields));
+          },
+          chord: function (e) {
+            post(chordMsg(e.key, e.code, e.metaKey, e.ctrlKey, e.altKey, e.shiftKey));
+          },
+          nextTask: function (run) {
+            var channel = new MessageChannel();
+            channel.port1.onmessage = function () {
+              channel.port1.close();
+              run();
+            };
+            channel.port2.postMessage(null);
+          },
+        })
+      : null;
+
   // The target a link or form names: its own, else the document's <base target>.
   function targetOf(el, own) {
     var t = own;
@@ -149,12 +175,13 @@
   // out of full screen did nothing once the user clicked into a page. In the bubble phase,
   // after the page's own handlers: a chord the page took (preventDefault) is the page's. A
   // key with cmd or ctrl goes as { type: "cf:chord", key, code, meta, ctrl, alt, shift },
-  // but never the page's own editing keys (copy, paste, cut, select all, undo and redo, find,
+  // but never the page's own editing keys (copy, paste, cut, select all, undo and redo,
   // cmd with an arrow, Backspace, Delete, Home, End, Tab or Enter), nor a ctrl key in a text
   // field (a field's own line editing); and a plain Escape, unless the page's bridge sends its
   // own (cf:key). Nothing typed without cmd or ctrl leaves the page. The app takes this only
   // while the user is in the frame, and runs only the chords its own list names: the page
-  // can post the same message itself, so this list is the user's comfort, not a guard.
+  // can post the same message itself, so this list is the user's comfort, not a guard. The keys
+  // of the find bar do not come here: find takes them before the page hears of them.
   var MAX_KEY = 32;
   var MODIFIERS = { Meta: 1, Control: 1, Alt: 1, Shift: 1, CapsLock: 1, Fn: 1, OS: 1 };
   var EDITING_CODES = { KeyC: 1, KeyV: 1, KeyX: 1, KeyA: 1, KeyZ: 1 };
@@ -169,7 +196,6 @@
     if (e.ctrlKey && !e.metaKey) return textField(e.target);
     if (e.ctrlKey || e.altKey) return false;
     if (EDITING_CODES[e.code]) return true;
-    if (e.code === "KeyF" && !e.shiftKey) return true;
     if (EDITING_KEYS[e.key]) return true;
     return e.key === "Enter" && !e.shiftKey;
   }
@@ -718,6 +744,10 @@
       // opaque canvas and the app's surface does not show through it.
       if (m.type === "cf:theme" && painted && (m.scheme === "dark" || m.scheme === "light")) {
         painted.setAttribute("content", m.scheme);
+        return;
+      }
+      if (m.type === "cf:view:find" || m.type === "cf:view:findKeys" || m.type === "cf:view:findEnd") {
+        if (find) find.receive(m);
         return;
       }
       if (m.type !== "cf:ping" || typeof m.seq !== "number") return;

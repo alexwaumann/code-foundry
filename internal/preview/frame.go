@@ -3,6 +3,7 @@ package preview
 import (
 	_ "embed"
 	"net/http"
+	"slices"
 )
 
 // A page shown in the app's frame cannot open a window, show a dialog or save a file
@@ -11,11 +12,17 @@ import (
 // that in the page itself (docs/notes/page-frame-links.md): the daemon writes it, inline,
 // into the head of every HTML document a frame navigates to, after the paint tag when
 // there is one. A document the page reads with fetch() is served as written.
+//
+// find.js is the search of the app's find bar (docs/notes/page-find.md), which frame.js takes over
+// from the window. The app puts the same one into a plugin's page and a self-contained one.
+
+//go:embed find.js
+var findJS []byte
 
 //go:embed frame.js
 var frameJS []byte
 
-var frameTag = append(append([]byte("<script>"), frameJS...), "</script>"...)
+var frameTag = slices.Concat([]byte("<script>"), findJS, frameJS, []byte("</script>"))
 
 // navigated reports whether r loads a document into a frame or a window, by its
 // Sec-Fetch-Dest (fetch() and XMLHttpRequest send "empty"). A client that sends none (a

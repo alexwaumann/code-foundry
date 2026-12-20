@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import source from "../../../../../internal/preview/find.js?raw";
 import { matchOffsets } from "@/lib/threadFind";
 import type { FindItems } from "@/pagelib/view";
 import type { PageFind } from "./pageCalls";
-import source from "./pageFind.js?raw";
 
 function found<T>(el: T | null): T {
   if (el === null) throw new Error("not in the page");

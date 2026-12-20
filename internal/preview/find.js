@@ -1,10 +1,13 @@
 // The find in a page (docs/notes/page-find.md): the text that the page has drawn, and all the
-// items of a list that says them (cfView.onFind). It goes in front of pageClient.js, which gives
-// it the shell's messages. The bar is the shell's; the matching, the marks and the scrolling are
-// done here, next to the document, and the shell hears only how many there are.
+// items of a list that says them (cfView.onFind). It goes in front of the script that gives it the
+// shell's messages: pageClient.js, which the app puts into a plugin's page and a self-contained
+// one, or frame.js, which the daemon writes into every HTML page (frame.go). It leaves itself on the
+// window for that script, which takes it from there before any script of the page runs. The bar is
+// the shell's; the matching, the marks and the scrolling are done here, next to the document, and
+// the shell hears only how many there are.
 (() => {
   "use strict";
-  /** @typedef {import("../../pagelib/view").FindItems} FindItems */
+  /** @typedef {import("../../gui/frontend/src/pagelib/view").FindItems} FindItems */
   /** A piece of a text node, and where it is in the text that was read. @typedef {{node: Text, from: number, at: number, length: number}} Run */
   /** Text with a line break between blocks. @typedef {{text: string, lower?: string, runs: Run[]}} Read */
   /** In the document's order: drawn text, or a list's items. @typedef {{read: Read, box?: undefined} | {read?: undefined, box: Element, items: FindItems, texts: readonly unknown[]}} Part */
@@ -25,8 +28,10 @@
   /** WebKit misdraws a highlight in a run of about 10,000 characters, and each costs the length of its line on every frame. */
   const LONG_LINE = 5_000, MAX_LINE_PAINTS = 200, MAX_PAINTS = 2_000;
   const ALL = "cf-page-find", CURRENT = "cf-page-find-current";
-  const CSS_TEXT = `::highlight(${ALL}) { background-color: color-mix(in oklab, var(--cf-warning) 26%, transparent); }
-::highlight(${CURRENT}) { background-color: var(--cf-warning); color: var(--cf-warning-foreground); }`;
+  /** An HTML page that does not use the app's theme has none of its colours. */
+  const COLOR = "var(--cf-warning, #f0a500)";
+  const CSS_TEXT = `::highlight(${ALL}) { background-color: color-mix(in oklab, ${COLOR} 26%, transparent); }
+::highlight(${CURRENT}) { background-color: ${COLOR}; color: var(--cf-warning-foreground, #1c1400); }`;
   /** They draw no text of the page, or text that no range can be in. */
   const SILENT = new Set(["script", "style", "noscript", "template", "title", "desc", "metadata", "textarea", "select", "datalist", "canvas", "video", "audio", "object", "iframe"]);
   /** Beside the items of a list: what the SDK says is none, and what its code view draws next to the lines. */

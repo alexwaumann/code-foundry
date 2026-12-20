@@ -357,3 +357,96 @@ describe("dedicated HTML tabs", () => {
     expect(messages.at(-1)).toEqual({ id, type: "close" });
   });
 });
+
+describe("the keyboard of a page that something over it took", () => {
+  function open() {
+    render(<>
+      <HtmlFrame url={url} name="page" testId="page" onNativeFailure={() => {}} />
+      <button type="button">elsewhere</button>
+    </>);
+    const { id } = mountAt();
+    deliver(id, { type: "ready" });
+    deliver(id, { type: "load" });
+    return { id, place: screen.getByTestId("page"), elsewhere: screen.getByText("elsewhere") };
+  }
+  /** What a dialog, a menu and the palette do: each takes the focus, and gives it back once it has closed. */
+  async function layer(role = "dialog") {
+    const before = document.activeElement as HTMLElement;
+    const box = document.body.appendChild(document.createElement("div"));
+    box.setAttribute("role", role);
+    const field = box.appendChild(document.createElement("input"));
+    field.focus();
+    await waitFor(() => { expect(layouts().at(-1)?.blocked).toBe(true); });
+    return { box, back: () => { before.focus(); } };
+  }
+  const layouts = () => messages.filter((m) => m.type === "layout");
+  const returns = () => messages.filter((m) => m.type === "return").length;
+  const frames = () => act(() => new Promise<void>((done) => { requestAnimationFrame(() => { requestAnimationFrame(() => { setTimeout(done); }); }); }));
+
+  it.each(["dialog", "menu"])("goes back into the page after a %s, once the page takes it again", async (role) => {
+    const { id, elsewhere } = open();
+    elsewhere.focus();
+    deliver(id, { type: "enter" });
+    // A focus that moves in the app takes the keyboard from the page.
+    expect(document.activeElement).toBe(elsewhere);
+    const { box, back } = await layer(role);
+    back();
+    await frames();
+    // It is still there, closing. The page would not take it.
+    expect(returns()).toBe(0);
+    box.remove();
+    await waitFor(() => { expect(returns()).toBe(1); });
+    const order = messages.filter((m) => m.type === "layout" || m.type === "return");
+    expect(order.at(-1)?.type).toBe("return");
+    expect(order.at(-2)?.blocked).toBe(false);
+  });
+
+  it("goes back where nothing in the app had it before the page", async () => {
+    const { id } = open();
+    deliver(id, { type: "enter" });
+    expect(document.activeElement).toBe(document.body);
+    const { box } = await layer();
+    box.remove();
+    await waitFor(() => { expect(returns()).toBe(1); });
+  });
+
+  it("is the page's when its chord is what opened the layer", async () => {
+    const { id, place } = open();
+    deliver(id, { type: "message", origin: "null", json: JSON.stringify({ type: "cf:chord", key: "Escape", code: "Escape", meta: false, ctrl: false, alt: false, shift: false }) }, true);
+    expect(document.activeElement).toBe(place);
+    const { box, back } = await layer();
+    back();
+    box.remove();
+    await waitFor(() => { expect(returns()).toBe(1); });
+  });
+
+  it.each<[string, (id: string, place: HTMLElement) => void]>([
+    ["the page never had it", (_id, place) => { place.focus(); }],
+    ["the user had left the page with Tab", (id) => { deliver(id, { type: "enter" }); deliver(id, { type: "leave" }); }],
+    ["the focus had gone elsewhere in the app", (id) => { deliver(id, { type: "enter" }); screen.getByText("elsewhere").focus(); }],
+    ["the user had pressed elsewhere in the app", (id) => { screen.getByText("elsewhere").focus(); deliver(id, { type: "enter" }); fireEvent.pointerDown(screen.getByText("elsewhere")); }],
+  ])("stays with the app when %s", async (_why, before) => {
+    const { id, place } = open();
+    act(() => { before(id, place); });
+    const { box, back } = await layer();
+    back();
+    box.remove();
+    await waitFor(() => { expect(layouts().at(-1)?.blocked).toBe(false); });
+    await frames();
+    expect(returns()).toBe(0);
+  });
+
+  it.each<[string, number, (elsewhere: HTMLElement) => void]>([
+    ["stays with the app when what was picked in the palette moved it", 0, (elsewhere) => { elsewhere.focus(); }],
+    ["goes back when what was picked in the palette moved nothing", 1, () => {}],
+  ])("%s", async (_what, times, pick) => {
+    const { id, elsewhere } = open();
+    deliver(id, { type: "message", origin: "null", json: JSON.stringify({ type: "cf:chord", key: "Escape", code: "Escape", meta: false, ctrl: false, alt: false, shift: false }) }, true);
+    const { box } = await layer();
+    pick(elsewhere);
+    box.remove();
+    await waitFor(() => { expect(layouts().at(-1)?.blocked).toBe(false); });
+    await frames();
+    expect(returns()).toBe(times);
+  });
+});

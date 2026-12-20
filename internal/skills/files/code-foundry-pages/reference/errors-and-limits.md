@@ -31,7 +31,7 @@ as `failed`. Show `error` in the page where it happened (that row, that button);
   - `timeout`: no answer in time (`cf.run`: 60 s, `{timeout: ms}` as a third arg, 0 waits): offer a retry.
 
 A read's codes in detail: the table in the code-foundry-plugin skill's `reference/reads.md`. A
-watch that failed with `unavailable` or `timeout` tries again by itself. If it had a value that may still be right, as while the user is offline, the failure has it
+watch that failed with `unavailable` or `timeout` tries again by itself, and one cut off from the app says so after 5 s. If it had a value that may still be right, as while the user is offline, the failure has it
 as `data`: show both. If it has no `data`, the value is gone (`not-found`, or no access any more):
 show none. At most 8 reads run at once, the rest wait their turn. A page has 1000 different
 watches, and one more gives `too-many`. All with the same arguments and `select` count as one and

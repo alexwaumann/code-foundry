@@ -529,7 +529,8 @@ the old one. Give the key of a `useDraft` whose shape changes another name.
   version. Executables supply their own JSON model. Read `state` defensively.
   Either may be null. A change to the page key or document reloads the page.
   While the daemon cannot be reached, after a sleep or while it restarts, the page
-  stays as it is: its watches and calls say `unavailable`. Afterwards the same
+  stays as it is: its calls say `unavailable`, and so do its watches once that takes
+  longer than 5 s. Afterwards the same
   document goes on with the next version, if the plugin runs with the same files.
 - `cfView.remember(value)` replaces `state` and saves it asynchronously.
   `cfView.rememberDraft(value)` replaces `draft` in memory. Preferences take at most

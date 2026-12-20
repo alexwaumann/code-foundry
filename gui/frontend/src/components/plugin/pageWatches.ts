@@ -15,6 +15,12 @@ const restartWait = 250;
  * lost meanwhile: the page has to hear of its action all the same.
  */
 const settleLimit = 1500;
+/**
+ * How long a page is not told that its watches are cut off. A restart of the daemon takes about two
+ * seconds, in which a page keeps what it shows, and would only print an error over it that nobody
+ * can do anything about.
+ */
+export const quietWait = 5000;
 const tooMany = failed("too-many", `this page already has ${String(maxWatches)} watches, the most it may have: end some, or watch only what is in view`);
 
 type Result = PageWatchValue["result"];
@@ -71,6 +77,8 @@ export class PageWatches {
    * old value. So it gets all of them together.
    */
   private restart: { missing: Set<number>; held: Map<number, WatchTold>; later: Set<number>; timer: ReturnType<typeof setTimeout> } | undefined;
+  /** Set from when a stream is lost until the page has a value again. `late`: it is told at once now, as it is cut off for longer than quietWait. */
+  private outage: { late: boolean; told: WatchTold[]; timer: ReturnType<typeof setTimeout> } | undefined;
   /** Who waits for any of the above to be another (settled). */
   private readonly waiting = new Set<() => void>();
 
@@ -162,6 +170,7 @@ export class PageWatches {
     this.end.clear();
     this.shown.clear();
     this.dropRestart();
+    this.reached();
     for (const id of [...this.retries.keys()]) this.settle(id);
     this.wake();
   }
@@ -228,6 +237,7 @@ export class PageWatches {
       else this.shown.add(id);
     }
     if (!this.restart) {
+      this.reached();
       this.source.tell(told, coming);
       return;
     }
@@ -262,6 +272,7 @@ export class PageWatches {
   private release() {
     const later = [...new Set([...this.restart?.later ?? [], ...this.restart?.missing ?? []])];
     const held = this.dropRestart();
+    if (held.length) this.reached();
     if (held.length || later.length) this.source.tell(held, later);
   }
 
@@ -303,6 +314,32 @@ export class PageWatches {
       id, result: { ...result }, ...(ended && { ended: true as const }), ...(gone.has(id) && { cleared: true as const }),
     }))];
     if (ended) this.clear();
-    this.source.tell(told, []);
+    if (ended || this.outage?.late) {
+      this.source.tell(told, []);
+      return;
+    }
+    // Only this window knows of these, so they cannot wait.
+    const now = told.filter(one => one.ended || one.cleared);
+    if (now.length) this.source.tell(now, []);
+    this.quiet(told.filter(one => !now.includes(one)));
+  }
+
+  /** The page is told of it if it goes on. A stream that is open by then brings what there is to say. */
+  private quiet(told: WatchTold[]) {
+    if (this.outage) {
+      this.outage.told = told;
+      return;
+    }
+    const outage = { late: false, told, timer: setTimeout(() => {
+      outage.late = true;
+      const still = outage.told.filter(({ id }) => this.watches.has(id));
+      if (!this.live && still.length) this.source.tell(still, []);
+    }, quietWait) };
+    this.outage = outage;
+  }
+
+  private reached() {
+    clearTimeout(this.outage?.timer);
+    this.outage = undefined;
   }
 }

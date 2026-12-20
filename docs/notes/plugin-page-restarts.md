@@ -28,6 +28,19 @@ A page that failed while the plugin was away gets another try once it is back.
 
 A plugin that restarts under a working stream still opens a new document.
 
+## Its watches keep still for five seconds
+
+The page stayed, but for the two seconds of a daemon restart each of its watches said
+"Code Foundry's daemon is not reachable.", and then "the page changed before this action reached
+it": the stream opens again before the page has its new binding. The author guide tells a page to
+show a watch's `error`, so every page printed both over data that was still right.
+
+`PageWatches` now keeps such a failure for `quietWait` (5 s). The stream that is open by then brings
+the values, and the page never heard of it. A longer outage is told as before, and each later
+failure at once, until something is read again. It is in `PageWatches` and not in the page SDK, so
+it holds for plugin pages, self-contained pages and pages with `bridge.js` alike, whichever SDK they
+were built with. A call still fails at once: the user has just asked for it.
+
 ## What a tab remembers outlives the plugin's run
 
 Drafts, dialog drafts and the scroll place were kept by tab, instance, page key and

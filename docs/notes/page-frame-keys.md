@@ -15,7 +15,7 @@ pointer event in it reaches the app's document.
 - **The frame script posts chords** (`internal/preview/frame.js`): a trusted key-down with cmd
   or ctrl, in the bubble phase on `window` (a page that took the chord with `preventDefault`
   keeps it), as `{ type: "cf:chord", key, code, meta, ctrl, alt, shift }`, never the page's own
-  editing keys (cmd with c, v, x, a, z, f, an arrow, Backspace, Delete, Home, End, Tab or Enter
+  editing keys (cmd with c, v, x, a, z, an arrow, Backspace, Delete, Home, End, Tab or Enter
   without shift) nor a ctrl key typed in a text field; and a plain Escape the page left alone,
   unless the page's bridge already sends one (`cf:key`). Nothing typed without cmd or ctrl
   leaves the page. A frame inside the page sends it up through the page, re-validated field by
@@ -38,6 +38,10 @@ pointer event in it reaches the app's document.
   a Needs you popup) gets Escape only. A user who rebinds an allowed command moves the
   allowance with it; a command the user binds to an allowed chord is refused.
 
+- **The find bar's keys are the app's** (since 2026-12-20, `page-find.md`): cmd+f, cmd+g and cmd+shift+g
+  are taken in the page before its own handlers, and a `cf:chord` of one acts on that page's bar
+  (`usePageFind`) and not through the allowlist.
+
 ## What a hostile page can at most cause
 
 The page shares its realm with `frame.js`, so it can post any `cf:chord` itself: every one is
@@ -50,6 +54,7 @@ taken as forged, and `isTrusted` in the frame is a courtesy.
   sidebar, change which thread, space, pane or tab is in front, go back or forward, open
   Settings, Help, Usage, the Find and Go to pages and the thread info card, toggle full screen,
   and close the tab it is shown in (`tab.reopen`, cmd+shift+t, brings it back).
+- It can open its own find bar, which takes the keyboard from it, and step in it.
 - It cannot type into the palette or any field (only a key-down on the iframe element is
   dispatched), run a command with arguments, archive, snooze, remove, close a pane or another
   tab, start a terminal or a thread, send a message, change a setting (zoom included), or reach

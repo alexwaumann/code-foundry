@@ -1,6 +1,6 @@
 # Find in a page (2026-12-20)
 
-⌘F, ⌘G and ⇧⌘G in a plugin's page and in a self-contained one. Before, they did nothing there:
+⌘F, ⌘G and ⇧⌘G in a plugin's page, in a self-contained one and in any other HTML page. Before, they did nothing there:
 WebKit's find is not in a WKWebView by itself, and the app's finds do not see another web view.
 
 ## Who does what
@@ -10,7 +10,8 @@ WebKit's find is not in a WKWebView by itself, and the app's finds do not see an
   (`cf:view:findKeys`, from the user's own bindings) and takes them in the first listener that the
   window has, in the capture phase, so a page's `preventDefault` or `stopPropagation` comes too late.
   The bar is `FindBarView`, docked over the page, which gets that much shorter.
-- **The page's side does the finding** (`plugin/pageFind.js`, in front of `pageClient.js`): it reads,
+- **The page's side does the finding** (`internal/preview/find.js`, in front of `pageClient.js` or
+  `frame.js`): it reads,
   matches, marks and scrolls next to the document. The window hears only `{id, index, total, capped}`,
   and checks it: an answer to an older query, or one that does not add up, is not used. A page that
   does not answer leaves the bar usable with no count.
@@ -49,10 +50,28 @@ author has no query, no numbers and no state. Drawing everything would undo what
 - Marks are CSS highlights, 2,000 of them around the current one. WebKit misdraws one in a run of about
   10,000 characters, so lines longer than 5,000 have none; they are still found and scrolled to.
 
+## An HTML page
+
+A page of the user's or an agent's, with `bridge.js` or without, gets the same bar and the same search.
+
+- The daemon writes `find.js` in front of `frame.js` into each document that a frame navigates to, so
+  it runs before anything of the page's, its `<meta>` policy included. `frame.js` takes it off the
+  window and passes it the shell's messages. The marks are a constructed style sheet, which a page's
+  `style-src` does not stop, and have colours of their own where the page does not use the theme.
+- `HtmlFrame` speaks to a document once that has answered its ping, and to no other: one that is
+  loading, and one that went to another site, is not searched, and the query does not go there.
+- In a tab the keys are the page's anywhere in the tab. A page open over its thread has them only while
+  the keyboard is in it or in its bar: on the thread's side of it, ⌘F is still the thread's. Escape in
+  the bar closes the bar and not the page.
+- The page shares its window with the search, so it can post a key or a count of its own. A key counts
+  only while the user is in the page, as each chord does (`page-frame-keys.md`): it can open the bar,
+  which takes the keyboard from it, and step. A count is checked as any page's. The page can read the
+  query, as it can read whatever is typed in it.
+- `onFind` is not in `bridge.js`: a page that draws some of a list is found in what it draws. Frames
+  inside the page are not searched, but ⌘F pressed in one opens the bar of the page around it.
+
 ## Not searched
 
-- An HTML page in a frame (`bridge.js`). Its keys go another way (`page-frame-keys.md`), it is in an
-  iframe of the shell in some places, and it cannot use the SDK's parts. That is a change of its own.
 - The PDF kind of the File Viewer: the browser draws it.
 - A diff's files that were not loaded yet, the lines that a patch leaves out, and an author's `inserts`.
 - The preview of the Pull Requests page as a plugin gives its lists no `getText` yet.

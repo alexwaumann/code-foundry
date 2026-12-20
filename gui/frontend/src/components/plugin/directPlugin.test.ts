@@ -48,7 +48,7 @@ function previewDocument() {
 it("sends on every message of the page's two scripts", () => {
   const { postMessage, world, receive } = previewDocument();
   // A frame within a page hands these two to the page itself (frame.js), and the app sends them.
-  const down = new Set(["cf:ping", "cf:reload"]);
+  const down = new Set(["cf:ping", "cf:reload", "cf:view:find"]);
   const types = [...new Set([...(BRIDGE + FRAME).matchAll(/"(cf:[a-z:-]+)"/g)].flatMap(([, type]) => type && !down.has(type) ? [type] : []))];
   const replies = ["cf:ready", "cf:result", "cf:resource", "cf:pending", "cf:resume", "cf:storage", "cf:theme", "cf:jsx"];
   const asks = types.filter((type) => !replies.includes(type));

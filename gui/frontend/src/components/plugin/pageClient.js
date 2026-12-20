@@ -7,7 +7,7 @@
   const common = /** @type {import("./pageCalls").PageCalls} */ (before.__cfCalls);
   delete before.__cfCalls;
   const { limits, failure } = common;
-  // ⌘F and its like (pageFind.js), which listens for the app's keys from here on, before the page.
+  // ⌘F and its like (internal/preview/find.js), which listens for the app's keys from here on, before the page.
   const parts = /** @type {{__cfFind?: import("./pageCalls").PageFind}} */ (/** @type {unknown} */ (window));
   const find = /** @type {import("./pageCalls").PageFind} */ (parts.__cfFind)({ send: (type, fields) => { send(type, fields); }, chord: e => { chord(e); }, nextTask: common.nextTask });
   delete parts.__cfFind;
