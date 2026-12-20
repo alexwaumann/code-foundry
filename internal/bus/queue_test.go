@@ -137,7 +137,9 @@ func TestTakeHasWhatIsToBeSeen(t *testing.T) {
 				heard = e.Value.(moved).n
 			}
 			if c.Missed != nil {
-				heard = seen // nothing says how far it goes, and whoever took it looks again
+				// Nothing says how far it goes, and whoever took it looks again: now, since
+				// more may have been missed between the look above and Take.
+				heard = int(state.Load())
 			}
 		}
 		if heard < seen {
