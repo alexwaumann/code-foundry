@@ -11,6 +11,7 @@ export type PageHandle = {
   /** The real input that this message came just after, another number for each, 0 for none (PageGesture.allows). */
   press: () => number;
   element: HTMLElement;
+  /** The app takes the keyboard from the page. For a message of the page that came with it, what takes it next gives it back. */
   focusShell: () => void;
   /** Gives the page the keyboard that the shell has, where it was in the page. */
   focusPage: () => void;
@@ -31,10 +32,59 @@ function bounds(el: Element) {
 // A click outside an open menu belongs to its dismiss layer, too. Floating
 // controls take only the pixels they cover. A thread's page dialog is
 // pane-local. It leaves its own document and adjacent panes interactive.
-const blockers = '[data-page-input="block"], [data-slot="dialog-overlay"], [role="dialog"]:not([data-page-dialog]), [role="alertdialog"], [role="menu"], [data-radix-popper-content-wrapper]:not(:has([role="tooltip"]))';
+const layers = '[role="dialog"]:not([data-page-dialog]), [role="alertdialog"], [role="menu"], [data-radix-popper-content-wrapper]:not(:has([role="tooltip"]))';
+const blockers = '[data-page-input="block"], [data-slot="dialog-overlay"], ' + layers;
 const floating = '[data-page-input="cover"], [data-sonner-toast]';
 
-function watchLayout(el: HTMLElement, send: Port["postMessage"], blocked: () => boolean) {
+/**
+ * The keyboard of a page is in another web view, which the shell's `activeElement` does not show: it
+ * stays at what had it before. The palette, a dialog or a menu that opens meanwhile takes the keyboard.
+ * Once that has closed, and gave the focus back or to nothing, the page has the keyboard again. If it
+ * went anywhere else in the app, the page has to be entered again.
+ */
+function watchKeyboard(el: HTMLElement, give: () => void) {
+  /** Where the shell's focus is while the page has the keyboard; null when it does not. */
+  let resting: Element | null = null;
+  let layered = false;
+  const inLayer = (target: EventTarget | null) => target instanceof Element && !!target.closest(layers);
+  const onFocus = (e: FocusEvent) => {
+    if (inLayer(e.target)) layered = true;
+    else if (e.target !== resting) resting = null;
+  };
+  const onPointer = (e: Event) => { if (!inLayer(e.target)) resting = null; };
+  document.addEventListener("focusin", onFocus, true);
+  document.addEventListener("pointerdown", onPointer, true);
+  /** The page has it. No focus may move in the shell for that: it would take the keyboard with it. */
+  const entered = () => {
+    resting = document.activeElement;
+    layered = false;
+  };
+  return {
+    entered,
+    /** The shell has it from the page, or is about to give it: the page's place stands for the page. */
+    hold: () => {
+      el.focus({ preventScroll: true });
+      entered();
+    },
+    drop: () => { resting = null; },
+    /** A page under a layer takes no keyboard, so this comes once that is gone. */
+    settle: () => {
+      if (!resting || !layered) return;
+      // Some give the focus back a task after they have gone.
+      setTimeout(() => {
+        if (!resting || !layered || (document.activeElement !== resting && document.activeElement !== document.body)) return;
+        layered = false;
+        give();
+      });
+    },
+    stop: () => {
+      document.removeEventListener("focusin", onFocus, true);
+      document.removeEventListener("pointerdown", onPointer, true);
+    },
+  };
+}
+
+function watchLayout(el: HTMLElement, send: Port["postMessage"], blocked: () => boolean, settle: () => void) {
   const pane = el.closest<HTMLElement>("section[data-pane-id]");
   const expanded = !!el.closest("[data-page-dialog]");
   let last = "";
@@ -50,7 +100,10 @@ function watchLayout(el: HTMLElement, send: Port["postMessage"], blocked: () => 
     const exclude = covers.map(bounds);
     const packet = { type: "layout", ...box, blocked: blocked() || document.body.style.pointerEvents === "none" || !!document.querySelector(blockers), exclude };
     const key = JSON.stringify(packet);
-    if (key === last) return;
+    if (key === last) {
+      if (!packet.blocked) settle();
+      return;
+    }
     last = key;
     if (pane) {
       const panel = bounds(pane);
@@ -69,6 +122,7 @@ function watchLayout(el: HTMLElement, send: Port["postMessage"], blocked: () => 
       }
     }
     send(packet);
+    if (!packet.blocked) settle();
   };
   const schedule = () => {
     if (!scheduled) scheduled = requestAnimationFrame(layout);
@@ -81,6 +135,8 @@ function watchLayout(el: HTMLElement, send: Port["postMessage"], blocked: () => 
   changes.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["style", "data-state", "data-page-input", "data-native-page"] });
   window.addEventListener("scroll", schedule, true);
   window.addEventListener("resize", schedule);
+  // A layer that has gone gives the focus back after that.
+  document.addEventListener("focusin", schedule, true);
   layout();
   return () => {
     cancelAnimationFrame(scheduled);
@@ -88,6 +144,7 @@ function watchLayout(el: HTMLElement, send: Port["postMessage"], blocked: () => 
     resize.disconnect();
     window.removeEventListener("scroll", schedule, true);
     window.removeEventListener("resize", schedule);
+    document.removeEventListener("focusin", schedule, true);
     pane?.style.removeProperty("--page-top");
     pane?.style.removeProperty("--page-bottom");
     if (expanded) pane?.style.removeProperty("--page-cutout");
@@ -140,6 +197,7 @@ export function NativePage(props: ({
     current.current = props;
   });
   const send = useRef<Port["postMessage"] | null>(null);
+  const keyboard = useRef<ReturnType<typeof watchKeyboard> | null>(null);
   useLayoutEffect(() => {
     const channel = pagePort();
     const el = slot.current;
@@ -155,14 +213,22 @@ export function NativePage(props: ({
     const write = (packet: Record<string, unknown>) => { if (!gone) channel.postMessage({ ...packet, id }); };
     send.current = write;
     let present = false, press = 0;
+    const keys = watchKeyboard(el, () => { write({ type: "return" }); });
+    keyboard.current = keys;
     attach({
       id,
       element: el,
       post: (data, target) => { write({ type: "post", data, target }); },
       present: () => present,
       press: () => press,
-      focusShell: () => { write({ type: "shell" }); },
-      focusPage: () => { write({ type: "return" }); },
+      focusShell: () => {
+        write({ type: "shell" });
+        if (present) keys.hold();
+      },
+      focusPage: () => {
+        keys.hold();
+        write({ type: "return" });
+      },
       // A document of a group is left for the next tab as it is, and not its process alone.
       evict: () => { if (packageSession && !group) write({ type: "evict" }); },
       document: doc,
@@ -185,9 +251,12 @@ export function NativePage(props: ({
           current.current.onLoad();
           break;
         case "enter":
-          if (!current.current.backgrounded) current.current.onEnter();
+          if (current.current.backgrounded) break;
+          keys.entered();
+          current.current.onEnter();
           break;
         case "leave":
+          keys.drop();
           if (!current.current.backgrounded) el.focus({ preventScroll: true });
           break;
         case "failed":
@@ -223,6 +292,8 @@ export function NativePage(props: ({
       window.removeEventListener("cf-page-view", receive);
       window.removeEventListener("pagehide", close);
       attach(null);
+      keys.stop();
+      keyboard.current = null;
       send.current = null;
       gone = true;
       leaveDocument(group, doc);
@@ -233,12 +304,13 @@ export function NativePage(props: ({
     const write = send.current;
     if (!el || !write) return;
     if (props.backgrounded) {
+      keyboard.current?.drop();
       // Hide synchronously with the tab commit, even if animation frames
       // are throttled. AppKit drops focus and clears the last gesture.
       write({ type: "layout", x: 0, y: 0, w: 0, h: 0, blocked: true, exclude: [] });
       return;
     }
-    return watchLayout(el, write, () => current.current.blocked);
+    return watchLayout(el, write, () => current.current.blocked, () => { keyboard.current?.settle(); });
   }, [attach, src, srcDoc, assets, packageSession, group, sandbox, previewID, props.backgrounded]);
   useLayoutEffect(() => {
     send.current?.({ type: "theme", scheme, background });
