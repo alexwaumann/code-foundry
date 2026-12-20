@@ -136,6 +136,20 @@ test("storage is the daemon's: a fresh browser profile reads what the page store
   }
 });
 
+// Only a browser fires pagehide as a frame is taken out. What the app does with such a write:
+// src/stores/bridgeHost.test.ts and src/components/files/HtmlFrame.test.tsx.
+test("what a page stores only as it goes is there when it is closed and opened again", async ({ page }) => {
+  await openBridgeThread(page);
+  await doc(page).locator("body").evaluate(() => {
+    const { cf } = window as unknown as { cf: { storage: (prefix: string) => { set: (key: string, value: unknown) => void } } };
+    window.addEventListener("pagehide", () => { cf.storage("tally").set("n", 41); });
+  });
+  await page.keyboard.press("Escape");
+  await expect(card(page)).toHaveCount(0);
+  await page.getByTestId("thread-html-row").first().click();
+  await expect(doc(page).locator("#tally-n")).toHaveText("41");
+});
+
 test("storage survives a reload; a theme switch reaches the page without one", async ({ page }) => {
   await openBridgeThread(page);
   await expect(doc(page).locator("#visits")).toHaveText("1");

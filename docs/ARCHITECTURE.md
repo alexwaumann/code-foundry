@@ -2192,7 +2192,10 @@ without giving its content to the shell.
 * **Page storage**: WebKit keeps a cross-site frame's localStorage for the session only, so
   `cf.storage` goes through the GUI to `PageService.PageStorage/SetPageStorage`, one JSON file
   per page file (at most 256 KiB) whichever thread the page acts for, handed back to a page as it
-  loads; the daemon allows it for a trusted page. Each thread's own file of before was carried
+  loads; the daemon allows it for a trusted page. What a page stores in `pagehide` arrives once its
+  frame or native view is gone, so whoever showed it hears its writes, and nothing else, for two
+  seconds more (`files/lastWrites.ts`), and the host lets a native page say them before it closes
+  the view (`leavePage` in `gui/pageview_darwin.m`; `docs/notes/html-pages.md`). Each thread's own file of before was carried
   into its pages once (migration 0068; `docs/notes/bridge-fix-storage.md`,
   `page-storage-per-file.md`).
 * **Proxy fetch**: `cf.fetch` is `PageService.ProxyFetch` (`internal/proxyfetch`): the daemon

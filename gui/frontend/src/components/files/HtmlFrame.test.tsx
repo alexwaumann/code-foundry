@@ -37,6 +37,7 @@ vi.mock("@/stores/fileStamps", () => ({
 }));
 const { FILES_RELOAD_MS, FRAME_REVEAL_MS, HTML_PREVIEW_SANDBOX, HtmlFrame, LEFT_WAIT_MS, OPEN_GAP_MS, THREAD_PAGE_SANDBOX } = await import("./HtmlFrame");
 
+const { LAST_WRITES_MS } = await import("./lastWrites");
 const { keepPageScroll, pageScrollKey, pageScrollOf, resetPageScroll } = await import("./pageScroll");
 
 const URL_ = "http://127.0.0.1:4100/preview/g1/page.html";
@@ -98,6 +99,24 @@ describe("HtmlFrame", () => {
     f.send({ cf: 1, type: "cf:hello", nonce: n }, { origin: "null" });
     f.send({ cf: 1, type: "cf:hello", nonce: n }, { source: window }); // another window
     expect(hosts.at(-1)?.received).toEqual([{ cf: 1, type: "cf:hello", nonce: n }]);
+  });
+
+  it("hands its host what the page stored as it went, once the frame is gone, and nothing else of it or of another", () => {
+    vi.useFakeTimers();
+    const f = mount("t-1");
+    const nonce = f.nonce();
+    f.view.unmount();
+    const store = { cf: 1, type: "cf:store", id: "w", key: "draft", value: "1", nonce };
+    f.send({ cf: 1, type: "cf:bye", nonce }, { source: null });
+    f.send({ ...store, nonce: "0".repeat(32) }, { source: null });
+    f.send(store, { source: null, origin: "https://example.com" });
+    expect(hosts.at(-1)?.received).toEqual([]);
+    f.send(store, { source: null });
+    expect(hosts.at(-1)?.received).toEqual([store]);
+    vi.advanceTimersByTime(LAST_WRITES_MS);
+    f.send(store, { source: null });
+    expect(hosts.at(-1)?.received).toHaveLength(1);
+    vi.useRealTimers();
   });
 
   it("takes a height from its own page with no nonce or its own, never another's or another origin's", () => {

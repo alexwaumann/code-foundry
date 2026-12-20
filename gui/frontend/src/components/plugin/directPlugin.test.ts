@@ -36,6 +36,7 @@ const href = origin + "/preview/a/report.html";
 function previewDocument() {
   const postMessage = vi.fn();
   const world = { webkit: { messageHandlers: { pagePort: { postMessage } } }, postMessage: vi.fn(),
+    dispatchEvent: vi.fn<(event: Event) => void>(), leave: vi.fn<() => Promise<void>>(),
     deliver: vi.fn<(packet: object, url: string) => void>() };
   const listeners = new Map<string, (event: object) => void>();
   // oxlint-disable-next-line typescript/no-implied-eval
@@ -57,6 +58,26 @@ it("sends on every message of the page's two scripts", () => {
     receive?.({ isTrusted: true, source: world, origin, data: { type } });
     expect([type, postMessage.mock.calls.length]).toEqual([type, asks.includes(type) ? 1 : 0]);
   }
+});
+
+it("tells a page whose view closes that it goes, and is done once all it said then was sent on", async () => {
+  const { postMessage, world, receive } = previewDocument();
+  const queue: object[] = [];
+  world.postMessage.mockImplementation((data: object) => queue.push(data));
+  world.dispatchEvent.mockImplementation((event) => { if (event.type === "pagehide") queue.push({ type: "cf:store" }); });
+  postMessage.mockClear();
+  let done = false;
+  const left = world.leave().then(() => { done = true; });
+  const stop = vi.fn();
+  for (const data of queue) {
+    await Promise.resolve();
+    expect(done).toBe(false);
+    receive?.({ isTrusted: true, source: world, origin, data, stopImmediatePropagation: stop });
+  }
+  await left;
+  expect(postMessage).toHaveBeenCalledExactlyOnceWith({ type: "message", documentURL: href, origin, json: JSON.stringify({ type: "cf:store" }) });
+  // The page never sees the relay's own message.
+  expect(stop).toHaveBeenCalledOnce();
 });
 
 it("isolates the verified preview channel from SDK ports, subframes and host replies", () => {

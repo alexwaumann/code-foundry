@@ -7,7 +7,7 @@
   const documentURL = location.href;
   /** @typedef {{ type: "theme", scheme: string } | { type: "focus", backwards: boolean } | { type: "post", data: unknown }} Delivery */
   /** @typedef {{ type: string }} RequestEnvelope */
-  const world = /** @type {{ webkit: { messageHandlers: { pagePort: { postMessage: (data: object) => void } } }, deliver: (packet: Delivery, url: string) => void }} */ (/** @type {unknown} */ (window));
+  const world = /** @type {{ webkit: { messageHandlers: { pagePort: { postMessage: (data: object) => void } } }, deliver: (packet: Delivery, url: string) => void, leave: () => Promise<void> }} */ (/** @type {unknown} */ (window));
   /** @param {string} type @param {object} [fields] */
   const send = (type, fields) => { world.webkit.messageHandlers.pagePort.postMessage({ type, ...fields, documentURL }); };
   const input = new Set(["cf:view:act", "cf:view:invoke", "cf:view:request", "cf:view:credential", "cf:view:dictate", "cf:view:dialog", "cf:chord"]);
@@ -57,8 +57,23 @@
       "cf:key", "cf:chord", "cf:files", "cf:going", "cf:here", "cf:loader", "cf:open", "cf:refused", "cf:removed",
       "cf:resize", "cf:script-error", "cf:scroll", "cf:theme:ack", "cf:unsupported",
     ]);
+    /** @type {(() => void) | undefined} */
+    let left;
+    // The view closes (leavePage in pageview_darwin.m), of which WebKit would tell the page nothing
+    // that still got out. It hears pagehide, and this is done once what it posted then has gone
+    // through the listener below: messages of one window keep their order.
+    world.leave = () => new Promise(done => {
+      left = done;
+      window.dispatchEvent(new PageTransitionEvent("pagehide"));
+      window.postMessage("cf:left", location.origin);
+    });
     addEventListener("message", event => {
       if (!event.isTrusted || event.source !== window || event.origin !== location.origin) return;
+      if (event.data === "cf:left" && left) {
+        event.stopImmediatePropagation();
+        left();
+        return;
+      }
       const data = /** @type {RequestEnvelope | null} */ (event.data);
       if (!data || !requests.has(data.type)) return;
       let json;

@@ -67,7 +67,8 @@
  * window's frames read it again (applyPageStorageEvent); bridge.js tells the page which of its
  * keys changed (cf.storage(prefix).onChange; docs/notes/page-storage-change-event.md).
  * The storage is the frame's page's, so a document of the page that goes on to another file
- * of its own in the frame keeps it.
+ * of its own in the frame keeps it. A write outlives its document: one that comes after cf:bye, or
+ * after dispose, is what the page saved as it went (`pagehide`), and is kept like any other.
  *
  * A page check's copy (`check`; docs/notes/page-self-check.md) answers as any frame does, but
  * nobody is at it: a verb that is not read-only is refused `gesture` whatever the frame's
@@ -249,7 +250,7 @@ export interface BridgeHost {
   loaded: () => void;
   /** A message from the frame's own window (the caller checked `event.source`, origin and nonce). */
   receive: (data: unknown) => void;
-  /** The frame unmounts: stop everything. */
+  /** The frame unmounts: stop everything. What the page stores as it goes is still kept (components/files/lastWrites.ts). */
   dispose: () => void;
 }
 
@@ -754,9 +755,8 @@ export function createBridgeHost(frame: BridgeFrame): BridgeHost {
       written(false);
     },
     receive: (data) => {
-      if (disposed) return;
       const m = parsePageMessage(data);
-      if (!m) return;
+      if (!m || (disposed && m.kind !== "store")) return;
       switch (m.kind) {
         case "hello":
           startOver();
