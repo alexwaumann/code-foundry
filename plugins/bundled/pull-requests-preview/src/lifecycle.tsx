@@ -5,7 +5,7 @@ import { useDraft, useSharedPreference, useView, view } from "@cf/view";
 import { ActionMenu } from "./actionMenu.js";
 import { Time } from "./common.js";
 import { usePrompt, type EditorProps } from "./compose.js";
-import { allowedMethods, keepBranchReason, mergeGuard, methodHint, methods, preferredMethod, readiness,
+import { allowedMethods, keepBranchReason, mergeGuard, methodHint, methods, optionalChecks, preferredMethod, readiness, stands,
   type Change, type Method, type Operation } from "./readiness.js";
 
 const labels = {
@@ -53,7 +53,7 @@ export function Lifecycle(props: Omit<EditorProps, "close"> & { now: number; hos
       const auto = key === "auto";
       const keep = keepBranchReason(detail);
       const note = [auto && "GitHub will merge when required reviews and checks pass.",
-        commit.mergeStatus === "unstable" && "Some optional checks have failed."].filter(Boolean).join(" ");
+        { "": "", running: "Some optional checks are still running.", failing: "Some optional checks have failed." }[optionalChecks(detail)]].filter(Boolean).join(" ");
       prompt(key, {
         kind: "confirm", title: auto ? "Set up auto-merge" : "Merge pull request",
         subject: target.repo + " #" + target.number, description: pr.head.branch + " at " + commit.sha.slice(0, 7) + " into " + pr.base.branch,
@@ -113,8 +113,9 @@ export function Lifecycle(props: Omit<EditorProps, "close"> & { now: number; hos
     </div>;
   }
 
-  const revert = outcome?.revert;
-  const pending = outcome?.pending && !merged;
+  // What the last action said, until the pull request is no longer as that left it.
+  const told = outcome && stands(outcome, detail) ? outcome : null;
+  const revert = told?.revert;
   return <header className={"review-header wash-" + status.tone}>
     <div className="headline">
       <span className="repo text-caption muted">{pr.repo} <span>#{pr.number}</span></span>
@@ -135,9 +136,9 @@ export function Lifecycle(props: Omit<EditorProps, "close"> & { now: number; hos
         {status.main && control(status.main)}
       </div>
     </div>
-    {outcome && !(outcome.pending && merged) && <div className="headline outcome" role="status">
-      {pending || outcome.warning ? <CircleAlert className="warning" /> : <CircleCheck className="success" />}
-      <span>{outcome.text}</span>
+    {told && <div className="headline outcome" role="status">
+      {told.pending || told.warning ? <CircleAlert className="warning" /> : <CircleCheck className="success" />}
+      <span>{told.text}</span>
       {revert && <button className="text-link" disabled={busy} onClick={() => void actions.run("open", () => hosted
         ? view.invoke("pr.show", { repo: target.repo, number: revert })
         : view.invoke("surface.open", { surface: "detail", repo: target.repo, number: revert }))}>Open #{revert}</button>}

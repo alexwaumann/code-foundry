@@ -43,3 +43,23 @@ it("keeps cancelled drafts private to the tab until confirmed and releases the w
   expect(a.result.current.request?.initial).toEqual(initial);
   a.unmount();
 });
+
+it("tells a closed dialog as the user's no, with what became of the draft", async () => {
+  const { result: hook, unmount } = renderHook(() => useWindowDialog("gamma", "gamma", "one", 1));
+  const signal = new AbortController().signal;
+  const said = { ok: false, code: "declined", error: "the user declined" };
+  const open = () => {
+    let result!: Promise<DialogResult>;
+    act(() => { result = hook.current.open("review", args, signal); });
+    return result;
+  };
+  let result = open();
+  hook.current.request?.save({ ...initial, text: "Half a thought" });
+  act(() => { hook.current.request?.finish(); });
+  await expect(result).resolves.toEqual({ ...said, draftSaved: true, discarded: false });
+  result = open();
+  expect(hook.current.request?.initial.text).toBe("Half a thought");
+  act(() => { hook.current.request?.finish(undefined, true); });
+  await expect(result).resolves.toEqual({ ...said, draftSaved: false, discarded: true });
+  unmount();
+});

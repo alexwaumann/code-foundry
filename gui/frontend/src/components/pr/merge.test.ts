@@ -7,6 +7,7 @@ interface Shape {
   draft?: boolean;
   mergeable?: MergeableView;
   mergeState?: string;
+  checks?: Partial<PullRequestDetailView["pullRequest"]["checks"]>;
   viewerCanUpdate?: boolean;
   methods?: MergeMethodView[];
   fork?: boolean;
@@ -23,6 +24,7 @@ function detail(s: Shape = {}): PullRequestDetailView {
       draft: s.draft ?? false,
       mergeable: s.mergeable ?? "mergeable",
       mergeState: s.mergeState ?? "clean",
+      checks: { state: "", total: 0, passed: 0, failed: 0, pending: 0, skipped: 0, ...s.checks },
       baseRef: s.baseRef ?? "main",
       headRef: s.headRef ?? "feat/x",
       isCrossRepository: s.fork ?? false,
@@ -47,6 +49,8 @@ describe("mergeAvailability", () => {
     { name: "blocked", d: { mergeState: "blocked" }, visible: true, reason: "Blocked: required checks or reviews are missing" },
     { name: "behind blocks (GitHub reports it only when up to date is required)", d: { mergeState: "behind" }, visible: true, reason: "Behind main: this repository merges only up-to-date branches" },
     { name: "unstable is allowed, with a note", d: { mergeState: "unstable" }, visible: true, reason: null, notes: ["Some checks that are not required are failing."] },
+    { name: "unstable while checks only run", d: { mergeState: "unstable", checks: { state: "pending", pending: 1 } }, visible: true, reason: null, notes: ["Some checks that are not required are still running."] },
+    { name: "unstable with one failed while others run", d: { mergeState: "unstable", checks: { state: "failure", failed: 1, pending: 1 } }, visible: true, reason: null, notes: ["Some checks that are not required are failing."] },
     { name: "mergeability not computed yet is allowed", d: { mergeable: "unknown", mergeState: "unknown" }, visible: true, reason: null },
     { name: "methods unknown: all three", d: { methods: [] }, visible: true, reason: null, methods: ["merge", "squash", "rebase"] },
     { name: "has hooks is allowed, no note", d: { mergeState: "has_hooks" }, visible: true, reason: null, methods: ["merge", "squash", "rebase"] },

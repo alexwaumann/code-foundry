@@ -93,6 +93,28 @@ function requirements(d, login) {
     }
     return rows;
 }
+/** GitHub says "unstable" of failing checks that are not required, and as well while they only run. */
+export function optionalChecks(d) {
+    if (d.commit.mergeStatus !== "unstable")
+        return "";
+    const { failure, waiting, approvals } = checkSummary(d);
+    return !failure && (waiting || approvals) ? "running" : "failing";
+}
+/** Whether the pull request is still as an action left it. Another tab, gh or GitHub can have changed it since. */
+export function stands({ operation, pending }, d) {
+    const { state, draft } = d.pullRequest;
+    const open = state === "open", auto = d.merging.autoMerge.enabled;
+    switch (operation) {
+        case "merge": return pending ? open : state === "merged";
+        case "revert": return state === "merged";
+        case "close": return state === "closed";
+        case "reopen": return open;
+        case "ready": return open && !draft;
+        case "draft": return open && draft;
+        case "auto": return open && auto;
+        case "cancel": return open && !auto;
+    }
+}
 export function readiness(d, login) {
     const pr = d.pullRequest;
     const base = pr.base.branch || "the base branch";
@@ -157,12 +179,13 @@ export function readiness(d, login) {
     if (state !== "clean" && state !== "unstable" && state !== "has-hooks") {
         return result("Checking mergeability", "muted", state === "draft" ? undefined : "merge");
     }
-    if (state === "unstable")
+    const failing = optionalChecks(d) === "failing";
+    if (failing)
         rows.unshift({ tone: "warning", text: "GitHub allows merging with failing optional checks" });
     if (state === "has-hooks")
         rows.push({ tone: "muted", text: "Repository hooks run at merge time" });
     return requested ? result("Waiting on your review", "warning", "merge") :
-        state === "unstable" ? result("Merge allowed with warnings", "warning", "merge") :
+        failing ? result("Merge allowed with warnings", "warning", "merge") :
             result("Ready to merge", "success", "merge");
 }
 export function mergeGuard(previous, current, operation, method, deleteBranch, enabled, login) {

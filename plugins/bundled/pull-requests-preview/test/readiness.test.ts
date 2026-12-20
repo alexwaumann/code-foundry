@@ -1,6 +1,6 @@
 import { expect, it } from "bun:test";
 import type { Check, Checks, Mergeable, MergeMethod, MergeStatus, PullRequestDetail, PullRequestReviewer, PullRequestReviewThread, PullRequestState, ReviewDecision } from "@cf/view";
-import { allowedMethods, checkSummary, checkTone, keepBranchReason, mergeGuard, preferredMethod, readiness } from "../src/readiness";
+import { allowedMethods, checkSummary, checkTone, keepBranchReason, mergeGuard, optionalChecks, preferredMethod, readiness, stands } from "../src/readiness";
 
 const sha = "1".repeat(40);
 const methods: MergeMethod[] = ["rebase", "squash"];
@@ -150,4 +150,39 @@ it("allows preparing options while GitHub checks the head, without submitting ea
   expect(readiness(checking, "me").main).toBe("merge");
   expect(mergeGuard(checking, checking, "merge", "squash", true, true, "me")).toContain("Waiting for GitHub");
   expect(mergeGuard(checking, detail({}), "merge", "squash", true, true, "me")).toBe("");
+});
+
+it("says that optional checks fail only when one did, also while the others run", () => {
+  const failing = "GitHub allows merging with failing optional checks";
+  const of = (rollup: Partial<Checks>, items: Check[] = []) => {
+    const d = detail({ mergeStatus: "unstable", rollup }, items);
+    const { title, main, rows } = readiness(d, "me");
+    expect(main).toBe("merge");
+    return [title, rows.some(r => r.text === failing), optionalChecks(d)];
+  };
+  const queued = { name: "quick", status: "queued" } as Check, failed = { name: "lint", conclusion: "failure" } as Check;
+  expect(of({ state: "pending", total: 1, pending: 1 }, [queued])).toEqual(["Ready to merge", false, "running"]);
+  expect(of({ state: "expected" })).toEqual(["Ready to merge", false, "running"]);
+  expect(of({}, [{ name: "deploy", status: "waiting" } as Check])).toEqual(["Ready to merge", false, "running"]);
+  expect(of({ state: "failure", total: 2, failed: 1, pending: 1 }, [failed, queued])).toEqual(["Merge allowed with warnings", true, "failing"]);
+  // GitHub says that something does not pass, and nothing here says what.
+  expect(of({})).toEqual(["Merge allowed with warnings", true, "failing"]);
+  expect(optionalChecks(detail({ rollup: { state: "pending", total: 1, pending: 1 } }))).toBe("");
+});
+
+it("lets go of what an action said once the pull request is not as it left it", () => {
+  const open = detail(), draft = detail({ draft: true }), auto = detail({ autoMergeEnabled: true });
+  const closed = detail({ state: "closed" }), merged = detail({ state: "merged" });
+  const all = { open, draft, auto, closed, merged };
+  const during = (operation: Parameters<typeof stands>[0]["operation"], pending = false) =>
+    Object.entries(all).flatMap(([name, d]) => stands({ operation, pending }, d) ? [name] : []);
+  expect(during("draft")).toEqual(["draft"]);
+  expect(during("ready")).toEqual(["open", "auto"]);
+  expect(during("close")).toEqual(["closed"]);
+  expect(during("reopen")).toEqual(["open", "draft", "auto"]);
+  expect(during("auto")).toEqual(["auto"]);
+  expect(during("cancel")).toEqual(["open", "draft"]);
+  expect(during("merge")).toEqual(["merged"]);
+  expect(during("merge", true)).toEqual(["open", "draft", "auto"]);
+  expect(during("revert")).toEqual(["merged"]);
 });

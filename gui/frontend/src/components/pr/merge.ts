@@ -84,7 +84,12 @@ export function mergeAvailability(d: PullRequestDetailView): MergeAvailability {
   // allows one): offer all three and let the daemon refuse.
   const methods = d.mergeMethods.length === 0 ? [...MERGE_METHOD_ORDER] : MERGE_METHOD_ORDER.filter((m) => d.mergeMethods.includes(m));
   const notes: string[] = [];
-  if (pr.mergeState === "unstable") notes.push("Some checks that are not required are failing.");
+  if (pr.mergeState === "unstable") {
+    // GitHub says this of checks that fail, and as well while they only run.
+    const { failed, pending, state } = pr.checks;
+    const running = failed === 0 && (state === "pending" || state === "expected" || (pending > 0 && state !== "failure" && state !== "error"));
+    notes.push(`Some checks that are not required are ${running ? "still running" : "failing"}.`);
+  }
   const out = (reason: string | null): MergeAvailability => ({ visible: pr.state === "open", reason, methods, notes });
   if (pr.state !== "open") return out(null);
   if (pr.draft || pr.mergeState === "draft") return out("Draft pull requests cannot be merged");
