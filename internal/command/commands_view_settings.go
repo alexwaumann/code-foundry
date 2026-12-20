@@ -88,7 +88,7 @@ func (d ViewDeps) settingsCommand() Command {
 		Args: []ArgSpec{
 			pageFocusArg,
 			{Name: "page", Type: String, Description: "The page to open it on: general, appearance, memory, plugins, skills, … (default: the page it shows)"},
-			{Name: "setting", Type: String, Description: "A setting's key (settings list): open its page with its row in view and focused; leave out --page"},
+			{Name: "setting", Type: String, Description: "A setting's key (settings get lists them): open its page with its row in view and focused; leave out --page"},
 		},
 		Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
 			page := a.String("page")
@@ -101,7 +101,7 @@ func (d ViewDeps) settingsCommand() Command {
 					return Result{}, err
 				}
 				if on == "" {
-					return Result{}, InvalidArg("setting", "no setting %q; settings list names them", key)
+					return Result{}, InvalidArg("setting", "no setting %q (run `code-foundry settings get` to list them)", key)
 				}
 				if err := d.refusePage(uctx, a); err != nil {
 					return Result{}, err

@@ -1676,7 +1676,7 @@ function viewCommands(world: World): CommandEntry[] {
         if (key) {
           if (page) invalid("give --page or --setting, not both: --setting opens the setting's own page");
           const on = world.settings.fields().find((f) => f.key === key)?.page ?? "";
-          if (!on) invalid(`no setting ${goQuote(key)}; settings list names them`);
+          if (!on) invalid(`no setting ${goQuote(key)} (run \`code-foundry settings get\` to list them)`);
           return showPage(ctx, a, `settings.${on}`, { setting: key });
         }
         if (!page) return showPage(ctx, a, "settings");

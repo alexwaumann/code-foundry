@@ -437,7 +437,7 @@ func threadSubscriptions(r *Registry, b ThreadBackend) Command {
 		NoPalette: true,
 		ReadOnly:  true,
 		Title:     "List Thread Wake Subscriptions",
-		Description: "List a thread's wake subscriptions (default: the thread this runs in; all for every thread) " +
+		Description: "List a thread's wake subscriptions (default: the thread this runs in; --all for every thread) " +
 			"with their targets' status and how often they fired.",
 		Category:     "Thread",
 		NoKeybinding: true,
@@ -450,7 +450,7 @@ func threadSubscriptions(r *Registry, b ThreadBackend) Command {
 			if a.Bool("all") {
 				id = ""
 			} else if id == "" {
-				return Result{}, InvalidArg("id", "give a thread id, or all")
+				return Result{}, InvalidArg("id", "give a thread with --id, or --all for every thread")
 			}
 			res, err := b.ListSubscriptions(ctx, connect.NewRequest(&v1.ListThreadSubscriptionsRequest{SubscriberThreadId: id}))
 			if err != nil {
