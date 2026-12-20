@@ -145,14 +145,15 @@ build: ghostty-vt whisper-cpp ripgrep
 ## (docs/notes/ci-rethink.md). Several at once starve each other until timing tests and the
 ## FSEvents tests fail at random, and every agent then re-runs into the same load. The lock
 ## is the kernel's (lockf), so a killed check frees it. CHECK_LOCK= (empty) runs without it.
+## -k keeps the file, without which lockf serves the waiting checks in no particular order.
 CHECK_LOCK ?= $(HOME)/Library/Caches/code-foundry/check.lock
 check:
 ifeq ($(strip $(CHECK_LOCK)),)
 	@$(MAKE) --no-print-directory check-unlocked
 else
 	@mkdir -p "$(dir $(CHECK_LOCK))"
-	@lockf -s -t 0 "$(CHECK_LOCK)" true || echo "make check: another worktree's check is running; waiting for it"
-	@lockf "$(CHECK_LOCK)" $(MAKE) --no-print-directory check-unlocked
+	@lockf -k -s -t 0 "$(CHECK_LOCK)" true || echo "make check: another worktree's check is running; waiting for it"
+	@lockf -k "$(CHECK_LOCK)" $(MAKE) --no-print-directory check-unlocked
 endif
 
 check-unlocked:
