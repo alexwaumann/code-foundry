@@ -81,11 +81,10 @@ func TestRenderedWritePermissionEndToEnd(t *testing.T) {
 
 	// The handshake comes first, then the prompt as the first user message, file
 	// references rewritten for Claude.
-	msgs := re.sent()
-	if len(msgs) < 2 || msgs[0]["type"] != "control_request" {
+	user := re.waitSent("the prompt", func(m map[string]any) bool { return m["type"] == "user" })
+	if msgs := re.sent(); msgs[0]["type"] != "control_request" {
 		t.Fatalf("stdin = %v", msgs)
 	}
-	user := re.waitSent("the prompt", func(m map[string]any) bool { return m["type"] == "user" })
 	content := user["message"].(map[string]any)["content"].([]any)
 	if text := content[0].(map[string]any)["text"]; text != "create @"+filepath.Join(re.wt, "hello.txt")+" please" {
 		t.Errorf("prompt text = %q", text)
