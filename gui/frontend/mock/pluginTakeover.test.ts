@@ -1,0 +1,24 @@
+// @vitest-environment node
+import { create } from "@bufbuild/protobuf";
+import { expect, it } from "vitest";
+import { UiContextSchema } from "../src/gen/codefoundry/v1/command_pb";
+import { ConfirmNeeded, World } from "./world";
+
+const ctx = create(UiContextSchema, {});
+
+// internal/command/plugin_takeover_test.go's rules, which the mock's plugin.install and plugin.dev have too.
+it("a name another source's plugin left its data behind under is asked about, and --force takes it", async () => {
+  const world = new World();
+  const run = async (name: string, args: Record<string, string>) => world.invoke(name, ctx, args, true, true);
+  const ref = "someone/code-foundry-plugin-test-watcher";
+  await run("plugin.uninstall", { name: "test-watcher" });
+
+  const question: unknown = await run("plugin.install", { ref }).catch((e: unknown) => e);
+  if (!(question instanceof ConfirmNeeded)) throw new Error(`not asked: ${String(question)}`);
+  expect(question).toMatchObject({ title: "Replace Plugin", args: { force: "true" } });
+  expect(question.message).toContain("would take its name and start fresh.\n\nThat deletes the consent you gave it for good. Replace it?");
+  expect(world.plugins.pluginMsg("test-watcher")).toBeUndefined();
+
+  await run("plugin.install", { ref, ...question.args });
+  expect(world.plugins.pluginMsg("test-watcher")).toMatchObject({ enabled: false, needsConsent: true, install: { source: ref } });
+});

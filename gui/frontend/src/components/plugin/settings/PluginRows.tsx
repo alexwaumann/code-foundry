@@ -344,7 +344,8 @@ function Progress({ name }: { name: string }) {
 export function EntryRow({ name, first, open, onToggle }: { name: string; first: boolean; open: boolean; onToggle: () => void }) {
   const e = usePluginRegistryStore((s) => s.browse?.entries.find((x) => x.name === name));
   const busy = usePluginRegistryStore((s) => s.busy[name] ?? null);
-  const inProgress = usePluginRegistryStore((s) => s.progress[name] !== undefined);
+  // A step that failed while this window's install goes on is the daemon's question, which its dialog asks.
+  const inProgress = usePluginRegistryStore((s) => s.progress[name] !== undefined && !(s.progress[name].phase === "failed" && s.busy[name] === "install"));
   const failure = usePluginRegistryStore((s) => s.failures[name] ?? null);
   if (!e) return null;
   const action = entryAction(e);

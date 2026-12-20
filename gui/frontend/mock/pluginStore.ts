@@ -112,6 +112,27 @@ function precondition(msg: string): ConnectError {
   return new ConnectError(`failed precondition: ${msg}`, Code.FailedPrecondition);
 }
 
+/** command.TakeoverError: a name another source's plugin left its data behind under, which plugin.install and plugin.dev ask about. */
+export interface Takeover {
+  name: string;
+  from: string;
+  to: string;
+  inherits: string;
+}
+
+/** The refusal of a takeover, which carries it (a ConnectError subclass would match every ConnectError). */
+function takeoverError(t: Takeover): ConnectError & { takeover: Takeover } {
+  const err = precondition(
+    `plugin ${t.name} came from ${t.from}, and a package from ${t.to} would inherit ${t.inherits}; --force deletes them and starts it fresh (it asks for consent again), or run \`code-foundry plugin uninstall ${t.name} --purge\` first`,
+  );
+  return Object.assign(err, { takeover: t });
+}
+
+/** The takeover err refuses, or null for any other error. */
+export function takeoverOf(err: unknown): Takeover | null {
+  return err instanceof ConnectError && "takeover" in err ? (err as { takeover: Takeover }).takeover : null;
+}
+
 /** plainWords: an error as the user reads it, without its code or the sentinel it leads with. */
 function plainWords(err: unknown): string {
   return (err instanceof Error ? err.message : String(err)).replace(/^\[\w+\] /, "").replace(/^(not found|invalid argument|failed precondition): /, "");
@@ -1334,9 +1355,7 @@ export class MockPlugins {
     if (what.length === 0 && threads === 0) return null;
     if (!force) {
       const inherits = andList(threads > 0 ? [...what, threadsWords(threads)] : what);
-      throw precondition(
-        `plugin ${name} came from ${originWords(row.origin)}, and a package from ${originWords(origin)} would inherit ${inherits}; --force deletes them and starts it fresh (it asks for consent again), or run \`code-foundry plugin uninstall ${name} --purge\` first`,
-      );
+      throw takeoverError({ name, from: originWords(row.origin), to: originWords(origin), inherits });
     }
     return { from: row.origin, what, threads };
   }

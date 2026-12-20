@@ -166,7 +166,7 @@ func RegisterPluginRegistry(r *Registry, b PluginRegistryBackend, threads Plugin
 				"or an absolute folder, linked like plugin dev. It downloads, checks the SHA-256 and installs into " +
 				"~/.code-foundry/plugins/<name>, replacing an older version (its data stays). It stays disabled until you " +
 				"enable it; --enable --yes enables it at once. " +
-				"For a removed bundled plugin, its name restores the app version without a download.",
+				"For a removed bundled plugin, its name restores the app version without a download." + takeoverNote,
 			Category: "Plugin",
 			Args: []ArgSpec{
 				{Name: "ref", Type: String, Required: true, Positional: true, Description: "name[@version], owner/repo[@vX.Y.Z], or /absolute/folder"},
@@ -187,6 +187,9 @@ func RegisterPluginRegistry(r *Registry, b PluginRegistryBackend, threads Plugin
 				res, err := b.Install(ctx, connect.NewRequest(&v1.InstallPluginRequest{
 					Ref: a.String("ref"), Force: a.Bool("force"), Enable: enable, Consent: enable, Refresh: a.Bool("refresh"),
 				}))
+				if t := takeoverOf(err); t != nil {
+					return Result{}, takeoverConfirm("plugin.install", t, "")
+				}
 				if err != nil {
 					return Result{}, err
 				}

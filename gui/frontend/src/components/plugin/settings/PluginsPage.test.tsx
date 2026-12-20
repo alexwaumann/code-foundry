@@ -633,6 +633,19 @@ describe("Settings → Plugins: searching and Browse all", () => {
     fireEvent.click(within(entryRow("hello")).getByTestId("catalog-chevron"));
   });
 
+  it("the step the daemon failed to ask about stays away while the question is open", () => {
+    show();
+    fireEvent.click(screen.getByTestId("plugin-browse-all"));
+    act(() => {
+      usePluginRegistryStore.setState({ busy: { "gh-actions": "install" }, progress: { "gh-actions": step("failed", { message: "plugin gh-actions came from the folder /a" }) } });
+    });
+    expect(within(entryRow("gh-actions")).queryByTestId("registry-progress")).toBeNull();
+    act(() => {
+      usePluginRegistryStore.setState({ busy: {} });
+    });
+    expect(within(entryRow("gh-actions")).getByTestId("registry-progress").textContent).toContain("came from the folder /a");
+  });
+
   it("an install's steps and its failure show under the row", () => {
     show();
     fireEvent.click(screen.getByTestId("plugin-browse-all"));
