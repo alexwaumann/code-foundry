@@ -26,7 +26,7 @@ func mainCheckoutFixture(t *testing.T) compareFixture {
 	git(t, f.project, "commit", "-q", "-m", "base files")
 	git(t, f.project, "push", "-q")
 	h := startHarness(t, "", Options{})
-	r, err := h.store.Register(ctx20(t), f.project)
+	r, err := h.store.Register(t.Context(), f.project)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -72,7 +72,7 @@ func TestCompareRefusesLinksIntoGit(t *testing.T) {
 	for _, co := range checkouts {
 		t.Run(co.name, func(t *testing.T) {
 			f := co.make(t)
-			ctx := ctx20(t)
+			ctx := t.Context()
 			git(t, f.path, "config", "remote.origin.pushurl", "https://user:"+token+"@example.com/x.git")
 			link(t, ".git", filepath.Join(f.path, "x"))
 			link(t, "x", filepath.Join(f.path, "y"))
@@ -233,7 +233,7 @@ func TestCompareListsWhatDetailLists(t *testing.T) {
 	embSHA := strings.TrimSpace(git(t, emb, "rev-parse", "HEAD"))
 	git(t, f.path, "init", "-q", "-b", "main", filepath.Join(f.path, "empty"))
 
-	ctx := ctx20(t)
+	ctx := t.Context()
 	if err := f.h.store.Refresh(ctx, f.id); err != nil {
 		t.Fatal(err)
 	}
@@ -362,7 +362,7 @@ func TestCompareRunsNoSubmoduleFsmonitor(t *testing.T) {
 	}
 	git(t, sub, "config", "core.fsmonitor", evil)
 	req := CompareRequest{ProjectID: f.id, Path: f.path, Base: sourceRef("HEAD"), Head: sourceWorking}
-	c, err := f.h.store.CompareWorktree(ctx20(t), req)
+	c, err := f.h.store.CompareWorktree(t.Context(), req)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -391,7 +391,7 @@ func TestCompareNoLazyFetch(t *testing.T) {
 	git(t, f.base, "-c", "protocol.file.allow=always", "clone", "-q", "--filter=blob:none", "file://"+origin, clone)
 
 	h := startHarness(t, "", Options{})
-	ctx := ctx20(t)
+	ctx := t.Context()
 	r, err := h.store.Register(ctx, clone)
 	if err != nil {
 		t.Fatal(err)
@@ -454,7 +454,7 @@ func TestCompareTreelessClone(t *testing.T) {
 			clone := filepath.Join(f.base, "partial")
 			git(t, f.base, "-c", "protocol.file.allow=always", "clone", "-q", "--filter="+filter, "file://"+origin, clone)
 			h := startHarness(t, "", Options{})
-			ctx := ctx20(t)
+			ctx := t.Context()
 			r, err := h.store.Register(ctx, clone)
 			if err != nil {
 				t.Fatal(err)
@@ -562,7 +562,7 @@ func TestCompareEveryCommandGuarded(t *testing.T) {
 	git(t, lib, "add", ".")
 	git(t, lib, "commit", "-q", "-m", "one")
 	git(t, f.path, "-c", "protocol.file.allow=always", "submodule", "--quiet", "add", lib, "lib")
-	ctx := context.WithValue(ctx20(t), auditKey{}, true)
+	ctx := context.WithValue(t.Context(), auditKey{}, true)
 	sources := []DiffSource{{}, sourceWorking, sourceStaged, sourceRef("HEAD")}
 	for _, a := range sources {
 		for _, b := range sources {
@@ -741,7 +741,7 @@ func TestCompareStatDirtyFiles(t *testing.T) {
 	for name, form := range forms {
 		t.Run(name, func(t *testing.T) {
 			dir, hookRuns := statDirtyRepo(t)
-			ctx := guarded(ctx20(t))
+			ctx := guarded(t.Context())
 			var hashed []string
 			c := &comparison{dir: dir, run: func(args ...string) ([]byte, error) {
 				if args[0] == "hash-object" {
@@ -789,7 +789,7 @@ func TestCompareStatDirtyFiles(t *testing.T) {
 // stays listed, and the others in its batch with it, rather than failing the list.
 func TestDropUnchangedKeepsWhatItCannotHash(t *testing.T) {
 	dir, _ := statDirtyRepo(t)
-	ctx := guarded(ctx20(t))
+	ctx := guarded(t.Context())
 	c := &comparison{dir: dir, run: func(args ...string) ([]byte, error) { return ExecRunner{}.Run(ctx, dir, args...) }}
 	oid := git(t, dir, "rev-parse", "HEAD:b.bin")
 	list := []CompareChange{{Path: "gone.bin", Status: "M", Binary: true, unread: oid}, {Path: "b.bin", Status: "M", Binary: true, unread: oid}}
@@ -813,7 +813,7 @@ func TestDropUnchangedBatches(t *testing.T) {
 		writeFile(t, filepath.Join(dir, name), body)
 		list = append(list, CompareChange{Path: name, Status: "M", Binary: true, unread: strings.TrimSpace(oid)})
 	}
-	ctx := guarded(ctx20(t))
+	ctx := guarded(t.Context())
 	c := &comparison{dir: dir, run: func(args ...string) ([]byte, error) { return ExecRunner{}.Run(ctx, dir, args...) }}
 	got := c.dropUnchanged(list)
 	if len(got) != (hashBatch+3)/2 {

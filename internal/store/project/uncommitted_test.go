@@ -17,7 +17,7 @@ func TestUncommittedAreTheFilesTheDetailMarks(t *testing.T) {
 	f := newCompareFixtureWith(t, Options{Runner: runner})
 	f.h.fsChanged()
 	f.h.settle()
-	d, err := f.h.store.WorktreeDetail(ctx20(t), f.id, f.path)
+	d, err := f.h.store.WorktreeDetail(t.Context(), f.id, f.path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -51,14 +51,14 @@ func TestRefsRevision(t *testing.T) {
 	clk := &testClock{t: time.Now()}
 	f := newFixture(t)
 	h := startHarness(t, "", Options{Now: clk.Now})
-	p, err := h.store.Register(ctx20(t), f.project)
+	p, err := h.store.Register(t.Context(), f.project)
 	if err != nil {
 		t.Fatal(err)
 	}
 	h.settle()
 	first := h.store.RefsRevision(p.ID)
 	clk.advance(refsCacheTTL / 2)
-	if _, err := h.store.ListRefs(ctx20(t), p.ID); err != nil {
+	if _, err := h.store.ListRefs(t.Context(), p.ID); err != nil {
 		t.Fatal(err)
 	}
 	head, err := os.ReadFile(filepath.Join(f.project, ".git", "refs", "heads", "main"))
@@ -70,7 +70,7 @@ func TestRefsRevision(t *testing.T) {
 	}
 	clk.advance(refsCacheTTL/2 + time.Second) // the list is still good for a moment
 	second := h.store.RefsRevision(p.ID)
-	refs, err := h.store.ListRefs(ctx20(t), p.ID)
+	refs, err := h.store.ListRefs(t.Context(), p.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -96,11 +96,11 @@ func TestCleanupVerdictOfANewWorktreeIsToldWhenItChanges(t *testing.T) {
 	h := startHarness(t, path, Options{Now: clk.Now, WorktreeRoot: root})
 	timers := &manualClock{}
 	h.store.fresh.setClock(timers.after)
-	p, err := h.store.Register(ctx20(t), f.project)
+	p, err := h.store.Register(t.Context(), f.project)
 	if err != nil {
 		t.Fatal(err)
 	}
-	wt, err := h.store.CreateWorktree(ctx20(t), CreateWorktreeOptions{ProjectID: p.ID, Branch: "new"})
+	wt, err := h.store.CreateWorktree(t.Context(), CreateWorktreeOptions{ProjectID: p.ID, Branch: "new"})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -16,7 +16,7 @@ import (
 
 func (f compareFixture) commits(t *testing.T, base, head DiffSource) CompareLog {
 	t.Helper()
-	l, err := f.h.store.CompareCommits(ctx20(t), CompareCommitsRequest{ProjectID: f.id, Path: f.path, Base: base, Head: head})
+	l, err := f.h.store.CompareCommits(t.Context(), CompareCommitsRequest{ProjectID: f.id, Path: f.path, Base: base, Head: head})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -25,7 +25,7 @@ func (f compareFixture) commits(t *testing.T, base, head DiffSource) CompareLog 
 
 func (f compareFixture) body(t *testing.T, sha string) CompareCommitMessage {
 	t.Helper()
-	m, err := f.h.store.CompareCommitBody(ctx20(t), CompareCommitRequest{ProjectID: f.id, Path: f.path, SHA: sha})
+	m, err := f.h.store.CompareCommitBody(t.Context(), CompareCommitRequest{ProjectID: f.id, Path: f.path, SHA: sha})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -297,7 +297,7 @@ func TestCompareCommitsShallow(t *testing.T) {
 	}
 	clone := filepath.Join(f.base, "shallow")
 	git(t, f.base, "-c", "protocol.file.allow=always", "clone", "-q", "--depth=1", "file://"+f.project, clone)
-	r, err := f.h.store.Register(ctx20(t), clone)
+	r, err := f.h.store.Register(t.Context(), clone)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -305,7 +305,7 @@ func TestCompareCommitsShallow(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	l, err := f.h.store.CompareCommits(ctx20(t), CompareCommitsRequest{ProjectID: r.ID, Path: p, Base: sourceRef(emptyTree), Head: sourceRef("HEAD")})
+	l, err := f.h.store.CompareCommits(t.Context(), CompareCommitsRequest{ProjectID: r.ID, Path: p, Base: sourceRef(emptyTree), Head: sourceRef("HEAD")})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -320,7 +320,7 @@ func TestCompareCommitBodyRefusals(t *testing.T) {
 	head := strings.TrimSpace(git(t, f.path, "rev-parse", "HEAD"))
 	blob := strings.TrimSpace(git(t, f.path, "rev-parse", "HEAD:keep.txt"))
 	for _, sha := range []string{"", "HEAD", head[:12], "--output=x", head + "^", strings.ToUpper(head)} {
-		_, err := f.h.store.CompareCommitBody(ctx20(t), CompareCommitRequest{ProjectID: f.id, Path: f.path, SHA: sha})
+		_, err := f.h.store.CompareCommitBody(t.Context(), CompareCommitRequest{ProjectID: f.id, Path: f.path, SHA: sha})
 		if !errors.Is(err, ErrInvalidArgument) {
 			t.Errorf("%q: %v", sha, err)
 		}
