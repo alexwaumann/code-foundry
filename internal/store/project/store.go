@@ -889,20 +889,21 @@ func (g *Git) CreateWorktree(ctx context.Context, opts CreateWorktreeOptions) (W
 		})
 		remote = g.refExists(ctx, m.Path, "refs/remotes/origin/"+opts.Branch)
 	}
-	var args []string
+	add := func() error {
+		_, err := g.runListing(ctx, m.Path, "worktree", "add", path, opts.Branch)
+		return err
+	}
 	base := ""     // the start point of a new branch
 	upstream := "" // of a new branch, when it gets one
 	adding := WorktreeEvent{Kind: WorktreeAdding, Path: path, Branch: opts.Branch}
 	switch {
 	case local:
-		args = []string{"worktree", "add", path, opts.Branch}
 	case remote && opts.BaseRef == "":
 		// git's DWIM: create <branch> tracking origin/<branch>.
 		if opts.Fetch && !probed {
 			g.fetchStartPoint(ctx, m, "origin/"+opts.Branch, opts)
 		}
 		upstream = "origin/" + opts.Branch
-		args = []string{"worktree", "add", path, opts.Branch}
 		adding.Head = g.revParse(ctx, m.Path, "refs/remotes/origin/"+opts.Branch)
 	default:
 		if err := g.ensureBorn(ctx, m, opts.BaseRef); err != nil {
@@ -919,12 +920,12 @@ func (g *Git) CreateWorktree(ctx context.Context, opts CreateWorktreeOptions) (W
 		// --track ("starting point is not a branch") when origin's fetch refspec does
 		// not map the ref (a single-branch clone that fetched it by an explicit
 		// refspec); the branch then has no upstream, as before.
-		args = []string{"worktree", "add", "--no-track", "-b", opts.Branch, path, base}
+		adding.Head = g.revParse(ctx, m.Path, base)
 		if base == "origin/"+opts.Branch && g.originFetches(ctx, m.Path, "refs/remotes/"+base) {
 			upstream = base
-			args = []string{"worktree", "add", path, opts.Branch}
+		} else {
+			add = func() error { return g.addNewBranch(ctx, m, opts.Branch, path, base, adding.Head) }
 		}
-		adding.Head = g.revParse(ctx, m.Path, base)
 	}
 	opts.report(adding)
 	// Killed, git cannot clean up after itself. Subscribers may have seen the worktree
@@ -948,7 +949,7 @@ func (g *Git) CreateWorktree(ctx context.Context, opts CreateWorktreeOptions) (W
 			return Worktree{}, fmt.Errorf("%w: %w", ErrFailedPrecondition, err)
 		}
 	}
-	if _, err := g.runner.Run(ctx, m.Path, args...); err != nil {
+	if err := add(); err != nil {
 		if ctx.Err() == nil && upstream != "" {
 			// git checks the path before it makes a branch; this one was made first.
 			g.deleteUntouchedBranch(ctx, m, opts.Branch, adding.Head)
@@ -1285,7 +1286,7 @@ func (g *Git) RemoveWorktree(ctx context.Context, opts RemoveWorktreeOptions) er
 		args = append(args, "--force")
 	}
 	args = append(args, path)
-	if _, err := g.runner.Run(ctx, m.Path, args...); err != nil {
+	if _, err := g.runListing(ctx, m.Path, args...); err != nil {
 		if opts.Force {
 			return fmt.Errorf("%w: %w", ErrFailedPrecondition, err)
 		}
@@ -1305,7 +1306,7 @@ func (g *Git) RemoveWorktree(ctx context.Context, opts RemoveWorktreeOptions) er
 		// finding git 8). Clean (status counts a modified or untracked submodule) and
 		// nothing in a submodule that its remote lacks: --force loses nothing.
 		g.log.Info("worktree has submodules and nothing to lose; removing with --force", "project", m.ID, "path", path)
-		if _, err := g.runner.Run(ctx, m.Path, "worktree", "remove", "--force", path); err != nil {
+		if _, err := g.runListing(ctx, m.Path, "worktree", "remove", "--force", path); err != nil {
 			return fmt.Errorf("%w: %w", ErrFailedPrecondition, err)
 		}
 	}
@@ -1567,7 +1568,7 @@ func staleHydrated(st *projectState, slot *wtSlot, l listedWorktree) bool {
 // inspect fills m's git-derived fields and returns the listed worktrees, main first,
 // without bare or prunable entries.
 func (g *Git) inspect(ctx context.Context, m *projectMeta) ([]listedWorktree, error) {
-	out, err := g.runner.Run(ctx, m.Path, "worktree", "list", "--porcelain", "-z")
+	out, err := g.runListing(ctx, m.Path, "worktree", "list", "--porcelain", "-z")
 	if err != nil {
 		return nil, err
 	}
