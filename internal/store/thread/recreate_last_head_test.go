@@ -298,3 +298,98 @@ func TestStartRemakesMemberOnLastHead(t *testing.T) {
 		})
 	}
 }
+
+// A thread started in a worktree the app made for something else (a New Worktree, another
+// thread's) has no branch of its own. A cleanup that removes the worktree records the one
+// it had checked out, and the next message makes the worktree again on it, at the same
+// path; with the branch gone too, from the default base. Without a record (the worktree
+// removed another way) the refusal stays.
+func TestSendRecreatesAnExistingWorktree(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name    string
+		refs    []string
+		removed project.Worktree // what the cleanup removed; zero: it was no cleanup
+		mainOn  string
+		// wantNote a part of the note; wantErr: the start fails with it and makes nothing.
+		wantNote, wantErr string
+	}{
+		{name: "the branch is still there", refs: []string{"refs/heads/feat/x"}, removed: project.Worktree{Branch: "feat/x"},
+			wantNote: "The worktree was removed and has been recreated from branch feat/x. Untracked"},
+		{name: "the branch is gone too", removed: project.Worktree{Branch: "feat/x"},
+			wantNote: "branch feat/x no longer existed, so both were recreated from origin/main."},
+		{name: "the main checkout has the branch", refs: []string{"refs/heads/feat/x"}, removed: project.Worktree{Branch: "feat/x"}, mainOn: "feat/x",
+			wantErr: "is on feat/x; switch it to another branch"},
+		{name: "detached", refs: []string{"refs/heads/feat/x"}, removed: project.Worktree{Detached: true, Head: "abc1234"},
+			wantErr: "is missing"},
+		{name: "not removed by a cleanup", refs: []string{"refs/heads/feat/x"}, wantErr: "is missing"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			e, re := newRecreatingEnv(t)
+			wt, err := re.projects.CreateWorktree(e.ctx(), project.CreateWorktreeOptions{ProjectID: "r1", Branch: "feat/x"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			s := e.create(CreateOptions{ProjectID: "r1", WorktreePath: wt.Path, InitialPrompt: "first"})
+			e.waitItems(s.ID, "the first turn", turnCount(1))
+			if s.WorktreePath != wt.Path || s.Branch != "" || s.CreatedWorktree {
+				t.Fatalf("created %+v", s)
+			}
+			cid := argOf(e.spec(s.ID).Argv, "--session-id")
+			e.writeTranscriptIn(s.WorktreePath, cid, userLine("hi"))
+			e.waitFor(s.ID, "discovered", func(s Thread) bool { return s.ClaudeSessionID == cid })
+			if err := e.m.Close(e.ctx(), s.ID); err != nil {
+				t.Fatal(err)
+			}
+			if tt.removed != (project.Worktree{}) {
+				w := tt.removed
+				w.ProjectID, w.Path = "r1", wt.Path
+				e.m.RememberHead(w)
+			}
+			if err := os.RemoveAll(wt.Path); err != nil {
+				t.Fatal(err)
+			}
+			re.refs.set(tt.refs, nil)
+			if tt.mainOn != "" {
+				r, _ := re.projects.Snapshot().Project("r1")
+				r.Worktrees = slices.Clone(r.Worktrees)
+				for i := range r.Worktrees {
+					if r.Worktrees[i].IsMain {
+						r.Worktrees[i].Branch = tt.mainOn
+					}
+				}
+				re.projects.Put(r)
+			}
+			creates := len(re.projects.created())
+			if _, err := e.m.Send(e.ctx(), s.ID, Message{Text: "again"}); err != nil {
+				t.Fatal(err)
+			}
+			if tt.wantErr != "" {
+				got := e.waitFor(s.ID, "the failed start", func(s Thread) bool { return stopped(s) && s.Status == StatusError })
+				if !strings.Contains(got.LastError, tt.wantErr) || len(re.projects.created()) != creates {
+					t.Errorf("LastError %q, want %q and no worktree made", got.LastError, tt.wantErr)
+				}
+				return
+			}
+			e.waitDeliveries("again", func(f, r int) bool { return r == 1 })
+			got := e.waitFor(s.ID, "connected", func(s Thread) bool { return s.State == StateConnected })
+			if got.WorktreePath != wt.Path || got.Branch != "" || got.CreatedWorktree || got.LastError != "" || len(got.LastHeads) != 0 {
+				t.Errorf("after the start %+v", got)
+			}
+			if argv := e.argvOf(); argOf(argv, "--resume") != cid {
+				t.Errorf("argv %q, want --resume %s", argv, cid)
+			}
+			all := re.projects.created()
+			want := project.CreateWorktreeOptions{ProjectID: "r1", Branch: "feat/x", Fetch: true, BaseFromOrigin: true, Path: wt.Path}
+			if len(all) != creates+1 || !reflect.DeepEqual(all[creates], want) {
+				t.Errorf("recreated with %+v, want %+v", all[creates:], want)
+			}
+			items := e.items(s.ID).Items
+			if !slices.ContainsFunc(items, func(it Item) bool { return it.Kind == KindNote && strings.Contains(it.Text, tt.wantNote) }) {
+				t.Errorf("want the note %q\n%s", tt.wantNote, describeItems(items))
+			}
+		})
+	}
+}

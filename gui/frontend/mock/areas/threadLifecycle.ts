@@ -59,6 +59,7 @@ import {
   parseSnoozeUntil,
   parseWakeArgs,
   removedAlongText,
+  removedPagesText,
   removedError,
   REMOVE_MANY_WHAT,
   REMOVE_ONE_WHAT,
@@ -74,6 +75,7 @@ import {
   type InvokeResult,
   type ThreadsResult,
 } from "./lifecycleWords";
+import { PAGES_ROOT } from "../pages";
 import { trimSpace } from "../goStrings";
 
 type Args = Record<string, string>;
@@ -574,8 +576,8 @@ function removeConfirm(w: World, a: Args): string {
       if (midTurn(msg(w, k)) !== "") working++;
     }
   }
-  const clause = removedAlongText(hidden, working);
-  return clause ? `${ask} ${clause}` : ask;
+  const pages = [...seen].flatMap((id) => w.files?.filesUnder(`${PAGES_ROOT}/${id}`) ?? []).filter((p) => /\.html?$/i.test(p));
+  return [ask, removedPagesText(pages.map((p) => p.slice(p.lastIndexOf("/") + 1))), removedAlongText(hidden, working)].filter(Boolean).join(" ");
 }
 
 /** threadRestartConfirm. */

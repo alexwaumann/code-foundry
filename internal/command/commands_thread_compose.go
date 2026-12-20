@@ -17,7 +17,14 @@ import (
 type ThreadLifecycleOption func(*threadLifecycleOptions)
 
 type threadLifecycleOptions struct {
-	layout layoutstore.Store
+	layout    layoutstore.Store
+	pagesRoot string
+}
+
+// WithPagesRoot is the threads' pages directories' folder (paths.Pages), for thread.remove's
+// question, which names the pages that go with a thread.
+func WithPagesRoot(dir string) ThreadLifecycleOption {
+	return func(o *threadLifecycleOptions) { o.pagesRoot = dir }
 }
 
 // WithLayout gives thread.new the layout store, for --compose (without it --compose is

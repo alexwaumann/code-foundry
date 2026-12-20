@@ -3,6 +3,8 @@ package command_test
 import (
 	"context"
 	"errors"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -11,6 +13,7 @@ import (
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/command"
+	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
 )
 
 // TestThreadArchiveHiddenChildren is thread.archive's confirm matrix with the hidden
@@ -144,6 +147,58 @@ func TestThreadRemoveHiddenChildren(t *testing.T) {
 				args = map[string]string{"id": "s5"}
 			}
 			_, err := reg.Invoke(context.Background(), command.Context{}, "thread.remove", args)
+			var ce *command.ConfirmError
+			if !errors.As(err, &ce) || ce.Message != tt.wantAsk {
+				t.Fatalf("err = %v,\nwant the confirmation %q", err, tt.wantAsk)
+			}
+		})
+	}
+}
+
+// TestThreadRemovePages: thread.remove names the pages in the pages directories of the threads
+// it removes, the hidden children's too, since they go with what the user saved in them; a
+// thread without pages says nothing of them.
+func TestThreadRemovePages(t *testing.T) {
+	root := t.TempDir()
+	for _, f := range []string{"s5/notes.html", "s6/sub/todo.HTM", "s6/board.html", "s6/data.json", "k1/report.html", "s8/data.json"} {
+		p := filepath.Join(root, f)
+		if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte("x"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	plain := func(id string) string {
+		return "Remove thread " + id + "? Claude stops if it runs; the thread is deleted with its conversation and terminals."
+	}
+	tests := []struct {
+		name    string
+		args    map[string]string
+		cascade map[string][]*v1.Thread
+		wantAsk string
+	}{
+		{name: "one page", args: map[string]string{"id": "s5"},
+			wantAsk: plain("s5") + " The page notes.html is deleted too, with anything saved in it."},
+		{name: "several, other files aside", args: map[string]string{"id": "s6"},
+			wantAsk: plain("s6") + " 2 pages are deleted too, with anything saved in them: board.html, todo.HTM."},
+		{name: "no pages directory", args: map[string]string{"id": "s7"}, wantAsk: plain("s7")},
+		{name: "no page in it", args: map[string]string{"id": "s8"}, wantAsk: plain("s8")},
+		{name: "a hidden child's", args: map[string]string{"id": "s7"}, cascade: map[string][]*v1.Thread{"s7": {{Id: "k1", CreatedBy: "s7"}}},
+			wantAsk: plain("s7") + " The page report.html is deleted too, with anything saved in it." +
+				" 1 hidden child thread below it is removed too. To keep its work, fork it first (Fork Thread)."},
+		{name: "several threads", args: map[string]string{"ids": "s5,s6,s7"},
+			wantAsk: "Remove 3 threads? Claude stops in each that runs; they are deleted with their conversations and terminals: s5, s6, s7." +
+				" 3 pages are deleted too, with anything saved in them: notes.html, board.html, todo.HTM."},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			reg := command.NewRegistry()
+			b := &commandtest.Thread{Cascade: tt.cascade}
+			if err := command.RegisterThreadLifecycle(reg, b, &commandtest.Emitter{Delivered: 1, OpenWindows: 1}, command.WithPagesRoot(root)); err != nil {
+				t.Fatal(err)
+			}
+			_, err := reg.Invoke(context.Background(), command.Context{}, "thread.remove", tt.args)
 			var ce *command.ConfirmError
 			if !errors.As(err, &ce) || ce.Message != tt.wantAsk {
 				t.Fatalf("err = %v,\nwant the confirmation %q", err, tt.wantAsk)

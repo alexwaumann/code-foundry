@@ -145,7 +145,7 @@ type Deps struct {
 	// PageCheck backs page.check (PageService.CheckPage); nil registers it failing with
 	// Unimplemented.
 	PageCheck command.PageChecker
-	// PagesRoot is the threads' pages directories' folder (ViewDeps.PagesRoot).
+	// PagesRoot is the threads' pages directories' folder (ViewDeps.PagesRoot, WithPagesRoot).
 	PagesRoot string
 	// ShippedSkills lists the skills the daemon ships to every thread (skills.Shipped),
 	// for daemon.capabilities, which also reads Daemon, Settings, Memory, Plugin, Skills
@@ -211,7 +211,7 @@ func Register(r *command.Registry, d Deps) error {
 		command.RegisterProjectAddWorkspace(r, d.Project, d.Workspace),
 		command.RegisterProjectCleanup(r, command.ProjectCleanupDeps{Project: d.Project, GitOps: d.GitOps.Backend, NotGit: d.NotGit}),
 		command.RegisterNewProjects(r, d.NewProjects),
-		command.RegisterThreadLifecycle(r, d.Thread, d.Emitter, command.WithLayout(d.Layout)),
+		command.RegisterThreadLifecycle(r, d.Thread, d.Emitter, command.WithLayout(d.Layout), command.WithPagesRoot(d.PagesRoot)),
 		command.RegisterThreadList(r, command.ThreadListDeps{Thread: d.Thread, Project: d.Project, Workspace: d.Workspace}),
 		command.RegisterThreadReports(r, d.Thread),
 		command.RegisterThread(r, d.Thread),

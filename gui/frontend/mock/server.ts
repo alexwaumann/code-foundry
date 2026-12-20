@@ -28,11 +28,11 @@
  *   POST /__mock/thread/status?id=s-1&status=busy|idle|attention[&reason=question: Which color?][&busyTool=Bash make check]
  *        (busyTool: Thread.busy_tool, kept only while busy and not compacting; "" clears it)
  *   POST /__mock/thread/stop?id=s-1&reason=crashed&code=139[&status=busy|idle|attention]   (the process ends: a crash, or reason=idle for the idle stop)
- *        (status: what it was doing at that moment; busy ends as ERROR "interrupted", other
+ *        (status: what it was doing at that moment; busy, or asking, ends as ERROR "interrupted", other
  *        statuses persist, like the daemon)
  *   POST /__mock/status-kinds                     (one thread per status kind: approval, question,
- *        plan, finished, Claude error, busy, idle, interrupted, and a stopped one still asking
- *        a question)
+ *        plan, finished, Claude error, busy, idle, interrupted, and a stopped lead still showing
+ *        a question it passed up)
  *   POST /__mock/auto-tidy[?days=4]               (one auto-tidy pass, as if that many more days had passed: with
  *                                                 threads.auto_save_after / auto_archive_after on, idle threads are saved
  *                                                 for later (Auto) and old saves archived, one card per kind; mock/autoTidy.ts)

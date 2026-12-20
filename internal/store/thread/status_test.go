@@ -158,7 +158,8 @@ func TestStatusSurvivesDisconnect(t *testing.T) {
 }
 
 // TestStatusAfterDaemonCrash: every published status is persisted, so a row the daemon
-// left live is loaded with it, busy becoming interrupted.
+// left live is loaded with it, busy becoming interrupted, as a turn waiting on a request
+// does: the request died with the process, so there is nothing left to answer.
 func TestStatusAfterDaemonCrash(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
@@ -168,7 +169,8 @@ func TestStatusAfterDaemonCrash(t *testing.T) {
 		wantReason string
 	}{
 		{"busy", busySetup, StatusError, ReasonInterrupted},
-		{"question", questionSetup, StatusNeedsAttention, "question: Which color do you prefer?"},
+		{"question", questionSetup, StatusError, ReasonInterrupted},
+		{"permission prompt", permissionSetup, StatusError, ReasonInterrupted},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -177,8 +179,13 @@ func TestStatusAfterDaemonCrash(t *testing.T) {
 			if err != nil || len(rows) != 1 || rows[0].Status != tt.setup.st || rows[0].StatusReason != tt.setup.reason || rows[0].StatusChangedAt.IsZero() {
 				t.Fatalf("published status not persisted: %+v, %v", rows, err)
 			}
-			// What a crash leaves behind: the live row as last persisted.
+			// What a crash leaves behind: the live row and its items as last persisted, the
+			// turn and its request open.
 			live := rows[0]
+			items, err := loadItems(context.Background(), e.m.opts.DB, s.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
 			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 			defer cancel()
 			if err := e.m.Shutdown(ctx); err != nil {
@@ -187,10 +194,19 @@ func TestStatusAfterDaemonCrash(t *testing.T) {
 			if err := saveThread(context.Background(), e.m.opts.DB, live); err != nil {
 				t.Fatal(err)
 			}
+			if _, err := e.m.opts.DB.Exec(`DELETE FROM thread_items`); err != nil {
+				t.Fatal(err)
+			}
+			if err := saveItems(context.Background(), e.m.opts.DB, s.ID, items, searchIndex{}); err != nil {
+				t.Fatal(err)
+			}
 			e.open()
 			got, _ := e.m.Get(e.ctx(), s.ID)
 			if got.State != StateDisconnected || got.DisconnectReason != ReasonDaemonRestarts || got.Status != tt.want || got.StatusReason != tt.wantReason {
 				t.Errorf("after crash restart = %v %q %v %q", got.State, got.DisconnectReason, got.Status, got.StatusReason)
+			}
+			if got.ResumeNote.Cause != ResumeRestart {
+				t.Errorf("note after the crash = %+v, want the restart's", got.ResumeNote)
 			}
 		})
 	}
@@ -211,4 +227,33 @@ func TestReconnectResetsTheStatus(t *testing.T) {
 		t.Errorf("reconnected status = %v %q, want unknown", r.Status, r.StatusReason)
 	}
 	e.waitFor(s.ID, "the stream's reading", func(s Thread) bool { return s.Status == StatusIdle && s.StatusReason == "at prompt" })
+}
+
+// A row can show a request that is not its own turn's: a worker's question its lead passed
+// up after its turn ended, or one left by a version that kept the status over a crash.
+// Nothing can answer it after a start, so the thread loads as the finished turn under it,
+// which viewing clears.
+func TestRequestWithNoTurnAfterARestart(t *testing.T) {
+	t.Parallel()
+	for _, st := range []State{StateConnected, StateDisconnected} {
+		t.Run(st.String(), func(t *testing.T) {
+			t.Parallel()
+			e, s := finishedSetup.start(t)
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			if err := e.m.Shutdown(ctx); err != nil {
+				t.Fatal(err)
+			}
+			row, _ := e.m.Get(ctx, s.ID)
+			row.State, row.Status, row.StatusReason = st, StatusNeedsAttention, "question: From Tests: Which one?"
+			if err := saveThread(ctx, e.m.opts.DB, row); err != nil {
+				t.Fatal(err)
+			}
+			e.open()
+			got, _ := e.m.Get(e.ctx(), s.ID)
+			if got.Status != StatusNeedsAttention || got.StatusReason != "finished" || got.ResumeNote.Pending() {
+				t.Errorf("loaded %v %q, note %+v; want needs attention, finished", got.Status, got.StatusReason, got.ResumeNote)
+			}
+		})
+	}
 }

@@ -406,7 +406,7 @@ func RegisterThreadLifecycle(r *Registry, b ThreadBackend, e Emitter, opts ...Th
 				_, err := targetThreads(a)
 				return err == nil && notSelf(c, a, "removing") == nil
 			},
-			DynamicConfirm: func(ctx context.Context, _ Context, a Args) string { return removeConfirm(ctx, b, a) },
+			DynamicConfirm: func(ctx context.Context, _ Context, a Args) string { return removeConfirm(ctx, b, o.pagesRoot, a) },
 			Run: func(ctx context.Context, c Context, a Args) (Result, error) {
 				if err := notSelf(c, a, "removing"); err != nil {
 					return Result{}, err

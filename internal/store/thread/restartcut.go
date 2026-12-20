@@ -98,3 +98,27 @@ func reportedAtLoad(ctx context.Context, m *Manager, s Thread) bool {
 	}
 	return reportCoversTurn(s.Report, items)
 }
+
+// unaskLoaded takes the request off the status of row s as New loads it: a question or a
+// permission prompt dies with the process that asked, so nothing can answer it and a thread
+// left showing one would need the user for good. A row live when the daemon died was busy
+// under it while its turn is open, as a clean stop reads it (shutdown drops the pending
+// requests first), so it goes on as a cut turn. Otherwise no turn was cut (a worker's
+// question passed up by a lead whose turn had ended, or a row that kept the request after
+// the process was gone): the finished turn the request stood over, as unwaitLoaded.
+func (m *Manager) unaskLoaded(ctx context.Context, s *Thread) {
+	if s.Status != StatusNeedsAttention || !isRequestReason(s.StatusReason) {
+		return
+	}
+	s.Status, s.StatusReason = StatusNeedsAttention, "finished"
+	if s.State == StateDisconnected {
+		return
+	}
+	items, err := loadItems(ctx, m.opts.DB, s.ID)
+	if err != nil {
+		m.log.Warn("read the items of a thread the daemon lost", "thread", s.ID, "err", err)
+	}
+	if _, _, open := openTurn(items); open || err != nil {
+		s.Status, s.StatusReason = StatusBusy, "working"
+	}
+}
