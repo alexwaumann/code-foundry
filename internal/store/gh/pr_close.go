@@ -18,8 +18,9 @@ import (
 // Refused up front, after a fresh look when the cached copy would refuse: closing what
 // is not open (closed already, or merged), reopening what is not closed (open, or
 // merged: GitHub never reopens a merged pull request), and the viewer lacking
-// GitHub's viewerCanClose / viewerCanReopen (PERMISSION_DENIED). Everything else is
-// GitHub's call, relayed with its message.
+// GitHub's viewerCanClose / viewerCanReopen (PERMISSION_DENIED). GitHub also denies the
+// latter, to everybody, while the base or head branch is gone: then that is what the error
+// says. Everything else is GitHub's call, relayed with its message.
 
 // Query names of the documents (queries/).
 const (
@@ -64,6 +65,10 @@ func (s *Store) SetPullRequestClosed(ctx context.Context, slug string, number in
 			return ClosedResult{}, err
 		}
 		if !viewerMay(&d, closed) {
+			// GitHub says no more than that also when it is not about the viewer.
+			if why := s.notReopened(ctx, k, closed); why != nil {
+				return ClosedResult{}, why
+			}
 			return ClosedResult{}, fmt.Errorf("%w: GitHub does not let you %s pull request #%d in %s (it takes the author, or triage access or more)",
 				ErrPermissionDenied, closeVerb(closed), k.number, k.slug)
 		}
@@ -97,6 +102,11 @@ func (s *Store) SetPullRequestClosed(ctx context.Context, slug string, number in
 		}})
 	})
 	if err != nil {
+		if errors.Is(err, ErrFailedPrecondition) {
+			if why := s.notReopened(ctx, k, closed); why != nil {
+				return ClosedResult{}, why // GitHub only says "Could not open the pull request."
+			}
+		}
 		return ClosedResult{}, err
 	}
 	res, err := decodeClosed(data, closed)
@@ -117,6 +127,18 @@ func (s *Store) SetPullRequestClosed(ctx context.Context, slug string, number in
 	}
 	s.log.Info("gh pull request closed set", "pr", k.String(), "closed", closed, "state", res.State)
 	return res, nil
+}
+
+// notReopened is the error of a reopen that GitHub refuses because a branch is gone, and nil
+// when that is not why.
+func (s *Store) notReopened(ctx context.Context, k fullKey, closed bool) error {
+	if closed {
+		return nil
+	}
+	if why := s.missingBranch(ctx, k); why != "" {
+		return fmt.Errorf("%w: pull request #%d cannot be reopened: %s", ErrFailedPrecondition, k.number, why)
+	}
+	return nil
 }
 
 // closedRefusal says why d cannot be closed (closed) or reopened, or "".

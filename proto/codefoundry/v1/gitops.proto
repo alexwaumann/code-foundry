@@ -25,8 +25,9 @@ service GitOpsService {
   // Push pushes the current branch, setting `origin/<branch>` as upstream when the
   // branch has none.
   rpc Push(GitPushRequest) returns (GitPushResponse) {}
-  // CreatePullRequest pushes the branch (as Push) and runs `gh pr create`. GitOp.url is
-  // the pull request.
+  // CreatePullRequest pushes the branch to origin under its own name, whatever it tracks,
+  // and runs `gh pr create`. GitOp.url is the pull request. On the default or the base
+  // branch it fails before anything is pushed.
   rpc CreatePullRequest(CreatePullRequestRequest) returns (CreatePullRequestResponse) {}
   // OpenPullRequest opens the current branch's pull request in the default browser.
   rpc OpenPullRequest(OpenPullRequestRequest) returns (OpenPullRequestResponse) {}

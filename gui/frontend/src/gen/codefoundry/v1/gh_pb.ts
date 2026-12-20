@@ -3667,7 +3667,9 @@ export const GhService: GenService<{
    * open, is a draft, its head is not that commit, or GitHub refuses (conflicts, branch
    * protection). With delete_branch the head branch is deleted on GitHub after a
    * successful merge, unless it lives in a fork or is the default or base branch; local
-   * branches and worktrees are never touched. Every read has the change before this
+   * branches and worktrees are never touched. GitHub would close the open pull requests
+   * based on it, so they are given the merged one's base first, and the branch stays when
+   * one of them cannot be. Every read has the change before this
    * returns, and pull_request_detail_updated is sent.
    *
    * @generated from rpc codefoundry.v1.GhService.MergePullRequest
@@ -3745,7 +3747,7 @@ export const GhService: GenService<{
    * GitHub's closePullRequest; a draft is open) or reopens a closed, unmerged one
    * (closed false, reopenPullRequest). FAILED_PRECONDITION when it is not in the state
    * that allows it (closing one that is closed or merged; reopening one that is open or
-   * merged), after a fresh look; PERMISSION_DENIED when GitHub says the viewer may not
+   * merged, or whose base or head branch is gone), after a fresh look; PERMISSION_DENIED when GitHub says the viewer may not
    * (viewer_can_close / viewer_can_reopen); GitHub's other refusals are
    * FAILED_PRECONDITION with its message. Every read has the change before this
    * returns, and pull_request_detail_updated is sent.

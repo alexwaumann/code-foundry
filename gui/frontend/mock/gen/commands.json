@@ -4307,7 +4307,7 @@
     {
       "name": "pr.create",
       "title": "Create Pull Request",
-      "description": "Push the branch and open a GitHub pull request for it (gh pr create). The pull request (or the branch's open one) is linked to the thread that ran it, as thread.pr.link.",
+      "description": "Push the branch under its own name and open a GitHub pull request for it (gh pr create); refused, with nothing pushed, on the default or the base branch. The pull request (or the branch's open one) is linked to the thread that ran it, as thread.pr.link.",
       "category": "Pull Request",
       "args": [
         {
@@ -4617,7 +4617,7 @@
         {
           "name": "delete-branch",
           "type": "ARG_TYPE_BOOL",
-          "description": "Delete the head branch on GitHub (origin) after the merge; never a fork's, the default or the base branch, nor local branches or worktrees"
+          "description": "Delete the head branch on GitHub (origin) after the merge; never a fork's, the default or the base branch, nor local branches or worktrees. Open pull requests based on it are moved to the merged one's base first; if one cannot be, the branch stays"
         },
         {
           "name": "head-sha",

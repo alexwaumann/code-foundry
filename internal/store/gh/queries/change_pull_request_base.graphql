@@ -1,0 +1,7 @@
+# Gives a pull request another base branch (MergePullRequest, for those stacked on the branch
+# it deletes).
+mutation ChangePullRequestBase($id: ID!, $base: String!) {
+  updatePullRequest(input: { pullRequestId: $id, baseRefName: $base }) {
+    pullRequest { baseRefName baseRefOid updatedAt }
+  }
+}

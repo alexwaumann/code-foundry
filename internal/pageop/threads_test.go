@@ -768,7 +768,8 @@ func TestThreadSearchCommandSearchesOnce(t *testing.T) {
 // thread get prints the thread as thread.get reads it, made of the one answer its text shows.
 func TestThreadGetCommandIsTheRead(t *testing.T) {
 	d := threadDeps()
-	now := time.Now().UTC().Truncate(time.Millisecond)
+	// Not the clock: json.Marshal writes .05 where the CLI writes .050.
+	now := time.Date(2026, 12, 1, 9, 30, 0, 123_000_000, time.UTC)
 	d.store.Put(thread.Thread{
 		ID: "s-1", Name: "fix", State: thread.StateConnected, Status: thread.StatusBusy, StatusReason: "Bash", Labels: []string{"api"},
 		Branch: "fix/one", CreatedAt: now, LastActivityAt: now, BudgetUSD: 5,

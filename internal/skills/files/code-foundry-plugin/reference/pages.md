@@ -184,7 +184,7 @@ with the additional fields in the same object.
 | "pr.review.request" | `login`, optional `kind` ("user" or "team") and optional `requested` (false withdraws). |
 | "pr.comment" | Nonempty Markdown `body`. |
 | "pr.review" | `verdict` ("approve", "comment" or "request-changes"), full `headSha` and `body` (optional for approval). |
-| "pr.merge" | `method` ("merge", "squash" or "rebase"), full `headSha` and optional boolean `deleteBranch`. |
+| "pr.merge" | `method` ("merge", "squash" or "rebase"), full `headSha` and optional boolean `deleteBranch` (open PRs based on the branch move to the merged PR's base first; if one cannot, the branch stays). |
 | "pr.auto-merge" | `method` and full `headSha` to enable, only `off: true` to disable. |
 
 These three need the commit the user saw when they started: `commit.sha` of

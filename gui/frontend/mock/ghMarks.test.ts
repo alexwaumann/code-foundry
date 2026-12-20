@@ -79,3 +79,32 @@ it("a comment review of the viewer's own pull request counts, and makes no revie
   expect(after.pullRequest?.latestReviews ?? []).toEqual(before.pullRequest?.latestReviews ?? []);
   expect(after.pullRequest?.reviewCount).toBe((before.pullRequest?.reviewCount ?? 0) + 1);
 });
+
+it("a merge that deletes its branch moves the pull requests stacked on it to its base", () => {
+  const events: MessageInitShape<typeof GhEventSchema>[] = [];
+  const gh = new GhWorld((e) => events.push(e), () => {}, { setting: () => undefined, projects: () => [{ id: "cf", githubSlug: CF }] as never });
+  const d = gh.prDetails;
+  gh.mark(CF, 142, { mergeStateStatus: MergeStateStatus.CLEAN });
+  const branch = gh.findPr(CF, 142)?.headRef ?? "";
+  gh.mark(CF, 145, { baseRef: branch });
+  const base = () => d.get(CF, 145, false).pullRequest;
+  const merged = d.merge(CF, 142, PullRequestMergeMethod.SQUASH, true);
+  expect(merged).toMatchObject({ branchDeleted: true });
+  expect(merged.message).toContain(`; moved #145 to main; deleted origin/${branch}`);
+  expect(base()).toMatchObject({ baseRef: "main" });
+  expect(gh.findPr(CF, 145)?.baseRef).toBe("main");
+  expect(events.some((e) => e.event?.case === "pullRequestDetailUpdated" && e.event.value.number === 145)).toBe(true);
+});
+
+it("a closed pull request whose base branch is gone is not reopened, and says why", () => {
+  const gh = new GhWorld(() => {}, () => {}, { setting: () => undefined, projects: () => [{ id: "cf", githubSlug: CF }] as never });
+  const d = gh.prDetails;
+  gh.mark(CF, 142, { mergeStateStatus: MergeStateStatus.CLEAN });
+  const branch = gh.findPr(CF, 142)?.headRef ?? "";
+  const closed = d.get(CF, 131, false);
+  expect(closed.viewerCanReopen).toBe(true);
+  Object.assign(d["details"].get(`${CF}#131`)?.pullRequest ?? {}, { baseRef: branch });
+  d.merge(CF, 142, PullRequestMergeMethod.SQUASH, true);
+  expect(d.get(CF, 131, false).viewerCanReopen).toBe(false);
+  expect(() => d.setClosed(CF, 131, false)).toThrow(`pull request #131 cannot be reopened: its base branch ${branch} was deleted on GitHub; restore that branch first`);
+});

@@ -7,6 +7,10 @@ import "time"
 type fakeClose struct {
 	denied bool           // the viewer may neither close nor reopen
 	at     map[string]any // by PR id: closedAt, as the last of the two answered it
+	// gone are the branches deleted ("slug\x00branch"), and keepsBase the refusals of another
+	// base by PR id (fakegithub_stacked_test.go).
+	gone      map[string]bool
+	keepsBase map[string]string
 }
 
 func (g *fakeGitHub) denyClose(denied bool) {
@@ -20,7 +24,7 @@ func (g *fakeGitHub) denyClose(denied bool) {
 func (g *fakeGitHub) closeSettings(p *PullRequest, repo map[string]any) {
 	if pr, ok := repo["pullRequest"].(map[string]any); ok {
 		pr["viewerCanClose"] = !g.detail.close.denied
-		pr["viewerCanReopen"] = !g.detail.close.denied && p.State == PullRequestClosed
+		pr["viewerCanReopen"] = !g.detail.close.denied && p.State == PullRequestClosed && !g.branchGone(p)
 		if at := g.detail.close.at[p.ID]; at != nil && p.State == PullRequestClosed {
 			pr["closedAt"] = at
 		}
@@ -50,6 +54,9 @@ func (g *fakeGitHub) closeOp(op string, vars map[string]any, data map[string]any
 		return
 	case g.detail.close.denied:
 		refuse("FORBIDDEN", "Resource not accessible by integration")
+		return
+	case op == "ReopenPullRequest" && g.branchGone(p):
+		refuse("UNPROCESSABLE", "Could not open the pull request.")
 		return
 	case op == "ClosePullRequest" && p.State == PullRequestOpen:
 		p.State = PullRequestClosed

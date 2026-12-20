@@ -71,8 +71,9 @@ type GitOpsServiceClient interface {
 	// Push pushes the current branch, setting `origin/<branch>` as upstream when the
 	// branch has none.
 	Push(context.Context, *connect.Request[v1.GitPushRequest]) (*connect.Response[v1.GitPushResponse], error)
-	// CreatePullRequest pushes the branch (as Push) and runs `gh pr create`. GitOp.url is
-	// the pull request.
+	// CreatePullRequest pushes the branch to origin under its own name, whatever it tracks,
+	// and runs `gh pr create`. GitOp.url is the pull request. On the default or the base
+	// branch it fails before anything is pushed.
 	CreatePullRequest(context.Context, *connect.Request[v1.CreatePullRequestRequest]) (*connect.Response[v1.CreatePullRequestResponse], error)
 	// OpenPullRequest opens the current branch's pull request in the default browser.
 	OpenPullRequest(context.Context, *connect.Request[v1.OpenPullRequestRequest]) (*connect.Response[v1.OpenPullRequestResponse], error)
@@ -245,8 +246,9 @@ type GitOpsServiceHandler interface {
 	// Push pushes the current branch, setting `origin/<branch>` as upstream when the
 	// branch has none.
 	Push(context.Context, *connect.Request[v1.GitPushRequest]) (*connect.Response[v1.GitPushResponse], error)
-	// CreatePullRequest pushes the branch (as Push) and runs `gh pr create`. GitOp.url is
-	// the pull request.
+	// CreatePullRequest pushes the branch to origin under its own name, whatever it tracks,
+	// and runs `gh pr create`. GitOp.url is the pull request. On the default or the base
+	// branch it fails before anything is pushed.
 	CreatePullRequest(context.Context, *connect.Request[v1.CreatePullRequestRequest]) (*connect.Response[v1.CreatePullRequestResponse], error)
 	// OpenPullRequest opens the current branch's pull request in the default browser.
 	OpenPullRequest(context.Context, *connect.Request[v1.OpenPullRequestRequest]) (*connect.Response[v1.OpenPullRequestResponse], error)

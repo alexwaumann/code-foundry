@@ -176,6 +176,7 @@ function keepBranch(pr: { headRef?: string; baseRef?: string; isCrossRepository?
 
 const avatar = (login: string) => `https://avatars.example.com/${login.replace("/", "-")}.png`;
 const key = (slug: string, number: number) => `${slug.toLowerCase()}#${String(number)}`;
+const branchKey = (slug: string, branch: string) => `${slug.toLowerCase()}#${branch}`;
 
 /** Repositories whose "Allow auto-merge" setting is off. */
 const AUTO_MERGE_OFF = new Set(["other-org/lib"]);
@@ -184,12 +185,13 @@ const autoMergeAllowed = (slug: string) => !AUTO_MERGE_OFF.has(slug.toLowerCase(
 /** A pull request state as the daemon's refusals say it ("merged", "closed"). */
 /**
  * d with GitHub's viewerCanClose (write access, or the viewer's own pull request) and
- * viewerCanReopen (that, on a closed pull request), as the daemon reads them.
+ * viewerCanReopen (that, on a closed pull request whose branches are all there: missing is
+ * ""), as the daemon reads them.
  */
-function closeFields<T extends DetailInit>(d: T, viewer: string): T {
+function closeFields<T extends DetailInit>(d: T, viewer: string, missing: string): T {
   const may = (d.viewerCanUpdate ?? false) || d.pullRequest?.author === viewer;
   d.viewerCanClose = may;
-  d.viewerCanReopen = may && d.pullRequest?.state === PullRequestState.CLOSED;
+  d.viewerCanReopen = may && d.pullRequest?.state === PullRequestState.CLOSED && missing === "";
   return d;
 }
 
@@ -257,6 +259,8 @@ export interface PrDetailHooks {
   told: (pr: PrInit) => PrInit;
   /** A new pull request authored by the viewer (a revert): put it in the lists. */
   addAuthored: (pr: PrInit) => void;
+  /** The open pull requests based on a branch. */
+  basedOn?: (slug: string, branch: string) => PrInit[];
   /** A pull request was merged here, into baseRef. */
   landed?: (slug: string, headRef: string, baseRef: string) => void;
   /**
@@ -284,6 +288,8 @@ export class PrDetailWorld {
   private readonly beforeDraft = new Map<string, MergeStateStatus>();
   /** Review and comment outcomes by write (pull request, kind, trimmed text), like the daemon's write memos. */
   private readonly writeMemos = new Map<string, { at: number; result?: unknown; error?: ConnectError }>();
+  /** The branches a merge deleted ("slug#branch"). */
+  private readonly goneBranches = new Set<string>();
   private nextNumber = 151;
   /** Commands whose next run fails (POST /__mock/gh/pr-fail?command=…). */
   readonly failNext = new Set<string>();
@@ -787,7 +793,7 @@ export class PrDetailWorld {
     this.h.count("GetPullRequestDetail");
     const d = this.detailOf(slug, number);
     if (refresh) d.fetchedAt = timestampFromDate(new Date());
-    const now = closeFields(this.staleFirst(slug, number, d), this.h.viewer);
+    const now = closeFields(this.staleFirst(slug, number, d), this.h.viewer, this.missingBranch(d));
     // A copy: the fixture's own pull request stays the one its lists hold.
     const out = { ...now, checks: withCheckIds(now.checks) } as DetailInit;
     return now.pullRequest ? ({ ...out, pullRequest: this.told(slug, now.pullRequest as PrInit) } as DetailInit) : out;
@@ -1006,7 +1012,8 @@ export class PrDetailWorld {
    * viewer cannot write, or expectedHeadSha is not a full SHA or not its head. A success
    * marks it merged (auto-merge off), moves it to the dashboard's recently merged and
    * announces it. The branch (origin/<head>) is deleted when asked, except a fork's, the
-   * default branch and the base branch.
+   * default branch and the base branch; the open pull requests based on it get the base that
+   * this one was merged into first.
    */
   merge(slug: string, number: number, method: PullRequestMergeMethod, deleteBranch: boolean, expectedHeadSha = ""): MergeOut {
     this.h.count("MergePullRequest");
@@ -1078,6 +1085,9 @@ export class PrDetailWorld {
       if (pr.isCrossRepository) message += `; kept ${branch}: ${why}`;
       else if (why) message += `; kept origin/${branch}: ${why}`;
       else {
+        const moved = this.moveStacked(slug, branch, pr, now);
+        if (moved.length > 0) message += `; moved ${moved.map((n) => `#${String(n)}`).join(", ")} to ${pr.baseRef ?? ""}`;
+        this.goneBranches.add(branchKey(slug, branch));
         branchDeleted = true;
         message += `; deleted origin/${branch}`;
       }
@@ -1087,6 +1097,28 @@ export class PrDetailWorld {
     this.h.mark(slug, number, { state: PullRequestState.MERGED, mergedAt: now, updatedAt: now }, true);
     this.h.landed?.(slug, pr.isCrossRepository ? "" : branch, pr.baseRef ?? "");
     return res;
+  }
+
+  /** pr_stacked.go moveStacked: the open pull requests based on branch get the base of merged; their numbers. */
+  private moveStacked(slug: string, branch: string, merged: { baseRef?: string; baseSha?: string }, now: Timestamp): number[] {
+    const numbers = (this.h.basedOn?.(slug, branch) ?? []).map((p) => p.number).sort((a, b) => a - b);
+    for (const number of numbers) {
+      const d = this.detailOf(slug, number);
+      const base = { baseRef: merged.baseRef ?? "", baseSha: merged.baseSha ?? "" };
+      Object.assign(d.pullRequest ?? {}, base);
+      this.touch(d, now);
+      this.h.mark(slug, number, { ...base, updatedAt: now }, true);
+    }
+    return numbers;
+  }
+
+  /** pr_stacked.go missingBranch: the branch that GitHub needs to reopen d and that is gone, or "". */
+  private missingBranch(d: DetailInit): string {
+    const { repoSlug = "", baseRef = "", headRef = "" } = d.pullRequest ?? {};
+    const [base, head] = [baseRef, headRef].map((b) => this.goneBranches.has(branchKey(repoSlug, b)));
+    if (base && head) return `its base branch ${baseRef} and its own branch ${headRef} were deleted on GitHub; restore both first`;
+    if (base) return `its base branch ${baseRef} was deleted on GitHub; restore that branch first`;
+    return head ? `its branch ${headRef} was deleted on GitHub; restore that branch first` : "";
   }
 
   /**
@@ -1171,21 +1203,25 @@ export class PrDetailWorld {
   /**
    * Closes an open pull request or reopens a closed one (SetPullRequestClosed, pr.close,
    * pr.reopen), refused like the daemon: closing what is not open, reopening what is open
-   * or merged, and a viewer who may not (closeFields). The fixture's state flips (a closed
+   * or merged, or without its base or head branch (missingBranch), and a viewer who may not
+   * (closeFields). The fixture's state flips (a closed
    * one loses auto-merge, pr_close.go), the listed rows follow (a closed one leaves the
    * open lists, a reopened one comes back), and it is announced.
    */
   setClosed(slug: string, number: number, closed: boolean): { state: PullRequestState; message: string } {
     this.h.count("SetPullRequestClosed");
-    const d = closeFields(this.detailOf(slug, number), this.h.viewer);
+    const d = this.detailOf(slug, number);
+    const missing = this.missingBranch(d);
+    closeFields(d, this.h.viewer, missing);
     const pr = d.pullRequest;
     if (!pr) throw prNotFound(number);
     const refuse = (why: string) => new PrDetailError("failed_precondition", `failed precondition: pull request #${String(number)} ${why}`);
     if (closed && pr.state !== PullRequestState.OPEN) throw refuse(`is ${stateWord(pr.state)}, not open`);
     if (!closed && pr.state === PullRequestState.MERGED) throw refuse("is merged; a merged pull request cannot be reopened");
     if (!closed && pr.state !== PullRequestState.CLOSED) throw refuse("is already open");
+    if (!closed && missing) throw refuse(`cannot be reopened: ${missing}`);
     if (!(closed ? d.viewerCanClose : d.viewerCanReopen)) {
-      throw new PrDetailError("permission_denied", `permission denied on github: GitHub does not let you ${closed ? "close" : "reopen"} pull request #${String(number)} in ${slug}`);
+      throw new PrDetailError("permission_denied", `permission denied on github: GitHub does not let you ${closed ? "close" : "reopen"} pull request #${String(number)} in ${slug} (it takes the author, or triage access or more)`);
     }
     const now = timestampFromDate(new Date());
     const state = closed ? PullRequestState.CLOSED : PullRequestState.OPEN;
