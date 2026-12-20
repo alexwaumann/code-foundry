@@ -30,6 +30,26 @@ var cfInvoke = regexp.MustCompile(`cf\.invoke\("([a-z.-]+)",\s*\{([^}]*)\}`)
 // backticked is a `word` in a table cell.
 var backticked = regexp.MustCompile("`([a-zA-Z.-]+)`")
 
+// cfCall is a call in the first cell of a table of actions or verbs: `cf.invoke("pr.merge")`.
+var cfCall = regexp.MustCompile("`cf\\.(invoke|run)\\(\"([a-z.-]+)\"\\)`")
+
+// calledIn is the names that a table's first cell calls, every one with cf.<fn>. A row says which of
+// the two calls it is of by itself, since who greps for a name sees no more than its row.
+func calledIn(t *testing.T, cell, fn string) []string {
+	t.Helper()
+	var names []string
+	for _, m := range cfCall.FindAllStringSubmatch(cell, -1) {
+		if m[1] != fn {
+			t.Errorf("%s: called with cf.%s in the table of cf.%s", cell, m[1], fn)
+		}
+		names = append(names, m[2])
+	}
+	if len(names) == 0 || strings.Count(cell, "`") != 2*len(names) {
+		t.Errorf("%s: a name is not written as its call, cf.%s(…)", cell, fn)
+	}
+	return names
+}
+
 // cfWatch is a cf.watch call with a literal resource and, where it has one, the list it selects
 // in the same call.
 var cfWatch = regexp.MustCompile(`cf\.watch\("([a-z.]+)",(?:[^;]*?select: \[([^\]]*)\])?`)
@@ -193,8 +213,8 @@ func TestRenderPagesSkill(t *testing.T) {
 			continue
 		}
 		var ops []pageapi.Operation
-		for _, v := range backticked.FindAllStringSubmatch(cols[0], -1) {
-			if op, ok := isAction("actions table", v[1]); ok {
+		for _, v := range calledIn(t, cols[0], "invoke") {
+			if op, ok := isAction("actions table", v); ok {
 				ops = append(ops, op)
 			}
 		}
@@ -221,18 +241,18 @@ func TestRenderPagesSkill(t *testing.T) {
 			continue
 		}
 		rows++
-		verbs := backticked.FindAllStringSubmatch(cols[0], -1)
+		verbs := calledIn(t, cols[0], "run")
 		var known []string
 		for _, v := range verbs {
-			if _, ok := args[v[1]]; !ok {
-				t.Errorf("verbs table: no such verb %q", v[1])
+			if _, ok := args[v]; !ok {
+				t.Errorf("verbs table: no such verb %q", v)
 			}
-			known = append(known, args[v[1]]...)
-			if strings.Contains(cols[0], "(read)") != readOnly[v[1]] && len(verbs) == 1 {
-				t.Errorf("verbs table: %s marked read %v, registry %v", v[1], strings.Contains(cols[0], "(read)"), readOnly[v[1]])
+			known = append(known, args[v]...)
+			if strings.Contains(cols[0], "(read)") != readOnly[v] && len(verbs) == 1 {
+				t.Errorf("verbs table: %s marked read %v, registry %v", v, strings.Contains(cols[0], "(read)"), readOnly[v])
 			}
-			if strings.Contains(cols[0], "(asks") && !confirms[v[1]] {
-				t.Errorf("verbs table: %s marked as asking first but has no confirmation", v[1])
+			if strings.Contains(cols[0], "(asks") && !confirms[v] {
+				t.Errorf("verbs table: %s marked as asking first but has no confirmation", v)
 			}
 		}
 		for _, a := range backticked.FindAllStringSubmatch(cols[1], -1) {

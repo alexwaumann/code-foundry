@@ -2,7 +2,8 @@
 
 {{cf.provenance}}
 
-Every read here works in a page, in a Go backend and in a terminal. `reads.md` says how, and
+Every read here works in a page (but not one of a plugin with a backend, which reads in Go), in a
+Go backend and in a terminal. `reads.md` says how, and
 what `select` and a failure's `code` are. All fields, with what each means, are in the types of
 `@cf/view` and `pluginsdk/pageapi`, and `code-foundry data list thread.get --paths` lists them.
 
