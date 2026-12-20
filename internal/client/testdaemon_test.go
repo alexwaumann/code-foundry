@@ -62,6 +62,9 @@ func isTestHome(home string) bool {
 	return filepath.Dir(home) == testHomeRoot && strings.HasPrefix(filepath.Base(home), testHomePrefix)
 }
 
+// lockBusyFile is there once a test daemon waits for the lock of another.
+func lockBusyFile(p paths.Paths) string { return filepath.Join(p.Home(), "lock-busy") }
+
 // runTestDaemon is `code-foundry daemon` for the tests, spawned by process parent. It
 // stops when parent is gone, however it went, and takes its home with it. Connect
 // detaches the daemons it spawns on purpose and only a test that got an answer knows
@@ -90,7 +93,8 @@ func runTestDaemon(parent int) int {
 		_ = os.RemoveAll(p.Home())
 		os.Exit(1)
 	}()
-	err = daemon.Run(ctx, daemon.Options{Paths: p, Version: version.Info{Version: "test"}, LockWait: wait})
+	err = daemon.Run(ctx, daemon.Options{Paths: p, Version: version.Info{Version: "test"}, LockWait: wait,
+		LockBusy: func() { _ = os.WriteFile(lockBusyFile(p), nil, 0o600) }})
 	if os.Getppid() != parent {
 		_ = os.RemoveAll(p.Home())
 		return 0

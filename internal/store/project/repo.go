@@ -16,7 +16,7 @@ import (
 // .git/config.
 func (g *Git) deleteBranchRef(ctx context.Context, m *projectMeta, branch string) error {
 	return g.repos.Do(ctx, m.Path, repolock.Config, func(ctx context.Context) error {
-		_, err := g.runner.Run(ctx, m.Path, "branch", "-D", branch)
+		_, err := g.runListing(ctx, m.Path, "branch", "-D", branch)
 		return err
 	})
 }

@@ -1,7 +1,8 @@
 # A faster local `make check`: plugin helper without -race, frontend phase skipped (2026-11-15)
 
 `make check` is what an agent waits on before every pull request, one at a time per
-machine. Follows `docs/notes/check-speed.md`.
+machine (several at once measured in `docs/notes/parallel-checks.md`). Follows
+`docs/notes/check-speed.md`.
 
 ## What a check cost before this
 

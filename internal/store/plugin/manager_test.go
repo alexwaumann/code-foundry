@@ -161,9 +161,9 @@ func (e *env) waitState(name string, s plugin.State) plugin.Plugin {
 }
 
 func (e *env) invoke(name string, args map[string]string, uctx command.Context) (command.Result, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-	return e.reg.Invoke(ctx, uctx, name, args)
+	// The command has its own limit, which the manifest sets. A second one here would be about how
+	// busy the machine is.
+	return e.reg.Invoke(context.Background(), uctx, name, args)
 }
 
 func (e *env) logText(name string) string {

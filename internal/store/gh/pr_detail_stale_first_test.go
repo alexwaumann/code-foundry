@@ -299,6 +299,17 @@ func TestStaleReadsCoalesce(t *testing.T) {
 // different times. Together they still fetch it at most once an interval.
 func TestTwoReadersFetchOnceAnInterval(t *testing.T) {
 	w := newStaleWorld(t, func(o *Options) { o.PollInterval = DefaultPollInterval })
+	// No poll comes due as the clock moves: one that finds the pull request unchanged
+	// vouches for the copy, and the reads would need fewer fetches the sooner it ran.
+	waitFor(t, "the initial polls", func() bool {
+		w.s.mu.Lock()
+		defer w.s.mu.Unlock()
+		if w.s.pollAgain || !w.s.pollNext.After(w.s.opts.Now()) {
+			return false
+		}
+		w.s.pollNext = w.s.opts.Now().Add(24 * time.Hour)
+		return true
+	})
 	const intervals = 10
 	before := w.f.count("PullRequestFull")
 	for range 2 * intervals {

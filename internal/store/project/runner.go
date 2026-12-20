@@ -13,6 +13,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/alexwaumann/code-foundry/internal/childproc"
 	"github.com/alexwaumann/code-foundry/internal/fsx"
 	"github.com/alexwaumann/code-foundry/internal/repolock"
 )
@@ -169,18 +170,7 @@ func guarded(ctx context.Context) context.Context {
 }
 
 // killGroup kills process group pgid.
-func killGroup(pgid int) error { return signalGroup(pgid, syscall.SIGKILL) }
-
-// signalGroup signals process group pgid. A group that is gone is os.ErrProcessDone, which
-// tells exec.Cmd the process ended by itself. So is EPERM: macOS answers that for a group
-// of zombies, and a group git started is the daemon's own to signal.
-func signalGroup(pgid int, sig syscall.Signal) error {
-	err := syscall.Kill(-pgid, sig)
-	if errors.Is(err, syscall.ESRCH) || errors.Is(err, syscall.EPERM) {
-		return os.ErrProcessDone
-	}
-	return err
-}
+func killGroup(pgid int) error { return childproc.SignalGroup(pgid, syscall.SIGKILL) }
 
 // Run implements Runner.
 func (r ExecRunner) Run(ctx context.Context, dir string, args ...string) ([]byte, error) {
@@ -246,7 +236,7 @@ func (r ExecRunner) exec(ctx context.Context, dir string, stdin []byte, stdout i
 		if errors.Is(context.Cause(ctx), repolock.ErrGaveWay) {
 			// This one is stopped in the middle of things that were going well. Asked to
 			// end, git removes its lock files first.
-			return signalGroup(cmd.Process.Pid, syscall.SIGTERM)
+			return childproc.SignalGroup(cmd.Process.Pid, syscall.SIGTERM)
 		}
 		return killGroup(cmd.Process.Pid)
 	}

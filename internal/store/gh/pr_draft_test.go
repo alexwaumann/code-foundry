@@ -57,7 +57,7 @@ func TestSetPullRequestDraft(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			g, _, s, _, events := mergeWorld(t)
+			g, _, s, _, events := mergeWorld(t, unlisted)
 			if tt.setup != nil {
 				tt.setup(g, s)
 			}

@@ -62,7 +62,7 @@ func (g *Git) undoAdd(ctx context.Context, m *projectMeta, o AbandonWorktreeOpti
 			return fmt.Errorf("%w: %s stays: git does not list it, and it is not empty: %w", ErrFailedPrecondition, o.Path, err)
 		}
 	case entry.LockReason != lockInitializing:
-		if _, err := g.runner.Run(ctx, m.Path, "worktree", "remove", o.Path); err != nil {
+		if _, err := g.runListing(ctx, m.Path, "worktree", "remove", o.Path); err != nil {
 			return fmt.Errorf("%w: %s stays: %w", ErrFailedPrecondition, o.Path, err)
 		}
 	default:
@@ -79,13 +79,13 @@ const lockInitializing = "initializing"
 
 // removeHalfMade removes a worktree git listed as being added.
 func (g *Git) removeHalfMade(ctx context.Context, m *projectMeta, path string) {
-	if _, err := g.runner.Run(ctx, m.Path, "worktree", "remove", "--force", "--force", path); err != nil {
+	if _, err := g.runListing(ctx, m.Path, "worktree", "remove", "--force", "--force", path); err != nil {
 		g.log.Debug("a half-made worktree is not one to git", "project", m.ID, "path", path, "err", err)
 	}
 	if err := os.RemoveAll(path); err != nil {
 		g.log.Warn("removing a half-made worktree failed", "project", m.ID, "path", path, "err", err)
 	}
-	if _, err := g.runner.Run(ctx, m.Path, "worktree", "unlock", path); err != nil {
+	if _, err := g.runListing(ctx, m.Path, "worktree", "unlock", path); err != nil {
 		g.log.Debug("no lock on a half-made worktree", "project", m.ID, "path", path, "err", err)
 	}
 	if _, err := g.runner.Run(ctx, m.Path, "worktree", "prune"); err != nil {
@@ -96,7 +96,7 @@ func (g *Git) removeHalfMade(ctx context.Context, m *projectMeta, path string) {
 // worktreeEntry is path's entry in `git worktree list`, read now. An error says the list
 // could not be read, which says nothing about path.
 func (g *Git) worktreeEntry(ctx context.Context, m *projectMeta, path string) (listedWorktree, bool, error) {
-	out, err := g.runner.Run(ctx, m.Path, "worktree", "list", "--porcelain", "-z")
+	out, err := g.runListing(ctx, m.Path, "worktree", "list", "--porcelain", "-z")
 	if err != nil {
 		return listedWorktree{}, false, err
 	}

@@ -36,8 +36,8 @@ type lockWait struct {
 // daemon removes its socket before it closes its stores and lets go of the lock, so a
 // client that finds no socket during that window starts the next daemon early. A
 // holder that does answer (it won a start race, or it is hung but still accepting)
-// fails at once, as without wait.
-func acquireLock(ctx context.Context, path, socket string, wait time.Duration) (*instanceLock, lockWait, error) {
+// fails at once, as without wait. busy, if any, is called when the waiting begins.
+func acquireLock(ctx context.Context, path, socket string, wait time.Duration, busy func()) (*instanceLock, lockWait, error) {
 	f, err := os.OpenFile(path, os.O_RDWR|os.O_CREATE, 0o600)
 	if err != nil {
 		return nil, lockWait{}, fmt.Errorf("open lock %s: %w", path, err)
@@ -62,6 +62,10 @@ func acquireLock(ctx context.Context, path, socket string, wait time.Duration) (
 			_ = f.Close()
 			return nil, w, fmt.Errorf("%w: %s is still held by pid %d after %s and no daemon answers (the previous daemon is still shutting down, or hung)",
 				ErrAlreadyRunning, path, w.holder, w.waited.Round(time.Millisecond))
+		}
+		if busy != nil {
+			busy()
+			busy = nil
 		}
 		select {
 		case <-ctx.Done():

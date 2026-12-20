@@ -35,13 +35,17 @@ type app struct {
 	pages                       *plugin.Manager
 	bus                         *bus.Bus
 	gone                        func() // runs once git has deleted a branch on origin
+	removed                     func() // runs once git has removed a worktree
 }
 
-// Run is project.Runner, for a test that sets gone.
+// Run is project.Runner, for a test that sets gone or removed.
 func (a *app) Run(ctx context.Context, dir string, args ...string) ([]byte, error) {
 	out, err := project.ExecRunner{}.Run(ctx, dir, args...)
 	if slices.Contains(args, "--delete") && a.gone != nil {
 		a.gone()
+	}
+	if len(args) > 1 && args[0] == "worktree" && args[1] == "remove" && a.removed != nil {
+		a.removed()
 	}
 	return out, err
 }
@@ -397,6 +401,35 @@ func TestDeletedBranchIsShown(t *testing.T) {
 		t.Fatal(err)
 	}
 	twin("after its caller left", has(`"gone":true`))
+}
+
+// A branch that goes with its worktree is a ref that moved for every other checkout. Whoever
+// watches one hears of it, also when the watcher has the store list the worktrees again after
+// this one went and before its branch did.
+func TestBranchOfARemovedWorktreeIsShown(t *testing.T) {
+	a := newApp(t, func(a *app) project.Runner { return a })
+	a.git(a.twin, "branch", "-q", "--set-upstream-to=feat")
+	a.begin()
+	main, twin := map[string]string{"worktree": a.main}, map[string]string{"worktree": a.twin}
+	if got := a.read("git.worktree", twin); !strings.Contains(got, `"name":"feat","gone":false`) {
+		t.Fatalf("a checkout that follows it: %s", got)
+	}
+	before := a.read("git.changes", main)
+	changes := a.watch("git.changes", main)
+	changes("before", func(data string) bool { return data == before })
+	a.removed = a.reread
+
+	if err := a.projects.RemoveWorktree(t.Context(), project.RemoveWorktreeOptions{ProjectID: a.id, Path: a.feat, DeleteBranch: true, Force: true}); err != nil {
+		t.Fatal(err)
+	}
+	if got := a.read("git.worktree", twin); !strings.Contains(got, `"name":"feat","gone":true`) {
+		t.Errorf("a checkout that follows it, once it is gone: %s", got)
+	}
+	after := a.read("git.changes", main)
+	if after == before {
+		t.Fatal("the branch went, and no comparison is said to have another result")
+	}
+	changes("after", func(data string) bool { return data == after })
 }
 
 // A file that the app writes is in what shows its checkout without a watcher's help.

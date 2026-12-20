@@ -273,8 +273,9 @@ func (re *env) waitSwapping(id string) {
 // sendAsync sends text on its own goroutine; the result arrives on the channel.
 func (re *env) sendAsync(ctx context.Context, id, text string) <-chan error {
 	done := make(chan error, 1)
+	m := re.m // a restart puts another in its place
 	go func() {
-		_, err := re.m.Send(ctx, id, Message{Text: text})
+		_, err := m.Send(ctx, id, Message{Text: text})
 		done <- err
 	}()
 	return done

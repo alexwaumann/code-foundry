@@ -40,7 +40,11 @@ func TestConnStalledWrite(t *testing.T) {
 				_ = w.SetWriteDeadline(time.Time{})
 			}
 			outR, outW := io.Pipe()
-			c := NewConn(outR, w, Options{})
+			var stdin io.WriteCloser = w
+			if !tt.full {
+				stdin = &startedPipe{File: w}
+			}
+			c := NewConn(outR, stdin, Options{})
 			t.Cleanup(func() { _ = outW.Close(); c.Close() })
 			send := func(text string) error {
 				ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
@@ -59,6 +63,33 @@ func TestConnStalledWrite(t *testing.T) {
 			}
 		})
 	}
+}
+
+// startedPipe writes the first bytes of a line whatever its deadline, which may have passed before
+// a busy machine gets to the write. The pipe has room for them.
+type startedPipe struct {
+	*os.File
+	deadline time.Time
+}
+
+func (p *startedPipe) SetWriteDeadline(t time.Time) error {
+	p.deadline = t
+	return p.File.SetWriteDeadline(t)
+}
+
+func (p *startedPipe) Write(b []byte) (int, error) {
+	if err := p.File.SetWriteDeadline(time.Time{}); err != nil {
+		return 0, err
+	}
+	n, err := p.File.Write(b[:min(len(b), 512)])
+	if err != nil {
+		return n, err
+	}
+	if err := p.File.SetWriteDeadline(p.deadline); err != nil {
+		return n, err
+	}
+	m, err := p.File.Write(b[n:])
+	return n + m, err
 }
 
 // CloseStdin does not wait behind a write the CLI does not read: it ends it.

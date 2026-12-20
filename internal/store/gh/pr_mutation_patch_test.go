@@ -19,7 +19,7 @@ func TestMutationsPatchFullInPlaceZeroRefetch(t *testing.T) {
 	head1 := fmt.Sprintf("%040d", 1)
 
 	t.Run("comment appends to comments and increments count", func(t *testing.T) {
-		g, w, s, _, events := mergeWorld(t)
+		g, w, s, _, events := mergeWorld(t, unlisted)
 		d0, err := s.FullPullRequest(ctx, "o/r", 1, false)
 		if err != nil {
 			t.Fatal(err)
@@ -59,7 +59,7 @@ func TestMutationsPatchFullInPlaceZeroRefetch(t *testing.T) {
 	})
 
 	t.Run("review appends to comments, updates reviewers, and sets reviewDecision", func(t *testing.T) {
-		g, w, s, _, events := mergeWorld(t)
+		g, w, s, _, events := mergeWorld(t, unlisted)
 		g.edit("PR_1", func(p *PullRequest) {
 			p.Author = "kim"
 			p.ReviewRequests = []string{"octocat", "org/core"}
@@ -102,6 +102,7 @@ func TestMutationsPatchFullInPlaceZeroRefetch(t *testing.T) {
 
 	t.Run("draft and ready patch draft, mergeStateStatus, and clear auto-merge on draft", func(t *testing.T) {
 		g, w, s, _, _ := mergeWorld(t)
+		firstPollDone(t, s) // a poll that lists #1 after the action marks it stale
 		g.setAutoMerge("PR_1", "SQUASH")
 		if _, err := s.FullPullRequest(ctx, "o/r", 1, false); err != nil {
 			t.Fatal(err)
@@ -136,6 +137,7 @@ func TestMutationsPatchFullInPlaceZeroRefetch(t *testing.T) {
 
 	t.Run("close and reopen patch state, closedAt, and viewer permissions", func(t *testing.T) {
 		_, w, s, _, _ := mergeWorld(t)
+		firstPollDone(t, s) // a poll that lists #1 after the action marks it stale
 		if _, err := s.FullPullRequest(ctx, "o/r", 1, false); err != nil {
 			t.Fatal(err)
 		}
@@ -169,6 +171,7 @@ func TestMutationsPatchFullInPlaceZeroRefetch(t *testing.T) {
 
 	t.Run("auto-merge enable and disable patch in place", func(t *testing.T) {
 		_, w, s, _, _ := mergeWorld(t)
+		firstPollDone(t, s) // a poll that lists #1 after the action marks it stale
 		if _, err := s.FullPullRequest(ctx, "o/r", 1, false); err != nil {
 			t.Fatal(err)
 		}
@@ -200,6 +203,7 @@ func TestMutationsPatchFullInPlaceZeroRefetch(t *testing.T) {
 
 	t.Run("merge patches state, mergedAt, mergedBy, and mergeCommitSHA", func(t *testing.T) {
 		_, w, s, _, _ := mergeWorld(t)
+		firstPollDone(t, s) // a poll that lists #1 after the action marks it stale
 		if _, err := s.FullPullRequest(ctx, "o/r", 1, false); err != nil {
 			t.Fatal(err)
 		}
@@ -224,6 +228,7 @@ func TestMutationsPatchFullInPlaceZeroRefetch(t *testing.T) {
 
 	t.Run("checkbox still reads fresh body and patches s.full without PullRequestFull", func(t *testing.T) {
 		g, w, s, _, _ := mergeWorld(t)
+		firstPollDone(t, s) // a poll that lists #1 after the action marks it stale
 		g.setBody("PR_1", "- [ ] alpha\n- [ ] beta\n")
 		if _, err := s.FullPullRequest(ctx, "o/r", 1, false); err != nil {
 			t.Fatal(err)

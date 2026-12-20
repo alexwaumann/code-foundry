@@ -232,6 +232,17 @@ func (p *Process) LastStderrLine() string {
 	return ""
 }
 
+// SignalGroup signals process group pgid, for an exec.Cmd's Cancel. A group that is gone is
+// os.ErrProcessDone, which tells exec.Cmd the process ended by itself. So is EPERM: macOS
+// answers that for a group of zombies, and a group the daemon started is its own to signal.
+func SignalGroup(pgid int, sig syscall.Signal) error {
+	err := syscall.Kill(-pgid, sig)
+	if errors.Is(err, syscall.ESRCH) || errors.Is(err, syscall.EPERM) {
+		return os.ErrProcessDone
+	}
+	return err
+}
+
 // Signal sends sig to the process group (the process and the tools it started).
 func (p *Process) Signal(sig syscall.Signal) error {
 	select {

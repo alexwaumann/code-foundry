@@ -122,11 +122,11 @@ func TestDownload(t *testing.T) {
 			if err != nil || !bytes.Equal(got, body) {
 				t.Fatalf("model on disk: %v (%d bytes)", err, len(got))
 			}
+			// The download turns dictation on once it says that it is over: the engine starts.
+			h.waitState(dictation.Ready)
 			if h.enables.Load() != 1 {
 				t.Errorf("Enable called %d times", h.enables.Load())
 			}
-			// The download turned dictation on: the engine starts.
-			h.waitState(dictation.Ready)
 			if _, err := h.store.Download(); err == nil {
 				t.Error("Download with the model there succeeded")
 			}

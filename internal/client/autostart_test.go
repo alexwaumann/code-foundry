@@ -89,10 +89,16 @@ func TestConnectWaitsForShuttingDownDaemon(t *testing.T) {
 		t.Fatal(err)
 	}
 	released := make(chan struct{})
-	time.AfterFunc(time.Second, func() {
-		_ = f.Close() // releases the flock
-		close(released)
-	})
+	go func() {
+		defer close(released)
+		defer func() { _ = f.Close() }() // releases the flock
+		for t.Context().Err() == nil {
+			if _, err := os.Stat(lockBusyFile(p)); err == nil {
+				return
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+	}()
 	t.Cleanup(func() { <-released })
 	spawnsTestDaemon(t)
 	c, err := Connect(context.Background(), p, ConnectOptions{DaemonBinary: os.Args[0], StartTimeout: startWait})

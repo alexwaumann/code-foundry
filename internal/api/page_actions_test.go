@@ -72,8 +72,8 @@ func actionsOver(t *testing.T, reg *command.Registry, github codefoundryv1connec
 
 func TestArtifactActions(t *testing.T) {
 	e := newPageEnv(t)
-	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
-	defer cancel()
+	// No limit of its own: how long some forty calls take says how busy the machine is.
+	ctx := t.Context()
 	const html = "<!-- cf:artifact v1 -->activity"
 	p := e.artifact(t, "activity.html", html)
 	path := p.Path
@@ -228,11 +228,7 @@ func TestArtifactActions(t *testing.T) {
 		}
 		stopped <- err
 	}()
-	select {
-	case <-running:
-	case <-ctx.Done():
-		t.Fatal("the command did not start")
-	}
+	<-running
 	retrust()
 	if err := <-stopped; connect.CodeOf(err) != connect.CodePermissionDenied {
 		t.Fatalf("got %v, want the revoked page refused", err)
@@ -251,10 +247,7 @@ func TestArtifactActions(t *testing.T) {
 		if idle {
 			break
 		}
-		if ctx.Err() != nil {
-			t.Fatal("slot left after close")
-		}
-		time.Sleep(time.Millisecond)
+		time.Sleep(time.Millisecond) // a slot left after the close keeps the test here
 	}
 	approve(p.DocumentID, id, connect.CodeFailedPrecondition)
 

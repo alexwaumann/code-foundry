@@ -52,7 +52,7 @@ func (g *Git) worktreeDirKey(m *projectMeta, slug string) string {
 // Either of path and branch may be empty. Failures are logged; git reports the
 // conflict itself afterwards.
 func (g *Git) dropStaleWorktrees(ctx context.Context, m *projectMeta, path, branch string) {
-	out, err := g.runner.Run(ctx, m.Path, "worktree", "list", "--porcelain", "-z")
+	out, err := g.runListing(ctx, m.Path, "worktree", "list", "--porcelain", "-z")
 	if err != nil {
 		return
 	}
@@ -64,7 +64,7 @@ func (g *Git) dropStaleWorktrees(ctx context.Context, m *projectMeta, path, bran
 		if !l.Prunable || !(path != "" && samePath(l.Path, path) || branch != "" && l.Branch == branch) {
 			continue
 		}
-		if _, err := g.runner.Run(ctx, m.Path, "worktree", "remove", l.Path); err != nil {
+		if _, err := g.runListing(ctx, m.Path, "worktree", "remove", l.Path); err != nil {
 			g.log.Warn("dropping a stale worktree entry failed", "project", m.ID, "path", l.Path, "err", err)
 			continue
 		}

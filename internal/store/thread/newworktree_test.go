@@ -259,7 +259,9 @@ func TestCreateNewWorktree(t *testing.T) {
 
 func TestCreateNewWorktreeSlugTimeoutNamesLater(t *testing.T) {
 	t.Parallel()
-	e, rr := newWorktreeEnv(t, nil)
+	gate := initGate(t) // Claude does not answer before the test has seen the thread start
+	e, rr := newWorktreeEnv(t, nil, func(o *Options) { o.Env = append(o.Env, "CF_FAKE_CLAUDE_INIT_GATE="+gate.path) })
+	t.Cleanup(gate.open) // before the env's shutdown (cleanups run last first)
 	release := make(chan struct{})
 	e.namer = func(string) (string, error) {
 		<-release
@@ -277,6 +279,7 @@ func TestCreateNewWorktreeSlugTimeoutNamesLater(t *testing.T) {
 	if s.Name != "x" || !s.NameProvisional || s.AutoNamed || s.State != StateStarting {
 		t.Fatalf("thread = %+v", s)
 	}
+	gate.open()
 	close(release)
 	got := e.waitFor(s.ID, "named", func(s Thread) bool { return s.Name == "Slow name" })
 	if !got.AutoNamed || got.NameProvisional {
