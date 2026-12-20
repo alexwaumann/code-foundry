@@ -9,11 +9,11 @@ import { PageFetches } from "./pageFetch";
 import { credentialArgs } from "./credentialArgs";
 import { notSelected, selectedFields } from "./selectedFields";
 import { credentialFetch, pageCredential } from "@/api/pageCredential";
-import { followRevert, runFrontendCall } from "./frontendAction";
+import { followRevert, runFrontendCall, tellEnd } from "./frontendAction";
 import { useWindowDialog } from "./windowDialog";
 import { usePageDictation } from "./usePageDictation";
 import { usePageReport } from "./usePageReport";
-import { navigationAsks } from "./pageAction";
+import { isNavigation } from "./pageAction";
 import { useThreadPrompt } from "./useThreadPrompt";
 import { callFrontend, requestPageBackend, type PluginPage } from "@/api/plugin";
 import { cancelled, failed, noGesture, pageFailure, tooManyCalls } from "@/api/pageFailure";
@@ -87,6 +87,20 @@ function park(port: PageHandle | null, id: number) {
   if (!port) return;
   memoryOf(port.document).parked = true;
   port.post({ type: "cf:view:held", id }, "*");
+}
+
+/** What a page waits for. */
+interface PageCall {
+  controller: AbortController;
+  readOnly: boolean;
+  /** Of an operation: ends what it needs its page on screen for, a question and what this window does. */
+  asks?: AbortController | undefined;
+  /** It goes on when it has covered its page, which hears how it went. */
+  navigates?: boolean;
+  /** An action that has succeeded. The page hears of it once its watches show what it did. */
+  done?: true;
+  /** The page was hidden meanwhile and was told "cancelled". */
+  left?: true;
 }
 
 type DocumentProps = PageBodyProps & {
@@ -173,8 +187,7 @@ function DocumentBody({ page, version, identity, tabId, provider, location, setL
     });
     return () => { controller.abort(); };
   }, [instance, id, onFail]);
-  // `done`: an action that has succeeded. The page hears of it once its watches show what it did.
-  const calls = useRef(new Map<number, { controller: AbortController; readOnly: boolean; asks?: AbortController | undefined; done?: true }>());
+  const calls = useRef(new Map<number, PageCall>());
   const [prefetches] = useState(() => new PagePrefetches());
   const [feeds] = useState(() => new PageStreams());
   const [fetches] = useState(() => new PageFetches());
@@ -196,11 +209,11 @@ function DocumentBody({ page, version, identity, tabId, provider, location, setL
     // Settle its promise as well as dismissing any native confirmation.
     for (const [seq, call] of calls.current) {
       if ((call.readOnly && background !== false) || call.done) continue;
-      if (call.asks) {
-        call.asks.abort();
-        continue;
-      }
-      call.controller.abort();
+      call.asks?.abort();
+      if (call.navigates) continue;
+      // The daemon has the action, and may be well into it. The user hears how that ends.
+      if (call.asks) call.left = true;
+      else call.controller.abort();
       calls.current.delete(seq);
       if (call.readOnly) park(handle.current, seq);
       else handle.current?.post({ type: "cf:view:response", id: seq, result: cancelled }, "*");
@@ -516,8 +529,8 @@ function DocumentBody({ page, version, identity, tabId, provider, location, setL
         return;
       }
       const controller = new AbortController();
-      const asks = msg.type === "cf:view:invoke" ? navigationAsks(command) : undefined;
-      const call: { controller: AbortController; readOnly: boolean; asks: typeof asks; done?: true } = { controller, readOnly, asks };
+      const asks = msg.type === "cf:view:invoke" ? new AbortController() : undefined;
+      const call: PageCall = { controller, readOnly, asks, navigates: !!asks && isNavigation(command) };
       calls.current.set(seq, call);
       const began = Date.now();
       const promise: Promise<PageResult<unknown>> = windowPrompt ? windowDialog.open(command, args, controller.signal)
@@ -530,6 +543,10 @@ function DocumentBody({ page, version, identity, tabId, provider, location, setL
         : runFrontendCall({ ...request, command, readOnly, ...(!readOnly && msg.yes === true && { yes: true }) }, controller.signal, prompt, asks?.signal);
       void promise
         .then(async result => {
+          if (call.left) {
+            tellEnd(command, provider ?? caller ?? page.title, result);
+            return;
+          }
           if ((backend || msg.type === "cf:view:invoke") && result.ok && !controller.signal.aborted) {
             call.done = true;
             // A request to the plugin's backend may have done anything; an action says what it changes.
@@ -547,7 +564,8 @@ function DocumentBody({ page, version, identity, tabId, provider, location, setL
             void followRevert(request, page.model, given, result.data, controller.signal);
           }
         }, (err: unknown) => {
-          if (!controller.signal.aborted) respond(pageFailure(err));
+          if (call.left) tellEnd(command, provider ?? caller ?? page.title, pageFailure(err));
+          else if (!controller.signal.aborted) respond(pageFailure(err));
         })
         .finally(() => {
           if (calls.current.get(seq)?.controller === controller) calls.current.delete(seq);
