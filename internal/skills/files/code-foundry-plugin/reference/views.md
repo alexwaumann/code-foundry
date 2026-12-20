@@ -262,7 +262,7 @@ document gets no other target.
 
 - A call belongs to the target it was made for. It is never run for another, and no answer
   comes after the change. An action that the app already had may have been done:
-  `cancelled` does not say.
+  `cancelled` does not say. The app tells the user how it ended, in a toast.
 - Watches, `subscribe` listeners, dialogs and the tab menu belong to the page and stay until you
   dispose of them. The app asks each watch that is left again, after the page has heard of the
   new target. What a listener hears from then on is from after the change.

@@ -55,11 +55,13 @@ async function carryOut({ to, text }: NonNullable<PageReply["handover"]>) {
   await openExternal(url.href);
 }
 
+export const isNavigation = (command: string) => pageOperations.get(command)?.kind === "navigation";
+
 /** A controller for the part of a navigation that its page must be on screen for: a question, and
  * what this window does. The tab it opens often covers the page, which is then no reason to
  * cancel the rest, and the page hears how it went. Undefined for any other operation. */
 export function navigationAsks(command: string): AbortController | undefined {
-  return pageOperations.get(command)?.kind === "navigation" ? new AbortController() : undefined;
+  return isNavigation(command) ? new AbortController() : undefined;
 }
 
 /** A signal that aborts with the first of the two. */
@@ -74,7 +76,7 @@ function either(a: AbortSignal, b: AbortSignal): AbortSignal {
 
 /** Ends an action of a page: asks the user what the daemon asks, and does in this window what
  * the daemon leaves to it. The page gets the result and learns neither the question nor the
- * destination. Its promise stays pending until then. `shown` is the signal of navigationAsks. */
+ * destination. Its promise stays pending until then. `shown` ends what needs the page on screen. */
 export async function endAction(command: string, reply: PageReply, life: AbortSignal, answer: Answer, { prompt, gate = ask => ask(), shown }: { prompt?: ThreadPrompt | undefined; gate?: QuestionGate | undefined; shown?: AbortSignal | undefined } = {}): Promise<PageResult<unknown>> {
   const signal = shown ? either(life, shown) : life;
   let done = reply;

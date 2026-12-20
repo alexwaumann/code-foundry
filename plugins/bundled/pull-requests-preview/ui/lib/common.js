@@ -1,6 +1,7 @@
 import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
 import { useEffect, useRef, useState } from "react";
 import { Check, CircleAlert, GitMerge, GitPullRequest, GitPullRequestClosed, GitPullRequestDraft, X } from "@cf/icons";
+import { ended } from "./feedback.js";
 import { age } from "./model.js";
 export function useClock() {
     const [now, setNow] = useState(Date.now);
@@ -29,7 +30,7 @@ export function useActions() {
         try {
             const result = await invoke();
             if (!result.ok) {
-                if (result.code !== "declined" && result.code !== "cancelled") {
+                if (!ended(result)) {
                     setNotice({ error: true, message: result.error });
                 }
             }

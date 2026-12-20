@@ -23,6 +23,8 @@ export function reviewAccess(d, login) {
         },
     };
 }
+/** The user said no, or the page took its question back. Neither is an error. */
+export const ended = (r) => !r.ok && (r.code === "declined" || r.code === "cancelled");
 export const bodyLimit = 65536;
 export function bodyStatus(text, verdict) {
     const body = text.trim();

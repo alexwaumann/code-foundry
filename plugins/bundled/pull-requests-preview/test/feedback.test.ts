@@ -1,6 +1,6 @@
 import { expect, it } from "bun:test";
 import type { PullRequestDetail, PullRequestReviewer, ReviewerCandidate } from "@cf/view";
-import { bodyStatus, rememberReviewer, reviewAccess, reviewerKey, reviewers, teamLogin, type Reviewer } from "../src/feedback";
+import { bodyStatus, ended, rememberReviewer, reviewAccess, reviewerKey, reviewers, teamLogin, type Reviewer } from "../src/feedback";
 
 function detail(reviewer: Partial<PullRequestReviewer>, writer = false, closed = false) {
   return {
@@ -65,4 +65,12 @@ it("offers re-requests, limits recents, and excludes unrelated suggestions from 
   expect(rows).toHaveLength(9);
   const [team] = reviewers("aria", former, [], recent, "org/ui", "org/ui");
   expect(team.map(r => reviewerKey(r.person))).toEqual(["team:org/ui"]);
+});
+
+it("takes a closed dialog as an answer and not as an error", () => {
+  const answer = (code: "declined" | "cancelled" | "unavailable") => ({ ok: false, code, error: "" }) as const;
+  expect(ended(answer("declined"))).toBe(true);
+  expect(ended(answer("cancelled"))).toBe(true);
+  expect(ended(answer("unavailable"))).toBe(false);
+  expect(ended({ ok: true, data: null })).toBe(false);
 });

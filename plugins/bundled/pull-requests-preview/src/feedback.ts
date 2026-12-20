@@ -1,4 +1,4 @@
-import type { PullRequestReviewer, ReviewerCandidate } from "@cf/view";
+import type { PageResult, PullRequestReviewer, ReviewerCandidate } from "@cf/view";
 import type { Detail } from "./data.js";
 
 export const verdicts = {
@@ -35,6 +35,9 @@ export function reviewAccess(d: Detail, login: string) {
     },
   };
 }
+
+/** The user said no, or the page took its question back. Neither is an error. */
+export const ended = (r: PageResult<unknown>) => !r.ok && (r.code === "declined" || r.code === "cancelled");
 
 export const bodyLimit = 65536;
 export function bodyStatus(text: string, verdict: Verdict) {
