@@ -150,3 +150,32 @@ func TestAWaitEndedLeavesNoTicket(t *testing.T) {
 		t.Fatalf("left %v", entries)
 	}
 }
+
+func TestShare(t *testing.T) {
+	for _, tc := range []struct{ cores, running, set, want int }{
+		{18, 1, 0, 18},
+		{18, 2, 0, 9},
+		{18, 3, 0, 6},
+		{12, 3, 0, 4},
+		{2, 3, 0, 1},
+		{18, 0, 0, 18},
+		{18, 3, 12, 12},
+	} {
+		if got := share(tc.cores, tc.running, tc.set); got != tc.want {
+			t.Errorf("share(%d, %d, %d) = %d, want %d", tc.cores, tc.running, tc.set, got, tc.want)
+		}
+	}
+}
+
+// The slot just taken is counted with the others: a check alone is one of one.
+func TestRunningCountsTheSlotJustTaken(t *testing.T) {
+	q := newQueue(t, 3)
+	start(t, t.Context(), q).slot(t)
+	if got := q.running(); got != 1 {
+		t.Fatalf("running = %d", got)
+	}
+	start(t, t.Context(), q).slot(t)
+	if got := q.running(); got != 2 {
+		t.Fatalf("running = %d", got)
+	}
+}

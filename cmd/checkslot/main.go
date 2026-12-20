@@ -2,7 +2,7 @@
 // machine: `make check` runs through it, so that at most -slots checks run at once and the
 // rest wait their turn, first come first served (docs/notes/parallel-checks.md).
 //
-//	checkslot -lock <path> -slots <n> -- <command> [args...]
+//	checkslot -lock <path> -slots <n> [-cores <n>] -- <command> [args...]
 //
 // A slot is the kernel's lock (flock) on a file: <path> for the first, <path>.2 and so on
 // for the others, so a check that is killed frees its slot. A check made before the slots
@@ -13,8 +13,12 @@
 // takes the next free slot; a ticket whose lock is free belongs to a check that died, and
 // whoever sees it removes it.
 //
-// It prints a line when it has to wait and another when the command starts, with how long
-// it waited. The command's exit status is its own.
+// The command is sized when it takes its slot: CHECK_CORES in its environment is the cores
+// divided by the slots held at that moment, its own included (18, 9 and 6 on 18 cores), or
+// -cores when that is given. A check alone has the whole machine; later ones get less.
+//
+// It prints a line when it has to wait, and one when the command starts with how long it
+// waited and its share. The command's exit status is its own.
 package main
 
 import (
@@ -25,6 +29,7 @@ import (
 	"os"
 	"os/exec"
 	"os/signal"
+	"runtime"
 	"syscall"
 	"time"
 )
@@ -36,10 +41,11 @@ func main() {
 func run() int {
 	lock := flag.String("lock", "", "the first slot's lock file; the others and the queue are named after it")
 	slots := flag.Int("slots", 3, "how many commands may run at once")
+	cores := flag.Int("cores", 0, "CHECK_CORES for the command; 0: the cores divided by the slots held")
 	flag.Parse()
 	args := flag.Args()
-	if *lock == "" || *slots < 1 || len(args) == 0 {
-		fmt.Fprintln(os.Stderr, "usage: checkslot -lock <path> -slots <n> -- <command> [args...]")
+	if *lock == "" || *slots < 1 || *cores < 0 || len(args) == 0 {
+		fmt.Fprintln(os.Stderr, "usage: checkslot -lock <path> -slots <n> [-cores <n>] -- <command> [args...]")
 		return 2
 	}
 
@@ -58,11 +64,15 @@ func run() int {
 		return 1
 	}
 	defer held.Close()
+	running := q.running()
+	n := share(runtime.NumCPU(), running, *cores)
 	if waited := time.Since(began); waited >= time.Second {
 		fmt.Fprintf(os.Stderr, "make check: waited %s for a slot\n", waited.Round(time.Second))
 	}
+	fmt.Fprintf(os.Stderr, "make check: %d of %d slots taken; this check runs on %d of %d cores\n", running, *slots, n, runtime.NumCPU())
 
 	cmd := exec.Command(args[0], args[1:]...)
+	cmd.Env = append(os.Environ(), fmt.Sprintf("CHECK_CORES=%d", n))
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
 	// A Ctrl-C reaches the command from the terminal itself; a signal sent to this process
 	// alone is passed on, and the slot is held until the command has ended.
@@ -92,4 +102,13 @@ func run() int {
 		fmt.Fprintln(os.Stderr, "checkslot:", err)
 		return 1
 	}
+}
+
+// share is a check's cores: set when it is given, otherwise the cores divided by the checks
+// running, this one included, and at least one.
+func share(cores, running, set int) int {
+	if set > 0 {
+		return set
+	}
+	return max(cores/max(running, 1), 1)
 }

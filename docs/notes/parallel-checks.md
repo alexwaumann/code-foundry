@@ -196,12 +196,15 @@ a queue.
   are woken in no order, which is why there is a queue at all.
 - **It says when it waits** (how many slots are taken and how many wait ahead), and when it starts,
   for how long it waited.
-- **Each check is sized to the cores divided by the slots** (`CHECK_CORES`, 6 on 18 cores):
-  `GOMAXPROCS` for every Go process of the check (go's `-p` follows it), `scripts/go-test.sh`'s
-  groups, vitest's `--maxWorkers`, `bun check`'s and oxlint's `--threads`. Every one of them sized
-  itself to the whole machine before, so three checks ran three machines' worth. The sweep calls the
-  targets directly and does not set `CHECK_CORES`, so it runs as it did.
-- `CHECK_LOCK=` still runs without slots, at the same share. `CHECK_CORES=n` overrides the share.
+- **Each check is sized when it takes its slot**: the cores divided by the slots held at that
+  moment, its own included (`CHECK_CORES`: 18 alone, 9 beside one other, 6 beside two on 18
+  cores). It sets `GOMAXPROCS` for every Go process of the check (go's `-p` follows it),
+  `scripts/go-test.sh`'s groups, vitest's `--maxWorkers`, `bun check`'s and oxlint's `--threads`.
+  A check alone, the common case, has the whole machine; checks that start later get less, and the
+  worst case is about 18 + 9 + 6 cores' worth at once, under twice the machine. A fixed third for
+  every check was tried first and cost a check alone 55 s (below). The sweep calls the targets
+  directly and does not set `CHECK_CORES`, so it runs as it did.
+- `CHECK_LOCK=` runs without slots, on the whole machine. A `CHECK_CORES` you set wins.
 
 ### Measured
 
@@ -212,15 +215,18 @@ machine's), `GOFLAGS=-count=1 CHECK_ALL=1 make check`, so nothing was cached. Be
 | | Wall time per check | Load average, peak | Green |
 |---|---|---|---|
 | Before, one alone | 178 to 263 s | 22 to 29 | 2 of 2 |
-| After, one alone | 233 to 235 s | 10 to 15 | 2 of 2 |
 | Before, three at once | 256 to 461 s | 79 to 105 | 4 of 6 |
-| After, three at once | 335 to 375 s | 53 to 58 | 5 of 6 |
-| After, four at once | 372 to 373 s for three; the fourth waited 6 min 12 s, then took 338 s (710 s in all) | 62 | 4 of 4 |
+| A fixed third each, one alone | 233 to 235 s | 10 to 15 | 2 of 2 |
+| A fixed third each, three at once | 335 to 375 s | 53 to 58 | 5 of 6 |
+| A fixed third each, four at once | 372 to 373 s for three; the fourth waited 6 min 12 s, then took 338 s | 62 | 4 of 4 |
+| Sized at the start, one alone | 176 to 178 s | 19 to 25 | 2 of 2 |
+| Sized at the start, three at once (18, 9 and 6 cores) | 290 to 375 s | 68 to 75 | 5 of 6 |
 
-- A check alone is slower: 233 s against about 180 s warm. Vitest takes 100 s on six workers against
-  53 s on seventeen, and the Go tests about 115 s (the project store's two groups) against 102 s.
-  Three at once are as fast or faster, at half the load, and a fourth waits instead of starving
-  the other three.
+- A fixed third made a check alone 55 s slower (vitest took 100 s on six workers against 53 s on
+  seventeen), for checks that were not there. Sized when it starts, a check alone is as fast as
+  before, and three at once are as fast or faster than before at two thirds of the load. A fourth
+  waits instead of starving the other three.
 - The failures were tests that fail when slow: before, `TestActions/app/skill.remove`
   (daemontest) and `TestRenderedWatchItemsAcknowledges` (thread store); after,
-  `TestConsolidationKeepsMemory/an_error` (ember). They are the next change's to repair.
+  `TestConsolidationKeepsMemory/an_error` (ember) and `TestActions/app/search.promote`
+  (daemontest). They are the next change's to repair.
