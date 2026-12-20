@@ -506,11 +506,12 @@
     var hearing = [];
     told.forEach(function (t) {
       var result = t.result;
+      // One failure of the app's can be the same object for every watch: it is never written to.
       var data = result.data;
       if (!result.ok && data === undefined && !t.ended && !t.cleared) data = t.feed.data;
       // The app gives a value again after its daemon was away. An equal one is the same object.
       if (calls.same(t.feed.data, data)) data = t.feed.data;
-      if (data !== undefined) result.data = data;
+      if (data !== undefined) result = Object.assign({}, result, { data: data });
       t.feed.data = data;
       t.feed.result = result;
       t.feed.ended = t.ended;

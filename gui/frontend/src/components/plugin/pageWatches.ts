@@ -300,7 +300,7 @@ export class PageWatches {
     const over = held.filter(one => one.ended);
     const gone = new Set(held.flatMap(one => one.cleared && !one.ended ? [one.id] : []));
     const told: WatchTold[] = [...over, ...[...this.watches.keys()].map(id => ({
-      id, result, ...(ended && { ended: true as const }), ...(gone.has(id) && { cleared: true as const }),
+      id, result: { ...result }, ...(ended && { ended: true as const }), ...(gone.has(id) && { cleared: true as const }),
     }))];
     if (ended) this.clear();
     this.source.tell(told, []);

@@ -925,6 +925,22 @@ describe("bridge.js: cf.read and cf.watch", () => {
     expect(say({ ok: false, code: "untrusted", error: "not trusted" }, { ended: true })).toEqual({ ok: false, code: "untrusted", error: "not trusted" });
   });
 
+  it("gives each watch its own last value when one failure is told to all of them, as one object", async () => {
+    const h = open();
+    const [threads, projects] = [vi.fn(), vi.fn()];
+    h.cf.watch("thread.list", {}, threads);
+    h.cf.watch("project.list", {}, projects);
+    await flush();
+    const ids = h.sent("cf:watch").map((m) => m.id);
+    const say = (results: object[]) => { h.send({ type: "cf:resource", cf: 1, nonce: N, values: ids.map((id, i) => ({ id, result: results[i] })) }); };
+    say([ok({ items: [1] }), ok({ projects: [2] })]);
+    const gone = { ok: false, code: "unavailable", error: "offline" };
+    say([gone, gone]);
+    expect(threads).toHaveBeenLastCalledWith({ ...gone, data: { items: [1] } });
+    expect(projects).toHaveBeenLastCalledWith({ ...gone, data: { projects: [2] } });
+    expect(gone).not.toHaveProperty("data");
+  });
+
   it("asks again only for a watch that the app says is over", async () => {
     const h = open();
     const failed = { ok: false, code: "unavailable", error: "offline" };
