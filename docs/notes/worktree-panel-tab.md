@@ -86,7 +86,8 @@ with T) and `/tmp/cf-shots/worktree-tab-thread.png` (the thread's own worktree a
   of deriving it from a selection. The panel's no-git body is a plain button calling
   `repo.git.init` with that context, because a `CommandButton` reads the selection's
   context, and the Projects page has none.
-* **Consequence to know:** the palette on the Projects page has no repo or worktree
+* **Consequence to know** (in part superseded 2026-12-20, `app-gui-fixes.md`: a project's page now
+  gives its project, though no worktree): the palette on the Projects page has no repo or worktree
   context, so `git.fetch/pull/push`, `pr.create`, `worktree.create`,
   `repo.github.publish` and `repo.git.init` are offered there only through a thread or
   terminal in that worktree (or the CLI, or the Publish / Initialize Git buttons in the

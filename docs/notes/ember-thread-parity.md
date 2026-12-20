@@ -132,7 +132,8 @@ docs):
 - **The row above the composer.** `EmberBody` makes a `TimelineBridge` (`useTimelineBridge`)
   and hands it to `EmberTimeline` (on to `TimelineList`, which then draws no chip of its own)
   and to the thread's `ComposerRow`, unchanged. Working shows the live turn's time, Waiting on
-  opens its panel with Stop waiting, Jump to bottom shows away from the bottom. Ember is never
+  opens its panel (without Stop waiting, which the daemon refuses here: `app-gui-fixes.md`), Jump to
+  bottom shows away from the bottom. Ember is never
   snoozed, so the snooze segment never shows; there is no Ember code for it.
 - **The live `since`.** `EmberTimeline` tells the bridge the live header's message as
   `Timeline` does (`liveSince`, a layout effect, "" on unmount). A turn a wake opened has the
