@@ -820,8 +820,9 @@ reason, so the layout glue closes the thread's tabs first (§14). A snooze remov
 * **Status** (busy / idle / needs-attention) comes from the stream, never from a screen:
   busy from send to `result`, needs-attention while a `can_use_tool` or question is
   pending, finished until seen, error when the process exits mid-turn. The status is
-  persisted: a stopped thread keeps the one it ended with (busy becomes error
-  "interrupted"), across daemon restarts, until the next start replaces it
+  persisted: a stopped thread keeps the one it ended with (busy, or waiting on a request,
+  becomes error "interrupted": nothing can answer it once the process is gone, after a
+  daemon's crash as after its stop), across daemon restarts, until the next start replaces it
   (`docs/notes/thread-status-persistence.md`; its screen detector is gone).
 * **Lifecycle** (`lifecycle.go`): a message to a stopped thread reserves it, writes the
   user item and resumes the conversation with the message as the first prompt (a failed

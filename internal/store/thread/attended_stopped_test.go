@@ -14,7 +14,8 @@ func (e *env) setSaved(id string, st Status, reason string) {
 }
 
 // Every saved status against every way a stopped thread may or may not be seen: what
-// the runner's acknowledge clears goes, for good; anything else stays.
+// the runner's acknowledge clears goes, for good; anything else stays, but for a request,
+// which nothing can answer after a restart (unaskLoaded).
 func TestStoppedSeenStatuses(t *testing.T) {
 	t.Parallel()
 	statuses := []struct {
@@ -77,6 +78,9 @@ func TestStoppedSeenStatuses(t *testing.T) {
 				t.Helper()
 				for i, s := range statuses {
 					wantSt, wantReason := s.st, s.reason
+					if when != "now" && isRequestReason(s.reason) {
+						wantReason = "finished"
+					}
 					if tt.seen && s.cleared {
 						wantSt, wantReason = StatusIdle, "at prompt"
 					}

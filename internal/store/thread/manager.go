@@ -485,7 +485,8 @@ var _ Store = (*Manager)(nil)
 // New loads persisted threads and returns the Manager. Threads that were live when
 // the daemon last stopped without a clean shutdown are marked DISCONNECTED, keeping
 // their last published status by the same rule as any disconnect
-// (disconnectedStatus: busy becomes interrupted).
+// (disconnectedStatus: busy becomes interrupted), one that waited on a request as busy
+// (unaskLoaded).
 func New(ctx context.Context, opts Options) (*Manager, error) {
 	opts, err := opts.withDefaults()
 	if err != nil {
@@ -515,7 +516,8 @@ func New(ctx context.Context, opts Options) (*Manager, error) {
 	reported, lostSetups := map[string]bool{}, map[string]bool{}
 	transcripts := &transcriptIndex{paths: opts.Paths} // transcriptmissing.go
 	for _, s := range rows {
-		s.unwaitLoaded() // nothing is waited on at startup (waiting.go)
+		s.unwaitLoaded()       // nothing is waited on at startup (waiting.go)
+		m.unaskLoaded(ctx, &s) // nor does anything ask (restartcut.go)
 		if s.SettingUp() && !s.Setup.Background {
 			// The Create waiting for it died too: its caller got a connection error and
 			// knows of no such thread. The row stays until what it made is gone (setup_run.go).

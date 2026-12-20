@@ -2184,7 +2184,7 @@ export class World {
       { id: "s-k-busy", name: "Index the docs", status: ThreadStatus.BUSY, statusReason: "running Bash", busyTool: "Bash make check", min: 0.5 },
       { id: "s-k-idle", name: "Review lint rules", status: ThreadStatus.IDLE, statusReason: "at prompt", min: 50 },
       { id: "s-k-interrupted", name: "Migrate the config loader", status: ThreadStatus.ERROR, statusReason: "interrupted", min: 35, state: D, disconnectReason: "daemon stopped" },
-      { id: "s-k-asked-before-restart", name: "Choose sidebar density", status: A, statusReason: "question: Which density should the sidebar use?", min: 90, state: D, disconnectReason: "daemon restarted" },
+      { id: "s-k-passed-up", name: "Choose sidebar density", status: A, statusReason: "question: From Docs: Which density should the sidebar use?", min: 90, state: D, disconnectReason: "idle" },
     ];
     const out: string[] = [];
     for (const { min, ...k } of kinds) {
@@ -3658,7 +3658,7 @@ export class World {
 
   /**
    * Thread → stopped (its claude process is gone: the idle stop, a crash). Like the daemon, the status it had
-   * is kept, except busy, which becomes ERROR "interrupted".
+   * is kept, except busy and a request of its own turn, which died with the process: ERROR "interrupted".
    * `status`, when given, is the status it had at that moment (tests use it: s-1 flips
    * busy/idle on a timer).
    */
@@ -3675,7 +3675,8 @@ export class World {
     }
     // endRuns, endBgShells: its background runs and shells end with the process.
     this.logs.orphanBackground(id, reason === "daemon stopped" ? "the daemon stopped" : "the thread's process ended");
-    if (s.status === ThreadStatus.BUSY) this.setStatus(s, ThreadStatus.ERROR, "interrupted");
+    const asking = s.status === ThreadStatus.NEEDS_ATTENTION && /^(permission|question):/.test(s.statusReason) && !this.passUpOverlay.has(id);
+    if (s.status === ThreadStatus.BUSY || asking) this.setStatus(s, ThreadStatus.ERROR, "interrupted");
     s.state = ThreadState.DISCONNECTED;
     s.disconnectReason = reason;
     s.exitCode = code;
