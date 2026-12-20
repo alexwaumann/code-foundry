@@ -14,6 +14,7 @@ import (
 	"unicode"
 
 	"connectrpc.com/connect"
+	"golang.org/x/sys/unix"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 )
@@ -23,10 +24,13 @@ var errCancelled = errors.New("canceled")
 
 // stdinIsTerminal reports whether stdin and stderr are terminals, so a prompt can be
 // shown and answered.
-func stdinIsTerminal() bool {
-	for _, f := range []*os.File{os.Stdin, os.Stderr} {
-		fi, err := f.Stat()
-		if err != nil || fi.Mode()&os.ModeCharDevice == 0 {
+func stdinIsTerminal() bool { return areTerminals(os.Stdin, os.Stderr) }
+
+// areTerminals asks each file for its terminal settings: /dev/null, a script's usual
+// stdin, is a character device too.
+func areTerminals(files ...*os.File) bool {
+	for _, f := range files {
+		if _, err := unix.IoctlGetTermios(int(f.Fd()), unix.TIOCGETA); err != nil {
 			return false
 		}
 	}
