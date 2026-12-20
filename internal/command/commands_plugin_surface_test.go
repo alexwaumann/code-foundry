@@ -185,6 +185,44 @@ func TestPullRequestChecks(t *testing.T) {
 	}
 }
 
+// The text says what the counts in the JSON say, whether or not the checks are listed: a check
+// that is counted and not listed yet must not read as "no checks".
+func TestPullRequestChecksText(t *testing.T) {
+	const pending, success = v1.CheckRollupState_CHECK_ROLLUP_STATE_PENDING, v1.CheckRollupState_CHECK_ROLLUP_STATE_SUCCESS
+	passed := &v1.CheckRun{Id: "CR_1", Name: "lint", Status: v1.CheckStatus_CHECK_STATUS_COMPLETED, Conclusion: v1.CheckConclusion_CHECK_CONCLUSION_SUCCESS}
+	for _, tt := range []struct {
+		name   string
+		counts *v1.CheckRollup
+		listed []*v1.CheckRun
+		want   string // the line after the pull request's
+	}{
+		{"none", nil, nil, "no checks"},
+		{"counted, not listed", &v1.CheckRollup{State: pending, Total: 1, Pending: 1}, nil, "pending: 1 pending (not listed yet)"},
+		{"expected, none reported", &v1.CheckRollup{State: pending}, nil, "pending (not listed yet)"},
+		{"more counted than listed", &v1.CheckRollup{State: pending, Total: 3, Pending: 2, Passed: 1}, []*v1.CheckRun{passed}, "pending: 2 pending, 1 passed"},
+		{"all", &v1.CheckRollup{State: success, Total: 1, Passed: 1}, []*v1.CheckRun{passed}, "success: 1 passed"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			b := &commandtest.PullRequestChecks{Res: &v1.GetPullRequestResponse{PullRequest: &v1.PullRequest{Checks: tt.counts}, Checks: tt.listed}}
+			reg := newRegistry()
+			if err := command.RegisterPullRequestChecks(reg); err != nil {
+				t.Fatal(err)
+			}
+			commandtest.WithData(reg).AnswerFunc("pr.checks", func(json.RawMessage) (any, error) {
+				return command.ReadPullRequestChecks(t.Context(), b, "o/r", 7)
+			})
+			res, err := reg.Invoke(t.Context(), command.Context{}, "pr.checks", map[string]string{"repo": "o/r", "number": "7"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			lines := strings.Split(res.Message, "\n")
+			if lines[1] != tt.want || (len(lines) > 2) != (len(tt.listed) > 0) {
+				t.Errorf("message:\n%s\nwant the line %q", res.Message, tt.want)
+			}
+		})
+	}
+}
+
 func TestHeadlessPageFlags(t *testing.T) {
 	b := &commandtest.PluginSurface{}
 	r := newRegistry()

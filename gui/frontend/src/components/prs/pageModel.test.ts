@@ -68,7 +68,7 @@ describe("mergedRows / mergedCounts", () => {
   const project = [pr(10, { mergedAgoMs: DAY }), pr(11, { mergedAgoMs: 2 * DAY }), pr(12, { mergedAgoMs: 5 * DAY })];
 
   it("the union, deduplicated, newest merge first; only the viewer's own are involved", () => {
-    const rows = mergedRows(mine, project);
+    const rows = mergedRows(mine, project, "me");
     expect(rows.map((r) => [r.pr.number, r.involved])).toEqual([
       [10, true],
       [11, false],
@@ -77,7 +77,13 @@ describe("mergedRows / mergedCounts", () => {
     ]);
   });
 
-  const rows = mergedRows(mine, project);
+  it("one that the viewer wrote is theirs, though their search did not return it", () => {
+    const rows = mergedRows([], [pr(11, { author: "Me" }), pr(12)], "me");
+    expect(rows.map((r) => [r.pr.number, r.involved])).toEqual([[11, true], [12, false]]);
+    expect(mergedRows([], [pr(13, { author: "" })], "")[0]?.involved).toBe(false);
+  });
+
+  const rows = mergedRows(mine, project, "me");
   const mineHidden: MergedRowModel[] = [...rows, { pr: pr(13, { mergedAgoMs: 6 * DAY }), involved: true }];
   it.each<[string, MergedRowModel[], ProjectPullRequestsView, { involved: number; more: number }]>([
     ["uncapped: the rows", rows, list(project), { involved: 2, more: 2 }],
@@ -88,12 +94,21 @@ describe("mergedRows / mergedCounts", () => {
     // The viewer's merges outnumber the hidden ones (index lag): never fewer than the rows shown.
     ["never undercounts the rows", [...mineHidden, { pr: pr(14), involved: true }], list(project, 4), { involved: 4, more: 2 }],
   ])("%s", (_name, r, p, want) => {
-    expect(mergedCounts(r, p, [SLUG, GP])).toEqual(want);
+    expect(mergedCounts(r, p, [SLUG, GP], 0)).toEqual(want);
+  });
+
+  it.each<[string, ProjectPullRequestsView, number, { involved: number; more: number }]>([
+    ["the viewer's search is cut, the projects' is not", list(project), 163, { involved: 163, more: 2 }],
+    // 157 hidden in the projects, 161 of the viewer's not returned: the same ones, as far as anybody knows.
+    ["both are cut", list(project, 160), 163, { involved: 163, more: 2 }],
+    ["both are cut, the projects' by more", list(project, 200), 163, { involved: 163, more: 2 + 197 - 161 }],
+  ])("GitHub's count of the viewer's: %s", (_name, p, total, want) => {
+    expect(mergedCounts(rows, p, [SLUG, GP], total)).toEqual(want);
   });
 
   it("an untracked repository's merges are never among the project search's hidden ones", () => {
     const untracked: MergedRowModel[] = [...rows, { pr: pr(71, {}, OTHER), involved: true }];
-    expect(mergedCounts(untracked, list(project, 10), [SLUG, GP])).toEqual({ involved: 3, more: 9 });
+    expect(mergedCounts(untracked, list(project, 10), [SLUG, GP], 0)).toEqual({ involved: 3, more: 9 });
   });
 });
 
@@ -188,6 +203,14 @@ describe("pageModel", () => {
     expect(m.mergedCap).toEqual({ shown: 5, total: 65, searchUrl: d.projectMerged.searchUrl });
     expect([m.mergedInvolved, m.mergedMore]).toEqual([4, 1 + 61 - 1]);
     expect(m.counts.merged).toBe(4 + 61);
+  });
+
+  it("the viewer's own merges beyond the first that GitHub returned are counted, and the cap says so", () => {
+    const m = pageModel({ ...base(), recentlyMergedTotal: 163 });
+    expect(m.counts.merged).toBe(166);
+    expect([m.mergedInvolved, m.mergedMore]).toEqual([163, 3]);
+    // No search on GitHub has all of these.
+    expect(m.mergedCap).toEqual({ shown: 7, total: 166, searchUrl: "" });
   });
 
   it("a pull request already in the viewer's lists is not repeated in everything else", () => {

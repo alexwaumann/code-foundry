@@ -1,6 +1,7 @@
 package command
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -128,6 +129,32 @@ func knownWord(w string, words []string) string {
 	return w
 }
 
+// countsLine is what the counts say, above the checks: "pending: 1 pending, 2 passed". The
+// counts may be newer than the list, so an empty list is "no checks" only when nothing is
+// counted either.
+func countsLine(c pageapi.Checks) string {
+	if c.State == "" && c.Total == 0 && len(c.Items) == 0 {
+		return "no checks"
+	}
+	var counts []string
+	for _, n := range []struct {
+		n    int32
+		what string
+	}{{c.Failed, "failed"}, {c.Pending, "pending"}, {c.Passed, "passed"}, {c.Skipped, "skipped"}} {
+		if n.n > 0 {
+			counts = append(counts, fmt.Sprintf("%d %s", n.n, n.what))
+		}
+	}
+	line := cmp.Or(string(c.State), "checks")
+	if len(counts) > 0 {
+		line += ": " + strings.Join(counts, ", ")
+	}
+	if len(c.Items) == 0 {
+		line += " (not listed yet)"
+	}
+	return line
+}
+
 func formatChecks(p pageapi.PullRequestChecks) string {
 	var sb strings.Builder
 	fmt.Fprintf(&sb, "%s#%d", p.Repo, p.Number)
@@ -144,11 +171,11 @@ func formatChecks(p pageapi.PullRequestChecks) string {
 		}
 		sb.WriteString(" checks)")
 	}
-	sb.WriteString("\n")
+	sb.WriteString("\n" + countsLine(p.Checks))
 	if len(p.Checks.Items) == 0 {
-		sb.WriteString("no checks")
 		return sb.String()
 	}
+	sb.WriteString("\n")
 	tw := tabwriter.NewWriter(&sb, 0, 4, 2, ' ', 0)
 	_, _ = fmt.Fprintln(tw, "NAME\tSTATUS\tPROVIDER\tSTARTED\tENDED\tURL")
 	stamp := func(t time.Time) string {

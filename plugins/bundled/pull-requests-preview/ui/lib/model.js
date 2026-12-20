@@ -109,9 +109,10 @@ export function queues(d) {
     for (const pr of d.recentlyMerged.items)
         if (include(pr))
             rows.merged.push({ ...row(pr), involved: true });
+    // GitHub returns only the first of the viewer's merges: one that they wrote is theirs without that.
     for (const pr of d.projectMerged?.items ?? [])
         if (include(pr))
-            rows.merged.push(row(pr));
+            rows.merged.push({ ...row(pr), involved: !!viewer && pr.author.login?.toLowerCase() === viewer });
     for (const section of groups) {
         rows[section].sort((a, b) => {
             if (section === "merged")

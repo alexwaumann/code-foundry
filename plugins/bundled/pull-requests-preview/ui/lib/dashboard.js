@@ -34,8 +34,11 @@ export function summaries(d, rows, filtered) {
     const tracked = new Set(d.trackedRepos.map(repo => repo.toLowerCase()));
     const returned = new Set(d.projectMerged?.items.map(key));
     const overlap = mine.filter(({ pr }) => tracked.has(pr.repo.toLowerCase()) && !returned.has(key(pr))).length;
-    const merged = rows.merged.length + (filtered ? 0 : Math.max(0, hidden(d.projectMerged) - overlap));
-    const more = merged - mine.length;
+    // GitHub counts all of the viewer's merges and returns the first. The rest may be in the hidden
+    // part of the project search too, so they are not counted twice.
+    const involved = filtered ? mine.length : Math.max(mine.length, d.recentlyMerged.total);
+    const more = rows.merged.length - mine.length +
+        (filtered ? 0 : Math.max(0, hidden(d.projectMerged) - overlap - (involved - mine.length)));
     return {
         needs: { count: rows.needs.length, subtitle: join(requested && requested + " requested", again && again + " to review again") || "Nothing waiting" },
         reviewed: { count: rows.reviewed.length, subtitle: "open, waiting on the author" },
@@ -45,8 +48,10 @@ export function summaries(d, rows, filtered) {
             capped: hidden(d.projectOpen) > 0, search: d.projectOpen?.searchUrl ? "open" : undefined,
         },
         merged: {
-            count: merged, subtitle: join(mine.length && mine.length + " involving you", more && more + " more") || "No merges",
-            capped: hidden(d.projectMerged) > 0, search: d.projectMerged?.searchUrl ? "merged" : undefined,
+            count: involved + more, subtitle: join(involved && involved + " involving you", more && more + " more") || "No merges",
+            capped: hidden(d.projectMerged) > 0 || hidden(d.recentlyMerged) > 0,
+            // The search on GitHub has the projects' merges, so it is all of them only when that is the one cut.
+            search: hidden(d.projectMerged) > 0 && d.projectMerged?.searchUrl ? "merged" : undefined,
         },
     };
 }

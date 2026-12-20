@@ -18,7 +18,7 @@ function fixture() {
     account: { login: "me" }, trackedRepos: ["ORG/Atlas", "org/other"],
     authored: list([pr(1)]), reviewRequested: list([pr(2)]), reviewed: list([pr(3)]),
     recentlyMerged: list([pr(17), pr(18), pr(19, "elsewhere/lib")]),
-    projectMerged: { ...list([pr(17), pr(20)], 9), searchUrl: "merged" },
+    projectMerged: { ...list([pr(17), pr(20, "org/atlas", "someone")], 9), searchUrl: "merged" },
     projectOpen: { ...list([
       pr(1), pr(2), pr(3), pr(4, "ORG/Atlas"), pr(5, "org/other"), pr(6),
     ], 14), searchUrl: "open" },
@@ -41,6 +41,22 @@ it("accounts for the capped searches and only subtracts tracked, hidden personal
     "merged-org/atlas#17", "merged-org/atlas#18", "merged-org/atlas#20", "merged-elsewhere/lib#19", "merged-cap",
   ]);
   expect(page.entries.get("projects:org/atlas")).toEqual({ kind: "repo", repo: "org/atlas", count: 2 });
+});
+
+it("counts all of the viewer's merges when GitHub returned only the first of them", () => {
+  const d = fixture();
+  d.recentlyMerged = list(d.recentlyMerged.items, 163);
+  d.projectMerged = { ...list([pr(17), pr(20, "org/atlas", "someone"), pr(21)]), searchUrl: "merged" };
+  const rows = queues(d);
+  expect(rows.merged.filter(r => !r.involved).map(r => r.pr.number)).toEqual([20]); // #21 is the viewer's own
+  const s = summaries(d, rows, false);
+  // The search on GitHub has the projects' merges, which are all here.
+  expect(s.merged).toEqual({ count: 164, subtitle: "163 involving you · 1 more", capped: true, search: undefined });
+  expect(queueItems(rows, s, "merged", false).ids.at(-1)).toBe("merged-cap");
+  expect(summaries(d, filtered(rows, "Fix 17", "", false), true).merged).toMatchObject({ count: 1, capped: true });
+  // Both are cut: what neither returned may be the same ones, and is not counted twice.
+  d.projectMerged = { ...d.projectMerged, total: 160, more: true };
+  expect(summaries(d, queues(d), false).merged).toMatchObject({ count: 164, search: "merged" });
 });
 
 it("filters only loaded rows and excludes unmatched searches from keyboard navigation", () => {

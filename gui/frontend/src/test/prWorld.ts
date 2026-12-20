@@ -497,6 +497,7 @@ class PrWorld {
       fetchedAtMs: t0 - 8_000,
       lastError: "",
       trackedSlugs: [SLUG, GP_SLUG],
+      recentlyMergedTotal: lists.recentlyMerged.length,
       ...projectLists(t0, lists.recentlyMerged),
       projectsFetchedAtMs: t0 - 8_000,
       projectsLastError: "",
@@ -680,7 +681,7 @@ class PrWorld {
       const merged: PullRequestView = { ...pr, state: "merged", mergedAtMs: Date.now(), updatedAtMs: Date.now(), mergeable: null, mergeState: "" };
       this.details.set(key(slug, n), { ...d, pullRequest: merged, mergeCommitSha: sha, mergedBy: VIEWER, closedAtMs: Date.now() });
       const dash = this.dashboard;
-      this.dashboard = { ...dash, authored: dash.authored.filter((p) => !(p.repoSlug === slug && p.number === n)), recentlyMerged: [merged, ...dash.recentlyMerged] };
+      this.dashboard = { ...dash, authored: dash.authored.filter((p) => !(p.repoSlug === slug && p.number === n)), recentlyMerged: [merged, ...dash.recentlyMerged], recentlyMergedTotal: dash.recentlyMergedTotal + 1 };
       let message = `Merged #${String(n)} (${sha.slice(0, 7)})`;
       if (inv.args["delete-branch"] === "true") message += pr.isCrossRepository ? `; kept ${pr.headRef}: it is in a fork` : `; deleted origin/${pr.headRef}`;
       return { message, resultJson: JSON.stringify({ merged: true, branchDeleted: !pr.isCrossRepository && inv.args["delete-branch"] === "true" }) };

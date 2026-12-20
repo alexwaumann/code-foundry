@@ -754,25 +754,17 @@ func (s *Store) fetchDetails(ctx context.Context, need []prFingerprint) (map[str
 		if err != nil {
 			return out, err
 		}
-		news := map[string]bool{}
-		var merged []PullRequest
+		var answers []answer
 		for id, p := range got {
 			out[id] = p
 			a := readAnswer(p, seq, at)
 			a.poll = true
-			o := s.records.observe(fullKey{}, a)
-			if o.changed {
-				news[id] = true
-			}
-			if o.merged {
-				merged = append(merged, o.pr)
-			}
+			answers = append(answers, a)
 			s.cycle.details++
 		}
-		s.publish(s.everywhere(news, fullKey{})...)
-		for _, p := range merged {
-			s.announceMerged(p, false)
-		}
+		// It may tell more than the fingerprints did: a check that started since is in the counts,
+		// and a cached detail without it is old.
+		s.learn(answers)
 		open, closed = open[len(o):], closed[len(c):]
 	}
 	return out, nil

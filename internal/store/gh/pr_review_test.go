@@ -715,3 +715,30 @@ func TestReviewSummaryCounts(t *testing.T) {
 		})
 	}
 }
+
+// GitHub counts an author's comment review of their own pull request, and does not make them one
+// of its reviewers: neither the detail nor the lists may say so until the next read.
+func TestReviewOfOnesOwnMakesNoReviewer(t *testing.T) {
+	ctx := context.Background()
+	_, _, s, _ := reviewWorld(t)
+	before, err := s.FullPullRequest(ctx, "o/r", 2, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.SubmitPullRequestReview(ctx, "o/r", 2, ReviewSubmission{Event: ReviewEventComment, Body: "note"}); err != nil {
+		t.Fatal(err)
+	}
+	for _, refresh := range []bool{false, true} {
+		d, err := s.FullPullRequest(ctx, "o/r", 2, refresh)
+		if err != nil {
+			t.Fatal(err)
+		}
+		p, _ := s.records.get(fullKey{"o/r", 2})
+		if len(d.Reviewers) != 0 || len(d.PullRequest.LatestReviews) != 0 || len(p.LatestReviews) != 0 || deref(p.LatestReviewsTotal) != 0 {
+			t.Errorf("refreshed %t: reviewers %+v, latest %+v, listed %+v of %v; want none", refresh, d.Reviewers, d.PullRequest.LatestReviews, p.LatestReviews, deref(p.LatestReviewsTotal))
+		}
+		if p.Reviews != before.PullRequest.Reviews+1 || !slices.ContainsFunc(d.Comments, func(c Comment) bool { return c.Body == "note" }) {
+			t.Errorf("refreshed %t: %d reviews, comments %+v; want the review among them", refresh, p.Reviews, d.Comments)
+		}
+	}
+}

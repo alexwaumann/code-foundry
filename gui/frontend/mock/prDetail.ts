@@ -1324,7 +1324,8 @@ export class PrDetailWorld {
   /**
    * The review written, as patchPullRequestReview: the viewer's reviewer entry and latest
    * review take its state, except that a COMMENTED one never replaces an APPROVED or
-   * CHANGES_REQUESTED; its pending request is answered; the review count rises; and the
+   * CHANGES_REQUESTED, and one of the author's own pull request makes no reviewer of them;
+   * its pending request is answered; the review count rises; and the
    * decision moves with an approval or a change request (GitHub's, here worked out from
    * the reviewers). The listed rows follow.
    */
@@ -1352,7 +1353,8 @@ export class PrDetailWorld {
     const requested = rest.filter((r) => r.requested);
     const reviewed = rest.filter((r) => !r.requested);
     const entry = mine && keeps(mine.state) ? { ...mine, requested: false } : { login: this.h.viewer, state, submittedAt: now, requested: false, stale: false, avatarUrl: avatar(this.h.viewer) };
-    d.reviewers = [...requested, entry, ...reviewed];
+    const own = (pr?.author ?? "").toLowerCase() === viewer;
+    if (!own) d.reviewers = [...requested, entry, ...reviewed];
     const cand = this.candidates.get(key(slug, number))?.find((c) => (c.login ?? "").toLowerCase() === viewer);
     if (cand) cand.isRequested = false;
     const patch: Partial<PrInit> = { updatedAt: now };
@@ -1360,7 +1362,9 @@ export class PrDetailWorld {
       const latest = [...(pr.latestReviews ?? [])];
       const rev = { author: this.h.viewer, state, submittedAt: now, commitSha };
       const at = latest.findIndex((r) => (r.author ?? "").toLowerCase() === viewer);
-      if (at < 0) latest.push(rev);
+      if (own) {
+        // GitHub's latestReviews leave the author out (pr_review.go reviewerOf).
+      } else if (at < 0) latest.push(rev);
       else if (!keeps(latest[at]?.state)) latest[at] = rev;
       patch.latestReviews = latest.map((r) => ({ author: r.author ?? "", state: r.state ?? PullRequestReviewState.UNSPECIFIED, submittedAt: r.submittedAt as Timestamp | undefined, commitSha: r.commitSha ?? "" }));
       patch.reviewRequests = (pr.reviewRequests ?? []).filter((l) => l.includes("/") || l.toLowerCase() !== viewer);
