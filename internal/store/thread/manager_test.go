@@ -398,7 +398,10 @@ func userLine(text string) string {
 
 func TestCreateSpawnsClaude(t *testing.T) {
 	t.Parallel()
-	e := newEnv(t, func(o *Options) { o.DisablePreTrust = false })
+	gate := initGate(t) // Claude does not answer before the test has seen the thread start
+	e := newFixtureEnvAt(t, fixturePath("text-table"), []string{"CF_FAKE_CLAUDE_INIT_GATE=" + gate.path},
+		func(o *Options) { o.DisablePreTrust = false })
+	t.Cleanup(gate.open) // before the env's shutdown (cleanups run last first)
 	s := e.create(CreateOptions{WorktreePath: e.wt, Model: "opus", Effort: "high"})
 	if s.State != StateStarting || s.ProjectID != "r1" || s.WorktreePath != e.wt {
 		t.Fatalf("created = %+v", s)
@@ -417,6 +420,7 @@ func TestCreateSpawnsClaude(t *testing.T) {
 	if err != nil || !strings.Contains(string(cfg), realPath(e.wt)) || !strings.Contains(string(cfg), "hasTrustDialogAccepted") {
 		t.Errorf("worktree not pre-trusted: %s (%v)", cfg, err)
 	}
+	gate.open()
 	e.waitFor(s.ID, "connected", func(s Thread) bool { return s.State == StateConnected })
 }
 
@@ -617,7 +621,10 @@ func (m *Manager) reconnect(ctx context.Context, id string) (Thread, error) {
 
 func TestReconnectResumesOrStartsFresh(t *testing.T) {
 	t.Parallel()
-	e := newEnv(t)
+	gate := initGate(t)
+	e := newFixtureEnvAt(t, fixturePath("text-table"), []string{"CF_FAKE_CLAUDE_INIT_GATE=" + gate.path})
+	t.Cleanup(gate.open) // before the env's shutdown (cleanups run last first)
+	gate.open()
 	s := e.connected(CreateOptions{Model: "opus", Effort: "low"})
 	if _, err := e.m.reconnect(e.ctx(), s.ID); !errors.Is(err, ErrFailedPrecondition) {
 		t.Errorf("reconnect while connected: %v", err)
@@ -628,6 +635,10 @@ func TestReconnectResumesOrStartsFresh(t *testing.T) {
 	e.exit(s.ID, 0)
 	e.waitFor(s.ID, "disconnected", func(s Thread) bool { return s.State == StateDisconnected })
 
+	// The next process does not answer before the test has seen the thread start.
+	if err := os.Remove(gate.path); err != nil {
+		t.Fatal(err)
+	}
 	r, err := e.m.reconnect(e.ctx(), s.ID)
 	if err != nil {
 		t.Fatal(err)
@@ -640,6 +651,7 @@ func TestReconnectResumesOrStartsFresh(t *testing.T) {
 	if r.State != StateStarting || r.LastError != "" || r.DisconnectReason != "" {
 		t.Errorf("reconnected = %+v", r)
 	}
+	gate.open()
 	e.waitFor(s.ID, "connected", func(s Thread) bool { return s.State == StateConnected })
 
 	// A thread that never got a message has nothing to resume.
