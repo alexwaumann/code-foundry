@@ -38,7 +38,7 @@ func TestSweepRetry(t *testing.T) {
 		{name: "a job that ran is a real failure", jobs: "7 go-test\n", newest: "99\n", attempt: "1", wantOut: "go-test ran and failed"},
 		{name: "one real failure beside a job with no runner", jobs: "0 go-lint\n7 go-test\n", newest: "99\n", attempt: "1", wantOut: "go-test ran and failed"},
 		{name: "the last attempt gives up", jobs: "0 go-lint\n", newest: "99\n", attempt: "3", wantOut: "giving up"},
-		{name: "a newer sweep covers it", jobs: "0 go-lint\n", newest: "100\n", attempt: "1", wantOut: "sweep 100 is newer"},
+		{name: "a newer run covers it", jobs: "0 go-lint\n", newest: "100\n", attempt: "1", wantOut: "run 100 is newer"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

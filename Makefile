@@ -83,7 +83,7 @@ plugins:
 
 .PHONY: all gen build check check-unlocked attest go-check go-lint go-test frontend-check frontend-deps bun-version gui-dist-stub pagelib pagelib-check \
         dev drive gui-build gui-drive gui-dev gui-e2e gui-mock mockgen mockgen-check ghostty-vt whisper-cpp ripgrep package release promote clean fuzz \
-        guide-eval guide-eval-compare
+        guide-eval guide-eval-compare sweep-install sweep-uninstall sweep-status
 
 all: build
 
@@ -325,18 +325,35 @@ release:
 	./scripts/release.sh $(if $(DRY_RUN),--dry-run) $(filter-out dev,$(VERSION))
 
 ## promote: publish a stable release through the release workflow (channel=stable). The
-## workflow tags the newest commit on main whose sweep (the ci workflow on a push to
-## main) is green, which is the commit the newest tip was built from; a head of main the
-## sweep has not passed is not promoted. VERSION=vX.Y.Z overrides the computed version.
-## Prints the commit and the run URL.
+## workflow tags the newest commit on main whose local sweep is green (scripts/sweep-green.sh),
+## which is the commit the newest tip was built from; a head of main the sweep has not passed
+## is not promoted. VERSION=vX.Y.Z overrides the computed version. Prints the commit and the
+## run URL.
 promote:
-	@sha="$$(gh api 'repos/{owner}/{repo}/actions/workflows/ci.yml/runs?branch=main&event=push&status=success&per_page=1' --jq '.workflow_runs[0].head_sha // empty')"; \
+	@sha="$$(scripts/sweep-green.sh)"; \
 	if [ -z "$$sha" ]; then echo "promote: no green sweep on main; nothing to promote" >&2; exit 1; fi; \
 	ahead="$$(gh api "repos/{owner}/{repo}/compare/$$sha...main" --jq .ahead_by)"; \
 	echo "promoting $$sha, the newest commit on main with a green sweep ($$ahead newer on main not included)"
 	gh workflow run release.yml --ref main -f channel=stable $(if $(filter-out dev,$(VERSION)),-f version=$(VERSION))
 	@sleep 5
 	@gh run list --workflow release.yml --event workflow_dispatch --limit 1 --json url --jq '.[0].url'
+
+## sweep-install: build the local sweep (cmd/sweep, docs/notes/local-sweep.md) and install it as
+## a launchd agent that sweeps origin/main after every merge on this Mac, and make its
+## coordinator thread in T3 Code if there is none. Run it from a checkout of main; run it again
+## after cmd/sweep changes. SWEEP_FLAGS passes flags to `sweep install` (-h lists them).
+## sweep-uninstall: unload and remove the agent; the logs, the state and the clone stay.
+## sweep-status: the last sweep, where its log is, and the coordinator.
+SWEEP_BIN ?= $(HOME)/Library/Application Support/code-foundry/sweep/bin/code-foundry-sweep
+sweep-install:
+	go build -o "$(SWEEP_BIN)" ./cmd/sweep
+	"$(SWEEP_BIN)" install -bin "$(SWEEP_BIN)" $(SWEEP_FLAGS)
+
+sweep-uninstall:
+	go run ./cmd/sweep uninstall $(SWEEP_FLAGS)
+
+sweep-status:
+	@go run ./cmd/sweep status $(SWEEP_FLAGS)
 
 ## ghostty-vt: fetch the pinned official prebuilt libghostty-vt (sha256-checked) into the
 ## shared per-user cache (~/Library/Caches/code-foundry/ghostty-vt/<key>/, override with

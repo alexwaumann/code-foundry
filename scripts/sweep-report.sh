@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
-# Reports the sweep (the ci workflow on a push to main, docs/notes/ci-rethink.md) as one
-# GitHub issue labelled "main-red": opened when a sweep is red, commented on while main
-# stays red, closed by the next green sweep. Run by the ci workflow's `report` job.
+# Reports the weekly clean-machine run (the ci workflow on its schedule,
+# docs/notes/local-sweep.md) as one GitHub issue labelled "clean-machine-red": opened when
+# a run is red, commented on while it stays red, closed by the next green run. Run by the
+# ci workflow's `report` job. Main's sweep after each merge runs on a Mac of ours and
+# reports itself (cmd/sweep); this run gates nothing, and tells of anything that passes
+# there only because of that Mac's state.
 #
 #   RESULTS="go-test=failure go-lint=success frontend=success" scripts/sweep-report.sh
 #
@@ -9,14 +12,14 @@
 # GITHUB_REPOSITORY, GITHUB_SHA, GITHUB_RUN_ID, GITHUB_RUN_ATTEMPT, GITHUB_SERVER_URL,
 # GH_TOKEN (issues: write, actions: read).
 #
-# A red sweep's issue or comment carries the jobs that failed, the failing tests pulled
+# A red run's issue or comment carries the jobs that failed, the failing tests pulled
 # from their logs, a link to the run, and the pull requests merged since the last green
-# sweep. The log and the pull request list are best effort: without them the report still
+# run. The log and the pull request list are best effort: without them the report still
 # goes out with the link.
 set -euo pipefail
 
-LABEL=main-red
-TITLE="main is red"
+LABEL=clean-machine-red
+TITLE="main fails on a clean machine"
 WORKFLOW=ci.yml
 MAX_LINES=40
 
@@ -38,10 +41,10 @@ issue="$(gh issue list --repo "$repo" --label "$LABEL" --state open --limit 1 --
 
 if [ "${#red[@]}" -eq 0 ]; then
   if [ -n "$issue" ]; then
-    gh issue close "$issue" --repo "$repo" --comment "Green again at ${sha:0:9} ([sweep]($run_url))."
-    echo "closed #$issue: the sweep is green at ${sha:0:9}"
+    gh issue close "$issue" --repo "$repo" --comment "Green again at ${sha:0:9} ([run]($run_url))."
+    echo "closed #$issue: the clean-machine run is green at ${sha:0:9}"
   else
-    echo "the sweep is green at ${sha:0:9}; no $LABEL issue is open"
+    echo "the clean-machine run is green at ${sha:0:9}; no $LABEL issue is open"
   fi
   exit 0
 fi
@@ -69,7 +72,7 @@ failing_lines() {
 body="$(mktemp)"
 trap 'rm -f "$body"' EXIT
 {
-  echo "The sweep on main failed at ${sha:0:9}: [run $run_id]($run_url)."
+  echo "The weekly clean-machine run on main failed at ${sha:0:9}: [run $run_id]($run_url)."
   echo
   echo "| Job | Result |"
   echo "|---|---|"
@@ -84,7 +87,7 @@ trap 'rm -f "$body"' EXIT
     echo "**$name**"
     echo
     if [[ " $RESULTS " == *" $name=abandoned "* ]]; then
-      echo "It never got a runner, so nothing was tested. The sweep-retry workflow re-runs such jobs (\`scripts/sweep-retry.sh\`), unless a newer sweep covers this one or the run is out of attempts."
+      echo "It never got a runner, so nothing was tested. The sweep-retry workflow re-runs such jobs (\`scripts/sweep-retry.sh\`), unless a newer run covers this one or the run is out of attempts."
     elif [ -n "$lines" ]; then
       echo '```'
       echo "$lines"
@@ -94,7 +97,7 @@ trap 'rm -f "$body"' EXIT
     fi
   done <<<"$jobs"
 
-  green="$(api "repos/$repo/actions/workflows/$WORKFLOW/runs?branch=main&event=push&status=success&per_page=1" \
+  green="$(api "repos/$repo/actions/workflows/$WORKFLOW/runs?branch=main&event=schedule&status=success&per_page=1" \
     --jq '.workflow_runs[0].head_sha // empty' || true)"
   if [ -n "$green" ]; then
     echo
@@ -102,19 +105,19 @@ trap 'rm -f "$body"' EXIT
     if merged="$(api "repos/$repo/compare/$green...$sha" \
       --jq '.commits[].commit.message | split("\n")[0] | select(startswith("Merge pull request #")) | capture("^Merge pull request (?<n>#[0-9]+) from [^/]+/(?<b>.+)$") | "- \(.n) (`\(.b)`)"')"; then
       if [ -n "$merged" ]; then
-        echo "Merged since the last green sweep (${green:0:9}):"
+        echo "Merged since the last green run (${green:0:9}):"
         echo
         echo "$merged"
       else
-        echo "No pull request merged since the last green sweep (${green:0:9})."
+        echo "No pull request merged since the last green run (${green:0:9})."
       fi
     else
-      echo "The last green sweep was ${green:0:9}; the pull requests merged since could not be listed."
+      echo "The last green run was ${green:0:9}; the pull requests merged since could not be listed."
     fi
   fi
 
   echo
-  echo "Tips are not published while main is red. Check for a timing flake first (\`docs/notes/flaky-ci-tests.md\`): \`gh run rerun $run_id --failed\` re-runs the failed jobs, and a green re-run closes this issue and publishes the tip."
+  echo "This run gates nothing: tips follow main's local sweep. Look for what passes on the sweep's Mac only because of its state (a cache, an installed tool, a file outside the repository), and check for a timing flake (\`docs/notes/flaky-ci-tests.md\`): \`gh run rerun $run_id --failed\` re-runs the failed jobs, and a green re-run closes this issue."
 } >"$body"
 
 if [ -n "$issue" ]; then

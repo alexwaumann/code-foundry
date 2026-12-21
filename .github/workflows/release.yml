@@ -6,27 +6,24 @@ name: release
 # `gh release create` by scripts/release.sh (idempotent, so a failed run can simply be
 # re-run).
 #
-#   green sweep        tip: when the ci workflow finishes green for a push to main (the
-#                      sweep, docs/notes/ci-rethink.md), that commit becomes a prerelease
-#                      vX.Y.Z-tip.N (X.Y.Z the stable this commit would become, N the
-#                      first-parent commits since the last stable), then the tip releases
-#                      beyond the newest five are deleted with their tags. A red sweep
-#                      publishes nothing; the next green one covers every merge since.
-#                      The commit already tagged stable: nothing to publish.
+#   green sweep        tip: the local sweep (docs/notes/local-sweep.md) runs the whole
+#                      suite on a Mac after every merge, and when it is green dispatches
+#                      this workflow with channel=tip and commit=<the swept commit>. That
+#                      commit becomes a prerelease vX.Y.Z-tip.N (X.Y.Z the stable this
+#                      commit would become, N the first-parent commits since the last
+#                      stable), then the tip releases beyond the newest five are deleted
+#                      with their tags. A red sweep publishes nothing; the next green one
+#                      covers every merge since. The commit already tagged stable: nothing
+#                      to publish. The build stays here, on a clean machine.
 #   workflow_dispatch  channel=stable (default; `make promote`) tags the newest commit on
-#                      main with a green sweep vX.Y.Z as a full release. channel=tip
-#                      publishes a tip of the dispatched ref by hand.
+#                      main whose local sweep is green (scripts/sweep-green.sh) vX.Y.Z as
+#                      a full release. channel=tip without a commit publishes a tip of the
+#                      dispatched ref by hand.
 #
 # Automatic releases are ON (docs/notes/phase3d-packaging.md, "Enabling automatic
-# releases"). The repository variable RELEASE_ENABLED gates both the sweep trigger and
-# manual runs; set it to anything but "true" to pause releases.
+# releases"). The repository variable RELEASE_ENABLED gates every run; set it to anything
+# but "true" to pause releases.
 on:
-  # Fires for every finished ci run whose branch is main; the job's `if` keeps the green
-  # sweeps. Pull request runs come from other branches and never start this workflow.
-  workflow_run:
-    workflows: [ci]
-    types: [completed]
-    branches: [main]
   workflow_dispatch:
     inputs:
       channel:
@@ -38,43 +35,44 @@ on:
         description: "Release version (vX.Y.Z, or vX.Y.Z-tip.N on tip). Empty: next version from conventional commits."
         required: false
         default: ""
+      commit:
+        description: "tip only: the commit to release, as the local sweep gives it. Empty: the dispatched ref."
+        required: false
+        default: ""
 
 permissions:
   contents: write # tag push, gh release create and delete with GITHUB_TOKEN
-  actions: read # a promotion looks up the newest green sweep
+  statuses: read # a promotion looks up the newest green sweep
 
 jobs:
   # The commit to release, or none. A separate job on Linux, so that a release there is
   # no commit for costs seconds, not a macOS build.
   pick:
-    # Of the ci runs on main, only a green one for a push is a sweep: not a red one, not
-    # a pending one a newer merge replaced, not a manual run.
-    if: >-
-      vars.RELEASE_ENABLED == 'true' &&
-      (github.event_name == 'workflow_dispatch' ||
-       (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'))
+    if: vars.RELEASE_ENABLED == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
       sha: ${{ steps.commit.outputs.sha }}
     steps:
-      # The sweep's own commit for a tip (not the head of main, which may have moved on
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: scripts
+      # The sweep's own commit for its tip (not the head of main, which may have moved on
       # unchecked), the newest green sweep's for a promotion, the dispatched ref for a tip
       # by hand.
       - name: Pick the commit
         id: commit
         env:
           GH_TOKEN: ${{ github.token }}
-          SWEEP_SHA: ${{ github.event.workflow_run.head_sha }}
+          SWEEP_SHA: ${{ inputs.commit }}
           CHANNEL: ${{ inputs.channel }}
         run: |
-          if [ "$GITHUB_EVENT_NAME" = workflow_run ]; then
+          if [ "$CHANNEL" = tip ] && [ -n "$SWEEP_SHA" ]; then
             sha="$SWEEP_SHA"
           elif [ "$CHANNEL" = tip ]; then
             sha="$GITHUB_SHA"
           else
-            sha="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?branch=main&event=push&status=success&per_page=1" \
-              --jq '.workflow_runs[0].head_sha // empty')"
+            sha="$(scripts/sweep-green.sh "$GITHUB_REPOSITORY" main local-sweep)"
             if [ -z "$sha" ]; then
               echo "::error::no green sweep on main; nothing to promote"
               exit 1
@@ -90,7 +88,7 @@ jobs:
           }
           if [ "$(workflows "$sha")" != "$(workflows main)" ]; then
             why="${sha:0:9} is from before a workflow change on main, and the workflow's token may not tag it"
-            if [ "$GITHUB_EVENT_NAME" = workflow_run ]; then
+            if [ -n "$SWEEP_SHA" ]; then
               echo "::warning::$why; no tip for this sweep, the next green sweep publishes one"
               exit 0
             fi
@@ -148,8 +146,7 @@ jobs:
       - name: Release
         env:
           GH_TOKEN: ${{ github.token }}
-          # A green sweep publishes a tip; dispatches default to stable.
-          CHANNEL: ${{ github.event_name == 'workflow_run' && 'tip' || inputs.channel }}
+          CHANNEL: ${{ inputs.channel }}
           VERSION: ${{ inputs.version }}
           CODE_FOUNDRY_RELEASE_REPO: ${{ github.repository }}
         run: |
@@ -162,7 +159,7 @@ jobs:
       # Keep the five newest tip releases; older ones go with their tags. Stables and
       # other prereleases are never touched.
       - name: Prune tip releases
-        if: github.event_name == 'workflow_run' || inputs.channel == 'tip'
+        if: inputs.channel == 'tip'
         shell: bash # -eo pipefail: a failed listing fails the step
         env:
           GH_TOKEN: ${{ github.token }}
