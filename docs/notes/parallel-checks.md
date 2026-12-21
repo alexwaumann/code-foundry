@@ -1,5 +1,7 @@
 # Several `make check` at once on a large Mac (2026-12-20)
 
+Since 2026-12-21 the default is one at a time again: `docs/notes/one-check.md`.
+
 `make check` has a machine-wide lock because several at once starved each other on a 12-core
 M3 MacBook Pro, half of whose cores are efficiency cores (`docs/notes/ci-rethink.md`). This
 measured an M5 Max, 18 cores (6 super, 12 performance, no efficiency cores), 64 GB, with other

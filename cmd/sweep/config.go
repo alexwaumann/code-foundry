@@ -37,6 +37,10 @@ type config struct {
 	Bin   string // the installed executable (install)
 	Path  string // PATH for the launchd agent (install)
 	Every time.Duration
+	// Gap is how long after a green sweep began the next one waits for: main that moves
+	// meanwhile is swept once the gap is over, every merge since at once. After a red
+	// sweep there is no gap, so a fix is swept as soon as it merges.
+	Gap time.Duration
 }
 
 func defaults() *config {
@@ -51,6 +55,7 @@ func defaults() *config {
 		Limit:    90 * time.Minute,
 		Keep:     40,
 		Every:    2 * time.Minute,
+		Gap:      2 * time.Hour,
 	}
 }
 
@@ -75,6 +80,7 @@ func (c *config) register(fs *flag.FlagSet) {
 	fs.StringVar(&c.Bin, "bin", c.Bin, "install: the executable the agent runs")
 	fs.StringVar(&c.Path, "path", c.Path, "install: PATH for the agent (default: this one)")
 	fs.DurationVar(&c.Every, "every", c.Every, "install: how often the agent looks at the branch")
+	fs.DurationVar(&c.Gap, "gap", c.Gap, "after a green sweep, how long before the next (none after a red one)")
 }
 
 // target names this configuration's folders: <repository>-<branch>.
@@ -116,8 +122,8 @@ func (c *config) resolve() error {
 	if c.Project == "" {
 		c.Project = mainWorktree()
 	}
-	if c.MaxFixes < 1 || c.Keep < 1 || c.Limit <= 0 {
-		return fmt.Errorf("-max-fixes and -keep must be at least 1, -limit positive")
+	if c.MaxFixes < 1 || c.Keep < 1 || c.Limit <= 0 || c.Gap < 0 {
+		return fmt.Errorf("-max-fixes and -keep must be at least 1, -limit positive, -gap not negative")
 	}
 	return nil
 }

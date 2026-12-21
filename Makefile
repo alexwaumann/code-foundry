@@ -141,19 +141,22 @@ build: ghostty-vt whisper-cpp ripgrep
 ## `make attest` can vouch for it once committed and pushed (scripts/attest.sh); a tree
 ## edited while the checks ran is not recorded.
 ##
-## Up to CHECK_SLOTS checks (3) run at once on this machine, across worktrees; a later one waits
+## Up to CHECK_SLOTS checks (1) run at once on this machine, across worktrees; a later one waits
 ## for a slot, first come first served, and says so (cmd/checkslot, docs/notes/parallel-checks.md).
+## One at a time is the default because one check keeps most of the cores busy: three at once
+## finished no sooner than three in a row, and each waited longer (docs/notes/one-check.md).
+## CHECK_SLOTS=3 still runs three at once.
 ## The slots are the kernel's locks (flock), so a killed check frees its slot. CHECK_LOCK= (empty)
 ## runs without them.
 ##
 ## Each check is sized when it takes its slot: the cores divided by the slots held at that
-## moment, its own included (CHECK_CORES: 18 alone, 9 beside one other, 6 beside two on 18
-## cores), for go's processes, go-test.sh's groups, vitest's workers, the type checker's and
+## moment, its own included (CHECK_CORES: 18 alone; with more slots, 9 beside one other, 6 beside
+## two on 18 cores), for go's processes, go-test.sh's groups, vitest's workers, the type checker's and
 ## oxlint's threads. A CHECK_CORES you set wins. Sized from the whole machine, three checks made a
 ## load average of 135 on 18 cores. Without slots, and in the sweep, which runs the targets
 ## directly, a check uses the whole machine.
 CHECK_LOCK  ?= $(HOME)/Library/Caches/code-foundry/check.lock
-CHECK_SLOTS ?= 3
+CHECK_SLOTS ?= 1
 check:
 ifeq ($(strip $(CHECK_LOCK)),)
 	@$(MAKE) --no-print-directory check-unlocked
