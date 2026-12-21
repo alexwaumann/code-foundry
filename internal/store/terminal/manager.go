@@ -317,24 +317,29 @@ func (m *Manager) SetLabels(ctx context.Context, id string, labels map[string]st
 	return out, nil
 }
 
-// Remove forgets an exited terminal.
+// Remove forgets an exited terminal. Its actor leaves the list and the removal is
+// announced before the actor stops: another caller that then finds the terminal gone (the
+// shell reaper and a close remove the same exited shell at once) has the event already, so
+// the reply it gives comes after what pages watch.
 func (m *Manager) Remove(ctx context.Context, id string) error {
 	a, err := m.actor(id)
 	if err != nil {
 		return err
 	}
 	var rerr error
-	if err := a.call(ctx, func() { rerr = a.remove(false) }); err != nil {
+	if err := a.call(ctx, func() {
+		if rerr = a.remove(false); rerr != nil {
+			return
+		}
+		bus.Commit(m.opts.Bus, func() {
+			m.mu.Lock()
+			delete(m.actors, id)
+			m.mu.Unlock()
+		}, bus.Of(TerminalRemoved{ID: id}))
+	}); err != nil {
 		return err
 	}
-	if rerr != nil {
-		return rerr
-	}
-	m.mu.Lock()
-	delete(m.actors, id)
-	m.mu.Unlock()
-	bus.Publish(m.opts.Bus, TerminalRemoved{ID: id})
-	return nil
+	return rerr
 }
 
 // Attach subscribes to a terminal. See AttachEvent for the event sequence.
