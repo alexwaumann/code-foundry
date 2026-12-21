@@ -53,6 +53,12 @@ func TestFailures(t *testing.T) {
 			wantNames: []string{"sweep: it ran past the limit of 1h30m0s; the check was stopped"},
 		},
 		{name: "nothing failed", log: "ok\n"},
+		{
+			name:      "the sweep's own last line is not a failure",
+			log:       "--- FAIL: TestA (0.1s)\n\nsweep: red after 5m17s\n",
+			wantNames: []string{"TestA"},
+			wantLines: []string{"--- FAIL: TestA (0.1s)"},
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

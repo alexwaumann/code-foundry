@@ -16,7 +16,7 @@ var (
 	// The lines of a check's log that say what failed: Go's test failures, panics and
 	// races, vitest's failed files and tests, the type checker's and the linters' errors,
 	// gofmt, and make's own line for the target that failed.
-	failLine  = regexp.MustCompile(`^(--- FAIL: |    --- FAIL: |FAIL\s|panic: |WARNING: DATA RACE| FAIL  |gofmt needed|.*error TS[0-9]+:|.*\([A-Z]+[0-9]+\)$|make(\[[0-9]+\])?: \*\*\* |sweep: )`)
+	failLine  = regexp.MustCompile(`^(--- FAIL: |    --- FAIL: |FAIL\s|panic: |WARNING: DATA RACE| FAIL  |gofmt needed|.*error TS[0-9]+:|.*\([A-Z]+[0-9]+\)$|make(\[[0-9]+\])?: \*\*\* |sweep: .*the check was stopped)`)
 	goTest    = regexp.MustCompile(`^--- FAIL: (\S+)`)
 	goPkg     = regexp.MustCompile(`^FAIL\s+(\S+)\s`)
 	vitest    = regexp.MustCompile(`^ FAIL  (.+?)\s*$`)
