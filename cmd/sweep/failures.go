@@ -118,8 +118,8 @@ func cut(s string, n int) string {
 }
 
 func short(sha string) string {
-	if len(sha) > 9 {
-		return sha[:9]
+	if len(sha) > 7 {
+		return sha[:7]
 	}
 	return sha
 }
