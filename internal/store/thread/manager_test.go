@@ -151,9 +151,8 @@ func (e *env) open(mutate ...func(*Options)) {
 	}
 	e.m = m
 	e.t.Cleanup(func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel()
-		if err := m.Shutdown(ctx); err != nil {
+		// No limit: the test's context has ended by now, and go test's -timeout guards a hang.
+		if err := m.Shutdown(context.Background()); err != nil {
 			e.t.Errorf("Shutdown: %v", err)
 		}
 		_ = d.Close()
@@ -164,9 +163,7 @@ func (e *env) open(mutate ...func(*Options)) {
 // a new one on the same database.
 func (e *env) restart(mutate ...func(*Options)) {
 	e.t.Helper()
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	if err := e.m.Shutdown(ctx); err != nil {
+	if err := e.m.Shutdown(e.t.Context()); err != nil {
 		e.t.Fatal(err)
 	}
 	e.open(mutate...)
@@ -258,37 +255,29 @@ func (e *env) pid(id string) int {
 // latest argv (waitArgv) can be the new process's while the thread's is still the old.
 func (e *env) waitSpec(id, what string, cond func(fakeSpawn) bool) fakeSpawn {
 	e.t.Helper()
-	deadline := time.Now().Add(5 * time.Second)
-	for {
-		sp := e.spec(id)
-		if cond(sp) {
-			return sp
-		}
-		if time.Now().After(deadline) {
-			e.t.Fatalf("timed out waiting for %s; argv %q", what, sp.Argv)
-		}
-		time.Sleep(5 * time.Millisecond)
-	}
+	var sp fakeSpawn
+	lookUntil(e.t, what, func() bool {
+		sp = e.spec(id)
+		return cond(sp)
+	})
+	return sp
 }
 
 // spec is what the thread's running claude recorded about itself: argv, cwd, env.
 func (e *env) spec(id string) fakeSpawn {
 	e.t.Helper()
 	path := filepath.Join(e.spawns, strconv.Itoa(e.pid(id))+".json")
-	deadline := time.Now().Add(5 * time.Second)
-	for {
-		if b, err := os.ReadFile(path); err == nil {
-			var sp fakeSpawn
-			if err := json.Unmarshal(b, &sp); err != nil {
-				e.t.Fatal(err)
-			}
-			return sp
-		}
-		if time.Now().After(deadline) {
-			e.t.Fatalf("claude of %s never recorded its spawn", id)
-		}
-		time.Sleep(5 * time.Millisecond)
+	var b []byte
+	lookUntil(e.t, "claude of "+id+" to record its spawn", func() bool {
+		var err error
+		b, err = os.ReadFile(path)
+		return err == nil
+	})
+	var sp fakeSpawn
+	if err := json.Unmarshal(b, &sp); err != nil {
+		e.t.Fatal(err)
 	}
+	return sp
 }
 
 // exit ends the thread's claude on its own: code 0 (/exit), 1 (a crash), or -1 (killed
@@ -389,6 +378,25 @@ func (e *env) waitItems(id, what string, cond func([]Item) bool) []Item {
 		case <-time.After(5 * time.Millisecond):
 		case <-e.t.Context().Done():
 			e.t.Fatalf("the test ended waiting for %s; items:\n%s", what, describeItems(items))
+		}
+	}
+}
+
+// lookUntil looks for cond every 5 ms until it holds, for what nothing announces. It has no
+// limit of its own: the test's end (go test's -timeout) is the guard for a hang, and after
+// each minute it says on stderr what it still waits for (docs/notes/slow-suite.md).
+func lookUntil(t *testing.T, what string, cond func() bool) {
+	t.Helper()
+	said := time.Now()
+	for !cond() {
+		if time.Since(said) > time.Minute {
+			said = time.Now()
+			fmt.Fprintf(os.Stderr, "%s: still waiting for %s\n", t.Name(), what)
+		}
+		select {
+		case <-time.After(5 * time.Millisecond):
+		case <-t.Context().Done():
+			t.Fatalf("the test ended waiting for %s", what)
 		}
 	}
 }

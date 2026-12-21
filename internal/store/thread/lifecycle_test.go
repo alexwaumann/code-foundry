@@ -573,18 +573,12 @@ func (e *env) idleHold(id string, now time.Time) string {
 		e.t.Fatalf("thread %s has no process", id)
 	}
 	done := make(chan string, 1)
-	deadline := time.Now().Add(5 * time.Second)
-	for !r.requestIdleCheck(idleCheck{now: now, done: done}) {
-		if time.Now().After(deadline) {
-			e.t.Fatal("the idle check was never taken")
-		}
-		time.Sleep(time.Millisecond)
-	}
+	lookUntil(e.t, "the idle check to be taken", func() bool { return r.requestIdleCheck(idleCheck{now: now, done: done}) })
 	select {
 	case h := <-done:
 		return h
-	case <-time.After(5 * time.Second):
-		e.t.Fatal("no answer to the idle check")
+	case <-e.t.Context().Done():
+		e.t.Fatal("the test ended with no answer to the idle check")
 		return ""
 	}
 }

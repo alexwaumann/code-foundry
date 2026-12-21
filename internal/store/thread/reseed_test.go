@@ -2,6 +2,7 @@ package thread
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -26,14 +27,12 @@ func (e *env) sentTexts() []string {
 // wrote (a row's Setup.Queued clears as the store writes).
 func (e *env) sentTextsN(n int) []string {
 	e.t.Helper()
-	deadline := time.Now().Add(5 * time.Second)
-	for {
-		got := e.sentTexts()
-		if len(got) >= n || time.Now().After(deadline) {
-			return got
-		}
-		time.Sleep(5 * time.Millisecond)
-	}
+	var got []string
+	lookUntil(e.t, fmt.Sprintf("%d messages sent", n), func() bool {
+		got = e.sentTexts()
+		return len(got) >= n
+	})
+	return got
 }
 
 // lastUser is the last user message item.

@@ -1480,14 +1480,10 @@ func TestArchiveCascadeOverAFailedCreate(t *testing.T) {
 func waitInStack(t *testing.T, fn string) {
 	t.Helper()
 	buf := make([]byte, 8<<20)
-	deadline := time.Now().Add(5 * time.Second)
-	for time.Now().Before(deadline) {
-		if n := runtime.Stack(buf, true); bytes.Contains(buf[:n], []byte(fn)) {
-			return
-		}
-		time.Sleep(time.Millisecond)
-	}
-	t.Fatalf("nothing got to %s", fn)
+	lookUntil(t, "a goroutine in "+fn, func() bool {
+		n := runtime.Stack(buf, true)
+		return bytes.Contains(buf[:n], []byte(fn))
+	})
 }
 
 // flagsOf follows item id's Queued flag through the bus until stop is closed.

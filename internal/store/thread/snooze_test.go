@@ -327,15 +327,14 @@ func TestSnoozeKeptBy(t *testing.T) {
 // waitEvent waits for an Updated of id that satisfies cond.
 func (e *env) waitEvent(sub *bus.Subscription[Event], id, what string, cond func(Thread) bool) Thread {
 	e.t.Helper()
-	timeout := time.After(5 * time.Second)
 	for {
 		select {
 		case ev := <-sub.C():
 			if u, ok := ev.(Updated); ok && u.Thread.ID == id && cond(u.Thread) {
 				return u.Thread
 			}
-		case <-timeout:
-			e.t.Fatalf("timed out waiting for the %s event", what)
+		case <-e.t.Context().Done():
+			e.t.Fatalf("the test ended waiting for the %s event", what)
 			return Thread{}
 		}
 	}

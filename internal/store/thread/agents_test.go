@@ -375,15 +375,14 @@ func TestAgentsPublication(t *testing.T) {
 
 func waitAgents(t *testing.T, sub *bus.Subscription[ThreadEvent], id string, cond func(AgentsChanged) bool) AgentsChanged {
 	t.Helper()
-	deadline := time.After(5 * time.Second)
 	for {
 		select {
 		case ev := <-sub.C():
 			if a, ok := ev.(AgentsChanged); ok && a.ThreadID == id && cond(a) {
 				return a
 			}
-		case <-deadline:
-			t.Fatal("timed out waiting for AgentsChanged")
+		case <-t.Context().Done():
+			t.Fatal("the test ended waiting for AgentsChanged")
 		}
 	}
 }
