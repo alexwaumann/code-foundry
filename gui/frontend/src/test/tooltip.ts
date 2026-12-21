@@ -20,5 +20,5 @@ export function tooltipText(el: HTMLElement): string | null {
  */
 export async function hoverTooltipText(el: HTMLElement): Promise<string> {
   fireEvent.pointerMove(el, { pointerType: "mouse" });
-  return (await screen.findByRole("tooltip", undefined, { timeout: 2000 })).textContent;
+  return (await screen.findByRole("tooltip")).textContent;
 }

@@ -531,9 +531,7 @@ describe("the open file follows the list", () => {
     await waitFor(
       () => {
         expect(api.reads.length).toBe(reads + 1);
-      },
-      { timeout: 1000 },
-    );
+      });
   });
 
   it("Refresh reads the list as well as the file", async () => {

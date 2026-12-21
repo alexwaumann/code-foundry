@@ -61,9 +61,7 @@ describe("a page's call of a command that asks", () => {
     await vi.waitFor(
       () => {
         expect(ok.disabled).toBe(false);
-      },
-      { timeout: 2000 },
-    );
+      });
     fireEvent.click(ok);
     await vi.waitFor(() => {
       expect(posts.at(-1)).toMatchObject({ type: "cf:result", id: "a", result: { ok: true, message: "killed t-9" } });

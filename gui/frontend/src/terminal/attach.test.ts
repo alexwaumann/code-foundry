@@ -979,6 +979,7 @@ describe("AttachController on a real xterm", () => {
       chunk.set(enc("held\r\n"));
       for (let i = 0; i < chunks; i++) s.push("t", { kind: "output", data: chunk });
       await flush();
+      // Past 5 s: xterm parses tens of megabytes before the phase can go live.
       await vi.waitFor(() => {
         expect(ctl.current.phase).toBe("live");
       }, 10_000);
@@ -1001,6 +1002,7 @@ describe("AttachController on a real xterm", () => {
       await flush();
       s.push("t", snapshotOf(60_000_000, "second\r\n"));
       await flush();
+      // Past 5 s: xterm parses tens of megabytes before the phase can go live.
       await vi.waitFor(() => {
         expect(ctl.current.phase).toBe("live");
       }, 10_000);
@@ -1018,6 +1020,7 @@ describe("AttachController on a real xterm", () => {
       s.push("t", snapshotOf(60_000_000, "first\r\n"));
       s.push("t", { kind: "output", data: enc("held\r\n") });
       await flush();
+      // Past 5 s: xterm parses tens of megabytes before the phase can go live.
       await vi.waitFor(() => {
         expect(ctl.current.phase).toBe("live");
       }, 10_000);
