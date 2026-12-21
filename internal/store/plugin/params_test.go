@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"strings"
 	"testing"
 
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
@@ -50,14 +49,11 @@ func TestOldParamNamesRefused(t *testing.T) {
 		t.Fatal(err)
 	}
 	e.waitState("old", plugin.StateRunning)
-	e.eventually("both answers in the log", func() bool { return strings.Contains(e.logText("old"), "thread/create: code") })
-	log := e.logText("old")
+	// The two come in either order: the host's warning and the plugin's report of its answer.
 	for _, want := range []string{
 		`host warn dropped: context/set has no field "threadId" in protocol 2`,
 		fmt.Sprintf(`thread/create: code %d: thread/create has no field "projectId" in protocol 2`, pluginsdk.CodeInvalidParams),
 	} {
-		if !strings.Contains(log, want) {
-			t.Errorf("no %q in the log:\n%s", want, log)
-		}
+		e.waitLog("old", want)
 	}
 }
