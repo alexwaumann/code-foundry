@@ -189,27 +189,33 @@ func TestSchedulerRunningRerunPromotesPriority(t *testing.T) {
 	}
 }
 
+// On synctest's clock, as TestDebouncerCoalesces: on the real one a loaded machine ran the timer's
+// goroutine after the test had looked ("fired 0 times, want 1", make starve, 2026-12-21).
 func TestDebouncerCancel(t *testing.T) {
-	var fired atomic.Int32
-	d := newDebouncer(30*time.Millisecond, func(jobKey) { fired.Add(1) })
-	defer d.close()
-	a, b := jobKey{kind: jobStatus, path: "a"}, jobKey{kind: jobStatus, path: "b"}
-	d.trigger(a)
-	d.trigger(b)
-	d.cancel(a)
-	d.cancel(jobKey{kind: jobStatus, path: "never armed"})
-	time.Sleep(80 * time.Millisecond)
-	if n := fired.Load(); n != 1 {
-		t.Fatalf("fired %d times, want 1 (b only)", n)
-	}
-	// Cancelled and re-armed: the new timer fires once.
-	d.trigger(a)
-	d.cancel(a)
-	d.trigger(a)
-	time.Sleep(80 * time.Millisecond)
-	if n := fired.Load(); n != 2 {
-		t.Fatalf("fired %d times, want 2", n)
-	}
+	synctest.Test(t, func(t *testing.T) {
+		var fired atomic.Int32
+		d := newDebouncer(30*time.Millisecond, func(jobKey) { fired.Add(1) })
+		defer d.close()
+		a, b := jobKey{kind: jobStatus, path: "a"}, jobKey{kind: jobStatus, path: "b"}
+		d.trigger(a)
+		d.trigger(b)
+		d.cancel(a)
+		d.cancel(jobKey{kind: jobStatus, path: "never armed"})
+		time.Sleep(80 * time.Millisecond)
+		synctest.Wait() // the timers' functions have run
+		if n := fired.Load(); n != 1 {
+			t.Fatalf("fired %d times, want 1 (b only)", n)
+		}
+		// Cancelled and re-armed: the new timer fires once.
+		d.trigger(a)
+		d.cancel(a)
+		d.trigger(a)
+		time.Sleep(80 * time.Millisecond)
+		synctest.Wait()
+		if n := fired.Load(); n != 2 {
+			t.Fatalf("fired %d times, want 2", n)
+		}
+	})
 }
 
 // On synctest's clock: the window and the waits are exact. On the real clock the timer's
