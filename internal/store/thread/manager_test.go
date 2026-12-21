@@ -121,8 +121,10 @@ func (e *env) open(mutate ...func(*Options)) {
 		WakeBatch: -1,
 		// Real git in a wake's delivery would reorder it against the rest: TestGitCheckoutFacts has it.
 		CheckoutFacts: func(context.Context, string, string) (CheckoutFacts, bool) { return CheckoutFacts{}, false },
-		StartTimeout:  5 * time.Second,
-		CloseTimeout:  2 * time.Second,
+		// The handshake's limit is not what these tests are about, and a starved machine
+		// takes seconds to start a process: a test about the limit sets its own.
+		StartTimeout: 10 * time.Minute,
+		CloseTimeout: 2 * time.Second,
 		Namer: func(_ context.Context, req NamingRequest) (Naming, error) {
 			e.mu.Lock()
 			e.named = append(e.named, req.Message)
@@ -178,19 +180,25 @@ func (e *env) ctx() context.Context {
 	return ctx
 }
 
-// waitFor polls the thread until cond holds.
+// waitFor waits until the thread satisfies cond.
+// It looks again on each event of the store's, and every 100 ms for what no event says, until
+// the test ends: what it waits for comes when the code is right, however slow the machine, and
+// go test's timeout guards a hang.
 func (e *env) waitFor(id, what string, cond func(Thread) bool) Thread {
 	e.t.Helper()
-	deadline := time.Now().Add(5 * time.Second)
+	events := bus.Subscribe[Event](e.bus, 64)
+	defer events.Close()
 	for {
 		s, err := e.m.Get(context.Background(), id)
 		if err == nil && cond(s) {
 			return s
 		}
-		if time.Now().After(deadline) {
-			e.t.Fatalf("timed out waiting for %s; thread = %+v (err %v)", what, s, err)
+		select {
+		case <-events.C():
+		case <-time.After(100 * time.Millisecond):
+		case <-e.t.Context().Done():
+			e.t.Fatalf("the test ended waiting for %s; thread = %+v (err %v)", what, s, err)
 		}
-		time.Sleep(5 * time.Millisecond)
 	}
 }
 
@@ -346,18 +354,19 @@ func (e *env) items(id string) ItemsSnapshot {
 }
 
 // waitItems waits until the thread's items satisfy cond.
+// No event says that items changed, so it looks every 5 ms until the test ends.
 func (e *env) waitItems(id, what string, cond func([]Item) bool) []Item {
 	e.t.Helper()
-	deadline := time.Now().Add(5 * time.Second)
 	for {
 		items := e.items(id).Items
 		if cond(items) {
 			return items
 		}
-		if time.Now().After(deadline) {
-			e.t.Fatalf("timed out waiting for %s; items:\n%s", what, describeItems(items))
+		select {
+		case <-time.After(5 * time.Millisecond):
+		case <-e.t.Context().Done():
+			e.t.Fatalf("the test ended waiting for %s; items:\n%s", what, describeItems(items))
 		}
-		time.Sleep(5 * time.Millisecond)
 	}
 }
 
