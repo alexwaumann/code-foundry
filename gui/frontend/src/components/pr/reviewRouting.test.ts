@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from "vitest";
 import { reviewLine, reviewMenu, reviewRouting, taskMenu, type ReviewRouting } from "./reviewRouting";
 import { taskRouting, type TaskThread } from "./taskRouting";

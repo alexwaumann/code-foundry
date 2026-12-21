@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from "vitest";
 import { byName, canSaveAsWorkspace, matchingWorkspace, primaryOptions, resolveSet, sameProjects, setName, toggled, WORKSPACE_PRIMARY, type SetChoice, type SetDefaults, type SetWorkspace } from "./projectSet";
 

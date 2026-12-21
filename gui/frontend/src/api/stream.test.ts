@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { Code, ConnectError } from "@connectrpc/connect";
 import { describe, expect, it, vi } from "vitest";
 import { backoffDelay, errorMessage, HEARTBEAT, isUnreachable, runStream, sendErrorMessage, wakeAllStreams, type StreamStatus } from "./stream";

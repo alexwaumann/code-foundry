@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from "vitest";
 import type { PluginView } from "@/api/plugin";
 import type { OverflowItem } from "@/components/projects/OverflowMenu";

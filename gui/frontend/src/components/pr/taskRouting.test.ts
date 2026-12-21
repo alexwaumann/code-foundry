@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from "vitest";
 import type { TaskKind } from "./readiness";
 import { buttonLabel, isProjectRepo, linksPullRequest, menuHint, menuLabel, prTaskArgs, taskRouting, taskVerb, type TaskThread } from "./taskRouting";

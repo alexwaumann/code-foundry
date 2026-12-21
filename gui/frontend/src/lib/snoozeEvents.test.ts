@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from "vitest";
 import type { SnoozeEventsView } from "@/api/snoozeEvents";
 import { eventRowMatches, formatSnoozeEventsSetting, hasSnoozeEvents, moreEventRows, parseSnoozeEventsSetting, snoozeEventArgs, untilEventMenu } from "./snoozeEvents";

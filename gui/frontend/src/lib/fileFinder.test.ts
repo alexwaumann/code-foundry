@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from "vitest";
 import type { FinderMatchView } from "@/api/filesystem";
 import { changeStatuses, emptyGroups, highlightRuns, parseFinderQuery, queryWords, RECENT_SHOWN, searchRows, splitMatchPath, type CheckoutChanges, type RowContext } from "./fileFinder";

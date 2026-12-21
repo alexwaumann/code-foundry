@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from "vitest";
 import { allowsComments, errorExcerpt, jsonSummary, jsonText, parseJson, type JsonNode } from "./json";
 

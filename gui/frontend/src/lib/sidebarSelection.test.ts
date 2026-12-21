@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from "vitest";
 import { EMPTY_SELECTION, inOrder, pruneTo, rangeTo, toggleRow, type Selection } from "./sidebarSelection";
 

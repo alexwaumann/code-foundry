@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from "vitest";
 import type { ThreadView } from "@/api/threads";
 import { applyThreadListEvent, attentionIds, emptyThreads, isOwned, replaceThreads, runningCount } from "./threads";

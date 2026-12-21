@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from "vitest";
 import type { NotificationView } from "@/api/notifications";
 import { note, noteEvent } from "@/test/notificationFakes";

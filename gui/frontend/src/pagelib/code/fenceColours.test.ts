@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from "vitest";
 import { grammarFor, highlightLines, highlightTree } from "@/lib/highlight";
 import type { Coloured } from "../MarkdownFence";

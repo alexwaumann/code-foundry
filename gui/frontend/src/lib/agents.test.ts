@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from "vitest";
 import type { AgentRunView } from "@/api/agents";
 import { agentLine, workerAgent } from "./workerAgents";

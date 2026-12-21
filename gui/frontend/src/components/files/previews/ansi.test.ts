@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from "vitest";
 import { ansiLine, applySgr, BOLD, colorCss, DIM, hasAnsi, INVERSE, ITALIC, PLAIN, STRIKE, stripAnsi, styleCss, UNDERLINE, type AnsiStyle } from "./ansi";
 

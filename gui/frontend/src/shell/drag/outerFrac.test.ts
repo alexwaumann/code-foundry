@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from "vitest";
 import kindsJson from "../../../../../internal/layout/testdata/kinds.json?raw";
 import { KIND_SIZES, kindSize, outerFrac } from "./outerFrac";

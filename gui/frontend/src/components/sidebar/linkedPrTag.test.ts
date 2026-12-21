@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from "vitest";
 import { linkedPrCardRows, linkedPrState, linkedPrTag, linkedPrTagText, type LinkedPrFact, type LinkedPrState } from "./linkedPrTag";
 

@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from "vitest";
 import type { McpServerStatusView, McpServerView, McpStatusView } from "@/api/mcp";
 import { bucketCounts, canReconnect, claudeRunning, MCP_STALE_AFTER_MS, mcpBucket, mcpStale, needsAttention, sameServer, shareMcp, staleLine, toolHints, type McpBucket, type McpStaleInput } from "./mcp";

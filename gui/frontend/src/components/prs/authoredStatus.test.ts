@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from "vitest";
 import type { CheckRollupView, PullRequestView } from "@/api/gh";
 import { authoredRows, authoredStatus, type AuthoredStatusKind } from "./authoredStatus";

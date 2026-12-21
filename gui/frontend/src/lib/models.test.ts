@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from "vitest";
 import { canonicalModelName, currentModel, enumOptionLabel, FALLBACK_MODEL_CHOICES, MODEL_SETTING_KEY, modelChoicesFromSchema, modelName, modelReplacedFromSchema } from "./models";
 

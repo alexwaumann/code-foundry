@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, expectTypeOf, it } from "vitest";
 import type { Dashboard as DashboardResult, PullRequest, PullRequestDetail } from "./operations";
 import type { FieldPath, Selected } from "./select";

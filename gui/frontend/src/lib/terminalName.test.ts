@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from "vitest";
 import { commandIcon, cwdHint, folderName, normalizeDir, programOf, terminalName, type TerminalNameInput } from "./terminalName";
 

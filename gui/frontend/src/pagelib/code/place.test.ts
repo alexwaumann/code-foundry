@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from "vitest";
 import { movedLine, movedRange, PLACES_KEY, savedPlace, withPlace } from "./place";
 

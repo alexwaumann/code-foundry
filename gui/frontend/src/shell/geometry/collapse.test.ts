@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * Panes the user collapsed (pane.collapse) in the geometry: always rails, never in the fold order,
  * their room shared by the stored proportions, which stay as they were. docs/notes/shell-model.md

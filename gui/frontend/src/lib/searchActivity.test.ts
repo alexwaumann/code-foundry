@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from "vitest";
 import type { SearchActivityView } from "@/api/search";
 import { searchRow } from "./searchActivity";

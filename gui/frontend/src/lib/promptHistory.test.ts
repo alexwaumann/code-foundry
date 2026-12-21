@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from "vitest";
 import { hitRanges, moveSelection, nextScope, opensPicker, pickerAction, type PickerKeyEvent } from "./promptHistory";
 

@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from "vitest";
 import type { PullRequestView } from "@/api/gh";
 import { knownPullRequests, knownTitle, prKey } from "./knownPrs";

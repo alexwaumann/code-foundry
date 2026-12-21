@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from "vitest";
 import { promptInView, promptPreview, railGap, tickLabel } from "./promptRail";
 import type { MessagePiece } from "./userMessage";

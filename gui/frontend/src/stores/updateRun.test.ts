@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { forgetUpdated, resetUpdateRuns, runUpdates, useUpdateRunStore, type UpdateStep } from "./updateRun";
 

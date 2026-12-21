@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from "vitest";
 import { coldCacheNote, fmtRereadUsd, type ColdCacheInput } from "./coldCache";
 

@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from "vitest";
 import type { CheckRollupView } from "@/api/gh";
 import { checksSummary, freshness } from "./format";

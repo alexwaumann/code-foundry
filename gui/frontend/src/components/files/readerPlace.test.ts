@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from "vitest";
 import type { LineRow } from "./topLine";
 import { readerPlace } from "./readerPlace";

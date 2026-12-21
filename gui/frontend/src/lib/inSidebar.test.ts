@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from "vitest";
 import { createdUnder, inSidebar, leadOf, sidebarAnchor, threadFocus, type SidebarFields, type ThreadsById } from "./inSidebar";
 

@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from "vitest";
 import { rng } from "@/test/shellTrees";
 import { TAB_ICON_WIDTH, TAB_MIN_LABEL, fitTabs, type TabLabel } from "./tabFit";

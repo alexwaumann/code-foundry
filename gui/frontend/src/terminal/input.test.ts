@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BACKLOG_RETRY_MS, BACKLOG_STALL_MS, TerminalInput, WRITE_CHUNK } from "./input";
 

@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from "vitest";
 import { savedDiff, withDiff, type DiffPlace } from "./diffPlace";
 import { withPlace } from "./place";

@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from "vitest";
 import { plainRects } from "@/shell/geometry/rects";
 import { col, pane, row } from "@/test/shellTrees";

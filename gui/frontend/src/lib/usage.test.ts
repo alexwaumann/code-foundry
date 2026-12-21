@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from "vitest";
 import type { UsageBucketView } from "@/api/threads";
 import { bucketTokens, compareModels, emptyTotals, modelBaseId, modelColors, modelFamily, TOKEN_KINDS, tint, totalUsage, usageByModel } from "./usage";
