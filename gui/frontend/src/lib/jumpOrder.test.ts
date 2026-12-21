@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from "vitest";
 import { buildShellSections, jumpDigits, jumpOrder, shellRows, shellThreadOrder, type ShellListOptions, type ShellListThread } from "./shellSections";
 

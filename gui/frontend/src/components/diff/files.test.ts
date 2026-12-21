@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from "vitest";
 import type { CompareFileSidesView, CompareFileView, CompareSideView } from "@/api/compare";
 import { buildFileRows, CODE_MIN, diffTitle, fileTotals, filterRows, inProject, narrowedTo, pickRow, sameSides, shortRef, sourceLabel, stepRow, TOP_ROWS, topListFit } from "./files";

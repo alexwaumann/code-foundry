@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from "vitest";
 import type { WorkspaceView } from "@/api/workspace";
 import { applyWorkspaceEvent, emptyWorkspaces, replaceWorkspaces } from "./workspaces";

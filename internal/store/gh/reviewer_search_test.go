@@ -3,6 +3,7 @@ package gh
 import (
 	"slices"
 	"testing"
+	"time"
 )
 
 func TestReviewerSearchTokens(t *testing.T) {
@@ -98,5 +99,46 @@ func TestReviewerCandidatesVars(t *testing.T) {
 				t.Errorf("%q: q%d = %v, s%d = %v; want %q", tt.query, i, q, i, s, w)
 			}
 		}
+	}
+}
+
+// A poll that finds a pull request changed since its detail was fetched reads its reviewers
+// again, unless what a write of this store left is as new as what the poll tells.
+func TestReviewersAfterAPollOfAWrite(t *testing.T) {
+	k := fullKey{"o/r", 1}
+	now := time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)
+	write := now.Add(-time.Minute)
+	octocat := ReviewerCandidate{ID: "U_octocat", Kind: ReviewerUser, Login: "octocat", Requested: true}
+	none := 0
+	tests := []struct {
+		name    string
+		review  bool      // the review left the list (or only a fetch did)
+		asOf    time.Time // the write's answer's updatedAt
+		polled  time.Time // the poll's
+		written bool      // what the write left is still read from memory
+	}{
+		{"the poll of the write", true, write, write, true},
+		{"a poll from before it", true, write, write.Add(-time.Second), true},
+		{"a change after it", true, write, write.Add(time.Second), false},
+		{"a poll that did not say when", true, write, time.Time{}, false},
+		{"an answer that did not say when", true, time.Time{}, write, false},
+		{"only fetched", false, write, write, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var c reviewerCache
+			c.putPR(k, c.prGeneration(k), "jane", []ReviewerCandidate{octocat}, nil, now)
+			if tt.review {
+				c.reviewed(k, "octocat", &none, now, tt.asOf)
+			}
+			c.moved(k, tt.polled)
+			got, ok := c.written(k, now)
+			if ok != tt.written || ok && len(got) != 0 {
+				t.Errorf("written = %v, %t; want %t", got, ok, tt.written)
+			}
+			if _, _, cached := c.pr(k, now); cached != tt.written {
+				t.Errorf("cached = %t, want %t", cached, tt.written)
+			}
+		})
 	}
 }

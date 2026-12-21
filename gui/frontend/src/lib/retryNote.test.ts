@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from "vitest";
 import type { ApiRetryView } from "@/api/threads";
 import { fmtRetryIn, retryCause, retryNote, type RetryNoteInput } from "./retryNote";

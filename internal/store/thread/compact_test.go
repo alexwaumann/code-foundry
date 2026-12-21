@@ -61,6 +61,8 @@ func TestCompactRefusals(t *testing.T) {
 			prepare: func(e *env) string {
 				s := e.create(CreateOptions{InitialPrompt: "count"})
 				e.waitFor(s.ID, "the turn", func(s Thread) bool { return s.State == StateConnected && s.Status == StatusBusy })
+				// The thread is busy once the prompt is written, which can be before Claude reads it.
+				e.sentUser("count")
 				return s.ID
 			},
 			want: "is in the middle of a turn", code: ErrFailedPrecondition,
@@ -98,8 +100,8 @@ func TestCompactRefusals(t *testing.T) {
 			if !errors.Is(err, tt.code) || !strings.Contains(err.Error(), tt.want) {
 				t.Fatalf("Compact = %v, want %v with %q", err, tt.code, tt.want)
 			}
-			if got := len(e.sent()); got != before {
-				t.Errorf("%d more lines reached Claude", got-before)
+			if got := e.sent(); len(got) != before {
+				t.Errorf("%d more lines reached Claude: %v", len(got)-before, got[before:])
 			}
 		})
 	}

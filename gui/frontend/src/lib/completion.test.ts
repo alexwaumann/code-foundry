@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from "vitest";
 import type { SkillView } from "@/api/filesystem";
 import type { SlashCommandView } from "@/api/slashCommands";

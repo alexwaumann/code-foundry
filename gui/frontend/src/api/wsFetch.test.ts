@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { Code, ConnectError, createClient } from "@connectrpc/connect";
 import { createConnectTransport } from "@connectrpc/connect-web";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

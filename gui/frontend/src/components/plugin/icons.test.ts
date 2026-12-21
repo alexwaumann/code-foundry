@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { Circle, Puzzle, Trash2 } from "lucide-react";
 import dynamicIconImports from "lucide-react/dynamicIconImports";
 import { describe, expect, it } from "vitest";

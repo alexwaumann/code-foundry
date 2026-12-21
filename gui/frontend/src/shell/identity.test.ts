@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from "vitest";
 import casesJson from "../../../../internal/layout/testdata/identity.json?raw";
 import kindsJson from "../../../../internal/layout/testdata/kinds.json?raw";

@@ -300,9 +300,13 @@ func TestSharedPreferences(t *testing.T) {
 	set(a, `{"split":null,"wrap":null}`, nil)
 	read(a, "")
 	set(a, `{"wrap":true}`, nil)
-	// Another preferenceVersion starts empty, as a page's own values do.
+	// Another preferenceVersion starts empty, as a page's own values do. The install is running
+	// before the pages hear of it: until then a's watcher keeps the old page, which a new watcher of
+	// that instance is shown first. The page to read is the one the new install binds.
 	e.install(2)
-	c, _ := e.open("/wt/one/a.go", "s-1")
+	c := e.watch("/wt/one/a.go", "s-1").view("the new install's page", func(v *plugin.SurfaceView) bool {
+		return v.Frontend != nil && v.PreferencesID != "" && v.PreferencesID != a.PreferencesID
+	})
 	read(c, "")
 	set(a, `{"wrap":false}`, plugin.ErrFailedPrecondition)
 }

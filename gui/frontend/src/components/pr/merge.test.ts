@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from "vitest";
 import type { MergeableView, MergeMethodView, PrStateView, PullRequestDetailView } from "@/api/gh";
 import { branchDelete, defaultMergeMethod, MERGE_BUSY_LABELS, mergeArgs, mergeAvailability, mergeMethodHint, mergeOutcome } from "./merge";

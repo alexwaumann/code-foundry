@@ -719,9 +719,10 @@ const head1 = "0000000000000000000000000000000000000001"
 // PullRequests are the actions on GitHub. Who runs them has a GitHub with o/web: #1 of the
 // user's, with two tasks and its branch feature, #2 of somebody's who asks them for a review.
 var PullRequests = []Action{
-	{Name: "project.add", Args: Args{"path": "$web"}, Makes: ids{"project": "id"}, Before: steps{web, folder("worktree", "web"), pr("1", "feature")},
-		Until:   []string{`pr.branch {"repo":"o/web","branch":"$branch"} has "number":1`, `repo.activity {"repo":"o/web"} has "month"`},
-		Changes: "pr.dashboard project.list repo.activity", Later: "pr.branch pr.dashboard repo.activity"},
+	// The page's read of the branch has it polled soon, project or not: it shows #1 before.
+	{Name: "project.add", Args: Args{"path": "$web"}, Makes: ids{"project": "id"}, Before: steps{web, folder("worktree", "web"), pr("1", "feature"), wait(`pr.branch {"repo":"o/web","branch":"$branch"} has "number":1`)},
+		Until:   []string{`repo.activity {"repo":"o/web"} has "month"`},
+		Changes: "pr.dashboard project.list repo.activity", Later: "pr.dashboard repo.activity"},
 	{Name: "pr.refresh", Args: Args{"repo": "o/web", "number": 1}, Meanwhile: steps{file("fake/commented", "")},
 		Changes: "pr.branch pr.dashboard pr.detail pr.get"},
 	{Name: "pr.comment", Args: Args{"repo": "o/web", "number": 1, "body": "Hello"},

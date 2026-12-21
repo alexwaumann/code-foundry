@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import type { DiffFile } from "../Diff";
 import { DiffModels, FOLDED_OVER } from "./diffModels";
 
@@ -61,6 +61,9 @@ describe("DiffModels", () => {
   });
 
   it("knows a long file before and after it is read, and never takes that back", () => {
+    // Every file is read at once: no time passes, however slow the machine (update reads for 50 ms).
+    vi.spyOn(performance, "now").mockReturnValue(0);
+    onTestFinished(() => { vi.restoreAllMocks(); });
     const models = new DiffModels();
     const many = "x\n".repeat(FOLDED_OVER + 10);
     models.update([{ path: "a.txt", added: 4000, deleted: 0 }, file("b.txt", null, many), file("c.txt", null, "x\n")]);

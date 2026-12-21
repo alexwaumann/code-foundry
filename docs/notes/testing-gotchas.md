@@ -5,6 +5,9 @@ works around it today; the file named is a place to copy from.
 
 ## jsdom
 
+- jsdom costs a file about a third of a second of CPU before its first test. A file that
+  touches no DOM (no `window`, `document`, `navigator`, storage or element) starts with
+  `// @vitest-environment node`, as 143 do (docs/notes/check-faster.md says how they were found).
 - No layout: every size is 0. Fake the geometry with a `getBoundingClientRect` spy
   (`plugin/layout.test.tsx`) or mock `@/lib/useWidth` (`diff/DiffView.test.tsx`).
 - No `scrollIntoView` or `scrollTo`: stub them on `Element.prototype` (cmdk scrolls its

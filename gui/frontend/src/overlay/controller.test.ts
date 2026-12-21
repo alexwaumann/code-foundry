@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DictationEndView } from "@/api/dictation";
 import { OverlayController, THEME_POLL_MS, type OverlayDeps } from "./controller";

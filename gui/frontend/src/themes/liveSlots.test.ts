@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from "vitest";
 import themesMd from "../../../../docs/THEMES.md?raw";
 import { COMPONENT_ALIASES, SLOT_NAMES } from "./slots";

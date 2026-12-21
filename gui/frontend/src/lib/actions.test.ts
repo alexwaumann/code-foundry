@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from "vitest";
 import type { ActionView } from "@/api/actions";
 import { actionCommandOf, actionTabStatus, addArgs, commandEcho, draftOf, draftProblem, editArgs, NEW_ACTION_DRAFT, RUN_DURATION } from "./actions";

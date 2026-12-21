@@ -41,7 +41,8 @@ and the rest is hundreds of tests under a second each.
   `pluginsdk/ui` 48 s to 136 s) and that is the load that makes timing tests fail. The
   count scales with the core count and one group means the plain run, so the 3-core
   GitHub runner runs the sweep exactly as before.
-- **The frontend's checks stay after the Go tests.** Running them alongside was tried
+- **The frontend's checks stay after the Go tests** (until 2026-12: they now run beside them,
+  check-faster.md). Running them alongside was tried
   and dropped: six vitest tests failed for lack of CPU (one took 71 s), the same
   starvation the check lock exists to prevent, inside one check. The page library's
   rebuild also writes `internal/pagelib/dist`, which the Go build embeds, so it could

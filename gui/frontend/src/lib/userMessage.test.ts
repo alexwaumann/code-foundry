@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from "vitest";
 import { citeLink, parseCiteLink } from "./citation";
 import { projectPrompt, tagToken } from "./prompt";

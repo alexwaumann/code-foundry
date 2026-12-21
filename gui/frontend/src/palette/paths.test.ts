@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from "vitest";
 import { descendInto, entryPath, tabCompletion, typedDir, homeDisplay, homeRelative } from "./paths";
 

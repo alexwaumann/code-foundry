@@ -812,10 +812,11 @@ func (s *Store) fetchFull(ctx context.Context, k fullKey, announce bool) (FullPu
 func (s *Store) learn(answers []answer) (changed, refused map[string]bool) {
 	now := s.opts.Now()
 	told := make(map[string]observed, len(answers))
+	said := make(map[string]time.Time, len(answers))
 	changed, refused = map[string]bool{}, map[string]bool{}
 	for _, a := range answers {
 		o := s.records.observe(fullKey{}, a)
-		told[a.pr.ID] = o
+		told[a.pr.ID], said[a.pr.ID] = o, a.pr.UpdatedAt
 		if o.changed {
 			changed[a.pr.ID] = true
 		}
@@ -826,9 +827,14 @@ func (s *Store) learn(answers []answer) (changed, refused map[string]bool) {
 	s.prDetails.follow(told, now)
 	moved := s.full.follow(told, now)
 	for k, stale := range moved {
-		if stale {
-			s.reviewers.invalidatePR(k)
+		if !stale {
+			continue
 		}
+		var at time.Time // unknown: the reviewers are read again
+		if e, ok := s.full.entry(k); ok {
+			at = said[e.d.PullRequest.ID]
+		}
+		s.reviewers.moved(k, at)
 	}
 	for _, k := range s.full.showing(changed) {
 		delete(moved, k) // everywhere has it

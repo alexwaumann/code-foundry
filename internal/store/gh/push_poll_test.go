@@ -15,7 +15,7 @@ import (
 type pushWorld struct {
 	s   *Store
 	f   *fakeRunner
-	clk *testClock
+	clk *stepClock // a request takes no fake time, however long it takes
 
 	mu     sync.Mutex
 	polls  []time.Time // fake time of each Poll request
@@ -24,7 +24,7 @@ type pushWorld struct {
 
 func newPushWorld(t *testing.T) *pushWorld {
 	t.Helper()
-	w := &pushWorld{clk: &testClock{}}
+	w := &pushWorld{clk: &stepClock{}}
 	g, _ := changeDrivenWorld()
 	w.f = &fakeRunner{}
 	w.f.setDoc(func(op, doc string, vars map[string]any) (json.RawMessage, error) {
@@ -97,7 +97,7 @@ func (w *pushWorld) play(t *testing.T, horizon time.Duration, at []time.Duration
 }
 
 // pollsSince is the offsets from start of the Poll requests sent since then, to the
-// second (the fake clock also runs with real time, a few ms per test).
+// second (the clock moves a microsecond each time it is read).
 func (w *pushWorld) pollsSince(start time.Time) []time.Duration {
 	w.mu.Lock()
 	defer w.mu.Unlock()

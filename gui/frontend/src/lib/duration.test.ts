@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from "vitest";
 import { formatAge, formatClock, formatDuration, type AgeUnits, type DurationUnits } from "./duration";
 

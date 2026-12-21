@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { expect, it } from "vitest";
 import casesJson from "../../../../internal/store/project/testdata/compared_paths.json?raw";
 import { comparedPath, comparePath, isRepoPath } from "./repoPath";

@@ -761,15 +761,18 @@ func (h *surfaceHub) graceOver(in *instance) {
 }
 
 // activate makes a watched instance visible: open it in the running plugin, or tell
-// the plugin it is visible again.
+// the plugin it is visible again. It reads whether the plugin runs under the instance's lock,
+// as pluginChanged does: an answer from before it can be older than the page another activate
+// has opened since (a frontend that started meanwhile), which a "plugin down" would then cover.
 func (h *surfaceHub) activate(in *instance) {
+	in.mu.Lock()
 	if pkg := h.m.frontend(in.plugin); pkg != nil {
+		in.mu.Unlock()
 		in.openFrontend(pkg)
 		return
 	}
 	conn, session, stop := h.m.run(in.plugin)
 	state, why := h.m.whyDown(in.plugin)
-	in.mu.Lock()
 	switch {
 	case conn == nil:
 		in.setStateLocked(PhasePluginDown, why, state)

@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from "vitest";
 import { EFFORT_LEVELS, RETIRED_EFFORTS as DAEMON_RETIRED_EFFORTS } from "../../mock/models";
 import {

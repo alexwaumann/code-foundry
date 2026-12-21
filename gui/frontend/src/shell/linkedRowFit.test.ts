@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from "vitest";
 import { linkedRowFit, NAME_MIN_PX } from "./linkedRowFit";
 

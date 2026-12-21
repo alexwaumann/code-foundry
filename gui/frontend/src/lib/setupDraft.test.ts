@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from "vitest";
 import { tagToken } from "./prompt";
 import { encodeSetupDraft, keptBranches, keptModel, keptPlace, MAX_DRAFT_JSON_BYTES, parseDiscardedSetup, parsePicks, parseSetupDraft, remapAttachmentChips, SETUP_DRAFT_VERSION, type PlacePicks, type SetupDraft } from "./setupDraft";

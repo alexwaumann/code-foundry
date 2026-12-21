@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from "vitest";
 import { gotoMatch, gotoScore, gotoThreads, nameMatch, prQuery, type GotoThreadCandidate } from "./gotoThread";
 

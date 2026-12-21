@@ -542,7 +542,12 @@ func TestSurfaceCoalescing(t *testing.T) {
 }
 
 func TestSurfaceNotRespondingAndPluginDown(t *testing.T) {
-	e := newSurfEnv(t, nil)
+	// The restart waits until the page has shown the plugin down: a hub that heard of the crash
+	// only after the restart would rightly show the plugin running.
+	restart := make(chan time.Time)
+	e := newSurfEnv(t, func(o *plugin.Options) {
+		o.RestartAfter = func(time.Duration) <-chan time.Time { return restart }
+	})
 	w := e.watch("silent", command.Context{})
 	if w.key != "surf/silent/global" {
 		t.Fatalf("key %s", w.key)
@@ -564,6 +569,7 @@ func TestSurfaceNotRespondingAndPluginDown(t *testing.T) {
 	if st.PluginState != plugin.StateCrashed || !strings.Contains(st.Message, "crashed") {
 		t.Errorf("down state %+v", st)
 	}
+	close(restart)
 	p.state("reopened", plugin.PhaseLive)
 	// The new process sent the same view (no new version); it acts on it.
 	if _, err := e.act(p.key, plugin.ActRequest{Action: "inc"}); err != nil {

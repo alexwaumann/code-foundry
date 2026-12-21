@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { compile } from "tailwindcss";
 import tailwindCss from "tailwindcss/index.css?raw";
 import { describe, expect, it } from "vitest";

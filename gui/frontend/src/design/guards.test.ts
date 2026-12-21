@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from "vitest";
 import { isSlot } from "@/themes/slots";
 import { declaredCfProperties, FRONTEND, INSTEAD, isColourScanned, isScanned, scanColours, scanSlotRefs, scanSource, scanStylesheet, stringLiterals } from "./scan";

@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from "vitest";
 import { threadGroup } from "./thread";
 import { bandSortTimes, buildRows, buildSections, rowCache, neighbourIn, nextAfter, placeThread, threadKey, threadOrder, type ListThread, type Row } from "./tree";

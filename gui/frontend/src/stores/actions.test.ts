@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from "vitest";
 import type { ActionRunView, ActionView } from "@/api/actions";
 import { applyActionEvent, emptyActions, replaceActions } from "./actions";

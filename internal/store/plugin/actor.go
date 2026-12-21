@@ -154,12 +154,10 @@ func (a *actor) run() {
 			e.state, e.lastError, e.pid, e.nextRestartAt = StateCrashed, msg, 0, now.Add(delay)
 			e.restarts++
 		})
-		t := time.NewTimer(delay)
 		select {
 		case <-a.stopCh:
-			t.Stop()
 			return
-		case <-t.C:
+		case <-o.RestartAfter(delay):
 		}
 	}
 }

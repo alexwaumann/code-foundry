@@ -13,9 +13,10 @@
 #
 #   GO_TEST_SPLIT="pkg:groups[:parallel] ..."
 #                                    the packages to split and into how many groups on a
-#                                    12-core machine; fewer cores get fewer groups, and
-#                                    one group is the plain run. parallel is each group's
-#                                    -parallel. Empty: no splitting.
+#                                    12-core machine; the count follows the cores, more
+#                                    on more and fewer on fewer, and one group is the plain
+#                                    run. parallel is each group's -parallel. Empty: no
+#                                    splitting.
 #   CHECK_CORES                      the cores to size by: make check sets it to the
 #                                    check's share of the machine. Unset: all of them.
 set -euo pipefail
@@ -48,7 +49,7 @@ expect_race yes ./internal/db '\.OpenWith$'
 # (docs/notes/slow-suite.md); one starved check's slowest package took about 6 minutes.
 TIMEOUT=(-timeout 10m)
 
-SPLIT="${GO_TEST_SPLIT-internal/store/thread:4:3 internal/store/plugin:4 internal/store/project:3}"
+SPLIT="${GO_TEST_SPLIT-internal/store/thread:4:3 internal/store/plugin:4 internal/store/project:4 internal/store/gh:2}"
 cores="${CHECK_CORES:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4)}"
 
 tmp="$(mktemp -d)"
@@ -71,7 +72,6 @@ n=0
 for entry in $SPLIT; do
   IFS=: read -r pkg want parallel <<<"$entry"
   groups=$(((want * cores + 6) / 12))
-  [ "$groups" -gt "$want" ] && groups="$want"
   [ "$groups" -lt 2 ] && continue # one group is the plain run below
   # Every test, example and fuzz seed go test would run in the package. A listing that
   # fails (the package does not compile) leaves the package to the plain run, which

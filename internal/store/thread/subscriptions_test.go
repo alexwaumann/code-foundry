@@ -629,11 +629,13 @@ func TestCreateNotify(t *testing.T) {
 }
 
 // The wake limit: past it wakes are dropped, the subscriber needs attention once per
-// window with a note, the subscription stays, and the window rolls.
+// window with a note, the subscription stays, and the window rolls. The parent's Claude
+// answers each of the three wakes that go through with a turn: a second that comes once the
+// first turn is over is a turn of its own, which a one-turn capture leaves busy for good.
 func TestWakeLimit(t *testing.T) {
 	t.Parallel()
 	clk := newTestClock()
-	e := newEnv(t, clk.opts(), func(o *Options) { o.WakeLimit = 2 })
+	e := newFixtureEnvAt(t, repeatedCapture(t, "text-table", 3), nil, clk.opts(), func(o *Options) { o.WakeLimit = 2 })
 	parent, child := e.stopped("parent"), e.stopped("child")
 	e.setThread(child.ID, StateConnected, StatusBusy, "working")
 	res, err := e.m.Subscribe(e.ctx(), SubscribeOptions{SubscriberID: parent.ID, TargetThreadID: child.ID, Repeat: true})

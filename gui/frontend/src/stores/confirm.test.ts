@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { create } from "zustand";
 import { answerConfirm, registerOwnDialog, requestChoice, requestConfirm, useConfirmStore, withdrawConfirm } from "./confirm";
