@@ -423,6 +423,19 @@ func TestPendingCICheckTicksAvoidFullRefetchUntilSettle(t *testing.T) {
 	}
 }
 
+// lastCall is the last call of op: the store's poll, which a started store runs at once, may
+// call after it.
+func lastCall(f *fakeRunner, op string) fakeCall {
+	calls, _ := f.snapshot()
+	var last fakeCall
+	for _, c := range calls {
+		if c.op == op {
+			last = c
+		}
+	}
+	return last
+}
+
 func TestReviewerCandidatesCacheAndFallback(t *testing.T) {
 	ctx := context.Background()
 
@@ -488,8 +501,7 @@ func TestReviewerCandidatesCacheAndFallback(t *testing.T) {
 		if n := f.count("ReviewerCandidates"); n != 2 {
 			t.Errorf("requests for PR #2 = %d, want 2", n)
 		}
-		calls, _ := f.snapshot()
-		last := calls[len(calls)-1]
+		last := lastCall(f, "ReviewerCandidates")
 		if last.vars["all"] != false || last.vars["search"] != false {
 			t.Errorf("PR #2 vars = %v; want all=false search=false", last.vars)
 		}
@@ -553,8 +565,7 @@ func TestReviewerCandidatesCacheAndFallback(t *testing.T) {
 		if n := f.count("ReviewerCandidates"); n != 2 {
 			t.Errorf("requests on truncated repo = %d, want 2", n)
 		}
-		calls, _ := f.snapshot()
-		last := calls[len(calls)-1]
+		last := lastCall(f, "ReviewerCandidates")
 		if last.vars["all"] != false || last.vars["search"] != true {
 			t.Errorf("fallback vars = %v; want all=false search=true", last.vars)
 		}
