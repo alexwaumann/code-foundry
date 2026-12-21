@@ -165,8 +165,9 @@ endif
 
 # Within a check (CHECK_CORES set) every Go process (the go command and the compiler, vet,
 # staticcheck, the test binaries) runs on that many threads, and go runs that many packages
-# at once (its -p is GOMAXPROCS); scripts/go-test.sh and frontend-check size themselves by it
-# too. Run on their own (the sweep, a target by hand), the targets use the whole machine.
+# at once (its -p is GOMAXPROCS); scripts/go-test.sh and the frontend's checks size themselves
+# by it too (scripts/check-side.sh). Run on their own (a target by hand), the targets use the
+# whole machine.
 ifneq ($(CHECK_CORES),)
 export GOMAXPROCS := $(CHECK_CORES)
 export CHECK_CORES

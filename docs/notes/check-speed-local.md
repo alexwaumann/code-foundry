@@ -73,8 +73,8 @@ not.
   exists, and fails if the list lacks it. It found `docs/THEMES.md`, which the first
   draft of the list missed. It is a Go test so that it runs in the phase that is never
   skipped.
-- The sweep on main calls `make go-test`, `make go-lint` and `make frontend-check`
-  directly, so it still runs everything. A skipped phase that would have failed shows up
+- The sweep on main runs `make check` with `CHECK_ALL=1` (it once called the targets
+  directly), so it still runs everything. A skipped phase that would have failed shows up
   there, not on the pull request.
 - The Go phase is not skipped for a frontend-only branch. Go caches its own results, so a
   re-check costs about 26 s; only a new worktree's first check pays the full Go phase.
