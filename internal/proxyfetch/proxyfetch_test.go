@@ -134,6 +134,13 @@ func TestDoRefuses(t *testing.T) {
 // upstream is an httptest server the client may reach, at a name of its own.
 func upstream(t *testing.T, h http.HandlerFunc) (*Client, string) {
 	t.Helper()
+	c, base, _ := upstreamServer(t, h)
+	return c, base
+}
+
+// upstreamServer is upstream with its test server, for a test that closes it itself.
+func upstreamServer(t *testing.T, h http.HandlerFunc) (*Client, string, *httptest.Server) {
+	t.Helper()
 	srv := httptest.NewServer(h)
 	t.Cleanup(srv.Close)
 	ap := netip.MustParseAddrPort(strings.TrimPrefix(srv.URL, "http://"))
@@ -144,7 +151,7 @@ func upstream(t *testing.T, h http.HandlerFunc) (*Client, string) {
 		return literal(host)
 	}})
 	t.Cleanup(c.Close)
-	return c, fmt.Sprintf("http://api.test:%d", ap.Port())
+	return c, fmt.Sprintf("http://api.test:%d", ap.Port()), srv
 }
 
 func TestDoSends(t *testing.T) {
@@ -256,39 +263,51 @@ func TestDoResponseCap(t *testing.T) {
 	}
 }
 
-// The timeout and the caller's cancellation both end the request upstream.
+// The timeout and the caller's cancellation both end the request upstream. Closing the test
+// server is how the test knows: Close returns once every request it is serving has ended, and a
+// connection whose request never came is closed at once.
 func TestDoTimeoutAndCancel(t *testing.T) {
-	ended := make(chan struct{}, 4)
-	c, base := upstream(t, func(w http.ResponseWriter, r *http.Request) {
-		<-r.Context().Done()
-		ended <- struct{}{}
+	t.Run("timeout", func(t *testing.T) {
+		c, base, srv := upstreamServer(t, func(w http.ResponseWriter, r *http.Request) {
+			<-r.Context().Done()
+		})
+		// The timeout is the clock under test: on a slow machine it may end the request before the
+		// upstream has it, which also leaves nothing open there.
+		_, err := c.Do(t.Context(), Request{URL: base + "/slow", Timeout: 150 * time.Millisecond})
+		if kindOf(err) != Timeout || !strings.Contains(err.Error(), "did not answer in 0.1 s") && !strings.Contains(err.Error(), "did not answer in 0.2 s") {
+			t.Errorf("timeout: %v", err)
+		}
+		srv.Close()
 	})
-	start := time.Now()
-	_, err := c.Do(context.Background(), Request{URL: base + "/slow", Timeout: 150 * time.Millisecond})
-	if kindOf(err) != Timeout || !strings.Contains(err.Error(), "did not answer in 0.1 s") && !strings.Contains(err.Error(), "did not answer in 0.2 s") {
-		t.Errorf("timeout: %v", err)
-	}
-	if d := time.Since(start); d > 2*time.Second {
-		t.Errorf("timeout took %s", d)
-	}
-	waitEnded(t, ended)
-
-	ctx, cancel := context.WithCancel(context.Background())
-	go func() { time.Sleep(100 * time.Millisecond); cancel() }()
-	_, err = c.Do(ctx, Request{URL: base + "/slow"})
-	if !errors.Is(err, context.Canceled) || kindOf(err) != 0 {
-		t.Errorf("cancel: %v, want context.Canceled", err)
-	}
-	waitEnded(t, ended)
-}
-
-func waitEnded(t *testing.T, ended <-chan struct{}) {
-	t.Helper()
-	select {
-	case <-ended:
-	case <-time.After(2 * time.Second):
-		t.Fatal("the upstream request did not end")
-	}
+	t.Run("cancel", func(t *testing.T) {
+		arrived, ended := make(chan struct{}, 1), make(chan struct{}, 1)
+		c, base, srv := upstreamServer(t, func(w http.ResponseWriter, r *http.Request) {
+			arrived <- struct{}{}
+			<-r.Context().Done()
+			ended <- struct{}{}
+		})
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		go func() {
+			select {
+			case <-arrived:
+				cancel()
+			case <-ctx.Done():
+			}
+		}()
+		// The request's own timeout is not what this case is about: the largest, so only the
+		// cancel ends it.
+		_, err := c.Do(ctx, Request{URL: base + "/slow", Timeout: MaxTimeout})
+		if !errors.Is(err, context.Canceled) || kindOf(err) != 0 {
+			t.Errorf("cancel: %v, want context.Canceled", err)
+		}
+		srv.Close()
+		select {
+		case <-ended:
+		default:
+			t.Error("the upstream request did not end")
+		}
+	})
 }
 
 // At most PerKey requests of a key (a thread's pages, one page) are in flight; another key is
