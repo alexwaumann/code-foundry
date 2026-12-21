@@ -1,6 +1,6 @@
 name: ci
 
-# Two different things under one name (docs/notes/ci-rethink.md):
+# Two different things under one name (docs/notes/ci-rethink.md, docs/notes/local-sweep.md):
 #
 #   pull_request   One job, `attested`. It is green when the head commit carries a
 #                  "local-check" status naming its tree (posted by `make attest` after a
@@ -8,29 +8,29 @@ name: ci
 #                  product is macOS-only and the same suite already ran on a Mac. There is
 #                  no fallback run; a red `attested` means run `make check` and
 #                  `make attest`.
-#   push to main   The sweep: go-test, go-lint (macOS) and frontend (Linux) on the merged
-#                  tree. Runs queue instead of cancelling, so a run always finishes and
-#                  the next one covers every merge that landed meanwhile. A green sweep
-#                  starts the tip release (release.yml). A red one opens or updates the
-#                  one "main-red" issue, which the next green sweep closes (`report`).
-#                  A sweep that is red only because a job never got a runner is
-#                  re-run by sweep-retry.yml.
-#   manual         `gh workflow run ci.yml --ref <branch>` runs the sweep's jobs on any
+#   weekly         The clean-machine run: go-test, go-lint (macOS) and frontend (Linux) on
+#                  main, once a week. Main's sweep after each merge runs on a Mac of ours
+#                  (the local sweep), which gates the tips; this run gates nothing. It tells
+#                  of anything that passes there only because of that Mac's state: a red
+#                  one opens or updates the one "clean-machine-red" issue, which the next
+#                  green one closes (`report`). A run that is red only because a job never
+#                  got a runner is re-run by sweep-retry.yml.
+#   manual         `gh workflow run ci.yml --ref <branch>` runs the same jobs on any
 #                  branch, for a clean-machine run on request.
 
 on:
-  push:
-    branches: [main]
   pull_request:
+  schedule:
+    # Sundays at 06:00 UTC.
+    - cron: "0 6 * * 0"
   workflow_dispatch:
 
 permissions:
   contents: read
   statuses: read
 
-# A pull request's newer push replaces its older run. On main nothing is cancelled
-# mid-run: GitHub keeps one running and one pending run per group, and a newer pending
-# run replaces an older pending one, whose commits the newer run's tree includes.
+# A pull request's newer push replaces its older run. A clean-machine run is never
+# cancelled mid-run.
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -126,11 +126,11 @@ jobs:
       # typecheck + lint + vitest. Generated code is committed, so no buf or wails3.
       - run: make frontend-check
 
-  # The sweep's result as one issue (scripts/sweep-report.sh): opened when main goes red,
+  # The weekly run's result as one issue (scripts/sweep-report.sh): opened when it is red,
   # commented on while it stays red, closed when it is green again. Never part of the
-  # run's result: a report that fails must not hold back the tip of a green sweep.
+  # run's result.
   report:
-    if: always() && github.event_name == 'push'
+    if: always() && github.event_name == 'schedule'
     needs: [go-test, go-lint, frontend]
     continue-on-error: true
     runs-on: ubuntu-latest
