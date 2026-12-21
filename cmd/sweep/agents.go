@@ -12,10 +12,9 @@ import (
 
 // The agents (docs/notes/local-sweep.md): one coordinator thread in T3 Code per swept
 // branch, made once and told of every red sweep and of the green one that ends a red
-// stretch. It fixes the branch itself and has one reviewer thread of its own review each
-// fix. The sweep starts no other thread: T3's CLI can make a thread and message one, but
-// not pin one, clear one's context or notify, so the coordinator does those with its own
-// tools. Their briefs are in the repository (scripts/sweep/), and every message asks the
+// stretch. It fixes the branch itself and starts a new reviewer, a child of its own, for
+// each review. The sweep starts no other thread: T3's CLI can make a thread and message
+// one, but not pin one or notify, so the coordinator does those with its own tools. Their briefs are in the repository (scripts/sweep/), and every message asks the
 // coordinator to read them again at the swept commit.
 
 const (
@@ -117,8 +116,8 @@ func (s *sweeper) alive(ctx context.Context, id string) (bool, error) {
 var uuid = regexp.MustCompile(`[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}`)
 
 // startCoordinator makes the coordinator in the project, in a worktree of its own made
-// from the swept branch, with msg as its first message, and writes its id where the
-// reviewer's brief finds it.
+// from the swept branch, with msg as its first message, and writes its id beside the
+// state.
 func (s *sweeper) startCoordinator(ctx context.Context, msg string) (*thread, error) {
 	c := s.cfg
 	if c.Project == "" {
@@ -176,8 +175,6 @@ func message(c *config, r *result) string {
 	fmt.Fprintf(&b, "%s (tree %s, %s).\n\n", head, short(r.Tree), r.Took)
 	fmt.Fprintf(&b, "Read your brief again before you act, as it is at that commit: `git fetch --quiet origin && git show %s:%s`. It overrides what you remember. The reviewer's is `%s` at the same commit.\n\n", r.SHA, coordinatorBrief, reviewerBrief)
 	fmt.Fprintf(&b, "- Repository: %s; branch swept: `%s`; fix branches start `%s`\n", c.Repo, c.Branch, c.fixPrefix())
-	fmt.Fprintf(&b, "- Your thread id is in `%s`; the reviewer's is in `%s` (none yet: make it, as the brief says)\n",
-		filepath.Join(c.State, "coordinator"), filepath.Join(c.State, "reviewer"))
 	if r.Issue != "" {
 		fmt.Fprintf(&b, "- Issue: %s\n", r.Issue)
 	}
@@ -253,8 +250,8 @@ func (s *sweeper) ensureCoordinator(ctx context.Context) error {
 		}
 	}
 	c := s.cfg
-	hello := fmt.Sprintf("You are made now, by `sweep install`, as the sweep's coordinator for `%s` in %s. Nothing is red. Read your brief: `git fetch --quiet origin && git show origin/%s:%s`. Do what it says for the first time, then end.\n\n- Your thread id is in `%s`; the reviewer's goes in `%s`\n",
-		c.Branch, c.Repo, c.Branch, coordinatorBrief, filepath.Join(c.State, "coordinator"), filepath.Join(c.State, "reviewer"))
+	hello := fmt.Sprintf("You are made now, by `sweep install`, as the sweep's coordinator for `%s` in %s. Nothing is red. Read your brief: `git fetch --quiet origin && git show origin/%s:%s`. Do what it says for the first time, then end.\n",
+		c.Branch, c.Repo, c.Branch, coordinatorBrief)
 	th, err := s.startCoordinator(ctx, hello)
 	if err != nil {
 		return err

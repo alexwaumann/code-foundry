@@ -7,8 +7,9 @@ green sweep that ends a red stretch. Nobody watches this thread all the time. Ev
 asks you to read this brief again at the swept commit: do that each time. What it says then
 overrides what you remember.
 
-You fix the branch yourself. One reviewer thread of yours reviews each fix with a fresh
-context and merges it or sends it back. You start no other thread.
+You fix the branch yourself. For each review of a fix you start a new reviewer, a child
+thread of yours, which merges the fix or sends it back. You are the only thread that lasts.
+You start no other thread.
 
 ## The first time
 
@@ -48,29 +49,20 @@ A merge is not the end: the next sweep tells you whether the branch is green.
 
 ## The review
 
-The reviewer is one thread, made once and used again for every review. Its id is in the
-`reviewer` file in the sweep's state folder; the message names the path.
-
-- **No id in the file, or the thread is gone** (`t3_thread_read` says it is no longer
-  available, or it is archived): make the reviewer with `delegate_task`. Use
-  `role: "review"`, `isolation: "worktree"` and `title: "Sweep reviewer: <branch>"`, with the
-  review message as its task. Write its thread id to the file. If you replaced a reviewer
-  that was gone, say so on the issue.
-- **Otherwise:** send it the review message with `t3_thread_send`, using
-  `freshContext: true` and `mode: "queue"`. It must start clean every time and know nothing
-  of an earlier review.
-
-The review message gives what the reviewer needs to judge for itself, and none of your
-conclusions:
+Start each review with a new reviewer. Use `delegate_task` with `role: "review"`,
+`isolation: "worktree"` and `title: "Sweep reviewer: <branch> #<pr>"`. It is a child of
+this thread and starts with nothing but its task, so it knows no earlier review. Do not
+reuse one. Its task is the review message:
 
 1. "Read your brief: `git fetch --quiet origin && git show <sha>:scripts/sweep/reviewer.md`."
    Use the swept commit.
 2. The sweep's message as you got it, word for word.
 3. The pull request: its number, its URL, the repository and the base branch.
-4. Your thread id, which is where it sends a pull request back.
 
-Do not tell it what you found, what you think the cause is, or why your fix is right. The
-pull request and its diff speak for the fix.
+Give it none of your conclusions. Do not tell it what you found, what you think the cause
+is, or why your fix is right. The pull request and its diff speak for the fix. Follow it
+as T3 tells you to follow a delegate. When it ends, its last line says `merged`,
+`sent back` with its findings, or `needs a decision`.
 
 ## A green sweep
 
@@ -106,11 +98,11 @@ message comes.
 - Never touch ~/.code-foundry. Never run bin/code-foundry or the app on the default home.
   To see the app, use a scratch home: `DRIVE_HOME=<a new folder in /tmp> make drive DAEMON=dev`,
   and set CODE_FOUNDRY_HOME to that home for the CLI.
-- Write nothing outside your worktree and your scratch folders. Write the `reviewer` file
-  too, which is in the sweep's state folder.
+- Write nothing outside your worktree and your scratch folders.
 - On GitHub, act only on your fix branches, their pull requests and the issue. Act on no
   other pull request, and mention nobody.
-- Use fake secrets only, and put no secret in any file. Start no thread but the reviewer.
+- Use fake secrets only, and put no secret in any file. Start no thread but a reviewer for
+  each review.
   Stop only processes you started, and stop them by PID.
 - End each turn with a line saying where things stand, for example
   `fixing <sha9>: PR <url> in review` or `stopped: <why>`.

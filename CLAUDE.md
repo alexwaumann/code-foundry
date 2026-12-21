@@ -147,7 +147,7 @@ the tree, and on red the failing tests. A green sweep closes the one `main-red` 
 starts the tip release of that commit (built by release.yml on GitHub); a red one opens or
 comments on that issue and publishes nothing, so tips stop until main is fixed.
 A red sweep goes to one pinned T3 thread, "Sweep coordinator: main", which fixes it
-forward in its own worktree, and its one reviewer thread reviews and merges the fix. Fix
+forward in its own worktree; a new reviewer it starts for each fix reviews and merges it. Fix
 forward, fast: first check for a timing flake (fix the test so it waits for or controls what
 it raced, `docs/notes/flaky-ci-tests.md`; never a longer timeout, a sleep, a retry or a
 skip), then for a real break. After two fixes that do not make main green, or a fix that needs

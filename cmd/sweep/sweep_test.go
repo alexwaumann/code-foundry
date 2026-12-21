@@ -164,7 +164,7 @@ func TestMessage(t *testing.T) {
 			name: "red",
 			r:    red,
 			want: []string{"Red sweep of `main` at 0123456789abc", "git show 0123456789abc:scripts/sweep/coordinator.md", "scripts/sweep/reviewer.md",
-				"fix branches start `fix/main-red-`", "`/s/coordinator`", "`/s/reviewer`", "Issue: https://i/1", "Log: /l.log", "Failing: TestA",
+				"fix branches start `fix/main-red-`", "Issue: https://i/1", "Log: /l.log", "Failing: TestA",
 				"  - #1 (`fix/main-red-x`)\n  - #2 (`b`)", "Fixes merged since the last green sweep: 1 of at most 2."},
 			absent: []string{"That is the limit"},
 		},

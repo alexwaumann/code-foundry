@@ -132,7 +132,7 @@ func redBody(c *config, r *result, lines []string) string {
 	}
 	b.WriteString("\nTips are not published while main is red; the next green sweep closes this issue.")
 	if c.Agents {
-		fmt.Fprintf(&b, " The sweep's coordinator thread in T3 Code (\"%s\") fixes it, and its reviewer thread reviews and merges the fix (`docs/notes/local-sweep.md`).", c.coordinatorTitle())
+		fmt.Fprintf(&b, " The sweep's coordinator thread in T3 Code (\"%s\") fixes it, and a new reviewer it starts for each fix reviews and merges it (`docs/notes/local-sweep.md`).", c.coordinatorTitle())
 	}
 	b.WriteString("\n")
 	return tildeAll(b.String())

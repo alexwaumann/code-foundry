@@ -51,7 +51,7 @@ server. No script, plist or log holds a secret.
 | The agent | `~/Library/LaunchAgents/dev.code-foundry.sweep.code-foundry-main.plist` |
 | The executable | `~/Library/Application Support/code-foundry/sweep/bin/code-foundry-sweep` |
 | State (last sweep, last green, the coordinator) | `~/Library/Application Support/code-foundry/sweep/code-foundry-main/state.json` |
-| The coordinator's and the reviewer's thread ids | `coordinator` and `reviewer` in the same folder |
+| The coordinator's thread id | `coordinator` in the same folder |
 | The clone | `~/Library/Caches/code-foundry/sweep/code-foundry-main` |
 | Sweep logs (the newest 40), and launchd's own output | `~/Library/Logs/code-foundry/sweep/code-foundry-main/` (`<UTC time>-<sha>.log`, `launchd.log`) |
 
@@ -61,7 +61,8 @@ the status or `make sweep-status` gives.
 
 ## The agents
 
-There are two threads in T3 Code per swept branch, however often main goes red:
+There is one lasting thread in T3 Code per swept branch, however often main goes red, and
+a short-lived reviewer under it for each review:
 
 - **"Sweep coordinator: main"** is made once, at `make sweep-install`, and pins itself.
   The sweep sends it a message about every red sweep, and about the green sweep that ends
@@ -69,18 +70,18 @@ There are two threads in T3 Code per swept branch, however often main goes red:
   coordinator fixes main itself, in its own worktree, on branches named
   `fix/main-red-<sha>`. It opens the pull request with the order CLAUDE.md gives
   (`make check`, push, `make attest`, `gh pr create`).
-- **"Sweep reviewer: main"** is made by the coordinator with `delegate_task`, so it is
-  nested under the coordinator. It is used again for every review, started each time
-  with `t3_thread_send` and `freshContext: true`. It gets the reviewer's brief, the sweep's
-  report and the pull request, but none of the coordinator's conclusions. It checks
-  `attested`, reads the diff, and either merges (`gh pr merge --merge`) or sends the pull
-  request back to the coordinator.
+- **"Sweep reviewer: main #<pr>"** is new for each review: the coordinator starts it with
+  `delegate_task` (role review, a worktree of its own), so it is nested under the
+  coordinator and fresh by construction. It gets the reviewer's brief, the sweep's report
+  and the pull request, but none of the coordinator's conclusions. It checks `attested`,
+  reads the diff, and either merges (`gh pr merge --merge`) or ends with its findings,
+  which send the pull request back to the coordinator.
 
 Their briefs are in the repository: `scripts/sweep/coordinator.md` and
 `scripts/sweep/reviewer.md`. A change to a brief is reviewed like any other change. Every
 message from the sweep names the brief's path at the swept commit and asks the
 coordinator to read it again, so a long-lived thread works by the current rules and not by
-what it remembers. The coordinator does the same for the reviewer.
+what it remembers. The coordinator points each reviewer at its brief at the same commit.
 
 The sweep keeps the count. Each red message says how many fix branches merged since the
 last green sweep. At two, the message says the limit is reached, and the coordinator
@@ -98,7 +99,7 @@ user of it.
 
 If the recorded coordinator is gone (`t3 thread show` says it is no longer available, or
 it is archived), the sweep makes a new one and says so on the issue. That is the only other
-time the sweep starts a thread. The coordinator does the same for a reviewer that is gone.
+time the sweep starts a thread.
 
 ## Stopping and starting
 
@@ -166,9 +167,12 @@ Neither one posts a `local-sweep` status.
   machine's user appears on GitHub.
 - **Only the T3 CLI.** T3 Code's CLI can start a thread (`t3 thread start`), message one
   (`t3 thread send`, which queues for a busy thread) and read one (`t3 thread show --json`).
-  It cannot pin a thread, clear its context or send a notification. Those are T3's MCP
-  tools, and the local MCP endpoint needs an OAuth credential, which a launchd job would
-  have to keep as a secret. So the coordinator does them with its own tools.
+  It cannot pin a thread or send a notification. Those are T3's MCP tools, and the local
+  MCP endpoint needs an OAuth credential, which a launchd job would have to keep as a
+  secret. So the coordinator does them with its own tools.
+- **A new reviewer for each review,** not one reused with a cleared context: a delegated
+  child starts with nothing but its task, so it cannot carry an earlier review's
+  conclusions, and the coordinator stays the only lasting thread.
 
 ## Gotchas
 
