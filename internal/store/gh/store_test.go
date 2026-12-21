@@ -46,10 +46,12 @@ func (f *fakeRunner) GraphQL(ctx context.Context, q string, vars map[string]any)
 	}
 	f.inflight++
 	f.maxInflight = max(f.maxInflight, f.inflight)
+	// Read under the lock: a test sets the delay while the store's poll is calling.
+	delay := f.delay
 	f.mu.Unlock()
 	start := time.Now()
-	if f.delay > 0 {
-		time.Sleep(f.delay)
+	if delay > 0 {
+		time.Sleep(delay)
 	}
 	data, err := h(op, q, vars)
 	f.mu.Lock()
