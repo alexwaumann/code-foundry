@@ -13,11 +13,11 @@
 # The two share the check's cores (CHECK_CORES, all of them when unset). The Go tests keep
 # them all: GOMAXPROCS bounds each process, not their sum, and the groups average a third
 # of the cores, between builds that take all of them. The frontend's threads and vitest's
-# workers get CHECK_FRONTEND_SHARE percent of them (default 50), at least one.
+# workers get CHECK_FRONTEND_SHARE percent of them (default 67), at least one.
 #
 # A check with less than half the machine (the third of three at once) runs them one after
 # the other, as before: two other checks keep the machine busy then, and side by side with
-# half its cores the frontend made that check about 10 s slower.
+# part of its cores the frontend made that check about 10 s slower.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -32,7 +32,7 @@ if [ $((cores * 2)) -lt "$ncpu" ]; then
   [ "$go" = 0 ] && [ "$fe_rc" = 0 ]
   exit
 fi
-fe=$((cores * ${CHECK_FRONTEND_SHARE:-50} / 100))
+fe=$((cores * ${CHECK_FRONTEND_SHARE:-67} / 100))
 [ "$fe" -lt 1 ] && fe=1
 
 tmp="$(mktemp -d)"
