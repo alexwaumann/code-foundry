@@ -46,6 +46,10 @@ export default defineConfig({
     environment: "jsdom",
     include: ["src/**/*.test.{ts,tsx}", "themes/**/*.test.ts", "mock/**/*.test.ts"],
     setupFiles: ["src/test/setup.ts"],
+    // The guard for a hang, as go test's -timeout is for Go (docs/notes/slow-suite.md): only a
+    // hang reaches it. The slowest working test takes 0.7 s, and 15 times that on a starved
+    // machine. A test does not set its own.
+    testTimeout: 60_000,
     // Vitest hands stylesheets back empty; "?raw" ones keep their text so the palette guard
     // (src/lib/palette.test.ts) can read them. Plain CSS imports stay empty.
     css: { include: [/\.css\?raw$/] },

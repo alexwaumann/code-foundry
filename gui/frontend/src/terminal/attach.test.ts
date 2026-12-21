@@ -991,7 +991,7 @@ describe("AttachController on a real xterm", () => {
       expect(s.aborted).toEqual([]);
       ctl.dispose();
       r.dispose();
-    }, 20_000);
+    });
 
     it("writes a newer snapshot over one past it", async () => {
       const { r, s, ctl } = attached();
@@ -1009,7 +1009,7 @@ describe("AttachController on a real xterm", () => {
       expect(s.aborted).toEqual([]);
       ctl.dispose();
       r.dispose();
-    }, 20_000);
+    });
 
     it("comes back when a reconnect follows one past it", async () => {
       const { r, s, ctl } = attached();
@@ -1030,7 +1030,7 @@ describe("AttachController on a real xterm", () => {
       });
       ctl.dispose();
       r.dispose();
-    }, 20_000);
+    });
   });
 
   describe("the screen after a re-attach", () => {
