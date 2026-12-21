@@ -183,18 +183,28 @@ func (e *env) ctx() context.Context {
 // waitFor waits until the thread satisfies cond.
 // It looks again on each event of the store's, and every 100 ms for what no event says, until
 // the test ends: what it waits for comes when the code is right, however slow the machine, and
-// go test's timeout guards a hang.
+// go test's timeout guards a hang. A wait past a minute says on stderr what it waits for and
+// what the thread is, which the timeout's goroutine dump does not.
 func (e *env) waitFor(id, what string, cond func(Thread) bool) Thread {
 	e.t.Helper()
-	events := bus.Subscribe[Event](e.bus, 64)
+	events := bus.Subscribe[Event](e.bus, 1024)
 	defer events.Close()
+	said := time.Now()
 	for {
 		s, err := e.m.Get(context.Background(), id)
 		if err == nil && cond(s) {
 			return s
 		}
+		if time.Since(said) > time.Minute {
+			said = time.Now()
+			fmt.Fprintf(os.Stderr, "%s: still waiting for %s; thread = %+v (err %v)\n", e.t.Name(), what, s, err)
+		}
 		select {
-		case <-events.C():
+		case ev := <-events.C():
+			// A state the thread passes through is one of these, though it is gone by the Get.
+			if u, ok := ev.(Updated); ok && u.Thread.ID == id && cond(u.Thread) {
+				return u.Thread
+			}
 		case <-time.After(100 * time.Millisecond):
 		case <-e.t.Context().Done():
 			e.t.Fatalf("the test ended waiting for %s; thread = %+v (err %v)", what, s, err)
@@ -354,13 +364,19 @@ func (e *env) items(id string) ItemsSnapshot {
 }
 
 // waitItems waits until the thread's items satisfy cond.
-// No event says that items changed, so it looks every 5 ms until the test ends.
+// No event says that items changed, so it looks every 5 ms until the test ends. A wait past a
+// minute says on stderr what it waits for and what the items are.
 func (e *env) waitItems(id, what string, cond func([]Item) bool) []Item {
 	e.t.Helper()
+	said := time.Now()
 	for {
 		items := e.items(id).Items
 		if cond(items) {
 			return items
+		}
+		if time.Since(said) > time.Minute {
+			said = time.Now()
+			fmt.Fprintf(os.Stderr, "%s: still waiting for %s; items:\n%s\n", e.t.Name(), what, describeItems(items))
 		}
 		select {
 		case <-time.After(5 * time.Millisecond):
