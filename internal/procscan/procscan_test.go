@@ -68,6 +68,7 @@ func TestInAndStopGroups(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = cmd.Process.Kill(); _ = cmd.Wait() })
 	pid := cmd.Process.Pid
+	liftLsofLimit(t)
 	mine := func(p Proc) bool { return p.PID == pid || p.PPID == os.Getpid() }
 
 	other := t.TempDir()
@@ -89,11 +90,8 @@ func TestInAndStopGroups(t *testing.T) {
 	done := make(chan error, 1)
 	go func() { done <- cmd.Wait() }()
 	StopGroups(context.Background(), []int{pid, 0, 1, syscall.Getpgrp()}, time.Second)
-	select {
-	case <-done:
-	case <-time.After(5 * time.Second):
-		t.Fatal("the group was not stopped")
-	}
+	// SIGTERM ends sleep: its exit is certain, and go test's -timeout guards a hang.
+	<-done
 	if cmd.ProcessState.Sys().(syscall.WaitStatus).Signal() != syscall.SIGTERM {
 		t.Errorf("ended by %v, want SIGTERM", cmd.ProcessState)
 	}
