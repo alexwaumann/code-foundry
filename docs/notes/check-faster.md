@@ -162,8 +162,8 @@ Every three-at-once round must pass, so each red one was a race to find, not a r
   read under way that waited for GitHub, begun before the write, so it could only bring the old
   value. `SettlePageWatches` lets go of any feed whose read waits for the network
   (`page_settle.go`, `settled`), even one that cannot carry the change; the next read, from memory,
-  came after the reply. It predates this branch and is in code it does not touch: its own pull
-  request follows.
+  came after the reply. It predates this branch and is in code it does not touch. Fixed after it:
+  the next read now overtakes such a read (`settle-stale-read.md`).
 
 Six rounds of three at once ran on the head before the last four test fixes (all six green). The
 starved rounds (`make starve`, four a set) found the last four fixed above one set at a time;

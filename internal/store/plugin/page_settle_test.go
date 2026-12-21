@@ -82,6 +82,30 @@ func TestPageSettles(t *testing.T) {
 			func(p *stockPage) { p.count("a") },
 			5 * ms, "a: a1, far later", []string{"495ms far: a1"},
 		},
+		// far's read from before the change waits for the network, which cannot bring the change.
+		// The next one begins at once in its place; this one has the change at hand, and is
+		// waited for.
+		"one whose read from before waits for the network, and the next one does not": {
+			map[string]*shelf{"a": {things: "a", looks: ms}, "far": {things: "a", looks: ms, writes: 500 * ms, network: true}},
+			func(p *stockPage) {
+				p.shelves["far"].again <- struct{}{}
+				time.Sleep(10 * ms)
+				p.shelves["far"].set(func(f *shelf) { f.network, f.writes = false, 0 })
+				p.count("a")
+			},
+			ms, "a: a1, far: a1", nil,
+		},
+		// The next one waits for the network too, and is not waited for. What the one from before
+		// read never comes.
+		"one whose read from before waits for the network, and the next one too": {
+			map[string]*shelf{"a": {things: "a", looks: ms}, "far": {things: "a", looks: ms, writes: 500 * ms, network: true}},
+			func(p *stockPage) {
+				p.shelves["far"].again <- struct{}{}
+				time.Sleep(10 * ms)
+				p.count("a")
+			},
+			ms, "a: a1, far later", []string{"500ms far: a1"},
+		},
 		"one that takes longer than anybody waits": {
 			map[string]*shelf{"a": {things: "a", looks: ms}, "s": {things: "s", looks: 50 * ms}},
 			func(p *stockPage) {

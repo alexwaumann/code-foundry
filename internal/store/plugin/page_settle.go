@@ -40,7 +40,9 @@ type settling struct {
 // it, under way since before, does not hold up the result. A zero began is the start of time.
 //
 // Nobody waits for a read that waits for the network, nor for longer than settleWait, and what
-// changes during the wait does not prolong it.
+// changes during the wait does not prolong it. A read that waits for the network but began before
+// the change cannot show it, and does not excuse its feed: the next read begins at once in its
+// place (resourceFeed.overtake), and is waited for unless it waits for the network too.
 func (m *Manager) SettlePageWatches(ctx context.Context, session string, began time.Time, action string) (number uint64, err error) {
 	p := &m.resources
 	p.hear()
@@ -116,8 +118,13 @@ func (w *PageWatches) settle(now, began time.Time, of []string) *settling {
 func (w *PageWatches) settled() {
 	for s := range w.settling {
 		for f, n := range s.need {
-			if f.given >= n || f.watches == 0 || f.feed.reading && f.feed.waits {
+			switch {
+			case f.given >= n || f.watches == 0:
 				delete(s.need, f)
+			case f.feed.reading && f.feed.waits && f.feed.asked >= n:
+				delete(s.need, f) // nobody waits for the network
+			case f.feed.reading && f.feed.waits:
+				f.feed.overtake()
 			}
 		}
 		if len(s.need) == 0 {

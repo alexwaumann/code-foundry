@@ -183,6 +183,10 @@ type resourceFeed struct {
 	due, retry time.Time
 	timer      *time.Timer
 	must       bool
+	// reads counts those begun: the one under way is the last, which stop ends. One that was
+	// overtaken leaves what it read unsaid.
+	reads uint64
+	stop  context.CancelFunc
 
 	// Only the read under way uses these.
 	listens bool
@@ -458,11 +462,28 @@ func (f *resourceFeed) plan() {
 }
 
 func (f *resourceFeed) begin() {
+	f.reads++
 	f.reading, f.waits, f.began = true, false, time.Now()
 	if f.answered {
 		f.paced = f.began
 	}
-	go f.run()
+	ctx, stop := context.WithCancel(f.ctx)
+	f.stop = stop
+	go f.run(ctx, f.reads, stop)
+}
+
+// overtake ends the read under way, which waits for the network and began before a change that
+// a page waits for, and begins the next one now: that one can have the change, and if the store
+// has it, without the network. What the first one reads would come later and say less, so
+// nobody hears it. The next one reads whatever it looks at, since the looks of the first one
+// were before. Caller holds the pool lock.
+func (f *resourceFeed) overtake() {
+	if f.ctx.Err() != nil {
+		return
+	}
+	f.stop()
+	f.must = true
+	f.begin()
 }
 
 // outdated: something changed since the last read began. Caller holds the pool lock.
@@ -471,7 +492,8 @@ func (f *resourceFeed) outdated() bool { return f.changed > f.asked }
 // run is one read. It listens for changes before the first one, so a change that races a slow
 // read is a reason for the next. While the value is unavailable, or the changes cannot be
 // listened to, f also tries again by itself.
-func (f *resourceFeed) run() {
+func (f *resourceFeed) run(ctx context.Context, n uint64, stop context.CancelFunc) {
+	defer stop()
 	p := f.pool
 	unheard := f.listen()
 	p.hear()
@@ -484,7 +506,7 @@ func (f *resourceFeed) run() {
 	next, read := ResourceSnapshot{Err: unheard}, true
 	if unheard == nil {
 		if read = f.looked() || must; read {
-			next = f.read.run(slowread.Tell(context.WithValue(f.ctx, followedKey{}, true), f.waiting))
+			next = f.read.run(slowread.Tell(context.WithValue(ctx, followedKey{}, true), func() { f.waiting(n) }))
 		}
 		// What next shows may have been published since.
 		p.hear()
@@ -492,6 +514,9 @@ func (f *resourceFeed) run() {
 
 	p.mu.Lock()
 	defer p.mu.Unlock()
+	if n != f.reads {
+		return // overtaken by the read under way, which is for everything that this one was
+	}
 	f.reading, f.answered = false, true
 	if f.ctx.Err() != nil {
 		return
@@ -525,11 +550,11 @@ func (f *resourceFeed) settle() {
 	}
 }
 
-// waiting is said by a read that waits for the network now.
-func (f *resourceFeed) waiting() {
+// waiting is said by read n when it waits for the network now.
+func (f *resourceFeed) waiting(n uint64) {
 	f.pool.mu.Lock()
 	defer f.pool.mu.Unlock()
-	if f.reading && !f.waits {
+	if n == f.reads && f.reading && !f.waits {
 		f.waits = true
 		f.settle()
 	}
