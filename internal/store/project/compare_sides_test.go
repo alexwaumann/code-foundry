@@ -19,7 +19,7 @@ import (
 func (f compareFixture) settled(t *testing.T, base, head DiffSource, paths ...string) WorktreeCompare {
 	t.Helper()
 	for end := time.Now().Add(10 * time.Second); ; time.Sleep(5 * time.Millisecond) {
-		c, err := f.h.store.Compare(ctx20(t), CompareRequest{ProjectID: f.id, Path: f.path, Base: base, Head: head, Paths: paths})
+		c, err := f.h.store.Compare(t.Context(), CompareRequest{ProjectID: f.id, Path: f.path, Base: base, Head: head, Paths: paths})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -36,7 +36,7 @@ func (f compareFixture) settled(t *testing.T, base, head DiffSource, paths ...st
 
 func (f compareFixture) source(t *testing.T, s DiffSource, file string) FileVersion {
 	t.Helper()
-	v, err := f.h.store.ReadSource(ctx20(t), SourceFileRequest{ProjectID: f.id, Path: f.path, Source: s, File: file})
+	v, err := f.h.store.ReadSource(t.Context(), SourceFileRequest{ProjectID: f.id, Path: f.path, Source: s, File: file})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -180,11 +180,11 @@ func TestCompareWhole(t *testing.T) {
 		{"an option", CompareRequest{ProjectID: f.id, Path: f.path, Base: sourceRef("--output=x")}, ErrInvalidArgument},
 		{"a path outside", CompareRequest{ProjectID: f.id, Path: f.path, Paths: []string{"../x"}}, ErrInvalidArgument},
 	} {
-		if _, err := f.h.store.Compare(ctx20(t), tc.req); !errors.Is(err, tc.want) {
+		if _, err := f.h.store.Compare(t.Context(), tc.req); !errors.Is(err, tc.want) {
 			t.Errorf("%s: %v", tc.name, err)
 		}
 	}
-	if _, err := f.h.store.ReadSource(ctx20(t), SourceFileRequest{ProjectID: f.id, Path: f.path, Source: sourceRef("nowhere"), File: "keep.txt"}); !errors.Is(err, ErrNotFound) {
+	if _, err := f.h.store.ReadSource(t.Context(), SourceFileRequest{ProjectID: f.id, Path: f.path, Source: sourceRef("nowhere"), File: "keep.txt"}); !errors.Is(err, ErrNotFound) {
 		t.Errorf("a side of no such ref: %v", err)
 	}
 }
@@ -194,7 +194,7 @@ func TestCompareSidesGuarded(t *testing.T) {
 	audit := &auditRunner{}
 	f := newCompareFixtureWith(t, Options{Runner: audit})
 	git(t, f.path, "add", "-N", "new.txt")
-	ctx := context.WithValue(ctx20(t), auditKey{}, true)
+	ctx := context.WithValue(t.Context(), auditKey{}, true)
 	for _, base := range []DiffSource{{}, sourceWorking, sourceStaged, sourceRef("HEAD")} {
 		if _, err := f.h.store.Compare(ctx, CompareRequest{ProjectID: f.id, Path: f.path, Base: base, Head: sourceWorking}); err != nil {
 			t.Fatal(err)
@@ -224,7 +224,7 @@ func TestCheckoutRevision(t *testing.T) {
 		t.Helper()
 		f.h.fsChanged()
 		f.h.settle()
-		rev, err := f.h.store.CheckoutRevision(ctx20(t), f.id, f.path)
+		rev, err := f.h.store.CheckoutRevision(t.Context(), f.id, f.path)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -293,14 +293,14 @@ func TestCheckoutRevision(t *testing.T) {
 	}
 	before := total()
 	for range 5 {
-		if rev, err := f.h.store.CheckoutRevision(ctx20(t), f.id, f.path); err != nil || rev != last {
+		if rev, err := f.h.store.CheckoutRevision(t.Context(), f.id, f.path); err != nil || rev != last {
 			t.Errorf("read again: %q, %v", rev, err)
 		}
 	}
 	if n := total() - before; n != 0 {
 		t.Errorf("five reads ran git %d times", n)
 	}
-	if _, err := f.h.store.CheckoutRevision(ctx20(t), f.id, f.base); !errors.Is(err, ErrNotFound) {
+	if _, err := f.h.store.CheckoutRevision(t.Context(), f.id, f.base); !errors.Is(err, ErrNotFound) {
 		t.Errorf("no such checkout: %v", err)
 	}
 }
@@ -316,7 +316,7 @@ func TestCheckoutRevisionFollowsASubmodule(t *testing.T) {
 		t.Helper()
 		f.h.fsChanged()
 		f.h.settle()
-		rev, err := f.h.store.CheckoutRevision(ctx20(t), f.id, f.path)
+		rev, err := f.h.store.CheckoutRevision(t.Context(), f.id, f.path)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -342,7 +342,7 @@ func TestCheckoutRevisionFollowsASubmodule(t *testing.T) {
 func TestReadSourceChecksTheOpenFile(t *testing.T) {
 	f := newCompareFixture(t)
 	read := func(s DiffSource, file string, check func(*os.File) error) (FileVersion, error) {
-		return f.h.store.ReadSource(ctx20(t), SourceFileRequest{ProjectID: f.id, Path: f.path, Source: s, File: file, Check: check})
+		return f.h.store.ReadSource(t.Context(), SourceFileRequest{ProjectID: f.id, Path: f.path, Source: s, File: file, Check: check})
 	}
 	asked := 0
 	refuse := errors.New("no")

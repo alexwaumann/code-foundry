@@ -196,7 +196,7 @@ describe("Page links", () => {
     await within(c()).findByTestId("thread-html-failed");
     disk.files.add("gone.html");
     // The card's watch reads the file's stamp every second (stores/fileStamps.ts).
-    expect(await within(c()).findByTestId("thread-html-lightbox-frame", {}, { timeout: 3000 })).toBeTruthy();
+    expect(await within(c()).findByTestId("thread-html-lightbox-frame")).toBeTruthy();
   });
 
   it("open in side panel opens the file in the thread's own panel", () => {

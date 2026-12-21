@@ -206,7 +206,8 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 		}).
 		WithCleanupAbandoned(abandonedBy(st.thread), beforeRemoval(log, st.thread.RememberHead)).
 		WithBaseFromOrigin(baseFromOrigin(st.settings)).
-		WithBeforeUnregister(st.archived.unregistering)
+		WithBeforeUnregister(st.archived.unregistering).
+		WithAfterUnregister(unregistered(log, st.action, st.workspace))
 	terminalAPI := api.NewTerminal(st.terminal)
 	// A page's cf.fetch (docs/notes/bridge-fetch.md): never to the daemon's own listeners.
 	pageFetch := proxyfetch.New(proxyfetch.Options{UserAgent: "code-foundry/" + opts.Version.Version, OwnPorts: []int{port, pagesPort},

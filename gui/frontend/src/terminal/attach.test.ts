@@ -1,7 +1,7 @@
 import { Code, ConnectError } from "@connectrpc/connect";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AttachEventView } from "@/api/terminal";
-import { AttachController, DROP_GRACE_MS, MAX_BEHIND_BYTES, REFUSED_RETRY_MS, type AttachState } from "./attach";
+import { AttachController, DROP_GRACE_MS, MAX_BEHIND_BYTES, REFUSED_RETRY_MS, type AttachPhase, type AttachState } from "./attach";
 import { TerminalInput } from "./input";
 import type { Disposable, TermSize, TerminalRenderer } from "./renderer";
 import { XtermRenderer } from "./xterm";
@@ -925,8 +925,15 @@ describe("AttachController on a real xterm", () => {
   function attached() {
     const r = new XtermRenderer({ fontSize: 12, isGlobalChord: () => false });
     const s = streams();
-    const ctl = new AttachController(r, { attach: s.attach, input: new TerminalInput(() => Promise.resolve()), resize: () => Promise.resolve() }, () => undefined);
-    return { r, s, ctl };
+    let told = (): void => undefined;
+    const ctl = new AttachController(r, { attach: s.attach, input: new TerminalInput(() => Promise.resolve()), resize: () => Promise.resolve() }, () => {
+      told();
+    });
+    /** Resolves when the controller tells of the phase: a large snapshot is parsed over many frames. */
+    const reaches = async (phase: AttachPhase) => {
+      while (ctl.current.phase !== phase) await new Promise<void>((resolve) => (told = resolve));
+    };
+    return { r, s, ctl, reaches };
   }
 
   it("comes back from a flood with the snapshot's screen and no output before it", async () => {
@@ -971,7 +978,7 @@ describe("AttachController on a real xterm", () => {
       { name: "past it, with output held", size: 60_000_000, chunks: 1 },
       { name: "under it until the replay passes it", size: 49_000_000, chunks: 32 },
     ])("replays what it held when $name", async ({ size, chunks }) => {
-      const { r, s, ctl } = attached();
+      const { r, s, ctl, reaches } = attached();
       ctl.attach("t");
       await flush();
       s.push("t", snapshotOf(size, "snap\r\n"));
@@ -979,9 +986,7 @@ describe("AttachController on a real xterm", () => {
       chunk.set(enc("held\r\n"));
       for (let i = 0; i < chunks; i++) s.push("t", { kind: "output", data: chunk });
       await flush();
-      await vi.waitFor(() => {
-        expect(ctl.current.phase).toBe("live");
-      }, 10_000);
+      await reaches("live");
       s.push("t", { kind: "output", data: enc("later\r\n") });
       await vi.waitFor(async () => {
         await flush();
@@ -991,36 +996,32 @@ describe("AttachController on a real xterm", () => {
       expect(s.aborted).toEqual([]);
       ctl.dispose();
       r.dispose();
-    }, 20_000);
+    });
 
     it("writes a newer snapshot over one past it", async () => {
-      const { r, s, ctl } = attached();
+      const { r, s, ctl, reaches } = attached();
       ctl.attach("t");
       await flush();
       s.push("t", snapshotOf(60_000_000, "first\r\n"));
       await flush();
       s.push("t", snapshotOf(60_000_000, "second\r\n"));
       await flush();
-      await vi.waitFor(() => {
-        expect(ctl.current.phase).toBe("live");
-      }, 10_000);
+      await reaches("live");
       await parsed(r);
       expect(screen(r)).toEqual(["second"]);
       expect(s.aborted).toEqual([]);
       ctl.dispose();
       r.dispose();
-    }, 20_000);
+    });
 
     it("comes back when a reconnect follows one past it", async () => {
-      const { r, s, ctl } = attached();
+      const { r, s, ctl, reaches } = attached();
       ctl.attach("t");
       await flush();
       s.push("t", snapshotOf(60_000_000, "first\r\n"));
       s.push("t", { kind: "output", data: enc("held\r\n") });
       await flush();
-      await vi.waitFor(() => {
-        expect(ctl.current.phase).toBe("live");
-      }, 10_000);
+      await reaches("live");
       s.push("t", { kind: "snapshot", data: enc("fresh\r\n"), cols: 80, rows: 24, altScreen: false });
       await flush();
       await vi.waitFor(async () => {
@@ -1030,7 +1031,7 @@ describe("AttachController on a real xterm", () => {
       });
       ctl.dispose();
       r.dispose();
-    }, 20_000);
+    });
   });
 
   describe("the screen after a re-attach", () => {

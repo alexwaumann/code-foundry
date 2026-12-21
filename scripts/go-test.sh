@@ -42,6 +42,12 @@ expect_race no modernc.org/libc '\.Xmalloc$'
 expect_race yes modernc.org/sqlite '\.\(\*conn\)\.bindBlob$'
 expect_race yes ./internal/db '\.OpenWith$'
 
+# The guard for a hang: a test binary that runs longer fails with every goroutine's stack.
+# It is go test's default, set here so that it stays well under the 45-minute step of GitHub's
+# weekly run, which would cancel the job with no log. No test waits for a time of its own instead
+# (docs/notes/slow-suite.md); one starved check's slowest package took about 6 minutes.
+TIMEOUT=(-timeout 10m)
+
 SPLIT="${GO_TEST_SPLIT-internal/store/thread:4:3 internal/store/plugin:4 internal/store/project:3}"
 cores="${CHECK_CORES:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4)}"
 
@@ -81,7 +87,7 @@ for entry in $SPLIT; do
     [ -n "$group" ] || continue
     covered=$((covered + $(printf '%s\n' "$group" | wc -l)))
     n=$((n + 1))
-    job "split-$n" go test "${RACE[@]}" ${parallel:+-parallel "$parallel"} -run "^($(printf '%s\n' "$group" | paste -sd'|' -))\$" "./$pkg"
+    job "split-$n" go test "${RACE[@]}" "${TIMEOUT[@]}" ${parallel:+-parallel "$parallel"} -run "^($(printf '%s\n' "$group" | paste -sd'|' -))\$" "./$pkg"
   done
   if [ "$covered" -ne "$total" ]; then
     echo "go-test: $pkg: the groups hold $covered of $total tests" >&2
@@ -95,11 +101,11 @@ for pkg in ${split_pkgs[@]+"${split_pkgs[@]}"}; do
   rest="$(printf '%s\n' "$rest" | grep -v -E "/$pkg\$")"
 done
 # shellcheck disable=SC2086 # one argument per package
-job rest go test "${RACE[@]}" $rest
+job rest go test "${RACE[@]}" "${TIMEOUT[@]}" $rest
 # The part of the GUI that only `make gui-drive` has.
-job drive go test "${RACE[@]}" -tags mcp -run '^TestDrive' ./gui
+job drive go test "${RACE[@]}" "${TIMEOUT[@]}" -tags mcp -run '^TestDrive' ./gui
 # pluginsdk/ is its own module, so ./... does not reach it.
-job pluginsdk sh -c 'cd pluginsdk && go test -race ./...'
+job pluginsdk sh -c "cd pluginsdk && go test -race ${TIMEOUT[*]} ./..."
 
 wait
 failed=0

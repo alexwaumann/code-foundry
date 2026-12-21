@@ -36,6 +36,7 @@ func init() {
 func dataPlugin() pluginsdk.Plugin {
 	var mu sync.Mutex
 	var heard []string
+	changed := make(chan struct{}) // closed, and made anew, when heard grows
 	return pluginsdk.Plugin{
 		Init: func(_ context.Context, h *pluginsdk.Host) error {
 			updates, err := pluginsdk.Watch(context.Background(), h, onBranch, topic, "text")
@@ -53,17 +54,29 @@ func dataPlugin() pluginsdk.Plugin {
 					}
 					mu.Lock()
 					heard = append(heard, line)
+					close(changed)
+					changed = make(chan struct{})
 					mu.Unlock()
 				}
 			}()
 			return nil
 		},
 		Commands: map[string]pluginsdk.CommandFunc{
-			// What the watch of Init has had so far.
-			"heard": func(context.Context, *pluginsdk.Host, pluginsdk.CommandRequest) (pluginsdk.CommandResult, error) {
-				mu.Lock()
-				defer mu.Unlock()
-				return msg(strings.Join(heard, "|"))
+			// What the watch of Init has had so far, once it is not what the argument after says.
+			"heard": func(ctx context.Context, _ *pluginsdk.Host, r pluginsdk.CommandRequest) (pluginsdk.CommandResult, error) {
+				for {
+					mu.Lock()
+					got, next := strings.Join(heard, "|"), changed
+					mu.Unlock()
+					if got != r.Arg("after") {
+						return msg(got)
+					}
+					select {
+					case <-next:
+					case <-ctx.Done():
+						return pluginsdk.CommandResult{}, ctx.Err()
+					}
+				}
 			},
 			// The codes of reads that are refused, and of one that fails.
 			"refused": func(ctx context.Context, h *pluginsdk.Host, _ pluginsdk.CommandRequest) (pluginsdk.CommandResult, error) {
@@ -134,9 +147,13 @@ func withDataPlugin(t *testing.T) *clock {
 	t.Helper()
 	c := newClock(t)
 	mf := pluginsdk.Manifest{Name: "data", DisplayName: "Data", Version: "0.1.0", Protocol: pluginsdk.ProtocolVersion, Exec: []string{"bin/plugin"}}
+	// The commands' limit is the largest there is: these tests are not about it, and "heard"
+	// waits for what the plugin hears and "large" moves 24 MB, which a busy machine can take
+	// long over. go test's own timeout is the guard for a hang.
 	for _, name := range []string{"heard", "refused", "many", "large"} {
-		mf.Commands = append(mf.Commands, pluginsdk.CommandSpec{Name: name, Title: name, TimeoutSeconds: 20})
+		mf.Commands = append(mf.Commands, pluginsdk.CommandSpec{Name: name, Title: name, TimeoutSeconds: pluginsdk.MaxTimeoutSeconds})
 	}
+	mf.Commands[0].Args = []pluginsdk.ArgSpec{{Name: "after"}}
 	c.install(c.opts.Dir, "data", "data", mf)
 	c.start()
 	if _, err := c.m.Enable(t.Context(), "data", true); err != nil {
@@ -148,23 +165,28 @@ func withDataPlugin(t *testing.T) *clock {
 
 func (c *clock) ask(name string) string {
 	c.t.Helper()
-	res, err := c.invoke("plugin.data."+name, nil, command.Context{})
+	return c.askWith(name, nil)
+}
+
+func (c *clock) askWith(name string, args map[string]string) string {
+	c.t.Helper()
+	res, err := c.invoke("plugin.data."+name, args, command.Context{})
 	if err != nil {
 		c.t.Fatal(err)
 	}
 	return res.Message
 }
 
+// wantHeard waits until the plugin has heard want: each ask returns once it has heard more.
 func (c *clock) wantHeard(want string) {
 	c.t.Helper()
-	var got string
-	for range 500 {
-		if got = c.ask("heard"); got == want {
-			return
+	got := c.ask("heard")
+	for got != want {
+		if !strings.HasPrefix(want, got) {
+			c.t.Fatalf("the plugin heard %q, want %q", got, want)
 		}
-		time.Sleep(10 * time.Millisecond)
+		got = c.askWith("heard", map[string]string{"after": got})
 	}
-	c.t.Fatalf("the plugin heard %q, want %q", got, want)
 }
 
 // A backend's watch is one more listener of the producer that pages and the command line

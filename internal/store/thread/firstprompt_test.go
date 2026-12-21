@@ -11,11 +11,16 @@ import (
 // A first message is on the row until Claude has it, then cleared.
 func TestFirstPromptClearedOnDelivery(t *testing.T) {
 	t.Parallel()
-	e := newEnv(t)
+	// Claude's handshake waits for the gate: until it opens, the first message cannot have
+	// been delivered, however long Create takes to return.
+	gate := initGate(t)
+	e := newFixtureEnvAt(t, fixturePath("text-table"), []string{"CF_FAKE_CLAUDE_INIT_GATE=" + gate.path})
+	t.Cleanup(gate.open)
 	s := e.create(CreateOptions{InitialPrompt: "a table"})
 	if s.PendingFirst == nil || s.PendingFirst.Text != "a table" {
 		t.Fatalf("created: pending first %+v", s.PendingFirst)
 	}
+	gate.open()
 	e.sentUser("a table")
 	e.waitFor(s.ID, "delivered", func(s Thread) bool { return s.PendingFirst == nil })
 	rows, err := loadThreads(context.Background(), e.m.opts.DB)

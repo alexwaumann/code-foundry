@@ -27,8 +27,8 @@ type Listener struct {
 	Family string
 }
 
-// lsofTimeout bounds one lsof call.
-const lsofTimeout = 10 * time.Second
+// lsofTimeout bounds one lsof call. A variable only so a test that is not about it can lift it.
+var lsofTimeout = 10 * time.Second
 
 // ListeningIn returns the TCP sockets the processes of each process group in pgids
 // listen on, by process group. A group that is gone, or listens on nothing, is absent.

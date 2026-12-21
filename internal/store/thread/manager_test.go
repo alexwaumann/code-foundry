@@ -121,8 +121,10 @@ func (e *env) open(mutate ...func(*Options)) {
 		WakeBatch: -1,
 		// Real git in a wake's delivery would reorder it against the rest: TestGitCheckoutFacts has it.
 		CheckoutFacts: func(context.Context, string, string) (CheckoutFacts, bool) { return CheckoutFacts{}, false },
-		StartTimeout:  5 * time.Second,
-		CloseTimeout:  2 * time.Second,
+		// The handshake's limit is not what these tests are about, and a starved machine
+		// takes seconds to start a process: a test about the limit sets its own.
+		StartTimeout: 10 * time.Minute,
+		CloseTimeout: 2 * time.Second,
 		Namer: func(_ context.Context, req NamingRequest) (Naming, error) {
 			e.mu.Lock()
 			e.named = append(e.named, req.Message)
@@ -149,9 +151,8 @@ func (e *env) open(mutate ...func(*Options)) {
 	}
 	e.m = m
 	e.t.Cleanup(func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel()
-		if err := m.Shutdown(ctx); err != nil {
+		// No limit: the test's context has ended by now, and go test's -timeout guards a hang.
+		if err := m.Shutdown(context.Background()); err != nil {
 			e.t.Errorf("Shutdown: %v", err)
 		}
 		_ = d.Close()
@@ -162,33 +163,49 @@ func (e *env) open(mutate ...func(*Options)) {
 // a new one on the same database.
 func (e *env) restart(mutate ...func(*Options)) {
 	e.t.Helper()
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	if err := e.m.Shutdown(ctx); err != nil {
+	if err := e.m.Shutdown(e.t.Context()); err != nil {
 		e.t.Fatal(err)
 	}
 	e.open(mutate...)
 }
 
+// ctx is a call's context: it ends with the test. A call that should return does, however
+// busy the machine; go test's timeout guards one that hangs.
 func (e *env) ctx() context.Context {
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithCancel(context.Background())
 	e.t.Cleanup(cancel)
 	return ctx
 }
 
-// waitFor polls the thread until cond holds.
+// waitFor waits until the thread satisfies cond.
+// It looks again on each event of the store's, and every 100 ms for what no event says, until
+// the test ends: what it waits for comes when the code is right, however slow the machine, and
+// go test's timeout guards a hang. A wait past a minute says on stderr what it waits for and
+// what the thread is, which the timeout's goroutine dump does not.
 func (e *env) waitFor(id, what string, cond func(Thread) bool) Thread {
 	e.t.Helper()
-	deadline := time.Now().Add(5 * time.Second)
+	events := bus.Subscribe[Event](e.bus, 1024)
+	defer events.Close()
+	said := time.Now()
 	for {
 		s, err := e.m.Get(context.Background(), id)
 		if err == nil && cond(s) {
 			return s
 		}
-		if time.Now().After(deadline) {
-			e.t.Fatalf("timed out waiting for %s; thread = %+v (err %v)", what, s, err)
+		if time.Since(said) > time.Minute {
+			said = time.Now()
+			fmt.Fprintf(os.Stderr, "%s: still waiting for %s; thread = %+v (err %v)\n", e.t.Name(), what, s, err)
 		}
-		time.Sleep(5 * time.Millisecond)
+		select {
+		case ev := <-events.C():
+			// A state the thread passes through is one of these, though it is gone by the Get.
+			if u, ok := ev.(Updated); ok && u.Thread.ID == id && cond(u.Thread) {
+				return u.Thread
+			}
+		case <-time.After(100 * time.Millisecond):
+		case <-e.t.Context().Done():
+			e.t.Fatalf("the test ended waiting for %s; thread = %+v (err %v)", what, s, err)
+		}
 	}
 }
 
@@ -238,37 +255,29 @@ func (e *env) pid(id string) int {
 // latest argv (waitArgv) can be the new process's while the thread's is still the old.
 func (e *env) waitSpec(id, what string, cond func(fakeSpawn) bool) fakeSpawn {
 	e.t.Helper()
-	deadline := time.Now().Add(5 * time.Second)
-	for {
-		sp := e.spec(id)
-		if cond(sp) {
-			return sp
-		}
-		if time.Now().After(deadline) {
-			e.t.Fatalf("timed out waiting for %s; argv %q", what, sp.Argv)
-		}
-		time.Sleep(5 * time.Millisecond)
-	}
+	var sp fakeSpawn
+	lookUntil(e.t, what, func() bool {
+		sp = e.spec(id)
+		return cond(sp)
+	})
+	return sp
 }
 
 // spec is what the thread's running claude recorded about itself: argv, cwd, env.
 func (e *env) spec(id string) fakeSpawn {
 	e.t.Helper()
 	path := filepath.Join(e.spawns, strconv.Itoa(e.pid(id))+".json")
-	deadline := time.Now().Add(5 * time.Second)
-	for {
-		if b, err := os.ReadFile(path); err == nil {
-			var sp fakeSpawn
-			if err := json.Unmarshal(b, &sp); err != nil {
-				e.t.Fatal(err)
-			}
-			return sp
-		}
-		if time.Now().After(deadline) {
-			e.t.Fatalf("claude of %s never recorded its spawn", id)
-		}
-		time.Sleep(5 * time.Millisecond)
+	var b []byte
+	lookUntil(e.t, "claude of "+id+" to record its spawn", func() bool {
+		var err error
+		b, err = os.ReadFile(path)
+		return err == nil
+	})
+	var sp fakeSpawn
+	if err := json.Unmarshal(b, &sp); err != nil {
+		e.t.Fatal(err)
 	}
+	return sp
 }
 
 // exit ends the thread's claude on its own: code 0 (/exit), 1 (a crash), or -1 (killed
@@ -308,17 +317,24 @@ func (e *env) sent() []map[string]any {
 // waitSent waits for a stdin line satisfying cond.
 func (e *env) waitSent(what string, cond func(map[string]any) bool) map[string]any {
 	e.t.Helper()
-	deadline := time.Now().Add(5 * time.Second)
+	// Nothing announces a line the fake read: look every 5 ms until the test ends.
+	said := time.Now()
 	for {
-		for _, m := range e.sent() {
+		sent := e.sent()
+		for _, m := range sent {
 			if cond(m) {
 				return m
 			}
 		}
-		if time.Now().After(deadline) {
-			e.t.Fatalf("never sent %s; sent %v", what, e.sent())
+		if time.Since(said) > time.Minute {
+			said = time.Now()
+			fmt.Fprintf(os.Stderr, "%s: still waiting for %s; sent %v\n", e.t.Name(), what, sent)
 		}
-		time.Sleep(5 * time.Millisecond)
+		select {
+		case <-time.After(5 * time.Millisecond):
+		case <-e.t.Context().Done():
+			e.t.Fatalf("the test ended waiting for %s; sent %v", what, sent)
+		}
 	}
 }
 
@@ -344,18 +360,44 @@ func (e *env) items(id string) ItemsSnapshot {
 }
 
 // waitItems waits until the thread's items satisfy cond.
+// No event says that items changed, so it looks every 5 ms until the test ends. A wait past a
+// minute says on stderr what it waits for and what the items are.
 func (e *env) waitItems(id, what string, cond func([]Item) bool) []Item {
 	e.t.Helper()
-	deadline := time.Now().Add(5 * time.Second)
+	said := time.Now()
 	for {
 		items := e.items(id).Items
 		if cond(items) {
 			return items
 		}
-		if time.Now().After(deadline) {
-			e.t.Fatalf("timed out waiting for %s; items:\n%s", what, describeItems(items))
+		if time.Since(said) > time.Minute {
+			said = time.Now()
+			fmt.Fprintf(os.Stderr, "%s: still waiting for %s; items:\n%s\n", e.t.Name(), what, describeItems(items))
 		}
-		time.Sleep(5 * time.Millisecond)
+		select {
+		case <-time.After(5 * time.Millisecond):
+		case <-e.t.Context().Done():
+			e.t.Fatalf("the test ended waiting for %s; items:\n%s", what, describeItems(items))
+		}
+	}
+}
+
+// lookUntil looks for cond every 5 ms until it holds, for what nothing announces. It has no
+// limit of its own: the test's end (go test's -timeout) is the guard for a hang, and after
+// each minute it says on stderr what it still waits for (docs/notes/slow-suite.md).
+func lookUntil(t *testing.T, what string, cond func() bool) {
+	t.Helper()
+	said := time.Now()
+	for !cond() {
+		if time.Since(said) > time.Minute {
+			said = time.Now()
+			fmt.Fprintf(os.Stderr, "%s: still waiting for %s\n", t.Name(), what)
+		}
+		select {
+		case <-time.After(5 * time.Millisecond):
+		case <-t.Context().Done():
+			t.Fatalf("the test ended waiting for %s", what)
+		}
 	}
 }
 

@@ -1,7 +1,6 @@
 package project
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -67,13 +66,6 @@ func rows(list []CompareChange) []string {
 	return out
 }
 
-func ctx20(t *testing.T) context.Context {
-	t.Helper()
-	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
-	t.Cleanup(cancel)
-	return ctx
-}
-
 // compareFixture is a project with a worktree on feat/x: committed on the branch, a
 // modified file, a rename, a binary and a removal; staged, one edit; unstaged, another;
 // and one untracked file.
@@ -99,7 +91,7 @@ func newCompareFixtureWith(t *testing.T, opts Options) compareFixture {
 	git(t, f.project, "commit", "-q", "-m", "base files")
 	git(t, f.project, "push", "-q")
 	h := startHarness(t, "", opts)
-	ctx := ctx20(t)
+	ctx := t.Context()
 	r, err := h.store.Register(ctx, f.project)
 	if err != nil {
 		t.Fatal(err)
@@ -124,7 +116,7 @@ func newCompareFixtureWith(t *testing.T, opts Options) compareFixture {
 
 func (f compareFixture) compare(t *testing.T, base, head DiffSource, paths ...string) WorktreeCompare {
 	t.Helper()
-	c, err := f.h.store.CompareWorktree(ctx20(t), CompareRequest{ProjectID: f.id, Path: f.path, Base: base, Head: head, Paths: paths})
+	c, err := f.h.store.CompareWorktree(t.Context(), CompareRequest{ProjectID: f.id, Path: f.path, Base: base, Head: head, Paths: paths})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -133,7 +125,7 @@ func (f compareFixture) compare(t *testing.T, base, head DiffSource, paths ...st
 
 func (f compareFixture) sides(t *testing.T, base, head DiffSource, file, oldPath string) CompareSides {
 	t.Helper()
-	c, err := f.h.store.CompareFile(ctx20(t), CompareFileRequest{ProjectID: f.id, Path: f.path, Base: base, Head: head, File: file, OldPath: oldPath})
+	c, err := f.h.store.CompareFile(t.Context(), CompareFileRequest{ProjectID: f.id, Path: f.path, Base: base, Head: head, File: file, OldPath: oldPath})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -181,7 +173,7 @@ func TestCompareWorktreeSources(t *testing.T) {
 // TestCompareWorktreeDefaultMatchesDetail: unset sources list what the Changes list did.
 func TestCompareWorktreeDefaultMatchesDetail(t *testing.T) {
 	f := newCompareFixture(t)
-	ctx := ctx20(t)
+	ctx := t.Context()
 	if err := f.h.store.Refresh(ctx, f.id); err != nil {
 		t.Fatal(err)
 	}
@@ -554,7 +546,7 @@ func TestCompareNoBaseAndUnborn(t *testing.T) {
 	git(t, dir, "init", "-q", "-b", "main", p)
 	writeFile(t, filepath.Join(p, "a.txt"), "a\n")
 	h := startHarness(t, "", Options{})
-	ctx := ctx20(t)
+	ctx := t.Context()
 	r, err := h.store.Register(ctx, p)
 	if err != nil {
 		t.Fatal(err)
@@ -586,7 +578,7 @@ func TestCompareNoBaseAndUnborn(t *testing.T) {
 // Each is its own call, and a project cannot reach another's worktree.
 func TestCompareSeveralCheckouts(t *testing.T) {
 	f := newCompareFixture(t)
-	ctx := ctx20(t)
+	ctx := t.Context()
 	second := filepath.Join(f.base, "second")
 	git(t, f.base, "init", "-q", "-b", "main", second)
 	writeFile(t, filepath.Join(second, "b.txt"), "b\n")
@@ -629,7 +621,7 @@ func TestCompareSeveralCheckouts(t *testing.T) {
 // path out of the checkout, and each refusal comes before git runs.
 func TestCompareRefusals(t *testing.T) {
 	f := newCompareFixture(t)
-	ctx := ctx20(t)
+	ctx := t.Context()
 	canary := filepath.Join(f.base, "canary")
 	refs := []struct{ name, ref string }{
 		{"empty", ""},
@@ -781,7 +773,7 @@ func TestCompareSymlinksStayInside(t *testing.T) {
 	}
 	done := make(chan sidesResult, 1)
 	go func() {
-		d, err := f.h.store.CompareFile(ctx20(t), CompareFileRequest{ProjectID: f.id, Path: f.path, Base: sourceRef("HEAD"), Head: sourceWorking, File: "pipe"})
+		d, err := f.h.store.CompareFile(t.Context(), CompareFileRequest{ProjectID: f.id, Path: f.path, Base: sourceRef("HEAD"), Head: sourceWorking, File: "pipe"})
 		done <- sidesResult{d, err}
 	}()
 	select {

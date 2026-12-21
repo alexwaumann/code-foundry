@@ -101,6 +101,11 @@ func parseShortstat(s string) (files, added, deleted int) {
 func gitCheckoutFacts(ctx context.Context, dir, defaultBranch string) (CheckoutFacts, bool) {
 	ctx, cancel := context.WithTimeout(ctx, checkoutFactsTimeout)
 	defer cancel()
+	return readCheckoutFacts(ctx, dir, defaultBranch)
+}
+
+// readCheckoutFacts is gitCheckoutFacts with no limit but ctx's.
+func readCheckoutFacts(ctx context.Context, dir, defaultBranch string) (CheckoutFacts, bool) {
 	git := func(args ...string) (string, bool) {
 		var out bytes.Buffer
 		cmd := exec.CommandContext(ctx, "git", append([]string{"-C", dir}, args...)...)

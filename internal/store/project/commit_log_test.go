@@ -12,7 +12,7 @@ import (
 
 func (f compareFixture) log(t *testing.T, base, head DiffSource, skip int) CommitLog {
 	t.Helper()
-	l, err := f.h.store.Log(ctx20(t), LogRequest{Skip: skip, CompareCommitsRequest: CompareCommitsRequest{ProjectID: f.id, Path: f.path, Base: base, Head: head}})
+	l, err := f.h.store.Log(t.Context(), LogRequest{Skip: skip, CompareCommitsRequest: CompareCommitsRequest{ProjectID: f.id, Path: f.path, Base: base, Head: head}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -21,7 +21,7 @@ func (f compareFixture) log(t *testing.T, base, head DiffSource, skip int) Commi
 
 func (f compareFixture) detail(t *testing.T, sha string) CommitDetail {
 	t.Helper()
-	c, err := f.h.store.Commit(ctx20(t), CompareCommitRequest{ProjectID: f.id, Path: f.path, SHA: sha})
+	c, err := f.h.store.Commit(t.Context(), CompareCommitRequest{ProjectID: f.id, Path: f.path, SHA: sha})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -96,7 +96,7 @@ func TestLogSides(t *testing.T) {
 		}
 	}
 	for ref, want := range map[string]error{"nope": ErrNotFound, "--all": ErrInvalidArgument, "main..HEAD": ErrInvalidArgument} {
-		_, err := f.h.store.Log(ctx20(t), LogRequest{CompareCommitsRequest: CompareCommitsRequest{ProjectID: f.id, Path: f.path, Base: sourceRef(ref), Head: sourceWorking}})
+		_, err := f.h.store.Log(t.Context(), LogRequest{CompareCommitsRequest: CompareCommitsRequest{ProjectID: f.id, Path: f.path, Base: sourceRef(ref), Head: sourceWorking}})
 		if !errors.Is(err, want) {
 			t.Errorf("%s: %v", ref, err)
 		}
@@ -137,7 +137,7 @@ func TestCommitDetail(t *testing.T) {
 	blob := git(t, f.path, "rev-parse", "HEAD:keep.txt")
 	for sha, want := range map[string]error{"": ErrInvalidArgument, "HEAD": ErrInvalidArgument, head[:12]: ErrInvalidArgument, "--output=x": ErrInvalidArgument,
 		strings.Repeat("0", 40): ErrNotFound, blob: ErrNotFound} {
-		if _, err := f.h.store.Commit(ctx20(t), CompareCommitRequest{ProjectID: f.id, Path: f.path, SHA: sha}); !errors.Is(err, want) {
+		if _, err := f.h.store.Commit(t.Context(), CompareCommitRequest{ProjectID: f.id, Path: f.path, SHA: sha}); !errors.Is(err, want) {
 			t.Errorf("%q: %v", sha, err)
 		}
 	}

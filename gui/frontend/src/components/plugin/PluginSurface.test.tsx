@@ -2,7 +2,7 @@ import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from "@/component
 import { PluginTabItems } from "./PluginTabItems";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { Code, ConnectError } from "@connectrpc/connect";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { PageCallFailureSchema } from "@/gen/codefoundry/v1/plugin_pb";
 import type { CommandView } from "@/api/command";
 import { documentFetch } from "@/api/documentFetch";
@@ -330,6 +330,11 @@ describe("a plugin's intents", () => {
 });
 
 describe("custom plugin pages", () => {
+  // A window dialog is lazy (PluginPageBody's WindowPrompt). Imported here, its module is
+  // loaded before a test asks for one, which then shows at once instead of after the import.
+  beforeAll(async () => {
+    await import("./WindowPrompt");
+  });
   const messages: Record<string, unknown>[] = [];
   const html = "<p>Custom content</p>";
   const update = (version: number, document = html) => pageAt(version, { html: document, model: { data: "</script>" } });

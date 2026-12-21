@@ -4,6 +4,8 @@ import (
 	"errors"
 	"testing"
 	"time"
+
+	"github.com/alexwaumann/code-foundry/internal/bus"
 )
 
 // Mark as unread against every way the thread may be seen afterwards (unread.go): it is
@@ -62,6 +64,9 @@ func TestMarkUnread(t *testing.T) {
 			e, att := attendedEnv(t, true)
 			s := e.create(CreateOptions{InitialPrompt: "a table please"})
 			cancels := []func(){openViewer(t, e, s.ID)}
+			// sent hears the thread from just before a send: the turn it starts can be over
+			// before a wait for it begins (the new process answers its first prompt).
+			var sent *bus.Subscription[Event]
 			e.waitItems(s.ID, "turn end", hasTurnEnd)
 			e.waitFor(s.ID, "the first turn seen", isIdleStatus)
 			for _, st := range tt.steps {
@@ -101,6 +106,8 @@ func TestMarkUnread(t *testing.T) {
 				case leave:
 					setAttended(e, att, false)
 				case send:
+					sent = bus.Subscribe[Event](e.bus, 1024)
+					defer sent.Close()
 					if _, err := e.m.Send(e.ctx(), s.ID, Message{Text: "another table"}); err != nil {
 						t.Fatal(err)
 					}
@@ -121,7 +128,15 @@ func TestMarkUnread(t *testing.T) {
 				case isIdle:
 					e.waitFor(s.ID, "seen (idle)", isIdleStatus)
 				case isWorking:
-					e.waitFor(s.ID, "working", func(s Thread) bool { return s.Status == StatusBusy })
+					for working := false; !working; {
+						select {
+						case ev := <-sent.C():
+							u, ok := ev.(Updated)
+							working = ok && u.Thread.ID == s.ID && u.Thread.Status == StatusBusy
+						case <-t.Context().Done():
+							t.Fatal("the test ended before the message started a turn")
+						}
+					}
 				}
 			}
 		})

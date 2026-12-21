@@ -97,6 +97,7 @@ type answer struct {
 type Broker struct {
 	timeout time.Duration
 	maxPNG  int
+	after   func(time.Duration) <-chan time.Time // nil: a timer of its own
 
 	mu      sync.Mutex
 	cap     *capturer
@@ -108,6 +109,12 @@ type Option func(*Broker)
 
 // WithTimeout sets how long Shoot waits for the answer (tests).
 func WithTimeout(d time.Duration) Option { return func(b *Broker) { b.timeout = d } }
+
+// WithClock sets what Shoot waits on for its limit (tests): after(d) delivers once d has
+// passed, as time.After does. A nil channel never delivers.
+func WithClock(after func(time.Duration) <-chan time.Time) Option {
+	return func(b *Broker) { b.after = after }
+}
 
 // WithMaxPNG sets the size cap on a PNG (tests).
 func WithMaxPNG(n int) Option { return func(b *Broker) { b.maxPNG = n } }
@@ -183,8 +190,14 @@ func (b *Broker) Shoot(ctx context.Context, req *v1.ShotRequest) (Result, error)
 		b.mu.Unlock()
 	}()
 
-	t := time.NewTimer(wait)
-	defer t.Stop()
+	var limit <-chan time.Time
+	if b.after != nil {
+		limit = b.after(wait)
+	} else {
+		t := time.NewTimer(wait)
+		defer t.Stop()
+		limit = t.C
+	}
 	select {
 	case a := <-w.res:
 		return a.res, a.err
@@ -196,7 +209,7 @@ func (b *Broker) Shoot(ctx context.Context, req *v1.ShotRequest) (Result, error)
 		default:
 			return Result{}, ErrGone
 		}
-	case <-t.C:
+	case <-limit:
 		return Result{}, ErrTimeout
 	case <-ctx.Done():
 		return Result{}, ctx.Err()

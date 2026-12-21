@@ -351,7 +351,7 @@ it("shows a page what an operation did by the time it has finished, and that a b
   expect((await refs()).items.map((r) => r.name).filter((name) => name.endsWith("release/v0.3"))).toEqual([]);
   expect((await row()).status?.upstream).toMatchObject({ name: "origin/release/v0.3", gone: true });
   stop.abort();
-}, 10_000);
+});
 
 it("compares a checkout for a page and refuses what changed since", async () => {
   const { world, query: ask, read: askOnce, failure: fails } = trustedPage();

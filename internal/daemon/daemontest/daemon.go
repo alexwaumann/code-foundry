@@ -72,6 +72,11 @@ func Start(t *testing.T, github func(*gh.Options)) *Daemon {
 		// Should a real gh be run all the same, it has no login and no way out.
 		"GH_CONFIG_DIR": filepath.Join(root, "no-login"), "GH_TOKEN": "", "GITHUB_TOKEN": "", "HTTPS_PROXY": "http://127.0.0.1:1",
 		"CF_FAKE_CLAUDE": filepath.Join(d.Claude, "turns.jsonl"), "CF_FAKE_CLAUDE_MCP": filepath.Join(testdata, "mcp.jsonl"),
+		// The plugin and skill registries refresh on the update tick, 30 s after the daemon
+		// starts. A story that took that long on a busy machine had the refresh land inside
+		// whatever action ran then, which then changed skill.registries or skill.installed
+		// without saying so. No story is about the tick: it comes after the story.
+		"CODE_FOUNDRY_UPDATE_DELAY": "24h",
 	} {
 		t.Setenv(k, v)
 	}

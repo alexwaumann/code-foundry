@@ -25,10 +25,20 @@ func next(t *testing.T, reqs <-chan *v1.ShotRequest) *v1.ShotRequest {
 	select {
 	case r := <-reqs:
 		return r
-	case <-time.After(time.Second):
-		t.Fatal("no request reached the capturer")
+	case <-t.Context().Done():
+		t.Fatal("the test ended before a request reached the capturer")
 		return nil
 	}
+}
+
+// The broker's clock in a test, so a slow machine cannot run past a limit: never ends no
+// wait, now ends each at once.
+func never(time.Duration) <-chan time.Time { return nil }
+
+func now(time.Duration) <-chan time.Time {
+	c := make(chan time.Time, 1)
+	c <- time.Time{}
+	return c
 }
 
 func TestShoot(t *testing.T) {
@@ -36,6 +46,7 @@ func TestShoot(t *testing.T) {
 		name string
 		// capture plays the capturer: it gets the broker, its requests and its disconnect.
 		capture func(t *testing.T, b *Broker, reqs <-chan *v1.ShotRequest, disconnect func())
+		clock   func(time.Duration) <-chan time.Time // nil: never
 		noCap   bool
 		want    Result
 		wantErr error
@@ -55,7 +66,8 @@ func TestShoot(t *testing.T) {
 				t.Errorf("publish: %v", err)
 			}
 		}, wantErr: &CaptureError{Reason: "the surface sent no view"}},
-		{name: "timeout", capture: func(t *testing.T, _ *Broker, reqs <-chan *v1.ShotRequest, _ func()) { next(t, reqs) }, wantErr: ErrTimeout},
+		// The clock ends the wait at once, and the capturer never answers.
+		{name: "timeout", clock: now, capture: func(*testing.T, *Broker, <-chan *v1.ShotRequest, func()) {}, wantErr: ErrTimeout},
 		{name: "oversize PNG fails the publish and the shot", capture: func(t *testing.T, b *Broker, reqs <-chan *v1.ShotRequest, _ func()) {
 			if err := b.Publish(pub(next(t, reqs).GetId(), png(2000), "", 10)); !errors.Is(err, ErrTooLarge) {
 				t.Errorf("publish: %v, want ErrTooLarge", err)
@@ -78,7 +90,11 @@ func TestShoot(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			b := New(WithTimeout(300*time.Millisecond), WithMaxPNG(1024))
+			clock := tt.clock
+			if clock == nil {
+				clock = never
+			}
+			b := New(WithClock(clock), WithMaxPNG(1024))
 			if !tt.noCap {
 				reqs, _, disconnect := b.Connect()
 				t.Cleanup(disconnect)
@@ -103,13 +119,12 @@ func TestShoot(t *testing.T) {
 }
 
 // A page check is answered by its report, with or without a PNG, and waits its settle time
-// on top of the broker's own.
+// on top of the broker's own: the test's clock is asked for that wait, and never ends it.
 func TestShootPageCheck(t *testing.T) {
 	report := &v1.PageCheckReport{Loaded: true, Height: 312, Problems: []*v1.PageCheckProblem{{Kind: "script", Message: "x is not defined"}}}
 	tests := []struct {
 		name    string
 		answer  func(id string) *v1.PublishShotRequest
-		delay   time.Duration
 		want    Result
 		wantErr error
 	}{
@@ -128,14 +143,17 @@ func TestShootPageCheck(t *testing.T) {
 		{name: "the app's reason", answer: func(id string) *v1.PublishShotRequest {
 			return &v1.PublishShotRequest{Id: id, Error: "the page window is gone"}
 		}, wantErr: &CaptureError{Reason: "the page window is gone"}},
-		// Past the broker's 200 ms, within its 200 ms plus the 400 ms settle.
-		{name: "waits the settle time longer", delay: 350 * time.Millisecond, answer: func(id string) *v1.PublishShotRequest {
-			return &v1.PublishShotRequest{Id: id, PageReport: report}
-		}, want: Result{PageReport: report}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			b := New(WithTimeout(200*time.Millisecond), WithMaxPNG(1024))
+			// The broker's 200 ms and the page's 400 ms settle time.
+			clock := func(d time.Duration) <-chan time.Time {
+				if d != 600*time.Millisecond {
+					t.Errorf("waits %s, want 600ms", d)
+				}
+				return nil
+			}
+			b := New(WithTimeout(200*time.Millisecond), WithClock(clock), WithMaxPNG(1024))
 			reqs, _, disconnect := b.Connect()
 			t.Cleanup(disconnect)
 			go func() {
@@ -143,7 +161,6 @@ func TestShootPageCheck(t *testing.T) {
 				if r.GetPage().GetPath() != "/p/board.html" {
 					t.Errorf("request %v", r)
 				}
-				time.Sleep(tt.delay)
 				_ = b.Publish(tt.answer(r.GetId()))
 			}()
 			got, err := b.Shoot(context.Background(), &v1.ShotRequest{Width: 720, Height: 2400, Page: &v1.PageShot{Path: "/p/board.html", SettleMs: 400}})
@@ -171,7 +188,8 @@ func TestPublishUnknownID(t *testing.T) {
 			t.Errorf("Publish(%q) = %v, want ErrUnknownID", id, err)
 		}
 	}
-	// A late answer to a shot that timed out finds no one.
+	// A late answer to a shot that timed out finds no one. The broker's own timer: nothing
+	// answers in time, however slow the machine.
 	b = New(WithTimeout(20 * time.Millisecond))
 	reqs, _, disconnect := b.Connect()
 	defer disconnect()
@@ -185,7 +203,7 @@ func TestPublishUnknownID(t *testing.T) {
 
 // Two shots at once each get their own answer, whatever order the capturer answers in.
 func TestTwoShotsAtOnce(t *testing.T) {
-	b := New(WithTimeout(2 * time.Second))
+	b := New(WithClock(never))
 	reqs, _, disconnect := b.Connect()
 	defer disconnect()
 	var wg sync.WaitGroup
@@ -217,7 +235,7 @@ func TestTwoShotsAtOnce(t *testing.T) {
 }
 
 func TestBusyAndCancelled(t *testing.T) {
-	b := New(WithTimeout(time.Second))
+	b := New(WithClock(never))
 	_, _, disconnect := b.Connect()
 	defer disconnect()
 	ctx, cancel := context.WithCancel(context.Background())

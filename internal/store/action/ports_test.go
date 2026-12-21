@@ -268,20 +268,18 @@ func fastPorts(t *testing.T) {
 	t.Cleanup(func() { portBurst, portEvery, portGap = burst, every, gap })
 }
 
-// waitPorts waits for an event of the run with ports (none: an update with none).
+// waitPorts waits for an event of the run with ports (none: an update with none). The
+// probe is certain to bring it, a real one too, however slow the machine: go test's
+// -timeout guards a hang (docs/notes/slow-suite.md).
 func waitPorts(t *testing.T, sub *bus.Subscription[Event], id string, want ...int) Run {
 	t.Helper()
-	deadline := time.After(10 * time.Second)
-	for {
-		select {
-		case ev := <-sub.C():
-			if e, ok := ev.(RunUpdated); ok && e.Run.ID == id && slices.Equal(e.Run.Ports, want) {
-				return e.Run
-			}
-		case <-deadline:
-			t.Fatalf("no RunUpdated with ports %v", want)
+	for ev := range sub.C() {
+		if e, ok := ev.(RunUpdated); ok && e.Run.ID == id && slices.Equal(e.Run.Ports, want) {
+			return e.Run
 		}
 	}
+	t.Fatalf("the events ended before a RunUpdated with ports %v", want)
+	return Run{}
 }
 
 // settle waits for n more probes.

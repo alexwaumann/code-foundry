@@ -212,7 +212,7 @@ afterEach(() => {
   setUserThemes([], false);
 });
 
-describe("the list", { timeout: 30_000 }, () => {
+describe("the list", () => {
   it("Choose… opens on its slot: that scheme's themes, the slot's theme current, the slot in use badged", () => {
     open("light", "settings");
     expect(screen.getByTestId("themes-slot-light").getAttribute("aria-pressed")).toBe("true");
@@ -435,7 +435,7 @@ describe("the list", { timeout: 30_000 }, () => {
   });
 });
 
-describe("Customise and Delete", { timeout: 30_000 }, () => {
+describe("Customise and Delete", () => {
   it("Customise copies into Yours, previews the copy and opens the editor on it; again, the unsaved copy goes first", async () => {
     open();
     // A curated theme has no Delete.
@@ -509,7 +509,7 @@ describe("Customise and Delete", { timeout: 30_000 }, () => {
 });
 
 // These tests click through many views; under load they outlast the 5 s default.
-describe("the editor", { timeout: 30_000 }, () => {
+describe("the editor", () => {
   it("Escape with edits asks, and Escape on the question cancels only it; clean, Escape leaves the editor, then the page", async () => {
     await editOceanDusk();
     setBase("accent", "#ff00ff");
@@ -615,7 +615,7 @@ describe("the editor", { timeout: 30_000 }, () => {
   });
 });
 
-describe("Ask the model", { timeout: 30_000 }, () => {
+describe("Ask the model", () => {
   it("starts a thread with the description from the Themes page and closes the page", async () => {
     open();
     fireEvent.click(screen.getByTestId("themes-ask"));

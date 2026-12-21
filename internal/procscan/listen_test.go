@@ -1,8 +1,7 @@
 package procscan
 
 import (
-	"context"
-	"fmt"
+	"bufio"
 	"net"
 	"os/exec"
 	"reflect"
@@ -64,6 +63,15 @@ func TestPorts(t *testing.T) {
 	}
 }
 
+// liftLsofLimit lifts lsof's limit for a test that is not about it: a starved machine passes it
+// (docs/notes/slow-suite.md), and go test's -timeout guards a hang. No test here runs in parallel.
+func liftLsofLimit(t *testing.T) {
+	t.Helper()
+	limit := lsofTimeout
+	lsofTimeout = time.Hour
+	t.Cleanup(func() { lsofTimeout = limit })
+}
+
 // ListeningIn finds a child's listening socket by its process group; Stdouts reads its
 // standard output; Children lists it.
 func TestListeningInLive(t *testing.T) {
@@ -77,23 +85,26 @@ func TestListeningInLive(t *testing.T) {
 	if err != nil {
 		t.Skip("no python3")
 	}
-	cmd := exec.Command(py, "-c", "import socket,time;s=socket.socket();s.bind(('127.0.0.1',"+strconv.Itoa(port)+"));s.listen();time.sleep(30)")
+	// The child says it listens once it does, and lives until the cleanup kills it.
+	cmd := exec.Command(py, "-c", "import socket,time;s=socket.socket();s.bind(('127.0.0.1',"+strconv.Itoa(port)+"));s.listen();print('listening',flush=True);time.sleep(3600)")
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	said, err := cmd.StdoutPipe()
+	if err != nil {
+		t.Fatal(err)
+	}
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = cmd.Process.Kill(); _ = cmd.Wait() })
+	if line, err := bufio.NewReader(said).ReadString('\n'); err != nil || line != "listening\n" {
+		t.Fatalf("the child said %q, %v; want listening", line, err)
+	}
+	liftLsofLimit(t)
 	pgid := cmd.Process.Pid
-	ctx := context.Background()
-	var got map[int][]Listener
-	for range 50 {
-		if got, err = ListeningIn(ctx, []int{pgid, 999999}); err != nil {
-			t.Fatal(err)
-		}
-		if len(got[pgid]) > 0 {
-			break
-		}
-		time.Sleep(100 * time.Millisecond)
+	ctx := t.Context()
+	got, err := ListeningIn(ctx, []int{pgid, 999999})
+	if err != nil {
+		t.Fatal(err)
 	}
 	if ps := Ports(got[pgid]); !slices.Equal(ps, []int{port}) {
 		t.Fatalf("ports of %d = %v, want [%d] (%v)", pgid, ps, port, got)
@@ -181,8 +192,10 @@ func TestListeningUnderLive(t *testing.T) {
 	}
 	port := ln.Addr().(*net.TCPAddr).Port
 	ln.Close()
-	listener := "import socket,time;s=socket.socket();s.bind(('127.0.0.1'," + strconv.Itoa(port) + "));s.listen();time.sleep(30)"
-	parent := "import subprocess,sys,time;p=subprocess.Popen([sys.executable,'-c'," + strconv.Quote(listener) + "],start_new_session=True);print(p.pid,flush=True);time.sleep(30)"
+	// The child says it listens once it does, on the parent's output, which says the child's pid;
+	// both live until the cleanup kills them.
+	listener := "import socket,time;s=socket.socket();s.bind(('127.0.0.1'," + strconv.Itoa(port) + "));s.listen();print('listening',flush=True);time.sleep(3600)"
+	parent := "import subprocess,sys,time;p=subprocess.Popen([sys.executable,'-c'," + strconv.Quote(listener) + "],start_new_session=True);print(p.pid,flush=True);time.sleep(3600)"
 	cmd := exec.Command(py, "-c", parent)
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	out, err := cmd.StdoutPipe()
@@ -193,22 +206,25 @@ func TestListeningUnderLive(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = cmd.Process.Kill(); _ = cmd.Wait() })
-	var child int
-	if _, err := fmt.Fscan(out, &child); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = syscall.Kill(-child, syscall.SIGKILL) })
-	root := cmd.Process.Pid
-	ctx := context.Background()
-	var got map[int][]Listener
-	for range 50 {
-		if got, err = ListeningUnder(ctx, []int{root, 999999}); err != nil {
+	said := bufio.NewScanner(out)
+	child, listening := 0, false
+	for (child == 0 || !listening) && said.Scan() {
+		if said.Text() == "listening" {
+			listening = true
+		} else if child, err = strconv.Atoi(said.Text()); err != nil {
 			t.Fatal(err)
 		}
-		if len(got[root]) > 0 {
-			break
-		}
-		time.Sleep(100 * time.Millisecond)
+	}
+	if child == 0 || !listening {
+		t.Fatalf("the parent said no pid or the child did not listen: %v", said.Err())
+	}
+	t.Cleanup(func() { _ = syscall.Kill(-child, syscall.SIGKILL) })
+	liftLsofLimit(t)
+	root := cmd.Process.Pid
+	ctx := t.Context()
+	got, err := ListeningUnder(ctx, []int{root, 999999})
+	if err != nil {
+		t.Fatal(err)
 	}
 	if ps := Ports(got[root]); !slices.Equal(ps, []int{port}) {
 		t.Fatalf("ports under %d = %v, want [%d] (%v)", root, ps, port, got)

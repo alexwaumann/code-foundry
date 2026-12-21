@@ -311,17 +311,7 @@ func TestSearchWritePath(t *testing.T) {
 // waitHits searches until the hits are want (a fork's copy is written after its spawn).
 func (e *env) waitHits(q SearchQuery, want []string) {
 	e.t.Helper()
-	deadline := time.Now().Add(5 * time.Second)
-	for {
-		got := hitsOf(e.search(q))
-		if slices.Equal(got, want) {
-			return
-		}
-		if time.Now().After(deadline) {
-			e.t.Fatalf("hits %q, want %q", got, want)
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
+	lookUntil(e.t, fmt.Sprintf("hits %q", want), func() bool { return slices.Equal(hitsOf(e.search(q)), want) })
 }
 
 // A fork's copies keep their item ids: one hit per item, under the oldest thread holding

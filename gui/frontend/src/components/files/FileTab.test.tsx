@@ -1078,6 +1078,11 @@ describe("find in the file", () => {
 });
 
 describe("previews", () => {
+  // The patch body is lazy (previews/kinds/patch.tsx). Imported here, its module is loaded
+  // before a test opens a patch, which then shows at once instead of after the import.
+  beforeAll(async () => {
+    await import("./previews/PatchBody");
+  });
   const W = "/Users/me/w";
   const SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512"/>\n';
   const tab = () => screen.getByTestId("file-tab");

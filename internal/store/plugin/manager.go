@@ -91,8 +91,9 @@ type Options struct {
 	Threads   OwnedThreads
 	Terminals OwnedTerminals
 	// EnvWait bounds how long a spawn waits for a starting plugin's session environment
-	// (environment.go; default DefaultEnvWait).
-	EnvWait time.Duration
+	// (environment.go; default DefaultEnvWait). EnvSettle is how long after initialized a
+	// starting plugin counts as having had its chance to push (default envSettle).
+	EnvWait, EnvSettle time.Duration
 
 	// Timing; zero values take the defaults above.
 	InitTimeout, PingInterval, PingTimeout, ShutdownTimeout, KillGrace time.Duration

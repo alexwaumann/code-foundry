@@ -142,17 +142,13 @@ func (e *env) setMode(pkg, mode string) {
 // wait polls the snapshot until cond holds for the plugin.
 func (e *env) wait(name string, what string, cond func(p plugin.Plugin) bool) plugin.Plugin {
 	e.t.Helper()
-	deadline := time.Now().Add(15 * time.Second)
-	for {
-		p, ok := e.m.Snapshot().Plugin(name)
-		if ok && cond(p) {
-			return p
-		}
-		if time.Now().After(deadline) {
-			e.t.Fatalf("%s: waiting for %s; last: state=%s err=%q", name, what, p.State, p.LastError)
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
+	var p plugin.Plugin
+	lookUntil(e.t, name+": "+what, func() bool {
+		var ok bool
+		p, ok = e.m.Snapshot().Plugin(name)
+		return ok && cond(p)
+	})
+	return p
 }
 
 func (e *env) waitState(name string, s plugin.State) plugin.Plugin {

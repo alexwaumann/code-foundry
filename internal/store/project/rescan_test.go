@@ -99,11 +99,12 @@ func (h *harness) settle() {
 		}
 		return true
 	}
-	deadline := time.Now().Add(20 * time.Second)
+	// Nothing announces it, so this looks until the test ends.
 	for !idle() {
-		if time.Now().After(deadline) {
+		select {
+		case <-h.t.Context().Done():
 			h.t.Fatal("the store did not settle")
+		case <-time.After(5 * time.Millisecond):
 		}
-		time.Sleep(5 * time.Millisecond)
 	}
 }

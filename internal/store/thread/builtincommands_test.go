@@ -2,6 +2,7 @@ package thread
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"slices"
 	"sync/atomic"
@@ -120,13 +121,7 @@ func TestBuiltinSlashCommands(t *testing.T) {
 
 func waitSpawns(t *testing.T, e *env, n int) {
 	t.Helper()
-	deadline := time.Now().Add(10 * time.Second)
-	for e.spawnCount() < n {
-		if time.Now().After(deadline) {
-			t.Fatalf("timed out waiting for %d processes; have %d", n, e.spawnCount())
-		}
-		time.Sleep(5 * time.Millisecond)
-	}
+	lookUntil(t, fmt.Sprintf("%d processes", n), func() bool { return e.spawnCount() >= n })
 }
 
 // A Claude that refuses --safe-mode is asked without it, and its skills are left out.

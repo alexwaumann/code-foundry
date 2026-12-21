@@ -355,7 +355,7 @@ func TestWorktreeDetailConflicts(t *testing.T) {
 func TestWorktreeDetailForgotten(t *testing.T) {
 	f := newFixture(t)
 	h := startHarness(t, "", Options{})
-	ctx := ctx20(t)
+	ctx := t.Context()
 	r, err := h.store.Register(ctx, f.project)
 	if err != nil {
 		t.Fatal(err)

@@ -66,9 +66,10 @@ func (c *manualClock) Advance(d time.Duration) {
 
 // waitDrained waits until subscriber's wake queue is gone: everything queued for it was
 // delivered (drain ends the queue once it is empty).
+// Nothing tells of the queue's end, so it looks again every few milliseconds; go test's
+// timeout guards one that never ends.
 func (e *env) waitDrained(subscriber string) {
 	e.t.Helper()
-	deadline := time.Now().Add(5 * time.Second)
 	for {
 		e.m.subs.mu.Lock()
 		_, queued := e.m.subs.queues[subscriber]
@@ -76,9 +77,10 @@ func (e *env) waitDrained(subscriber string) {
 		if !queued {
 			return
 		}
-		if time.Now().After(deadline) {
-			e.t.Fatalf("timed out waiting for %s's wakes to be delivered", subscriber)
+		select {
+		case <-e.t.Context().Done():
+			e.t.Fatalf("%s's wakes were not delivered", subscriber)
+		case <-time.After(5 * time.Millisecond):
 		}
-		time.Sleep(5 * time.Millisecond)
 	}
 }

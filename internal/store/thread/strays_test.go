@@ -1,6 +1,7 @@
 package thread
 
 import (
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -169,13 +170,7 @@ func running(pid int) bool {
 
 func waitGone(t *testing.T, pid int, what string) {
 	t.Helper()
-	deadline := time.Now().Add(StrayGrace + 5*time.Second)
-	for running(pid) {
-		if time.Now().After(deadline) {
-			t.Fatalf("%s (pid %d) is still running", what, pid)
-		}
-		time.Sleep(50 * time.Millisecond)
-	}
+	lookUntil(t, fmt.Sprintf("%s (pid %d) to end", what, pid), func() bool { return !running(pid) })
 }
 
 // TestArchiveAndRemoveStopStrays: a server a thread's Bash call left in the background

@@ -95,6 +95,7 @@ func TestGroupMemberArchiveFailed(t *testing.T) {
 		t.Fatalf("%d wakes while one works", n)
 	}
 	b.setStep(b.kids[2].ID, finished)
+	b.endWindow()
 	items := b.waitItems(b.parent.ID, "the group's wake", func(items []Item) bool { return len(wakes(items)) > 0 })
 	w := wakes(items)[0]
 	if strings.Contains(w.WakeTitle, "was archived") {

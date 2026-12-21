@@ -28,7 +28,7 @@ func headSHAOf(t *testing.T, dir string) string {
 }
 
 func TestLocalDiff(t *testing.T) {
-	ctx := ctx20(t)
+	ctx := t.Context()
 	f := newFixture(t)
 	writeFile(t, filepath.Join(f.project, "keep.txt"), "one\ntwo\nthree\n")
 	writeFile(t, filepath.Join(f.project, "old-name.txt"), "a\nb\nc\nd\ne\nf\ng\nh\n")
@@ -138,7 +138,7 @@ func TestLocalDiff(t *testing.T) {
 }
 
 func TestLocalDiffMultipleClones(t *testing.T) {
-	ctx := ctx20(t)
+	ctx := t.Context()
 	f1 := newFixture(t)
 	f2 := newFixture(t)
 	setGitHubOrigin(t, f1.project, "acme/multi")
@@ -168,7 +168,7 @@ func TestLocalDiffMultipleClones(t *testing.T) {
 }
 
 func TestLocalCommitFile(t *testing.T) {
-	ctx := ctx20(t)
+	ctx := t.Context()
 	f := newFixture(t)
 	writeFile(t, filepath.Join(f.project, "README.md"), "# hello\n")
 	if err := os.MkdirAll(filepath.Join(f.project, "dir"), 0o755); err != nil {
@@ -232,7 +232,7 @@ func TestLocalCommitFile(t *testing.T) {
 }
 
 func TestLocalPRPartialCloneFallback(t *testing.T) {
-	ctx := ctx20(t)
+	ctx := t.Context()
 	root, err := filepath.EvalSymlinks(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
@@ -276,7 +276,7 @@ func TestLocalPRPartialCloneFallback(t *testing.T) {
 }
 
 func TestLocalPRShallowCloneFallback(t *testing.T) {
-	ctx := ctx20(t)
+	ctx := t.Context()
 	root, err := filepath.EvalSymlinks(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
@@ -315,7 +315,7 @@ func TestLocalPRShallowCloneFallback(t *testing.T) {
 }
 
 func TestLocalPRDiffIgnoresGitAttributesMinusDiff(t *testing.T) {
-	ctx := ctx20(t)
+	ctx := t.Context()
 	root, err := filepath.EvalSymlinks(t.TempDir())
 	if err != nil {
 		t.Fatal(err)

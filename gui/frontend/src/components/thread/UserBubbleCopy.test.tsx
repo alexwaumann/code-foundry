@@ -69,9 +69,7 @@ describe("a user message's Copy", () => {
     await waitFor(
       () => {
         expect(copyBtn()?.getAttribute("aria-label")).toBe("Copy prompt");
-      },
-      { timeout: 3000 },
-    );
+      });
     expect(copyBtn()?.hasAttribute("data-copied")).toBe(false);
   });
 

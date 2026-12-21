@@ -52,6 +52,9 @@ type Project struct {
 	// beforeUnregister runs before Unregister forgets a project (WithBeforeUnregister);
 	// nil is nothing.
 	beforeUnregister func(ctx context.Context, projectID string)
+	// afterUnregister runs once Unregister forgot a project, before it replies
+	// (WithAfterUnregister); nil is nothing.
+	afterUnregister func(ctx context.Context, projectID string)
 }
 
 var _ codefoundryv1connect.ProjectServiceHandler = (*Project)(nil)
@@ -111,6 +114,15 @@ func (h *Project) WithBeforeUnregister(f func(ctx context.Context, projectID str
 	return h
 }
 
+// WithAfterUnregister sets what runs once Unregister forgot a project, before it replies:
+// the daemon has the other stores let go of it (its actions and runs, its place in
+// workspaces), so the reply shows them without it. They also follow the project store's
+// event, which covers a project gone any other way.
+func (h *Project) WithAfterUnregister(f func(ctx context.Context, projectID string)) *Project {
+	h.afterUnregister = f
+	return h
+}
+
 // Unregister forgets a project.
 func (h *Project) Unregister(ctx context.Context, req *connect.Request[v1.UnregisterProjectRequest]) (*connect.Response[v1.UnregisterProjectResponse], error) {
 	if h.beforeUnregister != nil {
@@ -118,6 +130,9 @@ func (h *Project) Unregister(ctx context.Context, req *connect.Request[v1.Unregi
 	}
 	if err := h.projects.Unregister(ctx, req.Msg.GetId()); err != nil {
 		return nil, projectError(err)
+	}
+	if h.afterUnregister != nil {
+		h.afterUnregister(ctx, req.Msg.GetId())
 	}
 	return connect.NewResponse(&v1.UnregisterProjectResponse{}), nil
 }

@@ -286,8 +286,8 @@ func waitErr(t *testing.T, what string, ch <-chan error) error {
 	select {
 	case err := <-ch:
 		return err
-	case <-time.After(5 * time.Second):
-		t.Fatalf("%s never returned", what)
+	case <-t.Context().Done():
+		t.Fatalf("the test ended before %s returned", what)
 		return nil
 	}
 }

@@ -163,19 +163,11 @@ func firstThread(t *testing.T, e *env) Thread {
 
 func waitNamerCalled(t *testing.T, e *env) {
 	t.Helper()
-	deadline := time.Now().Add(5 * time.Second)
-	for {
+	lookUntil(t, "the namer to be called", func() bool {
 		e.mu.Lock()
-		n := len(e.named)
-		e.mu.Unlock()
-		if n > 0 {
-			return
-		}
-		if time.Now().After(deadline) {
-			t.Fatal("the namer was never called")
-		}
-		time.Sleep(5 * time.Millisecond)
-	}
+		defer e.mu.Unlock()
+		return len(e.named) > 0
+	})
 }
 
 func TestProvisionalName(t *testing.T) {

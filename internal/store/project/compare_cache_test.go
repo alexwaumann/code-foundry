@@ -53,7 +53,7 @@ func TestLRUCacheBoundsAndEviction(t *testing.T) {
 
 func TestCatFilePoolRestartIdleReapAndClose(t *testing.T) {
 	f := newCompareFixture(t)
-	ctx := ctx20(t)
+	ctx := t.Context()
 	pool := f.h.store.catFiles
 	if pool == nil {
 		t.Fatal("expected catFilePool to be enabled for default ExecRunner")
@@ -126,7 +126,7 @@ func TestCatFilePoolRestartIdleReapAndClose(t *testing.T) {
 func TestCompareCachesImmutableAndDefensiveCopies(t *testing.T) {
 	cr := &countingRunner{next: ExecRunner{}, n: map[string]int{}}
 	f := newCompareFixtureWith(t, Options{Runner: cr})
-	ctx := ctx20(t)
+	ctx := t.Context()
 	baseSHA := git(t, f.path, "rev-parse", "origin/main")
 	headSHA := git(t, f.path, "rev-parse", "HEAD")
 
@@ -213,7 +213,7 @@ func TestCompareWorktreeSkipsRedundantLsFilesAndReusesLineMemo(t *testing.T) {
 	f := newFixture(t)
 	cr := &countingRunner{next: ExecRunner{}, n: map[string]int{}}
 	h := startHarness(t, "", Options{Runner: cr, WorktreeRoot: filepath.Join(f.base, "wt")})
-	ctx := ctx20(t)
+	ctx := t.Context()
 	r, err := h.store.Register(ctx, f.project)
 	if err != nil {
 		t.Fatal(err)
@@ -310,7 +310,7 @@ func TestListRefsCacheAndInvalidation(t *testing.T) {
 	f := newFixture(t)
 	cr := &countingRunner{next: ExecRunner{}, n: map[string]int{}}
 	h := startHarness(t, "", Options{Runner: cr, WorktreeRoot: filepath.Join(f.base, "wt")})
-	ctx := ctx20(t)
+	ctx := t.Context()
 	r, err := h.store.Register(ctx, f.project)
 	if err != nil {
 		t.Fatal(err)
@@ -466,7 +466,7 @@ func TestActiveWorktreeTreeDebounceWindow(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = store.Close() })
-	ctx := ctx20(t)
+	ctx := t.Context()
 	r, err := store.Register(ctx, f.project)
 	if err != nil {
 		t.Fatal(err)
@@ -541,7 +541,7 @@ func TestCatFilePoolFallbackWhenGitLacksBatchCommandZ(t *testing.T) {
 		Runner:       ExecRunner{Git: shim},
 		WorktreeRoot: filepath.Join(f.base, "wt"),
 	})
-	ctx := ctx20(t)
+	ctx := t.Context()
 	r, err := h.store.Register(ctx, f.project)
 	if err != nil {
 		t.Fatal(err)
@@ -571,7 +571,7 @@ func TestCatFilePoolRetrySpawnsFreshWhenAllIdleWorkersDead(t *testing.T) {
 	f := newFixture(t)
 	p := newCatFilePool(ExecRunner{}, nil)
 	t.Cleanup(p.close)
-	ctx := ctx20(t)
+	ctx := t.Context()
 	headSHA := git(t, f.project, "rev-parse", "HEAD")
 
 	// Spawn 3 workers concurrently so all 3 end up idle in the pool, then kill them all.

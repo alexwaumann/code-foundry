@@ -189,7 +189,13 @@ func TestShotFailureIsLogged(t *testing.T) {
 		{"no answer", &v1.ShotSurfaceRequest{Ref: ref}, nil, nil},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			bs, b, s := bus.New(), shot.New(shot.WithTimeout(300*time.Millisecond)), plugintest.NewSurfaces()
+			// A page that answers is waited for however slow the machine; the one that does
+			// not is given up on soon, which nothing can make come sooner.
+			limit := 10 * time.Minute
+			if tt.answer == nil {
+				limit = 300 * time.Millisecond
+			}
+			bs, b, s := bus.New(), shot.New(shot.WithTimeout(limit)), plugintest.NewSurfaces()
 			mux := http.NewServeMux()
 			r := NewUI(bs, theme.NewLive(), theme.NewReports()).WithShots(b).Route()
 			mux.Handle(r.Path, r.Handler)
@@ -197,8 +203,7 @@ func TestShotFailureIsLogged(t *testing.T) {
 			srv.EnableHTTP2 = true
 			srv.StartTLS()
 			t.Cleanup(srv.Close)
-			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-			defer cancel()
+			ctx := t.Context()
 			capture(ctx, t, codefoundryv1connect.NewUiServiceClient(srv.Client(), srv.URL), tt.answer)
 			if _, err := NewPlugin(plugintest.New(bs)).WithSurfaces(s).WithShots(b).ShotSurface(ctx, connect.NewRequest(tt.req)); err == nil {
 				t.Fatal("no error")

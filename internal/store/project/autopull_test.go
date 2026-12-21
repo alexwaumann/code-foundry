@@ -114,17 +114,21 @@ func (r *pullRecorder) count() int {
 	return len(r.pulls)
 }
 
-// TestAutoPullPass runs the store's fetch loop against a project that origin moved
-// ahead of: nothing is pulled while the setting is off, the project is idle, or the
-// checkout is busy; a refused pull is retried on the next fetch; then the checkout is
-// fast-forwarded and its status refreshed.
+// TestAutoPullPass runs the store's fetches against a project that origin moved ahead of:
+// nothing is pulled while the setting is off, the project is idle, or the checkout is
+// busy; a refused pull is retried on the next fetch; then the checkout is fast-forwarded
+// and its status refreshed. The test asks for each fetch (the loop's timer is the
+// test's) and waits for it and its pass to end, so it counts every pull a fetch led to.
 func TestAutoPullPass(t *testing.T) {
 	f := newFixture(t)
-	cr := &countingRunner{next: ExecRunner{}, n: map[string]int{}}
-	h := startHarness(t, "", Options{Runner: cr, FetchInterval: 150 * time.Millisecond})
+	gate := &fetchGate{next: ExecRunner{}, began: make(chan struct{}, 64)}
+	tick := &handTimer{c: make(chan time.Time)}
+	h := startHarness(t, "", Options{Runner: gate, FetchInterval: 2 * time.Minute, IdleFetchInterval: 15 * time.Minute,
+		loopTimers: func(string, time.Duration) tierTimer { return tick }})
 	r := &pullRecorder{}
 	h.store.SetAutoPull(r.hooks())
-	if _, err := h.store.Register(context.Background(), f.project); err != nil {
+	p, err := h.store.Register(t.Context(), f.project)
+	if err != nil {
 		t.Fatal(err)
 	}
 	writeFile(t, filepath.Join(f.other, "o.txt"), "o\n")
@@ -132,12 +136,41 @@ func TestAutoPullPass(t *testing.T) {
 	git(t, f.other, "commit", "-q", "-m", "other")
 	git(t, f.other, "push", "-q")
 
+	// ended waits for the fetch that began to end, and the pass it started with it. Nothing
+	// says so, so it looks until it has.
+	ended := func() {
+		t.Helper()
+		for h.store.fetches.busy(p.ID) || h.store.autoPullRunning(p.ID) {
+			select {
+			case <-t.Context().Done():
+				t.Fatal("the fetch or its pass did not end")
+			case <-time.After(5 * time.Millisecond):
+			}
+		}
+	}
+	began := func() {
+		t.Helper()
+		select {
+		case <-gate.began:
+		case <-t.Context().Done():
+			t.Fatal("no fetch began")
+		}
+	}
 	fetches := func(n int) {
 		t.Helper()
-		start := cr.count("fetch")
-		eventually(t, "fetches", 5*time.Second, func() bool { return cr.count("fetch") >= start+n })
-		time.Sleep(100 * time.Millisecond) // a pass the last fetch started finishes
+		for range n {
+			h.store.FetchSoon(p.ID, 0)
+			began()
+			ended()
+		}
 	}
+	select { // the loop's first round fetches the project
+	case tick.c <- time.Time{}:
+	case <-t.Context().Done():
+		t.Fatal("the fetch loop did not come round")
+	}
+	began()
+	ended()
 	h.waitFor("behind via fetch", worktreeUpdated(f.project, func(w Worktree) bool { return w.Status.Behind == 1 }))
 
 	// Off; then on but idle (no live thread, no detail watch).
@@ -148,7 +181,7 @@ func TestAutoPullPass(t *testing.T) {
 		t.Fatalf("pulled %d times while off or idle", n)
 	}
 
-	// Live but busy. Busy first: a pass may start at any time.
+	// Live but busy.
 	r.busy.Store(true)
 	h.store.SetLiveWorktrees([]string{f.project})
 	fetches(2)
@@ -156,12 +189,15 @@ func TestAutoPullPass(t *testing.T) {
 		t.Fatalf("pulled %d times while busy", n)
 	}
 
-	// A refused pull is tried again after the next fetch. Refuse first: the pass that finds
-	// the checkout free would pull it, and leave nothing to try again.
+	// A refused pull is tried again after the next fetch.
 	r.fail.Store(true)
 	r.busy.Store(false)
-	eventually(t, "a retried pull", 5*time.Second, func() bool { return r.count() >= 2 })
+	fetches(2)
+	if n := r.count(); n != 2 {
+		t.Fatalf("pulled %d times in two fetches that found the checkout behind, want 2", n)
+	}
 	r.fail.Store(false)
+	fetches(1)
 
 	h.waitFor("fast-forwarded", worktreeUpdated(f.project, func(w Worktree) bool {
 		return w.Status.Behind == 0 && w.Head == git(t, f.other, "rev-parse", "HEAD")
@@ -171,4 +207,11 @@ func TestAutoPullPass(t *testing.T) {
 	if got := r.count(); got != n {
 		t.Fatalf("pulled %d more times with nothing to pull", got-n)
 	}
+}
+
+// autoPullRunning reports whether a pass for project id runs.
+func (g *Git) autoPullRunning(id string) bool {
+	g.autoPull.mu.Lock()
+	defer g.autoPull.mu.Unlock()
+	return g.autoPull.running[id]
 }

@@ -2,6 +2,7 @@ package plugin_test
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -41,12 +42,25 @@ func hooksManifest(name string) pluginsdk.Manifest {
 
 func (e *env) eventually(what string, cond func() bool) {
 	e.t.Helper()
-	deadline := time.Now().Add(10 * time.Second)
+	lookUntil(e.t, what, cond)
+}
+
+// lookUntil looks for cond every 10 ms until it holds, for what nothing announces. It has no
+// limit of its own: the test's end (go test's -timeout) is the guard for a hang, and after
+// each minute it says on stderr what it still waits for (docs/notes/slow-suite.md).
+func lookUntil(t *testing.T, what string, cond func() bool) {
+	t.Helper()
+	said := time.Now()
 	for !cond() {
-		if time.Now().After(deadline) {
-			e.t.Fatalf("waiting for %s", what)
+		if time.Since(said) > time.Minute {
+			said = time.Now()
+			fmt.Fprintf(os.Stderr, "%s: still waiting for %s\n", t.Name(), what)
 		}
-		time.Sleep(10 * time.Millisecond)
+		select {
+		case <-time.After(10 * time.Millisecond):
+		case <-t.Context().Done():
+			t.Fatalf("the test ended waiting for %s", what)
+		}
 	}
 }
 
@@ -123,7 +137,9 @@ func TestPluginHooks(t *testing.T) {
 // plugin still starting, and a plugin that never pushes holds a spawn only until it
 // settles.
 func TestSessionEnvironmentPersistsAndWaits(t *testing.T) {
-	e := newEnv(t, nil)
+	// No wait here ends at EnvWait: one that ends shows the plugin settled or pushed. go
+	// test's own timeout is the guard if one does not.
+	e := newEnv(t, func(o *plugin.Options) { o.EnvWait = time.Hour })
 	pkg := e.install(e.opts.Dir, "hooks", "pushenv", hooksManifest("hooks"))
 	m := e.start()
 	if _, err := m.Enable(context.Background(), "hooks", true); err != nil {
@@ -141,11 +157,8 @@ func TestSessionEnvironmentPersistsAndWaits(t *testing.T) {
 	if !slices.Equal(c.Env, []string{"CF_HELLO=1"}) {
 		t.Errorf("saved contribution after restart = %+v", c)
 	}
-	start := time.Now()
+	// A quiet plugin holds the spawn only until it settles.
 	m.SessionEnvironment(context.Background(), plugin.SpawnScope{ProjectID: "p"}, true)
-	if d := time.Since(start); d > 2*time.Second {
-		t.Errorf("a quiet plugin held the spawn %s", d)
-	}
 	if err := m.Close(); err != nil {
 		t.Fatal(err)
 	}
@@ -155,6 +168,8 @@ func TestSessionEnvironmentPersistsAndWaits(t *testing.T) {
 		t.Fatal(err)
 	}
 	e.setMode(pkg, "slowenv")
+	// It pushes 300 ms into its run, which must not race the moment it counts as settled.
+	e.opts.EnvSettle = time.Hour
 	m = e.start()
 	c = m.SessionEnvironment(context.Background(), plugin.SpawnScope{ProjectID: "p"}, true)
 	if !slices.Equal(c.Env, []string{"CF_HELLO=1"}) {

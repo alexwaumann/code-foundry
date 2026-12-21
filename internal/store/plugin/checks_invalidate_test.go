@@ -1,6 +1,7 @@
 package plugin_test
 
 import (
+	"fmt"
 	"testing"
 	"time"
 
@@ -22,13 +23,7 @@ func (f *fakeFacts) setChecks(runs ...plugin.CheckRun) {
 
 func waitFetches(t *testing.T, f *fakeFacts, n int) {
 	t.Helper()
-	deadline := time.Now().Add(5 * time.Second)
-	for f.fetchCount() < n {
-		if time.Now().After(deadline) {
-			t.Fatalf("%d fetches, want %d", f.fetchCount(), n)
-		}
-		time.Sleep(5 * time.Millisecond)
-	}
+	lookUntil(t, fmt.Sprintf("%d fetches", n), func() bool { return f.fetchCount() >= n })
 }
 
 // availabilityEvents counts the AvailabilityChanged events sub holds after a settle.

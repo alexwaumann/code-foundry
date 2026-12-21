@@ -12,8 +12,12 @@ export function isWrite(data: unknown): boolean {
   return typeof data === "object" && data !== null && (data as { type?: unknown }).type === "cf:store";
 }
 
-/** Hears an event of the window for LAST_WRITES_MS from now. */
+/**
+ * Hears an event of the window for LAST_WRITES_MS from now. The listener ends with its own signal,
+ * so the end looks nothing up on the window: a test's window is gone once its file ends.
+ */
 export function hearAWhile(type: string, hear: (e: Event) => void): void {
-  window.addEventListener(type, hear);
-  setTimeout(() => { window.removeEventListener(type, hear); }, LAST_WRITES_MS);
+  const heard = new AbortController();
+  window.addEventListener(type, hear, { signal: heard.signal });
+  setTimeout(() => { heard.abort(); }, LAST_WRITES_MS);
 }

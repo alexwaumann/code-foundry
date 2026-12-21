@@ -251,9 +251,7 @@ describe("the latest turn", () => {
     await waitFor(
       () => {
         expect(btn?.getAttribute("aria-label")).toBe("Copy reply");
-      },
-      { timeout: 3000 },
-    );
+      });
     expect(btn?.hasAttribute("data-copied")).toBe(false);
   });
 });

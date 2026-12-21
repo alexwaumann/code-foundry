@@ -31,8 +31,8 @@ func waitClosed(t *testing.T, ch <-chan plugin.ResourceSnapshot) {
 		if ok {
 			t.Fatal("unexpected late snapshot")
 		}
-	case <-time.After(3 * time.Second):
-		t.Fatal("subscription was retained")
+	case <-t.Context().Done():
+		t.Fatal("the test ended with the subscription retained")
 	}
 }
 
