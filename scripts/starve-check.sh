@@ -15,8 +15,9 @@
 #   - The frontend (frontend-check: typecheck, lint, vitest) runs beside busy loops that leave
 #     every one of its processes about 1/STARVE_LOAD of a core: a realistic load, about twice
 #     the worst case of three checks at once. A UI test's findBy has a limit, which is how it
-#     finds out that something never came; it has to hold at this load. The factor is measured
-#     and printed.
+#     finds out that something never came; it has to hold at this load. The probe's times are
+#     printed: alone (on an idle M5 Max, 0.8 s; more when the machine is busy already) and with
+#     the loops. The slowdown that counts is against the idle machine.
 #
 # Each phase is sized as if it had the whole machine (no CHECK_CORES). Nothing is cached
 # (GOFLAGS=-count=1). No slot is taken; the Go phase slows nobody else, the frontend phase's
@@ -31,7 +32,10 @@ mkdir -p "$logs"
 
 hogs=()
 stop_hogs() {
-  if [ "${#hogs[@]}" -gt 0 ]; then kill "${hogs[@]}" 2>/dev/null || true; fi
+  if [ "${#hogs[@]}" -gt 0 ]; then
+    kill "${hogs[@]}" 2>/dev/null || true
+    wait "${hogs[@]}" 2>/dev/null || true
+  fi
   hogs=()
 }
 trap stop_hogs EXIT

@@ -179,9 +179,9 @@ check-unlocked:
 	@if scripts/check-scope.sh frontend; then $(MAKE) --no-print-directory frontend-check; fi
 	@scripts/attest.sh record
 
-## starve: the whole check, round after round, at background priority, to find a test that
-## fails only on a slow machine (docs/notes/slow-suite.md). Not part of check; it takes no slot
-## and slows nobody else's. STARVE_ROUNDS=3 (stops at the first red), STARVE_LOGS=<dir>.
+## starve: the whole check, round after round, on a machine slowed on purpose, to find a test that
+## fails only on a slow machine (docs/notes/slow-suite.md). Not part of check: it takes no slot
+## and is sized as if it had the machine. STARVE_ROUNDS=3 (stops at the first red), STARVE_LOGS=<dir>, STARVE_LOAD=4.
 starve:
 	@scripts/starve-check.sh
 
