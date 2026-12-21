@@ -101,6 +101,9 @@ type Options struct {
 	CrashLimit                                                         int
 	LogMaxBytes                                                        int64
 	LogTail                                                            int
+	// RestartAfter is the wait before a crashed plugin starts again (default time.After). A test
+	// holds a restart with it, to see what shows while the plugin is down.
+	RestartAfter func(time.Duration) <-chan time.Time
 
 	// Facts answers the predicates' host facts (threads, projects, pull request
 	// checks); nil knows only the context's ids. Emitter sends UI intents (show
@@ -155,6 +158,9 @@ func (o *Options) defaults() {
 		if *v <= 0 {
 			*v = def
 		}
+	}
+	if o.RestartAfter == nil {
+		o.RestartAfter = time.After
 	}
 	d(&o.InitTimeout, DefaultInitTimeout)
 	d(&o.PingInterval, DefaultPingInterval)
