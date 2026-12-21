@@ -96,6 +96,9 @@ func (s *sweeper) fetch(ctx context.Context) (string, error) {
 // (CHECK_ALL), no cached test result (-count=1), through make check's slots like any
 // other check. Its output is a log of its own; the oldest logs beyond Keep go.
 func (s *sweeper) sweep(ctx context.Context, sha string) (*result, error) {
+	// A sweep stopped in the middle of a checkout leaves git's lock behind. Only the sweep
+	// uses the clone, and it holds the target's lock, so a lock found here is stale.
+	_ = os.Remove(filepath.Join(s.cfg.Work, ".git", "index.lock"))
 	if _, err := s.git(ctx, "checkout", "--quiet", "--detach", "--force", sha); err != nil {
 		return nil, err
 	}
