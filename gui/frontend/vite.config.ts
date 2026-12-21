@@ -50,6 +50,8 @@ export default defineConfig({
     // hang reaches it. The slowest working test takes 0.7 s, and 15 times that on a starved
     // machine. A test does not set its own.
     testTimeout: 60_000,
+    // A hook (a beforeAll that loads a lazy module, say) has the same guard.
+    hookTimeout: 60_000,
     // Vitest hands stylesheets back empty; "?raw" ones keep their text so the palette guard
     // (src/lib/palette.test.ts) can read them. Plain CSS imports stay empty.
     css: { include: [/\.css\?raw$/] },
