@@ -81,8 +81,9 @@ auto-starts the daemon if the socket is absent. Packaging and updates:
 `docs/notes/bare-binary-distribution.md` (layout and launch) on top of
 `docs/notes/phase3d-packaging.md` (releases and the update flow). Releases come in two
 channels: a `vX.Y.Z-tip.N` prerelease per green sweep on main (the full suite on the
-merged tree, `docs/notes/ci-rethink.md`), and stables promoted from the newest sweep-green
-commit with `make promote` (`docs/notes/release-channels-handoff.md`).
+merged tree, run on a Mac of ours after every merge, `docs/notes/local-sweep.md`), and stables
+promoted from the newest sweep-green commit with `make promote`
+(`docs/notes/release-channels-handoff.md`).
 
 ## 2. The one rule
 
@@ -100,6 +101,8 @@ except through the protocol.
 cmd/code-foundry/          main package: subcommand dispatch (daemon, gui, cli verbs)
 cmd/code-foundry-dictate/  the dictation engine: whisper.cpp + Silero VAD, run by the daemon
                            over stdio JSON (docs/notes/dictation-1-engine.md)
+cmd/sweep/                 the local sweep: main's whole suite on a Mac after every merge, a launchd
+                           agent (`make sweep-install`, docs/notes/local-sweep.md)
 proto/codefoundry/v1/      *.proto — the API. buf-managed. Generated code is committed.
 gen/go/                    generated Go (connect-go + protobuf-go)
 gui/frontend/src/gen/      generated TS (protobuf-es + connect-es)
@@ -220,7 +223,8 @@ gui/
   build/                   Wails build assets; darwin Taskfile builds the bare GUI executable
 scripts/                   install.sh (embedded in the binary), package.sh, release.sh,
                            next-version.sh, ghostty-vt.sh, whisper-cpp.sh, attest.sh, drive.sh, gui-drive.sh,
-                           sweep-report.sh, sweep-retry.sh, go-test.sh, guide-eval/
+                           sweep-report.sh, sweep-retry.sh, sweep-green.sh, sweep/ (the sweep's
+                           agents' briefs), go-test.sh, guide-eval/
 docs/                      this file, GETTING-STARTED.md and THEMES.md (embedded by embed.go,
                            package docs, for the help skill), notes/ (decisions and gotchas, a note per step)
 ```

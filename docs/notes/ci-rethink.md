@@ -1,5 +1,10 @@
 # CI rethink: attestation is the PR check, the sweep gates tips (2026-11-11)
 
+Since 2026-12-20 the sweep after each merge runs on a Mac of ours, not on GitHub, and a red
+one goes to a T3 thread that fixes it (`docs/notes/local-sweep.md`). The push-to-main jobs
+and `release.yml`'s `workflow_run` trigger described below are gone; the same jobs run
+weekly on a clean machine instead, gating nothing.
+
 Five to ten agents work on this codebase at once and about a hundred pull requests merge
 in a week. CI was slowing that down more than it was catching anything, so the checks moved
 to where they pay: before the push on the agent's Mac, and after the merge on the merged

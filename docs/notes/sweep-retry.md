@@ -1,5 +1,8 @@
 # Sweep retry: a job that never got a runner is run again
 
+Since 2026-12-20 the sweep after each merge runs on a Mac (`docs/notes/local-sweep.md`); this
+retry now serves the weekly clean-machine run of the same jobs (the ci workflow's schedule).
+
 ## What happened
 
 On 3 December 2026 four sweeps in a row were red with no failing test (#943, #948). Each

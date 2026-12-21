@@ -139,12 +139,20 @@ changed, why, and for a UI change what the app looks like before and after.
 
 ## After the merge
 
-Each push to main gets a sweep: the full suite on the merged tree, one run at a time, each
-covering every merge since the last. A green sweep publishes the tip release from that
-commit; a red one publishes nothing, so main stays red and tips stop until it is fixed.
-A red sweep opens (or comments on) the one issue labelled `main-red`, with the failing
-tests and the pull requests merged since the last green sweep; the next green sweep closes it.
-Fix forward, fast: a red sweep is first checked for a timing flake (fix the test so it
-waits for or controls what it raced, `docs/notes/flaky-ci-tests.md`; never a longer
-timeout, a sleep, a retry or a skip), then for a real break. `make promote` tags the
-newest sweep-green commit, not the head of main. Details: `docs/notes/ci-rethink.md`.
+Every merge to main gets a sweep, on the Mac Studio rather than on GitHub: a launchd agent
+(`make sweep-install`, `cmd/sweep`) notices main moved and runs `make check` (every phase,
+no cached test results) on its newest commit, in a clone of its own, through the check slots;
+each sweep covers every merge since the last. It posts a `local-sweep` commit status naming
+the tree, and on red the failing tests. A green sweep closes the one `main-red` issue and
+starts the tip release of that commit (built by release.yml on GitHub); a red one opens or
+comments on that issue and publishes nothing, so tips stop until main is fixed.
+A red sweep goes to one pinned T3 thread, "Sweep coordinator: main", which fixes it
+forward in its own worktree, and its one reviewer thread reviews and merges the fix. Fix
+forward, fast: first check for a timing flake (fix the test so it waits for or controls what
+it raced, `docs/notes/flaky-ci-tests.md`; never a longer timeout, a sleep, a retry or a
+skip), then for a real break. After two fixes that do not make main green, or a fix that needs
+a decision, the coordinator stops and tells the user. `make sweep-status` shows the
+last sweep and its log, which is kept in `~/Library/Logs/code-foundry/sweep/`. `make promote`
+tags the newest sweep-green commit, not the head of main. A weekly clean-machine run on GitHub
+gates nothing; it opens its own `clean-machine-red` issue. Details, stopping and starting, and
+what to do while the Mac is away: `docs/notes/local-sweep.md`.
