@@ -656,15 +656,14 @@ func TestShowCommandsAndContextFacts(t *testing.T) {
 
 func waitEvent(t *testing.T, sub *bus.Subscription[plugin.Event], cond func(plugin.Event) bool) {
 	t.Helper()
-	timeout := time.After(10 * time.Second)
 	for {
 		select {
 		case ev := <-sub.C():
 			if cond(ev) {
 				return
 			}
-		case <-timeout:
-			t.Fatal("event timed out")
+		case <-t.Context().Done():
+			t.Fatal("the test ended waiting for the event")
 		}
 	}
 }

@@ -2,6 +2,7 @@ package plugin_test
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -41,12 +42,25 @@ func hooksManifest(name string) pluginsdk.Manifest {
 
 func (e *env) eventually(what string, cond func() bool) {
 	e.t.Helper()
-	deadline := time.Now().Add(10 * time.Second)
+	lookUntil(e.t, what, cond)
+}
+
+// lookUntil looks for cond every 10 ms until it holds, for what nothing announces. It has no
+// limit of its own: the test's end (go test's -timeout) is the guard for a hang, and after
+// each minute it says on stderr what it still waits for (docs/notes/slow-suite.md).
+func lookUntil(t *testing.T, what string, cond func() bool) {
+	t.Helper()
+	said := time.Now()
 	for !cond() {
-		if time.Now().After(deadline) {
-			e.t.Fatalf("waiting for %s", what)
+		if time.Since(said) > time.Minute {
+			said = time.Now()
+			fmt.Fprintf(os.Stderr, "%s: still waiting for %s\n", t.Name(), what)
 		}
-		time.Sleep(10 * time.Millisecond)
+		select {
+		case <-time.After(10 * time.Millisecond):
+		case <-t.Context().Done():
+			t.Fatalf("the test ended waiting for %s", what)
+		}
 	}
 }
 

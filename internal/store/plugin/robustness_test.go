@@ -235,13 +235,7 @@ func (e *env) validUTF8(name string) {
 
 func (e *env) waitLog(name, want string) {
 	e.t.Helper()
-	deadline := time.Now().Add(15 * time.Second)
-	for !strings.Contains(e.logText(name), want) {
-		if time.Now().After(deadline) {
-			e.t.Fatalf("log has no %q:\n%s", want, e.logText(name))
-		}
-		time.Sleep(20 * time.Millisecond)
-	}
+	lookUntil(e.t, fmt.Sprintf("%q in the log", want), func() bool { return strings.Contains(e.logText(name), want) })
 }
 
 func heapMB() uint64 {
