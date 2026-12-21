@@ -79,17 +79,18 @@ func (q queue) acquire(ctx context.Context, waiting func(wait)) (*os.File, error
 var tickets atomic.Int64
 
 // enqueue writes this check's ticket, locked before it has its name so that no one takes it
-// for a dead check's, and returns it with its name. Names sort by when their checks came.
+// for a dead check's, and returns it with its name. Names sort by when their checks came. The
+// file is locked as it is made (O_EXLOCK): made first and locked after, another check could
+// find it unlocked in between, take it for a dead check's and remove it.
 func (q queue) enqueue() (*os.File, string, error) {
-	f, err := os.CreateTemp(q.dir(), ".new-")
+	n := tickets.Add(1)
+	tmp := filepath.Join(q.dir(), fmt.Sprintf(".new-%d-%d", os.Getpid(), n))
+	f, err := os.OpenFile(tmp, os.O_RDWR|os.O_CREATE|os.O_EXCL|syscall.O_EXLOCK, 0o644)
 	if err != nil {
 		return nil, "", err
 	}
-	name := fmt.Sprintf("%020d-%d-%d", time.Now().UnixNano(), os.Getpid(), tickets.Add(1))
-	err = syscall.Flock(int(f.Fd()), syscall.LOCK_EX)
-	if err == nil {
-		err = os.Rename(f.Name(), filepath.Join(q.dir(), name))
-	}
+	name := fmt.Sprintf("%020d-%d-%d", time.Now().UnixNano(), os.Getpid(), n)
+	err = os.Rename(tmp, filepath.Join(q.dir(), name))
 	if err != nil {
 		_ = os.Remove(f.Name())
 		_ = f.Close()
