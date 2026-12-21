@@ -81,7 +81,7 @@ plugins:
 		fi; \
 	done
 
-.PHONY: all gen build check check-unlocked attest go-check go-lint go-test frontend-check frontend-deps bun-version gui-dist-stub pagelib pagelib-check \
+.PHONY: all gen build check check-unlocked attest go-check go-lint go-test frontend-check frontend-test frontend-deps bun-version gui-dist-stub pagelib pagelib-check \
         dev drive gui-build gui-drive gui-dev gui-e2e gui-mock mockgen mockgen-check ghostty-vt whisper-cpp ripgrep package release promote clean fuzz \
         guide-eval guide-eval-compare sweep-install sweep-uninstall sweep-status starve
 
@@ -175,8 +175,10 @@ endif
 check-unlocked:
 	@scripts/check-commits.sh
 	@scripts/attest.sh start
-	@$(MAKE) --no-print-directory go-check
-	@if scripts/check-scope.sh frontend; then $(MAKE) --no-print-directory frontend-check; fi
+	@$(MAKE) --no-print-directory go-lint mockgen-check
+	@if scripts/check-scope.sh frontend; then \
+		$(MAKE) --no-print-directory pagelib-check && scripts/check-side.sh "$(MAKE)"; \
+	else $(MAKE) --no-print-directory go-test; fi
 	@scripts/attest.sh record
 
 ## starve: the whole check, round after round, on a machine slowed on purpose, to find a test that
@@ -274,12 +276,19 @@ bun-version:
 		echo "bun $$v is too old: the frontend needs $(BUN_MIN) or newer (bun upgrade)"; exit 1; fi
 
 frontend-check: frontend-deps pagelib-check
+	@$(MAKE) --no-print-directory frontend-test
+
+# frontend-test: the frontend's checks after the page library's (frontend-check, or make check,
+# which runs them beside the Go tests: scripts/check-side.sh). FRONTEND_CORES sizes their
+# threads and workers: the check's share when unset, all the machine outside a check.
+FRONTEND_CORES ?= $(CHECK_CORES)
+frontend-test:
 	bash scripts/bundled-plugins.sh
-	$(BUN) typecheck $(if $(CHECK_CORES),--threads=$(CHECK_CORES))
-	$(BUN) lint $(if $(CHECK_CORES),--threads=$(CHECK_CORES))
+	$(BUN) typecheck $(if $(FRONTEND_CORES),--threads=$(FRONTEND_CORES))
+	$(BUN) lint $(if $(FRONTEND_CORES),--threads=$(FRONTEND_CORES))
 	@# gui-e2e is not part of check, so at least load every spec: one import Node refuses stops the whole suite.
 	@out=$$($(BUN) e2e:list 2>&1) || { echo "$$out"; exit 1; }
-	$(BUN) test $(if $(CHECK_CORES),--maxWorkers=$(CHECK_CORES))
+	$(BUN) test $(if $(FRONTEND_CORES),--maxWorkers=$(FRONTEND_CORES))
 
 ## dev: run the daemon in the foreground with text logs on stderr.
 # Builds then execs the binary (not `go run`, which exits 1 on Ctrl-C).
