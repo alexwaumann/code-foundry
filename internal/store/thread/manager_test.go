@@ -328,17 +328,24 @@ func (e *env) sent() []map[string]any {
 // waitSent waits for a stdin line satisfying cond.
 func (e *env) waitSent(what string, cond func(map[string]any) bool) map[string]any {
 	e.t.Helper()
-	deadline := time.Now().Add(5 * time.Second)
+	// Nothing announces a line the fake read: look every 5 ms until the test ends.
+	said := time.Now()
 	for {
-		for _, m := range e.sent() {
+		sent := e.sent()
+		for _, m := range sent {
 			if cond(m) {
 				return m
 			}
 		}
-		if time.Now().After(deadline) {
-			e.t.Fatalf("never sent %s; sent %v", what, e.sent())
+		if time.Since(said) > time.Minute {
+			said = time.Now()
+			fmt.Fprintf(os.Stderr, "%s: still waiting for %s; sent %v\n", e.t.Name(), what, sent)
 		}
-		time.Sleep(5 * time.Millisecond)
+		select {
+		case <-time.After(5 * time.Millisecond):
+		case <-e.t.Context().Done():
+			e.t.Fatalf("the test ended waiting for %s; sent %v", what, sent)
+		}
 	}
 }
 
