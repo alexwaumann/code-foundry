@@ -50,8 +50,10 @@ type prReviewersEntry struct {
 	// found are those that the searches for this pull request brought, by lower-cased login:
 	// the answer to a review request has no names.
 	found map[string]ReviewerCandidate
-	// written: requested is what a review request or a review of this store left.
+	// written: requested is what a review request or a review of this store left, and asOf the
+	// pull request's updatedAt by GitHub's answer to it (zero when it did not say).
 	written bool
+	asOf    time.Time
 	// old: the pull request has changed since, so only its author and who was found are known.
 	old bool
 }
@@ -183,7 +185,7 @@ func (c *reviewerCache) written(k fullKey, now time.Time) (requested []ReviewerC
 
 // wrote puts in the pending requests that the answer to a review request lists. Who has not
 // come up before has no name here, so the next read asks for them then.
-func (c *reviewerCache) wrote(k fullKey, pending []Reviewer, now time.Time) {
+func (c *reviewerCache) wrote(k fullKey, pending []Reviewer, now, asOf time.Time) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	e := c.prs[k]
@@ -210,13 +212,13 @@ func (c *reviewerCache) wrote(k fullKey, pending []Reviewer, now time.Time) {
 		return strings.Compare(strings.ToLower(a.Login), strings.ToLower(b.Login))
 	})
 	c.seq++
-	c.prs[k] = &prReviewersEntry{author: e.author, requested: requested, fetchedAt: now, seq: c.seq, found: e.found, written: true}
+	c.prs[k] = &prReviewersEntry{author: e.author, requested: requested, fetchedAt: now, seq: c.seq, found: e.found, written: true, asOf: asOf}
 }
 
 // reviewed takes out the request that a review of login's answered. left is how many are pending
 // after it by GitHub's answer, nil if that did not say. Where the rest are not that many, as when
 // the review was for a team too, the next read asks for them.
-func (c *reviewerCache) reviewed(k fullKey, login string, left *int, now time.Time) {
+func (c *reviewerCache) reviewed(k fullKey, login string, left *int, now, asOf time.Time) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	e := c.prs[k]
@@ -232,7 +234,19 @@ func (c *reviewerCache) reviewed(k fullKey, login string, left *int, now time.Ti
 		return
 	}
 	c.seq++
-	c.prs[k] = &prReviewersEntry{author: e.author, requested: requested, fetchedAt: now, seq: c.seq, found: e.found, written: true}
+	c.prs[k] = &prReviewersEntry{author: e.author, requested: requested, fetchedAt: now, seq: c.seq, found: e.found, written: true, asOf: asOf}
+}
+
+// moved is for a poll that found k changed since its detail was fetched, updatedAt being when
+// by the poll. What a write of this store left stays unless the poll tells of a change after
+// the write: one right after it finds the change the write made, which its answer has.
+func (c *reviewerCache) moved(k fullKey, updatedAt time.Time) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if e := c.prs[k]; e != nil && e.written && !e.old && !e.asOf.IsZero() && !updatedAt.IsZero() && !updatedAt.After(e.asOf) {
+		return
+	}
+	c.invalidateLocked(k)
 }
 
 func (c *reviewerCache) invalidatePR(k fullKey) {

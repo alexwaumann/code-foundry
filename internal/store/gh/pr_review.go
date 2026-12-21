@@ -124,7 +124,7 @@ func (s *Store) SubmitPullRequestReview(ctx context.Context, slug string, number
 				return
 			}
 			det.Submitted.Author = cmp.Or(det.Submitted.Author, viewer)
-			s.reviewers.reviewed(k, det.Submitted.Author, det.Requests, s.opts.Now())
+			s.reviewers.reviewed(k, det.Submitted.Author, det.Requests, s.opts.Now(), det.UpdatedAt)
 			was, _ := s.records.get(k)
 			s.confirm(ctx, k, confirmed{
 				own: ownWrite{decision: det.ReviewDecision, updatedAt: det.UpdatedAt,

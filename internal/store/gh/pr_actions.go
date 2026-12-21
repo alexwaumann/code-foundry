@@ -150,7 +150,7 @@ func (s *Store) SetReviewRequest(ctx context.Context, slug string, number int, r
 		if err := checkReviewRequest(det.Pending, kind, login, r.Requested); err != nil {
 			return nil, err
 		}
-		s.reviewers.wrote(k, det.Reviewers, s.opts.Now())
+		s.reviewers.wrote(k, det.Reviewers, s.opts.Now(), det.UpdatedAt)
 		s.confirm(ctx, k, confirmed{
 			own: ownWrite{updatedAt: det.UpdatedAt, rest: []func(*PullRequest){func(p *PullRequest) {
 				// GitHub's answer has every request, so a count that is known is theirs.
