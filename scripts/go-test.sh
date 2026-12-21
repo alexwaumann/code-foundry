@@ -43,8 +43,8 @@ expect_race yes modernc.org/sqlite '\.\(\*conn\)\.bindBlob$'
 expect_race yes ./internal/db '\.OpenWith$'
 
 # The guard for a hang: a test binary that runs longer fails with every goroutine's stack.
-# It is go test's default, set here so that it stays well under the sweep's 45-minute step,
-# which would cancel the job with no log. No test waits for a time of its own instead
+# It is go test's default, set here so that it stays well under the 45-minute step of GitHub's
+# weekly run, which would cancel the job with no log. No test waits for a time of its own instead
 # (docs/notes/slow-suite.md); one starved check's slowest package took about 6 minutes.
 TIMEOUT=(-timeout 10m)
 

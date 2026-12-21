@@ -35,8 +35,8 @@ then.
    sleep, a retry or a skip. If it is a real break, find the merge that broke it and fix it
    forward. Make the smallest change that holds, with a test that fails without it where one
    can be written, and nothing beyond the fix.
-5. Then, in this order: `make check`, commit, push, `make attest`. `make check` runs one at a
-   time on this machine, so yours waits its turn; give it a long timeout. Commit as
+5. Then, in this order: `make check`, commit, push, `make attest`. Up to three `make check`
+   run at once on this machine and a fourth waits its turn, so give yours a long timeout. Commit as
    `type(scope): summary`, with the body saying why. Then open the pull request against the
    swept branch: `gh pr create --repo <repo> --base <branch> --head <your branch>`. Its body
    says what failed, the cause and the fix. You never merge it yourself.
