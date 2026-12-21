@@ -85,8 +85,8 @@ func TestDescribe(t *testing.T) {
 		want  string
 	}{
 		{name: "green names the whole tree", green: true, want: "tree " + tree},
-		{name: "red names what failed", names: []string{"TestA", "TestB"}, want: "TestA, TestB · tree 012345678"},
-		{name: "red with no name", want: "red · tree 012345678"},
+		{name: "red names what failed", names: []string{"TestA", "TestB"}, want: "TestA, TestB · tree 0123456"},
+		{name: "red with no name", want: "red · tree 0123456"},
 		{name: "too many: a count of the rest", names: many},
 		{name: "one name too long is cut", names: []string{strings.Repeat("y", 200), "TestB"}},
 	}
@@ -99,7 +99,7 @@ func TestDescribe(t *testing.T) {
 			if n := utf8.RuneCountInString(got); n > 140 {
 				t.Errorf("describe is %d characters: %q", n, got)
 			}
-			if !tt.green && !strings.HasSuffix(got, " · tree 012345678") {
+			if !tt.green && !strings.HasSuffix(got, " · tree 0123456") {
 				t.Errorf("describe lacks the tree: %q", got)
 			}
 			if len(tt.names) > 3 && !strings.Contains(got, " +") {
@@ -142,7 +142,7 @@ func TestRedBodyPublishesNoHome(t *testing.T) {
 	if strings.Contains(body, home+"/") {
 		t.Errorf("the body names the home folder:\n%s", body)
 	}
-	for _, want := range []string{"`~/Library/Logs/x.log`", "Failing: TestA", "Merged since the last green sweep (fedcba987):\n\n- #1 (`a`)", "Sweep coordinator: main"} {
+	for _, want := range []string{"`~/Library/Logs/x.log`", "Failing: TestA", "Merged since the last green sweep (fedcba9):\n\n- #1 (`a`)", "Sweep coordinator: main"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("the body lacks %q:\n%s", want, body)
 		}
