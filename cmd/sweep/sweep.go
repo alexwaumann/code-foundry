@@ -33,8 +33,8 @@ func (s *sweeper) git(ctx context.Context, args ...string) (string, error) {
 	return s.x.out(ctx, s.cfg.Work, "", "git", args...)
 }
 
-// tick sweeps the branch's newest commit when it has not been swept (or always, with
-// force), then tells the coordinator of it if it has not been told.
+// tick sweeps the branch's newest commit when it is due (or always, with force), then
+// tells the coordinator of it if it has not been told.
 func (s *sweeper) tick(ctx context.Context, force bool) error {
 	l, err := lock(s.cfg)
 	if err != nil {
@@ -49,7 +49,7 @@ func (s *sweeper) tick(ctx context.Context, force bool) error {
 	if err != nil {
 		return err
 	}
-	if force || st.Last == nil || st.Last.SHA != head {
+	if force || due(st.Last, head, s.clock(), s.cfg.Gap) {
 		r, err := s.sweep(ctx, head)
 		if err != nil {
 			return err
@@ -68,6 +68,22 @@ func (s *sweeper) tick(ctx context.Context, force bool) error {
 		}
 	}
 	return st.save(s.cfg)
+}
+
+// due says whether head is to be swept now, last being the latest sweep: head is new, and
+// either the latest sweep was red (a fix is swept as soon as it merges) or gap has passed
+// since it began (main moving often is swept once per gap, every merge since at once).
+func due(last *result, head string, now time.Time, gap time.Duration) bool {
+	switch {
+	case last == nil:
+		return true
+	case last.SHA == head:
+		return false
+	case !last.Green:
+		return true
+	default:
+		return !now.Before(last.At.Add(gap))
+	}
 }
 
 // fetch makes the clone if there is none and brings the branch, and main (what the

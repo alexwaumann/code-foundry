@@ -377,7 +377,7 @@ func TestPlist(t *testing.T) {
 	if err := again.resolve(); err != nil {
 		t.Fatal(err)
 	}
-	if again.target() != c.target() || again.Project != c.Project || again.State != c.State || again.Limit != c.Limit {
+	if again.target() != c.target() || again.Project != c.Project || again.State != c.State || again.Limit != c.Limit || again.Gap != c.Gap {
 		t.Errorf("the agent's flags give %+v, want %+v", again, c)
 	}
 }

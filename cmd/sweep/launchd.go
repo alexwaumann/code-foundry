@@ -29,7 +29,7 @@ func (c *config) args() []string {
 		"-context", c.Context, "-project", c.Project,
 		"-agents=" + strconv.FormatBool(c.Agents), "-release=" + strconv.FormatBool(c.Release),
 		"-max-fixes", strconv.Itoa(c.MaxFixes),
-		"-limit", c.Limit.String(), "-keep", strconv.Itoa(c.Keep),
+		"-limit", c.Limit.String(), "-keep", strconv.Itoa(c.Keep), "-gap", c.Gap.String(),
 		"-state", c.State, "-work", c.Work, "-logs", c.Logs,
 	}
 	if c.Model != "" {

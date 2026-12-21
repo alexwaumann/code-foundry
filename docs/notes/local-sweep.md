@@ -1,4 +1,4 @@
-# The local sweep: main's suite runs on the Mac Studio after every merge (2026-12-20)
+# The local sweep: main's suite runs on the Mac Studio, not GitHub (2026-12-20)
 
 On 2026-12-20 the user decided that main's full suite would stop running on GitHub after
 each merge. It now runs on the Mac Studio after every merge. When main goes red, one T3
@@ -15,14 +15,17 @@ agent, `dev.code-foundry.sweep.code-foundry-main`, which runs `sweep tick` every
 minutes. A tick does this:
 
 1. **Notice.** It fetches origin/main into the sweep's own clone. If main's newest commit
-   has not been swept yet, it sweeps that commit. Only commits on origin/main are swept.
-   A sweep of the newest commit covers every merge since the last one.
+   has not been swept yet, and the sweep is due, it sweeps that commit. After a red sweep
+   it is due at once, so a fix is swept as soon as it merges. After a green one it is due
+   two hours after that sweep began (`-gap`, changed on 2026-12-21: `docs/notes/one-check.md`).
+   Only commits on origin/main are swept. A sweep of the newest commit covers every merge
+   since the last one.
 2. **Sweep.** It checks out the commit, clean (`checkout --force` then `git clean -ffdx`),
    and runs `CHECK_ALL=1 GOFLAGS=-count=1 make check`:
    - `CHECK_ALL=1` runs every phase.
    - `-count=1` means no cached test results.
    - `make check` takes a check slot like any other check (`docs/notes/parallel-checks.md`),
-     so the sweep waits its turn behind the worktrees' checks.
+     so the sweep waits its turn behind the worktrees' checks, and they behind it.
 
    A pending `local-sweep` status goes on the commit when the sweep starts. A sweep that
    runs past 90 minutes is stopped with its whole process group and counts as red.

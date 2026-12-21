@@ -40,7 +40,7 @@ func main() {
 
 func run() int {
 	lock := flag.String("lock", "", "the first slot's lock file; the others and the queue are named after it")
-	slots := flag.Int("slots", 3, "how many commands may run at once")
+	slots := flag.Int("slots", 1, "how many commands may run at once")
 	cores := flag.Int("cores", 0, "CHECK_CORES for the command; 0: the cores divided by the slots held")
 	flag.Parse()
 	args := flag.Args()

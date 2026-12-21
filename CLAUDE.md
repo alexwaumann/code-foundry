@@ -118,9 +118,9 @@ changed, why, and for a UI change what the app looks like before and after.
   red without it, and the suite does not run on a pull request. If `make attest` refuses
   (the tree changed since the check), run `make check` again and re-attest; a PR opened
   before `make attest` has its red check re-run by it. Never attest a tree you did not check.
-- Up to three `make check` run at once on the machine, each on its share of the cores; a
-  fourth waits its turn behind other worktrees'. Do not go around the slots or loop on
-  re-runs: fix what you touched, and re-run an unrelated timing failure once, naming it.
+- One `make check` runs at a time on the machine, with all its cores; another waits its
+  turn behind other worktrees', first come first served. Do not go around the slot or loop
+  on re-runs: fix what you touched, and re-run an unrelated timing failure once, naming it.
 - Screenshots go in the body with `gh pr create --attach <file>` (or `gh pr edit --attach`),
   dark and light, before and after for a UI change. No shots branches.
 - A UI change is compared with what was agreed before it was built. It must match on
@@ -140,10 +140,11 @@ changed, why, and for a UI change what the app looks like before and after.
 
 ## After the merge
 
-Every merge to main gets a sweep, on the Mac Studio rather than on GitHub: a launchd agent
+Main gets a sweep on the Mac Studio rather than on GitHub: a launchd agent
 (`make sweep-install`, `cmd/sweep`) notices main moved and runs `make check` (every phase,
-no cached test results) on its newest commit, in a clone of its own, through the check slots;
-each sweep covers every merge since the last. It posts a `local-sweep` commit status naming
+no cached test results) on its newest commit, in a clone of its own, through the check slot.
+After a green sweep the next waits two hours; after a red one, main is swept as soon as it
+moves, so a fix is confirmed at once. Each sweep covers every merge since the last. It posts a `local-sweep` commit status naming
 the tree, and on red the failing tests. A green sweep closes the one `main-red` issue and
 starts the tip release of that commit (built by release.yml on GitHub); a red one opens or
 comments on that issue and publishes nothing, so tips stop until main is fixed.
