@@ -4,9 +4,9 @@ import (
 	"context"
 	"errors"
 	"flag"
-	"fmt"
 
 	"github.com/alexwaumann/code-foundry/internal/guide"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // runGuide is the guide verb: a Markdown guide for an agent running inside a thread
@@ -22,13 +22,12 @@ func runGuide(ctx context.Context, cl *cli, args []string) error {
 	fs := cl.newFlagSet("guide")
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
-			return quietHelp(errHelp)
+			return nil
 		}
-		return quietHelp(errUsage)
+		return saidUsage(err.Error())
 	}
 	if fs.NArg() > 1 {
-		fmt.Fprintf(cl.stderr, "guide: unexpected arguments %v (one topic at most)\n", fs.Args()[1:])
-		return quietHelp(errUsage)
+		return cl.strayArgs(fs, fs.Args()[1:], " (one topic at most)")
 	}
 	c, err := cl.daemon(ctx)
 	if err != nil {
@@ -40,8 +39,7 @@ func runGuide(ctx context.Context, cl *cli, args []string) error {
 	}
 	if fs.NArg() == 1 {
 		if err := guide.WriteTopic(cl.stdout, cmds, fs.Arg(0)); err != nil {
-			fmt.Fprintf(cl.stderr, "guide: %v\n", err)
-			return errUsage
+			return cl.failedWith("guide", pageapi.Invalid, err.Error())
 		}
 		return nil
 	}

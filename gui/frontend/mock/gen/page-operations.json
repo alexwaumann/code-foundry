@@ -10118,6 +10118,7 @@
     "timeout",
     "cancelled",
     "declined",
+    "confirmation-required",
     "gesture",
     "failed"
   ]

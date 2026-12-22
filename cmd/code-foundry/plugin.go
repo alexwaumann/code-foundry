@@ -18,6 +18,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/client"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/shot"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // cliFollower keeps printing a plugin's log after a command succeeded (its result is
@@ -92,8 +93,8 @@ func (cl *cli) refuseFollowJSON(name string, flags []*argFlag) error {
 	if on, _ := f.asked(flags); !on {
 		return nil
 	}
-	fmt.Fprintf(cl.stderr, "code-foundry %s: --%s prints text as it comes, so it does not go with --json: leave one of them out\n", name, f.flagName())
-	return errUsage
+	return cl.failedWith(name, pageapi.Invalid,
+		fmt.Sprintf("--%s prints text as it comes, so it does not go with --json: leave one of them out", f.flagName()))
 }
 
 // watchSurface prints a surface instance's updates (PluginService.WatchSurface) until
@@ -138,10 +139,10 @@ func (cl *cli) followPluginLog(ctx context.Context, c *client.Client, name strin
 	return nil
 }
 
-// cliAfter runs after a command's result is printed and before any follower, for a "CLI:"
-// arg the daemon's command does not act on (plugin surface --shot), or for what is done
-// only once the daemon has answered (a restart). out is where its lines go (stderr under
-// --json, so stdout stays one JSON value).
+// cliAfter runs after a command's result is printed (with --json, before that) and before any
+// follower, for a "CLI:" arg the daemon's command does not act on (plugin surface --shot), or
+// for what is done only once the daemon has answered (a restart). out is where its lines go
+// (stderr under --json, so stdout stays one JSON value).
 type cliAfter func(ctx context.Context, cl *cli, c *client.Client, uctx *v1.UiContext, vals map[string]string, res *v1.InvokeCommandResponse, out io.Writer) error
 
 var cliAfters = map[string]cliAfter{
@@ -152,16 +153,14 @@ var cliAfters = map[string]cliAfter{
 
 // writeSurfaceShot is plugin surface --shot: a PNG of the instance the command printed,
 // from the app (PluginService.ShotSurface), written to the file. The daemon never writes
-// it and never starts the app; without one the shot fails with the reason, exit 1.
+// it and never starts the app; without one the shot fails with the reason, exit 1, and with
+// --json what the surface answered is the failure's data.
 func writeSurfaceShot(ctx context.Context, cl *cli, c *client.Client, uctx *v1.UiContext, vals map[string]string, res *v1.InvokeCommandResponse, out io.Writer) error {
 	path, design := vals["shot"], vals["design"]
 	if path == "" && design == "" {
 		return nil
 	}
-	fail := func(msg string) error {
-		fmt.Fprintf(cl.stderr, "code-foundry plugin.surface: %s\n", msg)
-		return errReported
-	}
+	fail := func(msg string) error { return cl.failedWith("plugin.surface", pageapi.Failed, msg) }
 	var got command.PluginSurface
 	if err := json.Unmarshal([]byte(res.GetResultJson()), &got); err != nil || got.Instance == "" {
 		return fail("no screenshot: no surface instance in the result")
@@ -192,7 +191,7 @@ func writeSurfaceShot(ctx context.Context, cl *cli, c *client.Client, uctx *v1.U
 	m, err := take("", int32(width), int32(height))
 	if err != nil {
 		if ce := (*connect.Error)(nil); errors.As(err, &ce) {
-			return fail(ce.Message())
+			return cl.failedWith("plugin.surface", errorCode(ce), ce.Message())
 		}
 		return fail("no screenshot: " + err.Error())
 	}

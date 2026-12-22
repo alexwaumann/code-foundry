@@ -115,8 +115,8 @@ func TestDataWatch(t *testing.T) {
 			`{"error":"no such thing","code":"not-found"}` + "\n" + `{"error":"offline","code":"unavailable"}` + "\n" + `{"data":{"n":1}}` + "\n", again, nil},
 		{"a daemon that is killed", killed, false, time.Minute, "{\"n\":1}\n{\"n\":2}\n", again, nil},
 		{"refused", refused, false, time.Minute, "", "code-foundry data.watch: invalid: there is no resource \"x\"\n" +
-			"Run `code-foundry data list <resource> --paths` for its arguments and fields.\n", errUsage},
-		{"refused, json", refused, true, time.Minute, `{"error":"there is no resource \"x\"","code":"invalid"}` + "\n", "data.watch: invalid:", errUsage},
+			"Run `code-foundry data list <resource> --paths` for its arguments and fields.\n", exits(2)},
+		{"refused, json", refused, true, time.Minute, `{"error":"there is no resource \"x\"","code":"invalid"}` + "\n", "data.watch: invalid:", exits(2)},
 		{"no other daemon", []dataScript{{nil, gone}}, false, 0, "", again, errConnLost},
 	}
 	for _, tc := range tests {
@@ -133,9 +133,11 @@ func TestDataWatch(t *testing.T) {
 			out := &interrupted{&stdout, strings.Count(tc.stdout, "\n"), cancel}
 			cl := &cli{stdout: out, stderr: &stderr, connect: func(context.Context) (*client.Client, error) { return c, nil }}
 			err := presentDataWatch(ctx, cl, c, &v1.UiContext{ActiveThreadId: "s-1"}, map[string]string{"resource": "pr.viewer", "args": "{}", "select": "a,b.c"}, tc.json)
-			if !errors.Is(err, tc.wantErr) || (err == nil) != (tc.wantErr == nil) {
+			if !ended(err, tc.wantErr) || (err == nil) != (tc.wantErr == nil) {
 				t.Errorf("err = %v, want %v", err, tc.wantErr)
 			}
+			cl.asJSON = tc.json
+			cl.finish(err)
 			if stdout.String() != tc.stdout {
 				t.Errorf("stdout = %q, want %q", stdout.String(), tc.stdout)
 			}
@@ -173,13 +175,13 @@ func (r refusingRead) Invoke(context.Context, *connect.Request[v1.InvokeCommandR
 func TestDataReadFailures(t *testing.T) {
 	for _, tc := range []struct {
 		err    error
-		exit   error
+		exit   exits
 		stdout string
 		stderr string
 	}{
-		{readFailed(connect.CodeFailedPrecondition, "not-found", "no such project"), errReported,
+		{readFailed(connect.CodeFailedPrecondition, "not-found", "no such project"), exits(1),
 			`{"error":"no such project","code":"not-found"}` + "\n", "code-foundry data.read: not-found: no such project\n"},
-		{readFailed(connect.CodeInvalidArgument, "invalid", "invalid argument: no field"), errUsage,
+		{readFailed(connect.CodeInvalidArgument, "invalid", "invalid argument: no field"), exits(2),
 			`{"error":"no field","code":"invalid"}` + "\n", "code-foundry data.read: invalid: no field\n"},
 	} {
 		_, h := codefoundryv1connect.NewCommandServiceHandler(refusingRead{err: tc.err})
@@ -193,8 +195,8 @@ func TestDataReadFailures(t *testing.T) {
 			if js {
 				args, want = append(args, "--json"), tc.stdout
 			}
-			if err := cl.dispatch(t.Context(), args); !errors.Is(err, tc.exit) || stdout.String() != want || !strings.HasPrefix(stderr.String(), tc.stderr) {
-				t.Errorf("%v: err %v, stdout %q, stderr %q", args, err, stdout.String(), stderr.String())
+			if code := cl.run(t.Context(), args); exits(code) != tc.exit || stdout.String() != want || !strings.HasPrefix(stderr.String(), tc.stderr) {
+				t.Errorf("%v: exit code %d, stdout %q, stderr %q", args, code, stdout.String(), stderr.String())
 			}
 		}
 		srv.Close()

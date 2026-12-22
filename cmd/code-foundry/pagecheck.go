@@ -7,6 +7,7 @@ import (
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/command"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // cliOutput writes a file a command's result carries and takes it out of the result, before
@@ -33,15 +34,15 @@ func writePageCheckShot(cl *cli, vals map[string]string, res *v1.InvokeCommandRe
 	if got.Shot == nil {
 		return nil
 	}
-	if err := os.WriteFile(path, got.Shot.Contents, 0o644); err != nil {
-		fmt.Fprintf(cl.stderr, "code-foundry page.check: no screenshot: %v\n", err)
-		return errReported
-	}
+	contents := got.Shot.Contents
 	got.Shot = nil
 	js, err := json.Marshal(got)
 	if err != nil {
 		return err
 	}
 	res.ResultJson = string(js)
+	if err := os.WriteFile(path, contents, 0o644); err != nil {
+		return cl.failedWith(command.PageCheckVerb, pageapi.Failed, fmt.Sprintf("no screenshot: %v", err))
+	}
 	return nil
 }

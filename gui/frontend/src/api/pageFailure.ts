@@ -21,8 +21,9 @@ function codeOf(err: unknown): PageErrorCode {
   if (!(err instanceof ConnectError)) return "failed";
   const said = err.findDetails(PageCallFailureSchema)[0]?.code;
   if (said) return said as PageErrorCode;
-  // A command that ran and refused, such as a setting that only the user changes.
-  if (err.code === Code.FailedPrecondition && err.findDetails(CommandFailedSchema).length > 0) return "failed";
+  // A command that ran and refused, such as a setting that only the user changes, says why.
+  const ran = err.findDetails(CommandFailedSchema)[0];
+  if (ran) return (ran.code || "failed") as PageErrorCode;
   return codes[err.code] ?? "failed";
 }
 

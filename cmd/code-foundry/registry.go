@@ -1,8 +1,8 @@
 package main
 
 import (
+	"cmp"
 	"context"
-	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -21,6 +21,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/guide"
 	"github.com/alexwaumann/code-foundry/internal/paths"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // User-facing verbs are generated at runtime from the daemon's CommandService.List, so
@@ -231,13 +232,14 @@ func (cl *cli) unknown(ctx context.Context, c *client.Client, err error) error {
 	if !errors.As(err, &u) {
 		return err
 	}
-	if why, werr := c.MissingCommand(ctx, strings.Join(u.words, ".")); werr == nil && why != "" {
-		fmt.Fprintf(cl.stderr, "code-foundry: %s\n", why)
-		return errReported
+	// The words after a command's name are its arguments, so the longest name that is known
+	// says why.
+	for n := len(u.words); n > 0; n-- {
+		if why, werr := c.MissingCommand(ctx, strings.Join(u.words[:n], ".")); werr == nil && why != "" {
+			return cl.failedAt(pageapi.Unavailable, why)
+		}
 	}
-	fmt.Fprintf(cl.stderr, "code-foundry: unknown command %q (run `code-foundry commands` to list commands)\n",
-		strings.Join(u.words, " "))
-	return errUsage
+	return cl.failedAt(pageapi.Invalid, u.Error()+" (run `code-foundry commands` to list commands)")
 }
 
 // lookupIn resolves args to one of cmds; words that name none are an *unknownCommand.
@@ -261,7 +263,7 @@ func (cl *cli) lookupIn(cmds []*v1.Command, args []string) (*v1.Command, []strin
 			}
 			// `code-foundry thread`: a group, not a command; say what is in it.
 			writeGroup(cl.stderr, strings.Join(words, " "), group)
-			return nil, nil, errUsage
+			return nil, nil, saidUsage(strconv.Quote(strings.Join(words, " ")) + " is a group of commands: name one of them")
 		}
 		return nil, nil, &unknownCommand{words: words}
 	}
@@ -327,7 +329,8 @@ func (cl *cli) runRegistry(ctx context.Context, args []string) error {
 		flags[i] = &argFlag{spec: a}
 		fs.Var(flags[i], a.GetName(), a.GetDescription())
 	}
-	asJSON := fs.Bool("json", false, "print the structured result as JSON")
+	typed := cl.asJSON
+	fs.BoolVar(&cl.asJSON, "json", false, "print the structured result as JSON")
 	yes := new(bool)
 	if cmd.GetRequiresConfirmation() {
 		fs.BoolVar(yes, "yes", false, "do not ask for confirmation")
@@ -340,8 +343,12 @@ func (cl *cli) runRegistry(ctx context.Context, args []string) error {
 		return nil
 	}
 	if err != nil {
+		cl.asJSON = typed
 		cl.badFlag(cmd.GetName())
 		return err
+	}
+	if name, ok := programExits[cmd.GetName()]; ok && name != "" {
+		cl.passesExit = flagOn(fs, name)
 	}
 	if err := cl.assignPositionals(fs, flags, words); err != nil {
 		return err
@@ -354,7 +361,7 @@ func (cl *cli) runRegistry(ctx context.Context, args []string) error {
 	if err := cl.refuseEmptyIDs(cmd.GetName(), flags); err != nil {
 		return err
 	}
-	if *asJSON {
+	if cl.asJSON {
 		if err := cl.refuseFollowJSON(cmd.GetName(), flags); err != nil {
 			return err
 		}
@@ -414,45 +421,29 @@ func (cl *cli) runRegistry(ctx context.Context, args []string) error {
 		if err != nil {
 			return err
 		}
-		return present(ctx, cl, c, uctx, vals, *asJSON)
+		return present(ctx, cl, c, uctx, vals, cl.asJSON)
 	}
 	start := time.Now()
 	res, err := cl.invoke(ctx, cmd, uctx, vals, *yes)
 	if errors.Is(err, errConnLost) {
 		res, err = cl.rewait(ctx, cmd, uctx, vals, start, err)
 	}
-	if te := (*timeoutError)(nil); errors.As(err, &te) && *asJSON {
-		fmt.Fprintln(cl.stdout, timeoutJSON(te))
-	}
-	if de := (*dataError)(nil); errors.As(err, &de) && *asJSON {
-		fmt.Fprintln(cl.stdout, de.line())
-	}
 	if err != nil {
 		return err
 	}
 	if output, ok := cliOutputs[cmd.GetName()]; ok {
 		if err := output(cl, vals, res); err != nil {
-			return err
+			return withResult(err, res)
 		}
 	}
 	for _, w := range res.GetWarnings() {
 		fmt.Fprintln(cl.stderr, "warning: "+w)
 	}
-	switch {
-	case *asJSON && res.GetResultJson() != "":
-		fmt.Fprintln(cl.stdout, res.GetResultJson())
-	case *asJSON:
-		fmt.Fprintln(cl.stdout, "null")
-	case res.GetMessage() != "":
-		fmt.Fprintln(cl.stdout, res.GetMessage())
+	if msg := res.GetMessage(); msg != "" && !cl.asJSON {
+		fmt.Fprintln(cl.stdout, msg)
 	}
-	if code := res.GetExitCode(); code != 0 {
-		if code >= 2 {
-			// action run --wait exits with the action's code: 2 from make is not a usage
-			// mistake, and stderr says so where the two would read the same.
-			fmt.Fprintf(cl.stderr, "code-foundry %s: exited with code %d from what it ran, not a usage mistake\n", cmd.GetName(), code)
-		}
-		return exitCodeError(code)
+	if err := cl.endedWith(cmd.GetName(), res); err != nil {
+		return err
 	}
 	if after, ok := cliAfters[cmd.GetName()]; ok {
 		c, err := cl.daemon(ctx)
@@ -460,14 +451,19 @@ func (cl *cli) runRegistry(ctx context.Context, args []string) error {
 			return err
 		}
 		out := cl.stdout
-		if *asJSON {
+		if cl.asJSON {
 			out = cl.stderr
 		}
 		if err := after(ctx, cl, c, uctx, vals, res, out); err != nil {
-			return err
+			return withResult(err, res)
 		}
 	}
-	if f, ok := cliFollowers[cmd.GetName()]; ok && !*asJSON && cl.wantsFollow(f, flags) {
+	if cl.asJSON {
+		// Last, so that a call that fails above prints that alone.
+		fmt.Fprintln(cl.stdout, cmp.Or(res.GetResultJson(), "null"))
+		return nil
+	}
+	if f, ok := cliFollowers[cmd.GetName()]; ok && cl.wantsFollow(f, flags) {
 		if name, lines, ok := f.target(vals, res); ok {
 			c, err := cl.daemon(ctx)
 			if err != nil {
@@ -496,8 +492,7 @@ func (cl *cli) refuseEmptyIDs(name string, flags []*argFlag) error {
 		if def := contextDefault(s.GetDescription()); def != "" {
 			hint = "leave it out to mean " + def
 		}
-		fmt.Fprintf(cl.stderr, "code-foundry %s: --%s is empty; %s\n", name, s.GetName(), hint)
-		return errUsage
+		return cl.failedWith(name, pageapi.Invalid, fmt.Sprintf("--%s is empty; %s", s.GetName(), hint))
 	}
 	return nil
 }
@@ -525,9 +520,9 @@ func (cl *cli) badFlag(name string) {
 // state the command ran into (FailedPrecondition, NotFound: a thread that is not running,
 // a worktree in use, something already done, an id that matches nothing now, a command
 // unavailable here) and a command's own failure (CommandFailed: a plugin's error, its
-// plugin down) print the message and exit 1: nothing in help would fix them. Anything
-// else exits 1 too. An unknown command and a bad flag never get here: lookup and the
-// flag parser report them, exit 2.
+// plugin down) print the message and exit 1: nothing in help would fix them. A timeout
+// exits 124, anything else 1. An unknown command and a bad flag never get here: lookup and
+// the flag parser report them, exit 2.
 func (cl *cli) invokeFailed(name string, err error) error {
 	var ce *connect.Error
 	if !errors.As(err, &ce) {
@@ -538,47 +533,24 @@ func (cl *cli) invokeFailed(name string, err error) error {
 	// the code in words; the exit status already says it.
 	msg = strings.TrimPrefix(msg, strings.ReplaceAll(ce.Code().String(), "_", " ")+": ")
 	if code := readFailure(ce); code != "" {
-		return cl.dataFailed(name, code, msg)
+		return cl.dataFailed(name, pageapi.ErrorCode(code), msg)
 	}
-	if commandFailed(ce) {
-		// The command's own failure (a plugin's error, its plugin down): its words, exit 1.
-		fmt.Fprintf(cl.stderr, "code-foundry %s: %s\n", name, msg)
-		return errReported
-	}
-	switch ce.Code() {
-	case connect.CodeInvalidArgument:
-		fmt.Fprintf(cl.stderr, "code-foundry %s: %s\n", name, msg)
-		fmt.Fprintf(cl.stderr, "Run `code-foundry help %s` for usage.\n", name)
-		return errUsage
-	case connect.CodeNotFound, connect.CodeFailedPrecondition:
-		fmt.Fprintf(cl.stderr, "code-foundry %s: %s\n", name, msg)
-		return errReported
-	case connect.CodeDeadlineExceeded:
-		// thread.wait's timeout: --json still prints an object (timedOut).
-		return &timeoutError{name: name, msg: msg}
-	case connect.CodeUnknown:
+	code := errorCode(ce)
+	if ce.Code() == connect.CodeUnknown && strings.Contains(msg, "\n") {
 		// The tool's own words (several lines from gh repo clone or create): as is.
-		if strings.Contains(msg, "\n") {
-			fmt.Fprintf(cl.stderr, "code-foundry %s failed:\n%s\n", name, msg)
-			return errReported
-		}
+		fmt.Fprintf(cl.stderr, "code-foundry %s failed:\n%s\n", name, msg)
+		return &failure{code: code, msg: msg, said: true}
 	}
-	return fmt.Errorf("%s: %s (%s)", name, msg, ce.Code())
-}
-
-// timeoutError is a command that timed out (thread wait --for): exit 1 with its
-// message, and with --json an object on stdout so a pipeline into jq gets input.
-type timeoutError struct{ name, msg string }
-
-func (e *timeoutError) Error() string { return e.name + ": " + e.msg }
-
-// timeoutJSON is what --json prints for a timeoutError.
-func timeoutJSON(e *timeoutError) string {
-	b, _ := json.Marshal(struct {
-		TimedOut bool   `json:"timedOut"`
-		Error    string `json:"error"`
-	}{true, e.msg})
-	return string(b)
+	f := cl.failedWith(name, code, msg)
+	switch {
+	case code != pageapi.Invalid:
+	case commandFailed(ce):
+		// A plugin refused what it was given: help does not know why.
+		f.exit = exitFailed
+	default:
+		fmt.Fprintf(cl.stderr, "Run `code-foundry help %s` for usage.\n", name)
+	}
+	return f
 }
 
 // commandFailed reports whether ce carries a CommandFailed detail: the command could not
@@ -593,9 +565,6 @@ func commandFailed(ce *connect.Error) bool {
 	}
 	return false
 }
-
-// errReported marks a failure already printed in full (exit 1).
-var errReported = errors.New("reported")
 
 // runCommands lists every daemon command with its availability in the given context.
 func runCommands(ctx context.Context, cl *cli, args []string) error {
@@ -652,8 +621,7 @@ func (cl *cli) commandHelp(ctx context.Context, words []string) error {
 		return cl.unknown(ctx, c, err)
 	}
 	if len(rest) > 0 {
-		fmt.Fprintf(cl.stderr, "code-foundry help: unexpected arguments %v\n", rest)
-		return errUsage
+		return cl.failedWith("help", pageapi.Invalid, fmt.Sprintf("unexpected arguments %v", rest))
 	}
 	guide.WriteHelp(cl.stdout, cmd, cl.helpStyle())
 	return nil

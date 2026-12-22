@@ -216,7 +216,7 @@
     {
       "name": "action.run",
       "title": "Run Action",
-      "description": "Run an action for the active thread (an action of any of its projects, in its checkout of that project), else the active worktree, else the registered worktree containing the working directory. It runs where the action says (a terminal, or the background); --background captures its output instead, --terminal opens it as a terminal. A terminal run gets a tab in the window: linked to the thread and placed beside it, or, for a worktree, in the focused pane; it stays after the run ends. --wait waits for it to finish, prints a background run's output, and exits with the action's exit code.",
+      "description": "Run an action for the active thread (an action of any of its projects, in its checkout of that project), else the active worktree, else the registered worktree containing the working directory. It runs where the action says (a terminal, or the background); --background captures its output instead, --terminal opens it as a terminal. A terminal run gets a tab in the window: linked to the thread and placed beside it, or, for a worktree, in the focused pane; it stays after the run ends. --wait waits for it to finish, prints a background run's output, and exits with the action's exit code, or with 125 when code-foundry itself fails.",
       "category": "Action",
       "args": [
         {
@@ -270,7 +270,7 @@
     {
       "name": "action.wait",
       "title": "Wait for Action Run",
-      "description": "Wait for an action run to finish, print its output (a background run's last 64 KiB), and exit with its exit code. Interrupting the wait leaves the run going (action stop ends it).",
+      "description": "Wait for an action run to finish, print its output (a background run's last 64 KiB), and exit with its exit code, or with 125 when code-foundry itself fails. Interrupting the wait leaves the run going (action stop ends it).",
       "category": "Action",
       "args": [
         {
@@ -8241,7 +8241,7 @@
     {
       "name": "thread.wait",
       "title": "Wait for Thread",
-      "description": "Wait until a thread settles: its turn ended, or it asks for a permission or an answer (another condition with --until); returns at once when it already has. Prints the thread's status and any pending request with the thread respond line that answers it. A question from a thread you created ends the wait early (--json: ended is asked). Exits 1 on timeout or removal.",
+      "description": "Wait until a thread settles: its turn ended, or it asks for a permission or an answer (another condition with --until); returns at once when it already has. Prints the thread's status and any pending request with the thread respond line that answers it. A question from a thread you created ends the wait early (--json: ended is asked). Exit 124: timeout; 1: removed.",
       "category": "Thread",
       "args": [
         {

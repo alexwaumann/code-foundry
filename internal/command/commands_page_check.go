@@ -108,12 +108,6 @@ func RegisterPageCheck(r *Registry, b PageChecker) error {
 				Path: a.Path("path"), ThreadId: a.String("thread"), Width: int32(width), SettleMs: int32(settle.Milliseconds()), Png: shotPath != "",
 			}))
 			if err != nil {
-				// No window, a page nobody may run, no answer in time: a state, not a usage
-				// mistake (exit 1, its words). A bad path stays the caller's.
-				var ce *connect.Error
-				if errors.As(err, &ce) && (ce.Code() == connect.CodeFailedPrecondition || ce.Code() == connect.CodeDeadlineExceeded || ce.Code() == connect.CodeUnavailable) {
-					return Result{}, Failed(errors.New(ce.Message()))
-				}
 				return Result{}, err
 			}
 			out := Result{Message: FormatPageCheck(res.Msg, shotPath), JSON: pageCheckOf(res.Msg)}

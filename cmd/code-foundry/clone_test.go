@@ -3,7 +3,6 @@ package main
 import (
 	"bytes"
 	"context"
-	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -40,7 +39,7 @@ func TestPresentClone(t *testing.T) {
 		name       string
 		ref        string
 		live, json bool
-		wantErr    error // errUsage, errAny, or nil
+		wantErr    error // exits, errAny, or nil
 		stdout     string
 		stderr     string
 	}{
@@ -50,8 +49,8 @@ func TestPresentClone(t *testing.T) {
 		{name: "terminal: the counter is redrawn in place", ref: "https://github.com/octo/world.git", live: true,
 			stdout: "cloned world into /p/octo/world (repo-world)\n",
 			stderr: "Cloning into '/p/octo/hello'...\n\rReceiving objects:  50%\x1b[K\rReceiving objects: 100%, done.\x1b[K\n"},
-		{name: "json", ref: "octo/third", json: true, stdout: `"path":"/p/octo/third"`},
-		{name: "ssh refused locally", ref: "git@github.com:octo/hello.git", wantErr: errUsage, stderr: "SSH URLs are not supported"},
+		{name: "json", ref: "octo/third", json: true, stdout: `"path":"/p/octo/third","name":"third","repo":"octo/third"`},
+		{name: "ssh refused locally", ref: "git@github.com:octo/hello.git", wantErr: exits(2), stderr: "SSH URLs are not supported"},
 		{name: "destination exists", ref: "octo/taken", wantErr: errAny, stderr: ""},
 		{name: "gh failed", ref: "octo/broken", wantErr: errAny, stderr: "Receiving objects: 100%, done."},
 	}
@@ -61,7 +60,7 @@ func TestPresentClone(t *testing.T) {
 			cl := &cli{stdout: &stdout, stderr: &stderr, interactive: func() bool { return tt.live }}
 			err := presentClone(context.Background(), cl, c, nil, map[string]string{"repo": tt.ref}, tt.json)
 			switch {
-			case tt.wantErr == errAny && err == nil, tt.wantErr != errAny && !errors.Is(err, tt.wantErr):
+			case tt.wantErr == errAny && err == nil, tt.wantErr != errAny && !ended(err, tt.wantErr):
 				t.Fatalf("err = %v, want %v", err, tt.wantErr)
 			}
 			if !strings.Contains(stdout.String(), tt.stdout) {

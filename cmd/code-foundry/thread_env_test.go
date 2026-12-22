@@ -3,7 +3,6 @@ package main
 import (
 	"bytes"
 	"context"
-	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -69,8 +68,17 @@ func TestCLIThreadDefaultAndExitCode(t *testing.T) {
 		{name: "a reported exit code ends the CLI with it after the output",
 			args:     []string{"action", "run", "test", "--wait"},
 			res:      &v1.InvokeCommandResponse{Message: "FAIL\nTest exited with code 3 (run r1)", ExitCode: 3},
-			wantExit: 3, wantStdout: "FAIL\nTest exited with code 3 (run r1)\n",
-			wantStderr: "code-foundry action.run: exited with code 3 from what it ran, not a usage mistake\n"},
+			wantExit: 3, wantStdout: "FAIL\nTest exited with code 3 (run r1)\n"},
+		{name: "the code that is code-foundry's own there says whose it is",
+			args:     []string{"action", "run", "test", "--wait"},
+			res:      &v1.InvokeCommandResponse{Message: "Test exited with code 125 (run r1)", ExitCode: 125},
+			wantExit: 125, wantStdout: "Test exited with code 125 (run r1)\n",
+			wantStderr: "code-foundry action.run: exited with code 125 from what it ran, not a failure of code-foundry\n"},
+		{name: "a plugin's command with a code of the CLI's",
+			args:     []string{"action", "run", "test"},
+			res:      &v1.InvokeCommandResponse{Message: "no", ExitCode: 2},
+			wantExit: 2, wantStdout: "no\n",
+			wantStderr: "code-foundry action.run: exited with code 2 from what it ran, not a failure of code-foundry\n"},
 		{name: "exit code 0 is success", args: []string{"action", "run", "test", "--wait"},
 			res: &v1.InvokeCommandResponse{Message: "ok"}, wantStdout: "ok\n"},
 		{name: "warnings go to stderr, the result stays on stdout", args: []string{"action", "run", "test"},
@@ -99,10 +107,9 @@ func TestCLIThreadDefaultAndExitCode(t *testing.T) {
 				cl.getenv = func(k string) string { return tt.env[k] }
 			}
 			err := cl.dispatch(context.Background(), tt.args)
-			var exit exitCodeError
 			switch {
 			case tt.wantExit != 0:
-				if !errors.As(err, &exit) || int(exit) != tt.wantExit {
+				if cl.exitCode(failureOf(err)) != tt.wantExit {
 					t.Fatalf("err = %v, want exit %d", err, tt.wantExit)
 				}
 			case err != nil:

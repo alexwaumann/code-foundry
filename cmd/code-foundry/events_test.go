@@ -257,8 +257,8 @@ func TestRunEventsDaemonGone(t *testing.T) {
 	srv.CloseClientConnections()
 	select {
 	case err := <-done:
-		if !errors.Is(err, errReported) {
-			t.Fatalf("err = %v, want exit 1 (errReported)", err)
+		if !ended(err, exits(1)) {
+			t.Fatalf("err = %v, want exit 1", err)
 		}
 	case <-time.After(5 * time.Second):
 		t.Fatal("the stream did not end")
@@ -294,7 +294,7 @@ func TestConnectionLost(t *testing.T) {
 func TestRunEventsBadSource(t *testing.T) {
 	cl, _, stderr := newTestCLI()
 	err := runEvents(context.Background(), cl, []string{"--source", "nope"})
-	if !errors.Is(err, errUsage) || !strings.Contains(stderr.String(), `unknown source "nope"`) {
+	if !ended(err, exits(2)) || !strings.Contains(stderr.String(), `unknown source "nope"`) {
 		t.Fatalf("err = %v, stderr %q", err, stderr.String())
 	}
 }

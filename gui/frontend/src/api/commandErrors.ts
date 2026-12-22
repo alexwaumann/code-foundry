@@ -15,8 +15,8 @@ export function confirmationRequiredError(c: { command: string; title?: string; 
 
 /**
  * How a command refuses on its own terms (a user-only setting, a plugin's refusal):
- * FailedPrecondition with a CommandFailed detail (api/bridge.ts reads it as "failed").
+ * FailedPrecondition with a CommandFailed detail, whose code api/pageFailure.ts reads.
  */
 export function commandFailedError(command: string, message: string): ConnectError {
-  return new ConnectError(message, Code.FailedPrecondition, undefined, [{ desc: CommandFailedSchema, value: create(CommandFailedSchema, { command }) }]);
+  return new ConnectError(message, Code.FailedPrecondition, undefined, [{ desc: CommandFailedSchema, value: create(CommandFailedSchema, { command, code: "failed" }) }]);
 }

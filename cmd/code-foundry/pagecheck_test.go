@@ -3,7 +3,6 @@ package main
 import (
 	"bytes"
 	"context"
-	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -83,7 +82,7 @@ func TestPageCheckShot(t *testing.T) {
 				args[i] = a
 			}
 			err := cl.dispatch(context.Background(), args)
-			if (err != nil) != tt.wantErr || tt.wantErr && !errors.Is(err, exitCodeError(1)) {
+			if (err != nil) != tt.wantErr || tt.wantErr && !ended(err, exits(1)) {
 				t.Fatalf("err = %v, want exit 1: %v\nstderr: %s", err, tt.wantErr, stderr.String())
 			}
 			out := strings.ReplaceAll(stdout.String(), dir, "/work")

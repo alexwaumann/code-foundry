@@ -11,6 +11,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/daemon"
 	"github.com/alexwaumann/code-foundry/internal/paths"
 	"github.com/alexwaumann/code-foundry/internal/version"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 func runDaemon(ctx context.Context, cl *cli, args []string) error {
@@ -51,8 +52,7 @@ func runDaemon(ctx context.Context, cl *cli, args []string) error {
 	err = daemon.Run(ctx, daemon.Options{Paths: p, Version: version.Get(), Dev: *dev, DevOrigins: devOrigins, Stderr: os.Stderr, LockWait: *waitLock})
 	if errors.Is(err, daemon.ErrAlreadyRunning) {
 		// A distinct status: the client that started us names the lock's holder.
-		_, _ = fmt.Fprintf(cl.stderr, "code-foundry: %v (%s)\n", err, p.Home())
-		return exitCodeError(client.ExitLockHeld)
+		return &failure{code: pageapi.Unavailable, msg: fmt.Sprintf("%v (%s)", err, p.Home()), exit: client.ExitLockHeld}
 	}
 	return err
 }

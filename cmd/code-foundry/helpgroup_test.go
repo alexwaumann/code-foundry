@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"errors"
 	"strings"
 	"testing"
 
@@ -51,14 +50,14 @@ func TestHelpGroup(t *testing.T) {
 		wantStderr string
 	}{
 		{name: "help of a group", args: []string{"help", "thread"}, wantStdout: group},
-		{name: "a group alone", args: []string{"thread"}, wantErr: errUsage, wantStderr: group},
+		{name: "a group alone", args: []string{"thread"}, wantErr: exits(2), wantStderr: group},
 		// Help asked for on a group (an agent's `pr --help`) is stdout and exit 0.
 		{name: "a group, --help", args: []string{"thread", "--help"}, wantStdout: group},
 		{name: "a group, -h", args: []string{"thread", "-h"}, wantStdout: group},
 		{name: "a group, -help", args: []string{"thread", "-help"}, wantStdout: group},
-		{name: "a group, help after --", args: []string{"thread", "--", "--help"}, wantErr: errUsage, wantStderr: group},
-		{name: "a group, another flag", args: []string{"thread", "--json"}, wantErr: errUsage, wantStderr: group},
-		{name: "help of an unknown word", args: []string{"help", "bogus"}, wantErr: errUsage,
+		{name: "a group, help after --", args: []string{"thread", "--", "--help"}, wantErr: exits(2), wantStderr: group},
+		{name: "a group, another flag", args: []string{"thread", "--json"}, wantErr: exits(2), wantStderr: group},
+		{name: "help of an unknown word", args: []string{"help", "bogus"}, wantErr: exits(2),
 			wantStderr: "code-foundry: unknown command \"bogus\" (run `code-foundry commands` to list commands)\n"},
 		{name: "help of a group with a show", args: []string{"help", "theme"}, wantStdout: themes},
 		{name: "a group with a show, --help", args: []string{"theme", "--help"},
@@ -73,7 +72,7 @@ func TestHelpGroup(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			cl, stdout, stderr := fakeCommandCLI(t, &showGroupCommands{})
 			err := cl.dispatch(context.Background(), tt.args)
-			if !errors.Is(err, tt.wantErr) {
+			if !ended(err, tt.wantErr) {
 				t.Fatalf("err = %v, want %v", err, tt.wantErr)
 			}
 			okOut := stdout.String() == tt.wantStdout

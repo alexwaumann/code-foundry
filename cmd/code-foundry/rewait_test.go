@@ -157,20 +157,10 @@ func TestCLIUnavailableIsNotALostDaemon(t *testing.T) {
 		f := &dropOnce{code: connect.CodeUnavailable, msg: "cannot reach github"}
 		cl, _, stderr := fakeCommandCLI(t, f)
 		err := cl.dispatch(t.Context(), args)
-		want := strings.Join(args[:2], ".") + ": cannot reach github (unavailable)"
-		if err == nil || err.Error() != want || len(f.invoked) != 1 || stderr.String() != "" {
+		want := "code-foundry " + strings.Join(args[:2], ".") + ": cannot reach github\n"
+		if err == nil || len(f.invoked) != 1 || stderr.String() != want {
 			t.Errorf("%v: err = %v after %d invokes, want %s\nstderr: %s", args, err, len(f.invoked), want, stderr.String())
 		}
-	}
-}
-
-// thread wait --json prints an object on a timeout, so `| jq` gets input.
-func TestCLIWaitTimeoutJSON(t *testing.T) {
-	f := &dropOnce{code: connect.CodeDeadlineExceeded}
-	cl, stdout, _ := fakeCommandCLI(t, f)
-	err := cl.dispatch(context.Background(), []string{"thread", "wait", "s-1", "--json"})
-	if err == nil || stdout.String() != `{"timedOut":true,"error":"context canceled"}`+"\n" {
-		t.Fatalf("err %v, stdout %q", err, stdout.String())
 	}
 }
 

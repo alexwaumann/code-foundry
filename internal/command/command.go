@@ -298,9 +298,10 @@ type Result struct {
 	// JSON is an optional structured result, printed by the CLI with --json. It is
 	// encoded with protojson when it is a proto.Message and encoding/json otherwise.
 	JSON any
-	// ExitCode is a process exit status the command reports (action.run --wait: the
-	// action's). The CLI prints the result, then exits with it when it is not 0. The
-	// palette ignores it.
+	// ExitCode is the exit code of a command that failed and has a result all the same: 1
+	// for its own failure, else that of the program it ran (action.run --wait). The CLI
+	// exits with it, and its --json gives the result as the failure's data. The palette
+	// ignores it.
 	ExitCode int
 	// Warnings are notes about the result: the CLI prints each to stderr as a
 	// "warning: " line, keeping stdout the result. The palette ignores them.

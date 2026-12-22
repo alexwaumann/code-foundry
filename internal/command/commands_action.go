@@ -280,7 +280,7 @@ func RegisterAction(r *Registry, d ActionDeps) error {
 				"--background captures its output instead, --terminal opens it as a terminal. A terminal run gets a tab in the window: " +
 				"linked to the thread and placed beside it, or, for a worktree, in the focused pane; it stays after the run ends. " +
 				"--wait waits for it to finish, " +
-				"prints a background run's output, and exits with the action's exit code.",
+				"prints a background run's output, and exits with the action's exit code, or with 125 when code-foundry itself fails.",
 			Category: "Action",
 			Args: []ArgSpec{
 				refArg,
@@ -353,7 +353,7 @@ func RegisterAction(r *Registry, d ActionDeps) error {
 			NoPalette: true,
 			ReadOnly:  true,
 			Title:     "Wait for Action Run",
-			Description: "Wait for an action run to finish, print its output (a background run's last 64 KiB), and exit with its exit code. " +
+			Description: "Wait for an action run to finish, print its output (a background run's last 64 KiB), and exit with its exit code, or with 125 when code-foundry itself fails. " +
 				"Interrupting the wait leaves the run going (action stop ends it).",
 			Category:     "Action",
 			NoKeybinding: true,
@@ -595,7 +595,7 @@ func waitRun(ctx context.Context, r *Registry, d ActionDeps, id string) (Result,
 		fmt.Fprintf(&sb, "%s exited with code %d (run %s)", run.GetActionName(), code, run.GetId())
 	}
 	if code < 0 || code > 255 {
-		code = 1
+		code = 125 // no exit code to pass on (its terminal was closed): as a failure of the CLI itself
 	}
 	out, err := actionRunResult(ctx, r, sb.String(), run.GetId())
 	if err != nil {

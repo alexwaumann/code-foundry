@@ -164,12 +164,14 @@ arg resolves id suffixes: a command that reads `req.Context.ThreadID` without de
 `context: thread` arg gets `--context-thread` exactly as typed, so declare the arg when a
 command acts on a thread. A result's
 `Message` is what the CLI prints and the GUI toasts; `JSON` is `--json`'s output;
-`ExitCode` the CLI's exit status. Return an error to fail: its message is the CLI's
+`ExitCode` the CLI's exit code: not 0 is a failure, and `--json` then prints
+`{"error": Message, "code": "failed", "data": JSON}`. Use 1, or 4 to 123: 2, 3, 124 and 125
+are the CLI's own. Return an error to fail: its message is the CLI's
 error, printed as it is (`code-foundry plugin.<name>.<command>: <message>`, exit 1), and
 the GUI's error toast. `pluginsdk.NewError(pluginsdk.CodeInvalidParams, ...)` marks it a
 bad argument (Connect `InvalidArgument` for API callers, `FailedPrecondition` for any
-other error); the CLI still exits 1. Exit 2 is only for the CLI's own usage errors (an
-unknown flag, a missing required arg). While the plugin is not running its commands fail
+other error), `"code": "invalid"` with `--json`; the CLI still exits 1. Exit 2 is only for the
+CLI's own usage errors (an unknown flag, a missing required arg), and 124 for no answer in time. While the plugin is not running its commands fail
 the same way, with what to do: "plugin <name> is failed (…); run `code-foundry plugin
 restart <name>`", or "<name> is disabled: enable it in Settings → Plugins". A page gets the
 code `unavailable` for these.

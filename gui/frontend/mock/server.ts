@@ -523,7 +523,7 @@ function rpcError(err: unknown, command = ""): ConnectError {
     // command.Failed: the command's own failure carries a CommandFailed detail naming it.
     const failed = err.failed && command && err.kind !== "notfound";
     if (err.detail?.removed) return new ConnectError(err.message, code, undefined, [{ desc: RemovedThreadSchema, value: err.detail.removed }]);
-    return new ConnectError(err.message, code, undefined, failed ? [{ desc: CommandFailedSchema, value: { command } }] : undefined);
+    return new ConnectError(err.message, code, undefined, failed ? [{ desc: CommandFailedSchema, value: { command, code: err.detail?.why ?? (err.kind === "invalid" ? "invalid" : "failed") } }] : undefined);
   }
   return ConnectError.from(err);
 }

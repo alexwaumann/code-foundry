@@ -68,7 +68,7 @@ code-foundry thread reports --created-by $CODE_FOUNDRY_THREAD
 code-foundry thread read 7d10 --last 5
 ```
 
-If the wait times out (exit 1), wait again. If the status is "needs attention" with a
+If the wait times out (exit 124), wait again. If the status is "needs attention" with a
 question or permission instead of "finished", `thread read` shows it; answer with
 `code-foundry thread respond --id 7d10 ...` (it says what is pending when you leave out which
 request or what to answer) or `thread send --id 7d10 --reply wanted "..."`. Tell the
@@ -114,7 +114,7 @@ When every child has finished, check which branches touch the same files
 (one line per child with its PR and any overlap). Leave the threads open: the user may
 review or steer them. Archive them in one call once the user accepts the work (`--yes`
 only once every one of them has settled: archiving stops a working child and its unpushed
-work is lost; without `--yes` the command exits 2 and names who is still working):
+work is lost; without `--yes` the command exits 3 and names who is still working):
 
 ```
 code-foundry thread archive --ids 5e4f,5e6f --yes

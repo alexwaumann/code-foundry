@@ -12,6 +12,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 func TestCommandErrorCodes(t *testing.T) {
@@ -20,18 +21,20 @@ func TestCommandErrorCodes(t *testing.T) {
 		name string
 		err  error
 		want connect.Code
+		why  pageapi.ErrorCode // of a command's own failure
 	}{
-		{"unknown command", fmt.Errorf("%w %q", command.ErrUnknownCommand, "x.y"), connect.CodeNotFound},
-		{"arg error", fmt.Errorf("x.y: %w", command.InvalidArg("a", "bad")), connect.CodeInvalidArgument},
-		{"unavailable", fmt.Errorf("x.y: %w", command.ErrUnavailable), connect.CodeFailedPrecondition},
-		{"backend connect error keeps its code", fmt.Errorf("wrapped: %w", backend), connect.CodeNotFound},
-		{"backend unimplemented", connect.NewError(connect.CodeUnimplemented, errors.New("nope")), connect.CodeUnimplemented},
-		{"canceled", context.Canceled, connect.CodeCanceled},
-		{"deadline", fmt.Errorf("git: %w", context.DeadlineExceeded), connect.CodeDeadlineExceeded},
-		{"other", errors.New("git exploded"), connect.CodeUnknown},
-		{"command failed", command.Failed(errors.New("it broke")), connect.CodeFailedPrecondition},
-		{"command failed: down", command.Failed(fmt.Errorf("%w: plugin x is disabled", command.ErrUnavailable)), connect.CodeFailedPrecondition},
-		{"command failed: bad args", command.Failed(command.InvalidArg("", "no such run")), connect.CodeInvalidArgument},
+		{"unknown command", fmt.Errorf("%w %q", command.ErrUnknownCommand, "x.y"), connect.CodeNotFound, ""},
+		{"arg error", fmt.Errorf("x.y: %w", command.InvalidArg("a", "bad")), connect.CodeInvalidArgument, ""},
+		{"unavailable", fmt.Errorf("x.y: %w", command.ErrUnavailable), connect.CodeFailedPrecondition, ""},
+		{"backend connect error keeps its code", fmt.Errorf("wrapped: %w", backend), connect.CodeNotFound, ""},
+		{"backend unimplemented", connect.NewError(connect.CodeUnimplemented, errors.New("nope")), connect.CodeUnimplemented, ""},
+		{"canceled", context.Canceled, connect.CodeCanceled, ""},
+		{"deadline", fmt.Errorf("git: %w", context.DeadlineExceeded), connect.CodeDeadlineExceeded, ""},
+		{"other", errors.New("git exploded"), connect.CodeUnknown, ""},
+		{"command failed", command.Failed(errors.New("it broke")), connect.CodeFailedPrecondition, pageapi.Failed},
+		{"command failed: down", command.Failed(fmt.Errorf("%w: plugin x is disabled", command.ErrUnavailable)), connect.CodeFailedPrecondition, pageapi.Unavailable},
+		{"command failed: bad args", command.Failed(command.InvalidArg("", "no such run")), connect.CodeInvalidArgument, pageapi.Invalid},
+		{"command failed: too slow", command.Failed(fmt.Errorf("plugin x: %w", context.DeadlineExceeded)), connect.CodeFailedPrecondition, pageapi.Timeout},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -40,18 +43,18 @@ func TestCommandErrorCodes(t *testing.T) {
 				t.Fatalf("code = %v, want %v", got, tt.want)
 			}
 			var ce *connect.Error
-			failed := false
+			failed, why := false, ""
 			if errors.As(err, &ce) {
 				for _, d := range ce.Details() {
 					if m, derr := d.Value(); derr == nil {
 						if cf, ok := m.(*v1.CommandFailed); ok && cf.GetCommand() == "x.y" {
-							failed = true
+							failed, why = true, cf.GetCode()
 						}
 					}
 				}
 			}
-			if failed != command.IsFailed(tt.err) {
-				t.Errorf("CommandFailed detail = %v, want %v", failed, command.IsFailed(tt.err))
+			if failed != command.IsFailed(tt.err) || why != string(tt.why) {
+				t.Errorf("CommandFailed detail = %v (%q), want %v (%q)", failed, why, command.IsFailed(tt.err), tt.why)
 			}
 		})
 	}

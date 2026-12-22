@@ -22,6 +22,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin/plugintest"
 	"github.com/alexwaumann/code-foundry/pluginsdk"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 type env struct {
@@ -265,7 +266,7 @@ func TestEnableConsentCommandsAndHost(t *testing.T) {
 	if _, err := e.invoke("plugin.hello.fail", nil, command.Context{}); err == nil || err.Error() != "it broke" || !command.IsFailed(err) {
 		t.Errorf("fail: %v", err)
 	}
-	if _, err := e.invoke("plugin.hello.slow", nil, command.Context{}); err == nil || !strings.Contains(err.Error(), "did not answer slow within 1s") {
+	if _, err := e.invoke("plugin.hello.slow", nil, command.Context{}); err == nil || !strings.Contains(err.Error(), "did not answer slow within 1s") || plugin.CommandErrorCode(err) != pageapi.Timeout {
 		t.Errorf("slow: %v", err)
 	}
 

@@ -40,8 +40,8 @@ func TestDispatchLocal(t *testing.T) {
 		{"version -h", []string{"version", "-h"}, nil, "", "Usage of code-foundry version"},
 		{"--version", []string{"--version"}, nil, "code-foundry ", ""},
 		{"-v", []string{"-v"}, nil, "code-foundry ", ""},
-		{"version bad flag", []string{"version", "--bogus"}, errUsage, "", "flag provided but not defined"},
-		{"unknown leading flag", []string{"--bogus"}, errUsage, "", `unknown flag "--bogus"`},
+		{"version bad flag", []string{"version", "--bogus"}, exits(2), "", "flag provided but not defined"},
+		{"unknown leading flag", []string{"--bogus"}, exits(2), "", `unknown flag "--bogus"`},
 		// A bare word that is not a local verb is a daemon command, which needs the daemon.
 		{"daemon command needs daemon", []string{"bogus"}, errNoDaemon, "", ""},
 		{"local verb plus word is a daemon command", []string{"daemon", "status"}, errNoDaemon, "", ""},
@@ -50,7 +50,7 @@ func TestDispatchLocal(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			cl, stdout, stderr := newTestCLI()
 			err := cl.dispatch(context.Background(), tt.args)
-			if !errors.Is(err, tt.wantErr) {
+			if !ended(err, tt.wantErr) {
 				t.Fatalf("err = %v, want %v", err, tt.wantErr)
 			}
 			if !strings.Contains(stdout.String(), tt.wantStdout) {

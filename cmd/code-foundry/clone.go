@@ -5,13 +5,16 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"strings"
 
 	"connectrpc.com/connect"
-	"google.golang.org/protobuf/encoding/protojson"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/client"
+	"github.com/alexwaumann/code-foundry/internal/command"
+	"github.com/alexwaumann/code-foundry/internal/publicrecord"
 	"github.com/alexwaumann/code-foundry/internal/store/gh"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // cliPresenter runs a daemon command the CLI shows its own way, after the generated
@@ -38,9 +41,9 @@ func presentClone(ctx context.Context, cl *cli, c *client.Client, _ *v1.UiContex
 	const name = "project.clone"
 	owner, repoName, err := gh.ParseRepoRef(vals["repo"])
 	if err != nil {
-		fmt.Fprintf(cl.stderr, "code-foundry %s: %s\n", name, err)
+		f := cl.failedWith(name, pageapi.Invalid, strings.TrimPrefix(err.Error(), "invalid argument: "))
 		fmt.Fprintf(cl.stderr, "Run `code-foundry help %s` for usage.\n", name)
-		return errUsage
+		return f
 	}
 	stream, err := c.Project.Clone(ctx, connect.NewRequest(&v1.CloneProjectRequest{Owner: owner, Name: repoName}))
 	if err != nil {
@@ -65,11 +68,12 @@ func presentClone(ctx context.Context, cl *cli, c *client.Client, _ *v1.UiContex
 		return errors.New(name + ": the clone ended without a project")
 	}
 	if asJSON {
-		b, err := protojson.Marshal(project)
+		// The project as project.get has it, the record that project.clone declares.
+		js, err := command.Result{JSON: publicrecord.Project(project)}.EncodeJSON()
 		if err != nil {
 			return fmt.Errorf("encode result: %w", err)
 		}
-		fmt.Fprintln(cl.stdout, string(b))
+		fmt.Fprintln(cl.stdout, js)
 		return nil
 	}
 	fmt.Fprintf(cl.stdout, "cloned %s into %s (%s)\n", project.GetName(), project.GetPath(), project.GetId())
