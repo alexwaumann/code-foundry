@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { invocations, mockPost, openApp, openStreams, resetMock } from "./fixtures";
+import { invocations, mockPost, mockUrl, openApp, openStreams, resetMock } from "./fixtures";
 import { openFromMore } from "./emberMore";
 
 async function setup(page: Page) {
@@ -158,7 +158,24 @@ if (shots) {
         const [flame, head] = [box(".cf-ember-header .cf-flame"), box(".cf-ember-header")];
         return flame && head ? Math.round(flame.x + flame.width / 2 - (head.x + head.width / 2)) : null;
       });
-      const landed = async () => { await expect.poll(centred).toBe(0); };
+      // Ember's flight is over (its trail is gone) and the sparks have taken their places: none moves
+      // across a few frames but for its bob, and none is under the Board button (one that lost its
+      // place there to a resize shrinks away where it stood).
+      const settled = () => page.evaluate(async () => {
+        const sparks = () => [...document.querySelectorAll(".cf-ember-header svg.spark")].map((s) => s.getBoundingClientRect());
+        const frame = () => new Promise((done) => requestAnimationFrame(done));
+        const before = sparks();
+        for (let i = 0; i < 6; i++) await frame();
+        const after = sparks();
+        const board = document.querySelector("[data-testid=ember-board-toggle]")?.getBoundingClientRect().left ?? Infinity;
+        const trail = document.querySelector("[data-testid=ember-air] > svg");
+        return !trail?.childElementCount && before.length === after.length
+          && after.every((b, i) => Math.abs(b.x - (before[i]?.x ?? Infinity)) <= 2 && b.right <= board);
+      });
+      const landed = async () => {
+        await expect.poll(centred).toBe(0);
+        await expect.poll(settled).toBe(true);
+      };
       await landed();
       await shot("header");
       await pane.getByTestId("ember-more").click();
@@ -175,6 +192,10 @@ if (shots) {
       }
       await page.setViewportSize({ width: 1340, height: 940 });
       await page.getByTestId("top-bar-sidebar-toggle").click();
+      // The daemon has the wide pane area (sent once the size holds still): the Board opens beside
+      // the chat, not folded for want of room.
+      const daemonWidth = async () => ((await (await fetch(`${mockUrl}/__mock/layout`)).json()) as { viewport: { width: number } }).viewport.width;
+      await expect.poll(daemonWidth).toBeGreaterThan(900);
       await pane.getByTestId("ember-board-toggle").click();
       const card = page.getByTestId("ember-board").locator('[data-testid="ember-task"][data-task="t-1a2b3c4d"]');
       await card.hover();

@@ -114,6 +114,8 @@ if (shots) {
       await expect(activity).toBeInViewport({ ratio: 1 });
       await capture("narrow-activity");
       await page.keyboard.press("Escape");
+      // Up at the prompt the list has not drawn the result, which is near the bottom.
+      await chat.getByRole("button", { name: "Jump to bottom" }).click();
       await image.evaluate((img) => img.closest("section")?.scrollIntoView({ block: "start" }));
       const box = await image.boundingBox();
       if (!box) throw new Error("Missing saved screenshot");
