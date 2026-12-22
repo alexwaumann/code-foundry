@@ -154,7 +154,7 @@ var (
 	flagToken  = regexp.MustCompile(`(?:^|[\s\[(=,/])--([a-zA-Z][a-zA-Z0-9-]*)`)
 	verbWord   = regexp.MustCompile(`^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)*$`)
 	callEnds   = regexp.MustCompile(`\||&&|;|\$\(|\)|\n`)
-	literalRun = regexp.MustCompile(`(?:h\.Invoke\(ctx, |cf\.run\()"([a-z][a-z.-]*)"`)
+	literalRun = regexp.MustCompile(`(?:InvokeParams\{\s*Command: |cf\.run\()"([a-z][a-z.-]*)"`)
 	fileName   = regexp.MustCompile(`\.(json|css|md|go|ts|tsx|js|html|yml|sh)$`)
 )
 
@@ -438,7 +438,7 @@ func TestResolveChecker(t *testing.T) {
 		{"bad bare verb", "Use `thread subscrib --every 1h`.", []string{`no verb "thread subscrib"`}},
 		{"bad dotted verb", "Use `view.panel.fil <path>`.", []string{`no verb "view.panel.fil"`}},
 		{"bad cf.run", `cf.run("thread.sned", {})`, []string{`no verb "thread sned"`}},
-		{"bad h.Invoke", "```go\nh.Invoke(ctx, \"thread.sned\", nil)\n```\n", []string{`no verb "thread sned"`}},
+		{"bad h.Invoke", "```go\nh.Invoke(ctx, pluginsdk.InvokeParams{\n\tCommand: \"thread.sned\"})\n```\n", []string{`no verb "thread sned"`}},
 		{"bad help target", "`code-foundry help thread nwe`", []string{`no verb "thread nwe"`}},
 		{"bad guide topic", "`code-foundry guide nope`", []string{`no guide topic "nope"`}},
 		{"bad flag", "Run `code-foundry thread new --new-worktre`.", []string{"thread.new has no flag --new-worktre"}},

@@ -68,6 +68,21 @@ declares `PageAction` and `PageRequest`, and the surface receives `SurfaceAct` a
 The page's own `snapshot.actions` and `snapshot.requests` stay lists of names: a page asks whether
 one is there, and knows what it means.
 
+## One Go method per call
+
+A method of `pluginsdk.Host` takes a context and the params struct of its call, and returns its
+result struct. A field that a call gets later is then a field, not another method: `InvokeAsk`,
+`InvokeYes`, `ToastIn`, `ToastWith`, `ReadTerminalWith`, `FireWakeNotify` and the five typed forms of
+`SetContext` had come about that way. `Toast` and `SetContext` take a context too, though they are
+notifications: a cancelled one sends nothing. `WakeFire.Payload` is any value, which the SDK encodes.
+
+`TestHostMethods` holds each method to this and lists the exceptions with their reasons:
+
+* `Secrets()` reads and writes by key. A key is all that these calls take.
+* `UpdatePage` takes the instance and the `Page`. The call's `view` is raw JSON, whose size the host
+  checks before it reads it, and a plugin should not have to encode it.
+* `Read` and `Watch` are functions with a type parameter, which a method cannot have.
+
 ## Unpublished
 
 Nothing outside this repository used these, so they went rather than be frozen:

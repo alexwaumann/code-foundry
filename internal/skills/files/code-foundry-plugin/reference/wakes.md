@@ -62,17 +62,22 @@ pluginsdk.Plugin{
 	OnWakeUnsubscribed: func(ctx context.Context, h *pluginsdk.Host, u pluginsdk.WakeUnsubscribed) {
 		w.disarm(u.ID)
 	},
-	// Once per start, after the replay (count of them, 0 too): a subscription the plugin
+	// Once per start, after the replay (a.Count of them, 0 too): a subscription the plugin
 	// saved in its data dir that was not replayed ended while it was down; drop it.
-	OnWakeArmed: func(ctx context.Context, h *pluginsdk.Host, count int) {
+	OnWakeArmed: func(ctx context.Context, h *pluginsdk.Host, a pluginsdk.WakeArmed) {
 		w.dropNotRearmed()
 	},
 }
 
 // When the event happens: every subscription to the source whose args all equal the
-// match's values is woken (fewer args match more broadly). It returns how many threads.
-n, err := h.FireWake(ctx, "checks-done", map[string]string{"pr": "octo/app#12", "conclusion": "failure"},
-	"3 of 12 checks failed", map[string]any{"failed": []string{"lint", "e2e"}})
+// match's values is woken (fewer args match more broadly).
+res, err := h.FireWake(ctx, pluginsdk.WakeFire{
+	Source:  "checks-done",
+	Match:   map[string]string{"pr": "octo/app#12", "conclusion": "failure"},
+	Title:   "3 of 12 checks failed",
+	Payload: map[string]any{"failed": []string{"lint", "e2e"}},
+})
+// res.Delivered: how many threads were woken.
 ```
 
 - **Match**: name only the source's args. A subscription without an arg (an optional one
@@ -101,14 +106,17 @@ n, err := h.FireWake(ctx, "checks-done", map[string]string{"pr": "octo/app#12", 
 ## Report an event once: a notification on the fire
 
 ```go
-res, err := h.FireWakeNotify(ctx, "checks-done", match, "3 of 12 checks failed", payload, pluginsdk.Notification{
-	Key: "checks-octo/app#12", Level: pluginsdk.NotifyError, Thread: threadID,
-	Title: "3 of 12 checks failed on #12",
+res, err := h.FireWake(ctx, pluginsdk.WakeFire{
+	Source: "checks-done", Match: match, Title: "3 of 12 checks failed", Payload: payload,
+	Notification: &pluginsdk.Notification{
+		Key: "checks-octo/app#12", Level: pluginsdk.NotifyError, Thread: threadID,
+		Title: "3 of 12 checks failed on #12",
+	},
 })
-// res.Delivered: threads woken; res.Notification.Outcome: NotifyRouted when one got it.
+// res.Notification.Outcome: NotifyRouted when a thread got the wake.
 ```
 
-- The host fires the wake as `FireWake` does, then routes the notification
+- The host fires the wake, then routes the notification
   (`host-api.md`, "Notify"): a normal one is raised only when no
   subscribed thread got the wake; a time-sensitive one is raised either way, and the
   thread still gets its wake.

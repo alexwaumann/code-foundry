@@ -70,15 +70,15 @@ func (o *owned) assistant(ctx context.Context, h *pluginsdk.Host) (string, error
 	if err := os.WriteFile(file, []byte(greetingSkill), 0o644); err != nil {
 		return "", err
 	}
-	id, err := h.CreateThread(ctx, pluginsdk.ThreadCreateParams{
+	made, err := h.CreateThread(ctx, pluginsdk.ThreadCreateParams{
 		Name: assistantTitle, AddDirs: []string{skills}, Env: map[string]string{"CF_HELLO_THREAD": "1"}, Effort: "low",
 	})
 	if err != nil {
 		return "", err
 	}
-	h.Log().Info("assistant thread created", "thread", id)
-	o.threadID = id
-	return id, nil
+	h.Log().Info("assistant thread created", "thread", made.ThreadID)
+	o.threadID = made.ThreadID
+	return o.threadID, nil
 }
 
 // shell returns the clock terminal's id, starting it when it is not running.
@@ -95,12 +95,12 @@ func (o *owned) shell(ctx context.Context, h *pluginsdk.Host) (string, error) {
 			return o.termID, nil
 		}
 	}
-	id, err := h.CreateTerminal(ctx, pluginsdk.TerminalCreateParams{Argv: clockArgv, Name: shellTitle})
+	made, err := h.CreateTerminal(ctx, pluginsdk.TerminalCreateParams{Argv: clockArgv, Name: shellTitle})
 	if err != nil {
 		return "", err
 	}
-	o.termID = id
-	return id, nil
+	o.termID = made.TerminalID
+	return o.termID, nil
 }
 
 // readShell is the read-shell command: the clock terminal's whole output (its scrollback
@@ -110,7 +110,7 @@ func (o *owned) readShell(ctx context.Context, h *pluginsdk.Host, _ pluginsdk.Co
 	if err != nil {
 		return pluginsdk.CommandResult{}, err
 	}
-	out, err := h.ReadTerminalWith(ctx, id, pluginsdk.ReadTerminalOptions{Scrollback: true})
+	out, err := h.ReadTerminal(ctx, pluginsdk.TerminalReadParams{ID: id, Scrollback: true})
 	if err != nil {
 		return pluginsdk.CommandResult{}, err
 	}
@@ -128,7 +128,7 @@ func (o *owned) openAssistant(ctx context.Context, h *pluginsdk.Host, uctx plugi
 	if err != nil {
 		return err
 	}
-	_, err = h.Invoke(ctx, "thread.open", map[string]string{"id": id, "focus": "true"}, uctx)
+	_, err = h.Invoke(ctx, pluginsdk.InvokeParams{Command: "thread.open", Args: map[string]string{"id": id, "focus": "true"}, Context: uctx})
 	return err
 }
 
@@ -138,7 +138,7 @@ func (o *owned) openShell(ctx context.Context, h *pluginsdk.Host, uctx pluginsdk
 	if err != nil {
 		return err
 	}
-	_, err = h.Invoke(ctx, "terminal.open", map[string]string{"id": id, "focus": "true"}, uctx)
+	_, err = h.Invoke(ctx, pluginsdk.InvokeParams{Command: "terminal.open", Args: map[string]string{"id": id, "focus": "true"}, Context: uctx})
 	return err
 }
 
@@ -148,5 +148,5 @@ func (o *owned) ask(ctx context.Context, h *pluginsdk.Host, text string) error {
 	if err != nil {
 		return err
 	}
-	return h.SendThread(ctx, id, text)
+	return h.SendThread(ctx, pluginsdk.ThreadSendParams{ID: id, Text: text})
 }

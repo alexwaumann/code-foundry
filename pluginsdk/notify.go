@@ -2,8 +2,6 @@ package pluginsdk
 
 import (
 	"context"
-	"encoding/json"
-	"fmt"
 	"time"
 
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
@@ -22,7 +20,7 @@ import (
 // The host raises the arrival toast itself: a plugin never toasts for a notification.
 //
 // An event a thread may be waiting for is reported once, with the notification attached
-// to the wake fire (FireWakeNotify): the host delivers the wake, then raises a normal
+// to the wake fire (WakeFire.Notification): the host delivers the wake, then raises a normal
 // notification only when no subscribed thread got the wake; a time-sensitive one is
 // raised either way.
 
@@ -189,35 +187,17 @@ type NotificationWithdrawResult struct {
 
 // Notify posts a notification to the bell and says what the
 // host did with it (the key rules above). For an event a thread may be waiting on, use
-// FireWakeNotify instead.
+// FireWake with a Notification instead.
 func (h *Host) Notify(ctx context.Context, n Notification) (NotifyResult, error) {
 	var res NotifyResult
 	err := h.conn.Call(ctx, MethodNotificationPost, n, &res)
 	return res, err
 }
 
-// WithdrawNotification withdraws the plugin's notification with key (what it reported is
-// over) and reports whether an active one went. A key with none is not an error.
-func (h *Host) WithdrawNotification(ctx context.Context, key string) (bool, error) {
+// WithdrawNotification withdraws the plugin's notification with a key (what it reported is
+// over) and says whether an active one went. A key with none is not an error.
+func (h *Host) WithdrawNotification(ctx context.Context, p NotificationWithdraw) (NotificationWithdrawResult, error) {
 	var res NotificationWithdrawResult
-	err := h.conn.Call(ctx, MethodNotificationWithdraw, NotificationWithdraw{Key: key}, &res)
-	return res.Withdrawn, err
-}
-
-// FireWakeNotify fires a wake source as FireWake does, with a notification attached:
-// the host delivers the wake, then raises the notification only when no subscribed thread got the wake, unless it is time-sensitive, which is
-// raised either way. The result's Notification says which happened (NotifyRouted when a
-// thread took it). Report an event this way, once: a separate Notify for an event that
-// also wakes a thread puts it in front of the user twice.
-func (h *Host) FireWakeNotify(ctx context.Context, source string, match map[string]string, title string, payload any, n Notification) (WakeFireResult, error) {
-	raw, err := json.Marshal(payload)
-	if err != nil {
-		return WakeFireResult{}, fmt.Errorf("pluginsdk: encode wake payload: %w", err)
-	}
-	if len(raw) > MaxWakePayload {
-		return WakeFireResult{}, fmt.Errorf("pluginsdk: wake payload of %d bytes (at most %d)", len(raw), MaxWakePayload)
-	}
-	var res WakeFireResult
-	err = h.conn.Call(ctx, MethodWakeFire, WakeFire{Source: source, Match: match, Title: title, Payload: raw, Notification: &n}, &res)
+	err := h.conn.Call(ctx, MethodNotificationWithdraw, p, &res)
 	return res, err
 }

@@ -20,7 +20,11 @@ backend opens one from a command or an action with `Host.Invoke` of the commands
 names, in the context of the tab that asked (`act.Context`), so that the tab opens beside it:
 
 ```go
-_, err := s.h.Invoke(ctx, "terminal.open", map[string]string{"id": s.terminalID, "focus": "true"}, act.Context)
+_, err := s.h.Invoke(ctx, pluginsdk.InvokeParams{
+	Command: "terminal.open",
+	Args:    map[string]string{"id": s.terminalID, "focus": "true"},
+	Context: act.Context,
+})
 ```
 
 An archived thread opens too, and a message to it (`SendThread`) unarchives it. To show some of either in the page
@@ -33,10 +37,11 @@ itself, put the id in the model and watch `thread.transcript` or `terminal.text`
 skillDir := filepath.Join(h.DataDir(), "claude")
 _ = os.MkdirAll(filepath.Join(skillDir, ".claude", "skills", "deploy-helper"), 0o755)
 _ = os.WriteFile(filepath.Join(skillDir, ".claude", "skills", "deploy-helper", "SKILL.md"), skillMD, 0o644)
-id, err := h.CreateThread(ctx, pluginsdk.ThreadCreateParams{Name: "Deploy helper",
+thread, err := h.CreateThread(ctx, pluginsdk.ThreadCreateParams{Name: "Deploy helper",
 	AddDirs: []string{skillDir}, Env: map[string]string{"DEPLOYBOT_URL": url}})
-err = h.SendThread(ctx, id, "Summarize the last failed deploy in one line.")
+err = h.SendThread(ctx, pluginsdk.ThreadSendParams{ID: thread.ThreadID, Text: "Summarize the last failed deploy in one line."})
 term, err := h.CreateTerminal(ctx, pluginsdk.TerminalCreateParams{Argv: []string{"make", "test"}, Name: "tests"})
+// term.TerminalID
 ```
 
 `CreateThread` makes a Claude thread the plugin owns: hidden from the sidebar, `thread
@@ -69,16 +74,15 @@ plugintest keeps both
 in memory (`CreatedThreads`, `ThreadSends`, `PluginTerminals`, `ExitTerminal`,
 `SetTerminalText`).
 
-A terminal's output is readable: `h.ReadTerminal(ctx, id, maxBytes)` returns the text on
+A terminal's output is readable: `h.ReadTerminal(ctx, pluginsdk.TerminalReadParams{ID: id})` returns the text on
 its screen, plain (no escape sequences), one line per row with trailing spaces trimmed:
 the rows the terminal shows (24 by default, more when a viewer made it taller), not the
-scrollback above them, and at most `maxBytes` of it (0: 64 KiB, at most 256 KiB; its end,
+scrollback above them, and at most `MaxBytes` of it (0: 64 KiB, at most 256 KiB; its end,
 from a line start, with `Truncated`). Blank rows below the text are dropped and no read
 ends with a newline; `Lines` counts the text's lines. When its process exits the plugin gets
 `terminal/exited` `{terminalId, exitCode}` (`Plugin.OnTerminalExit`; 128+n when signal n
 killed it), once; read the screen then rather than polling `Terminals`. For a run whose
-whole output matters, read it with the scrollback:
-`h.ReadTerminalWith(ctx, id, pluginsdk.ReadTerminalOptions{Scrollback: true})` returns
+whole output matters, read it with `Scrollback: true`, which returns
 everything the terminal kept, the scrollback then the screen, oldest line first, plain
 like the screen but with a soft-wrapped line as one line, and `Lines`, how many lines
 that is; at most `MaxBytes` (0 and at most: 1 MiB), its end from a line start with

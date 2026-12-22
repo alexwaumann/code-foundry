@@ -51,10 +51,10 @@ func wakesPlugin() pluginsdk.Plugin {
 			defer mu.Unlock()
 			delete(armed, u.ID)
 		},
-		OnWakeArmed: func(_ context.Context, _ *pluginsdk.Host, count int) {
+		OnWakeArmed: func(_ context.Context, _ *pluginsdk.Host, a pluginsdk.WakeArmed) {
 			mu.Lock()
 			defer mu.Unlock()
-			signals = append(signals, fmt.Sprint(count))
+			signals = append(signals, fmt.Sprint(a.Count))
 		},
 		Commands: map[string]pluginsdk.CommandFunc{
 			"signals": func(context.Context, *pluginsdk.Host, pluginsdk.CommandRequest) (pluginsdk.CommandResult, error) {
@@ -83,11 +83,11 @@ func wakesPlugin() pluginsdk.Plugin {
 						match[k] = v
 					}
 				}
-				n, err := h.FireWake(ctx, req.Arg("source"), match, req.Arg("title"), map[string]string{"why": "test"})
+				res, err := h.FireWake(ctx, pluginsdk.WakeFire{Source: req.Arg("source"), Match: match, Title: req.Arg("title"), Payload: map[string]string{"why": "test"}})
 				if err != nil {
 					return msg(fmt.Sprintf("code %d: %v", pluginsdk.ErrorCode(err), err))
 				}
-				return msg(fmt.Sprintf("delivered %d", n))
+				return msg(fmt.Sprintf("delivered %d", res.Delivered))
 			},
 		},
 	}

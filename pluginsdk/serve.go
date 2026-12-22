@@ -45,8 +45,8 @@ type Plugin struct {
 	// Surfaces by manifest surface id.
 	Surfaces map[string]SurfaceFactory
 	// OnTerminalExit learns that the process of one of its terminals exited (terminal/
-	// exited): read what it printed with Host.ReadTerminal (Host.ReadTerminalWith for the
-	// scrollback too), close it when done.
+	// exited): read what it printed with Host.ReadTerminal (with Scrollback for its
+	// whole output), close it when done.
 	OnTerminalExit func(ctx context.Context, h *Host, ex TerminalExited)
 	// OnSecretChanged learns that the user saved or deleted one of its secrets.
 	// Read a saved one again (Host.Secrets().Get);
@@ -62,11 +62,11 @@ type Plugin struct {
 	// fired, its thread archived): stop watching for it.
 	OnWakeUnsubscribed func(ctx context.Context, h *Host, u WakeUnsubscribed)
 	// OnWakeArmed learns that the host has replayed every live subscription after a
-	// start (wake/armed, count of them, also 0): a subscription the plugin kept state for
+	// start (wake/armed, a.Count of them, also 0): a subscription the plugin kept state for
 	// (in its data dir) that was not replayed ended while it was down, so drop that state.
 	// It comes once per start, after the replay's OnWakeSubscribed calls and before any
 	// new subscription's.
-	OnWakeArmed func(ctx context.Context, h *Host, count int)
+	OnWakeArmed func(ctx context.Context, h *Host, a WakeArmed)
 	// Shutdown runs when the host asks the plugin to stop (it has about 2 seconds).
 	Shutdown func(ctx context.Context, h *Host)
 }
@@ -269,7 +269,7 @@ func (s *server) notify(ctx context.Context, method string, params json.RawMessa
 	case MethodWakeArmed:
 		var a WakeArmed
 		if s.p.OnWakeArmed != nil && json.Unmarshal(params, &a) == nil {
-			s.p.OnWakeArmed(ctx, s.h, a.Count)
+			s.p.OnWakeArmed(ctx, s.h, a)
 		}
 	case MethodSecretChanged:
 		var c SecretChanged

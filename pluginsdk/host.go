@@ -64,93 +64,82 @@ func (h *Host) HasCapability(c string) bool {
 // (`code-foundry plugin logs <name>`).
 func (h *Host) Log() *slog.Logger { return h.log }
 
-// Invoke runs a Code Foundry command as the plugin: `thread.send` with
-// UiContext{ThreadID: id} and args {"text": "…"}. Every command but those that manage
-// plugins is the plugin's to run. One that asks the user first fails with
-// CodeConfirmationRequired: InvokeAsk has the app ask, and InvokeYes says yes.
-func (h *Host) Invoke(ctx context.Context, command string, args map[string]string, uctx UiContext) (CommandResult, error) {
-	var res CommandResult
-	err := h.conn.Call(ctx, MethodHostInvoke, InvokeParams{Command: command, Args: args, Context: uctx}, &res)
-	return res, err
+// Every method below that is one call of the protocol takes the call's params struct and
+// returns its result struct, so either can gain a field without another method.
+
+// notify sends a notification: the host answers none, and a refusal is in the plugin's log.
+func (h *Host) notify(ctx context.Context, method string, params any) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	return h.conn.Notify(method, params)
 }
 
-// InvokeAsk runs a command that may ask the user first (Confirm): instead of failing
-// with CodeConfirmationRequired, the host hands it to the GUI, which shows the
-// command's own confirm dialog. The result then has Asked, and the command runs once the user
-// says yes. A plugin that has to know follows what the command changes
-// with Watch (thread.get for thread.archive): nothing tells it of a user who says no.
-// Without a GUI connected it fails like Invoke.
-func (h *Host) InvokeAsk(ctx context.Context, command string, args map[string]string, uctx UiContext) (InvokeResult, error) {
+// Invoke runs a Code Foundry command as the plugin: thread.send with Args {"text": "…"} and
+// Context UiContext{ThreadID: id}. Every command but those that manage plugins is the
+// plugin's to run.
+//
+// Confirm says what becomes of the question that a command may ask the user first. Left out,
+// such a command fails with CodeConfirmationRequired. With ConfirmAsk the app asks with the
+// command's own dialog: the result comes at once with Asked, and the command runs when the
+// user says yes. A plugin that has to know follows what the command changes with Watch
+// (thread.get for thread.archive): nothing tells it of a user who says no. Without an app
+// window it fails as without Confirm. ConfirmYes says yes, as the CLI's --yes does: only for
+// what the user has clearly chosen already, such as a button that says "Merge now".
+func (h *Host) Invoke(ctx context.Context, p InvokeParams) (InvokeResult, error) {
 	var res InvokeResult
-	err := h.conn.Call(ctx, MethodHostInvoke, InvokeParams{Command: command, Args: args, Context: uctx, Confirm: ConfirmAsk}, &res)
-	return res, err
-}
-
-// InvokeYes runs a command and says yes to the question it may ask first (ConfirmYes), as
-// the CLI's --yes does. Only for what the user has clearly chosen already: they pressed a
-// button that says "Merge now", or told the plugin not to ask. Otherwise use InvokeAsk.
-func (h *Host) InvokeYes(ctx context.Context, command string, args map[string]string, uctx UiContext) (CommandResult, error) {
-	var res CommandResult
-	err := h.conn.Call(ctx, MethodHostInvoke, InvokeParams{Command: command, Args: args, Context: uctx, Confirm: ConfirmYes}, &res)
+	err := h.conn.Call(ctx, MethodHostInvoke, p, &res)
 	return res, err
 }
 
 // SetContext sets a predicate fact the host's when clauses read as <plugin>.<key>
 // (p.Key without the plugin's name), globally or, with Thread or Project, for one
-// thread or project. Value is a string, bool, number, list of those, or nil, which
-// removes it. Facts last until the plugin exits. SetContextString, SetContextBool,
-// SetContextInt, SetContextStrings and ClearContext say the same with types.
-func (h *Host) SetContext(p ContextParams) error {
-	return h.conn.Notify(MethodContextSet, p)
+// thread or project: a clause reads the thread's fact first, then the project's, then the
+// global one. Value is a string, bool, number, list of those, or nil, which
+// removes it. Facts last until the plugin exits.
+func (h *Host) SetContext(ctx context.Context, p ContextParams) error {
+	if v, ok := p.Value.([]string); ok && v == nil {
+		p.Value = []string{} // an empty list, not the null that removes the fact
+	}
+	return h.notify(ctx, MethodContextSet, p)
 }
 
-// SetEnvironment pushes the plugin's contribution to new Claude sessions. Push it again whenever it changes; an empty Environment withdraws it.
+// SetEnvironment pushes the plugin's contribution to new Claude sessions. Push it again
+// whenever it changes; an empty Environment withdraws it.
 func (h *Host) SetEnvironment(ctx context.Context, env Environment) (EnvironmentResult, error) {
 	var res EnvironmentResult
 	err := h.conn.Call(ctx, MethodSetEnvironment, env, &res)
 	return res, err
 }
 
-// Toast shows a short message (ToastSuccess, ToastInfo, ToastWarning, ToastError) in
-// the app's toaster, in every window. The text is the toast's title: keep it short.
-func (h *Host) Toast(level ToastLevel, text string) error {
-	return h.conn.Notify(MethodViewToast, ToastParams{Level: level, Text: text})
-}
-
-// ToastIn shows a short message in the app's toaster, the text as its title, only to
-// whoever has that surface instance on screen (not inside the panel: a message that
+// Toast shows a short message in the app's toaster: in every window or, with Instance, only
+// to whoever has that surface instance on screen (not inside the panel: a message that
 // should stay belongs in the page).
-func (h *Host) ToastIn(instance string, level ToastLevel, text string) error {
-	return h.conn.Notify(MethodViewToast, ToastParams{Instance: instance, Level: level, Text: text})
+func (h *Host) Toast(ctx context.Context, p ToastParams) error {
+	return h.notify(ctx, MethodViewToast, p)
 }
 
-// ToastWith shows a toast from its params: ToastIn's when Instance is set, else Toast's.
-// Text is the title and the Description goes under it.
-func (h *Host) ToastWith(p ToastParams) error {
-	return h.conn.Notify(MethodViewToast, p)
-}
-
-// CreateThread makes a Claude thread the plugin owns and returns
-// its id: hidden from the user's thread list, archived when the plugin is disabled or
-// uninstalled. To show it in a tab, Invoke thread.open with its id. It runs
-// like any thread: a message starts its Claude, which stops again once its prompt cache expires, and its cost counts.
-func (h *Host) CreateThread(ctx context.Context, p ThreadCreateParams) (string, error) {
+// CreateThread makes a Claude thread the plugin owns: hidden from the user's thread list,
+// archived when the plugin is disabled or uninstalled. To show it in a tab, Invoke
+// thread.open with its id. It runs like any thread: a message starts its Claude, which stops
+// again once its prompt cache expires, and its cost counts.
+func (h *Host) CreateThread(ctx context.Context, p ThreadCreateParams) (ThreadCreateResult, error) {
 	var res ThreadCreateResult
 	err := h.conn.Call(ctx, MethodThreadCreate, p, &res)
-	return res.ThreadID, err
+	return res, err
 }
 
 // SendThread sends a message to one of the plugin's threads (starting its Claude when
 // it is stopped). To write to the user's own thread instead, Invoke thread.send with
 // its id.
-func (h *Host) SendThread(ctx context.Context, threadID, text string) error {
-	return h.conn.Call(ctx, MethodThreadSend, ThreadSendParams{ID: threadID, Text: text}, nil)
+func (h *Host) SendThread(ctx context.Context, p ThreadSendParams) error {
+	return h.conn.Call(ctx, MethodThreadSend, p, nil)
 }
 
 // ArchiveThread archives one of the plugin's threads (its Claude stops). A later
 // SendThread brings it back.
-func (h *Host) ArchiveThread(ctx context.Context, threadID string) error {
-	return h.conn.Call(ctx, MethodThreadArchive, ThreadRef{ID: threadID}, nil)
+func (h *Host) ArchiveThread(ctx context.Context, p ThreadRef) error {
+	return h.conn.Call(ctx, MethodThreadArchive, p, nil)
 }
 
 // Threads lists the plugin's threads, archived ones included, oldest first.
@@ -162,44 +151,27 @@ func (h *Host) Threads(ctx context.Context) ([]PluginThread, error) {
 	return res, nil
 }
 
-// CreateTerminal starts a terminal the plugin owns and returns
-// its id. To show it in a tab, Invoke terminal.open with its id. It is closed when
-// the plugin is disabled or uninstalled and does not outlive the daemon.
-func (h *Host) CreateTerminal(ctx context.Context, p TerminalCreateParams) (string, error) {
+// CreateTerminal starts a terminal the plugin owns. To show it in a tab, Invoke terminal.open
+// with its id. It is closed when the plugin is disabled or uninstalled and does not outlive
+// the daemon.
+func (h *Host) CreateTerminal(ctx context.Context, p TerminalCreateParams) (TerminalCreateResult, error) {
 	var res TerminalCreateResult
 	err := h.conn.Call(ctx, MethodTerminalCreate, p, &res)
-	return res.TerminalID, err
-}
-
-// CloseTerminal kills one of the plugin's terminals and forgets it.
-func (h *Host) CloseTerminal(ctx context.Context, terminalID string) error {
-	return h.conn.Call(ctx, MethodTerminalClose, TerminalRef{ID: terminalID}, nil)
-}
-
-// ReadTerminal returns the plain text on one of the plugin's terminals' screen (its rows,
-// not the scrollback; ReadTerminalWith reads that): at most maxBytes (0: 64 KiB), the end
-// of it when longer. Read it when Plugin.OnTerminalExit says the run ended, or while it
-// runs to show progress.
-func (h *Host) ReadTerminal(ctx context.Context, terminalID string, maxBytes int) (TerminalReadResult, error) {
-	var res TerminalReadResult
-	err := h.conn.Call(ctx, MethodTerminalRead, TerminalReadParams{ID: terminalID, MaxBytes: maxBytes}, &res)
 	return res, err
 }
 
-// ReadTerminalOptions are ReadTerminalWith's options. Scrollback reads the history
-// above the screen too; MaxBytes bounds the text (0: 64 KiB for the screen, 1 MiB with
-// Scrollback), the end of it when longer.
-type ReadTerminalOptions struct {
-	Scrollback bool
-	MaxBytes   int
+// CloseTerminal kills one of the plugin's terminals and forgets it.
+func (h *Host) CloseTerminal(ctx context.Context, p TerminalRef) error {
+	return h.conn.Call(ctx, MethodTerminalClose, p, nil)
 }
 
-// ReadTerminalWith is ReadTerminal with options: with Scrollback, the whole output the
-// terminal kept (its scrollback, then its screen) as plain text, oldest line first. Read
-// it when Plugin.OnTerminalExit says the run ended for the run's whole output.
-func (h *Host) ReadTerminalWith(ctx context.Context, terminalID string, o ReadTerminalOptions) (TerminalReadResult, error) {
+// ReadTerminal returns the plain text on one of the plugin's terminals' screen or, with
+// Scrollback, the whole output that the terminal kept: its scrollback, then its screen,
+// oldest line first. Read it when Plugin.OnTerminalExit says the run ended, or while it
+// runs to show progress.
+func (h *Host) ReadTerminal(ctx context.Context, p TerminalReadParams) (TerminalReadResult, error) {
 	var res TerminalReadResult
-	err := h.conn.Call(ctx, MethodTerminalRead, TerminalReadParams{ID: terminalID, MaxBytes: o.MaxBytes, Scrollback: o.Scrollback}, &res)
+	err := h.conn.Call(ctx, MethodTerminalRead, p, &res)
 	return res, err
 }
 

@@ -65,11 +65,11 @@ func msg(s string) (pluginsdk.CommandResult, error) { return pluginsdk.CommandRe
 func okPlugin() pluginsdk.Plugin {
 	invoke := func(command string, args map[string]string) pluginsdk.CommandFunc {
 		return func(ctx context.Context, h *pluginsdk.Host, req pluginsdk.CommandRequest) (pluginsdk.CommandResult, error) {
-			res, err := h.Invoke(ctx, command, args, req.Context)
+			res, err := h.Invoke(ctx, pluginsdk.InvokeParams{Command: command, Args: args, Context: req.Context})
 			if err != nil {
 				return msg(fmt.Sprintf("code %d: %v", pluginsdk.ErrorCode(err), err))
 			}
-			return res, nil
+			return res.CommandResult, nil
 		}
 	}
 	var changed atomic.Value // the last secret/changed, "key deleted=true"
@@ -91,7 +91,8 @@ func okPlugin() pluginsdk.Plugin {
 				return msg(os.Getenv(pluginsdk.EnvPlugin) + " " + os.Getenv("CODE_FOUNDRY_TOKEN") + " " + os.Getenv("CF_SECRET_PARENT"))
 			},
 			"send": func(ctx context.Context, h *pluginsdk.Host, req pluginsdk.CommandRequest) (pluginsdk.CommandResult, error) {
-				return h.Invoke(ctx, "thread.send", map[string]string{"text": req.Arg("text")}, req.Context)
+				res, err := h.Invoke(ctx, pluginsdk.InvokeParams{Command: "thread.send", Args: map[string]string{"text": req.Arg("text")}, Context: req.Context})
+				return res.CommandResult, err
 			},
 			"archive": invoke("thread.archive", nil),
 			"manage":  invoke("plugin.enable", map[string]string{"name": "x"}),
@@ -100,14 +101,14 @@ func okPlugin() pluginsdk.Plugin {
 				if req.Arg("force") != "" {
 					args["force"] = req.Arg("force")
 				}
-				res, err := h.InvokeYes(ctx, req.Arg("command"), args, req.Context)
+				res, err := h.Invoke(ctx, pluginsdk.InvokeParams{Command: req.Arg("command"), Args: args, Context: req.Context, Confirm: pluginsdk.ConfirmYes})
 				if err != nil {
 					return msg(fmt.Sprintf("code %d: %v", pluginsdk.ErrorCode(err), err))
 				}
-				return res, nil
+				return res.CommandResult, nil
 			},
-			"unopened": func(_ context.Context, h *pluginsdk.Host, _ pluginsdk.CommandRequest) (pluginsdk.CommandResult, error) {
-				err := h.UpdatePage("i", pluginsdk.Page{Key: "page", Title: "Page"})
+			"unopened": func(ctx context.Context, h *pluginsdk.Host, _ pluginsdk.CommandRequest) (pluginsdk.CommandResult, error) {
+				err := h.UpdatePage(ctx, "i", pluginsdk.Page{Key: "page", Title: "Page"})
 				return msg(fmt.Sprintf("code %d: %v", pluginsdk.ErrorCode(err), err))
 			},
 			"remember": func(ctx context.Context, h *pluginsdk.Host, req pluginsdk.CommandRequest) (pluginsdk.CommandResult, error) {

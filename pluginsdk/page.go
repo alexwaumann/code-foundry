@@ -86,8 +86,9 @@ const updateTimeout = 10 * time.Second
 
 // UpdatePage publishes the model, the actions and the requests of one revision of a
 // surface instance. It waits for the host's answer, so calls from one goroutine arrive in
-// order, and returns the host's refusal.
-func (h *Host) UpdatePage(instance string, page Page) error {
+// order, and returns the host's refusal. A goroutine that outlives the call which started it
+// needs a context of its own.
+func (h *Host) UpdatePage(ctx context.Context, instance string, page Page) error {
 	if err := page.Validate(); err != nil {
 		return fmt.Errorf("pluginsdk: page for %s: %w", instance, err)
 	}
@@ -95,7 +96,7 @@ func (h *Host) UpdatePage(instance string, page Page) error {
 	if err != nil {
 		return fmt.Errorf("pluginsdk: encode page: %w", err)
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), updateTimeout)
+	ctx, cancel := context.WithTimeout(ctx, updateTimeout)
 	defer cancel()
 	return h.conn.Call(ctx, MethodViewUpdate, ViewUpdateParams{Instance: instance, View: raw}, nil)
 }

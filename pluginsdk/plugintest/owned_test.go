@@ -36,21 +36,21 @@ func TestOwnedThreadsTerminalsAndActContext(t *testing.T) {
 	}
 	h := plugintest.Start(t, p, plugintest.Options{})
 
-	id, err := host.CreateThread(ctx, pluginsdk.ThreadCreateParams{Name: "Assistant", Env: map[string]string{"A": "1"}})
-	if err != nil || id == "" {
-		t.Fatalf("CreateThread = %q, %v", id, err)
+	made, err := host.CreateThread(ctx, pluginsdk.ThreadCreateParams{Name: "Assistant", Env: map[string]string{"A": "1"}})
+	if err != nil || made.ThreadID == "" {
+		t.Fatalf("CreateThread = %+v, %v", made, err)
 	}
-	if err := host.SendThread(ctx, id, "hello"); err != nil {
+	if err := host.SendThread(ctx, pluginsdk.ThreadSendParams{ID: made.ThreadID, Text: "hello"}); err != nil {
 		t.Fatalf("SendThread: %v", err)
 	}
 	var perr *pluginsdk.Error
 	if _, err := host.CreateThread(ctx, pluginsdk.ThreadCreateParams{Name: "x", PermissionMode: "acceptEdits"}); !errors.As(err, &perr) || perr.Code != pluginsdk.CodeInvalidParams {
 		t.Fatalf("CreateThread with Claude's mode name: %v", err)
 	}
-	if err := host.SendThread(ctx, "s-users", "x"); !errors.As(err, &perr) || perr.Code != pluginsdk.CodeNotFound {
+	if err := host.SendThread(ctx, pluginsdk.ThreadSendParams{ID: "s-users", Text: "x"}); !errors.As(err, &perr) || perr.Code != pluginsdk.CodeNotFound {
 		t.Fatalf("SendThread to another thread: %v", err)
 	}
-	if err := host.ArchiveThread(ctx, id); err != nil {
+	if err := host.ArchiveThread(ctx, pluginsdk.ThreadRef{ID: made.ThreadID}); err != nil {
 		t.Fatalf("ArchiveThread: %v", err)
 	}
 	list, err := host.Threads(ctx)
@@ -61,19 +61,20 @@ func TestOwnedThreadsTerminalsAndActContext(t *testing.T) {
 		t.Fatalf("ThreadSends = %+v", s)
 	}
 
-	term, err := host.CreateTerminal(ctx, pluginsdk.TerminalCreateParams{Argv: []string{"sh", "-c", "date"}})
+	started, err := host.CreateTerminal(ctx, pluginsdk.TerminalCreateParams{Argv: []string{"sh", "-c", "date"}})
 	if err != nil {
 		t.Fatalf("CreateTerminal: %v", err)
 	}
+	term := started.TerminalID
 	h.ExitTerminal(term, 3)
 	terms, _ := host.Terminals(ctx)
 	if len(terms) != 1 || terms[0].State != "exited" || terms[0].ExitCode == nil || *terms[0].ExitCode != 3 || terms[0].Name != "sh" {
 		t.Fatalf("Terminals = %+v", terms)
 	}
-	if err := host.CloseTerminal(ctx, term); err != nil {
+	if err := host.CloseTerminal(ctx, pluginsdk.TerminalRef{ID: term}); err != nil {
 		t.Fatalf("CloseTerminal: %v", err)
 	}
-	if err := host.CloseTerminal(ctx, term); !errors.As(err, &perr) || perr.Code != pluginsdk.CodeNotFound {
+	if err := host.CloseTerminal(ctx, pluginsdk.TerminalRef{ID: term}); !errors.As(err, &perr) || perr.Code != pluginsdk.CodeNotFound {
 		t.Fatalf("CloseTerminal twice: %v", err)
 	}
 
@@ -98,10 +99,11 @@ func TestTerminalExitAndRead(t *testing.T) {
 		OnTerminalExit: func(_ context.Context, _ *pluginsdk.Host, ex pluginsdk.TerminalExited) { exits <- ex },
 	}
 	h := plugintest.Start(t, p, plugintest.Options{})
-	term, err := host.CreateTerminal(ctx, pluginsdk.TerminalCreateParams{Argv: []string{"go", "test", "./..."}})
+	started, err := host.CreateTerminal(ctx, pluginsdk.TerminalCreateParams{Argv: []string{"go", "test", "./..."}})
 	if err != nil {
 		t.Fatal(err)
 	}
+	term := started.TerminalID
 	h.SetTerminalText(term, "ok  example.com/calc\nFAIL example.com/x")
 	h.ExitTerminal(term, 1)
 	select {
@@ -112,28 +114,28 @@ func TestTerminalExitAndRead(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("no terminal/exited")
 	}
-	if r, err := host.ReadTerminal(ctx, term, 0); err != nil || r.Text != "ok  example.com/calc\nFAIL example.com/x" || r.Truncated {
+	if r, err := host.ReadTerminal(ctx, pluginsdk.TerminalReadParams{ID: term}); err != nil || r.Text != "ok  example.com/calc\nFAIL example.com/x" || r.Truncated {
 		t.Errorf("read = %+v, %v", r, err)
 	}
-	if r, err := host.ReadTerminal(ctx, term, 18); err != nil || r.Text != "FAIL example.com/x" || !r.Truncated {
+	if r, err := host.ReadTerminal(ctx, pluginsdk.TerminalReadParams{ID: term, MaxBytes: 18}); err != nil || r.Text != "FAIL example.com/x" || !r.Truncated {
 		t.Errorf("read 18 bytes = %+v, %v", r, err)
 	}
 	var perr *pluginsdk.Error
-	if _, err := host.ReadTerminal(ctx, "t-other", 0); !errors.As(err, &perr) || perr.Code != pluginsdk.CodeNotFound {
+	if _, err := host.ReadTerminal(ctx, pluginsdk.TerminalReadParams{ID: "t-other"}); !errors.As(err, &perr) || perr.Code != pluginsdk.CodeNotFound {
 		t.Errorf("another terminal: %v", err)
 	}
 
 	// With scrollback: SetTerminalScrollback's text, its lines counted; the reads recorded.
 	h.SetTerminalScrollback(term, "=== RUN TestAdd\nok  example.com/calc\nFAIL example.com/x")
-	if r, err := host.ReadTerminalWith(ctx, term, pluginsdk.ReadTerminalOptions{Scrollback: true}); err != nil || r.Text != "=== RUN TestAdd\nok  example.com/calc\nFAIL example.com/x" || r.Lines != 3 || r.Truncated {
+	if r, err := host.ReadTerminal(ctx, pluginsdk.TerminalReadParams{ID: term, Scrollback: true}); err != nil || r.Text != "=== RUN TestAdd\nok  example.com/calc\nFAIL example.com/x" || r.Lines != 3 || r.Truncated {
 		t.Errorf("read scrollback = %+v, %v", r, err)
 	}
-	if r, err := host.ReadTerminalWith(ctx, term, pluginsdk.ReadTerminalOptions{}); err != nil || r.Text != "ok  example.com/calc\nFAIL example.com/x" || r.Lines != 2 {
-		t.Errorf("read screen with options = %+v, %v", r, err)
+	if r, err := host.ReadTerminal(ctx, pluginsdk.TerminalReadParams{ID: term}); err != nil || r.Text != "ok  example.com/calc\nFAIL example.com/x" || r.Lines != 2 {
+		t.Errorf("read the screen again = %+v, %v", r, err)
 	}
 	// A screen with blank rows below its text: no trailing newline, as the host.
 	h.SetTerminalText(term, "ok  example.com/calc\n")
-	if r, err := host.ReadTerminal(ctx, term, 0); err != nil || r.Text != "ok  example.com/calc" || r.Lines != 1 {
+	if r, err := host.ReadTerminal(ctx, pluginsdk.TerminalReadParams{ID: term}); err != nil || r.Text != "ok  example.com/calc" || r.Lines != 1 {
 		t.Errorf("read part-filled screen = %+v, %v", r, err)
 	}
 	reads := h.TerminalReads()
