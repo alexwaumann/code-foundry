@@ -47,7 +47,7 @@ func TestImportAfterAnOldWindowsChord(t *testing.T) {
 				t.Fatal(err)
 			}
 			f.store.Put(core.NewState("sp-a", "Main"))
-			args := map[string]string{"id": threadA, "open": "true"}
+			args := map[string]string{"thread": threadA, "open": "true"}
 			if tc.focus {
 				args["focus"] = "true"
 			}

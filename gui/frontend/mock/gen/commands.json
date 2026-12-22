@@ -2450,18 +2450,19 @@
       "category": "Layout",
       "args": [
         {
+          "name": "space",
+          "type": "ARG_TYPE_STRING",
+          "description": "The space to rename (default: the current one; from inside a thread, required) (an id, a unique id suffix, or its name)",
+          "positional": true,
+          "id": true
+        },
+        {
           "name": "name",
           "type": "ARG_TYPE_STRING",
           "required": true,
           "description": "The new name",
           "positional": true,
           "rest": true
-        },
-        {
-          "name": "space",
-          "type": "ARG_TYPE_STRING",
-          "description": "The space to rename (default: the current one; from inside a thread, required) (an id, a unique id suffix, or its name)",
-          "id": true
         }
       ]
     },
@@ -2481,7 +2482,9 @@
         {
           "name": "name",
           "type": "ARG_TYPE_STRING",
-          "description": "The name; for a terminal, empty or --auto goes back to the automatic name"
+          "description": "The name; for a terminal, empty or --auto goes back to the automatic name",
+          "positional": true,
+          "rest": true
         },
         {
           "name": "auto",
@@ -2572,12 +2575,7 @@
         {
           "name": "open",
           "type": "ARG_TYPE_BOOL",
-          "description": "Show it (default: toggle)"
-        },
-        {
-          "name": "close",
-          "type": "ARG_TYPE_BOOL",
-          "description": "Hide it (default: toggle)"
+          "description": "Show it (true) or hide it (false); default: the opposite of now"
         }
       ],
       "noPalette": true
@@ -2693,12 +2691,7 @@
         {
           "name": "on",
           "type": "ARG_TYPE_BOOL",
-          "description": "Collapse it (default: toggle)"
-        },
-        {
-          "name": "off",
-          "type": "ARG_TYPE_BOOL",
-          "description": "Open it again (default: toggle)"
+          "description": "Collapse it (true) or open it again (false); default: the opposite of now"
         }
       ],
       "keybindings": [
@@ -5998,7 +5991,7 @@
       "category": "Terminal",
       "args": [
         {
-          "name": "id",
+          "name": "thread",
           "type": "ARG_TYPE_STRING",
           "description": "The thread (default: the active one; from inside a thread, required) (or a unique suffix of 4+ characters)",
           "positional": true,
@@ -6008,12 +6001,7 @@
         {
           "name": "open",
           "type": "ARG_TYPE_BOOL",
-          "description": "Open it (default: toggle)"
-        },
-        {
-          "name": "close",
-          "type": "ARG_TYPE_BOOL",
-          "description": "Close it (default: toggle)"
+          "description": "Open it (true) or close it (false); default: the opposite of now"
         },
         {
           "name": "height",
@@ -6296,23 +6284,6 @@
       ],
       "readOnly": true,
       "noPalette": true,
-      "noIndex": true
-    },
-    {
-      "name": "thread.snooze.clear",
-      "title": "Clear Snooze Ended",
-      "description": "Clear a woken thread's \"snooze ended\": it stays where it is, idle at its prompt. A message, another snooze or archiving clear it too. (thread snooze --clear unsnoozes a thread still snoozed.)",
-      "category": "Thread",
-      "args": [
-        {
-          "name": "id",
-          "type": "ARG_TYPE_STRING",
-          "description": "Thread id (or a unique suffix of 4+ characters) (default: the active thread)",
-          "positional": true,
-          "id": true,
-          "contextBound": true
-        }
-      ],
       "noIndex": true
     },
     {
@@ -7914,8 +7885,8 @@
     },
     {
       "name": "thread.snooze",
-      "title": "Snooze or Unsnooze Thread",
-      "description": "Snooze a thread until a time: it is listed apart and its tabs close, while Claude, its terminals and its pin are left as they are; then it returns needing attention (\"snooze ended\"). Or until an event: until-pr with on (checks-done when left out) ends it when the pull request's checks finish, it is reviewed, merged, …; until-plugin with arg ends it when a plugin's wake source fires (thread snooze events lists both for a thread). An event that already happened is refused; one that can no longer happen (the pull request closed, the plugin removed) ends the snooze too. A thread may snooze itself: thread snooze --until-pr '#812' --on checks-passed. clear unsnoozes, as do pinning, archiving and the user's message; another thread's message is delivered and leaves it snoozed. From a thread, clear and pin work only on a thread it created.",
+      "title": "Snooze Thread",
+      "description": "Snooze a thread until a time: it is listed apart and its tabs close, while Claude, its terminals and its pin are left as they are; then it returns needing attention (\"snooze ended\"). Or until an event: until-pr with on ends it when the pull request's checks finish, it is reviewed, merged, …; until-plugin with arg ends it when a plugin's wake source fires (thread snooze events lists both for a thread). An event that already happened is refused; one that can no longer happen (the pull request closed) ends the snooze too. A thread may snooze itself. thread unsnooze ends it, as do pinning, archiving and the user's message; another thread's message is delivered and leaves it snoozed. From a thread, unsnooze and pin work only on a thread it created.",
       "category": "Thread",
       "args": [
         {
@@ -7973,11 +7944,6 @@
           "type": "ARG_TYPE_STRING",
           "description": "With until-plugin, a source arg as name=value; the rest default from the source and this thread (its id, pull request, project)",
           "repeatable": true
-        },
-        {
-          "name": "clear",
-          "type": "ARG_TYPE_BOOL",
-          "description": "Unsnooze instead"
         },
         {
           "name": "next",
@@ -8193,6 +8159,28 @@
         }
       ],
       "noPalette": true
+    },
+    {
+      "name": "thread.unsnooze",
+      "title": "Unsnooze Thread",
+      "description": "End a thread's snooze or save: it is back in the list with its tabs. Clears \"snooze ended\" from one that already woke.",
+      "category": "Thread",
+      "args": [
+        {
+          "name": "id",
+          "type": "ARG_TYPE_STRING",
+          "description": "Thread id (or a unique suffix of 4+ characters) (default: the active thread)",
+          "positional": true,
+          "id": true,
+          "contextBound": true
+        },
+        {
+          "name": "ids",
+          "type": "ARG_TYPE_STRING",
+          "description": "Comma-separated thread ids (or suffixes), to act on several instead of id; exit 1 if one fails",
+          "id": true
+        }
+      ]
     },
     {
       "name": "thread.unsubscribe",
@@ -9068,12 +9056,7 @@
         {
           "name": "on",
           "type": "ARG_TYPE_BOOL",
-          "description": "Turn full screen on (default: toggle)"
-        },
-        {
-          "name": "off",
-          "type": "ARG_TYPE_BOOL",
-          "description": "Turn full screen off (default: toggle)"
+          "description": "Turn full screen on (true) or off (false); default: the opposite of now"
         },
         {
           "name": "focus",
@@ -9273,16 +9256,17 @@
       "category": "Workspace",
       "args": [
         {
+          "name": "workspace",
+          "type": "ARG_TYPE_STRING",
+          "description": "Workspace id or name (default: the active workspace)",
+          "positional": true
+        },
+        {
           "name": "name",
           "type": "ARG_TYPE_STRING",
           "required": true,
           "description": "New name",
           "positional": true
-        },
-        {
-          "name": "workspace",
-          "type": "ARG_TYPE_STRING",
-          "description": "Workspace id or name (default: the active workspace)"
         }
       ]
     },

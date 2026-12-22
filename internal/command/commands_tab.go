@@ -124,14 +124,14 @@ func (l layout) tabCommands() []Command {
 				"its automatic name. Other tabs are named by what they show.",
 			Args: []ArgSpec{
 				positional(tabIDArg("The tab (default: the focused one; from inside a thread, required)")),
-				{Name: "name", Type: String, Description: "The name; for a terminal, empty or --auto goes back to the automatic name"},
+				positional(ArgSpec{Name: "name", Type: String, Rest: true, Description: "The name; for a terminal, empty or --auto goes back to the automatic name"}),
 				{Name: "auto", Type: Bool, Description: "Go back to the automatic name: a thread's is generated again, a terminal's is what runs in it"},
 			},
 			Keybindings: []string{"cmd+r"},
 			NoIndex:     true,
 			Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
 				if a.Bool("auto") && a.String("name") != "" {
-					return Result{}, InvalidArg("auto", "--auto and --name together")
+					return Result{}, InvalidArg("auto", "give a name or --auto, not both")
 				}
 				return l.renameTab(ctx, uctx, a, a.String("name"), a.Bool("auto"))
 			},
@@ -264,7 +264,7 @@ func (l layout) renameThread(ctx context.Context, thread, name string, auto bool
 		return Result{Message: "renamed thread " + threadLabel(res.Msg.GetThread()), JSON: res.Msg.GetThread()}, nil
 	}
 	if name == "" {
-		return Result{}, InvalidArg("name", "a thread's tab is the thread: give --name, or --auto to generate one")
+		return Result{}, InvalidArg("name", "a thread's tab is the thread: give a name, or --auto to generate one")
 	}
 	res, err := l.thread.Rename(ctx, connect.NewRequest(&v1.RenameThreadRequest{Id: thread, Name: name}))
 	if err != nil {

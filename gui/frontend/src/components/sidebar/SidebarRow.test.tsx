@@ -6,8 +6,8 @@ import type { ThreadView } from "@/api/threads";
 const renameThread = vi.hoisted(() => vi.fn<(id: string, name: string) => Promise<boolean>>(() => Promise.resolve(true)));
 const archiveThread = vi.hoisted(() => vi.fn<(id: string, archived: boolean) => Promise<boolean>>(() => Promise.resolve(true)));
 const snoozeThread = vi.hoisted(() => vi.fn<(id: string, untilMs: number | null) => Promise<boolean>>(() => Promise.resolve(true)));
-const clearSnoozeEnded = vi.hoisted(() => vi.fn<(id: string) => Promise<boolean>>(() => Promise.resolve(true)));
-vi.mock("@/stores/threadActions", async (orig) => ({ ...(await orig<typeof import("@/stores/threadActions")>()), renameThread, archiveThread, snoozeThread, clearSnoozeEnded }));
+const unsnoozeThread = vi.hoisted(() => vi.fn<(id: string) => Promise<boolean>>(() => Promise.resolve(true)));
+vi.mock("@/stores/threadActions", async (orig) => ({ ...(await orig<typeof import("@/stores/threadActions")>()), renameThread, archiveThread, snoozeThread, unsnoozeThread }));
 const openPr = vi.hoisted(() => vi.fn<(ref: { slug: string; number: number }, target?: string, opts?: { focus?: boolean }) => boolean>(() => true));
 vi.mock("@/stores/prPanel", async (orig) => ({ ...(await orig<typeof import("@/stores/prPanel")>()), openPullRequestInPanel: openPr }));
 const showThreadInfo = vi.hoisted(() => vi.fn<(threadId: string, focus?: boolean) => void>());
@@ -224,7 +224,7 @@ describe("SidebarRow hover actions", () => {
   });
 
   it("Clear clears at once and does not select the row; a tab stop only on the cursor's row", () => {
-    clearSnoozeEnded.mockClear();
+    unsnoozeThread.mockClear();
     archiveThread.mockClear();
     const onActivate = vi.fn();
     useThreadsStore.setState({ byId: { "s-1": thread({ state: "disconnected", status: "attention", statusReason: "snooze ended" }) }, order: ["s-1"] });
@@ -236,7 +236,7 @@ describe("SidebarRow hover actions", () => {
     const clear = screen.getByTestId("row-clear");
     expect(clear.tabIndex).toBe(0);
     fireEvent.click(clear);
-    expect(clearSnoozeEnded).toHaveBeenCalledWith("s-1", { inView: true });
+    expect(unsnoozeThread).toHaveBeenCalledWith("s-1", { inView: true });
     expect(archiveThread).not.toHaveBeenCalled();
     expect(onActivate).not.toHaveBeenCalled();
   });

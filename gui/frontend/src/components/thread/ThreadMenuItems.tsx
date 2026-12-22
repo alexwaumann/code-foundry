@@ -13,7 +13,7 @@ import { composeLike } from "@/stores/compose";
 import { openMovePicker } from "@/stores/movePicker";
 import { useProjectsStore } from "@/stores/projects";
 import { openSaveWorkspace, useCanSaveAsWorkspace } from "@/stores/saveWorkspace";
-import { archiveThread, forkThread, markThreadUnread, pinThread, regenerateThreadName, removeThread, runThreadIn, snoozeThread, threadContext } from "@/stores/threadActions";
+import { archiveThread, forkThread, markThreadUnread, pinThread, regenerateThreadName, removeThread, runThreadIn, threadContext, unsnoozeThread } from "@/stores/threadActions";
 import { useThreadsStore } from "@/stores/threads";
 import { useWorkspacesStore } from "@/stores/workspaces";
 import { markInPlace, markMovePicking, type MenuKit } from "./menuKit";
@@ -204,7 +204,7 @@ export function ThreadMenuItems({ id, kit, afterArchive }: { id: string; kit: Me
           onSelect={() => {
             markInPlace(kit, id);
             // The row comes back from Snoozed; the pane's snooze strip goes.
-            void snoozeThread(id, null, { inView: true });
+            void unsnoozeThread(id, { inView: true });
           }}
         >
           Unsnooze

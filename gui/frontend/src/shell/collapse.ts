@@ -45,7 +45,7 @@ function focusedPane(): string {
 
 /** Runs pane.collapse for a pane and moves the keyboard to the pane that has the focus after. */
 async function run(paneId: string, collapse: boolean): Promise<void> {
-  const res = await runLayoutCommand("pane.collapse", { pane: paneId, [collapse ? "on" : "off"]: "true" });
+  const res = await runLayoutCommand("pane.collapse", { pane: paneId, on: String(collapse) });
   if (!res) return;
   await afterRev(res.revision);
   const pane = focusedPane();

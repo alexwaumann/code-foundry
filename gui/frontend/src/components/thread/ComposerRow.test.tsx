@@ -186,13 +186,13 @@ describe("ComposerRow: the snooze segment and its menu", () => {
     expect(items.map((el) => el.firstChild?.textContent)).toEqual(["Dismiss snooze", "1 hour", "3 hours", "Tomorrow", "Next week", "Pick a date and time", "Save for later"]);
   });
 
-  it("Dismiss snooze runs thread.snooze --clear for its thread, with no toast", async () => {
+  it("Dismiss snooze runs thread.unsnooze for its thread, with no toast", async () => {
     set("s-1", { snoozedUntilMs: tomorrow9() });
     show("s-1");
     openSnooze();
     fireEvent.click(screen.getByTestId("snooze-dismiss"));
     await vi.waitFor(() => {
-      expect(lastInvocation("thread.snooze")).toMatchObject({ args: { clear: "true" }, context: { activeThreadId: "s-1" } });
+      expect(lastInvocation("thread.unsnooze")).toMatchObject({ args: {}, context: { activeThreadId: "s-1" } });
     });
     expect(notify).not.toHaveBeenCalled();
     set("s-1", { snoozedUntilMs: null });
@@ -222,7 +222,7 @@ describe("ComposerRow: the snooze segment and its menu", () => {
     expect(screen.queryByTestId("snooze-save")).toBeNull();
     fireEvent.click(screen.getByTestId("snooze-dismiss"));
     await vi.waitFor(() => {
-      expect(lastInvocation("thread.snooze")).toMatchObject({ args: { clear: "true" } });
+      expect(lastInvocation("thread.unsnooze")).toMatchObject({ args: {} });
     });
   });
 
@@ -239,13 +239,13 @@ describe("ComposerRow: the snooze segment and its menu", () => {
     expect(screen.getByTestId("snooze-save")).toBeTruthy();
   });
 
-  it("Clear runs thread.snooze.clear for its thread, with no toast; cleared, the segment goes", async () => {
+  it("Clear runs thread.unsnooze for its thread, with no toast; cleared, the segment goes", async () => {
     woken("s-8");
     show("s-8");
     openSnooze();
     fireEvent.click(screen.getByTestId("woken-clear"));
     await vi.waitFor(() => {
-      expect(lastInvocation("thread.snooze.clear")).toMatchObject({ args: {}, context: { activeThreadId: "s-8" } });
+      expect(lastInvocation("thread.unsnooze")).toMatchObject({ args: {}, context: { activeThreadId: "s-8" } });
     });
     expect(notify).not.toHaveBeenCalled();
     set("s-8", { status: "idle", statusReason: "at prompt" });

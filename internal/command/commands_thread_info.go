@@ -24,7 +24,7 @@ type ThreadInfoResult struct {
 // threadInfoCommand is thread.info: shows or hides one thread's info card, kept with the thread
 // in the layout (docs/notes/shell-model.md, "Thread info is per thread"). view.thread-info (the
 // key and the header's button) reaches the window, which knows whether the pane has room for the
-// card, and runs this with --open or --close when it does.
+// card, and runs this with --open or --open=false when it does.
 func (l layout) threadInfoCommand() Command {
 	return Command{
 		Name: "thread.info", Title: "Show or Hide Thread Info", Category: layoutCategory,
@@ -35,14 +35,10 @@ func (l layout) threadInfoCommand() Command {
 			"(view.thread-info) toggles the focused thread's.",
 		Args: []ArgSpec{
 			layoutThreadArg(false),
-			{Name: "open", Type: Bool, Description: "Show it (default: toggle)"},
-			{Name: "close", Type: Bool, Description: "Hide it (default: toggle)"},
+			{Name: "open", Type: Bool, Description: "Show it (true) or hide it (false); default: the opposite of now"},
 		},
 		NoPalette: true, NoKeybinding: true,
 		Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
-			if a.Bool("open") && a.Bool("close") {
-				return Result{}, InvalidArg("open", "--open and --close together")
-			}
 			snap, err := l.state()
 			if err != nil {
 				return Result{}, err
@@ -60,13 +56,8 @@ func (l layout) threadInfoCommand() Command {
 			} else if thread, err = l.threadID(ctx, uctx, a); err != nil {
 				return Result{}, err
 			}
-			var open bool
-			switch {
-			case a.Bool("open"):
-				open = true
-			case a.Bool("close"):
-				open = false
-			default:
+			open := a.Bool("open")
+			if !a.Has("open") {
 				open = !l.infoShown(ctx, snap.State, thread)
 			}
 			c, err := l.apply(ctx, &core.SetInfo{Thread: thread, Open: open}, true)

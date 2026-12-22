@@ -40,14 +40,19 @@ func (l layout) threadID(ctx context.Context, uctx Context, a Args) (string, err
 // namedThread is the thread a verb names, checked to exist, and the thread itself (nil when
 // there is no thread service to ask).
 func (l layout) namedThread(ctx context.Context, uctx Context, a Args) (string, *v1.Thread, error) {
-	id := a.String("id")
-	if id == "" || !a.Given("id") {
-		if err := implicit(uctx, "id", "thread"); err != nil {
+	return l.threadIn(ctx, uctx, a, "id")
+}
+
+// threadIn is namedThread for a verb whose arg for the thread is called arg.
+func (l layout) threadIn(ctx context.Context, uctx Context, a Args, arg string) (string, *v1.Thread, error) {
+	id := a.String(arg)
+	if id == "" || !a.Given(arg) {
+		if err := implicit(uctx, arg, "thread"); err != nil {
 			return "", nil, err
 		}
 	}
 	if id == "" {
-		return "", nil, InvalidArg("id", "name a thread")
+		return "", nil, InvalidArg(arg, "name a thread")
 	}
 	if l.thread != nil {
 		res, err := l.thread.Get(ctx, connect.NewRequest(&v1.GetThreadRequest{Id: id}))

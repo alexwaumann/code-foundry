@@ -32,8 +32,7 @@ import (
 //     `help notification post`), with no text steering agents to it
 //     (docs/notes/notifications-1-store.md).
 //   - The user's own: thread.prompts (their prompt history), thread.regenerate-name (agents
-//     use thread rename), thread.restart, thread.stop-waiting (agents unsubscribe),
-//     thread.snooze.clear (the user's own attention on a woken thread).
+//     use thread rename), thread.restart, thread.stop-waiting (agents unsubscribe).
 //   - thread.look: a waiting thread is told of it by the line thread.subscribe prints when it
 //     adds a subscription, the moment it matters (docs/notes/waiting-thread-look.md); listing
 //     it put the guide over its budget.
@@ -59,7 +58,7 @@ var noIndex = []string{
 	"pane.move.left", "pane.move.right", "pane.move.up", "pane.split", "pr.goto", "space.move", "tab.auto-name", "tab.close-others", "tab.closes-with-thread", "tab.next", "tab.previous", "tab.rename", "tab.reopen",
 	"terminal.cycle", "terminal.detach-companion", "terminal.quick", "thread.finished.next", "thread.look", "thread.message.cancel", "thread.message.resend",
 	"thread.move.open", "thread.needs.next", "thread.new-like", "thread.placement.check", "thread.prompts",
-	"thread.regenerate-name", "thread.restart", "thread.shell.stop", "thread.snooze.clear", "thread.snooze.default", "thread.snooze.events", "thread.stop-waiting", "thread.unread", "thread.workspace",
+	"thread.regenerate-name", "thread.restart", "thread.shell.stop", "thread.snooze.default", "thread.snooze.events", "thread.stop-waiting", "thread.unread", "thread.workspace",
 	"view.thread-diff", "view.thread-info", "worktree.editors",
 }
 

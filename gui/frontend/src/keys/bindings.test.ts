@@ -1103,15 +1103,18 @@ describe("inPalette", () => {
     }
   });
 
-  it("thread.snooze.clear only while the thread reads Woke, whatever the list fetched before said", () => {
+  it("thread.unsnooze for a snoozed, saved or woken thread, thread.snooze for one not snoozed, whatever the list fetched before said", () => {
     useUiStore.setState({ selection: { kind: "thread", id: "s1" } });
-    for (const [over, want] of [
-      [{ state: "disconnected", status: "attention", statusReason: "snooze ended" }, true],
-      [{ state: "disconnected", status: "idle", statusReason: "at prompt" }, false],
-      [{ status: "attention", statusReason: "finished" }, false],
+    for (const [over, snooze, unsnooze] of [
+      [{ snoozedUntilMs: 9 }, false, true],
+      [{ savedAtMs: 1 }, false, true],
+      [{ state: "disconnected", status: "attention", statusReason: "snooze ended" }, true, true],
+      [{ state: "disconnected", status: "idle", statusReason: "at prompt" }, true, false],
+      [{ status: "attention", statusReason: "finished" }, true, false],
     ] as const) {
       useThreadsStore.setState({ byId: { s1: thread("s1", over) }, order: ["s1"] });
-      expect(inPalette(cmd({ name: "thread.snooze.clear" }))).toBe(want);
+      expect(inPalette(cmd({ name: "thread.snooze" }))).toBe(snooze);
+      expect(inPalette(cmd({ name: "thread.unsnooze" }))).toBe(unsnooze);
     }
   });
 

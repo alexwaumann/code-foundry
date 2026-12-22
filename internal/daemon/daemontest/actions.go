@@ -300,7 +300,7 @@ var threads = []Action{
 		Changes: "thread.subscriptions"},
 	{Name: "thread.snooze", Args: Args{"id": "$thread", "until": "2099-01-01T00:00:00Z"},
 		Changes: "thread.get thread.list"},
-	{Name: "thread.snooze", Args: Args{"id": "$thread", "clear": true},
+	{Name: "thread.unsnooze", Args: Args{"id": "$thread"},
 		Changes: "thread.get thread.list"},
 	{Name: "thread.snooze.default", Args: Args{"id": "$thread"},
 		Changes: "thread.get thread.list"},
@@ -324,7 +324,7 @@ var threads = []Action{
 		Changes: "thread.get thread.list"},
 	{Name: "terminal.new", Args: Args{"argv": "cat", "here": "$app"}, Makes: ids{"terminal": "id"},
 		Changes: "terminal.list"},
-	{Name: "terminal.quick", Args: Args{"id": "$thread", "open": true},
+	{Name: "terminal.quick", Args: Args{"thread": "$thread", "open": true},
 		Changes: "terminal.list"},
 	{Name: "view.inline", Args: Args{"path": "$page", "thread": "$thread"}, Before: steps{folder("page", "page.html")},
 		Changes: "thread.transcript"},
@@ -767,7 +767,7 @@ var PullRequests = []Action{
 		Changes: "thread.list", Later: "thread.list"},
 	{Name: "pr.fix.findings", Args: Args{"repo": "o/web", "number": 90}, Makes: ids{"thread": "id"}, Until: []string{finished, linked},
 		Changes: "thread.list", Later: "thread.list"},
-	{Name: "thread.snooze.clear", Args: Args{"id": "$thread"}, Before: steps{
+	{Name: "thread.unsnooze", Args: Args{"id": "$thread"}, Before: steps{
 		with("thread.snooze", Args{"id": "$thread", "until-pr": "o/web#90", "on": "closed"}, nil), with("pr.close", Args{"repo": "o/web", "number": 90}, nil), wait(`thread.get {"id":"$thread"} has snooze ended`),
 	},
 		Changes: "thread.get thread.list"},

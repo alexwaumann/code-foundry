@@ -68,8 +68,8 @@ afterEach(() => {
 
 describe("a click on a rail's empty area", () => {
   it.each([
-    ["a collapsed rail", true, RECT, ["pane.collapse pane=p-1 off=true"]],
-    ["a collapsed strip", true, STRIP, ["pane.collapse pane=p-1 off=true"]],
+    ["a collapsed rail", true, RECT, ["pane.collapse pane=p-1 on=false"]],
+    ["a collapsed strip", true, STRIP, ["pane.collapse pane=p-1 on=false"]],
     ["a folded rail", false, RECT, ["tab.focus t-b"]],
     ["a folded strip", false, STRIP, ["tab.focus t-b"]],
   ])("on %s opens the pane on its selected tab", async (_name, collapsed, rect, want) => {
@@ -118,7 +118,7 @@ describe("a click on a rail's controls", () => {
     render(<PaneRail paneId="p-1" rect={RECT} />);
     fireEvent.click(screen.getByTestId("shell-rail-expand"));
     await settle();
-    expect(ran).toEqual(["pane.collapse pane=p-1 off=true"]);
+    expect(ran).toEqual(["pane.collapse pane=p-1 on=false"]);
     ran.length = 0;
     fireEvent.click(screen.getByTestId("shell-rail-fullscreen"));
     await settle();

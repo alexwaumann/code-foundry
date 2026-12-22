@@ -168,8 +168,8 @@ func RegisterWorkspace(r *Registry, b WorkspaceBackend) error {
 			Description: "Rename a workspace (names are unique, whatever their case).",
 			Category:    "Workspace",
 			Args: []ArgSpec{
+				positional(wsArg),
 				{Name: "name", Type: String, Required: true, Positional: true, Description: "New name"},
-				wsArg,
 			},
 			Run: func(ctx context.Context, c Context, a Args) (Result, error) {
 				w, err := ws(c, a)

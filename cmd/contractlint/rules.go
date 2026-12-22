@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"maps"
 	"reflect"
 	"regexp"
 	"slices"
@@ -80,6 +81,8 @@ var rules = []rule{
 		}
 	}},
 
+	{name: "flag-pair", check: flagPairs},
+	{name: "thing-first", check: thingFirst},
 	{name: "list-bare", check: bareLists},
 	{name: "list-cut", check: cutLists},
 	{name: "list-items", check: pagedLists},
@@ -273,6 +276,40 @@ func twins(c contract, r report) {
 			a, e = e, a
 		}
 		r(e.decl, "%s has the same values as %s; use one type for both", e.name, a.name)
+	}
+}
+
+// opposites are yes/no flags that say the same thing turned round.
+var opposites = map[string]string{"open": "close", "on": "off", "show": "hide", "enable": "disable"}
+
+// flagPairs finds two flags for one yes/no: --close beside --open leaves it unsaid what
+// --open=false does.
+func flagPairs(c contract, r report) {
+	for _, v := range c.commands {
+		has := func(name string) bool {
+			return slices.ContainsFunc(v.args, func(a flagged) bool { return a.kind == yesNo && a.name == name })
+		}
+		for _, yes := range slices.Sorted(maps.Keys(opposites)) {
+			if no := opposites[yes]; has(yes) && has(no) {
+				r(v.decl, "%s has --%s and --%s for one yes/no; keep --%s, whose =false says the other", v.name, yes, no, yes)
+			}
+		}
+	}
+}
+
+// thingFirst finds a <thing>.rename that does not begin with the thing, as project.rename
+// does: who has learned one of them would give another the name for the thing. A thread's verbs
+// take theirs as --id, since it is mostly the caller's own.
+func thingFirst(c contract, r report) {
+	for _, v := range c.commands {
+		thing, rename := strings.CutSuffix(v.name, ".rename")
+		if !rename || !slices.ContainsFunc(v.args, func(a flagged) bool { return a.name == thing }) {
+			continue
+		}
+		first := slices.IndexFunc(v.args, func(a flagged) bool { return a.positional })
+		if first < 0 || v.args[first].name != thing {
+			r(v.decl, "%s does not begin with the %s; write %s <%s> <name>", v.name, thing, strings.ReplaceAll(v.name, ".", " "), thing)
+		}
 	}
 }
 

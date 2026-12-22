@@ -23,14 +23,10 @@ func (l layout) paneCollapseCommand() Command {
 			"again, or giving one of its tabs the focus. The last open pane of a space cannot be collapsed.",
 		Args: []ArgSpec{
 			positional(paneIDArg("pane", "The pane (default: the focused one; from inside a thread, required)")),
-			{Name: "on", Type: Bool, Description: "Collapse it (default: toggle)"},
-			{Name: "off", Type: Bool, Description: "Open it again (default: toggle)"},
+			{Name: "on", Type: Bool, Description: "Collapse it (true) or open it again (false); default: the opposite of now"},
 		},
 		Keybindings: []string{"cmd+shift+m"},
 		Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
-			if a.Bool("on") && a.Bool("off") {
-				return Result{}, InvalidArg("on", "--on and --off together")
-			}
 			snap, err := l.state()
 			if err != nil {
 				return Result{}, err
@@ -40,11 +36,8 @@ func (l layout) paneCollapseCommand() Command {
 				return Result{}, err
 			}
 			collapse := !p.Collapsed
-			switch {
-			case a.Bool("on"):
-				collapse = true
-			case a.Bool("off"):
-				collapse = false
+			if a.Has("on") {
+				collapse = a.Bool("on")
 			}
 			if collapse && !p.Collapsed && core.LastOpen(sp, p.ID) {
 				return Result{}, connect.NewError(connect.CodeFailedPrecondition,

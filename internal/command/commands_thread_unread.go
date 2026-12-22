@@ -34,7 +34,7 @@ func threadUnread(b ThreadBackend, idArg ArgSpec) Command {
 	return Command{
 		Name: "thread.unread",
 		JSON: reflect.TypeFor[pageapi.ThreadBatch](),
-		// The user's own attention, like thread.snooze.clear: no agent needs it.
+		// The user's own attention: no agent needs it.
 		NoIndex: true,
 		Title:   "Mark as Unread",
 		Description: "Mark an idle thread unread: it shows Done again, as after a turn you have not seen, until you open or focus it, " +

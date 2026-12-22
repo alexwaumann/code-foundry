@@ -92,13 +92,13 @@ describe("a collapsed pane in the grid", () => {
     expect(tooltipText(within(rail).getByTestId("shell-rail-expand"))).toBe("Expand pane ⇧⌘M");
   });
 
-  it("opens again from its control (pane.collapse --off) and from a click on an icon (that tab takes the focus)", async () => {
+  it("opens again from its control (pane.collapse --on=false) and from a click on an icon (that tab takes the focus)", async () => {
     await seed();
     render(<PaneGrid />);
     const rail = railOf("p-b");
     if (!rail) throw new Error("rail");
     fireEvent.click(within(rail).getByTestId("shell-rail-expand"));
-    expect(ran).toEqual([["pane.collapse", { pane: "p-b", off: "true" }]]);
+    expect(ran).toEqual([["pane.collapse", { pane: "p-b", on: "false" }]]);
     fireEvent.click(within(rail).getAllByTestId("shell-rail-tab")[1] as HTMLElement);
     expect(focusedTabs).toEqual(["t-d2"]);
   });

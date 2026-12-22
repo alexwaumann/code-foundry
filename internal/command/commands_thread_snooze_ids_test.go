@@ -37,8 +37,6 @@ func TestThreadSnoozeIDs(t *testing.T) {
 			wantMsg: "saved 2 threads for later: s-aaaa11112222, s-bbbb33334444", wantIDs: []string{"s-aaaa11112222", "s-bbbb33334444"}, wantSave: true},
 		{name: "idle threads snooze until a time", args: map[string]string{"ids": "s-aaaa11112222,s-bbbb33334444", "until": "2099-01-02T15:04:00Z"},
 			wantMsg: "snoozed 2 threads until " + farText + ": s-aaaa11112222, s-bbbb33334444", wantIDs: []string{"s-aaaa11112222", "s-bbbb33334444"}, wantUntil: true},
-		{name: "clear unsnoozes each without asking", args: map[string]string{"ids": "11112222,55556666", "clear": "true"},
-			wantMsg: "unsnoozed 2 threads: s-aaaa11112222, s-cccc55556666", wantIDs: []string{"s-aaaa11112222", "s-cccc55556666"}},
 		{name: "a busy thread among them does not ask", args: map[string]string{"ids": "11112222,55556666,33334444", "until": "2099-01-02T15:04:00Z"},
 			wantMsg:   "snoozed 3 threads until " + farText + ": s-aaaa11112222, s-cccc55556666, s-bbbb33334444",
 			wantIDs:   []string{"s-aaaa11112222", "s-cccc55556666", "s-bbbb33334444"},
@@ -49,7 +47,7 @@ func TestThreadSnoozeIDs(t *testing.T) {
 		{name: "ids ignore the context thread", ctx: command.Context{ActiveThreadID: "s-cccc55556666", ActiveView: "thread"},
 			args: map[string]string{"ids": "11112222", "save": "true"}, wantIDs: []string{"s-aaaa11112222"}, wantSave: true,
 			wantMsg: "saved 1 thread for later: s-aaaa11112222"},
-		{name: "ids with neither until, save nor clear", args: map[string]string{"ids": "11112222"}, wantErr: command.ErrInvalidArgs},
+		{name: "ids with neither until nor save", args: map[string]string{"ids": "11112222"}, wantErr: command.ErrInvalidArgs},
 		{name: "neither id nor ids", args: map[string]string{"save": "true"}, wantErr: command.ErrInvalidArgs},
 	}
 	for _, tt := range tests {

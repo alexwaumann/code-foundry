@@ -1058,7 +1058,7 @@ func (m *Manager) unsubscribe(o UnsubscribeOptions) ([]Subscription, error) {
 		way := s.dropWakesLocked("", []string{id})
 		r, ok := s.byID[id]
 		if ok && r.snooze != nil {
-			// A snooze's: thread snooze --clear ends it, with the snooze.
+			// A snooze's: thread unsnooze ends it, with the snooze.
 			return nil, fmt.Errorf("%w: subscription %s", ErrNotFound, id)
 		}
 		if !ok {

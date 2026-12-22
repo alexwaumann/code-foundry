@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { isSnoozed } from "@/lib/snooze";
-import { snoozeThread } from "./threadActions";
+import { unsnoozeThread } from "./threadActions";
 import { useThreadsStore } from "./threads";
 
 /**
@@ -48,7 +48,7 @@ export function closeSnoozeDialog(): void {
 }
 
 /**
- * thread.snooze's presenter (the palette, a chord): a snoozed or saved thread is
+ * thread.snooze's presenter (the palette, a chord, the menu bar's Snooze…): a snoozed or saved thread is
  * unsnoozed, any other opens the custom dialog (which offers Save for later too), since the command needs a time the palette would not ask
  * for (until is optional, so it is not prompted). False without such a thread, so the
  * command falls back to its default presentation.
@@ -56,7 +56,7 @@ export function closeSnoozeDialog(): void {
 export function presentSnooze(threadId: string): boolean {
   const s = useThreadsStore.getState().byId[threadId];
   if (!s) return false;
-  if (isSnoozed(s)) void snoozeThread(threadId, null);
+  if (isSnoozed(s)) void unsnoozeThread(threadId);
   else openSnoozeDialog(threadId);
   return true;
 }

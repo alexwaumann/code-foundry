@@ -75,8 +75,8 @@ type ThreadBackend interface {
 	RestartBackend
 	// ShellBackend backs thread.shell.stop (commands_thread_shell.go).
 	ShellBackend
-	// SnoozeClearBackend backs thread.snooze.clear (commands_thread_snooze_clear.go).
-	SnoozeClearBackend
+	// UnsnoozeBackend backs thread.unsnooze (commands_thread_unsnooze.go).
+	UnsnoozeBackend
 	// UnreadBackend backs thread.unread (commands_thread_unread.go).
 	UnreadBackend
 	// PassUpBackend backs thread.pass-up (commands_thread_passup.go).

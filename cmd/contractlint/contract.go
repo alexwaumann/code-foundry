@@ -103,6 +103,8 @@ type flagged struct {
 	cliOnly  bool
 	// filled: what it is called from gives it when it is left out, such as the active thread.
 	filled bool
+	// positional: it is given by its place, without the flag.
+	positional bool
 }
 
 // noWindows is an Emitter nothing listens to: listing never emits.
@@ -196,7 +198,8 @@ func (l *loader) command(c command.Command) {
 		}
 		v.args = append(v.args, flagged{
 			member: m, standard: a.Default, cliOnly: a.CLIOnly,
-			filled: a.Context != command.NoContext || a.DefaultToThreadEnv || a.DefaultToCwd,
+			filled:     a.Context != command.NoContext || a.DefaultToThreadEnv || a.DefaultToCwd,
+			positional: a.Positional,
 		})
 		// The values of an EnumFunc are the user's, such as the themes.
 		if a.Type == command.Enum && a.EnumFunc == nil {

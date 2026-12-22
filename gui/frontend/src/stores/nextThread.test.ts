@@ -50,7 +50,7 @@ describe("nextThreadArgs", () => {
     { name: "an unarchive", cmd: "thread.archive", args: { id: "s-1", archived: "false" }, want: null },
     { name: "a snooze", cmd: "thread.snooze", args: { id: "s-1", until: "1h" }, want: { next: "s-2" } },
     { name: "a save for later", cmd: "thread.snooze", args: { save: "true" }, want: { next: "s-2" } },
-    { name: "an unsnooze", cmd: "thread.snooze", args: { id: "s-1", clear: "true" }, want: null },
+    { name: "an unsnooze", cmd: "thread.unsnooze", args: { id: "s-1" }, want: null },
     { name: "a removal", cmd: "thread.remove", args: { id: "s-1" }, want: { next: "s-2" } },
     { name: "a thread whose tab is not open", cmd: "thread.archive", args: { id: "s-3", archived: "true" }, want: null },
     { name: "a next given already", cmd: "tab.close", args: { next: "s-3" }, want: null },

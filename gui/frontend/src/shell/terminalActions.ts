@@ -215,7 +215,7 @@ export async function runInQuickTerminal(threadId: string, command: string): Pro
   }
   // Asked first: the terminal mounts once the commit arrives, and takes the keyboard then.
   focusQuick(threadId);
-  await afterRev(await quickCommand({ id: threadId, open: "true", focus: "true" }));
+  await afterRev(await quickCommand({ thread: threadId, open: "true", focus: "true" }));
 }
 
 /** Runs terminal.quick and answers the rev its layout commit got (0 when it failed). */
@@ -240,7 +240,7 @@ export async function quickKey(): Promise<void> {
     case "goto": {
       // Asked first: the terminal mounts once the commit arrives, and takes the keyboard then.
       focusQuick(thread);
-      await afterRev(await quickCommand({ id: thread, open: "true", focus: "true" }));
+      await afterRev(await quickCommand({ thread, open: "true", focus: "true" }));
       return;
     }
     case "close": {
@@ -256,7 +256,7 @@ export async function quickKey(): Promise<void> {
  * while it ran; nothing then moves under them).
  */
 export async function closeQuick(threadId: string): Promise<void> {
-  const rev = await quickCommand({ id: threadId, close: "true" });
+  const rev = await quickCommand({ thread: threadId, open: "false" });
   await afterRev(rev);
   const s = useLayoutStore.getState();
   const tab = Object.values(s.tabs).find((t) => t.kind === "thread" && t.thread === threadId);
@@ -283,7 +283,7 @@ export function handBackFromQuick(threadId: string): void {
 
 /** The quick terminal's height drag, once dropped (layout px). */
 export async function setQuickHeight(threadId: string, height: number): Promise<void> {
-  await afterRev(await quickCommand({ id: threadId, height: String(Math.round(height)) }));
+  await afterRev(await quickCommand({ thread: threadId, height: String(Math.round(height)) }));
 }
 
 /** cmd+shift+j: the ring of the focused tab's thread (the thread, each terminal tab, the thread). */

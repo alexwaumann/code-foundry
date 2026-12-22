@@ -106,7 +106,7 @@ func TestCLIAgainstDaemon(t *testing.T) {
 			"code-foundry git.fetch: /work is not inside a registered project: run it inside a project's worktree, or pass --worktree"},
 		{"workspace list", []string{"workspace", "list"}, nil, "no workspaces", ""},
 		// A refusal says what is wrong, and names only what can be typed.
-		{"an unknown workspace", []string{"workspace", "rename", "x", "--workspace", "nope"}, errReported, "",
+		{"an unknown workspace", []string{"workspace", "rename", "nope", "x"}, errReported, "",
 			"code-foundry workspace.rename: no workspace \"nope\" (code-foundry workspace list)\n"},
 		{"an unknown run", []string{"action", "wait", "r-deadbeef"}, errReported, "", "code-foundry action.wait: no run \"r-deadbeef\" (code-foundry action runs)\n"},
 		{"an unknown notification", []string{"notification", "seen", "n-nope"}, errReported, "", "code-foundry notification.seen: no notification n-nope\n"},

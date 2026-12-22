@@ -29,9 +29,12 @@ func (s *Thread) StopWaiting(_ context.Context, r *connect.Request[v1.StopThread
 }
 
 // ClearSnoozeEnded returns Current, idle "at prompt" and cleared when it was needs
-// attention "snooze ended"; otherwise as it is, not cleared.
+// attention "snooze ended"; otherwise as it is, not cleared. It fails for an id in FailIDs.
 func (s *Thread) ClearSnoozeEnded(_ context.Context, r *connect.Request[v1.ClearSnoozeEndedRequest]) (*connect.Response[v1.ClearSnoozeEndedResponse], error) {
 	if err := s.do(r.Msg); err != nil {
+		return nil, err
+	}
+	if err := s.FailIDs[r.Msg.GetId()]; err != nil {
 		return nil, err
 	}
 	cur := s.current(r.Msg.GetId())
