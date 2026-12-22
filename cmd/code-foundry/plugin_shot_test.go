@@ -93,7 +93,7 @@ func TestPluginSurfaceShot(t *testing.T) {
 			wantStdout: []string{"the view is 5200 px tall; the shot shows the top 4000 px (--height is at most 4000)"}},
 		{name: "no app open: the view, then the reason and exit 1", args: []string{"plugin", "surface", "hello", "main", "--shot", "out.png"},
 			err:     connect.NewError(connect.CodeFailedPrecondition, errors.New("no screenshot: the app is not open (code-foundry gui)")),
-			wantErr: errReported, wantShot: true,
+			wantErr: exits(1), wantShot: true,
 			wantStdout: []string{"view version 4:"},
 			wantStderr: "code-foundry plugin.surface: no screenshot: the app is not open (code-foundry gui)\n"},
 		{name: "--json keeps stdout one value", args: []string{"plugin", "surface", "hello", "main", "--shot", "out.png", "--json"},
@@ -102,11 +102,11 @@ func TestPluginSurfaceShot(t *testing.T) {
 			wantStdout: []string{`"instance":"hello/main/global"`},
 			wantStderr: "screenshot: /work/out.png (420 by 900 CSS px, 2 by 3 px)\n"},
 		{name: "a size out of bounds fails before anything", args: []string{"plugin", "surface", "hello", "main", "--shot", "out.png", "--width", "100"},
-			wantErr: errUsage, wantStderr: "--width 100 is out of bounds (280 to 1600)"},
+			wantErr: exits(2), wantStderr: "--width 100 is out of bounds (280 to 1600)"},
 		{name: "design writes the full matrix and preserves json", design: true, args: []string{"plugin", "surface", "hello", "main", "--design", "review", "--json"},
 			res: &v1.ShotSurfaceResponse{Png: pngBytes}, wantShot: true, wantW: 840, wantH: 720, wantStdout: []string{`"instance":"hello/main/global"`}, wantStderr: "horizontal overflow: 27 px"},
 		{name: "conflicting screenshot options", args: []string{"plugin", "surface", "hello", "main", "--design", "review", "--shot", "out.png"},
-			wantErr: errUsage, wantStderr: "run --design separately"},
+			wantErr: exits(2), wantStderr: "run --design separately"},
 		{name: "no --shot: no shot", args: []string{"plugin", "surface", "hello", "main"}, wantStdout: []string{"view version 4:"}},
 	}
 	for _, tt := range tests {
@@ -142,7 +142,7 @@ func TestPluginSurfaceShot(t *testing.T) {
 				args[i] = a
 			}
 			err := cl.dispatch(context.Background(), args)
-			if !errors.Is(err, tt.wantErr) {
+			if !ended(err, tt.wantErr) {
 				t.Fatalf("err = %v, want %v\nstderr: %s", err, tt.wantErr, stderr.String())
 			}
 			out := strings.ReplaceAll(stdout.String(), dir, "/work")

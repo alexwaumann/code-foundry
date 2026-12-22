@@ -2,7 +2,6 @@ package main
 
 import (
 	"bytes"
-	"errors"
 	"slices"
 	"strings"
 	"testing"
@@ -187,7 +186,7 @@ func TestRepeatableValueRefusesNewline(t *testing.T) {
 		var stderr bytes.Buffer
 		cl := &cli{stderr: &stderr}
 		f := &argFlag{spec: spec}
-		if err := cl.assignPositionals(cl.newFlagSet("x"), []*argFlag{f}, []string{"a.go", "line\nbreak.go"}); !errors.Is(err, errUsage) {
+		if err := cl.assignPositionals(cl.newFlagSet("x"), []*argFlag{f}, []string{"a.go", "line\nbreak.go"}); !ended(err, exits(2)) {
 			t.Fatalf("err = %v", err)
 		}
 		if !strings.Contains(stderr.String(), "cannot hold a newline") {

@@ -109,8 +109,8 @@ func TestPageCheck(t *testing.T) {
 					t.Fatalf("err = %v, want an error on --%s", err, tt.argErr)
 				case tt.code != 0 && tt.backErr == nil && connect.CodeOf(err) != tt.code:
 					t.Fatalf("err = %v, want %v", err, tt.code)
-				case tt.backErr != nil && (!command.IsFailed(err) || err.Error() != "no Code Foundry window is open"):
-					t.Fatalf("err = %v, want the command's own failure in the daemon's words (exit 1), not a usage error", err)
+				case tt.backErr != nil && !errors.Is(err, tt.backErr):
+					t.Fatalf("err = %v, want the daemon's own, whose code says why", err)
 				}
 				if tt.backErr == nil && f.got != nil {
 					t.Errorf("checked %v, want nothing asked", f.got)

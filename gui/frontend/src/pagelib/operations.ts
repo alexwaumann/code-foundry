@@ -11,6 +11,7 @@ export type PageErrorCode =
   | "too-many"
   | "cancelled"
   | "declined"
+  | "confirmation-required"
   | "gesture"
   | "untrusted"
   | "failed";

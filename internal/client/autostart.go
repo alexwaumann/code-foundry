@@ -50,8 +50,9 @@ var ErrDaemonNotRunning = errors.New("daemon is not running")
 var ErrDaemonExited = errors.New("the daemon exited at start")
 
 // ExitLockHeld is `code-foundry daemon`'s exit status when another process holds
-// daemon.lock (after --wait-lock): Connect then names that process.
-const ExitLockHeld = 3
+// daemon.lock (after --wait-lock): Connect then names that process. It is EX_TEMPFAIL of
+// sysexits.h, none of the codes that a command's failure has (docs/ARCHITECTURE.md §15).
+const ExitLockHeld = 75
 
 // FlagWaitLock is the daemon flag spawnDaemon passes: how long the new daemon waits for
 // a previous one that no longer answers but still holds the lock (shutting down).

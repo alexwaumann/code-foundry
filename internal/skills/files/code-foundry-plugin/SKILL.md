@@ -68,7 +68,7 @@ needing an update. See "A plugin made for an older Code Foundry" in `reference/m
 5. **Run**: `code-foundry plugin dev "$PWD" --watch --follow=false` builds (`make build`)
    and restarts it after source edits. Edits to `ui/` files reload
    the page in place (`reference/pages.md`).
-   The first time it prints a question (what is enabled and from where) and exits 2: show
+   The first time it prints a question (what is enabled and from where) and exits 3: show
    the user that text and re-run with `--yes` once they say yes. Later edits never ask again. `plugin list` must say
    `running (dev, watching)`.
 6. **Check** stderr, refusals and page errors with `code-foundry plugin logs <name> --limit 50`.

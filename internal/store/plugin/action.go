@@ -204,7 +204,7 @@ func namedCommandStep(m *Manager, c namedCommand, args map[string]string, agreed
 		}
 		if err != nil {
 			m.invokeFailed(by, c.name, err)
-			return stepResult{}, &pageapi.Error{Code: commandErrorCode(err), Err: invokeError(err)}
+			return stepResult{}, &pageapi.Error{Code: CommandErrorCode(err), Err: invokeError(err)}
 		}
 		out := ActionResult{Message: res.Message, ExitCode: res.ExitCode}
 		if res.ExitCode == 0 && res.JSON != nil && c.result != nil {
@@ -214,8 +214,8 @@ func namedCommandStep(m *Manager, c namedCommand, args map[string]string, agreed
 	}
 }
 
-// commandErrorCode is why a command failed, for a page.
-func commandErrorCode(err error) pageapi.ErrorCode {
+// CommandErrorCode is why a command failed, for a page and for --json.
+func CommandErrorCode(err error) pageapi.ErrorCode {
 	switch {
 	case errors.Is(err, command.ErrInvalidArgs):
 		return pageapi.Invalid

@@ -49,4 +49,4 @@ pages, tabs, buttons, Settings labels; never skill or command names.
   branch), default `threads.default_worktree`. Yours from `thread new`: the project folder or
   `--new-worktree`.
 - `$CODE_FOUNDRY_THREAD` is your thread's id. Thread commands without `--id` act on it.
-- Commands that ask first exit 2 without `--yes`: add it once the user agreed to that act.
+- Commands that ask first exit 3 without `--yes`: add it once the user agreed to that act.

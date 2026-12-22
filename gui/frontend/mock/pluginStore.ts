@@ -2205,7 +2205,7 @@ export class MockPlugins {
   /** runCommand: refused while the plugin is not running; else what the plugin answers. */
   private runCommand(name: string, cmd: string, ctx: UiContext | undefined, given: Record<string, string>): string | Promise<InvokeOut> {
     const p = this.plugins.get(name);
-    if (p?.state !== PluginState.RUNNING) throw new CommandError("unavailable", this.commandDown(p, name), true);
+    if (p?.state !== PluginState.RUNNING) throw new CommandError("unavailable", this.commandDown(p, name), true, { why: "unavailable" });
     const a = this.prArgs(name, cmd, ctx, given);
     // hello's greet and minimal's hello: the greeting, and its JSON for --json.
     const greeting = (who: string) => Promise.resolve({ message: `Hello, ${who}!`, resultJson: JSON.stringify({ greeting: `Hello, ${who}!` }) });

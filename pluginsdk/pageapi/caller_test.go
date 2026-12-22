@@ -119,7 +119,7 @@ func TestCodeOf(t *testing.T) {
 func TestKeepsValue(t *testing.T) {
 	want := map[ErrorCode]bool{
 		Invalid: false, NotFound: false, Changed: false, TooLarge: false, TooMany: false, Untrusted: false,
-		Unavailable: true, Timeout: true, Cancelled: true, Declined: true, Gesture: true, Failed: true,
+		Unavailable: true, Timeout: true, Cancelled: true, Declined: true, ConfirmationRequired: true, Gesture: true, Failed: true,
 	}
 	for _, c := range ErrorCodes() {
 		keeps, decided := want[c]

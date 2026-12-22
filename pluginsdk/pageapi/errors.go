@@ -5,7 +5,8 @@ import "fmt"
 // ErrorCode says why a call of a page failed, whichever call it was: a read, a watch, an action,
 // a command or a request of a page's own. It is for a page that has to decide what to do next,
 // and comes beside the message, which is for people and may change. Pages are told to treat a
-// code they do not know as Failed, so one can be added.
+// code they do not know as Failed, so one can be added. A failed call of the command line with
+// --json has the same codes.
 //
 // A code also decides what becomes of the value that a watch had before (KeepsValue).
 type ErrorCode string
@@ -34,6 +35,9 @@ const (
 	Cancelled ErrorCode = "cancelled"
 	// Declined: the user was asked and said no. Do not ask again by yourself.
 	Declined ErrorCode = "declined"
+	// ConfirmationRequired: the command asks the user first, and nobody was there to answer.
+	// Nothing was done. Only the command line gets it (exit code 3): a page's user is asked.
+	ConfirmationRequired ErrorCode = "confirmation-required"
 	// Gesture: the call changes something, and only a recent click or key press in the page lets
 	// it do so.
 	Gesture ErrorCode = "gesture"
@@ -45,7 +49,7 @@ const (
 
 // ErrorCodes are all the codes there are in this version.
 func ErrorCodes() []ErrorCode {
-	return []ErrorCode{Invalid, NotFound, Changed, Unavailable, Timeout, TooLarge, TooMany, Cancelled, Declined, Gesture, Untrusted, Failed}
+	return []ErrorCode{Invalid, NotFound, Changed, Unavailable, Timeout, TooLarge, TooMany, Cancelled, Declined, ConfirmationRequired, Gesture, Untrusted, Failed}
 }
 
 // KeepsValue reports what a watch that fails with c still shows: the last value that was read,

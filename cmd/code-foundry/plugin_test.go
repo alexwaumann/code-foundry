@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"errors"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -51,7 +50,7 @@ func TestFollowRefusesJSON(t *testing.T) {
 		cl.interactive = func() bool { return true }
 		err := cl.dispatch(t.Context(), tt.args)
 		if tt.refused != "" {
-			if !errors.Is(err, errUsage) || stderr.String() != tt.refused || stdout.String() != "" || f.invoked != 0 {
+			if !ended(err, exits(2)) || stderr.String() != tt.refused || stdout.String() != "" || f.invoked != 0 {
 				t.Errorf("%v: err %v, %d invokes, stdout %q, stderr %q", tt.args, err, f.invoked, stdout.String(), stderr.String())
 			}
 			continue

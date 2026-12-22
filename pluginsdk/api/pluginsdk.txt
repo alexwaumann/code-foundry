@@ -216,7 +216,7 @@ CommandRequest.Context UiContext `json:"context"`
 func (CommandRequest) Arg(name string) string
 	Arg returns an argument's value, "" when absent.
 type CommandResult struct
-	CommandResult is what a command returns: Message is printed by the CLI and toasted by the palette; JSON is printed by the CLI with --json; a non-zero ExitCode is the CLI's exit status.
+	CommandResult is what a command returns: Message is printed by the CLI and toasted by the palette; JSON is printed by the CLI with --json; a non-zero ExitCode is a failure and the CLI's exit code (not 2, 3, 124 or 125, which are the CLI's own), and --json then prints {"error", "code", "data"} with JSON as data.
 CommandResult.ExitCode int `json:"exitCode,omitempty"`
 	ExitCode is the CLI's exit status.
 CommandResult.JSON json.RawMessage `json:"json,omitempty"`

@@ -18,10 +18,8 @@ import (
 	"golang.org/x/sys/unix"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
-
-// errCancelled means the user answered no to a confirmation prompt (exit 1).
-var errCancelled = errors.New("canceled")
 
 // stdinIsTerminal reports whether stdin and stderr are terminals, so a prompt can be
 // shown and answered.
@@ -61,7 +59,7 @@ const maxConfirmStages = 3
 // invoke calls the command, asking for confirmation when the daemon requires it: on a
 // terminal the user is prompted and the command re-invoked with confirmed set (and a
 // second-stage confirmation's args merged in); otherwise the message is printed with a
-// pointer to --yes (exit 2). --yes never answers a second-stage confirmation (one with
+// pointer to --yes (exit 3). --yes never answers a second-stage confirmation (one with
 // args, e.g. deleting uncommitted work): the command's declined result stands when it
 // has one, else it fails pointing at the flag (--force) to pass on purpose.
 func (cl *cli) invoke(ctx context.Context, cmd *v1.Command, uctx *v1.UiContext, vals map[string]string, yes bool) (*v1.InvokeCommandResponse, error) {
@@ -88,8 +86,7 @@ func (cl *cli) invoke(ctx context.Context, cmd *v1.Command, uctx *v1.UiContext, 
 		if escalates && cr.GetCommand() != name {
 			// A command run for this one (a notification's action) asks again: its args are
 			// not this command's to merge.
-			fmt.Fprintf(cl.stderr, "code-foundry %s: %s\nRun %s itself to answer this.\n", name, cr.GetMessage(), cr.GetCommand())
-			return nil, errUsage
+			return nil, cl.unanswered(name, cr, fmt.Sprintf("Run %s itself to answer this.", cr.GetCommand()))
 		}
 		if escalates && yes {
 			return cl.notAnsweredByYes(name, cr)
@@ -98,8 +95,7 @@ func (cl *cli) invoke(ctx context.Context, cmd *v1.Command, uctx *v1.UiContext, 
 			if escalates {
 				return cl.notAnsweredByYes(name, cr)
 			}
-			fmt.Fprintf(cl.stderr, "code-foundry %s: %s\nRe-run with --yes to confirm.\n", name, cr.GetMessage())
-			return nil, errUsage
+			return nil, cl.unanswered(name, cr, "Re-run with --yes to confirm.")
 		}
 		fmt.Fprintf(cl.stderr, "%s [y/N] ", cr.GetMessage())
 		if stdin == nil {
@@ -110,8 +106,7 @@ func (cl *cli) invoke(ctx context.Context, cmd *v1.Command, uctx *v1.UiContext, 
 			if d := cr.GetDeclined(); d != nil {
 				return d, nil
 			}
-			fmt.Fprintf(cl.stderr, "code-foundry %s: canceled\n", name)
-			return nil, errCancelled
+			return nil, cl.failedWith(name, pageapi.Declined, "canceled")
 		}
 		req.Confirmed = true
 		if escalates {
@@ -122,6 +117,12 @@ func (cl *cli) invoke(ctx context.Context, cmd *v1.Command, uctx *v1.UiContext, 
 			req.Args = mergeArgs(req.Args, b)
 		}
 	}
+}
+
+// unanswered is a command that asks first and got no answer: nothing was done (exit 3). how
+// says what answers it.
+func (cl *cli) unanswered(name string, cr *v1.ConfirmationRequired, how string) error {
+	return cl.failedWith(name, pageapi.ConfirmationRequired, cr.GetMessage()+"\n"+how)
 }
 
 // mergeArgs returns a copy of args with over merged in.
@@ -136,7 +137,7 @@ func mergeArgs(args, over map[string]string) map[string]string {
 
 // notAnsweredByYes handles a second-stage confirmation the user was not asked (--yes,
 // or no terminal): the declined result when the command has one, with a note on
-// stderr, else the message and the flags that answer it (exit 2).
+// stderr, else the message and the flags that answer it (exit 3).
 func (cl *cli) notAnsweredByYes(name string, cr *v1.ConfirmationRequired) (*v1.InvokeCommandResponse, error) {
 	flags := argFlags(cr.GetArgs())
 	if d := cr.GetDeclined(); d != nil {
@@ -144,8 +145,7 @@ func (cl *cli) notAnsweredByYes(name string, cr *v1.ConfirmationRequired) (*v1.I
 			name, flags, cr.GetMessage())
 		return d, nil
 	}
-	fmt.Fprintf(cl.stderr, "code-foundry %s: %s\n--yes does not answer this; re-run with %s to.\n", name, cr.GetMessage(), flags)
-	return nil, errUsage
+	return nil, cl.unanswered(name, cr, fmt.Sprintf("--yes does not answer this; re-run with %s to.", flags))
 }
 
 // argFlags renders args as the CLI flags that pass them: "--force", "--mode=x".
@@ -182,7 +182,7 @@ func (cl *cli) parseWithPositionals(fs *flag.FlagSet, args []string) ([]string, 
 			if errors.Is(err, flag.ErrHelp) {
 				return nil, errHelp
 			}
-			return nil, errUsage
+			return nil, saidUsage(err.Error())
 		}
 		rest := fs.Args()
 		if n := len(args) - len(rest); n > 0 && args[n-1] == "--" {
@@ -257,7 +257,7 @@ func (cl *cli) assignPositionals(fs *flag.FlagSet, flags []*argFlag, words []str
 			for _, w := range words {
 				if err := f.Set(w); err != nil {
 					fmt.Fprintf(cl.stderr, "%s: %v\n", fs.Name(), err)
-					return errUsage
+					return saidUsage(err.Error())
 				}
 			}
 			words = nil
@@ -276,8 +276,7 @@ func (cl *cli) assignPositionals(fs *flag.FlagSet, flags []*argFlag, words []str
 	}
 	if len(words) > 0 {
 		hint := cmp.Or(switchHint(flags, words), enumFlagHint(flags, words), idFlagHint(flags, took, words))
-		fmt.Fprintf(cl.stderr, "%s: unexpected arguments %v%s\n", fs.Name(), words, hint)
-		return errUsage
+		return cl.strayArgs(fs, words, hint)
 	}
 	return nil
 }

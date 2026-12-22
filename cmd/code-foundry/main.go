@@ -37,15 +37,6 @@ var subcommands = []subcommand{
 	{"update", "Download the latest release for `app restart`, or install it when no daemon runs (also --update; --version, --force, --yes)", runUpdate},
 }
 
-// errUsage marks errors already explained to the user; main exits 2 without repeating them.
-var errUsage = errors.New("usage")
-
-// exitCodeError is a command's reported exit status (InvokeCommandResponse.exit_code,
-// e.g. action.run --wait): its result is printed already; main exits with it.
-type exitCodeError int
-
-func (e exitCodeError) Error() string { return fmt.Sprintf("exit status %d", int(e)) }
-
 // cli carries the dispatcher's I/O and daemon connection so tests can swap them.
 type cli struct {
 	stdout, stderr io.Writer
@@ -63,6 +54,9 @@ type cli struct {
 	// getenv reads the environment (os.Getenv); nil reads nothing. It supplies the
 	// default --context-thread (paths.EnvThread, set in a thread's Claude session).
 	getenv func(string) string
+	// asJSON and passesExit are the call's --json and whether it ends with the exit code of a
+	// program (programExits): as typed, until its flags are read.
+	asJSON, passesExit bool
 }
 
 func main() {
@@ -70,22 +64,13 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	cl := &cli{stdout: os.Stdout, stderr: os.Stderr, connect: connectDaemon, getwd: os.Getwd, stdin: os.Stdin, interactive: stdinIsTerminal,
 		getenv: os.Getenv}
-	err := cl.dispatch(ctx, os.Args[1:])
+	code := cl.run(ctx, os.Args[1:])
 	stop()
-	var exit exitCodeError
-	switch {
-	case err == nil:
-	case errors.As(err, &exit):
-		os.Exit(int(exit))
-	case errors.Is(err, errUsage):
-		os.Exit(2)
-	case errors.Is(err, errCancelled), errors.Is(err, errReported):
-		os.Exit(1)
-	default:
-		fmt.Fprintln(os.Stderr, "code-foundry:", err)
-		os.Exit(1)
-	}
+	os.Exit(code)
 }
+
+// run is one call of the CLI, to its exit code.
+func (cl *cli) run(ctx context.Context, args []string) int { return cl.finish(cl.dispatch(ctx, args)) }
 
 // daemon returns the run's daemon client: connect's on first use (which starts the
 // daemon if needed and pings it), the same one after.
@@ -95,7 +80,7 @@ func (cl *cli) daemon(ctx context.Context) (*client.Client, error) {
 	}
 	c, err := cl.connect(ctx)
 	if err != nil {
-		return nil, err
+		return nil, unreachable(err)
 	}
 	cl.conn = c
 	return c, nil
@@ -136,6 +121,7 @@ func (cl *cli) dispatch(ctx context.Context, args []string) error {
 		fmt.Fprintln(cl.stdout, "Run `code-foundry help` for available commands.")
 		return nil
 	}
+	cl.asJSON, cl.passesExit = asks(args, "json"), passes(args)
 	name, rest := args[0], args[1:]
 	switch name {
 	case "help", "-h", "-help", "--help":
@@ -149,9 +135,10 @@ func (cl *cli) dispatch(ctx context.Context, args []string) error {
 		return sc.run(ctx, cl, rest)
 	}
 	if !isWord(name) {
-		fmt.Fprintf(cl.stderr, "code-foundry: unknown flag %q\n\n", name)
+		msg := fmt.Sprintf("unknown flag %q", name)
+		fmt.Fprintf(cl.stderr, "code-foundry: %s\n\n", msg)
 		cl.usage(cl.stderr)
-		return errUsage
+		return saidUsage(msg)
 	}
 	return cl.runRegistry(ctx, args)
 }
@@ -200,29 +187,45 @@ func (cl *cli) usage(w io.Writer) {
 	fmt.Fprintln(w, "  code-foundry terminal.new --cwd .")
 	fmt.Fprintln(w, "  code-foundry terminal new --cwd .")
 	fmt.Fprintln(w, "  code-foundry settings set appearance.font_size 14")
+	fmt.Fprintln(w)
+	fmt.Fprintln(w, "Exit codes:")
+	fmt.Fprintln(w, "  0    done")
+	fmt.Fprintln(w, "  1    failed, not found or refused")
+	fmt.Fprintln(w, "  2    bad usage: the same call fails again")
+	fmt.Fprintln(w, "  3    the command asks for confirmation and nothing was done (--yes)")
+	fmt.Fprintln(w, "  124  timed out")
+	fmt.Fprintln(w, "  125  `action run --wait` and `action wait` failed themselves: any other code is the action's")
+	fmt.Fprintln(w, "A failed call with --json prints {\"error\", \"code\", \"data\"?} on stdout: code says why, data is")
+	fmt.Fprintln(w, "what was done or found all the same.")
 }
 
-// newFlagSet returns a FlagSet that reports parse errors as errUsage.
+// newFlagSet returns a FlagSet that prints parse errors to stderr.
 func (cl *cli) newFlagSet(name string) *flag.FlagSet {
 	fs := flag.NewFlagSet("code-foundry "+name, flag.ContinueOnError)
 	fs.SetOutput(cl.stderr)
 	return fs
 }
 
-// parseFlags parses args into fs. It returns errHelp for -h, errUsage on bad flags or
-// stray positional arguments.
+// parseFlags parses args into fs. It returns errHelp for -h, a usage failure on bad
+// flags or stray positional arguments.
 func (cl *cli) parseFlags(fs *flag.FlagSet, args []string) error {
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return errHelp
 		}
-		return errUsage
+		return saidUsage(err.Error())
 	}
 	if fs.NArg() > 0 {
-		fmt.Fprintf(cl.stderr, "%s: unexpected arguments %v\n", fs.Name(), fs.Args())
-		return errUsage
+		return cl.strayArgs(fs, fs.Args(), "")
 	}
 	return nil
+}
+
+// strayArgs refuses words that no argument takes; hint is where they were probably meant to go.
+func (cl *cli) strayArgs(fs *flag.FlagSet, words []string, hint string) error {
+	msg := fmt.Sprintf("unexpected arguments %v%s", words, hint)
+	fmt.Fprintf(cl.stderr, "%s: %s\n", fs.Name(), msg)
+	return saidUsage(msg)
 }
 
 // errHelp means -h was given and usage was printed; callers return nil.

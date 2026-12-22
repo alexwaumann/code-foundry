@@ -165,7 +165,7 @@ func (m *Manager) runCommand(ctx context.Context, name string, spec pluginsdk.Co
 		case errors.As(err, &perr):
 			return command.Result{}, command.Failed(errors.New(perr.Message))
 		case errors.Is(err, context.DeadlineExceeded) && ctx.Err() == nil:
-			return command.Result{}, command.Failed(fmt.Errorf("plugin %s did not answer %s within %s", name, spec.Name, timeout))
+			return command.Result{}, command.Failed(noAnswer(fmt.Sprintf("plugin %s did not answer %s within %s", name, spec.Name, timeout)))
 		case errors.Is(err, pluginsdk.ErrClosed):
 			return command.Result{}, command.Failed(fmt.Errorf("plugin %s stopped while running %s", name, spec.Name))
 		case ctx.Err() != nil:
@@ -220,6 +220,13 @@ type pluginDown string
 func (e pluginDown) Error() string { return string(e) }
 
 func (pluginDown) Unwrap() error { return command.ErrUnavailable }
+
+// noAnswer is a command's failure because its plugin took too long.
+type noAnswer string
+
+func (e noAnswer) Error() string { return string(e) }
+
+func (noAnswer) Unwrap() error { return context.DeadlineExceeded }
 
 // commandDownLocked is why a plugin's command cannot run now, with what to do about it:
 // "plugin X is <state>; run `code-foundry plugin restart X`", or what a command of a plugin

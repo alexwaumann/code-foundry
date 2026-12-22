@@ -1067,8 +1067,11 @@ func (x *ConfirmationRequired) GetTone() string {
 // of failure it is (InvalidArgument, FailedPrecondition); clients show the message as it
 // is, and the CLI exits 1 (not 2, its usage status) without pointing at help.
 type CommandFailed struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Command       string                 `protobuf:"bytes,1,opt,name=command,proto3" json:"command,omitempty"`
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Command string                 `protobuf:"bytes,1,opt,name=command,proto3" json:"command,omitempty"`
+	// code is why, in the words of the public contract (pageapi.ErrorCode): "invalid",
+	// "unavailable" (its plugin is not running), "timeout", else "failed".
+	Code          string `protobuf:"bytes,2,opt,name=code,proto3" json:"code,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1106,6 +1109,13 @@ func (*CommandFailed) Descriptor() ([]byte, []int) {
 func (x *CommandFailed) GetCommand() string {
 	if x != nil {
 		return x.Command
+	}
+	return ""
+}
+
+func (x *CommandFailed) GetCode() string {
+	if x != nil {
+		return x.Code
 	}
 	return ""
 }
@@ -1203,9 +1213,10 @@ const file_codefoundry_v1_command_proto_rawDesc = "" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\x1a7\n" +
 	"\tBindEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\")\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"=\n" +
 	"\rCommandFailed\x12\x18\n" +
-	"\acommand\x18\x01 \x01(\tR\acommand*l\n" +
+	"\acommand\x18\x01 \x01(\tR\acommand\x12\x12\n" +
+	"\x04code\x18\x02 \x01(\tR\x04code*l\n" +
 	"\n" +
 	"CallOrigin\x12\x1b\n" +
 	"\x17CALL_ORIGIN_UNSPECIFIED\x10\x00\x12\x14\n" +

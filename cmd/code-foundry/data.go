@@ -15,22 +15,6 @@ import (
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
-// dataError is a read or a watch of a resource that was refused or failed, already said on
-// stderr. With --json it is also an object on stdout, so that a script reads the code there.
-type dataError struct {
-	exit      error // errUsage for arguments that cannot be right, else errReported
-	code, msg string
-}
-
-func (e *dataError) Error() string { return e.code + ": " + e.msg }
-func (e *dataError) Unwrap() error { return e.exit }
-
-// line is the failure as --json has it.
-func (e *dataError) line() string {
-	b, _ := json.Marshal(dataLine{Error: e.msg, Code: e.code})
-	return string(b)
-}
-
 // dataLine is what data watch --json prints of a value or a failure, which has the last value too
 // if that still stands.
 type dataLine struct {
@@ -51,14 +35,14 @@ func readFailure(ce *connect.Error) string {
 	return ""
 }
 
-func (cl *cli) dataFailed(name, code, msg string) error {
+// dataFailed reports a read or a watch of a resource that was refused or failed. Its code is on
+// stderr as well: pages and scripts name it.
+func (cl *cli) dataFailed(name string, code pageapi.ErrorCode, msg string) error {
 	fmt.Fprintf(cl.stderr, "code-foundry %s: %s: %s\n", name, code, msg)
-	exit := errReported
-	if code == string(pageapi.Invalid) {
+	if code == pageapi.Invalid {
 		fmt.Fprintln(cl.stderr, "Run `code-foundry data list <resource> --paths` for its arguments and fields.")
-		exit = errUsage
 	}
-	return &dataError{exit: exit, code: code, msg: msg}
+	return &failure{code: code, msg: msg, said: true}
 }
 
 // dataReconnect is how long data watch looks for the daemon after losing it.
@@ -85,11 +69,7 @@ func presentDataWatch(ctx context.Context, cl *cli, c *client.Client, uctx *v1.U
 		// A daemon that runs never ends a watch, so one that does is going. The next one may be
 		// there before it can answer.
 		if err != nil && !connLost(ctx, err) && (!again || !startingUp(err)) {
-			failure := cl.invokeFailed(name, err)
-			if de := (*dataError)(nil); errors.As(failure, &de) && asJSON {
-				fmt.Fprintln(cl.stdout, de.line())
-			}
-			return failure
+			return cl.invokeFailed(name, err)
 		}
 		if !again {
 			lost = time.Now()

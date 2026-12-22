@@ -152,7 +152,7 @@ func commandError(name string, err error) error {
 			code = connect.CodeInvalidArgument
 		}
 		out := connect.NewError(code, err)
-		if d, derr := connect.NewErrorDetail(&v1.CommandFailed{Command: name}); derr == nil {
+		if d, derr := connect.NewErrorDetail(&v1.CommandFailed{Command: name, Code: string(plugin.CommandErrorCode(err))}); derr == nil {
 			out.AddDetail(d)
 		}
 		return out

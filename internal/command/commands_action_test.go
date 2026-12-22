@@ -128,7 +128,7 @@ func TestActionRunWait(t *testing.T) {
 			wantMsg:  "Dev exited with code 130 in terminal t4 (run r1)", wantCode: 130},
 		{name: "a terminal closed before its exit was seen",
 			finished: &v1.ActionRun{Id: "r1", ActionName: "Dev", Mode: v1.ActionRunMode_ACTION_RUN_MODE_TERMINAL, TerminalId: "t4", ExitCode: -1},
-			wantMsg:  "terminal t4 was closed before Dev finished (run r1)", wantCode: 1},
+			wantMsg:  "terminal t4 was closed before Dev finished (run r1)", wantCode: 125},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

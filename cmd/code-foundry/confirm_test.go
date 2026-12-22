@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"cmp"
 	"context"
-	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -76,16 +75,16 @@ func TestInvokeSecondStage(t *testing.T) {
 	}{
 		{name: "terminal: yes twice deletes", cmd: "x.remove", interactive: true, stdin: "y\ny\n", wantMsg: "removed /wt/d", wantForced: true,
 			wantStderr: []string{"Remove /wt/d? [y/N] ", "cf/d at /wt/d has uncommitted work: 2 modified. Delete it? [y/N] "}},
-		{name: "terminal: no to the second", cmd: "x.remove", interactive: true, stdin: "y\nn\n", wantErr: errCancelled, wantStderr: []string{"canceled"}},
+		{name: "terminal: no to the second", cmd: "x.remove", interactive: true, stdin: "y\nn\n", wantErr: exits(1), wantStderr: []string{"canceled"}},
 		{name: "terminal: no to the second keeps the declined result", cmd: "x.cleanup", interactive: true, stdin: "y\nn\n",
 			wantMsg: "kept 1 worktree: cf/d (uncommitted changes)"},
-		{name: "terminal with --yes: the second is not asked", cmd: "x.remove", yes: true, interactive: true, wantErr: errUsage,
+		{name: "terminal with --yes: the second is not asked", cmd: "x.remove", yes: true, interactive: true, wantErr: exits(3),
 			wantStderr: []string{"code-foundry x.remove: cf/d at /wt/d has uncommitted work: 2 modified. Delete it?\n--yes does not answer this; re-run with --force to."}},
-		{name: "--yes: refused", cmd: "x.remove", yes: true, wantErr: errUsage, wantStderr: []string{"re-run with --force to"}},
+		{name: "--yes: refused", cmd: "x.remove", yes: true, wantErr: exits(3), wantStderr: []string{"re-run with --force to"}},
 		{name: "--yes: the declined result stands", cmd: "x.cleanup", yes: true, wantMsg: "kept 1 worktree: cf/d (uncommitted changes)",
 			wantStderr: []string{"--yes does not answer it; --force does"}},
-		{name: "no terminal, no --yes: the first question", cmd: "x.remove", wantErr: errUsage, wantStderr: []string{"Remove /wt/d?\nRe-run with --yes to confirm."}},
-		{name: "another command's second stage", cmd: "x.act", interactive: true, stdin: "y\ny\n", wantErr: errUsage, wantStderr: []string{"Run x.remove itself to answer this."}},
+		{name: "no terminal, no --yes: the first question", cmd: "x.remove", wantErr: exits(3), wantStderr: []string{"Remove /wt/d?\nRe-run with --yes to confirm."}},
+		{name: "another command's second stage", cmd: "x.act", interactive: true, stdin: "y\ny\n", wantErr: exits(3), wantStderr: []string{"Run x.remove itself to answer this."}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -94,7 +93,7 @@ func TestInvokeSecondStage(t *testing.T) {
 			cl := &cli{stdout: &stdout, stderr: &stderr, connect: func(context.Context) (*client.Client, error) { return c, nil },
 				stdin: strings.NewReader(tt.stdin), interactive: func() bool { return tt.interactive }}
 			res, err := cl.invoke(context.Background(), &v1.Command{Name: tt.cmd}, fromCLI, map[string]string{"path": "/wt/d"}, tt.yes)
-			if !errors.Is(err, tt.wantErr) {
+			if !ended(err, tt.wantErr) {
 				t.Fatalf("err = %v, want %v\nstderr: %s", err, tt.wantErr, stderr.String())
 			}
 			if got := res.GetMessage(); got != tt.wantMsg {
@@ -151,7 +150,7 @@ func TestInvokeBindConfirm(t *testing.T) {
 	}{
 		{name: "terminal: yes sends the digest", interactive: true, want: []string{shown}, wantStderr: "Enable hello? [y/N] "},
 		{name: "--yes: no digest", yes: true, want: []string{""}},
-		{name: "no terminal: points at --yes", wantErr: errUsage, wantStderr: "Re-run with --yes to confirm."},
+		{name: "no terminal: points at --yes", wantErr: exits(3), wantStderr: "Re-run with --yes to confirm."},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -160,7 +159,7 @@ func TestInvokeBindConfirm(t *testing.T) {
 			cl := &cli{stdout: &stdout, stderr: &stderr, connect: func(context.Context) (*client.Client, error) { return c, nil },
 				stdin: strings.NewReader("y\n"), interactive: func() bool { return tt.interactive }}
 			_, err := cl.invoke(context.Background(), &v1.Command{Name: "x.enable"}, fromCLI, map[string]string{"name": "hello"}, tt.yes)
-			if !errors.Is(err, tt.wantErr) {
+			if !ended(err, tt.wantErr) {
 				t.Fatalf("err = %v, want %v\nstderr: %s", err, tt.wantErr, stderr.String())
 			}
 			if strings.Join(got, ",") != strings.Join(tt.want, ",") {

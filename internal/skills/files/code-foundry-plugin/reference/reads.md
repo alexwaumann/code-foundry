@@ -352,7 +352,8 @@ code-foundry data watch git.worktrees --args '{"project":"…"}' --select worktr
 
 `data read` prints the JSON. `data watch` prints a line of JSON now and one for each change, until
 interrupted, and goes on when the daemon restarts. A thread that the arguments leave out is the
-one you run in. A failure prints its code on stderr and exits 1, or 2 for `invalid`. With
-`--json` it is also `{"error":…,"code":…}` on stdout, and a value of `data watch` is `{"data":…}`.
+one you run in. A failure prints its code on stderr and exits 1, or 2 for `invalid` and 124 for
+`timeout`. With `--json` it is also `{"error":…,"code":…}` on stdout, as for every command, and a
+value of `data watch` is `{"data":…}`.
 A line of `data watch --json` with an `error` has the last good value as `data` too, as a page's
 watch does.

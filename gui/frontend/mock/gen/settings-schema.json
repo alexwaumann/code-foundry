@@ -1267,7 +1267,7 @@
     {
       "key": "keybindings.action.run",
       "title": "Run Action",
-      "description": "Run an action for the active thread (an action of any of its projects, in its checkout of that project), else the active worktree, else the registered worktree containing the working directory. It runs where the action says (a terminal, or the background); --background captures its output instead, --terminal opens it as a terminal. A terminal run gets a tab in the window: linked to the thread and placed beside it, or, for a worktree, in the focused pane; it stays after the run ends. --wait waits for it to finish, prints a background run's output, and exits with the action's exit code.",
+      "description": "Run an action for the active thread (an action of any of its projects, in its checkout of that project), else the active worktree, else the registered worktree containing the working directory. It runs where the action says (a terminal, or the background); --background captures its output instead, --terminal opens it as a terminal. A terminal run gets a tab in the window: linked to the thread and placed beside it, or, for a worktree, in the focused pane; it stays after the run ends. --wait waits for it to finish, prints a background run's output, and exits with the action's exit code, or with 125 when code-foundry itself fails.",
       "group": "keybindings",
       "type": "SETTING_TYPE_KEYBINDING",
       "placeholder": "action.run",

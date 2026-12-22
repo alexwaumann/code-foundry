@@ -1,7 +1,9 @@
 package main
 
 import (
+	"cmp"
 	"context"
+	"encoding/json"
 	"fmt"
 	"time"
 
@@ -11,6 +13,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/client"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/publicrecord"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // presentAgentSearch starts an agent search for vals["question"] and follows it: steps
@@ -74,7 +77,7 @@ func presentAgentSearch(ctx context.Context, cl *cli, c *client.Client, _ *v1.Ui
 			defer cancel()
 			_, _ = c.Search.Stop(stopCtx, connect.NewRequest(&v1.StopSearchRequest{Id: id}))
 			fmt.Fprintln(cl.stderr, "stopped "+id)
-			return errReported
+			return &failure{code: pageapi.Cancelled, msg: "stopped " + id, said: true}
 		}
 		return cl.invokeFailed(name, err)
 	}
@@ -83,11 +86,17 @@ func presentAgentSearch(ctx context.Context, cl *cli, c *client.Client, _ *v1.Ui
 		return cl.invokeFailed(name, err)
 	}
 	e := got.Msg.GetEntry()
+	failed := cmp.Or(e.GetError(), "the search failed")
 	if asJSON {
 		// The search as search.get has it, the record that search.agent declares.
 		js, err := command.Result{JSON: publicrecord.SearchEntry(e)}.EncodeJSON()
 		if err != nil {
 			return fmt.Errorf("encode result: %w", err)
+		}
+		if e.GetStatus() == v1.SearchStatus_SEARCH_STATUS_FAILED {
+			f := cl.failedWith(name, pageapi.Failed, failed)
+			f.data = json.RawMessage(js)
+			return f
 		}
 		fmt.Fprintln(cl.stdout, js)
 		return nil
@@ -109,7 +118,7 @@ func presentAgentSearch(ctx context.Context, cl *cli, c *client.Client, _ *v1.Ui
 		fmt.Fprintln(cl.stderr, i)
 	}
 	if e.GetStatus() == v1.SearchStatus_SEARCH_STATUS_FAILED {
-		return errReported
+		return &failure{code: pageapi.Failed, msg: failed, said: true}
 	}
 	if e.GetClaudeSessionId() != "" {
 		fmt.Fprintln(cl.stderr, "Continue it as a thread: code-foundry search promote "+e.GetId())

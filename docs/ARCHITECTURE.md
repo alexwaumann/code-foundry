@@ -2565,6 +2565,28 @@ after it needs the next major version.
   of the app's own is in UTC, Ember's in the user's zone, and a read and its command agree. The
   one exception is `events --json`, the daemon's internal events as they are: diagnostic output
   without a promise, and its help says so.
+* **A failed call with `--json` prints one object**, `{"error", "code", "data"?}`, on stdout: the
+  message, why it failed in the codes of `pluginsdk/pageapi/errors.go`, as a page gets them, and
+  what the command declares, if it has that all the same (which threads of several were archived,
+  what `page.check` found, what an action printed). Stdout has what the command declares if and only
+  if the exit code is 0. `cli.finish` (`cmd/code-foundry/failure.go`) prints every failure, so a
+  verb cannot have a form of its own; the daemon says with `CommandFailed.code` why a command's own
+  failure was one.
+* **Exit codes say what a script has to know**; the rest is the `code`:
+
+  | Exit code | Meaning |
+  |---|---|
+  | 0 | done |
+  | 1 | failed, not found, refused, declined |
+  | 2 | the call itself is wrong: the same one fails again |
+  | 3 | the command asks first and nobody was there to answer: nothing was done (`confirmation-required`) |
+  | 124 | timed out, as `timeout(1)` says it |
+  | 125 | a verb that ends with a program's exit code (`action.run --wait`, `action.wait`) failed itself |
+
+  In the verbs of the last row every other code is the program's, also 2, 3 and 124
+  (`programExits`). What a plugin's command returns as its `ExitCode` is passed on too; its author is
+  told to leave the codes above to the CLI. `code-foundry daemon` exits 75 when another one
+  has the lock.
 * **One client.** A page reads, watches, invokes and fetches the same way in a plugin (`cfView`) and
   in an HTML page (`window.cf`), with one result: `{ok: true, data, message?}` or
   `{ok: false, code, error, data?}` (a failed read or watch keeps its last value), the codes

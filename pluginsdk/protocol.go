@@ -61,8 +61,9 @@ type CommandRequest struct {
 func (r CommandRequest) Arg(name string) string { return r.Args[name] }
 
 // CommandResult is what a command returns: Message is printed by the CLI and toasted by
-// the palette; JSON is printed by the CLI with --json; a non-zero ExitCode is the CLI's
-// exit status.
+// the palette; JSON is printed by the CLI with --json; a non-zero ExitCode is a failure and
+// the CLI's exit code (not 2, 3, 124 or 125, which are the CLI's own), and --json then prints
+// {"error", "code", "data"} with JSON as data.
 type CommandResult struct {
 	// Message is what the CLI prints and the palette shows as a toast.
 	Message string `json:"message,omitempty"`

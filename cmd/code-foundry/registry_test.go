@@ -24,45 +24,41 @@ func TestInvokeFailed(t *testing.T) {
 	tests := []struct {
 		name       string
 		err        error
-		wantErr    error // errUsage, errReported, or nil for a returned error
-		wantText   string
+		wantErr    error
 		wantStderr string
 	}{
-		{"caller mistake", connect.NewError(connect.CodeInvalidArgument, errors.New("bad")), errUsage, "",
+		{"caller mistake", connect.NewError(connect.CodeInvalidArgument, errors.New("bad")), exits(2),
 			"code-foundry project.create: bad\nRun `code-foundry help project.create` for usage.\n"},
 		{"a missing arg: exit 2 with the pointer", connect.NewError(connect.CodeInvalidArgument, errors.New("project.create: missing --project (default: the active project; there is none)")),
-			errUsage, "", "code-foundry project.create: missing --project (default: the active project; there is none)\nRun `code-foundry help project.create` for usage.\n"},
+			exits(2), "code-foundry project.create: missing --project (default: the active project; there is none)\nRun `code-foundry help project.create` for usage.\n"},
 		{"a state: exit 1, no pointer", connect.NewError(connect.CodeFailedPrecondition, errors.New("failed precondition: worktree /wt/a is in use: thread s-1; --force removes it anyway")),
-			errReported, "", "code-foundry project.create: worktree /wt/a is in use: thread s-1; --force removes it anyway\n"},
+			exits(1), "code-foundry project.create: worktree /wt/a is in use: thread s-1; --force removes it anyway\n"},
 		{"unavailable here: exit 1, no pointer", connect.NewError(connect.CodeFailedPrecondition, errors.New("project.create: not available in this context: project already has an origin remote")),
-			errReported, "", "code-foundry project.create: not available in this context: project already has an origin remote\n"},
+			exits(1), "code-foundry project.create: not available in this context: project already has an origin remote\n"},
 		{"not found: exit 1, no pointer", connect.NewError(connect.CodeNotFound, errors.New("no thread id ends in \"3ec0\"")),
-			errReported, "", "code-foundry project.create: no thread id ends in \"3ec0\"\n"},
-		{"one line from the tool", connect.NewError(connect.CodeUnknown, errors.New("GraphQL: Name already exists on this account")), nil,
-			"project.create: GraphQL: Name already exists on this account (unknown)", ""},
+			exits(1), "code-foundry project.create: no thread id ends in \"3ec0\"\n"},
+		{"one line from the tool", connect.NewError(connect.CodeUnknown, errors.New("GraphQL: Name already exists on this account")), exits(1),
+			"code-foundry project.create: GraphQL: Name already exists on this account\n"},
 		{"several lines from the tool, as is", connect.NewError(connect.CodeUnknown, errors.New("To https://github.com/me/x.git\n ! [rejected] main -> main\nerror: failed to push")),
-			errReported, "", "code-foundry project.create failed:\nTo https://github.com/me/x.git\n ! [rejected] main -> main\nerror: failed to push\n"},
-		{"a plugin's error: its words, exit 1", failed(connect.CodeFailedPrecondition, "no run selected"), errReported, "",
+			exits(1), "code-foundry project.create failed:\nTo https://github.com/me/x.git\n ! [rejected] main -> main\nerror: failed to push\n"},
+		{"a plugin's error: its words, exit 1", failed(connect.CodeFailedPrecondition, "no run selected"), exits(1),
 			"code-foundry project.create: no run selected\n"},
-		{"a plugin's invalid argument: exit 1, no help pointer", failed(connect.CodeInvalidArgument, "project.create: unknown run 12"), errReported, "",
+		{"a plugin's invalid argument: exit 1, no help pointer", failed(connect.CodeInvalidArgument, "project.create: unknown run 12"), exits(1),
 			"code-foundry project.create: unknown run 12\n"},
 		{"a plugin down: exit 1", failed(connect.CodeFailedPrecondition, "not available in this context: plugin x is failed (boom); run `code-foundry plugin restart x`"),
-			errReported, "", "code-foundry project.create: not available in this context: plugin x is failed (boom); run `code-foundry plugin restart x`\n"},
-		{"a timeout: its words", connect.NewError(connect.CodeDeadlineExceeded, errors.New("timed out after 1m")), nil,
-			"project.create: timed out after 1m", ""},
-		{"other codes", connect.NewError(connect.CodeInternal, errors.New("took too long\nreally")), nil,
-			"project.create: took too long\nreally (internal)", ""},
+			exits(1), "code-foundry project.create: not available in this context: plugin x is failed (boom); run `code-foundry plugin restart x`\n"},
+		{"a timeout: its words", connect.NewError(connect.CodeDeadlineExceeded, errors.New("timed out after 1m")), exits(124),
+			"code-foundry project.create: timed out after 1m\n"},
+		{"other codes", connect.NewError(connect.CodeInternal, errors.New("took too long\nreally")), exits(1),
+			"code-foundry project.create: took too long\nreally\n"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			var stderr bytes.Buffer
 			cl := &cli{stderr: &stderr}
 			err := cl.invokeFailed("project.create", tt.err)
-			switch {
-			case tt.wantErr != nil && !errors.Is(err, tt.wantErr):
+			if !ended(err, tt.wantErr) {
 				t.Fatalf("err = %v, want %v", err, tt.wantErr)
-			case tt.wantErr == nil && (err == nil || err.Error() != tt.wantText):
-				t.Fatalf("err = %v, want %q", err, tt.wantText)
 			}
 			if stderr.String() != tt.wantStderr {
 				t.Errorf("stderr = %q, want %q", stderr.String(), tt.wantStderr)

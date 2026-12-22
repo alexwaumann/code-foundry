@@ -15,6 +15,7 @@ import (
 	"google.golang.org/protobuf/reflect/protoreflect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // runEvents is the events verb: EventService.Watch on stdout, one line per event, for
@@ -39,8 +40,7 @@ func runEvents(ctx context.Context, cl *cli, args []string) error {
 	}
 	sources, err := parseEventSources(*sourceFlag)
 	if err != nil {
-		fmt.Fprintf(cl.stderr, "code-foundry events: %s\n", err)
-		return errUsage
+		return cl.failedWith("events", pageapi.Invalid, err.Error())
 	}
 	if *since > 0 && *sinceEpoch == "" {
 		// Without the epoch a seq cannot be told from a restarted daemon's same number
@@ -91,8 +91,7 @@ func runEvents(ctx context.Context, cl *cli, args []string) error {
 	}
 	// The daemon never ends a stream while it runs: it went away (E8: exit 0 and
 	// nothing on stderr looked like a normal end).
-	fmt.Fprintln(cl.stderr, "code-foundry events: "+connectionLost(last, epoch, stream.Err()))
-	return errReported
+	return cl.failedWith("events", pageapi.Unavailable, connectionLost(last, epoch, stream.Err()))
 }
 
 // connectionLost says the stream's daemon went away (err, when the stream had one) and

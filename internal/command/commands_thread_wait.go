@@ -42,8 +42,8 @@ const maxThreadWait = 24 * time.Hour
 // for a permission or an answer; or with until: is idle, needs attention, fails, or is
 // disconnected), for an agent that drives other threads from the CLI. It waits in
 // the daemon (ThreadService.Wait, which follows the thread list on the bus), like
-// action.wait. A timeout is an error (DEADLINE_EXCEEDED, the CLI exits 1; with --json
-// it prints {"timedOut": true, "error": ...}) naming the thread's status then. See
+// action.wait. A timeout is an error (DEADLINE_EXCEEDED, the CLI exits 124)
+// naming the thread's status then. See
 // docs/notes/agents-1-wait-events.md and docs/notes/thread-wait-settled.md.
 func threadWait(b ThreadBackend, idArg ArgSpec) Command {
 	idArg.Positional = true
@@ -56,7 +56,7 @@ func threadWait(b ThreadBackend, idArg ArgSpec) Command {
 		Description: "Wait until a thread settles: its turn ended, or it asks for a permission or an answer " +
 			"(another condition with --until); returns at once when it already has. " +
 			"Prints the thread's status and any pending request with the thread respond line that answers it. " +
-			"A question from a thread you created ends the wait early (--json: ended is asked). Exits 1 on timeout or removal.",
+			"A question from a thread you created ends the wait early (--json: ended is asked). Exit 124: timeout; 1: removed.",
 		Category:     "Thread",
 		NoKeybinding: true,
 		Args: []ArgSpec{
