@@ -28,26 +28,26 @@ func TestThreadPassUp(t *testing.T) {
 		wantMsg    []string
 		wantReqs   []proto.Message
 	}{
-		{name: "a thread ask", args: map[string]string{"id": "s-w", "by": "s-lead"}, ask: true,
+		{name: "a thread ask", args: map[string]string{"id": "s-w"}, ask: true,
 			wantMsg:  []string{"passed thread Resize (s-w)'s question up to the user; keep working", "goes on with its assumption", "as your message"},
 			wantReqs: []proto.Message{&v1.PassUpQuestionRequest{LeadThreadId: "s-lead", WorkerId: "s-w"}}},
-		{name: "a question tool's prompt, by request", args: map[string]string{"id": "s-w", "by": "s-lead", "request": "r1"},
+		{name: "a question tool's prompt, by request", args: map[string]string{"id": "s-w", "request": "r1"},
 			wantMsg:  []string{"It waits on the answer", "as if the user had answered it there"},
 			wantReqs: []proto.Message{&v1.PassUpQuestionRequest{LeadThreadId: "s-lead", WorkerId: "s-w", RequestId: "r1"}}},
-		{name: "a permission prompt, by request", args: map[string]string{"id": "s-w", "by": "s-lead", "request": "r1"}, permission: true,
+		{name: "a permission prompt, by request", args: map[string]string{"id": "s-w", "request": "r1"}, permission: true,
 			wantMsg:  []string{"passed thread Resize (s-w)'s permission prompt up to the user; keep working", "It waits on the answer"},
 			wantReqs: []proto.Message{&v1.PassUpQuestionRequest{LeadThreadId: "s-lead", WorkerId: "s-w", RequestId: "r1"}}},
-		{name: "the daemon's refusal is the error", args: map[string]string{"id": "s-w", "by": "s-lead"},
+		{name: "the daemon's refusal is the error", args: map[string]string{"id": "s-w"},
 			err:      connect.NewError(connect.CodeFailedPrecondition, errors.New("thread s-w's request is already passed up to the user")),
 			wantCode: connect.CodeFailedPrecondition,
 			wantReqs: []proto.Message{&v1.PassUpQuestionRequest{LeadThreadId: "s-lead", WorkerId: "s-w"}}},
-		{name: "no worker", args: map[string]string{"by": "s-lead"}, wantErr: command.ErrInvalidArgs, wantReqs: []proto.Message{}},
+		{name: "no worker", args: nil, wantErr: command.ErrInvalidArgs, wantReqs: []proto.Message{}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			reg, b, _ := newLifecycleRegistry(t)
 			b.Current, b.PassUpAsk, b.PassUpPermission, b.Err = worker, tt.ask, tt.permission, tt.err
-			res, err := reg.Invoke(context.Background(), command.Context{}, "thread.pass-up", tt.args)
+			res, err := reg.Invoke(context.Background(), command.Context{Thread: "s-lead"}, "thread.pass-up", tt.args)
 			switch {
 			case tt.wantCode != 0:
 				if connect.CodeOf(err) != tt.wantCode {

@@ -36,7 +36,7 @@ func TestEveryActionIsListed(t *testing.T) {
 		t.Fatal(err)
 	}
 	found := map[string]bool{}
-	for _, c := range reg.List(command.Context{}, true) {
+	for _, c := range reg.Declared() {
 		if !c.ReadOnly {
 			found[c.Name] = true
 		}

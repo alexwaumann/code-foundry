@@ -52,12 +52,16 @@ func (s *DaemonService) GetDaemonEndpoint(ctx context.Context) (DaemonEndpoint, 
 	if _, err := s.connect(ctx); err != nil {
 		return DaemonEndpoint{}, err
 	}
-	ep, err := client.ReadEndpoint(s.paths)
+	ep, err := s.endpoint()
 	if err != nil {
 		return DaemonEndpoint{}, err
 	}
 	return DaemonEndpoint{BaseURL: ep.BaseURL, Token: ep.Token}, nil
 }
+
+// endpoint is the running daemon's loopback listener with its own token, by which the daemon
+// knows the app's window (internal/capability).
+func (s *DaemonService) endpoint() (client.Endpoint, error) { return client.ReadEndpoint(s.paths) }
 
 // connect returns a client for the daemon, starting it from daemonBinary() if it is not
 // running. The frontend (through GetDaemonEndpoint) and the host's relaunch watcher both

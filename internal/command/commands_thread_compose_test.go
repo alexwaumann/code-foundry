@@ -33,7 +33,7 @@ func TestThreadNewFromAComposer(t *testing.T) {
 	if _, err := store.Apply(ctx, &core.StartDraft{Tab: compose, Draft: "d-mine"}, layoutstore.ApplyOptions{}); err != nil {
 		t.Fatal(err)
 	}
-	fromComposer := command.Context{ActiveView: "compose"}
+	fromComposer := command.Context{Window: true, ActiveView: "compose"}
 	reg := command.NewRegistry()
 	b := &commandtest.Thread{}
 	if err := command.RegisterThreadLifecycle(reg, b, &commandtest.Emitter{}, command.WithLayout(store)); err != nil {
@@ -95,7 +95,7 @@ func TestThreadNewLikeFromAComposer(t *testing.T) {
 	if err := command.RegisterThreadLifecycle(reg, b, &commandtest.Emitter{}, command.WithLayout(store)); err != nil {
 		t.Fatal(err)
 	}
-	fromComposer := command.Context{ActiveView: "compose", ActiveThreadID: "s-aaaa00000001", ActiveProjectID: "pj-1"}
+	fromComposer := command.Context{Window: true, ActiveView: "compose", ActiveThreadID: "s-aaaa00000001", ActiveProjectID: "pj-1"}
 	if _, err := reg.Invoke(ctx, fromComposer, "thread.new-like", map[string]string{"compose": "t-prs"}); !errors.Is(err, command.ErrInvalidArgs) {
 		t.Fatalf("a tab that is no composer: %v", err)
 	}
@@ -148,7 +148,7 @@ func TestThreadNewWhoseComposerClosedMeanwhile(t *testing.T) {
 	if err := command.RegisterThreadLifecycle(reg, b, &commandtest.Emitter{}, command.WithLayout(store)); err != nil {
 		t.Fatal(err)
 	}
-	res, err := reg.Invoke(ctx, command.Context{ActiveView: "compose"}, "thread.new", map[string]string{"no-project": "true", "compose": compose})
+	res, err := reg.Invoke(ctx, command.Context{Window: true, ActiveView: "compose"}, "thread.new", map[string]string{"no-project": "true", "compose": compose})
 	if err != nil {
 		t.Fatalf("the send failed after its thread was made: %v", err)
 	}

@@ -105,7 +105,7 @@ describe("threadArgs for a project", () => {
       "new worktree from a base, with attachments",
       {},
       ["/a/1.png", "/a/2.png"],
-      { project: "r", "new-worktree": "true", base: "origin/main", model: "opus", effort: "high", permission: "auto", prompt: "Add a dark mode toggle", attachments: "/a/1.png,/a/2.png" },
+      { project: "r", "new-worktree": "true", base: "origin/main", model: "opus", effort: "high", permission: "auto", prompt: "Add a dark mode toggle", attachments: "/a/1.png\n/a/2.png" },
     ],
     ["new worktree without a picked base lets the daemon pick", { base: "" }, [], { project: "r", "new-worktree": "true", model: "opus", effort: "high", permission: "auto", prompt: "Add a dark mode toggle" }],
     [

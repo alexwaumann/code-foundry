@@ -62,7 +62,7 @@ func TestThreadSendNextStep(t *testing.T) {
 				args["reply"] = tt.reply
 			}
 			// The CLI's context thread is the caller; --id overlays the active thread.
-			res, err := reg.Invoke(context.Background(), command.Context{ActiveThreadID: tt.caller}, "thread.send", args)
+			res, err := reg.Invoke(context.Background(), command.Context{Thread: tt.caller, ActiveThreadID: tt.caller}, "thread.send", args)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -83,24 +83,24 @@ func TestThreadSendReplyMark(t *testing.T) {
 		wantErr  string
 		wantCall string
 	}{
-		{name: "a thread without a mark", ctx: command.Context{ActiveThreadID: "s-parent"}, args: map[string]string{"id": "s1", "text": "hi"},
+		{name: "a thread without a mark", ctx: command.Context{Thread: "s-parent", ActiveThreadID: "s-parent"}, args: map[string]string{"id": "s1", "text": "hi"},
 			wantErr: "--reply wanted when you need its answer"},
-		{name: "a thread, wanted", ctx: command.Context{ActiveThreadID: "s-parent"}, args: map[string]string{"id": "s1", "text": "hi", "reply": "wanted"},
+		{name: "a thread, wanted", ctx: command.Context{Thread: "s-parent", ActiveThreadID: "s-parent"}, args: map[string]string{"id": "s1", "text": "hi", "reply": "wanted"},
 			wantCall: "Send s1 hi reply=wanted"},
-		{name: "a thread, none", ctx: command.Context{ActiveThreadID: "s-parent"}, args: map[string]string{"id": "s1", "text": "hi", "reply": "none"},
+		{name: "a thread, none", ctx: command.Context{Thread: "s-parent", ActiveThreadID: "s-parent"}, args: map[string]string{"id": "s1", "text": "hi", "reply": "none"},
 			wantCall: "Send s1 hi reply=none"},
-		{name: "a thread, --wait is wanted", ctx: command.Context{ActiveThreadID: "s-parent"},
+		{name: "a thread, --wait is wanted", ctx: command.Context{Thread: "s-parent", ActiveThreadID: "s-parent"},
 			args: map[string]string{"id": "s1", "text": "hi", "wait": "true", "for": "1ms"}, wantCall: "Send s1 hi no-notify reply=wanted"},
-		{name: "--wait with none", ctx: command.Context{ActiveThreadID: "s-parent"},
+		{name: "--wait with none", ctx: command.Context{Thread: "s-parent", ActiveThreadID: "s-parent"},
 			args: map[string]string{"id": "s1", "text": "hi", "wait": "true", "reply": "none"}, wantErr: "--wait waits for its answer"},
-		{name: "an unknown mark", ctx: command.Context{ActiveThreadID: "s-parent"}, args: map[string]string{"id": "s1", "text": "hi", "reply": "maybe"},
+		{name: "an unknown mark", ctx: command.Context{Thread: "s-parent", ActiveThreadID: "s-parent"}, args: map[string]string{"id": "s1", "text": "hi", "reply": "maybe"},
 			wantErr: "maybe"},
 		{name: "the user's message needs none", args: map[string]string{"id": "s1", "text": "hi"}, wantCall: "Send s1 hi"},
-		{name: "the app's message needs none", ctx: command.Context{ActiveThreadID: "s1", ActiveView: "thread"}, args: map[string]string{"text": "hi"},
+		{name: "the app's message needs none", ctx: command.Context{ActiveThreadID: "s1", Window: true, ActiveView: "thread"}, args: map[string]string{"text": "hi"},
 			wantCall: "Send s1 hi"},
-		{name: "a thread to itself needs none", ctx: command.Context{ActiveThreadID: "s1"}, args: map[string]string{"id": "s1", "text": "hi"}, wantCall: "Send s1 hi"},
+		{name: "a thread to itself needs none", ctx: command.Context{Thread: "s1", ActiveThreadID: "s1"}, args: map[string]string{"id": "s1", "text": "hi"}, wantCall: "Send s1 hi"},
 		// With no --id the context default is the sender itself: refused, it meant another thread.
-		{name: "a thread with no --id", ctx: command.Context{ActiveThreadID: "s1"}, args: map[string]string{"text": "hi", "reply": "none"},
+		{name: "a thread with no --id", ctx: command.Context{Thread: "s1", ActiveThreadID: "s1"}, args: map[string]string{"text": "hi", "reply": "none"},
 			wantErr: "not sending to the thread this runs in (s1) without --id"},
 	}
 	for _, tt := range tests {

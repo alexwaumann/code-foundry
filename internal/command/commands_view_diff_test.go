@@ -237,7 +237,7 @@ func TestPanelDiffAsker(t *testing.T) {
 	}{
 		{name: "the thread itself", uctx: command.Context{ActiveThreadID: "s-aaaaaaaaaaa1"}, want: "s-aaaaaaaaaaa1"},
 		{name: "another thread's call", uctx: command.Context{ActiveThreadID: "s-bbbbbbbbbbb2"}, want: "s-bbbbbbbbbbb2"},
-		{name: "the window, which is not asking", uctx: command.Context{ActiveThreadID: "s-bbbbbbbbbbb2", ActiveView: "thread", ActiveProjectID: "r1", ActiveWorktreePath: "/wt"}, want: "s-aaaaaaaaaaa1"},
+		{name: "the window, which is not asking", uctx: command.Context{ActiveThreadID: "s-bbbbbbbbbbb2", Window: true, ActiveView: "thread", ActiveProjectID: "r1", ActiveWorktreePath: "/wt"}, want: "s-aaaaaaaaaaa1"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"slices"
-	"strings"
 	"testing"
 
 	"google.golang.org/protobuf/proto"
@@ -46,7 +45,7 @@ func TestThreadCheckouts(t *testing.T) {
 	}{
 		{name: "by id", args: map[string]string{"id": "s1"}},
 		{name: "by cwd", args: map[string]string{"cwd": "/wt/web/feat-login/src"}, wantReq: []proto.Message{&v1.ThreadCheckoutsRequest{Cwd: "/wt/web/feat-login/src"}}},
-		{name: "the palette's thread", ctx: command.Context{ActiveThreadID: "s1", ActiveView: "thread"}},
+		{name: "the palette's thread", ctx: command.Context{ActiveThreadID: "s1", Window: true, ActiveView: "thread"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -81,34 +80,5 @@ func TestThreadNewHints(t *testing.T) {
 	}
 	if !slices.Equal(res.Warnings, b.Hints) {
 		t.Errorf("warnings %q, want %q", res.Warnings, b.Hints)
-	}
-}
-
-func TestThreadPlacementCheck(t *testing.T) {
-	reg, be, _ := newLifecycleRegistry(t)
-	be.PlacementResp = &v1.CheckPlacementResponse{Branch: "feat/x", Members: []*v1.MemberPlacement{
-		{ProjectId: "r1", ProjectName: "api", Outcome: v1.PlacementOutcome_PLACEMENT_OUTCOME_SHARE, Path: "/wt/api/feat-x", Branch: "feat/x"},
-		{ProjectId: "r2", ProjectName: "web", Outcome: v1.PlacementOutcome_PLACEMENT_OUTCOME_REFUSED, Message: "web's main checkout at /src/web is on feat/x"},
-		{ProjectId: "r3", ProjectName: "docs", Outcome: v1.PlacementOutcome_PLACEMENT_OUTCOME_NEW, Path: "/wt/docs/feat-x", Branch: "feat/x"},
-	}}
-	res, err := reg.Invoke(context.Background(), command.Context{}, "thread.placement.check",
-		map[string]string{"projects": "api, web,docs", "branch": " feat/x ", "mode": "worktree"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, w := range []string{"branch: feat/x", "api   shares        /wt/api/feat-x (feat/x)", "refused       web's main checkout", "new worktree  /wt/docs/feat-x"} {
-		if !strings.Contains(res.Message, w) {
-			t.Errorf("message lacks %q:\n%s", w, res.Message)
-		}
-	}
-	reqs := be.Requests()
-	if want := (&v1.CheckPlacementRequest{ProjectIds: []string{"api", "web", "docs"}, Branch: "feat/x"}); len(reqs) != 1 || !proto.Equal(reqs[0], want) {
-		t.Errorf("requests = %v, want %v", reqs, want)
-	}
-	if _, err := reg.Invoke(context.Background(), command.Context{}, "thread.placement.check", map[string]string{"projects": "api", "mode": "checkout"}); err != nil {
-		t.Fatal(err)
-	}
-	if r := be.Requests()[1].(*v1.CheckPlacementRequest); !r.GetCheckoutMode() {
-		t.Errorf("checkout mode request = %v", r)
 	}
 }

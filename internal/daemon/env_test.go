@@ -66,8 +66,8 @@ func TestScrubClaudeEnv(t *testing.T) {
 }
 
 func TestThreadEnv(t *testing.T) {
-	got := threadEnv(4321, "tok")
-	want := []string{"CODE_FOUNDRY_ENDPOINT=http://127.0.0.1:4321", "CODE_FOUNDRY_TOKEN=tok"}
+	got := threadEnv(loopbackURL(4321))
+	want := []string{"CODE_FOUNDRY_ENDPOINT=http://127.0.0.1:4321"}
 	if !slices.Equal(got, want) {
 		t.Fatalf("threadEnv = %q, want %q", got, want)
 	}

@@ -250,8 +250,15 @@ Transport:
 | CLI, Wails host | Unix socket `$CONFIG/daemon.sock` | filesystem permissions (0600) |
 | Frontend, unary calls | `http://127.0.0.1:<random port>` | bearer token from `$CONFIG/daemon.token` (0600) |
 | Frontend, every stream (the dictation overlay's too) | `ws://127.0.0.1:<same port>/stream/<procedure>`, one WebSocket per stream through `api/wsFetch.ts`, with no fallback to fetch, never on the Unix socket or the pages listener (`internal/wstunnel`, `docs/notes/ws-tunnel.md`, `docs/notes/ws-transport.md`). A daemon from before the tunnel opens the update dialog (`TUNNEL_SINCE`, `lib/update.ts`) | `allowedOrigin` before the upgrade, then the same bearer token in the first frame; the client counts what it has taken and the daemon stops 8 MiB ahead |
-| CLI inside a thread | `CODE_FOUNDRY_ENDPOINT` (the loopback listener) | `CODE_FOUNDRY_TOKEN`; both set in every thread's Claude env, never auto-starts a daemon |
+| CLI inside a thread | `CODE_FOUNDRY_ENDPOINT` (the loopback listener) | `CODE_FOUNDRY_TOKEN`, the thread's own token; both set in every thread's Claude env, never auto-starts a daemon |
+| CLI inside a thread's action run | Unix socket | filesystem permissions, with the thread's `CODE_FOUNDRY_TOKEN` to say which thread asks |
 | CLI inside Agent search's hidden run | `CODE_FOUNDRY_ENDPOINT` | `CODE_FOUNDRY_TOKEN` is a token scoped to that search (`internal/capability`): `thread.search`, `thread.read` and its own `search.report` only, revoked when the run ends (`docs/notes/search-5-agent-daemon.md`) |
+
+**Who asks is read from the token** (`capability.Caller`), never from what the call says: the
+daemon's own token is the app's window, a thread's token is that thread, and a call over the Unix
+socket without one is the user's CLI. Only the window runs the commands and sets the arguments
+that are marked internal (§7), and a message's or a stop's sender is the thread whose token came
+with it (`docs/notes/internal-commands.md`).
 
 Every Claude process also gets `CODE_FOUNDRY_THREAD=<its thread id>`, which the CLI sends
 as its default `--context-thread`: an agent's `code-foundry terminal new` or `action run`
@@ -568,7 +575,7 @@ Services (v1):
   the file with Range support, applying ReadFile's rules on every request and serving only
   media types (`docs/notes/file-previews-2-daemon.md`).
   The File tab's editor calls it directly; a draft lives only in the window's memory and only
-  the window saves it: `file.save` refuses every caller that reaches the daemon
+  the window saves it: `file.save` is the window's own and refuses every caller that reaches the daemon
   (`docs/notes/file-edit-2-gui.md`). `view.open.file --edit` asks the user to edit a file: the
   verb refuses what the tab could not edit and writes the request into the File tab's params
   (`asker`, `askId`, `note`), nothing from inside the file reaches its answer, and the tab's
@@ -999,6 +1006,14 @@ the CLI passes an explicit context from flags or none. The palette, keybindings,
 doors to this one registry. Adding a feature means registering commands, not editing a
 switch.
 
+What is the app's own part of an action is marked `Internal`, on a command or on an `ArgSpec`:
+`ForWindow` (a draft's bookkeeping, the composer's text with its tags, the neighbour as drawn),
+`ForQuestion` (what a confirmation showed, which only the answer to it carries back, sealed) and
+`ForSearch` (agent search's report). `List` gives it to nobody else, so help, completion, the
+guide, the skills, `daemon.capabilities`, `cf.run` and the contract (§15) have none of it, and
+`Invoke` refuses it from a CLI, a page or a plugin. The keybindings and the palette keep an
+internal command that has a place in them (`docs/notes/internal-commands.md`).
+
 Agents drive threads through the same registry (`docs/notes/agents-5-cli.md`): an arg
 with an `IDKind` (thread, action run, subscription, terminal) takes a unique suffix of
 the id, resolved by `Invoke` through the lister its domain registered; `thread.list`
@@ -1012,8 +1027,8 @@ verb, like `--help`) prints a Markdown guide for agents generated from `CommandS
 conventions and the command index (verb and title per category; a registered verb is listed
 unless `Command.NoIndex` marks it), and a topic per category that `code-foundry guide <topic>`
 prints in full, `thread` with its own conventions (`docs/notes/guide-command-index.md`).
-Inside a thread's Claude process `help` leaves out flags only the GUI or the CLI sets and
-puts the common flags on one line; everywhere else it prints the whole text.
+Inside a thread's Claude process `help` puts the common flags on one line; everywhere else it
+prints the whole text.
 
 Pull request commands: the pull request tab's actions (`pr.merge`, `pr.revert`,
 `pr.review.request`, `pr.refresh`; docs/notes/gh-pr-detail.md; `pr.review`, `pr.comment`;
@@ -2529,7 +2544,9 @@ after it needs the next major version.
   call gives it too.
 * **Same name, same thing.** A command and a page operation that share a name take the same arguments
   (`headSha` is `--head-sha`), with the same defaults, and give the same JSON. A flag that makes sense
-  at a command line alone (`--follow`) says so with `CLIOnly`. Every command declares what `--json`
+  at a command line alone (`--follow`) says so with `CLIOnly`. What only the app sets is no part of
+  the contract and is marked `Internal` (§7): a flag whose doc says that the app sets it is refused
+  (`command-internal`). Every command declares what `--json`
   prints (`Command.JSON`, checked on each `Invoke` in a test). That is never a protobuf message:
   those change with the app's insides. A command's text and its `--json` come from one answer, so
   the two never disagree: a command with a read of its name (or that lists what a read lists)

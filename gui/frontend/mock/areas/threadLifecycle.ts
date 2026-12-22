@@ -14,7 +14,6 @@ import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
 import type { UiContext } from "../../src/gen/codefoundry/v1/command_pb";
 import {
-  CheckPlacementResponseSchema,
   ListThreadsResponseSchema,
   RemovedThreadSchema,
   SnoozeEventsResponseSchema,
@@ -47,7 +46,6 @@ import {
   eachThread,
   oneThread,
   formatCheckouts,
-  formatPlacement,
   formatSnoozeTime,
   formatThreadList,
   hiddenWorkingText,
@@ -1089,12 +1087,6 @@ export const commands: AreaCommands = (w) => {
         return result(formatCheckouts(id, list, a.cwd ?? ""), list);
       },
     }),
-    verb("thread.placement.check", {
-      run: async (_c, a) => {
-        const m = create(CheckPlacementResponseSchema, B.checkPlacement(w, splitList(a.projects), a.branch ?? "", a.mode === "checkout"));
-        return result(formatPlacement(m), await readFor(w, "thread.placement", { projects: splitList(a.projects), branch: a.branch ?? "", checkout: a.mode === "checkout" }));
-      },
-    }),
     verb("thread.reseed", {
       when: hasThread,
       run: (_c, a) => {
@@ -1257,7 +1249,7 @@ export const threadService: AreaService<typeof ThreadService> = (w) => ({
           ...(req.name ? { name: req.name } : {}),
           ...(req.initialPrompt ? { prompt: req.initialPrompt } : {}),
           ...(req.composerPrompt ? { "composer-prompt": req.composerPrompt } : {}),
-          ...(req.attachments.length > 0 ? { attachments: req.attachments.join(",") } : {}),
+          ...(req.attachments.length > 0 ? { attachments: req.attachments.join("\n") } : {}),
           ...(req.backgroundSetup ? { "background-setup": "true" } : {}),
           ...(req.draftJson ? { "draft-json": req.draftJson } : {}),
           ...(req.newWorktree?.baseFromOrigin !== undefined ? { "base-from-origin": req.newWorktree.baseFromOrigin ? "yes" : "no" } : {}),

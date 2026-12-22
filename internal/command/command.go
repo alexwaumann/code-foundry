@@ -61,6 +61,10 @@ type Command struct {
 	// is listed; nothing else needs editing. The CLI, --help and daemon.capabilities still
 	// have it (index_test.go keeps the list).
 	NoIndex bool
+	// Internal: the command is the app's own part, such as a row's button that nobody else
+	// has a use for (internal.go). The user's palette, menus and keys in the window have it
+	// as any other. Public, the zero value, is everybody's.
+	Internal Internal
 	// CallDetail, when set, adds what the call alone does not show to the question an
 	// unnamed caller's call is (Context.Unnamed), such as the command line of the action it
 	// names. Its error is the call's.
@@ -116,7 +120,7 @@ type Command struct {
 	// Listing still reports the command as requiring confirmation, so clients offer
 	// their confirm flag. It sees the effective context and validated args.
 	ConfirmIf func(ctx context.Context, uctx Context, args Args) bool
-	// BindConfirm, when set with Confirm, names a String arg the confirmation fills in:
+	// BindConfirm, when set with Confirm, names a ForQuestion arg the confirmation fills in:
 	// the ConfirmError carries Bind {BindConfirm: ConfirmDigest(message)}, which clients
 	// send back on the confirmed re-invoke, so Run can refuse when what it would ask now
 	// differs from what the user agreed to (plugin consent). A call confirmed without
@@ -157,6 +161,11 @@ type Context struct {
 	// or the GUI's active thread. Invoke sets it for ConfirmIf, DynamicConfirm and Run;
 	// When does not see it.
 	CallerThreadID string
+	// Window: the caller holds the credential of the app's window. Thread: the thread whose
+	// credential it holds. Search: the agent search whose run it is. internal/api reads
+	// them from the call's token (internal/capability), so none is a claim of the caller.
+	Window         bool
+	Thread, Search string
 	// Origin is what asked, when that is not what the rest of the context looks like: a
 	// page has the context of the CLI in its thread, and a plugin chooses its own.
 	Origin v1.CallOrigin
@@ -193,10 +202,21 @@ func (c Context) AskingThread() string {
 	return c.CallerThreadID
 }
 
-// FromWindow reports whether a window's own controls asked (its keys, palette or buttons): the
-// app's origin with a view. A page, a plugin and any CLI (a thread's too) are not a window.
+// FromWindow reports whether a window's own controls asked (its keys, palette or buttons). It
+// takes the window's credential: a process that has another one, or none, is not a window,
+// whatever it says. The window says itself what it does for a page or a plugin, which are not.
 func (c Context) FromWindow() bool {
-	return c.Origin == originApp && c.ActiveView != ""
+	return c.Window && c.Origin == originApp && c.ActiveView != ""
+}
+
+// SenderThread is the thread that a message, a stop or a request comes from; "" for the user or
+// a plugin. It is the thread whose credential the call has, or whose page the window shows, so
+// a caller cannot name another one.
+func (c Context) SenderThread() string {
+	if c.Thread == "" && c.Window && c.Origin == OriginPage {
+		return c.CallerThreadID
+	}
+	return c.Thread
 }
 
 // ContextField names a Context field an argument can default from.
@@ -361,10 +381,13 @@ func (c *Command) validate() error {
 	if err := validateConfirm(c.Confirm, c.Args); err != nil {
 		return invalid("%v", err)
 	}
+	if err := c.validateInternal(); err != nil {
+		return invalid("%v", err)
+	}
 	if c.BindConfirm != "" {
 		i := slices.IndexFunc(c.Args, func(a ArgSpec) bool { return a.Name == c.BindConfirm })
-		if c.Confirm == "" || i < 0 || c.Args[i].Type != String || c.Args[i].Required || c.Args[i].Positional {
-			return invalid("BindConfirm %q must name an optional String flag of a command with Confirm", c.BindConfirm)
+		if c.Confirm == "" || i < 0 || c.Args[i].Internal != ForQuestion {
+			return invalid("BindConfirm %q must name a ForQuestion arg of a command with Confirm", c.BindConfirm)
 		}
 	}
 	if c.ConfirmBind != nil && c.BindConfirm == "" {

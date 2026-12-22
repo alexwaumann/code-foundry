@@ -182,13 +182,13 @@ export function messageCommands(world: World): CommandEntry[] {
         const wait = a.wait === "true";
         let limit = 0;
         if (wait) limit = waitLimitOf(a.for ?? "");
-        const by = a.by || caller;
+        const by = caller;
         let reply = a.reply ?? "";
         if (wait) {
           if (reply === "none") throw new CommandError("invalid", "--wait waits for its answer, so it goes with --reply wanted (or none given), not none");
           reply = "wanted";
         }
-        const atts = (a.attachments ?? "").split(",").map((s) => trimSpace(s)).filter(Boolean);
+        const atts = world.stageAttachments(a.attachments ?? "");
         logs.calls.push(`send ${id} ${a.text ?? ""}${atts.length > 0 ? ` [${atts.join(",")}]` : ""}`);
         // A removed thread: not found, with what is known of it (exit 1, not a usage error).
         const gone = world.threads.has(id) ? undefined : world.threadNotFound(id).detail?.removed;
@@ -229,12 +229,12 @@ export function messageCommands(world: World): CommandEntry[] {
     }),
     verb("thread.interrupt", {
       when: hasThread,
-      run: async (_ctx, a) => {
+      run: async (ctx, a) => {
         const id = a.id ?? "";
         logs.calls.push(`interrupt ${id}`);
         world.thread(id);
         await interruptStarted(world, id);
-        logs.interrupt(id, a.by ?? "");
+        logs.interrupt(id, askingThread(ctx, callerThread(ctx)));
         return { message: `interrupted thread ${id}`, resultJson: "" };
       },
     }),

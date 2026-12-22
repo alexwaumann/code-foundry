@@ -89,7 +89,7 @@ for (const theme of ["dark", "light"] as const) {
     expect(sent?.text).toContain("Compare [1] with [2] and check [3] against last week.");
     expect(sent?.text).toContain("Use the full release window");
     expect(sent?.text).toContain("What caused this spike?");
-    expect(sent?.attachments?.split(",")).toHaveLength(2);
+    expect(sent?.attachments?.split("\n")).toHaveLength(2);
     await bubble.locator('[data-tag-kind="cite"]').nth(1).click();
     await page.getByTestId("cite-go-to-source").click();
     await expect(svg).toBeVisible();

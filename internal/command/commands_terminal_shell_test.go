@@ -70,7 +70,7 @@ func TestTerminalNewFree(t *testing.T) {
 		{name: "from the CLI", wantArgv: []string{"/bin/fish", "-l"}},
 		{name: "inside a project or a thread it is still free", ctx: command.Context{ActiveThreadID: "s1", ActiveProjectID: "r1", ActiveWorktreePath: "/w"},
 			wantArgv: []string{"/bin/fish", "-l"}},
-		{name: "on the Pull Requests page too", ctx: command.Context{ActiveView: "pullrequests"}, wantArgv: []string{"/bin/fish", "-l"}},
+		{name: "on the Pull Requests page too", ctx: command.Context{Window: true, ActiveView: "pullrequests"}, wantArgv: []string{"/bin/fish", "-l"}},
 		{name: "argv", args: map[string]string{"argv": "htop -d 5"}, wantArgv: []string{"htop", "-d", "5"}},
 		{name: "run", args: map[string]string{"run": "ls\n"}, wantArgv: []string{"/bin/fish", "-l"}, wantKeys: "ls\r"},
 		{name: "a control character in run", args: map[string]string{"run": "ls\x1b"}, wantErr: command.ErrInvalidArgs},
@@ -448,7 +448,7 @@ func TestTerminalShellWindowAvailability(t *testing.T) {
 		want bool
 	}{
 		{"terminal.new-free", command.Context{}, true},
-		{"terminal.new-free", command.Context{ActiveView: "pullrequests"}, true},
+		{"terminal.new-free", command.Context{Window: true, ActiveView: "pullrequests"}, true},
 		{"terminal.reset", command.Context{}, false},
 		{"terminal.reset", command.Context{ActiveTerminalID: "t-shell"}, true},
 		{"terminal.reset", command.Context{ActiveTerminalID: "t-plugin"}, false},

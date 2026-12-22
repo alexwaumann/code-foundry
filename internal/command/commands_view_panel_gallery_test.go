@@ -49,7 +49,7 @@ func TestPanelGallery(t *testing.T) {
 			wantTitle: "Shots", wantImages: `[{"path":"/wt/a.png","stamp":11}]`, wantMsg: "opened tab t-n1 beside thread s-aaaaaaaaaaa1; windows=1"},
 		{name: "a caption and a title are model text", args: map[string]string{"title": "  Sh\u202eots\n", "images": `[{"path":"/wt/a.png","caption":" two\nlines\u202e "}]`},
 			wantTitle: "Shots", wantImages: `[{"path":"/wt/a.png","caption":"two lines","stamp":11}]`, wantMsg: "opened tab t-n1 beside thread s-aaaaaaaaaaa1; windows=1"},
-		{name: "in the app, no message", ctx: command.Context{ActiveThreadID: "s-aaaaaaaaaaa1", ActiveView: "thread"}, args: args(`[{"path":"/wt/a.png"}]`),
+		{name: "in the app, no message", ctx: command.Context{ActiveThreadID: "s-aaaaaaaaaaa1", Window: true, ActiveView: "thread"}, args: args(`[{"path":"/wt/a.png"}]`),
 			wantTitle: "Shots", wantImages: `[{"path":"/wt/a.png","stamp":11}]`},
 		{name: "no window open", args: args(`[{"path":"/wt/a.png"}]`), noWindow: true,
 			wantTitle: "Shots", wantImages: `[{"path":"/wt/a.png","stamp":11}]`, wantMsg: "opened tab t-n1 beside thread s-aaaaaaaaaaa1; no app window is open"},

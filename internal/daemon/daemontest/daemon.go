@@ -29,6 +29,7 @@ type Daemon struct {
 	// fake claude goes by.
 	Root, Claude string
 	Paths        paths.Paths
+	endpoint     client.Endpoint
 	// Active is the checkout that the user has before them, none at first.
 	Active  string
 	commits time.Time
@@ -104,20 +105,41 @@ func Start(t *testing.T, github func(*gh.Options)) *Daemon {
 			t.Fatalf("the daemon ended: %v", err)
 		case <-time.After(10 * time.Millisecond):
 			if ep, err := client.ReadEndpoint(d.Paths); err == nil {
-				d.Client = client.NewLoopback(ep.BaseURL, ep.Token)
+				d.Client, d.endpoint = client.NewLoopback(ep.BaseURL, ep.Token), ep
 			}
 		}
 	}
 	return d
 }
 
+// as is the daemon as the CLI in a thread's Claude process has it, or in an agent search's
+// ("search"): with the credential which that process was given.
+func (d *Daemon) as(t *testing.T, who string) *client.Client {
+	t.Helper()
+	for {
+		b, err := os.ReadFile(filepath.Join(d.Claude, "token-"+who))
+		if err == nil {
+			return client.NewLoopback(d.endpoint.BaseURL, strings.TrimSpace(string(b)))
+		}
+		select {
+		case <-t.Context().Done():
+			t.Fatalf("the Claude of %s got no credential: %v", who, err)
+		case <-time.After(10 * time.Millisecond):
+		}
+	}
+}
+
 // standInClaude is cmd/fakeclaude for a thread. With a fake/keeps it keeps that thread's
 // conversation, as Claude does: one answer, of 777 tokens. What claude -p is asked once it
 // answers itself, and the skills' marketplaces are those of fake/marketplaces.json.
+// It leaves the credential it was given where Daemon.as finds it.
 const standInClaude = `#!/bin/sh
 fake="$HOME/fake" args="$*"
 case "$args" in
 *stream-json*)
+	[ -z "$CODE_FOUNDRY_TOKEN" ] || {
+		echo "$CODE_FOUNDRY_TOKEN" > "$fake/token-$$" && mv "$fake/token-$$" "$fake/token-${CODE_FOUNDRY_THREAD:-search}"
+	}
 	[ ! -e "$fake/keeps" ] || case "$args" in *"--session-id "*)
 		rm "$fake/keeps"
 		id="${args##*--session-id }"

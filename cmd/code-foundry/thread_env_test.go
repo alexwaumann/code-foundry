@@ -129,9 +129,7 @@ func TestCLIThreadDefaultAndExitCode(t *testing.T) {
 // endpoint alone, and a plain terminal neither.
 func TestHelpInAThread(t *testing.T) {
 	path, h := codefoundryv1connect.NewCommandServiceHandler(&helpCommands{cmd: &v1.Command{
-		Name: "thread.send", Title: "Send", Category: "Thread", Available: true, Args: []*v1.ArgSpec{
-			{Name: "composer-text", Type: v1.ArgType_ARG_TYPE_STRING, Description: "Composer text (the GUI sets it)"},
-		}}})
+		Name: "thread.send", Title: "Send", Category: "Thread", Available: true}})
 	mux := http.NewServeMux()
 	mux.Handle(path, h)
 	srv := httptest.NewServer(mux)
@@ -159,7 +157,7 @@ func TestHelpInAThread(t *testing.T) {
 				t.Fatalf("%s: %v: %v", tt.name, args, err)
 			}
 			out := stdout.String()
-			if got := !strings.Contains(out, "--composer-text") && !strings.Contains(out, "--context-worktree path"); got != tt.trimmed {
+			if got := !strings.Contains(out, "--context-worktree path"); got != tt.trimmed {
 				t.Errorf("%s: %v trimmed %t, want %t:\n%s", tt.name, args, got, tt.trimmed, out)
 			}
 		}

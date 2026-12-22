@@ -63,6 +63,9 @@ type Options struct {
 	// variables. Background runs start from os.Environ(); terminal runs from the
 	// terminal store's environment.
 	Env []string
+	// Token, when set, is what the daemon knows the processes of a thread by; a thread's run
+	// gets it as paths.EnvToken.
+	Token func(threadID string) string
 	// OutputLimit, RunHistory, KillGrace and HookTimeout default to the package
 	// constants.
 	OutputLimit int

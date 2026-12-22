@@ -29,8 +29,10 @@ const EnvHome = "CODE_FOUNDRY_HOME"
 const EnvBin = "CODE_FOUNDRY_BIN"
 
 // The daemon sets these in every Claude session it spawns: its loopback endpoint
-// (http://127.0.0.1:<port>) and bearer token. The CLI prefers them over the Unix
-// socket (client.EndpointFromEnv); sandboxed threads cannot connect to sockets.
+// (http://127.0.0.1:<port>) and a bearer token that says which thread asks
+// (internal/capability). The CLI prefers them over the Unix socket (client.EndpointFromEnv);
+// sandboxed threads cannot connect to sockets. A thread's action runs get the token alone,
+// which the CLI then sends over the socket.
 const (
 	EnvEndpoint = "CODE_FOUNDRY_ENDPOINT"
 	EnvToken    = "CODE_FOUNDRY_TOKEN"

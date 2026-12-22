@@ -229,7 +229,7 @@ func verbs(t *testing.T) map[string]source {
 		t.Fatal(err)
 	}
 	out := map[string]source{}
-	for _, c := range reg.List(command.Context{}, true) {
+	for _, c := range reg.Declared() {
 		if c.ReadOnly {
 			out["verb "+c.Name] = source{}
 		}

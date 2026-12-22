@@ -42,13 +42,23 @@ func (h *Command) Route(opts ...connect.HandlerOption) Route {
 }
 
 // List returns the commands available in the request's context.
-func (h *Command) List(_ context.Context, req *connect.Request[v1.ListCommandsRequest]) (*connect.Response[v1.ListCommandsResponse], error) {
-	listed := h.reg.List(contextFromProto(req.Msg.GetContext()), req.Msg.GetIncludeUnavailable())
+func (h *Command) List(ctx context.Context, req *connect.Request[v1.ListCommandsRequest]) (*connect.Response[v1.ListCommandsResponse], error) {
+	listed := h.reg.List(identified(ctx, contextFromProto(req.Msg.GetContext())), req.Msg.GetIncludeUnavailable())
 	out := make([]*v1.Command, len(listed))
 	for i, c := range listed {
 		out[i] = commandToProto(c)
 	}
 	return connect.NewResponse(&v1.ListCommandsResponse{Commands: out}), nil
+}
+
+// DeclaredCommands is every command that reg declares, internal ones and arguments too, for
+// cmd/mockgen: a caller's list is List's.
+func DeclaredCommands(reg *command.Registry) *v1.ListCommandsResponse {
+	out := &v1.ListCommandsResponse{}
+	for _, c := range reg.Declared() {
+		out.Commands = append(out.Commands, commandToProto(c))
+	}
+	return out
 }
 
 // Missing says why a command that List does not have is not there, "" when nothing knows.
@@ -68,7 +78,7 @@ func (h *Command) Invoke(ctx context.Context, req *connect.Request[v1.InvokeComm
 	if err := h.checkPage(ctx, req.Msg.GetContext().GetPagePath()); err != nil {
 		return nil, err
 	}
-	uctx := callerContext(req.Msg.GetContext())
+	uctx := identified(ctx, callerContext(req.Msg.GetContext()))
 	opts := []command.InvokeOption{command.Confirmed(req.Msg.GetConfirmed())}
 	if req.Msg.GetYes() {
 		opts = append(opts, command.Yes(yesFrom(uctx)))
@@ -217,6 +227,16 @@ func callerContext(c *v1.UiContext) command.Context {
 	return uctx
 }
 
+// identified is uctx with who the caller is, by the token of its request (internal/capability).
+func identified(ctx context.Context, uctx command.Context) command.Context {
+	by := capability.CallerFromContext(ctx)
+	uctx.Window, uctx.Thread = by.Window, by.Thread
+	if s, ok := capability.FromContext(ctx); ok {
+		uctx.Search = s.Search
+	}
+	return uctx
+}
+
 // yesFrom is who says yes to a command's question up front, as the log names it: not which
 // page, since the log does not name a user's file.
 func yesFrom(uctx command.Context) string {
@@ -286,6 +306,7 @@ func commandToProto(c command.Listed) *v1.Command {
 			Rest:               a.Rest,
 			Id:                 a.ID != command.NoID,
 			ContextBound:       a.Context != command.NoContext,
+			Internal:           a.Internal != command.Public,
 		}
 	}
 	return &v1.Command{
@@ -300,5 +321,6 @@ func commandToProto(c command.Listed) *v1.Command {
 		ReadOnly:             c.ReadOnly,
 		NoPalette:            c.NoPalette,
 		NoIndex:              c.NoIndex,
+		Internal:             c.Internal != command.Public,
 	}
 }

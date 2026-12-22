@@ -94,12 +94,23 @@ var rules = []rule{
 		}
 	})},
 
+	{name: "command-internal", check: func(c contract, r report) {
+		for _, v := range c.commands {
+			for _, a := range v.args {
+				if setsItself.MatchString(a.doc) {
+					r(v.decl, "%s: --%s is a flag that its doc says nobody but the app sets; mark it Internal, or say what a script has of it", v.name, a.name)
+				}
+			}
+		}
+	}},
 	{name: "command-args", check: sameArgs},
 	{name: "command-result", check: results},
 }
 
 var (
-	camel         = regexp.MustCompile(`^[a-z][a-zA-Z0-9]*$`)
+	camel = regexp.MustCompile(`^[a-z][a-zA-Z0-9]*$`)
+	// setsItself is a flag's doc that says that the caller does not set it.
+	setsItself    = regexp.MustCompile(`(?i)\b(gui|app|window|cli|confirmation) sets it\b|\bset by the (gui|app|window|cli|confirmation)\b`)
 	operationName = regexp.MustCompile(`^[a-z]+(\.[a-z-]+)+$`)
 	// listsValues is a sentence, what follows a colon, or what a sentence says its field is (one
 	// of), that is nothing but words in lower case with commas and an or between them: "Of a log

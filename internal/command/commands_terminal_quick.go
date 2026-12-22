@@ -59,12 +59,12 @@ func terminalLayoutCommands(d TerminalDeps, quick *sync.Mutex) []Command {
 	threadArg.Name = "thread"
 	return []Command{
 		{
+			Internal:    ForWindow,
 			Name:        "terminal.detach-companion",
 			JSON:        layoutJSON,
 			Title:       "Detach Terminal from Plugin",
 			Description: "Forget a terminal tab's plugin task link and keep the shell running. Its thread link and close setting stay unchanged.",
-			Category:    "Terminal",
-			NoIndex:     true, NoPalette: true, NoKeybinding: true,
+			Category:    "Terminal", NoPalette: true, NoKeybinding: true,
 			Args: []ArgSpec{positional(tabIDArg("The terminal tab (default: focused tab)"))},
 			When: func(c Context) bool { return c.FromUser() },
 			Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {

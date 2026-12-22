@@ -31,10 +31,11 @@ type EmberResetDone struct {
 // Keep old chats out of the resident's tools, including any CLI invocation
 // carrying a view override. Only Settings can commit a reviewed reset.
 func registerEmberReset(r *Registry, store EmberBackend) error {
+	// settings: from the Settings page alone, where the review is on screen.
 	window := func(settings bool, run func(context.Context, Context, Args) (Result, error)) func(context.Context, Context, Args) (Result, error) {
 		return func(ctx context.Context, c Context, a Args) (Result, error) {
-			if !c.FromWindow() || settings && c.ActiveView != "settings" {
-				return Result{}, connect.NewError(connect.CodePermissionDenied, errors.New("open Ember in Code Foundry to do this"))
+			if settings && c.ActiveView != "settings" {
+				return Result{}, connect.NewError(connect.CodePermissionDenied, errors.New("open Ember in Settings to do this"))
 			}
 			out, err := run(ctx, c, a)
 			if err != nil && connect.CodeOf(err) == connect.CodeUnknown {
@@ -45,9 +46,10 @@ func registerEmberReset(r *Registry, store EmberBackend) error {
 	}
 	return r.RegisterAll(
 		Command{
-			Name: "ember.reset.prepare", Title: "Ember: Review Reset", Category: emberCategory, JSON: reflect.TypeFor[EmberResetPrepared](),
+			Internal: ForWindow,
+			Name:     "ember.reset.prepare", Title: "Ember: Review Reset", Category: emberCategory, JSON: reflect.TypeFor[EmberResetPrepared](),
 			Description: "Review the private data to clear and any work still running in Settings, with the token that ember.reset.apply takes.",
-			NoPalette:   true, NoKeybinding: true, NoIndex: true, ReadOnly: true,
+			NoPalette:   true, NoKeybinding: true, ReadOnly: true,
 			Run: window(true, func(ctx context.Context, _ Context, _ Args) (Result, error) {
 				review, err := store.ReviewReset(ctx)
 				if err != nil {
@@ -57,9 +59,10 @@ func registerEmberReset(r *Registry, store EmberBackend) error {
 			}),
 		},
 		Command{
-			Name: "ember.reset.apply", Title: "Ember: Reset Ember", Category: emberCategory, JSON: reflect.TypeFor[EmberResetDone](),
+			Internal: ForWindow,
+			Name:     "ember.reset.apply", Title: "Ember: Reset Ember", Category: emberCategory, JSON: reflect.TypeFor[EmberResetDone](),
 			Description: "Clear the reviewed private state and start a fresh Ember chat from Settings.",
-			NoPalette:   true, NoKeybinding: true, NoIndex: true,
+			NoPalette:   true, NoKeybinding: true,
 			Args: []ArgSpec{
 				{Name: "token", Type: String, Required: true, Description: "Current Settings review"},
 				{Name: "confirmation", Type: String, Required: true, Description: "Confirmation typed in Settings"},
@@ -76,17 +79,19 @@ func registerEmberReset(r *Registry, store EmberBackend) error {
 			}),
 		},
 		Command{
-			Name: "ember.archive.list", Title: "Ember: List Previous Chats", Category: emberCategory, JSON: reflect.TypeFor[pageapi.EmberArchiveListResult](),
+			Internal: ForWindow,
+			Name:     "ember.archive.list", Title: "Ember: List Previous Chats", Category: emberCategory, JSON: reflect.TypeFor[pageapi.EmberArchiveListResult](),
 			Description: "List read-only chats saved before previous resets.",
-			NoPalette:   true, NoKeybinding: true, NoIndex: true, ReadOnly: true,
+			NoPalette:   true, NoKeybinding: true, ReadOnly: true,
 			Run: window(false, func(ctx context.Context, c Context, a Args) (Result, error) {
 				return withRead[pageapi.EmberArchiveListResult](ctx, r, c, "ember.archive.list", a, Result{}, nil)
 			}),
 		},
 		Command{
-			Name: "ember.archive.read", Title: "Ember: Read Previous Chat", Category: emberCategory, JSON: reflect.TypeFor[pageapi.EmberArchivePage](),
+			Internal: ForWindow,
+			Name:     "ember.archive.read", Title: "Ember: Read Previous Chat", Category: emberCategory, JSON: reflect.TypeFor[pageapi.EmberArchivePage](),
 			Description: "Read one page of a previous chat in Ember.",
-			NoPalette:   true, NoKeybinding: true, NoIndex: true, ReadOnly: true,
+			NoPalette:   true, NoKeybinding: true, ReadOnly: true,
 			Args: []ArgSpec{
 				{Name: "id", Type: String, Required: true, Description: "Previous chat id"},
 				{Name: "after", Type: Int, Description: "Go on after a page: its next"},

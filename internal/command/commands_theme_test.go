@@ -133,7 +133,7 @@ func TestThemeSaveDuplicateDelete(t *testing.T) {
 		t.Fatal(err)
 	}
 	thread := command.Context{ActiveThreadID: "s-5f963f4547cc"}
-	gui := command.Context{ActiveView: "themes", ActiveThreadID: "s-1"}
+	gui := command.Context{Window: true, ActiveView: "themes", ActiveThreadID: "s-1"}
 
 	steps := []struct {
 		name    string

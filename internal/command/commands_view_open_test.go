@@ -24,7 +24,7 @@ const self = "s-aaaaaaaaaaa1"
 // The callers of the view.open tests: the thread's own CLI, and the app with the thread selected.
 var (
 	selfCLI = command.Context{Origin: command.OriginCLI, ActiveThreadID: self}
-	selfApp = command.Context{ActiveThreadID: self, ActiveView: "thread", ActiveProjectID: "r1", ActiveWorktreePath: "/wt", ActiveWorkspaceID: "w1"}
+	selfApp = command.Context{ActiveThreadID: self, Window: true, ActiveView: "thread", ActiveProjectID: "r1", ActiveWorktreePath: "/wt", ActiveWorkspaceID: "w1"}
 )
 
 // threadPane is a layout of one space and one pane, holding self's tab (focused); the Pull

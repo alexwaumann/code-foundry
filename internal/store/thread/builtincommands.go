@@ -184,7 +184,7 @@ func (m *Manager) probeBuiltins(ctx context.Context) (got BuiltinCommands, safe 
 
 func (m *Manager) probeBuiltinsOnce(ctx context.Context, dir string, safe bool) (BuiltinCommands, error) {
 	proc, err := claudestream.Start(claudestream.Spec{
-		Argv: builtinArgs(m.opts.Claude, safe), Env: m.opts.Env, Dir: dir, Ledger: m.opts.Children,
+		Argv: builtinArgs(m.opts.Claude, safe), Env: m.daemonEnv(""), Dir: dir, Ledger: m.opts.Children,
 		Conn: claudestream.Options{Log: m.log.With("probe", "builtin commands")},
 	})
 	if err != nil {

@@ -5,9 +5,9 @@
  */
 import { Code, ConnectError } from "@connectrpc/connect";
 import { timestampDate, type Timestamp } from "@bufbuild/protobuf/wkt";
-import type { CheckPlacementResponse, RemovedThread, SnoozeEventsResponse, Thread } from "../../src/gen/codefoundry/v1/thread_lifecycle_pb";
+import type { RemovedThread, SnoozeEventsResponse, Thread } from "../../src/gen/codefoundry/v1/thread_lifecycle_pb";
 import type { ThreadCheckoutDetails, ThreadCheckoutList } from "../../src/pagelib/operations";
-import { PlacementOutcome, ThreadKind, ThreadReportStatus, ThreadSetupPhase, ThreadState, ThreadStatus } from "../../src/gen/codefoundry/v1/thread_lifecycle_pb";
+import { ThreadKind, ThreadReportStatus, ThreadSetupPhase, ThreadState, ThreadStatus } from "../../src/gen/codefoundry/v1/thread_lifecycle_pb";
 import type { InvokeOut } from "../gitops";
 import { CommandError } from "../errors";
 import { goQuote } from "../invoke";
@@ -710,7 +710,7 @@ export function keptClause(kept: readonly string[]): string {
   return kept.length === 0 ? "" : `; kept for the work in them: ${kept.join(", ")}`;
 }
 
-// ---- thread.checkouts, thread.placement.check, thread.snooze.events ----------------
+// ---- thread.checkouts, thread.snooze.events ----------------------------------------
 
 /** currentCheckout: the checkout that holds cwd, the deepest one, or without cwd the primary one; -1 for none. */
 function currentCheckout(list: readonly ThreadCheckoutDetails[], cwd: string): number {
@@ -761,29 +761,6 @@ export function formatCheckouts(id: string, l: ThreadCheckoutList, cwd: string):
     out += `WORKSPACE ${name}  ${dir}\n`;
     for (const p of l.workspaceStrays) out += `${p} is a real file; the workspace's root has the one Claude loads\n`;
   }
-  return out.replace(/\n+$/, "");
-}
-
-const PLACEMENT_WORDS: Partial<Record<PlacementOutcome, string>> = {
-  [PlacementOutcome.NEW]: "new worktree",
-  [PlacementOutcome.SHARE]: "shares",
-  [PlacementOutcome.FOLDER]: "folder",
-  [PlacementOutcome.REFUSED]: "refused",
-};
-
-/** formatPlacement. */
-export function formatPlacement(m: CheckPlacementResponse): string {
-  let out = "";
-  if (m.branchNamedAtCreate) out += "branch: named when the thread is made\n";
-  else if (m.branch) out += `branch: ${m.branch}\n`;
-  const rows = m.members.map((p) => {
-    let where = p.path;
-    if (p.outcome === PlacementOutcome.REFUSED) where = p.message;
-    else if (!where) where = "(path follows the branch)";
-    else if (p.branch) where += ` (${p.branch})`;
-    return `${p.projectName}\t${PLACEMENT_WORDS[p.outcome] ?? ""}\t${where}`;
-  });
-  out += tabwrite(rows, 0, 2);
   return out.replace(/\n+$/, "");
 }
 

@@ -86,7 +86,6 @@ func TestDictationCommands(t *testing.T) {
 		msg  string
 	}{
 		{"start from the cli", listening, "dictation.start", nil, nil, &v1.StartDictationRequest{ClientId: "cli"}, "listening (session dict-9)"},
-		{"start for a client", listening, "dictation.start", map[string]string{"client": "c7"}, nil, &v1.StartDictationRequest{ClientId: "c7"}, "dict-9"},
 		{"stop the open session", listening, "dictation.stop", nil, nil, &v1.StopDictationRequest{SessionId: "dict-1", Flush: true}, "stopped dict-1"},
 		{"stop without flush", listening, "dictation.stop", map[string]string{"session": "dict-2", "flush": "false"}, nil, &v1.StopDictationRequest{SessionId: "dict-2"}, "stopped dict-2"},
 		{"stop with nobody dictating", dictationSnapshot(v1.DictationState_DICTATION_STATE_READY, nil), "dictation.stop", nil, nil, nil, "nobody is dictating"},
@@ -171,7 +170,7 @@ func TestDictationStatus(t *testing.T) {
 func TestDictationToggleEmits(t *testing.T) {
 	e := &commandtest.Emitter{Delivered: 1, OpenWindows: 1}
 	reg := newDictationRegistry(t, &commandtest.Dictation{}, dictationSnapshot(v1.DictationState_DICTATION_STATE_READY, nil), e)
-	if _, err := reg.Invoke(context.Background(), command.Context{ActiveView: "thread"}, "dictation.toggle", nil); err != nil {
+	if _, err := reg.Invoke(context.Background(), command.Context{Window: true, ActiveView: "thread"}, "dictation.toggle", nil); err != nil {
 		t.Fatal(err)
 	}
 	got := e.Intents()
@@ -200,7 +199,7 @@ func TestDictationHoldEmits(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			e := &commandtest.Emitter{Delivered: 1, OpenWindows: 1}
 			reg := newDictationRegistry(t, &commandtest.Dictation{}, dictationSnapshot(v1.DictationState_DICTATION_STATE_READY, nil), e)
-			_, err := reg.Invoke(context.Background(), command.Context{}, "dictation.hold", tc.args)
+			_, err := reg.Invoke(context.Background(), inWindow, "dictation.hold", tc.args)
 			if tc.wantErr != nil {
 				if !errors.Is(err, tc.wantErr) {
 					t.Fatalf("err %v, want %v", err, tc.wantErr)

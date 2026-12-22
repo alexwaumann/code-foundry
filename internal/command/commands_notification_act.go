@@ -90,7 +90,7 @@ func notificationAct(r *Registry, s notification.Store) Command {
 					opts = append(opts, Yes("plugin:"+n.Source))
 				}
 				var err error
-				res, err = r.Invoke(ctx, Context{ActiveView: uctx.ActiveView, Origin: uctx.Origin}, name, raw, opts...)
+				res, err = r.Invoke(ctx, Context{ActiveView: uctx.ActiveView, Origin: uctx.Origin, Window: uctx.Window, Thread: uctx.Thread}, name, raw, opts...)
 				return err
 			})
 			if err != nil {

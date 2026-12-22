@@ -35,7 +35,9 @@ type Registry struct {
 	capDeps *CapabilitiesDeps
 	// absences say why a name is not registered (absent.go).
 	absences Absences
-	log      *slog.Logger
+	// sealKey signs what a question carries back (internal.go).
+	sealKey []byte
+	log     *slog.Logger
 }
 
 // SetLogger is where Invoke says that a question was skipped (Yes), and by whom. Call it
@@ -93,7 +95,7 @@ func (r *Registry) effective(c *Command) Command {
 
 // NewRegistry returns an empty registry.
 func NewRegistry() *Registry {
-	return &Registry{cmds: make(map[string]*Command), log: slog.New(slog.DiscardHandler)}
+	return &Registry{cmds: make(map[string]*Command), sealKey: newSealKey(), log: slog.New(slog.DiscardHandler)}
 }
 
 // Register adds cmd. It returns an error wrapping ErrInvalidCommand for a malformed
@@ -134,14 +136,29 @@ type Listed struct {
 }
 
 // List returns the commands available in uctx, or all commands with Available filled
-// in when includeUnavailable is set. Order is deterministic: category, title, name.
+// in when includeUnavailable is set. Order is deterministic: category, title, name. What is
+// internal is listed only to who may use it (Internal).
 func (r *Registry) List(uctx Context, includeUnavailable bool) []Listed {
+	return r.list(uctx, includeUnavailable, false)
+}
+
+// Declared returns every command as it is registered, internal ones and arguments too: for the
+// app's own use, such as the settings' keybindings, never for a caller.
+func (r *Registry) Declared() []Listed { return r.list(Context{}, true, true) }
+
+func (r *Registry) list(uctx Context, includeUnavailable, internal bool) []Listed {
 	r.mu.RLock()
 	out := make([]Listed, 0, len(r.cmds))
 	for _, c := range r.cmds {
+		if !internal && !c.Internal.mayRun(uctx) {
+			continue
+		}
 		avail := c.Available(uctx)
 		if avail || includeUnavailable {
 			l := Listed{Command: r.effective(c), Available: avail, DefaultKeybindings: slices.Clone(c.Keybindings)}
+			if !internal {
+				l.Command = l.visible(uctx)
+			}
 			if c.DynamicTitle != nil {
 				if t := c.DynamicTitle(uctx); t != "" {
 					l.Title = t
@@ -170,8 +187,8 @@ func (r *Registry) Get(name string) (Command, bool) {
 
 // Invoke validates raw args against the command's specs, checks availability, and runs
 // it. Errors wrap ErrUnknownCommand, ErrInvalidArgs (*ArgError), or ErrUnavailable (an
-// *AbsentError for a name that is not registered but whose owner says why);
-// anything else comes from Run. Checks run in this order: name, arg syntax, id
+// *AbsentError for a name that is not registered but whose owner says why, or that is
+// internal and not the caller's); anything else comes from Run. Checks run in this order: name, arg syntax, id
 // suffixes (resolve.go), availability (with explicit context-bound args overlaid,
 // resolved), required args, confirmation (*ConfirmError unless Confirmed(true), or a Yes that
 // counts, for a command with Confirm whose ConfirmIf, if any, says this call needs it, and for
@@ -187,6 +204,22 @@ func (r *Registry) Invoke(ctx context.Context, uctx Context, name string, raw ma
 			return Result{}, &AbsentError{Name: name, Why: why}
 		}
 		return Result{}, fmt.Errorf("%w %q", ErrUnknownCommand, name)
+	}
+	if !c.Internal.mayRun(uctx) {
+		return Result{}, &AbsentError{Name: name, Why: c.Internal.refusal(name)}
+	}
+	res, err := r.invoke(ctx, c, uctx, raw, o)
+	if ce, ok := errors.AsType[*ConfirmError](err); ok && ce.Command == name && len(ce.Bind) > 0 {
+		err = r.sealQuestion(c, ce)
+	}
+	return res, err
+}
+
+func (r *Registry) invoke(ctx context.Context, c Command, uctx Context, raw map[string]string, o invokeOptions) (Result, error) {
+	name := c.Name
+	raw, err := r.ownArgs(c, uctx, raw)
+	if err != nil {
+		return Result{}, fmt.Errorf("%s: %w", name, err)
 	}
 	args, eff, err := parseArgs(c.Args, raw, uctx)
 	if err != nil {

@@ -539,8 +539,8 @@ export class MockDictation {
         },
       }),
       verb("dictation.start", {
-        run: async (_c, a) => {
-          const id = await this.start(a.client ?? "cli");
+        run: async () => {
+          const id = await this.start("cli");
           return result(`listening (session ${id})`);
         },
       }),

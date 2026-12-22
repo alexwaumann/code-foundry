@@ -7,13 +7,17 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/paths"
 )
 
-// Every claude process gets Options.Env: the daemon's loopback endpoint and token,
-// so the CLI inside a thread reaches the daemon without the Unix socket.
+// Every claude process gets Options.Env, the daemon's loopback endpoint, and the token of its
+// own thread, so the CLI inside a thread reaches the daemon without the Unix socket.
 func TestSpawnPassesEnv(t *testing.T) {
 	t.Parallel()
-	env := []string{"CODE_FOUNDRY_ENDPOINT=http://127.0.0.1:1234", "CODE_FOUNDRY_TOKEN=secret"}
-	e := newEnv(t, func(o *Options) { o.Env = append(o.Env, env...) })
+	env := []string{"CODE_FOUNDRY_ENDPOINT=http://127.0.0.1:1234"}
+	e := newEnv(t, func(o *Options) {
+		o.Env = append(o.Env, env...)
+		o.Token = func(id string) string { return "token-of-" + id }
+	})
 	s := e.connected(CreateOptions{})
+	env = append(env, paths.EnvToken+"=token-of-"+s.ID)
 	// Each thread also gets its own id, the CLI's default --context-thread.
 	if got := e.spec(s.ID).Env; !hasAll(got, append(slices.Clone(env), paths.EnvThread+"="+s.ID)) {
 		t.Fatalf("create env = %q, want %q and its thread in it", got, env)

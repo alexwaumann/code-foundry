@@ -121,7 +121,7 @@ func TestInvokeBindConfirm(t *testing.T) {
 	reg := command.NewRegistry()
 	if err := reg.Register(command.Command{
 		Name: "x.enable", Title: "X", Category: "X",
-		Args:        []command.ArgSpec{{Name: "name", Type: command.String}, {Name: "digest", Type: command.String}},
+		Args:        []command.ArgSpec{{Name: "name", Type: command.String}, {Name: "digest", Type: command.String, Internal: command.ForQuestion}},
 		Confirm:     "Enable {name}?",
 		BindConfirm: "digest",
 		Run: func(_ context.Context, _ command.Context, a command.Args) (command.Result, error) {

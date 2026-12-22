@@ -185,7 +185,7 @@ func sameIntents(t *testing.T, got, want []*v1.UiIntent) {
 // view.open.mcp, from the app and the CLI: the tab of the thread --thread names
 // (the app's selected thread, the CLI's own), and no intent. --focus takes the user there.
 func TestItemVerbThreadScope(t *testing.T) {
-	gui := command.Context{ActiveThreadID: "s-aaaaaaaaaaa1", ActiveWorkspaceID: "w1", ActiveProjectID: "r1", ActiveWorktreePath: "/wt", ActiveView: "thread"}
+	gui := command.Context{ActiveThreadID: "s-aaaaaaaaaaa1", ActiveWorkspaceID: "w1", ActiveProjectID: "r1", ActiveWorktreePath: "/wt", Window: true, ActiveView: "thread"}
 	inThread := command.Context{ActiveThreadID: "s-aaaaaaaaaaa1"}
 	tests := []struct {
 		name       string
@@ -261,7 +261,7 @@ func TestItemVerbChecksTheThread(t *testing.T) {
 // intent goes out for them.
 func TestPageVerbs(t *testing.T) {
 	const self = "s-aaaaaaaaaaa1"
-	gui := command.Context{ActiveThreadID: self, CallerThreadID: self, ActiveView: "thread"}
+	gui := command.Context{ActiveThreadID: self, CallerThreadID: self, Window: true, ActiveView: "thread"}
 	inThread := command.Context{ActiveThreadID: self, CallerThreadID: self}
 	tests := []struct {
 		name    string
@@ -434,7 +434,7 @@ func TestPanelItemVerbsScope(t *testing.T) {
 	if !errors.Is(err, command.ErrUnavailable) {
 		t.Errorf("outside a thread: err = %v, want ErrUnavailable", err)
 	}
-	gui := command.Context{ActiveThreadID: "s-aaaaaaaaaaa1", ActiveView: "thread"}
+	gui := command.Context{ActiveThreadID: "s-aaaaaaaaaaa1", Window: true, ActiveView: "thread"}
 	res, err := reg.Invoke(context.Background(), gui, "view.open.file", map[string]string{"path": "/wt/a.go"})
 	if err != nil {
 		t.Fatal(err)

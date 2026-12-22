@@ -139,7 +139,7 @@ func (l layout) threadCommands() []Command {
 				{Name: "preview", Type: Bool, CLIOnly: true, Description: "As the space's preview tab when the thread is archived, snoozed or a child (otherwise a kept tab)"},
 				{Name: "beside", Type: String, CLIOnly: true, Description: "In a new pane on the right of this pane, or of this thread's pane (a pane id or a thread id, " +
 					"in the thread's space); refused when layout.threads_open_as is single"},
-				{Name: "from", Type: String, ID: ThreadID, CLIOnly: true, Description: "The thread the user opened it from: when that thread created it, under " +
+				{Name: "from", Type: String, ID: ThreadID, Internal: ForWindow, Description: "The thread the user opened it from: when that thread created it, under " +
 					"layout.threads_open_as panes it opens beside that thread's pane instead of replacing a thread" + IDHelp},
 			},
 			NoPalette: true, NoKeybinding: true,
@@ -241,7 +241,6 @@ func (l layout) threadCommands() []Command {
 				if n := len(c.Result.Kept); n > 0 {
 					msg += fmt.Sprintf("; %s remembered", plural(n, "linked tab"))
 				}
-				msg += nextMessage(c.Result)
 				return layoutResult(uctx, c, msg), nil
 			},
 		},

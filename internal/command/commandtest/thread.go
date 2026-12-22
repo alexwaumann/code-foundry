@@ -49,8 +49,6 @@ type Thread struct {
 	Hints  []string
 	// CheckoutsResp is Checkouts' answer (nil: an empty one for the requested thread).
 	CheckoutsResp *v1.ThreadCheckoutsResponse
-	// PlacementResp is CheckPlacement's answer (nil: an empty one).
-	PlacementResp *v1.CheckPlacementResponse
 	// PageShown makes ShowHtml answer reused (the page's card is still live) unless the
 	// request has again.
 	PageShown bool
@@ -101,6 +99,11 @@ func (s *Thread) do(m proto.Message) error {
 // is in /worktrees/s1 with created_worktree and base_ref set. workspace_id is echoed;
 // with new_workspace the thread belongs to "w-new" and runs in /worktrees/<project>
 // (project_id, else the first project). With no_project it runs in /home.
+// StageAttachment answers with a path under /staged for the file's own.
+func (s *Thread) StageAttachment(_ context.Context, r *connect.Request[v1.StageAttachmentRequest]) (*connect.Response[v1.StageAttachmentResponse], error) {
+	return connect.NewResponse(&v1.StageAttachmentResponse{Path: "/staged" + r.Msg.GetPath()}), s.Err
+}
+
 func (s *Thread) Create(_ context.Context, r *connect.Request[v1.CreateThreadRequest]) (*connect.Response[v1.CreateThreadResponse], error) {
 	if err := s.do(r.Msg); err != nil {
 		return nil, err
@@ -157,17 +160,6 @@ func (s *Thread) Checkouts(_ context.Context, r *connect.Request[v1.ThreadChecko
 		return connect.NewResponse(s.CheckoutsResp), nil
 	}
 	return connect.NewResponse(&v1.ThreadCheckoutsResponse{Thread: &v1.Thread{Id: r.Msg.GetId()}}), nil
-}
-
-// CheckPlacement records the request and returns PlacementResp.
-func (s *Thread) CheckPlacement(_ context.Context, r *connect.Request[v1.CheckPlacementRequest]) (*connect.Response[v1.CheckPlacementResponse], error) {
-	if err := s.do(r.Msg); err != nil {
-		return nil, err
-	}
-	if s.PlacementResp != nil {
-		return connect.NewResponse(s.PlacementResp), nil
-	}
-	return connect.NewResponse(&v1.CheckPlacementResponse{}), nil
 }
 
 // Fork returns thread "s2" with ParentId set.

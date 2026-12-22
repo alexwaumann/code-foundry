@@ -158,6 +158,7 @@ func RegisterDictation(r *Registry, d DictationDeps) error {
 			},
 		},
 		Command{
+			Internal:     ForWindow,
 			Name:         "dictation.hold",
 			JSON:         emitJSON,
 			NoPalette:    true,
@@ -214,11 +215,9 @@ func RegisterDictation(r *Registry, d DictationDeps) error {
 			Description: "Open a dictation session: the app's microphone listens until dictation.stop, 30 s without speech, or 2 min without any audio. " +
 				"Prints the session id. Refused while another composer is dictating.",
 			Category: dictationCategory,
-			Args: []ArgSpec{
-				{Name: "client", Type: String, Default: "cli", Description: "Who is dictating (the GUI passes its composer's id)"},
-			},
+			Args:     []ArgSpec{},
 			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
-				res, err := d.Dictation.Start(ctx, connect.NewRequest(&v1.StartDictationRequest{ClientId: a.String("client")}))
+				res, err := d.Dictation.Start(ctx, connect.NewRequest(&v1.StartDictationRequest{ClientId: "cli"}))
 				if err != nil {
 					return Result{}, err
 				}

@@ -39,7 +39,7 @@ func TestComposerStage(t *testing.T) {
 			windows: 1, viewed: map[string]bool{"s2": true}, wantMsg: "no app window shows thread s1: nothing was staged"},
 		{name: "no window open", ctx: inThread, args: map[string]string{"text": "hi"},
 			wantMsg: "no app window shows thread s1: nothing was staged"},
-		{name: "from the app: no message", ctx: command.Context{ActiveThreadID: "s1", ActiveView: "thread"}, args: map[string]string{"text": "hi"},
+		{name: "from the app: no message", ctx: command.Context{ActiveThreadID: "s1", Window: true, ActiveView: "thread"}, args: map[string]string{"text": "hi"},
 			windows: 1, viewed: map[string]bool{"s1": true}, wantThread: "s1", wantText: "hi"},
 		{name: "outside a thread without --thread", args: map[string]string{"text": "hi"}, windows: 1,
 			wantErr: "needs a thread", invalid: true},

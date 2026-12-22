@@ -495,7 +495,8 @@
           "defaultValue": "press"
         }
       ],
-      "noPalette": true
+      "noPalette": true,
+      "internal": true
     },
     {
       "name": "dictation.remove",
@@ -509,14 +510,6 @@
       "title": "Start Dictation",
       "description": "Open a dictation session: the app's microphone listens until dictation.stop, 30 s without speech, or 2 min without any audio. Prints the session id. Refused while another composer is dictating.",
       "category": "Dictation",
-      "args": [
-        {
-          "name": "client",
-          "type": "ARG_TYPE_STRING",
-          "description": "Who is dictating (the GUI passes its composer's id)",
-          "defaultValue": "cli"
-        }
-      ],
       "noPalette": true
     },
     {
@@ -930,7 +923,7 @@
       "category": "Ember",
       "readOnly": true,
       "noPalette": true,
-      "noIndex": true
+      "internal": true
     },
     {
       "name": "ember.memory.list",
@@ -1025,7 +1018,7 @@
       ],
       "readOnly": true,
       "noPalette": true,
-      "noIndex": true
+      "internal": true
     },
     {
       "name": "ember.recall",
@@ -1163,7 +1156,7 @@
         }
       ],
       "noPalette": true,
-      "noIndex": true
+      "internal": true
     },
     {
       "name": "ember.reset.prepare",
@@ -1172,7 +1165,7 @@
       "category": "Ember",
       "readOnly": true,
       "noPalette": true,
-      "noIndex": true
+      "internal": true
     },
     {
       "name": "ember.request.show",
@@ -1506,7 +1499,7 @@
     {
       "name": "composer.draft.clear",
       "title": "Clear Draft",
-      "description": "End a draft whose text was deleted: its tab is the space's empty composer again, or closes when the space has one already. A draft is the user's: a thread cannot clear one.",
+      "description": "End a draft whose text was deleted: its tab is the space's empty composer again, or closes when the space has one already.",
       "category": "Layout",
       "args": [
         {
@@ -1519,7 +1512,7 @@
         }
       ],
       "noPalette": true,
-      "noIndex": true
+      "internal": true
     },
     {
       "name": "tab.close-others",
@@ -1554,8 +1547,9 @@
         {
           "name": "next",
           "type": "ARG_TYPE_STRING",
-          "description": "When this closes the last thread open in its space: the thread that opens in its place (the GUI sets it) (or a unique suffix of 4+ characters)",
-          "id": true
+          "description": "When this closes the last thread open in its space: the thread that opens in its place (or a unique suffix of 4+ characters)",
+          "id": true,
+          "internal": true
         }
       ],
       "keybindings": [
@@ -1578,8 +1572,9 @@
         {
           "name": "next",
           "type": "ARG_TYPE_STRING",
-          "description": "When this closes the last thread open in its space: the thread that opens in its place (the GUI sets it) (or a unique suffix of 4+ characters)",
-          "id": true
+          "description": "When this closes the last thread open in its space: the thread that opens in its place (or a unique suffix of 4+ characters)",
+          "id": true,
+          "internal": true
         }
       ],
       "keybindings": [
@@ -1603,8 +1598,9 @@
         {
           "name": "next",
           "type": "ARG_TYPE_STRING",
-          "description": "When this closes the last thread open in its space: the thread that opens in its place (the GUI sets it) (or a unique suffix of 4+ characters)",
-          "id": true
+          "description": "When this closes the last thread open in its space: the thread that opens in its place (or a unique suffix of 4+ characters)",
+          "id": true,
+          "internal": true
         }
       ]
     },
@@ -1633,7 +1629,7 @@
     {
       "name": "composer.draft.discard",
       "title": "Discard Draft",
-      "description": "End a draft and close its tab when it is open; its text is gone. A draft is the user's: a thread cannot discard one.",
+      "description": "End a draft and close its tab when it is open; its text is gone.",
       "category": "Layout",
       "args": [
         {
@@ -1646,7 +1642,7 @@
         }
       ],
       "noPalette": true,
-      "noIndex": true
+      "internal": true
     },
     {
       "name": "pane.focus",
@@ -1685,8 +1681,9 @@
         {
           "name": "to",
           "type": "ARG_TYPE_STRING",
-          "description": "The neighbour, when the caller has resolved it (the app, from the frame it draws); default: the neighbour in the stored layout (or a unique suffix of 4+ characters)",
-          "id": true
+          "description": "The neighbour in the frame that the window draws (default: the one in the stored layout) (or a unique suffix of 4+ characters)",
+          "id": true,
+          "internal": true
         },
         {
           "name": "focus",
@@ -1715,8 +1712,9 @@
         {
           "name": "to",
           "type": "ARG_TYPE_STRING",
-          "description": "The neighbour, when the caller has resolved it (the app, from the frame it draws); default: the neighbour in the stored layout (or a unique suffix of 4+ characters)",
-          "id": true
+          "description": "The neighbour in the frame that the window draws (default: the one in the stored layout) (or a unique suffix of 4+ characters)",
+          "id": true,
+          "internal": true
         },
         {
           "name": "focus",
@@ -1745,8 +1743,9 @@
         {
           "name": "to",
           "type": "ARG_TYPE_STRING",
-          "description": "The neighbour, when the caller has resolved it (the app, from the frame it draws); default: the neighbour in the stored layout (or a unique suffix of 4+ characters)",
-          "id": true
+          "description": "The neighbour in the frame that the window draws (default: the one in the stored layout) (or a unique suffix of 4+ characters)",
+          "id": true,
+          "internal": true
         },
         {
           "name": "focus",
@@ -1775,8 +1774,9 @@
         {
           "name": "to",
           "type": "ARG_TYPE_STRING",
-          "description": "The neighbour, when the caller has resolved it (the app, from the frame it draws); default: the neighbour in the stored layout (or a unique suffix of 4+ characters)",
-          "id": true
+          "description": "The neighbour in the frame that the window draws (default: the one in the stored layout) (or a unique suffix of 4+ characters)",
+          "id": true,
+          "internal": true
         },
         {
           "name": "focus",
@@ -1851,7 +1851,7 @@
         }
       ],
       "noPalette": true,
-      "noIndex": true
+      "internal": true
     },
     {
       "name": "space.list",
@@ -1970,8 +1970,9 @@
         {
           "name": "to",
           "type": "ARG_TYPE_STRING",
-          "description": "The neighbour, when the caller has resolved it (the app, from the frame it draws); default: the neighbour in the stored layout (or a unique suffix of 4+ characters)",
-          "id": true
+          "description": "The neighbour in the frame that the window draws (default: the one in the stored layout) (or a unique suffix of 4+ characters)",
+          "id": true,
+          "internal": true
         }
       ],
       "keybindings": [
@@ -1995,8 +1996,9 @@
         {
           "name": "to",
           "type": "ARG_TYPE_STRING",
-          "description": "The neighbour, when the caller has resolved it (the app, from the frame it draws); default: the neighbour in the stored layout (or a unique suffix of 4+ characters)",
-          "id": true
+          "description": "The neighbour in the frame that the window draws (default: the one in the stored layout) (or a unique suffix of 4+ characters)",
+          "id": true,
+          "internal": true
         }
       ],
       "keybindings": [
@@ -2020,8 +2022,9 @@
         {
           "name": "to",
           "type": "ARG_TYPE_STRING",
-          "description": "The neighbour, when the caller has resolved it (the app, from the frame it draws); default: the neighbour in the stored layout (or a unique suffix of 4+ characters)",
-          "id": true
+          "description": "The neighbour in the frame that the window draws (default: the one in the stored layout) (or a unique suffix of 4+ characters)",
+          "id": true,
+          "internal": true
         }
       ],
       "keybindings": [
@@ -2045,8 +2048,9 @@
         {
           "name": "to",
           "type": "ARG_TYPE_STRING",
-          "description": "The neighbour, when the caller has resolved it (the app, from the frame it draws); default: the neighbour in the stored layout (or a unique suffix of 4+ characters)",
-          "id": true
+          "description": "The neighbour in the frame that the window draws (default: the one in the stored layout) (or a unique suffix of 4+ characters)",
+          "id": true,
+          "internal": true
         }
       ],
       "keybindings": [
@@ -2309,7 +2313,7 @@
         }
       ],
       "noPalette": true,
-      "noIndex": true
+      "internal": true
     },
     {
       "name": "thread.open",
@@ -2383,7 +2387,8 @@
           "name": "from",
           "type": "ARG_TYPE_STRING",
           "description": "The thread the user opened it from: when that thread created it, under layout.threads_open_as panes it opens beside that thread's pane instead of replacing a thread (or a unique suffix of 4+ characters)",
-          "id": true
+          "id": true,
+          "internal": true
         }
       ],
       "noPalette": true
@@ -2409,7 +2414,7 @@
       ],
       "readOnly": true,
       "noPalette": true,
-      "noIndex": true
+      "internal": true
     },
     {
       "name": "tab.previous",
@@ -2666,7 +2671,7 @@
         }
       ],
       "noPalette": true,
-      "noIndex": true
+      "internal": true
     },
     {
       "name": "space.switch",
@@ -2981,7 +2986,7 @@
     {
       "name": "page.update.dismiss",
       "title": "Keep Page as It Is",
-      "description": "Say that a trusted HTML file works although it was written for an earlier version of Code Foundry's page bridge. The app then no longer says that the page needs an update, and lets it run actions and commands that change something. Kept with the file's path. Only for the app or a CLI outside a thread.",
+      "description": "Say that a trusted HTML file works although it was written for an earlier version of Code Foundry's page bridge. The app then no longer says that the page needs an update, and lets it run actions and commands that change something. Kept with the file's path.",
       "category": "Pages",
       "args": [
         {
@@ -2993,7 +2998,7 @@
         }
       ],
       "noPalette": true,
-      "noIndex": true
+      "internal": true
     },
     {
       "name": "page.get",
@@ -3100,7 +3105,8 @@
         {
           "name": "asked",
           "type": "ARG_TYPE_STRING",
-          "description": "Set by the app's question: what the user said yes to. A call that is no longer that runs nothing"
+          "description": "What the user said yes to: a call that is no longer that runs nothing",
+          "internal": true
         },
         {
           "name": "settle",
@@ -3217,7 +3223,8 @@
         {
           "name": "consent-digest",
           "type": "ARG_TYPE_STRING",
-          "description": "Set by the consent prompt: the digest of the text you were shown; enabling refuses if the plugin is another one by then (--yes alone consents to it as it is)"
+          "description": "The digest of the text the user was shown: enabling refuses if the plugin is another one by then. --yes alone consents to it as it is",
+          "internal": true
         }
       ],
       "requiresConfirmation": true,
@@ -3255,7 +3262,8 @@
         {
           "name": "consent-digest",
           "type": "ARG_TYPE_STRING",
-          "description": "Set by the consent prompt: the digest of the text you were shown; enabling refuses if the plugin is another one by then (--yes alone consents to it as it is)"
+          "description": "The digest of the text the user was shown: enabling refuses if the plugin is another one by then. --yes alone consents to it as it is",
+          "internal": true
         }
       ],
       "requiresConfirmation": true,
@@ -4934,7 +4942,8 @@
           "description": "The hit's number ([n])"
         }
       ],
-      "noPalette": true
+      "noPalette": true,
+      "internal": true
     },
     {
       "name": "search.seen",
@@ -4950,7 +4959,8 @@
           "positional": true
         }
       ],
-      "noPalette": true
+      "noPalette": true,
+      "internal": true
     },
     {
       "name": "search.recent",
@@ -4980,7 +4990,8 @@
           "description": "How many results it found (thread names and message hits), shown in Recent searches"
         }
       ],
-      "noPalette": true
+      "noPalette": true,
+      "internal": true
     },
     {
       "name": "search.report",
@@ -5019,7 +5030,8 @@
           "description": "One short line: why it answers the question"
         }
       ],
-      "noPalette": true
+      "noPalette": true,
+      "internal": true
     },
     {
       "name": "search.get",
@@ -5828,7 +5840,7 @@
         }
       ],
       "noPalette": true,
-      "noIndex": true
+      "internal": true
     },
     {
       "name": "terminal.kill",
@@ -6160,8 +6172,9 @@
         {
           "name": "next",
           "type": "ARG_TYPE_STRING",
-          "description": "When this closes the last thread open in its space: the thread that opens in its place (the GUI sets it) (or a unique suffix of 4+ characters)",
-          "id": true
+          "description": "When this closes the last thread open in its space: the thread that opens in its place (or a unique suffix of 4+ characters)",
+          "id": true,
+          "internal": true
         }
       ],
       "keybindings": [
@@ -6285,38 +6298,6 @@
       "noPalette": true
     },
     {
-      "name": "thread.placement.check",
-      "title": "Check Thread Placement",
-      "description": "Where a new thread would go, per project, without making anything: a new worktree, an existing checkout it would share, a plain folder, or the refusal thread new would give.",
-      "category": "Thread",
-      "args": [
-        {
-          "name": "projects",
-          "type": "ARG_TYPE_STRING",
-          "required": true,
-          "description": "Comma-separated projects (id, name, or absolute path), as thread new --projects"
-        },
-        {
-          "name": "branch",
-          "type": "ARG_TYPE_STRING",
-          "description": "The branch a new worktree asks for, as thread new --branch (empty: named when the thread is made)"
-        },
-        {
-          "name": "mode",
-          "type": "ARG_TYPE_ENUM",
-          "description": "worktree: new worktrees on the branch; checkout: each project's own checkout",
-          "enumValues": [
-            "worktree",
-            "checkout"
-          ],
-          "defaultValue": "worktree"
-        }
-      ],
-      "readOnly": true,
-      "noPalette": true,
-      "noIndex": true
-    },
-    {
       "name": "thread.compact",
       "title": "Compact Thread",
       "description": "Send /compact to a thread; a stopped one starts with it. Refused mid-turn.",
@@ -6409,13 +6390,6 @@
           "positional": true,
           "id": true,
           "contextBound": true
-        },
-        {
-          "name": "by",
-          "type": "ARG_TYPE_STRING",
-          "description": "Thread that interrupts, named in the stopped thread's next message (the CLI sets it from $CODE_FOUNDRY_THREAD)",
-          "defaultToThreadEnv": true,
-          "id": true
         }
       ]
     },
@@ -6862,23 +6836,27 @@
         },
         {
           "name": "attachments",
-          "type": "ARG_TYPE_STRING",
-          "description": "Comma-separated image or PDF paths from StageAttachment, appended to the prompt"
+          "type": "ARG_TYPE_PATH",
+          "description": "An image or PDF to send",
+          "repeatable": true
         },
         {
           "name": "composer-prompt",
           "type": "ARG_TYPE_STRING",
-          "description": "The GUI's text of prompt with its tag tokens, for display (the GUI sets it)"
+          "description": "The GUI's text of prompt with its tag tokens, for display",
+          "internal": true
         },
         {
           "name": "background-setup",
           "type": "ARG_TYPE_BOOL",
-          "description": "Return as soon as the thread exists and set it up in the background; a failure shows in the thread (the GUI sets it)"
+          "description": "Return as soon as the thread exists and set it up in the background; a failure shows in the thread",
+          "internal": true
         },
         {
           "name": "draft-json",
           "type": "ARG_TYPE_STRING",
-          "description": "The composer's draft, kept until setup ends (the GUI sets it)"
+          "description": "The composer's draft, kept until setup ends",
+          "internal": true
         },
         {
           "name": "no-project",
@@ -6936,8 +6914,9 @@
         {
           "name": "compose",
           "type": "ARG_TYPE_STRING",
-          "description": "The composer tab it is sent from (the shell window sets it): the thread's tab takes its place, in its space (or a unique suffix of 4+ characters)",
-          "id": true
+          "description": "The composer tab it is sent from: the thread's tab takes its place, in its space (or a unique suffix of 4+ characters)",
+          "id": true,
+          "internal": true
         }
       ],
       "keybindings": [
@@ -7004,22 +6983,26 @@
         {
           "name": "composer-prompt",
           "type": "ARG_TYPE_STRING",
-          "description": "The GUI composer's text of prompt with its tag tokens, kept on the first message for display (the GUI sets it)"
+          "description": "The GUI composer's text of prompt with its tag tokens, kept on the first message for display",
+          "internal": true
         },
         {
           "name": "background-setup",
           "type": "ARG_TYPE_BOOL",
-          "description": "Return as soon as the thread exists and set it up in the background; a failure shows in the thread (the GUI sets it)"
+          "description": "Return as soon as the thread exists and set it up in the background; a failure shows in the thread",
+          "internal": true
         },
         {
           "name": "draft-json",
           "type": "ARG_TYPE_STRING",
-          "description": "The composer's draft, kept until setup ends (the GUI sets it)"
+          "description": "The composer's draft, kept until setup ends",
+          "internal": true
         },
         {
           "name": "attachments",
-          "type": "ARG_TYPE_STRING",
-          "description": "Comma-separated image or PDF paths from StageAttachment, appended to the prompt"
+          "type": "ARG_TYPE_PATH",
+          "description": "An image or PDF to send",
+          "repeatable": true
         },
         {
           "name": "name",
@@ -7035,8 +7018,9 @@
         {
           "name": "compose",
           "type": "ARG_TYPE_STRING",
-          "description": "The composer tab it is sent from (the shell window sets it): the thread's tab takes its place, in its space (or a unique suffix of 4+ characters)",
-          "id": true
+          "description": "The composer tab it is sent from: the thread's tab takes its place, in its space (or a unique suffix of 4+ characters)",
+          "id": true,
+          "internal": true
         }
       ],
       "noIndex": true
@@ -7082,13 +7066,6 @@
           "name": "request",
           "type": "ARG_TYPE_STRING",
           "description": "Its pending request's id (default: its oldest pending question or permission prompt, else its thread ask)"
-        },
-        {
-          "name": "by",
-          "type": "ARG_TYPE_STRING",
-          "description": "The lead passing it up, a thread above the worker (the CLI sets it from $CODE_FOUNDRY_THREAD)",
-          "defaultToThreadEnv": true,
-          "id": true
         }
       ],
       "noPalette": true
@@ -7270,8 +7247,9 @@
         {
           "name": "next",
           "type": "ARG_TYPE_STRING",
-          "description": "When this closes the last thread open in its space: the thread that opens in its place (the GUI sets it) (or a unique suffix of 4+ characters)",
-          "id": true
+          "description": "When this closes the last thread open in its space: the thread that opens in its place (or a unique suffix of 4+ characters)",
+          "id": true,
+          "internal": true
         }
       ],
       "requiresConfirmation": true
@@ -7497,20 +7475,15 @@
         },
         {
           "name": "attachments",
-          "type": "ARG_TYPE_STRING",
-          "description": "Comma-separated image or PDF paths from StageAttachment"
+          "type": "ARG_TYPE_PATH",
+          "description": "An image or PDF to send",
+          "repeatable": true
         },
         {
           "name": "composer-text",
           "type": "ARG_TYPE_STRING",
-          "description": "The GUI composer's text with its tag tokens, kept on the message for display (the GUI sets it)"
-        },
-        {
-          "name": "by",
-          "type": "ARG_TYPE_STRING",
-          "description": "Thread that sends it, kept on the message so the user's prompt history leaves it out (the CLI sets it from $CODE_FOUNDRY_THREAD)",
-          "defaultToThreadEnv": true,
-          "id": true
+          "description": "The GUI composer's text with its tag tokens, kept on the message for display",
+          "internal": true
         },
         {
           "name": "wait",
@@ -7526,7 +7499,7 @@
         {
           "name": "notify",
           "type": "ARG_TYPE_BOOL",
-          "description": "When by's --notify subscription to the thread ended with its finish, subscribe it again, so the answer wakes it (=false: no; never with wait, which waits instead, or reply none)",
+          "description": "When your thread's --notify subscription to the thread ended with its finish, subscribe it again, so the answer wakes it (=false: no; never with wait, which waits instead, or reply none)",
           "defaultValue": "true"
         },
         {
@@ -7978,8 +7951,9 @@
         {
           "name": "next",
           "type": "ARG_TYPE_STRING",
-          "description": "When this closes the last thread open in its space: the thread that opens in its place (the GUI sets it) (or a unique suffix of 4+ characters)",
-          "id": true
+          "description": "When this closes the last thread open in its space: the thread that opens in its place (or a unique suffix of 4+ characters)",
+          "id": true,
+          "internal": true
         }
       ]
     },
@@ -8056,7 +8030,8 @@
         {
           "name": "shown-digest",
           "type": "ARG_TYPE_STRING",
-          "description": "Set by the confirmation: the task ids of the shells you were shown; it refuses if another one runs by then (--yes alone stops what runs)"
+          "description": "The task ids of the shells the user was shown: it refuses if another one runs by then. --yes alone stops what runs",
+          "internal": true
         }
       ],
       "requiresConfirmation": true,
@@ -8349,7 +8324,8 @@
         {
           "name": "replaces",
           "type": "ARG_TYPE_STRING",
-          "description": "Set by the confirmation: the file you were asked to replace; it refuses if that file changed by then (--yes alone replaces what is there)"
+          "description": "The file the user was asked to replace: it refuses if that file changed by then. --yes alone replaces what is there",
+          "internal": true
         }
       ],
       "requiresConfirmation": true,
@@ -8867,11 +8843,12 @@
     {
       "name": "file.save",
       "title": "Save File",
-      "description": "Save the file being edited in the focused File tab. Only from the window: refused from the CLI.",
+      "description": "Save the file being edited in the focused File tab.",
       "category": "View",
       "keybindings": [
         "cmd+s"
-      ]
+      ],
+      "internal": true
     },
     {
       "name": "search.open",

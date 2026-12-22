@@ -77,7 +77,7 @@ describe("attachments (compose.spec.ts)", () => {
       ["third.png", "image/png", 68],
     ]);
     const path = (name: string) => composerDaemon.staged.find((a) => a.name === name)?.path ?? "";
-    expect(lastInvocation("thread.new")?.args.attachments).toBe(`${path("shot.png")},${path("third.png")}`);
+    expect(lastInvocation("thread.new")?.args.attachments).toBe(`${path("shot.png")}\n${path("third.png")}`);
   });
 
   it("the preview: from the thumbnail, its name, size and image; Esc and × close it and focus returns; × on the tile opens none", async () => {
@@ -172,7 +172,7 @@ describe("PDFs (compose.spec.ts)", () => {
     const [up1, up2] = composerDaemon.staged;
     const args = lastInvocation("thread.new")?.args;
     expect(args?.prompt).toBe(`Summarize [PDF: spec.pdf; ref=${up1?.path ?? ""}] and [PDF: notes.pdf; ref=${up2?.path ?? ""}]`);
-    expect(args?.attachments).toBe(`${up1?.path ?? ""},${up2?.path ?? ""}`);
+    expect(args?.attachments).toBe(`${up1?.path ?? ""}\n${up2?.path ?? ""}`);
   });
 
   it("over 20 MB is rejected; over 10 pages goes as a path and says so", async () => {

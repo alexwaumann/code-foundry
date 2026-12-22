@@ -63,12 +63,9 @@ func run(ctx context.Context, out string) error {
 	if err := all.Register(reg, all.Deps{Emitter: noWindows{}, ShippedSkills: func() []command.ShippedSkill { return shipped }}); err != nil {
 		return err
 	}
-	cmds, err := api.NewCommand(reg).List(ctx, connect.NewRequest(&v1.ListCommandsRequest{IncludeUnavailable: true}))
-	if err != nil {
-		return err
-	}
+	cmds := api.DeclaredCommands(reg)
 	// Availability is state: the mock computes it for the context it is asked about.
-	for _, c := range cmds.Msg.Commands {
+	for _, c := range cmds.Commands {
 		c.Available = false
 	}
 
@@ -82,7 +79,7 @@ func run(ctx context.Context, out string) error {
 		return err
 	}
 	defer st.Close()
-	listed := reg.List(command.Context{}, true)
+	listed := reg.Declared()
 	infos := make([]settings.CommandInfo, len(listed))
 	for i, l := range listed {
 		infos[i] = settings.CommandInfo{
@@ -117,7 +114,7 @@ func run(ctx context.Context, out string) error {
 		return err
 	}
 	return errors.Join(
-		write(filepath.Join(out, "commands.json"), cmds.Msg),
+		write(filepath.Join(out, "commands.json"), cmds),
 		write(filepath.Join(out, "settings-schema.json"), schema.Msg),
 		writeJSON(filepath.Join(out, "commands-declared.json"), decl),
 		writeJSON(filepath.Join(out, "settings-rules.json"), rules),
@@ -338,6 +335,8 @@ type DeclaredCommand struct {
 	// NoKeybinding and KeybindingsYield are the Command's fields of those names.
 	NoKeybinding     bool `json:"noKeybinding,omitempty"`
 	KeybindingsYield bool `json:"keybindingsYield,omitempty"`
+	// Internal is whose the command is: "window" or "search"; left out for everybody's.
+	Internal string `json:"internal,omitempty"`
 	// Computed names the funcs the Command sets, which follow state: "when",
 	// "whyUnavailable", "title", "confirm", "confirmLabel", "confirmIf", "confirmBind",
 	// "callDetail".
@@ -364,6 +363,12 @@ type DeclaredArg struct {
 	AllowEmpty bool `json:"allowEmpty,omitempty"`
 	// ShowSize: an unnamed caller's question shows the value's size, not the value.
 	ShowSize bool `json:"showSize,omitempty"`
+	// Internal is who gives the arg: "window", or "question" for what a question carries back.
+	Internal string `json:"internal,omitempty"`
+}
+
+var internalNames = map[command.Internal]string{
+	command.ForWindow: "window", command.ForQuestion: "question", command.ForSearch: "search",
 }
 
 var contextNames = map[command.ContextField]string{
@@ -389,7 +394,7 @@ func declared(reg *command.Registry, listed []command.Listed) (Declared, error) 
 		c, _ := reg.Get(l.Name)
 		d := DeclaredCommand{
 			Confirm: c.Confirm, ConfirmLabel: c.ConfirmLabel, ConfirmTone: c.ConfirmTone, BindConfirm: c.BindConfirm, Consent: c.Consent,
-			NoKeybinding: c.NoKeybinding, KeybindingsYield: c.KeybindingsYield,
+			NoKeybinding: c.NoKeybinding, KeybindingsYield: c.KeybindingsYield, Internal: internalNames[c.Internal],
 		}
 		for name, set := range map[string]bool{
 			"when": c.When != nil, "whyUnavailable": c.WhyUnavailable != nil, "title": c.DynamicTitle != nil,
@@ -404,7 +409,7 @@ func declared(reg *command.Registry, listed []command.Listed) (Declared, error) 
 		for _, a := range c.Args {
 			da := DeclaredArg{
 				Context: contextNames[a.Context], Required: a.Required, IDList: a.IDList, EnumFunc: a.EnumFunc != nil, EnumMiss: a.EnumMiss != nil,
-				AllowEmpty: a.AllowEmpty, ShowSize: a.ShowSize,
+				AllowEmpty: a.AllowEmpty, ShowSize: a.ShowSize, Internal: internalNames[a.Internal],
 			}
 			if a.ID != command.NoID {
 				name, ok := idNames[a.ID]

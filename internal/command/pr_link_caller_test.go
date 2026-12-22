@@ -43,7 +43,7 @@ func TestPRCreateLinksCallingThread(t *testing.T) {
 	exists := &v1.GitOp{Kind: v1.GitOpKind_GIT_OP_KIND_PR_CREATE, State: v1.GitOpState_GIT_OP_STATE_SUCCEEDED, Summary: "pull request #4 already exists", Url: url}
 	has := &v1.Thread{Name: "fix", LinkedPullRequests: []*v1.LinkedPullRequest{{Slug: "me/repo", Number: 4, Url: url}}}
 	cli := command.Context{ActiveThreadID: "s-c", ActiveWorktreePath: "/gh"}
-	app := command.Context{ActiveThreadID: "s-c", ActiveWorktreePath: "/gh", ActiveView: "thread"}
+	app := command.Context{ActiveThreadID: "s-c", ActiveWorktreePath: "/gh", Window: true, ActiveView: "thread"}
 	tests := []struct {
 		name     string
 		ctx      command.Context

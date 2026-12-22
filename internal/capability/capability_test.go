@@ -102,3 +102,32 @@ func TestScopeContext(t *testing.T) {
 		t.Errorf("scope = %+v, %v", s, ok)
 	}
 }
+
+// A thread's token names its thread, and nobody can make one for another thread.
+func TestThreadToken(t *testing.T) {
+	r, other := NewRegistry(nil), NewRegistry(nil)
+	a, b := r.ThreadToken("s-a"), r.ThreadToken("s-b")
+	_, sig, _ := strings.Cut(a, ".")
+	for _, tt := range []struct {
+		name, token, id string
+		ok              bool
+	}{
+		{"a's", a, "s-a", true},
+		{"b's", b, "s-b", true},
+		{"of no thread", r.ThreadToken(""), "", true},
+		{"a's signature under b's name", ThreadTokenPrefix + "s-b." + sig, "", false},
+		{"unsigned", ThreadTokenPrefix + "s-a", "", false},
+		{"signed with nothing", ThreadTokenPrefix + "s-a.", "", false},
+		{"no signature at all", ThreadTokenPrefix + "s-a.zz", "", false},
+		{"another daemon's", other.ThreadToken("s-a"), "", false},
+		{"without the prefix", strings.TrimPrefix(a, ThreadTokenPrefix), "", false},
+		{"none", "", "", false},
+	} {
+		if id, ok := r.Thread(tt.token); id != tt.id || ok != tt.ok {
+			t.Errorf("%s: %q, %v, want %q, %v", tt.name, id, ok, tt.id, tt.ok)
+		}
+	}
+	if (CallerFromContext(t.Context()) != Caller{}) {
+		t.Error("a request without a token has a caller")
+	}
+}

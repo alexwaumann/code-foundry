@@ -3,8 +3,6 @@ package command_test
 import (
 	"slices"
 	"testing"
-
-	"github.com/alexwaumann/code-foundry/internal/command"
 )
 
 // The commands that ask every caller, a trusted page and a plugin included: their own
@@ -31,7 +29,7 @@ var asksWhen = []string{
 func TestCommandsThatAskEverybody(t *testing.T) {
 	f := newFixture(t)
 	var always, when []string
-	for _, l := range f.reg.List(command.Context{}, true) {
+	for _, l := range f.reg.Declared() {
 		switch c, _ := f.reg.Get(l.Name); {
 		case c.Confirm == "":
 		case c.ConfirmIf == nil:

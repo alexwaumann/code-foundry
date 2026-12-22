@@ -113,6 +113,9 @@ type ArgSpec struct {
 	// CLIOnly: the arg is only for the command line, so the page operation of the command's
 	// name has none like it (--follow). cmd/contractlint holds every other arg to the operation.
 	CLIOnly bool
+	// Internal: the arg is the app's own part, such as what its composer adds or what a
+	// question carries back (internal.go). Public, the zero value, is everybody's.
+	Internal Internal
 }
 
 // FileInput is how a FileOrStdin arg's description says it reads a file or stdin; every

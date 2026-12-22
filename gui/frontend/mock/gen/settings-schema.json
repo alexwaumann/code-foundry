@@ -2859,7 +2859,7 @@
     {
       "key": "keybindings.file.save",
       "title": "Save File",
-      "description": "Save the file being edited in the focused File tab. Only from the window: refused from the CLI.",
+      "description": "Save the file being edited in the focused File tab.",
       "group": "keybindings",
       "type": "SETTING_TYPE_KEYBINDING",
       "defaultValue": "cmd+s",

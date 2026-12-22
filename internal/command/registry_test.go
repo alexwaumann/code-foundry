@@ -90,14 +90,23 @@ func TestRegisterValidation(t *testing.T) {
 		{"relative path default", valid(func(c *Command) { c.Args = []ArgSpec{{Name: "x", Type: Path, Default: "rel"}} }), "absolute"},
 		{"context on bool", valid(func(c *Command) { c.Args = []ArgSpec{{Name: "x", Type: Bool, Context: ContextProject}} }), "string or path"},
 		{"bind confirm", valid(func(c *Command) {
-			c.Confirm, c.BindConfirm, c.Args = "Sure?", "d", []ArgSpec{{Name: "d", Type: String}}
+			c.Confirm, c.BindConfirm, c.Args = "Sure?", "d", []ArgSpec{{Name: "d", Type: String, Internal: ForQuestion}}
 		}), ""},
-		{"bind confirm without confirm", valid(func(c *Command) { c.BindConfirm, c.Args = "d", []ArgSpec{{Name: "d", Type: String}} }), "BindConfirm"},
-		{"bind confirm to no arg", valid(func(c *Command) { c.Confirm, c.BindConfirm = "Sure?", "d" }), "BindConfirm"},
-		{"bind confirm to a bool", valid(func(c *Command) { c.Confirm, c.BindConfirm, c.Args = "Sure?", "d", []ArgSpec{{Name: "d", Type: Bool}} }), "BindConfirm"},
-		{"bind confirm to a positional", valid(func(c *Command) {
-			c.Confirm, c.BindConfirm, c.Args = "Sure?", "d", []ArgSpec{{Name: "d", Type: String, Positional: true}}
+		{"bind confirm without confirm", valid(func(c *Command) {
+			c.BindConfirm, c.Args = "d", []ArgSpec{{Name: "d", Type: String, Internal: ForQuestion}}
 		}), "BindConfirm"},
+		{"bind confirm to no arg", valid(func(c *Command) { c.Confirm, c.BindConfirm = "Sure?", "d" }), "BindConfirm"},
+		{"bind confirm to a caller's arg", valid(func(c *Command) {
+			c.Confirm, c.BindConfirm, c.Args = "Sure?", "d", []ArgSpec{{Name: "d", Type: String}}
+		}), "BindConfirm"},
+		{"an internal bool for a question", valid(func(c *Command) { c.Args = []ArgSpec{{Name: "d", Type: Bool, Internal: ForQuestion}} }), "a string"},
+		{"an internal positional", valid(func(c *Command) { c.Args = []ArgSpec{{Name: "d", Type: String, Internal: ForWindow, Positional: true}} }), "no place"},
+		{"a public command that requires an internal arg", valid(func(c *Command) { c.Args = []ArgSpec{{Name: "d", Type: String, Internal: ForWindow, Required: true}} }), "nobody but the app"},
+		{"an internal command that requires an internal arg", valid(func(c *Command) {
+			c.Internal, c.Args = ForWindow, []ArgSpec{{Name: "d", Type: String, Internal: ForWindow, Required: true}}
+		}), ""},
+		{"a command for a question", valid(func(c *Command) { c.Internal = ForQuestion }), "cannot be internal"},
+		{"an arg for the search", valid(func(c *Command) { c.Args = []ArgSpec{{Name: "d", Type: String, Internal: ForSearch}} }), "cannot be internal"},
 		{"confirm tone success", valid(func(c *Command) { c.Confirm, c.ConfirmTone = "Sure?", ConfirmToneSuccess }), ""},
 		{"confirm tone without confirm", valid(func(c *Command) { c.ConfirmTone = ConfirmToneSuccess }), "ConfirmTone"},
 		{"confirm tone unknown", valid(func(c *Command) { c.Confirm, c.ConfirmTone = "Sure?", "danger" }), "ConfirmTone"},
@@ -214,7 +223,7 @@ func TestInvoke(t *testing.T) {
 		check   func(t *testing.T, s seen)
 	}{
 		{name: "unknown", cmd: "terminal.nope", wantErr: ErrUnknownCommand, wantMsg: `unknown command "terminal.nope"`},
-		{name: "unavailable", cmd: "terminal.kill", ctx: Context{ActiveView: "pullrequests"}, wantErr: ErrUnavailable, wantMsg: "terminal.kill: not available in this context"},
+		{name: "unavailable", cmd: "terminal.kill", ctx: Context{Window: true, ActiveView: "pullrequests"}, wantErr: ErrUnavailable, wantMsg: "terminal.kill: not available in this context"},
 		// From the CLI (no view) a missing context-bound arg is the reason given.
 		{name: "missing context arg", cmd: "terminal.kill", wantErr: ErrInvalidArgs, wantMsg: "terminal.kill: missing --id (default: the active terminal; there is none)"},
 		{name: "context supplies id", cmd: "terminal.kill", ctx: Context{ActiveTerminalID: "t1"}, wantMsg: "killed t1",

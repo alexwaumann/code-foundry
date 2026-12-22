@@ -223,7 +223,7 @@ func RegisterPluginSurface(r *Registry, b PluginSurfaceBackend) error {
 				ArgSpec{Name: "request", Type: String, Description: "Send --args to a request listed by the current page of a plugin with a backend and print its JSON reply"},
 				ArgSpec{Name: "invoke", Type: String, Description: "Run one of the actions of the app listed as commands by plugin surface --model and print its result. A question it has goes to the app's window, unless --yes answers it."},
 				pageArgsArg, pageVersionArg,
-				ArgSpec{Name: "asked", Type: String, Description: "Set by the app's question: what the user said yes to. A call that is no longer that runs nothing"},
+				ArgSpec{Name: "asked", Type: String, Internal: ForQuestion, Description: "What the user said yes to: a call that is no longer that runs nothing"},
 				settleArg("500ms", "before printing the view"),
 				ArgSpec{Name: "quiet", Type: Bool, Description: "Print only what happened, not the view after it"},
 			),

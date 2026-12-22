@@ -62,7 +62,7 @@ func TestActionRunOwnerAndMode(t *testing.T) {
 		{name: "a thread in the GUI", ctx: gui(command.Context{ActiveThreadID: "s1", ActiveProjectID: "r1", ActiveWorktreePath: actFeat}),
 			args: map[string]string{"action": "test"},
 			want: &v1.RunActionRequest{Action: "test", ThreadId: "s1", WorktreePath: actFeat}},
-		{name: "a worktree in the GUI", ctx: command.Context{ActiveProjectID: "r1", ActiveWorktreePath: actApp, ActiveView: "projects"},
+		{name: "a worktree in the GUI", ctx: command.Context{ActiveProjectID: "r1", ActiveWorktreePath: actApp, Window: true, ActiveView: "projects"},
 			args: map[string]string{"action": "test"}, want: &v1.RunActionRequest{Action: "test", ProjectId: "r1", WorktreePath: actApp}},
 		{name: "the CLI's working directory", args: map[string]string{"action": "Lint", "here": actFeat + "/pkg"},
 			want: &v1.RunActionRequest{Action: "Lint", ProjectId: "r1", WorktreePath: actFeat}},
@@ -75,7 +75,7 @@ func TestActionRunOwnerAndMode(t *testing.T) {
 		{name: "outside every project", args: map[string]string{"action": "dev", "here": "/cf-test/elsewhere"},
 			wantErr: command.ErrInvalidArgs, wantMsg: "/cf-test/elsewhere is not inside a registered project"},
 		{name: "no owner at all", args: map[string]string{"action": "dev"}, wantErr: command.ErrInvalidArgs, wantMsg: "action.run needs a thread"},
-		{name: "the Pull Requests page does not offer it", ctx: command.Context{ActiveView: "pullrequests"}, args: map[string]string{"action": "dev"},
+		{name: "the Pull Requests page does not offer it", ctx: command.Context{Window: true, ActiveView: "pullrequests"}, args: map[string]string{"action": "dev"},
 			wantErr: command.ErrUnavailable},
 		{name: "no action", ctx: command.Context{ActiveThreadID: "s1"}, wantErr: command.ErrInvalidArgs},
 	}
@@ -236,7 +236,7 @@ func TestActionProject(t *testing.T) {
 		{name: "a thread without a project", ctx: command.Context{ActiveThreadID: "s1"}, thread: &v1.Thread{WorktreePath: "/cf-test/home"},
 			wantErr: command.ErrInvalidArgs, wantMsg: "has no project"},
 		{name: "nothing to go on", wantErr: command.ErrInvalidArgs, wantMsg: "actions belong to a project"},
-		{name: "the Pull Requests page", ctx: command.Context{ActiveView: "pullrequests"}, wantErr: command.ErrUnavailable},
+		{name: "the Pull Requests page", ctx: command.Context{Window: true, ActiveView: "pullrequests"}, wantErr: command.ErrUnavailable},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -341,15 +341,15 @@ func TestActionLastRun(t *testing.T) {
 		{name: "list in a thread", cmd: "action.list", ctx: command.Context{ActiveThreadID: "s1"}, args: map[string]string{"project": "app"},
 			want: []string{"LAST RUN", "3 min ago, here", "2 h ago, thread s9", "5 h ago, worktree", "Fmt    a-4  play  background  no               never"},
 			read: `{"project":"r1"}`},
-		{name: "last for another thread", cmd: "action.last", ctx: command.Context{ActiveProjectID: "r1", ActiveView: "projects"}, args: map[string]string{"thread": "s2"},
+		{name: "last for another thread", cmd: "action.last", ctx: command.Context{ActiveProjectID: "r1", Window: true, ActiveView: "projects"}, args: map[string]string{"thread": "s2"},
 			pick: pageapi.OfferedAction{Source: "project", Action: &acts[1], LastRun: acts[1].LastRun},
 			want: []string{"to run again for thread s2: Build (a-2), ran last in this project, 3 min ago"},
 			read: `{"project":"r1","thread":"s2"}`},
-		{name: "last with nothing run", cmd: "action.last", ctx: command.Context{ActiveProjectID: "r1", ActiveView: "projects"},
+		{name: "last with nothing run", cmd: "action.last", ctx: command.Context{ActiveProjectID: "r1", Window: true, ActiveView: "projects"},
 			pick: pageapi.OfferedAction{Source: "first", Action: &acts[0]},
 			want: []string{"to run again for the project: Test (a-1), the project's first action; none has run yet"},
 			read: `{"project":"r1"}`},
-		{name: "last without actions", cmd: "action.last", ctx: command.Context{ActiveProjectID: "r2", ActiveView: "projects"},
+		{name: "last without actions", cmd: "action.last", ctx: command.Context{ActiveProjectID: "r2", Window: true, ActiveView: "projects"},
 			pick: pageapi.OfferedAction{Source: "none"}, want: []string{"no actions in this project"}, read: `{"project":"r2"}`},
 	}
 	for _, tt := range tests {
@@ -497,13 +497,13 @@ func TestActionRunOpensItsTerminalsTab(t *testing.T) {
 		pane, linked string
 		focused      bool
 	}{
-		{name: "a thread's run from the app", uctx: command.Context{ActiveView: "thread", ActiveThreadID: thread},
+		{name: "a thread's run from the app", uctx: command.Context{Window: true, ActiveView: "thread", ActiveThreadID: thread},
 			args: map[string]string{"terminal": "true"}, pane: "p-right", linked: thread, focused: true},
 		{name: "a thread's run from the thread", uctx: command.Context{Origin: command.OriginCLI, ActiveThreadID: thread},
 			args: map[string]string{"terminal": "true"}, pane: "p-right", linked: thread},
-		{name: "a worktree's run", uctx: command.Context{ActiveView: "projects", ActiveProjectID: "r1", ActiveWorktreePath: actApp},
+		{name: "a worktree's run", uctx: command.Context{Window: true, ActiveView: "projects", ActiveProjectID: "r1", ActiveWorktreePath: actApp},
 			args: map[string]string{"terminal": "true"}, pane: "p-left", focused: true},
-		{name: "a background run", uctx: command.Context{ActiveView: "thread", ActiveThreadID: thread}, args: map[string]string{"background": "true"}},
+		{name: "a background run", uctx: command.Context{Window: true, ActiveView: "thread", ActiveThreadID: thread}, args: map[string]string{"background": "true"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			store := layouttest.New(nil)

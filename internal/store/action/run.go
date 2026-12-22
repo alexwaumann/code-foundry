@@ -147,7 +147,7 @@ func (m *Manager) start(ctx context.Context, a Action, owner Owner, mode Mode, t
 		started: make(chan struct{}),
 		done:    make(chan struct{}),
 	}
-	env := append(slices.Clip(m.opts.Env), runEnv(r.Path, owner)...)
+	env := append(slices.Clip(m.opts.Env), m.runEnv(r.Path, owner)...)
 
 	m.mu.Lock()
 	if m.closed {
@@ -201,10 +201,13 @@ func (m *Manager) start(ctx context.Context, a Action, owner Owner, mode Mode, t
 }
 
 // runEnv is what a run gets on top of the daemon's environment.
-func runEnv(root string, o Owner) []string {
+func (m *Manager) runEnv(root string, o Owner) []string {
 	env := []string{paths.EnvProjectRoot + "=" + root, paths.EnvWorktree + "=" + o.Worktree}
 	if o.ThreadID != "" {
 		env = append(env, paths.EnvThread+"="+o.ThreadID)
+		if m.opts.Token != nil {
+			env = append(env, paths.EnvToken+"="+m.opts.Token(o.ThreadID))
+		}
 	}
 	return env
 }

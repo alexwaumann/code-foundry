@@ -11,8 +11,8 @@ import (
 // docs/notes/shell-2b-drafts.md). composer.new is the shell's New thread: it focuses the
 // space's empty composer or opens one. The draft verbs are the composer's and the sidebar
 // row's: the composer starts, relabels and clears its draft as the user types; the row opens
-// or discards it. None is in the palette or the agents' index: a model starts threads with
-// thread.new. thread.new itself is unchanged until the shell is the window.
+// or discards it. So the draft verbs are the window's alone (ForWindow): a draft is the user's,
+// and a model starts threads with thread.new. thread.new itself is unchanged until the shell is the window.
 
 func draftArg() ArgSpec {
 	return positional(ArgSpec{Name: "draft", Type: String, ID: DraftID, Required: true, Description: "The draft" + IDHelp})
@@ -63,14 +63,15 @@ func (l layout) composerCommands() []Command {
 			},
 		},
 		{
-			Name: "composer.draft.start", JSON: layoutJSON, Title: "Start Draft", Category: layoutCategory,
+			Internal: ForWindow,
+			Name:     "composer.draft.start", JSON: layoutJSON, Title: "Start Draft", Category: layoutCategory,
 			Description: "Turn an empty composer tab into a draft (its first text was typed). Prints the draft's id.",
 			Args: []ArgSpec{
 				{Name: "tab", Type: String, ID: TabID, Required: true, Description: "The empty composer's tab" + IDHelp},
 				{Name: "id", Type: String, Description: "The draft's id, when the caller chose one (unused anywhere in the layout)"},
 				{Name: "label", Type: String, Description: "Its label: the text's first line"},
 			},
-			NoPalette: true, NoIndex: true, NoKeybinding: true,
+			NoPalette: true, NoKeybinding: true,
 			Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
 				c, err := l.apply(ctx, &core.StartDraft{Tab: a.String("tab"), Draft: a.String("id"), Label: a.String("label")}, !uctx.FromUser())
 				if err != nil {
@@ -80,33 +81,36 @@ func (l layout) composerCommands() []Command {
 			},
 		},
 		{
-			Name: "composer.draft.label", JSON: layoutJSON, Title: "Label Draft", Category: layoutCategory,
+			Internal: ForWindow,
+			Name:     "composer.draft.label", JSON: layoutJSON, Title: "Label Draft", Category: layoutCategory,
 			Description: "Set a draft's label (one line, at most 80 characters).",
 			Args:        []ArgSpec{draftArg(), positional(ArgSpec{Name: "label", Type: String, Rest: true, Description: "The label"})},
-			NoPalette:   true, NoIndex: true, NoKeybinding: true,
+			NoPalette:   true, NoKeybinding: true,
 			Run: l.draftOp("labeled draft", func(a Args) core.Op { return &core.LabelDraft{Draft: a.String("draft"), Label: a.String("label")} }),
 		},
 		{
-			Name: "composer.draft.clear", JSON: layoutJSON, Title: "Clear Draft", Category: layoutCategory,
+			Internal: ForWindow,
+			Name:     "composer.draft.clear", JSON: layoutJSON, Title: "Clear Draft", Category: layoutCategory,
 			Description: "End a draft whose text was deleted: its tab is the space's empty composer again, or closes when " +
-				"the space has one already. A draft is the user's: a thread cannot clear one.",
+				"the space has one already.",
 			Args:      []ArgSpec{draftArg()},
-			NoPalette: true, NoIndex: true, NoKeybinding: true,
-			Run: l.usersDraftOp("composer.draft.clear", "cleared draft", func(a Args) core.Op { return &core.ClearDraft{Draft: a.String("draft")} }),
+			NoPalette: true, NoKeybinding: true,
+			Run: l.draftOp("cleared draft", func(a Args) core.Op { return &core.ClearDraft{Draft: a.String("draft")} }),
 		},
 		{
-			Name: "composer.draft.discard", JSON: layoutJSON, Title: "Discard Draft", Category: layoutCategory,
-			Description: "End a draft and close its tab when it is open; its text is gone. A draft is the user's: a thread " +
-				"cannot discard one.",
-			Args:      []ArgSpec{draftArg()},
-			NoPalette: true, NoIndex: true, NoKeybinding: true,
-			Run: l.usersDraftOp("composer.draft.discard", "discarded draft", func(a Args) core.Op { return &core.DiscardDraft{Draft: a.String("draft")} }),
+			Internal: ForWindow,
+			Name:     "composer.draft.discard", JSON: layoutJSON, Title: "Discard Draft", Category: layoutCategory,
+			Description: "End a draft and close its tab when it is open; its text is gone.",
+			Args:        []ArgSpec{draftArg()},
+			NoPalette:   true, NoKeybinding: true,
+			Run: l.draftOp("discarded draft", func(a Args) core.Op { return &core.DiscardDraft{Draft: a.String("draft")} }),
 		},
 		{
-			Name: "composer.draft.open", JSON: layoutJSON, Title: "Open Draft", Category: layoutCategory,
+			Internal: ForWindow,
+			Name:     "composer.draft.open", JSON: layoutJSON, Title: "Open Draft", Category: layoutCategory,
 			Description: "Focus a draft's tab, or open it in its space where a thread's tab opens (thread.open).",
 			Args:        []ArgSpec{draftArg(), focusArg},
-			NoPalette:   true, NoIndex: true, NoKeybinding: true,
+			NoPalette:   true, NoKeybinding: true,
 			Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
 				focus := wantsFocus(uctx, a)
 				c, err := l.apply(ctx, &core.OpenDraft{Draft: a.String("draft"), Focus: focus}, !focus)
@@ -127,18 +131,5 @@ func (l layout) draftOp(did string, build func(Args) core.Op) func(context.Conte
 			return Result{}, err
 		}
 		return layoutResult(uctx, c, did+" "+a.String("draft")), nil
-	}
-}
-
-// usersDraftOp is draftOp for a verb that ends a draft and loses its text. A draft is what the
-// user typed: a thread's model may read draft ids (layout show) but never ends one. The
-// window's composer and sidebar row, the CLI outside a thread, a plugin and a trusted page do.
-func (l layout) usersDraftOp(name, did string, build func(Args) core.Op) func(context.Context, Context, Args) (Result, error) {
-	run := l.draftOp(did, build)
-	return func(ctx context.Context, uctx Context, a Args) (Result, error) {
-		if (uctx.Origin == originApp || uctx.Origin == OriginCLI) && !uctx.FromUser() {
-			return Result{}, Failed(fmt.Errorf("%s: draft %s is the user's: a thread does not end it (the user can, from its row in the sidebar)", name, a.String("draft")))
-		}
-		return run(ctx, uctx, a)
 	}
 }

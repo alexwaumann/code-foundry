@@ -100,8 +100,9 @@ type ThreadBackend interface {
 	ThemeCardShower
 	// CheckoutsBackend backs thread.checkouts (commands_thread_checkouts.go).
 	CheckoutsBackend
-	// PlacementBackend backs thread.placement.check (commands_thread_placement.go).
-	PlacementBackend
+	// AttachmentBackend stages the files of thread.send and thread.new
+	// (commands_thread_attachments.go).
+	AttachmentBackend
 	// PromptsBackend backs thread.prompts (commands_thread_prompts.go).
 	PromptsBackend
 	// SearchBackend backs thread.search (commands_thread_search.go).
@@ -156,16 +157,12 @@ func RegisterThread(r *Registry, b ThreadBackend) error {
 			Args: []ArgSpec{
 				idArg,
 				{Name: "text", Type: String, Required: true, Positional: true, FileOrStdin: true, Description: "The message" + FileInput},
-				{Name: "attachments", Type: String, Description: "Comma-separated image or PDF paths from StageAttachment"},
-				{Name: "composer-text", Type: String, Description: "The GUI composer's text with its tag tokens, kept on the message for display (the GUI sets it)"},
-				// Inside a thread the message is that thread's, not the user's: prompt history
-				// leaves it out (docs/notes/prompt-history-1-daemon.md).
-				{Name: "by", Type: String, DefaultToThreadEnv: true, ID: ThreadID,
-					Description: "Thread that sends it, kept on the message so the user's prompt history leaves it out (the CLI sets it from $CODE_FOUNDRY_THREAD)"},
+				attachmentsArg,
+				{Name: "composer-text", Type: String, Internal: ForWindow, Description: "The GUI composer's text with its tag tokens, kept on the message for display"},
 				{Name: "wait", Type: Bool, Description: "Then wait like thread.wait until Claude has answered it and the thread settled"},
 				withDefault(ArgSpec{Name: "for", Type: String, Description: "With wait: how long to wait at most, as thread.wait's for"},
 					waitForArg.Default),
-				{Name: "notify", Type: Bool, Default: "true", Description: "When by's --notify subscription to the thread ended with its finish, subscribe it again, " +
+				{Name: "notify", Type: Bool, Default: "true", Description: "When your thread's --notify subscription to the thread ended with its finish, subscribe it again, " +
 					"so the answer wakes it (=false: no; never with wait, which waits instead, or reply none)"},
 				{Name: "reply", Type: Enum, Enum: ReplyMarks, Description: "Required from a thread to another thread: wanted (a question, or a request whose result " +
 					"you need: it answers once and that wakes you) or none (an instruction, a hand-off or information: it does not confirm or report back). " +
@@ -183,10 +180,11 @@ func RegisterThread(r *Registry, b ThreadBackend) error {
 						return Result{}, err
 					}
 				}
-				// A thread's CLI that opts out of by (--by=) still sends as that thread: what
-				// it may do to a snoozed or archived thread hangs on it
+				// Inside a thread the message is that thread's, not the user's: prompt history
+				// leaves it out (docs/notes/prompt-history-1-daemon.md), and what it may do to a
+				// snoozed or archived thread hangs on it
 				// (docs/notes/snooze-holds-archive-refuses.md).
-				by := cmp.Or(a.String("by"), askingThread(uctx))
+				by := uctx.SenderThread()
 				reply := a.String("reply")
 				if a.Bool("wait") {
 					if reply == "none" {
@@ -194,8 +192,12 @@ func RegisterThread(r *Registry, b ThreadBackend) error {
 					}
 					reply = "wanted"
 				}
+				attachments, err := stageAttachments(ctx, b, a)
+				if err != nil {
+					return Result{}, err
+				}
 				res, err := b.Send(ctx, connect.NewRequest(&v1.SendThreadMessageRequest{
-					ThreadId: a.String("id"), Text: a.String("text"), Attachments: splitList(a.String("attachments")),
+					ThreadId: a.String("id"), Text: a.String("text"), Attachments: attachments,
 					ComposerText: a.String("composer-text"), ByThreadId: by,
 					NoNotify: !a.Bool("notify") || a.Bool("wait"), Reply: replyMarks[reply],
 				}))
@@ -348,15 +350,12 @@ func RegisterThread(r *Registry, b ThreadBackend) error {
 			Category:    "Thread",
 			// No keybinding: Escape (Claude Code's key) stopped turns by accident. The GUI
 			// interrupts from the composer's Interrupt button only.
-			Args: []ArgSpec{positional(idArg),
-				// Inside a thread the stopped thread's next message names the thread that
-				// stopped it, not the user (docs/notes/orch-child-context.md). Not the context
-				// thread: an explicit --id stands in for it.
-				{Name: "by", Type: String, DefaultToThreadEnv: true, ID: ThreadID,
-					Description: "Thread that interrupts, named in the stopped thread's next message (the CLI sets it from $CODE_FOUNDRY_THREAD)"}},
+			Args: []ArgSpec{positional(idArg)},
 			When: hasThread,
-			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
-				if _, err := b.Interrupt(ctx, connect.NewRequest(&v1.InterruptThreadRequest{ThreadId: a.String("id"), ByThreadId: a.String("by")})); err != nil {
+			Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
+				// Inside a thread the stopped thread's next message names the thread that
+				// stopped it, not the user (docs/notes/orch-child-context.md).
+				if _, err := b.Interrupt(ctx, connect.NewRequest(&v1.InterruptThreadRequest{ThreadId: a.String("id"), ByThreadId: uctx.SenderThread()})); err != nil {
 					return Result{}, err
 				}
 				return Result{Message: "interrupted thread " + a.String("id")}, nil

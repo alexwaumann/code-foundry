@@ -115,11 +115,15 @@ func connectDaemon(ctx context.Context) (*client.Client, error) {
 
 // connectOptions prefers the loopback endpoint a thread's environment names
 // (client.EnvEndpoint, client.EnvToken) over the Unix socket. Sandboxed threads
-// cannot reach Unix sockets, and Connect never auto-starts a daemon for an endpoint.
+// cannot reach Unix sockets, and Connect never auto-starts a daemon for an endpoint. A
+// thread's action run has the token alone, which says over the socket which thread asks.
 func connectOptions(getenv func(string) string) (client.ConnectOptions, error) {
 	ep, ok, err := client.EndpointFromEnv(getenv)
-	if err != nil || !ok {
+	if err != nil {
 		return client.ConnectOptions{}, err
+	}
+	if !ok {
+		return client.ConnectOptions{Token: strings.TrimSpace(getenv(client.EnvToken))}, nil
 	}
 	return client.ConnectOptions{Endpoint: &ep}, nil
 }

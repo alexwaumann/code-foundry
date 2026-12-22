@@ -1,5 +1,5 @@
 /**
- * Which branches a new thread's Create might refuse for a set (thread.placement.check,
+ * Which branches a new thread's Create might refuse for a set (api/placement.ts,
  * docs/notes/thread-project-set.md), from what the projects store already knows: a
  * project's main checkout on the branch, or a linked worktree whose folder is the branch's
  * (the daemon's default path ends in the branch with "/" as "-") with another HEAD (made

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"maps"
 	"strings"
 	"testing"
 	"time"
@@ -144,11 +145,11 @@ func TestPluginConsentBind(t *testing.T) {
 			if !errors.As(err, &ce) {
 				t.Fatalf("err = %v, want a confirmation", err)
 			}
-			d := ce.Bind["consent-digest"]
+			d, _, _ := strings.Cut(ce.Bind["consent-digest"], ".") // before its seal
 			if len(ce.Bind) != 1 || d != command.ConfirmDigest(ce.Message) || len(ce.Args) != 0 {
 				t.Fatalf("bind %v args %v for %q", ce.Bind, ce.Args, ce.Message)
 			}
-			args := map[string]string{"consent-digest": d}
+			args := maps.Clone(ce.Bind)
 			for k, v := range tc.args {
 				args[k] = v
 			}

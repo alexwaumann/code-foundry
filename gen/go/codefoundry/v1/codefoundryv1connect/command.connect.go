@@ -44,7 +44,9 @@ const (
 // CommandServiceClient is a client for the codefoundry.v1.CommandService service.
 type CommandServiceClient interface {
 	// List returns commands available in the given context (all commands when
-	// include_unavailable is set, with `available` filled in).
+	// include_unavailable is set, with `available` filled in). What only the app's window may
+	// use (Command.internal, ArgSpec.internal) is listed for the window, which the daemon
+	// knows by the token of the call.
 	List(context.Context, *connect.Request[v1.ListCommandsRequest]) (*connect.Response[v1.ListCommandsResponse], error)
 	// Invoke runs a command with string-encoded args.
 	Invoke(context.Context, *connect.Request[v1.InvokeCommandRequest]) (*connect.Response[v1.InvokeCommandResponse], error)
@@ -112,7 +114,9 @@ func (c *commandServiceClient) Missing(ctx context.Context, req *connect.Request
 // CommandServiceHandler is an implementation of the codefoundry.v1.CommandService service.
 type CommandServiceHandler interface {
 	// List returns commands available in the given context (all commands when
-	// include_unavailable is set, with `available` filled in).
+	// include_unavailable is set, with `available` filled in). What only the app's window may
+	// use (Command.internal, ArgSpec.internal) is listed for the window, which the daemon
+	// knows by the token of the call.
 	List(context.Context, *connect.Request[v1.ListCommandsRequest]) (*connect.Response[v1.ListCommandsResponse], error)
 	// Invoke runs a command with string-encoded args.
 	Invoke(context.Context, *connect.Request[v1.InvokeCommandRequest]) (*connect.Response[v1.InvokeCommandResponse], error)

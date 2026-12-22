@@ -52,16 +52,21 @@ func writeFileAtomic(path string, data []byte, perm os.FileMode) error {
 	return nil
 }
 
-// requireBearer rejects requests whose Authorization header carries neither token nor a
-// live scoped token of caps (internal/capability: agent search's run). A scoped token
-// reaches only the procedures its scope allows (403 for any other path), with the scope
-// in the request's context for the command handler's check.
+// requireBearer rejects requests whose Authorization header carries neither token, nor a
+// thread's token, nor a live scoped token of caps (internal/capability: agent search's run).
+// The request's context says whose it was (capability.Caller): token is the app's window. A
+// scoped token reaches only the procedures its scope allows (403 for any other path), with
+// the scope in the context for the command handler's check.
 func requireBearer(token string, caps *capability.Registry, next http.Handler) http.Handler {
 	want := []byte(token)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		got, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
 		if ok && subtle.ConstantTimeCompare([]byte(got), want) == 1 {
-			next.ServeHTTP(w, r)
+			next.ServeHTTP(w, r.WithContext(capability.WithCaller(r.Context(), capability.Caller{Window: true})))
+			return
+		}
+		if id, thread := caps.Thread(got); ok && thread {
+			next.ServeHTTP(w, r.WithContext(capability.WithCaller(r.Context(), capability.Caller{Thread: id})))
 			return
 		}
 		if s, live := caps.Lookup(got); ok && live {
@@ -74,6 +79,21 @@ func requireBearer(token string, caps *capability.Registry, next http.Handler) h
 		}
 		w.Header().Set("WWW-Authenticate", `Bearer realm="code-foundry"`)
 		http.Error(w, "unauthorized", http.StatusUnauthorized)
+	})
+}
+
+// nameThread is the Unix socket's handler. Who can open the socket needs no token; a thread's
+// token in the environment of an action run says which thread asks (capability.Caller). Any
+// other token is ignored: it may be of a daemon that is gone, or of another home. The daemon's
+// own is not looked for here, so nothing on the socket is the window.
+func nameThread(caps *capability.Registry, next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if got, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer "); ok {
+			if id, thread := caps.Thread(got); thread {
+				r = r.WithContext(capability.WithCaller(r.Context(), capability.Caller{Thread: id}))
+			}
+		}
+		next.ServeHTTP(w, r)
 	})
 }
 

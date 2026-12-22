@@ -118,7 +118,7 @@ export async function sendFeedback(d: FeedbackDraft, action: "changes" | "commen
     if (!latest || latest.version !== d.version || versionKey(latest) !== versionKey(d)) throw new Error("The saved result changed. Reopen Preview to check it.");
     const task = checkedTask(d);
     const result = await runCommandForResult(THREAD_COMMANDS.send, {
-      id: d.threadId, ...feedbackMessage(task, d, action), ...(attachments.length && { attachments: attachments.join(",") }),
+      id: d.threadId, ...feedbackMessage(task, d, action), ...(attachments.length && { attachments: attachments.join("\n") }),
     }, { ctx: threadContext(d.threadId), quiet: true });
     if (!result) throw new Error("Feedback wasn’t sent. Try again.");
   } catch (err) {

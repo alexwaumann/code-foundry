@@ -46,7 +46,7 @@ func TestThemeAsk(t *testing.T) {
 	if _, err := reg.Invoke(context.Background(), command.Context{}, "theme.set-dark", map[string]string{"theme": "ocean-dusk"}); err != nil {
 		t.Fatal(err)
 	}
-	gui := command.Context{ActiveView: "themes"}
+	gui := command.Context{Window: true, ActiveView: "themes"}
 	tests := []struct {
 		name    string
 		uctx    command.Context

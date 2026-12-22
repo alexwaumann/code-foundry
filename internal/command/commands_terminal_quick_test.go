@@ -78,7 +78,7 @@ func TestTerminalNewOpensATab(t *testing.T) {
 		{name: "a thread's shell from the app", verb: "terminal.new", uctx: fromApp, pane: "p-right", thread: threadA, focused: true},
 		{name: "a thread's shell from the thread", verb: "terminal.new", uctx: command.Context{Origin: command.OriginCLI, ActiveThreadID: threadA},
 			pane: "p-right", thread: threadA},
-		{name: "a worktree's shell", verb: "terminal.new", uctx: command.Context{ActiveView: "projects", ActiveWorktreePath: "/w"},
+		{name: "a worktree's shell", verb: "terminal.new", uctx: command.Context{Window: true, ActiveView: "projects", ActiveWorktreePath: "/w"},
 			pane: "p-left", focused: true},
 		{name: "a free shell", verb: "terminal.new-free", uctx: fromCLI, pane: "p-left", focused: true},
 		{name: "a free shell from a thread", verb: "terminal.new-free", uctx: fromThread, pane: "p-left"},

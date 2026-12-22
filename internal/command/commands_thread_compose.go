@@ -35,8 +35,8 @@ func WithLayout(l layoutstore.Store) ThreadLifecycleOption {
 
 // composeArg is thread.new's and thread.new-like's --compose.
 var composeArg = ArgSpec{
-	Name: "compose", Type: String, ID: TabID,
-	Description: "The composer tab it is sent from (the shell window sets it): the thread's tab takes its place, in its space" + IDHelp,
+	Name: "compose", Type: String, ID: TabID, Internal: ForWindow,
+	Description: "The composer tab it is sent from: the thread's tab takes its place, in its space" + IDHelp,
 }
 
 // checkComposer refuses --compose naming no composer tab, before the thread is made.

@@ -62,8 +62,8 @@ type FileExportResult struct {
 }
 
 // exportReplacesArg is what the confirmation binds: the file the user agreed to replace.
-var exportReplacesArg = ArgSpec{Name: "replaces", Type: String,
-	Description: "Set by the confirmation: the file you were asked to replace; it refuses if that file changed by then (--yes alone replaces what is there)"}
+var exportReplacesArg = ArgSpec{Name: "replaces", Type: String, Internal: ForQuestion,
+	Description: "The file the user was asked to replace: it refuses if that file changed by then. --yes alone replaces what is there"}
 
 // noFileExports is FileExportDeps.Files when nothing backs it.
 type noFileExports struct{}
@@ -144,7 +144,7 @@ func (d FileExportDeps) runExport(ctx context.Context, uctx Context, a Args) (Re
 	case replaces != "":
 		size, modified, ok := parseExportStamp(replaces)
 		if !ok {
-			return Result{}, InvalidArg(exportReplacesArg.Name, "is set by the confirmation; leave it out")
+			return Result{}, InvalidArg(exportReplacesArg.Name, "argument %q names no file that was asked about", exportReplacesArg.Name)
 		}
 		w.Replace = &ExportTarget{Path: c.target.Path, Exists: true, Size: size, ModifiedAt: modified}
 	case ConfirmedIn(ctx) && !uctx.Unnamed():

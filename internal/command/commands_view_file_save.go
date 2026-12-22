@@ -15,14 +15,15 @@ import (
 // for the chord, the palette and the keybindings page.
 func (d ViewDeps) fileSaveCommand() Command {
 	return Command{
+		Internal:    ForWindow,
 		Name:        "file.save",
 		JSON:        NoJSON,
 		Title:       "Save File",
-		Description: "Save the file being edited in the focused File tab. Only from the window: refused from the CLI.",
+		Description: "Save the file being edited in the focused File tab.",
 		Category:    "View",
 		Keybindings: []string{"cmd+s"},
 		Run: func(context.Context, Context, Args) (Result, error) {
-			return Result{}, fmt.Errorf("file.save: %w: only the user can save a draft, from the window", ErrUnavailable)
+			return Result{}, fmt.Errorf("file.save: %w: the window saves the draft itself", ErrUnavailable)
 		},
 	}
 }

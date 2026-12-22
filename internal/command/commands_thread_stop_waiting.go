@@ -54,8 +54,8 @@ func StopWaitingMessage(res *v1.StopThreadWaitingResponse) string {
 
 // shownArg binds the yes to the shells the question named (Command.BindConfirm): their
 // task ids, comma-separated. The CLI's --yes leaves it empty: it asked for no list.
-var shownArg = ArgSpec{Name: "shown-digest", Type: String, Description: "Set by the confirmation: the task ids of the shells you were shown; " +
-	"it refuses if another one runs by then (--yes alone stops what runs)"}
+var shownArg = ArgSpec{Name: "shown-digest", Type: String, Internal: ForQuestion, Description: "The task ids of the shells the user was shown: " +
+	"it refuses if another one runs by then. --yes alone stops what runs"}
 
 // noShellsShown binds a yes to no shell: the shells changed between the question and its
 // binding, so any that runs refuses.

@@ -299,7 +299,7 @@ func TestFileExportReplaceAsks(t *testing.T) {
 		a := maps.Clone(args)
 		a["replaces"] = "anything"
 		_, err := h.reg.Invoke(ctx, exportPage, "file.export", a, command.Confirmed(true))
-		if !strings.Contains(fmtErr(err), "set by the confirmation") {
+		if !strings.Contains(fmtErr(err), `argument "replaces" is the app's own`) {
 			t.Fatalf("err = %v", err)
 		}
 	})

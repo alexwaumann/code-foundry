@@ -154,7 +154,7 @@ func (l layout) paneCommands() []Command {
 				if err != nil {
 					return Result{}, err
 				}
-				return layoutResult(uctx, c, fmt.Sprintf("closed pane %s (%s)", p.ID, plural(len(c.Result.Closed), "tab"))+nextMessage(c.Result)), nil
+				return layoutResult(uctx, c, fmt.Sprintf("closed pane %s (%s)", p.ID, plural(len(c.Result.Closed), "tab"))), nil
 			},
 		},
 		{
@@ -193,12 +193,14 @@ func (l layout) paneCommands() []Command {
 	return cmds
 }
 
-// dirArgs are a direction verb's args: the pane it goes from and, when the caller resolved
-// it from what it renders, the neighbour.
+// dirArgs are a direction verb's args: the pane it goes from and, from the window, which
+// resolved it from what it renders, the neighbour.
 func dirArgs(what string) []ArgSpec {
+	neighbour := paneIDArg("to", "The neighbour in the frame that the window draws (default: the one in the stored layout)")
+	neighbour.Internal = ForWindow
 	return []ArgSpec{
 		paneIDArg("pane", "The pane to "+what+" from (default: the focused one; from inside a thread, required)"),
-		paneIDArg("to", "The neighbour, when the caller has resolved it (the app, from the frame it draws); default: the neighbour in the stored layout"),
+		neighbour,
 	}
 }
 

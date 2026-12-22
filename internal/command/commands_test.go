@@ -73,10 +73,10 @@ func TestAvailability(t *testing.T) {
 		{"terminal.open", command.Context{}, true},
 		{"ui.notify", command.Context{}, true},
 		{"usage.show", command.Context{}, true},
-		{"usage.show", command.Context{ActiveView: "thread"}, false},
-		{"view.usage", command.Context{ActiveView: "thread"}, true},
+		{"usage.show", command.Context{Window: true, ActiveView: "thread"}, false},
+		{"view.usage", command.Context{Window: true, ActiveView: "thread"}, true},
 		{"terminal.new", command.Context{}, true}, // the CLI (no view): owner from --cwd
-		{"terminal.new", command.Context{ActiveView: "pullrequests"}, false},
+		{"terminal.new", command.Context{Window: true, ActiveView: "pullrequests"}, false},
 		{"terminal.new", command.Context{ActiveThreadID: "s1"}, true},
 		{"terminal.close", command.Context{}, false},
 		{"terminal.close", command.Context{ActiveTerminalID: "t1"}, true},
@@ -84,12 +84,12 @@ func TestAvailability(t *testing.T) {
 		{"terminal.kill", command.Context{ActiveTerminalID: "t1"}, true},
 		{"terminal.remove", command.Context{ActiveTerminalID: "t1"}, true},
 		{"terminal.find", command.Context{}, true}, // the CLI (no view): windows decide
-		{"terminal.find", command.Context{ActiveView: "thread", ActiveThreadID: "s1"}, false},
-		{"terminal.find", command.Context{ActiveView: "thread", ActiveThreadID: "s1", ActiveTerminalID: "t1"}, true},
-		{"terminal.find.next", command.Context{ActiveView: "projects", ActiveTerminalID: "t1"}, true},
-		{"terminal.find.previous", command.Context{ActiveView: "projects"}, false},
+		{"terminal.find", command.Context{Window: true, ActiveView: "thread", ActiveThreadID: "s1"}, false},
+		{"terminal.find", command.Context{Window: true, ActiveView: "thread", ActiveThreadID: "s1", ActiveTerminalID: "t1"}, true},
+		{"terminal.find.next", command.Context{Window: true, ActiveView: "projects", ActiveTerminalID: "t1"}, true},
+		{"terminal.find.previous", command.Context{Window: true, ActiveView: "projects"}, false},
 		{"page.find", command.Context{}, true},
-		{"page.find", command.Context{ActiveView: "prs"}, true}, // a page is in any view: the window knows
+		{"page.find", command.Context{Window: true, ActiveView: "prs"}, true}, // a page is in any view: the window knows
 		{"project.add", command.Context{}, true},
 		{"project.unregister", command.Context{}, false},
 		{"project.unregister", command.Context{ActiveProjectID: "r1"}, true},
@@ -115,8 +115,8 @@ func TestAvailability(t *testing.T) {
 		{"worktree.open.editor", command.Context{ActiveProjectID: "plain", ActiveWorktreePath: "/plain"}, true},
 		{"thread.new", command.Context{ActiveProjectID: "plain", ActiveWorktreePath: "/plain"}, true},
 		// The composer may target no project at all (thread.new --no-project).
-		{"thread.new", command.Context{ActiveView: "compose"}, true},
-		{"thread.new", command.Context{ActiveView: "prs"}, false},
+		{"thread.new", command.Context{Window: true, ActiveView: "compose"}, true},
+		{"thread.new", command.Context{Window: true, ActiveView: "prs"}, false},
 		{"terminal.new", command.Context{ActiveProjectID: "plain", ActiveWorktreePath: "/plain"}, true},
 	}
 	for _, tt := range tests {

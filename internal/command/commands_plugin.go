@@ -60,8 +60,8 @@ func RegisterPlugin(r *Registry, b PluginBackend) error {
 	nameArg := ArgSpec{Name: "name", Type: String, Required: true, Positional: true, Description: "Plugin name (code-foundry plugin list)"}
 	followArg := ArgSpec{Name: "follow", Type: Bool, CLIOnly: true, Description: "CLI: keep printing new log lines until interrupted (text, so not with --json)"}
 	// consentArg binds the consent to the text the prompt showed (Command.BindConfirm).
-	consentArg := ArgSpec{Name: "consent-digest", Type: String, Description: "Set by the consent prompt: the digest of the " +
-		"text you were shown; enabling refuses if the plugin is another one by then (--yes alone consents to it as it is)"}
+	consentArg := ArgSpec{Name: "consent-digest", Type: String, Internal: ForQuestion, Description: "The digest of the text the user was " +
+		"shown: enabling refuses if the plugin is another one by then. --yes alone consents to it as it is"}
 	return r.RegisterAll(
 		Command{
 			Name:      "plugin.list",

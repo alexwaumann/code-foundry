@@ -29,7 +29,7 @@ func TestWorkspaceOpenEditor(t *testing.T) {
 	}{
 		{name: "a synthetic workspace: its managed dir", args: map[string]string{"workspace": "shop", "app": vscode}, want: "/workspaces/w-1"},
 		{name: "a rooted one by name in any case: its root", args: map[string]string{"workspace": "MONO", "app": vscode}, want: "/Users/me/mono"},
-		{name: "the active workspace", ctx: command.Context{ActiveWorkspaceID: "w-2", ActiveView: "projects"}, args: map[string]string{"app": vscode}, want: "/Users/me/mono"},
+		{name: "the active workspace", ctx: command.Context{ActiveWorkspaceID: "w-2", Window: true, ActiveView: "projects"}, args: map[string]string{"app": vscode}, want: "/Users/me/mono"},
 		{name: "the open fails", args: map[string]string{"workspace": "shop", "app": vscode}, op: &v1.GitOp{State: v1.GitOpState_GIT_OP_STATE_FAILED, Title: "Open w-1 in VS Code", Summary: "open: exit status 1"}, wantCode: connect.CodeUnknown},
 		{name: "an app that is not an installed editor", args: map[string]string{"workspace": "shop", "app": "com.apple.Terminal"}, wantErr: command.ErrInvalidArgs},
 		{name: "unknown workspace", args: map[string]string{"workspace": "nope", "app": vscode}, wantCode: connect.CodeNotFound},

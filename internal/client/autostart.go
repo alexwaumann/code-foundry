@@ -35,6 +35,9 @@ type ConnectOptions struct {
 	// answers; it never starts one, since the endpoint names a daemon that is already
 	// running (a new one would listen on another port with another token).
 	Endpoint *Endpoint
+	// Token, without an Endpoint, goes with every call over the Unix socket: which thread asks
+	// (EnvToken in a thread's action run).
+	Token string
 }
 
 const probeTimeout = time.Second
@@ -74,7 +77,7 @@ func Connect(ctx context.Context, p paths.Paths, opts ConnectOptions) (*Client, 
 	if opts.Logger == nil {
 		opts.Logger = slog.Default()
 	}
-	c := New(p)
+	c := newNamed(p, opts.Token)
 	if c.alive(ctx) {
 		return c, nil
 	}

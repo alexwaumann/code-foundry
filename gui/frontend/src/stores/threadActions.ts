@@ -202,7 +202,7 @@ export async function sendThreadDraft(threadId: string, emberFocus?: EmberFocusT
     ).trim();
     if (!text && attachments.length === 0) throw new Error(NOTHING_TO_SEND);
     const args: Record<string, string> = { id: threadId, text };
-    if (attachments.length > 0) args.attachments = attachments.join(",");
+    if (attachments.length > 0) args.attachments = attachments.join("\n");
     // The composer's own text, so the message's bubble draws the same tags (only when it
     // has any: without tags it is the text itself).
     const composer = sentComposerText(cur.text, (id) => sent.findIndex((a) => a.id === id), cite).trim();
@@ -250,7 +250,7 @@ export async function sendThreadDraft(threadId: string, emberFocus?: EmberFocusT
 export async function resendThreadMessage(threadId: string, m: SentMessage, draftKey = threadDraftKey(threadId)): Promise<boolean> {
   const current = draftLifetime(draftKey);
   const args: Record<string, string> = { id: threadId, text: m.text };
-  if (m.attachments.length > 0) args.attachments = m.attachments.join(",");
+  if (m.attachments.length > 0) args.attachments = m.attachments.join("\n");
   if (m.composerText && m.composerText !== m.text) args["composer-text"] = m.composerText;
   const release = holdFailedNotice(threadId);
   try {

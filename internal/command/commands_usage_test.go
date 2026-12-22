@@ -57,7 +57,7 @@ func TestUsageShow(t *testing.T) {
 			}
 		})
 	}
-	if _, err := reg.Invoke(context.Background(), command.Context{ActiveView: "thread"}, "usage.show", nil); err == nil {
+	if _, err := reg.Invoke(context.Background(), command.Context{Window: true, ActiveView: "thread"}, "usage.show", nil); err == nil {
 		t.Error("usage.show ran from the GUI; it is the CLI's (the palette has view.usage)")
 	}
 	_, err := reg.Invoke(context.Background(), command.Context{}, "usage.show", map[string]string{"all": "true", "thread": "s-1"})

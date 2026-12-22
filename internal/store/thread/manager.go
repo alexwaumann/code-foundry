@@ -134,11 +134,14 @@ type Options struct {
 	// the thread and, for threads that are gone, at New.
 	PageStorageRoot string
 	// Env entries ("KEY=VALUE") are added to every claude process's environment
-	// (Create, a start, Fork). The daemon passes its loopback endpoint and token so
-	// the CLI inside a thread reaches it without the Unix socket. Every process also
-	// gets its own thread's id as paths.EnvThread (CODE_FOUNDRY_THREAD), which the CLI
-	// sends as its default --context-thread.
+	// (Create, a start, Fork). The daemon passes its loopback endpoint so the CLI inside a
+	// thread reaches it without the Unix socket. Every process also gets its own thread's
+	// id as paths.EnvThread (CODE_FOUNDRY_THREAD), which the CLI sends as its default
+	// --context-thread.
 	Env []string
+	// Token, when set, is what the daemon knows the processes of a thread by ("" for one of no
+	// thread), which they get as paths.EnvToken: the CLI sends it, and can name no other thread.
+	Token func(threadID string) string
 	// WorktreeCreated, when set, is called after Create made a new worktree for a thread
 	// (CreateOptions.NewWorktree) and the thread has started. It must not block: the
 	// daemon runs the project's on-worktree-create actions from it in the background.
@@ -1201,6 +1204,15 @@ func (m *Manager) spawn(ctx context.Context, id string, l launch) error {
 	return nil
 }
 
+// daemonEnv is how a process of the thread called id ("" for one of no thread) reaches the daemon.
+func (m *Manager) daemonEnv(id string) []string {
+	env := slices.Clone(m.opts.Env)
+	if m.opts.Token != nil {
+		env = append(env, paths.EnvToken+"="+m.opts.Token(id))
+	}
+	return env
+}
+
 // claudeCommand is the argv and environment of a claude spawn for s: its model,
 // effort and permission mode, --add-dir for the skills dir, the spawn extras' dirs
 // (plugins), the attachments dir, its pages dir, a referenced workspace's managed dir,
@@ -1224,7 +1236,7 @@ func (m *Manager) claudeCommand(ctx context.Context, s Thread, l launch, g grant
 		// First, so the skills load whatever else is added (docs/notes/agent-skills.md).
 		sa.addDirs = append(sa.addDirs, m.opts.SkillsDir)
 	}
-	env = append(slices.Clip(m.opts.Env), paths.EnvThread+"="+s.ID)
+	env = append(m.daemonEnv(s.ID), paths.EnvThread+"="+s.ID)
 	// Its own TMPDIR, before the workspace's and the thread's own env, which may set
 	// another (childcontext.go); plugins cannot (a reserved name).
 	env = append(env, m.tmpEnv(s.ID)...)

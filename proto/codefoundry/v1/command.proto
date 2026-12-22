@@ -6,7 +6,9 @@ package codefoundry.v1;
 // The palette, keybindings, and CLI verbs are all generated from List.
 service CommandService {
   // List returns commands available in the given context (all commands when
-  // include_unavailable is set, with `available` filled in).
+  // include_unavailable is set, with `available` filled in). What only the app's window may
+  // use (Command.internal, ArgSpec.internal) is listed for the window, which the daemon
+  // knows by the token of the call.
   rpc List(ListCommandsRequest) returns (ListCommandsResponse) {}
   // Invoke runs a command with string-encoded args.
   rpc Invoke(InvokeCommandRequest) returns (InvokeCommandResponse) {}
@@ -103,6 +105,9 @@ message ArgSpec {
   // The last positional arg takes every bare word left on the CLI, joined by spaces
   // (`code-foundry memory add always open PRs as drafts`).
   bool rest = 14;
+  // Only the app's window sets the arg (its composer's text): List has it for no other
+  // caller, and Invoke refuses it from one.
+  bool internal = 15;
 }
 
 message Command {
@@ -132,6 +137,9 @@ message Command {
   // The agents' command index leaves it out: a control of the GUI or the user's own, with
   // no use to a model. The CLI, --help and daemon.capabilities still have it.
   bool no_index = 11;
+  // The command is the app's own: List has it for the window alone, which keeps it from the
+  // pages it shows, and Invoke refuses it from anybody else.
+  bool internal = 12;
 }
 
 message ListCommandsRequest {
@@ -200,7 +208,8 @@ message ConfirmationRequired {
   // declining leaves nothing done, and the CLI's --yes fails with the message.
   InvokeCommandResponse declined = 5;
   // Set on a command's own (first) confirmation when its yes must stay bound to what
-  // was shown (plugin consent: {"consent-digest": "<digest of the message>"}). If the
+  // was shown (plugin consent). The values are the daemon's, sealed: hand them back as they
+  // are. If the
   // user agrees, invoke again with these args merged over the original ones and
   // confirmed set; unlike args it is not a second stage, so the command's own presenter
   // still asks. A client applies them only to the command it invoked. The CLI's --yes
