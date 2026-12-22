@@ -76,12 +76,12 @@ func (h *Host) Invoke(ctx context.Context, command string, args map[string]strin
 
 // InvokeAsk runs a command that may ask the user first (Confirm): instead of failing
 // with CodeConfirmationRequired, the host hands it to the GUI, which shows the
-// command's own confirm dialog. The result's JSON is then an AskedResult, and the command
-// runs once the user says yes. A plugin that has to know follows what the command changes
+// command's own confirm dialog. The result then has Asked, and the command runs once the user
+// says yes. A plugin that has to know follows what the command changes
 // with Watch (thread.get for thread.archive): nothing tells it of a user who says no.
 // Without a GUI connected it fails like Invoke.
-func (h *Host) InvokeAsk(ctx context.Context, command string, args map[string]string, uctx UiContext) (CommandResult, error) {
-	var res CommandResult
+func (h *Host) InvokeAsk(ctx context.Context, command string, args map[string]string, uctx UiContext) (InvokeResult, error) {
+	var res InvokeResult
 	err := h.conn.Call(ctx, MethodHostInvoke, InvokeParams{Command: command, Args: args, Context: uctx, Confirm: ConfirmAsk}, &res)
 	return res, err
 }
@@ -111,7 +111,7 @@ func (h *Host) SetEnvironment(ctx context.Context, env Environment) (Environment
 	return res, err
 }
 
-// Toast shows a short message (ToastSuccess, ToastInfo, ToastAttention, ToastError) in
+// Toast shows a short message (ToastSuccess, ToastInfo, ToastWarning, ToastError) in
 // the app's toaster, in every window. The text is the toast's title: keep it short.
 func (h *Host) Toast(level ToastLevel, text string) error {
 	return h.conn.Notify(MethodViewToast, ToastParams{Level: level, Text: text})

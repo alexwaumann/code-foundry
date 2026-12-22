@@ -28,18 +28,20 @@ function Pill({ pill, className }: { pill: { label: string; tone: Tone }; classN
   );
 }
 
+const NO_NAMES: string[] = [];
+
 /**
  * What a plugin adds to new threads: env, PATH, add-dirs, who gets it. New shells get the
  * env and PATH too; a running thread says so in its header until restarted
  * (docs/notes/plugins-env-restart.md).
  */
 function EnvSummary({ env }: { env: PluginEnvironmentView }) {
-  const names = useProjectsStore(useShallow((s) => env.projects.map((id) => s.byId[id]?.name ?? id)));
+  const names = useProjectsStore(useShallow((s) => env.scope?.projects.map((id) => s.byId[id]?.name ?? id) ?? NO_NAMES));
   const empty = env.env.length === 0 && env.pathPrepend.length === 0 && env.addDirs.length === 0;
   if (empty && env.issues.length === 0) return null;
   return (
     <div className="flex min-w-0 flex-col gap-1 rounded-md border border-cf-border px-3 py-2" data-testid="plugin-env">
-      <p className="text-caption-sm">New threads in {scopeWords(names, env.noProject)} get:</p>
+      <p className="text-caption-sm">New threads in {scopeWords(env.scope && { names, noProject: env.scope.noProject })} get:</p>
       <ul className="flex min-w-0 flex-col gap-0.5 font-mono text-caption-sm text-cf-text">
         {env.env.map((k) => (
           <li key={k} className="truncate">

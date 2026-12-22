@@ -113,6 +113,11 @@ func (a *actor) notificationWithdraw(ctx context.Context, params json.RawMessage
 func (a *actor) checkNotification(method string, n pluginsdk.Notification) error {
 	pl, _ := a.m.Snapshot().Plugin(a.name)
 	for i, act := range n.Actions {
+		// ConfirmNever is not for a button: the user is there to be asked.
+		if !slices.Contains([]pluginsdk.Confirm{"", pluginsdk.ConfirmAsk, pluginsdk.ConfirmYes}, act.Confirm) {
+			return pluginsdk.NewError(pluginsdk.CodeInvalidParams, "%s: action %d: confirm is %q or %q, not %q",
+				method, i+1, pluginsdk.ConfirmAsk, pluginsdk.ConfirmYes, act.Confirm)
+		}
 		if act.Kind != pluginsdk.ActionCommand {
 			continue
 		}

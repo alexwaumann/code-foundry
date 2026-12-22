@@ -94,7 +94,6 @@ type hostFact func(e *factEnv) value
 
 // hostFacts are the facts every predicate can read. Adding one is an entry here.
 var hostFacts = map[string]hostFact{
-	"view": func(e *factEnv) value { return optString(e.uctx.ActiveView) },
 	// thread: a thread is active (and known).
 	"thread":        func(e *factEnv) value { _, ok := e.thread(); return boolValue(ok) },
 	"thread.id":     func(e *factEnv) value { t, _ := e.thread(); return optString(t.ID) },
@@ -103,7 +102,10 @@ var hostFacts = map[string]hostFact{
 	"thread.branch": func(e *factEnv) value { t, _ := e.thread(); return optString(t.Branch) },
 	// thread.pr: the thread has a pull request.
 	"thread.pr": func(e *factEnv) value { t, _ := e.thread(); return boolValue(len(t.PullRequests) > 0) },
-	"thread.pr.url": func(e *factEnv) value {
+	// thread.pr.url, .number and .repo: that of its first one, always of the same.
+	"thread.pr.url": func(e *factEnv) value { pr, _ := e.pullRequest(); return optString(pr.URL) },
+	// thread.pr.urls: those of all of them, the first one first.
+	"thread.pr.urls": func(e *factEnv) value {
 		t, _ := e.thread()
 		urls := make([]string, len(t.PullRequests))
 		for i, p := range t.PullRequests {

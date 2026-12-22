@@ -53,7 +53,7 @@ var secretKeyPattern = regexp.MustCompile(`^[A-Za-z0-9._-]{1,128}$`)
 // before the security CLI, whatever the caller checked (the account is also part of the
 // command line Set writes to `security -i`, where a space or a newline would be syntax).
 func keychainAccount(plugin, key string) (string, error) {
-	if !registry.ValidName(plugin) {
+	if !registry.InstalledName(plugin) {
 		return "", fmt.Errorf("keychain: %q is not a plugin name", plugin)
 	}
 	if !secretKeyPattern.MatchString(key) {

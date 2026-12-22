@@ -93,7 +93,7 @@ export function pillStep(w: PillWidths, available: number): PillStep {
 export type PillSnooze =
   | { kind: "snoozed"; until: number }
   | { kind: "saved" }
-  | { kind: "event"; eventKind: "pull-request" | "plugin"; waitingFor: string }
+  | { kind: "event"; eventKind: "pr" | "plugin"; waitingFor: string }
   | { kind: "woken"; at: number | null; by?: string };
 
 /** "Snooze ended 5m ago", or "Snooze ended" when the time is not known. */

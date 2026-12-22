@@ -1,6 +1,6 @@
 #!/bin/sh
 # release.sh publishes the GitHub release v<version>: it checks the tag against
-# plugin.json's version, tests, builds the tarballs and SHA256SUMS (make dist), creates
+# plugin.json's version, tests, builds the tarballs and checksums.txt (make dist), creates
 # the release with them, then writes the registry entry (make registry-entry).
 # `make release` runs it, by hand or from .github/workflows/release.yml:
 #
@@ -33,10 +33,10 @@ make dist
 
 notes="${display:-$name} $tag for Code Foundry: one tarball per Mac architecture (manifest, executable and any packaged UI) and their SHA-256 sums."
 if [ -n "${DRY_RUN:-}" ]; then
-	echo "release: dry run; would run: gh release create $tag --verify-tag dist/*.tar.gz dist/SHA256SUMS, then make registry-entry"
+	echo "release: dry run; would run: gh release create $tag --verify-tag dist/*.tar.gz dist/checksums.txt, then make registry-entry"
 	exit 0
 fi
 repo=${REPO:-${GITHUB_REPOSITORY:-$(gh repo view --json nameWithOwner -q .nameWithOwner)}}
 # --verify-tag: the tag must be on GitHub already (pushed), never made here from main.
-gh release create "$tag" dist/*.tar.gz dist/SHA256SUMS -R "$repo" --verify-tag --title "$tag" --notes "$notes"
+gh release create "$tag" dist/*.tar.gz dist/checksums.txt -R "$repo" --verify-tag --title "$tag" --notes "$notes"
 make registry-entry REPO="$repo"

@@ -31,7 +31,7 @@ const W = "/src/web.wt/feat";
 const KEY = "thread:s-1";
 const target = (o: Partial<DiffTarget> = {}): DiffTarget => ({ project: "web", worktree: W, base: DEFAULT_BASE, head: DEFAULT_HEAD, file: "", oldPath: "", own: true, ...o });
 const surface = (id: string, provides: string, scope: string) => ({ id, title: "Changes", kind: `plugin.reader.${id}`, provides, scope, when: "", icon: "", showCommand: "" });
-const reader = { name: "reader", displayName: "Reader", enabled: true, state: "running", needsConsent: false, surfaces: [surface("diff", "diff", "worktree"), surface("pr-diff", "pull-request-diff", "pr")] } as unknown as PluginView;
+const reader = { name: "reader", displayName: "Reader", enabled: true, state: "running", needsConsent: false, surfaces: [surface("diff", "diff", "worktree"), surface("pr-diff", "pr-diff", "pr")] } as unknown as PluginView;
 
 const messages: Record<string, unknown>[] = [];
 const mounts = () => messages.filter((m) => m.type === "mount").map((m) => m.id as string);

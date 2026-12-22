@@ -8,7 +8,7 @@
 import { goReadValue } from "./goJson";
 import { goQuote } from "./invoke";
 import { displayName, manifest, type Manifest } from "./pluginManifests";
-import { foreignManifest, parseManifest, PROTOCOL, validateManifest } from "./pluginValidate";
+import { foreignManifest, needsNewer, parseManifest, PROTOCOL, validateManifest } from "./pluginValidate";
 
 /** What is at a plugin's folder: nothing (the link dangles), a folder without plugin.json, the seeded manifest, or a plugin.json written on the mock disk. */
 export type PluginSource = "gone" | "nomanifest" | "seed" | { text: string };
@@ -28,11 +28,15 @@ function jsonError(data: Uint8Array): string {
  * LoadManifest of plugin.json's text, then discover's folder-name check: the manifest Go
  * keeps (empty when the JSON did not parse) and the entry's load error ("" when valid).
  */
-export function loadManifest(text: string, dirName: string): { m: Manifest; err: string; warnings: string[]; needs?: UpdateNeed; forAuthor?: string } {
-  const foreign = jsonError(new TextEncoder().encode(text)) ? null : foreignManifest(text);
+export function loadManifest(text: string, dirName: string, host: string): { m: Manifest; err: string; warnings: string[]; needs?: UpdateNeed; forAuthor?: string } {
+  const foreign = jsonError(new TextEncoder().encode(text)) ? null : foreignManifest(text, host);
   if (foreign) {
     const m = manifest({ ...(foreign as Partial<Manifest>), name: foreign.name ?? "", version: foreign.version ?? "", protocol: foreign.protocol ?? 0, exec: foreign.exec ?? [] });
-    const e = protocolError(displayName(m) || dirName, m.version, m.protocol ?? 0);
+    const name = displayName(m) || dirName;
+    if ((m.protocol ?? 0) >= PROTOCOL && needsNewer(m.minHostVersion, host)) {
+      return { m, err: hostError(name, m.version, m.minHostVersion ?? "", host), warnings: [], needs: "app" };
+    }
+    const e = protocolError(name, m.version, m.protocol ?? 0);
     return { m, err: e.err, warnings: [], needs: e.needs, forAuthor: e.forAuthor };
   }
   const r = readManifest(text);
@@ -40,6 +44,9 @@ export function loadManifest(text: string, dirName: string): { m: Manifest; err:
   if (r.m.name !== dirName) return { ...r, err: `manifest: the directory is ${goQuote(dirName)} but plugin.json names ${goQuote(r.m.name)}` };
   return r;
 }
+
+/** HostVersionError: a version that needs a newer Code Foundry. */
+export const hostError = (name: string, version: string, min: string, host: string) => `${name} ${version} needs Code Foundry ${min} or newer; this is ${host}`;
 
 /** What has to be updated before a plugin runs (plugin.UpdateNeed). */
 export type UpdateNeed = "plugin" | "app";

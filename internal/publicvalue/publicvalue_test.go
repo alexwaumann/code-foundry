@@ -75,6 +75,7 @@ func TestStoredWords(t *testing.T) {
 	for stored, want := range map[string]string{
 		"checks_done": "checks-done", "TIMED_OUT": "timed-out", "daemon stopped": "daemon-stopped", "needs attention": "attention",
 		"canceled": "cancelled", "followup": "follow-up", "needs": "attention", "merged": "merged", "": "",
+		"pull_request": "pr", "pull-request": "pr",
 	} {
 		if got := publicvalue.Word(stored); got != want {
 			t.Errorf("%q is %q, want %q", stored, got, want)

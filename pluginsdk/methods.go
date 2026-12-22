@@ -95,7 +95,7 @@ var methods = []Method{
 
 	// Plugin → host.
 	{Name: MethodLog, Notification: true, Params: of[LogParams]()},
-	{Name: MethodHostInvoke, Params: of[InvokeParams](), Result: of[CommandResult]()},
+	{Name: MethodHostInvoke, Params: of[InvokeParams](), Result: of[InvokeResult]()},
 	{Name: MethodSecretGet, Params: of[SecretKeyParams](), Result: of[SecretGetResult]()},
 	{Name: MethodSecretSet, Params: of[SecretSetParams]()},
 	{Name: MethodSecretDelete, Params: of[SecretKeyParams]()},

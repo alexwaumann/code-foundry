@@ -43,15 +43,14 @@ res, err := h.Invoke(ctx, "thread.send", map[string]string{"text": "The deploy f
 - A command that asks the user first (destructive ones; shown with `--yes`) fails with
   -32003 `CodeConfirmationRequired`. Two other calls say what becomes of the question:
   `h.InvokeAsk(...)` hands it to the GUI, which shows the command's own confirm
-  dialog; it answers at once with `res.JSON = {"asked": true, "windows": N, "receivers":
-  M}` (app windows open; streams that got it, CLI ones too) and
-  fails like Invoke when no window is open. Learn the outcome by watching what the command
+  dialog; it answers at once, with `res.Asked` set (`Windows` is how many app windows are
+  open), and fails like Invoke when no window is open. Learn the outcome by watching what the command
   changes (`reads.md`): a "no" changes nothing.
   `h.InvokeYes(...)` answers it, as the CLI's `--yes` does, and the command runs at once.
 - **When to say yes**: the user took a clear step for exactly this already, such as your
   button that says "Merge now", or told the plugin not to ask. Otherwise use InvokeAsk, so
   the app's dialog says what is about to happen. The same yes goes on a notification's
-  button (`Yes: true`). It answers the command's own question and no
+  button (`Confirm: pluginsdk.ConfirmYes`). It answers the command's own question and no
   other: a second one, about uncommitted work that a removal would delete, fails with -32003
   and its `data.args` (`force`), and an error that the target changed stays one. The host
   logs each question it skipped with the plugin's name.
@@ -121,7 +120,7 @@ gone, err := h.WithdrawNotification(ctx, "deploy-prod") // what it reported is o
   Disabling or uninstalling the plugin withdraws them all; a restart or update keeps them.
 - **Actions**: at most three buttons, the first the primary. `CommandAction` runs one of
   this plugin's manifest commands with args it declares, as the palette does (its
-  `confirm` asks first, unless the action has `Yes`; it gets no thread or project, so the args say what it is about);
+  `confirm` asks first, unless the action has `Confirm: ConfirmYes`; it gets no thread or project, so the args say what it is about);
   `SendAction` sends text to a thread; `StartAction` starts a thread with a prompt;
   `OpenAction` opens a URL. Command, send and start resolve the notification, open does
   not; `Resolves` overrides. Dismiss, Snooze and the thread's link are the host's, on
@@ -172,7 +171,7 @@ res, err := h.SetEnvironment(ctx, pluginsdk.Environment{
 	Env:         map[string]string{"ACME_API": "https://api.acme.dev"},
 	PathPrepend: []string{"~/.acme/bin"},
 	AddDirs:     []string{"~/acme/shared-docs"},
-	Scope:       &pluginsdk.EnvironmentScope{Projects: []string{projectID}, NoProject: false},
+	Scope:       &pluginsdk.EnvironmentScope{Projects: []string{projectID}},
 })
 for _, issue := range res.Issues { h.Log().Warn("environment", "issue", issue) }
 ```
@@ -195,10 +194,10 @@ for _, issue := range res.Issues { h.Log().Warn("environment", "issue", issue) }
   The same rules apply to a plugin thread's and terminal's own `Env`.
 - `PathPrepend` (prepended to PATH) and `AddDirs` (`--add-dir`, must exist): absolute or
   `~/` paths under the home directory, at most 16 each.
-- `Scope`: nil means threads of every project but not threads without a project;
-  `&pluginsdk.EnvironmentScope{NoProject: true}` is everywhere; `Projects` (project ids)
-  limits it to their threads (a thread with several projects counts if any is listed), and
-  `NoProject` adds threads without a project.
+- `Scope`: left out, every thread gets it. A scope lists exactly the threads that do:
+  `Projects` (project ids) those of these projects (a thread with several projects counts if
+  any is listed), and `NoProject` those without a project. One that lists nothing reaches no
+  thread, and `res.Issues` says so.
 - What breaks a rule is dropped with an issue in `res.Issues`; the rest applies
   (`res.Applied`). Plugins apply in name order: a variable an earlier plugin sets is
   dropped from a later one, with an issue. `code-foundry plugin env <name>` shows the
@@ -317,12 +316,13 @@ list, err := h.Secrets().List(ctx) // names and set times, never values
 - The user sees and deletes them with `code-foundry plugin secrets list|delete <name>`
   (and in Settings). Disabling the plugin keeps them; `uninstall --purge` deletes them.
 
-When the user deletes one, a running plugin gets `secret/changed` `{key, deleted: true}`
-(`Plugin.OnSecretChanged`; not for its own `Delete`): drop what it read from it (a client,
-a cached token) and bring back the form or notice that asks for it. A plugin that was
-not running learns nothing, so still read a secret when you need it and handle "not
+When somebody else saves or deletes one, a running plugin gets `secret/changed` `{key}`, with
+`deleted: true` when it is gone (`Plugin.OnSecretChanged`; not for its own `Set` and
+`Delete`). Drop what you made from the old value (a client, a cached token). After a save,
+read the new one; after a deletion, bring back the form or notice that asks for it. A plugin
+that was not running learns nothing, so still read a secret when you need it and handle "not
 found" rather than caching that it exists. Test it with plugintest's
-`h.DeleteSecret(key)`.
+`h.SetSecret(key, value)` and `h.DeleteSecret(key)`.
 
 ## Request another plugin's credential
 
@@ -361,7 +361,7 @@ toaster (bottom right), in every window, the text as its title.
 `h.ToastIn(instance, level, text)` shows the same toast only to whoever has that
 instance on screen: not inside the surface. The plugin's name is not on a toast, so the
 text has to say what it is about.
-Levels: `ToastSuccess`, `ToastInfo`, `ToastAttention` (the app's warning), `ToastError`;
+Levels: `ToastSuccess`, `ToastInfo`, `ToastWarning`, `ToastError`;
 each tints the card. For a message that should stay with the surface, put it in the model.
 
 `h.ToastWith(pluginsdk.ToastParams{Instance, Level, Text, Description})` adds a

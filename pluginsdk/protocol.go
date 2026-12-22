@@ -40,21 +40,25 @@ const (
 	// plugin's terminals exits (Plugin.OnTerminalExit). The terminal stays, its screen
 	// readable with terminal/read, until the plugin closes it.
 	MethodTerminalExited = "terminal/exited"
-	// MethodSecretChanged (notification): SecretChanged, when the user deleted one of the
-	// plugin's secrets (`plugin secrets delete`, Settings) (Plugin.OnSecretChanged). Not
-	// sent for the plugin's own secret/delete.
+	// MethodSecretChanged (notification): SecretChanged, when one of the plugin's secrets was
+	// saved or deleted by anyone but its own backend (Plugin.OnSecretChanged): the user in the
+	// credential editor of one of its pages, `plugin secrets delete` or Settings, or another
+	// plugin that the user lets replace it. Not sent for the plugin's own secret/set and
+	// secret/delete.
 	MethodSecretChanged = "secret/changed"
 )
 
-// SecretChanged is secret/changed's params: which secret, and that it is gone.
+// SecretChanged is secret/changed's params: which secret has another value, or none.
 type SecretChanged struct {
-	Key     string `json:"key"`
-	Deleted bool   `json:"deleted"`
+	Key string `json:"key"`
+	// Deleted: the secret is gone. Left out when it was saved: read the new value with
+	// secret/get.
+	Deleted bool `json:"deleted,omitempty"`
 }
 
 // Plugin → host methods.
 const (
-	// MethodHostInvoke (request): InvokeParams → CommandResult. Any command but the
+	// MethodHostInvoke (request): InvokeParams → InvokeResult. Any command but the
 	// plugin management ones.
 	MethodHostInvoke = "host/invoke"
 	// MethodLog (notification): LogParams, into the plugin's log.
@@ -142,8 +146,6 @@ type UiContext struct {
 	WorktreePath string `json:"worktreePath,omitempty"`
 	TerminalID   string `json:"terminalId,omitempty"`
 	WorkspaceID  string `json:"workspaceId,omitempty"`
-	// The app's name for the page that a command was run from, such as "thread". No surface gets it.
-	View string `json:"view,omitempty"`
 }
 
 // HostInfo is the host half of InitializeParams.
@@ -168,16 +170,9 @@ type InitializeParams struct {
 	Plugin   PluginInfo `json:"plugin"`
 }
 
-// Narrowing drops manifest contributions the plugin cannot serve right now.
-type Narrowing struct {
-	Surfaces []string `json:"surfaces,omitempty"`
-}
-
 // InitializeResult is the plugin's answer.
 type InitializeResult struct {
-	Protocol     int        `json:"protocol"`
-	Capabilities []string   `json:"capabilities,omitempty"`
-	Narrow       *Narrowing `json:"narrow,omitempty"`
+	Protocol int `json:"protocol"`
 }
 
 // CommandRequest is command/invoke's params: one of the manifest's commands with its
@@ -224,7 +219,7 @@ const (
 	// ConfirmNever: such a command fails with CodeConfirmationRequired.
 	ConfirmNever Confirm = "never"
 	// ConfirmAsk: the host hands it to the GUI, which runs it through its own confirm dialog,
-	// and answers at once with AskedResult as JSON (still CodeConfirmationRequired when no GUI
+	// and answers at once with InvokeResult.Asked (still CodeConfirmationRequired when no GUI
 	// is connected). The command runs once the user says yes. A plugin that has to know follows
 	// what the command changes with Watch: nothing tells it of a user who says no.
 	ConfirmAsk Confirm = "ask"
@@ -234,17 +229,20 @@ const (
 	ConfirmYes Confirm = "yes"
 )
 
-// AskedResult is the JSON of host/invoke's result when a command was handed to the
-// user (Confirm "ask").
+// InvokeResult is host/invoke's answer: what the command returned, or that the user is asked
+// first.
+type InvokeResult struct {
+	CommandResult
+	// Asked, when set, says that the command has not run: the app asks the user about it
+	// (Confirm "ask"), and runs it if they say yes.
+	Asked *AskedResult `json:"asked,omitempty"`
+}
+
+// AskedResult says that a command was handed to the user to confirm.
 type AskedResult struct {
-	// Asked: the GUI shows the command's confirm dialog.
-	Asked bool `json:"asked"`
-	// Windows is how many app windows were open to show it (at least one: with none the
-	// call fails with CodeConfirmationRequired).
+	// Windows is how many app windows were open to show the command's confirm dialog (at
+	// least one: with none the call fails with CodeConfirmationRequired).
 	Windows int `json:"windows"`
-	// Receivers is how many event streams got the request: the windows, but also CLI
-	// events streams. Not a window count.
-	Receivers int `json:"receivers"`
 }
 
 // LogParams is the log notification's params.
@@ -345,18 +343,22 @@ type ContextParams struct {
 }
 
 // Environment is the plugin's contribution to new Claude sessions: env, PATH entries
-// and --add-dir directories, optionally limited to some projects.
+// and --add-dir directories.
 type Environment struct {
 	Env         map[string]string `json:"env,omitempty"`
 	PathPrepend []string          `json:"pathPrepend,omitempty"`
 	AddDirs     []string          `json:"addDirs,omitempty"`
-	Scope       *EnvironmentScope `json:"scope,omitempty"`
+	// Scope says which threads get it. Left out: every thread, with or without a project.
+	Scope *EnvironmentScope `json:"scope,omitempty"`
 }
 
-// EnvironmentScope limits an Environment: empty Projects means every project.
+// EnvironmentScope lists exactly the threads that get an Environment. With one that lists none,
+// no thread gets it, and the answer says so (EnvironmentResult.Issues).
 type EnvironmentScope struct {
-	Projects  []string `json:"projects,omitempty"`
-	NoProject bool     `json:"noProject,omitempty"`
+	// Projects are the ids of the projects whose threads get it.
+	Projects []string `json:"projects,omitempty"`
+	// NoProject: threads without a project get it.
+	NoProject bool `json:"noProject,omitempty"`
 }
 
 // EnvironmentResult is session/setEnvironment's answer.
@@ -369,15 +371,15 @@ type EnvironmentResult struct {
 type ToastLevel string
 
 func (ToastLevel) Values() []string {
-	return []string{string(ToastSuccess), string(ToastInfo), string(ToastAttention), string(ToastError)}
+	return []string{string(ToastSuccess), string(ToastInfo), string(ToastWarning), string(ToastError)}
 }
 
 // The values of ToastLevel.
 const (
-	ToastSuccess   ToastLevel = "success"
-	ToastInfo      ToastLevel = "info"
-	ToastAttention ToastLevel = "attention"
-	ToastError     ToastLevel = "error"
+	ToastSuccess ToastLevel = "success"
+	ToastInfo    ToastLevel = "info"
+	ToastWarning ToastLevel = "warning"
+	ToastError   ToastLevel = "error"
 )
 
 // ToastParams is view/toast's params.
@@ -471,8 +473,8 @@ type ViewUpdateResult struct {
 // and AddDirs like a session environment (reserved keys, paths under home, existing
 // directories) and refuses the call naming each problem.
 type ThreadCreateParams struct {
-	// Title is the thread's name (one line, at most 120 characters).
-	Title string `json:"title"`
+	// Name is the thread's name (one line, at most 120 characters).
+	Name string `json:"name"`
 	// Cwd is where Claude runs: an existing directory under the user's home ("~/" is
 	// expanded). Default: the project's main worktree with Project, else the plugin's
 	// data dir. With Project it must be one of that project's worktrees.
@@ -526,7 +528,7 @@ type ThreadRef struct {
 // PluginThread is one of the plugin's threads (thread/list).
 type PluginThread struct {
 	ID        string `json:"id"`
-	Title     string `json:"title"`
+	Name      string `json:"name"`
 	Cwd       string `json:"cwd"`
 	ProjectID string `json:"projectId,omitempty"`
 	Model     string `json:"model"`
@@ -555,8 +557,8 @@ type TerminalCreateParams struct {
 	Cwd string `json:"cwd,omitempty"`
 	// Env is added to the daemon's environment (checked like a session environment's).
 	Env map[string]string `json:"env,omitempty"`
-	// Title is the terminal tab's title (default argv[0]).
-	Title string `json:"title,omitempty"`
+	// Name is what the terminal is called, on its tab too (default argv[0]).
+	Name string `json:"name,omitempty"`
 }
 
 // TerminalCreateResult is terminal/create's answer.
@@ -571,10 +573,10 @@ type TerminalRef struct {
 
 // PluginTerminal is one of the plugin's terminals (terminal/list).
 type PluginTerminal struct {
-	ID    string   `json:"id"`
-	Title string   `json:"title"`
-	Argv  []string `json:"argv"`
-	Cwd   string   `json:"cwd"`
+	ID   string   `json:"id"`
+	Name string   `json:"name"`
+	Argv []string `json:"argv"`
+	Cwd  string   `json:"cwd"`
 	// State says whether its program runs. An exited terminal stays (its output readable)
 	// until the plugin closes it.
 	State pageapi.TerminalState `json:"state"`

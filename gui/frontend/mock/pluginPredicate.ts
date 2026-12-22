@@ -8,13 +8,12 @@
  * parentheses, a trailing backslash, a repetition with nothing to repeat or repeated
  * twice); any other pattern is taken as compiling.
  */
-import { HOST_FACTS } from "./gen";
+import { HOST_FACTS, PLUGIN_NAMES } from "./gen";
 import { goQuote } from "./invoke";
 import type { Manifest } from "./pluginManifests";
 
 const MAX_PREDICATE = 1024;
 const MAX_NESTING = 32;
-const HOST_NAMESPACES = ["view", "thread", "project", "workspace", "pr"];
 const FACT_SEGMENT = /^[A-Za-z_][A-Za-z0-9_-]*$/;
 const COMPARE = ["==", "!=", "=~", "in"];
 
@@ -166,7 +165,7 @@ function regexpError(re: string): string {
 function checkFactName(name: string): void {
   const segs = name.split(".");
   if (!segs.every((s) => FACT_SEGMENT.test(s))) fail(`${goQuote(name)} is not a fact name`);
-  if (HOST_NAMESPACES.includes(segs[0] ?? "")) {
+  if (PLUGIN_NAMES.reserved.includes(segs[0] ?? "")) {
     if (!HOST_FACTS.includes(name)) fail(`unknown fact ${goQuote(name)} (host facts: ${HOST_FACTS.join(", ")})`);
     return;
   }

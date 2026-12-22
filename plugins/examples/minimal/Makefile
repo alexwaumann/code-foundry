@@ -25,7 +25,7 @@ check:
 
 ## dist: one release tarball per macOS architecture with plugin.json, bin/<name> and optional ui/ at
 ## its root, and their SHA-256 sums: dist/<name>-<version>-darwin-<arch>.tar.gz,
-## dist/SHA256SUMS.
+## dist/checksums.txt.
 dist:
 	rm -rf dist && mkdir -p dist
 	for arch in arm64 amd64; do \
@@ -35,7 +35,6 @@ dist:
 		go run github.com/alexwaumann/code-foundry/pluginsdk/cmd/pluginpack -out dist darwin/$$arch=$$pkg && \
 		rm -rf $$pkg || exit 1; \
 	done
-	mv dist/checksums.txt dist/SHA256SUMS
 
 ## release: the GitHub release v<version> from the tag on HEAD (pushed first), then the
 ## registry entry: scripts/release.sh, which release.yml runs too. DRY_RUN=1 stops
@@ -45,13 +44,13 @@ release:
 
 ## registry-entry: dist/<name>.json, the plugin's entry for a registry
 ## (its plugins/<name>.json), from plugin.json and the
-## SHA256SUMS of the GitHub release v<version> (not a local make dist: CI's tarballs
+## checksums.txt of the GitHub release v<version> (not a local make dist: CI's tarballs
 ## differ byte for byte). make release ends with it; run it alone to redo the entry.
 registry-entry:
 	@[ -n "$(REPO)" ] || { echo "registry-entry: set REPO=owner/name (gh repo view found none)" >&2; exit 1; }
 	mkdir -p dist
-	gh release download v$(VERSION) -R $(REPO) -p SHA256SUMS -O dist/SHA256SUMS.release --clobber
-	go run scripts/registry-entry.go -repo $(REPO) -sums dist/SHA256SUMS.release -out dist/$(NAME).json
+	gh release download v$(VERSION) -R $(REPO) -p checksums.txt -O dist/checksums.txt.release --clobber
+	go run scripts/registry-entry.go -repo $(REPO) -sums dist/checksums.txt.release -out dist/$(NAME).json
 	@cat dist/$(NAME).json
 
 clean:

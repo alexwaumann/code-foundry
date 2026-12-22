@@ -71,6 +71,7 @@ func (m *Manager) PageCredential(ctx context.Context, req PageCredentialRequest)
 	if err := m.writeSecretLocked(ctx, name, req.Key, *req.Value); err != nil {
 		return PageCredentialInfo{}, err
 	}
+	m.secretChanged(name, req.Key, false)
 	if req.ServiceOrigin != "" {
 		_, err = m.opts.DB.ExecContext(ctx, `INSERT INTO plugin_credential_services (plugin,key,source,origin,grant_id) VALUES (?,?,?,?,?)`, name, req.Key, slot.source, req.ServiceOrigin, rand.Text())
 		if err != nil {

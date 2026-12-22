@@ -2662,13 +2662,19 @@ export interface PluginEnvironment {
   pathPrepend: string[];
   /** Folders that Claude may work in as well. */
   addDirs: string[];
-  /** The ids of the projects whose threads get it. Empty for all. */
-  projects: string[];
-  /** Threads without a project get it as well. */
-  noProject?: boolean;
+  /** The threads that get it. Left out when every thread does, with or without a project. */
+  scope?: PluginEnvironmentScope;
   /** What was refused, and why. */
   issues: string[];
   updatedAt?: string;
+}
+
+/** PluginEnvironmentScope is exactly the threads that get what a plugin adds. */
+export interface PluginEnvironmentScope {
+  /** The ids of the projects whose threads get it. */
+  projects: string[];
+  /** Threads without a project get it. */
+  noProject?: boolean;
 }
 
 /** PluginDetails is an installed plugin. */
@@ -2720,8 +2726,6 @@ export interface PluginDetails {
   devBuild?: PluginDevBuild;
   /** Of the plugin SDK that it was built with, as it said when it started. Left out until it ran. */
   protocol?: number;
-  /** Of the plugin SDK, as it said when it started. */
-  capabilities: string[];
   /** The oldest Code Foundry it runs on. */
   minHostVersion?: string;
   /** Its tabs go on while they are hidden. */
@@ -2745,7 +2749,7 @@ export interface PluginCommand {
  * PluginMenu is a menu of the app's that offers plugins' commands for what it belongs to: a
  * thread's (its header's, its tab's and its sidebar row's) or a pull request's.
  */
-export type PluginMenu = "thread" | "pull-request";
+export type PluginMenu = "thread" | "pr";
 
 /** PluginSurface is a tab or a page that a plugin adds. */
 export interface PluginSurface {
@@ -2754,7 +2758,6 @@ export interface PluginSurface {
   icon?: string;
   /** What each is about. */
   scope: PluginScope;
-  placements: PluginPlacement[];
   /** The condition under which it is offered. */
   when?: string;
   /** The command that opens it. */
@@ -2768,23 +2771,15 @@ export interface PluginSurface {
 /** PluginScope is what one tab or page of a plugin is about. */
 export type PluginScope = "global" | "thread" | "project" | "worktree" | "pr" | "item" | "file";
 
-/** PluginPlacement is where a plugin's page is offered. */
-export type PluginPlacement = "panel";
-
 /** PluginWake is an event of a plugin that a thread can wait for. */
 export interface PluginWake {
   name: string;
   title: string;
   description?: string;
-  /** What each is about. */
-  scope: PluginWakeScope;
   args: PluginWakeArg[];
   /** The shortest command that waits for it. */
   subscribeLine: string;
 }
-
-/** PluginWakeScope is what one subscription to a plugin's event is about. */
-export type PluginWakeScope = "global" | "thread" | "pr" | "project";
 
 /** PluginWakeArg is an argument of such an event. */
 export interface PluginWakeArg {
@@ -4616,7 +4611,7 @@ export interface ThreadSnoozeEvent {
 }
 
 /** SnoozeEventKind is what sort of thing ends a snooze. */
-export type SnoozeEventKind = "pull-request" | "plugin";
+export type SnoozeEventKind = "pr" | "plugin";
 
 /** ThreadSubscriptionCondition is what has to happen to it. */
 export type ThreadSubscriptionCondition = "settled" | "idle" | "attention" | "error" | "disconnected" | "finished" | "checks-done" | "checks-failed" | "checks-passed" | "review" | "comment" | "review-requested" | "head-pushed" | "merged" | "closed" | "changed" | "fired";
@@ -5271,7 +5266,7 @@ export interface ThreadSubscription {
 }
 
 /** ThreadSubscriptionTarget is what kind of thing wakes a thread. */
-export type ThreadSubscriptionTarget = "thread" | "action-run" | "pull-request" | "plugin" | "timer";
+export type ThreadSubscriptionTarget = "thread" | "action-run" | "pr" | "plugin" | "timer";
 
 /**
  * TranscriptPage is thread.transcript's result. It is read both ways, so it has before and

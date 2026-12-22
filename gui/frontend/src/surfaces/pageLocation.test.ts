@@ -101,7 +101,7 @@ describe("what a page sets", () => {
     // The source of a rename alone is of the file that the tab is at.
     expect(checkedChange("diff", { oldPath: "a.ts" }, { path: "b.ts" })).toEqual({ oldPath: "a.ts" });
     expect(checkedChange("diff", { oldPath: null })).toEqual({ oldPath: null });
-    expect(checkedChange("pull-request-diff", { path: "a.ts" })).toEqual({ path: "a.ts" });
+    expect(checkedChange("pr-diff", { path: "a.ts" })).toEqual({ path: "a.ts" });
   });
 
   const side = (s: object) => ({ base: s as DiffSource });
@@ -113,7 +113,7 @@ describe("what a page sets", () => {
     ["how it was opened", "diff", { seq: 3 }, /^seq is not for the page/],
     ["what a thread narrowed it to", "diff", { paths: ["a.ts"] }, /^paths is not for the page/],
     ["what a thread hid", "diff", { hide: [] }, /^hide is not for the page/],
-    ["a side of a pull request", "pull-request-diff", side({ kind: "index" }), /^base is not for the page/],
+    ["a side of a pull request", "pr-diff", side({ kind: "index" }), /^base is not for the page/],
     ["anything of a file", "file", { line: 3 }, /^a page cannot set the location of this view$/],
     ["a word for a side", "diff", { base: "staged" }, /^base is not a side/],
     ["the app's own word for a side", "diff", side({ kind: "staged" }), /^base is not a side/],
@@ -123,7 +123,7 @@ describe("what a page sets", () => {
     ["a path out of the checkout", "diff", { path: "../a.ts" }, /^path: file "..\/a.ts" must be a path inside/],
     ["one of Git's own files", "diff", { path: "a.ts", oldPath: ".git/config" }, /^oldPath: .* is inside \.git$/],
     ["no file by its name", "diff", { path: "" }, /^path: /],
-    ["a commit of a pull request", "pull-request-diff", { commit: null }, /^commit is not for the page/],
+    ["a commit of a pull request", "pr-diff", { commit: null }, /^commit is not for the page/],
     ["a commit that the tab is not at", "diff", { commit: at() }, /^commit goes with a head/],
     ["a commit with another head", "diff", { head: { kind: "ref", ref: PARENT }, commit: at() }, /^commit goes with a head/],
     ["a commit with a new tab's head", "diff", { head: null, commit: at() }, /^commit goes with a head/],
@@ -138,7 +138,7 @@ describe("what a page sets", () => {
     ["a number", "diff", { oldPath: 3 }, /^oldPath: expected a path/],
     ["the source of a rename with no file", "diff", { oldPath: "a.ts" }, /^oldPath goes with a path/],
     ["the source of a rename without its file", "diff", { path: null, oldPath: "a.ts" }, /^oldPath goes with a path/],
-    ["a path that a pull request cannot have", "pull-request-diff", { path: "./a.ts" }, /^path: expected a repository-relative/],
+    ["a path that a pull request cannot have", "pr-diff", { path: "./a.ts" }, /^path: expected a repository-relative/],
   ])("is refused: %s", (_name, view, change, why) => {
     expect(checkedChange(view, change)).toMatch(why);
   });

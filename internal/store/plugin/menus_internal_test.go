@@ -59,8 +59,8 @@ func menuManager(registered ...string) *Manager {
 	pr := pluginsdk.ArgSpec{Name: "pr", Context: pluginsdk.ArgContextPR}
 	gha := pluginsdk.Manifest{Name: "gha", DisplayName: "GitHub Actions", Commands: []pluginsdk.CommandSpec{
 		{Name: "rerun-failed", Title: "Rerun Failed Jobs", When: onActions, Args: []pluginsdk.ArgSpec{thread}, Menus: []pageapi.PluginMenu{pluginsdk.MenuThread}},
-		{Name: "pr-rerun", Title: "Rerun Failed Jobs", When: onActions, Args: []pluginsdk.ArgSpec{pr}, Menus: []pageapi.PluginMenu{pluginsdk.MenuPullRequest}},
-		{Name: "cancel", Title: "Cancel Run", Confirm: "Cancel?", When: onActions, Args: []pluginsdk.ArgSpec{thread, pr}, Menus: []pageapi.PluginMenu{pluginsdk.MenuThread, pluginsdk.MenuPullRequest}},
+		{Name: "pr-rerun", Title: "Rerun Failed Jobs", When: onActions, Args: []pluginsdk.ArgSpec{pr}, Menus: []pageapi.PluginMenu{pluginsdk.MenuPR}},
+		{Name: "cancel", Title: "Cancel Run", Confirm: "Cancel?", When: onActions, Args: []pluginsdk.ArgSpec{thread, pr}, Menus: []pageapi.PluginMenu{pluginsdk.MenuThread, pluginsdk.MenuPR}},
 		{Name: "logs", Title: "Show Logs", Args: []pluginsdk.ArgSpec{thread}},
 	}}
 	acme := pluginsdk.Manifest{Name: "acme", DisplayName: "acme tools", Commands: []pluginsdk.CommandSpec{
@@ -106,10 +106,10 @@ func TestMenuIsForTheItem(t *testing.T) {
 			"acme tools: acme.ping --thread", "GitHub Actions: gha.rerun-failed --thread", "GitHub Actions: gha.cancel --thread confirm"}},
 		{"thread whose pull request has a status alone", pluginsdk.MenuThread, "s-b", []string{"acme tools: acme.ping --thread"}},
 		{"thread without a pull request", pluginsdk.MenuThread, "s-none", []string{"acme tools: acme.ping --thread"}},
-		{"pull request GitHub Actions checks", pluginsdk.MenuPullRequest, "o/r#1", []string{
+		{"pull request GitHub Actions checks", pluginsdk.MenuPR, "o/r#1", []string{
 			"GitHub Actions: gha.pr-rerun --pr", "GitHub Actions: gha.cancel --pr confirm"}},
 		// Not the thread's (s-a's o/r#1) nor anybody's focused one: this one's own checks.
-		{"another pull request", pluginsdk.MenuPullRequest, "o/r#2", []string{}},
+		{"another pull request", pluginsdk.MenuPR, "o/r#2", []string{}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -218,7 +218,7 @@ func TestMenuRun(t *testing.T) {
 	}{
 		{name: "thread", command: "plugin.acme.ping", menu: pluginsdk.MenuThread, item: "s-none",
 			want: []string{"plugin.acme.ping thread=s-none in {ActiveTerminalID: ActiveThreadID:s-none ActiveProjectID:p-1 ActiveWorktreePath:/w/none ActiveView: ActiveWorkspaceID:w-1 ActivePullRequest: CallerThreadID: Origin:CALL_ORIGIN_PAGE}"}},
-		{name: "pull request", command: "plugin.gha.pr-rerun", menu: pluginsdk.MenuPullRequest, item: "o/r#1", known: true,
+		{name: "pull request", command: "plugin.gha.pr-rerun", menu: pluginsdk.MenuPR, item: "o/r#1", known: true,
 			want: []string{"plugin.gha.pr-rerun pr=o/r#1 in {ActiveTerminalID: ActiveThreadID: ActiveProjectID: ActiveWorktreePath: ActiveView: ActiveWorkspaceID: ActivePullRequest:o/r#1 CallerThreadID: Origin:CALL_ORIGIN_PAGE}"}},
 		{name: "condition does not hold", command: "plugin.gha.rerun-failed", menu: pluginsdk.MenuThread, item: "s-b", known: true, code: pageapi.NotFound},
 		{name: "not in the menu", command: "plugin.gha.logs", menu: pluginsdk.MenuThread, item: "s-a", known: true, code: pageapi.NotFound},
@@ -263,10 +263,10 @@ func TestMenuRunAsksFirst(t *testing.T) {
 		m := menuManager("plugin.gha.cancel")
 		reg := &ranCommands{menuCommands: m.opts.Commands.(menuCommands)}
 		m.opts.Commands = reg
-		m.Menu(pluginsdk.MenuPullRequest, "o/r#1")
+		m.Menu(pluginsdk.MenuPR, "o/r#1")
 		synctest.Wait()
 		page := command.Context{ActiveThreadID: "s-page", Origin: command.OriginPage}
-		a := menuAction(t, m, page, MenuItem{Command: "plugin.gha.cancel", Menu: pluginsdk.MenuPullRequest, Item: "o/r#1"})
+		a := menuAction(t, m, page, MenuItem{Command: "plugin.gha.cancel", Menu: pluginsdk.MenuPR, Item: "o/r#1"})
 		res, err := a.Run(t.Context())
 		if err != nil || res.Question == nil || res.Question.Message != "Cancel?" || res.Question.confirm.command != "plugin.gha.cancel" {
 			t.Fatalf("%+v, %v: want the command's question", res, err)

@@ -65,7 +65,7 @@ func TestPluginReadsGiveNoSecret(t *testing.T) {
 	store.PutEnvironment(plugin.Environment{Plugin: "demo", Env: map[string]string{"ZED": "v4lue-one", "API_TOKEN": "v4lue-two"}, PathPrepend: []string{"/bin"}})
 	got := read[pageapi.PluginEnvironmentList](t, m, "plugin.environment", `{"name":"demo"}`)
 	equal(t, "environment", got.Items, []pageapi.PluginEnvironment{{
-		Plugin: "demo", Variables: []string{"API_TOKEN", "ZED"}, PathPrepend: []string{"/bin"}, AddDirs: []string{}, Projects: []string{}, Issues: []string{},
+		Plugin: "demo", Variables: []string{"API_TOKEN", "ZED"}, PathPrepend: []string{"/bin"}, AddDirs: []string{}, Issues: []string{},
 	}})
 	all := ""
 	for op, args := range map[string]string{
@@ -237,11 +237,9 @@ func TestForeignPluginRecord(t *testing.T) {
 			Surfaces: []pluginsdk.SurfaceSpec{
 				{ID: "board", Title: "Board", Scope: pluginsdk.ScopeProject},
 				{ID: "dock", Title: "Dock", Scope: "dock"},
-				{ID: "float", Title: "Float", Placement: []pageapi.PluginPlacement{"floating"}},
 			},
 			Wakes: []pluginsdk.WakeSpec{
 				{Name: "done", Title: "Done"},
-				{Name: "orbit", Title: "Orbit", Scope: "galaxy"},
 				{Name: "late", Title: "Late", Args: []pluginsdk.WakeArgSpec{{Name: "at", Type: "moment"}}},
 			},
 		}})
@@ -274,9 +272,7 @@ func TestMisspelledPluginRecord(t *testing.T) {
 		mf   pluginsdk.Manifest
 	}{
 		{"surface scope", pluginsdk.Manifest{Surfaces: []pluginsdk.SurfaceSpec{{ID: "main", Title: "Main", Scope: "globl"}}}},
-		{"placement", pluginsdk.Manifest{Surfaces: []pluginsdk.SurfaceSpec{{ID: "main", Title: "Main", Placement: []pageapi.PluginPlacement{"tabb"}}}}},
 		{"command argument", pluginsdk.Manifest{Commands: []pluginsdk.CommandSpec{{Name: "go", Title: "Go", Args: []pluginsdk.ArgSpec{{Name: "who", Type: "strin"}}}}}},
-		{"wake scope", pluginsdk.Manifest{Wakes: []pluginsdk.WakeSpec{{Name: "done", Title: "Done", Scope: "globl"}}}},
 		{"wake argument", pluginsdk.Manifest{Wakes: []pluginsdk.WakeSpec{{Name: "done", Title: "Done", Args: []pluginsdk.WakeArgSpec{{Name: "at", Type: "strin"}}}}}},
 	} {
 		t.Run(tt.word, func(t *testing.T) {
@@ -307,9 +303,9 @@ func TestPluginMenuRead(t *testing.T) {
 		}}}
 		pr := following(t, m, "plugin.menu", `{"repo":" O/R ","number":7}`)
 		equal(t, "nothing offered", pr(), `{"items":[]}`)
-		store.PutMenu("pull-request", "o/r#7", hello)
+		store.PutMenu("pr", "o/r#7", hello)
 		equal(t, "a command offered", pr(), `{"items":[{"plugin":"hello","displayName":"Hello","commands":[{"name":"plugin.hello.greet-pr","title":"Say Hello to Pull Request","confirm":false,"arg":"pr","available":true}]}]}`)
-		store.PutMenu("pull-request", "o/r#8", nil)
+		store.PutMenu("pr", "o/r#8", nil)
 		equal(t, "another pull request's", pr(), "")
 
 		th := following(t, m, "plugin.menu", `{"thread":"s-a"}`, "items.commands.name")

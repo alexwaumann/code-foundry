@@ -133,11 +133,16 @@ func surfacePlugin() pluginsdk.Plugin {
 		}
 	}
 	return pluginsdk.Plugin{
+		OnSecretChanged: func(_ context.Context, h *pluginsdk.Host, c pluginsdk.SecretChanged) {
+			h.Log().Info("secret changed", "key", c.Key, "deleted", c.Deleted)
+		},
 		Commands: map[string]pluginsdk.CommandFunc{
 			"on":  setCtx(true),
 			"off": setCtx(nil),
 			"ask": func(ctx context.Context, h *pluginsdk.Host, _ pluginsdk.CommandRequest) (pluginsdk.CommandResult, error) {
-				return h.InvokeAsk(ctx, "thread.archive", nil, pluginsdk.UiContext{ThreadID: "s-1"})
+				res, err := h.InvokeAsk(ctx, "thread.archive", nil, pluginsdk.UiContext{ThreadID: "s-1"})
+				res.JSON, _ = json.Marshal(res.Asked)
+				return res.CommandResult, err
 			},
 			"toast": func(_ context.Context, h *pluginsdk.Host, req pluginsdk.CommandRequest) (pluginsdk.CommandResult, error) {
 				if d := req.Arg("description"); d != "" {
@@ -186,7 +191,7 @@ func surfacePlugin() pluginsdk.Plugin {
 				return still{}, h.UpdatePage(open.Instance, said("gated"))
 			},
 			"checks": func(_ context.Context, h *pluginsdk.Host, open pluginsdk.SurfaceOpen) (pluginsdk.Surface, error) {
-				facts, _ := json.Marshal(open.Facts)
+				facts, _ := json.Marshal(map[string]any{"facts": open.Facts, "repo": open.Context.Repo, "number": open.Context.Number})
 				return still{}, h.UpdatePage(open.Instance, said(string(facts)))
 			},
 			"silent": func(context.Context, *pluginsdk.Host, pluginsdk.SurfaceOpen) (pluginsdk.Surface, error) {
@@ -704,7 +709,7 @@ func TestAsyncChecksFact(t *testing.T) {
 		t.Errorf("key %s", w.key)
 	}
 	v := w.view("facts", contains("github-actions"))
-	if !strings.Contains(string(v.JSON), `\"pr\":{\"number\":1,\"repo\":\"o/r\"`) {
+	if !strings.Contains(string(v.JSON), `\"number\":1,\"repo\":\"o/r\"`) {
 		t.Errorf("facts view %s", v.JSON)
 	}
 	e.facts.mu.Lock()
@@ -733,8 +738,8 @@ func TestInvokeAskAndToasts(t *testing.T) {
 	if got := ask.GetContext().GetOrigin(); got != command.OriginPlugin {
 		t.Errorf("origin = %v, want the plugin's", got)
 	}
-	// The plugin returns the host's result as is: windows and receivers counted apart.
-	if want := `{"asked":true,"windows":1,"receivers":1}`; mustJSON(t, r) != want {
+	// The plugin returns the host's result as is: how many windows ask.
+	if want := `{"windows":1}`; mustJSON(t, r) != want {
 		t.Errorf("ask JSON = %s, want %s", mustJSON(t, r), want)
 	}
 	// No window to ask in, though a stream (a CLI events stream) receives intents: the

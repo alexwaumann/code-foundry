@@ -33,7 +33,7 @@ describe("wakeLines", () => {
   it.each([
     ["not JSON", "{oops"],
     ["not an object", "[1]"],
-    ["a pull request (no note of its own yet)", '{"kind":"pull-request","pull_request":{"number":7}}', '{\n  "kind": "pull-request",\n  "pull_request": {\n    "number": 7\n  }\n}'],
+    ["a pull request (no note of its own yet)", '{"kind":"pr","pull_request":{"number":7}}', '{\n  "kind": "pr",\n  "pull_request": {\n    "number": 7\n  }\n}'],
   ])("an unreadable payload (%s): the header as the summary", (_n, json, body = json) => {
     const l = first({ title: 'Thread "X" (s-1) is idle: finished.', json });
     expect(l).toMatchObject({ tone: "ok", threadId: "", name: "", detail: "", summary: 'Thread "X" (s-1) is idle: finished.' });

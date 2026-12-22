@@ -1,7 +1,7 @@
 # Publishes a release when a tag v<version> is pushed: make release (scripts/release.sh,
 # the same steps a release by hand runs) checks the tag against plugin.json's version,
 # tests, builds the darwin/arm64 and darwin/amd64 tarballs (make dist), attaches them and
-# SHA256SUMS to a GitHub release and prints the registry entry. runs-on as in ci.yml.
+# checksums.txt to a GitHub release and prints the registry entry. runs-on as in ci.yml.
 name: release
 on:
   push:

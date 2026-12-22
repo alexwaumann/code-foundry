@@ -117,6 +117,7 @@ func TestPutAwayByThread(t *testing.T) {
 		{"the thread itself", command.Context{ActiveThreadID: "s5"}, "s5"},
 		{"another thread", command.Context{ActiveThreadID: "s9"}, "s9"},
 		{"the GUI", command.Context{ActiveThreadID: "s5", ActiveView: "thread"}, ""},
+		{"a plugin about the thread", command.Context{ActiveThreadID: "s5", Origin: command.OriginPlugin}, ""},
 		{"a terminal outside any thread", command.Context{}, ""},
 	}
 	for _, tt := range tests {

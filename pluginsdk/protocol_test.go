@@ -28,7 +28,7 @@ func TestToastParamsWire(t *testing.T) {
 		want string
 	}{
 		{"Toast", ToastParams{Level: ToastInfo, Text: "Saved"}, `{"level":"info","text":"Saved"}`},
-		{"ToastIn", ToastParams{Instance: "i-1", Level: ToastAttention, Text: "Quota low"}, `{"instance":"i-1","level":"attention","text":"Quota low"}`},
+		{"ToastIn", ToastParams{Instance: "i-1", Level: ToastWarning, Text: "Quota low"}, `{"instance":"i-1","level":"warning","text":"Quota low"}`},
 		{"success with a description", ToastParams{Level: ToastSuccess, Text: "Note saved", Description: "3 lines"},
 			`{"level":"success","text":"Note saved","description":"3 lines"}`},
 	} {

@@ -10,7 +10,7 @@ export const prsSurface: ShellSurface = {
   icon: GitPullRequest,
   useTitle: () => "Pull Requests",
   render: (tab) => (
-    <DefaultView view="pull-requests" tabId={tab.id}>
+    <DefaultView view="prs" tabId={tab.id}>
       <PullRequestsPage />
     </DefaultView>
   ),

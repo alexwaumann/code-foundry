@@ -90,7 +90,7 @@ actions run may need `actions/checkout` and `actions/setup-go` allowed.
 `make release` (`scripts/release.sh`, POSIX sh) is the one implementation: it checks
 the tag (the one on HEAD, or `$GITHUB_REF_NAME`) equals `v` + `plugin.json`'s version and
 the tree is clean, runs `go test ./...` and `make dist`, creates the GitHub release with
-the tarballs and `SHA256SUMS` (`gh release create --verify-tag`: the tag must be pushed),
+the tarballs and `checksums.txt` (`gh release create --verify-tag`: the tag must be pushed),
 then runs `make registry-entry`. `make release DRY_RUN=1` stops before publishing.
 
 With workflows, `release.yml` runs it on a pushed `v*` tag:
@@ -122,7 +122,7 @@ tar -tzf dist/<name>-<version>-darwin-arm64.tar.gz     # plugin.json, bin/<name>
 
 A local `make dist` does not reproduce CI's tarballs byte for byte (another Go
 toolchain, other file times), so the registry entry's hashes must come from the
-release's own `SHA256SUMS`, never a local one (`make registry-entry` downloads it). To try a release by hand, unpack it into a
+release's own `checksums.txt`, never a local one (`make registry-entry` downloads it). To try a release by hand, unpack it into a
 folder **under the home directory** and `code-foundry plugin dev <folder> --yes`
 (`plugin dev` refuses folders elsewhere, `/tmp` included; a plugin linked from another
 folder before needs `--force`, not only `--yes`: it deletes that link's secrets and data).
@@ -135,7 +135,7 @@ After the release workflow finished (a `make release` by hand already ran it):
 make registry-entry          # REPO=owner/name if `gh repo view` cannot tell
 ```
 
-downloads the release's `SHA256SUMS` and writes `dist/<name>.json`:
+downloads the release's `checksums.txt` and writes `dist/<name>.json`:
 
 ```json
 {
@@ -204,9 +204,8 @@ checks that name, version and protocol match and that the `exec` file is in it. 
 the pull request merges, `index.json` is regenerated, and users whose `plugins.registries`
 lists the registry see the plugin in Browse and `code-foundry plugin browse`. Without the
 registry configured, `code-foundry plugin install <owner>/<repo>` installs straight from
-the release: it checks each tarball against the release's `SHA256SUMS` (or
-`checksums.txt`, pluginpack's name; either is accepted) and later offers that
-repository's newer releases as updates.
+the release: it checks each tarball against the release's `checksums.txt` and later offers that
+repository's newer releases as updates. A release without that file is not installed.
 
 To try the install as a user would (`plugin install <owner>/<repo>`, the question it asks),
 remove a dev link first with `plugin uninstall <name> --purge`: without `--purge` the
@@ -222,6 +221,5 @@ the repository directly are offered the new release without the registry.
 `pluginsdk/cmd/pluginpack`
 (`go run github.com/alexwaumann/code-foundry/pluginsdk/cmd/pluginpack@<pin> -out dist -repo <owner>/<repo> -entry dist/<name>.json darwin/arm64=<dir> darwin/amd64=<dir>`),
 which packs built package folders into the same tarballs, writes `checksums.txt`
-instead of `SHA256SUMS`, and the entry in one step (run it in the release workflow, so the
-hashes are the release's). Either is accepted by the registry;
-the example's `make dist` + `make registry-entry` needs nothing beyond this SDK version.
+and the entry in one step (run it in the release workflow, so the
+hashes are the release's). The example's `make dist` + `make registry-entry` needs nothing beyond this SDK version.

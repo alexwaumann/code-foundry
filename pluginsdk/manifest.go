@@ -28,10 +28,9 @@ const ProtocolVersion = 2
 // reads it before it runs anything (consent, listing, commands that stay listed while
 // the plugin is down); initialize may narrow it, never widen it.
 type Manifest struct {
-	// Name is the plugin's id and its directory's name: [a-z0-9][a-z0-9-]{0,63}. A
-	// plugin with commands or surfaces needs a name that is also a command segment (a
-	// letter first, no double or trailing hyphen): its commands are
-	// plugin.<name>.<command>, its surfaces' plugin.<name>.show.<surface>.
+	// Name is the plugin's id and its directory's name, a name as every other here (ValidName)
+	// and none of ReservedNames: its commands are plugin.<name>.<command>, its surfaces'
+	// plugin.<name>.show.<surface>, its facts <name>.<key>.
 	Name string `json:"name"`
 	// DisplayName is shown in lists and as the commands' palette group (default Name).
 	DisplayName string `json:"displayName,omitempty"`
@@ -86,7 +85,7 @@ type CommandSpec struct {
 	TimeoutSeconds int       `json:"timeoutSeconds,omitempty"`
 	Args           []ArgSpec `json:"args,omitempty"`
 	// Menus are the app's menus that offer the command for the item they belong to: a
-	// thread's (MenuThread) or a pull request's (MenuPullRequest). The command needs an arg
+	// thread's (MenuThread) or a pull request's (MenuPR). The command needs an arg
 	// of the matching context (thread, pr), which the host fills with the item clicked.
 	// Where its when clause does not hold for that item the menu leaves it out.
 	Menus []pageapi.PluginMenu `json:"menus,omitempty"`
@@ -94,14 +93,14 @@ type CommandSpec struct {
 
 // Menus a command can be offered in.
 const (
-	MenuThread      pageapi.PluginMenu = "thread"
-	MenuPullRequest pageapi.PluginMenu = "pull-request"
+	MenuThread pageapi.PluginMenu = "thread"
+	MenuPR     pageapi.PluginMenu = "pr"
 )
 
 // menuContexts is the arg context a command offered in a menu takes the menu's item in.
 var menuContexts = map[pageapi.PluginMenu]ArgContext{
-	MenuThread:      ArgContextThread,
-	MenuPullRequest: ArgContextPR,
+	MenuThread: ArgContextThread,
+	MenuPR:     ArgContextPR,
 }
 
 // MenuArg is the arg that takes the item of menu: the command's first arg with the menu's
@@ -179,9 +178,6 @@ const (
 	ScopeFile     pageapi.PluginScope = "file"
 )
 
-// PlacementPanel is where a surface shows: a tab.
-const PlacementPanel pageapi.PluginPlacement = "panel"
-
 // SurfaceSpec declares one surface: an HTML page of the package.
 type SurfaceSpec struct {
 	// Entry is the page's document under ui/ ("ui/index.html").
@@ -192,10 +188,9 @@ type SurfaceSpec struct {
 	// Increment it when a new version cannot read the previous format.
 	PreferenceVersion uint32 `json:"preferenceVersion,omitempty"`
 	// Icon is a lucide icon name (unknown names fall back).
-	Icon      string                    `json:"icon,omitempty"`
-	Scope     pageapi.PluginScope       `json:"scope,omitempty"`     // default ScopeThread
-	Placement []pageapi.PluginPlacement `json:"placement,omitempty"` // default [PlacementPanel]
-	When      string                    `json:"when,omitempty"`
+	Icon  string              `json:"icon,omitempty"`
+	Scope pageapi.PluginScope `json:"scope,omitempty"` // default ScopeThread
+	When  string              `json:"when,omitempty"`
 	// Provides offers this surface in Settings as a default view (ViewRoles). The
 	// user chooses an implementation.
 	Provides string `json:"provides,omitempty"`
@@ -203,32 +198,67 @@ type SurfaceSpec struct {
 
 // Views which can be provided by a surface without a when clause.
 const (
-	ViewPullRequests    = "pull-requests"
-	ViewPullRequest     = "pull-request"
-	ViewFile            = "file"
-	ViewDiff            = "diff"
-	ViewPullRequestDiff = "pull-request-diff"
+	ViewPRs    = "prs"
+	ViewPR     = "pr"
+	ViewFile   = "file"
+	ViewDiff   = "diff"
+	ViewPRDiff = "pr-diff"
 )
 
-// ReservedNames are plugin names the host's own plugin.* verbs use.
+// ReservedNames are names no plugin can have: a plugin's commands stand beside the host's own
+// plugin.* verbs (plugin.<name>.<command>), and its facts beside the host's in a when clause
+// (<name>.<key>). Those that the host does not use yet are kept for it, since taking one later
+// would take over a plugin's commands or facts.
 var ReservedNames = []string{
+	// The host's plugin.* verbs.
 	"list", "show", "install", "uninstall", "enable", "disable", "restart", "logs", "dev",
 	"reload", "surface", "act", "secrets", "update", "env", "threads", "terminals", "browse", "wakes", "new",
-	"skills", "menu",
+	"skills", "menu", "open", "copy",
+	// Verbs it may get.
+	"registry", "registries", "settings", "data", "trust", "get", "cache", "check", "publish",
+	"build", "test", "search", "status", "info", "config",
+	// The first part of the host's facts.
+	"thread", "project", "workspace", "pr",
+	// Those it may get.
+	"terminal", "repo", "git", "app", "file", "ember", "view", "page", "tab", "pane", "space",
+	"worktree", "action", "host", "plugin", "code-foundry",
 }
 
-// ReservedArgNames are CLI flags every command has; args may not use them.
+// ReservedArgNames are the CLI flags that every command has, and those it may get. An arg may
+// not use them, nor any name that starts with reservedArgPrefix.
 var ReservedArgNames = []string{
 	"json", "help", "h", "yes",
-	"context-terminal", "context-thread", "context-project", "context-worktree", "context-workspace", "context-pr",
+	"format", "quiet", "verbose", "version", "timeout", "no-input", "no-color",
+}
+
+// reservedArgPrefix starts the flags that say what the caller is looking at (--context-thread).
+const reservedArgPrefix = "context-"
+
+// MaxName is how long a name may be, in characters (ValidName).
+const MaxName = 64
+
+// ValidName is the one rule for a name in the protocol, the plugin's own as well as that of a
+// surface, an argument, a wake source, a page, its actions and its requests: lower-case letters
+// and digits, a letter first, with single hyphens between, at most MaxName characters. A
+// command's name is one or more of them with dots between.
+func ValidName(name string) bool { return len(name) <= MaxName && namePattern.MatchString(name) }
+
+// NameRule is ValidName in words.
+const NameRule = "must be lower-case letters, digits and single hyphens, a letter first, at most 64 characters"
+
+func validCommandName(name string) bool {
+	for part := range strings.SplitSeq(name, ".") {
+		if !ValidName(part) {
+			return false
+		}
+	}
+	return true
 }
 
 var (
-	namePattern    = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,63}$`)
-	segmentPattern = regexp.MustCompile(`^[a-z][a-z0-9]*(-[a-z0-9]+)*$`)
-	cmdNamePattern = regexp.MustCompile(`^[a-z][a-z0-9]*(-[a-z0-9]+)*(\.[a-z][a-z0-9]*(-[a-z0-9]+)*)*$`)
-	iconPattern    = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
-	placeholderRE  = regexp.MustCompile(`\{([a-z][a-z0-9]*(?:-[a-z0-9]+)*)\}`)
+	namePattern   = regexp.MustCompile(`^[a-z][a-z0-9]*(-[a-z0-9]+)*$`)
+	iconPattern   = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
+	placeholderRE = regexp.MustCompile(`\{([a-z][a-z0-9]*(?:-[a-z0-9]+)*)\}`)
 	// semverPattern is semver.org's strict pattern, without a leading v.
 	semverPattern = regexp.MustCompile(`^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)` +
 		`(?:-((?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\.(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?` +
@@ -321,9 +351,9 @@ func jsonFieldNames(schema any) []string {
 	case ArgSpec:
 		return []string{"name", "type", "description", "required", "enum", "default", "positional", "context"}
 	case SurfaceSpec:
-		return []string{"entry", "id", "title", "preferenceVersion", "icon", "scope", "placement", "when", "provides"}
+		return []string{"entry", "id", "title", "preferenceVersion", "icon", "scope", "when", "provides"}
 	case WakeSpec:
-		return []string{"name", "title", "description", "args", "scope"}
+		return []string{"name", "title", "description", "args"}
 	case WakeArgSpec:
 		return []string{"name", "type", "description", "required", "enum", "default", "context"}
 	}
@@ -350,13 +380,10 @@ func (m Manifest) Validate() error {
 		errs = append(errs, fmt.Errorf("%s: %s", field, fmt.Sprintf(format, a...)))
 	}
 	switch {
-	case !namePattern.MatchString(m.Name):
-		bad("name", "%q must match %s", m.Name, namePattern)
+	case !ValidName(m.Name):
+		bad("name", "%q %s", m.Name, NameRule)
 	case slices.Contains(ReservedNames, m.Name):
-		bad("name", "%q is reserved (a plugin.* verb)", m.Name)
-	case (len(m.Commands) > 0 || len(m.Surfaces) > 0) && !segmentPattern.MatchString(m.Name):
-		// Surfaces bring plugin.<name>.show.<surface> commands.
-		bad("name", "%q cannot carry commands or surfaces: a command segment starts with a letter and has no double or trailing hyphen", m.Name)
+		bad("name", "%q is reserved for Code Foundry's own commands and facts", m.Name)
 	}
 	if !semverPattern.MatchString(m.Version) {
 		bad("version", "%q is not a semantic version (1.2.3, no leading v)", m.Version)
@@ -385,8 +412,8 @@ func (m Manifest) Validate() error {
 	for i, c := range m.Commands {
 		f := fmt.Sprintf("commands[%d]", i)
 		switch {
-		case !cmdNamePattern.MatchString(c.Name):
-			bad(f+".name", "%q must be dotted kebab-case segments", c.Name)
+		case !validCommandName(c.Name):
+			bad(f+".name", "%q: each part between the dots %s", c.Name, NameRule)
 		case c.Name == "show" || strings.HasPrefix(c.Name, "show."):
 			bad(f+".name", "%q is reserved for surfaces", c.Name)
 		case seen[c.Name]:
@@ -426,8 +453,8 @@ func (m Manifest) Validate() error {
 		if !FrontendPath(s.Entry) || path.Ext(s.Entry) != ".html" {
 			bad(f+".entry", "expected a package path such as ui/index.html")
 		}
-		if !segmentPattern.MatchString(s.ID) {
-			bad(f+".id", "%q must be kebab-case", s.ID)
+		if !ValidName(s.ID) {
+			bad(f+".id", "%q %s", s.ID, NameRule)
 		} else if ids[s.ID] {
 			bad(f+".id", "%q declared twice", s.ID)
 		}
@@ -452,11 +479,6 @@ func (m Manifest) Validate() error {
 		if s.Scope != "" && !known(s.Scope) {
 			bad(f+".scope", "unknown scope %q", s.Scope)
 		}
-		for _, p := range s.Placement {
-			if !known(p) {
-				bad(f+".placement", "unknown placement %q", p)
-			}
-		}
 	}
 	validateWakes(m.Wakes, bad)
 	if m.Skills != "" {
@@ -473,7 +495,7 @@ func validateMenus(f string, c CommandSpec, bad func(field, format string, a ...
 	for _, menu := range c.Menus {
 		switch {
 		case !known(menu):
-			bad(f+".menus", "unknown menu %q (thread or pull-request)", menu)
+			bad(f+".menus", "unknown menu %q (thread or pr)", menu)
 		case seen[menu]:
 			bad(f+".menus", "%q listed twice", menu)
 		default:
@@ -485,7 +507,7 @@ func validateMenus(f string, c CommandSpec, bad func(field, format string, a ...
 	}
 }
 
-var menuNoun = map[pageapi.PluginMenu]string{MenuThread: "thread", MenuPullRequest: "pull request"}
+var menuNoun = map[pageapi.PluginMenu]string{MenuThread: "thread", MenuPR: "pull request"}
 
 func validateExec(argv []string) error {
 	if len(argv) == 0 || strings.TrimSpace(argv[0]) == "" {
@@ -510,9 +532,9 @@ func (a ArgSpec) validate() error {
 		t = ArgString
 	}
 	switch {
-	case !segmentPattern.MatchString(a.Name):
-		return fmt.Errorf("name %q must be kebab-case", a.Name)
-	case slices.Contains(ReservedArgNames, a.Name):
+	case !ValidName(a.Name):
+		return fmt.Errorf("name %q %s", a.Name, NameRule)
+	case slices.Contains(ReservedArgNames, a.Name) || strings.HasPrefix(a.Name, reservedArgPrefix):
 		return fmt.Errorf("name %q is reserved for a CLI flag", a.Name)
 	case !known(t):
 		return fmt.Errorf("unknown type %q", a.Type)

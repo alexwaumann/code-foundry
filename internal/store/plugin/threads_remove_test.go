@@ -36,9 +36,9 @@ func newThreadsRig(t *testing.T) *threadsRig {
 		t.Fatal(err)
 	}
 	g.waitState("hello", plugin.StateRunning)
-	owned.add("plugin:hello", pluginsdk.PluginThread{ID: "s-h1", Title: "mid-turn", State: "connected", Status: "busy"})
-	owned.add("plugin:hello", pluginsdk.PluginThread{ID: "s-h2", Title: "old", State: "disconnected", Archived: true})
-	owned.add("plugin:other", pluginsdk.PluginThread{ID: "s-o1", Title: "another plugin's"})
+	owned.add("plugin:hello", pluginsdk.PluginThread{ID: "s-h1", Name: "mid-turn", State: "connected", Status: "busy"})
+	owned.add("plugin:hello", pluginsdk.PluginThread{ID: "s-h2", Name: "old", State: "disconnected", Archived: true})
+	owned.add("plugin:other", pluginsdk.PluginThread{ID: "s-o1", Name: "another plugin's"})
 	if _, err := (fakeTerms{owned}).Create(ctx, "hello", plugin.TerminalSpec{Argv: []string{"sh"}, Title: "Shell"}); err != nil {
 		t.Fatal(err)
 	}

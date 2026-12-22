@@ -16,7 +16,7 @@ import { stopWaiting, useWaitListCurrent, useWaitListShown, useWaitShells, useWa
 type SnoozeKey =
   | { kind: "snoozed"; until: number }
   | { kind: "saved" }
-  | { kind: "event"; eventKind: "pull-request" | "plugin"; waitingFor: string }
+  | { kind: "event"; eventKind: "pr" | "plugin"; waitingFor: string }
   | { kind: "woken"; at: number; by: string }
   | { kind: "none" };
 

@@ -17,7 +17,6 @@ reaches threads that asked for it. `code-foundry plugin wakes <name>` lists them
     "name": "checks-done",
     "title": "Checks done",
     "description": "Every check on the pull request's head completed; the payload has the conclusion and the failed jobs.",
-    "scope": "pr",
     "args": [
       { "name": "pr", "context": "pr", "required": true, "description": "owner/name#123" },
       { "name": "conclusion", "type": "enum", "enum": ["success", "failure"], "description": "Only this outcome" }
@@ -28,10 +27,9 @@ reaches threads that asked for it. `code-foundry plugin wakes <name>` lists them
 
 | Field | Rules |
 |---|---|
-| `name` | Required, `[a-z0-9-]{1,64}`, unique. The subscription's target is `<plugin>/<name>`. |
+| `name` | Required, a name as in `manifest.md`, unique. The subscription's target is `<plugin>/<name>`. |
 | `title` | Required, up to 80 characters; `plugin wakes` and `thread subscriptions` show it. |
-| `description` | Up to 300 characters: when it fires, what the payload carries. |
-| `scope` | `global` (default), `thread`, `pr` or `project`: what one subscription is about. Descriptive; the args say which one. |
+| `description` | Up to 300 characters: when it fires, what the payload carries, what one subscription is about. |
 | `args` | Up to 16. Each: `name` (kebab case), `type` `string` (default), `int`, `bool`, `enum` (with `enum`) or `duration` (Go, over 0: `10s`), `description`, `required`, `default`, `context`. |
 
 An arg with `context` (string args only) takes the subscribing thread's value when the

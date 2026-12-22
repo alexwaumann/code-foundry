@@ -106,8 +106,8 @@ func TestPluginHooks(t *testing.T) {
 	if len(envs) != 1 || len(envs[0].Issues) != 1 || !strings.Contains(envs[0].Issues[0], "PATH is reserved") {
 		t.Errorf("Environments = %+v", envs)
 	}
-	if c := m.SessionEnvironment(context.Background(), plugin.SpawnScope{NoProject: true}, false); len(c.Env) != 0 {
-		t.Errorf("a home thread got %+v (no noProject scope)", c)
+	if c := m.SessionEnvironment(context.Background(), plugin.SpawnScope{NoProject: true}, false); !slices.Equal(c.Env, []string{"CF_HELLO=1"}) {
+		t.Errorf("a home thread got %+v: no scope is every thread", c)
 	}
 
 	// The contribution survives a restart; disabling drops it (announced).

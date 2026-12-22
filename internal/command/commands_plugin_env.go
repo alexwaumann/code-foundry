@@ -37,6 +37,23 @@ func pluginEnvCmd(r *Registry) Command {
 	}
 }
 
+// envScopeWords says which threads get a plugin's environment.
+func envScopeWords(s *pageapi.PluginEnvironmentScope) string {
+	switch {
+	case s == nil:
+		return "every thread"
+	case len(s.Projects) == 0 && !s.NoProject:
+		return "no thread"
+	case len(s.Projects) == 0:
+		return "threads without a project"
+	}
+	words := "projects " + strings.Join(s.Projects, ", ")
+	if s.NoProject {
+		words += ", and threads without a project"
+	}
+	return words
+}
+
 func formatPluginEnvs(name string, envs []pageapi.PluginEnvironment) string {
 	if len(envs) == 0 {
 		if name != "" {
@@ -47,14 +64,7 @@ func formatPluginEnvs(name string, envs []pageapi.PluginEnvironment) string {
 	var blocks []string
 	for _, e := range envs {
 		lines := []string{"plugin " + e.Plugin}
-		scope := "every project"
-		if len(e.Projects) > 0 {
-			scope = "projects " + strings.Join(e.Projects, ", ")
-		}
-		if e.NoProject {
-			scope += ", and threads without a project"
-		}
-		lines = append(lines, "  scope: "+scope)
+		lines = append(lines, "  scope: "+envScopeWords(e.Scope))
 		for _, name := range e.Variables {
 			lines = append(lines, "  env "+name) // the read never has the value
 		}

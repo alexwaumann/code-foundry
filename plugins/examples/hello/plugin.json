@@ -64,7 +64,7 @@
       "title": "Say Hello to Pull Request",
       "description": "Answer with a greeting for a pull request: the one whose menu ran it, else the pull request tab, else the thread's.",
       "args": [{ "name": "pr", "context": "pr", "required": true, "description": "The pull request, owner/name#123" }],
-      "menus": ["pull-request"]
+      "menus": ["pr"]
     },
     {
       "name": "read-shell",
@@ -97,7 +97,6 @@
       "name": "tick",
       "title": "Tick",
       "description": "Fires every <every> while a thread is subscribed (once without --repeat); the payload has the tick count. A demo of wake sources.",
-      "scope": "global",
       "args": [{ "name": "every", "type": "duration", "default": "10s", "description": "How often it fires" }]
     }
   ],

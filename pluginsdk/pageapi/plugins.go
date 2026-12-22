@@ -101,7 +101,6 @@ type PluginDetails struct {
 	DevWatch        bool                 `json:"devWatch,omitempty" doc:"It is built again when a file there changes."`
 	DevBuild        *PluginDevBuild      `json:"devBuild,omitempty"`
 	Protocol        int32                `json:"protocol,omitempty" doc:"Of the plugin SDK that it was built with, as it said when it started. Left out until it ran."`
-	Capabilities    []string             `json:"capabilities" doc:"Of the plugin SDK, as it said when it started."`
 	MinHostVersion  string               `json:"minHostVersion,omitempty" doc:"The oldest Code Foundry it runs on."`
 	BackgroundTabs  bool                 `json:"backgroundTabs,omitempty" doc:"Its tabs go on while they are hidden."`
 }
@@ -125,7 +124,7 @@ type PluginCommand struct {
 // thread's (its header's, its tab's and its sidebar row's) or a pull request's.
 type PluginMenu string
 
-func (PluginMenu) Values() []string { return []string{"thread", "pull-request"} }
+func (PluginMenu) Values() []string { return []string{"thread", "pr"} }
 
 // PluginMenuGroup is one plugin's commands in a menu of the app's, for one thread or pull
 // request.
@@ -156,15 +155,14 @@ type PluginSkill struct {
 
 // PluginSurface is a tab or a page that a plugin adds.
 type PluginSurface struct {
-	ID          string            `json:"id"`
-	Title       string            `json:"title"`
-	Icon        string            `json:"icon,omitempty"`
-	Scope       PluginScope       `json:"scope" doc:"What each is about."`
-	Placements  []PluginPlacement `json:"placements"`
-	When        string            `json:"when,omitempty" doc:"The condition under which it is offered."`
-	ShowCommand string            `json:"showCommand" doc:"The command that opens it."`
-	Kind        string            `json:"kind" doc:"Its whole name: plugin.<plugin>.<id>."`
-	Provides    string            `json:"provides,omitempty" doc:"The app's view that it can stand in for."`
+	ID          string      `json:"id"`
+	Title       string      `json:"title"`
+	Icon        string      `json:"icon,omitempty"`
+	Scope       PluginScope `json:"scope" doc:"What each is about."`
+	When        string      `json:"when,omitempty" doc:"The condition under which it is offered."`
+	ShowCommand string      `json:"showCommand" doc:"The command that opens it."`
+	Kind        string      `json:"kind" doc:"Its whole name: plugin.<plugin>.<id>."`
+	Provides    string      `json:"provides,omitempty" doc:"The app's view that it can stand in for."`
 }
 
 // PluginScope is what one tab or page of a plugin is about.
@@ -173,16 +171,6 @@ type PluginScope string
 func (PluginScope) Values() []string {
 	return []string{"global", "thread", "project", "worktree", "pr", "item", "file"}
 }
-
-// PluginPlacement is where a plugin's page is offered.
-type PluginPlacement string
-
-func (PluginPlacement) Values() []string { return []string{"panel"} }
-
-// PluginWakeScope is what one subscription to a plugin's event is about.
-type PluginWakeScope string
-
-func (PluginWakeScope) Values() []string { return []string{"global", "thread", "pr", "project"} }
 
 // PluginWakeArgType is what the text of such an argument stands for.
 type PluginWakeArgType string
@@ -201,7 +189,6 @@ type PluginWake struct {
 	Name          string          `json:"name"`
 	Title         string          `json:"title"`
 	Description   string          `json:"description,omitempty"`
-	Scope         PluginWakeScope `json:"scope" doc:"What each is about."`
 	Args          []PluginWakeArg `json:"args"`
 	SubscribeLine string          `json:"subscribeLine" doc:"The shortest command that waits for it."`
 }
@@ -294,14 +281,19 @@ type PluginEnvironmentList struct {
 
 // PluginEnvironment is what one plugin adds to new threads.
 type PluginEnvironment struct {
-	Plugin      string    `json:"plugin"`
-	Variables   []string  `json:"variables" doc:"The names alone."`
-	PathPrepend []string  `json:"pathPrepend" doc:"Folders put before the others in PATH."`
-	AddDirs     []string  `json:"addDirs" doc:"Folders that Claude may work in as well."`
-	Projects    []string  `json:"projects" doc:"The ids of the projects whose threads get it. Empty for all."`
-	NoProject   bool      `json:"noProject,omitempty" doc:"Threads without a project get it as well."`
-	Issues      []string  `json:"issues" doc:"What was refused, and why."`
-	UpdatedAt   time.Time `json:"updatedAt,omitzero"`
+	Plugin      string                  `json:"plugin"`
+	Variables   []string                `json:"variables" doc:"The names alone."`
+	PathPrepend []string                `json:"pathPrepend" doc:"Folders put before the others in PATH."`
+	AddDirs     []string                `json:"addDirs" doc:"Folders that Claude may work in as well."`
+	Scope       *PluginEnvironmentScope `json:"scope,omitempty" doc:"The threads that get it. Left out when every thread does, with or without a project."`
+	Issues      []string                `json:"issues" doc:"What was refused, and why."`
+	UpdatedAt   time.Time               `json:"updatedAt,omitzero"`
+}
+
+// PluginEnvironmentScope is exactly the threads that get what a plugin adds.
+type PluginEnvironmentScope struct {
+	Projects  []string `json:"projects" doc:"The ids of the projects whose threads get it."`
+	NoProject bool     `json:"noProject,omitempty" doc:"Threads without a project get it."`
 }
 
 // PluginInstallPhase is what an install is at.

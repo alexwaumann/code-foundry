@@ -91,7 +91,7 @@ func (m *Manager) secretsChanged(name string) {
 // Always lock the two installations in name order. A revoke or uninstall
 // waits for accepted operations, and queued calls must check the grant anew.
 func (o *secretOwners) pair(ctx context.Context, x, y string) (func(), error) {
-	if x == y || !registry.ValidName(x) || !registry.ValidName(y) {
+	if x == y || !registry.InstalledName(x) || !registry.InstalledName(y) {
 		return nil, ErrInvalidArgument
 	}
 	first, err := o.acquire(ctx, min(x, y))

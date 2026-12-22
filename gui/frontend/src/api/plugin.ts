@@ -333,9 +333,8 @@ export interface PluginEnvironmentView {
   env: string[];
   pathPrepend: string[];
   addDirs: string[];
-  /** Empty: every project. */
-  projects: string[];
-  noProject: boolean;
+  /** The threads that get it: those in these projects, and with noProject those without one. Null: every thread. */
+  scope: { projects: string[]; noProject: boolean } | null;
   issues: string[];
   updatedAtMs: number | null;
 }
@@ -346,8 +345,7 @@ function toEnvironment(e: PluginEnvironment): PluginEnvironmentView {
     env: e.env.map((v) => v.key),
     pathPrepend: [...e.pathPrepend],
     addDirs: [...e.addDirs],
-    projects: [...e.projects],
-    noProject: e.noProject,
+    scope: e.scope ? { projects: [...e.scope.projects], noProject: e.scope.noProject } : null,
     issues: [...e.issues],
     updatedAtMs: ms(e.updatedAt),
   };

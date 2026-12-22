@@ -154,7 +154,7 @@ type InstallResult struct {
 	Previous string
 	// Changed is false when that version was installed already (nothing was done).
 	Changed bool
-	// Warnings: an unverified download, manifest warnings.
+	// Warnings: the manifest's, and what a takeover replaced.
 	Warnings []string
 	// NeedsConsent: Enable was asked but the user has to consent first (Consent text).
 	NeedsConsent bool
@@ -330,7 +330,6 @@ type plan struct {
 	artifact      registry.Artifact
 	kind          InstallKind
 	source        string
-	warnings      []string
 }
 
 func (m *Manager) stagingRoot() (string, error) {
@@ -357,11 +356,7 @@ func (m *Manager) resolve(ctx context.Context, ref parsedRef, refresh bool) (pla
 		if err != nil {
 			return plan{}, registryError(err)
 		}
-		p := plan{name: rel.Name, version: rel.Version, artifact: rel.Asset, kind: KindGitHub, source: ref.target}
-		if rel.Asset.SHA256 == "" {
-			p.warnings = append(p.warnings, fmt.Sprintf("release %s of %s has no checksums file: the download is not verified", rel.Tag, ref.target))
-		}
-		return p, nil
+		return plan{name: rel.Name, version: rel.Version, artifact: rel.Asset, kind: KindGitHub, source: ref.target}, nil
 	}
 	merged := reg.Read(ctx, refresh)
 	e, ok := merged.Entry(ref.target)
@@ -401,11 +396,7 @@ func (m *Manager) resolve(ctx context.Context, ref parsedRef, refresh bool) (pla
 		if rel.Name != e.Name {
 			return plan{}, fmt.Errorf("%w: release v%s of %s is plugin %s, not %s", ErrFailedPrecondition, ref.version, e.Repo, rel.Name, e.Name)
 		}
-		p := plan{name: e.Name, version: rel.Version, artifact: rel.Asset, kind: KindRegistry, source: e.Registry}
-		if rel.Asset.SHA256 == "" {
-			p.warnings = append(p.warnings, fmt.Sprintf("release %s of %s has no checksums file: the download is not verified", rel.Tag, e.Repo))
-		}
-		return p, nil
+		return plan{name: e.Name, version: rel.Version, artifact: rel.Asset, kind: KindRegistry, source: e.Registry}, nil
 	}
 	art, ok := e.Artifact(platform)
 	if !ok {
@@ -474,7 +465,7 @@ func (m *Manager) Install(ctx context.Context, req InstallRequest) (InstallResul
 }
 
 func (m *Manager) install(ctx context.Context, req InstallRequest, p plan) (InstallResult, error) {
-	res := InstallResult{Kind: p.kind, Source: p.source, Version: p.version, Warnings: p.warnings}
+	res := InstallResult{Kind: p.kind, Source: p.source, Version: p.version}
 	origin := originOf(p.kind, p.source)
 	// Before downloading: a package from another source does not inherit the name's
 	// consent, secrets and data without --force (origin.go). claimLocked checks again.
@@ -520,11 +511,9 @@ func (m *Manager) install(ctx context.Context, req InstallRequest, p plan) (Inst
 	if err != nil {
 		return InstallResult{}, registryError(err)
 	}
-	if p.artifact.SHA256 != "" {
-		step(InstallVerifying, "checking the SHA-256")
-		if err := registry.Verify(tarball, p.artifact.SHA256); err != nil {
-			return InstallResult{}, fmt.Errorf("%w: %s %s: %v", ErrFailedPrecondition, p.name, p.version, err)
-		}
+	step(InstallVerifying, "checking the SHA-256")
+	if err := registry.Verify(tarball, p.artifact.SHA256); err != nil {
+		return InstallResult{}, fmt.Errorf("%w: %s %s: %v", ErrFailedPrecondition, p.name, p.version, err)
 	}
 	step(InstallExtracting, "unpacking")
 	pkg := filepath.Join(work, "pkg")
@@ -574,10 +563,8 @@ func (m *Manager) install(ctx context.Context, req InstallRequest, p plan) (Inst
 			return InstallResult{}, err
 		}
 	}
-	rec := InstallRecord{Kind: p.kind, Source: p.source, Version: p.version, InstalledAt: m.opts.Now().Truncate(time.Millisecond)}
-	if p.artifact.SHA256 != "" {
-		rec.SHA256 = strings.ToLower(p.artifact.SHA256) // Verify matched it
-	}
+	rec := InstallRecord{Kind: p.kind, Source: p.source, Version: p.version, InstalledAt: m.opts.Now().Truncate(time.Millisecond),
+		SHA256: strings.ToLower(p.artifact.SHA256)} // Verify matched it
 	if err := saveInstallRow(ctx, m.opts.DB, p.name, rec); err != nil {
 		return InstallResult{}, err
 	}
@@ -802,7 +789,7 @@ func (m *Manager) Uninstall(ctx context.Context, name string, purge bool) (Unins
 	if m.isClosed() {
 		return UninstallResult{}, ErrClosed
 	}
-	if !registry.ValidName(name) {
+	if !registry.InstalledName(name) {
 		return UninstallResult{}, fmt.Errorf("%w: %q is not a plugin name", ErrInvalidArgument, name)
 	}
 	e, ok := m.entry(name)

@@ -7,7 +7,7 @@ import (
 
 func TestManifestWakes(t *testing.T) {
 	tick := func() WakeSpec {
-		return WakeSpec{Name: "tick", Title: "Tick", Scope: WakeScopeGlobal,
+		return WakeSpec{Name: "tick", Title: "Tick",
 			Args: []WakeArgSpec{{Name: "every", Type: WakeArgDuration, Default: "10s"}}}
 	}
 	tests := []struct {
@@ -16,14 +16,12 @@ func TestManifestWakes(t *testing.T) {
 		want   string // substring of the error; "" means valid
 	}{
 		{name: "valid", mutate: func(*Manifest) {}},
-		{name: "digit name", mutate: func(m *Manifest) { m.Wakes[0].Name = "1-tick" }},
+		{name: "digit name", mutate: func(m *Manifest) { m.Wakes[0].Name = "1-tick" }, want: NameRule},
 		{name: "name uppercase", mutate: func(m *Manifest) { m.Wakes[0].Name = "Tick" }, want: "wakes[0].name"},
 		{name: "name with a dot", mutate: func(m *Manifest) { m.Wakes[0].Name = "ci.done" }, want: "wakes[0].name"},
 		{name: "name too long", mutate: func(m *Manifest) { m.Wakes[0].Name = strings.Repeat("a", 65) }, want: "wakes[0].name"},
 		{name: "name twice", mutate: func(m *Manifest) { m.Wakes = append(m.Wakes, tick()) }, want: "declared twice"},
 		{name: "title missing", mutate: func(m *Manifest) { m.Wakes[0].Title = "" }, want: "wakes[0].title"},
-		{name: "scope pr", mutate: func(m *Manifest) { m.Wakes[0].Scope = WakeScopePR }},
-		{name: "scope unknown", mutate: func(m *Manifest) { m.Wakes[0].Scope = "worktree" }, want: "unknown scope"},
 		{name: "arg type unknown", mutate: func(m *Manifest) { m.Wakes[0].Args[0].Type = "path" }, want: "unknown type"},
 		{name: "arg duration default bad", mutate: func(m *Manifest) { m.Wakes[0].Args[0].Default = "soon" }, want: "default"},
 		{name: "arg duration default zero", mutate: func(m *Manifest) { m.Wakes[0].Args[0].Default = "0s" }, want: "over zero"},
@@ -65,15 +63,15 @@ func TestManifestWakes(t *testing.T) {
 
 func TestParseManifestWarnsUnknownWakeFields(t *testing.T) {
 	data := `{"name":"hello","version":"0.1.0","protocol":2,"exec":["bin/hello"],
-	  "wakes":[{"name":"tick","title":"Tick","every":"1s","args":[{"name":"every","pattern":"x"}]}]}`
+	  "wakes":[{"name":"tick","title":"Tick","every":"1s","scope":"global","args":[{"name":"every","pattern":"x"}]}]}`
 	m, warnings, err := LoadManifest([]byte(data))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if w, ok := m.Wake("tick"); !ok || w.ScopeOr() != WakeScopeGlobal {
+	if w, ok := m.Wake("tick"); !ok {
 		t.Fatalf("wake %+v %v", w, ok)
 	}
-	for _, want := range []string{"wakes[0].every: unknown field", "wakes[0].args[0].pattern: unknown field"} {
+	for _, want := range []string{"wakes[0].every: unknown field", "wakes[0].scope: unknown field", "wakes[0].args[0].pattern: unknown field"} {
 		if !strings.Contains(strings.Join(warnings, "\n"), want) {
 			t.Errorf("missing warning %q in %q", want, warnings)
 		}
@@ -135,7 +133,7 @@ func TestParseWakeTarget(t *testing.T) {
 		ok                 bool
 	}{
 		{"hello/tick", "hello", "tick", true},
-		{"1password/item-changed", "1password", "item-changed", true},
+		{"1password/item-changed", "", "", false},
 		{"hello", "", "", false},
 		{"hello/", "", "", false},
 		{"/tick", "", "", false},

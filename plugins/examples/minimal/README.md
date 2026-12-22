@@ -49,7 +49,7 @@ code-foundry plugin logs minimal --limit 50
 CI runs `make check` (vet, race tests) on each push and pull request. A release: bump
 `version` in `plugin.json` (and `version` in `main.go`), commit, tag `v<version>` and push
 the tag; `.github/workflows/release.yml` runs `make release`, which tests, checks the tag,
-builds the tarballs and publishes them with their `SHA256SUMS`.
+builds the tarballs and publishes them with their `checksums.txt`.
 
 Without the workflows (no runner yet), run the same steps by hand:
 

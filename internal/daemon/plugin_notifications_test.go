@@ -30,11 +30,11 @@ func TestPluginNotifications(t *testing.T) {
 		err          error
 	}{
 		{name: "posted", source: "ci", n: pluginsdk.Notification{Key: "build", Title: "Build failed", Thread: "s-1", Level: pluginsdk.NotifyError,
-			Actions: []pluginsdk.NotificationAction{{Label: "Open", Kind: pluginsdk.ActionCommand, Command: "open", Args: map[string]string{"item": "7"}, Yes: true},
+			Actions: []pluginsdk.NotificationAction{{Label: "Open", Kind: pluginsdk.ActionCommand, Command: "open", Args: map[string]string{"item": "7"}, Confirm: pluginsdk.ConfirmYes},
 				{Label: "Logs", Kind: pluginsdk.ActionOpen, URL: "https://example.com", Resolves: &yes}}},
 			want: pluginsdk.NotifyPosted, wantStatus: "shown"},
 		{name: "same content", source: "ci", n: pluginsdk.Notification{Key: "build", Title: "Build failed", Thread: "s-1", Level: pluginsdk.NotifyError,
-			Actions: []pluginsdk.NotificationAction{{Label: "Open", Kind: pluginsdk.ActionCommand, Command: "open", Args: map[string]string{"item": "7"}, Yes: true},
+			Actions: []pluginsdk.NotificationAction{{Label: "Open", Kind: pluginsdk.ActionCommand, Command: "open", Args: map[string]string{"item": "7"}, Confirm: pluginsdk.ConfirmYes},
 				{Label: "Logs", Kind: pluginsdk.ActionOpen, URL: "https://example.com", Resolves: &yes}}},
 			want: pluginsdk.NotifyUnchanged, wantStatus: "shown"},
 		{name: "the same key from another plugin", source: "deploy", n: pluginsdk.Notification{Key: "build", Title: "Deployed"},

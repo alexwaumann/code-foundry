@@ -12,6 +12,7 @@ import (
 	"unicode"
 
 	"github.com/alexwaumann/code-foundry/internal/publicvalue"
+	"github.com/alexwaumann/code-foundry/pluginsdk"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
@@ -709,10 +710,6 @@ func (p *parser) list() (operand, error) {
 	return operand{lit: value{k: vList, list: l}}, nil
 }
 
-// hostNamespaces are the first segments of host facts; any other first segment names a
-// plugin.
-var hostNamespaces = []string{"view", "thread", "project", "workspace", "pr"}
-
 var factSegment = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_-]*$`)
 
 // checkFactName reports whether name is a host fact or a well-formed plugin fact.
@@ -723,7 +720,8 @@ func checkFactName(name string) error {
 			return fmt.Errorf("%q is not a fact name", name)
 		}
 	}
-	if slices.Contains(hostNamespaces, segs[0]) {
+	// No plugin has a reserved name, so its facts are the host's: this one's, or a later one's.
+	if slices.Contains(pluginsdk.ReservedNames, segs[0]) {
 		if _, ok := hostFacts[name]; !ok {
 			return fmt.Errorf("unknown fact %q (host facts: %s)", name, strings.Join(HostFactNames(), ", "))
 		}

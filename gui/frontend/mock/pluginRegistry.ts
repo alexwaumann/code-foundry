@@ -23,8 +23,8 @@ import {
   type PluginSchema,
 } from "../src/gen/codefoundry/v1/plugin_pb";
 import { manifest, type Manifest } from "./pluginManifests";
-import { protocolError, type UpdateNeed } from "./pluginSource";
-import { PROTOCOL } from "./pluginValidate";
+import { hostError, protocolError, type UpdateNeed } from "./pluginSource";
+import { needsNewer, newer, PROTOCOL } from "./pluginValidate";
 
 type EntryInit = MessageInitShape<typeof PluginIndexEntrySchema>;
 type BrowseInit = MessageInitShape<typeof BrowsePluginsResponseSchema>;
@@ -209,17 +209,6 @@ export function sourceLabel(inst: { dev: boolean; devPath?: string; install?: { 
   return inst.install.source;
 }
 
-/** registry.Newer: a > b by major.minor.patch (the fixtures have no pre-releases). */
-export function newer(a: string, b: string): boolean {
-  const pa = a.replace(/^v/, "").split(".").map(Number);
-  const pb = b.replace(/^v/, "").split(".").map(Number);
-  for (let i = 0; i < 3; i++) {
-    const x = pa[i] ?? 0;
-    const y = pb[i] ?? 0;
-    if (x !== y) return x > y;
-  }
-  return false;
-}
 
 const STEP_MS = 250;
 
@@ -316,7 +305,7 @@ export class MockRegistry {
   /** Why this Code Foundry cannot run e (update.AtLeast, the fixtures being releases); undefined when it can. */
   needsHost(e: Entry): HostNeedInit | undefined {
     const min = e.manifest.minHostVersion;
-    if (!min || !newer(min, this.host())) return undefined;
+    if (!min || !needsNewer(min, this.host())) return undefined;
     return { version: e.manifest.version, minHostVersion: min, hostVersion: this.host() };
   }
 
@@ -324,7 +313,7 @@ export class MockRegistry {
   refusal(e: Entry): string {
     const name = e.manifest.displayName || e.manifest.name, protocol = e.manifest.protocol || PROTOCOL;
     const host = this.needsHost(e);
-    if (host && protocol >= PROTOCOL) return `${name} ${e.manifest.version} needs Code Foundry ${host.minHostVersion ?? ""} or newer; this is ${this.host()}`;
+    if (host && protocol >= PROTOCOL) return hostError(name, e.manifest.version, host.minHostVersion ?? "", this.host());
     return protocol === PROTOCOL ? "" : protocolError(name, e.manifest.version, protocol).err;
   }
 

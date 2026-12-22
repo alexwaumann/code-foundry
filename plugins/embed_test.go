@@ -11,13 +11,13 @@ import (
 )
 
 // The minimal example's registry-entry script turns plugin.json and a release's
-// SHA256SUMS into a registry entry with both artifacts.
+// checksums.txt into a registry entry with both artifacts.
 func TestRegistryEntryScript(t *testing.T) {
 	if testing.Short() {
 		t.Skip("builds the script")
 	}
 	dir := t.TempDir()
-	sums := filepath.Join(dir, "SHA256SUMS")
+	sums := filepath.Join(dir, "checksums.txt")
 	const a, b = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
 	if err := os.WriteFile(sums, []byte(b+"  minimal-0.1.0-darwin-amd64.tar.gz\n"+a+"  minimal-0.1.0-darwin-arm64.tar.gz\n"), 0o644); err != nil {
 		t.Fatal(err)

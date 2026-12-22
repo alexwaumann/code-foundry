@@ -151,8 +151,8 @@ func FuzzValidateEnvironment(f *testing.F) {
 				}
 			}
 		}
-		if len(e.Projects) > maxScopeEntries {
-			t.Fatalf("%d projects", len(e.Projects))
+		if e.Scope != nil && len(e.Scope.Projects) > maxScopeEntries {
+			t.Fatalf("%d projects", len(e.Scope.Projects))
 		}
 	})
 }

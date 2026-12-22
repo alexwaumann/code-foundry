@@ -21,7 +21,7 @@ type secretOwners struct {
 }
 
 func (o *secretOwners) acquire(ctx context.Context, name string) (func(), error) {
-	if !registry.ValidName(name) {
+	if !registry.InstalledName(name) {
 		return nil, fmt.Errorf("%w: %q is not a plugin name", ErrInvalidArgument, name)
 	}
 	for {

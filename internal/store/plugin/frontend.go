@@ -42,7 +42,7 @@ func (a *actor) runFrontend(info spawnInfo) error {
 	now := a.m.opts.Now()
 	a.m.update(a.name, a, func(e *entry) {
 		a.frontend = pkg
-		e.state, e.startedAt, e.protocol, e.caps, e.nextRestartAt = StateRunning, now, info.manifest.Protocol, nil, time.Time{}
+		e.state, e.startedAt, e.protocol, e.nextRestartAt = StateRunning, now, info.manifest.Protocol, time.Time{}
 	})
 	info.logs.add("host", "", fmt.Sprintf("ready: %d packaged assets", len(files)))
 	<-a.stopCh

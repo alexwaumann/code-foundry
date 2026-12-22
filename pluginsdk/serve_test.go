@@ -47,8 +47,8 @@ func TestServeCommands(t *testing.T) {
 	initDone := make(chan struct{})
 	h := plugintest.Start(t, testPlugin(initDone), plugintest.Options{
 		Name: "hello",
-		Invoke: func(_ context.Context, p pluginsdk.InvokeParams) (pluginsdk.CommandResult, error) {
-			return pluginsdk.CommandResult{Message: "sent to " + p.Context.ThreadID}, nil
+		Invoke: func(_ context.Context, p pluginsdk.InvokeParams) (pluginsdk.InvokeResult, error) {
+			return pluginsdk.InvokeResult{CommandResult: pluginsdk.CommandResult{Message: "sent to " + p.Context.ThreadID}}, nil
 		},
 	})
 	<-initDone
@@ -96,9 +96,12 @@ func TestInvokeConfirm(t *testing.T) {
 		}
 	}
 	h := plugintest.Start(t, pluginsdk.Plugin{Commands: map[string]pluginsdk.CommandFunc{
-		"never": invoke((*pluginsdk.Host).Invoke), "ask": invoke((*pluginsdk.Host).InvokeAsk), "yes": invoke((*pluginsdk.Host).InvokeYes),
-	}}, plugintest.Options{Invoke: func(_ context.Context, p pluginsdk.InvokeParams) (pluginsdk.CommandResult, error) {
-		return pluginsdk.CommandResult{Message: string(p.Confirm)}, nil
+		"never": invoke((*pluginsdk.Host).Invoke), "ask": invoke(func(h *pluginsdk.Host, ctx context.Context, command string, args map[string]string, uctx pluginsdk.UiContext) (pluginsdk.CommandResult, error) {
+			res, err := h.InvokeAsk(ctx, command, args, uctx)
+			return res.CommandResult, err
+		}), "yes": invoke((*pluginsdk.Host).InvokeYes),
+	}}, plugintest.Options{Invoke: func(_ context.Context, p pluginsdk.InvokeParams) (pluginsdk.InvokeResult, error) {
+		return pluginsdk.InvokeResult{CommandResult: pluginsdk.CommandResult{Message: string(p.Confirm)}}, nil
 	}})
 	for name, want := range map[string]string{"never": "", "ask": "ask", "yes": "yes"} {
 		if res, err := h.Command(t.Context(), name, nil, pluginsdk.UiContext{}); err != nil || res.Message != want {

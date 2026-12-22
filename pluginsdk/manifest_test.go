@@ -19,7 +19,7 @@ func validManifest() Manifest {
 				{Name: "thread", Context: ArgContextThread},
 			}},
 		},
-		Surfaces: []SurfaceSpec{{ID: "main", Title: "Hello", Entry: "ui/index.html", Icon: "hand", Scope: ScopeThread, Placement: []pageapi.PluginPlacement{PlacementPanel}}},
+		Surfaces: []SurfaceSpec{{ID: "main", Title: "Hello", Entry: "ui/index.html", Icon: "hand", Scope: ScopeThread}},
 	}
 }
 
@@ -30,10 +30,6 @@ func TestManifestValidate(t *testing.T) {
 		want   string // substring of the error; "" means valid
 	}{
 		{name: "valid", mutate: func(*Manifest) {}},
-		{name: "name with digits first", mutate: func(m *Manifest) { m.Name = "1password"; m.Commands, m.Surfaces = nil, nil }},
-		{name: "name with digits first and a surface", mutate: func(m *Manifest) { m.Name = "1password"; m.Commands = nil }, want: "cannot carry commands or surfaces"},
-		{name: "name with digits first and commands", mutate: func(m *Manifest) { m.Name = "1password" }, want: "cannot carry commands"},
-		{name: "name trailing hyphen without commands", mutate: func(m *Manifest) { m.Name = "x-"; m.Commands, m.Surfaces = nil, nil }},
 		{name: "name uppercase", mutate: func(m *Manifest) { m.Name = "Hello" }, want: "name: "},
 		{name: "name too long", mutate: func(m *Manifest) { m.Name = strings.Repeat("a", 65) }, want: "name: "},
 		{name: "name reserved", mutate: func(m *Manifest) { m.Name = "logs" }, want: "reserved"},
@@ -74,25 +70,32 @@ func TestManifestValidate(t *testing.T) {
 		{name: "menus thread", mutate: func(m *Manifest) { m.Commands[1].Menus = []pageapi.PluginMenu{MenuThread} }},
 		{name: "menus pull request", mutate: func(m *Manifest) {
 			m.Commands[1].Args = append(m.Commands[1].Args, ArgSpec{Name: "pr", Context: ArgContextPR})
-			m.Commands[1].Menus = []pageapi.PluginMenu{MenuThread, MenuPullRequest}
+			m.Commands[1].Menus = []pageapi.PluginMenu{MenuThread, MenuPR}
 		}},
 		{name: "menus unknown", mutate: func(m *Manifest) { m.Commands[1].Menus = []pageapi.PluginMenu{"tab"} }, want: `unknown menu "tab"`},
 		{name: "menus twice", mutate: func(m *Manifest) { m.Commands[1].Menus = []pageapi.PluginMenu{MenuThread, MenuThread} }, want: "listed twice"},
 		{name: "menus thread without a thread arg", mutate: func(m *Manifest) { m.Commands[0].Menus = []pageapi.PluginMenu{MenuThread} },
 			want: `commands[0].menus: "thread" needs an arg with context "thread"`},
-		{name: "menus pull request without a pr arg", mutate: func(m *Manifest) { m.Commands[1].Menus = []pageapi.PluginMenu{MenuPullRequest} },
-			want: `"pull-request" needs an arg with context "pr"`},
+		{name: "menus pull request without a pr arg", mutate: func(m *Manifest) { m.Commands[1].Menus = []pageapi.PluginMenu{MenuPR} },
+			want: `"pr" needs an arg with context "pr"`},
 		{name: "arg context pr", mutate: func(m *Manifest) { m.Commands[0].Args[0].Context = ArgContextPR }},
 		{name: "arg context pr on a path", mutate: func(m *Manifest) {
 			m.Commands[0].Args[0] = ArgSpec{Name: "x", Type: ArgPath, Context: ArgContextPR}
 		}, want: "a pr arg is a string"},
 		{name: "arg named context-pr", mutate: func(m *Manifest) { m.Commands[0].Args[0].Name = "context-pr" }, want: "reserved"},
+		{name: "arg named context-anything", mutate: func(m *Manifest) { m.Commands[0].Args[0].Name = "context-page" }, want: "reserved"},
+		{name: "arg named as a common flag", mutate: func(m *Manifest) { m.Commands[0].Args[0].Name = "timeout" }, want: "reserved"},
 		{name: "plugin named menu", mutate: func(m *Manifest) { m.Name = "menu" }, want: "reserved"},
+		{name: "plugin named as a fact root", mutate: func(m *Manifest) { m.Name = "thread" }, want: "reserved"},
+		{name: "plugin named as a likely fact root", mutate: func(m *Manifest) { m.Name = "terminal" }, want: "reserved"},
+		{name: "plugin name starts with a digit", mutate: func(m *Manifest) { m.Name = "2fa" }, want: NameRule},
+		{name: "plugin name with two hyphens", mutate: func(m *Manifest) { m.Name = "a--b" }, want: NameRule},
+		{name: "plugin name ends with a hyphen", mutate: func(m *Manifest) { m.Name = "a-" }, want: NameRule},
+		{name: "command name starts with a digit", mutate: func(m *Manifest) { m.Commands[0].Name = "greet.2" }, want: NameRule},
 		{name: "confirm unknown placeholder", mutate: func(m *Manifest) { m.Commands[1].Confirm = "Drop {what}?" }, want: "unknown arg"},
 		{name: "surface id bad", mutate: func(m *Manifest) { m.Surfaces[0].ID = "Main" }, want: "surfaces[0].id"},
 		{name: "surface scope bad", mutate: func(m *Manifest) { m.Surfaces[0].Scope = "repo" }, want: "unknown scope"},
 		{name: "surface scope pr", mutate: func(m *Manifest) { m.Surfaces[0].Scope = ScopePR }},
-		{name: "surface placement bad", mutate: func(m *Manifest) { m.Surfaces[0].Placement = []pageapi.PluginPlacement{"sidebar"} }, want: "unknown placement"},
 		{name: "surface icon bad", mutate: func(m *Manifest) { m.Surfaces[0].Icon = "Hand" }, want: "lucide"},
 	}
 	for _, tt := range tests {
@@ -166,35 +169,34 @@ func TestCheckProvider(t *testing.T) {
 }
 
 func TestProvidedViews(t *testing.T) {
-	mf, warnings, err := LoadManifest([]byte(`{"name":"sample","protocol":2,"version":"1.0.0","surfaces":[{"id":"queue","title":"Queue","scope":"global","entry":"ui/index.html","provides":"pull-requests"}]}`))
-	if err != nil || len(warnings) != 0 || mf.Surfaces[0].Provides != ViewPullRequests {
+	mf, warnings, err := LoadManifest([]byte(`{"name":"sample","protocol":2,"version":"1.0.0","surfaces":[{"id":"queue","title":"Queue","scope":"global","entry":"ui/index.html","provides":"prs"}]}`))
+	if err != nil || len(warnings) != 0 || mf.Surfaces[0].Provides != ViewPRs {
 		t.Fatalf("load: %+v %v %v", mf, warnings, err)
 	}
 	for _, tt := range []struct {
-		view      string
-		scope     pageapi.PluginScope
-		when      string
-		placement []pageapi.PluginPlacement
-		ok        bool
+		view  string
+		scope pageapi.PluginScope
+		when  string
+		ok    bool
 	}{
-		{ViewPullRequests, ScopeGlobal, "", nil, true},
-		{ViewPullRequest, ScopePR, "", []pageapi.PluginPlacement{PlacementPanel}, true},
-		{ViewPullRequests, ScopeThread, "", nil, false},
-		{ViewPullRequest, ScopeGlobal, "", nil, false},
-		{ViewPullRequest, ScopePR, "thread.pr", nil, false},
-		{ViewFile, ScopeFile, "", nil, true},
-		{ViewFile, ScopeItem, "", nil, false},
-		{ViewFile, ScopeFile, "thread", nil, false},
-		{ViewPullRequests, ScopeFile, "", nil, false},
-		{ViewDiff, ScopeWorktree, "", nil, true},
-		{ViewDiff, ScopeThread, "", nil, false},
-		{ViewPullRequestDiff, ScopePR, "", nil, true},
-		{ViewPullRequestDiff, ScopeWorktree, "", nil, false},
-		{"", ScopeItem, "", nil, true},
-		{"unknown", ScopeGlobal, "", nil, false},
+		{ViewPRs, ScopeGlobal, "", true},
+		{ViewPR, ScopePR, "", true},
+		{ViewPRs, ScopeThread, "", false},
+		{ViewPR, ScopeGlobal, "", false},
+		{ViewPR, ScopePR, "thread.pr", false},
+		{ViewFile, ScopeFile, "", true},
+		{ViewFile, ScopeItem, "", false},
+		{ViewFile, ScopeFile, "thread", false},
+		{ViewPRs, ScopeFile, "", false},
+		{ViewDiff, ScopeWorktree, "", true},
+		{ViewDiff, ScopeThread, "", false},
+		{ViewPRDiff, ScopePR, "", true},
+		{ViewPRDiff, ScopeWorktree, "", false},
+		{"", ScopeItem, "", true},
+		{"unknown", ScopeGlobal, "", false},
 	} {
 		mf := Manifest{Name: "reviews", Version: "1.0.0", Protocol: ProtocolVersion,
-			Surfaces: []SurfaceSpec{{ID: "queue", Title: "Queue", Entry: "ui/index.html", Provides: tt.view, Scope: tt.scope, When: tt.when, Placement: tt.placement}}}
+			Surfaces: []SurfaceSpec{{ID: "queue", Title: "Queue", Entry: "ui/index.html", Provides: tt.view, Scope: tt.scope, When: tt.when}}}
 		if err := mf.Validate(); (err == nil) != tt.ok || (err != nil && !strings.Contains(err.Error(), ".provides")) {
 			t.Errorf("%+v: %v", tt, err)
 		}

@@ -25,10 +25,12 @@ export function processLine(p: Pick<PluginView, "pid" | "restarts" | "state">): 
   return parts.join(" · ");
 }
 
-/** Who gets a contribution (`names`: its projects' names): "every project", "every project and threads without one", or the names. */
-export function scopeWords(names: readonly string[], noProject: boolean): string {
-  const base = names.length === 0 ? "every project" : names.join(", ");
-  return noProject ? `${base} and threads without a project` : base;
+/** Who gets a contribution, after "New threads in": every thread without a scope, else those of its projects (`names`) and, with noProject, those without one. */
+export function scopeWords(scope: { names: readonly string[]; noProject: boolean } | null): string {
+  if (!scope) return "every project and threads without a project";
+  if (scope.names.length === 0) return "no project";
+  const base = scope.names.join(", ");
+  return scope.noProject ? `${base} and threads without a project` : base;
 }
 
 /** The meta line's count of a plugin's skills: "1 skill for agents", "2 skills for agents"; "" for none. */

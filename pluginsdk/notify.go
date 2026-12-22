@@ -51,7 +51,7 @@ func (ActionKind) Values() []string {
 // The values of ActionKind.
 const (
 	// ActionCommand runs one of this plugin's manifest commands with Args, as the palette
-	// would (its confirm, if any, asks the user first, unless Yes answers).
+	// would (its confirm, if any, asks the user first, unless Confirm answers).
 	ActionCommand ActionKind = "command"
 	// ActionSend sends Text to the thread Thread.
 	ActionSend ActionKind = "send"
@@ -104,8 +104,9 @@ type NotificationAction struct {
 	// the command declares).
 	Command string            `json:"command,omitempty"`
 	Args    map[string]string `json:"args,omitempty"`
-	// Yes answers the command's own confirm, so the button runs it at once (ConfirmYes).
-	Yes bool `json:"yes,omitempty"`
+	// Confirm says what happens to the command's own question: ConfirmAsk, the default, asks
+	// the user, and ConfirmYes answers it, so the button runs the command at once.
+	Confirm Confirm `json:"confirm,omitempty"`
 	// ActionSend: the thread's id and the text.
 	Thread string `json:"thread,omitempty"`
 	Text   string `json:"text,omitempty"`

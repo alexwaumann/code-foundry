@@ -145,7 +145,7 @@ message PluginCommand {
   string name = 1;
   string title = 2;
   string description = 3;
-  // The app's menus that offer it for their item: "thread", "pull-request".
+  // The app's menus that offer it for their item: "thread", "pr".
   repeated string menus = 4;
 }
 
@@ -166,7 +166,8 @@ message PluginSurface {
   string icon = 3;
   // global, thread, project, worktree or pr: what one instance is for.
   string scope = 4;
-  repeated string placements = 5;
+  reserved 5;
+  reserved "placements";
   // The manifest's when clause ("" = always, within its scope).
   string when = 6;
   // The command that shows it, plugin.<plugin>.show.<id>; its availability is the
@@ -192,8 +193,8 @@ message Plugin {
   string description = 4;
   PluginState state = 5;
   bool enabled = 6;
-  reserved 7, 13, 14, 36;
-  reserved "disabled_reason", "permissions", "granted", "page_credentials";
+  reserved 7, 13, 14, 23, 36;
+  reserved "disabled_reason", "permissions", "granted", "capabilities", "page_credentials";
   // Linked with `plugin dev`; dev_path is the linked folder.
   bool dev = 8;
   string dev_path = 9;
@@ -216,7 +217,6 @@ message Plugin {
   // Crashes since it was last enabled or restarted.
   int32 restarts = 21;
   int32 protocol = 22;
-  repeated string capabilities = 23;
   repeated PluginCommand commands = 24;
   repeated PluginSurface surfaces = 25;
   string log_path = 26;
@@ -297,8 +297,8 @@ message PluginWake {
   string name = 1;
   string title = 2;
   string description = 3;
-  // global, thread, pr or project: what one subscription is about.
-  string scope = 4;
+  reserved 4;
+  reserved "scope";
   repeated PluginWakeArg args = 5;
   // The shortest subscribe command line: required args without a context as
   // --arg name=<name>, the rest left to their defaults.
@@ -909,14 +909,22 @@ message PluginEnvironment {
   repeated string path_prepend = 3;
   // --add-dir directories, after the daemon's skills dir.
   repeated string add_dirs = 4;
-  // Which threads get it: empty projects means every project; no_project adds threads
-  // without a project.
-  repeated string projects = 5;
-  bool no_project = 6;
+  reserved 5, 6;
+  reserved "projects", "no_project";
+  // Which threads get it. Not set: every thread, with or without a project.
+  PluginEnvironmentScope scope = 9;
   // What was refused or dropped, in words.
   repeated string issues = 7;
   // When the plugin last pushed it.
   google.protobuf.Timestamp updated_at = 8;
+}
+
+// PluginEnvironmentScope lists exactly the threads that get a plugin's environment.
+message PluginEnvironmentScope {
+  // The ids of the projects whose threads get it.
+  repeated string projects = 1;
+  // Threads without a project get it.
+  bool no_project = 2;
 }
 
 message PluginEnvironmentResponse {

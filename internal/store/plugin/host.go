@@ -185,7 +185,7 @@ func (a *actor) hostInvoke(ctx context.Context, params json.RawMessage) (any, er
 		a.m.invokeFailed(by, p.Command, err)
 		return nil, invokeError(err)
 	}
-	out := pluginsdk.CommandResult{Message: res.Message, ExitCode: res.ExitCode}
+	out := pluginsdk.InvokeResult{CommandResult: pluginsdk.CommandResult{Message: res.Message, ExitCode: res.ExitCode}}
 	js, err := res.EncodeJSON()
 	if err != nil {
 		return nil, pluginsdk.NewError(pluginsdk.CodeInternal, "%v", err)
@@ -200,7 +200,7 @@ func (a *actor) hostInvoke(ctx context.Context, params json.RawMessage) (any, er
 func (a *actor) caller(in pluginsdk.UiContext) actionCaller {
 	return actionCaller{actor: a, context: command.Context{
 		ActiveThreadID: in.ThreadID, ActiveProjectID: in.ProjectID, ActiveWorktreePath: in.WorktreePath,
-		ActiveTerminalID: in.TerminalID, ActiveWorkspaceID: in.WorkspaceID, ActiveView: in.View,
+		ActiveTerminalID: in.TerminalID, ActiveWorkspaceID: in.WorkspaceID,
 		Origin: command.OriginPlugin,
 	}}
 }

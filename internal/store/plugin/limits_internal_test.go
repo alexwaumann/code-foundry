@@ -86,7 +86,7 @@ func TestOwnedLimitsUnderConcurrency(t *testing.T) {
 	a := &actor{m: m, name: "p", logs: newLogBuffer(filepath.Join(home, "p.log"), 1<<20, 100, time.Now)}
 	var wg sync.WaitGroup
 	for range 100 {
-		wg.Go(func() { _, _ = a.threadCreate(context.Background(), json.RawMessage(`{"title":"t"}`)) })
+		wg.Go(func() { _, _ = a.threadCreate(context.Background(), json.RawMessage(`{"name":"t"}`)) })
 		wg.Go(func() { _, _ = a.terminalCreate(context.Background(), json.RawMessage(`{"argv":["sh"]}`)) })
 	}
 	wg.Wait()

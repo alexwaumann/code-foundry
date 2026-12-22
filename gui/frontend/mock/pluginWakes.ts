@@ -8,10 +8,9 @@
 import { CommandError } from "./errors";
 import { goQuote } from "./invoke";
 import type { Manifest, ManifestArg } from "./pluginManifests";
+import { validName } from "./pluginValidate";
 import { parseGoDuration } from "./areas/conversation/messages";
 
-const NAME = /^[a-z0-9][a-z0-9-]{0,63}$/;
-const WAKE_NAME = /^[a-z0-9-]{1,64}$/;
 const PR_REF = /^([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+)#([1-9][0-9]*)$/;
 const PR_URL = /^https:\/\/github\.com\/([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+)\/pull\/([1-9][0-9]*)\/?$/;
 const PR_NUM = /^#?([1-9][0-9]*)$/;
@@ -82,8 +81,8 @@ function missingWhy(context: string | undefined): string {
  */
 export function resolveWake(p: WakePlugin | undefined, plugin: string, source: string, args: Record<string, string>, ctx: WakeContext): Record<string, string> {
   const target = `${plugin}/${source}`;
-  if (!NAME.test(plugin) || !WAKE_NAME.test(source)) {
-    const bad = !NAME.test(plugin) ? `${goQuote(plugin)} is not a plugin name` : `${goQuote(source)} is not a wake source name`;
+  if (!validName(plugin) || !validName(source)) {
+    const bad = !validName(plugin) ? `${goQuote(plugin)} is not a plugin name` : `${goQuote(source)} is not a wake source name`;
     throw new CommandError("invalid", `invalid argument: ${bad} (code-foundry plugin wakes lists the wake sources)`);
   }
   if (!p) throw new CommandError("notfound", `not found: no plugin ${goQuote(plugin)} (code-foundry plugin list)`);

@@ -82,7 +82,7 @@ function EventRows({ events }: { events: Events }) {
   return (
     <>
       <div className="flex items-center gap-1.5 px-3 pt-2.5 pb-1 text-caption text-cf-text-muted">
-        <SnoozeEventIcon kind="pull-request" className="size-3.5 shrink-0" />
+        <SnoozeEventIcon kind="pr" className="size-3.5 shrink-0" />
         Pull requests
       </div>
       {PR_EVENTS.map((e) => (

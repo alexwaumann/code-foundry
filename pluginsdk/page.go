@@ -33,8 +33,8 @@ type PageAction struct {
 
 // Validate checks the same contract in the SDK and daemon.
 func (p Page) Validate() error {
-	if !namePattern.MatchString(p.Key) || strings.HasPrefix(p.Key, "cf-") {
-		return fmt.Errorf("page.key: expected a lowercase name of up to 64 characters without the reserved cf- prefix")
+	if !ValidName(p.Key) || strings.HasPrefix(p.Key, "cf-") {
+		return fmt.Errorf("page.key: %q %s, and not start with cf-", p.Key, NameRule)
 	}
 	valid := func(s string, max int) bool { return utf8.ValidString(s) && utf8.RuneCountInString(s) <= max }
 	if strings.TrimSpace(p.Title) == "" || !valid(p.Title, MaxTitle) {
@@ -48,7 +48,7 @@ func (p Page) Validate() error {
 	}
 	seen := make(map[string]bool)
 	for i, a := range p.Actions {
-		if !namePattern.MatchString(a.Key) || strings.HasPrefix(a.Key, "cf-") || seen[a.Key] {
+		if !ValidName(a.Key) || strings.HasPrefix(a.Key, "cf-") || seen[a.Key] {
 			return fmt.Errorf("page.actions[%d].key: invalid, reserved or duplicate key %q", i, a.Key)
 		}
 		if strings.TrimSpace(a.Label) == "" || !valid(a.Label, MaxTitle) {
@@ -57,7 +57,7 @@ func (p Page) Validate() error {
 		seen[a.Key] = true
 	}
 	for i, name := range p.Requests {
-		if !namePattern.MatchString(name) || strings.HasPrefix(name, "cf-") || seen[name] {
+		if !ValidName(name) || strings.HasPrefix(name, "cf-") || seen[name] {
 			return fmt.Errorf("page.requests[%d]: invalid, reserved or duplicate name %q", i, name)
 		}
 		seen[name] = true

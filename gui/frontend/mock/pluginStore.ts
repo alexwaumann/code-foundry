@@ -54,7 +54,8 @@ import { pageReadFailed } from "./pageReadFailed";
 import type { PageCaller } from "./pageResources";
 import { predicateIssues } from "./pluginPredicate";
 import { loadManifest, readManifest, type PluginSource, type UpdateNeed } from "./pluginSource";
-import { ACME_REGISTRY, FIXTURE_REGISTRY, MockRegistry, newer, sourceLabel, type Entry, type PluginEventInit } from "./pluginRegistry";
+import { newer } from "./pluginValidate";
+import { ACME_REGISTRY, FIXTURE_REGISTRY, MockRegistry, sourceLabel, type Entry, type PluginEventInit } from "./pluginRegistry";
 import { frontendOnly, PagePreferences, pageView, placeTarget, type PageContext, type TargetDeps } from "./pluginPages";
 import {
   consentText,
@@ -232,7 +233,6 @@ interface MockPlugin {
   /** ParseManifest's warnings for its plugin.json (unknown fields): the first of its Issues. */
   warnings?: string[];
   /** What the last start's initialize answered; kept while it is down, as startedAt is. */
-  caps?: string[];
 }
 
 /** A thread as the surfaces' scopes and when clauses read it (factEnv). */
@@ -378,7 +378,6 @@ function seedPlugins(): { plugins: MockPlugin[]; rows: Map<string, Row> } {
     ...fillers.map(([m, source], i) => base(m, { pid: 48400 + i, install: reg(source, m.version) })),
   ];
   // A plugin that has started keeps what its initialize answered.
-  for (const p of plugins) if (p.protocol) p.caps = ["ping", ...(p.manifest.surfaces.length ? ["surfaces"] : [])];
   const rows = new Map<string, Row>();
   for (const p of plugins) {
     if (!p.enabled) continue;
@@ -611,8 +610,6 @@ export class MockPlugins {
       ...(p.state === PluginState.CRASHED ? { nextRestartAt: timestampFromDate(this.nextRestart(p)) } : {}),
       restarts: p.restarts,
       protocol: p.protocol,
-      // pluginsdk's initialize answer: ping, surfaces when it declares some; kept from the last start.
-      capabilities: p.caps ?? [],
       minHostVersion: m.minHostVersion ?? "",
       commands: m.commands.map((c) => ({ name: `plugin.${p.name}.${c.name}`, title: c.title, description: c.description, menus: [...(c.menus ?? [])] })),
       surfaces: m.surfaces.map((s) => {
@@ -622,7 +619,6 @@ export class MockPlugins {
           title: s.title,
           icon: s.icon,
           scope: s.scope || "thread",
-          placements: s.placement?.length ? [...s.placement] : ["panel"],
           when: s.when ?? "",
           provides: s.provides ?? "",
           showCommand: `plugin.${p.name}.show.${s.id}`,
@@ -638,7 +634,6 @@ export class MockPlugins {
         name: w.name,
         title: w.title,
         description: w.description ?? "",
-        scope: w.scope || "global",
         args: (w.args ?? []).map((a) => ({
           name: a.name,
           type: a.type || "string",
@@ -893,7 +888,7 @@ export class MockPlugins {
     if (name) this.plugin(name);
     const hello = this.plugins.get("hello");
     const out: EnvironmentInit[] = [];
-    if (hello?.enabled && hello.startedAt) out.push({ plugin: "hello", env: [{ key: "CF_HELLO" }], pathPrepend: [], addDirs: [], projects: [], noProject: true, issues: [], updatedAt: timestampFromDate(hello.startedAt) });
+    if (hello?.enabled && hello.startedAt) out.push({ plugin: "hello", env: [{ key: "CF_HELLO" }], pathPrepend: [], addDirs: [], issues: [], updatedAt: timestampFromDate(hello.startedAt) });
     return name ? out.filter((e) => e.plugin === name) : out;
   }
 
@@ -952,7 +947,6 @@ export class MockPlugins {
       p.state = PluginState.RUNNING;
       p.startedAt = new Date();
       p.protocol = p.manifest.protocol ?? 1;
-      p.caps = ["ping", ...(p.manifest.surfaces.length ? ["surfaces"] : [])];
       this.log(p.name, "running");
       this.changed(p);
       this.pluginUp(p);
@@ -1130,7 +1124,7 @@ export class MockPlugins {
     if (src === "gone") return null;
     if (src === "seed") return { m: this.packaged.get(p.name) ?? p.manifest, err: "" };
     if (src === "nomanifest") return { m: manifest({ name: "", version: "", exec: [], protocol: 0 }), err: `manifest: read plugin.json: stat ${dir}/plugin.json: no such file or directory` };
-    return loadManifest(src.text, p.name);
+    return loadManifest(src.text, p.name, this.deps.hostVersion().replace(/^v/, ""));
   }
 
   /**
@@ -2189,9 +2183,9 @@ export class MockPlugins {
    * offers of the enabled plugins' commands, by plugin (display name order), each in the
    * manifest's order: those that list the menu and whose when clause holds for the item.
    */
-  menu(menu: "thread" | "pull-request", item: string): PluginMenuGroupJSON[] {
-    const ctx = create(UiContextSchema, menu === "pull-request" ? { activePullRequest: item } : { activeThreadId: item });
-    const want = menu === "pull-request" ? "pr" : "thread";
+  menu(menu: "thread" | "pr", item: string): PluginMenuGroupJSON[] {
+    const ctx = create(UiContextSchema, menu === "pr" ? { activePullRequest: item } : { activeThreadId: item });
+    const want = menu === "pr" ? "pr" : "thread";
     const out: PluginMenuGroupJSON[] = [];
     for (const p of this.plugins.values()) {
       if (!p.enabled || p.loadErr) continue;

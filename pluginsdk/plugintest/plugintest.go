@@ -36,7 +36,7 @@ type Options struct {
 	DataDir string
 	// Invoke answers host/invoke calls. Nil answers
 	// CodeNotFound ("unknown command").
-	Invoke func(ctx context.Context, p pluginsdk.InvokeParams) (pluginsdk.CommandResult, error)
+	Invoke func(ctx context.Context, p pluginsdk.InvokeParams) (pluginsdk.InvokeResult, error)
 	// Companion answers surface/companion requests.
 	Companion func(context.Context, pluginsdk.CompanionParams) (pageapi.CompanionState, error)
 	// Secrets are stored before the plugin starts (so Init can read them).
@@ -196,9 +196,8 @@ func (h *Host) OpenSurface(ctx context.Context, instance, surface string, uctx p
 	return h.OpenSurfaceWith(ctx, pluginsdk.SurfaceOpen{Instance: instance, Surface: surface, Context: uctx})
 }
 
-// OpenSurfaceWith is OpenSurface with the whole surface/open, Facts included: a pr
-// scoped surface's Facts["pr"] ({"repo", "number", "url"} as JSON) and the facts its
-// when clause reads.
+// OpenSurfaceWith is OpenSurface with the whole surface/open: Facts too, which are those that
+// the surface's when clause reads.
 func (h *Host) OpenSurfaceWith(ctx context.Context, open pluginsdk.SurfaceOpen) error {
 	if err := h.conn.Call(ctx, pluginsdk.MethodSurfaceOpen, open, nil); err != nil {
 		return err
@@ -336,8 +335,14 @@ func (h *Host) Secret(key string) (string, bool) {
 	return v, ok
 }
 
-// SetSecret stores a secret as if the user had (a page's cfView.credentials.configure, say).
-func (h *Host) SetSecret(key, value string) {
+// SetSecret saves a secret as the user would (a page's cfView.credentials.configure) and sends
+// the plugin secret/changed {key} (Plugin.OnSecretChanged).
+func (h *Host) SetSecret(key, value string) error {
+	h.storeSecret(key, value)
+	return h.conn.Notify(pluginsdk.MethodSecretChanged, pluginsdk.SecretChanged{Key: key})
+}
+
+func (h *Host) storeSecret(key, value string) {
 	h.record(func() {
 		h.values[key] = value
 		h.secrets[key] = pluginsdk.SecretInfo{Key: key, UpdatedAt: time.Now()}
@@ -482,7 +487,7 @@ func (h *Host) secret(method string, params json.RawMessage) (any, error) {
 		if p.Key == "" || p.Value == "" {
 			return nil, pluginsdk.NewError(pluginsdk.CodeInvalidParams, "key and value are required")
 		}
-		h.SetSecret(p.Key, p.Value)
+		h.storeSecret(p.Key, p.Value)
 		return struct{}{}, nil
 	case pluginsdk.MethodSecretDelete:
 		p, err := decode[pluginsdk.SecretKeyParams](params)

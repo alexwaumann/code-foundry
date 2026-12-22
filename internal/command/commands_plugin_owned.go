@@ -102,7 +102,7 @@ func formatPluginTerminals(name string, terms []pageapi.Terminal) string {
 	}
 	var sb strings.Builder
 	tw := tabwriter.NewWriter(&sb, 0, 4, 2, ' ', 0)
-	_, _ = fmt.Fprintln(tw, "ID\tSTATE\tTITLE\tPROGRAM\tCWD")
+	_, _ = fmt.Fprintln(tw, "ID\tSTATE\tNAME\tPROGRAM\tCWD")
 	for _, t := range terms {
 		prog := "-"
 		if len(t.Argv) > 0 {

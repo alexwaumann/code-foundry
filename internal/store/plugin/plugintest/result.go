@@ -201,11 +201,9 @@ var texts = map[protoreflect.FullName]pageapi.Enum{
 	"codefoundry.v1.InstalledSkill.scope":                pageapi.SkillScope(""),
 	"codefoundry.v1.PluginCommand.menus":                 pageapi.PluginMenu(""),
 	"codefoundry.v1.PluginInstall.kind":                  pageapi.PluginSourceKind(""),
-	"codefoundry.v1.PluginSurface.placements":            pageapi.PluginPlacement(""),
 	"codefoundry.v1.PluginSurface.scope":                 pageapi.PluginScope(""),
 	"codefoundry.v1.PluginWakeArg.context":               pageapi.PluginWakeContext(""),
 	"codefoundry.v1.PluginWakeArg.type":                  pageapi.PluginWakeArgType(""),
-	"codefoundry.v1.PluginWake.scope":                    pageapi.PluginWakeScope(""),
 	"codefoundry.v1.PullRequestDetail.viewer_permission": pageapi.RepoPermission(""),
 	"codefoundry.v1.UpdateStatus.channel":                pageapi.UpdateChannel(""),
 }

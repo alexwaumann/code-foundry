@@ -40,7 +40,7 @@ func (a *actor) replaceSharedSecret(ctx context.Context, raw json.RawMessage) (a
 // The recipient is the connected actor. Use separate RPCs so a caller
 // cannot send a write labelled as an approved read or vice versa.
 func (a *actor) sharedSecret(ctx context.Context, p pluginsdk.SecretAccessParams, value string, request bool) (any, error) {
-	if p.Owner == a.name || !registry.ValidName(p.Owner) || !secretKeyPattern.MatchString(p.Key) ||
+	if p.Owner == a.name || !registry.InstalledName(p.Owner) || !secretKeyPattern.MatchString(p.Key) ||
 		(p.Access != pluginsdk.SecretRead && p.Access != pluginsdk.SecretReplace) {
 		return nil, pluginsdk.NewError(pluginsdk.CodeInvalidParams, "invalid credential request")
 	}
@@ -91,6 +91,7 @@ func (a *actor) sharedSecret(ctx context.Context, p pluginsdk.SecretAccessParams
 		return nil, unavailable
 	}
 	a.hostLog("replaced shared credential %s/%s", p.Owner, p.Key)
+	a.m.secretChanged(p.Owner, p.Key, false)
 	return struct{}{}, nil
 }
 

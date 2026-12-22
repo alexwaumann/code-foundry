@@ -31,7 +31,7 @@ func TestPluginTerminals(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if pt.Title != "Clock" || pt.State != "running" || !slices.Equal(pt.Argv, []string{"sh", "-c", "date"}) {
+	if pt.Name != "Clock" || pt.State != "running" || !slices.Equal(pt.Argv, []string{"sh", "-c", "date"}) {
 		t.Errorf("created %+v", pt)
 	}
 	got, _ := f.Get(ctx, pt.ID)

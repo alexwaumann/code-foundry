@@ -230,7 +230,7 @@ func TestPRWakeMessage(t *testing.T) {
 	changes := payload["changes"].([]any)
 	checks := changes[0].(map[string]any)
 	reqd := changes[1].(map[string]any)
-	if payload["kind"] != "pull-request" || payload["condition"] != "checks-done" || payload["subscription_id"] != "sub-1" ||
+	if payload["kind"] != "pr" || payload["condition"] != "checks-done" || payload["subscription_id"] != "sub-1" ||
 		payload["fired_at"] != "2026-10-18T12:00:00.000Z" || pr["slug"] != "alexwaumann/code-foundry" || pr["number"] != 210.0 ||
 		pr["head_sha"] != "4a3d1baedec1" || pr["review_decision"] != "approved" || pr["merged_at"] != "" ||
 		pr["checks"].(map[string]any)["skipped"] != 1.0 || len(pr["latest_reviews"].([]any)) != 2 || pr["review_requests"] == nil {

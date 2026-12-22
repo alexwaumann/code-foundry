@@ -58,7 +58,7 @@ func (a *actor) viewToast(params json.RawMessage) {
 // toastLevels are view/toast's levels and the notify intent's level for each.
 var toastLevels = map[pluginsdk.ToastLevel]v1.UiIntent_Notify_Level{
 	pluginsdk.ToastSuccess: v1.UiIntent_Notify_LEVEL_SUCCESS, pluginsdk.ToastInfo: v1.UiIntent_Notify_LEVEL_INFO,
-	pluginsdk.ToastAttention: v1.UiIntent_Notify_LEVEL_WARNING, pluginsdk.ToastError: v1.UiIntent_Notify_LEVEL_ERROR,
+	pluginsdk.ToastWarning: v1.UiIntent_Notify_LEVEL_WARNING, pluginsdk.ToastError: v1.UiIntent_Notify_LEVEL_ERROR,
 }
 
 // cleanToast is a plugin's toast as viewers get it: text and description trimmed and cut

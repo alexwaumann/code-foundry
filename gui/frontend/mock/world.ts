@@ -145,7 +145,7 @@ interface MockCheckout {
 
 /** A snooze's event (Thread.snooze_event). */
 interface MockSnoozeEvent {
-  kind: "pull-request" | "plugin";
+  kind: "pr" | "plugin";
   target: string;
   condition: string;
   args: Record<string, string>;
@@ -4657,7 +4657,7 @@ export class World {
       if (!p || !words) throw new CommandError("unavailable", `failed precondition: ${pr} is not an open pull request of this thread`);
       if (!p.conditions.includes(condition)) throw new CommandError("unavailable", `failed precondition: checks on #${String(p.number)} already finished; there is nothing to wait for`);
       const n = `#${String(p.number)}`;
-      ev = { kind: "pull-request", target: p.target, condition, args: {}, title: p.title, pluginName: "", label: `${n} ${words.label}`, waitingFor: words.waiting(n), since: new Date() };
+      ev = { kind: "pr", target: p.target, condition, args: {}, title: p.title, pluginName: "", label: `${n} ${words.label}`, waitingFor: words.waiting(n), since: new Date() };
     } else {
       const p = evs.plugins.find((x) => x.target === plugin);
       if (!p) throw new CommandError("notfound", `not found: no running plugin's wake source ${plugin}`);

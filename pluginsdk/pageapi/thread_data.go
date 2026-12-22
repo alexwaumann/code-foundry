@@ -473,7 +473,7 @@ type ThreadSubscription struct {
 type ThreadSubscriptionTarget string
 
 func (ThreadSubscriptionTarget) Values() []string {
-	return []string{"thread", "action-run", "pull-request", "plugin", "timer"}
+	return []string{"thread", "action-run", "pr", "plugin", "timer"}
 }
 
 // ThreadSubscriptionCondition is what has to happen to it.

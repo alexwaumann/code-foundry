@@ -111,21 +111,29 @@ func TestCloseReasons(t *testing.T) {
 	}
 }
 
-// A secret the user deletes reaches the plugin as secret/changed.
-func TestDeleteSecretNotifies(t *testing.T) {
+// A secret the user saves or deletes reaches the plugin as secret/changed.
+func TestSecretChangesNotify(t *testing.T) {
 	got := make(chan pluginsdk.SecretChanged, 1)
 	p := pluginsdk.Plugin{OnSecretChanged: func(_ context.Context, _ *pluginsdk.Host, c pluginsdk.SecretChanged) { got <- c }}
 	h := plugintest.Start(t, p, plugintest.Options{Secrets: map[string]string{"token": "t0k"}})
-	if err := h.DeleteSecret("token"); err != nil {
-		t.Fatal(err)
-	}
-	select {
-	case c := <-got:
-		if c != (pluginsdk.SecretChanged{Key: "token", Deleted: true}) {
-			t.Errorf("got %+v", c)
+	for _, tt := range []struct {
+		do   func() error
+		want pluginsdk.SecretChanged
+	}{
+		{func() error { return h.SetSecret("token", "n3w") }, pluginsdk.SecretChanged{Key: "token"}},
+		{func() error { return h.DeleteSecret("token") }, pluginsdk.SecretChanged{Key: "token", Deleted: true}},
+	} {
+		if err := tt.do(); err != nil {
+			t.Fatal(err)
 		}
-	case <-time.After(5 * time.Second):
-		t.Fatal("no secret/changed")
+		select {
+		case c := <-got:
+			if c != tt.want {
+				t.Errorf("got %+v, want %+v", c, tt.want)
+			}
+		case <-time.After(5 * time.Second):
+			t.Fatal("no secret/changed")
+		}
 	}
 	if _, ok := h.Secret("token"); ok {
 		t.Error("still stored")

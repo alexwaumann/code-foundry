@@ -163,6 +163,14 @@ export function formatPluginLog(log: PluginLog): string {
   return `${out}log file: ${log.path}`;
 }
 
+/** envScopeWords: which threads get a plugin's environment. */
+function envScopeWords(s: EnvInit["scope"]): string {
+  if (!s) return "every thread";
+  const projects = s.projects ?? [];
+  if (projects.length === 0) return s.noProject ? "threads without a project" : "no thread";
+  return `projects ${projects.join(", ")}${s.noProject ? ", and threads without a project" : ""}`;
+}
+
 /** pluginEnvApplies. */
 const PLUGIN_ENV_APPLIES =
   'New threads in scope get this, and new terminal shells in scope get the env and PATH entries too. Running threads and shells keep what they started with; a thread shows "Plugin environment changed" until restarted (thread restart <id>).';
@@ -172,9 +180,7 @@ export function formatPluginEnvs(name: string, envs: EnvInit[]): string {
   if (envs.length === 0) return name ? `plugin ${name} adds nothing to new threads` : "no plugin adds anything to new threads";
   const blocks = envs.map((e) => {
     const lines = [`plugin ${e.plugin ?? ""}`];
-    let scope = (e.projects ?? []).length > 0 ? `projects ${(e.projects ?? []).join(", ")}` : "every project";
-    if (e.noProject) scope += ", and threads without a project";
-    lines.push(`  scope: ${scope}`);
+    lines.push(`  scope: ${envScopeWords(e.scope)}`);
     for (const kv of e.env ?? []) lines.push(`  env ${kv.key ?? ""}`);
     for (const p of e.pathPrepend ?? []) lines.push(`  PATH += ${p}`);
     for (const d of e.addDirs ?? []) lines.push(`  --add-dir ${d}`);
@@ -201,7 +207,7 @@ export function formatWakeSources(sources: WakeSourceJson[]): string {
   let out = "";
   sources.forEach((s, i) => {
     if (i > 0) out += "\n";
-    out += `${s.target} — ${s.title} (scope ${s.scope})`;
+    out += `${s.target} — ${s.title}`;
     if (!s.enabled) out += ` [plugin ${s.state}: enable it to subscribe]`;
     out += "\n";
     if (s.description) out += `  ${s.description}\n`;

@@ -49,8 +49,8 @@ func TestCommands(t *testing.T) {
 	defer cancel()
 	h := plugintest.Start(t, plugin(), plugintest.Options{
 		Name: "hello",
-		Invoke: func(_ context.Context, p pluginsdk.InvokeParams) (pluginsdk.CommandResult, error) {
-			return pluginsdk.CommandResult{Message: "to " + p.Context.ThreadID + ": " + p.Args["text"]}, nil
+		Invoke: func(_ context.Context, p pluginsdk.InvokeParams) (pluginsdk.InvokeResult, error) {
+			return pluginsdk.InvokeResult{CommandResult: pluginsdk.CommandResult{Message: "to " + p.Context.ThreadID + ": " + p.Args["text"]}}, nil
 		},
 		Data: []plugintest.Data{plugintest.DataOf(pageapi.ThreadList, pageapi.ThreadFilter{}, pageapi.ThreadListResult{Total: 2})},
 	})
@@ -89,7 +89,7 @@ func TestCommands(t *testing.T) {
 		}
 	}
 	// Init pushed CF_HELLO=1 and watches the thread list's total.
-	if envs := h.Environments(); len(envs) != 1 || envs[0].Env["CF_HELLO"] != "1" || envs[0].Scope == nil || !envs[0].Scope.NoProject {
+	if envs := h.Environments(); len(envs) != 1 || envs[0].Env["CF_HELLO"] != "1" || envs[0].Scope != nil {
 		t.Errorf("environments = %+v", envs)
 	}
 	threads := func(want string) {
@@ -132,8 +132,8 @@ func TestDemo(t *testing.T) {
 	defer cancel()
 	h := plugintest.Start(t, plugin(), plugintest.Options{
 		Name: "hello",
-		Invoke: func(context.Context, pluginsdk.InvokeParams) (pluginsdk.CommandResult, error) {
-			return pluginsdk.CommandResult{Message: "opened"}, nil
+		Invoke: func(context.Context, pluginsdk.InvokeParams) (pluginsdk.InvokeResult, error) {
+			return pluginsdk.InvokeResult{CommandResult: pluginsdk.CommandResult{Message: "opened"}}, nil
 		},
 	})
 	const inst = "hello/demo/thread:s-1"

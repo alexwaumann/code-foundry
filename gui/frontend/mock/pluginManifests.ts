@@ -29,7 +29,7 @@ export interface ManifestCommand {
   args?: ManifestArg[];
   confirm?: string;
   when?: string;
-  /** The app's menus that offer it: "thread", "pull-request". */
+  /** The app's menus that offer it: "thread", "pr". */
   menus?: string[];
 }
 
@@ -58,7 +58,6 @@ export interface ManifestSurface {
   /** Empty: thread. */
   scope?: string;
   when?: string;
-  placement?: string[];
   /** The view of the app it can draw, a role of pluginsdk/view_role.go. */
   provides?: string;
 }

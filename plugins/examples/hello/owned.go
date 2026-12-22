@@ -55,7 +55,7 @@ func (o *owned) assistant(ctx context.Context, h *pluginsdk.Host) (string, error
 		return "", err
 	}
 	for _, t := range list {
-		if t.Title == assistantTitle && (o.threadID == "" || !t.Archived) {
+		if t.Name == assistantTitle && (o.threadID == "" || !t.Archived) {
 			o.threadID = t.ID
 		}
 	}
@@ -71,7 +71,7 @@ func (o *owned) assistant(ctx context.Context, h *pluginsdk.Host) (string, error
 		return "", err
 	}
 	id, err := h.CreateThread(ctx, pluginsdk.ThreadCreateParams{
-		Title: assistantTitle, AddDirs: []string{skills}, Env: map[string]string{"CF_HELLO_THREAD": "1"}, Effort: "low",
+		Name: assistantTitle, AddDirs: []string{skills}, Env: map[string]string{"CF_HELLO_THREAD": "1"}, Effort: "low",
 	})
 	if err != nil {
 		return "", err
@@ -90,12 +90,12 @@ func (o *owned) shell(ctx context.Context, h *pluginsdk.Host) (string, error) {
 		return "", err
 	}
 	for _, t := range list {
-		if t.ID == o.termID || (o.termID == "" && t.Title == shellTitle && t.State == "running") {
+		if t.ID == o.termID || (o.termID == "" && t.Name == shellTitle && t.State == "running") {
 			o.termID = t.ID
 			return o.termID, nil
 		}
 	}
-	id, err := h.CreateTerminal(ctx, pluginsdk.TerminalCreateParams{Argv: clockArgv, Title: shellTitle})
+	id, err := h.CreateTerminal(ctx, pluginsdk.TerminalCreateParams{Argv: clockArgv, Name: shellTitle})
 	if err != nil {
 		return "", err
 	}

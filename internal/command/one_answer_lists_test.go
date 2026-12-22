@@ -41,8 +41,8 @@ func TestListCommandsReadOnce(t *testing.T) {
 		{"plugin.env", "plugin.environment", func(r *command.Registry) error { return command.RegisterPlugin(r, &commandtest.Plugin{}) },
 			func(n int) any {
 				return pageapi.PluginEnvironmentList{Items: []pageapi.PluginEnvironment{{Plugin: fmt.Sprintf("answer%d", n), Variables: []string{"TOKEN"},
-					PathPrepend: []string{}, AddDirs: []string{}, Projects: []string{}, Issues: []string{}}}}
-			}, "plugin answer1\n  scope: every project\n  env TOKEN"},
+					PathPrepend: []string{}, AddDirs: []string{}, Issues: []string{}}}}
+			}, "plugin answer1\n  scope: every thread\n  env TOKEN"},
 	} {
 		t.Run(tt.cmd, func(t *testing.T) {
 			r := command.NewRegistry()

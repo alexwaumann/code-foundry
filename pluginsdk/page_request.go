@@ -36,7 +36,7 @@ type PageRequest struct {
 
 // Validate checks the envelope shared by the SDK, daemon and test host.
 func (r PageRequest) Validate() error {
-	if r.Instance == "" || r.Version == 0 || !namePattern.MatchString(r.Name) || strings.HasPrefix(r.Name, "cf-") {
+	if r.Instance == "" || r.Version == 0 || !ValidName(r.Name) || strings.HasPrefix(r.Name, "cf-") {
 		return fmt.Errorf("expected a bound page and a valid request name")
 	}
 	raw := bytes.TrimSpace(r.Input)

@@ -153,9 +153,8 @@ type Plugin struct {
 	// Restarts counts crashes since the plugin was last enabled or restarted.
 	Restarts  int
 	LastError string
-	// Protocol and Capabilities are the plugin's initialize reply.
-	Protocol     int
-	Capabilities []string
+	// Protocol is from the plugin's initialize reply.
+	Protocol int
 	// LogPath is logs/plugins/<name>.log.
 	LogPath string
 	// Installed says where `plugin install` got the package (install.go); nil for one

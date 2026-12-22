@@ -264,6 +264,6 @@ func (m *Manager) whyDownLocked(e *entry) string {
 func UiContextOf(c command.Context) pluginsdk.UiContext {
 	return pluginsdk.UiContext{
 		ThreadID: c.ActiveThreadID, ProjectID: c.ActiveProjectID, WorktreePath: c.ActiveWorktreePath,
-		TerminalID: c.ActiveTerminalID, WorkspaceID: c.ActiveWorkspaceID, View: c.ActiveView,
+		TerminalID: c.ActiveTerminalID, WorkspaceID: c.ActiveWorkspaceID,
 	}
 }

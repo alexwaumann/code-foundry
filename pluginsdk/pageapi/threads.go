@@ -321,7 +321,7 @@ func (ThreadReportStatus) Values() []string {
 // SnoozeEventKind is what sort of thing ends a snooze.
 type SnoozeEventKind string
 
-func (SnoozeEventKind) Values() []string { return []string{"pull-request", "plugin"} }
+func (SnoozeEventKind) Values() []string { return []string{"pr", "plugin"} }
 
 // ThreadSnoozeEvent is what a thread is snoozed until.
 type ThreadSnoozeEvent struct {

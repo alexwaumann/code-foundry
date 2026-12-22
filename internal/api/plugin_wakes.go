@@ -11,7 +11,7 @@ import (
 func pluginWakesToProto(name string, wakes []pluginsdk.WakeSpec) []*v1.PluginWake {
 	var out []*v1.PluginWake
 	for _, w := range wakes {
-		pw := &v1.PluginWake{Name: w.Name, Title: w.Title, Description: w.Description, Scope: string(w.ScopeOr()),
+		pw := &v1.PluginWake{Name: w.Name, Title: w.Title, Description: w.Description,
 			SubscribeLine: plugin.WakeSubscribeLine(name, w)}
 		for _, a := range w.Args {
 			pw.Args = append(pw.Args, &v1.PluginWakeArg{Name: a.Name, Type: string(a.TypeOr()), Description: a.Description, Required: a.Required,

@@ -539,8 +539,8 @@ func TestSnoozeEventsField(t *testing.T) {
 // are in people's settings files, so they are written out here.
 func TestDefaultPluginViews(t *testing.T) {
 	keys := map[string]string{
-		pluginsdk.ViewPullRequests: "plugins.pull_requests_view", pluginsdk.ViewPullRequest: "plugins.pull_request_view", pluginsdk.ViewFile: "plugins.file_view",
-		pluginsdk.ViewDiff: "plugins.diff_view", pluginsdk.ViewPullRequestDiff: "plugins.pull_request_diff_view",
+		pluginsdk.ViewPRs: "plugins.pull_requests_view", pluginsdk.ViewPR: "plugins.pull_request_view", pluginsdk.ViewFile: "plugins.file_view",
+		pluginsdk.ViewDiff: "plugins.diff_view", pluginsdk.ViewPRDiff: "plugins.pull_request_diff_view",
 	}
 	if len(keys) != len(pluginsdk.ViewRoles) {
 		t.Errorf("%d roles, and %d keys here", len(pluginsdk.ViewRoles), len(keys))

@@ -4553,10 +4553,6 @@
           "optional": true
         },
         {
-          "name": "capabilities",
-          "type": "string[]"
-        },
-        {
           "name": "minHostVersion",
           "type": "string",
           "optional": true
@@ -4618,13 +4614,10 @@
           "type": "string[]"
         },
         {
-          "name": "projects",
-          "type": "string[]"
-        },
-        {
-          "name": "noProject",
-          "type": "boolean",
-          "optional": true
+          "name": "scope",
+          "type": "PluginEnvironmentScope",
+          "optional": true,
+          "empty": true
         },
         {
           "name": "issues",
@@ -4642,6 +4635,19 @@
         {
           "name": "items",
           "type": "PluginEnvironment[]"
+        }
+      ]
+    },
+    "PluginEnvironmentScope": {
+      "fields": [
+        {
+          "name": "projects",
+          "type": "string[]"
+        },
+        {
+          "name": "noProject",
+          "type": "boolean",
+          "optional": true
         }
       ]
     },
@@ -4810,7 +4816,7 @@
     "PluginMenu": {
       "values": [
         "thread",
-        "pull-request"
+        "pr"
       ]
     },
     "PluginMenuCommand": {
@@ -4942,11 +4948,6 @@
         }
       ]
     },
-    "PluginPlacement": {
-      "values": [
-        "panel"
-      ]
-    },
     "PluginRegistry": {
       "fields": [
         {
@@ -5054,10 +5055,6 @@
           "type": "PluginScope"
         },
         {
-          "name": "placements",
-          "type": "PluginPlacement[]"
-        },
-        {
           "name": "when",
           "type": "string",
           "optional": true
@@ -5097,10 +5094,6 @@
           "name": "description",
           "type": "string",
           "optional": true
-        },
-        {
-          "name": "scope",
-          "type": "PluginWakeScope"
         },
         {
           "name": "args",
@@ -5159,14 +5152,6 @@
     },
     "PluginWakeContext": {
       "values": [
-        "thread",
-        "pr",
-        "project"
-      ]
-    },
-    "PluginWakeScope": {
-      "values": [
-        "global",
         "thread",
         "pr",
         "project"
@@ -7162,7 +7147,7 @@
     },
     "SnoozeEventKind": {
       "values": [
-        "pull-request",
+        "pr",
         "plugin"
       ]
     },
@@ -8724,7 +8709,7 @@
       "values": [
         "thread",
         "action-run",
-        "pull-request",
+        "pr",
         "plugin",
         "timer"
       ]

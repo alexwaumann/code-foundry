@@ -53,7 +53,7 @@ type OwnedTerminals interface {
 const (
 	maxPluginTerminals = 16
 	maxTerminalArgv    = 64 << 10
-	maxTerminalTitle   = 80
+	maxTerminalName    = 80
 	// terminal/read's text: by default, and at most.
 	defaultTerminalRead = 64 << 10
 	maxTerminalRead     = 256 << 10
@@ -99,13 +99,13 @@ func (a *actor) terminalCreate(ctx context.Context, params json.RawMessage) (any
 	case size > maxTerminalArgv:
 		return nil, pluginsdk.NewError(pluginsdk.CodeInvalidParams, "%s: argv is at most %d bytes", method, maxTerminalArgv)
 	}
-	title, err := oneLine(method, "title", p.Title, maxTerminalTitle, true)
+	title, err := oneLine(method, "name", p.Name, maxTerminalName, true)
 	if err != nil {
 		return nil, err
 	}
 	if title == "" {
 		// The program's name, under the rule a given title meets.
-		if title, err = oneLine(method, "title (argv[0]'s base name without one; pass a title)", filepath.Base(p.Argv[0]), maxTerminalTitle, false); err != nil {
+		if title, err = oneLine(method, "name (argv[0]'s base name without one; pass a name)", filepath.Base(p.Argv[0]), maxTerminalName, false); err != nil {
 			return nil, err
 		}
 	}

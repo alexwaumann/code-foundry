@@ -5,7 +5,7 @@
   "protocol": 2,
   "description": "Triage pull requests, check merge readiness, start agent tasks, review changes, manage reviewers, merge, close, reopen and revert.",
   "surfaces": [
-    { "id": "queue", "title": "Pull Requests Preview", "icon": "git-pull-request", "entry": "ui/index.html", "scope": "global", "provides": "pull-requests" },
-    { "id": "detail", "title": "Review", "icon": "git-pull-request", "entry": "ui/index.html", "scope": "pr", "provides": "pull-request" }
+    { "id": "queue", "title": "Pull Requests Preview", "icon": "git-pull-request", "entry": "ui/index.html", "scope": "global", "provides": "prs" },
+    { "id": "detail", "title": "Review", "icon": "git-pull-request", "entry": "ui/index.html", "scope": "pr", "provides": "pr" }
   ]
 }

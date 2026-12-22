@@ -58,7 +58,7 @@ func plugin() pluginsdk.Plugin {
 		Init: func(ctx context.Context, h *pluginsdk.Host) error {
 			h.Log().Info("hello is up", "host", h.HostVersion(), "data_dir", h.DataDir(), "dev", h.Dev())
 			// Every new Claude thread gets CF_HELLO=1 while hello is enabled.
-			res, err := h.SetEnvironment(ctx, pluginsdk.Environment{Env: map[string]string{"CF_HELLO": "1"}, Scope: &pluginsdk.EnvironmentScope{NoProject: true}})
+			res, err := h.SetEnvironment(ctx, pluginsdk.Environment{Env: map[string]string{"CF_HELLO": "1"}})
 			if err != nil {
 				return fmt.Errorf("session environment: %w", err)
 			}

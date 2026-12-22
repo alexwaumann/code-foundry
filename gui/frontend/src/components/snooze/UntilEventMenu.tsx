@@ -29,7 +29,7 @@ export function UntilEventMenu({ id, kit, inView, onPreset }: { id: string; kit:
         {menu.pullRequests.map((pr) => (
           <Fragment key={pr.target}>
             <kit.Label className="flex min-w-0 items-center gap-1.5 text-caption text-cf-text-muted">
-              <SnoozeEventIcon kind="pull-request" className="size-3.5 shrink-0" />
+              <SnoozeEventIcon kind="pr" className="size-3.5 shrink-0" />
               <span className="shrink-0 tabular-nums">#{pr.number}</span>
               <span className="truncate" data-testid="snooze-event-pr-title">
                 {pr.title}
@@ -42,7 +42,7 @@ export function UntilEventMenu({ id, kit, inView, onPreset }: { id: string; kit:
                 data-event={`${pr.target} ${e.condition}`}
                 onSelect={() => {
                   onPreset?.();
-                  void snoozeThreadUntilEvent(id, { kind: "pull-request", target: pr.target, condition: e.condition }, { inView });
+                  void snoozeThreadUntilEvent(id, { kind: "pr", target: pr.target, condition: e.condition }, { inView });
                 }}
               >
                 {e.label}
