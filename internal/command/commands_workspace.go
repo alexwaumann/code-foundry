@@ -259,14 +259,14 @@ func RegisterWorkspace(r *Registry, b WorkspaceBackend) error {
 // describeWorkspace is "shop (w-…): 2 projects (api, web), starts in api, folder /…",
 // project ids named through name.
 func describeWorkspace(w pageapi.WorkspaceSummary, name func(string) string) string {
-	n := len(w.Members)
+	n := len(w.ProjectIDs)
 	noun := "projects"
 	if n == 1 {
 		noun = "project"
 	}
 	s := fmt.Sprintf("%s (%s): %d %s", w.Name, w.ID, n, noun)
 	if n > 0 {
-		s += " (" + strings.Join(mapNames(w.Members, name), ", ") + ")"
+		s += " (" + strings.Join(mapNames(w.ProjectIDs, name), ", ") + ")"
 	}
 	if p := w.DefaultPrimary; p != "" {
 		if p != "workspace" {

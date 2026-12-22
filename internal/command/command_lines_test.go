@@ -15,7 +15,7 @@ import (
 
 // Who reads a terminal's command lines (docs/notes/shell-24a-import-moves.md, item 7): the
 // app, the CLI, a thread's model through its CLI, a plugin and a trusted page see them in the
-// text of terminal.list, plugin.terminals, layout.show and tab.list; a caller that does not say
+// text of terminal.list, layout.get and tab.list; a caller that does not say
 // who it is does not. --json is the public records, which carry none for anybody.
 func TestCommandLinesByCaller(t *testing.T) {
 	const secret = "s3cr3t"
@@ -27,9 +27,6 @@ func TestCommandLinesByCaller(t *testing.T) {
 	reg := newRegistry()
 	backend := &commandtest.Terminal{Terminals: terms}
 	if err := command.RegisterTerminal(reg, command.TerminalDeps{Terminal: backend, Project: &commandtest.Project{}, Thread: &commandtest.Thread{}}); err != nil {
-		t.Fatal(err)
-	}
-	if err := command.RegisterPluginOwned(reg, command.PluginOwnedDeps{Thread: &commandtest.Thread{}, Project: &commandtest.Project{}, Terminal: backend}); err != nil {
 		t.Fatal(err)
 	}
 	store := layouttest.New(nil)
@@ -63,8 +60,7 @@ func TestCommandLinesByCaller(t *testing.T) {
 		args map[string]string
 	}{
 		{"terminal.list", nil},
-		{"plugin.terminals", map[string]string{"name": "notes"}},
-		{"layout.show", nil},
+		{"layout.get", nil},
 		{"tab.list", nil},
 	}
 	for _, c := range callers {

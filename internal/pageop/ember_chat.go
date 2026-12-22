@@ -291,7 +291,7 @@ func (p emberRecall) Read(ctx context.Context, a pageapi.EmberRecallArgs) (pagea
 	out := pageapi.EmberRecallResult{Items: make([]pageapi.EmberRecord, len(found)), More: more, Warning: h.Warning}
 	for i, e := range found {
 		out.Items[i] = pageapi.EmberRecord{
-			At: utc(e.At), Kind: closed[pageapi.EmberRecordKind](e.Kind), Text: e.Text, ItemID: e.ItemID, RequestID: e.RequestID, RequestTitle: e.RequestTitle,
+			CreatedAt: utc(e.At), Kind: closed[pageapi.EmberRecordKind](e.Kind), Text: e.Text, ItemID: e.ItemID, RequestID: e.RequestID, RequestTitle: e.RequestTitle,
 			TaskID: e.TaskID, TaskTitle: e.TaskTitle, Detail: e.Detail, Branch: e.Branch, Version: int(e.Version),
 		}
 		if s, err := ember.ParseState(e.State); err == nil {

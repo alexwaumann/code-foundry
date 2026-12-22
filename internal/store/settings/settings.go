@@ -280,7 +280,7 @@ type Plugins struct {
 type Advanced struct {
 	ClaudePath string // "" = from PATH
 	GhPath     string // "" = from PATH or Homebrew
-	LogLevel   string // debug, info, warn, error
+	LogLevel   string // debug, info, warning, error
 }
 
 // Defaults returns the settings with every field at its default.

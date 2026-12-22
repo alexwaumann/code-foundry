@@ -203,7 +203,7 @@ type forkTurn struct {
 }
 
 // forkAt finds the turn end at names in items (timeline order): its id, or "#N" (its
-// ordinal, as thread items prints it). busy: the thread is working; an item of the turn
+// ordinal, as thread read prints it). busy: the thread is working; an item of the turn
 // it works on is "still running", not a wrong id.
 func forkAt(items []Item, at string, busy bool) (forkTurn, error) {
 	idx := -1
@@ -224,7 +224,7 @@ func forkAt(items []Item, at string, busy bool) (forkTurn, error) {
 		}
 	}
 	if idx < 0 {
-		return forkTurn{}, fmt.Errorf("%w: the thread has no item %s (give a turn end's item id, or its #ordinal from thread items)", ErrInvalidArgument, at)
+		return forkTurn{}, fmt.Errorf("%w: the thread has no item %s (give a turn end's item id, or its #ordinal from thread read)", ErrInvalidArgument, at)
 	}
 	var t forkTurn
 	lastEnd := -1
@@ -242,7 +242,7 @@ func forkAt(items []Item, at string, busy bool) (forkTurn, error) {
 		if busy && idx > lastEnd && it.ParentToolUseID == "" {
 			return forkTurn{}, fmt.Errorf("%w: #%d is in the turn that is still running: fork from its turn end once it finishes", ErrFailedPrecondition, it.Ordinal)
 		}
-		return forkTurn{}, fmt.Errorf("%w: #%d (%s) is not a turn end: --at takes the turn end of a finished turn (a \"turn end\" line of thread items)", ErrInvalidArgument, it.Ordinal, strings.ReplaceAll(string(it.Kind), "_", " "))
+		return forkTurn{}, fmt.Errorf("%w: #%d (%s) is not a turn end: --at takes the turn end of a finished turn (a \"turn end\" line of thread read)", ErrInvalidArgument, it.Ordinal, strings.ReplaceAll(string(it.Kind), "_", " "))
 	}
 	t.end = idx
 	return t, nil

@@ -104,7 +104,7 @@ func TestThreadOpenAtADropPlace(t *testing.T) {
 	}
 }
 
-// Drafts are the user's text: anybody can read their ids (layout show), and only the window,
+// Drafts are the user's text: anybody can read their ids (layout get), and only the window,
 // where the text is, ends one.
 func TestDraftsAreTheUsers(t *testing.T) {
 	for _, verb := range []string{"composer.draft.discard", "composer.draft.clear"} {
@@ -116,8 +116,8 @@ func TestDraftsAreTheUsers(t *testing.T) {
 			}
 			drafts := func() int { return len(f.state().Space("sp-main").Drafts) }
 			d := draft()
-			if out, err := json.Marshal(f.must(t, fromThread, "layout.show", nil).JSON); err != nil || !strings.Contains(string(out), d) {
-				t.Errorf("layout show --json from a thread does not list draft %s (%v):\n%s", d, err, out)
+			if out, err := json.Marshal(f.must(t, fromThread, "layout.get", nil).JSON); err != nil || !strings.Contains(string(out), d) {
+				t.Errorf("layout get --json from a thread does not list draft %s (%v):\n%s", d, err, out)
 			}
 			for _, uctx := range []command.Context{fromThread, fromCLI, {Origin: command.OriginPlugin}, fromPage} {
 				if _, err := f.run(t, uctx, verb, map[string]string{"draft": d}); !errors.Is(err, command.ErrUnavailable) || drafts() != 1 {

@@ -323,7 +323,7 @@ func (f File) Validate() error {
 			return bad("overrides: %q was removed from the app; %s", k, hint)
 		}
 		if !IsSlot(k) {
-			return bad("overrides: %q is not a slot (the Slots section of THEMES.md, the help skill's reference/themes.md, lists them; theme show github-dark prints a file to start from)", k)
+			return bad("overrides: %q is not a slot (the Slots section of THEMES.md, the help skill's reference/themes.md, lists them; theme get github-dark prints a file to start from)", k)
 		}
 		if !anyHexPattern.MatchString(v) {
 			return bad("overrides[%q]: %q is not #rrggbb or #rrggbbaa", k, v)
@@ -375,7 +375,7 @@ func (f File) Clone() File {
 	return f
 }
 
-// Marshal is the file as theme.show prints it: indented JSON in the field order above
+// Marshal is the file as theme.get prints it: indented JSON in the field order above
 // (overrides sorted by name), with a trailing newline. ParseFile reads it. MarshalStored is
 // the form on disk.
 func (f File) Marshal() []byte {

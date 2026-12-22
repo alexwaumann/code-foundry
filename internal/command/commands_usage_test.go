@@ -2,67 +2,84 @@ package command_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"reflect"
 	"strings"
 	"testing"
 
-	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
-func TestUsageShow(t *testing.T) {
-	opus := &v1.UsageBucket{Day: "2026-10-09", Model: "claude-opus-5-5", Requests: 2, Output: 100, CostUsd: 3}
-	haiku := &v1.UsageBucket{Day: "2026-10-09", Model: "claude-haiku-5-5", Requests: 1, Output: 50, CostUsd: 1}
-	b := &commandtest.Thread{
-		Current:      &v1.Thread{Id: "s-1", Name: "demo", Usage: []*v1.UsageBucket{opus}},
-		Others:       []*v1.Thread{{Id: "s-2", Usage: []*v1.UsageBucket{haiku}}},
-		RetiredUsage: []*v1.UsageBucket{opus},
-	}
+func TestThreadUsage(t *testing.T) {
+	opus := pageapi.UsageBucket{Day: "2026-10-09", Model: "claude-opus-5-5", Requests: 2, Output: 100, CostUSD: 3}
+	haiku := pageapi.UsageBucket{Day: "2026-10-09", Model: "claude-haiku-5-5", Requests: 1, Output: 50, CostUSD: 1}
+	var asked []string
 	reg := command.NewRegistry()
-	if err := command.RegisterUsage(reg, b); err != nil {
+	reg.SetData(commandtest.NewData().
+		AnswerFunc("thread.usage", func(args json.RawMessage) (any, error) {
+			asked = append(asked, string(args))
+			var a pageapi.ThreadUsageArgs
+			if err := json.Unmarshal(args, &a); err != nil {
+				return nil, err
+			}
+			if a.ID != "" {
+				return pageapi.UsageReport{Buckets: []pageapi.UsageBucket{opus}, CostUSD: 3}, nil
+			}
+			return pageapi.UsageReport{Buckets: []pageapi.UsageBucket{opus, haiku}, CostUSD: 4}, nil
+		}).
+		Answer("thread.get", pageapi.ThreadSummary{ID: "s-1", Name: "demo"}).
+		Answer("thread.agents", pageapi.ThreadAgentList{Items: []pageapi.ThreadAgent{{ID: "a1", Description: "Explore", State: "running",
+			CostUSD: 1, Usage: &pageapi.ThreadTokens{Requests: 1, Output: 40}}}}))
+	if err := command.RegisterUsage(reg); err != nil {
 		t.Fatal(err)
 	}
+	inThread := command.Context{ActiveThreadID: "s-1"}
 	tests := []struct {
-		name     string
-		ctx      command.Context
-		args     map[string]string
-		heading  string
-		requests int64
-		cost     float64
-		threads  int
-		retired  bool
+		name    string
+		ctx     command.Context
+		args    map[string]string
+		asks    string
+		heading string
+		agents  bool
+		cost    float64
 	}{
-		{name: "one thread", args: map[string]string{"thread": "s-1"}, heading: "Thread s-1 (demo): 2 requests",
-			requests: 2, cost: 3, threads: 1},
-		{name: "every thread plus removed ones", heading: "All threads (2 + removed): 5 requests",
-			requests: 5, cost: 7, threads: 2, retired: true},
-		{name: "inside a thread: that thread", ctx: command.Context{ActiveThreadID: "s-1"}, heading: "Thread s-1 (demo): 2 requests",
-			requests: 2, cost: 3, threads: 1},
-		{name: "inside a thread with --all", ctx: command.Context{ActiveThreadID: "s-1"}, args: map[string]string{"all": "true"},
-			heading: "All threads (2 + removed): 5 requests", requests: 5, cost: 7, threads: 2, retired: true},
+		{name: "one thread", args: map[string]string{"id": "s-1"}, asks: `{"id":"s-1"}`, heading: "Thread s-1 (demo): 2 requests", agents: true, cost: 3},
+		{name: "one subagent", args: map[string]string{"id": "s-1", "agent": "a1"}, asks: `{"agent":"a1","id":"s-1"}`,
+			heading: "Subagent a1 of thread s-1 (demo): 2 requests", cost: 3},
+		{name: "since a day", args: map[string]string{"id": "s-1", "since": "2026-10-01"}, asks: `{"id":"s-1","since":"2026-10-01"}`,
+			heading: "Thread s-1 (demo) since 2026-10-01: 2 requests", cost: 3},
+		{name: "every thread", asks: `{}`, heading: "All threads, removed ones too: 3 requests", cost: 4},
+		{name: "inside a thread: that thread", ctx: inThread, asks: `{"id":"s-1"}`, heading: "Thread s-1 (demo): 2 requests", agents: true, cost: 3},
+		{name: "inside a thread with --all", ctx: inThread, args: map[string]string{"all": "true"}, asks: `{}`,
+			heading: "All threads, removed ones too: 3 requests", cost: 4},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			res, err := reg.Invoke(context.Background(), tt.ctx, "usage.show", tt.args)
+			asked = nil
+			res, err := reg.Invoke(context.Background(), tt.ctx, "thread.usage", tt.args)
 			if err != nil {
 				t.Fatal(err)
 			}
-			if !strings.HasPrefix(res.Message, tt.heading) {
+			if !reflect.DeepEqual(asked, []string{tt.asks}) {
+				t.Errorf("read with %v, want %s", asked, tt.asks)
+			}
+			if !strings.HasPrefix(res.Message, tt.heading) || strings.Contains(res.Message, "1 subagent (1 running)") != tt.agents {
 				t.Errorf("message = %q", res.Message)
 			}
-			rep, ok := res.JSON.(command.UsageReport)
-			if !ok || rep.Total.Requests != tt.requests || rep.Total.CostUSD != tt.cost || rep.Threads != tt.threads || rep.Retired != tt.retired {
+			if rep, ok := res.JSON.(pageapi.UsageReport); !ok || rep.CostUSD != tt.cost {
 				t.Errorf("json = %+v", res.JSON)
 			}
 		})
 	}
-	if _, err := reg.Invoke(context.Background(), command.Context{Window: true, ActiveView: "thread"}, "usage.show", nil); err == nil {
-		t.Error("usage.show ran from the GUI; it is the CLI's (the palette has view.usage)")
+	if _, err := reg.Invoke(context.Background(), command.Context{Window: true, ActiveView: "thread"}, "thread.usage", nil); err == nil {
+		t.Error("thread.usage ran from the GUI; it is the CLI's (the palette has view.usage)")
 	}
-	_, err := reg.Invoke(context.Background(), command.Context{}, "usage.show", map[string]string{"all": "true", "thread": "s-1"})
+	_, err := reg.Invoke(context.Background(), command.Context{}, "thread.usage", map[string]string{"all": "true", "id": "s-1"})
 	var argErr *command.ArgError
 	if !errors.As(err, &argErr) || argErr.Arg != "all" {
-		t.Errorf("--all with --thread: err = %v, want an ArgError for all", err)
+		t.Errorf("--all with a thread: err = %v, want an ArgError for all", err)
 	}
 }

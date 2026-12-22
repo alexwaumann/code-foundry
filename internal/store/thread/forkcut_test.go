@@ -12,7 +12,7 @@ import (
 
 // testdata/forkcut holds real transcripts of Claude Code 2.1.325 (unavailable.jsonl: 2.1.332) (haiku, driven by the
 // daemon over stream-json; clear.jsonl by claude -p over stream-json), cut down to the
-// fields the cut reads, and the daemon's items of the same threads (thread items --json,
+// fields the cut reads, and the daemon's items of the same threads (thread read --json,
 // cut down to id, kind, parent, placement; clear.items.json written by hand from the
 // uuids sent and the transcripts' message ids):
 //

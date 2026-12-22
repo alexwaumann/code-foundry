@@ -470,8 +470,8 @@ NotifyResult.Key string `json:"key,omitempty"`
 	Key is the notification's key (the derived one when the post gave none).
 NotifyResult.Outcome NotifyOutcome `json:"outcome"`
 	Outcome is what the post did.
-NotifyResult.Status pageapi.NotificationStatus `json:"status,omitempty"`
-	Status is the notification as the bell has it after the post.
+NotifyResult.State pageapi.NotificationState `json:"state,omitempty"`
+	State is the notification as the bell has it after the post.
 type Page struct
 	Page describes one revision of a packaged surface.
 Page.Actions []PageAction `json:"actions,omitempty"`

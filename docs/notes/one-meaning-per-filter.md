@@ -9,7 +9,7 @@ name says what it does, and a wrong guess is refused.
 * `filter`: in what gives a list, a yes/no is asked of its items. `pinned: true` has only the pinned
   ones, `false` only the others, left out both. `sidebar` was half of that and now has its `false`.
 * What a list leaves out by itself takes `include` or `only` (`pageapi.Inclusion`): `archived` and
-  `resident` of `thread.list`, `archived` of `thread.reports`, `children`, `subagents` and `owned`
+  `resident` of `thread.list`, `archived` of `thread.reports`, `children` and `subagents`
   of `thread.search`. A yes/no has no third value to say "only" with, and `true` read as both.
 * `all` stays a yes/no in every command that has it: nothing is left out.
 * Several of something are a list: `labels`, not `label: "a,b"`. On a command line a flag that can be

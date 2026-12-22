@@ -88,7 +88,7 @@ func TestSettingsCommands(t *testing.T) {
 		{name: "reset a list", cmd: "settings.reset", args: map[string]string{"key": "plugins.registries"}, wantMsg: "plugins.registries = [] (default)"},
 		{name: "set needs a value", cmd: "settings.set", args: map[string]string{"key": "appearance.font_size"}, wantErr: command.ErrInvalidArgs},
 		{name: "reset", cmd: "settings.reset", args: map[string]string{"key": "appearance.theme"}, wantMsg: `appearance.theme = "system" (default)`},
-		{name: "path", cmd: "settings.path", wantMsg: "settings.toml"},
+		{name: "path", cmd: "settings.file", wantMsg: "settings.toml"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

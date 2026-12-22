@@ -72,7 +72,7 @@ func ThemeAskMessage(ask string, pair *theme.File) string {
 // when the thread did not make f (the user asked for it).
 func ThemePairAsk(f theme.File, pairID string) string {
 	other := otherScheme(f.Scheme)
-	return fmt.Sprintf("They want a %s pair for their theme %s (`code-foundry theme show %s` prints it): same hues, a %s scheme, "+
+	return fmt.Sprintf("They want a %s pair for their theme %s (`code-foundry theme get %s` prints it): same hues, a %s scheme, "+
 		"saved as %s (no theme has that id yet), applied as their %s theme; then save %s again with \"pair\": \"%s\" (with --replace: they asked for it) "+
 		"and give the new one \"pair\": \"%s\".", other, f.ID, f.ID, other, pairID, other, f.ID, pairID, f.ID)
 }

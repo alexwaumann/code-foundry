@@ -217,8 +217,8 @@ func TestGitHubNotificationOpensThePRTab(t *testing.T) {
 				for _, tb := range f.tabsOf("pullrequest") {
 					tabs = append(tabs, tb.ID)
 				}
-				if v.Notification.Status != "shown" {
-					t.Errorf("status %s, want the card to stay", v.Notification.Status)
+				if v.Notification.State != "shown" {
+					t.Errorf("status %s, want the card to stay", v.Notification.State)
 				}
 				f.run(t, fromCLI, "tab.focus", map[string]string{"tab": "t-a"})
 			}

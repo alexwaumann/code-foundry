@@ -916,7 +916,7 @@ var staticFields = slices.Concat([]Field{
 	{
 		Key: KeyLogLevel, Group: GroupAdvanced, Page: PageAdvanced, Section: "logging", Type: Enum, Title: "Log level",
 		Description: "Lowest level written to logs/daemon.log.",
-		Enum:        []string{"debug", "info", "warn", "error"}, EnumLabels: []string{"Debug", "Info", "Warn", "Error"}, Default: "info",
+		Enum:        []string{"debug", "info", "warning", "error"}, EnumLabels: []string{"Debug", "Info", "Warning", "Error"}, Default: "info",
 		bind: func(s *Settings) any { return &s.Advanced.LogLevel },
 	},
 })

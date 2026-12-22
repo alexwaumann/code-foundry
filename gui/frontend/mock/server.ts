@@ -275,7 +275,7 @@
  *                                                 700-character entry threads do not get)
  *   POST /__mock/memory?drop=<file>&quiet=1      (a file removed by hand, no event: a stale page)
  *   GET  /__mock/memory                          ({ entries, calls })
- *   The theme event source and theme.show/save/duplicate/delete (mock/userThemes.ts):
+ *   The theme event source and theme.get/save/duplicate/delete (mock/userThemes.ts):
  *        three user themes (Ocean Dusk and Mocha, warmer dark, Latte, softer light) and a file that
  *        does not load; reset restores them.
  *   POST /__mock/themes/card?thread=s-1&theme=ocean-dusk[&apply=true]   (theme save from that thread:

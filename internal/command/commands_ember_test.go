@@ -132,7 +132,7 @@ func TestEmberCommands(t *testing.T) {
 	if lines := strings.Split(res.Message, "\n"); len(lines) != 2 || !strings.Contains(lines[1], "↳ README line") || !strings.Contains(lines[1], "worker "+worker.ID) {
 		t.Errorf("list = %q", res.Message)
 	}
-	if res := f.invoke(t, "ember.task.show", map[string]string{"id": parent.ID}); !strings.Contains(res.Message, "subtask: "+child.ID+" [doing] README line") ||
+	if res := f.invoke(t, "ember.task.get", map[string]string{"id": parent.ID}); !strings.Contains(res.Message, "subtask: "+child.ID+" [doing] README line") ||
 		!strings.Contains(res.Message, "README and changelog") {
 		t.Errorf("show = %q", res.Message)
 	}
@@ -150,7 +150,7 @@ func TestEmberCommands(t *testing.T) {
 	if res := f.invoke(t, "ember.task.list", nil); !strings.Contains(res.Message, parent.ID+"  doing  Ship all docs  "+unclosed) {
 		t.Errorf("list with an unclosed parent = %q", res.Message)
 	}
-	if res := f.invoke(t, "ember.task.show", map[string]string{"id": parent.ID}); !strings.Contains(res.Message, "\n"+unclosed+"\n") || res.JSON.(pageapi.EmberTaskSummary).Unclosed != pageapi.EmberUnclosedPieces {
+	if res := f.invoke(t, "ember.task.get", map[string]string{"id": parent.ID}); !strings.Contains(res.Message, "\n"+unclosed+"\n") || res.JSON.(pageapi.EmberTaskSummary).Unclosed != pageapi.EmberUnclosedPieces {
 		t.Errorf("show of an unclosed parent = %q, %+v", res.Message, res.JSON)
 	}
 	if res := f.invoke(t, "ember.board", nil); !strings.Contains(res.Message, parent.ID+" Ship all docs · "+unclosed) {
@@ -177,7 +177,7 @@ func TestEmberCommands(t *testing.T) {
 	}{
 		{"ember.task.add", map[string]string{"title": "x", "parent": child.ID}, connect.CodeInvalidArgument},
 		{"ember.task.update", map[string]string{"id": parent.ID}, connect.CodeInvalidArgument},
-		{"ember.task.show", map[string]string{"id": "t-00000000"}, connect.CodeNotFound},
+		{"ember.task.get", map[string]string{"id": "t-00000000"}, connect.CodeNotFound},
 		{"ember.task.done", map[string]string{"id": "t-00000000"}, connect.CodeNotFound},
 		{"ember.remember", map[string]string{"fact": strings.Repeat("x", 1001)}, connect.CodeInvalidArgument},
 	} {

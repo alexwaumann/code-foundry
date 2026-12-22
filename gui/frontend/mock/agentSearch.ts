@@ -315,7 +315,7 @@ function age(t: Date | null, now: Date): string {
 const plural = (n: number, word: string) => (n === 1 ? `1 ${word}` : `${String(n)} ${word}s`);
 const searchesWord = (n: number) => (n === 1 ? "1 search" : `${String(n)} searches`);
 /** searchStatusWord: a search that somebody stopped (cancelled in the read) is stopped, as `search stop` did. */
-const statusWord = (s: ReadEntry["status"]) => (s === "cancelled" ? "stopped" : (s ?? ""));
+const statusWord = (s: ReadEntry["state"]) => (s === "cancelled" ? "stopped" : (s ?? ""));
 const readDate = (t: string | undefined) => (t ? new Date(t) : null);
 
 /** FormatSearchHit: `[n] <thread> #N (<id>): "<quote>" — <why>`. */
@@ -326,7 +326,7 @@ function formatHit(h: SearchHit): string {
 /** FormatSearchEntry: an agent search's summary line, hits and answer; a Find entry's one line. From search.get's read. */
 export function formatSearchEntry(e: ReadEntry, now = new Date()): string {
   if (e.mode === "find") return `${e.id}  find  ${age(readDate(e.createdAt), now)}  ${e.query}`;
-  let b = `${e.id}  ${statusWord(e.status)}`;
+  let b = `${e.id}  ${statusWord(e.state)}`;
   const ms = e.durationMs ?? 0;
   if (ms > 0) b += ` in ${goSeconds(Math.round(ms / 1000))}`;
   b += ` · ${searchesWord(e.searches)}, read ${plural(e.threadsRead, "thread")}`;
@@ -334,10 +334,10 @@ export function formatSearchEntry(e: ReadEntry, now = new Date()): string {
   if (e.error) b += ` · ${e.error}`;
   b += "\n";
   for (const h of e.hits) b += `${formatHit(h)}\n`;
-  if (e.hits.length === 0 && e.status !== "running") b += "no verified hits\n";
+  if (e.hits.length === 0 && e.state !== "running") b += "no verified hits\n";
   if (e.answer) b += `\n${e.answer}\n`;
   if (e.promotedThreadId) b += `\ncontinued as thread ${e.promotedThreadId}`;
-  else if (e.status !== "running" && e.claudeSessionId) b += `\nContinue it as a thread: code-foundry search promote ${e.id}`;
+  else if (e.state !== "running" && e.claudeSessionId) b += `\nContinue it as a thread: code-foundry search promote ${e.id}`;
   return b.replace(/\n+$/, "");
 }
 
@@ -349,7 +349,7 @@ function formatHistory(list: ReadEntry[], now = new Date()): string {
     .map((e) => {
       const at = pad(age(readDate(e.createdAt), now));
       if (e.mode === "find") return `${e.id}  find    ${at}  ${e.query}${(e.findHits ?? 0) > 0 ? ` (${plural(e.findHits ?? 0, "hit")})` : ""}`;
-      const status = `${statusWord(e.status)}${e.unseen ? "*" : ""}`;
+      const status = `${statusWord(e.state)}${e.unseen ? "*" : ""}`;
       return `${e.id}  agent   ${at}  ${e.query} (${status}, ${plural(e.hits.length, "hit")})`;
     })
     .join("\n");

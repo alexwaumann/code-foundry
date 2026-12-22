@@ -76,7 +76,7 @@ func registerEmberRequests(r *Registry, d EmberDeps) error {
 			reflect.TypeFor[pageapi.EmberMessagePage](), append(slices.Clone(search), afterArg("the item id of its last message"))),
 		read("list", "Find Requests", "Find requests by original date and text in titles, messages, decisions, tasks, workers, branches or outcomes. Most recently touched first.",
 			reflect.TypeFor[pageapi.EmberRequestListResult](), search),
-		read("show", "Show Request", "Show the original message, follow-ups, decisions, tasks and subtasks with workers, reports and outcomes.",
+		read("get", "Show Request", "Show the original message, follow-ups, decisions, tasks and subtasks with workers, reports and outcomes.",
 			reflect.TypeFor[EmberRequestDetail](), []ArgSpec{id}),
 		Command{
 			Name: "ember.request.add", Title: "Ember: Add Request", Category: emberCategory, JSON: reflect.TypeFor[pageapi.EmberRequest](),
@@ -120,7 +120,7 @@ func messageLine(m pageapi.EmberMessage, brief bool) string {
 	if label != "" {
 		label = " [" + label + "]"
 	}
-	return fmt.Sprintf("%s %s%s %s", m.At.Local().Format("2006-01-02 15:04"), m.ItemID, label, text)
+	return fmt.Sprintf("%s %s%s %s", m.CreatedAt.Local().Format("2006-01-02 15:04"), m.ItemID, label, text)
 }
 
 // formatRequestMessages is ember.request.messages's text, of its read.
@@ -155,7 +155,7 @@ func formatRequests(list pageapi.EmberRequestListResult) string {
 	return cmp.Or(strings.Join(lines, "\n"), "no matching requests")
 }
 
-// EmberRequestDetail is ember.request.show's JSON.
+// EmberRequestDetail is ember.request.get's JSON.
 type EmberRequestDetail struct {
 	Request  pageapi.EmberRequest       `json:"request"`
 	Messages []pageapi.EmberMessage     `json:"messages" doc:"The user's, the oldest first: the one it began with, the later ones and the decisions."`

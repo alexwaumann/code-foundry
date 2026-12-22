@@ -275,18 +275,18 @@ type ThreadSetup struct {
 
 // ThreadSetupStep is one step of a thread's setup.
 type ThreadSetupStep struct {
-	Kind        ThreadSetupStepKind   `json:"kind" doc:"name names the branch, fetch gets what it starts from, worktree makes a checkout and start starts Claude."`
-	Status      ThreadSetupStepStatus `json:"status" doc:"warning: it failed, and the setup went on without it."`
-	ProjectID   string                `json:"projectId,omitempty"`
-	ProjectName string                `json:"projectName,omitempty"`
-	Ref         string                `json:"ref,omitempty" doc:"What is fetched, or what the worktree starts from."`
-	RefAt       time.Time             `json:"refAt,omitzero" doc:"How old the local copy of ref is that was used because fetching failed."`
-	Branch      string                `json:"branch,omitempty"`
-	Existing    bool                  `json:"existing,omitempty" doc:"The branch was there already."`
-	StartedAt   time.Time             `json:"startedAt,omitzero"`
-	EndedAt     time.Time             `json:"endedAt,omitzero"`
-	Warning     string                `json:"warning,omitempty"`
-	Error       string                `json:"error,omitempty"`
+	Kind           ThreadSetupStepKind  `json:"kind" doc:"name names the branch, fetch gets what it starts from, worktree makes a checkout and start starts Claude."`
+	State          ThreadSetupStepState `json:"state" doc:"warning: it failed, and the setup went on without it."`
+	ProjectID      string               `json:"projectId,omitempty"`
+	ProjectName    string               `json:"projectName,omitempty"`
+	Ref            string               `json:"ref,omitempty" doc:"What is fetched, or what the worktree starts from."`
+	RefCommittedAt time.Time            `json:"refCommittedAt,omitzero" doc:"The date of the newest commit in the local copy of ref, which was used because fetching failed."`
+	Branch         string               `json:"branch,omitempty"`
+	Existing       bool                 `json:"existing,omitempty" doc:"The branch was there already."`
+	StartedAt      time.Time            `json:"startedAt,omitzero"`
+	EndedAt        time.Time            `json:"endedAt,omitzero"`
+	Warning        string               `json:"warning,omitempty"`
+	Error          string               `json:"error,omitempty"`
 }
 
 // ThreadSetupPhase is how far a thread's setup is.
@@ -303,20 +303,20 @@ func (ThreadSetupStepKind) Values() []string {
 	return []string{"name", "fetch", "worktree", "start"}
 }
 
-// ThreadSetupStepStatus is how a step of a thread's setup went.
-type ThreadSetupStepStatus string
+// ThreadSetupStepState is how a step of a thread's setup went.
+type ThreadSetupStepState string
 
-func (ThreadSetupStepStatus) Values() []string {
+func (ThreadSetupStepState) Values() []string {
 	return []string{"pending", "running", "done", "warning", "failed"}
 }
 
 // ThreadReport is what a thread says about its task, for the one that made it.
 type ThreadReport struct {
-	Status  ThreadReportStatus `json:"status" doc:"finished is the app's own: its turn ended without a report, and summary is the start of its last message."`
-	Summary string             `json:"summary,omitempty"`
-	Data    json.RawMessage    `json:"data,omitempty" doc:"What else it reported, a JSON object of up to 16 KiB. Select the other fields when you do not read it."`
-	At      time.Time          `json:"at,omitzero"`
-	Stale   bool               `json:"stale,omitempty" doc:"It is about an earlier turn."`
+	Status    ThreadReportStatus `json:"status" doc:"finished is the app's own: its turn ended without a report, and summary is the start of its last message."`
+	Summary   string             `json:"summary,omitempty"`
+	Data      json.RawMessage    `json:"data,omitempty" doc:"What else it reported, a JSON object of up to 16 KiB. Select the other fields when you do not read it."`
+	CreatedAt time.Time          `json:"createdAt,omitzero"`
+	Stale     bool               `json:"stale,omitempty" doc:"It is about an earlier turn."`
 }
 
 // ThreadReportStatus is how a thread's task went, in its own words.
@@ -389,7 +389,7 @@ type ProjectSummary struct {
 type WorkspaceSummary struct {
 	ID             string    `json:"id"`
 	Name           string    `json:"name"`
-	Members        []string  `json:"members" doc:"Project ids."`
+	ProjectIDs     []string  `json:"projectIds"`
 	RootPath       string    `json:"rootPath,omitempty" doc:"The user's own folder that it was made from, if it was."`
 	RootMissing    bool      `json:"rootMissing,omitempty" doc:"That folder is not there now: it was moved or renamed."`
 	CreatedAt      time.Time `json:"createdAt,omitzero"`

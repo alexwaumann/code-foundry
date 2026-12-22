@@ -418,7 +418,7 @@ function seedLog(p: MockPlugin): LogLine[] {
     line(1, 720, "host", "", `starting ${p.name} ${p.manifest.version} (pid ${String(p.pid)})`),
     line(2, 720, "host", "", "running"),
     line(3, 719, "log", "info", `${p.name} is up data_dir=${MOCK_HOME}/plugin-data/${p.name} dev=${String(p.dev)} host=dev`),
-    line(4, 30, "log", "warn", "the demo backend is slow today"),
+    line(4, 30, "log", "warning", "the demo backend is slow today"),
   ];
 }
 

@@ -29,7 +29,7 @@ type DictationSummary struct {
 // DictationModel is the speech model.
 type DictationModel struct {
 	Name       string             `json:"name"`
-	SizeBytes  int                `json:"sizeBytes"`
+	Size       int                `json:"size"`
 	Downloaded bool               `json:"downloaded"`
 	Download   *DictationDownload `json:"download,omitempty" doc:"Left out when none runs."`
 }

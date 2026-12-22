@@ -5,7 +5,7 @@ import "time"
 // Terminals.
 var (
 	// TerminalList is terminal.list.
-	TerminalList = watch[None, TerminalListResult]("terminal.list", AnyPage, "The app's terminals, oldest first: shells, actions, plugins' and skills' own, also those that have exited and are still shown. The command that runs in a shell is not among what it tells, since its arguments can hold a secret.")
+	TerminalList = watch[TerminalListArgs, TerminalListResult]("terminal.list", AnyPage, "The app's terminals, oldest first: shells, actions, plugins' and skills' own, also those that have exited and are still shown. The command that runs in a shell is not among what it tells, since its arguments can hold a secret.")
 	// TerminalGet is terminal.get.
 	TerminalGet = watch[TerminalTarget, Terminal]("terminal.get", AnyPage, "One terminal.")
 	// TerminalText is terminal.text.
@@ -15,6 +15,11 @@ var (
 	// TerminalOpen is terminal.open.
 	TerminalOpen = navigation[TerminalTarget, NavigationResult]("terminal.open", AnyPage, changes(), "Opens a terminal's tab, or shows the one it has. A thread's quick terminal opens under its thread.")
 )
+
+// TerminalListArgs narrow terminal.list.
+type TerminalListArgs struct {
+	Plugin string `json:"plugin,omitempty" doc:"Only the terminals that this plugin owns."`
+}
 
 // TerminalListResult is terminal.list's result.
 type TerminalListResult struct {

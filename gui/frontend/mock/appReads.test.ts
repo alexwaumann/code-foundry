@@ -138,8 +138,8 @@ it("reads a notification that is shown and one that closed, and the closed ones 
   world.notifications.withdraw("older");
   vi.advanceTimersByTime(1000);
   world.notifications.withdraw("gone");
-  expect(await read<Notification>("notification.get", { id: shown.id })).toMatchObject({ id: shown.id, status: "shown" });
-  expect(await read<Notification>("notification.get", { id: gone.id })).toMatchObject({ id: gone.id, status: "withdrawn" });
+  expect(await read<Notification>("notification.get", { id: shown.id })).toMatchObject({ id: shown.id, state: "shown" });
+  expect(await read<Notification>("notification.get", { id: gone.id })).toMatchObject({ id: gone.id, state: "withdrawn" });
   expect(await failure("notification.get", { id: "n-nope" })).toBe('not-found: no notification "n-nope"');
 
   expect((await read<Notifications>("notification.list")).closed).toBeUndefined();

@@ -137,7 +137,7 @@ function onlyFocus(ctx: Ctx, a: Args, name: string): void {
 
 /** implicit: the user's focus is no default for a call from inside a thread. */
 function implicit(ctx: Ctx, arg: string, noun: string): void {
-  if (!callerIsUser(ctx)) invalid(`from inside a thread, name the ${noun} (--${arg}): the user's focused ${noun} is not yours to act on; \`code-foundry layout show\` lists the ids`);
+  if (!callerIsUser(ctx)) invalid(`from inside a thread, name the ${noun} (--${arg}): the user's focused ${noun} is not yours to act on; \`code-foundry layout get\` lists the ids`);
 }
 
 function findSpace(st: State, id: string): Space | undefined {
@@ -292,7 +292,7 @@ function viewed(world: World, id: string): boolean {
   return world.logs.viewed(id);
 }
 
-// --- layout.show, space.list, tab.list ---
+// --- layout.get, space.list, tab.list ---
 
 /** layoutFor: a page's or an unnamed caller's copy leaves out the command lines a terminal ran. */
 function layoutFor(ctx: Ctx, st: State): State {
@@ -382,7 +382,7 @@ function threadNames(world: World): Map<string, string> {
   return new Map([...world.threads.values()].map((t) => [t.id, t.name]));
 }
 
-/** tabSummary (commands_layout.go): a tab as tab.list and layout.show have it. */
+/** tabSummary (commands_layout.go): a tab as tab.list and layout.get have it. */
 function tabSummary(space: string, p: Node, tb: Tab) {
   const terminal = tb.kind === "terminal" ? tb.params?.terminal : undefined, draft = tb.kind === "compose" ? tb.params?.draft : undefined;
   return {
@@ -402,7 +402,7 @@ function layoutNode(space: string, n: Node): Record<string, unknown> {
 function readCommands(world: World): CommandEntry[] {
   const L = world.layout;
   return [
-    verb("layout.show", {
+    verb("layout.get", {
       run: (ctx, a) => {
         const st = layoutFor(ctx, L.state());
         const vp = L.viewport;

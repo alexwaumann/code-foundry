@@ -276,7 +276,7 @@ func (m *Manager) TerminalExited(id string, exitCode int) {
 	m.surfLog(owner, "terminal %s exited (%d)", id, exitCode)
 }
 
-// Terminals returns plugin name's terminals (the CLI's plugin terminals).
+// Terminals returns plugin name's terminals (terminal.list --plugin).
 func (m *Manager) Terminals(name string) ([]pluginsdk.PluginTerminal, error) {
 	if _, ok := m.Snapshot().Plugin(name); !ok {
 		return nil, fmt.Errorf("%w: no plugin %q", ErrNotFound, name)

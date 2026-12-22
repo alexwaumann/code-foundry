@@ -223,10 +223,11 @@ func RegisterTerminal(r *Registry, d TerminalDeps) error {
 			Description:  "List every terminal with its state, working directory now, what runs in it, and labels (who it belongs to).",
 			Category:     "Terminal",
 			NoKeybinding: true,
-			Run: func(ctx context.Context, uctx Context, _ Args) (Result, error) {
+			Args:         []ArgSpec{{Name: "plugin", Type: String, Description: "Only the terminals this plugin owns"}},
+			Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
 				// One read, which the text shows and --json is. It has no command lines (what runs
 				// in a terminal), so the text says only whether something runs.
-				list, err := readOperation[pageapi.TerminalListResult](ctx, r, "terminal.list", nil)
+				list, err := readOnce[pageapi.TerminalListResult](ctx, r, uctx, "terminal.list", a, nil)
 				if err != nil {
 					return Result{}, err
 				}

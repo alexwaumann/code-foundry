@@ -44,7 +44,7 @@ and `message` what it prints without.
 | `cf.run("thread.new")` | `prompt`, `name`, `project` id, `new-worktree` true, `created-by` "" for a thread of the user's own; the new thread is the result's thread |
 | `cf.run("settings.get")` (read) | `keys` a list of setting keys (default: all) |
 | `cf.run("settings.set")` (shows the user a dialog; user-only settings refused) | `key`; `value` as it reads in the settings: a number, a boolean, a text, or a list of texts (`[]` empties it) |
-| `cf.run("usage.show")` (read) | `thread` an id, or `all` true |
+| `cf.run("thread.usage")` (read) | `id` a thread's, or `all` true; `agent` a subagent's id |
 | `cf.run("project.add")` | no args opens the Add Project dialog; `path` adds a folder without it (shows the user a dialog) |
 | `cf.run("view.open.page")` | `path` an absolute .html path (write it into the page: its location is not it) opens as a tab beside this thread only (no card), with this bridge; `title` names its tab |
 | `cf.run("view.settings")` | `page` general, appearance, memory, plugins, skills…; an unknown one lists them |

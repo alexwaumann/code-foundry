@@ -58,23 +58,23 @@ const RestartWarning = "Threads that are running keep it until they restart. New
 // NoSkillOwner is how skill.setup refuses a context with no thread or project.
 const NoSkillOwner = "select a thread or project first"
 
-// RegisterSkill registers skill.browse, skill.install, skill.enable, skill.disable,
+// RegisterSkill registers skill.search, skill.install, skill.enable, skill.disable,
 // skill.update, skill.uninstall, skill.remove, skill.setup and skill.refresh.
 func RegisterSkill(r *Registry, d SkillDeps) error {
 	if d.Skills == nil {
 		d.Skills = noSkills{}
 	}
 	nameArg := ArgSpec{Name: "name", Type: String, Required: true, Positional: true,
-		Description: "The plugin or skill's name (code-foundry skill browse); <name>@<marketplace> names a plugin"}
+		Description: "The plugin or skill's name (code-foundry skill search); <name>@<marketplace> names a plugin"}
 	kindArg := ArgSpec{Name: "kind", Type: Enum, Enum: []string{string(marketplace.KindPlugin), string(marketplace.KindSkill)},
 		Description: "plugin or skill, when a plugin and a skill share the name"}
 	kindOf := func(a Args) marketplace.Kind { return marketplace.Kind(a.String("kind")) }
 	return r.RegisterAll(
 		Command{
-			Name:      "skill.browse",
+			Name:      "skill.search",
 			JSON:      reflect.TypeFor[pageapi.SkillSearchResult](),
 			NoPalette: true,
-			Title:     "Browse Skills",
+			Title:     "Search Skills",
 			Description: "Search the plugins and skills of the marketplaces Claude Code has (claude plugin marketplace list): " +
 				"name, description, keywords and author, name matches first; no query lists them by name. " +
 				"Shows what is installed and each marketplace's state.",
@@ -86,9 +86,9 @@ func RegisterSkill(r *Registry, d SkillDeps) error {
 				{Name: "kind", Type: Enum, Enum: []string{string(marketplace.KindPlugin), string(marketplace.KindSkill)}, Description: "Only plugins or only skills"},
 				{Name: "limit", Type: Int, Default: "50", Description: "At most this many (up to 500)"},
 				{Name: "after", Type: String, Description: "Go on after a page of the same search: its next"},
-				{Name: "refresh", Type: Bool, Description: "Update the marketplaces first (claude plugin marketplace update; network)"},
+				{Name: "refresh", Type: Bool, CLIOnly: true, Description: "Update the marketplaces first (claude plugin marketplace update; network)"},
 			},
-			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
+			Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
 				var refreshErr error
 				if a.Bool("refresh") {
 					refreshErr = d.Skills.Refresh(ctx)
@@ -97,14 +97,11 @@ func RegisterSkill(r *Registry, d SkillDeps) error {
 				if refreshErr != nil {
 					warnings = append(warnings, "the marketplaces were not updated: "+refreshErr.Error())
 				}
-				found, err := readOperation[pageapi.SkillSearchResult](ctx, r, "skill.search", pageapi.SkillSearchArgs{
-					Query: a.String("query"), Kind: pageapi.SkillKind(a.String("kind")), Tier: pageapi.SkillTier(a.String("tier")),
-					Limit: a.Int("limit"), After: a.String("after"),
-				})
+				found, err := readOnce[pageapi.SkillSearchResult](ctx, r, uctx, "skill.search", a, nil)
 				if err != nil {
 					return Result{}, err
 				}
-				return Result{Message: formatSkillBrowse(found, d.Skills.Snapshot(), refreshErr), JSON: found, Warnings: warnings}, nil
+				return Result{Message: formatSkillSearch(found, d.Skills.Snapshot(), refreshErr), JSON: found, Warnings: warnings}, nil
 			},
 		},
 		Command{
@@ -451,11 +448,11 @@ type SkillInstalledView struct {
 	Enabled  bool             `json:"enabled"`
 }
 
-// noMarketplace is skill.browse's answer when Claude Code has no marketplace.
+// noMarketplace is skill.search's answer when Claude Code has no marketplace.
 const noMarketplace = "Claude Code has no plugin marketplace; add your organization's with: claude plugin marketplace add <owner>/<repo> " +
 	"(for example the " + skill.ExpectedMarketplace + " repository)"
 
-func formatSkillBrowse(found pageapi.SkillSearchResult, snap *skill.Snapshot, refreshErr error) string {
+func formatSkillSearch(found pageapi.SkillSearchResult, snap *skill.Snapshot, refreshErr error) string {
 	var sb strings.Builder
 	if len(snap.Registries) == 0 {
 		sb.WriteString(noMarketplace)

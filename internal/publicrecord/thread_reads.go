@@ -17,12 +17,12 @@ import (
 func Prompts(prompts []*v1.SentPrompt, limit int) pageapi.PromptList {
 	out := pageapi.PromptList{Items: []pageapi.SentPrompt{}, More: len(prompts) > limit}
 	for _, s := range prompts[:min(len(prompts), limit)] {
-		sent := pageapi.SentPrompt{ThreadID: s.GetThreadId(), ThreadName: s.GetThreadName(), ItemID: s.GetItemId(), SentAt: Time(s.GetSentAt())}
+		sent := pageapi.SentPrompt{ThreadID: s.GetThreadId(), ThreadName: s.GetThreadName(), ItemID: s.GetItemId(), CreatedAt: Time(s.GetSentAt())}
 		// 200 of them fit in one value.
-		sent.Text, sent.Cut = Cut(s.GetText(), MaxToolText)
+		sent.Text, sent.Truncated = Cut(s.GetText(), MaxToolText)
 		if composer, long := Cut(s.GetComposerText(), MaxToolText); long {
-			sent.Cut = true
-		} else if !sent.Cut {
+			sent.Truncated = true
+		} else if !sent.Truncated {
 			sent.ComposerText = composer
 		}
 		out.Items = append(out.Items, sent)
@@ -42,7 +42,7 @@ func Placement(res *v1.CheckPlacementResponse) pageapi.PlacementReport {
 	return out
 }
 
-// SnoozeChoices is thread.snooze-events: what a thread can be snoozed until.
+// SnoozeChoices is thread.snooze.events: what a thread can be snoozed until.
 func SnoozeChoices(res *v1.SnoozeEventsResponse) pageapi.SnoozeChoices {
 	out := pageapi.SnoozeChoices{PullRequests: []pageapi.SnoozePullRequest{}, Plugins: []pageapi.SnoozePluginEvent{}, RecentPlugins: []pageapi.WaitTarget{}}
 	for _, e := range res.GetPullRequests() {
@@ -84,11 +84,11 @@ func ThreadMCP(st *v1.ThreadMcpStatus) pageapi.ThreadMCPStatus {
 	out.Checked, out.CheckedAt = true, Time(st.GetCheckedAt())
 	for _, s := range st.GetServers() {
 		server := pageapi.MCPServer{
-			Name: s.GetName(), Status: Named[pageapi.MCPServerStatus](s.GetStatus()), ServerName: s.GetServerName(), Version: s.GetVersion(),
+			Name: s.GetName(), State: Named[pageapi.MCPServerState](s.GetStatus()), ServerName: s.GetServerName(), Version: s.GetVersion(),
 			Error: WithoutCredentials(s.GetError()), Scope: s.GetScope(), Source: s.GetSource(), Transport: Closed[pageapi.MCPTransport](s.GetTransport()),
 		}
-		if server.Status == "" { // one that this version of the app does not know
-			server.Status = "pending"
+		if server.State == "" { // one that this version of the app does not know
+			server.State = "pending"
 		}
 		for _, t := range s.GetTools() {
 			server.Tools = append(server.Tools, pageapi.MCPTool{

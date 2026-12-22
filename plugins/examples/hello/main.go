@@ -222,7 +222,7 @@ func mark(ctx context.Context, h *pluginsdk.Host, req pluginsdk.CommandRequest) 
 	if err != nil {
 		return pluginsdk.CommandResult{}, fmt.Errorf("mark: %w", err)
 	}
-	return pluginsdk.CommandResult{Message: fmt.Sprintf("%s mark on %s: %s (%s, %s)", level, id, req.Arg("reason"), res.Outcome, res.Status)}, nil
+	return pluginsdk.CommandResult{Message: fmt.Sprintf("%s mark on %s: %s (%s, %s)", level, id, req.Arg("reason"), res.Outcome, res.State)}, nil
 }
 
 // openDemo shows the demo beside a thread, taking the user there.

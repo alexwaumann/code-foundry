@@ -78,7 +78,7 @@ A **mockup of another product** ("make it look real"): leave out both stylesheet
 - `cf.invoke(action, args)` for actions: `cf.invoke("pr.merge", {repo, number, method: "squash", headSha})`.
   `cf.run(verb, flags)` for other verbs, flags without the dashes: `cf.run("thread.new", {prompt,
   "new-worktree": true})`. Values: texts, numbers, booleans, lists. Never pass `force`.
-- **Reads run any time** (on load, in a callback): `cf.readOnly` lists them (thread.get, thread.list, usage.show, pr.checks, settings.get).
+- **Reads run any time** (on load, in a callback): `cf.readOnly` lists them (thread.get, thread.list, thread.usage, pr.checks, settings.get).
 - **Actions and other verbs run only from a click or key press in the page**: in the `click` (or
   `submit`) handler, never on load, from a timer or a callback. The press counts for 5 seconds:
   start the call before any slow await. For several, start them all in the handler: `await Promise.all(items.map((x) => cf.invoke(…)))`; a slider on `change`, not `input`.

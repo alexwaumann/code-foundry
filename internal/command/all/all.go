@@ -111,7 +111,7 @@ type Deps struct {
 	// the registry's own verbs) and thread.look (with Layout). Nil registers them failing
 	// with Unimplemented.
 	Notification notification.Store
-	// Themes backs the user-theme verbs (theme.show, save, duplicate, delete) and the
+	// Themes backs the user-theme verbs (theme.get, save, duplicate, delete) and the
 	// user's themes in theme.list and the slot commands; nil: the catalog only.
 	Themes command.ThemeBackend
 	// ThemeReports is the GUI's contrast reports on the user's themes, for theme.save and
@@ -133,7 +133,7 @@ type Deps struct {
 	// (ProjectService.CompareWorktree), for view.open.diff. Nil makes it fail with
 	// Unimplemented.
 	FileDiffs command.WorktreeComparer
-	// Layout backs layout.show, space.*, pane.*, tab.*, thread.open, thread.close and
+	// Layout backs layout.get, space.*, pane.*, tab.*, thread.open, thread.close and
 	// thread.space.move (which also use Thread). Nil registers them failing with
 	// Unimplemented. The view.open.* verbs, view.pullrequests, view.projects, thread.focus and
 	// terminal.open also open their tabs in it; nil: the classic window's intent alone.
@@ -240,7 +240,7 @@ func Register(r *command.Registry, d Deps) error {
 		command.RegisterPage(r, d.Pages),
 		command.RegisterPageCheck(r, d.PageCheck),
 		command.RegisterFileExport(r, command.FileExportDeps{Thread: d.Thread, Files: d.FileExports}),
-		command.RegisterUsage(r, d.Thread),
+		command.RegisterUsage(r),
 		command.RegisterWorkspace(r, d.Workspace),
 		command.RegisterWorkspaceReveal(r, d.Workspace, d.Reveal),
 		command.RegisterWorkspaceOpen(r, command.WorkspaceOpenDeps{Workspace: d.Workspace, Editors: d.GitOps.Backend}),
@@ -248,7 +248,6 @@ func Register(r *command.Registry, d Deps) error {
 		command.RegisterPlugin(r, d.Plugin),
 		command.RegisterPluginSurface(r, d.PluginSurface),
 		command.RegisterData(r, d.Data),
-		command.RegisterPluginOwned(r, command.PluginOwnedDeps{Thread: d.Thread, Project: d.Project, Terminal: d.Terminal}),
 		command.RegisterPluginRegistry(r, d.PluginRegistry, d.Thread),
 		command.RegisterPluginNew(r, d.PluginScaffolder),
 		command.RegisterPluginMenu(r),

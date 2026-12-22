@@ -73,7 +73,7 @@ var watched = []string{
 	`ember.request.list`,
 	`ember.request.messages`,
 	`ember.status`,
-	`ember.task {"id":"$task"}`,
+	`ember.task.get {"id":"$task"}`,
 	`ember.task.versions {"id":"$task"}`,
 	`file.stat {"path":"$file"}`,
 	`git.changes {"project":"$project","worktree":"$worktree"}`,
@@ -233,7 +233,7 @@ const (
 	linked    = `thread.get {"id":"$thread"} has "linkedPullRequests":[{`
 	ready     = `plugin.logs {"name":"$plugin"} has another ready: `
 	running   = `plugin.get {"name":"$plugin"} has "state":"running"`
-	fetching  = `thread.get {"id":"$setup"} has "status":"running"`
+	fetching  = `thread.get {"id":"$setup"} has "state":"running"`
 	// noCards: none is shown. The closed ones are in an items of their own, so what follows the list
 	// is part of it.
 	noCards  = `notification.list {"closed":50} has "items":[],"unseen":`
@@ -494,7 +494,7 @@ func skillCommit(name string, day int) step {
 // receipt names the result of the task that is done, as a review of it does.
 func receipt(t *testing.T, w *world) {
 	t.Helper()
-	read := w.command(t, true, "data.read", map[string]any{"resource": "ember.task", "args": w.filled(t, `{"id":"$task"}`)})
+	read := w.command(t, true, "data.read", map[string]any{"resource": "ember.task.get", "args": w.filled(t, `{"id":"$task"}`)})
 	done, err := time.Parse(time.RFC3339Nano, at(t, read, "updatedAt"))
 	if err != nil {
 		t.Fatal(err)
@@ -614,7 +614,7 @@ var app = []Action{
 		Changes: "plugin.get plugin.list plugin.logs"},
 	{Name: "plugin.skills.enable", Args: Args{"name": "$plugin", "skill": "taught"},
 		Changes: "plugin.get plugin.list plugin.logs"},
-	{Name: "skill.browse", Args: Args{"refresh": true}, Before: steps{market},
+	{Name: "skill.search", Args: Args{"refresh": true}, Before: steps{market},
 		Changes: "skill.registries skill.search"},
 	{Name: "skill.refresh", Meanwhile: steps{skillCommit("another", 1)},
 		Changes: "skill.registries"},
@@ -669,25 +669,25 @@ var emberStory = []Action{
 	{Name: "ember.task.add", User: true, Args: Args{"title": "Try", "request": "$request"}, Makes: ids{"task": "id"},
 		Changes: "ember.board ember.request.list ember.status"},
 	{Name: "ember.task.update", User: true, Args: Args{"id": "$task", "detail": "Again"},
-		Changes: "ember.board ember.request.list ember.task"},
+		Changes: "ember.board ember.request.list ember.task.get"},
 	{Name: "thread.send", User: true, Args: Args{"id": "$thread", "text": "Go on"}, Until: []string{finished},
 		Changes: "ember.request.messages thread.get thread.transcript", Later: "thread.get thread.mcp thread.transcript"},
 	{Name: "ember.request.link", User: true, Args: Args{"id": "$request", "item": "$item", "decision": true}, Before: steps{read("item", "ember.request.messages", "items.itemId")},
 		Changes: "ember.request.list ember.request.messages"},
 	{Name: "ember.task.done", User: true, Args: Args{"id": "$task", "outcome": "Done"},
-		Changes: "ember.board ember.request.list ember.status ember.task ember.task.versions"},
+		Changes: "ember.board ember.request.list ember.status ember.task.get ember.task.versions"},
 	{Name: "ember.task.add", User: true, Args: Args{"title": "Another"}, Makes: ids{"task": "id"},
 		Changes: "ember.board ember.status"},
 	{Name: "ember.task.cancel", User: true, Args: Args{"id": "$task"},
-		Changes: "ember.board ember.status ember.task"},
+		Changes: "ember.board ember.status ember.task.get"},
 	// Ember is told of it a second after the task's thread ends, and has a turn of its own then.
 	{Name: "ember.task.start", User: true, Args: Args{"title": "Work", "project": "$project", "prompt": "Hello", "new-worktree": false}, Before: steps{read("ember", "ember.status", "threadId")},
 		Makes: ids{"task": "task.id", "thread": "threadId"}, Until: []string{finished, heard},
 		Changes: "ember.board ember.status thread.get thread.list thread.subscriptions", Later: "ember.board ember.status thread.list thread.transcript"},
 	{Name: "ember.task.done", User: true, Args: Args{"id": "$task", "outcome": "Done"},
-		Changes: "ember.board ember.status ember.task ember.task.versions"},
+		Changes: "ember.board ember.status ember.task.get ember.task.versions"},
 	{Name: "ember.task.revise", User: true, Args: Args{"receipt": "$receipt"}, Before: steps{receipt},
-		Changes: "ember.board ember.status ember.task"},
+		Changes: "ember.board ember.status ember.task.get"},
 	{Name: "ember.followup.propose", User: true, Args: Args{"item": "$item", "changes": `[{"action":"create","requestId":"$request","title":"Look","instruction":"Look again","at":"2099-01-01T00:00:00Z"}]`}, Makes: ids{"proposal": "id"},
 		Changes: "ember.followup.list"},
 	{Name: "ember.followup.decide", User: true, Args: Args{"id": "$proposal", "approve": true},
@@ -705,7 +705,7 @@ var emberStory = []Action{
 	{Name: "ember.reseed", User: true,
 		Changes: "ember.status"},
 	{Name: "ember.reset.apply", User: true, Args: Args{"token": "$token", "confirmation": "RESET"}, Before: steps{with("ember.reset.prepare", nil, ids{"token": "token"})},
-		Changes: "ember.archive.list ember.board ember.followup.list ember.memory.list ember.request.list ember.request.messages ember.status ember.task ember.task.versions thread.transcript"},
+		Changes: "ember.archive.list ember.board ember.followup.list ember.memory.list ember.request.list ember.request.messages ember.status ember.task.get ember.task.versions thread.transcript"},
 	{Name: "ember.disable", User: true,
 		Changes: "ember.status settings.file settings.get"},
 }

@@ -84,11 +84,11 @@ type TextLineMatches struct {
 
 // TextLineMatch is a line with a match.
 type TextLineMatch struct {
-	Line     int         `json:"line" doc:"Counted from 1."`
-	Text     string      `json:"text" doc:"Up to 300 characters of the line around its first match."`
-	Ranges   []TextRange `json:"ranges"`
-	CutStart bool        `json:"cutStart" doc:"The line begins before text."`
-	CutEnd   bool        `json:"cutEnd" doc:"It goes on after it."`
+	Line           int         `json:"line" doc:"Counted from 1."`
+	Text           string      `json:"text" doc:"Up to 300 characters of the line around its first match."`
+	Ranges         []TextRange `json:"ranges"`
+	TruncatedStart bool        `json:"truncatedStart" doc:"The line begins before text."`
+	TruncatedEnd   bool        `json:"truncatedEnd" doc:"It goes on after it."`
 }
 
 // TextRange is a match in a text.

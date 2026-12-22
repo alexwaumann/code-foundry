@@ -167,7 +167,7 @@ function agents({ world, args }: PageRead) {
     items: world.logs.agentsOf(t.id).map((init) => {
       const r = message(ThreadAgentRunSchema, init), run = used.get(r.id);
       return {
-        ...r, contextTokens: number(r.totalTokens), toolUses: number(r.toolUses), durationMs: number(r.durationMs), status: r.status ?? "done",
+        ...r, contextTokens: number(r.totalTokens), toolUses: number(r.toolUses), durationMs: number(r.durationMs), state: r.status ?? "done",
         costUsd: run?.costUsd, unpriced: run?.unpriced, usage: tokens(list(run?.usage)),
       };
     }),
@@ -205,7 +205,7 @@ function checkouts({ world, args }: PageRead) {
       let worktree: unknown;
       // A project that cannot be read has no list of checkouts.
       if (c.git) try { worktree = gitWorktrees(world, text(c.projectId)).worktrees.find((w) => w.path === c.path); } catch { /* without it */ }
-      return { ...c, worktree };
+      return { ...c, createdWorktree: c.worktreeMode, worktree };
     }),
   };
 }
@@ -222,7 +222,7 @@ function prompts({ world, args }: PageRead) {
     more: found.length > limit,
     items: found.slice(0, limit).map((p) => {
       const said = cut(text(p.text), MAX_TOOL_TEXT), composer = cut(text(p.composerText), MAX_TOOL_TEXT), long = said.cut || composer.cut;
-      return { ...p, text: said.text, cut: long, composerText: long ? "" : composer.text };
+      return { ...p, createdAt: p.sentAt, text: said.text, truncated: long, composerText: long ? "" : composer.text };
     }),
   };
 }
@@ -231,9 +231,9 @@ function search({ world, args }: PageRead) {
   const query = text(args.query).trim();
   if (!query) throw pageReadRefused("query is empty");
   const limit = limited(args.limit, 50, 500), perThread = limited(args.perThread, 5, 500);
-  const asked = (how: string) => ([["children", SearchInclude.CHILDREN], ["subagents", SearchInclude.SUBAGENTS], ["owned", SearchInclude.OWNED]] as const)
+  const asked = (how: string) => ([["children", SearchInclude.CHILDREN], ["subagents", SearchInclude.SUBAGENTS]] as const)
     .flatMap(([name, v]) => (args[name] === how ? [v] : []));
-  const m = message(SearchThreadsResponseSchema, searchThreads(world, create(SearchThreadsRequestSchema, { query, projectIds: strings(args.projects), include: asked("include"), only: asked("only"), limit, perThread })));
+  const m = message(SearchThreadsResponseSchema, searchThreads(world, create(SearchThreadsRequestSchema, { query, projectIds: strings(args.projects), include: asked("include"), only: asked("only"), owner: pluginOwner(text(args.plugin)), limit, perThread })));
   const names = list(m.threads), groups = list(m.groups), totalNames = number(m.totalNames), totalThreads = number(m.totalThreads);
   return {
     ...m, partial: m.truncated,
@@ -260,12 +260,12 @@ export const threadReads: Record<string, (read: PageRead) => unknown> = {
   "thread.subscriptions": ({ world, args }) => {
     return { items: listSubscriptions(world, text(args.id)).map(subscriptionRecord) };
   },
-  "thread.snooze-events": ({ world, args }) => snoozeChoices(lifecycle.snoozeEvents(world, threadID(args))),
+  "thread.snooze.events": ({ world, args }) => snoozeChoices(lifecycle.snoozeEvents(world, threadID(args))),
   "thread.commands": ({ world, args }) => ({ items: message(SlashCommandsResponseSchema, { commands: world.logs.slashCommandsOf(threadID(args)) }).commands }),
   "thread.commands.builtin": () => ({ items: message(SlashCommandsResponseSchema, { commands: builtinSlashCommandsFixture() }).commands, claudeCodeVersion: "2.1.339" }),
   "thread.mcp": async ({ world, args }) => {
     const { status } = message(McpStatusResponseSchema, { status: await mcpStatusStarted(world, threadID(args), false) }) as { status?: Json };
-    return { checked: !!status, checkedAt: status?.checkedAt, servers: status?.servers };
+    return { checked: !!status, checkedAt: status?.checkedAt, servers: list(status?.servers).map((s) => ({ ...s, state: s.status })) };
   },
   "thread.prompts": prompts,
   "thread.search": search,

@@ -162,10 +162,10 @@ func TestSearchReadsOnce(t *testing.T) {
 	}{
 		{"search.recent", nil, func(n int) any {
 			return pageapi.SearchHistory{Items: []pageapi.SearchEntry{{ID: "q-1", Mode: "agent", Query: fmt.Sprintf("answer %d", n),
-				Status: "cancelled", Unseen: true, Hits: []pageapi.SearchHit{}, Steps: []pageapi.SearchStep{}}}}
+				State: "cancelled", Unseen: true, Hits: []pageapi.SearchHit{}, Steps: []pageapi.SearchStep{}}}}
 		}, "answer 1 (stopped*, 0 hits)"},
 		{"search.get", map[string]string{"id": "q-1"}, func(n int) any {
-			return pageapi.SearchEntry{ID: "q-1", Mode: "agent", Query: "where?", Status: "done", Answer: fmt.Sprintf("answer %d", n), ClaudeSessionID: "sid",
+			return pageapi.SearchEntry{ID: "q-1", Mode: "agent", Query: "where?", State: "done", Answer: fmt.Sprintf("answer %d", n), ClaudeSessionID: "sid",
 				Hits: []pageapi.SearchHit{{N: 1, ThreadID: "s-a", Ordinal: 12, Quote: "do not refetch", Why: "the decision"}}, Steps: []pageapi.SearchStep{}}
 		}, "q-1  done · 0 searches, read 0 threads\n[1] (unnamed) #12 (s-a): \"do not refetch\" — the decision\n\nanswer 1\n\nContinue it as a thread"},
 	} {

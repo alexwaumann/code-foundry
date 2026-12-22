@@ -134,8 +134,8 @@ function unclosedWords(t: BoardTask, all: BoardTask[]): string {
   return "";
 }
 
-/** publicrecord.EmberTask: a task as the read ember.task gives it. */
-const taskRecord = (world: World, id: string) => readSync(world, "ember.task", { id });
+/** publicrecord.EmberTask: a task as the read ember.task.get gives it. */
+const taskRecord = (world: World, id: string) => readSync(world, "ember.task.get", { id });
 
 /** emberTaskLine: one task in a sentence. */
 function taskLine(t: BoardTask, all: BoardTask[], now: Date): string {
@@ -161,7 +161,7 @@ function formatTasks(ts: BoardTask[], all: BoardTask[], now: Date): string {
   );
 }
 
-/** formatEmberTask: ember.task.show's text. */
+/** formatEmberTask: ember.task.get's text. */
 function formatTask(t: BoardTask, all: BoardTask[], now: Date): string {
   let b = `${t.id} [${stateName(t.state)}] ${t.title}\n`;
   if (t.parentId) {
@@ -216,7 +216,7 @@ function renderBoard({ tasks, total, today, done }: ShownBoard, timers: { id: st
   const name = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const zone = name && name !== abbr ? `${name} (${abbr})` : abbr;
   let b = "# Task board\n\n";
-  b += `As of ${String(now.getFullYear())}-${p2(now.getMonth() + 1)}-${p2(now.getDate())} ${p2(now.getHours())}:${p2(now.getMinutes())} ${abbr}. \`code-foundry ember board\` prints it live; \`ember task show <id>\` one task.\n`;
+  b += `As of ${String(now.getFullYear())}-${p2(now.getMonth() + 1)}-${p2(now.getDate())} ${p2(now.getHours())}:${p2(now.getMinutes())} ${abbr}. \`code-foundry ember board\` prints it live; \`ember task get <id>\` one task.\n`;
   b += `Time zone: ${zone}, local times. Every time in this seed is local; give the user local times, never UTC.\n`;
   const line = (t: BoardTask) => {
     let l = `${t.id} ${t.title}`;
@@ -285,7 +285,7 @@ const requestLine = (r: EmberRequest) =>
 function messageLine(m: EmberMessage, brief: boolean): string {
   const text = [m.text, ...m.attachments].join("\n");
   const label = [m.kind, m.requestId, m.taskId].filter(Boolean).join(" ");
-  return `${goTime(new Date(m.at ?? 0)).slice(0, 16).replace("T", " ")} ${m.itemId}${label ? ` [${label}]` : ""} ${brief ? oneLine(text, 200) : text}`;
+  return `${goTime(new Date(m.createdAt ?? 0)).slice(0, 16).replace("T", " ")} ${m.itemId}${label ? ` [${label}]` : ""} ${brief ? oneLine(text, 200) : text}`;
 }
 
 /** recordLabel and recordText: what a record of ember.recall is, and its text after a task's detail. */
@@ -300,7 +300,7 @@ function recordLine(e: EmberRecord): string {
     if (e.branch) label += " · " + e.branch;
   }
   const runes = Array.from(((e.detail ? e.detail + " · " : "") + e.text).trim().replace(/\s+/g, " "));
-  return `${goTime(new Date(e.at ?? 0)).slice(0, 16).replace("T", " ")} ${label} · ${runes.length > 300 ? runes.slice(0, 299).join("").trim() + "…" : runes.join("")}`;
+  return `${goTime(new Date(e.createdAt ?? 0)).slice(0, 16).replace("T", " ")} ${label} · ${runes.length > 300 ? runes.slice(0, 299).join("").trim() + "…" : runes.join("")}`;
 }
 
 /** A search of Ember's records (internal/store/ember search.go): by local day and by text in any case, at most limit, 0 for all. */
@@ -446,7 +446,7 @@ export function publicRequest(r: MockRequest, messages: readonly RequestMessage[
 }
 
 /** publicrecord.EmberMessage. */
-export const publicMessage = (m: RequestMessage) => JSON.parse(JSON.stringify({ ...m, attachments: m.attachments ?? [] })) as Record<string, unknown>;
+export const publicMessage = (m: RequestMessage) => JSON.parse(JSON.stringify({ ...m, createdAt: m.at, attachments: m.attachments ?? [] })) as Record<string, unknown>;
 
 function requestCommands(world: World): CommandEntry[] {
   const ember = world.ember;
@@ -485,7 +485,7 @@ function requestCommands(world: World): CommandEntry[] {
     verb("ember.recall", { run: search("recall") }),
     verb("ember.request.messages", { run: search("messages") }),
     verb("ember.request.list", { run: search("list") }),
-    verb("ember.request.show", {
+    verb("ember.request.get", {
       run: (c, a) => {
         requestAccess(world, c);
         const h = ember.requestHistory();
@@ -705,7 +705,7 @@ export const commands: AreaCommands = (world) => {
         return Promise.resolve({ message: formatTasks(list, all, new Date()), resultJson });
       },
     }),
-    verb("ember.task.show", {
+    verb("ember.task.get", {
       run: (_c, a) => {
         const all = ember.derived();
         const t = all.find((x) => x.id === a.id);

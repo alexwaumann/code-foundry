@@ -380,7 +380,7 @@ func RegisterThreadLifecycle(r *Registry, b ThreadBackend, e Emitter, opts ...Th
 			Category:    "Thread",
 			Args: []ArgSpec{idArg, {Name: "name", Type: String, Description: "Name for the fork"}, {
 				Name: "at", Type: String,
-				Description: "A finished turn to fork from: its turn end's item id, or its #ordinal (a \"turn end\" line of thread items). " +
+				Description: "A finished turn to fork from: its turn end's item id, or its #ordinal (a \"turn end\" line of thread read). " +
 					"The fork's conversation and timeline end with that turn; later turns, and items placed after it, are left out (default: the whole conversation)",
 			}, createdFocusArg},
 			When: hasThread,

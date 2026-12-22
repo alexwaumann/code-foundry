@@ -138,7 +138,7 @@ a longer list watch only the rows in view. One watch more is refused with the co
 | --- | --- | --- |
 | "project.list" | `{}` | `items`: each project with its folder, default branch, GitHub repository, and `error` if the folder cannot be read. To watch. |
 | "project.get" | `{ id }` | One of them. To watch. |
-| "workspace.list" | `{}` | `items`: each workspace with its `members`, folders, `instructions` file and `skills`. To watch. |
+| "workspace.list" | `{}` | `items`: each workspace with its `projectIds`, folders, `instructions` file and `skills`. To watch. |
 | "workspace.get" | `{ id }` | One of them. To watch. |
 | "project.inspect" | `{ path }` | What adding a folder would add: `git`, and the `childRepos` in a folder that is none. |
 | "project.publish-owners" | `{ allowStale? }` | The GitHub accounts a project can be published to, with who may see a repository there, and `fetchedAt`, when the app asked GitHub. |

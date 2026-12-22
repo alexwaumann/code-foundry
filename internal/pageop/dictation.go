@@ -32,7 +32,7 @@ func (p dictationStatus) Read(context.Context, pageapi.None) (pageapi.DictationS
 	s := p.Dictation.Snapshot()
 	out := pageapi.DictationSummary{
 		Enabled: s.Enabled, State: named[pageapi.DictationState](v1.DictationState(s.State)), Error: s.Error, MicDenied: s.MicDenied,
-		Model: pageapi.DictationModel{Name: s.Model.Name, SizeBytes: int(s.Model.Size), Downloaded: s.Model.Downloaded},
+		Model: pageapi.DictationModel{Name: s.Model.Name, Size: int(s.Model.Size), Downloaded: s.Model.Downloaded},
 	}
 	if d := s.Model.Download; d != nil {
 		out.Model.Download = &pageapi.DictationDownload{ReceivedBytes: int(d.Received), TotalBytes: int(d.Total), BytesPerSecond: int(d.BytesPerSecond)}

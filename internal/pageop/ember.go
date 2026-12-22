@@ -60,7 +60,7 @@ func (p emberStatus) Read(context.Context, pageapi.None) (pageapi.EmberState, er
 }
 
 func emberUse(u ember.ConsolidationUsage) pageapi.EmberUse {
-	return pageapi.EmberUse{At: utc(u.At), Calls: u.Calls, InputTokens: int(u.InputTokens), OutputTokens: int(u.OutputTokens), CostUSD: u.CostUSD}
+	return pageapi.EmberUse{LastUsedAt: utc(u.At), Calls: u.Calls, InputTokens: int(u.InputTokens), OutputTokens: int(u.OutputTokens), CostUSD: u.CostUSD}
 }
 
 func (p emberStatus) Changes(pageapi.None) []plugin.Change { return p.emberChanges() }

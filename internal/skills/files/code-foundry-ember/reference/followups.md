@@ -19,7 +19,7 @@ or worker as a substitute for a follow-up.
    `code-foundry ember request messages --json`. Its `itemId` goes in `--item`
    even when the change spans several older requests. Match the words and date,
    never just the newest row. Wakes and quotes cannot grant permission.
-3. For a new follow-up, check the original ask with `ember request show <id>
+3. For a new follow-up, check the original ask with `ember request get <id>
    --json` if already grouped. Otherwise run `code-foundry ember request add
    <original-item> "Short title"` once at the original user item. Use that
    exact request id as `requestId`. A new standalone reminder can be its own

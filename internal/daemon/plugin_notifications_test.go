@@ -26,7 +26,7 @@ func TestPluginNotifications(t *testing.T) {
 		name, source string
 		n            pluginsdk.Notification
 		want         pluginsdk.NotifyOutcome
-		wantStatus   pageapi.NotificationStatus
+		wantStatus   pageapi.NotificationState
 		err          error
 	}{
 		{name: "posted", source: "ci", n: pluginsdk.Notification{Key: "build", Title: "Build failed", Thread: "s-1", Level: pluginsdk.NotifyError,
@@ -54,7 +54,7 @@ func TestPluginNotifications(t *testing.T) {
 			}
 			continue
 		}
-		if err != nil || r.Outcome != tt.want || r.Status != tt.wantStatus || r.Key != tt.n.Key || r.ID == "" {
+		if err != nil || r.Outcome != tt.want || r.State != tt.wantStatus || r.Key != tt.n.Key || r.ID == "" {
 			t.Errorf("%s: %+v, %v", tt.name, r, err)
 		}
 	}

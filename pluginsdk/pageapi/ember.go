@@ -16,7 +16,7 @@ var (
 	// EmberBoard is ember.board.
 	EmberBoard = watch[EmberBoardArgs, EmberBoardResult]("ember.board", AnyPage, "Ember's open tasks and those closed today, or on the days asked for, each with the thread that works on it, and Ember's timers. While a task's thread works its lastActivityAt moves often: select what you show.")
 	// EmberTask is ember.task.
-	EmberTask = watch[EmberTaskArgs, EmberTaskSummary]("ember.task", AnyPage, "One of Ember's tasks, as ember.board has it.")
+	EmberTask = watch[EmberTaskArgs, EmberTaskSummary]("ember.task.get", AnyPage, "One of Ember's tasks, as ember.board has it.")
 	// EmberRequestList is ember.request.list.
 	EmberRequestList = watch[EmberRequestListArgs, EmberRequestListResult]("ember.request.list", AnyPage, "What the user asked Ember for, with the tasks and the messages that belong to each request, the most recently touched first.")
 	// EmberRequestMessages is ember.request.messages.
@@ -66,7 +66,7 @@ type EmberConsolidationUse struct {
 
 // EmberUse is the tokens and the cost of one or more calls.
 type EmberUse struct {
-	At           time.Time `json:"at,omitzero" doc:"When the last of them was."`
+	LastUsedAt   time.Time `json:"lastUsedAt,omitzero" doc:"When the last of them was."`
 	Calls        int       `json:"calls"`
 	InputTokens  int       `json:"inputTokens" doc:"With those that were cached."`
 	OutputTokens int       `json:"outputTokens"`
@@ -122,7 +122,7 @@ func (EmberUnclosed) Values() []string {
 	return []string{string(EmberUnclosedReport), string(EmberUnclosedPieces)}
 }
 
-// EmberTaskSummary is a task of ember.board, and ember.task's result.
+// EmberTaskSummary is a task of ember.board, and ember.task.get's result.
 type EmberTaskSummary struct {
 	ID        string         `json:"id"`
 	Title     string         `json:"title"`
@@ -142,23 +142,21 @@ type EmberTaskSummary struct {
 
 // EmberWorker is the thread that works on a task.
 type EmberWorker struct {
-	ID                 string             `json:"id"`
-	Name               string             `json:"name,omitempty"`
-	State              ThreadState        `json:"state,omitempty"`
-	Status             ThreadStatus       `json:"status,omitempty"`
-	StatusReason       string             `json:"statusReason,omitempty"`
-	ReportStatus       ThreadReportStatus `json:"reportStatus,omitempty" doc:"Of its last report. finished: its turn ended without one, and reportSummary is how its last message begins. Left out if there is none since the task was last changed."`
-	ReportSummary      string             `json:"reportSummary,omitempty"`
-	ReportAt           time.Time          `json:"reportAt,omitzero"`
-	CreatedAt          time.Time          `json:"createdAt,omitzero"`
-	LastActivityAt     time.Time          `json:"lastActivityAt,omitzero"`
-	Archived           bool               `json:"archived"`
-	Saved              bool               `json:"saved" doc:"Saved for later."`
-	Removed            bool               `json:"removed" doc:"The thread is gone. The task still has its id."`
-	Setup              *EmberWorkerSetup  `json:"setup,omitempty" doc:"How making its worktree and starting it went."`
-	DescendantsWorking int                `json:"descendantsWorking" doc:"How many of the threads below it work: those it made, those they made, and so on. 0 for a task that is closed, as the other two."`
-	DescendantsWaiting int                `json:"descendantsWaiting" doc:"How many of them wait for the user."`
-	Descendants        EmberTeam          `json:"descendants" doc:"The threads below it."`
+	ID                 string            `json:"id"`
+	Name               string            `json:"name,omitempty"`
+	State              ThreadState       `json:"state,omitempty"`
+	Status             ThreadStatus      `json:"status,omitempty"`
+	StatusReason       string            `json:"statusReason,omitempty"`
+	Report             *ThreadReport     `json:"report,omitempty" doc:"Its last report, as thread.get has it. Left out if there is none since the task was last changed."`
+	CreatedAt          time.Time         `json:"createdAt,omitzero"`
+	LastActivityAt     time.Time         `json:"lastActivityAt,omitzero"`
+	Archived           bool              `json:"archived"`
+	Saved              bool              `json:"saved" doc:"Saved for later."`
+	Removed            bool              `json:"removed" doc:"The thread is gone. The task still has its id."`
+	Setup              *EmberWorkerSetup `json:"setup,omitempty" doc:"How making its worktree and starting it went."`
+	DescendantsWorking int               `json:"descendantsWorking" doc:"How many of the threads below it work: those it made, those they made, and so on. 0 for a task that is closed, as the other two."`
+	DescendantsWaiting int               `json:"descendantsWaiting" doc:"How many of them wait for the user."`
+	Descendants        EmberTeam         `json:"descendants" doc:"The threads below it."`
 }
 
 // EmberTeam is the threads below the one that works on a task: the first 10 of them, each
@@ -177,15 +175,14 @@ type EmberWorkerSetup struct {
 
 // EmberTeamMember is a thread below one that works on a task.
 type EmberTeamMember struct {
-	ID             string             `json:"id"`
-	Name           string             `json:"name,omitempty"`
-	State          ThreadState        `json:"state,omitempty"`
-	Status         ThreadStatus       `json:"status,omitempty"`
-	StatusReason   string             `json:"statusReason,omitempty"`
-	ReportStatus   ThreadReportStatus `json:"reportStatus,omitempty"`
-	ReportSummary  string             `json:"reportSummary,omitempty"`
-	LastActivityAt time.Time          `json:"lastActivityAt,omitzero"`
-	Depth          int                `json:"depth" doc:"1 for a thread that the task's own thread made."`
+	ID             string        `json:"id"`
+	Name           string        `json:"name,omitempty"`
+	State          ThreadState   `json:"state,omitempty"`
+	Status         ThreadStatus  `json:"status,omitempty"`
+	StatusReason   string        `json:"statusReason,omitempty"`
+	Report         *ThreadReport `json:"report,omitempty" doc:"As that of the task's own thread."`
+	LastActivityAt time.Time     `json:"lastActivityAt,omitzero"`
+	Depth          int           `json:"depth" doc:"1 for a thread that the task's own thread made."`
 }
 
 // EmberTimer is one of Ember's timers.
@@ -247,7 +244,7 @@ func (EmberMessageKind) Values() []string { return []string{"origin", "follow-up
 // EmberMessage is a message of the user's to Ember.
 type EmberMessage struct {
 	ItemID      string           `json:"itemId"`
-	At          time.Time        `json:"at,omitzero"`
+	CreatedAt   time.Time        `json:"createdAt,omitzero"`
 	Text        string           `json:"text"`
 	Attachments []string         `json:"attachments" doc:"The paths of the files that came with it."`
 	RequestID   string           `json:"requestId,omitempty"`
@@ -314,10 +311,10 @@ func (EmberFollowUpEventKind) Values() []string {
 
 // EmberFollowUpEvent is something that happened to a follow-up.
 type EmberFollowUpEvent struct {
-	At     time.Time              `json:"at,omitzero"`
-	Kind   EmberFollowUpEventKind `json:"kind" doc:"A state that it came to, or else what was done with it."`
-	Text   string                 `json:"text,omitempty"`
-	ItemID string                 `json:"itemId,omitempty" doc:"The message in Ember's chat that it came from."`
+	CreatedAt time.Time              `json:"createdAt,omitzero"`
+	Kind      EmberFollowUpEventKind `json:"kind" doc:"A state that it came to, or else what was done with it."`
+	Text      string                 `json:"text,omitempty"`
+	ItemID    string                 `json:"itemId,omitempty" doc:"The message in Ember's chat that it came from."`
 }
 
 // EmberFollowUpProposal is changes that the user decides on together.
@@ -373,7 +370,7 @@ func (EmberRecordKind) Values() []string {
 
 // EmberRecord is one thing on record with Ember.
 type EmberRecord struct {
-	At           time.Time       `json:"at,omitzero"`
+	CreatedAt    time.Time       `json:"createdAt,omitzero"`
 	Kind         EmberRecordKind `json:"kind" doc:"user, origin, follow-up and decision are messages of the user's, reply is Ember's, and answer is what the user chose when asked. report is a thread's about its task, and version is an earlier result of a task."`
 	Text         string          `json:"text"`
 	ItemID       string          `json:"itemId,omitempty" doc:"The item in Ember's chat."`
@@ -463,9 +460,9 @@ type EmberArchiveListResult struct {
 
 // EmberArchive is a chat from before a reset.
 type EmberArchive struct {
-	ID       string    `json:"id"`
-	At       time.Time `json:"at,omitzero" doc:"When Ember was reset."`
-	Messages int       `json:"messages"`
+	ID         string    `json:"id"`
+	ArchivedAt time.Time `json:"archivedAt,omitzero" doc:"When Ember was reset."`
+	Messages   int       `json:"messages"`
 }
 
 // EmberArchiveArgs are ember.archive.read's.
@@ -483,9 +480,9 @@ type EmberArchivePage struct {
 
 // EmberArchivedMessage is a message of such a chat.
 type EmberArchivedMessage struct {
-	At   time.Time `json:"at,omitzero"`
-	User bool      `json:"user" doc:"The user's. Any other is Ember's."`
-	Text string    `json:"text"`
+	CreatedAt time.Time `json:"createdAt,omitzero"`
+	User      bool      `json:"user" doc:"The user's. Any other is Ember's."`
+	Text      string    `json:"text"`
 }
 
 // EmberResetSummary is ember.reset.review's result.

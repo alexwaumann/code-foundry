@@ -58,9 +58,9 @@ func TestEmberRequestRecall(t *testing.T) {
 	if msgs := f.invoke(t, "ember.request.messages", map[string]string{"from": "2026-10-21", "query": "SHORTCUTS"}).Message; !strings.Contains(msgs, " choice [decision orig] Leave") || strings.Contains(msgs, "\n") {
 		t.Fatalf("decision = %q", msgs)
 	}
-	show := f.invoke(t, "ember.request.show", map[string]string{"id": "orig"})
+	show := f.invoke(t, "ember.request.get", map[string]string{"id": "orig"})
 	v := show.JSON.(command.EmberRequestDetail)
-	if !slices.Equal(v.Request.TaskIDs, []string{p.ID, legacy.ID}) || len(v.Tasks) != 3 || len(v.Messages) != 4 || v.Tasks[1].Thread.ReportSummary != "Mockups ready" || v.Messages[3].Kind != "decision" {
+	if !slices.Equal(v.Request.TaskIDs, []string{p.ID, legacy.ID}) || len(v.Tasks) != 3 || len(v.Messages) != 4 || v.Tasks[1].Thread.Report.Summary != "Mockups ready" || v.Messages[3].Kind != "decision" {
 		t.Fatalf("detail = %+v", v)
 	}
 	for _, want := range []string{"Redesign", "Smaller icons", "Hold publishing", "docs/header.html", "Mockups ready", "decision"} {
@@ -86,7 +86,7 @@ func TestEmberRequestAccessAndStart(t *testing.T) {
 	}
 	for _, c := range []command.Context{{Origin: command.OriginPage, ActiveThreadID: id}, {Origin: command.OriginCLI, ActiveThreadID: "s-worker"}, {Origin: command.OriginPlugin}} {
 		for name, args := range map[string]map[string]string{
-			"ember.request.messages": nil, "ember.request.list": nil, "ember.request.show": {"id": "m"},
+			"ember.request.messages": nil, "ember.request.list": nil, "ember.request.get": {"id": "m"},
 			"ember.request.add": {"id": "m", "title": "Fix search"}, "ember.request.link": {"id": "m", "item": "foo"},
 			"ember.task.add": {"title": "Foo", "request": "m"}, "ember.task.start": {"title": "Foo", "project": "p", "prompt": "Fix", "request": "m"},
 		} {
@@ -113,7 +113,7 @@ func TestEmberRequestStartsWorker(t *testing.T) {
 	}
 	f.threads.Put(thread.Thread{ID: "s1", Name: "Search"})
 	start := f.invoke(t, "ember.task.start", map[string]string{"title": "Search", "project": "p-1", "prompt": "Fix", "request": "ask"}).JSON.(command.EmberStartView)
-	detail := f.invoke(t, "ember.request.show", map[string]string{"id": "ask"}).JSON.(command.EmberRequestDetail)
+	detail := f.invoke(t, "ember.request.get", map[string]string{"id": "ask"}).JSON.(command.EmberRequestDetail)
 	if len(detail.Tasks) != 1 || detail.Tasks[0].ThreadID != start.ThreadID || !slices.Equal(detail.Request.TaskIDs, []string{start.Task.ID}) {
 		t.Fatalf("start = %+v, detail = %+v", start, detail)
 	}

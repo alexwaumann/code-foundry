@@ -27,15 +27,15 @@ func (p threadAgents) Read(_ context.Context, a pageapi.ThreadIDArgs) (out pagea
 		agent := pageapi.ThreadAgent{
 			ID: m.GetId(), ToolUseID: m.GetToolUseId(), ParentID: m.GetParentId(), SpawnDepth: m.GetSpawnDepth(), Description: m.GetDescription(),
 			AgentType: m.GetAgentType(), Model: m.GetModel(), Effort: m.GetEffort(), Background: m.GetBackground(),
-			Status: named[pageapi.ThreadAgentStatus](m.GetStatus()), Activity: m.GetActivity(), LastTool: m.GetLastTool(),
+			State: named[pageapi.ThreadAgentState](m.GetStatus()), Activity: m.GetActivity(), LastTool: m.GetLastTool(),
 			ContextTokens: int(m.GetTotalTokens()), ToolUses: int(m.GetToolUses()), DurationMS: int(m.GetDurationMs()), Summary: m.GetSummary(), Error: m.GetError(),
 			StartedAt: timeOf(m.GetStartedAt()), ResumedAt: timeOf(m.GetResumedAt()), EndedAt: timeOf(m.GetEndedAt()), NoteItemID: m.GetNoteItemId(),
 			CostUSD: cost, Unpriced: unpriced, Usage: threadTokens(used),
 		}
-		if agent.Status == "" { // known only from its transcript, from before the store followed agents
-			agent.Status = "done"
+		if agent.State == "" { // known only from its transcript, from before the store followed agents
+			agent.State = "done"
 			if run.Open {
-				agent.Status = "running"
+				agent.State = "running"
 			}
 		}
 		out.Items = append(out.Items, agent)

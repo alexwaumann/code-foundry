@@ -31,7 +31,7 @@ it("joins the fixture to the real user row, both roots and their pieces, with a 
   const anchor = world.logs.itemsOf(EMBER_THREAD).find((i) => i.id === r?.itemId);
   expect(anchor?.payload?.case === "userMessage" && anchor.payload.value.text).toContain("release notes for 0.20");
   expect(await run("ember.request.list", { query: "cf/release-notes-prs" })).toMatchObject({ items: [{ id: RELEASE_ITEM }], more: false });
-  expect(await run("ember.request.show", { id: RELEASE_ITEM })).toMatchObject({
+  expect(await run("ember.request.get", { id: RELEASE_ITEM })).toMatchObject({
     messages: [{ kind: "origin" }, { kind: "decision", itemId: RELEASE_DECISION }],
     tasks: [{ threadId: "s-ember-notes" }, { outcome: "42 PRs in docs/release-notes/prs.txt" }, { id: "t-5e6f7a8b" }, { threadId: "s-ember-wails" }],
   });
@@ -70,7 +70,7 @@ it("groups by explicit links and valid delivered user markers and republishes th
   if (update.done) throw new Error("missing board change");
   expect(create(EmberBoardSchema, update.value).requests[0]?.updatedAt).toEqual(timestampFromDate(at));
   await run("ember.reseed");
-  expect(await run("ember.request.show", { id: orig })).toMatchObject({
+  expect(await run("ember.request.get", { id: orig })).toMatchObject({
     messages: [{ itemId: orig }, { itemId: "later", kind: "follow-up" }, { itemId: "review", kind: "decision" }],
   });
   expect(await run("ember.request.messages", { query: "blue" })).toMatchObject({ items: [{ itemId: "later", requestId: orig }] });
@@ -106,8 +106,8 @@ it("recalls the folded conversation without grouping neighbors, and separates ol
   });
   expect(await run("ember.recall", { query: "violet", limit: "1" })).toMatchObject({ more: true });
   expect(await run("ember.recall", { around: "reply" })).toEqual({ items: [
-    expect.objectContaining({ itemId: first }), { itemId: "reply", kind: "reply", text: "Because support is staffed", at: expect.any(String) as unknown },
-    expect.objectContaining({ itemId: "decide" }), { itemId: "other", kind: "user", text: "Other violet launch", at: expect.any(String) as unknown },
+    expect.objectContaining({ itemId: first }), { itemId: "reply", kind: "reply", text: "Because support is staffed", createdAt: expect.any(String) as unknown },
+    expect.objectContaining({ itemId: "decide" }), { itemId: "other", kind: "user", text: "Other violet launch", createdAt: expect.any(String) as unknown },
   ], more: false });
   expect(board().requests).toEqual(before);
   await expect(run("ember.recall", { around: "draft" })).rejects.toMatchObject({ code: Code.NotFound });

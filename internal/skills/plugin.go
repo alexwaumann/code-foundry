@@ -178,7 +178,7 @@ func exampleReferences() []reference {
 // first. Verbs not named here follow by name.
 var pluginVerbOrder = []string{
 	"plugin.new", "plugin.dev", "plugin.list", "plugin.logs", "plugin.surface", "plugin.act", "plugin.restart",
-	"plugin.reload", "plugin.enable", "plugin.disable", "plugin.env", "plugin.secrets.list", "plugin.secrets.delete",
+	"plugin.reload", "plugin.enable", "plugin.disable", "plugin.environment", "plugin.secrets.list", "plugin.secrets.delete",
 }
 
 // pluginHelpers are commands outside plugin.* a plugin author uses while debugging.

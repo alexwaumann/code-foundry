@@ -18,7 +18,7 @@ import (
 // worker thread whose progress (status, report, age) is derived when it is read.
 
 // registerEmberTasks registers ember.task.add, ember.task.update, ember.task.done,
-// ember.task.start, ember.task.cancel, ember.task.list, ember.task.show,
+// ember.task.start, ember.task.cancel, ember.task.list, ember.task.get,
 // ember.task.versions and ember.task.revise.
 func registerEmberTasks(r *Registry, d EmberDeps) error {
 	idArg := ArgSpec{Name: "id", Type: String, Required: true, Positional: true, ID: EmberTaskID, Description: "Task id (t-…; a unique suffix of 4+ characters)"}
@@ -236,7 +236,7 @@ func registerEmberTasks(r *Registry, d EmberDeps) error {
 			},
 		},
 		Command{
-			Name:         "ember.task.show",
+			Name:         "ember.task.get",
 			JSON:         emberTaskJSON,
 			NoPalette:    true,
 			ReadOnly:     true,
@@ -257,7 +257,7 @@ func registerEmberTasks(r *Registry, d EmberDeps) error {
 	)
 }
 
-// emberTaskJSON is the JSON of a command that prints one task: the task as ember.task gives it.
+// emberTaskJSON is the JSON of a command that prints one task: the task as ember.task.get gives it.
 var emberTaskJSON = reflect.TypeFor[pageapi.EmberTaskSummary]()
 
 // EmberTaskList is ember.task.list's JSON.
@@ -310,7 +310,7 @@ func formatEmberTasks(ts, all []ember.Task, now time.Time) string {
 	return strings.TrimRight(b.String(), "\n")
 }
 
-// formatEmberTask is ember.task.show's text.
+// formatEmberTask is ember.task.get's text.
 func formatEmberTask(t ember.Task, all []ember.Task, now time.Time) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "%s [%s] %s\n", t.ID, t.State, t.Title)

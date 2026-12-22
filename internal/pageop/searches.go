@@ -102,14 +102,14 @@ func (p searchRecent) Changes(pageapi.None) []plugin.Change {
 func searchEntry(e search.Entry) pageapi.SearchEntry {
 	out := pageapi.SearchEntry{
 		ID: e.ID, Mode: closed[pageapi.SearchMode](string(e.Mode)), Query: e.Query, CreatedAt: utc(e.CreatedAt), EndedAt: utc(e.FinishedAt),
-		Status: searchStatus(e.Status), Error: e.Error, Answer: e.Answer, Hits: make([]pageapi.SearchHit, len(e.Hits)), Steps: make([]pageapi.SearchStep, len(e.Steps)),
+		State: searchState(e.Status), Error: e.Error, Answer: e.Answer, Hits: make([]pageapi.SearchHit, len(e.Hits)), Steps: make([]pageapi.SearchStep, len(e.Steps)),
 		Searches: e.Searches(), ThreadsRead: e.ThreadsRead(), ClaudeSessionID: e.ClaudeSessionID, Model: e.Model, CostUSD: e.CostUSD,
 		DurationMs: int(e.Duration.Milliseconds()), Unseen: e.Unseen, PromotedThreadID: e.PromotedThreadID, FindHits: e.FindHits,
 	}
 	for i, h := range e.Hits {
 		out.Hits[i] = pageapi.SearchHit{
 			N: h.N, ThreadID: h.ThreadID, ThreadName: h.ThreadName, Archived: h.Archived, ItemID: h.ItemID, Ordinal: int(h.Ordinal),
-			ItemCreatedAt: utc(h.ItemCreatedAt), Quote: h.Quote, Why: h.Why, Opened: h.Opened, ReportedAt: utc(h.ReportedAt),
+			CreatedAt: utc(h.ItemCreatedAt), Quote: h.Quote, Why: h.Why, Opened: h.Opened, ReportedAt: utc(h.ReportedAt),
 			Speaker: closed[pageapi.SearchSpeaker](string(h.Speaker)),
 		}
 	}
@@ -122,12 +122,12 @@ func searchEntry(e search.Entry) pageapi.SearchEntry {
 	return out
 }
 
-// searchStatus has the contract's word for a search that somebody stopped.
-func searchStatus(s search.Status) pageapi.SearchStatus {
+// searchState has the contract's word for a search that somebody stopped.
+func searchState(s search.Status) pageapi.SearchState {
 	if s == search.StatusStopped {
 		return "cancelled"
 	}
-	return closed[pageapi.SearchStatus](string(s))
+	return closed[pageapi.SearchState](string(s))
 }
 
 // searchActivity is what the sidebar shows of the searches.
@@ -137,7 +137,7 @@ func (searchActivity) Normalize(*pageapi.None) error { return nil }
 
 func (p searchActivity) Read(context.Context, pageapi.None) (pageapi.SearchActivityState, error) {
 	a := p.Searches.Activity()
-	return pageapi.SearchActivityState{Running: a.Running, RunningID: a.RunningID, UnseenID: a.UnseenID, UnseenStatus: searchStatus(a.UnseenStatus), UnseenHits: a.UnseenHits}, nil
+	return pageapi.SearchActivityState{Running: a.Running, RunningID: a.RunningID, UnseenID: a.UnseenID, UnseenState: searchState(a.UnseenStatus), UnseenHits: a.UnseenHits}, nil
 }
 
 func (p searchActivity) Changes(pageapi.None) []plugin.Change {

@@ -34,7 +34,7 @@ export type WatchName =
   | "ember.request.list"
   | "ember.request.messages"
   | "ember.status"
-  | "ember.task"
+  | "ember.task.get"
   | "ember.task.versions"
   | "file.stat"
   | "git.changes"
@@ -113,7 +113,7 @@ export type PrefetchName =
   | "ember.request.list"
   | "ember.request.messages"
   | "ember.status"
-  | "ember.task"
+  | "ember.task.get"
   | "ember.task.versions"
   | "file.stat"
   | "git.changes"
@@ -332,7 +332,7 @@ export interface ReadTypes {
   /** Whether Ember is on, how full its chat is, how many tasks it has in each state and what keeping its memory has cost. contextTokens moves at the end of every turn. */
   "ember.status": [Record<string, never>, EmberState];
   /** One of Ember's tasks, as ember.board has it. */
-  "ember.task": [{
+  "ember.task.get": [{
     /** The task's id, as ember.board gives it: t- and 8 hex digits. */
     id: string;
   }, EmberTaskSummary];
@@ -674,8 +674,8 @@ export interface ReadTypes {
     /** Words that all have to be in the name, the description, the keywords or the author. Everything by name if left out. */
     query?: string;
     kind?: SkillKind;
-    /** enterprise or community. All of them if left out. */
-    tier?: SkillTier;
+    /** All of them if left out. */
+    tier?: SkillSearchTier;
     /** 50 if left out, 500 at most. */
     limit?: number;
     /** next of the page before, with the same other arguments. If that page's last entry is at another place by now, the error is changed: start again without it. */
@@ -684,7 +684,10 @@ export interface ReadTypes {
   /** One terminal. */
   "terminal.get": [TerminalTarget, Terminal];
   /** The app's terminals, oldest first: shells, actions, plugins' and skills' own, also those that have exited and are still shown. The command that runs in a shell is not among what it tells, since its arguments can hold a secret. */
-  "terminal.list": [Record<string, never>, TerminalListResult];
+  "terminal.list": [{
+    /** Only the terminals that this plugin owns. */
+    plugin?: string;
+  }, TerminalListResult];
   /** What a terminal shows, as plain text: its screen, or more rows of what scrolled off it. A watch has it at most about ten times a second. Reading and watching leave the terminal as it is: neither resizes it, wakes it or keeps it open. */
   "terminal.text": [{
     /** The terminal's id, as terminal.list gives it. */
@@ -796,15 +799,15 @@ export interface ReadTypes {
     children?: Inclusion;
     /** What subagents said is not searched otherwise. */
     subagents?: Inclusion;
-    /** Threads that a plugin keeps for itself are not searched otherwise. */
-    owned?: Inclusion;
+    /** Only the threads that the plugin of this name keeps for itself, or those of every plugin for *. They are not searched otherwise. */
+    plugin?: string;
     /** At most this many hits in all, and this many names, up to 500. 50 if left out. */
     limit?: number;
     /** At most this many hits of one thread. 5 if left out. */
     perThread?: number;
   }, ThreadSearchResult];
   /** What a thread can be snoozed until, as the app's menu lists it. It may ask GitHub about the thread's pull requests. */
-  "thread.snooze-events": [{
+  "thread.snooze.events": [{
     /** The thread's id. A plugin's page in a thread's tab has it from its view. */
     id: string;
   }, SnoozeChoices];
@@ -1344,7 +1347,7 @@ export type DictationState = "disabled" | "no-model" | "downloading" | "loading"
 /** DictationModel is the speech model. */
 export interface DictationModel {
   name: string;
-  sizeBytes: number;
+  size: number;
   downloaded: boolean;
   /** Left out when none runs. */
   download?: DictationDownload;
@@ -1417,7 +1420,7 @@ export interface EmberArchiveListResult {
 export interface EmberArchive {
   id: string;
   /** When Ember was reset. */
-  at?: string;
+  archivedAt?: string;
   messages: number;
 }
 
@@ -1432,7 +1435,7 @@ export interface EmberArchivePage {
 
 /** EmberArchivedMessage is a message of such a chat. */
 export interface EmberArchivedMessage {
-  at?: string;
+  createdAt?: string;
   /** The user's. Any other is Ember's. */
   user: boolean;
   text: string;
@@ -1450,7 +1453,7 @@ export interface EmberBoardResult {
   timers: EmberTimer[];
 }
 
-/** EmberTaskSummary is a task of ember.board, and ember.task's result. */
+/** EmberTaskSummary is a task of ember.board, and ember.task.get's result. */
 export interface EmberTaskSummary {
   id: string;
   title: string;
@@ -1488,10 +1491,8 @@ export interface EmberWorker {
   state?: ThreadState;
   status?: ThreadStatus;
   statusReason?: string;
-  /** Of its last report. finished: its turn ended without one, and reportSummary is how its last message begins. Left out if there is none since the task was last changed. */
-  reportStatus?: ThreadReportStatus;
-  reportSummary?: string;
-  reportAt?: string;
+  /** Its last report, as thread.get has it. Left out if there is none since the task was last changed. */
+  report?: ThreadReport;
   createdAt?: string;
   lastActivityAt?: string;
   archived: boolean;
@@ -1514,6 +1515,18 @@ export type ThreadState = "starting" | "connected" | "closing" | "disconnected";
 
 /** ThreadStatus is what a thread is doing. */
 export type ThreadStatus = "busy" | "idle" | "attention" | "error";
+
+/** ThreadReport is what a thread says about its task, for the one that made it. */
+export interface ThreadReport {
+  /** finished is the app's own: its turn ended without a report, and summary is the start of its last message. */
+  status: ThreadReportStatus;
+  summary?: string;
+  /** What else it reported, a JSON object of up to 16 KiB. Select the other fields when you do not read it. */
+  data?: unknown;
+  createdAt?: string;
+  /** It is about an earlier turn. */
+  stale?: boolean;
+}
 
 /** ThreadReportStatus is how a thread's task went, in its own words. */
 export type ThreadReportStatus = "done" | "blocked" | "failed" | "progress" | "finished";
@@ -1544,8 +1557,8 @@ export interface EmberTeamMember {
   state?: ThreadState;
   status?: ThreadStatus;
   statusReason?: string;
-  reportStatus?: ThreadReportStatus;
-  reportSummary?: string;
+  /** As that of the task's own thread. */
+  report?: ThreadReport;
   lastActivityAt?: string;
   /** 1 for a thread that the task's own thread made. */
   depth: number;
@@ -1603,7 +1616,7 @@ export interface EmberFollowUp {
 
 /** EmberFollowUpEvent is something that happened to a follow-up. */
 export interface EmberFollowUpEvent {
-  at?: string;
+  createdAt?: string;
   /** A state that it came to, or else what was done with it. */
   kind: EmberFollowUpEventKind;
   text?: string;
@@ -1673,7 +1686,7 @@ export interface EmberRecallResult {
 
 /** EmberRecord is one thing on record with Ember. */
 export interface EmberRecord {
-  at?: string;
+  createdAt?: string;
   /** user, origin, follow-up and decision are messages of the user's, reply is Ember's, and answer is what the user chose when asked. report is a thread's about its task, and version is an earlier result of a task. */
   kind: EmberRecordKind;
   text: string;
@@ -1731,7 +1744,7 @@ export interface EmberMessagePage {
 /** EmberMessage is a message of the user's to Ember. */
 export interface EmberMessage {
   itemId: string;
-  at?: string;
+  createdAt?: string;
   text: string;
   /** The paths of the files that came with it. */
   attachments: string[];
@@ -1807,7 +1820,7 @@ export interface EmberConsolidationUse {
 /** EmberUse is the tokens and the cost of one or more calls. */
 export interface EmberUse {
   /** When the last of them was. */
-  at?: string;
+  lastUsedAt?: string;
   calls: number;
   /** With those that were cached. */
   inputTokens: number;
@@ -2079,9 +2092,9 @@ export interface TextLineMatch {
   text: string;
   ranges: TextRange[];
   /** The line begins before text. */
-  cutStart: boolean;
+  truncatedStart: boolean;
   /** It goes on after it. */
-  cutEnd: boolean;
+  truncatedEnd: boolean;
 }
 
 /** TextRange is a match in a text. */
@@ -2540,7 +2553,7 @@ export interface Notification {
   /** Its buttons, the main one first. */
   actions: NotificationAction[];
   /** Dismissed, withdrawn and resolved ones are closed. */
-  status: NotificationStatus;
+  state: NotificationState;
   /** The user saw it since it last arrived. */
   seen?: boolean;
   /** When its source wanted it shown, if not at once. */
@@ -2585,8 +2598,8 @@ export interface NameValue {
   value: string;
 }
 
-/** NotificationStatus is where a notification is. */
-export type NotificationStatus = "shown" | "snoozed" | "scheduled" | "dismissed" | "withdrawn" | "resolved";
+/** NotificationState is where a notification is. */
+export type NotificationState = "shown" | "snoozed" | "scheduled" | "dismissed" | "withdrawn" | "resolved";
 
 /** Notifications is notification.list's result. */
 export interface Notifications {
@@ -2929,7 +2942,7 @@ export interface PluginLog {
 export interface PluginLogLine {
   /** Grows by one a line, and starts at 1 again when the app's daemon does. */
   seq: number;
-  at?: string;
+  createdAt?: string;
   /** log and stderr are the plugin's, build is its build's, host is the app's. */
   source: PluginLogSource;
   /** Of a line that the plugin logged. */
@@ -2941,7 +2954,7 @@ export interface PluginLogLine {
 export type PluginLogSource = "log" | "stderr" | "build" | "host";
 
 /** PluginLogLevel is how bad a logged line is. */
-export type PluginLogLevel = "debug" | "info" | "warn" | "error";
+export type PluginLogLevel = "debug" | "info" | "warning" | "error";
 
 /** PluginMenuList is plugin.menu's result. */
 export interface PluginMenuList {
@@ -3731,12 +3744,12 @@ export interface SearchActivityState {
   runningId?: string;
   /** The one that ended last and that the user has not looked at. */
   unseenId?: string;
-  unseenStatus?: SearchStatus;
+  unseenState?: SearchState;
   unseenHits: number;
 }
 
-/** SearchStatus is how an agent's search is. */
-export type SearchStatus = "running" | "done" | "failed" | "cancelled";
+/** SearchState is how an agent's search is. */
+export type SearchState = "running" | "done" | "failed" | "cancelled";
 
 /**
  * SearchEntry is one search. One with the mode find has its id, query, createdAt and
@@ -3749,7 +3762,7 @@ export interface SearchEntry {
   query: string;
   createdAt?: string;
   endedAt?: string;
-  status?: SearchStatus;
+  state?: SearchState;
   /** Why it failed, or how it was cut short. */
   error?: string;
   /** Markdown, in which [2] stands for the hit with n 2. */
@@ -3788,7 +3801,7 @@ export interface SearchHit {
   /** The message's number in its thread. */
   ordinal: number;
   speaker?: SearchSpeaker;
-  itemCreatedAt?: string;
+  createdAt?: string;
   quote: string;
   why: string;
   opened: boolean;
@@ -4049,6 +4062,9 @@ export interface Marketplace {
   /** What was left out of it, and why. */
   issues: string[];
 }
+
+/** SkillSearchTier is a tier that has marketplaces to search. */
+export type SkillSearchTier = "enterprise" | "community";
 
 /** SkillSearchResult is skill.search's result. */
 export interface SkillSearchResult {
@@ -4323,7 +4339,7 @@ export interface ThreadAgent {
   effort?: string;
   /** The thread's turn does not wait for it. */
   background?: boolean;
-  status: ThreadAgentStatus;
+  state: ThreadAgentState;
   /** What it does now, or did last. */
   activity?: string;
   lastTool?: string;
@@ -4347,8 +4363,8 @@ export interface ThreadAgent {
   usage?: ThreadTokens;
 }
 
-/** ThreadAgentStatus is how far a subagent is. */
-export type ThreadAgentStatus = "running" | "done" | "failed";
+/** ThreadAgentState is how far a subagent is. */
+export type ThreadAgentState = "running" | "done" | "failed";
 
 /** ThreadTokens is how many tokens were used. */
 export interface ThreadTokens {
@@ -4423,7 +4439,7 @@ export interface ThreadCheckoutDetails {
   /** There is nothing at path. */
   missing?: boolean;
   /** The worktree was made for the thread. When it is missing, the next start makes it again. */
-  worktreeMode?: boolean;
+  createdWorktree?: boolean;
   /** The branch it was made for. */
   createdBranch?: string;
   /** Another branch than that one is checked out now. */
@@ -4629,13 +4645,13 @@ export interface ThreadSetupStep {
   /** name names the branch, fetch gets what it starts from, worktree makes a checkout and start starts Claude. */
   kind: ThreadSetupStepKind;
   /** warning: it failed, and the setup went on without it. */
-  status: ThreadSetupStepStatus;
+  state: ThreadSetupStepState;
   projectId?: string;
   projectName?: string;
   /** What is fetched, or what the worktree starts from. */
   ref?: string;
-  /** How old the local copy of ref is that was used because fetching failed. */
-  refAt?: string;
+  /** The date of the newest commit in the local copy of ref, which was used because fetching failed. */
+  refCommittedAt?: string;
   branch?: string;
   /** The branch was there already. */
   existing?: boolean;
@@ -4648,8 +4664,8 @@ export interface ThreadSetupStep {
 /** ThreadSetupStepKind is what a step of a thread's setup does. */
 export type ThreadSetupStepKind = "name" | "fetch" | "worktree" | "start";
 
-/** ThreadSetupStepStatus is how a step of a thread's setup went. */
-export type ThreadSetupStepStatus = "pending" | "running" | "done" | "warning" | "failed";
+/** ThreadSetupStepState is how a step of a thread's setup went. */
+export type ThreadSetupStepState = "pending" | "running" | "done" | "warning" | "failed";
 
 /** LinkedPullRequest is a pull request of a thread. */
 export interface LinkedPullRequest {
@@ -4668,18 +4684,6 @@ export interface LinkedPullRequest {
 
 /** LinkedPullRequestRole is what a pull request is to a thread. */
 export type LinkedPullRequestRole = "review";
-
-/** ThreadReport is what a thread says about its task, for the one that made it. */
-export interface ThreadReport {
-  /** finished is the app's own: its turn ended without a report, and summary is the start of its last message. */
-  status: ThreadReportStatus;
-  summary?: string;
-  /** What else it reported, a JSON object of up to 16 KiB. Select the other fields when you do not read it. */
-  data?: unknown;
-  at?: string;
-  /** It is about an earlier turn. */
-  stale?: boolean;
-}
 
 /** ThreadSnoozeEvent is what a thread is snoozed until. */
 export interface ThreadSnoozeEvent {
@@ -4775,7 +4779,7 @@ export interface TranscriptItem {
   /** The message, Claude's text or thinking, the error, a command's output, a note, or what a compaction kept. */
   text?: string;
   /** Something in it is cut, which thread.item has whole. */
-  cut?: boolean;
+  truncated?: boolean;
   /** The text is about a request that failed, and not Claude's. */
   apiError?: boolean;
   message?: TranscriptMessage;
@@ -4837,7 +4841,7 @@ export interface TranscriptTool {
   toolUseId: string;
   name: string;
   /** failed: it returned an error, or it was cut off, which output then says. */
-  status: ToolCallStatus;
+  state: ToolCallState;
   /** What it was given, as the text of a JSON object. A cut one, and one still being written, is no whole object. */
   input?: string;
   /** What it returned, as Claude reads it. */
@@ -4848,8 +4852,8 @@ export interface TranscriptTool {
   result?: string;
 }
 
-/** ToolCallStatus is how far a call of a tool is. */
-export type ToolCallStatus = "running" | "done" | "failed";
+/** ToolCallState is how far a call of a tool is. */
+export type ToolCallState = "running" | "done" | "failed";
 
 /** TranscriptRequest is a permission or a question with its answer. */
 export interface TranscriptRequest {
@@ -4864,9 +4868,9 @@ export interface TranscriptRequest {
   displayName?: string;
   title?: string;
   description?: string;
-  /** What the tool would be given, as the text of a JSON object. It is cut where inputCut says so, and thread.item has all of it. */
+  /** What the tool would be given, as the text of a JSON object. It is cut where inputTruncated says so, and thread.item has all of it. */
   input?: string;
-  inputCut?: boolean;
+  inputTruncated?: boolean;
   /** The path it may not touch without being asked for. */
   blockedPath?: string;
   /** Why it has to be asked for. */
@@ -5086,7 +5090,7 @@ export interface ThreadMCPStatus {
 /** MCPServer is an MCP server of a thread. */
 export interface MCPServer {
   name: string;
-  status: MCPServerStatus;
+  state: MCPServerState;
   /** What the server calls itself. */
   serverName?: string;
   version?: string;
@@ -5100,8 +5104,8 @@ export interface MCPServer {
   tools: MCPTool[];
 }
 
-/** MCPServerStatus is how an MCP server is. */
-export type MCPServerStatus = "connected" | "failed" | "needs-auth" | "pending" | "disabled";
+/** MCPServerState is how an MCP server is. */
+export type MCPServerState = "connected" | "failed" | "needs-auth" | "pending" | "disabled";
 
 /** MCPTransport is how Claude Code talks to an MCP server. */
 export type MCPTransport = "stdio" | "http" | "sse" | "sdk" | "claudeai-proxy";
@@ -5140,9 +5144,9 @@ export interface PendingRequest {
   displayName?: string;
   title?: string;
   description?: string;
-  /** What the tool would be given, as the text of a JSON object. It is cut where inputCut says so, and thread.item has all of it. */
+  /** What the tool would be given, as the text of a JSON object. It is cut where inputTruncated says so, and thread.item has all of it. */
   input?: string;
-  inputCut?: boolean;
+  inputTruncated?: boolean;
   /** The path it may not touch without being asked for. */
   blockedPath?: string;
   /** Why it has to be asked for. */
@@ -5199,10 +5203,10 @@ export interface SentPrompt {
   itemId: string;
   text: string;
   /** The text is cut, and thread.item has all of it. */
-  cut?: boolean;
+  truncated?: boolean;
   /** The text as the composer had it, with its tags. Left out of one that is cut. */
   composerText?: string;
-  sentAt?: string;
+  createdAt?: string;
 }
 
 /** PullRequestOwner is thread.pull-request-owner's result. */
@@ -5302,7 +5306,7 @@ export interface ThreadHit {
   parentToolUseId?: string;
 }
 
-/** SnoozeChoices is thread.snooze-events's result. */
+/** SnoozeChoices is thread.snooze.events's result. */
 export interface SnoozeChoices {
   /** The thread's open pull requests that something can still happen to, the newest first. */
   pullRequests: SnoozePullRequest[];
@@ -5456,8 +5460,7 @@ export type UpdateChannel = "stable" | "tip";
 export interface WorkspaceSummary {
   id: string;
   name: string;
-  /** Project ids. */
-  members: string[];
+  projectIds: string[];
   /** The user's own folder that it was made from, if it was. */
   rootPath?: string;
   /** That folder is not there now: it was moved or renamed. */

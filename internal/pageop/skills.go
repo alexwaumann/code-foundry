@@ -87,9 +87,6 @@ const (
 
 func (skillSearch) Normalize(a *pageapi.SkillSearchArgs) error {
 	a.Query = strings.TrimSpace(a.Query)
-	if a.Tier != "" && publicvalue.Parse[v1.SkillTier](string(a.Tier)) == 0 {
-		return pageapi.Errorf(pageapi.Invalid, "a search is for the tier enterprise or community, or for all of them without one")
-	}
 	if err := checkLimit(&a.Limit, defaultSkills, maxSkills); err != nil {
 		return err
 	}

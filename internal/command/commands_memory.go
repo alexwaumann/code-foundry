@@ -71,7 +71,7 @@ type MemoryCleared struct {
 	Removed int `json:"removed" doc:"How many entries were forgotten."`
 }
 
-// RegisterMemory registers memory.show, memory.add, memory.remove and memory.clear.
+// RegisterMemory registers memory.get, memory.add, memory.remove and memory.clear.
 func RegisterMemory(r *Registry, d MemoryDeps) error {
 	b := d.Memory
 	if b == nil {
@@ -79,7 +79,7 @@ func RegisterMemory(r *Registry, d MemoryDeps) error {
 	}
 	return r.RegisterAll(
 		Command{
-			Name:      "memory.show",
+			Name:      "memory.get",
 			JSON:      reflect.TypeFor[pageapi.AppMemory](),
 			NoPalette: true,
 			ReadOnly:  true,
@@ -137,16 +137,16 @@ func RegisterMemory(r *Registry, d MemoryDeps) error {
 			JSON:      reflect.TypeFor[MemoryRemoved](),
 			NoPalette: true,
 			Title:     "Memory: Forget a Preference",
-			Description: "Forget one remembered preference: by its number in `memory show`, its text, its id, or text found in it alone; " +
+			Description: "Forget one remembered preference: by its number in `memory get`, its text, its id, or text found in it alone; " +
 				"--id names it by id only and fails once it is gone, whatever the list looks like then. " +
 				"New threads no longer get it. Refused in a thread another thread started.",
 			Category:     "Settings",
 			NoKeybinding: true,
 			Args: []ArgSpec{
 				{Name: "entry", Type: String, Positional: true, Rest: true,
-					Description: "The entry's number in memory show, its text, its id, or text that only that entry contains"},
+					Description: "The entry's number in memory get, its text, its id, or text that only that entry contains"},
 				{Name: "id", Type: String,
-					Description: "The entry's id (memory show --json): its file name without .md. Instead of entry"},
+					Description: "The entry's id (memory get --json): its file name without .md. Instead of entry"},
 			},
 			Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
 				ref, id := strings.TrimSpace(a.String("entry")), strings.TrimSpace(a.String("id"))
@@ -259,7 +259,7 @@ func memoryNotify(e Emitter, c memoryCallerInfo, title string) {
 	}}})
 }
 
-// formatMemory is memory.show's text: one numbered line per entry, an entry threads do
+// formatMemory is memory.get's text: one numbered line per entry, an entry threads do
 // not get marked with why.
 func formatMemory(entries []pageapi.MemoryEntry) string {
 	if len(entries) == 0 {

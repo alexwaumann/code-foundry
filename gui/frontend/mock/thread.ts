@@ -1579,7 +1579,7 @@ export class MockThreadLogs {
       // The model made a theme (docs/notes/theme-model-flow.md): it saved and applied the
       // seeded Ocean Dusk, whose card follows the save (Undo back to Catppuccin Mocha).
       it({ case: "userMessage", value: { text: "Make me a dark theme that feels like a tide pool at night. Teal accent, keep the sidebar quieter than Mocha.", attachments: [] } }, { at: ago(2) });
-      tool("Bash", { command: "code-foundry theme show catppuccin-mocha" }, { output: '{\n  "id": "catppuccin-mocha", …' }, { at: ago(1, 55) });
+      tool("Bash", { command: "code-foundry theme get catppuccin-mocha" }, { output: '{\n  "id": "catppuccin-mocha", …' }, { at: ago(1, 55) });
       tool("Write", { file_path: "/Users/dev/.code-foundry/pages/s-r1/ocean-dusk.json", content: '{ "id": "ocean-dusk", … }' }, { output: "File created successfully" }, { at: ago(1, 50) });
       tool("Bash", { command: "code-foundry theme save --file ~/.code-foundry/pages/s-r1/ocean-dusk.json --apply" }, { output: "saved Ocean Dusk (ocean-dusk), a dark theme\napplied: dark theme = Ocean Dusk (ocean-dusk)" }, { at: ago(1, 45) });
       const card = this.world.themeCard("ocean-dusk");
@@ -2022,7 +2022,7 @@ export class MockThreadLogs {
     let idx = items.findIndex((x) => x.id === at);
     if (idx < 0 && at.startsWith("#")) idx = items.findIndex((x) => String(x.ordinal) === at.slice(1));
     const it = items.at(idx);
-    if (idx < 0 || !it) throw new CommandError("invalid", `invalid argument: the thread has no item ${at} (give a turn end's item id, or its #ordinal from thread items)`);
+    if (idx < 0 || !it) throw new CommandError("invalid", `invalid argument: the thread has no item ${at} (give a turn end's item id, or its #ordinal from thread read)`);
     const isEnd = (x: ItemInit) => x.payload?.case === "turnEnd" && !x.parentToolUseId;
     const ends = items.flatMap((x, i) => (isEnd(x) ? [i] : []));
     if (!isEnd(it)) {
@@ -2031,7 +2031,7 @@ export class MockThreadLogs {
       }
       // The daemon's item kind, its "_" as spaces (items.go: user_message, permission_request, …).
       const kind = it.payload?.case === "permission" ? "permission request" : (it.payload?.case ?? "item").replace(/[A-Z]/g, (c) => ` ${c.toLowerCase()}`);
-      throw new CommandError("invalid", `invalid argument: #${String(it.ordinal)} (${kind}) is not a turn end: --at takes the turn end of a finished turn (a "turn end" line of thread items)`);
+      throw new CommandError("invalid", `invalid argument: #${String(it.ordinal)} (${kind}) is not a turn end: --at takes the turn end of a finished turn (a "turn end" line of thread read)`);
     }
     const n = ends.indexOf(idx) + 1;
     const compaction = items.findIndex((x, i) => i > idx && x.payload?.case === "compaction");

@@ -25,7 +25,7 @@ const (
 // MemoryEntry is one remembered preference.
 type MemoryEntry struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Its 1-based position, the number `memory show` prints and `memory remove` takes.
+	// Its 1-based position, the number `memory get` prints and `memory remove` takes.
 	Index int32 `protobuf:"varint,1,opt,name=index,proto3" json:"index,omitempty"`
 	// The preference, one line: what threads get.
 	Text string `protobuf:"bytes,2,opt,name=text,proto3" json:"text,omitempty"`

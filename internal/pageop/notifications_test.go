@@ -82,7 +82,7 @@ func TestNotifications(t *testing.T) {
 			t.Errorf("%s: %s", args, got)
 		}
 	}
-	if got := read[pageapi.Notification](t, m, "notification.get", `{"id":"c3"}`); got.Status != "dismissed" {
+	if got := read[pageapi.Notification](t, m, "notification.get", `{"id":"c3"}`); got.State != "dismissed" {
 		t.Errorf("a closed one = %+v", got)
 	}
 	if got := told(m.ReadArtifactResource(t.Context(), "notification.get", `{"id":"x"}`)); !strings.HasPrefix(got, "not-found: ") {

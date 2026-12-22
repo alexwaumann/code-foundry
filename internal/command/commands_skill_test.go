@@ -81,21 +81,21 @@ func TestSkillCommands(t *testing.T) {
 		wantErr error  // errors.Is
 		wantMsg string // substring of the message or the error
 	}{
-		{name: "browse", cmd: "skill.browse", args: map[string]string{"query": "sql"},
+		{name: "browse", cmd: "skill.search", args: map[string]string{"query": "sql"},
 			wantMsg: "NAME             KIND               TIER        VERSION   INSTALLED  BY             DESCRIPTION\n" +
 				"sql-helper       skill              enterprise  20260110  -          Jane Doe       Write SQL for the warehouse.\n" +
 				"enterprise-data  plugin (2 skills)  enterprise  1.4.0     -          Data Platform  Query the data warehouse and its catalog.\n" +
 				"marketplace ai-marketplace (acme/ai-marketplace): 4 plugin(s), 3 skill(s), read"},
-		{name: "browse filtered and limited", cmd: "skill.browse", args: map[string]string{"kind": "skill", "tier": "enterprise", "limit": "1"},
+		{name: "browse filtered and limited", cmd: "skill.search", args: map[string]string{"kind": "skill", "tier": "enterprise", "limit": "1"},
 			wantMsg: "1 of 2 shown (more: --after 1."},
-		{name: "browse a bad tier", cmd: "skill.browse", args: map[string]string{"tier": "gold"}, wantErr: command.ErrInvalidArgs},
+		{name: "browse a bad tier", cmd: "skill.search", args: map[string]string{"tier": "gold"}, wantErr: command.ErrInvalidArgs},
 		{name: "install a skill", cmd: "skill.install", args: map[string]string{"name": "pr-review"},
 			wantMsg: "installed skill pr-review 20260305 from ai-marketplace (" + filepath.Join(f.skillsDir, "pr-review") + ")\n" +
 				"it has a setup script (install.sh); run it in a terminal with: code-foundry skill setup pr-review"},
 		{name: "install it again", cmd: "skill.install", args: map[string]string{"name": "pr-review"}, wantMsg: "skill pr-review 20260305 is installed already"},
 		{name: "install a plugin", cmd: "skill.install", args: map[string]string{"name": "enterprise-data"},
 			wantMsg: "installed plugin enterprise-data@ai-marketplace 1.4.0 from ai-marketplace"},
-		{name: "browse shows installed", cmd: "skill.browse", args: map[string]string{"query": "pr-review"}, wantMsg: "pr-review  skill  enterprise  20260305  enabled"},
+		{name: "browse shows installed", cmd: "skill.search", args: map[string]string{"query": "pr-review"}, wantMsg: "pr-review  skill  enterprise  20260305  enabled"},
 		{name: "install unknown", cmd: "skill.install", args: map[string]string{"name": "nope"}, wantErr: command.ErrInvalidArgs, wantMsg: `no plugin or skill named "nope"`},
 		{name: "install ambiguous", cmd: "skill.install", args: map[string]string{"name": "lint-kit"}, wantMsg: "lint-kit",
 			wantErr: command.ErrInvalidArgs}, // only a plugin here: claude does not offer it
@@ -246,7 +246,7 @@ func TestSkillCommandsWithoutStore(t *testing.T) {
 func TestSkillBrowsePages(t *testing.T) {
 	f := newSkillFixture(t)
 	browse := func(args map[string]string) (pageapi.SkillSearchResult, string, error) {
-		res, err := f.invoke(t, command.Context{}, "skill.browse", args, false)
+		res, err := f.invoke(t, command.Context{}, "skill.search", args, false)
 		found, _ := res.JSON.(pageapi.SkillSearchResult)
 		return found, res.Message, err
 	}
@@ -282,7 +282,7 @@ func TestSkillBrowsePages(t *testing.T) {
 
 func TestSkillBrowseWithoutMarketplaces(t *testing.T) {
 	f := skillFixtureOf(t)
-	res, err := f.invoke(t, command.Context{}, "skill.browse", nil, false)
+	res, err := f.invoke(t, command.Context{}, "skill.search", nil, false)
 	if err != nil || !strings.Contains(res.Message, "Claude Code has no plugin marketplace; add your organization's with: claude plugin marketplace add <owner>/<repo> (for example the ai-marketplace repository)") {
 		t.Errorf("browse = %q, %v", res.Message, err)
 	}

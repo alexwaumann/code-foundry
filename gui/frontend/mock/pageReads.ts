@@ -17,7 +17,6 @@ import {
   GetRepoActivityResponseSchema, GetViewerResponseSchema, ListReviewerCandidatesResponseSchema, PullRequestDetailSchema, PullRequestSchema,
 } from "../src/gen/codefoundry/v1/gh_pb";
 import { GitHubRepositorySchema, ProjectSchema, PublishOwnerKind, RepositoryVisibility, SearchGitHubResponseSchema } from "../src/gen/codefoundry/v1/project_pb";
-import { WorkspaceSchema } from "../src/gen/codefoundry/v1/workspace_pb";
 import type { HastNode } from "../src/lib/inlineHtml";
 import type { CheckoutTarget, ReadTypes } from "../src/pagelib/operations";
 import { lookupGitHub, searchGitHub } from "./clone";
@@ -39,6 +38,7 @@ import {
 } from "./pageServices";
 import { fixturePng } from "./png";
 import { branchOf, dashboardOf, detailOf, pullRequestOf, repoActivityOf, repositoryOf, reviewerCandidatesOf, viewerOf } from "./prRecords";
+import { workspaceRecord } from "./publicRecords";
 import { publicJson, publicWord } from "./publicValue";
 import { threadReads } from "./threadReads";
 import type { World } from "./world";
@@ -256,7 +256,7 @@ const reads: Record<string, Answer> = {
   "action.runs": ({ world, args }) => actionRuns(world, args),
   "action.run.get": ({ world, args }) => actionRunGet(world, args as unknown as ReadTypes["action.run.get"][0]),
   "action.run.output": ({ world, args }) => actionRunOutput(world, args as unknown as ReadTypes["action.run.output"][0]),
-  "terminal.list": ({ world }) => terminalList(world),
+  "terminal.list": ({ world, args }) => terminalList(world, args),
   "terminal.get": ({ world, args }) => terminalGet(world, args as unknown as ReadTypes["terminal.get"][0]),
   "terminal.text": ({ world, args }) => terminalText(world, args as unknown as ReadTypes["terminal.text"][0]),
   "git.operations": ({ world, args }) => gitOperations(world, args),
@@ -286,12 +286,12 @@ const reads: Record<string, Answer> = {
       fetchedAt: timestampDate(fetchedAt).toISOString(),
     };
   },
-  "workspace.list": ({ world }) => ({ items: world.workspaceList().map((w) => message(WorkspaceSchema, world.workspaceMsg(w))) }),
+  "workspace.list": ({ world }) => ({ items: world.workspaceList().map((w) => workspaceRecord(world.workspaceMsg(w))) }),
   "workspace.get": ({ world, args }) => {
     const id = text(args.id), workspace = world.workspaces.get(id);
     if (!id) throw pageReadRefused("expected a workspace's id");
     if (!workspace) throw pageReadFailed(`no workspace with the id ${goQuote(id)}`, "not-found");
-    return message(WorkspaceSchema, world.workspaceMsg(workspace));
+    return workspaceRecord(world.workspaceMsg(workspace));
   },
   ...appReads,
 };

@@ -83,7 +83,7 @@ func TestPluginCommands(t *testing.T) {
 			reg, b := pluginFixture(t)
 			b.Lines = []*v1.PluginLogLine{{Seq: 1, Time: timestamppb.Now(), Source: "stderr", Text: "boom"}}
 			commandtest.WithData(reg).Answer("plugin.logs", pageapi.PluginLog{
-				Items: []pageapi.PluginLogLine{{Seq: 1, At: time.Now(), Source: "stderr", Text: "boom"}}, Path: "/logs/hello.log"})
+				Items: []pageapi.PluginLogLine{{Seq: 1, CreatedAt: time.Now(), Source: "stderr", Text: "boom"}}, Path: "/logs/hello.log"})
 			b.Secrets = []*v1.PluginSecret{{Key: "token", UpdatedAt: timestamppb.Now()}}
 			var opts []command.InvokeOption
 			if tt.confirmed {

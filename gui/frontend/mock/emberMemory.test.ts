@@ -16,7 +16,7 @@ it("runs the private memory verbs through the mock registry and keeps app memory
     return JSON.parse(res.resultJson) as unknown;
   };
   const list = () => run("ember.memory.list");
-  const app = await run("memory.show");
+  const app = await run("memory.get");
   expect(await list()).toEqual({ items: [] });
   const added = await run("ember.memory.add", { kind: "project", text: "  Use\nBun ", project: "App", source: "The build guide" }) as EmberMemoryEntry;
   expect(added).toMatchObject({ kind: "project", text: "Use Bun", project: "App", source: "The build guide" });
@@ -48,5 +48,5 @@ it("runs the private memory verbs through the mock registry and keeps app memory
   for (const ctx of [{ origin: CallOrigin.PAGE, activeThreadId: EMBER_THREAD }, { origin: CallOrigin.PLUGIN }, { origin: CallOrigin.CLI, activeThreadId: "s-worker" }]) {
     await expect(run("ember.memory.list", {}, create(UiContextSchema, ctx))).rejects.toMatchObject({ code: Code.PermissionDenied });
   }
-  expect(await run("memory.show")).toEqual(app);
+  expect(await run("memory.get")).toEqual(app);
 });

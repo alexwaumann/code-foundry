@@ -51,7 +51,7 @@ func TestThreadCommandsAvailability(t *testing.T) {
 		{"no thread", command.Context{Window: true, ActiveView: "projects"}, false},
 	}
 	for _, tt := range tests {
-		for _, name := range []string{"thread.send", "thread.respond", "thread.interrupt", "thread.items", "thread.set-model", "thread.set-mode", "thread.set-effort"} {
+		for _, name := range []string{"thread.send", "thread.respond", "thread.interrupt", "thread.read", "thread.set-model", "thread.set-mode", "thread.set-effort"} {
 			c, _ := reg.Get(name)
 			if got := c.Available(tt.ctx); got != tt.want {
 				t.Errorf("%s %s: available = %v", tt.name, name, got)
@@ -122,7 +122,7 @@ func TestThreadCommands(t *testing.T) {
 			wantMsg: "",
 		},
 		{
-			name: "items", cmd: "thread.items", args: map[string]string{"id": "s1"},
+			name: "items", cmd: "thread.read", args: map[string]string{"id": "s1"},
 			items: []thread.Item{
 				{ID: "u", Kind: thread.KindUserMessage, Text: "write it", Attachments: []string{"/a.png", "/b.pdf"}},
 				{ID: "t", Kind: thread.KindToolCall, Tool: &thread.ToolCall{Name: "Write", InputJSON: `{"file_path":"/x"}`, Status: thread.ToolDone, Output: "File created\nmore"}},
@@ -145,14 +145,14 @@ func TestThreadCommands(t *testing.T) {
 		},
 		{
 			// orch-child-context: the resume note Claude got shows under the message.
-			name: "a message with a resume note", cmd: "thread.items", args: map[string]string{"id": "s1"},
+			name: "a message with a resume note", cmd: "thread.read", args: map[string]string{"id": "s1"},
 			items: []thread.Item{{ID: "u", Kind: thread.KindUserMessage, Text: "continue",
 				ResumeNote: "[code-foundry] Your previous turn was stopped at the spending limit."}},
 			wantMsg: "#1 you: continue\n    [code-foundry] Your previous turn was stopped at the spending limit.",
 		},
 		{
 			// E7: read --full cut a wake to its title.
-			name: "full prints a wake's JSON", cmd: "thread.items", args: map[string]string{"id": "s1", "full": "true"},
+			name: "full prints a wake's JSON", cmd: "thread.read", args: map[string]string{"id": "s1", "full": "true"},
 			items: []thread.Item{{ID: "w", Kind: thread.KindUserMessage, Text: "[code-foundry wake] Thread s2 is idle.\n```json\n{\n  \"kind\": \"thread\"\n}\n```",
 				Origin: thread.OriginWake, WakeTitle: "Thread s2 is idle.", WakeJSON: "{\n  \"kind\": \"thread\"\n}"}},
 			wantMsg: "#1 wake: Thread s2 is idle.\n{\n  \"kind\": \"thread\"\n}",

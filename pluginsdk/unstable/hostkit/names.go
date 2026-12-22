@@ -36,11 +36,11 @@ func ReservedName(name string) bool { return slices.Contains(reservedNames, name
 var reservedNames = []string{
 	// The host's plugin.* verbs.
 	"list", "show", "install", "uninstall", "enable", "disable", "restart", "logs", "dev",
-	"reload", "surface", "act", "secrets", "update", "env", "threads", "terminals", "browse", "wakes", "new",
+	"reload", "surface", "act", "secrets", "update", "environment", "browse", "wakes", "new",
 	"skills", "menu", "open", "copy",
 	// Verbs it may get.
 	"registry", "registries", "settings", "data", "trust", "get", "cache", "check", "publish",
-	"build", "test", "search", "status", "info", "config",
+	"build", "test", "search", "status", "info", "config", "threads", "terminals",
 	// The first part of the host's facts.
 	"thread", "project", "workspace", "pr",
 	// Those it may get.

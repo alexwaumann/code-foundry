@@ -61,7 +61,7 @@ func (a *actor) handle(ctx context.Context, method string, params json.RawMessag
 func (a *actor) notify(_ context.Context, method string, params json.RawMessage) {
 	if fn, ok := hostNotifications[method]; ok {
 		if err := pluginproto.CheckParams(method, params); err != nil {
-			a.hostLogAt("warn", "dropped: %v", err)
+			a.hostLogAt("warning", "dropped: %v", err)
 			return
 		}
 		fn(a, params)
@@ -118,7 +118,7 @@ func (a *actor) logNotification(params json.RawMessage) {
 		return
 	}
 	level := strings.ToLower(string(p.Level))
-	if !slices.Contains([]string{"debug", "info", "warn", "error"}, level) {
+	if !slices.Contains([]string{"debug", "info", "warning", "error"}, level) {
 		level = "info"
 	}
 	text := p.Msg
@@ -139,8 +139,7 @@ func (a *actor) logNotification(params json.RawMessage) {
 		logs.add("log", level, text)
 	}
 	if a.echo.allow(a.m.opts.Now(), maxEchoPerSecond) {
-		var lv slog.Level
-		_ = lv.UnmarshalText([]byte(level))
+		lv := map[string]slog.Level{"debug": slog.LevelDebug, "warning": slog.LevelWarn, "error": slog.LevelError}[level]
 		a.m.log.Log(context.Background(), lv, p.Msg, "plugin", a.name, "plugin_log", text)
 	}
 }

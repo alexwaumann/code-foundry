@@ -91,7 +91,7 @@ func (s pluginNotifications) Post(ctx context.Context, source string, n pluginsd
 	if err != nil {
 		return pluginsdk.NotifyResult{}, mapNotificationErr(err)
 	}
-	return pluginsdk.NotifyResult{ID: r.Notification.ID, Key: r.Notification.Key, Outcome: pluginsdk.NotifyOutcome(r.Outcome), Status: pageapi.NotificationStatus(r.Notification.Status())}, nil
+	return pluginsdk.NotifyResult{ID: r.Notification.ID, Key: r.Notification.Key, Outcome: pluginsdk.NotifyOutcome(r.Outcome), State: pageapi.NotificationState(r.Notification.Status())}, nil
 }
 
 func (s pluginNotifications) Withdraw(ctx context.Context, source, key string) (bool, error) {

@@ -18,7 +18,7 @@ func Project(p *v1.Project) pageapi.ProjectSummary {
 // it, and as a command that makes or changes one prints it.
 func Workspace(w *v1.Workspace) pageapi.WorkspaceSummary {
 	return pageapi.WorkspaceSummary{
-		ID: w.GetId(), Name: w.GetName(), Members: w.GetMembers(), RootPath: w.GetRootPath(), RootMissing: w.GetRootMissing(),
+		ID: w.GetId(), Name: w.GetName(), ProjectIDs: w.GetMembers(), RootPath: w.GetRootPath(), RootMissing: w.GetRootMissing(),
 		CreatedAt: Time(w.GetCreatedAt()), DefaultPrimary: w.GetDefaultPrimary(), ManagedDir: w.GetManagedDir(),
 		Instructions: w.GetInstructions(), Skills: w.GetSkills(),
 	}

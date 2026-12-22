@@ -229,7 +229,7 @@ func (p emberArchiveList) Read(context.Context, pageapi.None) (pageapi.EmberArch
 	}
 	out := pageapi.EmberArchiveListResult{Items: make([]pageapi.EmberArchive, len(list))}
 	for i, a := range list {
-		out.Items[i] = pageapi.EmberArchive{ID: a.ID, At: fromMillis(a.AtMs), Messages: a.Messages}
+		out.Items[i] = pageapi.EmberArchive{ID: a.ID, ArchivedAt: fromMillis(a.AtMs), Messages: a.Messages}
 	}
 	return out, nil
 }
@@ -261,7 +261,7 @@ func (p emberArchiveRead) Read(_ context.Context, a pageapi.EmberArchiveArgs) (p
 	}
 	out := pageapi.EmberArchivePage{Items: make([]pageapi.EmberArchivedMessage, len(page.Messages))}
 	for i, m := range page.Messages {
-		out.Items[i] = pageapi.EmberArchivedMessage{At: fromMillis(m.AtMs), User: m.User, Text: m.Text}
+		out.Items[i] = pageapi.EmberArchivedMessage{CreatedAt: fromMillis(m.AtMs), User: m.User, Text: m.Text}
 	}
 	// Fifty long messages can be more than an answer holds.
 	n, err := pageSize(out.Items, len(out.Items))

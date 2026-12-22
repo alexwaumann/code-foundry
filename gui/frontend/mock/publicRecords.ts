@@ -7,6 +7,7 @@ import type { DescMessage, MessageInitShape } from "@bufbuild/protobuf";
 import { RemovedThreadSchema, SnoozeEventsResponseSchema, ThreadSchema } from "../src/gen/codefoundry/v1/thread_lifecycle_pb";
 import { ThreadItemSchema } from "../src/gen/codefoundry/v1/thread_pb";
 import { ThreadSubscriptionSchema } from "../src/gen/codefoundry/v1/thread_subscriptions_pb";
+import { WorkspaceSchema } from "../src/gen/codefoundry/v1/workspace_pb";
 import { publicJson } from "./publicValue";
 
 export type Json = Record<string, unknown>;
@@ -23,7 +24,7 @@ export const nameValues = (v: unknown) => Object.entries((v ?? {}) as Record<str
 
 export function report(m: Json) {
   if (!m.reportStatus) return undefined;
-  return { status: m.reportStatus, summary: m.reportSummary, data: reportData(text(m.reportData)), at: m.reportAt, stale: m.reportStale };
+  return { status: m.reportStatus, summary: m.reportSummary, data: reportData(text(m.reportData)), createdAt: m.reportAt, stale: m.reportStale };
 }
 
 /** What a thread reported beside its summary, as JSON: a text that does not parse is one (publicrecord.ReportData). */
@@ -48,6 +49,7 @@ export function threadSummary(thread: unknown): Json {
     ...t, error, contextTokens: number(t.contextTokens), contextWindow: number(t.contextWindow),
     checkouts: list(t.checkoutPaths).filter((c) => c.path),
     linkedPullRequests: list(t.linkedPullRequests).map(({ slug, ...l }) => ({ ...l, repo: slug })),
+    setup: t.setup && { ...(t.setup as Json), steps: list((t.setup as Json).steps).map(({ status, refAt, ...step }) => ({ ...step, state: status, refCommittedAt: refAt })) },
     report: report(t), usageTotal: tokens(list(t.usage)),
     autoSavedAfterSeconds: Math.floor(Number.parseFloat(text(t.autoSavedAfter) || "0")),
     snoozeEvent: snoozeEvent && { ...snoozeEvent, target: waitTarget(snoozeEvent.kind === "plugin" ? "plugin" : "pr", snoozeEvent.target), args: nameValues(snoozeEvent.args), snoozedAt: snoozeEvent.since },
@@ -61,6 +63,12 @@ export function threadRecord(t: MessageInitShape<typeof ThreadSchema>): Json {
   return threadSummary(message(ThreadSchema, t));
 }
 
+/** A workspace as workspace.list and workspace.get read it (publicrecord.Workspace). */
+export function workspaceRecord(w: MessageInitShape<typeof WorkspaceSchema>): Json {
+  const { members, ...rest } = message(WorkspaceSchema, w);
+  return { ...rest, projectIds: members };
+}
+
 /** What a thread waits for in its parts, from the app's kind and one text (internal/publicrecord/wait_target.go). */
 export function waitTarget(kind: string, stored: unknown): Json {
   const id = text(stored);
@@ -71,7 +79,7 @@ export function waitTarget(kind: string, stored: unknown): Json {
   return kind === "action-run" ? { kind, runId: id } : { kind, threadId: id };
 }
 
-/** thread.snooze-events (publicrecord.SnoozeChoices). */
+/** thread.snooze.events (publicrecord.SnoozeChoices). */
 export function snoozeChoices(res: MessageInitShape<typeof SnoozeEventsResponseSchema>): Json {
   const m = message(SnoozeEventsResponseSchema, res);
   return {
@@ -116,7 +124,7 @@ export function threadRequest(kind: string, r: Json, whole: boolean) {
   const input = cut(text(r.inputJson), whole ? Infinity : MAX_TOOL_TEXT), planned = cut(plan ? given.plan ?? "" : "", whole ? Infinity : MAX_TEXT);
   const up = r.passedUp as Json | undefined;
   return {
-    ...r, kind: plan ? "plan" : kind, tool: r.toolName, input: input.text, plan: planned.text, inputCut: input.cut || planned.cut,
+    ...r, kind: plan ? "plan" : kind, tool: r.toolName, input: input.text, plan: planned.text, inputTruncated: input.cut || planned.cut,
     allowForSession: !!r.suggestionsJson, questions: kind === "question" ? given.questions : undefined,
     passedUp: up && { ...up, threadId: up.fromThreadId, name: up.fromName },
   };
@@ -150,12 +158,12 @@ export function transcriptItem(init: MessageInitShape<typeof ThreadItemSchema>, 
       out.apiError = p.apiError;
       break;
     case "toolCall":
-      out.tool = { ...p, input: sized(p.inputJson, MAX_TOOL_TEXT), output: sized(p.output, MAX_TOOL_TEXT), hasResult: !!p.resultJson, result: whole ? p.resultJson : undefined };
+      out.tool = { ...p, state: p.status, input: sized(p.inputJson, MAX_TOOL_TEXT), output: sized(p.output, MAX_TOOL_TEXT), hasResult: !!p.resultJson, result: whole ? p.resultJson : undefined };
       break;
     case "permission":
     case "question": {
       const request = threadRequest(name, p, whole);
-      shorter ||= request.inputCut;
+      shorter ||= request.inputTruncated;
       out.request = { ...request, answers: nameValues(p.answers).map(({ name: question, value: answer }) => ({ question, answer })) };
       break;
     }
@@ -183,6 +191,6 @@ export function transcriptItem(init: MessageInitShape<typeof ThreadItemSchema>, 
       break;
     }
   }
-  out.cut = shorter;
+  out.truncated = shorter;
   return out;
 }

@@ -48,7 +48,7 @@ func emberRecall(r *Registry, store EmberBackend, search []ArgSpec) Command {
 func formatRecall(got pageapi.EmberRecallResult) string {
 	var lines []string
 	for _, e := range got.Items {
-		lines = append(lines, fmt.Sprintf("%s %s · %s", e.At.Local().Format("2006-01-02 15:04"), recordLabel(e), truncateRunes(oneLineText(recordText(e)), 300)))
+		lines = append(lines, fmt.Sprintf("%s %s · %s", e.CreatedAt.Local().Format("2006-01-02 15:04"), recordLabel(e), truncateRunes(oneLineText(recordText(e)), 300)))
 	}
 	switch {
 	case got.More && got.Next != "":

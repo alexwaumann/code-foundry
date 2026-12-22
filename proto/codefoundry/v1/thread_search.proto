@@ -43,6 +43,9 @@ message SearchThreadsRequest {
   // them, and with SUBAGENTS only what subagents said (and no thread names). Each one is
   // included with it.
   repeated SearchInclude only = 6;
+  // Only threads with this owner, as ThreadFilter.owner has it: "plugin:<name>", or "plugin:"
+  // for every plugin's. They are included with it.
+  string owner = 7;
 }
 
 // SearchMatchRange is one match in a text: [start, end) in code points (not UTF-16

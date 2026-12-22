@@ -44,10 +44,10 @@ func (NotificationLevel) Values() []string {
 	return []string{"info", "warning", "error"}
 }
 
-// NotificationStatus is where a notification is.
-type NotificationStatus string
+// NotificationState is where a notification is.
+type NotificationState string
 
-func (NotificationStatus) Values() []string {
+func (NotificationState) Values() []string {
 	return []string{"shown", "snoozed", "scheduled", "dismissed", "withdrawn", "resolved"}
 }
 
@@ -62,7 +62,7 @@ type Notification struct {
 	Body          string               `json:"body,omitempty"`
 	ThreadID      string               `json:"threadId,omitempty" doc:"The thread it is about."`
 	Actions       []NotificationAction `json:"actions" doc:"Its buttons, the main one first."`
-	Status        NotificationStatus   `json:"status" doc:"Dismissed, withdrawn and resolved ones are closed."`
+	State         NotificationState    `json:"state" doc:"Dismissed, withdrawn and resolved ones are closed."`
 	Seen          bool                 `json:"seen,omitempty" doc:"The user saw it since it last arrived."`
 	ShowAt        time.Time            `json:"showAt,omitzero" doc:"When its source wanted it shown, if not at once."`
 	CreatedAt     time.Time            `json:"createdAt,omitzero"`

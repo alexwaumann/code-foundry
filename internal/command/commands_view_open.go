@@ -129,7 +129,7 @@ var openFocusArg = ArgSpec{Name: "focus", Type: Bool,
 var openPaneArg = paneIDArg("pane", "Open the tab in this pane (the pane's + menu); a linked tab that is already open is focused where it is")
 
 // itemTab is the tab of kind an item verb opens for thread, showing params. Its title is what
-// `layout show` names it by until the window retitles it.
+// `layout get` names it by until the window retitles it.
 func itemTab(kind, thread string, params map[string]string) *core.Tab {
 	tb := &core.Tab{Kind: kind, Thread: thread, Params: maps.Clone(params)}
 	switch kind {

@@ -95,7 +95,7 @@ func TestSearchWatches(t *testing.T) {
 		m := manager(t, d.Deps)
 		running, find := watches(t, m, "search.get", `{"id":"a-1"}`), watches(t, m, "search.get", `{"id":"f-1"}`)
 		recent, activity := watches(t, m, "search.recent", `{}`), watches(t, m, "search.activity", `{}`)
-		running.want("at first", `"mode":"agent","query":"where","createdAt":"1970-01-01T00:00:01Z","status":"running"`)
+		running.want("at first", `"mode":"agent","query":"where","createdAt":"1970-01-01T00:00:01Z","state":"running"`)
 		find.want("at first", `"mode":"find"`)
 		recent.want("at first", `{"items":[{"id":"a-1"`)
 		activity.want("at first", `{"running":1,"runningId":"a-1"`)
@@ -122,7 +122,7 @@ func TestSearchWatches(t *testing.T) {
 		bus.Publish(d.Bus, search.Changed{ID: "a-1"})
 		time.Sleep(time.Second)
 		got := running.next()
-		for _, want := range []string{`"status":"done"`, `"answer":"Here [1]."`, `"durationMs":1500`, `"hits":[{"n":1,"threadId":"s-1","threadName":"One"`, `"speaker":"user"`, `"quote":"it is"`} {
+		for _, want := range []string{`"state":"done"`, `"answer":"Here [1]."`, `"durationMs":1500`, `"hits":[{"n":1,"threadId":"s-1","threadName":"One"`, `"speaker":"user"`, `"quote":"it is"`} {
 			if !strings.Contains(got, want) {
 				t.Errorf("done: %s, want %s", got, want)
 			}
@@ -190,7 +190,7 @@ func TestDictationWatch(t *testing.T) {
 		d.Dictation = f
 		m := manager(t, d)
 		status := watches(t, m, "dictation.status", `{}`)
-		status.want("a download", `{"enabled":true,"state":"error","error":"no disk","micDenied":false,"model":{"name":"small","sizeBytes":9,"downloaded":false,"download":{"receivedBytes":3,"totalBytes":9}}}`)
+		status.want("a download", `{"enabled":true,"state":"error","error":"no disk","micDenied":false,"model":{"name":"small","size":9,"downloaded":false,"download":{"receivedBytes":3,"totalBytes":9}}}`)
 
 		f.set(func() {
 			f.snap.State, f.snap.Session = dictation.Listening, &dictation.Session{ID: "d-1", ClientID: "system", StartedAt: at(7)}

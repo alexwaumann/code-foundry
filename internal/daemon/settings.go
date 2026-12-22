@@ -72,6 +72,9 @@ func registryOverrides(s settings.Settings) command.Overrides {
 }
 
 func logLevel(s string) slog.Level {
+	if s == "warning" { // slog's word is warn
+		return slog.LevelWarn
+	}
 	var l slog.Level
 	if err := l.UnmarshalText([]byte(s)); err != nil {
 		return slog.LevelInfo

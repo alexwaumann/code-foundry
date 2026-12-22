@@ -176,8 +176,8 @@ type NotifyResult struct {
 	Key string `json:"key,omitempty"`
 	// Outcome is what the post did.
 	Outcome NotifyOutcome `json:"outcome"`
-	// Status is the notification as the bell has it after the post. Left out when routed.
-	Status pageapi.NotificationStatus `json:"status,omitempty"`
+	// State is the notification as the bell has it after the post. Left out when routed.
+	State pageapi.NotificationState `json:"state,omitempty"`
 }
 
 // NotificationWithdraw is notification/withdraw's params.

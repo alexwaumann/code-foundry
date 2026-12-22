@@ -25,6 +25,11 @@ func (SkillTier) Values() []string {
 	return []string{"public", "enterprise", "community"}
 }
 
+// SkillSearchTier is a tier that has marketplaces to search.
+type SkillSearchTier string
+
+func (SkillSearchTier) Values() []string { return []string{"enterprise", "community"} }
+
 // InstalledSkillState is how an installed one stands to its marketplace.
 type InstalledSkillState string
 
@@ -107,11 +112,11 @@ type Marketplace struct {
 
 // SkillSearchArgs are skill.search's.
 type SkillSearchArgs struct {
-	Query string    `json:"query,omitempty" doc:"Words that all have to be in the name, the description, the keywords or the author. Everything by name if left out."`
-	Kind  SkillKind `json:"kind,omitempty"`
-	Tier  SkillTier `json:"tier,omitempty" doc:"enterprise or community. All of them if left out."`
-	Limit int       `json:"limit,omitempty" min:"1" doc:"50 if left out, 500 at most."`
-	After string    `json:"after,omitempty" doc:"next of the page before, with the same other arguments. If that page's last entry is at another place by now, the error is changed: start again without it."`
+	Query string          `json:"query,omitempty" doc:"Words that all have to be in the name, the description, the keywords or the author. Everything by name if left out."`
+	Kind  SkillKind       `json:"kind,omitempty"`
+	Tier  SkillSearchTier `json:"tier,omitempty" doc:"All of them if left out."`
+	Limit int             `json:"limit,omitempty" min:"1" doc:"50 if left out, 500 at most."`
+	After string          `json:"after,omitempty" doc:"next of the page before, with the same other arguments. If that page's last entry is at another place by now, the error is changed: start again without it."`
 }
 
 // SkillSearchResult is skill.search's result.

@@ -4,7 +4,7 @@ import (
 	"math"
 	"testing"
 
-	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 func TestFormatTokens(t *testing.T) {
@@ -36,56 +36,54 @@ func TestGroupInt(t *testing.T) {
 	}
 }
 
-func TestSummarizeUsage(t *testing.T) {
-	b := func(day, model, tier string, req, in, out int64, cost float64, unpriced bool) *v1.UsageBucket {
-		return &v1.UsageBucket{Day: day, Model: model, Tier: tier, Requests: req, Input: in, Output: out,
-			CacheRead: 10, CacheWrite_5M: 1, CacheWrite_1H: 2, CostUsd: cost, Unpriced: unpriced}
+func TestSumUsage(t *testing.T) {
+	b := func(day, model, tier string, req, in, out int, cost float64, unpriced bool) pageapi.UsageBucket {
+		return pageapi.UsageBucket{Day: day, Model: model, Tier: tier, Requests: req, Input: in, Output: out,
+			CacheRead: 10, CacheWrite5m: 1, CacheWrite1h: 2, CostUSD: cost, Unpriced: unpriced}
+	}
+	row := func(tokens int, share float64, b pageapi.UsageBucket) usageRow {
+		return usageRow{UsageBucket: b, tokens: tokens, share: share}
 	}
 	tests := []struct {
 		name     string
-		in       []*v1.UsageBucket
+		in       []pageapi.UsageBucket
 		models   []string
-		total    UsageModel
+		total    usageRow
 		shares   []float64
 		unpriced []bool
 	}{
-		{name: "none", total: UsageModel{Model: "TOTAL"}},
+		{name: "none", total: row(0, 0, pageapi.UsageBucket{Model: "TOTAL"})},
 		{name: "rows by cost, tiers and days folded into the model",
-			in: []*v1.UsageBucket{
+			in: []pageapi.UsageBucket{
 				b("2026-10-09", "claude-haiku-5-5", "", 1, 5, 5, 1, false),
 				b("2026-10-08", "claude-opus-5-5", "", 2, 1, 1, 2, false),
 				b("2026-10-09", "claude-haiku-5-5", "long", 1, 5, 5, 1, false),
 				b("2026-10-09", "claude-opus-5-5", "", 1, 1, 1, 4, false),
 			},
 			models: []string{"claude-opus-5-5", "claude-haiku-5-5"},
-			total:  UsageModel{Model: "TOTAL", Requests: 5, Input: 12, Output: 12, CacheRead: 40, CacheWrite5m: 4, CacheWrite1h: 8, Tokens: 76, CostUSD: 8, Share: 1},
+			total:  row(76, 1, pageapi.UsageBucket{Model: "TOTAL", Requests: 5, Input: 12, Output: 12, CacheRead: 40, CacheWrite5m: 4, CacheWrite1h: 8, CostUSD: 8}),
 			shares: []float64{0.75, 0.25}, unpriced: []bool{false, false}},
 		{name: "unpriced model has no share and sorts by tokens",
-			in: []*v1.UsageBucket{
+			in: []pageapi.UsageBucket{
 				b("2026-10-09", "claude-next", "", 1, 1000, 0, 0, true),
 				b("2026-10-09", "claude-opus-5-5", "", 1, 1, 1, 2, false),
 			},
 			models: []string{"claude-opus-5-5", "claude-next"},
-			total:  UsageModel{Model: "TOTAL", Requests: 2, Input: 1001, Output: 1, CacheRead: 20, CacheWrite5m: 2, CacheWrite1h: 4, Tokens: 1028, CostUSD: 2, Share: 1, Unpriced: true},
+			total:  row(1028, 1, pageapi.UsageBucket{Model: "TOTAL", Requests: 2, Input: 1001, Output: 1, CacheRead: 20, CacheWrite5m: 2, CacheWrite1h: 4, CostUSD: 2, Unpriced: true}),
 			shares: []float64{1, 0}, unpriced: []bool{false, true}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			rep := summarizeUsage(tt.in)
-			if rep.Total != tt.total {
-				t.Errorf("total = %+v; want %+v", rep.Total, tt.total)
+			models, total := sumUsage(tt.in)
+			if total != tt.total {
+				t.Errorf("total = %+v; want %+v", total, tt.total)
 			}
-			if len(rep.Models) != len(tt.models) || len(rep.Buckets) != len(tt.in) {
-				t.Fatalf("models = %+v, %d buckets", rep.Models, len(rep.Buckets))
+			if len(models) != len(tt.models) {
+				t.Fatalf("models = %+v", models)
 			}
-			for i, m := range rep.Models {
-				if m.Model != tt.models[i] || math.Abs(m.Share-tt.shares[i]) > 1e-9 || m.Unpriced != tt.unpriced[i] {
+			for i, m := range models {
+				if m.Model != tt.models[i] || math.Abs(m.share-tt.shares[i]) > 1e-9 || m.Unpriced != tt.unpriced[i] {
 					t.Errorf("row %d = %+v; want %s share %v unpriced %v", i, m, tt.models[i], tt.shares[i], tt.unpriced[i])
-				}
-			}
-			for i := 1; i < len(rep.Buckets); i++ {
-				if rep.Buckets[i-1].Day > rep.Buckets[i].Day {
-					t.Errorf("buckets not sorted by day: %+v", rep.Buckets)
 				}
 			}
 		})
@@ -93,11 +91,11 @@ func TestSummarizeUsage(t *testing.T) {
 }
 
 func TestRenderUsage(t *testing.T) {
-	rep := summarizeUsage([]*v1.UsageBucket{
-		{Day: "2026-10-10", Model: "claude-haiku-5-5", Requests: 2, Input: 12, Output: 340, CacheRead: 30_100, CacheWrite_1H: 11_400, CostUsd: 0.0026,
-			CacheSavingsUsd: 30_100 * (0.1 - 0.01) / 1e6},
-		{Day: "2026-10-10", Model: "claude-next", Requests: 1, Input: 5, CostUsd: 0, Unpriced: true},
-	})
+	rep := pageapi.UsageReport{Buckets: []pageapi.UsageBucket{
+		{Day: "2026-10-10", Model: "claude-haiku-5-5", Requests: 2, Input: 12, Output: 340, CacheRead: 30_100, CacheWrite1h: 11_400, CostUSD: 0.0026,
+			CacheSavingsUSD: 30_100 * (0.1 - 0.01) / 1e6},
+		{Day: "2026-10-10", Model: "claude-next", Requests: 1, Input: 5, CostUSD: 0, Unpriced: true},
+	}}
 	want := `Thread s-1 (demo): 3 requests · 41.9K tokens · $0.0026 + unpriced
 
 MODEL             REQUESTS  TOKENS  COST     SHARE
@@ -111,32 +109,27 @@ Cache savings $0.0027
 	if got := renderUsage("Thread s-1 (demo)", rep); got != want {
 		t.Errorf("renderUsage =\n%s\nwant\n%s", got, want)
 	}
-	if got := renderUsage("All threads (0)", summarizeUsage(nil)); got != "All threads (0): 0 requests · 0 tokens · $0.00\nNo usage yet.\n" {
+	if got := renderUsage("All threads (0)", pageapi.UsageReport{}); got != "All threads (0): 0 requests · 0 tokens · $0.00\nNo usage yet.\n" {
 		t.Errorf("empty = %q", got)
 	}
 }
 
-func TestRenderRuns(t *testing.T) {
-	runs := usageRuns([]*v1.AgentRun{
-		{Id: "a1", Description: "say ok", AgentType: "general-purpose", Model: "haiku", Status: v1.AgentRunStatus_AGENT_RUN_STATUS_CLOSED,
-			SpawnDepth: 1, CostUsd: 0.0012, Usage: []*v1.UsageBucket{{Model: "claude-haiku-5-5", Requests: 2, Input: 10, Output: 20, CacheRead: 29_970}}},
-		{Id: "a2", Background: true, Status: v1.AgentRunStatus_AGENT_RUN_STATUS_OPEN, SpawnDepth: 2, Unpriced: true,
-			Usage: []*v1.UsageBucket{{Model: "claude-next", Requests: 1, Input: 5, Unpriced: true}}},
-	})
-	if runs[0].Requests != 2 || runs[0].Tokens != 30_000 || runs[0].Status != "closed" || runs[1].Status != "open" || runs[1].SpawnDepth != 2 {
-		t.Errorf("usageRuns = %+v", runs)
-	}
+func TestRenderAgentUsage(t *testing.T) {
 	want := `
-2 agent runs (1 open), included above:
+2 subagents (1 running), included above:
 
-STATUS  RUN              TYPE             MODEL      REQUESTS  TOKENS  COST
-closed  say ok           general-purpose  haiku      2         30K     $0.0012
-open    a2 (background)  —                inherited  1         5       $0.00 + unpriced
+STATUS   SUBAGENT         TYPE             MODEL      REQUESTS  TOKENS  COST
+done     say ok           general-purpose  haiku      2         30K     $0.0012
+running  a2 (background)  —                inherited  1         5       $0.00 + unpriced
 `
-	if got := renderRuns(runs); got != want {
-		t.Errorf("renderRuns =\n%s\nwant\n%s", got, want)
+	if got := renderAgentUsage([]pageapi.ThreadAgent{
+		{ID: "a1", Description: "say ok", AgentType: "general-purpose", Model: "haiku", State: "done", SpawnDepth: 1, CostUSD: 0.0012,
+			Usage: &pageapi.ThreadTokens{Requests: 2, Input: 10, Output: 20, CacheRead: 29_960, CacheWrite: 10}},
+		{ID: "a2", Background: true, State: "running", SpawnDepth: 2, Unpriced: true, Usage: &pageapi.ThreadTokens{Requests: 1, Input: 5}},
+	}); got != want {
+		t.Errorf("renderAgentUsage =\n%s\nwant\n%s", got, want)
 	}
-	if renderRuns(nil) != "" {
-		t.Error("no runs should render nothing")
+	if renderAgentUsage(nil) != "" {
+		t.Error("no subagents should render nothing")
 	}
 }

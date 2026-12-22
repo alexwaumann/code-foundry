@@ -138,14 +138,14 @@ func TestEmberReads(t *testing.T) {
 		op, args string
 		want     []string // in the result, or all of it
 	}{
-		{"ember.status", `{}`, []string{`"threadId":"s-ember"`, `"dir":"/ember"`, `"resetId":"r-1"`, `"epoch":2`, `"contextTokens":10`, `"doing":1`, `"last":{"at":"1970-01-01T00:00:05Z","calls":1,"inputTokens":7`, `"total":{"calls":3`}},
-		{"ember.board", `{}`, []string{`{"items":[{"id":"t-1"`, `"state":"doing"`, `"status":"busy"`, `"reportStatus":"done"`, `"descendants":{"items":[{"id":"s-c"`, `"more":false,"total":1`, `"every":"1h30m"`}},
+		{"ember.status", `{}`, []string{`"threadId":"s-ember"`, `"dir":"/ember"`, `"resetId":"r-1"`, `"epoch":2`, `"contextTokens":10`, `"doing":1`, `"last":{"lastUsedAt":"1970-01-01T00:00:05Z","calls":1,"inputTokens":7`, `"total":{"calls":3`}},
+		{"ember.board", `{}`, []string{`{"items":[{"id":"t-1"`, `"state":"doing"`, `"status":"busy"`, `"report":{"status":"done"`, `"descendants":{"items":[{"id":"s-c"`, `"more":false,"total":1`, `"every":"1h30m"`}},
 		{"ember.board", `{"from":"soon"}`, []string{`invalid: invalid argument: from: use a local date (YYYY-MM-DD)`}},
 		{"ember.board", `{"from":"2026-10-02","to":"2026-10-01"}`, []string{`to: end date precedes start date`}},
 		{"ember.board", `{"limit":201}`, []string{`limit is at most 200`}},
-		{"ember.task", `{"id":"t-1"}`, []string{`{"id":"t-1"`, `"reportSummary":"Half"`, `"lastActivityAt":"1970-01-01T00:00:30Z"`}},
-		{"ember.task", `{"id":"t-2"}`, []string{`not-found: Ember has no task with the id "t-2"`}},
-		{"ember.task", `{"id":""}`, []string{`invalid: invalid argument: expected a task's id`}},
+		{"ember.task.get", `{"id":"t-1"}`, []string{`{"id":"t-1"`, `"report":{"status":"done","summary":"Half","createdAt":"1970-01-01T00:00:25Z"}`, `"lastActivityAt":"1970-01-01T00:00:30Z"`}},
+		{"ember.task.get", `{"id":"t-2"}`, []string{`not-found: Ember has no task with the id "t-2"`}},
+		{"ember.task.get", `{"id":""}`, []string{`invalid: invalid argument: expected a task's id`}},
 		{"ember.request.list", `{}`, []string{`{"items":[{"id":"q-1","title":"Ask","itemId":"i-1","taskIds":["t-1"],"followupIds":[],"decisionIds":[]}],"more":false}`}},
 		{"ember.request.list", `{"query":"second"}`, []string{`{"items":[{"id":"q-1"`}},
 		{"ember.request.list", `{"query":"nothing"}`, []string{`{"items":[],"more":false}`}},
@@ -158,19 +158,19 @@ func TestEmberReads(t *testing.T) {
 		{"ember.followup.list", `{"day":"Monday"}`, []string{`day: use YYYY-MM-DD, today or tomorrow`}},
 		{"ember.followup.list", `{"moveTo":"1969-12-01"}`, []string{`moveTo: the new time for f-1 would be in the past`}},
 		{"ember.request.messages", `{"query":" tea ","limit":1}`, []string{`"items":[{"itemId":"i-3"`, `"more":true`, `"next":"i-3"`}},
-		{"ember.request.messages", `{"query":"tea","limit":1,"after":"i-3"}`, []string{`{"items":[{"itemId":"i-1","at":"1970-01-01T00:00:10Z","text":"first TEA","attachments":[],"requestId":"q-1"}],"more":false}`}},
+		{"ember.request.messages", `{"query":"tea","limit":1,"after":"i-3"}`, []string{`{"items":[{"itemId":"i-1","createdAt":"1970-01-01T00:00:10Z","text":"first TEA","attachments":[],"requestId":"q-1"}],"more":false}`}},
 		{"ember.request.messages", `{"after":"i-7"}`, []string{"changed: ", "start again without after"}},
 		{"ember.request.messages", `{"from":"tomorrow"}`, []string{"invalid: ", "from"}},
 		{"ember.request.messages", `{"limit":201}`, []string{"limit is at most 200"}},
-		{"ember.recall", `{"query":"tea"}`, []string{`{"items":[{"at":"1970-01-01T00:00:20Z","kind":"task"`, `"state":"doing"`, `"more":false`, `"warning":"one is gone"`}},
-		{"ember.recall", `{"limit":1}`, []string{`{"items":[{"at":"1970-01-01T00:00:20Z","kind":"task"`, `"more":true,"next":"`}},
+		{"ember.recall", `{"query":"tea"}`, []string{`{"items":[{"createdAt":"1970-01-01T00:00:20Z","kind":"task"`, `"state":"doing"`, `"more":false`, `"warning":"one is gone"`}},
+		{"ember.recall", `{"limit":1}`, []string{`{"items":[{"createdAt":"1970-01-01T00:00:20Z","kind":"task"`, `"more":true,"next":"`}},
 		{"ember.recall", `{"after":"bm90IGEgY3Vyc29y"}`, []string{"invalid: ", "after is not a next"}},
 		{"ember.recall", `{"around":"none"}`, []string{"not-found: "}},
 		{"ember.recall", `{"around":"i-1","query":"tea"}`, []string{"around is in place of a search"}},
 		{"ember.memory.list", `{}`, []string{`{"items":[{"id":"m-1","kind":"project","text":"likes tea","date":"2026-12-01"}]}`}},
 		{"ember.task.versions", `{"id":"t-1"}`, []string{`{"items":[{"taskId":"t-1","version":2,"updatedAt":"1970-01-01T00:00:01.500Z","title":"One"}]}`}},
-		{"ember.archive.list", `{}`, []string{`{"items":[{"id":"A","at":"1970-01-01T00:00:02Z","messages":1}]}`}},
-		{"ember.archive.read", `{"id":"A"}`, []string{`{"items":[{"at":"1970-01-01T00:00:01Z","user":true,"text":"before"}],"more":true,"next":"1.A"}`}},
+		{"ember.archive.list", `{}`, []string{`{"items":[{"id":"A","archivedAt":"1970-01-01T00:00:02Z","messages":1}]}`}},
+		{"ember.archive.read", `{"id":"A"}`, []string{`{"items":[{"createdAt":"1970-01-01T00:00:01Z","user":true,"text":"before"}],"more":true,"next":"1.A"}`}},
 		{"ember.reset.review", `{}`, []string{`"messages":3`, `"blockers":[{"title":"Busy","detail":"a thread works","threadId":"s-w"}]`}},
 	} {
 		got := told(m.ReadArtifactResource(t.Context(), tc.op, tc.args))
@@ -189,13 +189,13 @@ func TestEmberKeepsThreadsOut(t *testing.T) {
 	m := manager(t, d)
 	everyone, hers, users := []string{"", "s-other", emberThread}, []string{"", emberThread}, []string{""}
 	for op, want := range map[string][]string{
-		"ember.status": everyone, "ember.board": everyone, "ember.task": everyone,
+		"ember.status": everyone, "ember.board": everyone, "ember.task.get": everyone,
 		"ember.request.list": hers, "ember.request.messages": hers, "ember.followup.list": hers, "ember.recall": hers, "ember.memory.list": hers,
 		"ember.task.versions": hers, "ember.task.version": hers, "ember.task.version.file": hers,
 		"ember.archive.list": users, "ember.archive.read": users, "ember.reset.review": users,
 	} {
 		args := map[string]string{
-			"ember.task": `{"id":"t-1"}`, "ember.task.versions": `{"id":"t-1"}`, "ember.task.version": `{"id":"t-1","version":2}`,
+			"ember.task.get": `{"id":"t-1"}`, "ember.task.versions": `{"id":"t-1"}`, "ember.task.version": `{"id":"t-1","version":2}`,
 			"ember.task.version.file": `{"id":"t-1","version":2,"path":"a"}`, "ember.archive.read": `{"id":"A"}`,
 		}[op]
 		var got []string
@@ -292,7 +292,7 @@ func TestEmberWatches(t *testing.T) {
 		d.Bus = bus.New()
 		f.bus = d.Bus
 		m := manager(t, d)
-		board, task, list := watches(t, m, "ember.board", `{}`), watches(t, m, "ember.task", `{"id":"t-1"}`), watches(t, m, "ember.request.list", `{}`)
+		board, task, list := watches(t, m, "ember.board", `{}`), watches(t, m, "ember.task.get", `{"id":"t-1"}`), watches(t, m, "ember.request.list", `{}`)
 		messages, versions, memories := watches(t, m, "ember.request.messages", `{}`), watches(t, m, "ember.task.versions", `{"id":"t-1"}`), watches(t, m, "ember.memory.list", `{}`)
 		for _, w := range []watchOf{board, task, list, messages, versions, memories} {
 			w.want("at first", "{")

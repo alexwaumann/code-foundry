@@ -13,7 +13,7 @@ const commands = [
   cmd("plugin.secret.delete", "Delete Plugin Secret", "Plugin"),
   cmd("pr.refresh", "Refresh Pull Request", "Pull Request"),
   cmd("pr.fix", "Fix Pull Request Findings", "Pull Request"),
-  cmd("settings.path", "Settings File Path", "Settings"),
+  cmd("settings.file", "Settings File Path", "Settings"),
   cmd("view.help", "Keyboard Shortcuts and Help", "View", ["cmd+/"]),
   cmd("view.settings", "Settings", "View", ["cmd+,"]),
   cmd("view.panel.expand", "Expand Side Panel", "View"),

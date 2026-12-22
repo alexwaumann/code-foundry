@@ -951,7 +951,7 @@ export const commands: AreaCommands = (w) => {
     verb("thread.snooze.events", {
       run: async (_c, a) => {
         const m = create(SnoozeEventsResponseSchema, B.snoozeEvents(w, a.id ?? ""));
-        return result(snoozeEventsText(m), await readFor(w, "thread.snooze-events", { id: a.id ?? "" }));
+        return result(snoozeEventsText(m), await readFor(w, "thread.snooze.events", { id: a.id ?? "" }));
       },
     }),
     verb("thread.unread", {

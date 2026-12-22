@@ -148,7 +148,7 @@ func TestRenderPagesSkill(t *testing.T) {
 			args[c.GetName()] = append(args[c.GetName()], a.GetName())
 		}
 	}
-	for _, v := range []string{"thread.get", "thread.list", "usage.show", "pr.checks", "settings.get"} {
+	for _, v := range []string{"thread.get", "thread.list", "thread.usage", "pr.checks", "settings.get"} {
 		if !readOnly[v] || !strings.Contains(body, v) {
 			t.Errorf("%s is named as a read but is not read-only (or not named)", v)
 		}

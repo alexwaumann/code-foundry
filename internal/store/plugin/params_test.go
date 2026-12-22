@@ -52,7 +52,7 @@ func TestOldParamNamesRefused(t *testing.T) {
 	e.waitState("old", plugin.StateRunning)
 	// The two come in either order: the host's warning and the plugin's report of its answer.
 	for _, want := range []string{
-		`host warn dropped: context/set has no field "threadId" in protocol 2`,
+		`host warning dropped: context/set has no field "threadId" in protocol 2`,
 		fmt.Sprintf(`thread/create: code %d: thread/create has no field "projectId" in protocol 2`, pluginsdk.CodeInvalidParams),
 	} {
 		e.waitLog("old", want)

@@ -129,7 +129,7 @@ function verbs(world: LayoutVerbsWorld): Entry[] {
   // message (the CLI's only, "(nothing changed)" when the op changed nothing).
   const fromUser = callerIsUser;
   const wantsFocus = (c: UiContext | undefined, a: Record<string, string>) => (givenArg(c, "focus") ? a.focus === "true" : fromUser(c));
-  const IMPLICIT = "from inside a thread, name the thread (--id): the user's focused thread is not yours to act on; `code-foundry layout show` lists the ids";
+  const IMPLICIT = "from inside a thread, name the thread (--id): the user's focused thread is not yours to act on; `code-foundry layout get` lists the ids";
   const implicitThread = (c: UiContext | undefined, a: Record<string, string>) => {
     if ((!a.id || !givenArg(c, "id")) && !fromUser(c)) refuse(IMPLICIT);
   };

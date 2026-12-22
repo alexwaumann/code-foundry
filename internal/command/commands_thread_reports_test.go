@@ -179,7 +179,7 @@ func TestThreadReportsJSON(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := `{"items":[{"id":"s-1","name":"a","status":"attention","report":{"status":"done","summary":"ok","data":{"n":1},"at":"2026-10-18T09:30:00Z"},` +
+	want := `{"items":[{"id":"s-1","name":"a","status":"attention","report":{"status":"done","summary":"ok","data":{"n":1},"createdAt":"2026-10-18T09:30:00Z"},` +
 		`"createdByThreadId":"s-0","labels":["x"],"costUsd":0},` +
 		`{"id":"s-2","status":"busy","labels":[],"costUsd":0}],"more":false,"total":2}`
 	if js != want {

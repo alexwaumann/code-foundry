@@ -359,7 +359,7 @@ func TestEmberTaskDoneBranch(t *testing.T) {
 			if err != nil {
 				return
 			}
-			show, err := reg.Invoke(context.Background(), command.Context{}, "ember.task.show", map[string]string{"id": "t-00000001"})
+			show, err := reg.Invoke(context.Background(), command.Context{}, "ember.task.get", map[string]string{"id": "t-00000001"})
 			if err != nil || !strings.Contains(show.Message, "\nbranch: cf/readme") || show.JSON.(pageapi.EmberTaskSummary).Branch != "cf/readme" {
 				t.Errorf("show = %q, %v", show.Message, err)
 			}

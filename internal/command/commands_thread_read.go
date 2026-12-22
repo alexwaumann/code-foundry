@@ -12,11 +12,10 @@ import (
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
-// thread.read (docs/notes/agents-5-cli.md): a lighter thread.items for an agent reading
-// another thread. The daemon pages (ListThreadItemsRequest.query), so a long
-// conversation is not sent whole. A separate command rather than thread.items with more
-// args: its defaults differ (the last 20 items, not all) and so does its JSON (a page
-// with before and after).
+// thread.read (docs/notes/agents-5-cli.md): a conversation as an agent reads it, a log that
+// says what happened with a page of its latest items. The daemon pages
+// (ListThreadItemsRequest.query), so a long conversation is not sent whole. It is not
+// thread.transcript, which gives a page all of a transcript to draw.
 
 // ThreadReadPage is thread.read's --json: the items it printed, and where to read on. Like
 // thread.transcript it is read both ways.
@@ -46,7 +45,7 @@ func threadRead(b ThreadBackend, idArg ArgSpec) Command {
 		NoPalette: true,
 		ReadOnly:  true,
 		Title:     "Read Thread",
-		Description: "Print a thread's latest items as a log, like thread.items, or those before or after an item. " +
+		Description: "Print a thread's latest items as a readable log, or those before or after an item. " +
 			"--json: {items, before, after, mark}.",
 		Category:     "Thread",
 		NoKeybinding: true,

@@ -16,7 +16,7 @@ Ember is the user's resident agent, with a board of tasks and a thread to work o
 | --- | --- | --- | --- |
 | "ember.status" | `{}` | yes | `enabled`, `threadId` of its chat, `contextTokens`, `consolidating`, `counts` of tasks by state. |
 | "ember.board" | `{ from?, to?, limit? }` | yes | `items`: the open tasks and those closed today, or on the days `from` to `to` (YYYY-MM-DD), each with its `state`, `outcome` and the `thread` that works on it. `more`: closed ones are left out; `total` counts all. And `timers`. |
-| "ember.task" | `{ id }` | yes | One task, with the same fields. |
+| "ember.task.get" | `{ id }` | yes | One task, with the same fields. |
 | "ember.request.list" | `{ query?, from?, to?, limit? }` | yes | `items`: what the user asked for, with `taskIds`, newest first; `more`. |
 | "ember.request.messages" | `{ query?, from?, to?, limit?, after? }` | yes | `items`: the messages of the user to Ember, newest first; `more`, and `next` to give as `after` for the older ones. |
 | "ember.followup.list" | `{ state?, project?, title?, day?, from?, to?, zone?, … }` | yes | `followUps` that Ember does at a set time, in `zone`, and `proposals` that wait for the user. |
@@ -31,7 +31,7 @@ Ember is the user's resident agent, with a board of tasks and a thread to work o
 
 - The board is kept when Ember is off. `enabled` of "ember.status" says which it is.
 - A thread that works moves its task's `thread.lastActivityAt` all the time, so select what you
-  show: `["tasks.id", "tasks.title", "tasks.state", "tasks.thread.status"]`.
+  show: `["items.id", "items.title", "items.state", "items.thread.status"]`.
 - `unclosed` on an open task means that only Ember has to act: its thread has reported
   ("report"), or all its pieces are closed ("pieces").
 - After a reset `resetId` of "ember.status" is another one: drop what you kept from before.
@@ -43,7 +43,7 @@ Ember is the user's resident agent, with a board of tasks and a thread to work o
 | Name | Arguments | Watch | Data |
 | --- | --- | --- | --- |
 | "search.recent" | `{}` | yes | `items`: the last 50, newest first. |
-| "search.get" | `{ id }` | yes | One: `query`, `status`, the agent's `steps`, `hits` and `answer`. |
+| "search.get" | `{ id }` | yes | One: `query`, `state`, the agent's `steps`, `hits` and `answer`. |
 | "search.activity" | `{}` | yes | `running`, `runningId`, and `unseenId` of a result that waits for the user. |
 
 Watch "search.get" to follow an agent as it searches. It tells of every step, at most ten times

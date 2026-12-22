@@ -55,11 +55,6 @@ type ThreadResponded struct {
 	Pending []pageapi.PendingRequest `json:"pending" doc:"What the thread still waits for you to answer, as thread.pending gives it, the oldest first."`
 }
 
-// ThreadItemList is thread.items' --json.
-type ThreadItemList struct {
-	Items []pageapi.TranscriptItem `json:"items" doc:"The whole conversation, oldest first."`
-}
-
 // ThreadRestarted is thread.restart's --json.
 type ThreadRestarted struct {
 	Thread    pageapi.ThreadSummary `json:"thread"`

@@ -198,7 +198,7 @@ for _, issue := range res.Issues { h.Log().Warn("environment", "issue", issue) }
   thread, and `res.Issues` says so.
 - What breaks a rule is dropped with an issue in `res.Issues`; the rest applies
   (`res.Applied`). Plugins apply in name order: a variable an earlier plugin sets is
-  dropped from a later one, with an issue. `code-foundry plugin env <name>` shows the
+  dropped from a later one, with an issue. `code-foundry plugin environment <name>` shows the
   result (variable names, never their values).
 - A new thread waits up to 2 s for a plugin that is still starting, if its manifest says
   `"sessionEnv": true`, so push early in Init.

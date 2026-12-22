@@ -65,6 +65,8 @@ type SearchQuery struct {
 	Subagents SearchScope
 	// Owned are the threads a plugin owns.
 	Owned SearchScope
+	// Owner: only the threads with this owner, as ListOptions.Owner, whatever Owned says.
+	Owner string
 	// ProjectIDs: only threads whose project set has one of these (ids, names, or paths
 	// inside a project); none: every project, and threads without one.
 	ProjectIDs []string
@@ -201,7 +203,8 @@ func (m *Manager) searchScope(snap *Snapshot, q SearchQuery) (map[string]Thread,
 	out := map[string]Thread{}
 	for _, t := range snap.Threads {
 		switch {
-		case !q.Owned.has(t.Owner != ""),
+		case q.Owner != "" && !ListOptions{Owner: q.Owner}.ownerMatches(t.Owner),
+			q.Owner == "" && !q.Owned.has(t.Owner != ""),
 			!q.Children.has(!t.InSidebar(exists)),
 			len(set) > 0 && !slices.ContainsFunc(t.ProjectIDs, func(id string) bool { return slices.Contains(set, id) }):
 			continue

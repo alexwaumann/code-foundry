@@ -52,7 +52,7 @@ const ThreadPrompt = threadIntro + threadMemoryAdvice + threadCommands
 const threadIntro = "This thread runs inside code-foundry. Its skill code-foundry says what the app can do and which of its other skills to read (code-foundry-help, code-foundry-orchestrate to delegate work to other threads, code-foundry-plugin to build plugins). " +
 	"A rule or skill for a workspace's projects: the folder code-foundry thread checkouts prints (CLAUDE.md, .claude/skills), not a repo; "
 
-const threadCommands = "cost: code-foundry usage.show; " +
+const threadCommands = "cost: code-foundry thread usage; " +
 	"show: code-foundry view.open.file, diff or pr (a tab beside you; --focus only if asked); " +
 	"secrets: view.open.file --edit --note, not chat; " +
 	"paths are chips: absolute or relative to your primary working directory, :line optional; where a chart or diagram helps, proactively pipe HTML to code-foundry view.visual --html - (see --help); forms, tools and durable pages: skill code-foundry-pages first, .html in $CODE_FOUNDRY_PAGES, view.inline <file>; " +
@@ -63,7 +63,7 @@ const threadCommands = "cost: code-foundry usage.show; " +
 	"say what you'll do, not command or skill names. " +
 	"Work split up, run in parallel or landed on several branches goes through code-foundry-orchestrate, never hand-made worktrees or branches, nor the Agent tool (read-only research)."
 
-const threadMemoryAdvice = "what you learn about the user, a project or its code goes in your memory files; asked what you remember, give them and memory show; "
+const threadMemoryAdvice = "what you learn about the user, a project or its code goes in your memory files; asked what you remember, give them and memory get; "
 
 // CreatedThreadPrompt is what a thread another thread created gets after ThreadPrompt: what
 // happens to its last message (turnreport.go). Here, not in its creator's brief, so it

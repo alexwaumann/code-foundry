@@ -248,7 +248,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     kind: "read", watch: true, prefetch: true, needs: "", args: {},
     argsLimit: 8192,
   }],
-  ["ember.task", {
+  ["ember.task.get", {
     kind: "read", watch: true, prefetch: true, needs: "", args: {
       id: { type: "string", required: true },
     },
@@ -882,7 +882,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     kind: "read", watch: true, prefetch: true, needs: "", args: {
       query: { type: "string", required: false },
       kind: { type: "string", required: false, values: ["plugin", "skill"] },
-      tier: { type: "string", required: false, values: ["public", "enterprise", "community"] },
+      tier: { type: "string", required: false, values: ["enterprise", "community"] },
       limit: { type: "number", required: false, min: 1 },
       after: { type: "string", required: false },
     },
@@ -905,7 +905,9 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     argsLimit: 8192,
   }],
   ["terminal.list", {
-    kind: "read", watch: true, prefetch: true, needs: "", args: {},
+    kind: "read", watch: true, prefetch: true, needs: "", args: {
+      plugin: { type: "string", required: false },
+    },
     argsLimit: 8192,
   }],
   ["terminal.new", {
@@ -1089,13 +1091,13 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
       projects: { type: "strings", required: false },
       children: { type: "string", required: false, values: ["include", "only"] },
       subagents: { type: "string", required: false, values: ["include", "only"] },
-      owned: { type: "string", required: false, values: ["include", "only"] },
+      plugin: { type: "string", required: false },
       limit: { type: "number", required: false, min: 1 },
       perThread: { type: "number", required: false, min: 1 },
     },
     argsLimit: 8192,
   }],
-  ["thread.snooze-events", {
+  ["thread.snooze.events", {
     kind: "read", watch: false, needs: "", args: {
       id: { type: "string", required: true },
     },

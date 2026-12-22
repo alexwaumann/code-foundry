@@ -626,7 +626,7 @@ export function removedWaitResult(r: RemovedThread, what: string): InvokeResult 
 }
 
 /**
- * removedError: thread.get's, thread.wait's, thread.send's, thread.read's and thread.items' answer
+ * removedError: thread.get's, thread.wait's, thread.send's and thread.read's answer
  * for a removed thread: not found (exit 1), with what is known of it.
  */
 export function removedError(r: RemovedThread, what: string): CommandError {
@@ -728,7 +728,7 @@ function currentCheckout(list: readonly ThreadCheckoutDetails[], cwd: string): n
 export function formatCheckouts(id: string, l: ThreadCheckoutList, cwd: string): string {
   let out = "";
   let mode = "each project in its own checkout";
-  const made = l.checkouts.find((c) => c.worktreeMode === true && Boolean(c.createdBranch));
+  const made = l.checkouts.find((c) => c.createdWorktree === true && Boolean(c.createdBranch));
   if (made) mode = `worktrees made for branch ${made.createdBranch ?? ""}`;
   if (!l.checkouts.some((c) => c.primary === true) && l.workspaceDir) mode += `; runs in its workspace's folder ${l.workspaceDir}`;
   out += `thread ${id}: ${mode}\n`;

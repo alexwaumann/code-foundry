@@ -273,6 +273,9 @@
         "whyUnavailable"
       ]
     },
+    "editor.list": {
+      "noKeybinding": true
+    },
     "ember.archive.list": {
       "noKeybinding": true,
       "internal": "window"
@@ -392,6 +395,14 @@
         }
       }
     },
+    "ember.request.get": {
+      "noKeybinding": true,
+      "args": {
+        "id": {
+          "required": true
+        }
+      }
+    },
     "ember.request.link": {
       "noKeybinding": true,
       "args": {
@@ -408,14 +419,6 @@
     },
     "ember.request.messages": {
       "noKeybinding": true
-    },
-    "ember.request.show": {
-      "noKeybinding": true,
-      "args": {
-        "id": {
-          "required": true
-        }
-      }
     },
     "ember.reseed": {
       "noKeybinding": true
@@ -471,6 +474,15 @@
         }
       }
     },
+    "ember.task.get": {
+      "noKeybinding": true,
+      "args": {
+        "id": {
+          "required": true,
+          "id": "emberTask"
+        }
+      }
+    },
     "ember.task.list": {
       "noKeybinding": true
     },
@@ -479,15 +491,6 @@
       "args": {
         "receipt": {
           "required": true
-        }
-      }
-    },
-    "ember.task.show": {
-      "noKeybinding": true,
-      "args": {
-        "id": {
-          "required": true,
-          "id": "emberTask"
         }
       }
     },
@@ -632,7 +635,7 @@
         }
       }
     },
-    "layout.show": {
+    "layout.get": {
       "noKeybinding": true,
       "args": {
         "space": {
@@ -662,10 +665,10 @@
       "confirmLabel": "Forget all",
       "noKeybinding": true
     },
-    "memory.remove": {
+    "memory.get": {
       "noKeybinding": true
     },
-    "memory.show": {
+    "memory.remove": {
       "noKeybinding": true
     },
     "notification.act": {
@@ -1020,7 +1023,7 @@
         }
       }
     },
-    "plugin.env": {
+    "plugin.environment": {
       "noKeybinding": true
     },
     "plugin.install": {
@@ -1152,22 +1155,6 @@
         "thread": {
           "context": "thread",
           "id": "thread"
-        }
-      }
-    },
-    "plugin.terminals": {
-      "noKeybinding": true,
-      "args": {
-        "name": {
-          "required": true
-        }
-      }
-    },
-    "plugin.threads": {
-      "noKeybinding": true,
-      "args": {
-        "name": {
-          "required": true
         }
       }
     },
@@ -1733,10 +1720,10 @@
         }
       }
     },
-    "settings.get": {
+    "settings.file": {
       "noKeybinding": true
     },
-    "settings.path": {
+    "settings.get": {
       "noKeybinding": true
     },
     "settings.reset": {
@@ -1759,9 +1746,6 @@
           "allowEmpty": true
         }
       }
-    },
-    "skill.browse": {
-      "noKeybinding": true
     },
     "skill.disable": {
       "confirm": "Disable {name}? Threads that are running keep it until they restart. New threads pick this up at once.",
@@ -1798,6 +1782,9 @@
           "required": true
         }
       }
+    },
+    "skill.search": {
+      "noKeybinding": true
     },
     "skill.setup": {
       "computed": [
@@ -2177,6 +2164,16 @@
         }
       }
     },
+    "theme.get": {
+      "noKeybinding": true,
+      "args": {
+        "id": {
+          "required": true,
+          "enumFunc": true,
+          "enumMiss": true
+        }
+      }
+    },
     "theme.list": {
       "noKeybinding": true
     },
@@ -2220,16 +2217,6 @@
       "args": {
         "scheme": {
           "required": true
-        }
-      }
-    },
-    "theme.show": {
-      "noKeybinding": true,
-      "args": {
-        "theme": {
-          "required": true,
-          "enumFunc": true,
-          "enumMiss": true
         }
       }
     },
@@ -2443,19 +2430,6 @@
       }
     },
     "thread.interrupt": {
-      "computed": [
-        "when"
-      ],
-      "args": {
-        "id": {
-          "context": "thread",
-          "required": true,
-          "id": "thread"
-        }
-      }
-    },
-    "thread.items": {
-      "noKeybinding": true,
       "computed": [
         "when"
       ],
@@ -3180,6 +3154,18 @@
         }
       }
     },
+    "thread.usage": {
+      "noKeybinding": true,
+      "computed": [
+        "when"
+      ],
+      "args": {
+        "id": {
+          "context": "thread",
+          "id": "thread"
+        }
+      }
+    },
     "thread.wait": {
       "noKeybinding": true,
       "computed": [
@@ -3231,18 +3217,6 @@
     },
     "ui.presence": {
       "noKeybinding": true,
-      "args": {
-        "thread": {
-          "context": "thread",
-          "id": "thread"
-        }
-      }
-    },
-    "usage.show": {
-      "noKeybinding": true,
-      "computed": [
-        "when"
-      ],
       "args": {
         "thread": {
           "context": "thread",
@@ -3496,9 +3470,6 @@
           "required": true
         }
       }
-    },
-    "worktree.editors": {
-      "noKeybinding": true
     },
     "worktree.open.editor": {
       "computed": [

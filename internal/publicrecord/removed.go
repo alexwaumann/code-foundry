@@ -12,7 +12,7 @@ func Removed(m *v1.RemovedThread) pageapi.RemovedThread {
 		CostUSD: m.GetCostUsd(), Unpriced: m.GetUnpriced(), BudgetUSD: m.GetBudgetUsd(),
 	}
 	if m.GetReportStatus() != 0 {
-		gone.Report = &pageapi.ThreadReport{Status: Named[pageapi.ThreadReportStatus](m.GetReportStatus()), Summary: m.GetReportSummary(), Data: ReportData(m.GetReportData()), At: Time(m.GetReportAt())}
+		gone.Report = &pageapi.ThreadReport{Status: Named[pageapi.ThreadReportStatus](m.GetReportStatus()), Summary: m.GetReportSummary(), Data: ReportData(m.GetReportData()), CreatedAt: Time(m.GetReportAt())}
 	}
 	return gone
 }

@@ -25,14 +25,14 @@ class Calls(unittest.TestCase):
         cases = [
             ("code-foundry thread subscribe --at 2h", ["thread.subscribe --at 2h"]),
             ("code-foundry thread.subscribe --at 2h", ["thread.subscribe --at 2h"]),
-            ("cd x && code-foundry usage.show | head; code-foundry help thread.new", ["usage.show", "help.thread.new"]),
+            ("cd x && code-foundry thread usage | head; code-foundry help thread.new", ["thread.usage", "help.thread.new"]),
             # A plain positional word joins the verb: the tasks' regexes end in \\b, so it does no harm.
             ("/a/bin/code-foundry memory add \\\n  hello", ["memory.add.hello"]),
             ("git -C ~/code-foundry-x log; ls code-foundry-pages", []),
             ("cd code-foundry/ && ls", []),
             ("code-foundry view.inline /tmp/a.html --title x", ["view.inline /tmp/a.html --title x"]),
             ("cat > README.md <<'E'\nrun code-foundry plugin dev here\nE\ncode-foundry plugin list", ["plugin.list"]),
-            ("code-foundry memory add - <<E\ncode-foundry usage.show\nE", ["memory.add - <<E"]),
+            ("code-foundry memory add - <<E\ncode-foundry thread usage\nE", ["memory.add - <<E"]),
             ("echo 'see `code-foundry plugin dev`'", []),
         ]
         for command, want in cases:
@@ -66,7 +66,7 @@ class Run(unittest.TestCase):
             bash("code-foundry thread.bogus", "code-foundry: unknown command", True),
             bash("code-foundry thread new --bogus", "flag provided but not defined: -bogus\nRun `code-foundry help thread.new` for usage"),
             # Failed, but not the CLI's doing: the exit status is defaults'.
-            bash("code-foundry theme show x; defaults read y", "{}\nDomain y does not exist", True),
+            bash("code-foundry theme get x; defaults read y", "{}\nDomain y does not exist", True),
         ]
         r = score.score_run(self.task, items, [], FILES)
         self.assertEqual((len(r["failed"]), r["fetches"], r["wrong_turns"]), (3, 1, 4))

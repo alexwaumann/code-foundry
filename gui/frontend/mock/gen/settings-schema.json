@@ -1221,14 +1221,14 @@
       "enumValues": [
         "debug",
         "info",
-        "warn",
+        "warning",
         "error"
       ],
       "defaultValue": "info",
       "enumLabels": [
         "Debug",
         "Info",
-        "Warn",
+        "Warning",
         "Error"
       ],
       "page": "advanced",
@@ -2083,7 +2083,7 @@
     {
       "key": "keybindings.theme.duplicate",
       "title": "Duplicate Theme",
-      "description": "Copy a theme into your themes, to change it. The copy's id is <id>-copy (then -2, ...) and it records the theme it came from; print its file with theme show and save the changed file with theme save.",
+      "description": "Copy a theme into your themes, to change it. The copy's id is <id>-copy (then -2, ...) and it records the theme it came from; print its file with theme get and save the changed file with theme save.",
       "group": "keybindings",
       "type": "SETTING_TYPE_KEYBINDING",
       "placeholder": "theme.duplicate",

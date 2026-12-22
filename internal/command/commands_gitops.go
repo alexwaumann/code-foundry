@@ -120,7 +120,7 @@ func tailLines(s string, n int) string {
 }
 
 // RegisterGitOps registers git.fetch, git.pull, git.push, pr.create, pr.open,
-// worktree.open.editor, worktree.editors, worktree.reveal, and view.open.url.
+// worktree.open.editor, editor.list, worktree.reveal, and view.open.url.
 func RegisterGitOps(r *Registry, d GitOpsDeps) error {
 	b := d.Backend
 	if b == nil {
@@ -287,7 +287,7 @@ func RegisterGitOps(r *Registry, d GitOpsDeps) error {
 			Category:    "Worktree",
 			Keybindings: []string{"cmd+shift+o"},
 			Args: []ArgSpec{cwdWT, fileArg, {Name: "line", Type: Int, Description: "Line to open the file at (VS Code, Cursor, Windsurf, Zed, Sublime Text)"},
-				{Name: "app", Type: String, Description: "Open with this installed editor app instead: its bundle id (`worktree editors` lists them); --line is then ignored"}},
+				{Name: "app", Type: String, Description: "Open with this installed editor app instead: its bundle id (`editor list` lists them); --line is then ignored"}},
 			When: hasActiveWorktree,
 			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
 				if a.Int("line") < 0 {
@@ -300,7 +300,7 @@ func RegisterGitOps(r *Registry, d GitOpsDeps) error {
 			},
 		},
 		Command{
-			Name:         "worktree.editors",
+			Name:         "editor.list",
 			JSON:         reflect.TypeFor[pageapi.EditorListResult](),
 			NoIndex:      true,
 			NoPalette:    true,
@@ -310,15 +310,9 @@ func RegisterGitOps(r *Registry, d GitOpsDeps) error {
 			Category:     "Worktree",
 			NoKeybinding: true,
 			Args:         []ArgSpec{{Name: "refresh", Type: Bool, Description: "Look for installed apps again instead of using the list found earlier"}},
-			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
-				if a.Bool("refresh") {
-					// Look again; the read then has what was found.
-					if _, err := b.ListEditorApps(ctx, connect.NewRequest(&v1.ListEditorAppsRequest{Refresh: true})); err != nil {
-						return Result{}, err
-					}
-				}
+			Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
 				// One read, which the text shows and --json is.
-				list, err := readOperation[pageapi.EditorListResult](ctx, r, "editor.list", nil)
+				list, err := readOnce[pageapi.EditorListResult](ctx, r, uctx, "editor.list", a, nil)
 				if err != nil {
 					return Result{}, err
 				}
@@ -355,7 +349,7 @@ func RegisterGitOps(r *Registry, d GitOpsDeps) error {
 	)
 }
 
-// formatEditorApps is worktree.editors' table.
+// formatEditorApps is editor.list's table.
 func formatEditorApps(apps []pageapi.EditorApp) string {
 	if len(apps) == 0 {
 		return "no known editor app found in /Applications or ~/Applications"

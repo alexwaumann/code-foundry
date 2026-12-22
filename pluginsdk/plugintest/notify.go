@@ -28,18 +28,18 @@ import (
 // (NotificationWithdrawals), and acts as the user would (DismissNotification,
 // PressAction).
 
-// Notification statuses as the fake reports them (NotifyResult.Status).
+// Notification states as the fake reports them (NotifyResult.State).
 const (
-	// StatusShown: it is in the bell.
-	StatusShown pageapi.NotificationStatus = "shown"
-	// StatusScheduled: it waits for its ShowAt.
-	StatusScheduled pageapi.NotificationStatus = "scheduled"
-	// StatusDismissed: the user closed it.
-	StatusDismissed pageapi.NotificationStatus = "dismissed"
-	// StatusResolved: the user pressed a button that closes it.
-	StatusResolved pageapi.NotificationStatus = "resolved"
-	// StatusWithdrawn: the plugin withdrew it.
-	StatusWithdrawn pageapi.NotificationStatus = "withdrawn"
+	// StateShown: it is in the bell.
+	StateShown pageapi.NotificationState = "shown"
+	// StateScheduled: it waits for its ShowAt.
+	StateScheduled pageapi.NotificationState = "scheduled"
+	// StateDismissed: the user closed it.
+	StateDismissed pageapi.NotificationState = "dismissed"
+	// StateResolved: the user pressed a button that closes it.
+	StateResolved pageapi.NotificationState = "resolved"
+	// StateWithdrawn: the plugin withdrew it.
+	StateWithdrawn pageapi.NotificationState = "withdrawn"
 )
 
 // PostedNotification is one post the plugin made: by notification/post, or attached to a
@@ -74,12 +74,12 @@ type noteState struct {
 }
 
 type noteRec struct {
-	id     string
-	n      pluginsdk.Notification
-	status pageapi.NotificationStatus
+	id    string
+	n     pluginsdk.Notification
+	state pageapi.NotificationState
 }
 
-func (r *noteRec) active() bool { return r.status == StatusShown || r.status == StatusScheduled }
+func (r *noteRec) active() bool { return r.state == StateShown || r.state == StateScheduled }
 
 // Notifications returns every post the plugin made, refused ones too, in order.
 func (h *Host) Notifications() []PostedNotification {
@@ -89,16 +89,16 @@ func (h *Host) Notifications() []PostedNotification {
 }
 
 // Notification returns the plugin's notification with key as the bell has it now, and
-// its status (StatusShown, StatusScheduled, StatusDismissed, StatusResolved or
-// StatusWithdrawn).
-func (h *Host) Notification(key string) (pluginsdk.Notification, pageapi.NotificationStatus, bool) {
+// its state (StateShown, StateScheduled, StateDismissed, StateResolved or
+// StateWithdrawn).
+func (h *Host) Notification(key string) (pluginsdk.Notification, pageapi.NotificationState, bool) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	r, ok := h.notes.byKey[key]
 	if !ok {
 		return pluginsdk.Notification{}, "", false
 	}
-	return r.n, r.status, true
+	return r.n, r.state, true
 }
 
 // ActiveNotifications returns the plugin's shown and scheduled notifications, by key.
@@ -138,9 +138,9 @@ func (h *Host) DismissNotification(key string) error {
 		case !ok:
 			err = fmt.Errorf("plugintest: no notification with key %q", key)
 		case !r.active():
-			err = fmt.Errorf("plugintest: notification %q is %s", key, r.status)
+			err = fmt.Errorf("plugintest: notification %q is %s", key, r.state)
 		default:
-			r.status = StatusDismissed
+			r.state = StateDismissed
 		}
 	})
 	return err
@@ -186,7 +186,7 @@ func (h *Host) PressAction(ctx context.Context, key string, index int) (pluginsd
 		h.record(func() {
 			// Resolve what was pressed, not content the plugin posted meanwhile.
 			if cur := h.notes.byKey[key]; cur != nil && cur.active() && sameNote(cur.n, n) {
-				cur.status = StatusResolved
+				cur.state = StateResolved
 			}
 		})
 	}
@@ -214,7 +214,7 @@ func (h *Host) handleNotifications(_ context.Context, method string, params json
 		h.record(func() {
 			h.notes.withdrawn = append(h.notes.withdrawn, p.Key)
 			if r := h.notes.byKey[p.Key]; r != nil && r.active() {
-				r.status, gone = StatusWithdrawn, true
+				r.state, gone = StateWithdrawn, true
 			}
 		})
 		return pluginsdk.NotificationWithdrawResult{Withdrawn: gone}, true, nil
@@ -267,9 +267,9 @@ func (h *Host) applyNote(n pluginsdk.Notification, fire bool) pluginsdk.NotifyRe
 	}
 	n.Key = key
 	due := n.ShowAt.IsZero() || !n.ShowAt.After(time.Now())
-	arrive := StatusShown
+	arrive := StateShown
 	if !due {
-		arrive = StatusScheduled
+		arrive = StateScheduled
 	}
 	var res pluginsdk.NotifyResult
 	h.record(func() {
@@ -280,29 +280,29 @@ func (h *Host) applyNote(n pluginsdk.Notification, fire bool) pluginsdk.NotifyRe
 		switch {
 		case !ok:
 			h.notes.next++
-			r = &noteRec{id: fmt.Sprintf("n-%012d", h.notes.next), n: n, status: arrive}
+			r = &noteRec{id: fmt.Sprintf("n-%012d", h.notes.next), n: n, state: arrive}
 			h.notes.byKey[key] = r
 			res.Outcome = outcomeOf(arrive)
-		case sameNote(r.n, n) && r.status != StatusWithdrawn:
+		case sameNote(r.n, n) && r.state != StateWithdrawn:
 			res.Outcome = pluginsdk.NotifyUnchanged
 		case r.active():
 			r.n = n
 			res.Outcome = pluginsdk.NotifyUpdated
 			if !due {
-				r.status, res.Outcome = StatusScheduled, pluginsdk.NotifyScheduled
+				r.state, res.Outcome = StateScheduled, pluginsdk.NotifyScheduled
 			}
 		default: // closed: back as a new arrival
-			r.n, r.status = n, arrive
+			r.n, r.state = n, arrive
 			res.Outcome = outcomeOf(arrive)
 		}
-		res.ID, res.Key, res.Status = r.id, key, r.status
+		res.ID, res.Key, res.State = r.id, key, r.state
 		h.notes.posts = append(h.notes.posts, PostedNotification{Notification: n, Fire: fire, Result: res})
 	})
 	return res
 }
 
-func outcomeOf(status pageapi.NotificationStatus) pluginsdk.NotifyOutcome {
-	if status == StatusScheduled {
+func outcomeOf(state pageapi.NotificationState) pluginsdk.NotifyOutcome {
+	if state == StateScheduled {
 		return pluginsdk.NotifyScheduled
 	}
 	return pluginsdk.NotifyPosted

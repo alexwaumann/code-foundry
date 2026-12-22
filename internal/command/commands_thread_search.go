@@ -47,8 +47,8 @@ func threadSearch(r *Registry, b SearchBackend) Command {
 			{Name: "projects", Type: String, Repeatable: true, Description: "Only threads in these projects"},
 			inclusionArg("children", "Hidden child threads, else left out"),
 			inclusionArg("subagents", "Subagents' messages, else left out"),
-			inclusionArg("owned", "Plugins' threads, else left out"),
-			{Name: "all", Type: Bool, CLIOnly: true, Description: "All three of those too"},
+			{Name: "plugin", Type: String, Description: "Only the threads this plugin owns, or * for every plugin's (else left out)"},
+			{Name: "all", Type: Bool, CLIOnly: true, Description: "Children, subagents and plugins' threads too"},
 			{Name: "limit", Type: Int, Default: "50", Description: "Most hits (and names) shown, up to 500"},
 			{Name: "per-thread", Type: Int, Default: "5", Description: "Most hits per thread, up to 500"},
 		},
@@ -63,7 +63,7 @@ func threadSearch(r *Registry, b SearchBackend) Command {
 				return Result{}, InvalidArg("query", "query must have a word")
 			}
 			req := &v1.SearchThreadsRequest{Query: a.String("query"), ProjectIds: projectRefs(a.String("projects")),
-				Limit: int32(a.Int("limit")), PerThread: int32(a.Int("per-thread"))}
+				Owner: PluginOwner(a.String("plugin")), Limit: int32(a.Int("limit")), PerThread: int32(a.Int("per-thread"))}
 			for _, inc := range []struct {
 				name string
 				v    v1.SearchInclude

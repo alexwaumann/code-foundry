@@ -75,7 +75,7 @@ func TestPollsCfRun(t *testing.T) {
 	}{
 		{"a named callback that calls cf.run", `async function load() { await cf.run("thread.list") } setInterval(load, 5000)`, true},
 		{"an inline callback", `setInterval(async () => { draw(await cf.run("pr.checks", {number: 4})) }, 3000)`, true},
-		{"a callback calling a function that does", `const load = async () => { s = await cf.run("usage.show") }; setInterval(() => { load() }, 60000)`, true},
+		{"a callback calling a function that does", `const load = async () => { s = await cf.run("thread.usage") }; setInterval(() => { load() }, 60000)`, true},
 		{"useCallback", `const refresh = useCallback(async () => { set(await cf.run("thread.list")) }, []); useEffect(() => { const i = setInterval(refresh, 9000); return () => clearInterval(i) }, [])`, true},
 		{"a setTimeout loop", `function poll() { cf.run("pr.checks", {number: 4}).then(draw); setTimeout(poll, 5000) }`, true},
 		// Thread 2 of the pages trial: a ticker for "5m ago" labels in a page that archives from a click.

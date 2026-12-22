@@ -28,10 +28,10 @@ type SearchMode string
 
 func (SearchMode) Values() []string { return []string{"agent", "find"} }
 
-// SearchStatus is how an agent's search is.
-type SearchStatus string
+// SearchState is how an agent's search is.
+type SearchState string
 
-func (SearchStatus) Values() []string {
+func (SearchState) Values() []string {
 	return []string{"running", "done", "failed", "cancelled"}
 }
 
@@ -43,7 +43,7 @@ type SearchEntry struct {
 	Query            string       `json:"query" doc:"The question, or the text that was looked for."`
 	CreatedAt        time.Time    `json:"createdAt,omitzero"`
 	EndedAt          time.Time    `json:"endedAt,omitzero"`
-	Status           SearchStatus `json:"status,omitempty"`
+	State            SearchState  `json:"state,omitempty"`
 	Error            string       `json:"error,omitempty" doc:"Why it failed, or how it was cut short."`
 	Answer           string       `json:"answer,omitempty" doc:"Markdown, in which [2] stands for the hit with n 2."`
 	Hits             []SearchHit  `json:"hits" doc:"The messages that answer the question. One whose thread is gone is left out."`
@@ -68,18 +68,18 @@ func (SearchSpeaker) Values() []string {
 
 // SearchHit is a message that the agent found.
 type SearchHit struct {
-	N             int           `json:"n"`
-	ThreadID      string        `json:"threadId"`
-	ThreadName    string        `json:"threadName,omitempty" doc:"The thread's name now."`
-	Archived      bool          `json:"archived" doc:"The thread is archived now."`
-	ItemID        string        `json:"itemId"`
-	Ordinal       int           `json:"ordinal" doc:"The message's number in its thread."`
-	Speaker       SearchSpeaker `json:"speaker,omitempty"`
-	ItemCreatedAt time.Time     `json:"itemCreatedAt,omitzero"`
-	Quote         string        `json:"quote"`
-	Why           string        `json:"why"`
-	Opened        bool          `json:"opened"`
-	ReportedAt    time.Time     `json:"reportedAt,omitzero"`
+	N          int           `json:"n"`
+	ThreadID   string        `json:"threadId"`
+	ThreadName string        `json:"threadName,omitempty" doc:"The thread's name now."`
+	Archived   bool          `json:"archived" doc:"The thread is archived now."`
+	ItemID     string        `json:"itemId"`
+	Ordinal    int           `json:"ordinal" doc:"The message's number in its thread."`
+	Speaker    SearchSpeaker `json:"speaker,omitempty"`
+	CreatedAt  time.Time     `json:"createdAt,omitzero"`
+	Quote      string        `json:"quote"`
+	Why        string        `json:"why"`
+	Opened     bool          `json:"opened"`
+	ReportedAt time.Time     `json:"reportedAt,omitzero"`
 }
 
 // SearchStepKind is what a step does.
@@ -106,9 +106,9 @@ type SearchStep struct {
 
 // SearchActivityState is search.activity's result.
 type SearchActivityState struct {
-	Running      int          `json:"running" doc:"How many searches run."`
-	RunningID    string       `json:"runningId,omitempty" doc:"The newest of them."`
-	UnseenID     string       `json:"unseenId,omitempty" doc:"The one that ended last and that the user has not looked at."`
-	UnseenStatus SearchStatus `json:"unseenStatus,omitempty"`
-	UnseenHits   int          `json:"unseenHits"`
+	Running     int         `json:"running" doc:"How many searches run."`
+	RunningID   string      `json:"runningId,omitempty" doc:"The newest of them."`
+	UnseenID    string      `json:"unseenId,omitempty" doc:"The one that ended last and that the user has not looked at."`
+	UnseenState SearchState `json:"unseenState,omitempty"`
+	UnseenHits  int         `json:"unseenHits"`
 }

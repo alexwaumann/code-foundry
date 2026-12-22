@@ -1,6 +1,5 @@
 /**
- * The read-only conversation verbs: thread.items and thread.read
- * (internal/command/commands_thread.go, commands_thread_read.go), thread.prompts
+ * The read-only conversation verbs: thread.read (internal/command/commands_thread_read.go), thread.prompts
  * (commands_thread_prompts.go), thread.search (commands_thread_search.go) and
  * thread.commands (commands_slash.go), over the mock's ListItems, ListPrompts, Search and
  * slash command list, with the daemon's texts and JSON.
@@ -19,6 +18,7 @@ import { formatThreadItems, goTable, plural, type ItemInit } from "./format";
 import { orRemoved, plainResult } from "./rpc";
 import { readFor } from "../../readRegistry";
 import { transcriptItem } from "../../publicRecords";
+import { pluginOwner } from "../threadLifecycle";
 import { fields, trimSpace } from "../../goStrings";
 
 const hasThread = (ctx: { activeThreadId?: string } | undefined) => Boolean(ctx?.activeThreadId);
@@ -62,17 +62,6 @@ const firstLine = (s: string | undefined) => {
 
 export function readCommands(world: World): CommandEntry[] {
   return [
-    verb("thread.items", {
-      when: hasThread,
-      run: (_ctx, a) =>
-        orRemoved(() => {
-          const id = a.id ?? "";
-          world.thread(id);
-          const snap = world.logs.snapshotValue(id);
-          // ListItems' snapshot carries no subscriptions (only WatchThread's does).
-          return plainResult(formatThreadItems(id, snap.items, a.full === "true"), { items: snap.items.map((it) => transcriptItem(it, a.full === "true")) });
-        }),
-    }),
     verb("thread.read", {
       when: hasThread,
       run: (_ctx, a) =>
@@ -126,12 +115,13 @@ export function readCommands(world: World): CommandEntry[] {
         const projects = splitList(a.projects);
         const more: Record<string, unknown> = projects.length > 0 ? { projects } : {};
         for (const [name, inc] of INCLUDES) {
-          const how = a[name] || (a.all === "true" ? "include" : "");
+          const how = (name === "owned" ? "" : a[name]) || (a.all === "true" ? "include" : "");
           if (!how) continue;
           (how === "only" ? only : include).push(inc);
-          more[name] = how;
+          if (name !== "owned") more[name] = how;
         }
-        const res = searchThreads(world, create(SearchThreadsRequestSchema, { query, projectIds: projects, limit, perThread: per, include, only }));
+        if (a.plugin) more.plugin = a.plugin;
+        const res = searchThreads(world, create(SearchThreadsRequestSchema, { query, projectIds: projects, limit, perThread: per, include, only, owner: pluginOwner(a.plugin ?? "") }));
         return plainResult(formatSearch(res), await readFor(world, "thread.search", { query, limit, perThread: per, ...more }));
       },
     }),

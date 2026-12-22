@@ -9,7 +9,7 @@ import (
 	core "github.com/alexwaumann/code-foundry/internal/layout"
 )
 
-// writeThreads writes, for layout.show, what the layout stores per thread beside its tabs:
+// writeThreads writes, for layout.get, what the layout stores per thread beside its tabs:
 // its space (listed when it is not the default space, or with any of the rest), its quick
 // terminal open (or to open again as a fresh shell, after a snooze), its info card shown or
 // hidden when the user toggled it (thread.info), and the linked tabs it
