@@ -291,6 +291,42 @@ test("the sidebar row, the chat and the board panel share one WatchBoard stream"
   expect((await openStreams())["EmberService/WatchBoard"]).toBe(1);
 });
 
+// Which rows a card shows, their tree line as data and what Answer opens: src/lib/ember.test.ts and
+// src/components/ember/BoardSurface.test.tsx. Here, what only layout shows: the line meets each dot,
+// and in a narrow panel a thread's name keeps the room while its report gives way.
+test("the board's tree line runs under the dots, and a narrow panel cuts the report before the name", async ({ page }) => {
+  await enable();
+  await openApp(page);
+  await openChat(page);
+  await page.getByTestId("ember-board-toggle").click();
+  // The board panel at about 310px, beside the chat.
+  await page.setViewportSize({ width: 900, height: 900 });
+  const lead = board(page).locator('[data-testid="ember-task"][data-task="t-4c5d6e7f"]');
+  await expect(lead.getByTestId("ember-worker")).toHaveCount(4);
+  const geometry = await lead.evaluate((card) => {
+    const mid = (el: Element | null) => (el ? el.getBoundingClientRect().left + el.getBoundingClientRect().width / 2 : NaN);
+    const rows = [...card.querySelectorAll('[data-testid="ember-worker"]')];
+    return {
+      // The level 0 line under the card's icon; level 1 under the lead's dot.
+      icon: mid(card.querySelector("[data-icon]")),
+      lead: mid(rows[0]?.querySelector("[data-dot]") ?? null),
+      elbows: rows.map((r) => mid(r.querySelector("[data-elbow]")) - (r.querySelector("[data-elbow]")?.getBoundingClientRect().width ?? 0) / 2),
+      cut: rows.map((r) => {
+        const name = r.querySelector<HTMLElement>('[data-testid="ember-worker-title"]');
+        const meta = r.querySelector<HTMLElement>('[data-testid="ember-worker-meta"]');
+        return { name: name ? name.scrollWidth > name.clientWidth : false, meta: meta?.clientWidth ?? 0, report: meta?.className.includes("basis-0") ?? false };
+      }),
+      width: card.getBoundingClientRect().width,
+    };
+  });
+  expect(geometry.width).toBeLessThan(320);
+  expect(Math.abs((geometry.elbows[0] ?? 0) - geometry.icon)).toBeLessThanOrEqual(1);
+  for (const x of geometry.elbows.slice(1)) expect(Math.abs(x - geometry.lead)).toBeLessThanOrEqual(1);
+  // A name is cut only once its report is down to its least (min-w-10).
+  for (const row of geometry.cut) if (row.name && row.report) expect(row.meta).toBeLessThanOrEqual(40);
+  expect(geometry.cut.some((row) => row.name && row.report)).toBe(true);
+});
+
 // The Scheduled list and its ×: unit-tested in src/components/ember/BoardSurface.test.tsx.
 
 // A lead's team on the board, the row and the header: unit-tested in src/components/ember/BoardSurface.test.tsx,
