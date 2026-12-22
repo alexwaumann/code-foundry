@@ -455,38 +455,6 @@ func TestSessionPhrasesWithNothingToWrite(t *testing.T) {
 	}
 }
 
-// The clean-up model answers outside the store's lock, and its phrase lands before the
-// session's end.
-func TestSessionPhraseWaitsForCleanUpModel(t *testing.T) {
-	asked, answer := make(chan string, 1), make(chan struct{})
-	h := newHarness(t, setup{enabled: true, model: true, opts: func(o *dictation.Options) {
-		o.Prefs = func() dictation.Prefs { return dictation.Prefs{Spoken: dictate.Spoken{CleanUp: true}} }
-		o.CleanUp = func(_ context.Context, phrase string) (string, bool) {
-			asked <- phrase
-			<-answer
-			return "On Thursday.", true
-		}
-	}})
-	h.waitState(dictation.Ready)
-	id, err := h.store.Start(context.Background(), "c1")
-	if err != nil {
-		t.Fatal(err)
-	}
-	h.launcher.Last().Speak("On Tuesday, um, no, Thursday.")
-	if got := <-asked; got != "On Tuesday, no, Thursday." {
-		t.Errorf("the model was asked for %q", got)
-	}
-	h.store.ComposerTarget(true, false) // takes the lock
-	close(answer)
-	if err := h.store.Stop(context.Background(), id, true); err != nil {
-		t.Fatal(err)
-	}
-	want := []string{"On Thursday.", "ended:stopped"}
-	if got := phrasesAndEnd(h.sessionEvents(id)); !slices.Equal(got, want) {
-		t.Errorf("events %q, want %q", got, want)
-	}
-}
-
 func TestSessionPhrasesAndFlush(t *testing.T) {
 	for _, tc := range []struct {
 		name   string

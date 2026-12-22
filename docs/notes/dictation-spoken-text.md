@@ -13,17 +13,18 @@ Each has a file and a table of its own; `TestPipeline` has them together.
 | formatting | `spoken_formatting` (on) | "new line", "open quote", "question mark" | commands are gone before a step that reads prose, and a break or a quote ends what a later step reads |
 | fillers | `clean_up` (on) | "um", "uh"; then stutters | an "um" would stand between the words later steps look for |
 | vocabulary | (PR D) | a misheard term gets its spelling | the model and the code rules then see the right word |
-| model | `clean_up` | `Pipeline.Model`, nil today (PR G) | it reads whole words, so before a step that joins them |
-| code | `clean_up` | flags, cased names, `::`, paths | finds what the model left, or did not see |
+| code | `clean_up` | flags, cased names, `::`, paths | the model writes some of these half, and leaves what is code already |
+| model | `clean_up` | restarts, addresses, links, numbers, "you know" (`dictation-cleanup-model.md`) | what is left takes a guess |
 | symbols | `spoken_symbols` (off) | every "slash" and "comma" still a word | last, or it writes `foo:: bar` |
 
 * **The model may be missing.** `CleanUpModel` returns ok false when it is not downloaded, failed or
-  was too slow, and the text goes on with the rules alone. `CleanUpWait` (1 s) is its context's
-  deadline. The store passes it in with `dictation.Options.CleanUp`.
+  was too slow, and the text goes on with the rules alone. `CleanUpWait` (250 ms) is its deadline.
+* **The model starts every phrase as a sentence**, and Whisper knows better, having heard the phrase
+  before: `keepStart` takes that capital back.
 * **The store runs the pipeline outside its lock** (`Store.write`), since a model takes a while.
   Phrases keep their order, as one engine's events are handled one at a time, and a Stop waits for
-  them (`awaitEventsLocked`). That wait is `FlushWait`, 1.5 s for Whisper and the pipeline together:
-  a phrase that is later than that is lost, so a slow model needs it raised.
+  them (`awaitEventsLocked`) with a bound for each (`phraseWait`), apart from Whisper's `FlushWait`:
+  a late model costs its own answer and no words.
 * **Applied once, in the daemon**, so a composer, a paste and the CLI get the same text. The engine is
   not told, so Whisper's prompt tail stays what was really said.
 * **A phrase of fillers is no phrase**: the store emits nothing.
@@ -92,9 +93,9 @@ a guess without a model ("john at example.com" can be a person at a company), so
 * A sentence's capital is not the code's: `Foo colon colon bar.` is `foo::bar`. So `Vec::new` at the start
   of a sentence comes out as `vec::new`.
 
-Left to the model: "tilde slash", "at slash", "dash v", "double dash", "my underscore variable", e-mail
-addresses, links, "kebab case my component", `useState` without "camel case", restarts ("Tuesday, no,
-Thursday").
+Left to the model: e-mail addresses, links, `useState` without "camel case", restarts ("Tuesday, no wait,
+Thursday"). It writes "dash v" now and then, and does not write "tilde slash", "at slash", "double dash", "my
+underscore variable" or "kebab case my component".
 
 ## Verification
 
@@ -112,8 +113,9 @@ Thursday").
   With `clean_up` off the words came through as said. The daemon's log has lengths only.
 * **Not run live:** a human voice, a real microphone, and a paste into another app.
 
-Seen on the way, not touched: Whisper once looped on "open src slash main dot rs" (Daniel) and wrote
-`src.src.src...` as one word, which `collapseLoops` does not catch, since it compares words.
+Whisper once looped on "open src slash main dot rs" (Daniel) and wrote `src.src.src...` as one word.
+`collapseLoops` compared words; it now looks inside them too (`collapseJoined`), from five copies on,
+so `0.0.0.0` and `1,000,000,000,000,000` stay.
 
 # The first PR: spoken symbols, spoken formatting, Advanced (2026-11-04)
 

@@ -66,5 +66,29 @@ var Models = []Model{
 	},
 }
 
+// Archive is a model that comes as a zip and is used unpacked.
+type Archive struct {
+	Model
+	// Root is the one folder in the zip, which holds the model.
+	Root string
+}
+
+// CleanUpModel is Hex's clean-up tagger for Core ML (Apache-2.0; its base model, Ettin, is MIT:
+// scripts/THIRD-PARTY-NOTICES.txt).
+var CleanUpModel = Archive{
+	Model: Model{
+		Name:  "HexCleanupTagger-3-macos.zip",
+		Title: "Hex clean-up tagger 3",
+		Sources: []Source{
+			// Our copy first, as for Whisper; then where it came from. Both through gh.
+			{GitHub: &ReleaseAsset{Repo: "alexwaumann/code-foundry", Tag: "models-hex-cleanup-tagger-3", Asset: "HexCleanupTagger-3-macos.zip"}},
+			{GitHub: &ReleaseAsset{Repo: "anomalyco/hex", Tag: "model-cleanup-tagger-3", Asset: "HexCleanupTagger-3-macos.zip"}},
+		},
+		Size:   30444561,
+		SHA256: "7fe0c6d2d0330ad0ed7ceaf82c518cef4c04b12b28dfd12490a7dca9cdc1f603",
+	},
+	Root: "cleanup-v3",
+}
+
 // DefaultModel is the model the store downloads and loads.
 func DefaultModel() Model { return Models[0] }

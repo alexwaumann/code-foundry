@@ -706,7 +706,7 @@ var staticFields = slices.Concat([]Field{
 	},
 	{
 		Key: KeyDictationCleanUp, Group: GroupDictation, Page: PageDictation, Section: "dictation", DependsOn: KeyDictationEnabled, Type: Bool, Title: "Clean up what you say",
-		Description: "Leaves out “um”, “uh” and repeated words, and writes spoken code as code: “dash dash dry dash run” is --dry-run.",
+		Description: "Leaves out “um”, repeated words and what you take back (“Tuesday, no wait, Wednesday”), and writes e-mail addresses, links and spoken code as such: “dash dash dry dash run” is --dry-run.",
 		Default:     "true",
 		bind:        func(s *Settings) any { return &s.Dictation.CleanUp },
 	},

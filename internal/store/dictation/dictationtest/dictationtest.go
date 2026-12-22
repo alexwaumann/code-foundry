@@ -28,6 +28,9 @@ type Engine struct {
 	phrases  []string
 	failLoad error
 	loadGate chan struct{}
+	// cleanDir is the clean-up model's folder as told, cleanUp what answers for it.
+	cleanDir string
+	cleanUp  func(ctx context.Context, text string) (string, error)
 	// holdTails keeps a release's end from answering until FinishTail or another end.
 	holdTails bool
 	tail      chan struct{}
@@ -121,6 +124,26 @@ func (e *Engine) Call(ctx context.Context, method string, params, result any) er
 		for _, t := range phrases {
 			e.Emit(dictate.EventPhrase, dictate.PhraseEvent{Session: p.Session, Text: t})
 		}
+	case dictate.MethodCleanUpModel:
+		var p dictate.CleanUpModelParams
+		_ = json.Unmarshal(raw, &p)
+		e.mu.Lock()
+		e.cleanDir = p.Dir
+		e.mu.Unlock()
+	case dictate.MethodCleanUp:
+		var p dictate.CleanUpParams
+		_ = json.Unmarshal(raw, &p)
+		e.mu.Lock()
+		dir, clean := e.cleanDir, e.cleanUp
+		e.mu.Unlock()
+		if dir == "" || clean == nil {
+			return errors.New("the clean-up model is not loaded")
+		}
+		text, err := clean(ctx, p.Text)
+		if err != nil {
+			return err
+		}
+		return setResult(result, dictate.CleanUpResult{Text: text})
 	case dictate.MethodShutdown:
 		e.exit(nil)
 	}
@@ -221,6 +244,20 @@ func (e *Engine) SetFailLoad(err error) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	e.failLoad = err
+}
+
+// SetCleanUp sets what the clean-up model answers.
+func (e *Engine) SetCleanUp(f func(ctx context.Context, text string) (string, error)) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.cleanUp = f
+}
+
+// CleanUpDir is where the engine was told the clean-up model is ("" for none).
+func (e *Engine) CleanUpDir() string {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return e.cleanDir
 }
 
 // SetLoadGate holds every load until gate is closed (nil: no hold).

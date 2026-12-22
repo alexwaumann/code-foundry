@@ -48,7 +48,8 @@ const (
 	// only from the first frame, so a first press that waits on macOS's microphone
 	// prompt is not ended while the prompt is up.
 	FirstAudioWait = 2 * time.Minute
-	// FlushWait bounds how long Stop waits for the engine to finish a session.
+	// FlushWait bounds how long Stop waits for the engine to finish a session. What it hands
+	// over by then is written, however long that takes (phraseWait).
 	FlushWait = 1500 * time.Millisecond
 	// MaxRestarts is how many times a failed engine is restarted before Failed.
 	MaxRestarts = 3
@@ -265,8 +266,9 @@ type Options struct {
 	Client *http.Client
 	// Gh fetches a GitHub release source (default ExecGh{} with gh from PATH).
 	Gh GhRunner
-	// CleanUp is the clean-up model, a step of dictate.Pipeline. Nil: the rules alone.
-	CleanUp dictate.CleanUpModel
+	// CleanUpModel is downloaded beside Model for the pipeline's model step. With no name
+	// there is none, and the rules clean up alone.
+	CleanUpModel Archive
 	// Clock defaults to the real one.
 	Clock Clock
 	// Hardware defaults to ReadHardware.
@@ -350,6 +352,7 @@ type Store struct {
 	field     bool
 	access    *Accessibility
 	inputs    *Inputs
+	cleanUp   cleanUp
 	// changed is closed and replaced on every publish (Start waits on it).
 	changed chan struct{}
 }
@@ -390,6 +393,7 @@ func New(opts Options) *Store {
 	s.enabled = opts.Enabled()
 	s.prefs = opts.Prefs()
 	s.onDisk = s.modelOnDisk()
+	s.cleanUp.onDisk = s.cleanUpOnDisk()
 	s.publishLocked()
 	s.mu.Unlock()
 	s.wg.Go(s.loop)
@@ -589,7 +593,7 @@ func (s *Store) CancelDownload() Snapshot {
 }
 
 // RemoveModel cancels a download, stops the engine (ending a session) and deletes the
-// model and any partial download.
+// model, any partial download and the clean-up model.
 func (s *Store) RemoveModel() (Snapshot, error) {
 	s.CancelDownload()
 	s.mu.Lock()
@@ -608,6 +612,7 @@ func (s *Store) RemoveModel() (Snapshot, error) {
 			errs = append(errs, err)
 		}
 	}
+	errs = append(errs, s.removeCleanUp())
 	s.poke()
 	return s.Snapshot(), errors.Join(errs...)
 }
@@ -631,6 +636,7 @@ func (s *Store) loop() {
 		case <-s.kick:
 		}
 		s.reconcile()
+		s.reconcileCleanUp()
 	}
 }
 
@@ -803,7 +809,7 @@ func (s *Store) write(gen int, ev Event) SessionEvent {
 		s.mu.Unlock()
 		return SessionEvent{}
 	}
-	pipeline, before := dictate.Pipeline{Spoken: s.prefs.Spoken, Model: s.opts.CleanUp}, sess.written
+	pipeline, before := dictate.Pipeline{Spoken: s.prefs.Spoken, Model: s.cleanUpModelLocked()}, sess.written
 	s.mu.Unlock()
 	text := pipeline.Apply(s.ctx, p.Text, before)
 	s.log.Debug("dictation phrase", "chars", len(p.Text), "written", len(text), "infer_ms", p.InferMS)
@@ -921,7 +927,7 @@ func (s *Store) Start(ctx context.Context, clientID string) (string, error) {
 }
 
 // Stop ends the session. With flush the engine transcribes what it holds first, its
-// phrases published before the end (bounded by FlushWait), and the session ends
+// phrases published before the end (bounded by FlushWait and phraseWait), and the session ends
 // EndStopped; without flush it ends EndDiscarded. An unknown or ended session is not an
 // error.
 //
@@ -976,8 +982,8 @@ func (s *Store) stopSession(ctx context.Context, sessionID string, flush, tail b
 		if err := eng.Call(ectx, dictate.MethodEnd, params, nil); err != nil {
 			s.log.Warn("dictation session did not end cleanly", "session", sessionID, "err", err)
 		}
-		s.awaitEventsLocked(ectx, eng, eng.Enqueued())
 		cancel()
+		s.awaitEventsLocked(ctx, eng, eng.Enqueued())
 	}
 	sess.tailing = false
 	if s.session == sess {
@@ -999,7 +1005,7 @@ func (s *Store) toneMSLocked() int {
 // giveWayLocked is a second Stop: it cuts a tail short, then waits for the first Stop to end
 // sess, bounded by what that one may take. It unlocks mu.
 func (s *Store) giveWayLocked(ctx context.Context, sess *session) {
-	ctx, cancel := context.WithTimeout(ctx, FlushWait+dictate.TailWait)
+	ctx, cancel := context.WithTimeout(ctx, FlushWait+dictate.TailWait+phraseWait)
 	defer cancel()
 	if eng := s.eng; eng != nil && sess.tailing {
 		sess.tailing = false
@@ -1051,8 +1057,8 @@ func (s *Store) Audio(sessionID string, pcm []byte, rms float32) bool {
 }
 
 // awaitEventsLocked returns (holding mu) once the watcher has handled the first n
-// events of eng, eng stopped, or ctx ended: the phrases a flush sent before its reply
-// are published before the session's end.
+// events of eng, eng stopped, ctx ended, or phraseWait went by with none handled: the phrases
+// a flush sent before its reply are published before the session's end.
 func (s *Store) awaitEventsLocked(ctx context.Context, eng Engine, n uint64) {
 	s.mu.Lock()
 	for s.eng == eng && s.handled < n {
@@ -1060,6 +1066,10 @@ func (s *Store) awaitEventsLocked(ctx context.Context, eng Engine, n uint64) {
 		s.mu.Unlock()
 		select {
 		case <-ch:
+		case <-time.After(phraseWait):
+			s.log.Warn("a dictated phrase was not written in time")
+			s.mu.Lock()
+			return
 		case <-ctx.Done():
 			s.mu.Lock()
 			return

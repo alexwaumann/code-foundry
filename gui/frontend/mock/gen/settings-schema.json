@@ -733,7 +733,7 @@
     {
       "key": "dictation.clean_up",
       "title": "Clean up what you say",
-      "description": "Leaves out “um”, “uh” and repeated words, and writes spoken code as code: “dash dash dry dash run” is --dry-run.",
+      "description": "Leaves out “um”, repeated words and what you take back (“Tuesday, no wait, Wednesday”), and writes e-mail addresses, links and spoken code as such: “dash dash dry dash run” is --dry-run.",
       "group": "dictation",
       "type": "SETTING_TYPE_BOOL",
       "defaultValue": "true",
