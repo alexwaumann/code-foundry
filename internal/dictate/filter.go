@@ -2,6 +2,7 @@ package dictate
 
 import (
 	"regexp"
+	"slices"
 	"strings"
 	"unicode"
 )
@@ -75,6 +76,9 @@ func normalize(text string) string {
 // Whisper's decoder falls into such loops on noise and long silences.
 func collapseLoops(text string) string {
 	words := strings.Fields(text)
+	for i, w := range words {
+		words[i] = collapseJoined(w)
+	}
 	keys := make([]string, len(words))
 	for i, w := range words {
 		keys[i] = normalize(w)
@@ -107,6 +111,47 @@ func collapseLoops(text string) string {
 		words, keys = outW, outK
 	}
 	return strings.Join(words, " ")
+}
+
+// joinedLoop is how many copies in one word are a loop. People write four ("0.0.0.0").
+const joinedLoop = 5
+
+// collapseJoined is collapseLoops inside a word, where a loop's copies are joined by
+// punctuation: "src.src.src.src.src" is "src".
+func collapseJoined(word string) string {
+	var parts, seps []string // seps[i] follows parts[i]
+	for rest := word; rest != ""; {
+		n := strings.IndexFunc(rest, func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) })
+		if n < 0 {
+			n = len(rest)
+		}
+		part := rest[:n]
+		rest = rest[n:]
+		n = strings.IndexFunc(rest, func(r rune) bool { return unicode.IsLetter(r) || unicode.IsDigit(r) })
+		if n < 0 {
+			n = len(rest)
+		}
+		parts, seps = append(parts, part), append(seps, rest[:n])
+		rest = rest[n:]
+	}
+	for n := 1; n <= maxLoopN; n++ {
+		for i := 0; i+n*joinedLoop <= len(parts); i++ {
+			end := i + n // of the copies found so far
+			for end < len(parts) && parts[end] != "" && strings.EqualFold(parts[end], parts[end-n]) && (end == i+n || seps[end-1] == seps[end-1-n]) {
+				end++
+			}
+			// Digits alone are a number: "1,000,000,000,000,000".
+			if copies := (end - i) / n; copies >= joinedLoop && strings.ContainsFunc(strings.Join(parts[i:i+n], ""), unicode.IsLetter) {
+				last := i + (copies-1)*n
+				parts, seps = slices.Delete(parts, i, last), slices.Delete(seps, i, last)
+			}
+		}
+	}
+	var b strings.Builder
+	for i, p := range parts {
+		b.WriteString(p + seps[i])
+	}
+	return b.String()
 }
 
 func equalRun(a, b []string) bool {

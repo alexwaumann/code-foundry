@@ -1,6 +1,9 @@
 package dictate
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestCleanPhrase(t *testing.T) {
 	tests := []struct {
@@ -33,6 +36,16 @@ func TestCleanPhrase(t *testing.T) {
 		{"very very very very good", "very good"},
 		{"Thank you. Thank you. Thank you. Thank you.", ""},
 		{"the the cat", "the the cat"},
+		// A loop with no space in it.
+		{strings.Repeat("src.", 56) + "src", "src"},
+		{"Open " + strings.Repeat("src/", 9) + "main.rs.", "Open src/main.rs."},
+		{"Src-src-src-src-src-src, then", "src, then"},
+		{strings.Repeat("src.main.", 7) + "rs", "src.main.rs"},
+		{"ping 0.0.0.0 or 1.1.1.1", "ping 0.0.0.0 or 1.1.1.1"},
+		{"1,000,000,000,000,000,000 of them", "1,000,000,000,000,000,000 of them"},
+		{"no-no-no-no", "no-no-no-no"},
+		{"cd ../../../../../../lib", "cd ../../../../../../lib"},
+		{"-------- wait", "-------- wait"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.in, func(t *testing.T) {
