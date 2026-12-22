@@ -1,4 +1,4 @@
-import { memo, useCallback, useLayoutEffect, useMemo } from "react";
+import { createContext, memo, use, useCallback, useLayoutEffect, useMemo } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { ArrowDown, ArrowUp, CircleAlert, Focus, GitBranch, Layers2, RotateCcw, SquareKanban } from "lucide-react";
 import { ThreadMarkdown } from "@/components/thread/Code";
@@ -10,6 +10,7 @@ import type { TimelineBridge } from "@/components/thread/timelineBridge";
 import { Tip } from "@/components/ui/tooltip";
 import { useNow } from "@/lib/clock";
 import { buildEmberRows, clockTime, restartCuts, splitTaskLinks, type RestartRow } from "@/lib/ember";
+import { bubbleLayout, speakerOf, type BubbleLayout } from "@/lib/emberBubbles";
 import { buildEmberConversation, conversationItem, finishedTimes, type ConversationRow, type EmberConversation, type ResultLinks } from "@/lib/emberConversation";
 import { withFollowUps } from "@/lib/emberFollowUpJournal";
 import { sentTime } from "@/lib/format";
@@ -88,6 +89,20 @@ function useEmberConversation(threadId: string, working: boolean): EmberConversa
     [timeline, items, parents, anchors, finished, followUps, proposals]);
 }
 
+/** Each message's place in its group of bubbles (lib/emberBubbles), by row key. */
+const Bubbles = createContext<ReadonlyMap<string, BubbleLayout>>(new Map());
+
+/** The messages' times (they never change once written) and so their groups. */
+function useBubbles(threadId: string, rows: readonly ConversationRow[]): ReadonlyMap<string, BubbleLayout> {
+  const times = useThreadStore(
+    useShallow((s) => {
+      const log = s.logs[threadId];
+      return rows.map((r) => (speakerOf(r) && "id" in r ? log?.byId[r.id]?.createdAtMs ?? null : null));
+    }),
+  );
+  return useMemo(() => bubbleLayout(rows, new Map(rows.map((r, i) => [r.key, times[i] ?? null]))), [rows, times]);
+}
+
 /** A first guess of a row's height before it is measured (Timeline.tsx's estimate, for the rows Ember has). */
 function estimate(r: ConversationRow | undefined): number {
   switch (r?.type) {
@@ -132,26 +147,35 @@ function FocusLink({ id }: { id: string }) {
   );
 }
 
-/** Keep the thread's message renderers intact, including their actions, find and citation targets. */
+/**
+ * A message as a chat bubble: the user's on the right, Ember's on the left (ember-journal.css),
+ * with no byline. Who spoke and when stay in the accessible name; the time shows centred
+ * above the first message after a pause. The thread's message renderers stay intact,
+ * including their actions, find and citation targets.
+ */
 function JournalMessage({ row }: { row: Message }) {
   const { threadId } = useThreadCtx();
   const at = useThreadStore((s) => s.logs[threadId]?.byId[row.id]?.createdAtMs ?? null);
   const title = useEmberStore(({ board }) => row.request && board?.status.threadId === threadId && board.requests?.find((r) => r.itemId === row.id)?.title);
+  const layout = use(Bubbles).get(row.key);
   const reply = row.type === "text";
   return (
     <>
-      {title && <h3 className="flex min-w-0 items-center gap-2 pt-2 pb-4 text-label font-semibold text-cf-text">
+      {layout?.time != null && (
+        <div className="cf-ember-time text-caption-sm text-cf-text-muted tabular-nums" aria-hidden>
+          <time dateTime={new Date(layout.time).toISOString()}>{sentTime(layout.time)}</time>
+        </div>
+      )}
+      {title && <h3 className="flex min-w-0 items-center gap-2 pt-3 pb-1 text-label font-semibold text-cf-text">
         <Layers2 aria-hidden className="size-3.5 shrink-0 text-cf-text-muted" />
         <Tip label={title} whenTruncated><span className="truncate">{title}</span></Tip>
         <span className="h-px min-w-3 flex-1 bg-cf-divider" />
       </h3>}
-      <div className="cf-ember-entry text-body" data-speaker={reply ? "ember" : "you"} data-request={row.request || undefined}>
-        <div className="cf-ember-byline flex min-w-0 items-center gap-2 text-caption text-cf-text-muted">
-          <strong className="font-semibold">{reply ? "Ember" : "You"}</strong>
-          {at !== null && <time className="shrink-0 text-caption-sm tabular-nums" dateTime={new Date(at).toISOString()}>{sentTime(at)}</time>}
-          {row.focusId && <FocusLink id={row.focusId} />}
-        </div>
+      <div className="cf-ember-entry text-body" data-speaker={reply ? "ember" : "you"} data-request={row.request || undefined}
+        data-start={layout?.start || undefined} data-tail={layout?.tail || undefined}>
+        <span className="sr-only" data-testid="ember-speaker">{reply ? "Ember" : "You"}{at !== null && <>, <time dateTime={new Date(at).toISOString()}>{sentTime(at)}</time></>}</span>
         {reply && row.links ? <LinkedReply row={row} /> : <TimelineRowView row={row} />}
+        {row.focusId && <div className="cf-ember-under flex min-w-0"><FocusLink id={row.focusId} /></div>}
       </div>
     </>
   );
@@ -225,6 +249,7 @@ export function EmberTimeline({
   bridge?: TimelineBridge | undefined;
 }) {
   const { rows, turnOf, since, reviews } = useEmberConversation(threadId, working);
+  const bubbles = useBubbles(threadId, rows);
   const overlay = useCallback(
     (o: TimelineOverlay<ConversationRow>) => <PromptRail threadId={threadId} list={o.list} rows={railRows(o.rows)} bottomInset={o.bottomInset} />,
     [threadId],
@@ -242,6 +267,7 @@ export function EmberTimeline({
     <EmberReviews reviews={reviews}>
       <EmberReviewHost>
         <TextMarkdownContext.Provider value={emberMarkdown}>
+          <Bubbles value={bubbles}>
           <TimelineList
             threadId={threadId}
             rows={rows}
@@ -254,6 +280,7 @@ export function EmberTimeline({
             overlay={overlay}
             bridge={bridge}
           />
+          </Bubbles>
         </TextMarkdownContext.Provider>
       </EmberReviewHost>
     </EmberReviews>

@@ -70,7 +70,7 @@ function Line({ id, card }: { id: string; card: boolean }) {
 /** The slim lines under the reply that started work (lib/emberConversation): one per task family. */
 export const EmberLive = memo(function EmberLive({ row }: { row: LiveRow }) {
   return (
-    <div className="-mt-1 flex flex-col items-start pb-3 pl-4 @max-[520px]/ember:pl-2.5" data-testid="ember-live" role="group" aria-label="Started work">
+    <div className="flex flex-col items-start pt-1 pl-4 @max-[520px]/ember:pl-2.5" data-testid="ember-live" role="group" aria-label="Started work">
       {row.tasks.map((t) => <Line key={t.id} id={t.id} card={t.card} />)}
     </div>
   );
