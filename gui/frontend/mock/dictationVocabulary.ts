@@ -1,0 +1,172 @@
+/**
+ * The mock's dictation vocabulary (internal/store/dictation/vocabulary.go, docs/notes/
+ * dictation-vocabulary.md): the word list, DictationService's WatchVocabulary, AddTerm, EditTerm and
+ * RemoveTerm, and the dictation.vocabulary.* commands. No answer but WatchVocabulary's has a word.
+ *
+ *   POST /__mock/dictation/vocabulary?term=kubectl|cube%20cuttle,kube%20control&term=Wails|whales|learned
+ *        (the whole list, the newest first; without a term it is emptied)
+ */
+import type { MessageInitShape } from "@bufbuild/protobuf";
+import { Code, ConnectError } from "@connectrpc/connect";
+import type { UiContext } from "../src/gen/codefoundry/v1/command_pb";
+import type { DictationVocabularySchema } from "../src/gen/codefoundry/v1/dictation_pb";
+import { verb, type CommandEntry } from "./command";
+import type { EmitResult } from "./emit";
+import { CommandError } from "./errors";
+import { Hub } from "./hub";
+import { askingThread, blank, given } from "./invoke";
+
+export interface Term {
+  spelling: string;
+  misheard: string[];
+  learned: boolean;
+}
+
+type ListInit = MessageInitShape<typeof DictationVocabularySchema>;
+
+const MAX_TERMS = 500;
+const MAX_MISHEARD = 16;
+const MAX_LEN = 64;
+
+const clean = (s: string) => s.trim().split(/\s+/).join(" ").normalize("NFC");
+/** dictate.TermKey, near enough: lower-case words with one space between them. */
+const keyOf = (s: string) => (s.toLowerCase().match(/[\p{L}\p{N}\p{M}'’]+/gu) ?? []).join(" ");
+const invalid = (why: string) => new ConnectError(`this cannot be in the vocabulary: ${why}`, Code.InvalidArgument);
+const taken = () => new ConnectError("another term of the vocabulary is spelled or misheard like that already", Code.FailedPrecondition);
+const unknown = () => new ConnectError("no such term in the vocabulary", Code.NotFound);
+
+function checkText(what: string, s: string, least: 1 | 2): void {
+  const n = Array.from(keyOf(s).replaceAll(" ", "")).length;
+  if (Array.from(s).length > MAX_LEN) throw invalid(`${what} has ${String(MAX_LEN)} characters at most`);
+  if (n < least) throw invalid(least === 1 ? `${what} needs a letter or a digit` : `${what} needs 2 letters or digits`);
+}
+
+/** cleanTerm: t as it is stored, or why it cannot be. */
+function cleanTerm(t: Term): Term {
+  const spelling = clean(t.spelling);
+  checkText("a term", spelling, 1);
+  const forms = new Map<string, string>();
+  for (const m of t.misheard.map((f) => clean(f.replaceAll(",", " ")))) {
+    if (m === "" || m === spelling) continue;
+    checkText("a misheard form", m, 2);
+    if (!forms.has(keyOf(m))) forms.set(keyOf(m), m);
+  }
+  return { spelling, misheard: [...forms.values()], learned: t.learned };
+}
+
+export class MockVocabulary {
+  /** The oldest first, as the store has them. */
+  private terms: Term[] = [];
+  private readonly hub = new Hub<ListInit>();
+
+  constructor(private readonly deps: { enabled: () => boolean; emit: (view: string) => EmitResult; status: () => Promise<unknown> }) {}
+
+  reset(): void {
+    this.set([]);
+  }
+
+  private set(terms: Term[]): void {
+    this.terms = terms;
+    this.hub.publish(this.list());
+  }
+
+  list(): ListInit {
+    return { terms: this.terms.toReversed() };
+  }
+
+  watch(signal: AbortSignal): AsyncGenerator<ListInit> {
+    return this.hub.subscribe(signal, [this.list()]);
+  }
+
+  private find(spelling: string): number {
+    const s = clean(spelling).toLowerCase();
+    return this.terms.findIndex((t) => t.spelling.toLowerCase() === s);
+  }
+
+  /** The list with t as entry i (-1: a new one), when nothing of it is heard as another entry. */
+  private put(t: Term, i: number): void {
+    if ((i < 0 && this.terms.length >= MAX_TERMS) || t.misheard.length > MAX_MISHEARD) {
+      throw new ConnectError(`the vocabulary is full (${String(MAX_TERMS)} terms, ${String(MAX_MISHEARD)} misheard forms each)`, Code.FailedPrecondition);
+    }
+    const others = this.terms.filter((_, j) => j !== i);
+    const forms = new Set(others.flatMap((o) => o.misheard.map(keyOf)));
+    const keys = new Set([...forms, ...others.map((o) => keyOf(o.spelling))]);
+    if (others.some((o) => o.spelling.toLowerCase() === t.spelling.toLowerCase()) || forms.has(keyOf(t.spelling)) || t.misheard.some((m) => keys.has(keyOf(m)))) throw taken();
+    this.set(i < 0 ? [...this.terms, t] : this.terms.with(i, t));
+  }
+
+  add(given: Term): void {
+    const t = cleanTerm(given);
+    const i = this.find(t.spelling);
+    const had = this.terms[i];
+    this.put(had ? cleanTerm({ spelling: t.learned ? had.spelling : t.spelling, misheard: [...had.misheard, ...t.misheard], learned: t.learned && had.learned }) : t, i);
+  }
+
+  edit(spelling: string, t: Term, keepMisheard: boolean): void {
+    const i = this.find(spelling);
+    const had = this.terms[i];
+    if (!had) throw unknown();
+    this.put(cleanTerm({ spelling: clean(t.spelling) || had.spelling, misheard: keepMisheard ? had.misheard : t.misheard, learned: t.learned }), i);
+  }
+
+  remove(spelling: string): void {
+    const i = this.find(spelling);
+    if (i < 0) throw unknown();
+    this.set(this.terms.toSpliced(i, 1));
+  }
+
+  control(q: URLSearchParams): Record<string, unknown> {
+    this.set(
+      q
+        .getAll("term")
+        .map((t) => {
+          const [spelling = "", misheard = "", mark = ""] = t.split("|");
+          return cleanTerm({ spelling, misheard: misheard.split(","), learned: mark === "learned" });
+        })
+        .toReversed(),
+    );
+    return { terms: this.terms };
+  }
+
+  commands(): CommandEntry[] {
+    const when = this.deps.enabled;
+    const whyUnavailable = () => "dictation is off (Settings → Dictation)";
+    const result = async (message: string) => ({ message, resultJson: JSON.stringify(await this.deps.status()) });
+    const forms = (a: Record<string, string>) => (a.misheard ? a.misheard.split("\n") : []);
+    return [
+      verb("dictation.vocabulary.add", {
+        when,
+        whyUnavailable,
+        run: (c: UiContext | undefined, a) => {
+          const term = (a.term ?? "").trim();
+          if (term === "") {
+            if (given(c, "misheard", a)) throw new CommandError("invalid", "term: give the term that is misheard");
+            if (askingThread(c)) throw new CommandError("invalid", "term: give the term");
+            return this.deps.emit("dictation.vocabulary.add").cliResult(c).then((out) => ({ message: typeof out === "string" ? out : out.message, resultJson: "" })); // nothing is added yet
+          }
+          this.add({ spelling: term, misheard: forms(a), learned: a.learned === "true" });
+          return result("added to the dictation vocabulary");
+        },
+      }),
+      verb("dictation.vocabulary.edit", {
+        when,
+        whyUnavailable,
+        run: (c: UiContext | undefined, a) => {
+          const spelling = (a.spelling ?? "").trim();
+          const changed = given(c, "misheard", a) || blank(c, "misheard");
+          if (spelling === "" && !changed) throw new CommandError("invalid", "spelling: give --spelling, --misheard or both");
+          this.edit(a.term ?? "", { spelling, misheard: forms(a), learned: false }, !changed);
+          return result("changed in the dictation vocabulary");
+        },
+      }),
+      verb("dictation.vocabulary.remove", {
+        when,
+        whyUnavailable,
+        run: (_c, a) => {
+          this.remove(a.term ?? "");
+          return result("removed from the dictation vocabulary");
+        },
+      }),
+    ];
+  }
+}

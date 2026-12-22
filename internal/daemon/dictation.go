@@ -49,11 +49,13 @@ func pasteLastChord(values map[string]string) string {
 	return ""
 }
 
-// openDictation opens the dictation store and keeps it on the settings.
-func openDictation(log *slog.Logger, p paths.Paths, b *bus.Bus, st *settings.Store) *dictation.Store {
+// openDictation opens the dictation store and keeps it on the settings. The user's word list is
+// <home>/dictation/vocabulary.json, and names finds the project's.
+func openDictation(log *slog.Logger, p paths.Paths, b *bus.Bus, st *settings.Store, names nameSources) *dictation.Store {
 	bin := dictateBin()
 	d := dictation.New(dictation.Options{
 		Dir: p.DictationModels(), Bus: b, Log: log, CleanUpModel: dictation.CleanUpModel,
+		Vocabulary: p.DictationVocabulary(), Names: names.names,
 		Enabled: func() bool { return st.Settings().Dictation.Enabled },
 		Prefs: func() dictation.Prefs {
 			all := st.Settings()
@@ -63,6 +65,7 @@ func openDictation(log *slog.Logger, p paths.Paths, b *bus.Bus, st *settings.Sto
 				OtherAudio: s.OtherAudio, Microphone: s.Microphone, AvoidBluetooth: s.AvoidBluetooth,
 				Spoken:         dictate.Spoken{CleanUp: s.CleanUp, Formatting: s.SpokenFormatting, Symbols: s.SpokenSymbols},
 				PasteLastChord: pasteLastChord(st.Snapshot().Values),
+				ProjectNames:   s.ProjectNames,
 			}
 		},
 		Enable: func() error {

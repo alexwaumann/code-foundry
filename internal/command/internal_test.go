@@ -22,7 +22,7 @@ var (
 		"search.find", "search.open-hit", "search.report", "search.seen", "terminal.detach-companion",
 	}
 	internalArgs = []string{
-		"file.export --replaces", "pane.close --next",
+		"dictation.vocabulary.add --learned", "file.export --replaces", "pane.close --next",
 		"pane.focus.down --to", "pane.focus.left --to", "pane.focus.right --to", "pane.focus.up --to",
 		"pane.move.down --to", "pane.move.left --to", "pane.move.right --to", "pane.move.up --to",
 		"plugin.act --asked", "plugin.dev --consent-digest", "plugin.enable --consent-digest",

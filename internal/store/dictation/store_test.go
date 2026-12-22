@@ -182,7 +182,7 @@ func TestEnableDisable(t *testing.T) {
 	h.setEnabled(true)
 	h.waitState(dictation.Ready)
 	first := h.launcher.Last()
-	id, err := h.store.Start(context.Background(), "c1")
+	id, err := h.store.Start(context.Background(), "c1", dictation.Place{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -192,7 +192,7 @@ func TestEnableDisable(t *testing.T) {
 		t.Errorf("session events %v", got)
 	}
 	h.wait("engine exit", func(dictation.Snapshot) bool { return first.Exited() })
-	if _, err := h.store.Start(context.Background(), "c1"); !errors.Is(err, dictation.ErrDisabled) {
+	if _, err := h.store.Start(context.Background(), "c1", dictation.Place{}); !errors.Is(err, dictation.ErrDisabled) {
 		t.Errorf("Start while off: %v", err)
 	}
 	h.setEnabled(true)
@@ -261,7 +261,7 @@ func TestPressureUnloadReloadsOnStart(t *testing.T) {
 	// It stays unloaded until it is used.
 	time.Sleep(20 * time.Millisecond)
 	h.waitState(dictation.Unloaded)
-	id, err := h.store.Start(context.Background(), "c1")
+	id, err := h.store.Start(context.Background(), "c1", dictation.Place{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -293,7 +293,7 @@ func TestPressureUnloadDuringLoadStaysUnloaded(t *testing.T) {
 	eng.SetLoadGate(gate)
 	started := make(chan error, 1)
 	go func() {
-		_, err := h.store.Start(context.Background(), "c1")
+		_, err := h.store.Start(context.Background(), "c1", dictation.Place{})
 		started <- err
 	}()
 	h.waitState(dictation.Loading)
@@ -324,7 +324,7 @@ func TestPressureUnloadDuringLoadStaysUnloaded(t *testing.T) {
 func TestPressureUnloadEndsSession(t *testing.T) {
 	h := newHarness(t, setup{enabled: true, model: true})
 	h.waitState(dictation.Ready)
-	id, err := h.store.Start(context.Background(), "c1")
+	id, err := h.store.Start(context.Background(), "c1", dictation.Place{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -338,7 +338,7 @@ func TestPressureUnloadEndsSession(t *testing.T) {
 func TestCrashRestartsWithBackoffThenFails(t *testing.T) {
 	h := newHarness(t, setup{enabled: true, model: true})
 	h.waitState(dictation.Ready)
-	id, err := h.store.Start(context.Background(), "c1")
+	id, err := h.store.Start(context.Background(), "c1", dictation.Place{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -375,7 +375,7 @@ func TestCrashRestartsWithBackoffThenFails(t *testing.T) {
 	if !strings.Contains(s.Error, "no metal device") || h.clock.Pending() != 0 {
 		t.Errorf("error %q, pending timers %d", s.Error, h.clock.Pending())
 	}
-	if _, err := h.store.Start(context.Background(), "c1"); !errors.Is(err, dictation.ErrEngine) {
+	if _, err := h.store.Start(context.Background(), "c1", dictation.Place{}); !errors.Is(err, dictation.ErrEngine) {
 		t.Errorf("Start in Failed: %v", err)
 	}
 	// Off and on retries.
@@ -415,7 +415,7 @@ func TestSessionPhrasesSpoken(t *testing.T) {
 				o.Prefs = func() dictation.Prefs { return dictation.Prefs{Spoken: tc.spoken} }
 			}})
 			h.waitState(dictation.Ready)
-			id, err := h.store.Start(context.Background(), "c1")
+			id, err := h.store.Start(context.Background(), "c1", dictation.Place{})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -439,7 +439,7 @@ func TestSessionPhrasesWithNothingToWrite(t *testing.T) {
 		}
 	}})
 	h.waitState(dictation.Ready)
-	id, err := h.store.Start(context.Background(), "c1")
+	id, err := h.store.Start(context.Background(), "c1", dictation.Place{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -468,7 +468,7 @@ func TestSessionPhrasesAndFlush(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			h := newHarness(t, setup{enabled: true, model: true})
 			h.waitState(dictation.Ready)
-			id, err := h.store.Start(context.Background(), "c1")
+			id, err := h.store.Start(context.Background(), "c1", dictation.Place{})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -520,7 +520,7 @@ func TestStoppingSnapshot(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			h := newHarness(t, setup{enabled: true, model: true})
 			h.waitState(dictation.Ready)
-			id, err := h.store.Start(context.Background(), "c1")
+			id, err := h.store.Start(context.Background(), "c1", dictation.Place{})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -567,7 +567,7 @@ func TestRelease(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			h := newHarness(t, setup{enabled: true, model: true, opts: tc.opts})
 			h.waitState(dictation.Ready)
-			id, err := h.store.Start(context.Background(), "c1")
+			id, err := h.store.Start(context.Background(), "c1", dictation.Place{})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -594,7 +594,7 @@ func startTail(t *testing.T, h *harness) (id string, done chan struct{}) {
 	t.Helper()
 	h.waitState(dictation.Ready)
 	h.launcher.Last().HoldTails()
-	id, err := h.store.Start(context.Background(), "c1")
+	id, err := h.store.Start(context.Background(), "c1", dictation.Place{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -666,7 +666,7 @@ func TestStopDuringATail(t *testing.T) {
 			if got := phrasesAndEnd(h.sessionEvents(id)); !slices.Equal(got, []string{"Whole.", "ended:stopped"}) {
 				t.Errorf("events %v", got)
 			}
-			if _, err := h.store.Start(context.Background(), "c2"); err != nil {
+			if _, err := h.store.Start(context.Background(), "c2", dictation.Place{}); err != nil {
 				t.Errorf("start after the Stop: %v", err)
 			}
 		})
@@ -678,7 +678,7 @@ func TestStartDuringATail(t *testing.T) {
 	h := newHarness(t, setup{enabled: true, model: true})
 	_, done := startTail(t, h)
 	for _, client := range []string{"c1", "c2"} {
-		if _, err := h.store.Start(context.Background(), client); !errors.Is(err, dictation.ErrBusy) {
+		if _, err := h.store.Start(context.Background(), client, dictation.Place{}); !errors.Is(err, dictation.ErrBusy) {
 			t.Errorf("%s: %v", client, err)
 		}
 	}
@@ -689,7 +689,7 @@ func TestStartDuringATail(t *testing.T) {
 func TestLevelsAreThrottled(t *testing.T) {
 	h := newHarness(t, setup{enabled: true, model: true})
 	h.waitState(dictation.Ready)
-	id, err := h.store.Start(context.Background(), "c1")
+	id, err := h.store.Start(context.Background(), "c1", dictation.Place{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -718,20 +718,20 @@ func TestLevelsAreThrottled(t *testing.T) {
 func TestOneSessionAtATime(t *testing.T) {
 	h := newHarness(t, setup{enabled: true, model: true})
 	h.waitState(dictation.Ready)
-	id, err := h.store.Start(context.Background(), "c1")
+	id, err := h.store.Start(context.Background(), "c1", dictation.Place{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if again, err := h.store.Start(context.Background(), "c1"); err != nil || again != id {
+	if again, err := h.store.Start(context.Background(), "c1", dictation.Place{}); err != nil || again != id {
 		t.Errorf("same client again: %q %v", again, err)
 	}
-	if _, err := h.store.Start(context.Background(), "c2"); !errors.Is(err, dictation.ErrBusy) {
+	if _, err := h.store.Start(context.Background(), "c2", dictation.Place{}); !errors.Is(err, dictation.ErrBusy) {
 		t.Errorf("another client: %v", err)
 	}
 	if err := h.store.Stop(context.Background(), id, false); err != nil {
 		t.Fatal(err)
 	}
-	if id2, err := h.store.Start(context.Background(), "c2"); err != nil || id2 == id {
+	if id2, err := h.store.Start(context.Background(), "c2", dictation.Place{}); err != nil || id2 == id {
 		t.Errorf("after stop: %q %v", id2, err)
 	}
 }
@@ -773,7 +773,7 @@ func TestSilenceStop(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			h := newHarness(t, setup{enabled: true, model: true})
 			h.waitState(dictation.Ready)
-			id, err := h.store.Start(context.Background(), "c1")
+			id, err := h.store.Start(context.Background(), "c1", dictation.Place{})
 			if err != nil {
 				t.Fatal(err)
 			}

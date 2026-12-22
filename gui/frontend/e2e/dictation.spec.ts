@@ -53,6 +53,24 @@ test.describe("settings section", () => {
     await hit.click();
     await expect(page.getByTestId("dictation-model-row")).toBeInViewport();
   });
+
+  // The list and its form: unit-tested in src/components/settings/DictationVocabulary.test.tsx.
+  test("the palette's Add to Dictation Vocabulary opens the page at the form, which has the keyboard", async ({ page }) => {
+    await mockPost("dictation?state=ready");
+    await openApp(page);
+    await page.keyboard.press("Meta+k");
+    await page.keyboard.type("add to dictation vocabulary");
+    await page.keyboard.press("Enter");
+    const form = page.getByTestId("dictation-term-form");
+    await expect(form.getByLabel("Spell as")).toBeFocused();
+    await expect(form).toBeInViewport();
+    // Escape closes the form, and the next one the sheet.
+    await page.keyboard.press("Escape");
+    await expect(form).toBeHidden();
+    await expect(page.getByRole("button", { name: "Add term" })).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("settings-sheet")).toBeHidden();
+  });
 });
 
 test.describe("composer", () => {

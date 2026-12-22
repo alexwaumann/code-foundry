@@ -365,6 +365,7 @@ function ComposerCard({
     clientKey: "compose",
     rootRef,
     primary: true,
+    projectId: primaryProject,
     insert: (t) => editorRef.current?.insertDictated(t),
     setMarker: (on) => editorRef.current?.setDictationMarker(on),
   });

@@ -742,6 +742,17 @@
       "dependsOn": "dictation.enabled"
     },
     {
+      "key": "dictation.project_names",
+      "title": "Use project names",
+      "description": "Expects the names in the branches, files and thread titles of the project you’re in.",
+      "group": "dictation",
+      "type": "SETTING_TYPE_BOOL",
+      "defaultValue": "true",
+      "page": "dictation",
+      "section": "dictation",
+      "dependsOn": "dictation.enabled"
+    },
+    {
       "key": "dictation.hands_free",
       "title": "Double-tap for hands-free",
       "description": "Off, only holding the key dictates. Turn it off if another app uses a double tap of Option.",
@@ -1345,6 +1356,16 @@
       "placeholder": "daemon.restart",
       "page": "keybindings",
       "section": "daemon"
+    },
+    {
+      "key": "keybindings.dictation.vocabulary.add",
+      "title": "Add to Dictation Vocabulary",
+      "description": "Add a name or term that dictation should spell your way, with the forms it is misheard as. A term it has already gets the new forms. Without a term it opens the form in Settings → Dictation. The list is only shown there.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "dictation.vocabulary.add",
+      "page": "keybindings",
+      "section": "dictation"
     },
     {
       "key": "keybindings.dictation.allow",

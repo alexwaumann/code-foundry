@@ -61,6 +61,9 @@ type DictationBackend interface {
 	RemoveModel(context.Context, *connect.Request[v1.RemoveDictationModelRequest]) (*connect.Response[v1.RemoveDictationModelResponse], error)
 	Start(context.Context, *connect.Request[v1.StartDictationRequest]) (*connect.Response[v1.StartDictationResponse], error)
 	Stop(context.Context, *connect.Request[v1.StopDictationRequest]) (*connect.Response[v1.StopDictationResponse], error)
+	AddTerm(context.Context, *connect.Request[v1.AddDictationTermRequest]) (*connect.Response[v1.AddDictationTermResponse], error)
+	EditTerm(context.Context, *connect.Request[v1.EditDictationTermRequest]) (*connect.Response[v1.EditDictationTermResponse], error)
+	RemoveTerm(context.Context, *connect.Request[v1.RemoveDictationTermRequest]) (*connect.Response[v1.RemoveDictationTermResponse], error)
 }
 
 var (
@@ -131,7 +134,7 @@ func megabytes(n int64) string { return fmt.Sprintf("%d MB", n/1_000_000) }
 
 // RegisterDictation registers dictation.toggle, dictation.hold, dictation.allow,
 // dictation.paste-last, dictation.recent.open, dictation.start, dictation.stop, dictation.download, dictation.download.cancel,
-// dictation.remove and dictation.status.
+// dictation.remove, dictation.status and dictation.vocabulary.*.
 func RegisterDictation(r *Registry, d DictationDeps) error {
 	if d.Dictation == nil {
 		d.Dictation = codefoundryv1connect.UnimplementedDictationServiceHandler{}
@@ -156,7 +159,7 @@ func RegisterDictation(r *Registry, d DictationDeps) error {
 		}
 	}
 	off := func(Context) string { return "dictation is off (Settings → Dictation)" }
-	return r.RegisterAll(
+	return r.RegisterAll(append(vocabularyCommands(r, d, status),
 		Command{
 			Name:        "dictation.toggle",
 			JSON:        emitJSON,
@@ -379,7 +382,7 @@ func RegisterDictation(r *Registry, d DictationDeps) error {
 				return dictationResult(ctx, r, "dictation: "+DictationSummary(s))
 			},
 		},
-	)
+	)...)
 }
 
 // dictationJSON is the --json of the dictation verbs: dictation as dictation.status has it.

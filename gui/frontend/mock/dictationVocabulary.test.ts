@@ -1,0 +1,39 @@
+// @vitest-environment node
+import { create } from "@bufbuild/protobuf";
+import { ConnectError } from "@connectrpc/connect";
+import { expect, it } from "vitest";
+import { CallOrigin, UiContextSchema } from "../src/gen/codefoundry/v1/command_pb";
+import { World } from "./world";
+
+const REFUSED = {
+  taken: "another term of the vocabulary is spelled or misheard like that already",
+  unknown: "no such term in the vocabulary",
+};
+
+it("keeps the word list as the daemon does, and says no word of it", async () => {
+  const world = new World();
+  world.settings.update({ "dictation.enabled": "true" });
+  const run = async (verb: string, args: Record<string, string>) => {
+    try {
+      const out = await world.invoke(`dictation.vocabulary.${verb}`, create(UiContextSchema, { origin: CallOrigin.CLI }), args);
+      return typeof out === "string" ? out : out.message;
+    } catch (err) {
+      return ConnectError.from(err).rawMessage;
+    }
+  };
+
+  expect(await run("add", { term: "kubectl", misheard: "cube cuttle\nkube control" })).toBe("added to the dictation vocabulary");
+  await run("add", { term: "Wails", misheard: "whales" });
+  await run("add", { term: "KUBECTL", misheard: "cube cutle" });
+  expect(world.vocabulary.list().terms).toEqual([
+    { spelling: "Wails", misheard: ["whales"], learned: false },
+    { spelling: "KUBECTL", misheard: ["cube cuttle", "kube control", "cube cutle"], learned: false },
+  ]);
+
+  expect(await run("add", { term: "Whales" })).toBe(REFUSED.taken);
+  expect(await run("edit", { term: "wails", misheard: "" })).toBe("changed in the dictation vocabulary");
+  expect(await run("edit", { term: "none", spelling: "x" })).toBe(REFUSED.unknown);
+  expect(await run("add", { term: "?!" })).toBe("this cannot be in the vocabulary: a term needs a letter or a digit");
+  expect(await run("remove", { term: "Kubectl" })).toBe("removed from the dictation vocabulary");
+  expect(world.vocabulary.list().terms).toEqual([{ spelling: "Wails", misheard: [], learned: false }]);
+});

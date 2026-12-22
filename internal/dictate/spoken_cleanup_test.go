@@ -218,7 +218,7 @@ func TestPipelineModel(t *testing.T) {
 	const said = "Um, wait five no six ms new line dash dash force"
 	var asked []string
 	answer := func(cleaned string, ok bool) CleanUpModel {
-		return func(ctx context.Context, phrase string) (string, bool) {
+		return func(ctx context.Context, phrase string, _ []string) (string, bool) {
 			if _, bounded := ctx.Deadline(); !bounded {
 				t.Error("the model has no deadline")
 			}
@@ -268,7 +268,7 @@ func TestModelKeepsStart(t *testing.T) {
 		{"\"yes\" they said", "\"Yes\" they said", "\"yes\" they said"},
 	}
 	for _, tt := range tests {
-		p := Pipeline{Spoken: Spoken{CleanUp: true}, Model: func(context.Context, string) (string, bool) { return tt.cleaned, true }}
+		p := Pipeline{Spoken: Spoken{CleanUp: true}, Model: func(context.Context, string, []string) (string, bool) { return tt.cleaned, true }}
 		if got := p.Apply(context.Background(), tt.said, ""); got != tt.want {
 			t.Errorf("%q cleaned to %q: got %q, want %q", tt.said, tt.cleaned, got, tt.want)
 		}

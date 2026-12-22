@@ -141,7 +141,7 @@ func TestCleanUpDownloadInTheBackground(t *testing.T) {
 	h := withCleanUp(t, body, gh, nil)
 	h.waitState(dictation.Ready)
 	eventually(t, "the download", func() bool { return len(gh.Calls()) == 2 })
-	id, err := h.store.Start(context.Background(), "c1")
+	id, err := h.store.Start(context.Background(), "c1", dictation.Place{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -241,7 +241,7 @@ func TestSessionPhrasesCleanedUp(t *testing.T) {
 	})
 	h.told()
 	h.waitState(dictation.Ready)
-	id, err := h.store.Start(context.Background(), "c1")
+	id, err := h.store.Start(context.Background(), "c1", dictation.Place{})
 	if err != nil {
 		t.Fatal(err)
 	}

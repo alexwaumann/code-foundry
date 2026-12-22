@@ -41,6 +41,7 @@ export function useComposerDictation({
   rootRef,
   primary,
   threadId,
+  projectId,
   insert,
   setMarker,
 }: {
@@ -51,6 +52,8 @@ export function useComposerDictation({
   primary: boolean;
   /** The thread the composer writes to, so dictation finds it from that thread's terminal or diff. */
   threadId?: string;
+  /** The project its thread will be in, for a composer that has no thread yet: dictation expects its names. */
+  projectId?: string;
   insert: (text: string) => void;
   setMarker?: (on: boolean) => void;
 }): ComposerDictation {
@@ -60,9 +63,9 @@ export function useComposerDictation({
   useHoldDictation(on);
   const availability = useDictationStore((s) => (on ? micAvailability(s.snapshot) : "hidden"));
   const phase = useDictationStore((s) => (s.active?.clientId === clientId ? s.active.phase : null));
-  const cb = useRef({ insert, setMarker });
+  const cb = useRef({ insert, setMarker, projectId });
   useLayoutEffect(() => {
-    cb.current = { insert, setMarker };
+    cb.current = { insert, setMarker, projectId };
   });
 
   useEffect(
@@ -72,6 +75,10 @@ export function useComposerDictation({
         root: () => rootRef.current,
         primary,
         ...(threadId ? { threadId } : {}),
+        // Read when a session starts: picking another project must not register again, which stops one.
+        get projectId() {
+          return cb.current.projectId;
+        },
         insert: (t) => {
           cb.current.insert(t);
         },

@@ -17,6 +17,7 @@ import (
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/internal/bus"
+	"github.com/alexwaumann/code-foundry/internal/capability"
 	"github.com/alexwaumann/code-foundry/internal/dictate"
 	"github.com/alexwaumann/code-foundry/internal/store/dictation"
 	"github.com/alexwaumann/code-foundry/internal/store/dictation/dictationtest"
@@ -24,6 +25,9 @@ import (
 
 // newDictationServer serves DictationService over the real store, driving a fake
 // engine, with the (tiny) model on disk and dictation on.
+// asThread is the header that makes a test's call a thread's.
+const asThread = "X-Test-Thread"
+
 func newDictationServer(t *testing.T) (*dictationtest.Launcher, codefoundryv1connect.DictationServiceClient) {
 	t.Helper()
 	dir := t.TempDir()
@@ -44,7 +48,11 @@ func newDictationServer(t *testing.T) (*dictationtest.Launcher, codefoundryv1con
 	route := h.Route()
 	mux := http.NewServeMux()
 	mux.Handle(route.Path, route.Handler)
-	srv := httptest.NewUnstartedServer(mux)
+	// As the daemon's auth: the window's calls, but for a test that says it is a thread's process.
+	srv := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		thread := r.Header.Get(asThread)
+		mux.ServeHTTP(w, r.WithContext(capability.WithCaller(r.Context(), capability.Caller{Window: thread == "", Thread: thread})))
+	}))
 	srv.EnableHTTP2 = true
 	srv.StartTLS()
 	t.Cleanup(srv.Close)
@@ -278,6 +286,74 @@ func TestDictationAudioLostEndsTheSession(t *testing.T) {
 	recvUntil(t, watch, func(m *v1.DictationSnapshot) bool {
 		return m.GetState() == v1.DictationState_DICTATION_STATE_READY
 	})
+}
+
+func TestDictationVocabulary(t *testing.T) {
+	_, c := newDictationServer(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	agent := connect.NewRequest(&v1.WatchDictationVocabularyRequest{})
+	agent.Header().Set(asThread, "s-1")
+	if stream, err := c.WatchVocabulary(ctx, agent); err != nil || stream.Receive() || connect.CodeOf(stream.Err()) != connect.CodePermissionDenied {
+		t.Fatalf("a thread's process got the list: %v %v", err, stream.Err())
+	}
+	stream, err := c.WatchVocabulary(ctx, connect.NewRequest(&v1.WatchDictationVocabularyRequest{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	next := func(want ...*v1.DictationTerm) {
+		t.Helper()
+		if !stream.Receive() {
+			t.Fatalf("the stream ended: %v", stream.Err())
+		}
+		if got := stream.Msg(); !proto.Equal(got, &v1.DictationVocabulary{Terms: want}) {
+			t.Fatalf("got %v, want %v", got.GetTerms(), want)
+		}
+	}
+	add := func(term *v1.DictationTerm) error {
+		_, err := c.AddTerm(ctx, connect.NewRequest(&v1.AddDictationTermRequest{Term: term}))
+		return err
+	}
+	wails := &v1.DictationTerm{Spelling: "Wails", Misheard: []string{"whales"}, Learned: true}
+	tmux := &v1.DictationTerm{Spelling: "tmux"}
+	next()
+	for _, term := range []*v1.DictationTerm{wails, tmux} {
+		if err := add(term); err != nil {
+			t.Fatal(err)
+		}
+		if term == wails {
+			next(wails)
+		}
+	}
+	next(tmux, wails) // the newest first
+	for _, tt := range []struct {
+		term *v1.DictationTerm
+		want connect.Code
+	}{
+		{nil, connect.CodeInvalidArgument},
+		{&v1.DictationTerm{Spelling: "whales"}, connect.CodeFailedPrecondition},
+	} {
+		if err := add(tt.term); connect.CodeOf(err) != tt.want {
+			t.Errorf("add %v: %v, want %v", tt.term, err, tt.want)
+		}
+	}
+	if _, err := c.EditTerm(ctx, connect.NewRequest(&v1.EditDictationTermRequest{
+		Spelling: "wails", Term: &v1.DictationTerm{Spelling: "Wails 3"}, KeepMisheard: true,
+	})); err != nil {
+		t.Fatal(err)
+	}
+	next(tmux, &v1.DictationTerm{Spelling: "Wails 3", Misheard: []string{"whales"}})
+	remove := func() error {
+		_, err := c.RemoveTerm(ctx, connect.NewRequest(&v1.RemoveDictationTermRequest{Spelling: "TMUX"}))
+		return err
+	}
+	if err := remove(); err != nil {
+		t.Fatal(err)
+	}
+	next(&v1.DictationTerm{Spelling: "Wails 3", Misheard: []string{"whales"}})
+	if err := remove(); connect.CodeOf(err) != connect.CodeNotFound {
+		t.Errorf("remove again: %v", err)
+	}
 }
 
 func TestDictationErrorCodes(t *testing.T) {

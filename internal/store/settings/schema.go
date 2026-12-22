@@ -313,6 +313,7 @@ const (
 	KeyDictationCleanUp          = "dictation.clean_up"
 	KeyDictationSpokenSymbols    = "dictation.spoken_symbols"
 	KeyDictationSpokenFormatting = "dictation.spoken_formatting"
+	KeyDictationProjectNames     = "dictation.project_names"
 	KeyEmberModel                = "ember.model"
 	KeyEmberEffort               = "ember.effort"
 	KeyEmberWorkerModels         = "ember.worker_models"
@@ -709,6 +710,13 @@ var staticFields = slices.Concat([]Field{
 		Description: "Leaves out “um”, repeated words and what you take back (“Tuesday, no wait, Wednesday”), and writes e-mail addresses, links and spoken code as such: “dash dash dry dash run” is --dry-run.",
 		Default:     "true",
 		bind:        func(s *Settings) any { return &s.Dictation.CleanUp },
+	},
+	// The word list stands above it: the dictation store's, not a setting.
+	{
+		Key: KeyDictationProjectNames, Group: GroupDictation, Page: PageDictation, Section: "dictation", DependsOn: KeyDictationEnabled, Type: Bool, Title: "Use project names",
+		Description: "Expects the names in the branches, files and thread titles of the project you’re in.",
+		Default:     "true",
+		bind:        func(s *Settings) any { return &s.Dictation.ProjectNames },
 	},
 	// Behind the section's Advanced disclosure (the GUI's advancedFields.ts).
 	{

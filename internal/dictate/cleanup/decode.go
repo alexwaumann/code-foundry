@@ -83,7 +83,7 @@ func decodeLine(line atoms, scores []logits, c *config, from Recognizer, terms T
 		}
 	}
 	r := renderer{
-		line: line, scores: scores, actions: actions, config: c, decoding: d, from: from,
+		line: line, scores: scores, actions: actions, config: c, decoding: d, from: from, terms: terms,
 		spans: spanCRF().gatedSpans(spanEmissions, d.MinSpanProb),
 	}
 	return r.render(), removed, nil
@@ -183,6 +183,7 @@ type renderer struct {
 	config   *config
 	decoding decoding
 	from     Recognizer
+	terms    Terms
 }
 
 func (r renderer) render() string {
@@ -214,7 +215,7 @@ func (r renderer) render() string {
 		for _, a := range items[start : i+1] {
 			asks = asks || relatives.has(norm(a.core))
 			surface = surface || surfaceLocked(a.core)
-			cased = cased || caseLocked(a.core)
+			cased = cased || caseLocked(a.core) || r.terms.has(a.core)
 		}
 		punct := punctKeep
 		if !surface {
@@ -261,7 +262,7 @@ func (r renderer) written(kept []int, m, previous int) (text string, consumed in
 	for end < len(r.spans) && r.spans[end] == r.spans[start]+1 {
 		end++
 	}
-	if !allKept(r.actions[start:end]) {
+	if !allKept(r.actions[start:end]) || r.terms.hasAny(r.line.cores()[start:end]) {
 		return text, 1
 	}
 	before, after := "", ""

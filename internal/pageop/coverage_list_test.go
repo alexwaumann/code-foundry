@@ -429,8 +429,10 @@ var private = map[reason]map[string]string{
 		"verb plugin.secrets.list": "as Plugin.ListSecrets",
 	},
 	spoken: {
-		"rpc Dictation.Session":        "the words of a dictation as they are heard, for the composer or the paste that they go to",
-		"topic dictation.SessionEvent": "as Dictation.Session",
+		"rpc Dictation.Session":             "the words of a dictation as they are heard, for the composer or the paste that they go to",
+		"topic dictation.SessionEvent":      "as Dictation.Session",
+		"rpc Dictation.WatchVocabulary":     "the user's word list for dictation: names of the people and things they work with",
+		"topic dictation.VocabularyChanged": "as Dictation.WatchVocabulary",
 	},
 	windowState: {
 		"rpc Layout.Get":                      "the windows' spaces, panes and tabs",
@@ -534,7 +536,7 @@ var same = map[string]string{
 var changes = []string{
 	"rpc Action.Create", "rpc Action.Delete", "rpc Action.Run", "rpc Action.StopRun", "rpc Action.Update",
 	"rpc Command.Invoke",
-	"rpc Dictation.Accessibility", "rpc Dictation.Audio", "rpc Dictation.CancelDownload", "rpc Dictation.ComposerTarget", "rpc Dictation.Download", "rpc Dictation.Inputs", "rpc Dictation.MicDenied", "rpc Dictation.RemoveModel", "rpc Dictation.Start", "rpc Dictation.Stop",
+	"rpc Dictation.Accessibility", "rpc Dictation.AddTerm", "rpc Dictation.EditTerm", "rpc Dictation.RemoveTerm", "rpc Dictation.Audio", "rpc Dictation.CancelDownload", "rpc Dictation.ComposerTarget", "rpc Dictation.Download", "rpc Dictation.Inputs", "rpc Dictation.MicDenied", "rpc Dictation.RemoveModel", "rpc Dictation.Start", "rpc Dictation.Stop",
 	"rpc Event.SetClientState",
 	"rpc Filesystem.WriteFile",
 	"rpc Gh.AddPullRequestComment", "rpc Gh.MergePullRequest", "rpc Gh.RevertPullRequest", "rpc Gh.SetPullRequestAutoMerge", "rpc Gh.SetPullRequestCheckbox", "rpc Gh.SetPullRequestClosed", "rpc Gh.SetPullRequestDraft", "rpc Gh.SetReviewRequest", "rpc Gh.SubmitPullRequestReview",

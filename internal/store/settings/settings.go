@@ -104,6 +104,8 @@ type Dictation struct {
 	SpokenSymbols bool
 	// SpokenFormatting turns "new line", "question mark" and "open quote" into the break or mark.
 	SpokenFormatting bool
+	// ProjectNames primes Whisper with a few names of the project dictated into.
+	ProjectNames bool
 }
 
 // dictation.hold_key's values.

@@ -446,6 +446,33 @@
       "noPalette": true
     },
     {
+      "name": "dictation.vocabulary.add",
+      "title": "Add to Dictation Vocabulary",
+      "description": "Add a name or term that dictation should spell your way, with the forms it is misheard as. A term it has already gets the new forms. Without a term it opens the form in Settings → Dictation. The list is only shown there.",
+      "category": "Dictation",
+      "args": [
+        {
+          "name": "term",
+          "type": "ARG_TYPE_STRING",
+          "description": "How it is spelled, at most 64 characters (several words need no quotes)",
+          "positional": true,
+          "rest": true
+        },
+        {
+          "name": "misheard",
+          "type": "ARG_TYPE_STRING",
+          "description": "What dictation writes instead, found as whole words in any case; repeat it for more (at most 16)",
+          "repeatable": true
+        },
+        {
+          "name": "learned",
+          "type": "ARG_TYPE_BOOL",
+          "description": "It comes from a correction",
+          "internal": true
+        }
+      ]
+    },
+    {
       "name": "dictation.allow",
       "title": "Allow the Dictation Hold Key",
       "description": "Ask macOS to let Code Foundry hear the hold key and paste, and open the list in System Settings where that is turned on.",
@@ -476,6 +503,34 @@
       "title": "Download Dictation Model",
       "description": "Download the Whisper model dictation uses (about 0.9 GB, once) in the background; an interrupted download resumes. Dictation turns on when it finishes.",
       "category": "Dictation"
+    },
+    {
+      "name": "dictation.vocabulary.edit",
+      "title": "Edit Dictation Vocabulary",
+      "description": "Change how a term of the dictation vocabulary is spelled, or replace the forms it is misheard as.",
+      "category": "Dictation",
+      "args": [
+        {
+          "name": "term",
+          "type": "ARG_TYPE_STRING",
+          "required": true,
+          "description": "The term as it is spelled now, in any case (several words need no quotes)",
+          "positional": true,
+          "rest": true
+        },
+        {
+          "name": "spelling",
+          "type": "ARG_TYPE_STRING",
+          "description": "Its new spelling, at most 64 characters (default: as it is)"
+        },
+        {
+          "name": "misheard",
+          "type": "ARG_TYPE_STRING",
+          "description": "What dictation writes instead, found as whole words in any case; repeat it for more (at most 16); these replace the ones it has, and \"\" leaves none (default: as they are)",
+          "repeatable": true
+        }
+      ],
+      "noPalette": true
     },
     {
       "name": "dictation.hold",
@@ -521,6 +576,22 @@
       "description": "Delete the dictation model from this Mac, stopping dictation until it is downloaded again.",
       "category": "Dictation",
       "requiresConfirmation": true
+    },
+    {
+      "name": "dictation.vocabulary.remove",
+      "title": "Remove from Dictation Vocabulary",
+      "description": "Take a term and the forms it is misheard as off the dictation vocabulary.",
+      "category": "Dictation",
+      "args": [
+        {
+          "name": "term",
+          "type": "ARG_TYPE_STRING",
+          "required": true,
+          "description": "The term, in any case (several words need no quotes)",
+          "positional": true,
+          "rest": true
+        }
+      ]
     },
     {
       "name": "dictation.start",

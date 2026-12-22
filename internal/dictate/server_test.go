@@ -68,6 +68,9 @@ func (f *fakeBackend) Transcribe(samples []float32, prompt string) (string, erro
 }
 func (f *fakeBackend) RSS() uint64 { return 1000 }
 
+// Knows is the common word of a test: nothing else is one to the model.
+func (f *fakeBackend) Knows(word string) bool { return word == "plugin" }
+
 // A step is a protocol line or a memory-pressure notification.
 type step struct {
 	line     string

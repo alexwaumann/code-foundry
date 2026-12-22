@@ -11,6 +11,14 @@ export function phraseOnOneLine(text: string): string {
   return text.replace(/\s*\n\s*/g, " ");
 }
 
+/** The forms typed in Vocabulary's "Misheard as" field, which has commas between them. */
+export function misheardForms(typed: string): string[] {
+  return typed
+    .split(",")
+    .map((f) => f.trim())
+    .filter(Boolean);
+}
+
 /** "is" or "are" for a device: AirPods, Buds, Headphones and the like are plural, whatever follows them. */
 export function deviceVerb(name: string): "is" | "are" {
   return /(pods|buds|phones|beats)\b/i.test(name) ? "are" : "is";

@@ -301,6 +301,7 @@
  *   POST /__mock/dictation?state=off|no-model|downloading|ready|unloaded|listening|error[&m1=true][&denied=true][&access=none|missing|granted|silent]
  *   POST /__mock/dictation/script?phrases=One.|Two.[&gap=1000][&flush=Tail.][&loadMs=800][&silence=1]
  *   POST /__mock/dictation/end?reason=silence|stopped|disabled|error   (the open session ends)
+ *   POST /__mock/dictation/vocabulary?term=Wails|whales,wales|learned&term=…   (the word list, mock/dictationVocabulary.ts)
  *   GET  /__mock/dictation                        ({ state, enabled, downloaded, session, micDenied, calls })
  *   SearchService and search.* (mock/agentSearch.ts): the history and a scripted agent run over the world's
  *        threads (steps, hits, answer, status, stepMs apart).
@@ -878,6 +879,10 @@ function routes(base: ConnectRouter): void {
     // The host's reports (POST /__mock/dictation?access=&mic= stand in for a host).
     accessibility: (req) => (world.dictation.reportAccessibility(req.accessibility ?? {}), {}),
     inputs: (req) => (world.dictation.reportInputs(req.inputs ?? {}), {}),
+    watchVocabulary: (_req, ctx) => tracked("DictationService/WatchVocabulary", world.vocabulary.watch(ctx.signal)),
+    addTerm: (req) => (world.vocabulary.add(req.term ?? { spelling: "", misheard: [], learned: false }), {}),
+    editTerm: (req) => (world.vocabulary.edit(req.spelling, req.term ?? { spelling: "", misheard: [], learned: false }, req.keepMisheard), {}),
+    removeTerm: (req) => (world.vocabulary.remove(req.spelling), {}),
     composerTarget: (req) => (world.dictation.setComposerTarget(req.available, req.field), {}),
   }));
 
@@ -1261,11 +1266,11 @@ function control(req: IncomingMessage, res: ServerResponse, path: string, q: URL
     else json(res, 405, { error: "method" });
     return;
   }
-  const dictation = /^\/__mock\/dictation(|\/script|\/end)$/.exec(path);
+  const dictation = /^\/__mock\/dictation(|\/script|\/end|\/vocabulary)$/.exec(path);
   if (dictation) {
     const which = dictation[1];
     if (req.method === "GET" && which === "") json(res, 200, world.dictation.json());
-    else if (req.method === "POST") json(res, 200, which === "/script" ? world.dictation.scriptControl(q) : which === "/end" ? world.dictation.endControl(q) : world.dictation.control(q));
+    else if (req.method === "POST") json(res, 200, which === "/script" ? world.dictation.scriptControl(q) : which === "/vocabulary" ? world.vocabulary.control(q) : which === "/end" ? world.dictation.endControl(q) : world.dictation.control(q));
     else json(res, 405, { error: "method" });
     return;
   }

@@ -22,10 +22,11 @@ type Spoken struct {
 	Symbols bool
 }
 
-// CleanUpModel is the clean-up model: it returns phrase as it should be written. ok is false
+// CleanUpModel is the clean-up model: it returns phrase as it should be written, with the words of
+// terms, which are the user's own, neither dropped nor rewritten. ok is false
 // when it has no answer (not downloaded, failed, too slow) and the text goes on without it. It
 // must return once ctx is done.
-type CleanUpModel func(ctx context.Context, phrase string) (cleaned string, ok bool)
+type CleanUpModel func(ctx context.Context, phrase string, terms []string) (cleaned string, ok bool)
 
 // CleanUpWait bounds the clean-up model's time on one phrase. It takes 5 ms, and 80 ms at most
 // of 4,000 measured (docs/notes/dictation-cleanup-model.md).
@@ -35,6 +36,9 @@ const CleanUpWait = 250 * time.Millisecond
 // told, so the prompt it primes Whisper with stays what was really said.
 type Pipeline struct {
 	Spoken
+	// Vocabulary is the user's word list. Its misheard forms are replaced whatever Spoken says,
+	// and the steps after it keep its terms. May be nil.
+	Vocabulary *Vocabulary
 	// Model may be nil.
 	Model CleanUpModel
 }
@@ -45,14 +49,15 @@ type Pipeline struct {
 //     step that would read them as prose, and a line break or a quotation mark ends whatever a
 //     later step is reading.
 //  2. fillers: an "um" would stand between the words the later steps look for.
-//  3. vocabulary (not here yet): a misheard term gets its spelling, for the model to keep.
+//  3. vocabulary: a misheard term gets its spelling, for the steps after it to keep.
 //  4. code: the spoken code that needs no model. Before the model, which writes some of it half
 //     ("git push --force- with dash lease") and leaves what is code already.
 //  5. model: the rest, which takes a guess: restarts, e-mail addresses, links, numbers.
 //  6. symbols: every "slash" and "comma" still a word, so it is last.
 var textSteps = []textStep{
 	{"formatting", func(p Pipeline) bool { return p.Formatting }, rule(func(text string) string { return applyMarks(applyFormatting(text)) })},
-	{"fillers", func(p Pipeline) bool { return p.CleanUp }, rule(func(text string) string { return applyStutters(applyFillers(text)) })},
+	{"fillers", func(p Pipeline) bool { return p.CleanUp }, applyCleaning},
+	{"vocabulary", func(p Pipeline) bool { return p.Vocabulary != nil }, applyVocabulary},
 	{"code", func(p Pipeline) bool { return p.CleanUp }, rule(applyCode)},
 	{"model", func(p Pipeline) bool { return p.CleanUp && p.Model != nil }, applyModel},
 	{"symbols", func(p Pipeline) bool { return p.Symbols }, rule(applySymbols)},
@@ -68,10 +73,18 @@ func rule(apply func(string) string) func(context.Context, Pipeline, string) str
 	return func(_ context.Context, _ Pipeline, text string) string { return apply(text) }
 }
 
+func applyCleaning(_ context.Context, p Pipeline, text string) string {
+	return applyStutters(applyFillers(text, p.Vocabulary))
+}
+
+func applyVocabulary(_ context.Context, p Pipeline, text string) string {
+	return p.Vocabulary.Apply(text)
+}
+
 func applyModel(ctx context.Context, p Pipeline, text string) string {
 	ctx, cancel := context.WithTimeout(ctx, CleanUpWait)
 	defer cancel()
-	if cleaned, ok := p.Model(ctx, text); ok {
+	if cleaned, ok := p.Model(ctx, text, p.Vocabulary.In(text)); ok {
 		return keepStart(text, cleaned)
 	}
 	return text

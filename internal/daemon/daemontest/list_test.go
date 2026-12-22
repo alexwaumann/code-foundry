@@ -44,8 +44,10 @@ var nothing = map[reason]string{
 	outside: `
 		editor.open file.reveal notifications.test plugin.new pr.open settings.reveal url.open view.open.url
 		workspace.open.editor workspace.reveal worktree.open.editor worktree.reveal`,
-	ends:    `app.relaunch app.restart daemon.restart`,
-	private: `page.trust.set page.update.dismiss plugin.act plugin.secrets.delete plugin.surface`,
+	ends: `app.relaunch app.restart daemon.restart`,
+	private: `
+		dictation.vocabulary.add dictation.vocabulary.edit dictation.vocabulary.remove
+		page.trust.set page.update.dismiss plugin.act plugin.secrets.delete plugin.surface`,
 	plugins: `plugin.menu.run`,
 }
 

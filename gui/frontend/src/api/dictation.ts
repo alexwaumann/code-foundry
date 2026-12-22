@@ -9,6 +9,7 @@ import {
   DictationState,
   type DictationSessionEvent,
   type DictationSnapshot,
+  type DictationTerm,
 } from "@/gen/codefoundry/v1/dictation_pb";
 import { daemon, type DaemonConnection } from "./endpoint";
 import { HEARTBEAT, type Heartbeat } from "./stream";
@@ -177,10 +178,34 @@ export async function* dictationSession(sessionId: string, signal: AbortSignal, 
   }
 }
 
+/** Where a composer's words go, for "Use project names": its thread, or the project of one without a thread. */
+export interface DictationPlace {
+  threadId?: string | undefined;
+  projectId?: string | undefined;
+}
+
 /** Opens a session for a composer (its client id); resolves to the session id. */
-export async function startDictation(clientId: string, conn: DaemonConnection = daemon): Promise<string> {
+export async function startDictation(clientId: string, at: DictationPlace = {}, conn: DaemonConnection = daemon): Promise<string> {
   const c = await conn.client(DictationService);
-  return (await c.start({ clientId })).sessionId;
+  return (await c.start({ clientId, threadId: at.threadId ?? "", projectId: at.projectId ?? "" })).sessionId;
+}
+
+/** An entry of the user's word list. */
+export interface DictationTermView {
+  spelling: string;
+  misheard: string[];
+  /** From a correction, not typed by the user. */
+  learned: boolean;
+}
+
+export function toDictationTermView(t: DictationTerm): DictationTermView {
+  return { spelling: t.spelling, misheard: t.misheard, learned: t.learned };
+}
+
+/** DictationService.WatchVocabulary: the word list, the newest term first, now and on every change. It is changed by the dictation.vocabulary.* commands. */
+export async function* watchDictationVocabulary(signal: AbortSignal, conn: DaemonConnection = daemon): AsyncGenerator<DictationTermView[] | Heartbeat> {
+  const c = await conn.client(DictationService);
+  for await (const v of c.watchVocabulary({}, { signal })) yield v.heartbeat ? HEARTBEAT : v.terms.map(toDictationTermView);
 }
 
 /** Tells the daemon where a hold in this window goes, for the host's hold key: a composer (available), the text field that has the keyboard (field), or neither. */

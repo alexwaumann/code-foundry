@@ -12,7 +12,7 @@ Each has a file and a table of its own; `TestPipeline` has them together.
 |------|---------|--------------|-----------|
 | formatting | `spoken_formatting` (on) | "new line", "open quote", "question mark" | commands are gone before a step that reads prose, and a break or a quote ends what a later step reads |
 | fillers | `clean_up` (on) | "um", "uh"; then stutters | an "um" would stand between the words later steps look for |
-| vocabulary | (PR D) | a misheard term gets its spelling | the model and the code rules then see the right word |
+| vocabulary | the word list | a misheard term gets its spelling (`dictation-vocabulary.md`) | the model and the code rules then see the right word |
 | code | `clean_up` | flags, cased names, `::`, paths | the model writes some of these half, and leaves what is code already |
 | model | `clean_up` | restarts, addresses, links, numbers, "you know" (`dictation-cleanup-model.md`) | what is left takes a guess |
 | symbols | `spoken_symbols` (off) | every "slash" and "comma" still a word | last, or it writes `foo:: bar` |

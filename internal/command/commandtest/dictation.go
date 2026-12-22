@@ -64,3 +64,30 @@ func (d *Dictation) Stop(_ context.Context, r *connect.Request[v1.StopDictationR
 	}
 	return connect.NewResponse(&v1.StopDictationResponse{}), nil
 }
+
+// AddTerm records the call.
+func (d *Dictation) AddTerm(_ context.Context, r *connect.Request[v1.AddDictationTermRequest]) (*connect.Response[v1.AddDictationTermResponse], error) {
+	d.record(r.Msg)
+	if d.Err != nil {
+		return nil, d.Err
+	}
+	return connect.NewResponse(&v1.AddDictationTermResponse{}), nil
+}
+
+// EditTerm records the call.
+func (d *Dictation) EditTerm(_ context.Context, r *connect.Request[v1.EditDictationTermRequest]) (*connect.Response[v1.EditDictationTermResponse], error) {
+	d.record(r.Msg)
+	if d.Err != nil {
+		return nil, d.Err
+	}
+	return connect.NewResponse(&v1.EditDictationTermResponse{}), nil
+}
+
+// RemoveTerm records the call.
+func (d *Dictation) RemoveTerm(_ context.Context, r *connect.Request[v1.RemoveDictationTermRequest]) (*connect.Response[v1.RemoveDictationTermResponse], error) {
+	d.record(r.Msg)
+	if d.Err != nil {
+		return nil, d.Err
+	}
+	return connect.NewResponse(&v1.RemoveDictationTermResponse{}), nil
+}

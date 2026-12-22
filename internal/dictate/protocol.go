@@ -35,6 +35,9 @@ const (
 	// MethodCleanUp cleans up a phrase. It is answered beside the others, so it does not wait
 	// for Whisper to finish the next one.
 	MethodCleanUp = "clean_up"
+	// MethodNames is a notification: names to prime an open session with. It comes after begin,
+	// which does not wait for them to be looked up.
+	MethodNames = "names"
 	// MethodAudio is a notification: no id, no reply.
 	MethodAudio = "audio"
 )
@@ -93,6 +96,8 @@ type CleanUpModelParams struct {
 // CleanUpParams are clean_up's params.
 type CleanUpParams struct {
 	Text string `json:"text"`
+	// Terms are the words of the user's vocabulary in Text, which the model keeps.
+	Terms []string `json:"terms,omitempty"`
 }
 
 // CleanUpResult is clean_up's result.
@@ -109,6 +114,17 @@ type LoadResult struct {
 // BeginParams are begin's params.
 type BeginParams struct {
 	Session string `json:"session"`
+	// Vocabulary is the user's word list, the oldest entry first. It primes Whisper, and corrects
+	// what the engine takes from one phrase to prime the next.
+	Vocabulary []Term `json:"vocabulary,omitempty"`
+}
+
+// NamesParams are the names notification's params.
+type NamesParams struct {
+	Session string `json:"session"`
+	// Names are words of the project's names, the best first (CandidateNames). They only prime
+	// Whisper.
+	Names []string `json:"names"`
 }
 
 // EndParams are end's params.

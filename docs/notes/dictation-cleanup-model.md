@@ -11,7 +11,7 @@ the pipeline in `dictation-spoken-text.md`, under the same switch, `dictation.cl
 |-------|------|
 | `internal/dictate/cleanup` | Pure Go. Words to tokens, the model's five label heads to actions (two CRFs), a guard that takes back harmful deletions, closed grammars that write numbers, times, addresses, links and code |
 | `internal/dictate/cleanup/coreml` | The cgo bridge: compiles and loads the package, one goroutine locked to its thread makes every call. `Cleaner` is the two together |
-| `internal/dictate/cleaner.go` | The engine's side: `clean_up_model {dir}` and `clean_up {text}` |
+| `internal/dictate/cleaner.go` | The engine's side: `clean_up_model {dir}` and `clean_up {text, terms}` |
 | `internal/store/dictation/cleanup.go`, `install.go` | The download, the unpacking, telling the engine, asking it |
 
 The model only labels words. All text is written by plain code, and a line that fails anywhere leaves the
@@ -59,8 +59,8 @@ Compared on Whisper's recorded output and the rules' own test tables.
 Joining words by the user's vocabulary (the vocabulary step's), the casual style, ONNX, the older schema 2
 models, the evaluation tool and the hand-written unzip. Added: "uh oh" is a word in two parts.
 
-`cleanup.NewTerms` is where the user's vocabulary goes, for words the guard must keep. The engine passes none
-yet: `clean_up` needs a field for them.
+The user's vocabulary goes in with each phrase (`clean_up`'s `terms`): the terms that stand in it are neither
+left out nor written another way (`dictation-vocabulary.md`).
 
 ## Measured (Apple M5 Max, macOS 27.2)
 

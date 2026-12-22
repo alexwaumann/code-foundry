@@ -19,7 +19,7 @@ func TestNoKeybindingCommands(t *testing.T) {
 	want := []string{
 		"action.last", "action.list", "action.runs", "action.stop", "action.wait",
 		"app.version", "composer.stage", "daemon.capabilities", "daemon.status", "daemon.version", "data.list", "data.read", "data.watch",
-		"dictation.hold", "dictation.start", "dictation.status", "dictation.stop",
+		"dictation.hold", "dictation.start", "dictation.status", "dictation.stop", "dictation.vocabulary.edit", "dictation.vocabulary.remove",
 		"ember.status", "ember.board", "ember.archive.list", "ember.archive.read", "ember.reset.apply", "ember.reset.prepare",
 		"ember.followup.act", "ember.followup.decide", "ember.followup.list", "ember.followup.propose",
 		"ember.memory.add", "ember.memory.edit", "ember.memory.forget", "ember.memory.list",

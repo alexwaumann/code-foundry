@@ -134,6 +134,8 @@ export interface DictationTarget {
   primary: boolean;
   /** The thread it writes to; absent for the new-thread composer. */
   threadId?: string;
+  /** The project of a composer whose thread does not exist yet. */
+  projectId?: string | undefined;
   /** Puts a phrase at the caret. */
   insert: (text: string) => void;
 }
@@ -415,7 +417,8 @@ async function startDictationAbortable(clientId: string, signal: AbortSignal): P
     });
   });
   if (abandonedStart) await Promise.race([abandonedStart, aborted]);
-  const started = startDictation(clientId);
+  const { threadId, projectId } = targets.get(clientId) ?? {};
+  const started = startDictation(clientId, { threadId, projectId });
   try {
     return await Promise.race([started, aborted]);
   } catch (err) {

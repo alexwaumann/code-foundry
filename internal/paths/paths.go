@@ -232,6 +232,12 @@ func (p Paths) Workspaces() string { return filepath.Join(p.home, "workspaces") 
 // on request, kept until the user removes it.
 func (p Paths) DictationModels() string { return filepath.Join(p.home, "dictation", "models") }
 
+// DictationVocabulary is the user's word list for dictation (internal/store/dictation): their
+// words, so it is no part of the settings file, which plugins and pages may read.
+func (p Paths) DictationVocabulary() string {
+	return filepath.Join(p.home, "dictation", "vocabulary.json")
+}
+
 // WindowBackground is the GUI host's own state: the window colour of each scheme, so the
 // window opens in the last theme's colour before the page (and the daemon's settings)
 // load (gui/windowbg.go). Not under App(): an update replaces that directory.
