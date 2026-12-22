@@ -53,6 +53,13 @@ const (
 	DictationRecentOpen = "dictation.recent.open"
 )
 
+// DictationHoldPause and DictationHoldResume are such commands too: the host has the key
+// (docs/notes/dictation-menu-bar.md).
+const (
+	DictationHoldPause  = "dictation.hold.pause"
+	DictationHoldResume = "dictation.hold.resume"
+)
+
 // DictationBackend is the slice of DictationService the dictation.* commands need, in
 // generated Connect signatures (see TerminalBackend for why).
 type DictationBackend interface {
@@ -132,7 +139,7 @@ func DictationSummary(s *v1.DictationSnapshot) string {
 
 func megabytes(n int64) string { return fmt.Sprintf("%d MB", n/1_000_000) }
 
-// RegisterDictation registers dictation.toggle, dictation.hold, dictation.allow,
+// RegisterDictation registers dictation.toggle, dictation.hold, dictation.hold.pause, dictation.hold.resume, dictation.allow,
 // dictation.paste-last, dictation.recent.open, dictation.start, dictation.stop, dictation.download, dictation.download.cancel,
 // dictation.remove, dictation.status and dictation.vocabulary.*.
 func RegisterDictation(r *Registry, d DictationDeps) error {
@@ -159,6 +166,27 @@ func RegisterDictation(r *Registry, d DictationDeps) error {
 		}
 	}
 	off := func(Context) string { return "dictation is off (Settings → Dictation)" }
+	// holdKey is whether the host hears the hold key, paused or not.
+	holdKey := func(paused bool) func(Context) bool {
+		return func(Context) bool {
+			s := status()
+			return s.GetEnabled() && s.GetAccessibility().GetGranted() && s.GetAccessibility().GetPaused() == paused
+		}
+	}
+	noHoldKey := func(otherwise string) func(Context) string {
+		return func(Context) string {
+			s := status()
+			switch {
+			case !s.GetEnabled():
+				return "dictation is off (Settings → Dictation)"
+			case s.GetAccessibility() == nil:
+				return "the app is not open"
+			case !s.GetAccessibility().GetGranted():
+				return "macOS does not let the app hear the hold key (dictation.allow)"
+			}
+			return otherwise
+		}
+	}
 	return r.RegisterAll(append(vocabularyCommands(r, d, status),
 		Command{
 			Name:        "dictation.toggle",
@@ -201,6 +229,31 @@ func RegisterDictation(r *Registry, d DictationDeps) error {
 				}
 				return EmitTo(d.Emitter, showViewIntent(ViewDictationHold, map[string]string{"phase": phase})).CLIResult(uctx), nil
 			},
+		},
+		// The window's alone, as the menu bar item is the user's: nobody else has the user's keys to
+		// switch off.
+		Command{
+			Internal: ForWindow,
+			Name:     DictationHoldPause,
+			JSON:     emitJSON,
+			Title:    "Pause Dictation Hold Key",
+			Description: "The hold key does nothing until it is resumed, or until the app quits. A hands-free dictation ends and its text " +
+				"lands; Dictate and the menu bar item still start one.",
+			Category:       dictationCategory,
+			When:           holdKey(false),
+			WhyUnavailable: noHoldKey("the hold key is paused already"),
+			Run:            forHost(DictationHoldPause),
+		},
+		Command{
+			Internal:       ForWindow,
+			Name:           DictationHoldResume,
+			JSON:           emitJSON,
+			Title:          "Resume Dictation Hold Key",
+			Description:    "Let the hold key dictate again after dictation.hold.pause.",
+			Category:       dictationCategory,
+			When:           holdKey(true),
+			WhyUnavailable: noHoldKey("the hold key is not paused"),
+			Run:            forHost(DictationHoldResume),
 		},
 		Command{
 			Name:        "dictation.allow",

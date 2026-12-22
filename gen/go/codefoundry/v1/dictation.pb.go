@@ -648,7 +648,10 @@ type DictationAccessibility struct {
 	// What System Settings calls the list, for this macOS.
 	ListName string `protobuf:"bytes,3,opt,name=list_name,json=listName,proto3" json:"list_name,omitempty"`
 	// The host's executable: what to add to the list by hand.
-	Executable    string `protobuf:"bytes,4,opt,name=executable,proto3" json:"executable,omitempty"`
+	Executable string `protobuf:"bytes,4,opt,name=executable,proto3" json:"executable,omitempty"`
+	// The user paused the hold key (the menu bar item): the host listens for no key until it is
+	// resumed, dictation is turned off or the app quits.
+	Paused        bool `protobuf:"varint,5,opt,name=paused,proto3" json:"paused,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -709,6 +712,13 @@ func (x *DictationAccessibility) GetExecutable() string {
 		return x.Executable
 	}
 	return ""
+}
+
+func (x *DictationAccessibility) GetPaused() bool {
+	if x != nil {
+		return x.Paused
+	}
+	return false
 }
 
 // DictationModel is the one Whisper model.
@@ -2622,7 +2632,7 @@ const file_codefoundry_v1_dictation_proto_rawDesc = "" +
 	"\x17DictationMicrophonePick\x12\x14\n" +
 	"\x05state\x18\x01 \x01(\tR\x05state\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12!\n" +
-	"\fdefault_name\x18\x03 \x01(\tR\vdefaultName\"\x8e\x01\n" +
+	"\fdefault_name\x18\x03 \x01(\tR\vdefaultName\"\xa6\x01\n" +
 	"\x16DictationAccessibility\x12\x18\n" +
 	"\agranted\x18\x01 \x01(\bR\agranted\x12\x1d\n" +
 	"\n" +
@@ -2630,7 +2640,8 @@ const file_codefoundry_v1_dictation_proto_rawDesc = "" +
 	"\tlist_name\x18\x03 \x01(\tR\blistName\x12\x1e\n" +
 	"\n" +
 	"executable\x18\x04 \x01(\tR\n" +
-	"executable\"\xa2\x01\n" +
+	"executable\x12\x16\n" +
+	"\x06paused\x18\x05 \x01(\bR\x06paused\"\xa2\x01\n" +
 	"\x0eDictationModel\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x1d\n" +
 	"\n" +

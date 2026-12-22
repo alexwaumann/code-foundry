@@ -6,7 +6,7 @@
  * first when the script has one. Download fills in over about 1.5 s and turns dictation on.
  *
  * Controls (mock/server.ts):
- *   POST /__mock/dictation?state=off|no-model|downloading|download-failed|ready|unloaded|listening|error[&m1=true][&denied=true][&access=none|missing|granted|silent][&mic=none|plain|avoiding|named|missing]
+ *   POST /__mock/dictation?state=off|no-model|downloading|download-failed|ready|unloaded|listening|error[&m1=true][&denied=true][&access=none|missing|granted|silent|paused][&mic=none|plain|avoiding|named|missing]
  *        (off: dictation off, no model; downloading: a static 557 MB of 874 MB; download-failed:
  *        off, no model, every source failed; listening: the CLI holds a session; unloaded: Start
  *        loads for loadMs first; access: what the host would report about the hold key, none by default;
@@ -432,7 +432,7 @@ export class MockDictation {
 
   /** DictationService.Accessibility: the host's report, kept until the next (a window closing leaves it). */
   reportAccessibility(a: Accessibility): void {
-    this.access = { granted: a.granted ?? false, tapSilent: a.tapSilent ?? false, listName: a.listName ?? "", executable: a.executable ?? "" };
+    this.access = { granted: a.granted ?? false, tapSilent: a.tapSilent ?? false, paused: a.paused ?? false, listName: a.listName ?? "", executable: a.executable ?? "" };
     this.publish();
   }
 
@@ -465,7 +465,7 @@ export class MockDictation {
     else if (mic === "plain" || mic === "avoiding" || mic === "named" || mic === "missing") this.inputs = MICS[mic];
     const access = q.get("access");
     if (access !== null) {
-      this.access = access === "none" ? null : { granted: access !== "missing", tapSilent: access === "silent", listName: "Device Control and Data Access", executable: "/Users/you/.code-foundry/app/Code Foundry" };
+      this.access = access === "none" ? null : { granted: access !== "missing", tapSilent: access === "silent", paused: access === "paused", listName: "Device Control and Data Access", executable: "/Users/you/.code-foundry/app/Code Foundry" };
     }
     if (state !== null) {
       this.endSession(DictationEndReason.DISABLED);
@@ -545,6 +545,24 @@ export class MockDictation {
           this.calls.push("allow");
           return emitted(c, "dictation.allow");
         },
+      }),
+      // The host has the key: it says so in its next report.
+      ...["dictation.hold.pause", "dictation.hold.resume"].map((name) => {
+        const paused = name === "dictation.hold.resume";
+        return verb(name, {
+          when: () => this.deps.enabled() && this.access?.granted === true && (this.access.paused ?? false) === paused,
+          whyUnavailable: () =>
+            !this.deps.enabled()
+              ? off
+              : this.access === null
+                ? "the app is not open"
+                : !this.access.granted
+                  ? "macOS does not let the app hear the hold key (dictation.allow)"
+                  : paused
+                    ? "the hold key is not paused"
+                    : "the hold key is paused already",
+          run: (c) => emitted(c, name),
+        });
       }),
       // The host carries these two out, so here they only say so (docs/notes/dictation-recent.md).
       ...["dictation.paste-last", "dictation.recent.open"].map((name) =>

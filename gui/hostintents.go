@@ -11,13 +11,15 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/client"
 )
 
-// The ShowView names the host acts on: command.ViewDictationAllow, DictationPasteLast and
-// DictationRecentOpen (the host does not link the command package, which brings every store with
-// it).
+// The ShowView names the host acts on: command.ViewDictationAllow, DictationPasteLast,
+// DictationRecentOpen, DictationHoldPause and DictationHoldResume (the host does not link the
+// command package, which brings every store with it).
 const (
 	viewDictationAllow     = "dictation.allow"
 	viewDictationPasteLast = "dictation.paste-last"
 	viewDictationRecent    = "dictation.recent.open"
+	viewDictationPause     = "dictation.hold.pause"
+	viewDictationResume    = "dictation.hold.resume"
 )
 
 // hostIntents is what the host does, by ShowView name. A command that only the host can carry

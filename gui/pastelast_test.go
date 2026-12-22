@@ -300,3 +300,27 @@ func TestWindowPaste(t *testing.T) {
 	}
 	w.answered(true) // too late, for nobody
 }
+
+// The menu pastes one of the recent ones into the app in front, if that one is still there.
+func TestPasteRecent(t *testing.T) {
+	for _, tt := range []struct {
+		name string
+		id   uint64
+		edit func(*v1.DictationSnapshot)
+		want []string
+	}{
+		{"one of them", 1, nil, []string{"paste Older. into Notes"}},
+		{"it is gone", 9, nil, nil},
+		{"another app, dictate anywhere off", 1, func(s *v1.DictationSnapshot) { s.Anywhere = false }, nil},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			r := newPasteLastRig(tt.edit)
+			r.recent.add(recentDictation{Text: "Older."})
+			r.recent.add(recentDictation{Text: "Newer."})
+			r.pasteRecent(tt.id)
+			if got := r.log.all(); !reflect.DeepEqual(got, tt.want) {
+				t.Errorf("log %q, want %q", got, tt.want)
+			}
+		})
+	}
+}

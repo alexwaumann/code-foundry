@@ -91,6 +91,10 @@ type holdFacts struct {
 	ComposerTarget bool
 	// FieldTarget: a text field of the window outside every composer has the keyboard.
 	FieldTarget bool
+	// Asked: the user asked for it in the menu, so it goes somewhere even where a key would do
+	// nothing: with nothing in the window to take the words, they are for wherever the user is
+	// when it ends, or the clipboard.
+	Asked bool
 }
 
 // routeHold is the routing rule. In Code Foundry the window says where a hold goes: into a
@@ -105,7 +109,7 @@ func routeHold(f holdFacts) holdRoute {
 		return routeNowhere
 	case f.OwnApp && f.ComposerTarget:
 		return routeComposer
-	case f.OwnApp && f.FieldTarget:
+	case f.OwnApp && (f.FieldTarget || f.Asked):
 		return routeSystem
 	case f.OwnApp:
 		return routeNowhere
@@ -353,6 +357,7 @@ type holdService struct {
 	beforePaste func()
 
 	chords  chan chordAsk
+	asks    chan func() // the menu's (hold_menu.go)
 	updates chan holdUpdate
 	pastes  chan pasteJob
 	// overs gets each run that finished without being told to.
@@ -370,6 +375,10 @@ type holdService struct {
 	// dropped is the last hold discarded, at droppedAt.
 	dropped   *holdRun
 	droppedAt time.Time
+
+	paused bool // the user paused the hold key: no tap
+	menu   menuTime
+	shown  atomic.Pointer[holdStatus]
 
 	tap       altListener
 	tapFailed bool
@@ -391,6 +400,7 @@ func newHoldService(os_ holdOS, listName, executable string, log *slog.Logger) *
 		beforePaste: func() {},
 
 		chords:  make(chan chordAsk),
+		asks:    make(chan func(), 16),
 		updates: make(chan holdUpdate, 1),
 		pastes:  make(chan pasteJob, 8),
 		overs:   make(chan *holdRun, 8),
@@ -428,6 +438,7 @@ func (s *holdService) run(ctx context.Context) {
 	defer ticker.Stop()
 	var period time.Duration
 	for {
+		s.publish()
 		if p := s.period(); p != period {
 			period = p
 			if p == 0 {
@@ -456,6 +467,8 @@ func (s *holdService) run(ctx context.Context) {
 			s.runOver(r)
 		case c := <-s.chords:
 			c.free <- s.chord(c.at, time.Now())
+		case fn := <-s.asks:
+			fn()
 		case now := <-ticker.C:
 			s.check(now)
 			s.watchWindow(now)
@@ -470,7 +483,7 @@ func (s *holdService) period() time.Duration {
 		return 0
 	case s.current != nil && s.current.handsFree:
 		return holdTrustPoll // for watchWindow
-	case s.trusted && s.tap != nil && s.watch.heard:
+	case s.trusted && (s.paused || s.tap != nil && s.watch.heard):
 		return holdTrustRecheck
 	}
 	return holdTrustPoll
@@ -497,7 +510,8 @@ func (s *holdService) update(u holdUpdate) {
 	}
 	if !u.snap.GetEnabled() {
 		s.stopTap("dictation is off")
-		s.trusted = false
+		s.interrupt("dictation is off") // one from the menu runs without a tap
+		s.trusted, s.paused = false, false
 		return
 	}
 	now := time.Now()
@@ -516,6 +530,9 @@ func (s *holdService) check(now time.Time) {
 	switch {
 	case !trusted:
 		s.stopTap("Accessibility is not granted")
+		s.tapFailed = false
+	case s.paused:
+		s.stopTap("the user paused it")
 		s.tapFailed = false
 	case flipped || s.tap == nil:
 		// A new one on every flip: a tap from before a grant can stay silent for good.
@@ -581,6 +598,7 @@ func (s *holdService) report(now time.Time) {
 	want := &v1.DictationAccessibility{
 		Granted:    s.trusted,
 		TapSilent:  s.trusted && (s.tapFailed || (s.tap != nil && s.watch.silent())),
+		Paused:     s.paused,
 		ListName:   s.listName,
 		Executable: s.executable,
 	}
@@ -614,6 +632,9 @@ func (s *holdService) event(ev altEvent) {
 	if countsAsInput(ev) {
 		s.inputs.Add(1)
 	}
+	if s.menu.has(ev) {
+		return
+	}
 	for _, r := range s.hold.Step(ev) {
 		s.act(r)
 	}
@@ -622,7 +643,7 @@ func (s *holdService) event(ev altEvent) {
 func (s *holdService) act(r altReport) {
 	switch r.Kind {
 	case altReportStarted:
-		s.begin()
+		s.begin(r.Asked)
 	case altReportLocked:
 		s.lock(time.Now())
 	case altReportDiscarded:
@@ -673,11 +694,8 @@ func (s *holdService) chord(at time.Duration, now time.Time) bool {
 	if s.current != nil {
 		return false
 	}
-	open := composerSessionID(s.snap)
-	if s.snap.GetSession().GetClientId() == cliClientID {
-		open = s.snap.GetSession().GetId()
-	}
-	if open == "" || s.snap.GetSession().GetStopping() {
+	open := s.openSession()
+	if open == "" {
 		return true
 	}
 	// The window's session of a hold that was just cancelled may not have ended yet.
@@ -696,19 +714,21 @@ func (s *holdService) pasteAgain(text string, into frontApp) {
 	}
 }
 
-// begin hands a press to a run of its own.
-func (s *holdService) begin() {
+// begin hands a press, or what the menu asked for, to a run of its own.
+func (s *holdService) begin(asked bool) {
 	if s.conn == nil || s.snap == nil {
 		s.hold.letGo()
 		return
 	}
+	facts := s.facts()
+	facts.Asked = asked
 	r := &holdRun{
 		conn:    s.conn,
-		facts:   s.facts(),
+		facts:   facts,
 		other:   s.snap.GetSession().GetId(),
 		prev:    s.last,
 		tap:     s.tap,
-		start:   s.hold.start,
+		start:   s.hold.since,
 		lower:   s.snap.GetOtherAudio() == holdLowerAudio,
 		decided: make(chan struct{}),
 		locked:  make(chan struct{}),
@@ -745,10 +765,8 @@ func (s *holdService) finish(end holdEnd) {
 	}
 	r.mu.Lock()
 	r.over.Store(true)
-	if r.tap != nil {
-		r.tap.LeaveEscape()
-	}
 	r.mu.Unlock()
+	s.leaveEscape(r)
 	close(r.decided)
 	r.end <- end
 }
@@ -760,6 +778,15 @@ func (s *holdService) takeEscape(r *holdRun) {
 	defer r.mu.Unlock()
 	if r.tap != nil && !r.over.Load() {
 		r.tap.TakeEscape(r.start + altHoldMin)
+	}
+}
+
+// leaveEscape gives the Escape back to the app in front.
+func (s *holdService) leaveEscape(r *holdRun) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.tap != nil {
+		r.tap.LeaveEscape()
 	}
 }
 
@@ -804,6 +831,9 @@ func (s *holdService) runHold(r *holdRun) {
 	s.log.Info("dictation: hold", "route", route.String())
 	if route == routeNowhere {
 		return
+	}
+	if r.facts.Asked && r.facts.OwnApp && !r.facts.FieldTarget && !r.facts.ComposerTarget {
+		pressed = frontApp{} // nothing here takes them
 	}
 	r.route.Store(int32(route))
 	s.takeEscape(r)

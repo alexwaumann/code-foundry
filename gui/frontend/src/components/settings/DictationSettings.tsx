@@ -239,9 +239,10 @@ function ModelActions({ snap }: { snap: DictationView | null }) {
 /** How long Allow gets before the row says what to do when the list's switch did nothing. */
 export const ALLOW_ADVICE_MS = 30_000;
 
-type AccessState = "ask" | "stuck" | "restart" | "allowed";
+type AccessState = "ask" | "stuck" | "restart" | "paused" | "allowed";
 
 function accessState(a: DictationAccessibilityView, stuck: boolean): AccessState {
+  if (a.granted && a.paused) return "paused";
   if (a.granted) return a.tapSilent ? "restart" : "allowed";
   return stuck ? "stuck" : "ask";
 }
@@ -274,13 +275,15 @@ function accessDescription(state: AccessState, a: DictationAccessibilityView): s
       return `Still off? In ${list}, select Code Foundry and remove it with −, then add it back with + (⇧⌘G, then ${tildify(a.executable)}). The switch alone can leave an older build's entry in place.`;
     case "restart":
       return "macOS allows it, but this run of the app hears no keys. A restart picks up the permission.";
+    case "paused":
+      return "It does nothing until you resume it, here or in the menu bar, or the app restarts.";
     case "allowed":
       return `Allowed in ${list}.`;
   }
 }
 
 /**
- * The hold key's permission, as one row while dictation is on and the host has said how it
+ * The hold key's permission, or that the user paused the key, as one row while dictation is on and the host has said how it
  * stands (a browser has no host, so no row). The host watches the grant, so the row moves
  * on by itself.
  */
@@ -293,7 +296,7 @@ export function DictationAccessRow({ className }: { className?: string | undefin
   return (
     <div className={cn("grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6 gap-y-1 px-4 py-3", className)} data-testid="dictation-access-row" data-state={state}>
       <div className="min-w-0">
-        <span className="text-label">Hold key permission</span>
+        <span className="text-label">{state === "paused" ? "Hold key paused" : "Hold key permission"}</span>
         <p className={cn("mt-0.5 text-caption break-words", state === "stuck" && "text-cf-warning-text")}>{accessDescription(state, a)}</p>
       </div>
       {state === "allowed" && (
@@ -311,6 +314,17 @@ export function DictationAccessRow({ className }: { className?: string | undefin
           }}
         >
           Allow
+        </Button>
+      )}
+      {state === "paused" && (
+        <Button
+          size="sm"
+          data-testid="dictation-resume"
+          onClick={() => {
+            run("dictation.hold.resume");
+          }}
+        >
+          Resume
         </Button>
       )}
       {state === "restart" && (

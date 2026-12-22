@@ -293,6 +293,9 @@ type altTap struct {
 // Events implements altListener.
 func (t *altTap) Events() <-chan altEvent { return t.events }
 
+// tapClock is the time now on the clock of altEvent.At.
+func tapClock() time.Duration { return time.Duration(C.clock_gettime_nsec_np(C.CLOCK_UPTIME_RAW)) }
+
 // startAltTap creates the tap on its own locked thread, which stays in the tap's run
 // loop for as long as it lives. Creating it may show macOS's Input Monitoring prompt
 // when that is undecided, so it is only ever called with Accessibility granted.

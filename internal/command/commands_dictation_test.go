@@ -311,6 +311,52 @@ func TestDictationRecentCommands(t *testing.T) {
 	}
 }
 
+// The host has the hold key: the two only tell it, for the window alone, and each only when it would
+// change something.
+func TestDictationHoldPause(t *testing.T) {
+	snap := func(a *v1.DictationAccessibility, enabled bool) *v1.DictationSnapshot {
+		return dictationSnapshot(v1.DictationState_DICTATION_STATE_READY, func(s *v1.DictationSnapshot) {
+			s.Accessibility, s.Enabled = a, enabled
+		})
+	}
+	listens, paused := &v1.DictationAccessibility{Granted: true}, &v1.DictationAccessibility{Granted: true, Paused: true}
+	for _, tc := range []struct {
+		name    string
+		cmd     string
+		snap    *v1.DictationSnapshot
+		ctx     command.Context
+		wantWhy string // "" when it tells the host
+	}{
+		{"pause", command.DictationHoldPause, snap(listens, true), inWindow, ""},
+		{"resume", command.DictationHoldResume, snap(paused, true), inWindow, ""},
+		{"pause, paused", command.DictationHoldPause, snap(paused, true), inWindow, "paused already"},
+		{"resume, not paused", command.DictationHoldResume, snap(listens, true), inWindow, "is not paused"},
+		{"pause, not granted", command.DictationHoldPause, snap(&v1.DictationAccessibility{}, true), inWindow, "dictation.allow"},
+		{"pause, no host", command.DictationHoldPause, snap(nil, true), inWindow, "the app is not open"},
+		{"pause, dictation off", command.DictationHoldPause, snap(listens, false), inWindow, "dictation is off"},
+		{"pause, a page in the window", command.DictationHoldPause, snap(listens, true), command.Context{Window: true, ActiveView: "thread", Origin: command.OriginPage}, "the app's own"},
+		{"pause, an agent", command.DictationHoldPause, snap(listens, true), command.Context{Thread: "s-1", Origin: command.OriginCLI}, "the app's own"},
+		{"pause, the user's CLI", command.DictationHoldPause, snap(listens, true), command.Context{Origin: command.OriginCLI}, "the app's own"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			e := &commandtest.Emitter{Delivered: 1, OpenWindows: 1}
+			_, err := newDictationRegistry(t, &commandtest.Dictation{}, tc.snap, e).Invoke(t.Context(), tc.ctx, tc.cmd, nil)
+			if tc.wantWhy != "" {
+				if err == nil || !strings.Contains(err.Error(), tc.wantWhy) || len(e.Intents()) != 0 {
+					t.Errorf("err %v, want it to say %q; intents %v", err, tc.wantWhy, e.Intents())
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := e.Intents(); len(got) != 1 || got[0].GetShowView().GetName() != tc.cmd {
+				t.Errorf("intents %v", got)
+			}
+		})
+	}
+}
+
 // Without a term the verb shows the form, to who may put it on the screen.
 func TestDictationTermForm(t *testing.T) {
 	ready := dictationSnapshot(v1.DictationState_DICTATION_STATE_READY, nil)
