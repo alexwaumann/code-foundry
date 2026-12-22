@@ -7,8 +7,7 @@ import { useRequestSteps } from "@/components/thread/useRequestSteps";
 import { Button } from "@/components/ui/button";
 import { Tip } from "@/components/ui/tooltip";
 import { waitingAsks, waitingLabel, type EmberAsk as Ask } from "@/lib/emberAsk";
-import { threadDraftKey } from "@/lib/threadDraft";
-import { focusCiteTarget } from "@/stores/cite";
+import { focusCiteTarget, visibleThreadDraftKey } from "@/stores/cite";
 import { useEmberTasks } from "@/stores/ember";
 import { foldEmberQuestions, useEmberQuestionFront, useEmberQuestionsFolded } from "@/stores/emberAsk";
 import { openThread } from "@/stores/openThread";
@@ -22,7 +21,7 @@ import { useThreadsStore } from "@/stores/threads";
  * focus only once the user works in them, and an answer given from inside hands the
  * keyboard back to Ember's composer.
  */
-function Question({ ask, composer, answered }: { ask: Ask; composer: string; answered: (worker: string, requests: readonly string[]) => void }) {
+function Question({ ask, emberId, answered }: { ask: Ask; emberId: string; answered: (worker: string, requests: readonly string[]) => void }) {
   const { worker } = ask;
   useEffect(() => startThreadWatch(worker), [worker]);
   const { error } = useThreadWatch(worker);
@@ -41,7 +40,8 @@ function Question({ ask, composer, answered }: { ask: Ask; composer: string; ans
   }, [resolved, answered, worker, shown]);
   const back = () => {
     const active = document.activeElement;
-    if (!active || active === document.body || root.current?.contains(active)) focusCiteTarget(composer);
+    // The composer on screen: a request in Focus has its own.
+    if (!active || active === document.body || root.current?.contains(active)) focusCiteTarget(visibleThreadDraftKey(emberId));
   };
   if (!error && synced && steps.pending) {
     return (
@@ -139,7 +139,7 @@ export function EmberAsk({ threadId }: { threadId: string }) {
           <Button type="button" variant="ghost" size="icon-xs" aria-label="Fold the questions" aria-expanded onClick={() => { foldEmberQuestions(true); }}><ChevronDown /></Button>
         </Tip>
       </div>
-      <Question key={ask.worker} ask={ask} composer={threadDraftKey(threadId)} answered={answered} />
+      <Question key={ask.worker} ask={ask} emberId={threadId} answered={answered} />
     </section>
     </>
   );
