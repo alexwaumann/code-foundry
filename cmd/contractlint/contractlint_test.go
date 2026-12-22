@@ -10,6 +10,7 @@ import (
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/command"
+	"github.com/alexwaumann/code-foundry/internal/pluginproto"
 	"github.com/alexwaumann/code-foundry/pluginsdk"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
@@ -277,9 +278,9 @@ func TestRules(t *testing.T) {
 		"a method of the plugin protocol": {declare: []func(*loader){func(l *loader) {
 			// The plugin writes what it sends and its answers; the host the rest, which is a
 			// result also where the plugin hands it back (place).
-			l.method(pluginsdk.Method{Name: "thing/send", Params: reflect.TypeFor[sent](), Result: reflect.TypeFor[given]()})
-			l.method(pluginsdk.Method{Name: "thing/told", FromHost: true, Notification: true, Params: reflect.TypeFor[given]()})
-			l.method(pluginsdk.Method{Name: "thing/asked", FromHost: true, Params: reflect.TypeFor[place](), Result: reflect.TypeFor[answer]()})
+			l.method(pluginproto.Method{Name: "thing/send", Params: reflect.TypeFor[sent](), Result: reflect.TypeFor[given]()})
+			l.method(pluginproto.Method{Name: "thing/told", FromHost: true, Notification: true, Params: reflect.TypeFor[given]()})
+			l.method(pluginproto.Method{Name: "thing/asked", FromHost: true, Params: reflect.TypeFor[place](), Result: reflect.TypeFor[answer]()})
 			l.out.enums = append(l.out.enums,
 				enum{decl: decl{name: "sdk.LevelInfo"}, values: []string{"info"}, untyped: true},
 				enum{decl: decl{name: "sdk.LevelError"}, values: []string{"error"}, untyped: true})

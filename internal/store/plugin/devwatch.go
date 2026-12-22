@@ -199,8 +199,8 @@ type devWatchConfig struct {
 // refused: a typo says nothing about what there is to build. With none yet (the zero manifest)
 // only the user's own command is run.
 func devConfig(dir, command string, mf pluginsdk.Manifest) devWatchConfig {
-	frontend := mf.Name == "" || mf.FrontendOnly()
-	return devWatchConfig{dir: dir, command: command, frontend: frontend, hybrid: !frontend && mf.HasFrontend(),
+	frontend := mf.Name == "" || frontendOnly(mf)
+	return devWatchConfig{dir: dir, command: command, frontend: frontend, hybrid: !frontend && hasFrontend(mf),
 		build: devBuildCommand(command, frontend), skip: execSkip(mf.Exec)}
 }
 

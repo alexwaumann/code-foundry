@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/alexwaumann/code-foundry/pluginsdk"
+	"github.com/alexwaumann/code-foundry/pluginsdk/unstable/hostkit"
 )
 
 // The plugin's own threads and terminals (thread/* and terminal/*), kept in memory.
@@ -30,7 +31,7 @@ type owned struct {
 
 func (h *Host) handleOwned(_ context.Context, method string, params json.RawMessage) (any, bool, error) {
 	switch method {
-	case pluginsdk.MethodThreadCreate:
+	case hostkit.MethodThreadCreate:
 		p, err := decode[pluginsdk.ThreadCreateParams](params)
 		if err != nil {
 			return nil, true, err
@@ -59,7 +60,7 @@ func (h *Host) handleOwned(_ context.Context, method string, params json.RawMess
 			})
 		})
 		return pluginsdk.ThreadCreateResult{ThreadID: id}, true, nil
-	case pluginsdk.MethodThreadSend:
+	case hostkit.MethodThreadSend:
 		p, err := decode[pluginsdk.ThreadSendParams](params)
 		if err != nil {
 			return nil, true, err
@@ -75,7 +76,7 @@ func (h *Host) handleOwned(_ context.Context, method string, params json.RawMess
 			h.editThread(p.ID, func(t *pluginsdk.PluginThread) { t.Archived = false })
 		})
 		return struct{}{}, true, nil
-	case pluginsdk.MethodThreadArchive:
+	case hostkit.MethodThreadArchive:
 		p, err := decode[pluginsdk.ThreadRef](params)
 		if err != nil {
 			return nil, true, err
@@ -85,9 +86,9 @@ func (h *Host) handleOwned(_ context.Context, method string, params json.RawMess
 		}
 		h.record(func() { h.editThread(p.ID, func(t *pluginsdk.PluginThread) { t.Archived = true }) })
 		return struct{}{}, true, nil
-	case pluginsdk.MethodThreadList:
+	case hostkit.MethodThreadList:
 		return orEmpty(h.PluginThreads()), true, nil
-	case pluginsdk.MethodTerminalCreate:
+	case hostkit.MethodTerminalCreate:
 		p, err := decode[pluginsdk.TerminalCreateParams](params)
 		if err != nil {
 			return nil, true, err
@@ -112,7 +113,7 @@ func (h *Host) handleOwned(_ context.Context, method string, params json.RawMess
 			})
 		})
 		return pluginsdk.TerminalCreateResult{TerminalID: id}, true, nil
-	case pluginsdk.MethodTerminalClose:
+	case hostkit.MethodTerminalClose:
 		p, err := decode[pluginsdk.TerminalRef](params)
 		if err != nil {
 			return nil, true, err
@@ -128,7 +129,7 @@ func (h *Host) handleOwned(_ context.Context, method string, params json.RawMess
 			return nil, true, pluginsdk.NewError(pluginsdk.CodeNotFound, "terminal %s is not one of the plugin's terminals", p.ID)
 		}
 		return struct{}{}, true, nil
-	case pluginsdk.MethodTerminalRead:
+	case hostkit.MethodTerminalRead:
 		p, err := decode[pluginsdk.TerminalReadParams](params)
 		if err != nil {
 			return nil, true, err
@@ -162,7 +163,7 @@ func (h *Host) handleOwned(_ context.Context, method string, params json.RawMess
 			res.Lines = strings.Count(res.Text, "\n") + 1
 		}
 		return res, true, nil
-	case pluginsdk.MethodTerminalList:
+	case hostkit.MethodTerminalList:
 		return orEmpty(h.PluginTerminals()), true, nil
 	default:
 		return nil, false, nil
@@ -235,7 +236,7 @@ func (h *Host) ExitTerminal(id string, code int) {
 			}
 		}
 	})
-	_ = h.conn.Notify(pluginsdk.MethodTerminalExited, pluginsdk.TerminalExited{TerminalID: id, ExitCode: code})
+	_ = h.conn.Notify(hostkit.MethodTerminalExited, pluginsdk.TerminalExited{TerminalID: id, ExitCode: code})
 }
 
 // SetTerminalScrollback sets what terminal/read with scrollback answers for one of the

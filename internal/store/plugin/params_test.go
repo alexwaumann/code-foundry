@@ -9,6 +9,7 @@ import (
 
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/pluginsdk"
+	"github.com/alexwaumann/code-foundry/pluginsdk/unstable/hostkit"
 )
 
 // The "oldnames" helper plugin speaks the protocol by hand with the names of an earlier one:
@@ -16,17 +17,17 @@ import (
 // the host answered to stderr.
 var _ = func() bool {
 	extraHelpers["oldnames"] = func() int {
-		var c *pluginsdk.Conn
-		c = pluginsdk.NewConn(os.Stdin, os.Stdout, pluginsdk.ConnOptions{
+		var c *hostkit.Conn
+		c = hostkit.NewConn(os.Stdin, os.Stdout, hostkit.ConnOptions{
 			Handle: func(context.Context, string, json.RawMessage) (any, error) {
-				return pluginsdk.InitializeResult{Protocol: pluginsdk.ProtocolVersion}, nil
+				return hostkit.InitializeResult{Protocol: pluginsdk.ProtocolVersion}, nil
 			},
 			Notify: func(ctx context.Context, method string, _ json.RawMessage) {
-				if method != pluginsdk.MethodInitialized {
+				if method != hostkit.MethodInitialized {
 					return
 				}
-				_ = c.Notify(pluginsdk.MethodContextSet, map[string]any{"key": "phase", "value": "deploying", "threadId": "s-1"})
-				err := c.Call(ctx, pluginsdk.MethodThreadCreate, map[string]any{"title": "Fix", "projectId": "p-1"}, nil)
+				_ = c.Notify(hostkit.MethodContextSet, map[string]any{"key": "phase", "value": "deploying", "threadId": "s-1"})
+				err := c.Call(ctx, hostkit.MethodThreadCreate, map[string]any{"title": "Fix", "projectId": "p-1"}, nil)
 				fmt.Fprintf(os.Stderr, "thread/create: code %d: %v\n", pluginsdk.ErrorCode(err), err)
 			},
 		})

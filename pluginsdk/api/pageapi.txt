@@ -1,0 +1,3210 @@
+# What the package exports, as `make sdk-api` writes it. A line that goes or changes breaks plugins.
+
+const ActionRunDone ActionRunState = "done"
+const ActionRunFailed ActionRunState = "failed"
+const ActionRunRunning ActionRunState = "running"
+const Cancelled ErrorCode = "cancelled"
+const Changed ErrorCode = "changed"
+const Declined ErrorCode = "declined"
+const DiffEmpty DiffSourceKind = "empty"
+const DiffIndex DiffSourceKind = "index"
+const DiffMergeBase DiffSourceKind = "merge-base"
+const DiffRef DiffSourceKind = "ref"
+const DiffWorkingTree DiffSourceKind = "working-tree"
+const EmberUnclosedPieces EmberUnclosed = "pieces"
+const EmberUnclosedReport EmberUnclosed = "report"
+const Failed ErrorCode = "failed"
+const FileAdded FileChange = "added"
+const FileConflicted FileChange = "conflicted"
+const FileCopied FileChange = "copied"
+const FileDeleted FileChange = "deleted"
+const FileModified FileChange = "modified"
+const FileRenamed FileChange = "renamed"
+const FileTypeChanged FileChange = "type-changed"
+const FileUntracked FileChange = "untracked"
+const Gesture ErrorCode = "gesture"
+const GitOpDone GitOpState = "done"
+const GitOpFailed GitOpState = "failed"
+const GitOpQueued GitOpState = "queued"
+const GitOpRunning GitOpState = "running"
+const Invalid ErrorCode = "invalid"
+const ItemAssistantText TranscriptItemKind = "assistant-text"
+const ItemCommandOutput TranscriptItemKind = "command-output"
+const ItemCompaction TranscriptItemKind = "compaction"
+const ItemError TranscriptItemKind = "error"
+const ItemHTML TranscriptItemKind = "html"
+const ItemNote TranscriptItemKind = "note"
+const ItemPermission TranscriptItemKind = "permission"
+const ItemQuestion TranscriptItemKind = "question"
+const ItemTheme TranscriptItemKind = "theme"
+const ItemThinking TranscriptItemKind = "thinking"
+const ItemToolCall TranscriptItemKind = "tool-call"
+const ItemTurnEnd TranscriptItemKind = "turn-end"
+const ItemUserMessage TranscriptItemKind = "user-message"
+const NotFound ErrorCode = "not-found"
+const NotificationDoesSomething NotificationActionKind = "other"
+const NotificationOpensALink NotificationActionKind = "open"
+const NotificationRunsCommand NotificationActionKind = "command"
+const NotificationSendsText NotificationActionKind = "send"
+const NotificationStartsThread NotificationActionKind = "start"
+const OwnerOrganization PublishOwnerKind = "organization"
+const OwnerUser PublishOwnerKind = "user"
+const RequestPermission ThreadRequestKind = "permission"
+const RequestPlan ThreadRequestKind = "plan"
+const RequestQuestion ThreadRequestKind = "question"
+const TerminalOther TerminalKind = "other"
+const Timeout ErrorCode = "timeout"
+const TooLarge ErrorCode = "too-large"
+const TooMany ErrorCode = "too-many"
+const Unavailable ErrorCode = "unavailable"
+const Untrusted ErrorCode = "untrusted"
+const WorktreeCached WorktreeState = "cached"
+const WorktreeCurrent WorktreeState = "current"
+const WorktreeLoading WorktreeState = "loading"
+const WorktreeStale WorktreeState = "stale"
+const WorktreeUnavailable WorktreeState = "unavailable"
+const WorktreesCached WorktreeListState = "cached"
+const WorktreesCurrent WorktreeListState = "current"
+const WorktreesNotGit WorktreeListState = "not-git"
+type Account struct
+Account.AvatarURL string `json:"avatarUrl,omitempty"`
+Account.Login string `json:"login"`
+Account.Name string `json:"name,omitempty"`
+Account.URL string `json:"url,omitempty"`
+type ActionIcon string
+ActionIcon has "play"
+ActionIcon has "test"
+ActionIcon has "lint"
+ActionIcon has "configure"
+ActionIcon has "build"
+ActionIcon has "debug"
+func (ActionIcon) Values() []string
+type ActionLastArgs struct
+ActionLastArgs.Project string `json:"project"`
+ActionLastArgs.Thread string `json:"thread,omitempty"`
+type ActionListArgs struct
+ActionListArgs.Project string `json:"project,omitempty"`
+type ActionListResult struct
+ActionListResult.Items []ProjectAction `json:"items"`
+type ActionOp[A, R any] struct
+ActionOp embeds Operation
+type ActionRun struct
+ActionRun.ActionID string `json:"actionId"`
+ActionRun.ActionName string `json:"actionName"`
+ActionRun.Command string `json:"command"`
+ActionRun.EndedAt time.Time `json:"endedAt,omitzero"`
+ActionRun.ExitCode *int `json:"exitCode,omitempty"`
+ActionRun.ID string `json:"id"`
+ActionRun.Mode ActionRunMode `json:"mode"`
+ActionRun.Ports []int `json:"ports"`
+ActionRun.ProjectID string `json:"projectId"`
+ActionRun.StartedAt time.Time `json:"startedAt,omitzero"`
+ActionRun.State ActionRunState `json:"state"`
+ActionRun.TerminalID string `json:"terminalId,omitempty"`
+ActionRun.ThreadID string `json:"threadId,omitempty"`
+ActionRun.Trigger ActionRunTrigger `json:"trigger"`
+ActionRun.WorktreePath string `json:"worktreePath"`
+type ActionRunMode string
+ActionRunMode has "terminal"
+ActionRunMode has "background"
+func (ActionRunMode) Values() []string
+type ActionRunOutputArgs struct
+ActionRunOutputArgs embeds ActionRunTarget
+ActionRunOutputArgs.Before int `json:"before,omitempty" min:"1"`
+ActionRunOutputArgs.Limit int `json:"limit,omitempty" min:"1"`
+type ActionRunRecord struct
+ActionRunRecord.ActionID string `json:"actionId"`
+ActionRunRecord.Mode ActionRunMode `json:"mode"`
+ActionRunRecord.ProjectID string `json:"projectId"`
+ActionRunRecord.RunID string `json:"runId"`
+ActionRunRecord.StartedAt time.Time `json:"startedAt,omitzero"`
+ActionRunRecord.ThreadID string `json:"threadId,omitempty"`
+ActionRunRecord.Trigger ActionRunTrigger `json:"trigger"`
+type ActionRunState string
+ActionRunState has "running"
+ActionRunState has "done"
+ActionRunState has "failed"
+func (ActionRunState) Values() []string
+type ActionRunTarget struct
+ActionRunTarget.ID string `json:"id"`
+type ActionRunText struct
+ActionRunText.End int `json:"end"`
+ActionRunText.First int `json:"first"`
+ActionRunText.Start int `json:"start"`
+ActionRunText.Text string `json:"text"`
+type ActionRunTrigger string
+ActionRunTrigger has "user"
+ActionRunTrigger has "worktree-create"
+func (ActionRunTrigger) Values() []string
+type ActionRunsResult struct
+ActionRunsResult.Items []ActionRun `json:"items"`
+type ActionTarget struct
+ActionTarget.ID string `json:"id"`
+type ActivityStats struct
+ActivityStats.CommitsSource CommitsSource `json:"commitsSource,omitempty"`
+ActivityStats.Error string `json:"error,omitempty"`
+ActivityStats.FetchedAt time.Time `json:"fetchedAt,omitzero"`
+ActivityStats.Months []MonthActivity `json:"months"`
+type AppIcon struct
+AppIcon.Contents []byte `json:"contents"`
+AppIcon.MIME string `json:"mime"`
+type AppMemory struct
+AppMemory.Dir string `json:"dir"`
+AppMemory.Entries []MemoryEntry `json:"entries"`
+AppMemory.Error string `json:"error,omitempty"`
+AppMemory.Injected int `json:"injected"`
+AppMemory.InjectedBytes int `json:"injectedBytes"`
+AppMemory.MaxBytes int `json:"maxBytes"`
+AppMemory.MaxEntries int `json:"maxEntries"`
+AppMemory.MaxEntryChars int `json:"maxEntryChars"`
+type AttachmentPart struct
+AttachmentPart embeds FileContents
+AttachmentPart.Next int32 `json:"next,omitempty"`
+AttachmentPart.Size int32 `json:"size"`
+type AutoMerge struct
+AutoMerge.Allowed bool `json:"allowed"`
+AutoMerge.Enabled bool `json:"enabled"`
+AutoMerge.Method MergeMethod `json:"method,omitempty"`
+type Backdrop struct
+Backdrop.AddedAt time.Time `json:"addedAt,omitzero"`
+Backdrop.Height int32 `json:"height,omitempty"`
+Backdrop.Name string `json:"name"`
+Backdrop.Size int `json:"size"`
+Backdrop.Width int32 `json:"width,omitempty"`
+type BackdropPart struct
+BackdropPart embeds FileContents
+BackdropPart.Next int32 `json:"next,omitempty"`
+BackdropPart.Size int32 `json:"size"`
+type BackdropReadArgs struct
+BackdropReadArgs.Name string `json:"name"`
+BackdropReadArgs.Offset int32 `json:"offset,omitempty" min:"0"`
+type Backdrops struct
+Backdrops.Items []Backdrop `json:"items"`
+type BackgroundShell struct
+BackgroundShell.Command string `json:"command,omitempty"`
+BackgroundShell.Description string `json:"description,omitempty"`
+BackgroundShell.Ports []int32 `json:"ports"`
+BackgroundShell.StartedAt time.Time `json:"startedAt,omitzero"`
+BackgroundShell.TaskID string `json:"taskId"`
+type BranchPullRequests struct
+BranchPullRequests.Error string `json:"error,omitempty"`
+BranchPullRequests.FetchedAt time.Time `json:"fetchedAt,omitzero"`
+BranchPullRequests.Items []PullRequest `json:"items"`
+type BuiltinCommands struct
+BuiltinCommands.Items []SlashCommand `json:"items"`
+BuiltinCommands.Version string `json:"claudeCodeVersion,omitempty"`
+type Capabilities struct
+Capabilities.Commands []CapabilityCommand `json:"commands"`
+Capabilities.Pages []CapabilityView `json:"pages"`
+Capabilities.Panels []CapabilityView `json:"panels"`
+Capabilities.Rendering []CapabilityNote `json:"rendering"`
+Capabilities.Skills []CapabilitySkill `json:"skills"`
+type CapabilityCommand struct
+CapabilityCommand.Category string `json:"category"`
+CapabilityCommand.Name string `json:"name"`
+CapabilityCommand.Title string `json:"title"`
+type CapabilityNote struct
+CapabilityNote.Description string `json:"description"`
+CapabilityNote.Name string `json:"name"`
+type CapabilitySkill struct
+CapabilitySkill.Name string `json:"name"`
+CapabilitySkill.Path string `json:"path"`
+CapabilitySkill.Purpose string `json:"purpose"`
+type CapabilityView struct
+CapabilityView.Command string `json:"command"`
+CapabilityView.Description string `json:"description"`
+CapabilityView.Name string `json:"name"`
+type ChangedFile struct
+ChangedFile.OldPath string `json:"oldPath,omitempty"`
+ChangedFile.Path string `json:"path"`
+ChangedFile.Status FileChange `json:"status"`
+type Check struct
+Check.App string `json:"app,omitempty"`
+Check.CheckRunID int `json:"checkRunId,omitempty"`
+Check.Conclusion CheckConclusion `json:"conclusion,omitempty"`
+Check.Description string `json:"description,omitempty"`
+Check.EndedAt time.Time `json:"endedAt,omitzero"`
+Check.ID string `json:"id"`
+Check.Name string `json:"name"`
+Check.Provider string `json:"provider"`
+Check.StartedAt time.Time `json:"startedAt,omitzero"`
+Check.Status CheckStatus `json:"status,omitempty"`
+Check.URL string `json:"url,omitempty"`
+Check.Workflow string `json:"workflow,omitempty"`
+Check.WorkflowRunID int `json:"workflowRunId,omitempty"`
+type CheckConclusion string
+CheckConclusion has "success"
+CheckConclusion has "failure"
+CheckConclusion has "neutral"
+CheckConclusion has "cancelled"
+CheckConclusion has "skipped"
+CheckConclusion has "timed-out"
+CheckConclusion has "action-required"
+CheckConclusion has "stale"
+CheckConclusion has "startup-failure"
+func (CheckConclusion) Values() []string
+type CheckRollup struct
+CheckRollup.Failed int32 `json:"failed"`
+CheckRollup.Passed int32 `json:"passed"`
+CheckRollup.Pending int32 `json:"pending"`
+CheckRollup.Skipped int32 `json:"skipped"`
+CheckRollup.State CheckRollupState `json:"state,omitempty"`
+CheckRollup.Total int32 `json:"total"`
+type CheckRollupState string
+CheckRollupState has "pending"
+CheckRollupState has "success"
+CheckRollupState has "failure"
+CheckRollupState has "error"
+CheckRollupState has "expected"
+func (CheckRollupState) Values() []string
+type CheckStatus string
+CheckStatus has "queued"
+CheckStatus has "in-progress"
+CheckStatus has "completed"
+CheckStatus has "waiting"
+CheckStatus has "pending"
+CheckStatus has "requested"
+func (CheckStatus) Values() []string
+type CheckoutChanges struct
+CheckoutChanges.Error string `json:"error,omitempty"`
+CheckoutChanges.Etag string `json:"etag"`
+CheckoutChanges.Items []ChangedFile `json:"items"`
+CheckoutChanges.More bool `json:"more"`
+CheckoutChanges.ReadAt time.Time `json:"readAt,omitzero"`
+type CheckoutCommit struct
+CheckoutCommit embeds Commit
+CheckoutCommit.Parents []string `json:"parents"`
+CheckoutCommit.Shallow bool `json:"shallow"`
+CheckoutCommit.ShortSHA string `json:"shortSha"`
+type CheckoutSkill struct
+CheckoutSkill.Checkout string `json:"checkout,omitempty"`
+CheckoutSkill.Description string `json:"description,omitempty"`
+CheckoutSkill.Name string `json:"name"`
+CheckoutSkill.Path string `json:"path"`
+CheckoutSkill.ProjectID string `json:"projectId,omitempty"`
+type CheckoutSkillList struct
+CheckoutSkillList.Items []CheckoutSkill `json:"items"`
+type CheckoutSkillsArgs struct
+CheckoutSkillsArgs.Checkouts []string `json:"checkouts,omitempty"`
+CheckoutSkillsArgs.User bool `json:"user,omitempty"`
+type CheckoutTarget struct
+CheckoutTarget.Project string `json:"project"`
+CheckoutTarget.Worktree string `json:"worktree"`
+type Checks struct
+Checks embeds CheckRollup
+Checks.Error string `json:"error,omitempty"`
+Checks.Items []Check `json:"items"`
+Checks.MayAppearUntil time.Time `json:"mayAppearUntil,omitzero"`
+Checks.More bool `json:"more"`
+type ClosedNotifications struct
+ClosedNotifications.Items []Notification `json:"items"`
+ClosedNotifications.More bool `json:"more"`
+ClosedNotifications.Next string `json:"next,omitempty"`
+ClosedNotifications.Total int32 `json:"total"`
+type Commit struct
+Commit.Author *CommitAuthor `json:"author,omitempty"`
+Commit.AuthoredAt time.Time `json:"authoredAt,omitzero"`
+Commit.CommittedAt time.Time `json:"committedAt,omitzero"`
+Commit.SHA string `json:"sha"`
+Commit.Subject string `json:"subject"`
+type CommitAuthor struct
+CommitAuthor.Email string `json:"email,omitempty"`
+CommitAuthor.Login string `json:"login,omitempty"`
+CommitAuthor.Name string `json:"name,omitempty"`
+type CommitDetails struct
+CommitDetails embeds CheckoutCommit
+CommitDetails.Body string `json:"body"`
+type CommitsSource string
+CommitsSource has "search"
+CommitsSource has "contributions"
+func (CommitsSource) Values() []string
+type Compaction struct
+Compaction.After int `json:"after,omitempty"`
+Compaction.Before int `json:"before,omitempty"`
+Compaction.Trigger CompactionTrigger `json:"trigger,omitempty"`
+type CompactionTrigger string
+CompactionTrigger has "manual"
+CompactionTrigger has "auto"
+func (CompactionTrigger) Values() []string
+type CompanionArgs struct
+CompanionArgs.Task string `json:"task"`
+type CompanionPlace string
+CompanionPlace has "missing"
+CompanionPlace has "open"
+CompanionPlace has "hidden"
+func (CompanionPlace) Values() []string
+type CompanionState struct
+CompanionState.Retained bool `json:"retained"`
+CompanionState.State CompanionPlace `json:"state"`
+type CompareTotals struct
+CompareTotals.Added int `json:"added"`
+CompareTotals.Deleted int `json:"deleted"`
+CompareTotals.Files int `json:"files"`
+type ComparedFile struct
+ComparedFile.Added int `json:"added"`
+ComparedFile.BaseEtag string `json:"baseEtag"`
+ComparedFile.BaseMode string `json:"baseMode,omitempty"`
+ComparedFile.Binary bool `json:"binary"`
+ComparedFile.Deleted int `json:"deleted"`
+ComparedFile.HeadEtag string `json:"headEtag"`
+ComparedFile.HeadMode string `json:"headMode,omitempty"`
+ComparedFile.OldPath string `json:"oldPath,omitempty"`
+ComparedFile.Path string `json:"path"`
+ComparedFile.Status FileChange `json:"status"`
+ComparedFile.Submodule bool `json:"submodule"`
+type ComposerStageArgs struct
+ComposerStageArgs.Text string `json:"text" max:"16384"`
+ComposerStageArgs.Thread string `json:"thread,omitempty"`
+type ComposerStaged struct
+ComposerStaged.Staged bool `json:"staged"`
+ComposerStaged.ThreadID string `json:"threadId"`
+type DaemonVersion struct
+DaemonVersion.Commit string `json:"commit,omitempty"`
+DaemonVersion.GoVersion string `json:"goVersion"`
+DaemonVersion.SourceRef string `json:"sourceRef,omitempty"`
+DaemonVersion.SourceURL string `json:"sourceUrl"`
+DaemonVersion.Version string `json:"version"`
+DaemonVersion.WelcomePage string `json:"welcomePage"`
+type Dashboard struct
+Dashboard.Account *Account `json:"account,omitempty"`
+Dashboard.Authenticated bool `json:"authenticated"`
+Dashboard.Authored PullRequests `json:"authored"`
+Dashboard.Disabled bool `json:"disabled"`
+Dashboard.Error string `json:"error,omitempty"`
+Dashboard.FetchedAt time.Time `json:"fetchedAt,omitzero"`
+Dashboard.ProjectMerged *ProjectPullRequests `json:"projectMerged,omitempty"`
+Dashboard.ProjectOpen *ProjectPullRequests `json:"projectOpen,omitempty"`
+Dashboard.ProjectsError string `json:"projectsError,omitempty"`
+Dashboard.ProjectsFetchedAt time.Time `json:"projectsFetchedAt,omitzero"`
+Dashboard.RecentlyMerged PullRequests `json:"recentlyMerged"`
+Dashboard.ReviewRequested PullRequests `json:"reviewRequested"`
+Dashboard.Reviewed PullRequests `json:"reviewed"`
+Dashboard.Stats *ActivityStats `json:"stats,omitempty"`
+Dashboard.TrackedRepos []string `json:"trackedRepos"`
+type DefaultBranchStatus struct
+DefaultBranchStatus.Branch string `json:"branch"`
+DefaultBranchStatus.Checks *CheckRollup `json:"checks,omitempty"`
+DefaultBranchStatus.Commit *Commit `json:"commit,omitempty"`
+DefaultBranchStatus.Error string `json:"error,omitempty"`
+DefaultBranchStatus.Failing []Check `json:"failing"`
+DefaultBranchStatus.FetchedAt time.Time `json:"fetchedAt,omitzero"`
+type DictationDownload struct
+DictationDownload.BytesPerSecond int `json:"bytesPerSecond,omitempty"`
+DictationDownload.ReceivedBytes int `json:"receivedBytes"`
+DictationDownload.TotalBytes int `json:"totalBytes"`
+type DictationModel struct
+DictationModel.Download *DictationDownload `json:"download,omitempty"`
+DictationModel.Downloaded bool `json:"downloaded"`
+DictationModel.Name string `json:"name"`
+DictationModel.SizeBytes int `json:"sizeBytes"`
+type DictationOpenSession struct
+DictationOpenSession.ID string `json:"id"`
+DictationOpenSession.StartedAt time.Time `json:"startedAt,omitzero"`
+DictationOpenSession.Stopping bool `json:"stopping"`
+type DictationState string
+DictationState has "disabled"
+DictationState has "no-model"
+DictationState has "downloading"
+DictationState has "loading"
+DictationState has "ready"
+DictationState has "unloaded"
+DictationState has "listening"
+DictationState has "error"
+func (DictationState) Values() []string
+type DictationSummary struct
+DictationSummary.Enabled bool `json:"enabled"`
+DictationSummary.Error string `json:"error,omitempty"`
+DictationSummary.MicDenied bool `json:"micDenied"`
+DictationSummary.Model DictationModel `json:"model"`
+DictationSummary.Session *DictationOpenSession `json:"session,omitempty"`
+DictationSummary.State DictationState `json:"state"`
+type DiffPart struct
+DiffPart embeds FileContents
+DiffPart.BaseSHA string `json:"baseSha"`
+DiffPart.Etag string `json:"etag"`
+DiffPart.HeadSHA string `json:"headSha"`
+DiffPart.More bool `json:"more"`
+DiffPart.Truncated bool `json:"truncated"`
+type DiffShowArgs struct
+DiffShowArgs embeds CheckoutTarget
+DiffShowArgs.Base *DiffSource `json:"base,omitempty"`
+DiffShowArgs.Head *DiffSource `json:"head,omitempty"`
+DiffShowArgs.Path string `json:"path,omitempty"`
+DiffShowArgs.Thread Thread `json:"thread,omitempty"`
+type DiffSide string
+DiffSide has "base"
+DiffSide has "head"
+func (DiffSide) Values() []string
+type DiffSource struct
+DiffSource.Kind DiffSourceKind `json:"kind"`
+DiffSource.Ref string `json:"ref,omitempty"`
+type DiffSourceKind string
+DiffSourceKind has "merge-base"
+DiffSourceKind has "working-tree"
+DiffSourceKind has "index"
+DiffSourceKind has "ref"
+DiffSourceKind has "empty"
+func (DiffSourceKind) Values() []string
+type DirectoriesArgs struct
+DirectoriesArgs.Prefix string `json:"prefix"`
+type DirectoryMatch struct
+DirectoryMatch.Git bool `json:"git"`
+DirectoryMatch.Name string `json:"name"`
+DirectoryMatch.Path string `json:"path"`
+DirectoryMatch.Registered bool `json:"registered"`
+type DirectoryMatches struct
+DirectoryMatches.Completion string `json:"completion"`
+DirectoryMatches.Items []DirectoryMatch `json:"items"`
+DirectoryMatches.More bool `json:"more"`
+type DisconnectReason string
+DisconnectReason has "idle"
+DisconnectReason has "closed"
+DisconnectReason has "exited"
+DisconnectReason has "crashed"
+DisconnectReason has "daemon-stopped"
+DisconnectReason has "daemon-restarted"
+DisconnectReason has "spawn-failed"
+DisconnectReason has "setup-failed"
+DisconnectReason has "setup-cancelled"
+DisconnectReason has "reseed"
+func (DisconnectReason) Values() []string
+type EditorApp struct
+EditorApp.BundleID string `json:"bundleId"`
+EditorApp.Name string `json:"name"`
+EditorApp.Path string `json:"path"`
+type EditorIconArgs struct
+EditorIconArgs.Bundle string `json:"bundle"`
+type EditorListArgs struct
+EditorListArgs.Refresh bool `json:"refresh,omitempty"`
+type EditorListResult struct
+EditorListResult.Items []EditorApp `json:"items"`
+type EditorOpenArgs struct
+EditorOpenArgs embeds FileTarget
+EditorOpenArgs.Line int `json:"line,omitempty" min:"1"`
+type EmberArchive struct
+EmberArchive.At time.Time `json:"at,omitzero"`
+EmberArchive.ID string `json:"id"`
+EmberArchive.Messages int `json:"messages"`
+type EmberArchiveArgs struct
+EmberArchiveArgs.After int `json:"after,omitempty" min:"0"`
+EmberArchiveArgs.ID string `json:"id"`
+type EmberArchiveListResult struct
+EmberArchiveListResult.Items []EmberArchive `json:"items"`
+type EmberArchivePage struct
+EmberArchivePage.Items []EmberArchivedMessage `json:"items"`
+EmberArchivePage.More bool `json:"more"`
+EmberArchivePage.Next int `json:"next,omitempty"`
+type EmberArchivedMessage struct
+EmberArchivedMessage.At time.Time `json:"at,omitzero"`
+EmberArchivedMessage.Text string `json:"text"`
+EmberArchivedMessage.User bool `json:"user"`
+type EmberBoardArgs struct
+EmberBoardArgs.From string `json:"from,omitempty"`
+EmberBoardArgs.Limit int `json:"limit,omitempty" min:"1"`
+EmberBoardArgs.To string `json:"to,omitempty"`
+type EmberBoardResult struct
+EmberBoardResult.Items []EmberTaskSummary `json:"items"`
+EmberBoardResult.More bool `json:"more"`
+EmberBoardResult.Timers []EmberTimer `json:"timers"`
+EmberBoardResult.Total int `json:"total"`
+type EmberConsolidationUse struct
+EmberConsolidationUse.Last EmberUse `json:"last"`
+EmberConsolidationUse.Total EmberUse `json:"total"`
+type EmberFollowUp struct
+EmberFollowUp.At time.Time `json:"at,omitzero"`
+EmberFollowUp.Choices []string `json:"choices"`
+EmberFollowUp.CreatedAt time.Time `json:"createdAt,omitzero"`
+EmberFollowUp.Events []EmberFollowUpEvent `json:"events"`
+EmberFollowUp.ID string `json:"id"`
+EmberFollowUp.Instruction string `json:"instruction,omitempty"`
+EmberFollowUp.Outcome string `json:"outcome,omitempty"`
+EmberFollowUp.Project string `json:"project,omitempty"`
+EmberFollowUp.Question string `json:"question,omitempty"`
+EmberFollowUp.RequestID string `json:"requestId"`
+EmberFollowUp.Revision int `json:"revision"`
+EmberFollowUp.State EmberFollowUpState `json:"state"`
+EmberFollowUp.Title string `json:"title"`
+EmberFollowUp.UpdatedAt time.Time `json:"updatedAt,omitzero"`
+type EmberFollowUpAction string
+EmberFollowUpAction has "create"
+EmberFollowUpAction has "move"
+EmberFollowUpAction has "cancel"
+func (EmberFollowUpAction) Values() []string
+type EmberFollowUpChange struct
+EmberFollowUpChange.Action EmberFollowUpAction `json:"action"`
+EmberFollowUpChange.At time.Time `json:"at,omitzero"`
+EmberFollowUpChange.ID string `json:"id,omitempty"`
+EmberFollowUpChange.Instruction string `json:"instruction,omitempty"`
+EmberFollowUpChange.PreviousAt time.Time `json:"previousAt,omitzero"`
+EmberFollowUpChange.Project string `json:"project,omitempty"`
+EmberFollowUpChange.RequestID string `json:"requestId,omitempty"`
+EmberFollowUpChange.Revision int `json:"revision,omitempty"`
+EmberFollowUpChange.Title string `json:"title,omitempty"`
+type EmberFollowUpEvent struct
+EmberFollowUpEvent.At time.Time `json:"at,omitzero"`
+EmberFollowUpEvent.ItemID string `json:"itemId,omitempty"`
+EmberFollowUpEvent.Kind EmberFollowUpEventKind `json:"kind"`
+EmberFollowUpEvent.Text string `json:"text,omitempty"`
+type EmberFollowUpEventKind string
+EmberFollowUpEventKind has append(EmberFollowUpState("").Values(), "moved", "run", "asked", "answered")
+func (EmberFollowUpEventKind) Values() []string
+type EmberFollowUpListArgs struct
+EmberFollowUpListArgs.Day string `json:"day,omitempty"`
+EmberFollowUpListArgs.Exclude []string `json:"exclude,omitempty"`
+EmberFollowUpListArgs.From string `json:"from,omitempty"`
+EmberFollowUpListArgs.ID string `json:"id,omitempty"`
+EmberFollowUpListArgs.MoveTo string `json:"moveTo,omitempty"`
+EmberFollowUpListArgs.Project string `json:"project,omitempty"`
+EmberFollowUpListArgs.Request string `json:"request,omitempty"`
+EmberFollowUpListArgs.State EmberFollowUpState `json:"state,omitempty"`
+EmberFollowUpListArgs.Title string `json:"title,omitempty"`
+EmberFollowUpListArgs.To string `json:"to,omitempty"`
+EmberFollowUpListArgs.Zone string `json:"zone,omitempty"`
+type EmberFollowUpListResult struct
+EmberFollowUpListResult.Changes []EmberFollowUpChange `json:"changes"`
+EmberFollowUpListResult.Error string `json:"error,omitempty"`
+EmberFollowUpListResult.FollowUps []EmberFollowUp `json:"followUps"`
+EmberFollowUpListResult.Proposals []EmberFollowUpProposal `json:"proposals"`
+EmberFollowUpListResult.Zone string `json:"zone"`
+type EmberFollowUpProposal struct
+EmberFollowUpProposal.Changes []EmberFollowUpChange `json:"changes"`
+EmberFollowUpProposal.CreatedAt time.Time `json:"createdAt,omitzero"`
+EmberFollowUpProposal.ID string `json:"id"`
+EmberFollowUpProposal.ItemID string `json:"itemId"`
+type EmberFollowUpState string
+EmberFollowUpState has "scheduled"
+EmberFollowUpState has "running"
+EmberFollowUpState has "attention"
+EmberFollowUpState has "missed"
+EmberFollowUpState has "delivered"
+EmberFollowUpState has "cancelled"
+func (EmberFollowUpState) Values() []string
+type EmberMemory struct
+EmberMemory.Date string `json:"date,omitempty"`
+EmberMemory.ID string `json:"id"`
+EmberMemory.Kind EmberMemoryKind `json:"kind"`
+EmberMemory.Project string `json:"project,omitempty"`
+EmberMemory.Source string `json:"source,omitempty"`
+EmberMemory.Text string `json:"text"`
+type EmberMemoryKind string
+EmberMemoryKind has "personal"
+EmberMemoryKind has "project"
+EmberMemoryKind has "working"
+EmberMemoryKind has "historical"
+func (EmberMemoryKind) Values() []string
+type EmberMemoryListResult struct
+EmberMemoryListResult.Items []EmberMemory `json:"items"`
+type EmberMessage struct
+EmberMessage.At time.Time `json:"at,omitzero"`
+EmberMessage.Attachments []string `json:"attachments"`
+EmberMessage.ItemID string `json:"itemId"`
+EmberMessage.Kind EmberMessageKind `json:"kind,omitempty"`
+EmberMessage.RequestID string `json:"requestId,omitempty"`
+EmberMessage.TaskID string `json:"taskId,omitempty"`
+EmberMessage.Text string `json:"text"`
+type EmberMessageKind string
+EmberMessageKind has "origin"
+EmberMessageKind has "follow-up"
+EmberMessageKind has "decision"
+func (EmberMessageKind) Values() []string
+type EmberMessagePage struct
+EmberMessagePage.Items []EmberMessage `json:"items"`
+EmberMessagePage.More bool `json:"more"`
+EmberMessagePage.Next string `json:"next,omitempty"`
+type EmberRecallArgs struct
+EmberRecallArgs.After string `json:"after,omitempty"`
+EmberRecallArgs.Around string `json:"around,omitempty"`
+EmberRecallArgs.From string `json:"from,omitempty"`
+EmberRecallArgs.Limit int `json:"limit,omitempty" min:"1"`
+EmberRecallArgs.Query string `json:"query,omitempty"`
+EmberRecallArgs.To string `json:"to,omitempty"`
+type EmberRecallResult struct
+EmberRecallResult.Items []EmberRecord `json:"items"`
+EmberRecallResult.More bool `json:"more"`
+EmberRecallResult.Next string `json:"next,omitempty"`
+EmberRecallResult.Warning string `json:"warning,omitempty"`
+type EmberRecord struct
+EmberRecord.At time.Time `json:"at,omitzero"`
+EmberRecord.Branch string `json:"branch,omitempty"`
+EmberRecord.Detail string `json:"detail,omitempty"`
+EmberRecord.ItemID string `json:"itemId,omitempty"`
+EmberRecord.Kind EmberRecordKind `json:"kind"`
+EmberRecord.RequestID string `json:"requestId,omitempty"`
+EmberRecord.RequestTitle string `json:"requestTitle,omitempty"`
+EmberRecord.State EmberTaskState `json:"state,omitempty"`
+EmberRecord.TaskID string `json:"taskId,omitempty"`
+EmberRecord.TaskTitle string `json:"taskTitle,omitempty"`
+EmberRecord.Text string `json:"text"`
+EmberRecord.Version int `json:"version,omitempty"`
+type EmberRecordKind string
+EmberRecordKind has "user"
+EmberRecordKind has "origin"
+EmberRecordKind has "follow-up"
+EmberRecordKind has "decision"
+EmberRecordKind has "reply"
+EmberRecordKind has "answer"
+EmberRecordKind has "task"
+EmberRecordKind has "report"
+EmberRecordKind has "version"
+func (EmberRecordKind) Values() []string
+type EmberRequest struct
+EmberRequest.CreatedAt time.Time `json:"createdAt,omitzero"`
+EmberRequest.DecisionIDs []string `json:"decisionIds"`
+EmberRequest.FollowupIDs []string `json:"followupIds"`
+EmberRequest.ID string `json:"id"`
+EmberRequest.ItemID string `json:"itemId"`
+EmberRequest.TaskIDs []string `json:"taskIds"`
+EmberRequest.Title string `json:"title"`
+EmberRequest.UpdatedAt time.Time `json:"updatedAt,omitzero"`
+type EmberRequestListArgs struct
+EmberRequestListArgs.From string `json:"from,omitempty"`
+EmberRequestListArgs.Limit int `json:"limit,omitempty" min:"1"`
+EmberRequestListArgs.Query string `json:"query,omitempty"`
+EmberRequestListArgs.To string `json:"to,omitempty"`
+type EmberRequestListResult struct
+EmberRequestListResult.Items []EmberRequest `json:"items"`
+EmberRequestListResult.More bool `json:"more"`
+type EmberResetBlocker struct
+EmberResetBlocker.Detail string `json:"detail"`
+EmberResetBlocker.ThreadID string `json:"threadId,omitempty"`
+EmberResetBlocker.Title string `json:"title"`
+type EmberResetSummary struct
+EmberResetSummary.Blockers []EmberResetBlocker `json:"blockers"`
+EmberResetSummary.Enabled bool `json:"enabled"`
+EmberResetSummary.FollowUps int `json:"followUps"`
+EmberResetSummary.Memories int `json:"memories"`
+EmberResetSummary.Messages int `json:"messages"`
+EmberResetSummary.Proposals int `json:"proposals"`
+EmberResetSummary.Questions int `json:"questions"`
+EmberResetSummary.Requests int `json:"requests"`
+EmberResetSummary.Tasks int `json:"tasks"`
+EmberResetSummary.ThreadID string `json:"threadId,omitempty"`
+EmberResetSummary.Timers int `json:"timers"`
+type EmberSearchArgs struct
+EmberSearchArgs.After string `json:"after,omitempty"`
+EmberSearchArgs.From string `json:"from,omitempty"`
+EmberSearchArgs.Limit int `json:"limit,omitempty" min:"1"`
+EmberSearchArgs.Query string `json:"query,omitempty"`
+EmberSearchArgs.To string `json:"to,omitempty"`
+type EmberState struct
+EmberState.Consolidating bool `json:"consolidating"`
+EmberState.Consolidation *EmberConsolidationUse `json:"consolidation,omitempty"`
+EmberState.ContextTokens int `json:"contextTokens"`
+EmberState.Counts EmberTaskCounts `json:"counts"`
+EmberState.Dir string `json:"dir"`
+EmberState.Enabled bool `json:"enabled"`
+EmberState.Epoch int `json:"epoch"`
+EmberState.EpochContextTokens int `json:"epochContextTokens"`
+EmberState.EpochStartedAt time.Time `json:"epochStartedAt,omitzero"`
+EmberState.LastConsolidatedAt time.Time `json:"lastConsolidatedAt,omitzero"`
+EmberState.LastConsolidationError string `json:"lastConsolidationError,omitempty"`
+EmberState.ResetID string `json:"resetId,omitempty"`
+EmberState.ThreadID string `json:"threadId,omitempty"`
+type EmberTaskArgs struct
+EmberTaskArgs.ID string `json:"id"`
+type EmberTaskCounts struct
+EmberTaskCounts.Blocked int `json:"blocked"`
+EmberTaskCounts.Cancelled int `json:"cancelled"`
+EmberTaskCounts.Doing int `json:"doing"`
+EmberTaskCounts.Done int `json:"done"`
+EmberTaskCounts.Todo int `json:"todo"`
+type EmberTaskState string
+EmberTaskState has "todo"
+EmberTaskState has "doing"
+EmberTaskState has "blocked"
+EmberTaskState has "done"
+EmberTaskState has "cancelled"
+func (EmberTaskState) Values() []string
+type EmberTaskSummary struct
+EmberTaskSummary.Branch string `json:"branch,omitempty"`
+EmberTaskSummary.CreatedAt time.Time `json:"createdAt,omitzero"`
+EmberTaskSummary.Detail string `json:"detail,omitempty"`
+EmberTaskSummary.EndedAt time.Time `json:"endedAt,omitzero"`
+EmberTaskSummary.ID string `json:"id"`
+EmberTaskSummary.Outcome string `json:"outcome,omitempty"`
+EmberTaskSummary.ParentID string `json:"parentId,omitempty"`
+EmberTaskSummary.Position int `json:"position"`
+EmberTaskSummary.State EmberTaskState `json:"state"`
+EmberTaskSummary.Thread *EmberWorker `json:"thread,omitempty"`
+EmberTaskSummary.ThreadID string `json:"threadId,omitempty"`
+EmberTaskSummary.Title string `json:"title"`
+EmberTaskSummary.Unclosed EmberUnclosed `json:"unclosed,omitempty"`
+EmberTaskSummary.UpdatedAt time.Time `json:"updatedAt,omitzero"`
+type EmberTeam struct
+EmberTeam.Items []EmberTeamMember `json:"items"`
+EmberTeam.More bool `json:"more"`
+EmberTeam.Total int `json:"total"`
+type EmberTeamMember struct
+EmberTeamMember.Depth int `json:"depth"`
+EmberTeamMember.ID string `json:"id"`
+EmberTeamMember.LastActivityAt time.Time `json:"lastActivityAt,omitzero"`
+EmberTeamMember.Name string `json:"name,omitempty"`
+EmberTeamMember.ReportStatus ThreadReportStatus `json:"reportStatus,omitempty"`
+EmberTeamMember.ReportSummary string `json:"reportSummary,omitempty"`
+EmberTeamMember.State ThreadState `json:"state,omitempty"`
+EmberTeamMember.Status ThreadStatus `json:"status,omitempty"`
+EmberTeamMember.StatusReason string `json:"statusReason,omitempty"`
+type EmberTimer struct
+EmberTimer.CreatedAt time.Time `json:"createdAt,omitzero"`
+EmberTimer.Every string `json:"every,omitempty"`
+EmberTimer.ID string `json:"id"`
+EmberTimer.NextAt time.Time `json:"nextAt,omitzero"`
+EmberTimer.Note string `json:"note,omitempty"`
+type EmberUnclosed string
+EmberUnclosed has "report"
+EmberUnclosed has "pieces"
+func (EmberUnclosed) Values() []string
+type EmberUse struct
+EmberUse.At time.Time `json:"at,omitzero"`
+EmberUse.Calls int `json:"calls"`
+EmberUse.CostUSD float64 `json:"costUsd"`
+EmberUse.InputTokens int `json:"inputTokens"`
+EmberUse.OutputTokens int `json:"outputTokens"`
+type EmberVersion struct
+EmberVersion.Branch string `json:"branch,omitempty"`
+EmberVersion.Outcome string `json:"outcome,omitempty"`
+EmberVersion.TaskID string `json:"taskId"`
+EmberVersion.Title string `json:"title"`
+EmberVersion.UpdatedAt time.Time `json:"updatedAt,omitzero"`
+EmberVersion.Version int `json:"version"`
+EmberVersion.Warning string `json:"warning,omitempty"`
+type EmberVersionArgs struct
+EmberVersionArgs.ID string `json:"id"`
+EmberVersionArgs.Version int `json:"version" min:"1"`
+type EmberVersionFile struct
+EmberVersionFile.Base GitFileVersion `json:"base"`
+EmberVersionFile.Error string `json:"error,omitempty"`
+EmberVersionFile.Head GitFileVersion `json:"head"`
+type EmberVersionFileArgs struct
+EmberVersionFileArgs embeds EmberVersionArgs
+EmberVersionFileArgs.Path string `json:"path"`
+type EmberVersionFiles struct
+EmberVersionFiles.Base ResolvedSource `json:"base"`
+EmberVersionFiles.Error string `json:"error,omitempty"`
+EmberVersionFiles.Head ResolvedSource `json:"head"`
+EmberVersionFiles.Items []ComparedFile `json:"items"`
+EmberVersionFiles.More bool `json:"more"`
+EmberVersionFiles.RefusedFiles int `json:"refusedFiles"`
+EmberVersionFiles.SkippedNames int `json:"skippedNames"`
+EmberVersionFiles.Totals CompareTotals `json:"totals"`
+type EmberVersionListResult struct
+EmberVersionListResult.Items []EmberVersion `json:"items"`
+type EmberWorker struct
+EmberWorker.Archived bool `json:"archived"`
+EmberWorker.CreatedAt time.Time `json:"createdAt,omitzero"`
+EmberWorker.Descendants EmberTeam `json:"descendants"`
+EmberWorker.DescendantsWaiting int `json:"descendantsWaiting"`
+EmberWorker.DescendantsWorking int `json:"descendantsWorking"`
+EmberWorker.ID string `json:"id"`
+EmberWorker.LastActivityAt time.Time `json:"lastActivityAt,omitzero"`
+EmberWorker.Name string `json:"name,omitempty"`
+EmberWorker.Removed bool `json:"removed"`
+EmberWorker.ReportAt time.Time `json:"reportAt,omitzero"`
+EmberWorker.ReportStatus ThreadReportStatus `json:"reportStatus,omitempty"`
+EmberWorker.ReportSummary string `json:"reportSummary,omitempty"`
+EmberWorker.Saved bool `json:"saved"`
+EmberWorker.Setup *EmberWorkerSetup `json:"setup,omitempty"`
+EmberWorker.State ThreadState `json:"state,omitempty"`
+EmberWorker.Status ThreadStatus `json:"status,omitempty"`
+EmberWorker.StatusReason string `json:"statusReason,omitempty"`
+type EmberWorkerSetup struct
+EmberWorkerSetup.Error string `json:"error,omitempty"`
+EmberWorkerSetup.Phase ThreadSetupPhase `json:"phase"`
+type Error struct
+Error.Code ErrorCode
+Error.Err error
+func (*Error) Error() string
+func (*Error) Unwrap() error
+type ErrorCode string
+func (ErrorCode) KeepsValue() bool
+type FileAddress struct
+FileAddress.Etag string `json:"etag"`
+FileAddress.MIME string `json:"mime"`
+FileAddress.Size int `json:"size"`
+FileAddress.URL string `json:"url"`
+type FileChange string
+FileChange has "added"
+FileChange has "modified"
+FileChange has "deleted"
+FileChange has "renamed"
+FileChange has "copied"
+FileChange has "type-changed"
+FileChange has "conflicted"
+FileChange has "untracked"
+func (FileChange) Values() []string
+type FileContents struct
+FileContents.Contents []byte `json:"contents,omitzero"`
+FileContents.MIME string `json:"mime,omitempty"`
+FileContents.Text *string `json:"text,omitempty"`
+type FileIgnoredArgs struct
+FileIgnoredArgs.Limit int `json:"limit,omitempty" min:"1"`
+FileIgnoredArgs.Project string `json:"project"`
+FileIgnoredArgs.Text string `json:"text,omitempty"`
+type FileInferArgs struct
+FileInferArgs.Checkouts []string `json:"checkouts"`
+FileInferArgs.Offset int `json:"offset,omitempty"`
+FileInferArgs.Path string `json:"path"`
+type FileInfo struct
+FileInfo.Dir bool `json:"dir"`
+FileInfo.Editable bool `json:"editable"`
+FileInfo.Etag string `json:"etag,omitempty"`
+FileInfo.Exists bool `json:"exists"`
+FileInfo.MIME string `json:"mime,omitempty"`
+FileInfo.Media MediaKind `json:"media,omitempty"`
+FileInfo.ModifiedAt time.Time `json:"modifiedAt,omitzero"`
+FileInfo.OutsideHome bool `json:"outsideHome"`
+FileInfo.Path string `json:"path"`
+FileInfo.RealPath string `json:"realPath,omitempty"`
+FileInfo.Size int `json:"size"`
+FileInfo.Viewable bool `json:"viewable"`
+type FileMatch struct
+FileMatch.Checkout string `json:"checkout"`
+FileMatch.Dir bool `json:"dir"`
+FileMatch.Ignored bool `json:"ignored"`
+FileMatch.Path string `json:"path"`
+FileMatch.PathPositions []int `json:"pathPositions"`
+FileMatch.ProjectID string `json:"projectId"`
+FileMatch.ProjectPositions []int `json:"projectPositions"`
+type FileMatchArgs struct
+FileMatchArgs.Checkouts []string `json:"checkouts"`
+FileMatchArgs.FilesOnly bool `json:"filesOnly,omitempty"`
+FileMatchArgs.Limit int `json:"limit,omitempty" min:"1"`
+FileMatchArgs.Query string `json:"query,omitempty"`
+type FileMatchTextArgs struct
+FileMatchTextArgs.Checkouts []string `json:"checkouts"`
+FileMatchTextArgs.Limit int `json:"limit,omitempty" min:"1"`
+FileMatchTextArgs.MatchCase bool `json:"matchCase,omitempty"`
+FileMatchTextArgs.Query string `json:"query"`
+FileMatchTextArgs.Regex bool `json:"regex,omitempty"`
+FileMatchTextArgs.WholeWord bool `json:"wholeWord,omitempty"`
+type FileMatches struct
+FileMatches.IncludedCapped bool `json:"includedCapped"`
+FileMatches.Items []FileMatch `json:"items"`
+FileMatches.More bool `json:"more"`
+type FileOpenArgs struct
+FileOpenArgs embeds FileTarget
+FileOpenArgs.Edit bool `json:"edit,omitempty"`
+FileOpenArgs.EndLine int `json:"endLine,omitempty" min:"1"`
+FileOpenArgs.Line int `json:"line,omitempty" min:"1"`
+type FilePart struct
+FilePart embeds FileContents
+FilePart.Binary bool `json:"binary"`
+FilePart.Etag string `json:"etag"`
+FilePart.Mark string `json:"mark"`
+FilePart.Next int `json:"next,omitempty"`
+FilePart.Offset int `json:"offset"`
+FilePart.Size int `json:"size"`
+type FileReadArgs struct
+FileReadArgs embeds FileTarget
+FileReadArgs.After string `json:"after,omitempty"`
+FileReadArgs.Etag string `json:"etag,omitempty"`
+FileReadArgs.Length int `json:"length,omitempty"`
+FileReadArgs.Offset int `json:"offset,omitempty"`
+FileReadArgs.Tail bool `json:"tail,omitempty"`
+type FileTarget struct
+FileTarget.Base string `json:"base,omitempty"`
+FileTarget.Path string `json:"path"`
+type FolderRepository struct
+FolderRepository.Name string `json:"name"`
+FolderRepository.Path string `json:"path"`
+type GitCommitArgs struct
+GitCommitArgs embeds CheckoutTarget
+GitCommitArgs.Commit string `json:"commit"`
+type GitCompareArgs struct
+GitCompareArgs embeds CheckoutTarget
+GitCompareArgs.After string `json:"after,omitempty"`
+GitCompareArgs.Base *DiffSource `json:"base,omitempty"`
+GitCompareArgs.Head *DiffSource `json:"head,omitempty"`
+GitCompareArgs.Paths []string `json:"paths,omitempty"`
+type GitComparison struct
+GitComparison.Base ResolvedSource `json:"base"`
+GitComparison.Head ResolvedSource `json:"head"`
+GitComparison.Items []ComparedFile `json:"items"`
+GitComparison.More bool `json:"more"`
+GitComparison.Next string `json:"next,omitempty"`
+GitComparison.RefusedFiles int `json:"refusedFiles"`
+GitComparison.SkippedNames int `json:"skippedNames"`
+GitComparison.Totals CompareTotals `json:"totals"`
+GitComparison.UnmatchedPaths []string `json:"unmatchedPaths"`
+type GitFileArgs struct
+GitFileArgs embeds CheckoutTarget
+GitFileArgs.Etag string `json:"etag,omitempty"`
+GitFileArgs.Path string `json:"path"`
+GitFileArgs.Source DiffSource `json:"source"`
+type GitFileVersion struct
+GitFileVersion embeds FileContents
+GitFileVersion.Binary bool `json:"binary"`
+GitFileVersion.Etag string `json:"etag"`
+GitFileVersion.Exists bool `json:"exists"`
+GitFileVersion.Size int `json:"size"`
+GitFileVersion.Submodule bool `json:"submodule"`
+GitFileVersion.Truncated bool `json:"truncated"`
+type GitHistory struct
+GitHistory.Base ResolvedSource `json:"base"`
+GitHistory.Head ResolvedSource `json:"head"`
+GitHistory.Items []CheckoutCommit `json:"items"`
+GitHistory.More bool `json:"more"`
+GitHistory.Next string `json:"next,omitempty"`
+GitHistory.Total int `json:"total"`
+type GitHubRepositories struct
+GitHubRepositories.Items []GitHubRepository `json:"items"`
+GitHubRepositories.More bool `json:"more"`
+GitHubRepositories.Total int `json:"total"`
+type GitHubRepository struct
+GitHubRepository.Archived bool `json:"archived"`
+GitHubRepository.ClonePath string `json:"clonePath"`
+GitHubRepository.ClonePathExists bool `json:"clonePathExists"`
+GitHubRepository.Description string `json:"description,omitempty"`
+GitHubRepository.Fork bool `json:"fork"`
+GitHubRepository.Name string `json:"name"`
+GitHubRepository.Owner string `json:"owner"`
+GitHubRepository.URL string `json:"url"`
+GitHubRepository.Visibility RepoVisibility `json:"visibility,omitempty"`
+type GitLogArgs struct
+GitLogArgs embeds CheckoutTarget
+GitLogArgs.After string `json:"after,omitempty"`
+GitLogArgs.Base *DiffSource `json:"base,omitempty"`
+GitLogArgs.Head *DiffSource `json:"head,omitempty"`
+type GitOp struct
+GitOp.Branch string `json:"branch,omitempty"`
+GitOp.EndedAt time.Time `json:"endedAt,omitzero"`
+GitOp.ID string `json:"id"`
+GitOp.Kind GitOpKind `json:"kind"`
+GitOp.ProjectID string `json:"projectId,omitempty"`
+GitOp.QueuedAt time.Time `json:"queuedAt,omitzero"`
+GitOp.StartedAt time.Time `json:"startedAt,omitzero"`
+GitOp.State GitOpState `json:"state"`
+GitOp.Summary string `json:"summary,omitempty"`
+GitOp.Title string `json:"title"`
+GitOp.URL string `json:"url,omitempty"`
+GitOp.WorktreePath string `json:"worktreePath"`
+type GitOpKind string
+GitOpKind has "fetch"
+GitOpKind has "pull"
+GitOpKind has "push"
+GitOpKind has "pr-create"
+GitOpKind has "pr-open"
+func (GitOpKind) Values() []string
+type GitOpState string
+GitOpState has "queued"
+GitOpState has "running"
+GitOpState has "done"
+GitOpState has "failed"
+func (GitOpState) Values() []string
+type GitOperation string
+GitOperation has "rebase"
+GitOperation has "am"
+GitOperation has "merge"
+GitOperation has "cherry-pick"
+GitOperation has "revert"
+GitOperation has "bisect"
+func (GitOperation) Values() []string
+type GitOperationLog struct
+GitOperationLog.Text string `json:"text"`
+type GitOperationTarget struct
+GitOperationTarget.ID string `json:"id"`
+type GitOperationsArgs struct
+GitOperationsArgs.Project string `json:"project,omitempty"`
+GitOperationsArgs.Worktree string `json:"worktree,omitempty"`
+type GitOperationsResult struct
+GitOperationsResult.Items []GitOp `json:"items"`
+type GitRef struct
+GitRef.CommittedAt time.Time `json:"committedAt,omitzero"`
+GitRef.Name string `json:"name"`
+GitRef.Remote bool `json:"remote"`
+type GitRefsArgs struct
+GitRefsArgs.After string `json:"after,omitempty"`
+GitRefsArgs.Project string `json:"project"`
+type GitWorktreesArgs struct
+GitWorktreesArgs.Project string `json:"project"`
+type IgnoredFile struct
+IgnoredFile.Dir bool `json:"dir"`
+IgnoredFile.FileCount int `json:"fileCount"`
+IgnoredFile.FileCountCapped bool `json:"fileCountCapped"`
+IgnoredFile.Included bool `json:"included"`
+IgnoredFile.MatchesText bool `json:"matchesText"`
+IgnoredFile.Path string `json:"path"`
+IgnoredFile.PathPositions []int `json:"pathPositions"`
+type IgnoredFiles struct
+IgnoredFiles.Items []IgnoredFile `json:"items"`
+IgnoredFiles.More bool `json:"more"`
+IgnoredFiles.TextError string `json:"textError,omitempty"`
+IgnoredFiles.TextFiles int `json:"textFiles"`
+IgnoredFiles.TextFilesCapped bool `json:"textFilesCapped"`
+type InferredFile struct
+InferredFile.Checkout string `json:"checkout"`
+InferredFile.Ignored bool `json:"ignored"`
+InferredFile.Path string `json:"path"`
+InferredFile.ProjectID string `json:"projectId"`
+type InferredFiles struct
+InferredFiles.Items []InferredFile `json:"items"`
+InferredFiles.More bool `json:"more"`
+type InspectedFolder struct
+InspectedFolder.ChildRepos []FolderRepository `json:"childRepos"`
+InspectedFolder.Git bool `json:"git"`
+InspectedFolder.Path string `json:"path"`
+type InstalledSkill struct
+InstalledSkill.By string `json:"by,omitempty"`
+InstalledSkill.Description string `json:"description,omitempty"`
+InstalledSkill.Dir string `json:"dir,omitempty"`
+InstalledSkill.Enabled bool `json:"enabled,omitempty"`
+InstalledSkill.ID string `json:"id"`
+InstalledSkill.Kind SkillKind `json:"kind"`
+InstalledSkill.Name string `json:"name"`
+InstalledSkill.NeedsSetup bool `json:"needsSetup,omitempty"`
+InstalledSkill.Path string `json:"path,omitempty"`
+InstalledSkill.Registry string `json:"registry,omitempty"`
+InstalledSkill.Scope SkillScope `json:"scope,omitempty"`
+InstalledSkill.SetupScript string `json:"setupScript,omitempty"`
+InstalledSkill.Skills []string `json:"skills"`
+InstalledSkill.State InstalledSkillState `json:"state"`
+InstalledSkill.Tier SkillTier `json:"tier"`
+InstalledSkill.Update *SkillOffer `json:"update,omitempty"`
+InstalledSkill.UpdatedAt time.Time `json:"updatedAt,omitzero"`
+InstalledSkill.Version string `json:"version,omitempty"`
+type InstalledSkillState string
+InstalledSkillState has "installed"
+InstalledSkillState has "local"
+InstalledSkillState has "missing"
+func (InstalledSkillState) Values() []string
+type InstalledSkills struct
+InstalledSkills.Items []InstalledSkill `json:"items"`
+InstalledSkills.PluginsError string `json:"pluginsError,omitempty"`
+type LinkedPullRequest struct
+LinkedPullRequest embeds PullRequestTarget
+LinkedPullRequest.LinkedAt time.Time `json:"linkedAt,omitzero"`
+LinkedPullRequest.ReviewHeadSHA string `json:"reviewHeadSha,omitempty"`
+LinkedPullRequest.ReviewedAt time.Time `json:"reviewedAt,omitzero"`
+LinkedPullRequest.Role LinkedPullRequestRole `json:"role,omitempty"`
+LinkedPullRequest.URL string `json:"url"`
+type LinkedPullRequestRole string
+LinkedPullRequestRole has "review"
+func (LinkedPullRequestRole) Values() []string
+type MCPServer struct
+MCPServer.Error string `json:"error,omitempty"`
+MCPServer.Name string `json:"name"`
+MCPServer.Scope string `json:"scope,omitempty"`
+MCPServer.ServerName string `json:"serverName,omitempty"`
+MCPServer.Source string `json:"source,omitempty"`
+MCPServer.Status MCPServerStatus `json:"status"`
+MCPServer.Tools []MCPTool `json:"tools"`
+MCPServer.Transport MCPTransport `json:"transport,omitempty"`
+MCPServer.Version string `json:"version,omitempty"`
+type MCPServerStatus string
+MCPServerStatus has "connected"
+MCPServerStatus has "failed"
+MCPServerStatus has "needs-auth"
+MCPServerStatus has "pending"
+MCPServerStatus has "disabled"
+func (MCPServerStatus) Values() []string
+type MCPTool struct
+MCPTool.Description string `json:"description,omitempty"`
+MCPTool.Destructive bool `json:"destructive,omitempty"`
+MCPTool.Name string `json:"name"`
+MCPTool.OpenWorld bool `json:"openWorld,omitempty"`
+MCPTool.ReadOnly bool `json:"readOnly,omitempty"`
+type MCPTransport string
+MCPTransport has "stdio"
+MCPTransport has "http"
+MCPTransport has "sse"
+MCPTransport has "sdk"
+MCPTransport has "claudeai-proxy"
+func (MCPTransport) Values() []string
+type Marketplace struct
+Marketplace.Dir string `json:"dir"`
+Marketplace.Error string `json:"error,omitempty"`
+Marketplace.FetchedAt time.Time `json:"fetchedAt,omitzero"`
+Marketplace.Issues []string `json:"issues"`
+Marketplace.Name string `json:"name"`
+Marketplace.Owner string `json:"owner,omitempty"`
+Marketplace.Plugins int32 `json:"plugins"`
+Marketplace.ReadAt time.Time `json:"readAt,omitzero"`
+Marketplace.Ref string `json:"ref,omitempty"`
+Marketplace.Repo string `json:"repo,omitempty"`
+Marketplace.Shallow bool `json:"shallow,omitempty"`
+Marketplace.Skills int32 `json:"skills"`
+Marketplace.Source string `json:"source"`
+Marketplace.URL string `json:"url,omitempty"`
+type MarketplaceList struct
+MarketplaceList.Error string `json:"error,omitempty"`
+MarketplaceList.ExpectedMarketplace string `json:"expectedMarketplace"`
+MarketplaceList.Items []Marketplace `json:"items"`
+MarketplaceList.Refreshing bool `json:"refreshing"`
+type MediaKind string
+MediaKind has "image"
+MediaKind has "pdf"
+MediaKind has "audio"
+MediaKind has "video"
+func (MediaKind) Values() []string
+type MemoryEntry struct
+MemoryEntry.CreatedAt time.Time `json:"createdAt,omitzero"`
+MemoryEntry.File string `json:"file"`
+MemoryEntry.ID string `json:"id"`
+MemoryEntry.Index int `json:"index"`
+MemoryEntry.Injected bool `json:"injected"`
+MemoryEntry.LeftOut MemoryLeftOut `json:"leftOut,omitempty"`
+MemoryEntry.Text string `json:"text"`
+MemoryEntry.ThreadID string `json:"threadId,omitempty"`
+MemoryEntry.ThreadName string `json:"threadName,omitempty"`
+type MemoryLeftOut string
+MemoryLeftOut has "too-long"
+MemoryLeftOut has "entries"
+MemoryLeftOut has "bytes"
+func (MemoryLeftOut) Values() []string
+type MergeMethod string
+MergeMethod has "merge"
+MergeMethod has "squash"
+MergeMethod has "rebase"
+func (MergeMethod) Values() []string
+type MergeOutcome struct
+MergeOutcome.BranchDeleted bool `json:"branchDeleted"`
+MergeOutcome.Merged bool `json:"merged"`
+type MergeStatus string
+MergeStatus has "behind"
+MergeStatus has "blocked"
+MergeStatus has "clean"
+MergeStatus has "dirty"
+MergeStatus has "has-hooks"
+MergeStatus has "unknown"
+MergeStatus has "unstable"
+MergeStatus has "draft"
+func (MergeStatus) Values() []string
+type Mergeable string
+Mergeable has "mergeable"
+Mergeable has "conflicting"
+Mergeable has "unknown"
+func (Mergeable) Values() []string
+type Merging struct
+Merging.AutoMerge AutoMerge `json:"autoMerge"`
+Merging.Methods []MergeMethod `json:"methods"`
+type MessageDelivery string
+MessageDelivery has "queued"
+MessageDelivery has "read"
+MessageDelivery has "unsent"
+MessageDelivery has "cancelled"
+func (MessageDelivery) Values() []string
+type MessageOrigin string
+MessageOrigin has "user"
+MessageOrigin has "wake"
+func (MessageOrigin) Values() []string
+type MonthActivity struct
+MonthActivity.Commits int32 `json:"commits"`
+MonthActivity.Merged int32 `json:"merged"`
+MonthActivity.Month string `json:"month"`
+type NameValue struct
+NameValue.Name string `json:"name"`
+NameValue.Value string `json:"value"`
+type NavigationOp[A, R any] struct
+NavigationOp embeds Operation
+type NavigationResult struct
+NavigationResult.Existing bool `json:"existing"`
+NavigationResult.Focused bool `json:"focused"`
+type None struct
+type Notification struct
+Notification.Actions []NotificationAction `json:"actions"`
+Notification.ArrivedAt time.Time `json:"arrivedAt,omitzero"`
+Notification.Body string `json:"body,omitempty"`
+Notification.CreatedAt time.Time `json:"createdAt,omitzero"`
+Notification.ID string `json:"id"`
+Notification.Key string `json:"key"`
+Notification.Level NotificationLevel `json:"level"`
+Notification.Seen bool `json:"seen,omitempty"`
+Notification.ShowAt time.Time `json:"showAt,omitzero"`
+Notification.SnoozedUntil time.Time `json:"snoozedUntil,omitzero"`
+Notification.Source string `json:"source"`
+Notification.Status NotificationStatus `json:"status"`
+Notification.ThreadID string `json:"threadId,omitempty"`
+Notification.TimeSensitive bool `json:"timeSensitive,omitempty"`
+Notification.Title string `json:"title"`
+Notification.UpdatedAt time.Time `json:"updatedAt,omitzero"`
+type NotificationAction struct
+NotificationAction.Args []NameValue `json:"args"`
+NotificationAction.Command string `json:"command,omitempty"`
+NotificationAction.Kind NotificationActionKind `json:"kind"`
+NotificationAction.Label string `json:"label"`
+NotificationAction.ProjectID string `json:"projectId,omitempty"`
+NotificationAction.Prompt string `json:"prompt,omitempty"`
+NotificationAction.Resolves bool `json:"resolves,omitempty"`
+NotificationAction.Text string `json:"text,omitempty"`
+NotificationAction.ThreadID string `json:"threadId,omitempty"`
+NotificationAction.URL string `json:"url,omitempty"`
+type NotificationActionKind string
+NotificationActionKind has "command"
+NotificationActionKind has "send"
+NotificationActionKind has "start"
+NotificationActionKind has "open"
+NotificationActionKind has "other"
+func (NotificationActionKind) Values() []string
+type NotificationArgs struct
+NotificationArgs.ID string `json:"id"`
+type NotificationLevel string
+NotificationLevel has "info"
+NotificationLevel has "warning"
+NotificationLevel has "error"
+func (NotificationLevel) Values() []string
+type NotificationListArgs struct
+NotificationListArgs.After string `json:"after,omitempty"`
+NotificationListArgs.Closed int32 `json:"closed,omitempty" min:"0"`
+type NotificationStatus string
+NotificationStatus has "shown"
+NotificationStatus has "snoozed"
+NotificationStatus has "scheduled"
+NotificationStatus has "dismissed"
+NotificationStatus has "withdrawn"
+NotificationStatus has "resolved"
+func (NotificationStatus) Values() []string
+type Notifications struct
+Notifications.Closed *ClosedNotifications `json:"closed,omitempty"`
+Notifications.Items []Notification `json:"items"`
+Notifications.TimeSensitive int32 `json:"timeSensitive"`
+Notifications.Unseen int32 `json:"unseen"`
+type OfferedAction struct
+OfferedAction.Action *ProjectAction `json:"action,omitempty"`
+OfferedAction.LastRun *ActionRunRecord `json:"lastRun,omitempty"`
+OfferedAction.Source OfferedActionSource `json:"source"`
+type OfferedActionSource string
+OfferedActionSource has "none"
+OfferedActionSource has "thread"
+OfferedActionSource has "project"
+OfferedActionSource has "first"
+func (OfferedActionSource) Values() []string
+type OnThread struct
+OnThread.ID Thread `json:"id"`
+type PRAutoMergeArgs struct
+PRAutoMergeArgs embeds PullRequestTarget
+PRAutoMergeArgs.HeadSHA string `json:"headSha,omitempty"`
+PRAutoMergeArgs.Method MergeMethod `json:"method,omitempty"`
+PRAutoMergeArgs.Off bool `json:"off,omitempty"`
+type PRBranchArgs struct
+PRBranchArgs.Branch string `json:"branch"`
+PRBranchArgs.Repo string `json:"repo"`
+type PRCheckboxArgs struct
+PRCheckboxArgs embeds PullRequestTarget
+PRCheckboxArgs.Checked bool `json:"checked"`
+PRCheckboxArgs.Index int32 `json:"index" min:"0"`
+PRCheckboxArgs.Text string `json:"text,omitempty"`
+type PRChecksArgs struct
+PRChecksArgs.Number *int32 `json:"number,omitempty" min:"1"`
+PRChecksArgs.Repo string `json:"repo,omitempty"`
+PRChecksArgs.Thread Thread `json:"thread,omitempty"`
+type PRCommentArgs struct
+PRCommentArgs embeds PullRequestTarget
+PRCommentArgs.Body string `json:"body" max:"65536"`
+type PRDashboardArgs struct
+PRDashboardArgs.Projects bool `json:"projects,omitempty"`
+type PRDiffArgs struct
+PRDiffArgs embeds PullRequestRevision
+PRDiffArgs.BaseSHA string `json:"baseSha,omitempty"`
+PRDiffArgs.Etag string `json:"etag,omitempty"`
+PRDiffArgs.Part int `json:"part,omitempty" min:"0"`
+type PRDiffShowArgs struct
+PRDiffShowArgs embeds PullRequestTarget
+PRDiffShowArgs.Path string `json:"path,omitempty"`
+type PRFileArgs struct
+PRFileArgs embeds PullRequestRevision
+PRFileArgs.Path string `json:"path"`
+type PRImageArgs struct
+PRImageArgs embeds PullRequestTarget
+PRImageArgs.URL string `json:"url"`
+type PRLinkOpenArgs struct
+PRLinkOpenArgs embeds PullRequestTarget
+PRLinkOpenArgs.URL string `json:"url"`
+type PRMergeArgs struct
+PRMergeArgs embeds PullRequestTarget
+PRMergeArgs.DeleteBranch bool `json:"deleteBranch,omitempty"`
+PRMergeArgs.HeadSHA string `json:"headSha"`
+PRMergeArgs.Method MergeMethod `json:"method"`
+type PRReviewArgs struct
+PRReviewArgs embeds PullRequestTarget
+PRReviewArgs.Body string `json:"body,omitempty" max:"65536"`
+PRReviewArgs.HeadSHA string `json:"headSha"`
+PRReviewArgs.Verdict ReviewVerdict `json:"verdict"`
+type PRReviewRequestArgs struct
+PRReviewRequestArgs embeds PullRequestTarget
+PRReviewRequestArgs.Kind ReviewerKind `json:"kind,omitempty"`
+PRReviewRequestArgs.Login string `json:"login"`
+PRReviewRequestArgs.Requested *bool `json:"requested,omitempty"`
+type PRReviewersArgs struct
+PRReviewersArgs embeds PullRequestTarget
+PRReviewersArgs.Query string `json:"query,omitempty"`
+type PRSearchOpenArgs struct
+PRSearchOpenArgs.Kind ProjectSearch `json:"kind"`
+type PRThreadTaskArgs struct
+PRThreadTaskArgs embeds PullRequestTarget
+PRThreadTaskArgs.Kind PullRequestTaskKind `json:"kind"`
+type PassedUpRequest struct
+PassedUpRequest.Assuming string `json:"assuming,omitempty"`
+PassedUpRequest.ByApp bool `json:"byApp,omitempty"`
+PassedUpRequest.Name string `json:"name,omitempty"`
+PassedUpRequest.ThreadAsk bool `json:"threadAsk,omitempty"`
+PassedUpRequest.ThreadID string `json:"threadId"`
+type PendingRequest struct
+PendingRequest embeds ThreadRequest
+PendingRequest.CreatedAt time.Time `json:"createdAt,omitzero"`
+PendingRequest.ItemID string `json:"itemId"`
+PendingRequest.Summary string `json:"summary"`
+PendingRequest.ThreadID string `json:"threadId"`
+PendingRequest.ThreadName string `json:"threadName,omitempty"`
+type PendingRequests struct
+PendingRequests.Items []PendingRequest `json:"items"`
+type PermissionMode string
+PermissionMode has "supervised"
+PermissionMode has "accept-edits"
+PermissionMode has "auto"
+func (PermissionMode) Values() []string
+type Person struct
+Person.AvatarURL string `json:"avatarUrl,omitempty"`
+Person.Bot bool `json:"bot,omitempty"`
+Person.Login string `json:"login"`
+Person.Name string `json:"name,omitempty"`
+type PlacedInProject struct
+PlacedInProject.Branch string `json:"branch,omitempty"`
+PlacedInProject.Message string `json:"message,omitempty"`
+PlacedInProject.Outcome PlacementOutcome `json:"outcome"`
+PlacedInProject.Path string `json:"path,omitempty"`
+PlacedInProject.ProjectID string `json:"projectId"`
+PlacedInProject.ProjectName string `json:"projectName"`
+type PlacementOutcome string
+PlacementOutcome has "new"
+PlacementOutcome has "share"
+PlacementOutcome has "folder"
+PlacementOutcome has "refused"
+func (PlacementOutcome) Values() []string
+type PlacementReport struct
+PlacementReport.Branch string `json:"branch,omitempty"`
+PlacementReport.BranchNamedAtCreate bool `json:"branchNamedAtCreate,omitempty"`
+PlacementReport.Projects []PlacedInProject `json:"projects"`
+type PluginArgs struct
+PluginArgs.Name string `json:"name"`
+type PluginArtifact struct
+PluginArtifact.Platform string `json:"platform"`
+PluginArtifact.Sha256 string `json:"sha256"`
+PluginArtifact.URL string `json:"url"`
+type PluginCatalog struct
+PluginCatalog.Entries []PluginOffer `json:"entries"`
+PluginCatalog.Platform string `json:"platform"`
+PluginCatalog.Registries []PluginRegistry `json:"registries"`
+type PluginCommand struct
+PluginCommand.Description string `json:"description,omitempty"`
+PluginCommand.Menus []PluginMenu `json:"menus"`
+PluginCommand.Name string `json:"name"`
+PluginCommand.Title string `json:"title"`
+type PluginDetails struct
+PluginDetails.BackgroundTabs bool `json:"backgroundTabs,omitempty"`
+PluginDetails.Commands []PluginCommand `json:"commands"`
+PluginDetails.ConsentText string `json:"consentText,omitempty"`
+PluginDetails.ConsentedAt time.Time `json:"consentedAt,omitzero"`
+PluginDetails.Description string `json:"description,omitempty"`
+PluginDetails.Dev bool `json:"dev,omitempty"`
+PluginDetails.DevBuild *PluginDevBuild `json:"devBuild,omitempty"`
+PluginDetails.DevPath string `json:"devPath,omitempty"`
+PluginDetails.DevWatch bool `json:"devWatch,omitempty"`
+PluginDetails.Dir string `json:"dir,omitempty"`
+PluginDetails.DisplayName string `json:"displayName"`
+PluginDetails.Enabled bool `json:"enabled"`
+PluginDetails.Error string `json:"error,omitempty"`
+PluginDetails.HeldUpdate *PluginHostNeed `json:"heldUpdate,omitempty"`
+PluginDetails.Install *PluginInstallSource `json:"install,omitempty"`
+PluginDetails.Issues []string `json:"issues"`
+PluginDetails.LogPath string `json:"logPath"`
+PluginDetails.MinHostVersion string `json:"minHostVersion,omitempty"`
+PluginDetails.Name string `json:"name"`
+PluginDetails.NeedsConsent bool `json:"needsConsent"`
+PluginDetails.NeedsUpdate PluginUpdateNeed `json:"needsUpdate,omitempty"`
+PluginDetails.NextRestartAt time.Time `json:"nextRestartAt,omitzero"`
+PluginDetails.Pid int32 `json:"pid,omitempty"`
+PluginDetails.Protocol int32 `json:"protocol,omitempty"`
+PluginDetails.Restarts int32 `json:"restarts"`
+PluginDetails.Skills []PluginSkill `json:"skills"`
+PluginDetails.StartedAt time.Time `json:"startedAt,omitzero"`
+PluginDetails.State PluginState `json:"state"`
+PluginDetails.Surfaces []PluginSurface `json:"surfaces"`
+PluginDetails.UpdateAvailable bool `json:"updateAvailable"`
+PluginDetails.UpdateRegistry string `json:"updateRegistry,omitempty"`
+PluginDetails.UpdateVersion string `json:"updateVersion,omitempty"`
+PluginDetails.Version string `json:"version,omitempty"`
+PluginDetails.Wakes []PluginWake `json:"wakes"`
+type PluginDevBuild struct
+PluginDevBuild.Command string `json:"command,omitempty"`
+PluginDevBuild.EndedAt time.Time `json:"endedAt,omitzero"`
+PluginDevBuild.ExitCode *int32 `json:"exitCode,omitempty"`
+PluginDevBuild.State PluginDevBuildState `json:"state,omitempty"`
+type PluginDevBuildState string
+PluginDevBuildState has "running"
+PluginDevBuildState has "done"
+PluginDevBuildState has "failed"
+func (PluginDevBuildState) Values() []string
+type PluginEnvironment struct
+PluginEnvironment.AddDirs []string `json:"addDirs"`
+PluginEnvironment.Issues []string `json:"issues"`
+PluginEnvironment.PathPrepend []string `json:"pathPrepend"`
+PluginEnvironment.Plugin string `json:"plugin"`
+PluginEnvironment.Scope *PluginEnvironmentScope `json:"scope,omitempty"`
+PluginEnvironment.UpdatedAt time.Time `json:"updatedAt,omitzero"`
+PluginEnvironment.Variables []string `json:"variables"`
+type PluginEnvironmentArgs struct
+PluginEnvironmentArgs.Name string `json:"name,omitempty"`
+type PluginEnvironmentList struct
+PluginEnvironmentList.Items []PluginEnvironment `json:"items"`
+type PluginEnvironmentScope struct
+PluginEnvironmentScope.NoProject bool `json:"noProject,omitempty"`
+PluginEnvironmentScope.Projects []string `json:"projects"`
+type PluginHostNeed struct
+PluginHostNeed.HostVersion string `json:"hostVersion"`
+PluginHostNeed.MinHostVersion string `json:"minHostVersion,omitempty"`
+PluginHostNeed.Version string `json:"version"`
+type PluginInstall struct
+PluginInstall.Bytes float64 `json:"bytes,omitempty"`
+PluginInstall.Message string `json:"message,omitempty"`
+PluginInstall.Name string `json:"name,omitempty"`
+PluginInstall.Phase PluginInstallPhase `json:"phase"`
+PluginInstall.Ref string `json:"ref"`
+PluginInstall.UpdatedAt time.Time `json:"updatedAt,omitzero"`
+PluginInstall.Version string `json:"version,omitempty"`
+type PluginInstallList struct
+PluginInstallList.Items []PluginInstall `json:"items"`
+type PluginInstallPhase string
+PluginInstallPhase has "resolving"
+PluginInstallPhase has "downloading"
+PluginInstallPhase has "verifying"
+PluginInstallPhase has "extracting"
+PluginInstallPhase has "installing"
+PluginInstallPhase has "done"
+PluginInstallPhase has "failed"
+func (PluginInstallPhase) Values() []string
+type PluginInstallSource struct
+PluginInstallSource.InstalledAt time.Time `json:"installedAt,omitzero"`
+PluginInstallSource.Kind PluginSourceKind `json:"kind"`
+PluginInstallSource.Sha256 string `json:"sha256,omitempty"`
+PluginInstallSource.Source string `json:"source"`
+PluginInstallSource.Version string `json:"version"`
+type PluginLog struct
+PluginLog.After string `json:"after,omitempty"`
+PluginLog.Before string `json:"before,omitempty"`
+PluginLog.Items []PluginLogLine `json:"items"`
+PluginLog.Path string `json:"path"`
+type PluginLogLevel string
+PluginLogLevel has "debug"
+PluginLogLevel has "info"
+PluginLogLevel has "warn"
+PluginLogLevel has "error"
+func (PluginLogLevel) Values() []string
+type PluginLogLine struct
+PluginLogLine.At time.Time `json:"at,omitzero"`
+PluginLogLine.Level PluginLogLevel `json:"level,omitempty"`
+PluginLogLine.Seq int32 `json:"seq"`
+PluginLogLine.Source PluginLogSource `json:"source"`
+PluginLogLine.Text string `json:"text"`
+type PluginLogSource string
+PluginLogSource has "log"
+PluginLogSource has "stderr"
+PluginLogSource has "build"
+PluginLogSource has "host"
+func (PluginLogSource) Values() []string
+type PluginLogsArgs struct
+PluginLogsArgs.After string `json:"after,omitempty"`
+PluginLogsArgs.Before string `json:"before,omitempty"`
+PluginLogsArgs.Limit int `json:"limit,omitempty" min:"1"`
+PluginLogsArgs.Name string `json:"name"`
+type PluginMenu string
+PluginMenu has "thread"
+PluginMenu has "pr"
+func (PluginMenu) Values() []string
+type PluginMenuArgs struct
+PluginMenuArgs.Number *int32 `json:"number,omitempty" min:"1"`
+PluginMenuArgs.Repo string `json:"repo,omitempty"`
+PluginMenuArgs.Thread string `json:"thread,omitempty"`
+type PluginMenuCommand struct
+PluginMenuCommand.Arg string `json:"arg"`
+PluginMenuCommand.Available bool `json:"available"`
+PluginMenuCommand.Confirm bool `json:"confirm"`
+PluginMenuCommand.Name string `json:"name"`
+PluginMenuCommand.Reason string `json:"reason,omitempty"`
+PluginMenuCommand.Title string `json:"title"`
+type PluginMenuGroup struct
+PluginMenuGroup.Commands []PluginMenuCommand `json:"commands"`
+PluginMenuGroup.DisplayName string `json:"displayName"`
+PluginMenuGroup.Plugin string `json:"plugin"`
+type PluginMenuList struct
+PluginMenuList.Items []PluginMenuGroup `json:"items"`
+type PluginMenuRunArgs struct
+PluginMenuRunArgs embeds PluginMenuArgs
+PluginMenuRunArgs.Command string `json:"command"`
+type PluginOffer struct
+PluginOffer.Artifacts []PluginArtifact `json:"artifacts"`
+PluginOffer.Available bool `json:"available"`
+PluginOffer.Bundled bool `json:"bundled,omitempty"`
+PluginOffer.Description string `json:"description,omitempty"`
+PluginOffer.DisplayName string `json:"displayName"`
+PluginOffer.InstalledFrom string `json:"installedFrom,omitempty"`
+PluginOffer.MinHostVersion string `json:"minHostVersion,omitempty"`
+PluginOffer.Name string `json:"name"`
+PluginOffer.NeedsHost *PluginHostNeed `json:"needsHost,omitempty"`
+PluginOffer.NeedsUpdate PluginUpdateNeed `json:"needsUpdate,omitempty"`
+PluginOffer.Protocol int32 `json:"protocol"`
+PluginOffer.Registry string `json:"registry"`
+PluginOffer.Relation PluginRelation `json:"relation"`
+PluginOffer.Repo string `json:"repo,omitempty"`
+PluginOffer.UpdateAvailable bool `json:"updateAvailable,omitempty"`
+PluginOffer.Version string `json:"version"`
+type PluginRegistry struct
+PluginRegistry.Cached bool `json:"cached,omitempty"`
+PluginRegistry.Error string `json:"error,omitempty"`
+PluginRegistry.FetchedAt time.Time `json:"fetchedAt,omitzero"`
+PluginRegistry.Issues []string `json:"issues"`
+PluginRegistry.Plugins int32 `json:"plugins"`
+PluginRegistry.URL string `json:"url"`
+type PluginRelation string
+PluginRelation has "not-installed"
+PluginRelation has "installed"
+PluginRelation has "update"
+PluginRelation has "dev"
+PluginRelation has "other-source"
+func (PluginRelation) Values() []string
+type PluginScope string
+PluginScope has "global"
+PluginScope has "thread"
+PluginScope has "project"
+PluginScope has "worktree"
+PluginScope has "pr"
+PluginScope has "item"
+PluginScope has "file"
+func (PluginScope) Values() []string
+type PluginSkill struct
+PluginSkill.Description string `json:"description"`
+PluginSkill.Enabled bool `json:"enabled"`
+PluginSkill.Name string `json:"name"`
+type PluginSourceKind string
+PluginSourceKind has "registry"
+PluginSourceKind has "github"
+PluginSourceKind has "path"
+PluginSourceKind has "bundled"
+func (PluginSourceKind) Values() []string
+type PluginState string
+PluginState has "disabled"
+PluginState has "starting"
+PluginState has "running"
+PluginState has "crashed"
+PluginState has "stopping"
+PluginState has "stopped"
+PluginState has "failed"
+PluginState has "incompatible"
+func (PluginState) Values() []string
+type PluginSurface struct
+PluginSurface.ID string `json:"id"`
+PluginSurface.Icon string `json:"icon,omitempty"`
+PluginSurface.Kind string `json:"kind"`
+PluginSurface.Provides string `json:"provides,omitempty"`
+PluginSurface.Scope PluginScope `json:"scope"`
+PluginSurface.ShowCommand string `json:"showCommand"`
+PluginSurface.Title string `json:"title"`
+PluginSurface.When string `json:"when,omitempty"`
+type PluginUpdateNeed string
+PluginUpdateNeed has "plugin"
+PluginUpdateNeed has "app"
+func (PluginUpdateNeed) Values() []string
+type PluginWake struct
+PluginWake.Args []PluginWakeArg `json:"args"`
+PluginWake.Description string `json:"description,omitempty"`
+PluginWake.Name string `json:"name"`
+PluginWake.SubscribeLine string `json:"subscribeLine"`
+PluginWake.Title string `json:"title"`
+type PluginWakeArg struct
+PluginWakeArg.Context PluginWakeContext `json:"context,omitempty"`
+PluginWakeArg.DefaultValue string `json:"defaultValue,omitempty"`
+PluginWakeArg.Description string `json:"description,omitempty"`
+PluginWakeArg.EnumValues []string `json:"enumValues"`
+PluginWakeArg.Name string `json:"name"`
+PluginWakeArg.Required bool `json:"required,omitempty"`
+PluginWakeArg.Type PluginWakeArgType `json:"type"`
+type PluginWakeArgType string
+PluginWakeArgType has "string"
+PluginWakeArgType has "int"
+PluginWakeArgType has "bool"
+PluginWakeArgType has "enum"
+PluginWakeArgType has "duration"
+func (PluginWakeArgType) Values() []string
+type PluginWakeContext string
+PluginWakeContext has "thread"
+PluginWakeContext has "pr"
+PluginWakeContext has "project"
+func (PluginWakeContext) Values() []string
+type Plugins struct
+Plugins.DataDir string `json:"dataDir"`
+Plugins.Items []PluginDetails `json:"items"`
+Plugins.PluginsDir string `json:"pluginsDir"`
+type ProjectAction struct
+ProjectAction.Command string `json:"command"`
+ProjectAction.CreatedAt time.Time `json:"createdAt,omitzero"`
+ProjectAction.ID string `json:"id"`
+ProjectAction.Icon ActionIcon `json:"icon"`
+ProjectAction.InTerminal bool `json:"inTerminal"`
+ProjectAction.LastRun *ActionRunRecord `json:"lastRun,omitempty"`
+ProjectAction.Name string `json:"name"`
+ProjectAction.OnWorktreeCreate bool `json:"onWorktreeCreate"`
+ProjectAction.Position int `json:"position"`
+ProjectAction.ProjectID string `json:"projectId"`
+ProjectAction.UpdatedAt time.Time `json:"updatedAt,omitzero"`
+type ProjectGetArgs struct
+ProjectGetArgs.ID string `json:"id"`
+type ProjectInspectArgs struct
+ProjectInspectArgs.Path string `json:"path"`
+type ProjectListResult struct
+ProjectListResult.Items []ProjectSummary `json:"items"`
+type ProjectPullRequests struct
+ProjectPullRequests.Items []PullRequest `json:"items"`
+ProjectPullRequests.More bool `json:"more"`
+ProjectPullRequests.SearchURL string `json:"searchUrl,omitempty"`
+ProjectPullRequests.Total int32 `json:"total"`
+type ProjectRefs struct
+ProjectRefs.DefaultBranch string `json:"defaultBranch,omitempty"`
+ProjectRefs.DefaultRef string `json:"defaultRef,omitempty"`
+ProjectRefs.Items []GitRef `json:"items"`
+ProjectRefs.More bool `json:"more"`
+ProjectRefs.Next string `json:"next,omitempty"`
+ProjectRefs.Total int `json:"total"`
+type ProjectSearch string
+ProjectSearch has "open"
+ProjectSearch has "merged"
+func (ProjectSearch) Values() []string
+type ProjectSummary struct
+ProjectSummary.DefaultBranch string `json:"defaultBranch,omitempty"`
+ProjectSummary.Error string `json:"error,omitempty"`
+ProjectSummary.Git bool `json:"git,omitempty"`
+ProjectSummary.ID string `json:"id"`
+ProjectSummary.IncludeIgnored []string `json:"includeIgnored"`
+ProjectSummary.Name string `json:"name"`
+ProjectSummary.OriginPath string `json:"originPath,omitempty"`
+ProjectSummary.Path string `json:"path"`
+ProjectSummary.RegisteredAt time.Time `json:"registeredAt,omitzero"`
+ProjectSummary.Repo string `json:"repo,omitempty"`
+type ProjectWorktrees struct
+ProjectWorktrees.DefaultBranch string `json:"defaultBranch,omitempty"`
+ProjectWorktrees.Remotes []string `json:"remotes"`
+ProjectWorktrees.State WorktreeListState `json:"state"`
+ProjectWorktrees.Worktrees []Worktree `json:"worktrees"`
+type PromptList struct
+PromptList.Items []SentPrompt `json:"items"`
+PromptList.More bool `json:"more"`
+type PublishOwner struct
+PublishOwner.Allowed []RepoVisibility `json:"allowed"`
+PublishOwner.Kind PublishOwnerKind `json:"kind"`
+PublishOwner.Known bool `json:"known"`
+PublishOwner.Login string `json:"login"`
+type PublishOwnerKind string
+PublishOwnerKind has "user"
+PublishOwnerKind has "organization"
+func (PublishOwnerKind) Values() []string
+type PublishOwners struct
+PublishOwners.FetchedAt time.Time `json:"fetchedAt,omitzero"`
+PublishOwners.Items []PublishOwner `json:"items"`
+type PublishOwnersArgs struct
+PublishOwnersArgs.AllowStale bool `json:"allowStale,omitempty"`
+type PullRequest struct
+PullRequest.Additions int32 `json:"additions"`
+PullRequest.Author *Person `json:"author,omitempty"`
+PullRequest.Base PullRequestBase `json:"base"`
+PullRequest.ChangedFiles int32 `json:"changedFiles"`
+PullRequest.Checks *CheckRollup `json:"checks,omitempty"`
+PullRequest.CommentCount int32 `json:"commentCount"`
+PullRequest.CreatedAt time.Time `json:"createdAt,omitzero"`
+PullRequest.CrossRepository bool `json:"crossRepository"`
+PullRequest.Deletions int32 `json:"deletions"`
+PullRequest.Draft bool `json:"draft"`
+PullRequest.Head PullRequestHead `json:"head"`
+PullRequest.ID string `json:"id,omitempty"`
+PullRequest.MergeStatus MergeStatus `json:"mergeStatus,omitempty"`
+PullRequest.Mergeable Mergeable `json:"mergeable,omitempty"`
+PullRequest.MergedAt time.Time `json:"mergedAt,omitzero"`
+PullRequest.Number int32 `json:"number"`
+PullRequest.Partial bool `json:"partial"`
+PullRequest.Repo string `json:"repo"`
+PullRequest.Review PullRequestReviews `json:"review"`
+PullRequest.ReviewCount int32 `json:"reviewCount"`
+PullRequest.Revision float64 `json:"revision"`
+PullRequest.State PullRequestState `json:"state,omitempty"`
+PullRequest.Title string `json:"title,omitempty"`
+PullRequest.URL string `json:"url"`
+PullRequest.UpdatedAt time.Time `json:"updatedAt,omitzero"`
+type PullRequestAtCommit struct
+PullRequestAtCommit.Additions int32 `json:"additions"`
+PullRequestAtCommit.BaseSHA string `json:"baseSha,omitempty"`
+PullRequestAtCommit.ChangedFiles int32 `json:"changedFiles"`
+PullRequestAtCommit.Checks Checks `json:"checks"`
+PullRequestAtCommit.Commits PullRequestCommits `json:"commits"`
+PullRequestAtCommit.Current bool `json:"current"`
+PullRequestAtCommit.Deletions int32 `json:"deletions"`
+PullRequestAtCommit.MergeStatus MergeStatus `json:"mergeStatus,omitempty"`
+PullRequestAtCommit.Mergeable Mergeable `json:"mergeable,omitempty"`
+PullRequestAtCommit.SHA string `json:"sha"`
+type PullRequestBase struct
+PullRequestBase.Branch string `json:"branch,omitempty"`
+PullRequestBase.SHA string `json:"sha,omitempty"`
+type PullRequestChecks struct
+PullRequestChecks.Checks Checks `json:"checks"`
+PullRequestChecks.Error string `json:"error,omitempty"`
+PullRequestChecks.FetchedAt time.Time `json:"fetchedAt,omitzero"`
+PullRequestChecks.HeadSHA string `json:"headSha,omitempty"`
+PullRequestChecks.Number int32 `json:"number"`
+PullRequestChecks.Repo string `json:"repo"`
+PullRequestChecks.URL string `json:"url,omitempty"`
+type PullRequestComment struct
+PullRequestComment.Author *Person `json:"author,omitempty"`
+PullRequestComment.Body string `json:"body"`
+PullRequestComment.CreatedAt time.Time `json:"createdAt,omitzero"`
+PullRequestComment.ID string `json:"id"`
+PullRequestComment.Kind PullRequestCommentKind `json:"kind"`
+PullRequestComment.Path string `json:"path,omitempty"`
+PullRequestComment.ReviewID string `json:"reviewId,omitempty"`
+PullRequestComment.ReviewState ReviewState `json:"reviewState,omitempty"`
+PullRequestComment.URL string `json:"url"`
+type PullRequestCommentKind string
+PullRequestCommentKind has "issue-comment"
+PullRequestCommentKind has "review"
+PullRequestCommentKind has "review-comment"
+func (PullRequestCommentKind) Values() []string
+type PullRequestComments struct
+PullRequestComments.Items []PullRequestComment `json:"items"`
+PullRequestComments.More bool `json:"more"`
+type PullRequestCommits struct
+PullRequestCommits.Items []Commit `json:"items"`
+PullRequestCommits.More bool `json:"more"`
+PullRequestCommits.Total int32 `json:"total"`
+type PullRequestDetail struct
+PullRequestDetail.Body string `json:"body"`
+PullRequestDetail.ClosedAt time.Time `json:"closedAt,omitzero"`
+PullRequestDetail.Comments PullRequestComments `json:"comments"`
+PullRequestDetail.Commit PullRequestAtCommit `json:"commit"`
+PullRequestDetail.DefaultBranch string `json:"defaultBranch,omitempty"`
+PullRequestDetail.Error string `json:"error,omitempty"`
+PullRequestDetail.FetchedAt time.Time `json:"fetchedAt,omitzero"`
+PullRequestDetail.Labels PullRequestLabels `json:"labels"`
+PullRequestDetail.MergeCommitSHA string `json:"mergeCommitSha,omitempty"`
+PullRequestDetail.MergedBy *Person `json:"mergedBy,omitempty"`
+PullRequestDetail.Merging Merging `json:"merging"`
+PullRequestDetail.PullRequest PullRequest `json:"pullRequest"`
+PullRequestDetail.Refreshing bool `json:"refreshing"`
+PullRequestDetail.ReviewThreads PullRequestReviewThreads `json:"reviewThreads"`
+PullRequestDetail.Reviewers PullRequestReviewers `json:"reviewers"`
+PullRequestDetail.Viewer ViewerScope `json:"viewer"`
+type PullRequestFile struct
+PullRequestFile embeds FileContents
+PullRequestFile.Binary bool `json:"binary"`
+PullRequestFile.Exists bool `json:"exists"`
+PullRequestFile.Truncated bool `json:"truncated"`
+type PullRequestHead struct
+PullRequestHead.Branch string `json:"branch,omitempty"`
+PullRequestHead.Repo string `json:"repo,omitempty"`
+PullRequestHead.SHA string `json:"sha"`
+type PullRequestImage struct
+PullRequestImage.Contents []byte `json:"contents"`
+PullRequestImage.MIME string `json:"mime"`
+type PullRequestLabel struct
+PullRequestLabel.Color string `json:"color"`
+PullRequestLabel.Name string `json:"name"`
+type PullRequestLabels struct
+PullRequestLabels.Items []PullRequestLabel `json:"items"`
+PullRequestLabels.More bool `json:"more"`
+type PullRequestOwner struct
+PullRequestOwner.ThreadID string `json:"threadId"`
+type PullRequestOwnerArgs struct
+PullRequestOwnerArgs embeds PullRequestTarget
+PullRequestOwnerArgs.ID string `json:"id"`
+type PullRequestReviewThread struct
+PullRequestReviewThread.Comments PullRequestComments `json:"comments"`
+PullRequestReviewThread.ID string `json:"id"`
+PullRequestReviewThread.Line int32 `json:"line"`
+PullRequestReviewThread.Outdated bool `json:"outdated"`
+PullRequestReviewThread.Path string `json:"path"`
+PullRequestReviewThread.Resolved bool `json:"resolved"`
+PullRequestReviewThread.Side DiffSide `json:"side,omitempty"`
+type PullRequestReviewThreads struct
+PullRequestReviewThreads.Items []PullRequestReviewThread `json:"items"`
+PullRequestReviewThreads.More bool `json:"more"`
+type PullRequestReviewer struct
+PullRequestReviewer embeds Reviewer
+PullRequestReviewer.Requested bool `json:"requested"`
+PullRequestReviewer.Stale bool `json:"stale"`
+PullRequestReviewer.State ReviewState `json:"state,omitempty"`
+PullRequestReviewer.SubmittedAt time.Time `json:"submittedAt,omitzero"`
+type PullRequestReviewers struct
+PullRequestReviewers.Items []PullRequestReviewer `json:"items"`
+PullRequestReviewers.More bool `json:"more"`
+type PullRequestReviews struct
+PullRequestReviews.Decision ReviewDecision `json:"decision,omitempty"`
+PullRequestReviews.Latest Reviews `json:"latest"`
+PullRequestReviews.Requested Reviewers `json:"requested"`
+type PullRequestRevision struct
+PullRequestRevision embeds PullRequestTarget
+PullRequestRevision.HeadSHA string `json:"headSha"`
+type PullRequestState string
+PullRequestState has "open"
+PullRequestState has "closed"
+PullRequestState has "merged"
+func (PullRequestState) Values() []string
+type PullRequestTarget struct
+PullRequestTarget.Number int32 `json:"number" min:"1"`
+PullRequestTarget.Repo string `json:"repo"`
+type PullRequestTaskKind string
+PullRequestTaskKind has "checks"
+PullRequestTaskKind has "review"
+PullRequestTaskKind has "conversations"
+PullRequestTaskKind has "conflicts"
+PullRequestTaskKind has "behind"
+PullRequestTaskKind has "review-request"
+func (PullRequestTaskKind) Values() []string
+type PullRequests struct
+PullRequests.Items []PullRequest `json:"items"`
+PullRequests.More bool `json:"more"`
+PullRequests.Total int32 `json:"total"`
+type QuestionAnswer struct
+QuestionAnswer.Answer string `json:"answer"`
+QuestionAnswer.Question string `json:"question"`
+type QuestionOption struct
+QuestionOption.Description string `json:"description,omitempty"`
+QuestionOption.Label string `json:"label"`
+type ReadOp[A, R any] struct
+ReadOp embeds Operation
+type Readable[A, R any] interface{ Declaration; types }
+Readable.Declaration() Operation
+type RecentlyMerged struct
+RecentlyMerged.Items []PullRequest `json:"items"`
+RecentlyMerged.More bool `json:"more"`
+type RemovedThread struct
+RemovedThread.BudgetUSD float64 `json:"budgetUsd,omitempty"`
+RemovedThread.CostUSD float64 `json:"costUsd,omitempty"`
+RemovedThread.CreatedBy string `json:"createdByThreadId,omitempty"`
+RemovedThread.ID string `json:"id"`
+RemovedThread.Labels []string `json:"labels"`
+RemovedThread.Name string `json:"name,omitempty"`
+RemovedThread.ProjectID string `json:"projectId,omitempty"`
+RemovedThread.RemovedAt time.Time `json:"removedAt,omitzero"`
+RemovedThread.Report *ThreadReport `json:"report,omitempty"`
+RemovedThread.Unpriced bool `json:"unpriced,omitempty"`
+type RemovedThreads struct
+RemovedThreads.Items []RemovedThread `json:"items"`
+type ReplyMark string
+ReplyMark has "wanted"
+ReplyMark has "none"
+func (ReplyMark) Values() []string
+type RepoArgs struct
+RepoArgs.Repo string `json:"repo"`
+type RepoPermission string
+RepoPermission has "admin"
+RepoPermission has "maintain"
+RepoPermission has "write"
+RepoPermission has "triage"
+RepoPermission has "read"
+func (RepoPermission) Values() []string
+type RepoSearchArgs struct
+RepoSearchArgs.Query string `json:"query"`
+type RepoVisibility string
+RepoVisibility has "public"
+RepoVisibility has "internal"
+RepoVisibility has "private"
+func (RepoVisibility) Values() []string
+type RepositoryActivity struct
+RepositoryActivity.DefaultBranch *DefaultBranchStatus `json:"defaultBranch,omitempty"`
+RepositoryActivity.RecentlyMerged RecentlyMerged `json:"recentlyMerged"`
+RepositoryActivity.Repo string `json:"repo"`
+RepositoryActivity.Stats *ActivityStats `json:"stats,omitempty"`
+RepositoryActivity.Tracked bool `json:"tracked"`
+type RequestDecision string
+RequestDecision has "allow"
+RequestDecision has "allow-session"
+RequestDecision has "deny"
+RequestDecision has "auto-denied"
+func (RequestDecision) Values() []string
+type ResolvedSource struct
+ResolvedSource.Commit string `json:"commit,omitempty"`
+ResolvedSource.Kind DiffSourceKind `json:"kind"`
+ResolvedSource.Ref string `json:"ref,omitempty"`
+type RevertOutcome struct
+RevertOutcome.Number int32 `json:"number" min:"1"`
+type Review struct
+Review.Author *Person `json:"author,omitempty"`
+Review.CommitSHA string `json:"commitSha,omitempty"`
+Review.State ReviewState `json:"state,omitempty"`
+Review.SubmittedAt time.Time `json:"submittedAt,omitzero"`
+type ReviewDecision string
+ReviewDecision has "approved"
+ReviewDecision has "changes-requested"
+ReviewDecision has "review-required"
+func (ReviewDecision) Values() []string
+type ReviewOutcome struct
+ReviewOutcome.CommitSHA string `json:"commitSha"`
+type ReviewState string
+ReviewState has "pending"
+ReviewState has "commented"
+ReviewState has "approved"
+ReviewState has "changes-requested"
+ReviewState has "dismissed"
+func (ReviewState) Values() []string
+type ReviewVerdict string
+ReviewVerdict has "approve"
+ReviewVerdict has "comment"
+ReviewVerdict has "request-changes"
+func (ReviewVerdict) Values() []string
+type Reviewer struct
+Reviewer.AvatarURL string `json:"avatarUrl,omitempty"`
+Reviewer.Bot bool `json:"bot,omitempty"`
+Reviewer.ID string `json:"id,omitempty"`
+Reviewer.Kind ReviewerKind `json:"kind"`
+Reviewer.Login string `json:"login"`
+Reviewer.Name string `json:"name,omitempty"`
+type ReviewerCandidate struct
+ReviewerCandidate embeds Reviewer
+ReviewerCandidate.Requested bool `json:"requested"`
+type ReviewerCandidates struct
+ReviewerCandidates.Items []ReviewerCandidate `json:"items"`
+ReviewerCandidates.More bool `json:"more"`
+type ReviewerKind string
+ReviewerKind has "user"
+ReviewerKind has "team"
+func (ReviewerKind) Values() []string
+type Reviewers struct
+Reviewers.Items []Reviewer `json:"items"`
+Reviewers.More bool `json:"more"`
+Reviewers.Total *int32 `json:"total,omitempty"`
+type Reviews struct
+Reviews.Items []Review `json:"items"`
+Reviews.More bool `json:"more"`
+Reviews.Total *int32 `json:"total,omitempty"`
+type SearchActivityState struct
+SearchActivityState.Running int `json:"running"`
+SearchActivityState.RunningID string `json:"runningId,omitempty"`
+SearchActivityState.UnseenHits int `json:"unseenHits"`
+SearchActivityState.UnseenID string `json:"unseenId,omitempty"`
+SearchActivityState.UnseenStatus SearchStatus `json:"unseenStatus,omitempty"`
+type SearchArgs struct
+SearchArgs.ID string `json:"id"`
+type SearchEntry struct
+SearchEntry.Answer string `json:"answer,omitempty"`
+SearchEntry.ClaudeSessionID string `json:"claudeSessionId,omitempty"`
+SearchEntry.CostUSD float64 `json:"costUsd,omitempty"`
+SearchEntry.CreatedAt time.Time `json:"createdAt,omitzero"`
+SearchEntry.DurationMs int `json:"durationMs,omitempty"`
+SearchEntry.EndedAt time.Time `json:"endedAt,omitzero"`
+SearchEntry.Error string `json:"error,omitempty"`
+SearchEntry.FindHits int `json:"findHits,omitempty"`
+SearchEntry.Hits []SearchHit `json:"hits"`
+SearchEntry.ID string `json:"id"`
+SearchEntry.Mode SearchMode `json:"mode"`
+SearchEntry.Model string `json:"model,omitempty"`
+SearchEntry.PromotedThreadID string `json:"promotedThreadId,omitempty"`
+SearchEntry.Query string `json:"query"`
+SearchEntry.Searches int `json:"searches"`
+SearchEntry.Status SearchStatus `json:"status,omitempty"`
+SearchEntry.Steps []SearchStep `json:"steps"`
+SearchEntry.ThreadsRead int `json:"threadsRead"`
+SearchEntry.Unseen bool `json:"unseen"`
+type SearchHistory struct
+SearchHistory.Items []SearchEntry `json:"items"`
+type SearchHit struct
+SearchHit.Archived bool `json:"archived"`
+SearchHit.ItemCreatedAt time.Time `json:"itemCreatedAt,omitzero"`
+SearchHit.ItemID string `json:"itemId"`
+SearchHit.N int `json:"n"`
+SearchHit.Opened bool `json:"opened"`
+SearchHit.Ordinal int `json:"ordinal"`
+SearchHit.Quote string `json:"quote"`
+SearchHit.ReportedAt time.Time `json:"reportedAt,omitzero"`
+SearchHit.Speaker SearchSpeaker `json:"speaker,omitempty"`
+SearchHit.ThreadID string `json:"threadId"`
+SearchHit.ThreadName string `json:"threadName,omitempty"`
+SearchHit.Why string `json:"why"`
+type SearchMode string
+SearchMode has "agent"
+SearchMode has "find"
+func (SearchMode) Values() []string
+type SearchSpeaker string
+SearchSpeaker has "user"
+SearchSpeaker has "assistant"
+SearchSpeaker has "question"
+func (SearchSpeaker) Values() []string
+type SearchStatus string
+SearchStatus has "running"
+SearchStatus has "done"
+SearchStatus has "failed"
+SearchStatus has "cancelled"
+func (SearchStatus) Values() []string
+type SearchStep struct
+SearchStep.Done bool `json:"done"`
+SearchStep.Failed bool `json:"failed"`
+SearchStep.FromOrdinal int `json:"fromOrdinal,omitempty"`
+SearchStep.Hits int `json:"hits,omitempty"`
+SearchStep.Index int `json:"index"`
+SearchStep.Kind SearchStepKind `json:"kind"`
+SearchStep.Query string `json:"query,omitempty"`
+SearchStep.Text string `json:"text"`
+SearchStep.ThreadID string `json:"threadId,omitempty"`
+SearchStep.ThreadName string `json:"threadName,omitempty"`
+SearchStep.ToOrdinal int `json:"toOrdinal,omitempty"`
+type SearchStepKind string
+SearchStepKind has "search"
+SearchStepKind has "read"
+SearchStepKind has "other"
+func (SearchStepKind) Values() []string
+type SentPrompt struct
+SentPrompt.ComposerText string `json:"composerText,omitempty"`
+SentPrompt.Cut bool `json:"cut,omitempty"`
+SentPrompt.ItemID string `json:"itemId"`
+SentPrompt.SentAt time.Time `json:"sentAt,omitzero"`
+SentPrompt.Text string `json:"text"`
+SentPrompt.ThreadID string `json:"threadId"`
+SentPrompt.ThreadName string `json:"threadName,omitempty"`
+type SettingField struct
+SettingField.DefaultValue string `json:"defaultValue"`
+SettingField.DependsOn string `json:"dependsOn,omitempty"`
+SettingField.DependsOnValue string `json:"dependsOnValue,omitempty"`
+SettingField.Description string `json:"description,omitempty"`
+SettingField.Group string `json:"group"`
+SettingField.Hidden bool `json:"hidden,omitempty"`
+SettingField.Key string `json:"key"`
+SettingField.Max int32 `json:"max,omitempty"`
+SettingField.Min int32 `json:"min,omitempty"`
+SettingField.Options []SettingOption `json:"options"`
+SettingField.Page string `json:"page"`
+SettingField.Placeholder string `json:"placeholder,omitempty"`
+SettingField.Replaced []SettingOption `json:"replaced"`
+SettingField.RestartRequired bool `json:"restartRequired,omitempty"`
+SettingField.Row string `json:"row,omitempty"`
+SettingField.Section string `json:"section"`
+SettingField.Title string `json:"title"`
+SettingField.Type SettingType `json:"type"`
+SettingField.Unit string `json:"unit,omitempty"`
+SettingField.UserOnly bool `json:"userOnly,omitempty"`
+type SettingGroup struct
+SettingGroup.Description string `json:"description,omitempty"`
+SettingGroup.ID string `json:"id"`
+SettingGroup.Title string `json:"title"`
+type SettingIssue struct
+SettingIssue.Key string `json:"key"`
+SettingIssue.Message string `json:"message"`
+type SettingOption struct
+SettingOption.Description string `json:"description,omitempty"`
+SettingOption.Example string `json:"example,omitempty"`
+SettingOption.Label string `json:"label,omitempty"`
+SettingOption.Replacement string `json:"replacement,omitempty"`
+SettingOption.Value string `json:"value"`
+type SettingPage struct
+SettingPage.Description string `json:"description,omitempty"`
+SettingPage.ID string `json:"id"`
+SettingPage.Sections []SettingSection `json:"sections"`
+SettingPage.Title string `json:"title"`
+type SettingSchema struct
+SettingSchema.Fields []SettingField `json:"fields"`
+SettingSchema.Groups []SettingGroup `json:"groups"`
+SettingSchema.Pages []SettingPage `json:"pages"`
+type SettingSection struct
+SettingSection.Description string `json:"description,omitempty"`
+SettingSection.ID string `json:"id"`
+SettingSection.Title string `json:"title,omitempty"`
+type SettingType string
+SettingType has "string"
+SettingType has "int"
+SettingType has "bool"
+SettingType has "enum"
+SettingType has "path"
+SettingType has "keybinding"
+func (SettingType) Values() []string
+type SettingValue struct
+SettingValue.Hidden bool `json:"hidden,omitempty"`
+SettingValue.Key string `json:"key"`
+SettingValue.Set bool `json:"set,omitempty"`
+SettingValue.Value string `json:"value"`
+type SettingValues struct
+SettingValues.Items []SettingValue `json:"items"`
+type SettingsArgs struct
+SettingsArgs.Keys []string `json:"keys,omitempty"`
+type SettingsFileState struct
+SettingsFileState.Issues []SettingIssue `json:"issues"`
+SettingsFileState.LoadError string `json:"loadError,omitempty"`
+SettingsFileState.Path string `json:"path"`
+SettingsFileState.RestartPending []string `json:"restartPending"`
+SettingsFileState.Revision int `json:"revision"`
+type SkillEntry struct
+SkillEntry.By string `json:"by,omitempty"`
+SkillEntry.DeclaredVersion string `json:"declaredVersion,omitempty"`
+SkillEntry.Description string `json:"description,omitempty"`
+SkillEntry.InstalledVersion string `json:"installedVersion,omitempty"`
+SkillEntry.Keywords []string `json:"keywords"`
+SkillEntry.Kind SkillKind `json:"kind"`
+SkillEntry.Name string `json:"name"`
+SkillEntry.Path string `json:"path,omitempty"`
+SkillEntry.Registry string `json:"registry"`
+SkillEntry.SetupScript string `json:"setupScript,omitempty"`
+SkillEntry.Skills []string `json:"skills"`
+SkillEntry.State SkillEntryState `json:"state"`
+SkillEntry.Tier SkillTier `json:"tier"`
+SkillEntry.UpdateVersion string `json:"updateVersion,omitempty"`
+SkillEntry.UpdatedAt time.Time `json:"updatedAt,omitzero"`
+SkillEntry.Version string `json:"version,omitempty"`
+type SkillEntryState string
+SkillEntryState has "not-installed"
+SkillEntryState has "enabled"
+SkillEntryState has "disabled"
+func (SkillEntryState) Values() []string
+type SkillKind string
+SkillKind has "plugin"
+SkillKind has "skill"
+func (SkillKind) Values() []string
+type SkillOffer struct
+SkillOffer.CommitSHA string `json:"commitSha,omitempty"`
+SkillOffer.UpdatedAt time.Time `json:"updatedAt,omitzero"`
+SkillOffer.Version string `json:"version"`
+type SkillScope string
+SkillScope has "user"
+SkillScope has "project"
+SkillScope has "local"
+SkillScope has "managed"
+func (SkillScope) Values() []string
+type SkillSearchArgs struct
+SkillSearchArgs.Kind SkillKind `json:"kind,omitempty"`
+SkillSearchArgs.Limit int `json:"limit,omitempty" min:"1"`
+SkillSearchArgs.Offset int32 `json:"offset,omitempty" min:"0"`
+SkillSearchArgs.Query string `json:"query,omitempty"`
+SkillSearchArgs.Tier SkillTier `json:"tier,omitempty"`
+type SkillSearchResult struct
+SkillSearchResult.Items []SkillEntry `json:"items"`
+SkillSearchResult.More bool `json:"more"`
+SkillSearchResult.Total int32 `json:"total"`
+type SkillTier string
+SkillTier has "public"
+SkillTier has "enterprise"
+SkillTier has "community"
+func (SkillTier) Values() []string
+type SlashCommand struct
+SlashCommand.Aliases []string `json:"aliases"`
+SlashCommand.ArgumentHint string `json:"argumentHint,omitempty"`
+SlashCommand.Builtin bool `json:"builtin,omitempty"`
+SlashCommand.Description string `json:"description,omitempty"`
+SlashCommand.Name string `json:"name"`
+type SlashCommandList struct
+SlashCommandList.Items []SlashCommand `json:"items"`
+type SnoozeChoices struct
+SnoozeChoices.Plugins []SnoozePluginEvent `json:"plugins"`
+SnoozeChoices.PullRequests []SnoozePullRequest `json:"pullRequests"`
+SnoozeChoices.RecentPlugins []WaitTarget `json:"recentPlugins"`
+type SnoozePluginEvent struct
+SnoozePluginEvent.Args []NameValue `json:"args"`
+SnoozePluginEvent.PluginName string `json:"pluginName"`
+SnoozePluginEvent.Target WaitTarget `json:"target"`
+SnoozePluginEvent.Title string `json:"title"`
+type SnoozePullRequest struct
+SnoozePullRequest.Conditions []ThreadSubscriptionCondition `json:"conditions"`
+SnoozePullRequest.Target WaitTarget `json:"target"`
+SnoozePullRequest.Title string `json:"title"`
+type SurfaceOpenArgs struct
+SurfaceOpenArgs.Item string `json:"item,omitempty"`
+SurfaceOpenArgs.Number int32 `json:"number,omitempty"`
+SurfaceOpenArgs.Repo string `json:"repo,omitempty"`
+SurfaceOpenArgs.Surface string `json:"surface"`
+type Terminal struct
+Terminal.ActionID string `json:"actionId,omitempty"`
+Terminal.ActionRunID string `json:"actionRunId,omitempty"`
+Terminal.AltScreen bool `json:"altScreen"`
+Terminal.Argv []string `json:"argv"`
+Terminal.Busy bool `json:"busy"`
+Terminal.Cols int `json:"cols"`
+Terminal.Cwd string `json:"cwd"`
+Terminal.EndedAt time.Time `json:"endedAt,omitzero"`
+Terminal.ExitCode *int `json:"exitCode,omitempty"`
+Terminal.ID string `json:"id"`
+Terminal.Kind TerminalKind `json:"kind"`
+Terminal.Labels []TerminalLabel `json:"labels"`
+Terminal.LiveCwd string `json:"liveCwd"`
+Terminal.Name string `json:"name,omitempty"`
+Terminal.Plugin string `json:"plugin,omitempty"`
+Terminal.ProjectID string `json:"projectId,omitempty"`
+Terminal.Quick bool `json:"quick"`
+Terminal.Replaces string `json:"replaces,omitempty"`
+Terminal.Rows int `json:"rows"`
+Terminal.Skill string `json:"skill,omitempty"`
+Terminal.StartedAt time.Time `json:"startedAt,omitzero"`
+Terminal.State TerminalState `json:"state"`
+Terminal.ThreadID string `json:"threadId,omitempty"`
+Terminal.Title string `json:"title,omitempty"`
+Terminal.WorktreePath string `json:"worktreePath,omitempty"`
+type TerminalKind string
+TerminalKind has "shell"
+TerminalKind has "action"
+TerminalKind has "setup"
+TerminalKind has "plugin"
+TerminalKind has "other"
+func (TerminalKind) Values() []string
+type TerminalLabel struct
+TerminalLabel.Name string `json:"name"`
+TerminalLabel.Value string `json:"value"`
+type TerminalListResult struct
+TerminalListResult.Items []Terminal `json:"items"`
+type TerminalNewArgs struct
+TerminalNewArgs.Cwd string `json:"cwd,omitempty"`
+TerminalNewArgs.Thread string `json:"thread,omitempty"`
+type TerminalRows struct
+TerminalRows.End int `json:"end"`
+TerminalRows.Start int `json:"start"`
+TerminalRows.Text string `json:"text"`
+TerminalRows.Total int `json:"total"`
+type TerminalState string
+TerminalState has "running"
+TerminalState has "exited"
+func (TerminalState) Values() []string
+type TerminalTarget struct
+TerminalTarget.ID string `json:"id"`
+type TerminalTextArgs struct
+TerminalTextArgs embeds TerminalTarget
+TerminalTextArgs.Before int `json:"before,omitempty" min:"1"`
+TerminalTextArgs.Rows int `json:"rows,omitempty" min:"1"`
+TerminalTextArgs.Unwrap bool `json:"unwrap,omitempty"`
+type TextFileMatch struct
+TextFileMatch.Checkout string `json:"checkout"`
+TextFileMatch.Ignored bool `json:"ignored"`
+TextFileMatch.LineCount int `json:"lineCount"`
+TextFileMatch.LineCountCapped bool `json:"lineCountCapped"`
+TextFileMatch.Lines []TextLineMatch `json:"lines"`
+TextFileMatch.Path string `json:"path"`
+TextFileMatch.ProjectID string `json:"projectId"`
+type TextLineMatch struct
+TextLineMatch.CutEnd bool `json:"cutEnd"`
+TextLineMatch.CutStart bool `json:"cutStart"`
+TextLineMatch.Line int `json:"line"`
+TextLineMatch.Ranges []TextRange `json:"ranges"`
+TextLineMatch.Text string `json:"text"`
+type TextMatches struct
+TextMatches.CaseSensitive bool `json:"caseSensitive"`
+TextMatches.IncludedCapped bool `json:"includedCapped"`
+TextMatches.Items []TextFileMatch `json:"items"`
+TextMatches.More bool `json:"more"`
+TextMatches.TimedOut bool `json:"timedOut"`
+type TextRange struct
+TextRange.End int `json:"end"`
+TextRange.Start int `json:"start"`
+type Theme struct
+Theme.Base ThemeBase `json:"base"`
+Theme.CreatedBy string `json:"createdByThreadId,omitempty"`
+Theme.From string `json:"from,omitempty"`
+Theme.History []string `json:"history"`
+Theme.ID string `json:"id"`
+Theme.Name string `json:"name"`
+Theme.Overrides []ThemeSlot `json:"overrides"`
+Theme.Pair string `json:"pair,omitempty"`
+Theme.Path string `json:"path,omitempty"`
+Theme.Scheme ThemeScheme `json:"scheme"`
+Theme.Selected bool `json:"selected,omitempty"`
+Theme.Source string `json:"source,omitempty"`
+Theme.User bool `json:"user,omitempty"`
+Theme.Version string `json:"version"`
+type ThemeArgs struct
+ThemeArgs.ID string `json:"id"`
+type ThemeBase struct
+ThemeBase.Accent string `json:"accent"`
+ThemeBase.Canvas string `json:"canvas"`
+ThemeBase.Error string `json:"error"`
+ThemeBase.Highlight string `json:"highlight"`
+ThemeBase.Info string `json:"info"`
+ThemeBase.Link string `json:"link,omitempty"`
+ThemeBase.Success string `json:"success"`
+ThemeBase.Surface string `json:"surface"`
+ThemeBase.Terminal ThemeTerminal `json:"terminal"`
+ThemeBase.Text string `json:"text"`
+ThemeBase.Warning string `json:"warning"`
+type ThemeContrast struct
+ThemeContrast.Checked bool `json:"checked"`
+ThemeContrast.ID string `json:"id"`
+ThemeContrast.Issues []ThemeContrastGap `json:"issues"`
+ThemeContrast.Stale []ThemeStaleSlot `json:"stale"`
+ThemeContrast.Version string `json:"version"`
+type ThemeContrastGap struct
+ThemeContrastGap.Against string `json:"against"`
+ThemeContrastGap.Label string `json:"label"`
+ThemeContrastGap.Ratio float64 `json:"ratio"`
+ThemeContrastGap.Required float64 `json:"required"`
+ThemeContrastGap.Slot string `json:"slot"`
+type ThemeFileIssue struct
+ThemeFileIssue.File string `json:"file"`
+ThemeFileIssue.Message string `json:"message"`
+type ThemePreference string
+ThemePreference has "system"
+ThemePreference has "dark"
+ThemePreference has "light"
+func (ThemePreference) Values() []string
+type ThemeScheme string
+ThemeScheme has "dark"
+ThemeScheme has "light"
+func (ThemeScheme) Values() []string
+type ThemeSlot struct
+ThemeSlot.Color string `json:"color"`
+ThemeSlot.Slot string `json:"slot"`
+type ThemeStaleSlot struct
+ThemeStaleSlot.Basis string `json:"basis"`
+ThemeStaleSlot.Derived string `json:"derived"`
+ThemeStaleSlot.Pinned string `json:"pinned"`
+ThemeStaleSlot.Slot string `json:"slot"`
+type ThemeTerminal struct
+ThemeTerminal.Ansi []string `json:"ansi"`
+ThemeTerminal.Cursor string `json:"cursor,omitempty"`
+ThemeTerminal.CursorText string `json:"cursorText,omitempty"`
+ThemeTerminal.Foreground string `json:"foreground"`
+ThemeTerminal.Selection string `json:"selection,omitempty"`
+type Themes struct
+Themes.Dark string `json:"dark"`
+Themes.Dir string `json:"dir"`
+Themes.Issues []ThemeFileIssue `json:"issues"`
+Themes.Light string `json:"light"`
+Themes.Scheme ThemePreference `json:"scheme"`
+Themes.Themes []Theme `json:"themes"`
+type Thread string
+type ThreadAgent struct
+ThreadAgent.Activity string `json:"activity,omitempty"`
+ThreadAgent.AgentType string `json:"agentType,omitempty"`
+ThreadAgent.Background bool `json:"background,omitempty"`
+ThreadAgent.ContextTokens int `json:"contextTokens,omitempty"`
+ThreadAgent.CostUSD float64 `json:"costUsd,omitempty"`
+ThreadAgent.Description string `json:"description,omitempty"`
+ThreadAgent.DurationMS int `json:"durationMs,omitempty"`
+ThreadAgent.Effort string `json:"effort,omitempty"`
+ThreadAgent.EndedAt time.Time `json:"endedAt,omitzero"`
+ThreadAgent.Error string `json:"error,omitempty"`
+ThreadAgent.ID string `json:"id"`
+ThreadAgent.LastTool string `json:"lastTool,omitempty"`
+ThreadAgent.Model string `json:"model,omitempty"`
+ThreadAgent.NoteItemID string `json:"noteItemId,omitempty"`
+ThreadAgent.ParentID string `json:"parentId,omitempty"`
+ThreadAgent.ResumedAt time.Time `json:"resumedAt,omitzero"`
+ThreadAgent.SpawnDepth int32 `json:"spawnDepth"`
+ThreadAgent.StartedAt time.Time `json:"startedAt,omitzero"`
+ThreadAgent.Status ThreadAgentStatus `json:"status"`
+ThreadAgent.Summary string `json:"summary,omitempty"`
+ThreadAgent.ToolUseID string `json:"toolUseId,omitempty"`
+ThreadAgent.ToolUses int `json:"toolUses,omitempty"`
+ThreadAgent.Unpriced bool `json:"unpriced,omitempty"`
+ThreadAgent.Usage *ThreadTokens `json:"usage,omitempty"`
+type ThreadAgentList struct
+ThreadAgentList.Items []ThreadAgent `json:"items"`
+type ThreadAgentStatus string
+ThreadAgentStatus has "running"
+ThreadAgentStatus has "done"
+ThreadAgentStatus has "failed"
+func (ThreadAgentStatus) Values() []string
+type ThreadArchiveArgs struct
+ThreadArchiveArgs embeds OnThread
+ThreadArchiveArgs.Archived *bool `json:"archived,omitempty"`
+type ThreadAttachmentArgs struct
+ThreadAttachmentArgs.Offset int32 `json:"offset,omitempty" min:"0"`
+ThreadAttachmentArgs.Path string `json:"path"`
+type ThreadBackground struct
+ThreadBackground.AgentCount int32 `json:"agentCount"`
+ThreadBackground.ShellCount int32 `json:"shellCount"`
+ThreadBackground.Shells []BackgroundShell `json:"shells"`
+ThreadBackground.WakePending bool `json:"wakePending,omitempty"`
+type ThreadBatch struct
+ThreadBatch.Deferred []string `json:"deferred"`
+ThreadBatch.Done []string `json:"done"`
+ThreadBatch.Failed []ThreadFailure `json:"failed"`
+type ThreadCheckout struct
+ThreadCheckout.Path string `json:"path"`
+ThreadCheckout.ProjectID string `json:"projectId"`
+type ThreadCheckoutDetails struct
+ThreadCheckoutDetails.CreatedBranch string `json:"createdBranch,omitempty"`
+ThreadCheckoutDetails.Git bool `json:"git,omitempty"`
+ThreadCheckoutDetails.Instructions string `json:"instructions,omitempty"`
+ThreadCheckoutDetails.Missing bool `json:"missing,omitempty"`
+ThreadCheckoutDetails.Moved bool `json:"moved,omitempty"`
+ThreadCheckoutDetails.Own bool `json:"worktreeMode,omitempty"`
+ThreadCheckoutDetails.Path string `json:"path,omitempty"`
+ThreadCheckoutDetails.Primary bool `json:"primary,omitempty"`
+ThreadCheckoutDetails.ProjectID string `json:"projectId"`
+ThreadCheckoutDetails.ProjectName string `json:"projectName,omitempty"`
+ThreadCheckoutDetails.Worktree *Worktree `json:"worktree,omitempty"`
+type ThreadCheckoutList struct
+ThreadCheckoutList.Checkouts []ThreadCheckoutDetails `json:"checkouts"`
+ThreadCheckoutList.DirMissing bool `json:"workspaceDirMissing,omitempty"`
+ThreadCheckoutList.Strays []string `json:"workspaceStrays"`
+ThreadCheckoutList.WorkspaceDir string `json:"workspaceDir,omitempty"`
+ThreadCheckoutList.WorkspaceID string `json:"workspaceId,omitempty"`
+ThreadCheckoutList.WorkspaceName string `json:"workspaceName,omitempty"`
+type ThreadFailure struct
+ThreadFailure.Error string `json:"error"`
+ThreadFailure.ID string `json:"id"`
+type ThreadFilter struct
+ThreadFilter.All bool `json:"all,omitempty"`
+ThreadFilter.Archived bool `json:"archived,omitempty"`
+ThreadFilter.CreatedBy string `json:"createdBy,omitempty"`
+ThreadFilter.DescendantsOf string `json:"descendantsOf,omitempty"`
+ThreadFilter.IDs []string `json:"ids,omitempty"`
+ThreadFilter.Label string `json:"label,omitempty"`
+ThreadFilter.Limit *int32 `json:"limit,omitempty"`
+ThreadFilter.OnlyArchived bool `json:"onlyArchived,omitempty"`
+ThreadFilter.Pinned *bool `json:"pinned,omitempty"`
+ThreadFilter.Plugin string `json:"plugin,omitempty"`
+ThreadFilter.Project string `json:"project,omitempty"`
+ThreadFilter.Resident bool `json:"resident,omitempty"`
+ThreadFilter.Sidebar bool `json:"sidebar,omitempty"`
+ThreadFilter.Snoozed *bool `json:"snoozed,omitempty"`
+ThreadFilter.State ThreadState `json:"state,omitempty"`
+ThreadFilter.Status ThreadStatus `json:"status,omitempty"`
+ThreadFilter.Workspace string `json:"workspace,omitempty"`
+type ThreadGetArgs struct
+ThreadGetArgs.ID Thread `json:"id"`
+type ThreadHit struct
+ThreadHit.CreatedAt time.Time `json:"createdAt,omitzero"`
+ThreadHit.ItemID string `json:"itemId"`
+ThreadHit.Ordinal int `json:"ordinal"`
+ThreadHit.ParentToolUseID string `json:"parentToolUseId,omitempty"`
+ThreadHit.Ranges []TextRange `json:"ranges"`
+ThreadHit.Snippet string `json:"snippet"`
+ThreadHit.Speaker SearchSpeaker `json:"speaker,omitempty"`
+type ThreadHitGroups struct
+ThreadHitGroups.HitCount int32 `json:"hitCount"`
+ThreadHitGroups.Items []ThreadHits `json:"items"`
+ThreadHitGroups.More bool `json:"more"`
+ThreadHitGroups.Total int32 `json:"total"`
+type ThreadHits struct
+ThreadHits.Archived bool `json:"archived,omitempty"`
+ThreadHits.Items []ThreadHit `json:"items"`
+ThreadHits.More bool `json:"more"`
+ThreadHits.ThreadID string `json:"threadId"`
+ThreadHits.ThreadName string `json:"threadName,omitempty"`
+ThreadHits.Total int32 `json:"total"`
+type ThreadIDArgs struct
+ThreadIDArgs.ID string `json:"id"`
+type ThreadItemArgs struct
+ThreadItemArgs.ID string `json:"id"`
+ThreadItemArgs.Item string `json:"item"`
+type ThreadListResult struct
+ThreadListResult.Depths []int32 `json:"depths"`
+ThreadListResult.Items []ThreadSummary `json:"items"`
+ThreadListResult.More bool `json:"more"`
+ThreadListResult.Total int32 `json:"total"`
+type ThreadMCPStatus struct
+ThreadMCPStatus.Checked bool `json:"checked"`
+ThreadMCPStatus.CheckedAt time.Time `json:"checkedAt,omitzero"`
+ThreadMCPStatus.Servers []MCPServer `json:"servers"`
+type ThreadMessageSent struct
+ThreadMessageSent.ItemID string `json:"itemId"`
+ThreadMessageSent.Ordinal int `json:"ordinal,omitempty"`
+ThreadMessageSent.Relation ThreadRelation `json:"relation,omitempty"`
+ThreadMessageSent.RepliedAt time.Time `json:"repliedAt,omitzero"`
+ThreadMessageSent.Reply ReplyMark `json:"reply,omitempty"`
+ThreadMessageSent.ReplyItemID string `json:"replyItemId,omitempty"`
+ThreadMessageSent.ToName string `json:"toName,omitempty"`
+ThreadMessageSent.ToThreadID string `json:"toThreadId"`
+ThreadMessageSent.Unanswered string `json:"unanswered,omitempty"`
+type ThreadMove struct
+ThreadMove.Branch string `json:"branch,omitempty"`
+ThreadMove.ProjectID string `json:"projectId,omitempty"`
+ThreadMove.WorkspaceID string `json:"workspaceId,omitempty"`
+ThreadMove.WorktreePath string `json:"worktreePath,omitempty"`
+type ThreadNameMatch struct
+ThreadNameMatch.Archived bool `json:"archived,omitempty"`
+ThreadNameMatch.LastActivityAt time.Time `json:"lastActivityAt,omitzero"`
+ThreadNameMatch.Name string `json:"name"`
+ThreadNameMatch.Ranges []TextRange `json:"ranges"`
+ThreadNameMatch.ThreadID string `json:"threadId"`
+type ThreadNameMatches struct
+ThreadNameMatches.Items []ThreadNameMatch `json:"items"`
+ThreadNameMatches.More bool `json:"more"`
+ThreadNameMatches.Total int32 `json:"total"`
+type ThreadPendingArgs struct
+ThreadPendingArgs.ID string `json:"id,omitempty"`
+type ThreadPinArgs struct
+ThreadPinArgs embeds OnThread
+ThreadPinArgs.Pinned *bool `json:"pinned,omitempty"`
+type ThreadPlacementArgs struct
+ThreadPlacementArgs.Branch string `json:"branch,omitempty"`
+ThreadPlacementArgs.Checkout bool `json:"checkout,omitempty"`
+ThreadPlacementArgs.Projects []string `json:"projects"`
+type ThreadPromptsArgs struct
+ThreadPromptsArgs.ID string `json:"id,omitempty"`
+ThreadPromptsArgs.Limit *int32 `json:"limit,omitempty" min:"1"`
+ThreadPromptsArgs.Projects []string `json:"projects,omitempty"`
+ThreadPromptsArgs.Query string `json:"query,omitempty"`
+type ThreadQuestion struct
+ThreadQuestion.Header string `json:"header,omitempty"`
+ThreadQuestion.MultiSelect bool `json:"multiSelect,omitempty"`
+ThreadQuestion.Options []QuestionOption `json:"options"`
+ThreadQuestion.Question string `json:"question"`
+type ThreadRelation string
+ThreadRelation has "lead"
+ThreadRelation has "worker"
+ThreadRelation has "other"
+func (ThreadRelation) Values() []string
+type ThreadRenameArgs struct
+ThreadRenameArgs embeds OnThread
+ThreadRenameArgs.Name string `json:"name"`
+type ThreadReport struct
+ThreadReport.At time.Time `json:"at,omitzero"`
+ThreadReport.Data json.RawMessage `json:"data,omitempty"`
+ThreadReport.Stale bool `json:"stale,omitempty"`
+ThreadReport.Status ThreadReportStatus `json:"status"`
+ThreadReport.Summary string `json:"summary,omitempty"`
+type ThreadReportStatus string
+ThreadReportStatus has "done"
+ThreadReportStatus has "blocked"
+ThreadReportStatus has "failed"
+ThreadReportStatus has "progress"
+ThreadReportStatus has "finished"
+func (ThreadReportStatus) Values() []string
+type ThreadRequest struct
+ThreadRequest.AgentID string `json:"agentId,omitempty"`
+ThreadRequest.AllowForSession bool `json:"allowForSession,omitempty"`
+ThreadRequest.BlockedPath string `json:"blockedPath,omitempty"`
+ThreadRequest.Description string `json:"description,omitempty"`
+ThreadRequest.DisplayName string `json:"displayName,omitempty"`
+ThreadRequest.Input string `json:"input,omitempty"`
+ThreadRequest.InputCut bool `json:"inputCut,omitempty"`
+ThreadRequest.Kind ThreadRequestKind `json:"kind"`
+ThreadRequest.PassedUp *PassedUpRequest `json:"passedUp,omitempty"`
+ThreadRequest.Plan string `json:"plan,omitempty"`
+ThreadRequest.Questions []ThreadQuestion `json:"questions"`
+ThreadRequest.Reason string `json:"decisionReason,omitempty"`
+ThreadRequest.RequestID string `json:"requestId"`
+ThreadRequest.Title string `json:"title,omitempty"`
+ThreadRequest.Tool string `json:"tool"`
+ThreadRequest.ToolUseID string `json:"toolUseId,omitempty"`
+type ThreadRequestKind string
+ThreadRequestKind has "permission"
+ThreadRequestKind has "question"
+ThreadRequestKind has "plan"
+func (ThreadRequestKind) Values() []string
+type ThreadRequestState string
+ThreadRequestState has "pending"
+ThreadRequestState has "allowed"
+ThreadRequestState has "denied"
+ThreadRequestState has "cancelled"
+func (ThreadRequestState) Values() []string
+type ThreadRetry struct
+ThreadRetry.Attempt int32 `json:"attempt"`
+ThreadRetry.Error string `json:"error,omitempty"`
+ThreadRetry.ErrorStatus int32 `json:"errorStatus,omitempty"`
+ThreadRetry.MaxRetries int32 `json:"maxRetries"`
+ThreadRetry.RetryAt time.Time `json:"retryAt,omitzero"`
+type ThreadSearchArgs struct
+ThreadSearchArgs.Children bool `json:"children,omitempty"`
+ThreadSearchArgs.Limit *int32 `json:"limit,omitempty" min:"1"`
+ThreadSearchArgs.Owned bool `json:"owned,omitempty"`
+ThreadSearchArgs.PerThread *int32 `json:"perThread,omitempty" min:"1"`
+ThreadSearchArgs.Projects []string `json:"projects,omitempty"`
+ThreadSearchArgs.Query string `json:"query"`
+ThreadSearchArgs.Subagents bool `json:"subagents,omitempty"`
+type ThreadSearchResult struct
+ThreadSearchResult.CaseSensitive bool `json:"caseSensitive,omitempty"`
+ThreadSearchResult.Groups ThreadHitGroups `json:"groups"`
+ThreadSearchResult.NamesOnly bool `json:"namesOnly,omitempty"`
+ThreadSearchResult.Partial bool `json:"partial,omitempty"`
+ThreadSearchResult.Threads ThreadNameMatches `json:"threads"`
+type ThreadSetup struct
+ThreadSetup.Background bool `json:"background,omitempty"`
+ThreadSetup.EndedAt time.Time `json:"endedAt,omitzero"`
+ThreadSetup.Error string `json:"error,omitempty"`
+ThreadSetup.Phase ThreadSetupPhase `json:"phase"`
+ThreadSetup.StartedAt time.Time `json:"startedAt,omitzero"`
+ThreadSetup.Steps []ThreadSetupStep `json:"steps"`
+type ThreadSetupPhase string
+ThreadSetupPhase has "running"
+ThreadSetupPhase has "done"
+ThreadSetupPhase has "failed"
+ThreadSetupPhase has "cancelled"
+func (ThreadSetupPhase) Values() []string
+type ThreadSetupStep struct
+ThreadSetupStep.Branch string `json:"branch,omitempty"`
+ThreadSetupStep.EndedAt time.Time `json:"endedAt,omitzero"`
+ThreadSetupStep.Error string `json:"error,omitempty"`
+ThreadSetupStep.Existing bool `json:"existing,omitempty"`
+ThreadSetupStep.Kind ThreadSetupStepKind `json:"kind"`
+ThreadSetupStep.ProjectID string `json:"projectId,omitempty"`
+ThreadSetupStep.ProjectName string `json:"projectName,omitempty"`
+ThreadSetupStep.Ref string `json:"ref,omitempty"`
+ThreadSetupStep.RefAt time.Time `json:"refAt,omitzero"`
+ThreadSetupStep.StartedAt time.Time `json:"startedAt,omitzero"`
+ThreadSetupStep.Status ThreadSetupStepStatus `json:"status"`
+ThreadSetupStep.Warning string `json:"warning,omitempty"`
+type ThreadSetupStepKind string
+ThreadSetupStepKind has "name"
+ThreadSetupStepKind has "fetch"
+ThreadSetupStepKind has "worktree"
+ThreadSetupStepKind has "start"
+func (ThreadSetupStepKind) Values() []string
+type ThreadSetupStepStatus string
+ThreadSetupStepStatus has "pending"
+ThreadSetupStepStatus has "running"
+ThreadSetupStepStatus has "done"
+ThreadSetupStepStatus has "warning"
+ThreadSetupStepStatus has "failed"
+func (ThreadSetupStepStatus) Values() []string
+type ThreadSnoozeEvent struct
+ThreadSnoozeEvent.Args []NameValue `json:"args"`
+ThreadSnoozeEvent.Condition ThreadSubscriptionCondition `json:"condition,omitempty"`
+ThreadSnoozeEvent.Label string `json:"label,omitempty"`
+ThreadSnoozeEvent.PluginName string `json:"pluginName,omitempty"`
+ThreadSnoozeEvent.SnoozedAt time.Time `json:"snoozedAt,omitzero"`
+ThreadSnoozeEvent.Target WaitTarget `json:"target"`
+ThreadSnoozeEvent.Title string `json:"title,omitempty"`
+ThreadSnoozeEvent.WaitingFor string `json:"waitingFor,omitempty"`
+type ThreadState string
+ThreadState has "starting"
+ThreadState has "connected"
+ThreadState has "closing"
+ThreadState has "disconnected"
+func (ThreadState) Values() []string
+type ThreadStatus string
+ThreadStatus has "busy"
+ThreadStatus has "idle"
+ThreadStatus has "attention"
+ThreadStatus has "error"
+func (ThreadStatus) Values() []string
+type ThreadSubscription struct
+ThreadSubscription.Args []NameValue `json:"args"`
+ThreadSubscription.Condition ThreadSubscriptionCondition `json:"condition"`
+ThreadSubscription.CreatedAt time.Time `json:"createdAt,omitzero"`
+ThreadSubscription.FiredCount int `json:"firedCount"`
+ThreadSubscription.ID string `json:"id"`
+ThreadSubscription.LastFiredAt time.Time `json:"lastFiredAt,omitzero"`
+ThreadSubscription.Note string `json:"note,omitempty"`
+ThreadSubscription.Repeat bool `json:"repeat,omitempty"`
+ThreadSubscription.SubscriberID string `json:"subscriberThreadId"`
+ThreadSubscription.SubscriberName string `json:"subscriberName,omitempty"`
+ThreadSubscription.Target WaitTarget `json:"target"`
+ThreadSubscription.TargetName string `json:"targetName,omitempty"`
+ThreadSubscription.TargetStatus string `json:"targetStatus,omitempty"`
+type ThreadSubscriptionCondition string
+ThreadSubscriptionCondition has "settled"
+ThreadSubscriptionCondition has "idle"
+ThreadSubscriptionCondition has "attention"
+ThreadSubscriptionCondition has "error"
+ThreadSubscriptionCondition has "disconnected"
+ThreadSubscriptionCondition has "finished"
+ThreadSubscriptionCondition has "checks-done"
+ThreadSubscriptionCondition has "checks-failed"
+ThreadSubscriptionCondition has "checks-passed"
+ThreadSubscriptionCondition has "review"
+ThreadSubscriptionCondition has "comment"
+ThreadSubscriptionCondition has "review-requested"
+ThreadSubscriptionCondition has "head-pushed"
+ThreadSubscriptionCondition has "merged"
+ThreadSubscriptionCondition has "closed"
+ThreadSubscriptionCondition has "changed"
+ThreadSubscriptionCondition has "fired"
+func (ThreadSubscriptionCondition) Values() []string
+type ThreadSubscriptionList struct
+ThreadSubscriptionList.Items []ThreadSubscription `json:"items"`
+type ThreadSubscriptionsArgs struct
+ThreadSubscriptionsArgs.ID string `json:"id,omitempty"`
+type ThreadSummary struct
+ThreadSummary.AgentsRunning int32 `json:"agentsRunning,omitempty"`
+ThreadSummary.ArchivedAt time.Time `json:"archivedAt,omitzero"`
+ThreadSummary.AutoNamed bool `json:"autoNamed,omitempty"`
+ThreadSummary.AutoSavedAfter int `json:"autoSavedAfterSeconds,omitempty"`
+ThreadSummary.Background *ThreadBackground `json:"background,omitempty"`
+ThreadSummary.BaseRef string `json:"baseRef,omitempty"`
+ThreadSummary.Branch string `json:"branch,omitempty"`
+ThreadSummary.Brief string `json:"brief,omitempty"`
+ThreadSummary.BudgetUSD float64 `json:"budgetUsd,omitempty"`
+ThreadSummary.BusyTool string `json:"busyTool,omitempty"`
+ThreadSummary.BusyUnderPassUp bool `json:"busyUnderPassUp,omitempty"`
+ThreadSummary.CacheExpiresAt time.Time `json:"cacheExpiresAt,omitzero"`
+ThreadSummary.Checkouts []ThreadCheckout `json:"checkouts"`
+ThreadSummary.ClaudeSessionID string `json:"claudeSessionId,omitempty"`
+ThreadSummary.ContextRereadUSD float64 `json:"contextRereadUsd,omitempty"`
+ThreadSummary.ContextTokens int `json:"contextTokens,omitempty"`
+ThreadSummary.ContextWindow int `json:"contextWindow,omitempty"`
+ThreadSummary.CostUSD float64 `json:"costUsd,omitempty"`
+ThreadSummary.CreatedAt time.Time `json:"createdAt,omitzero"`
+ThreadSummary.CreatedBy string `json:"createdByThreadId,omitempty"`
+ThreadSummary.CreatedByName string `json:"createdByName,omitempty"`
+ThreadSummary.CreatedWorktree bool `json:"createdWorktree,omitempty"`
+ThreadSummary.DisconnectReason DisconnectReason `json:"disconnectReason,omitempty"`
+ThreadSummary.Effort string `json:"effort,omitempty"`
+ThreadSummary.EffortPending bool `json:"effortPending,omitempty"`
+ThreadSummary.Epoch int32 `json:"epoch,omitempty"`
+ThreadSummary.Error string `json:"error,omitempty"`
+ThreadSummary.ExitCode int32 `json:"exitCode,omitempty"`
+ThreadSummary.ID string `json:"id"`
+ThreadSummary.Labels []string `json:"labels"`
+ThreadSummary.LastActivityAt time.Time `json:"lastActivityAt,omitzero"`
+ThreadSummary.LinkedPullRequests []LinkedPullRequest `json:"linkedPullRequests"`
+ThreadSummary.Model string `json:"model,omitempty"`
+ThreadSummary.Name string `json:"name,omitempty"`
+ThreadSummary.NameProvisional bool `json:"nameProvisional,omitempty"`
+ThreadSummary.Naming bool `json:"naming,omitempty"`
+ThreadSummary.ParentID string `json:"parentId,omitempty"`
+ThreadSummary.PendingMove *ThreadMove `json:"pendingMove,omitempty"`
+ThreadSummary.PendingWorktree string `json:"pendingWorktreePath,omitempty"`
+ThreadSummary.PermissionMode PermissionMode `json:"permissionMode,omitempty"`
+ThreadSummary.Pinned bool `json:"pinned,omitempty"`
+ThreadSummary.Plugin string `json:"plugin,omitempty"`
+ThreadSummary.PluginEnvChange string `json:"pluginEnvChange,omitempty"`
+ThreadSummary.PluginEnvStale bool `json:"pluginEnvStale,omitempty"`
+ThreadSummary.ProjectID string `json:"projectId,omitempty"`
+ThreadSummary.ProjectIDs []string `json:"projectIds"`
+ThreadSummary.Report *ThreadReport `json:"report,omitempty"`
+ThreadSummary.ReseedPending bool `json:"reseedPending,omitempty"`
+ThreadSummary.ResidentName string `json:"residentName,omitempty"`
+ThreadSummary.Retry *ThreadRetry `json:"retry,omitempty"`
+ThreadSummary.SavedAt time.Time `json:"savedAt,omitzero"`
+ThreadSummary.Setup *ThreadSetup `json:"setup,omitempty"`
+ThreadSummary.SnoozeEndedBy string `json:"snoozeEndedBy,omitempty"`
+ThreadSummary.SnoozeEvent *ThreadSnoozeEvent `json:"snoozeEvent,omitempty"`
+ThreadSummary.SnoozedUntil time.Time `json:"snoozedUntil,omitzero"`
+ThreadSummary.State ThreadState `json:"state,omitempty"`
+ThreadSummary.Status ThreadStatus `json:"status,omitempty"`
+ThreadSummary.StatusChangedAt time.Time `json:"statusChangedAt,omitzero"`
+ThreadSummary.StatusReason string `json:"statusReason,omitempty"`
+ThreadSummary.TranscriptMissing bool `json:"transcriptMissing,omitempty"`
+ThreadSummary.TurnStartedAt time.Time `json:"turnStartedAt,omitzero"`
+ThreadSummary.Unpriced bool `json:"unpriced,omitempty"`
+ThreadSummary.UsageTotal *ThreadTokens `json:"usageTotal,omitempty"`
+ThreadSummary.WorkspaceID string `json:"workspaceId,omitempty"`
+ThreadSummary.WorktreePath string `json:"worktreePath,omitempty"`
+type ThreadTokens struct
+ThreadTokens.CacheRead int `json:"cacheRead"`
+ThreadTokens.CacheWrite int `json:"cacheWrite"`
+ThreadTokens.Input int `json:"input"`
+ThreadTokens.Output int `json:"output"`
+ThreadTokens.Requests int `json:"requests,omitempty"`
+type ThreadUsageArgs struct
+ThreadUsageArgs.Agent string `json:"agent,omitempty"`
+ThreadUsageArgs.ID string `json:"id,omitempty"`
+ThreadUsageArgs.Since string `json:"since,omitempty"`
+type ToolCallStatus string
+ToolCallStatus has "running"
+ToolCallStatus has "done"
+ToolCallStatus has "failed"
+func (ToolCallStatus) Values() []string
+type TranscriptArgs struct
+TranscriptArgs.After string `json:"after,omitempty"`
+TranscriptArgs.Agent string `json:"agent,omitempty"`
+TranscriptArgs.Before string `json:"before,omitempty"`
+TranscriptArgs.ID string `json:"id"`
+TranscriptArgs.Kinds []TranscriptItemKind `json:"kinds,omitempty"`
+TranscriptArgs.Limit *int32 `json:"limit,omitempty" min:"1"`
+type TranscriptHTML struct
+TranscriptHTML.BaseDir string `json:"baseDir,omitempty"`
+TranscriptHTML.Description string `json:"description,omitempty"`
+TranscriptHTML.Icon string `json:"icon,omitempty"`
+TranscriptHTML.Markup string `json:"markup,omitempty"`
+TranscriptHTML.Path string `json:"path,omitempty"`
+TranscriptHTML.Thumbnail string `json:"thumbnail,omitempty"`
+TranscriptHTML.Title string `json:"title,omitempty"`
+type TranscriptItem struct
+TranscriptItem.APIError bool `json:"apiError,omitempty"`
+TranscriptItem.Compaction *Compaction `json:"compaction,omitempty"`
+TranscriptItem.CreatedAt time.Time `json:"createdAt,omitzero"`
+TranscriptItem.Cut bool `json:"cut,omitempty"`
+TranscriptItem.HTML *TranscriptHTML `json:"html,omitempty"`
+TranscriptItem.ID string `json:"id"`
+TranscriptItem.Kind TranscriptItemKind `json:"kind"`
+TranscriptItem.Message *TranscriptMessage `json:"message,omitempty"`
+TranscriptItem.Note *TranscriptNote `json:"note,omitempty"`
+TranscriptItem.Ordinal int `json:"ordinal"`
+TranscriptItem.ParentToolUseID string `json:"parentToolUseId,omitempty"`
+TranscriptItem.Request *TranscriptRequest `json:"request,omitempty"`
+TranscriptItem.Streaming bool `json:"streaming,omitempty"`
+TranscriptItem.Text string `json:"text,omitempty"`
+TranscriptItem.Theme *TranscriptTheme `json:"theme,omitempty"`
+TranscriptItem.Tool *TranscriptTool `json:"tool,omitempty"`
+TranscriptItem.Turn *TranscriptTurn `json:"turn,omitempty"`
+TranscriptItem.UpdatedAt time.Time `json:"updatedAt,omitzero"`
+type TranscriptItemKind string
+TranscriptItemKind has "user-message"
+TranscriptItemKind has "assistant-text"
+TranscriptItemKind has "thinking"
+TranscriptItemKind has "tool-call"
+TranscriptItemKind has "permission"
+TranscriptItemKind has "question"
+TranscriptItemKind has "turn-end"
+TranscriptItemKind has "error"
+TranscriptItemKind has "compaction"
+TranscriptItemKind has "command-output"
+TranscriptItemKind has "note"
+TranscriptItemKind has "html"
+TranscriptItemKind has "theme"
+func (TranscriptItemKind) Values() []string
+type TranscriptMessage struct
+TranscriptMessage.Attachments []string `json:"attachments"`
+TranscriptMessage.ComposerText string `json:"composerText,omitempty"`
+TranscriptMessage.Delivery MessageDelivery `json:"delivery,omitempty"`
+TranscriptMessage.Origin MessageOrigin `json:"origin"`
+TranscriptMessage.ReadAt time.Time `json:"readAt,omitzero"`
+TranscriptMessage.Reply ReplyMark `json:"reply,omitempty"`
+TranscriptMessage.ResumeNote string `json:"resumeNote,omitempty"`
+TranscriptMessage.SeedPrefix string `json:"seedPrefix,omitempty"`
+TranscriptMessage.SenderRelation ThreadRelation `json:"senderRelation,omitempty"`
+TranscriptMessage.SentBy string `json:"sentByThreadId,omitempty"`
+TranscriptMessage.Wake string `json:"wake,omitempty"`
+TranscriptMessage.WakeTitle string `json:"wakeTitle,omitempty"`
+type TranscriptNote struct
+TranscriptNote.CreatedBy string `json:"createdByThreadId,omitempty"`
+TranscriptNote.Sent *ThreadMessageSent `json:"sent,omitempty"`
+type TranscriptPage struct
+TranscriptPage.After string `json:"after,omitempty"`
+TranscriptPage.Before string `json:"before,omitempty"`
+TranscriptPage.ETag string `json:"etag"`
+TranscriptPage.Items []TranscriptItem `json:"items"`
+type TranscriptRequest struct
+TranscriptRequest embeds ThreadRequest
+TranscriptRequest.Answers []QuestionAnswer `json:"answers"`
+TranscriptRequest.Decision RequestDecision `json:"decision,omitempty"`
+TranscriptRequest.Message string `json:"message,omitempty"`
+TranscriptRequest.State ThreadRequestState `json:"state"`
+type TranscriptTheme struct
+TranscriptTheme.Applied bool `json:"applied,omitempty"`
+TranscriptTheme.ID string `json:"id,omitempty"`
+TranscriptTheme.Name string `json:"name,omitempty"`
+TranscriptTheme.Previous string `json:"previous,omitempty"`
+TranscriptTheme.PreviousGone bool `json:"previousGone,omitempty"`
+TranscriptTheme.PreviousVersion string `json:"previousVersion,omitempty"`
+type TranscriptTool struct
+TranscriptTool.HasResult bool `json:"hasResult,omitempty"`
+TranscriptTool.Input string `json:"input,omitempty"`
+TranscriptTool.Name string `json:"name"`
+TranscriptTool.Output string `json:"output,omitempty"`
+TranscriptTool.Result string `json:"result,omitempty"`
+TranscriptTool.Status ToolCallStatus `json:"status"`
+TranscriptTool.ToolUseID string `json:"toolUseId"`
+type TranscriptTurn struct
+TranscriptTurn.CostUSD *float64 `json:"costUsd,omitempty"`
+TranscriptTurn.DurationMS int `json:"durationMs"`
+TranscriptTurn.Errors []string `json:"errors"`
+TranscriptTurn.Failed bool `json:"failed,omitempty"`
+TranscriptTurn.Interrupted bool `json:"interrupted,omitempty"`
+TranscriptTurn.Model string `json:"model,omitempty"`
+TranscriptTurn.SessionCostUSD float64 `json:"sessionCostUsd,omitempty"`
+TranscriptTurn.Steps int `json:"numTurns,omitempty"`
+TranscriptTurn.StopReason string `json:"stopReason,omitempty"`
+TranscriptTurn.Subtype string `json:"subtype"`
+TranscriptTurn.TerminalReason string `json:"terminalReason,omitempty"`
+TranscriptTurn.Usage ThreadTokens `json:"usage"`
+type URLOpenArgs struct
+URLOpenArgs.URL string `json:"url"`
+type UpdateChannel string
+UpdateChannel has "stable"
+UpdateChannel has "tip"
+func (UpdateChannel) Values() []string
+type UpdateState string
+UpdateState has "idle"
+UpdateState has "available"
+UpdateState has "downloading"
+UpdateState has "downloaded"
+UpdateState has "installed"
+UpdateState has "restart-required"
+UpdateState has "failed"
+func (UpdateState) Values() []string
+type UpdateStatus struct
+UpdateStatus.Channel UpdateChannel `json:"channel"`
+UpdateStatus.CurrentVersion string `json:"currentVersion"`
+UpdateStatus.DisabledReason string `json:"disabledReason,omitempty"`
+UpdateStatus.Enabled bool `json:"enabled"`
+UpdateStatus.Error string `json:"error,omitempty"`
+UpdateStatus.FailureReason string `json:"failureReason,omitempty"`
+UpdateStatus.FetchedAt time.Time `json:"fetchedAt,omitzero"`
+UpdateStatus.LatestVersion string `json:"latestVersion,omitempty"`
+UpdateStatus.NotesURL string `json:"notesUrl,omitempty"`
+UpdateStatus.Progress string `json:"progress,omitempty"`
+UpdateStatus.Refreshing bool `json:"refreshing"`
+UpdateStatus.ReleaseRepo string `json:"releaseRepo,omitempty"`
+UpdateStatus.State UpdateState `json:"state"`
+UpdateStatus.TargetVersion string `json:"targetVersion,omitempty"`
+type UsageBucket struct
+UsageBucket.CacheRead int `json:"cacheRead"`
+UsageBucket.CacheReadCostUSD float64 `json:"cacheReadCostUsd"`
+UsageBucket.CacheSavingsUSD float64 `json:"cacheSavingsUsd"`
+UsageBucket.CacheWrite1h int `json:"cacheWrite1h"`
+UsageBucket.CacheWrite1hCostUSD float64 `json:"cacheWrite1hCostUsd"`
+UsageBucket.CacheWrite5m int `json:"cacheWrite5m"`
+UsageBucket.CacheWrite5mCostUSD float64 `json:"cacheWrite5mCostUsd"`
+UsageBucket.CostUSD float64 `json:"costUsd"`
+UsageBucket.Day string `json:"day,omitempty"`
+UsageBucket.Input int `json:"input"`
+UsageBucket.InputCostUSD float64 `json:"inputCostUsd"`
+UsageBucket.Model string `json:"model"`
+UsageBucket.Output int `json:"output"`
+UsageBucket.OutputCostUSD float64 `json:"outputCostUsd"`
+UsageBucket.Requests int `json:"requests"`
+UsageBucket.Speed string `json:"speed,omitempty"`
+UsageBucket.Tier string `json:"tier,omitempty"`
+UsageBucket.Unpriced bool `json:"unpriced,omitempty"`
+type UsageReport struct
+UsageReport.Buckets []UsageBucket `json:"buckets"`
+UsageReport.CostUSD float64 `json:"costUsd"`
+UsageReport.Unpriced bool `json:"unpriced,omitempty"`
+type Viewer struct
+Viewer.Account *Account `json:"account,omitempty"`
+Viewer.Authenticated bool `json:"authenticated"`
+Viewer.Error string `json:"error,omitempty"`
+Viewer.FetchedAt time.Time `json:"fetchedAt,omitzero"`
+type ViewerScope struct
+ViewerScope.CanClose bool `json:"canClose"`
+ViewerScope.CanReopen bool `json:"canReopen"`
+ViewerScope.CanUpdate bool `json:"canUpdate"`
+ViewerScope.Permission RepoPermission `json:"permission,omitempty"`
+type WaitTarget struct
+WaitTarget.At time.Time `json:"at,omitzero"`
+WaitTarget.Event string `json:"event,omitempty"`
+WaitTarget.Every string `json:"every,omitempty"`
+WaitTarget.Kind WaitTargetKind `json:"kind"`
+WaitTarget.Number int32 `json:"number,omitempty"`
+WaitTarget.Plugin string `json:"plugin,omitempty"`
+WaitTarget.Repo string `json:"repo,omitempty"`
+WaitTarget.RunID string `json:"runId,omitempty"`
+WaitTarget.ThreadID string `json:"threadId,omitempty"`
+type WaitTargetKind string
+WaitTargetKind has "thread"
+WaitTargetKind has "action-run"
+WaitTargetKind has "pr"
+WaitTargetKind has "plugin"
+WaitTargetKind has "timer"
+func (WaitTargetKind) Values() []string
+type WatchOp[A, R any] struct
+WatchOp embeds Operation
+type WorkspaceGetArgs struct
+WorkspaceGetArgs.ID string `json:"id"`
+type WorkspaceListResult struct
+WorkspaceListResult.Items []WorkspaceSummary `json:"items"`
+type WorkspaceSummary struct
+WorkspaceSummary.CreatedAt time.Time `json:"createdAt,omitzero"`
+WorkspaceSummary.DefaultPrimary string `json:"defaultPrimary,omitempty"`
+WorkspaceSummary.ID string `json:"id"`
+WorkspaceSummary.Instructions string `json:"instructions,omitempty"`
+WorkspaceSummary.ManagedDir string `json:"managedDir,omitempty"`
+WorkspaceSummary.Members []string `json:"members"`
+WorkspaceSummary.Name string `json:"name"`
+WorkspaceSummary.RootMissing bool `json:"rootMissing,omitempty"`
+WorkspaceSummary.RootPath string `json:"rootPath,omitempty"`
+WorkspaceSummary.Skills []string `json:"skills"`
+type Worktree struct
+Worktree.Branch string `json:"branch,omitempty"`
+Worktree.Cleanup WorktreeCleanup `json:"cleanup"`
+Worktree.Error string `json:"error,omitempty"`
+Worktree.Head string `json:"head,omitempty"`
+Worktree.Main bool `json:"main"`
+Worktree.Managed bool `json:"managed"`
+Worktree.Path string `json:"path"`
+Worktree.ReadAt time.Time `json:"readAt,omitzero"`
+Worktree.Setup []WorktreeSetup `json:"setup"`
+Worktree.State WorktreeState `json:"state"`
+Worktree.Status *WorktreeStatus `json:"status,omitempty"`
+type WorktreeBase struct
+WorktreeBase.Ahead int32 `json:"ahead"`
+WorktreeBase.Behind int32 `json:"behind"`
+WorktreeBase.Landed bool `json:"landed"`
+WorktreeBase.Name string `json:"name"`
+type WorktreeCleanup struct
+WorktreeCleanup.Reason string `json:"reason,omitempty"`
+WorktreeCleanup.Removable bool `json:"removable"`
+type WorktreeListState string
+WorktreeListState has "current"
+WorktreeListState has "cached"
+WorktreeListState has "not-git"
+func (WorktreeListState) Values() []string
+type WorktreeOperation struct
+WorktreeOperation.Branch string `json:"branch,omitempty"`
+WorktreeOperation.Kind GitOperation `json:"kind"`
+WorktreeOperation.Step int32 `json:"step,omitempty"`
+WorktreeOperation.Total int32 `json:"total,omitempty"`
+type WorktreeSetup struct
+WorktreeSetup.Action string `json:"action"`
+WorktreeSetup.ExitCode int32 `json:"exitCode,omitempty"`
+WorktreeSetup.State ActionRunState `json:"state"`
+type WorktreeState string
+WorktreeState has "loading"
+WorktreeState has "cached"
+WorktreeState has "current"
+WorktreeState has "stale"
+WorktreeState has "unavailable"
+func (WorktreeState) Values() []string
+type WorktreeStatus struct
+WorktreeStatus.Base *WorktreeBase `json:"base,omitempty"`
+WorktreeStatus.Conflicted int32 `json:"conflicted"`
+WorktreeStatus.Modified int32 `json:"modified"`
+WorktreeStatus.Operation *WorktreeOperation `json:"operation,omitempty"`
+WorktreeStatus.Staged int32 `json:"staged"`
+WorktreeStatus.Untracked int32 `json:"untracked"`
+WorktreeStatus.Upstream *WorktreeUpstream `json:"upstream,omitempty"`
+type WorktreeUpstream struct
+WorktreeUpstream.Ahead int32 `json:"ahead"`
+WorktreeUpstream.Behind int32 `json:"behind"`
+WorktreeUpstream.Gone bool `json:"gone"`
+WorktreeUpstream.Name string `json:"name"`
+func CodeOf(err error) ErrorCode
+func ErrorCodes() []ErrorCode
+func Errorf(code ErrorCode, format string, args ...any) error
+var ActionGet = watch[ActionTarget, ProjectAction]("action.get", AnyPage)
+var ActionLast = watch[ActionLastArgs, OfferedAction]("action.last", AnyPage)
+var ActionList = watch[ActionListArgs, ActionListResult]("action.list", AnyPage)
+var ActionRunGet = watch[ActionRunTarget, ActionRun]("action.run.get", AnyPage)
+var ActionRunOutput = watch[ActionRunOutputArgs, ActionRunText]("action.run.output", AnyPage)
+var ActionRuns = watch[ActionListArgs, ActionRunsResult]("action.runs", AnyPage)
+var BackdropList = watch[None, Backdrops]("backdrop.list", AnyPage)
+var BackdropRead = readFixed[BackdropReadArgs, BackdropPart]("backdrop.read", AnyPage)
+var CheckoutSkills = read[CheckoutSkillsArgs, CheckoutSkillList]("checkout.skills", AnyPage)
+var CompanionStatus = read[CompanionArgs, CompanionState]("companion.status", InstalledPlugin)
+var ComposerStage = action[ComposerStageArgs, *ComposerStaged]("composer.stage", AnyPage)
+var DaemonCapabilities = watch[None, Capabilities]("daemon.capabilities", AnyPage)
+var DaemonVersionRead = read[None, DaemonVersion]("daemon.version", AnyPage)
+var DictationStatus = watch[None, DictationSummary]("dictation.status", AnyPage)
+var DiffShow = navigation[DiffShowArgs, NavigationResult]("diff.show", AnyPage)
+var EditorIcon = read[EditorIconArgs, AppIcon]("editor.icon", AnyPage)
+var EditorList = read[EditorListArgs, EditorListResult]("editor.list", AnyPage)
+var EditorOpen = action[EditorOpenArgs, None]("editor.open", AnyPage)
+var EmberArchiveList = watch[None, EmberArchiveListResult]("ember.archive.list", AnyPage)
+var EmberArchiveRead = read[EmberArchiveArgs, EmberArchivePage]("ember.archive.read", AnyPage)
+var EmberBoard = watch[EmberBoardArgs, EmberBoardResult]("ember.board", AnyPage)
+var EmberFollowUpList = watch[EmberFollowUpListArgs, EmberFollowUpListResult]("ember.followup.list", AnyPage)
+var EmberMemoryList = watch[None, EmberMemoryListResult]("ember.memory.list", AnyPage)
+var EmberRecall = read[EmberRecallArgs, EmberRecallResult]("ember.recall", AnyPage)
+var EmberRequestList = watch[EmberRequestListArgs, EmberRequestListResult]("ember.request.list", AnyPage)
+var EmberRequestMessages = watch[EmberSearchArgs, EmberMessagePage]("ember.request.messages", AnyPage)
+var EmberResetReview = read[None, EmberResetSummary]("ember.reset.review", AnyPage)
+var EmberStatus = watch[None, EmberState]("ember.status", AnyPage)
+var EmberTask = watch[EmberTaskArgs, EmberTaskSummary]("ember.task", AnyPage)
+var EmberTaskVersion = read[EmberVersionArgs, EmberVersionFiles]("ember.task.version", AnyPage)
+var EmberTaskVersionFile = read[EmberVersionFileArgs, EmberVersionFile]("ember.task.version.file", AnyPage)
+var EmberTaskVersions = watch[EmberTaskArgs, EmberVersionListResult]("ember.task.versions", AnyPage)
+var FileDirectories = read[DirectoriesArgs, DirectoryMatches]("file.directories", AnyPage)
+var FileIgnored = read[FileIgnoredArgs, IgnoredFiles]("file.ignored", AnyPage)
+var FileInfer = read[FileInferArgs, InferredFiles]("file.infer", AnyPage)
+var FileOpen = navigation[FileOpenArgs, None]("file.open", AnyPage)
+var FileRead = read[FileReadArgs, FilePart]("file.read", AnyPage)
+var FileReveal = action[FileTarget, None]("file.reveal", AnyPage)
+var FileStat = watch[FileTarget, FileInfo]("file.stat", AnyPage)
+var FileURL = readWhileOpen[FileTarget, FileAddress]("file.url", AnyPage)
+var GitChanges = watch[CheckoutTarget, CheckoutChanges]("git.changes", AnyPage)
+var GitCommit = readFixed[GitCommitArgs, CommitDetails]("git.commit", AnyPage)
+var GitCompare = read[GitCompareArgs, GitComparison]("git.compare", AnyPage)
+var GitFile = read[GitFileArgs, GitFileVersion]("git.file", AnyPage)
+var GitLog = read[GitLogArgs, GitHistory]("git.log", AnyPage)
+var GitOperationGet = watch[GitOperationTarget, GitOp]("git.operation.get", AnyPage)
+var GitOperationOutput = watch[GitOperationTarget, GitOperationLog]("git.operation.output", AnyPage)
+var GitOperations = watch[GitOperationsArgs, GitOperationsResult]("git.operations", AnyPage)
+var GitRefs = watch[GitRefsArgs, ProjectRefs]("git.refs", AnyPage)
+var GitWorktree = watch[CheckoutTarget, Worktree]("git.worktree", AnyPage)
+var GitWorktrees = watch[GitWorktreesArgs, ProjectWorktrees]("git.worktrees", AnyPage)
+var MatchFiles = read[FileMatchArgs, FileMatches]("file.match", AnyPage)
+var MatchText = read[FileMatchTextArgs, TextMatches]("file.match.text", AnyPage)
+var MemoryGet = watch[None, AppMemory]("memory.get", AnyPage)
+var NotificationGet = watch[NotificationArgs, Notification]("notification.get", AnyPage)
+var NotificationList = watch[NotificationListArgs, Notifications]("notification.list", AnyPage)
+var PRAutoMerge = action[PRAutoMergeArgs, None]("pr.auto-merge", AnyPage)
+var PRBranch = watch[PRBranchArgs, BranchPullRequests]("pr.branch", AnyPage)
+var PRBranchCopy = navigation[PullRequestRevision, None]("pr.branch.copy", AnyPage)
+var PRCheckbox = action[PRCheckboxArgs, None]("pr.checkbox", AnyPage)
+var PRChecks = watch[PRChecksArgs, PullRequestChecks]("pr.checks", AnyPage)
+var PRClose = action[PullRequestTarget, None]("pr.close", AnyPage)
+var PRComment = action[PRCommentArgs, None]("pr.comment", AnyPage)
+var PRDashboard = watch[PRDashboardArgs, Dashboard]("pr.dashboard", AnyPage)
+var PRDetail = watch[PullRequestTarget, PullRequestDetail]("pr.detail", AnyPage)
+var PRDiff = readFixed[PRDiffArgs, DiffPart]("pr.diff", AnyPage)
+var PRDiffShow = navigation[PRDiffShowArgs, NavigationResult]("pr.diff.show", AnyPage)
+var PRDraft = action[PullRequestTarget, None]("pr.draft", AnyPage)
+var PRFile = readFixed[PRFileArgs, PullRequestFile]("pr.file", AnyPage)
+var PRGet = watch[PullRequestTarget, PullRequest]("pr.get", AnyPage)
+var PRGithubOpen = navigation[PullRequestTarget, None]("pr.github.open", AnyPage)
+var PRImage = read[PRImageArgs, PullRequestImage]("pr.image", AnyPage)
+var PRLinkCopy = navigation[PullRequestTarget, None]("pr.link.copy", AnyPage)
+var PRLinkOpen = navigation[PRLinkOpenArgs, None]("pr.link.open", AnyPage)
+var PRMerge = action[PRMergeArgs, *MergeOutcome]("pr.merge", AnyPage)
+var PRReady = action[PullRequestTarget, None]("pr.ready", AnyPage)
+var PRRefresh = action[PullRequestTarget, None]("pr.refresh", AnyPage)
+var PRReopen = action[PullRequestTarget, None]("pr.reopen", AnyPage)
+var PRRevert = action[PullRequestTarget, *RevertOutcome]("pr.revert", AnyPage)
+var PRReview = action[PRReviewArgs, *ReviewOutcome]("pr.review", AnyPage)
+var PRReviewRequest = action[PRReviewRequestArgs, None]("pr.review.request", AnyPage)
+var PRReviewers = watch[PRReviewersArgs, ReviewerCandidates]("pr.reviewers", AnyPage)
+var PRSearchOpen = navigation[PRSearchOpenArgs, None]("pr.search.open", AnyPage)
+var PRShow = navigation[PullRequestTarget, NavigationResult]("pr.show", AnyPage)
+var PRThreadAsk = navigation[PullRequestTarget, None]("pr.thread.ask", AnyPage)
+var PRThreadExplain = navigation[PullRequestTarget, None]("pr.thread.explain", AnyPage)
+var PRThreadFix = navigation[PullRequestTarget, None]("pr.thread.fix", AnyPage)
+var PRThreadLink = navigation[PullRequestTarget, None]("pr.thread.link", AnyPage)
+var PRThreadTask = navigation[PRThreadTaskArgs, None]("pr.thread.task", AnyPage)
+var PRViewer = watch[None, Viewer]("pr.viewer", AnyPage)
+var PluginBrowse = watch[None, PluginCatalog]("plugin.browse", AnyPage)
+var PluginEnvironments = watch[PluginEnvironmentArgs, PluginEnvironmentList]("plugin.environment", AnyPage)
+var PluginGet = watch[PluginArgs, PluginDetails]("plugin.get", AnyPage)
+var PluginInstalls = watch[None, PluginInstallList]("plugin.installs", AnyPage)
+var PluginList = watch[None, Plugins]("plugin.list", AnyPage)
+var PluginLogs = watch[PluginLogsArgs, PluginLog]("plugin.logs", AnyPage)
+var PluginMenuCommands = watch[PluginMenuArgs, PluginMenuList]("plugin.menu", AnyPage)
+var PluginMenuRun = action[PluginMenuRunArgs, None]("plugin.menu.run", AnyPage)
+var ProjectGet = watch[ProjectGetArgs, ProjectSummary]("project.get", AnyPage)
+var ProjectInspect = read[ProjectInspectArgs, InspectedFolder]("project.inspect", AnyPage)
+var ProjectList = watch[None, ProjectListResult]("project.list", AnyPage)
+var ProjectPublishOwners = read[PublishOwnersArgs, PublishOwners]("project.publish-owners", AnyPage)
+var RepoActivity = watch[RepoArgs, RepositoryActivity]("repo.activity", AnyPage)
+var RepoGet = read[RepoArgs, GitHubRepository]("repo.get", AnyPage)
+var RepoSearch = read[RepoSearchArgs, GitHubRepositories]("repo.search", AnyPage)
+var SearchActivity = watch[None, SearchActivityState]("search.activity", AnyPage)
+var SearchGet = watch[SearchArgs, SearchEntry]("search.get", AnyPage)
+var SearchRecent = watch[None, SearchHistory]("search.recent", AnyPage)
+var SettingsFile = watch[None, SettingsFileState]("settings.file", AnyPage)
+var SettingsGet = watch[SettingsArgs, SettingValues]("settings.get", AnyPage)
+var SettingsSchema = watch[SettingsArgs, SettingSchema]("settings.schema", AnyPage)
+var SkillInstalled = watch[None, InstalledSkills]("skill.installed", AnyPage)
+var SkillRegistries = watch[None, MarketplaceList]("skill.registries", AnyPage)
+var SkillSearch = watch[SkillSearchArgs, SkillSearchResult]("skill.search", AnyPage)
+var SurfaceOpen = navigation[SurfaceOpenArgs, NavigationResult]("surface.open", InstalledPlugin)
+var TerminalGet = watch[TerminalTarget, Terminal]("terminal.get", AnyPage)
+var TerminalList = watch[None, TerminalListResult]("terminal.list", AnyPage)
+var TerminalNew = action[TerminalNewArgs, *Terminal]("terminal.new", AnyPage)
+var TerminalOpen = navigation[TerminalTarget, NavigationResult]("terminal.open", AnyPage)
+var TerminalText = watch[TerminalTextArgs, TerminalRows]("terminal.text", AnyPage)
+var ThemeCheck = watch[ThemeArgs, ThemeContrast]("theme.check", AnyPage)
+var ThemeGet = watch[ThemeArgs, Theme]("theme.get", AnyPage)
+var ThemeList = watch[None, Themes]("theme.list", AnyPage)
+var ThreadAgents = watch[ThreadIDArgs, ThreadAgentList]("thread.agents", AnyPage)
+var ThreadArchive = action[ThreadArchiveArgs, *ThreadBatch]("thread.archive", LinkedThread)
+var ThreadAttachment = read[ThreadAttachmentArgs, AttachmentPart]("thread.attachment", AnyPage)
+var ThreadBuiltinCommands = read[None, BuiltinCommands]("thread.commands.builtin", AnyPage)
+var ThreadCheckouts = watch[ThreadIDArgs, ThreadCheckoutList]("thread.checkouts", AnyPage)
+var ThreadCommands = watch[ThreadIDArgs, SlashCommandList]("thread.commands", AnyPage)
+var ThreadGet = watch[ThreadGetArgs, ThreadSummary]("thread.get", AnyPage)
+var ThreadItem = read[ThreadItemArgs, TranscriptItem]("thread.item", AnyPage)
+var ThreadList = watch[ThreadFilter, ThreadListResult]("thread.list", AnyPage)
+var ThreadMCP = watch[ThreadIDArgs, ThreadMCPStatus]("thread.mcp", AnyPage)
+var ThreadOpen = navigation[ThreadIDArgs, NavigationResult]("thread.open", AnyPage)
+var ThreadPending = watch[ThreadPendingArgs, PendingRequests]("thread.pending", AnyPage)
+var ThreadPin = action[ThreadPinArgs, None]("thread.pin", LinkedThread)
+var ThreadPlacement = read[ThreadPlacementArgs, PlacementReport]("thread.placement", AnyPage)
+var ThreadPrompts = read[ThreadPromptsArgs, PromptList]("thread.prompts", AnyPage)
+var ThreadPullRequestOwner = read[PullRequestOwnerArgs, PullRequestOwner]("thread.pull-request-owner", AnyPage)
+var ThreadRemoved = watch[None, RemovedThreads]("thread.removed", AnyPage)
+var ThreadRename = action[ThreadRenameArgs, None]("thread.rename", LinkedThread)
+var ThreadSearch = read[ThreadSearchArgs, ThreadSearchResult]("thread.search", AnyPage)
+var ThreadSnoozeEvents = read[ThreadIDArgs, SnoozeChoices]("thread.snooze-events", AnyPage)
+var ThreadSubscriptions = watch[ThreadSubscriptionsArgs, ThreadSubscriptionList]("thread.subscriptions", AnyPage)
+var ThreadTranscript = watch[TranscriptArgs, TranscriptPage]("thread.transcript", AnyPage)
+var ThreadUsage = watch[ThreadUsageArgs, UsageReport]("thread.usage", AnyPage)
+var URLOpen = action[URLOpenArgs, None]("url.open", AnyPage)
+var UpdateGet = watch[None, UpdateStatus]("update.get", AnyPage)
+var WorkspaceGet = watch[WorkspaceGetArgs, WorkspaceSummary]("workspace.get", AnyPage)
+var WorkspaceList = watch[None, WorkspaceListResult]("workspace.list", AnyPage)
+
+# Outside the promise: only the app uses these.
+Action
+AnyPage
+Enum
+ErrorCode.Retried
+Field
+Fields
+InstalledPlugin
+Kind
+LinkedThread
+Lookup
+MinOf
+Names
+Navigation
+Needs
+NewAction
+NewNavigation
+NewRead
+NewWatch
+Operation
+Operations
+Read
+Resource
+Resources
+SharedArgs
+ThreadOf
+Values

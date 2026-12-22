@@ -3,6 +3,8 @@ package pluginsdk
 import (
 	"strings"
 	"testing"
+
+	"github.com/alexwaumann/code-foundry/pluginsdk/unstable/hostkit"
 )
 
 func TestManifestWakes(t *testing.T) {
@@ -16,7 +18,7 @@ func TestManifestWakes(t *testing.T) {
 		want   string // substring of the error; "" means valid
 	}{
 		{name: "valid", mutate: func(*Manifest) {}},
-		{name: "digit name", mutate: func(m *Manifest) { m.Wakes[0].Name = "1-tick" }, want: NameRule},
+		{name: "digit name", mutate: func(m *Manifest) { m.Wakes[0].Name = "1-tick" }, want: hostkit.NameRule},
 		{name: "name uppercase", mutate: func(m *Manifest) { m.Wakes[0].Name = "Tick" }, want: "wakes[0].name"},
 		{name: "name with a dot", mutate: func(m *Manifest) { m.Wakes[0].Name = "ci.done" }, want: "wakes[0].name"},
 		{name: "name too long", mutate: func(m *Manifest) { m.Wakes[0].Name = strings.Repeat("a", 65) }, want: "wakes[0].name"},
@@ -38,7 +40,7 @@ func TestManifestWakes(t *testing.T) {
 			m.Wakes[0].Args[0] = WakeArgSpec{Name: "on", Type: WakeArgEnum, Enum: []string{"pass", "fail"}, Default: "maybe"}
 		}, want: "want one of"},
 		{name: "too many", mutate: func(m *Manifest) {
-			for range MaxWakes {
+			for range maxWakes {
 				m.Wakes = append(m.Wakes, tick())
 			}
 		}, want: "more than 50"},
@@ -48,7 +50,7 @@ func TestManifestWakes(t *testing.T) {
 			m := validManifest()
 			m.Wakes = []WakeSpec{tick()}
 			tt.mutate(&m)
-			err := m.Validate()
+			err := m.validate()
 			switch {
 			case tt.want == "" && err != nil:
 				t.Fatalf("unexpected error: %v", err)
@@ -68,42 +70,12 @@ func TestParseManifestWarnsUnknownWakeFields(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if w, ok := m.Wake("tick"); !ok {
-		t.Fatalf("wake %+v %v", w, ok)
+	if len(m.Wakes) != 1 || m.Wakes[0].Name != "tick" {
+		t.Fatalf("wakes %+v", m.Wakes)
 	}
 	for _, want := range []string{"wakes[0].every: unknown field", "wakes[0].scope: unknown field", "wakes[0].args[0].pattern: unknown field"} {
 		if !strings.Contains(strings.Join(warnings, "\n"), want) {
 			t.Errorf("missing warning %q in %q", want, warnings)
-		}
-	}
-}
-
-func TestWakeArgCheck(t *testing.T) {
-	for _, tt := range []struct {
-		arg  WakeArgSpec
-		v    string
-		want string // "" valid
-	}{
-		{WakeArgSpec{Name: "x"}, "anything at all", ""},
-		{WakeArgSpec{Name: "x"}, "", "empty"},
-		{WakeArgSpec{Name: "x"}, "two\nlines", "one line"},
-		{WakeArgSpec{Name: "x"}, strings.Repeat("a", MaxWakeArgLen+1), "longer"},
-		{WakeArgSpec{Name: "n", Type: WakeArgInt}, "12", ""},
-		{WakeArgSpec{Name: "n", Type: WakeArgInt}, "1.5", "integer"},
-		{WakeArgSpec{Name: "b", Type: WakeArgBool}, "true", ""},
-		{WakeArgSpec{Name: "b", Type: WakeArgBool}, "yes", "true or false"},
-		{WakeArgSpec{Name: "e", Type: WakeArgEnum, Enum: []string{"a"}}, "a", ""},
-		{WakeArgSpec{Name: "e", Type: WakeArgEnum, Enum: []string{"a"}}, "b", "one of"},
-		{WakeArgSpec{Name: "d", Type: WakeArgDuration}, "1m30s", ""},
-		{WakeArgSpec{Name: "d", Type: WakeArgDuration}, "-1s", "over zero"},
-		{WakeArgSpec{Name: "d", Type: WakeArgDuration}, "10", "duration"},
-	} {
-		err := tt.arg.Check(tt.v)
-		switch {
-		case tt.want == "" && err != nil:
-			t.Errorf("%s %q: %v", tt.arg.TypeOr(), tt.v, err)
-		case tt.want != "" && (err == nil || !strings.Contains(err.Error(), tt.want)):
-			t.Errorf("%s %q: error %v, want %q", tt.arg.TypeOr(), tt.v, err, tt.want)
 		}
 	}
 }
@@ -124,55 +96,5 @@ func TestWakeHint(t *testing.T) {
 		if got := WakeHint(tt.plugin, tt.source, tt.args); got != tt.want {
 			t.Errorf("WakeHint(%s, %s, %v) = %s, want %s", tt.plugin, tt.source, tt.args, got, tt.want)
 		}
-	}
-}
-
-func TestParseWakeTarget(t *testing.T) {
-	for _, tt := range []struct {
-		in, plugin, source string
-		ok                 bool
-	}{
-		{"hello/tick", "hello", "tick", true},
-		{"1password/item-changed", "", "", false},
-		{"hello", "", "", false},
-		{"hello/", "", "", false},
-		{"/tick", "", "", false},
-		{"Hello/tick", "", "", false},
-		{"hello/ti.ck", "", "", false},
-		{"hello/tick/x", "", "", false},
-	} {
-		p, s, err := ParseWakeTarget(tt.in)
-		if (err == nil) != tt.ok || p != tt.plugin || s != tt.source {
-			t.Errorf("ParseWakeTarget(%q) = %q, %q, %v", tt.in, p, s, err)
-		}
-	}
-}
-
-func TestMatchWake(t *testing.T) {
-	for _, tt := range []struct {
-		name        string
-		args, match map[string]string
-		want        bool
-	}{
-		{"no args match anything", nil, map[string]string{"pr": "a/b#1"}, true},
-		{"no args, no match", nil, nil, true},
-		{"equal", map[string]string{"pr": "a/b#1"}, map[string]string{"pr": "a/b#1"}, true},
-		{"fewer args match broadly", map[string]string{"pr": "a/b#1"}, map[string]string{"pr": "a/b#1", "conclusion": "failure"}, true},
-		{"other value", map[string]string{"pr": "a/b#1"}, map[string]string{"pr": "a/b#2"}, false},
-		{"arg missing from the match", map[string]string{"pr": "a/b#1", "conclusion": "failure"}, map[string]string{"pr": "a/b#1"}, false},
-		{"args, empty match", map[string]string{"every": "2s"}, nil, false},
-	} {
-		if got := MatchWake(tt.args, tt.match); got != tt.want {
-			t.Errorf("%s: MatchWake = %v", tt.name, got)
-		}
-	}
-}
-
-func TestFormatWakeArgs(t *testing.T) {
-	if got := FormatWakeArgs(map[string]string{"pr": "a/b#1", "every": "2s"}); got != "every=2s pr=a/b#1" {
-		t.Errorf("FormatWakeArgs = %q", got)
-	}
-	if got := FormatWakeArgs(nil); got != "" {
-		t.Errorf("FormatWakeArgs(nil) = %q", got)
 	}
 }

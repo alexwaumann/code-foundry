@@ -11,7 +11,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/bus"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin/registry"
-	"github.com/alexwaumann/code-foundry/pluginsdk/pack"
+	"github.com/alexwaumann/code-foundry/pluginsdk/unstable/pack"
 )
 
 // The running Code Foundry in these tests, older than the 0.31.0 the new versions need.

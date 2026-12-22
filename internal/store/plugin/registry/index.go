@@ -31,7 +31,7 @@ import (
 	"strings"
 
 	"github.com/alexwaumann/code-foundry/internal/store/update"
-	"github.com/alexwaumann/code-foundry/pluginsdk"
+	"github.com/alexwaumann/code-foundry/pluginsdk/unstable/hostkit"
 )
 
 // IndexFile is the registry's index file name.
@@ -105,7 +105,7 @@ var (
 
 // ValidName reports whether a plugin may be published and installed under name: the manifest's
 // own rule.
-func ValidName(name string) bool { return pluginsdk.ValidName(name) }
+func ValidName(name string) bool { return hostkit.ValidName(name) }
 
 // InstalledName reports whether name may be the name of a plugin that is installed already, or
 // that left secrets behind. It also takes the names that an earlier Code Foundry installed
@@ -172,7 +172,7 @@ func Parse(data []byte) (Index, []string, error) {
 func (e Entry) Validate() error {
 	switch {
 	case !ValidName(e.Name):
-		return fmt.Errorf("name %q %s", e.Name, pluginsdk.NameRule)
+		return fmt.Errorf("name %q %s", e.Name, hostkit.NameRule)
 	case !ValidVersion(e.Version):
 		return fmt.Errorf("version %q is not a semantic version (1.2.3, no leading v)", e.Version)
 	case e.MinHostVersion != "" && !ValidVersion(e.MinHostVersion):

@@ -44,7 +44,8 @@ linked (`thread`) surfaces can coexist. Read `reference/pages.md` before buildin
 | Look up a CLI flag or a host command | `cli.md`, `host-commands.md` (threads, views: `host-commands-thread-view.md`) |
 
 `example/` has the backend starter and its HTML page.
-`go doc github.com/alexwaumann/code-foundry/pluginsdk` has the Go API.
+`go doc github.com/alexwaumann/code-foundry/pluginsdk` has the Go API. Import nothing below
+`pluginsdk/unstable`: any release may change it.
 
 ## Before changing a plugin
 

@@ -223,7 +223,7 @@ func checkRow(ops map[string]pageapi.Operation, line string) ([]string, bool) {
 	// result's, or an argument or an error code that it speaks of.
 	if len(cells) > data+1 {
 		for _, f := range rowField.FindAllStringSubmatch(cells[data], -1) {
-			if !takes[f[1]] && !slices.Contains(pageapi.ErrorCodes, pageapi.ErrorCode(f[1])) &&
+			if !takes[f[1]] && !slices.Contains(pageapi.ErrorCodes(), pageapi.ErrorCode(f[1])) &&
 				!slices.ContainsFunc(names, func(n string) bool { return hasSegment(ops[n], f[1]) }) {
 				out = append(out, fmt.Sprintf("%s has no field %q", strings.Join(names, ", "), f[1]))
 			}

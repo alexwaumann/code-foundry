@@ -1,0 +1,876 @@
+# What the package exports, as `make sdk-api` writes it. A line that goes or changes breaks plugins.
+
+const ActionCommand ActionKind = "command"
+	ActionCommand runs one of this plugin's manifest commands with Args, as the palette would (its confirm, if any, asks the user first, unless Confirm answers).
+const ActionOpen ActionKind = "open"
+	ActionOpen opens URL (http or https) in the browser.
+const ActionSend ActionKind = "send"
+	ActionSend sends Text to the thread Thread.
+const ActionStart ActionKind = "start"
+	ActionStart starts a thread with Prompt, in Project or without a project.
+const ArgBool ArgType = "bool"
+	ArgBool is true or false.
+const ArgContextPR ArgContext = "pr"
+	ArgContextPR is a pull request, as owner/name#123.
+const ArgContextProject ArgContext = "project"
+	ArgContextProject is the id of the active project.
+const ArgContextTerminal ArgContext = "terminal"
+	ArgContextTerminal is the id of the active terminal.
+const ArgContextThread ArgContext = "thread"
+	ArgContextThread is the id of the active thread.
+const ArgContextWorktree ArgContext = "worktree"
+	ArgContextWorktree is the folder of the active checkout.
+const ArgEnum ArgType = "enum"
+	ArgEnum is one of the values in ArgSpec.Enum.
+const ArgInt ArgType = "int"
+	ArgInt is a whole number.
+const ArgPath ArgType = "path"
+	ArgPath is a path: absolute, or under ~/ in a default.
+const ArgString ArgType = "string"
+	ArgString is any text.
+const CloseContextGone CloseReason = "context-gone"
+	CloseContextGone: the instance's thread was archived or removed, or its project removed.
+const CloseIdle CloseReason = "idle"
+	CloseIdle: no viewer for the host's grace (10 minutes).
+const CloseReopened CloseReason = "reopened"
+	CloseReopened: the host opened the same instance again (after a restart of the host's side); the new Surface replaces this one.
+const CloseShutdown CloseReason = "shutdown"
+	CloseShutdown: the plugin is stopping (Serve is returning).
+const CloseUnavailable CloseReason = "unavailable"
+	CloseUnavailable: its when clause stopped holding while it was open (the pull request's checks went away, a context fact changed).
+const CodeConfirmationRequired = -32003
+	CodeConfirmationRequired: the command asks the user first; Error.Data is {"message": …}, with "args" when only those arguments answer the question (InvokeParams.Confirm).
+const CodeInternal = -32603
+	CodeInternal: anything that has no code of its own, also what a handler's plain error gets.
+const CodeInvalidParams = -32602
+	CodeInvalidParams: the call's values are wrong; the message says which.
+const CodeMethodNotFound = -32601
+	CodeMethodNotFound: this host or plugin does not support the method (yet).
+const CodeNotFound = -32004
+	CodeNotFound: what the call names does not exist (any more).
+const CodePermissionDenied = -32001
+	CodePermissionDenied: not the plugin's to do (another plugin's secret, a plugin management command).
+const CodeRateLimited = -32005
+	CodeRateLimited: too many calls at once or in a short time; the same call can work later.
+const CodeUnavailable = -32002
+	CodeUnavailable: the command is not available in that context (its message says why).
+const ConfirmAsk Confirm = "ask"
+	ConfirmAsk: the host hands it to the GUI, which runs it through its own confirm dialog, and answers at once with InvokeResult.Asked (still CodeConfirmationRequired when no GUI is connected).
+const ConfirmNever Confirm = "never"
+	ConfirmNever: such a command fails with CodeConfirmationRequired.
+const ConfirmYes Confirm = "yes"
+	ConfirmYes: the plugin answers it, as the CLI's --yes does, and the command runs without a question.
+const ManifestFile = "plugin.json"
+	ManifestFile is the manifest's file name inside a plugin's package directory.
+const MaxActionLabel = 32
+	MaxActionLabel is the most characters of NotificationAction.Label.
+const MaxNotificationActions = 3
+	MaxNotificationActions is how many buttons a notification may have.
+const MaxNotificationBody = 1000
+	MaxNotificationBody is the most characters of Notification.Body.
+const MaxNotificationKey = 200
+	MaxNotificationKey is the most characters of Notification.Key.
+const MaxNotificationTitle = 120
+	MaxNotificationTitle is the most characters of Notification.Title.
+const MaxPageReply = 256 << 10
+	MaxPageReply is how many bytes of JSON the answer to a page's request may have.
+const MaxTitle = 80
+	MaxTitle is how many characters a title may have: a command's, a surface's or a wake source's in the manifest, a page's (Page.Title) and the label of an action of it.
+const MaxWakePayload = 8 << 10
+	MaxWakePayload is how many bytes of JSON a fire's payload may have (WakeFire.Payload).
+const MaxWakeTitle = 200
+	MaxWakeTitle is how many characters a fire's title may have (WakeFire.Title).
+const MenuPR pageapi.PluginMenu = "pr"
+	MenuPR is the menu of a pull request.
+const MenuThread pageapi.PluginMenu = "thread"
+	MenuThread is the menu of a thread, on its tab and in the sidebar.
+const NotifyError pageapi.NotificationLevel = "error"
+	NotifyError is something that failed.
+const NotifyInfo pageapi.NotificationLevel = "info"
+	NotifyInfo is something to know, and the level of a notification without one.
+const NotifyPosted NotifyOutcome = "posted"
+	NotifyPosted: it arrived in the bell (the host toasts it).
+const NotifyRouted NotifyOutcome = "routed"
+	NotifyRouted: the notification was attached to a wake fire that a subscribed thread got, so it was not raised (a normal one only; WakeFireResult).
+const NotifyScheduled NotifyOutcome = "scheduled"
+	NotifyScheduled: it waits for its ShowAt.
+const NotifyUnchanged NotifyOutcome = "unchanged"
+	NotifyUnchanged: the key has this content already (Status says whether it is shown, snoozed, scheduled, or the user dismissed or resolved it): nothing changed.
+const NotifyUpdated NotifyOutcome = "updated"
+	NotifyUpdated: the key's notification took the new content in place, no toast.
+const NotifyWarning pageapi.NotificationLevel = "warning"
+	NotifyWarning is something that may need the user.
+const PermissionModeAcceptEdits pageapi.PermissionMode = "accept-edits"
+	PermissionModeAcceptEdits allows edits of files and asks before commands.
+const PermissionModeAuto pageapi.PermissionMode = "auto"
+	PermissionModeAuto is Claude's auto mode, and what a thread without a mode has.
+const PermissionModeSupervised pageapi.PermissionMode = "supervised"
+	PermissionModeSupervised asks before edits and commands; read-only ones run unasked.
+const ProtocolVersion = 2
+	ProtocolVersion is the version of everything between a plugin and Code Foundry: the manifest, the messages between the host and an executable, and what a page may use.
+const ScopeFile pageapi.PluginScope = "file"
+	ScopeFile: one for each file.
+const ScopeGlobal pageapi.PluginScope = "global"
+	ScopeGlobal: one for the whole app.
+const ScopeItem pageapi.PluginScope = "item"
+	ScopeItem: one for each item of the plugin's own, by the id that it opens it with.
+const ScopePR pageapi.PluginScope = "pr"
+	ScopePR: one for each pull request.
+const ScopeProject pageapi.PluginScope = "project"
+	ScopeProject: one for each project.
+const ScopeThread pageapi.PluginScope = "thread"
+	ScopeThread: one for each thread, and what a surface without a scope has.
+const ScopeWorktree pageapi.PluginScope = "worktree"
+	ScopeWorktree: one for each checkout.
+const ToastError ToastLevel = "error"
+	ToastError: something failed.
+const ToastInfo ToastLevel = "info"
+	ToastInfo: something to know.
+const ToastSuccess ToastLevel = "success"
+	ToastSuccess: something the user asked for is done.
+const ToastWarning ToastLevel = "warning"
+	ToastWarning: something that may need the user.
+const WakeArgBool pageapi.PluginWakeArgType = "bool"
+	WakeArgBool is true or false.
+const WakeArgDuration pageapi.PluginWakeArgType = "duration"
+	WakeArgDuration is a Go duration over zero ("10s", "1m30s").
+const WakeArgEnum pageapi.PluginWakeArgType = "enum"
+	WakeArgEnum is one of the values in WakeArgSpec.Enum.
+const WakeArgInt pageapi.PluginWakeArgType = "int"
+	WakeArgInt is a whole number.
+const WakeArgString pageapi.PluginWakeArgType = "string"
+	WakeArgString is any text of one line.
+const WakeContextPR pageapi.PluginWakeContext = "pr"
+	WakeContextPR is the thread's pull request, as owner/name#123.
+const WakeContextProject pageapi.PluginWakeContext = "project"
+	WakeContextProject is the id of the thread's project.
+const WakeContextThread pageapi.PluginWakeContext = "thread"
+	WakeContextThread is the subscribing thread's id.
+type ActionKind string
+	ActionKind is what a notification's button does.
+ActionKind has "command"
+ActionKind has "send"
+ActionKind has "start"
+ActionKind has "open"
+func (ActionKind) Values() []string
+	Values are the values that the type has.
+type ArgContext string
+	ArgContext is what of the caller an argument is when nobody gives it: its active thread, project, worktree, terminal or pull request.
+ArgContext has "thread"
+ArgContext has "project"
+ArgContext has "worktree"
+ArgContext has "terminal"
+ArgContext has "pr"
+func (ArgContext) Values() []string
+	Values are the values that the type has.
+type ArgSpec struct
+	ArgSpec declares one command argument.
+ArgSpec.Context ArgContext `json:"context,omitempty"`
+	Context is set for string and path args only.
+ArgSpec.Default string `json:"default,omitempty"`
+	Default is the value when nobody gives one.
+ArgSpec.Description string `json:"description,omitempty"`
+	Description says what it is for: the flag's help text.
+ArgSpec.Enum []string `json:"enum,omitempty"`
+	Enum are the values that an ArgEnum has, and only that.
+ArgSpec.Name string `json:"name"`
+	Name is kebab-case; it is also the CLI flag.
+ArgSpec.Positional bool `json:"positional,omitempty"`
+	Positional args also take bare words on the CLI, in declaration order.
+ArgSpec.Required bool `json:"required,omitempty"`
+	Required: the command is refused without it.
+ArgSpec.Type ArgType `json:"type,omitempty"`
+	ArgString when left out
+type ArgType string
+	ArgType is what the text of a command's argument stands for.
+ArgType has "string"
+ArgType has "bool"
+ArgType has "int"
+ArgType has "enum"
+ArgType has "path"
+func (ArgType) Values() []string
+	Values are the values that the type has.
+type AskedResult struct
+	AskedResult says that a command was handed to the user to confirm.
+AskedResult.Windows int `json:"windows"`
+	Windows is how many app windows were open to show the command's confirm dialog (at least one: with none the call fails with CodeConfirmationRequired).
+type CloseReason string
+	CloseReason says why a surface instance closed (Surface.Close).
+CloseReason has "idle"
+CloseReason has "context-gone"
+CloseReason has "unavailable"
+CloseReason has "shutdown"
+CloseReason has "reopened"
+func (CloseReason) Values() []string
+	Values are the values that the type has.
+type CommandFunc func(ctx context.Context, h *Host, req CommandRequest) (CommandResult, error)
+	CommandFunc runs one of the manifest's commands.
+type CommandRequest struct
+	CommandRequest is command/invoke's params: one of the manifest's commands with its validated args (as strings, defaults applied) and the caller's context.
+CommandRequest.Args map[string]string `json:"args,omitempty"`
+	Args are the arguments by name.
+CommandRequest.Command string `json:"command"`
+	Command is the manifest name ("greet"), without the plugin.<name>.
+CommandRequest.Context UiContext `json:"context"`
+	Context is what the caller was looking at.
+func (CommandRequest) Arg(name string) string
+	Arg returns an argument's value, "" when absent.
+type CommandResult struct
+	CommandResult is what a command returns: Message is printed by the CLI and toasted by the palette; JSON is printed by the CLI with --json; a non-zero ExitCode is the CLI's exit status.
+CommandResult.ExitCode int `json:"exitCode,omitempty"`
+	ExitCode is the CLI's exit status.
+CommandResult.JSON json.RawMessage `json:"json,omitempty"`
+	JSON is what the CLI prints with --json.
+CommandResult.Message string `json:"message,omitempty"`
+	Message is what the CLI prints and the palette shows as a toast.
+type CommandSpec struct
+	CommandSpec declares one plugin command.
+CommandSpec.Args []ArgSpec `json:"args,omitempty"`
+	Args are its arguments: the CLI's flags, and what the palette asks for.
+CommandSpec.Confirm string `json:"confirm,omitempty"`
+	Confirm makes the command destructive: the host asks the user with this text first ({arg} placeholders allowed), unless who runs it answers: the CLI's --yes, ConfirmYes.
+CommandSpec.Description string `json:"description,omitempty"`
+	Description says what it does: the command's help text.
+CommandSpec.Menus []pageapi.PluginMenu `json:"menus,omitempty"`
+	Menus are the app's menus that offer the command for the item they belong to: a thread's (MenuThread) or a pull request's (MenuPR).
+CommandSpec.Name string `json:"name"`
+	Name is one or more dotted kebab-case segments ("greet", "run.rerun-failed").
+CommandSpec.TimeoutSeconds int `json:"timeoutSeconds,omitempty"`
+	TimeoutSeconds bounds one invocation (default 30, at most 600).
+CommandSpec.Title string `json:"title"`
+	Title is what the palette and the menus call it, in at most MaxTitle characters.
+CommandSpec.When string `json:"when,omitempty"`
+	When is an availability predicate over host facts, evaluated by the host: where it does not hold the command is listed as unavailable (and says why when run).
+type Confirm string
+	Confirm is what happens to the question of a command that asks the user first, when a plugin invokes it.
+Confirm has "never"
+Confirm has "ask"
+Confirm has "yes"
+func (Confirm) Values() []string
+	Values are the values that the type has.
+type ContextParams struct
+	ContextParams is context/set's params: a predicate key under "<plugin>.", global or for one thread or project.
+ContextParams.Key string `json:"key"`
+	Key is the fact's name without the plugin's: "phase" is <plugin>.phase in a when clause.
+ContextParams.Project string `json:"project,omitempty"`
+	Project is the id of the project the fact is for.
+ContextParams.Thread string `json:"thread,omitempty"`
+	Thread is the id of the thread the fact is for.
+ContextParams.Value any `json:"value"`
+	Value is a string, a bool, a number, a list of those, or nil, which removes the fact.
+type DataParams struct
+	DataParams name a resource and what is wanted of it.
+DataParams.Args json.RawMessage `json:"args,omitempty"`
+	Args are its arguments as a JSON object.
+DataParams.Resource string `json:"resource"`
+	Resource is the resource's name: "pr.detail" for pageapi.PRDetail.
+DataParams.Select []string `json:"select,omitempty"`
+	Select are the paths of fields of the result, as Read takes them.
+type Environment struct
+	Environment is the plugin's contribution to new Claude sessions: env, PATH entries and --add-dir directories.
+Environment.AddDirs []string `json:"addDirs,omitempty"`
+	AddDirs are folders that Claude may work in besides its own (--add-dir), "~/" expanded.
+Environment.Env map[string]string `json:"env,omitempty"`
+	Env are the variables by name.
+Environment.PathPrepend []string `json:"pathPrepend,omitempty"`
+	PathPrepend are folders that go before the PATH's own, "~/" expanded.
+Environment.Scope *EnvironmentScope `json:"scope,omitempty"`
+	Scope says which threads get it.
+type EnvironmentResult struct
+	EnvironmentResult is session/setEnvironment's answer.
+EnvironmentResult.Applied bool `json:"applied"`
+	Applied: the environment is set, without what Issues names.
+EnvironmentResult.Issues []string `json:"issues"`
+	Issues say what was left out, and why.
+type EnvironmentScope struct
+	EnvironmentScope lists exactly the threads that get an Environment.
+EnvironmentScope.NoProject bool `json:"noProject,omitempty"`
+	NoProject: threads without a project get it.
+EnvironmentScope.Projects []string `json:"projects,omitempty"`
+	Projects are the ids of the projects whose threads get it.
+type Error = hostkit.Error
+	Error is an error with a code, as it goes between the host and a plugin.
+Error.Code int `json:"code"`
+	Code says what went wrong (CodeNotFound, …).
+Error.Data json.RawMessage `json:"data,omitempty"`
+	Data is more about it as JSON, nil for most codes.
+Error.Message string `json:"message"`
+	Message says it for people, and may change.
+func (*Error) Error() string
+	Error is the message.
+type Host struct
+	Host is the plugin's handle on Code Foundry.
+func (*Host) ArchiveThread(ctx context.Context, p ThreadRef) error
+	ArchiveThread archives one of the plugin's threads (its Claude stops).
+func (*Host) CloseTerminal(ctx context.Context, p TerminalRef) error
+	CloseTerminal kills one of the plugin's terminals and forgets it.
+func (*Host) CreateTerminal(ctx context.Context, p TerminalCreateParams) (TerminalCreateResult, error)
+	CreateTerminal starts a terminal the plugin owns.
+func (*Host) CreateThread(ctx context.Context, p ThreadCreateParams) (ThreadCreateResult, error)
+	CreateThread makes a Claude thread the plugin owns: hidden from the user's thread list, archived when the plugin is disabled or uninstalled.
+func (*Host) DataDir() string
+	DataDir is the plugin's own state directory (0700), kept across updates.
+func (*Host) Dev() bool
+	Dev reports whether the plugin runs in dev mode (plugin dev).
+func (*Host) Dir() string
+	Dir is the plugin's package directory.
+func (*Host) FireWake(ctx context.Context, p WakeFire) (WakeFireResult, error)
+	FireWake fires one of the plugin's wake sources: every thread subscribed to it whose subscription's args all equal Match's gets a wake message with Title and Payload.
+func (*Host) HasCapability(c string) bool
+	HasCapability reports whether the host announced a capability: what it can do that not every host of this ProtocolVersion can.
+func (*Host) HostVersion() string
+	HostVersion is the Code Foundry version.
+func (*Host) Invoke(ctx context.Context, p InvokeParams) (InvokeResult, error)
+	Invoke runs a Code Foundry command as the plugin: thread.send with Args {"text": "…"} and Context UiContext{ThreadID: id}.
+func (*Host) Log() *slog.Logger
+	Log returns a logger whose records go to the plugin's log in Code Foundry (`code-foundry plugin logs <name>`).
+func (*Host) Name() string
+	Name is the plugin's name.
+func (*Host) Notify(ctx context.Context, n Notification) (NotifyResult, error)
+	Notify posts a notification to the bell and says what the host did with it (the key rules above).
+func (*Host) ReadTerminal(ctx context.Context, p TerminalReadParams) (TerminalReadResult, error)
+	ReadTerminal returns the plain text on one of the plugin's terminals' screen or, with Scrollback, the whole output that the terminal kept: its scrollback, then its screen, oldest line first.
+func (*Host) Secrets() Secrets
+	Secrets is the plugin's namespace in the host's secret store (the user's Keychain).
+func (*Host) SendThread(ctx context.Context, p ThreadSendParams) error
+	SendThread sends a message to one of the plugin's threads (starting its Claude when it is stopped).
+func (*Host) SetContext(ctx context.Context, p ContextParams) error
+	SetContext sets a predicate fact the host's when clauses read as <plugin>.<key> (p.Key without the plugin's name), globally or, with Thread or Project, for one thread or project: a clause reads the thread's fact first, then the project's, then the global one.
+func (*Host) SetEnvironment(ctx context.Context, env Environment) (EnvironmentResult, error)
+	SetEnvironment pushes the plugin's contribution to new Claude sessions.
+func (*Host) Terminals(ctx context.Context) ([]PluginTerminal, error)
+	Terminals lists the plugin's terminals.
+func (*Host) Threads(ctx context.Context) ([]PluginThread, error)
+	Threads lists the plugin's threads, archived ones included, oldest first.
+func (*Host) Toast(ctx context.Context, p ToastParams) error
+	Toast shows a short message in the app's toaster: in every window or, with Instance, only to whoever has that surface instance on screen (not inside the panel: a message that should stay belongs in the page).
+func (*Host) UpdatePage(ctx context.Context, instance string, page Page) error
+	UpdatePage publishes the model, the actions and the requests of one revision of a surface instance.
+func (*Host) WakeHint(source string, args map[string]string) string
+	WakeHint is the plugin's WakeHint for its own name.
+func (*Host) WithdrawNotification(ctx context.Context, p NotificationWithdraw) (NotificationWithdrawResult, error)
+	WithdrawNotification withdraws the plugin's notification with a key (what it reported is over) and says whether an active one went.
+type InvokeParams struct
+	InvokeParams is host/invoke's params.
+InvokeParams.Args map[string]string `json:"args,omitempty"`
+	Args are its arguments by name, as the CLI's flags have them.
+InvokeParams.Command string `json:"command"`
+	Command is the command's whole name ("thread.send").
+InvokeParams.Confirm Confirm `json:"confirm,omitempty"`
+	Confirm says what happens to the question of a command that asks the user first.
+InvokeParams.Context UiContext `json:"context"`
+	Context is where it runs: what fills the arguments that are left out, such as the thread.
+type InvokeResult struct
+	InvokeResult is host/invoke's answer: what the command returned, or that the user is asked first.
+InvokeResult embeds CommandResult
+InvokeResult.Asked *AskedResult `json:"asked,omitempty"`
+	Asked, when set, says that the command has not run: the app asks the user about it (Confirm "ask"), and runs it if they say yes.
+type LogParams struct
+	LogParams is the log notification's params.
+LogParams.Attrs map[string]any `json:"attrs,omitempty"`
+	Attrs are the line's attributes by name, those of a group with its name and a dot before.
+LogParams.Level pageapi.PluginLogLevel `json:"level"`
+	Level is how serious the line is.
+LogParams.Msg string `json:"msg"`
+	Msg is the line's text.
+func (*LogParams) UnmarshalJSON(b []byte) error
+	UnmarshalJSON decodes numbers in Attrs as json.Number, so an integer attr (a run id) prints as written ("39128319017"), never as a float ("3.9128319017e+10").
+type Manifest struct
+	Manifest is plugin.json: what a plugin is and everything it contributes.
+Manifest.Background bool `json:"background,omitempty"`
+	Background keeps an open page of a plugin without an executable running while its tab is hidden, within the user's limits.
+Manifest.Commands []CommandSpec `json:"commands,omitempty"`
+	Commands become plugin.<name>.<command> in the host's command registry: palette entries and `code-foundry plugin <name> <command>` CLI verbs.
+Manifest.Description string `json:"description,omitempty"`
+	Description says what the plugin does, in at most 300 characters.
+Manifest.DisplayName string `json:"displayName,omitempty"`
+	DisplayName is shown in lists and as the commands' palette group (default Name).
+Manifest.Exec []string `json:"exec,omitempty"`
+	Exec is the argv the host starts.
+Manifest.MinHostVersion string `json:"minHostVersion,omitempty"`
+	MinHostVersion is the oldest Code Foundry this version runs on: a strict semantic version without a leading v ("0.31.0").
+Manifest.Name string `json:"name"`
+	Name is the plugin's id and its directory's name, lower-case letters, digits and single hyphens, a letter first, at most 64 characters.
+Manifest.Protocol int `json:"protocol"`
+	Protocol is the version that the plugin was made for: ProtocolVersion.
+Manifest.SessionEnv bool `json:"sessionEnv,omitempty"`
+	SessionEnv makes a new Claude session wait a moment, while the plugin starts, for its first Host.SetEnvironment.
+Manifest.Skills string `json:"skills,omitempty"`
+	Skills is a folder of the package ("skills") whose subfolders with a SKILL.md are Claude Code skills that every thread loads while the plugin is enabled (skills.go): at most 10.
+Manifest.Surfaces []SurfaceSpec `json:"surfaces,omitempty"`
+	Surfaces are the plugin's pages (tabs in the window's panes).
+Manifest.Version string `json:"version"`
+	Version is a strict semantic version without a leading v ("0.3.0", "1.0.0-rc.1").
+Manifest.Wakes []WakeSpec `json:"wakes,omitempty"`
+	Wakes are the events an agent's thread may subscribe to (wake.go): `code-foundry thread subscribe --plugin <name>/<wake>`.
+type Notification struct
+	Notification is notification/post's params, and the notification attached to a wake fire (WakeFire.Notification).
+Notification.Actions []NotificationAction `json:"actions,omitempty"`
+	Actions are at most three buttons, the primary first.
+Notification.Body string `json:"body,omitempty"`
+	Body is optional detail (at most 1000 characters).
+Notification.Key string `json:"key,omitempty"`
+	Key identifies it among this plugin's notifications (at most 200 characters, not starting with "auto:"); "" lets the host derive one from title, body and thread.
+Notification.Level pageapi.NotificationLevel `json:"level,omitempty"`
+	Level is NotifyInfo when it is left out.
+Notification.ShowAt time.Time `json:"showAt,omitzero"`
+	ShowAt keeps it out of the bell until then (the host holds the timer).
+Notification.Thread string `json:"thread,omitempty"`
+	Thread is the id of the thread it is about (it must exist); the card links to it.
+Notification.TimeSensitive bool `json:"timeSensitive,omitempty"`
+	TimeSensitive sorts it first, tints it, bounces the Dock icon and counts it in the Dock badge.
+Notification.Title string `json:"title"`
+	Title is required: one short line (at most 120 characters).
+type NotificationAction struct
+	NotificationAction is a button on a notification.
+NotificationAction.Args map[string]string `json:"args,omitempty"`
+	Args are the command's, by name.
+NotificationAction.Command string `json:"command,omitempty"`
+	ActionCommand: one of this plugin's manifest command names, and its args (names the command declares).
+NotificationAction.Confirm Confirm `json:"confirm,omitempty"`
+	Confirm says what happens to the command's own question: ConfirmAsk, the default, asks the user, and ConfirmYes answers it, so the button runs the command at once.
+NotificationAction.Kind ActionKind `json:"kind"`
+	Kind says what the button does, and so which of the fields below are set.
+NotificationAction.Label string `json:"label"`
+	Label is the button's text (at most 32 characters).
+NotificationAction.Project string `json:"project,omitempty"`
+	Project is the id of the project that the new thread is in.
+NotificationAction.Prompt string `json:"prompt,omitempty"`
+	ActionStart: the first prompt, and the project's id (left out for a thread without one).
+NotificationAction.Resolves *bool `json:"resolves,omitempty"`
+	Resolves says whether pressing it closes the notification.
+NotificationAction.Text string `json:"text,omitempty"`
+	Text is the message that it sends.
+NotificationAction.Thread string `json:"thread,omitempty"`
+	ActionSend: the thread's id and the text.
+NotificationAction.URL string `json:"url,omitempty"`
+	ActionOpen: the URL.
+type NotificationWithdraw struct
+	NotificationWithdraw is notification/withdraw's params.
+NotificationWithdraw.Key string `json:"key"`
+	Key is the notification's (Notification.Key).
+type NotificationWithdrawResult struct
+	NotificationWithdrawResult is notification/withdraw's answer: whether an active notification went (false when the key has none, or the user already closed it).
+NotificationWithdrawResult.Withdrawn bool `json:"withdrawn"`
+	Withdrawn: a notification went.
+type NotifyOutcome string
+	NotifyOutcome is what a post did.
+NotifyOutcome has "posted"
+NotifyOutcome has "scheduled"
+NotifyOutcome has "updated"
+NotifyOutcome has "unchanged"
+NotifyOutcome has "routed"
+func (NotifyOutcome) Values() []string
+	Values are the values that the type has.
+type NotifyResult struct
+	NotifyResult is what a post did.
+NotifyResult.ID string `json:"id,omitempty"`
+	ID is the notification's id ("n-…"); empty when Outcome is NotifyRouted.
+NotifyResult.Key string `json:"key,omitempty"`
+	Key is the notification's key (the derived one when the post gave none).
+NotifyResult.Outcome NotifyOutcome `json:"outcome"`
+	Outcome is what the post did.
+NotifyResult.Status pageapi.NotificationStatus `json:"status,omitempty"`
+	Status is the notification as the bell has it after the post.
+type Page struct
+	Page describes one revision of a packaged surface.
+Page.Actions []PageAction `json:"actions,omitempty"`
+	Actions are what the user can run now without input (Surface.Act).
+Page.Key string `json:"key"`
+	Key names what the page shows.
+Page.Model any `json:"model,omitempty"`
+	Model is what the document gets to draw, as any JSON.
+Page.Requests []PageRequest `json:"requests,omitempty"`
+	Requests are the operations that take input and answer JSON (SurfaceRequester).
+Page.Summary string `json:"summary,omitempty"`
+	Summary says in plain text what the page shows, in at most 1024 characters.
+Page.Title string `json:"title"`
+	Title is what the tab is called, in at most MaxTitle characters.
+func (Page) Validate() error
+	Validate checks the same contract in the SDK and daemon.
+type PageAction struct
+	PageAction is an operation without input that the user can run on this revision.
+PageAction.Label string `json:"label"`
+	Label is what a button for it says, in at most MaxTitle characters.
+PageAction.Name string `json:"name"`
+	Name names it, by the rule of Manifest.Name, and does not start with cf-.
+type PageRequest struct
+	PageRequest is an operation with input that the page can call on this revision.
+PageRequest.Name string `json:"name"`
+	Name names it, by the rule of PageAction.Name.
+type Plugin struct
+	Plugin is what a plugin implements.
+Plugin.Commands map[string]CommandFunc
+	Commands by manifest name ("greet").
+Plugin.Init func(ctx context.Context, h *Host) error
+	Init runs once the host has finished the handshake (after initialized): start the watches, push the environment, set context.
+Plugin.OnSecretChanged func(ctx context.Context, h *Host, c SecretChanged)
+	OnSecretChanged learns that the user saved or deleted one of its secrets.
+Plugin.OnTerminalExit func(ctx context.Context, h *Host, ex TerminalExited)
+	OnTerminalExit learns that the process of one of its terminals exited (terminal/ exited): read what it printed with Host.ReadTerminal (with Scrollback for its whole output), close it when done.
+Plugin.OnWakeArmed func(ctx context.Context, h *Host, a WakeArmed)
+	OnWakeArmed learns that the host has replayed every live subscription after a start (wake/armed, a.Count of them, also 0): a subscription the plugin kept state for (in its data dir) that was not replayed ended while it was down, so drop that state.
+Plugin.OnWakeSubscribed func(ctx context.Context, h *Host, sub WakeSubscription)
+	OnWakeSubscribed learns that a thread subscribed to one of the manifest's wake sources (wake/subscribed): start watching for its event, keyed by sub.ID, and fire it with Host.FireWake.
+Plugin.OnWakeUnsubscribed func(ctx context.Context, h *Host, u WakeUnsubscribed)
+	OnWakeUnsubscribed learns that a subscription went (unsubscribed, a one-shot that fired, its thread archived): stop watching for it.
+Plugin.Shutdown func(ctx context.Context, h *Host)
+	Shutdown runs when the host asks the plugin to stop (it has about 2 seconds).
+Plugin.Surfaces map[string]SurfaceFactory
+	Surfaces by manifest surface id.
+type PluginTerminal struct
+	PluginTerminal is one of the plugin's terminals (terminal/list).
+PluginTerminal.Argv []string `json:"argv"`
+	Argv is its program and the program's arguments.
+PluginTerminal.Cwd string `json:"cwd"`
+	Cwd is the folder that the program was started in.
+PluginTerminal.ExitCode *int `json:"exitCode,omitempty"`
+	ExitCode is what its program exited with, once it has: 128 and the signal's number for one that a signal ended.
+PluginTerminal.ID string `json:"id"`
+	ID is the terminal's.
+PluginTerminal.Name string `json:"name"`
+	Name is what it is called (TerminalCreateParams.Name).
+PluginTerminal.StartedAt time.Time `json:"startedAt"`
+	StartedAt is when it was started.
+PluginTerminal.State pageapi.TerminalState `json:"state"`
+	State says whether its program runs.
+type PluginThread struct
+	PluginThread is one of the plugin's threads (thread/list).
+PluginThread.Archived bool `json:"archived,omitempty"`
+	Archived: it is archived, and its Claude is stopped (Host.ArchiveThread).
+PluginThread.CostUSD float64 `json:"costUsd,omitempty"`
+	CostUSD is what the thread has cost so far, as costUsd of the thread.get page operation: US dollars at the prices of the Claude API.
+PluginThread.CreatedAt time.Time `json:"createdAt"`
+	CreatedAt is when the plugin made it.
+PluginThread.Cwd string `json:"cwd"`
+	Cwd is where its Claude runs.
+PluginThread.Effort string `json:"effort,omitempty"`
+	Effort is its effort level.
+PluginThread.ID string `json:"id"`
+	ID is the thread's.
+PluginThread.Model string `json:"model"`
+	Model is the model that it uses.
+PluginThread.Name string `json:"name"`
+	Name is what it is called (ThreadCreateParams.Name).
+PluginThread.ProjectID string `json:"projectId,omitempty"`
+	ProjectID is the id of its project, left out without one.
+PluginThread.State pageapi.ThreadState `json:"state,omitempty"`
+	State is Claude's process (disconnected: stopped, and the next message starts it).
+PluginThread.Status pageapi.ThreadStatus `json:"status,omitempty"`
+	Status is what the thread does (attention: a question, a permission prompt or a finished turn).
+type SecretChanged struct
+	SecretChanged is secret/changed's params: which secret has another value, or none.
+SecretChanged.Deleted bool `json:"deleted,omitempty"`
+	Deleted: the secret is gone.
+SecretChanged.Key string `json:"key"`
+	Key is the secret's name.
+type SecretInfo struct
+	SecretInfo is one stored secret's name and when it was set; never its value.
+SecretInfo.Key string `json:"key"`
+	Key is the secret's name.
+SecretInfo.ServiceOrigin string `json:"serviceOrigin,omitempty"`
+	ServiceOrigin is the origin ("https://api.acme.dev") that the user connected it to: a page's credential.fetch sends it nowhere else.
+SecretInfo.UpdatedAt time.Time `json:"updatedAt"`
+	UpdatedAt is when it was last saved.
+type Secrets struct
+	Secrets reads and writes the plugin's secrets.
+func (Secrets) Delete(ctx context.Context, key string) error
+	Delete removes a secret; removing an unset one is not an error.
+func (Secrets) Get(ctx context.Context, key string) (string, bool, error)
+	Get returns a secret's value and whether it is set.
+func (Secrets) List(ctx context.Context) ([]SecretInfo, error)
+	List returns the stored secrets' names and when they were set.
+func (Secrets) Set(ctx context.Context, key, value string) error
+	Set stores a secret (non-empty; Delete removes one).
+type Surface interface{ Act; Visibility; Close }
+	Surface is one open surface instance.
+Surface.Act(ctx context.Context, act SurfaceAct) error
+	Act runs one of the page's actions (Page.Actions).
+Surface.Close(reason CloseReason)
+	Close ends the instance, saying why (CloseIdle, CloseContextGone, CloseUnavailable, CloseShutdown, CloseReopened; another host may send another).
+Surface.Visibility(visible bool)
+	Visibility reports whether anyone is looking; a hidden surface may stop polling.
+type SurfaceAct struct
+	SurfaceAct is surface/act's params: the user ran one of the page's actions.
+SurfaceAct.Context UiContext `json:"context"`
+	Context is what the panel the user acted in shows: its thread (and that thread's project, worktree, workspace), or its project.
+SurfaceAct.Instance string `json:"instance"`
+	Instance is the surface instance the user acted in.
+SurfaceAct.Name string `json:"name"`
+	Name is the PageAction's.
+SurfaceAct.Version uint64 `json:"version"`
+	Version is the revision the user acted on (it may be older than the latest).
+type SurfaceClose struct
+	SurfaceClose is surface/close's params.
+SurfaceClose.Instance string `json:"instance"`
+	Instance is what closes.
+SurfaceClose.Reason CloseReason `json:"reason,omitempty"`
+	Reason says why.
+type SurfaceFactory func(ctx context.Context, h *Host, open SurfaceOpen) (Surface, error)
+	SurfaceFactory opens one instance of a surface (a tab for one thread, say).
+type SurfaceOpen struct
+	SurfaceOpen is surface/open's params.
+SurfaceOpen.Context UiContext `json:"context"`
+	Context is what it opens for: the thread, project or pull request of its scope.
+SurfaceOpen.Facts map[string]json.RawMessage `json:"facts,omitempty"`
+	Facts are those the when clause read, as they were then.
+SurfaceOpen.Instance string `json:"instance"`
+	Instance is the host's id of what opens: Host.UpdatePage takes it.
+SurfaceOpen.Surface string `json:"surface"`
+	Surface is the surface's id in the manifest (SurfaceSpec.ID).
+type SurfaceRequest struct
+	SurfaceRequest is surface/request's params: input from one document.
+SurfaceRequest.Context UiContext `json:"context"`
+	Context is what the tab with the document shows, as SurfaceAct has it: a shared instance learns from it which thread a request came from.
+SurfaceRequest.Input json.RawMessage `json:"input"`
+	Input is the JSON object that the document sent, at most 8 KiB: DecodePageInput reads it.
+SurfaceRequest.Instance string `json:"instance"`
+	Instance is the surface instance that the document belongs to.
+SurfaceRequest.Name string `json:"name"`
+	Name is the PageRequest's.
+SurfaceRequest.Version uint64 `json:"version"`
+	Version is the revision of the page that the document showed.
+type SurfaceRequester interface{ Request }
+	SurfaceRequester is optional on a Surface.
+SurfaceRequester.Request(ctx context.Context, req SurfaceRequest) (any, error)
+	Request answers one request with what the document gets as JSON, at most MaxPageReply bytes of it.
+type SurfaceSpec struct
+	SurfaceSpec declares one surface: an HTML page of the package.
+SurfaceSpec.Entry string `json:"entry"`
+	Entry is the page's document under ui/ ("ui/index.html").
+SurfaceSpec.ID string `json:"id"`
+	ID is the surface's name in the plugin (Plugin.Surfaces), by the rule of Manifest.Name.
+SurfaceSpec.Icon string `json:"icon,omitempty"`
+	Icon is a lucide icon name (unknown names fall back).
+SurfaceSpec.PreferenceVersion uint32 `json:"preferenceVersion,omitempty"`
+	PreferenceVersion is the schema of this surface's saved page preferences.
+SurfaceSpec.Provides string `json:"provides,omitempty"`
+	Provides offers this surface in Settings in place of a view of the app's own, such as its Diff tab: the user chooses who draws it.
+SurfaceSpec.Scope pageapi.PluginScope `json:"scope,omitempty"`
+	default ScopeThread
+SurfaceSpec.Title string `json:"title"`
+	Title is what its tab is called, in at most MaxTitle characters.
+SurfaceSpec.When string `json:"when,omitempty"`
+	When is an availability predicate, as CommandSpec.When has it: where it does not hold the surface is not offered, and an open one closes (CloseUnavailable).
+type TerminalCreateParams struct
+	TerminalCreateParams is terminal/create's params: a terminal the plugin owns, which terminal.open shows in a tab.
+TerminalCreateParams.Argv []string `json:"argv"`
+	Argv is the program and its arguments (argv[0] is looked up on PATH).
+TerminalCreateParams.Cwd string `json:"cwd,omitempty"`
+	Cwd is an existing directory under the user's home; default the plugin's data dir.
+TerminalCreateParams.Env map[string]string `json:"env,omitempty"`
+	Env is added to the daemon's environment (checked like a session environment's).
+TerminalCreateParams.Name string `json:"name,omitempty"`
+	Name is what the terminal is called, on its tab too (default argv[0]).
+type TerminalCreateResult struct
+	TerminalCreateResult is terminal/create's answer.
+TerminalCreateResult.TerminalID string `json:"terminalId"`
+	TerminalID is the new terminal's id.
+type TerminalExited struct
+	TerminalExited is terminal/exited's params.
+TerminalExited.ExitCode int `json:"exitCode"`
+	ExitCode is the process's exit status.
+TerminalExited.TerminalID string `json:"terminalId"`
+	TerminalID is the terminal's id.
+type TerminalReadParams struct
+	TerminalReadParams is terminal/read's params.
+TerminalReadParams.ID string `json:"id"`
+	ID is the terminal's.
+TerminalReadParams.MaxBytes int `json:"maxBytes,omitempty"`
+	MaxBytes is how much text is wanted at most, 0 for the default.
+TerminalReadParams.Scrollback bool `json:"scrollback,omitempty"`
+	Scrollback: also the history above the screen.
+type TerminalReadResult struct
+	TerminalReadResult is terminal/read's answer: the terminal's screen (its rows, not the scrollback above them) as plain text, one line per row, trailing spaces trimmed, no escape sequences, no newline after the last line (blank rows below it are dropped).
+TerminalReadResult.Lines int `json:"lines"`
+	Lines is how many lines Text has.
+TerminalReadResult.Text string `json:"text"`
+	Text is what the terminal shows.
+TerminalReadResult.Truncated bool `json:"truncated,omitempty"`
+	Truncated: there was more before Text.
+type TerminalRef struct
+	TerminalRef names one of the plugin's terminals.
+TerminalRef.ID string `json:"id"`
+	ID is the terminal's.
+type ThreadCreateParams struct
+	ThreadCreateParams is thread/create's params: a Claude thread the plugin owns (hidden from the user's thread list until thread.open opens it in a tab).
+ThreadCreateParams.AddDirs []string `json:"addDirs,omitempty"`
+	AddDirs are --add-dir directories (a SKILL.md tree, say), after the host's own.
+ThreadCreateParams.Cwd string `json:"cwd,omitempty"`
+	Cwd is where Claude runs: an existing directory under the user's home ("~/" is expanded).
+ThreadCreateParams.Effort string `json:"effort,omitempty"`
+	Effort is Claude's effort level.
+ThreadCreateParams.Env map[string]string `json:"env,omitempty"`
+	Env is added to the thread's environment, every time its Claude starts.
+ThreadCreateParams.Model string `json:"model,omitempty"`
+	Model and Effort default to the user's settings (threads.default_model, threads.default_effort).
+ThreadCreateParams.Name string `json:"name"`
+	Name is the thread's name (one line, at most 120 characters).
+ThreadCreateParams.PermissionMode pageapi.PermissionMode `json:"permissionMode,omitempty"`
+	PermissionMode is PermissionModeSupervised (asks before edits and commands; read-only ones run unasked), PermissionModeAcceptEdits (file edits allowed) or PermissionModeAuto (Claude's auto mode): thread.new's --permission values.
+ThreadCreateParams.Project string `json:"project,omitempty"`
+	Project is the id of a project, which makes it a thread of that project (its scope for session environments, pull requests and Changes tabs).
+ThreadCreateParams.Prompt string `json:"prompt,omitempty"`
+	Prompt, when set, is the thread's first message.
+type ThreadCreateResult struct
+	ThreadCreateResult is thread/create's answer.
+ThreadCreateResult.ThreadID string `json:"threadId"`
+	ThreadID is the new thread's id.
+type ThreadRef struct
+	ThreadRef names one of the plugin's threads.
+ThreadRef.ID string `json:"id"`
+	ID is the thread's.
+type ThreadSendParams struct
+	ThreadSendParams is thread/send's params.
+ThreadSendParams.ID string `json:"id"`
+	ID is the thread's.
+ThreadSendParams.Text string `json:"text"`
+	Text is the message.
+type ToastLevel string
+	ToastLevel is how a toast looks.
+ToastLevel has "success"
+ToastLevel has "info"
+ToastLevel has "warning"
+ToastLevel has "error"
+func (ToastLevel) Values() []string
+	Values are the values that the type has.
+type ToastParams struct
+	ToastParams is view/toast's params.
+ToastParams.Description string `json:"description,omitempty"`
+	Description is optional detail under the title.
+ToastParams.Instance string `json:"instance,omitempty"`
+	Instance is the surface instance that it is about, if there is one.
+ToastParams.Level ToastLevel `json:"level"`
+	Level is how it looks.
+ToastParams.Text string `json:"text"`
+	Text is the toast's title: short ("Note saved", "Build #42 queued again").
+type UiContext struct
+	UiContext is what the user was looking at when a command ran or a surface opened.
+UiContext.Item string `json:"item,omitempty"`
+	The stable target of an item or pull request surface, independent of selection.
+UiContext.Number int32 `json:"number,omitempty"`
+	Number is the pull request's in Repo.
+UiContext.Path string `json:"path,omitempty"`
+	The file a file surface shows, an absolute path.
+UiContext.PathInWorktree string `json:"pathInWorktree,omitempty"`
+	That file's path in WorktreePath, as Git has it: what git.file takes.
+UiContext.ProjectID string `json:"projectId,omitempty"`
+	ProjectID is the project of that thread or tab.
+UiContext.Repo string `json:"repo,omitempty"`
+	Repo and Number are the pull request's, Repo as owner/name.
+UiContext.TerminalID string `json:"terminalId,omitempty"`
+	TerminalID is the terminal the user was in.
+UiContext.ThreadID string `json:"threadId,omitempty"`
+	ThreadID is the thread the user was in, "" for none.
+UiContext.WorkspaceID string `json:"workspaceId,omitempty"`
+	WorkspaceID is the thread's workspace.
+UiContext.WorktreePath string `json:"worktreePath,omitempty"`
+	WorktreePath is the checkout's folder, an absolute path.
+type Update[R any] struct
+	Update is what a watch has to say: the whole value as it is now, or why it cannot be read now.
+Update.Err error
+	Err has a code (pageapi.CodeOf).
+Update.Kept bool
+	Kept, beside an Err: Value is the last one that was read, and nothing says that it is wrong, as while the user is offline.
+Update.Value R
+	Value is the resource's value, the zero one if there is none to show (Kept).
+type WakeArgSpec struct
+	WakeArgSpec declares one argument of a wake source.
+WakeArgSpec.Context pageapi.PluginWakeContext `json:"context,omitempty"`
+	Context is set for string args only: the value defaults to the subscribing thread's.
+WakeArgSpec.Default string `json:"default,omitempty"`
+	Default is kept when the subscriber gives no value (and the context has none).
+WakeArgSpec.Description string `json:"description,omitempty"`
+	Description says what it is for, in at most 300 characters.
+WakeArgSpec.Enum []string `json:"enum,omitempty"`
+	Enum are the values that a WakeArgEnum has, and only that.
+WakeArgSpec.Name string `json:"name"`
+	Name is kebab-case.
+WakeArgSpec.Required bool `json:"required,omitempty"`
+	Required: nobody can subscribe without a value for it.
+WakeArgSpec.Type pageapi.PluginWakeArgType `json:"type,omitempty"`
+	Type is WakeArgString when left out.
+type WakeArmed struct
+	WakeArmed is wake/armed's params: how many live subscriptions the host replayed.
+WakeArmed.Count int `json:"count"`
+	Count is how many subscriptions came with Rearm.
+type WakeFire struct
+	WakeFire is wake/fire's params.
+WakeFire.Match map[string]string `json:"match,omitempty"`
+	Match selects the subscriptions: one is woken when each of its args equals the match's value of that name (a subscription with fewer args matches more fires).
+WakeFire.Notification *Notification `json:"notification,omitempty"`
+	Notification, when set, is the event's notification: raised only when no subscribed thread got the wake, unless it is time-sensitive.
+WakeFire.Payload any `json:"payload,omitempty"`
+	Payload is any JSON (at most MaxWakePayload bytes), handed to the agent as is.
+WakeFire.Source string `json:"source"`
+	Source is the wake source's name in the manifest (WakeSpec.Name).
+WakeFire.Title string `json:"title"`
+	Title is one line (at most MaxWakeTitle characters): the wake's header reads "<plugin>: <source> — <title>".
+type WakeFireResult struct
+	WakeFireResult is wake/fire's answer: how many threads were woken (a thread over its wake limit is not), and what became of an attached notification.
+WakeFireResult.Delivered int `json:"delivered"`
+	Delivered is how many threads got the wake.
+WakeFireResult.Notification *NotifyResult `json:"notification,omitempty"`
+	Notification is what the attached notification did (Outcome NotifyRouted when a thread got the wake and it was not raised); nil without one.
+type WakeSpec struct
+	WakeSpec declares one wake source.
+WakeSpec.Args []WakeArgSpec `json:"args,omitempty"`
+	Args are what a subscription may narrow it down with.
+WakeSpec.Description string `json:"description,omitempty"`
+	Description says when it fires and what the payload carries.
+WakeSpec.Name string `json:"name"`
+	Name is a name as the plugin's (Manifest.Name): the subscription's target is "<plugin>/<name>".
+WakeSpec.Title string `json:"title"`
+	Title is what the lists of wake sources call it, in at most MaxTitle characters.
+type WakeSubscription struct
+	WakeSubscription is wake/subscribed's params.
+WakeSubscription.Args map[string]string `json:"args,omitempty"`
+	Args are the subscription's args: given, defaulted, or taken from the subscriber's context.
+WakeSubscription.Context UiContext `json:"context"`
+	Context is the subscribing thread's: its id, project and worktree.
+WakeSubscription.ID string `json:"id"`
+	ID is the host's id of the subscription ("sub-…").
+WakeSubscription.Rearm bool `json:"rearm,omitempty"`
+	Rearm: the host is replaying a live subscription after the plugin started (it may be one the plugin remembers from before); false for a thread subscribing now.
+WakeSubscription.Repeat bool `json:"repeat,omitempty"`
+	Repeat: the subscription stays after a fire; otherwise the host removes it (and sends wake/unsubscribed) after the first fire that reaches it.
+WakeSubscription.Source string `json:"source"`
+	Source is the wake source's name.
+type WakeUnsubscribed struct
+	WakeUnsubscribed is wake/unsubscribed's params: the subscription that went.
+WakeUnsubscribed.ID string `json:"id"`
+	ID is the subscription's (WakeSubscription.ID).
+WakeUnsubscribed.Source string `json:"source,omitempty"`
+	Source is the wake source's name.
+func CommandAction(label, command string, args map[string]string) NotificationAction
+	CommandAction is an ActionCommand button running command with args.
+func DecodePageInput[T any](r SurfaceRequest) (T, error)
+	DecodePageInput decodes into a struct, rejecting unknown fields.
+func ErrorCode(err error) int
+	ErrorCode returns err's code (CodeNotFound, …): the *Error's, CodeInternal for any other error, 0 for nil.
+func LoadManifest(data []byte) (Manifest, []string, error)
+	LoadManifest parses and validates plugin.json.
+func NewError(code int, format string, a ...any) *Error
+	NewError returns an *Error with a formatted message.
+func OpenAction(label, url string) NotificationAction
+	OpenAction is an ActionOpen button opening url.
+func Read[A, R any](ctx context.Context, h *Host, resource pageapi.Readable[A, R], args A, paths ...string) (R, error)
+	Read reads one of the app's resources, such as pageapi.PRDetail: what pages read, with the same arguments and the same result.
+func SendAction(label, threadID, text string) NotificationAction
+	SendAction is an ActionSend button sending text to a thread.
+func Serve(p Plugin) error
+	Serve runs p over stdin and stdout until the host shuts it down or closes stdin.
+func ServeConn(ctx context.Context, r io.Reader, w io.Writer, p Plugin) error
+	ServeConn is Serve over any reader and writer (tests, other transports).
+func StartAction(label, prompt, projectID string) NotificationAction
+	StartAction is an ActionStart button starting a thread with prompt in project ("" for none).
+func WakeHint(plugin, source string, args map[string]string) string
+	WakeHint returns the command line that subscribes the thread it runs in to a wake source: "code-foundry thread subscribe --plugin gh-actions/checks-done --arg pr=owner/name#12".
+func Watch[A, R any](ctx context.Context, h *Host, resource pageapi.WatchOp[A, R], args A, paths ...string) (<-chan Update[R], error)
+	Watch follows one of the app's resources.
+var ErrClosed
+	ErrClosed: the connection to the host is closed, or closed during the call.
+var ErrQueueFull
+	ErrQueueFull: the host does not read what the plugin sends, and too much is waiting.
+var ErrTooLong
+	ErrTooLong: the message is longer than a line may be (4 MiB).

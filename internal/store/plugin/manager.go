@@ -29,6 +29,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/plugin/registry"
 	"github.com/alexwaumann/code-foundry/pluginsdk"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
+	"github.com/alexwaumann/code-foundry/pluginsdk/unstable/hostkit"
 )
 
 // Defaults for Options (ARCHITECTURE.md §B.2 and §C.2 of the plugin design).
@@ -1043,7 +1044,7 @@ func (m *Manager) DeleteSecret(ctx context.Context, name, key string) error {
 // secrets when it starts.
 func (m *Manager) secretChanged(name, key string, deleted bool) {
 	if conn := m.conn(name); conn != nil {
-		_ = conn.Notify(pluginsdk.MethodSecretChanged, pluginsdk.SecretChanged{Key: key, Deleted: deleted})
+		_ = conn.Notify(hostkit.MethodSecretChanged, pluginsdk.SecretChanged{Key: key, Deleted: deleted})
 	}
 }
 

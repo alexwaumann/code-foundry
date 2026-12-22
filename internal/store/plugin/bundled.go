@@ -17,7 +17,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/pluginscaffold"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin/registry"
 	"github.com/alexwaumann/code-foundry/pluginsdk"
-	"github.com/alexwaumann/code-foundry/pluginsdk/pack"
+	"github.com/alexwaumann/code-foundry/pluginsdk/unstable/pack"
 )
 
 // KindBundled identifies a package distributed with the app.
@@ -79,7 +79,7 @@ func readBundle(root fs.FS, name string) (*bundle, error) {
 	if err != nil {
 		return nil, err
 	}
-	if mf.Name != name || !mf.FrontendOnly() {
+	if mf.Name != name || !frontendOnly(mf) {
 		return nil, fmt.Errorf("expected a package without an executable named %q", name)
 	}
 	files, err := pack.ReadEmbeddedFrontend(source, mf)
@@ -290,9 +290,10 @@ func (b *bundle) copyManifest(as string) ([]byte, error) {
 	if err := json.Unmarshal(data, &fields); err != nil {
 		return nil, err
 	}
-	display := []rune("My " + b.manifest.DisplayNameOr())
+	const maxDisplayName = 60 // as LoadManifest has it
+	display := []rune("My " + displayName(b.manifest))
 	fields["name"], _ = json.Marshal(as)
-	fields["displayName"], _ = json.Marshal(string(display[:min(len(display), pluginsdk.MaxDisplayName)]))
+	fields["displayName"], _ = json.Marshal(string(display[:min(len(display), maxDisplayName)]))
 	data, err = json.MarshalIndent(fields, "", "  ")
 	if err != nil {
 		return nil, err

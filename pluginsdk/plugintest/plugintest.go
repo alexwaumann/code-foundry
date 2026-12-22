@@ -25,6 +25,7 @@ import (
 	"time"
 
 	"github.com/alexwaumann/code-foundry/pluginsdk"
+	"github.com/alexwaumann/code-foundry/pluginsdk/unstable/hostkit"
 )
 
 // Options configures Start.
@@ -64,7 +65,7 @@ type Options struct {
 type Host struct {
 	t    testing.TB
 	opts Options
-	conn *pluginsdk.Conn
+	conn *hostkit.Conn
 	done chan error
 
 	mu          sync.Mutex
@@ -122,7 +123,7 @@ func Start(t testing.TB, p pluginsdk.Plugin, opts Options) *Host {
 		_ = toHostW.Close()
 		h.done <- err
 	}()
-	h.conn = pluginsdk.NewConn(toHostR, toPluginW, pluginsdk.ConnOptions{
+	h.conn = hostkit.NewConn(toHostR, toPluginW, hostkit.ConnOptions{
 		Handle:  h.handle,
 		Notify:  h.notify,
 		OnIssue: func(msg string) { t.Logf("plugintest: %s", msg) },
@@ -133,15 +134,15 @@ func Start(t testing.TB, p pluginsdk.Plugin, opts Options) *Host {
 	})
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	var res pluginsdk.InitializeResult
-	if err := h.conn.Call(ctx, pluginsdk.MethodInitialize, pluginsdk.InitializeParams{
+	var res hostkit.InitializeResult
+	if err := h.conn.Call(ctx, hostkit.MethodInitialize, hostkit.InitializeParams{
 		Protocol: pluginsdk.ProtocolVersion,
-		Host:     pluginsdk.HostInfo{Version: "test"},
-		Plugin:   pluginsdk.PluginInfo{Name: opts.Name, DataDir: opts.DataDir},
+		Host:     hostkit.HostInfo{Version: "test"},
+		Plugin:   hostkit.PluginInfo{Name: opts.Name, DataDir: opts.DataDir},
 	}, &res); err != nil {
 		t.Fatalf("plugintest: initialize: %v", err)
 	}
-	if err := h.conn.Notify(pluginsdk.MethodInitialized, struct{}{}); err != nil {
+	if err := h.conn.Notify(hostkit.MethodInitialized, struct{}{}); err != nil {
 		t.Fatalf("plugintest: initialized: %v", err)
 	}
 	if err := h.rearmWakes(opts.WakeSubscriptions); err != nil {
@@ -176,7 +177,7 @@ func (h *Host) DataDir() string { return h.opts.DataDir }
 // Command invokes one of the plugin's commands (command/invoke).
 func (h *Host) Command(ctx context.Context, name string, args map[string]string, uctx pluginsdk.UiContext) (pluginsdk.CommandResult, error) {
 	var res pluginsdk.CommandResult
-	err := h.conn.Call(ctx, pluginsdk.MethodCommandInvoke, pluginsdk.CommandRequest{Command: name, Args: args, Context: uctx}, &res)
+	err := h.conn.Call(ctx, hostkit.MethodCommandInvoke, pluginsdk.CommandRequest{Command: name, Args: args, Context: uctx}, &res)
 	return res, err
 }
 
@@ -189,10 +190,10 @@ func (h *Host) OpenSurface(ctx context.Context, instance, surface string, uctx p
 // OpenSurfaceWith is OpenSurface with the whole surface/open: Facts too, which are those that
 // the surface's when clause reads.
 func (h *Host) OpenSurfaceWith(ctx context.Context, open pluginsdk.SurfaceOpen) error {
-	if err := h.conn.Call(ctx, pluginsdk.MethodSurfaceOpen, open, nil); err != nil {
+	if err := h.conn.Call(ctx, hostkit.MethodSurfaceOpen, open, nil); err != nil {
 		return err
 	}
-	return h.conn.Notify(pluginsdk.MethodSurfaceVisibility, pluginsdk.SurfaceVisibility{Instance: open.Instance, Visible: true})
+	return h.conn.Notify(hostkit.MethodSurfaceVisibility, hostkit.SurfaceVisibility{Instance: open.Instance, Visible: true})
 }
 
 // RequestPage exercises the current revision's request handler. A zero
@@ -204,7 +205,7 @@ func (h *Host) RequestPage(ctx context.Context, req pluginsdk.SurfaceRequest, ou
 	if req.Version == 0 {
 		req.Version = version
 	}
-	if err := req.Validate(); err != nil {
+	if err := hostkit.CheckPageRequest(req.Instance, req.Version, req.Name, req.Input); err != nil {
 		return err
 	}
 	var page struct {
@@ -213,7 +214,7 @@ func (h *Host) RequestPage(ctx context.Context, req pluginsdk.SurfaceRequest, ou
 	if version != req.Version || json.Unmarshal(view, &page) != nil || !slices.Contains(page.Requests, pluginsdk.PageRequest{Name: req.Name}) {
 		return fmt.Errorf("request %q is unavailable on this revision", req.Name)
 	}
-	return h.conn.Call(ctx, pluginsdk.MethodSurfaceRequest, req, out)
+	return h.conn.Call(ctx, hostkit.MethodSurfaceRequest, req, out)
 }
 
 // Act sends surface/act: the user ran the page action act.Name. A
@@ -223,12 +224,12 @@ func (h *Host) Act(ctx context.Context, act pluginsdk.SurfaceAct) error {
 	if act.Version == 0 {
 		act.Version = h.Version(act.Instance)
 	}
-	return h.conn.Call(ctx, pluginsdk.MethodSurfaceAct, act, nil)
+	return h.conn.Call(ctx, hostkit.MethodSurfaceAct, act, nil)
 }
 
 // Visibility sends surface/visibility.
 func (h *Host) Visibility(instance string, visible bool) error {
-	return h.conn.Notify(pluginsdk.MethodSurfaceVisibility, pluginsdk.SurfaceVisibility{Instance: instance, Visible: visible})
+	return h.conn.Notify(hostkit.MethodSurfaceVisibility, hostkit.SurfaceVisibility{Instance: instance, Visible: visible})
 }
 
 // CloseSurface sends surface/close with reason idle (no viewer for the grace).
@@ -239,17 +240,17 @@ func (h *Host) CloseSurface(instance string) error {
 // CloseSurfaceFor sends surface/close with a reason: pluginsdk.CloseContextGone (the
 // thread was archived), pluginsdk.CloseUnavailable (the when clause stopped holding), ….
 func (h *Host) CloseSurfaceFor(instance string, reason pluginsdk.CloseReason) error {
-	return h.conn.Notify(pluginsdk.MethodSurfaceClose, pluginsdk.SurfaceClose{Instance: instance, Reason: reason})
+	return h.conn.Notify(hostkit.MethodSurfaceClose, pluginsdk.SurfaceClose{Instance: instance, Reason: reason})
 }
 
 // Ping pings the plugin.
 func (h *Host) Ping(ctx context.Context) error {
-	return h.conn.Call(ctx, pluginsdk.MethodPing, struct{}{}, nil)
+	return h.conn.Call(ctx, hostkit.MethodPing, struct{}{}, nil)
 }
 
 // Shutdown asks the plugin to stop and returns what Serve returned.
 func (h *Host) Shutdown(ctx context.Context) error {
-	if err := h.conn.Call(ctx, pluginsdk.MethodShutdown, struct{}{}, nil); err != nil {
+	if err := h.conn.Call(ctx, hostkit.MethodShutdown, struct{}{}, nil); err != nil {
 		return err
 	}
 	select {
@@ -329,7 +330,7 @@ func (h *Host) Secret(key string) (string, bool) {
 // the plugin secret/changed {key} (Plugin.OnSecretChanged).
 func (h *Host) SetSecret(key, value string) error {
 	h.storeSecret(key, value)
-	return h.conn.Notify(pluginsdk.MethodSecretChanged, pluginsdk.SecretChanged{Key: key})
+	return h.conn.Notify(hostkit.MethodSecretChanged, pluginsdk.SecretChanged{Key: key})
 }
 
 func (h *Host) storeSecret(key, value string) {
@@ -346,7 +347,7 @@ func (h *Host) DeleteSecret(key string) error {
 		delete(h.values, key)
 		delete(h.secrets, key)
 	})
-	return h.conn.Notify(pluginsdk.MethodSecretChanged, pluginsdk.SecretChanged{Key: key, Deleted: true})
+	return h.conn.Notify(hostkit.MethodSecretChanged, pluginsdk.SecretChanged{Key: key, Deleted: true})
 }
 
 // Toasts returns the view/toast notifications.
@@ -407,7 +408,7 @@ func (h *Host) handle(ctx context.Context, method string, params json.RawMessage
 		return res, err
 	}
 	switch method {
-	case pluginsdk.MethodHostInvoke:
+	case hostkit.MethodHostInvoke:
 		p, err := decode[pluginsdk.InvokeParams](params)
 		if err != nil {
 			return nil, err
@@ -417,17 +418,17 @@ func (h *Host) handle(ctx context.Context, method string, params json.RawMessage
 			return nil, pluginsdk.NewError(pluginsdk.CodeNotFound, "unknown command %q", p.Command)
 		}
 		return h.opts.Invoke(ctx, p)
-	case pluginsdk.MethodSecretGet, pluginsdk.MethodSecretSet, pluginsdk.MethodSecretDelete, pluginsdk.MethodSecretList:
+	case hostkit.MethodSecretGet, hostkit.MethodSecretSet, hostkit.MethodSecretDelete, hostkit.MethodSecretList:
 		return h.secret(method, params)
-	case pluginsdk.MethodSetEnvironment:
+	case hostkit.MethodSetEnvironment:
 		e, err := decode[pluginsdk.Environment](params)
 		if err != nil {
 			return nil, err
 		}
 		h.record(func() { h.envs = append(h.envs, e) })
 		return pluginsdk.EnvironmentResult{Applied: true}, nil
-	case pluginsdk.MethodViewUpdate:
-		p, err := decode[pluginsdk.ViewUpdateParams](params)
+	case hostkit.MethodViewUpdate:
+		p, err := decode[hostkit.ViewUpdateParams](params)
 		if err != nil {
 			return nil, err
 		}
@@ -437,22 +438,22 @@ func (h *Host) handle(ctx context.Context, method string, params json.RawMessage
 			h.versions[p.Instance]++
 			v = h.versions[p.Instance]
 		})
-		return pluginsdk.ViewUpdateResult{Version: v}, nil
+		return hostkit.ViewUpdateResult{Version: v}, nil
 	}
 	return nil, pluginsdk.NewError(pluginsdk.CodeMethodNotFound, "method %q not supported by plugintest", method)
 }
 
 func (h *Host) secret(method string, params json.RawMessage) (any, error) {
 	switch method {
-	case pluginsdk.MethodSecretGet:
-		p, err := decode[pluginsdk.SecretKeyParams](params)
+	case hostkit.MethodSecretGet:
+		p, err := decode[hostkit.SecretKeyParams](params)
 		if err != nil {
 			return nil, err
 		}
 		v, ok := h.Secret(p.Key)
-		return pluginsdk.SecretGetResult{Value: v, Found: ok}, nil
-	case pluginsdk.MethodSecretSet:
-		p, err := decode[pluginsdk.SecretSetParams](params)
+		return hostkit.SecretGetResult{Value: v, Found: ok}, nil
+	case hostkit.MethodSecretSet:
+		p, err := decode[hostkit.SecretSetParams](params)
 		if err != nil {
 			return nil, err
 		}
@@ -461,8 +462,8 @@ func (h *Host) secret(method string, params json.RawMessage) (any, error) {
 		}
 		h.storeSecret(p.Key, p.Value)
 		return struct{}{}, nil
-	case pluginsdk.MethodSecretDelete:
-		p, err := decode[pluginsdk.SecretKeyParams](params)
+	case hostkit.MethodSecretDelete:
+		p, err := decode[hostkit.SecretKeyParams](params)
 		if err != nil {
 			return nil, err
 		}
@@ -493,15 +494,15 @@ func (h *Host) secret(method string, params json.RawMessage) (any, error) {
 
 func (h *Host) notify(_ context.Context, method string, params json.RawMessage) {
 	switch method {
-	case pluginsdk.MethodLog:
+	case hostkit.MethodLog:
 		if p, err := decode[pluginsdk.LogParams](params); err == nil {
 			h.record(func() { h.logs = append(h.logs, p) })
 		}
-	case pluginsdk.MethodViewToast:
+	case hostkit.MethodViewToast:
 		if p, err := decode[pluginsdk.ToastParams](params); err == nil {
 			h.record(func() { h.toasts = append(h.toasts, p) })
 		}
-	case pluginsdk.MethodContextSet:
+	case hostkit.MethodContextSet:
 		if p, err := decode[pluginsdk.ContextParams](params); err == nil {
 			h.record(func() { h.contexts = append(h.contexts, p) })
 		}

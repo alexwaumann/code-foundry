@@ -1,4 +1,4 @@
-package pluginsdk
+package publicvalue
 
 import "regexp"
 

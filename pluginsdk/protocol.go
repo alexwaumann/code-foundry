@@ -8,119 +8,14 @@ import (
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
-// Host → plugin methods.
-const (
-	// MethodInitialize (request, 5 s): InitializeParams → InitializeResult.
-	MethodInitialize = "initialize"
-	// MethodInitialized (notification): the plugin is running; Plugin.Init runs now.
-	MethodInitialized = "initialized"
-	// MethodCommandInvoke (request, the command's timeout): CommandRequest → CommandResult.
-	MethodCommandInvoke = "command/invoke"
-	// MethodPing (request, every 30 s, 5 s): {} → {}. Two misses and the host restarts it.
-	MethodPing = "ping"
-	// MethodShutdown (request, 2 s): {} → {}. The plugin then exits; the host closes
-	// stdin and signals the process group if it does not.
-	MethodShutdown = "shutdown"
-	// MethodSurfaceOpen (request, 5 s): SurfaceOpen → {}. The first viewer of an
-	// instance opens it; the plugin then sends its view with view/update (within 10 s,
-	// or the host shows "not responding"). A view/update sent before the answer counts.
-	MethodSurfaceOpen = "surface/open"
-	// MethodSurfaceVisibility (notification): SurfaceVisibility, when the instance's
-	// viewers go from none to some (true, also right after open) and back (false). A
-	// hidden instance may stop polling.
-	MethodSurfaceVisibility = "surface/visibility"
-	// MethodSurfaceClose (notification): SurfaceClose, after the instance had no viewer
-	// for the host's grace (10 minutes), at once when its thread or project went away or
-	// its when clause stopped holding (SurfaceClose.Reason says which).
-	MethodSurfaceClose = "surface/close"
-	// MethodSurfaceAct (request, 10 s): SurfaceAct → {}. An error's message is shown to
-	// the user.
-	MethodSurfaceAct = "surface/act"
-	// MethodTerminalExited (notification): TerminalExited, when the process of one of the
-	// plugin's terminals exits (Plugin.OnTerminalExit). The terminal stays, its screen
-	// readable with terminal/read, until the plugin closes it.
-	MethodTerminalExited = "terminal/exited"
-	// MethodSecretChanged (notification): SecretChanged, when one of the plugin's secrets was
-	// saved or deleted by the user (Plugin.OnSecretChanged): in the credential editor of one of
-	// its pages, with `plugin secrets delete` or in Settings. Not sent for the plugin's own secret/set and
-	// secret/delete.
-	MethodSecretChanged = "secret/changed"
-)
-
 // SecretChanged is secret/changed's params: which secret has another value, or none.
 type SecretChanged struct {
+	// Key is the secret's name.
 	Key string `json:"key"`
 	// Deleted: the secret is gone. Left out when it was saved: read the new value with
 	// secret/get.
 	Deleted bool `json:"deleted,omitempty"`
 }
-
-// Plugin → host methods.
-const (
-	// MethodHostInvoke (request): InvokeParams → InvokeResult. Any command but the
-	// plugin management ones.
-	MethodHostInvoke = "host/invoke"
-	// MethodLog (notification): LogParams, into the plugin's log.
-	MethodLog = "log"
-	// MethodSecretGet, MethodSecretSet, MethodSecretDelete, MethodSecretList (requests)
-	// reach the plugin's own Keychain namespace. The first three of these constants reach
-	// another plugin's secret, once the user has allowed this plugin that operation on it.
-	MethodSecretGet    = "secret/get"
-	MethodSecretSet    = "secret/set"
-	MethodSecretDelete = "secret/delete"
-	MethodSecretList   = "secret/list"
-	// A method that the host does not know answers CodeMethodNotFound.
-	//
-	// MethodViewUpdate (request): ViewUpdateParams → ViewUpdateResult. The whole Page
-	// of an open instance; the host validates it (an invalid page is refused with
-	// CodeInvalidParams naming the problem, and the previous one stays), numbers it,
-	// and coalesces bursts. Sent as a notification it works too, but a refusal then
-	// only reaches the plugin's log.
-	MethodViewUpdate = "view/update"
-	// MethodViewToast (notification): ToastParams, at most one a second.
-	MethodViewToast = "view/toast"
-	// MethodContextSet (notification): ContextParams, a predicate fact
-	// <plugin>.<key> (global, or for one thread or project) the host's when clauses
-	// read. A null value removes it. Facts last until the plugin process ends.
-	MethodContextSet = "context/set"
-	// MethodSetEnvironment (request): Environment → EnvironmentResult
-	// (Host.SetEnvironment).
-	MethodSetEnvironment = "session/setEnvironment"
-	// Plugin threads: Claude threads the plugin owns, hidden from the user's thread list.
-	//
-	// MethodThreadCreate (request): ThreadCreateParams → ThreadCreateResult.
-	MethodThreadCreate = "thread/create"
-	// MethodThreadSend (request): ThreadSendParams → {}. Starts the thread's Claude when
-	// it is stopped, like any message.
-	MethodThreadSend = "thread/send"
-	// MethodThreadArchive (request): ThreadRef → {}.
-	MethodThreadArchive = "thread/archive"
-	// MethodThreadList (request): {} → []PluginThread, the plugin's own threads, oldest
-	// first.
-	MethodThreadList = "thread/list"
-	// Plugin terminals.
-	//
-	// MethodTerminalCreate (request): TerminalCreateParams → TerminalCreateResult.
-	MethodTerminalCreate = "terminal/create"
-	// MethodTerminalClose (request): TerminalRef → {}. Kills it (SIGHUP, then SIGKILL)
-	// and forgets it.
-	MethodTerminalClose = "terminal/close"
-	// MethodTerminalList (request): {} → []PluginTerminal, the plugin's own terminals.
-	MethodTerminalList = "terminal/list"
-	// MethodTerminalRead (request): TerminalReadParams → TerminalReadResult, the plain
-	// text on one of its terminals' screen, with Scrollback the history above it too.
-	MethodTerminalRead = "terminal/read"
-)
-
-// Environment variables the host sets in a plugin's process.
-const (
-	// EnvPlugin is the plugin's name.
-	EnvPlugin = "CODE_FOUNDRY_PLUGIN"
-	// EnvPluginDir is the package directory (also the process's working directory).
-	EnvPluginDir = "CODE_FOUNDRY_PLUGIN_DIR"
-	// EnvPluginData is the plugin's own state directory (0700), kept across updates.
-	EnvPluginData = "CODE_FOUNDRY_PLUGIN_DATA"
-)
 
 // UiContext is what the user was looking at when a command ran or a surface opened. A
 // command invoked from the CLI carries its --context-* flags.
@@ -134,50 +29,32 @@ type UiContext struct {
 	// resolved, so WorktreePath need not be a prefix of Path.
 	PathInWorktree string `json:"pathInWorktree,omitempty"`
 	// The stable target of an item or pull request surface, independent of selection.
-	Item         string `json:"item,omitempty"`
-	Repo         string `json:"repo,omitempty"`
-	Number       int32  `json:"number,omitempty"`
-	ThreadID     string `json:"threadId,omitempty"`
-	ProjectID    string `json:"projectId,omitempty"`
+	Item string `json:"item,omitempty"`
+	// Repo and Number are the pull request's, Repo as owner/name.
+	Repo string `json:"repo,omitempty"`
+	// Number is the pull request's in Repo.
+	Number int32 `json:"number,omitempty"`
+	// ThreadID is the thread the user was in, "" for none.
+	ThreadID string `json:"threadId,omitempty"`
+	// ProjectID is the project of that thread or tab.
+	ProjectID string `json:"projectId,omitempty"`
+	// WorktreePath is the checkout's folder, an absolute path.
 	WorktreePath string `json:"worktreePath,omitempty"`
-	TerminalID   string `json:"terminalId,omitempty"`
-	WorkspaceID  string `json:"workspaceId,omitempty"`
-}
-
-// HostInfo is the host half of InitializeParams.
-type HostInfo struct {
-	Version      string   `json:"version"`
-	Capabilities []string `json:"capabilities"`
-}
-
-// PluginInfo is what the host tells the plugin about itself.
-type PluginInfo struct {
-	Name    string `json:"name"`
-	Dir     string `json:"dir"`
-	DataDir string `json:"dataDir"`
-	Dev     bool   `json:"dev,omitempty"`
-}
-
-// InitializeParams opens the session.
-type InitializeParams struct {
-	// Protocol is ProtocolVersion, which the plugin answers with its own.
-	Protocol int        `json:"protocol"`
-	Host     HostInfo   `json:"host"`
-	Plugin   PluginInfo `json:"plugin"`
-}
-
-// InitializeResult is the plugin's answer.
-type InitializeResult struct {
-	Protocol int `json:"protocol"`
+	// TerminalID is the terminal the user was in.
+	TerminalID string `json:"terminalId,omitempty"`
+	// WorkspaceID is the thread's workspace.
+	WorkspaceID string `json:"workspaceId,omitempty"`
 }
 
 // CommandRequest is command/invoke's params: one of the manifest's commands with its
 // validated args (as strings, defaults applied) and the caller's context.
 type CommandRequest struct {
 	// Command is the manifest name ("greet"), without the plugin.<name>. prefix.
-	Command string            `json:"command"`
-	Args    map[string]string `json:"args,omitempty"`
-	Context UiContext         `json:"context"`
+	Command string `json:"command"`
+	// Args are the arguments by name. Arg reads one.
+	Args map[string]string `json:"args,omitempty"`
+	// Context is what the caller was looking at.
+	Context UiContext `json:"context"`
 }
 
 // Arg returns an argument's value, "" when absent.
@@ -187,16 +64,22 @@ func (r CommandRequest) Arg(name string) string { return r.Args[name] }
 // the palette; JSON is printed by the CLI with --json; a non-zero ExitCode is the CLI's
 // exit status.
 type CommandResult struct {
-	Message  string          `json:"message,omitempty"`
-	JSON     json.RawMessage `json:"json,omitempty"`
-	ExitCode int             `json:"exitCode,omitempty"`
+	// Message is what the CLI prints and the palette shows as a toast.
+	Message string `json:"message,omitempty"`
+	// JSON is what the CLI prints with --json.
+	JSON json.RawMessage `json:"json,omitempty"`
+	// ExitCode is the CLI's exit status.
+	ExitCode int `json:"exitCode,omitempty"`
 }
 
 // InvokeParams is host/invoke's params.
 type InvokeParams struct {
-	Command string            `json:"command"`
-	Args    map[string]string `json:"args,omitempty"`
-	Context UiContext         `json:"context"`
+	// Command is the command's whole name ("thread.send").
+	Command string `json:"command"`
+	// Args are its arguments by name, as the CLI's flags have them.
+	Args map[string]string `json:"args,omitempty"`
+	// Context is where it runs: what fills the arguments that are left out, such as the thread.
+	Context UiContext `json:"context"`
 	// Confirm says what happens to the question of a command that asks the user first.
 	// Left out, it is ConfirmNever.
 	Confirm Confirm `json:"confirm,omitempty"`
@@ -243,14 +126,17 @@ type AskedResult struct {
 
 // LogParams is the log notification's params.
 type LogParams struct {
+	// Level is how serious the line is.
 	Level pageapi.PluginLogLevel `json:"level"`
-	Msg   string                 `json:"msg"`
-	Attrs map[string]any         `json:"attrs,omitempty"`
+	// Msg is the line's text.
+	Msg string `json:"msg"`
+	// Attrs are the line's attributes by name, those of a group with its name and a dot before.
+	Attrs map[string]any `json:"attrs,omitempty"`
 }
 
 // UnmarshalJSON decodes numbers in Attrs as json.Number, so an integer attr (a run id)
 // prints as written ("39128319017"), never as a float ("3.9128319017e+10"). A member that no
-// field names is an error, as CheckParams has it for every method.
+// field names is an error, as in the params of every method.
 func (p *LogParams) UnmarshalJSON(b []byte) error {
 	type plain LogParams
 	d := json.NewDecoder(bytes.NewReader(b))
@@ -264,35 +150,24 @@ func (p *LogParams) UnmarshalJSON(b []byte) error {
 	return nil
 }
 
-// SecretKeyParams names one secret.
-type SecretKeyParams struct {
-	Key string `json:"key"`
-}
-
-// SecretSetParams stores a secret.
-type SecretSetParams struct {
-	Key   string `json:"key"`
-	Value string `json:"value"`
-}
-
-// SecretGetResult is secret/get's answer.
-type SecretGetResult struct {
-	Value string `json:"value,omitempty"`
-	Found bool   `json:"found"`
-}
-
 // SecretInfo is one stored secret's name and when it was set; never its value.
 type SecretInfo struct {
-	ServiceOrigin string    `json:"serviceOrigin,omitempty"`
-	Key           string    `json:"key"`
-	UpdatedAt     time.Time `json:"updatedAt"`
+	// ServiceOrigin is the origin ("https://api.acme.dev") that the user connected it to: a
+	// page's credential.fetch sends it nowhere else. Left out for any other secret.
+	ServiceOrigin string `json:"serviceOrigin,omitempty"`
+	// Key is the secret's name.
+	Key string `json:"key"`
+	// UpdatedAt is when it was last saved.
+	UpdatedAt time.Time `json:"updatedAt"`
 }
 
 // ContextParams is context/set's params: a predicate key under "<plugin>.", global or
 // for one thread or project.
 type ContextParams struct {
-	Key   string `json:"key"`
-	Value any    `json:"value"`
+	// Key is the fact's name without the plugin's: "phase" is <plugin>.phase in a when clause.
+	Key string `json:"key"`
+	// Value is a string, a bool, a number, a list of those, or nil, which removes the fact.
+	Value any `json:"value"`
 	// Thread is the id of the thread the fact is for.
 	Thread string `json:"thread,omitempty"`
 	// Project is the id of the project the fact is for.
@@ -302,9 +177,12 @@ type ContextParams struct {
 // Environment is the plugin's contribution to new Claude sessions: env, PATH entries
 // and --add-dir directories.
 type Environment struct {
-	Env         map[string]string `json:"env,omitempty"`
-	PathPrepend []string          `json:"pathPrepend,omitempty"`
-	AddDirs     []string          `json:"addDirs,omitempty"`
+	// Env are the variables by name. Some names are the host's or not allowed (SetEnvironment).
+	Env map[string]string `json:"env,omitempty"`
+	// PathPrepend are folders that go before the PATH's own, "~/" expanded.
+	PathPrepend []string `json:"pathPrepend,omitempty"`
+	// AddDirs are folders that Claude may work in besides its own (--add-dir), "~/" expanded.
+	AddDirs []string `json:"addDirs,omitempty"`
 	// Scope says which threads get it. Left out: every thread, with or without a project.
 	Scope *EnvironmentScope `json:"scope,omitempty"`
 }
@@ -320,8 +198,10 @@ type EnvironmentScope struct {
 
 // EnvironmentResult is session/setEnvironment's answer.
 type EnvironmentResult struct {
-	Applied bool     `json:"applied"`
-	Issues  []string `json:"issues"`
+	// Applied: the environment is set, without what Issues names.
+	Applied bool `json:"applied"`
+	// Issues say what was left out, and why.
+	Issues []string `json:"issues"`
 }
 
 // ToastLevel is how a toast looks.
@@ -333,16 +213,22 @@ func (ToastLevel) Values() []string {
 
 // The values of ToastLevel.
 const (
+	// ToastSuccess: something the user asked for is done.
 	ToastSuccess ToastLevel = "success"
-	ToastInfo    ToastLevel = "info"
+	// ToastInfo: something to know.
+	ToastInfo ToastLevel = "info"
+	// ToastWarning: something that may need the user.
 	ToastWarning ToastLevel = "warning"
-	ToastError   ToastLevel = "error"
+	// ToastError: something failed.
+	ToastError ToastLevel = "error"
 )
 
 // ToastParams is view/toast's params.
 type ToastParams struct {
-	Instance string     `json:"instance,omitempty"`
-	Level    ToastLevel `json:"level"`
+	// Instance is the surface instance that it is about, if there is one.
+	Instance string `json:"instance,omitempty"`
+	// Level is how it looks.
+	Level ToastLevel `json:"level"`
 	// Text is the toast's title: short ("Note saved", "Build #42 queued again").
 	Text string `json:"text"`
 	// Description is optional detail under the title.
@@ -351,24 +237,23 @@ type ToastParams struct {
 
 // SurfaceOpen is surface/open's params.
 type SurfaceOpen struct {
-	Instance string    `json:"instance"`
-	Surface  string    `json:"surface"`
-	Context  UiContext `json:"context"`
+	// Instance is the host's id of what opens: Host.UpdatePage takes it.
+	Instance string `json:"instance"`
+	// Surface is the surface's id in the manifest (SurfaceSpec.ID).
+	Surface string `json:"surface"`
+	// Context is what it opens for: the thread, project or pull request of its scope.
+	Context UiContext `json:"context"`
 	// Facts are those the when clause read, as they were then. A pr.checks list may lack some
 	// of the checks: read the pr.checks operation, which says so, to tell that one is absent.
 	Facts map[string]json.RawMessage `json:"facts,omitempty"`
 }
 
-// SurfaceVisibility is surface/visibility's params.
-type SurfaceVisibility struct {
-	Instance string `json:"instance"`
-	Visible  bool   `json:"visible"`
-}
-
 // SurfaceClose is surface/close's params.
 type SurfaceClose struct {
-	Instance string      `json:"instance"`
-	Reason   CloseReason `json:"reason,omitempty"`
+	// Instance is what closes.
+	Instance string `json:"instance"`
+	// Reason says why.
+	Reason CloseReason `json:"reason,omitempty"`
 }
 
 // CloseReason says why a surface instance closed (Surface.Close). A plugin's state for
@@ -401,6 +286,7 @@ const (
 
 // SurfaceAct is surface/act's params: the user ran one of the page's actions.
 type SurfaceAct struct {
+	// Instance is the surface instance the user acted in.
 	Instance string `json:"instance"`
 	// Context is what the panel the user acted in shows: its thread (and that thread's
 	// project, worktree, workspace), or its project. A shared instance (scope pr,
@@ -411,18 +297,6 @@ type SurfaceAct struct {
 	Version uint64 `json:"version"`
 	// Name is the PageAction's.
 	Name string `json:"name"`
-}
-
-// ViewUpdateParams is view/update's params.
-type ViewUpdateParams struct {
-	Instance string `json:"instance"`
-	// View is the Page.
-	View json.RawMessage `json:"view"`
-}
-
-// ViewUpdateResult answers view/update: the instance's revision.
-type ViewUpdateResult struct {
-	Version uint64 `json:"version"`
 }
 
 // ThreadCreateParams is thread/create's params: a Claude thread the plugin owns (hidden
@@ -447,7 +321,8 @@ type ThreadCreateParams struct {
 	Env map[string]string `json:"env,omitempty"`
 	// Model and Effort default to the user's settings (threads.default_model,
 	// threads.default_effort).
-	Model  string `json:"model,omitempty"`
+	Model string `json:"model,omitempty"`
+	// Effort is Claude's effort level.
 	Effort string `json:"effort,omitempty"`
 	// PermissionMode is PermissionModeSupervised (asks before edits and commands;
 	// read-only ones run unasked), PermissionModeAcceptEdits (file edits allowed) or
@@ -460,44 +335,58 @@ type ThreadCreateParams struct {
 
 // ThreadCreateParams.PermissionMode values.
 const (
-	PermissionModeSupervised  pageapi.PermissionMode = "supervised"
+	// PermissionModeSupervised asks before edits and commands; read-only ones run unasked.
+	PermissionModeSupervised pageapi.PermissionMode = "supervised"
+	// PermissionModeAcceptEdits allows edits of files and asks before commands.
 	PermissionModeAcceptEdits pageapi.PermissionMode = "accept-edits"
-	PermissionModeAuto        pageapi.PermissionMode = "auto"
+	// PermissionModeAuto is Claude's auto mode, and what a thread without a mode has.
+	PermissionModeAuto pageapi.PermissionMode = "auto"
 )
 
 // ThreadCreateResult is thread/create's answer.
 type ThreadCreateResult struct {
+	// ThreadID is the new thread's id.
 	ThreadID string `json:"threadId"`
 }
 
 // ThreadSendParams is thread/send's params.
 type ThreadSendParams struct {
 	// ID is the thread's.
-	ID   string `json:"id"`
+	ID string `json:"id"`
+	// Text is the message.
 	Text string `json:"text"`
 }
 
 // ThreadRef names one of the plugin's threads.
 type ThreadRef struct {
+	// ID is the thread's.
 	ID string `json:"id"`
 }
 
 // PluginThread is one of the plugin's threads (thread/list).
 type PluginThread struct {
-	ID        string `json:"id"`
-	Name      string `json:"name"`
-	Cwd       string `json:"cwd"`
+	// ID is the thread's.
+	ID string `json:"id"`
+	// Name is what it is called (ThreadCreateParams.Name).
+	Name string `json:"name"`
+	// Cwd is where its Claude runs.
+	Cwd string `json:"cwd"`
+	// ProjectID is the id of its project, left out without one.
 	ProjectID string `json:"projectId,omitempty"`
-	Model     string `json:"model"`
-	Effort    string `json:"effort,omitempty"`
+	// Model is the model that it uses.
+	Model string `json:"model"`
+	// Effort is its effort level.
+	Effort string `json:"effort,omitempty"`
 	// State is Claude's process (disconnected: stopped, and the next message starts it).
 	// Left out while the app does not know it.
 	State pageapi.ThreadState `json:"state,omitempty"`
 	// Status is what the thread does (attention: a question, a permission prompt or a
 	// finished turn). Left out while the app does not know it.
-	Status    pageapi.ThreadStatus `json:"status,omitempty"`
-	Archived  bool                 `json:"archived,omitempty"`
-	CreatedAt time.Time            `json:"createdAt"`
+	Status pageapi.ThreadStatus `json:"status,omitempty"`
+	// Archived: it is archived, and its Claude is stopped (Host.ArchiveThread).
+	Archived bool `json:"archived,omitempty"`
+	// CreatedAt is when the plugin made it.
+	CreatedAt time.Time `json:"createdAt"`
 	// CostUSD is what the thread has cost so far, as costUsd of the thread.get page
 	// operation: US dollars at the prices of the Claude API. Left out when there is nothing
 	// it could price.
@@ -520,26 +409,33 @@ type TerminalCreateParams struct {
 
 // TerminalCreateResult is terminal/create's answer.
 type TerminalCreateResult struct {
+	// TerminalID is the new terminal's id.
 	TerminalID string `json:"terminalId"`
 }
 
 // TerminalRef names one of the plugin's terminals.
 type TerminalRef struct {
+	// ID is the terminal's.
 	ID string `json:"id"`
 }
 
 // PluginTerminal is one of the plugin's terminals (terminal/list).
 type PluginTerminal struct {
-	ID   string   `json:"id"`
-	Name string   `json:"name"`
+	// ID is the terminal's.
+	ID string `json:"id"`
+	// Name is what it is called (TerminalCreateParams.Name).
+	Name string `json:"name"`
+	// Argv is its program and the program's arguments.
 	Argv []string `json:"argv"`
-	Cwd  string   `json:"cwd"`
+	// Cwd is the folder that the program was started in.
+	Cwd string `json:"cwd"`
 	// State says whether its program runs. An exited terminal stays (its output readable)
 	// until the plugin closes it.
 	State pageapi.TerminalState `json:"state"`
 	// ExitCode is what its program exited with, once it has: 128 and the signal's number
 	// for one that a signal ended.
-	ExitCode  *int      `json:"exitCode,omitempty"`
+	ExitCode *int `json:"exitCode,omitempty"`
+	// StartedAt is when it was started.
 	StartedAt time.Time `json:"startedAt"`
 }
 
@@ -548,9 +444,11 @@ type PluginTerminal struct {
 // screen too (MaxBytes 0: 1 MiB; at most 1 MiB).
 type TerminalReadParams struct {
 	// ID is the terminal's.
-	ID         string `json:"id"`
-	MaxBytes   int    `json:"maxBytes,omitempty"`
-	Scrollback bool   `json:"scrollback,omitempty"`
+	ID string `json:"id"`
+	// MaxBytes is how much text is wanted at most, 0 for the default.
+	MaxBytes int `json:"maxBytes,omitempty"`
+	// Scrollback: also the history above the screen.
+	Scrollback bool `json:"scrollback,omitempty"`
 }
 
 // TerminalReadResult is terminal/read's answer: the terminal's screen (its rows, not the
@@ -563,14 +461,19 @@ type TerminalReadParams struct {
 // default, the scrollback rows setting) and the screen below it, oldest line first, a
 // soft-wrapped line as one line.
 type TerminalReadResult struct {
-	Text      string `json:"text"`
-	Truncated bool   `json:"truncated,omitempty"`
-	Lines     int    `json:"lines"`
+	// Text is what the terminal shows.
+	Text string `json:"text"`
+	// Truncated: there was more before Text.
+	Truncated bool `json:"truncated,omitempty"`
+	// Lines is how many lines Text has.
+	Lines int `json:"lines"`
 }
 
 // TerminalExited is terminal/exited's params. ExitCode is the process's exit status,
 // 128+n when signal n killed it.
 type TerminalExited struct {
+	// TerminalID is the terminal's id.
 	TerminalID string `json:"terminalId"`
-	ExitCode   int    `json:"exitCode"`
+	// ExitCode is the process's exit status.
+	ExitCode int `json:"exitCode"`
 }

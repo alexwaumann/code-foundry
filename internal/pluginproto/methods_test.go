@@ -1,4 +1,4 @@
-package pluginsdk
+package pluginproto
 
 import (
 	"encoding/json"
@@ -13,12 +13,14 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/alexwaumann/code-foundry/pluginsdk/unstable/hostkit"
 )
 
-// TestMethodsDeclared holds Methods to the Method constants: a method without its types
+// TestMethodsDeclared holds Methods to the Method constants of hostkit: a method without its types
 // in the table is one whose names nobody checks.
 func TestMethodsDeclared(t *testing.T) {
-	files, err := filepath.Glob("*.go")
+	files, err := filepath.Glob("../../pluginsdk/unstable/hostkit/*.go")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -71,8 +73,8 @@ func TestCheckParams(t *testing.T) {
 	refused := func(t *testing.T, method, params, member string) {
 		t.Helper()
 		err := CheckParams(method, json.RawMessage(params))
-		var rpc *Error
-		if !errors.As(err, &rpc) || rpc.Code != CodeInvalidParams || !strings.Contains(rpc.Message, member) {
+		var rpc *hostkit.Error
+		if !errors.As(err, &rpc) || rpc.Code != hostkit.CodeInvalidParams || !strings.Contains(rpc.Message, member) {
 			t.Errorf("%s %s: %v", method, params, err)
 		}
 	}
@@ -118,12 +120,12 @@ func TestCheckParams(t *testing.T) {
 			}
 		})
 	}
-	refused(t, MethodContextSet, `{"key":"phase","threadId":"t-1"}`, `"threadId"`)
-	refused(t, MethodThreadCreate, `{"name":"Fix","projectId":"p-1"}`, `"projectId"`)
-	refused(t, MethodLog, `{"level":"info","msg":"hi","message":"hi"}`, `"message"`)
-	refused(t, MethodThreadCreate, `{"name":7}`, "name")
-	var rpc *Error
-	if err := CheckParams("thread/make", nil); !errors.As(err, &rpc) || rpc.Code != CodeMethodNotFound {
+	refused(t, hostkit.MethodContextSet, `{"key":"phase","threadId":"t-1"}`, `"threadId"`)
+	refused(t, hostkit.MethodThreadCreate, `{"name":"Fix","projectId":"p-1"}`, `"projectId"`)
+	refused(t, hostkit.MethodLog, `{"level":"info","msg":"hi","message":"hi"}`, `"message"`)
+	refused(t, hostkit.MethodThreadCreate, `{"name":7}`, "name")
+	var rpc *hostkit.Error
+	if err := CheckParams("thread/make", nil); !errors.As(err, &rpc) || rpc.Code != hostkit.CodeMethodNotFound {
 		t.Errorf("an unknown method: %v", err)
 	}
 }

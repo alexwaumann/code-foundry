@@ -10,6 +10,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/alexwaumann/code-foundry/pluginsdk"
+	"github.com/alexwaumann/code-foundry/pluginsdk/unstable/hostkit"
 )
 
 // Wake sources (pluginsdk/wake.go): the test subscribes like an agent's thread would
@@ -49,7 +50,7 @@ func (h *Host) SubscribeWakeWith(sub pluginsdk.WakeSubscription) (string, error)
 		h.wakes.subs = slices.DeleteFunc(h.wakes.subs, func(s pluginsdk.WakeSubscription) bool { return s.ID == sub.ID })
 		h.wakes.subs = append(h.wakes.subs, sub)
 	})
-	return sub.ID, h.conn.Notify(pluginsdk.MethodWakeSubscribed, sub)
+	return sub.ID, h.conn.Notify(hostkit.MethodWakeSubscribed, sub)
 }
 
 // rearmWakes replays subs as the host does after initialized: each with Rearm, then
@@ -61,7 +62,7 @@ func (h *Host) rearmWakes(subs []pluginsdk.WakeSubscription) error {
 			return err
 		}
 	}
-	return h.conn.Notify(pluginsdk.MethodWakeArmed, pluginsdk.WakeArmed{Count: len(subs)})
+	return h.conn.Notify(hostkit.MethodWakeArmed, pluginsdk.WakeArmed{Count: len(subs)})
 }
 
 // UnsubscribeWake removes a subscription and sends wake/unsubscribed.
@@ -76,7 +77,7 @@ func (h *Host) UnsubscribeWake(id string) error {
 			return false
 		})
 	})
-	return h.conn.Notify(pluginsdk.MethodWakeUnsubscribed, pluginsdk.WakeUnsubscribed{ID: id, Source: source})
+	return h.conn.Notify(hostkit.MethodWakeUnsubscribed, pluginsdk.WakeUnsubscribed{ID: id, Source: source})
 }
 
 // WakeSubscriptions returns the live subscriptions.
@@ -103,7 +104,7 @@ func (h *Host) WakeDelivered() []int {
 }
 
 func (h *Host) handleWakes(_ context.Context, method string, params json.RawMessage) (any, bool, error) {
-	if method != pluginsdk.MethodWakeFire {
+	if method != hostkit.MethodWakeFire {
 		return nil, false, nil
 	}
 	sent, err := decode[struct {
@@ -130,7 +131,7 @@ func (h *Host) handleWakes(_ context.Context, method string, params json.RawMess
 	var gone []pluginsdk.WakeSubscription
 	h.record(func() {
 		h.wakes.subs = slices.DeleteFunc(h.wakes.subs, func(s pluginsdk.WakeSubscription) bool {
-			if s.Source != f.Source || !pluginsdk.MatchWake(s.Args, f.Match) {
+			if s.Source != f.Source || !hostkit.MatchWake(s.Args, f.Match) {
 				return false
 			}
 			n++
@@ -143,7 +144,7 @@ func (h *Host) handleWakes(_ context.Context, method string, params json.RawMess
 		h.wakes.sent = append(h.wakes.sent, n)
 	})
 	for _, s := range gone {
-		_ = h.conn.Notify(pluginsdk.MethodWakeUnsubscribed, pluginsdk.WakeUnsubscribed{ID: s.ID, Source: s.Source})
+		_ = h.conn.Notify(hostkit.MethodWakeUnsubscribed, pluginsdk.WakeUnsubscribed{ID: s.ID, Source: s.Source})
 	}
 	return pluginsdk.WakeFireResult{Delivered: n, Notification: h.routeFireNote(f.Notification, n)}, true, nil
 }
@@ -172,7 +173,7 @@ func (h *Host) checkFire(f pluginsdk.WakeFire, payload json.RawMessage) error {
 		return pluginsdk.NewError(pluginsdk.CodeNotFound, "wake/fire: plugin.json declares no wake source %q", f.Source)
 	}
 	for k := range f.Match {
-		if _, ok := h.opts.Wakes[i].Arg(k); !ok {
+		if !slices.ContainsFunc(h.opts.Wakes[i].Args, func(a pluginsdk.WakeArgSpec) bool { return a.Name == k }) {
 			return invalid("wake source %s has no arg %q", f.Source, k)
 		}
 	}

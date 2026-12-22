@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"github.com/alexwaumann/code-foundry/pluginsdk"
-	"github.com/alexwaumann/code-foundry/pluginsdk/pack"
+	"github.com/alexwaumann/code-foundry/pluginsdk/unstable/pack"
 )
 
 // One immutable copy of the public files per enabled installation. The actor
@@ -52,7 +52,7 @@ func (a *actor) runFrontend(info spawnInfo) error {
 // keepsBackgroundTabs reports whether the manifest declares that its pages keep running
 // while hidden.
 func keepsBackgroundTabs(m pluginsdk.Manifest) bool {
-	return m.FrontendOnly() && m.Background
+	return frontendOnly(m) && m.Background
 }
 
 // BackgroundTabs reports whether the plugin's open tabs keep running while hidden.
@@ -102,7 +102,7 @@ func (in *instance) openFrontend(pkg *frontendPackage) {
 	spec := m.Surfaces[i]
 	contextJSON, _ := json.Marshal(in.pctx)
 	pg := &FrontendPage{PackageSession: pkg.pageSession, BackgroundOwner: pkg.backgroundOwner, owner: pkg, Entry: spec.Entry, Files: pkg.files, Context: contextJSON}
-	v := &pluginsdk.Page{Key: in.surfaceID, Title: spec.Title, Summary: m.DisplayNameOr() + " " + m.Version}
+	v := &pluginsdk.Page{Key: in.surfaceID, Title: spec.Title, Summary: displayName(m) + " " + m.Version}
 	in.version++
 	in.forgetPageErrorsLocked()
 	in.viewJSON, _ = json.Marshal(v)

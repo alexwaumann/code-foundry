@@ -18,6 +18,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/bus"
 	"github.com/alexwaumann/code-foundry/internal/fsx"
 	"github.com/alexwaumann/code-foundry/pluginsdk"
+	"github.com/alexwaumann/code-foundry/pluginsdk/unstable/hostkit"
 )
 
 // The session environment hook (session/setEnvironment;
@@ -154,7 +155,7 @@ type envState struct {
 }
 
 func init() {
-	hostMethods[pluginsdk.MethodSetEnvironment] = (*actor).setEnvironment
+	hostMethods[hostkit.MethodSetEnvironment] = (*actor).setEnvironment
 }
 
 // expandHome turns a leading "~/" into home.
@@ -291,7 +292,7 @@ func resolve(envs []Environment) []Environment {
 
 // setEnvironment serves session/setEnvironment.
 func (a *actor) setEnvironment(ctx context.Context, params json.RawMessage) (any, error) {
-	in, err := decodeParams[pluginsdk.Environment](pluginsdk.MethodSetEnvironment, params)
+	in, err := decodeParams[pluginsdk.Environment](hostkit.MethodSetEnvironment, params)
 	if err != nil {
 		return nil, err
 	}
@@ -410,7 +411,7 @@ func (m *Manager) resolved() []Environment {
 	m.env.mu.Lock()
 	var envs []Environment
 	for name, e := range m.env.byID {
-		if p, ok := snap.Plugin(name); ok && p.Enabled && p.NeedsUpdate == "" && !p.Manifest.FrontendOnly() {
+		if p, ok := snap.Plugin(name); ok && p.Enabled && p.NeedsUpdate == "" && !frontendOnly(p.Manifest) {
 			envs = append(envs, e)
 		}
 	}

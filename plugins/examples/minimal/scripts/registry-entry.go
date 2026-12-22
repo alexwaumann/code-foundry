@@ -11,6 +11,7 @@ package main
 
 import (
 	"bufio"
+	"cmp"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -67,7 +68,7 @@ func run(manifestPath, sumsPath, repo, out string) error {
 		return err
 	}
 	e := entry{
-		Name: m.Name, DisplayName: m.DisplayNameOr(), Description: m.Description, Repo: repo,
+		Name: m.Name, DisplayName: cmp.Or(m.DisplayName, m.Name), Description: m.Description, Repo: repo,
 		Version: m.Version, Protocol: m.Protocol, MinHostVersion: m.MinHostVersion,
 		Artifacts: map[string]artifact{},
 	}

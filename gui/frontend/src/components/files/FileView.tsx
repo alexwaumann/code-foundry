@@ -18,7 +18,7 @@ import { previewKindOf } from "./previews/registry";
 
 /**
  * A File tab's body: the app's own viewer (FileTab), or the page of the plugin chosen for it in
- * Settings (pluginsdk/view_role.go, role "file"). Nothing here waits for a plugin: without one
+ * Settings (pluginsdk/unstable/hostkit/view_role.go, role "file"). Nothing here waits for a plugin: without one
  * that is chosen and running, the viewer is drawn at once.
  *
  * Some files stay with the viewer whatever is chosen: one a thread asked the user to edit, one

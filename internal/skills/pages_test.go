@@ -133,7 +133,7 @@ func TestRenderPagesSkill(t *testing.T) {
 		}
 	}
 	errors := string(files[skills.Pages+"/reference/errors-and-limits.md"])
-	for _, code := range pageapi.ErrorCodes {
+	for _, code := range pageapi.ErrorCodes() {
 		if !strings.Contains(errors, "  - `"+string(code)+"`: ") {
 			t.Errorf("errors-and-limits.md does not say what to do on %s", code)
 		}

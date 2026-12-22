@@ -4,7 +4,7 @@
  * are the real ones; the other installed plugins' and the dev folders plugin.dev and a
  * folder install can link. Also what the daemon derives from a manifest: the consent text
  * (plugin.ConsentText), a wake source's subscribe line (WakeSubscribeLine) and a skill's name
- * (pluginsdk.SkillName).
+ * (pluginskills.SkillName).
  */
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { HOME } from "./filesystem";
@@ -58,7 +58,7 @@ export interface ManifestSurface {
   /** Empty: thread. */
   scope?: string;
   when?: string;
-  /** The view of the app it can draw, a role of pluginsdk/view_role.go. */
+  /** The view of the app it can draw, a role of pluginsdk/unstable/hostkit/view_role.go. */
   provides?: string;
 }
 
@@ -95,7 +95,7 @@ export interface ManifestSkill {
   description: string;
 }
 
-/** pluginsdk.SkillName: a folder named like the plugin is /<plugin>, any other /<plugin>-<folder>. */
+/** pluginskills.SkillName: a folder named like the plugin is /<plugin>, any other /<plugin>-<folder>. */
 export function skillName(plugin: string, folder: string): string {
   return folder === plugin ? plugin : `${plugin}-${folder}`;
 }
@@ -113,7 +113,7 @@ export function manifest(m: Partial<Manifest> & Pick<Manifest, "name" | "version
   };
 }
 
-/** Manifest.DisplayNameOr. */
+/** The display name, else the name. */
 export function displayName(m: Manifest): string {
   return m.displayName || m.name;
 }

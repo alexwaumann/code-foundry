@@ -23,7 +23,7 @@ func (WatchOp[A, R]) types(A) (r R) { return r }
 // Resource is the read called name, for a caller that has no page: a plugin's backend, or
 // somebody at the command line. They read and watch what a page does, except for the few
 // reads that only an open page has a use for. The error says why there is none to have, and
-// its code is Invalid: the same call fails again.
+// its code is Invalid: the same call fails again. Outside the promise: only the app uses it.
 func Resource(name string, watch bool) (Operation, error) {
 	op, ok := Lookup(name)
 	if !ok {
@@ -32,7 +32,7 @@ func Resource(name string, watch bool) (Operation, error) {
 	return op, op.CheckCaller(watch)
 }
 
-// Resources are all that Resource gives, by name.
+// Resources are all that Resource gives, by name. Outside the promise: only the app uses it.
 func Resources() []Operation {
 	var out []Operation
 	for _, op := range Operations() {

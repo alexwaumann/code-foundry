@@ -3,10 +3,10 @@
 {{cf.provenance}}
 
 `pluginsdk.Serve` implements all of this; read it to know what the host does and when.
-The method names are constants in `pluginsdk` (`MethodSurfaceOpen`, …) and every params
-and result type is a Go type there (`go doc github.com/alexwaumann/code-foundry/pluginsdk`);
-`pluginsdk.Methods()` lists each method with its direction and those types. Names follow the
-app's other public names: the one thing a call is about is `id` (`thread/send {id, text}`),
+The tables below have every method with its direction, what it takes and what it answers. What a
+plugin in Go sees of it is a type of `pluginsdk`
+(`go doc github.com/alexwaumann/code-foundry/pluginsdk`). Names follow the app's other public
+names: the one thing a call is about is `id` (`thread/send {id, text}`),
 another thing it names is named for what it is (`project`, `thread`), a record the host sends
 has ids (`threadId`), and a list that is always whole is an array.
 
@@ -80,7 +80,7 @@ nothing: the old process keeps running.
 
 | Method | Kind (timeout) | Params → result | SDK |
 |---|---|---|---|
-| `initialize` | request (5 s) | `InitializeParams` → `InitializeResult` | Serve |
+| `initialize` | request (5 s) | what the first step of the lifecycle shows | Serve |
 | `initialized` | notification | `{}` | `Plugin.Init` |
 | `ping` | request (5 s) | `{}` → `{}` | Serve |
 | `shutdown` | request (2 s) | `{}` → `{}` | `Plugin.Shutdown` |
@@ -127,8 +127,8 @@ first. An error from the factory or from `Act` is shown to the user
 | `notification/withdraw` | request | `{key}` → `{withdrawn}` | `WithdrawNotification` |
 
 What each does and its limits: `host-api.md`, `reads.md`, `wakes.md`, `owned.md`. A method this host does not
-serve answers -32601. The params have the members of their type in `pluginsdk.Methods()` and no
-others (`pluginsdk.CheckParams` is the check): a member that the type does not have, such as a
+serve answers -32601. The params have the members that the tables name and no
+others: any other member, such as a
 name from an earlier protocol, is refused, a request with -32602 and a notification dropped with
 a line in the plugin's log.
 
@@ -136,7 +136,7 @@ a line in the plugin's log.
 
 | Code | `pluginsdk` constant | Meaning |
 |---|---|---|
-| -32700, -32600 | `CodeParseError`, `CodeInvalidRequest` | malformed line or message |
+| -32600 | (none) | malformed message |
 | -32601 | `CodeMethodNotFound` | unknown method, or one this host does not serve |
 | -32602 | `CodeInvalidParams` | bad params, a member the method does not have among them; a refused page (the message names the problem); from a command: a bad argument (Connect `InvalidArgument`; the CLI prints it and exits 1) |
 | -32603 | `CodeInternal` | any other error, a panic |

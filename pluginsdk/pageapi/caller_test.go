@@ -121,7 +121,7 @@ func TestKeepsValue(t *testing.T) {
 		Invalid: false, NotFound: false, Changed: false, TooLarge: false, TooMany: false, Untrusted: false,
 		Unavailable: true, Timeout: true, Cancelled: true, Declined: true, Gesture: true, Failed: true,
 	}
-	for _, c := range ErrorCodes {
+	for _, c := range ErrorCodes() {
 		keeps, decided := want[c]
 		if !decided || c.KeepsValue() != keeps {
 			t.Errorf("%s: KeepsValue() = %v, want %v (decided: %v)", c, c.KeepsValue(), keeps, decided)

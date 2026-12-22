@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
+	"github.com/alexwaumann/code-foundry/pluginsdk/unstable/hostkit"
 )
 
 // Notifications: a plugin posts a notification to the bell
@@ -24,19 +25,14 @@ import (
 // notification only when no subscribed thread got the wake; a time-sensitive one is
 // raised either way.
 
-const (
-	// MethodNotificationPost (plugin → host request): Notification → NotifyResult.
-	MethodNotificationPost = "notification/post"
-	// MethodNotificationWithdraw (plugin → host request): NotificationWithdraw →
-	// NotificationWithdrawResult.
-	MethodNotificationWithdraw = "notification/withdraw"
-)
-
 // Notification levels (pageapi.NotificationLevel). There is no success level.
 const (
-	NotifyInfo    pageapi.NotificationLevel = "info"
+	// NotifyInfo is something to know, and the level of a notification without one.
+	NotifyInfo pageapi.NotificationLevel = "info"
+	// NotifyWarning is something that may need the user.
 	NotifyWarning pageapi.NotificationLevel = "warning"
-	NotifyError   pageapi.NotificationLevel = "error"
+	// NotifyError is something that failed.
+	NotifyError pageapi.NotificationLevel = "error"
 )
 
 // ActionKind is what a notification's button does.
@@ -61,11 +57,16 @@ const (
 
 // Notification limits (characters), as the host enforces them.
 const (
-	MaxNotificationKey     = 200
-	MaxNotificationTitle   = 120
-	MaxNotificationBody    = 1000
+	// MaxNotificationKey is the most characters of Notification.Key.
+	MaxNotificationKey = 200
+	// MaxNotificationTitle is the most characters of Notification.Title.
+	MaxNotificationTitle = 120
+	// MaxNotificationBody is the most characters of Notification.Body.
+	MaxNotificationBody = 1000
+	// MaxNotificationActions is how many buttons a notification may have.
 	MaxNotificationActions = 3
-	MaxActionLabel         = 32
+	// MaxActionLabel is the most characters of NotificationAction.Label.
+	MaxActionLabel = 32
 )
 
 // Notification is notification/post's params, and the notification attached to a wake
@@ -96,21 +97,25 @@ type Notification struct {
 // NotificationAction is a button on a notification. Only the fields of its Kind are set.
 type NotificationAction struct {
 	// Label is the button's text (at most 32 characters).
-	Label string     `json:"label"`
-	Kind  ActionKind `json:"kind"`
+	Label string `json:"label"`
+	// Kind says what the button does, and so which of the fields below are set.
+	Kind ActionKind `json:"kind"`
 	// ActionCommand: one of this plugin's manifest command names, and its args (names
 	// the command declares).
-	Command string            `json:"command,omitempty"`
-	Args    map[string]string `json:"args,omitempty"`
+	Command string `json:"command,omitempty"`
+	// Args are the command's, by name.
+	Args map[string]string `json:"args,omitempty"`
 	// Confirm says what happens to the command's own question: ConfirmAsk, the default, asks
 	// the user, and ConfirmYes answers it, so the button runs the command at once.
 	Confirm Confirm `json:"confirm,omitempty"`
 	// ActionSend: the thread's id and the text.
 	Thread string `json:"thread,omitempty"`
-	Text   string `json:"text,omitempty"`
+	// Text is the message that it sends.
+	Text string `json:"text,omitempty"`
 	// ActionStart: the first prompt, and the project's id (left out for a thread without
 	// one).
-	Prompt  string `json:"prompt,omitempty"`
+	Prompt string `json:"prompt,omitempty"`
+	// Project is the id of the project that the new thread is in.
 	Project string `json:"project,omitempty"`
 	// ActionOpen: the URL.
 	URL string `json:"url,omitempty"`
@@ -168,7 +173,8 @@ type NotifyResult struct {
 	// ID is the notification's id ("n-…"); empty when Outcome is NotifyRouted.
 	ID string `json:"id,omitempty"`
 	// Key is the notification's key (the derived one when the post gave none).
-	Key     string        `json:"key,omitempty"`
+	Key string `json:"key,omitempty"`
+	// Outcome is what the post did.
 	Outcome NotifyOutcome `json:"outcome"`
 	// Status is the notification as the bell has it after the post. Left out when routed.
 	Status pageapi.NotificationStatus `json:"status,omitempty"`
@@ -176,12 +182,14 @@ type NotifyResult struct {
 
 // NotificationWithdraw is notification/withdraw's params.
 type NotificationWithdraw struct {
+	// Key is the notification's (Notification.Key).
 	Key string `json:"key"`
 }
 
 // NotificationWithdrawResult is notification/withdraw's answer: whether an active
 // notification went (false when the key has none, or the user already closed it).
 type NotificationWithdrawResult struct {
+	// Withdrawn: a notification went.
 	Withdrawn bool `json:"withdrawn"`
 }
 
@@ -190,7 +198,7 @@ type NotificationWithdrawResult struct {
 // FireWake with a Notification instead.
 func (h *Host) Notify(ctx context.Context, n Notification) (NotifyResult, error) {
 	var res NotifyResult
-	err := h.conn.Call(ctx, MethodNotificationPost, n, &res)
+	err := h.conn.Call(ctx, hostkit.MethodNotificationPost, n, &res)
 	return res, err
 }
 
@@ -198,6 +206,6 @@ func (h *Host) Notify(ctx context.Context, n Notification) (NotifyResult, error)
 // over) and says whether an active one went. A key with none is not an error.
 func (h *Host) WithdrawNotification(ctx context.Context, p NotificationWithdraw) (NotificationWithdrawResult, error) {
 	var res NotificationWithdrawResult
-	err := h.conn.Call(ctx, MethodNotificationWithdraw, p, &res)
+	err := h.conn.Call(ctx, hostkit.MethodNotificationWithdraw, p, &res)
 	return res, err
 }

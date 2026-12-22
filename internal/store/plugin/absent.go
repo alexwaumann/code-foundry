@@ -35,7 +35,7 @@ func (m *Manager) WhyAbsent(name string) string {
 
 // absentLocked is why e's commands are not registered, "" when they are. m.mu held.
 func (m *Manager) absentLocked(e *entry) string {
-	shown := cmp.Or(e.manifest.DisplayNameOr(), e.name)
+	shown := cmp.Or(displayName(e.manifest), e.name)
 	versioned := shown
 	if v := e.manifest.Version; v != "" {
 		versioned += " " + v

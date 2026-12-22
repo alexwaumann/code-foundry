@@ -118,8 +118,8 @@ func pageTokens() string {
 
 // codeNames are the codes of a page's calls, as a list in a sentence.
 func codeNames() string {
-	names := make([]string, len(pageapi.ErrorCodes))
-	for i, code := range pageapi.ErrorCodes {
+	names := make([]string, len(pageapi.ErrorCodes()))
+	for i, code := range pageapi.ErrorCodes() {
 		names[i] = string(code)
 	}
 	return strings.Join(names, ", ")

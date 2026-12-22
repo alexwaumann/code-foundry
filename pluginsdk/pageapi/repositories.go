@@ -54,6 +54,7 @@ type GitHubRepositories struct {
 	Total int                `json:"total" doc:"How many match on GitHub."`
 }
 
+// GitHubRepository is one repository on GitHub, and where the app has or would have its clone.
 type GitHubRepository struct {
 	Owner       string         `json:"owner"`
 	Name        string         `json:"name"`

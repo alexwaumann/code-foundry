@@ -25,7 +25,7 @@ function rollupOf(c: Json | undefined) {
   return { state: (c?.state ?? "") as string, total: num(c?.total), passed: num(c?.passed), failed: num(c?.failed), pending: num(c?.pending), skipped: num(c?.skipped) };
 }
 
-/** pluginsdk.CheckProvider: who reported a check. */
+/** publicvalue.CheckProvider: who reported a check. */
 export function checkProvider(app: string, url: string): string {
   if (app) return app;
   return /^https:\/\/github\.com\/[^/]+\/[^/]+\/actions\//.test(url) ? "github-actions" : "status";

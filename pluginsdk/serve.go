@@ -9,6 +9,8 @@ import (
 	"os"
 	"sync"
 	"time"
+
+	"github.com/alexwaumann/code-foundry/pluginsdk/unstable/hostkit"
 )
 
 // CommandFunc runs one of the manifest's commands.
@@ -85,14 +87,14 @@ func ServeConn(ctx context.Context, r io.Reader, w io.Writer, p Plugin) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	s := &server{p: p, ctx: ctx, stop: make(chan struct{}), ready: make(chan struct{}), started: make(chan struct{}), surfaces: map[string]Surface{}}
-	conn := NewConn(r, w, ConnOptions{
+	conn := hostkit.NewConn(r, w, hostkit.ConnOptions{
 		Handle: s.handle,
 		Notify: s.notify,
 		OnIssue: func(msg string) {
 			fmt.Fprintln(os.Stderr, "pluginsdk:", msg)
 		},
 		Answered: func(method string) {
-			if method == MethodShutdown {
+			if method == hostkit.MethodShutdown {
 				s.stopOnce.Do(func() { close(s.stop) })
 			}
 		},
@@ -172,16 +174,16 @@ func (s *server) failed() chan error {
 func (s *server) handle(ctx context.Context, method string, params json.RawMessage) (any, error) {
 	<-s.ready
 	switch method {
-	case MethodInitialize:
-		var p InitializeParams
+	case hostkit.MethodInitialize:
+		var p hostkit.InitializeParams
 		if err := json.Unmarshal(params, &p); err != nil {
 			return nil, NewError(CodeInvalidParams, "initialize: %v", err)
 		}
 		s.h.setInit(p)
-		return InitializeResult{Protocol: ProtocolVersion}, nil
-	case MethodPing:
+		return hostkit.InitializeResult{Protocol: ProtocolVersion}, nil
+	case hostkit.MethodPing:
 		return struct{}{}, nil
-	case MethodShutdown:
+	case hostkit.MethodShutdown:
 		if s.p.Shutdown != nil {
 			sctx, cancel := context.WithTimeout(ctx, 1500*time.Millisecond)
 			s.p.Shutdown(sctx, s.h)
@@ -193,7 +195,7 @@ func (s *server) handle(ctx context.Context, method string, params json.RawMessa
 		return nil, NewError(CodeUnavailable, "%s: the plugin is stopping before it started", method)
 	}
 	switch method {
-	case MethodCommandInvoke:
+	case hostkit.MethodCommandInvoke:
 		var req CommandRequest
 		if err := json.Unmarshal(params, &req); err != nil {
 			return nil, NewError(CodeInvalidParams, "command/invoke: %v", err)
@@ -203,9 +205,9 @@ func (s *server) handle(ctx context.Context, method string, params json.RawMessa
 			return nil, NewError(CodeNotFound, "no command %q in this plugin", req.Command)
 		}
 		return fn(ctx, s.h, req)
-	case MethodSurfaceOpen:
+	case hostkit.MethodSurfaceOpen:
 		return s.openSurface(ctx, params)
-	case MethodSurfaceRequest:
+	case hostkit.MethodSurfaceRequest:
 		var req SurfaceRequest
 		if err := json.Unmarshal(params, &req); err != nil {
 			return nil, NewError(CodeInvalidParams, "surface/request: %v", err)
@@ -215,7 +217,7 @@ func (s *server) handle(ctx context.Context, method string, params json.RawMessa
 			return nil, NewError(CodeNotFound, "no open surface %q", req.Instance)
 		}
 		return answerPage(ctx, sf, req)
-	case MethodSurfaceAct:
+	case hostkit.MethodSurfaceAct:
 		var act SurfaceAct
 		if err := json.Unmarshal(params, &act); err != nil {
 			return nil, NewError(CodeInvalidParams, "surface/act: %v", err)
@@ -232,7 +234,7 @@ func (s *server) handle(ctx context.Context, method string, params json.RawMessa
 // notify handles the host's notifications.
 func (s *server) notify(ctx context.Context, method string, params json.RawMessage) {
 	<-s.ready
-	if method == MethodInitialized {
+	if method == hostkit.MethodInitialized {
 		if s.p.Init == nil {
 			s.start()
 			return
@@ -251,32 +253,32 @@ func (s *server) notify(ctx context.Context, method string, params json.RawMessa
 		return
 	}
 	switch method {
-	case MethodTerminalExited:
+	case hostkit.MethodTerminalExited:
 		var ex TerminalExited
 		if s.p.OnTerminalExit != nil && json.Unmarshal(params, &ex) == nil {
 			s.p.OnTerminalExit(ctx, s.h, ex)
 		}
-	case MethodWakeSubscribed:
+	case hostkit.MethodWakeSubscribed:
 		var sub WakeSubscription
 		if s.p.OnWakeSubscribed != nil && json.Unmarshal(params, &sub) == nil {
 			s.p.OnWakeSubscribed(ctx, s.h, sub)
 		}
-	case MethodWakeUnsubscribed:
+	case hostkit.MethodWakeUnsubscribed:
 		var u WakeUnsubscribed
 		if s.p.OnWakeUnsubscribed != nil && json.Unmarshal(params, &u) == nil {
 			s.p.OnWakeUnsubscribed(ctx, s.h, u)
 		}
-	case MethodWakeArmed:
+	case hostkit.MethodWakeArmed:
 		var a WakeArmed
 		if s.p.OnWakeArmed != nil && json.Unmarshal(params, &a) == nil {
 			s.p.OnWakeArmed(ctx, s.h, a)
 		}
-	case MethodSecretChanged:
+	case hostkit.MethodSecretChanged:
 		var c SecretChanged
 		if s.p.OnSecretChanged != nil && json.Unmarshal(params, &c) == nil {
 			s.p.OnSecretChanged(ctx, s.h, c)
 		}
-	case MethodSurfaceVisibility:
+	case hostkit.MethodSurfaceVisibility:
 		var p struct {
 			Instance string `json:"instance"`
 			Visible  bool   `json:"visible"`
@@ -286,7 +288,7 @@ func (s *server) notify(ctx context.Context, method string, params json.RawMessa
 				sf.Visibility(p.Visible)
 			}
 		}
-	case MethodSurfaceClose:
+	case hostkit.MethodSurfaceClose:
 		var p SurfaceClose
 		if json.Unmarshal(params, &p) == nil {
 			s.smu.Lock()

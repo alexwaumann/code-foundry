@@ -6,7 +6,8 @@ import (
 	"strings"
 )
 
-// Field is one member of a JSON object: an argument, or part of a result.
+// Field is one member of a JSON object: an argument, or part of a result. Outside the promise:
+// only the app uses it.
 type Field struct {
 	Name string
 	Type reflect.Type
@@ -24,7 +25,8 @@ type Field struct {
 }
 
 // Fields are the members of the JSON object a struct type is written as. An embedded
-// struct's are among them, where it stands; those of a pointer to one are optional.
+// struct's are among them, where it stands; those of a pointer to one are optional. Outside the
+// promise: only the app uses it.
 func Fields(t reflect.Type) []Field {
 	var out []Field
 	for i := range t.NumField() {
@@ -52,6 +54,7 @@ func Fields(t reflect.Type) []Field {
 }
 
 // MinOf is a field's min tag (Field.Min). The package's test finds one that is no number.
+// Outside the promise: only the app uses it.
 func MinOf(tag reflect.StructTag) *int32 {
 	n, err := strconv.ParseInt(tag.Get("min"), 10, 32)
 	if err != nil {
@@ -84,7 +87,7 @@ type OnThread struct {
 }
 
 // ThreadOf is the Thread in args, a pointer to an operation's arguments, to read or to set.
-// It is nil if they have none.
+// It is nil if they have none. Outside the promise: only the app uses it.
 func ThreadOf(args any) *Thread {
 	v := reflect.ValueOf(args).Elem()
 	for _, f := range reflect.VisibleFields(v.Type()) {
@@ -95,10 +98,11 @@ func ThreadOf(args any) *Thread {
 	return nil
 }
 
-// Enum is a string type that has only the values it lists.
+// Enum is a string type that has only the values it lists. Outside the promise: only the app uses it.
 type Enum interface{ Values() []string }
 
-// Values are an Enum type's values, nil for any other type.
+// Values are an Enum type's values, nil for any other type. Outside the promise: only the app
+// uses it.
 func Values(t reflect.Type) []string {
 	if t.Kind() != reflect.String {
 		return nil

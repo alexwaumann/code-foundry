@@ -151,7 +151,7 @@ func withDataPlugin(t *testing.T) *clock {
 	// waits for what the plugin hears and "large" moves 24 MB, which a busy machine can take
 	// long over. go test's own timeout is the guard for a hang.
 	for _, name := range []string{"heard", "refused", "many", "large"} {
-		mf.Commands = append(mf.Commands, pluginsdk.CommandSpec{Name: name, Title: name, TimeoutSeconds: pluginsdk.MaxTimeoutSeconds})
+		mf.Commands = append(mf.Commands, pluginsdk.CommandSpec{Name: name, Title: name, TimeoutSeconds: 600})
 	}
 	mf.Commands[0].Args = []pluginsdk.ArgSpec{{Name: "after"}}
 	c.install(c.opts.Dir, "values", "values", mf)

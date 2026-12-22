@@ -15,7 +15,6 @@ import (
 	"unicode/utf8"
 
 	"github.com/alexwaumann/code-foundry/internal/fsx"
-	"github.com/alexwaumann/code-foundry/pluginsdk"
 )
 
 // SkillFile is the file that makes a folder a skill.
@@ -33,7 +32,7 @@ const (
 type Skill struct {
 	// Folder is its folder in the package's skills folder.
 	Folder string
-	// Name is what threads call it (pluginsdk.SkillName), without the slash.
+	// Name is what threads call it (SkillName), without the slash.
 	Name string
 	// Description is its SKILL.md's, on one line.
 	Description string
@@ -42,7 +41,7 @@ type Skill struct {
 // Read lists the skills in the folder dir (Manifest.Skills) of the package fsys of the
 // plugin called plugin, sorted by name, and what is wrong with the others: a missing
 // folder, a folder without SKILL.md or with a bad one, a name Claude Code refuses, more than
-// pluginsdk.MaxSkills, a folder too big to copy. A skill with a problem is left out; the
+// MaxSkills, a folder too big to copy. A skill with a problem is left out; the
 // rest are read.
 func Read(fsys fs.FS, dir, plugin string) ([]Skill, []string) {
 	dir = path.Clean(dir)
@@ -67,9 +66,9 @@ func Read(fsys fs.FS, dir, plugin string) ([]Skill, []string) {
 		}
 		out = append(out, s)
 	}
-	if len(out) > pluginsdk.MaxSkills {
-		issues = append(issues, fmt.Sprintf("skills: more than %d skills; only the first %d by folder name are used", pluginsdk.MaxSkills, pluginsdk.MaxSkills))
-		out = out[:pluginsdk.MaxSkills]
+	if len(out) > MaxSkills {
+		issues = append(issues, fmt.Sprintf("skills: more than %d skills; only the first %d by folder name are used", MaxSkills, MaxSkills))
+		out = out[:MaxSkills]
 	}
 	slices.SortFunc(out, func(a, b Skill) int { return strings.Compare(a.Name, b.Name) })
 	if len(out) == 0 && len(issues) == 0 {
@@ -80,8 +79,8 @@ func Read(fsys fs.FS, dir, plugin string) ([]Skill, []string) {
 
 // readSkill reads and checks the skill in the folder at.
 func readSkill(fsys fs.FS, at, plugin, folder string) (Skill, error) {
-	name := pluginsdk.SkillName(plugin, folder)
-	if err := pluginsdk.CheckSkillName(name); err != nil {
+	name := SkillName(plugin, folder)
+	if err := CheckSkillName(name); err != nil {
 		return Skill{}, fmt.Errorf("its name would be %w", err)
 	}
 	if err := checkTree(fsys, at); err != nil {
@@ -101,8 +100,8 @@ func readSkill(fsys fs.FS, at, plugin, folder string) (Skill, error) {
 	switch n := utf8.RuneCountInString(desc); {
 	case !ok || desc == "":
 		return Skill{}, fmt.Errorf("%s has no description: Claude decides when to use a skill by it", SkillFile)
-	case n > pluginsdk.MaxSkillDescription:
-		return Skill{}, fmt.Errorf("%s: its description is longer than %d characters", SkillFile, pluginsdk.MaxSkillDescription)
+	case n > MaxSkillDescription:
+		return Skill{}, fmt.Errorf("%s: its description is longer than %d characters", SkillFile, MaxSkillDescription)
 	}
 	return Skill{Folder: folder, Name: name, Description: desc}, nil
 }

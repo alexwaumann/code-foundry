@@ -14,6 +14,7 @@ import (
 
 	"github.com/alexwaumann/code-foundry/pluginsdk"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
+	"github.com/alexwaumann/code-foundry/pluginsdk/unstable/hostkit"
 )
 
 // Notifications (pluginsdk/notify.go): the fake keeps the plugin's notifications by key
@@ -29,26 +30,37 @@ import (
 
 // Notification statuses as the fake reports them (NotifyResult.Status).
 const (
-	StatusShown     pageapi.NotificationStatus = "shown"
+	// StatusShown: it is in the bell.
+	StatusShown pageapi.NotificationStatus = "shown"
+	// StatusScheduled: it waits for its ShowAt.
 	StatusScheduled pageapi.NotificationStatus = "scheduled"
+	// StatusDismissed: the user closed it.
 	StatusDismissed pageapi.NotificationStatus = "dismissed"
-	StatusResolved  pageapi.NotificationStatus = "resolved"
+	// StatusResolved: the user pressed a button that closes it.
+	StatusResolved pageapi.NotificationStatus = "resolved"
+	// StatusWithdrawn: the plugin withdrew it.
 	StatusWithdrawn pageapi.NotificationStatus = "withdrawn"
 )
 
 // PostedNotification is one post the plugin made: by notification/post, or attached to a
 // wake fire (Fire true), with what the fake did with it (Err set when it was refused).
 type PostedNotification struct {
+	// Notification is what the plugin posted.
 	Notification pluginsdk.Notification
-	Fire         bool
-	Result       pluginsdk.NotifyResult
-	Err          error
+	// Fire: it was attached to a wake fire.
+	Fire bool
+	// Result is what the post did.
+	Result pluginsdk.NotifyResult
+	// Err is why the host refused it, nil if it did not.
+	Err error
 }
 
 // PressedAction is an action PressAction pressed that the fake cannot run itself (send,
 // start, open): the test checks it was the right one.
 type PressedAction struct {
-	Key    string
+	// Key is the notification's.
+	Key string
+	// Action is the button.
 	Action pluginsdk.NotificationAction
 }
 
@@ -183,14 +195,14 @@ func (h *Host) PressAction(ctx context.Context, key string, index int) (pluginsd
 
 func (h *Host) handleNotifications(_ context.Context, method string, params json.RawMessage) (any, bool, error) {
 	switch method {
-	case pluginsdk.MethodNotificationPost:
+	case hostkit.MethodNotificationPost:
 		n, err := decode[pluginsdk.Notification](params)
 		if err != nil {
 			return nil, true, err
 		}
 		res, err := h.postNote(n, false)
 		return res, true, err
-	case pluginsdk.MethodNotificationWithdraw:
+	case hostkit.MethodNotificationWithdraw:
 		p, err := decode[pluginsdk.NotificationWithdraw](params)
 		if err != nil {
 			return nil, true, err
@@ -215,7 +227,7 @@ func (h *Host) checkFireNote(n *pluginsdk.Notification) error {
 	if n == nil {
 		return nil
 	}
-	return h.checkNote(pluginsdk.MethodWakeFire, *n)
+	return h.checkNote(hostkit.MethodWakeFire, *n)
 }
 
 // routeFireNote routes a fire's notification after the fire reached delivered
@@ -237,7 +249,7 @@ func (h *Host) routeFireNote(n *pluginsdk.Notification, delivered int) *pluginsd
 
 // postNote applies the key rules to n.
 func (h *Host) postNote(n pluginsdk.Notification, fire bool) (pluginsdk.NotifyResult, error) {
-	if err := h.checkNote(pluginsdk.MethodNotificationPost, n); err != nil {
+	if err := h.checkNote(hostkit.MethodNotificationPost, n); err != nil {
 		h.record(func() {
 			h.notes.posts = append(h.notes.posts, PostedNotification{Notification: n, Fire: fire, Err: err})
 		})

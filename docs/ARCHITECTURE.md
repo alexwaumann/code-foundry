@@ -215,7 +215,8 @@ internal/
   preview/, proxyfetch/,   route, cf.fetch, and the daemon's view of the colour themes (§13)
   theme/
 pluginsdk/                 the plugin SDK, its own module (stdlib only, Go 1.24): manifest, protocol,
-                           Serve, Host, pageapi (the page operations), plugintest (§10)
+                           Serve, Host, pageapi (the page operations), plugintest (§10); unstable/ is
+                           what it shares with the app, outside its promise (§15)
 plugins/                   example plugins, built by `make plugins`: hello (what a Go backend adds),
                            minimal (the plugin skill's template, embedded by embed.go),
                            reader (a page of code and Markdown files),
@@ -1544,7 +1545,7 @@ built: `docs/notes/plugins-1-core.md` through `plugins-14-flag-guidance.md`.
   package alike. A manifest without it or with another number is read leniently, far enough
   for its name, version and surfaces, and never refused as broken JSON; its record leaves out
   a command, surface or wake with a word this protocol has no value for
-  (`pluginsdk.Manifest.Supported`). The plugin stays installed with its data, secrets,
+  (`Supported`, `internal/store/plugin/manifest.go`). The plugin stays installed with its data, secrets,
   settings, trust, switch, tabs and saved session environment, in state `incompatible`, and
   nothing of it starts, nor does its session environment reach a spawn: Enable and Restart refuse with the reason,
   Settings, `plugin list`, the bell and its open tabs say "<name> <version> was made for an
@@ -1587,7 +1588,7 @@ built: `docs/notes/plugins-1-core.md` through `plugins-14-flag-guidance.md`.
   request's Diff tab. User settings select
   the content independently. The host owns tab identity, links and fallback
   to the original pages. Every installation uses the same page bridge. A role is one entry
-  of `pluginsdk.ViewRoles`: its name, scope, setting and title, whether one page is given
+  of `hostkit.ViewRoles` (`pluginsdk/unstable/hostkit`): its name, scope, setting and title, whether one page is given
   another target, and which members of its location a page may set. The manifest validation,
   the settings schema and the plugin skill read it, and `cmd/viewrolegen` (in `make mockgen`)
   writes it to `src/api/viewRoles.ts`. The next role with a scope that exists is an entry and a
@@ -1921,7 +1922,7 @@ built: `docs/notes/plugins-1-core.md` through `plugins-14-flag-guidance.md`.
   (`Plugin.HeldUpdate`) nor starts it (`minhost.go`,
   `docs/notes/plugin-min-host-version.md`). It is read before the rest of the manifest, so a
   word that only a newer Code Foundry knows is not called a mistake (`foreignManifest`).
-  Names have one rule (`pluginsdk.ValidName`), and `pluginsdk.ReservedNames` keeps for the host
+  Names have one rule (`hostkit.ValidName`), and `hostkit.ReservedNames` keeps for the host
   its verbs, the roots of its facts and those it may get.
 * **Store** (`internal/store/plugin`): discovery and the `plugins` table, one actor per
   enabled plugin (start with cwd = package folder and a minimal env, `initialize`
@@ -1935,8 +1936,8 @@ built: `docs/notes/plugins-1-core.md` through `plugins-14-flag-guidance.md`.
   runs first in `GetSurface` and `Act`, so a read after an edit sees the rebuild or the
   build's failure. Plugin → host methods
   are a registry (`hostMethods`) each feature file fills from `init`. Before any of them runs,
-  `handle` and `notify` check the params against the type that `pluginsdk.Methods()` declares
-  (`pluginsdk.CheckParams`): a member it does not have, such as a name of an earlier protocol, is
+  `handle` and `notify` check the params against the type that `internal/pluginproto` declares
+  (`pluginproto.CheckParams`): a member it does not have, such as a name of an earlier protocol, is
   refused as invalid params, a notification dropped with a line in the plugin's log, and never
   read as left out. The store never
   imports the thread or gh stores: the daemon adapts them (`plugin_hooks.go`,
@@ -1990,7 +1991,7 @@ built: `docs/notes/plugins-1-core.md` through `plugins-14-flag-guidance.md`.
   wake, a time-sensitive one always. Disabling or removing a plugin withdraws its
   notifications (`docs/notes/notifications-2-plugins.md`).
 * **Skills.** A manifest's `skills` names a folder of Claude Code skills (at most 10, named
-  `/<plugin>` or `/<plugin>-<folder>`, `pluginsdk.SkillName`). While the plugin is enabled and
+  `/<plugin>` or `/<plugin>-<folder>`, `pluginskills.SkillName`). While the plugin is enabled and
   runs on this Code Foundry, the store copies each one the user has not turned off into the
   skills folder every thread loads (`paths.Paths.Claude`'s `.claude/skills`, beside the
   daemon's own), each staged and renamed in, marked as the plugin's (`internal/pluginskills`),
@@ -2009,8 +2010,13 @@ built: `docs/notes/plugins-1-core.md` through `plugins-14-flag-guidance.md`.
   navigations that take only the `id`); disabling or removing the plugin archives the threads and closes
   the terminals.
 * **SDK** (`pluginsdk/`, a nested module, stdlib only, Go 1.24, `replace`d into the
-  main module): manifest types and validation, the JSON-RPC `Conn`, `Serve` and `Host`;
-  `pluginsdk/plugintest` (a fake host). Releases are tagged `pluginsdk/vX.Y.Z`; plugin
+  main module): the manifest's types and validation, `Serve` and `Host`;
+  `pluginsdk/pageapi` (the operations), `pluginsdk/plugintest` (a fake host) and the command
+  `pluginsdk/cmd/pluginpack`. What the app and the SDK share and no author does is in
+  `pluginsdk/unstable`, outside the promise (§15): `hostkit` (the JSON-RPC `Conn`, the method
+  names, the messages only a host sees, the rules both sides check) and `pack` (tarballs, and
+  the public files of a package). What only the app uses is in the app: `internal/pluginproto`
+  has every method with its types. Releases are tagged `pluginsdk/vX.Y.Z`; plugin
   repositories `go get` the tag on the commit the daemon was built from, else that commit
   (`skills.SDKPin`).
 * **GUI**: plugin surfaces are a generic tab kind (`plugin.<name>.<surface>`), linked to a
@@ -2414,14 +2420,32 @@ learned one part can guess the next.
 
 `cmd/contractlint` holds the declarations to them, in `make go-lint`: it loads the operations,
 the command registry and the plugin protocol, and prints `file:line: what is wrong; what to write
-instead (rule)`. The protocol it reads from `pluginsdk.Methods()`, which gives each method's
-direction and its params and result types (a test in `pluginsdk` keeps every `Method*` constant in
-it), and the manifest from `pluginsdk.Manifest`, as what the plugin's author writes. What the plugin writes, the params of its calls and its answers to the host, is held to the
+instead (rule)`. The protocol it reads from `pluginproto.Methods()`, which gives each method's
+direction and its params and result types (a test there keeps every `Method*` constant of
+`hostkit` in it), and the manifest from `pluginsdk.Manifest`, as what the plugin's author writes. What the plugin writes, the params of its calls and its answers to the host, is held to the
 rules of arguments; what the host writes, to those of results; a type written both ways is a
 record, held to the rules of results. A field's doc is its `doc` tag, else its Go comment. A rule
 is an entry in `rules.go`, a word one in `words.go`. It refuses every declaration that breaks a
 rule; there is no list of exceptions. A rule that is wrong for a name is changed, in `rules.go` or
 its word table, with the reason beside it, so that the next name like it is judged the same way.
+
+**The Go module's promise.** A plugin's Go code names what `pluginsdk`, `pluginsdk/plugintest` and
+`pluginsdk/pageapi` export, so from v1.0.0 on a version of the module builds what an earlier one of
+the same major version built. One major version is for one protocol: v1 for protocol 2, v2 for 3
+(`TestModuleVersion`). `pluginsdk/api/*.txt` lists what is promised, each name with its declaration
+and, for the first two, what its doc begins with; `TestAPI` fails when a package and its file differ, so
+a new name is seen in the diff, and when a name has no doc, a type of `pluginsdk/unstable` shows, or
+a variable could be set by whoever imports it. `make sdk-api` writes the files after an addition
+and refuses to take a line out; `make sdk-api BREAKING=1` does, which before v1.0.0 is a decision and
+after it needs the next major version.
+
+* What only the app uses goes in `internal/`; what the app and the SDK both need and no author
+  does goes in `pluginsdk/unstable`, which any release may change. No plugin imports it.
+* An operation of `pageapi` that is removed would break the build of a plugin that names it. So an
+  operation the app cannot serve any more keeps its declaration, marked Deprecated, and fails with
+  `unavailable` until the next major version. The package also has what the app reads the
+  declarations with (`Operation`, `Field`); each such name says that it is outside the promise, and
+  the file lists them apart, by name only.
 
 * **Values** are lower case with hyphens and without their type's name (`needs-auth`), so that they
   read the same in a page, a flag and a `when`. One idea has one word: `queued` or `pending`,

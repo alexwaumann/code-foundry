@@ -1,4 +1,4 @@
-package pluginsdk
+package hostkit
 
 import (
 	"bufio"
@@ -13,40 +13,20 @@ import (
 	"sync/atomic"
 )
 
-// JSON-RPC error codes: the standard ones, then the protocol's own.
-const (
-	CodeParseError     = -32700
-	CodeInvalidRequest = -32600
-	// CodeMethodNotFound is also the answer to a method this host or plugin does not
-	// support (yet).
-	CodeMethodNotFound = -32601
-	CodeInvalidParams  = -32602
-	CodeInternal       = -32603
-	// CodePermissionDenied: not the plugin's to do (another plugin's secret, a plugin
-	// management command).
-	CodePermissionDenied = -32001
-	// CodeUnavailable: the command is not available in that context (its message says why).
-	CodeUnavailable = -32002
-	// CodeConfirmationRequired: the command asks the user first; data is {"message": …}, with
-	// "args" when only those arguments answer the question (InvokeParams.Confirm).
-	CodeConfirmationRequired = -32003
-	CodeNotFound             = -32004
-	CodeRateLimited          = -32005
-)
-
 // MaxQueue bounds the bytes a Conn has queued for writing. A peer that stops reading
 // fills it, and further writes fail with ErrQueueFull instead of blocking the writer.
 const MaxQueue = 4 << 20
 
 // MaxInflight bounds the incoming requests a Conn handles at once; one more is answered
 // CodeRateLimited at once, so a peer that floods requests cannot pile up goroutines.
-// MaxNotifications bounds the incoming notifications waiting for the handler, and
-// MaxNotifyQueue their bytes; one over either is dropped. Refusals and drops are
-// reported through OnIssue once per burst, then summed when the burst is over.
+// Refusals are reported through OnIssue once per burst, then summed when the burst is over.
+const MaxInflight = 64
+
+// maxNotifications bounds the incoming notifications waiting for the handler, and
+// maxNotifyQueue their bytes; one over either is dropped, and reported as a refusal is.
 const (
-	MaxInflight      = 64
-	MaxNotifications = 4096
-	MaxNotifyQueue   = 16 << 20
+	maxNotifications = 4096
+	maxNotifyQueue   = 16 << 20
 )
 
 var (
@@ -58,35 +38,6 @@ var (
 	// ErrTooLong is returned for a message over the line limit (ConnOptions.MaxLine).
 	ErrTooLong = errors.New("pluginsdk: message over the line limit")
 )
-
-// Error is a JSON-RPC error object. Handlers return one (or wrap one with %w) to choose
-// the code; any other error becomes CodeInternal. The message sent is the returned
-// error's whole text.
-type Error struct {
-	Code    int             `json:"code"`
-	Message string          `json:"message"`
-	Data    json.RawMessage `json:"data,omitempty"`
-}
-
-func (e *Error) Error() string { return e.Message }
-
-// NewError returns an *Error with a formatted message.
-func NewError(code int, format string, a ...any) *Error {
-	return &Error{Code: code, Message: fmt.Sprintf(format, a...)}
-}
-
-// ErrorCode returns err's JSON-RPC code: the *Error's, ErrClosed's CodeInternal, 0 for nil.
-func ErrorCode(err error) int {
-	var e *Error
-	switch {
-	case err == nil:
-		return 0
-	case errors.As(err, &e):
-		return e.Code
-	default:
-		return CodeInternal
-	}
-}
 
 // ConnOptions configures a Conn.
 type ConnOptions struct {
@@ -100,8 +51,8 @@ type ConnOptions struct {
 	MaxLine int
 	// MaxQueue bounds the outbound queue in bytes (default MaxQueue).
 	MaxQueue int
-	// MaxInflight and MaxNotifications bound incoming work (defaults MaxInflight,
-	// MaxNotifications); MaxNotifyQueue bounds the waiting notifications' bytes.
+	// MaxInflight bounds the incoming requests handled at once (default MaxInflight), and
+	// MaxNotifications the waiting notifications (default 4096).
 	MaxInflight, MaxNotifications int
 	// OnIssue is told about protocol problems: oversize or malformed lines, unknown
 	// response ids, a full queue, a panicking handler. Nil ignores them.
@@ -178,7 +129,7 @@ func NewConn(r io.Reader, w io.Writer, opts ConnOptions) *Conn {
 		opts.MaxInflight = MaxInflight
 	}
 	if opts.MaxNotifications <= 0 {
-		opts.MaxNotifications = MaxNotifications
+		opts.MaxNotifications = maxNotifications
 	}
 	c := &Conn{opts: opts, w: w, pending: map[int64]chan response{}, done: make(chan struct{}), wdone: make(chan struct{}),
 		inflight: make(chan struct{}, opts.MaxInflight)}
@@ -432,7 +383,7 @@ func (c *Conn) dispatch(line []byte) {
 		c.nmu.Lock()
 		switch {
 		case c.nclosed:
-		case len(c.nqueue) >= c.opts.MaxNotifications || c.nbytes+len(m.Params) > MaxNotifyQueue:
+		case len(c.nqueue) >= c.opts.MaxNotifications || c.nbytes+len(m.Params) > maxNotifyQueue:
 			c.ndropped++
 			first, waiting := c.ndropped == 1, len(c.nqueue)
 			c.nmu.Unlock()
@@ -467,13 +418,13 @@ func (c *Conn) dispatch(line []byte) {
 }
 
 // malformed handles a line Unmarshal could only partly decode (a field of the wrong
-// type): a request is answered with CodeInvalidRequest, a response fails its call.
+// type): a request is answered with codeInvalidRequest, a response fails its call.
 func (c *Conn) malformed(m wire, err error) {
 	hasID := len(m.ID) > 0 && string(m.ID) != "null"
 	switch {
 	case !hasID:
 	case m.Method != "":
-		c.reply(m, NewError(CodeInvalidRequest, "%s: invalid request: %v", m.Method, err))
+		c.reply(m, NewError(codeInvalidRequest, "%s: invalid request: %v", m.Method, err))
 	default:
 		id, perr := strconv.ParseInt(string(m.ID), 10, 64)
 		c.mu.Lock()
@@ -481,7 +432,7 @@ func (c *Conn) malformed(m wire, err error) {
 		delete(c.pending, id)
 		c.mu.Unlock()
 		if perr == nil && ok {
-			ch <- response{err: NewError(CodeInvalidRequest, "malformed response: %v", err)}
+			ch <- response{err: NewError(codeInvalidRequest, "malformed response: %v", err)}
 		}
 	}
 }

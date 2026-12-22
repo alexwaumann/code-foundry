@@ -234,7 +234,7 @@ func pluginToProto(p plugin.Plugin) *v1.Plugin {
 	// A manifest that was made for another protocol, or refused for a typo, may have words this
 	// one has none for: what uses them is left out, and the rest, with the plugin's name, version
 	// and what is wrong, is shown. One that loaded has no such words.
-	mf := p.Manifest.Supported()
+	mf := plugin.Supported(p.Manifest)
 	out := &v1.Plugin{
 		Name: p.Name, DisplayName: p.DisplayName(), Version: mf.Version, Description: mf.Description,
 		State: pluginStates[p.State], NeedsUpdate: updateNeeds[p.NeedsUpdate], Enabled: p.Enabled,

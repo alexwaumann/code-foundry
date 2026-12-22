@@ -9,19 +9,20 @@ import (
 
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/pluginsdk"
+	"github.com/alexwaumann/code-foundry/pluginsdk/unstable/hostkit"
 )
 
 // The plugin → host surface methods are entries in host.go's registries, added from
 // here so this feature is its own file.
 func init() {
-	hostMethods[pluginsdk.MethodViewUpdate] = (*actor).viewUpdate
-	hostNotifications[pluginsdk.MethodViewToast] = (*actor).viewToast
-	hostNotifications[pluginsdk.MethodContextSet] = (*actor).contextSet
+	hostMethods[hostkit.MethodViewUpdate] = (*actor).viewUpdate
+	hostNotifications[hostkit.MethodViewToast] = (*actor).viewToast
+	hostNotifications[hostkit.MethodContextSet] = (*actor).contextSet
 }
 
 // viewUpdate serves view/update: validate, number and install a page.
 func (a *actor) viewUpdate(_ context.Context, params json.RawMessage) (any, error) {
-	var p pluginsdk.ViewUpdateParams
+	var p hostkit.ViewUpdateParams
 	if err := json.Unmarshal(params, &p); err != nil {
 		a.hostLog("bad view/update: %v", err)
 		return nil, pluginsdk.NewError(pluginsdk.CodeInvalidParams, "view/update: %v", err)
@@ -52,7 +53,7 @@ func (a *actor) viewUpdate(_ context.Context, params json.RawMessage) (any, erro
 		a.hostLog("%s is back under %d views a second: showing every view", p.Instance, floodRate)
 		a.m.surf.setIssue(a.name, in.surfaceID+" flood", "")
 	}
-	return pluginsdk.ViewUpdateResult{Version: ver}, nil
+	return hostkit.ViewUpdateResult{Version: ver}, nil
 }
 
 // staleVersionError is an act on a version that is no longer the current one: the page
@@ -67,7 +68,7 @@ func (e staleVersionError) Is(target error) bool { return target == ErrFailedPre
 
 // lockOpen waits for the executable to finish surface/open. On success
 // the caller holds in.mu and can inspect the current revision.
-func (in *instance) lockOpen(ctx context.Context, conn *pluginsdk.Conn) error {
+func (in *instance) lockOpen(ctx context.Context, conn *hostkit.Conn) error {
 	in.mu.Lock()
 	if in.openingConn == conn {
 		// The plugin shows its first view before it answers surface/open, and takes no act
@@ -139,7 +140,7 @@ func (m *Manager) Act(ctx context.Context, req ActRequest) (uint64, error) {
 	timeout := m.opts.ActTimeout
 	cctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
-	if err := conn.Call(cctx, pluginsdk.MethodSurfaceAct, act, nil); err != nil {
+	if err := conn.Call(cctx, hostkit.MethodSurfaceAct, act, nil); err != nil {
 		var perr *pluginsdk.Error
 		switch {
 		case errors.As(err, &perr):

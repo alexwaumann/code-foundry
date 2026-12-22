@@ -6,7 +6,7 @@ import { usePluginSurfacesStore } from "./pluginSurfaces";
 import { useSettingValue } from "./settings";
 
 /** A view of the app that a plugin's surface can draw. The roles are declared in
- * pluginsdk/view_role.go: a new one needs a declaration there and its call site here. */
+ * pluginsdk/unstable/hostkit/view_role.go: a new one needs a declaration there and its call site here. */
 export type ProvidedView = keyof typeof viewRoles;
 
 const views = Object.keys(viewRoles) as ProvidedView[];

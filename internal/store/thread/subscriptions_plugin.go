@@ -229,7 +229,7 @@ func (s *subscriptions) pluginLocked(keep func(*subRec) bool) []*subRec {
 }
 
 // argsCovered reports whether each of a subscription's args has the same value in a
-// fire's match (pluginsdk.MatchWake).
+// fire's match (hostkit.MatchWake).
 func argsCovered(args, match map[string]string) bool {
 	for k, v := range args {
 		if mv, ok := match[k]; !ok || mv != v {

@@ -18,6 +18,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/pluginsdk"
+	"github.com/alexwaumann/code-foundry/pluginsdk/unstable/hostkit"
 )
 
 // Misbehaving plugins (docs/notes/plugins-9-fuzz.md): each mode below is a helper the
@@ -62,18 +63,18 @@ func rawPlugin(misbehave func(w io.Writer)) int {
 	out := &lockedWriter{w: os.Stdout}
 	ready := make(chan struct{})
 	var once sync.Once
-	c := pluginsdk.NewConn(os.Stdin, out, pluginsdk.ConnOptions{
+	c := hostkit.NewConn(os.Stdin, out, hostkit.ConnOptions{
 		Handle: func(_ context.Context, method string, _ json.RawMessage) (any, error) {
 			switch method {
-			case pluginsdk.MethodInitialize:
-				return pluginsdk.InitializeResult{Protocol: pluginsdk.ProtocolVersion}, nil
-			case pluginsdk.MethodCommandInvoke:
+			case hostkit.MethodInitialize:
+				return hostkit.InitializeResult{Protocol: pluginsdk.ProtocolVersion}, nil
+			case hostkit.MethodCommandInvoke:
 				return pluginsdk.CommandResult{Message: "still here"}, nil
 			}
 			return struct{}{}, nil
 		},
 		Notify: func(_ context.Context, method string, _ json.RawMessage) {
-			if method == pluginsdk.MethodInitialized {
+			if method == hostkit.MethodInitialized {
 				once.Do(func() { close(ready) })
 			}
 		},
@@ -152,7 +153,7 @@ func wrongIDsPlugin() int {
 			continue
 		}
 		id := string(m.ID)
-		if m.Method != pluginsdk.MethodInitialize {
+		if m.Method != hostkit.MethodInitialize {
 			id = "1" + id + "0"
 		}
 		fmt.Printf(`{"jsonrpc":"2.0","id":%s,"result":{"protocol":2}}`+"\n", id)
@@ -210,7 +211,7 @@ func midExitPlugin() pluginsdk.Plugin {
 func hugeResultPlugin() pluginsdk.Plugin {
 	return pluginsdk.Plugin{Commands: map[string]pluginsdk.CommandFunc{
 		"greet": func(context.Context, *pluginsdk.Host, pluginsdk.CommandRequest) (pluginsdk.CommandResult, error) {
-			return pluginsdk.CommandResult{Message: strings.Repeat("x", pluginsdk.MaxLine+1)}, nil
+			return pluginsdk.CommandResult{Message: strings.Repeat("x", hostkit.MaxLine+1)}, nil
 		},
 	}}
 }

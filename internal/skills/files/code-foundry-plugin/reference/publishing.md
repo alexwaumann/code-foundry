@@ -113,7 +113,7 @@ make release DRY_RUN=1 && make release
 architecture: `dist/<name>-<version>-darwin-arm64.tar.gz` and `…-darwin-amd64.tar.gz`.
 The archive root contains `plugin.json`, the executable named in `exec`
 (`bin/<name>`) and the public `ui/` tree if present. Build frontend assets
-before packaging. The starter uses the SDK packer to validate each package.
+before packaging. The starter uses `pluginpack` to validate each package.
 Check the contents before publishing.
 
 ```

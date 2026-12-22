@@ -12,7 +12,7 @@ import (
 	"testing"
 
 	"github.com/alexwaumann/code-foundry/pluginsdk"
-	"github.com/alexwaumann/code-foundry/pluginsdk/pack"
+	"github.com/alexwaumann/code-foundry/pluginsdk/unstable/pack"
 )
 
 const manifest = `{"name":"demo","version":"1.2.3","protocol":2,"exec":["bin/demo"]}`

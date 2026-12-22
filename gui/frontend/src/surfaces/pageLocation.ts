@@ -1,7 +1,7 @@
 /**
  * The changing part of what a page that draws one of the app's views shows (Snapshot.location): the
  * tab's params in the words of the page operations, and back. Which members of it a page may set is
- * each role's (pluginsdk/view_role.go, `keeps`). Pure.
+ * each role's (pluginsdk/unstable/hostkit/view_role.go, `keeps`). Pure.
  */
 import type { CompareSource } from "@/api/compare";
 import { viewRoles } from "@/api/viewRoles";

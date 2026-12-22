@@ -27,9 +27,25 @@
 //	 "commands": [{"name": "greet", "title": "Greet"}]}
 //
 // The package has no dependencies outside the standard library, so a plugin repository
-// imports it without the daemon's dependency graph. Subpackages: pageapi (the
-// app's data), plugintest (a fake host for unit tests), pack (release tarballs, checksums
-// and registry entries) and cmd/pluginpack (pack's command line).
+// imports it without the daemon's dependency graph. Beside it are pageapi (the app's data, for
+// Read and Watch), plugintest (a fake host for unit tests) and cmd/pluginpack (a command that
+// makes release tarballs, checksums and registry entries).
+//
+// # What stays
+//
+// The module follows semantic versioning, and one major version of it is for one version of the
+// protocol: v1 for ProtocolVersion 2. From v1.0.0 on, a plugin that builds with a version of the
+// module builds with every later one of the same major version, and does the same. That holds
+// for what pluginsdk, plugintest and pageapi export (pageapi says what it is for its operations),
+// for pluginpack's flags and files, and for the plugin on the wire. A name can come: a constant,
+// a method of Host, a field of a struct. So write the fields' names in a struct literal, and have a
+// default for a word that you do not know, since the host may be newer than the module.
+//
+// Everything below pluginsdk/unstable is outside of this. It is what the app and the SDK share,
+// any release may change it, and no plugin has a use for it. One name of it is under the promise,
+// because pluginsdk has it: Error.
+//
+// The files in api/ are the list of what is promised, and the module's tests hold it to them.
 //
 // A surface is an HTML page of the package, which the manifest names. Its executable
 // publishes what the page shows with Host.UpdatePage and answers its actions and requests.

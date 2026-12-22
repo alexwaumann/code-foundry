@@ -1,32 +1,35 @@
-package pluginsdk
+package pluginproto
 
 import (
 	"context"
 	"reflect"
 	"slices"
 	"testing"
+
+	"github.com/alexwaumann/code-foundry/pluginsdk"
+	"github.com/alexwaumann/code-foundry/pluginsdk/unstable/hostkit"
 )
 
 // otherForm are the calls of a plugin that are no such method of Host as TestHostMethods
 // wants, each with why.
 var otherForm = map[string]string{
-	MethodLog:          "Host.Log is a slog.Logger",
-	MethodViewUpdate:   "Host.UpdatePage takes a Page, which the host gets as raw JSON to check its size first",
-	MethodSecretGet:    "Host.Secrets: a value by its key, as a map has it",
-	MethodSecretSet:    "Host.Secrets",
-	MethodSecretDelete: "Host.Secrets",
-	MethodSecretList:   "Host.Secrets",
-	MethodDataRead:     "Read, typed by its operation",
-	MethodDataWatch:    "Watch, typed by its operation",
-	MethodDataNext:     "Watch",
-	MethodDataUnwatch:  "Watch",
+	hostkit.MethodLog:          "Host.Log is a slog.Logger",
+	hostkit.MethodViewUpdate:   "Host.UpdatePage takes a Page, which the host gets as raw JSON to check its size first",
+	hostkit.MethodSecretGet:    "Host.Secrets: a value by its key, as a map has it",
+	hostkit.MethodSecretSet:    "Host.Secrets",
+	hostkit.MethodSecretDelete: "Host.Secrets",
+	hostkit.MethodSecretList:   "Host.Secrets",
+	hostkit.MethodDataRead:     "Read, typed by its operation",
+	hostkit.MethodDataWatch:    "Watch, typed by its operation",
+	hostkit.MethodDataNext:     "Watch",
+	hostkit.MethodDataUnwatch:  "Watch",
 }
 
 // A call of the protocol has one method of Host: it takes a context and the call's params
 // struct, and returns its result struct. A field that a call gains then needs no second
 // method beside the first, and no signature changes.
 func TestHostMethods(t *testing.T) {
-	host := reflect.TypeFor[*Host]()
+	host := reflect.TypeFor[*pluginsdk.Host]()
 	ctx, failure := reflect.TypeFor[context.Context](), reflect.TypeFor[error]()
 	have := map[reflect.Type][]string{}
 	for i := range host.NumMethod() {

@@ -16,7 +16,8 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/pluginscaffold"
 	"github.com/alexwaumann/code-foundry/plugins"
 	"github.com/alexwaumann/code-foundry/pluginsdk"
-	"github.com/alexwaumann/code-foundry/pluginsdk/pack"
+	"github.com/alexwaumann/code-foundry/pluginsdk/unstable/hostkit"
+	"github.com/alexwaumann/code-foundry/pluginsdk/unstable/pack"
 )
 
 func template(t *testing.T) fs.FS {
@@ -63,11 +64,11 @@ func TestNameAndTarget(t *testing.T) {
 		{"hyphenated", "pr-board", home, "octo", ""},
 		{"reserved", "new", home, "", "is reserved"},
 		{"reserved list", "logs", home, "", "is reserved"},
-		{"uppercase", "Upper", home, "", pluginsdk.NameRule},
-		{"digit first", "2fa", home, "", pluginsdk.NameRule},
-		{"double hyphen", "a--b", home, "", pluginsdk.NameRule},
-		{"trailing hyphen", "ab-", home, "", pluginsdk.NameRule},
-		{"empty", "", home, "", pluginsdk.NameRule},
+		{"uppercase", "Upper", home, "", hostkit.NameRule},
+		{"digit first", "2fa", home, "", hostkit.NameRule},
+		{"double hyphen", "a--b", home, "", hostkit.NameRule},
+		{"trailing hyphen", "ab-", home, "", hostkit.NameRule},
+		{"empty", "", home, "", hostkit.NameRule},
 		{"bad owner", "hello2", home, "oc/to", "owner"},
 		{"relative", "hello3", "rel", "", "not an absolute path"},
 		{"exists, not empty", "taken", busy, "", "is not empty"},
@@ -283,7 +284,7 @@ func TestFrontendStarter(t *testing.T) {
 		t.Fatal(err)
 	}
 	m, err := pack.Check(result.Dir)
-	if err != nil || !m.FrontendOnly() || m.Name != "my-board" || m.DisplayName != "My Board" || result.Module != "" || !slices.Contains(result.Files, "ui/app.js") {
+	if err != nil || len(m.Exec) > 0 || m.Name != "my-board" || m.DisplayName != "My Board" || result.Module != "" || !slices.Contains(result.Files, "ui/app.js") {
 		t.Fatalf("starter: %+v %+v %v", result, m, err)
 	}
 	if len(m.Surfaces) != 2 || m.Surfaces[0].Scope != pluginsdk.ScopeGlobal || m.Surfaces[1].Scope != pluginsdk.ScopeThread || m.Surfaces[0].Entry == m.Surfaces[1].Entry {
@@ -307,7 +308,7 @@ func TestStandaloneStarter(t *testing.T) {
 		t.Fatal(err)
 	}
 	m, err := pack.Check(res.Dir)
-	if err != nil || !m.FrontendOnly() || m.DisplayName != "Release Review" || len(m.Surfaces) != 1 ||
+	if err != nil || len(m.Exec) > 0 || m.DisplayName != "Release Review" || len(m.Surfaces) != 1 ||
 		m.Surfaces[0].Scope != pluginsdk.ScopeGlobal {
 		t.Fatalf("standalone: %+v %v", m, err)
 	}

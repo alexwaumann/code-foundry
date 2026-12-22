@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/alexwaumann/code-foundry/pluginsdk"
+	"github.com/alexwaumann/code-foundry/pluginsdk/unstable/hostkit"
 )
 
 // readTerms is a terminal "t" of plugin p whose screen and scrollback are fixed.
@@ -94,7 +95,7 @@ func TestTerminalRead(t *testing.T) {
 			if tt.cut && strings.HasPrefix(res.Text, "\n") {
 				t.Errorf("cut text starts with a newline")
 			}
-			if enc, _ := json.Marshal(res); len(enc) > pluginsdk.MaxLine-1024 {
+			if enc, _ := json.Marshal(res); len(enc) > hostkit.MaxLine-1024 {
 				t.Errorf("answer is %d bytes, over a protocol line", len(enc))
 			}
 		})

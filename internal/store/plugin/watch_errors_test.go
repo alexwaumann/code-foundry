@@ -53,7 +53,7 @@ func wantTold(t *testing.T, when string, got []string, want ...string) {
 // other failures, until something is read.
 func TestWatchAfterAFailure(t *testing.T) {
 	failures := map[string]error{"plain": errors.New("odd")}
-	for _, code := range pageapi.ErrorCodes {
+	for _, code := range pageapi.ErrorCodes() {
 		failures[string(code)] = pageapi.Errorf(code, "%s", code)
 	}
 	for name, failure := range failures {

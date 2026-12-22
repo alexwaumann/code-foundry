@@ -9,7 +9,7 @@ import { PrDiffView } from "./PrDiffView";
 
 /**
  * A pull request's diff tab for whoever draws it: a plugin's page with the role "pr-diff"
- * if one is chosen in Settings (pluginsdk/view_role.go), or the app's own view (PrDiffView).
+ * if one is chosen in Settings (pluginsdk/unstable/hostkit/view_role.go), or the app's own view (PrDiffView).
  */
 export function PrDiffTab({ tabId, target, review }: { tabId: string; target: PrDiffTarget; review: ReactNode }) {
   const pane = useShellPane();

@@ -103,13 +103,13 @@ func (m *Manager) readManifest(dir string) (pluginsdk.Manifest, []string, error)
 		return pluginsdk.Manifest{}, nil, err
 	}
 	if mf, ok := m.foreignManifest(data); ok {
-		return mf, nil, m.compatible(cmp.Or(mf.DisplayNameOr(), filepath.Base(dir)), mf.Version, mf.Protocol, mf.MinHostVersion)
+		return mf, nil, m.compatible(cmp.Or(displayName(mf), filepath.Base(dir)), mf.Version, mf.Protocol, mf.MinHostVersion)
 	}
 	mf, warnings, err := pluginsdk.LoadManifest(data)
 	if err != nil {
 		return mf, warnings, err
 	}
-	return mf, warnings, m.compatible(mf.DisplayNameOr(), mf.Version, mf.Protocol, mf.MinHostVersion)
+	return mf, warnings, m.compatible(displayName(mf), mf.Version, mf.Protocol, mf.MinHostVersion)
 }
 
 // foreignManifest reads a manifest that was made for another Code Foundry: for another protocol,

@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/alexwaumann/code-foundry/pluginsdk"
+	"github.com/alexwaumann/code-foundry/pluginsdk/unstable/hostkit"
 )
 
 // Notifications (docs/notes/notifications-2-plugins.md): a
@@ -42,27 +43,27 @@ type NotificationSink interface {
 const maxNotifyPerSecond = 10
 
 func init() {
-	hostMethods[pluginsdk.MethodNotificationPost] = (*actor).notificationPost
-	hostMethods[pluginsdk.MethodNotificationWithdraw] = (*actor).notificationWithdraw
+	hostMethods[hostkit.MethodNotificationPost] = (*actor).notificationPost
+	hostMethods[hostkit.MethodNotificationWithdraw] = (*actor).notificationWithdraw
 }
 
 // notificationPost serves notification/post.
 func (a *actor) notificationPost(ctx context.Context, params json.RawMessage) (any, error) {
 	sink := a.m.opts.Notifications
 	if sink == nil {
-		return nil, notServed(pluginsdk.MethodNotificationPost)
+		return nil, notServed(hostkit.MethodNotificationPost)
 	}
-	n, err := decodeParams[pluginsdk.Notification](pluginsdk.MethodNotificationPost, params)
+	n, err := decodeParams[pluginsdk.Notification](hostkit.MethodNotificationPost, params)
 	if err != nil {
 		return nil, err
 	}
-	if err := a.checkNotification(pluginsdk.MethodNotificationPost, n); err != nil {
+	if err := a.checkNotification(hostkit.MethodNotificationPost, n); err != nil {
 		return nil, err
 	}
 	if !a.notes.allow(a.m.opts.Now(), maxNotifyPerSecond) {
-		return nil, pluginsdk.NewError(pluginsdk.CodeRateLimited, "%s: at most %d posts a second", pluginsdk.MethodNotificationPost, maxNotifyPerSecond)
+		return nil, pluginsdk.NewError(pluginsdk.CodeRateLimited, "%s: at most %d posts a second", hostkit.MethodNotificationPost, maxNotifyPerSecond)
 	}
-	return a.postNotification(ctx, pluginsdk.MethodNotificationPost, n)
+	return a.postNotification(ctx, hostkit.MethodNotificationPost, n)
 }
 
 // postNotification posts n (checked) and logs what it did.
@@ -85,19 +86,19 @@ func (a *actor) postNotification(ctx context.Context, method string, n pluginsdk
 func (a *actor) notificationWithdraw(ctx context.Context, params json.RawMessage) (any, error) {
 	sink := a.m.opts.Notifications
 	if sink == nil {
-		return nil, notServed(pluginsdk.MethodNotificationWithdraw)
+		return nil, notServed(hostkit.MethodNotificationWithdraw)
 	}
-	p, err := decodeParams[pluginsdk.NotificationWithdraw](pluginsdk.MethodNotificationWithdraw, params)
+	p, err := decodeParams[pluginsdk.NotificationWithdraw](hostkit.MethodNotificationWithdraw, params)
 	if err != nil {
 		return nil, err
 	}
 	key := strings.TrimSpace(p.Key)
 	if key == "" {
-		return nil, pluginsdk.NewError(pluginsdk.CodeInvalidParams, "%s: key is required", pluginsdk.MethodNotificationWithdraw)
+		return nil, pluginsdk.NewError(pluginsdk.CodeInvalidParams, "%s: key is required", hostkit.MethodNotificationWithdraw)
 	}
 	gone, err := sink.Withdraw(ctx, a.name, key)
 	if err != nil {
-		return nil, notifyError(pluginsdk.MethodNotificationWithdraw, err)
+		return nil, notifyError(hostkit.MethodNotificationWithdraw, err)
 	}
 	if gone {
 		a.hostLog("notification %s withdrawn", key)
@@ -171,7 +172,7 @@ func (a *actor) routeNotification(ctx context.Context, source string, delivered 
 		a.hostDebug("wake %s reached %d threads: its notification was not raised", source, delivered)
 		return pluginsdk.NotifyResult{Key: strings.TrimSpace(n.Key), Outcome: pluginsdk.NotifyRouted}, nil
 	}
-	res, err := a.postNotification(ctx, pluginsdk.MethodWakeFire, n)
+	res, err := a.postNotification(ctx, hostkit.MethodWakeFire, n)
 	if err != nil {
 		return res, pluginsdk.NewError(pluginsdk.CodeUnavailable, "the wake reached %d threads, but its notification was not raised: %v", delivered, err)
 	}

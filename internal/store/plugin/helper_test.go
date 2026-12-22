@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/alexwaumann/code-foundry/pluginsdk"
+	"github.com/alexwaumann/code-foundry/pluginsdk/unstable/hostkit"
 )
 
 // The test binary doubles as the plugins these tests run: a package's bin/plugin is a
@@ -88,7 +89,7 @@ func okPlugin() pluginsdk.Plugin {
 				return pluginsdk.CommandResult{Message: "hello " + req.Arg("name"), JSON: json.RawMessage(`{"greeted":"` + req.Arg("name") + `"}`)}, nil
 			},
 			"env": func(context.Context, *pluginsdk.Host, pluginsdk.CommandRequest) (pluginsdk.CommandResult, error) {
-				return msg(os.Getenv(pluginsdk.EnvPlugin) + " " + os.Getenv("CODE_FOUNDRY_TOKEN") + " " + os.Getenv("CF_SECRET_PARENT"))
+				return msg(os.Getenv("CODE_FOUNDRY_PLUGIN") + " " + os.Getenv("CODE_FOUNDRY_TOKEN") + " " + os.Getenv("CF_SECRET_PARENT"))
 			},
 			"send": func(ctx context.Context, h *pluginsdk.Host, req pluginsdk.CommandRequest) (pluginsdk.CommandResult, error) {
 				res, err := h.Invoke(ctx, pluginsdk.InvokeParams{Command: "thread.send", Args: map[string]string{"text": req.Arg("text")}, Context: req.Context})
@@ -161,10 +162,10 @@ func okPlugin() pluginsdk.Plugin {
 
 // noPing answers initialize, then never answers a ping.
 func noPing() int {
-	c := pluginsdk.NewConn(os.Stdin, os.Stdout, pluginsdk.ConnOptions{
+	c := hostkit.NewConn(os.Stdin, os.Stdout, hostkit.ConnOptions{
 		Handle: func(ctx context.Context, method string, _ json.RawMessage) (any, error) {
-			if method == pluginsdk.MethodInitialize {
-				return pluginsdk.InitializeResult{Protocol: pluginsdk.ProtocolVersion}, nil
+			if method == hostkit.MethodInitialize {
+				return hostkit.InitializeResult{Protocol: pluginsdk.ProtocolVersion}, nil
 			}
 			select {
 			case <-ctx.Done():

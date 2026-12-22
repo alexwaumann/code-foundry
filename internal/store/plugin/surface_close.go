@@ -6,6 +6,7 @@ import (
 
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/pluginsdk"
+	"github.com/alexwaumann/code-foundry/pluginsdk/unstable/hostkit"
 )
 
 // Closing surface instances early (docs/notes/plugins-10-host-gaps.md). An open instance
@@ -169,7 +170,7 @@ func (h *surfaceHub) closeNow(in *instance, reason pluginsdk.CloseReason, why st
 	}
 	in.mu.Unlock()
 	if conn != nil {
-		_ = conn.Notify(pluginsdk.MethodSurfaceClose, pluginsdk.SurfaceClose{Instance: in.key, Reason: reason})
+		_ = conn.Notify(hostkit.MethodSurfaceClose, pluginsdk.SurfaceClose{Instance: in.key, Reason: reason})
 	}
 	h.m.surfLog(in.plugin, "closed %s (%s: %s)", in.key, reason, why)
 	h.mu.Lock()

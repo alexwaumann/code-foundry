@@ -1,4 +1,4 @@
-package pluginsdk
+package hostkit
 
 import (
 	"context"
