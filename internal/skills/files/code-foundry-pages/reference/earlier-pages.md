@@ -63,7 +63,7 @@ What a `cf.on` source gave has other names too:
 | `workspace` | `workspace.list`: `items` | `members` is a list of project ids. |
 | `settings` | `settings.get`, with the `keys` you need: `items`. `settings.file`: `revision`, `loadError`, `issues`, `restartPending` | `items` is a list of `key` and `value`. |
 | `update` | `update.get` | |
-| `ember` | `ember.board`: `tasks`, `timers`, and `ember.status` | They answer also while Ember is not on screen. |
+| `ember` | `ember.board`: `items`, `timers`, and `ember.status` | They answer also while Ember is not on screen. `items` lacks the tasks closed before today: ask for them with `from`. |
 | `ui` | Nothing. It was removed without a replacement. | |
 
 `cfView.on` and `useEvent` had a plugin's event sources: `threads` is `thread.list`, `gitops` is

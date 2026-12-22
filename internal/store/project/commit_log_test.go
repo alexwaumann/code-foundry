@@ -112,7 +112,7 @@ func TestCommitDetail(t *testing.T) {
 	head, tree := git(t, f.path, "rev-parse", "HEAD"), git(t, f.path, "rev-parse", "HEAD^{tree}")
 	c := f.detail(t, strings.TrimSpace(gitStdin(t, f.path, "one\ntwo\n\n  a list:\n\n- x\n", "commit-tree", tree, "-p", head)))
 	if c.Subject != "one two" || c.Body != "a list:\n\n- x" || c.Author == "" || c.AuthorEmail == "" ||
-		!slices.Equal(c.Parents, []string{head}) || time.Since(c.AuthoredAt) > time.Minute || c.Shallow {
+		!slices.Equal(c.Parents, []string{head}) || time.Since(c.AuthoredAt) > time.Minute || time.Since(c.CommittedAt) > time.Minute || c.Shallow {
 		t.Errorf("commit = %+v", c)
 	}
 

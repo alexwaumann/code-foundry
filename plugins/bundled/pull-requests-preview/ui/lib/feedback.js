@@ -8,7 +8,7 @@ function same(a, b) {
 }
 export function reviewAccess(d, login) {
     const pr = d.pullRequest;
-    const own = same(login, pr.author.login ?? "");
+    const own = same(login, pr.author?.login ?? "");
     const me = d.reviewers.items.find(r => r.kind === "user" && same(login, r.login));
     const mine = me?.state === "approved" ? "approve" :
         me?.state === "changes-requested" ? "request-changes" :

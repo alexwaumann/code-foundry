@@ -2467,7 +2467,8 @@ its word table, with the reason beside it, so that the next name like it is judg
   `notification.list`, `pluginsDir` of `plugin.list`). A result with several lists names each for what
   is in it (`theme.list`, `ember.followup.list`), and so does a record that has a list among its facts
   (`servers` of `thread.mcp`, whose first fact is whether Claude has told them; `entries` of
-  `memory.get`, beside its limits). A field that is a list, always whole, is an array.
+  `memory.get`, beside its limits). A field that is a list, always whole, is an array, and the
+  lint refuses one whose doc ends it at some number ("at most 20").
 * **A yes/no flag that is given is a value.** `--open=false` closes, however often it is said; only
   a call without the flag toggles, where a verb toggles at all. So one yes/no is one flag, never two
   for its two sides (`flag-pair`): with `--close` beside `--open`, nobody can guess what
@@ -2476,6 +2477,11 @@ its word table, with the reason beside it, so that the next name like it is judg
   (`thing-first`). A thread's verbs take theirs as `--id`, since it is mostly the caller's own.
 * **What a verb starts, another verb ends** (`thread.snooze`, `thread.unsnooze`), and one alone: no
   flag of the first does it too.
+* **A thing has one shape, wherever it comes from.** A commit is a `Commit` from git and from GitHub
+  (`sha`, `subject`, `author` with `name`, `email` and `login`, `authoredAt`, `committedAt`), and what
+  only a checkout knows is beside it (`CheckoutCommit`). GitHub keeps its words for values (above),
+  not for the names of fields that git has too: its `headline` is the `subject`, so that one component
+  shows either. Somebody whose account was deleted is left out, wherever a person can be.
 * **A type is named for what it is** (`PullRequest`), not for the call that gives it, because the next
   call gives it too.
 * **Same name, same thing.** A command and a page operation that share a name take the same arguments

@@ -25,7 +25,7 @@ export function moved(now, { base: toBase = now.base, head: toHead = now.head, p
     return { seq: now.seq, base, head, ...(file.path && { path: file.path }), ...(file.path && file.oldPath && { oldPath: file.oldPath }), ...(at && { commit: at }) };
 }
 /** To a commit of the list, beside its first parent. Going on to another keeps the way back to where the first one was chosen. */
-export function toCommit({ commit, parents: [parent] }, { base, head, path, oldPath, commit: from }) {
+export function toCommit({ sha: commit, parents: [parent] }, { base, head, path, oldPath, commit: from }) {
     return {
         base: parent ? { kind: "ref", ref: parent } : { kind: "empty" },
         head: { kind: "ref", ref: commit },

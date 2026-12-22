@@ -617,8 +617,26 @@
     {
       "name": "ember.board",
       "title": "Ember: Board",
-      "description": "Print Ember's task board as markdown: in progress, up next, blocked and done today, with ids and each worker's progress.",
+      "description": "Print Ember's task board as markdown: in progress, up next, blocked and done today (or on the days of --from and --to), with ids and each worker's progress.",
       "category": "Ember",
+      "args": [
+        {
+          "name": "from",
+          "type": "ARG_TYPE_STRING",
+          "description": "The first day of the closed tasks, as a local date (YYYY-MM-DD); today without --to"
+        },
+        {
+          "name": "to",
+          "type": "ARG_TYPE_STRING",
+          "description": "The last day, in the same way"
+        },
+        {
+          "name": "limit",
+          "type": "ARG_TYPE_INT",
+          "description": "At most this many closed tasks, those closed last, up to 200",
+          "defaultValue": "50"
+        }
+      ],
       "readOnly": true,
       "noPalette": true
     },

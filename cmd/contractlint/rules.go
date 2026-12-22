@@ -375,9 +375,20 @@ func lists(t object) []member {
 	return slices.DeleteFunc(slices.Clone(t.fields), func(m member) bool { return m.kind != list })
 }
 
-// cutLists finds the other names for a list's more and total.
+// says finds a doc by which a list ends at some number: "At most 20.", "By name, up to 200."
+var says = regexp.MustCompile(`(?i)(^|[,:;.] )(at most|up to|the (first|last)) [0-9]`)
+
+// cutLists finds the lists that are cut and do not say so, and the other names for more and total.
 func cutLists(c contract, r report) {
 	for _, t := range c.types {
+		for _, m := range lists(t) {
+			// A count of what is listed tells it too, as lineCount does beside lines.
+			tells := []string{"more", "next", "before", "after", "total", strings.TrimSuffix(m.name, "s") + "Count"}
+			told := slices.ContainsFunc(t.fields, func(m member) bool { return slices.Contains(tells, m.name) })
+			if !t.args && !told && says.MatchString(m.doc) {
+				r(m.decl, "%s: the list %s ends at some number and does not say when it did; give it as {items, more, total}", t.name, m.name)
+			}
+		}
 		for _, m := range t.fields {
 			at, w := m.decl, split(m.name)
 			at.name = t.name

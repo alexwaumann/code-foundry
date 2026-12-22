@@ -418,14 +418,14 @@ it("compares a checkout for a page and refuses what changed since", async () => 
   expect(log.head.commit).toBe((await read<GitComparison>("git.compare", { head: { kind: "ref", ref: "HEAD" } })).head.commit);
   expect(log).toMatchObject({ more: true });
   expect(log.items).toHaveLength(500);
-  expect(log.items[0]?.parents).toEqual([log.items[1]?.commit]);
+  expect(log.items[0]?.parents).toEqual([log.items[1]?.sha]);
   const older = await read<GitHistory>("git.log", { after: log.next });
   expect(older.items).toHaveLength(100);
   expect(older).not.toHaveProperty("next");
   expect(older.items.at(-1)?.parents).toEqual([]);
   expect(await read<GitHistory>("git.log", { base: { kind: "index" } })).toMatchObject({ items: [], more: false, total: 0 });
-  const newest = await read<CommitDetails>("git.commit", { commit: log.items[0]?.commit });
-  expect(newest).toMatchObject({ ...log.items[0], authoredAt: expect.any(String) as string, body: "Why it changed, in a few words.\n\nA second paragraph." });
+  const newest = await read<CommitDetails>("git.commit", { commit: log.items[0]?.sha });
+  expect(newest).toMatchObject({ ...log.items[0], authoredAt: expect.any(String) as string, committedAt: expect.any(String) as string, body: "Why it changed, in a few words.\n\nA second paragraph." });
   files.extraCompareCommits = 601;
   expect(await failure("git.log", { after: log.next })).toBe("changed: a side is at another commit since the first page");
   expect(await failure("git.log", { head: { kind: "ref", ref: "gone/x" } })).toBe("not-found: gone/x does not name a commit in this checkout");

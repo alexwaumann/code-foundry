@@ -37,7 +37,7 @@ export function Requirements({ target, detail, login, actions, writable, links }
                 const text = approval ? approvals.length + (approvals.length === 1 ? " workflow" : " workflows") + " waiting for approval" :
                     request ? "Your review is requested" : row.text;
                 const note = approval ? "A maintainer has to approve the run before it starts." : request ?
-                    (detail.pullRequest.author.login || "The author") + " asked for your review" : row.detail;
+                    (detail.pullRequest.author?.login || "The author") + " asked for your review" : row.detail;
                 return _jsxs("section", { className: "requirement", children: [_jsx(Mark, { className: row.tone }), _jsxs("div", { className: "condition", children: [_jsx("strong", { children: text }), note && _jsx("p", { className: "muted", children: note })] }), row.link && grants?.includes("pr.link.open") && _jsxs("button", { className: "control", disabled: !!actions.busy, onClick: () => links.external(row.link), children: ["Approve on GitHub ", _jsx(ExternalLink, {})] }), kind && grants?.includes("pr.thread.task") && _jsxs("button", { className: "control", disabled: !!actions.busy || !writable, onClick: () => void actions.run(kind, () => view.invoke("pr.thread.task", { ...target, kind })), children: [taskLabels[kind], " in new thread"] })] }, row.text);
             })] });
 }

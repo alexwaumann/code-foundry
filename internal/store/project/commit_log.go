@@ -36,7 +36,6 @@ type CommitLog struct {
 // CommitDetail is one commit.
 type CommitDetail struct {
 	CompareCommit
-	AuthorEmail string
 	// Body is the message under the subject, at most commitMessageMax.
 	Body string
 }
@@ -82,7 +81,7 @@ func (g *Git) Commit(ctx context.Context, req CompareCommitRequest) (CommitDetai
 	if err != nil {
 		return CommitDetail{}, err
 	}
-	out, err := g.readCommit(ctx, dir, req.SHA, commitFormat+"%x00%ae%x00%b", commitMessageMax+utf8.UTFMax)
+	out, err := g.readCommit(ctx, dir, req.SHA, commitFormat+"%x00%b", commitMessageMax+utf8.UTFMax)
 	if isMissingObject(err) {
 		return CommitDetail{}, ErrObjectsMissing
 	}
@@ -91,12 +90,12 @@ func (g *Git) Commit(ctx context.Context, req CompareCommitRequest) (CommitDetai
 	}
 	f := strings.Split(string(out), "\x00")
 	c, ok := parseCommit(f)
-	if !ok || len(f) < commitFields+2 {
+	if !ok || len(f) < commitFields+1 {
 		return CommitDetail{}, errors.New("project: git log gave no commit")
 	}
 	one := []CompareCommit{c}
 	if err := markShallow(func(args ...string) ([]byte, error) { return g.runner.Run(ctx, dir, args...) }, one); err != nil {
 		return CommitDetail{}, err
 	}
-	return CommitDetail{CompareCommit: one[0], AuthorEmail: commitText(f[commitFields], commitSubjectMax), Body: commitText(f[commitFields+1], commitMessageMax)}, nil
+	return CommitDetail{CompareCommit: one[0], Body: commitText(f[commitFields], commitMessageMax)}, nil
 }

@@ -41,7 +41,7 @@ function ReviewerSearch(props) {
             cancel.abort();
         };
     }, [query, repo, number, login, permitted]);
-    const [available, requested] = reviewers(detail.pullRequest.author.login ?? "", detail.reviewers.items, result?.candidates ?? [], recent, query || team, team);
+    const [available, requested] = reviewers(detail.pullRequest.author?.login ?? "", detail.reviewers.items, result?.candidates ?? [], recent, query || team, team);
     async function toggle(person, requested) {
         if (actions.busy || !permitted)
             return;

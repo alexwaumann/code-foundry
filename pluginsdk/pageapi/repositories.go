@@ -9,7 +9,7 @@ var (
 	// RepoGet is repo.get.
 	RepoGet = read[RepoArgs, GitHubRepository]("repo.get", AnyPage, "One repository of GitHub, asked for now.")
 	// RepoSearch is repo.search.
-	RepoSearch = read[RepoSearchArgs, GitHubRepositories]("repo.search", AnyPage, "The repositories of GitHub that match best, at most 20. Each call is a search on GitHub.")
+	RepoSearch = read[RepoSearchArgs, GitHubRepositories]("repo.search", AnyPage, "The repositories of GitHub that match best, the first 20. Each call is a search on GitHub.")
 )
 
 // RepoArgs name a repository.
@@ -39,19 +39,19 @@ type RecentlyMerged struct {
 
 // DefaultBranchStatus is the last commit of a default branch and its checks.
 type DefaultBranchStatus struct {
-	Branch      string       `json:"branch"`
-	SHA         string       `json:"sha"`
-	Headline    string       `json:"headline"`
-	CommittedAt time.Time    `json:"committedAt,omitzero"`
-	Checks      *CheckRollup `json:"checks,omitempty"`
-	Failing     []Check      `json:"failing" doc:"The checks that failed."`
-	FetchedAt   time.Time    `json:"fetchedAt,omitzero"`
-	Error       string       `json:"error,omitempty" doc:"Why the last poll of the repository failed: the rest is the last that was known."`
+	Branch    string       `json:"branch"`
+	Commit    *Commit      `json:"commit,omitempty" doc:"Left out until a poll has read it."`
+	Checks    *CheckRollup `json:"checks,omitempty"`
+	Failing   []Check      `json:"failing" doc:"The checks that failed."`
+	FetchedAt time.Time    `json:"fetchedAt,omitzero"`
+	Error     string       `json:"error,omitempty" doc:"Why the last poll of the repository failed: the rest is the last that was known."`
 }
 
 // GitHubRepositories is repo.search's result.
 type GitHubRepositories struct {
-	Items []GitHubRepository `json:"items" doc:"The best matches first."`
+	Items []GitHubRepository `json:"items" doc:"The best matches first, at most 20."`
+	More  bool               `json:"more" doc:"More match: search for more words."`
+	Total int                `json:"total" doc:"How many match on GitHub."`
 }
 
 type GitHubRepository struct {

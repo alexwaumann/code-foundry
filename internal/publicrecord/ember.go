@@ -53,13 +53,15 @@ func EmberTask(t ember.Task, all []ember.Task) pageapi.EmberTaskSummary {
 	return out
 }
 
-// EmberBoard is ember.board of a snapshot of Ember's board: its tasks and its timers.
-func EmberBoard(snap *ember.Snapshot) pageapi.EmberBoardResult {
-	out := pageapi.EmberBoardResult{Tasks: make([]pageapi.EmberTaskSummary, len(snap.Tasks)), Timers: make([]pageapi.EmberTimer, len(snap.Timers))}
-	for i, t := range snap.Tasks {
-		out.Tasks[i] = EmberTask(t, snap.Tasks)
+// EmberBoard is ember.board: the tasks that b shows and Ember's timers.
+func EmberBoard(b ember.Board, timers []ember.Timer) pageapi.EmberBoardResult {
+	out := pageapi.EmberBoardResult{
+		Items: make([]pageapi.EmberTaskSummary, len(b.Tasks)), More: len(b.Tasks) < b.Total, Total: b.Total, Timers: make([]pageapi.EmberTimer, len(timers)),
 	}
-	for i, t := range snap.Timers {
+	for i, t := range b.Tasks {
+		out.Items[i] = EmberTask(t, b.Tasks) // its pieces are there with it
+	}
+	for i, t := range timers {
 		out.Timers[i] = pageapi.EmberTimer{ID: t.ID, NextAt: In(t.NextAt, time.UTC), Note: t.Note, CreatedAt: In(t.CreatedAt, time.UTC)}
 		if t.Every > 0 {
 			out.Timers[i].Every = thread.FormatEvery(t.Every)

@@ -1,4 +1,4 @@
-import type { Commit, DiffCommit, DiffLocation, DiffSource, LocationChange, ResolvedSource, Worktree } from "@cf/view";
+import type { CheckoutCommit, DiffCommit, DiffLocation, DiffSource, LocationChange, ResolvedSource, Worktree } from "@cf/view";
 
 const COMMIT = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
 
@@ -34,7 +34,7 @@ export function moved(now: DiffLocation, { base: toBase = now.base, head: toHead
 }
 
 /** To a commit of the list, beside its first parent. Going on to another keeps the way back to where the first one was chosen. */
-export function toCommit({ commit, parents: [parent] }: Pick<Commit, "commit" | "parents">, { base, head, path, oldPath, commit: from }: DiffLocation): LocationChange {
+export function toCommit({ sha: commit, parents: [parent] }: Pick<CheckoutCommit, "sha" | "parents">, { base, head, path, oldPath, commit: from }: DiffLocation): LocationChange {
   return {
     base: parent ? { kind: "ref", ref: parent } : { kind: "empty" },
     head: { kind: "ref", ref: commit },

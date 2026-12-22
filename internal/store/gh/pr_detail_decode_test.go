@@ -319,6 +319,7 @@ func TestDecodeReviewerCandidatesShapes(t *testing.T) {
 		name, data string
 		tokens     []string
 		want       []string
+		more       bool
 		err        error
 	}{
 		{
@@ -359,6 +360,28 @@ func TestDecodeReviewerCandidatesShapes(t *testing.T) {
 				"pullRequest":{"author":null,"reviewRequests":{"nodes":[]}}}}`,
 			want: []string{"bob:USER:false"},
 		},
+		{
+			name: "a cut search says so",
+			data: `{"repository":{"assignableUsers":{"pageInfo":{"hasNextPage":true},"nodes":[{"id":"U1","login":"bob"}]},
+				"pullRequest":{"author":null,"reviewRequests":{"nodes":[]}}}}`,
+			tokens: []string{"bo"}, want: []string{"bob:USER:false"}, more: true,
+		},
+		{
+			name: "several tokens: one word's whole list has everybody",
+			data: `{"repository":{"assignableUsers":{"pageInfo":{"hasNextPage":true},"nodes":[]},
+				"t0":{"pageInfo":{"hasNextPage":true},"nodes":[{"id":"U2","login":"kim","name":"Kim Park"}]},
+				"t1":{"pageInfo":{"hasNextPage":false},"nodes":[{"id":"U1","login":"kim-lee","name":""}]},
+				"pullRequest":{"author":null,"reviewRequests":{"nodes":[]}}}}`,
+			tokens: []string{"kim", "lee"}, want: []string{"kim-lee:USER:false"},
+		},
+		{
+			name: "several tokens, every list cut",
+			data: `{"repository":{"assignableUsers":{"nodes":[]},
+				"t0":{"pageInfo":{"hasNextPage":true},"nodes":[{"id":"U1","login":"kim-lee","name":""}]},
+				"t1":{"pageInfo":{"hasNextPage":true},"nodes":[]},
+				"pullRequest":{"author":null,"reviewRequests":{"nodes":[]}}}}`,
+			tokens: []string{"kim", "lee"}, want: []string{"kim-lee:USER:false"}, more: true,
+		},
 		{name: "no matches, nothing requested", data: `{"repository":{"assignableUsers":{"nodes":[]},
 			"pullRequest":{"author":{"login":"a"},"reviewRequests":{"nodes":[]}}}}`},
 		{name: "missing pull request", data: `{"repository":{"pullRequest":null}}`, err: ErrNotFound},
@@ -380,8 +403,8 @@ func TestDecodeReviewerCandidatesShapes(t *testing.T) {
 			for _, x := range c.Candidates {
 				got = append(got, fmt.Sprintf("%s:%s:%v", x.Login, x.Kind, x.Requested))
 			}
-			if !slices.Equal(got, tt.want) {
-				t.Errorf("got %v, want %v", got, tt.want)
+			if !slices.Equal(got, tt.want) || c.More != tt.more {
+				t.Errorf("got %v, more %t, want %v, more %t", got, c.More, tt.want, tt.more)
 			}
 		})
 	}

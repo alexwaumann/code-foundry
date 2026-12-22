@@ -186,6 +186,11 @@ func emberSearch(query *string, from, to string, limit *int) error {
 	if err := checkLimit(limit, recordsUnasked, recordsMost); err != nil {
 		return err
 	}
+	return checkDays(from, to)
+}
+
+// checkDays checks the first and the last day of a search.
+func checkDays(from, to string) error {
 	if field, err := (ember.Search{From: from, To: to}).Check(); err != nil {
 		return fmt.Errorf("%s: %w", field, err)
 	}

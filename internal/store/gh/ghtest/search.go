@@ -19,21 +19,24 @@ func (s *Store) AddRepositories(rs ...gh.Repository) {
 
 // SearchRepositories implements gh.Finder: every repository whose slug or description
 // contains query, case-insensitively, at most gh.MaxSearchResults. SetError fails it.
-func (s *Store) SearchRepositories(_ context.Context, query string) ([]gh.Repository, error) {
+func (s *Store) SearchRepositories(_ context.Context, query string) (gh.RepositoryMatches, error) {
 	q := strings.ToLower(strings.TrimSpace(query))
 	if q == "" {
-		return nil, fmt.Errorf("%w: empty search", gh.ErrInvalidArgument)
+		return gh.RepositoryMatches{}, fmt.Errorf("%w: empty search", gh.ErrInvalidArgument)
 	}
 	s.record("search %s", q)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.err != nil {
-		return nil, s.err
+		return gh.RepositoryMatches{}, s.err
 	}
-	out := []gh.Repository{}
+	out := gh.RepositoryMatches{Repositories: []gh.Repository{}}
 	for _, r := range s.cards {
-		if len(out) < gh.MaxSearchResults && strings.Contains(strings.ToLower(r.Slug()+" "+r.Description), q) {
-			out = append(out, r)
+		if !strings.Contains(strings.ToLower(r.Slug()+" "+r.Description), q) {
+			continue
+		}
+		if out.Total++; len(out.Repositories) < gh.MaxSearchResults {
+			out.Repositories = append(out.Repositories, r)
 		}
 	}
 	return out, nil

@@ -74,7 +74,9 @@ func (p repoSearch) Read(ctx context.Context, a pageapi.RepoSearchArgs) (pageapi
 	if err != nil {
 		return pageapi.GitHubRepositories{}, err
 	}
-	out := pageapi.GitHubRepositories{Items: make([]pageapi.GitHubRepository, len(res.GetRepositories()))}
+	n := len(res.GetRepositories())
+	out := pageapi.GitHubRepositories{Items: make([]pageapi.GitHubRepository, n), Total: max(n, int(res.GetTotal()))}
+	out.More = n < out.Total
 	for i, r := range res.GetRepositories() {
 		out.Items[i] = repositoryOf(r)
 	}

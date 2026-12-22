@@ -25,5 +25,5 @@ func (p gitCommit) Read(ctx context.Context, a pageapi.GitCommitArgs) (pageapi.C
 	if err != nil {
 		return pageapi.CommitDetails{}, compareError(ctx, err, "reading this commit")
 	}
-	return pageapi.CommitDetails{Commit: commit(c.CompareCommit), AuthorEmail: c.AuthorEmail, Body: c.Body}, nil
+	return pageapi.CommitDetails{CheckoutCommit: commit(c.CompareCommit), Body: c.Body}, nil
 }

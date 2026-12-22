@@ -234,12 +234,12 @@ var records = map[string]record{
 	},
 	"PullRequestCommit": {
 		resource: "pr.detail", at: "commit.commits.items",
-		as: map[string]string{"authorLogin": "author.login", "authorName": "author.name"},
+		as: map[string]string{"headline": "subject", "authorLogin": "author.login", "authorName": "author.name"},
 	},
 	"CheckRun": {resource: "pr.detail", at: "commit.checks.items", as: map[string]string{"completedAt": "endedAt"}},
 	"DefaultBranchStatus": {
 		resource: "repo.activity", at: "defaultBranch",
-		as: map[string]string{"rollup": "checks", "lastError": "error"},
+		as: map[string]string{"rollup": "checks", "lastError": "error", "sha": "commit.sha", "headline": "commit.subject", "committedAt": "commit.committedAt"},
 	},
 	"GitHubRepository": {resource: "repo.get", as: map[string]string{"isArchived": "archived", "isFork": "fork"}},
 	"Project": {

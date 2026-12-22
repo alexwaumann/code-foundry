@@ -62,7 +62,7 @@ export function Discussion({ detail, now, links, timeline }) {
                             }
                             if (row.kind === "commit") {
                                 const { commit } = row;
-                                return _jsxs("button", { className: "commit", ref: atEnd, title: commit.sha, onClick: () => links.external("https://github.com/" + detail.pullRequest.repo + "/commit/" + commit.sha), children: [_jsx(Avatar, { login: commit.author.login || commit.author.name || "" }), _jsxs("span", { children: [_jsx("strong", { children: commit.headline }), _jsx("code", { children: commit.sha.slice(0, 7) }), " ", _jsx(Time, { value: row.at, now: now, relative: true })] })] });
+                                return _jsxs("button", { className: "commit", ref: atEnd, title: commit.sha, onClick: () => links.external("https://github.com/" + detail.pullRequest.repo + "/commit/" + commit.sha), children: [_jsx(Avatar, { login: commit.author?.login || commit.author?.name || "" }), _jsxs("span", { children: [_jsx("strong", { children: commit.subject }), _jsx("code", { children: commit.sha.slice(0, 7) }), " ", _jsx(Time, { value: row.at, now: now, relative: true })] })] });
                             }
                             if (row.kind === "comment")
                                 return _jsx("article", { ref: atEnd, tabIndex: -1, children: _jsx(Comment, { comment: row.comment, timeline: !!timeline, now: now, links: links }) });

@@ -515,7 +515,7 @@ func TestGitComparisonRunsAndWritesNothing(t *testing.T) {
 	if err := json.Unmarshal([]byte(r.ask(t, "git.log", "")), &log); err != nil || len(log.Items) != 1 {
 		t.Fatalf("git.log: %+v, %v", log, err)
 	}
-	if got := r.ask(t, "git.commit", `,"commit":"`+log.Items[0].Commit+`"`); !strings.HasPrefix(got, "{") {
+	if got := r.ask(t, "git.commit", `,"commit":"`+log.Items[0].SHA+`"`); !strings.HasPrefix(got, "{") {
 		t.Errorf("git.commit: %s", got)
 	}
 	if res := r.m.ReadArtifactResource(t.Context(), "git.refs", `{"project":"`+r.id+`"}`); res.Err != nil {

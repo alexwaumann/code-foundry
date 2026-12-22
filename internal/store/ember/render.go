@@ -141,36 +141,25 @@ func RenderRecent(msgs []Message, budget int, loc *time.Location) string {
 	return head(0)
 }
 
-// RenderBoard is BOARD.md: the tasks (in board order) by section: In progress (doing),
-// Up next (todo), Blocked, Scheduled (the timers, soonest first), Done today (done or
-// cancelled since local midnight, as the GUI's board, with a closed subtask of such a
-// parent whenever it closed); a subtask under its parent when both are in one section,
-// else marked as part of it; then a line counting the other done and cancelled tasks.
+// RenderBoard is BOARD.md: the board of today (Text), without a limit.
 func RenderBoard(tasks []Task, timers []Timer, now time.Time, loc *time.Location) string {
+	return SelectBoard(tasks, Search{}, now.In(loc)).Text(timers, now, loc)
+}
+
+// Text is the board as markdown: its tasks (in board order) by section: In progress (doing),
+// Up next (todo), Blocked, Scheduled (the timers, soonest first), Done today, or Done with the
+// days asked for (done or cancelled then, with a closed subtask of such a parent whenever it
+// closed); a subtask under its parent when both are in one section, else marked as part of it;
+// then how many closed tasks are not shown.
+func (board Board) Text(timers []Timer, now time.Time, loc *time.Location) string {
+	tasks := board.Tasks
 	var b strings.Builder
 	b.WriteString("# Task board\n\n")
 	fmt.Fprintf(&b, "As of %s. `code-foundry ember board` prints it live; `ember task show <id>` one task.\n", now.In(loc).Format("2006-01-02 15:04 MST"))
 	b.WriteString(zoneLine(now, loc))
-	y, m, d := now.In(loc).Date()
-	midnight := time.Date(y, m, d, 0, 0, 0, 0, loc)
-	closedToday := func(t Task) bool {
-		switch t.State {
-		case StateDone:
-			return !t.DoneAt.Before(midnight)
-		case StateCancelled:
-			return !t.UpdatedAt.Before(midnight)
-		}
-		return false
-	}
-	doneToday := func(t Task) bool {
-		if closedToday(t) {
-			return true
-		}
-		if t.State.Open() || t.ParentID == "" {
-			return false
-		}
-		i := slices.IndexFunc(tasks, func(p Task) bool { return p.ID == t.ParentID })
-		return i >= 0 && closedToday(tasks[i])
+	done := "Done"
+	if board.Today {
+		done = "Done today"
 	}
 	type section struct {
 		title string
@@ -180,7 +169,7 @@ func RenderBoard(tasks []Task, timers []Timer, now time.Time, loc *time.Location
 		{"In progress", func(t Task) bool { return t.State == StateDoing }},
 		{"Up next", func(t Task) bool { return t.State == StateTodo }},
 		{"Blocked", func(t Task) bool { return t.State == StateBlocked }},
-		{"Done today", doneToday},
+		{done, func(t Task) bool { return board.done[t.ID] }},
 	}
 	shown := 0
 	for i, sec := range sections {
@@ -214,23 +203,12 @@ func RenderBoard(tasks []Task, timers []Timer, now time.Time, loc *time.Location
 			}
 		}
 	}
-	if len(tasks) == 0 {
+	if board.Total == 0 {
 		b.WriteString("\nNo tasks yet.\n")
 	}
-	var done, cancelled int
-	for _, t := range tasks {
-		switch {
-		case t.State.Open() || doneToday(t):
-		case t.State == StateDone:
-			done++
-		case t.State == StateCancelled:
-			cancelled++
-		}
-	}
-	if done+cancelled > 0 {
-		fmt.Fprintf(&b, "\nEarlier: %d done, %d cancelled (`code-foundry ember task list --all`).\n", done, cancelled)
-	} else if shown == 0 && len(tasks) > 0 {
-		b.WriteString("\nNothing open.\n")
+	// The open ones are all shown, so the others are closed.
+	if earlier := board.Total - shown; earlier > 0 {
+		fmt.Fprintf(&b, "\nNot shown: %d closed (`code-foundry ember board --from <YYYY-MM-DD>`, or `ember task list --all`).\n", earlier)
 	}
 	return b.String()
 }

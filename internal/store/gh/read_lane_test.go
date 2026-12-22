@@ -252,7 +252,7 @@ func TestReadLaneOverlapsSlowPollForAllEligibleReads(t *testing.T) {
 		}},
 		{"SearchRepositories", func(ctx context.Context, s *Store) error {
 			repos, err := s.SearchRepositories(ctx, "r")
-			if err == nil && len(repos) == 0 {
+			if err == nil && len(repos.Repositories) == 0 {
 				return errors.New("no repos")
 			}
 			return err

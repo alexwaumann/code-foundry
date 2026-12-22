@@ -819,6 +819,8 @@ message SearchGitHubRequest {
 
 message SearchGitHubResponse {
   repeated GitHubRepository repositories = 1;
+  // How many match, also those that are not here.
+  int32 total = 2;
 }
 
 message LookupGitHubRequest {

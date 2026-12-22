@@ -230,7 +230,7 @@ function Board({ data, hosted }: { data: Lists; hosted: boolean }) {
       const external = () => void run("github", () => view.invoke("pr.github.open", target(pr)));
       return <button {...nav} className={"queue-row text-body" + (last ? " last" : "")} style={layout.style}
         data-quiet={item.section === "reviewed" || (item.section === "merged" && !involved)}
-        aria-description={[key(pr), pr.author, involved && "involving you", pr.partial && "partial data"].filter(Boolean).join(", ")}
+        aria-description={[key(pr), pr.author?.login, involved && "involving you", pr.partial && "partial data"].filter(Boolean).join(", ")}
         aria-keyshortcuts="Meta+Enter"
         onPointerMove={e => {
           if (pointer.current === id || (!e.movementX && !e.movementY) || performance.now() < scrolling.current) return;

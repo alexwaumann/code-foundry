@@ -126,7 +126,7 @@ test("what went wrong with an action stays until the reader takes it away", asyn
 });
 
 test("at a commit that the app's viewer went to, All changes goes back to what that one showed", async ({ page }) => {
-  const at = (commit: string, parent: string) => ({ commit, shortCommit: commit.slice(0, 7), parents: [parent], shallow: false, subject: `Commit ${commit.slice(0, 1)}`, author: "o" });
+  const at = (commit: string, parent: string) => ({ sha: commit, shortSha: commit.slice(0, 7), parents: [parent], shallow: false, subject: `Commit ${commit.slice(0, 1)}`, author: { name: "o" } });
   const [b, c] = ["b".repeat(40), "c".repeat(40)];
   const ref = (name: string) => ({ kind: "ref", ref: name });
   const all = { ...answers(files), "git.log": { base: sides.base, head: sides.head, items: [at(c, b), at(b, sha)], more: false, total: 2 } };

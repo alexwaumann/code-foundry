@@ -15,7 +15,7 @@ Ember is the user's resident agent, with a board of tasks and a thread to work o
 | Name | Arguments | Watch | Data |
 | --- | --- | --- | --- |
 | "ember.status" | `{}` | yes | `enabled`, `threadId` of its chat, `contextTokens`, `consolidating`, `counts` of tasks by state. |
-| "ember.board" | `{}` | yes | `tasks`, each with its `state`, `outcome` and the `thread` that works on it, and `timers`. |
+| "ember.board" | `{ from?, to?, limit? }` | yes | `items`: the open tasks and those closed today, or on the days `from` to `to` (YYYY-MM-DD), each with its `state`, `outcome` and the `thread` that works on it. `more`: closed ones are left out; `total` counts all. And `timers`. |
 | "ember.task" | `{ id }` | yes | One task, with the same fields. |
 | "ember.request.list" | `{ query?, from?, to?, limit? }` | yes | `items`: what the user asked for, with `taskIds`, newest first; `more`. |
 | "ember.request.messages" | `{ query?, from?, to?, limit?, after? }` | yes | `items`: the messages of the user to Ember, newest first; `more`, and `next` to give as `after` for the older ones. |

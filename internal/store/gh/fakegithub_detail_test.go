@@ -154,13 +154,17 @@ func (g *fakeGitHub) detailOp(op string, vars map[string]any, data map[string]an
 		// the whole query (assignableUsers) and of each word (t0..t3, when sN is set).
 		search := func(q string) map[string]any {
 			q = strings.ToLower(q)
-			users := []any{}
+			users, hasNext := []any{}, false
 			for _, u := range g.detail.assignable {
-				if len(users) < 20 && (strings.Contains(strings.ToLower(u.Login), q) || strings.Contains(strings.ToLower(u.Name), q)) {
-					users = append(users, map[string]any{"id": u.ID, "login": u.Login, "name": u.Name, "avatarUrl": u.AvatarURL})
+				if !strings.Contains(strings.ToLower(u.Login), q) && !strings.Contains(strings.ToLower(u.Name), q) {
+					continue
 				}
+				if hasNext = len(users) == 20; hasNext {
+					break
+				}
+				users = append(users, map[string]any{"id": u.ID, "login": u.Login, "name": u.Name, "avatarUrl": u.AvatarURL})
 			}
-			return map[string]any{"nodes": users}
+			return map[string]any{"pageInfo": map[string]any{"hasNextPage": hasNext}, "nodes": users}
 		}
 		if all, _ := vars["all"].(bool); all {
 			users := []any{}

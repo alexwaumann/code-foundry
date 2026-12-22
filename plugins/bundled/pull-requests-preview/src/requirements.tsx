@@ -62,7 +62,7 @@ export function Requirements({ target, detail, login, actions, writable, links }
       const text = approval ? approvals.length + (approvals.length === 1 ? " workflow" : " workflows") + " waiting for approval" :
         request ? "Your review is requested" : row.text;
       const note = approval ? "A maintainer has to approve the run before it starts." : request ?
-        (detail.pullRequest.author.login || "The author") + " asked for your review" : row.detail;
+        (detail.pullRequest.author?.login || "The author") + " asked for your review" : row.detail;
       return <section key={row.text} className="requirement">
         <Mark className={row.tone} />
         <div className="condition"><strong>{text}</strong>{note && <p className="muted">{note}</p>}</div>

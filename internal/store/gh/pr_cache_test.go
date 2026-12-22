@@ -569,6 +569,11 @@ func TestReviewerCandidatesCacheAndFallback(t *testing.T) {
 		if last.vars["all"] != false || last.vars["search"] != true {
 			t.Errorf("fallback vars = %v; want all=false search=true", last.vars)
 		}
+		// More match than GitHub gives for one search.
+		all, err := s.ReviewerCandidates(ctx, "o/r", 1, "user")
+		if err != nil || len(all.Candidates) != reviewerSearchLimit || !all.More || res2.More {
+			t.Errorf("%d candidates, more %t, and of one match %t: %v", len(all.Candidates), all.More, res2.More, err)
+		}
 	})
 
 	t.Run("LRU eviction bounds repo cache size", func(t *testing.T) {

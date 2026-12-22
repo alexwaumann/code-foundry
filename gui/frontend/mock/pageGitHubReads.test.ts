@@ -78,7 +78,7 @@ it("reads and watches a pull request, its checks and its repository", async () =
 
   const found = await read("repo.get", { repo: "OCTO-ORG/legacy-api" });
   expect(found).toMatchObject({ owner: "octo-org", visibility: "internal", archived: true });
-  expect((await read("repo.search", { query: "legacy" })).items).toEqual([found]);
+  expect(await read("repo.search", { query: "legacy" })).toEqual({ items: [found], more: false, total: 1 });
   expect(await failure("repo.get", { repo: "octo-org/none" })).toBe("not-found");
   expect(await failure("repo.search", { query: " " })).toBe("invalid");
   stop.abort();

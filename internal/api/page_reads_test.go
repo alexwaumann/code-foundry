@@ -169,7 +169,7 @@ func pageReads() []pageReadCase {
 			p.gh.SetReviewerCandidates("o/r", 7, gh.ReviewerCandidates{Candidates: []gh.ReviewerCandidate{
 				{ID: "U_1", Kind: gh.ReviewerUser, Login: "Tess", Name: "Tess & co", AvatarURL: "https://avatars.githubusercontent.com/u/2", Requested: true},
 				{ID: "T_1", Kind: gh.ReviewerTeam, Login: "acme/tools"},
-			}})
+			}, More: true})
 		}},
 		{op: "pr.diff", name: "whole", args: at(""), set: func(p *operationPages) {
 			detail(p)

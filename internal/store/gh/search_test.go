@@ -9,12 +9,13 @@ import (
 )
 
 func TestDecodeSearchRepositoriesFixture(t *testing.T) {
-	got, err := decodeSearchRepositories(fixtureData(t, "search_repositories_cli.json"))
+	found, err := decodeSearchRepositories(fixtureData(t, "search_repositories_cli.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(got) != MaxSearchResults {
-		t.Fatalf("len = %d, want %d", len(got), MaxSearchResults)
+	got := found.Repositories
+	if len(got) != MaxSearchResults || found.Total != 2220380 {
+		t.Fatalf("%d of %d, want %d of 2220380", len(got), found.Total, MaxSearchResults)
 	}
 	first := Repository{Owner: "cli", Name: "cli", Description: "GitHub’s official command line tool",
 		Visibility: "PUBLIC", URL: "https://github.com/cli/cli"}
@@ -67,20 +68,22 @@ func TestSearchAndLookup(t *testing.T) {
 		query   string
 		want    []string // slugs, in order
 		count   int      // when want is nil: just the length
+		total   int
 		err     error
 		request bool // a request went out
 	}{
-		{"matches name and description", "foundry", []string{"alexwaumann/code-foundry"}, 0, nil, true},
-		{"owner matches", "alexwaumann", []string{"alexwaumann/code-foundry", "alexwaumann/dotfiles"}, 0, nil, true},
-		{"no match is an empty list", "nothing-like-this", []string{}, 0, nil, true},
-		{"capped at 20", "widget", nil, MaxSearchResults, nil, true},
-		{"empty: refused locally", "   ", nil, 0, ErrInvalidArgument, false},
-		{"too long: refused locally", string(make([]byte, 300)), nil, 0, ErrInvalidArgument, false},
+		{"matches name and description", "foundry", []string{"alexwaumann/code-foundry"}, 0, 1, nil, true},
+		{"owner matches", "alexwaumann", []string{"alexwaumann/code-foundry", "alexwaumann/dotfiles"}, 0, 2, nil, true},
+		{"no match is an empty list", "nothing-like-this", []string{}, 0, 0, nil, true},
+		{"capped at 20", "widget", nil, MaxSearchResults, 25, nil, true},
+		{"empty: refused locally", "   ", nil, 0, 0, ErrInvalidArgument, false},
+		{"too long: refused locally", string(make([]byte, 300)), nil, 0, 0, ErrInvalidArgument, false},
 	}
 	for _, tt := range searches {
 		t.Run("search/"+tt.name, func(t *testing.T) {
 			before := f.count("SearchRepositories")
-			got, err := s.SearchRepositories(ctx, tt.query)
+			found, err := s.SearchRepositories(ctx, tt.query)
+			got := found.Repositories
 			if sent := f.count("SearchRepositories") > before; sent != tt.request {
 				t.Errorf("request sent = %t, want %t", sent, tt.request)
 			}
@@ -92,6 +95,9 @@ func TestSearchAndLookup(t *testing.T) {
 			}
 			if err != nil {
 				t.Fatal(err)
+			}
+			if found.Total != tt.total {
+				t.Errorf("total = %d, want %d", found.Total, tt.total)
 			}
 			if tt.want == nil {
 				if len(got) != tt.count {

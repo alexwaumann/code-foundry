@@ -34,13 +34,13 @@ function Age({ at }) {
 }
 /** The commits of the comparison. One that is picked is compared with its parent, and the list stays as it is. */
 export function CommitList({ log: { items: commits, total }, current, open, onOpen, onPick, beside, height }) {
-    const shas = useMemo(() => commits.map(({ commit }) => commit), [commits]);
-    const bySha = useMemo(() => new Map(commits.map((commit) => [commit.commit, commit])), [commits]);
+    const shas = useMemo(() => commits.map(({ sha }) => sha), [commits]);
+    const bySha = useMemo(() => new Map(commits.map((commit) => [commit.sha, commit])), [commits]);
     const pick = useCallback((sha) => { const commit = bySha.get(sha); if (commit)
         onPick(commit); }, [bySha, onPick]);
     return _jsxs(Collapsible, { className: "commits", open: open, onOpenChange: onOpen, children: [_jsxs(CollapsibleTrigger, { className: "heading text-body-sm", children: [_jsx(ChevronRight, {}), "Commits", _jsx("span", { className: "place text-caption", children: total })] }), _jsxs(CollapsibleContent, { children: [_jsx("div", { className: "list", children: _jsx(ListBox, { label: "Commits", items: shas, current: current, onPick: pick, rowHeight: ROW, maxHeight: commitRows(commits.length, height, beside) * ROW, tip: (sha) => { const commit = bySha.get(sha); return commit && { label: subjectOf(commit), whenTruncated: true }; }, renderItem: (sha) => {
                                 const commit = bySha.get(sha);
-                                return commit && _jsxs(_Fragment, { children: [_jsx("span", { className: "subject", children: subjectOf(commit) }), _jsx("span", { className: "sha text-caption-sm", children: commit.shortCommit }), _jsx(Age, { at: commit.authoredAt })] });
+                                return commit && _jsxs(_Fragment, { children: [_jsx("span", { className: "subject", children: subjectOf(commit) }), _jsx("span", { className: "sha text-caption-sm", children: commit.shortSha }), _jsx(Age, { at: commit.authoredAt })] });
                             } }) }), total > commits.length && _jsxs("p", { className: "foot text-caption-sm", children: ["First ", commits.length, " of ", count(total, "commit")] })] })] });
 }
 /** Above the diff of one commit: its message, and the way to it on GitHub. */
@@ -54,5 +54,5 @@ export function CommitBand({ projectId, worktree, sha, commit, onUrl }) {
         return () => stop.abort();
     }, [projectId, worktree, sha]);
     const shown = details ?? commit;
-    return _jsxs("section", { className: "commit", "aria-label": "Commit", children: [_jsxs("div", { className: "line", children: [_jsx(Tip, { label: shown ? subjectOf(shown) : "", whenTruncated: true, maxLines: 8, children: _jsx("p", { className: "subject text-body-sm", children: shown && subjectOf(shown) }) }), _jsx("span", { className: "sha text-caption-sm", children: shown?.shortCommit ?? sha.slice(0, 7) }), _jsx(Age, { at: shown?.authoredAt }), slug && _jsx(IconButton, { icon: ExternalLink, label: "Open on GitHub", onClick: () => onUrl(`https://github.com/${slug}/commit/${sha}`) })] }), shown?.shallow && _jsx("p", { className: "text-caption", children: "This clone stops here, so its parent is not on this machine and every file reads as added." }), details?.body && _jsx("p", { className: "body text-caption", children: details.body })] });
+    return _jsxs("section", { className: "commit", "aria-label": "Commit", children: [_jsxs("div", { className: "line", children: [_jsx(Tip, { label: shown ? subjectOf(shown) : "", whenTruncated: true, maxLines: 8, children: _jsx("p", { className: "subject text-body-sm", children: shown && subjectOf(shown) }) }), _jsx("span", { className: "sha text-caption-sm", children: shown?.shortSha ?? sha.slice(0, 7) }), _jsx(Age, { at: shown?.authoredAt }), slug && _jsx(IconButton, { icon: ExternalLink, label: "Open on GitHub", onClick: () => onUrl(`https://github.com/${slug}/commit/${sha}`) })] }), shown?.shallow && _jsx("p", { className: "text-caption", children: "This clone stops here, so its parent is not on this machine and every file reads as added." }), details?.body && _jsx("p", { className: "body text-caption", children: details.body })] });
 }

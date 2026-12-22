@@ -46,9 +46,9 @@ func TestRenderBoard(t *testing.T) {
 			"## Up next\n\n- t-00000003 Changelog part\n",
 			"## Blocked\n\n- t-00000004 Fix login · worker s-222222222222 removed — needs a token\n",
 			"## Done today\n\n- t-00000005 Bump deps — merged #12\n",
-			"Earlier: 1 done, 1 cancelled",
+			"Not shown: 2 closed",
 		}, []string{"Old work", "Dropped", "## Scheduled"}},
-		{"only closed", tasks[5:], nil, []string{"Earlier: 1 done, 1 cancelled"}, []string{"No tasks yet", "## "}},
+		{"only closed", tasks[5:], nil, []string{"Not shown: 2 closed"}, []string{"No tasks yet", "## "}},
 		{"a done-today parent keeps its cancelled piece", []Task{
 			{ID: "t-00000010", Title: "Streaks", State: StateDone, DoneAt: today},
 			{ID: "t-00000011", Title: "Counter", State: StateDone, DoneAt: today, ParentID: "t-00000010", Branch: "cf/counter", Outcome: "pushed"},
@@ -57,7 +57,7 @@ func TestRenderBoard(t *testing.T) {
 			{ID: "t-00000014", Title: "Dropped before", State: StateCancelled, UpdatedAt: today.Add(-24 * time.Hour)},
 		}, nil, []string{
 			"## Done today\n\n- t-00000010 Streaks\n  - t-00000011 Counter · branch cf/counter — pushed\n  - t-00000012 Freeze\n- t-00000013 Dropped today\n",
-			"Earlier: 0 done, 1 cancelled",
+			"Not shown: 1 closed",
 		}, []string{"Dropped before"}},
 		// Scheduled sits before Done today, soonest first as given, the date when not today.
 		{"scheduled", tasks, timers, []string{
