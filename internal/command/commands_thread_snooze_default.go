@@ -13,7 +13,7 @@ import (
 // Overrides.ArgDefaults). It is thread.snooze given that preset: the same refusals, the same
 // confirmation (whatever thread.snooze asks: nowadays nothing,
 // docs/notes/snooze-without-teardown.md), the same result. A separate verb, so a bare
-// `thread snooze` still says to give until, save or clear.
+// `thread snooze` still says to give until or save.
 
 // SnoozeSave is the default snooze that saves the thread for later (no wake time).
 const SnoozeSave = "save"

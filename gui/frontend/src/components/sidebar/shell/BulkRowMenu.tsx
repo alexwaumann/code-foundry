@@ -5,7 +5,7 @@ import { SpaceIcon } from "@/components/shell/SpaceIcon";
 import { SnoozePresetItems } from "@/components/snooze/SnoozeMenu";
 import { bulkMenuItems, bulkSpaceChoices } from "@/lib/bulkMenu";
 import { openThreadTab } from "@/shell/drag/threadSource";
-import { archiveThreads, markThreadsUnread, moveThreadsToNewSpace, moveThreadsToSpace, removeThreads, snoozeThreads } from "@/stores/bulkThreadActions";
+import { archiveThreads, markThreadsUnread, moveThreadsToNewSpace, moveThreadsToSpace, removeThreads, unsnoozeThreads } from "@/stores/bulkThreadActions";
 import { spaceOfThread, useLayoutStore } from "@/stores/layout";
 import { useThreadsStore } from "@/stores/threads";
 
@@ -89,7 +89,7 @@ export function BulkRowMenu({ ids }: { ids: readonly string[] }) {
         <ContextMenuItem
           data-testid="bulk-menu-unsnooze"
           onSelect={() => {
-            void snoozeThreads(ids, null);
+            void unsnoozeThreads(ids);
           }}
         >
           Unsnooze

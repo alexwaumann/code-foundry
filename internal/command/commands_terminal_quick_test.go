@@ -159,16 +159,16 @@ func TestTerminalQuick(t *testing.T) {
 		t.Errorf("%d shells started, want 1", n)
 	}
 	// From inside a thread: the thread must be named; named, it opens without the focus.
-	if _, err := f.run(t, fromThread, "terminal.quick", map[string]string{"close": "true"}); !errors.Is(err, command.ErrInvalidArgs) {
+	if _, err := f.run(t, fromThread, "terminal.quick", map[string]string{"open": "false"}); !errors.Is(err, command.ErrInvalidArgs) {
 		t.Errorf("from a thread with no id: %v", err)
 	}
 	if _, err := f.store.Apply(context.Background(), &core.FocusTab{Tab: "t-prs"}, layoutApply()); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.run(t, fromThread, "terminal.quick", map[string]string{"id": threadA, "close": "true"}); err != nil || open() {
+	if _, err := f.run(t, fromThread, "terminal.quick", map[string]string{"thread": threadA, "open": "false"}); err != nil || open() {
 		t.Fatalf("from a thread, named: %v, open %v", err, open())
 	}
-	if _, err := f.run(t, fromThread, "terminal.quick", map[string]string{"id": threadA, "open": "true"}); err != nil || !open() {
+	if _, err := f.run(t, fromThread, "terminal.quick", map[string]string{"thread": threadA, "open": "true"}); err != nil || !open() {
 		t.Fatalf("from a thread, named: %v, open %v", err, open())
 	}
 	if st := f.state(); st.Space(st.CurrentSpace).Focus != "p-left" || paneActive(st, "p-left") != "t-prs" {
@@ -186,9 +186,9 @@ func TestTerminalQuickHeight(t *testing.T) {
 		}
 		return nil
 	}
-	arg := map[string]string{"id": threadA}
+	arg := map[string]string{"thread": threadA}
 	with := func(kv ...string) map[string]string {
-		m := map[string]string{"id": threadA}
+		m := map[string]string{"thread": threadA}
 		for i := 0; i+1 < len(kv); i += 2 {
 			m[kv[i]] = kv[i+1]
 		}

@@ -33,7 +33,7 @@ export function threadInfoOpen(threadId: string): boolean {
 
 /** Shows or hides one thread's card, kept with the thread (thread.info). */
 function setThreadInfo(threadId: string, open: boolean): void {
-  void runCommandForResult("thread.info", { id: threadId, [open ? "open" : "close"]: "true" }, { quiet: true });
+  void runCommandForResult("thread.info", { id: threadId, open: String(open) }, { quiet: true });
 }
 
 /**

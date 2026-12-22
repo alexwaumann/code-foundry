@@ -91,7 +91,7 @@
  *                                                 creator no longer exists, so they join the sidebar)
  *   POST /__mock/thread/wake?id=s-1               (the snooze ends now: needs attention "snooze ended", World.wakeThread)
  *   POST /__mock/thread/snooze-event-fire?id=s-1[&by=…]  (the event a snooze until an event waits on happens: World.endEventSnooze)
- *   POST /__mock/thread/snooze?id=s-1&until=2m|<RFC 3339>[&clear=true][&save=true]   (thread.snooze as the CLI's
+ *   POST /__mock/thread/snooze?id=s-1&until=2m|<RFC 3339>[&save=true]   (thread.snooze as the CLI's
  *                                                 --yes does it: closes, removes its shells, unpins, unarchives;
  *                                                 live=1: only the snooze, the thread left running: World.markSnoozed)
  *   POST /__mock/thread/wakes?id=s-r1             (the sample wake subscriptions on that thread in its current state: mock/wakes.ts)
@@ -1185,9 +1185,9 @@ function threadControl(res: ServerResponse, action: string, q: URLSearchParams):
         world.endEventSnooze(id, q.get("by") ?? undefined);
         break;
       case "snooze":
-        if (q.get("live") === "1") world.markSnoozed(id, snoozeUntil({ until: q.get("until") ?? "", clear: q.get("clear") ?? "" }), q.get("save") === "true");
+        if (q.get("live") === "1") world.markSnoozed(id, snoozeUntil(q.get("until") ?? ""), q.get("save") === "true");
         else if (q.get("save") === "true") world.saveThread(id);
-        else world.snoozeThread(id, snoozeUntil({ until: q.get("until") ?? "", clear: q.get("clear") ?? "" }));
+        else world.snoozeThread(id, snoozeUntil(q.get("until") ?? ""));
         break;
       case "transcript":
         world.setTranscriptMissing(id, q.get("missing") !== "false");

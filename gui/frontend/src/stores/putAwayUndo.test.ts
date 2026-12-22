@@ -21,8 +21,8 @@ const dismissNotice = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/notify", () => ({ notify, notifyProgress: vi.fn(), dismissNotice }));
 
 const { dismissUndo, putAwayOf, runUndo, startPutAwayUndo, UNDO_TOAST_ID, undoDescription, undoShowing, undoTitle } = await import("./putAwayUndo");
-const { archiveThread, saveThreadForLater, snoozeThread } = await import("./threadActions");
-const { archiveThreads, markThreadsUnread, moveThreadsToSpace, removeThreads, saveThreadsForLater, snoozeThreads } = await import("./bulkThreadActions");
+const { archiveThread, saveThreadForLater, snoozeThread, unsnoozeThread } = await import("./threadActions");
+const { archiveThreads, markThreadsUnread, moveThreadsToSpace, removeThreads, saveThreadsForLater, snoozeThreads, unsnoozeThreads } = await import("./bulkThreadActions");
 const { runSpaceDrop } = await import("@/shell/spaceActions");
 const { clearSidebarSelection, selectedSidebarThreads, setSidebarOrder, toggleSidebarRow } = await import("./sidebarSelection");
 const { runCommandForResult } = await import("./commands");
@@ -114,7 +114,7 @@ describe("a bulk command with refusals", () => {
   it.each([
     { title: "removed", run: () => removeThreads(ids) },
     { title: "marked unread", run: () => markThreadsUnread(ids) },
-    { title: "unsnoozed", run: () => snoozeThreads(ids, null) },
+    { title: "unsnoozed", run: () => unsnoozeThreads(ids) },
     { title: "unarchived", run: () => archiveThreads(ids, false) },
     { title: "moved", run: () => moveThreadsToSpace(ids, "sp-b") },
     { title: "moved", run: () => runSpaceDrop({ space: "sp-b", commands: [{ name: "thread.space.move", args: { space: "sp-b", ids: ids.join(",") } }] }) },
@@ -142,7 +142,7 @@ describe("putAwayOf", () => {
     { name: "a snooze of several", cmd: "thread.snooze", args: { ids: "s-1, s-2", until: new Date(TOMORROW_9).toISOString() }, want: { kind: "snooze", ids: ["s-1", "s-2"], untilMs: TOMORROW_9 } },
     { name: "a snooze given an id", cmd: "thread.snooze", args: { id: "s-2", save: "true" }, want: { kind: "save", ids: ["s-2"], untilMs: null } },
     { name: "a snooze to a time it cannot read", cmd: "thread.snooze", args: { until: "after the meeting" }, want: { kind: "snooze", ids: ["s-1"], untilMs: null } },
-    { name: "an unsnooze", cmd: "thread.snooze", args: { clear: "true" }, want: null },
+    { name: "an unsnooze", cmd: "thread.unsnooze", args: {}, want: null },
     { name: "an archive", cmd: "thread.archive", args: { archived: "true" }, want: { kind: "archive", ids: ["s-1"], untilMs: null } },
     { name: "the archive toggle on a thread not archived", cmd: "thread.archive", args: {}, want: { kind: "archive", ids: ["s-1"], untilMs: null } },
     { name: "the archive toggle on an archived thread (an unarchive)", cmd: "thread.archive", args: { id: "s-9" }, want: null },
@@ -236,7 +236,7 @@ describe("after a put-away from this window", () => {
       answerConfirm(false);
       await done;
     } },
-    { name: "an unsnooze", run: () => snoozeThread("s-1", null) },
+    { name: "an unsnooze", run: () => unsnoozeThread("s-1") },
     { name: "an unarchive", run: () => archiveThread("s-1", false) },
     { name: "a plugin's put-away", run: () => runCommandForResult("thread.archive", { archived: "true" }, { ctx, caller: "a plugin" }) },
   ])("shows no undo toast for $name", async ({ run }) => {
@@ -282,7 +282,7 @@ describe("Undo", () => {
         { name: "thread.snooze", args: { id: "b", save: "true" } },
         { name: "thread.snooze", args: { id: "c", "until-pr": "acme/app#12", on: "review" } },
         { name: "thread.snooze", args: { id: "d", "until-plugin": "hello/tick", arg: "every=10s\nthread=d" } },
-        { name: "thread.snooze", args: { ids: "e,f", clear: "true" } },
+        { name: "thread.unsnooze", args: { ids: "e,f" } },
       ]);
     });
     expect(undoToasts()).toHaveLength(1);
@@ -313,7 +313,7 @@ describe("Undo", () => {
     await vi.waitFor(() => {
       expect(invoked()).toEqual([
         { name: "thread.snooze", args: { id: "s-1", until: new Date(NOW + 1000).toISOString() } },
-        { name: "thread.snooze", args: { id: "s-2", clear: "true" } },
+        { name: "thread.unsnooze", args: { id: "s-2" } },
       ]);
     });
     expect(notify).toHaveBeenCalledWith(expect.objectContaining({ level: "error", description: "time has passed" }));
@@ -324,7 +324,7 @@ describe("Undo", () => {
     invokeCommand.mockClear();
     lastUndo().action?.onClick();
     await vi.waitFor(() => {
-      expect(invoked()).toContainEqual({ name: "thread.snooze", args: { clear: "true", id: "s-1" } });
+      expect(invoked()).toContainEqual({ name: "thread.unsnooze", args: { id: "s-1" } });
     });
     expect(dismissNotice).toHaveBeenCalledWith(UNDO_TOAST_ID);
     expect(undoShowing()).toBe(false);
@@ -350,7 +350,7 @@ describe("Undo", () => {
     invokeCommand.mockClear();
     expect(runUndo()).toBe(true);
     await vi.waitFor(() => {
-      expect(invoked()).toEqual([{ name: "thread.snooze", args: { clear: "true", id: "s-2" } }]);
+      expect(invoked()).toEqual([{ name: "thread.unsnooze", args: { id: "s-2" } }]);
     });
   });
 
@@ -361,7 +361,7 @@ describe("Undo", () => {
     invokeCommand.mockClear();
     runUndo();
     await vi.waitFor(() => {
-      expect(invoked()).toContainEqual({ name: "thread.snooze", args: { clear: "true", id: "s-1" } });
+      expect(invoked()).toContainEqual({ name: "thread.unsnooze", args: { id: "s-1" } });
     });
     expect(invoked().some((c) => c.name === "tab.focus")).toBe(false);
     await seedLayout(layoutOf([space(row("r", [pane("p-1", [tab("t-9", "thread", "s-1")]), pane("p-2", [tab("t-2", "thread", "s-2")])]), "p-1")], 3));
@@ -376,7 +376,7 @@ describe("Undo", () => {
     invokeCommand.mockClear();
     runUndo();
     await vi.waitFor(() => {
-      expect(invoked()).toEqual([{ name: "thread.snooze", args: { clear: "true", id: "s-1" } }]);
+      expect(invoked()).toEqual([{ name: "thread.unsnooze", args: { id: "s-1" } }]);
     });
   });
 
@@ -427,7 +427,7 @@ describe("Undo", () => {
     runUndo();
     await vi.waitFor(() => {
       expect(invoked()).toEqual([
-        { name: "thread.snooze", args: { clear: "true", id: "s-1" } },
+        { name: "thread.unsnooze", args: { id: "s-1" } },
         { name: "thread.open", args: { id: "s-1", pane: "p-1", index: "0", focus: "true" } },
       ]);
     });
@@ -523,7 +523,7 @@ describe("Undo", () => {
       invokeCommand.mockClear();
       runUndo();
       await vi.waitFor(() => {
-        expect(invoked()).toEqual([{ name: "thread.snooze", args: { clear: "true", id: "s-1" } }]);
+        expect(invoked()).toEqual([{ name: "thread.unsnooze", args: { id: "s-1" } }]);
       });
     });
   });
@@ -665,7 +665,7 @@ describe("keys while an undo toast shows", () => {
     expect(e.defaultPrevented).toBe(true);
     expect(undoShowing()).toBe(false);
     await vi.waitFor(() => {
-      expect(invoked()).toContainEqual({ name: "thread.snooze", args: { clear: "true", id: "s-1" } });
+      expect(invoked()).toContainEqual({ name: "thread.unsnooze", args: { id: "s-1" } });
     });
   });
 

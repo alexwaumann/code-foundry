@@ -104,7 +104,7 @@ describe("cmd+j", () => {
   it("closed, on the thread's tab: terminal.quick opens it with the focus, and the keyboard goes in once it mounts", async () => {
     await seed("p-1");
     await actions.quickKey();
-    expect(names()).toEqual([["terminal.quick", { id: "s-1", open: "true", focus: "true" }]]);
+    expect(names()).toEqual([["terminal.quick", { thread: "s-1", open: "true", focus: "true" }]]);
     const focus = vi.fn();
     registerQuickHost("s-1", focus);
     expect(focus).toHaveBeenCalledTimes(1);
@@ -124,7 +124,7 @@ describe("cmd+j", () => {
     document.body.innerHTML = '<section data-quick-terminal="s-1"><textarea id="x"></textarea></section>';
     document.getElementById("x")?.focus();
     await actions.quickKey();
-    expect(names()).toEqual([["terminal.quick", { id: "s-1", close: "true" }]]);
+    expect(names()).toEqual([["terminal.quick", { thread: "s-1", open: "false" }]]);
   });
 
   it("closing it hands the keyboard to the thread's prompt, unless the user went to another pane meanwhile", async () => {
@@ -148,7 +148,7 @@ describe("cmd+j", () => {
   it("on a linked surface: goes to its thread and opens it", async () => {
     await seed("p-2", "t-diff");
     await actions.quickKey();
-    expect(names()).toEqual([["terminal.quick", { id: "s-1", open: "true", focus: "true" }]]);
+    expect(names()).toEqual([["terminal.quick", { thread: "s-1", open: "true", focus: "true" }]]);
   });
 
   it("on a tab of no thread: nothing", async () => {
@@ -209,7 +209,7 @@ describe("the other terminal keys", () => {
     await actions.runInQuickTerminal("s-1", "make test");
     expect(runs).toEqual([
       { name: "terminal.new", args: { quick: "true", run: "make test" }, thread: "s-1", terminal: "" },
-      { name: "terminal.quick", args: { id: "s-1", open: "true", focus: "true" }, thread: "", terminal: "" },
+      { name: "terminal.quick", args: { thread: "s-1", open: "true", focus: "true" }, thread: "", terminal: "" },
     ]);
     const focus = vi.fn();
     registerQuickHost("s-1", focus);

@@ -82,7 +82,7 @@ describe("collapse in the window", () => {
     await seed("p-b");
     focusAfter = "p-b";
     await toggleCollapseFocused();
-    expect(ran).toEqual([["pane.collapse", { pane: "p-b", off: "true" }]]);
+    expect(ran).toEqual([["pane.collapse", { pane: "p-b", on: "false" }]]);
     expect(useShellViewStore.getState().focusRequest.paneId).toBe("p-b");
   });
 
@@ -100,6 +100,6 @@ describe("collapse in the window", () => {
     await collapsePane("p-a");
     expect(ran).toEqual([]);
     await openPane("p-b");
-    expect(ran).toEqual([["pane.collapse", { pane: "p-b", off: "true" }]]);
+    expect(ran).toEqual([["pane.collapse", { pane: "p-b", on: "false" }]]);
   });
 });

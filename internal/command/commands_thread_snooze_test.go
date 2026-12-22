@@ -26,7 +26,6 @@ func TestThreadSnooze(t *testing.T) {
 	far := time.Date(2099, time.January, 2, 15, 4, 0, 0, time.UTC)
 	farMsg := "snoozed thread drv (s5) until " + far.In(time.Local).Format("Mon Jan 2 2006 3:04 PM")
 	snoozeFar := &v1.SnoozeThreadRequest{Id: "s5", Until: timestamppb.New(far)}
-	unsnooze := &v1.SnoozeThreadRequest{Id: "s5"}
 
 	tests := []struct {
 		name       string
@@ -65,8 +64,6 @@ func TestThreadSnooze(t *testing.T) {
 		{name: "background agents snooze without asking", args: map[string]string{"id": "s5", "until": "2099-01-02T15:04:00Z"},
 			current: &v1.Thread{Name: "drv", State: connected, Status: v1.ThreadStatus_THREAD_STATUS_IDLE, BackgroundAgentsRunning: 2, BackgroundShellsRunning: 1},
 			wantMsg: farMsg, wantReqs: []proto.Message{snoozeFar}},
-		{name: "clear unsnoozes without asking, even a working thread", args: map[string]string{"id": "s5", "clear": "true"},
-			current: busy, wantMsg: "unsnoozed thread drv (s5)", wantReqs: []proto.Message{unsnooze}},
 		{name: "save puts an idle thread away without asking", args: map[string]string{"id": "s5", "save": "true"},
 			current: idle, wantMsg: "saved thread drv (s5) for later", wantReqs: []proto.Message{&v1.SnoozeThreadRequest{Id: "s5", Save: true}}},
 		{name: "save does not ask while Claude works", args: map[string]string{"id": "s5", "save": "true"}, current: busy,
@@ -74,17 +71,9 @@ func TestThreadSnooze(t *testing.T) {
 		{name: "save does not ask while Claude waits on an answer", args: map[string]string{"id": "s5", "save": "true"},
 			current: live(v1.ThreadStatus_THREAD_STATUS_NEEDS_ATTENTION, "question: Which one?"),
 			wantMsg: "saved thread drv (s5) for later", wantReqs: []proto.Message{&v1.SnoozeThreadRequest{Id: "s5", Save: true}}},
-		{name: "clear ends a save", args: map[string]string{"id": "s5", "clear": "true"},
-			current: &v1.Thread{Name: "drv", SavedAt: timestamppb.New(far)}, wantMsg: "unsnoozed thread drv (s5)", wantReqs: []proto.Message{unsnooze}},
 		{name: "save and until together", args: map[string]string{"id": "s5", "save": "true", "until": "1h"}, current: busy,
 			wantErr: command.ErrInvalidArgs, wantReqs: []proto.Message{}},
-		{name: "save and clear together", args: map[string]string{"id": "s5", "save": "true", "clear": "true"}, current: busy,
-			wantErr: command.ErrInvalidArgs, wantReqs: []proto.Message{}},
-		{name: "neither until nor clear", args: map[string]string{"id": "s5"}, current: busy,
-			wantErr: command.ErrInvalidArgs, wantReqs: []proto.Message{}},
-		{name: "clear=false is not an unsnooze", args: map[string]string{"id": "s5", "clear": "false"}, current: idle,
-			wantErr: command.ErrInvalidArgs, wantReqs: []proto.Message{}},
-		{name: "until and clear together", args: map[string]string{"id": "s5", "until": "1h", "clear": "true"}, current: busy,
+		{name: "nothing to snooze until", args: map[string]string{"id": "s5"}, current: busy,
 			wantErr: command.ErrInvalidArgs, wantReqs: []proto.Message{}},
 		{name: "an unparsable until fails without asking", args: map[string]string{"id": "s5", "until": "soon"}, current: busy,
 			wantErr: command.ErrInvalidArgs, wantReqs: []proto.Message{}},

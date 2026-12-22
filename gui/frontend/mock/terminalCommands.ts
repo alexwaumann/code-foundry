@@ -484,29 +484,25 @@ export function terminalCommands(world: World): CommandEntry[] {
     verb("terminal.quick", {
       run: (ctx, a) => {
         const st = world.layout.state();
-        if (a.open === "true" && a.close === "true") invalidArg("--open and --close together");
-        let thread = a.id ?? "";
+        let thread = a.thread ?? "";
         if (!thread) {
-          implicit(ctx, "id", "thread");
-          const p = focusedPane(st, ctx, "id", "thread");
+          const p = focusedPane(st, ctx, "thread", "thread");
           const tab = p?.tabs?.find((t) => t.id === p.active);
           if (!tab?.thread) invalidArg("the focused tab belongs to no thread: name one");
           thread = tab.thread;
         } else {
-          if (!givenArg(ctx, "id")) implicit(ctx, "id", "thread");
+          if (!givenArg(ctx, "thread")) implicit(ctx, "thread", "thread");
           world.thread(thread);
         }
         const open = st.threads?.[thread]?.quick?.open === true;
         const height = Number(a.height ?? "0");
         if (height < 0) invalidArg("a height below zero");
-        let want = !open;
-        if (givenArg(ctx, "height") && a.open !== "true" && a.close !== "true") {
+        const want = a.open !== undefined ? a.open === "true" : !open;
+        if (givenArg(ctx, "height") && a.open === undefined) {
           // A height drag: the open state stays as it is.
           const c = apply(world, { op: "set_quick", thread, open, height }, !callerIsUser(ctx));
           return Promise.resolve(layoutResult(ctx, c, `thread ${thread}'s quick terminal is ${String(height)} px high`, { revision: c.rev, threadId: thread, open }));
         }
-        if (a.open === "true") want = true;
-        else if (a.close === "true") want = false;
         const focus = wantsFocus(ctx, a);
         const res: { revision: number; threadId: string; open: boolean; terminalId?: string } = { revision: 0, threadId: thread, open: want };
         let msg = `closed thread ${thread}'s quick terminal`;

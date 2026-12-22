@@ -22,8 +22,7 @@ func (d ViewDeps) paneFullscreenCommand() Command {
 		Category: "View",
 		Args: []ArgSpec{
 			paneIDArg("pane", "The pane to show full screen (default: the focused one)"),
-			{Name: "on", Type: Bool, Description: "Turn full screen on (default: toggle)"},
-			{Name: "off", Type: Bool, Description: "Turn full screen off (default: toggle)"},
+			{Name: "on", Type: Bool, Description: "Turn full screen on (true) or off (false); default: the opposite of now"},
 			focusArg,
 		},
 		Keybindings: []string{"cmd+shift+enter"},
@@ -35,17 +34,15 @@ func (d ViewDeps) paneFullscreenCommand() Command {
 			}
 			mode := "toggle"
 			switch {
-			case a.Bool("on") && a.Bool("off"):
-				return Result{}, InvalidArg("on", "--on and --off together")
 			case a.Bool("on"):
 				mode = "on"
-			case a.Bool("off"):
+			case a.Has("on"):
 				mode = "off"
 			}
 			params := map[string]string{"mode": mode}
 			if p := a.String("pane"); p != "" {
 				if mode == "off" {
-					return Result{}, InvalidArg("pane", "--pane with --off: full screen ends for the whole window")
+					return Result{}, InvalidArg("pane", "--pane with --on=false: full screen ends for the whole window")
 				}
 				params["pane"] = p
 			}

@@ -119,7 +119,7 @@ func TestPutAwaysOpenTheNextThread(t *testing.T) {
 		{"snooze", "thread.snooze", map[string]string{"id": closedA, "until": "1h", "next": nextB}, nil, withB},
 		{"save", "thread.snooze", map[string]string{"id": closedA, "save": "true", "next": nextB}, nil, withB},
 		{"unarchive", "thread.archive", map[string]string{"id": closedA, "archived": "false", "next": nextB}, nil, "thread:" + closedA + "* prs"},
-		{"unsnooze", "thread.snooze", map[string]string{"id": closedA, "clear": "true", "next": nextB}, nil, "thread:" + closedA + "* prs"},
+		{"unsnooze", "thread.unsnooze", map[string]string{"id": closedA}, nil, "thread:" + closedA + "* prs"},
 		{"archive without next", "thread.archive", map[string]string{"id": closedA, "archived": "true"}, nil, "thread:" + closedA + "* prs"},
 		{"archive, another thread open", "thread.archive", map[string]string{"id": closedA, "archived": "true", "next": nextB}, func(st *core.State) {
 			_, p := st.FindPane("p-right")

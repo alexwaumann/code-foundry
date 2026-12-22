@@ -46,5 +46,5 @@ the user's: `thread send`, unarchive, pin and snooze on it are refused (exit 1).
 
 The user's snooze holds the same way: your message to a snoozed thread is delivered, it
 works and stays snoozed with its time (it shows under Needs you while it asks the user
-something). Only the user ends a snooze; `thread snooze --clear` and `thread pin` on a
+something). Only the user ends a snooze; `thread unsnooze` and `thread pin` on a
 snoozed thread you did not create are refused.

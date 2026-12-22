@@ -24,7 +24,7 @@ import type { HeaderRow, Row } from "@/lib/tree";
 import { useCreator, useLiveCount, useMadeByThread } from "@/stores/lineage";
 import { useThreadTilt } from "@/stores/arrivals";
 import { useThreadMark } from "@/stores/notifications";
-import { archiveThread, clearSnoozeEnded, renameThread } from "@/stores/threadActions";
+import { archiveThread, unsnoozeThread, renameThread } from "@/stores/threadActions";
 import { useThreadsStore } from "@/stores/threads";
 import { useModelChoices } from "@/stores/settings";
 import { useUiStore } from "@/stores/ui";
@@ -229,7 +229,7 @@ const stop = (e: SyntheticEvent) => {
 /**
  * The row's hover actions, in HoverSlot: Snooze (the preset menu, SnoozePresetItems)
  * and Archive (at once, thread.archive); on a woken row Clear in Archive's place (at once,
- * thread.snooze.clear; Archive stays in the context menu), and Archive again once cleared. Shown while the row is hovered, while one of them
+ * thread.unsnooze; Archive stays in the context menu), and Archive again once cleared. Shown while the row is hovered, while one of them
  * has the keyboard, and while the snooze menu is open. They are tab stops only on the
  * keyboard cursor's row (`cursor`), so Tab leaves the list after one row's actions rather
  * than walking every row's; the context menu and the palette have the same commands.
@@ -281,7 +281,7 @@ function RowActions({ id, cursor }: { id: string; cursor: boolean }) {
           data-testid="row-clear"
           onClick={(e) => {
             e.stopPropagation();
-            void clearSnoozeEnded(id, { inView: true });
+            void unsnoozeThread(id, { inView: true });
           }}
         >
           <Check className="size-3 shrink-0" aria-hidden />

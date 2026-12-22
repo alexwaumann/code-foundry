@@ -33,8 +33,8 @@ func (l layout) spaceCommands() []Command {
 			JSON:        layoutJSON,
 			Description: "Rename a space (default: the current one).",
 			Args: []ArgSpec{
+				positional(spaceArg("The space to rename (default: the current one; from inside a thread, required)")),
 				positional(ArgSpec{Name: "name", Type: String, Required: true, Rest: true, Description: "The new name"}),
-				spaceArg("The space to rename (default: the current one; from inside a thread, required)"),
 			},
 			NoKeybinding: true,
 			Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {

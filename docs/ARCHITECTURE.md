@@ -2458,6 +2458,14 @@ its word table, with the reason beside it, so that the next name like it is judg
 * **A result is never a bare list** (`list-bare`): it is an object with the list as `items`, since
   an array can gain nothing, not even that there is more of it. A field that is a list, always
   whole, is an array.
+* **A yes/no flag that is given is a value.** `--open=false` closes, however often it is said; only
+  a call without the flag toggles, where a verb toggles at all. So one yes/no is one flag, never two
+  for its two sides (`flag-pair`): with `--close` beside `--open`, nobody can guess what
+  `--open=false` does.
+* **The thing acted on comes first**, then what is done to it: `space rename <space> <name>`
+  (`thing-first`). A thread's verbs take theirs as `--id`, since it is mostly the caller's own.
+* **What a verb starts, another verb ends** (`thread.snooze`, `thread.unsnooze`), and one alone: no
+  flag of the first does it too.
 * **A type is named for what it is** (`PullRequest`), not for the call that gives it, because the next
   call gives it too.
 * **Same name, same thing.** A command and a page operation that share a name take the same arguments

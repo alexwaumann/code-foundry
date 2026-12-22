@@ -10,7 +10,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/command"
 )
 
-// pane.collapse toggles the focused pane, or the named one; --on and --off set it; the last
+// pane.collapse toggles the focused pane, or the named one; --on and --on=false set it; the last
 // open pane of a space is refused; collapsing the focused pane hands the focus on; opening from
 // the user takes the focus, from a thread it does not.
 func TestPaneCollapse(t *testing.T) {
@@ -48,12 +48,9 @@ func TestPaneCollapse(t *testing.T) {
 		if !strings.HasSuffix(res.Message, "(nothing changed)") {
 			t.Errorf("collapsed again: %q", res.Message)
 		}
-		f.must(t, fromCLI, "pane.collapse", map[string]string{"pane": "p-right", "off": "true"})
+		f.must(t, fromCLI, "pane.collapse", map[string]string{"pane": "p-right", "on": "false"})
 		if collapsed(f, "p-right") || f.focus() != "sp-main/p-right/t-diff" {
 			t.Fatalf("collapsed %v, focus %s", collapsed(f, "p-right"), f.focus())
-		}
-		if _, err := f.run(t, fromCLI, "pane.collapse", map[string]string{"on": "true", "off": "true"}); !errors.Is(err, command.ErrInvalidArgs) {
-			t.Errorf("--on --off: %v", err)
 		}
 		if _, err := f.run(t, fromCLI, "pane.collapse", map[string]string{"pane": "p-nope"}); connect.CodeOf(err) != connect.CodeNotFound {
 			t.Errorf("an unknown pane: %v", err)

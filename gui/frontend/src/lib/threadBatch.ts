@@ -25,7 +25,8 @@ export interface ThreadBatch {
 function verb(name: string, args: Readonly<Record<string, string>>): string | null {
   switch (name) {
     case "thread.archive": return args.archived === "false" ? "unarchived" : "archived";
-    case "thread.snooze": return args.clear === "true" ? "unsnoozed" : args.save === "true" ? "saved for later" : "snoozed";
+    case "thread.snooze": return args.save === "true" ? "saved for later" : "snoozed";
+    case "thread.unsnooze": return "unsnoozed";
     case "thread.remove": return "removed";
     case "thread.unread": return "marked unread";
     case "thread.space.move": return "moved";

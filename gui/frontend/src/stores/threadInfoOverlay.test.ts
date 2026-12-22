@@ -51,7 +51,7 @@ describe("a thread's info card is its own (docs/notes/shell-model.md, \"Thread i
   it("with room, the toggle sets the focused thread's own choice and no other's", () => {
     setInfo("s-2", true);
     toggleThreadInfo(true);
-    expect(runs).toEqual([{ name: "thread.info", args: { id: "s-1", close: "true" } }]);
+    expect(runs).toEqual([{ name: "thread.info", args: { id: "s-1", open: "false" } }]);
     expect([info("s-1"), info("s-2")]).toEqual([false, true]);
     expect(useCardRoom.getState().overlayFor).toBeNull();
     toggleThreadInfo();

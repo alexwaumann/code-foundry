@@ -47,7 +47,7 @@ func Write(w io.Writer, cmds []*v1.Command, self string) {
 	p("  `action run --wait` and `action wait` exit with the action's own code (stderr says so).")
 	p("  \"daemon connection lost\" (1) means the daemon restarted mid-call: `thread wait` and `send --wait` wait again")
 	p("  once by themselves; after anything else, check what it did before running it again.")
-	p("- Commands that ask for confirmation exit 2 and do nothing without `--yes`: pass it when you mean it.")
+	p("- Commands that ask for confirmation exit 2 and do nothing without `--yes`.")
 	p("")
 	p("## Conventions")
 	p("")

@@ -41,7 +41,7 @@ export const THREAD_COMMANDS = {
   pin: "thread.pin",
   archive: "thread.archive",
   snooze: "thread.snooze",
-  clearSnoozeEnded: "thread.snooze.clear",
+  unsnooze: "thread.unsnooze",
   markUnread: "thread.unread",
   runIn: "thread.run-in",
   send: "thread.send",
@@ -116,23 +116,22 @@ export function archiveThread(id: string, archived: boolean, source: CommandSour
 
 /**
  * thread.snooze until an absolute time (epoch ms, sent as RFC 3339; the caller computes
- * presets such as "tomorrow 9 AM" itself), or null to unsnooze. Snoozing only hides the
+ * presets such as "tomorrow 9 AM" itself). Snoozing only hides the
  * thread: it is unarchived and its tabs close, while Claude, its terminals and its pin stay
  * as they are, so nothing ever asks for confirmation (docs/notes/snooze-without-teardown.md);
- * the daemon refuses a time that is not in the future. Unsnoozing puts its tabs back.
+ * the daemon refuses a time that is not in the future.
  */
-export function snoozeThread(id: string, untilMs: number | null, source: CommandSource = {}): Promise<boolean> {
-  const args: Record<string, string> = untilMs === null ? { clear: "true" } : { until: new Date(untilMs).toISOString() };
-  return runCommand(THREAD_COMMANDS.snooze, args, threadContext(id), source);
+export function snoozeThread(id: string, untilMs: number, source: CommandSource = {}): Promise<boolean> {
+  return runCommand(THREAD_COMMANDS.snooze, { until: new Date(untilMs).toISOString() }, threadContext(id), source);
 }
 
 /**
- * thread.snooze.clear: a woken thread's "snooze ended" becomes idle at its prompt, where
- * it is (the sidebar row's and the dock strip's Clear). No toast: the row and the strip
- * changing say it.
+ * thread.unsnooze: a snoozed or saved thread is back with its tabs; a woken one's "snooze
+ * ended" becomes idle at its prompt, where it is (the sidebar row's and the dock strip's
+ * Clear). Never a toast from those: the row and the strip changing say it.
  */
-export function clearSnoozeEnded(id: string, source: CommandSource = {}): Promise<boolean> {
-  return runCommand(THREAD_COMMANDS.clearSnoozeEnded, {}, threadContext(id), source);
+export function unsnoozeThread(id: string, source: CommandSource = {}): Promise<boolean> {
+  return runCommand(THREAD_COMMANDS.unsnooze, {}, threadContext(id), source);
 }
 
 /**
@@ -145,7 +144,7 @@ export function markThreadUnread(id: string, source: CommandSource = {}): Promis
 
 /**
  * thread.snooze with save: a snooze with no wake time. Everything else is as snoozeThread
- * (no confirmation; snoozeThread(id, null) ends it).
+ * (no confirmation; unsnoozeThread ends it).
  */
 export function saveThreadForLater(id: string, source: CommandSource = {}): Promise<boolean> {
   return runCommand(THREAD_COMMANDS.snooze, { save: "true" }, threadContext(id), source);

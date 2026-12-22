@@ -54,6 +54,9 @@ var terminalPaneArg = paneIDArg("pane", "Open the terminal's tab in this pane (t
 
 func terminalLayoutCommands(d TerminalDeps, quick *sync.Mutex) []Command {
 	l := layout{store: d.Layout}
+	// The terminal's id would be id: this is the thread whose terminal it is.
+	threadArg := layoutThreadArg(false)
+	threadArg.Name = "thread"
 	return []Command{
 		{
 			Name:        "terminal.detach-companion",
@@ -96,9 +99,8 @@ func terminalLayoutCommands(d TerminalDeps, quick *sync.Mutex) []Command {
 				"closing only hides it: the shell keeps running. Default: the thread of the focused tab (a thread or a surface linked to one).",
 			Category: "Terminal",
 			Args: []ArgSpec{
-				layoutThreadArg(false),
-				{Name: "open", Type: Bool, Description: "Open it (default: toggle)"},
-				{Name: "close", Type: Bool, Description: "Close it (default: toggle)"},
+				threadArg,
+				{Name: "open", Type: Bool, Description: "Open it (true) or close it (false); default: the opposite of now"},
 				{Name: "height", Type: Int, Description: "Its height in layout px; alone, it sets the height and keeps it open or closed"},
 				focusArg,
 			},
@@ -109,20 +111,17 @@ func terminalLayoutCommands(d TerminalDeps, quick *sync.Mutex) []Command {
 				if err != nil {
 					return Result{}, err
 				}
-				if a.Bool("open") && a.Bool("close") {
-					return Result{}, InvalidArg("open", "--open and --close together")
-				}
-				thread := a.String("id")
+				thread := a.String("thread")
 				if thread == "" {
-					if err := implicit(uctx, "id", "thread"); err != nil {
+					if err := implicit(uctx, "thread", "thread"); err != nil {
 						return Result{}, err
 					}
-					_, p, err := focused(snap.State, uctx, "id", "thread")
+					_, p, err := focused(snap.State, uctx, "thread", "thread")
 					if err != nil || p.ActiveTab() == nil || p.ActiveTab().Thread == "" {
-						return Result{}, InvalidArg("id", "the focused tab belongs to no thread: name one")
+						return Result{}, InvalidArg("thread", "the focused tab belongs to no thread: name one")
 					}
 					thread = p.ActiveTab().Thread
-				} else if thread, err = l.threadID(ctx, uctx, a); err != nil {
+				} else if thread, _, err = l.threadIn(ctx, uctx, a, "thread"); err != nil {
 					return Result{}, err
 				}
 				open := false
@@ -135,7 +134,9 @@ func terminalLayoutCommands(d TerminalDeps, quick *sync.Mutex) []Command {
 					return Result{}, InvalidArg("height", "a height below zero")
 				}
 				switch {
-				case a.Has("height") && !a.Bool("open") && !a.Bool("close"):
+				case a.Has("open"):
+					want = a.Bool("open")
+				case a.Has("height"):
 					// A height drag: the open state stays as it is.
 					c, err := l.apply(ctx, &core.SetQuick{Thread: thread, Open: open, Height: float64(height)}, !uctx.FromUser())
 					if err != nil {
@@ -144,10 +145,6 @@ func terminalLayoutCommands(d TerminalDeps, quick *sync.Mutex) []Command {
 					out := layoutResult(uctx, c, fmt.Sprintf("thread %s's quick terminal is %d px high", thread, height))
 					out.JSON = QuickResult{Revision: int64(c.Rev), ThreadID: thread, Open: open}
 					return out, nil
-				case a.Bool("open"):
-					want = true
-				case a.Bool("close"):
-					want = false
 				}
 				focus := wantsFocus(uctx, a)
 				res := QuickResult{ThreadID: thread, Open: want}

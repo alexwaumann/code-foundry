@@ -6,9 +6,10 @@ import type { ThreadView } from "@/api/threads";
 const pinThread = vi.hoisted(() => vi.fn(() => Promise.resolve(true)));
 const archiveThread = vi.hoisted(() => vi.fn(() => Promise.resolve(true)));
 const snoozeThread = vi.hoisted(() => vi.fn(() => Promise.resolve(true)));
+const unsnoozeThread = vi.hoisted(() => vi.fn(() => Promise.resolve(true)));
 const saveThreadForLater = vi.hoisted(() => vi.fn(() => Promise.resolve(true)));
 const regenerateThreadName = vi.hoisted(() => vi.fn(() => Promise.resolve(true)));
-vi.mock("@/stores/threadActions", async (orig) => ({ ...(await orig<typeof import("@/stores/threadActions")>()), pinThread, archiveThread, snoozeThread, saveThreadForLater, regenerateThreadName }));
+vi.mock("@/stores/threadActions", async (orig) => ({ ...(await orig<typeof import("@/stores/threadActions")>()), pinThread, archiveThread, snoozeThread, unsnoozeThread, saveThreadForLater, regenerateThreadName }));
 const runCommand = vi.hoisted(() => vi.fn(() => Promise.resolve(true)));
 vi.mock("@/stores/commands", async (orig) => ({ ...(await orig<typeof import("@/stores/commands")>()), runCommand }));
 const openSnoozeDialog = vi.hoisted(() => vi.fn());
@@ -285,10 +286,10 @@ describe("ThreadMenuItems: one list for the sidebar row and the thread header's 
         expect(archiveThread).toHaveBeenCalledWith("s-1", false, { inView: false });
       }],
     ["Unsnooze", { snoozedUntilMs: Date.now() + 3_600_000 }, "menu-unsnooze", () => {
-        expect(snoozeThread).toHaveBeenCalledWith("s-1", null, { inView: true });
+        expect(unsnoozeThread).toHaveBeenCalledWith("s-1", { inView: true });
       }],
     ["Unsnooze", { savedAtMs: Date.now() }, "menu-unsnooze", () => {
-        expect(snoozeThread).toHaveBeenCalledWith("s-1", null, { inView: true });
+        expect(unsnoozeThread).toHaveBeenCalledWith("s-1", { inView: true });
       }],
     ["Save as workspace", { projectIds: ["web", "api"] }, "menu-save-workspace", () => {
         expect(openSaveWorkspace).toHaveBeenCalledWith("s-1");
@@ -317,7 +318,7 @@ describe("ThreadMenuItems: one list for the sidebar row and the thread header's 
         expect(archiveThread).toHaveBeenCalledWith("s-1", false, { inView: true });
       }],
     ["Unsnooze", { snoozedUntilMs: Date.now() + 3_600_000 }, "menu-unsnooze", () => {
-        expect(snoozeThread).toHaveBeenCalledWith("s-1", null, { inView: true });
+        expect(unsnoozeThread).toHaveBeenCalledWith("s-1", { inView: true });
       }],
     ["Regenerate name", {}, "menu-regenerate-name", () => {
         expect(regenerateThreadName).toHaveBeenCalledWith("s-1", { inView: true });

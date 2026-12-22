@@ -141,7 +141,7 @@ func threadLabel(s *v1.Thread) string {
 
 // RegisterThreadLifecycle registers thread.new, thread.focus, thread.rename, thread.regenerate-name,
 // thread.fork, thread.remove, thread.run-in, thread.pin, thread.archive,
-// thread.snooze, thread.snooze.clear, and the metadata, flags and restart commands. There is no close or reconnect: a message starts a stopped thread and
+// thread.snooze, thread.unsnooze, and the metadata, flags and restart commands. There is no close or reconnect: a message starts a stopped thread and
 // the daemon stops idle ones (docs/notes/thread-lifecycle.md).
 func RegisterThreadLifecycle(r *Registry, b ThreadBackend, e Emitter, opts ...ThreadLifecycleOption) error {
 	var o threadLifecycleOptions
@@ -440,7 +440,7 @@ func RegisterThreadLifecycle(r *Registry, b ThreadBackend, e Emitter, opts ...Th
 		threadArchive(b, idArg, o.layout),
 		threadSnooze(b, idArg, o.layout),
 		threadSnoozeDefault(b, idArg),
-		threadSnoozeClear(b, idArg),
+		threadUnsnooze(b, idArg),
 		threadSnoozeEvents(r, b, idArg),
 		threadUnread(b, idArg),
 		threadGet(r, b, idArg),

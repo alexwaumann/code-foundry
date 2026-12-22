@@ -77,14 +77,15 @@ export interface PutAway extends PutAwayAction {
   pinned?: string[];
   /** An archive's worker threads: every thread below one of `ids`, not one of them, live then (the archive takes them with it). */
   workers?: string[];
-  /** A re-snooze's previous thread.snooze args, grouped for one command per distinct reminder. */
+  /** A re-snooze's previous reminders, grouped for one command per distinct one. */
   reminders?: ReminderGroup[];
   /** A partial result replaces the usual title with both counts. */
   summary?: string;
 }
 
 interface ReminderGroup {
-  args: Record<string, string>;
+  /** thread.snooze's args; null: the threads had no reminder (thread.unsnooze). */
+  args: Record<string, string> | null;
   ids: string[];
 }
 
@@ -103,7 +104,6 @@ export function putAwayOf(name: string, args: Readonly<Record<string, string>>, 
     const archiving = args.archived === undefined || args.archived === "" ? Boolean(args.ids) || !archivedNow(first) : args.archived !== "false";
     return archiving ? { kind: "archive", ids, untilMs: null } : null;
   }
-  if (args.clear === "true") return null;
   if (args.save === "true") return { kind: "save", ids, untilMs: null };
   const until = args.until ? Date.parse(args.until) : Number.NaN;
   return { kind: "snooze", ids, untilMs: Number.isFinite(until) ? until : null };
@@ -216,12 +216,12 @@ async function onIds(name: string, args: Record<string, string>, ids: readonly s
 }
 
 /** Events also set savedAtMs. Restore the target and condition or plugin arguments first. */
-function previousReminder(t: ThreadView | undefined): Record<string, string> {
+function previousReminder(t: ThreadView | undefined): Record<string, string> | null {
   const event = t?.snoozeEvent;
   if (event) return snoozeEventArgs(event);
   if (t?.snoozedUntilMs != null) return { until: new Date(t.snoozedUntilMs).toISOString() };
   if (t?.savedAtMs != null) return { save: "true" };
-  return { clear: "true" };
+  return null;
 }
 
 function reminderGroups(ids: readonly string[], byId: ThreadsData["byId"]): ReminderGroup[] {
@@ -248,11 +248,11 @@ async function undo(p: PutAway): Promise<void> {
     for (const id of restored) await reopen(id, p.places[id], p.focused === id);
     return;
   }
-  // Reinstating a reminder leaves the thread snoozed. Only a successful clear wakes a tab.
+  // Reinstating a reminder leaves the thread snoozed. Only a successful unsnooze wakes a tab.
   const woken: string[] = [];
-  for (const { args, ids } of p.reminders ?? [{ args: { clear: "true" }, ids: p.ids }]) {
-    const done = await onIds("thread.snooze", args, ids);
-    if (args.clear) woken.push(...done);
+  for (const { args, ids } of p.reminders ?? [{ args: null, ids: p.ids }]) {
+    const done = await (args ? onIds("thread.snooze", args, ids) : onIds("thread.unsnooze", {}, ids));
+    if (!args) woken.push(...done);
   }
   // A snooze whose place the next thread took (stores/nextThread.ts): the woken thread goes back
   // there with the focus it had. Under Tabs the next thread stays open beside it; under Panes and

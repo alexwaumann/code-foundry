@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ThreadView } from "@/api/threads";
 
-const snoozeThread = vi.hoisted(() => vi.fn(() => Promise.resolve(true)));
-vi.mock("./threadActions", async (orig) => ({ ...(await orig<typeof import("./threadActions")>()), snoozeThread }));
+const unsnoozeThread = vi.hoisted(() => vi.fn(() => Promise.resolve(true)));
+vi.mock("./threadActions", async (orig) => ({ ...(await orig<typeof import("./threadActions")>()), unsnoozeThread }));
 
 const { presentSnooze, useSnoozeDialogStore } = await import("./snoozeDialog");
 const { presentInPalette } = await import("@/keys/bindings");
@@ -25,13 +25,13 @@ describe("presentSnooze (thread.snooze's presenter)", () => {
     expect(presentSnooze("a")).toBe(true);
     await Promise.resolve();
     expect(useSnoozeDialogStore.getState()).toMatchObject({ open: true, threadId: "a", seq: 1 });
-    expect(snoozeThread).not.toHaveBeenCalled();
+    expect(unsnoozeThread).not.toHaveBeenCalled();
   });
 
   it("unsnoozes a snoozed thread", async () => {
     expect(presentSnooze("b")).toBe(true);
     await Promise.resolve();
-    expect(snoozeThread).toHaveBeenCalledWith("b", null);
+    expect(unsnoozeThread).toHaveBeenCalledWith("b");
     expect(useSnoozeDialogStore.getState().open).toBe(false);
   });
 
@@ -39,7 +39,7 @@ describe("presentSnooze (thread.snooze's presenter)", () => {
     useThreadsStore.setState({ byId: { c: { ...thread("c", null), savedAtMs: 5_000 } }, order: ["c"] });
     expect(presentSnooze("c")).toBe(true);
     await Promise.resolve();
-    expect(snoozeThread).toHaveBeenCalledWith("c", null);
+    expect(unsnoozeThread).toHaveBeenCalledWith("c");
     expect(useSnoozeDialogStore.getState().open).toBe(false);
   });
 

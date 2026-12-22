@@ -110,12 +110,6 @@ type SetupMessage struct {
 	Attachments  []string `json:"attachments" doc:"The paths of its attachments."`
 }
 
-// SnoozeCleared is thread.snooze.clear's --json.
-type SnoozeCleared struct {
-	Thread  pageapi.ThreadSummary `json:"thread"`
-	Cleared bool                  `json:"cleared" doc:"The thread was woken from a snooze, and is idle now. false: there was nothing to clear."`
-}
-
 // StoppedWaiting is thread.stop-waiting's --json.
 type StoppedWaiting struct {
 	Thread        pageapi.ThreadSummary        `json:"thread"`

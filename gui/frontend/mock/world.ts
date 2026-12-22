@@ -397,16 +397,11 @@ interface LayoutSeen {
 }
 
 /**
- * thread.snooze's time: `clear` unsnoozes (null); `until` is RFC 3339 (what the GUI sends)
- * or a duration from now ("90s", "2m", "1h"; the CLI forms the tests need). It must be in
- * the future, like the daemon's.
+ * thread.snooze's time: `until` is RFC 3339 (what the GUI sends) or a duration from now
+ * ("90s", "2m", "1h"; the CLI forms the tests need). It must be in the future, like the daemon's.
  */
-export function snoozeUntil(args: Record<string, string>, now = Date.now()): Date | null {
-  const clear = args.clear === "true";
-  const until = args.until ?? "";
-  if (clear && until) throw new CommandError("invalid", "invalid until: give until or clear, not both");
-  if (clear) return null;
-  if (!until) throw new CommandError("invalid", "invalid until: give until (1h, tomorrow, …) or clear");
+export function snoozeUntil(until: string, now = Date.now()): Date {
+  if (!until) throw new CommandError("invalid", "invalid until: give until (1h, tomorrow, …)");
   const d = /^(\d+)([smh])$/.exec(trimSpace(until));
   const ms = d ? now + Number(d[1]) * { s: 1_000, m: 60_000, h: 3_600_000 }[d[2] as "s" | "m" | "h"] : Date.parse(until);
   if (!Number.isFinite(ms)) throw new CommandError("invalid", `invalid snooze time: ${until}`);
@@ -4534,15 +4529,6 @@ export class World {
     if (s.status !== ThreadStatus.NEEDS_ATTENTION || s.statusReason !== "snooze ended") return false;
     this.setStatus(s, ThreadStatus.IDLE, "at prompt");
     return true;
-  }
-
-  /** thread.snooze.clear: a woken thread is idle at its prompt, where it is; another thread is left as it is. Returns the message. */
-  clearSnoozeEnded(id: string): string {
-    const s = this.thread(id);
-    const label = s.name ? `${s.name} (${s.id})` : s.id;
-    if (!this.clearWake(s)) return `thread ${label} was not woken from a snooze; nothing to clear`;
-    this.publishThread(s);
-    return `cleared snooze ended on thread ${label}`;
   }
 
   /**

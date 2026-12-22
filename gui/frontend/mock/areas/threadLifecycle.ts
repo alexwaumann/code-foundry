@@ -634,7 +634,6 @@ interface SnoozeReq {
 
 /** snoozeRequest and snoozeEvent. */
 function snoozeRequest(a: Args, now: Date): SnoozeReq {
-  const unsnooze = bool(a, "clear");
   const save = bool(a, "save");
   const hasUntil = a.until !== undefined;
   const pr = trimSpace(a["until-pr"] ?? "");
@@ -653,15 +652,12 @@ function snoozeRequest(a: Args, now: Date): SnoozeReq {
   if (pr) event = { pullRequest: pr, condition: a.on ?? "", plugin: "", args: {} };
   else if (plugin) event = { pullRequest: "", condition: "", plugin, args: wake ?? {} };
   if (event) {
-    if (unsnooze || save || hasUntil) throw B.argError("give one of until, save, clear, until-pr or until-plugin");
+    if (save || hasUntil) throw B.argError("give one of until, save, until-pr or until-plugin");
     return { ask: { event } };
   }
-  if (unsnooze && save) throw B.argError("give save or clear, not both");
-  if (unsnooze && hasUntil) throw B.argError("give until or clear, not both");
   if (save && hasUntil) throw B.argError("give until or save, not both");
-  if (unsnooze) return { ask: {} };
   if (save) return { ask: { save: true } };
-  if (!hasUntil) throw B.argError(`give until (${SNOOZE_UNTIL_HELP}), save, until-pr, until-plugin or clear`);
+  if (!hasUntil) throw B.argError(`give until (${SNOOZE_UNTIL_HELP}), save, until-pr or until-plugin`);
   try {
     return { ask: { until: parseSnoozeUntil(a.until ?? "", now) } };
   } catch (err) {
@@ -674,8 +670,7 @@ function snoozeReply(s: Thread, now: Date): InvokeResult {
   const one = oneThread(s.id);
   if (s.snoozeEvent) return result(`snoozed thread ${threadLabel(s)} until ${s.snoozeEvent.waitingFor}`, one);
   if (s.savedAt) return result(`saved thread ${threadLabel(s)} for later`, one);
-  if (s.snoozedUntil) return result(`snoozed thread ${threadLabel(s)} until ${formatSnoozeTime(timestampDate(s.snoozedUntil), now)}`, one);
-  return result(`unsnoozed thread ${threadLabel(s)}`, one);
+  return result(`snoozed thread ${threadLabel(s)} until ${formatSnoozeTime(s.snoozedUntil ? timestampDate(s.snoozedUntil) : now, now)}`, one);
 }
 
 /** thread.snooze's Run. */
@@ -684,19 +679,26 @@ function runSnooze(w: World, c: Ctx, a: Args): InvokeResult {
   const ids = targetThreads(a);
   const { ask } = snoozeRequest(a, now);
   const next = a.next ?? "";
-  const putting = ask.until !== undefined || ask.save === true || ask.event !== undefined;
   if (has(a, "ids")) {
     const order = next ? w.focusedLast(ids, next) : ids;
-    const [vb, tail] = ask.save ? ["saved", " for later"] : ask.until ? ["snoozed", ` until ${formatSnoozeTime(ask.until, now)}`] : ask.event ? ["snoozed", " until the event"] : ["unsnoozed", ""];
+    const [vb, tail] = ask.save ? ["saved", " for later"] : ask.until ? ["snoozed", ` until ${formatSnoozeTime(ask.until, now)}`] : ["snoozed", " until the event"];
     const { out, res } = eachThread(order, vb, (id) => {
-      if (putting) putAwayFirst(w, id, next, "snooze");
+      putAwayFirst(w, id, next, "snooze");
       B.snooze(w, id, ask, askingThread(c));
     });
     return afterCount(out, res, vb, tail);
   }
   const id = ids[0] ?? "";
-  if (putting) putAwayFirst(w, id, next, "snooze");
+  putAwayFirst(w, id, next, "snooze");
   return snoozeReply(msg(w, B.snooze(w, id, ask, askingThread(c))), now);
+}
+
+/** unsnooze: ends what is left of the thread's snooze, and says what that was. */
+function unsnooze(w: World, c: Ctx, id: string): InvokeResult {
+  const { s, cleared } = B.clearSnoozeEnded(w, id);
+  if (cleared) return result(`cleared snooze ended on thread ${threadLabel(msg(w, s))}`, oneThread(s.id));
+  const t = msg(w, B.snooze(w, id, {}, askingThread(c)));
+  return result(`unsnoozed thread ${threadLabel(t)}`, oneThread(t.id));
 }
 
 // ---- thread.list, thread.get ---------------------------------------------------------------------
@@ -938,18 +940,12 @@ export const commands: AreaCommands = (w) => {
         return out(runSnooze(w, c, as));
       },
     }),
-    verb("thread.snooze.clear", {
-      when: (c) => {
-        if (!hasThread(c)) return false;
-        if (view(c) === "") return true;
-        const t = w.threads.get(c?.activeThreadId ?? "");
-        return t !== undefined && t.status === ThreadStatus.NEEDS_ATTENTION && t.statusReason === "snooze ended";
-      },
-      run: (_c, a) => {
-        const { s, cleared } = B.clearSnoozeEnded(w, a.id ?? "");
-        const t = msg(w, s);
-        const body = JSON.stringify({ thread: threadRecord(t), cleared });
-        return out(result(cleared ? `cleared snooze ended on thread ${threadLabel(t)}` : `thread ${threadLabel(t)} was not woken from a snooze; nothing to clear`, body));
+    verb("thread.unsnooze", {
+      when: hasThreadOrCLI,
+      run: (c, a) => {
+        const ids = targetThreads(a);
+        if (has(a, "ids")) return out(eachThread(ids, "unsnoozed", (id) => unsnooze(w, c, id)).out);
+        return out(unsnooze(w, c, ids[0] ?? ""));
       },
     }),
     verb("thread.snooze.events", {

@@ -25,9 +25,14 @@ async function onIds(name: string, ids: readonly string[], args: Record<string, 
   return res !== null && !res.batch?.failed.length;
 }
 
-/** thread.snooze --ids: until a time (epoch ms), or unsnooze each with null. */
-export function snoozeThreads(ids: readonly string[], untilMs: number | null): Promise<boolean> {
-  return onIds(THREAD_COMMANDS.snooze, ids, untilMs === null ? { clear: "true" } : { until: new Date(untilMs).toISOString() });
+/** thread.snooze --ids: until a time (epoch ms). */
+export function snoozeThreads(ids: readonly string[], untilMs: number): Promise<boolean> {
+  return onIds(THREAD_COMMANDS.snooze, ids, { until: new Date(untilMs).toISOString() });
+}
+
+/** thread.unsnooze --ids: each back in the list, with its tabs. */
+export function unsnoozeThreads(ids: readonly string[]): Promise<boolean> {
+  return onIds(THREAD_COMMANDS.unsnooze, ids, {});
 }
 
 /** thread.snooze --ids --save: each saved for later (no alarm). */

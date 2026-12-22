@@ -217,7 +217,6 @@ function verbs(world: LayoutVerbsWorld): Entry[] {
       // internal/command commands_thread_info.go: a thread's info card, kept with the thread.
       name: "thread.info",
       run: (ctx, a) => {
-        if (a.open === "true" && a.close === "true") refuse("--open and --close together");
         const st = L.state();
         let id = a.id ?? "";
         if (!id) {
@@ -233,7 +232,7 @@ function verbs(world: LayoutVerbsWorld): Entry[] {
           world.lookupThread(id);
         }
         const now = st.threads?.[id]?.info ?? world.threadInfoDefault?.() ?? true;
-        const open = a.open === "true" ? true : a.close === "true" ? false : !now;
+        const open = a.open !== undefined ? a.open === "true" : !now;
         const out = run(ctx, { op: "set_info", thread: id, open }, true, () => `thread ${id}'s info card is ${open ? "shown" : "hidden"}`);
         const parsed = JSON.parse(out.resultJson) as { revision: number };
         return { ...said(ctx, out), resultJson: JSON.stringify({ revision: parsed.revision, threadId: id, open }) };

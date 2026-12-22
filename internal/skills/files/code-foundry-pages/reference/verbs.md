@@ -38,7 +38,7 @@ and `message` what it prints without.
 |---|---|
 | `cf.run("thread.archive")` | `archived` false unarchives: only a thread this one created (or below); another archived thread is refused that, and messages, pins and snoozes too |
 | `cf.run("thread.open")` | `id`; `focus` true takes the user there, as `cf.invoke("thread.open")` does by itself; without it the tab opens but the user stays put |
-| `cf.run("thread.snooze")` | `id`, `until` 1h, 3h, tomorrow, next-week, mon…sun or a date; or `save` true (no wake); or `clear` true |
+| `cf.run("thread.snooze")` | `id`, `until` 1h, 3h, tomorrow, next-week, mon…sun or a date; or `save` true (no wake); `cf.run("thread.unsnooze")` ends it |
 | `cf.run("thread.send")` | `id`; `text` the message; `reply` wanted or none, required when `id` is another thread than the page's |
 | `cf.run("thread.new")` | `prompt`, `name`, `project` id, `new-worktree` true, `created-by` "" for a thread of the user's own; the new thread is the result's thread |
 | `cf.run("settings.get")` (read) | `keys` a list of setting keys (default: all) |

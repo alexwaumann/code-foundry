@@ -56,7 +56,8 @@ func TestThreadInfo(t *testing.T) {
 		{"with the setting on, likewise", map[string]string{"layout.thread_info": "true"}, nil, false},
 		{"with the setting off, a toggle shows it", map[string]string{"layout.thread_info": "false"}, nil, true},
 		{"--open shows it", nil, map[string]string{"open": "true"}, true},
-		{"--close hides it", map[string]string{"layout.thread_info": "false"}, map[string]string{"close": "true"}, false},
+		{"--open=false hides it", nil, map[string]string{"open": "false"}, false},
+		{"--open=false on a hidden one leaves it hidden", map[string]string{"layout.thread_info": "false"}, map[string]string{"open": "false"}, false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -87,9 +88,6 @@ func TestThreadInfo(t *testing.T) {
 
 	t.Run("refusals", func(t *testing.T) {
 		f := fixture(t, nil)
-		if _, err := f.run(t, fromApp, "thread.info", map[string]string{"open": "true", "close": "true"}); !errors.Is(err, command.ErrInvalidArgs) {
-			t.Errorf("--open --close: %v", err)
-		}
 		// From a thread, the user's focus is not its to act on.
 		if _, err := f.run(t, fromThread, "thread.info", nil); !errors.Is(err, command.ErrInvalidArgs) {
 			t.Errorf("from a thread without --id: %v", err)

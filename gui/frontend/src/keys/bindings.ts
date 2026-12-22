@@ -48,6 +48,7 @@ import { openNextNeedsPopup } from "@/stores/needs";
 import { openNextFinished } from "@/stores/finishedNext";
 import { dismissUndo, noteFieldEdit, runUndo, UNDO_CHORD, undoFieldEdited, undoShowing } from "@/stores/putAwayUndo";
 import { notify } from "@/lib/notify";
+import { isSnoozed } from "@/lib/snooze";
 import { topModal } from "@/lib/modalFocus";
 import { chordFromEvent, isTakenChord, normalizeChord, terminalYieldable } from "./chord";
 import { digitsJumpToThreads } from "./jumpHold";
@@ -198,10 +199,10 @@ const notInSubagent: ReadonlySet<string> = new Set([
   "thread.set-mode",
   "thread.set-model",
   "thread.snooze",
-  "thread.snooze.clear",
   "thread.snooze.default",
   "thread.stop-waiting",
   "thread.unread",
+  "thread.unsnooze",
 ]);
 
 /** Whether the GUI can start this command here (see contextSupplied, notInSubagent). */
@@ -215,7 +216,7 @@ export function isStartable(c: CommandView): boolean {
  * NoPalette (Command.no_palette: queries, model and CLI verbs, opaque-id prompts, Ember's
  * task board; internal/command/palette_test.go keeps the list). thread.run-in only for a
  * thread with somewhere else to run, thread.new-like only for one with a project or
- * workspace, thread.snooze.clear only for one the daemon woke, thread.stop-waiting not for Ember's, thread.unread only for one idle at its prompt (lib/threadRow,
+ * workspace, thread.snooze only for one not snoozed and thread.unsnooze only for one that is or that the daemon woke, thread.stop-waiting not for Ember's, thread.unread only for one idle at its prompt (lib/threadRow,
  * lib/markUnread; the daemon's availability is the same rule, this keeps a list
  * fetched before the thread changed honest), thread.move.open only for one the move picker
  * takes (lib/move canMove), file.save only over a tab that is editing, a command with a live
@@ -225,8 +226,11 @@ export function isStartable(c: CommandView): boolean {
 export function inPalette(c: CommandView): boolean {
   if (c.name === "thread.run-in" && !canRunElsewhere(activeThread())) return false;
   if (c.name === "thread.new-like" && !canNewLike(activeThread())) return false;
-  // thread.snooze.clear: only while the thread reads Woke (the daemon's rule; the list may predate the wake or the clear).
-  if (c.name === "thread.snooze.clear" && statusLine(activeThread()).kind !== "snoozeEnded") return false;
+  // thread.snooze and thread.unsnooze: a snoozed or saved thread lists the second, a woken one both, any other the first.
+  const active = activeThread();
+  const snoozed = active !== undefined && isSnoozed(active);
+  if (c.name === "thread.snooze" && snoozed) return false;
+  if (c.name === "thread.unsnooze" && !snoozed && statusLine(active).kind !== "snoozeEnded") return false;
   // thread.stop-waiting: not in Ember's chat, which refuses it (the daemon's rule; the list may be of the thread shown before).
   if (c.name === "thread.stop-waiting" && activeThread()?.resident !== undefined) return false;
   // thread.unread: only for a thread idle at its prompt (lib/markUnread; the daemon's rule, for a list fetched before it changed).
@@ -512,7 +516,7 @@ const commandPresenters: Readonly<Record<string, (args?: Readonly<Record<string,
   // The move picker under the active thread's crumb (a thread without a project); its Move invokes thread.move.
   "thread.move.open": () => openMovePicker(getUiContext().activeThreadId),
   // Snooze: the custom date dialog for the active thread (the menus offer presets), or
-  // unsnooze it when it is snoozed; both invoke thread.snooze.
+  // unsnooze it when it is snoozed (thread.unsnooze).
   "thread.snooze": () => presentSnooze(getUiContext().activeThreadId),
   // Snooze to Default (cmd+shift+s): the default preset's time as the menu computes it, through
   // thread.snooze like a menu pick (stores/snoozeDefault.ts).

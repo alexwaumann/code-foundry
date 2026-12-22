@@ -232,6 +232,19 @@ func TestRules(t *testing.T) {
 			`thing.a does not declare its --json; set JSON to the type, or to NoJSON (command-result)`,
 			`wrongResult: isDraft is the wrong name; write draft, since a yes/no name needs no is (name-is)`,
 		}},
+		"two flags for one yes/no": {declare: []func(*loader){
+			verbOf("thing.show", command.NoJSON, command.ArgSpec{Name: "open", Type: command.Bool}, command.ArgSpec{Name: "close", Type: command.Bool}),
+			verbOf("thing.hide", command.NoJSON, command.ArgSpec{Name: "on", Type: command.Enum, Enum: []string{"merged"}}, command.ArgSpec{Name: "off", Type: command.Bool}),
+		}, want: []string{
+			`thing.show has --open and --close for one yes/no; keep --open, whose =false says the other (flag-pair)`,
+		}},
+		"a rename that begins with the name": {declare: []func(*loader){
+			verbOf("thing.rename", command.NoJSON, command.ArgSpec{Name: "name", Required: true, Positional: true}, command.ArgSpec{Name: "thing"}),
+			verbOf("place.rename", command.NoJSON, command.ArgSpec{Name: "place", Required: true, Positional: true}, command.ArgSpec{Name: "name", Required: true, Positional: true}),
+			verbOf("thread.rename", command.NoJSON, command.ArgSpec{Name: "name", Required: true, Positional: true}, command.ArgSpec{Name: "id"}),
+		}, want: []string{
+			`thing.rename does not begin with the thing; write thing rename <thing> <name> (thing-first)`,
+		}},
 		"a method of the plugin protocol": {declare: []func(*loader){func(l *loader) {
 			// The plugin writes what it sends and its answers; the host the rest, which is a
 			// result also where the plugin hands it back (place).

@@ -723,9 +723,8 @@ function paneCommands(world: World): CommandEntry[] {
     ]),
     verb("pane.collapse", {
       run: (ctx, a) => {
-        if (a.on === "true" && a.off === "true") invalid("--on and --off together");
         const { sp, pane } = paneArg(L.state(), ctx, a, "pane");
-        const collapse = a.on === "true" ? true : a.off === "true" ? false : !pane.collapsed;
+        const collapse = a.on !== undefined ? a.on === "true" : !pane.collapsed;
         if (collapse && !pane.collapsed && lastOpen(sp, pane.id)) precondition(`pane ${pane.id} is the last open pane of its space: it cannot be collapsed`);
         const c = apply(world, ctx, { op: "set_collapsed", pane: pane.id, collapsed: collapse }, !callerIsUser(ctx));
         return layoutResult(ctx, c, `${collapse ? "collapsed" : "opened"} pane ${pane.id}`);
@@ -734,11 +733,10 @@ function paneCommands(world: World): CommandEntry[] {
     verb("pane.fullscreen", {
       run: (ctx, a) => {
         onlyFocus(ctx, a, "pane.fullscreen");
-        if (a.on === "true" && a.off === "true") invalid("--on and --off together");
-        const mode = a.on === "true" ? "on" : a.off === "true" ? "off" : "toggle";
+        const mode = a.on === undefined ? "toggle" : a.on === "true" ? "on" : "off";
         const params: Record<string, string> = { mode };
         if (a.pane) {
-          if (mode === "off") invalid("--pane with --off: full screen ends for the whole window");
+          if (mode === "off") invalid("--pane with --on=false: full screen ends for the whole window");
           params.pane = a.pane;
         }
         return world.emitTo(showView("pane.fullscreen", params)).cliResult(ctx);
@@ -910,7 +908,7 @@ function tabCommands(world: World): CommandEntry[] {
     }),
     verb("tab.rename", {
       run: (ctx, a) => {
-        if (a.auto === "true" && a.name) invalid("--auto and --name together");
+        if (a.auto === "true" && a.name) invalid("give a name or --auto, not both");
         return renameTab(ctx, a, a.name ?? "", a.auto === "true");
       },
     }),

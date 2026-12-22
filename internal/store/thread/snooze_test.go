@@ -126,7 +126,7 @@ func TestSnooze(t *testing.T) {
 	}
 }
 
-// Undoing a snooze (the user's thread.snooze --clear right after it, the Undo toast's call)
+// Undoing a snooze (the user's thread.unsnooze right after it, the Undo toast's call)
 // leaves the thread as it was before the snooze: the same process, mid-turn or at its
 // prompt, the same status and pending request, its pin, its shell running. A snooze in
 // either form, a running thread at its prompt, mid-turn and a stopped one.

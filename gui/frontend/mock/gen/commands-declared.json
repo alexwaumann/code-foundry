@@ -2045,7 +2045,7 @@
     },
     "terminal.quick": {
       "args": {
-        "id": {
+        "thread": {
           "context": "thread",
           "id": "thread"
         }
@@ -2986,19 +2986,6 @@
         }
       }
     },
-    "thread.snooze.clear": {
-      "noKeybinding": true,
-      "computed": [
-        "when"
-      ],
-      "args": {
-        "id": {
-          "context": "thread",
-          "required": true,
-          "id": "thread"
-        }
-      }
-    },
     "thread.snooze.default": {
       "keybindingsYield": true,
       "computed": [
@@ -3087,6 +3074,22 @@
       }
     },
     "thread.unread": {
+      "computed": [
+        "when"
+      ],
+      "args": {
+        "id": {
+          "context": "thread",
+          "id": "thread"
+        },
+        "ids": {
+          "id": "thread",
+          "idList": true
+        }
+      }
+    },
+    "thread.unsnooze": {
+      "noKeybinding": true,
       "computed": [
         "when"
       ],
