@@ -36,3 +36,26 @@ export function insertSince({ rows, turnOf }: SinceRows, isNew: (id: string) => 
 export function sinceOpening(newHeight: number | null, view: number): "line" | "bottom" {
   return newHeight === null || newHeight > view ? "line" : "bottom";
 }
+
+/** What the chat does when a visit's line comes. */
+export interface SinceArrival {
+  /** The chat was not on screen before: this visit opens it. */
+  opening: boolean;
+  /** It sits at its bottom (coming back to a window where it stayed on screen: as the user left it). */
+  atBottom: boolean;
+  /** The user is scrolling it or has text selected in it. */
+  busy: boolean;
+  /** How tall what follows the line is (sinceOpening). */
+  newHeight: number | null;
+  view: number;
+}
+
+/**
+ * Where the chat goes when a visit's line comes: nowhere while the user scrolls or selects,
+ * nor when they come back to a chat they had scrolled up in (they keep their place, the line
+ * or not); else as when it opens (sinceOpening).
+ */
+export function sinceMove(a: SinceArrival): "line" | "bottom" | "stay" {
+  if (a.busy || (!a.opening && !a.atBottom)) return "stay";
+  return sinceOpening(a.newHeight, a.view);
+}

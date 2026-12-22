@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ConversationRow } from "./emberConversation";
-import { insertSince, sinceOpening, SINCE_ROW_KEY } from "./emberSince";
+import { insertSince, sinceMove, sinceOpening, SINCE_ROW_KEY } from "./emberSince";
 
 const msg = (type: "user" | "text", id: string): ConversationRow => ({ type, key: id, id }) as ConversationRow;
 const live = (key: string): ConversationRow => ({ type: "live", key, tasks: [] }) as unknown as ConversationRow;
@@ -36,5 +36,21 @@ describe("sinceOpening", () => {
     { newHeight: null, view: 550, want: "line" },
   ] as const)("$newHeight px new in a $view px view: $want", ({ newHeight, view, want }) => {
     expect(sinceOpening(newHeight, view)).toBe(want);
+  });
+});
+
+describe("sinceMove", () => {
+  const long = { newHeight: 900, view: 550 };
+  const short = { newHeight: 300, view: 550 };
+  it.each([
+    { name: "opening the chat, long news", a: { opening: true, atBottom: false, busy: false, ...long }, want: "line" },
+    { name: "opening the chat, short news", a: { opening: true, atBottom: false, busy: false, ...short }, want: "bottom" },
+    { name: "back from the bottom, long news", a: { opening: false, atBottom: true, busy: false, ...long }, want: "line" },
+    { name: "back from the bottom, short news", a: { opening: false, atBottom: true, busy: false, ...short }, want: "bottom" },
+    { name: "back to a chat scrolled up", a: { opening: false, atBottom: false, busy: false, ...long }, want: "stay" },
+    { name: "opening while the user scrolls", a: { opening: true, atBottom: true, busy: true, ...long }, want: "stay" },
+    { name: "back at the bottom while selecting", a: { opening: false, atBottom: true, busy: true, ...short }, want: "stay" },
+  ] as const)("$name: $want", ({ a, want }) => {
+    expect(sinceMove(a)).toBe(want);
   });
 });

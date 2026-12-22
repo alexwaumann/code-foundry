@@ -8,12 +8,13 @@ import { PromptRail } from "@/components/thread/PromptRail";
 import { TimelineList, type TimelineOverlay } from "@/components/thread/Timeline";
 import type { TimelineBridge } from "@/components/thread/timelineBridge";
 import { Tip } from "@/components/ui/tooltip";
+import { isPageAttended, onPageStateChange } from "@/api/stream";
 import { useNow } from "@/lib/clock";
 import { buildEmberRows, clockTime, restartCuts, splitTaskLinks, type RestartRow } from "@/lib/ember";
 import { bubbleLayout, speakerOf, type BubbleLayout } from "@/lib/emberBubbles";
 import { buildEmberConversation, conversationItem, finishedTimes, type ConversationRow, type EmberConversation, type ResultLinks } from "@/lib/emberConversation";
 import { withFollowUps } from "@/lib/emberFollowUpJournal";
-import { insertSince, sinceOpening, SINCE_ROW_KEY, type SinceRows } from "@/lib/emberSince";
+import { insertSince, sinceMove, SINCE_ROW_KEY, type SinceRows } from "@/lib/emberSince";
 import { sentTime } from "@/lib/format";
 import { decodeTimelineKey, type TimelineRow } from "@/lib/threadTimeline";
 import { cn } from "@/lib/utils";
@@ -31,6 +32,7 @@ import { ReplyToMessage } from "./EmberReply";
 import { EmberReviews } from "./EmberReviewActions";
 import { EmberSinceLine } from "./EmberVisit";
 import { jumpToRequestItem } from "./requestJump";
+import { useEmberSelected } from "./useEmberSelected";
 import "./ember-journal.css";
 
 /**
@@ -107,6 +109,40 @@ function useBubbles(threadId: string, rows: readonly ConversationRow[]): Readonl
   return useMemo(() => bubbleLayout(rows, new Map(rows.map((r, i) => [r.key, times[i] ?? null]))), [rows, times]);
 }
 
+/** A scroll input this recent is the user still scrolling (Timeline.tsx's USER_SCROLL_MS). */
+const SCROLLING_MS = 400;
+
+/**
+ * Whether the user is at the chat's list now: scrolling it (a wheel, touch or scroll key
+ * a moment ago, or a press held on it, its scrollbar) or with text selected in it.
+ */
+function useUserAtList(threadId: string): (el: Element) => boolean {
+  const last = useRef({ at: -Infinity, target: null as EventTarget | null, held: false });
+  useEffect(() => {
+    const input = (e: Event) => { last.current = { ...last.current, at: performance.now(), target: e.target }; };
+    const down = (e: Event) => { last.current = { at: performance.now(), target: e.target, held: true }; };
+    const up = () => { last.current = { ...last.current, at: performance.now(), held: false }; };
+    const opts = { capture: true, passive: true };
+    for (const name of ["wheel", "touchmove", "keydown"]) document.addEventListener(name, input, opts);
+    document.addEventListener("pointerdown", down, opts);
+    document.addEventListener("pointerup", up, opts);
+    document.addEventListener("pointercancel", up, opts);
+    return () => {
+      for (const name of ["wheel", "touchmove", "keydown"]) document.removeEventListener(name, input, opts);
+      document.removeEventListener("pointerdown", down, opts);
+      document.removeEventListener("pointerup", up, opts);
+      document.removeEventListener("pointercancel", up, opts);
+    };
+  }, [threadId]);
+  return useCallback((el: Element) => {
+    const { at, target, held } = last.current;
+    const mine = target instanceof Node && el.contains(target);
+    if (mine && (held || performance.now() - at < SCROLLING_MS)) return true;
+    const sel = window.getSelection();
+    return !!sel && !sel.isCollapsed && sel.rangeCount > 0 && el.contains(sel.getRangeAt(0).commonAncestorContainer);
+  }, []);
+}
+
 /** How far under the list's top the line sits when the chat opens at it. */
 const SINCE_TOP = 8;
 
@@ -134,6 +170,13 @@ function useSinceLine(threadId: string, conversation: SinceRows, bottomInset: nu
   const withLine = useMemo(() => (since ? insertSince({ rows, turnOf }, (id) => id === first, since) : { rows, turnOf }), [rows, turnOf, since, first]);
   // Once per visit: a change of the summary (the interruptions setting) does not move the chat.
   const opened = useRef<EmberSince | null>(null);
+  // Whether the user has left since the chat was mounted (another app, another thread): a line that
+  // comes after is a return to a chat that stayed on screen, not its opening.
+  const left = useRef(false);
+  useEffect(() => onPageStateChange(() => { if (!isPageAttended()) left.current = true; }), []);
+  const selected = useEmberSelected(threadId);
+  useEffect(() => { if (!selected) left.current = true; }, [selected]);
+  const busy = useUserAtList(threadId);
   useEffect(() => {
     if (!since || (opened.current?.after === since.after && opened.current.at === since.at)) return;
     // After the list has laid the line out.
@@ -143,15 +186,23 @@ function useSinceLine(threadId: string, conversation: SinceRows, bottomInset: nu
       const start = index < 0 ? undefined : list?.rowStart(index);
       if (!list || start === undefined) return;
       opened.current = since;
+      const opening = !left.current;
       const el = list.scroller;
-      const view = el.clientHeight - bottomInset;
+      const move = sinceMove({
+        opening,
+        atBottom: bridge ? bridge.getJumpState() === "hidden" : el.scrollHeight - el.scrollTop - el.clientHeight < 2,
+        busy: busy(el),
+        newHeight: el.scrollHeight - bottomInset - start,
+        view: el.clientHeight - bottomInset,
+      });
       // The list's own way to a place (as Focus returns to one): it holds the line there while the
       // rows around it are measured. A scroll of its own would be undone by the next change of rows.
-      if (sinceOpening(el.scrollHeight - bottomInset - start, view) === "bottom") bridge?.jump();
-      else if (!bridge?.navigation?.restore({ key: SINCE_ROW_KEY, offset: SINCE_TOP })) list.showRow(SINCE_ROW_KEY, "start");
+      // "stay": the list keeps the row at its top where it is, the line inserted above it or not.
+      if (move === "bottom") bridge?.jump();
+      else if (move === "line" && !bridge?.navigation?.restore({ key: SINCE_ROW_KEY, offset: SINCE_TOP })) list.showRow(SINCE_ROW_KEY, "start");
     });
     return () => { cancelAnimationFrame(frame); };
-  }, [since, threadId, bridge, bottomInset]);
+  }, [since, threadId, bridge, bottomInset, busy]);
   return withLine;
 }
 
