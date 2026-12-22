@@ -8,6 +8,8 @@ import { notify, type Notice, type NoticeLevel } from "@/lib/notify";
 import { invalidateOnTransportError, isTransportError } from "@/api/endpoint";
 import { actOnSurface, watchSurface, type PluginPage, type PluginStateView, type SurfacePhaseView, type SurfaceRefView, type SurfaceUpdateView, type ToastLevel } from "@/api/plugin";
 import type { UiContextView } from "@/api/command";
+import { failed, pageFailure } from "@/api/pageFailure";
+import type { PageResult } from "@/pagelib/result";
 import { errorMessage, isAbort, runStream } from "@/api/stream";
 
 export interface SurfaceEntry {
@@ -187,11 +189,11 @@ function beginPending(watchKey: string, key: string) {
 
 /**
  * Runs an action (by key) of the page version on screen in the plugin. Pending
- * from now until the plugin answers; its refusal is toasted, also when the page has gone. Resolves whether it took it.
+ * from now until the plugin answers, with a refusal as its reason. Whoever ran it shows that.
  */
-export async function runPageAction(watchKey: string, key: string): Promise<boolean> {
+export async function runPageAction(watchKey: string, key: string): Promise<PageResult<null>> {
   const e = usePluginSurfacesStore.getState().watches[watchKey];
-  if (!e?.instance || e.version === 0) return false;
+  if (!e?.instance || e.version === 0) return failed("unavailable", "the plugin has just changed: call again");
   const pending = beginPending(watchKey, key);
   try {
     await actOnSurface({
@@ -200,13 +202,10 @@ export async function runPageAction(watchKey: string, key: string): Promise<bool
       action: key,
       ...(e.context ? { context: e.context } : {}),
     });
-    return pending.current();
+    return { ok: true, data: null };
   } catch (err) {
     invalidateOnTransportError(err);
-    // A page that has gone meanwhile does not show what this is about.
-    const title = pending.current() ? "The plugin did not take that" : `${e.page?.details.labels[key] ?? key} failed`;
-    notify({ level: "error", title, description: errorMessage(err) });
-    return false;
+    return pageFailure(err);
   } finally {
     pending.finish();
   }

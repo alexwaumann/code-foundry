@@ -25,10 +25,6 @@
   /** @type {Record<string, unknown>} */
   let shared = {};
   let sharedWrites = 0;
-  // Of them all together, in bytes of JSON. The shell and the daemon have the same limit.
-  const maxShared = 8192;
-  /** @param {unknown} value */
-  const jsonBytes = value => new TextEncoder().encode(JSON.stringify(value)).length;
   // WebKit mutes an error that this document does not catch ("Script error.", with no place),
   // because its origin is opaque. React passes what a render threw to reportError, as does
   // tellListeners. This one hands on the error itself. A page may set its own.
@@ -53,8 +49,6 @@
       try { notify(); } catch (err) { window.reportError(err); }
     }
   }
-  /** @type {Map<number, (ok: boolean) => void>} */
-  const pending = new Map();
   // The isolated host world receives this one transfer before author code
   // runs. Keep replies off the document's public message event stream.
   const { port1: host, port2 } = new MessageChannel();
@@ -135,7 +129,7 @@
     const wrong = common.wrongOptions(options);
     return wrong ? Promise.resolve(wrong) : run();
   }
-  /** @param {"read"|"invoke"|"dictate"|"request"|"credential"|"credentialStatus"|"credentialFetch"|"dialog"} type @param {string} command @param {object} args @param {AbortSignal} [signal] @param {{yes?: boolean, select?: unknown}} [more] @returns {Promise<Reply>} */
+  /** @param {"read"|"invoke"|"act"|"dictate"|"request"|"credential"|"credentialStatus"|"credentialFetch"|"dialog"} type @param {string} command @param {object} args @param {AbortSignal} [signal] @param {{yes?: boolean, select?: unknown}} [more] @returns {Promise<Reply>} */
   function call(type, command, args, signal, { yes, select } = {}) {
     const read = type === "read" || type === "credentialStatus" || type === "credentialFetch";
     const credential = type === "credential" || type === "credentialStatus" || type === "credentialFetch";
@@ -144,7 +138,7 @@
     // The host still checks the operation.
     const connected = () => !!snapshot || (artifact && type === "read");
     const available = () => {
-      const allowed = type === "read" ? snapshot?.reads : type === "request" ? snapshot?.requests : snapshot?.commands;
+      const allowed = type === "read" ? snapshot?.reads : type === "request" ? snapshot?.requests : type === "act" ? snapshot?.actions : snapshot?.commands;
       return type === "dialog" ? !artifact && !capture
         : type === "dictate" ? !artifact && !capture && snapshot?.controls?.dictation
         : credential ? artifact || !capture
@@ -154,6 +148,7 @@
     const unavailable = () => type === "read" ? failure("invalid", "there is no read " + JSON.stringify(command))
       : type === "invoke" ? failure("invalid", "there is no action " + JSON.stringify(command))
       : type === "request" ? failure("invalid", "the page's backend declares no request " + JSON.stringify(command))
+      : type === "act" ? failure("invalid", "the page's backend offers no action " + JSON.stringify(command) + " now")
       : failure("unavailable", "this is not available here");
     if (credential && (typeof command !== "string" || !/^[A-Za-z0-9._-]{1,128}$/.test(command))) return Promise.resolve(failure("invalid", "the key of a credential is at most 128 letters, digits, dots, dashes and underscores"));
     if (connected() && !available()) return Promise.resolve(refused(type === "read" ? named("read", command) : command, unavailable()));
@@ -213,8 +208,8 @@
           if (readTimes.length > maxReadsPerSecond) readTimes.shift();
         }
         // The host bounds the prompt separately from each RPC. It gives up a call after 15 s, and
-        // has the result of a request wait for the watches after that (PageWatches.settled).
-        const ms = type === "invoke" || type === "credential" || type === "dictate" ? limits.invokeMs : type === "request" ? 17500 : limits.readMs;
+        // has the result of an act or a request wait for the watches after that (PageWatches.settled).
+        const ms = type === "invoke" || type === "credential" || type === "dictate" ? limits.invokeMs : type === "request" || type === "act" ? 17500 : limits.readMs;
         timer = type === "dialog" ? undefined : setTimeout(() => { stop(common.timedOut(command, ms)); }, ms);
         calls.set(id, waiting);
         try {
@@ -224,7 +219,7 @@
         }
       };
       /** @type {Waiting} */
-      const waiting = { start, hold, finish, done: false, read, acts: type === "invoke" || type === "request", connected, asks, same: [] };
+      const waiting = { start, hold, finish, done: false, read, acts: type === "invoke" || type === "request" || type === "act", connected, asks, same: [] };
       signal?.addEventListener("abort", abort, { once: true });
       if (!connected()) timer = setTimeout(() => { if (!connected()) stop(failure("unavailable", "Code Foundry did not answer this page")); }, connectWait);
       if (like) like.same.push(waiting);
@@ -313,7 +308,7 @@
       // Lazy SDK components (e.g. Markdown) can still be showing their
       // Suspense fallback after data and fonts are ready.
       while (generation === paint && document.querySelector("[data-cf-loading]")) await frame();
-      if (!snapshot || generation !== paint || loading.size || calls.size || line.size || pending.size || (fetches.size && !late)) return;
+      if (!snapshot || generation !== paint || loading.size || calls.size || line.size || (fetches.size && !late)) return;
       const root = document.scrollingElement || document.documentElement;
       send("painted", {
         version: snapshot.version,
@@ -493,13 +488,10 @@
   /** Ends every call there is, and says whether there was one. */
   function endCalls() {
     const open = [...[...line, ...calls.values()].map(call => (/** @type {Reply} */ result) => { call.finish(call.answer ?? result); }), ...fetches.values()];
-    const acts = [...pending.values()];
     line.clear();
     waiting.clear();
-    pending.clear();
     for (const settle of open) settle(failure("cancelled", "this page was given another target"));
-    for (const settle of acts) settle(false);
-    return open.length + acts.length > 0;
+    return open.length > 0;
   }
   // Subscriptions belong to the page, so the ones it had start again, each under another number.
   // That is after the page has dropped those of the old target, and React commits first.
@@ -515,17 +507,101 @@
       });
     };
   }
+  // What a page keeps: for a target its state and its draft, and what all pages of the surface
+  // share. Each is an object of which a write changes the members that it names, so that the page,
+  // the hooks and the SDK's own components can each keep theirs in it.
+  /** @typedef {"state" | "draft" | "shared"} Field */
+  /** The call that changes each, and how much JSON it holds. The shell and the daemon have the same limits. */
+  const holds = {
+    state: { call: "remember", kib: 8 },
+    draft: { call: "rememberDraft", kib: 800 },
+    shared: { call: "rememberShared", kib: 8 },
+  };
+  /** The writes that the shell has yet to answer. A change of target does not end them. @type {Map<number, (result: Reply) => void>} */
+  const writing = new Map();
+  /** @param {unknown} value @returns {value is Record<string, unknown>} */
+  const isRecord = value => typeof value === "object" && value !== null && !Array.isArray(value);
+  /** @param {unknown} value */
+  const jsonBytes = value => new TextEncoder().encode(JSON.stringify(value)).length;
+  /** What a call gave as JSON has it, without the members set to undefined. @param {Field} field @param {unknown} change */
+  function changeOf(field, change) {
+    try {
+      const patch = /** @type {unknown} */ (JSON.parse(JSON.stringify(change) || "0"));
+      if (patch === null || isRecord(patch)) return { patch };
+    } catch {
+      // A cycle or a BigInt.
+    }
+    return { wrong: failure("invalid", holds[field].call + " takes an object of JSON values, those to change, or null to remove them all") };
+  }
+  /** Null takes a member away. @param {unknown} now @param {Record<string, unknown>} patch */
+  function merged(now, patch) {
+    return { ...(isRecord(now) ? Object.fromEntries(Object.entries(now).filter(([name]) => patch[name] !== null)) : {}),
+      ...Object.fromEntries(Object.entries(patch).filter(([, value]) => value !== null)) };
+  }
+  /** Nothing has changed. The user hears of it as well, since a page may not look. @param {Field} field */
+  function tooLarge(field) {
+    const { call, kib } = holds[field];
+    const error = "what is kept takes at most " + String(kib) + " KiB of JSON together, so nothing was changed";
+    if (reports++ < 100) send("oversize", { kib, call, error });
+    return failure("too-large", call + ": " + error);
+  }
+  /** Sends a write and waits for how it went. @param {string} type @param {object} given @returns {Promise<Reply>} */
+  function written(type, given) {
+    if (artifact) return Promise.resolve(failure("unavailable", "a self-contained page keeps this only for as long as it is open"));
+    const id = ++seq;
+    return new Promise(resolve => {
+      /** @param {Reply} result */
+      const settle = result => {
+        clearTimeout(timer);
+        writing.delete(id);
+        resolve(result);
+      };
+      const timer = setTimeout(() => { settle(common.timedOut("Code Foundry", limits.readMs)); }, limits.readMs);
+      writing.set(id, settle);
+      send(type, { ...given, id });
+    });
+  }
   // A view that goes away with its target saves after the change, and says for which it does.
-  /** @param {"state" | "draft"} field @param {unknown} value @param {unknown} of */
-  function keep(field, value, of) {
-    if (!snapshot) return;
-    const instance = typeof of === "string" ? of : snapshot.instance;
+  /**
+   * @param {"state" | "draft"} field @param {(now: unknown) => unknown} change @param {string | undefined} of
+   * @returns {{type: string, given: object} | {wrong: Reply}} what to send, once it is in place here
+   */
+  function keep(field, change, of) {
+    if (!snapshot) return { wrong: failure("unavailable", "the page has no target yet: wait for its first snapshot") };
+    const instance = of ?? snapshot.instance;
     const values = kept.get(instance);
-    if (!values) return;
+    if (!values) return { wrong: failure("invalid", "this page has not shown the target " + JSON.stringify(instance)) };
+    const value = change(values[field]);
+    if (jsonBytes(value) > holds[field].kib * 1024) return { wrong: tooLarge(field) };
     values[field] = value;
     if (instance === snapshot.instance) snapshot = { ...snapshot, [field]: value };
-    send(field === "state" ? "remember" : "draft", { state: value, instance, write: ++values.writes });
-    if (instance === snapshot.instance) tellObservers();
+    return { type: field === "state" ? "remember" : "draft", given: { state: value, instance, write: ++values.writes } };
+  }
+  /** @param {"state" | "draft"} field @param {unknown} change @param {unknown} of @returns {Promise<Reply>} */
+  function remember(field, change, of) {
+    const { patch, wrong } = changeOf(field, change);
+    if (wrong) return Promise.resolve(wrong);
+    if (of !== undefined && typeof of !== "string") return Promise.resolve(failure("invalid", holds[field].call + ": the target is a snapshot's instance"));
+    const write = keep(field, now => patch && merged(now, patch), of);
+    if ("wrong" in write) return Promise.resolve(write.wrong);
+    const done = written(write.type, write.given);
+    tellObservers();
+    return done;
+  }
+  /** @param {unknown} change @returns {Promise<Reply>} */
+  function rememberShared(change) {
+    const { patch: given, wrong } = changeOf("shared", change);
+    if (wrong) return Promise.resolve(wrong);
+    if (!snapshot) return Promise.resolve(failure("unavailable", "the page has no target yet: wait for its first snapshot"));
+    const patch = given ?? Object.fromEntries(Object.keys(shared).map(name => [name, null]));
+    const values = merged(shared, patch);
+    // The shell would not hear of a message that is too long.
+    if (Math.max(jsonBytes(values), jsonBytes(patch)) > holds.shared.kib * 1024) return Promise.resolve(tooLarge("shared"));
+    shared = values;
+    snapshot = { ...snapshot, shared };
+    const done = written("shared", { patch, seq: ++sharedWrites });
+    tellObservers();
+    return done;
   }
 
   // Available before DOMContentLoaded so a dashboard can ask for one batch
@@ -557,27 +633,16 @@
   function refusePrefetch(error) {
     if (reports++ < 100) send("error", { kind: "error", message: "prefetch: " + error, where: "" });
   }
-  /** @type {Map<string, import("../../pagelib/view").WindowDialog>} */
-  const dialogs = new Map();
   const client = {
     onFind: find.onFind,
     // Asked for at any time, also before the first snapshot.
     ...(artifact && { workInBackground() { send("background", {}); } }),
     ...(!artifact && {
       dialogs: Object.freeze({
-        /** @param {string} name @param {import("../../pagelib/view").WindowDialog} spec */
-        register(name, spec) {
-          if (!/^[a-zA-Z0-9._-]{1,64}$/.test(name) || (!dialogs.has(name) && dialogs.size >= 32)) throw new TypeError("Invalid dialog name");
-          const copy = structuredClone(spec);
-          dialogs.set(name, copy);
-          return () => { if (dialogs.get(name) === copy) dialogs.delete(name); };
-        },
-        /** @param {string} name @param {Partial<import("../../pagelib/view").DialogValue>} [initial] @param {import("../../pagelib/view").CallOptions} [options] */
-        open(name, initial = {}, options) {
-          const spec = dialogs.get(name);
-          if (!spec) return Promise.resolve(failure("invalid", "there is no dialog " + JSON.stringify(name) + ": register it first"));
-          const { args, failure: wrong } = common.checked(name, { spec, initial }, options, limits.invokeArgs);
-          return wrong ? Promise.resolve(wrong) : call("dialog", name, args, options?.signal);
+        /** @param {import("../../pagelib/view").WindowDialog} spec @param {Partial<import("../../pagelib/view").DialogValue>} [initial] @param {import("../../pagelib/view").CallOptions} [options] */
+        open(spec, initial = {}, options) {
+          const { args, failure: wrong } = common.checked("dialogs.open", { spec, initial }, options, limits.invokeArgs);
+          return wrong ? Promise.resolve(wrong) : call("dialog", "dialogs.open", args, options?.signal);
         },
       }),
       /** @param {readonly import("../../pagelib/view").TabMenuItem[]} items */
@@ -595,25 +660,7 @@
           publishMenu();
         };
       },
-      /** @param {Record<string, unknown>} change */
-      rememberShared(change) {
-        // As the shell keeps it: JSON, without the members set to undefined.
-        const json = /** @type {string | undefined} */ (JSON.stringify(change));
-        const patch = /** @type {Record<string, unknown> | null} */ (JSON.parse(json ?? "null"));
-        if (typeof patch !== "object" || !patch || Array.isArray(patch)) throw new TypeError("rememberShared takes an object with the values to change");
-        if (!snapshot) return false;
-        const values = Object.fromEntries(Object.entries({ ...shared, ...patch }).filter(([, value]) => value !== null));
-        // The shell would not hear of a message that is too long, and this page would wait for its answer.
-        if (Math.max(jsonBytes(values), jsonBytes(patch)) > maxShared) {
-          if (reports++ < 100) send("error", { kind: "error", message: "rememberShared: the values of a surface take at most 8 KiB together, so nothing was changed", where: "" });
-          return false;
-        }
-        shared = values;
-        snapshot = { ...snapshot, shared };
-        send("shared", { patch, seq: ++sharedWrites });
-        tellObservers();
-        return true;
-      },
+      rememberShared,
       // The location changes once the tab has it, in another snapshot.
       /** @param {import("../../pagelib/view").LocationChange} change @param {string} [instance] */
       setLocation(change, instance) {
@@ -637,12 +684,22 @@
     credentials: Object.freeze({
       /** @param {string} key @param {CallOptions} [options] */
       status(key, options) { return optioned(options, () => call("credentialStatus", key, {}, options?.signal)); },
-      /** @param {string} key @param {CallOptions} [options] */
-      configure(key, options) { return optioned(options, () => call("credential", key, {}, options?.signal)); },
-      /** @param {string} key @param {string} origin @param {CallOptions} [options] */
-      connect(key, origin, options) { return optioned(options, () => call("credential", key, { origin }, options?.signal)); },
-      /** @param {string} key @param {string} url @param {CallOptions} [options] */
-      fetch(key, url, options) { return optioned(options, () => call("credentialFetch", key, { url }, options?.signal)); },
+      /** @param {string} key @param {CallOptions & {origin?: string | undefined}} [options] */
+      configure(key, options) {
+        return optioned(options, () => {
+          const origin = /** @type {unknown} */ (options?.origin);
+          if (origin !== undefined && typeof origin !== "string") return Promise.resolve(failure("invalid", "the origin of a credential is a text, such as \"https://api.example.com\""));
+          return call("credential", key, { ...(origin !== undefined && { origin }) }, options?.signal);
+        });
+      },
+      /** @param {string} key @param {string | URL} url @param {CallOptions} [options] */
+      async fetch(key, url, options) {
+        const result = await optioned(options, () => {
+          const request = common.request(url, undefined);
+          return request.failure ? Promise.resolve(request.failure) : call("credentialFetch", key, { url: request.args.url }, options?.signal);
+        });
+        return result.ok ? common.answered(new URL(url).host, /** @type {import("../../pagelib/result").PageResult<import("./pageCalls").FetchAnswer>} */ (result)) : result;
+      },
     }),
     /** @param {string} name @param {object | undefined} args @param {Listener} listener @param {import("../../pagelib/view").SelectOptions<string>} [options] */
     watch(name, args, listener, options) {
@@ -662,28 +719,6 @@
       return () => {
         on = false;
         stop();
-      };
-    },
-    // For useResource, whose components share the state of a watch as well as the watch.
-    watchKey: common.watchKey,
-    /** @param {string} key @returns {{get: () => WatchState, subscribe: (notify: () => void) => () => void}} */
-    watched(key) {
-      // What this component had stays while a watch that starts again has nothing yet.
-      /** @type {WatchState} */
-      let shown = { loading: true };
-      return {
-        get() {
-          const at = watches.get(key);
-          if (at?.state && !at.stale) shown = at.state;
-          return shown;
-        },
-        subscribe: notify => listen(key, value => {
-          // Refused before there was a watch, so nobody follows what it had before.
-          if (!value.ok && !watches.has(key)) shown = { loading: false, error: value.error, code: value.code };
-          notify();
-        }),
-        // Since when its value for a change that others have shown is still to come, if it is.
-        later: () => watches.get(key)?.later,
       };
     },
     /** @param {string} name @param {object} [given] @param {import("../../pagelib/view").ReadOptions<string>} [options] */
@@ -712,49 +747,58 @@
       }
       return Promise.resolve(failure("invalid", "the input of a request is an object of at most 8 KiB of JSON"));
     },
-    /** @param {() => void} listener */
-    observe(listener) {
-      observers.add(listener);
-      return () => observers.delete(listener);
-    },
     prefetch,
     getSnapshot() { return snapshot ?? null; },
-    // Internal snapshots for @cf/view. A detail never needs a list copy.
     /** @param {(snapshot: Snapshot) => void} listener */
     subscribe(listener) {
       listeners.add(listener);
       if (snapshot) listener(snapshot);
       return () => listeners.delete(listener);
     },
-    /** @param {"terminal" | "thread"} kind */
-    open(kind) {
-      return this.act("open-" + kind);
+    /** @param {unknown} change @param {string} [instance] */
+    remember(change, instance) { return remember("state", change, instance); },
+    /** @param {unknown} change @param {string} [instance] */
+    rememberDraft(change, instance) { return remember("draft", change, instance); },
+    /** @param {string} key */
+    act(key) { return call("act", key, {}); },
+  };
+  // What only the SDK's own modules use (pagelib/bridge.ts). It is no part of what a page may count on.
+  /** @type {import("../../pagelib/bridge").Internals} */
+  const internals = {
+    observe(listener) {
+      observers.add(listener);
+      return () => { observers.delete(listener); };
     },
-    /** @param {unknown} state @param {string} [instance] */
-    remember(state, instance) { keep("state", state, instance); },
-    /** @param {unknown} draft @param {string} [instance] */
-    rememberDraft(draft, instance) { keep("draft", draft, instance); },
-    // For @cf/view, which puts one value into those of the target it was rendered for.
-    /** @param {string} [instance] */
+    wrongOptions: common.wrongOptions,
+    // For useResource, whose components share the state of a watch as well as the watch.
+    watchKey: common.watchKey,
+    watched(key) {
+      // What this component had stays while a watch that starts again has nothing yet.
+      /** @type {WatchState} */
+      let shown = { loading: true };
+      return {
+        get() {
+          const at = watches.get(key);
+          if (at?.state && !at.stale) shown = at.state;
+          return shown;
+        },
+        subscribe: notify => listen(key, value => {
+          // Refused before there was a watch, so nobody follows what it had before.
+          if (!value.ok && !watches.has(key)) shown = { loading: false, error: value.error, code: value.code };
+          notify();
+        }),
+        later: () => watches.get(key)?.later,
+      };
+    },
     valuesOf(instance = snapshot?.instance) { return instance === undefined ? undefined : kept.get(instance); },
-    /** @param {string} key @returns {Promise<boolean>} */
-    act(key) {
-      if (!snapshot || !snapshot.actions.includes(key) || pending.size >= 8) return Promise.resolve(false);
-      const { version } = snapshot;
-      const id = ++seq;
-      return new Promise((resolve) => {
-        const timer = setTimeout(() => {
-          pending.delete(id);
-          resolve(false);
-        }, 16500); // the shell's 15 s, and then its wait for the watches
-        pending.set(id, (ok) => {
-          clearTimeout(timer);
-          resolve(ok);
-        });
-        if (!later) send("act", { id, key, version });
-      });
+    put(field, name, value, instance) {
+      const write = keep(field, now => ({ ...(isRecord(now) ? now : {}), [name]: value }), instance);
+      if ("wrong" in write) return;
+      send(write.type, write.given);
+      tellObservers();
     },
   };
+  Object.defineProperty(client, Symbol.for("cf.sdk"), { value: Object.freeze(internals) });
   if (outdated) {
     for (const name of ["permissions", "on", "prefetchPullRequest"]) {
       Object.defineProperty(client, name, { get() { send("gone", { member: "cfView." + name }); return undefined; } });
@@ -849,22 +893,18 @@
       later.push(data);
       return;
     }
-    const msg = /** @type {Update | {type: "cf:view:tabSelected", id: string, revision: number} | {type: "cf:view:ping", id: number} | {type: "cf:view:shared", values: Record<string, unknown>, seq: number} | {type: "cf:view:response", id: number, result: Reply} | {type: "cf:view:resource", id: number, result: Reply, values?: Told[], later?: number[]} | {type: "cf:view:result", id: number, ok: boolean} | {type: "cf:view:held", id: number} | {type: "cf:view:prefetchRefused", error: string} | {type: "cf:view:resume"} | {type: "cf:view:find" | "cf:view:findKeys" | "cf:view:findEnd"} | null} */ (data);
+    const msg = /** @type {Update | {type: "cf:view:tabSelected", id: string, revision: number} | {type: "cf:view:ping", id: number} | {type: "cf:view:shared", values: Record<string, unknown>, seq: number} | {type: "cf:view:response", id: number, result: Reply} | {type: "cf:view:resource", id: number, result: Reply, values?: Told[], later?: number[]} | {type: "cf:view:held", id: number} | {type: "cf:view:prefetchRefused", error: string} | {type: "cf:view:resume"} | {type: "cf:view:find" | "cf:view:findKeys" | "cf:view:findEnd"} | null} */ (data);
     if (msg?.type === "cf:view:tabSelected" && !artifact && !capture && msg.revision === menuRevision) {
       const item = menu.find(i => i.id === msg.id);
       if (item && !item.disabled) item.onSelect();
     } else if (msg?.type === "cf:view:ping") {
       send("pong", { id: msg.id, ...(capture && { height: (document.scrollingElement || document.documentElement).scrollHeight }) });
-    } else if (msg?.type === "cf:view:result") {
-      const act = pending.get(msg.id);
-      pending.delete(msg.id);
-      if (act) afterValues(msg.ok, () => { act(msg.ok); });
-      reportPaint();
     } else if (msg?.type === "cf:view:resource") {
       // Without values it is the answer to one that the host does not start.
       told(msg.values ?? [{ id: msg.id, result: msg.result, ended: !msg.result.ok }], msg.later);
     } else if (msg?.type === "cf:view:response") {
       fetches.get(msg.id)?.(msg.result);
+      writing.get(msg.id)?.(msg.result);
       const call = calls.get(msg.id);
       if (call) {
         call.answer = msg.result;

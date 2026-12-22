@@ -12,12 +12,12 @@ export interface EditorProps {
   actions: ReturnType<typeof useActions>;
 }
 
-// Register at the gesture so the dialog describes the exact snapshot the
+// Made at the gesture, so that the dialog describes the exact snapshot the
 // user saw. Abandon an outstanding prompt when its target changes.
 export function usePrompt(actions: EditorProps["actions"], identity: string) {
   const active = useRef<AbortController | undefined>(undefined);
   useLayoutEffect(() => () => active.current?.abort(), [identity]);
-  return (name: string, spec: WindowDialog, initial: Partial<DialogValue>, submit: (answer: DialogValue) => void,
+  return (id: string, spec: Omit<WindowDialog, "id">, initial: Partial<DialogValue>, submit: (answer: DialogValue) => void,
     cancel?: (saved: boolean, discarded: boolean) => void) => {
     if (active.current || actions.busy) return;
     const dialogs = view.dialogs;
@@ -28,9 +28,7 @@ export function usePrompt(actions: EditorProps["actions"], identity: string) {
     actions.clear();
     const request = new AbortController();
     active.current = request;
-    const remove = dialogs.register(name, spec);
-    void dialogs.open(name, initial, { signal: request.signal }).then(result => {
-      remove();
+    void dialogs.open({ ...spec, id }, initial, { signal: request.signal }).then(result => {
       active.current = undefined;
       if (request.signal.aborted) return;
       if (result.ok) submit(result.data);

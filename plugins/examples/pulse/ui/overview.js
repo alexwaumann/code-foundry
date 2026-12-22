@@ -36,7 +36,7 @@ const emptyPins = /** @type {string[]} */ ([])
 
 function Overview() {
   // Those that are not archived, the last active first.
-  const { data: list, error } = useResource('thread.list', { limit: 1000 }, shown)
+  const { data: list, error } = useResource('thread.list', { limit: 1000 }, { select: shown })
   const threads = list?.items
   const [filter, setFilter] = useDraft('filter', 'All')
   const [pins, setPins] = usePreference('pins', emptyPins)

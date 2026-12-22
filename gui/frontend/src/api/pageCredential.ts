@@ -2,6 +2,7 @@ import { ConfigureArtifactCredential, ConfigurePageCredential } from "../../bind
 import { PageService } from "@/gen/codefoundry/v1/page_pb";
 import type { ArtifactDocument } from "./page";
 import { PluginService } from "@/gen/codefoundry/v1/plugin_pb";
+import type { FetchAnswer } from "@/components/plugin/pageCalls";
 import type { PageResult } from "@/pagelib/result";
 import { daemon } from "./endpoint";
 import { cancelled, declined, failed } from "./pageFailure";
@@ -32,15 +33,15 @@ export async function artifactCredential(pageID: string, doc: ArtifactDocument, 
 
 type ServiceCaller = ArtifactDocument | { instance: string; binding: string };
 
-export async function credentialFetch(caller: ServiceCaller, key: string, fetchUrl: string, signal: AbortSignal): Promise<PageResult<{ status: number; body: unknown }>> {
+export async function credentialFetch(caller: ServiceCaller, key: string, fetchUrl: string, signal: AbortSignal): Promise<PageResult<FetchAnswer>> {
   signal.throwIfAborted();
   const options = { signal, timeoutMs: 15000 };
   try {
     const result = "instance" in caller
       ? await (await daemon.client(PluginService)).pageCredential({ ...caller, key, fetchUrl }, options)
       : await (await daemon.client(PageService)).artifactCredential({ ...caller, key, fetchUrl }, options);
-    if (result.httpStatus >= 200 && result.bodyJson) {
-      return { ok: true, data: { status: result.httpStatus, body: JSON.parse(result.bodyJson) as unknown } };
+    if (result.httpStatus >= 200) {
+      return { ok: true, data: { status: result.httpStatus, statusText: result.statusText, url: fetchUrl, headers: { ...result.headers }, body: result.body } };
     }
   } catch {
     signal.throwIfAborted();

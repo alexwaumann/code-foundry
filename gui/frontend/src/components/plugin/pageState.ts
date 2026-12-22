@@ -1,9 +1,11 @@
 import type { DialogDraft } from "./windowDialog";
 import { pagePreferences } from "@/api/plugin";
+import { pageFailure } from "@/api/pageFailure";
 import { errorMessage } from "@/api/stream";
 import { notify } from "@/lib/notify";
 import { useLayoutStore } from "@/stores/layout";
 import { savedPlace, withPlace } from "@/pagelib/code/place";
+import type { PageResult } from "@/pagelib/result";
 import { readingShared } from "./sharedPreferences";
 
 interface TabState {
@@ -51,8 +53,8 @@ export function landReader(tabId: string, identity: string): boolean {
   leftAt.delete(tabId);
   const before = tabs.get(identity)?.draft;
   const draft = withPlace(before, at.path, { ...savedPlace(before, at.path), line: at.line, offset: 0, left: 0, ...(at.seq !== undefined && { reveal: at.seq }) });
-  if (draft) rememberTab(tabId, identity, { draft });
-  return !!draft;
+  rememberTab(tabId, identity, { draft });
+  return true;
 }
 
 useLayoutStore.subscribe((s, prev) => {
@@ -63,10 +65,10 @@ useLayoutStore.subscribe((s, prev) => {
 
 // One in-flight write and at most one replacement per binding. A quick
 // remount must see the last edit even before the daemon has committed it.
-const writing = new Map<string, string>();
+const writing = new Map<string, { json: string; told: ((result: PageResult<null>) => void)[] }>();
 
 export async function loadPreferences(instance: string, id: string, signal: AbortSignal): Promise<unknown> {
-  const pending = writing.get(id);
+  const pending = writing.get(id)?.json;
   const takeShared = readingShared(instance);
   const { state, shared } = await pagePreferences(instance, id, {}, signal);
   if (!signal.aborted) takeShared(shared);
@@ -74,23 +76,40 @@ export async function loadPreferences(instance: string, id: string, signal: Abor
   return json ? JSON.parse(json) as unknown : null;
 }
 
-export async function savePreferences(instance: string, id: string, json: string) {
-  const busy = writing.has(id);
-  writing.set(id, json);
-  if (busy) return;
-  for (;;) {
+/** Resolves once the daemon has this value, or a later one of the page that took its place. */
+export function savePreferences(instance: string, id: string, json: string): Promise<PageResult<null>> {
+  return new Promise(tell => {
+    const busy = writing.get(id);
+    if (busy) {
+      busy.json = json;
+      busy.told.push(tell);
+      return;
+    }
+    const write = { json, told: [tell] };
+    writing.set(id, write);
+    void save(instance, id, write);
+  });
+}
+
+async function save(instance: string, id: string, write: { json: string; told: ((result: PageResult<null>) => void)[] }) {
+  let last: string;
+  let result: PageResult<null>;
+  do {
+    last = write.json;
+    const told = write.told.splice(0);
     try {
-      await pagePreferences(instance, id, { state: json });
+      await pagePreferences(instance, id, { state: last });
+      result = { ok: true, data: null };
     } catch (err) {
-      if (writing.get(id) === json) {
+      result = pageFailure(err);
+      if (write.json === last) {
         notify({ level: "error", id: "page-write-" + id, title: "Could not save plugin preferences", description: errorMessage(err) });
       }
     }
-    const next = writing.get(id);
-    if (next === undefined || next === json) {
-      writing.delete(id);
-      return;
-    }
-    json = next;
-  }
+    // The next value has what this one had.
+    if (!result.ok && write.json !== last) write.told.unshift(...told);
+    else for (const tell of told) tell(result);
+  } while (write.json !== last);
+  writing.delete(id);
+  for (const tell of write.told) tell(result);
 }

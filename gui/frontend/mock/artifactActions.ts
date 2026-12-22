@@ -53,7 +53,11 @@ const refused: Readonly<Record<string, (args: Args) => string | false>> = {
 };
 
 // The arguments of the command that a page does not choose (thread_actions.go).
-const fixed: Record<string, Record<string, string>> = { "thread.archive": { archived: "true" } };
+const fixed: Record<string, Record<string, string>> = {
+  "thread.archive": { archived: "true" },
+  // A click in the window takes the user to the new tab (InNewTab).
+  "terminal.new": { focus: "true" },
+};
 
 function checkedArgs(name: string, json: string, thread?: string): Args {
   const args = declaredArgs(name, json, thread) as Args;
@@ -64,7 +68,9 @@ function checkedArgs(name: string, json: string, thread?: string): Args {
     try { args.repo = normalizeSlug(String(args.repo)); } catch { throw pageReadRefused("repo must be owner/name"); }
     if (Number(args.number) < 1) throw pageReadRefused("number must be a positive integer");
   }
-  if (name === "terminal.open") {
+  if (name === "terminal.new") {
+    if (args.cwd && !String(args.cwd).startsWith("/")) throw pageReadRefused("cwd is an absolute path");
+  } else if (name === "terminal.open") {
     if (!args.id) throw pageReadRefused("expected a terminal's id");
   } else if ("id" in declared && !/^s-[^,\s]+$/.test(String(args.id))) throw pageReadRefused("supply an explicit thread id");
   return args;

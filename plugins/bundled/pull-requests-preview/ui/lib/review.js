@@ -37,7 +37,7 @@ const threadActions = [
 export function Review({ prTarget, hosted }) {
     const { detail: d, error, loading, missing } = useDetail(prTarget);
     const snapshot = useView();
-    const viewer = useResource("pr.viewer", snapshot?.reads.includes("pr.viewer") ? {} : null, ["authenticated", "error", "account.login"]);
+    const viewer = useResource("pr.viewer", snapshot?.reads.includes("pr.viewer") ? {} : null, { select: ["authenticated", "error", "account.login"] });
     const login = viewer.data?.authenticated && !viewer.error && !viewer.data.error ? viewer.data.account?.login ?? "" : "";
     const available = threadActions.filter(([name]) => snapshot?.commands.includes(name));
     const [tab, setTab] = useDraft("tab", "overview");

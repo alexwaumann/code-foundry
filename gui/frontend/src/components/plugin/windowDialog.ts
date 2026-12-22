@@ -36,6 +36,8 @@ function valid(spec: unknown): spec is WindowDialog {
   if (spec.markdown !== undefined && typeof spec.markdown !== "boolean") return false;
   if (spec.kind !== "compose" && (spec.markdown || spec.draftContext)) return false;
   if (spec.initialContext && !spec.draftContext) return false;
+  // What it is among the page's drafts.
+  if (spec.id === undefined ? !!spec.draftContext : !key(spec.id)) return false;
   const box = spec.checkbox;
   if (box !== undefined && (!record(box) || !label(box.label, 120) || (box.hint !== undefined && !label(box.hint, 300)) ||
       (box.disabled !== undefined && typeof box.disabled !== "boolean"))) return false;
@@ -56,14 +58,14 @@ function valid(spec: unknown): spec is WindowDialog {
   return true;
 }
 
-export function parseDialog(name: unknown, args: unknown) {
-  if (!key(name) || !record(args) || !valid(args.spec) || !record(args.initial)) return null;
+export function parseDialog(args: unknown) {
+  if (!record(args) || !valid(args.spec) || !record(args.initial)) return null;
   const { spec, initial } = args;
   const { text = "", checked = false, choice = spec.choices?.find(c => !c.disabled)?.id ?? "" } = initial;
   if (typeof text !== "string" || (spec.kind !== "compose" && text) || Array.from(text).length > 131072 ||
       typeof checked !== "boolean" || (checked && (!spec.checkbox || spec.checkbox.disabled)) ||
       typeof choice !== "string" || (spec.choices ? !spec.choices.some(c => !c.disabled && c.id === choice) : choice !== "")) return null;
-  return { name, spec, initial: { text, checked, choice } };
+  return { spec, initial: { text, checked, choice } };
 }
 
 // A dialog owns one window at a time, including while its lazy component loads.
@@ -72,16 +74,16 @@ registerOwnDialog(occupied, open => open);
 export function useWindowDialog(tabId: string, identity: string, caller: string, version: number) {
   const [request, show] = useState<WindowRequest | null>(null);
   useLayoutEffect(() => () => request?.cancel(), [request, version, identity]);
-  function open(name: string, args: unknown, signal: AbortSignal) {
+  function open(args: unknown, signal: AbortSignal) {
     return new Promise<DialogResult>(resolve => {
-      const parsed = parseDialog(name, args);
+      const parsed = parseDialog(args);
       if (!parsed || occupied.getState() || useConfirmStore.getState().pending || signal.aborted || document.querySelector('[role="dialog"], [role="alertdialog"]')) {
-        resolve(signal.aborted ? cancelled : !parsed ? failed("invalid", "this dialog is not one that the app can draw") : failed("unavailable", "another dialog is open"));
+        resolve(signal.aborted ? cancelled : !parsed ? failed("invalid", "this dialog is not one that the app can draw: see WindowDialog for what it takes, such as the id that one with a draftContext needs") : failed("unavailable", "another dialog is open"));
         return;
       }
       occupied.setState(true);
       const { spec, initial } = parsed;
-      const context = spec.draftContext;
+      const { id: name = "", draftContext: context } = spec;
       const drafts = tabState(identity)?.dialogs ?? new Map<string, DialogDraft>();
       const draft = context ? drafts.get(name) : undefined;
       const previous = draft?.context ?? spec.initialContext;

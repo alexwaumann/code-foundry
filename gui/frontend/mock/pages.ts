@@ -326,7 +326,7 @@ export class MockPages {
       stored[key] = goCompact(value);
       // The file's bytes as pagestorage.Set writes them: the keys in order, each value compact.
       const bytes = 2 + Object.entries(stored).reduce((n, [k, v], i) => n + (i > 0 ? 1 : 0) + Buffer.byteLength(JSON.stringify(k), "utf8") + 1 + Buffer.byteLength(v, "utf8"), 0);
-      if (bytes > MAX) throw bad("page storage is full (256 KiB per page); remove something first");
+      if (bytes > MAX) throw new ConnectError("page storage is full (256 KiB per page); remove something first", Code.ResourceExhausted);
     }
     this.storage.set(abs, stored);
     // As the daemon's page.StorageChanged: every client's copies of the page read it again.

@@ -1,5 +1,4 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { parse } from "@/pagelib/patch";
 import type { PullRequestFileView } from "@/api/prDiff";
 import { cachedParsePrDiff, clearPrDiffModelCache, COLLAPSE_OVER, parsePrDiff, PR_DIFF_MODEL_CACHE_MAX, prFileLoader } from "./diffModel";
 import { oldFromNew } from "@/pagelib/code/oldFromNew";
@@ -196,15 +195,4 @@ describe("prFileLoader", () => {
     if (!f) throw new Error("no file");
     await expect(prFileLoader("o/r", "", () => Promise.resolve(file({})))(f.fileDiff)).rejects.toThrow("head commit");
   });
-});
-
-it("the public page parser matches the diff tab for changes, renames, additions, deletions and binaries", () => {
-  const patch = CHANGE + OTHERS;
-  const files = parse(patch);
-  const names = { A: "added", M: "modified", D: "deleted", R: "renamed" };
-  expect(files.map(({ hunks: _hunks, ...file }) => file)).toEqual(parsePrDiff(patch).files.map(f => ({
-    path: f.path, previousPath: f.prevPath, binary: f.binary, added: f.added, deleted: f.deleted, status: names[f.status],
-  })));
-  expect(files[0]?.hunks[0]).toMatchObject({ oldStart: 0, newStart: 0 });
-  expect(files[0]?.hunks.at(-1)?.blocks.at(-1)).toEqual({ type: "change", before: [], after: ["tail"] });
 });

@@ -49,14 +49,21 @@ function DropdownMenuItem({ className, variant = "default", onPointerLeave, ...p
   )
 }
 
-export function DropdownMenuItemContent({ title, hint, busy, busyTestId, children }: { title: string; hint?: React.ReactNode; busy?: boolean; busyTestId?: string; children?: React.ReactNode }) {
+export function DropdownMenuItemContent({ title, hint, busy, children, ...own }: {
+  title: string;
+  hint?: React.ReactNode;
+  busy?: boolean;
+  children?: React.ReactNode;
+  /** @internal */
+  busyTestId?: string;
+}) {
   return (
     <>
       <span className="flex min-w-0 flex-1 flex-col">
         <span>{title}</span>
         {hint && <span className="text-caption">{hint}</span>}
       </span>
-      {busy && <Loader2 className="animate-spin" aria-hidden data-testid={busyTestId} />}
+      {busy && <Loader2 className="animate-spin" aria-hidden data-testid={own.busyTestId} />}
       {children}
     </>
   );

@@ -53,8 +53,7 @@ describe("the plugin SDK and injected client", () => {
         const call = sent(type).at(-1)?.id;
         // Both messages are there before the page has run anything.
         deliver("resource", { values: [{ id, result: value(type) }] });
-        if (type === "act") deliver("result", { id: call, ok: true });
-        else deliver("response", { id: call, result: { ok: true, data: null } });
+        deliver("response", { id: call, result: { ok: true, data: null } });
         await done;
         expect(log).toEqual(["drawn " + type, "effects", "done"]);
       }
@@ -112,7 +111,8 @@ describe("the plugin SDK and injected client", () => {
   });
 
   it("puts parts of text and of bytes together, pins the patch and reads file flags", async () => {
-    const { readPullRequestDiff, readPullRequestFile, deliver, post } = await loadSDK();
+    const { deliver, post } = await loadSDK();
+    const { readPullRequestDiff, readPullRequestFile } = await import("./pullRequestDiff");
     const target = { repo: "o/r", number: 3, headSha: "abc" };
     deliver("snapshot", { instance: "demo", version: 1, reads: ["pr.diff", "pr.file"], commands: [], actions: [], theme: {} });
     const data = { headSha: "abc", baseSha: "def", truncated: true, etag: "hash" };
@@ -177,8 +177,8 @@ describe("the plugin SDK and injected client", () => {
   it("subscribes again for other fields, and not for the same ones written anew or in another order", async () => {
     const { useResource, deliver, sent } = await loadSDK();
     deliver("snapshot", { instance: "demo", version: 1, reads: ["pr.detail"], commands: [], actions: [], theme: {} });
-    type Fields = Parameters<typeof useResource<"pr.detail", "body" | "fetchedAt">>[2];
-    const live = renderHook((select: Fields) => useResource("pr.detail", { repo: "org/repo", number: 4 }, select && [...select]), { initialProps: ["fetchedAt", "body"] as Fields });
+    type Fields = readonly ("body" | "fetchedAt")[] | undefined;
+    const live = renderHook((select: Fields) => useResource("pr.detail", { repo: "org/repo", number: 4 }, select && { select: [...select] }), { initialProps: ["fetchedAt", "body"] as Fields });
     const selected = () => sent("watchResource").map(({ select }) => select);
     expect(selected()).toEqual([["body", "fetchedAt"]]);
     const data = { body: "First" };
@@ -424,12 +424,11 @@ describe("the plugin SDK and injected client", () => {
     deliver("snapshot", { instance: "counter", version: 2, reads: [], actions: [], commands: [], requests: ["set-count"], theme: {} });
     const alone = new AbortController().signal as never;
     const refused = { ok: false, code: "invalid", error: "give the signal in the options, as { signal }" };
-    view.dialogs?.register("ask", { kind: "confirm", title: "Sure?", confirm: "Yes" });
     expect(await Promise.all([
       view.request("set-count", { count: 1 }, alone), view.credentials?.status("tracker", alone), view.credentials?.configure("tracker", alone),
-      view.credentials?.connect("tracker", "https://a.test", alone), view.credentials?.fetch("tracker", "https://a.test/x", alone),
-      view.dictate?.(alone), view.dialogs?.open("ask", {}, alone),
-    ])).toEqual(Array(7).fill(refused));
+      view.credentials?.fetch("tracker", "https://a.test/x", alone),
+      view.dictate?.(alone), view.dialogs?.open({ kind: "confirm", title: "Sure?", confirm: "Yes" }, {}, alone),
+    ])).toEqual(Array(6).fill(refused));
     expect(counts("request") + counts("credential") + counts("credentialStatus") + counts("credentialFetch") + counts("dictate") + counts("dialog")).toBe(0);
     const stop = new AbortController();
     const asked = view.request("set-count", { count: 1 }, { signal: stop.signal });
@@ -512,6 +511,22 @@ describe("the plugin SDK and injected client", () => {
     expect(await next).toEqual(result);
   });
 
+  it("tells a list of fields that is not in the options what to write, and asks for nothing", async () => {
+    const { useResource, deliver, counts } = await loadSDK();
+    deliver("snapshot", { instance: "demo", version: 1, reads: ["pr.detail"], commands: [], actions: [], theme: {} });
+    const { result } = renderHook(() => useResource("pr.detail", { repo: "org/repo", number: 4 }, ["body"] as never));
+    expect(result.current).toMatchObject({ loading: false, code: "invalid", error: expect.stringContaining("as { select: [...] }") as string });
+    expect(counts("watchResource")).toBe(0);
+  });
+
+  it("shows only what a page may count on", async () => {
+    const { view } = await loadSDK();
+    const names = Object.keys(view);
+    for (const gone of ["open", "observe", "watchKey", "watched", "valuesOf"]) expect(names).not.toContain(gone);
+    expect(Object.keys(view.credentials ?? {})).toEqual(["status", "configure", "fetch"]);
+    expect(Object.keys(view.dialogs ?? {})).toEqual(["open"]);
+  });
+
   it("keeps preferences local to the view", async () => {
     const { post, deliver, counts, useView, usePreference, useDraft, view } = await loadSDK();
     const first = renderHook(() => ({ page: useView(), count: usePreference("count", 0), draft: useDraft("count", 0) }));
@@ -520,7 +535,6 @@ describe("the plugin SDK and injected client", () => {
     deliver("ping", { id: 42 });
     expect(post.mock.calls.at(-1)?.[0]).toEqual({ type: "cf:view:pong", id: 42 });
     expect(first.result.current.page?.model.threadId).toBeUndefined();
-    expect(await view.open("terminal")).toBe(false);
     expect((await view.invoke("thread.pin", { pinned: false })).ok).toBe(false);
     expect(counts("invoke")).toBe(0);
     const rows = view.read("thread.list", { status: "idle", limit: 3 });
@@ -539,7 +553,7 @@ describe("the plugin SDK and injected client", () => {
     expect(first.result.current.count[0]).toBe(2);
     expect(counts("draft")).toBe(1);
     expect(counts("remember")).toBe(2);
-    act(() => { view.remember(null); });
+    act(() => { void view.remember(null); });
     deliver("snapshot", { instance: "demo/board/global", model: {}, version: 2, actions: [], theme: {}, state: { count: 2 }, draft: { count: 9 } });
     expect(first.result.current.count[0]).toBe(0);
     expect(first.result.current.draft[0]).toBe(10);

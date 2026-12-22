@@ -31,7 +31,7 @@ export function PullRequest({ target, threadId, given }) {
     const [query, setQuery] = useDraft("filter", "");
     const [menu, setMenu] = useState(false);
     // The diff is the commit's, since "pr.diff" is of the head that "pr.detail" has read. "pr.get" can have a newer one already.
-    const { data: detail, error: unread } = useResource("pr.detail", target, fields);
+    const { data: detail, error: unread } = useResource("pr.detail", target, { select: fields });
     const pr = detail?.pullRequest, commit = detail?.commit;
     const { data, error: failed, code, reload } = usePullRequestDiff(commit ? { ...target, headSha: commit.sha, baseSha: commit.baseSha } : null);
     const error = failed ?? (commit ? undefined : unread ?? detail?.error);

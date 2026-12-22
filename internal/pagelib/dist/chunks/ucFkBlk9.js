@@ -1,1 +1,0 @@
-import{r as e}from"./hePW80VL.js";import{t}from"./BloL7TZU.js";var n=/* @__PURE__ */ e(t(),1),{cfView:r}=window;function i(e,t){(0,n.useLayoutEffect)(()=>e.current&&t?r.onFind(e.current,t):void 0)}export{i as t};

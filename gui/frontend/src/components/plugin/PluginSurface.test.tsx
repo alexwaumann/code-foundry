@@ -136,10 +136,10 @@ describe("PluginSurface", () => {
     const closeNext = await open();
     const second = runPageAction("tab", "save");
     answers[0]?.(1);
-    expect(await first).toBe(false);
+    expect(await first).toEqual({ ok: true, data: null });
     expect(usePluginSurfacesStore.getState().pending.tab?.save).toBeDefined();
     answers[1]?.(1);
-    expect(await second).toBe(true);
+    expect(await second).toEqual({ ok: true, data: null });
     expect(usePluginSurfacesStore.getState().pending.tab?.save).toBeUndefined();
     closeNext();
   });
@@ -486,10 +486,10 @@ describe("custom plugin pages", () => {
     expect(lastPost()?.data).toMatchObject({ capture: true, theme: theme.vars, scheme: "light", state: { pins: ["a"] } });
     receive(doc, { type: "cf:view:remember", state: [] }, true);
     receive(doc, { type: "cf:view:invoke", version: 2, id: 1, command: "thread.pin", args: {} }, true);
-    receive(doc, { type: "cf:view:act", version: 2, id: 2, key: "click" }, true);
+    receive(doc, { type: "cf:view:act", version: 2, id: 2, command: "click" }, true);
     expect(pagePreferences).toHaveBeenCalledTimes(1);
     expect(callFrontend).not.toHaveBeenCalled();
-    expect(lastPost()?.data).toMatchObject({ type: "cf:view:result", id: 2, ok: false });
+    expect(lastPost()?.data).toMatchObject({ type: "cf:view:response", id: 2, result: { ok: false, code: "unavailable" } });
     receive(doc, { type: "cf:view:watchResource", version: 2, id: 3, command: "pr.viewer", args: {} });
     await tick();
     expect(watchDaemon.started()).toMatchObject([{ id: 3, resource: "pr.viewer" }]);
@@ -606,12 +606,12 @@ describe("custom plugin pages", () => {
       click({ ...pin, id: 1, command: "thread.rename", args: { name: "New" } });
       click({ ...pin, id: 2 });
       // The same event of the page twice: the first still runs.
-      click({ type: "cf:view:act", id: 3, key: "click", version: 2 });
-      click({ type: "cf:view:act", id: 4, key: "click", version: 2 });
+      click({ type: "cf:view:act", id: 3, command: "click", version: 2 });
+      click({ type: "cf:view:act", id: 4, command: "click", version: 2 });
       expect(api).toHaveBeenCalledTimes(2);
       await tick();
       expect(surfaces.acts).toHaveLength(1);
-      expect(messages.filter(m => m.type === "post").map(m => m.data)).toContainEqual({ type: "cf:view:result", id: 4, ok: false });
+      expect(messages.filter(m => m.type === "post").map(m => m.data)).toContainEqual({ type: "cf:view:response", id: 4, result: { ok: false, code: "unavailable", error: "this action is still running" } });
       now += 20_000;
       for (const end of ends.splice(0)) end();
       await tick();
@@ -659,7 +659,7 @@ describe("custom plugin pages", () => {
     await send(packet(3, { ...bundle, assets: { "ui/app.js": { mime: "text/javascript", data: "YQ==" } } }));
     const fresh = mount();
     expect(fresh).not.toBe(id);
-    receive(id, { type: "cf:view:act", id: 1, key: "click", version: 3 }, true);
+    receive(id, { type: "cf:view:act", id: 1, command: "click", version: 3 }, true);
     expect(surfaces.acts).toHaveLength(0);
     receive(fresh, { type: "cf:view:ready" });
     expect(lastPost()).toMatchObject({ id: fresh, data: { type: "cf:view:snapshot", version: 3, model: 3 } });
@@ -824,8 +824,8 @@ describe("custom plugin pages", () => {
     vi.mocked(pagePreferences).mockReset().mockResolvedValue({ state: "", shared: "" });
     enable();
     await openDemo();
-    const dialog = { type: "cf:view:dialog", command: "review",
-      args: { spec: { kind: "compose", title: "Review", confirm: "Submit", draftContext: "PR #42" }, initial: {} } };
+    const dialog = { type: "cf:view:dialog", command: "dialogs.open",
+      args: { spec: { id: "review", kind: "compose", title: "Review", confirm: "Submit", draftContext: "PR #42" }, initial: {} } };
     const box = async () => await screen.findByRole<HTMLTextAreaElement>("textbox");
     const review = async (run: string, id: number) => {
       await send(pageOfRun(run, 1));
@@ -869,13 +869,13 @@ describe("custom plugin pages", () => {
     expect(doc).not.toContain('"data"');
     expect(document.querySelector("iframe")).toBeNull();
     expect(screen.queryByText("Custom content")).toBeNull();
-    const click = { type: "cf:view:act", id: 7, key: "click", version: 2 };
+    const click = { type: "cf:view:act", id: 7, command: "click", version: 2 };
     receive(id, click, true);
     receive(id, { type: "cf:view:ready" });
     expect(lastPost()).toMatchObject({ type: "post", data: { type: "cf:view:snapshot", version: 2, actions: ["click"], model: { data: "</script>" } } });
     receive(id, click, false);
     receive(id, click, true, "https://example.org");
-    receive(id, { ...click, key: "greet" }, true);
+    receive(id, { ...click, command: "greet" }, true);
     receive(id, { ...click, version: 1 }, true);
     expect(surfaces.acts).toHaveLength(0);
     expect(invocationsOf("plugin.hello.greet")).toHaveLength(0);
@@ -883,7 +883,7 @@ describe("custom plugin pages", () => {
     await tick();
     expect(surfaces.acts).toMatchObject([{ action: "click", instance: INSTANCE, version: 2, context: { activeThreadId: "s-3" } }]);
     expect(surfaces.acts[0]).not.toHaveProperty("value");
-    expect(messages).toContainEqual({ type: "post", target: "*", id, data: { type: "cf:view:result", id: 7, ok: true } });
+    expect(messages).toContainEqual({ type: "post", target: "*", id, data: { type: "cf:view:response", id: 7, result: { ok: true, data: null } } });
     await send(update(3));
     expect(mount()).toBe(id);
     expect(lastPost()?.data).toMatchObject({ version: 3 });
@@ -912,7 +912,7 @@ describe("custom plugin pages", () => {
     const fresh = mount();
     expect(fresh).not.toBe(id);
     native(id, "failed");
-    receive(id, { type: "cf:view:act", key: "click", version: 2, id: 1 }, true);
+    receive(id, { type: "cf:view:act", command: "click", version: 2, id: 1 }, true);
     expect(surfaces.acts).toHaveLength(0);
     receive(fresh, { type: "cf:view:ready" });
     expect(lastPost()?.data).toMatchObject({ draft: { filter: "Working" } });
@@ -1073,7 +1073,7 @@ describe("custom plugin pages", () => {
     receive(doc, { ...msg, id: 2, args: { origin } }, true);
     await tick();
     expect(edit).toHaveBeenCalledWith(doc, INSTANCE, "bound", "tracker", true, expect.any(AbortSignal), origin);
-    const get = vi.mocked(credentialFetch).mockReset().mockResolvedValue({ ok: true, data: { body: [], status: 200 } });
+    const get = vi.mocked(credentialFetch).mockReset().mockResolvedValue({ ok: true, data: { body: "[]", status: 200, statusText: "200 OK", url: "https://api.test/issues", headers: {} } });
     expect(lastPost()?.data).toEqual({ type: "cf:view:response", id: 2, result: { ok: true, data: { saved: true } } });
     const url = origin + "/issues";
     const read = { ...msg, id: 3, type: "cf:view:credentialFetch", args: { url } };
@@ -1229,7 +1229,7 @@ describe("custom plugin pages", () => {
     // What it asks of its backend is about the model that it shows.
     call("request", 5, "save");
     expect(lastPost()?.data).toMatchObject({ id: 5, result: { ok: false, error: "the plugin has just changed: call again" } });
-    receive(doc, { type: "cf:view:act", id: 6, key: "next", version: 2 }, true);
+    receive(doc, { type: "cf:view:act", id: 6, command: "next", version: 2 }, true);
     expect(surfaces.acts).toHaveLength(0);
   });
 
@@ -1402,7 +1402,9 @@ describe("custom plugin pages", () => {
     }
   });
 
-  it("tells a page how a navigation went that has covered it, and cancels its other actions", async () => {
+  it.each([
+    ["a navigation", "file.open", { path: "/a.go" }], ["a new terminal", "terminal.new", { cwd: "/a" }],
+  ])("tells a page how %s went that has covered it, and cancels its other actions", async (_, opens, args) => {
     enable();
     const tab = makeTab("plugin.hello.demo", "Hello Demo");
     const at = (hidden: boolean) => (
@@ -1416,7 +1418,7 @@ describe("custom plugin pages", () => {
     const answered = new Promise<typeof done>(resolve => { answer = resolve; });
     const api = vi.mocked(callFrontend).mockClear().mockReturnValue(answered);
     const page = { key: "custom", title: "Queue", html, preferencesId: "key",
-      bundle: { entry: "ui/index.html", assets: {}, backgroundOwner: "hello", reads: [], commands: ["file.open", "thread.pin"] } };
+      bundle: { entry: "ui/index.html", assets: {}, backgroundOwner: "hello", reads: [], commands: [opens, "thread.pin"] } };
     await send(
       { kind: "state", instance: INSTANCE, phase: "live", message: "", pluginState: "running" },
       pageAt(2, page),
@@ -1424,7 +1426,7 @@ describe("custom plugin pages", () => {
     const id = mount();
     receive(id, { type: "cf:view:ready" });
     await waitFor(() => { expect(lastPost()?.data).toMatchObject({ type: "cf:view:snapshot" }); });
-    receive(id, { type: "cf:view:invoke", id: 11, command: "file.open", version: 2, args: { path: "/a.go" } }, true);
+    receive(id, { type: "cf:view:invoke", id: 11, command: opens, version: 2, args }, true);
     await tick();
     receive(id, { type: "cf:view:invoke", id: 12, command: "thread.pin", version: 2, args: { pinned: true } }, true);
     expect(api).toHaveBeenCalledTimes(2);
@@ -1509,21 +1511,6 @@ describe("custom plugin pages", () => {
     await waitFor(() => { expect(notice.mock.calls).toEqual([[{ level: "success", title: "Archived" }]]); });
     await tick();
     expect(notice).toHaveBeenCalledOnce();
-  });
-
-  it("tells the user that the plugin refused an action whose tab is closed", async () => {
-    const notice = vi.spyOn(notices, "notify");
-    const close = startSurfaceWatch("tab", { plugin: "hello", surface: "demo", context: getUiContext() });
-    await tick();
-    await send(pageAt(1));
-    let refuse!: (err: Error) => void;
-    surfaces.answer = () => new Promise((_, reject) => { refuse = reject; });
-    const ended = runPageAction("tab", "click");
-    await tick();
-    close();
-    refuse(new Error("the build is locked"));
-    expect(await ended).toBe(false);
-    expect(notice.mock.calls).toEqual([[{ level: "error", title: "Click me failed", description: "the build is locked" }]]);
   });
 
   it("allows background reads, requires a gesture for mutations and tells a page that went nothing", async () => {
@@ -1646,7 +1633,7 @@ describe("custom plugin pages", () => {
     expect(shared()).toEqual({ type: "cf:view:shared", values: { wrap: false }, seq: 1 });
     expect(api).toHaveBeenLastCalledWith(INSTANCE, "binding", { shared: '{"wrap":false}' });
     // Another page of the surface.
-    act(() => { changeShared("hello/demo/thread:s-4", "other", { split: "side" }); });
+    act(() => { void changeShared("hello/demo/thread:s-4", "other", { split: "side" }); });
     expect(shared()).toEqual({ type: "cf:view:shared", values: { wrap: false, split: "side" }, seq: 1 });
     // Too large: the page hears what is kept.
     receive(doc, { type: "cf:view:shared", patch: { wrap: "é".repeat(8000) }, seq: 2 });

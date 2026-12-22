@@ -34,7 +34,8 @@ for (const button of buttons) {
     busy = true
     updateButtons()
     status.textContent = ''
-    message.textContent = await cfView.act(button.value) ? '' : 'The action did not complete. Try again.'
+    const result = await cfView.act(button.value)
+    message.textContent = result.ok ? '' : result.error
     busy = false
     updateButtons()
   })

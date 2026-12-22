@@ -47,7 +47,7 @@ it.each([true, false])("uses the credential gesture for setup and read cancellat
   if (!credentials) throw new Error("Missing credential SDK");
   receive("snapshot", { instance: "demo", version: 1, theme: {}, scheme: "light" });
   const origin = "https://api.test";
-  const edit = credentials.connect("tracker", origin);
+  const edit = credentials.configure("tracker", { origin });
   expect(post).toHaveBeenCalledWith({ type: "cf:view:credential", id: 1, version: 1, command: "tracker", args: { origin } });
   receive("response", { id: 1, result: { ok: true, data: { saved: true } } });
   await expect(edit).resolves.toEqual({ ok: true, data: { saved: true } });
@@ -111,17 +111,30 @@ it("forwards an artifact's explicit thread id without adding a caller", async ()
   await expect(read).resolves.toEqual(result);
 });
 
-it("registers named dialogs only for plugins, and an action can follow one", async () => {
+it("answers a credential's request with what fetch answers", async () => {
+  const { sdk, receive } = load(true);
+  receive("snapshot", { instance: "demo", version: 1, theme: {}, scheme: "light" });
+  const url = "https://api.test/issues";
+  const read = sdk.credentials?.fetch("tracker", url);
+  const answer = { status: 403, statusText: "403 Forbidden", url, headers: { "content-type": "application/json", "retry-after": "30" }, body: '{"why":"é"}' };
+  receive("response", { id: 1, result: { ok: true, data: answer } });
+  const result = await read;
+  if (!result?.ok) throw new Error("Expected an answer");
+  expect(result.data).toMatchObject({ status: 403, statusText: "403 Forbidden", url });
+  expect(result.data.headers["retry-after"]).toBe("30");
+  expect(result.data.json()).toEqual({ why: "é" });
+  await expect(sdk.credentials?.fetch("tracker", "not a url")).resolves.toMatchObject({ ok: false, code: "invalid" });
+  await expect(sdk.credentials?.configure("tracker", { origin: 5 } as never)).resolves.toMatchObject({ ok: false, code: "invalid" });
+});
+
+it("opens dialogs only for plugins, and an action can follow one", async () => {
   expect(load(true).sdk.dialogs).toBeUndefined();
   const { sdk, post, receive } = load(false);
   if (!sdk.dialogs) throw new Error("Missing dialog client");
   receive("snapshot", { instance: "demo", version: 1, theme: {}, commands: ["pr.refresh"], scheme: "light" });
   const spec = { kind: "confirm", title: "Sync", confirm: "Continue" } as const;
-  const remove = sdk.dialogs.register("sync", spec);
-  const current = sdk.dialogs.register("sync", { ...spec, title: "Refresh now?" });
-  remove();
-  const answer = sdk.dialogs.open("sync");
-  expect(post).toHaveBeenCalledWith({ type: "cf:view:dialog", id: 1, version: 1, command: "sync", args: { spec: { ...spec, title: "Refresh now?" }, initial: {} } });
+  const answer = sdk.dialogs.open(spec);
+  expect(post).toHaveBeenCalledWith({ type: "cf:view:dialog", id: 1, version: 1, command: "dialogs.open", args: { spec, initial: {} } });
   const action = answer.then(result => {
     if (!result.ok) throw new Error("Expected confirmation");
     void sdk.invoke("pr.refresh", { repo: "owner/repo", number: 1 });
@@ -130,6 +143,4 @@ it("registers named dialogs only for plugins, and an action can follow one", asy
   await action;
   expect(post.mock.lastCall?.[0]).toMatchObject({ type: "cf:view:invoke", id: 2, command: "pr.refresh" });
   receive("response", { id: 2, result: { ok: true } });
-  current();
-  await expect(sdk.dialogs.open("sync")).resolves.toMatchObject({ ok: false });
 });

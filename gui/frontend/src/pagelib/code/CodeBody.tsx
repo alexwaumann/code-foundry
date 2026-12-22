@@ -4,9 +4,9 @@ import { File, Virtualizer, WorkerPoolContext, type FileOptions } from "@pierre/
 import { hasLongLine } from "@/components/code/longLines";
 import { useKeptSelection } from "@/components/code/useKeptSelection";
 import type { CodeProps } from "../Code";
-import type { Bridge } from "../bridge";
+import { injected } from "../bridge";
 import { codeFile, coloursFrom, highlighted, pool, recolour, show, wanted } from "./pagePool";
-import { movedLine, movedRange, sameLines, savedPlace, withPlace, type LineRange } from "./place";
+import { movedLine, movedRange, sameLines, PLACES_KEY, savedPlace, withPlace, type LineRange } from "./place";
 import { PlaceKeeper } from "./PlaceKeeper";
 import { SLOT_SHADOW_CSS, SLOT_THEME } from "./slotTheme";
 import { linesOfSelection, onLineNumber } from "./textSelection";
@@ -27,14 +27,13 @@ function same(a: LineRange | null, b: LineRange | null): boolean {
   return a === b || (!!a && !!b && a.start === b.start && a.end === b.end);
 }
 
-/** The page's client as the host put it there. `@cf/view` itself would make this and the page's own imports one chunk. */
-const { cfView: view } = window as unknown as { cfView: Bridge };
+const { view, sdk } = injected();
 
 /** Another file, the same one in another language, or the file of another target is another
  * reader with its own place. Each keeps it with the target it was drawn for, also when that is
  * gone by the time it saves. */
 export default function CodeBody(props: CodeProps) {
-  const instance = useSyncExternalStore(view.observe, () => view.getSnapshot()?.instance);
+  const instance = useSyncExternalStore(sdk.observe, () => view.getSnapshot()?.instance);
   return <Reader key={[instance, props.language, props.name].join("\n")} instance={instance} {...props} />;
 }
 
@@ -88,8 +87,7 @@ function Reader({ instance, name, text, language, wrap = false, marked = null, r
 
   const box = useRef<HTMLDivElement>(null);
   const [keeper] = useState(() => new PlaceKeeper((place) => {
-    const draft = withPlace(view.valuesOf(instance)?.draft, name, place);
-    if (draft) view.rememberDraft(draft, instance);
+    sdk.put("draft", PLACES_KEY, withPlace(sdk.valuesOf(instance)?.draft, name, place)[PLACES_KEY], instance);
   }));
   const tellTop = useEffectEvent((line: number) => { onTop?.(line); });
   useLayoutEffect(() => keeper.onTop((line) => { tellTop(line); }), [keeper]);
@@ -103,7 +101,7 @@ function Reader({ instance, name, text, language, wrap = false, marked = null, r
     return keeper.attach(root);
   }, [keeper, name]);
   const restore = useEffectEvent(() => {
-    const place = savedPlace(view.valuesOf(instance)?.draft, name);
+    const place = savedPlace(sdk.valuesOf(instance)?.draft, name);
     if (place) keeper.restore(place, file.contents);
   });
   useLayoutEffect(() => { restore(); }, []);

@@ -39,7 +39,7 @@ const PLUGIN = `<!doctype html><div id="root"></div><script type="module">
   import { createRoot } from "react-dom/client";
   import { useResource, view } from "@cf/view";
   const watch = view.watch;
-  const Resource = () => h("p", { id: "resource" }, useResource("thread.get", { id: "s-1" }, ["name", "status"]).data?.name);
+  const Resource = () => h("p", { id: "resource" }, useResource("thread.get", { id: "s-1" }, { select: ["name", "status"] }).data?.name);
   const rows = () => [h(Resource, { key: "resource" })];
   ${component(`view.invoke("thread.rename", { name })`)}
 </script>`;

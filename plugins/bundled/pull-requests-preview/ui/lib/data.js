@@ -14,9 +14,9 @@ const board = [
 ];
 const status = ["disabled", "authenticated", "error", "projectsError", "stats.error", "fetchedAt", "projectsFetchedAt"];
 /** The lists and the charts. Without the times of the last fetch, which move each minute: the rows are sent again only when one of them changed. */
-export const useBoard = () => useResource("pr.dashboard", all, board);
+export const useBoard = () => useResource("pr.dashboard", all, { select: board });
 /** When the lists were fetched, and what went wrong. */
-export const useStatus = () => useResource("pr.dashboard", all, status);
+export const useStatus = () => useResource("pr.dashboard", all, { select: status });
 const standing = [
     "pullRequest", "commit.sha", "commit.current", "commit.baseSha", "commit.checks", "commit.mergeable", "commit.mergeStatus",
     "commit.additions", "commit.deletions", "commit.changedFiles", "commit.commits.total", "commit.commits.more", "reviewers",
@@ -32,7 +32,7 @@ const written = ["body", "labels", "commit.commits.items", "comments", "reviewTh
  * the rest with empty texts, and `missing` says why the texts are not there.
  */
 export function useDetail(target) {
-    const now = useResource("pr.detail", target, standing);
-    const texts = useResource("pr.detail", target, written);
+    const now = useResource("pr.detail", target, { select: standing });
+    const texts = useResource("pr.detail", target, { select: written });
     return useMemo(() => detailState(now, texts), [now.data, now.error, now.loading, texts.data, texts.error, texts.code]);
 }

@@ -68,14 +68,16 @@ describe("the types of select", () => {
       type Rows = { authored: { items: { number: number }[] } };
       view.watch("pr.dashboard", {}, (result) => { expectTypeOf(result).toEqualTypeOf<PageResult<Rows>>(); }, { select: ["authored.items.number"] });
       view.watch("pr.dashboard", {}, (result) => { expectTypeOf(result).toEqualTypeOf<PageResult<DashboardResult>>(); });
-      expectTypeOf(use("pr.dashboard", {}, ["authored.items.number"]).data).toEqualTypeOf<Rows | undefined>();
+      expectTypeOf(use("pr.dashboard", {}, { select: ["authored.items.number"] }).data).toEqualTypeOf<Rows | undefined>();
       expectTypeOf(use("pr.dashboard", {}).data).toEqualTypeOf<DashboardResult | undefined>();
       const fields = ["authored.items.number", "account.login"] as const;
-      expectTypeOf(use("pr.dashboard", null, fields).data).toEqualTypeOf<{ account?: { login: string }; authored: { items: { number: number }[] } } | undefined>();
+      expectTypeOf(use("pr.dashboard", null, { select: fields }).data).toEqualTypeOf<{ account?: { login: string }; authored: { items: { number: number }[] } } | undefined>();
       // @ts-expect-error: the result has no such field
       view.watch("pr.dashboard", {}, () => {}, { select: ["authored.items.nope"] });
       // @ts-expect-error: the result has no such field
-      use("pr.dashboard", {}, ["authored.items.number", "nope"]);
+      use("pr.dashboard", {}, { select: ["authored.items.number", "nope"] });
+      // @ts-expect-error: the fields are in the options
+      use("pr.dashboard", {}, ["authored.items.number"]);
     });
   });
 

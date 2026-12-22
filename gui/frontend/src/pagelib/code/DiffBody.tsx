@@ -5,11 +5,11 @@ import { diffPool } from "@/components/code/diffs";
 import { useKeptSelection } from "@/components/code/useKeptSelection";
 import { useKeptSideways } from "@/components/code/useKeptSideways";
 import type { DiffFile, DiffInsert, DiffProps } from "../Diff";
-import type { Bridge } from "../bridge";
+import { injected } from "../bridge";
 import { DiffFileRow, Retry } from "./DiffFileRow";
 import { DiffKeeper } from "./DiffKeeper";
 import { DiffModels, isPlain, type DiffEntry } from "./diffModels";
-import { savedDiff, withDiff, type DiffPlace } from "./diffPlace";
+import { DIFFS_KEY, savedDiff, withDiff, type DiffPlace } from "./diffPlace";
 import { DiffFind, type FoundAt } from "./diffFind";
 import { headLineOf, rangeOf, selectionOf } from "./diffRows";
 import { noteOf, problemOf, ROW_HEIGHT, RowsContext, type Rows } from "./fileRow";
@@ -33,12 +33,11 @@ const LINE_HEIGHT = 19;
 const READS = 2;
 const NO_FILES: readonly DiffFile[] = [];
 
-/** The page's client as the host put it there. `@cf/view` itself would make this and the page's own imports one chunk. */
-const { cfView: view } = window as unknown as { cfView: Bridge };
+const { view, sdk } = injected();
 
 /** Another diff, or one of another target, is another reader with its own place, as in Code. */
 export default function DiffBody(props: DiffProps) {
-  const instance = useSyncExternalStore(view.observe, () => view.getSnapshot()?.instance);
+  const instance = useSyncExternalStore(sdk.observe, () => view.getSnapshot()?.instance);
   return <Reader key={[instance, props.name].join("\n")} instance={instance} {...props} />;
 }
 
@@ -119,7 +118,7 @@ function moved(picked: Picked, of: DiffFile): Picked | null {
 }
 
 function Reader({ instance, name, files, patch, split = false, wrap = false, whole = false, header = true, actions, folded, onFold, marked = null, reveal, onSelect, onTop, inserts, className }: DiffProps & { instance: string | undefined }) {
-  const [saved] = useState(() => savedDiff(view.valuesOf(instance)?.draft, name));
+  const [saved] = useState(() => savedDiff(sdk.valuesOf(instance)?.draft, name));
   const cut = usePatch(patch);
   const list = files ?? cut ?? NO_FILES;
   const [models] = useState(() => new DiffModels());
@@ -147,8 +146,8 @@ function Reader({ instance, name, files, patch, split = false, wrap = false, who
   const handle = useRef<CodeViewHandle<string, undefined>>(null);
   const root = useRef<HTMLDivElement>(null);
   const keep = useEffectEvent((place: DiffPlace) => {
-    const draft = withDiff(view.valuesOf(instance)?.draft, name, { place, folded: folds, ...(followed !== undefined && { reveal: followed }) });
-    if (draft) view.rememberDraft(draft, instance);
+    const draft = withDiff(sdk.valuesOf(instance)?.draft, name, { place, folded: folds, ...(followed !== undefined && { reveal: followed }) });
+    sdk.put("draft", DIFFS_KEY, draft[DIFFS_KEY], instance);
     const at = byId.get(place.path);
     const path = at?.file.path ?? place.path;
     // The library names a line that is on both sides by its old number.

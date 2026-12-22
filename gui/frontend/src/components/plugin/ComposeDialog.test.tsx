@@ -50,7 +50,7 @@ it("requires the user's mic action and shares only approved text, including the 
   fireEvent.pointerDown(screen.getByTestId("page-submit"));
   fireEvent.pointerUp(screen.getByTestId("page-submit"));
   fireEvent.click(screen.getByTestId("page-submit"));
-  await waitFor(() => { expect(answer).toHaveBeenCalledExactlyOnceWith({ ok: true, data: "Review complete." }); });
+  await waitFor(() => { expect(answer).toHaveBeenCalledExactlyOnceWith({ ok: true, data: { text: "Review complete." } }); });
 });
 
 it("withdraws the dialog and discards unapproved text on detach", async () => {

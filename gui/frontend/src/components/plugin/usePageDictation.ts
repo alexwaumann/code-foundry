@@ -11,7 +11,7 @@ export function usePageDictation(caller: string, visible = true) {
   const [request, show] = useState<ComposeRequest | null>(null);
   const active = useRef(false);
   function start(signal: AbortSignal) {
-    return new Promise<PageResult<string>>(resolve => {
+    return new Promise<PageResult<{ text: string }>>(resolve => {
       if (!available || active.current || signal.aborted) {
         resolve(signal.aborted ? cancelled : failed("unavailable", active.current ? "this page is dictating already" : "dictation is not available"));
         return;
@@ -19,7 +19,7 @@ export function usePageDictation(caller: string, visible = true) {
       active.current = true;
       let finished = false;
       const cancel = () => { finish(cancelled); };
-      function finish(result: PageResult<string>) {
+      function finish(result: PageResult<{ text: string }>) {
         if (finished) return;
         finished = true;
         signal.removeEventListener("abort", cancel);
@@ -28,7 +28,7 @@ export function usePageDictation(caller: string, visible = true) {
         resolve(result);
       }
       signal.addEventListener("abort", cancel, { once: true });
-      show({ caller, cancel: () => { finish(declined); }, insert: text => { finish({ ok: true, data: text }); } });
+      show({ caller, cancel: () => { finish(declined); }, insert: text => { finish({ ok: true, data: { text } }); } });
     });
   }
   return { available, request, start };

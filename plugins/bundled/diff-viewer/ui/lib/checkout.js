@@ -55,9 +55,9 @@ export function Checkout({ model, given }) {
     // The first file shown is the tab's from here on, or the next one to sort above it takes over.
     useEffect(() => { if (!location.path && found)
         go(at(found)); }, [location.path, found, go]);
-    const checkout = useResource("git.worktree", { project: projectId, worktree }, ["head", "branch", "status.base"]);
+    const checkout = useResource("git.worktree", { project: projectId, worktree }, { select: ["head", "branch", "status.base"] });
     const branch = checkout.data?.status?.base;
-    const local = useResource("git.worktrees", checkout.data && !branch ? { project: projectId } : null, ["defaultBranch"]);
+    const local = useResource("git.worktrees", checkout.data && !branch ? { project: projectId } : null, { select: ["defaultBranch"] });
     const waits = checkout.data ? !branch && !local.data && !local.error : !checkout.error && !error;
     const mergeBase = [data?.base, data?.head].find((side) => side?.kind === "merge-base")?.ref
         ?? (waits ? "…" : baseBranch(checkout.data ?? {}, local.data?.defaultBranch));

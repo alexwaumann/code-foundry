@@ -264,8 +264,7 @@ function findTab(st: State, id: string): Tab | undefined {
  * pane); from the user it takes the focus, from inside a thread it never does. The phrase for
  * the command's message.
  */
-export function openTerminalTab(world: World, ctx: UiContext | undefined, thread: string, id: string, pane: string): string {
-  const focus = callerIsUser(ctx);
+export function openTerminalTab(world: World, ctx: UiContext | undefined, thread: string, id: string, pane: string, focus = callerIsUser(ctx)): string {
   let c: ReturnType<typeof apply>;
   try {
     c = apply(world, { op: "open_surface", ...(pane ? { pane } : {}), tab: { id: "", kind: "terminal", ...(thread ? { thread } : {}), params: { terminal: id } }, focus, user: focus, by: askingThread(ctx) }, !focus);
@@ -382,7 +381,7 @@ export function terminalCommands(world: World): CommandEntry[] {
         const t = world.create(argv, owner.cwd, labels, "shell");
         let msg = `${busy}created terminal ${t.id}`;
         if (quick) msg = `created thread ${owner.thread}'s quick terminal ${t.id}`;
-        else msg += openTerminalTab(world, ctx, owner.thread, t.id, a.pane ?? "");
+        else msg += openTerminalTab(world, ctx, owner.thread, t.id, a.pane ?? "", wantsFocus(ctx, a));
         if (run) {
           await typeRun(world, t.id, run);
           msg += " and ran the command in it";
