@@ -75,7 +75,7 @@ it("gives Ember's thread and the user what another thread does not get", async (
   expect((await who(other))[1]).toBe("only the user and Ember can read this at the command line, not another thread");
 });
 
-it("watches the board, the searches and what is dictated", async () => {
+it("watches the board, the searches and dictation", async () => {
   const { world } = fixture();
   const board = watch(world, "ember.board");
   expect(await board.next()).toHaveProperty("tasks");
@@ -96,13 +96,17 @@ it("watches the board, the searches and what is dictated", async () => {
   expect(await search.next()).toMatchObject({ code: "not-found" });
   search.stop();
 
-  const said = watch(world, "dictation.session");
-  expect(await said.next()).toEqual({ open: false, phrases: [], dropped: 0 });
+  const dictation = watch(world, "dictation.status");
+  expect(await dictation.next()).not.toHaveProperty("session");
   world.dictation.control(new URLSearchParams({ state: "listening" }));
-  expect(await said.next()).toMatchObject({ open: true, clientId: "cli" });
+  // That the user dictates, and nothing of what they say or where.
+  expect(await dictation.next()).toEqual({
+    enabled: true, state: "listening", micDenied: false, model: { name: expect.any(String) as string, sizeBytes: expect.any(Number) as number, downloaded: true },
+    session: { id: expect.any(String) as string, startedAt: expect.any(String) as string, stopping: false },
+  });
   world.dictation.endSession(DictationEndReason.SILENCE);
-  expect(await said.next()).toMatchObject({ open: false, endReason: "silence" });
-  said.stop();
+  expect(await dictation.next()).not.toHaveProperty("session");
+  dictation.stop();
 });
 
 it("finds files but those that a page may not read", async () => {

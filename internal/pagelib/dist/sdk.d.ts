@@ -1303,9 +1303,9 @@ declare module "@cf/view" {
   /** Why a call of a page failed, the same list for every call. Treat one you do not know as "failed": a later app may have more. */
   export type PageErrorCode = "invalid" | "not-found" | "changed" | "unavailable" | "timeout" | "too-large" | "too-many" | "cancelled" | "declined" | "gesture" | "untrusted" | "failed";
   /** The reads a page can also watch. */
-  export type WatchName = "action.get" | "action.last" | "action.list" | "action.run.get" | "action.run.output" | "action.runs" | "backdrop.list" | "daemon.capabilities" | "dictation.session" | "dictation.status" | "ember.archive.list" | "ember.board" | "ember.followup.list" | "ember.memory.list" | "ember.request.list" | "ember.request.messages" | "ember.status" | "ember.task" | "ember.task.versions" | "file.stat" | "git.changes" | "git.operation.get" | "git.operation.output" | "git.operations" | "git.refs" | "git.worktree" | "git.worktrees" | "memory.get" | "notification.get" | "notification.list" | "plugin.browse" | "plugin.environment" | "plugin.get" | "plugin.installs" | "plugin.list" | "plugin.logs" | "plugin.menu" | "pr.branch" | "pr.checks" | "pr.dashboard" | "pr.detail" | "pr.get" | "pr.reviewers" | "pr.viewer" | "project.get" | "project.list" | "repo.activity" | "search.activity" | "search.get" | "search.recent" | "settings.file" | "settings.get" | "settings.schema" | "skill.installed" | "skill.registries" | "skill.search" | "terminal.get" | "terminal.list" | "terminal.text" | "theme.check" | "theme.get" | "theme.list" | "thread.agents" | "thread.checkouts" | "thread.commands" | "thread.get" | "thread.list" | "thread.mcp" | "thread.pending" | "thread.removed" | "thread.subscriptions" | "thread.transcript" | "thread.usage" | "update.get" | "workspace.get" | "workspace.list";
+  export type WatchName = "action.get" | "action.last" | "action.list" | "action.run.get" | "action.run.output" | "action.runs" | "backdrop.list" | "daemon.capabilities" | "dictation.status" | "ember.archive.list" | "ember.board" | "ember.followup.list" | "ember.memory.list" | "ember.request.list" | "ember.request.messages" | "ember.status" | "ember.task" | "ember.task.versions" | "file.stat" | "git.changes" | "git.operation.get" | "git.operation.output" | "git.operations" | "git.refs" | "git.worktree" | "git.worktrees" | "memory.get" | "notification.get" | "notification.list" | "plugin.browse" | "plugin.environment" | "plugin.get" | "plugin.installs" | "plugin.list" | "plugin.logs" | "plugin.menu" | "pr.branch" | "pr.checks" | "pr.dashboard" | "pr.detail" | "pr.get" | "pr.reviewers" | "pr.viewer" | "project.get" | "project.list" | "repo.activity" | "search.activity" | "search.get" | "search.recent" | "settings.file" | "settings.get" | "settings.schema" | "skill.installed" | "skill.registries" | "skill.search" | "terminal.get" | "terminal.list" | "terminal.text" | "theme.check" | "theme.get" | "theme.list" | "thread.agents" | "thread.checkouts" | "thread.commands" | "thread.get" | "thread.list" | "thread.mcp" | "thread.pending" | "thread.removed" | "thread.subscriptions" | "thread.transcript" | "thread.usage" | "update.get" | "workspace.get" | "workspace.list";
   /** What a page may ask for ahead of the read or watch that needs it. */
-  export type PrefetchName = "action.get" | "action.last" | "action.list" | "action.run.get" | "action.run.output" | "action.runs" | "backdrop.list" | "backdrop.read" | "daemon.capabilities" | "dictation.session" | "dictation.status" | "ember.archive.list" | "ember.board" | "ember.followup.list" | "ember.memory.list" | "ember.request.list" | "ember.request.messages" | "ember.status" | "ember.task" | "ember.task.versions" | "file.stat" | "git.changes" | "git.commit" | "git.operation.get" | "git.operation.output" | "git.operations" | "git.refs" | "git.worktree" | "git.worktrees" | "memory.get" | "notification.get" | "notification.list" | "plugin.browse" | "plugin.environment" | "plugin.get" | "plugin.installs" | "plugin.list" | "plugin.logs" | "plugin.menu" | "pr.branch" | "pr.checks" | "pr.dashboard" | "pr.detail" | "pr.diff" | "pr.file" | "pr.get" | "pr.reviewers" | "pr.viewer" | "project.get" | "project.list" | "repo.activity" | "search.activity" | "search.get" | "search.recent" | "settings.file" | "settings.get" | "settings.schema" | "skill.installed" | "skill.registries" | "skill.search" | "terminal.get" | "terminal.list" | "terminal.text" | "theme.check" | "theme.get" | "theme.list" | "thread.agents" | "thread.checkouts" | "thread.commands" | "thread.get" | "thread.list" | "thread.mcp" | "thread.pending" | "thread.removed" | "thread.subscriptions" | "thread.transcript" | "thread.usage" | "update.get" | "workspace.get" | "workspace.list";
+  export type PrefetchName = "action.get" | "action.last" | "action.list" | "action.run.get" | "action.run.output" | "action.runs" | "backdrop.list" | "backdrop.read" | "daemon.capabilities" | "dictation.status" | "ember.archive.list" | "ember.board" | "ember.followup.list" | "ember.memory.list" | "ember.request.list" | "ember.request.messages" | "ember.status" | "ember.task" | "ember.task.versions" | "file.stat" | "git.changes" | "git.commit" | "git.operation.get" | "git.operation.output" | "git.operations" | "git.refs" | "git.worktree" | "git.worktrees" | "memory.get" | "notification.get" | "notification.list" | "plugin.browse" | "plugin.environment" | "plugin.get" | "plugin.installs" | "plugin.list" | "plugin.logs" | "plugin.menu" | "pr.branch" | "pr.checks" | "pr.dashboard" | "pr.detail" | "pr.diff" | "pr.file" | "pr.get" | "pr.reviewers" | "pr.viewer" | "project.get" | "project.list" | "repo.activity" | "search.activity" | "search.get" | "search.recent" | "settings.file" | "settings.get" | "settings.schema" | "skill.installed" | "skill.registries" | "skill.search" | "terminal.get" | "terminal.list" | "terminal.text" | "theme.check" | "theme.get" | "theme.list" | "thread.agents" | "thread.checkouts" | "thread.commands" | "thread.get" | "thread.list" | "thread.mcp" | "thread.pending" | "thread.removed" | "thread.subscriptions" | "thread.transcript" | "thread.usage" | "update.get" | "workspace.get" | "workspace.list";
   /** Every read: what it takes, and its result. */
   export interface ReadTypes {
       /** One action. */
@@ -1382,9 +1382,7 @@ declare module "@cf/view" {
       "daemon.capabilities": [Record<string, never>, Capabilities];
       /** The version of Code Foundry that runs, and its source. */
       "daemon.version": [Record<string, never>, DaemonVersion];
-      /** What the user dictates, phrase by phrase, wherever it goes. After a session ends it stays here until the next one begins or the app's daemon restarts. */
-      "dictation.session": [Record<string, never>, DictationTranscript];
-      /** Whether dictation can be used, and what with: the model, the microphones and the permission of macOS. While the model is downloaded model.download moves often: select what you show. */
+      /** Whether dictation can be used, and whether the user dictates now. What they say is in no read. While the model is downloaded model.download moves often: select what you show. */
       "dictation.status": [Record<string, never>, DictationSummary];
       /** The icon of one of them, or of Finder. An editor whose icon cannot be read is not-found. */
       "editor.icon": [
@@ -2714,24 +2712,6 @@ declare module "@cf/view" {
       /** The path of the page the app shows first. */
       welcomePage: string;
   }
-  /** DictationTranscript is dictation.session's result. */
-  export interface DictationTranscript {
-      /** Left out if there was no session yet, and then so is the rest. */
-      id?: string;
-      /** As in dictation.status. */
-      clientId?: string;
-      /** The session goes on. */
-      open: boolean;
-      startedAt?: string;
-      /** discarded: the user cancelled it, and what was not a phrase yet is dropped. */
-      endReason?: DictationEnd;
-      /** In order, each as it is inserted. A line break is meant, and can be all of one. */
-      phrases: string[];
-      /** How many phrases there were before these: the last 500 are kept. dropped and the length of phrases together only grow in a session. */
-      dropped: number;
-  }
-  /** DictationEnd is why a session ended. */
-  export type DictationEnd = "stopped" | "silence" | "disabled" | "failed" | "discarded";
   /** DictationSummary is dictation.status's result. */
   export interface DictationSummary {
       /** The setting dictation.enabled. */
@@ -2740,18 +2720,11 @@ declare module "@cf/view" {
       state: DictationState;
       /** Why it does not work, or why the last download failed. */
       error?: string;
-      model: DictationModel;
-      hardware: DictationHardware;
-      /** The session that is open. dictation.session has what is said. */
-      session?: DictationOpenSession;
       /** macOS does not let the app use the microphone. */
       micDenied: boolean;
-      /** What macOS lets the hold key do. Left out until the app's window has said so. */
-      accessibility?: DictationAccessibility;
-      /** The microphones. Left out until the app's window has listed them. */
-      inputs?: DictationInputs;
-      /** The one a session would use now. */
-      microphonePick?: DictationMicrophone;
+      model: DictationModel;
+      /** The session that is open. Left out when the user does not dictate. */
+      session?: DictationOpenSession;
   }
   /** DictationState is how dictation is. */
   export type DictationState = "disabled" | "no-model" | "downloading" | "loading" | "ready" | "unloaded" | "listening" | "error";
@@ -2767,64 +2740,17 @@ declare module "@cf/view" {
   export interface DictationDownload {
       receivedBytes: number;
       totalBytes: number;
-      /** 0 until it is known. */
-      bytesPerSecond: number;
-  }
-  /** DictationHardware is what the model runs on. */
-  export interface DictationHardware {
-      chip: string;
-      memoryBytes: number;
-      /** A phrase takes some seconds on these. */
-      m1Family: boolean;
+      /** Left out until it is known. */
+      bytesPerSecond?: number;
   }
   /** DictationOpenSession is the session that is open. */
   export interface DictationOpenSession {
+      /** What dictation.stop takes as session. */
       id: string;
-      /** Who dictates: system for the hold key outside the app, anything else for a composer. */
-      clientId: string;
       startedAt?: string;
       /** The user has stopped, and the last words are still being written. */
       stopping: boolean;
   }
-  /** DictationAccessibility is what macOS lets the hold key do. */
-  export interface DictationAccessibility {
-      granted: boolean;
-      /** It is granted, and no key reaches the app until it starts again. */
-      tapSilent: boolean;
-      /** What System Settings calls the list to add the app to. */
-      listName: string;
-      /** What to add there. */
-      executable: string;
-  }
-  /** DictationInputs is the Mac's microphones. */
-  export interface DictationInputs {
-      devices: DictationInput[];
-      /** The one that macOS would use. */
-      defaultUid?: string;
-      /** The built-in one is then off, though it is in the list. */
-      lidClosed: boolean;
-      /** The name of the one in the setting dictation.microphone, also when it is not connected. */
-      microphoneName?: string;
-  }
-  /** DictationInput is a microphone. */
-  export interface DictationInput {
-      uid: string;
-      name: string;
-      transport: DictationTransport;
-  }
-  /** DictationTransport is how a microphone is connected. */
-  export type DictationTransport = "built-in" | "bluetooth" | "usb" | "virtual" | "continuity" | "other";
-  /** DictationMicrophone is the microphone that a session would use. */
-  export interface DictationMicrophone {
-      /** plain: the one of macOS. avoiding: another one, as the one of macOS is a Bluetooth headset. named: the one in the settings. missing: that one is not connected. */
-      state: DictationPickState;
-      /** With avoiding, the one that is used. */
-      name?: string;
-      /** With avoiding, the one that is not. */
-      defaultName?: string;
-  }
-  /** DictationPickState is how a microphone came to be the one. */
-  export type DictationPickState = "plain" | "avoiding" | "named" | "missing";
   /** DiffSource is one side of a comparison. */
   export interface DiffSource {
       /** merge-base: where the checkout's branch left the base branch, git.worktrees's status.base. HEAD if no base branch is known. working-tree: the files on disk, with the untracked ones. index: what is staged. ref: the commit that ref names. empty: no files at all, for the first commit of a repository. */

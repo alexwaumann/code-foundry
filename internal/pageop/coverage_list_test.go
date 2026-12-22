@@ -11,6 +11,8 @@ const (
 	secret reason = "secret"
 	// windowState: how the app's windows are, or what they are to do. It is no data of a service.
 	windowState reason = "window state"
+	// spoken: what the user says, also into other apps. No page, plugin or thread hears it.
+	spoken reason = "spoken"
 	// plumbing: how the app, its pages and its host talk to the daemon. What goes through it is
 	// public, or the caller's own.
 	plumbing reason = "plumbing"
@@ -48,7 +50,6 @@ var covered = map[string][]string{
 	"rpc Workspace.List":                   {"workspace.list", "workspace.get"},
 	"rpc Project.LookupGitHub":             {"repo.get"},
 	"rpc Project.SearchGitHub":             {"repo.search"},
-	"rpc Dictation.Session":                {"dictation.session"},
 	"rpc Dictation.Watch":                  {"dictation.status"},
 	"rpc Ember.GetVersion":                 {"ember.task.version"},
 	"rpc Ember.GetVersionFile":             {"ember.task.version.file"},
@@ -131,7 +132,6 @@ var covered = map[string][]string{
 	"topic operation.Forgotten":         {"git.operations", "git.operation.get", "git.operation.output"},
 	"topic operation.OutputChanged":     {"git.operation.output"},
 	"topic dictation.Changed":           {"dictation.status"},
-	"topic dictation.SessionEvent":      {"dictation.session"},
 	"topic ember.Changed":               {"ember.board", "ember.request.list", "ember.followup.list", "ember.status"},
 	"topic ember.MemoryChanged":         {"ember.memory.list"},
 	"topic memory.Event":                {"memory.get"},
@@ -306,13 +306,17 @@ var records = map[string]record{
 		without: map[string]string{
 			"anywhere": "a setting", "holdKey": "a setting", "sounds": "a setting", "soundVolume": "a setting", "otherAudio": "a setting", "microphone": "a setting", "avoidBluetooth": "a setting",
 			"composerTarget": "which field of the app's window has the keyboard", "fieldTarget": "as composerTarget",
+			"hardware": "what the Settings dialog says of the Mac", "accessibility": "what the Settings dialog asks for", "inputs": "the choices of a setting", "microphonePick": "as inputs",
 			"heartbeat": "keeps the app's stream open",
 		},
 	},
-	"DictationModel":   {resource: "dictation.status", at: "model"},
-	"DictationSession": {resource: "dictation.status", at: "session"},
-	"MemorySnapshot":   {resource: "memory.get", without: map[string]string{"version": "counts the changes, for a client that joins a read with a stream"}},
-	"MemoryEntry":      {resource: "memory.get", at: "entries", as: map[string]string{"created": "createdAt"}},
+	"DictationModel": {resource: "dictation.status", at: "model"},
+	"DictationSession": {
+		resource: "dictation.status", at: "session",
+		without: map[string]string{"clientId": "whether the words go to the app or to another one is the user's"},
+	},
+	"MemorySnapshot": {resource: "memory.get", without: map[string]string{"version": "counts the changes, for a client that joins a read with a stream"}},
+	"MemoryEntry":    {resource: "memory.get", at: "entries", as: map[string]string{"created": "createdAt"}},
 	"SearchEntry": {
 		resource: "search.get", as: map[string]string{"finishedAt": "endedAt"},
 		without: map[string]string{"version": "counts the changes, for a client that joins a read with a stream"},
@@ -423,6 +427,10 @@ var private = map[reason]map[string]string{
 		"rpc Plugin.ListSecretShares": "which plugin may use another's secret, for the user alone to see and decide",
 		"rpc Plugin.ListSecrets":      "the plugins' keys in the Keychain. A plugin has its own from the SDK",
 		"verb plugin.secrets.list":    "as Plugin.ListSecrets",
+	},
+	spoken: {
+		"rpc Dictation.Session":        "the words of a dictation as they are heard, for the composer or the paste that they go to",
+		"topic dictation.SessionEvent": "as Dictation.Session",
 	},
 	windowState: {
 		"rpc Layout.Get":                      "the windows' spaces, panes and tabs",

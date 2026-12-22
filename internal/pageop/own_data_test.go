@@ -160,12 +160,10 @@ func TestSearchWatches(t *testing.T) {
 	})
 }
 
-// fakeDictation is a dictation as the test has it. It counts what is read.
+// fakeDictation is a dictation as the test has it.
 type fakeDictation struct {
-	mu    sync.Mutex
-	snap  dictation.Snapshot
-	said  dictation.Transcript
-	reads int
+	mu   sync.Mutex
+	snap dictation.Snapshot
 }
 
 func (f *fakeDictation) Snapshot() dictation.Snapshot {
@@ -174,21 +172,14 @@ func (f *fakeDictation) Snapshot() dictation.Snapshot {
 	return f.snap
 }
 
-func (f *fakeDictation) Transcript() dictation.Transcript {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	f.reads++
-	return f.said
-}
-
 func (f *fakeDictation) set(of func()) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	of()
 }
 
-// A page hears the words of a dictation and how it ends, and nothing at all of its sound.
-func TestDictationWatches(t *testing.T) {
+// A page sees that the user dictates, and neither what they say nor where it goes.
+func TestDictationWatch(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		d := deps()
 		d.Bus = bus.New()
@@ -198,40 +189,22 @@ func TestDictationWatches(t *testing.T) {
 		}}
 		d.Dictation = f
 		m := manager(t, d)
-		status, session := watches(t, m, "dictation.status", `{}`), watches(t, m, "dictation.session", `{}`)
-		got := status.next()
-		for _, want := range []string{`"state":"error"`, `"error":"no disk"`, `"download":{"receivedBytes":3,"totalBytes":9`, `"devices":[{"uid":"mac"`, `"microphonePick":{"state":"plain"`} {
-			if !strings.Contains(got, want) {
-				t.Errorf("%s, want %s", got, want)
-			}
-		}
-		session.want("before any session", `{"open":false,"phrases":[],"dropped":0}`)
+		status := watches(t, m, "dictation.status", `{}`)
+		status.want("a download", `{"enabled":true,"state":"error","error":"no disk","micDenied":false,"model":{"name":"small","sizeBytes":9,"downloaded":false,"download":{"receivedBytes":3,"totalBytes":9}}}`)
 
 		f.set(func() {
 			f.snap.State, f.snap.Session = dictation.Listening, &dictation.Session{ID: "d-1", ClientID: "system", StartedAt: at(7)}
-			f.said = dictation.Transcript{ID: "d-1", ClientID: "system", StartedAt: at(7)}
 		})
 		bus.Publish(d.Bus, dictation.Changed{})
-		status.want("a session", `"session":{"id":"d-1","clientId":"system","startedAt":"1970-01-01T00:00:07Z","stopping":false}`)
-		session.want("a session", `{"id":"d-1","clientId":"system","open":true`)
+		status.want("a session", `"session":{"id":"d-1","startedAt":"1970-01-01T00:00:07Z","stopping":false}}`)
 
 		time.Sleep(time.Second)
-		before := f.reads
-		for range 20 {
-			bus.Publish(d.Bus, dictation.SessionEvent{SessionID: "d-1", Kind: dictation.SessionLevel, RMS: 0.5})
-		}
+		bus.Publish(d.Bus, dictation.SessionEvent{SessionID: "d-1", Kind: dictation.SessionLevel, RMS: 0.5})
+		bus.Publish(d.Bus, dictation.SessionEvent{SessionID: "d-1", Kind: dictation.SessionPhrase, Text: "Hello"})
 		time.Sleep(time.Second)
-		session.want("the level", "")
-		if f.reads != before {
-			t.Errorf("%d reads for the level of the microphone", f.reads-before)
+		status.want("what is said", "")
+		if got := m.ReadArtifactResource(t.Context(), "dictation.session", `{}`); got.Err == nil {
+			t.Errorf("a page can read what the user says: %s", got.Data)
 		}
-
-		f.set(func() { f.said.Phrases = []string{"Hello", " there."} })
-		bus.Publish(d.Bus, dictation.SessionEvent{SessionID: "d-1", Kind: dictation.SessionPhrase, Text: " there."})
-		session.want("a phrase", `"phrases":["Hello"," there."]`)
-		time.Sleep(time.Second)
-		f.set(func() { f.said.Reason = dictation.EndSilence })
-		bus.Publish(d.Bus, dictation.SessionEvent{SessionID: "d-1", Kind: dictation.SessionEnded, Reason: dictation.EndSilence})
-		session.want("the end", `"open":false,"startedAt":"1970-01-01T00:00:07Z","endReason":"silence"`)
 	})
 }

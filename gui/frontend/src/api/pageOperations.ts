@@ -135,10 +135,6 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     kind: "read", watch: false, needs: "", args: {},
     argsLimit: 8192,
   }],
-  ["dictation.session", {
-    kind: "read", watch: true, prefetch: true, needs: "", args: {},
-    argsLimit: 8192,
-  }],
   ["dictation.status", {
     kind: "read", watch: true, prefetch: true, needs: "", args: {},
     argsLimit: 8192,

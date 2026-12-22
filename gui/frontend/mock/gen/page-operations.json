@@ -39,9 +39,6 @@
     "daemon.version": {
       "result": "DaemonVersion"
     },
-    "dictation.session": {
-      "result": "DictationTranscript"
-    },
     "dictation.status": {
       "result": "DictationSummary"
     },
@@ -1516,26 +1513,6 @@
         }
       ]
     },
-    "DictationAccessibility": {
-      "fields": [
-        {
-          "name": "granted",
-          "type": "boolean"
-        },
-        {
-          "name": "tapSilent",
-          "type": "boolean"
-        },
-        {
-          "name": "listName",
-          "type": "string"
-        },
-        {
-          "name": "executable",
-          "type": "string"
-        }
-      ]
-    },
     "DictationDownload": {
       "fields": [
         {
@@ -1548,87 +1525,7 @@
         },
         {
           "name": "bytesPerSecond",
-          "type": "number"
-        }
-      ]
-    },
-    "DictationEnd": {
-      "values": [
-        "stopped",
-        "silence",
-        "disabled",
-        "failed",
-        "discarded"
-      ]
-    },
-    "DictationHardware": {
-      "fields": [
-        {
-          "name": "chip",
-          "type": "string"
-        },
-        {
-          "name": "memoryBytes",
-          "type": "number"
-        },
-        {
-          "name": "m1Family",
-          "type": "boolean"
-        }
-      ]
-    },
-    "DictationInput": {
-      "fields": [
-        {
-          "name": "uid",
-          "type": "string"
-        },
-        {
-          "name": "name",
-          "type": "string"
-        },
-        {
-          "name": "transport",
-          "type": "DictationTransport"
-        }
-      ]
-    },
-    "DictationInputs": {
-      "fields": [
-        {
-          "name": "devices",
-          "type": "DictationInput[]"
-        },
-        {
-          "name": "defaultUid",
-          "type": "string",
-          "optional": true
-        },
-        {
-          "name": "lidClosed",
-          "type": "boolean"
-        },
-        {
-          "name": "microphoneName",
-          "type": "string",
-          "optional": true
-        }
-      ]
-    },
-    "DictationMicrophone": {
-      "fields": [
-        {
-          "name": "state",
-          "type": "DictationPickState"
-        },
-        {
-          "name": "name",
-          "type": "string",
-          "optional": true
-        },
-        {
-          "name": "defaultName",
-          "type": "string",
+          "type": "number",
           "optional": true
         }
       ]
@@ -1662,10 +1559,6 @@
           "type": "string"
         },
         {
-          "name": "clientId",
-          "type": "string"
-        },
-        {
           "name": "startedAt",
           "type": "time",
           "optional": true
@@ -1674,14 +1567,6 @@
           "name": "stopping",
           "type": "boolean"
         }
-      ]
-    },
-    "DictationPickState": {
-      "values": [
-        "plain",
-        "avoiding",
-        "named",
-        "missing"
       ]
     },
     "DictationState": {
@@ -1712,87 +1597,19 @@
           "optional": true
         },
         {
-          "name": "model",
-          "type": "DictationModel"
+          "name": "micDenied",
+          "type": "boolean"
         },
         {
-          "name": "hardware",
-          "type": "DictationHardware"
+          "name": "model",
+          "type": "DictationModel"
         },
         {
           "name": "session",
           "type": "DictationOpenSession",
           "optional": true,
           "empty": true
-        },
-        {
-          "name": "micDenied",
-          "type": "boolean"
-        },
-        {
-          "name": "accessibility",
-          "type": "DictationAccessibility",
-          "optional": true,
-          "empty": true
-        },
-        {
-          "name": "inputs",
-          "type": "DictationInputs",
-          "optional": true,
-          "empty": true
-        },
-        {
-          "name": "microphonePick",
-          "type": "DictationMicrophone",
-          "optional": true,
-          "empty": true
         }
-      ]
-    },
-    "DictationTranscript": {
-      "fields": [
-        {
-          "name": "id",
-          "type": "string",
-          "optional": true
-        },
-        {
-          "name": "clientId",
-          "type": "string",
-          "optional": true
-        },
-        {
-          "name": "open",
-          "type": "boolean"
-        },
-        {
-          "name": "startedAt",
-          "type": "time",
-          "optional": true
-        },
-        {
-          "name": "endReason",
-          "type": "DictationEnd",
-          "optional": true
-        },
-        {
-          "name": "phrases",
-          "type": "string[]"
-        },
-        {
-          "name": "dropped",
-          "type": "number"
-        }
-      ]
-    },
-    "DictationTransport": {
-      "values": [
-        "built-in",
-        "bluetooth",
-        "usb",
-        "virtual",
-        "continuity",
-        "other"
       ]
     },
     "DiffPart": {

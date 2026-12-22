@@ -59,9 +59,8 @@ own memory is "ember.memory.list".
 
 | Name | Arguments | Watch | Data |
 | --- | --- | --- | --- |
-| "dictation.status" | `{}` | yes | `state`, `model` and its `download`, `micDenied`, the microphones in `inputs`, and the open `session`. |
-| "dictation.session" | `{}` | yes | `open`, `phrases` as they are heard, and `endReason` once it has ended. |
+| "dictation.status" | `{}` | yes | `enabled`, `state`, `error`, `micDenied`, `model` and its `download`, and the open `session`. |
 
-There is no sound, and no level of it. What was said last stays until the next session begins.
-The phrases only grow, so draw those after the ones you have: count `dropped` in, which is how
-many there were before the first.
+`session` says that the user dictates, and since when. What they say is in no read, as it may go
+to any other app. For words in a field of your own page, see
+[dictating text](navigation.md#dictating-text).
