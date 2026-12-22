@@ -43,10 +43,11 @@ var threadPermissionModes = map[string]v1.PermissionMode{
 	"auto":         v1.PermissionMode_PERMISSION_MODE_AUTO,
 }
 
-// splitList splits a comma-separated arg, dropping blanks.
+// splitList splits a list arg, dropping blanks: its items have commas between them, or a line
+// each when the flag was given more than once (ArgSpec.Repeatable).
 func splitList(v string) []string {
 	var out []string
-	for _, p := range strings.Split(v, ",") {
+	for p := range strings.FieldsFuncSeq(v, func(r rune) bool { return r == ',' || r == '\n' }) {
 		if p = strings.TrimSpace(p); p != "" {
 			out = append(out, p)
 		}
@@ -163,7 +164,7 @@ func RegisterThreadLifecycle(r *Registry, b ThreadBackend, e Emitter, opts ...Th
 				{Name: "project", Type: String, Context: ContextProject, Description: "Project id or name it runs in (with projects or like: one of them)"},
 				{Name: "worktree", Type: Path, Context: ContextWorktree, Description: "Worktree path (with workspace: a member worktree)"},
 				{Name: "workspace", Type: String, Description: "Workspace id or name: its projects (unless projects) and instructions; project workspace runs it in its folder (a project named workspace wins)"},
-				{Name: "projects", Type: String, Description: "Comma-separated projects it works in (project:base with new-worktree); it runs in the first unless project"},
+				{Name: "projects", Type: String, Repeatable: true, Description: "Projects it works in (project:base with new-worktree); it runs in the first unless project"},
 				{Name: "like", Type: String, ID: ThreadID, Description: "Thread to copy projects, branch, mode and checkouts from"},
 				{Name: "new-branch", Type: Bool, Description: "With like, or in a thread: a new branch, new worktrees"},
 				{Name: "model", Type: Enum, Enum: ThreadModels, Description: threadModelHelp + " (default: settings threads.default_model)"},
@@ -183,7 +184,7 @@ func RegisterThreadLifecycle(r *Registry, b ThreadBackend, e Emitter, opts ...Th
 				{Name: "created-by", Type: String, DefaultToThreadEnv: true, ID: ThreadID,
 					Description: "Id of the thread whose agent creates this one, noted at the top of the new thread (default: the thread this command runs in, $CODE_FOUNDRY_THREAD; pass an empty value to opt out)"},
 				{Name: "brief", Type: String, Description: "What the thread is for, in at most 500 characters (shown with the creator's note)"},
-				{Name: "labels", Type: String, Description: "Comma-separated labels (lowercase letters, digits, -, _, . and /)"},
+				{Name: "labels", Type: String, Repeatable: true, Description: "Comma-separated labels (lowercase letters, digits, -, _, . and /)"},
 				{Name: "budget", Type: String, Description: "Spending limit in USD at Claude API rates, e.g. 5.00: Claude is interrupted when the thread's cost reaches it"},
 				{Name: "notify", Type: Bool, Description: "With created-by: wake the creator with a message when the new thread settles, until a wake says it finished " +
 					"(a prompt, a question or an error does not end it); the creator's next thread.send to it subscribes again"},

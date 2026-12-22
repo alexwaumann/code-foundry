@@ -128,7 +128,7 @@ func readArgs(specs []ArgSpec, a Args) map[string]any {
 			out[name] = a.Int(s.Name)
 		case s.Repeatable || s.IDList:
 			// An empty one is left out: a read takes no null for a list.
-			if list := splitList(strings.ReplaceAll(a.String(s.Name), "\n", ",")); len(list) > 0 {
+			if list := splitList(a.String(s.Name)); len(list) > 0 {
 				out[name] = list
 			}
 		default:

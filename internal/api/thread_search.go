@@ -10,11 +10,11 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
 )
 
-// searchIncludes sets the store's scope flag for each SearchInclude.
-var searchIncludes = map[v1.SearchInclude]func(*thread.SearchQuery){
-	v1.SearchInclude_SEARCH_INCLUDE_CHILDREN:  func(q *thread.SearchQuery) { q.Children = true },
-	v1.SearchInclude_SEARCH_INCLUDE_SUBAGENTS: func(q *thread.SearchQuery) { q.Subagents = true },
-	v1.SearchInclude_SEARCH_INCLUDE_OWNED:     func(q *thread.SearchQuery) { q.Owned = true },
+// searchScopes are the store's scopes that a SearchInclude is about.
+var searchScopes = map[v1.SearchInclude]func(*thread.SearchQuery) *thread.SearchScope{
+	v1.SearchInclude_SEARCH_INCLUDE_CHILDREN:  func(q *thread.SearchQuery) *thread.SearchScope { return &q.Children },
+	v1.SearchInclude_SEARCH_INCLUDE_SUBAGENTS: func(q *thread.SearchQuery) *thread.SearchScope { return &q.Subagents },
+	v1.SearchInclude_SEARCH_INCLUDE_OWNED:     func(q *thread.SearchQuery) *thread.SearchScope { return &q.Owned },
 }
 
 // searchSpeakers maps the store's speakers to the API's.
@@ -28,11 +28,15 @@ var searchSpeakers = map[thread.Speaker]v1.SearchSpeaker{
 func (h *Thread) Search(ctx context.Context, req *connect.Request[v1.SearchThreadsRequest]) (*connect.Response[v1.SearchThreadsResponse], error) {
 	m := req.Msg
 	q := thread.SearchQuery{Query: m.GetQuery(), ProjectIDs: m.GetProjectIds(), Limit: int(m.GetLimit()), PerThread: int(m.GetPerThread())}
-	for _, inc := range m.GetInclude() {
-		if set, ok := searchIncludes[inc]; ok {
-			set(&q)
+	set := func(names []v1.SearchInclude, to thread.SearchScope) {
+		for _, name := range names {
+			if scope, ok := searchScopes[name]; ok {
+				*scope(&q) = to
+			}
 		}
 	}
+	set(m.GetInclude(), thread.SearchInclude)
+	set(m.GetOnly(), thread.SearchOnly)
 	res, err := h.store.Search(ctx, q)
 	if err != nil {
 		return nil, threadError(err)

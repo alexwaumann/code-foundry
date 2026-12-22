@@ -83,6 +83,9 @@ var rules = []rule{
 	}},
 
 	{name: "flag-pair", check: flagPairs},
+	{name: "flag-negative", check: negatives},
+	{name: "filter", check: filters},
+	{name: "empty-word", check: emptyWords},
 	{name: "thing-first", check: thingFirst},
 	{name: "list-bare", check: bareLists},
 	{name: "list-named", check: namedLists},

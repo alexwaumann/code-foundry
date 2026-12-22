@@ -231,7 +231,7 @@ function listRefError(what: string, ref: string, err: unknown): CommandError {
 }
 
 /** Store.List (filter.go FilterLineage) and ListRemoved (tombstones.go FilterRemoved). */
-export function list(w: World, f: Partial<ThreadFilter>): Listed {
+export function list(w: World, f: Partial<ThreadFilter> & { onlyResident?: boolean }): Listed {
   const o = { ...f };
   if (o.project) o.project = listProject(w, o.project);
   if (o.workspace) o.workspace = listWorkspace(w, o.workspace);
@@ -239,10 +239,10 @@ export function list(w: World, f: Partial<ThreadFilter>): Listed {
   const order = o.descendantsOf ? subtree(w, o.descendantsOf) : o.archiveCascadeOf ? cascade(w, o.archiveCascadeOf) : null;
   const labels = (o.labels ?? []).map((l) => trimSpace(l).toLowerCase()).filter(Boolean);
   const matches = (t: { archived: boolean; owner: string; resident: boolean; status?: ThreadStatus; state?: ThreadState; projectId: string; projectIds: string[]; workspaceId: string; createdBy: string; labels: string[] }) => {
-    if (!o.all && !o.includeArchived && t.archived) return false;
+    if (t.archived ? !o.all && !o.includeArchived && !o.onlyArchived : o.onlyArchived) return false;
     const owner = o.owner ?? "";
     if (owner === "" ? !(t.owner === "" || o.all) : owner.endsWith(":") ? !t.owner.startsWith(owner) : t.owner !== owner) return false;
-    if (t.resident && !o.includeResident && !o.all) return false;
+    if (t.resident ? !o.includeResident && !o.onlyResident && !o.all : o.onlyResident) return false;
     if (o.status && t.status !== o.status) return false;
     if (o.state && t.state !== o.state) return false;
     if (o.project && t.projectId !== o.project && !t.projectIds.includes(o.project)) return false;

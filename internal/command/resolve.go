@@ -236,7 +236,7 @@ func (r *Registry) resolveIDList(ctx context.Context, s ArgSpec, v string) (stri
 		listed bool
 		out    []string
 	)
-	for _, ref := range splitList(strings.ReplaceAll(v, "\n", ",")) {
+	for _, ref := range splitList(v) {
 		full := ref
 		if list != nil && needsResolve(s.ID, ref) {
 			if !listed {

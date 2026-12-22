@@ -61,10 +61,10 @@ func TestThreadList(t *testing.T) {
 				"s-867564981c98  attention (finished)  (unnamed)            app@main    3h  ↳ Fix the login",
 			}},
 		// Residents are asked for with --resident, and marked.
-		{name: "residents", args: map[string]string{"resident": "true"}, threads: []*v1.Thread{
+		{name: "residents", args: map[string]string{"resident": "include"}, threads: []*v1.Thread{
 			{Id: "s-0000000000e1", Name: "Ember", Kind: v1.ThreadKind_THREAD_KIND_RESIDENT, ResidentName: "ember", WorktreePath: "/home/residents/ember",
 				Status: v1.ThreadStatus_THREAD_STATUS_IDLE, StatusReason: "at prompt", LastActivityAt: ago(time.Minute)}},
-			wantArgs:  `{"limit":50,"resident":true}`,
+			wantArgs:  `{"limit":50,"resident":"include"}`,
 			wantLines: []string{"s-0000000000e1  idle  Ember  no project  1m  [resident ember]"}},
 		// A thread whose transcript Claude Code deleted cannot continue: marked first.
 		{name: "transcript deleted", threads: []*v1.Thread{{Id: "s-0000000000d1", Name: "old work", WorktreePath: "/Users/me",
@@ -86,14 +86,14 @@ func TestThreadList(t *testing.T) {
 		{name: "a creator not in the list", args: map[string]string{"status": "attention"}, threads: []*v1.Thread{child},
 			wantArgs: `{"limit":50,"status":"attention"}`, wantLookup: true,
 			wantLines: []string{"s-867564981c98  attention (finished)  (unnamed)  app@main  3h  ↳ Fix the login"}},
-		{name: "every filter", args: map[string]string{"archived": "true", "status": "attention", "state": "disconnected", "project": "app",
-			"workspace": "w", "created-by": "user", "label": "a, b", "limit": "500"},
-			wantArgs:  `{"archived":true,"createdBy":"user","label":"a, b","limit":500,"project":"app","state":"disconnected","status":"attention","workspace":"w"}`,
+		{name: "every filter", args: map[string]string{"archived": "include", "status": "attention", "state": "disconnected", "project": "app",
+			"workspace": "w", "created-by": "user", "labels": "a, b", "limit": "500"},
+			wantArgs:  `{"archived":"include","createdBy":"user","labels":["a","b"],"limit":500,"project":"app","state":"disconnected","status":"attention","workspace":"w"}`,
 			wantLines: []string{"no threads"}},
 		{name: "all", args: map[string]string{"all": "true"}, wantArgs: `{"all":true,"limit":50}`, wantRemoved: true, wantLines: []string{"no threads"}},
 		// --all composes: the other filters go to the daemon with it.
-		{name: "all with filters", args: map[string]string{"all": "true", "label": "x", "status": "error"}, threads: []*v1.Thread{home},
-			wantArgs: `{"all":true,"label":"x","limit":50,"status":"error"}`, wantRemoved: true,
+		{name: "all with filters", args: map[string]string{"all": "true", "labels": "x", "status": "error"}, threads: []*v1.Thread{home},
+			wantArgs: `{"all":true,"labels":["x"],"limit":50,"status":"error"}`, wantRemoved: true,
 			wantLines: []string{"s-000000000001  error (interrupted)  notes  no project  3d  [archived]"}},
 		// Removed threads follow, aligned with the others; their creator by current name.
 		{name: "all lists removed threads", args: map[string]string{"all": "true"}, threads: []*v1.Thread{busy},
@@ -108,7 +108,7 @@ func TestThreadList(t *testing.T) {
 			wantArgs: `{"all":true,"limit":50}`, wantRemoved: true,
 			wantLines: []string{"s-00000000000a  -  (unnamed)  -  1m  [removed]"}},
 		{name: "empty says archived threads are left out", wantArgs: `{"limit":50}`,
-			wantLines: []string{"no threads (archived threads are left out; --archived includes them)"}},
+			wantLines: []string{"no threads (archived threads are left out; --archived include adds them)"}},
 		{name: "the limit is said when reached", args: map[string]string{"limit": "1"}, threads: []*v1.Thread{busy},
 			wantArgs:  `{"limit":1}`,
 			wantLines: []string{"s-7754a478e649", "(the 1 most recently active; a larger --limit lists more)"}},

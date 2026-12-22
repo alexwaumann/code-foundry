@@ -12,7 +12,7 @@ import (
 // includeCommand is project.files.include: set a project's include patterns, the
 // git-ignored files its file search lists too on top of the files.include_ignored
 // setting's (docs/notes/file-search-1-includes.md). The whole list at once,
-// comma-separated, none to clear.
+// comma-separated, "" to clear it.
 func includeCommand(r *Registry, b ProjectBackend, projectArg ArgSpec) Command {
 	projectArg.Positional = true
 	return Command{
@@ -20,16 +20,17 @@ func includeCommand(r *Registry, b ProjectBackend, projectArg ArgSpec) Command {
 		JSON:  projectJSON,
 		Title: "Include Ignored Files in Search",
 		Description: "Set the git-ignored files a project's Go to File, @ completion and text search find too, on top of the files.include_ignored setting's: " +
-			".gitignore-style patterns separated by commas (.env*, docs/scratch/), replacing the project's list; none clears it. " +
+			".gitignore-style patterns separated by commas (.env*, docs/scratch/), replacing the project's list; \"\" clears it. " +
 			"A name never reaches inside an ignored folder that does not match itself.",
 		Category: "Project",
 		Args: []ArgSpec{
 			projectArg,
-			{Name: "patterns", Type: String, Required: true, Positional: true, Description: "Comma-separated patterns, or none"},
+			{Name: "patterns", Type: String, Required: true, Positional: true, AllowEmpty: true,
+				Description: `The patterns with commas between them, "" for none of its own`},
 		},
 		When: hasProject,
 		Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
-			patterns := splitPatterns(a.String("patterns"))
+			patterns := splitList(a.String("patterns"))
 			res, err := b.SetIncludeIgnored(ctx, connect.NewRequest(&v1.SetIncludeIgnoredRequest{Id: a.String("project"), Patterns: patterns}))
 			if err != nil {
 				return Result{}, err
@@ -42,19 +43,4 @@ func includeCommand(r *Registry, b ProjectBackend, projectArg ArgSpec) Command {
 			return projectResult(msg, p)
 		},
 	}
-}
-
-// splitPatterns reads the patterns arg: comma-separated, trimmed, blanks dropped, or
-// none. Validation is the daemon's.
-func splitPatterns(v string) []string {
-	if strings.EqualFold(strings.TrimSpace(v), "none") {
-		return nil
-	}
-	var out []string
-	for p := range strings.SplitSeq(v, ",") {
-		if p = strings.TrimSpace(p); p != "" {
-			out = append(out, p)
-		}
-	}
-	return out
 }

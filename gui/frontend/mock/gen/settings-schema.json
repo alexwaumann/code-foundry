@@ -1783,7 +1783,7 @@
     {
       "key": "keybindings.project.files.include",
       "title": "Include Ignored Files in Search",
-      "description": "Set the git-ignored files a project's Go to File, @ completion and text search find too, on top of the files.include_ignored setting's: .gitignore-style patterns separated by commas (.env*, docs/scratch/), replacing the project's list; none clears it. A name never reaches inside an ignored folder that does not match itself.",
+      "description": "Set the git-ignored files a project's Go to File, @ completion and text search find too, on top of the files.include_ignored setting's: .gitignore-style patterns separated by commas (.env*, docs/scratch/), replacing the project's list; \"\" clears it. A name never reaches inside an ignored folder that does not match itself.",
       "group": "keybindings",
       "type": "SETTING_TYPE_KEYBINDING",
       "placeholder": "project.files.include",
@@ -1883,7 +1883,7 @@
     {
       "key": "keybindings.pr.auto-merge",
       "title": "Auto-merge Pull Request",
-      "description": "Turn on GitHub's auto-merge for an open pull request (--method: it merges by itself once its required checks and reviews pass; the repository must allow auto-merge), or turn it off (--off).",
+      "description": "Turn on GitHub's auto-merge for an open pull request (--method: it merges by itself once its required checks and reviews pass; the repository must allow auto-merge), or turn it off (--on=false).",
       "group": "keybindings",
       "type": "SETTING_TYPE_KEYBINDING",
       "placeholder": "pr.auto-merge",

@@ -460,9 +460,9 @@ export async function setTaskChecked(ref: PrRef, item: TaskItem, checked: boolea
   }
 }
 
-/** pr.auto-merge's args: on with a method and the head shown (refused if it moved), or --off. */
+/** pr.auto-merge's args: on with a method and the head shown (refused if it moved), or --on=false. */
 export function autoMergeArgs(ref: PrRef, method: MergeMethodView | null, headSha: string): Record<string, string> {
-  if (method === null) return { ...prArgs(ref), off: "true" };
+  if (method === null) return { ...prArgs(ref), on: "false" };
   return { ...prArgs(ref), method, ...(headSha ? { "head-sha": headSha } : {}) };
 }
 

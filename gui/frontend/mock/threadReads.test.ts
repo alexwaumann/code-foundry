@@ -111,6 +111,21 @@ it("counts and cuts a list, and says how deep each thread is below another", asy
   expect(await read<ThreadListResult>("thread.list", { descendantsOf: "s-lc-lead", limit: 1 })).toMatchObject({ items: [{}], more: true, total: tree.items.length });
 });
 
+it("leaves archived threads and the app's own agents out until they are asked for", async () => {
+  const { world, id, read } = reads();
+  const put = [...world.threads.values()].find((t) => t.id !== id && !t.archivedAt && !t.owner && !t.resident);
+  if (!put) throw new Error("only one thread");
+  put.archivedAt = new Date();
+  const ids = async (args: object) => (await read<ThreadListResult>("thread.list", { limit: 500, ...args })).items.map((t) => t.id);
+  const [open, included, only] = [await ids({}), await ids({ archived: "include" }), await ids({ archived: "only" })];
+  expect(open).not.toContain(put.id);
+  expect(only).toContain(put.id);
+  expect(only.some((one) => open.includes(one))).toBe(false);
+  expect(included.toSorted()).toEqual([...open, ...only].toSorted());
+  expect((await ids({ sidebar: true })).concat(await ids({ sidebar: false })).toSorted()).toEqual(open.toSorted());
+  for (const args of [{ archived: true }, { resident: true }, { labels: "a" }, { onlyArchived: true }]) await expect(ids(args), JSON.stringify(args)).rejects.toThrow("thread.list");
+});
+
 it("names who made a thread and what it reported, and opens it as a navigation does", async () => {
   const { world, id, read } = reads();
   const child = [...world.threads.values()].find((t) => t.id !== id && !t.archivedAt && !t.owner);

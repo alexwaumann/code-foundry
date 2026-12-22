@@ -39,20 +39,19 @@ type ThreadGetArgs struct {
 type ThreadFilter struct {
 	IDs           []string     `json:"ids,omitempty" doc:"Only the threads with these ids. Archived ones, the app's own agents and those a plugin keeps for itself are then among them, which the list leaves out otherwise."`
 	All           bool         `json:"all,omitempty" doc:"Every thread: the archived ones, the app's own agents and those plugins keep for themselves too. The other arguments still choose among them."`
-	Archived      bool         `json:"archived,omitempty" doc:"Also the archived ones."`
-	OnlyArchived  bool         `json:"onlyArchived,omitempty" doc:"Only the archived ones."`
+	Archived      Inclusion    `json:"archived,omitempty" doc:"Archived threads are left out otherwise."`
 	Snoozed       *bool        `json:"snoozed,omitempty" doc:"true: only those that are snoozed or saved for later. false: only the others."`
 	Pinned        *bool        `json:"pinned,omitempty" doc:"true: only the pinned ones. false: only the others."`
 	Status        ThreadStatus `json:"status,omitempty"`
 	State         ThreadState  `json:"state,omitempty"`
 	Project       string       `json:"project,omitempty" doc:"An id, a name or an absolute path inside it."`
 	Workspace     string       `json:"workspace,omitempty" doc:"An id or a name."`
-	Label         string       `json:"label,omitempty" doc:"Labels separated by commas: the threads that have them all."`
-	Sidebar       bool         `json:"sidebar,omitempty" doc:"Only those the app's sidebar can list: not one that another thread made, for as long as that other thread is there."`
+	Labels        []string     `json:"labels,omitempty" doc:"Only the threads that have all of these."`
+	Sidebar       *bool        `json:"sidebar,omitempty" doc:"true: only those the app's sidebar can list, so not one that another thread made, for as long as that other thread is there. false: only the others."`
 	CreatedBy     string       `json:"createdBy,omitempty" doc:"Only those that the thread with this id made. user: only those that no thread made."`
 	DescendantsOf string       `json:"descendantsOf,omitempty" doc:"Only the thread with this id and those below it: the ones it made, the ones these made, and so on. They then come as a tree, each before those it made, with depths beside them."`
 	Plugin        string       `json:"plugin,omitempty" doc:"Only the threads that the plugin of this name keeps for itself, or those of every plugin for *."`
-	Resident      bool         `json:"resident,omitempty" doc:"Also the app's own agents, such as Ember."`
+	Resident      Inclusion    `json:"resident,omitempty" doc:"The app's own agents, such as Ember, are left out otherwise."`
 	Limit         *int32       `json:"limit,omitempty" doc:"At most this many, the most recently active. 50 if left out."`
 }
 
@@ -116,6 +115,12 @@ type ComposerStaged struct {
 	Staged   bool   `json:"staged" doc:"The text is in the composer. False when no window of the app shows the thread."`
 	ThreadID string `json:"threadId" doc:"The thread whose composer it was for."`
 }
+
+// Inclusion asks a list for what it leaves out when it is not asked. include: those too. only:
+// those and no others.
+type Inclusion string
+
+func (Inclusion) Values() []string { return []string{"include", "only"} }
 
 // ThreadStatus is what a thread is doing.
 type ThreadStatus string

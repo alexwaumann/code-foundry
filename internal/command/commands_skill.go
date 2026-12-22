@@ -171,7 +171,7 @@ func RegisterSkill(r *Registry, d SkillDeps) error {
 			Args: []ArgSpec{
 				{Name: "name", Type: String, Positional: true, Description: "The plugin or skill (default: every one with an update)"},
 				kindArg,
-				{Name: "check", Type: Bool, Description: "Only list the updates"},
+				{Name: "check", Type: Bool, Description: "List the updates and install none"},
 			},
 			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
 				if a.Bool("check") {

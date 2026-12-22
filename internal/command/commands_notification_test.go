@@ -63,7 +63,7 @@ func newNotificationRegistry(t *testing.T, fail error) (*command.Registry, *noti
 	forget.Confirm = "Forget build {build}?"
 	if err := r.RegisterAll(stand("thread.send", "id", "text"), stand("thread.new", "prompt", "project", "no-project"),
 		stand("view.open.url", "url"), stand("plugin.ci.retry", "build"), forget, stand("plugin.restart", "name"),
-		stand("view.open.pr", "repo", "number", "focus"), stand("pr.task", "repo", "number", "kind", "thread", "no-clone")); err != nil {
+		stand("view.open.pr", "repo", "number", "focus"), stand("pr.task", "repo", "number", "kind", "thread", "clone")); err != nil {
 		t.Fatal(err)
 	}
 	return r, s, &calls
@@ -221,7 +221,7 @@ func TestNotificationAct(t *testing.T) {
 		{name: "the github source's Review in new thread runs pr.task with its args and keeps the card", source: notification.SourceGitHub,
 			action: notification.ActionSpec{Action: notification.Action{Label: "Review in new thread", Kind: notification.KindCommand, Command: "pr.task",
 				Args: map[string]string{"repo": "acme/web", "number": "77", "kind": "review-request", "no-clone": "true"}}, Resolves: new(false)},
-			wantCall: call{name: "pr.task", args: map[string]string{"repo": "acme/web", "number": "77", "kind": "review-request", "no-clone": "true"}}, wantState: "shown"},
+			wantCall: call{name: "pr.task", args: map[string]string{"repo": "acme/web", "number": "77", "kind": "review-request", "clone": "false"}}, wantState: "shown"},
 		{name: "the github source's Re-review in same thread runs pr.task into the thread", source: notification.SourceGitHub,
 			action: notification.ActionSpec{Action: notification.Action{Label: "Re-review in same thread", Kind: notification.KindCommand, Command: "pr.task",
 				Args: map[string]string{"repo": "acme/web", "number": "77", "kind": "review-request", "thread": "s-1"}}, Resolves: new(false)},

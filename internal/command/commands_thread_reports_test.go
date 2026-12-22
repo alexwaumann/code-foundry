@@ -74,7 +74,7 @@ func TestThreadReports(t *testing.T) {
 			wantMsg: "s-867564981c98  done     Fix the login  Fixed the redirect (data)\ns-000000000002  blocked  Docs           needs a token\n" +
 				"(the 2 most recently active of 3; a larger --limit lists more)"},
 		// all keeps the other filters: ThreadFilter.all would drop them.
-		{name: "all and labels", args: map[string]string{"all": "true", "label": "bug, auth", "created-by": "user"},
+		{name: "all and labels", args: map[string]string{"all": "true", "labels": "bug, auth", "created-by": "user"},
 			wantFilter: &v1.ThreadFilter{IncludeArchived: true, IncludeRemoved: true, CreatedBy: "user", Labels: []string{"bug", "auth"}}, wantMsg: "no threads", wantIDs: []string{}},
 		{name: "all lists removed threads after the others", args: map[string]string{"all": "true"}, threads: []*v1.Thread{blocked}, removed: gone,
 			wantFilter: &v1.ThreadFilter{IncludeArchived: true, IncludeRemoved: true},
@@ -85,11 +85,11 @@ func TestThreadReports(t *testing.T) {
 		{name: "the status filter applies to removed threads' reports", args: map[string]string{"all": "true", "status": "done"}, removed: gone,
 			wantFilter: &v1.ThreadFilter{IncludeArchived: true, IncludeRemoved: true},
 			wantMsg:    "s-00000000000a  removed  Add persistence  last report done: c6b0cb6 (data)", wantIDs: []string{"s-00000000000a"}},
-		{name: "archived alone leaves removed threads out", args: map[string]string{"archived": "true"}, removed: gone,
+		{name: "archived alone leaves removed threads out", args: map[string]string{"archived": "include"}, removed: gone,
 			wantFilter: &v1.ThreadFilter{IncludeArchived: true},
 			wantMsg:    "no threads (removed threads are left out; --all includes them)", wantIDs: []string{}},
 		{name: "empty says archived threads are left out", wantFilter: &v1.ThreadFilter{},
-			wantMsg: "no threads (archived threads are left out; --archived includes them)", wantIDs: []string{}},
+			wantMsg: "no threads (archived threads are left out; --archived include adds them)", wantIDs: []string{}},
 		{name: "created-by an unknown suffix", args: map[string]string{"created-by": "ffff"}, wantCode: connect.CodeNotFound},
 		{name: "a negative limit", args: map[string]string{"limit": "-1"}, wantArgErr: true},
 		{name: "an unknown status", args: map[string]string{"status": "shipped"}, wantArgErr: true},

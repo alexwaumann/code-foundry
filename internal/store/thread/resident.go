@@ -147,7 +147,10 @@ func (m *Manager) refuseResident(id, action string) error {
 
 // residentMatches reports whether a thread of kind k is in the list o asks for.
 func (o ListOptions) residentMatches(k ThreadKind) bool {
-	return k != KindResident || o.IncludeResident || o.All
+	if k != KindResident {
+		return !o.OnlyResident
+	}
+	return o.OnlyResident || o.IncludeResident || o.All
 }
 
 // seed is a thread's validated seed (cleanSeed).

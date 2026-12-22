@@ -84,14 +84,14 @@ func TestThreadLookOnePerThread(t *testing.T) {
 		t.Fatalf("bell holds %d, want 2", n)
 	}
 
-	res = look("s-1", map[string]string{"withdraw": "true"})
+	res = look("s-1", map[string]string{"requested": "false"})
 	if v := res.JSON.(command.ThreadLookView); !v.Withdrawn {
 		t.Fatalf("withdraw: %+v %q", v, res.Message)
 	}
 	if got := looks(s, "s-1"); len(got) != 1 || got[0].State != notification.StateWithdrawn {
 		t.Fatalf("after withdraw: %+v", got)
 	}
-	res = look("s-1", map[string]string{"withdraw": "true"})
+	res = look("s-1", map[string]string{"requested": "false"})
 	if v := res.JSON.(command.ThreadLookView); v.Withdrawn || !strings.Contains(res.Message, "was not asking") {
 		t.Fatalf("withdraw again: %+v %q", v, res.Message)
 	}
@@ -103,7 +103,7 @@ func TestThreadLookOnePerThread(t *testing.T) {
 
 	for name, args := range map[string]map[string]string{
 		"no title":            {},
-		"withdraw with words": {"withdraw": "true", "title": "x"},
+		"withdraw with words": {"requested": "false", "title": "x"},
 	} {
 		if _, err := r.Invoke(ctx, in("s-1"), "thread.look", args); !errors.Is(err, command.ErrInvalidArgs) {
 			t.Errorf("%s: err = %v, want invalid args", name, err)

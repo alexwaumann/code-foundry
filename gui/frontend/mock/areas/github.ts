@@ -311,7 +311,7 @@ export const commands: AreaCommands = (world) => {
     }),
     verb("pr.auto-merge", {
       // Only a request it would send asks: on with a method, valid args and head-sha.
-      confirmIf: (ctx, a) => methodNames[a.method ?? ""] !== undefined && a.off !== "true" && argsOk(a) && !headRefused(ctx, a),
+      confirmIf: (ctx, a) => methodNames[a.method ?? ""] !== undefined && a.on !== "false" && argsOk(a) && !headRefused(ctx, a),
       confirm: (_ctx, a) => {
         const words = methodWords[a.method ?? ""];
         if (!words || !argsOk(a)) return "";
@@ -319,14 +319,14 @@ export const commands: AreaCommands = (world) => {
       },
       run: (ctx, a) => {
         const [slug, n] = checkPullRequestArgs(a);
-        const off = a.off === "true";
+        const off = a.on === "false";
         const m = a.method ?? "";
         let enabled = false;
         let method = PullRequestMergeMethod.UNSPECIFIED;
         let head = "";
-        if (off && (m !== "" || (a["head-sha"] ?? "").trim() !== "")) throw new CommandError("invalid", "--off takes no --method or --head-sha");
+        if (off && (m !== "" || (a["head-sha"] ?? "").trim() !== "")) throw new CommandError("invalid", "--on=false takes no --method or --head-sha");
         if (!off) {
-          if (m === "") throw new CommandError("invalid", "method is required to turn auto-merge on (merge, squash, or rebase), or --off to turn it off");
+          if (m === "") throw new CommandError("invalid", "method is required to turn auto-merge on (merge, squash, or rebase), or --on=false to turn it off");
           const mm = methodNames[m];
           if (mm === undefined) throw new CommandError("invalid", "method must be merge, squash, or rebase");
           checkHeadSha(ctx, a);

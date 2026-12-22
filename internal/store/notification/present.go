@@ -3,18 +3,26 @@ package notification
 import "maps"
 
 // Present is the action as this version names it. The bell keeps an action as its source
-// posted it, and the daemon's GitHub notifications from before the pull request commands took
-// --repo name the repository repo-slug. Every read and every run sees repo; the database keeps
-// what it has, so nothing is migrated.
+// posted it, and the daemon's GitHub notifications of earlier versions name the repository
+// repo-slug, and a review to start without a clone no-clone. Every read and every run sees repo
+// and clone; the database keeps what it has, so nothing is migrated.
 func (a Action) Present(source string) Action {
-	repo, ok := a.Args["repo-slug"]
-	if source != SourceGitHub || a.Kind != KindCommand || !ok {
+	if source != SourceGitHub || a.Kind != KindCommand {
+		return a
+	}
+	repo, slug := a.Args["repo-slug"]
+	noClone, clone := a.Args["no-clone"]
+	if !slug && !clone {
 		return a
 	}
 	a.Args = maps.Clone(a.Args)
 	delete(a.Args, "repo-slug")
-	if _, named := a.Args["repo"]; !named {
+	delete(a.Args, "no-clone")
+	if _, named := a.Args["repo"]; slug && !named {
 		a.Args["repo"] = repo
+	}
+	if _, named := a.Args["clone"]; noClone == "true" && !named {
+		a.Args["clone"] = "false"
 	}
 	return a
 }

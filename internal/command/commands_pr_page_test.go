@@ -63,7 +63,7 @@ func TestAPageNamesTheCommit(t *testing.T) {
 	}
 	t.Run("off", func(t *testing.T) {
 		reg, be := newPullRequestRegistry(t)
-		if _, err := reg.Invoke(t.Context(), page, "pr.auto-merge", map[string]string{"repo": "o/r", "number": "142", "off": "true"}); err != nil || len(be.Requests()) != 1 {
+		if _, err := reg.Invoke(t.Context(), page, "pr.auto-merge", map[string]string{"repo": "o/r", "number": "142", "on": "false"}); err != nil || len(be.Requests()) != 1 {
 			t.Errorf("%v, and GitHub was asked %v", err, be.Requests())
 		}
 	})

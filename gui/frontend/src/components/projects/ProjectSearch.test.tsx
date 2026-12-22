@@ -50,7 +50,7 @@ beforeEach(() => {
   daemon.handlers.set("project.files.include", (inv) => {
     const v = inv.args.patterns ?? "";
     if (v.includes("../")) throw new ConnectError(`invalid argument: ${REFUSED}`, Code.InvalidArgument);
-    updateProject(inv.args.project ?? "", (p) => ({ ...p, includeIgnored: v === "none" ? [] : v.split(", ") }));
+    updateProject(inv.args.project ?? "", (p) => ({ ...p, includeIgnored: v === "" ? [] : v.split(", ") }));
     return { message: "", resultJson: "" };
   });
 });
@@ -95,12 +95,12 @@ describe("the Search section's list", () => {
     expect(save.fn).not.toHaveBeenCalled();
   });
 
-  it("removing the project's last pattern sends none", async () => {
+  it("removing the project's last pattern sends an empty text", async () => {
     updateProject("repo-cf", (p) => ({ ...p, includeIgnored: ["docs/scratch/"] }));
     view();
     fireEvent.click(screen.getByRole("button", { name: "Remove docs/scratch/" }));
     await settled();
-    expect(lastInvocation("project.files.include")?.args.patterns).toBe("none");
+    expect(lastInvocation("project.files.include")?.args.patterns).toBe("");
     expect(rows()).toEqual([".env* all projects", "CLAUDE.local.md all projects"]);
   });
 

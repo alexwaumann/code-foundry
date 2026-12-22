@@ -100,7 +100,7 @@ func writeThreadConventions(w io.Writer) {
 	p("  time) sends a `Timer sub-… fired` wake; `thread unsubscribe --timers` ends them. Check on slow work this way.")
 	p("- `code-foundry thread read <id>` prints a thread's last items; `--after <mark>` (from `--json`) prints what came since.")
 	p("  `thread get <id>` has its status, brief, labels and report.")
-	p("- `thread list` leaves archived threads out (`--archived`, `--all`) and shows the 50 most recently active (`--limit`).")
+	p("- `thread list` leaves archived threads out (`--archived include`, `--all`) and shows the 50 most recently active (`--limit`).")
 	p("- Your children: `code-foundry thread list --created-by $%s`, and their reports in one call:", paths.EnvThread)
 	p("  `thread reports --created-by $%s` (`--json` for the data). `--created-by user`: threads no thread created.", paths.EnvThread)
 	p("  `--descendants-of <id>` (list, reports, archive): its whole tree, with costs.")

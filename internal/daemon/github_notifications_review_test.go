@@ -110,7 +110,7 @@ func TestGitHubNotificationReviewThreads(t *testing.T) {
 				wantArgs := map[string]string{"repo": "Acme/web", "number": "1", "kind": "review-request"}
 				switch kind {
 				case "new":
-					wantArgs["no-clone"] = "true"
+					wantArgs["clone"] = "false"
 					if got.ThreadID != "" || !slices.Equal(labels, []string{"Open PR", "Review in new thread"}) {
 						t.Errorf("thread %q, labels %v; want none and a new thread", got.ThreadID, labels)
 					}

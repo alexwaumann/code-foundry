@@ -6,7 +6,7 @@ import { projectContext } from "./context";
 const invalidArgument = (err: unknown) => err instanceof ConnectError && err.code === Code.InvalidArgument;
 
 /**
- * project.files.include with the project's whole new list (`none` when empty). Answers the
+ * project.files.include with the project's whole new list ("" when empty). Answers the
  * daemon's message for refused patterns (shown in place, not toasted), or null once set.
  * Other failures are toasted too.
  */

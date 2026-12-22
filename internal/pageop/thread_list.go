@@ -41,10 +41,10 @@ func (threadList) Normalize(a *pageapi.ThreadFilter) error {
 // selected is the store's options for a.
 func selected(a pageapi.ThreadFilter) thread.ListOptions {
 	return thread.ListOptions{
-		IDs: a.IDs, All: a.All, IncludeArchived: a.Archived, OnlyArchived: a.OnlyArchived, Snoozed: a.Snoozed, Pinned: a.Pinned,
+		IDs: a.IDs, All: a.All, IncludeArchived: a.Archived == "include", OnlyArchived: a.Archived == "only", Snoozed: a.Snoozed, Pinned: a.Pinned,
 		Status: thread.Status(command.ThreadListStatus(string(a.Status))), State: thread.State(command.ThreadListState(string(a.State))),
-		Project: a.Project, Workspace: a.Workspace, Labels: labels(a.Label), Sidebar: a.Sidebar,
-		CreatedBy: a.CreatedBy, DescendantsOf: a.DescendantsOf, IncludeResident: a.Resident, Limit: int(*a.Limit),
+		Project: a.Project, Workspace: a.Workspace, Labels: a.Labels, Sidebar: a.Sidebar,
+		CreatedBy: a.CreatedBy, DescendantsOf: a.DescendantsOf, IncludeResident: a.Resident == "include", OnlyResident: a.Resident == "only", Limit: int(*a.Limit),
 		Owner: command.PluginOwner(a.Plugin),
 	}
 }
@@ -153,8 +153,8 @@ func (m members) concerns(e thread.Event) bool {
 			}
 			is = is && m.tree[t.ID]
 		}
-		if m.options.Sidebar {
-			is = is && t.InSidebar(func(id string) bool { _, ok := m.threads.Snapshot().Thread(id); return ok })
+		if want := m.options.Sidebar; want != nil {
+			is = is && *want == t.InSidebar(func(id string) bool { _, ok := m.threads.Snapshot().Thread(id); return ok })
 		}
 		if is {
 			m.ids[t.ID] = true
@@ -164,7 +164,7 @@ func (m members) concerns(e thread.Event) bool {
 		return was || is || m.unknown
 	case thread.Removed:
 		// Those that a removed thread made come into the sidebar.
-		return m.ids[e.ID] || m.options.Sidebar || m.unknown
+		return m.ids[e.ID] || m.options.Sidebar != nil || m.unknown
 	}
 	return false
 }
@@ -183,15 +183,5 @@ func ThreadListResult(list []*v1.Thread) (out pageapi.ThreadListResult) {
 		out.Items = append(out.Items, ThreadSummary(t))
 	}
 	out.Total = int32(len(list))
-	return out
-}
-
-func labels(list string) []string {
-	var out []string
-	for l := range strings.SplitSeq(list, ",") {
-		if l = strings.TrimSpace(l); l != "" {
-			out = append(out, l)
-		}
-	}
 	return out
 }

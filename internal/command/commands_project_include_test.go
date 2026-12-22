@@ -13,7 +13,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
 )
 
-// project.files.include sends the whole list, split at commas; none clears it.
+// project.files.include sends the whole list, split at commas; "" clears it.
 func TestProjectFilesInclude(t *testing.T) {
 	projects := []*v1.Project{{Id: "p1", Name: "repo", Worktrees: []*v1.Worktree{{Path: "/src/repo"}}}}
 	tests := []struct {
@@ -27,8 +27,10 @@ func TestProjectFilesInclude(t *testing.T) {
 		{name: "patterns", args: map[string]string{"project": "repo", "patterns": " .env* , docs/scratch/,, "},
 			wantReq: &v1.SetIncludeIgnoredRequest{Id: "p1", Patterns: []string{".env*", "docs/scratch/"}},
 			wantMsg: "includes ignored files matching .env*, docs/scratch/"},
-		{name: "none clears", c: command.Context{ActiveProjectID: "p1"}, args: map[string]string{"patterns": "None"},
+		{name: "an empty text clears", c: command.Context{ActiveProjectID: "p1"}, args: map[string]string{"patterns": ""},
 			wantReq: &v1.SetIncludeIgnoredRequest{Id: "p1"}, wantMsg: "no ignored files of its own"},
+		{name: "none is a pattern", args: map[string]string{"project": "repo", "patterns": "none"},
+			wantReq: &v1.SetIncludeIgnoredRequest{Id: "p1", Patterns: []string{"none"}}, wantMsg: "includes ignored files matching none"},
 		{name: "no patterns arg", args: map[string]string{"project": "repo"}, wantErr: command.ErrInvalidArgs},
 	}
 	for _, tt := range tests {

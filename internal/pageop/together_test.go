@@ -84,7 +84,7 @@ func (p *shownPage) settle(each func(message int)) (messages int) {
 // A thread is in one of the two lists at each moment, whichever the page watches first, and what
 // shows the thread itself says the same of it.
 func TestThreadMovesBetweenListsInOneMessage(t *testing.T) {
-	const open, archived, one = `thread.list {"limit":1000}`, `thread.list {"onlyArchived":true,"limit":1000}`, `thread.get {"id":"s-0000000000a1"}`
+	const open, archived, one = `thread.list {"limit":1000}`, `thread.list {"archived":"only","limit":1000}`, `thread.get {"id":"s-0000000000a1"}`
 	const id = "s-0000000000a1"
 	for _, order := range [][]string{{open, archived, one}, {one, archived, open}} {
 		t.Run(order[0], func(t *testing.T) {

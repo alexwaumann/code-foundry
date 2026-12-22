@@ -23,7 +23,7 @@ import (
 // --json) and passes them.
 
 // threadIDsArg is the ids arg of thread.remove and thread.archive.
-var threadIDsArg = ArgSpec{Name: "ids", Type: String, ID: ThreadID, IDList: true,
+var threadIDsArg = ArgSpec{Name: "ids", Type: String, ID: ThreadID, IDList: true, Repeatable: true,
 	Description: "Comma-separated thread ids (or suffixes), to act on several instead of id; exit 1 if one fails"}
 
 // optionalID is idArg for a command that also takes ids: not required, since ids

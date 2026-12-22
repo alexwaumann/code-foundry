@@ -39,10 +39,10 @@ func prMerge(a *pageapi.PRMergeArgs) error {
 }
 
 func prAutoMerge(a *pageapi.PRAutoMergeArgs) error {
-	switch given := a.Method != "" || a.HeadSHA != ""; {
-	case a.Off && given:
+	switch off, given := a.On != nil && !*a.On, a.Method != "" || a.HeadSHA != ""; {
+	case off && given:
 		return errors.New("omit method and headSha when turning off auto-merge")
-	case !a.Off && (a.Method == "" || !gh.IsCommitSHA(a.HeadSHA)):
+	case !off && (a.Method == "" || !gh.IsCommitSHA(a.HeadSHA)):
 		return errors.New("pr.auto-merge needs a method and the full headSha shown in the review")
 	}
 	return normalizeTarget(&a.PullRequestTarget)

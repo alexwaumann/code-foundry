@@ -99,7 +99,7 @@ batch rather than only the one that woke you, and reply to the user only when th
 done or a child needs them; otherwise end the turn with one short line:
 
 ```
-code-foundry thread reports --created-by $CODE_FOUNDRY_THREAD --label batch-1018
+code-foundry thread reports --created-by $CODE_FOUNDRY_THREAD --labels batch-1018
 # s-0c1d2e3f4a5b  -     Fix the docs typos
 # s-9a8b7c6d5e4f  finished  Fix the lint warnings  23 warnings fixed; PR #88
 # s-1a2b3c4d5e6f  finished  Bump the router        7.4.0, two call sites changed; PR #87

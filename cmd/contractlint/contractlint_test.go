@@ -16,6 +16,27 @@ import (
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
+// filterArgs are a list's, each with one meaning.
+type filterArgs struct {
+	Archived pageapi.Inclusion `json:"archived,omitempty" doc:"Archived ones are left out otherwise."`
+	Pinned   *bool             `json:"pinned,omitempty" doc:"true: only the pinned ones. false: only the others."`
+	Labels   []string          `json:"labels,omitempty" doc:"Only those that have all of these."`
+	All      bool              `json:"all,omitempty" doc:"Also the archived ones."`
+}
+
+type filterArgsWrong struct {
+	Archived  bool   `json:"archived,omitempty" doc:"Also the archived ones."`
+	OnlyOwned bool   `json:"onlyOwned,omitempty"`
+	Pinned    bool   `json:"pinned,omitempty" doc:"Only the pinned ones."`
+	Labels    string `json:"labels,omitempty" doc:"Labels separated by commas."`
+}
+
+// cards is a list.
+type cards struct {
+	Items []string `json:"items"`
+	More  bool     `json:"more"`
+}
+
 type phase string
 
 func (phase) Values() []string { return []string{"queued", "running", "done", "failed", "needs-auth"} }
@@ -226,6 +247,28 @@ func TestRules(t *testing.T) {
 			`silent: the list repositories ends at some number and does not say when it did; give it as {items, more, total} (list-cut)`,
 			`the result of thing.search is a list in repositories; give it in items (list-named)`,
 		}},
+		"filters and flags right": {declare: []func(*loader){
+			read[filterArgs, cards]("thing.list"),
+			verbOf("thing.new", command.NoJSON, command.ArgSpec{Name: "project", Type: command.String}, command.ArgSpec{Name: "no-project", Type: command.Bool}),
+			verbOf("thing.remove", command.NoJSON, command.ArgSpec{Name: "branch", Type: command.Bool, Description: "Also delete its branch"}),
+			verbOf("thing.find", reflect.TypeFor[cards](), command.ArgSpec{Name: "all", Type: command.Bool, Description: "Include everything"}),
+		}},
+		"filters and flags wrong": {declare: []func(*loader){
+			read[filterArgsWrong, cards]("thing.list"),
+			verbOf("thing.new", command.NoJSON, command.ArgSpec{Name: "no-clone", Type: command.Bool}, command.ArgSpec{Name: "off", Type: command.Bool}),
+			verbOf("thing.mark", command.NoJSON, command.ArgSpec{Name: "patterns", Type: command.String, Description: "The patterns with commas between them, or none"},
+				command.ArgSpec{Name: "add", Type: command.String, Positional: true, Description: "Comma-separated labels to add"},
+				command.ArgSpec{Name: "remove", Type: command.String, Description: "Comma-separated labels to remove"}),
+		}, want: []string{
+			`thing.list: archived adds what the list leaves out, and true reads as only those; give it include and only (filter)`,
+			`thing.list: labels is several in one text; make it a list (filter)`,
+			`thing.list: onlyOwned is a filter of its own for only; give owned include and only (filter)`,
+			`thing.list: pinned does not say what false does; let true keep those that are and false the others, and say both (filter)`,
+			`thing.mark: --patterns has a word for the empty list; set AllowEmpty, so that "" is it (empty-word)`,
+			`thing.mark: --remove is several in one text; make it Repeatable (filter)`,
+			`thing.new: --no-clone is a yes/no named for its no; name it --clone, whose false says this (flag-negative)`,
+			`thing.new: --off is a yes/no named for its no; name the yes, whose false says this (flag-negative)`,
+		}},
 		"a command and its operation": {declare: []func(*loader){
 			read[commandArgs, result]("thing.get"),
 			verbOf("thing.get", reflect.TypeFor[person](),
@@ -299,7 +342,7 @@ func TestRules(t *testing.T) {
 		}},
 		"two flags for one yes/no": {declare: []func(*loader){
 			verbOf("thing.show", command.NoJSON, command.ArgSpec{Name: "open", Type: command.Bool}, command.ArgSpec{Name: "close", Type: command.Bool}),
-			verbOf("thing.hide", command.NoJSON, command.ArgSpec{Name: "on", Type: command.Enum, Enum: []string{"merged"}}, command.ArgSpec{Name: "off", Type: command.Bool}),
+			verbOf("thing.hide", command.NoJSON, command.ArgSpec{Name: "show", Type: command.Enum, Enum: []string{"merged"}}, command.ArgSpec{Name: "hide", Type: command.Bool}),
 		}, want: []string{
 			`thing.show has --open and --close for one yes/no; keep --open, whose =false says the other (flag-pair)`,
 		}},

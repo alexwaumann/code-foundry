@@ -29,9 +29,9 @@ describe("parseIncludeSetting", () => {
 });
 
 describe("formatPatterns", () => {
-  it("joins with a comma and a space; the empty list is none", () => {
+  it("joins with a comma and a space; the empty list is an empty text", () => {
     expect(formatPatterns(["a", "b/"])).toBe("a, b/");
-    expect(formatPatterns([])).toBe("none");
+    expect(formatPatterns([])).toBe("");
   });
 });
 

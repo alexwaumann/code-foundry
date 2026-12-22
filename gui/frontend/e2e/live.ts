@@ -123,7 +123,7 @@ export interface LiveThread {
 
 /** Every thread, archived ones too. */
 export function listThreads(): LiveThread[] {
-  return (cliJson("thread", "list", "--archived", "--limit", "0") as { items?: LiveThread[] }).items ?? [];
+  return (cliJson("thread", "list", "--archived", "include", "--limit", "500") as { items?: LiveThread[] }).items ?? [];
 }
 
 export function threadInfo(id: string): LiveThread | undefined {

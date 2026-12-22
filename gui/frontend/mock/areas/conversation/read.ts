@@ -28,7 +28,7 @@ const SCOPES: Record<string, PromptScope> = { thread: PromptScope.THREAD, projec
 const INCLUDES: [string, SearchInclude][] = [["children", SearchInclude.CHILDREN], ["subagents", SearchInclude.SUBAGENTS], ["owned", SearchInclude.OWNED]];
 const SPEAKERS: Partial<Record<SearchSpeaker, string>> = { [SearchSpeaker.USER]: "you", [SearchSpeaker.ASSISTANT]: "claude", [SearchSpeaker.QUESTION]: "question" };
 
-const splitList = (v: string | undefined) => (v ?? "").split(",").map((p) => trimSpace(p)).filter(Boolean);
+const splitList = (v: string | undefined) => (v ?? "").split(/[,\n]/).map((p) => trimSpace(p)).filter(Boolean);
 const oneLineText = (s: string) => fields(s).join(" ");
 
 function truncateRunes(s: string, max: number): string {
@@ -122,15 +122,16 @@ export function readCommands(world: World): CommandEntry[] {
         if (per < 1 || per > 500) throw new CommandError("invalid", `per-thread must be 1 to 500, not ${String(per)}`);
         const query = a.query ?? "";
         if (trimSpace(query.replaceAll('"', "")) === "") throw new CommandError("invalid", "query must have a word");
-        const include: SearchInclude[] = [];
+        const include: SearchInclude[] = [], only: SearchInclude[] = [];
         const projects = splitList(a.projects);
         const more: Record<string, unknown> = projects.length > 0 ? { projects } : {};
         for (const [name, inc] of INCLUDES) {
-          if (a[name] !== "true" && a.all !== "true") continue;
-          include.push(inc);
-          more[name] = true;
+          const how = a[name] || (a.all === "true" ? "include" : "");
+          if (!how) continue;
+          (how === "only" ? only : include).push(inc);
+          more[name] = how;
         }
-        const res = searchThreads(world, create(SearchThreadsRequestSchema, { query, projectIds: projects, limit, perThread: per, include }));
+        const res = searchThreads(world, create(SearchThreadsRequestSchema, { query, projectIds: projects, limit, perThread: per, include, only }));
         return plainResult(formatSearch(res), await readFor(world, "thread.search", { query, limit, perThread: per, ...more }));
       },
     }),

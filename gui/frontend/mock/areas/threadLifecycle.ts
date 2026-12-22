@@ -83,7 +83,8 @@ type Ctx = UiContext | undefined;
 
 const has = (a: Args, name: string) => a[name] !== undefined && a[name] !== "";
 const bool = (a: Args, name: string) => a[name] === "true";
-const splitList = (s: string | undefined) => (s ?? "").split(",").map((x) => trimSpace(x)).filter(Boolean);
+// A repeated flag comes one a line (command.ArgSpec.Repeatable).
+const splitList = (s: string | undefined) => (s ?? "").split(/[,\n]/).map((x) => trimSpace(x)).filter(Boolean);
 const hasThread = (c: Ctx) => Boolean(c?.activeThreadId);
 const view = (c: Ctx) => c?.activeView ?? "";
 const hasThreadOrCLI = (c: Ctx) => hasThread(c) || view(c) === "";
@@ -731,17 +732,17 @@ async function runList(w: World, c: Ctx, a: Args): Promise<InvokeResult> {
   if (by && by !== "user") by = resolveId("thread", by, [...w.threads.keys()]);
   const f = {
     all: bool(a, "all"),
-    includeArchived: bool(a, "archived"),
+    includeArchived: has(a, "archived"),
     includeRemoved: bool(a, "all"),
     status: LIST_STATUSES[a.status ?? ""] ?? ThreadStatus.UNSPECIFIED,
     state: LIST_STATES[a.state ?? ""] ?? ThreadState.UNSPECIFIED,
     project: trimSpace(a.project ?? ""),
     workspace: trimSpace(a.workspace ?? ""),
-    labels: splitList(a.label),
+    labels: splitList(a.labels),
     limit,
     owner: pluginOwner(a.plugin ?? ""),
     descendantsOf: a["descendants-of"] ?? "",
-    includeResident: bool(a, "resident"),
+    includeResident: has(a, "resident"),
     createdBy: by,
   };
   // The read chooses the threads (readArgs: a flag goes when given or true); the daemon's
@@ -749,10 +750,11 @@ async function runList(w: World, c: Ctx, a: Args): Promise<InvokeResult> {
   const given = (name: string) => has(a, name) || bool(a, name);
   const read = await readFor(w, "thread.list", {
     ...(has(a, "ids") ? { ids: splitList(a.ids) } : {}),
-    ...Object.fromEntries((["all", "archived", "only-archived", "snoozed", "pinned", "sidebar", "resident"] as const)
-      .filter(given).map((name) => [name.replace(/-(.)/g, (_m, ch: string) => ch.toUpperCase()), bool(a, name)])),
-    ...Object.fromEntries((["status", "state", "project", "workspace", "label", "descendants-of", "plugin"] as const)
+    ...Object.fromEntries((["all", "snoozed", "pinned", "sidebar"] as const)
+      .filter(given).map((name) => [name, bool(a, name)])),
+    ...Object.fromEntries((["archived", "resident", "status", "state", "project", "workspace", "descendants-of", "plugin"] as const)
       .filter((name) => has(a, name)).map((name) => [name.replace(/-(.)/g, (_m, ch: string) => ch.toUpperCase()), a[name] ?? ""])),
+    ...(f.labels.length > 0 ? { labels: f.labels } : {}),
     ...(by ? { createdBy: by } : {}),
     limit,
   }, callerThread(c)) as { items: { id: string }[] };

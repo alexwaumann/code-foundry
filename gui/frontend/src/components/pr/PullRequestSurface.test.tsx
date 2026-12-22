@@ -1398,7 +1398,7 @@ describe("auto-merge", () => {
     expect(queryTestId("pr-auto-merge-button")).toBeNull();
     fireEvent.click(byTestId("pr-cancel-auto-merge"));
     await settle(3);
-    expect(autoMerges().at(-1)).toEqual([{ repo: SLUG, number: "163", off: "true" }, false]);
+    expect(autoMerges().at(-1)).toEqual([{ repo: SLUG, number: "163", on: "false" }, false]);
     await vi.waitFor(() => {
       expect(byTestId("pr-auto-merge-button")).toBeTruthy();
     });

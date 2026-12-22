@@ -59,6 +59,8 @@ type ListOptions struct {
 	// IncludeResident keeps resident threads (resident.go); without it (and without All)
 	// they are left out.
 	IncludeResident bool
+	// OnlyResident: only resident threads.
+	OnlyResident bool
 	// IDs: only these threads, archived, owned and resident ones too (as with All).
 	IDs []string
 	// OnlyArchived: only archived threads.
@@ -67,8 +69,9 @@ type ListOptions struct {
 	Snoozed *bool
 	// Pinned: only pinned threads, or with false only the others.
 	Pinned *bool
-	// Sidebar: only threads the sidebar can list (Thread.InSidebar).
-	Sidebar bool
+	// Sidebar: only threads the sidebar can list (Thread.InSidebar), or with false only the
+	// others.
+	Sidebar *bool
 }
 
 // FilterThreads returns the threads o selects, the most recently active first (last
@@ -110,12 +113,12 @@ func countLineage(threads []Thread, removed []RemovedThread, o ListOptions) ([]T
 	// sorting would move them about.
 	var found []*Thread
 	exists := func(string) bool { return false }
-	if o.Sidebar {
+	if o.Sidebar != nil {
 		exists = Known(threads)
 	}
 	for i := range threads {
 		t := &threads[i]
-		if !o.Matches(*t) || o.Sidebar && !t.InSidebar(exists) {
+		if !o.Matches(*t) || o.Sidebar != nil && *o.Sidebar != t.InSidebar(exists) {
 			continue
 		}
 		if pos != nil {

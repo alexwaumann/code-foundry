@@ -531,14 +531,7 @@ function projectCommands(world: World): CommandEntry[] {
       when: hasProject,
       run: (_ctx, a) => {
         const p = projectOf(world, a.project ?? "");
-        const raw = a.patterns ?? "";
-        const list =
-          raw.trim().toLowerCase() === "none"
-            ? []
-            : raw
-                .split(",")
-                .map((s) => s.trim())
-                .filter(Boolean);
+        const list = (a.patterns ?? "").split(",").map((s) => s.trim()).filter(Boolean);
         const set = setIncludeIgnoredIn(world, p.id, list);
         return projectOut(world, set.length > 0 ? `project ${p.name} includes ignored files matching ${set.join(", ")}` : `project ${p.name} includes no ignored files of its own`, p.id);
       },

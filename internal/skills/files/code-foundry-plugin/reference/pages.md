@@ -191,11 +191,11 @@ with the additional fields in the same object.
 | "pr.ready", "pr.draft" | None. |
 | "pr.close", "pr.reopen", "pr.revert" | None. Close and revert ask to confirm. Revert opens a new PR. |
 | "pr.checkbox" | `index` from zero, the exact source `text` after the box, even if empty, and the desired boolean `checked`. |
-| "pr.review.request" | `login`, optional `kind` ("user" or "team") and optional `requested` (false withdraws). |
+| "pr.review.request" | `login`, optional `kind` ("user" or "team") and optional `requested` (false takes the request back). |
 | "pr.comment" | Nonempty Markdown `body`. |
 | "pr.review" | `verdict` ("approve", "comment" or "request-changes"), full `headSha` and `body` (optional for approval). |
 | "pr.merge" | `method` ("merge", "squash" or "rebase"), full `headSha` and optional boolean `deleteBranch` (open PRs based on the branch move to the merged PR's base first; if one cannot, the branch stays). |
-| "pr.auto-merge" | `method` and full `headSha` to enable, only `off: true` to disable. |
+| "pr.auto-merge" | `method` and full `headSha` to turn it on, only `on: false` to turn it off. |
 
 These three need the commit the user saw when they started: `commit.sha` of
 "pr.detail", whose checks and commits are of it. Not `pullRequest.head.sha`: after a push

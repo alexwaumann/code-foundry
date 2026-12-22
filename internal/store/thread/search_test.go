@@ -111,13 +111,16 @@ func TestSearchScopes(t *testing.T) {
 	}{
 		{"the user's threads: top-level, archived, orphans", SearchQuery{Query: "needle"},
 			[]string{"Archived:Archived-u", "Orphan:Orphan-u", "Other:Other-u", "Top:Top-u"}},
-		{"hidden children", SearchQuery{Query: "needle", Children: true},
+		{"hidden children", SearchQuery{Query: "needle", Children: SearchInclude},
 			[]string{"Archived:Archived-u", "Child:Child-u", "Orphan:Orphan-u", "Other:Other-u", "Top:Top-u"}},
-		{"plugins' threads", SearchQuery{Query: "needle", Owned: true},
+		{"plugins' threads", SearchQuery{Query: "needle", Owned: SearchInclude},
 			[]string{"Archived:Archived-u", "Orphan:Orphan-u", "Other:Other-u", "Owned:Owned-u", "Top:Top-u"}},
-		{"subagents", SearchQuery{Query: "needle", Subagents: true},
+		{"subagents", SearchQuery{Query: "needle", Subagents: SearchInclude},
 			[]string{"Archived:Archived-u", "Orphan:Orphan-u", "Other:Other-u", "Top:Top-u", "Top:top-sub"}},
-		{"everything", SearchQuery{Query: "needle", Children: true, Owned: true, Subagents: true},
+		{"hidden children only", SearchQuery{Query: "needle", Children: SearchOnly}, []string{"Child:Child-u"}},
+		{"plugins' threads only", SearchQuery{Query: "needle", Owned: SearchOnly}, []string{"Owned:Owned-u"}},
+		{"subagents only", SearchQuery{Query: "needle", Subagents: SearchOnly}, []string{"Top:top-sub"}},
+		{"everything", SearchQuery{Query: "needle", Children: SearchInclude, Owned: SearchInclude, Subagents: SearchInclude},
 			[]string{"Archived:Archived-u", "Child:Child-u", "Orphan:Orphan-u", "Other:Other-u", "Owned:Owned-u", "Top:Top-u", "Top:top-sub"}},
 		{"a project by name", SearchQuery{Query: "needle", ProjectIDs: []string{"api"}}, []string{"Other:Other-u"}},
 		{"a project by id", SearchQuery{Query: "needle", ProjectIDs: []string{"r1"}},
@@ -138,7 +141,7 @@ func TestSearchScopes(t *testing.T) {
 		want []string
 	}{
 		{SearchQuery{Query: "h"}, []string{"Archived", "Orphan", "Other"}},
-		{SearchQuery{Query: "h", Children: true}, []string{"Archived", "Child", "Orphan", "Other"}},
+		{SearchQuery{Query: "h", Children: SearchInclude}, []string{"Archived", "Child", "Orphan", "Other"}},
 	} {
 		var names []string
 		for _, n := range e.search(tt.q).Threads {
@@ -384,7 +387,7 @@ func TestSearchForkOfAHiddenChild(t *testing.T) {
 	if got := hitsOf(e.search(SearchQuery{Query: "needle"})); !slices.Equal(got, []string{"Taken over:u1"}) {
 		t.Errorf("default scope: %q", got)
 	}
-	if got := hitsOf(e.search(SearchQuery{Query: "needle", Children: true})); !slices.Equal(got, []string{"Child:u1"}) {
+	if got := hitsOf(e.search(SearchQuery{Query: "needle", Children: SearchInclude})); !slices.Equal(got, []string{"Child:u1"}) {
 		t.Errorf("with children: %q", got)
 	}
 }
@@ -675,11 +678,11 @@ func TestSearchCapCountsScopeOnly(t *testing.T) {
 	if got := hitsOf(res); res.Truncated || !slices.Equal(got, []string{"Top:own"}) {
 		t.Errorf("default scope: %q, truncated %v; want own, not truncated", got, res.Truncated)
 	}
-	res = e.search(SearchQuery{Query: "needle", Subagents: true})
+	res = e.search(SearchQuery{Query: "needle", Subagents: SearchInclude})
 	if got := sortedHits(res); !res.Truncated || !slices.Equal(got, []string{"Top:sub1", "Top:sub2"}) {
 		t.Errorf("with subagents: %q, truncated %v; want the two newest in scope, truncated", got, res.Truncated)
 	}
-	res = e.search(SearchQuery{Query: "needle", Children: true})
+	res = e.search(SearchQuery{Query: "needle", Children: SearchInclude})
 	if got := sortedHits(res); !res.Truncated || !slices.Equal(got, []string{"Child:c1", "Child:c2"}) {
 		t.Errorf("with children: %q, truncated %v; want the child's two, truncated", got, res.Truncated)
 	}

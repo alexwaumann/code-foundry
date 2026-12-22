@@ -16,7 +16,7 @@
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import { timestampDate, timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { MessageOrigin, ThreadItemRole, ThreadRequestState, type ListThreadItemsRequest, type ThreadItemSchema } from "../src/gen/codefoundry/v1/thread_pb";
-import { SearchSpeaker, type SearchThreadsRequest, type SearchThreadsResponseSchema } from "../src/gen/codefoundry/v1/thread_search_pb";
+import { SearchInclude, SearchSpeaker, type SearchThreadsRequest, type SearchThreadsResponseSchema } from "../src/gen/codefoundry/v1/thread_search_pb";
 import { CommandError } from "./errors";
 import { promptText } from "./prompts";
 import type { World } from "./world";
@@ -196,9 +196,11 @@ export function searchThreads(world: World, req: SearchThreadsRequest): SearchRe
   const namesOnly = terms.every((t) => Array.from(t).length < 3);
   const limit = Math.min(req.limit > 0 ? req.limit : DEFAULT_LIMIT, MAX_LIMIT);
   const perThread = Math.min(req.perThread > 0 ? req.perThread : DEFAULT_PER_THREAD, limit);
-  const scope = [...world.threads.values()].filter((t) => !t.owner && world.inSidebar(t));
+  // SearchScope.has: whether the search takes what is (or is not) of the kind.
+  const takes = (is: boolean, kind: SearchInclude) => (is ? req.include.includes(kind) || req.only.includes(kind) : !req.only.includes(kind));
+  const scope = [...world.threads.values()].filter((t) => takes(!!t.owner, SearchInclude.OWNED) && takes(!world.inSidebar(t), SearchInclude.CHILDREN));
 
-  const threads = scope
+  const threads = (req.only.includes(SearchInclude.SUBAGENTS) ? [] : scope)
     .flatMap((t) => {
       const ranges = matchAll(t.name, terms, sensitive);
       return ranges ? [{ t, ranges }] : [];
@@ -215,7 +217,7 @@ export function searchThreads(world: World, req: SearchThreadsRequest): SearchRe
     for (const t of scope) {
       for (const it of world.logs.snapshotValue(t.id).items) {
         const doc = indexed(it);
-        if (!doc) continue;
+        if (!doc || !takes(!!it.parentToolUseId, SearchInclude.SUBAGENTS)) continue;
         const ranges = matchAll(doc.text, terms, sensitive);
         if (!ranges) continue;
         const f: Found = { t, it, ...doc, ranges, tier: tier(doc.text, terms, sensitive) };

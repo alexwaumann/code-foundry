@@ -44,7 +44,7 @@ func threadPrompts(r *Registry, b PromptsBackend) Command {
 			// Every thread's if left out, as the read: a default from the caller's thread could not be
 			// undone by a page in a thread's tab.
 			{Name: "id", Type: String, ID: ThreadID, Description: "Only this thread's" + IDHelp + " (default: every thread's)"},
-			{Name: "projects", Type: String, Repeatable: true, Description: "Comma-separated projects (id, name, or a path inside one) " +
+			{Name: "projects", Type: String, Repeatable: true, Description: "Projects (id, name, or a path inside one) " +
 				"whose threads' prompts to list, instead of one thread's"},
 			{Name: "query", Type: String, Description: "Only prompts containing this text (case-insensitive)"},
 			{Name: "limit", Type: Int, Default: "50", Description: "At most this many prompts (at most 200)"},

@@ -1034,6 +1034,10 @@ IgnoredFiles.More bool `json:"more"`
 IgnoredFiles.TextError string `json:"textError,omitempty"`
 IgnoredFiles.TextFiles int `json:"textFiles"`
 IgnoredFiles.TextFilesCapped bool `json:"textFilesCapped"`
+type Inclusion string
+Inclusion has "include"
+Inclusion has "only"
+func (Inclusion) Values() []string
 type InferredFile struct
 InferredFile.Checkout string `json:"checkout"`
 InferredFile.Ignored bool `json:"ignored"`
@@ -1278,7 +1282,7 @@ type PRAutoMergeArgs struct
 PRAutoMergeArgs embeds PullRequestTarget
 PRAutoMergeArgs.HeadSHA string `json:"headSha,omitempty"`
 PRAutoMergeArgs.Method MergeMethod `json:"method,omitempty"`
-PRAutoMergeArgs.Off bool `json:"off,omitempty"`
+PRAutoMergeArgs.On *bool `json:"on,omitempty"`
 type PRBranchArgs struct
 PRBranchArgs.Branch string `json:"branch"`
 PRBranchArgs.Repo string `json:"repo"`
@@ -2441,18 +2445,17 @@ ThreadFailure.Error string `json:"error"`
 ThreadFailure.ID string `json:"id"`
 type ThreadFilter struct
 ThreadFilter.All bool `json:"all,omitempty"`
-ThreadFilter.Archived bool `json:"archived,omitempty"`
+ThreadFilter.Archived Inclusion `json:"archived,omitempty"`
 ThreadFilter.CreatedBy string `json:"createdBy,omitempty"`
 ThreadFilter.DescendantsOf string `json:"descendantsOf,omitempty"`
 ThreadFilter.IDs []string `json:"ids,omitempty"`
-ThreadFilter.Label string `json:"label,omitempty"`
+ThreadFilter.Labels []string `json:"labels,omitempty"`
 ThreadFilter.Limit *int32 `json:"limit,omitempty"`
-ThreadFilter.OnlyArchived bool `json:"onlyArchived,omitempty"`
 ThreadFilter.Pinned *bool `json:"pinned,omitempty"`
 ThreadFilter.Plugin string `json:"plugin,omitempty"`
 ThreadFilter.Project string `json:"project,omitempty"`
-ThreadFilter.Resident bool `json:"resident,omitempty"`
-ThreadFilter.Sidebar bool `json:"sidebar,omitempty"`
+ThreadFilter.Resident Inclusion `json:"resident,omitempty"`
+ThreadFilter.Sidebar *bool `json:"sidebar,omitempty"`
 ThreadFilter.Snoozed *bool `json:"snoozed,omitempty"`
 ThreadFilter.State ThreadState `json:"state,omitempty"`
 ThreadFilter.Status ThreadStatus `json:"status,omitempty"`
@@ -2593,13 +2596,13 @@ ThreadRetry.ErrorStatus int32 `json:"errorStatus,omitempty"`
 ThreadRetry.MaxRetries int32 `json:"maxRetries"`
 ThreadRetry.RetryAt time.Time `json:"retryAt,omitzero"`
 type ThreadSearchArgs struct
-ThreadSearchArgs.Children bool `json:"children,omitempty"`
+ThreadSearchArgs.Children Inclusion `json:"children,omitempty"`
 ThreadSearchArgs.Limit *int32 `json:"limit,omitempty" min:"1"`
-ThreadSearchArgs.Owned bool `json:"owned,omitempty"`
+ThreadSearchArgs.Owned Inclusion `json:"owned,omitempty"`
 ThreadSearchArgs.PerThread *int32 `json:"perThread,omitempty" min:"1"`
 ThreadSearchArgs.Projects []string `json:"projects,omitempty"`
 ThreadSearchArgs.Query string `json:"query"`
-ThreadSearchArgs.Subagents bool `json:"subagents,omitempty"`
+ThreadSearchArgs.Subagents Inclusion `json:"subagents,omitempty"`
 type ThreadSearchResult struct
 ThreadSearchResult.CaseSensitive bool `json:"caseSensitive,omitempty"`
 ThreadSearchResult.Groups ThreadHitGroups `json:"groups"`

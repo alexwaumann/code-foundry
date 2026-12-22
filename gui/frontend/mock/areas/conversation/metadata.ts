@@ -235,10 +235,11 @@ function threadReports(world: World, a: Record<string, string>): { rows: Record<
   if (by && by !== "user") by = resolveId("thread", by, [...world.threads.keys()]);
   // all here only adds the archived and removed threads: ThreadFilter.all would also drop created-by and labels.
   const listed = list(world, {
-    includeArchived: a.archived === "true" || a.all === "true",
+    includeArchived: !!a.archived || a.all === "true",
+    onlyArchived: a.archived === "only",
     includeRemoved: a.all === "true",
     createdBy: by,
-    labels: (a.label ?? "").split(",").map((l) => trimSpace(l)).filter(Boolean),
+    labels: (a.labels ?? "").split(/[,\n]/).map((l) => trimSpace(l)).filter(Boolean),
     descendantsOf: a["descendants-of"] ?? "",
   });
   const rows: Record<string, unknown>[] = listed.threads.map(({ s: t, depth }) => {
@@ -305,7 +306,7 @@ const STALE_NOTE = "(report predates its last message)";
 /** formatThreadReports: aligned rows, the data under each with full, a subtree with costs and a total line. */
 function formatThreadReports(reports: Record<string, unknown>[], f: { archived: boolean; all: boolean; tree: boolean }, full: boolean): string {
   if (reports.length === 0) {
-    if (!f.archived) return "no threads (archived threads are left out; --archived includes them)";
+    if (!f.archived) return "no threads (archived threads are left out; --archived include adds them)";
     if (!f.all) return "no threads (removed threads are left out; --all includes them)";
     return "no threads";
   }
@@ -384,7 +385,7 @@ export function metadataCommands(world: World): CommandEntry[] {
         const limit = Number(a.limit || "0");
         if (limit < 0) throw new CommandError("invalid", `limit must be 0 (no limit) or more, not ${String(limit)}`);
         const { rows, total } = threadReports(world, a), more = rows.length < total;
-        const f = { archived: a.archived === "true" || a.all === "true", all: a.all === "true", tree: (a["descendants-of"] ?? "") !== "" };
+        const f = { archived: !!a.archived || a.all === "true", all: a.all === "true", tree: (a["descendants-of"] ?? "") !== "" };
         const text = formatThreadReports(rows, f, a.full === "true") + (more ? `\n(the ${String(rows.length)} most recently active of ${String(total)}; a larger --limit lists more)` : "");
         return plainResult(text, { items: rows.map(reportedThread), more, total });
       },

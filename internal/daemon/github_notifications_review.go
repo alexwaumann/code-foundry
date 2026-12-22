@@ -17,7 +17,7 @@ import (
 // request's review thread. "Review requested" and "Review again" follow it:
 //
 //   - no review thread: Open PR and Review in new thread (pr.task review-request
-//     --no-clone, focused: a worktree on the head branch and the review link);
+//     --clone=false, focused: a worktree on the head branch and the review link);
 //   - a review thread that has not taken the push: the card names it, Open PR and
 //     Re-review in same thread (pr.task review-request --thread <id>, no focus);
 //   - a review thread took the push (its recorded head is the head now): no card, and an
@@ -109,9 +109,9 @@ func reviewActions(p gh.PullRequest, st ghReviewState, onlyOpen bool) (string, [
 	case st.Latest != "":
 		return st.Latest, []notification.ActionSpec{openAction(p), reviewTaskAction(labelReviewSame, p, map[string]string{"thread": st.Latest})}
 	}
-	// --no-clone: from the bell a repository no project is a clone of gets a thread with
+	// --clone=false: from the bell a repository no project is a clone of gets a thread with
 	// no project, not a clone (the pull request page's button clones).
-	return "", []notification.ActionSpec{openAction(p), reviewTaskAction(labelReviewNew, p, map[string]string{"no-clone": "true"})}
+	return "", []notification.ActionSpec{openAction(p), reviewTaskAction(labelReviewNew, p, map[string]string{"clone": "false"})}
 }
 
 // reviewTaken reports whether pr's review cards are known to be gone because a review

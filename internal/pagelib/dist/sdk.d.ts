@@ -520,9 +520,9 @@ declare module "@cf/view" {
       body: string;
   });
   type AutoMergeArgs = {
-      off: true;
+      on: false;
   } | {
-      off?: false;
+      on?: true;
       method: MergeMethod;
       headSha: string;
   };
@@ -1366,7 +1366,7 @@ declare module "@cf/view" {
           {
               /** The paths of checkouts, as git.worktrees gives them, up to 16. One that is gone is passed over. */
               checkouts?: string[];
-              /** Also those in the home folder. */
+              /** Those in the home folder, by themselves or beside the checkouts'. */
               user?: boolean;
           },
           CheckoutSkillList
@@ -1816,7 +1816,7 @@ declare module "@cf/view" {
       /** The user's pull requests, the reviews asked of them and their recent activity. Each poll moves fetchedAt and projectsFetchedAt, so a watch of all of it gets every row again about once a minute. One that selects the lists without the times hears only when a row changed. */
       "pr.dashboard": [
           {
-              /** Also the pull requests of the user's projects, by anyone. */
+              /** Fill in projects: the pull requests of the user's projects, by anyone. */
               projects?: boolean;
           },
           Dashboard
@@ -2130,12 +2130,12 @@ declare module "@cf/view" {
               query: string;
               /** Only threads that work in one of these projects, by id or name. */
               projects?: string[];
-              /** Also in threads that another thread made. */
-              children?: boolean;
-              /** Also in what subagents said. */
-              subagents?: boolean;
-              /** Also in threads that a plugin keeps for itself. */
-              owned?: boolean;
+              /** Threads that another thread made are not searched otherwise. */
+              children?: Inclusion;
+              /** What subagents said is not searched otherwise. */
+              subagents?: Inclusion;
+              /** Threads that a plugin keeps for itself are not searched otherwise. */
+              owned?: Inclusion;
               /** At most this many hits in all, and this many names, up to 500. 50 if left out. */
               limit?: number;
               /** At most this many hits of one thread. 5 if left out. */
@@ -2294,15 +2294,16 @@ declare module "@cf/view" {
           },
           null
       ];
-      /** Merges the pull request once its requirements are met, or stops waiting with off. The result waits for the page's watches of pr.branch, pr.dashboard, pr.detail, pr.get. */
+      /** Merges the pull request once its requirements are met, or stops waiting with on: false. The result waits for the page's watches of pr.branch, pr.dashboard, pr.detail, pr.get. */
       "pr.auto-merge": [
           {
               /** owner/name */
               repo: string;
               number: number;
-              off?: boolean;
+              /** false: turn it off. true if left out. */
+              on?: boolean;
               method?: MergeMethod;
-              /** Needed unless off: as pr.merge's. */
+              /** Needed to turn it on: as pr.merge's. */
               headSha?: string;
           },
           null
@@ -2405,7 +2406,7 @@ declare module "@cf/view" {
               number: number;
               login: string;
               kind?: ReviewerKind;
-              /** False takes the request back. */
+              /** false: take the request back. true if left out. */
               requested?: boolean;
           },
           null
@@ -6092,10 +6093,8 @@ declare module "@cf/view" {
       ids?: string[];
       /** Every thread: the archived ones, the app's own agents and those plugins keep for themselves too. The other arguments still choose among them. */
       all?: boolean;
-      /** Also the archived ones. */
-      archived?: boolean;
-      /** Only the archived ones. */
-      onlyArchived?: boolean;
+      /** Archived threads are left out otherwise. */
+      archived?: Inclusion;
       /** true: only those that are snoozed or saved for later. false: only the others. */
       snoozed?: boolean;
       /** true: only the pinned ones. false: only the others. */
@@ -6106,9 +6105,9 @@ declare module "@cf/view" {
       project?: string;
       /** An id or a name. */
       workspace?: string;
-      /** Labels separated by commas: the threads that have them all. */
-      label?: string;
-      /** Only those the app's sidebar can list: not one that another thread made, for as long as that other thread is there. */
+      /** Only the threads that have all of these. */
+      labels?: string[];
+      /** true: only those the app's sidebar can list, so not one that another thread made, for as long as that other thread is there. false: only the others. */
       sidebar?: boolean;
       /** Only those that the thread with this id made. user: only those that no thread made. */
       createdBy?: string;
@@ -6116,11 +6115,16 @@ declare module "@cf/view" {
       descendantsOf?: string;
       /** Only the threads that the plugin of this name keeps for itself, or those of every plugin for *. */
       plugin?: string;
-      /** Also the app's own agents, such as Ember. */
-      resident?: boolean;
+      /** The app's own agents, such as Ember, are left out otherwise. */
+      resident?: Inclusion;
       /** At most this many, the most recently active. 50 if left out. */
       limit?: number;
   }
+  /**
+   * Inclusion asks a list for what it leaves out when it is not asked. include: those too. only:
+   * those and no others.
+   */
+  export type Inclusion = "include" | "only";
   /** ThreadListResult is thread.list's result. */
   export interface ThreadListResult {
       items: ThreadSummary[];

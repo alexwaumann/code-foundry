@@ -271,16 +271,17 @@ func TestThreadListFilter(t *testing.T) {
 	for raw, want := range map[string]thread.ListOptions{
 		`{}`: {Limit: 50},
 		// A page's "All".
-		`{"status":"","state":"","project":"","workspace":"","label":"","ids":[],"createdBy":""}`: {Limit: 50, IDs: []string{}},
-		`{"archived":true,"status":"attention","state":"closing","project":" p-1 ","workspace":" w-1 ","label":"a, ,b ","limit":3}`: {
+		`{"status":"","state":"","project":"","workspace":"","archived":"","resident":"","labels":[],"ids":[],"createdBy":""}`: {Limit: 50, IDs: []string{}, Labels: []string{}},
+		`{"archived":"include","status":"attention","state":"closing","project":" p-1 ","workspace":" w-1 ","labels":["a","b"],"sidebar":false,"limit":3}`: {
 			IncludeArchived: true, Status: thread.StatusNeedsAttention, State: thread.StateClosing,
-			Project: "p-1", Workspace: "w-1", Labels: []string{"a", "b"}, Limit: 3,
+			Project: "p-1", Workspace: "w-1", Labels: []string{"a", "b"}, Sidebar: &no, Limit: 3,
 		},
-		`{"ids":["s-1","s-2"],"onlyArchived":true,"snoozed":false,"pinned":true,"sidebar":true,"createdBy":" user ","descendantsOf":" s-3 ","plugin":"*","resident":true}`: {
-			IDs: []string{"s-1", "s-2"}, OnlyArchived: true, Snoozed: &no, Pinned: &yes, Sidebar: true, CreatedBy: thread.CreatedByUser, DescendantsOf: "s-3",
+		`{"ids":["s-1","s-2"],"archived":"only","snoozed":false,"pinned":true,"sidebar":true,"createdBy":" user ","descendantsOf":" s-3 ","plugin":"*","resident":"include"}`: {
+			IDs: []string{"s-1", "s-2"}, OnlyArchived: true, Snoozed: &no, Pinned: &yes, Sidebar: &yes, CreatedBy: thread.CreatedByUser, DescendantsOf: "s-3",
 			Owner: "plugin:", IncludeResident: true, Limit: 50,
 		},
-		`{"plugin":"ci"}`: {Owner: "plugin:ci", Limit: 50},
+		`{"plugin":"ci"}`:     {Owner: "plugin:ci", Limit: 50},
+		`{"resident":"only"}`: {OnlyResident: true, Limit: 50},
 	} {
 		if got := m.ReadArtifactResource(t.Context(), "thread.list", raw); got.Err != nil || string(got.Data) != `{"items":[],"more":false,"total":0,"depths":[]}` {
 			t.Errorf("%s: %s %v", raw, got.Data, got.Err)

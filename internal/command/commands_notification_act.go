@@ -50,7 +50,7 @@ var notificationActionCalls = map[notification.ActionKind]notificationActionCall
 // (Restart is plugin.restart, Open plugins is view.settings --page plugins), its GitHub
 // ones (Open PR is view.open.pr --repo --number --focus, the pull request's tab of no
 // thread; Review in new thread and Re-review in same thread are pr.task review-request,
-// --no-clone or --thread), its notices about the app (Open settings is view.settings --setting) and its
+// --clone=false or --thread), its notices about the app (Open settings is view.settings --setting) and its
 // auto-tidy ones (Open settings is view.settings --page general). No plugin can post as one
 // (the daemon refuses a plugin by that name), and notification.post posts as SourceCommand,
 // which may not carry command actions at all.

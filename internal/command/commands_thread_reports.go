@@ -74,10 +74,10 @@ func RegisterThreadReports(r *Registry, b ThreadBackend) error {
 		NoKeybinding: true,
 		Args: []ArgSpec{
 			{Name: "created-by", Type: String, Description: "Only threads created by this thread (id or suffix); user: by the user"},
-			{Name: "label", Type: String, Description: "Comma-separated labels, all required"},
+			{Name: "labels", Type: String, Repeatable: true, Description: "Only threads carrying all of these labels"},
 			{Name: "status", Type: Enum, Enum: ThreadReportsStatuses, Description: "Only threads with this report; none: not reported"},
-			{Name: "archived", Type: Bool, Description: "Include archived threads"},
-			{Name: "all", Type: Bool, Description: "Archived and removed too"},
+			inclusionArg("archived", "Archived threads, else left out"),
+			{Name: "all", Type: Bool, Description: "Every thread, archived and removed ones too"},
 			{Name: "full", Type: Bool, Description: "Print each report's JSON data"},
 			{Name: "limit", Type: Int, Description: "At most this many, most recently active first (0: all)"},
 			descendantsArg("only it and the threads below it, as a tree (each lead before its workers) with costs and a total line"),
@@ -93,8 +93,8 @@ func RegisterThreadReports(r *Registry, b ThreadBackend) error {
 			}
 			// all here only adds the archived and removed threads: ThreadFilter.all would
 			// also drop created-by and labels, which this command is for.
-			f := &v1.ThreadFilter{IncludeArchived: a.Bool("archived") || a.Bool("all"), IncludeRemoved: a.Bool("all"), CreatedBy: by,
-				Labels: splitList(a.String("label")), DescendantsOf: a.String("descendants-of")}
+			f := &v1.ThreadFilter{IncludeArchived: a.String("archived") != "" || a.Bool("all"), OnlyArchived: a.String("archived") == "only", IncludeRemoved: a.Bool("all"), CreatedBy: by,
+				Labels: splitList(a.String("labels")), DescendantsOf: a.String("descendants-of")}
 			res, err := b.List(ctx, connect.NewRequest(&v1.ListThreadsRequest{Filter: f}))
 			if err != nil {
 				return Result{}, err
@@ -165,7 +165,7 @@ func threadReport(s *v1.Thread) ReportedThread {
 func formatThreadReports(reports []ReportedThread, f *v1.ThreadFilter, full bool) string {
 	if len(reports) == 0 {
 		if !f.GetIncludeArchived() {
-			return "no threads (archived threads are left out; --archived includes them)"
+			return "no threads (archived threads are left out; --archived include adds them)"
 		}
 		if !f.GetIncludeRemoved() {
 			return "no threads (removed threads are left out; --all includes them)"

@@ -169,7 +169,7 @@ type IgnoredFile struct {
 // CheckoutSkillsArgs are checkout.skills's.
 type CheckoutSkillsArgs struct {
 	Checkouts []string `json:"checkouts,omitempty" doc:"The paths of checkouts, as git.worktrees gives them, up to 16. One that is gone is passed over."`
-	User      bool     `json:"user,omitempty" doc:"Also those in the home folder."`
+	User      bool     `json:"user,omitempty" doc:"Those in the home folder, by themselves or beside the checkouts'."`
 }
 
 // CheckoutSkillList is checkout.skills's result.

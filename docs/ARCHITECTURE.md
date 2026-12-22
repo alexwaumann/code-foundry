@@ -941,7 +941,7 @@ reason, so the layout glue closes the thread's tabs first (§14). A snooze remov
   its id; threads from before the index are backfilled at startup in the background.
   `ThreadService.Search` (`thread.search`): smart case, all words, names only under three
   characters; the user's threads by default (the sidebar's, archived included), wider with
-  include flags; a hit goes to the oldest thread in scope holding the item; at most the
+  `include`, or only what it leaves out with `only`; a hit goes to the oldest thread in scope holding the item; at most the
   5,000 most recently indexed matches are read (`docs/notes/search-3-index.md`).
 * **Hidden children** (`sidebar.go`): a thread another thread created is its creator's to
   manage and is not shown in the sidebar while its creator exists (removed, not
@@ -2539,6 +2539,16 @@ after it needs the next major version.
   a call without the flag toggles, where a verb toggles at all. So one yes/no is one flag, never two
   for its two sides (`flag-pair`): with `--close` beside `--open`, nobody can guess what
   `--open=false` does.
+* **A yes/no is named for its yes** (`flag-negative`): `--on=false`, `--clone=false` and
+  `--requested=false`, not `--off`, `--no-clone` or `--withdraw`. `--no-project` beside `--project`
+  is another matter: it chooses none, where the other names one.
+* **A filter means one thing in every list** (`filter`). A yes/no asks what its name asks: `pinned`,
+  `snoozed` and `sidebar` give with true only those that are, with false only the others, and without
+  it both. What a list leaves out by itself is no yes/no, since true reads as "these too" and as "only
+  these", and a wrong guess was a wrong answer and no error: `archived`, `resident` and the like take
+  `include` or `only` (`pageapi.Inclusion`). `all` leaves nothing out. Several of something are a
+  list (`labels`), on a command line a flag that is given more than once or with commas between. An
+  empty list is `""` where one is set, and no word stands for it (`empty-word`).
 * **The thing acted on comes first**, then what is done to it: `space rename <space> <name>`
   (`thing-first`). A thread's verbs take theirs as `--id`, since it is mostly the caller's own.
 * **What a verb starts, another verb ends** (`thread.snooze`, `thread.unsnooze`), and one alone: no

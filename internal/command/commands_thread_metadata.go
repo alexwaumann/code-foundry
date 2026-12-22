@@ -229,7 +229,7 @@ func threadLabelCmd(b ThreadBackend, idArg ArgSpec) Command {
 		Args: []ArgSpec{
 			idArg,
 			{Name: "add", Type: String, Positional: true, Description: "Comma-separated labels to add"},
-			{Name: "remove", Type: String, Description: "Comma-separated labels to remove"},
+			{Name: "remove", Type: String, Repeatable: true, Description: "Labels to remove"},
 			{Name: "clear", Type: Bool, Description: "Remove every label first"},
 		},
 		When: hasThread,

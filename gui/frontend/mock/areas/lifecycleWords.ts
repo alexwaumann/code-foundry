@@ -448,7 +448,7 @@ export interface ListShape {
 export function formatThreadList(threads: Thread[], removed: RemovedThread[], projects: readonly PlaceProject[], workspaces: Record<string, string>, names: Map<string, string>, f: ListShape, now: Date): string {
   if (threads.length === 0 && removed.length === 0) {
     if (f.owner) return "no threads";
-    if (!f.all && !f.includeArchived) return "no threads (archived threads are left out; --archived includes them)";
+    if (!f.all && !f.includeArchived) return "no threads (archived threads are left out; --archived include adds them)";
     return "no threads";
   }
   const tree = f.descendantsOf !== "";

@@ -1014,6 +1014,8 @@ message ThreadFilter {
   string archive_cascade_of = 13;
   // Also list resident threads (Thread.kind RESIDENT); all lists them too.
   bool include_resident = 14;
+  // Only archived threads.
+  bool only_archived = 15;
 }
 
 message ListThreadsResponse {

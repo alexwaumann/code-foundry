@@ -40,7 +40,7 @@ var (
 	// PRMerge is pr.merge.
 	PRMerge = action[PRMergeArgs, *MergeOutcome]("pr.merge", AnyPage, changes("pr.branch", "pr.dashboard", "pr.detail", "pr.get", "repo.activity"), "Merges the pull request if its head is still the commit shown.")
 	// PRAutoMerge is pr.auto-merge.
-	PRAutoMerge = action[PRAutoMergeArgs, None]("pr.auto-merge", AnyPage, changes("pr.branch", "pr.dashboard", "pr.detail", "pr.get"), "Merges the pull request once its requirements are met, or stops waiting with off.")
+	PRAutoMerge = action[PRAutoMergeArgs, None]("pr.auto-merge", AnyPage, changes("pr.branch", "pr.dashboard", "pr.detail", "pr.get"), "Merges the pull request once its requirements are met, or stops waiting with on: false.")
 	// PRReview is pr.review.
 	PRReview = action[PRReviewArgs, *ReviewOutcome]("pr.review", AnyPage, changes("pr.branch", "pr.dashboard", "pr.detail", "pr.get", "pr.reviewers"), "Submits a review. Only an approval may leave the body out.")
 	// PRReviewRequest is pr.review.request.
@@ -90,7 +90,7 @@ type PullRequestRevision struct {
 
 // PRDashboardArgs are pr.dashboard's.
 type PRDashboardArgs struct {
-	Projects bool `json:"projects,omitempty" doc:"Also the pull requests of the user's projects, by anyone."`
+	Projects bool `json:"projects,omitempty" doc:"Fill in projects: the pull requests of the user's projects, by anyone."`
 }
 
 // PRBranchArgs are pr.branch's.
@@ -140,12 +140,12 @@ type PRMergeArgs struct {
 	DeleteBranch bool        `json:"deleteBranch,omitempty"`
 }
 
-// PRAutoMergeArgs are pr.auto-merge's: off alone, or a method and the head commit.
+// PRAutoMergeArgs are pr.auto-merge's: on: false alone, or a method and the head commit.
 type PRAutoMergeArgs struct {
 	PullRequestTarget
-	Off     bool        `json:"off,omitempty"`
+	On      *bool       `json:"on,omitempty" doc:"false: turn it off. true if left out."`
 	Method  MergeMethod `json:"method,omitempty"`
-	HeadSHA string      `json:"headSha,omitempty" doc:"Needed unless off: as pr.merge's."`
+	HeadSHA string      `json:"headSha,omitempty" doc:"Needed to turn it on: as pr.merge's."`
 }
 
 // PRReviewArgs are pr.review's.
@@ -161,7 +161,7 @@ type PRReviewRequestArgs struct {
 	PullRequestTarget
 	Login     string       `json:"login"`
 	Kind      ReviewerKind `json:"kind,omitempty"`
-	Requested *bool        `json:"requested,omitempty" doc:"False takes the request back."`
+	Requested *bool        `json:"requested,omitempty" doc:"false: take the request back. true if left out."`
 }
 
 // PRCommentArgs are pr.comment's.
