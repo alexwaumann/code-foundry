@@ -152,6 +152,44 @@ describe("dictation.hold", () => {
     });
   });
 
+  it("a second press while the first one's Start is still out gets a session of its own", async () => {
+    // A double tap of the hold key, as the model loads: the first tap's session, once it is
+    // there, must not be the second's and then be stopped as the first's.
+    await hold();
+    composer("c1");
+    const answer = fakeDictation.holdStart();
+    presentDictationHold("press");
+    presentDictationHold("discard");
+    presentDictationHold("press");
+    await vi.waitFor(() => {
+      expect(active()?.phase).toBe("starting");
+    });
+    answer();
+    await listening();
+    expect(fakeDictation.calls).toEqual(["start c1", "stop dict-1 false", "start c1"]);
+    expect(active()?.sessionId).toBe("dict-2");
+    presentDictationHold("release");
+    await idle();
+    expect(fakeDictation.calls.at(-1)).toBe("stop dict-2 true tail");
+  });
+
+  it("a second press given up before the first one's Start answered asks for nothing", async () => {
+    await hold();
+    composer("c1");
+    const answer = fakeDictation.holdStart();
+    for (const phase of ["press", "discard", "press"]) presentDictationHold(phase);
+    await vi.waitFor(() => {
+      expect(active()?.phase).toBe("starting");
+    });
+    presentDictationHold("discard");
+    await idle();
+    answer();
+    await vi.waitFor(() => {
+      expect(fakeDictation.calls).toEqual(["start c1", "stop dict-1 false"]);
+    });
+    expect(active()).toBeNull();
+  });
+
   it("a release while the press still waits on another session's stop leaves nothing listening", async () => {
     const snap = dictationSnap({ state: "listening", session: { id: "cli-1", clientId: "cli", startedAtMs: 1, stopping: false } });
     await hold(snap);

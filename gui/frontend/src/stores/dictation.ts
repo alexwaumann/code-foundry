@@ -398,25 +398,36 @@ async function startFor(clientId: string): Promise<void> {
   openSession(clientId, sessionId);
 }
 
-/** startDictation that gives up when the signal aborts (the request itself is abandoned; the daemon bounds its wait). */
-function startDictationAbortable(clientId: string, signal: AbortSignal): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const onAbort = () => {
+/** A Start given up before it answered, until the session it opened anyway is stopped. */
+let abandonedStart: Promise<void> | null = null;
+
+/**
+ * startDictation that gives up when the signal aborts (the request itself is abandoned; the
+ * daemon bounds its wait). One abandoned before is waited for first: the daemon gives a client
+ * starting again its open session back, so this one would get that session and lose it to its stop.
+ */
+async function startDictationAbortable(clientId: string, signal: AbortSignal): Promise<string> {
+  const aborted = new Promise<never>((_, reject) => {
+    signal.addEventListener("abort", () => {
       reject(new DOMException("aborted", "AbortError"));
-    };
-    signal.addEventListener("abort", onAbort);
-    startDictation(clientId).then(
-      (id) => {
-        signal.removeEventListener("abort", onAbort);
-        if (signal.aborted) void stopDictation(id, false).catch(() => undefined);
-        else resolve(id);
-      },
-      (err: unknown) => {
-        signal.removeEventListener("abort", onAbort);
-        reject(err instanceof Error ? err : new Error(String(err)));
-      },
-    );
+    });
   });
+  if (abandonedStart) await Promise.race([abandonedStart, aborted]);
+  const started = startDictation(clientId);
+  try {
+    return await Promise.race([started, aborted]);
+  } catch (err) {
+    if (signal.aborted) {
+      const settled = started
+        .then((id) => stopDictation(id, false))
+        .catch(() => undefined)
+        .then(() => {
+          if (abandonedStart === settled) abandonedStart = null;
+        });
+      abandonedStart = settled;
+    }
+    throw err;
+  }
 }
 
 /** The mic, the pill and ⌘⇧M: stop when this composer dictates, else start here. */
@@ -497,6 +508,7 @@ export function resetDictationForTests(): void {
   stopSession?.();
   stopSession = null;
   startAbort = null;
+  abandonedStart = null;
   endedWaiters = [];
   targets.clear();
   levelListeners.clear();
