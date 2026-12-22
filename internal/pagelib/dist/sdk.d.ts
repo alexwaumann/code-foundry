@@ -461,7 +461,7 @@ declare module "@cf/view" {
        * the path goes, and with what the page sets. */
       seq: number;
   }
-  /** What a page with the role "pull-request-diff" shows of its pull request. */
+  /** What a page with the role "pr-diff" shows of its pull request. */
   export type PullRequestDiffLocation = Pick<DiffLocation, "path" | "seq">;
   /** What a page can set of its location (setLocation). Null is what a new tab has. Which members a
    * view has is its role's. */
@@ -492,7 +492,7 @@ declare module "@cf/view" {
       /**
        * Which part of the target the app's tab shows, for a page that draws one with a role. "file":
        * a ViewLocation, the line the file was opened at, or null without one. "diff": a DiffLocation.
-       * "pull-request-diff": a PullRequestDiffLocation. It changes while `instance` stays, and the
+       * "pr-diff": a PullRequestDiffLocation. It changes while `instance` stays, and the
        * same object comes back until it does. A page behind another tab hears of the last change once
        * it is in view again, when its reads run. Left out where there is no such tab: in a tab of the
        * plugin's own, and for a page that the CLI draws.
@@ -759,7 +759,7 @@ declare module "@cf/view" {
       rememberDraft(change: Record<string, unknown> | null, instance?: string): Promise<PageResult<null>>;
       /**
        * Set what the app's tab shows, for a page that draws one with a role: on "diff" the two sides
-       * and the file, on "pull-request-diff" the file. It is kept with the tab, across restarts, so a
+       * and the file, on "pr-diff" the file. It is kept with the tab, across restarts, so a
        * page opens again where the user left it. Only the members named change. The page gets the
        * change back as another `location`, once the tab has it. One that the app does not take changes
        * nothing and is an error of the page, in the plugin's log. A page in a tab behind others sets
@@ -783,7 +783,7 @@ declare module "@cf/view" {
        * Runs one of `snapshot.actions` in the page's backend, from a click or a key press. A refusal of
        * the backend is "failed" with its words, which the page has to show: the app does not.
        */
-      act(key: string): Promise<PageResult<null>>;
+      act(name: string): Promise<PageResult<null>>;
   }
   export const view: ViewClient;
   /** Returns null until the host delivers the first snapshot. */
@@ -3936,13 +3936,18 @@ declare module "@cf/view" {
       pathPrepend: string[];
       /** Folders that Claude may work in as well. */
       addDirs: string[];
-      /** The ids of the projects whose threads get it. Empty for all. */
-      projects: string[];
-      /** Threads without a project get it as well. */
-      noProject?: boolean;
+      /** The threads that get it. Left out when every thread does, with or without a project. */
+      scope?: PluginEnvironmentScope;
       /** What was refused, and why. */
       issues: string[];
       updatedAt?: string;
+  }
+  /** PluginEnvironmentScope is exactly the threads that get what a plugin adds. */
+  export interface PluginEnvironmentScope {
+      /** The ids of the projects whose threads get it. */
+      projects: string[];
+      /** Threads without a project get it. */
+      noProject?: boolean;
   }
   /** PluginDetails is an installed plugin. */
   export interface PluginDetails {
@@ -3993,8 +3998,6 @@ declare module "@cf/view" {
       devBuild?: PluginDevBuild;
       /** Of the plugin SDK that it was built with, as it said when it started. Left out until it ran. */
       protocol?: number;
-      /** Of the plugin SDK, as it said when it started. */
-      capabilities: string[];
       /** The oldest Code Foundry it runs on. */
       minHostVersion?: string;
       /** Its tabs go on while they are hidden. */
@@ -4015,7 +4018,7 @@ declare module "@cf/view" {
    * PluginMenu is a menu of the app's that offers plugins' commands for what it belongs to: a
    * thread's (its header's, its tab's and its sidebar row's) or a pull request's.
    */
-  export type PluginMenu = "thread" | "pull-request";
+  export type PluginMenu = "thread" | "pr";
   /** PluginSurface is a tab or a page that a plugin adds. */
   export interface PluginSurface {
       id: string;
@@ -4023,7 +4026,6 @@ declare module "@cf/view" {
       icon?: string;
       /** What each is about. */
       scope: PluginScope;
-      placements: PluginPlacement[];
       /** The condition under which it is offered. */
       when?: string;
       /** The command that opens it. */
@@ -4035,21 +4037,15 @@ declare module "@cf/view" {
   }
   /** PluginScope is what one tab or page of a plugin is about. */
   export type PluginScope = "global" | "thread" | "project" | "worktree" | "pr" | "item" | "file";
-  /** PluginPlacement is where a plugin's page is offered. */
-  export type PluginPlacement = "panel";
   /** PluginWake is an event of a plugin that a thread can wait for. */
   export interface PluginWake {
       name: string;
       title: string;
       description?: string;
-      /** What each is about. */
-      scope: PluginWakeScope;
       args: PluginWakeArg[];
       /** The shortest command that waits for it. */
       subscribeLine: string;
   }
-  /** PluginWakeScope is what one subscription to a plugin's event is about. */
-  export type PluginWakeScope = "global" | "thread" | "pr" | "project";
   /** PluginWakeArg is an argument of such an event. */
   export interface PluginWakeArg {
       name: string;
@@ -5710,7 +5706,7 @@ declare module "@cf/view" {
       snoozedAt?: string;
   }
   /** SnoozeEventKind is what sort of thing ends a snooze. */
-  export type SnoozeEventKind = "pull-request" | "plugin";
+  export type SnoozeEventKind = "pr" | "plugin";
   /** ThreadSubscriptionCondition is what has to happen to it. */
   export type ThreadSubscriptionCondition = "settled" | "idle" | "attention" | "error" | "disconnected" | "finished" | "checks-done" | "checks-failed" | "checks-passed" | "review" | "comment" | "review-requested" | "head-pushed" | "merged" | "closed" | "changed" | "fired";
   /** ThreadBackground is what a thread started that its turns do not wait for. */
@@ -6307,7 +6303,7 @@ declare module "@cf/view" {
       lastFiredAt?: string;
   }
   /** ThreadSubscriptionTarget is what kind of thing wakes a thread. */
-  export type ThreadSubscriptionTarget = "thread" | "action-run" | "pull-request" | "plugin" | "timer";
+  export type ThreadSubscriptionTarget = "thread" | "action-run" | "pr" | "plugin" | "timer";
   /**
    * TranscriptPage is thread.transcript's result. It is read both ways, so it has before and
    * after where a list read one way has more and next.

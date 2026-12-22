@@ -44,12 +44,12 @@ func (h *Plugin) PageCredential(ctx context.Context, req *connect.Request[v1.Pag
 	q := req.Msg
 	info, err := h.surfaces.PageCredential(ctx, plugin.PageCredentialRequest{
 		ServiceOrigin: q.ServiceOrigin, FetchURL: q.FetchUrl,
-		Instance: q.Instance, Binding: q.Binding, Key: q.Key, Value: q.Value, ExpectedUpdatedAtMS: q.ExpectedUpdatedAtMs, ExpectedSharingRevision: q.ExpectedSharingRevision,
+		Instance: q.Instance, Binding: q.Binding, Key: q.Key, Value: q.Value, ExpectedUpdatedAtMS: q.ExpectedUpdatedAtMs,
 	})
 	if err != nil {
 		return nil, pluginError(err)
 	}
-	return connect.NewResponse(&v1.PageCredentialResponse{ServiceOrigin: info.ServiceOrigin, HttpStatus: int32(info.Response.Status), StatusText: info.Response.Text, Headers: info.Response.Header, Body: info.Response.Body, Plugin: info.Plugin, BackendAccess: info.BackendAccess, Sharing: info.Sharing, SharingRevision: info.SharingRevision, UpdatedAtMs: info.UpdatedAtMS, MaxBytes: plugin.MaxSecretBytes}), nil
+	return connect.NewResponse(&v1.PageCredentialResponse{ServiceOrigin: info.ServiceOrigin, HttpStatus: int32(info.Response.Status), StatusText: info.Response.Text, Headers: info.Response.Header, Body: info.Response.Body, Plugin: info.Plugin, BackendAccess: info.BackendAccess, UpdatedAtMs: info.UpdatedAtMS, MaxBytes: plugin.MaxSecretBytes}), nil
 }
 
 // PagePreferences reads one page's presentation preferences and what its surface's pages
@@ -94,7 +94,7 @@ func (h *Plugin) RequestPageBackend(ctx context.Context, req *connect.Request[v1
 		return nil, err
 	}
 	msg := req.Msg
-	data, err := h.surfaces.RequestPageBackend(ctx, msg.Binding, pluginsdk.PageRequest{
+	data, err := h.surfaces.RequestPageBackend(ctx, msg.Binding, pluginsdk.SurfaceRequest{
 		Instance: msg.Instance, Version: msg.Version, Name: msg.Name, Input: json.RawMessage(msg.InputJson),
 		Context: plugin.UiContextOf(contextFromProto(msg.Context)),
 	})

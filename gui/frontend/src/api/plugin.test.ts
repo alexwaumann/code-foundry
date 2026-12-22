@@ -58,7 +58,7 @@ describe("mapping", () => {
       };
       const u = toSurfaceUpdateView(create(SurfaceUpdateSchema, { update: { case: "view", value: {
         instance: "app/board/global", version: BigInt(n), preferencesId: "binding",
-        pageJson: JSON.stringify({ key: "board", title: "Board", model: n, actions: [{ key: String(n), label: "Next" }] }),
+        pageJson: JSON.stringify({ key: "board", title: "Board", model: n, actions: [{ name: String(n), label: "Next" }] }),
         ...(pageAssets && { pageAssets }),
       } } }), previous);
       return u && u !== HEARTBEAT && u.kind === "view" ? u.page ?? undefined : undefined;

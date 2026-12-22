@@ -21,11 +21,11 @@ type requestSurface struct {
 }
 
 func newRequestSurface(_ context.Context, h *pluginsdk.Host, open pluginsdk.SurfaceOpen) (pluginsdk.Surface, error) {
-	p := pluginsdk.Page{Key: "editor", Title: "Editor", Requests: []string{"submit", "huge", "fail", "replace"}}
+	p := pluginsdk.Page{Key: "editor", Title: "Editor", Requests: []pluginsdk.PageRequest{{Name: "submit"}, {Name: "huge"}, {Name: "fail"}, {Name: "replace"}}}
 	return &requestSurface{host: h}, h.UpdatePage(open.Instance, p)
 }
 
-func (s *requestSurface) Request(_ context.Context, req pluginsdk.PageRequest) (any, error) {
+func (s *requestSurface) Request(_ context.Context, req pluginsdk.SurfaceRequest) (any, error) {
 	switch req.Name {
 	case "huge":
 		return strings.Repeat("a", pluginsdk.MaxPageReply), nil
@@ -41,7 +41,7 @@ func (s *requestSurface) Request(_ context.Context, req pluginsdk.PageRequest) (
 		if err != nil {
 			return nil, err
 		}
-		return value, s.host.UpdatePage(req.Instance, pluginsdk.Page{Key: "editor", Title: "Editor", Model: value, Requests: []string{"replace"}})
+		return value, s.host.UpdatePage(req.Instance, pluginsdk.Page{Key: "editor", Title: "Editor", Model: value, Requests: []pluginsdk.PageRequest{{Name: "replace"}}})
 	}
 	return nil, fmt.Errorf("unexpected request")
 }
@@ -69,9 +69,9 @@ func TestPageBackend(t *testing.T) {
 	}
 	e.waitState("surf", plugin.StateRunning)
 	w := (&surfEnv{env: e}).watch("requests", command.Context{})
-	v := w.view("first page", contains(`"requests":["submit"`))
-	r := pluginsdk.PageRequest{Instance: v.Instance, Version: v.Version, Name: "submit", Input: json.RawMessage(`{"count":0}`)}
-	check := func(req pluginsdk.PageRequest, binding string, want error) string {
+	v := w.view("first page", contains(`"requests":[{"name":"submit"`))
+	r := pluginsdk.SurfaceRequest{Instance: v.Instance, Version: v.Version, Name: "submit", Input: json.RawMessage(`{"count":0}`)}
+	check := func(req pluginsdk.SurfaceRequest, binding string, want error) string {
 		t.Helper()
 		data, err := m.RequestPageBackend(t.Context(), binding, req)
 		if !errors.Is(err, want) {

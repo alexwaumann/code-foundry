@@ -287,7 +287,7 @@ func TestBundledPreviewCopy(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !c.Dev || c.Enabled || !c.NeedsConsent || len(c.Manifest.Surfaces) != 2 ||
-		c.Manifest.Surfaces[0].Provides != pluginsdk.ViewPullRequests || c.Manifest.Surfaces[1].Provides != pluginsdk.ViewPullRequest {
+		c.Manifest.Surfaces[0].Provides != pluginsdk.ViewPRs || c.Manifest.Surfaces[1].Provides != pluginsdk.ViewPR {
 		t.Fatalf("expected independent queue and detail views, got %+v", c)
 	}
 	for _, file := range []string{"src/app.tsx", "ui/lib/app.js", "sdk.d.ts", "tsconfig.json", "package.json"} {

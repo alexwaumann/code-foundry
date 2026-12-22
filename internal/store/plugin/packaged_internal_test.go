@@ -36,7 +36,7 @@ func TestPackagedWatch(t *testing.T) {
 	in.mu.Unlock()
 	send := func(in *instance, model int) error {
 		t.Helper()
-		raw, err := json.Marshal(pluginsdk.Page{Key: "builds", Title: "Builds", Model: model, Actions: []pluginsdk.PageAction{{Key: "retry", Label: "Retry"}}})
+		raw, err := json.Marshal(pluginsdk.Page{Key: "builds", Title: "Builds", Model: model, Actions: []pluginsdk.PageAction{{Name: "retry", Label: "Retry"}}})
 		if err != nil {
 			t.Fatal(err)
 		}

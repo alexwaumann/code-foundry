@@ -38,20 +38,22 @@ func inspectPage(v *plugin.SurfaceView) (*command.SurfacePageModel, error) {
 		Key, Title, Summary string
 		Model               json.RawMessage
 		Actions             []pluginsdk.PageAction
-		Requests            []string
+		Requests            []pluginsdk.PageRequest
 	}
 	if err := json.Unmarshal(v.JSON, &page); err != nil {
 		return nil, fmt.Errorf("read page model: %w", err)
 	}
-	p := &command.SurfacePageModel{Kind: "packaged", Actions: []command.SurfaceAction{}, Requests: []string{},
+	p := &command.SurfacePageModel{Kind: "packaged", Actions: []command.SurfaceAction{}, Requests: []command.SurfaceRequest{},
 		Reads: []command.SurfaceOperation{}, Commands: []command.SurfaceOperation{}}
 	for _, a := range page.Actions {
-		p.Actions = append(p.Actions, command.SurfaceAction{Key: a.Key, Label: a.Label})
+		p.Actions = append(p.Actions, command.SurfaceAction{Name: a.Name, Label: a.Label})
 	}
 	if f := v.Frontend; f != nil {
 		p.Kind, p.Entry, p.Model = "frontend", f.Entry, f.Context
 	} else {
-		p.Requests = append(p.Requests, page.Requests...)
+		for _, r := range page.Requests {
+			p.Requests = append(p.Requests, command.SurfaceRequest{Name: r.Name})
+		}
 		p.Key, p.Title, p.Summary, p.Model = page.Key, page.Title, page.Summary, page.Model
 		if v.PageAssets != nil {
 			p.Entry = v.PageAssets.Entry
@@ -88,7 +90,7 @@ func (h *Plugin) RunPluginPage(ctx context.Context, q command.PluginPageRequest)
 		out.Instance, out.Version = v.Instance, v.Version
 		if q.Request != "" {
 			out.Request = q.Request
-			data, err := h.surfaces.RequestPageBackend(ctx, v.PreferencesID, pluginsdk.PageRequest{
+			data, err := h.surfaces.RequestPageBackend(ctx, v.PreferencesID, pluginsdk.SurfaceRequest{
 				Instance: v.Instance, Version: v.Version, Name: q.Request, Input: json.RawMessage(q.ArgsJSON),
 				Context: plugin.UiContextOf(contextFromProto(q.Surface.GetRef().GetContext())),
 			})

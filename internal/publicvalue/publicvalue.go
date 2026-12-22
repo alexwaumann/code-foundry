@@ -40,6 +40,7 @@ var otherWords = map[string]string{
 	"followup":        "follow-up",
 	"needs":           "attention",
 	"needs-attention": "attention",
+	"pull-request":    "pr",
 	"succeeded":       "done",
 }
 

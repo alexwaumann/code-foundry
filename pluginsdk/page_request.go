@@ -5,26 +5,25 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"strings"
 	"time"
 )
 
 const (
-	MethodPageRequest = "surface/request"
-	MaxPageInput      = 8 << 10
-	MaxPageReply      = 256 << 10
+	MethodSurfaceRequest = "surface/request"
+	MaxPageInput         = 8 << 10
+	MaxPageReply         = 256 << 10
 )
 
-// PageRequester is optional on a Surface. Only names in the current
+// SurfaceRequester is optional on a Surface. Only names in the current
 // Page.Requests are callable. Check business rules in the handler. The
 // response is visible to the document and to plugin act --request.
-type PageRequester interface {
-	Request(ctx context.Context, req PageRequest) (any, error)
+type SurfaceRequester interface {
+	Request(ctx context.Context, req SurfaceRequest) (any, error)
 }
 
-// PageRequest carries input from one document. The host binds Instance
+// SurfaceRequest is surface/request's params: input from one document. The host binds Instance
 // and Version. Use the surface's own state for any target or credentials.
-type PageRequest struct {
+type SurfaceRequest struct {
 	Instance string `json:"instance"`
 	// Context is what the tab with the document shows, as SurfaceAct has it: a shared
 	// instance learns from it which thread a request came from.
@@ -35,8 +34,8 @@ type PageRequest struct {
 }
 
 // Validate checks the envelope shared by the SDK, daemon and test host.
-func (r PageRequest) Validate() error {
-	if r.Instance == "" || r.Version == 0 || !namePattern.MatchString(r.Name) || strings.HasPrefix(r.Name, "cf-") {
+func (r SurfaceRequest) Validate() error {
+	if r.Instance == "" || r.Version == 0 || !validOperation(r.Name) {
 		return fmt.Errorf("expected a bound page and a valid request name")
 	}
 	raw := bytes.TrimSpace(r.Input)
@@ -48,7 +47,7 @@ func (r PageRequest) Validate() error {
 
 // DecodePageInput decodes into a struct, rejecting unknown fields.
 // Check required fields and allowed values in the handler.
-func DecodePageInput[T any](r PageRequest) (T, error) {
+func DecodePageInput[T any](r SurfaceRequest) (T, error) {
 	var result T
 	if err := r.Validate(); err != nil {
 		return result, err
@@ -62,11 +61,11 @@ func DecodePageInput[T any](r PageRequest) (T, error) {
 	return result, nil
 }
 
-func answerPage(ctx context.Context, s Surface, req PageRequest) (json.RawMessage, error) {
+func answerPage(ctx context.Context, s Surface, req SurfaceRequest) (json.RawMessage, error) {
 	if err := req.Validate(); err != nil {
 		return nil, NewError(CodeInvalidParams, "%v", err)
 	}
-	handler, ok := s.(PageRequester)
+	handler, ok := s.(SurfaceRequester)
 	if !ok {
 		return nil, NewError(CodeMethodNotFound, "this page has no request handler")
 	}

@@ -64,18 +64,6 @@ func (m *Manager) locate(ref SurfaceRef) (location, error) {
 		return l, fmt.Errorf("%w: %s %s is not available here: %s", ErrFailedPrecondition, ref.Plugin, ref.Surface, a.reason)
 	}
 	l.facts = m.factsJSON(pred, ref.Context)
-	if spec.Scope == pluginsdk.ScopePR {
-		var pr PullRequestRef
-		if l.model.Repo != "" {
-			pr = PullRequestRef{Slug: l.model.Repo, Number: int(l.model.Number), URL: fmt.Sprintf("https://github.com/%s/pull/%d", l.model.Repo, l.model.Number)}
-		} else {
-			pr, _ = m.factEnv(ref.Context).pullRequest()
-		}
-		if l.facts == nil {
-			l.facts = map[string]json.RawMessage{}
-		}
-		l.facts["pr"], _ = json.Marshal(map[string]any{"repo": pr.Slug, "number": pr.Number, "url": pr.URL})
-	}
 	return l, nil
 }
 

@@ -8,18 +8,30 @@ import (
 	"github.com/alexwaumann/code-foundry/pluginsdk"
 )
 
-// Every method the host serves is one that a plugin sends, by the protocol's declaration, so
-// the one check of params (handle, notify) knows its type.
+// The host serves the methods that the protocol declares as a plugin's, each as the kind it is
+// declared as: a request has one answer, which a second form as a notification would lose.
 func TestHostMethodsDeclared(t *testing.T) {
-	sent := map[string]bool{}
+	var requests, notifications []string
 	for _, m := range pluginsdk.Methods() {
-		if !m.FromHost {
-			sent[m.Name] = true
+		switch {
+		case m.FromHost:
+		case m.Notification:
+			notifications = append(notifications, m.Name)
+		default:
+			requests = append(requests, m.Name)
 		}
 	}
-	for _, name := range slices.Concat(slices.Collect(maps.Keys(hostMethods)), slices.Collect(maps.Keys(hostNotifications))) {
-		if !sent[name] {
-			t.Errorf("the host serves %s, which pluginsdk.Methods does not have as a plugin's", name)
+	for _, tt := range []struct {
+		kind             string
+		served, declared []string
+	}{
+		{"requests", slices.Collect(maps.Keys(hostMethods)), requests},
+		{"notifications", slices.Collect(maps.Keys(hostNotifications)), notifications},
+	} {
+		slices.Sort(tt.served)
+		slices.Sort(tt.declared)
+		if !slices.Equal(tt.served, tt.declared) {
+			t.Errorf("%s: the host serves %v, pluginsdk.Methods declares %v", tt.kind, tt.served, tt.declared)
 		}
 	}
 }

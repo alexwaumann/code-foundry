@@ -219,7 +219,7 @@ func RegisterPluginSurface(r *Registry, b PluginSurfaceBackend) error {
 			Category:     "Plugin",
 			NoKeybinding: true,
 			Args: append(surfaceArgs(),
-				ArgSpec{Name: "action", Type: String, Positional: true, Description: "The action's key"},
+				ArgSpec{Name: "action", Type: String, Positional: true, Description: "The action's name"},
 				ArgSpec{Name: "request", Type: String, Description: "Send --args to a request listed by the current page of a plugin with a backend and print its JSON reply"},
 				ArgSpec{Name: "invoke", Type: String, Description: "Run one of the actions of the app listed as commands by plugin surface --model and print its result. A question it has goes to the app's window, unless --yes answers it."},
 				pageArgsArg, pageVersionArg,

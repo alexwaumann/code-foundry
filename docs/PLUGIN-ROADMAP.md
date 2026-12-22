@@ -99,8 +99,7 @@ of the future artifact library. These are plans for the public SDK.
 7. Build on [private plugin credentials](notes/private-credentials.md).
    [Plugin pages](notes/page-credentials.md) and [verified HTML
    artifacts](notes/artifact-credentials.md) share a native editor and can
-   check for their own saved keys. Plugin backends can now [request
-   separate read and replacement grants](notes/credential-sharing.md).
+   check for their own saved keys.
    Both page types can now [read JSON APIs](notes/credential-services.md)
    using a token entered for one HTTPS service. Service use is separate
    from raw access.

@@ -302,7 +302,7 @@ func (a *actor) once(info spawnInfo) (err error) {
 	}
 	now := o.Now()
 	a.m.update(a.name, a, func(e *entry) {
-		e.state, e.startedAt, e.protocol, e.caps, e.nextRestartAt = StateRunning, now, res.Protocol, res.Capabilities, time.Time{}
+		e.state, e.startedAt, e.protocol, e.nextRestartAt = StateRunning, now, res.Protocol, time.Time{}
 	})
 	info.logs.add("host", "", "running")
 	a.armWakes(conn) // after initialized: the plugin re-arms its wake sources

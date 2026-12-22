@@ -367,13 +367,12 @@ func TestInstallFromGitHubRelease(t *testing.T) {
 	if p.Installed == nil || p.Installed.Kind != plugin.KindGitHub || len(p.Installed.SHA256) != 64 {
 		t.Fatalf("record = %+v", p.Installed)
 	}
-	// Without a checksums file: installed, with a warning, and recorded as unverified.
-	res, err = m.Install(ctx, plugin.InstallRequest{Ref: "o/ghp@v0.2.0", Force: true})
-	if err != nil || len(res.Warnings) != 1 || !strings.Contains(res.Warnings[0], "not verified") {
-		t.Fatalf("unverified install = %+v, %v", res, err)
+	// Without a checksums file: refused, and what is installed stays.
+	if res, err := m.Install(ctx, plugin.InstallRequest{Ref: "o/ghp@v0.2.0", Force: true}); err == nil || !strings.Contains(err.Error(), "release v0.2.0 of o/ghp has no checksums.txt") {
+		t.Fatalf("install without checksums = %+v, %v", res, err)
 	}
-	if p, _ := m.Snapshot().Plugin("gh-plugin"); p.Installed.SHA256 != "" || !p.Enabled {
-		t.Errorf("after reinstall: %+v (record %+v)", p, p.Installed)
+	if p, _ := m.Snapshot().Plugin("gh-plugin"); p.State != plugin.StateRunning || !p.Enabled || len(p.Installed.SHA256) != 64 {
+		t.Errorf("after the refusal: %+v (record %+v)", p, p.Installed)
 	}
 	// A registry entry of another repository with the same name is no update for it: the
 	// check names it as installed from o/ghp.
@@ -384,9 +383,13 @@ func TestInstallFromGitHubRelease(t *testing.T) {
 
 	// Its own repository's newer release is its update: one `gh release view` per check.
 	r4 := g.build("gh-plugin", "0.4.0")
-	g.gh.Releases["o/ghp@"] = rel("v0.4.0", r4.Base)
-	g.gh.Releases["o/ghp@v0.4.0"] = rel("v0.4.0", r4.Base)
+	if err := pack.WriteChecksums(g.served, r4); err != nil {
+		t.Fatal(err)
+	}
+	g.gh.Releases["o/ghp@"] = rel("v0.4.0", r4.Base, "checksums.txt")
+	g.gh.Releases["o/ghp@v0.4.0"] = rel("v0.4.0", r4.Base, "checksums.txt")
 	g.gh.Assets["o/ghp/v0.4.0/"+r4.Base] = r4.File
+	g.gh.Assets["o/ghp/v0.4.0/checksums.txt"] = filepath.Join(g.served, "checksums.txt")
 	views := func() int {
 		n := 0
 		for _, c := range g.gh.Calls() {

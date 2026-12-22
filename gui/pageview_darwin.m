@@ -601,13 +601,13 @@ extern void cfCredentialResult(uintptr_t token, const char *value, int size);
 
 // Keychain entry stays in AppKit. The document selects a key, never the
 // owner, wording, default value, destination or whether to show the sheet.
-void cfEditCredential(uintptr_t token, const char *pageID, const char *plugin, const char *key, const char *sharing,
+void cfEditCredential(uintptr_t token, const char *pageID, const char *plugin, const char *key, const char *warning,
                       bool replace, bool backend, bool service, int maxBytes) {
     @autoreleasepool {
         NSString *identifier = [NSString stringWithUTF8String:pageID];
         NSString *owner = [NSString stringWithUTF8String:plugin];
         NSString *account = [NSString stringWithUTF8String:key];
-        NSString *notice = [NSString stringWithUTF8String:sharing];
+        NSString *notice = [NSString stringWithUTF8String:warning];
         dispatch_async(dispatch_get_main_queue(), ^{
             NSWindow *window = NSApp.keyWindow;
             CFPageRouter *router = routerFor(window);

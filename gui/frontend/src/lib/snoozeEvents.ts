@@ -51,11 +51,11 @@ export function formatSnoozeEventsSetting(checked: ReadonlySet<string>): string 
 }
 
 /** A snooze until an event, as the menu picks it. */
-export type SnoozeEventPick = { kind: "pull-request"; target: string; condition: string } | { kind: "plugin"; target: string; args: Readonly<Record<string, string>> };
+export type SnoozeEventPick = { kind: "pr"; target: string; condition: string } | { kind: "plugin"; target: string; args: Readonly<Record<string, string>> };
 
 /** The thread.snooze args a pick takes: until-pr with on, or until-plugin with its args (one name=value per line, as the CLI joins a repeated flag). */
 export function snoozeEventArgs(p: SnoozeEventPick): Record<string, string> {
-  if (p.kind === "pull-request") return { "until-pr": p.target, on: p.condition };
+  if (p.kind === "pr") return { "until-pr": p.target, on: p.condition };
   const lines = Object.entries(p.args)
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([k, v]) => `${k}=${v}`);
@@ -130,7 +130,7 @@ export function moreEventRows(evs: SnoozeEventsView): EventRow[] {
         label: c.label,
         hint: "",
         keywords: [String(p.number), `#${String(p.number)}`, p.title, p.target, c.condition.replace("-", " ")],
-        pick: { kind: "pull-request", target: p.target, condition: c.condition },
+        pick: { kind: "pr", target: p.target, condition: c.condition },
       });
     }
   }

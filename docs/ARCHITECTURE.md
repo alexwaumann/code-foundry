@@ -1623,7 +1623,7 @@ built: `docs/notes/plugins-1-core.md` through `plugins-14-flag-guidance.md`.
 * **One document for several files** (`components/files/pageDocuments.ts`, `NativePage.tsx`,
   `plugin/PluginPageBody.tsx`). A new document costs a process and some hundred milliseconds,
   so the File tabs of one pane, surface and package session are a group, and so are the tabs of
-  each role with `Reuse` (`file`, `diff`, `pull-request-diff`, `pull-request`). A role gains it
+  each role with `Reuse` (`file`, `diff`, `pr-diff`, `pr`). A role gains it
   only in a breaking release: a page written for one target at a time would show the old one under
   the new tab's name. A page names its tab with `cfView.setTitle`, a `cf:view:title` message
   that the window takes only from the current target of a tab of the app. The warm page cache
@@ -1919,7 +1919,10 @@ built: `docs/notes/plugins-1-core.md` through `plugins-14-flag-guidance.md`.
   oldest Code Foundry a version runs on (`update.AtLeast`: a dev build runs anything, a
   tip counts as its base version); an older one neither installs, offers as an update
   (`Plugin.HeldUpdate`) nor starts it (`minhost.go`,
-  `docs/notes/plugin-min-host-version.md`).
+  `docs/notes/plugin-min-host-version.md`). It is read before the rest of the manifest, so a
+  word that only a newer Code Foundry knows is not called a mistake (`foreignManifest`).
+  Names have one rule (`pluginsdk.ValidName`), and `pluginsdk.ReservedNames` keeps for the host
+  its verbs, the roots of its facts and those it may get.
 * **Store** (`internal/store/plugin`): discovery and the `plugins` table, one actor per
   enabled plugin (start with cwd = package folder and a minimal env, `initialize`
   within 5 s, ping every 30 s, backoff 1 s to 60 s, failed after 5 crashes in 10 min,
@@ -1978,7 +1981,8 @@ built: `docs/notes/plugins-1-core.md` through `plugins-14-flag-guidance.md`.
 * **Watches, environment.** A backend follows the app only by watching declared
   operations (`pluginsdk.Watch`), the same reads a page has; raw EventService sources never
   reach a plugin. `session/setEnvironment` contributes env, PATH entries and `--add-dir`s to new threads
-  through the thread store's spawn extras (§6). `notification/post` and `/withdraw`
+  through the thread store's spawn extras (§6): to every one, or to exactly those that its scope
+  lists. `notification/post` and `/withdraw`
   reach the notification store under source = the plugin's
   name (`plugin_notifications.go`); a command action must name one of the plugin's own
   manifest commands, and `notification.act` runs it as `plugin.<name>.<command>`. A
@@ -2034,7 +2038,8 @@ built: `docs/notes/plugins-1-core.md` through `plugins-14-flag-guidance.md`.
   sources and host facts are filled in from the code.
 * **Registry**: `alexwaumann/code-foundry-plugins` serves `index.json` built from
   `plugins/<name>.json` entries (release tarball URLs per macOS architecture with
-  SHA-256, and the manifest's `protocol`), validated by its CI. No registry is
+  SHA-256, and the manifest's `protocol`), validated by its CI. A GitHub release has the hashes in
+  its `checksums.txt`; one without it is refused. No registry is
   configured by default: `plugins.registries` is empty until the user adds one.
 
 **Skills marketplace** (not Code Foundry plugins: Claude Code plugins and standalone
@@ -2420,7 +2425,7 @@ its word table, with the reason beside it, so that the next name like it is judg
 
 * **Values** are lower case with hyphens and without their type's name (`needs-auth`), so that they
   read the same in a page, a flag and a `when`. One idea has one word: `queued` or `pending`,
-  `running`, `done`, `failed`, `cancelled`; a thread wants `attention`. What GitHub says keeps
+  `running`, `done`, `failed`, `cancelled`; a thread wants `attention`; a pull request is a `pr`. What GitHub says keeps
   GitHub's word (`timed-out`, `completed`), because people know it from there (`gitHubs`).
   A report is `finished` (and so is what waits for one, `thread.subscribe --until`): its thread is
   idle, the work in it is finished (`kept`).

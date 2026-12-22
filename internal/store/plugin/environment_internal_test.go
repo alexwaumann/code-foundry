@@ -59,6 +59,8 @@ func TestValidateEnvironment(t *testing.T) {
 			"1X": "a", "A-B": "a", "BIG": strings.Repeat("x", MaxEnvValue+1), "NUL": "a\x00b", "MAX": strings.Repeat("x", MaxEnvValue)}},
 			wantEnv:    []string{"MAX=" + strings.Repeat("x", MaxEnvValue)},
 			wantIssues: []string{`env "1X" is not a variable name`, `env "A-B" is not a variable name`, "env BIG is 8193 bytes; at most 8192", "env NUL is not text"}},
+		{name: "a scope that lists nothing", in: pluginsdk.Environment{Env: map[string]string{"A": "1"}, Scope: &pluginsdk.EnvironmentScope{Projects: []string{" "}}},
+			wantEnv: []string{"A=1"}, wantIssues: []string{"scope lists no threads"}},
 		{name: "dirs", in: pluginsdk.Environment{
 			PathPrepend: []string{"~/bin", "relative", outside, dir, "~/bin"},
 			AddDirs:     []string{"~/data", "~/missing", outside, "/a:b"}},
@@ -131,13 +133,15 @@ func TestEnvironmentScope(t *testing.T) {
 		want  bool
 	}{
 		{"every project", Environment{}, SpawnScope{ProjectID: "p1"}, true},
-		{"not home threads by default", Environment{}, SpawnScope{NoProject: true}, false},
-		{"home threads asked for", Environment{NoProject: true}, SpawnScope{NoProject: true}, true},
-		{"listed project", Environment{Projects: []string{"p1"}}, SpawnScope{ProjectID: "p1"}, true},
-		{"other project", Environment{Projects: []string{"p1"}}, SpawnScope{ProjectID: "p2"}, false},
-		{"a workspace member", Environment{Projects: []string{"p3"}}, SpawnScope{ProjectID: "p2", MemberProjectIDs: []string{"p2", "p3"}}, true},
-		{"no workspace member", Environment{Projects: []string{"p4"}}, SpawnScope{ProjectID: "p2", MemberProjectIDs: []string{"p2", "p3"}}, false},
-		{"projects only, home thread", Environment{Projects: []string{"p1"}}, SpawnScope{NoProject: true}, false},
+		{"home threads too", Environment{}, SpawnScope{NoProject: true}, true},
+		{"home threads asked for", Environment{Scope: &pluginsdk.EnvironmentScope{NoProject: true}}, SpawnScope{NoProject: true}, true},
+		{"home threads alone", Environment{Scope: &pluginsdk.EnvironmentScope{NoProject: true}}, SpawnScope{ProjectID: "p1"}, false},
+		{"a scope that lists nothing", Environment{Scope: &pluginsdk.EnvironmentScope{}}, SpawnScope{ProjectID: "p1"}, false},
+		{"listed project", Environment{Scope: &pluginsdk.EnvironmentScope{Projects: []string{"p1"}}}, SpawnScope{ProjectID: "p1"}, true},
+		{"other project", Environment{Scope: &pluginsdk.EnvironmentScope{Projects: []string{"p1"}}}, SpawnScope{ProjectID: "p2"}, false},
+		{"a workspace member", Environment{Scope: &pluginsdk.EnvironmentScope{Projects: []string{"p3"}}}, SpawnScope{ProjectID: "p2", MemberProjectIDs: []string{"p2", "p3"}}, true},
+		{"no workspace member", Environment{Scope: &pluginsdk.EnvironmentScope{Projects: []string{"p4"}}}, SpawnScope{ProjectID: "p2", MemberProjectIDs: []string{"p2", "p3"}}, false},
+		{"projects only, home thread", Environment{Scope: &pluginsdk.EnvironmentScope{Projects: []string{"p1"}}}, SpawnScope{NoProject: true}, false},
 	}
 	for _, tt := range tests {
 		if got := tt.e.matches(tt.scope); got != tt.want {

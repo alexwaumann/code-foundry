@@ -102,7 +102,7 @@ func (m *Manager) readManifest(dir string) (pluginsdk.Manifest, []string, error)
 	if err != nil {
 		return pluginsdk.Manifest{}, nil, err
 	}
-	if mf, ok := foreignManifest(data); ok {
+	if mf, ok := m.foreignManifest(data); ok {
 		return mf, nil, m.compatible(cmp.Or(mf.DisplayNameOr(), filepath.Base(dir)), mf.Version, mf.Protocol, mf.MinHostVersion)
 	}
 	mf, warnings, err := pluginsdk.LoadManifest(data)
@@ -112,14 +112,18 @@ func (m *Manager) readManifest(dir string) (pluginsdk.Manifest, []string, error)
 	return mf, warnings, m.compatible(mf.DisplayNameOr(), mf.Version, mf.Protocol, mf.MinHostVersion)
 }
 
-// foreignManifest reads a manifest that was made for another protocol, or from before
-// manifests had to name one. Its fields may have other shapes than today's: those are left out,
-// and nothing about the rest is checked.
-func foreignManifest(data []byte) (pluginsdk.Manifest, bool) {
+// foreignManifest reads a manifest that was made for another Code Foundry: for another protocol,
+// from before manifests had to name one, or for a newer release than this one (its
+// minHostVersion). It is read before the manifest is checked, because what this Code Foundry does
+// not know in it, such as a scope that a later release has, is no mistake of the author's: what to
+// say of the plugin is what it needs. Its fields may have other shapes than today's: those are
+// left out, and nothing about the rest is checked.
+func (m *Manager) foreignManifest(data []byte) (pluginsdk.Manifest, bool) {
 	var made struct {
-		Protocol int `json:"protocol"`
+		Protocol       int    `json:"protocol"`
+		MinHostVersion string `json:"minHostVersion"`
 	}
-	if err := json.Unmarshal(data, &made); err != nil || made.Protocol == pluginsdk.ProtocolVersion {
+	if err := json.Unmarshal(data, &made); err != nil || made.Protocol == pluginsdk.ProtocolVersion && m.hostRuns(made.MinHostVersion) {
 		return pluginsdk.Manifest{}, false
 	}
 	var mf pluginsdk.Manifest

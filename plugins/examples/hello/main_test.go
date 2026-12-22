@@ -49,8 +49,8 @@ func TestCommands(t *testing.T) {
 	defer cancel()
 	h := plugintest.Start(t, plugin(), plugintest.Options{
 		Name: "hello",
-		Invoke: func(_ context.Context, p pluginsdk.InvokeParams) (pluginsdk.CommandResult, error) {
-			return pluginsdk.CommandResult{Message: "to " + p.Context.ThreadID + ": " + p.Args["text"]}, nil
+		Invoke: func(_ context.Context, p pluginsdk.InvokeParams) (pluginsdk.InvokeResult, error) {
+			return pluginsdk.InvokeResult{CommandResult: pluginsdk.CommandResult{Message: "to " + p.Context.ThreadID + ": " + p.Args["text"]}}, nil
 		},
 		Data: []plugintest.Data{plugintest.DataOf(pageapi.ThreadList, pageapi.ThreadFilter{}, pageapi.ThreadListResult{Total: 2})},
 	})
@@ -89,7 +89,7 @@ func TestCommands(t *testing.T) {
 		}
 	}
 	// Init pushed CF_HELLO=1 and watches the thread list's total.
-	if envs := h.Environments(); len(envs) != 1 || envs[0].Env["CF_HELLO"] != "1" || envs[0].Scope == nil || !envs[0].Scope.NoProject {
+	if envs := h.Environments(); len(envs) != 1 || envs[0].Env["CF_HELLO"] != "1" || envs[0].Scope != nil {
 		t.Errorf("environments = %+v", envs)
 	}
 	threads := func(want string) {
@@ -132,8 +132,8 @@ func TestDemo(t *testing.T) {
 	defer cancel()
 	h := plugintest.Start(t, plugin(), plugintest.Options{
 		Name: "hello",
-		Invoke: func(context.Context, pluginsdk.InvokeParams) (pluginsdk.CommandResult, error) {
-			return pluginsdk.CommandResult{Message: "opened"}, nil
+		Invoke: func(context.Context, pluginsdk.InvokeParams) (pluginsdk.InvokeResult, error) {
+			return pluginsdk.InvokeResult{CommandResult: pluginsdk.CommandResult{Message: "opened"}}, nil
 		},
 	})
 	const inst = "hello/demo/thread:s-1"
@@ -142,7 +142,7 @@ func TestDemo(t *testing.T) {
 	}
 	act := func(action string) {
 		t.Helper()
-		if err := h.Act(ctx, pluginsdk.SurfaceAct{Instance: inst, Action: action, Context: pluginsdk.UiContext{ThreadID: "s-1"}}); err != nil {
+		if err := h.Act(ctx, pluginsdk.SurfaceAct{Instance: inst, Name: action, Context: pluginsdk.UiContext{ThreadID: "s-1"}}); err != nil {
 			t.Fatalf("%s: %v", action, err)
 		}
 	}
@@ -171,7 +171,7 @@ func TestDemo(t *testing.T) {
 		t.Errorf("invocations %+v", inv)
 	}
 	for input, want := range map[string]string{`{"text":"say hello"}`: "", `{"text":" "}`: "write a message first"} {
-		err := h.RequestPage(ctx, pluginsdk.PageRequest{Instance: inst, Version: h.Version(inst), Name: "ask-assistant", Input: json.RawMessage(input)}, nil)
+		err := h.RequestPage(ctx, pluginsdk.SurfaceRequest{Instance: inst, Version: h.Version(inst), Name: "ask-assistant", Input: json.RawMessage(input)}, nil)
 		if (err == nil) != (want == "") || err != nil && !strings.Contains(err.Error(), want) {
 			t.Errorf("%s: %v", input, err)
 		}

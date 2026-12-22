@@ -48,12 +48,13 @@ type Plugin struct {
 	// exited): read what it printed with Host.ReadTerminal (Host.ReadTerminalWith for the
 	// scrollback too), close it when done.
 	OnTerminalExit func(ctx context.Context, h *Host, ex TerminalExited)
-	// OnSecretChanged learns that the user deleted one of its secrets (`plugin secrets
-	// delete`, Settings): drop what was read from it and ask again (a form, a notice).
+	// OnSecretChanged learns that the user saved or deleted one of its secrets.
+	// Read a saved one again (Host.Secrets().Get);
+	// after a deletion (c.Deleted) drop what was read from it and ask again (a form, a notice).
 	OnSecretChanged func(ctx context.Context, h *Host, c SecretChanged)
 	// OnWakeSubscribed learns that a thread subscribed to one of the manifest's wake
 	// sources (wake/subscribed): start watching for its event, keyed by
-	// sub.Subscription, and fire it with Host.FireWake. The host sends every live
+	// sub.ID, and fire it with Host.FireWake. The host sends every live
 	// subscription again after each start (sub.Rearm), so a restarted plugin re-arms
 	// here; treat a subscription it already has as the same one. It runs after Init.
 	OnWakeSubscribed func(ctx context.Context, h *Host, sub WakeSubscription)
@@ -68,8 +69,6 @@ type Plugin struct {
 	OnWakeArmed func(ctx context.Context, h *Host, count int)
 	// Shutdown runs when the host asks the plugin to stop (it has about 2 seconds).
 	Shutdown func(ctx context.Context, h *Host)
-	// Capabilities the plugin announces in addition to the SDK's own.
-	Capabilities []string
 }
 
 // Serve runs p over stdin and stdout until the host shuts it down or closes stdin. It
@@ -179,11 +178,7 @@ func (s *server) handle(ctx context.Context, method string, params json.RawMessa
 			return nil, NewError(CodeInvalidParams, "initialize: %v", err)
 		}
 		s.h.setInit(p)
-		caps := []string{"ping"}
-		if len(s.p.Surfaces) > 0 {
-			caps = append(caps, "surfaces")
-		}
-		return InitializeResult{Protocol: ProtocolVersion, Capabilities: append(caps, s.p.Capabilities...)}, nil
+		return InitializeResult{Protocol: ProtocolVersion}, nil
 	case MethodPing:
 		return struct{}{}, nil
 	case MethodShutdown:
@@ -210,8 +205,8 @@ func (s *server) handle(ctx context.Context, method string, params json.RawMessa
 		return fn(ctx, s.h, req)
 	case MethodSurfaceOpen:
 		return s.openSurface(ctx, params)
-	case MethodPageRequest:
-		var req PageRequest
+	case MethodSurfaceRequest:
+		var req SurfaceRequest
 		if err := json.Unmarshal(params, &req); err != nil {
 			return nil, NewError(CodeInvalidParams, "surface/request: %v", err)
 		}

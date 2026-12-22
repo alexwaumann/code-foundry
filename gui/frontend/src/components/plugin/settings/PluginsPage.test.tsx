@@ -17,8 +17,6 @@ const m = vi.hoisted(() => ({
   logs: vi.fn(),
   dirs: vi.fn(),
   secrets: vi.fn(),
-  shares: vi.fn(),
-  decide: vi.fn(),
   runCommand: vi.fn(),
   runCommandForResult: vi.fn(),
   startCommandNamed: vi.fn(),
@@ -34,8 +32,6 @@ vi.mock("@/api/plugin", async (orig) => ({
   pluginLogs: m.logs,
   pluginDirs: m.dirs,
   listPluginSecrets: m.secrets,
-  listSecretShares: m.shares,
-  decideSecretShare: m.decide,
 }));
 vi.mock("@/stores/commands", async (orig) => ({
   ...(await orig<typeof import("@/stores/commands")>()),
@@ -118,7 +114,7 @@ const PLUGINS: PluginView[] = [
   }),
 ];
 
-const HELLO_ENV: PluginEnvironmentView = { plugin: "hello", env: ["CF_HELLO"], pathPrepend: [], addDirs: [], projects: [], noProject: true, issues: [], updatedAtMs: null };
+const HELLO_ENV: PluginEnvironmentView = { plugin: "hello", env: ["CF_HELLO"], pathPrepend: [], addDirs: [], scope: null, issues: [], updatedAtMs: null };
 
 const page: SettingPageView = { id: "plugins", title: "Plugins", description: "", sections: [] };
 const schema = { groups: [], pages: [], fields: [] } as unknown as SettingsSchemaView;
@@ -198,8 +194,6 @@ beforeEach(() => {
   m.dirs.mockResolvedValue({ pluginsDir: "/Users/dev/.code-foundry/plugins", dataDir: "/Users/dev/.code-foundry/plugin-data" });
   m.logs.mockResolvedValue({ lines: [{ seq: 1, timeMs: null, source: "log", level: "info", text: "hello is up" }], path: "/Users/dev/.code-foundry/logs/hello.log" });
   m.secrets.mockResolvedValue([]);
-  m.shares.mockResolvedValue([]);
-  m.decide.mockResolvedValue(undefined);
   m.runCommand.mockResolvedValue(true);
   m.runCommandForResult.mockResolvedValue({ message: "", resultJson: "" });
   usePluginsStore.setState({ dirs: null });
@@ -214,57 +208,6 @@ beforeEach(() => {
 });
 
 afterEach(cleanup);
-
-describe("credential sharing", () => {
-  const read = { id: "r1", owner: "release", recipient: "tracker", key: "token", access: "read", decision: "pending" };
-  const replace = { ...read, id: "w1", access: "replace" };
-  const plugins = [plugin({ name: "release" }), plugin({ name: "tracker", displayName: "Issue tracker" })];
-  const panel = () => within(screen.getByRole("region", { name: "Credential sharing" }));
-
-  it("reviews reading and replacing separately, then revokes the current grant", async () => {
-    setPlugins(plugins);
-    m.shares.mockResolvedValueOnce([read, replace])
-      .mockResolvedValueOnce([{ ...read, id: "r2", decision: "allowed" }, replace])
-      .mockResolvedValueOnce([{ ...read, id: "r2", decision: "allowed" }])
-      .mockResolvedValue([{ ...read, id: "r3", decision: "denied" }]);
-    show();
-    fireEvent.click(await screen.findByRole("button", { name: "Allow reading" }));
-    expect(m.decide).toHaveBeenLastCalledWith("r1", true);
-    expect(await panel().findByRole("button", { name: "Revoke" })).toBeTruthy();
-    expect(panel().getByText(/erase copies/)).toBeTruthy();
-    fireEvent.click(panel().getByRole("button", { name: "Deny" }));
-    expect(m.decide).toHaveBeenLastCalledWith("w1", false);
-    await waitFor(() => { expect(panel().queryByRole("button", { name: "Deny" })).toBeNull(); });
-    fireEvent.click(panel().getByRole("button", { name: "Revoke" }));
-    expect(m.decide).toHaveBeenLastCalledWith("r2", false);
-    fireEvent.click(await panel().findByRole("button", { name: "Review" }));
-    expect(panel().getByRole("button", { name: "Allow reading" })).toBeTruthy();
-    expect(m.decide).toHaveBeenCalledTimes(3);
-  });
-
-  it("refreshes a stale approval without retrying it against the new decision", async () => {
-    setPlugins(plugins);
-    m.shares.mockResolvedValueOnce([replace]).mockResolvedValue([{ ...replace, id: "w2", decision: "denied" }]);
-    m.decide.mockRejectedValueOnce(new Error("stale"));
-    show();
-    fireEvent.click(await screen.findByRole("button", { name: "Allow replacement" }));
-    expect(await panel().findByRole("alert")).toBeTruthy();
-    expect(await panel().findByRole("button", { name: "Review" })).toBeTruthy();
-    expect(m.decide).toHaveBeenCalledExactlyOnceWith("w1", true);
-  });
-
-  it("can deny while a plugin is disabled and follows key deletion in another window", async () => {
-    setPlugins([plugin({ name: "release", enabled: false, state: "disabled" }), plugin({ name: "tracker" })]);
-    m.shares.mockResolvedValueOnce([read]);
-    show();
-    const button = await screen.findByRole<HTMLButtonElement>("button", { name: "Allow reading" });
-    expect(button.disabled).toBe(true);
-    expect(panel().getByRole<HTMLButtonElement>("button", { name: "Deny" }).disabled).toBe(false);
-    act(() => { setPlugins(plugins); });
-    await waitFor(() => { expect(screen.queryByRole("region", { name: "Credential sharing" })).toBeNull(); });
-    expect(m.decide).not.toHaveBeenCalled();
-  });
-});
 
 describe("Settings → Plugins: the default list", () => {
   it("groups the plugins with counts", () => {

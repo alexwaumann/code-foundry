@@ -16,7 +16,6 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/terminal"
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
 	"github.com/alexwaumann/code-foundry/internal/termlabel"
-	"github.com/alexwaumann/code-foundry/pluginsdk"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
@@ -54,10 +53,10 @@ func (c *pluginCompanions) Companion(ctx context.Context, r plugin.CompanionRequ
 		if hidden {
 			state.State = "hidden"
 		}
-		if r.Op == pluginsdk.CompanionStatus {
+		if r.Op == plugin.CompanionStatus {
 			return state, nil
 		}
-		if r.Op == pluginsdk.CompanionDetach {
+		if r.Op == plugin.CompanionDetach {
 			_, err := c.layout.Apply(ctx, &core.SetTabParams{DetachCompanion: r.Link}, layoutstore.ApplyOptions{})
 			return missing, err
 		}
@@ -73,9 +72,9 @@ func (c *pluginCompanions) Companion(ctx context.Context, r plugin.CompanionRequ
 		return pageapi.CompanionState{State: "open", Retained: !now.IsLinked() || now.Stays}, nil
 	}
 	switch r.Op {
-	case pluginsdk.CompanionStatus:
+	case plugin.CompanionStatus:
 		return missing, nil
-	case pluginsdk.CompanionOpen:
+	case plugin.CompanionOpen:
 	default:
 		return missing, fmt.Errorf("no linked terminal for this task")
 	}

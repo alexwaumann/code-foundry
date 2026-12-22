@@ -14,7 +14,7 @@ import (
 //
 //	[code-foundry wake] Pull request acme/web#210 "Retry backoff": checks done (4 passed, 0 failed).
 //	```json
-//	{ "kind": "pull-request", "subscription_id": "sub-…", "condition": "checks-done", "fired_at": "…",
+//	{ "kind": "pr", "subscription_id": "sub-…", "condition": "checks-done", "fired_at": "…",
 //	  "pull_request": { … }, "changes": [ { "kind": "checks", "old_checks": {…}, "new_checks": {…} } ] }
 //	```
 //
@@ -134,7 +134,7 @@ func prPayload(sub Subscription, p PullRequestInfo, changes []PullRequestChange,
 	for _, r := range p.LatestReviews {
 		pr.LatestReviews = append(pr.LatestReviews, wakePRReview{Author: r.Author, State: wakeWord(r.State), SubmittedAt: wakeTime(r.SubmittedAt)})
 	}
-	payload := wakePRPayload{Kind: "pull-request", SubscriptionID: sub.ID, Note: sub.Note, Condition: wakeWord(sub.Condition), FiredAt: wakeTime(at),
+	payload := wakePRPayload{Kind: "pr", SubscriptionID: sub.ID, Note: sub.Note, Condition: wakeWord(sub.Condition), FiredAt: wakeTime(at),
 		PullRequest: pr, Changes: []wakePRChange{}}
 	for _, c := range changes {
 		payload.Changes = append(payload.Changes, wakePRChangeOf(c))

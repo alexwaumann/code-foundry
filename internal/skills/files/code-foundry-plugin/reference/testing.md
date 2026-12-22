@@ -18,9 +18,9 @@ needs a permission.
 ```go
 h := plugintest.Start(t, plugin(), plugintest.Options{
 	Name:    "ci",                                     // default "test"
-	Invoke: func(ctx context.Context, p pluginsdk.InvokeParams) (pluginsdk.CommandResult, error) {
+	Invoke: func(ctx context.Context, p pluginsdk.InvokeParams) (pluginsdk.InvokeResult, error) {
 		// answers the plugin's host/invoke calls; nil answers "unknown command"
-		return pluginsdk.CommandResult{Message: "sent"}, nil
+		return pluginsdk.InvokeResult{CommandResult: pluginsdk.CommandResult{Message: "sent"}}, nil
 	},
 	Secrets:      map[string]string{"token": "t0k"},  // stored before Init runs
 	DataDir:      dir,                                // default t.TempDir(); h.DataDir() returns it
@@ -36,12 +36,12 @@ Drive it like the host:
 |---|---|
 | `h.Command(ctx, "greet", args, uctx)` | `command/invoke`: returns the plugin's `CommandResult` or error |
 | `h.OpenSurface(ctx, instance, "status", uctx)` | `surface/open` + `visibility true` |
-| `h.OpenSurfaceWith(ctx, pluginsdk.SurfaceOpen{Instance, Surface, Context, Facts})` | the same with facts: a `pr` surface's `Facts["pr"]` (`json.RawMessage(`{"repo":"octo/app","number":12,"url":"…"}`)`) and the facts its `when` reads |
-| `h.Act(ctx, pluginsdk.SurfaceAct{Instance: inst, Action: "retry"})` | one of the page's actions (Version 0 = the latest). The daemon refuses one that the page does not have now; here it reaches the handler |
-| `h.RequestPage(ctx, pluginsdk.PageRequest{Instance: inst, Name: "set-count", Input: json.RawMessage(`{"count":1}`)}, &reply)` | one of the page's requests, its reply decoded into `reply` |
+| `h.OpenSurfaceWith(ctx, pluginsdk.SurfaceOpen{Instance, Surface, Context, Facts})` | the same with the facts that its `when` reads |
+| `h.Act(ctx, pluginsdk.SurfaceAct{Instance: inst, Name: "retry"})` | one of the page's actions (Version 0 = the latest). The daemon refuses one that the page does not have now; here it reaches the handler |
+| `h.RequestPage(ctx, pluginsdk.SurfaceRequest{Instance: inst, Name: "set-count", Input: json.RawMessage(`{"count":1}`)}, &reply)` | one of the page's requests, its reply decoded into `reply` |
 | `h.Visibility(instance, false)`, `h.CloseSurface(instance)`, `h.CloseSurfaceFor(instance, pluginsdk.CloseContextGone)` | visibility and close notifications (`CloseSurface` says `idle`) |
 | `h.Ping(ctx)`, `h.Shutdown(ctx)` | ping; shutdown and what `Serve` returned |
-| `h.SetSecret(key, value)` | a secret as if the user had stored it |
+| `h.SetSecret(key, value)`, `h.DeleteSecret(key)` | a secret as if the user had saved or deleted it: `secret/changed` |
 | `h.SetData(plugintest.DataOf(pageapi.PRBranch, args, value))`, `h.SetData(plugintest.DataError(pageapi.PRBranch, args, pageapi.Unavailable, "offline"))` | what a resource answers from now on, for the arguments that the plugin gives: its watches hear it if what they select changed, and after `Unavailable` or `Failed` still have the value from before (`Kept`). Anything else is `not-found`. Refuses a wrong path as the host does |
 | `h.SubscribeWake("tick", args, uctx)`, `h.SubscribeWakeWith(pluginsdk.WakeSubscription{…})`, `h.UnsubscribeWake(id)` | `wake/subscribed` (`SubscribeWake` repeats; `SubscribeWakeWith` with `Repeat: false` is a one-shot the fake removes after its first fire, sending `wake/unsubscribed`; an existing id is a restart's re-arm) and `wake/unsubscribed` |
 | `h.PressAction(ctx, key, 0)`, `h.DismissNotification(key)` | the user on a notification: a command action runs the plugin's command with its args and no context (send, start and open are recorded: `h.PressedActions()`), then resolves it if the action does; dismissing keeps a re-post of the same content dismissed |
@@ -117,7 +117,7 @@ const inst = "ci/runs/thread:s-1" // <plugin>/<surface>/<scope>: any string work
 if err := h.OpenSurface(ctx, inst, "runs", pluginsdk.UiContext{ThreadID: "s-1"}); err != nil {
 	t.Fatal(err)
 }
-if err := h.Act(ctx, pluginsdk.SurfaceAct{Instance: inst, Action: "retry"}); err != nil {
+if err := h.Act(ctx, pluginsdk.SurfaceAct{Instance: inst, Name: "retry"}); err != nil {
 	t.Fatal(err)
 }
 raw, _ := h.View(inst)
@@ -184,7 +184,7 @@ and a linked one can have different models and operations. `--model`
 omits package files, storage and document handles. The model
 contains whatever the plugin published, so treat it as application data.
 
-- **Executable plugins** publish the model and the action keys. Run one with
+- **Executable plugins** publish the model and the actions. Run one with
   `plugin act <name> <surface> <action>` and read the model again.
 - **Backend requests** take JSON input and return `data` to the caller.
   For Minimal, inspect `requests` in the model and run

@@ -27,12 +27,12 @@ func newModelSurface(_ context.Context, h *pluginsdk.Host, open pluginsdk.Surfac
 
 func (s *modelSurface) show(key string) error {
 	return s.host.UpdatePage(s.inst, pluginsdk.Page{Key: key, Title: "Page", Model: s.n,
-		Actions: []pluginsdk.PageAction{{Key: "next", Label: "Next"}, {Key: "other", Label: "Other"}, {Key: "exit", Label: "Exit"}}})
+		Actions: []pluginsdk.PageAction{{Name: "next", Label: "Next"}, {Name: "other", Label: "Other"}, {Name: "exit", Label: "Exit"}}})
 }
 
 func (s *modelSurface) Act(_ context.Context, act pluginsdk.SurfaceAct) error {
 	s.n++
-	switch act.Action {
+	switch act.Name {
 	case "exit":
 		os.Exit(3)
 	case "other":

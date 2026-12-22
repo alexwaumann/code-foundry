@@ -48,7 +48,7 @@ type panel struct {
 func said(text string, actions ...string) pluginsdk.Page {
 	p := pluginsdk.Page{Key: "page", Title: "Page", Summary: text}
 	for _, a := range actions {
-		p.Actions = append(p.Actions, pluginsdk.PageAction{Key: a, Label: a})
+		p.Actions = append(p.Actions, pluginsdk.PageAction{Name: a, Label: a})
 	}
 	return p
 }
@@ -64,21 +64,7 @@ func (p *panel) Act(ctx context.Context, act pluginsdk.SurfaceAct) error {
 	if act.Context.ThreadID != "" {
 		p.h.Log().Info("act", "viewer", act.Context.ThreadID)
 	}
-	switch act.Action {
-	case "companion":
-		if _, err := p.h.Companion(ctx, p.inst, "erase", "review"); pluginsdk.ErrorCode(err) != pluginsdk.CodeInvalidParams {
-			return fmt.Errorf("unexpected unknown operation result: %v", err)
-		}
-		if _, err := p.h.Companion(ctx, p.inst+"/other", pluginsdk.CompanionOpen, "review"); pluginsdk.ErrorCode(err) != pluginsdk.CodeNotFound {
-			return fmt.Errorf("unexpected foreign instance result: %v", err)
-		}
-		state, err := p.h.Companion(ctx, p.inst, pluginsdk.CompanionOpen, "review")
-		if err != nil {
-			return err
-		}
-		p.mu.Lock()
-		p.got = string(state.State)
-		p.mu.Unlock()
+	switch act.Name {
 	case "inc":
 		p.mu.Lock()
 		p.n++
@@ -133,11 +119,16 @@ func surfacePlugin() pluginsdk.Plugin {
 		}
 	}
 	return pluginsdk.Plugin{
+		OnSecretChanged: func(_ context.Context, h *pluginsdk.Host, c pluginsdk.SecretChanged) {
+			h.Log().Info("secret changed", "key", c.Key, "deleted", c.Deleted)
+		},
 		Commands: map[string]pluginsdk.CommandFunc{
 			"on":  setCtx(true),
 			"off": setCtx(nil),
 			"ask": func(ctx context.Context, h *pluginsdk.Host, _ pluginsdk.CommandRequest) (pluginsdk.CommandResult, error) {
-				return h.InvokeAsk(ctx, "thread.archive", nil, pluginsdk.UiContext{ThreadID: "s-1"})
+				res, err := h.InvokeAsk(ctx, "thread.archive", nil, pluginsdk.UiContext{ThreadID: "s-1"})
+				res.JSON, _ = json.Marshal(res.Asked)
+				return res.CommandResult, err
 			},
 			"toast": func(_ context.Context, h *pluginsdk.Host, req pluginsdk.CommandRequest) (pluginsdk.CommandResult, error) {
 				if d := req.Arg("description"); d != "" {
@@ -186,7 +177,7 @@ func surfacePlugin() pluginsdk.Plugin {
 				return still{}, h.UpdatePage(open.Instance, said("gated"))
 			},
 			"checks": func(_ context.Context, h *pluginsdk.Host, open pluginsdk.SurfaceOpen) (pluginsdk.Surface, error) {
-				facts, _ := json.Marshal(open.Facts)
+				facts, _ := json.Marshal(map[string]any{"facts": open.Facts, "repo": open.Context.Repo, "number": open.Context.Number})
 				return still{}, h.UpdatePage(open.Instance, said(string(facts)))
 			},
 			"silent": func(context.Context, *pluginsdk.Host, pluginsdk.SurfaceOpen) (pluginsdk.Surface, error) {
@@ -474,23 +465,6 @@ func TestSurfaceLifecycle(t *testing.T) {
 	}
 }
 
-func TestSurfaceCompanions(t *testing.T) {
-	calls := make(companionSink, 3)
-	e := newSurfEnv(t, func(o *plugin.Options) { o.Companions = calls })
-	w := e.watch("panel", s1)
-	w.view("first", contains("count 0"))
-	if _, err := e.act(w.key, plugin.ActRequest{Action: "companion", Context: command.Context{ActiveThreadID: "s-2"}}); err != nil {
-		t.Fatal(err)
-	}
-	w.view("companion", contains("got open"))
-	if len(calls) != 1 {
-		t.Fatalf("want one granted request, got %d", len(calls))
-	}
-	if r := <-calls; r.Instance != w.key || r.ThreadID != "s-1" || r.Link == "" || r.Label != "Surf" || r.Op != pluginsdk.CompanionOpen {
-		t.Fatalf("wrong instance or viewer supplied the thread: %+v", r)
-	}
-}
-
 func TestSurfaceActs(t *testing.T) {
 	e := newSurfEnv(t, nil)
 	w := e.watch("panel", s1)
@@ -704,7 +678,7 @@ func TestAsyncChecksFact(t *testing.T) {
 		t.Errorf("key %s", w.key)
 	}
 	v := w.view("facts", contains("github-actions"))
-	if !strings.Contains(string(v.JSON), `\"pr\":{\"number\":1,\"repo\":\"o/r\"`) {
+	if !strings.Contains(string(v.JSON), `\"number\":1,\"repo\":\"o/r\"`) {
 		t.Errorf("facts view %s", v.JSON)
 	}
 	e.facts.mu.Lock()
@@ -733,8 +707,8 @@ func TestInvokeAskAndToasts(t *testing.T) {
 	if got := ask.GetContext().GetOrigin(); got != command.OriginPlugin {
 		t.Errorf("origin = %v, want the plugin's", got)
 	}
-	// The plugin returns the host's result as is: windows and receivers counted apart.
-	if want := `{"asked":true,"windows":1,"receivers":1}`; mustJSON(t, r) != want {
+	// The plugin returns the host's result as is: how many windows ask.
+	if want := `{"windows":1}`; mustJSON(t, r) != want {
 		t.Errorf("ask JSON = %s, want %s", mustJSON(t, r), want)
 	}
 	// No window to ask in, though a stream (a CLI events stream) receives intents: the

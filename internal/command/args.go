@@ -128,7 +128,7 @@ func (s ArgSpec) validate() error {
 	switch {
 	case !argNamePattern.MatchString(s.Name):
 		return fmt.Errorf("name must match %s", argNamePattern)
-	case slices.Contains(ReservedArgNames, s.Name):
+	case slices.Contains(ReservedArgNames, s.Name) || strings.HasPrefix(s.Name, "context-"):
 		return errors.New("name is reserved for a CLI flag")
 	case s.Type < String || s.Type > Path:
 		return fmt.Errorf("unknown type %d", s.Type)

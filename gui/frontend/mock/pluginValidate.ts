@@ -12,6 +12,7 @@
  * The text's syntax is checked first (mock/pluginSource.ts), so the reader here trusts it.
  */
 import { viewRoles } from "../src/api/viewRoles";
+import { PLUGIN_NAMES } from "./gen";
 import { goQuote } from "./invoke";
 import { frontendOnly } from "./pluginPages";
 
@@ -98,7 +99,7 @@ const L = (t: Ty): Ty => ({ list: t });
 /** Each struct's fields: JSON name and type, in declaration order. */
 const STRUCTS: Record<string, [string, Ty][]> = {
   // What foreignManifest reads first.
-  Protocol: [["protocol", "int"]],
+  Protocol: [["protocol", "int"], ["minHostVersion", "string"]],
   Manifest: [
     ["name", "string"],
     ["displayName", "string"],
@@ -141,7 +142,6 @@ const STRUCTS: Record<string, [string, Ty][]> = {
     ["preferenceVersion", "int"],
     ["icon", "string"],
     ["scope", "string"],
-    ["placement", L("string")],
     ["when", "string"],
     ["provides", "string"],
   ],
@@ -150,7 +150,6 @@ const STRUCTS: Record<string, [string, Ty][]> = {
     ["title", "string"],
     ["description", "string"],
     ["args", L(S("WakeArgSpec"))],
-    ["scope", "string"],
   ],
   WakeArgSpec: [
     ["name", "string"],
@@ -314,7 +313,6 @@ interface Surf {
   title?: string;
   icon?: string;
   scope?: string;
-  placement?: string[];
   when?: string;
   provides?: string;
 }
@@ -323,7 +321,6 @@ interface Wake {
   title?: string;
   description?: string;
   args?: Arg[];
-  scope?: string;
 }
 /** The decoded manifest: every field, its zero value unless the JSON set it. */
 export interface DecodedManifest {
@@ -342,17 +339,27 @@ export interface DecodedManifest {
   skills?: string;
 }
 
-const NAME = "^[a-z0-9][a-z0-9-]{0,63}$";
-const WAKE_NAME = "^[a-z0-9-]{1,64}$";
-const SEGMENT = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
-const CMD_NAME = /^[a-z][a-z0-9]*(-[a-z0-9]+)*(\.[a-z][a-z0-9]*(-[a-z0-9]+)*)*$/;
+/** pluginsdk.ValidName: the one rule for a name of the protocol. */
+export const validName = (name: string) => name.length <= 64 && /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/.test(name);
 const ICON = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const PLACEHOLDER = /\{([a-z][a-z0-9]*(?:-[a-z0-9]+)*)\}/g;
 const SEMVER = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\.(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\+([0-9a-zA-Z-]+(?:\.[0-9a-zA-Z-]+)*))?$/;
-const RESERVED = ["list", "show", "install", "uninstall", "enable", "disable", "restart", "logs", "dev", "reload", "surface", "act", "secrets", "update", "env", "threads", "terminals", "browse", "wakes", "new", "skills", "menu"];
 /** menuContexts: the arg context a command offered in a menu takes the menu's item in. */
-const MENU_CONTEXTS: Record<string, string> = { thread: "thread", "pull-request": "pr" };
-const RESERVED_ARGS = ["json", "help", "h", "yes", "context-terminal", "context-thread", "context-project", "context-worktree", "context-workspace", "context-pr"];
+const MENU_CONTEXTS: Record<string, string> = { thread: "thread", pr: "pr" };
+/** registry.Newer: a > b by major.minor.patch (the fixtures have no pre-releases). */
+export function newer(a: string, b: string): boolean {
+  const pa = a.replace(/^v/, "").split(".").map(Number);
+  const pb = b.replace(/^v/, "").split(".").map(Number);
+  for (let i = 0; i < 3; i++) {
+    const x = pa[i] ?? 0;
+    const y = pb[i] ?? 0;
+    if (x !== y) return x > y;
+  }
+  return false;
+}
+
+/** Whether min is a release that host is older than (update.AtLeast; a build that is no release runs all). */
+export const needsNewer = (min: string | undefined, host: string) => Boolean(min) && newer(min ?? "", host);
 /** pluginsdk.ProtocolVersion: what a manifest's protocol must be for this Code Foundry to run it. */
 export const PROTOCOL = 2;
 const MAX_DISPLAY_NAME = 60;
@@ -486,8 +493,8 @@ function argError(a: Arg): string {
   const en = a.enum ?? [];
   const def = a.default ?? "";
   const ctx = a.context ?? "";
-  if (!SEGMENT.test(name)) return `name ${goQuote(name)} must be kebab-case`;
-  if (RESERVED_ARGS.includes(name)) return `name ${goQuote(name)} is reserved for a CLI flag`;
+  if (!validName(name)) return `name ${goQuote(name)} ${PLUGIN_NAMES.rule}`;
+  if (PLUGIN_NAMES.reservedArgs.includes(name) || name.startsWith("context-")) return `name ${goQuote(name)} is reserved for a CLI flag`;
   if (!["string", "bool", "int", "enum", "path"].includes(t)) return `unknown type ${goQuote(a.type ?? "")}`;
   if (t === "enum" && en.length === 0) return "an enum arg needs values";
   if (t !== "enum" && en.length > 0) return "enum values on a non-enum arg";
@@ -519,7 +526,7 @@ function wakeArgError(a: Arg): string {
   const en = a.enum ?? [];
   const def = a.default ?? "";
   const ctx = a.context ?? "";
-  if (!SEGMENT.test(name)) return `name ${goQuote(name)} must be kebab-case`;
+  if (!validName(name)) return `name ${goQuote(name)} ${PLUGIN_NAMES.rule}`;
   if (!["string", "int", "bool", "enum", "duration"].includes(t)) return `unknown type ${goQuote(a.type ?? "")} (string, int, bool, enum or duration)`;
   if (t === "enum" && en.length === 0) return "an enum arg needs values";
   if (t !== "enum" && en.length > 0) return "enum values on a non-enum arg";
@@ -544,10 +551,8 @@ export function validateManifest(m: DecodedManifest): string[] {
   const name = m.name ?? "";
   const commands = m.commands ?? [];
   const surfaces = m.surfaces ?? [];
-  if (!new RegExp(NAME).test(name)) bad("name", `${goQuote(name)} must match ${NAME}`);
-  else if (RESERVED.includes(name)) bad("name", `${goQuote(name)} is reserved (a plugin.* verb)`);
-  else if ((commands.length > 0 || surfaces.length > 0) && !SEGMENT.test(name))
-    bad("name", `${goQuote(name)} cannot carry commands or surfaces: a command segment starts with a letter and has no double or trailing hyphen`);
+  if (!validName(name)) bad("name", `${goQuote(name)} ${PLUGIN_NAMES.rule}`);
+  else if (PLUGIN_NAMES.reserved.includes(name)) bad("name", `${goQuote(name)} is reserved for Code Foundry's own commands and facts`);
   if (!SEMVER.test(m.version ?? "")) bad("version", `${goQuote(m.version ?? "")} is not a semantic version (1.2.3, no leading v)`);
   if (m.minHostVersion && !SEMVER.test(m.minHostVersion)) bad("minHostVersion", `${goQuote(m.minHostVersion)} is not a semantic version (0.31.0, no leading v)`);
   if (runes(m.displayName) > MAX_DISPLAY_NAME) bad("displayName", `longer than ${String(MAX_DISPLAY_NAME)} characters`);
@@ -560,7 +565,7 @@ export function validateManifest(m: DecodedManifest): string[] {
   commands.forEach((c, i) => {
     const f = `commands[${String(i)}]`;
     const cn = c.name ?? "";
-    if (!CMD_NAME.test(cn)) bad(`${f}.name`, `${goQuote(cn)} must be dotted kebab-case segments`);
+    if (!cn.split(".").every(validName)) bad(`${f}.name`, `${goQuote(cn)}: each part between the dots ${PLUGIN_NAMES.rule}`);
     else if (cn === "show" || cn.startsWith("show.")) bad(`${f}.name`, `${goQuote(cn)} is reserved for surfaces`);
     else if (seen.has(cn)) bad(`${f}.name`, `${goQuote(cn)} declared twice`);
     seen.add(cn);
@@ -582,7 +587,7 @@ export function validateManifest(m: DecodedManifest): string[] {
     const menus = new Set<string>();
     for (const menu of c.menus ?? []) {
       const want = MENU_CONTEXTS[menu];
-      if (want === undefined) bad(`${f}.menus`, `unknown menu ${goQuote(menu)} (thread or pull-request)`);
+      if (want === undefined) bad(`${f}.menus`, `unknown menu ${goQuote(menu)} (thread or pr)`);
       else if (menus.has(menu)) bad(`${f}.menus`, `${goQuote(menu)} listed twice`);
       else if (!(c.args ?? []).some((a) => a.context === want)) bad(`${f}.menus`, `${goQuote(menu)} needs an arg with context ${goQuote(want)}, which takes the ${menu === "thread" ? "thread" : "pull request"} clicked`);
       menus.add(menu);
@@ -594,7 +599,7 @@ export function validateManifest(m: DecodedManifest): string[] {
     const f = `surfaces[${String(i)}]`;
     if (!isPageEntry(s.entry ?? "")) bad(`${f}.entry`, "expected a package path such as ui/index.html");
     const id = s.id ?? "";
-    if (!SEGMENT.test(id)) bad(`${f}.id`, `${goQuote(id)} must be kebab-case`);
+    if (!validName(id)) bad(`${f}.id`, `${goQuote(id)} ${PLUGIN_NAMES.rule}`);
     else if (ids.has(id)) bad(`${f}.id`, `${goQuote(id)} declared twice`);
     ids.add(id);
     if (!s.title || runes(s.title) > MAX_TITLE) bad(`${f}.title`, `required, at most ${String(MAX_TITLE)} characters`);
@@ -606,7 +611,6 @@ export function validateManifest(m: DecodedManifest): string[] {
     }
     if (s.scope === "file" && s.provides !== "file") bad(`${f}.scope`, 'file is the scope of a surface with provides "file"');
     if (s.scope && !["global", "thread", "project", "worktree", "pr", "item", "file"].includes(s.scope)) bad(`${f}.scope`, `unknown scope ${goQuote(s.scope)}`);
-    for (const p of s.placement ?? []) if (p !== "panel") bad(`${f}.placement`, `unknown placement ${goQuote(p)}`);
   });
   const wakes = m.wakes ?? [];
   if (wakes.length > MAX_WAKES) bad("wakes", `more than ${String(MAX_WAKES)}`);
@@ -614,12 +618,11 @@ export function validateManifest(m: DecodedManifest): string[] {
   wakes.forEach((w, i) => {
     const f = `wakes[${String(i)}]`;
     const wn = w.name ?? "";
-    if (!new RegExp(WAKE_NAME).test(wn)) bad(`${f}.name`, `${goQuote(wn)} must match ${WAKE_NAME}`);
+    if (!validName(wn)) bad(`${f}.name`, `${goQuote(wn)} ${PLUGIN_NAMES.rule}`);
     else if (names.has(wn)) bad(`${f}.name`, `${goQuote(wn)} declared twice`);
     names.add(wn);
     if (!w.title || runes(w.title) > MAX_TITLE) bad(`${f}.title`, `required, at most ${String(MAX_TITLE)} characters`);
     if (runes(w.description) > MAX_DESCRIPTION) bad(`${f}.description`, `longer than ${String(MAX_DESCRIPTION)} characters`);
-    if (w.scope && !["global", "thread", "pr", "project"].includes(w.scope)) bad(`${f}.scope`, `unknown scope ${goQuote(w.scope)} (global, thread, pr or project)`);
     const args = w.args ?? [];
     if (args.length > MAX_WAKE_ARGS) bad(`${f}.args`, `more than ${String(MAX_WAKE_ARGS)}`);
     const seenArgs = new Set<string>();
@@ -658,20 +661,20 @@ function skillsDirError(dir: string): string {
  * warnings, or encoding/json's type error (`json: cannot unmarshal …`).
  */
 /**
- * foreignManifest: a manifest made for another protocol than PROTOCOL, or with none, read as far
- * as its fields have today's shapes; null for any other, which LoadManifest reads. Its syntax is
- * known to be good.
+ * foreignManifest: a manifest made for another protocol than PROTOCOL, with none, or for a newer
+ * release than host, read as far as its fields have today's shapes; null for any other, which
+ * LoadManifest reads. Its syntax is known to be good.
  */
-export function foreignManifest(text: string): DecodedManifest | null {
+export function foreignManifest(text: string, host: string): DecodedManifest | null {
   const top = readJSON(text);
   if (top.k !== "object") return null;
-  let protocol: unknown;
+  let made: { protocol?: number; minHostVersion?: string };
   try {
-    protocol = (decode(top, { struct: "Protocol" }, "Go value") as { protocol: number }).protocol;
+    made = decode(top, { struct: "Protocol" }, "Go value") as typeof made;
   } catch {
     return null;
   }
-  if (protocol === PROTOCOL) return null;
+  if (made.protocol === PROTOCOL && !needsNewer(made.minHostVersion, host)) return null;
   return decode(top, S("Manifest"), "Go value", true) as DecodedManifest;
 }
 

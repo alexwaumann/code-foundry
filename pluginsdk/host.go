@@ -76,12 +76,12 @@ func (h *Host) Invoke(ctx context.Context, command string, args map[string]strin
 
 // InvokeAsk runs a command that may ask the user first (Confirm): instead of failing
 // with CodeConfirmationRequired, the host hands it to the GUI, which shows the
-// command's own confirm dialog. The result's JSON is then an AskedResult, and the command
-// runs once the user says yes. A plugin that has to know follows what the command changes
+// command's own confirm dialog. The result then has Asked, and the command runs once the user
+// says yes. A plugin that has to know follows what the command changes
 // with Watch (thread.get for thread.archive): nothing tells it of a user who says no.
 // Without a GUI connected it fails like Invoke.
-func (h *Host) InvokeAsk(ctx context.Context, command string, args map[string]string, uctx UiContext) (CommandResult, error) {
-	var res CommandResult
+func (h *Host) InvokeAsk(ctx context.Context, command string, args map[string]string, uctx UiContext) (InvokeResult, error) {
+	var res InvokeResult
 	err := h.conn.Call(ctx, MethodHostInvoke, InvokeParams{Command: command, Args: args, Context: uctx, Confirm: ConfirmAsk}, &res)
 	return res, err
 }
@@ -111,7 +111,7 @@ func (h *Host) SetEnvironment(ctx context.Context, env Environment) (Environment
 	return res, err
 }
 
-// Toast shows a short message (ToastSuccess, ToastInfo, ToastAttention, ToastError) in
+// Toast shows a short message (ToastSuccess, ToastInfo, ToastWarning, ToastError) in
 // the app's toaster, in every window. The text is the toast's title: keep it short.
 func (h *Host) Toast(level ToastLevel, text string) error {
 	return h.conn.Notify(MethodViewToast, ToastParams{Level: level, Text: text})
@@ -218,31 +218,6 @@ func (h *Host) Secrets() Secrets { return Secrets{h: h} }
 
 // Secrets reads and writes the plugin's secrets.
 type Secrets struct{ h *Host }
-
-// RequestAccess asks the user in Settings → Plugins for read or replacement
-// access to one other plugin's key. It returns immediately. Repeating the
-// request returns the current decision without prompting again.
-func (s Secrets) RequestAccess(ctx context.Context, owner, key string, access SecretAccess) (SecretDecision, error) {
-	var res SecretAccessResult
-	err := s.h.conn.Call(ctx, MethodSecretRequestAccess, SecretAccessParams{Owner: owner, Key: key, Access: access}, &res)
-	return res.Decision, err
-}
-
-// GetShared reads a value only with the user's explicit SecretRead grant.
-// Keep the value in the backend. Never pass it to a page or a log.
-func (s Secrets) GetShared(ctx context.Context, owner, key string) (string, bool, error) {
-	var res SecretGetResult
-	if err := s.h.conn.Call(ctx, MethodSecretGetShared, SharedSecretParams{Owner: owner, Key: key}, &res); err != nil {
-		return "", false, err
-	}
-	return res.Value, res.Found, nil
-}
-
-// ReplaceShared requires SecretReplace. It cannot create or delete a key,
-// or read back the previous value.
-func (s Secrets) ReplaceShared(ctx context.Context, owner, key, value string) error {
-	return s.h.conn.Call(ctx, MethodSecretReplaceShared, SharedSecretParams{Owner: owner, Key: key, Value: value}, nil)
-}
 
 // Get returns a secret's value and whether it is set.
 func (s Secrets) Get(ctx context.Context, key string) (string, bool, error) {

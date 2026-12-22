@@ -35,10 +35,10 @@ func TestHeadlessPluginPage(t *testing.T) {
 		{"navigate", map[string]string{"invoke": "surface.open", "args": `{"surface":"queue"}`}, "", []string{`"data":{"existing":true,"focused":false}`}, false},
 		{"act", map[string]string{"invoke": "composer.stage", "args": `{"text":"a"}`}, "", []string{`"data":{"staged":false,"thread":"s-1"}`}, false},
 		{"version changed", map[string]string{"invoke": "thread.pin", "version": "6"}, "", nil, true},
-		{"packaged", map[string]string{"model": "true"}, `{"key":"compare","title":"Compare","summary":"Two runs","model":[1,9007199254740993],"actions":[{"key":"retry","label":"Retry"}]}`, []string{`"kind":"packaged"`, `"key":"compare"`, `"title":"Compare"`, `"reads":[{"name":"thread.get","args":["id"]}]`, `"commands":[{"name":"thread.pin","args":["pinned"]}]`, `"model":[1,9007199254740993]`, `"summary":"Two runs"`, `"actions":[{"key":"retry","label":"Retry"}]`, `"entry":"ui/compare.html"`, `"pageErrors":[{"message":"boom (ui/app.js:3:5)","failed":true,"count":2}]`}, false},
-		{"requests", map[string]string{"model": "true"}, `{"key":"compare","requests":["save"]}`, []string{`"requests":["save"]`}, false},
-		{"request", map[string]string{"request": "save", "args": `{"count":0}`}, `{"key":"compare","requests":["save"]}`, []string{`"request":"save"`, `"data":{"previous":2}`}, false},
-		{"stale request", map[string]string{"request": "save", "version": "3"}, `{"key":"compare","requests":["save"]}`, nil, true},
+		{"packaged", map[string]string{"model": "true"}, `{"key":"compare","title":"Compare","summary":"Two runs","model":[1,9007199254740993],"actions":[{"name":"retry","label":"Retry"}]}`, []string{`"kind":"packaged"`, `"key":"compare"`, `"title":"Compare"`, `"reads":[{"name":"thread.get","args":["id"]}]`, `"commands":[{"name":"thread.pin","args":["pinned"]}]`, `"model":[1,9007199254740993]`, `"summary":"Two runs"`, `"actions":[{"name":"retry","label":"Retry"}]`, `"entry":"ui/compare.html"`, `"pageErrors":[{"message":"boom (ui/app.js:3:5)","failed":true,"count":2}]`}, false},
+		{"requests", map[string]string{"model": "true"}, `{"key":"compare","requests":[{"name":"save"}]}`, []string{`"requests":[{"name":"save"}]`}, false},
+		{"request", map[string]string{"request": "save", "args": `{"count":0}`}, `{"key":"compare","requests":[{"name":"save"}]}`, []string{`"request":"save"`, `"data":{"previous":2}`}, false},
+		{"stale request", map[string]string{"request": "save", "version": "3"}, `{"key":"compare","requests":[{"name":"save"}]}`, nil, true},
 		{"read beside a backend", map[string]string{"read": "thread.get", "select": "name,id"}, `{"key":"page"}`, []string{`"data":{"name":"ready"}`}, false},
 		{"invoke beside a backend", map[string]string{"invoke": "thread.pin", "args": `{"pinned":false}`}, `{"key":"page"}`, []string{`"asked":true`}, false},
 	} {
@@ -97,7 +97,7 @@ func TestHeadlessPluginPage(t *testing.T) {
 				}
 				return out, nil
 			}
-			s.Backend = func(_ context.Context, binding string, req pluginsdk.PageRequest) (json.RawMessage, error) {
+			s.Backend = func(_ context.Context, binding string, req pluginsdk.SurfaceRequest) (json.RawMessage, error) {
 				if binding != view.PreferencesID || req.Version != 7 || req.Instance != key || req.Name != "save" || string(req.Input) != `{"count":0}` {
 					t.Fatal(binding, req)
 				}

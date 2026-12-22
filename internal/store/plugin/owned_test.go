@@ -113,7 +113,7 @@ type fakeOwned struct {
 func newFakeOwned() *fakeOwned {
 	f := &fakeOwned{owners: map[string]string{"s-user": ""}, specs: map[string]plugin.ThreadSpec{},
 		termOwner: map[string]string{"t-shell": ""}, termSpecs: map[string]plugin.TerminalSpec{}}
-	f.threads = append(f.threads, pluginsdk.PluginThread{ID: "s-user", Title: "mine"})
+	f.threads = append(f.threads, pluginsdk.PluginThread{ID: "s-user", Name: "mine"})
 	return f
 }
 
@@ -124,7 +124,7 @@ func (f *fakeOwned) Create(_ context.Context, owner string, s plugin.ThreadSpec)
 		return pluginsdk.PluginThread{}, fmt.Errorf("%w: unknown model %q", plugin.ErrInvalidArgument, s.Model)
 	}
 	id := "s-p" + strconv.Itoa(len(f.specs)+1)
-	t := pluginsdk.PluginThread{ID: id, Title: s.Title, Cwd: s.Cwd, ProjectID: s.ProjectID, Model: s.Model, State: "starting"}
+	t := pluginsdk.PluginThread{ID: id, Name: s.Title, Cwd: s.Cwd, ProjectID: s.ProjectID, Model: s.Model, State: "starting"}
 	f.threads = append(f.threads, t)
 	f.owners[id], f.specs[id] = owner, s
 	return t, nil
@@ -218,7 +218,7 @@ func (t fakeTerms) Create(_ context.Context, name string, s plugin.TerminalSpec)
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	id := "t-p" + strconv.Itoa(len(f.termSpecs)+1)
-	pt := pluginsdk.PluginTerminal{ID: id, Title: s.Title, Argv: s.Argv, Cwd: s.Cwd, State: "running"}
+	pt := pluginsdk.PluginTerminal{ID: id, Name: s.Title, Argv: s.Argv, Cwd: s.Cwd, State: "running"}
 	f.terms = append(f.terms, pt)
 	f.termOwner[id], f.termSpecs[id] = name, s
 	return pt, nil
@@ -295,7 +295,7 @@ func TestPluginThreadsAndTerminals(t *testing.T) {
 		return r.Message
 	}
 	// Create: the data dir by default, env and add-dirs checked, then the owner's.
-	got := run("create", pluginsdk.ThreadCreateParams{Title: "Assistant", Env: map[string]string{"CF_HELLO_THREAD": "1"}, AddDirs: []string{"~/skills"}})
+	got := run("create", pluginsdk.ThreadCreateParams{Name: "Assistant", Env: map[string]string{"CF_HELLO_THREAD": "1"}, AddDirs: []string{"~/skills"}})
 	if got != `"s-p1"` {
 		t.Fatalf("create = %s", got)
 	}
@@ -310,7 +310,7 @@ func TestPluginThreadsAndTerminals(t *testing.T) {
 	}
 	for _, mode := range []pageapi.PermissionMode{pluginsdk.PermissionModeSupervised, " " + pluginsdk.PermissionModeAcceptEdits + " ", pluginsdk.PermissionModeAuto} {
 		var id string
-		if err := json.Unmarshal([]byte(run("create", pluginsdk.ThreadCreateParams{Title: "Mode", PermissionMode: mode})), &id); err != nil {
+		if err := json.Unmarshal([]byte(run("create", pluginsdk.ThreadCreateParams{Name: "Mode", PermissionMode: mode})), &id); err != nil {
 			t.Fatalf("create %q: %v", mode, err)
 		}
 		if got := owned.specs[id].PermissionMode; string(got) != strings.TrimSpace(string(mode)) {
@@ -325,14 +325,14 @@ func TestPluginThreadsAndTerminals(t *testing.T) {
 		p    pluginsdk.ThreadCreateParams
 		want string
 	}{
-		{"no title", pluginsdk.ThreadCreateParams{}, "title is required"},
-		{"two lines", pluginsdk.ThreadCreateParams{Title: "a\nb"}, "one line"},
-		{"reserved env", pluginsdk.ThreadCreateParams{Title: "x", Env: map[string]string{"PATH": "/x", "CLAUDE_CODE_X": "1"}}, "PATH is reserved"},
-		{"missing add-dir", pluginsdk.ThreadCreateParams{Title: "x", AddDirs: []string{"~/nope"}}, "is not a directory"},
-		{"cwd outside home", pluginsdk.ThreadCreateParams{Title: "x", Cwd: t.TempDir()}, "outside your home"},
-		{"store refuses", pluginsdk.ThreadCreateParams{Title: "x", Model: "bogus"}, "unknown model"},
-		{"unknown permission mode", pluginsdk.ThreadCreateParams{Title: "x", PermissionMode: "bypassPermissions"}, `permissionMode "bypassPermissions" (want one of supervised, accept-edits, auto)`},
-		{"claude's mode name", pluginsdk.ThreadCreateParams{Title: "x", PermissionMode: "acceptEdits"}, "want one of"},
+		{"no title", pluginsdk.ThreadCreateParams{}, "name is required"},
+		{"two lines", pluginsdk.ThreadCreateParams{Name: "a\nb"}, "one line"},
+		{"reserved env", pluginsdk.ThreadCreateParams{Name: "x", Env: map[string]string{"PATH": "/x", "CLAUDE_CODE_X": "1"}}, "PATH is reserved"},
+		{"missing add-dir", pluginsdk.ThreadCreateParams{Name: "x", AddDirs: []string{"~/nope"}}, "is not a directory"},
+		{"cwd outside home", pluginsdk.ThreadCreateParams{Name: "x", Cwd: t.TempDir()}, "outside your home"},
+		{"store refuses", pluginsdk.ThreadCreateParams{Name: "x", Model: "bogus"}, "unknown model"},
+		{"unknown permission mode", pluginsdk.ThreadCreateParams{Name: "x", PermissionMode: "bypassPermissions"}, `permissionMode "bypassPermissions" (want one of supervised, accept-edits, auto)`},
+		{"claude's mode name", pluginsdk.ThreadCreateParams{Name: "x", PermissionMode: "acceptEdits"}, "want one of"},
 	} {
 		if got := run("create", tt.p); !strings.HasPrefix(got, "code "+strconv.Itoa(pluginsdk.CodeInvalidParams)) || !strings.Contains(got, tt.want) {
 			t.Errorf("%s: create = %s", tt.name, got)
@@ -385,7 +385,7 @@ func TestPluginThreadsAndTerminals(t *testing.T) {
 	if got := run("termclose", pluginsdk.TerminalRef{ID: "t-shell"}); !strings.HasPrefix(got, "code "+strconv.Itoa(pluginsdk.CodeNotFound)) {
 		t.Errorf("close a shell = %s", got)
 	}
-	if got := run("term", pluginsdk.TerminalCreateParams{Argv: []string{"sleep", "60"}, Title: "Sleeper"}); got != `"t-p2"` {
+	if got := run("term", pluginsdk.TerminalCreateParams{Argv: []string{"sleep", "60"}, Name: "Sleeper"}); got != `"t-p2"` {
 		t.Fatalf("second term = %s", got)
 	}
 	// Its screen as text (the end when longer than asked), only its own; its exit told.
@@ -412,7 +412,7 @@ func TestPluginThreadsAndTerminals(t *testing.T) {
 	if got := run("termclose", pluginsdk.TerminalRef{ID: "t-p1"}); got != `"closed"` {
 		t.Errorf("close = %s", got)
 	}
-	if ts, _ := m.Terminals("owned"); len(ts) != 1 || ts[0].Title != "Sleeper" {
+	if ts, _ := m.Terminals("owned"); len(ts) != 1 || ts[0].Name != "Sleeper" {
 		t.Errorf("Terminals = %+v", ts)
 	}
 

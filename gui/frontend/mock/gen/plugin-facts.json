@@ -18,9 +18,9 @@
   "thread.pr.number",
   "thread.pr.repo",
   "thread.pr.url",
+  "thread.pr.urls",
   "thread.state",
   "thread.status",
-  "view",
   "workspace",
   "workspace.id"
 ]

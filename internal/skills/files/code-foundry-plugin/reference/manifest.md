@@ -58,7 +58,7 @@ The copy has independent settings and data. App upgrades leave your files alone.
 
 | Field | Rules |
 |---|---|
-| `name` | Required. `[a-z0-9][a-z0-9-]{0,63}`; with commands or surfaces also a command segment: a letter first, no double or trailing hyphen (`gh-actions`, not `1password` or `gh--x`). Not one of the host's verbs: {{cf.reservedNames}}. It is the folder name under `~/.code-foundry/plugins`, the command prefix `plugin.<name>.` and the registry entry's name. |
+| `name` | Required. The one rule for every name in the protocol: lower-case letters and digits, a letter first, single hyphens between, at most 64 characters (`gh-actions`, not `1password` or `gh--x`). Not one that Code Foundry keeps for its own commands and facts: {{cf.reservedNames}}. It is the folder name under `~/.code-foundry/plugins`, the command prefix `plugin.<name>.` and the registry entry's name. |
 | `displayName` | Up to 60 characters; shown in lists, as the palette group of its commands and as the source of its notifications. Default: `name`. |
 | `version` | Required. Strict semantic version without a leading `v`: `0.1.0`, `1.0.0-rc.1`. The release tag is `v<version>`. |
 | `description` | Up to 300 characters; shown in Settings and the registry. |
@@ -120,7 +120,7 @@ To move such a plugin to this Code Foundry:
    and fix what no longer compiles: `go doc` names what each type has now. Events are gone:
    watch the resource instead (`pluginsdk.Watch`, `reads.md`); a flag on a thread is a
    notification about it (`Host.Notify` with `Thread`, `host-api.md`); the action of a
-   `SurfaceAct` is in `Action`; `PluginThread` and `PluginTerminal` have `ID`.
+   `SurfaceAct` is in `Name`; `PluginThread` and `PluginTerminal` have `ID`.
 3. A program that used `CODE_FOUNDRY_ENDPOINT` and `CODE_FOUNDRY_TOKEN` calls `Host.Invoke`,
    `Read` or `Watch` instead.
 4. Bump `version`, run `go test ./...` and `plugin dev`, and release it (`publishing.md`).
@@ -141,7 +141,7 @@ Each becomes `plugin.<name>.<command>`: a palette entry under the display name, 
 | `when` | A clause (below) deciding where the command is available; elsewhere it is unavailable, and running it says why. Default: always. |
 | `confirm` | Makes it ask first: the host shows this text and runs it only on yes; the CLI needs `--yes`. A button or a call of the plugin can say yes to it (`host-api.md`, "When to say yes"). `{arg}` placeholders take the arg's value after defaults (a bool `true`/`false`); an arg neither given nor defaulted shows `(none)`. The text is rendered before the plugin runs, so it cannot name what the plugin would pick ("the newest run"): word it to read well with `(none)`, or leave the placeholder out. |
 | `timeoutSeconds` | How long one run may take: default 30, at most 600. |
-| `menus` | Optional: also offer it in these menus, under Plugins ▸ and the display name: `thread` (a thread's ⋯, its tab's and its sidebar row's right-click menus) or `pull-request` (a pull request's ⋯). Each needs an arg with the matching context (`thread`, `pr`), which takes the thread or pull request clicked, and `when` is read for that item: a menu leaves the command out where the clause is false, and shows it where it is not known yet (it says why when picked). |
+| `menus` | Optional: also offer it in these menus, under Plugins ▸ and the display name: `thread` (a thread's ⋯, its tab's and its sidebar row's right-click menus) or `pr` (a pull request's ⋯). Each needs an arg with the matching context (`thread`, `pr`), which takes the thread or pull request clicked, and `when` is read for that item: a menu leaves the command out where the clause is false, and shows it where it is not known yet (it says why when picked). |
 | `args` | Below. |
 
 Args (`pluginsdk.ArgSpec`); values reach the handler as strings in `req.Args`
@@ -149,7 +149,7 @@ Args (`pluginsdk.ArgSpec`); values reach the handler as strings in `req.Args`
 
 | Field | Rules |
 |---|---|
-| `name` | Required, kebab case; also the CLI flag (`--until-seen`). Reserved: {{cf.reservedArgs}}. |
+| `name` | Required, a name as above; also the CLI flag (`--until-seen`). Reserved: {{cf.reservedArgs}}, and all that start with `context-`. |
 | `type` | `string` (default), `bool` ("true"/"false"), `int`, `enum`, `path`. The host validates before the plugin sees it. |
 | `enum` | The values of an `enum` arg (required for one, refused for others). |
 | `default` | A default value (in `enum` for an enum). Not with `required`. |
@@ -159,7 +159,7 @@ Args (`pluginsdk.ArgSpec`); values reach the handler as strings in `req.Args`
 | `description` | The flag's help. |
 
 The command also gets the caller's context in `req.Context` (`ThreadID`, `ProjectID`,
-`WorktreePath`, `TerminalID`, `WorkspaceID`, `View`), whatever its args. Only a context
+`WorktreePath`, `TerminalID`, `WorkspaceID`), whatever its args. Only a context
 arg resolves id suffixes: a command that reads `req.Context.ThreadID` without declaring a
 `context: thread` arg gets `--context-thread` exactly as typed, so declare the arg when a
 command acts on a thread. A result's
@@ -188,14 +188,13 @@ The context carries ids and one path: `WorktreePath`, the folder the thread work
 
 | Field | Rules |
 |---|---|
-| `id` | Required, kebab case, unique. |
+| `id` | Required, a name as above, unique. |
 | `provides` | Optional on a surface without `when`: offers to draw a view of the app, such as the File or Diff tabs. `views.md` lists them with the `scope` of each. The user chooses each in Settings → Plugins. |
 | `preferenceVersion` | Optional unsigned integer. Bump it when this surface's saved preferences need a reset. See `pages.md`. |
 | `entry` | Required. The page's HTML file, like `ui/index.html`, also with an executable. See `pages.md`. |
 | `title` | Required, up to 80 characters: the tab's title and `Show <title>` in the palette. |
 | `icon` | A lucide icon name from the list below; any other name draws a plain circle. |
 | `scope` | What one instance is for (below). Choose per surface. Use `global` to open independently, `thread` (the default) to link to a thread. A plugin can provide either, both or several of each. |
-| `placement` | `["panel"]` (default): a tab in a pane of the window (the name is the old side panel's). The only value. |
 | `when` | A clause; the surface is offered only where it holds (and its scope's context exists). |
 
 | Scope | One instance per | Context the plugin gets (`SurfaceOpen.Context`) | Debug it with |
@@ -216,8 +215,8 @@ examples of opening related tabs from a page.
 **One instance, many viewers.** A `pr` instance serves every viewer of
 that pull request, unless the surface draws one of the app's views ([views](views.md)). The instance ID is `<plugin>/<surface>/<scope id>`
 (for example `reviews/detail/pr:octo/app#12` or `minimal/status/thread:s-1f2e3d4c5b6a`).
-`SurfaceOpen.Facts` carries the facts the surface's `when` clause reads.
-For PRs it also includes the repo, number and URL in `Facts["pr"]`.
+`SurfaceOpen.Facts` carries the facts the surface's `when` clause reads. Which pull request it
+is, is in the context (`Repo`, `Number`).
 A thread link can place a PR or item beside a conversation. Use a thread
 surface for data or actions that need a specific thread. In an
 action, get the acting tab's context from `act.Context`.
@@ -319,10 +318,10 @@ Host facts (this build): {{cf.facts}}.
 
 | Fact | Value |
 |---|---|
-| `view` | the view the user is in |
 | `thread`, `thread.id`, `thread.branch` | a known thread is active; its id and branch |
 | `thread.state`, `thread.status` | its process (`starting`, `connected`, `closing`, `disconnected`) and its status (`busy`, `idle`, `attention`, `error`) |
-| `thread.pr`, `thread.pr.url` (list), `thread.pr.number`, `thread.pr.repo` | the thread has a pull request; the thread's pull requests: its branch's first, then ones Claude linked |
+| `thread.pr`, `thread.pr.url`, `thread.pr.number`, `thread.pr.repo` | the thread has a pull request; its first one: its branch's, else one that Claude linked |
+| `thread.pr.urls` (list) | all of the thread's pull requests, the first one first |
 | `project`, `project.id`, `.name`, `.repo` (`owner/name`), `.git` | the context's project, else the thread's |
 | `workspace`, `workspace.id` | the context's workspace, else the thread's |
 | `pr.checks` (any), `pr.checks.provider`, `.app`, `.name`, `.workflow`, `.url`, `.conclusion` (lists) | the checks of the context's pull request (the pull request tab in focus or clicked, `--context-pr`), else of the thread's first pull request. `provider` is the GitHub App's slug (`github-actions`), `github-actions` for an Actions URL, else `status` (a commit status: Jenkins and other external CI); `pluginsdk.CheckProvider` computes it the same way. `.conclusion` is `success`, `failure`, `neutral`, `cancelled`, `timed-out`, `action-required`, `skipped`, `stale` or `startup-failure` |

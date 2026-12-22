@@ -229,10 +229,10 @@ describe("SettingRowPair", () => {
 
 it("lists only compatible view providers and keeps an unavailable choice resettable", () => {
   const field: SettingFieldView = { ...text, key: "plugins.pull_requests_view", title: "Pull requests dashboard" };
-  const surface = { scope: "global", id: "board", title: "Queue", when: "", kind: "plugin.reviews.board", provides: "pull-requests" };
+  const surface = { scope: "global", id: "board", title: "Queue", when: "", kind: "plugin.reviews.board", provides: "prs" };
   const reviews = {
     name: "reviews", displayName: "Reviews", enabled: true, state: "running", needsConsent: false,
-    surfaces: [surface, { ...surface, id: "other", title: "Other", kind: "plugin.reviews.other", provides: "pull-request" }],
+    surfaces: [surface, { ...surface, id: "other", title: "Other", kind: "plugin.reviews.other", provides: "pr" }],
   } as PluginView;
   usePluginsStore.setState({ byName: { reviews }, order: ["reviews"], loaded: true });
   setValues({ [field.key]: "plugin.removed.board" });

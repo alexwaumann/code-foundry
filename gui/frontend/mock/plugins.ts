@@ -26,8 +26,8 @@ export interface MockPage {
   title: string;
   summary?: string;
   model?: unknown;
-  actions?: { key: string; label: string }[];
-  requests?: string[];
+  actions?: { name: string; label: string }[];
+  requests?: { name: string }[];
 }
 
 /** What a backend can do through its host. */
@@ -73,13 +73,13 @@ const BACKENDS: Record<string, Backend> = {
       summary: `Clicked ${String(i.count)} times`,
       model: { thread: i.threadId, clicks: i.count },
       actions: [
-        { key: "click", label: "Click me" },
-        { key: "pin", label: "Pin to this thread" },
-        { key: "unpin", label: "Unpin" },
-        { key: "open-assistant", label: "Open the assistant" },
-        { key: "open-clock", label: "Open the clock" },
+        { name: "click", label: "Click me" },
+        { name: "pin", label: "Pin to this thread" },
+        { name: "unpin", label: "Unpin" },
+        { name: "open-assistant", label: "Open the assistant" },
+        { name: "open-clock", label: "Open the clock" },
       ],
-      requests: ["ask-assistant"],
+      requests: [{ name: "ask-assistant" }],
     }),
     act: {
       click: (i) => {
@@ -114,8 +114,8 @@ const BACKENDS: Record<string, Backend> = {
       title: "Minimal",
       summary: `Count is ${String(i.count)}`,
       model: { opened: new Date(i.openedAt).toISOString(), count: i.count },
-      actions: [{ key: "count", label: "Count" }, ...(i.count > 0 ? [{ key: "reset", label: "Reset" }] : [])],
-      requests: ["set-count"],
+      actions: [{ name: "count", label: "Count" }, ...(i.count > 0 ? [{ name: "reset", label: "Reset" }] : [])],
+      requests: [{ name: "set-count" }],
     }),
     act: {
       count: (i) => {

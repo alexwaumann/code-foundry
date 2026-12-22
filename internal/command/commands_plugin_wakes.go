@@ -87,7 +87,7 @@ func formatWakeSources(sources []WakeSource) string {
 		if i > 0 {
 			sb.WriteString("\n")
 		}
-		fmt.Fprintf(&sb, "%s — %s (scope %s)", s.Target, s.Title, s.Scope)
+		fmt.Fprintf(&sb, "%s — %s", s.Target, s.Title)
 		if !s.Enabled {
 			fmt.Fprintf(&sb, " [plugin %s: enable it to subscribe]", s.State)
 		}

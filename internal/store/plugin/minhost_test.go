@@ -3,7 +3,6 @@ package plugin_test
 import (
 	"context"
 	"errors"
-	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -130,19 +129,7 @@ func TestMinHostGitHubRelease(t *testing.T) {
 	g := newRegRig(t)
 	g.opts.HostVersion = oldHost
 	ctx := context.Background()
-	rel := func(tag string, assets ...string) string {
-		var parts []string
-		for _, a := range assets {
-			parts = append(parts, fmt.Sprintf(`{"name":%q,"url":"https://github.com/o/ghp/releases/download/%s/%s"}`, a, tag, a))
-		}
-		return fmt.Sprintf(`{"tagName":%q,"assets":[%s]}`, tag, strings.Join(parts, ","))
-	}
-	publish := func(tag string, r pack.Result) {
-		g.gh.Releases["o/ghp@"] = rel(tag, r.Base)
-		g.gh.Releases["o/ghp@"+tag] = rel(tag, r.Base)
-		g.gh.Assets["o/ghp/"+tag+"/"+r.Base] = r.File
-	}
-	publish("v0.2.0", g.buildNeeding("gh-plugin", "0.2.0", "0.31.0"))
+	g.ghRelease("o/ghp", g.buildNeeding("gh-plugin", "0.2.0", "0.31.0"))
 	m := g.start()
 
 	// No index to say so: the release is downloaded, its manifest read, and the install
@@ -164,11 +151,11 @@ func TestMinHostGitHubRelease(t *testing.T) {
 
 	// Installed at a version it runs, the repository's newer release that needs a newer
 	// Code Foundry is held; its manifest is read once per version, not once per check.
-	publish("v0.1.0", g.buildNeeding("gh-plugin", "0.1.0", ""))
+	g.ghRelease("o/ghp", g.buildNeeding("gh-plugin", "0.1.0", ""))
 	if _, err := m.Install(ctx, plugin.InstallRequest{Ref: "o/ghp@v0.1.0"}); err != nil {
 		t.Fatal(err)
 	}
-	publish("v0.4.0", g.buildNeeding("gh-plugin", "0.4.0", "0.31.0"))
+	g.ghRelease("o/ghp", g.buildNeeding("gh-plugin", "0.4.0", "0.31.0"))
 	resolves := func() int {
 		n := 0
 		for _, c := range g.gh.Calls() {
@@ -235,6 +222,110 @@ func TestMinHostRefusesStart(t *testing.T) {
 			}
 		})
 	}
+}
+
+// laterManifest is what a release of a plugin may look like once Code Foundry can do more: it has
+// words and shapes that this one refuses, and says which one it needs.
+const laterManifest = `{
+	"name": "later", "displayName": "Later", "version": "0.5.0", "protocol": 2, "exec": ["bin/plugin"], "minHostVersion": "0.31.0",
+	"commands": [{"name": "greet", "title": "Greet", "menus": ["board"], "args": [{"name": "when", "type": "date", "context": "board"}]}],
+	"wakes": {"tick": {"title": "Tick"}},
+	"surfaces": [{"id": "main", "title": "Main", "scope": "board", "provides": "board", "when": "board.open", "entry": "ui/index.html"}]
+}`
+
+// What a plugin needs is read before the rest of its manifest: a word in it that a later Code
+// Foundry knows is not called a mistake, however the plugin gets here.
+func TestMinHostBeforeTheRestOfTheManifest(t *testing.T) {
+	const needs = "needs Code Foundry 0.31.0 or newer; this is 0.29.2"
+	ctx := context.Background()
+	// later puts the package in a new folder of dir.
+	later := func(t *testing.T, e *env, dir string) string {
+		t.Helper()
+		pkg := e.install(dir, "later", "ok", testManifest("later"))
+		if err := os.WriteFile(filepath.Join(pkg, "plugin.json"), []byte(laterManifest), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return pkg
+	}
+	refused := func(t *testing.T, err error) {
+		t.Helper()
+		if err == nil || !strings.Contains(err.Error(), needs) || strings.Contains(err.Error(), "unknown") {
+			t.Errorf("err = %v, want %q", err, needs)
+		}
+	}
+
+	t.Run("in the plugins folder", func(t *testing.T) {
+		e := newEnv(t, func(o *plugin.Options) { o.HostVersion = oldHost })
+		later(t, e, e.opts.Dir)
+		m := e.start()
+		_, err := m.Enable(ctx, "later", true)
+		refused(t, err)
+		p := e.waitState("later", plugin.StateIncompatible)
+		if p.LastError != "Later 0.5.0 "+needs || p.NeedsUpdate != plugin.NeedsAppUpdate {
+			t.Errorf("%+v", p)
+		}
+	})
+	t.Run("a linked folder", func(t *testing.T) {
+		e := newEnv(t, func(o *plugin.Options) { o.HostVersion = oldHost })
+		pkg := later(t, e, t.TempDir())
+		_, err := e.start().Dev(ctx, pkg, true, false, false)
+		refused(t, err)
+	})
+	t.Run("a GitHub release", func(t *testing.T) {
+		g := newRegRig(t)
+		g.opts.HostVersion = oldHost
+		pkg := later(t, g.env, t.TempDir())
+		g.ghRelease("o/later", g.pack(pkg, "later", "0.5.0"))
+		m := g.start()
+		_, err := m.Install(ctx, plugin.InstallRequest{Ref: "o/later", Enable: true, Consent: true})
+		refused(t, err)
+		if _, ok := m.Snapshot().Plugin("later"); ok {
+			t.Error("installed anyway")
+		}
+	})
+	t.Run("an update from GitHub", func(t *testing.T) {
+		g := newRegRig(t)
+		g.opts.HostVersion = oldHost
+		g.ghRelease("o/later", g.build("later", "0.1.0"))
+		m := g.start()
+		if _, err := m.Install(ctx, plugin.InstallRequest{Ref: "o/later"}); err != nil {
+			t.Fatal(err)
+		}
+		g.ghRelease("o/later", g.pack(later(t, g.env, t.TempDir()), "later", "0.5.0"))
+		if _, err := m.CheckUpdates(ctx, true); err != nil {
+			t.Fatal(err)
+		}
+		p, _ := m.Snapshot().Plugin("later")
+		if p.Update != nil || p.HeldUpdate == nil || p.HeldUpdate.Version != "0.5.0" || p.HeldUpdate.MinHost != "0.31.0" {
+			t.Errorf("update %+v, held %+v", p.Update, p.HeldUpdate)
+		}
+	})
+	t.Run("new enough", func(t *testing.T) {
+		e := newEnv(t, func(o *plugin.Options) { o.HostVersion = "v0.31.0" })
+		later(t, e, e.opts.Dir)
+		if _, err := e.start().Enable(ctx, "later", true); err == nil || strings.Contains(err.Error(), "needs Code Foundry") {
+			t.Errorf("err = %v, want what is wrong with the manifest", err)
+		}
+	})
+}
+
+// pack is a release tarball of the package in dir, which the packer's own check of the manifest
+// may refuse: it is another Code Foundry's.
+func (g *regRig) pack(dir, name, version string) pack.Result {
+	g.t.Helper()
+	r := pack.Result{Name: name, Version: version, Platform: registry.Platform(), Base: pack.FileName(name, version, registry.Platform())}
+	r.File = filepath.Join(g.t.TempDir(), r.Base)
+	f, err := os.Create(r.File)
+	if err != nil {
+		g.t.Fatal(err)
+	}
+	if err := errors.Join(pack.Write(dir, f), f.Close()); err != nil {
+		g.t.Fatal(err)
+	}
+	if r.SHA256, err = registry.SHA256File(r.File); err != nil {
+		g.t.Fatal(err)
+	}
+	return r
 }
 
 // A registry that corrects an entry in place, its version kept, changes whether it can be

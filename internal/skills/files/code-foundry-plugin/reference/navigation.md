@@ -315,13 +315,5 @@ with thread** or choose **Detach**. Closing the plugin leaves the terminal
 alone. Opening the same task after detach starts a separate shell. These
 operations expose no terminal ID, shell input or output.
 
-A backend can do the same for a surface, with the instance from `SurfaceOpen`:
-
-```go
-state, err := h.Companion(ctx, instance, pluginsdk.CompanionOpen, "review.42")
-```
-
-The Go method returns the link state after the operation. The other operations
-are `pluginsdk.CompanionFocus`, `pluginsdk.CompanionStatus` and
-`pluginsdk.CompanionDetach`. To run a tool in a plugin-owned terminal, see
+These are operations of the page, from a click in it. To run a tool in a plugin-owned terminal, see
 `owned.md`.

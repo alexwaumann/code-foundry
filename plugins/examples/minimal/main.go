@@ -77,10 +77,10 @@ type statusModel struct {
 func (s *status) render() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	requests := []string{"set-count"}
-	actions := []pluginsdk.PageAction{{Key: "count", Label: "Count"}}
+	requests := []pluginsdk.PageRequest{{Name: "set-count"}}
+	actions := []pluginsdk.PageAction{{Name: "count", Label: "Count"}}
 	if s.count > 0 {
-		actions = append(actions, pluginsdk.PageAction{Key: "reset", Label: "Reset"})
+		actions = append(actions, pluginsdk.PageAction{Name: "reset", Label: "Reset"})
 	}
 	return s.h.UpdatePage(s.open.Instance, pluginsdk.Page{
 		Key: "status", Title: "Minimal",
@@ -93,14 +93,14 @@ func (s *status) render() error {
 // Act handles the view's events: the buttons' event names.
 func (s *status) Act(_ context.Context, act pluginsdk.SurfaceAct) error {
 	s.mu.Lock()
-	switch act.Action {
+	switch act.Name {
 	case "count":
 		s.count++
 	case "reset":
 		s.count = 0
 	default:
 		s.mu.Unlock()
-		return fmt.Errorf("unknown action %q", act.Action)
+		return fmt.Errorf("unknown action %q", act.Name)
 	}
 	s.mu.Unlock()
 	return s.render()
@@ -109,7 +109,7 @@ func (s *status) Act(_ context.Context, act pluginsdk.SurfaceAct) error {
 // Request accepts an explicit value from the form. A pointer distinguishes
 // zero from missing input. The response goes only to the caller, while the
 // updated model reaches everyone looking at this instance.
-func (s *status) Request(_ context.Context, req pluginsdk.PageRequest) (any, error) {
+func (s *status) Request(_ context.Context, req pluginsdk.SurfaceRequest) (any, error) {
 	if req.Name != "set-count" {
 		return nil, fmt.Errorf("unknown request %q", req.Name)
 	}

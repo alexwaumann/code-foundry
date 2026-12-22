@@ -25,15 +25,6 @@ import (
 // subscribed thread whose args the fire's match covers. A wake goes
 // only to threads that asked for it.
 
-// Wake scopes: what one subscription of a source is about. Descriptive (plugin wakes
-// lists it); the args say which thread, pull request or project.
-const (
-	WakeScopeGlobal  pageapi.PluginWakeScope = "global"
-	WakeScopeThread  pageapi.PluginWakeScope = "thread"
-	WakeScopePR      pageapi.PluginWakeScope = "pr"
-	WakeScopeProject pageapi.PluginWakeScope = "project"
-)
-
 // Wake arg contexts: an arg with one defaults to the subscribing thread's id, its pull
 // request ("owner/name#123": its branch's, else the first it linked) or its project's
 // id when the subscriber does not give it.
@@ -64,14 +55,12 @@ const (
 
 // WakeSpec declares one wake source.
 type WakeSpec struct {
-	// Name is [a-z0-9-]{1,64}: the subscription's target is "<plugin>/<name>".
+	// Name is a ValidName: the subscription's target is "<plugin>/<name>".
 	Name  string `json:"name"`
 	Title string `json:"title"`
 	// Description says when it fires and what the payload carries.
 	Description string        `json:"description,omitempty"`
 	Args        []WakeArgSpec `json:"args,omitempty"`
-	// Scope is WakeScopeGlobal when left out.
-	Scope pageapi.PluginWakeScope `json:"scope,omitempty"`
 }
 
 // WakeArgSpec declares one argument of a wake source. A subscription keeps its args (as
@@ -90,8 +79,6 @@ type WakeArgSpec struct {
 	Context pageapi.PluginWakeContext `json:"context,omitempty"`
 }
 
-var wakeNamePattern = regexp.MustCompile(`^[a-z0-9-]{1,64}$`)
-
 // validateWakes checks Manifest.Wakes; bad reports each problem.
 func validateWakes(wakes []WakeSpec, bad func(field, format string, a ...any)) {
 	if len(wakes) > MaxWakes {
@@ -101,8 +88,8 @@ func validateWakes(wakes []WakeSpec, bad func(field, format string, a ...any)) {
 	for i, w := range wakes {
 		f := fmt.Sprintf("wakes[%d]", i)
 		switch {
-		case !wakeNamePattern.MatchString(w.Name):
-			bad(f+".name", "%q must match %s", w.Name, wakeNamePattern)
+		case !ValidName(w.Name):
+			bad(f+".name", "%q %s", w.Name, NameRule)
 		case names[w.Name]:
 			bad(f+".name", "%q declared twice", w.Name)
 		}
@@ -112,9 +99,6 @@ func validateWakes(wakes []WakeSpec, bad func(field, format string, a ...any)) {
 		}
 		if utf8.RuneCountInString(w.Description) > MaxDescription {
 			bad(f+".description", "longer than %d characters", MaxDescription)
-		}
-		if w.Scope != "" && !known(w.Scope) {
-			bad(f+".scope", "unknown scope %q (global, thread, pr or project)", w.Scope)
 		}
 		if len(w.Args) > MaxWakeArgs {
 			bad(f+".args", "more than %d", MaxWakeArgs)
@@ -136,8 +120,8 @@ func validateWakes(wakes []WakeSpec, bad func(field, format string, a ...any)) {
 func (a WakeArgSpec) validate() error {
 	t := a.TypeOr()
 	switch {
-	case !segmentPattern.MatchString(a.Name):
-		return fmt.Errorf("name %q must be kebab-case", a.Name)
+	case !ValidName(a.Name):
+		return fmt.Errorf("name %q %s", a.Name, NameRule)
 	case !known(t):
 		return fmt.Errorf("unknown type %q (string, int, bool, enum or duration)", a.Type)
 	case t == WakeArgEnum && len(a.Enum) == 0:
@@ -206,14 +190,6 @@ func (w WakeSpec) Arg(name string) (WakeArgSpec, bool) {
 		return WakeArgSpec{}, false
 	}
 	return w.Args[i], true
-}
-
-// ScopeOr returns the source's scope, WakeScopeGlobal when unset.
-func (w WakeSpec) ScopeOr() pageapi.PluginWakeScope {
-	if w.Scope == "" {
-		return WakeScopeGlobal
-	}
-	return w.Scope
 }
 
 // Wake methods.
@@ -353,9 +329,9 @@ func ParseWakeTarget(target string) (plugin, source string, err error) {
 	switch {
 	case !ok || plugin == "" || source == "":
 		return "", "", fmt.Errorf("%q is not <plugin>/<source>", target)
-	case !namePattern.MatchString(plugin):
+	case !ValidName(plugin):
 		return "", "", fmt.Errorf("%q is not a plugin name", plugin)
-	case !wakeNamePattern.MatchString(source):
+	case !ValidName(source):
 		return "", "", fmt.Errorf("%q is not a wake source name", source)
 	}
 	return plugin, source, nil

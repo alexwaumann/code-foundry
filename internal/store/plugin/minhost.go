@@ -63,8 +63,7 @@ func (m *Manager) needsHost(name, version, minimum string) error {
 }
 
 // releaseNeeds reads the protocol and the minHostVersion of repo's release tag: it downloads this
-// platform's tarball into a staging folder (removed after), checks its hash when the
-// release has checksums, and reads plugin.json out of it. A release has no index entry
+// platform's tarball into a staging folder (removed after), checks its hash, and reads plugin.json out of it. A release has no index entry
 // to say it, so the update check of a plugin installed from a GitHub release asks this
 // once per new version (checkReleases keeps the answer).
 func (m *Manager) releaseNeeds(ctx context.Context, repo, tag string) (protocol int, minHost string, err error) {
@@ -86,16 +85,14 @@ func (m *Manager) releaseNeeds(ctx context.Context, repo, tag string) (protocol 
 	if err := f.Download(ctx, rel.Asset.URL, tarball, nil); err != nil {
 		return 0, "", err
 	}
-	if rel.Asset.SHA256 != "" {
-		if err := registry.Verify(tarball, rel.Asset.SHA256); err != nil {
-			return 0, "", err
-		}
+	if err := registry.Verify(tarball, rel.Asset.SHA256); err != nil {
+		return 0, "", err
 	}
 	data, err := registry.ReadManifest(tarball)
 	if err != nil {
 		return 0, "", err
 	}
-	mf, foreign := foreignManifest(data)
+	mf, foreign := m.foreignManifest(data)
 	if !foreign {
 		if mf, _, err = pluginsdk.ParseManifest(data); err != nil {
 			return 0, "", err

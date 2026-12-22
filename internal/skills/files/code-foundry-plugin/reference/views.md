@@ -16,7 +16,7 @@ plugin is off, starting, failed or no longer answers, and yours again once it is
 `snapshot.inHostTab` is true in a tab of the app.
 
 If the tab belongs to a thread, `snapshot.model` has its `threadId`, in every view but
-`pull-requests`. The app's band above the page names the same thread. It is never the thread
+`prs`. The app's band above the page names the same thread. It is never the thread
 that is only selected, and a tab without a thread leaves it out. With it the page also gets the
 operations on [the linked thread](pages.md#reading-and-changing-application-data).
 
@@ -110,10 +110,10 @@ page with `plugin surface <name> <id> --worktree <absolute path> --thread <id> -
 
 ## A pull request's diff
 
-A `pr` surface with `provides: "pull-request-diff"` draws the Diff tab of a pull request, which
+A `pr` surface with `provides: "pr-diff"` draws the Diff tab of a pull request, which
 "pr.diff.show" opens. `snapshot.model` has `repo`, `number` and the tab's `threadId` if it has a
 thread, and `snapshot.location` is `{ path?, seq }`, with the meaning above. A plugin can offer
-this view without `pull-request`, whose `snapshot.model` has the same three.
+this view without `pr`, whose `snapshot.model` has the same three.
 
 One pull request open from two threads is two instances, as a file is. What you keep with
 `usePreference` is the pull request's: both have it. A `pr` surface without `provides` stays one
@@ -234,7 +234,7 @@ when they are full, those of the files saved longest ago go. Shared values never
 
 ## When the page is given another target
 
-In a pane, the tabs that one surface draws as `file`, `diff`, `pull-request` or `pull-request-diff` share their
+In a pane, the tabs that one surface draws as `file`, `diff`, `pr` or `pr-diff` share their
 documents. The one in view has one, and the one before it keeps its own for a while, so going
 back to that is instant. The next tab gets the document of the one before those. Write the page
 for that: one document shows many files, or many checkouts. This section says "file" for each.

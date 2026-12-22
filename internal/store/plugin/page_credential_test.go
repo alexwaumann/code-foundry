@@ -154,12 +154,12 @@ func TestPageCredential(t *testing.T) {
 			if saved.UpdatedAtMS == 0 || !reflect.DeepEqual(call(req, nil), saved) {
 				t.Fatal("save did not publish metadata")
 			}
+			if tc.backend {
+				e.waitLog("surf", "secret changed deleted=false key=api-token") // secret/changed
+			}
 			value = "rotated"
 			call(submit, plugin.ErrFailedPrecondition)
 			submit.ExpectedUpdatedAtMS = saved.UpdatedAtMS
-			wrongSharing := submit
-			wrongSharing.ExpectedSharingRevision = "changed"
-			call(wrongSharing, plugin.ErrFailedPrecondition)
 			if updated := call(submit, nil); updated.UpdatedAtMS <= saved.UpdatedAtMS {
 				t.Fatal("stale credential revision")
 			}

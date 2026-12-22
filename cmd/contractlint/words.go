@@ -8,8 +8,8 @@ import (
 )
 
 // words are the words that the contract does not use for a value, with the one it uses. One
-// idea has one word everywhere: queued or pending, running, done, failed, cancelled, and a
-// thread that wants attention.
+// idea has one word everywhere: queued or pending, running, done, failed, cancelled, a thread
+// that wants attention, and a pr.
 var words = []struct {
 	word, instead string
 	// among: only beside one of these values, where it is a state of something that runs. A
@@ -30,6 +30,7 @@ var words = []struct {
 	{"needs-attention", "attention", nil},
 	{"builtin", "built-in", nil},
 	{"followup", "follow-up", nil},
+	{"pull-request", "pr", nil},
 }
 
 // gitHubs are the sets whose values are GitHub's, and keep its words: what people read there

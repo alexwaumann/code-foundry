@@ -10,7 +10,6 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
 	"github.com/alexwaumann/code-foundry/internal/termlabel"
-	"github.com/alexwaumann/code-foundry/pluginsdk"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
@@ -24,7 +23,7 @@ func TestCompanionLifecycle(t *testing.T) {
 	}
 	c := host()
 	req := plugin.CompanionRequest{Label: "Pulse", Link: "key", Instance: "pulse/activity/thread:th-a", ThreadID: "th-a"}
-	call := func(op pluginsdk.CompanionOp) pageapi.CompanionState {
+	call := func(op plugin.CompanionOp) pageapi.CompanionState {
 		t.Helper()
 		p := req
 		p.Op = op
@@ -34,12 +33,12 @@ func TestCompanionLifecycle(t *testing.T) {
 		}
 		return state
 	}
-	if call(pluginsdk.CompanionStatus).State != "missing" {
+	if call(plugin.CompanionStatus).State != "missing" {
 		t.Fatal("unexpected prior link")
 	}
 	var wg sync.WaitGroup
 	for range 8 {
-		wg.Go(func() { call(pluginsdk.CompanionOpen) })
+		wg.Go(func() { call(plugin.CompanionOpen) })
 	}
 	wg.Wait()
 	terms := e.terms.List(t.Context())
@@ -57,16 +56,16 @@ func TestCompanionLifecycle(t *testing.T) {
 
 	e.apply(&core.MoveTab{Tab: tb.ID, Pane: src.Result.Pane})
 	e.apply(&core.FocusTab{Tab: src.Result.Tab})
-	call(pluginsdk.CompanionOpen)
+	call(plugin.CompanionOpen)
 	if _, p, _ := e.state().FindTab(tb.ID); p == nil || p.ID != src.Result.Pane || p.Active != tb.ID {
 		t.Fatal("open did not focus the shell in the pane the user moved it to")
 	}
 	e.apply(&core.CloseThread{Thread: "th-a"})
-	if state := call(pluginsdk.CompanionStatus); state.State != "hidden" || state.Retained {
+	if state := call(plugin.CompanionStatus); state.State != "hidden" || state.Retained {
 		t.Fatalf("after closing thread: %+v", state)
 	}
 	c = host()
-	if call(pluginsdk.CompanionFocus).State != "open" {
+	if call(plugin.CompanionFocus).State != "open" {
 		t.Fatal("did not recover the running shell")
 	}
 	tb, hidden = core.FindCompanion(e.state(), req.Link)
@@ -76,21 +75,21 @@ func TestCompanionLifecycle(t *testing.T) {
 	e.apply(&core.OpenThread{Thread: "th-a", Focus: true})
 	e.apply(&core.SetClosesWithThread{Tab: tb.ID, On: false})
 	e.apply(&core.CloseThread{Thread: "th-a"})
-	if state := call(pluginsdk.CompanionStatus); state.State != "open" || !state.Retained {
+	if state := call(plugin.CompanionStatus); state.State != "open" || !state.Retained {
 		t.Fatalf("lost user retention: %+v", state)
 	}
-	call(pluginsdk.CompanionDetach)
-	if call(pluginsdk.CompanionStatus).State != "missing" || !e.running(terms[0].ID) {
+	call(plugin.CompanionDetach)
+	if call(plugin.CompanionStatus).State != "missing" || !e.running(terms[0].ID) {
 		t.Fatal("detach did not preserve the shell")
 	}
 	if _, _, now := e.state().FindTab(tb.ID); now == nil || !now.Stays || now.Thread != "th-a" || now.Params[core.CompanionPluginParam] != "" {
 		t.Fatalf("detached: %+v", now)
 	}
-	req.Op = pluginsdk.CompanionFocus
+	req.Op = plugin.CompanionFocus
 	if _, err := c.Companion(t.Context(), req); err == nil {
 		t.Fatal("focus recreated a detached link")
 	}
-	call(pluginsdk.CompanionOpen)
+	call(plugin.CompanionOpen)
 	if len(e.terms.List(t.Context())) != 2 {
 		t.Fatal("open reclaimed the detached terminal")
 	}
@@ -101,7 +100,7 @@ func TestCompanionGlobal(t *testing.T) {
 	e.apply(&core.OpenThread{Thread: "th-a", Focus: true})
 	c := pluginCompanions{layout: e.layout, terminals: e.terms}
 	for _, link := range []string{"a", "b", "a"} {
-		state, err := c.Companion(t.Context(), plugin.CompanionRequest{Label: "Pulse", Link: link, Instance: "pulse/overview/global", Op: pluginsdk.CompanionOpen})
+		state, err := c.Companion(t.Context(), plugin.CompanionRequest{Label: "Pulse", Link: link, Instance: "pulse/overview/global", Op: plugin.CompanionOpen})
 		if err != nil || !state.Retained {
 			t.Fatal(state, err)
 		}
@@ -130,7 +129,7 @@ func TestCompanionPlacement(t *testing.T) {
 			}
 			e.apply(&core.OpenSurface{Tab: &core.Tab{Kind: "plugin.pulse.overview", Params: map[string]string{"scope": "global"}}, Focus: true})
 			c := pluginCompanions{layout: e.layout, terminals: e.terms}
-			req := plugin.CompanionRequest{Label: "Pulse", Link: "key", Instance: "pulse/overview/global", Op: pluginsdk.CompanionOpen}
+			req := plugin.CompanionRequest{Label: "Pulse", Link: "key", Instance: "pulse/overview/global", Op: plugin.CompanionOpen}
 			if _, err := c.Companion(t.Context(), req); err != nil {
 				t.Fatal(err)
 			}

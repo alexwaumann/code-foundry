@@ -8,7 +8,7 @@ import { prDiffOfTab, prDiffTab, prDiffTabId, type PrDiffTarget } from "@/surfac
 import { PrDiffView } from "./PrDiffView";
 
 /**
- * A pull request's diff tab for whoever draws it: a plugin's page with the role "pull-request-diff"
+ * A pull request's diff tab for whoever draws it: a plugin's page with the role "pr-diff"
  * if one is chosen in Settings (pluginsdk/view_role.go), or the app's own view (PrDiffView).
  */
 export function PrDiffTab({ tabId, target, review }: { tabId: string; target: PrDiffTarget; review: ReactNode }) {
@@ -26,7 +26,7 @@ export function PrDiffTab({ tabId, target, review }: { tabId: string; target: Pr
     [tabId, of],
   );
   return (
-    <DefaultView view="pull-request-diff" tabId={pane?.tabId ?? tabId} target={`pr:${target.slug.toLowerCase()}#${String(target.number)}`} location={location} keep={keep}>
+    <DefaultView view="pr-diff" tabId={pane?.tabId ?? tabId} target={`pr:${target.slug.toLowerCase()}#${String(target.number)}`} location={location} keep={keep}>
       <PrDiffView tabId={tabId} target={target} review={review} />
     </DefaultView>
   );

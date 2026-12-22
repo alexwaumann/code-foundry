@@ -20,7 +20,7 @@ import (
 // gets what the daemon itself would refuse.
 func FuzzDecodePage(f *testing.F) {
 	for _, s := range []string{
-		`{"key":"board","title":"Board","summary":"Open runs","model":{"id":9007199254740993},"actions":[{"key":"refresh","label":"Refresh"}],"requests":["save"]}`,
+		`{"key":"board","title":"Board","summary":"Open runs","model":{"id":9007199254740993},"actions":[{"name":"refresh","label":"Refresh"}],"requests":["save"]}`,
 		`{"key":"a","title":"A","model":null}`, `{"KEY":"a","Title":"A"}`, `{}`, `[]`, `{"key":"a","title":"A"}{"key":"b"}`,
 	} {
 		f.Add([]byte(s))
@@ -151,8 +151,8 @@ func FuzzValidateEnvironment(f *testing.F) {
 				}
 			}
 		}
-		if len(e.Projects) > maxScopeEntries {
-			t.Fatalf("%d projects", len(e.Projects))
+		if e.Scope != nil && len(e.Scope.Projects) > maxScopeEntries {
+			t.Fatalf("%d projects", len(e.Scope.Projects))
 		}
 	})
 }

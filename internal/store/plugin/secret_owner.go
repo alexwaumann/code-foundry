@@ -7,6 +7,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/alexwaumann/code-foundry/internal/bus"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin/registry"
 	"github.com/alexwaumann/code-foundry/pluginsdk"
 )
@@ -21,7 +22,7 @@ type secretOwners struct {
 }
 
 func (o *secretOwners) acquire(ctx context.Context, name string) (func(), error) {
-	if !registry.ValidName(name) {
+	if !registry.InstalledName(name) {
 		return nil, fmt.Errorf("%w: %q is not a plugin name", ErrInvalidArgument, name)
 	}
 	for {
@@ -106,12 +107,7 @@ func (m *Manager) writeSecretLocked(ctx context.Context, name, key, value string
 	if err != nil {
 		return err
 	}
-	if !recorded {
-		if err := m.forgetShares(name, key); err != nil {
-			return err
-		}
-	}
-	// A replacement from any writer (including a shared Go backend)
+	// A replacement from any writer (the plugin's Go backend too)
 	// must never inherit a destination, even if the next index write fails.
 	if err := m.forgetService(ctx, name, key); err != nil {
 		return err
@@ -135,9 +131,6 @@ func (m *Manager) writeSecretLocked(ctx context.Context, name, key, value string
 
 // Never read the value to delete it. Also clear an unrecorded Keychain item.
 func (m *Manager) deleteSecretLocked(ctx context.Context, name, key string) (bool, error) {
-	if err := m.forgetShares(name, key); err != nil {
-		return false, err
-	}
 	if err := m.forgetService(ctx, name, key); err != nil {
 		return false, err
 	}
@@ -159,9 +152,6 @@ func (m *Manager) purgeSecrets(ctx context.Context, name string) (int, error) {
 		return 0, err
 	}
 	defer release()
-	if err := m.forgetShares(name, ""); err != nil {
-		return 0, err
-	}
 	secrets, err := listSecrets(ctx, m.opts.DB, name)
 	if err != nil {
 		return 0, err
@@ -172,4 +162,14 @@ func (m *Manager) purgeSecrets(ctx context.Context, name string) (int, error) {
 		}
 	}
 	return len(secrets), nil
+}
+
+// secretsChanged refreshes the open Settings panels (a plugin's secrets) without publishing
+// the names of keys on the general event stream.
+func (m *Manager) secretsChanged(name string) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if p, ok := m.Snapshot().Plugin(name); ok {
+		bus.Publish[Event](m.opts.Bus, Changed{Plugin: p})
+	}
 }

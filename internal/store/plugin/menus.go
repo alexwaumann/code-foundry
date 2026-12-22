@@ -71,7 +71,7 @@ func (m *Manager) menuCommand(plugin string, spec pluginsdk.CommandSpec, menu pa
 // pull request's alone for a pull request's. The command's menu arg names the item too
 // (ArgSpec.Context overlays it).
 func (m *Manager) menuContext(menu pageapi.PluginMenu, item string) command.Context {
-	if menu == pluginsdk.MenuPullRequest {
+	if menu == pluginsdk.MenuPR {
 		return command.Context{ActivePullRequest: item}
 	}
 	uctx := command.Context{ActiveThreadID: item}
@@ -148,7 +148,7 @@ func (m *Manager) offered(it MenuItem) (pageapi.PluginMenuCommand, error) {
 		}
 	}
 	what := "this thread"
-	if it.Menu == pluginsdk.MenuPullRequest {
+	if it.Menu == pluginsdk.MenuPR {
 		what = "this pull request"
 	}
 	return pageapi.PluginMenuCommand{}, pageapi.Errorf(pageapi.NotFound, "%s is not offered for %s", it.Command, what)

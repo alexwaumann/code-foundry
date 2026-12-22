@@ -656,7 +656,7 @@ function snoozeUntilEvent(w: World, s: MockThread, ev: NonNullable<SnoozeAsk["ev
     if (!p) throw precondition(`pull request ${target} does not exist, or this GitHub login cannot see it`);
     if (alreadyMet(c, p)) throw precondition(`${alreadyWords(c, p)}; there is nothing to wait for`);
     if (cannotFire(c, p)) throw precondition(`${n} is ${p.state}, so it can no longer ${canNoLonger(c)}`);
-    next = { kind: "pull-request", target, condition: c, args: {}, title: p.title, pluginName: "", label: `${n} ${COND_LABEL[c] ?? c}`, waitingFor: waitingFor(c, n), since: new Date() };
+    next = { kind: "pr", target, condition: c, args: {}, title: p.title, pluginName: "", label: `${n} ${COND_LABEL[c] ?? c}`, waitingFor: waitingFor(c, n), since: new Date() };
   } else {
     const [p = "", src = "", ...more] = plugin.split("/");
     if (!p || !src || more.length > 0) throw invalidArgument(`"${plugin}" is not <plugin>/<source> (code-foundry thread snooze events lists them)`);

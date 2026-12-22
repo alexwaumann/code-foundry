@@ -8,7 +8,7 @@ import { ms } from "./timestamp";
 
 /** What a snoozed thread waits on. */
 export interface ThreadSnoozeEventView {
-  kind: "pull-request" | "plugin";
+  kind: "pr" | "plugin";
   /** "owner/name#812", or "<plugin>/<source>". */
   target: string;
   /** A pull request's condition (checks-done, merged, …); "fired" for a plugin. */
@@ -28,7 +28,7 @@ export interface ThreadSnoozeEventView {
 export function toSnoozeEventView(e: ThreadSnoozeEvent | undefined): ThreadSnoozeEventView | null {
   if (!e) return null;
   return {
-    kind: e.kind === "plugin" ? "plugin" : "pull-request",
+    kind: e.kind === "plugin" ? "plugin" : "pr",
     target: e.target,
     condition: e.condition,
     args: { ...e.args },

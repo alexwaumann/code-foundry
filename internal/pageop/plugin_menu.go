@@ -49,7 +49,7 @@ func normalizeMenuItem(a *pageapi.PluginMenuArgs) (pageapi.PluginMenu, string, e
 		return "", "", pageapi.Errorf(pageapi.Invalid, "%v", err)
 	}
 	a.Repo = ref[:strings.LastIndexByte(ref, '#')]
-	return pluginsdk.MenuPullRequest, ref, nil
+	return pluginsdk.MenuPR, ref, nil
 }
 
 // menuItem is a's menu and item, of a thread that there is.

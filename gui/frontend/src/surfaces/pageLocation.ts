@@ -98,7 +98,7 @@ type Role = keyof typeof viewRoles;
 /** A file as the view's reads take it: "git.file" in a checkout, "pr.file" of a pull request. */
 function fileOf(view: Role, value: unknown): CheckedPath {
   if (typeof value !== "string") return { refused: "expected a path" };
-  if (view === "pull-request-diff") return isRepoPath(value) ? { path: value } : { refused: "expected a repository-relative file path" };
+  if (view === "pr-diff") return isRepoPath(value) ? { path: value } : { refused: "expected a repository-relative file path" };
   return comparedPath(value);
 }
 

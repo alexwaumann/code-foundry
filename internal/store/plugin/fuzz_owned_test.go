@@ -75,7 +75,7 @@ func FuzzOwnedParams(f *testing.F) {
 			if s == nil {
 				t.Fatal("accepted without creating")
 			}
-			if s.Title == "" || strings.ContainsAny(s.Title, "\r\n\x00") || len(s.Title) > maxThreadTitle || !utf8.ValidString(s.Title) {
+			if s.Title == "" || strings.ContainsAny(s.Title, "\r\n\x00") || len(s.Title) > maxThreadName || !utf8.ValidString(s.Title) {
 				t.Fatalf("title %q", s.Title)
 			}
 			if s.PermissionMode != "" && !slices.Contains(s.PermissionMode.Values(), string(s.PermissionMode)) {
@@ -104,7 +104,7 @@ func FuzzOwnedParams(f *testing.F) {
 			if len(s.Argv) == 0 || strings.TrimSpace(s.Argv[0]) == "" || size > maxTerminalArgv || slices.ContainsFunc(s.Argv, func(x string) bool { return strings.ContainsRune(x, 0) }) {
 				t.Fatalf("argv %q", s.Argv)
 			}
-			if strings.ContainsAny(s.Title, "\r\n\x00") || len(s.Title) > maxTerminalTitle {
+			if strings.ContainsAny(s.Title, "\r\n\x00") || len(s.Title) > maxTerminalName {
 				t.Fatalf("title %q", s.Title)
 			}
 			checkDir("cwd", s.Cwd)

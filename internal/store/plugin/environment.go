@@ -1,6 +1,7 @@
 package plugin
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -22,7 +23,7 @@ import (
 // The session environment hook (session/setEnvironment;
 // docs/notes/plugins-3-events-flags-env.md, design ARCHITECTURE.md §C.7): a plugin
 // pushes what new Claude threads get, environment variables, PATH entries and --add-dir
-// directories, optionally limited to some projects, whenever it changes. The store
+// directories, for every thread or only those a scope lists, whenever it changes. The store
 // validates it, keeps it in memory and in SQLite (the last push per plugin, so a daemon
 // restart spawns with it before the plugin pushes again, for a plugin whose manifest
 // declares sessionEnv), and the thread store reads it
@@ -104,10 +105,9 @@ type Environment struct {
 	Env         map[string]string
 	PathPrepend []string
 	AddDirs     []string
-	// Projects limits it to threads of these projects (the cwd's or any workspace
-	// member's); empty means every project. NoProject adds threads without a project.
-	Projects  []string
-	NoProject bool
+	// Scope lists exactly the threads that get it: those of its projects (the cwd's or any
+	// workspace member's) and, with NoProject, those without one. Nil is every thread.
+	Scope     *pluginsdk.EnvironmentScope
 	Issues    []string
 	UpdatedAt time.Time
 }
@@ -234,13 +234,16 @@ func validateEnvironment(name string, in pluginsdk.Environment, home string) (En
 	out.PathPrepend = dirs("pathPrepend", in.PathPrepend, false)
 	out.AddDirs = dirs("addDirs", in.AddDirs, true)
 	if in.Scope != nil {
+		out.Scope = &pluginsdk.EnvironmentScope{NoProject: in.Scope.NoProject}
 		for _, p := range in.Scope.Projects {
 			p = strings.TrimSpace(p)
-			if p != "" && !slices.Contains(out.Projects, p) && len(out.Projects) < maxScopeEntries {
-				out.Projects = append(out.Projects, p)
+			if p != "" && !slices.Contains(out.Scope.Projects, p) && len(out.Scope.Projects) < maxScopeEntries {
+				out.Scope.Projects = append(out.Scope.Projects, p)
 			}
 		}
-		out.NoProject = in.Scope.NoProject
+		if len(out.Scope.Projects) == 0 && !out.Scope.NoProject && !out.empty() {
+			issues = append(issues, "scope lists no threads, so none get it: leave scope out for every thread")
+		}
 	}
 	if len(issues) > maxEnvIssues {
 		issues = append(issues[:maxEnvIssues:maxEnvIssues], fmt.Sprintf("… and %d more issues", len(issues)-maxEnvIssues))
@@ -255,13 +258,14 @@ func (e Environment) empty() bool {
 
 // matches reports whether e applies to a spawn in scope.
 func (e Environment) matches(s SpawnScope) bool {
-	if s.NoProject {
-		return e.NoProject
-	}
-	if len(e.Projects) == 0 {
+	switch {
+	case e.Scope == nil:
 		return true
+	case s.NoProject:
+		return e.Scope.NoProject
 	}
-	return slices.Contains(e.Projects, s.ProjectID) || slices.ContainsFunc(s.MemberProjectIDs, func(id string) bool { return slices.Contains(e.Projects, id) })
+	in := func(id string) bool { return slices.Contains(e.Scope.Projects, id) }
+	return in(s.ProjectID) || slices.ContainsFunc(s.MemberProjectIDs, in)
 }
 
 // resolve applies plugins' contributions in name order: a key set by an earlier plugin
@@ -338,14 +342,17 @@ func orNone(keys []string) string {
 }
 
 func scopeText(e Environment) string {
-	s := "every project"
-	if len(e.Projects) > 0 {
-		s = "projects " + strings.Join(e.Projects, ", ")
+	if e.Scope == nil {
+		return "every thread"
 	}
-	if e.NoProject {
-		s += " and threads without a project"
+	var in []string
+	if len(e.Scope.Projects) > 0 {
+		in = append(in, "projects "+strings.Join(e.Scope.Projects, ", "))
 	}
-	return s
+	if e.Scope.NoProject {
+		in = append(in, "threads without a project")
+	}
+	return cmp.Or(strings.Join(in, " and "), "no thread")
 }
 
 // envPushed marks the run's first push: a spawn waiting for it goes ahead.

@@ -19,17 +19,16 @@ type Release struct {
 	Repo, Tag string
 	// Name and Version come from the tarball's name: <name>-<version>-<os>-<arch>.tar.gz.
 	Name, Version string
-	// Asset is this platform's tarball; SHA256 is from the release's checksums file, ""
-	// when it has none.
+	// Asset is this platform's tarball; SHA256 is from the release's ChecksumsFile.
 	Asset Artifact
-	// AssetName is the tarball's file name; Checksums the checksums file's ("" = none).
-	AssetName, Checksums string
+	// AssetName is the tarball's file name.
+	AssetName string
 }
 
-// ChecksumFiles are the asset names a release's checksums may be in, tried in order
-// (plus <tarball>.sha256). Lines are `<sha256>  <file>` (sha256sum, shasum -a 256 and
-// pluginpack write them).
-var ChecksumFiles = []string{"checksums.txt", "SHA256SUMS", "sha256sums.txt"}
+// ChecksumsFile is the release asset with the SHA-256 of each tarball. A release without it is
+// not installed. Its lines are `<sha256>  <file>` (pluginpack, sha256sum and shasum -a 256
+// write them).
+const ChecksumsFile = "checksums.txt"
 
 // ParseRepoRef reads "<owner>/<repo>[@<tag>]".
 func ParseRepoRef(ref string) (repo, tag string, ok bool) {
@@ -39,8 +38,7 @@ func ParseRepoRef(ref string) (repo, tag string, ok bool) {
 
 // ResolveRelease finds the plugin tarball for platform in a release of repo: the one
 // tagged tag, or the latest release when tag is empty. The tarball's name gives the
-// plugin's name and version; its hash comes from a checksums asset when the release has
-// one (a release without one installs unverified, and the caller warns).
+// plugin's name and version, and ChecksumsFile its hash.
 func (f Fetcher) ResolveRelease(ctx context.Context, repo, tag, platform, tmpDir string) (Release, error) {
 	args := []string{"release", "view"}
 	if tag != "" {
@@ -94,33 +92,27 @@ func (f Fetcher) ResolveRelease(ctx context.Context, repo, tag, platform, tmpDir
 		// gh gives the browser download URL; build it when it did not.
 		r.Asset.URL = "https://github.com/" + repo + "/releases/download/" + rel.TagName + "/" + r.AssetName
 	}
-	for _, name := range append(ChecksumFiles, r.Name+"-"+version+"-checksums.txt", r.AssetName+".sha256") {
-		u, ok := urls[name]
-		if !ok {
-			continue
-		}
-		if _, isRelease := ParseReleaseURL(u); !isRelease {
-			u = "https://github.com/" + repo + "/releases/download/" + rel.TagName + "/" + name
-		}
-		tmp, err := tempFile(tmpDir, "checksums-*")
-		if err != nil {
-			return Release{}, err
-		}
-		err = f.Download(ctx, u, tmp, nil)
-		var data []byte
-		if err == nil {
-			data, err = os.ReadFile(tmp)
-		}
-		_ = os.Remove(tmp)
-		if err != nil {
-			return Release{}, fmt.Errorf("checksums %s: %w", name, err)
-		}
-		sum, ok := FindChecksum(data, r.AssetName)
-		if !ok {
-			return Release{}, fmt.Errorf("checksums file %s of release %s does not list %s", name, rel.TagName, r.AssetName)
-		}
-		r.Asset.SHA256, r.Checksums = sum, name
-		break
+	u, ok := urls[ChecksumsFile]
+	if !ok {
+		return Release{}, fmt.Errorf("release %s of %s has no %s, so the download cannot be checked: its author has to add one with the SHA-256 of each tarball (pluginpack writes it)", rel.TagName, repo, ChecksumsFile)
+	}
+	if _, isRelease := ParseReleaseURL(u); !isRelease {
+		u = "https://github.com/" + repo + "/releases/download/" + rel.TagName + "/" + ChecksumsFile
+	}
+	tmp, err := tempFile(tmpDir, "checksums-*")
+	if err != nil {
+		return Release{}, err
+	}
+	defer func() { _ = os.Remove(tmp) }()
+	if err := f.Download(ctx, u, tmp, nil); err != nil {
+		return Release{}, fmt.Errorf("%s of release %s: %w", ChecksumsFile, rel.TagName, err)
+	}
+	data, err := os.ReadFile(tmp)
+	if err != nil {
+		return Release{}, fmt.Errorf("%s of release %s: %w", ChecksumsFile, rel.TagName, err)
+	}
+	if r.Asset.SHA256, ok = FindChecksum(data, r.AssetName); !ok {
+		return Release{}, fmt.Errorf("%s of release %s does not list %s", ChecksumsFile, rel.TagName, r.AssetName)
 	}
 	return r, nil
 }
@@ -150,24 +142,18 @@ func (f Fetcher) LatestVersion(ctx context.Context, repo string) (version, tag s
 }
 
 // FindChecksum finds file's SHA-256 in a checksums file: lines `<hex>  <file>` or
-// `<hex> *<file>` (binary mode), or a lone hash (a <file>.sha256).
+// `<hex> *<file>` (binary mode).
 func FindChecksum(data []byte, file string) (string, bool) {
 	sc := bufio.NewScanner(bytes.NewReader(data))
-	var lone []string
 	for sc.Scan() {
 		fields := strings.Fields(sc.Text())
-		switch {
-		case len(fields) == 1 && sha256Hex.MatchString(strings.ToLower(fields[0])):
-			lone = append(lone, strings.ToLower(fields[0]))
-		case len(fields) == 2 && sha256Hex.MatchString(strings.ToLower(fields[0])):
-			name := strings.TrimPrefix(fields[1], "*")
-			if name == file || filepath.Base(name) == file {
-				return strings.ToLower(fields[0]), true
-			}
+		if len(fields) != 2 || !sha256Hex.MatchString(strings.ToLower(fields[0])) {
+			continue
 		}
-	}
-	if len(lone) == 1 {
-		return lone[0], true
+		name := strings.TrimPrefix(fields[1], "*")
+		if name == file || filepath.Base(name) == file {
+			return strings.ToLower(fields[0]), true
+		}
 	}
 	return "", false
 }

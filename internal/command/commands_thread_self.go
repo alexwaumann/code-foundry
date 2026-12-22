@@ -14,9 +14,10 @@ import (
 const whenTurnEnds = "when this turn ends"
 
 // askingThread is the thread a CLI call runs in ($CODE_FOUNDRY_THREAD; ActiveView is empty
-// only there), "" for the user's own terminal or the GUI.
+// only there), or whose page asks; "" for the user's own terminal, the GUI, or a plugin: that
+// names a thread to say what a command is about, and is none itself.
 func askingThread(c Context) string {
-	if c.ActiveView != "" {
+	if c.ActiveView != "" || c.Origin == OriginPlugin {
 		return ""
 	}
 	return c.CallerThreadID

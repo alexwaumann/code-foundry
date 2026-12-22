@@ -6,6 +6,7 @@ import (
 	"reflect"
 	"strings"
 
+	"github.com/alexwaumann/code-foundry/pluginsdk"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
@@ -38,7 +39,7 @@ func RegisterPluginMenu(r *Registry) error {
 				return Result{}, err
 			}
 			more := map[string]any{"thread": item}
-			if menu != "thread" {
+			if menu != pluginsdk.MenuThread {
 				i := strings.LastIndexByte(item, '#')
 				more = map[string]any{"repo": item[:i], "number": a.Int("number")}
 			}
@@ -69,7 +70,7 @@ func pluginMenuItem(a Args) (pageapi.PluginMenu, string, error) {
 	if err != nil {
 		return "", "", InvalidArg("repo", "%v", err)
 	}
-	return "pull-request", ref, nil
+	return pluginsdk.MenuPR, ref, nil
 }
 
 // formatPluginMenu is plugin.menu's text: each plugin's name, then its commands.

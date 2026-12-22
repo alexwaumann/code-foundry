@@ -292,7 +292,7 @@ async function pluginPage(world: World, ctx: UiContext | undefined, a: Record<st
     : {
       kind: "packaged", ...(page.key ? { key: page.key } : {}), ...(pageAssets?.entry ? { entry: pageAssets.entry } : {}), ...(page.title ? { title: page.title } : {}),
       ...(page.summary ? { summary: page.summary } : {}), model: page.model ?? null,
-      actions: (page.actions ?? []).map((x) => ({ key: x.key, label: x.label })), requests: page.requests ?? [],
+      actions: page.actions ?? [], requests: page.requests ?? [],
     };
   const may = frontend ?? pageAssets;
   return done({ ...said, model: { ...model, reads: operations(may?.reads), commands: operations(may?.commands) } });
@@ -301,9 +301,8 @@ async function pluginPage(world: World, ctx: UiContext | undefined, a: Record<st
 async function pluginAct(world: World, ctx: UiContext | undefined, a: Record<string, string>): Promise<InvokeOut> {
   const name = a.name ?? "";
   const surface = a.surface ?? "";
-  const key = a.key || a.action || "";
+  const key = a.action ?? "";
   if (key === "") throw new CommandError("invalid", "name the action");
-  if (a.key && a.action && a.action !== key) throw new CommandError("invalid", `${JSON.stringify(key)} and ${JSON.stringify(a.action)} are two actions: name one`);
   const settle = settleOf(a);
   const ref = surfaceRef(ctx, a);
   const got = await world.plugins.getSurface({ ref, waitMs: 0, settleMs: 0 });

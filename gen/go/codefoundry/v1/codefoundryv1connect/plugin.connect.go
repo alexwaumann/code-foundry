@@ -58,12 +58,6 @@ const (
 	// PluginServiceDeleteSecretProcedure is the fully-qualified name of the PluginService's
 	// DeleteSecret RPC.
 	PluginServiceDeleteSecretProcedure = "/codefoundry.v1.PluginService/DeleteSecret"
-	// PluginServiceListSecretSharesProcedure is the fully-qualified name of the PluginService's
-	// ListSecretShares RPC.
-	PluginServiceListSecretSharesProcedure = "/codefoundry.v1.PluginService/ListSecretShares"
-	// PluginServiceDecideSecretShareProcedure is the fully-qualified name of the PluginService's
-	// DecideSecretShare RPC.
-	PluginServiceDecideSecretShareProcedure = "/codefoundry.v1.PluginService/DecideSecretShare"
 	// PluginServiceWatchSurfaceProcedure is the fully-qualified name of the PluginService's
 	// WatchSurface RPC.
 	PluginServiceWatchSurfaceProcedure = "/codefoundry.v1.PluginService/WatchSurface"
@@ -145,9 +139,6 @@ type PluginServiceClient interface {
 	ListSecrets(context.Context, *connect.Request[v1.ListPluginSecretsRequest]) (*connect.Response[v1.ListPluginSecretsResponse], error)
 	// DeleteSecret removes one of a plugin's secrets from the Keychain.
 	DeleteSecret(context.Context, *connect.Request[v1.DeletePluginSecretRequest]) (*connect.Response[v1.DeletePluginSecretResponse], error)
-	// Host settings only. The plugin protocol can request access but cannot decide.
-	ListSecretShares(context.Context, *connect.Request[v1.ListSecretSharesRequest]) (*connect.Response[v1.ListSecretSharesResponse], error)
-	DecideSecretShare(context.Context, *connect.Request[v1.DecideSecretShareRequest]) (*connect.Response[v1.DecideSecretShareResponse], error)
 	// WatchSurface holds one surface instance open (docs/notes/plugins-2-surfaces.md): the
 	// first watcher opens it in the plugin (surface/open), the last one leaving hides it
 	// and, after a grace, closes it. It sends the instance's state first, then its current
@@ -300,18 +291,6 @@ func NewPluginServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(pluginServiceMethods.ByName("DeleteSecret")),
 			connect.WithClientOptions(opts...),
 		),
-		listSecretShares: connect.NewClient[v1.ListSecretSharesRequest, v1.ListSecretSharesResponse](
-			httpClient,
-			baseURL+PluginServiceListSecretSharesProcedure,
-			connect.WithSchema(pluginServiceMethods.ByName("ListSecretShares")),
-			connect.WithClientOptions(opts...),
-		),
-		decideSecretShare: connect.NewClient[v1.DecideSecretShareRequest, v1.DecideSecretShareResponse](
-			httpClient,
-			baseURL+PluginServiceDecideSecretShareProcedure,
-			connect.WithSchema(pluginServiceMethods.ByName("DecideSecretShare")),
-			connect.WithClientOptions(opts...),
-		),
 		watchSurface: connect.NewClient[v1.WatchSurfaceRequest, v1.SurfaceUpdate](
 			httpClient,
 			baseURL+PluginServiceWatchSurfaceProcedure,
@@ -436,8 +415,6 @@ type pluginServiceClient struct {
 	followLogs             *connect.Client[v1.FollowPluginLogsRequest, v1.PluginLogLine]
 	listSecrets            *connect.Client[v1.ListPluginSecretsRequest, v1.ListPluginSecretsResponse]
 	deleteSecret           *connect.Client[v1.DeletePluginSecretRequest, v1.DeletePluginSecretResponse]
-	listSecretShares       *connect.Client[v1.ListSecretSharesRequest, v1.ListSecretSharesResponse]
-	decideSecretShare      *connect.Client[v1.DecideSecretShareRequest, v1.DecideSecretShareResponse]
 	watchSurface           *connect.Client[v1.WatchSurfaceRequest, v1.SurfaceUpdate]
 	requestPageBackend     *connect.Client[v1.RequestPageBackendRequest, v1.RequestPageBackendResponse]
 	callFrontend           *connect.Client[v1.CallFrontendRequest, v1.CallFrontendResponse]
@@ -511,16 +488,6 @@ func (c *pluginServiceClient) ListSecrets(ctx context.Context, req *connect.Requ
 // DeleteSecret calls codefoundry.v1.PluginService.DeleteSecret.
 func (c *pluginServiceClient) DeleteSecret(ctx context.Context, req *connect.Request[v1.DeletePluginSecretRequest]) (*connect.Response[v1.DeletePluginSecretResponse], error) {
 	return c.deleteSecret.CallUnary(ctx, req)
-}
-
-// ListSecretShares calls codefoundry.v1.PluginService.ListSecretShares.
-func (c *pluginServiceClient) ListSecretShares(ctx context.Context, req *connect.Request[v1.ListSecretSharesRequest]) (*connect.Response[v1.ListSecretSharesResponse], error) {
-	return c.listSecretShares.CallUnary(ctx, req)
-}
-
-// DecideSecretShare calls codefoundry.v1.PluginService.DecideSecretShare.
-func (c *pluginServiceClient) DecideSecretShare(ctx context.Context, req *connect.Request[v1.DecideSecretShareRequest]) (*connect.Response[v1.DecideSecretShareResponse], error) {
-	return c.decideSecretShare.CallUnary(ctx, req)
 }
 
 // WatchSurface calls codefoundry.v1.PluginService.WatchSurface.
@@ -643,9 +610,6 @@ type PluginServiceHandler interface {
 	ListSecrets(context.Context, *connect.Request[v1.ListPluginSecretsRequest]) (*connect.Response[v1.ListPluginSecretsResponse], error)
 	// DeleteSecret removes one of a plugin's secrets from the Keychain.
 	DeleteSecret(context.Context, *connect.Request[v1.DeletePluginSecretRequest]) (*connect.Response[v1.DeletePluginSecretResponse], error)
-	// Host settings only. The plugin protocol can request access but cannot decide.
-	ListSecretShares(context.Context, *connect.Request[v1.ListSecretSharesRequest]) (*connect.Response[v1.ListSecretSharesResponse], error)
-	DecideSecretShare(context.Context, *connect.Request[v1.DecideSecretShareRequest]) (*connect.Response[v1.DecideSecretShareResponse], error)
 	// WatchSurface holds one surface instance open (docs/notes/plugins-2-surfaces.md): the
 	// first watcher opens it in the plugin (surface/open), the last one leaving hides it
 	// and, after a grace, closes it. It sends the instance's state first, then its current
@@ -794,18 +758,6 @@ func NewPluginServiceHandler(svc PluginServiceHandler, opts ...connect.HandlerOp
 		connect.WithSchema(pluginServiceMethods.ByName("DeleteSecret")),
 		connect.WithHandlerOptions(opts...),
 	)
-	pluginServiceListSecretSharesHandler := connect.NewUnaryHandler(
-		PluginServiceListSecretSharesProcedure,
-		svc.ListSecretShares,
-		connect.WithSchema(pluginServiceMethods.ByName("ListSecretShares")),
-		connect.WithHandlerOptions(opts...),
-	)
-	pluginServiceDecideSecretShareHandler := connect.NewUnaryHandler(
-		PluginServiceDecideSecretShareProcedure,
-		svc.DecideSecretShare,
-		connect.WithSchema(pluginServiceMethods.ByName("DecideSecretShare")),
-		connect.WithHandlerOptions(opts...),
-	)
 	pluginServiceWatchSurfaceHandler := connect.NewServerStreamHandler(
 		PluginServiceWatchSurfaceProcedure,
 		svc.WatchSurface,
@@ -938,10 +890,6 @@ func NewPluginServiceHandler(svc PluginServiceHandler, opts ...connect.HandlerOp
 			pluginServiceListSecretsHandler.ServeHTTP(w, r)
 		case PluginServiceDeleteSecretProcedure:
 			pluginServiceDeleteSecretHandler.ServeHTTP(w, r)
-		case PluginServiceListSecretSharesProcedure:
-			pluginServiceListSecretSharesHandler.ServeHTTP(w, r)
-		case PluginServiceDecideSecretShareProcedure:
-			pluginServiceDecideSecretShareHandler.ServeHTTP(w, r)
 		case PluginServiceWatchSurfaceProcedure:
 			pluginServiceWatchSurfaceHandler.ServeHTTP(w, r)
 		case PluginServiceRequestPageBackendProcedure:
@@ -1029,14 +977,6 @@ func (UnimplementedPluginServiceHandler) ListSecrets(context.Context, *connect.R
 
 func (UnimplementedPluginServiceHandler) DeleteSecret(context.Context, *connect.Request[v1.DeletePluginSecretRequest]) (*connect.Response[v1.DeletePluginSecretResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.PluginService.DeleteSecret is not implemented"))
-}
-
-func (UnimplementedPluginServiceHandler) ListSecretShares(context.Context, *connect.Request[v1.ListSecretSharesRequest]) (*connect.Response[v1.ListSecretSharesResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.PluginService.ListSecretShares is not implemented"))
-}
-
-func (UnimplementedPluginServiceHandler) DecideSecretShare(context.Context, *connect.Request[v1.DecideSecretShareRequest]) (*connect.Response[v1.DecideSecretShareResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.PluginService.DecideSecretShare is not implemented"))
 }
 
 func (UnimplementedPluginServiceHandler) WatchSurface(context.Context, *connect.Request[v1.WatchSurfaceRequest], *connect.ServerStream[v1.SurfaceUpdate]) error {

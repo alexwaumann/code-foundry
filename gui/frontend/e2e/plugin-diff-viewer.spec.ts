@@ -16,7 +16,7 @@ import { openPrBesidePage, PR_PANE } from "./shell-pages";
 const surface = (id: string, scope: string, provides: string) => ({ id, title: "Changes", scope, provides, entry: "ui/index.html" });
 const MANIFEST = JSON.stringify({
   name: "side-viewer", displayName: "Side Viewer", version: "0.1.0", protocol: 2,
-  surfaces: [surface("diff", "worktree", "diff"), surface("pr-diff", "pr", "pull-request-diff")],
+  surfaces: [surface("diff", "worktree", "diff"), surface("pr-diff", "pr", "pr-diff")],
 });
 const PAGE = `<p id="of"></p><p id="now"></p><button id="sides">Staged</button><button id="file">Next file</button>
 <p id="heard"></p><p id="files"></p><pre id="text"></pre><p id="failed"></p><script>

@@ -35,8 +35,8 @@ func (h *Host) handleOwned(_ context.Context, method string, params json.RawMess
 		if err != nil {
 			return nil, true, err
 		}
-		if p.Title == "" {
-			return nil, true, pluginsdk.NewError(pluginsdk.CodeInvalidParams, "thread/create: title is required")
+		if p.Name == "" {
+			return nil, true, pluginsdk.NewError(pluginsdk.CodeInvalidParams, "thread/create: name is required")
 		}
 		if m := p.PermissionMode; m != "" && !slices.Contains(m.Values(), string(m)) {
 			return nil, true, pluginsdk.NewError(pluginsdk.CodeInvalidParams, "thread/create: permissionMode %q (want one of supervised, accept-edits, auto)", m)
@@ -54,7 +54,7 @@ func (h *Host) handleOwned(_ context.Context, method string, params json.RawMess
 				model = "default"
 			}
 			h.own.threads = append(h.own.threads, pluginsdk.PluginThread{
-				ID: id, Title: p.Title, Cwd: cwd, ProjectID: p.Project, Model: model, Effort: p.Effort,
+				ID: id, Name: p.Name, Cwd: cwd, ProjectID: p.Project, Model: model, Effort: p.Effort,
 				State: "disconnected", Status: "idle", CreatedAt: time.Now(),
 			})
 		})
@@ -103,12 +103,12 @@ func (h *Host) handleOwned(_ context.Context, method string, params json.RawMess
 			if cwd == "" {
 				cwd = h.opts.DataDir
 			}
-			title := p.Title
-			if title == "" {
-				title = p.Argv[0]
+			name := p.Name
+			if name == "" {
+				name = p.Argv[0]
 			}
 			h.own.terminals = append(h.own.terminals, pluginsdk.PluginTerminal{
-				ID: id, Title: title, Argv: slices.Clone(p.Argv), Cwd: cwd, State: "running", StartedAt: time.Now(),
+				ID: id, Name: name, Argv: slices.Clone(p.Argv), Cwd: cwd, State: "running", StartedAt: time.Now(),
 			})
 		})
 		return pluginsdk.TerminalCreateResult{TerminalID: id}, true, nil

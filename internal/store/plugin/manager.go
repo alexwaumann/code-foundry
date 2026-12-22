@@ -225,7 +225,6 @@ type Manager struct {
 	operations   map[string]pageapi.Operation
 	providers    map[string]Provider
 	secretOwners secretOwners
-	shareMu      sync.Mutex // serializes the host's credential sharing record
 	opts         Options
 	log          *slog.Logger
 
@@ -292,7 +291,6 @@ type entry struct {
 	restarts      int
 	lastError     string
 	protocol      int
-	caps          []string
 
 	actor *actor
 	logs  *logBuffer
@@ -381,7 +379,7 @@ func (m *Manager) publicLocked(e *entry) Plugin {
 		Name: e.name, Dir: e.dir, Dev: e.dev, Manifest: e.manifest, Enabled: e.row.Enabled,
 		ConsentedAt: e.row.ConsentedAt,
 		State:       e.state, NeedsUpdate: e.needs, PID: e.pid, StartedAt: e.startedAt, NextRestartAt: e.nextRestartAt,
-		Restarts: e.restarts, LastError: e.lastError, Protocol: e.protocol, Capabilities: slices.Clone(e.caps),
+		Restarts: e.restarts, LastError: e.lastError, Protocol: e.protocol,
 		LogPath: e.logs.file.Path(),
 	}
 	if e.dev {
@@ -1011,7 +1009,7 @@ func (m *Manager) Secrets(ctx context.Context, name string) ([]SecretInfo, error
 // records it (an orphan is cleaned up); the database says whether there was one. The
 // value is never read.
 func (m *Manager) DeleteSecret(ctx context.Context, name, key string) error {
-	if !registry.ValidName(name) {
+	if !registry.InstalledName(name) {
 		return fmt.Errorf("%w: %q is not a plugin name", ErrInvalidArgument, name)
 	}
 	if !secretKeyPattern.MatchString(key) {
@@ -1036,15 +1034,16 @@ func (m *Manager) DeleteSecret(ctx context.Context, name, key string) error {
 	if e, ok := m.entry(name); ok {
 		e.logs.add("host", "", "secret deleted by the user: "+key)
 	}
-	m.secretDeleted(name, key)
+	m.secretChanged(name, key, true)
 	return nil
 }
 
-// secretDeleted tells a running plugin the user deleted one of its secrets
-// (secret/changed); a plugin that is not running reads the list when it starts.
-func (m *Manager) secretDeleted(name, key string) {
+// secretChanged tells a running plugin that somebody else saved or deleted one of its secrets
+// (secret/changed): what its own backend does it knows. A plugin that is not running reads its
+// secrets when it starts.
+func (m *Manager) secretChanged(name, key string, deleted bool) {
 	if conn := m.conn(name); conn != nil {
-		_ = conn.Notify(pluginsdk.MethodSecretChanged, pluginsdk.SecretChanged{Key: key, Deleted: true})
+		_ = conn.Notify(pluginsdk.MethodSecretChanged, pluginsdk.SecretChanged{Key: key, Deleted: deleted})
 	}
 }
 

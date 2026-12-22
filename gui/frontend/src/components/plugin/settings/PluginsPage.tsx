@@ -21,7 +21,6 @@ import { useUiStore } from "@/stores/ui";
 import { forgetUpdated, useUpdateRunStore } from "@/stores/updateRun";
 import { BackgroundTabs } from "./BackgroundTabs";
 import { CopyPluginDialog } from "./CopyPluginDialog";
-import { CredentialSharing } from "./CredentialSharing";
 import { pluginsDirWords } from "./dirs";
 import { LogsDialog } from "./LogsDialog";
 import { entryNames, GROUP_LABELS, groupedIds, matchingEntries, registriesSummary, searchedIds, updatablePlugins } from "./model";
@@ -315,7 +314,6 @@ export function PluginsPage({ schema, page }: { schema: SettingsSchemaView; page
           </Button>
         }
       />
-      {!browse && <CredentialSharing />}
       <CatalogToolbar
         testId="plugin"
         search={{ value: text, placeholder: searchPlaceholder(browse, count, { place: catalog, browse: includesBundles ? "Search the plugin catalog" : "Search the registries" }), label: "Search plugins", onChange: setText }}

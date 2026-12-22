@@ -149,7 +149,7 @@ var (
 
 func pluginThreadOf(t thread.Thread) pluginsdk.PluginThread {
 	return pluginsdk.PluginThread{
-		ID: t.ID, Title: t.Name, Cwd: t.WorktreePath, ProjectID: t.ProjectID, Model: t.Model, Effort: t.Effort,
+		ID: t.ID, Name: t.Name, Cwd: t.WorktreePath, ProjectID: t.ProjectID, Model: t.Model, Effort: t.Effort,
 		State: threadStates[t.State], Status: threadStatuses[t.Status],
 		Archived: !t.ArchivedAt.IsZero(), CreatedAt: t.CreatedAt, CostUSD: thread.UsageCost(t.Usage),
 	}
@@ -204,7 +204,7 @@ func (p pluginTerminals) Scrollback(ctx context.Context, id string) (string, err
 
 func pluginTerminalOf(t terminal.Terminal) pluginsdk.PluginTerminal {
 	out := pluginsdk.PluginTerminal{
-		ID: t.ID, Title: cmp.Or(t.Labels[termlabel.Title], t.Title), Argv: slices.Clone(t.Argv), Cwd: t.Cwd,
+		ID: t.ID, Name: cmp.Or(t.Labels[termlabel.Title], t.Title), Argv: slices.Clone(t.Argv), Cwd: t.Cwd,
 		State: pageapi.TerminalState(t.State.String()), StartedAt: t.StartedAt,
 	}
 	if t.State == terminal.StateExited {

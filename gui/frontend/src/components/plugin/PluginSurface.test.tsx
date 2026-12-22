@@ -371,7 +371,7 @@ describe("custom plugin pages", () => {
 
   it("keeps the PR tab and offers the original on request, page failure, lost permission or removal", async () => {
     enable();
-    const panel = { id: "detail", title: "Review", kind: "plugin.hello.detail", provides: "pull-request", scope: "pr", when: "", icon: "", showCommand: "plugin.hello.show.detail" };
+    const panel = { id: "detail", title: "Review", kind: "plugin.hello.detail", provides: "pr", scope: "pr", when: "", icon: "", showCommand: "plugin.hello.show.detail" };
     const installed: PluginView = { ...hello, enabled: true, state: "running", needsConsent: false, surfaces: [panel] };
     const setPlugins = (plugins: PluginView[]) => {
       act(() => { usePluginsStore.setState((s) => applyPluginEvent(s, { kind: "snapshot", plugins })); });
@@ -382,7 +382,7 @@ describe("custom plugin pages", () => {
     setPlugins([installed]);
     choose("");
     const original = "Original contents";
-    const { unmount } = render(<DefaultView view="pull-request" target="pr:owner/repo#42" tabId="host-pr">{original}</DefaultView>);
+    const { unmount } = render(<DefaultView view="pr" target="pr:owner/repo#42" tabId="host-pr">{original}</DefaultView>);
     expect(screen.getByText(original)).toBeTruthy();
     expect(surfaces.streams).toHaveLength(0);
     choose(panel.kind);
@@ -412,7 +412,7 @@ describe("custom plugin pages", () => {
     expect(surfaces.streams).toHaveLength(0);
     setPlugins([]);
     expect(screen.getByText(original)).toBeTruthy();
-    setPlugins([{ ...installed, surfaces: [{ ...panel, provides: "pull-requests" }] }]);
+    setPlugins([{ ...installed, surfaces: [{ ...panel, provides: "prs" }] }]);
     expect(screen.getByText(original)).toBeTruthy();
     setPlugins([installed]);
     await tick();
@@ -420,7 +420,7 @@ describe("custom plugin pages", () => {
     unmount();
     await tick();
     expect(surfaces.streams).toHaveLength(0);
-    const linked = render(<PanelKeyContext value="thread:s-7"><DefaultView view="pull-request" target="pr:owner/repo#42" tabId="host-pr">{original}</DefaultView></PanelKeyContext>);
+    const linked = render(<PanelKeyContext value="thread:s-7"><DefaultView view="pr" target="pr:owner/repo#42" tabId="host-pr">{original}</DefaultView></PanelKeyContext>);
     await tick();
     expect(surfaces.streams[0]?.ref).toMatchObject({ surface: "detail", target: "pr:owner/repo#42", context: { activeThreadId: "s-7", activeProjectId: "" } });
     linked.unmount();
@@ -429,13 +429,13 @@ describe("custom plugin pages", () => {
   });
 
   it("keeps the dashboard independent from the selected thread and PR detail default", async () => {
-    const queue = { id: "queue", title: "Queue", kind: "plugin.hello.queue", provides: "pull-requests", scope: "global", when: "", icon: "", showCommand: "plugin.hello.show.queue" };
+    const queue = { id: "queue", title: "Queue", kind: "plugin.hello.queue", provides: "prs", scope: "global", when: "", icon: "", showCommand: "plugin.hello.show.queue" };
     const installed: PluginView = { ...hello, enabled: true, state: "running", needsConsent: false, surfaces: [queue] };
     usePluginsStore.setState((s) => applyPluginEvent(s, { kind: "snapshot", plugins: [installed] }));
     useSettingsStore.setState({ snapshot: { values: { "plugins.pull_requests_view": queue.kind, "plugins.pull_request_view": queue.kind }, path: "", revision: 1, loadError: "", issues: [], restartPending: [] } });
     const { unmount } = render(<PanelKeyContext value="thread:s-7">
-      <DefaultView view="pull-requests" tabId="host-queue"><div>Original list</div></DefaultView>
-      <DefaultView view="pull-request" target="pr:owner/repo#1" tabId="host-pr"><div>Original detail</div></DefaultView>
+      <DefaultView view="prs" tabId="host-queue"><div>Original list</div></DefaultView>
+      <DefaultView view="pr" target="pr:owner/repo#1" tabId="host-pr"><div>Original detail</div></DefaultView>
     </PanelKeyContext>);
     await tick();
     expect(screen.getByText("Original detail")).toBeTruthy();
@@ -795,12 +795,12 @@ describe("custom plugin pages", () => {
   it("keeps the provider's page, not the app's own view, while its stream retries", async () => {
     vi.mocked(pagePreferences).mockReset().mockResolvedValue({ state: "", shared: "" });
     enable();
-    const queue = { id: "demo", title: "Queue", kind: "plugin.hello.demo", provides: "pull-requests", scope: "global", when: "", icon: "", showCommand: "plugin.hello.show.demo" };
+    const queue = { id: "demo", title: "Queue", kind: "plugin.hello.demo", provides: "prs", scope: "global", when: "", icon: "", showCommand: "plugin.hello.show.demo" };
     const installed: PluginView = { ...hello, enabled: true, state: "running", needsConsent: false, surfaces: [queue] };
     const setPlugin = (plugin: PluginView) => { act(() => { usePluginsStore.setState((s) => applyPluginEvent(s, { kind: "snapshot", plugins: [plugin] })); }); };
     setPlugin(installed);
     useSettingsStore.setState({ snapshot: { values: { "plugins.pull_requests_view": queue.kind }, path: "", revision: 1, loadError: "", issues: [], restartPending: [] } });
-    const { unmount } = render(<DefaultView view="pull-requests" tabId="host-queue">Original list</DefaultView>);
+    const { unmount } = render(<DefaultView view="prs" tabId="host-queue">Original list</DefaultView>);
     await tick();
     await send(state("live"), pageOfRun("1", 1));
     await reconnect();

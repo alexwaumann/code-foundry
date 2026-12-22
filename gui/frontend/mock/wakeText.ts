@@ -397,7 +397,7 @@ function prWakeTitle(c: C | undefined, p: WakePR, changes: readonly WakePRChange
 
 /** prPayload. */
 function prPayload(sub: WakeInit, p: WakePR, changes: readonly WakePRChange[], at: Date, ended = false): Record<string, unknown> {
-  const payload: Record<string, unknown> = { kind: "pull-request", subscription_id: sub.id ?? "" };
+  const payload: Record<string, unknown> = { kind: "pr", subscription_id: sub.id ?? "" };
   if (sub.note) payload.note = sub.note;
   Object.assign(payload, {
     condition: conditionName(sub.condition),

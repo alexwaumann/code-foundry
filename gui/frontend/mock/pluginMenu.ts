@@ -14,7 +14,7 @@ type Args = Record<string, unknown>;
 
 /** A menu and its item: a thread's id, or a pull request as owner/name#123. */
 export interface MenuItem {
-  menu: "thread" | "pull-request";
+  menu: "thread" | "pr";
   item: string;
 }
 
@@ -31,7 +31,7 @@ export function menuItemOf(world: World, args: Args): MenuItem {
   if (!repo && number === undefined) throw pageReadRefused("give thread, or repo with number");
   if (!repo || number === undefined) throw pageReadRefused("a pull request is repo, owner/name, with number");
   try {
-    return { menu: "pull-request", item: normalizePullRequestRef(`${repo}#${String(number)}`) };
+    return { menu: "pr", item: normalizePullRequestRef(`${repo}#${String(number)}`) };
   } catch (err) {
     throw pageReadRefused((err as Error).message);
   }
@@ -45,7 +45,7 @@ export function pluginMenuList(world: World, args: Args): { items: PluginMenuGro
 
 /** Manager.menuContext: the thread's with its place, the pull request's alone. */
 export function menuContext(world: World, { menu, item }: MenuItem, origin: CallOrigin) {
-  if (menu === "pull-request") return create(UiContextSchema, { activePullRequest: item, origin });
+  if (menu === "pr") return create(UiContextSchema, { activePullRequest: item, origin });
   const t = world.threads.get(item);
   return create(UiContextSchema, { activeThreadId: item, activeProjectId: t?.projectId ?? "", activeWorktreePath: t?.worktreePath ?? "", activeWorkspaceId: t?.workspaceId ?? "", origin });
 }

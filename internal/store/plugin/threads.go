@@ -64,7 +64,7 @@ type OwnedThreads interface {
 const (
 	// maxPluginThreads is how many threads a plugin may have that are not archived.
 	maxPluginThreads = 32
-	maxThreadTitle   = 120
+	maxThreadName    = 120
 	// MaxThreadMessage bounds thread/send's text.
 	MaxThreadMessage = 256 << 10
 	// ownedArchiveTimeout bounds archiving a plugin's threads when it is turned off, and
@@ -187,7 +187,7 @@ func (a *actor) threadCreate(ctx context.Context, params json.RawMessage) (any, 
 	if err != nil {
 		return nil, err
 	}
-	title, err := oneLine(method, "title", p.Title, maxThreadTitle, false)
+	title, err := oneLine(method, "name", p.Name, maxThreadName, false)
 	if err != nil {
 		return nil, err
 	}

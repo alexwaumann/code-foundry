@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -13,6 +14,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/bus"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin/registry"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin/registry/registrytest"
+	"github.com/alexwaumann/code-foundry/pluginsdk"
 )
 
 func TestBackoff(t *testing.T) {
@@ -112,7 +114,7 @@ func TestLogBufferAfterClose(t *testing.T) {
 func TestManagementVerb(t *testing.T) {
 	tests := map[string]bool{
 		"plugin.enable": true, "plugin.secrets.list": true, "plugin.dev": true,
-		"plugin.copy": true, "plugin.open": true, "plugin.copy.show.board": false,
+		"plugin.copy": true, "plugin.open": true, "plugin.copycat.show.board": false,
 		"plugin.hello.greet": false, "thread.send": false, "pluginx.enable": false,
 	}
 	for name, want := range tests {
@@ -127,8 +129,13 @@ func TestManagementVerb(t *testing.T) {
 func TestInstallRefusedWhileBusyEndsItsProgress(t *testing.T) {
 	gh := registrytest.NewGh()
 	asset := "hello-0.2.0-" + strings.ReplaceAll(registry.Platform(), "/", "-") + ".tar.gz"
-	gh.Releases["o/hello@"] = `{"tagName":"v0.2.0","assets":[{"name":"` + asset + `","url":"https://github.com/o/hello/releases/download/v0.2.0/` + asset + `"}]}`
+	gh.Releases["o/hello@"] = `{"tagName":"v0.2.0","assets":[{"name":"` + asset + `","url":"https://github.com/o/hello/releases/download/v0.2.0/` + asset + `"},{"name":"checksums.txt","url":"https://github.com/o/hello/releases/download/v0.2.0/checksums.txt"}]}`
 	dir := t.TempDir()
+	sums := filepath.Join(t.TempDir(), "checksums.txt")
+	if err := os.WriteFile(sums, []byte(strings.Repeat("a", 64)+"  "+asset+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	gh.Assets["o/hello/v0.2.0/checksums.txt"] = sums
 	m := &Manager{log: slog.New(slog.DiscardHandler), opts: Options{
 		Dir: dir,
 		Bus: bus.New(), Now: time.Now,
@@ -160,5 +167,15 @@ func TestInstallRefusedWhileBusyEndsItsProgress(t *testing.T) {
 	}
 	if got := strings.Join(phases, " "); got != "resolving failed" {
 		t.Errorf("phases = %q", got)
+	}
+}
+
+// No plugin can have a name that is the first part of a fact of the host: its own facts could not
+// be read.
+func TestFactRootsAreReserved(t *testing.T) {
+	for name := range hostFacts {
+		if root, _, _ := strings.Cut(name, "."); !slices.Contains(pluginsdk.ReservedNames, root) {
+			t.Errorf("the fact %s: a plugin may be named %q; add it to pluginsdk.ReservedNames", name, root)
+		}
 	}
 }

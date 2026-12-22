@@ -30,7 +30,9 @@ func (oneValue) Values() []string { return []string{"ONE_VALUE_REVIEW"} }
 
 type spelledWrong string
 
-func (spelledWrong) Values() []string { return []string{"canceled", "tooLong", "built_in", "unknown"} }
+func (spelledWrong) Values() []string {
+	return []string{"canceled", "tooLong", "built_in", "unknown", "pull-request"}
+}
 
 // level has an error that is no failure: nothing of it runs.
 type level string
@@ -142,6 +144,7 @@ func TestRules(t *testing.T) {
 			`CheckStatus has the value "IN_PROGRESS"; write "in-progress" (value-spelling)`,
 			`spelledWrong has the value "built_in"; write "built-in" (value-spelling)`,
 			`spelledWrong has the value "canceled"; the contract's word is "cancelled" (value-word)`,
+			`spelledWrong has the value "pull-request"; the contract's word is "pr" (value-word)`,
 			`spelledWrong has the value "tooLong"; write "too-long" (value-spelling)`,
 			`spelledWrong has the value "unknown" for none; leave the field out instead (value-unset)`,
 			`thing.wait --until has the value "checks_done"; write "checks-done" (value-spelling)`,
@@ -495,7 +498,7 @@ func TestManifestRead(t *testing.T) {
 			t.Errorf("ArgSpec.type is not a closed set")
 		}
 	}
-	for _, name := range []string{"ArgType", "ArgContext", "PluginScope", "PluginPlacement", "PluginWakeArgType", "CompanionOp"} {
+	for _, name := range []string{"ArgType", "ArgContext", "PluginScope", "PluginMenu", "PluginWakeArgType"} {
 		if !slices.ContainsFunc(c.enums, func(e enum) bool { return e.name == name && len(e.values) > 0 }) {
 			t.Errorf("no values of %s", name)
 		}

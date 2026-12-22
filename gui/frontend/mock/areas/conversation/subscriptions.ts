@@ -688,7 +688,7 @@ export function pullRequestChanged(world: World, e: PrChangedInit): void {
   // A snooze's subscription ends its thread's snooze instead of waking it (snooze_event.go).
   for (const t of [...world.threads.values()]) {
     const ev = t.snoozeEvent;
-    if (ev?.kind !== "pull-request" || ev.target !== target || !t.savedAt) continue;
+    if (ev?.kind !== "pr" || ev.target !== target || !t.savedAt) continue;
     const c = CONDITIONS[ev.condition];
     const matched = matchPullRequest(c, p, changes);
     if (matched.length > 0 || (prTerminal(c) && prAlreadyMet(c, p)) || prCannotFire(c, p)) world.endEventSnooze(t.id, upperFirst(prEndedBy(c, p, matched.length)));

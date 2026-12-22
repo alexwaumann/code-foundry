@@ -27,8 +27,10 @@ func (h *Plugin) Environment(_ context.Context, req *connect.Request[v1.PluginEn
 
 func pluginEnvironmentToProto(e plugin.Environment) *v1.PluginEnvironment {
 	p := &v1.PluginEnvironment{
-		Plugin: e.Plugin, PathPrepend: e.PathPrepend, AddDirs: e.AddDirs, Projects: e.Projects,
-		NoProject: e.NoProject, Issues: e.Issues,
+		Plugin: e.Plugin, PathPrepend: e.PathPrepend, AddDirs: e.AddDirs, Issues: e.Issues,
+	}
+	if e.Scope != nil {
+		p.Scope = &v1.PluginEnvironmentScope{Projects: e.Scope.Projects, NoProject: e.Scope.NoProject}
 	}
 	// Keys only: a value may be a secret the plugin read from the Keychain.
 	for _, k := range slices.Sorted(maps.Keys(e.Env)) {

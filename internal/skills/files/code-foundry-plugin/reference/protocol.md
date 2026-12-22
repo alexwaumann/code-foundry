@@ -43,7 +43,7 @@ has ids (`threadId`), and a list that is always whole is an array.
 
 1. The host starts the process and sends `initialize` (request, 5 s):
    `{protocol: 2, host: {version, capabilities}, plugin: {name, dir, dataDir, dev}}`.
-   The plugin answers `{protocol: 2, capabilities: [...]}`, the protocol its manifest names.
+   The plugin answers `{protocol: 2}`, the protocol its manifest names.
    `Host.Name()`, `Dir()`, `DataDir()`, `Dev()`, `HostVersion()` and `HasCapability()`
    read it.
 2. `initialized` (notification): the plugin is running. `Plugin.Init` runs now, on its own
@@ -88,10 +88,10 @@ nothing: the old process keeps running.
 | `surface/open` | request (5 s) | `SurfaceOpen{instance, surface, context, facts}` → `{}` | `Plugin.Surfaces[surface]` |
 | `surface/visibility` | notification | `{instance, visible}`: viewers went from none to some (also right after open) or back | `Surface.Visibility` |
 | `surface/close` | notification | `{instance, reason}`: `idle` (no viewer for 10 minutes), `context-gone` (thread archived or removed, project removed), `unavailable` (the `when` stopped holding) | `Surface.Close(reason)`; the SDK adds `shutdown` and `reopened` |
-| `surface/act` | request (10 s) | `SurfaceAct{instance, context, version, action}`: one of the page's actions → `{}` | `Surface.Act` |
-| `surface/request` | request (10 s) | `PageRequest{instance, context, version, name, input}` → the reply, for a request that the page named | `PageRequester.Request` |
+| `surface/act` | request (10 s) | `SurfaceAct{instance, context, version, name}`: one of the page's actions → `{}` | `Surface.Act` |
+| `surface/request` | request (10 s) | `SurfaceRequest{instance, context, version, name, input}` → the reply, for a request that the page named | `SurfaceRequester.Request` |
 | `terminal/exited` | notification | `{terminalId, exitCode}`: one of its terminals' process exited | `Plugin.OnTerminalExit` |
-| `secret/changed` | notification | `{key, deleted: true}`: the user deleted one of its secrets | `Plugin.OnSecretChanged` |
+| `secret/changed` | notification | `{key, deleted?}`: somebody else than its backend saved one of its secrets, or with `deleted` deleted it | `Plugin.OnSecretChanged` |
 | `wake/subscribed` | notification | `{id, source, args, context, repeat, rearm}`: a thread subscribed to a wake source; every live one again after each `initialized`, with `rearm: true` | `Plugin.OnWakeSubscribed` |
 | `wake/armed` | notification | `{count}`: once after each `initialized`'s replay (also when `count` is 0), before any new subscription; a remembered subscription not replayed ended while the plugin was down | `Plugin.OnWakeArmed` |
 | `wake/unsubscribed` | notification | `{id, source}`: it went (unsubscribed, a one-shot fired, its thread archived) | `Plugin.OnWakeUnsubscribed` |
@@ -108,20 +108,18 @@ first. An error from the factory or from `Act` is shown to the user
 | Method | Kind | Params → result | SDK |
 |---|---|---|---|
 | `log` | notification | `{level: debug\|info\|warn\|error, msg, attrs}` | `h.Log()` (slog) |
-| `host/invoke` | request | `{command, args, context, confirm: never\|ask\|yes}` → `CommandResult` | `Invoke`, `InvokeAsk`, `InvokeYes` |
+| `host/invoke` | request | `{command, args, context, confirm: never\|ask\|yes}` → `CommandResult`, with `asked: {windows}` when the user is asked first | `Invoke`, `InvokeAsk`, `InvokeYes` |
 | `secret/get` / `set` / `delete` / `list` | request | `{key}` → `{value, found}`; `{key, value}`; `{key}`; → `[{key, updatedAt}]` | `h.Secrets()` |
-| `secret/requestAccess` / `getShared` / `replaceShared` | request | `{owner, key, access}` → `{decision}`; `{owner, key}` → `{value, found}`; `{owner, key, value}` (another plugin's secret, `host-api.md`) | `RequestAccess`, `GetShared`, `ReplaceShared` of `h.Secrets()` |
-| `surface/companion` | request | `{instance, op: status\|open\|focus\|detach, task}` → `{state, retained}`: what the page operation `companion.<op>` does | `h.Companion(ctx, instance, op, task)` |
-| `view/update` | request (or notification) | `{instance, view: Page}` → `{version}` | `UpdatePage` |
-| `view/toast` | notification | `{instance?, level: success\|info\|attention\|error, text, description?}`: text is the title | `Toast`, `ToastIn`, `ToastWith` |
+| `view/update` | request | `{instance, view: Page}` → `{version}` | `UpdatePage` |
+| `view/toast` | notification | `{instance?, level: success\|info\|warning\|error, text, description?}`: text is the title | `Toast`, `ToastIn`, `ToastWith` |
 | `context/set` | notification | `{key, value, thread? \| project?}` | `SetContext` |
 | `data/read` | request | `{resource, args, select}` → `{data}` (`reads.md`) | `Read` |
 | `data/watch` / `unwatch` | request | `{resource, args, select}` → `{watch}`; `{watch}` → `{}` | `Watch` |
 | `data/next` | request | `{watch}` → `{data}` or `{error, code, data?}` (`data` is then the last good value, still to be shown): answered once the watch has a value it has not given yet, with the newest. Ask again after each | `Watch` |
 | `session/setEnvironment` | request | `{env, pathPrepend, addDirs, scope}` → `{applied, issues}` | `SetEnvironment` |
-| `thread/create` | request | `{title, cwd, project, addDirs, env, model, effort, permissionMode, prompt}` → `{threadId}` | `CreateThread` |
+| `thread/create` | request | `{name, cwd, project, addDirs, env, model, effort, permissionMode, prompt}` → `{threadId}` | `CreateThread` |
 | `thread/send` / `archive` / `list` | request | `{id, text}`; `{id}`; `{}` → `[PluginThread]` | `SendThread`, `ArchiveThread`, `Threads` |
-| `terminal/create` | request | `{argv, cwd, env, title}` → `{terminalId}` | `CreateTerminal` |
+| `terminal/create` | request | `{argv, cwd, env, name}` → `{terminalId}` | `CreateTerminal` |
 | `terminal/close` / `list` | request | `{id}`; `{}` → `[PluginTerminal]` | `CloseTerminal`, `Terminals` |
 | `terminal/read` | request | `{id, maxBytes, scrollback}` → `{text, truncated, lines}`: its screen as plain text, with `scrollback` the scrollback and the screen; no trailing newline, `lines` counted | `ReadTerminal`, `ReadTerminalWith` |
 | `wake/fire` | request | `{source, match, title, payload, notification?}` → `{delivered, notification?}`: an attached notification is raised only when no thread got the wake, unless time-sensitive (its outcome is `routed` when not raised) | `FireWake`, `FireWakeNotify` |

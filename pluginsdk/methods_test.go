@@ -119,9 +119,9 @@ func TestCheckParams(t *testing.T) {
 		})
 	}
 	refused(t, MethodContextSet, `{"key":"phase","threadId":"t-1"}`, `"threadId"`)
-	refused(t, MethodThreadCreate, `{"title":"Fix","projectId":"p-1"}`, `"projectId"`)
+	refused(t, MethodThreadCreate, `{"name":"Fix","projectId":"p-1"}`, `"projectId"`)
 	refused(t, MethodLog, `{"level":"info","msg":"hi","message":"hi"}`, `"message"`)
-	refused(t, MethodThreadCreate, `{"title":7}`, "title")
+	refused(t, MethodThreadCreate, `{"name":7}`, "name")
 	var rpc *Error
 	if err := CheckParams("thread/make", nil); !errors.As(err, &rpc) || rpc.Code != CodeMethodNotFound {
 		t.Errorf("an unknown method: %v", err)

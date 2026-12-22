@@ -31,6 +31,7 @@ import (
 	"strings"
 
 	"github.com/alexwaumann/code-foundry/internal/store/update"
+	"github.com/alexwaumann/code-foundry/pluginsdk"
 )
 
 // IndexFile is the registry's index file name.
@@ -94,16 +95,22 @@ func (e Entry) Artifact(platform string) (Artifact, bool) {
 func Platform() string { return runtime.GOOS + "/" + runtime.GOARCH }
 
 var (
-	// namePattern is the registry's NAME_RE (the manifest's name rule).
-	namePattern = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,63}$`)
-	sha256Hex   = regexp.MustCompile(`^[0-9a-f]{64}$`)
-	repoPattern = regexp.MustCompile(`^[A-Za-z0-9-]+/[A-Za-z0-9._-]+$`)
+	// installedName is the name rule from before the manifest's was the only one.
+	installedName = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,63}$`)
+	sha256Hex     = regexp.MustCompile(`^[0-9a-f]{64}$`)
+	repoPattern   = regexp.MustCompile(`^[A-Za-z0-9-]+/[A-Za-z0-9._-]+$`)
 	// platformPattern is "<os>/<arch>".
 	platformPattern = regexp.MustCompile(`^[a-z0-9]+/[a-z0-9]+$`)
 )
 
-// ValidName reports whether name is a plugin name.
-func ValidName(name string) bool { return namePattern.MatchString(name) }
+// ValidName reports whether a plugin may be published and installed under name: the manifest's
+// own rule.
+func ValidName(name string) bool { return pluginsdk.ValidName(name) }
+
+// InstalledName reports whether name may be the name of a plugin that is installed already, or
+// that left secrets behind. It also takes the names that an earlier Code Foundry installed
+// (`2fa`, `a--b`), so that those can still be removed. No "/", space or newline is in one.
+func InstalledName(name string) bool { return installedName.MatchString(name) }
 
 // ValidVersion reports whether v is a strict semantic version without a leading v.
 func ValidVersion(v string) bool {
@@ -165,7 +172,7 @@ func Parse(data []byte) (Index, []string, error) {
 func (e Entry) Validate() error {
 	switch {
 	case !ValidName(e.Name):
-		return fmt.Errorf("name %q must match %s", e.Name, namePattern)
+		return fmt.Errorf("name %q %s", e.Name, pluginsdk.NameRule)
 	case !ValidVersion(e.Version):
 		return fmt.Errorf("version %q is not a semantic version (1.2.3, no leading v)", e.Version)
 	case e.MinHostVersion != "" && !ValidVersion(e.MinHostVersion):

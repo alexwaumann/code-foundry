@@ -22,14 +22,11 @@ type hostMethod func(a *actor, ctx context.Context, params json.RawMessage) (any
 // hostMethods are the requests this host serves, to every plugin that runs. Adding a
 // method is a new entry (the other files add theirs in init), not a branch.
 var hostMethods = map[string]hostMethod{
-	pluginsdk.MethodHostInvoke:          (*actor).hostInvoke,
-	pluginsdk.MethodSecretRequestAccess: (*actor).requestSecretAccess,
-	pluginsdk.MethodSecretGetShared:     (*actor).getSharedSecret,
-	pluginsdk.MethodSecretReplaceShared: (*actor).replaceSharedSecret,
-	pluginsdk.MethodSecretGet:           (*actor).secretGet,
-	pluginsdk.MethodSecretSet:           (*actor).secretSet,
-	pluginsdk.MethodSecretDelete:        (*actor).secretDelete,
-	pluginsdk.MethodSecretList:          (*actor).secretList,
+	pluginsdk.MethodHostInvoke:   (*actor).hostInvoke,
+	pluginsdk.MethodSecretGet:    (*actor).secretGet,
+	pluginsdk.MethodSecretSet:    (*actor).secretSet,
+	pluginsdk.MethodSecretDelete: (*actor).secretDelete,
+	pluginsdk.MethodSecretList:   (*actor).secretList,
 }
 
 // hostNotifications are the notifications this host serves.
@@ -185,7 +182,7 @@ func (a *actor) hostInvoke(ctx context.Context, params json.RawMessage) (any, er
 		a.m.invokeFailed(by, p.Command, err)
 		return nil, invokeError(err)
 	}
-	out := pluginsdk.CommandResult{Message: res.Message, ExitCode: res.ExitCode}
+	out := pluginsdk.InvokeResult{CommandResult: pluginsdk.CommandResult{Message: res.Message, ExitCode: res.ExitCode}}
 	js, err := res.EncodeJSON()
 	if err != nil {
 		return nil, pluginsdk.NewError(pluginsdk.CodeInternal, "%v", err)
@@ -200,7 +197,7 @@ func (a *actor) hostInvoke(ctx context.Context, params json.RawMessage) (any, er
 func (a *actor) caller(in pluginsdk.UiContext) actionCaller {
 	return actionCaller{actor: a, context: command.Context{
 		ActiveThreadID: in.ThreadID, ActiveProjectID: in.ProjectID, ActiveWorktreePath: in.WorktreePath,
-		ActiveTerminalID: in.TerminalID, ActiveWorkspaceID: in.WorkspaceID, ActiveView: in.View,
+		ActiveTerminalID: in.TerminalID, ActiveWorkspaceID: in.WorkspaceID,
 		Origin: command.OriginPlugin,
 	}}
 }

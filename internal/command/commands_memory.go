@@ -218,10 +218,10 @@ type memoryCallerInfo struct {
 // A thread the store no longer has (a stale environment) counts as the user's, with
 // its id recorded and no name.
 func memoryCaller(ctx context.Context, threads MemoryThreads, uctx Context) (memoryCallerInfo, error) {
-	if uctx.ActiveView != "" || uctx.CallerThreadID == "" {
+	by := askingThread(uctx)
+	if by == "" {
 		return memoryCallerInfo{}, nil
 	}
-	by := uctx.CallerThreadID
 	if threads == nil {
 		return memoryCallerInfo{origin: memory.Origin{ThreadID: by}, label: by}, nil
 	}

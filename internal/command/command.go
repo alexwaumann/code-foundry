@@ -296,10 +296,10 @@ var NamePattern = regexp.MustCompile(`^[a-z]+(\.[a-z][a-z0-9]*(-[a-z0-9]+)*)+$`)
 // one-to-one onto CLI flags (--delete-branch).
 var argNamePattern = regexp.MustCompile(`^[a-z][a-z0-9]*(-[a-z0-9]+)*$`)
 
-// ReservedArgNames are CLI flags every generated verb has; commands may not use them.
+// ReservedArgNames are CLI flags every generated verb has; commands may not use them, nor any
+// that starts with "context-": those say what the caller is looking at (--context-thread).
 var ReservedArgNames = []string{
 	"json", "help", "h", "yes",
-	"context-terminal", "context-thread", "context-project", "context-worktree", "context-workspace", "context-pr",
 }
 
 // Sentinel errors. Use errors.Is; internal/api maps them to Connect codes.

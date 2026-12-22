@@ -396,7 +396,7 @@ describe("senderOf", () => {
     ["the user's answer to a passed-up question", { wake: { title: "", json: JSON.stringify({ kind: "answer", thread: "s-2", question: "?", answers: { "?": "a" } }) } }, "w:t/s-2/ask/"],
     ["a passed-up question skipped", { wake: { title: "", json: JSON.stringify({ kind: "answer", thread: "s-2", question: "?", skipped: true }) } }, "w:t/s-2/ask/"],
     ["an action run", { wake: { title: "", json: JSON.stringify({ kind: "action-run", run: { id: "r", exit_code: 0 } }) } }, "w:x"],
-    ["a pull request", { wake: { title: "PR merged", json: JSON.stringify({ kind: "pull-request" }) } }, "w:x"],
+    ["a pull request", { wake: { title: "PR merged", json: JSON.stringify({ kind: "pr" }) } }, "w:x"],
   ] as const)("%s", (_n, o, want) => {
     expect(senderOf(u(o as Partial<Extract<ThreadItemView, { kind: "user" }>>))).toBe(want);
   });

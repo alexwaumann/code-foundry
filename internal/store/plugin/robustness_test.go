@@ -112,20 +112,20 @@ func garbagePlugin() int {
 	})
 }
 
-// floodPlugin floods notifications (logs, views for no instance) and requests as fast as
-// the pipe takes them, until stdin closes.
+// floodPlugin floods notifications (logs) and requests (views for no instance, the list of
+// secrets) as fast as the pipe takes them, until stdin closes.
 func floodPlugin() int {
 	view := `{"nodes":[` + strings.TrimSuffix(strings.Repeat(`{"key":"a"},`, 20000), ",") + `]}`
 	return rawPlugin(func(w io.Writer) {
 		log := []byte(`{"jsonrpc":"2.0","method":"log","params":{"msg":"` + strings.Repeat("f", 1000) + `"}}` + "\n")
-		upd := []byte(`{"jsonrpc":"2.0","method":"view/update","params":{"instance":"x","view":` + view + `}}` + "\n")
+		upd := `,"method":"view/update","params":{"instance":"x","view":` + view + `}}` + "\n"
 		for i := 0; ; i++ {
 			var err error
 			switch i % 3 {
 			case 0:
 				_, err = w.Write(log)
 			case 1:
-				_, err = w.Write(upd)
+				_, err = fmt.Fprintf(w, `{"jsonrpc":"2.0","id":%d%s`, 1_000_000+i, upd)
 			default:
 				_, err = fmt.Fprintf(w, `{"jsonrpc":"2.0","id":%d,"method":"secret/list"}`+"\n", 1_000_000+i)
 			}

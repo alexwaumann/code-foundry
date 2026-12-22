@@ -25,7 +25,6 @@ import (
 	"time"
 
 	"github.com/alexwaumann/code-foundry/pluginsdk"
-	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // Options configures Start.
@@ -36,13 +35,9 @@ type Options struct {
 	DataDir string
 	// Invoke answers host/invoke calls. Nil answers
 	// CodeNotFound ("unknown command").
-	Invoke func(ctx context.Context, p pluginsdk.InvokeParams) (pluginsdk.CommandResult, error)
-	// Companion answers surface/companion requests.
-	Companion func(context.Context, pluginsdk.CompanionParams) (pageapi.CompanionState, error)
+	Invoke func(ctx context.Context, p pluginsdk.InvokeParams) (pluginsdk.InvokeResult, error)
 	// Secrets are stored before the plugin starts (so Init can read them).
 	Secrets map[string]string
-	// SharedSecrets simulates other plugins' credentials and host decisions.
-	SharedSecrets []SharedSecret
 	// NoInitWait makes Start return right after the handshake instead of waiting (up to
 	// 5 s) for Plugin.Init to return; for a plugin whose Init blocks. Serve holds back
 	// commands, surfaces and wake subscriptions until Init returns, so those
@@ -78,7 +73,6 @@ type Host struct {
 	logs        []pluginsdk.LogParams
 	secrets     map[string]pluginsdk.SecretInfo
 	values      map[string]string
-	shared      map[[2]string]SharedSecret
 	toasts      []pluginsdk.ToastParams
 	contexts    []pluginsdk.ContextParams
 	views       map[string]json.RawMessage
@@ -104,10 +98,6 @@ func Start(t testing.TB, p pluginsdk.Plugin, opts Options) *Host {
 	}
 	h := &Host{t: t, opts: opts, done: make(chan error, 1), changed: make(chan struct{}),
 		secrets: map[string]pluginsdk.SecretInfo{}, values: map[string]string{}, views: map[string]json.RawMessage{}, versions: map[string]uint64{}}
-	h.shared = make(map[[2]string]SharedSecret)
-	for _, s := range opts.SharedSecrets {
-		h.shared[[2]string{s.Owner, s.Key}] = s
-	}
 	for k, v := range opts.Secrets {
 		h.values[k] = v
 		h.secrets[k] = pluginsdk.SecretInfo{Key: k, UpdatedAt: time.Now()}
@@ -196,9 +186,8 @@ func (h *Host) OpenSurface(ctx context.Context, instance, surface string, uctx p
 	return h.OpenSurfaceWith(ctx, pluginsdk.SurfaceOpen{Instance: instance, Surface: surface, Context: uctx})
 }
 
-// OpenSurfaceWith is OpenSurface with the whole surface/open, Facts included: a pr
-// scoped surface's Facts["pr"] ({"repo", "number", "url"} as JSON) and the facts its
-// when clause reads.
+// OpenSurfaceWith is OpenSurface with the whole surface/open: Facts too, which are those that
+// the surface's when clause reads.
 func (h *Host) OpenSurfaceWith(ctx context.Context, open pluginsdk.SurfaceOpen) error {
 	if err := h.conn.Call(ctx, pluginsdk.MethodSurfaceOpen, open, nil); err != nil {
 		return err
@@ -208,7 +197,7 @@ func (h *Host) OpenSurfaceWith(ctx context.Context, open pluginsdk.SurfaceOpen) 
 
 // RequestPage exercises the current revision's request handler. A zero
 // version uses the latest view, as plugin act --request does.
-func (h *Host) RequestPage(ctx context.Context, req pluginsdk.PageRequest, out any) error {
+func (h *Host) RequestPage(ctx context.Context, req pluginsdk.SurfaceRequest, out any) error {
 	h.mu.Lock()
 	view, version := h.views[req.Instance], h.versions[req.Instance]
 	h.mu.Unlock()
@@ -219,15 +208,15 @@ func (h *Host) RequestPage(ctx context.Context, req pluginsdk.PageRequest, out a
 		return err
 	}
 	var page struct {
-		Requests []string `json:"requests"`
+		Requests []pluginsdk.PageRequest `json:"requests"`
 	}
-	if version != req.Version || json.Unmarshal(view, &page) != nil || !slices.Contains(page.Requests, req.Name) {
+	if version != req.Version || json.Unmarshal(view, &page) != nil || !slices.Contains(page.Requests, pluginsdk.PageRequest{Name: req.Name}) {
 		return fmt.Errorf("request %q is unavailable on this revision", req.Name)
 	}
-	return h.conn.Call(ctx, pluginsdk.MethodPageRequest, req, out)
+	return h.conn.Call(ctx, pluginsdk.MethodSurfaceRequest, req, out)
 }
 
-// Act sends surface/act: the user ran the page action act.Action. A
+// Act sends surface/act: the user ran the page action act.Name. A
 // zero act.Version is the instance's latest. It also sends one that the current revision
 // does not have, which the real host refuses.
 func (h *Host) Act(ctx context.Context, act pluginsdk.SurfaceAct) error {
@@ -336,8 +325,14 @@ func (h *Host) Secret(key string) (string, bool) {
 	return v, ok
 }
 
-// SetSecret stores a secret as if the user had (a page's cfView.credentials.configure, say).
-func (h *Host) SetSecret(key, value string) {
+// SetSecret saves a secret as the user would (a page's cfView.credentials.configure) and sends
+// the plugin secret/changed {key} (Plugin.OnSecretChanged).
+func (h *Host) SetSecret(key, value string) error {
+	h.storeSecret(key, value)
+	return h.conn.Notify(pluginsdk.MethodSecretChanged, pluginsdk.SecretChanged{Key: key})
+}
+
+func (h *Host) storeSecret(key, value string) {
 	h.record(func() {
 		h.values[key] = value
 		h.secrets[key] = pluginsdk.SecretInfo{Key: key, UpdatedAt: time.Now()}
@@ -398,10 +393,6 @@ func decode[T any](params json.RawMessage) (T, error) {
 	return v, nil
 }
 
-func denied(what string) error {
-	return pluginsdk.NewError(pluginsdk.CodePermissionDenied, "permission denied: %s", what)
-}
-
 func (h *Host) handle(ctx context.Context, method string, params json.RawMessage) (any, error) {
 	if res, ok, err := h.handleOwned(ctx, method, params); ok {
 		return res, err
@@ -416,18 +407,6 @@ func (h *Host) handle(ctx context.Context, method string, params json.RawMessage
 		return res, err
 	}
 	switch method {
-	case pluginsdk.MethodSurfaceCompanion:
-		p, err := decode[pluginsdk.CompanionParams](params)
-		if err != nil {
-			return nil, err
-		}
-		if !p.Op.Valid() {
-			return nil, pluginsdk.NewError(pluginsdk.CodeInvalidParams, "unknown companion operation %q", p.Op)
-		}
-		if h.opts.Companion == nil {
-			return nil, pluginsdk.NewError(pluginsdk.CodeUnavailable, "companion tabs unavailable")
-		}
-		return h.opts.Companion(ctx, p)
 	case pluginsdk.MethodHostInvoke:
 		p, err := decode[pluginsdk.InvokeParams](params)
 		if err != nil {
@@ -438,8 +417,6 @@ func (h *Host) handle(ctx context.Context, method string, params json.RawMessage
 			return nil, pluginsdk.NewError(pluginsdk.CodeNotFound, "unknown command %q", p.Command)
 		}
 		return h.opts.Invoke(ctx, p)
-	case pluginsdk.MethodSecretRequestAccess, pluginsdk.MethodSecretGetShared, pluginsdk.MethodSecretReplaceShared:
-		return h.sharedSecret(method, params)
 	case pluginsdk.MethodSecretGet, pluginsdk.MethodSecretSet, pluginsdk.MethodSecretDelete, pluginsdk.MethodSecretList:
 		return h.secret(method, params)
 	case pluginsdk.MethodSetEnvironment:
@@ -482,7 +459,7 @@ func (h *Host) secret(method string, params json.RawMessage) (any, error) {
 		if p.Key == "" || p.Value == "" {
 			return nil, pluginsdk.NewError(pluginsdk.CodeInvalidParams, "key and value are required")
 		}
-		h.SetSecret(p.Key, p.Value)
+		h.storeSecret(p.Key, p.Value)
 		return struct{}{}, nil
 	case pluginsdk.MethodSecretDelete:
 		p, err := decode[pluginsdk.SecretKeyParams](params)
@@ -527,13 +504,6 @@ func (h *Host) notify(_ context.Context, method string, params json.RawMessage) 
 	case pluginsdk.MethodContextSet:
 		if p, err := decode[pluginsdk.ContextParams](params); err == nil {
 			h.record(func() { h.contexts = append(h.contexts, p) })
-		}
-	case pluginsdk.MethodViewUpdate:
-		if p, err := decode[pluginsdk.ViewUpdateParams](params); err == nil {
-			h.record(func() {
-				h.views[p.Instance] = p.View
-				h.versions[p.Instance]++
-			})
 		}
 	}
 }

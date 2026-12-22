@@ -20,7 +20,7 @@ import (
 func TestPluginSurfaceCommands(t *testing.T) {
 	b := &commandtest.PluginSurface{Got: &v1.GetSurfaceResponse{
 		State: &v1.SurfaceState{Instance: "hello/demo/thread:s-1", Phase: v1.SurfacePhase_SURFACE_PHASE_LIVE},
-		View:  &v1.SurfaceView{Instance: "hello/demo/thread:s-1", Version: 4, PageJson: `{"key":"runs","title":"Runs","actions":[{"key":"save","label":"Save"}]}`},
+		View:  &v1.SurfaceView{Instance: "hello/demo/thread:s-1", Version: 4, PageJson: `{"key":"runs","title":"Runs","actions":[{"name":"save","label":"Save"}]}`},
 	}}
 	reg := newRegistry()
 	if err := command.RegisterPluginSurface(reg, b); err != nil {

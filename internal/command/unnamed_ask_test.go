@@ -310,7 +310,7 @@ func acted(b *commandtest.PluginSurface) int {
 func TestPluginActCallers(t *testing.T) {
 	b := &commandtest.PluginSurface{Got: &v1.GetSurfaceResponse{
 		State: &v1.SurfaceState{Instance: "hello/demo/thread:s-1", Phase: v1.SurfacePhase_SURFACE_PHASE_LIVE},
-		View:  &v1.SurfaceView{Instance: "hello/demo/thread:s-1", Version: 4, PageJson: `{"key":"board","title":"Board","actions":[{"key":"deploy","label":"Deploy"}]}`},
+		View:  &v1.SurfaceView{Instance: "hello/demo/thread:s-1", Version: 4, PageJson: `{"key":"board","title":"Board","actions":[{"name":"deploy","label":"Deploy"}]}`},
 	}}
 	reg := newRegistry()
 	if err := command.RegisterPluginSurface(reg, b); err != nil {

@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/alexwaumann/code-foundry/pluginsdk"
-	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 	"github.com/alexwaumann/code-foundry/pluginsdk/plugintest"
 )
 
@@ -111,21 +110,29 @@ func TestCloseReasons(t *testing.T) {
 	}
 }
 
-// A secret the user deletes reaches the plugin as secret/changed.
-func TestDeleteSecretNotifies(t *testing.T) {
+// A secret the user saves or deletes reaches the plugin as secret/changed.
+func TestSecretChangesNotify(t *testing.T) {
 	got := make(chan pluginsdk.SecretChanged, 1)
 	p := pluginsdk.Plugin{OnSecretChanged: func(_ context.Context, _ *pluginsdk.Host, c pluginsdk.SecretChanged) { got <- c }}
 	h := plugintest.Start(t, p, plugintest.Options{Secrets: map[string]string{"token": "t0k"}})
-	if err := h.DeleteSecret("token"); err != nil {
-		t.Fatal(err)
-	}
-	select {
-	case c := <-got:
-		if c != (pluginsdk.SecretChanged{Key: "token", Deleted: true}) {
-			t.Errorf("got %+v", c)
+	for _, tt := range []struct {
+		do   func() error
+		want pluginsdk.SecretChanged
+	}{
+		{func() error { return h.SetSecret("token", "n3w") }, pluginsdk.SecretChanged{Key: "token"}},
+		{func() error { return h.DeleteSecret("token") }, pluginsdk.SecretChanged{Key: "token", Deleted: true}},
+	} {
+		if err := tt.do(); err != nil {
+			t.Fatal(err)
 		}
-	case <-time.After(5 * time.Second):
-		t.Fatal("no secret/changed")
+		select {
+		case c := <-got:
+			if c != tt.want {
+				t.Errorf("got %+v, want %+v", c, tt.want)
+			}
+		case <-time.After(5 * time.Second):
+			t.Fatal("no secret/changed")
+		}
 	}
 	if _, ok := h.Secret("token"); ok {
 		t.Error("still stored")
@@ -156,34 +163,5 @@ func TestTypedSetContext(t *testing.T) {
 		`{"key":"jobs","value":[]},{"key":"on","value":null}]`
 	if string(got) != want {
 		t.Errorf("contexts\n%s\nwant\n%s", got, want)
-	}
-}
-
-func TestCompanion(t *testing.T) {
-	const instance = "demo/activity/thread:s-1"
-	hosts := make(chan *pluginsdk.Host, 1)
-	p := pluginsdk.Plugin{Surfaces: map[string]pluginsdk.SurfaceFactory{
-		"activity": func(_ context.Context, h *pluginsdk.Host, _ pluginsdk.SurfaceOpen) (pluginsdk.Surface, error) {
-			hosts <- h
-			return surface{}, nil
-		},
-	}}
-	h := plugintest.Start(t, p, plugintest.Options{
-		Companion: func(_ context.Context, p pluginsdk.CompanionParams) (pageapi.CompanionState, error) {
-			if p.Instance != instance || p.Op != pluginsdk.CompanionOpen || p.Task != "review" {
-				t.Errorf("unexpected companion request: %+v", p)
-			}
-			return pageapi.CompanionState{State: "open"}, nil
-		},
-	})
-	if err := h.OpenSurface(t.Context(), instance, "activity", pluginsdk.UiContext{ThreadID: "s-1"}); err != nil {
-		t.Fatal(err)
-	}
-	host := <-hosts
-	if state, err := host.Companion(t.Context(), instance, pluginsdk.CompanionOpen, "review"); err != nil || state.State != "open" {
-		t.Fatal(state, err)
-	}
-	if _, err := host.Companion(t.Context(), instance, "erase", "review"); pluginsdk.ErrorCode(err) != pluginsdk.CodeInvalidParams {
-		t.Errorf("unknown operation: %v", err)
 	}
 }

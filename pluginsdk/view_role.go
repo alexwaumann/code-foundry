@@ -34,11 +34,11 @@ type ViewRole struct {
 // manifests and settings files hold them.
 var ViewRoles = []ViewRole{
 	{
-		Name: ViewPullRequests, Scope: ScopeGlobal, Setting: "plugins.pull_requests_view",
+		Name: ViewPRs, Scope: ScopeGlobal, Setting: "plugins.pull_requests_view",
 		Title: "Pull requests dashboard", Description: "The queue of pull requests you authored or need to review.",
 	},
 	{
-		Name: ViewPullRequest, Scope: ScopePR, Setting: "plugins.pull_request_view",
+		Name: ViewPR, Scope: ScopePR, Setting: "plugins.pull_request_view",
 		Title: "Pull request details", Description: "The overview and activity for an individual pull request.",
 		Reuse: true,
 	},
@@ -53,7 +53,7 @@ var ViewRoles = []ViewRole{
 		Reuse: true, Keeps: []string{"base", "head", "path", "oldPath", "commit"},
 	},
 	{
-		Name: ViewPullRequestDiff, Scope: ScopePR, Setting: "plugins.pull_request_diff_view",
+		Name: ViewPRDiff, Scope: ScopePR, Setting: "plugins.pull_request_diff_view",
 		Title: "Pull request diff", Description: "How the changes in a pull request are shown.",
 		Reuse: true, Keeps: []string{"path"},
 	},

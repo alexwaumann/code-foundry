@@ -422,28 +422,28 @@ available at this revision. Keep the page key stable to preserve focus.
 return h.UpdatePage(open.Instance, pluginsdk.Page{
     Key: "results", Title: "Results", Summary: "One failed build",
     Model: map[string]string{"build": build},
-    Actions: []pluginsdk.PageAction{{Key: "retry", Label: "Retry build"}},
+    Actions: []pluginsdk.PageAction{{Name: "retry", Label: "Retry build"}},
 })
 ```
 
 Use `cfView.subscribe` to paint the model and enable Retry only while
 `snapshot.actions.includes("retry")`. Call `await cfView.act("retry")`
-from a click or key press, and show its `error` when `ok` is false: the app says nothing of it. The backend receives `SurfaceAct.Action`
+from a click or key press, and show its `error` when `ok` is false: the app says nothing of it. The backend receives `SurfaceAct.Name`
 set to `retry`, and in `SurfaceAct.Context` the thread the page is about. Recheck business rules in the backend.
 A revision can omit an operation at any time. The host rejects stale action
 versions. The same operations work from Details and `code-foundry plugin act <name> <surface> retry`.
 
-Use lowercase names of up to 64 characters for keys. Use letters, numbers
-and single hyphens. Avoid the reserved `cf-` action prefix. A page has up to
-128 actions and requests combined. Keys must be unique across both lists. The optional plain summary can use 1024 characters.
+Name actions and requests with up to 64 lowercase letters, numbers and single
+hyphens, a letter first. The prefix `cf-` is reserved. A page has up to
+128 actions and requests combined, each with a name of its own. The optional plain summary can use 1024 characters.
 
 ## Send form data to your Go backend
 
 Use fixed actions for simple buttons. For a form, add
-`Requests: []string{"set-count"}` to the page. Omit a name whenever
-that operation is unavailable. Request names follow the action key rules.
+`Requests: []pluginsdk.PageRequest{{Name: "set-count"}}` to the page. Leave out a
+request whenever it is unavailable.
 
-Implement `Request(ctx context.Context, req pluginsdk.PageRequest) (any, error)`
+Implement `Request(ctx context.Context, req pluginsdk.SurfaceRequest) (any, error)`
 on your surface. Check `req.Name` and decode the input into a struct. `req.Context` is
 the context of the page that asked, as an action's is.
 
@@ -548,9 +548,9 @@ the old one. Give the key of a `useDraft` whose shape changes another name.
   selection on drop.
 - `state` and `draft` can be anything that an earlier version of your plugin kept, also no object.
   Then the first change puts an object in its place.
-- `await cfView.act(key)` runs one of the keys in `actions` in the plugin. Call from a click or key
+- `await cfView.act(name)` runs one of the names in `actions` in the plugin. Call from a click or key
   press. The backend is told the tab that asked. Not `ok`: `failed` has the plugin's own reason,
-  `invalid` a key that is not in `actions` now, `gesture` no click, `unavailable` a model that has just
+  `invalid` a name that is not in `actions` now, `gesture` no click, `unavailable` a model that has just
   changed or an action that still runs, `timeout` no answer. Check the next model before
   retrying a request with side effects.
 - The document runs in a sandbox with an opaque origin. Inline scripts and

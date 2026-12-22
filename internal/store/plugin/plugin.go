@@ -153,9 +153,8 @@ type Plugin struct {
 	// Restarts counts crashes since the plugin was last enabled or restarted.
 	Restarts  int
 	LastError string
-	// Protocol and Capabilities are the plugin's initialize reply.
-	Protocol     int
-	Capabilities []string
+	// Protocol is from the plugin's initialize reply.
+	Protocol int
 	// LogPath is logs/plugins/<name>.log.
 	LogPath string
 	// Installed says where `plugin install` got the package (install.go); nil for one
@@ -274,9 +273,6 @@ type Store interface {
 	FollowLogs(ctx context.Context, name string, n int) (<-chan LogLine, error)
 	// Secrets lists a plugin's stored secrets (names only).
 	Secrets(ctx context.Context, name string) ([]SecretInfo, error)
-	// Only host settings can inspect and decide requests for another plugin's key.
-	SecretShares(context.Context) ([]SecretShare, error)
-	DecideSecretShare(ctx context.Context, id string, allow bool) error
 	// DeleteSecret removes one.
 	DeleteSecret(ctx context.Context, name, key string) error
 	// Environments returns the plugins' session environments as applied

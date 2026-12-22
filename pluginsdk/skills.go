@@ -29,8 +29,10 @@ var (
 )
 
 // SkillName is what the host calls the skill in folder of the skills folder of the
-// plugin called plugin, so that two plugins never name a skill alike: a folder named like
-// the plugin is /<plugin>, any other /<plugin>-<folder>.
+// plugin called plugin: a folder named like the plugin is /<plugin>, any other
+// /<plugin>-<folder>. Two plugins can still come to one name (gh with actions-logs, gh-actions
+// with logs): the first by the plugin's name has it, and the other's skill is left out, with an
+// issue on that plugin.
 func SkillName(plugin, folder string) string {
 	if folder == plugin {
 		return plugin

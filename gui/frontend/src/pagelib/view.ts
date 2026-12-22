@@ -86,7 +86,7 @@ export interface DiffLocation {
   seq: number;
 }
 
-/** What a page with the role "pull-request-diff" shows of its pull request. */
+/** What a page with the role "pr-diff" shows of its pull request. */
 export type PullRequestDiffLocation = Pick<DiffLocation, "path" | "seq">;
 
 /** What a page can set of its location (setLocation). Null is what a new tab has. Which members a
@@ -119,7 +119,7 @@ export interface Snapshot<Model = ViewContext, Location = ViewLocation> {
   /**
    * Which part of the target the app's tab shows, for a page that draws one with a role. "file":
    * a ViewLocation, the line the file was opened at, or null without one. "diff": a DiffLocation.
-   * "pull-request-diff": a PullRequestDiffLocation. It changes while `instance` stays, and the
+   * "pr-diff": a PullRequestDiffLocation. It changes while `instance` stays, and the
    * same object comes back until it does. A page behind another tab hears of the last change once
    * it is in view again, when its reads run. Left out where there is no such tab: in a tab of the
    * plugin's own, and for a page that the CLI draws.
@@ -358,7 +358,7 @@ export interface ViewClient {
   rememberDraft(change: Record<string, unknown> | null, instance?: string): Promise<PageResult<null>>;
   /**
    * Set what the app's tab shows, for a page that draws one with a role: on "diff" the two sides
-   * and the file, on "pull-request-diff" the file. It is kept with the tab, across restarts, so a
+   * and the file, on "pr-diff" the file. It is kept with the tab, across restarts, so a
    * page opens again where the user left it. Only the members named change. The page gets the
    * change back as another `location`, once the tab has it. One that the app does not take changes
    * nothing and is an error of the page, in the plugin's log. A page in a tab behind others sets
@@ -382,7 +382,7 @@ export interface ViewClient {
    * Runs one of `snapshot.actions` in the page's backend, from a click or a key press. A refusal of
    * the backend is "failed" with its words, which the page has to show: the app does not.
    */
-  act(key: string): Promise<PageResult<null>>;
+  act(name: string): Promise<PageResult<null>>;
 }
 
 export const view: ViewClient = client;

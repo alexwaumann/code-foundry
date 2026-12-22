@@ -36,7 +36,7 @@ func TestOwnedThreadsTerminalsAndActContext(t *testing.T) {
 	}
 	h := plugintest.Start(t, p, plugintest.Options{})
 
-	id, err := host.CreateThread(ctx, pluginsdk.ThreadCreateParams{Title: "Assistant", Env: map[string]string{"A": "1"}})
+	id, err := host.CreateThread(ctx, pluginsdk.ThreadCreateParams{Name: "Assistant", Env: map[string]string{"A": "1"}})
 	if err != nil || id == "" {
 		t.Fatalf("CreateThread = %q, %v", id, err)
 	}
@@ -44,7 +44,7 @@ func TestOwnedThreadsTerminalsAndActContext(t *testing.T) {
 		t.Fatalf("SendThread: %v", err)
 	}
 	var perr *pluginsdk.Error
-	if _, err := host.CreateThread(ctx, pluginsdk.ThreadCreateParams{Title: "x", PermissionMode: "acceptEdits"}); !errors.As(err, &perr) || perr.Code != pluginsdk.CodeInvalidParams {
+	if _, err := host.CreateThread(ctx, pluginsdk.ThreadCreateParams{Name: "x", PermissionMode: "acceptEdits"}); !errors.As(err, &perr) || perr.Code != pluginsdk.CodeInvalidParams {
 		t.Fatalf("CreateThread with Claude's mode name: %v", err)
 	}
 	if err := host.SendThread(ctx, "s-users", "x"); !errors.As(err, &perr) || perr.Code != pluginsdk.CodeNotFound {
@@ -67,7 +67,7 @@ func TestOwnedThreadsTerminalsAndActContext(t *testing.T) {
 	}
 	h.ExitTerminal(term, 3)
 	terms, _ := host.Terminals(ctx)
-	if len(terms) != 1 || terms[0].State != "exited" || terms[0].ExitCode == nil || *terms[0].ExitCode != 3 || terms[0].Title != "sh" {
+	if len(terms) != 1 || terms[0].State != "exited" || terms[0].ExitCode == nil || *terms[0].ExitCode != 3 || terms[0].Name != "sh" {
 		t.Fatalf("Terminals = %+v", terms)
 	}
 	if err := host.CloseTerminal(ctx, term); err != nil {
@@ -80,7 +80,7 @@ func TestOwnedThreadsTerminalsAndActContext(t *testing.T) {
 	if err := h.OpenSurface(ctx, "i-1", "s", pluginsdk.UiContext{}); err != nil {
 		t.Fatal(err)
 	}
-	if err := h.Act(ctx, pluginsdk.SurfaceAct{Instance: "i-1", Action: "go", Context: pluginsdk.UiContext{ThreadID: "s-9"}}); err != nil {
+	if err := h.Act(ctx, pluginsdk.SurfaceAct{Instance: "i-1", Name: "go", Context: pluginsdk.UiContext{ThreadID: "s-9"}}); err != nil {
 		t.Fatal(err)
 	}
 	if c := <-got; c.ThreadID != "s-9" {

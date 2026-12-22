@@ -17,28 +17,28 @@ func TestPluginWakes(t *testing.T) {
 	// The text of plugin.list is the service's; the wake sources are the read plugin.list.
 	b := &commandtest.Plugin{Plugins: []*v1.Plugin{
 		{Name: "gh", DisplayName: "GitHub", Version: "0.1.0", State: v1.PluginState_PLUGIN_STATE_RUNNING, Enabled: true,
-			Wakes: []*v1.PluginWake{{Name: "checks-done", Title: "Checks done", Description: "Every check on the head completed.", Scope: "pr",
+			Wakes: []*v1.PluginWake{{Name: "checks-done", Title: "Checks done", Description: "Every check on the head completed.",
 				SubscribeLine: "code-foundry thread subscribe --plugin gh/checks-done",
 				Args: []*v1.PluginWakeArg{
 					{Name: "pr", Type: "string", Required: true, Context: "pr", Description: "owner/name#123"},
 					{Name: "conclusion", Type: "enum", EnumValues: []string{"success", "failure"}},
 				}}}},
 		{Name: "hello", Version: "0.1.0", State: v1.PluginState_PLUGIN_STATE_DISABLED,
-			Wakes: []*v1.PluginWake{{Name: "tick", Title: "Tick", Scope: "global", SubscribeLine: "code-foundry thread subscribe --plugin hello/tick",
+			Wakes: []*v1.PluginWake{{Name: "tick", Title: "Tick", SubscribeLine: "code-foundry thread subscribe --plugin hello/tick",
 				Args: []*v1.PluginWakeArg{{Name: "every", Type: "duration", DefaultValue: "10s", Description: "How often"}}}}},
 		{Name: "quiet", Version: "1.0.0", State: v1.PluginState_PLUGIN_STATE_RUNNING, Enabled: true},
 	}}
 	reg := newRegistry()
 	commandtest.WithData(reg).Answer("plugin.list", pageapi.Plugins{Items: []pageapi.PluginDetails{
 		{Name: "gh", DisplayName: "GitHub", Version: "0.1.0", State: "running", Enabled: true,
-			Wakes: []pageapi.PluginWake{{Name: "checks-done", Title: "Checks done", Description: "Every check on the head completed.", Scope: "pr",
+			Wakes: []pageapi.PluginWake{{Name: "checks-done", Title: "Checks done", Description: "Every check on the head completed.",
 				SubscribeLine: "code-foundry thread subscribe --plugin gh/checks-done",
 				Args: []pageapi.PluginWakeArg{
 					{Name: "pr", Type: "string", Required: true, Context: "pr", Description: "owner/name#123"},
 					{Name: "conclusion", Type: "enum", EnumValues: []string{"success", "failure"}},
 				}}}},
 		{Name: "hello", Version: "0.1.0", State: "disabled",
-			Wakes: []pageapi.PluginWake{{Name: "tick", Title: "Tick", Scope: "global", SubscribeLine: "code-foundry thread subscribe --plugin hello/tick",
+			Wakes: []pageapi.PluginWake{{Name: "tick", Title: "Tick", SubscribeLine: "code-foundry thread subscribe --plugin hello/tick",
 				Args: []pageapi.PluginWakeArg{{Name: "every", Type: "duration", DefaultValue: "10s", Description: "How often"}}}}},
 		{Name: "quiet", Version: "1.0.0", State: "running", Enabled: true},
 	}})
@@ -52,13 +52,13 @@ func TestPluginWakes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := "gh/checks-done — Checks done (scope pr)\n" +
+	want := "gh/checks-done — Checks done\n" +
 		"  Every check on the head completed.\n" +
 		"  --arg pr=… (string, required, default this thread's pull request): owner/name#123\n" +
 		"  --arg conclusion=… (enum success|failure)\n" +
 		"  code-foundry thread subscribe --plugin gh/checks-done\n" +
 		"\n" +
-		"hello/tick — Tick (scope global) [plugin disabled: enable it to subscribe]\n" +
+		"hello/tick — Tick [plugin disabled: enable it to subscribe]\n" +
 		"  --arg every=… (duration, default 10s): How often\n" +
 		"  code-foundry thread subscribe --plugin hello/tick"
 	if res.Message != want {

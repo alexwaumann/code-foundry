@@ -103,7 +103,7 @@ func wakesManifest(name string) pluginsdk.Manifest {
 		},
 		Wakes: []pluginsdk.WakeSpec{
 			{Name: "tick", Title: "Tick", Args: []pluginsdk.WakeArgSpec{{Name: "every", Type: pluginsdk.WakeArgDuration, Default: "10s"}}},
-			{Name: "checks", Title: "Checks done", Scope: pluginsdk.WakeScopePR, Args: []pluginsdk.WakeArgSpec{
+			{Name: "checks", Title: "Checks done", Args: []pluginsdk.WakeArgSpec{
 				{Name: "pr", Context: pluginsdk.WakeContextPR, Required: true},
 				{Name: "conclusion", Type: pluginsdk.WakeArgEnum, Enum: []string{"success", "failure"}},
 			}},

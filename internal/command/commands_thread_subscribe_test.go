@@ -111,7 +111,7 @@ func TestThreadSubscriptionCommands(t *testing.T) {
 		{name: "subscribe to a pull request", cmd: "thread.subscribe", ctx: inThread, args: map[string]string{"pr": "acme/web#7"},
 			wantMsg:  "subscribed sub-1: s-me wakes when pr acme/web#7 finishes its checks (once)" + waitHint("s-me"),
 			wantReqs: []proto.Message{&v1.SubscribeThreadRequest{SubscriberThreadId: "s-me", TargetPullRequest: "acme/web#7"}},
-			wantJSON: `{"subscription":{"id":"sub-1","subscriberThreadId":"s-me","target":"pull-request","targetId":"acme/web#7",` +
+			wantJSON: `{"subscription":{"id":"sub-1","subscriberThreadId":"s-me","target":"pr","targetId":"acme/web#7",` +
 				`"condition":"checks-done","args":[],"firedCount":0},"fired":false,"existed":false,"warnings":[]}`},
 		{name: "a pull request's reviews", cmd: "thread.subscribe", ctx: inThread, args: map[string]string{"pr": "https://github.com/acme/web/pull/7", "until": "review", "repeat": "true"},
 			wantMsg:  "subscribed sub-1: s-me wakes when pr https://github.com/acme/web/pull/7 gets a review (repeat)" + waitHint("s-me"),
@@ -173,7 +173,7 @@ func TestThreadSubscriptionCommands(t *testing.T) {
 		{name: "unsubscribe from a pull request", cmd: "thread.unsubscribe", ctx: inThread, args: map[string]string{"pr": "acme/web#7"},
 			wantMsg:  "removed sub-4: s-me wakes when pr acme/web#7 gets a review (repeat)",
 			wantReqs: []proto.Message{&v1.UnsubscribeThreadRequest{SubscriberThreadId: "s-me", TargetPullRequest: "acme/web#7"}},
-			wantJSON: `{"removed":[{"id":"sub-4","subscriberThreadId":"s-me","target":"pull-request","targetId":"acme/web#7",` +
+			wantJSON: `{"removed":[{"id":"sub-4","subscriberThreadId":"s-me","target":"pr","targetId":"acme/web#7",` +
 				`"targetName":"acme/web#7Retry","targetStatus":"open·checkspending(2/4)","condition":"review","repeat":true,"args":[],"firedCount":0}],"failed":[]}`},
 		{name: "unsubscribe from a plugin's wake source", cmd: "thread.unsubscribe", args: map[string]string{"id": "s-other", "plugin": "hello/tick"},
 			wantMsg:  "removed sub-5: s-other wakes when plugin hello/tick fires (a=b every=2s) (once)",

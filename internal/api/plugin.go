@@ -14,7 +14,6 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/shot"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/pluginsdk"
-	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // Plugin implements codefoundryv1connect.PluginServiceHandler over a plugin.Store.
@@ -171,26 +170,6 @@ func (h *Plugin) FollowLogs(ctx context.Context, req *connect.Request[v1.FollowP
 	return nil
 }
 
-// ListSecretShares serves the host's review panel. It never sees values.
-func (h *Plugin) ListSecretShares(ctx context.Context, _ *connect.Request[v1.ListSecretSharesRequest]) (*connect.Response[v1.ListSecretSharesResponse], error) {
-	shares, err := h.store.SecretShares(ctx)
-	if err != nil {
-		return nil, pluginError(err)
-	}
-	out := &v1.ListSecretSharesResponse{}
-	for _, s := range shares {
-		out.Shares = append(out.Shares, &v1.PluginSecretShare{Id: s.ID, Owner: s.Owner, Recipient: s.Recipient, Key: s.Key, Access: string(s.Access), Decision: string(s.Decision)})
-	}
-	return connect.NewResponse(out), nil
-}
-
-func (h *Plugin) DecideSecretShare(ctx context.Context, req *connect.Request[v1.DecideSecretShareRequest]) (*connect.Response[v1.DecideSecretShareResponse], error) {
-	if err := h.store.DecideSecretShare(ctx, req.Msg.Id, req.Msg.Allow); err != nil {
-		return nil, pluginError(err)
-	}
-	return connect.NewResponse(&v1.DecideSecretShareResponse{}), nil
-}
-
 // ListSecrets returns a plugin's secret names.
 func (h *Plugin) ListSecrets(ctx context.Context, req *connect.Request[v1.ListPluginSecretsRequest]) (*connect.Response[v1.ListPluginSecretsResponse], error) {
 	list, err := h.store.Secrets(ctx, req.Msg.GetName())
@@ -263,7 +242,7 @@ func pluginToProto(p plugin.Plugin) *v1.Plugin {
 		ConsentedAt: timestamp(p.ConsentedAt), NeedsConsent: p.NeedsConsent, ConsentText: p.Consent,
 		Pid: int32(p.PID), StartedAt: timestamp(p.StartedAt),
 		NextRestartAt: timestamp(p.NextRestartAt), Restarts: int32(p.Restarts), Protocol: int32(p.Protocol),
-		Capabilities: p.Capabilities, LogPath: p.LogPath, MinHostVersion: mf.MinHostVersion,
+		LogPath: p.LogPath, MinHostVersion: mf.MinHostVersion,
 		BackgroundTabs: p.BackgroundTabs(),
 	}
 	fillInstall(out, p)
@@ -275,18 +254,11 @@ func pluginToProto(p plugin.Plugin) *v1.Plugin {
 		out.Commands = append(out.Commands, &v1.PluginCommand{Name: plugin.Prefix(p.Name) + c.Name, Title: c.Title, Description: c.Description, Menus: menus})
 	}
 	for _, s := range mf.Surfaces {
-		scope, placements := s.Scope, s.Placement
+		scope := s.Scope
 		if scope == "" {
 			scope = pluginsdk.ScopeThread
 		}
-		if len(placements) == 0 {
-			placements = []pageapi.PluginPlacement{pluginsdk.PlacementPanel}
-		}
-		words := make([]string, len(placements))
-		for i, p := range placements {
-			words[i] = string(p)
-		}
-		out.Surfaces = append(out.Surfaces, &v1.PluginSurface{Id: s.ID, Title: s.Title, Icon: s.Icon, Scope: string(scope), Placements: words,
+		out.Surfaces = append(out.Surfaces, &v1.PluginSurface{Id: s.ID, Title: s.Title, Icon: s.Icon, Scope: string(scope),
 			Provides: s.Provides, When: s.When, ShowCommand: plugin.ShowCommand(p.Name, s.ID), Kind: plugin.SurfaceKind(p.Name, s.ID)})
 	}
 	out.Wakes = pluginWakesToProto(p.Name, mf.Wakes)

@@ -142,7 +142,7 @@ type ActRequest struct {
 	Ref      SurfaceRef
 	// Version acted on; 0 is the current one.
 	Version uint64
-	// Action is the key of one of the page's actions (pluginsdk.PageAction).
+	// Action is the name of one of the page's actions (pluginsdk.PageAction).
 	Action string
 	// Context is what the acting panel shows (the plugin's SurfaceAct.Context); when it
 	// is empty and Ref names the instance, Ref's context.
@@ -166,7 +166,7 @@ type Surfaces interface {
 	// SettlePageWatches returns when they show what has changed from began until now.
 	SettlePageWatches(ctx context.Context, session string, began time.Time, action string) (number uint64, err error)
 	// RequestPageBackend sends one declared request to the page's own executable.
-	RequestPageBackend(ctx context.Context, binding string, req pluginsdk.PageRequest) (json.RawMessage, error)
+	RequestPageBackend(ctx context.Context, binding string, req pluginsdk.SurfaceRequest) (json.RawMessage, error)
 	// CallFrontend runs one read or action for a mounted page.
 	CallFrontend(ctx context.Context, req FrontendCall) (FrontendResult, error)
 	// PageCredential looks up metadata or saves a native editor submission.

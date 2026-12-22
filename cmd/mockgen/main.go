@@ -35,6 +35,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/skills"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/internal/store/settings"
+	"github.com/alexwaumann/code-foundry/pluginsdk"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
@@ -124,7 +125,15 @@ func run(ctx context.Context, out string) error {
 		writeJSON(filepath.Join(out, "capabilities.json"), caps),
 		writeJSON(filepath.Join(out, "data-resources.json"), data),
 		writeJSON(filepath.Join(out, "plugin-facts.json"), plugin.HostFactNames()),
+		writeJSON(filepath.Join(out, "plugin-names.json"), pluginNames{pluginsdk.NameRule, pluginsdk.ReservedNames, pluginsdk.ReservedArgNames}),
 	)
+}
+
+// pluginNames are the names that a manifest may not use, and the rule for the others.
+type pluginNames struct {
+	Rule         string   `json:"rule"`
+	Reserved     []string `json:"reserved"`
+	ReservedArgs []string `json:"reservedArgs"`
 }
 
 // SettingsRules is how the settings store validates a value beyond the schema: the chord

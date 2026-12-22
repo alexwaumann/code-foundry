@@ -33,10 +33,10 @@ itself, put the id in the model and watch `thread.transcript` or `terminal.text`
 skillDir := filepath.Join(h.DataDir(), "claude")
 _ = os.MkdirAll(filepath.Join(skillDir, ".claude", "skills", "deploy-helper"), 0o755)
 _ = os.WriteFile(filepath.Join(skillDir, ".claude", "skills", "deploy-helper", "SKILL.md"), skillMD, 0o644)
-id, err := h.CreateThread(ctx, pluginsdk.ThreadCreateParams{Title: "Deploy helper",
+id, err := h.CreateThread(ctx, pluginsdk.ThreadCreateParams{Name: "Deploy helper",
 	AddDirs: []string{skillDir}, Env: map[string]string{"DEPLOYBOT_URL": url}})
 err = h.SendThread(ctx, id, "Summarize the last failed deploy in one line.")
-term, err := h.CreateTerminal(ctx, pluginsdk.TerminalCreateParams{Argv: []string{"make", "test"}, Title: "tests"})
+term, err := h.CreateTerminal(ctx, pluginsdk.TerminalCreateParams{Argv: []string{"make", "test"}, Name: "tests"})
 ```
 
 `CreateThread` makes a Claude thread the plugin owns: hidden from the sidebar, `thread

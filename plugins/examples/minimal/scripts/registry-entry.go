@@ -2,11 +2,11 @@
 
 // registry-entry writes a plugin's entry for a Code Foundry plugin registry
 // (its plugins/<name>.json) from plugin.json and the
-// release's SHA256SUMS: name, display name, description, repository, version, protocol,
+// release's checksums.txt: name, display name, description, repository, version, protocol,
 // minHostVersion when plugin.json has one, and the darwin/arm64 and darwin/amd64 tarball URLs
 // of the GitHub release v<version> with their hashes. `make registry-entry` runs it:
 //
-//	go run scripts/registry-entry.go -repo owner/name -sums dist/SHA256SUMS.release -out dist/<name>.json
+//	go run scripts/registry-entry.go -repo owner/name -sums dist/checksums.txt.release -out dist/<name>.json
 package main
 
 import (
@@ -40,7 +40,7 @@ type entry struct {
 
 func main() {
 	manifest := flag.String("manifest", "plugin.json", "the plugin's manifest")
-	sums := flag.String("sums", "", "the release's SHA256SUMS (required)")
+	sums := flag.String("sums", "", "the release's checksums.txt (required)")
 	repo := flag.String("repo", "", "the plugin's GitHub repository, owner/name (required)")
 	out := flag.String("out", "", "where to write the entry (default stdout)")
 	flag.Parse()
