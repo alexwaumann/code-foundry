@@ -216,8 +216,21 @@ it("holds an action to its declared limits and to what its provider checks", asy
   // thread.archive gives the threads it was done to, in the declared shape.
   const archive = run("thread.archive", { id: "s-1" });
   expect((await archive.next()).value).toEqual({ result: { message: "private", dataJson: JSON.stringify({ done: [], failed: [], deferred: [] }) } });
-  expect(invoke).toHaveBeenLastCalledWith("thread.archive", expect.anything(), { id: "s-1", archived: "true" }, false, true, expect.anything());
+  expect(invoke).toHaveBeenLastCalledWith("thread.archive", expect.anything(), { id: "s-1" }, false, true, expect.anything());
   await archive.return?.();
+  // What opens a tab takes the user there, unless the page says not to.
+  for (const [command, args, given] of [
+    ["terminal.new", { cwd: "/w", run: "make" }, { cwd: "/w", run: "make", focus: "true" }],
+    ["terminal.new", { cwd: "/w", focus: false }, { cwd: "/w", focus: "false" }],
+    ["thread.open", { id: "s-1" }, { id: "s-1", focus: "true" }],
+    ["thread.open", { id: "s-1", focus: false }, { id: "s-1", focus: "false" }],
+  ] as const) {
+    invoke.mockReturnValueOnce({ message: "", resultJson: command === "thread.open" ? '{"existing":true,"focused":true}' : "null" });
+    const action = run(command, args);
+    await action.next();
+    expect(invoke).toHaveBeenLastCalledWith(command, expect.anything(), given, false, true, expect.anything());
+    await action.return?.();
+  }
 });
 
 it("opens a file for the user, and tells the page nothing of one that it may not read", async () => {

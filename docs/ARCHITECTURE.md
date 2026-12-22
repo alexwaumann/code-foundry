@@ -1696,7 +1696,7 @@ built: `docs/notes/plugins-1-core.md` through `plugins-14-flag-guidance.md`.
   checks before it opens or copies a link for a page it asks the app's GitHub service
   (`Options.GitHub`). A merge, an auto-merge or a review from a page names the commit its
   user saw: the action declares `headSha` as required, and the commands refuse a page's
-  `cf.run` without one (`checkHeadSHA`). A plugin's page and a trusted HTML file get the same result,
+  call without one (`checkHeadSHA`). A plugin's page and a trusted HTML file get the same result,
   and a bundled plugin has no operation of its own (`private_door_test.go`). A trusted HTML
   file's events about threads, projects and workspaces carry what the reads answer. A page
   is told a failure's sentence and its code (`PageErrorText`); the log has the whole error.
@@ -2632,7 +2632,8 @@ after it needs the next major version.
   in an HTML page (`window.cf`), with one result: `{ok: true, data, message?}` or
   `{ok: false, code, error, data?}` (a failed read or watch keeps its last value), the codes
   declared in `pluginsdk/pageapi/errors.go` (§13). An HTML page also has `cf.run` for the verbs
-  that are no operation. A plugin backend gets no daemon token: what it needs is a public
+  that are no operation: it answers `invalid` for one that is, and names the call
+  (`runsAsOperation`), so that a name has one set of arguments in a page. A plugin backend gets no daemon token: what it needs is a public
   operation or a host call.
 * **A version says what it was written for.** A plugin's manifest has `protocol: 2`
   (`pluginsdk.ProtocolVersion`, §10), an HTML page loads its files from `/cf/v1/` (an

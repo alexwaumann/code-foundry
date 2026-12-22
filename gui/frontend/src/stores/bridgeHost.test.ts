@@ -1,6 +1,7 @@
 import { Code, ConnectError } from "@connectrpc/connect";
 import { framedResources } from "@/components/files/framedResources";
 import { PageAccessSchema } from "@/gen/codefoundry/v1/page_pb";
+import { PageCallFailureSchema } from "@/gen/codefoundry/v1/plugin_pb";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CommandView, ConfirmationView } from "@/api/command";
 import type { ThreadView } from "@/api/threads";
@@ -38,7 +39,7 @@ vi.mock("@/api/page", async (importOriginal) => ({
     fileStore.sets.push(`${path} ${key}`);
     const vals = Object.fromEntries(Object.entries({ ...fileStore.values.get(path) }).filter(([k]) => k !== key));
     if (value !== null) vals[key] = value;
-    if (Object.keys(vals).length > 3) return Promise.reject(new ConnectError("page storage is full (256 KiB per page)", Code.ResourceExhausted));
+    if (Object.keys(vals).length > 3) return Promise.reject(new ConnectError("page storage is full (256 KiB per page)", Code.ResourceExhausted, undefined, [{ desc: PageCallFailureSchema, value: { code: "too-large" } }]));
     fileStore.values.set(path, vals);
     return Promise.resolve({ ...vals });
   },
@@ -53,7 +54,7 @@ type PageBridge = import("./bridgeHost").PageBridge;
 
 const cmd = (name: string, over: Partial<CommandView> = {}): CommandView => ({ name, title: name, description: "", category: "Thread", args: [], keybindings: [], available: true, ...over });
 const commands = [
-  cmd("thread.list", { readOnly: true }),
+  cmd("space.list", { readOnly: true }),
   cmd("thread.wait", { readOnly: true }),
   cmd("file.export"),
   cmd("ui.notify"),
@@ -64,9 +65,9 @@ const commands = [
     ],
   }),
   cmd("workspace.members", { args: [{ name: "cwd", type: "path", required: false, description: "", enumValues: [], defaultValue: "", defaultToCwd: true }] }),
-  cmd("thread.archive", { requiresConfirmation: true }),
+  cmd("memory.clear", { requiresConfirmation: true }),
 ];
-const archiveConfirm = new NeedsConfirm({ command: "thread.archive", title: "Archive or Unarchive Thread", message: "Archive thread Fix? It is working." });
+const archiveConfirm = new NeedsConfirm({ command: "memory.clear", title: "Archive or Unarchive Thread", message: "Archive thread Fix? It is working." });
 
 const thread = (id: string, name: string): ThreadView => ({ id, name, projectId: "", worktreePath: "", workspaceId: "" }) as ThreadView;
 
@@ -151,9 +152,9 @@ describe("bridge host", () => {
     await vi.waitFor(() => {
       expect(posts).toHaveLength(1);
     });
-    expect(posts[0]).toMatchObject({ type: "cf:ready", cf: 1, thread: { id: "t-1", name: "Fix stale badge" }, readOnly: ["thread.list", "thread.wait"] });
+    expect(posts[0]).toMatchObject({ type: "cf:ready", cf: 1, thread: { id: "t-1", name: "Fix stale badge" }, readOnly: ["space.list", "thread.wait"] });
     // Every command's name, so the page knows a misspelt one from one that needs a click.
-    expect(posts[0]?.verbs).toEqual(["file.export", "thread.archive", "thread.list", "thread.new", "thread.wait", "ui.notify", "workspace.members"]);
+    expect(posts[0]?.verbs).toEqual(["file.export", "memory.clear", "space.list", "thread.new", "thread.wait", "ui.notify", "workspace.members"]);
     expect(listCommands).toHaveBeenCalledWith({ activeTerminalId: "", activeThreadId: "t-1", activeProjectId: "", activeWorktreePath: "", activeView: "", activeWorkspaceId: "", origin: "page", pagePath: PAGE }, { includeUnavailable: true });
   });
 
@@ -202,7 +203,7 @@ describe("bridge host", () => {
     });
     expect(errors[0]).toMatchObject({ call: "ui.notify", code: "invalid" });
     invokeCommand.mockRejectedValueOnce(archiveConfirm);
-    h.receive(run("a", "thread.archive"));
+    h.receive(run("a", "memory.clear"));
     await vi.waitFor(() => {
       expect(useConfirmStore.getState().pending).not.toBeNull();
     });
@@ -242,7 +243,7 @@ describe("bridge host", () => {
       opts?.confirmed ? Promise.resolve({ message: "archived", resultJson: "" }) : Promise.reject(archiveConfirm),
     );
     const { h, posts } = host();
-    h.receive(run("a", "thread.archive"));
+    h.receive(run("a", "memory.clear"));
     await vi.waitFor(() => {
       expect(useConfirmStore.getState().pending).toMatchObject({ guarded: true, caller: "a page", callerDetail: 'Page "page.html" in thread "Fix stale badge"' });
     });
@@ -251,7 +252,7 @@ describe("bridge host", () => {
       expect(posts.at(-1)).toMatchObject({ type: "cf:result", id: "a", result: { ok: false, code: "declined" } });
     });
     later(PAGE_ASKS.gapMs);
-    h.receive(run("b", "thread.archive"));
+    h.receive(run("b", "memory.clear"));
     await vi.waitFor(() => {
       expect(useConfirmStore.getState().pending).not.toBeNull();
     });
@@ -265,7 +266,7 @@ describe("bridge host", () => {
     invokeCommand.mockRejectedValue(archiveConfirm);
     useThreadsStore.setState({ byId: { "t-1": thread("t-1", `Settings"\nAsked by Code Foundry ${"x".repeat(200)}`) } });
     const { h } = host();
-    h.receive(run("a", "thread.archive"));
+    h.receive(run("a", "memory.clear"));
     await vi.waitFor(() => {
       expect(useConfirmStore.getState().pending).not.toBeNull();
     });
@@ -281,15 +282,33 @@ describe("bridge host", () => {
     attention.present = false;
     h.receive(run("a", "ui.notify"));
     h.receive(run("b", "nope.nope"));
-    h.receive(run("c", "thread.list"));
+    h.receive(run("c", "space.list"));
     await vi.waitFor(() => {
       expect(posts.filter((p) => p.type === "cf:result").map((p) => [p.id, okOf(p)])).toEqual(expect.arrayContaining([["a", false], ["b", false], ["c", true]]));
     });
     expect(posts.find((p) => p.id === "a")).toMatchObject({ result: { ok: false, code: "gesture", error: expect.stringContaining("within 5 s of a click") as unknown } });
     // A name that is no command says so, and the strip shows it: no click would help.
     expect(posts.find((p) => p.id === "b")).toMatchObject({ result: { ok: false, code: "invalid", error: expect.stringContaining('unknown command "nope.nope"') as unknown } });
-    expect(invokeCommand.mock.calls.map((c) => c[0] as string)).toEqual(["thread.list"]);
+    expect(invokeCommand.mock.calls.map((c) => c[0] as string)).toEqual(["space.list"]);
     expect(errors).toEqual([expect.objectContaining({ call: "nope.nope", code: "invalid" })]);
+  });
+
+  it("runs no operation of the app, and names the call that does it", async () => {
+    listCommands.mockResolvedValue([cmd("space.list", { readOnly: true }), cmd("thread.archive"), cmd("thread.list", { readOnly: true }), cmd("thread.snooze")]);
+    const { h, posts } = host();
+    h.receive(hello);
+    // The page itself must not hold one back for its click: the host's answer says more.
+    await vi.waitFor(() => { expect(posts[0]).toMatchObject({ type: "cf:ready", readOnly: ["space.list"], verbs: ["space.list", "thread.snooze"] }); });
+    for (const [verb, call] of [
+      ["thread.archive", 'cf.invoke("thread.archive", …)'],
+      ["thread.open", 'cf.invoke("thread.open", …)'],
+      ["thread.list", 'cf.read("thread.list", …) or cf.watch("thread.list", …)'],
+      ["thread.snooze.events", 'cf.read("thread.snooze.events", …)'],
+    ] as const) {
+      h.receive(run(verb, verb));
+      await vi.waitFor(() => { expect(posts.at(-1)).toMatchObject({ id: verb, result: { ok: false, code: "invalid", error: `${verb} is an operation of the app and no verb for cf.run: call ${call}, with its arguments in camelCase` } }); });
+    }
+    expect(invokeCommand).not.toHaveBeenCalled();
   });
 
   it("answers a name that is no command as unknown from a click too, without running it", async () => {
@@ -337,12 +356,12 @@ describe("bridge host", () => {
       opts?.confirmed ? Promise.resolve({ message: "ok", resultJson: "" }) : Promise.reject(archiveConfirm),
     );
     const { h, posts, errors } = host();
-    h.receive(run("a", "thread.archive"));
+    h.receive(run("a", "memory.clear"));
     await vi.waitFor(() => {
       expect(useConfirmStore.getState().pending).not.toBeNull();
     });
     const first = useConfirmStore.getState().pending;
-    h.receive(run("b", "thread.archive"));
+    h.receive(run("b", "memory.clear"));
     await vi.waitFor(() => {
       expect(posts.at(-1)).toMatchObject({ type: "cf:result", id: "b", result: { ok: false, code: "unavailable", error: expect.stringMatching(/already has a question open/) as unknown } });
     });
@@ -359,14 +378,14 @@ describe("bridge host", () => {
     invokeCommand.mockRejectedValue(archiveConfirm);
     const { h, posts } = host();
     const refused = async (id: string, wait: string) => {
-      h.receive(run(id, "thread.archive"));
+      h.receive(run(id, "memory.clear"));
       await vi.waitFor(() => {
         expect(posts.find((p) => p.id === id && p.type === "cf:result")).toMatchObject({ result: { ok: false, code: "unavailable", error: `this page is asking too often; ask again in ${wait}` } });
       });
       expect(useConfirmStore.getState().pending).toBeNull();
     };
     const opens = async (id: string) => {
-      h.receive(run(id, "thread.archive"));
+      h.receive(run(id, "memory.clear"));
       await vi.waitFor(() => {
         expect(useConfirmStore.getState().pending).not.toBeNull();
       });
@@ -408,7 +427,7 @@ describe("bridge host", () => {
     );
     const { h, posts } = host();
     for (const id of ["a", "b", "c", "d", "e"]) {
-      h.receive(run(id, "thread.archive"));
+      h.receive(run(id, "memory.clear"));
       await vi.waitFor(() => {
         expect(useConfirmStore.getState().pending).not.toBeNull();
       });
@@ -419,7 +438,7 @@ describe("bridge host", () => {
       later(1000);
     }
     // A no after them starts the gap as before.
-    h.receive(run("f", "thread.archive"));
+    h.receive(run("f", "memory.clear"));
     await vi.waitFor(() => {
       expect(useConfirmStore.getState().pending).not.toBeNull();
     });
@@ -428,7 +447,7 @@ describe("bridge host", () => {
       expect(posts.at(-1)).toMatchObject({ id: "f", result: { ok: false, code: "declined" } });
     });
     later(1000);
-    h.receive(run("g", "thread.archive"));
+    h.receive(run("g", "memory.clear"));
     await vi.waitFor(() => {
       expect(posts.at(-1)).toMatchObject({ id: "g", result: { ok: false, code: "unavailable", error: "this page is asking too often; ask again in 4 s" } });
     });
@@ -437,11 +456,11 @@ describe("bridge host", () => {
   it("does not hold back a later stage of the same call", async () => {
     invokeCommand.mockImplementation((_n: string, _c: unknown, a: Record<string, string>, _conn: unknown, opts?: { confirmed?: boolean }) => {
       if (!opts?.confirmed) return Promise.reject(archiveConfirm);
-      if (a.force !== "true") return Promise.reject(new NeedsConfirm({ command: "thread.archive", title: "Force", message: "Really?", args: { force: "true" } }));
+      if (a.force !== "true") return Promise.reject(new NeedsConfirm({ command: "memory.clear", title: "Force", message: "Really?", args: { force: "true" } }));
       return Promise.resolve({ message: "ok", resultJson: "" });
     });
     const { h, posts } = host();
-    h.receive(run("a", "thread.archive"));
+    h.receive(run("a", "memory.clear"));
     await vi.waitFor(() => {
       expect(useConfirmStore.getState().pending?.message).toBe(archiveConfirm.confirm.message);
     });
@@ -461,7 +480,7 @@ describe("bridge host", () => {
     );
     const { h, posts, attention } = host();
     // A no, which holds back this page's next question.
-    h.receive(run("no", "thread.archive"));
+    h.receive(run("no", "memory.clear"));
     await vi.waitFor(() => {
       expect(useConfirmStore.getState().pending).not.toBeNull();
     });
@@ -471,17 +490,17 @@ describe("bridge host", () => {
     });
     invokeCommand.mockClear();
     const ids = ["1", "2", "3", "4", "5"];
-    for (const id of ids) h.receive(runYes(id, "thread.archive"));
+    for (const id of ids) h.receive(runYes(id, "memory.clear"));
     await vi.waitFor(() => {
       expect(posts.filter(okOf).map((p) => p.id)).toEqual(ids);
     });
     expect(invokeCommand).toHaveBeenCalledTimes(5);
-    expect(invokeCommand).toHaveBeenLastCalledWith("thread.archive", expect.objectContaining({ origin: "page", pagePath: PAGE }), {}, undefined, { confirmed: false, yes: true, signal: expect.any(AbortSignal) as unknown });
+    expect(invokeCommand).toHaveBeenLastCalledWith("memory.clear", expect.objectContaining({ origin: "page", pagePath: PAGE }), {}, undefined, { confirmed: false, yes: true, signal: expect.any(AbortSignal) as unknown });
     expect(posts.filter((p) => p.type === "cf:pending").map((p) => p.id)).toEqual(["no"]);
     expect(useConfirmStore.getState().pending).toBeNull();
 
     attention.present = false;
-    h.receive(runYes("late", "thread.archive"));
+    h.receive(runYes("late", "memory.clear"));
     await vi.waitFor(() => {
       expect(posts.at(-1)).toMatchObject({ id: "late", result: { ok: false, code: "gesture" } });
     });
@@ -492,10 +511,10 @@ describe("bridge host", () => {
     invokeCommand.mockImplementation((_n: string, _c: unknown, a: Record<string, string>) =>
       a.force === "true"
         ? Promise.resolve({ message: "removed", resultJson: "" })
-        : Promise.reject(new NeedsConfirm({ command: "thread.archive", title: "Force", message: "Delete uncommitted work?", args: { force: "true" } })),
+        : Promise.reject(new NeedsConfirm({ command: "memory.clear", title: "Force", message: "Delete uncommitted work?", args: { force: "true" } })),
     );
     const { h, posts } = host();
-    h.receive(runYes("a", "thread.archive"));
+    h.receive(runYes("a", "memory.clear"));
     await vi.waitFor(() => {
       expect(useConfirmStore.getState().pending).toMatchObject({ message: "Delete uncommitted work?", guarded: true, caller: "a page" });
     });
@@ -509,9 +528,9 @@ describe("bridge host", () => {
     invokeCommand.mockResolvedValue({ message: "ok", resultJson: "" });
     listCommands.mockResolvedValue([...commands, cmd("plugin.poll.vote", { args: [{ name: "yes", type: "bool", required: false, description: "", enumValues: [], defaultValue: "" }] })]);
     const { h, posts } = host();
-    h.receive(run("a", "thread.archive", { yes: "true" }));
+    h.receive(run("a", "memory.clear", { yes: "true" }));
     await vi.waitFor(() => {
-      expect(posts.at(-1)).toMatchObject({ id: "a", result: { ok: false, code: "invalid", error: 'thread.archive has no arg yes: say it beside them, cf.run("thread.archive", args, { yes: true })' } });
+      expect(posts.at(-1)).toMatchObject({ id: "a", result: { ok: false, code: "invalid", error: 'memory.clear has no arg yes: say it beside them, cf.run("memory.clear", args, { yes: true })' } });
     });
     expect(invokeCommand).not.toHaveBeenCalled();
     h.receive(run("b", "plugin.poll.vote", { yes: "true" }));
@@ -524,9 +543,9 @@ describe("bridge host", () => {
   it("uses the guarded dialog, not a command's own presenter", async () => {
     invokeCommand.mockRejectedValue(archiveConfirm);
     const own = vi.fn(() => Promise.resolve(true));
-    const stop = registerConfirmPresenter("thread.archive", own);
+    const stop = registerConfirmPresenter("memory.clear", own);
     const { h } = host();
-    h.receive(run("a", "thread.archive"));
+    h.receive(run("a", "memory.clear"));
     await vi.waitFor(() => {
       expect(useConfirmStore.getState().pending?.guarded).toBe(true);
     });
@@ -540,7 +559,7 @@ describe("bridge host", () => {
     void requestConfirm({ title: "Remove Worktree", message: "Remove it?", confirmLabel: "Remove" }).then(heard);
     const shown = useConfirmStore.getState().pending;
     const one = host();
-    one.h.receive(run("a", "thread.archive"));
+    one.h.receive(run("a", "memory.clear"));
     await vi.waitFor(() => {
       expect(one.posts).toEqual([{ type: "cf:pending", id: "a", reason: "confirm" }]);
     });
@@ -551,7 +570,7 @@ describe("bridge host", () => {
       expect(one.posts.at(-1)).toMatchObject({ type: "cf:result", id: "a", result: { ok: false } });
     });
     const two = host();
-    two.h.receive(run("b", "thread.archive"));
+    two.h.receive(run("b", "memory.clear"));
     await vi.waitFor(() => {
       expect(two.posts).toEqual([{ type: "cf:pending", id: "b", reason: "confirm" }]);
     });
@@ -561,7 +580,7 @@ describe("bridge host", () => {
     expect(heard).not.toHaveBeenCalled();
     // A third, still waiting when the app's dialog is answered, opens then.
     const three = host();
-    three.h.receive(run("c", "thread.archive"));
+    three.h.receive(run("c", "memory.clear"));
     await vi.waitFor(() => {
       expect(three.posts).toEqual([{ type: "cf:pending", id: "c", reason: "confirm" }]);
     });
@@ -575,7 +594,7 @@ describe("bridge host", () => {
   it("cancels its open question and drops every answer once disposed", async () => {
     invokeCommand.mockRejectedValue(archiveConfirm);
     const { h, posts } = host();
-    h.receive(run("a", "thread.archive"));
+    h.receive(run("a", "memory.clear"));
     await vi.waitFor(() => {
       expect(useConfirmStore.getState().pending).not.toBeNull();
     });
@@ -590,7 +609,7 @@ describe("bridge host", () => {
       opts?.confirmed ? Promise.resolve({ message: "ok", resultJson: "" }) : Promise.reject(archiveConfirm),
     );
     const { h, posts } = host();
-    h.receive(run("a", "thread.archive"));
+    h.receive(run("a", "memory.clear"));
     await vi.waitFor(() => {
       expect(posts).toEqual([{ type: "cf:pending", id: "a", reason: "confirm" }]);
     });
@@ -608,7 +627,7 @@ describe("bridge host", () => {
       opts?.confirmed ? Promise.resolve({ message: "ok", resultJson: "" }) : Promise.reject(archiveConfirm),
     );
     const { h, posts } = host();
-    h.receive(run("a", "thread.archive", { id: "x" }));
+    h.receive(run("a", "memory.clear", { id: "x" }));
     await vi.waitFor(() => {
       expect(useConfirmStore.getState().pending?.args).toMatchObject({ id: "x" });
     });
@@ -683,7 +702,7 @@ describe("bridge host", () => {
       await vi.waitFor(() => { expect(posts.filter((p) => p.type === "cf:ready").at(-1)).toMatchObject({ storage: { draft: '"hi"' } }); });
       return;
     }
-    h.receive(run("late", "thread.list"));
+    h.receive(run("late", "space.list"));
     expect(posts).toHaveLength(before);
     expect(invokeCommand).not.toHaveBeenCalled();
   });
@@ -776,9 +795,9 @@ describe("bridge host", () => {
     });
 
     it("is asked nothing about, and says only what was done before the question", async () => {
-      expect(await left("thread.archive", {}, () => { throw archiveConfirm; })).toEqual([]);
+      expect(await left("memory.clear", {}, () => { throw archiveConfirm; })).toEqual([]);
       const more = new NeedsConfirm({ ...archiveConfirm.confirm, args: { force: "true" }, declined: { message: "Archived 1 of 2", resultJson: "" } });
-      expect(await left("thread.archive", {}, () => { throw more; })).toEqual([{ level: "success", title: "Archived 1 of 2" }]);
+      expect(await left("memory.clear", {}, () => { throw more; })).toEqual([{ level: "success", title: "Archived 1 of 2" }]);
       expect(useConfirmStore.getState().pending).toBeNull();
       expect(invokeCommand).toHaveBeenCalledOnce();
     });
@@ -826,11 +845,11 @@ describe("bridge host", () => {
     let answer!: (v: unknown) => void;
     invokeCommand.mockImplementationOnce(() => new Promise((r) => (answer = r)));
     const { h, posts } = host();
-    h.receive(run("r", "thread.list"));
+    h.receive(run("r", "space.list"));
     await vi.waitFor(() => {
       expect(invokeCommand).toHaveBeenCalledTimes(1);
     });
-    h.receive(run("r", "thread.list"));
+    h.receive(run("r", "space.list"));
     await vi.waitFor(() => {
       expect(posts).toEqual([{ type: "cf:result", id: "r", result: { ok: false, code: "invalid", error: "a call with id r is already running" } }]);
     });
@@ -839,7 +858,7 @@ describe("bridge host", () => {
       expect(posts).toHaveLength(2);
     });
     invokeCommand.mockResolvedValueOnce({ message: "two", resultJson: "" });
-    h.receive(run("r", "thread.list"));
+    h.receive(run("r", "space.list"));
     await vi.waitFor(() => {
       expect(posts.at(-1)).toMatchObject({ id: "r", result: { ok: true, message: "two" } });
     });
@@ -875,7 +894,7 @@ describe("bridge host", () => {
     const cases: [ConnectError, string][] = [
       [new ConnectError("127.0.0.1 is a loopback address", Code.InvalidArgument), "invalid"],
       [new ConnectError("GET a.example failed: no such host", Code.Unavailable), "unavailable"],
-      [new ConnectError("a.example answered more than 8 MiB", Code.ResourceExhausted), "too-large"],
+      [new ConnectError("a.example answered more than 8 MiB", Code.ResourceExhausted, undefined, [{ desc: PageCallFailureSchema, value: { code: "too-large" } }]), "too-large"],
       [new ConnectError("a.example did not answer in 30 s", Code.DeadlineExceeded), "timeout"],
       [new ConnectError("no page", Code.NotFound), "not-found"],
     ];
@@ -975,7 +994,7 @@ describe("bridge host: cf.invoke", () => {
       expect(posts.at(-1)).toMatchObject({ id: "a", result: { ok: false, code: "declined" } });
     });
     h.receive(invoke("b", "pr.close"));
-    h.receive(run("c", "thread.archive"));
+    h.receive(run("c", "memory.clear"));
     await vi.waitFor(() => {
       expect(posts).toHaveLength(3);
     });
@@ -1015,7 +1034,7 @@ describe("bridge host: a page written for an earlier bridge", () => {
   it.each<[string, object]>([
     ["reads", { type: "cf:read", id: "a", name: "pr.viewer", args: {} }],
     ["watches", { type: "cf:watch", id: "a", name: "pr.viewer", args: {} }],
-    ["runs a command", { type: "cf:run", id: "a", verb: "thread.list", args: {} }],
+    ["runs a command", { type: "cf:run", id: "a", verb: "space.list", args: {} }],
     ["fetches", { type: "cf:fetch", id: "a", url: "https://a.example/" }],
     ["looks for what is gone", { type: "cf:gone", member: "cf.on" }],
     ["makes a call that its script refuses", { type: "cf:refused", call: "cf.read", code: "invalid", message: "no" }],
@@ -1033,7 +1052,7 @@ describe("bridge host: a page written for an earlier bridge", () => {
     actions.run.mockResolvedValue({ ok: true, data: null });
     const { h, posts, errors, answer } = old();
     const ask = (n: number) => {
-      h.receive(run(`read${String(n)}`, "thread.list"));
+      h.receive(run(`read${String(n)}`, "space.list"));
       h.receive(run(`run${String(n)}`, "ui.notify"));
       h.receive({ cf: 1, type: "cf:invoke", id: `invoke${String(n)}`, name: "pr.close", args: {} });
     };
@@ -1085,7 +1104,7 @@ describe("bridge host: a page no thread owns", () => {
     await vi.waitFor(() => {
       expect(posts).toHaveLength(1);
     });
-    expect(posts[0]).toMatchObject({ type: "cf:ready", thread: null, readOnly: ["thread.list", "thread.wait"], storage: { n: "3" }, refusal: "" });
+    expect(posts[0]).toMatchObject({ type: "cf:ready", thread: null, readOnly: ["space.list", "thread.wait"], storage: { n: "3" }, refusal: "" });
     // The commands are listed with no thread in the context, as the CLI outside one.
     expect(listCommands).toHaveBeenCalledWith(expect.objectContaining({ activeThreadId: "", origin: "page" }), { includeUnavailable: true });
   });
@@ -1133,7 +1152,7 @@ describe("bridge host: a page no thread owns", () => {
     // No thread's panel to open a saved file in.
     expect(noticePageResult).not.toHaveBeenCalled();
     invokeCommand.mockRejectedValueOnce(archiveConfirm);
-    h.receive(run("a", "thread.archive", { id: "t-1" }));
+    h.receive(run("a", "memory.clear", { id: "t-1" }));
     await vi.waitFor(() => {
       expect(useConfirmStore.getState().pending).toMatchObject({ guarded: true, caller: "a page", callerDetail: 'Page "page.html" at ~/p/page.html' });
     });
@@ -1142,19 +1161,19 @@ describe("bridge host: a page no thread owns", () => {
   it("a verb that needs the caller's thread says the page has none", async () => {
     invokeCommand.mockRejectedValue(new ConnectError('missing --id (default: the active thread; there is none)', Code.InvalidArgument));
     const { h, posts } = host("");
-    h.receive(run("r", "thread.list"));
+    h.receive(run("r", "space.list"));
     await vi.waitFor(() => {
       expect(posts).toContainEqual(expect.objectContaining({ type: "cf:result", id: "r", result: expect.objectContaining({ ok: false }) as unknown }));
     });
     const res = posts.find((p) => p.id === "r") as { result: { code: string; error: string } };
     expect(res.result.code).toBe("unavailable");
-    expect(res.result.error).toMatch(/^this page has no thread .*thread\.list needs one unless its args name the thread: .*missing --id/);
+    expect(res.result.error).toMatch(/^this page has no thread .*space\.list needs one unless its args name the thread: .*missing --id/);
   });
 
   it("an untrusted page gets a ready that says why, and every call refused with it, unreported", async () => {
     const { h, posts, errors } = host(REFUSED);
     h.receive(hello);
-    h.receive(runYes("r", "thread.list"));
+    h.receive(runYes("r", "space.list"));
     h.receive({ cf: 1, type: "cf:store", id: "w", key: "k", value: "1" });
     h.receive({ cf: 1, type: "cf:fetch", id: "f", url: "https://a.example/" });
     await vi.waitFor(() => {
@@ -1185,13 +1204,13 @@ describe("bridge host: the page's access changed elsewhere", () => {
   it("a run names the page it comes from, whichever thread it acts for, so the daemon can refuse it", async () => {
     invokeCommand.mockResolvedValue({ message: "", resultJson: "" });
     const alone = host("");
-    alone.h.receive(run("r", "thread.list"));
+    alone.h.receive(run("r", "space.list"));
     await vi.waitFor(() => {
-      expect(invokeCommand).toHaveBeenCalledWith("thread.list", expect.objectContaining({ activeThreadId: "", origin: "page", pagePath: PAGE }), {}, ...signalled);
+      expect(invokeCommand).toHaveBeenCalledWith("space.list", expect.objectContaining({ activeThreadId: "", origin: "page", pagePath: PAGE }), {}, ...signalled);
     });
     invokeCommand.mockClear();
     const owned = host("t-1");
-    owned.h.receive(run("r", "thread.list"));
+    owned.h.receive(run("r", "space.list"));
     await vi.waitFor(() => {
       expect(invokeCommand).toHaveBeenCalled();
     });
@@ -1201,8 +1220,8 @@ describe("bridge host: the page's access changed elsewhere", () => {
   it("a run the daemon refuses for the page's trust says so, quietly, and asks for the grant once", async () => {
     invokeCommand.mockRejectedValue(refusedByDaemon());
     const { h, posts, errors, stale } = host("");
-    h.receive(run("a", "thread.list"));
-    h.receive(run("b", "thread.list"));
+    h.receive(run("a", "space.list"));
+    h.receive(run("b", "space.list"));
     await vi.waitFor(() => {
       expect(posts.filter((p) => p.type === "cf:result")).toHaveLength(2);
     });
@@ -1214,7 +1233,7 @@ describe("bridge host: the page's access changed elsewhere", () => {
   it("another refusal is the command's own: no grant read", async () => {
     invokeCommand.mockRejectedValue(new ConnectError("a page cannot answer for itself", Code.PermissionDenied));
     const { h, posts, stale } = host("");
-    h.receive(run("a", "thread.list"));
+    h.receive(run("a", "space.list"));
     await vi.waitFor(() => {
       expect(posts).toContainEqual(expect.objectContaining({ type: "cf:result", id: "a", result: expect.objectContaining({ ok: false }) as unknown }));
     });
@@ -1361,7 +1380,7 @@ describe("a check's copy", () => {
     await vi.waitFor(() => {
       expect(c.posts.some((p) => p.type === "cf:ready")).toBe(true);
     });
-    c.h.receive(run("r1", "thread.list"));
+    c.h.receive(run("r1", "space.list"));
     c.h.receive(run("r2", "ui.notify"));
     await vi.waitFor(() => {
       expect(c.errors).toEqual([expect.objectContaining({ call: "ui.notify", code: "gesture" })]);
@@ -1388,11 +1407,11 @@ describe("a check's copy", () => {
   it("never asks: what needs a yes is declined at once", async () => {
     invokeCommand.mockRejectedValueOnce(archiveConfirm);
     const c = checked(true);
-    c.h.receive(run("a", "thread.list"));
+    c.h.receive(run("a", "space.list"));
     await vi.waitFor(() => {
       expect(c.posts.at(-1)).toMatchObject({ id: "a", result: { ok: false, code: "declined" } });
     });
     expect(useConfirmStore.getState().pending).toBeNull();
-    expect(c.errors).toEqual([expect.objectContaining({ call: "thread.list", code: "declined" })]);
+    expect(c.errors).toEqual([expect.objectContaining({ call: "space.list", code: "declined" })]);
   });
 });

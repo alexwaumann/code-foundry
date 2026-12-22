@@ -10,7 +10,7 @@ vi.mock("@/api/pageWatches", async () => (await import("@/test/pageWatchFakes"))
 vi.mock("@/api/artifactActions", async orig => ({ ...(await orig<typeof import("@/api/artifactActions")>()), runArtifactAction: run }));
 vi.mock("@/api/command", async orig => ({
   ...(await orig<typeof import("@/api/command")>()), invokeCommand: run,
-  listCommands: () => Promise.resolve(["thread.pin", "thread.list"].map(name => ({ name, title: name, description: "", category: "", args: [], keybindings: [], available: true, readOnly: name === "thread.list" }))),
+  listCommands: () => Promise.resolve(["thread.snooze", "space.list"].map(name => ({ name, title: name, description: "", category: "", args: [], keybindings: [], available: true, readOnly: name === "space.list" }))),
 }));
 
 /** What a page was posted, in order: the values of its watch, or how its action ended. */
@@ -42,7 +42,7 @@ const kinds: Record<string, () => Page> = {
     return {
       posts,
       watch: () => { host.receive({ cf: 1, type: "cf:watch", id: "w", name: "pr.viewer", args: {} }); },
-      act: () => { host.receive({ cf: 1, type: "cf:run", id: "r", verb: "thread.pin", args: {} }); },
+      act: () => { host.receive({ cf: 1, type: "cf:run", id: "r", verb: "thread.snooze", args: {} }); },
       cancel: () => { host.receive({ cf: 1, type: "cf:cancel", id: "r" }); },
     };
   },
@@ -123,6 +123,6 @@ it("does not hold the answer of a verb in a frame that only reads", async () => 
   const host = createBridgeHost({ page: { kind: "trusted", path: "/a.html", thread: "" }, pageName: "a.html", resources: framedResources, userPresent: () => false, post: m => { posts.push(m.type); } });
   host.receive({ cf: 1, type: "cf:watch", id: "w", name: "pr.viewer", args: {} });
   await vi.waitFor(() => { expect(watchDaemon.started()).toHaveLength(1); });
-  host.receive({ cf: 1, type: "cf:run", id: "r", verb: "thread.list", args: {} });
+  host.receive({ cf: 1, type: "cf:run", id: "r", verb: "space.list", args: {} });
   await vi.waitFor(() => { expect(posts).toEqual(["cf:result"]); });
 });

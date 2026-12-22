@@ -9,8 +9,8 @@ import (
 )
 
 // The check of the actions a page names (docs/notes/author-guides.md). A page that calls a verb of
-// cf.run with cf.invoke, or an action with another's argument, shows fine and fails only when
-// somebody presses the button, which page.check does not do.
+// cf.run with cf.invoke or an operation with cf.run, or an action with another's argument, shows
+// fine and fails only when somebody presses the button, which page.check does not do.
 
 // WarnUnknownAction takes the calls, each with what is wrong with it.
 const WarnUnknownAction = "page calls actions in a way that always fails: %s. The code-foundry-pages skill's reference/verbs.md has " +
@@ -19,10 +19,10 @@ const WarnUnknownAction = "page calls actions in a way that always fails: %s. Th
 // unknownActionMax is how many calls the warning names.
 const unknownActionMax = 8
 
-// invokeCall is a call of an action by a literal name, up to the name's end. The client is view
+// invokeCall is a call of an action or a verb by a literal name, up to the name's end. The client is view
 // where the page imports it (viewImport).
 var (
-	invokeCall = regexp.MustCompile(`\b(cf|cfView|view)\.invoke\(\s*(?:"([^"\n]*)"|'([^'\n]*)')\s*([,)])`)
+	invokeCall = regexp.MustCompile(`\b(cf|cfView|view)\.(invoke|run)\(\s*(?:"([^"\n]*)"|'([^'\n]*)')\s*([,)])`)
 	viewImport = regexp.MustCompile(`["']@cf/view["']`)
 	// literalKey is the name of an object literal's member: name: value, "name": value or name.
 	literalKey = regexp.MustCompile(`^(?:([A-Za-z_$][\w$]*)|"([^"]*)"|'([^']*)')\s*(?::|$)`)
@@ -41,22 +41,31 @@ func unknownActions(p page) []string {
 		if client == "view" && !viewImport.MatchString(p.text) {
 			continue // an object of the page's own
 		}
-		name := group(p.text, m, 2) + group(p.text, m, 3)
-		call := client + `.invoke("` + name + `")`
+		name := group(p.text, m, 3) + group(p.text, m, 4)
+		does := group(p.text, m, 2)
+		call := client + "." + does + `("` + name + `")`
 		op, ok := pageapi.Lookup(name)
+		ok = ok && op.Needs != pageapi.InstalledPlugin
+		if does == "run" && (client != "cf" || p.self || !ok) {
+			continue // no cf.run, or a verb
+		}
 		var wrong string
 		switch {
-		case !ok || op.Needs == pageapi.InstalledPlugin:
+		case does == "run" && op.Kind == pageapi.Read:
+			wrong = call + " (a read: use cf.read or cf.watch)"
+		case does == "run":
+			wrong = call + " (an action: use cf.invoke, with its arguments in camelCase)"
+		case !ok:
 			wrong = call + " (no such action; a verb goes through cf.run)"
 			if p.self {
 				wrong = call + " (no such action)"
 			}
 		case op.Kind == pageapi.Read:
 			wrong = call + " (a read: use " + client + ".read or " + client + ".watch)"
-		case p.text[m[8]] == ',':
+		case p.text[m[10]] == ',':
 			takes := pageapi.Names(op.OutsideArgs())
 			var not []string
-			for _, k := range literalKeys(p.text, m[9]) {
+			for _, k := range literalKeys(p.text, m[11]) {
 				if !slices.Contains(takes, k) && !slices.Contains(not, k) {
 					not = append(not, k)
 				}

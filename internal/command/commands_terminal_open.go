@@ -46,7 +46,7 @@ func (o uiOptions) openTerminalCommand(r *Registry, e Emitter) Command {
 		Args: []ArgSpec{
 			{Name: "id", Type: String, Required: true, Context: ContextTerminal, ID: TerminalID, Description: "Terminal id" + IDHelp},
 			notForPages(paneIDArg("pane", "A terminal with no tab opens it in this pane (the pane's + menu); an open tab is shown where it is")),
-			notForPages(focusArg),
+			focusArg,
 		},
 		Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
 			id, focus := a.String("id"), wantsFocus(uctx, a)

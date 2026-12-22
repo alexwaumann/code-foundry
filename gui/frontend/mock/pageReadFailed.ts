@@ -9,6 +9,9 @@ export const pageReadFailed = (text: string, code: PageErrorCode = "failed") =>
   new ConnectError(text, Code.FailedPrecondition, undefined, [{ desc: PageCallFailureSchema, value: { code } }]);
 export const pageReadRefused = (text: string) =>
   new ConnectError(text, Code.InvalidArgument, undefined, [{ desc: PageCallFailureSchema, value: { code: "invalid" } }]);
+/** What is over a size limit (internal/api tooLarge). */
+export const tooLarge = (text: string) =>
+  new ConnectError(text, Code.ResourceExhausted, undefined, [{ desc: PageCallFailureSchema, value: { code: "too-large" } }]);
 
 // internal/pageop failure().
 const codes = new Map<Code, PageErrorCode>([

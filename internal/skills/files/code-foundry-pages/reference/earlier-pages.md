@@ -24,7 +24,8 @@ To update one: load `/cf/v1/bridge.js` (a self-contained page: first line
 | Before | Now |
 | --- | --- |
 | `await cf.run(verb, args)` resolved `{text, json, exitCode}` and rejected with `e.code`, `e.message` | `{ok: true, data, message}`: `data` was `json`, `message` was `text`. `{ok: false, code, error}` in place of a rejection, also for a verb that ends with an error (`failed`, its `--json` as `data`) |
-| `cf.run("pr.merge", {"repo-slug", "head-sha", …})` and the other actions (`verbs.md`) | `cf.invoke("pr.merge", {repo, number, method, headSha})`: the action's names, in camelCase |
+| `cf.run` of an operation: `cf.run("pr.merge", {"repo-slug", "head-sha", …})`, `cf.run("thread.list")` | `cf.invoke("pr.merge", {repo, number, method, headSha})`, `cf.read("thread.list")`: `cf.run` answers `invalid` and names the call; arguments are in camelCase |
+| `cf.run("thread.open")`, `cf.run("terminal.open")`, `cf.run("terminal.new")` without `focus` | `cf.invoke` of the same with `focus: false`: without it the user is taken there |
 | `cf.run("thread.new")`'s thread; a bare list from `thread.reports`, `space.list`, `tab.list` or `data.list` | `{thread, reused}`; `{items}` |
 | `cf.fetch` resolved `{status, ok, …}` and rejected with no answer | `{ok: true, data: {status, statusText, url, headers, text(), json()}}` for every answer: `ok` is that there was one, and the HTTP status is in `data` (`status`) (a 404 is `ok: true`). No answer: `{ok: false, code, error}` |
 | `result.asked`, `result.exitCode`, `result.reason`, `result.revoked` | Gone: `code` says why a call failed (`errors-and-limits.md`); `declined` is the user's no, `cancelled` the page's own, `timeout` no answer |
@@ -42,7 +43,7 @@ To update one: load `/cf/v1/bridge.js` (a self-contained page: first line
 | `action.run.output`'s `first`, and `before: data.start` there and in `terminal.text` | `before`, there when there is something earlier: give it back as `before` |
 | `skill.search`'s and `file.infer`'s `offset`; `ember.archive.read`'s `next`, a number | `after`: `next` of the page before, a text |
 | `file.match.text`'s `lines`, `lineCount`, `lineCountCapped` | `lines`: `{items, more, total}`, without `total` above 999 |
-| `cf.run("thread.read")`'s `last`, `more` and `next` | `limit`; `before` and `after`, there when there are more that way, and `mark`, to give as `after` later for what is new |
+| `thread.read`'s `last`, `more` and `next` | `limit`; `before` and `after`, there when there are more that way, and `mark`, to give as `after` later for what is new |
 | `thread.search`'s `threads` and `groups` lists, `totalHits`, `totalThreads`, `truncated` | `threads` and `groups` are `{items, more, total}`, a group's hits its `items`; `groups.hitCount` counts the hits in all groups; `partial` |
 | `thread.list`'s `archived: true`, `onlyArchived: true`, `resident: true`, `label: "a,b"` | `archived: "include"`, `archived: "only"`, `resident: "include"`, `labels: ["a", "b"]`. `sidebar: false` has only the others |
 | `thread.search`'s `children`, `subagents`: true | `"include"`, or `"only"` for nothing else |
@@ -104,7 +105,7 @@ these changes. It gets no message above it: `code-foundry page.check <path>` nam
 | `readPullRequestDiff`, `readPullRequestFile`, `parsePatch` | `usePullRequestDiff` and `Diff`; `cfView.read("pr.diff", …)`, `cfView.read("pr.file", …)` |
 | `phraseAtCaret(text, before, after)` | A line of your own: a space where the text around the caret has none |
 | `ember.task`, `thread.snooze-events` | `ember.task.get`, `thread.snooze.events` |
-| `cf.run` of `theme.show`, `memory.show`, `layout.show`, `ember.task.show`, `ember.request.show` | The same with `get`, and the theme's `id` |
+| `cf.run` of `theme.show`, `memory.show`, `layout.show`, `ember.task.show`, `ember.request.show` | `cf.read` of `theme.get` (its `id`), `memory.get` and `ember.task.get`; `cf.run` of `layout.get` and `ember.request.get` |
 | `cf.run` of `usage.show`, `thread.placement.check`, `plugin.env`, `worktree.editors`, `skill.browse`, `settings.path` | `cf.read` of `thread.usage`, `thread.placement`, `plugin.environment`, `editor.list`, `skill.search`, `settings.file` |
 | `cf.run` of `thread.items`, `plugin.threads`, `plugin.terminals` | `cf.read` of `thread.transcript`, of `thread.list` and `terminal.list` with a `plugin` |
 | `pr.github.open`, `pr.link.open`, `pr.search.open` | `cf.invoke("url.open", {url})`: a pull request's `url`, the link, the `searchUrl` of the dashboard's list |

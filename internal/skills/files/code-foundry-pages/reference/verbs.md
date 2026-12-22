@@ -3,8 +3,9 @@
 {{cf.provenance}}
 
 For the code-foundry-pages skill: what pages call most to change something. Two calls, and a name
-works in the one its row has: `cf.invoke` refuses a name that only `cf.run` has as an unknown
-action, and takes none of the other's flags.
+works in one of them alone. An operation of the app (an action, or a read of `cf.read` and
+`cf.watch`) goes through its own call, also when the CLI has a verb of that name: `cf.run` answers
+`invalid` and says which call it is.
 
 ## Actions: cf.invoke
 
@@ -21,8 +22,9 @@ result's `data` is the action's own, often null.
 | `cf.invoke("pr.review")` | `repo`, `number`, `verdict` approve, comment or request-changes, `body`, `headSha` as for a merge |
 | `cf.invoke("pr.comment")` | `repo`, `number`, `body` |
 | `cf.invoke("pr.ready")`, `cf.invoke("pr.draft")`, `cf.invoke("pr.reopen")`, `cf.invoke("pr.close")` (asks first), `cf.invoke("pr.refresh")` | `repo`, `number` |
-| `cf.invoke("thread.archive")` (asks when busy) | `id`; any thread |
-| `cf.invoke("thread.open")` | `id`, nothing else: takes the user there |
+| `cf.invoke("thread.archive")` (asks when busy) | `id`; any thread; `archived` false unarchives it |
+| `cf.invoke("thread.open")`, `cf.invoke("terminal.open")` | `id`; takes the user there; with `focus` false its tab opens and they stay put |
+| `cf.invoke("terminal.new")` | `thread` an id, or `cwd` a folder in a checkout of a project; `run` a command line typed into the new shell; `focus` false as above |
 | `cf.invoke("thread.pin")`, `cf.invoke("thread.rename")` | `id`; `pinned` true or false; `name` |
 | `cf.invoke("composer.stage")` | `text` goes in the composer for the user to send (never sent); `thread` an id, needed, also for this one (cf.thread.id); its data says staged false when the thread is not on screen |
 | `cf.invoke("url.open")`, `cf.invoke("file.open")`, `cf.invoke("file.reveal")`, `cf.invoke("editor.open")` | `url`; `path` (`line`) |
@@ -31,7 +33,7 @@ To copy text call `cf.copyText(text)` in the click handler: it resolves to wheth
 
 ## Commands: cf.run
 
-Every other verb the CLI runs works the same way (`memory.add`, `view.open.url`…), as
+Every verb of the CLI that is no operation works the same way (`memory.add`, `view.open.url`…), as
 `cf.run(verb, {flag: value})`: flags by name without the dashes; a value is a text, a number,
 a boolean, or a list of these for a flag that takes several;
 `code-foundry help <verb>` has the rest. A result's `data` is what the verb prints with `--json`,
@@ -39,14 +41,10 @@ and `message` what it prints without.
 
 | Verb | Args |
 |---|---|
-| `cf.run("thread.archive")` | `archived` false unarchives: only a thread this one created (or below); another archived thread is refused that, and messages, pins and snoozes too |
-| `cf.run("thread.open")` | `id`; `focus` true takes the user there, as `cf.invoke("thread.open")` does by itself; without it the tab opens but the user stays put |
 | `cf.run("thread.snooze")` | `id`, `until` 1h, 3h, tomorrow, next-week, mon…sun or a date; or `save` true (no wake); `cf.run("thread.unsnooze")` ends it |
 | `cf.run("thread.send")` | `id`; `text` the message; `reply` wanted or none, required when `id` is another thread than the page's |
 | `cf.run("thread.new")` | `prompt`, `name`, `project` id, `new-worktree` true, `created-by` "" for a thread of the user's own; the new thread is the result's thread |
-| `cf.run("settings.get")` (read) | `keys` a list of setting keys (default: all) |
 | `cf.run("settings.set")` (shows the user a dialog; user-only settings refused) | `key`; `value` as it reads in the settings: a number, a boolean, a text, or a list of texts (`[]` empties it) |
-| `cf.run("thread.usage")` (read) | `id` a thread's, or `all` true; `agent` a subagent's id |
 | `cf.run("project.add")` | no args opens the Add Project dialog; `path` adds a folder without it (shows the user a dialog) |
 | `cf.run("view.open.page")` | `path` an absolute .html path (write it into the page: its location is not it) opens as a tab beside this thread only (no card), with this bridge; `title` names its tab |
 | `cf.run("view.settings")` | `page` general, appearance, memory, plugins, skills…; an unknown one lists them |

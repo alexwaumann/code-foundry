@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"maps"
-	"strconv"
 
 	"github.com/alexwaumann/code-foundry/internal/layout"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
@@ -77,7 +76,7 @@ func ToOwnTab[A, R any](op pageapi.NavigationOp[A, R], normalize func(*A) error)
 		}
 		step := func(ctx context.Context, by actionCaller) (stepResult, error) {
 			given := maps.Clone(given)
-			given["focus"] = strconv.FormatBool(by.window)
+			given["focus"] = goesThere(given, by)
 			res, err := m.invoke(ctx, by, op.Name, given, false)
 			if err != nil {
 				m.invokeFailed(by, op.Name, err)

@@ -197,14 +197,14 @@ test("a page's errors show on its strip; Ask Claude's text lands in the thread's
   await expect(card(page).getByTestId("page-errors")).toHaveCount(0);
 });
 
-test("the panel copy names the page by its title and counts its errors too", async ({ page }) => {
+test("the panel copy names the page and counts its errors too", async ({ page }) => {
   await openBridgeThread(page);
   await card(page).getByTestId("thread-html-panel").click();
   const inner = page.frameLocator('[data-testid="file-html-frame"]');
   await expect(inner.locator("body")).toHaveAttribute("data-ready", "1");
   await inner.locator("#archive").click();
   const dialog = page.getByTestId("confirm-dialog");
-  await expect(dialog.getByTestId("confirm-caller-detail")).toContainText("Bridge check");
+  await expect(dialog.getByTestId("confirm-caller")).toContainText("bridge.html");
   await dialog.getByTestId("confirm-cancel").click();
   await expect(dialog).toHaveCount(0);
   await inner.locator("#invalid").click();

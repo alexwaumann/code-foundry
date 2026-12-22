@@ -14,19 +14,20 @@ import (
 
 func init() {
 	provide(func(Deps) plugin.Provider {
-		return plugin.ToOwnTab(pageapi.ThreadOpen, func(a *pageapi.ThreadIDArgs) error { return needID(&a.ID) })
+		return plugin.ToOwnTab(pageapi.ThreadOpen, func(a *pageapi.ThreadOpenArgs) error { return needID(&a.ID) })
 	})
 	provide(func(Deps) plugin.Provider {
-		return plugin.ToOwnTab(pageapi.TerminalOpen, func(a *pageapi.TerminalTarget) error { return wantID(a.ID, "a terminal's") })
+		return plugin.ToOwnTab(pageapi.TerminalOpen, func(a *pageapi.TerminalOpenArgs) error { return wantID(a.ID, "a terminal's") })
 	})
-	// Not a line for its shell among the arguments: a page without a program of its own would run
-	// any by that, which nobody was asked about when they installed it.
+	// No plugin's page gives the line for its shell (run): one without a program of its own would
+	// run any by that, which nobody was asked about when they installed it. An HTML page's own
+	// question says that it can run programs.
 	provide(func(Deps) plugin.Provider {
 		return plugin.InNewTab(pageapi.TerminalNew, func(a *pageapi.TerminalNewArgs) error {
 			if a.Cwd != "" && !filepath.IsAbs(a.Cwd) {
 				return errors.New("cwd is an absolute path")
 			}
 			return nil
-		})
+		}, "run")
 	})
 }

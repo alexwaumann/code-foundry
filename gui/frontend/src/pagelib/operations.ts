@@ -1011,15 +1011,24 @@ export interface CommandTypes {
     number?: number;
     item?: string;
   }, NavigationResult];
-  /** Starts the user's shell in a new terminal and takes them to its tab. It belongs to the thread, or without one to the checkout that cwd is in. A page types nothing into it: a command that the user is to run goes in their composer (composer.stage) or on their clipboard. The result waits for the page's watches of terminal.get, terminal.list. */
+  /** Starts the user's shell in a new terminal and takes them to its tab. It belongs to the thread, or without one to the checkout that cwd is in. A plugin's page types nothing into it: a command that the user is to run goes in their composer (composer.stage) or on their clipboard. The result waits for the page's watches of terminal.get, terminal.list. */
   "terminal.new": [{
     /** The id of the thread that it belongs to. A plugin's page in a thread's tab may leave it out, and it is then the tab's thread. Any other page names one, or a cwd. */
     thread?: string;
     /** The folder it starts in, an absolute path. The thread's checkout if left out. Without a thread it has to be in a checkout of one of the user's projects. */
     cwd?: string;
+    /** A command line that is typed into the shell once it has printed its prompt, then Return. The shell stays open after it. Only an HTML page may give it. A plugin runs a command with its own program. */
+    run?: string;
+    /** false: open its tab and leave the user where they are. If left out, they are taken there if they clicked. */
+    focus?: boolean;
   }, Terminal | null];
   /** Opens a terminal's tab, or shows the one it has. A thread's quick terminal opens under its thread. Changes no watch: the result does not wait. */
-  "terminal.open": [TerminalTarget, NavigationResult];
+  "terminal.open": [{
+    /** The terminal's id, as terminal.list gives it. */
+    id: string;
+    /** false: open its tab and leave the user where they are. If left out, they are taken there if they clicked. */
+    focus?: boolean;
+  }, NavigationResult];
   /** Archives the thread, or unarchives it. Archiving a thread that works ends its turn, but for one that archives itself, which is archived when its turn ends and is among deferred. The result waits for the page's watches of terminal.get, terminal.list, thread.get, thread.list. */
   "thread.archive": [{
     /** false: unarchive it. true if left out. */
@@ -1031,6 +1040,8 @@ export interface CommandTypes {
   "thread.open": [{
     /** The thread's id. A plugin's page in a thread's tab has it from its view. */
     id: string;
+    /** false: open its tab and leave the user where they are. If left out, they are taken there if they clicked. */
+    focus?: boolean;
   }, NavigationResult];
   /** Pins the thread in the sidebar, or unpins it. The result waits for the page's watches of thread.get, thread.list. */
   "thread.pin": [{

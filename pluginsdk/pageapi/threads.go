@@ -24,7 +24,7 @@ var (
 	ThreadArchive = action[ThreadArchiveArgs, *ThreadBatch]("thread.archive", LinkedThread, changes("terminal.get", "terminal.list", "thread.get", "thread.list"), "Archives the thread, or unarchives it. Archiving a thread that works ends its turn, but for one that archives itself, which is archived when its turn ends and is among deferred.")
 
 	// ThreadOpen is thread.open.
-	ThreadOpen = navigation[ThreadIDArgs, NavigationResult]("thread.open", AnyPage, changes(), "Opens a thread's tab, or shows the one it has.")
+	ThreadOpen = navigation[ThreadOpenArgs, NavigationResult]("thread.open", AnyPage, changes(), "Opens a thread's tab, or shows the one it has.")
 
 	// ComposerStage is composer.stage.
 	ComposerStage = action[ComposerStageArgs, *ComposerStaged]("composer.stage", AnyPage, changes(), "Puts text in a thread's composer for the user to read, change and send. It goes on a new line after what they have typed, and is never sent. Only a thread that is on screen takes it, an archived one too. For any other, staged is false and nothing has changed. A thread that is gone is an error.")
@@ -77,6 +77,12 @@ type WorkspaceListResult struct {
 type ThreadRenameArgs struct {
 	Name string `json:"name"`
 	OnThread
+}
+
+// ThreadOpenArgs are thread.open's.
+type ThreadOpenArgs struct {
+	ID    string `json:"id" doc:"The thread's id. A plugin's page in a thread's tab has it from its view."`
+	Focus *bool  `json:"focus,omitempty" doc:"false: open its tab and leave the user where they are. If left out, they are taken there if they clicked."`
 }
 
 // ThreadPinArgs are thread.pin's.

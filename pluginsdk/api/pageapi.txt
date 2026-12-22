@@ -2221,7 +2221,12 @@ type TerminalListResult struct
 TerminalListResult.Items []Terminal `json:"items"`
 type TerminalNewArgs struct
 TerminalNewArgs.Cwd string `json:"cwd,omitempty"`
+TerminalNewArgs.Focus *bool `json:"focus,omitempty"`
+TerminalNewArgs.Run string `json:"run,omitempty"`
 TerminalNewArgs.Thread string `json:"thread,omitempty"`
+type TerminalOpenArgs struct
+TerminalOpenArgs.Focus *bool `json:"focus,omitempty"`
+TerminalOpenArgs.ID string `json:"id"`
 type TerminalRows struct
 TerminalRows.Before int `json:"before,omitempty"`
 TerminalRows.End int `json:"end"`
@@ -2489,6 +2494,9 @@ type ThreadNameMatches struct
 ThreadNameMatches.Items []ThreadNameMatch `json:"items"`
 ThreadNameMatches.More bool `json:"more"`
 ThreadNameMatches.Total int32 `json:"total"`
+type ThreadOpenArgs struct
+ThreadOpenArgs.Focus *bool `json:"focus,omitempty"`
+ThreadOpenArgs.ID string `json:"id"`
 type ThreadPendingArgs struct
 ThreadPendingArgs.ID string `json:"id,omitempty"`
 type ThreadPinArgs struct
@@ -3124,7 +3132,7 @@ var SurfaceOpen = navigation[SurfaceOpenArgs, NavigationResult]("surface.open", 
 var TerminalGet = watch[TerminalTarget, Terminal]("terminal.get", AnyPage)
 var TerminalList = watch[TerminalListArgs, TerminalListResult]("terminal.list", AnyPage)
 var TerminalNew = action[TerminalNewArgs, *Terminal]("terminal.new", AnyPage)
-var TerminalOpen = navigation[TerminalTarget, NavigationResult]("terminal.open", AnyPage)
+var TerminalOpen = navigation[TerminalOpenArgs, NavigationResult]("terminal.open", AnyPage)
 var TerminalText = watch[TerminalTextArgs, TerminalRows]("terminal.text", AnyPage)
 var ThemeCheck = watch[ThemeArgs, ThemeContrast]("theme.check", AnyPage)
 var ThemeGet = watch[ThemeArgs, Theme]("theme.get", AnyPage)
@@ -3139,7 +3147,7 @@ var ThreadGet = watch[ThreadGetArgs, ThreadSummary]("thread.get", AnyPage)
 var ThreadItem = read[ThreadItemArgs, TranscriptItem]("thread.item", AnyPage)
 var ThreadList = watch[ThreadFilter, ThreadListResult]("thread.list", AnyPage)
 var ThreadMCP = watch[ThreadIDArgs, ThreadMCPStatus]("thread.mcp", AnyPage)
-var ThreadOpen = navigation[ThreadIDArgs, NavigationResult]("thread.open", AnyPage)
+var ThreadOpen = navigation[ThreadOpenArgs, NavigationResult]("thread.open", AnyPage)
 var ThreadPending = watch[ThreadPendingArgs, PendingRequests]("thread.pending", AnyPage)
 var ThreadPin = action[ThreadPinArgs, None]("thread.pin", LinkedThread)
 var ThreadPlacement = read[ThreadPlacementArgs, PlacementReport]("thread.placement", AnyPage)

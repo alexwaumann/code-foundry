@@ -29,8 +29,7 @@ code-foundry-plugin skill). One answer: a reply.
 1. Find the actions and verbs (`reference/verbs.md`, `daemon.capabilities --group commands`)
    and their args (`code-foundry help <verb>`); a setting's range: the code-foundry-help skill's
    `reference/settings.md` (never try them on the user's).
-2. Names: `cf.run`'s `data` is the verb's `--json` (run it in Bash), and a verb and an operation
-   of one name give the same JSON: short words (`idle`), what is not set left out. A read's fields:
+2. Names: a call's `data` is the same JSON as that verb's `--json` (run it in Bash): short words (`idle`), what is not set left out. A read's fields:
    `code-foundry data list <resource> --paths`.
 3. One file, no build step: React (below, not a CDN), or plain DOM if tiny (`reference/examples.md`).
 4. Paint only with `@cf/ui`, `/cf/v1/ui.css`'s classes or `/cf/v1/theme.css`'s `--cf-<name>` variables:
@@ -76,9 +75,9 @@ A **mockup of another product** ("make it look real"): leave out both stylesheet
 ```
 
 - `cf.invoke(action, args)` for actions: `cf.invoke("pr.merge", {repo, number, method: "squash", headSha})`.
-  `cf.run(verb, flags)` for other verbs, flags without the dashes: `cf.run("thread.new", {prompt,
+  `cf.run(verb, flags)` for the other verbs, flags without the dashes: `cf.run("thread.new", {prompt,
   "new-worktree": true})`. Values: texts, numbers, booleans, lists. Never pass `force`.
-- **Reads run any time** (on load, in a callback): `cf.readOnly` lists them (thread.get, thread.list, thread.usage, pr.checks, settings.get).
+- **Reads run any time** (on load, in a callback): `cf.read`, `cf.watch` (thread.get, thread.list, pr.checks, settings.get), and the verbs in `cf.readOnly`.
 - **Actions and other verbs run only from a click or key press in the page**: in the `click` (or
   `submit`) handler, never on load, from a timer or a callback. The press counts for 5 seconds:
   start the call before any slow await. For several, start all at once: `await Promise.all(items.map((x) => cf.invoke(…)))`; a slider on `change`, not `input`.

@@ -26,7 +26,7 @@ func composerStageText(staged bool, windows int, thread string) string {
 const composerStageMost = 16384
 
 // composerStageCommand is composer.stage: text in a thread's composer, not sent
-// (UiIntent.StageComposer). For pages (cf.run from a page shown in a thread) and agents,
+// (UiIntent.StageComposer). For pages (their operation of the same name) and agents,
 // so it is not in the palette. Only a window that shows the thread takes it, so the
 // daemon sends nothing when no window does (ViewDeps.Viewed) and says so, exit 0: there
 // was nothing wrong with the call.

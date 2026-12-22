@@ -9,7 +9,7 @@ import (
 )
 
 // fetchError maps a proxyfetch error to the code a page reads (api/pageFailure.ts):
-// InvalidArgument is invalid, DeadlineExceeded timeout, the rest failed.
+// InvalidArgument is invalid, DeadlineExceeded timeout, what is too large says so.
 func fetchError(err error) error {
 	var fe *proxyfetch.Error
 	if !errors.As(err, &fe) {
@@ -22,7 +22,7 @@ func fetchError(err error) error {
 	case proxyfetch.Timeout:
 		code = connect.CodeDeadlineExceeded
 	case proxyfetch.TooLarge:
-		code = connect.CodeResourceExhausted
+		return tooLarge(err)
 	}
 	return connect.NewError(code, err)
 }

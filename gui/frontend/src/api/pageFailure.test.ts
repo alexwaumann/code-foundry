@@ -20,7 +20,7 @@ describe("pageFailure", () => {
     ["an argument that a plugin refuses", new ConnectError("no such note", Code.InvalidArgument, undefined, own("invalid")), "invalid"],
     ["a wrong argument", new ConnectError("missing arg key", Code.InvalidArgument), "invalid"],
     ["too slow", new ConnectError("deadline", Code.DeadlineExceeded), "timeout"],
-    ["too much", new ConnectError("8 MiB at most", Code.ResourceExhausted), "too-large"],
+    ["a rate limit", new ConnectError("gh: rate limited", Code.ResourceExhausted), "unavailable"],
     ["anything else", new ConnectError("boom", Code.Internal), "failed"],
     ["a daemon that is away", new TypeError("Load failed"), "unavailable"],
     ["a daemon that went silent", new StreamSilentError(45_000), "unavailable"],

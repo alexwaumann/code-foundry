@@ -67,6 +67,6 @@ get the same object as `data`: do not change it in place. So let each row of a l
   or one a script made) runs sandboxed, every call refused, saying so, until the user presses
   Trust this page under it. Never ask the user for permissions: there are none.
 - **A trusted page no thread owns**: `cf.thread` is null, a verb runs with no thread (pass ids:
-  `thread.get` needs `id`).
-- **Data no resource has**: a read verb through `cf.run`, else the
+  `thread.snooze` needs `id`).
+- **Data no resource has**: a read verb of `cf.readOnly` through `cf.run`, else the
   service's API through `cf.fetch`. A plugin cannot feed a page: never offer it.

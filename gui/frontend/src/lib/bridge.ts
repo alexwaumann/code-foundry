@@ -48,6 +48,7 @@
 import { artifactActions } from "@/api/artifactActions";
 import type { ArgSpecView } from "@/api/command";
 import { failed } from "@/api/pageFailure";
+import { pageOperations } from "@/api/pageOperations";
 import type { PublishedTheme } from "@/api/ui";
 import type { PageFailure, PageResult } from "@/pagelib/result";
 
@@ -410,6 +411,19 @@ export function needsGesture(call: string): PageFailure<never> {
 /** The refusal of a name that is no command, whatever the gesture: the page's author guessed or misspelt it. */
 export function unknownVerb(verb: string): PageFailure<never> {
   return failed("invalid", `unknown command ${JSON.stringify(verb)}: cf.readOnly lists the reads, and code-foundry help the rest`);
+}
+
+/**
+ * The refusal of an operation's name in cf.run, or null for any other. A command and an operation
+ * that share a name do the same thing, and a page has one way to it. What only a plugin's page can
+ * call stays a command here.
+ */
+export function runsAsOperation(name: string): PageFailure<never> | null {
+  const op = pageOperations.get(name);
+  if (!op || op.needs === "plugin") return null;
+  const call = (method: string) => `cf.${method}(${JSON.stringify(name)}, …)`;
+  const how = op.kind !== "read" ? call("invoke") : op.watch ? `${call("read")} or ${call("watch")}` : call("read");
+  return failed("invalid", `${name} is an operation of the app and no verb for cf.run: call ${how}, with its arguments in camelCase`);
 }
 
 /** Where each kind of name is listed, for whoever wrote the page: no command lists the actions. */

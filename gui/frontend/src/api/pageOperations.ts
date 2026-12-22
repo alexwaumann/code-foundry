@@ -866,6 +866,8 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     kind: "action", watch: false, needs: "", args: {
       thread: { type: "string", required: false },
       cwd: { type: "string", required: false },
+      run: { type: "string", required: false },
+      focus: { type: "boolean", required: false },
     },
     argsLimit: 8192,
     changes: ["terminal.get", "terminal.list"],
@@ -873,6 +875,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
   ["terminal.open", {
     kind: "navigation", watch: false, needs: "", args: {
       id: { type: "string", required: true },
+      focus: { type: "boolean", required: false },
     },
     argsLimit: 8192,
     changes: [],
@@ -982,6 +985,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
   ["thread.open", {
     kind: "navigation", watch: false, needs: "", args: {
       id: { type: "string", required: true },
+      focus: { type: "boolean", required: false },
     },
     argsLimit: 8192,
     changes: [],

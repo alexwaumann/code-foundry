@@ -124,8 +124,9 @@ shell.onclick = () => cfView.invoke("terminal.new", { thread: id })
 
 "terminal.new" starts the user's shell in a new terminal and shows its tab. In a tab of a thread it needs
 no arguments. Else name a `thread`, or a `cwd`: an absolute path, without a thread in a checkout of one of the user's projects.
-`result.data` is the terminal as `terminal.get` has it. A page types nothing there: put
-a command in the composer. "terminal.open" with an `id` shows one that there is.
+`result.data` is the terminal as `terminal.get` has it. A plugin's page types nothing there: put
+a command in the composer. "terminal.open" with an `id` shows one that there is. With `focus: false` each of the three opens the tab and
+leaves the user where they are.
 
 ### Files and web addresses
 
