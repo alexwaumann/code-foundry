@@ -38,7 +38,7 @@ afterEach(() => {
 describe("atomic Focus switches", () => {
   it("uses the original item, switches directly and retains each draft and the original preview", () => {
     const { result } = renderHook(() => useEmberFocus(threadId, true));
-    updateDraft(main, { text: "Later", emberRequest: { threadId, id: "r-3", title: "Other" } });
+    updateDraft(main, { text: "Later" });
     act(() => { result.current.preview(first); });
     const obsolete = result.current.switchTo;
     act(() => { result.current.focus(); });
@@ -57,7 +57,7 @@ describe("atomic Focus switches", () => {
     expect(getDraft(result.current.draftKey).text).toBe("Second");
     act(() => { result.current.back(); });
     expect(result.current.taskId).toBe(first);
-    expect(getDraft(result.current.draftKey)).toMatchObject({ text: "Later", emberRequest: { id: "r-3" } });
+    expect(getDraft(result.current.draftKey)).toMatchObject({ text: "Later" });
     expect(command).not.toHaveBeenCalled();
   });
 
@@ -166,7 +166,7 @@ describe("optional summary", () => {
   });
 
   it("retries the edited text through the resident without taking the Main chat draft", async () => {
-    updateDraft(main, { text: "Later", emberRequest: { threadId, id: "r-1", title: "Release notes" } });
+    updateDraft(main, { text: "Later" });
     command.mockResolvedValueOnce(null);
     render(<Panel />);
     leave();
@@ -185,6 +185,6 @@ describe("optional summary", () => {
     await waitFor(() => { expect(screen.queryByRole("button", { name: /Review summary/ })).toBeNull(); });
     expect(command).toHaveBeenCalledTimes(2);
     expect(command).toHaveBeenLastCalledWith("thread.send", { id: threadId, text: "Wait for the toolchain." }, expect.anything());
-    expect(getDraft(main)).toMatchObject({ text: "Later", emberRequest: { id: "r-1" } });
+    expect(getDraft(main)).toMatchObject({ text: "Later" });
   });
 });

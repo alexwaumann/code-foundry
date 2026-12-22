@@ -15,7 +15,7 @@ import { isFailedPrecondition, isNotFound } from "@/api/errors";
 import { errorMessage, sendErrorMessage } from "@/api/stream";
 import { notStagedNotice, type ComposePermission } from "@/lib/compose";
 import type { PermissionDecision } from "@/lib/threadRequest";
-import { prepareCitations, projectPrompt } from "@/lib/prompt";
+import { citationIds, prepareCitations, projectPrompt } from "@/lib/prompt";
 import { newCitationId, splitCiteLinks } from "@/lib/citation";
 import { appendToDraft, draftOfSent, sentAttachmentNames, type SentMessage } from "@/lib/failedPrompt";
 import { sentComposerText } from "@/lib/userMessage";
@@ -27,6 +27,7 @@ import { getUiContext } from "./context";
 import { holdFailedNotice } from "./failedNotice";
 import { focusCiteTarget } from "./cite";
 import { releaseEdit } from "./citeComment";
+import { getQuotedRequest } from "./ember";
 import { setAnswering } from "./thread";
 
 export const THREAD_COMMANDS = {
@@ -206,17 +207,19 @@ export async function sendThreadDraft(threadId: string, emberFocus?: EmberFocusT
     // The composer's own text, so the message's bubble draws the same tags (only when it
     // has any: without tags it is the text itself).
     const composer = sentComposerText(cur.text, (id) => sent.findIndex((a) => a.id === id), cite).trim();
-    const request = cur.emberRequest;
     if (emberFocus) {
       // Keep routing out of the bubble, including when only attachment tiles remain.
       args.text = `Continue request [${emberFocus.id}]\n[Focus]\n${text}`;
       args["composer-text"] = composer || `Re · ${emberFocus.title}`;
-    } else if (request?.threadId === threadId) {
-      // The resident resolves the stable ID. The bubble keeps a readable title and
-      // the composer's own tag tokens, just as it does for a quoted passage.
-      args.text = `Continue request [${request.id}]\n${text}`;
-      args["composer-text"] = `Re · ${request.title}\n${composer}`.trimEnd();
-    } else if (composer && composer !== text) args["composer-text"] = composer;
+    } else {
+      // A quoted task or request of Ember's carries its request, so the message joins it
+      // (the daemon's request book reads the marker); the bubble shows only the composer.
+      const quoted = getQuotedRequest(threadId, citationIds(cur.text).flatMap((id) => findCitation(key, id) ?? []));
+      if (quoted) {
+        args.text = `Continue request [${quoted}]\n${text}`;
+        args["composer-text"] = composer || text;
+      } else if (composer && composer !== text) args["composer-text"] = composer;
+    }
     const res = await invokeConfirmed(THREAD_COMMANDS.send, args, threadContext(threadId));
     if (!current()) return false;
     if (!res) {

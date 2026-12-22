@@ -16,10 +16,8 @@ import { readFeedback } from "@/lib/emberFeedback";
 import type { SentMessage } from "@/lib/failedPrompt";
 import { restoreFeedback } from "@/stores/emberFeedback";
 import { promptDraft, type EmberMemoryEntry } from "@/lib/emberMemory";
-import { threadDraftKey } from "@/lib/threadDraft";
 import { projectPlace, type ProjectRoot } from "@/lib/pathChips";
 import { cn } from "@/lib/utils";
-import { useDraft } from "@/stores/compose";
 import { holdEmberBoard, useEmberEnabled, useEmberResetId, useFlameState, useHeaderDot, useHeaderSummary } from "@/stores/ember";
 import { openEmberSettings, toggleEmberBoard, useEmberBoardShown } from "@/stores/emberPanel";
 import { useAskStrip } from "@/shell/askStrip";
@@ -43,7 +41,8 @@ import { HeaderSparks } from "./EmberSparks";
 import { EmberWelcome } from "./EmberWelcome";
 import { EmberArchiveLink } from "./EmberArchive";
 import { EmberMemory, RememberPrompt } from "./EmberMemory";
-import { EmberRequests, RequestReference } from "./EmberRequests";
+import { EmberRequests } from "./EmberRequests";
+import { ReplyToMessage } from "./EmberReply";
 import { EmberRecap } from "./EmberVisit";
 import { EmberAsk } from "./EmberAsk";
 import { useEmberSelected } from "./useEmberSelected";
@@ -171,7 +170,6 @@ function EmberChat({ threadId, resetId }: { threadId: string; resetId: string })
   const bridge = useTimelineBridge();
   const focus = useEmberFocus(threadId, enabled, bridge);
   const prompt = focus.target ? "Reply to " + focus.target.title + "…" : "";
-  const continuing = useDraft(threadDraftKey(threadId), "emberRequest");
   const bodyRef = useRef<HTMLDivElement>(null);
   const dockEl = useRef<HTMLDivElement>(null);
   const dockRef = useCallback(
@@ -182,13 +180,20 @@ function EmberChat({ threadId, resetId }: { threadId: string; resetId: string })
     [dockAttach],
   );
   const [remember, setRemember] = useState<EmberMemoryEntry | null>(null);
+  // A message sent from Focus, or one quoting an earlier message from far up the chat, is shown where it lands.
+  const jumpOnSend = useCallback(() => { bridge.jump(); }, [bridge]);
   const ctx = useMemo(() => ({
     threadId, cwd,
     recoverMessage: (message: SentMessage) => {
       const batch = readFeedback(threadId, message);
       return batch ? () => { restoreFeedback(batch); } : undefined;
     },
-    promptAction: (id: string, text: string) => <RememberPrompt onClick={() => { setRemember(promptDraft(id, text)); }} />,
+    promptAction: (id: string, text: string) => (
+      <>
+        <ReplyToMessage threadId={threadId} itemId={id} text={text} />
+        <RememberPrompt onClick={() => { setRemember(promptDraft(id, text)); }} />
+      </>
+    ),
   }), [threadId, cwd]);
   const findOpen = useThreadFindOpen(threadId);
   // A shell pane too short for the full ask draws it as one line above the composer (shell/askStrip.ts), as a thread's does.
@@ -284,7 +289,6 @@ function EmberChat({ threadId, resetId }: { threadId: string; resetId: string })
                   {/* A worker's question is answered here; Ember's own question takes the composer instead. */}
                   {enabled && !welcome && open.length === 0 && <EmberAsk threadId={threadId} />}
                   {welcome && <EmberWelcome state={flame} reset={!!resetId} />}
-                  {enabled && !focus.target && <RequestReference threadId={threadId} />}
                   {enabled ? (
                     <ThreadComposer
                       key={focus.draftKey}
@@ -299,7 +303,7 @@ function EmberChat({ threadId, resetId }: { threadId: string; resetId: string })
                       askStrip={askStrip && shellPane ? shellPane.paneId : null}
                       placeholder={prompt || PLACEHOLDER}
                       busyPlaceholder={prompt || BUSY_PLACEHOLDER}
-                      onSent={focus.target || continuing ? () => { bridge.jump(); } : undefined}
+                      onSent={jumpOnSend}
                     />
                   ) : (
                     <EmberOff />

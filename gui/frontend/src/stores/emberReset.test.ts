@@ -55,7 +55,6 @@ describe("Ember reset", () => {
       updateDraft(key, { text: key, attachments: [{ id: "a" + String(i), name: "a.png", size: 10, type: "image/png",
         url: "blob:" + key, file: null, kind: "image", stagedPath: "/staged/" + key, pages: null, thumb: null }] });
     }
-    updateDraft(main, { emberRequest: { threadId, id: "one", title: "Private" } });
     useComposeStore.setState({ preview: { draftKey: focus, id: "a1", open: true, returnFocus: null } });
     window.dispatchEvent(new Event("pagehide"));
     expect(readStored().records.threads[storedFocus]?.attachments).toHaveLength(1);

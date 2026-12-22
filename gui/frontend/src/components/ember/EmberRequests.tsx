@@ -1,48 +1,23 @@
-import { useContext, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
-import { ArrowUpRight, ChevronDown, CornerDownRight, History, MessagesSquare, Search, X } from "lucide-react";
-import type { EmberRequestView } from "@/api/ember";
+import { ArrowUpRight, ChevronDown, History, MessagesSquare, Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Tip } from "@/components/ui/tooltip";
 import { liveRowKey, resultRowKey } from "@/lib/emberConversation";
 import { ownMessage, requestIndex } from "@/lib/emberRequests";
 import { threadDraftKey } from "@/lib/threadDraft";
 import { focusCiteTarget } from "@/stores/cite";
-import { updateDraft, useDraft } from "@/stores/compose";
-import { useEmberEnabled, useEmberResetId, useEmberStore } from "@/stores/ember";
+import { useEmberResetId, useEmberStore } from "@/stores/ember";
 import { useThreadStore } from "@/stores/thread";
 import { useAgenda } from "./useAgenda";
-import { EmberFocusContext } from "./useEmberFocus";
 import { FollowUpsLink } from "./EmberAgendaHost";
+import { ReplyToWork } from "./EmberReply";
 import { EmberArchiveLink } from "./EmberArchive";
 import { jumpToRequestItem } from "./requestJump";
 
 const PAGE = 20;
 const states = { todo: "Queued", doing: "In progress", blocked: "Blocked", done: "Done", cancelled: "Canceled" };
-
-function ContinueButton({ threadId, request, close }: { threadId: string; request: EmberRequestView; close?: () => void }) {
-  const enabled = useEmberEnabled();
-  const pane = useContext(EmberFocusContext);
-  const key = threadDraftKey(threadId);
-  const busy = useDraft(key, "phase") !== "idle";
-  if (!enabled) return null;
-  return (
-    <Button type="button" variant={close ? "outline" : "ghost"} size="xs" disabled={busy || pane?.busy}
-      onClick={() => {
-        pane?.back();
-        updateDraft(key, { emberRequest: { threadId, id: request.id, title: request.title } });
-        if (close) close();
-        else focusCiteTarget(key);
-      }}><CornerDownRight aria-hidden />Continue</Button>
-  );
-}
-
-export function ContinueResult({ threadId, taskId }: { threadId: string; taskId: string }) {
-  const request = useEmberStore(({ board }) => board && "status" in board && board.status.threadId === threadId ? board.requests?.find((r) => r.taskIds.includes(taskId)) : undefined);
-  return request ? <ContinueButton threadId={threadId} request={request} /> : null;
-}
 
 function RequestHistory({ threadId, close }: { threadId: string; close: (compose: boolean) => void }) {
   const requests = useEmberStore(({ board }) => board && "status" in board && board.status.threadId === threadId ? board.requests : undefined);
@@ -127,7 +102,7 @@ function RequestHistory({ threadId, close }: { threadId: string; close: (compose
               <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
                 <Button type="button" variant="ghost" size="xs" disabled={prompt === undefined} className="-ml-1 text-cf-text-muted"
                   onClick={() => { select(r.id); jump(r.itemId); }}><MessagesSquare aria-hidden />Show in chat</Button>
-                <ContinueButton threadId={threadId} request={r} close={() => { close(true); }} />
+                <ReplyToWork threadId={threadId} itemId={r.itemId} kind="request" id={r.id} name={r.title} onReply={() => { close(true); }} />
               </div>
             </section>
           );
@@ -184,23 +159,5 @@ export function EmberRequests({ threadId, className }: { threadId: string; class
         <RequestHistory threadId={threadId} close={(reply) => { next.current = reply ? "compose" : null; setOpen(false); }} />
       </DialogContent>
     </Dialog>
-  );
-}
-
-export function RequestReference({ threadId }: { threadId: string }) {
-  const key = threadDraftKey(threadId);
-  const request = useDraft(key, "emberRequest");
-  const busy = useDraft(key, "phase") !== "idle";
-  if (request?.threadId !== threadId) return null;
-  return (
-    <div className="pb-2" data-testid="ember-request-reference">
-      <div className="flex items-center gap-2 rounded-md border bg-cf-surface-raised py-1 pr-1 pl-2.5 text-caption">
-        <CornerDownRight aria-hidden className="size-3.5 shrink-0 text-cf-warning-text" />
-        <span className="shrink-0 text-cf-text-muted">Continuing</span>
-        <Tip label={request.title} whenTruncated><span className="flex-1 truncate">{request.title}</span></Tip>
-        <Button type="button" size="icon-xs" variant="ghost" disabled={busy} aria-label="Remove request reference"
-          onClick={() => { updateDraft(key, { emberRequest: undefined }); focusCiteTarget(key); }}><X /></Button>
-      </div>
-    </div>
   );
 }

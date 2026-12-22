@@ -80,7 +80,7 @@ test("a sent Focus reply stays at the tail, links back to the request and remain
 
   await chat.getByTestId("ember-requests").click();
   const history = page.getByRole("dialog", { name: "Requests" });
-  await history.getByRole("button", { name: /Release notes for 0.20 and Wails upgrade/ }).click();
+  await history.getByRole("button", { name: /^Release notes for 0.20 and Wails upgrade/ }).click();
   await history.getByRole("button", { name: /Follow-up.*Keep the upgrade separate/ }).click();
   await expect(sent).toBeInViewport();
   await expect(answer).toBeInViewport();

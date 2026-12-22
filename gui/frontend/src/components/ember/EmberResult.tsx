@@ -22,7 +22,7 @@ import { setRowExpanded, useRowExpanded } from "@/stores/thread";
 import { PreviewButton } from "./EmberFocus";
 import { EmberFocusContext } from "./useEmberFocus";
 import { ReviewButton } from "./EmberReview";
-import { ContinueResult } from "./EmberRequests";
+import { ReplyToWork } from "./EmberReply";
 import { ReviewStatus } from "./EmberReviewActions";
 
 const states = {
@@ -151,7 +151,12 @@ function SavedPoster({ taskId, result }: { taskId: string; result: string }) {
 }
 
 /** The board owns progress, outcomes and worker identity. No additional worker streams. */
-export const EmberResult = memo(function EmberResult({ taskId, rowKey }: { taskId: string; rowKey: string }) {
+export const EmberResult = memo(function EmberResult({ taskId, rowKey, itemId = "" }: {
+  taskId: string;
+  rowKey: string;
+  /** The reply the card sits under: a Reply quotes the task from it. */
+  itemId?: string;
+}) {
   const pane = useContext(EmberFocusContext);
   const selected = pane?.taskId === taskId;
   // The virtualizer mounts rows above the viewport as well. Loading a large
@@ -257,7 +262,7 @@ export const EmberResult = memo(function EmberResult({ taskId, rowKey }: { taskI
             )}
             <ReviewStatus threadId={threadId} task={task} />
             <div className="ml-auto flex flex-wrap items-center justify-end gap-1 empty:hidden">
-              {!pane?.taskId && <ContinueResult threadId={threadId} taskId={task.id} />}
+              {!pane?.taskId && <ReplyToWork threadId={threadId} itemId={itemId} kind="task" id={task.id} name={task.title} />}
               <PreviewButton taskId={task.id} />
               {task.state === "done" && <ReviewButton task={task} rowKey={rowKey} />}
             </div>

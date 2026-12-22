@@ -9,7 +9,7 @@ import { useEmberStore } from "@/stores/ember";
 import { forgetEmberNotes } from "@/stores/emberNotes";
 import { EMBER_THREAD, EmberWorld, setEmberEnabled } from "@/test/emberBoard";
 import { EmberAgendaHost } from "./EmberAgendaHost";
-import { EmberRequests, RequestReference } from "./EmberRequests";
+import { EmberRequests } from "./EmberRequests";
 import { EmberReviewActions } from "./EmberReviewActions";
 
 const command = vi.hoisted(() => vi.fn());
@@ -65,18 +65,17 @@ describe("resuming a request", () => {
     expect(list[1]?.prompt).toBeUndefined();
   });
 
-  it("searches, attaches and removes the reference without sending or overwriting the draft", () => {
+  it("searches, then Reply quotes the request by title and id without sending or overwriting the draft", () => {
     updateDraft(key, { text: "My draft" });
-    render(<><EmberRequests threadId={EMBER_THREAD} className="" /><RequestReference threadId={EMBER_THREAD} /></>);
+    render(<EmberRequests threadId={EMBER_THREAD} className="" />);
     click("Requests");
     fireEvent.change(screen.getByRole("searchbox"), { target: { value: "absent" } });
     expect(screen.getByText("No matching requests.")).toBeTruthy();
     fireEvent.change(screen.getByRole("searchbox"), { target: { value: "0.20 release" } });
-    click("Continue");
-    expect(getDraft(key)).toMatchObject({ text: "My draft", emberRequest: { id: request.id } });
-    click("Remove request reference");
-    expect(getDraft(key).emberRequest).toBeUndefined();
-    expect(getDraft(key).text).toBe("My draft");
+    click("Reply to Release notes");
+    expect(Object.values(getDraft(key).citations)).toMatchObject([{ threadId: EMBER_THREAD, itemId: "u1", text: "Release notes (request r-1)", comment: "" }]);
+    expect(getDraft(key).text).toContain("My draft");
+    expect(screen.queryByRole("dialog")).toBeNull();
     expect(command).not.toHaveBeenCalled();
   });
 });
