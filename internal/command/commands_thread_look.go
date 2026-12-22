@@ -77,14 +77,14 @@ func RegisterThreadLook(r *Registry, d ThreadLookDeps) error {
 			{Name: "body", Type: String, Description: fmt.Sprintf("More detail, at most %d characters", notification.MaxBody)},
 			{Name: "id", Type: String, Required: true, Context: ContextThread, ID: ThreadID,
 				Description: "The thread asking (default: the thread this runs in)" + IDHelp},
-			{Name: "withdraw", Type: Bool, Description: "Take the request back"},
+			{Name: "requested", Type: Bool, Description: "Ask (default) or take the request back (false)"},
 		},
 		When: hasThread,
 		Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
 			id := a.String("id")
-			if a.Bool("withdraw") {
+			if turnedOff(a, "requested") {
 				if a.String("title") != "" || a.String("body") != "" {
-					return Result{}, InvalidArg("withdraw", "takes no title or body")
+					return Result{}, InvalidArg("requested", "false takes no title or body")
 				}
 				return lookWithdraw(ctx, s, id)
 			}

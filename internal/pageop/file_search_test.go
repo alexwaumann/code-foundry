@@ -222,15 +222,15 @@ func TestSearchResults(t *testing.T) {
 
 	lines, err := call[pageapi.TextMatches](p, "file.match.text", pageapi.FileMatchTextArgs{Checkouts: both, Query: "needle", Limit: 2})
 	same("file.match.text", lines, pageapi.TextMatches{More: true, Items: []pageapi.TextFileMatch{
-		{ProjectID: "app", Checkout: p.at("app"), Path: "lib/notes.txt", LineCount: 1, Lines: []pageapi.TextLineMatch{
+		{ProjectID: "app", Checkout: p.at("app"), Path: "lib/notes.txt", Lines: pageapi.TextLineMatches{Total: new(1), Items: []pageapi.TextLineMatch{
 			{Line: 1, Text: "a needle here", Ranges: []pageapi.TextRange{{Start: 2, End: 8}}},
-		}},
-		{ProjectID: "home", Checkout: p.home, Path: "notes.txt", LineCount: 2, Lines: []pageapi.TextLineMatch{
+		}}},
+		{ProjectID: "home", Checkout: p.home, Path: "notes.txt", Lines: pageapi.TextLineMatches{More: true, Total: new(2), Items: []pageapi.TextLineMatch{
 			{Line: 1, Text: "needle one", Ranges: []pageapi.TextRange{{Start: 0, End: 6}}},
-		}},
+		}}},
 	}}, err)
 	lines, err = call[pageapi.TextMatches](p, "file.match.text", pageapi.FileMatchTextArgs{Checkouts: p.in(""), Query: "CAFÉ|Needle", Regex: true})
-	if err != nil || lines.More || !lines.CaseSensitive || len(lines.Items) != 1 || lines.Items[0].Lines[0].Line != 3 {
+	if err != nil || lines.More || !lines.CaseSensitive || len(lines.Items) != 1 || lines.Items[0].Lines.Items[0].Line != 3 {
 		t.Errorf("a regular expression: %+v %v", lines, err)
 	}
 
@@ -246,9 +246,15 @@ func TestSearchResults(t *testing.T) {
 	}
 	p.d.Finder.Index().Invalidate(p.at("app"))
 	first, err := call[pageapi.InferredFiles](p, "file.infer", pageapi.FileInferArgs{Checkouts: both, Path: "same.txt"})
-	rest, err2 := call[pageapi.InferredFiles](p, "file.infer", pageapi.FileInferArgs{Checkouts: both, Path: "same.txt", Offset: 50})
-	if err != nil || err2 != nil || len(first.Items) != 50 || !first.More || len(rest.Items) != 10 || rest.More {
+	rest, err2 := call[pageapi.InferredFiles](p, "file.infer", pageapi.FileInferArgs{Checkouts: both, Path: "same.txt", After: first.Next})
+	if err != nil || err2 != nil || len(first.Items) != 50 || !first.More || len(rest.Items) != 10 || rest.More || rest.Next != "" {
 		t.Errorf("file.infer of 60: %d %v, then %d %v (%v %v)", len(first.Items), first.More, len(rest.Items), rest.More, err, err2)
+	}
+	// Another file before the end of the first page: what follows it is no longer what followed.
+	p.write("app/a/same.txt", "x")
+	p.d.Finder.Index().Invalidate(p.at("app"))
+	if _, err := call[pageapi.InferredFiles](p, "file.infer", pageapi.FileInferArgs{Checkouts: both, Path: "same.txt", After: first.Next}); plugin.ReadErrorCode(err) != pageapi.Changed {
+		t.Errorf("file.infer after a page that moved: %v", err)
 	}
 }
 
@@ -268,7 +274,7 @@ func TestSearchArguments(t *testing.T) {
 		{"file.match.text", `{"checkouts":` + one + `,"query":"a","limit":2001}`, "limit is at most 2000"},
 		{"file.infer", `{"checkouts":` + one + `,"path":"../a"}`, "plain relative path"},
 		{"file.infer", `{"checkouts":` + one + `,"path":"~/a"}`, "plain relative path"},
-		{"file.infer", `{"checkouts":` + one + `,"path":"a","offset":-1}`, "offset is not negative"},
+		{"file.infer", `{"checkouts":` + one + `,"path":"a","after":"50"}`, "after is not the next of an earlier page"},
 		{"file.ignored", `{"project":""}`, "expected a project's id"},
 		{"file.ignored", `{"project":"home","limit":101}`, "limit is at most 100"},
 		{"checkout.skills", `{}`, "expected checkouts or user"},

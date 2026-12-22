@@ -21,7 +21,7 @@ what `select` and a failure's `code` are. All fields, with what each means, are 
 | "thread.mcp" | `{ id }` | MCP servers, their state and tools. |
 | "thread.checkouts" | `{ id }` | Where it works, with the Git status of each place. |
 | "thread.removed" | `{}` | Threads removed in the last 24 hours. |
-| "thread.search" | `{ query, projects?, … }` | Finds names (`threads`) and what was said, by thread (`groups`). Not to watch. |
+| "thread.search" | `{ query, projects?, … }` | Finds names (`threads`) and what was said, by thread (`groups`). `children`, `subagents` and `owned` take `"include"` or `"only"`. Not to watch. |
 | "thread.prompts" | `{ id?, projects?, query?, limit? }` | What the user sent, newest first: `items`, and `more`. One thread's with `id`, the projects' with `projects`, else every thread's. Not to watch. |
 | "thread.snooze-events", "thread.placement", "thread.pull-request-owner" | | What a thread can be snoozed until, where a new one would work, which thread made a pull request. Not to watch. |
 
@@ -38,11 +38,14 @@ const { data } = useResource("thread.list", { sidebar: true, snoozed: false, lim
 
 - Without arguments: the 50 most recently active threads of the user that are not archived.
   `limit` changes the 50, and the command line's filters are there: `status`, `state`,
-  `project`, `workspace`, `label`, `archived`.
-- `sidebar` leaves out the threads that other threads made, as the app does. `createdBy` takes a
+  `project`, `workspace`, `labels` (those that have all of them).
+- What is left out by itself takes `"include"` or `"only"`: `archived` for the archived threads,
+  `resident` for the app's own agents.
+- `sidebar: true` leaves out the threads that other threads made, as the app does. `createdBy` takes a
   thread's id for those it made, and `descendantsOf` for all below it, as a tree, with `depths`:
   how far below it each of `items` is.
-- `snoozed` and `pinned` are for both answers: `true` has only those, `false` only the others.
+- `sidebar`, `snoozed` and `pinned` are for both answers: `true` has only those, `false` only the
+  others.
 - `ids` is for threads you know. It also finds archived ones and those of plugins.
 
 A watch of a list hears only of threads that are in it, come into it or leave it. Filter in the

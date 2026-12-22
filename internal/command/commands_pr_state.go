@@ -60,18 +60,18 @@ func draftCommand(b GhBackend, slug, number ArgSpec, draft bool) Command {
 }
 
 // autoMergeCommand is pr.auto-merge: --method turns GitHub's auto-merge on (confirmed:
-// GitHub merges by itself once the requirements pass), --off turns it off.
+// GitHub merges by itself once the requirements pass), --on=false turns it off.
 func autoMergeCommand(b GhBackend, slug, number ArgSpec) Command {
 	return Command{
 		Name:        "pr.auto-merge",
 		NoPalette:   true,
 		Title:       "Auto-merge Pull Request",
-		Description: "Turn on GitHub's auto-merge for an open pull request (--method: it merges by itself once its required checks and reviews pass; the repository must allow auto-merge), or turn it off (--off).",
+		Description: "Turn on GitHub's auto-merge for an open pull request (--method: it merges by itself once its required checks and reviews pass; the repository must allow auto-merge), or turn it off (--on=false).",
 		Category:    "Pull Request",
 		JSON:        NoJSON,
 		Args: []ArgSpec{slug, number,
-			{Name: "method", Type: Enum, Enum: []string{"merge", "squash", "rebase"}, Description: "How GitHub merges it once the requirements pass: a merge commit, squash, or rebase (required unless --off)"},
-			{Name: "off", Type: Bool, Description: "Turn auto-merge off instead"},
+			{Name: "method", Type: Enum, Enum: []string{"merge", "squash", "rebase"}, Description: "How GitHub merges it once the requirements pass: a merge commit, squash, or rebase (required to turn it on)"},
+			{Name: "on", Type: Bool, Description: "Turn it on (default) or off (false)"},
 			{Name: "head-sha", Type: String, Description: "Turn it on only if the head is still this commit (full SHA): refused when the pull request changed since you looked"},
 		},
 		Confirm:      "Turn on auto-merge for #{number} in {repo} with {method}?",
@@ -81,7 +81,7 @@ func autoMergeCommand(b GhBackend, slug, number ArgSpec) Command {
 		// Only a request Run would send asks: a bad one is refused without a question.
 		ConfirmIf: func(_ context.Context, uctx Context, a Args) bool {
 			_, ok := mergeMethods[a.String("method")]
-			return ok && !a.Bool("off") && checkPullRequestArgs(a) == nil && checkHeadSHA(uctx, a) == nil
+			return ok && !turnedOff(a, "on") && checkPullRequestArgs(a) == nil && checkHeadSHA(uctx, a) == nil
 		},
 		DynamicConfirm: func(_ context.Context, _ Context, a Args) string {
 			words, ok := mergeMethodWords[a.String("method")]
@@ -97,11 +97,11 @@ func autoMergeCommand(b GhBackend, slug, number ArgSpec) Command {
 			}
 			req := &v1.SetPullRequestAutoMergeRequest{RepoSlug: a.String("repo"), Number: int32(a.Int("number"))}
 			switch m := a.String("method"); {
-			case a.Bool("off") && (m != "" || strings.TrimSpace(a.String("head-sha")) != ""):
-				return Result{}, InvalidArg("off", "--off takes no --method or --head-sha")
-			case a.Bool("off"):
+			case turnedOff(a, "on") && (m != "" || strings.TrimSpace(a.String("head-sha")) != ""):
+				return Result{}, InvalidArg("on", "--on=false takes no --method or --head-sha")
+			case turnedOff(a, "on"):
 			case m == "":
-				return Result{}, InvalidArg("method", "method is required to turn auto-merge on (merge, squash, or rebase), or --off to turn it off")
+				return Result{}, InvalidArg("method", "method is required to turn auto-merge on (merge, squash, or rebase), or --on=false to turn it off")
 			default:
 				method, ok := mergeMethods[m]
 				if !ok {
@@ -120,6 +120,10 @@ func autoMergeCommand(b GhBackend, slug, number ArgSpec) Command {
 		},
 	}
 }
+
+// turnedOff reports that the flag name, which a verb takes as true when it is left out, was
+// given as false.
+func turnedOff(a Args, name string) bool { return a.Given(name) && !a.Bool(name) }
 
 // checkHeadSHA refuses a --head-sha that is not a full commit SHA, as the daemon does
 // (gh.IsCommitSHA), so a request it would refuse is neither confirmed nor sent. A page has to

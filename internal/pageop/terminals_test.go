@@ -37,7 +37,7 @@ func TestTerminalsAreFollowed(t *testing.T) {
 		})
 
 		_ = terms.Emit(one.ID, []byte("a\r\nb\r\nc"))
-		f.want("output", map[string][]string{"terminal.text": {`{"text":"b\nc","start":1,"end":3,"total":3}`}})
+		f.want("output", map[string][]string{"terminal.text": {`{"text":"b\nc","start":1,"end":3,"before":1,"total":3}`}})
 		_ = terms.Emit(other.ID, []byte("x"))
 		f.want("another one's output", nil)
 		_ = terms.SetFacts(one.ID, "/w/sub", "curl -H token=s3cret", "login --password s3cret")
@@ -93,11 +93,11 @@ func TestTerminalTextWindow(t *testing.T) {
 	_ = terms.Emit(term.ID, []byte(strings.Repeat("x\n", 6000)+"end"))
 	m := manager(t, d)
 	for args, want := range map[string]string{
-		`"rows":3`:                  `{"text":"x\nx\nend","start":5998,"end":6001,"total":6001}`,
-		`"rows":2,"before":5998`:    `{"text":"x\nx","start":5996,"end":5998,"total":6001}`,
-		`"rows":100000`:             `"start":1001,"end":6001,`,
+		`"rows":3`:                  `{"text":"x\nx\nend","start":5998,"end":6001,"before":5998,"total":6001}`,
+		`"rows":2,"before":5998`:    `{"text":"x\nx","start":5996,"end":5998,"before":5996,"total":6001}`,
+		`"rows":100000`:             `"start":1001,"end":6001,"before":1001,`,
 		`"rows":1,"unwrap":true`:    `"text":"end"`,
-		`"rows":100000,"before":10`: `"start":0,"end":10,`,
+		`"rows":100000,"before":10`: `"start":0,"end":10,"total"`,
 	} {
 		if got := told(m.ReadArtifactResource(t.Context(), "terminal.text", `{"id":"`+term.ID+`",`+args+`}`)); !strings.Contains(got, want) {
 			t.Errorf("%s: %.200s, want %s", args, got, want)

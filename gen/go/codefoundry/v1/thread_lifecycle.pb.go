@@ -4107,8 +4107,10 @@ type ThreadFilter struct {
 	ArchiveCascadeOf string `protobuf:"bytes,13,opt,name=archive_cascade_of,json=archiveCascadeOf,proto3" json:"archive_cascade_of,omitempty"`
 	// Also list resident threads (Thread.kind RESIDENT); all lists them too.
 	IncludeResident bool `protobuf:"varint,14,opt,name=include_resident,json=includeResident,proto3" json:"include_resident,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// Only archived threads.
+	OnlyArchived  bool `protobuf:"varint,15,opt,name=only_archived,json=onlyArchived,proto3" json:"only_archived,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ThreadFilter) Reset() {
@@ -4235,6 +4237,13 @@ func (x *ThreadFilter) GetArchiveCascadeOf() string {
 func (x *ThreadFilter) GetIncludeResident() bool {
 	if x != nil {
 		return x.IncludeResident
+	}
+	return false
+}
+
+func (x *ThreadFilter) GetOnlyArchived() bool {
+	if x != nil {
+		return x.OnlyArchived
 	}
 	return false
 }
@@ -8514,7 +8523,7 @@ const file_codefoundry_v1_thread_lifecycle_proto_rawDesc = "" +
 	"\x12ForkThreadResponse\x12.\n" +
 	"\x06thread\x18\x01 \x01(\v2\x16.codefoundry.v1.ThreadR\x06thread\"J\n" +
 	"\x12ListThreadsRequest\x124\n" +
-	"\x06filter\x18\x01 \x01(\v2\x1c.codefoundry.v1.ThreadFilterR\x06filter\"\xf8\x03\n" +
+	"\x06filter\x18\x01 \x01(\v2\x1c.codefoundry.v1.ThreadFilterR\x06filter\"\x9d\x04\n" +
 	"\fThreadFilter\x12\x10\n" +
 	"\x03all\x18\x01 \x01(\bR\x03all\x12)\n" +
 	"\x10include_archived\x18\x02 \x01(\bR\x0fincludeArchived\x124\n" +
@@ -8531,7 +8540,8 @@ const file_codefoundry_v1_thread_lifecycle_proto_rawDesc = "" +
 	"\x0finclude_removed\x18\v \x01(\bR\x0eincludeRemoved\x12%\n" +
 	"\x0edescendants_of\x18\f \x01(\tR\rdescendantsOf\x12,\n" +
 	"\x12archive_cascade_of\x18\r \x01(\tR\x10archiveCascadeOf\x12)\n" +
-	"\x10include_resident\x18\x0e \x01(\bR\x0fincludeResident\"\xf8\x01\n" +
+	"\x10include_resident\x18\x0e \x01(\bR\x0fincludeResident\x12#\n" +
+	"\ronly_archived\x18\x0f \x01(\bR\fonlyArchived\"\xf8\x01\n" +
 	"\x13ListThreadsResponse\x120\n" +
 	"\athreads\x18\x01 \x03(\v2\x16.codefoundry.v1.ThreadR\athreads\x12@\n" +
 	"\rretired_usage\x18\x02 \x03(\v2\x1b.codefoundry.v1.UsageBucketR\fretiredUsage\x127\n" +

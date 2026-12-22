@@ -47,11 +47,11 @@ it("follows a project's actions and a run's output", async () => {
   expect((await list.since()).at(-1)).toMatchObject({ items: [{}, {}, {}, {}, {}, {}, { name: "Count", lastRun: { runId: id, mode: "background", trigger: "user" } }] });
   expect(await read("action.last", { project: "repo-cf" })).toMatchObject({ source: "project", action: { name: "Count" }, lastRun: { runId: id } });
   const output = await watch("action.run.output", { id }), run = await watch("action.run.get", { id });
-  expect(output.first).toEqual({ text: "one\n", start: 0, end: 4, first: 0 });
+  expect(output.first).toEqual({ text: "one\n", start: 0, end: 4 });
   expect(run.first).toMatchObject({ state: "running", worktreePath: worktree, ports: [] });
-  expect(await output.since(1500)).toEqual([{ text: "one\ntwo\n", start: 0, end: 8, first: 0 }]);
+  expect(await output.since(1500)).toEqual([{ text: "one\ntwo\n", start: 0, end: 8 }]);
   expect(await run.since(0)).toMatchObject([{ state: "failed", exitCode: 3 }]);
-  expect(await read("action.run.output", { id, limit: 5 })).toEqual({ text: "two\n", start: 4, end: 8, first: 0 });
+  expect(await read("action.run.output", { id, limit: 5 })).toEqual({ text: "two\n", start: 4, end: 8, before: 4 });
 });
 
 it("follows a terminal and what it shows, without the commands that ran in it", async () => {
@@ -61,7 +61,7 @@ it("follows a terminal and what it shows, without the commands that ran in it", 
   expect(text.first).toEqual({ text: "", start: 0, end: 2, total: 2 });
   expect(one.first).toMatchObject({ kind: "shell", threadId: "t", quick: true, busy: false, state: "running", labels: [{ name: "kind" }, { name: "slot" }, { name: "thread" }] });
   for (const line of ["\x1b[32mone\x1b[0m\r\n", "0123456789abc\r\n", "end"]) world.print(id, line);
-  expect(await text.since()).toEqual([{ text: "abc\nend", start: 2, end: 4, total: 4 }]);
+  expect(await text.since()).toEqual([{ text: "abc\nend", start: 2, end: 4, before: 2, total: 4 }]);
   expect(await read("terminal.text", { id, rows: 9, unwrap: true })).toEqual({ text: "one\n0123456789abc\nend", start: 0, end: 4, total: 4 });
   expect(await read("terminal.text", { id, before: 2 })).toMatchObject({ text: "one\n0123456789", start: 0, end: 2 });
   const t = world.term(id);
@@ -84,5 +84,5 @@ it("follows the Git operations and keeps the last of each checkout", async () =>
   const ended = (await list.since(3000)).at(-1);
   expect(ended).toMatchObject({ items: [{ kind: "push", state: "failed", summary: "no remote" }] });
   expect(ended).toHaveProperty("items.length", 1);
-  expect(await read("git.operation.output", { id: (await fetched).id })).toEqual({ text: "$ git\n" });
+  expect(await read("git.operation.output", { id: (await fetched).id })).toEqual({ text: "$ git\n", truncated: false });
 });

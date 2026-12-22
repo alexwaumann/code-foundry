@@ -1499,7 +1499,8 @@
       ],
       "args": {
         "patterns": {
-          "required": true
+          "required": true,
+          "allowEmpty": true
         },
         "project": {
           "context": "project",

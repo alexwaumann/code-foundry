@@ -2,6 +2,7 @@ package api
 
 import (
 	"cmp"
+	"errors"
 	"fmt"
 	"slices"
 	"strconv"
@@ -22,36 +23,57 @@ type itemPage struct {
 	items     []thread.Item
 	nextSince string
 	more      bool
+	before    string
 }
 
 // pageItems selects q's page of items: those of q's role; after q.since (an item id, else
-// an ordinal) the first q.last of them by ordinal, else the last q.last; q.last 0 is every
-// one. The page is in the log's order: by ordinal, except a message Claude read later than
+// an ordinal) the first q.last of them by ordinal, else the last q.last, with q.before of
+// those before it; q.last 0 is every one. The page is in the log's order: by ordinal, except a message Claude read later than
 // it arrived sits where it read it (docs/notes/orch-queued-placement.md); counting by
 // ordinal keeps since from skipping it. A since that names no item of the thread and is
 // no number is NotFound.
 func pageItems(items []thread.Item, q *v1.ThreadItemsQuery) (itemPage, error) {
-	since, hasSince, err := sinceOrdinal(items, q.GetSince())
+	if q.GetSince() != "" && q.GetBefore() != "" {
+		return itemPage{}, connect.NewError(connect.CodeInvalidArgument, errors.New("give before or after, not both"))
+	}
+	since, hasSince, err := itemOrdinal(items, q.GetSince())
+	if err != nil {
+		return itemPage{}, err
+	}
+	before, hasBefore, err := itemOrdinal(items, q.GetBefore())
 	if err != nil {
 		return itemPage{}, err
 	}
 	var sel []thread.Item
+	p := itemPage{}
+	earlier := false
 	for _, it := range items {
-		if (!hasSince || it.Ordinal > since) && roleMatches(q.GetRole(), it) {
+		switch {
+		case !roleMatches(q.GetRole(), it):
+		case hasSince && it.Ordinal <= since:
+			earlier = true
+		case hasBefore && it.Ordinal >= before:
+			p.more = true
+		default:
 			sel = append(sel, it)
 		}
 	}
-	p := itemPage{items: sel}
+	p.items = sel
 	if n := int(q.GetLast()); n > 0 && len(sel) > n {
 		byOrd := slices.SortedFunc(slices.Values(sel), func(a, b thread.Item) int { return cmp.Compare(a.Ordinal, b.Ordinal) })
 		keep := byOrd[len(byOrd)-n:]
 		if hasSince {
 			keep, p.more = byOrd[:n], true
+		} else {
+			earlier = true
 		}
 		lo, hi := keep[0].Ordinal, keep[len(keep)-1].Ordinal
 		p.items = slices.DeleteFunc(slices.Clone(sel), func(it thread.Item) bool { return it.Ordinal < lo || it.Ordinal > hi })
 	}
 	p.nextSince = nextSince(p.items, q.GetSince())
+	if earlier && len(p.items) > 0 {
+		p.before = slices.MinFunc(p.items, func(a, b thread.Item) int { return cmp.Compare(a.Ordinal, b.Ordinal) }).ID
+	}
 	return p, nil
 }
 
@@ -69,9 +91,9 @@ func nextSince(items []thread.Item, since string) string {
 	return since
 }
 
-// sinceOrdinal reads a since: the ordinal of the item with that id, else the number
+// itemOrdinal reads a since or a before: the ordinal of the item with that id, else the number
 // itself ("5" or "#5"). ok is false for "".
-func sinceOrdinal(items []thread.Item, since string) (ord int64, ok bool, err error) {
+func itemOrdinal(items []thread.Item, since string) (ord int64, ok bool, err error) {
 	if since == "" {
 		return 0, false, nil
 	}
@@ -107,7 +129,7 @@ func roleMatches(role v1.ThreadItemRole, it thread.Item) bool {
 
 // pageToProto maps a page.
 func pageToProto(id string, p itemPage) *v1.ThreadItemsPage {
-	out := &v1.ThreadItemsPage{ThreadId: id, NextSince: p.nextSince, More: p.more, Items: make([]*v1.ThreadItem, len(p.items))}
+	out := &v1.ThreadItemsPage{ThreadId: id, NextSince: p.nextSince, More: p.more, Before: p.before, Items: make([]*v1.ThreadItem, len(p.items))}
 	for i, it := range p.items {
 		out.Items[i] = itemToProto(it)
 	}

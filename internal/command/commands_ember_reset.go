@@ -94,7 +94,7 @@ func registerEmberReset(r *Registry, store EmberBackend) error {
 			NoPalette:   true, NoKeybinding: true, ReadOnly: true,
 			Args: []ArgSpec{
 				{Name: "id", Type: String, Required: true, Description: "Previous chat id"},
-				{Name: "after", Type: Int, Description: "Go on after a page: its next"},
+				{Name: "after", Type: String, Description: "Go on after a page: its next"},
 			},
 			Run: window(false, func(ctx context.Context, c Context, a Args) (Result, error) {
 				return withRead[pageapi.EmberArchivePage](ctx, r, c, "ember.archive.read", a, Result{}, nil)

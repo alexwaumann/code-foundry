@@ -179,7 +179,7 @@ function reviewTaskAction(label: string, p: PrInit, extra: Record<string, string
 function reviewActions(p: PrInit, st: { latest: string; tookBy: string }, onlyOpen: boolean): [string, MockNotificationAction[]] {
   if (onlyOpen) return [st.tookBy, [openAction(p)]];
   if (st.latest !== "") return [st.latest, [openAction(p), reviewTaskAction("Re-review in same thread", p, { thread: st.latest })]];
-  return ["", [openAction(p), reviewTaskAction("Review in new thread", p, { "no-clone": "true" })]];
+  return ["", [openAction(p), reviewTaskAction("Review in new thread", p, { clone: "false" })]];
 }
 
 function reviewRequestedPost(p: PrInit, input: GhNotifyInput): PostInput {

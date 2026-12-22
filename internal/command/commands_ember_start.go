@@ -57,7 +57,7 @@ func emberTaskStart(r *Registry, d EmberDeps) Command {
 			{Name: "parent", Type: String, ID: EmberTaskID, Description: "The top-level task a new task is part of"},
 			taskRequestArg,
 			{Name: "brief", Type: String, Description: "What the worker is for, at most 500 characters"},
-			{Name: "labels", Type: String, Description: "More comma-separated labels (ember and the task id are always set)"},
+			{Name: "labels", Type: String, Repeatable: true, Description: "More labels (ember and the task id are always set)"},
 			{Name: "budget", Type: String, Description: "The worker's spending limit in USD, e.g. 2.00"},
 			{Name: "base", Type: String, Description: "Ref the new worktree branches from (default: the default branch; a branch name means origin's copy, fetched, unless the local branch is ahead of it; the local branch with projects.base_from_origin off)"},
 			{Name: "new-worktree", Type: Bool, Default: "true", Description: "Start the worker in a new worktree (default on; false runs the worker in the project's checkout with no worktree or branch: a lead, or a research task that touches nothing)"},
@@ -94,7 +94,7 @@ func emberTaskStart(r *Registry, d EmberDeps) Command {
 			}
 			raw := map[string]string{
 				"project": a.String("project"), "name": p.title, "prompt": a.String("prompt"), "created-by": creator,
-				"labels": strings.Join(emberLabels(p.id, a.String("labels")), ","), "notify": "true", "notify-repeat": "true", "key": p.id,
+				"labels": strings.Join(emberLabels(p.id, splitList(a.String("labels"))), ","), "notify": "true", "notify-repeat": "true", "key": p.id,
 			}
 			for _, name := range []string{"brief", "budget", "base"} {
 				if v := a.String(name); v != "" {
@@ -188,9 +188,9 @@ func startPiece(d EmberDeps, a Args) (startedPiece, error) {
 
 // emberLabels are a worker's labels: ember, the task id, then extra (comma-separated),
 // without repeats.
-func emberLabels(taskID, extra string) []string {
+func emberLabels(taskID string, extra []string) []string {
 	out := []string{"ember", taskID}
-	for _, l := range splitList(extra) {
+	for _, l := range extra {
 		if !slices.Contains(out, l) {
 			out = append(out, l)
 		}

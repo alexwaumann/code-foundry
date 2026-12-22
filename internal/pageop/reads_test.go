@@ -39,7 +39,7 @@ func TestWrongArguments(t *testing.T) {
 		"pr.reviewers": {`{"repo":"o/r"}`, `{"repo":"o/r","number":7,"query":"` + strings.Repeat("a", 257) + `"}`},
 		"pr.diff": {
 			`{"repo":"o/r","number":7}`, `{"repo":"o/r","number":7,"headSha":"HEAD"}`, at(`,"path":"x"`), at(`,"baseSha":"main"`), at(`,"baseSha":"abc1234"`),
-			at(`,"part":-1`), at(`,"part":1`), at(`,"part":4,"etag":"` + revision + `"`), at(`,"etag":"` + revision + `"`), at(`,"part":1,"etag":"x"`),
+			at(`,"offset":-1`), at(`,"offset":1`), at(`,"offset":4194304,"etag":"` + revision + `"`), at(`,"etag":"` + revision + `"`), at(`,"offset":1,"etag":"x"`),
 		},
 		"pr.file": {
 			at(``), at(`,"path":""`), at(`,"path":"/absolute"`), at(`,"path":"../escape"`), at(`,"path":"a/../b"`), at(`,"path":"."`),
@@ -87,7 +87,7 @@ func TestWrongArguments(t *testing.T) {
 		"theme.check":        {`{"id":""}`},
 		"notification.list":  {`{"closed":true}`, `{"closed":-1}`, `{"closed":501}`},
 		"notification.get":   {`{}`, `{"id":" "}`},
-		"skill.search":       {`{"limit":0}`, `{"limit":501}`, `{"offset":-1}`, `{"kind":"SKILL_KIND_PLUGIN"}`, `{"tier":"public"}`},
+		"skill.search":       {`{"limit":0}`, `{"limit":501}`, `{"after":"50"}`, `{"after":"0.x"}`, `{"kind":"SKILL_KIND_PLUGIN"}`, `{"tier":"public"}`},
 		"plugin.get":         {`{}`, `{"name":" "}`},
 		"plugin.logs":        {`{}`, `{"name":"a","limit":0}`, `{"name":"a","limit":1001}`, `{"name":"a","before":0}`},
 		"plugin.environment": {`{"plugin":"a"}`},
@@ -132,9 +132,9 @@ func TestDiffParts(t *testing.T) {
 	d.Gh = github
 	m := manager(t, d)
 	type result = pageapi.DiffPart
-	read := func(n int, revision string) (out result, err error) {
-		args := map[string]any{"repo": "O/R", "number": 7, "headSha": strings.ToUpper(head), "part": n}
-		if n > 0 {
+	read := func(offset int, revision string) (out result, err error) {
+		args := map[string]any{"repo": "O/R", "number": 7, "headSha": strings.ToUpper(head), "offset": offset}
+		if offset > 0 {
 			args["etag"] = revision
 		}
 		raw, _ := json.Marshal(args)
@@ -148,9 +148,10 @@ func TestDiffParts(t *testing.T) {
 	}
 	var whole strings.Builder
 	var revision string
+	next := 0
 	for n := range 4 {
-		got, err := read(n, revision)
-		if err != nil || !got.Truncated || got.More != (n < 3) || got.HeadSHA != head || got.BaseSHA != github.patch.BaseSha || len(got.Etag) != 64 {
+		got, err := read(next, revision)
+		if err != nil || !got.Truncated || got.Size != len(github.patch.Diff) || (got.Next > 0) != (n < 3) || got.HeadSHA != head || got.BaseSHA != github.patch.BaseSha || len(got.Etag) != 64 {
 			t.Fatalf("part %d: %.200v %v", n, got, err)
 		}
 		// A part of text is text, and one whose escapes would make it too long has its bytes.
@@ -158,7 +159,11 @@ func TestDiffParts(t *testing.T) {
 			t.Fatalf("part %d: text %v", n, got.Text != nil)
 		}
 		whole.WriteString(patchText(got))
-		revision = got.Etag
+		if revision = got.Etag; got.Next > 0 {
+			if next = got.Next; next != whole.Len() {
+				t.Fatalf("part %d: next %d after %d bytes", n, next, whole.Len())
+			}
+		}
 	}
 	if whole.String() != github.patch.Diff {
 		t.Fatal("the parts are not the patch")
@@ -181,10 +186,13 @@ func TestDiffParts(t *testing.T) {
 		before := github.patch
 		github.patch = proto.CloneOf(before)
 		change(github.patch)
-		if _, err := read(3, revision); plugin.ReadErrorCode(err) != pageapi.Changed {
+		if _, err := read(next, revision); plugin.ReadErrorCode(err) != pageapi.Changed {
 			t.Errorf("%s: %v", name, err)
 		}
 		github.patch = before
+	}
+	if _, err := read(len(github.patch.Diff)+1, revision); plugin.ReadErrorCode(err) != pageapi.Invalid {
+		t.Errorf("past the end: %v", err)
 	}
 	github.head = strings.Repeat("e", 40)
 	if _, err := read(0, ""); plugin.ReadErrorCode(err) != pageapi.Changed {
@@ -200,7 +208,7 @@ func TestDiffOfAMovedBase(t *testing.T) {
 		return &v1.GetPullRequestDiffResponse{HeadSha: head, BaseSha: base, Diff: "patch on " + base[:1]}
 	}
 	at := func(more string) string { return `{"repo":"o/r","number":7,"headSha":"` + head + `"` + more + `}` }
-	onC, onD := at(`,"baseSha":"`+strings.ToUpper(baseC)+`"`), at(`,"part":0,"baseSha":"`+baseD+`"`)
+	onC, onD := at(`,"baseSha":"`+strings.ToUpper(baseC)+`"`), at(`,"offset":0,"baseSha":"`+baseD+`"`)
 	for name, tc := range map[string]struct {
 		prefetched, read string
 		moves            bool
@@ -246,7 +254,7 @@ func TestDiffOfAMovedBase(t *testing.T) {
 	d := deps()
 	d.Gh = github
 	m := manager(t, d)
-	for _, raw := range []string{onC, onD, at(`,"part":1,"etag":"` + strings.Repeat("f", 64) + `","baseSha":"` + baseC + `"`)} {
+	for _, raw := range []string{onC, onD, at(`,"offset":1,"etag":"` + strings.Repeat("f", 64) + `","baseSha":"` + baseC + `"`)} {
 		if got := m.ReadArtifactResource(t.Context(), "pr.diff", raw); plugin.ReadErrorCode(got.Err) != pageapi.Changed || !strings.Contains(got.Err.Error(), "base changed") {
 			t.Errorf("%s: %s %v", raw, got.Data, got.Err)
 		}
@@ -263,16 +271,17 @@ func TestThreadListFilter(t *testing.T) {
 	for raw, want := range map[string]thread.ListOptions{
 		`{}`: {Limit: 50},
 		// A page's "All".
-		`{"status":"","state":"","project":"","workspace":"","label":"","ids":[],"createdBy":""}`: {Limit: 50, IDs: []string{}},
-		`{"archived":true,"status":"attention","state":"closing","project":" p-1 ","workspace":" w-1 ","label":"a, ,b ","limit":3}`: {
+		`{"status":"","state":"","project":"","workspace":"","archived":"","resident":"","labels":[],"ids":[],"createdBy":""}`: {Limit: 50, IDs: []string{}, Labels: []string{}},
+		`{"archived":"include","status":"attention","state":"closing","project":" p-1 ","workspace":" w-1 ","labels":["a","b"],"sidebar":false,"limit":3}`: {
 			IncludeArchived: true, Status: thread.StatusNeedsAttention, State: thread.StateClosing,
-			Project: "p-1", Workspace: "w-1", Labels: []string{"a", "b"}, Limit: 3,
+			Project: "p-1", Workspace: "w-1", Labels: []string{"a", "b"}, Sidebar: &no, Limit: 3,
 		},
-		`{"ids":["s-1","s-2"],"onlyArchived":true,"snoozed":false,"pinned":true,"sidebar":true,"createdBy":" user ","descendantsOf":" s-3 ","plugin":"*","resident":true}`: {
-			IDs: []string{"s-1", "s-2"}, OnlyArchived: true, Snoozed: &no, Pinned: &yes, Sidebar: true, CreatedBy: thread.CreatedByUser, DescendantsOf: "s-3",
+		`{"ids":["s-1","s-2"],"archived":"only","snoozed":false,"pinned":true,"sidebar":true,"createdBy":" user ","descendantsOf":" s-3 ","plugin":"*","resident":"include"}`: {
+			IDs: []string{"s-1", "s-2"}, OnlyArchived: true, Snoozed: &no, Pinned: &yes, Sidebar: &yes, CreatedBy: thread.CreatedByUser, DescendantsOf: "s-3",
 			Owner: "plugin:", IncludeResident: true, Limit: 50,
 		},
-		`{"plugin":"ci"}`: {Owner: "plugin:ci", Limit: 50},
+		`{"plugin":"ci"}`:     {Owner: "plugin:ci", Limit: 50},
+		`{"resident":"only"}`: {OnlyResident: true, Limit: 50},
 	} {
 		if got := m.ReadArtifactResource(t.Context(), "thread.list", raw); got.Err != nil || string(got.Data) != `{"items":[],"more":false,"total":0,"depths":[]}` {
 			t.Errorf("%s: %s %v", raw, got.Data, got.Err)

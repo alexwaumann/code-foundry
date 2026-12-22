@@ -412,7 +412,7 @@ func (h *Thread) ReadAttachment(ctx context.Context, req *connect.Request[v1.Rea
 // listOptionsFromProto maps ListThreadsRequest.filter to the store's options.
 func listOptionsFromProto(f *v1.ThreadFilter) thread.ListOptions {
 	return thread.ListOptions{
-		All: f.GetAll(), IncludeArchived: f.GetIncludeArchived(),
+		All: f.GetAll(), IncludeArchived: f.GetIncludeArchived(), OnlyArchived: f.GetOnlyArchived(),
 		Status: thread.Status(f.GetStatus()), State: thread.State(f.GetState()),
 		Project: f.GetProject(), Workspace: f.GetWorkspace(), CreatedBy: f.GetCreatedBy(), Labels: f.GetLabels(),
 		Owner: f.GetOwner(), Limit: int(f.GetLimit()), DescendantsOf: f.GetDescendantsOf(),

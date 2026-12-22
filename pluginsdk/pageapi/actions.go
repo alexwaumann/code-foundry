@@ -141,13 +141,13 @@ func (ActionRunState) Values() []string {
 type ActionRunOutputArgs struct {
 	ActionRunTarget
 	Limit  int `json:"limit,omitempty" min:"1" doc:"At most this many bytes. 16384 if left out, 65536 at most."`
-	Before int `json:"before,omitempty" min:"1" doc:"Only what was printed before this position: the start of what you have, to read further back. Without it you get the newest."`
+	Before int `json:"before,omitempty" min:"1" doc:"before of a part: what was printed before it. Without it you get the newest."`
 }
 
 // ActionRunText is action.run.output's result.
 type ActionRunText struct {
-	Text  string `json:"text" doc:"stdout and stderr together, as printed, with the escape codes for colors if the command writes them to a file. It can be \"\"."`
-	Start int    `json:"start" doc:"Where text begins, in bytes since the run started. While it is more than first, read the part before it with before."`
-	End   int    `json:"end" doc:"Where it ends. It moves with everything that the run prints."`
-	First int    `json:"first" doc:"The oldest position that the app still has: the last 64 KiB are kept."`
+	Text   string `json:"text" doc:"stdout and stderr together, as printed, with the escape codes for colors if the command writes them to a file. It can be \"\"."`
+	Start  int    `json:"start" doc:"Where text begins, in bytes since the run started."`
+	End    int    `json:"end" doc:"Where it ends. It moves with everything that the run prints."`
+	Before int    `json:"before,omitempty" doc:"The app has output before this: give it as before to read it. Left out when it has none, which is also when start is not 0 and the output before it is gone: the last 64 KiB are kept."`
 }

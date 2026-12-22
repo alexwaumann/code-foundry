@@ -212,7 +212,7 @@ func registerEmberTasks(r *Registry, d EmberDeps) error {
 			Description:  "List Ember's open tasks (todo, doing, blocked), one line each with its worker's progress; --all adds done and cancelled ones.",
 			Category:     emberCategory,
 			NoKeybinding: true,
-			Args:         []ArgSpec{{Name: "all", Type: Bool, Description: "Also done and cancelled tasks"}},
+			Args:         []ArgSpec{{Name: "all", Type: Bool, Description: "Every task, done and cancelled ones too"}},
 			Run: func(_ context.Context, _ Context, a Args) (Result, error) {
 				var list []ember.Task
 				for _, t := range d.Ember.Snapshot().Tasks {

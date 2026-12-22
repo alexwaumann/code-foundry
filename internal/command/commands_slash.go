@@ -39,7 +39,7 @@ func RegisterSlash(r *Registry, b SlashBackend) error {
 		ReadOnly:  true,
 		Title:     "Show Thread Slash Commands",
 		Description: "Print the slash commands a running thread offers: Claude's own list (skills, user and project commands, plugin skills, " +
-			"built-ins), minus the ones the app replaces or that mean nothing outside Claude's terminal.",
+			"built-ins), minus those the app replaces or that only a terminal has use for.",
 		Category:     "Thread",
 		NoKeybinding: true,
 		Args:         []ArgSpec{{Name: "id", Type: String, Required: true, Positional: true, Context: ContextThread, ID: ThreadID, Description: "Thread id" + IDHelp}},

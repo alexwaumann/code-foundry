@@ -17,7 +17,7 @@ result's `data` is the action's own, often null.
 | Action | Args |
 |---|---|
 | `cf.invoke("pr.merge")` (asks first) | `repo` owner/name, `number`, `method` merge, squash or rebase, `headSha` (needed) the commit whose checks the user sees: in a detail the `headSha` of its commit part, never of its summary; in a list that of the row; `deleteBranch` (open pull requests based on the branch move to the merged one's base first) |
-| `cf.invoke("pr.auto-merge")` (asks first) | `repo`, `number`, `method`, `headSha` as for a merge; or `off` true |
+| `cf.invoke("pr.auto-merge")` (asks first) | `repo`, `number`, `method`, `headSha` as for a merge; or `on` false alone |
 | `cf.invoke("pr.review")` | `repo`, `number`, `verdict` approve, comment or request-changes, `body`, `headSha` as for a merge |
 | `cf.invoke("pr.comment")` | `repo`, `number`, `body` |
 | `cf.invoke("pr.ready")`, `cf.invoke("pr.draft")`, `cf.invoke("pr.reopen")`, `cf.invoke("pr.close")` (asks first), `cf.invoke("pr.refresh")` | `repo`, `number` |

@@ -100,7 +100,7 @@ func threadReads() []pageReadCase {
 	return []pageReadCase{
 		{op: "thread.list", name: "full", args: `{"ids":["` + lead.ID + `","` + tabThread + `"]}`, watch: true, set: threads},
 		{op: "thread.list", name: "none", args: `{"status":"busy"}`, watch: true, set: threads},
-		{op: "thread.list", name: "tree", args: `{"descendantsOf":"` + lead.ID + `","archived":true,"plugin":"*","resident":true}`, watch: true, set: threads},
+		{op: "thread.list", name: "tree", args: `{"descendantsOf":"` + lead.ID + `","archived":"include","plugin":"*","resident":"include"}`, watch: true, set: threads},
 		{op: "thread.get", name: "full", args: `{` + id + `}`, plugin: `{}`, inThread: true, set: threads},
 		{op: "thread.pending", name: "all", args: `{}`, watch: true, set: items},
 		{op: "thread.pending", name: "none", args: `{"id":"` + lead.ID + `"}`, watch: true, set: items},

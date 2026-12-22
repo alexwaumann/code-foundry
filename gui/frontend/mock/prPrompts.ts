@@ -272,7 +272,7 @@ export interface PrTaskOptions {
   followUp?: boolean;
   checkout?: PrCheckout;
   offHead?: boolean;
-  /** A new review-request thread with no project, so no checkout (pr.task --no-clone). */
+  /** A new review-request thread with no project, so no checkout (pr.task --clone=false). */
   noCheckout?: boolean;
   forwardedFrom?: string;
   forwardedByUser?: boolean;

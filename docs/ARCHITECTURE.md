@@ -941,7 +941,7 @@ reason, so the layout glue closes the thread's tabs first (§14). A snooze remov
   its id; threads from before the index are backfilled at startup in the background.
   `ThreadService.Search` (`thread.search`): smart case, all words, names only under three
   characters; the user's threads by default (the sidebar's, archived included), wider with
-  include flags; a hit goes to the oldest thread in scope holding the item; at most the
+  `include`, or only what it leaves out with `only`; a hit goes to the oldest thread in scope holding the item; at most the
   5,000 most recently indexed matches are read (`docs/notes/search-3-index.md`).
 * **Hidden children** (`sidebar.go`): a thread another thread created is its creator's to
   manage and is not shown in the sidebar while its creator exists (removed, not
@@ -1019,7 +1019,7 @@ with an `IDKind` (thread, action run, subscription, terminal) takes a unique suf
 the id, resolved by `Invoke` through the lister its domain registered; `thread.list`
 chooses its threads with the read of the same name (`ThreadFilter`) and asks the daemon's
 list (`ListThreadsRequest.filter`) only for the removed ones; `thread.new --key` is
-idempotent (`thread_requests`); `thread.read` pages items; `thread.send --wait` and
+idempotent (`thread_requests`); `thread.read` pages items both ways; `thread.send --wait` and
 `thread.wait --after` wait for the turn after a message, and a plain `thread.wait` for
 the turn after the thread's latest message (`docs/notes/send-ordinal-wait-after.md`). `code-foundry guide` (a local
 verb, like `--help`) prints a Markdown guide for agents generated from `CommandService.List`
@@ -2515,6 +2515,17 @@ after it needs the next major version.
   both ways, as a conversation is from its end back and from an item on, has `before` and `after`
   in place of `more` and `next`: each is there when there are more at its end, and the call takes
   it under the same name. One blob that was cut by its size says `truncated`.
+* **There is one way to read on** (`paging`), and what an answer gives is what the next call takes.
+  A list goes on with a text, `next` as `after`: a cursor that nobody computes, since a number would
+  skip or repeat an entry once the list changed. Where the order can change between two pages
+  (`skill.search`, `file.infer`), the cursor also knows the last entry, and the call is refused as
+  `changed` when that one is at another place. One text or file goes on with a number, `next` as
+  `offset`, and with the `etag` where it could be another one by then (`pr.diff`, `file.read`).
+  Output that is read from its end back (`action.run.output`, `terminal.text`) says `before` while
+  there is something earlier. All of these are left out where nothing follows, so that a loop
+  ends. What to go on from later, when something new has come, is another thing and has another
+  name: `mark` (`thread.read`, `file.read`), which is there at the end too. A list without `next`
+  has no pages: it says `more`, and who wants more gives a larger `limit` or asks for less.
 * **A result that is one list has it in `items`** (`list-named`), also a list that is always whole:
   who can go through one of them can go through each, and it stays so when one is cut short
   later. It is an object, never a bare list (`list-bare`), since an array can gain nothing, not even
@@ -2528,6 +2539,16 @@ after it needs the next major version.
   a call without the flag toggles, where a verb toggles at all. So one yes/no is one flag, never two
   for its two sides (`flag-pair`): with `--close` beside `--open`, nobody can guess what
   `--open=false` does.
+* **A yes/no is named for its yes** (`flag-negative`): `--on=false`, `--clone=false` and
+  `--requested=false`, not `--off`, `--no-clone` or `--withdraw`. `--no-project` beside `--project`
+  is another matter: it chooses none, where the other names one.
+* **A filter means one thing in every list** (`filter`). A yes/no asks what its name asks: `pinned`,
+  `snoozed` and `sidebar` give with true only those that are, with false only the others, and without
+  it both. What a list leaves out by itself is no yes/no, since true reads as "these too" and as "only
+  these", and a wrong guess was a wrong answer and no error: `archived`, `resident` and the like take
+  `include` or `only` (`pageapi.Inclusion`). `all` leaves nothing out. Several of something are a
+  list (`labels`), on a command line a flag that is given more than once or with commas between. An
+  empty list is `""` where one is set, and no word stands for it (`empty-word`).
 * **The thing acted on comes first**, then what is done to it: `space rename <space> <name>`
   (`thing-first`). A thread's verbs take theirs as `--id`, since it is mostly the caller's own.
 * **What a verb starts, another verb ends** (`thread.snooze`, `thread.unsnooze`), and one alone: no
@@ -2603,4 +2624,4 @@ after it needs the next major version.
 
 The checker sees what is declared. Three things it cannot: the values that a `when` fact or a wake's
 payload gets at runtime, a default that is only in an operation's doc if it is no number, and
-whether what is compared with what (`next`, `etag`) is used as its name says.
+whether what is given back (`next`, `etag`) is used as its name says.

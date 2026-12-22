@@ -112,7 +112,8 @@ export function actionRunOutput(world: World, a: Args<"action.run.output">): Act
   // From the start of a line, if one starts in what there is.
   const line = cut ? part.indexOf(10) + 1 : 0;
   if (line < part.length) part = part.subarray(line);
-  return { text: part.toString(), start: end - part.length, end, first };
+  const start = end - part.length;
+  return { text: part.toString(), start, end, ...(start > first && { before: start }) };
 }
 
 // ---- Terminals ------------------------------------------------------------------
@@ -152,7 +153,7 @@ export function terminalText(world: World, a: Args<"terminal.text">): TerminalRo
   const total = Math.max(rows.length, t.rows), end = Math.min(a.before ?? total, total), start = Math.max(end - Math.min(a.rows ?? t.rows, 5000), 0);
   const shown = rows.slice(start, end);
   const text = shown.map((r, i) => (a.unwrap && r.wrapped && i > 0 ? "" : i > 0 ? "\n" : "") + (a.unwrap && shown[i + 1]?.wrapped ? r.text : r.text.trimEnd())).join("");
-  return { text: text.replace(/\n+$/, ""), start, end, total };
+  return { text: text.replace(/\n+$/, ""), start, end, ...(start > 0 && { before: start }), total };
 }
 
 /**
@@ -204,7 +205,7 @@ function operation(world: World, id: string): GitOpMessage {
 export const gitOperationGet = (world: World, a: Args<"git.operation.get">) => gitOp(operation(world, a.id));
 
 /** The mock's operations have their whole output when they end, and none before. */
-export const gitOperationOutput = (world: World, a: Args<"git.operation.output">): GitOperationLog => ({ text: operation(world, a.id).output });
+export const gitOperationOutput = (world: World, a: Args<"git.operation.output">): GitOperationLog => ({ text: operation(world, a.id).output, truncated: false });
 
 // ---- Editors --------------------------------------------------------------------
 

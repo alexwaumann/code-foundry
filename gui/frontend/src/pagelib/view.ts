@@ -139,7 +139,7 @@ export interface Snapshot<Model = ViewContext, Location = ViewLocation> {
 }
 
 type ReviewArgs = { headSha: string } & ({ verdict: "approve"; body?: string } | { verdict: "comment" | "request-changes"; body: string });
-type AutoMergeArgs = { off: true } | { off?: false; method: MergeMethod; headSha: string };
+type AutoMergeArgs = { on: false } | { on?: true; method: MergeMethod; headSha: string };
 
 export type SurfaceTarget =
   | { surface: string; item?: never; repo?: never; number?: never }

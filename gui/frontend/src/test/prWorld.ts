@@ -765,7 +765,7 @@ class PrWorld {
       return { message: taskMessage(n, index, checked), resultJson: "" };
     });
     h.set("pr.auto-merge", async (inv) => {
-      const off = inv.args.off === "true";
+      const off = inv.args.on === "false";
       if (off) await this.gate("pr.auto-merge");
       const [slug, n, d] = this.target(inv);
       const method = inv.args.method as PullRequestDetailView["autoMergeMethod"];

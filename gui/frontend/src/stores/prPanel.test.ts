@@ -243,7 +243,7 @@ describe("submitReview", () => {
 });
 
 describe("setAutoMerge", () => {
-  it("runs pr.auto-merge with the method and the head, or --off; it never sets the default (a pick does)", async () => {
+  it("runs pr.auto-merge with the method and the head, or --on=false; it never sets the default (a pick does)", async () => {
     const ref = { slug: "Acme/Repo", number: 5 };
     getPullRequestDetail.mockResolvedValue(view("d"));
     invokeCommand.mockRejectedValueOnce(new ConnectError("failed precondition: the head moved", Code.FailedPrecondition));
@@ -255,7 +255,7 @@ describe("setAutoMerge", () => {
 
     invokeCommand.mockResolvedValueOnce({ message: "Auto-merge off for #5", resultJson: "{}" });
     await expect(setAutoMerge(ref, null, "")).resolves.toBe(true);
-    expect(invokeCommand).toHaveBeenLastCalledWith("pr.auto-merge", expect.anything(), { repo: "Acme/Repo", number: "5", off: "true" });
+    expect(invokeCommand).toHaveBeenLastCalledWith("pr.auto-merge", expect.anything(), { repo: "Acme/Repo", number: "5", on: "false" });
     expect(useMergeDefaultsStore.getState().bySlug).toEqual({});
     getPullRequestDetail.mockReset();
   });

@@ -64,7 +64,10 @@ func TestFilterThreads(t *testing.T) {
 		{name: "neither", of: more, o: ListOptions{Snoozed: &no}, want: []string{"s-pinned"}},
 		{name: "pinned", of: more, o: ListOptions{Pinned: &yes}, want: []string{"s-pinned"}},
 		{name: "not pinned", of: more, o: ListOptions{Pinned: &no}, want: []string{"s-snoozed", "s-saved"}},
-		{name: "in the sidebar", of: more, o: ListOptions{Sidebar: true}, want: []string{"s-pinned", "s-snoozed"}},
+		{name: "in the sidebar", of: more, o: ListOptions{Sidebar: &yes}, want: []string{"s-pinned", "s-snoozed"}},
+		{name: "not in the sidebar", of: more, o: ListOptions{Sidebar: &no}, want: []string{"s-saved"}},
+		{name: "only resident", of: more, o: ListOptions{OnlyResident: true}, want: []string{"s-resident"}},
+		{name: "resident too", of: more, o: ListOptions{IncludeResident: true, Limit: 1}, want: []string{"s-pinned"}},
 		{name: "filters combine", o: ListOptions{Project: "r1", Labels: []string{"api"}, Status: StatusNeedsAttention}, want: []string{"s-c"}},
 	}
 	for _, tt := range tests {

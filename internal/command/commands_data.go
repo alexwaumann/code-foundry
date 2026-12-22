@@ -65,7 +65,7 @@ func RegisterData(r *Registry, b DataBackend) error {
 				"and whether it can be watched. With a resource's name, say what each argument is; with --paths also the fields that --select can name.",
 			Args: []ArgSpec{
 				{Name: "resource", Type: String, Positional: true, Description: "Only this one"},
-				{Name: "paths", Type: Bool, Description: "Also the fields that --select can name"},
+				{Name: "paths", Type: Bool, Description: "Name the fields of each that --select can name"},
 			},
 			Run: func(_ context.Context, _ Context, a Args) (Result, error) {
 				ops := pageapi.Resources()

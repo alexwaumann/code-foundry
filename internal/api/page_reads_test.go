@@ -175,7 +175,7 @@ func pageReads() []pageReadCase {
 			detail(p)
 			p.gh.SetPullRequestDiff("o/r", 7, gh.PullRequestDiff{HeadSHA: readHead, BaseSHA: readBase, Diff: "diff --git a/a b/a\n-<a>\n+é\n", FetchedAt: readAt})
 		}},
-		{op: "pr.diff", name: "empty", args: at(`,"part":0`), set: func(p *operationPages) {
+		{op: "pr.diff", name: "empty", args: at(`,"offset":0`), set: func(p *operationPages) {
 			detail(p)
 			p.gh.SetPullRequestDiff("o/r", 7, gh.PullRequestDiff{HeadSHA: readHead, BaseSHA: readBase, Truncated: true})
 		}},

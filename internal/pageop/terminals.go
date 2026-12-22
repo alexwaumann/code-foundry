@@ -108,7 +108,7 @@ func (p terminalText) Read(ctx context.Context, a pageapi.TerminalTextArgs) (pag
 	if err != nil {
 		return pageapi.TerminalRows{}, terminalError(err)
 	}
-	return pageapi.TerminalRows{Text: t.Text, Start: t.Start, End: t.End, Total: t.Total}, nil
+	return pageapi.TerminalRows{Text: t.Text, Start: t.Start, End: t.End, Before: t.Start, Total: t.Total}, nil
 }
 
 func (p terminalText) Changes(a pageapi.TerminalTextArgs) []plugin.Change {

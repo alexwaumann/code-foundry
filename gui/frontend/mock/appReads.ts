@@ -12,6 +12,7 @@ import { GetUpdateStatusResponseSchema } from "../src/gen/codefoundry/v1/update_
 import { daemonVersionJson } from "./daemonCommands";
 import { CommandError } from "./errors";
 import { CAPABILITIES } from "./gen";
+import { afterItem, cursor, moved } from "./gitCompare";
 import { goQuote } from "./invoke";
 import { pageReadFailed, pageReadRefused } from "./pageReadFailed";
 import { MAX_CLOSED_PAGE } from "./notifications";
@@ -271,13 +272,16 @@ export const appReads: Record<string, (read: { world: World; args: Args }) => un
   },
   "skill.search": ({ world, args }) => {
     if (args.tier === "public") throw pageReadRefused("a search is for the tier enterprise or community, or for all of them without one");
-    const offset = Number(args.offset ?? 0);
-    const { entries, total } = message(SearchSkillsResponseSchema, world.skills.search(create(SearchSkillsRequestSchema, {
-      query: word(args.query), kind: parsePublic(SkillKindSchema, word(args.kind)) ?? 0, tier: parsePublic(SkillTierSchema, word(args.tier)) ?? 0,
-      limit: limited(args.limit, 50, 500), offset,
+    const after = word(args.after), { start } = cursor(after), limit = limited(args.limit, 50, 500);
+    const search = (offset: number, limit: number) => message(SearchSkillsResponseSchema, world.skills.search(create(SearchSkillsRequestSchema, {
+      query: word(args.query), kind: parsePublic(SkillKindSchema, word(args.kind)) ?? 0, tier: parsePublic(SkillTierSchema, word(args.tier)) ?? 0, limit, offset,
     })));
-    const items = list(entries).map((e) => renamed(e, "lastUpdated", "updatedAt"));
-    return { items, more: offset + items.length < Number(total), total };
+    const next = (at: number, e: Json | undefined) => afterItem(at, ...[e?.registry, e?.kind, e?.path, e?.name].map(word));
+    if (start && next(start, list(search(start - 1, 1).entries)[0]) !== after) throw moved();
+    const { entries, total } = search(start, limit);
+    const items = list(entries).map((e) => renamed(e, "lastUpdated", "updatedAt")), at = start + items.length;
+    const more = items.length > 0 && at < Number(total);
+    return { items, more, ...(more && { next: next(at, items.at(-1)) }), total };
   },
 
   "plugin.list": ({ world }) => plugins(world),

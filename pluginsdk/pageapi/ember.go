@@ -471,14 +471,14 @@ type EmberArchive struct {
 // EmberArchiveArgs are ember.archive.read's.
 type EmberArchiveArgs struct {
 	ID    string `json:"id" doc:"As ember.archive.list gives it."`
-	After int    `json:"after,omitempty" min:"0" doc:"next of the page before."`
+	After string `json:"after,omitempty" doc:"next of the page before."`
 }
 
 // EmberArchivePage is ember.archive.read's result.
 type EmberArchivePage struct {
 	Items []EmberArchivedMessage `json:"items"`
 	More  bool                   `json:"more" doc:"There are later messages."`
-	Next  int                    `json:"next,omitempty" doc:"Give it as after for them. Left out on the last page."`
+	Next  string                 `json:"next,omitempty" doc:"Give it as after for them. Left out on the last page."`
 }
 
 // EmberArchivedMessage is a message of such a chat.

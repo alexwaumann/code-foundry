@@ -15,7 +15,7 @@ import { inspectReset } from "./emberReset";
 import { CommandError } from "./errors";
 import { pageRefused, cleanAbs } from "./fsRules";
 import { HOME } from "./filesystem";
-import { CHANGES, resolved, sideOf } from "./gitCompare";
+import { CHANGES, cursor, resolved, sideOf } from "./gitCompare";
 import { goQuote } from "./invoke";
 import { pageReadFailed, pageReadRefused } from "./pageReadFailed";
 import { registerReads } from "./readRegistry";
@@ -158,11 +158,12 @@ export const ownReads: Readonly<Record<string, Answer>> = {
   "ember.archive.list": ({ world }) => ({ items: world.ember.archives.map(({ id, atMs, rows }) => ({ id, at: new Date(atMs).toISOString(), messages: rows.length })) }),
   "ember.archive.read": ({ world, args }) => {
     if (!text(args.id)) throw pageReadRefused("expected an archive's id");
-    const rows = world.ember.archives.find((a) => a.id === args.id)?.rows, offset = Number(args.after ?? 0);
+    const rows = world.ember.archives.find((a) => a.id === args.id)?.rows, { start: offset, id: of } = cursor(text(args.after));
     if (!rows) throw new ConnectError("invalid archive id", Code.InvalidArgument);
-    if (offset >= rows.length) throw new ConnectError("invalid chat offset", Code.InvalidArgument);
+    if (of !== undefined && of !== args.id) throw pageReadRefused("after is not the next of an earlier page");
+    if (offset && offset >= rows.length) throw new ConnectError("invalid chat offset", Code.InvalidArgument);
     const next = offset + 50 < rows.length ? offset + 50 : 0;
-    return { items: rows.slice(offset, offset + 50).map(({ atMs, user, text }) => ({ at: new Date(atMs).toISOString(), user, text })), more: next > 0, ...(next && { next }) };
+    return { items: rows.slice(offset, offset + 50).map(({ atMs, user, text }) => ({ at: new Date(atMs).toISOString(), user, text })), more: next > 0, ...(next && { next: `${String(next)}.${text(args.id)}` }) };
   },
   "ember.reset.review": ({ world }) => inspectReset(world).review,
 

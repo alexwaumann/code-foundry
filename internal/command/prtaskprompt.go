@@ -27,7 +27,7 @@ type PRTaskOptions struct {
 	// (a fork's pull request with no worktree on it).
 	OffHead bool
 	// NoCheckout: a new review-request thread runs with no project, so with no checkout
-	// of the repository (pr.task --no-clone, the bell's Review in new thread).
+	// of the repository (pr.task --clone=false, the bell's Review in new thread).
 	NoCheckout bool
 	// ForwardedFrom is, for a follow-up forwarded to the thread that owns the link
 	// (docs/notes/pr-task-forward.md), the thread it was sent to: its name and id. ""

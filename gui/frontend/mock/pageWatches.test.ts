@@ -54,7 +54,7 @@ it("tells a page in one message what one change is to all of its resources", asy
   if (!thread) throw new Error("no thread");
   const ids = { items: [{ id: thread.id }] };
   const list = (more: object) => JSON.stringify({ ids: [thread.id], ...more });
-  change([[1, "thread.list", ["items.id"], list({ onlyArchived: true })], [2, "thread.get", ["archivedAt"], JSON.stringify({ id: thread.id })], [3, "thread.usage", ["threads"]]]);
+  change([[1, "thread.list", ["items.id"], list({ archived: "only" })], [2, "thread.get", ["archivedAt"], JSON.stringify({ id: thread.id })], [3, "thread.usage", ["threads"]]]);
   const first = new Set<number>();
   while (first.size < 3) for (const { id } of await next()) first.add(id);
   for (let i = 0; i < 3; i++) {

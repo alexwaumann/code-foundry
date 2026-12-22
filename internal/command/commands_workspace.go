@@ -63,7 +63,7 @@ func RegisterWorkspace(r *Registry, b WorkspaceBackend) error {
 			Category: "Workspace",
 			Args: []ArgSpec{
 				{Name: "name", Type: String, Required: true, Positional: true, Description: "Workspace name"},
-				{Name: "projects", Type: String, Description: "Comma-separated projects (id, name, or absolute path)"},
+				{Name: "projects", Type: String, Repeatable: true, Description: "Projects (id, name, or absolute path)"},
 				{Name: "root", Type: Path, Description: "A folder the workspace comes from (its CLAUDE.md, AGENTS.md and .claude reach its threads)"},
 				{Name: "primary", Type: String, Description: "Where new threads start: a project, or workspace (its folder; a project named workspace wins) (default: workspace with root, else the first project)"},
 			},

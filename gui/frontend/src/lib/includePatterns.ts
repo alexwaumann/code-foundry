@@ -15,9 +15,9 @@ export function parseIncludeSetting(value: string): string[] {
   return [...new Set(settingList(value))];
 }
 
-/** A project's list as project.files.include's patterns arg: comma-separated, `none` when empty. */
+/** A project's list as project.files.include's patterns arg: comma-separated, "" when empty. */
 export function formatPatterns(patterns: readonly string[]): string {
-  return patterns.length === 0 ? "none" : typedList(patterns);
+  return typedList(patterns);
 }
 
 /** The defaults (the field's default value) that the list does not have, in the defaults' order. */

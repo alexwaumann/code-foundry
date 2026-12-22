@@ -213,7 +213,7 @@ func RegisterPluginRegistry(r *Registry, b PluginRegistryBackend, threads Plugin
 			Category: "Plugin",
 			Args: []ArgSpec{
 				{Name: "name", Type: String, Positional: true, Description: "Plugin name (default: every plugin with an update)"},
-				{Name: "check", Type: Bool, Description: "Only list the updates"},
+				{Name: "check", Type: Bool, Description: "List the updates and install none"},
 				refreshArg,
 			},
 			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {

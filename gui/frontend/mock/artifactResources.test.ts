@@ -122,7 +122,7 @@ it("refuses arguments as the daemon does", async () => {
     ["pr.detail", { repo, number: 0 }, 'invalid pr.detail argument "number": expected at least 1'],
     ["pr.diff", { repo, number, headSha: "HEAD" }, "expected the full pull request head SHA"],
     ["pr.diff", { repo, number, headSha, baseSha: "main" }, "expected the full pull request base SHA"],
-    ["pr.diff", { repo, number, headSha, part: 1 }, "expected the first diff part, or its etag and a later part"],
+    ["pr.diff", { repo, number, headSha, offset: 1 }, "expected no offset and no etag, or the next and the etag of an earlier diff part"],
     ["pr.file", { repo, number, headSha, path: "../x" }, "expected a repository-relative file path"],
     ["pr.image", { repo, number, url: "https://example.com/x.png" }, "expected a GitHub image URL"],
     ["pr.checks", {}, "name a pull request with repo and number"],
@@ -214,7 +214,8 @@ it("reads threads, checks and patches of the mock's world", async () => {
   expect(checks.checks.items).toHaveLength(7);
 
   const whole = await read<DiffPart>("pr.diff", { repo, number, headSha });
-  expect(whole).toMatchObject({ headSha, more: false });
+  expect(whole).toMatchObject({ headSha, size: Buffer.byteLength(whole.text ?? "") });
+  expect(whole).not.toHaveProperty("next");
   expect(whole.text).toContain("diff --git");
   expect(await read("pr.diff", { repo, number, headSha, baseSha: whole.baseSha.toUpperCase() })).toEqual(whole);
 });

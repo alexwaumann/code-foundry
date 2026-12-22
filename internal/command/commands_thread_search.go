@@ -44,11 +44,11 @@ func threadSearch(r *Registry, b SearchBackend) Command {
 		NoKeybinding: true,
 		Args: []ArgSpec{
 			{Name: "query", Type: String, Required: true, Positional: true, Rest: true, Description: "The words to find"},
-			{Name: "projects", Type: String, Repeatable: true, Description: "Only threads in these projects (comma-separated)"},
-			{Name: "children", Type: Bool, Description: "Also hidden child threads"},
-			{Name: "subagents", Type: Bool, Description: "Also subagents' messages"},
-			{Name: "owned", Type: Bool, Description: "Also plugins' threads"},
-			{Name: "all", Type: Bool, CLIOnly: true, Description: "children, subagents and owned together"},
+			{Name: "projects", Type: String, Repeatable: true, Description: "Only threads in these projects"},
+			inclusionArg("children", "Hidden child threads, else left out"),
+			inclusionArg("subagents", "Subagents' messages, else left out"),
+			inclusionArg("owned", "Plugins' threads, else left out"),
+			{Name: "all", Type: Bool, CLIOnly: true, Description: "All three of those too"},
 			{Name: "limit", Type: Int, Default: "50", Description: "Most hits (and names) shown, up to 500"},
 			{Name: "per-thread", Type: Int, Default: "5", Description: "Most hits per thread, up to 500"},
 		},
@@ -68,7 +68,10 @@ func threadSearch(r *Registry, b SearchBackend) Command {
 				name string
 				v    v1.SearchInclude
 			}{{"children", v1.SearchInclude_SEARCH_INCLUDE_CHILDREN}, {"subagents", v1.SearchInclude_SEARCH_INCLUDE_SUBAGENTS}, {"owned", v1.SearchInclude_SEARCH_INCLUDE_OWNED}} {
-				if a.Bool(inc.name) || a.Bool("all") {
+				switch {
+				case a.String(inc.name) == "only":
+					req.Only = append(req.Only, inc.v)
+				case a.String(inc.name) == "include", a.Bool("all"):
 					req.Include = append(req.Include, inc.v)
 				}
 			}
@@ -144,6 +147,6 @@ func FormatSearch(res *v1.SearchThreadsResponse, now time.Time) string {
 		}
 		_ = tw.Flush()
 	}
-	sb.WriteString("\nRead around a hit: code-foundry thread read --id <thread> --after <#N-3> --last 6")
+	sb.WriteString("\nRead around a hit: code-foundry thread read --id <thread> --after <#N-3> --limit 6")
 	return sb.String()
 }

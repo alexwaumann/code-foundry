@@ -755,7 +755,7 @@ function taskStart(world: World): CommandEntry {
       if ((a.base ?? "") !== "" && !newWorktree) throw new CommandError("invalid", "--base only applies with --new-worktree");
       const p = startPiece(world, a);
       const labels = ["ember", p.id];
-      for (const l of (a.labels ?? "").split(",").map((x) => x.trim()).filter(Boolean)) if (!labels.includes(l)) labels.push(l);
+      for (const l of (a.labels ?? "").split(/[,\n]/).map((x) => x.trim()).filter(Boolean)) if (!labels.includes(l)) labels.push(l);
       const raw: Record<string, string> = {
         project: a.project ?? "",
         name: p.title,

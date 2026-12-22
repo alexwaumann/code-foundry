@@ -191,11 +191,11 @@ with the additional fields in the same object.
 | "pr.ready", "pr.draft" | None. |
 | "pr.close", "pr.reopen", "pr.revert" | None. Close and revert ask to confirm. Revert opens a new PR. |
 | "pr.checkbox" | `index` from zero, the exact source `text` after the box, even if empty, and the desired boolean `checked`. |
-| "pr.review.request" | `login`, optional `kind` ("user" or "team") and optional `requested` (false withdraws). |
+| "pr.review.request" | `login`, optional `kind` ("user" or "team") and optional `requested` (false takes the request back). |
 | "pr.comment" | Nonempty Markdown `body`. |
 | "pr.review" | `verdict` ("approve", "comment" or "request-changes"), full `headSha` and `body` (optional for approval). |
 | "pr.merge" | `method` ("merge", "squash" or "rebase"), full `headSha` and optional boolean `deleteBranch` (open PRs based on the branch move to the merged PR's base first; if one cannot, the branch stays). |
-| "pr.auto-merge" | `method` and full `headSha` to enable, only `off: true` to disable. |
+| "pr.auto-merge" | `method` and full `headSha` to turn it on, only `on: false` to turn it off. |
 
 These three need the commit the user saw when they started: `commit.sha` of
 "pr.detail", whose checks and commits are of it. Not `pullRequest.head.sha`: after a push
@@ -237,16 +237,16 @@ const file = await cfView.read("pr.file", { ...target, path }, { signal })
 if (!file.ok) showError(file.error)
 else if (file.data.exists && !file.data.binary && !file.data.truncated) showSource(file.data.text)
 
-let etag, patch = ""
-for (let part = 0, more = true; more; part++) {
-  const { ok, error, data } = await cfView.read("pr.diff", { ...target, baseSha, part, etag }, { signal })
+let etag, offset = 0, patch = ""
+do {
+  const { ok, error, data } = await cfView.read("pr.diff", { ...target, baseSha, offset, etag }, { signal })
   if (!ok) return showError(error) // also when the head or the base moved meanwhile
   patch += data.text ?? atob(data.contents)
-  ;({ etag, more } = data)
-}
+  ;({ etag, next: offset } = data)
+} while (offset !== undefined)
 ```
 
-Of "pr.diff" pass the first part's `etag` and increment `part` from 1 while `more` is true.
+Of "pr.diff" give `next` back as `offset`, with the first part's `etag`, until there is none.
 Each part has its `text`, or its bytes in base64 `contents` where they are not
 text; each begins at a character, so the parts put together are the patch.
 The host caps patches at 4 MiB and files at 1 MiB. "pr.file"

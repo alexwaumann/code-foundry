@@ -3804,14 +3804,17 @@ func (x *ListThreadItemsResponse) GetPage() *ThreadItemsPage {
 
 // ThreadItemsQuery selects a page of a thread's items: those of role (every item when
 // UNSPECIFIED); with since, the first last of them after it (oldest first, so paging
-// with next_since leaves no gap), else the last last of them. last 0: no limit.
+// with next_since leaves no gap); with before, the last last of them before it; else the
+// last last of them all. last 0: no limit.
 type ThreadItemsQuery struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Last  int32                  `protobuf:"varint,1,opt,name=last,proto3" json:"last,omitempty"`
 	// An item id, or an ordinal in decimal: only items after it. NOT_FOUND for an id
 	// that is not the thread's.
-	Since         string         `protobuf:"bytes,2,opt,name=since,proto3" json:"since,omitempty"`
-	Role          ThreadItemRole `protobuf:"varint,3,opt,name=role,proto3,enum=codefoundry.v1.ThreadItemRole" json:"role,omitempty"`
+	Since string         `protobuf:"bytes,2,opt,name=since,proto3" json:"since,omitempty"`
+	Role  ThreadItemRole `protobuf:"varint,3,opt,name=role,proto3,enum=codefoundry.v1.ThreadItemRole" json:"role,omitempty"`
+	// Like since: only items before it. Not with since (INVALID_ARGUMENT).
+	Before        string `protobuf:"bytes,4,opt,name=before,proto3" json:"before,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3867,6 +3870,13 @@ func (x *ThreadItemsQuery) GetRole() ThreadItemRole {
 	return ThreadItemRole_THREAD_ITEM_ROLE_UNSPECIFIED
 }
 
+func (x *ThreadItemsQuery) GetBefore() string {
+	if x != nil {
+		return x.Before
+	}
+	return ""
+}
+
 type ThreadItemsPage struct {
 	state    protoimpl.MessageState `protogen:"open.v1"`
 	ThreadId string                 `protobuf:"bytes,1,opt,name=thread_id,json=threadId,proto3" json:"thread_id,omitempty"`
@@ -3877,8 +3887,11 @@ type ThreadItemsPage struct {
 	// read (a tool call gets its result, a request its answer): read from an earlier
 	// since, or the whole snapshot, to see that.
 	NextSince string `protobuf:"bytes,3,opt,name=next_since,json=nextSince,proto3" json:"next_since,omitempty"`
-	// More items match after this page (only with since and last).
-	More          bool `protobuf:"varint,4,opt,name=more,proto3" json:"more,omitempty"`
+	// More items match after this page (only with last, and since or before).
+	More bool `protobuf:"varint,4,opt,name=more,proto3" json:"more,omitempty"`
+	// More items match before this page. Pass the id of its item with the lowest ordinal,
+	// which this is, as before to read them; empty when there are none.
+	Before        string `protobuf:"bytes,5,opt,name=before,proto3" json:"before,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3939,6 +3952,13 @@ func (x *ThreadItemsPage) GetMore() bool {
 		return x.More
 	}
 	return false
+}
+
+func (x *ThreadItemsPage) GetBefore() string {
+	if x != nil {
+		return x.Before
+	}
+	return ""
 }
 
 type WatchThreadRequest struct {
@@ -6707,17 +6727,19 @@ const file_codefoundry_v1_thread_proto_rawDesc = "" +
 	"\x05query\x18\x02 \x01(\v2 .codefoundry.v1.ThreadItemsQueryR\x05query\"\x8f\x01\n" +
 	"\x17ListThreadItemsResponse\x12?\n" +
 	"\bsnapshot\x18\x01 \x01(\v2#.codefoundry.v1.ThreadItemsSnapshotR\bsnapshot\x123\n" +
-	"\x04page\x18\x02 \x01(\v2\x1f.codefoundry.v1.ThreadItemsPageR\x04page\"p\n" +
+	"\x04page\x18\x02 \x01(\v2\x1f.codefoundry.v1.ThreadItemsPageR\x04page\"\x88\x01\n" +
 	"\x10ThreadItemsQuery\x12\x12\n" +
 	"\x04last\x18\x01 \x01(\x05R\x04last\x12\x14\n" +
 	"\x05since\x18\x02 \x01(\tR\x05since\x122\n" +
-	"\x04role\x18\x03 \x01(\x0e2\x1e.codefoundry.v1.ThreadItemRoleR\x04role\"\x93\x01\n" +
+	"\x04role\x18\x03 \x01(\x0e2\x1e.codefoundry.v1.ThreadItemRoleR\x04role\x12\x16\n" +
+	"\x06before\x18\x04 \x01(\tR\x06before\"\xab\x01\n" +
 	"\x0fThreadItemsPage\x12\x1b\n" +
 	"\tthread_id\x18\x01 \x01(\tR\bthreadId\x120\n" +
 	"\x05items\x18\x02 \x03(\v2\x1a.codefoundry.v1.ThreadItemR\x05items\x12\x1d\n" +
 	"\n" +
 	"next_since\x18\x03 \x01(\tR\tnextSince\x12\x12\n" +
-	"\x04more\x18\x04 \x01(\bR\x04more\"1\n" +
+	"\x04more\x18\x04 \x01(\bR\x04more\x12\x16\n" +
+	"\x06before\x18\x05 \x01(\tR\x06before\"1\n" +
 	"\x12WatchThreadRequest\x12\x1b\n" +
 	"\tthread_id\x18\x01 \x01(\tR\bthreadId\"\x82\x02\n" +
 	"\x18SendThreadMessageRequest\x12\x1b\n" +

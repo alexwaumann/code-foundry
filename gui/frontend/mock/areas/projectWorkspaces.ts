@@ -46,7 +46,7 @@ function wsRef(ctx: UiContext | undefined, args: Record<string, string>): string
 
 const splitList = (s: string) =>
   s
-    .split(",")
+    .split(/[,\n]/)
     .map((p) => p.trim())
     .filter(Boolean);
 

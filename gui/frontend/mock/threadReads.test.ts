@@ -43,6 +43,23 @@ it("answers every read of threads in the form that is declared", async () => {
   for (const name of names) expect(await read(name, args[name] ?? { id }), name).toBeTypeOf("object");
 });
 
+it("pages through thread.read back from its end and on from its start", async () => {
+  const { id, world } = reads();
+  type Page = Pick<TranscriptPage, "items" | "before" | "after"> & { mark?: string };
+  const page = async (args: Record<string, string>) => {
+    const out = await world.invoke("thread.read", create(UiContextSchema), { id, ...args });
+    return JSON.parse(typeof out === "string" ? "" : out.resultJson) as Page;
+  };
+  const all = await page({ limit: "0" });
+  expect([all.before, all.after, all.mark]).toEqual([undefined, undefined, all.items.at(-1)?.id]);
+  const some = all.items.slice(-5);
+  const last = await page({ limit: "2" });
+  const middle = await page({ limit: "3", before: last.before ?? "" });
+  expect([...middle.items, ...last.items]).toEqual(some);
+  expect(await page({ limit: "2", after: middle.after ?? "" })).toEqual(last);
+  expect((await page({ after: all.mark ?? "" })).items).toEqual([]);
+});
+
 it("pages through a conversation in both directions", async () => {
   const { id, read } = reads();
   const all = await read<TranscriptPage>("thread.transcript", { id, limit: 200 });
@@ -92,6 +109,21 @@ it("counts and cuts a list, and says how deep each thread is below another", asy
   const tree = await read<ThreadListResult>("thread.list", { descendantsOf: "s-lc-lead" });
   expect(tree.items.map((t, i) => [t.id, tree.depths[i]])).toEqual(expect.arrayContaining([["s-lc-lead", 0], ["s-lc-row", 1], ["s-lc-snap", 2]]));
   expect(await read<ThreadListResult>("thread.list", { descendantsOf: "s-lc-lead", limit: 1 })).toMatchObject({ items: [{}], more: true, total: tree.items.length });
+});
+
+it("leaves archived threads and the app's own agents out until they are asked for", async () => {
+  const { world, id, read } = reads();
+  const put = [...world.threads.values()].find((t) => t.id !== id && !t.archivedAt && !t.owner && !t.resident);
+  if (!put) throw new Error("only one thread");
+  put.archivedAt = new Date();
+  const ids = async (args: object) => (await read<ThreadListResult>("thread.list", { limit: 500, ...args })).items.map((t) => t.id);
+  const [open, included, only] = [await ids({}), await ids({ archived: "include" }), await ids({ archived: "only" })];
+  expect(open).not.toContain(put.id);
+  expect(only).toContain(put.id);
+  expect(only.some((one) => open.includes(one))).toBe(false);
+  expect(included.toSorted()).toEqual([...open, ...only].toSorted());
+  expect((await ids({ sidebar: true })).concat(await ids({ sidebar: false })).toSorted()).toEqual(open.toSorted());
+  for (const args of [{ archived: true }, { resident: true }, { labels: "a" }, { onlyArchived: true }]) await expect(ids(args), JSON.stringify(args)).rejects.toThrow("thread.list");
 });
 
 it("names who made a thread and what it reported, and opens it as a navigation does", async () => {

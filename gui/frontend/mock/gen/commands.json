@@ -383,7 +383,7 @@
         {
           "name": "paths",
           "type": "ARG_TYPE_BOOL",
-          "description": "Also the fields that --select can name"
+          "description": "Name the fields of each that --select can name"
         }
       ],
       "readOnly": true,
@@ -962,7 +962,7 @@
         {
           "name": "all",
           "type": "ARG_TYPE_BOOL",
-          "description": "Also done and cancelled tasks"
+          "description": "Every task, done and cancelled ones too"
         }
       ],
       "readOnly": true,
@@ -1012,7 +1012,7 @@
         },
         {
           "name": "after",
-          "type": "ARG_TYPE_INT",
+          "type": "ARG_TYPE_STRING",
           "description": "Go on after a page: its next"
         }
       ],
@@ -1259,7 +1259,8 @@
         {
           "name": "labels",
           "type": "ARG_TYPE_STRING",
-          "description": "More comma-separated labels (ember and the task id are always set)"
+          "description": "More labels (ember and the task id are always set)",
+          "repeatable": true
         },
         {
           "name": "budget",
@@ -2173,6 +2174,7 @@
           "name": "ids",
           "type": "ARG_TYPE_STRING",
           "description": "Comma-separated thread ids (or suffixes), to act on several instead of id; exit 1 if one fails",
+          "repeatable": true,
           "id": true
         },
         {
@@ -2765,7 +2767,7 @@
         {
           "name": "all",
           "type": "ARG_TYPE_BOOL",
-          "description": "Also every dismissed, withdrawn and resolved one the daemon keeps, all pages"
+          "description": "Every one the daemon keeps, dismissed, withdrawn and resolved ones too, all pages"
         }
       ],
       "readOnly": true,
@@ -3785,7 +3787,7 @@
         {
           "name": "check",
           "type": "ARG_TYPE_BOOL",
-          "description": "Only list the updates"
+          "description": "List the updates and install none"
         },
         {
           "name": "refresh",
@@ -3916,7 +3918,7 @@
     {
       "name": "project.files.include",
       "title": "Include Ignored Files in Search",
-      "description": "Set the git-ignored files a project's Go to File, @ completion and text search find too, on top of the files.include_ignored setting's: .gitignore-style patterns separated by commas (.env*, docs/scratch/), replacing the project's list; none clears it. A name never reaches inside an ignored folder that does not match itself.",
+      "description": "Set the git-ignored files a project's Go to File, @ completion and text search find too, on top of the files.include_ignored setting's: .gitignore-style patterns separated by commas (.env*, docs/scratch/), replacing the project's list; \"\" clears it. A name never reaches inside an ignored folder that does not match itself.",
       "category": "Project",
       "args": [
         {
@@ -3931,7 +3933,7 @@
           "name": "patterns",
           "type": "ARG_TYPE_STRING",
           "required": true,
-          "description": "Comma-separated patterns, or none",
+          "description": "The patterns with commas between them, \"\" for none of its own",
           "positional": true
         }
       ]
@@ -4204,7 +4206,7 @@
     {
       "name": "pr.auto-merge",
       "title": "Auto-merge Pull Request",
-      "description": "Turn on GitHub's auto-merge for an open pull request (--method: it merges by itself once its required checks and reviews pass; the repository must allow auto-merge), or turn it off (--off).",
+      "description": "Turn on GitHub's auto-merge for an open pull request (--method: it merges by itself once its required checks and reviews pass; the repository must allow auto-merge), or turn it off (--on=false).",
       "category": "Pull Request",
       "args": [
         {
@@ -4224,7 +4226,7 @@
         {
           "name": "method",
           "type": "ARG_TYPE_ENUM",
-          "description": "How GitHub merges it once the requirements pass: a merge commit, squash, or rebase (required unless --off)",
+          "description": "How GitHub merges it once the requirements pass: a merge commit, squash, or rebase (required to turn it on)",
           "enumValues": [
             "merge",
             "squash",
@@ -4232,9 +4234,9 @@
           ]
         },
         {
-          "name": "off",
+          "name": "on",
           "type": "ARG_TYPE_BOOL",
-          "description": "Turn auto-merge off instead"
+          "description": "Turn it on (default) or off (false)"
         },
         {
           "name": "head-sha",
@@ -4543,9 +4545,9 @@
           "defaultValue": "true"
         },
         {
-          "name": "no-clone",
+          "name": "clone",
           "type": "ARG_TYPE_BOOL",
-          "description": "review-request only: when no project is a clone of the repository, start the thread with no project instead of cloning it"
+          "description": "Clone the repository when no project is a clone of it (default); false, for review-request only: start the thread with no project then"
         }
       ],
       "noPalette": true
@@ -5604,10 +5606,9 @@
           "defaultValue": "50"
         },
         {
-          "name": "offset",
-          "type": "ARG_TYPE_INT",
-          "description": "Skip this many matches: the next page",
-          "defaultValue": "0"
+          "name": "after",
+          "type": "ARG_TYPE_STRING",
+          "description": "Go on after a page of the same search: its next"
         },
         {
           "name": "refresh",
@@ -5782,7 +5783,7 @@
         {
           "name": "check",
           "type": "ARG_TYPE_BOOL",
-          "description": "Only list the updates"
+          "description": "List the updates and install none"
         }
       ]
     },
@@ -6150,6 +6151,7 @@
           "name": "ids",
           "type": "ARG_TYPE_STRING",
           "description": "Comma-separated thread ids (or suffixes), to act on several instead of id; exit 1 if one fails",
+          "repeatable": true,
           "id": true
         },
         {
@@ -6239,9 +6241,9 @@
           "contextBound": true
         },
         {
-          "name": "withdraw",
+          "name": "requested",
           "type": "ARG_TYPE_BOOL",
-          "description": "Take the request back"
+          "description": "Ask (default) or take the request back (false)"
         }
       ],
       "noPalette": true,
@@ -6415,7 +6417,8 @@
         {
           "name": "remove",
           "type": "ARG_TYPE_STRING",
-          "description": "Comma-separated labels to remove"
+          "description": "Labels to remove",
+          "repeatable": true
         },
         {
           "name": "clear",
@@ -6463,7 +6466,7 @@
         {
           "name": "projects",
           "type": "ARG_TYPE_STRING",
-          "description": "Comma-separated projects (id, name, or a path inside one) whose threads' prompts to list, instead of one thread's",
+          "description": "Projects (id, name, or a path inside one) whose threads' prompts to list, instead of one thread's",
           "repeatable": true
         },
         {
@@ -6532,24 +6535,23 @@
         {
           "name": "ids",
           "type": "ARG_TYPE_STRING",
-          "description": "Only these threads (comma-separated), archived or not",
+          "description": "Only these threads, archived or not",
           "repeatable": true,
           "id": true
         },
         {
           "name": "all",
           "type": "ARG_TYPE_BOOL",
-          "description": "Every thread, also archived, resident and plugins' ones (the text: removed ones too); the other filters still apply"
+          "description": "Every thread, those left out too (the text: removed ones as well); the other filters still apply"
         },
         {
           "name": "archived",
-          "type": "ARG_TYPE_BOOL",
-          "description": "Include archived threads"
-        },
-        {
-          "name": "only-archived",
-          "type": "ARG_TYPE_BOOL",
-          "description": "Only archived threads"
+          "type": "ARG_TYPE_ENUM",
+          "description": "Archived threads, else left out",
+          "enumValues": [
+            "include",
+            "only"
+          ]
         },
         {
           "name": "snoozed",
@@ -6594,14 +6596,15 @@
           "description": "Only threads of this workspace: its id or name"
         },
         {
-          "name": "label",
+          "name": "labels",
           "type": "ARG_TYPE_STRING",
-          "description": "Comma-separated labels: only threads carrying all of them"
+          "description": "Only threads carrying all of these labels",
+          "repeatable": true
         },
         {
           "name": "sidebar",
           "type": "ARG_TYPE_BOOL",
-          "description": "Only threads the sidebar lists"
+          "description": "true: only threads the sidebar lists; false: the others"
         },
         {
           "name": "created-by",
@@ -6621,8 +6624,12 @@
         },
         {
           "name": "resident",
-          "type": "ARG_TYPE_BOOL",
-          "description": "Include the resident threads, the app's own agents"
+          "type": "ARG_TYPE_ENUM",
+          "description": "The app's own agents, else left out",
+          "enumValues": [
+            "include",
+            "only"
+          ]
         },
         {
           "name": "limit",
@@ -6652,6 +6659,7 @@
           "name": "ids",
           "type": "ARG_TYPE_STRING",
           "description": "Comma-separated thread ids (or suffixes), to act on several instead of id; exit 1 if one fails",
+          "repeatable": true,
           "id": true
         }
       ],
@@ -6754,7 +6762,8 @@
         {
           "name": "projects",
           "type": "ARG_TYPE_STRING",
-          "description": "Comma-separated projects it works in (project:base with new-worktree); it runs in the first unless project"
+          "description": "Projects it works in (project:base with new-worktree); it runs in the first unless project",
+          "repeatable": true
         },
         {
           "name": "like",
@@ -6878,7 +6887,8 @@
         {
           "name": "labels",
           "type": "ARG_TYPE_STRING",
-          "description": "Comma-separated labels (lowercase letters, digits, -, _, . and /)"
+          "description": "Comma-separated labels (lowercase letters, digits, -, _, . and /)",
+          "repeatable": true
         },
         {
           "name": "budget",
@@ -7119,7 +7129,7 @@
     {
       "name": "thread.read",
       "title": "Read Thread",
-      "description": "Print a thread's latest items as a readable log, like thread.items: the last 20, or with after the ones after an item (oldest first, at most last). --json: {items, more, next}.",
+      "description": "Print a thread's latest items as a log, like thread.items, or those before or after an item. --json: {items, before, after, mark}.",
       "category": "Thread",
       "args": [
         {
@@ -7131,20 +7141,25 @@
           "contextBound": true
         },
         {
-          "name": "last",
+          "name": "limit",
           "type": "ARG_TYPE_INT",
-          "description": "How many items: the last ones, or with after the first ones after it (0: all)",
+          "description": "How many: the last, or after one the first (0: all)",
           "defaultValue": "20"
+        },
+        {
+          "name": "before",
+          "type": "ARG_TYPE_STRING",
+          "description": "Only items before this one: its id, ordinal (#N in the log) or before of a previous read"
         },
         {
           "name": "after",
           "type": "ARG_TYPE_STRING",
-          "description": "Only items after this one: an item id (next of a previous read) or its ordinal (#N in the log)"
+          "description": "Only items after this one, given alike (after or mark of a previous read)"
         },
         {
           "name": "role",
           "type": "ARG_TYPE_ENUM",
-          "description": "Only items of this role: user, assistant (Claude's text), tool (calls, permission requests, questions), note, or wake",
+          "description": "Only of this role: assistant is Claude's text; tool is calls, permission requests, questions",
           "enumValues": [
             "user",
             "assistant",
@@ -7156,7 +7171,7 @@
         {
           "name": "full",
           "type": "ARG_TYPE_BOOL",
-          "description": "Print whole texts, tool inputs and outputs instead of one line each"
+          "description": "Whole texts, tool inputs and outputs, not one line each"
         }
       ],
       "readOnly": true,
@@ -7242,6 +7257,7 @@
           "name": "ids",
           "type": "ARG_TYPE_STRING",
           "description": "Comma-separated thread ids (or suffixes), to act on several instead of id; exit 1 if one fails",
+          "repeatable": true,
           "id": true
         },
         {
@@ -7413,28 +7429,40 @@
         {
           "name": "projects",
           "type": "ARG_TYPE_STRING",
-          "description": "Only threads in these projects (comma-separated)",
+          "description": "Only threads in these projects",
           "repeatable": true
         },
         {
           "name": "children",
-          "type": "ARG_TYPE_BOOL",
-          "description": "Also hidden child threads"
+          "type": "ARG_TYPE_ENUM",
+          "description": "Hidden child threads, else left out",
+          "enumValues": [
+            "include",
+            "only"
+          ]
         },
         {
           "name": "subagents",
-          "type": "ARG_TYPE_BOOL",
-          "description": "Also subagents' messages"
+          "type": "ARG_TYPE_ENUM",
+          "description": "Subagents' messages, else left out",
+          "enumValues": [
+            "include",
+            "only"
+          ]
         },
         {
           "name": "owned",
-          "type": "ARG_TYPE_BOOL",
-          "description": "Also plugins' threads"
+          "type": "ARG_TYPE_ENUM",
+          "description": "Plugins' threads, else left out",
+          "enumValues": [
+            "include",
+            "only"
+          ]
         },
         {
           "name": "all",
           "type": "ARG_TYPE_BOOL",
-          "description": "children, subagents and owned together"
+          "description": "All three of those too"
         },
         {
           "name": "limit",
@@ -7745,7 +7773,7 @@
     {
       "name": "thread.agents",
       "title": "Show Thread Agents",
-      "description": "Print a thread's subagent runs in spawn order, foreground and background, nested ones under their parent: type, model, mode, status, elapsed time, tool uses and tokens, what each running one does and what each finished one reported. The header counts the thread's own background shells (Bash run_in_background, Monitor) still running.",
+      "description": "Print a thread's subagent runs in spawn order, nested ones under their parent: type, model, mode, status, elapsed time, tool uses and tokens, and what each does or reported. The header counts the thread's own running background shells (Bash run_in_background, Monitor).",
       "category": "Thread",
       "args": [
         {
@@ -7821,9 +7849,10 @@
           "description": "Only threads created by this thread (id or suffix); user: by the user"
         },
         {
-          "name": "label",
+          "name": "labels",
           "type": "ARG_TYPE_STRING",
-          "description": "Comma-separated labels, all required"
+          "description": "Only threads carrying all of these labels",
+          "repeatable": true
         },
         {
           "name": "status",
@@ -7840,13 +7869,17 @@
         },
         {
           "name": "archived",
-          "type": "ARG_TYPE_BOOL",
-          "description": "Include archived threads"
+          "type": "ARG_TYPE_ENUM",
+          "description": "Archived threads, else left out",
+          "enumValues": [
+            "include",
+            "only"
+          ]
         },
         {
           "name": "all",
           "type": "ARG_TYPE_BOOL",
-          "description": "Archived and removed too"
+          "description": "Every thread, archived and removed ones too"
         },
         {
           "name": "full",
@@ -7871,7 +7904,7 @@
     {
       "name": "thread.commands",
       "title": "Show Thread Slash Commands",
-      "description": "Print the slash commands a running thread offers: Claude's own list (skills, user and project commands, plugin skills, built-ins), minus the ones the app replaces or that mean nothing outside Claude's terminal.",
+      "description": "Print the slash commands a running thread offers: Claude's own list (skills, user and project commands, plugin skills, built-ins), minus those the app replaces or that only a terminal has use for.",
       "category": "Thread",
       "args": [
         {
@@ -7904,6 +7937,7 @@
           "name": "ids",
           "type": "ARG_TYPE_STRING",
           "description": "Comma-separated thread ids (or suffixes), to act on several instead of id; exit 1 if one fails",
+          "repeatable": true,
           "id": true
         },
         {
@@ -8183,6 +8217,7 @@
           "name": "ids",
           "type": "ARG_TYPE_STRING",
           "description": "Comma-separated thread ids (or suffixes), to act on several instead of id; exit 1 if one fails",
+          "repeatable": true,
           "id": true
         }
       ]
@@ -9168,7 +9203,8 @@
         {
           "name": "projects",
           "type": "ARG_TYPE_STRING",
-          "description": "Comma-separated projects (id, name, or absolute path)"
+          "description": "Projects (id, name, or absolute path)",
+          "repeatable": true
         },
         {
           "name": "root",

@@ -49,7 +49,7 @@ func RegisterPluginOwned(r *Registry, d PluginOwnedDeps) error {
 					return Result{}, InvalidArg("limit", "must be a positive integer")
 				}
 				// One read, which the text shows and --json is.
-				list, err := readOperation[pageapi.ThreadListResult](ctx, r, "thread.list", pageapi.ThreadFilter{Plugin: a.String("name"), Archived: true, Limit: &limit})
+				list, err := readOperation[pageapi.ThreadListResult](ctx, r, "thread.list", pageapi.ThreadFilter{Plugin: a.String("name"), Archived: "include", Limit: &limit})
 				if err != nil {
 					return Result{}, err
 				}

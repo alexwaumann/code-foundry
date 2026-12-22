@@ -169,7 +169,7 @@ func RegisterNotification(r *Registry, d NotificationDeps) error {
 			Args: []ArgSpec{
 				{Name: "closed", Type: Int, Description: fmt.Sprintf("Also a page of this many of the dismissed, withdrawn and resolved ones, the latest change first (at most %d)", notification.MaxClosedPage)},
 				{Name: "after", Type: String, Description: "With closed: the page that follows this one's closed.next"},
-				{Name: "all", Type: Bool, CLIOnly: true, Description: "Also every dismissed, withdrawn and resolved one the daemon keeps, all pages"},
+				{Name: "all", Type: Bool, CLIOnly: true, Description: "Every one the daemon keeps, dismissed, withdrawn and resolved ones too, all pages"},
 			},
 			Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
 				closed, after := a.Int("closed"), a.String("after")

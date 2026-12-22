@@ -219,13 +219,13 @@ it("holds an action to its declared limits and to what its provider checks", asy
     ["pr.comment", { ...at, body: body + "x" }], ["pr.comment", { repo: "o/" + "r".repeat(8192), number: 7, body: "x" }],
     ["pr.close", { ...at, number: 0 }], ["pr.close", { repo: "org", number: 7 }], ["pr.checkbox", { ...at, index: -1, text: "", checked: true }],
     ["pr.merge", { ...at, method: "squash", headSha: "abc" }], ["pr.merge", { ...at, method: "octopus", headSha }],
-    ["pr.auto-merge", at], ["pr.auto-merge", { ...at, off: true, headSha }],
+    ["pr.auto-merge", at], ["pr.auto-merge", { ...at, on: false, headSha }],
   ] as const) await expect(run(command, args).next(), `${command} ${JSON.stringify(args).slice(0, 80)}`).rejects.toMatchObject({ code: Code.InvalidArgument });
   expect(invoke).not.toHaveBeenCalled();
   for (const [command, args, given] of [
     ["pr.comment", { ...at, body }, { repo: "org/repo", number: "7", body }],
     ["pr.checkbox", { ...at, index: 0, text: "", checked: true }, { repo: "org/repo", number: "7", index: "0", text: "", checked: "true" }],
-    ["pr.auto-merge", { ...at, off: true }, { repo: "org/repo", number: "7", off: "true" }],
+    ["pr.auto-merge", { ...at, on: false }, { repo: "org/repo", number: "7", on: "false" }],
     ["pr.auto-merge", { ...at, method: "squash", headSha }, { repo: "org/repo", number: "7", method: "squash", "head-sha": headSha }],
   ] as const) {
     const action = run(command, args);

@@ -22,7 +22,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
-// SearchInclude widens the default scope: the user's threads, what the sidebar can show
+// SearchInclude is what the default scope leaves out: the user's threads, what the sidebar can show
 // (top-level threads, archived and snoozed ones, Ember's chat, and child threads whose
 // creator is gone), and their own items.
 type SearchInclude int32
@@ -149,7 +149,11 @@ type SearchThreadsRequest struct {
 	// or less, capped at 500).
 	Limit int32 `protobuf:"varint,4,opt,name=limit,proto3" json:"limit,omitempty"`
 	// At most this many hits per thread (default 5 when 0 or less, capped at limit).
-	PerThread     int32 `protobuf:"varint,5,opt,name=per_thread,json=perThread,proto3" json:"per_thread,omitempty"`
+	PerThread int32 `protobuf:"varint,5,opt,name=per_thread,json=perThread,proto3" json:"per_thread,omitempty"`
+	// Only what these name, of what the search leaves out by default: threads that are all of
+	// them, and with SUBAGENTS only what subagents said (and no thread names). Each one is
+	// included with it.
+	Only          []SearchInclude `protobuf:"varint,6,rep,packed,name=only,proto3,enum=codefoundry.v1.SearchInclude" json:"only,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -217,6 +221,13 @@ func (x *SearchThreadsRequest) GetPerThread() int32 {
 		return x.PerThread
 	}
 	return 0
+}
+
+func (x *SearchThreadsRequest) GetOnly() []SearchInclude {
+	if x != nil {
+		return x.Only
+	}
+	return nil
 }
 
 // SearchMatchRange is one match in a text: [start, end) in code points (not UTF-16
@@ -658,7 +669,7 @@ var File_codefoundry_v1_thread_search_proto protoreflect.FileDescriptor
 
 const file_codefoundry_v1_thread_search_proto_rawDesc = "" +
 	"\n" +
-	"\"codefoundry/v1/thread_search.proto\x12\x0ecodefoundry.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\xbb\x01\n" +
+	"\"codefoundry/v1/thread_search.proto\x12\x0ecodefoundry.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\xee\x01\n" +
 	"\x14SearchThreadsRequest\x12\x14\n" +
 	"\x05query\x18\x01 \x01(\tR\x05query\x127\n" +
 	"\ainclude\x18\x02 \x03(\x0e2\x1d.codefoundry.v1.SearchIncludeR\ainclude\x12\x1f\n" +
@@ -666,7 +677,8 @@ const file_codefoundry_v1_thread_search_proto_rawDesc = "" +
 	"projectIds\x12\x14\n" +
 	"\x05limit\x18\x04 \x01(\x05R\x05limit\x12\x1d\n" +
 	"\n" +
-	"per_thread\x18\x05 \x01(\x05R\tperThread\":\n" +
+	"per_thread\x18\x05 \x01(\x05R\tperThread\x121\n" +
+	"\x04only\x18\x06 \x03(\x0e2\x1d.codefoundry.v1.SearchIncludeR\x04only\":\n" +
 	"\x10SearchMatchRange\x12\x14\n" +
 	"\x05start\x18\x01 \x01(\x05R\x05start\x12\x10\n" +
 	"\x03end\x18\x02 \x01(\x05R\x03end\"\xdf\x01\n" +
@@ -744,20 +756,21 @@ var file_codefoundry_v1_thread_search_proto_goTypes = []any{
 	(*timestamppb.Timestamp)(nil), // 8: google.protobuf.Timestamp
 }
 var file_codefoundry_v1_thread_search_proto_depIdxs = []int32{
-	0, // 0: codefoundry.v1.SearchThreadsRequest.include:type_name -> codefoundry.v1.SearchInclude
-	3, // 1: codefoundry.v1.SearchThreadName.ranges:type_name -> codefoundry.v1.SearchMatchRange
-	8, // 2: codefoundry.v1.SearchThreadName.last_activity_at:type_name -> google.protobuf.Timestamp
-	1, // 3: codefoundry.v1.SearchHit.speaker:type_name -> codefoundry.v1.SearchSpeaker
-	8, // 4: codefoundry.v1.SearchHit.created_at:type_name -> google.protobuf.Timestamp
-	3, // 5: codefoundry.v1.SearchHit.ranges:type_name -> codefoundry.v1.SearchMatchRange
-	5, // 6: codefoundry.v1.SearchThreadGroup.hits:type_name -> codefoundry.v1.SearchHit
-	4, // 7: codefoundry.v1.SearchThreadsResponse.threads:type_name -> codefoundry.v1.SearchThreadName
-	6, // 8: codefoundry.v1.SearchThreadsResponse.groups:type_name -> codefoundry.v1.SearchThreadGroup
-	9, // [9:9] is the sub-list for method output_type
-	9, // [9:9] is the sub-list for method input_type
-	9, // [9:9] is the sub-list for extension type_name
-	9, // [9:9] is the sub-list for extension extendee
-	0, // [0:9] is the sub-list for field type_name
+	0,  // 0: codefoundry.v1.SearchThreadsRequest.include:type_name -> codefoundry.v1.SearchInclude
+	0,  // 1: codefoundry.v1.SearchThreadsRequest.only:type_name -> codefoundry.v1.SearchInclude
+	3,  // 2: codefoundry.v1.SearchThreadName.ranges:type_name -> codefoundry.v1.SearchMatchRange
+	8,  // 3: codefoundry.v1.SearchThreadName.last_activity_at:type_name -> google.protobuf.Timestamp
+	1,  // 4: codefoundry.v1.SearchHit.speaker:type_name -> codefoundry.v1.SearchSpeaker
+	8,  // 5: codefoundry.v1.SearchHit.created_at:type_name -> google.protobuf.Timestamp
+	3,  // 6: codefoundry.v1.SearchHit.ranges:type_name -> codefoundry.v1.SearchMatchRange
+	5,  // 7: codefoundry.v1.SearchThreadGroup.hits:type_name -> codefoundry.v1.SearchHit
+	4,  // 8: codefoundry.v1.SearchThreadsResponse.threads:type_name -> codefoundry.v1.SearchThreadName
+	6,  // 9: codefoundry.v1.SearchThreadsResponse.groups:type_name -> codefoundry.v1.SearchThreadGroup
+	10, // [10:10] is the sub-list for method output_type
+	10, // [10:10] is the sub-list for method input_type
+	10, // [10:10] is the sub-list for extension type_name
+	10, // [10:10] is the sub-list for extension extendee
+	0,  // [0:10] is the sub-list for field type_name
 }
 
 func init() { file_codefoundry_v1_thread_search_proto_init() }

@@ -9,21 +9,21 @@ import (
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 )
 
-// pr.task --no-clone: a review-request of a repository that no project is a clone of
+// pr.task --clone=false: a review-request of a repository that no project is a clone of
 // starts a thread with no project rather than cloning it. The bell's "Review in new
 // thread" passes it (docs/notes/notifications-github.md): a review request from any
 // repository on GitHub must not clone it into the projects folder unasked. The thread
 // reads the pull request through gh, and is still linked to it as a review. With a
 // clone, it changes nothing: the thread starts in the worktree on the head branch.
 
-var prTaskNoCloneArg = ArgSpec{Name: "no-clone", Type: Bool,
-	Description: "review-request only: when no project is a clone of the repository, start the thread with no project instead of cloning it"}
+var prTaskCloneArg = ArgSpec{Name: "clone", Type: Bool,
+	Description: "Clone the repository when no project is a clone of it (default); false, for review-request only: start the thread with no project then"}
 
-// checkPRTaskNoClone refuses no-clone for a task that changes the branch: it needs a
+// checkPRTaskNoClone refuses --clone=false for a task that changes the branch: it needs a
 // checkout.
 func checkPRTaskNoClone(a Args, task prTask) error {
-	if a.Bool("no-clone") && !task.review {
-		return InvalidArg("no-clone", "no-clone is for review-request: the other tasks push, which needs a checkout")
+	if turnedOff(a, "clone") && !task.review {
+		return InvalidArg("clone", "--clone=false is for review-request: the other tasks push, which needs a checkout")
 	}
 	return nil
 }

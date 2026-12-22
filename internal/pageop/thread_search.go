@@ -30,11 +30,14 @@ func (threadSearch) Normalize(a *pageapi.ThreadSearchArgs) error {
 
 func (p threadSearch) Read(ctx context.Context, a pageapi.ThreadSearchArgs) (out pageapi.ThreadSearchResult, err error) {
 	q := &v1.SearchThreadsRequest{Query: a.Query, ProjectIds: a.Projects, Limit: *a.Limit, PerThread: *a.PerThread}
-	for include, wanted := range map[v1.SearchInclude]bool{
+	for name, asked := range map[v1.SearchInclude]pageapi.Inclusion{
 		v1.SearchInclude_SEARCH_INCLUDE_CHILDREN: a.Children, v1.SearchInclude_SEARCH_INCLUDE_SUBAGENTS: a.Subagents, v1.SearchInclude_SEARCH_INCLUDE_OWNED: a.Owned,
 	} {
-		if wanted {
-			q.Include = append(q.Include, include)
+		switch asked {
+		case "include":
+			q.Include = append(q.Include, name)
+		case "only":
+			q.Only = append(q.Only, name)
 		}
 	}
 	res, err := answer(p.Thread.Search(ctx, connect.NewRequest(q)))

@@ -21,9 +21,11 @@ function Retry({ reload }: { reload: () => void }) {
 /** One bounded page at a time. Archived content is only ever a text node.
  * In particular, no Markdown links, task pointers, page embeds or composer actions. */
 function Transcript({ archive }: { archive: EmberArchive }) {
-  const [offset, setOffset] = useState(0);
-  const { data, error, reload } = useTabRead(String(offset), () => readEmberArchive(archive.id, offset));
-  const next = data?.nextOffset;
+  // The pages up to this one: where each begins, and how many messages are before it.
+  const [pages, setPages] = useState([{ after: "", offset: 0 }]);
+  const { after, offset } = pages.at(-1) ?? { after: "", offset: 0 };
+  const { data, error, reload } = useTabRead(after, () => readEmberArchive(archive.id, after));
+  const next = data?.next;
   return (
     <>
       {error ? <Retry reload={reload} /> : !data ? <p role="status" className="text-body-sm text-cf-text-muted">Loading messages…</p> :
@@ -45,10 +47,10 @@ function Transcript({ archive }: { archive: EmberArchive }) {
       {(offset > 0 || next != null) && (
         <div className="flex items-center justify-between gap-2 text-caption text-cf-text-muted tabular-nums">
           <Button type="button" variant="ghost" size="xs" aria-label="Earlier messages" disabled={!offset}
-            onClick={() => { setOffset(Math.max(0, offset - 50)); }}><ChevronLeft aria-hidden />Earlier</Button>
+            onClick={() => { setPages(pages.slice(0, -1)); }}><ChevronLeft aria-hidden />Earlier</Button>
           <span role="status">{data && `${String(offset + 1)}–${String(offset + data.messages.length)} of ${String(archive.messages)}`}</span>
           <Button type="button" variant="ghost" size="xs" aria-label="Later messages" disabled={next == null}
-            onClick={() => { if (next != null) setOffset(next); }}>Later<ChevronRight aria-hidden /></Button>
+            onClick={() => { if (next != null) setPages([...pages, { after: next, offset: offset + (data?.messages.length ?? 0) }]); }}>Later<ChevronRight aria-hidden /></Button>
         </div>
       )}
     </>

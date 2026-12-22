@@ -83,7 +83,7 @@ export function Lifecycle(props: Omit<EditorProps, "close"> & { now: number; hos
         record(key, { text: data ? "Created a revert pull request" : message || "Revert requested", revert: data?.number });
       });
     } else {
-      void actions.run(key, () => key === "cancel" ? view.invoke("pr.auto-merge", { ...target, off: true }) :
+      void actions.run(key, () => key === "cancel" ? view.invoke("pr.auto-merge", { ...target, on: false }) :
         view.invoke(commands[key], target), message => record(key, { text: message || "Change requested" }));
     }
   }

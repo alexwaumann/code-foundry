@@ -62,23 +62,22 @@ func RegisterThreadList(r *Registry, d ThreadListDeps) error {
 		Category:     "Thread",
 		NoKeybinding: true,
 		Args: []ArgSpec{
-			{Name: "ids", Type: String, Repeatable: true, IDList: true, ID: ThreadID, Description: "Only these threads (comma-separated), archived or not"},
-			{Name: "all", Type: Bool, Description: "Every thread, also archived, resident and plugins' ones (the text: removed ones too); " +
+			{Name: "ids", Type: String, Repeatable: true, IDList: true, ID: ThreadID, Description: "Only these threads, archived or not"},
+			{Name: "all", Type: Bool, Description: "Every thread, those left out too (the text: removed ones as well); " +
 				"the other filters still apply"},
-			{Name: "archived", Type: Bool, Description: "Include archived threads"},
-			{Name: "only-archived", Type: Bool, Description: "Only archived threads"},
+			inclusionArg("archived", "Archived threads, else left out"),
 			{Name: "snoozed", Type: Bool, Description: "true: only snoozed or saved threads; false: the others"},
 			{Name: "pinned", Type: Bool, Description: "true: only pinned threads; false: the others"},
 			{Name: "status", Type: Enum, Enum: ThreadListStatuses, Description: "Only threads with this status (attention: a prompt, a question or a finished turn)"},
 			{Name: "state", Type: Enum, Enum: ThreadListStates, Description: "Only threads whose Claude process is in this state"},
 			{Name: "project", Type: String, Description: "Only threads in this project: its id, name, or an absolute path inside it"},
 			{Name: "workspace", Type: String, Description: "Only threads of this workspace: its id or name"},
-			{Name: "label", Type: String, Description: "Comma-separated labels: only threads carrying all of them"},
-			{Name: "sidebar", Type: Bool, Description: "Only threads the sidebar lists"},
+			{Name: "labels", Type: String, Repeatable: true, Description: "Only threads carrying all of these labels"},
+			{Name: "sidebar", Type: Bool, Description: "true: only threads the sidebar lists; false: the others"},
 			{Name: "created-by", Type: String, Description: "Only threads created by this thread (id or suffix); user: by the user"},
 			descendantsArg("only it and the threads below it, as a tree with each one's cost and a total line"),
 			{Name: "plugin", Type: String, Description: "Only the threads this plugin owns, or * for every plugin's"},
-			{Name: "resident", Type: Bool, Description: "Include the resident threads, the app's own agents"},
+			inclusionArg("resident", "The app's own agents, else left out"),
 			{Name: "limit", Type: Int, Default: threadListDefaultLimit, Description: "At most this many threads, the most recently active"},
 		},
 		Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
@@ -86,11 +85,11 @@ func RegisterThreadList(r *Registry, d ThreadListDeps) error {
 				return Result{}, InvalidArg("limit", "limit must be 1 or more, not %d", a.Int("limit"))
 			}
 			f := &v1.ThreadFilter{
-				All: a.Bool("all"), IncludeArchived: a.Bool("archived"), IncludeRemoved: a.Bool("all"),
+				All: a.Bool("all"), IncludeArchived: a.String("archived") != "", IncludeRemoved: a.Bool("all"),
 				Status: ThreadListStatus(a.String("status")), State: ThreadListState(a.String("state")),
 				Project: strings.TrimSpace(a.String("project")), Workspace: strings.TrimSpace(a.String("workspace")),
-				Labels: splitList(a.String("label")), Limit: int32(a.Int("limit")), Owner: PluginOwner(a.String("plugin")),
-				DescendantsOf: a.String("descendants-of"), IncludeResident: a.Bool("resident"),
+				Labels: splitList(a.String("labels")), Limit: int32(a.Int("limit")), Owner: PluginOwner(a.String("plugin")),
+				DescendantsOf: a.String("descendants-of"), IncludeResident: a.String("resident") != "",
 			}
 			by, err := resolveCreatedBy(ctx, d.Thread, a.String("created-by"))
 			if err != nil {
@@ -128,6 +127,12 @@ func RegisterThreadList(r *Registry, d ThreadListDeps) error {
 			return Result{Message: rows.format(removed, f, time.Now()), JSON: list}, nil
 		},
 	})
+}
+
+// inclusionArg is the flag that asks a list for those it leaves out by itself, as a page's
+// argument of that name does (pageapi.Inclusion).
+func inclusionArg(name, description string) ArgSpec {
+	return ArgSpec{Name: name, Type: Enum, Enum: pageapi.Inclusion("").Values(), Description: description}
 }
 
 // PluginOwner is ThreadFilter.owner for thread.list's plugin arg: "plugin:<name>",
@@ -231,7 +236,7 @@ func (rows threadRows) format(removed []*v1.RemovedThread, f *v1.ThreadFilter, n
 			return "no threads"
 		}
 		if !f.GetAll() && !f.GetIncludeArchived() {
-			return "no threads (archived threads are left out; --archived includes them)"
+			return "no threads (archived threads are left out; --archived include adds them)"
 		}
 		return "no threads"
 	}

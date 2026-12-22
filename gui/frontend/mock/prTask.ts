@@ -21,7 +21,7 @@
  *
  * review-request links the pull request to the thread the task reaches (new, --thread, or
  * the forward's owner) as a review of its head (commands_prtask_review.go): a thread that
- * reviewed an earlier head gets the re-review scoped to the change since. With no-clone (the
+ * reviewed an earlier head gets the re-review scoped to the change since. With --clone=false (the
  * bell's Review in new thread, commands_prtask_noclone.go) a repository no project is a clone
  * of gets a thread with no project, in the home directory, rather than a clone.
  *
@@ -55,7 +55,7 @@ const TITLES: Readonly<Record<(typeof PR_TASK_KINDS)[number], string>> = {
 };
 
 /** pr.task's args that only a new thread uses (the daemon's prTaskNewThreadArgs). */
-const NEW_THREAD_ARGS = ["worktree", "model", "effort", "focus", "no-clone"] as const;
+const NEW_THREAD_ARGS = ["worktree", "model", "effort", "focus", "clone"] as const;
 
 /** The worktree shape pr.task reads (world.ts's MockWorktree). */
 export interface TaskWorktree {
@@ -284,7 +284,7 @@ export function prTaskCommand(d: PrTaskDeps): CommandEntry {
       }
       const push = kind !== "review-request";
       // checkPRTaskNoClone: a push task needs a checkout.
-      if (args["no-clone"] === "true" && push) throw new CommandError("invalid", "no-clone is for review-request: the other tasks push, which needs a checkout");
+      if (args.clone === "false" && push) throw new CommandError("invalid", "--clone=false is for review-request: the other tasks push, which needs a checkout");
       if (d.failNext.delete("pr.task")) throw forkRefusal(n, slug);
       const detail = readPr(d, slug, n, push);
       const pr = detail.pullRequest;
@@ -394,7 +394,7 @@ export function prTaskCommand(d: PrTaskDeps): CommandEntry {
       let cloned = false;
       let match = clonesOf(slug).length > 0 ? slug : canon;
       let clonedAt = "";
-      if (clones.length === 0 && args["no-clone"] === "true") {
+      if (clones.length === 0 && args.clone === "false") {
         // startPRTaskNoProject: no clone, no project; read through gh.
         const prompt = taskPrompt(detail, { noCheckout: true });
         checkPrPromptSize(n, prompt);

@@ -48,7 +48,7 @@ func TestActionsAreFollowed(t *testing.T) {
 			"action.last":       {`"source":"thread"`, `"name":"build"`, `"threadId":"t-1"`},
 			"action.runs":       {`"state":"running"`, `"ports":[]`, `"worktreePath":"/w"`},
 			"action.run.get":    {`"mode":"background"`, `"trigger":"user"`},
-			"action.run.output": {`{"text":"","start":0,"end":0,"first":0}`},
+			"action.run.output": {`{"text":"","start":0,"end":0}`},
 		})
 		if strings.Contains(first["action.list"], "other") || strings.Contains(first["action.get"], "lastRun") || strings.Contains(first["action.run.get"], "exitCode") {
 			t.Errorf("too much: %v", first)
@@ -58,7 +58,7 @@ func TestActionsAreFollowed(t *testing.T) {
 		create("q", "another")
 		f.want("another project's", nil)
 		_ = acts.Print(r.ID, "one two")
-		f.want("it printed", map[string][]string{"action.run.output": {`{"text":" two","start":3,"end":7,"first":0}`}})
+		f.want("it printed", map[string][]string{"action.run.output": {`{"text":" two","start":3,"end":7,"before":3}`}})
 		_ = acts.Finish(r.ID, 2, "one two")
 		f.want("it ended", map[string][]string{"action.runs": {`"exitCode":2`}, "action.run.get": {`"state":"failed","exitCode":2`, `"endedAt":"`}})
 		run(serve, "t-2")

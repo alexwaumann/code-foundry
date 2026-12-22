@@ -279,11 +279,12 @@ func TestThreadListHearsOnlyItsThreads(t *testing.T) {
 			{"one of another project", named(idle), false},
 			{"one that came to it", is(idle, func(t *thread.Thread) { t.ProjectIDs = []string{"p-2", "p-1"} }), true},
 		},
-		`{"label":"x"}`:         {{"one without it", named(busy), false}, {"one with it", named(idle), true}},
-		`{"ids":["old","new"]}`: {{"another", named(busy), false}, {"an archived one", named(old), true}, {"one that was not there", thread.Thread{ID: "new"}, true}},
-		`{"resident":true}`:     {{"one of the app's agents", named(ember), true}},
-		`{"plugin":"ci"}`:       {{"its own", named(owned), true}, {"the user's", named(busy), false}},
-		`{"createdBy":"busy"}`:  {{"the one that made it", named(busy), false}, {"the one it made", named(child), true}},
+		`{"labels":["x"]}`:       {{"one without it", named(busy), false}, {"one with it", named(idle), true}},
+		`{"ids":["old","new"]}`:  {{"another", named(busy), false}, {"an archived one", named(old), true}, {"one that was not there", thread.Thread{ID: "new"}, true}},
+		`{"resident":"include"}`: {{"one of the app's agents", named(ember), true}},
+		`{"resident":"only"}`:    {{"one of the app's agents", named(ember), true}, {"the user's", named(busy), false}},
+		`{"plugin":"ci"}`:        {{"its own", named(owned), true}, {"the user's", named(busy), false}},
+		`{"createdBy":"busy"}`:   {{"the one that made it", named(busy), false}, {"the one it made", named(child), true}},
 		`{"descendantsOf":"busy"}`: {
 			{"the thread itself", named(busy), true},
 			{"one below it", named(child), true},
@@ -397,7 +398,7 @@ func TestThreadIsWrittenOnceForEveryList(t *testing.T) {
 	}
 	all := func() {
 		t.Helper()
-		for _, args := range []string{`{}`, `{"limit":3}`, `{"label":"a"}`, `{"descendantsOf":"s-1"}`} {
+		for _, args := range []string{`{}`, `{"limit":3}`, `{"labels":["a"]}`, `{"descendantsOf":"s-1"}`} {
 			read("thread.list", args)
 		}
 		read("thread.get", `{"id":"s-2"}`)

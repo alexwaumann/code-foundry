@@ -82,7 +82,7 @@ export function Lifecycle(props) {
             });
         }
         else {
-            void actions.run(key, () => key === "cancel" ? view.invoke("pr.auto-merge", { ...target, off: true }) :
+            void actions.run(key, () => key === "cancel" ? view.invoke("pr.auto-merge", { ...target, on: false }) :
                 view.invoke(commands[key], target), message => record(key, { text: message || "Change requested" }));
         }
     }

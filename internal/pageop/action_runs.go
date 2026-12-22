@@ -120,7 +120,11 @@ func (p actionRunOutput) Read(ctx context.Context, a pageapi.ActionRunOutputArgs
 	if err != nil {
 		return pageapi.ActionRunText{}, actionError(err)
 	}
-	return pageapi.ActionRunText{Text: o.Text, Start: int(o.Start), End: int(o.End), First: int(o.First)}, nil
+	out := pageapi.ActionRunText{Text: o.Text, Start: int(o.Start), End: int(o.End)}
+	if o.Start > o.First {
+		out.Before = out.Start
+	}
+	return out, nil
 }
 
 func (p actionRunOutput) Changes(a pageapi.ActionRunOutputArgs) []plugin.Change {

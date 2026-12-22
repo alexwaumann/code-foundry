@@ -9,18 +9,18 @@ afterEach(() => { vi.mocked(invokeCommand).mockReset(); });
 
 it("reads a page of a previous chat after the one before, as ember.archive.read takes it", async () => {
   vi.mocked(invokeCommand).mockResolvedValue({ exitCode: 0, message: "", resultJson: JSON.stringify({ items: [], more: false }) });
-  await readEmberArchive("a-1", 50);
+  await readEmberArchive("a-1", "50.a-1");
   expect(vi.mocked(invokeCommand).mock.calls[0]?.slice(0, 1)).toEqual(["ember.archive.read"]);
-  expect(vi.mocked(invokeCommand).mock.calls[0]?.[2]).toEqual({ id: "a-1", after: "50" });
+  expect(vi.mocked(invokeCommand).mock.calls[0]?.[2]).toEqual({ id: "a-1", after: "50.a-1" });
 });
 
 const replies = (json: unknown) => vi.mocked(invokeCommand).mockResolvedValue({ exitCode: 0, message: "", resultJson: JSON.stringify(json) });
 
-it("turns a page's times into milliseconds, and its next into the offset only while there is more", async () => {
-  replies({ items: [{ at: "2026-12-17T09:30:00-06:00", user: true, text: "hi" }], more: true, next: 50 });
-  expect(await readEmberArchive("a-1")).toEqual({ messages: [{ atMs: Date.parse("2026-12-17T15:30:00Z"), user: true, text: "hi" }], nextOffset: 50 });
+it("turns a page's times into milliseconds, and has no next on the last one", async () => {
+  replies({ items: [{ at: "2026-12-17T09:30:00-06:00", user: true, text: "hi" }], more: true, next: "50.a-1" });
+  expect(await readEmberArchive("a-1")).toEqual({ messages: [{ atMs: Date.parse("2026-12-17T15:30:00Z"), user: true, text: "hi" }], next: "50.a-1" });
   replies({ items: [], more: false });
-  expect((await readEmberArchive("a-1", 50)).nextOffset).toBeNull();
+  expect((await readEmberArchive("a-1", "50.a-1")).next).toBeNull();
 });
 
 it("lists previous chats from archives", async () => {

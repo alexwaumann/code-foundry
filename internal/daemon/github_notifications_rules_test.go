@@ -250,7 +250,7 @@ func TestGitHubNotificationCards(t *testing.T) {
 		}
 		// Review in new thread: the pull request page's task, without cloning a repository
 		// no project is a clone of; it never resolves the card.
-		want = map[string]string{"repo": "Acme/web", "number": strconv.Itoa(pr.number), "kind": "review-request", "no-clone": "true"}
+		want = map[string]string{"repo": "Acme/web", "number": strconv.Itoa(pr.number), "kind": "review-request", "clone": "false"}
 		if a := p.Actions[1]; a.Kind == notification.KindCommand && (a.Command != "pr.task" || !maps.Equal(a.Args, want) || a.Resolves == nil || *a.Resolves) {
 			t.Errorf("%s: review %+v", tt.key, a)
 		}

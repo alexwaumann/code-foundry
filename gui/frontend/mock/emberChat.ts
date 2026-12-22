@@ -171,7 +171,7 @@ export function scriptEmberChat(s: EmberChatScript, now = Date.now()): void {
     }),
     woke,
   );
-  bash("code-foundry thread read --id s-ember-wails --last 1", "Blocked: wails v3.1 requires go 1.27 (go.mod: go 1.26).", ago(40, 6), 3);
+  bash("code-foundry thread read --id s-ember-wails --limit 1", "Blocked: wails v3.1 requires go 1.27 (go.mod: go 1.26).", ago(40, 6), 3);
   bash("code-foundry ember board", "# Task board\n\n## Blocked\n\n- t-9c0d1e2f Bump wails to v3.1 …", ago(40, 12));
   text(
     "The wails bump is blocked: v3.1 needs Go 1.27 and the toolchain here is 1.26. I've left it on the board as blocked. Wait for the toolchain, or pin wails at 3.0 for now?\n\n[Bump wails to v3.1](cf-task://t-9c0d1e2f)",
@@ -197,7 +197,7 @@ export function scriptEmberChat(s: EmberChatScript, now = Date.now()): void {
     { case: "userMessage", value: { text: "Leave the notes API out; it needs a review first.", attachments: [], delivery: MessageDelivery.READ, readAt: timestampFromDate(ago(19, 30)) } },
     { at: ago(19, 25) },
   );
-  bash("code-foundry thread read --id s-ember-notes --last 1", "Drafting: 31 of 42 PRs written up.", ago(19, 34), 3);
+  bash("code-foundry thread read --id s-ember-notes --limit 1", "Drafting: 31 of 42 PRs written up.", ago(19, 34), 3);
   text("The release notes can ship this week: the draft has 31 of its 42 PRs written up. The notes API stays out, as you said.\n\n[Add release notes for 0.20](cf-task://t-1a2b3c4d)", ago(19, 50));
   end(ago(19, 51), 111_000);
 

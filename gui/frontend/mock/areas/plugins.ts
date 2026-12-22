@@ -498,7 +498,7 @@ export const commands: AreaCommands = (world) => {
       run: async (_ctx, a) => {
         const name = a.name ?? "", limit = Number(a.limit ?? 50);
         if (!(limit >= 1)) throw new CommandError("invalid", "must be a positive integer");
-        const list = await world.operationResult("thread.list", { plugin: name, archived: true, limit });
+        const list = await world.operationResult("thread.list", { plugin: name, archived: "include", limit });
         const owned = [...world.threads.values()].filter((t) => t.owner === `plugin:${name}`).sort((x, y) => y.lastActivityAt.getTime() - x.lastActivityAt.getTime());
         const threads = owned.slice(0, limit).map((t) => world.threadMsg(t));
         if (threads.length === 0) return out(`plugin ${name} has no threads`, list);

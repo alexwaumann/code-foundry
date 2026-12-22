@@ -50,17 +50,21 @@ function limited(limit: unknown, usual: number, most: number): number {
   return n;
 }
 
+/** What thread.list leaves out by itself, as its args ask for it (pageapi.Inclusion). */
+const picked = ({ archived, resident }: PageRead["args"]) =>
+  ({ includeArchived: archived === "include", onlyArchived: archived === "only", includeResident: resident === "include", onlyResident: resident === "only" });
+
 function listThreads({ world, args }: PageRead) {
   const limit = Number(args.limit ?? 50);
   if (limit < 1) throw pageReadRefused("limit must be a positive integer");
   const ids = strings(args.ids), trimmed = (name: string) => text(args[name]).trim();
   const found = lifecycle.list(world, {
-    all: ids.length > 0 || !!args.all, includeArchived: !!args.archived || !!args.onlyArchived, includeResident: !!args.resident,
+    all: ids.length > 0 || !!args.all, ...picked(args),
     ...(LIST_STATUSES[text(args.status)] && { status: LIST_STATUSES[text(args.status)] }), ...(LIST_STATES[text(args.state)] && { state: LIST_STATES[text(args.state)] }),
     project: trimmed("project"), workspace: trimmed("workspace"), createdBy: trimmed("createdBy"), descendantsOf: trimmed("descendantsOf"),
-    labels: text(args.label).split(","), owner: pluginOwner(text(args.plugin)),
+    labels: strings(args.labels), owner: pluginOwner(text(args.plugin)),
   }).threads.filter(({ s }) =>
-    (!ids.length || ids.includes(s.id)) && (!args.onlyArchived || s.archivedAt !== null) && (!args.sidebar || world.inSidebar(s)) &&
+    (!ids.length || ids.includes(s.id)) && (args.sidebar === undefined || args.sidebar === world.inSidebar(s)) &&
     (args.snoozed === undefined || args.snoozed === (s.snoozedUntil !== null || s.savedAt !== null)) && (args.pinned === undefined || args.pinned === s.pinned));
   const latest = new Set(found.map(({ s }) => s).sort((a, b) => b.lastActivityAt.getTime() - a.lastActivityAt.getTime()).slice(0, limit));
   const rows = found.filter(({ s }) => latest.has(s));
@@ -227,8 +231,9 @@ function search({ world, args }: PageRead) {
   const query = text(args.query).trim();
   if (!query) throw pageReadRefused("query is empty");
   const limit = limited(args.limit, 50, 500), perThread = limited(args.perThread, 5, 500);
-  const include = [...(args.children ? [SearchInclude.CHILDREN] : []), ...(args.subagents ? [SearchInclude.SUBAGENTS] : []), ...(args.owned ? [SearchInclude.OWNED] : [])];
-  const m = message(SearchThreadsResponseSchema, searchThreads(world, create(SearchThreadsRequestSchema, { query, projectIds: strings(args.projects), include, limit, perThread })));
+  const asked = (how: string) => ([["children", SearchInclude.CHILDREN], ["subagents", SearchInclude.SUBAGENTS], ["owned", SearchInclude.OWNED]] as const)
+    .flatMap(([name, v]) => (args[name] === how ? [v] : []));
+  const m = message(SearchThreadsResponseSchema, searchThreads(world, create(SearchThreadsRequestSchema, { query, projectIds: strings(args.projects), include: asked("include"), only: asked("only"), limit, perThread })));
   const names = list(m.threads), groups = list(m.groups), totalNames = number(m.totalNames), totalThreads = number(m.totalThreads);
   return {
     ...m, partial: m.truncated,

@@ -4,7 +4,7 @@ import { BRIDGE_LIMITS, declinedRun, fillPageArgs, frameNonce, nonceMatches, par
 
 describe("parsePageMessage", () => {
   const cases: { name: string; data: unknown; want: PageMessage | null }[] = [
-    { name: "a run", data: { cf: 1, type: "cf:run", id: "r1", verb: "thread.list", args: { archived: "true" } }, want: { kind: "run", id: "r1", verb: "thread.list", args: { archived: "true" } } },
+    { name: "a run", data: { cf: 1, type: "cf:run", id: "r1", verb: "thread.list", args: { archived: "only" } }, want: { kind: "run", id: "r1", verb: "thread.list", args: { archived: "only" } } },
     { name: "a run without args", data: { cf: 1, type: "cf:run", id: 7, verb: " ui.notify " }, want: { kind: "run", id: 7, verb: "ui.notify", args: {} } },
     { name: "a run that says yes", data: { cf: 1, type: "cf:run", id: 7, verb: "pr.merge", yes: true }, want: { kind: "run", id: 7, verb: "pr.merge", args: {}, yes: true } },
     { name: "a run whose yes is not true", data: { cf: 1, type: "cf:run", id: 7, verb: "pr.merge", yes: "true" }, want: { kind: "run", id: 7, verb: "pr.merge", args: {} } },

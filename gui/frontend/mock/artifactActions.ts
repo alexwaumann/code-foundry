@@ -42,7 +42,7 @@ const refused: Readonly<Record<string, (args: Args) => string | false>> = {
   "diff.show": (a) => diffRefused(a as never),
   "url.open": (a) => !isWeb(String(a.url)) && NOT_WEB,
   "pr.merge": (a) => !isSha(a.headSha) && "pr.merge needs the full headSha shown in the review",
-  "pr.auto-merge": (a) => a.off
+  "pr.auto-merge": (a) => a.on === false
     ? (!!a.method || !!a.headSha) && "omit method and headSha when turning off auto-merge"
     : (!a.method || !isSha(a.headSha)) && "pr.auto-merge needs a method and the full headSha shown in the review",
   "pr.comment": (a) => !String(a.body).trim() && "a body is required",

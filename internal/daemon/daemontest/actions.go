@@ -750,7 +750,7 @@ var PullRequests = []Action{
 		Changes: "pr.branch pr.dashboard pr.detail pr.get"},
 	{Name: "pr.auto-merge", Args: Args{"repo": "o/web", "number": 1, "method": "merge", "headSha": head1},
 		Changes: "pr.branch pr.dashboard pr.detail pr.get"},
-	{Name: "pr.auto-merge", Args: Args{"repo": "o/web", "number": 1, "off": true},
+	{Name: "pr.auto-merge", Args: Args{"repo": "o/web", "number": 1, "on": false},
 		Changes: "pr.branch pr.dashboard pr.detail pr.get"},
 	{Name: "pr.close", Args: Args{"repo": "o/web", "number": 1},
 		Changes: "pr.branch pr.dashboard pr.detail pr.get"},

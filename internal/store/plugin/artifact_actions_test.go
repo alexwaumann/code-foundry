@@ -67,7 +67,7 @@ func TestArtifactActions(t *testing.T) {
 		{"pr.merge", target + `,"headSha":"` + sha + `","method":"merge","deleteBranch":false}`, pr(map[string]string{"head-sha": sha, "method": "merge"})},
 		{"pr.merge", target + `,"headSha":"` + sha + `","method":"merge","deleteBranch":true}`, pr(map[string]string{"head-sha": sha, "method": "merge", "delete-branch": "true"})},
 		{"pr.auto-merge", target + `,"headSha":"` + sha + `","method":"squash"}`, pr(map[string]string{"head-sha": sha, "method": "squash"})},
-		{"pr.auto-merge", target + `,"off":true}`, pr(map[string]string{"off": "true"})},
+		{"pr.auto-merge", target + `,"on":false}`, pr(map[string]string{"on": "false"})},
 	} {
 		tried[tc.name] = true
 		a, err := m.ArtifactAction(tc.name, tc.raw, "a file", false)

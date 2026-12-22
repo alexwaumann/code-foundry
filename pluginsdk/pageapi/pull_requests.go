@@ -40,7 +40,7 @@ var (
 	// PRMerge is pr.merge.
 	PRMerge = action[PRMergeArgs, *MergeOutcome]("pr.merge", AnyPage, changes("pr.branch", "pr.dashboard", "pr.detail", "pr.get", "repo.activity"), "Merges the pull request if its head is still the commit shown.")
 	// PRAutoMerge is pr.auto-merge.
-	PRAutoMerge = action[PRAutoMergeArgs, None]("pr.auto-merge", AnyPage, changes("pr.branch", "pr.dashboard", "pr.detail", "pr.get"), "Merges the pull request once its requirements are met, or stops waiting with off.")
+	PRAutoMerge = action[PRAutoMergeArgs, None]("pr.auto-merge", AnyPage, changes("pr.branch", "pr.dashboard", "pr.detail", "pr.get"), "Merges the pull request once its requirements are met, or stops waiting with on: false.")
 	// PRReview is pr.review.
 	PRReview = action[PRReviewArgs, *ReviewOutcome]("pr.review", AnyPage, changes("pr.branch", "pr.dashboard", "pr.detail", "pr.get", "pr.reviewers"), "Submits a review. Only an approval may leave the body out.")
 	// PRReviewRequest is pr.review.request.
@@ -90,7 +90,7 @@ type PullRequestRevision struct {
 
 // PRDashboardArgs are pr.dashboard's.
 type PRDashboardArgs struct {
-	Projects bool `json:"projects,omitempty" doc:"Also the pull requests of the user's projects, by anyone."`
+	Projects bool `json:"projects,omitempty" doc:"Fill in projects: the pull requests of the user's projects, by anyone."`
 }
 
 // PRBranchArgs are pr.branch's.
@@ -109,8 +109,8 @@ type PRReviewersArgs struct {
 type PRDiffArgs struct {
 	PullRequestRevision
 	BaseSHA string `json:"baseSha,omitempty" doc:"The full base commit, commit.baseSha of pr.detail. The same head has another patch when its base moves, so without it the host keeps no prefetched patch."`
-	Part    int    `json:"part,omitempty" min:"0" doc:"Counted from 0. A later part needs the first one's etag."`
-	Etag    string `json:"etag,omitempty" doc:"The etag of the first part, for a later one."`
+	Offset  int    `json:"offset,omitempty" min:"0" doc:"The byte to begin at: the next of the part before. It needs that part's etag."`
+	Etag    string `json:"etag,omitempty" doc:"The etag of the part before, with offset. If the patch is another one by now, the error is changed: start again without the two."`
 }
 
 // PRFileArgs are pr.file's.
@@ -140,12 +140,12 @@ type PRMergeArgs struct {
 	DeleteBranch bool        `json:"deleteBranch,omitempty"`
 }
 
-// PRAutoMergeArgs are pr.auto-merge's: off alone, or a method and the head commit.
+// PRAutoMergeArgs are pr.auto-merge's: on: false alone, or a method and the head commit.
 type PRAutoMergeArgs struct {
 	PullRequestTarget
-	Off     bool        `json:"off,omitempty"`
+	On      *bool       `json:"on,omitempty" doc:"false: turn it off. true if left out."`
 	Method  MergeMethod `json:"method,omitempty"`
-	HeadSHA string      `json:"headSha,omitempty" doc:"Needed unless off: as pr.merge's."`
+	HeadSHA string      `json:"headSha,omitempty" doc:"Needed to turn it on: as pr.merge's."`
 }
 
 // PRReviewArgs are pr.review's.
@@ -161,7 +161,7 @@ type PRReviewRequestArgs struct {
 	PullRequestTarget
 	Login     string       `json:"login"`
 	Kind      ReviewerKind `json:"kind,omitempty"`
-	Requested *bool        `json:"requested,omitempty" doc:"False takes the request back."`
+	Requested *bool        `json:"requested,omitempty" doc:"false: take the request back. true if left out."`
 }
 
 // PRCommentArgs are pr.comment's.
@@ -223,15 +223,16 @@ func (PullRequestTaskKind) Values() []string {
 	return []string{"checks", "review", "conversations", "conflicts", "behind", "review-request"}
 }
 
-// DiffPart is pr.diff's result: one part of a patch. The patch is in text, cut between
+// DiffPart is pr.diff's result: a part of a patch, up to 1 MiB. The patch is in text, cut between
 // characters, so that the parts put together are the patch. A part that is not valid UTF-8, or
 // too long as text, has its bytes in contents.
 type DiffPart struct {
-	Etag      string `json:"etag" doc:"Names the one patch that this is a part of. A later part takes it."`
+	Etag      string `json:"etag" doc:"Names the one patch that this is a part of. The next part takes it."`
 	HeadSHA   string `json:"headSha"`
 	BaseSHA   string `json:"baseSha"`
 	Truncated bool   `json:"truncated" doc:"GitHub's patch was too long to be sent whole, so files at its end are missing."`
-	More      bool   `json:"more" doc:"A later part follows."`
+	Size      int    `json:"size" doc:"The whole patch's, in bytes."`
+	Next      int    `json:"next,omitempty" doc:"The offset of the next part. Left out in the last one."`
 	FileContents
 }
 

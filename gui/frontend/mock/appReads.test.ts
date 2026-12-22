@@ -5,7 +5,7 @@ import { expect, it, onTestFinished, vi } from "vitest";
 import { UiContextSchema } from "../src/gen/codefoundry/v1/command_pb";
 import { PageCallFailureSchema, PluginInstallPhase } from "../src/gen/codefoundry/v1/plugin_pb";
 import type {
-  BackdropPart, Notification, Notifications, PluginDetails, PluginEnvironmentList, PluginInstallList, PluginLog, Plugins, SettingSchema, SettingValues, Theme, ThemeContrast, Themes,
+  BackdropPart, Notification, Notifications, PluginDetails, PluginEnvironmentList, PluginInstallList, PluginLog, Plugins, SettingSchema, SettingValues, SkillSearchResult, Theme, ThemeContrast, Themes,
 } from "../src/pagelib/operations";
 import { appReads } from "./appReads";
 import { pageResource, watchPageResource } from "./pageResources";
@@ -69,6 +69,11 @@ it("gives the names of variables, and what a page asks of the settings", async (
   const theme = { keys: ["appearance.theme"] };
   expect(await failure("settings.get", { keys: ["nope"] })).toBe('not-found: no setting "nope"');
   expect(await failure("skill.search", { limit: 501 })).toBe("invalid: limit is at most 500");
+  // Its next leads through all of it, and no page that the one before does not lead to is given.
+  const all = await read<SkillSearchResult>("skill.search", {}), first = await read<SkillSearchResult>("skill.search", { limit: 1 });
+  expect(all.next).toBeUndefined();
+  expect((await read<SkillSearchResult>("skill.search", { limit: 500, after: first.next })).items).toEqual(all.items.slice(1));
+  expect(await failure("skill.search", { kind: "skill", after: (await read<SkillSearchResult>("skill.search", { kind: "plugin", limit: 1 })).next })).toMatch(/^changed: /);
   const { fields } = await read<SettingSchema>("settings.schema", theme);
   expect(fields).toHaveLength(1);
   expect(fields[0]?.options.map((o) => o.value)).toContain("system");

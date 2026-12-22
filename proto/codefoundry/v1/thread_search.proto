@@ -14,7 +14,7 @@ import "google/protobuf/timestamp.proto";
 // three characters or more (the index's trigrams); a query with only shorter terms
 // matches thread names only (SearchThreadsResponse.names_only).
 
-// SearchInclude widens the default scope: the user's threads, what the sidebar can show
+// SearchInclude is what the default scope leaves out: the user's threads, what the sidebar can show
 // (top-level threads, archived and snoozed ones, Ember's chat, and child threads whose
 // creator is gone), and their own items.
 enum SearchInclude {
@@ -39,6 +39,10 @@ message SearchThreadsRequest {
   int32 limit = 4;
   // At most this many hits per thread (default 5 when 0 or less, capped at limit).
   int32 per_thread = 5;
+  // Only what these name, of what the search leaves out by default: threads that are all of
+  // them, and with SUBAGENTS only what subagents said (and no thread names). Each one is
+  // included with it.
+  repeated SearchInclude only = 6;
 }
 
 // SearchMatchRange is one match in a text: [start, end) in code points (not UTF-16

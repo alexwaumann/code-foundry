@@ -1,7 +1,7 @@
 /**
  * thread.look (internal/command/commands_thread_look.go): one warning, time-sensitive bell
  * request per thread under the key look:<thread>, skipped while the thread is on screen in the
- * window's space; --withdraw takes back an active one.
+ * window's space; --requested=false takes back an active one.
  */
 import { verb, type CommandEntry } from "../../command";
 import { CommandError } from "../../errors";
@@ -20,8 +20,8 @@ export function lookCommands(world: World): CommandEntry[] {
         notes.calls.push(`thread.look ${JSON.stringify(a)}`);
         const id = a.id ?? "";
         const key = `look:${id}`;
-        if (a.withdraw === "true") {
-          if (a.title || a.body) throw new CommandError("invalid", "takes no title or body");
+        if (a.requested === "false") {
+          if (a.title || a.body) throw new CommandError("invalid", "false takes no title or body");
           if (!notes.activeByKey(key)) return plainResult(`thread ${id} was not asking the user to look`, { posted: false });
           const n = notes.withdraw(key);
           return plainResult(`withdrew thread ${id}'s request to look (${n.id})`, { posted: false, withdrawn: true, notification: notes.view(n) });

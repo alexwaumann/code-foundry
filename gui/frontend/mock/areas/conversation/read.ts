@@ -28,7 +28,7 @@ const SCOPES: Record<string, PromptScope> = { thread: PromptScope.THREAD, projec
 const INCLUDES: [string, SearchInclude][] = [["children", SearchInclude.CHILDREN], ["subagents", SearchInclude.SUBAGENTS], ["owned", SearchInclude.OWNED]];
 const SPEAKERS: Partial<Record<SearchSpeaker, string>> = { [SearchSpeaker.USER]: "you", [SearchSpeaker.ASSISTANT]: "claude", [SearchSpeaker.QUESTION]: "question" };
 
-const splitList = (v: string | undefined) => (v ?? "").split(",").map((p) => trimSpace(p)).filter(Boolean);
+const splitList = (v: string | undefined) => (v ?? "").split(/[,\n]/).map((p) => trimSpace(p)).filter(Boolean);
 const oneLineText = (s: string) => fields(s).join(" ");
 
 function truncateRunes(s: string, max: number): string {
@@ -77,18 +77,22 @@ export function readCommands(world: World): CommandEntry[] {
       when: hasThread,
       run: (_ctx, a) =>
         orRemoved(() => {
-          const last = intArg(a, "last", 20);
-          if (last < 0) throw new CommandError("invalid", `last must be 0 (all) or more, not ${String(last)}`);
+          const last = intArg(a, "limit", 20);
+          if (last < 0) throw new CommandError("invalid", `limit must be 0 (all) or more, not ${String(last)}`);
           const id = a.id ?? "";
-          const since = a.after ?? "";
+          const since = a.after ?? "", before = a.before ?? "";
+          if (since && before) throw new CommandError("invalid", "give before or after, not both");
           world.thread(id);
-          const res = listItems(world, create(ListThreadItemsRequestSchema, { threadId: id, query: { last, since, role: ROLES[a.role ?? ""] ?? ThreadItemRole.UNSPECIFIED } }));
-          const page = (res as { page?: { items: ItemInit[]; nextSince: string; more: boolean } }).page ?? { items: [], nextSince: since, more: false };
+          const res = listItems(world, create(ListThreadItemsRequestSchema, { threadId: id, query: { last, since, before, role: ROLES[a.role ?? ""] ?? ThreadItemRole.UNSPECIFIED } }));
+          const page = (res as { page?: { items: ItemInit[]; nextSince: string; more: boolean; before: string } }).page ?? { items: [], nextSince: since, more: false, before: "" };
+          const mark = page.nextSince, after = !page.more || !page.items.length ? "" : mark === since ? page.items.at(-1)?.id ?? "" : mark;
           let msg = formatThreadItems(id, page.items, a.full === "true");
           if (page.items.length === 0 && since !== "") msg = `(nothing after ${since} yet)`;
-          else if (page.more) msg += `\n(more: --after ${page.nextSince} reads on)`;
-          // ThreadReadPage: next is left out when there is none.
-          return plainResult(msg, { items: page.items.map((it) => transcriptItem(it, a.full === "true")), more: page.more, ...(page.nextSince ? { next: page.nextSince } : {}) });
+          else if (page.items.length === 0 && before) msg = `(nothing before ${before})`;
+          if (page.before && !since) msg = `(earlier: --before ${page.before})\n${msg}`;
+          if (after && !before) msg += `\n(more: --after ${after} reads on)`;
+          // ThreadReadPage: what there is none of is left out.
+          return plainResult(msg, { items: page.items.map((it) => transcriptItem(it, a.full === "true")), ...(page.before && { before: page.before }), ...(after && { after }), ...(mark && { mark }) });
         }),
     }),
     verb("thread.prompts", {
@@ -118,15 +122,16 @@ export function readCommands(world: World): CommandEntry[] {
         if (per < 1 || per > 500) throw new CommandError("invalid", `per-thread must be 1 to 500, not ${String(per)}`);
         const query = a.query ?? "";
         if (trimSpace(query.replaceAll('"', "")) === "") throw new CommandError("invalid", "query must have a word");
-        const include: SearchInclude[] = [];
+        const include: SearchInclude[] = [], only: SearchInclude[] = [];
         const projects = splitList(a.projects);
         const more: Record<string, unknown> = projects.length > 0 ? { projects } : {};
         for (const [name, inc] of INCLUDES) {
-          if (a[name] !== "true" && a.all !== "true") continue;
-          include.push(inc);
-          more[name] = true;
+          const how = a[name] || (a.all === "true" ? "include" : "");
+          if (!how) continue;
+          (how === "only" ? only : include).push(inc);
+          more[name] = how;
         }
-        const res = searchThreads(world, create(SearchThreadsRequestSchema, { query, projectIds: projects, limit, perThread: per, include }));
+        const res = searchThreads(world, create(SearchThreadsRequestSchema, { query, projectIds: projects, limit, perThread: per, include, only }));
         return plainResult(formatSearch(res), await readFor(world, "thread.search", { query, limit, perThread: per, ...more }));
       },
     }),
@@ -171,5 +176,5 @@ function formatSearch(res: ReturnType<typeof searchThreads>): string {
     });
     if (rows.length > 0) sb += `${goTable(rows)}\n`;
   }
-  return `${sb}\nRead around a hit: code-foundry thread read --id <thread> --after <#N-3> --last 6`;
+  return `${sb}\nRead around a hit: code-foundry thread read --id <thread> --after <#N-3> --limit 6`;
 }

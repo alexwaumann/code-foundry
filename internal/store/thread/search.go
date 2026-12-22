@@ -40,16 +40,31 @@ const (
 // in a large database takes seconds). A variable for tests.
 var maxSearchCandidates = 5000
 
+// SearchScope is whether a search looks in what it leaves out by default.
+type SearchScope int
+
+// The scopes. A search reads their numbers (searchHitsSQL).
+const (
+	SearchWithout SearchScope = iota // the default: not in those
+	SearchInclude                    // in those too
+	SearchOnly                       // in those and nothing else
+)
+
+// has reports whether the search takes what is (or is not) of the kind s is about.
+func (s SearchScope) has(is bool) bool {
+	return s == SearchInclude || is == (s == SearchOnly)
+}
+
 // SearchQuery is Search's question.
 type SearchQuery struct {
 	// Query: terms, all of which must occur (search_match.go). Required.
 	Query string
-	// Children: also child threads whose creator still exists (hidden from the sidebar).
-	Children bool
-	// Subagents: also the items of the threads' subagents.
-	Subagents bool
-	// Owned: also threads a plugin owns.
-	Owned bool
+	// Children are the child threads whose creator still exists (hidden from the sidebar).
+	Children SearchScope
+	// Subagents are the items of the threads' subagents. Only them: no thread names.
+	Subagents SearchScope
+	// Owned are the threads a plugin owns.
+	Owned SearchScope
 	// ProjectIDs: only threads whose project set has one of these (ids, names, or paths
 	// inside a project); none: every project, and threads without one.
 	ProjectIDs []string
@@ -106,7 +121,7 @@ type SearchGroup struct {
 type SearchHit struct {
 	ThreadID string
 	ItemID   string
-	// Ordinal is the item's in ThreadID's log (thread.read --after <ordinal-1> --last 1
+	// Ordinal is the item's in ThreadID's log (thread.read --after <ordinal-1> --limit 1
 	// reads it; a fork's copy has its own).
 	Ordinal int64
 	Kind    ItemKind
@@ -147,7 +162,10 @@ func (m *Manager) Search(ctx context.Context, q SearchQuery) (SearchResult, erro
 	if err != nil {
 		return SearchResult{}, err
 	}
-	names := nameMatches(scope, sq)
+	names := []ThreadNameMatch{}
+	if q.Subagents != SearchOnly {
+		names = nameMatches(scope, sq)
+	}
 	res := SearchResult{CaseSensitive: sq.caseSensitive, NamesOnly: sq.fts == "", Threads: names[:min(len(names), limit)], TotalNames: len(names),
 		Groups: []SearchGroup{}}
 	if res.NamesOnly || len(scope) == 0 {
@@ -183,8 +201,8 @@ func (m *Manager) searchScope(snap *Snapshot, q SearchQuery) (map[string]Thread,
 	out := map[string]Thread{}
 	for _, t := range snap.Threads {
 		switch {
-		case t.Owner != "" && !q.Owned,
-			!q.Children && !t.InSidebar(exists),
+		case !q.Owned.has(t.Owner != ""),
+			!q.Children.has(!t.InSidebar(exists)),
 			len(set) > 0 && !slices.ContainsFunc(t.ProjectIDs, func(id string) bool { return slices.Contains(set, id) }):
 			continue
 		}
@@ -212,7 +230,7 @@ func nameMatches(scope map[string]Thread, sq searchQuery) []ThreadNameMatch {
 }
 
 // searchHitsSQL is searchHits' query: ?1 the FTS5 query, ?2 the scope's thread ids (a JSON
-// array), ?3 whether subagent items count, ?4 the candidate cap (+1). Both thread_items
+// array), ?3 the SearchScope of subagents' items, ?4 the candidate cap (+1). Both thread_items
 // lookups (ti, h) must go through thread_items_item_id (item id, thread, subagent), a
 // covering probe per holder; the unary + on thread_id keeps SQLite off the (thread_id,
 // item_id) unique index, which it otherwise probes once per thread of scope for every match
@@ -221,10 +239,10 @@ const searchHitsSQL = `SELECT d.id, ti.thread_id, ti.item_id, ti.ordinal, ti.kin
 		ti.created_at, ti.updated_at, ti.data
 	FROM search_docs d
 	JOIN thread_items ti ON ti.item_id = d.item_id
-	WHERE +ti.thread_id IN (SELECT value FROM json_each(?2)) AND (?3 OR ti.parent_tool_use_id = '')
+	WHERE +ti.thread_id IN (SELECT value FROM json_each(?2)) AND (?3 = 1 OR (ti.parent_tool_use_id <> '') = (?3 = 2))
 	AND d.id IN (SELECT search_fts.rowid FROM search_fts WHERE search_fts MATCH ?1
 		AND EXISTS (SELECT 1 FROM search_docs s JOIN thread_items h ON h.item_id = s.item_id
-			WHERE s.id = search_fts.rowid AND +h.thread_id IN (SELECT value FROM json_each(?2)) AND (?3 OR h.parent_tool_use_id = ''))
+			WHERE s.id = search_fts.rowid AND +h.thread_id IN (SELECT value FROM json_each(?2)) AND (?3 = 1 OR (h.parent_tool_use_id <> '') = (?3 = 2)))
 		ORDER BY search_fts.rowid DESC LIMIT ?4)`
 
 // searchHits returns the items the index matches among the newest maxSearchCandidates
@@ -235,7 +253,7 @@ const searchHitsSQL = `SELECT d.id, ti.thread_id, ti.item_id, ti.ordinal, ti.kin
 // thread of scope whose own copy of the item matches sq (smart case, short terms; a
 // holder whose text does not match, its document being from another copy, is no hit; a
 // holder whose row cannot be decoded is logged and is no hit either).
-func searchHits(ctx context.Context, log *slog.Logger, db *sql.DB, sq searchQuery, scope map[string]Thread, subagents bool) (hits []SearchHit, truncated bool, err error) {
+func searchHits(ctx context.Context, log *slog.Logger, db *sql.DB, sq searchQuery, scope map[string]Thread, subagents SearchScope) (hits []SearchHit, truncated bool, err error) {
 	ids := make([]string, 0, len(scope))
 	for id := range scope {
 		ids = append(ids, id)
@@ -244,7 +262,7 @@ func searchHits(ctx context.Context, log *slog.Logger, db *sql.DB, sq searchQuer
 	if err != nil {
 		return nil, false, fmt.Errorf("thread: search: %w", err)
 	}
-	rows, err := db.QueryContext(ctx, searchHitsSQL, sq.fts, string(scopeJSON), subagents, maxSearchCandidates+1)
+	rows, err := db.QueryContext(ctx, searchHitsSQL, sq.fts, string(scopeJSON), int(subagents), maxSearchCandidates+1)
 	if err != nil {
 		return nil, false, fmt.Errorf("thread: search: %w", err)
 	}
@@ -265,7 +283,7 @@ func searchHits(ctx context.Context, log *slog.Logger, db *sql.DB, sq searchQuer
 			oldest = doc
 		}
 		t, ok := scope[h.ThreadID]
-		if !ok || (h.ParentToolUseID != "" && !subagents) {
+		if !ok || !subagents.has(h.ParentToolUseID != "") {
 			continue
 		}
 		if prev, ok := byItem[h.ItemID]; ok && !olderThread(t, scope[prev.ThreadID]) {

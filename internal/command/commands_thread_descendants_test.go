@@ -59,8 +59,8 @@ func TestThreadListDescendants(t *testing.T) {
 				"total: 5 threads, $1.57"},
 		// It composes: the other filters go to the daemon with it; the caller's row says so.
 		{name: "with other filters and the caller", caller: "s-0rch00000000",
-			args:        map[string]string{"descendants-of": "s-0rch00000000", "all": "true", "label": "x", "limit": "500"},
-			wantArgs:    `{"all":true,"descendantsOf":"s-0rch00000000","label":"x","limit":500}`,
+			args:        map[string]string{"descendants-of": "s-0rch00000000", "all": "true", "labels": "x", "limit": "500"},
+			wantArgs:    `{"all":true,"descendantsOf":"s-0rch00000000","labels":["x"],"limit":500}`,
 			wantRemoved: &v1.ThreadFilter{DescendantsOf: "s-0rch00000000", All: true, IncludeRemoved: true},
 			want: "s-0rch00000000  idle  Orchestrator (you)  no project  2m  $0.05\n" +
 				"s-1eada0000000  idle  ↳ Lead A            no project  2m  $0.01\n" +

@@ -69,5 +69,6 @@ func (GitOpState) Values() []string {
 
 // GitOperationLog is git.operation.output's result.
 type GitOperationLog struct {
-	Text string `json:"text" doc:"Each command after a $, then what it printed. The last 64 KiB. It can be \"\"."`
+	Text      string `json:"text" doc:"Each command after a $, then what it printed. It can be \"\"."`
+	Truncated bool   `json:"truncated" doc:"Only the last 64 KiB are here."`
 }

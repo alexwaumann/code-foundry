@@ -107,17 +107,18 @@ type Marketplace struct {
 
 // SkillSearchArgs are skill.search's.
 type SkillSearchArgs struct {
-	Query  string    `json:"query,omitempty" doc:"Words that all have to be in the name, the description, the keywords or the author. Everything by name if left out."`
-	Kind   SkillKind `json:"kind,omitempty"`
-	Tier   SkillTier `json:"tier,omitempty" doc:"enterprise or community. All of them if left out."`
-	Limit  int       `json:"limit,omitempty" min:"1" doc:"50 if left out, 500 at most."`
-	Offset int32     `json:"offset,omitempty" min:"0" doc:"How many matches to skip."`
+	Query string    `json:"query,omitempty" doc:"Words that all have to be in the name, the description, the keywords or the author. Everything by name if left out."`
+	Kind  SkillKind `json:"kind,omitempty"`
+	Tier  SkillTier `json:"tier,omitempty" doc:"enterprise or community. All of them if left out."`
+	Limit int       `json:"limit,omitempty" min:"1" doc:"50 if left out, 500 at most."`
+	After string    `json:"after,omitempty" doc:"next of the page before, with the same other arguments. If that page's last entry is at another place by now, the error is changed: start again without it."`
 }
 
 // SkillSearchResult is skill.search's result.
 type SkillSearchResult struct {
 	Items []SkillEntry `json:"items"`
-	More  bool         `json:"more" doc:"More match after these: ask again with an offset."`
+	More  bool         `json:"more" doc:"More match after these."`
+	Next  string       `json:"next,omitempty" doc:"Give it as after for them. Left out on the last page."`
 	Total int32        `json:"total" doc:"How many match altogether."`
 }
 

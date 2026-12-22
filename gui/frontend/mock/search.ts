@@ -16,7 +16,7 @@
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import { timestampDate, timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { MessageOrigin, ThreadItemRole, ThreadRequestState, type ListThreadItemsRequest, type ThreadItemSchema } from "../src/gen/codefoundry/v1/thread_pb";
-import { SearchSpeaker, type SearchThreadsRequest, type SearchThreadsResponseSchema } from "../src/gen/codefoundry/v1/thread_search_pb";
+import { SearchInclude, SearchSpeaker, type SearchThreadsRequest, type SearchThreadsResponseSchema } from "../src/gen/codefoundry/v1/thread_search_pb";
 import { CommandError } from "./errors";
 import { promptText } from "./prompts";
 import type { World } from "./world";
@@ -196,9 +196,11 @@ export function searchThreads(world: World, req: SearchThreadsRequest): SearchRe
   const namesOnly = terms.every((t) => Array.from(t).length < 3);
   const limit = Math.min(req.limit > 0 ? req.limit : DEFAULT_LIMIT, MAX_LIMIT);
   const perThread = Math.min(req.perThread > 0 ? req.perThread : DEFAULT_PER_THREAD, limit);
-  const scope = [...world.threads.values()].filter((t) => !t.owner && world.inSidebar(t));
+  // SearchScope.has: whether the search takes what is (or is not) of the kind.
+  const takes = (is: boolean, kind: SearchInclude) => (is ? req.include.includes(kind) || req.only.includes(kind) : !req.only.includes(kind));
+  const scope = [...world.threads.values()].filter((t) => takes(!!t.owner, SearchInclude.OWNED) && takes(!world.inSidebar(t), SearchInclude.CHILDREN));
 
-  const threads = scope
+  const threads = (req.only.includes(SearchInclude.SUBAGENTS) ? [] : scope)
     .flatMap((t) => {
       const ranges = matchAll(t.name, terms, sensitive);
       return ranges ? [{ t, ranges }] : [];
@@ -215,7 +217,7 @@ export function searchThreads(world: World, req: SearchThreadsRequest): SearchRe
     for (const t of scope) {
       for (const it of world.logs.snapshotValue(t.id).items) {
         const doc = indexed(it);
-        if (!doc) continue;
+        if (!doc || !takes(!!it.parentToolUseId, SearchInclude.SUBAGENTS)) continue;
         const ranges = matchAll(doc.text, terms, sensitive);
         if (!ranges) continue;
         const f: Found = { t, it, ...doc, ranges, tier: tier(doc.text, terms, sensitive) };
@@ -271,7 +273,7 @@ function roleMatches(role: ThreadItemRole, it: ItemInit): boolean {
 }
 
 /**
- * thread_read.go sinceOrdinal: the ordinal of the item with that id, else the number itself
+ * thread_read.go itemOrdinal: the ordinal of the item with that id, else the number itself
  * ("5" or "#5", a whole number); null for "". Anything else is NotFound.
  */
 export function sinceOrdinal(items: readonly ItemInit[], since: string): number | null {
@@ -286,7 +288,7 @@ export function sinceOrdinal(items: readonly ItemInit[], since: string): number 
 /**
  * ListItems: the snapshot, or with a query a page (the daemon's pageItems): the items of
  * the role after `since` (an item id or ordinal), the first `last` of them by ordinal, else
- * the last `last`; the page keeps the log's order and is cut by ordinal range. nextSince is
+ * the last `last`, with `before` of those before it; the page keeps the log's order and is cut by ordinal range. nextSince is
  * the highest-ordinal item before the first still streaming, else since.
  */
 export function listItems(world: World, req: ListThreadItemsRequest) {
@@ -294,11 +296,12 @@ export function listItems(world: World, req: ListThreadItemsRequest) {
   const q = req.query;
   if (!q) return { snapshot: snap };
   const items = snap.items;
-  const since = sinceOrdinal(items, q.since);
+  const since = sinceOrdinal(items, q.since), before = sinceOrdinal(items, q.before);
   const ord = (it: ItemInit) => Number(it.ordinal ?? 0);
-  const sel = items.filter((it) => (since === null || ord(it) > since) && roleMatches(q.role, it));
+  const all = items.filter((it) => roleMatches(q.role, it));
+  const sel = all.filter((it) => (since === null || ord(it) > since) && (before === null || ord(it) < before));
   let page = sel;
-  let more = false;
+  let more = before !== null && all.some((it) => ord(it) >= before);
   if (q.last > 0 && sel.length > q.last) {
     const byOrd = [...sel].sort((a, b) => ord(a) - ord(b));
     let keep = byOrd.slice(-q.last);
@@ -315,5 +318,7 @@ export function listItems(world: World, req: ListThreadItemsRequest) {
     if (it.streaming) break;
     nextSince = it.id ?? "";
   }
-  return { page: { threadId: req.threadId, items: page, nextSince, more } };
+  const first = Math.min(...page.map(ord));
+  const earlier = all.some((it) => ord(it) < first) ? page.find((it) => ord(it) === first)?.id ?? "" : "";
+  return { page: { threadId: req.threadId, items: page, nextSince, more, before: earlier } };
 }

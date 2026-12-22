@@ -31,24 +31,30 @@ func TestPageItems(t *testing.T) {
 		want     []string
 		wantNext string
 		wantMore bool
+		before   string
 		notFound bool
 	}{
 		{name: "everything, the streaming item last", q: &v1.ThreadItemsQuery{},
 			want: []string{"note-created-by", "u1", "toolu_1", "m1/0", "turn-1", "w1", "perm-1", "m2/0"}, wantNext: "perm-1"},
-		{name: "the last few", q: &v1.ThreadItemsQuery{Last: 3}, want: []string{"w1", "perm-1", "m2/0"}, wantNext: "perm-1"},
-		{name: "since an id", q: &v1.ThreadItemsQuery{Since: "m1/0"}, want: []string{"turn-1", "w1", "perm-1", "m2/0"}, wantNext: "perm-1"},
-		{name: "since an ordinal", q: &v1.ThreadItemsQuery{Since: "5"}, want: []string{"w1", "perm-1", "m2/0"}, wantNext: "perm-1"},
-		{name: "since an ordinal as thread read prints it", q: &v1.ThreadItemsQuery{Since: "#5"}, want: []string{"w1", "perm-1", "m2/0"}, wantNext: "perm-1"},
-		{name: "since, the first few, more", q: &v1.ThreadItemsQuery{Since: "1", Last: 2}, want: []string{"u1", "toolu_1"}, wantNext: "toolu_1", wantMore: true},
-		{name: "since, exactly the rest", q: &v1.ThreadItemsQuery{Since: "u1", Last: 6}, want: []string{"toolu_1", "m1/0", "turn-1", "w1", "perm-1", "m2/0"}, wantNext: "perm-1"},
+		{name: "the last few", q: &v1.ThreadItemsQuery{Last: 3}, want: []string{"w1", "perm-1", "m2/0"}, wantNext: "perm-1", before: "w1"},
+		{name: "since an id", q: &v1.ThreadItemsQuery{Since: "m1/0"}, want: []string{"turn-1", "w1", "perm-1", "m2/0"}, wantNext: "perm-1", before: "turn-1"},
+		{name: "since an ordinal", q: &v1.ThreadItemsQuery{Since: "5"}, want: []string{"w1", "perm-1", "m2/0"}, wantNext: "perm-1", before: "w1"},
+		{name: "since an ordinal as thread read prints it", q: &v1.ThreadItemsQuery{Since: "#5"}, want: []string{"w1", "perm-1", "m2/0"}, wantNext: "perm-1", before: "w1"},
+		{name: "since, the first few, more", q: &v1.ThreadItemsQuery{Since: "1", Last: 2}, want: []string{"u1", "toolu_1"}, wantNext: "toolu_1", wantMore: true, before: "u1"},
+		{name: "since, exactly the rest", q: &v1.ThreadItemsQuery{Since: "u1", Last: 6}, want: []string{"toolu_1", "m1/0", "turn-1", "w1", "perm-1", "m2/0"}, wantNext: "perm-1", before: "toolu_1"},
 		{name: "since the end", q: &v1.ThreadItemsQuery{Since: "8"}, want: nil, wantNext: "8"},
-		{name: "only the streaming item keeps since", q: &v1.ThreadItemsQuery{Since: "perm-1"}, want: []string{"m2/0"}, wantNext: "perm-1"},
+		{name: "only the streaming item keeps since", q: &v1.ThreadItemsQuery{Since: "perm-1"}, want: []string{"m2/0"}, wantNext: "perm-1", before: "m2/0"},
 		{name: "role user leaves wakes out", q: &v1.ThreadItemsQuery{Role: user}, want: []string{"u1"}, wantNext: "u1"},
 		{name: "role wake", q: &v1.ThreadItemsQuery{Role: wake}, want: []string{"w1"}, wantNext: "w1"},
-		{name: "role assistant", q: &v1.ThreadItemsQuery{Role: assistant, Last: 1}, want: []string{"m2/0"}, wantNext: ""},
+		{name: "role assistant", q: &v1.ThreadItemsQuery{Role: assistant, Last: 1}, want: []string{"m2/0"}, wantNext: "", before: "m2/0"},
 		{name: "role tool", q: &v1.ThreadItemsQuery{Role: tool}, want: []string{"toolu_1", "perm-1"}, wantNext: "perm-1"},
 		{name: "role note since the start", q: &v1.ThreadItemsQuery{Role: note, Since: "0"}, want: []string{"note-created-by"}, wantNext: "note-created-by"},
-		{name: "role and since: since is any item", q: &v1.ThreadItemsQuery{Role: assistant, Since: "turn-1"}, want: []string{"m2/0"}, wantNext: "turn-1"},
+		{name: "role and since: since is any item", q: &v1.ThreadItemsQuery{Role: assistant, Since: "turn-1"}, want: []string{"m2/0"}, wantNext: "turn-1", before: "m2/0"},
+		{name: "before an id, the last few", q: &v1.ThreadItemsQuery{Before: "m1/0", Last: 2}, want: []string{"u1", "toolu_1"}, wantNext: "toolu_1", wantMore: true, before: "u1"},
+		{name: "before an ordinal, the rest", q: &v1.ThreadItemsQuery{Before: "#2", Last: 2}, want: []string{"note-created-by"}, wantNext: "note-created-by", wantMore: true},
+		{name: "role and before", q: &v1.ThreadItemsQuery{Before: "m2/0", Role: assistant}, want: []string{"m1/0"}, wantNext: "m1/0", wantMore: true},
+		{name: "before the first", q: &v1.ThreadItemsQuery{Before: "1"}, want: nil, wantMore: true},
+		{name: "an unknown before", q: &v1.ThreadItemsQuery{Before: "nope"}, notFound: true},
 		{name: "an unknown since", q: &v1.ThreadItemsQuery{Since: "nope"}, notFound: true},
 	}
 	for _, tt := range tests {
@@ -67,8 +73,8 @@ func TestPageItems(t *testing.T) {
 			for _, it := range p.items {
 				got = append(got, it.ID)
 			}
-			if !slices.Equal(got, tt.want) || p.nextSince != tt.wantNext || p.more != tt.wantMore {
-				t.Errorf("page = %v next %q more %v; want %v %q %v", got, p.nextSince, p.more, tt.want, tt.wantNext, tt.wantMore)
+			if !slices.Equal(got, tt.want) || p.nextSince != tt.wantNext || p.more != tt.wantMore || p.before != tt.before {
+				t.Errorf("page = %v next %q more %v before %q; want %v %q %v %q", got, p.nextSince, p.more, p.before, tt.want, tt.wantNext, tt.wantMore, tt.before)
 			}
 		})
 	}

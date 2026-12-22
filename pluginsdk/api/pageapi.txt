@@ -129,8 +129,8 @@ func (ActionRunState) Values() []string
 type ActionRunTarget struct
 ActionRunTarget.ID string `json:"id"`
 type ActionRunText struct
+ActionRunText.Before int `json:"before,omitempty"`
 ActionRunText.End int `json:"end"`
-ActionRunText.First int `json:"first"`
 ActionRunText.Start int `json:"start"`
 ActionRunText.Text string `json:"text"`
 type ActionRunTrigger string
@@ -424,7 +424,8 @@ DiffPart embeds FileContents
 DiffPart.BaseSHA string `json:"baseSha"`
 DiffPart.Etag string `json:"etag"`
 DiffPart.HeadSHA string `json:"headSha"`
-DiffPart.More bool `json:"more"`
+DiffPart.Next int `json:"next,omitempty"`
+DiffPart.Size int `json:"size"`
 DiffPart.Truncated bool `json:"truncated"`
 type DiffShowArgs struct
 DiffShowArgs embeds CheckoutTarget
@@ -487,14 +488,14 @@ EmberArchive.At time.Time `json:"at,omitzero"`
 EmberArchive.ID string `json:"id"`
 EmberArchive.Messages int `json:"messages"`
 type EmberArchiveArgs struct
-EmberArchiveArgs.After int `json:"after,omitempty" min:"0"`
+EmberArchiveArgs.After string `json:"after,omitempty"`
 EmberArchiveArgs.ID string `json:"id"`
 type EmberArchiveListResult struct
 EmberArchiveListResult.Items []EmberArchive `json:"items"`
 type EmberArchivePage struct
 EmberArchivePage.Items []EmberArchivedMessage `json:"items"`
 EmberArchivePage.More bool `json:"more"`
-EmberArchivePage.Next int `json:"next,omitempty"`
+EmberArchivePage.Next string `json:"next,omitempty"`
 type EmberArchivedMessage struct
 EmberArchivedMessage.At time.Time `json:"at,omitzero"`
 EmberArchivedMessage.Text string `json:"text"`
@@ -842,8 +843,8 @@ FileIgnoredArgs.Limit int `json:"limit,omitempty" min:"1"`
 FileIgnoredArgs.Project string `json:"project"`
 FileIgnoredArgs.Text string `json:"text,omitempty"`
 type FileInferArgs struct
+FileInferArgs.After string `json:"after,omitempty"`
 FileInferArgs.Checkouts []string `json:"checkouts"`
-FileInferArgs.Offset int `json:"offset,omitempty"`
 FileInferArgs.Path string `json:"path"`
 type FileInfo struct
 FileInfo.Dir bool `json:"dir"`
@@ -1002,6 +1003,7 @@ GitOperation has "bisect"
 func (GitOperation) Values() []string
 type GitOperationLog struct
 GitOperationLog.Text string `json:"text"`
+GitOperationLog.Truncated bool `json:"truncated"`
 type GitOperationTarget struct
 GitOperationTarget.ID string `json:"id"`
 type GitOperationsArgs struct
@@ -1032,6 +1034,10 @@ IgnoredFiles.More bool `json:"more"`
 IgnoredFiles.TextError string `json:"textError,omitempty"`
 IgnoredFiles.TextFiles int `json:"textFiles"`
 IgnoredFiles.TextFilesCapped bool `json:"textFilesCapped"`
+type Inclusion string
+Inclusion has "include"
+Inclusion has "only"
+func (Inclusion) Values() []string
 type InferredFile struct
 InferredFile.Checkout string `json:"checkout"`
 InferredFile.Ignored bool `json:"ignored"`
@@ -1040,6 +1046,7 @@ InferredFile.ProjectID string `json:"projectId"`
 type InferredFiles struct
 InferredFiles.Items []InferredFile `json:"items"`
 InferredFiles.More bool `json:"more"`
+InferredFiles.Next string `json:"next,omitempty"`
 type InspectedFolder struct
 InspectedFolder.ChildRepos []FolderRepository `json:"childRepos"`
 InspectedFolder.Git bool `json:"git"`
@@ -1275,7 +1282,7 @@ type PRAutoMergeArgs struct
 PRAutoMergeArgs embeds PullRequestTarget
 PRAutoMergeArgs.HeadSHA string `json:"headSha,omitempty"`
 PRAutoMergeArgs.Method MergeMethod `json:"method,omitempty"`
-PRAutoMergeArgs.Off bool `json:"off,omitempty"`
+PRAutoMergeArgs.On *bool `json:"on,omitempty"`
 type PRBranchArgs struct
 PRBranchArgs.Branch string `json:"branch"`
 PRBranchArgs.Repo string `json:"repo"`
@@ -1297,7 +1304,7 @@ type PRDiffArgs struct
 PRDiffArgs embeds PullRequestRevision
 PRDiffArgs.BaseSHA string `json:"baseSha,omitempty"`
 PRDiffArgs.Etag string `json:"etag,omitempty"`
-PRDiffArgs.Part int `json:"part,omitempty" min:"0"`
+PRDiffArgs.Offset int `json:"offset,omitempty" min:"0"`
 type PRDiffShowArgs struct
 PRDiffShowArgs embeds PullRequestTarget
 PRDiffShowArgs.Path string `json:"path,omitempty"`
@@ -2165,14 +2172,15 @@ SkillScope has "local"
 SkillScope has "managed"
 func (SkillScope) Values() []string
 type SkillSearchArgs struct
+SkillSearchArgs.After string `json:"after,omitempty"`
 SkillSearchArgs.Kind SkillKind `json:"kind,omitempty"`
 SkillSearchArgs.Limit int `json:"limit,omitempty" min:"1"`
-SkillSearchArgs.Offset int32 `json:"offset,omitempty" min:"0"`
 SkillSearchArgs.Query string `json:"query,omitempty"`
 SkillSearchArgs.Tier SkillTier `json:"tier,omitempty"`
 type SkillSearchResult struct
 SkillSearchResult.Items []SkillEntry `json:"items"`
 SkillSearchResult.More bool `json:"more"`
+SkillSearchResult.Next string `json:"next,omitempty"`
 SkillSearchResult.Total int32 `json:"total"`
 type SkillTier string
 SkillTier has "public"
@@ -2247,6 +2255,7 @@ type TerminalNewArgs struct
 TerminalNewArgs.Cwd string `json:"cwd,omitempty"`
 TerminalNewArgs.Thread string `json:"thread,omitempty"`
 type TerminalRows struct
+TerminalRows.Before int `json:"before,omitempty"`
 TerminalRows.End int `json:"end"`
 TerminalRows.Start int `json:"start"`
 TerminalRows.Text string `json:"text"`
@@ -2265,9 +2274,7 @@ TerminalTextArgs.Unwrap bool `json:"unwrap,omitempty"`
 type TextFileMatch struct
 TextFileMatch.Checkout string `json:"checkout"`
 TextFileMatch.Ignored bool `json:"ignored"`
-TextFileMatch.LineCount int `json:"lineCount"`
-TextFileMatch.LineCountCapped bool `json:"lineCountCapped"`
-TextFileMatch.Lines []TextLineMatch `json:"lines"`
+TextFileMatch.Lines TextLineMatches `json:"lines"`
 TextFileMatch.Path string `json:"path"`
 TextFileMatch.ProjectID string `json:"projectId"`
 type TextLineMatch struct
@@ -2276,6 +2283,10 @@ TextLineMatch.CutStart bool `json:"cutStart"`
 TextLineMatch.Line int `json:"line"`
 TextLineMatch.Ranges []TextRange `json:"ranges"`
 TextLineMatch.Text string `json:"text"`
+type TextLineMatches struct
+TextLineMatches.Items []TextLineMatch `json:"items"`
+TextLineMatches.More bool `json:"more"`
+TextLineMatches.Total *int `json:"total,omitempty"`
 type TextMatches struct
 TextMatches.CaseSensitive bool `json:"caseSensitive"`
 TextMatches.IncludedCapped bool `json:"includedCapped"`
@@ -2434,18 +2445,17 @@ ThreadFailure.Error string `json:"error"`
 ThreadFailure.ID string `json:"id"`
 type ThreadFilter struct
 ThreadFilter.All bool `json:"all,omitempty"`
-ThreadFilter.Archived bool `json:"archived,omitempty"`
+ThreadFilter.Archived Inclusion `json:"archived,omitempty"`
 ThreadFilter.CreatedBy string `json:"createdBy,omitempty"`
 ThreadFilter.DescendantsOf string `json:"descendantsOf,omitempty"`
 ThreadFilter.IDs []string `json:"ids,omitempty"`
-ThreadFilter.Label string `json:"label,omitempty"`
+ThreadFilter.Labels []string `json:"labels,omitempty"`
 ThreadFilter.Limit *int32 `json:"limit,omitempty"`
-ThreadFilter.OnlyArchived bool `json:"onlyArchived,omitempty"`
 ThreadFilter.Pinned *bool `json:"pinned,omitempty"`
 ThreadFilter.Plugin string `json:"plugin,omitempty"`
 ThreadFilter.Project string `json:"project,omitempty"`
-ThreadFilter.Resident bool `json:"resident,omitempty"`
-ThreadFilter.Sidebar bool `json:"sidebar,omitempty"`
+ThreadFilter.Resident Inclusion `json:"resident,omitempty"`
+ThreadFilter.Sidebar *bool `json:"sidebar,omitempty"`
 ThreadFilter.Snoozed *bool `json:"snoozed,omitempty"`
 ThreadFilter.State ThreadState `json:"state,omitempty"`
 ThreadFilter.Status ThreadStatus `json:"status,omitempty"`
@@ -2586,13 +2596,13 @@ ThreadRetry.ErrorStatus int32 `json:"errorStatus,omitempty"`
 ThreadRetry.MaxRetries int32 `json:"maxRetries"`
 ThreadRetry.RetryAt time.Time `json:"retryAt,omitzero"`
 type ThreadSearchArgs struct
-ThreadSearchArgs.Children bool `json:"children,omitempty"`
+ThreadSearchArgs.Children Inclusion `json:"children,omitempty"`
 ThreadSearchArgs.Limit *int32 `json:"limit,omitempty" min:"1"`
-ThreadSearchArgs.Owned bool `json:"owned,omitempty"`
+ThreadSearchArgs.Owned Inclusion `json:"owned,omitempty"`
 ThreadSearchArgs.PerThread *int32 `json:"perThread,omitempty" min:"1"`
 ThreadSearchArgs.Projects []string `json:"projects,omitempty"`
 ThreadSearchArgs.Query string `json:"query"`
-ThreadSearchArgs.Subagents bool `json:"subagents,omitempty"`
+ThreadSearchArgs.Subagents Inclusion `json:"subagents,omitempty"`
 type ThreadSearchResult struct
 ThreadSearchResult.CaseSensitive bool `json:"caseSensitive,omitempty"`
 ThreadSearchResult.Groups ThreadHitGroups `json:"groups"`

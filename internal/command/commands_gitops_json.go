@@ -6,6 +6,7 @@ import (
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/publicvalue"
+	"github.com/alexwaumann/code-foundry/internal/store/operation"
 )
 
 // GitOperation is the --json of git.fetch, git.pull, git.push, worktree.open.editor,
@@ -21,7 +22,8 @@ type GitOperation struct {
 	StartedAt time.Time        `json:"startedAt,omitzero"`
 	EndedAt   time.Time        `json:"endedAt,omitzero"`
 	Summary   string           `json:"summary" doc:"What came of it, in a line: pushed alex/feature to origin (new branch)."`
-	Output    string           `json:"output,omitempty" doc:"Every command that ran, with what it wrote, 64 KiB at most."`
+	Output    string           `json:"output,omitempty" doc:"Every command that ran, with what it wrote."`
+	Truncated bool             `json:"truncated,omitempty" doc:"output is only the last 64 KiB of it."`
 	URL       string           `json:"url,omitempty" doc:"What it opened."`
 }
 
@@ -45,7 +47,7 @@ func gitOperation(res Result, err error) (Result, error) {
 		ID: op.GetId(), Kind: GitOperationKind(publicvalue.Of(op.GetKind())), Title: op.GetTitle(),
 		Worktree: op.GetWorktreePath(), ProjectID: op.GetProjectId(), Branch: op.GetBranch(),
 		StartedAt: timeOf(op.GetStartedAt()), EndedAt: timeOf(op.GetFinishedAt()),
-		Summary: op.GetSummary(), Output: op.GetOutput(), URL: op.GetUrl(),
+		Summary: op.GetSummary(), Output: op.GetOutput(), Truncated: operation.Truncated(op.GetOutput()), URL: op.GetUrl(),
 	}
 	return res, nil
 }

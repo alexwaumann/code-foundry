@@ -16,7 +16,7 @@ func (f *Fake) SetSearch(res thread.SearchResult) {
 }
 
 // Search records "Search <query>" and the scope it asks for (" children", " subagents",
-// " owned", " projects=<ids>", " limit=<n>", " per=<n>", each when set) and returns
+// " owned", or " only-children" and so on, " projects=<ids>", " limit=<n>", " per=<n>", each when set) and returns
 // SetSearch's result (an empty one when unset); an empty query is ErrInvalidArgument,
 // like the store.
 func (f *Fake) Search(_ context.Context, q thread.SearchQuery) (thread.SearchResult, error) {
@@ -24,11 +24,14 @@ func (f *Fake) Search(_ context.Context, q thread.SearchQuery) (thread.SearchRes
 	defer f.mu.Unlock()
 	call := "Search " + q.Query
 	for _, flag := range []struct {
-		on   bool
-		name string
+		scope thread.SearchScope
+		name  string
 	}{{q.Children, "children"}, {q.Subagents, "subagents"}, {q.Owned, "owned"}} {
-		if flag.on {
+		switch flag.scope {
+		case thread.SearchInclude:
 			call += " " + flag.name
+		case thread.SearchOnly:
+			call += " only-" + flag.name
 		}
 	}
 	if len(q.ProjectIDs) > 0 {

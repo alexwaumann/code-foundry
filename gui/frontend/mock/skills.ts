@@ -19,6 +19,8 @@
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import type { UiContext } from "../src/gen/codefoundry/v1/command_pb";
+import type { SkillSearchResult } from "../src/pagelib/operations";
+import { cursor } from "./gitCompare";
 import {
   InstalledSkillState,
   SkillEntryState,
@@ -258,6 +260,7 @@ interface EntryView {
 /** SkillBrowseView: skill.browse's JSON. */
 interface BrowseView {
   total: number;
+  next?: string;
   entries: EntryView[];
   registries: RegistryView[];
   error?: string;
@@ -304,7 +307,7 @@ function formatSkillBrowse(v: BrowseView): string {
       .split("\n")
       .map((l) => l.trimEnd())
       .join("\n")}\n`;
-    if (v.total > v.entries.length) out += `${String(v.entries.length)} of ${String(v.total)} shown (--limit or --offset shows more)\n`;
+    if (v.next) out += `${String(v.entries.length)} of ${String(v.total)} shown (more: --after ${v.next})\n`;
   }
   if (v.refreshError) out += `refresh failed: ${v.refreshError}\n`;
   out += formatRegistries(v.registries, v.error ?? "");
@@ -637,13 +640,13 @@ export class MockSkills {
     return [
       verb("skill.browse", {
         run: async (_c, a) => {
-          this.record("skill.browse", a, ["query", "tier", "kind", "limit", "offset", "refresh"]);
+          this.record("skill.browse", a, ["query", "tier", "kind", "limit", "after", "refresh"]);
           const refreshError = a.refresh === "true" ? this.refreshNow() : "";
-          const { hits, total } = searchEntries(this.catalogue(), { text: a.query ?? "", tier: (a.tier ?? "") as Tier | "", kind: (a.kind ?? "") as Kind | "", limit: Number(a.limit ?? 50), offset: Number(a.offset ?? 0) });
-          const v = this.browseView(hits, total, refreshError);
           const found = await world.operationResult("skill.search", {
-            ...(a.query ? { query: a.query } : {}), ...(a.kind ? { kind: a.kind } : {}), ...(a.tier ? { tier: a.tier } : {}), limit: Number(a.limit ?? 50), offset: Number(a.offset ?? 0),
-          });
+            ...(a.query ? { query: a.query } : {}), ...(a.kind ? { kind: a.kind } : {}), ...(a.tier ? { tier: a.tier } : {}), limit: Number(a.limit ?? 50), ...(a.after ? { after: a.after } : {}),
+          }) as SkillSearchResult;
+          const { hits, total } = searchEntries(this.catalogue(), { text: a.query ?? "", tier: (a.tier ?? "") as Tier | "", kind: (a.kind ?? "") as Kind | "", limit: Number(a.limit ?? 50), offset: cursor(a.after).start });
+          const v = { ...this.browseView(hits, total, refreshError), next: found.next };
           const warnings = refreshError ? [`the marketplaces were not updated: ${refreshError}`] : [];
           return { message: formatSkillBrowse(v), resultJson: JSON.stringify(found), ...(warnings.length ? { warnings } : {}) };
         },

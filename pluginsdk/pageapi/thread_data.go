@@ -609,13 +609,13 @@ type SentPrompt struct {
 
 // ThreadSearchArgs are thread.search's.
 type ThreadSearchArgs struct {
-	Query     string   `json:"query" doc:"Words that must all be there. Text in quotes is one of them."`
-	Projects  []string `json:"projects,omitempty" doc:"Only threads that work in one of these projects, by id or name."`
-	Children  bool     `json:"children,omitempty" doc:"Also in threads that another thread made."`
-	Subagents bool     `json:"subagents,omitempty" doc:"Also in what subagents said."`
-	Owned     bool     `json:"owned,omitempty" doc:"Also in threads that a plugin keeps for itself."`
-	Limit     *int32   `json:"limit,omitempty" min:"1" doc:"At most this many hits in all, and this many names, up to 500. 50 if left out."`
-	PerThread *int32   `json:"perThread,omitempty" min:"1" doc:"At most this many hits of one thread. 5 if left out."`
+	Query     string    `json:"query" doc:"Words that must all be there. Text in quotes is one of them."`
+	Projects  []string  `json:"projects,omitempty" doc:"Only threads that work in one of these projects, by id or name."`
+	Children  Inclusion `json:"children,omitempty" doc:"Threads that another thread made are not searched otherwise."`
+	Subagents Inclusion `json:"subagents,omitempty" doc:"What subagents said is not searched otherwise."`
+	Owned     Inclusion `json:"owned,omitempty" doc:"Threads that a plugin keeps for itself are not searched otherwise."`
+	Limit     *int32    `json:"limit,omitempty" min:"1" doc:"At most this many hits in all, and this many names, up to 500. 50 if left out."`
+	PerThread *int32    `json:"perThread,omitempty" min:"1" doc:"At most this many hits of one thread. 5 if left out."`
 }
 
 // ThreadSearchResult is thread.search's result.
