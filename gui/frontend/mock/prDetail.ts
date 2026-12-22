@@ -1099,9 +1099,32 @@ export class PrDetailWorld {
     return res;
   }
 
+  /**
+   * origin's branch is deleted without a merge (project.branch.delete --remote): the open pull
+   * requests based on it get the base into first or, forced, GitHub closes them. Their numbers.
+   */
+  branchDeleted(slug: string, branch: string, into: string, force: boolean): number[] {
+    const now = timestampFromDate(new Date());
+    this.goneBranches.add(branchKey(slug, branch));
+    if (!force) return this.moveStacked(slug, branch, { baseRef: into, baseSha: this.h.basedOn?.(slug, into)[0]?.baseSha ?? "" }, now);
+    const numbers = this.stacked(slug, branch);
+    for (const number of numbers) {
+      const d = this.detailOf(slug, number);
+      Object.assign(d.pullRequest ?? {}, { state: PullRequestState.CLOSED });
+      d.closedAt = now;
+      this.touch(d, now);
+      this.h.mark(slug, number, { state: PullRequestState.CLOSED, updatedAt: now }, true);
+    }
+    return numbers;
+  }
+
+  private stacked(slug: string, branch: string): number[] {
+    return (this.h.basedOn?.(slug, branch) ?? []).map((p) => p.number).sort((a, b) => a - b);
+  }
+
   /** pr_stacked.go moveStacked: the open pull requests based on branch get the base of merged; their numbers. */
   private moveStacked(slug: string, branch: string, merged: { baseRef?: string; baseSha?: string }, now: Timestamp): number[] {
-    const numbers = (this.h.basedOn?.(slug, branch) ?? []).map((p) => p.number).sort((a, b) => a - b);
+    const numbers = this.stacked(slug, branch);
     for (const number of numbers) {
       const d = this.detailOf(slug, number);
       const base = { baseRef: merged.baseRef ?? "", baseSha: merged.baseSha ?? "" };

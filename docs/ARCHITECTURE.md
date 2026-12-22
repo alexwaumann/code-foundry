@@ -837,9 +837,9 @@ reason, so the layout glue closes the thread's tabs first (§14). A snooze remov
   their prompt past their prompt cache expiry (nothing pending, unfinished, queued or
   running in the background; up at least 5 minutes), disconnect reason "idle"
   (`docs/notes/thread-lifecycle.md`). A start of a thread whose worktree the app made and
-  a cleanup removed makes it again first, at the same path, so `--resume` finds the
-  transcript, on the branch it had when removed (recorded by the cleanup, while that
-  branch exists) else the created-for one, and the thread's other worktree-mode worktrees
+  a cleanup or `project.worktree.remove` removed makes it again first, at the same path, so
+  `--resume` finds the transcript, on the branch it had when removed (recorded by the removal,
+  while that branch exists) else the created-for one, and the thread's other worktree-mode worktrees
   too; user checkouts keep the refusal (`recreate.go`, `docs/notes/recreate-worktree.md`,
   `docs/notes/recreate-last-head.md`).
   A conversation whose transcript Claude Code deleted (its `cleanupPeriodDays`) cannot

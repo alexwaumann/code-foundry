@@ -12,7 +12,57 @@ import (
 
 // Deleting a branch closes every open pull request that is based on it, and GitHub does not let
 // anybody reopen those while the branch is gone. So a merge that deletes its branch first gives
-// them the base it merged into, as GitHub's own button does (docs/notes/pr-safety.md).
+// them the base it merged into, as GitHub's own button does, and deleting a merged branch gives
+// them the branch it was merged into (docs/notes/pr-safety.md).
+
+// Stacked is what a deletion of a branch on GitHub does to the open pull requests based on
+// it. *Store implements it; ghtest.Store fakes it.
+type Stacked interface {
+	// MoveStackedPullRequests gives the open pull requests based on branch in slug the base
+	// to. With an error the branch must stay: left are those still based on it, nil when
+	// that could not be told. Both are in ascending order.
+	MoveStackedPullRequests(ctx context.Context, slug, branch, to string) (moved, left []int, err error)
+	// StackedPullRequests are the numbers of the open pull requests based on branch in slug,
+	// asked of GitHub now, in ascending order.
+	StackedPullRequests(ctx context.Context, slug, branch string) ([]int, error)
+}
+
+var _ Stacked = (*Store)(nil)
+
+// MoveStackedPullRequests implements Stacked.
+func (s *Store) MoveStackedPullRequests(ctx context.Context, slug, branch, to string) (moved, left []int, err error) {
+	slug, err = NormalizeSlug(slug)
+	if err != nil {
+		return nil, nil, err
+	}
+	type result struct {
+		moved, left []int
+		err         error
+	}
+	res, err := submitFunc(ctx, s, "move stacked|"+slug+"|"+branch+"|"+to, func(ctx context.Context) (result, error) {
+		ctx, cancel := context.WithTimeout(ctx, branchDeleteTimeout)
+		defer cancel()
+		var r result
+		r.moved, r.left, r.err = s.moveStacked(ctx, slug, branch, to)
+		return r, nil // with an error too: some may have moved
+	})
+	if err != nil {
+		return nil, nil, err
+	}
+	return res.moved, res.left, res.err
+}
+
+// StackedPullRequests implements Stacked.
+func (s *Store) StackedPullRequests(ctx context.Context, slug, branch string) ([]int, error) {
+	slug, err := NormalizeSlug(slug)
+	if err != nil {
+		return nil, err
+	}
+	return submitRead(ctx, s, "stacked|"+slug+"|"+branch, func(ctx context.Context) ([]int, error) {
+		stacked, _, err := s.stacked(ctx, slug, branch)
+		return numbersOf(stacked), err
+	})
+}
 
 // Query names of the documents (queries/).
 const (
@@ -21,41 +71,61 @@ const (
 	queryPullRequestBranches   = "pull_request_branches"
 )
 
-// moveStacked gives the open pull requests based on branch in k's repository the base to, on
-// the worker, and returns the numbers of those it moved. With an error some may still be based
-// on branch, which must then stay.
-func (s *Store) moveStacked(ctx context.Context, k fullKey, branch, to string) (moved []int, err error) {
-	owner, name := splitSlug(k.slug)
+// stackedPR is an open pull request based on some branch.
+type stackedPR struct {
+	ID     string // node id
+	Number int
+}
+
+func numbersOf(prs []stackedPR) []int {
+	out := make([]int, len(prs))
+	for i, p := range prs {
+		out[i] = p.Number
+	}
+	return out
+}
+
+// stacked asks GitHub, on the worker, for the open pull requests based on branch in slug: the
+// first 100, by number, and how many there are.
+func (s *Store) stacked(ctx context.Context, slug, branch string) (prs []stackedPR, total int, err error) {
+	owner, name := splitSlug(slug)
 	data, err := s.call(ctx, queryStackedPullRequests, map[string]any{"owner": owner, "name": name, "base": branch})
 	if err != nil {
-		return nil, fmt.Errorf("cannot tell which open pull requests are based on it: %w", err)
+		return nil, 0, fmt.Errorf("cannot tell which open pull requests are based on it: %w", err)
 	}
 	var d struct {
 		Repository *struct {
 			PullRequests *struct {
 				TotalCount int
-				Nodes      []struct {
-					ID     string
-					Number int
-				}
+				Nodes      []stackedPR
 			}
 		}
 	}
 	if err := json.Unmarshal(data, &d); err != nil || d.Repository == nil || d.Repository.PullRequests == nil {
-		return nil, errors.New("cannot tell which open pull requests are based on it: GitHub's answer could not be read")
+		return nil, 0, errors.New("cannot tell which open pull requests are based on it: GitHub's answer could not be read")
 	}
-	stacked := d.Repository.PullRequests
-	if stacked.TotalCount > len(stacked.Nodes) {
-		return nil, fmt.Errorf("%d open pull requests are based on it, too many to move", stacked.TotalCount)
+	prs = d.Repository.PullRequests.Nodes
+	slices.SortFunc(prs, func(a, b stackedPR) int { return a.Number - b.Number })
+	return prs, d.Repository.PullRequests.TotalCount, nil
+}
+
+// moveStacked gives the open pull requests based on branch in slug the base to, on the worker,
+// and returns the numbers of those it moved. With an error branch must stay: left are those
+// still based on it, nil when that could not be told.
+func (s *Store) moveStacked(ctx context.Context, slug, branch, to string) (moved, left []int, err error) {
+	prs, total, err := s.stacked(ctx, slug, branch)
+	if err != nil {
+		return nil, nil, err
 	}
-	for _, p := range stacked.Nodes {
-		if err := s.changeBase(ctx, fullKey{k.slug, p.Number}, p.ID, to); err != nil {
-			return moved, fmt.Errorf("#%d is based on it and could not be moved to %s: %w", p.Number, to, err)
+	if total > len(prs) {
+		return nil, nil, fmt.Errorf("%d open pull requests are based on it, too many to move", total)
+	}
+	for i, p := range prs {
+		if err := s.changeBase(ctx, fullKey{slug, p.Number}, p.ID, to); err != nil {
+			return numbersOf(prs[:i]), numbersOf(prs[i:]), fmt.Errorf("#%d is based on it and could not be moved to %s: %w", p.Number, to, err)
 		}
-		moved = append(moved, p.Number)
 	}
-	slices.Sort(moved)
-	return moved, nil
+	return numbersOf(prs), nil, nil
 }
 
 // changeBase gives the pull request k, whose node id is id, the base branch to.
@@ -98,8 +168,8 @@ func (s *Store) changeBase(ctx context.Context, k fullKey, id, to string) error 
 	return nil
 }
 
-// numbers is "#2, #5".
-func numbers(ns []int) string {
+// Numbers is "#2, #5".
+func Numbers(ns []int) string {
 	out := make([]string, len(ns))
 	for i, n := range ns {
 		out[i] = fmt.Sprintf("#%d", n)

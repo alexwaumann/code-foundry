@@ -373,6 +373,9 @@ type RemoveWorktreeOptions struct {
 	// its tip is where the worktree was made (Worktree.CreatedHead): a branch made for it
 	// that nobody has committed to. Otherwise it stays, and that is no error.
 	DeleteMadeBranch string
+	// Removed is told of the worktree, as it was, once it is gone and before its branch is:
+	// what else knows of it (a thread that worked there) can record the branch. Nil is nothing.
+	Removed func(Worktree)
 }
 
 // AbandonWorktreeOptions is Git.AbandonWorktree's: what a WorktreeAdding event said.

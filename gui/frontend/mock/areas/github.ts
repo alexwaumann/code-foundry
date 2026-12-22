@@ -12,7 +12,7 @@
  * pr.explain, pr.fix.findings (mock/prThreads.ts) and pr.task (mock/prTask.ts) stay in
  * World's registry: they start threads.
  */
-import type { Timestamp } from "@bufbuild/protobuf/wkt";
+import { timestampMs, type Timestamp } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
 import {
   CheckConclusionSchema,
@@ -121,6 +121,17 @@ function checkOf(c: { id?: string; checkRunId?: bigint; workflowRunId?: bigint; 
   };
 }
 
+/**
+ * "no checks", or that there are none yet when the pull request changed within two minutes
+ * (commands_pr_checks.go noChecksLine; shortDuration of commands_agents.go).
+ */
+export function noChecksLine(open: boolean, updated: number, now: number): string {
+  const s = Math.max(1, Math.floor((now - updated) / 1000));
+  if (!open || !updated || s >= 120) return "no checks";
+  const since = s < 60 ? `${String(s)}s` : `${String(Math.floor(s / 60))}m ${String(s % 60).padStart(2, "0")}s`;
+  return `no checks yet: the pull request changed ${since} ago, and GitHub can take a minute to list them`;
+}
+
 /** What the counts say, above the checks (commands_pr_checks.go countsLine). */
 export function countsLine(c: { state?: string; total: number; failed: number; pending: number; passed: number; skipped: number; items: readonly unknown[] }): string {
   const listed = c.items.length > 0;
@@ -166,8 +177,11 @@ function prChecks(world: World, a: Args): Promise<InvokeOut> {
     ...(error ? { error } : {}),
   };
   const total = rollup?.total ?? 0;
+  const updated = res.pullRequest.updatedAt;
+  let counts = countsLine(json.checks);
+  if (counts === "no checks") counts = noChecksLine(res.pullRequest.state === PullRequestState.OPEN, updated ? timestampMs(updated) : 0, Date.now());
   const incomplete = res.checksTruncated ? ` (incomplete: lists ${String(checks.length)}${total > checks.length ? ` of ${String(total)}` : ""} checks)` : "";
-  let msg = `${slug}#${String(number)}${url ? ` ${url}` : ""}${error ? ` (cached; refresh failed: ${error})` : ""}${incomplete}\n${countsLine(json.checks)}`;
+  let msg = `${slug}#${String(number)}${url ? ` ${url}` : ""}${error ? ` (cached; refresh failed: ${error})` : ""}${incomplete}\n${counts}`;
   if (checks.length > 0) {
     msg += "\n" + tabwrite([
       ["NAME", "STATUS", "PROVIDER", "STARTED", "ENDED", "URL"],

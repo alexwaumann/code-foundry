@@ -46,6 +46,11 @@ type Project struct {
 	cleanupAbandoned func(project.Worktree) bool
 	// cleanupRemoving backs project.CleanupOptions.Removing; nil is nothing.
 	cleanupRemoving func(context.Context, project.Worktree)
+	// worktreeRemoved backs project.RemoveWorktreeOptions.Removed (WithWorktreeRemoved); nil
+	// is nothing.
+	worktreeRemoved func(project.Worktree)
+	// stacked backs DeleteBranch's rule for pull requests (WithStacked); nil asks nothing.
+	stacked gh.Stacked
 	// baseFromOrigin reads projects.base_from_origin for CreateWorktree; nil is on
 	// (WithBaseFromOrigin).
 	baseFromOrigin func() bool
@@ -196,6 +201,7 @@ func (h *Project) RemoveWorktree(ctx context.Context, req *connect.Request[v1.Re
 	}
 	if err := h.changes.RemoveWorktree(ctx, project.RemoveWorktreeOptions{
 		ProjectID: m.GetProjectId(), Path: m.GetPath(), DeleteBranch: m.GetDeleteBranch(), Force: m.GetForce(),
+		Removed: h.worktreeRemoved,
 	}); err != nil {
 		return nil, projectError(err)
 	}

@@ -122,8 +122,8 @@ function removeWorktree(world: World, o: { projectId: string; path: string; dele
   }
 }
 
-/** Store.DeleteBranch. */
-function deleteBranch(world: World, o: { projectId: string; branch: string; force: boolean; remote: boolean }): { localDeleted: boolean; remoteDeleted: boolean } {
+/** Project.DeleteBranch: the store's, with what becomes of the open pull requests based on origin's branch. */
+function deleteBranch(world: World, o: { projectId: string; branch: string; force: boolean; remote: boolean }): { localDeleted: boolean; remoteDeleted: boolean; movedPullRequests: number[]; movedTo: string; closedPullRequests: number[] } {
   const project = projectOf(world, o.projectId);
   requireGit(project);
   const b = o.branch;
@@ -149,7 +149,8 @@ function deleteBranch(world: World, o: { projectId: string; branch: string; forc
   world.checkoutReads.publish("");
   if (remote) for (const w of project.worktrees) if (w.status.upstream === `origin/${b}`) world.setCheckoutStatus(w.path, () => ({ ahead: 0, behind: 0 }));
   if (!local && !remote) throw new CommandError("notfound", `not found: no branch ${b} in ${project.name} ${o.remote ? "locally or on origin" : "locally"}`);
-  return { localDeleted: local, remoteDeleted: remote };
+  const based = remote && project.githubSlug ? world.gh.prDetails.branchDeleted(project.githubSlug, b, project.defaultBranch, o.force) : [];
+  return { localDeleted: local, remoteDeleted: remote, ...(o.force ? { movedPullRequests: [], movedTo: "", closedPullRequests: based } : { movedPullRequests: based, movedTo: based.length > 0 ? project.defaultBranch : "", closedPullRequests: [] }) };
 }
 
 /** Store.Refresh: one project (unknown: NotFound) or all; each git project's main worktree published with a fresh refreshed_at. */
@@ -415,6 +416,9 @@ function projectCommands(world: World): CommandEntry[] {
         const where = [...(res.localDeleted ? ["locally"] : []), ...(res.remoteDeleted ? ["on origin"] : [])];
         let message = `deleted branch ${branch} ${where.join(" and ")}`;
         if (a.remote === "true" && !res.remoteDeleted) message += " (origin did not have it)";
+        const numbers = (ns: number[]) => ns.map((n) => `#${String(n)}`).join(", ");
+        if (res.movedPullRequests.length > 0) message += `; moved ${numbers(res.movedPullRequests)} to ${res.movedTo}`;
+        if (res.closedPullRequests.length > 0) message += `; GitHub closes ${numbers(res.closedPullRequests)}, based on it`;
         return Promise.resolve({ message, resultJson: JSON.stringify({ branch, local: res.localDeleted, remote: res.remoteDeleted }) });
       },
     }),

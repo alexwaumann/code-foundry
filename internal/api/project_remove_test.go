@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 
@@ -62,5 +63,27 @@ func TestProjectRemoveWorktreeHold(t *testing.T) {
 		if err != nil && !strings.Contains(err.Error(), held) {
 			t.Errorf("error %q does not name the holder", err)
 		}
+	}
+}
+
+// RemoveWorktree tells of the worktree that it removed, with the branch it had, and says
+// nothing of one it did not remove.
+func TestProjectRemoveWorktreeIsTold(t *testing.T) {
+	b := bus.New()
+	fake := projecttest.New(b)
+	fake.Put(project.Project{ID: "p1", Name: "app", Path: "/code/app", Git: true, Worktrees: []project.Worktree{
+		{ProjectID: "p1", Path: "/wt/clean", Branch: "feat/x"},
+		{ProjectID: "p1", Path: "/wt/dirty", Branch: "feat/y", Status: project.Status{Modified: 1}},
+	}})
+	var told []string
+	h := NewProject(fake, b).WithWorktreeRemoved(func(w project.Worktree) { told = append(told, w.ProjectID+" "+w.Path+" "+w.Branch) })
+	for _, path := range []string{"/wt/dirty", "/wt/clean"} {
+		_, err := h.RemoveWorktree(t.Context(), connect.NewRequest(&v1.RemoveWorktreeRequest{ProjectId: "p1", Path: path}))
+		if (err != nil) != (path == "/wt/dirty") {
+			t.Fatalf("remove %s: %v", path, err)
+		}
+	}
+	if !slices.Equal(told, []string{"p1 /wt/clean feat/x"}) {
+		t.Errorf("told of %q", told)
 	}
 }

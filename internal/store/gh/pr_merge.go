@@ -249,10 +249,10 @@ func (s *Store) finishMerge(ctx context.Context, k fullKey, d *FullPullRequest, 
 			res.Message += fmt.Sprintf("; kept %s: %s", remote, keepBranch(d))
 		default:
 			mctx, cancel := context.WithTimeout(ctx, branchDeleteTimeout)
-			moved, err := s.moveStacked(mctx, k, pr.HeadRef, pr.BaseRef)
+			moved, _, err := s.moveStacked(mctx, k.slug, pr.HeadRef, pr.BaseRef)
 			cancel()
 			if len(moved) > 0 {
-				res.Message += fmt.Sprintf("; moved %s to %s", numbers(moved), pr.BaseRef)
+				res.Message += fmt.Sprintf("; moved %s to %s", Numbers(moved), pr.BaseRef)
 			}
 			if err == nil {
 				dctx, cancel := context.WithTimeout(ctx, branchDeleteTimeout)

@@ -102,6 +102,48 @@ func TestMergeKeepsStackedPullRequestsOpen(t *testing.T) {
 	}
 }
 
+// A branch deleted without a merge: the pull requests based on it move, or it is known which
+// ones did not, so that the branch can stay.
+func TestMoveStackedPullRequests(t *testing.T) {
+	tests := []struct {
+		name        string
+		setup       func(g *fakeGitHub)
+		moved, left []int
+		err         string // part of it
+	}{
+		{name: "all", moved: []int{21, 22, 23}},
+		{name: "GitHub refuses the second", moved: []int{21}, left: []int{22, 23}, err: "#22 is based on it and could not be moved to main: failed precondition: A pull request already exists",
+			setup: func(g *fakeGitHub) { g.refuseBaseChange("PR_22", "A pull request already exists") }},
+		{name: "nobody knows which there are", err: "cannot tell which open pull requests are based on it: ",
+			setup: func(g *fakeGitHub) {
+				g.failNext("StackedPullRequests", fmt.Errorf("%w: Bad Gateway (HTTP 502)", ErrServerTimeout))
+			}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			ctx := context.Background()
+			g, _, s, _, _ := mergeWorld(t, unlisted)
+			stack(g, 23, 21, 22)
+			if got, err := s.StackedPullRequests(ctx, "O/R", "branch-1"); err != nil || !slices.Equal(got, []int{21, 22, 23}) {
+				t.Fatalf("stacked %v, %v", got, err)
+			}
+			if tt.setup != nil {
+				tt.setup(g)
+			}
+			moved, left, err := s.MoveStackedPullRequests(ctx, "O/R", "branch-1", "main")
+			if !slices.Equal(moved, tt.moved) || !slices.Equal(left, tt.left) || (err == nil) != (tt.err == "") || err != nil && !strings.Contains(err.Error(), tt.err) {
+				t.Errorf("moved %v, left %v, %v\nwant %v, %v, %q", moved, left, err, tt.moved, tt.left, tt.err)
+			}
+			if err != nil {
+				return
+			}
+			if got, err := s.StackedPullRequests(ctx, "o/r", "branch-1"); err != nil || len(got) != 0 {
+				t.Errorf("still based on it: %v, %v", got, err)
+			}
+		})
+	}
+}
+
 // Whoever shows a stacked pull request sees its new base before the merge resolves.
 func TestMergeShowsTheNewBase(t *testing.T) {
 	ctx := context.Background()

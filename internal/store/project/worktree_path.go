@@ -72,6 +72,30 @@ func (g *Git) dropStaleWorktrees(ctx context.Context, m *projectMeta, path, bran
 	}
 }
 
+// ListedBranch is the branch that git has checked out in the worktree at path of project id,
+// also when its directory was deleted by hand: git keeps the entry until it is pruned, and the
+// snapshot hides it. "" when git lists no worktree there, or a detached one.
+func (g *Git) ListedBranch(ctx context.Context, projectID, path string) string {
+	st := g.project(projectID)
+	if st == nil || !st.meta.Load().Git {
+		return ""
+	}
+	out, err := g.runListing(ctx, st.meta.Load().Path, "worktree", "list", "--porcelain", "-z")
+	if err != nil {
+		return ""
+	}
+	all, err := parseWorktreeList(out)
+	if err != nil {
+		return ""
+	}
+	for _, l := range all {
+		if samePath(l.Path, path) {
+			return l.Branch
+		}
+	}
+	return ""
+}
+
 // samePath compares two paths cleaned, then with their parent directories' symlinks
 // resolved (the leaf may not exist).
 func samePath(a, b string) bool {

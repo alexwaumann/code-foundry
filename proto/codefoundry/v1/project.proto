@@ -348,7 +348,10 @@ message DeleteBranchRequest {
   // naming the unmerged commits).
   bool force = 3;
   // Also `git push origin --delete <branch>`, leased on the tip that was checked. A
-  // branch origin does not have is not an error.
+  // branch origin does not have is not an error. Without force the open pull requests on
+  // GitHub that are based on it get the default branch as their base first, as deleting
+  // their base would close them for good; if they cannot, nothing is deleted
+  // (FailedPrecondition). With force GitHub closes them.
   bool remote = 4;
 }
 
@@ -356,6 +359,11 @@ message DeleteBranchResponse {
   // Whether the local branch existed and was deleted; whether origin's was.
   bool local_deleted = 1;
   bool remote_deleted = 2;
+  // The open pull requests that were based on origin's branch: those given moved_to as their
+  // base before it went, and those that GitHub closes with it (force, as far as GitHub told).
+  repeated int32 moved_pull_requests = 3;
+  string moved_to = 4;
+  repeated int32 closed_pull_requests = 5;
 }
 
 message CleanupWorktreesRequest {
