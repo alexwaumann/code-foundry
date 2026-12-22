@@ -5536,6 +5536,7 @@
     "pr.thread.link": "pr.thread.link is not a resource: it does something and returns no data",
     "pr.thread.task": "pr.thread.task is not a resource: it does something and returns no data",
     "surface.open": "surface.open is not a resource: it does something and returns no data",
+    "terminal.new": "terminal.new is not a resource: it does something and returns no data",
     "terminal.open": "terminal.open is not a resource: it does something and returns no data",
     "thread.archive": "thread.archive is not a resource: it does something and returns no data",
     "thread.open": "thread.open is not a resource: it does something and returns no data",

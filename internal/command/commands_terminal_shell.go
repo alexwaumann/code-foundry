@@ -77,7 +77,7 @@ func shellWindowTerminalCommands(r *Registry, d TerminalDeps, idArg ArgSpec, qui
 				}
 				t := res.Msg.GetTerminal()
 				msg := "created terminal " + t.GetId() + " in " + home
-				tab, err := openTerminalTab(ctx, d.Layout, c, "", t.GetId(), a.String("pane"))
+				tab, err := openTerminalTab(ctx, d.Layout, c, "", t.GetId(), a.String("pane"), c.FromUser())
 				if err != nil {
 					return Result{}, err
 				}

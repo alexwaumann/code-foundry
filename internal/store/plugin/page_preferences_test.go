@@ -152,7 +152,7 @@ func TestPagePreferenceQuota(t *testing.T) {
 		t.Fatal(err)
 	}
 	data = `"` + strings.Repeat("z", 8190) + `"`
-	if _, err := m.PagePreferences(key, v.PreferencesID, &data); !errors.Is(err, plugin.ErrInvalidArgument) {
+	if _, err := m.PagePreferences(key, v.PreferencesID, &data); !errors.Is(err, plugin.ErrPreferencesFull) {
 		t.Fatal("over quota", err)
 	}
 	if got, err := m.PagePreferences(key, v.PreferencesID, nil); err != nil || got != "1" {

@@ -1032,6 +1032,13 @@ export interface CommandTypes {
     number?: number;
     item?: string;
   }, NavigationResult];
+  /** Starts the user's shell in a new terminal and takes them to its tab. It belongs to the thread, or without one to the checkout that cwd is in. A page types nothing into it: a command that the user is to run goes in their composer (composer.stage) or on their clipboard. The result waits for the page's watches of terminal.get, terminal.list. */
+  "terminal.new": [{
+    /** The id of the thread that it belongs to. A plugin's page in a thread's tab may leave it out, and it is then the tab's thread. Any other page names one, or a cwd. */
+    thread?: string;
+    /** The folder it starts in, an absolute path. The thread's checkout if left out. Without a thread it has to be in a checkout of one of the user's projects. */
+    cwd?: string;
+  }, Terminal | null];
   /** Opens a terminal's tab, or shows the one it has. A thread's quick terminal opens under its thread. Changes no watch: the result does not wait. */
   "terminal.open": [TerminalTarget, NavigationResult];
   /** Archives the thread, or unarchives it. Archiving a thread that works ends its turn, but for one that archives itself, which is archived when its turn ends and is among deferred. The result waits for the page's watches of terminal.get, terminal.list, thread.get, thread.list. */

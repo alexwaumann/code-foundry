@@ -142,7 +142,8 @@ type UiContext struct {
 	WorktreePath string `json:"worktreePath,omitempty"`
 	TerminalID   string `json:"terminalId,omitempty"`
 	WorkspaceID  string `json:"workspaceId,omitempty"`
-	View         string `json:"view,omitempty"`
+	// The app's name for the page that a command was run from, such as "thread". No surface gets it.
+	View string `json:"view,omitempty"`
 }
 
 // HostInfo is the host half of InitializeParams.

@@ -21,6 +21,12 @@ var removedCalls = []removedCall{
 	{regexp.MustCompile(`\buseEvent\b`), "useEvent", "useResource follows a resource"},
 	{regexp.MustCompile(`\bprefetchPullRequest\b`), "prefetchPullRequest", `prefetch("pr.detail", target), and call what it returns to end it`},
 	{regexp.MustCompile(`\bcfView\.permissions\b`), "cfView.permissions", "a trusted page may use everything, so ask for nothing; cfView.workInBackground() keeps it working behind another tab"},
+	{regexp.MustCompile(`\bcfView\.open\s*\(`), "cfView.open", `cfView.invoke("thread.open", { id }) opens a thread, and cfView.invoke("terminal.new", { thread }) a terminal`},
+	{regexp.MustCompile(`\bcredentials\??\.connect\s*\(`), "credentials.connect", `credentials.configure(key, { origin }) sets up both`},
+	{regexp.MustCompile(`\bdialogs\??\.register\s*\(`), "dialogs.register", `dialogs.open(spec, initial) takes the dialog itself, with an id for its draft`},
+	{regexp.MustCompile(`\buseThreads?\b`), "useThreads", `useResource("thread.list", {}, { select }) and useResource("thread.get", { id }, { select })`},
+	{regexp.MustCompile(`\bparsePatch\b`), "parsePatch", `Diff draws a patch, and usePullRequestDiff gives a pull request's files`},
+	{regexp.MustCompile(`\breadPullRequest(?:Diff|File)\b`), "readPullRequestDiff", `usePullRequestDiff in React; cfView.read("pr.diff", …) and cfView.read("pr.file", …) elsewhere`},
 }
 
 func init() {

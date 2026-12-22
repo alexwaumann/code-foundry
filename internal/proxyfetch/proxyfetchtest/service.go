@@ -29,5 +29,5 @@ func (s *Service) BearerJSON(ctx context.Context, owner, origin, target string, 
 	if s.BeforeReply != nil {
 		s.BeforeReply()
 	}
-	return proxyfetch.ServiceResult{Status: 200, JSON: `{"count":3}`}, nil
+	return proxyfetch.ServiceResult{Status: 200, Body: `{"count":3}`}, nil
 }

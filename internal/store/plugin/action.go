@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"maps"
 	"reflect"
+	"strconv"
 	"strings"
 	"time"
 
@@ -80,6 +81,16 @@ func Action[A, R any](op pageapi.ActionOp[A, R], actor Actor[A, R]) Provider {
 // The page gets the fields that the command's result shares with the declared one. That
 // result is a pointer, since a command does not promise any, or there is none.
 func ByCommand[A, R any](op pageapi.ActionOp[A, R], normalize func(*A) error, fixed map[string]string) Provider {
+	return byCommand(op, normalize, fixed, false)
+}
+
+// InNewTab is ByCommand for an action whose command opens a tab for what it makes. The user is
+// taken there if they clicked, as by a navigation (ToOwnTab).
+func InNewTab[A, R any](op pageapi.ActionOp[A, R], normalize func(*A) error) Provider {
+	return byCommand(op, normalize, nil, true)
+}
+
+func byCommand[A, R any](op pageapi.ActionOp[A, R], normalize func(*A) error, fixed map[string]string, focuses bool) Provider {
 	return Provider{op: op.Operation, command: true, fixed: fixed, act: func(m *Manager, call pageCall) (*PageAction, error) {
 		args, err := checkedArgs(op.Operation, call, normalize)
 		if err != nil {
@@ -95,7 +106,7 @@ func ByCommand[A, R any](op pageapi.ActionOp[A, R], normalize func(*A) error, fi
 			return nil, err
 		}
 		maps.Copy(given, fixed)
-		return &PageAction{key: keyOf(op.Operation, args), step: commandStep(m, op, given, false)}, nil
+		return &PageAction{key: keyOf(op.Operation, args), step: commandStep(m, op, given, focuses)}, nil
 	}}
 }
 
@@ -149,8 +160,8 @@ func askFirst[A any](who any, args A, do func(context.Context, actionCaller, A) 
 	}
 }
 
-func commandStep[A, R any](m *Manager, op pageapi.ActionOp[A, R], args map[string]string, agreed bool) actionStep {
-	return namedCommandStep(m, namedCommand{op: op.Operation, name: op.Name, result: func(v any) (any, error) { return commandResult[R](v) }}, args, agreed)
+func commandStep[A, R any](m *Manager, op pageapi.ActionOp[A, R], args map[string]string, focuses bool) actionStep {
+	return namedCommandStep(m, namedCommand{op: op.Operation, name: op.Name, focuses: focuses, result: func(v any) (any, error) { return commandResult[R](v) }}, args, false)
 }
 
 // namedCommand is the app's command that answers an action: the one of the action's name
@@ -160,6 +171,8 @@ type namedCommand struct {
 	name string
 	// context, when not nil, replaces the page's, but for who asks (Origin).
 	context *command.Context
+	// focuses: the command opens a tab, and has a focus argument for whether the user goes there.
+	focuses bool
 	// result is the declared result of the command's JSON; nil for an action without one.
 	result func(any) (any, error)
 }
@@ -170,6 +183,11 @@ func namedCommandStep(m *Manager, c namedCommand, args map[string]string, agreed
 			uctx := *c.context
 			uctx.Origin = by.context.Origin
 			by.context = uctx
+		}
+		args := args
+		if c.focuses {
+			args = maps.Clone(args)
+			args["focus"] = strconv.FormatBool(by.window)
 		}
 		res, err := m.invoke(ctx, by, c.name, args, agreed)
 		var ce *command.ConfirmError

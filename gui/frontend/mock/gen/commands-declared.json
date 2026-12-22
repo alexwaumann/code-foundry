@@ -2016,6 +2016,10 @@
       "args": {
         "pane": {
           "id": "pane"
+        },
+        "thread": {
+          "context": "thread",
+          "id": "thread"
         }
       }
     },

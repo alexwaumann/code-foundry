@@ -29,6 +29,9 @@ const (
 // ErrInvalid is a key, a value or a size the storage refuses; nothing is written then.
 var ErrInvalid = errors.New("invalid page storage")
 
+// ErrFull is for a value that does not fit with what the storage holds; nothing is written.
+var ErrFull = errors.New("page storage is full")
+
 // Check refuses an empty or too long key, or a value (when set) that is not JSON.
 func Check(key string, value *string) error {
 	switch {
@@ -70,7 +73,7 @@ func Read(dir string, log *slog.Logger, what ...any) (map[string]json.RawMessage
 
 // Set sets key to value in dir's storage, or removes it when value is nil, and returns
 // the storage after; per names the owner in the full message ("thread", "page"). The key
-// and value must have passed Check. ErrInvalid when the storage would grow over Max.
+// and value must have passed Check. ErrFull when the storage would grow over Max.
 func Set(dir, key string, value *string, per string, log *slog.Logger, what ...any) (map[string]string, error) {
 	vals, err := Read(dir, log, what...)
 	if err != nil {
@@ -89,7 +92,7 @@ func Set(dir, key string, value *string, per string, log *slog.Logger, what ...a
 		return nil, err
 	}
 	if value != nil && len(b) > Max {
-		return nil, fmt.Errorf("%w: page storage is full (%d KiB per %s); remove something first", ErrInvalid, Max>>10, per)
+		return nil, fmt.Errorf("%w (%d KiB per %s); remove something first", ErrFull, Max>>10, per)
 	}
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return nil, err
@@ -127,7 +130,7 @@ func SetLatest(dir, key string, value *string, mayGo func(key string, value json
 			return true
 		})
 		if b = encode(keys, vals); len(b) > Max {
-			return fmt.Errorf("%w: page storage is full (%d KiB per %s); remove something first", ErrInvalid, Max>>10, per)
+			return fmt.Errorf("%w (%d KiB per %s); remove something first", ErrFull, Max>>10, per)
 		}
 	}
 	if err := os.MkdirAll(dir, 0o700); err != nil {

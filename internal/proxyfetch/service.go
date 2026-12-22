@@ -28,7 +28,21 @@ type ServiceClient interface {
 
 type ServiceResult struct {
 	Status int
-	JSON   string
+	// Text is the standard one of Status: what the service wrote could hold anything.
+	Text string
+	// Header has only what serviceHeaders names, under lower-case names.
+	Header map[string]string
+	// Body is JSON, or empty for a status without one.
+	Body string
+}
+
+// serviceHeaders are what a page may see of an answer that was asked for with a token: what the
+// body is, how long it is good for, where the next part is and how much more may be asked. Any
+// other header can carry a session or name the account, so it is left out, not reported.
+var serviceHeaders = []string{
+	"cache-control", "content-language", "content-type", "date", "deprecation", "etag", "expires", "last-modified", "link", "retry-after", "sunset",
+	"ratelimit", "ratelimit-limit", "ratelimit-policy", "ratelimit-remaining", "ratelimit-reset",
+	"x-ratelimit-limit", "x-ratelimit-remaining", "x-ratelimit-reset", "x-ratelimit-resource", "x-ratelimit-used",
 }
 
 var (
@@ -97,7 +111,7 @@ func (c *Client) BearerJSON(ctx context.Context, owner, origin, target string, l
 	req.Header.Set("Accept", "application/json")
 	req.Header.Set("User-Agent", c.o.UserAgent)
 	// Use the same destination checks as Do, but a single round trip.
-	// Do not propagate transport errors, status text, cookies or headers.
+	// Do not propagate transport errors, the service's status text, cookies or unknown headers.
 	res, err := c.http.Transport.RoundTrip(req)
 	if err != nil {
 		return ServiceResult{}, errService
@@ -106,7 +120,7 @@ func (c *Client) BearerJSON(ctx context.Context, owner, origin, target string, l
 	if res.StatusCode < 200 || res.StatusCode >= 300 && res.StatusCode < 400 {
 		return ServiceResult{}, errService
 	}
-	out := ServiceResult{Status: res.StatusCode, JSON: "null"}
+	out := ServiceResult{Status: res.StatusCode, Text: http.StatusText(res.StatusCode), Header: shownHeaders(res.Header, token)}
 	if res.StatusCode == http.StatusNoContent {
 		return out, nil
 	}
@@ -118,8 +132,22 @@ func (c *Client) BearerJSON(ctx context.Context, owner, origin, target string, l
 	if err != nil || len(body) > MaxServiceBody || !utf8.Valid(body) || !json.Valid(body) || reflectsToken(body, token) {
 		return ServiceResult{}, errService
 	}
-	out.JSON = string(body)
+	out.Body = string(body)
 	return out, nil
+}
+
+func shownHeaders(h http.Header, token string) map[string]string {
+	shown := map[string]string{}
+	for _, name := range serviceHeaders {
+		value := strings.Join(h.Values(name), ", ")
+		// A link can have the token in its URL, escaped or not.
+		plain, err := url.QueryUnescape(strings.ReplaceAll(value, "+", "%2B"))
+		if value == "" || err != nil || strings.Contains(value, token) || strings.Contains(plain, token) {
+			continue
+		}
+		shown[name] = value
+	}
+	return shown
 }
 
 // Refuse simple reflection, including escaped JSON strings and duplicate

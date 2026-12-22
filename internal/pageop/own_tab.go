@@ -1,13 +1,16 @@
 package pageop
 
 import (
+	"errors"
+	"path/filepath"
+
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
-// The navigations to a thread and to a terminal, which the app's commands do: they know how a
-// snoozed thread opens, and that a quick terminal is under its thread. A page may name any that
-// it can read.
+// The navigations to a thread and to a terminal, and a new terminal, which the app's commands do:
+// they know how a snoozed thread opens, that a quick terminal is under its thread, and who a shell
+// belongs to. A page may name any that it can read.
 
 func init() {
 	provide(func(Deps) plugin.Provider {
@@ -15,5 +18,15 @@ func init() {
 	})
 	provide(func(Deps) plugin.Provider {
 		return plugin.ToOwnTab(pageapi.TerminalOpen, func(a *pageapi.TerminalTarget) error { return wantID(a.ID, "a terminal's") })
+	})
+	// Not a line for its shell among the arguments: a page without a program of its own would run
+	// any by that, which nobody was asked about when they installed it.
+	provide(func(Deps) plugin.Provider {
+		return plugin.InNewTab(pageapi.TerminalNew, func(a *pageapi.TerminalNewArgs) error {
+			if a.Cwd != "" && !filepath.IsAbs(a.Cwd) {
+				return errors.New("cwd is an absolute path")
+			}
+			return nil
+		})
 	})
 }

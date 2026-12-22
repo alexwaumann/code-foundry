@@ -516,7 +516,7 @@ func (m *Manager) scopeOf(spec pluginsdk.SurfaceSpec, uctx command.Context) (str
 			return "", pluginsdk.UiContext{}, "the thread is archived"
 		} else if ok {
 			return "thread:" + t.ID, pluginsdk.UiContext{ThreadID: t.ID, ProjectID: env.projectID(), WorktreePath: env.worktreePath(),
-				WorkspaceID: env.workspaceID(), View: uctx.ActiveView}, ""
+				WorkspaceID: env.workspaceID()}, ""
 		}
 		return "", pluginsdk.UiContext{}, "it shows a thread: select one (or pass --context-thread)"
 	}

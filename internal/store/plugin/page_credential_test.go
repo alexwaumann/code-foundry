@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -46,7 +47,7 @@ func TestPageCredentialService(t *testing.T) {
 	read := plugin.PageCredentialRequest{Instance: v.Instance, Binding: v.PreferencesID, Key: "token", FetchURL: &target}
 	deny := func(q plugin.PageCredentialRequest) {
 		t.Helper()
-		if got, err := m.PageCredential(ctx, q); err == nil || got.Response.JSON != "" {
+		if got, err := m.PageCredential(ctx, q); err == nil || got.Response.Body != "" {
 			t.Fatalf("granted: %+v", got)
 		}
 	}
@@ -64,7 +65,7 @@ func TestPageCredentialService(t *testing.T) {
 	if service.Calls != 0 {
 		t.Fatal("unapproved request reached service")
 	}
-	if out, err := m.PageCredential(ctx, read); err != nil || out.Response.Status != 200 || out.Response.JSON != `{"count":3}` {
+	if out, err := m.PageCredential(ctx, read); err != nil || out.Response.Status != 200 || out.Response.Body != `{"count":3}` {
 		t.Fatalf("read: %+v %v", out, err)
 	}
 	service.BeforeReply = func() {
@@ -150,7 +151,7 @@ func TestPageCredential(t *testing.T) {
 				}
 			}
 			saved := call(submit, nil)
-			if saved.UpdatedAtMS == 0 || call(req, nil) != saved {
+			if saved.UpdatedAtMS == 0 || !reflect.DeepEqual(call(req, nil), saved) {
 				t.Fatal("save did not publish metadata")
 			}
 			value = "rotated"

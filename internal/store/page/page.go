@@ -49,8 +49,10 @@ import (
 
 var (
 	// ErrInvalidArgument: a path that is not an absolute path to a regular .html or .htm
-	// file under home (or the pages root), a bad storage key or value, a full storage.
+	// file under home (or the pages root), a bad storage key or value.
 	ErrInvalidArgument = errors.New("invalid argument")
+	// ErrStorageFull: a value that does not fit in the page's storage.
+	ErrStorageFull = pagestorage.ErrFull
 	// ErrNotFound: no file at the path.
 	ErrNotFound = errors.New("not found")
 	// ErrGuarded: the file is in a folder the preview never serves.
@@ -606,8 +608,8 @@ func (s *Store) Storage(ctx context.Context, path string) (map[string]string, er
 }
 
 // SetStorage sets key to value (JSON text) in the page at path's storage, or removes it
-// when value is nil, and returns the storage after. ErrInvalidArgument as a thread's
-// page storage refuses (internal/pagestorage), and Allow's errors.
+// when value is nil, and returns the storage after. ErrInvalidArgument and
+// ErrStorageFull as internal/pagestorage refuses, and Allow's errors.
 func (s *Store) SetStorage(ctx context.Context, path, key string, value *string) (map[string]string, error) {
 	if err := pagestorage.Check(key, value); err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrInvalidArgument, err)
@@ -649,6 +651,9 @@ func (s *Store) setStorage(real, key string, value *string) (map[string]string, 
 	}
 	old, had := before[key]
 	vals, err := pagestorage.Set(dir, key, value, "page", s.o.Log, "page", real)
+	if errors.Is(err, pagestorage.ErrFull) {
+		return nil, false, err
+	}
 	if errors.Is(err, pagestorage.ErrInvalid) {
 		return nil, false, fmt.Errorf("%w: %w", ErrInvalidArgument, err)
 	}

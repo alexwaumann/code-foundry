@@ -2,6 +2,7 @@ package plugin_test
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -15,16 +16,6 @@ func TestFrontendLifecycle(t *testing.T) {
 	e := newEnv(t, func(o *plugin.Options) {
 		o.Facts = &fakeFacts{threads: map[string]plugin.ThreadFacts{"s-1": {ID: "s-1"}}}
 	})
-	var owner string
-	if err := e.reg.Register(command.Command{Name: "terminal.new", Title: "Terminal", Category: "Terminal", Run: func(_ context.Context, c command.Context, _ command.Args) (command.Result, error) {
-		if c.Origin != command.OriginPlugin {
-			t.Errorf("origin %v", c.Origin)
-		}
-		owner = c.ActiveThreadID
-		return command.Result{}, nil
-	}}); err != nil {
-		t.Fatal(err)
-	}
 	dir := filepath.Join(e.opts.Dir, "demo")
 	if err := os.MkdirAll(filepath.Join(dir, "ui"), 0755); err != nil {
 		t.Fatal(err)
@@ -58,18 +49,11 @@ func TestFrontendLifecycle(t *testing.T) {
 	w := watcher{t: t, key: key, ch: ch, cancel: cancel}
 	first := w.view("first", func(v *plugin.SurfaceView) bool { return v.Frontend != nil })
 	pg := first.Frontend
-	if pg.BackgroundOwner != "" || string(pg.Files[pg.Entry].Data) != "first" || !strings.Contains(string(first.JSON), `"actions":[{"key":"open-thread","label":"Open thread"},{"key":"open-terminal","label":"New terminal"}]`) || !strings.Contains(string(pg.Context), "s-1") {
+	if pg.BackgroundOwner != "" || string(pg.Files[pg.Entry].Data) != "first" || strings.Contains(string(first.JSON), `"actions"`) || !strings.Contains(string(pg.Context), "s-1") {
 		t.Fatalf("page: %+v", pg)
 	}
-	_, err = m.Act(ctx, plugin.ActRequest{Instance: key, Version: first.Version, Action: "open-terminal", Context: command.Context{ActiveThreadID: "s-2"}})
-	if err != nil || owner != "s-1" {
-		t.Fatalf("linked terminal for %q: %v", owner, err)
-	}
-	for _, req := range []plugin.ActRequest{{Action: "open-terminal", Version: first.Version + 1}, {Action: "terminal.new"}} {
-		req.Instance = key
-		if _, err := m.Act(ctx, req); err == nil {
-			t.Errorf("accepted %+v", req)
-		}
+	if _, err := m.Act(ctx, plugin.ActRequest{Instance: key, Version: first.Version, Action: "terminal.new"}); !errors.Is(err, plugin.ErrFailedPrecondition) {
+		t.Errorf("an action without a backend: %v", err)
 	}
 	write("ui/index.html", "second")
 	if _, err := m.Restart(ctx, "demo"); err != nil {
@@ -96,7 +80,7 @@ func TestFrontendLifecycle(t *testing.T) {
 }
 
 // Scope belongs to each surface. Opening the board from an active thread
-// must not copy its context or enable the linked-only commands on the board.
+// must not copy its context.
 func TestFrontendIndependentViews(t *testing.T) {
 	e := newEnv(t, func(o *plugin.Options) {
 		o.Facts = &fakeFacts{threads: map[string]plugin.ThreadFacts{"s-1": {ID: "s-1"}}}
@@ -139,27 +123,12 @@ func TestFrontendIndependentViews(t *testing.T) {
 	if detailKey == key || detail.Entry != "ui/thread.html" || !strings.Contains(string(detail.Context), "s-1") {
 		t.Fatalf("linked view %q: %+v", detailKey, detail)
 	}
-	if _, err := m.Act(ctx, plugin.ActRequest{Instance: key, Action: "open-thread", Context: command.Context{ActiveThreadID: "s-1"}}); err == nil {
-		t.Fatal("a global page could invoke a linked action")
-	}
 }
 
 func TestHeadlessSurfaceLifetime(t *testing.T) {
 	e := newEnv(t, func(o *plugin.Options) {
 		o.Facts = &fakeFacts{threads: map[string]plugin.ThreadFacts{"s-1": {ID: "s-1"}}}
 	})
-	opened := 0
-	if err := e.reg.Register(command.Command{Name: "thread.open", Title: "Open", Category: "Thread", Args: []command.ArgSpec{
-		{Name: "id", Type: command.String}, {Name: "focus", Type: command.Bool},
-	}, Run: func(_ context.Context, c command.Context, a command.Args) (command.Result, error) {
-		if c.Origin != command.OriginPlugin || a.String("id") != "s-1" {
-			t.Error(c, a)
-		}
-		opened++
-		return command.Result{}, nil
-	}}); err != nil {
-		t.Fatal(err)
-	}
 	dir := filepath.Join(e.opts.Dir, "demo")
 	if err := os.MkdirAll(filepath.Join(dir, "ui"), 0700); err != nil {
 		t.Fatal(err)
@@ -196,10 +165,6 @@ func TestHeadlessSurfaceLifetime(t *testing.T) {
 	}
 	v, stop := open(true)
 	stop()
-	act := plugin.ActRequest{Instance: v.Instance, Version: v.Version, Action: "open-thread"}
-	if _, err := m.Act(ctx, act); err != nil || opened != 1 {
-		t.Fatal(err, opened)
-	}
 	again, stop := open(true)
 	stop()
 	if again.Version != v.Version {
@@ -207,9 +172,6 @@ func TestHeadlessSurfaceLifetime(t *testing.T) {
 	}
 	mounted, stop := open(false)
 	stop()
-	if _, err := m.Act(ctx, act); err == nil {
-		t.Fatal("accepted an action after the last document closed")
-	}
 	reopened, stop := open(true)
 	defer stop()
 	if reopened.Version == mounted.Version {

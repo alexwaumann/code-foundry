@@ -1185,7 +1185,12 @@ message PageCredentialResponse {
   string service_origin = 7;
   // Only set on a successful authenticated exchange.
   int32 http_status = 8;
-  string body_json = 9;
+  // JSON, or empty for a status without a body.
+  string body = 9;
+  // The standard text of http_status, not what the service wrote.
+  string status_text = 10;
+  // Lower-case header name → value: only those that are safe to show (proxyfetch.ServiceResult).
+  map<string, string> headers = 11;
 }
 
 // The shell supplies the instance and binding. The rest comes from page code.
