@@ -123,6 +123,8 @@ type altReport struct {
 	Kind altReportKind
 	Held time.Duration // on Counted by the keys, and on a Discarded that came at the release
 	Why  string        // on Discarded, and on a Counted the keys did not make
+	// Missed, on Discarded: not the user's doing, the keys just cannot be heard any more.
+	Missed bool
 }
 
 // holdPhase is where a press has got to.
@@ -356,7 +358,7 @@ func (h *altHold) interrupt(why string) []altReport {
 	var out []altReport
 	switch h.phase {
 	case phaseHolding:
-		out = []altReport{{Kind: altReportDiscarded, Why: why}}
+		out = []altReport{{Kind: altReportDiscarded, Why: why, Missed: true}}
 	case phaseLocked:
 		out = []altReport{{Kind: altReportCounted, Why: why}}
 	}

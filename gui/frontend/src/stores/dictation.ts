@@ -13,6 +13,7 @@
 import { useEffect } from "react";
 import { create } from "zustand";
 import { dictationSession, reportComposerTarget, startDictation, stopDictation, watchDictation, type DictationSessionEventView, type DictationView } from "@/api/dictation";
+import { onTakePaste } from "@/api/app";
 import { invalidateOnTransportError } from "@/api/endpoint";
 import { errorMessage, runStream } from "@/api/stream";
 import { isTextField } from "@/lib/dictation";
@@ -240,6 +241,7 @@ function followFocus(): void {
       syncComposerTarget();
     }, FOCUS_SETTLE_MS);
   };
+  onTakePaste(takePaste);
   document.addEventListener("focusin", settle);
   document.addEventListener("focusout", settle);
   // The selection and the panes' tabs decide it too (contextComposer).
@@ -434,7 +436,10 @@ async function startDictationAbortable(clientId: string, signal: AbortSignal): P
 export function toggleDictation(clientId: string): void {
   const a = useDictationStore.getState().active;
   if (a?.clientId === clientId) void stopActive(false);
-  else void startFor(clientId);
+  else {
+    holdOpened = false;
+    void startFor(clientId);
+  }
 }
 
 /** Pill click and Escape: stop this composer's session; true when it had one. */
@@ -474,28 +479,58 @@ export function presentDictationToggle(): boolean {
 
 /** The Start a press of the hold key is waiting on. */
 let holdStart: Promise<void> = Promise.resolve();
+/** The last session opened here was the hold key's, not the mic's. */
+let holdOpened = false;
 
 /**
  * dictation.hold in this window: the host's hold key, for the composer dictation.toggle
  * would pick. A press starts it (a session already open there is kept, one on its way out
  * is not); a release stops it with the last phrase and its tail, a discard without. A stop
  * while the press is still getting its session waits for it, as Start may not have gone out
- * yet: nothing else would close the microphone it opens.
+ * yet: nothing else would close the microphone it opens. A discard leaves the mic's session
+ * alone: any shortcut with Option in it is a press and a discard.
  */
 export function presentDictationHold(phase: string | undefined): boolean {
   if (phase === "press") {
     const target = pickTarget();
     if (!target || micAvailability(useDictationStore.getState().snapshot) === "hidden") return false;
     const a = useDictationStore.getState().active;
-    if (a?.clientId !== target || a.phase === "stopping") holdStart = startFor(target);
+    if (a?.clientId !== target || a.phase === "stopping") {
+      holdOpened = true;
+      holdStart = startFor(target);
+    }
     return true;
   }
+  if (phase === "discard" && !holdOpened) return true;
   const release = phase === "release";
   const pressed = holdStart;
   void stopActive(release, release)
     .then(() => pressed)
     .then(() => (holdStart === pressed ? stopActive(release, release) : undefined)); // a later press owns what is open now
   return true;
+}
+
+/** How long a closing dialog may take to give the keyboard back; the host waits longer (gui/windowpaste.go). */
+const CLOSING_WAIT_MS = 600;
+
+/**
+ * The host is about to paste a recent dictation into this window (gui/windowpaste.go): true once
+ * something that takes text has the keyboard. That is where a hold's words would go
+ * (pickDestination), and a composer that has not got the keyboard is given it.
+ */
+export async function takePaste(): Promise<boolean> {
+  // The palette the command was picked in keeps the keyboard until it has faded out.
+  const until = Date.now() + CLOSING_WAIT_MS;
+  while (document.activeElement?.closest('[role="dialog"][data-state="closed"]') && Date.now() < until) {
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+  const to = pickDestination();
+  if (to?.kind !== "composer") return to !== null;
+  const root = targets.get(to.clientId)?.root();
+  if (!root) return false;
+  const has = () => root.contains(document.activeElement) && isTextField(document.activeElement);
+  if (!has()) root.querySelector<HTMLElement>('[contenteditable="true"], textarea, input[type="text"]')?.focus();
+  return has();
 }
 
 /** dictation.allow's row: remembers the press, so the advice can follow if nothing changes. */
@@ -514,6 +549,7 @@ export function resetDictationForTests(): void {
   levelListeners.clear();
   sentTarget = null;
   holdStart = Promise.resolve();
+  holdOpened = false;
   if (focusTimer !== null) clearTimeout(focusTimer);
   focusTimer = null;
   useDictationStore.setState({ snapshot: null, active: null, lastClientId: "", failure: null, allowedAtMs: 0 });

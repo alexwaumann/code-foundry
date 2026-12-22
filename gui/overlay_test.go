@@ -113,6 +113,13 @@ func TestOverlayService(t *testing.T) {
 	done := func(id string) step { return func(o *OverlayService, _ func()) { o.PageDone(id) } }
 	lost := func(o *OverlayService, _ func()) { o.lost() }
 	linger := func(_ *OverlayService, fire func()) { fire() }
+	// see with the session having lasted long enough to show.
+	seen := func(s *v1.DictationSnapshot) step {
+		return func(o *OverlayService, _ func()) {
+			o.observe(s)
+			o.show(overlaySession(s))
+		}
+	}
 
 	tests := []struct {
 		name  string
@@ -131,57 +138,67 @@ func TestOverlayService(t *testing.T) {
 		},
 		{
 			name:  "a system session shows it once and the page hides it",
-			steps: []step{see(snapReady), see(snapFor("s1", "system", false)), see(snapFor("s1", "system", true)), see(snapReady), done("s1")},
+			steps: []step{see(snapReady), seen(snapFor("s1", "system", false)), see(snapFor("s1", "system", true)), see(snapReady), done("s1")},
 			want:  []string{"show:s1", "hide"},
 		},
 		{
 			name:  "a shown session is the page's answer on load",
-			steps: []step{see(snapFor("s1", "system", false))},
+			steps: []step{seen(snapFor("s1", "system", false))},
 			want:  []string{"show:s1"},
 			ready: "s1",
 		},
 		{
 			name:  "the page finishes before the snapshot says so: the clock never hides twice",
-			steps: []step{see(snapFor("s1", "system", false)), done("s1"), see(snapReady), linger},
+			steps: []step{seen(snapFor("s1", "system", false)), done("s1"), see(snapReady), linger},
 			want:  []string{"show:s1", "hide"},
 		},
 		{
 			name:  "a page that never finishes is hidden after the session",
-			steps: []step{see(snapFor("s1", "system", false)), see(snapReady), linger},
+			steps: []step{seen(snapFor("s1", "system", false)), see(snapReady), linger},
 			want:  []string{"show:s1", "hide"},
 		},
 		{
 			name:  "the stream dropping starts the same clock",
-			steps: []step{see(snapFor("s1", "system", false)), lost, linger},
+			steps: []step{seen(snapFor("s1", "system", false)), lost, linger},
 			want:  []string{"show:s1", "hide"},
 		},
 		{
 			name:  "a reconnect that sees the session still open stops the clock",
-			steps: []step{see(snapFor("s1", "system", false)), lost, see(snapFor("s1", "system", false)), linger},
+			steps: []step{seen(snapFor("s1", "system", false)), lost, seen(snapFor("s1", "system", false)), linger},
 			want:  []string{"show:s1"},
 			ready: "s1",
 		},
 		{
 			name:  "a hidden session is not shown again by a reconnect",
-			steps: []step{see(snapFor("s1", "system", false)), done("s1"), see(snapFor("s1", "system", false))},
+			steps: []step{seen(snapFor("s1", "system", false)), done("s1"), seen(snapFor("s1", "system", false))},
 			want:  []string{"show:s1", "hide"},
 		},
 		{
 			name:  "the next session takes over a window still playing the last, and the old page done is ignored",
-			steps: []step{see(snapFor("s1", "system", false)), see(snapReady), see(snapFor("s2", "system", false)), done("s1"), linger},
+			steps: []step{seen(snapFor("s1", "system", false)), see(snapReady), seen(snapFor("s2", "system", false)), done("s1"), linger},
 			want:  []string{"show:s1", "show:s2"},
 			ready: "s2",
 		},
 		{
 			name:  "a stale clock does not hide the next session",
-			steps: []step{see(snapFor("s1", "system", false)), lost, see(snapFor("s2", "system", false)), linger},
+			steps: []step{seen(snapFor("s1", "system", false)), lost, seen(snapFor("s2", "system", false)), linger},
 			want:  []string{"show:s1", "show:s2"},
 			ready: "s2",
 		},
 		{
 			name:  "a composer taking over ends it like any session end",
-			steps: []step{see(snapFor("s1", "system", false)), see(snapFor("c1", "thread:1@r1", false)), done("s1")},
+			steps: []step{seen(snapFor("s1", "system", false)), see(snapFor("c1", "thread:1@r1", false)), done("s1")},
 			want:  []string{"show:s1", "hide"},
+		},
+		{
+			name:  "a session cancelled at once, as a shortcut's is, never shows",
+			steps: []step{see(snapReady), see(snapFor("s1", "system", false)), see(snapReady), func(o *OverlayService, _ func()) { o.show("s1") }},
+		},
+		{
+			name:  "nor does one the stream was lost on, until it is seen again",
+			steps: []step{see(snapFor("s1", "system", false)), lost, func(o *OverlayService, _ func()) { o.show("s1") }, seen(snapFor("s1", "system", false))},
+			want:  []string{"show:s1"},
+			ready: "s1",
 		},
 	}
 	for _, tt := range tests {
@@ -192,11 +209,15 @@ func TestOverlayService(t *testing.T) {
 			// The fake clock: the armed callback, dropped when cancelled.
 			var armed func()
 			o.after = func(d time.Duration, fn func()) func() {
-				if d != overlayLinger {
+				switch d {
+				case overlayLinger:
+					armed = fn
+					return func() { armed = nil }
+				case overlayShowDelay: // the steps say when it is over
+				default:
 					t.Errorf("clock armed for %v", d)
 				}
-				armed = fn
-				return func() { armed = nil }
+				return func() {}
 			}
 			fire := func() {
 				if fn := armed; fn != nil {

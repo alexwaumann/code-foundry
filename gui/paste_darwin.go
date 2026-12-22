@@ -98,6 +98,12 @@ static int cfPastePost(void) {
 	return rc;
 }
 
+// cfPasteHere pastes into the view of ours that has the keyboard, as the Edit menu's Paste does.
+// 1 if one took it. Main thread only.
+static int cfPasteHere(void) {
+	return [NSApp sendAction:@selector(paste:) to:nil from:nil] ? 1 : 0;
+}
+
 // cfPasteCopy leaves text on the general pasteboard as a normal entry: no transient
 // marker, so a clipboard manager keeps it. 1 on success.
 static int cfPasteCopy(const char* text) {
@@ -267,6 +273,8 @@ import "C"
 import (
 	"errors"
 	"unsafe"
+
+	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
 // frontmostApp reads the app in front. Main thread only (see the C comment).
@@ -333,6 +341,18 @@ func (p *generalPasteboard) Write(text string) (int64, error) {
 func (p *generalPasteboard) Post() error {
 	if C.cfPastePost() != 0 {
 		return errors.New("could not create the key events")
+	}
+	return nil
+}
+
+// ownPasteboard pastes into our own window, where Cmd+V need not go by way of the system.
+type ownPasteboard struct{ generalPasteboard }
+
+func (p *ownPasteboard) Post() error {
+	var took bool
+	application.InvokeSync(func() { took = C.cfPasteHere() != 0 })
+	if !took {
+		return errors.New("nothing in the window takes a paste")
 	}
 	return nil
 }

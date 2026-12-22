@@ -4,11 +4,13 @@
 import * as AppService from "./appservice.js";
 import * as DaemonService from "./daemonservice.js";
 import * as OverlayService from "./overlayservice.js";
+import * as PickerService from "./pickerservice.js";
 import * as ShotService from "./shotservice.js";
 export {
     AppService,
     DaemonService,
     OverlayService,
+    PickerService,
     ShotService
 };
 

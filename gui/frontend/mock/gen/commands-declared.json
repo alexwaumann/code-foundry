@@ -250,6 +250,21 @@
       "noKeybinding": true,
       "internal": "window"
     },
+    "dictation.paste-last": {
+      "keybindingsYield": true,
+      "internal": "window",
+      "computed": [
+        "when",
+        "whyUnavailable"
+      ]
+    },
+    "dictation.recent.open": {
+      "internal": "window",
+      "computed": [
+        "when",
+        "whyUnavailable"
+      ]
+    },
     "dictation.remove": {
       "confirm": "Remove the dictation model? Dictation stops until you download it again (about 0.9 GB).",
       "confirmLabel": "Remove",

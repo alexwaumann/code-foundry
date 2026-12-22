@@ -8,6 +8,9 @@ package main
 
 extern WKWebView* cfShotWebView(NSView* view);
 
+// cfPanelClickedAway is Go's (panel_export_darwin.go).
+extern void cfPanelClickedAway(void);
+
 typedef struct {
 	double x, y, width, height;
 } cfPanelRect;
@@ -59,8 +62,18 @@ static void cfPanelPlace(void* nsWindow, double x, double y, double width, doubl
 
 // cfPanelTakeKeys gives the panel the keyboard. Its style is non-activating, so the app in
 // front stays the active one. Main thread only.
+//
+// A click in another app closes it. That one may be the app in front, whose window then has the
+// keyboard already as far as AppKit is concerned, so the clicks are watched too: a global monitor
+// hears the mouse in other apps, and needs no grant.
+static id cfPanelClicks;
+
 static void cfPanelTakeKeys(void* nsWindow) {
 	NSWindow* w = (__bridge NSWindow*)nsWindow;
+	if (cfPanelClicks == nil) {
+		NSEventMask any = NSEventMaskLeftMouseDown | NSEventMaskRightMouseDown | NSEventMaskOtherMouseDown;
+		cfPanelClicks = [[NSEvent addGlobalMonitorForEventsMatchingMask:any handler:^(NSEvent* event) { cfPanelClickedAway(); }] retain];
+	}
 	[w makeKeyWindow];
 	WKWebView* view = cfShotWebView(w.contentView);
 	if (view != nil) [w makeFirstResponder:view];
@@ -71,6 +84,11 @@ static void cfPanelTakeKeys(void* nsWindow) {
 // out. Main thread only.
 static void cfPanelGiveKeys(void* nsWindow) {
 	NSWindow* w = (__bridge NSWindow*)nsWindow;
+	if (cfPanelClicks != nil) {
+		[NSEvent removeMonitor:cfPanelClicks];
+		[cfPanelClicks release];
+		cfPanelClicks = nil;
+	}
 	if ([NSApp isActive] && [w isKeyWindow]) [[NSApp mainWindow] makeKeyWindow];
 }
 */
@@ -79,6 +97,7 @@ import "C"
 import (
 	"log/slog"
 	"sync"
+	"sync/atomic"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
@@ -124,6 +143,9 @@ type panelWindow struct {
 	// waiting: a show arrived before that; the load finishes it.
 	waiting bool
 }
+
+// panelLeft is the left of the panel that has the keyboard: only one does.
+var panelLeft atomic.Pointer[func()]
 
 func newPanelWindow(app *application.App, log *slog.Logger, opts panelOptions) *panelWindow {
 	return &panelWindow{app: app, log: log, opts: opts}
@@ -214,6 +236,7 @@ func (p *panelWindow) orderIn() {
 	})
 	p.window.Show()
 	if p.opts.keyboard {
+		panelLeft.Store(&p.opts.left)
 		application.InvokeSync(func() { C.cfPanelTakeKeys(p.window.NativeWindow()) })
 	}
 }
@@ -234,6 +257,16 @@ func (p *panelWindow) hide() {
 // emit sends the page an event. Wails sends it to every window, so it carries nothing that is
 // for this page alone.
 func (p *panelWindow) emit(name string, data any) { p.window.EmitEvent(name, data) }
+
+// exec runs js in the page and nowhere else. Before the page has loaded it waits.
+func (p *panelWindow) exec(js string) {
+	p.mu.Lock()
+	window := p.window
+	p.mu.Unlock()
+	if window != nil {
+		window.ExecJS(js)
+	}
+}
 
 func goPanelRect(r C.cfPanelRect) panelRect {
 	return panelRect{X: float64(r.x), Y: float64(r.y), Width: float64(r.width), Height: float64(r.height)}

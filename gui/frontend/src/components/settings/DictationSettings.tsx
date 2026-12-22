@@ -6,7 +6,7 @@
  * while dictation is off). Before the Model row, the hold key's permission (DictationAccessRow;
  * docs/notes/dictate-anywhere.md).
  */
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { DictationAccessibilityView, DictationView } from "@/api/dictation";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
@@ -19,6 +19,7 @@ import { runCommandForResult } from "@/stores/commands";
 import { noteDictationAllow, useDictationStore, useHoldDictation } from "@/stores/dictation";
 import { useSettingsStore } from "@/stores/settings";
 import type { EditorProps } from "./editor";
+import { SettingRow } from "./SettingRow";
 
 const CHIP = "rounded-sm bg-cf-surface-sunken px-1.5 py-px text-caption-sm";
 
@@ -327,10 +328,30 @@ export function DictationAccessRow({ className }: { className?: string | undefin
   );
 }
 
+/** The keybinding of dictation.paste-last, which the host listens for in every app (in Code Foundry alone with
+ * dictation.anywhere off). It is also on the Keybindings page. */
+function PasteLastRow({ className }: { className?: string | undefined }) {
+  const field = useSettingsStore((s) => s.schema?.fields.find((f) => f.key === "keybindings.dictation.paste-last"));
+  const on = useSettingsStore((s) => s.snapshot?.values["dictation.enabled"] === "true");
+  const anywhere = useSettingsStore((s) => s.snapshot?.values["dictation.anywhere"] === "true");
+  const row = useMemo(
+    () =>
+      field && {
+        ...field,
+        title: "Paste the last dictation again",
+        description: `Tap it in ${anywhere ? "any app" : "Code Foundry"} to paste the newest dictation again, or hold it to choose an older one. The last 20 are kept in memory until you quit.`,
+      },
+    [field, anywhere],
+  );
+  if (!row || !on) return null;
+  return <SettingRow field={row} className={className ?? ""} />;
+}
+
 /** What Settings › Dictation shows after its fields. */
 export function DictationSectionEnd({ className }: { className?: string | undefined }) {
   return (
     <>
+      <PasteLastRow className={className} />
       <DictationAccessRow className={className} />
       <DictationModelRow className={className} />
     </>

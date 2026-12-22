@@ -306,7 +306,7 @@ var records = map[string]record{
 	"DictationSnapshot": {
 		resource: "dictation.status",
 		without: map[string]string{
-			"anywhere": "a setting", "holdKey": "a setting", "handsFree": "a setting", "sounds": "a setting", "soundVolume": "a setting", "otherAudio": "a setting", "microphone": "a setting", "avoidBluetooth": "a setting",
+			"anywhere": "a setting", "holdKey": "a setting", "handsFree": "a setting", "sounds": "a setting", "soundVolume": "a setting", "otherAudio": "a setting", "microphone": "a setting", "avoidBluetooth": "a setting", "pasteLastChord": "a setting",
 			"composerTarget": "which field of the app's window has the keyboard", "fieldTarget": "as composerTarget",
 			"hardware": "what the Settings dialog says of the Mac", "accessibility": "what the Settings dialog asks for", "inputs": "the choices of a setting", "microphonePick": "as inputs",
 			"heartbeat": "keeps the app's stream open",

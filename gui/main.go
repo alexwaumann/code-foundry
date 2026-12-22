@@ -64,6 +64,8 @@ func main() {
 	appService := NewAppService(log, p.WindowBackground(), p.WindowZoom())
 	overlayService := NewOverlayService(log)
 	shotService := NewShotService(log)
+	recent := &recentDictations{}
+	pickerService := NewPickerService(recent, log)
 	// Set below, before the app runs, which is when a second launch can first be heard.
 	var bar *menuBar
 	app := application.New(application.Options{
@@ -75,6 +77,7 @@ func main() {
 			application.NewService(appService),
 			application.NewService(overlayService),
 			application.NewService(shotService),
+			application.NewService(pickerService),
 		},
 		Assets: application.AssetOptions{
 			Handler: application.AssetFileServerFS(assets),
@@ -131,6 +134,7 @@ func main() {
 		},
 	})
 	appService.window = window
+	appService.paste = &windowPaste{emit: func() { window.EmitEvent(EventTakePaste) }, wait: windowPasteWait}
 	addDrive(app, window)
 	// With dictation.anywhere on, closing the window leaves the app in the menu bar (menubar.go).
 	bar = installMenuBar(app, window, appService, log)
@@ -189,15 +193,35 @@ func main() {
 	duck.start()
 	app.OnShutdown(duck.close)
 	hold := newMacHoldService(log, duck)
+	hold.recent, hold.composers = recent, newComposerDictations(watchCtx, recent, log)
+	hold.beforePaste = func() { pickerService.close() }
 	go hold.run(watchCtx)
+	// The recent dictations (recent.go): the chord that pastes the newest again, and the picker.
+	pasteLast := &pasteLastService{
+		log: log, recent: recent, hold: hold, picker: pickerService, keys: macHotKeys{}, selfPID: os.Getpid(),
+		frontmost: macHoldOS{}.frontmost, windowTakes: appService.paste.ask,
+	}
+	pasteLast.init()
+	pickerService.panel = newPickerWindow(app, func() { pickerService.close() }, log)
+	pickerService.frontmost, pickerService.paste = pasteLast.frontmost, pasteLast.pasteInto
+	pickerService.copyText, pickerService.caller = copyToClipboard, callingWindow
+	pickerService.chord = func() string { return pasteLast.snap.Load().GetPasteLastChord() }
+	recent.onChange(pickerService.changed)
+	for _, turn := range []events.ApplicationEventType{events.Mac.ApplicationDidBecomeActive, events.Mac.ApplicationDidResignActive} {
+		// Read afresh: two of these close together may be heard in either order.
+		app.Event.OnApplicationEvent(turn, func(*application.ApplicationEvent) { pasteLast.setActive(appIsActive()) })
+	}
+	go pasteLast.run(watchCtx)
 	// The commands that only this process can carry out (hostintents.go).
 	go watchHostIntents(watchCtx, daemonService.connect, hostIntents{
-		viewDictationAllow: askAccessibility,
+		viewDictationAllow:     askAccessibility,
+		viewDictationPasteLast: func() { go pasteLast.pasteLast() },
+		viewDictationRecent:    func() { go pasteLast.openPicker() },
 	}, log)
 	// The input devices (inputs.go): the settings row follows them.
 	inputs := newInputReporter(&coreAudioInputs{}, p.InputNames(), log)
 	go inputs.run(watchCtx)
-	go watchDictation(watchCtx, daemonService.connect, daemonService.endpoint, newAVMicrophone(log), anywhere, overlayService, hold, inputs, log)
+	go watchDictation(watchCtx, daemonService.connect, daemonService.endpoint, newAVMicrophone(log), anywhere, overlayService, dictationObservers{hold.composers, hold, pasteLast}, inputs, log)
 	// The host draws `plugin surface --shot` for the daemon in a window never on a display
 	// (shot.go). Stopped as the app starts quitting, before its windows go.
 	shotService.panel = newShotWindow(app, log)

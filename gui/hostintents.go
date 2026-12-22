@@ -11,9 +11,14 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/client"
 )
 
-// The ShowView names the host acts on: command.ViewDictationAllow (the host does not link the
-// command package, which brings every store with it).
-const viewDictationAllow = "dictation.allow"
+// The ShowView names the host acts on: command.ViewDictationAllow, DictationPasteLast and
+// DictationRecentOpen (the host does not link the command package, which brings every store with
+// it).
+const (
+	viewDictationAllow     = "dictation.allow"
+	viewDictationPasteLast = "dictation.paste-last"
+	viewDictationRecent    = "dictation.recent.open"
+)
 
 // hostIntents is what the host does, by ShowView name. A command that only the host can carry
 // out emits a ShowView of its own and has an entry here (main.go). Each runs on the watcher's

@@ -5,18 +5,13 @@
  * these do nothing: the page's <html> marks are the report there.
  */
 import { Checked, Failed, PageReady, Rendered } from "../../bindings/github.com/alexwaumann/code-foundry/gui/shotservice";
+import { inHost } from "./host";
 import type { PageCheckReport } from "@/lib/pageCheck";
 
 /** A report the host takes: the page's ShotReport (src/shot/controller.ts). */
 export type HostShotReport =
   | { id: string; ok: true; contentHeight: number; documentId?: string; version: number; scheme: string; overflowX: number }
   | { id: string; ok: false; failure: string; reason: string };
-
-/** Whether the page runs in the Wails host (lib/title.ts reads it the same way). */
-export function inShotHost(): boolean {
-  const w = window as { _wails?: { environment?: unknown }; webkit?: { messageHandlers?: Record<string, unknown> } };
-  return Boolean(w._wails?.environment) || Boolean(w.webkit?.messageHandlers?.external);
-}
 
 function warn(what: string) {
   return (err: unknown) => {
@@ -26,13 +21,13 @@ function warn(what: string) {
 
 /** Tells the host the page takes requests (window.cfShot is set). */
 export function shotPageReady(): void {
-  if (!inShotHost()) return;
+  if (!inHost()) return;
   PageReady().catch(warn("shot page ready"));
 }
 
 /** Hands the host a request's report: it snapshots a rendered surface, or answers with the reason. */
 export function reportShotToHost(r: HostShotReport): void {
-  if (!inShotHost()) return;
+  if (!inHost()) return;
   const call = r.ok ? Rendered(r.id, {
     contentHeight: r.contentHeight, version: r.version, scheme: r.scheme, overflowX: r.overflowX,
     ...(r.documentId ? { documentId: r.documentId } : {}),
@@ -42,6 +37,6 @@ export function reportShotToHost(r: HostShotReport): void {
 
 /** Hands the host a page check's report (docs/notes/page-self-check.md): it snapshots the card's frame when asked, then answers the daemon. */
 export function reportPageCheckToHost(id: string, r: PageCheckReport): void {
-  if (!inShotHost()) return;
+  if (!inHost()) return;
   Checked(id, r).catch(warn("page check report"));
 }

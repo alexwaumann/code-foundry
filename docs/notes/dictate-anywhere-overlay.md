@@ -43,6 +43,8 @@ key and paste come later. Until then a session with client id `system` drives it
   that needs six colours.
 * **The panel is created on `dictation.anywhere`, or on a first session without it** (the CLI),
   then kept. A first show waits for the page: see below.
+* **A session shows once it has lasted 100 ms** (`overlayShowDelay`), with the start tone: the Option
+  of a shortcut such as ⌥⇧V starts a hold that the next key ends, and must not flash the plate.
 * **A window with the session gone hides after 3 s anyway** (`overlayLinger`): the page needs
   under 1 s, and a dead page must not leave the plate up. A hidden session is remembered, so a
   reconnecting watcher does not show it again.

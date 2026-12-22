@@ -31,6 +31,9 @@ func TestAltHold(t *testing.T) {
 	started := altReport{Kind: altReportStarted}
 	counted := func(held int) altReport { return altReport{Kind: altReportCounted, Held: ms(held)} }
 	discarded := func(why string) altReport { return altReport{Kind: altReportDiscarded, Why: why} }
+	missed := func(why string) altReport {
+		return altReport{Kind: altReportDiscarded, Why: why, Missed: true}
+	}
 	short := func(held int) altReport {
 		return altReport{Kind: altReportDiscarded, Held: ms(held), Why: fmt.Sprintf("held %d ms, under 300 ms", held)}
 	}
@@ -236,18 +239,18 @@ func TestAltHold(t *testing.T) {
 		{
 			name:   "disabled by timeout discards the hold",
 			events: []altEvent{flagsAt(0, l), {Kind: altEventDisabledByTimeout, At: ms(100)}, flagsAt(900, 0)},
-			want:   []altReport{started, discarded("macOS disabled the tap (timeout)")},
+			want:   []altReport{started, missed("macOS disabled the tap (timeout)")},
 		},
 		{
 			name:   "disabled by user input discards the hold",
 			events: []altEvent{flagsAt(0, l), {Kind: altEventDisabledByUserInput, At: ms(100)}},
-			want:   []altReport{started, discarded("macOS disabled the tap (user input)")},
+			want:   []altReport{started, missed("macOS disabled the tap (user input)")},
 		},
 		{name: "disabled while idle says nothing", events: []altEvent{{Kind: altEventDisabledByTimeout}}},
 		{
 			name:   "a key still down after a disabled tap cannot start a hold",
 			events: []altEvent{flagsAt(0, l), {Kind: altEventDisabledByTimeout, At: ms(100)}, flagsAt(200, l|r), flagsAt(800, r), flagsAt(900, 0), flagsAt(1000, l), flagsAt(1500, 0)},
-			want:   []altReport{started, discarded("macOS disabled the tap (timeout)"), started, counted(500)},
+			want:   []altReport{started, missed("macOS disabled the tap (timeout)"), started, counted(500)},
 		},
 		{
 			// A lost release is corrected by the next event's flags.

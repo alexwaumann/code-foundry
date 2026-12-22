@@ -27,8 +27,14 @@ import (
 
 const (
 	// holdToneDelay is how long after the press the start tone waits, so a press cancelled
-	// by a shortcut stays silent.
-	holdToneDelay = 40 * time.Millisecond
+	// by a shortcut stays silent. ⌥⇧V is the one everybody has (pastelast.go), and typed as a
+	// chord its Shift comes within about 100 ms.
+	holdToneDelay = 120 * time.Millisecond
+	// chordStopWait is how long after a cancelled hold its session may still show as open.
+	chordStopWait = time.Second
+	// chordKeysWait bounds the wait for the chord's own keys to come up before a paste: an app
+	// that reads the keyboard itself would take Cmd+V with them held for another chord.
+	chordKeysWait = time.Second
 	// holdFlushWait bounds the wait for a released session's end (the daemon's own bound is
 	// 2.2 s, the tail and the flush): after it, what arrived is pasted.
 	holdFlushWait = 3 * time.Second
@@ -177,6 +183,10 @@ type holdOS interface {
 	pasteboard() pasteHost
 	copyText(text string) error
 	typeText(text string) error
+	// pasteHere is a pasteHost whose Post pastes into our own window, which needs no grant.
+	pasteHere() pasteHost
+	// modifiersDown reports whether a modifier key is held. It needs no grant.
+	modifiersDown() bool
 }
 
 // tapWatch tells a tap that hears nothing from one with nothing to hear. A tap can be
@@ -223,6 +233,8 @@ type holdEnd struct {
 	how holdHow
 	// here is what routing reads now, set when a tap ended a hands-free dictation.
 	here *holdFacts
+	// missed: discarded, but not by the user (altReport.Missed), so the words are kept.
+	missed bool
 }
 
 // holdRun is one dictation of the hold key, from the key going down to its session's end.
@@ -297,6 +309,16 @@ func (w *windowSession) ended(now time.Time, s *v1.DictationSnapshot) bool {
 type pasteJob struct {
 	text    string
 	pressed frontApp
+	// length is how long it was spoken for.
+	length time.Duration
+	// again: it is a recent dictation, pasted once more.
+	again bool
+}
+
+// chordAsk is the chord of paste last going down: free gets whether it may do anything.
+type chordAsk struct {
+	at   time.Duration
+	free chan bool
 }
 
 // continuation is what the next dictation may join: the text landed last, while nobody has
@@ -324,7 +346,13 @@ type holdService struct {
 	after     func(d time.Duration, f func())
 	flushWait time.Duration
 	pasteWait func(time.Duration)
+	// recent keeps what lands; composers keeps what the window's sessions hear.
+	recent    *recentDictations
+	composers *composerDictations
+	// beforePaste gives the keyboard back to the app in front, if a panel of ours has it.
+	beforePaste func()
 
+	chords  chan chordAsk
 	updates chan holdUpdate
 	pastes  chan pasteJob
 	// overs gets each run that finished without being told to.
@@ -339,6 +367,9 @@ type holdService struct {
 	hold    altHold
 	current *holdRun
 	last    *holdRun
+	// dropped is the last hold discarded, at droppedAt.
+	dropped   *holdRun
+	droppedAt time.Time
 
 	tap       altListener
 	tapFailed bool
@@ -355,10 +386,15 @@ func newHoldService(os_ holdOS, listName, executable string, log *slog.Logger) *
 		after:     func(d time.Duration, f func()) { time.AfterFunc(d, f) },
 		flushWait: holdFlushWait,
 		pasteWait: time.Sleep,
-		updates:   make(chan holdUpdate, 1),
-		pastes:    make(chan pasteJob, 8),
-		overs:     make(chan *holdRun, 8),
-		ctx:       context.Background(),
+		recent:    &recentDictations{},
+
+		beforePaste: func() {},
+
+		chords:  make(chan chordAsk),
+		updates: make(chan holdUpdate, 1),
+		pastes:  make(chan pasteJob, 8),
+		overs:   make(chan *holdRun, 8),
+		ctx:     context.Background(),
 	}
 }
 
@@ -418,6 +454,8 @@ func (s *holdService) run(ctx context.Context) {
 			}
 		case r := <-s.overs:
 			s.runOver(r)
+		case c := <-s.chords:
+			c.free <- s.chord(c.at, time.Now())
 		case now := <-ticker.C:
 			s.check(now)
 			s.watchWindow(now)
@@ -589,7 +627,7 @@ func (s *holdService) act(r altReport) {
 		s.lock(time.Now())
 	case altReportDiscarded:
 		s.log.Debug("dictation: hold discarded", "why", r.Why)
-		s.finish(holdEnd{how: endDiscarded})
+		s.finish(holdEnd{how: endDiscarded, missed: r.Missed})
 	case altReportCounted:
 		end := holdEnd{how: endCounted}
 		if c := s.current; c != nil && c.handsFree {
@@ -610,6 +648,51 @@ func (s *holdService) facts() holdFacts {
 		Anywhere:       s.snap.GetAnywhere(),
 		ComposerTarget: s.snap.GetComposerTarget(),
 		FieldTarget:    s.snap.GetFieldTarget(),
+	}
+}
+
+// takeChord is the chord of paste last going down, at the tap's time at. Its Option may have
+// started a hold, which it cancels as any key does; the tap does not hear this one, as no app gets
+// a system hot key. False while a dictation runs: the chord then does nothing.
+func (s *holdService) takeChord(at time.Duration) bool {
+	ask := chordAsk{at: at, free: make(chan bool, 1)}
+	select {
+	case s.chords <- ask:
+		return <-ask.free
+	case <-s.ctx.Done():
+		return false
+	}
+}
+
+func (s *holdService) chord(at time.Duration, now time.Time) bool {
+	s.inputs.Add(1)
+	// Which key it is does not matter, as long as it is not Escape.
+	for _, r := range s.hold.Step(altEvent{Kind: altEventKeyDown, At: at}) {
+		s.act(r)
+	}
+	if s.current != nil {
+		return false
+	}
+	open := composerSessionID(s.snap)
+	if s.snap.GetSession().GetClientId() == cliClientID {
+		open = s.snap.GetSession().GetId()
+	}
+	if open == "" || s.snap.GetSession().GetStopping() {
+		return true
+	}
+	// The window's session of a hold that was just cancelled may not have ended yet.
+	return s.dropped != nil && now.Sub(s.droppedAt) < chordStopWait && open != s.dropped.other
+}
+
+// pasteAgain pastes a recent dictation into the app it was asked for in, once the chord's keys are
+// up. The zero app leaves it on the clipboard.
+func (s *holdService) pasteAgain(text string, into frontApp) {
+	for waited := time.Duration(0); waited < chordKeysWait && s.os.modifiersDown(); waited += 10 * time.Millisecond {
+		s.pasteWait(10 * time.Millisecond)
+	}
+	select {
+	case s.pastes <- pasteJob{text: text, pressed: into, again: true}:
+	case <-s.ctx.Done():
 	}
 }
 
@@ -657,6 +740,9 @@ func (s *holdService) finish(end holdEnd) {
 		return
 	}
 	s.current = nil
+	if end.how == endDiscarded {
+		s.dropped, s.droppedAt = r, time.Now()
+	}
 	r.mu.Lock()
 	r.over.Store(true)
 	if r.tap != nil {
@@ -771,8 +857,11 @@ func (s *holdService) stopTone(r *holdRun) {
 // the release, its session goes on.
 func (s *holdService) runComposer(r *holdRun) {
 	s.holdPhase(r, holdPhasePress)
-	switch s.waitEnd(r, nil).how {
+	switch end := s.waitEnd(r, nil); end.how {
 	case endDiscarded:
+		if s.composers != nil && !end.missed {
+			s.composers.drop(r.other)
+		}
 		s.holdPhase(r, holdPhaseDiscard)
 		return
 	case endCounted:
@@ -804,6 +893,7 @@ func (s *holdService) runSystem(r *holdRun, pressed frontApp) {
 		s.log.Warn("dictation: start a system session", "err", err)
 		return
 	}
+	began := time.Now()
 	ctx, cancel := context.WithCancel(s.ctx)
 	defer cancel()
 	sess, err := followSession(ctx, r.conn, id)
@@ -814,6 +904,10 @@ func (s *holdService) runSystem(r *holdRun, pressed frontApp) {
 	}
 	end := s.waitEnd(r, sess.ended)
 	if end.how == endDiscarded {
+		if end.missed {
+			s.keepMissed(r, id, sess, pressed, began)
+			return
+		}
 		s.discardSession(r, id)
 		return
 	}
@@ -846,10 +940,31 @@ func (s *holdService) runSystem(r *holdRun, pressed frontApp) {
 			return
 		}
 	}
+	phrases, last := sess.collected()
 	select {
-	case s.pastes <- pasteJob{text: joinPhrases(sess.collected()), pressed: pressed}:
+	case s.pastes <- pasteJob{text: joinPhrases(phrases), pressed: pressed, length: last.Sub(began)}:
 	case <-s.ctx.Done():
 	}
+}
+
+// keepMissed is a hold that ended because the keys could no longer be heard. Its words must not go
+// into an app the user may have left, but they are not thrown away: what was said is written out
+// and kept.
+func (s *holdService) keepMissed(r *holdRun, id string, sess *holdSession, pressed frontApp, began time.Time) {
+	if err := r.conn.Finish(s.ctx, id); err != nil {
+		s.log.Warn("dictation: finish the session", "err", err)
+	}
+	select {
+	case <-sess.ended:
+	case <-time.After(s.flushWait):
+	case <-s.ctx.Done():
+		return
+	}
+	if s.os.passwordField(pressed.PID) {
+		return
+	}
+	phrases, last := sess.collected()
+	s.recent.add(recentDictation{Text: joinPhrases(phrases), At: time.Now(), Length: last.Sub(began), App: pressed.Name, Fate: fateLost})
 }
 
 // appHere is the app a tap that ends a hands-free dictation puts the text into: the user may
@@ -898,13 +1013,16 @@ func (s *holdService) discardSession(r *holdRun, id string) {
 type holdSession struct {
 	mu      sync.Mutex
 	phrases []string
-	ended   chan struct{}
+	// last is when the last of them arrived.
+	last  time.Time
+	ended chan struct{}
 }
 
-func (h *holdSession) collected() []string {
+// collected is the phrases so far, and when the last one arrived.
+func (h *holdSession) collected() ([]string, time.Time) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	return h.phrases
+	return h.phrases, h.last
 }
 
 // followSession opens the Session stream and reads it until the session ends or ctx does.
@@ -922,7 +1040,7 @@ func followSession(ctx context.Context, conn dictationConn, id string) (*holdSes
 			ev := stream.Msg()
 			if p := ev.GetPhrase(); p != nil {
 				h.mu.Lock()
-				h.phrases = append(h.phrases, p.GetText())
+				h.phrases, h.last = append(h.phrases, p.GetText()), time.Now()
 				h.mu.Unlock()
 			}
 			if ev.GetEnded() != nil {
@@ -952,24 +1070,43 @@ func (s *holdService) pasteLoop(ctx context.Context) {
 // happened to it, never what it was.
 func (s *holdService) land(job pasteJob) {
 	front := s.os.frontmost()
+	own := front.PID == s.selfPID
 	facts := pasteFacts{
 		Text: job.text, Pressed: job.pressed, Front: front,
-		Password: s.os.passwordField(front.PID), Trusted: s.os.trusted(), Race: hasClipboardRace(front.Bundle),
+		Password: s.os.passwordField(front.PID), Trusted: own || s.os.trusted(), Race: hasClipboardRace(front.Bundle),
 	}
 	action := decidePaste(facts)
+	fate := fateCopied
+	defer func() {
+		// Not for a password field, though the clipboard has it.
+		if job.again || facts.Password {
+			return
+		}
+		app := job.pressed.Name
+		if app == "" {
+			app = front.Name
+		}
+		s.recent.add(recentDictation{Text: job.text, At: time.Now(), Length: job.length, App: app, Fate: fate})
+	}()
 	s.log.Info("dictation: text", "action", action.String(), "runes", len([]rune(job.text)), "app", front.Name, "why", clipboardReason(facts))
 	if action == pasteNothing {
 		return
 	}
+	// The picker of recent dictations has the keyboard while it shows: the keys would go to it.
+	s.beforePaste()
 	var err error
 	revision := s.inputs.Load()
 	text := job.text
 	previous := s.continued
+	if job.again {
+		previous = nil // it is the text as it was, not the next words of a sentence
+	}
 	s.continued = nil
 	switch action {
 	case pasteClipboard:
 		if err := s.os.copyText(job.text); err != nil {
 			s.log.Warn("dictation: copy the text", "err", err)
+			fate = fateLost
 		}
 		return
 	case pasteTyped:
@@ -977,15 +1114,21 @@ func (s *holdService) land(job pasteJob) {
 		err = s.os.typeText(text)
 	case pasteKeys:
 		text = s.fitCaret(text, front.PID, revision, previous)
-		err = pasteText(s.os.pasteboard(), text, s.pasteWait, func(line string) { s.log.Info("dictation: paste", "step", line) })
+		host := s.os.pasteboard()
+		if own {
+			host = s.os.pasteHere()
+		}
+		err = pasteText(host, text, s.pasteWait, func(line string) { s.log.Info("dictation: paste", "step", line) })
 	}
 	if err != nil {
 		s.log.Warn("dictation: paste; leaving the text on the clipboard", "err", err)
 		if err := s.os.copyText(job.text); err != nil {
 			s.log.Warn("dictation: copy the text", "err", err)
+			fate = fateLost
 		}
 		return
 	}
+	fate = fatePasted
 	s.continued = &continuation{revision: revision, pid: front.PID, inserted: text}
 }
 

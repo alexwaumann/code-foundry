@@ -17,7 +17,7 @@ import (
 var (
 	internalCommands = []string{
 		"composer.draft.clear", "composer.draft.discard", "composer.draft.label", "composer.draft.open", "composer.draft.start",
-		"dictation.hold", "ember.archive.list", "ember.archive.read", "ember.reset.apply", "ember.reset.prepare",
+		"dictation.hold", "dictation.paste-last", "dictation.recent.open", "ember.archive.list", "ember.archive.read", "ember.reset.apply", "ember.reset.prepare",
 		"file.save", "layout.threads-open-as.preview", "page.update.dismiss",
 		"search.find", "search.open-hit", "search.report", "search.seen", "terminal.detach-companion",
 	}

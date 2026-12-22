@@ -40,7 +40,7 @@ export default defineConfig({
   build: {
     // The dictation overlay's panel loads its own small page, not the app (gui/overlay.go);
     // so does a plugin surface's shot (src/shot/main.tsx).
-    rolldownOptions: { input: { main: "index.html", "dictation-overlay": "dictation-overlay.html", shot: "shot.html" } },
+    rolldownOptions: { input: { main: "index.html", "dictation-overlay": "dictation-overlay.html", "dictation-picker": "dictation-picker.html", shot: "shot.html" } },
   },
   test: {
     environment: "jsdom",

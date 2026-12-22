@@ -25,6 +25,10 @@ const (
 	// overlayLinger is how long the page has, once the session is gone, to ask for the hide
 	// (it needs under 1 s). A page that died must not leave the window up.
 	overlayLinger = 3 * time.Second
+	// overlayShowDelay is how long a session has to last before it shows: the Option of a
+	// shortcut starts a hold that the next key cancels, and must not flash the plate. With
+	// holdToneDelay, so the plate and the start tone still come together.
+	overlayShowDelay = 100 * time.Millisecond
 
 	// overlayPlateHeight and overlayPlateGap: the plate, and its gap under the menu bar.
 	overlayPlateHeight = 26.0
@@ -81,6 +85,9 @@ type OverlayService struct {
 	// does not show it again.
 	session string
 	visible bool
+	// pending is a session waiting out overlayShowDelay, and cancelShow ends its wait.
+	pending    string
+	cancelShow func()
 	// cancelLinger is set while the linger clock runs.
 	cancelLinger func()
 }
@@ -100,15 +107,37 @@ func (o *OverlayService) observe(s *v1.DictationSnapshot) {
 	defer o.mu.Unlock()
 	switch {
 	case id == "":
+		o.dropPendingLocked()
 		o.armLingerLocked()
+	case id == o.pending:
 	case id != o.session:
-		o.stopLingerLocked()
-		o.session, o.visible = id, true
-		o.log.Info("dictation overlay: showing", "session", id)
-		o.panel.show(id)
+		o.dropPendingLocked()
+		o.pending = id
+		o.cancelShow = o.after(overlayShowDelay, func() { o.show(id) })
 	default:
 		// The same session again (a reconnect): the page has it, or has finished with it.
 		o.stopLingerLocked()
+	}
+}
+
+// show is a session that has lasted overlayShowDelay.
+func (o *OverlayService) show(id string) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	if o.pending != id {
+		return
+	}
+	o.pending, o.cancelShow = "", nil
+	o.stopLingerLocked()
+	o.session, o.visible = id, true
+	o.log.Info("dictation overlay: showing", "session", id)
+	o.panel.show(id)
+}
+
+func (o *OverlayService) dropPendingLocked() {
+	if o.pending != "" {
+		o.cancelShow()
+		o.pending, o.cancelShow = "", nil
 	}
 }
 
@@ -116,6 +145,7 @@ func (o *OverlayService) observe(s *v1.DictationSnapshot) {
 func (o *OverlayService) lost() {
 	o.mu.Lock()
 	defer o.mu.Unlock()
+	o.dropPendingLocked()
 	o.armLingerLocked()
 }
 

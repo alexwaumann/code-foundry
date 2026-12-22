@@ -113,3 +113,10 @@ export function SetWindowBackground(bg: $models.WindowBackground): $CancellableP
 export function SetZoom(percent: number): $CancellablePromise<void> {
     return $Call.ByID(4242696881, percent);
 }
+
+/**
+ * TakesPaste is the window's answer to EventTakePaste.
+ */
+export function TakesPaste(takes: boolean): $CancellablePromise<void> {
+    return $Call.ByID(1473955953, takes);
+}

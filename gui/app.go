@@ -48,6 +48,8 @@ type AppService struct {
 	// zoomMu guards zoomSaved, the percent last written to zoomPath.
 	zoomMu    sync.Mutex
 	zoomSaved int
+	// paste asks the window whether it takes a paste (windowpaste.go). Set by main.
+	paste *windowPaste
 }
 
 // NewAppService returns an AppService that keeps the window background in bgPath and the
@@ -59,6 +61,9 @@ func NewAppService(log *slog.Logger, bgPath, zoomPath string) *AppService {
 		zoomPath: zoomPath, zoomSaved: loadWindowZoom(zoomPath),
 	}
 }
+
+// TakesPaste is the window's answer to EventTakePaste.
+func (a *AppService) TakesPaste(takes bool) { a.paste.answered(takes) }
 
 // SetWindowBackground paints the window behind the page in the active theme's sheet and
 // saves both themes' sheets and the scheme, so the next launch opens in the right colour

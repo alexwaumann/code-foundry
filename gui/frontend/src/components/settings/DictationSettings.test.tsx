@@ -62,8 +62,9 @@ const otherAudio: SettingFieldView = { ...field, key: "dictation.other_audio", t
 const cleanUp: SettingFieldView = { ...field, key: "dictation.clean_up", title: "Clean up what you say", defaultValue: "true", dependsOn: field.key };
 const symbols: SettingFieldView = { ...field, key: "dictation.spoken_symbols", title: "Spoken symbols", dependsOn: field.key };
 const formatting: SettingFieldView = { ...field, key: "dictation.spoken_formatting", title: "Spoken formatting", defaultValue: "true", dependsOn: field.key };
+const pasteLast: SettingFieldView = { ...field, key: "keybindings.dictation.paste-last", title: "Paste Last Dictation", type: "keybinding", defaultValue: "alt+shift+v", page: "keybindings", section: "dictation" };
 const section = { id: "dictation", title: "Dictation", description: "Speak into any composer. Transcribed on this Mac with Whisper; audio never leaves it." };
-const schema: SettingsSchemaView = { groups: [], fields: [field, anywhere, holdKey, microphone, sounds, otherAudio, cleanUp, handsFree, avoid, symbols, formatting], pages: [{ id: "dictation", title: "Dictation", description: "", sections: [section] }] };
+const schema: SettingsSchemaView = { groups: [], fields: [field, anywhere, holdKey, microphone, sounds, otherAudio, cleanUp, handsFree, avoid, symbols, formatting, pasteLast], pages: [{ id: "dictation", title: "Dictation", description: "", sections: [section] }] };
 
 const M1 = { chip: "Apple M1 Pro", memoryBytes: 16 * 2 ** 30, m1Family: true };
 const NO_MODEL = { downloaded: false, sizeBytes: 874_188_075 };
@@ -85,10 +86,11 @@ async function publish(s: ReturnType<typeof dictationSnap>): Promise<void> {
 
 async function mount(s: ReturnType<typeof dictationSnap>) {
   setEnabled(s.enabled);
+  useSettingsStore.setState({ schema });
   fakeDictation.publish(s);
   render(
     <>
-      <SettingsSection schema={schema} pageId="dictation" section={{ section, fields: schema.fields }} />
+      <SettingsSection schema={schema} pageId="dictation" section={{ section, fields: schema.fields.filter((f) => f.page === "dictation") }} />
       <ConfirmDialog />
     </>,
   );
@@ -142,6 +144,21 @@ describe("Settings › Dictation", () => {
     await publish(dictationSnap({ enabled: false, state: "disabled" }));
     expect(within(sec).queryByTestId("settings-advanced-toggle")).toBeNull();
     expect(sec.querySelector('[data-setting="dictation.clean_up"]')).toBeNull();
+  });
+
+  it("has the keybinding of paste last, which saves as the Keybindings page's does, while dictation is on", async () => {
+    const { sec } = await mount(dictationSnap());
+    const row = sec.querySelector<HTMLElement>('[data-setting="keybindings.dictation.paste-last"]');
+    if (!row) throw new Error("no row");
+    expect(row.textContent).toContain("Paste the last dictation again");
+    expect(row.textContent).toContain("⌥⇧V");
+    expect(row.textContent).toContain("Tap it in Code Foundry");
+    act(() => {
+      useSettingsStore.setState((s) => ({ snapshot: s.snapshot && { ...s.snapshot, values: { ...s.snapshot.values, "dictation.anywhere": "true" } } }));
+    });
+    expect(row.textContent).toContain("Tap it in any app");
+    await publish(dictationSnap({ enabled: false, state: "disabled" }));
+    expect(sec.querySelector('[data-setting="keybindings.dictation.paste-last"]')).toBeNull();
   });
 
   describe("the Microphone row", () => {

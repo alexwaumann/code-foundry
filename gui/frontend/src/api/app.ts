@@ -1,5 +1,5 @@
 import { Browser, Events } from "@wailsio/runtime";
-import { Bounce, Info, PickDirectory, PickFiles, PlaySound, Relaunch, SetBadge, SetMenuState, SetWindowBackground, SetZoom } from "../../bindings/github.com/alexwaumann/code-foundry/gui/appservice";
+import { Bounce, Info, PickDirectory, PickFiles, PlaySound, Relaunch, SetBadge, SetMenuState, SetWindowBackground, SetZoom, TakesPaste } from "../../bindings/github.com/alexwaumann/code-foundry/gui/appservice";
 
 /** The Wails host (window shell). */
 export interface AppInfoView {
@@ -228,6 +228,20 @@ export function onRunCommandMenu(fn: (name: string) => void): () => void {
   return Events.On(EVENT_RUN_COMMAND, (ev) => {
     const name: unknown = ev.data;
     if (typeof name === "string" && name !== "") fn(name);
+  });
+}
+
+/** The host is about to paste into the window (gui/windowpaste.go EventTakePaste). */
+const EVENT_TAKE_PASTE = "dictation:take-paste";
+
+/** Has fn get the window ready for each paste of the host's, and tells the host whether something takes it. Returns an unsubscribe. */
+export function onTakePaste(fn: () => Promise<boolean>): () => void {
+  return Events.On(EVENT_TAKE_PASTE, () => {
+    void fn()
+      .then((takes) => TakesPaste(takes))
+      .catch((err: unknown) => {
+        console.warn("take paste", err);
+      });
   });
 }
 
