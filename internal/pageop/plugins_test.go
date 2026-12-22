@@ -35,10 +35,10 @@ func TestPluginRecord(t *testing.T) {
 		store.Put(demo)
 		list := read[pageapi.Plugins](t, m, "plugin.list", `{}`)
 		one := read[pageapi.PluginDetails](t, m, "plugin.get", `{"name":" demo "}`)
-		if len(list.Plugins) != 1 {
-			t.Fatalf("plugins = %+v", list.Plugins)
+		if len(list.Items) != 1 {
+			t.Fatalf("plugins = %+v", list.Items)
 		}
-		equal(t, "plugin.get", one, list.Plugins[0])
+		equal(t, "plugin.get", one, list.Items[0])
 		if one.Version != "1.2.3" || one.State != "running" || one.StartedAt.Unix() != 1000 {
 			t.Errorf("record = %+v", one)
 		}
@@ -64,7 +64,7 @@ func TestPluginReadsGiveNoSecret(t *testing.T) {
 	store.PutSecret("demo", "github-key-name")
 	store.PutEnvironment(plugin.Environment{Plugin: "demo", Env: map[string]string{"ZED": "v4lue-one", "API_TOKEN": "v4lue-two"}, PathPrepend: []string{"/bin"}})
 	got := read[pageapi.PluginEnvironmentList](t, m, "plugin.environment", `{"name":"demo"}`)
-	equal(t, "environment", got.Environments, []pageapi.PluginEnvironment{{
+	equal(t, "environment", got.Items, []pageapi.PluginEnvironment{{
 		Plugin: "demo", Variables: []string{"API_TOKEN", "ZED"}, PathPrepend: []string{"/bin"}, AddDirs: []string{}, Projects: []string{}, Issues: []string{},
 	}})
 	all := ""
@@ -207,17 +207,17 @@ func TestPluginInstalls(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		m, store := withPlugins(t)
 		next := following(t, m, "plugin.installs", `{}`)
-		equal(t, "at first", next(), `{"installs":[]}`)
+		equal(t, "at first", next(), `{"items":[]}`)
 		store.PutInstall(plugin.Install{At: time.Unix(0, 0).UTC(), InstallProgress: plugin.InstallProgress{
 			Ref: "demo", Name: "demo", Version: "2.0.0", Phase: plugin.InstallDownloading, Message: "from https://me:pa55@example.com/x", Bytes: 1 << 20,
 		}})
-		equal(t, "downloading", next(), `{"installs":[{"ref":"demo","name":"demo","version":"2.0.0","phase":"downloading",`+
+		equal(t, "downloading", next(), `{"items":[{"ref":"demo","name":"demo","version":"2.0.0","phase":"downloading",`+
 			`"message":"from https://example.com/x","bytes":1048576,"updatedAt":"1970-01-01T00:00:00Z"}]}`)
 		for p := plugin.InstallResolving; p <= plugin.InstallFailed; p++ {
 			store.PutInstall(plugin.Install{InstallProgress: plugin.InstallProgress{Ref: "demo", Phase: p}})
 			got := value[pageapi.PluginInstallList](t, m.ReadArtifactResource(t.Context(), "plugin.installs", `{}`))
-			if string(got.Installs[0].Phase) != p.String() {
-				t.Errorf("%s is %s", p, got.Installs[0].Phase)
+			if string(got.Items[0].Phase) != p.String() {
+				t.Errorf("%s is %s", p, got.Items[0].Phase)
 			}
 		}
 	})
@@ -247,10 +247,10 @@ func TestForeignPluginRecord(t *testing.T) {
 		}})
 	store.Put(plugin.Plugin{Name: "now", State: plugin.StateRunning, Manifest: pluginsdk.Manifest{Version: "1.0.0"}})
 	list := read[pageapi.Plugins](t, m, "plugin.list", `{}`)
-	if len(list.Plugins) != 2 {
-		t.Fatalf("plugins = %+v", list.Plugins)
+	if len(list.Items) != 2 {
+		t.Fatalf("plugins = %+v", list.Items)
 	}
-	later := list.Plugins[0]
+	later := list.Items[0]
 	names := func(n int, name func(int) string) string {
 		var out []string
 		for i := range n {
@@ -285,8 +285,8 @@ func TestMisspelledPluginRecord(t *testing.T) {
 			store.Put(plugin.Plugin{Name: "bad", State: plugin.StateFailed, Enabled: true, LastError: "manifest: unknown word", Manifest: tt.mf})
 			store.Put(plugin.Plugin{Name: "good", State: plugin.StateRunning, Manifest: pluginsdk.Manifest{Version: "1.0.0"}})
 			list := read[pageapi.Plugins](t, m, "plugin.list", `{}`)
-			if len(list.Plugins) != 2 || list.Plugins[0].State != "failed" || list.Plugins[0].Error != "manifest: unknown word" || list.Plugins[1].Name != "good" {
-				t.Errorf("plugins = %+v", list.Plugins)
+			if len(list.Items) != 2 || list.Items[0].State != "failed" || list.Items[0].Error != "manifest: unknown word" || list.Items[1].Name != "good" {
+				t.Errorf("plugins = %+v", list.Items)
 			}
 		})
 	}
@@ -306,16 +306,16 @@ func TestPluginMenuRead(t *testing.T) {
 			{Name: "plugin.hello.greet-pr", Title: "Say Hello to Pull Request", Arg: "pr", Available: true},
 		}}}
 		pr := following(t, m, "plugin.menu", `{"repo":" O/R ","number":7}`)
-		equal(t, "nothing offered", pr(), `{"groups":[]}`)
+		equal(t, "nothing offered", pr(), `{"items":[]}`)
 		store.PutMenu("pull-request", "o/r#7", hello)
-		equal(t, "a command offered", pr(), `{"groups":[{"plugin":"hello","displayName":"Hello","commands":[{"name":"plugin.hello.greet-pr","title":"Say Hello to Pull Request","confirm":false,"arg":"pr","available":true}]}]}`)
+		equal(t, "a command offered", pr(), `{"items":[{"plugin":"hello","displayName":"Hello","commands":[{"name":"plugin.hello.greet-pr","title":"Say Hello to Pull Request","confirm":false,"arg":"pr","available":true}]}]}`)
 		store.PutMenu("pull-request", "o/r#8", nil)
 		equal(t, "another pull request's", pr(), "")
 
-		th := following(t, m, "plugin.menu", `{"thread":"s-a"}`, "groups.commands.name")
-		equal(t, "a thread", th(), `{"groups":[]}`)
+		th := following(t, m, "plugin.menu", `{"thread":"s-a"}`, "items.commands.name")
+		equal(t, "a thread", th(), `{"items":[]}`)
 		store.PutMenu("thread", "s-a", []pageapi.PluginMenuGroup{{Plugin: "hello", DisplayName: "Hello", Commands: []pageapi.PluginMenuCommand{{Name: "plugin.hello.send", Arg: "thread", Available: true}}}})
-		equal(t, "a thread's command", th(), `{"groups":[{"commands":[{"name":"plugin.hello.send"}]}]}`)
+		equal(t, "a thread's command", th(), `{"items":[{"commands":[{"name":"plugin.hello.send"}]}]}`)
 
 		for args, want := range map[string]string{
 			`{"thread":"s-gone"}`:                      `not-found: no thread "s-gone"`,

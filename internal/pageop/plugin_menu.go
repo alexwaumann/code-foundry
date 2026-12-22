@@ -75,7 +75,7 @@ func (p pluginMenu) Read(_ context.Context, a pageapi.PluginMenuArgs) (pageapi.P
 	if groups == nil {
 		groups = []pageapi.PluginMenuGroup{}
 	}
-	return pageapi.PluginMenuList{Groups: groups}, nil
+	return pageapi.PluginMenuList{Items: groups}, nil
 }
 
 // Changes are what a menu's commands and their conditions depend on: the plugins (installed,

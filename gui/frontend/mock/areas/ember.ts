@@ -605,7 +605,7 @@ export const commands: AreaCommands = (world) => {
       run: (c) => {
         memoryAccess(c);
         const list = readSync(world, "ember.memory.list", {}) as EmberMemoryListResult;
-        const lines = list.entries.map((e) => `${e.id} [${[e.kind, e.project, e.date, e.source].filter(Boolean).join(" · ")}] ${e.text}`);
+        const lines = list.items.map((e) => `${e.id} [${[e.kind, e.project, e.date, e.source].filter(Boolean).join(" · ")}] ${e.text}`);
         return Promise.resolve({ message: lines.join("\n") || "No private memories yet.", resultJson: goJSON(list) });
       },
     }),
@@ -666,7 +666,7 @@ export const commands: AreaCommands = (world) => {
       run: (c, a) => {
         requestAccess(world, c, "versions");
         const list = readSync(world, "ember.task.versions", { id: a.id }) as EmberVersionListResult;
-        const lines = list.versions.map((v) => [`v${String(v.version)} ${v.taskId}@${String(Date.parse(v.updatedAt ?? ""))} ${v.title}`, v.branch, v.outcome, v.warning].filter(Boolean).join(" · "));
+        const lines = list.items.map((v) => [`v${String(v.version)} ${v.taskId}@${String(Date.parse(v.updatedAt ?? ""))} ${v.title}`, v.branch, v.outcome, v.warning].filter(Boolean).join(" · "));
         return Promise.resolve({ message: lines.join("\n") || "No saved versions.", resultJson: goJSON(list) });
       },
     }),

@@ -18,9 +18,9 @@ type editorList struct{ Deps }
 func (editorList) Normalize(*pageapi.EditorListArgs) error { return nil }
 
 func (p editorList) Read(ctx context.Context, a pageapi.EditorListArgs) (pageapi.EditorListResult, error) {
-	out := pageapi.EditorListResult{Editors: []pageapi.EditorApp{}}
+	out := pageapi.EditorListResult{Items: []pageapi.EditorApp{}}
 	for _, e := range p.Desktop.EditorApps(ctx, a.Refresh) {
-		out.Editors = append(out.Editors, pageapi.EditorApp{Name: e.Name, BundleID: e.BundleID, Path: e.Path})
+		out.Items = append(out.Items, pageapi.EditorApp{Name: e.Name, BundleID: e.BundleID, Path: e.Path})
 	}
 	return out, nil
 }

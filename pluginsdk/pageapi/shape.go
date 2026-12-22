@@ -24,14 +24,21 @@ type Field struct {
 }
 
 // Fields are the members of the JSON object a struct type is written as. An embedded
-// struct's are among them, where it stands.
+// struct's are among them, where it stands; those of a pointer to one are optional.
 func Fields(t reflect.Type) []Field {
 	var out []Field
 	for i := range t.NumField() {
 		f := t.Field(i)
 		tag, tagged := f.Tag.Lookup("json")
 		if f.Anonymous && !tagged {
-			out = append(out, Fields(f.Type)...)
+			embedded := f.Type
+			if embedded.Kind() == reflect.Pointer {
+				embedded = embedded.Elem()
+			}
+			for _, field := range Fields(embedded) {
+				field.Optional = field.Optional || f.Type.Kind() == reflect.Pointer
+				out = append(out, field)
+			}
 			continue
 		}
 		name, options, _ := strings.Cut(tag, ",")

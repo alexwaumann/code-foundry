@@ -25,7 +25,7 @@ type ActionListArgs struct {
 
 // ActionListResult is action.list's result.
 type ActionListResult struct {
-	Actions []ProjectAction `json:"actions" doc:"By project, then in the order the user gave them."`
+	Items []ProjectAction `json:"items" doc:"By project, then in the order the user gave them."`
 }
 
 // ActionTarget names one action.
@@ -96,7 +96,7 @@ func (OfferedActionSource) Values() []string { return []string{"none", "thread",
 
 // ActionRunsResult is action.runs's result.
 type ActionRunsResult struct {
-	Runs []ActionRun `json:"runs"`
+	Items []ActionRun `json:"items"`
 }
 
 // ActionRunTarget names one run.

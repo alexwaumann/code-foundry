@@ -23,7 +23,7 @@ type SettingsArgs struct {
 
 // SettingValues is settings.get's result.
 type SettingValues struct {
-	Values []SettingValue `json:"values" doc:"By key."`
+	Items []SettingValue `json:"items" doc:"By key."`
 }
 
 // SettingValue is one setting as it applies.
@@ -120,7 +120,7 @@ type SettingOption struct {
 
 // Backdrops is backdrop.list's result.
 type Backdrops struct {
-	Backdrops []Backdrop `json:"backdrops" doc:"Oldest first."`
+	Items []Backdrop `json:"items" doc:"Oldest first."`
 }
 
 // Backdrop is a picture the user added.

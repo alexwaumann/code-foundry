@@ -457,7 +457,7 @@ func threadSubscriptions(r *Registry, b ThreadBackend) Command {
 				return Result{}, err
 			}
 			// The text and --json (as thread.subscriptions reads it) of one answer.
-			return Result{Message: formatSubscriptions(res.Msg.GetSubscriptions(), id), JSON: pageapi.ThreadSubscriptionList{Subscriptions: publicrecord.Subscriptions(res.Msg.GetSubscriptions())}}, nil
+			return Result{Message: formatSubscriptions(res.Msg.GetSubscriptions(), id), JSON: pageapi.ThreadSubscriptionList{Items: publicrecord.Subscriptions(res.Msg.GetSubscriptions())}}, nil
 		},
 	}
 }

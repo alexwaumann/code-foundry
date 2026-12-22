@@ -106,7 +106,7 @@ export function agentCommands(world: World): CommandEntry[] {
         world.thread(id);
         // One read, which the text shows and the JSON is.
         const list = (await readFor(world, "thread.agents", { id })) as ThreadAgentList;
-        return { message: formatAgents(list.agents), resultJson: JSON.stringify(list) };
+        return { message: formatAgents(list.items), resultJson: JSON.stringify(list) };
       },
     }),
     verb("thread.agent.open", {

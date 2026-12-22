@@ -87,9 +87,9 @@ func (searchRecent) Normalize(*pageapi.None) error { return nil }
 
 func (p searchRecent) Read(context.Context, pageapi.None) (pageapi.SearchHistory, error) {
 	list := p.Searches.List()
-	out := pageapi.SearchHistory{Entries: make([]pageapi.SearchEntry, len(list))}
+	out := pageapi.SearchHistory{Items: make([]pageapi.SearchEntry, len(list))}
 	for i, e := range list {
-		out.Entries[i] = searchEntry(e)
+		out.Items[i] = searchEntry(e)
 	}
 	return out, nil
 }

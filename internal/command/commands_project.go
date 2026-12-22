@@ -108,11 +108,11 @@ func RegisterProject(r *Registry, b ProjectBackend, notGit NotGitFunc) error {
 				if err != nil {
 					return Result{}, err
 				}
-				if len(list.Projects) == 0 {
+				if len(list.Items) == 0 {
 					return Result{Message: "no projects", JSON: list}, nil
 				}
-				lines := make([]string, len(list.Projects))
-				for i, p := range list.Projects {
+				lines := make([]string, len(list.Items))
+				for i, p := range list.Items {
 					lines[i] = fmt.Sprintf("%s (%s) %s", p.Name, p.ID, p.Path)
 					if !p.Git {
 						lines[i] += " (no git)"

@@ -71,9 +71,9 @@ func (p pluginList) Read(ctx context.Context, _ pageapi.None) (out pageapi.Plugi
 		return out, err
 	}
 	out.PluginsDir, out.DataDir = res.GetPluginsDir(), res.GetDataDir()
-	out.Plugins = make([]pageapi.PluginDetails, len(res.GetPlugins()))
+	out.Items = make([]pageapi.PluginDetails, len(res.GetPlugins()))
 	for i, m := range res.GetPlugins() {
-		if out.Plugins[i], err = pluginDetails(m); err != nil {
+		if out.Items[i], err = pluginDetails(m); err != nil {
 			return pageapi.Plugins{}, err
 		}
 	}
@@ -298,12 +298,12 @@ func (p pluginEnvironment) Read(ctx context.Context, a pageapi.PluginEnvironment
 	if err != nil {
 		return out, noPlugin(err, a.Name)
 	}
-	if out.Environments, err = allSameFields[pageapi.PluginEnvironment](res.GetEnvironments()); err != nil {
+	if out.Items, err = allSameFields[pageapi.PluginEnvironment](res.GetEnvironments()); err != nil {
 		return out, err
 	}
 	for i, e := range res.GetEnvironments() {
 		for _, v := range e.GetEnv() {
-			out.Environments[i].Variables = append(out.Environments[i].Variables, v.GetKey())
+			out.Items[i].Variables = append(out.Items[i].Variables, v.GetKey())
 		}
 	}
 	return out, nil
@@ -334,7 +334,7 @@ var installPhases = map[plugin.InstallPhase]v1.PluginInstallPhase{
 
 func (p pluginInstalls) Read(context.Context, pageapi.None) (out pageapi.PluginInstallList, err error) {
 	for _, i := range p.Plugins().Store.Installs() {
-		out.Installs = append(out.Installs, pageapi.PluginInstall{
+		out.Items = append(out.Items, pageapi.PluginInstall{
 			Ref: i.Ref, Name: i.Name, Version: i.Version, Phase: named[pageapi.PluginInstallPhase](installPhases[i.Phase]),
 			Message: withoutLogin(i.Message), Bytes: float64(i.Bytes), UpdatedAt: i.At,
 		})

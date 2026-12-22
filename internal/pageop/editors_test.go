@@ -15,7 +15,7 @@ func TestEditors(t *testing.T) {
 	d.Desktop = apps
 	m := manager(t, d)
 	for _, tc := range []struct{ op, args, want string }{
-		{"editor.list", `{}`, `{"editors":[{"name":"Zed","bundleId":"dev.zed.Zed","path":"/Applications/Zed.app"}]}`},
+		{"editor.list", `{}`, `{"items":[{"name":"Zed","bundleId":"dev.zed.Zed","path":"/Applications/Zed.app"}]}`},
 		{"editor.icon", `{"bundle":"dev.zed.Zed"}`, `{"mime":"image/png","contents":"cG5n"}`},
 		{"editor.icon", `{"bundle":"com.example.none"}`, `not-found: no icon for "com.example.none": it is not an editor that the app found, or its icon cannot be read`},
 	} {

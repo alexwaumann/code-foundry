@@ -53,7 +53,7 @@ type ThreadPendingArgs struct {
 
 // PendingRequests is thread.pending's result.
 type PendingRequests struct {
-	Requests []PendingRequest `json:"requests"`
+	Items []PendingRequest `json:"items"`
 }
 
 // PendingRequest is something a thread waits for the user to answer.
@@ -367,7 +367,7 @@ type AttachmentPart struct {
 
 // ThreadAgentList is thread.agents's result.
 type ThreadAgentList struct {
-	Agents []ThreadAgent `json:"agents"`
+	Items []ThreadAgent `json:"items"`
 }
 
 // ThreadAgent is a subagent of a thread.
@@ -448,7 +448,7 @@ type ThreadSubscriptionsArgs struct {
 
 // ThreadSubscriptionList is thread.subscriptions's result.
 type ThreadSubscriptionList struct {
-	Subscriptions []ThreadSubscription `json:"subscriptions"`
+	Items []ThreadSubscription `json:"items"`
 }
 
 // ThreadSubscription is something that wakes a thread.
@@ -508,13 +508,13 @@ type SnoozePluginEvent struct {
 
 // SlashCommandList is thread.commands's result.
 type SlashCommandList struct {
-	Commands []SlashCommand `json:"commands"`
+	Items []SlashCommand `json:"items"`
 }
 
 // BuiltinCommands is thread.commands.builtin's result.
 type BuiltinCommands struct {
-	Commands []SlashCommand `json:"commands"`
-	Version  string         `json:"claudeCodeVersion,omitempty" doc:"The Claude Code they are of."`
+	Items   []SlashCommand `json:"items"`
+	Version string         `json:"claudeCodeVersion,omitempty" doc:"The Claude Code they are of."`
 }
 
 // SlashCommand is a command that Claude Code takes as a message.
@@ -731,7 +731,7 @@ type PullRequestOwner struct {
 
 // RemovedThreads is thread.removed's result.
 type RemovedThreads struct {
-	Threads []RemovedThread `json:"threads"`
+	Items []RemovedThread `json:"items"`
 }
 
 // RemovedThread is what is kept of a thread that was removed.

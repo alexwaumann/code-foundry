@@ -155,7 +155,7 @@ func registerEmberTasks(r *Registry, d EmberDeps) error {
 					return Result{}, err
 				}
 				var lines []string
-				for _, v := range list.Versions {
+				for _, v := range list.Items {
 					line := fmt.Sprintf("v%d %s@%d %s", v.Version, v.TaskID, v.UpdatedAt.UnixMilli(), v.Title)
 					for _, part := range []string{v.Branch, v.Outcome, v.Warning} {
 						if part != "" {
@@ -225,12 +225,12 @@ func registerEmberTasks(r *Registry, d EmberDeps) error {
 					if a.Bool("all") {
 						msg = "no tasks"
 					}
-					return Result{Message: msg, JSON: EmberTaskList{Tasks: []pageapi.EmberTaskSummary{}}}, nil
+					return Result{Message: msg, JSON: EmberTaskList{Items: []pageapi.EmberTaskSummary{}}}, nil
 				}
 				all := d.Ember.Snapshot().Tasks
-				out := EmberTaskList{Tasks: make([]pageapi.EmberTaskSummary, len(list))}
+				out := EmberTaskList{Items: make([]pageapi.EmberTaskSummary, len(list))}
 				for i, t := range list {
-					out.Tasks[i] = publicrecord.EmberTask(t, all)
+					out.Items[i] = publicrecord.EmberTask(t, all)
 				}
 				return Result{Message: formatEmberTasks(list, all, d.Now()), JSON: out}, nil
 			},
@@ -262,7 +262,7 @@ var emberTaskJSON = reflect.TypeFor[pageapi.EmberTaskSummary]()
 
 // EmberTaskList is ember.task.list's JSON.
 type EmberTaskList struct {
-	Tasks []pageapi.EmberTaskSummary `json:"tasks" doc:"In the board's order."`
+	Items []pageapi.EmberTaskSummary `json:"items" doc:"In the board's order."`
 }
 
 // emberTaskLine is one task in a sentence: "t-… [doing] Title · unclosed: … · worker … ·

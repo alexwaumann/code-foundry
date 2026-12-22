@@ -32,7 +32,7 @@ type PluginMenuArgs struct {
 
 // PluginMenuList is plugin.menu's result.
 type PluginMenuList struct {
-	Groups []PluginMenuGroup `json:"groups" doc:"One for each plugin that offers a command here, by display name."`
+	Items []PluginMenuGroup `json:"items" doc:"One for each plugin that offers a command here, by display name."`
 }
 
 // PluginMenuRunArgs are plugin.menu.run's.
@@ -48,7 +48,7 @@ type PluginArgs struct {
 
 // Plugins is plugin.list's result.
 type Plugins struct {
-	Plugins    []PluginDetails `json:"plugins" doc:"By name."`
+	Items      []PluginDetails `json:"items" doc:"By name."`
 	PluginsDir string          `json:"pluginsDir" doc:"Where they are installed."`
 	DataDir    string          `json:"dataDir" doc:"Where each has a folder of its own for its data."`
 }
@@ -289,7 +289,7 @@ type PluginEnvironmentArgs struct {
 
 // PluginEnvironmentList is plugin.environment's result.
 type PluginEnvironmentList struct {
-	Environments []PluginEnvironment `json:"environments" doc:"By plugin. Empty for a plugin that adds nothing."`
+	Items []PluginEnvironment `json:"items" doc:"By plugin. Empty for a plugin that adds nothing."`
 }
 
 // PluginEnvironment is what one plugin adds to new threads.
@@ -313,7 +313,7 @@ func (PluginInstallPhase) Values() []string {
 
 // PluginInstallList is plugin.installs' result.
 type PluginInstallList struct {
-	Installs []PluginInstall `json:"installs" doc:"The one that moved last first."`
+	Items []PluginInstall `json:"items" doc:"The one that moved last first."`
 }
 
 // PluginInstall is one install or update.

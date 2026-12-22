@@ -38,7 +38,7 @@ func (p threadAgents) Read(_ context.Context, a pageapi.ThreadIDArgs) (out pagea
 				agent.Status = "running"
 			}
 		}
-		out.Agents = append(out.Agents, agent)
+		out.Items = append(out.Items, agent)
 	}
 	return out, nil
 }

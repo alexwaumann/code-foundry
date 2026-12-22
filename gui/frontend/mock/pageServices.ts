@@ -59,7 +59,7 @@ function actions(world: World, projectId: string): ProjectAction[] {
   });
 }
 
-export const actionList = (world: World, a: Args<"action.list">) => ({ actions: actions(world, knownProject(world, a.project)) });
+export const actionList = (world: World, a: Args<"action.list">) => ({ items: actions(world, knownProject(world, a.project)) });
 
 export function actionGet(world: World, { id }: Args<"action.get">): ProjectAction {
   const found = actions(world, "").find((a) => a.id === needId(id, "an action's"));
@@ -89,7 +89,7 @@ function run(init: RunInit): ActionRun {
   };
 }
 
-export const actionRuns = (world: World, a: Args<"action.runs">) => ({ runs: world.actions.list(knownProject(world, a.project)).runs.map(run) });
+export const actionRuns = (world: World, a: Args<"action.runs">) => ({ items: world.actions.list(knownProject(world, a.project)).runs.map(run) });
 
 export function actionRunGet(world: World, { id }: Args<"action.run.get">): ActionRun {
   const found = world.actions.list("").runs.find((r) => r.id === needId(id, "a run's"));
@@ -136,7 +136,7 @@ function terminal(init: MessageInitShape<typeof TerminalSchema>): Terminal {
   };
 }
 
-export const terminalList = (world: World) => ({ terminals: world.terminalList().map(terminal) });
+export const terminalList = (world: World) => ({ items: world.terminalList().map(terminal) });
 
 function term(world: World, id: string) {
   const t = world.terms.get(needId(id, "a terminal's"));
@@ -190,7 +190,7 @@ export function gitOperations(world: World, a: Args<"git.operations">) {
   const projectId = knownProject(world, a.project);
   const { active, last } = world.gitops.git();
   return {
-    operations: [...active, ...last].filter((o) => (!projectId || o.projectId === projectId) && (!a.worktree || o.worktreePath === a.worktree)).map(gitOp),
+    items: [...active, ...last].filter((o) => (!projectId || o.projectId === projectId) && (!a.worktree || o.worktreePath === a.worktree)).map(gitOp),
   };
 }
 
@@ -208,7 +208,7 @@ export const gitOperationOutput = (world: World, a: Args<"git.operation.output">
 
 // ---- Editors --------------------------------------------------------------------
 
-export const editorList = (): EditorListResult => ({ editors: EDITOR_APPS });
+export const editorList = (): EditorListResult => ({ items: EDITOR_APPS });
 
 /** The mock has no app's artwork (GitOpsService.ListAppIcons). */
 export function editorIcon({ bundle: bundleId }: Args<"editor.icon">): never {

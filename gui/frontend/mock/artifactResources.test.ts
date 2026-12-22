@@ -86,7 +86,7 @@ it("checks the page's trust before and after a read", async () => {
   const { world, decide, read } = trustedPage();
   const invoke = vi.spyOn(world, "invoke");
   const projects = await read("project.list");
-  expect(projects).toHaveProperty("projects");
+  expect(projects).toHaveProperty("items");
   decide(false);
   invoke.mockClear();
   await expect(read("thread.list")).rejects.toMatchObject({ code: Code.PermissionDenied });
@@ -100,7 +100,7 @@ it("checks the page's trust before and after a read", async () => {
 it("answers a trusted page that is named by its path alone, as one in a frame is", async () => {
   const { world, decide, query } = trustedPage();
   const framed = () => artifactResource(world, { ...query("project.list", {}), artifactId: "", documentId: "" }, new AbortController().signal);
-  expect(JSON.parse(await framed())).toHaveProperty("projects");
+  expect(JSON.parse(await framed())).toHaveProperty("items");
   await expect(artifactResource(world, { ...query("project.list", {}), artifactId: "" }, new AbortController().signal)).rejects.toMatchObject({ code: Code.PermissionDenied });
   decide(false);
   await expect(framed()).rejects.toMatchObject({ code: Code.PermissionDenied });
@@ -287,11 +287,11 @@ it("gives one project, workspace and checkout as their lists do, and tells each 
   const workspace = world.addWorkspace("Platform", [project.id]);
   const worktree = project.worktrees.find(w => w.path !== project.path)?.path ?? "", checkout = { project: project.id, worktree };
   const stop = new AbortController();
-  for (const [list, rows, one, args, change] of [
-    ["project.list", "projects", "project.get", { id: project.id }, () => { project.error = "gone"; world.projectEvents.publish({ event: { case: "projectUpdated", value: world.projectMsg(project) } }); }],
-    ["workspace.list", "workspaces", "workspace.get", { id: workspace.id }, () => { workspace.name = "Other"; world.publishWorkspace(workspace); }],
+  for (const [list, one, args, change] of [
+    ["project.list", "project.get", { id: project.id }, () => { project.error = "gone"; world.projectEvents.publish({ event: { case: "projectUpdated", value: world.projectMsg(project) } }); }],
+    ["workspace.list", "workspace.get", { id: workspace.id }, () => { workspace.name = "Other"; world.publishWorkspace(workspace); }],
   ] as const) {
-    const row = async () => (await read<Record<string, { id: string }[]>>(list))[rows]?.find(r => r.id === args.id);
+    const row = async () => (await read<Record<string, { id: string }[]>>(list)).items?.find(r => r.id === args.id);
     const before = await row();
     expect(before).toMatchObject(list === "project.list" ? { registeredAt: expect.any(String) as string } : { createdAt: expect.any(String) as string, managedDir: expect.any(String) as string });
     const updates = follow(world, query(one, args), stop.signal);
@@ -316,7 +316,7 @@ it("gives one project, workspace and checkout as their lists do, and tells each 
   expect(await failure("git.worktree", { ...checkout, worktree: "/nowhere" })).toMatchObject({ code: "not-found", text: 'the project has no checkout at "/nowhere"' });
 
   expect(await read("project.inspect", { path: project.path })).toEqual({ path: project.path, git: true, childRepos: [] });
-  expect(await read<PublishOwners>("project.publish-owners")).toMatchObject({ owners: [{ login: "dev", kind: "user", allowed: ["public", "private"] }, {}, {}], fetchedAt: expect.any(String) as string });
+  expect(await read<PublishOwners>("project.publish-owners")).toMatchObject({ items: [{ login: "dev", kind: "user", allowed: ["public", "private"] }, {}, {}], fetchedAt: expect.any(String) as string });
   stop.abort();
 });
 

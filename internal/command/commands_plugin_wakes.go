@@ -50,7 +50,7 @@ func pluginWakesCmd(r *Registry) Command {
 			name := strings.TrimSpace(a.String("name"))
 			found := name == ""
 			out := []WakeSource{}
-			for _, p := range list.Plugins {
+			for _, p := range list.Items {
 				if name != "" && p.Name != name {
 					continue
 				}

@@ -71,8 +71,8 @@ export async function resetEmber(review: EmberResetReview, confirmation: string)
 }
 
 export async function listEmberArchives(): Promise<readonly EmberArchive[]> {
-  const { archives } = await command<{ archives: readonly ArchiveJSON[] }>("ember.archive.list");
-  return archives.map((a) => ({ id: a.id, atMs: ms(a.at), messages: a.messages }));
+  const { items } = await command<{ items: readonly ArchiveJSON[] }>("ember.archive.list");
+  return items.map((a) => ({ id: a.id, atMs: ms(a.at), messages: a.messages }));
 }
 
 export async function readEmberArchive(id: string, after = 0): Promise<EmberArchivePage> {

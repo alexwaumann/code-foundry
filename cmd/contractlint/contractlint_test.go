@@ -232,6 +232,30 @@ func TestRules(t *testing.T) {
 			`thing.a does not declare its --json; set JSON to the type, or to NoJSON (command-result)`,
 			`wrongResult: isDraft is the wrong name; write draft, since a yes/no name needs no is (name-is)`,
 		}},
+		"a list by another name": {declare: []func(*loader){
+			read[target, struct {
+				People []person `json:"people"`
+				Error  string   `json:"error,omitempty"`
+			}]("thing.people"),
+			verbOf("thing.list", reflect.TypeFor[struct {
+				Things []person `json:"things"`
+				Dir    string   `json:"dir"`
+			}]()),
+			verbOf("thing.state", reflect.TypeFor[struct {
+				Checked bool     `json:"checked"`
+				Things  []person `json:"things"`
+			}]()),
+			verbOf("thing.both", reflect.TypeFor[struct {
+				People []person `json:"people"`
+				Things []person `json:"things"`
+			}]()),
+			verbOf("thing.right", reflect.TypeFor[struct {
+				Items []person `json:"items"`
+			}]()),
+		}, want: []string{
+			`the --json of thing.list is a list in things; give it in items (list-named)`,
+			`the result of thing.people is a list in people; give it in items (list-named)`,
+		}},
 		"two flags for one yes/no": {declare: []func(*loader){
 			verbOf("thing.show", command.NoJSON, command.ArgSpec{Name: "open", Type: command.Bool}, command.ArgSpec{Name: "close", Type: command.Bool}),
 			verbOf("thing.hide", command.NoJSON, command.ArgSpec{Name: "on", Type: command.Enum, Enum: []string{"merged"}}, command.ArgSpec{Name: "off", Type: command.Bool}),

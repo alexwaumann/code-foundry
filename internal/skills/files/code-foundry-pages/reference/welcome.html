@@ -158,8 +158,8 @@
     const [ran, setRan] = useState<boolean>(store.get("demo") === true);
     const [dictated, setDictated] = useState<boolean>(store.get("dictation") === true);
     // In the sidebar's order, so the demo runs in the first one there.
-    useEffect(() => cf.watch("project.list", {}, (r) => { if (r.ok) setProjects([...r.data.projects].sort((a, b) => a.name.localeCompare(b.name))); },
-      { select: ["projects.id", "projects.name"] }), []);
+    useEffect(() => cf.watch("project.list", {}, (r) => { if (r.ok) setProjects([...r.data.items].sort((a, b) => a.name.localeCompare(b.name))); },
+      { select: ["items.id", "items.name"] }), []);
     const hasProject = projects.length > 0;
     const first = projects[0];
     const step1 = Object.values(sent).some(Boolean);

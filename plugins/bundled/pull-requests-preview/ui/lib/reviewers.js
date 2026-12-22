@@ -34,7 +34,7 @@ function ReviewerSearch(props) {
             if (!reply.ok)
                 setResult({ query, error: reply.error });
             else
-                setResult({ query, candidates: reply.data.candidates });
+                setResult({ query, candidates: reply.data.items });
         }, query ? 250 : 0);
         return () => {
             clearTimeout(timer);

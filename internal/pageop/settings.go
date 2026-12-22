@@ -59,9 +59,9 @@ func (s settingsGet) Read(ctx context.Context, a pageapi.SettingsArgs) (out page
 		case !ok:
 			return pageapi.SettingValues{}, notFound("setting", k)
 		case hidden[k]:
-			out.Values = append(out.Values, pageapi.SettingValue{Key: k, Hidden: true, Set: v != ""})
+			out.Items = append(out.Items, pageapi.SettingValue{Key: k, Hidden: true, Set: v != ""})
 		default:
-			out.Values = append(out.Values, pageapi.SettingValue{Key: k, Value: v})
+			out.Items = append(out.Items, pageapi.SettingValue{Key: k, Value: v})
 		}
 	}
 	return out, nil

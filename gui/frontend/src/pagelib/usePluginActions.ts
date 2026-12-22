@@ -41,7 +41,7 @@ export function usePluginActions(target: PluginActionsTarget | null): PluginActi
   const args = target && targetArgs(target);
   const { data, loading, error, code } = useResource("plugin.menu", args);
   return {
-    groups: data?.groups ?? none, loading, ...(error !== undefined && { error }), ...(code !== undefined && { code }),
+    groups: data?.items ?? none, loading, ...(error !== undefined && { error }), ...(code !== undefined && { code }),
     run: (command) => args ? client.invoke("plugin.menu.run", { command: command.name, ...args }) : Promise.resolve({ ok: false, code: "invalid", error: "no thread or pull request" }),
   };
 }

@@ -268,9 +268,9 @@ type MonthActivity struct {
 
 // BranchPullRequests is pr.branch's result.
 type BranchPullRequests struct {
-	PullRequests []PullRequest `json:"pullRequests"`
-	FetchedAt    time.Time     `json:"fetchedAt,omitzero"`
-	Error        string        `json:"error,omitempty"`
+	Items     []PullRequest `json:"items"`
+	FetchedAt time.Time     `json:"fetchedAt,omitzero"`
+	Error     string        `json:"error,omitempty"`
 }
 
 // PullRequestDetail is pr.detail's result: the pull request as it is now, what was read of one
@@ -424,7 +424,7 @@ type AutoMerge struct {
 
 // ReviewerCandidates is pr.reviewers's result.
 type ReviewerCandidates struct {
-	Candidates []ReviewerCandidate `json:"candidates"`
+	Items []ReviewerCandidate `json:"items"`
 }
 
 // ReviewerCandidate is somebody who can be asked for a review.

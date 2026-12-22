@@ -23,7 +23,7 @@ func (p threadRemoved) Read(ctx context.Context, _ pageapi.None) (out pageapi.Re
 	list, err := p.Threads.ListRemoved(ctx, thread.ListOptions{All: true})
 	for _, r := range list {
 		gone := publicrecord.Removed(p.Threads.messages.Removed(r))
-		out.Threads = append(out.Threads, gone)
+		out.Items = append(out.Items, gone)
 	}
 	return out, storeError(err)
 }

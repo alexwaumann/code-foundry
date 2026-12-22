@@ -29,9 +29,9 @@ type terminalList struct{ Deps }
 func (terminalList) Normalize(*pageapi.None) error { return nil }
 
 func (p terminalList) Read(ctx context.Context, _ pageapi.None) (pageapi.TerminalListResult, error) {
-	out := pageapi.TerminalListResult{Terminals: []pageapi.Terminal{}}
+	out := pageapi.TerminalListResult{Items: []pageapi.Terminal{}}
 	for _, t := range p.Terminals.List(ctx) {
-		out.Terminals = append(out.Terminals, pageTerminal(t))
+		out.Items = append(out.Items, pageTerminal(t))
 	}
 	return out, nil
 }

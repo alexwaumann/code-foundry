@@ -33,7 +33,7 @@ func (threadSubscriptions) Normalize(a *pageapi.ThreadSubscriptionsArgs) error {
 
 func (p threadSubscriptions) Read(ctx context.Context, a pageapi.ThreadSubscriptionsArgs) (out pageapi.ThreadSubscriptionList, err error) {
 	res, err := answer(p.Thread.ListSubscriptions(ctx, connect.NewRequest(&v1.ListThreadSubscriptionsRequest{SubscriberThreadId: a.ID})))
-	out.Subscriptions = publicrecord.Subscriptions(res.GetSubscriptions())
+	out.Items = publicrecord.Subscriptions(res.GetSubscriptions())
 	return out, err
 }
 

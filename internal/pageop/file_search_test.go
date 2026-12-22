@@ -195,8 +195,8 @@ func TestSearchesHideWhatFileReadRefuses(t *testing.T) {
 		{Name: "ours", Description: "Of the app.", Path: p.at("app/.claude/skills/ours/SKILL.md"), ProjectID: "app", Checkout: p.at("app")},
 		{Name: "plain", Description: "A plain one.", Path: p.at(".claude/skills/plain/SKILL.md")},
 	}
-	if err != nil || !reflect.DeepEqual(skills.Skills, want) {
-		t.Errorf("skills: %+v %v, want %+v", skills.Skills, err, want)
+	if err != nil || !reflect.DeepEqual(skills.Items, want) {
+		t.Errorf("skills: %+v %v, want %+v", skills.Items, err, want)
 	}
 }
 

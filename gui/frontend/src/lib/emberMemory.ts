@@ -33,7 +33,7 @@ export function validEntry(value: unknown): value is EmberMemoryEntry {
 export function readMemories(json: string): EmberMemoryEntry[] | null {
   try {
     const result: unknown = JSON.parse(json);
-    if (isRecord(result) && Array.isArray(result.entries) && result.entries.every(validEntry)) return result.entries;
+    if (isRecord(result) && Array.isArray(result.items) && result.items.every(validEntry)) return result.items;
   } catch {
     // The daemon did not return a memory list.
   }

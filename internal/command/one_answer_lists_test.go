@@ -22,12 +22,12 @@ func TestListCommandsReadOnce(t *testing.T) {
 	}{
 		{"project.list", "project.list", func(r *command.Registry) error { return command.RegisterProject(r, &commandtest.Project{}, nil) },
 			func(n int) any {
-				return pageapi.ProjectListResult{Projects: []pageapi.ProjectSummary{{ID: "p-1", Name: fmt.Sprintf("answer%d", n), Path: "/src/app", Git: true}}}
+				return pageapi.ProjectListResult{Items: []pageapi.ProjectSummary{{ID: "p-1", Name: fmt.Sprintf("answer%d", n), Path: "/src/app", Git: true}}}
 			}, "answer1 (p-1) /src/app"},
 		{"workspace.list", "workspace.list", func(r *command.Registry) error {
 			return command.RegisterWorkspace(r, codefoundryv1connect.UnimplementedWorkspaceServiceHandler{})
 		}, func(n int) any {
-			return pageapi.WorkspaceListResult{Workspaces: []pageapi.WorkspaceSummary{{ID: "w-1", Name: fmt.Sprintf("answer%d", n), Members: []string{}, Skills: []string{}, ManagedDir: "/m"}}}
+			return pageapi.WorkspaceListResult{Items: []pageapi.WorkspaceSummary{{ID: "w-1", Name: fmt.Sprintf("answer%d", n), Members: []string{}, Skills: []string{}, ManagedDir: "/m"}}}
 		}, "answer1 (w-1): 0 projects, folder /m"},
 		{"settings.path", "settings.file", func(r *command.Registry) error {
 			return command.RegisterSettings(r, codefoundryv1connect.UnimplementedSettingsServiceHandler{}, nil)
@@ -36,11 +36,11 @@ func TestListCommandsReadOnce(t *testing.T) {
 		}, "/answer1/settings.toml"},
 		{"worktree.editors", "editor.list", func(r *command.Registry) error { return command.RegisterGitOps(r, command.GitOpsDeps{}) },
 			func(n int) any {
-				return pageapi.EditorListResult{Editors: []pageapi.EditorApp{{Name: fmt.Sprintf("answer%d", n), BundleID: "com.x", Path: "/Applications/X.app"}}}
+				return pageapi.EditorListResult{Items: []pageapi.EditorApp{{Name: fmt.Sprintf("answer%d", n), BundleID: "com.x", Path: "/Applications/X.app"}}}
 			}, "answer1  com.x"},
 		{"plugin.env", "plugin.environment", func(r *command.Registry) error { return command.RegisterPlugin(r, &commandtest.Plugin{}) },
 			func(n int) any {
-				return pageapi.PluginEnvironmentList{Environments: []pageapi.PluginEnvironment{{Plugin: fmt.Sprintf("answer%d", n), Variables: []string{"TOKEN"},
+				return pageapi.PluginEnvironmentList{Items: []pageapi.PluginEnvironment{{Plugin: fmt.Sprintf("answer%d", n), Variables: []string{"TOKEN"},
 					PathPrepend: []string{}, AddDirs: []string{}, Projects: []string{}, Issues: []string{}}}}
 			}, "plugin answer1\n  scope: every project\n  env TOKEN"},
 	} {

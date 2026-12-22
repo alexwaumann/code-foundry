@@ -22,19 +22,19 @@ type gitOperations struct{ Deps }
 func (gitOperations) Normalize(*pageapi.GitOperationsArgs) error { return nil }
 
 func (p gitOperations) Read(_ context.Context, a pageapi.GitOperationsArgs) (pageapi.GitOperationsResult, error) {
-	out := pageapi.GitOperationsResult{Operations: []pageapi.GitOp{}}
+	out := pageapi.GitOperationsResult{Items: []pageapi.GitOp{}}
 	if err := p.knownProject(a.Project); err != nil {
 		return out, err
 	}
 	s := p.Operations.Snapshot()
 	for _, o := range s.Ops {
 		if o.FinishedAt.IsZero() && concerns(o, a) {
-			out.Operations = append(out.Operations, gitOp(o))
+			out.Items = append(out.Items, gitOp(o))
 		}
 	}
 	for _, o := range s.Last {
 		if concerns(o, a) {
-			out.Operations = append(out.Operations, gitOp(o))
+			out.Items = append(out.Items, gitOp(o))
 		}
 	}
 	return out, nil

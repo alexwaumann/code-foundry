@@ -233,7 +233,7 @@ func RegisterTerminal(r *Registry, d TerminalDeps) error {
 				var sb strings.Builder
 				tw := tabwriter.NewWriter(&sb, 0, 4, 2, ' ', 0)
 				_, _ = fmt.Fprintln(tw, "ID\tSTATE\tCWD\tBUSY\tLABELS")
-				for _, t := range list.Terminals {
+				for _, t := range list.Items {
 					busy := "-"
 					if t.Busy {
 						busy = "yes"

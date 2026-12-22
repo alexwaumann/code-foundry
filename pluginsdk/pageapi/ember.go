@@ -380,7 +380,7 @@ type EmberRecord struct {
 
 // EmberMemoryListResult is ember.memory.list's result.
 type EmberMemoryListResult struct {
-	Entries []EmberMemory `json:"entries"`
+	Items []EmberMemory `json:"items"`
 }
 
 // EmberMemoryKind is what a memory is about.
@@ -402,7 +402,7 @@ type EmberMemory struct {
 
 // EmberVersionListResult is ember.task.versions's result.
 type EmberVersionListResult struct {
-	Versions []EmberVersion `json:"versions"`
+	Items []EmberVersion `json:"items"`
 }
 
 // EmberVersion is a saved result of a task.
@@ -449,7 +449,7 @@ type EmberVersionFile struct {
 
 // EmberArchiveListResult is ember.archive.list's result.
 type EmberArchiveListResult struct {
-	Archives []EmberArchive `json:"archives"`
+	Items []EmberArchive `json:"items"`
 }
 
 // EmberArchive is a chat from before a reset.

@@ -26,9 +26,9 @@ func (b backdropList) Read(ctx context.Context, _ pageapi.None) (pageapi.Backdro
 	if err != nil {
 		return pageapi.Backdrops{}, err
 	}
-	out := pageapi.Backdrops{Backdrops: make([]pageapi.Backdrop, len(res.GetBackdrops()))}
+	out := pageapi.Backdrops{Items: make([]pageapi.Backdrop, len(res.GetBackdrops()))}
 	for i, m := range res.GetBackdrops() {
-		out.Backdrops[i] = pageapi.Backdrop{Name: m.GetName(), Size: int(m.GetSize()), Width: m.GetWidth(), Height: m.GetHeight(), AddedAt: timeOf(m.GetAddedAt())}
+		out.Items[i] = pageapi.Backdrop{Name: m.GetName(), Size: int(m.GetSize()), Width: m.GetWidth(), Height: m.GetHeight(), AddedAt: timeOf(m.GetAddedAt())}
 	}
 	return out, nil
 }

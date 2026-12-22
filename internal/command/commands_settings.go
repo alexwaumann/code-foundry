@@ -44,13 +44,13 @@ func RevealInFinder(ctx context.Context, path string) error {
 func settingResult(ctx context.Context, r *Registry, msg, key string, warnings []string) (Result, error) {
 	res := Result{Message: msg, Warnings: warnings}
 	vals, err := readOperation[pageapi.SettingValues](ctx, r, "settings.get", pageapi.SettingsArgs{Keys: []string{key}})
-	if err == nil && len(vals.Values) != 1 {
-		err = fmt.Errorf("%d values of %s", len(vals.Values), key)
+	if err == nil && len(vals.Items) != 1 {
+		err = fmt.Errorf("%d values of %s", len(vals.Items), key)
 	}
 	if err != nil {
 		return readFailed(res, "settings.get", err), nil
 	}
-	res.JSON = vals.Values[0]
+	res.JSON = vals.Items[0]
 	return res, nil
 }
 
@@ -177,11 +177,11 @@ func RegisterSettings(r *Registry, b SettingsBackend, reveal RevealFunc) error {
 				if err != nil {
 					return Result{}, err
 				}
-				if one != "" && len(vals.Values) == 1 {
-					return Result{Message: vals.Values[0].Value, JSON: vals, Warnings: warns}, nil
+				if one != "" && len(vals.Items) == 1 {
+					return Result{Message: vals.Items[0].Value, JSON: vals, Warnings: warns}, nil
 				}
 				var sb strings.Builder
-				for _, v := range vals.Values {
+				for _, v := range vals.Items {
 					fmt.Fprintf(&sb, "%s = %q\n", v.Key, v.Value)
 				}
 				return Result{Message: strings.TrimRight(sb.String(), "\n"), JSON: vals, Warnings: warns}, nil

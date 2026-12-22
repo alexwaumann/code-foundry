@@ -33,6 +33,7 @@ To update one: load `/cf/v1/bridge.js` (a self-contained page: first line
 | `cfView.prefetchPullRequest(pr)` | `cfView.prefetch("pr.detail", pr)`, and call what it returns to end it |
 | `pr.detail`'s `detail.pullRequest`, `detail.checks`, `detail.commits` | No `detail` around it: `pullRequest`, and the commit's parts in `commit` (`sha`, `checks` with its `items`, `commits.items`) |
 | `thread.list`'s `threads`, `thread.prompts`'s `prompts`, `ember.request.messages`'s `messages`, `ember.recall`'s `entries` | `items`, with `more`; Ember's two also `next`, to give back as `after` for the older ones |
+| A list named for what is in it: `project.list`'s `projects`, `thread.pending`'s `requests`, `pr.branch`'s `pullRequests`, `repo.search`'s `repositories`, … | `items`, in every read that gives one list |
 | `notification.list`'s `closed`, an array of at most 500 | `{items, more, total, next?}`, there only with `closed`: give `next` back as `after` for the page that follows |
 | `thread.transcript`'s `earlier`, `later` and `revision`, and `before: items[0].id` | `before` and `after`, there when there are more that way: give either back under the same name. `etag` |
 | `thread.transcript`'s `agent`: a subagent's `toolUseId` | its `id` in `thread.agents`, as `thread.usage` takes it |
@@ -53,14 +54,14 @@ What a `cf.on` source gave has other names too:
 | Source | Now | Other names |
 | --- | --- | --- |
 | `thread-list` | `thread.list`: `items` | The last active first, 50 unless you give a `limit`. The archived ones only with `archived: true`. `slug` of a linked PR is `repo`, `backgroundShellsRunning` is `background.shellCount`. Usage by model and day is `thread.usage`. |
-| `thread` | `thread.get` with the thread's `id`, and `thread.pending` with it: `requests` | `toolName` is `tool`. `question` is `kind`: permission, question or plan. |
+| `thread` | `thread.get` with the thread's `id`, and `thread.pending` with it: `items` | `toolName` is `tool`. `question` is `kind`: permission, question or plan. |
 | `gh` | `pr.dashboard`, with `projects: true` for `projectOpen` and `projectMerged`. One PR: `pr.get`, `pr.checks`, `pr.detail` | Each list's rows are in its `items`. `slug` is `repo`, `review` is `review.decision`, `reviewRequests` is `review.requested.items` and `latestReviews` is `review.latest.items`, `mergeState` is `mergeStatus`, `comments` is `commentCount`, `headSha` is `head.sha`. `pr.detail` has the PR in `pullRequest`, and its checks and commits in `commit`. |
-| `action` | `action.list`: `actions`, and `action.runs`: `runs` | `running` is `state`: running, done or failed. |
-| `plugin` | `plugin.list`: `plugins` | |
-| `terminal` | `terminal.list`: `terminals` | `labels` is a list of `name` and `value`. `threadId`, `projectId` and `actionId` are fields now. |
-| `project` | `project.list`: `projects`, and `git.worktrees` with a `project`: `worktrees`, `remotes` | `githubSlug` is `repo`. `isMain` is `main`. In `status`, `ahead` and `behind` are in `upstream`, and `baseRef`, `baseAhead`, `baseBehind` are `name`, `ahead`, `behind` of `base`. No `branch`: detached. All counts 0: not dirty. |
-| `workspace` | `workspace.list`: `workspaces` | `members` is a list of project ids. |
-| `settings` | `settings.get`, with the `keys` you need: `values`. `settings.file`: `revision`, `loadError`, `issues`, `restartPending` | `values` is a list of `key` and `value`. |
+| `action` | `action.list`: `items`, and `action.runs`: `items` | `running` is `state`: running, done or failed. |
+| `plugin` | `plugin.list`: `items` | |
+| `terminal` | `terminal.list`: `items` | `labels` is a list of `name` and `value`. `threadId`, `projectId` and `actionId` are fields now. |
+| `project` | `project.list`: `items`, and `git.worktrees` with a `project`: `worktrees`, `remotes` | `githubSlug` is `repo`. `isMain` is `main`. In `status`, `ahead` and `behind` are in `upstream`, and `baseRef`, `baseAhead`, `baseBehind` are `name`, `ahead`, `behind` of `base`. No `branch`: detached. All counts 0: not dirty. |
+| `workspace` | `workspace.list`: `items` | `members` is a list of project ids. |
+| `settings` | `settings.get`, with the `keys` you need: `items`. `settings.file`: `revision`, `loadError`, `issues`, `restartPending` | `items` is a list of `key` and `value`. |
 | `update` | `update.get` | |
 | `ember` | `ember.board`: `tasks`, `timers`, and `ember.status` | They answer also while Ember is not on screen. |
 | `ui` | Nothing. It was removed without a replacement. | |

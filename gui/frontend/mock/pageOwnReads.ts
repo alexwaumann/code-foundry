@@ -124,9 +124,9 @@ export const ownReads: Readonly<Record<string, Answer>> = {
     const last = entries.at(-1);
     return dated({ items: entries.map(({ state, ...e }) => ({ ...e, ...(state && { state: publicWord(state) }) })), more, ...(more && !around && last && { next: evidenceNext(last) }) });
   },
-  "ember.memory.list": ({ world }) => ({ entries: world.ember.memory }),
+  "ember.memory.list": ({ world }) => ({ items: world.ember.memory }),
   "ember.task.versions": ({ world, args }) => ({
-    versions: world.emberVersions.list(taskId(args.id)).map((v) => ({ ...v, updatedAt: new Date(v.updatedAtMs).toISOString() })),
+    items: world.emberVersions.list(taskId(args.id)).map((v) => ({ ...v, updatedAt: new Date(v.updatedAtMs).toISOString() })),
   }),
   "ember.task.version": ({ world, args }) => {
     const { comparison: c, hidden } = savedVersion(world, taskId(args.id), Number(args.version));
@@ -149,7 +149,7 @@ export const ownReads: Readonly<Record<string, Answer>> = {
     if (!sides) throw pageReadFailed("this file was not saved with the version", "not-found");
     return { base: sideOf(sides.old ?? {}, 1 << 19), head: sideOf(sides.new ?? {}, 1 << 19), error: sides.error };
   },
-  "ember.archive.list": ({ world }) => ({ archives: world.ember.archives.map(({ id, atMs, rows }) => ({ id, at: new Date(atMs).toISOString(), messages: rows.length })) }),
+  "ember.archive.list": ({ world }) => ({ items: world.ember.archives.map(({ id, atMs, rows }) => ({ id, at: new Date(atMs).toISOString(), messages: rows.length })) }),
   "ember.archive.read": ({ world, args }) => {
     if (!text(args.id)) throw pageReadRefused("expected an archive's id");
     const rows = world.ember.archives.find((a) => a.id === args.id)?.rows, offset = Number(args.after ?? 0);
@@ -173,7 +173,7 @@ export const ownReads: Readonly<Record<string, Answer>> = {
       throw err;
     }
   },
-  "search.recent": ({ world }) => ({ entries: world.searches.list().map(searchEntry) }),
+  "search.recent": ({ world }) => ({ items: world.searches.list().map(searchEntry) }),
   "search.activity": ({ world }) => wire(SearchActivitySchema, world.searches.activity()),
   "dictation.status": ({ world }) => {
     // Who dictates, the microphones and the Mac are the app's own.

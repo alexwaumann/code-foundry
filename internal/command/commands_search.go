@@ -131,7 +131,7 @@ func RegisterSearch(r *Registry, d SearchDeps) error {
 				if err != nil {
 					return Result{}, err
 				}
-				return Result{Message: FormatSearchHistory(list.Entries, time.Now()), JSON: list}, nil
+				return Result{Message: FormatSearchHistory(list.Items, time.Now()), JSON: list}, nil
 			},
 		},
 		Command{

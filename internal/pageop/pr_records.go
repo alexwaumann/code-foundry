@@ -175,13 +175,13 @@ func viewerOf(v *v1.GetViewerResponse) pageapi.Viewer {
 }
 
 func branchOf(b *v1.GetBranchPullRequestsResponse) pageapi.BranchPullRequests {
-	return pageapi.BranchPullRequests{PullRequests: pullRequestsOf(b.GetPullRequests()), FetchedAt: timeOf(b.GetFetchedAt()), Error: b.GetLastError()}
+	return pageapi.BranchPullRequests{Items: pullRequestsOf(b.GetPullRequests()), FetchedAt: timeOf(b.GetFetchedAt()), Error: b.GetLastError()}
 }
 
 func reviewerCandidatesOf(r *v1.ListReviewerCandidatesResponse) pageapi.ReviewerCandidates {
-	out := pageapi.ReviewerCandidates{Candidates: make([]pageapi.ReviewerCandidate, len(r.GetCandidates()))}
+	out := pageapi.ReviewerCandidates{Items: make([]pageapi.ReviewerCandidate, len(r.GetCandidates()))}
 	for i, c := range r.GetCandidates() {
-		out.Candidates[i] = pageapi.ReviewerCandidate{
+		out.Items[i] = pageapi.ReviewerCandidate{
 			Reviewer: pageapi.Reviewer{
 				Kind: cmpWord(wordOf[pageapi.ReviewerKind](c.GetKind()), "user"), Login: c.GetLogin(), ID: c.GetId(),
 				Name: c.GetName(), AvatarURL: c.GetAvatarUrl(),

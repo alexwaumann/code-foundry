@@ -25,7 +25,7 @@ func (p actionList) Read(ctx context.Context, a pageapi.ActionListArgs) (out pag
 	if err := p.knownProject(a.Project); err != nil {
 		return out, err
 	}
-	out.Actions, err = p.actions(ctx, a.Project, func(action.Action) bool { return true })
+	out.Items, err = p.actions(ctx, a.Project, func(action.Action) bool { return true })
 	return out, err
 }
 

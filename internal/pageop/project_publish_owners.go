@@ -26,7 +26,7 @@ func (p projectPublishOwners) Read(ctx context.Context, a pageapi.PublishOwnersA
 	if err != nil {
 		return pageapi.PublishOwners{}, err
 	}
-	out := pageapi.PublishOwners{Owners: []pageapi.PublishOwner{}, FetchedAt: timeOf(res.GetFetchedAt())}
+	out := pageapi.PublishOwners{Items: []pageapi.PublishOwner{}, FetchedAt: timeOf(res.GetFetchedAt())}
 	for _, o := range res.GetOwners() {
 		owner := pageapi.PublishOwner{Login: o.GetLogin(), Kind: pageapi.OwnerUser, Known: o.GetKnown()}
 		if o.GetKind() == v1.PublishOwnerKind_PUBLISH_OWNER_KIND_ORGANIZATION {
@@ -35,7 +35,7 @@ func (p projectPublishOwners) Read(ctx context.Context, a pageapi.PublishOwnersA
 		for _, v := range o.GetAllowed() {
 			owner.Allowed = append(owner.Allowed, named[pageapi.RepoVisibility](v))
 		}
-		out.Owners = append(out.Owners, owner)
+		out.Items = append(out.Items, owner)
 	}
 	return out, nil
 }

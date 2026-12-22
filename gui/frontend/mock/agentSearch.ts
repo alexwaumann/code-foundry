@@ -900,7 +900,7 @@ export class MockSearches {
         run: () => {
           // One read, which the text shows and --json is.
           const history = readSync(world, "search.recent", {}) as SearchHistory;
-          return Promise.resolve({ message: formatHistory(history.entries), resultJson: goJSON(history) });
+          return Promise.resolve({ message: formatHistory(history.items), resultJson: goJSON(history) });
         },
       }),
       verb("search.get", { run: (_c, a) => Promise.resolve(entryOut(this.getMsg(a.id ?? ""))) }),

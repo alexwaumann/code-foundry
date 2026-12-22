@@ -104,10 +104,10 @@ export function dashboardOf(d: Json) {
 
 export const viewerOf = (v: Json) => ({ account: account(v.viewer as Json | undefined), authenticated: !!v.authenticated, fetchedAt: v.fetchedAt, error: v.lastError });
 
-export const branchOf = (b: Json) => ({ pullRequests: pullRequestsOf(b.pullRequests), fetchedAt: b.fetchedAt, error: b.lastError });
+export const branchOf = (b: Json) => ({ items: pullRequestsOf(b.pullRequests), fetchedAt: b.fetchedAt, error: b.lastError });
 
 export const reviewerCandidatesOf = (r: Json) => ({
-  candidates: list(r.candidates).map((c) => ({
+  items: list(r.candidates).map((c) => ({
     kind: c.kind || "user", login: c.login, id: c.id, name: c.name, avatarUrl: c.avatarUrl, requested: !!c.isRequested,
   })),
 });

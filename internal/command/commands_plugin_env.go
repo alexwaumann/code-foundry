@@ -32,7 +32,7 @@ func pluginEnvCmd(r *Registry) Command {
 			if err != nil {
 				return Result{}, err
 			}
-			return Result{Message: formatPluginEnvs(a.String("name"), envs.Environments), JSON: envs}, nil
+			return Result{Message: formatPluginEnvs(a.String("name"), envs.Items), JSON: envs}, nil
 		},
 	}
 }

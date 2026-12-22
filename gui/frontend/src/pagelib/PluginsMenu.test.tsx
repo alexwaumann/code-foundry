@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PluginMenuGroup } from "./operations";
 
 /** What the read plugin.menu gives, by its arguments as JSON; nothing for others. */
-const offered = new Map<string, { groups: PluginMenuGroup[] }>();
+const offered = new Map<string, { items: PluginMenuGroup[] }>();
 const reads: unknown[] = [];
 const invoke = vi.fn<(...args: unknown[]) => Promise<unknown>>(() => Promise.resolve({ ok: true, data: null, message: "Hello, o/r#7!" }));
 
@@ -11,7 +11,7 @@ vi.mock("./client", () => ({ client: { invoke: (...args: unknown[]) => invoke(..
 vi.mock("./view", () => ({
   useResource: (name: string, args: unknown) => {
     reads.push([name, args]);
-    return { loading: false, ...(args ? { data: offered.get(JSON.stringify(args)) ?? { groups: [] } } : {}) };
+    return { loading: false, ...(args ? { data: offered.get(JSON.stringify(args)) ?? { items: [] } } : {}) };
   },
 }));
 
@@ -33,7 +33,7 @@ beforeEach(() => {
   offered.clear();
   reads.length = 0;
   invoke.mockClear();
-  offered.set(JSON.stringify({ repo: "o/r", number: 7 }), { groups });
+  offered.set(JSON.stringify({ repo: "o/r", number: 7 }), { items: groups });
 });
 
 afterEach(cleanup);

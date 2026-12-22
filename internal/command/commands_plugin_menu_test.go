@@ -10,7 +10,7 @@ import (
 )
 
 // menuGroups is what the read plugin.menu gives in these tests.
-var menuGroups = pageapi.PluginMenuList{Groups: []pageapi.PluginMenuGroup{{Plugin: "gha", DisplayName: "GitHub Actions", Commands: []pageapi.PluginMenuCommand{
+var menuGroups = pageapi.PluginMenuList{Items: []pageapi.PluginMenuGroup{{Plugin: "gha", DisplayName: "GitHub Actions", Commands: []pageapi.PluginMenuCommand{
 	{Name: "plugin.gha.rerun", Title: "Rerun Failed Jobs", Arg: "thread", Available: true},
 	{Name: "plugin.gha.cancel", Title: "Cancel Run", Confirm: true, Arg: "thread", Reason: "not known yet (checks)"},
 }}}}

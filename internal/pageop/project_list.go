@@ -50,7 +50,7 @@ func (d Deps) projectChange(id string) plugin.Change {
 // ProjectListResult is what a page gets of several projects.
 func ProjectListResult(list []*v1.Project) (out pageapi.ProjectListResult) {
 	for _, p := range list {
-		out.Projects = append(out.Projects, ProjectSummary(p))
+		out.Items = append(out.Items, ProjectSummary(p))
 	}
 	return out
 }

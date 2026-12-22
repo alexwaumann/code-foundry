@@ -164,9 +164,9 @@ func TestEmberReads(t *testing.T) {
 		{"ember.recall", `{"after":"bm90IGEgY3Vyc29y"}`, []string{"invalid: ", "after is not a next"}},
 		{"ember.recall", `{"around":"none"}`, []string{"not-found: "}},
 		{"ember.recall", `{"around":"i-1","query":"tea"}`, []string{"around is in place of a search"}},
-		{"ember.memory.list", `{}`, []string{`{"entries":[{"id":"m-1","kind":"project","text":"likes tea","date":"2026-12-01"}]}`}},
-		{"ember.task.versions", `{"id":"t-1"}`, []string{`{"versions":[{"taskId":"t-1","version":2,"updatedAt":"1970-01-01T00:00:01.500Z","title":"One"}]}`}},
-		{"ember.archive.list", `{}`, []string{`{"archives":[{"id":"A","at":"1970-01-01T00:00:02Z","messages":1}]}`}},
+		{"ember.memory.list", `{}`, []string{`{"items":[{"id":"m-1","kind":"project","text":"likes tea","date":"2026-12-01"}]}`}},
+		{"ember.task.versions", `{"id":"t-1"}`, []string{`{"items":[{"taskId":"t-1","version":2,"updatedAt":"1970-01-01T00:00:01.500Z","title":"One"}]}`}},
+		{"ember.archive.list", `{}`, []string{`{"items":[{"id":"A","at":"1970-01-01T00:00:02Z","messages":1}]}`}},
 		{"ember.archive.read", `{"id":"A"}`, []string{`{"items":[{"at":"1970-01-01T00:00:01Z","user":true,"text":"before"}],"more":true,"next":1}`}},
 		{"ember.reset.review", `{}`, []string{`"messages":3`, `"blockers":[{"title":"Busy","detail":"a thread works","threadId":"s-w"}]`}},
 	} {

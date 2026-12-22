@@ -18,7 +18,7 @@ var (
 
 // TerminalListResult is terminal.list's result.
 type TerminalListResult struct {
-	Terminals []Terminal `json:"terminals"`
+	Items []Terminal `json:"items"`
 }
 
 // TerminalTarget names one terminal.

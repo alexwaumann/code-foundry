@@ -97,7 +97,7 @@ func TestSearchWatches(t *testing.T) {
 		recent, activity := watches(t, m, "search.recent", `{}`), watches(t, m, "search.activity", `{}`)
 		running.want("at first", `"mode":"agent","query":"where","createdAt":"1970-01-01T00:00:01Z","status":"running"`)
 		find.want("at first", `"mode":"find"`)
-		recent.want("at first", `{"entries":[{"id":"a-1"`)
+		recent.want("at first", `{"items":[{"id":"a-1"`)
 		activity.want("at first", `{"running":1,"runningId":"a-1"`)
 
 		for i := range 30 {

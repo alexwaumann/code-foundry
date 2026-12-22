@@ -75,7 +75,7 @@ func TestProjectsAreWatched(t *testing.T) {
 			second = `{"id":"p-2","path":"/two","name":"two","registeredAt":"1970-01-01T00:01:00Z","error":"project directory: gone","includeIgnored":[]}`
 		)
 		list, get := watch(t, d, "project.list", `{}`), watch(t, d, "project.get", `{"id":"p-1"}`)
-		list.want("at first", `{"projects":[{"id":"p-1",`+first+`,`+second+`]}`)
+		list.want("at first", `{"items":[{"id":"p-1",`+first+`,`+second+`]}`)
 		get.want("at first", `{"id":"p-1",`+first)
 
 		store.UpdateWorktree(project.Worktree{ProjectID: "p-1", Path: "/one", Branch: "x"})
@@ -84,13 +84,13 @@ func TestProjectsAreWatched(t *testing.T) {
 
 		two.Name = "deux"
 		store.Put(two)
-		list.want("a rename", `{"projects":[`+strings.Replace(second, `"two"`, `"deux"`, 1)+`,{"id":"p-1",`+first+`]}`)
+		list.want("a rename", `{"items":[`+strings.Replace(second, `"two"`, `"deux"`, 1)+`,{"id":"p-1",`+first+`]}`)
 		get.want("another project's rename", "")
 
 		if err := store.Unregister(t.Context(), "p-1"); err != nil {
 			t.Fatal(err)
 		}
-		list.want("one removed", `{"projects":[`+strings.Replace(second, `"two"`, `"deux"`, 1)+`]}`)
+		list.want("one removed", `{"items":[`+strings.Replace(second, `"two"`, `"deux"`, 1)+`]}`)
 		if got := get.next(); !strings.HasPrefix(got, "not-found: ") {
 			t.Errorf("removed: %s", got)
 		}
@@ -113,7 +113,7 @@ func TestWorkspacesAreWatched(t *testing.T) {
 		const first = `{"id":"w-1","name":"one","members":["p-1"],"rootPath":"/root","rootMissing":true,"createdAt":"1970-01-01T00:01:00Z",` +
 			`"defaultPrimary":"workspace","managedDir":"/managed","instructions":"/managed/CLAUDE.md","skills":["ship"]}`
 		list, get := watch(t, d, "workspace.list", `{}`), watch(t, d, "workspace.get", `{"id":"w-1"}`)
-		list.want("at first", `{"workspaces":[`+first+`,{"id":"w-2","name":"two","members":[],"managedDir":"/m2","skills":[]}]}`)
+		list.want("at first", `{"items":[`+first+`,{"id":"w-2","name":"two","members":[],"managedDir":"/m2","skills":[]}]}`)
 		get.want("at first", first)
 		// The store does not follow the folders by itself, so a read looks at them.
 		if calls := store.Calls(); !slices.Contains(calls, "EnsureDirs") || !slices.Contains(calls, "EnsureDirs w-1") {
@@ -121,12 +121,12 @@ func TestWorkspacesAreWatched(t *testing.T) {
 		}
 
 		store.Put(workspace.Workspace{ID: "w-2", Name: "zwei", ManagedDir: "/m2"})
-		list.want("a rename", `{"workspaces":[`+first+`,{"id":"w-2","name":"zwei","members":[],"managedDir":"/m2","skills":[]}]}`)
+		list.want("a rename", `{"items":[`+first+`,{"id":"w-2","name":"zwei","members":[],"managedDir":"/m2","skills":[]}]}`)
 		get.want("another one's rename", "")
 		if err := store.Remove(t.Context(), "w-1"); err != nil {
 			t.Fatal(err)
 		}
-		list.want("one removed", `{"workspaces":[{"id":"w-2","name":"zwei","members":[],"managedDir":"/m2","skills":[]}]}`)
+		list.want("one removed", `{"items":[{"id":"w-2","name":"zwei","members":[],"managedDir":"/m2","skills":[]}]}`)
 		get.want("removed", `not-found: no workspace with the id "w-1"`)
 	})
 }
@@ -279,7 +279,7 @@ func TestReadsBeforeThereIsAProject(t *testing.T) {
 	d := deps()
 	d.Project = newProjects{}
 	m := manager(t, d)
-	const owners = `{"owners":[{"login":"ann","kind":"user","allowed":["public","private"],"known":true},{"login":"org","kind":"organization","allowed":["internal"],"known":false}],"fetchedAt":`
+	const owners = `{"items":[{"login":"ann","kind":"user","allowed":["public","private"],"known":true},{"login":"org","kind":"organization","allowed":["internal"],"known":false}],"fetchedAt":`
 	for _, tc := range []struct{ op, args, want string }{
 		{"project.inspect", `{"path":"~/code"}`, `{"path":"/h/code","git":false,"childRepos":[{"path":"/h/code/a","name":"a"}]}`},
 		{"project.inspect", `{"path":"/etc"}`, `invalid: `},

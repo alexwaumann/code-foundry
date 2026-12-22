@@ -356,7 +356,7 @@ func TestActionLastRun(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			act := &commandtest.Action{}
 			reg := actionRegistry(t, act, nil)
-			data := commandtest.WithData(reg).Answer("action.list", pageapi.ActionListResult{Actions: acts}).Answer("action.last", tt.pick)
+			data := commandtest.WithData(reg).Answer("action.list", pageapi.ActionListResult{Items: acts}).Answer("action.last", tt.pick)
 			res, err := reg.Invoke(context.Background(), tt.ctx, tt.cmd, tt.args)
 			if err != nil {
 				t.Fatal(err)
@@ -398,7 +398,7 @@ func TestActionListEveryProject(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			reg := actionRegistry(t, &commandtest.Action{}, nil)
 			// The read answers every project's; the text shows what it gave.
-			data := commandtest.WithData(reg).Answer("action.list", pageapi.ActionListResult{Actions: acts}).Answer("action.runs", pageapi.ActionRunsResult{Runs: runs})
+			data := commandtest.WithData(reg).Answer("action.list", pageapi.ActionListResult{Items: acts}).Answer("action.runs", pageapi.ActionRunsResult{Items: runs})
 			res, err := reg.Invoke(context.Background(), tt.ctx, tt.cmd, tt.args)
 			if err != nil {
 				t.Fatal(err)
@@ -440,7 +440,7 @@ func TestActionRunsPorts(t *testing.T) {
 			run := tt.run
 			run.ID, run.ActionName, run.ProjectID, run.WorktreePath = "r-1", "Dev", "r1", "/w"
 			reg := actionRegistry(t, &commandtest.Action{}, nil)
-			commandtest.WithData(reg).Answer("action.runs", pageapi.ActionRunsResult{Runs: []pageapi.ActionRun{run}})
+			commandtest.WithData(reg).Answer("action.runs", pageapi.ActionRunsResult{Items: []pageapi.ActionRun{run}})
 			res, err := reg.Invoke(context.Background(), command.Context{}, "action.runs", map[string]string{"project": "r1"})
 			if err != nil {
 				t.Fatal(err)
@@ -464,10 +464,10 @@ func TestActionCommandsReadOnce(t *testing.T) {
 		want string
 	}{
 		{"action.list", func(n int) any {
-			return pageapi.ActionListResult{Actions: []pageapi.ProjectAction{{ID: "a-1", ProjectID: "r1", Name: fmt.Sprintf("answer %d", n)}}}
+			return pageapi.ActionListResult{Items: []pageapi.ProjectAction{{ID: "a-1", ProjectID: "r1", Name: fmt.Sprintf("answer %d", n)}}}
 		}, "answer 1"},
 		{"action.runs", func(n int) any {
-			return pageapi.ActionRunsResult{Runs: []pageapi.ActionRun{{ID: "x-1", ProjectID: "r1", ActionName: fmt.Sprintf("answer %d", n), Ports: []int{}}}}
+			return pageapi.ActionRunsResult{Items: []pageapi.ActionRun{{ID: "x-1", ProjectID: "r1", ActionName: fmt.Sprintf("answer %d", n), Ports: []int{}}}}
 		}, "answer 1"},
 		{"action.last", func(n int) any {
 			return pageapi.OfferedAction{Source: "first", Action: &pageapi.ProjectAction{ID: "a-1", ProjectID: "r1", Name: fmt.Sprintf("answer %d", n)}}

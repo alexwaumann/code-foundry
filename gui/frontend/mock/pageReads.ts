@@ -240,7 +240,7 @@ const reads: Record<string, Answer> = {
     const query = text(args.query).trim();
     if (!query || Array.from(query).length > 256) throw pageReadRefused("expected what to search for, of at most 256 characters");
     const found = message(SearchGitHubResponseSchema, searchGitHub(query));
-    return { repositories: (found.repositories as Record<string, unknown>[] | undefined ?? []).map(repositoryOf) };
+    return { items: (found.repositories as Record<string, unknown>[] | undefined ?? []).map(repositoryOf) };
   },
 
   ...threadReads,
@@ -262,7 +262,7 @@ const reads: Record<string, Answer> = {
   "editor.list": () => editorList(),
   "editor.icon": ({ args }) => editorIcon(args as unknown as ReadTypes["editor.icon"][0]),
 
-  "project.list": ({ world }) => ({ projects: world.projectsInOrder().map((p) => projectSummary(message(ProjectSchema, world.projectMsg(p)))) }),
+  "project.list": ({ world }) => ({ items: world.projectsInOrder().map((p) => projectSummary(message(ProjectSchema, world.projectMsg(p)))) }),
   "project.get": ({ world, args }) => {
     const id = text(args.id), project = world.projects.get(id);
     if (!id) throw pageReadRefused("expected a project's id");
@@ -279,11 +279,11 @@ const reads: Record<string, Answer> = {
   "project.publish-owners": () => {
     const { owners, fetchedAt } = listPublishOwners();
     return {
-      owners: owners.map((o) => ({ ...o, kind: publicWord(PublishOwnerKind[o.kind ?? 0] ?? ""), allowed: o.allowed?.map((v) => publicWord(RepositoryVisibility[v])) })),
+      items: owners.map((o) => ({ ...o, kind: publicWord(PublishOwnerKind[o.kind ?? 0] ?? ""), allowed: o.allowed?.map((v) => publicWord(RepositoryVisibility[v])) })),
       fetchedAt: timestampDate(fetchedAt).toISOString(),
     };
   },
-  "workspace.list": ({ world }) => ({ workspaces: world.workspaceList().map((w) => message(WorkspaceSchema, world.workspaceMsg(w))) }),
+  "workspace.list": ({ world }) => ({ items: world.workspaceList().map((w) => message(WorkspaceSchema, world.workspaceMsg(w))) }),
   "workspace.get": ({ world, args }) => {
     const id = text(args.id), workspace = world.workspaces.get(id);
     if (!id) throw pageReadRefused("expected a workspace's id");

@@ -46,7 +46,7 @@ func (SkillScope) Values() []string { return []string{"user", "project", "local"
 
 // InstalledSkills is skill.installed's result.
 type InstalledSkills struct {
-	Installed    []InstalledSkill `json:"installed" doc:"By name."`
+	Items        []InstalledSkill `json:"items" doc:"By name."`
 	PluginsError string           `json:"pluginsError,omitempty" doc:"Why Claude Code's plugins could not be listed. Those here are from the last time they could."`
 }
 
@@ -81,7 +81,7 @@ type SkillOffer struct {
 
 // MarketplaceList is skill.registries' result.
 type MarketplaceList struct {
-	Registries          []Marketplace `json:"registries"`
+	Items               []Marketplace `json:"items"`
 	Refreshing          bool          `json:"refreshing" doc:"The app fetches them from their sources now."`
 	Error               string        `json:"error,omitempty" doc:"Why they could not be listed. Those here are from the last time they could."`
 	ExpectedMarketplace string        `json:"expectedMarketplace" doc:"The one the app proposes when there is none."`

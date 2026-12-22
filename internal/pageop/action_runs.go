@@ -21,13 +21,13 @@ type actionRuns struct{ Deps }
 func (actionRuns) Normalize(*pageapi.ActionListArgs) error { return nil }
 
 func (p actionRuns) Read(_ context.Context, a pageapi.ActionListArgs) (pageapi.ActionRunsResult, error) {
-	out := pageapi.ActionRunsResult{Runs: []pageapi.ActionRun{}}
+	out := pageapi.ActionRunsResult{Items: []pageapi.ActionRun{}}
 	if err := p.knownProject(a.Project); err != nil {
 		return out, err
 	}
 	for _, r := range p.Actions.Snapshot().Runs {
 		if a.Project == "" || r.ProjectID == a.Project {
-			out.Runs = append(out.Runs, actionRun(r))
+			out.Items = append(out.Items, actionRun(r))
 		}
 	}
 	return out, nil

@@ -2550,7 +2550,7 @@ declare module "@cf/view" {
   /** ActionListResult is action.list's result. */
   export interface ActionListResult {
       /** By project, then in the order the user gave them. */
-      actions: ProjectAction[];
+      items: ProjectAction[];
   }
   /** ActionRunTarget names one run. */
   export interface ActionRunTarget {
@@ -2597,12 +2597,12 @@ declare module "@cf/view" {
   }
   /** ActionRunsResult is action.runs's result. */
   export interface ActionRunsResult {
-      runs: ActionRun[];
+      items: ActionRun[];
   }
   /** Backdrops is backdrop.list's result. */
   export interface Backdrops {
       /** Oldest first. */
-      backdrops: Backdrop[];
+      items: Backdrop[];
   }
   /** Backdrop is a picture the user added. */
   export interface Backdrop {
@@ -2634,7 +2634,7 @@ declare module "@cf/view" {
   /** CheckoutSkillList is checkout.skills's result. */
   export interface CheckoutSkillList {
       /** By checkout, then the user's, each by name. */
-      skills: CheckoutSkill[];
+      items: CheckoutSkill[];
   }
   /** CheckoutSkill is a skill or a command. */
   export interface CheckoutSkill {
@@ -2775,7 +2775,7 @@ declare module "@cf/view" {
   }
   /** EditorListResult is editor.list's result. */
   export interface EditorListResult {
-      editors: EditorApp[];
+      items: EditorApp[];
   }
   /** EditorApp is an installed editor. */
   export interface EditorApp {
@@ -2788,7 +2788,7 @@ declare module "@cf/view" {
   }
   /** EmberArchiveListResult is ember.archive.list's result. */
   export interface EmberArchiveListResult {
-      archives: EmberArchive[];
+      items: EmberArchive[];
   }
   /** EmberArchive is a chat from before a reset. */
   export interface EmberArchive {
@@ -2991,7 +2991,7 @@ declare module "@cf/view" {
   export type EmberFollowUpAction = "create" | "move" | "cancel";
   /** EmberMemoryListResult is ember.memory.list's result. */
   export interface EmberMemoryListResult {
-      entries: EmberMemory[];
+      items: EmberMemory[];
   }
   /** EmberMemory is one thing that Ember remembers. */
   export interface EmberMemory {
@@ -3245,7 +3245,7 @@ declare module "@cf/view" {
   }
   /** EmberVersionListResult is ember.task.versions's result. */
   export interface EmberVersionListResult {
-      versions: EmberVersion[];
+      items: EmberVersion[];
   }
   /** EmberVersion is a saved result of a task. */
   export interface EmberVersion {
@@ -3601,7 +3601,7 @@ declare module "@cf/view" {
   /** GitOperationsResult is git.operations's result. */
   export interface GitOperationsResult {
       /** The ones that run or wait first, in the order they were asked for. Then the last that ended in each checkout, newest first, of at most 100 checkouts. */
-      operations: GitOp[];
+      items: GitOp[];
   }
   /**
    * ProjectRefs is git.refs's result: a page of the branches, with what is the same on every
@@ -3837,7 +3837,7 @@ declare module "@cf/view" {
   /** Notifications is notification.list's result. */
   export interface Notifications {
       /** Those shown first: the time-sensitive ones, then the newest. Then those that come later, the next one first. */
-      notifications: Notification[];
+      items: Notification[];
       /** How many are shown that the user has not seen. */
       unseen: number;
       /** How many of those shown are time-sensitive. */
@@ -3925,7 +3925,7 @@ declare module "@cf/view" {
   /** PluginEnvironmentList is plugin.environment's result. */
   export interface PluginEnvironmentList {
       /** By plugin. Empty for a plugin that adds nothing. */
-      environments: PluginEnvironment[];
+      items: PluginEnvironment[];
   }
   /** PluginEnvironment is what one plugin adds to new threads. */
   export interface PluginEnvironment {
@@ -4099,7 +4099,7 @@ declare module "@cf/view" {
   /** PluginInstallList is plugin.installs' result. */
   export interface PluginInstallList {
       /** The one that moved last first. */
-      installs: PluginInstall[];
+      items: PluginInstall[];
   }
   /** PluginInstall is one install or update. */
   export interface PluginInstall {
@@ -4121,7 +4121,7 @@ declare module "@cf/view" {
   /** Plugins is plugin.list's result. */
   export interface Plugins {
       /** By name. */
-      plugins: PluginDetails[];
+      items: PluginDetails[];
       /** Where they are installed. */
       pluginsDir: string;
       /** Where each has a folder of its own for its data. */
@@ -4159,7 +4159,7 @@ declare module "@cf/view" {
   /** PluginMenuList is plugin.menu's result. */
   export interface PluginMenuList {
       /** One for each plugin that offers a command here, by display name. */
-      groups: PluginMenuGroup[];
+      items: PluginMenuGroup[];
   }
   /**
    * PluginMenuGroup is one plugin's commands in a menu of the app's, for one thread or pull
@@ -4189,7 +4189,7 @@ declare module "@cf/view" {
   export type MergeMethod = "merge" | "squash" | "rebase";
   /** BranchPullRequests is pr.branch's result. */
   export interface BranchPullRequests {
-      pullRequests: PullRequest[];
+      items: PullRequest[];
       fetchedAt?: string;
       error?: string;
   }
@@ -4687,7 +4687,7 @@ declare module "@cf/view" {
   }
   /** ReviewerCandidates is pr.reviewers's result. */
   export interface ReviewerCandidates {
-      candidates: ReviewerCandidate[];
+      items: ReviewerCandidate[];
   }
   /** ReviewerCandidate is somebody who can be asked for a review. */
   export interface ReviewerCandidate {
@@ -4751,12 +4751,12 @@ declare module "@cf/view" {
   }
   /** ProjectListResult is project.list's result. */
   export interface ProjectListResult {
-      projects: ProjectSummary[];
+      items: ProjectSummary[];
   }
   /** PublishOwners is project.publish-owners's result. */
   export interface PublishOwners {
       /** The user first, then organizations by login. */
-      owners: PublishOwner[];
+      items: PublishOwner[];
       /** When the list was asked of GitHub. It is older than 10 minutes only with allowStale. */
       fetchedAt?: string;
   }
@@ -4819,7 +4819,7 @@ declare module "@cf/view" {
   /** GitHubRepositories is repo.search's result. */
   export interface GitHubRepositories {
       /** The best matches first. */
-      repositories: GitHubRepository[];
+      items: GitHubRepository[];
   }
   /** SearchActivityState is search.activity's result. */
   export interface SearchActivityState {
@@ -4910,7 +4910,7 @@ declare module "@cf/view" {
   export type SearchStepKind = "search" | "read" | "other";
   /** SearchHistory is search.recent's result. */
   export interface SearchHistory {
-      entries: SearchEntry[];
+      items: SearchEntry[];
   }
   /** SettingsFileState is settings.file's result. */
   export interface SettingsFileState {
@@ -4932,7 +4932,7 @@ declare module "@cf/view" {
   /** SettingValues is settings.get's result. */
   export interface SettingValues {
       /** By key. */
-      values: SettingValue[];
+      items: SettingValue[];
   }
   /** SettingValue is one setting as it applies. */
   export interface SettingValue {
@@ -5022,7 +5022,7 @@ declare module "@cf/view" {
   /** InstalledSkills is skill.installed's result. */
   export interface InstalledSkills {
       /** By name. */
-      installed: InstalledSkill[];
+      items: InstalledSkill[];
       /** Why Claude Code's plugins could not be listed. Those here are from the last time they could. */
       pluginsError?: string;
   }
@@ -5075,7 +5075,7 @@ declare module "@cf/view" {
   }
   /** MarketplaceList is skill.registries' result. */
   export interface MarketplaceList {
-      registries: Marketplace[];
+      items: Marketplace[];
       /** The app fetches them from their sources now. */
       refreshing: boolean;
       /** Why they could not be listed. Those here are from the last time they could. */
@@ -5209,7 +5209,7 @@ declare module "@cf/view" {
   }
   /** TerminalListResult is terminal.list's result. */
   export interface TerminalListResult {
-      terminals: Terminal[];
+      items: Terminal[];
   }
   /** TerminalRows is terminal.text's result. */
   export interface TerminalRows {
@@ -5338,7 +5338,7 @@ declare module "@cf/view" {
   }
   /** ThreadAgentList is thread.agents's result. */
   export interface ThreadAgentList {
-      agents: ThreadAgent[];
+      items: ThreadAgent[];
   }
   /** ThreadAgent is a subagent of a thread. */
   export interface ThreadAgent {
@@ -5462,7 +5462,7 @@ declare module "@cf/view" {
   }
   /** SlashCommandList is thread.commands's result. */
   export interface SlashCommandList {
-      commands: SlashCommand[];
+      items: SlashCommand[];
   }
   /** SlashCommand is a command that Claude Code takes as a message. */
   export interface SlashCommand {
@@ -5476,7 +5476,7 @@ declare module "@cf/view" {
   }
   /** BuiltinCommands is thread.commands.builtin's result. */
   export interface BuiltinCommands {
-      commands: SlashCommand[];
+      items: SlashCommand[];
       /** The Claude Code they are of. */
       claudeCodeVersion?: string;
   }
@@ -6083,7 +6083,7 @@ declare module "@cf/view" {
   }
   /** PendingRequests is thread.pending's result. */
   export interface PendingRequests {
-      requests: PendingRequest[];
+      items: PendingRequest[];
   }
   /** PendingRequest is something a thread waits for the user to answer. */
   export interface PendingRequest {
@@ -6171,7 +6171,7 @@ declare module "@cf/view" {
   }
   /** RemovedThreads is thread.removed's result. */
   export interface RemovedThreads {
-      threads: RemovedThread[];
+      items: RemovedThread[];
   }
   /** RemovedThread is what is kept of a thread that was removed. */
   export interface RemovedThread {
@@ -6281,7 +6281,7 @@ declare module "@cf/view" {
   }
   /** ThreadSubscriptionList is thread.subscriptions's result. */
   export interface ThreadSubscriptionList {
-      subscriptions: ThreadSubscription[];
+      items: ThreadSubscription[];
   }
   /** ThreadSubscription is something that wakes a thread. */
   export interface ThreadSubscription {
@@ -6418,7 +6418,7 @@ declare module "@cf/view" {
   }
   /** WorkspaceListResult is workspace.list's result. */
   export interface WorkspaceListResult {
-      workspaces: WorkspaceSummary[];
+      items: WorkspaceSummary[];
   }
   /**
    * Where a reader is in a file, as values: the line that holds its place when the text changes

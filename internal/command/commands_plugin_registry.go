@@ -413,7 +413,7 @@ func waitingForUpdate(ctx context.Context, r *Registry, name string, ups []*v1.P
 		return nil
 	}
 	var lines []string
-	for _, p := range list.Plugins {
+	for _, p := range list.Items {
 		if p.State != "incompatible" || p.Dev || name != "" && p.Name != name ||
 			slices.ContainsFunc(ups, func(u *v1.PluginUpdate) bool { return u.GetName() == p.Name }) {
 			continue

@@ -20,11 +20,11 @@ code-foundry-pages skill).
 | --- | --- | --- |
 | "pr.viewer" | `{}` | `authenticated`, the signed-in `account`, `fetchedAt` and `error`. |
 | "pr.dashboard" | `{}` or `{ projects: true }` | `account`, the lists `authored`, `reviewRequested`, `reviewed` and `recentlyMerged`, `stats` (monthly activity), `trackedRepos`, and with `projects` the lists `projectOpen` and `projectMerged`. |
-| "pr.branch" | `{ repo, branch }` | `pullRequests` whose head is the branch. |
+| "pr.branch" | `{ repo, branch }` | `items`: the pull requests whose head is the branch. |
 | "pr.get" | `{ repo, number }` | One `PullRequest`, as a row of the lists above has it: title, state, `head` and `base`, the counts of its `checks`, `review`. `review.requested` and `review.latest` are the first 10 `items`, with `more` and GitHub's `total` (left out for a closed PR). |
 | "pr.checks" | `{ repo, number }`, or `{}` for the thread's PR | `checks`: the counts and `items`, each check with its status, conclusion and link. The counts can be newer: with `total` above 0 and no `items` there are checks, not listed yet. With `mayAppearUntil` there are none yet: GitHub can take a minute to list them after a push, so read again then before you say that there are none. |
 | "pr.detail" | `{ repo, number }` | The PR now (`pullRequest`), the checks, commits and mergeability of one `commit`, and `body`, `labels`, `reviewers`, `comments`, `reviewThreads`, what the user may do (`viewer`, `merging`) and `refreshing`. [The two parts](#the-two-parts-of-prdetail). |
-| "pr.reviewers" | `{ repo, number, query? }` | `candidates`: users and teams to ask for a review. Limit the search text to 256 UTF-8 bytes. |
+| "pr.reviewers" | `{ repo, number, query? }` | `items`: users and teams to ask for a review. Limit the search text to 256 UTF-8 bytes. |
 | "repo.activity" | `{ repo }` | The default branch's last commit and its checks, the user's recently merged PRs and monthly counts. For a repository that no project is of, `tracked` is false and only those PRs are there. |
 | "repo.get" | `{ repo }` | One repository of GitHub and where the app would clone it. Not a watch. |
 | "repo.search" | `{ query }` | At most 20 repositories of GitHub. Not a watch. |
@@ -42,7 +42,8 @@ user only so many requests an hour:
   many watch it. It is for the one PR that is open, not for rows.
 - **Every call**: "repo.get", "repo.search" and a search with "pr.reviewers".
 
-A list that can be cut short is `{ items, more, total? }`: `items` are the first rows, `more` says
+A read that gives one list has it in `items`, whatever is in it. A list that can be cut short is
+`{ items, more, total? }`: `items` are then the first rows, `more` says
 there are others, and `total`, where GitHub counts them, how many: "30 of 112". The lists of
 "pr.dashboard" have `total`; "repo.activity"'s `recentlyMerged` has only `more`, since GitHub does
 not count them for each repository.
@@ -135,9 +136,9 @@ a longer list watch only the rows in view. One watch more is refused with the co
 
 | Read | Arguments | Data |
 | --- | --- | --- |
-| "project.list" | `{}` | `projects`: each with its folder, default branch, GitHub repository, and `error` if the folder cannot be read. To watch. |
+| "project.list" | `{}` | `items`: each project with its folder, default branch, GitHub repository, and `error` if the folder cannot be read. To watch. |
 | "project.get" | `{ id }` | One of them. To watch. |
-| "workspace.list" | `{}` | `workspaces`: each with its `members`, folders, `instructions` file and `skills`. To watch. |
+| "workspace.list" | `{}` | `items`: each workspace with its `members`, folders, `instructions` file and `skills`. To watch. |
 | "workspace.get" | `{ id }` | One of them. To watch. |
 | "project.inspect" | `{ path }` | What adding a folder would add: `git`, and the `childRepos` in a folder that is none. |
 | "project.publish-owners" | `{ allowStale? }` | The GitHub accounts a project can be published to, with who may see a repository there, and `fetchedAt`, when the app asked GitHub. |
@@ -171,7 +172,7 @@ const older = await cfView.read("terminal.text", { id, rows: 200, before: data.s
 
 Watching a terminal never resizes it or keeps it open. Its `start` is a row number and moves once
 the terminal drops old rows; a run's `start` is a byte position and stays. `title` can change all
-the time, so select around it: `["terminals.id", "terminals.name", "terminals.state"]`.
+the time, so select around it: `["items.id", "items.name", "items.state"]`.
 
 ## Select the fields you show
 
@@ -309,7 +310,7 @@ import (
 
 Init: func(_ context.Context, h *pluginsdk.Host) error {
 	updates, err := pluginsdk.Watch(context.Background(), h, pageapi.PRBranch,
-		pageapi.PRBranchArgs{Repo: "owner/name", Branch: "main"}, "pullRequests.number", "pullRequests.checks.state")
+		pageapi.PRBranchArgs{Repo: "owner/name", Branch: "main"}, "items.number", "items.checks.state")
 	if err != nil {
 		return err // refused: it would be again
 	}
@@ -318,7 +319,7 @@ Init: func(_ context.Context, h *pluginsdk.Host) error {
 			if u.Err != nil { // the watch goes on
 				h.Log().Warn("cannot read the pull requests", "code", pageapi.CodeOf(u.Err), "err", u.Err)
 			}
-			render(u.Value.PullRequests, u.Err) // the last ones if u.Kept, none with any other error
+			render(u.Value.Items, u.Err) // the last ones if u.Kept, none with any other error
 		}
 	}()
 	return nil

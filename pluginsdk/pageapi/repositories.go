@@ -51,7 +51,7 @@ type DefaultBranchStatus struct {
 
 // GitHubRepositories is repo.search's result.
 type GitHubRepositories struct {
-	Repositories []GitHubRepository `json:"repositories" doc:"The best matches first."`
+	Items []GitHubRepository `json:"items" doc:"The best matches first."`
 }
 
 type GitHubRepository struct {
