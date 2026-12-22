@@ -2226,6 +2226,7 @@ without giving its content to the shell.
   `UiService.PublishTheme`; the pages listener serves them as `/cf/v1/theme.css` and
   `/cf/v1/theme.json` (`internal/theme`, `docs/notes/theme-css-route.md`). A page can rely on the
   names in `theme.PageTokens`, which `docs/THEMES.md` lists; the others are served and internal.
+  It lists the classes of `ui.css` that stay, too (`internal/pagelib/promised_classes_test.go`).
 * **What a frame cannot do**: the frame has no window to open, no dialog and no download, and
   a site loaded in it cannot sign in. The daemon writes `internal/preview/frame.js` into every
   HTML document a frame navigates to: a clicked link to another site, `window.open` and a GET

@@ -104,6 +104,8 @@ const SIZES = "0,1,2,3,4,5,6,7,8,9,10,11,12,14,16,20,24,28,32,36,40,44,48,52,56,
  * Utilities /cf/v1/ui.css carries beyond what the components use, so a React page's own layout
  * works without the runtime: the cf colours (and hover), the type roles, the radius scale
  * and the everyday layout, spacing and sizing classes. Anything else needs /cf/v1/tailwind.js.
+ * docs/THEMES.md promises pages all but the shadcn colour names for as long as /cf/v1/ is served
+ * (internal/pagelib/promised_classes_test.go): a class is added here and there, and none goes.
  * Tailwind's `@source inline()` brace syntax.
  */
 export function pageSafelist(indexCss: string): string {
