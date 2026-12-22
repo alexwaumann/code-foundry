@@ -35,7 +35,7 @@ if a bump forgets to.
 ## Screens
 
 3.1.0 changes how macOS screens are reported (wailsapp/wails#6346). The dictation overlay is
-unaffected: `cfOverlayMetrics` reads `NSScreen` itself and never uses Wails' screen manager.
+unaffected: `cfPanelMetrics` reads `NSScreen` itself and never uses Wails' screen manager.
 
 ## Verified
 

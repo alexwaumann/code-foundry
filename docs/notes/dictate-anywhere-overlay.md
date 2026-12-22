@@ -8,9 +8,11 @@ key and paste come later. Until then a session with client id `system` drives it
 
 ## What shipped
 
-* `gui/overlay.go` (pure Go, tested): where the panel goes (`overlayFrame`, `overlayScreenAt`)
+* `gui/overlay.go` (pure Go, tested): where the panel goes (`overlayFrame`)
   and when it shows and hides (`OverlayService`, bound to the page).
-* `gui/overlay_darwin.go`: the panel itself and what Wails has no option for.
+* `gui/overlay_darwin.go`: the overlay's own window, on the panel it shares with the picker of recent
+  dictations: `gui/panel.go` (which screen has the pointer) and `gui/panel_darwin.go` (the panel
+  itself and what Wails has no option for).
 * `dictation-overlay.html` + `src/overlay/`: a second Vite input with no React, no app CSS
   and none of the stores. `scope.ts` is the approved sketch's simulation and drawing;
   `phases.ts` the reducer from daemon state; `levels.ts` the smoothing; `controller.ts` the
@@ -67,7 +69,7 @@ key and paste come later. Until then a session with client id `system` drives it
 * **Frameless alone is still a titled window** in Wails. `MacWindowCornerTypeSquare` is what
   makes it borderless; AppKit keeps titled windows out of the menu bar.
 * **`NativeWindow()` may still be nil** when the setting creates the panel before the app runs,
-  so `cfOverlayConfigure` runs at navigation, not after `NewWithOptions`.
+  so `cfPanelConfigure` runs at navigation, not after `NewWithOptions`.
 * `NSEvent.mouseLocation` reaches a screen's top edge inclusive, so a pointer in the top row
   belongs to that screen.
 * `visibleFrame` reaches the top of a notched screen when a full-screen Space hides the menu

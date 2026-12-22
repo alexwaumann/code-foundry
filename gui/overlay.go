@@ -36,43 +36,14 @@ const (
 	overlayWindowHeight = 52.0
 )
 
-// overlayRect is a rectangle in AppKit's screen space: points, y up, the origin at its
-// bottom left.
-type overlayRect struct {
-	X, Y, Width, Height float64
-}
-
-func (r overlayRect) top() float64 { return r.Y + r.Height }
-
-// overlayScreen is one NSScreen.
-type overlayScreen struct {
-	Frame   overlayRect
-	Visible overlayRect
-	// SafeTop is safeAreaInsets.top: the notch's height, 0 on a flat screen.
-	SafeTop float64
-}
-
-// overlayScreenAt is the screen with the pointer, else the first (the primary).
-// NSEvent.mouseLocation's y runs up to and including a screen's top, so the top edge
-// belongs to the screen. screens must not be empty.
-func overlayScreenAt(screens []overlayScreen, x, y float64) overlayScreen {
-	for _, s := range screens {
-		f := s.Frame
-		if x >= f.X && x < f.X+f.Width && y >= f.Y && y <= f.top() {
-			return s
-		}
-	}
-	return screens[0]
-}
-
 // overlayFrame is the window's frame on screen: centred, the plate overlayPlateGap under
 // the menu bar. Under the notch too where a full-screen space hides the menu bar and
 // visibleFrame reaches the top of a notched screen. Whole points, so the plate does not
 // land between pixels on a 1x display.
-func overlayFrame(s overlayScreen) overlayRect {
+func overlayFrame(s panelScreen) panelRect {
 	plateTop := math.Min(s.Visible.top(), s.Frame.top()-s.SafeTop) - overlayPlateGap
 	middle := plateTop - overlayPlateHeight/2
-	return overlayRect{
+	return panelRect{
 		X:      math.Round(s.Frame.X + (s.Frame.Width-overlayWindowWidth)/2),
 		Y:      math.Round(middle - overlayWindowHeight/2),
 		Width:  overlayWindowWidth,

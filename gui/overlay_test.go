@@ -12,55 +12,55 @@ import (
 )
 
 // A 14-inch MacBook Pro: a 32 pt notch, the Dock at the bottom.
-var notchedScreen = overlayScreen{
-	Frame:   overlayRect{0, 0, 1512, 982},
-	Visible: overlayRect{0, 70, 1512, 880},
+var notchedScreen = panelScreen{
+	Frame:   panelRect{0, 0, 1512, 982},
+	Visible: panelRect{0, 70, 1512, 880},
 	SafeTop: 32,
 }
 
 func TestOverlayFrame(t *testing.T) {
 	tests := []struct {
 		name string
-		s    overlayScreen
+		s    panelScreen
 		// plateTop is where the plate's top edge must land, in screen space.
 		plateTop float64
-		want     overlayRect
+		want     panelRect
 	}{
 		{
 			name:     "flat screen: under the 24 pt menu bar",
-			s:        overlayScreen{Frame: overlayRect{0, 0, 1920, 1080}, Visible: overlayRect{0, 0, 1920, 1056}},
+			s:        panelScreen{Frame: panelRect{0, 0, 1920, 1080}, Visible: panelRect{0, 0, 1920, 1056}},
 			plateTop: 1050,
-			want:     overlayRect{888, 1011, 144, 52},
+			want:     panelRect{888, 1011, 144, 52},
 		},
 		{
 			name:     "notch: under the bar that covers it",
 			s:        notchedScreen,
 			plateTop: 944,
-			want:     overlayRect{684, 905, 144, 52},
+			want:     panelRect{684, 905, 144, 52},
 		},
 		{
 			name:     "notch with the menu bar hidden: visibleFrame reaches the top, the plate stays under the notch",
-			s:        overlayScreen{Frame: notchedScreen.Frame, Visible: overlayRect{0, 0, 1512, 982}, SafeTop: 32},
+			s:        panelScreen{Frame: notchedScreen.Frame, Visible: panelRect{0, 0, 1512, 982}, SafeTop: 32},
 			plateTop: 944,
-			want:     overlayRect{684, 905, 144, 52},
+			want:     panelRect{684, 905, 144, 52},
 		},
 		{
 			name:     "flat screen, menu bar hidden: 6 pt under the top edge",
-			s:        overlayScreen{Frame: overlayRect{0, 0, 1920, 1080}, Visible: overlayRect{0, 0, 1920, 1080}},
+			s:        panelScreen{Frame: panelRect{0, 0, 1920, 1080}, Visible: panelRect{0, 0, 1920, 1080}},
 			plateTop: 1074,
-			want:     overlayRect{888, 1035, 144, 52},
+			want:     panelRect{888, 1035, 144, 52},
 		},
 		{
 			name:     "a screen left of and below the primary: negative coordinates",
-			s:        overlayScreen{Frame: overlayRect{-1600, -900, 1600, 900}, Visible: overlayRect{-1600, -900, 1600, 876}},
+			s:        panelScreen{Frame: panelRect{-1600, -900, 1600, 900}, Visible: panelRect{-1600, -900, 1600, 876}},
 			plateTop: -30,
-			want:     overlayRect{-872, -69, 144, 52},
+			want:     panelRect{-872, -69, 144, 52},
 		},
 		{
 			name:     "odd width: whole points",
-			s:        overlayScreen{Frame: overlayRect{0, 0, 1367, 768}, Visible: overlayRect{0, 0, 1367, 744}},
+			s:        panelScreen{Frame: panelRect{0, 0, 1367, 768}, Visible: panelRect{0, 0, 1367, 744}},
 			plateTop: 738,
-			want:     overlayRect{612, 699, 144, 52},
+			want:     panelRect{612, 699, 144, 52},
 		},
 	}
 	for _, tt := range tests {
@@ -72,32 +72,6 @@ func TestOverlayFrame(t *testing.T) {
 			// The plate is centred in the window, so its top follows from the frame.
 			if top := got.Y + got.Height/2 + overlayPlateHeight/2; top != tt.plateTop {
 				t.Errorf("plate top %v, want %v", top, tt.plateTop)
-			}
-		})
-	}
-}
-
-func TestOverlayScreenAt(t *testing.T) {
-	primary := overlayScreen{Frame: overlayRect{0, 0, 1512, 982}}
-	right := overlayScreen{Frame: overlayRect{1512, 0, 1920, 1080}}
-	above := overlayScreen{Frame: overlayRect{0, 982, 1512, 900}}
-	screens := []overlayScreen{primary, right, above}
-	tests := []struct {
-		name string
-		x, y float64
-		want overlayScreen
-	}{
-		{"on the primary", 100, 100, primary},
-		{"on the right", 2000, 500, right},
-		{"the top row of the right screen", 2000, 1080, right},
-		{"the left column of the right screen", 1512, 100, right},
-		{"the screen above", 100, 1500, above},
-		{"on no screen: the primary", 5000, 5000, primary},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			if got := overlayScreenAt(screens, tt.x, tt.y); got != tt.want {
-				t.Errorf("screen %+v, want %+v", got, tt.want)
 			}
 		})
 	}
