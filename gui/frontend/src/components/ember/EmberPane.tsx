@@ -44,6 +44,7 @@ import { EmberMemory, RememberPrompt } from "./EmberMemory";
 import { EmberRequests } from "./EmberRequests";
 import { ReplyToMessage } from "./EmberReply";
 import { EmberRecap } from "./EmberVisit";
+import { dismissEmberSince } from "@/stores/emberSince";
 import { EmberAsk } from "./EmberAsk";
 import { useEmberSelected } from "./useEmberSelected";
 import "@/components/thread/thread.css";
@@ -180,8 +181,9 @@ function EmberChat({ threadId, resetId }: { threadId: string; resetId: string })
     [dockAttach],
   );
   const [remember, setRemember] = useState<EmberMemoryEntry | null>(null);
-  // A message sent from Focus, or one quoting an earlier message from far up the chat, is shown where it lands.
-  const jumpOnSend = useCallback(() => { bridge.jump(); }, [bridge]);
+  // A message sent from Focus, or one quoting an earlier message from far up the chat, is shown where it
+  // lands; the "New since" line has done its job once the user writes.
+  const jumpOnSend = useCallback(() => { dismissEmberSince(threadId); bridge.jump(); }, [bridge, threadId]);
   const ctx = useMemo(() => ({
     threadId, cwd,
     recoverMessage: (message: SentMessage) => {
@@ -248,7 +250,7 @@ function EmberChat({ threadId, resetId }: { threadId: string; resetId: string })
           </PaneHeader>
           }>
           {enabled && !welcome && <EmberShelf threadId={threadId} shelf={shelf} />}
-          {enabled && active && <EmberRecap threadId={threadId} bridge={bridge} />}
+          {enabled && active && <EmberRecap threadId={threadId} />}
           {welcome && resetId && <EmberArchiveLink resetId={resetId} welcome />}
           <div className={cn("grid min-h-0 min-w-0 flex-1 grid-cols-1 grid-rows-[minmax(0,1fr)]",
             focus.taskId && "grid-rows-[minmax(0,32%)_minmax(0,1fr)] @max-[760px]/ember:has-[[data-ember-feedback]]:grid-rows-[minmax(0,60%)_minmax(0,1fr)] @min-[760px]/ember:grid-cols-[1fr_min(45%,44rem)] @min-[760px]/ember:grid-rows-[minmax(0,1fr)]")}>

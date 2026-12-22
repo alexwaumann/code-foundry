@@ -1,5 +1,5 @@
 import type { EmberTaskView } from "@/api/ember";
-import { isWake, waitingThreads, workerAsks, workingThreads } from "./ember";
+import { isWake, waitingThreads, workerAsks } from "./ember";
 import type { Interruptions } from "./emberAttention";
 import { buildTurns, turnReply, type TimelineItem } from "./threadTimeline";
 
@@ -11,6 +11,8 @@ export function checkpointKey(id: string): string {
 export interface EmberVisit {
   end: string;
   tasks: Record<string, string>;
+  /** When the user left (absent in a visit stored before it was kept). */
+  at?: number;
 }
 
 function progress(task: EmberTaskView): string {
@@ -21,8 +23,8 @@ function progress(task: EmberTaskView): string {
   return [task.state, task.updatedAtMs, task.doneAtMs, worker?.reportAtMs, reports].join("/");
 }
 
-export function visit(tasks: readonly EmberTaskView[], end: string): EmberVisit {
-  return { end, tasks: Object.fromEntries(tasks.map((t) => [t.id, progress(t)])) };
+export function visit(tasks: readonly EmberTaskView[], end: string, at?: number): EmberVisit {
+  return { end, tasks: Object.fromEntries(tasks.map((t) => [t.id, progress(t)])), ...(at !== undefined && { at }) };
 }
 
 /** One count per visible answer, even if several final text blocks followed the last tool. */
@@ -65,16 +67,15 @@ export function sinceVisit(before: EmberVisit, tasks: readonly EmberTaskView[], 
   const blocked = changed.filter(({ task }) => task.state === "blocked");
   const pieces = changed.reduce((n, row) => n + (row.task.state === "done" ? 0 : row.subtasks), 0);
   const other = changed.filter(({ task, subtasks }) => !subtasks && task.state !== "done" && task.state !== "blocked").length;
-  const working = workingThreads(tasks);
-  const summary = [
+  // What changed with the work, for the line drawn above the new replies: no reply count
+  // (they follow it) and no count of threads still at work (that is no change).
+  const work = [
     blocked.length && `${String(blocked.length)} blocked`,
     finished.length && `${String(finished.length)} finished`,
     pieces && `${String(pieces)} ${pieces === 1 ? "subtask" : "subtasks"} finished`,
-    replies && `${String(replies)} new ${replies === 1 ? "reply" : "replies"}`,
     other && `${String(other)} ${other === 1 ? "task" : "tasks"} updated`,
-    mode !== "decisions" && working && `${String(working)} ${working === 1 ? "thread" : "threads"} still working`,
   ].filter(Boolean).join(" · ");
-  return replies || changed.length ? { summary, changed, replies } : null;
+  return replies || changed.length ? { work, changed, replies } : null;
 }
 
 /** Only the board's first ten descendants are named. The Board can still show the lead for an unlisted question. */

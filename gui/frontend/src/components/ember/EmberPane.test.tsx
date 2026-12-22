@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, renderHook, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ThreadView } from "@/api/threads";
 import type { TimelineBridge } from "@/components/thread/timelineBridge";
@@ -17,7 +17,11 @@ vi.mock("./EmberTimeline", () => ({
   },
 }));
 vi.mock("@/components/thread/ThreadComposer", () => ({
-  ThreadComposer: ({ placeholder, busyPlaceholder }: { placeholder: string; busyPlaceholder: string }) => <div data-testid="thread-composer" data-placeholder={placeholder} data-busy-placeholder={busyPlaceholder} />,
+  ThreadComposer: ({ placeholder, busyPlaceholder, onSent }: { placeholder: string; busyPlaceholder: string; onSent?: () => void }) => (
+    <div data-testid="thread-composer" data-placeholder={placeholder} data-busy-placeholder={busyPlaceholder}>
+      <button type="button" onClick={onSent}>Send (stand-in)</button>
+    </div>
+  ),
 }));
 vi.mock("@/stores/thread", async (orig) => ({ ...(await orig<typeof import("@/stores/thread")>()), startThreadWatch: () => () => undefined }));
 vi.mock("@/components/thread/cite/CiteLayer", () => ({ CiteLayer: () => null }));
@@ -33,6 +37,8 @@ const { applyWatchBatch, useThreadStore } = await import("@/stores/thread");
 const { useThreadsStore } = await import("@/stores/threads");
 const { useUiStore } = await import("@/stores/ui");
 const { useViewsStore } = await import("@/stores/views");
+const { useEmberSince } = await import("@/stores/emberSince");
+const { checkpointKey, visit } = await import("@/lib/emberVisit");
 
 /**
  * Ember's chat header (docs/notes/ember-3-gui.md, ember-fixes-2-gui.md,
@@ -212,6 +218,33 @@ describe("EmberBody's dock", () => {
       expect(screen.queryByTestId("ember-ask")).toBeNull();
     } finally {
       act(() => { useThreadStore.setState({ pending: previous }); });
+    }
+  });
+
+  it("back after work finished: the New since line marks what is new; a send hides it for the visit, and the next visit starts afresh", () => {
+    const left = Date.UTC(2026, 11, 22, 9, 16);
+    localStorage.setItem(checkpointKey(EMBER_THREAD), JSON.stringify(visit(world.board().tasks, "e1", left)));
+    act(() => {
+      useThreadStore.setState((s) => ({
+        synced: { ...s.synced, [EMBER_THREAD]: true },
+        logs: { ...s.logs, [EMBER_THREAD]: { seq: 1, byId: {}, order: ["e1"], pending: [], mcp: null, commands: [], agents: [] } },
+      }));
+    });
+    world.task("t-1a2b3c4d", { state: "done" });
+    world.task("t-4c5d6e7f", { state: "blocked", outcome: "Needs a decision" });
+    const since = renderHook(() => useEmberSince(EMBER_THREAD));
+    const view = showBody();
+    try {
+      expect(since.result.current).toEqual({ after: "e1", at: left, work: "1 blocked · 1 finished" });
+      fireEvent.click(screen.getByRole("button", { name: "Send (stand-in)" }));
+      expect(since.result.current).toBeUndefined();
+      // The visit ends with the chat; what was seen is remembered, so nothing is new next time.
+      view.unmount();
+      showBody();
+      expect(since.result.current).toBeUndefined();
+    } finally {
+      localStorage.removeItem(checkpointKey(EMBER_THREAD));
+      since.unmount();
     }
   });
 

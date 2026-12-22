@@ -25,7 +25,9 @@ export type ConversationRow =
   | { type: "failure"; key: string; id: string }
   | FollowUpRow
   | LiveRow
-  | Result;
+  | Result
+  /** "New since 9:16 AM · 1 blocked": above what came after the user left (lib/emberSince). */
+  | { type: "since"; key: string; at: number | null; work: string };
 
 export interface EmberConversation {
   rows: ConversationRow[];

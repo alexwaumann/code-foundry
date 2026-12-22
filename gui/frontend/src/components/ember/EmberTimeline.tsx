@@ -1,4 +1,4 @@
-import { createContext, memo, use, useCallback, useLayoutEffect, useMemo } from "react";
+import { createContext, memo, use, useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { ArrowDown, ArrowUp, CircleAlert, Focus, GitBranch, Layers2, RotateCcw, SquareKanban } from "lucide-react";
 import { ThreadMarkdown } from "@/components/thread/Code";
@@ -13,12 +13,14 @@ import { buildEmberRows, clockTime, restartCuts, splitTaskLinks, type RestartRow
 import { bubbleLayout, speakerOf, type BubbleLayout } from "@/lib/emberBubbles";
 import { buildEmberConversation, conversationItem, finishedTimes, type ConversationRow, type EmberConversation, type ResultLinks } from "@/lib/emberConversation";
 import { withFollowUps } from "@/lib/emberFollowUpJournal";
+import { insertSince, sinceOpening, SINCE_ROW_KEY, type SinceRows } from "@/lib/emberSince";
 import { sentTime } from "@/lib/format";
 import { decodeTimelineKey, type TimelineRow } from "@/lib/threadTimeline";
 import { cn } from "@/lib/utils";
 import { getTimeline } from "@/stores/cite";
 import { useEmberStore, useLinkBranch, useLinkMeta, useLinkTitle, useLinkWaiting } from "@/stores/ember";
 import { openEmberBoard } from "@/stores/emberPanel";
+import { useEmberSince, type EmberSince } from "@/stores/emberSince";
 import { useThreadItem, useThreadStore, useTimelineKeys } from "@/stores/thread";
 import { useThreadsStore } from "@/stores/threads";
 import { EmberJournalReceipt } from "./EmberJournalReceipt";
@@ -27,6 +29,7 @@ import { EmberResult } from "./EmberResult";
 import { EmberReviewHost } from "./EmberReview";
 import { ReplyToMessage } from "./EmberReply";
 import { EmberReviews } from "./EmberReviewActions";
+import { EmberSinceLine } from "./EmberVisit";
 import { jumpToRequestItem } from "./requestJump";
 import "./ember-journal.css";
 
@@ -104,6 +107,54 @@ function useBubbles(threadId: string, rows: readonly ConversationRow[]): Readonl
   return useMemo(() => bubbleLayout(rows, new Map(rows.map((r, i) => [r.key, times[i] ?? null]))), [rows, times]);
 }
 
+/** How far under the list's top the line sits when the chat opens at it. */
+const SINCE_TOP = 8;
+
+/**
+ * The conversation with this visit's "New since" line (stores/emberSince) above the first
+ * row that came after the user left. The chat opens at the line once, when it first shows:
+ * at the line if what is new is taller than the view, else at the bottom.
+ */
+function useSinceLine(threadId: string, conversation: SinceRows, bottomInset: number, bridge: TimelineBridge | undefined): SinceRows {
+  const since = useEmberSince(threadId);
+  const { rows, turnOf } = conversation;
+  const ids = useMemo(() => new Set(rows.flatMap((r) => (r.type !== "result" && r.type !== "live" && "id" in r ? [r.id] : []))), [rows]);
+  // The first of the chat's items after the last turn end the user saw: null when there is none.
+  const first = useThreadStore((s) => {
+    const order = s.logs[threadId]?.order;
+    if (!since || !order) return null;
+    const after = since.after ? order.lastIndexOf(since.after) : -1;
+    if (since.after && after < 0) return null;
+    for (let i = after + 1; i < order.length; i++) {
+      const id = order[i];
+      if (id !== undefined && ids.has(id)) return id;
+    }
+    return null;
+  });
+  const withLine = useMemo(() => (since ? insertSince({ rows, turnOf }, (id) => id === first, since) : { rows, turnOf }), [rows, turnOf, since, first]);
+  // Once per visit: a change of the summary (the interruptions setting) does not move the chat.
+  const opened = useRef<EmberSince | null>(null);
+  useEffect(() => {
+    if (!since || (opened.current?.after === since.after && opened.current.at === since.at)) return;
+    // After the list has laid the line out.
+    const frame = requestAnimationFrame(() => {
+      const list = getTimeline(threadId);
+      const index = list?.rowKeys().indexOf(SINCE_ROW_KEY) ?? -1;
+      const start = index < 0 ? undefined : list?.rowStart(index);
+      if (!list || start === undefined) return;
+      opened.current = since;
+      const el = list.scroller;
+      const view = el.clientHeight - bottomInset;
+      // The list's own way to a place (as Focus returns to one): it holds the line there while the
+      // rows around it are measured. A scroll of its own would be undone by the next change of rows.
+      if (sinceOpening(el.scrollHeight - bottomInset - start, view) === "bottom") bridge?.jump();
+      else if (!bridge?.navigation?.restore({ key: SINCE_ROW_KEY, offset: SINCE_TOP })) list.showRow(SINCE_ROW_KEY, "start");
+    });
+    return () => { cancelAnimationFrame(frame); };
+  }, [since, threadId, bridge, bottomInset]);
+  return withLine;
+}
+
 /** A first guess of a row's height before it is measured (Timeline.tsx's estimate, for the rows Ember has). */
 function estimate(r: ConversationRow | undefined): number {
   switch (r?.type) {
@@ -126,6 +177,8 @@ function estimate(r: ConversationRow | undefined): number {
       return 28;
     case "live":
       return 12 + 28 * r.tasks.length;
+    case "since":
+      return 40;
     default:
       return 26;
   }
@@ -205,6 +258,8 @@ function Failure({ id }: { id: string }) {
 
 function renderRow(row: ConversationRow) {
   switch (row.type) {
+    case "since":
+      return <EmberSinceLine at={row.at} work={row.work} />;
     case "proposal":
     case "followUp":
       return <EmberJournalReceipt row={row} />;
@@ -254,7 +309,8 @@ export function EmberTimeline({
   /** The row above the composer (ComposerRow): Jump to bottom is its, and it is told the live turn's message; the list draws no chip. */
   bridge?: TimelineBridge | undefined;
 }) {
-  const { rows, turnOf, since, reviews } = useEmberConversation(threadId, working);
+  const { since, reviews, ...conversation } = useEmberConversation(threadId, working);
+  const { rows, turnOf } = useSinceLine(threadId, conversation, bottomInset, bridge);
   const bubbles = useBubbles(threadId, rows);
   const overlay = useCallback(
     (o: TimelineOverlay<ConversationRow>) => <PromptRail threadId={threadId} list={o.list} rows={railRows(o.rows)} bottomInset={o.bottomInset} />,

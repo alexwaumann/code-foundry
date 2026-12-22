@@ -16,7 +16,9 @@ describe("returning to Ember", () => {
     expect(sinceVisit(before, world.board().tasks, 0)).toBeNull();
     for (const t of world.tasks.filter((task) => task.state === "doing")) world.task(t.id, { state: "done" });
     const changes = sinceVisit(before, world.board().tasks, 1);
-    expect(changes?.summary).toContain("2 finished · 1 new reply");
+    // The line sits above the replies: it counts the work, not them.
+    expect(changes?.work).toBe("2 finished");
+    expect(changes?.replies).toBe(1);
     expect(changes?.changed).toHaveLength(2);
     const caughtUp = visit(world.board().tasks, "next");
     world.task("t-1a2b3c4d", { title: "Renamed" });
@@ -28,10 +30,10 @@ describe("returning to Ember", () => {
     const before = visit(world.board().tasks, "end");
     world.report("s-ember-notes", "done", "ready to check");
     const changes = sinceVisit(before, world.board().tasks, 0);
-    expect(changes?.summary).toContain("1 task updated");
-    expect(changes?.summary).not.toContain("finished");
+    expect(changes?.work).toBe("1 task updated");
     expect(sinceVisit(before, world.board().tasks, 0, "decisions")).toBeNull();
-    expect(sinceVisit(before, world.board().tasks, 1, "decisions")?.summary).toBe("1 new reply");
+    // Only a reply: a line with nothing to add about the work.
+    expect(sinceVisit(before, world.board().tasks, 1, "decisions")).toMatchObject({ work: "", replies: 1 });
   });
 
   it("groups by goal, preserves open parents and puts blockers before the results", () => {
@@ -41,20 +43,20 @@ describe("returning to Ember", () => {
     const piece = "t-5e6f7a8b";
     world.task(piece, { state: "done" });
     const partial = sinceVisit(before, world.board().tasks, 0, "decisions");
-    expect(partial?.summary).toBe("1 subtask finished");
+    expect(partial?.work).toBe("1 subtask finished");
     expect(partial?.changed).toMatchObject([{ task: { id: parent, state: "doing" }, subtasks: 1 }]);
 
     world.task(parent, { state: "done" });
     world.task("t-4c5d6e7f", { state: "blocked", outcome: "Needs a decision" });
     const tasks = world.board().tasks;
     const summary = sinceVisit(before, tasks, 0);
-    expect(summary?.summary).toContain("1 blocked · 1 finished");
+    expect(summary?.work).toBe("1 blocked · 1 finished");
     expect(summary?.changed).toMatchObject([
       { task: { state: "blocked", outcome: "Needs a decision" } },
       { task: { id: parent, state: "done" }, subtasks: 1 },
     ]);
     expect(sinceVisit(before, tasks, 0, "frequent")?.changed.map((row) => row.task.id)).toEqual(["t-4c5d6e7f", parent, piece]);
-    expect(sinceVisit(before, tasks, 0, "decisions")?.summary).toBe("1 blocked · 1 finished");
+    expect(sinceVisit(before, tasks, 0, "decisions")?.work).toBe("1 blocked · 1 finished");
   });
 
   it("counts visible answers once across text blocks, quiet wakes and unfinished work", () => {
