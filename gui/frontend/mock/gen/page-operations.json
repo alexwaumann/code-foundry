@@ -7191,21 +7191,15 @@
         },
         {
           "name": "recentPlugins",
-          "type": "string[]"
+          "type": "WaitTarget[]"
         }
-      ]
-    },
-    "SnoozeEventKind": {
-      "values": [
-        "pr",
-        "plugin"
       ]
     },
     "SnoozePluginEvent": {
       "fields": [
         {
           "name": "target",
-          "type": "string"
+          "type": "WaitTarget"
         },
         {
           "name": "title",
@@ -7225,11 +7219,7 @@
       "fields": [
         {
           "name": "target",
-          "type": "string"
-        },
-        {
-          "name": "number",
-          "type": "number"
+          "type": "WaitTarget"
         },
         {
           "name": "title",
@@ -8600,12 +8590,8 @@
     "ThreadSnoozeEvent": {
       "fields": [
         {
-          "name": "kind",
-          "type": "SnoozeEventKind"
-        },
-        {
           "name": "target",
-          "type": "string"
+          "type": "WaitTarget"
         },
         {
           "name": "condition",
@@ -8676,11 +8662,7 @@
         },
         {
           "name": "target",
-          "type": "ThreadSubscriptionTarget"
-        },
-        {
-          "name": "targetId",
-          "type": "string"
+          "type": "WaitTarget"
         },
         {
           "name": "targetName",
@@ -8753,15 +8735,6 @@
           "name": "items",
           "type": "ThreadSubscription[]"
         }
-      ]
-    },
-    "ThreadSubscriptionTarget": {
-      "values": [
-        "thread",
-        "action-run",
-        "pr",
-        "plugin",
-        "timer"
       ]
     },
     "ThreadSummary": {
@@ -9828,6 +9801,63 @@
           "type": "RepoPermission",
           "optional": true
         }
+      ]
+    },
+    "WaitTarget": {
+      "fields": [
+        {
+          "name": "kind",
+          "type": "WaitTargetKind"
+        },
+        {
+          "name": "threadId",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "runId",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "repo",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "number",
+          "type": "number",
+          "optional": true
+        },
+        {
+          "name": "plugin",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "event",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "at",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "every",
+          "type": "string",
+          "optional": true
+        }
+      ]
+    },
+    "WaitTargetKind": {
+      "values": [
+        "thread",
+        "action-run",
+        "pr",
+        "plugin",
+        "timer"
       ]
     },
     "WorkspaceListResult": {

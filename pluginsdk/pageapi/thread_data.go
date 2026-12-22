@@ -456,8 +456,7 @@ type ThreadSubscription struct {
 	ID             string                      `json:"id"`
 	SubscriberID   string                      `json:"subscriberThreadId" doc:"The thread it wakes."`
 	SubscriberName string                      `json:"subscriberName,omitempty"`
-	Target         ThreadSubscriptionTarget    `json:"target"`
-	TargetID       string                      `json:"targetId" doc:"A thread, an action run, owner/name#123, or the plugin and the name of its event with a slash between them."`
+	Target         WaitTarget                  `json:"target"`
 	TargetName     string                      `json:"targetName,omitempty"`
 	TargetStatus   string                      `json:"targetStatus,omitempty" doc:"How the target is doing, in words."`
 	Condition      ThreadSubscriptionCondition `json:"condition"`
@@ -469,10 +468,24 @@ type ThreadSubscription struct {
 	LastFiredAt    time.Time                   `json:"lastFiredAt,omitzero"`
 }
 
-// ThreadSubscriptionTarget is what kind of thing wakes a thread.
-type ThreadSubscriptionTarget string
+// WaitTarget is what a thread waits for, whether it is woken by it or snoozed until it. Its kind
+// says which of the other fields it has.
+type WaitTarget struct {
+	Kind     WaitTargetKind `json:"kind" doc:"thread has threadId, action-run has runId, pr has repo and number, plugin has plugin and event, timer has at or every."`
+	ThreadID string         `json:"threadId,omitempty"`
+	RunID    string         `json:"runId,omitempty" doc:"An action run."`
+	Repo     string         `json:"repo,omitempty" doc:"owner/name of a pull request."`
+	Number   int32          `json:"number,omitempty" doc:"Of a pull request."`
+	Plugin   string         `json:"plugin,omitempty"`
+	Event    string         `json:"event,omitempty" doc:"The name of the plugin's event, as wakes of plugin.get has it."`
+	At       time.Time      `json:"at,omitzero" doc:"When a timer fires that does so once."`
+	Every    string         `json:"every,omitempty" doc:"How often a timer repeats, such as 1h30m."`
+}
 
-func (ThreadSubscriptionTarget) Values() []string {
+// WaitTargetKind is what kind of thing a thread waits for.
+type WaitTargetKind string
+
+func (WaitTargetKind) Values() []string {
 	return []string{"thread", "action-run", "pr", "plugin", "timer"}
 }
 
@@ -487,20 +500,19 @@ func (ThreadSubscriptionCondition) Values() []string {
 type SnoozeChoices struct {
 	PullRequests  []SnoozePullRequest `json:"pullRequests" doc:"The thread's open pull requests that something can still happen to, the newest first."`
 	Plugins       []SnoozePluginEvent `json:"plugins" doc:"The events of plugins."`
-	RecentPlugins []string            `json:"recentPlugins" doc:"The targets of those that the user chose last, the latest first."`
+	RecentPlugins []WaitTarget        `json:"recentPlugins" doc:"The targets of those that the user chose last, the latest first."`
 }
 
 // SnoozePullRequest is a pull request that a thread can be snoozed until something happens to.
 type SnoozePullRequest struct {
-	Target     string                        `json:"target" doc:"owner/name#123"`
-	Number     int32                         `json:"number"`
+	Target     WaitTarget                    `json:"target" doc:"until-pr of thread.snooze takes it as repo#number."`
 	Title      string                        `json:"title"`
 	Conditions []ThreadSubscriptionCondition `json:"conditions" doc:"What can still happen to it."`
 }
 
 // SnoozePluginEvent is an event of a plugin that a thread can be snoozed until.
 type SnoozePluginEvent struct {
-	Target     string      `json:"target" doc:"The plugin and the name of its event with a slash between them."`
+	Target     WaitTarget  `json:"target" doc:"until-plugin of thread.snooze takes it as plugin/event."`
 	Title      string      `json:"title"`
 	PluginName string      `json:"pluginName"`
 	Args       []NameValue `json:"args" doc:"What it would be asked for with."`

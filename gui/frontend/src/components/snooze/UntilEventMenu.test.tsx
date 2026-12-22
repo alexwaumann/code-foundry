@@ -36,9 +36,10 @@ const Plain = ({ children, ...rest }: { children?: ReactNode; className?: string
 const kit: MenuKit = { Item, Separator: () => <hr />, Shortcut: Plain, Label: (p) => <div data-testid="menu-label">{p.children}</div>, Sub: Plain, SubTrigger: Plain, SubContent: Plain, promptAfterInPlace: false, rowInView: true };
 
 const ALL = ["checks-done", "review", "merged", "comment", "head-pushed", "closed", "review-requested"];
-const pr = (number: number, title: string, conditions = ALL) => ({ target: `acme/web#${String(number)}`, number, title, conditions });
+const pr = (number: number, title: string, conditions = ALL) => ({ target: { kind: "pr", repo: "acme/web", number }, title, conditions });
+const on = (plugin: string, event: string) => ({ kind: "plugin", plugin, event });
 
-function setEvents(o: { pullRequests?: unknown[]; plugins?: unknown[]; recentPlugins?: string[] }): void {
+function setEvents(o: { pullRequests?: unknown[]; plugins?: unknown[]; recentPlugins?: unknown[] }): void {
   events = JSON.stringify(o);
 }
 
@@ -69,12 +70,12 @@ describe("Until event", () => {
     setEvents({
       pullRequests: [pr(812, "Fix login"), pr(790, "Docs", ["merged", "comment"]), pr(700, "Old", ["comment"]), pr(650, "Cache"), pr(600, "Fourth")],
       plugins: [
-        { target: "hello/tick", title: "Tick", pluginName: "Hello" },
-        { target: "doc-preview/deploy", title: "Preview deployed", pluginName: "Doc Preview" },
-        { target: "disk-watch/low", title: "Disk low", pluginName: "Disk Watch" },
-        { target: "test-watcher/tests-finished", title: "Tests finished", pluginName: "Test Watcher" },
+        { target: on("hello", "tick"), title: "Tick", pluginName: "Hello" },
+        { target: on("doc-preview", "deploy"), title: "Preview deployed", pluginName: "Doc Preview" },
+        { target: on("disk-watch", "low"), title: "Disk low", pluginName: "Disk Watch" },
+        { target: on("test-watcher", "tests-finished"), title: "Tests finished", pluginName: "Test Watcher" },
       ],
-      recentPlugins: ["test-watcher/tests-finished"],
+      recentPlugins: [on("test-watcher", "tests-finished")],
     });
     setChecked("checks-done review merged plugin:hello/tick plugin:disk-watch/low plugin:doc-preview/deploy");
     render(<SnoozePresetItems id="s-1" Item={Item} Separator={() => <hr />} kit={kit} />);
@@ -122,7 +123,7 @@ describe("Until event", () => {
   });
 
   it("keeps More events when nothing is checked", async () => {
-    setEvents({ pullRequests: [pr(812, "Fix login")], plugins: [{ target: "hello/tick", title: "Tick", pluginName: "Hello" }] });
+    setEvents({ pullRequests: [pr(812, "Fix login")], plugins: [{ target: on("hello", "tick"), title: "Tick", pluginName: "Hello" }] });
     setChecked("none");
     render(<SnoozePresetItems id="s-1" Item={Item} Separator={() => <hr />} kit={kit} />);
     await screen.findByTestId("snooze-until-event");
@@ -130,7 +131,7 @@ describe("Until event", () => {
   });
 
   it("snoozes until the event picked with thread.snooze", async () => {
-    setEvents({ pullRequests: [pr(812, "Fix login")], plugins: [{ target: "hello/tick", title: "Tick", pluginName: "Hello", args: [{ name: "every", value: "10s" }] }], recentPlugins: ["hello/tick"] });
+    setEvents({ pullRequests: [pr(812, "Fix login")], plugins: [{ target: on("hello", "tick"), title: "Tick", pluginName: "Hello", args: [{ name: "every", value: "10s" }] }], recentPlugins: [on("hello", "tick")] });
     render(<SnoozePresetItems id="s-1" Item={Item} Separator={() => <hr />} kit={kit} />);
     await screen.findByTestId("snooze-until-event");
     const items = screen.getAllByTestId("snooze-event");
@@ -158,7 +159,7 @@ describe("More events", () => {
   it("lists every event; typing filters; Enter snoozes until the one under the cursor", async () => {
     setEvents({
       pullRequests: [pr(812, "Fix login", ["checks-done", "merged", "comment"]), pr(790, "Docs", ["merged"])],
-      plugins: [{ target: "doc-preview/deploy", title: "Preview deployed", pluginName: "Doc Preview" }],
+      plugins: [{ target: on("doc-preview", "deploy"), title: "Preview deployed", pluginName: "Doc Preview" }],
     });
     useSnoozeEventPickerStore.setState({ open: true, threadId: "s-1", inView: true, seq: 1 });
     render(<SnoozeEventPicker />);
