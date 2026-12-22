@@ -103,6 +103,12 @@ without the tag, and `otool -L` shows ScreenCaptureKit linked only in the first.
   covers everything but AppKit's own delivery: `window._wails.handleDragEnter()`,
   `window._wails.handleDragOver(x, y)`, then `window._wails.handlePlatformFileDrop([path], x, y)`
   in `eval`, with x and y in view points (CSS px times the native zoom).
+- `gui-drive.sh` calls the host through a second Wails runtime (`/wails/runtime.js`), which on
+  loading takes the place where the host hands its events over. The script puts the app's back; an
+  `eval` that imports it has to as well, or the app hears no event of the host's from then on.
+- Under simulated focus the window gets no more keys once a panel of ours with the keyboard (the
+  dictation picker) has closed: AppKit does not hand the keyboard to a window that says it has it.
+  Start the drive again. `call js_eval` takes `"window":"dictation-picker"` for its page.
 - A thrown error in `eval` comes back as a stack without the message; return values instead.
 - Under the window zoom `devicePixelRatio` is multiplied by the zoom (2 becomes 2.5 at 125%
   on a Retina screen) and `innerWidth` is divided by it (`native-zoom.md`).
