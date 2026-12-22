@@ -249,15 +249,15 @@ Settings and logs. Never put a value in the key, page model or request.
 ```
 
 Call `configure` from a click or key press, before slow awaits. Both take options as their last argument, `{ signal }`,
-as `read` does. Status also includes any connected origin. A Go backend
+as `read` does. They answer as every call does and never reject. Status also includes any connected origin. A Go backend
 can use `h.Secrets().Get(ctx, "tracker-token")`. Users manage saved keys
 under Settings → Plugins → Secrets.
 
-For a JSON API using a bearer token, use `credentials.connect` directly in
+For a JSON API using a bearer token, give `configure` the service's `origin`, directly in
 a click handler. The user enters a new token in a native sheet naming the
 exact HTTPS service. Never put the token in HTML, JS, storage or a URL.
 Only use services the user trusts with this token. The host sends it to
-any requested path on the approved origin. A regular `configure` or backend
+any requested path on the approved origin. A `configure` without `origin` or a backend
 replacement drops that approval.
 
 ```js
@@ -266,11 +266,11 @@ const c = window.cfView.credentials
 async function refresh() {
   const r = await c.fetch("tracker-token", origin + "/v1/issues")
   if (!r.ok) return showError(r.error)
-  if (r.data.status !== 200) return showError("HTTP " + r.data.status)
-  renderIssues(r.data.body)
+  if (r.data.status !== 200) return showError(r.data.statusText)
+  renderIssues(r.data.json())
 }
 button.onclick = async () => {
-  const r = await c.connect("tracker-token", origin)
+  const r = await c.configure("tracker-token", { origin })
   if (r.ok) await refresh()
   else if (r.code !== "declined" && r.code !== "cancelled") showError(r.error)
 }
@@ -279,8 +279,13 @@ button.onclick = async () => {
 After the first snapshot, check `result.data.origin` from a successful
 `status` before refreshing an existing connection. Use lowercase ASCII
 hosts without a trailing slash. GET only, JSON up to 512 KiB, 12 seconds,
-no redirects, headers or cookies from the page. Both calls take options
-last, `{ signal }`. Verified SDK artifacts use the same methods. For a request
+no redirects, headers or cookies from the page. The answer is that of `cfView.fetch`:
+`{ status, statusText, url, headers, text(), json() }`, for every HTTP status. Its `headers` are only
+those that are safe to show, under lower-case names: what the body is and how long it is good for
+(`content-type`, `etag`, `last-modified`, `cache-control`, …), `link` for the next page,
+`retry-after` and the rate limit's. The app leaves out every other one, and one that holds the
+token, so a header that is missing may have been in the answer. `credentials.fetch` takes
+options last, `{ signal }`. Verified SDK artifacts use the same methods. For a request
 without a saved token, use `cfView.fetch` (`network.md`).
 
 ## Secrets

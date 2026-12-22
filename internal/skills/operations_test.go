@@ -76,14 +76,15 @@ func TestOperationsChecker(t *testing.T) {
 	}{
 		{"fine", `cfView.read("pr.detail", { repo, number }, { select: ["pullRequest.title"] })`, nil},
 		{"spread and a variable", `cfView.invoke("pr.merge", { ...pr, headSha, method }, { yes: true }); view.read("thread.list", args)`, nil},
-		{"useResource", `useResource("pr.get", { repo, number }, ["title", "checks.state"])`, nil},
+		{"useResource", `useResource("pr.get", { repo, number }, { select: ["title", "checks.state"] })`, nil},
+		{"a bare list", `useResource("pr.get", { repo, number }, ["title"])`, []string{`pr.get: give the fields in the options, as { select: [...] }`}},
 		{"wrapped", "cf.watch(\"pr.checks\", {repo, number}, set, {select: [\"checks.items.name\",\n  \"checks.items.status\"]})", nil},
 		{"no operation", `cf.read("pr.summary", { repo, number })`, []string{`no operation "pr.summary"`}},
 		{"an action read", `cfView.read("pr.merge", {})`, []string{`pr.merge is an action, not a read`}},
 		{"a read that is not watched", `cf.watch("git.compare", {})`, []string{`git.compare cannot be watched`}},
 		{"a read invoked", `cf.invoke("pr.get", {})`, []string{`pr.get is a read: read or watch it`}},
 		{"old argument", `cfView.read("git.refs", { projectId: id })`, []string{`git.refs takes no argument "projectId"`}},
-		{"old field", `useResource("pr.get", pr, ["title", "isDraft"])`, []string{`pr.get has no field "isDraft"`}},
+		{"old field", `useResource("pr.get", pr, { select: ["title", "isDraft"] })`, []string{`pr.get has no field "isDraft"`}},
 		{"a signal alone", `cfView.read("file.read", { path }, signal)`, []string{`file.read: give the signal in the options, as { signal }`}},
 		{"a signal in the options", `cfView.read("file.read", { path }, { signal: controller.signal })`, nil},
 		{"a terminal", "code-foundry data read pr.detail --args '{\"repo\":\"o/r\",\"number\":4}' --select pullRequest.title", nil},
@@ -146,9 +147,12 @@ func checkOperations(ops map[string]pageapi.Operation, text string) (problems []
 			problems = append(problems, wrongArgs(op, args[1])...)
 		}
 		for _, a := range args[min(2, len(args)):] {
-			problems = append(problems, wrongFields(op, how, a)...)
+			problems = append(problems, wrongFields(op, a)...)
 		}
-		// The options are an object: the clients refuse a signal on its own.
+		// The options are an object: the clients refuse a list or a signal on its own.
+		if how != "watch" && len(args) > 2 && strings.HasPrefix(args[2], "[") {
+			problems = append(problems, fmt.Sprintf("%s: give the fields in the options, as { select: [...] }", op.Name))
+		}
 		if how != "watch" && how != "useResource" && len(args) > 2 && bareSignal.MatchString(args[2]) {
 			problems = append(problems, fmt.Sprintf("%s: give the signal in the options, as { signal }", op.Name))
 		}
@@ -298,17 +302,15 @@ func wrongArgs(op pageapi.Operation, arg string) []string {
 	return out
 }
 
-// wrongFields checks the fields a call selects: useResource's list, or select in the options.
-func wrongFields(op pageapi.Operation, how, arg string) []string {
-	var list string
-	if m := selectList.FindStringSubmatch(arg); m != nil {
-		list = m[1]
-	} else if how == "useResource" && strings.HasPrefix(arg, "[") {
-		list = arg
+// wrongFields checks the fields a call selects in its options.
+func wrongFields(op pageapi.Operation, arg string) []string {
+	m := selectList.FindStringSubmatch(arg)
+	if m == nil {
+		return nil
 	}
 	paths := op.Paths()
 	var out []string
-	for _, p := range quotedPath.FindAllStringSubmatch(list, -1) {
+	for _, p := range quotedPath.FindAllStringSubmatch(m[1], -1) {
 		if !slices.Contains(paths, p[1]) {
 			out = append(out, fmt.Sprintf("%s has no field %q", op.Name, p[1]))
 		}

@@ -22,7 +22,7 @@ product. Plain HTML pages are unchanged.
   | `react-dom/client` | `/cf/react-dom-client.js` | `createRoot` |
   | `react/jsx-runtime` | `/cf/jsx-runtime.js` | what the loader's JSX compiles to |
   | `@cf/ui` | `/cf/ui.js` (+ `/cf/ui.css`) | every `components/ui` component, `cn`, sonner's `toast` |
-  | `@cf/icons` | `/cf/icons.js` | all of lucide-react |
+  | `@cf/icons` | `/cf/icons.js` | lucide-react's icons, each by its plain name |
 
   Plus `/cf/jsx.js` (the loader) and `/cf/tailwind.js` (the Tailwind v4 browser runtime).
 - **`/cf/jsx.js`** is a classic script, not a module, so it runs before any module loads

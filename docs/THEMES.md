@@ -110,8 +110,8 @@ the canvas or its own tint (at least 4.5:1 on all four), `--cf-<tone>-surface` t
 
 ### Live slots
 
-Every slot is published to pages (`/cf/v1/theme.css`, `/cf/v1/theme.json`, the `cf:theme`
-message), so an override of any of them reaches a page that uses it. A page should use only
+Every slot is published to pages (`/cf/v1/theme.css`, `/cf/v1/theme.json`,
+`cf.onTheme`), so an override of any of them reaches a page that uses it. A page should use only
 the ones promised to it ([below](#names-a-page-can-rely-on)). These are the ones the app itself
 paints with, so an override shows in the app:
 

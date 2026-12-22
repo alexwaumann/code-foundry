@@ -6,7 +6,7 @@ For the code-foundry-pages skill: every export of `@cf/ui` (`/cf/v1/ui.js`), the
 app draws itself with (shadcn on Radix), and the props worth knowing. A name not on this
 list does not exist: the import fails and the page shows the error. Each also takes
 `className` (Tailwind classes, merged with `cn`) and its HTML element's or Radix part's props.
-Icons come from `@cf/icons`: any lucide-react name (`Archive`, `GitPullRequest`, `Check`), sized
+Icons come from `@cf/icons`: any Lucide name (`Archive`, `GitPullRequest`, `Check`; not `ArchiveIcon` or `LucideArchive`), sized
 by `className="size-4"`; inside a Button they size themselves.
 
 ```tsx

@@ -70,3 +70,25 @@ as above. `event` and `snapshot` are gone: a watch gives the whole value each ti
 program watches the same resources with `pluginsdk.Watch`.
 
 All fields: `code-foundry data list <resource> --paths`.
+
+## A page that has the new results, and still calls something gone
+
+A page that loads `/cf/v1/bridge.js`, a `<!-- cf:artifact v1 -->` one or a plugin's, can be from before
+these changes. It gets no message above it: `code-foundry page.check <path>` names the calls that are gone.
+
+| Before | Now |
+| --- | --- |
+| `await s.set(key, value)` of `cf.storage` rejected (also `remove`, `clear`) | `{ok: true}`, or `{ok: false, code, error}`: a `catch` no longer hears of it |
+| `if (await cfView.act(key))` | `const {ok, error} = await cfView.act(key)`: the result itself is always true |
+| `cfView.dictate()`'s `data`, a string | `text` in `data` |
+| `cfView.remember(value)`, `rememberDraft(value)` replaced all that was kept | They change the members they name, null removes one, and `remember(null)` all. No need to spread the state before into it |
+| `cfView.rememberShared(change)` returned false | The result: `too-large` |
+| `cfView.credentials.connect(key, origin)` | `cfView.credentials.configure(key, {origin})` |
+| `credentials.fetch`'s `body` in `data` | `data.json()` or `data.text()`, with `status`, `statusText`, `url` and `headers`, as `cf.fetch` answers |
+| `cfView.dialogs.register(name, spec)`, then `open(name, initial)` | `cfView.dialogs.open({id: name, ...spec}, initial)` |
+| `cfView.open("thread")`, `cfView.open("terminal")`, and `open-thread`, `open-terminal` in `actions` | `cfView.invoke("thread.open", {id})`, `cfView.invoke("terminal.new", {thread})` |
+| `useResource(name, args, [paths])` | `useResource(name, args, {select: [paths]})` |
+| `useThreads()`, `useThread(id)` | `useResource("thread.list", args, {select})`, `useResource("thread.get", {id}, {select})` |
+| `readPullRequestDiff`, `readPullRequestFile`, `parsePatch` | `usePullRequestDiff` and `Diff`; `cfView.read("pr.diff", …)`, `cfView.read("pr.file", …)` |
+| `phraseAtCaret(text, before, after)` | A line of your own: a space where the text around the caret has none |
+| `ArchiveIcon`, `LucideArchive`, `LucideIcon` of `@cf/icons` | `Archive`, and the type `IconComponent` |

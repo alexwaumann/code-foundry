@@ -1781,9 +1781,7 @@ built: `docs/notes/plugins-1-core.md` through `plugins-14-flag-guidance.md`.
     does not count: a quick read after a slow one is waited for, so that the values of one change
     come together again at once, and one that is slow each time holds the others for the limit,
     never longer. The message that goes without them names them (`later`), so the page knows that
-    it has half of a change: `useThreads` keeps a thread that has left one list only while the
-    other list is still to come, and drops one that has left while the other has nothing to come
-    (deleted) or that a full list no longer has room for.
+    it has half of a change.
   * *Pace.* `plugin.Paced` counts from one clock for all watches, so those that change together
     are also read together, and agreeing costs neither time nor reads.
   * *Several events of one action.* What a store knows at once it publishes in one `Commit`. An
@@ -2136,7 +2134,10 @@ without giving its content to the shell.
   self-contained page: `{ok: true, data, message?}` or `{ok: false, code, error, data?}` with
   the codes of `pluginsdk/pageapi/errors.go`, never a rejection for what can happen while the page
   runs. A fetch with an answer is `ok`, whatever its status, which is `data.status`: so `ok` says
-  one thing, and a page tells no answer from a 404. `cf.run`, an HTML page's alone, gives the same
+  one thing, and a page tells no answer from a 404. Everything else that a page waits for gives the
+  same result: `act`, the dialogs, `dictate`, `credentials`, and what keeps a value (`remember`,
+  `rememberDraft`, `rememberShared`, `cf.storage`'s writes), so a value that is too large is told to the
+  page (`too-large`). The three `remember` calls change the members they name; null removes one. `cf.run`, an HTML page's alone, gives the same
   shape: `data` is the verb's `--json`, `message` its text. What the two clients share is
   `internal/bridge/calls.js`, which the daemon serves in front of `bridge.js` and the app puts in
   front of `pageClient.js` (`plugin/pageCalls.ts`): the limits, the checks of names and
@@ -2165,12 +2166,17 @@ without giving its content to the shell.
   before, and one that the user trusts by hand, open and work. A plugin page carries the
   plugin protocol version instead, which the plugin store checks.
 * **The page library** (`internal/pagelib`, `docs/notes/page-library.md`): React as ES
-  modules, `@cf/ui` (the app's `components/ui`), `@cf/icons` (lucide-react), the TSX loader
+  modules, `@cf/ui` (the app's `components/ui`), `@cf/icons` (lucide's icons, each under
+  its plain name only: `pagelib/icons.ts`, written with the plugin skill's `icons.md`), the TSX loader
   `/cf/v1/jsx.js` and the Tailwind browser runtime with the app's theme, so a page needs no
   build step. `dist/` is built from the GUI's sources by `make pagelib` (which `make gen`
   runs) and committed; `make check` rebuilds it and fails on a diff. Plugin pages also get
   `@cf/view`: their client, `Code` and `Markdown`, which draw files as the app does, and `Diff` with the
   hooks that keep a comparison live.
+  `sdk.d.ts` (`scripts/pluginTypes.ts`) declares these three modules and nothing else: what they
+  reach inside the app is written into them, a prop marked `@internal` (a test id) is left out, and
+  the script fails when a type has one all the same. What the SDK needs of the client and a page should
+  not use is behind a symbol (`cf.sdk`), so it is neither in the types nor on `cfView`.
   `Code` and `Diff` run the app's highlighter (`@pierre/diffs`) on the page's own thread a few
   milliseconds at a time, as a page has no worker, with colours that are the theme's custom
   properties. They and each language are chunks that load with the first file that needs them.

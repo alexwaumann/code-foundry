@@ -44,12 +44,12 @@ The injected client works from a module or an inline script.
 
 ```js
 const button = document.querySelector("button")
-cfView.subscribe(({ model, actions }) => {
-  button.disabled = !actions.includes("open-terminal")
-  button.title = model.threadId || ""
+cfView.subscribe(({ model }) => {
+  button.disabled = !model.threadId
 })
 button.onclick = async () => {
-  if (!await cfView.open("terminal")) button.title = "Could not open terminal"
+  const result = await cfView.invoke("terminal.new")
+  if (!result.ok) button.title = result.error
 }
 const stop = cfView.watch("thread.list", { sidebar: true }, (result) => {
   replaceRows(result.data?.items ?? []) // after a failure the last ones, while they may be right
@@ -62,11 +62,15 @@ it. Leaving the page ends its watches.
 A page written for an earlier Code Foundry, and what to write now: the code-foundry-pages skill's
 `reference/earlier-pages.md`.
 
-The model holds the surface context. On a thread surface the actions `open-thread` and
-`open-terminal` are there, for `cfView.open("thread")` and `cfView.open("terminal")`.
-Call from a user gesture and check the returned boolean. The app supplies the
-thread and places the tabs. A terminal starts a normal shell. **Details** shows
-package information, reads and available actions even if the page fails.
+The model holds the surface context. "terminal.new" starts the user's shell in a new tab: on a
+thread's page in the thread's checkout, elsewhere for the `thread` or the `cwd` (an absolute path) that
+you name. "thread.open" takes the user to a thread (`{ id: model.threadId }` for the page's own).
+Both need a click or a key press. A page types nothing into the shell.
+**Details** shows package information, reads and available actions even if the page fails.
+
+Every call gives one result and never rejects: `{ ok: true, data, message? }`, or
+`{ ok: false, code, error }`, `act`, `dictate`, `remember` and `credentials` too. The result
+itself is always true in an `if`, so look at its `ok`.
 For background work or custom commands use an executable.
 
 To inspect the page with the GUI closed, run
@@ -224,24 +228,28 @@ head, changed or not. Use the full SHAs of `commit` of "pr.detail" (`sha` and `b
 patch, the head for a file. On a new target cancel them and discard stale
 results.
 
-```js
-import { readPullRequestDiff, readPullRequestFile, parsePatch } from "@cf/view"
+In React, `usePullRequestDiff({ repo, number, headSha, baseSha })` reads the whole patch as
+`files` for `Diff`, each with an `expand`.
 
+```js
 const target = { repo, number, headSha }
-const patch = await readPullRequestDiff({ ...target, baseSha }, { signal })
-if (patch.truncated) showWarning("Only part of this patch is available.")
-const files = await parsePatch(patch.text)
-const file = await readPullRequestFile({ ...target, path }, { signal })
-if (file.exists && !file.binary && !file.truncated) showSource(file.text)
+const file = await cfView.read("pr.file", { ...target, path }, { signal })
+if (!file.ok) showError(file.error)
+else if (file.data.exists && !file.data.binary && !file.data.truncated) showSource(file.data.text)
+
+let etag, patch = ""
+for (let part = 0, more = true; more; part++) {
+  const { ok, error, data } = await cfView.read("pr.diff", { ...target, baseSha, part, etag }, { signal })
+  if (!ok) return showError(error) // also when the head or the base moved meanwhile
+  patch += data.text ?? atob(data.contents)
+  ;({ etag, more } = data)
+}
 ```
 
-Handle rejected reads, including a changed head or base. Check the hunks
-against the head file before expanding context.
-With the raw `cfView.read("pr.diff", { ...target, baseSha }, { signal })`, pass
-the first part's `etag` and increment `part` from 1 while `more` is true.
+Of "pr.diff" pass the first part's `etag` and increment `part` from 1 while `more` is true.
 Each part has its `text`, or its bytes in base64 `contents` where they are not
 text; each begins at a character, so the parts put together are the patch.
-The host caps patches at 4 MiB and files at 1 MiB. The raw "pr.file" result
+The host caps patches at 4 MiB and files at 1 MiB. "pr.file"
 has `exists`, `binary` and `truncated`, and the file as "git.file" has it: `text`,
 or `contents` with its `mime`.
 
@@ -279,14 +287,13 @@ by those controls and common utilities, not every Tailwind variant. Keep your ow
 ```
 
 The import map provides React 19, React DOM, `react/jsx-runtime`, the app's
-components and type roles, Lucide React icons and the following `@cf/view` exports.
+components and type roles, Lucide's icons and the following `@cf/view` exports. `@cf/icons` has the icons of `icons.md` in PascalCase (`GitMerge`) and the type `IconComponent`.
 
 | Export | How to use it |
 | --- | --- |
 | `view` | The same client as `window.cfView`. Read `view.getSnapshot()` for the current snapshot or null before mounting. |
 | `useView<Model>()` | React snapshot or null. The default model is the scope context. Pass the model type for an executable-backed document. |
-| `useResource(name, args, select)` | A value of the app that stays current: threads, PRs, files, Git. Select the fields you draw, in the component that draws them (`reads.md`). |
-| `useThreads()`, `useThread(id)` | Threads with all their fields, the archived ones too (`archivedAt`). `useThreads()` gives `{ items, more, total }`: up to 1000 active and 1000 archived ones in `items`, and `more` when there are others, which `items` lacks. A thread that is archived or brought back is one row all along, and counts once. Null while loading; `useThread` is undefined for a missing ID. To draw a few fields, or other threads, use `useResource("thread.list", …)`. |
+| `useResource(name, args, { select })` | A value of the app that stays current: threads, PRs, files, Git. `args` null waits. Select the fields you draw, in the component that draws them (`reads.md`). |
 | `VirtualList` | Pass `label`, `items` (unique string IDs), `renderItem(id, index)` and an optional `estimateSize` in CSS pixels. Rows scroll with the document and measure their own height. Set `activeItem` to keep a keyboard target mounted outside the visible range. |
 | `useFile`, `useFileUrl`, `Code` | Read and draw a [file](files.md#a-file-in-react). |
 | `Diff`, `useComparison`, `usePullRequestDiff` | Read and draw a [diff](git.md#draw-a-diff). |
@@ -340,8 +347,7 @@ confirmation or composer. The user sees the caller, and the host manages
 focus, keyboard input and dictation. Keep pickers anchored in the page with
 `@cf/ui` Popover and Command. A document-local dialog stays inside its pane.
 
-Register a name for the document. Replace a registration to refresh its
-labels. The disposer removes only that registration. Call open directly
+Call `dialogs.open(spec, initial)` directly
 from a click, key or tab menu action. Pass `{ signal }` as the third
 argument if the subject can change. The first continuation of a successful
 answer can immediately start one operation. Check the result and
@@ -350,17 +356,15 @@ recheck the target. The usual host confirmations still apply.
 ```js
 const dialogs = cfView.dialogs
 if (dialogs) {
-  const dispose = dialogs.register("rename", {
-    kind: "compose", title: "Rename item", confirm: "Rename",
-    placeholder: "New name", draftContext: item.id
-  })
   rename.onclick = async () => {
-    const result = await dialogs.open("rename", { text: item.name })
+    const result = await dialogs.open({
+      id: "rename", kind: "compose", title: "Rename item", confirm: "Rename",
+      placeholder: "New name", draftContext: item.id
+    }, { text: item.name })
     if (result.ok) updateName(result.data.text)
     // Cancel or Escape, or the page went away: not an error.
     else if (result.code !== "declined" && result.code !== "cancelled") showError(result.error)
   }
-  // Call dispose() when removing this control.
 }
 ```
 
@@ -376,7 +380,7 @@ on a choice to permit a blank response.
 Cancel and Escape answer `declined`. `cancelled` is for a dialog that went
 with its page or `signal`. Neither is an error to show, and neither has the text.
 
-With `draftContext` the host keeps edits in the tab when the dialog closes, also
+With `draftContext`, which needs an `id` (the draft's name in the page), the host keeps edits in the tab when the dialog closes, also
 over a restart of the plugin or of Code Foundry's daemon.
 The answer then has `draftSaved: true`, so the page can offer to resume.
 The user can discard the draft: `declined` with `discarded: true`. Drop any
@@ -424,7 +428,7 @@ return h.UpdatePage(open.Instance, pluginsdk.Page{
 
 Use `cfView.subscribe` to paint the model and enable Retry only while
 `snapshot.actions.includes("retry")`. Call `await cfView.act("retry")`
-from a click or key press. The backend receives `SurfaceAct.Action`
+from a click or key press, and show its `error` when `ok` is false: the app says nothing of it. The backend receives `SurfaceAct.Action`
 set to `retry`, and in `SurfaceAct.Context` the thread the page is about. Recheck business rules in the backend.
 A revision can omit an operation at any time. The host rejects stale action
 versions. The same operations work from Details and `code-foundry plugin act <name> <surface> retry`.
@@ -510,8 +514,8 @@ Each surface has its own preferences for each scope instance, active view tab
 and page key (the entry path for a frontend-only page). A global board always gets
 the same preferences. Two thread views get separate preferences for each
 thread. Two tabs of the same board share saved preferences across opens but
-have independent drafts. The last save wins. A save replaces the whole
-preference object. Use the plugin process for shared or authoritative data.
+have independent drafts. The last save wins. A save changes the values it names in what the
+page has, and writes them all. Use the plugin process for shared or authoritative data.
 
 The daemon keeps up to 256 KiB per plugin, including keys and JSON encoding,
 in the plugin's data directory. When they are full, the values of the pages saved longest ago go. Keep secrets out. An ordinary uninstall keeps
@@ -533,14 +537,21 @@ the old one. Give the key of a `useDraft` whose shape changes another name.
   stays as it is: its calls say `unavailable`, and so do its watches once that takes
   longer than 5 s. Afterwards the same
   document goes on with the next version, if the plugin runs with the same files.
-- `cfView.remember(value)` replaces `state` and saves it asynchronously.
-  `cfView.rememberDraft(value)` replaces `draft` in memory. Preferences take at most
-  8 KiB of UTF-8 JSON and in-memory drafts take 800 KiB. Pass null to clear. React hooks use named fields
-  of these same objects. Save the final selection on drop.
-- `await cfView.act(key)` asks to activate one of the keys in `actions` and returns
-  whether the plugin took it. Call from a click or key press. The
-  backend is told the tab that asked. An old version, missing user input or a pending action can
-  decline the request. A timeout also returns false. Check the next model before
+- `cfView.remember({ sort: "name" })` changes `state` and saves it, and `cfView.rememberDraft`
+  changes `draft`, which lasts as long as the tab. Both take an object and
+  change only the members it names: null removes one, and `remember(null)` removes all. The React hooks
+  and the place that `Code` and `Diff` keep are members of these same objects. A member that must
+  be able to hold null goes in a hook, where null is a value, or inside another object.
+  The page has a change at once, and the result says whether it is kept. `too-large` (8 KiB of
+  UTF-8 JSON for `state`, 800 KiB for `draft`, all members together) and `invalid` change nothing. After
+  another failure the page still has it, and it is saved with the next change. Save the final
+  selection on drop.
+- `state` and `draft` can be anything that an earlier version of your plugin kept, also no object.
+  Then the first change puts an object in its place.
+- `await cfView.act(key)` runs one of the keys in `actions` in the plugin. Call from a click or key
+  press. The backend is told the tab that asked. Not `ok`: `failed` has the plugin's own reason,
+  `invalid` a key that is not in `actions` now, `gesture` no click, `unavailable` a model that has just
+  changed or an action that still runs, `timeout` no answer. Check the next model before
   retrying a request with side effects.
 - The document runs in a sandbox with an opaque origin. Inline scripts and
   styles, data fonts, and data or blob images work, and so does the network

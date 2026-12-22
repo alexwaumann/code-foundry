@@ -175,8 +175,8 @@ the lines that a patch leaves out.
 When a file changes, give `Diff` the new `files` and do not remount it: the line at the top, the
 folds and the selection stay, and only the new lines get their colors a moment later. What sits
 under a line can leave the page when it is scrolled away, so keep what is typed there in your own
-state. The place is in the draft key `cf.diff`, which `useDraft` leaves alone. If you call
-`cfView.rememberDraft` yourself, carry it over. `plugins/examples/changes` in the Code Foundry
+state. The place is in the draft key `cf.diff`, which `useDraft` leaves alone, as
+`cfView.rememberDraft` does unless you name it or clear all with null. `plugins/examples/changes` in the Code Foundry
 repository is a whole page of this.
 
 The app's find (⌘F) finds in the paths and in the lines of every file that has its contents, also

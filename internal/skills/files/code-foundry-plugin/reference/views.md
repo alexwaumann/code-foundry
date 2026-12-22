@@ -227,7 +227,7 @@ cfView.setTitle(`#${number} ${pullRequest.title}`)
 other open pages. Plain JavaScript reads `snapshot.shared` and calls
 `cfView.rememberShared({ wrap: true })`. Only the members you name change, and null removes one.
 Together they take at most 8 KiB of JSON. A change that would need more is not made: the call
-returns false.
+answers `too-large`.
 
 What you keep for one file can be forgotten. A plugin has 256 KiB for all its saved values, and
 when they are full, those of the files saved longest ago go. Shared values never do.
@@ -243,8 +243,8 @@ target, also when it is one that the page had before.
 
 What the app promises, in this order:
 
-1. Every read, action, request, dialog and `cfView.fetch` that is still open ends with
-   `code: "cancelled"`, and `act` with false. The page hears this while `cfView.getSnapshot()`
+1. Every read, action, request, `act`, dialog and `cfView.fetch` that is still open ends with
+   `code: "cancelled"`. Only the calls that keep a value go on. The page hears this while `cfView.getSnapshot()`
    still has the old target. What it calls in answer is not sent and ends the same way.
 2. One snapshot then changes everything: `instance`, `model`, `location`, `state`, `draft`,
    `reads`, `commands`, `actions` and `requests` are all of the new target. `shared` stays. A
@@ -269,8 +269,8 @@ document gets no other target.
   new target. What a listener hears from then on is from after the change.
 - A value that you keep is kept for the target that it names. The setters of `usePreference`
   and `useDraft` stay with the target they were rendered for, so a view can save while it
-  unmounts. In plain JavaScript `cfView.remember(value, instance)` and
-  `cfView.rememberDraft(value, instance)` name one that this page has shown. Without `instance`
+  unmounts. In plain JavaScript `cfView.remember(change, instance)` and
+  `cfView.rememberDraft(change, instance)` name one that this page has shown. Without `instance`
   they mean the current one.
 
 What the page does:
