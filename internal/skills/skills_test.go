@@ -104,6 +104,7 @@ func TestRender(t *testing.T) {
 		"code-foundry-orchestrate/reference/messages.md",
 		"code-foundry-help/SKILL.md", "code-foundry-help/reference/getting-started.md",
 		"code-foundry-help/reference/settings.md",
+		"code-foundry-help/reference/keybindings.md",
 		"code-foundry-help/reference/themes.md", "code-foundry-help/reference/reading-the-source.md",
 	}
 	want = append(want, pluginSkillFiles...)
@@ -176,14 +177,21 @@ func TestRender(t *testing.T) {
 		}
 	}
 
-	// The settings reference has one entry per setting with its type and default.
+	// The settings reference has one entry per setting with its type and default, and the
+	// keybindings have one of their own.
 	set := string(files[skills.Help+"/reference/settings.md"])
 	if !strings.Contains(set, "`code-foundry settings get --keys <key>`") {
 		t.Error("settings.md does not read a value with settings get --keys")
 	}
+	keys := string(files[skills.Help+"/reference/keybindings.md"])
 	for _, f := range src.Settings {
-		if n := strings.Count(set, "- `"+f.GetKey()+"` "); n != 1 {
-			t.Errorf("settings.md lists %s %d times", f.GetKey(), n)
+		in, out := set, keys
+		if f.GetType() == v1.SettingType_SETTING_TYPE_KEYBINDING {
+			in, out = keys, set
+		}
+		entry := "- `" + f.GetKey() + "` "
+		if strings.Count(in, entry) != 1 || strings.Contains(out, entry) {
+			t.Errorf("%s is not listed once, in its own reference", f.GetKey())
 		}
 	}
 

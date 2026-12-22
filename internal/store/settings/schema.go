@@ -309,6 +309,7 @@ const (
 	KeyDictationAvoidBluetooth   = "dictation.avoid_bluetooth"
 	KeyDictationSounds           = "dictation.sounds"
 	KeyDictationOtherAudio       = "dictation.other_audio"
+	KeyDictationCleanUp          = "dictation.clean_up"
 	KeyDictationSpokenSymbols    = "dictation.spoken_symbols"
 	KeyDictationSpokenFormatting = "dictation.spoken_formatting"
 	KeyEmberModel                = "ember.model"
@@ -702,6 +703,12 @@ var staticFields = slices.Concat([]Field{
 		Default:     OtherAudioDoNothing,
 		bind:        func(s *Settings) any { return &s.Dictation.OtherAudio },
 	},
+	{
+		Key: KeyDictationCleanUp, Group: GroupDictation, Page: PageDictation, Section: "dictation", DependsOn: KeyDictationEnabled, Type: Bool, Title: "Clean up what you say",
+		Description: "Leaves out “um”, “uh” and repeated words, and writes spoken code as code: “dash dash dry dash run” is --dry-run.",
+		Default:     "true",
+		bind:        func(s *Settings) any { return &s.Dictation.CleanUp },
+	},
 	// Behind the section's Advanced disclosure (the GUI's advancedFields.ts).
 	{
 		Key: KeyDictationAvoidBluetooth, Group: GroupDictation, Page: PageDictation, Section: "dictation", DependsOn: KeyDictationEnabled, Type: Bool, Title: "Avoid Bluetooth microphones",
@@ -717,7 +724,7 @@ var staticFields = slices.Concat([]Field{
 	},
 	{
 		Key: KeyDictationSpokenFormatting, Group: GroupDictation, Page: PageDictation, Section: "dictation", DependsOn: KeyDictationEnabled, Type: Bool, Title: "Spoken formatting",
-		Description: "“New line”, “new paragraph”, “open quote” and “close quote” become line breaks and quotation marks.",
+		Description: "“New line”, “new paragraph”, “question mark”, “exclamation mark”, “open quote” and “close quote” become the line break or the mark.",
 		Default:     "true",
 		bind:        func(s *Settings) any { return &s.Dictation.SpokenFormatting },
 	},

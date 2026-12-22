@@ -96,9 +96,11 @@ type Dictation struct {
 	// OtherAudio is what other apps' sound does during a hold: OtherAudioDoNothing or
 	// OtherAudioLower.
 	OtherAudio string
+	// CleanUp takes "um" and repeated words out, and writes spoken code as code.
+	CleanUp bool
 	// SpokenSymbols turns words like "underscore" and "comma" into the symbol.
 	SpokenSymbols bool
-	// SpokenFormatting turns "new line" and "open quote" into line breaks and quotation marks.
+	// SpokenFormatting turns "new line", "question mark" and "open quote" into the break or mark.
 	SpokenFormatting bool
 }
 

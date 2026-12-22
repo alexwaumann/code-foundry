@@ -15,6 +15,7 @@ const HIDDEN_WHILE_OFF: ReadonlySet<string> = new Set([
   "dictation.microphone",
   "dictation.sounds",
   "dictation.other_audio",
+  "dictation.clean_up",
   "dictation.avoid_bluetooth",
   "dictation.spoken_symbols",
   "dictation.spoken_formatting",

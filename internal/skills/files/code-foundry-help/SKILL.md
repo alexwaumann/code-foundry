@@ -12,7 +12,7 @@ description: "Answer how-to questions about Code Foundry, the app this thread ru
 - `reference/getting-started.md`: the user guide (Help › Getting Started in the app). Find the
   topic here first and use its words for buttons, pages and shortcuts.
 - `reference/settings.md`: every setting: key, title (the Settings page's label), what it does,
-  allowed values, default, and whether it needs a daemon restart.
+  allowed values, default, and whether it needs a restart. Keybindings: `keybindings.md`.
 - {{cf.commandsRef}}: every command, also in the palette (⌘K); `code-foundry help <command>`.
 - Reading the source, for how it works inside or what these miss:
   `reference/reading-the-source.md`, starting at `docs/ARCHITECTURE.md`; on a `dev build`, say the

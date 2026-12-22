@@ -174,8 +174,9 @@ type Prefs struct {
 	// Microphone is dictation.microphone, AvoidBluetooth dictation.avoid_bluetooth.
 	Microphone     string
 	AvoidBluetooth bool
-	// Spoken is dictation.spoken_symbols and dictation.spoken_formatting. Every phrase goes
-	// through it here, so a composer and a paste get the same text.
+	// Spoken is dictation.clean_up, dictation.spoken_formatting and dictation.spoken_symbols.
+	// Every phrase goes through dictate.Pipeline here, so a composer and a paste get the same
+	// text.
 	Spoken dictate.Spoken
 }
 
@@ -262,6 +263,8 @@ type Options struct {
 	Client *http.Client
 	// Gh fetches a GitHub release source (default ExecGh{} with gh from PATH).
 	Gh GhRunner
+	// CleanUp is the clean-up model, a step of dictate.Pipeline. Nil: the rules alone.
+	CleanUp dictate.CleanUpModel
 	// Clock defaults to the real one.
 	Clock Clock
 	// Hardware defaults to ReadHardware.
@@ -303,6 +306,8 @@ type session struct {
 	silence    Timer
 	silenceGen int
 	lastLevel  time.Time
+	// written is the last phrase as it was emitted.
+	written string
 }
 
 // Store is the dictation store. Create with New, stop with Close.
@@ -730,6 +735,10 @@ func (s *Store) watch(eng Engine, gen int) {
 }
 
 func (s *Store) handle(gen int, ev Event) {
+	var phrase SessionEvent
+	if ev.Name == dictate.EventPhrase {
+		phrase = s.write(gen, ev)
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.engGen != gen || s.eng == nil {
@@ -754,14 +763,9 @@ func (s *Store) handle(gen int, ev Event) {
 			}
 		}
 	case dictate.EventPhrase:
-		var p dictate.PhraseEvent
-		if json.Unmarshal(ev.Params, &p) != nil || p.Text == "" {
-			return
-		}
-		if sess := s.session; sess != nil && sess.id == p.Session {
-			s.log.Debug("dictation phrase", "chars", len(p.Text), "infer_ms", p.InferMS)
-			text := s.prefs.Spoken.Apply(p.Text)
-			s.emit(SessionEvent{SessionID: p.Session, Kind: SessionPhrase, Text: text})
+		if sess := s.session; phrase.Text != "" && sess != nil && sess.id == phrase.SessionID {
+			sess.written = phrase.Text
+			s.emit(phrase)
 		}
 	case dictate.EventUnloaded:
 		var p dictate.UnloadedEvent
@@ -780,6 +784,28 @@ func (s *Store) handle(gen int, ev Event) {
 		_ = json.Unmarshal(ev.Params, &p)
 		s.log.Debug("dictation engine state", "state", p.State)
 	}
+}
+
+// write is the event for a phrase of the open session, its text through the pipeline; the
+// text is empty when nothing is to be written. It takes mu only to read, since the clean-up
+// model may take a while and nothing else should wait for it. Phrases keep their order: one
+// engine's events are handled one at a time.
+func (s *Store) write(gen int, ev Event) SessionEvent {
+	var p dictate.PhraseEvent
+	if json.Unmarshal(ev.Params, &p) != nil || p.Text == "" {
+		return SessionEvent{}
+	}
+	s.mu.Lock()
+	sess := s.session
+	if s.engGen != gen || s.eng == nil || sess == nil || sess.id != p.Session {
+		s.mu.Unlock()
+		return SessionEvent{}
+	}
+	pipeline, before := dictate.Pipeline{Spoken: s.prefs.Spoken, Model: s.opts.CleanUp}, sess.written
+	s.mu.Unlock()
+	text := pipeline.Apply(s.ctx, p.Text, before)
+	s.log.Debug("dictation phrase", "chars", len(p.Text), "written", len(text), "infer_ms", p.InferMS)
+	return SessionEvent{SessionID: p.Session, Kind: SessionPhrase, Text: text}
 }
 
 // detachLocked takes the engine out of the store (ending the session with why) and

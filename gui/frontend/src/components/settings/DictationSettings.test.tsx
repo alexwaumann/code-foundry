@@ -58,10 +58,11 @@ const microphone: SettingFieldView = { ...field, key: "dictation.microphone", ti
 const avoid: SettingFieldView = { ...field, key: "dictation.avoid_bluetooth", title: "Avoid Bluetooth microphones", defaultValue: "true", dependsOn: field.key };
 const sounds: SettingFieldView = { ...field, key: "dictation.sounds", title: "Sounds", defaultValue: "true", dependsOn: field.key };
 const otherAudio: SettingFieldView = { ...field, key: "dictation.other_audio", title: "Other audio", type: "enum", enumValues: ["do-nothing", "lower"], enumLabels: ["Leave as is", "Lower volume"], defaultValue: "do-nothing", dependsOn: field.key };
+const cleanUp: SettingFieldView = { ...field, key: "dictation.clean_up", title: "Clean up what you say", defaultValue: "true", dependsOn: field.key };
 const symbols: SettingFieldView = { ...field, key: "dictation.spoken_symbols", title: "Spoken symbols", dependsOn: field.key };
 const formatting: SettingFieldView = { ...field, key: "dictation.spoken_formatting", title: "Spoken formatting", defaultValue: "true", dependsOn: field.key };
 const section = { id: "dictation", title: "Dictation", description: "Speak into any composer. Transcribed on this Mac with Whisper; audio never leaves it." };
-const schema: SettingsSchemaView = { groups: [], fields: [field, anywhere, holdKey, microphone, sounds, otherAudio, avoid, symbols, formatting], pages: [{ id: "dictation", title: "Dictation", description: "", sections: [section] }] };
+const schema: SettingsSchemaView = { groups: [], fields: [field, anywhere, holdKey, microphone, sounds, otherAudio, cleanUp, avoid, symbols, formatting], pages: [{ id: "dictation", title: "Dictation", description: "", sections: [section] }] };
 
 const M1 = { chip: "Apple M1 Pro", memoryBytes: 16 * 2 ** 30, m1Family: true };
 const NO_MODEL = { downloaded: false, sizeBytes: 874_188_075 };
@@ -124,6 +125,8 @@ describe("Settings › Dictation", () => {
     // After the card, past the Model row.
     expect(sec.querySelector('[data-testid="dictation-model-row"]')?.parentElement?.nextElementSibling?.contains(toggle)).toBe(true);
     expect(sec.querySelector('[data-setting="dictation.spoken_symbols"]')).toBeNull();
+    // An everyday row stays in the card.
+    expect(sec.querySelector('[data-setting="dictation.clean_up"]')).not.toBeNull();
 
     fireEvent.click(toggle);
     expect(toggle.getAttribute("aria-expanded")).toBe("true");
@@ -137,6 +140,7 @@ describe("Settings › Dictation", () => {
 
     await publish(dictationSnap({ enabled: false, state: "disabled" }));
     expect(within(sec).queryByTestId("settings-advanced-toggle")).toBeNull();
+    expect(sec.querySelector('[data-setting="dictation.clean_up"]')).toBeNull();
   });
 
   describe("the Microphone row", () => {

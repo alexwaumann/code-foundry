@@ -731,6 +731,17 @@
       "dependsOn": "dictation.enabled"
     },
     {
+      "key": "dictation.clean_up",
+      "title": "Clean up what you say",
+      "description": "Leaves out “um”, “uh” and repeated words, and writes spoken code as code: “dash dash dry dash run” is --dry-run.",
+      "group": "dictation",
+      "type": "SETTING_TYPE_BOOL",
+      "defaultValue": "true",
+      "page": "dictation",
+      "section": "dictation",
+      "dependsOn": "dictation.enabled"
+    },
+    {
       "key": "dictation.avoid_bluetooth",
       "title": "Avoid Bluetooth microphones",
       "description": "When the system default is Bluetooth, use the Mac’s microphone, so headphones stay out of low-quality call audio.",
@@ -755,7 +766,7 @@
     {
       "key": "dictation.spoken_formatting",
       "title": "Spoken formatting",
-      "description": "“New line”, “new paragraph”, “open quote” and “close quote” become line breaks and quotation marks.",
+      "description": "“New line”, “new paragraph”, “question mark”, “exclamation mark”, “open quote” and “close quote” become the line break or the mark.",
       "group": "dictation",
       "type": "SETTING_TYPE_BOOL",
       "defaultValue": "true",

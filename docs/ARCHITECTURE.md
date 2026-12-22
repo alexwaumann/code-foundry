@@ -178,7 +178,9 @@ internal/
                            the ledger of the children that run, which the daemon after one that
                            died stops (docs/notes/r2-orphans.md)
   dictate/                 the dictation engine's protocol, phrase segmentation and output
-                           filters (pure Go); dictate/whisper is the cgo model actor
+                           filters, and the steps a phrase's text goes through (spoken*.go;
+                           docs/notes/dictation-spoken-text.md), pure Go; dictate/whisper is
+                           the cgo model actor
   ripgrep/                 finds the shipped ripgrep (code-foundry-rg beside the daemon; PATH
                            only for a dev build) and checks it runs
                            (docs/notes/file-search-3-ripgrep.md)

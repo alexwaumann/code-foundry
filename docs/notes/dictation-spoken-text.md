@@ -1,4 +1,121 @@
-# Dictation: spoken symbols, spoken formatting, Advanced (2026-11-04)
+# Dictation: what happens to a phrase's text (2026-11-04, the pipeline 2026-12-22)
+
+Everything between Whisper and the composer or the paste. The first half is how it works now; the
+second is the note of the PR that brought spoken symbols, spoken formatting and the Advanced fold.
+
+## The pipeline
+
+`dictate.Pipeline.Apply` (`internal/dictate/spoken.go`) runs the steps in `textSteps`, in this order.
+Each has a file and a table of its own; `TestPipeline` has them together.
+
+| Step | Setting | What it does | Why there |
+|------|---------|--------------|-----------|
+| formatting | `spoken_formatting` (on) | "new line", "open quote", "question mark" | commands are gone before a step that reads prose, and a break or a quote ends what a later step reads |
+| fillers | `clean_up` (on) | "um", "uh"; then stutters | an "um" would stand between the words later steps look for |
+| vocabulary | (PR D) | a misheard term gets its spelling | the model and the code rules then see the right word |
+| model | `clean_up` | `Pipeline.Model`, nil today (PR G) | it reads whole words, so before a step that joins them |
+| code | `clean_up` | flags, cased names, `::`, paths | finds what the model left, or did not see |
+| symbols | `spoken_symbols` (off) | every "slash" and "comma" still a word | last, or it writes `foo:: bar` |
+
+* **The model may be missing.** `CleanUpModel` returns ok false when it is not downloaded, failed or
+  was too slow, and the text goes on with the rules alone. `CleanUpWait` (1 s) is its context's
+  deadline. The store passes it in with `dictation.Options.CleanUp`.
+* **The store runs the pipeline outside its lock** (`Store.write`), since a model takes a while.
+  Phrases keep their order, as one engine's events are handled one at a time, and a Stop waits for
+  them (`awaitEventsLocked`). That wait is `FlushWait`, 1.5 s for Whisper and the pipeline together:
+  a phrase that is later than that is lost, so a slow model needs it raised.
+* **Applied once, in the daemon**, so a composer, a paste and the CLI get the same text. The engine is
+  not told, so Whisper's prompt tail stays what was really said.
+* **A phrase of fillers is no phrase**: the store emits nothing.
+
+## Settings
+
+One new switch, `dictation.clean_up` ("Clean up what you say", on, in the card). Fillers, stutters and
+spoken code share it because the clean-up model does all of them in one pass, so it can come in under
+the same switch. The marks are under `spoken_formatting`, which is on: they are commands like "new
+line", and `spoken_symbols` is off because "comma" and "slash" are words people use. No key changed,
+so what a user chose stays.
+
+## What Whisper writes
+
+Gathered first, with `say -o` in four voices (Samantha, Daniel, Karen, Rishi) through the real engine
+and model. The test tables are built from it ("Whisper" in the comments).
+
+| Said | Whisper writes |
+|------|----------------|
+| is it done question mark | `Is it done?`; the words are gone already |
+| is the build ready question mark can you check | `Is the build ready question mark can you check?`, `Is the build ready? Question mark. Can you check?`, or right |
+| we shipped it exclamation point | `We shipped it! Exclamation point.` or right |
+| is it done, (pause) question mark | two phrases: `Is it done?` and `question mark` |
+| um so I think | `Um so I think`; a mid-sentence "uh" is often left out |
+| the the build, I I think | mostly one of them; `We we should should` and `And and then` stay; `I, I think` with a pause |
+| dash dash dry dash run | the words; with a pause `Pass dash dash. Dry dash run.` |
+| rm dash rf | `rm-rf` |
+| use dash v | `Use dash V` |
+| src slash main dot rs | `src slash main dot rs` |
+| package dot json, read me dot md | `package.json`, `readme.md` |
+| camel case get user name | `camelcase get username`, `Camel Case ...`, or `camelCaseGetUsername` in one word |
+| foo colon colon bar | the words |
+| my underscore variable | the words |
+| two hundred fifty milliseconds, five megabytes | `250 milliseconds`, `5 megabytes` |
+| version two dot one | `version 2.1` |
+| priya dot raman at northwind dot io | `priya.raman at northwind.io` |
+| john at example dot com | `john at example.com`, or `john at example dot com` |
+| example dot com slash docs | `example.com slash docs` |
+| tilde slash projects | `Tilda slash projects` |
+| dot slash run dot sh, dot dot slash shared | `.slash run.sh`, `. run dodge`, `. . . shared`: not to be relied on |
+
+So numbers and units need nothing. E-mail addresses need only the "at", and links the "slash"; both are
+a guess without a model ("john at example.com" can be a person at a company), so both are the model's.
+
+## The rules
+
+* **Marks.** The punctuation on both sides goes with the words, so nothing doubles, and the next word
+  gets a capital. They stay words when they are talked about: after "a", "the", "add", "big" and the
+  like, or before "after", "over", "operator" (`beforeNamedMark`, `afterNamedMark`).
+* **A mark after a pause** is a phrase of its own. It is dropped when the phrase before ended in the
+  same one. After a full stop it comes out as `.!`: the full stop has landed and cannot be taken back.
+* **"New line" and "open quote" are guarded the same way now**: "it starts a new line" stays. It was a line break before,
+  which the prose run below showed.
+* **Fillers** are um, uh, uhm, er and erm, in any length. "Ah", "oh" and "hmm" say something, and "uh oh"
+  and "uh-huh" are words. A comma that came with the filler goes; the one before it goes too after a
+  small word ("I went to, um, Paris").
+* **Stutters** are a list of small words. Left out on purpose, since they do meet in a sentence: that, had,
+  is, in, on, of, it, you. Across a comma the list is shorter ("I want to, to be honest").
+* **Where a cased name ends**: at the first punctuation, small word ("and", "in", "is", "for"), or another
+  "... case". Two words at least and five at most, else nothing is written. "by" counts as part of it
+  before id, name, key and such (`getUserById`). A case that is talked about stays: after "the" or "our",
+  before a verb or "names" ("camel case reads better", "snake case table names").
+* **A flag** goes on for as long as a "dash" comes before each next word. **A path** needs a slash and a
+  file's extension at its end.
+* **A phrase that is only code** loses the full stop Whisper put after it.
+* A sentence's capital is not the code's: `Foo colon colon bar.` is `foo::bar`. So `Vec::new` at the start
+  of a sentence comes out as `vec::new`.
+
+Left to the model: "tilde slash", "at slash", "dash v", "double dash", "my underscore variable", e-mail
+addresses, links, "kebab case my component", `useState` without "camel case", restarts ("Tuesday, no,
+Thursday").
+
+## Verification
+
+* **Prose:** ten Gutenberg books (Austen, Conan Doyle, Melville, Twain, Wilde, Shaw, Stevenson,
+  Russell, the Federalist) and this repository's notes and commit messages, 122,136 sentences and
+  about 2.3 million words, with clean-up and formatting on. What still changes: "um" and "er" where they are fillers or
+  Huckleberry Finn's dialect ("un um", "one er de women"), and notes that quote the commands themselves
+  ("New line."). Everything else that changed was fixed and is in the tables (`Nor I, I am sure`, `a new
+  line`, `camelCase, like every other field`).
+* `FuzzPipeline`, a minute, no panic.
+* **Live**, Apple M5 Max, macOS 27.2, scratch home, the real daemon, engine and model, `say -o` audio through
+  `DictationService.Audio` and `Session`, twenty phrases: among them `Is the build ready? Can you check?`,
+  `Is it done?` with the mark after a pause, `run it with --dry-run`, `Open src/main.rs`,
+  `Rename it to getUsername and run the tests`, `first line\nsecond line`, and "Um." alone giving no phrase.
+  With `clean_up` off the words came through as said. The daemon's log has lengths only.
+* **Not run live:** a human voice, a real microphone, and a paste into another app.
+
+Seen on the way, not touched: Whisper once looped on "open src slash main dot rs" (Daniel) and wrote
+`src.src.src...` as one word, which `collapseLoops` does not catch, since it compares words.
+
+# The first PR: spoken symbols, spoken formatting, Advanced (2026-11-04)
 
 PR 1 of three (then Other audio, then Microphone). Two settings that turn spoken words into
 text, and the Advanced disclosure under the Dictation card that they live in.
