@@ -49,7 +49,6 @@ async function submit() {
 beforeEach(() => {
   api.reviewEmberReset.mockResolvedValue(review);
   api.resetEmber.mockResolvedValue(result);
-  vi.stubGlobal("matchMedia", () => ({ matches: true }));
 });
 afterEach(() => {
   cleanup();
@@ -145,7 +144,6 @@ describe("Reset Ember", () => {
   });
 
   it("starts once with the exact review, sleeps until the daemon finishes and wakes before opening the fresh chat", async () => {
-    vi.stubGlobal("matchMedia", () => ({ matches: false }));
     const pending = deferred<EmberResetResult>();
     api.resetEmber.mockReturnValueOnce(pending.promise);
     open();
@@ -163,19 +161,29 @@ describe("Reset Ember", () => {
     expect(screen.queryByRole("button")).toBeNull();
     await act(async () => { pending.resolve(result); await pending.promise; });
     expect(screen.getByRole("dialog", { name: "Ember has been reset" }).textContent).toContain("Your previous chat is archived.");
-    expect(screen.getByTestId("ember-flame").classList.contains("cf-ember-peek")).toBe(true);
+    // Ember peeks out again, from nothing.
+    expect(screen.getByTestId("ember-flame").querySelector('[data-part="sprite"]')?.getAttribute("opacity")).toBe("0");
     click("Open Ember");
     expect(navigation.closeSettings).toHaveBeenCalledOnce();
     expect(navigation.openEmber).toHaveBeenCalledWith("fresh");
   });
 
-  it("skips motion and the animation delay for reduced motion, and Done stays in Settings", async () => {
+  it("plays all of Ember's motion with Reduce Motion on, and Done stays in Settings", async () => {
+    vi.stubGlobal("matchMedia", () => ({ matches: true }));
     open();
-    await submit();
-    await screen.findByText("Ember has been reset");
+    await screen.findByRole("textbox");
+    vi.useFakeTimers();
+    type("RESET");
+    fireEvent.click(confirm());
+    await act(async () => { await vi.advanceTimersByTimeAsync(800); });
+    expect(screen.getByTestId("ember-flame").dataset.asleep).toBe("true");
+    await act(async () => { await vi.advanceTimersByTimeAsync(300); });
     const flame = screen.getByTestId("ember-flame");
-    expect(flame.dataset.still).toBe("true");
-    expect(flame.classList.contains("cf-ember-peek")).toBe(false);
+    expect(flame.dataset.still).toBeUndefined();
+    const fire = () => flame.querySelector('[data-part="fire"]')?.getAttribute("d");
+    const before = fire();
+    await act(async () => { await vi.advanceTimersByTimeAsync(500); });
+    expect(fire()).not.toBe(before);
     click("Done");
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(navigation.closeSettings).not.toHaveBeenCalled();
@@ -183,7 +191,6 @@ describe("Reset Ember", () => {
   });
 
   it("lets the flame finish falling asleep even when the daemon replies immediately", async () => {
-    vi.stubGlobal("matchMedia", () => ({ matches: false }));
     open();
     await screen.findByRole("textbox");
     vi.useFakeTimers();
@@ -238,7 +245,7 @@ describe("Reset Ember", () => {
     expect(confirm().disabled).toBe(true);
     expect(api.resetEmber).toHaveBeenCalledOnce();
     await submit();
-    await screen.findByText("Ember has been reset");
+    expect(screen.getByRole("status").textContent).toContain("Resetting Ember…");
     expect(api.resetEmber.mock.calls[1]?.[0]).toBe(latest);
   });
 });

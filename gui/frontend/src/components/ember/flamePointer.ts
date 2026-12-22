@@ -1,19 +1,25 @@
+import type { Cue } from "./rig/gestures";
+import { toward } from "./rig/pose";
+import type { EmberRig } from "./rig/rig";
+
+/** This many taps inside this long are too many. */
+const POKES = 5;
+const POKED_WITHIN = 1500;
+
 /** Follow the pointer near the flame, even before it crosses the flame itself.
  * Only the live icon listens. Never take capture or cancel a row's click. */
-export function watchFlamePointer(el: HTMLElement, react: (kind: "hello" | "pet" | "boop") => void) {
+export function watchFlamePointer(el: HTMLElement, rig: EmberRig, react: (kind: "hello" | "pet" | "boop" | "dizzy", cue?: Cue) => void) {
   let frame = 0;
   let forget = 0;
   let lastStroke = 0;
   let from = 0;
   let direction = 0;
+  let taps: number[] = [];
 
   function reset() {
     cancelAnimationFrame(frame);
     clearTimeout(forget);
-    delete el.dataset.curious;
-    el.style.removeProperty("--look-x");
-    el.style.removeProperty("--look-y");
-    el.style.removeProperty("--lean");
+    rig.look(null);
     lastStroke = 0;
     direction = 0;
   }
@@ -38,34 +44,35 @@ export function watchFlamePointer(el: HTMLElement, react: (kind: "hello" | "pet"
     cancelAnimationFrame(frame);
     frame = requestAnimationFrame(() => {
       const box = el.getBoundingClientRect();
-      const dx = event.clientX - box.left - box.width / 2;
-      const dy = event.clientY - box.top - box.height / 2;
-      const distance = Math.hypot(dx, dy);
+      const distance = Math.hypot(event.clientX - box.left - box.width / 2, event.clientY - box.top - box.height / 2);
       if (!box.width || distance > box.width / 2 + 84) {
-        if (el.dataset.curious) reset();
+        if (rig.looking) reset();
         return;
       }
-      const scale = Math.max(distance, box.width / 2);
-      el.dataset.curious = "true";
-      el.style.setProperty("--look-x", (dx * 3 / scale).toFixed(2) + "px");
-      el.style.setProperty("--look-y", (dy * 2 / scale).toFixed(2) + "px");
-      el.style.setProperty("--lean", (dx * 11 / scale).toFixed(1) + "deg");
+      rig.look(toward(box, { x: event.clientX, y: event.clientY }));
       clearTimeout(forget);
       forget = window.setTimeout(reset, 1150);
     });
   }
 
   const hello = () => { react("hello"); };
-  const boop = (e: PointerEvent) => { if (e.button === 0) react("boop"); };
+  const tap = (e: PointerEvent) => {
+    if (e.button !== 0) return;
+    const now = performance.now();
+    taps = [...taps.filter((at) => now - at < POKED_WITHIN), now];
+    const count = taps.length;
+    if (count >= POKES) taps = [];
+    react(count >= POKES ? "dizzy" : "boop", { side: count % 2 ? 1 : -1, count });
+  };
   el.addEventListener("pointerenter", hello);
-  el.addEventListener("pointerdown", boop);
+  el.addEventListener("pointerdown", tap);
   document.addEventListener("pointermove", move, { passive: true });
   document.addEventListener("pointerleave", reset);
   window.addEventListener("blur", reset);
   return () => {
     reset();
     el.removeEventListener("pointerenter", hello);
-    el.removeEventListener("pointerdown", boop);
+    el.removeEventListener("pointerdown", tap);
     document.removeEventListener("pointermove", move);
     document.removeEventListener("pointerleave", reset);
     window.removeEventListener("blur", reset);

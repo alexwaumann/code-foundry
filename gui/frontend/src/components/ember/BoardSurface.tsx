@@ -338,7 +338,7 @@ function Board() {
               <span className="absolute top-6 right-3 grid h-12 w-10 rotate-22 place-items-center rounded-md border border-cf-border-strong bg-cf-surface-sunken">
                 <GitBranch className="size-5" />
               </span>
-              <Flame state="idle" size="hero" still className="cf-ember-peek" />
+              <Flame state="idle" size="hero" still peek />
               <span className="absolute inset-x-2 -bottom-0.5 h-5 rounded-t-sm rounded-b-pane border border-cf-border-strong bg-cf-control">
                 <span className="mx-auto mt-1 block h-1 w-9 rounded-full bg-cf-surface" />
               </span>

@@ -139,7 +139,7 @@ function Confirmation({ review, onReset }: { review: EmberResetReview; onReset: 
   );
 }
 
-function Blocked({ review, reduced }: { review: EmberResetReview; reduced: boolean }) {
+function Blocked({ review }: { review: EmberResetReview }) {
   const { blockers, enabled, threadId } = review;
   const single = blockers.length === 1;
   const worker = (id: string) => id !== "" && id !== threadId;
@@ -148,7 +148,7 @@ function Blocked({ review, reduced }: { review: EmberResetReview; reduced: boole
   return (
     <>
       <div className={body}>
-        <Header heading="Ember is still working" icon={<Flame state="working" size="setting" still={reduced} />}>
+        <Header heading="Ember is still working" icon={<Flame state="working" size="setting" />}>
           {blockers.some((item) => item.threadId)
             ? `Finish or stop ${single ? "this task" : "these tasks"} before resetting Ember.`
             : "Wait for this work to finish before resetting Ember."}
@@ -201,20 +201,20 @@ function Resetting({ animate }: { animate: boolean }) {
   }, [animate]);
   return (
     <div className="px-5 py-8 text-center" role="status">
-      <Flame state="idle" size="setting" still asleep={asleep} className="mb-3" />
+      <Flame state="idle" size="setting" asleep={asleep} className="mb-3" />
       <DialogTitle>Resetting Ember…</DialogTitle>
       <DialogDescription className="mt-1">Clearing private data and canceling follow-ups.</DialogDescription>
     </div>
   );
 }
 
-function Complete({ result, reduced }: { result: EmberResetResult; reduced: boolean }) {
+function Complete({ result }: { result: EmberResetResult }) {
   const { enabled, archived, threadId } = result;
   return (
     <>
       <div className={body} role="status">
         <Header heading="Ember has been reset" complete
-          icon={<Flame state="idle" size="setting" still={reduced} asleep={!enabled} className={enabled && !reduced ? "cf-ember-peek" : undefined} />}>
+          icon={<Flame state="idle" size="setting" asleep={!enabled} peek={enabled} />}>
           {enabled ? "Ember will start fresh." : "Ember is still off. It will start fresh when you turn it on."}{" "}
           {archived && "Your previous chat is archived. "}No follow-ups are scheduled.
         </Header>
@@ -234,7 +234,6 @@ function Complete({ result, reduced }: { result: EmberResetResult; reduced: bool
 
 export function EmberResetSection({ section }: { section: SettingSectionView }) {
   const [state, setState] = useState<ResetState | null>(null);
-  const reduced = typeof window.matchMedia !== "function" || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   async function reviewReset() {
     // Cancel and reopen can race an earlier review. Only the current request can show its snapshot.
@@ -254,7 +253,7 @@ export function EmberResetSection({ section }: { section: SettingSectionView }) 
       // Run immediately. A quick success lets the nod finish, a slow one waits for the daemon.
       const [result] = await Promise.all([
         resetEmber(review, confirmation),
-        review.enabled && !reduced ? new Promise<void>((resolve) => setTimeout(resolve, 1080)) : undefined,
+        review.enabled ? new Promise<void>((resolve) => setTimeout(resolve, 1080)) : undefined,
       ]);
       setState({ step: "complete", result });
     } catch (err) {
@@ -302,10 +301,10 @@ export function EmberResetSection({ section }: { section: SettingSectionView }) 
                   <Actions />
                 </>
               )}
-              {state.step === "blocked" && <Blocked review={state.review} reduced={reduced} />}
+              {state.step === "blocked" && <Blocked review={state.review} />}
               {state.step === "confirm" && <Confirmation review={state.review} onReset={(typed) => { void reset(state.review, typed); }} />}
-              {state.step === "resetting" && <Resetting animate={state.enabled && !reduced} />}
-              {state.step === "complete" && <Complete result={state.result} reduced={reduced} />}
+              {state.step === "resetting" && <Resetting animate={state.enabled} />}
+              {state.step === "complete" && <Complete result={state.result} />}
               {state.step === "error" && (
                 <>
                   <div className={body} role="alert">

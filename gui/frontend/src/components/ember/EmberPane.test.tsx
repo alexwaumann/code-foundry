@@ -182,7 +182,7 @@ describe("EmberBody's dock", () => {
       });
       expect(screen.queryByRole("dialog")).toBeNull();
       expect(screen.queryByTestId("thread-jump-bottom")).toBeNull();
-      expect(screen.getByTestId("ember-empty").querySelector(".perch .cf-ember-peek")).toBeTruthy();
+      expect(screen.getByTestId("ember-empty").querySelector('.perch [data-part="sprite"]')?.getAttribute("opacity")).toBe("0"); // It peeks out from nothing.
       await screen.findByRole("button", { name: "View previous chat" });
       act(() => {
         applyWatchBatch(EMBER_THREAD, [{ kind: "appended", threadId: EMBER_THREAD, seq: 2,
