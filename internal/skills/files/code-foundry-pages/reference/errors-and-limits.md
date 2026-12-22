@@ -13,7 +13,7 @@ as `failed`. Show `error` in the page where it happened (that row, that button);
 `confirm()` and `prompt()` show nothing in the app:
 
   - `gesture`: called over 5 s after a click or key press: start it in the handler, before slow awaits.
-    A self-contained page (first line `<!-- cf:artifact v1 -->`) and a plugin's have 2 s, and 2 s
+    An older self-contained page (first line `<!-- cf:artifact v1 -->`) and a plugin's have 2 s, and 2 s
     again from the end of each action, up to a minute after the click.
   - `declined`: the user said no: not an error. Button back, at most a muted "Not merged".
   - `cancelled`: the page ended the call itself (its `signal`): show nothing.

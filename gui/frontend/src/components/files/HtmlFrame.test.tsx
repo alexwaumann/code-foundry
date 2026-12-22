@@ -240,7 +240,7 @@ describe("HtmlFrame", () => {
       try {
         const f = withScope(SCOPE);
         fireEvent.load(f.frame);
-        f.says({ type: "cf:here", seq: 1, files: ["/preview/g1/page.html", "/preview/g1/css/a%20b.css", "/cf/theme.css", "/preview/g2/x.js"], theme: false });
+        f.says({ type: "cf:here", seq: 1, files: ["/preview/g1/page.html", "/preview/g1/css/a%20b.css", "/cf/v1/theme.css", "/preview/g2/x.js"], theme: false });
         expect([...watched.keys()]).toEqual(["/Users/me/site/css/a b.css"]);
         // Fetched after the load: watched too.
         f.says({ type: "cf:files", files: ["/preview/g1/page.html", "/preview/g1/css/a%20b.css", "/preview/g1/data/rows.json"], theme: false });
@@ -264,8 +264,8 @@ describe("HtmlFrame", () => {
     it("on its grant's own host, watches the paths there as files under the scope", () => {
       const f = withScope(SCOPE, "http://0123456789abcdef0123456789abcdef.localhost:9246/dist/index.html");
       fireEvent.load(f.frame);
-      f.says({ type: "cf:here", seq: 1, files: ["/dist/index.html", "/assets/index.js", "/cf/theme.css"], theme: true });
-      expect([...watched.keys()].sort()).toEqual(["/Users/me/site/assets/index.js", "/Users/me/site/cf/theme.css"]);
+      f.says({ type: "cf:here", seq: 1, files: ["/dist/index.html", "/assets/index.js", "/cf/v1/theme.css"], theme: true });
+      expect([...watched.keys()].sort()).toEqual(["/Users/me/site/assets/index.js", "/Users/me/site/cf/v1/theme.css"]);
     });
 
     it("watches nothing for a one-file grant (no scope)", () => {

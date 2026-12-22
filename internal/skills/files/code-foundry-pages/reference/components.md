@@ -2,7 +2,7 @@
 
 {{cf.provenance}}
 
-For the code-foundry-pages skill: every export of `@cf/ui` (`/cf/ui.js`), the components the
+For the code-foundry-pages skill: every export of `@cf/ui` (`/cf/v1/ui.js`), the components the
 app draws itself with (shadcn on Radix), and the props worth knowing. A name not on this
 list does not exist: the import fails and the page shows the error. Each also takes
 `className` (Tailwind classes, merged with `cn`) and its HTML element's or Radix part's props.
@@ -81,7 +81,7 @@ import { Archive } from "@cf/icons";
 
 ## Overlays
 
-These draw inside the page's viewer, never over the app: give the page room for a dialog or a long menu with a root `min-h-112` (448px; sizes go in 4px steps, `min-h-96` is 384px). An arbitrary value (`min-h-[420px]`) does nothing without `/cf/tailwind.js`.
+These draw inside the page's viewer, never over the app: give the page room for a dialog or a long menu with a root `min-h-112` (448px; sizes go in 4px steps, `min-h-96` is 384px). An arbitrary value (`min-h-[420px]`) does nothing without `/cf/v1/tailwind.js`.
 
 - `Dialog`: `open` + `onOpenChange`, or a `DialogTrigger` inside it.
 - `DialogTrigger`: what opens it (`asChild` around a `Button`).

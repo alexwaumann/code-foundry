@@ -19,7 +19,7 @@ import (
 //
 // with the live theme's scheme. The scheme matching the frame's own makes WebKit draw the
 // canvas transparent (frame.js keeps it matching when the theme changes), and the property
-// has /cf/theme.css (frame.css) leave html without a background. Never paint html here: a
+// has /cf/v1/theme.css (frame.css) leave html without a background. Never paint html here: a
 // body's background fills the view, as in a browser, only while html has none.
 //
 // Only for the themed frames, which the GUI marks with ThemedParam in the page's URL (a

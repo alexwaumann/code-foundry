@@ -121,8 +121,7 @@ same for every plugin page and trusted HTML file. An empty optional field is lef
 | The other `git.*` reads | One checkout, its diff, files, commits, branches. See `git.md`. |
 | `pr.checks` | `{ repo: "owner/repo", number: 123 }`. Omit both fields to use the linked thread's pull request. Also to watch. |
 
-Every plugin's page has these reads and the commands below, with a backend or without, and so has a
-self-contained file.
+Every plugin's page has these reads and the commands below, with a backend or without.
 
 `reads.md` has the reads of pull requests and repositories, how to watch a value, how to get only the fields you
 show (`select`), and what a failed read means.
@@ -557,7 +556,9 @@ the old one. Give the key of a `useDraft` whose shape changes another name.
 ## Design checks
 
 The host updates CSS variables and `color-scheme` live. Start with
-`--cf-surface`, `--cf-text`, `--cf-text-muted`, `--cf-divider` and `--cf-accent`.
+`--cf-surface`, `--cf-text`, `--cf-text-muted`, `--cf-divider` and `--cf-accent`. The
+code-foundry-help skill's `reference/themes.md` lists every variable a page can rely on; the others
+in the stylesheet are internal and can change.
 You control the CSS. Check contrast in light and dark themes and resize from a
 narrow pane to full screen. Provide keyboard alternatives to dragging and keep
 focus visible. With the macOS app open,

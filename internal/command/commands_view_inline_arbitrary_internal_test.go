@@ -36,7 +36,7 @@ func TestArbitraryClassCheck(t *testing.T) {
 		want bool
 	}{
 		{`<div className="min-h-[420px]">`, true},
-		{`<script src="/cf/tailwind.js"></script><div className="min-h-[420px]">`, false},
+		{`<script src="/cf/v1/tailwind.js"></script><div className="min-h-[420px]">`, false},
 		{`<div className="min-h-112">`, false},
 	} {
 		if got := arbitraryWithoutRuntime(page{text: tt.text}); got != tt.want {

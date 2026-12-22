@@ -171,11 +171,11 @@ document.getElementById("count").addEventListener("click", () => { n++; document
 
 /**
  * The page the scripted thread's "html" state shows inline (mock/thread.ts; docs/notes/
- * inline-html.md): it links /cf/theme.css, paints with the --cf-* slots, and asks for its
+ * inline-html.md): it links /cf/v1/theme.css, paints with the --cf-* slots, and asks for its
  * height with cf:resize, as the skill tells the model to.
  */
 export const INLINE_PAGE_HTML = `<!doctype html>
-<html><head><title>Hello</title><link rel="stylesheet" href="/cf/theme.css">
+<html><head><title>Hello</title><link rel="stylesheet" href="/cf/v1/theme.css">
 <style>
 body{margin:0;padding:20px 24px;background:var(--cf-surface-raised);color:var(--cf-text);font-family:system-ui,sans-serif}
 h1{margin:0 0 4px;font-size:20px} p{margin:0 0 14px;color:var(--cf-text-muted)}
@@ -192,7 +192,7 @@ document.getElementById("wave").addEventListener("click", () => { n++; document.
 const ask = () => parent.postMessage({ type: "cf:resize", height: Math.ceil(document.body.getBoundingClientRect().height) }, "*");
 addEventListener("load", ask);
 new ResizeObserver(ask).observe(document.body);
-// Follows the app's theme live (cf:theme), not only the slots /cf/theme.css had at load,
+// Follows the app's theme live (cf:theme), not only the slots /cf/v1/theme.css had at load,
 // and acks it so the frame keeps the page (and its count) instead of reloading it.
 addEventListener("message", (e) => {
   if (e.data?.type !== "cf:theme") return;
@@ -205,11 +205,11 @@ addEventListener("message", (e) => {
 `;
 
 /**
- * A page that only links /cf/theme.css (no cf:theme listener): a theme switch reloads its
+ * A page that only links /cf/v1/theme.css (no cf:theme listener): a theme switch reloads its
  * frame so it repaints, and its count starts again (docs/notes/inline-html-2-fixes.md).
  */
 export const PLAIN_PAGE_HTML = `<!doctype html>
-<html><head><title>Plain</title><link rel="stylesheet" href="/cf/theme.css">
+<html><head><title>Plain</title><link rel="stylesheet" href="/cf/v1/theme.css">
 <style>body{margin:0;padding:16px 24px;background:var(--cf-surface-raised);color:var(--cf-text);font-family:system-ui,sans-serif}</style></head>
 <body><p id="plain">Stylesheet only</p><button id="tick" type="button">Tick</button>
 <script>
@@ -267,7 +267,7 @@ export const BRIDGE_PAGE_HTML = readFileSync(new URL("./bridge-page.html", impor
  * docs/notes/page-self-check.md): a page check reports both.
  */
 export const CHECK_BROKEN_HTML = `<!doctype html>
-<html><head><title>Broken</title><link rel="stylesheet" href="/cf/theme.css"><script src="/cf/v1/bridge.js"></script></head>
+<html><head><title>Broken</title><link rel="stylesheet" href="/cf/v1/theme.css"><script src="/cf/v1/bridge.js"></script></head>
 <body><p>Threads</p>
 <script>
 cf.ready.then(() => cf.run("thraed.list")).catch(() => {});

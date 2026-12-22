@@ -4,7 +4,7 @@ import { frameReport, grantFiles } from "./frameFiles";
 
 describe("frameReport", () => {
   it.each([
-    ["an answer to a ping", { type: "cf:here", seq: 1, files: ["/preview/g/a.html", 3, "rel.css", "/cf/theme.css"], theme: true }, { files: ["/preview/g/a.html", "/cf/theme.css"], theme: true }],
+    ["an answer to a ping", { type: "cf:here", seq: 1, files: ["/preview/g/a.html", 3, "rel.css", "/cf/v1/theme.css"], theme: true }, { files: ["/preview/g/a.html", "/cf/v1/theme.css"], theme: true }],
     ["files fetched after the load", { type: "cf:files", files: ["/preview/g/x.json"] }, { files: ["/preview/g/x.json"], theme: false }],
     ["an older script's answer, with no list", { type: "cf:here", seq: 1 }, null],
     ["another message", { type: "cf:going", files: [] }, null],
@@ -25,7 +25,7 @@ describe("grantFiles", () => {
     ["an escaped name", ["/preview/g1/a%20b/%23x.js"], ["/s/a b/#x.js"]],
     ["a folder, as its index", ["/preview/g1/sub/"], ["/s/sub/index.html"]],
     ["the page itself, its host's to watch", ["/preview/g1/docs/index.html"], []],
-    ["another grant, the app's routes and the root", ["/preview/g2/docs/style.css", "/cf/theme.css", "/x.css"], []],
+    ["another grant, the app's routes and the root", ["/preview/g2/docs/style.css", "/cf/v1/theme.css", "/x.css"], []],
     ["a path that does not decode or climbs", ["/preview/g1/%E0%A4%A", "/preview/g1/a/%2F/b", "/preview/g1/..%2Fx"], []],
     ["repeats, sorted", ["/preview/g1/b.js", "/preview/g1/a.js", "/preview/g1/b.js"], ["/s/a.js", "/s/b.js"]],
   ])("maps %s", (_name, paths, want) => {
@@ -37,7 +37,7 @@ describe("grantFiles", () => {
     ["a root-absolute stylesheet", ["/assets/index.css"], ["/s/assets/index.css"]],
     ["a folder, as its index", ["/sub/"], ["/s/sub/index.html"]],
     ["the page itself, its host's to watch", ["/docs/index.html"], []],
-    ["a cf/ path, which the folder may have", ["/cf/theme.css"], ["/s/cf/theme.css"]],
+    ["a cf/ path, which the folder may have", ["/cf/v1/theme.css"], ["/s/cf/v1/theme.css"]],
     ["a path like another grant's, which is this one's own", ["/preview/g2/x.css"], ["/s/preview/g2/x.css"]],
     ["a path that does not decode or climbs", ["/%E0%A4%A", "/a/%2F/b", "/..%2Fx"], []],
   ])("maps on the grant's own host %s", (_name, paths, want) => {

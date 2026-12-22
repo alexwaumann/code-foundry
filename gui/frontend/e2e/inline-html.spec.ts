@@ -39,7 +39,7 @@ test("Open loads a page only in its dedicated viewer", async ({ page }) => {
   await expect(doc.locator("#hello")).toHaveText("Hello");
   await doc.locator("#wave").click();
   await expect(doc.locator("#hello")).toHaveText("Hello x1");
-  // The page paints with the published theme (/cf/theme.css), not the frame's white.
+  // The page paints with the published theme (/cf/v1/theme.css), not the frame's white.
   const bg = await doc.locator("body").evaluate((el) => getComputedStyle(el).backgroundColor);
   expect(bg).not.toBe("rgb(255, 255, 255)");
 });

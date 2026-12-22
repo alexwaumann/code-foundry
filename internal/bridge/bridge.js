@@ -541,14 +541,20 @@
     tellFeeds(told);
   }
 
-  // The scheme a page pinned with /cf/theme.css?scheme=light (or dark), or "".
+  // The page's link to the theme's stylesheet, at its address or the one from before there was a
+  // version in it.
+  function themeLink() {
+    return document.querySelector('link[href*="/cf/v1/theme.css"], link[href*="/cf/theme.css"]');
+  }
+
+  // The scheme a page pinned with /cf/v1/theme.css?scheme=light (or dark), or "".
   function pinnedScheme() {
-    var link = document.querySelector('link[href*="/cf/theme.css"]');
+    var link = themeLink();
     var m = /[?&]scheme=(dark|light)\b/.exec(String((link && link.href) || ""));
     return m ? m[1] : "";
   }
 
-  // The new slots on :root, over the stylesheet's, so a page that only links /cf/theme.css
+  // The new slots on :root, over the stylesheet's, so a page that only links /cf/v1/theme.css
   // repaints without the reload a missing ack would cost it. A page pinned to a scheme keeps
   // its stylesheet's slots while the app shows the other (cf.theme still says what it shows).
   function applyTheme(t) {
@@ -571,7 +577,7 @@
       });
     }
     // The stylesheet sets color-scheme with the slots; a page without it keeps its own.
-    if (root && (t.scheme === "dark" || t.scheme === "light") && document.querySelector('link[href*="/cf/theme.css"]')) {
+    if (root && (t.scheme === "dark" || t.scheme === "light") && themeLink()) {
       root.style.colorScheme = t.scheme;
     }
   }

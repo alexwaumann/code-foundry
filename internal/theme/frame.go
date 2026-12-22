@@ -14,7 +14,7 @@ import (
 )
 
 // The frame stylesheet (docs/notes/theme-css-route.md): pages the model writes (inline
-// cards, panel pages, the File tab's HTML preview) link GET /cf/theme.css and paint in the
+// cards, panel pages, the File tab's HTML preview) link GET /cf/v1/theme.css and paint in the
 // user's theme. The GUI
 // resolves the slots (gui/frontend/src/themes/slots.ts) and publishes them
 // (UiService.PublishTheme); the daemon only keeps the last one and writes it out. Nothing
@@ -24,14 +24,20 @@ import (
 // (`bun run themes`) and committed; gui/frontend/themes/frame.test.ts fails on drift.
 
 // FramePrefix is the route the frame handler is mounted on. It serves a closed list of
-// paths (FrameCSSPath, FrameJSONPath) and nothing that takes a path parameter.
+// paths (framePaths) and nothing that takes a path parameter.
 const FramePrefix = "/cf/"
 
-// The frame routes.
+// The frame routes, and the ones from before there was a version in them, which serve the same
+// for good: pages that name them are files on the user's disk (internal/pagelib has the rest).
 const (
-	FrameCSSPath  = FramePrefix + "theme.css"
-	FrameJSONPath = FramePrefix + "theme.json"
+	FrameCSSPath     = FramePrefix + "v1/theme.css"
+	FrameJSONPath    = FramePrefix + "v1/theme.json"
+	OldFrameCSSPath  = FramePrefix + "theme.css"
+	OldFrameJSONPath = FramePrefix + "theme.json"
 )
+
+// framePaths is every path that is served, and whether it is the stylesheet.
+var framePaths = map[string]bool{FrameCSSPath: true, OldFrameCSSPath: true, FrameJSONPath: false, OldFrameJSONPath: false}
 
 // maxVars bounds a published theme before its names are compared with SlotNames.
 const maxVars = 512
@@ -177,7 +183,7 @@ func (l *Live) Current() (Frame, bool) {
 	return l.cur.clone(), true
 }
 
-// CSS is /cf/theme.css: the published theme's slots on :root with its color-scheme, then
+// CSS is /cf/v1/theme.css: the published theme's slots on :root with its color-scheme, then
 // frame.css. Before anything is published, GitHub Dark, and GitHub Light under
 // prefers-color-scheme: light, so a page loaded before the GUI connects still follows
 // the system.
@@ -197,7 +203,7 @@ func (l *Live) CSS() string {
 	return b.String()
 }
 
-// PinnedCSS is /cf/theme.css?scheme=<scheme>, for a page that is always light or always
+// PinnedCSS is /cf/v1/theme.css?scheme=<scheme>, for a page that is always light or always
 // dark (docs/notes/page-library-fixes-a.md): the published theme when it is of that scheme,
 // else that scheme's default, then frame.css. The bridge leaves such a page's slots alone
 // when the app switches to the other scheme.
@@ -226,7 +232,7 @@ func writeRoot(b *strings.Builder, f Frame, indent string) {
 	b.WriteString(indent + "}\n")
 }
 
-// FrameJSON is /cf/theme.json's body: the theme a script should paint with.
+// FrameJSON is /cf/v1/theme.json's body: the theme a script should paint with.
 type FrameJSON struct {
 	Frame
 	// Published is false while the GUI has not published: the frame is GitHub Dark, and
@@ -234,7 +240,7 @@ type FrameJSON struct {
 	Published bool `json:"published"`
 }
 
-// JSON is /cf/theme.json: the published theme, else GitHub Dark with published false.
+// JSON is /cf/v1/theme.json: the published theme, else GitHub Dark with published false.
 func (l *Live) JSON() FrameJSON {
 	if f, ok := l.Current(); ok {
 		return FrameJSON{Frame: f, Published: true}
@@ -242,15 +248,16 @@ func (l *Live) JSON() FrameJSON {
 	return FrameJSON{Frame: DefaultFrame(SchemeDark)}
 }
 
-// FrameHandler serves GET /cf/theme.css (?scheme=dark or light pins it, PinnedCSS) and
-// /cf/theme.json from live; any other path under
+// FrameHandler serves GET /cf/v1/theme.css (?scheme=dark or light pins it, PinnedCSS) and
+// /cf/v1/theme.json from live, at their old addresses too; any other path under
 // /cf/ is 404. It needs no credential (an <iframe>'s stylesheet link sends no header) and
 // reveals only colours. Never cached (a theme change must reach the next load), any origin
 // (the pages it paints may be opaque-origin and may fetch the JSON).
 func FrameHandler(live *Live) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Access-Control-Allow-Origin", "*")
-		if r.URL.Path != FrameCSSPath && r.URL.Path != FrameJSONPath {
+		css, ok := framePaths[r.URL.Path]
+		if !ok {
 			http.NotFound(w, r)
 			return
 		}
@@ -262,13 +269,13 @@ func FrameHandler(live *Live) http.Handler {
 		h := w.Header()
 		h.Set("Cache-Control", "no-store")
 		h.Set("X-Content-Type-Options", "nosniff")
-		if r.URL.Path == FrameCSSPath {
+		if css {
 			h.Set("Content-Type", "text/css; charset=utf-8")
-			css := live.CSS()
+			sheet := live.CSS()
 			if s := r.URL.Query().Get("scheme"); s == SchemeDark || s == SchemeLight {
-				css = live.PinnedCSS(s)
+				sheet = live.PinnedCSS(s)
 			}
-			_, _ = w.Write([]byte(css))
+			_, _ = w.Write([]byte(sheet))
 			return
 		}
 		body, err := json.Marshal(live.JSON())

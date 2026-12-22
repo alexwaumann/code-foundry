@@ -2,22 +2,28 @@
  * view.inline's static page checks, as the daemon runs them on the page it showed
  * (internal/command commands_view_inline.go pageChecks and pageListChecks, with
  * commands_view_inline_arbitrary.go, _classes.go, _actions.go and _scan.go): what a page the model wrote
- * misses or gets wrong, said back at once. The class set is read from the /cf/ui.css the
+ * misses or gets wrong, said back at once. The class set is read from the /cf/v1/ui.css the
  * daemon serves (internal/pagelib/dist), as pagelib.UIClass reads it.
  */
 import { readFileSync } from "node:fs";
 import { pageOperations } from "../src/api/pageOperations";
 
-const THEME_CSS = "/cf/theme.css";
+const THEME_CSS = "/cf/v1/theme.css";
 const BRIDGE = "/cf/v1/bridge.js";
 const OLD_BRIDGE = "/cf/bridge.js";
-const JSX = "/cf/jsx.js";
-const TAILWIND = "/cf/tailwind.js";
-const UI_CSS = "/cf/ui.css";
+const JSX = "/cf/v1/jsx.js";
+const TAILWIND = "/cf/v1/tailwind.js";
+const UI_CSS = "/cf/v1/ui.css";
+
+/** pagelib.Names: a document names a file by its address, the one with the version or the one from before it. */
+const names = (text: string, path: string) => text.includes(path) || text.includes(path.replace("/cf/v1/", "/cf/"));
+/** pagelib.Unversioned: the addresses without a version that a document names, the bridge's apart. */
+const unversioned = (text: string) =>
+  [...new Set(text.match(/\/cf\/(?:(?:jsx|tailwind|ui|icons|react|react-dom|react-dom-client|jsx-runtime)\.js|(?:ui|theme)\.css|theme\.json)\b/g) ?? [])].sort();
 
 export const WARN_NO_THEME_CSS =
-  "page does not link /cf/theme.css, so it will not follow the user's theme; add " +
-  `<link rel="stylesheet" href="/cf/theme.css"> and use --cf-* variables (--cf-surface, --cf-text, ` +
+  "page does not link /cf/v1/theme.css, so it will not follow the user's theme; add " +
+  `<link rel="stylesheet" href="/cf/v1/theme.css"> and use --cf-* variables (--cf-surface, --cf-text, ` +
   "--cf-text-muted, --cf-accent, --cf-border, …), not fixed colors or prefers-color-scheme";
 export const WARN_NO_RESIZE =
   `page does not load ${BRIDGE}; for app integration add ` +
@@ -40,21 +46,21 @@ const WARN_CONFIRM = "page calls confirm(): the app asks the user in its own dia
 const WARN_RESERVED_ARG = "page passes yes or force to cf.run: leave them out; the app's dialog asks the user when a " + "verb needs it (yes is refused)";
 const WARN_NO_JSX_LOADER =
   "page has text/tsx, text/jsx or text/babel scripts, or imports react, @cf/ui or @cf/icons, " +
-  "but does not load /cf/jsx.js, so none of it runs; add " +
-  `<script src="/cf/jsx.js"></script>` +
+  "but does not load /cf/v1/jsx.js, so none of it runs; add " +
+  `<script src="/cf/v1/jsx.js"></script>` +
   " in <head>, " +
   'before any module script, and put the code in <script type="text/tsx">';
-const WARN_NO_UI_CSS = "page imports @cf/ui but does not link /cf/ui.css, so the components are unstyled; add " + `<link rel="stylesheet" href="/cf/ui.css">` + " after /cf/theme.css";
-const WARN_CDN = "page loads React, Babel or Tailwind from the internet: use the app's own, /cf/jsx.js (React, @cf/ui, " + "@cf/icons, TSX) and /cf/tailwind.js, which work offline and match the app";
+const WARN_NO_UI_CSS = "page imports @cf/ui but does not link /cf/v1/ui.css, so the components are unstyled; add " + `<link rel="stylesheet" href="/cf/v1/ui.css">` + " after /cf/v1/theme.css";
+const WARN_CDN = "page loads React, Babel or Tailwind from the internet: use the app's own, /cf/v1/jsx.js (React, @cf/ui, " + "@cf/icons, TSX) and /cf/v1/tailwind.js, which work offline and match the app";
 const WARN_ARBITRARY_CLASS =
-  "page uses Tailwind arbitrary values (classes like min-h-[420px]) without /cf/tailwind.js, and " +
-  "/cf/ui.css has none, so they do nothing; use the scale (sizes go in 4px steps: min-h-112 is 448px, max-h-96 is 384px), " +
-  `a style attribute, or add <script src="/cf/tailwind.js"></script>`;
+  "page uses Tailwind arbitrary values (classes like min-h-[420px]) without /cf/v1/tailwind.js, and " +
+  "/cf/v1/ui.css has none, so they do nothing; use the scale (sizes go in 4px steps: min-h-112 is 448px, max-h-96 is 384px), " +
+  `a style attribute, or add <script src="/cf/v1/tailwind.js"></script>`;
 const WARN_UNKNOWN_CLASS =
-  "page uses classes /cf/ui.css does not have, so they do nothing: %s. /cf/ui.css is a fixed set, " +
+  "page uses classes /cf/v1/ui.css does not have, so they do nothing: %s. /cf/v1/ui.css is a fixed set, " +
   "not all of Tailwind: layout, spacing, sizes on the 4px scale, the type roles, rounded-*, the cf colors " +
   "(bg-, text-, border- and hover:bg-cf-surface-raised, text-cf-text-muted, bg-cf-error-surface…); use one of those, " +
-  `a style attribute or a rule in the page's own <style>, or add <script src="/cf/tailwind.js"></script> for any utility`;
+  `a style attribute or a rule in the page's own <style>, or add <script src="/cf/v1/tailwind.js"></script> for any utility`;
 const WARN_SELF_CONTAINED_CALLS =
   "page starts with <!-- cf:artifact v1 --> and uses cf.run, cf.on, cf.ready, cf.storage or cf.thread, which a " +
   `self-contained page does not have: its cf has read, watch, invoke and fetch. Use those, or leave out that first line and load ${BRIDGE}`;
@@ -63,6 +69,13 @@ const WARN_SELF_CONTAINED_TSX =
   'self-contained page: write the code as JavaScript in <script type="module">, with createElement';
 const WARN_SELF_CONTAINED_UI_CSS =
   "page imports @cf/ui but does not link its stylesheet, so the components are unstyled; add " + `<link rel="stylesheet" href="cf-sdk://v1/ui.css">`;
+/** refusedArtifact: why a new self-contained page is not shown, and what to write instead. */
+const REFUSED_ARTIFACT =
+  "Code Foundry takes no new self-contained pages (those that exist still work). Leave out that first line and write an ordinary page: " +
+  `<script src="${BRIDGE}"></script> in <head> gives window.cf with the same read, watch, invoke and fetch; link ${THEME_CSS} and then ${UI_CSS}` +
+  ` for the app's look, in place of cf-sdk://v1/ui.css; ${JSX} runs React and @cf/ui in <script type="text/tsx"> (the code-foundry-pages skill has the skeletons)`;
+const WARN_UNVERSIONED =
+  `page names addresses from before there was a version in them: %s. They keep working, as v1; in a page you write, use the ones with it, such as ${JSX}`;
 const WARN_UNKNOWN_ACTION =
   "page calls actions in a way that always fails: %s. The code-foundry-pages skill's reference/verbs.md has " +
   "what goes through cf.invoke and what through cf.run, with their arguments";
@@ -85,7 +98,7 @@ const reservedArg = /cf\.run\(\s*[^,)]+,\s*\{(?:[^}]*?[,\s])?(?:"(?:yes|force)"|
 const timerCall = /\bset(Interval|Timeout)\s*\(/g;
 const jsxScript = /<script[^>]*\btype\s*=\s*["']?text\/(tsx|jsx|babel)\b/i;
 const libImport = /\bfrom\s*["'](react|react-dom|react-dom\/client|@cf\/ui|@cf\/icons)["']/;
-const uiImport = /["'](@cf\/ui|\/cf\/ui\.js)["']/;
+const uiImport = /["'](@cf\/ui|\/cf\/(?:v1\/)?ui\.js)["']/;
 const cdnLib = /src\s*=\s*["']https?:\/\/[^"']*(react|babel|tailwind)/i;
 const selfContained = /^\uFEFF?[ \t\r\n]*<!-- cf:artifact( v1)? -->/;
 const plainCall = /\b([A-Za-z_$][\w$]*)\s*\(/g;
@@ -236,7 +249,7 @@ function pollsCfRun(text: string): boolean {
   return false;
 }
 
-const appPage = (text: string) => bridgeCall.test(text) || uiImport.test(text) || text.includes(UI_CSS) || text.includes("var(--cf-");
+const appPage = (text: string) => bridgeCall.test(text) || uiImport.test(text) || names(text, UI_CSS) || text.includes("var(--cf-");
 
 const classAttr = /\bclass(?:Name)?\s*=\s*(?:"([^"]*)"|'([^']*)'|\{\s*(?:cn\()?["'`]([^"'`]*))/g;
 
@@ -391,7 +404,7 @@ function pageClasses(text: string): string[] {
 }
 
 function unknownClasses(p: Page): string[] {
-  if (!p.text.includes(UI_CSS) || p.text.includes(TAILWIND)) return [];
+  if (!names(p.text, UI_CSS) || names(p.text, TAILWIND)) return [];
   const own = cssClasses(p.text);
   for (const m of p.text.matchAll(hookClass)) for (const c of fields(m[1] ?? "")) own.add(c);
   const out: string[] = [];
@@ -472,14 +485,14 @@ function skipSpace(s: string, from: number): number {
 }
 
 const pageChecks: [string, (p: Page) => boolean][] = [
-  [WARN_NO_THEME_CSS, (p) => p.app && !p.self && !p.text.includes(THEME_CSS)],
+  [WARN_NO_THEME_CSS, (p) => p.app && !p.self && !names(p.text, THEME_CSS)],
   [WARN_NO_RESIZE, (p) => !p.hasBridge && !p.self && !p.text.includes("cf:resize") && !bridgeCall.test(p.text)],
   [WARN_NO_BRIDGE, (p) => !p.hasBridge && !p.self && bridgeCall.test(p.text)],
   [WARN_SELF_CONTAINED_CALLS, (p) => p.self && scriptCall.test(p.text)],
   [`page loads ${OLD_BRIDGE}: ${EARLIER_BRIDGE}`, (p) => p.earlier],
   [`page starts with <!-- cf:artifact -->: ${EARLIER_ARTIFACT}`, (p) => p.earlierSelf],
-  [WARN_NO_JSX_LOADER, (p) => !p.self && !p.text.includes(JSX) && (jsxScript.test(p.text) || (libImport.test(p.text) && !p.text.includes('type="importmap"')))],
-  [WARN_NO_UI_CSS, (p) => uiImport.test(p.text) && !p.self && !p.text.includes(UI_CSS)],
+  [WARN_NO_JSX_LOADER, (p) => !p.self && !names(p.text, JSX) && (jsxScript.test(p.text) || (libImport.test(p.text) && !p.text.includes('type="importmap"')))],
+  [WARN_NO_UI_CSS, (p) => uiImport.test(p.text) && !p.self && !names(p.text, UI_CSS)],
   [WARN_SELF_CONTAINED_TSX, (p) => p.self && jsxScript.test(p.text) && !cdnLib.test(p.text)],
   [WARN_SELF_CONTAINED_UI_CSS, (p) => p.self && uiImport.test(p.text) && !p.text.includes("cf-sdk://v1/ui.css")],
   [WARN_CDN, (p) => cdnLib.test(p.text) && !p.self],
@@ -487,7 +500,7 @@ const pageChecks: [string, (p: Page) => boolean][] = [
   [WARN_CONFIRM, (p) => confirmCall.test(p.text)],
   [WARN_RESERVED_ARG, (p) => reservedArg.test(p.text)],
   // commands_view_inline_arbitrary.go's init appends it.
-  [WARN_ARBITRARY_CLASS, (p) => !p.self && !p.text.includes(TAILWIND) && firstArbitraryClass(p.text) !== ""],
+  [WARN_ARBITRARY_CLASS, (p) => !p.self && !names(p.text, TAILWIND) && firstArbitraryClass(p.text) !== ""],
 ];
 
 /** pageOf, with bridge.Loads and page.SelfContained. */
@@ -502,18 +515,23 @@ function pageOf(text: string): Page {
   };
 }
 
+/** refuseSelfContained's words: a page that starts as a self-contained one where it may not (MockPages.takesSelfContained), else "". */
+export function refusedSelfContained(path: string, text: string, takes: boolean): string {
+  return !takes && selfContained.test(text) ? `${path} starts with <!-- cf:artifact -->: ${REFUSED_ARTIFACT}` : "";
+}
+
 /** OtherContract: what a page's document has of another one than this app's, as problems of a page check. */
-export function otherContract(text: string) {
+export function otherContract(text: string, takesSelfContained: boolean) {
   const p = pageOf(text);
+  const refused = p.self && !takesSelfContained;
   const found = [
-    ...(p.earlier ? [[OLD_BRIDGE, EARLIER_BRIDGE] as const] : []),
-    ...(p.earlierSelf ? [["<!-- cf:artifact -->", EARLIER_ARTIFACT] as const] : []),
-    ...removedCalls.filter(([use]) => use.test(text)).map(([, name, instead]) => [name, `it is gone: ${instead}`] as const),
+    ...p.unsupported.map((call) => [call, "unsupported", UNSUPPORTED_BRIDGE] as const),
+    ...(p.earlier ? [[OLD_BRIDGE, "outdated", EARLIER_BRIDGE] as const] : []),
+    ...(refused ? [["<!-- cf:artifact -->", "unsupported", REFUSED_ARTIFACT] as const] : []),
+    ...(p.earlierSelf && !refused ? [["<!-- cf:artifact -->", "outdated", EARLIER_ARTIFACT] as const] : []),
+    ...removedCalls.filter(([use]) => use.test(text)).map(([, name, instead]) => [name, "outdated", `it is gone: ${instead}`] as const),
   ];
-  return [
-    ...p.unsupported.map((call) => ({ kind: "bridge", call, code: "unsupported", message: UNSUPPORTED_BRIDGE, where: "", count: 1 })),
-    ...found.map(([call, message]) => ({ kind: "bridge", call, code: "outdated", message, where: "", count: 1 })),
-  ];
+  return found.map(([call, code, message]) => ({ kind: "bridge", call, code, message, where: "", count: 1 }));
 }
 
 /** pageWarnings over a page's text: pageChecks' warnings in order, then pageListChecks' in the order of Go's files. */
@@ -521,6 +539,8 @@ export function pageWarnings(text: string): string[] {
   const p = pageOf(text);
   const out = pageChecks.filter(([, warn]) => warn(p)).map(([w]) => w);
   if (p.unsupported.length > 0) out.push(WARN_UNSUPPORTED_BRIDGE.replace("%s", p.unsupported.join(", ")));
+  const old = unversioned(text);
+  if (old.length > 0) out.push(WARN_UNVERSIONED.replace("%s", old.join(", ")));
   const gone = removedCalls.filter(([use]) => use.test(text)).map(([, name, instead]) => `${name} (${instead})`);
   if (gone.length > 0) out.push(WARN_REMOVED_CALLS.replace("%s", gone.join(", ")));
   const actions = unknownActions(p);
@@ -619,7 +639,7 @@ export function formatPageCheck(res: CheckedPage, shotPath: string): string {
     b += `\n- ${clipProblem(problemText(p)).replaceAll("\n", "\n  ")}`;
     if (p.count > 1) b += ` (${String(p.count)} times)`;
   }
-  if (r.loader === "running") b += "\nthe TSX loader (/cf/jsx.js) had not finished its scripts";
+  if (r.loader === "running") b += "\nthe TSX loader (/cf/v1/jsx.js) had not finished its scripts";
   if (!r.settled && r.failure === "") {
     b += `\nstill busy when the check stopped at ${settle}`;
     if (r.busy > 0) b += `: ${plural(r.busy, "call")} waiting`;

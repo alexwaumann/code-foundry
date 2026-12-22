@@ -10,7 +10,7 @@ notifications, skills and updates in `app.md`. All of them are there for
 arguments, fields and codes.
 
 These two calls have the same names, arguments and results in every page that has them:
-`cfView.read` and `cfView.watch` in a plugin's page and a self-contained file,
+`cfView.read` and `cfView.watch` in a plugin's page,
 `cf.read` and `cf.watch` there too and in every page with `/cf/v1/bridge.js` (the
 code-foundry-pages skill).
 
@@ -274,7 +274,7 @@ app may have more: treat one you do not know as `failed`.
 | `timeout` | No answer in time. What an action started may still happen. | Show `error`. A watch tries again by itself. Never repeat an action by yourself. |
 | `cancelled` | The page ended the call (its `signal`). | Nothing. |
 | `declined` | The user was asked and said no. | Not an error: put the button back. Do not ask again by yourself. |
-| `gesture` | An action without a click or key press in the page just before: 2 seconds in a plugin's page and a self-contained file, or 2 after the last action it started ([the rule](pages.md#reading-and-changing-application-data)), and 5 in a page with `/cf/v1/bridge.js`. | Start it from the click, before slow awaits. |
+| `gesture` | An action without a click or key press in the page just before: 2 seconds in a plugin's page, or 2 after the last action it started ([the rule](pages.md#reading-and-changing-application-data)), and 5 in a page with `/cf/v1/bridge.js`. | Start it from the click, before slow awaits. |
 | `untrusted` | The user does not trust the page, or not any more. | Nothing to do: the app shows how to trust it. |
 | `failed` | Anything else. | Show `error`, and a watch's `data` with it. |
 

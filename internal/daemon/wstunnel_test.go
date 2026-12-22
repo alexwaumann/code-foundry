@@ -342,11 +342,11 @@ func TestTunnelPathsReachNothingElse(t *testing.T) {
 		{"POST without an upgrade", http.MethodPost, stream, http.StatusUpgradeRequired},
 		{"unary", http.MethodPost, "/stream" + wstunneltest.Unary, http.StatusNotFound},
 		{"preview under the prefix", http.MethodGet, "/stream/preview/grant/index.html", http.StatusNotFound},
-		{"theme under the prefix", http.MethodGet, "/stream/cf/theme.css", http.StatusNotFound},
+		{"theme under the prefix", http.MethodGet, "/stream/cf/v1/theme.css", http.StatusNotFound},
 		// ServeMux redirects to the cleaned path, which only names it; a socket does not follow.
 		{"dot segments", http.MethodGet, "/stream/../preview/grant/index.html", http.StatusTemporaryRedirect},
-		{"encoded dot segments", http.MethodGet, "/stream/%2e%2e/cf/theme.css", http.StatusNotFound},
-		{"doubled slash", http.MethodGet, "/stream//cf/theme.css", http.StatusTemporaryRedirect},
+		{"encoded dot segments", http.MethodGet, "/stream/%2e%2e/cf/v1/theme.css", http.StatusNotFound},
+		{"doubled slash", http.MethodGet, "/stream//cf/v1/theme.css", http.StatusTemporaryRedirect},
 		{"no trailing slash", http.MethodGet, "/stream", http.StatusTemporaryRedirect},
 	}
 	for _, tc := range tests {

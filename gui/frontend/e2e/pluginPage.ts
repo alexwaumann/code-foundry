@@ -145,19 +145,19 @@ function theme(id: string) {
 /** Opens a frontend-only plugin's page from its folder in the repository. Its draft survives `page.reload()`. */
 export async function openPluginPage(page: Page, entry: string, themeId: string): Promise<void> {
   const dir = path.dirname(repo(entry));
-  const imports = Object.fromEntries(Object.entries(MODULES).map(([name, file]) => [name, `/cf/${file}.js`]));
+  const imports = Object.fromEntries(Object.entries(MODULES).map(([name, file]) => [name, `/cf/v1/${file}.js`]));
   const head = `<script type="importmap">${JSON.stringify({ imports })}</script><script>(${host.toString()})(${JSON.stringify(theme(themeId))})</script><script>${["internal/bridge/calls.js", "internal/preview/find.js", "gui/frontend/src/components/plugin/pageClient.js"].map((file) => readFileSync(repo(file), "utf8")).join("")}</script>`;
   await page.route("**/cf/**", (route) => {
     const { pathname } = new URL(route.request().url());
     const file = pagelibRoute(pathname);
     // The app puts the theme's base in front of the stylesheet (internal/pagelib/plugin.go).
-    if (file && pathname === "/cf/ui.css") return route.fulfill({ contentType: file.type, body: readFileSync(repo("internal/theme/frame.css"), "utf8") + file.body.toString() });
+    if (file && pathname === "/cf/v1/ui.css") return route.fulfill({ contentType: file.type, body: readFileSync(repo("internal/theme/frame.css"), "utf8") + file.body.toString() });
     return file ? route.fulfill({ contentType: file.type, body: file.body }) : route.fulfill({ status: 404 });
   });
   await page.route("**/plugin-page/**", (route) => {
     const file = new URL(route.request().url()).pathname.split("/plugin-page/")[1] ?? "";
     const body = readFileSync(path.join(dir, file));
-    const html = `<!doctype html>${head}${body.toString().replace("<!doctype html>", "").replaceAll("cf-sdk://v1/", "/cf/")}`;
+    const html = `<!doctype html>${head}${body.toString().replace("<!doctype html>", "").replaceAll("cf-sdk://v1/", "/cf/v1/")}`;
     return route.fulfill({ contentType: TYPES[path.extname(file)] ?? "text/plain", body: file.endsWith(".html") ? html : body });
   });
   await page.goto(`/plugin-page/${path.basename(entry)}`);

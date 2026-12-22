@@ -21,7 +21,7 @@ import (
 // height one; nothing is sent when the check fails.
 func TestPanelPage(t *testing.T) {
 	inThread := command.Context{ActiveThreadID: "s-aaaaaaaaaaa1"}
-	const bridged = `<link rel="stylesheet" href="/cf/theme.css"><script src="/cf/v1/bridge.js"></script>`
+	const bridged = `<link rel="stylesheet" href="/cf/v1/theme.css"><script src="/cf/v1/bridge.js"></script>`
 	page := func(path, contents string) *commandtest.Files {
 		return &commandtest.Files{Files: []string{path}, Contents: map[string]string{path: contents}}
 	}
@@ -54,7 +54,7 @@ func TestPanelPage(t *testing.T) {
 		{name: "no window open", args: map[string]string{"path": "/wt/welcome.html"}, files: page("/wt/welcome.html", bridged), noWindow: true,
 			wantParams: map[string]string{"path": "/wt/welcome.html", "project": "r1", "base": "/wt", "page": "1"}, wantMsg: "opened tab t-n1 beside thread s-aaaaaaaaaaa1; no app window is open"},
 		{name: "cf.* without the bridge warns", args: map[string]string{"path": "/wt/p.html"},
-			files:      page("/wt/p.html", `<link rel="stylesheet" href="/cf/theme.css"><script>cf.run("thread.get")</script>`),
+			files:      page("/wt/p.html", `<link rel="stylesheet" href="/cf/v1/theme.css"><script>cf.run("thread.get")</script>`),
 			wantParams: map[string]string{"path": "/wt/p.html", "project": "r1", "base": "/wt", "page": "1"}, wantMsg: "opened tab t-n1 beside thread s-aaaaaaaaaaa1; windows=1",
 			wantWarnings: []string{command.WarnNoBridge}},
 		{name: "no bridge, no card height to warn about", args: map[string]string{"path": "/wt/plain.html"}, files: page("/wt/plain.html", "<p>hi</p>"),

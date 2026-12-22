@@ -1,5 +1,5 @@
 /**
- * /cf/ui.js (`@cf/ui`, docs/notes/page-library.md): every component in components/ui as the
+ * /cf/v1/ui.js (`@cf/ui`, docs/notes/page-library.md): every component in components/ui as the
  * app has it (components/ui/sonner.tsx brings sonner's toast, the Toaster's other half), plus
  * cn. ui.test.ts fails when a component file is missing here; the pages skill's
  * reference/components.md names every export (internal/skills/pages_test.go, against

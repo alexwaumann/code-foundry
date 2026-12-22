@@ -21,7 +21,7 @@ const (
 	// Contract is the number of the contract that a page is written for, which is in the address
 	// of the script that it loads: what a call takes and gives cannot be told from the call.
 	Contract = 1
-	// Path is the route of the script, on the pages listener beside /cf/theme.css.
+	// Path is the route of the script, on the pages listener beside /cf/v1/theme.css.
 	Path = "/cf/v1/bridge.js"
 	// OldPath is the address from before there was a number in it. A page that loads it gets the
 	// script of today, which says so to the app, and the app tells the user.

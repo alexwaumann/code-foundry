@@ -112,6 +112,9 @@ func (d ViewDeps) pageCheck(ctx context.Context, t *v1.Thread, a Args) (map[stri
 			"move it to your pages directory ($%s) or elsewhere under home, or show it without the bridge with view.open.file",
 			a.Path("path"), paths.EnvPages)
 	}
+	if err := d.refuseSelfContained(ctx, t.GetWorktreePath(), a.Path("path")); err != nil {
+		return nil, err
+	}
 	params["page"] = "1"
 	title, err := diffText(a, "title", maxDiffTitle)
 	if err != nil {

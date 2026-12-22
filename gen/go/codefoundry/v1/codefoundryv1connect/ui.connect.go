@@ -53,13 +53,13 @@ type UiServiceClient interface {
 	// WatchIntents is held open by the GUI. Intents are fan-out: every watcher gets each.
 	WatchIntents(context.Context, *connect.Request[v1.WatchIntentsRequest]) (*connect.ServerStreamForClient[v1.UiIntent], error)
 	// PublishTheme records the GUI's active theme and its resolved slots, so pages the model
-	// writes can paint in it: the loopback listener serves it as GET /cf/theme.css and
-	// /cf/theme.json (docs/notes/theme-css-route.md). The GUI calls it on connect and on
+	// writes can paint in it: the loopback listener serves it as GET /cf/v1/theme.css and
+	// /cf/v1/theme.json (docs/notes/theme-css-route.md). The GUI calls it on connect and on
 	// every theme change. One per daemon, in memory: with several windows the last writer
 	// wins (the theme is one per user). InvalidArgument for a bad id, scheme, name or value.
 	PublishTheme(context.Context, *connect.Request[v1.PublishThemeRequest]) (*connect.Response[v1.PublishThemeResponse], error)
 	// GetTheme is the theme as last published, for a window that does not run the theme
-	// engine (the dictation overlay): the same answer as /cf/theme.json, on the API listener.
+	// engine (the dictation overlay): the same answer as /cf/v1/theme.json, on the API listener.
 	// Before the first publish it is GitHub Dark with published false.
 	GetTheme(context.Context, *connect.Request[v1.GetThemeRequest]) (*connect.Response[v1.GetThemeResponse], error)
 	// PublishThemeReport records the GUI's contrast report on the user's themes
@@ -176,13 +176,13 @@ type UiServiceHandler interface {
 	// WatchIntents is held open by the GUI. Intents are fan-out: every watcher gets each.
 	WatchIntents(context.Context, *connect.Request[v1.WatchIntentsRequest], *connect.ServerStream[v1.UiIntent]) error
 	// PublishTheme records the GUI's active theme and its resolved slots, so pages the model
-	// writes can paint in it: the loopback listener serves it as GET /cf/theme.css and
-	// /cf/theme.json (docs/notes/theme-css-route.md). The GUI calls it on connect and on
+	// writes can paint in it: the loopback listener serves it as GET /cf/v1/theme.css and
+	// /cf/v1/theme.json (docs/notes/theme-css-route.md). The GUI calls it on connect and on
 	// every theme change. One per daemon, in memory: with several windows the last writer
 	// wins (the theme is one per user). InvalidArgument for a bad id, scheme, name or value.
 	PublishTheme(context.Context, *connect.Request[v1.PublishThemeRequest]) (*connect.Response[v1.PublishThemeResponse], error)
 	// GetTheme is the theme as last published, for a window that does not run the theme
-	// engine (the dictation overlay): the same answer as /cf/theme.json, on the API listener.
+	// engine (the dictation overlay): the same answer as /cf/v1/theme.json, on the API listener.
 	// Before the first publish it is GitHub Dark with published false.
 	GetTheme(context.Context, *connect.Request[v1.GetThemeRequest]) (*connect.Response[v1.GetThemeResponse], error)
 	// PublishThemeReport records the GUI's contrast report on the user's themes

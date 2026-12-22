@@ -1,5 +1,5 @@
 /**
- * What /cf/jsx.js (src/pagelib/jsx.ts) reads in a page's script with Sucrase's own tokenizer
+ * What /cf/v1/jsx.js (src/pagelib/jsx.ts) reads in a page's script with Sucrase's own tokenizer
  * (the one its transform runs, so jsx.js carries no second parser): the import specifiers to
  * make absolute, JSX tags that close the wrong element (Sucrase compiles `<b>…</div>`
  * without a word), and the source line an error points at, numbered as in the .html file.

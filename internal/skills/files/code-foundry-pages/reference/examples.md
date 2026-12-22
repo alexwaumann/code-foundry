@@ -25,10 +25,10 @@ list updates.
 ```html
 <!doctype html>
 <meta charset="utf-8">
-<link rel="stylesheet" href="/cf/theme.css">
-<link rel="stylesheet" href="/cf/ui.css">
+<link rel="stylesheet" href="/cf/v1/theme.css">
+<link rel="stylesheet" href="/cf/v1/ui.css">
 <script src="/cf/v1/bridge.js"></script>
-<script src="/cf/jsx.js"></script>
+<script src="/cf/v1/jsx.js"></script>
 <body class="text-body">
 <div id="root"></div>
 <script type="text/tsx">
@@ -117,7 +117,7 @@ A single number that follows the app needs no React: plain DOM and the theme's c
 ```html
 <!doctype html>
 <meta charset="utf-8">
-<link rel="stylesheet" href="/cf/theme.css">
+<link rel="stylesheet" href="/cf/v1/theme.css">
 <script src="/cf/v1/bridge.js"></script>
 <body class="text-body">
 <p class="text-overline">Ready to merge</p>
@@ -145,7 +145,7 @@ made the first time, which is a success, not an error.
 ```html
 <!doctype html>
 <meta charset="utf-8">
-<link rel="stylesheet" href="/cf/theme.css">
+<link rel="stylesheet" href="/cf/v1/theme.css">
 <script src="/cf/v1/bridge.js"></script>
 <style>
   body { margin: 0; padding: 12px; }
@@ -197,7 +197,7 @@ company APIs do not). Linear's GraphQL API takes a personal API key in `Authoriz
 ```html
 <!doctype html>
 <meta charset="utf-8">
-<link rel="stylesheet" href="/cf/theme.css">
+<link rel="stylesheet" href="/cf/v1/theme.css">
 <script src="/cf/v1/bridge.js"></script>
 <style>
   body { margin: 0; padding: 12px; }

@@ -82,6 +82,9 @@ type ViewDeps struct {
 	// (docs/notes/page-ownership-daemon.md); view.inline's ShowHtml records its own. Nil:
 	// not recorded.
 	PageShown func(ctx context.Context, threadID, path string)
+	// TakesSelfContained says whether the page at an absolute path may be a self-contained one: one
+	// from before new ones were refused. An error is a path that is no page. Nil: every page may.
+	TakesSelfContained func(ctx context.Context, path string) (bool, error)
 	// PagesRoot is the directory the threads' pages directories are in (paths.Pages):
 	// view.open.page takes a page there even when it is outside home (a CODE_FOUNDRY_HOME
 	// beside the user's, as the page store does). Empty: home only.

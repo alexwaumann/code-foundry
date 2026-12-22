@@ -21,7 +21,7 @@ export async function nativePages(page: Page, files: Readonly<Record<string, str
   await page.route(`${PACKAGE}/**`, (route) => {
     const { pathname } = new URL(route.request().url());
     const body = files[pathname.slice(1)];
-    return route.fulfill(body === undefined ? { status: 404 } : { contentType: TYPES[pathname.split(".").at(-1) ?? ""] ?? "text/plain", headers: { "Access-Control-Allow-Origin": "*" }, body: body.replaceAll("cf-sdk://v1/", `${SDK}/cf/`) });
+    return route.fulfill(body === undefined ? { status: 404 } : { contentType: TYPES[pathname.split(".").at(-1) ?? ""] ?? "text/plain", headers: { "Access-Control-Allow-Origin": "*" }, body: body.replaceAll("cf-sdk://v1/", `${SDK}/cf/v1/`) });
   });
   await page.addInitScript(([modules, files]) => {
     if (window.top !== window) return;
@@ -81,6 +81,6 @@ export async function nativePages(page: Page, files: Readonly<Record<string, str
       }
     };
     shown.webkit = { ...shown.webkit, messageHandlers: { ...shown.webkit?.messageHandlers, pageViews: { postMessage } } };
-  }, [`${SDK}/cf/`, `${PACKAGE}/`] as const);
+  }, [`${SDK}/cf/v1/`, `${PACKAGE}/`] as const);
   return { documents: () => page.evaluate(() => (window as unknown as { __pages: number }).__pages) };
 }

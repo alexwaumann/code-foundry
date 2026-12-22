@@ -117,7 +117,7 @@ function etagOf(body: string | Uint8Array): string {
 /** The /cf/ routes: the bridge and the page library revalidated by ETag, the theme never cached. */
 function cfRoute(req: IncomingMessage, res: ServerResponse, url: URL): void {
   const cors = { "Access-Control-Allow-Origin": "*" };
-  const theme = url.pathname === "/cf/theme.css" || url.pathname === "/cf/theme.json";
+  const theme = /^\/cf\/(v1\/)?theme\.(css|json)$/.test(url.pathname);
   const lib = bridgeRoute(url.pathname) ?? pagelibRoute(url.pathname);
   // theme.FramePrefix ("/cf/") takes every other /cf/ path, and answers 404 with CORS.
   if (!theme && !lib) {

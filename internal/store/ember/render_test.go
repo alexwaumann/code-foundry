@@ -243,7 +243,7 @@ func TestPrefixAndSystemPrompt(t *testing.T) {
 	// the last text is the reply and must stand alone; view.inline shows a page; Ember
 	// edits files only for a piece the user explicitly tells it to do itself.
 	for _, w := range []string{"The user sees only your turn's last text", "the reply must stand alone",
-		"`code-foundry view.inline <path>`", "/cf/theme.css", "the text before a pending question is what shows",
+		"`code-foundry view.inline <path>`", "/cf/v1/theme.css", "the text before a pending question is what shows",
 		"On your own initiative, never edit", "explicitly tells you to do a piece yourself", "say so in your reply"} {
 		if !strings.Contains(Rules(), w) {
 			t.Errorf("rules.md lacks %q", w)

@@ -21,7 +21,7 @@ func TestViewInline(t *testing.T) {
 	inThread := command.Context{ActiveThreadID: "s-aaaaaaaaaaa1"}
 	named := richThread()
 	named.Name = "Usage week"
-	good := `<link rel="stylesheet" href="/cf/theme.css"><script>parent.postMessage({type: "cf:resize", height: document.body.scrollHeight}, "*")</script>`
+	good := `<link rel="stylesheet" href="/cf/v1/theme.css"><script>parent.postMessage({type: "cf:resize", height: document.body.scrollHeight}, "*")</script>`
 	tests := []struct {
 		name      string
 		uctx      command.Context
@@ -51,16 +51,16 @@ func TestViewInline(t *testing.T) {
 			wantMsg:  "shown docs/page.html in thread Usage week", wantWarn: []string{command.WarnNoThemeCSS}},
 		{name: "a mockup with its own styles, sized by the bridge", uctx: inThread, args: map[string]string{"path": "/wt/docs/page.html"}, windows: 1,
 			contents: `<style>body { background: #fdf6ec; color: #2b2118 }</style><script src="/cf/v1/bridge.js"></script>` +
-				`<script src="/cf/jsx.js"></script><script type="text/tsx">import { createRoot } from "react-dom/client"; import { Flame } from "@cf/icons"</script>`,
+				`<script src="/cf/v1/jsx.js"></script><script type="text/tsx">import { createRoot } from "react-dom/client"; import { Flame } from "@cf/icons"</script>`,
 			wantReq: &v1.ShowThreadHtmlRequest{ThreadId: "s-aaaaaaaaaaa1", Path: "/wt/docs/page.html"},
 			wantMsg: "shown docs/page.html in thread Usage week"},
 		{name: "a React page with @cf/ui", uctx: inThread, args: map[string]string{"path": "/wt/docs/page.html"}, windows: 1,
-			contents: `<link rel="stylesheet" href="/cf/theme.css"><link rel="stylesheet" href="/cf/ui.css"><script src="/cf/v1/bridge.js"></script>` +
-				`<script src="/cf/jsx.js"></script><script type="text/tsx">import { Button } from "@cf/ui"; await cf.ready</script>`,
+			contents: `<link rel="stylesheet" href="/cf/v1/theme.css"><link rel="stylesheet" href="/cf/v1/ui.css"><script src="/cf/v1/bridge.js"></script>` +
+				`<script src="/cf/v1/jsx.js"></script><script type="text/tsx">import { Button } from "@cf/ui"; await cf.ready</script>`,
 			wantReq: &v1.ShowThreadHtmlRequest{ThreadId: "s-aaaaaaaaaaa1", Path: "/wt/docs/page.html"},
 			wantMsg: "shown docs/page.html in thread Usage week"},
 		{name: "@cf/ui without the stylesheets", uctx: inThread, args: map[string]string{"path": "/wt/docs/page.html"}, windows: 1,
-			contents: `<script src="/cf/v1/bridge.js"></script><script src="/cf/jsx.js"></script><script type="text/tsx">import { Button } from "@cf/ui"</script>`,
+			contents: `<script src="/cf/v1/bridge.js"></script><script src="/cf/v1/jsx.js"></script><script type="text/tsx">import { Button } from "@cf/ui"</script>`,
 			wantReq:  &v1.ShowThreadHtmlRequest{ThreadId: "s-aaaaaaaaaaa1", Path: "/wt/docs/page.html"},
 			wantMsg:  "shown docs/page.html in thread Usage week", wantWarn: []string{command.WarnNoThemeCSS, command.WarnNoUICSS}},
 		{name: "TSX without the loader", uctx: inThread, args: map[string]string{"path": "/wt/docs/page.html"}, windows: 1,
@@ -72,7 +72,7 @@ func TestViewInline(t *testing.T) {
 			wantReq:  &v1.ShowThreadHtmlRequest{ThreadId: "s-aaaaaaaaaaa1", Path: "/wt/docs/page.html"},
 			wantMsg:  "shown docs/page.html in thread Usage week", wantWarn: []string{command.WarnNoJSXLoader}},
 		{name: "a module with its own import map", uctx: inThread, args: map[string]string{"path": "/wt/docs/page.html"}, windows: 1,
-			contents: good + `<script type="importmap">{"imports": {"react": "/cf/react.js"}}</script><script type="module">import { useState } from "react"</script>`,
+			contents: good + `<script type="importmap">{"imports": {"react": "/cf/v1/react.js"}}</script><script type="module">import { useState } from "react"</script>`,
 			wantReq:  &v1.ShowThreadHtmlRequest{ThreadId: "s-aaaaaaaaaaa1", Path: "/wt/docs/page.html"},
 			wantMsg:  "shown docs/page.html in thread Usage week"},
 		{name: "React from a CDN", uctx: inThread, args: map[string]string{"path": "/wt/docs/page.html"}, windows: 1,
@@ -84,11 +84,11 @@ func TestViewInline(t *testing.T) {
 			wantReq:  &v1.ShowThreadHtmlRequest{ThreadId: "s-aaaaaaaaaaa1", Path: "/wt/docs/page.html"},
 			wantMsg:  "shown docs/page.html in thread Usage week"},
 		{name: "a page that does not ask for its height", uctx: inThread, args: map[string]string{"path": "/wt/docs/page.html"}, windows: 1,
-			contents: `<link rel="stylesheet" href="/cf/theme.css"><p>hi</p>`,
+			contents: `<link rel="stylesheet" href="/cf/v1/theme.css"><p>hi</p>`,
 			wantReq:  &v1.ShowThreadHtmlRequest{ThreadId: "s-aaaaaaaaaaa1", Path: "/wt/docs/page.html"},
 			wantMsg:  "shown docs/page.html in thread Usage week", wantWarn: []string{command.WarnNoResize}},
 		{name: "a bridge page sizes itself", uctx: inThread, args: map[string]string{"path": "/wt/docs/page.html"}, windows: 1,
-			contents: `<link rel="stylesheet" href="/cf/theme.css"><script src="/cf/v1/bridge.js"></script><script type="module">await cf.ready</script>`,
+			contents: `<link rel="stylesheet" href="/cf/v1/theme.css"><script src="/cf/v1/bridge.js"></script><script type="module">await cf.ready</script>`,
 			wantReq:  &v1.ShowThreadHtmlRequest{ThreadId: "s-aaaaaaaaaaa1", Path: "/wt/docs/page.html"},
 			wantMsg:  "shown docs/page.html in thread Usage week"},
 		{name: "a page that calls cf.run without the bridge", uctx: inThread, args: map[string]string{"path": "/wt/docs/page.html"}, windows: 1,
@@ -96,7 +96,7 @@ func TestViewInline(t *testing.T) {
 			wantReq:  &v1.ShowThreadHtmlRequest{ThreadId: "s-aaaaaaaaaaa1", Path: "/wt/docs/page.html"},
 			wantMsg:  "shown docs/page.html in thread Usage week", wantWarn: []string{command.WarnNoBridge}},
 		{name: "cf.* without the bridge: only the bridge warning (it sizes the card too)", uctx: inThread, args: map[string]string{"path": "/wt/docs/page.html"}, windows: 1,
-			contents: `<link rel="stylesheet" href="/cf/theme.css"><script>cf.storage("board")</script>`,
+			contents: `<link rel="stylesheet" href="/cf/v1/theme.css"><script>cf.storage("board")</script>`,
 			wantReq:  &v1.ShowThreadHtmlRequest{ThreadId: "s-aaaaaaaaaaa1", Path: "/wt/docs/page.html"},
 			wantMsg:  "shown docs/page.html in thread Usage week", wantWarn: []string{command.WarnNoBridge}},
 		{name: "cf.watch without the bridge", uctx: inThread, args: map[string]string{"path": "/wt/docs/page.html"}, windows: 1,
@@ -133,35 +133,40 @@ func TestViewInline(t *testing.T) {
 			wantReq:  &v1.ShowThreadHtmlRequest{ThreadId: "s-aaaaaaaaaaa1", Path: "/wt/docs/page.html"},
 			wantMsg:  "shown docs/page.html in thread Usage week", wantWarn: []string{command.WarnSelfContainedCalls}},
 		{name: "setInterval in a page that calls cf.run", uctx: inThread, args: map[string]string{"path": "/wt/docs/page.html"}, windows: 1,
-			contents: `<link rel="stylesheet" href="/cf/theme.css"><script src="/cf/v1/bridge.js"></script>` + `<script>async function load() { await cf.run("thread.list") } setInterval(load, 5000)</script>`,
+			contents: `<link rel="stylesheet" href="/cf/v1/theme.css"><script src="/cf/v1/bridge.js"></script>` + `<script>async function load() { await cf.run("thread.list") } setInterval(load, 5000)</script>`,
 			wantReq:  &v1.ShowThreadHtmlRequest{ThreadId: "s-aaaaaaaaaaa1", Path: "/wt/docs/page.html"},
 			wantMsg:  "shown docs/page.html in thread Usage week", wantWarn: []string{command.WarnPolling}},
 		{name: "a setTimeout that re-runs cf.run", uctx: inThread, args: map[string]string{"path": "/wt/docs/page.html"}, windows: 1,
-			contents: `<link rel="stylesheet" href="/cf/theme.css"><script src="/cf/v1/bridge.js"></script>` + `<script>function tick() { setTimeout(async () => { draw(await cf.run("pr.checks", {number: 4})); tick() }, 3000) }</script>`,
+			contents: `<link rel="stylesheet" href="/cf/v1/theme.css"><script src="/cf/v1/bridge.js"></script>` + `<script>function tick() { setTimeout(async () => { draw(await cf.run("pr.checks", {number: 4})); tick() }, 3000) }</script>`,
 			wantReq:  &v1.ShowThreadHtmlRequest{ThreadId: "s-aaaaaaaaaaa1", Path: "/wt/docs/page.html"},
 			wantMsg:  "shown docs/page.html in thread Usage week", wantWarn: []string{command.WarnPolling}},
 		{name: "a setTimeout for a flash message is fine", uctx: inThread, args: map[string]string{"path": "/wt/docs/page.html"}, windows: 1,
-			contents: `<link rel="stylesheet" href="/cf/theme.css"><script src="/cf/v1/bridge.js"></script>` + `<script>btn.onclick = () => cf.run("thread.pin", {id}).then(() => { msg.hidden = false; setTimeout(() => { msg.hidden = true }, 2000) })</script>`,
+			contents: `<link rel="stylesheet" href="/cf/v1/theme.css"><script src="/cf/v1/bridge.js"></script>` + `<script>btn.onclick = () => cf.run("thread.pin", {id}).then(() => { msg.hidden = false; setTimeout(() => { msg.hidden = true }, 2000) })</script>`,
 			wantReq:  &v1.ShowThreadHtmlRequest{ThreadId: "s-aaaaaaaaaaa1", Path: "/wt/docs/page.html"},
 			wantMsg:  "shown docs/page.html in thread Usage week"},
 		{name: "setInterval without cf.run (a clock) is fine", uctx: inThread, args: map[string]string{"path": "/wt/docs/page.html"}, windows: 1,
-			contents: `<link rel="stylesheet" href="/cf/theme.css"><script src="/cf/v1/bridge.js"></script>` + `<script>cf.watch("thread.list", {}, draw); setInterval(() => { clock.textContent = new Date() }, 1000)</script>`,
+			contents: `<link rel="stylesheet" href="/cf/v1/theme.css"><script src="/cf/v1/bridge.js"></script>` + `<script>cf.watch("thread.list", {}, draw); setInterval(() => { clock.textContent = new Date() }, 1000)</script>`,
 			wantReq:  &v1.ShowThreadHtmlRequest{ThreadId: "s-aaaaaaaaaaa1", Path: "/wt/docs/page.html"},
 			wantMsg:  "shown docs/page.html in thread Usage week"},
 		{name: "confirm() before a merge", uctx: inThread, args: map[string]string{"path": "/wt/docs/page.html"}, windows: 1,
-			contents: `<link rel="stylesheet" href="/cf/theme.css"><script src="/cf/v1/bridge.js"></script>` + `<script>btn.onclick = () => { if (!window.confirm("Merge?")) return; cf.run("pr.merge", args) }; other.onclick = () => confirm("x")</script>`,
+			contents: `<link rel="stylesheet" href="/cf/v1/theme.css"><script src="/cf/v1/bridge.js"></script>` + `<script>btn.onclick = () => { if (!window.confirm("Merge?")) return; cf.run("pr.merge", args) }; other.onclick = () => confirm("x")</script>`,
 			wantReq:  &v1.ShowThreadHtmlRequest{ThreadId: "s-aaaaaaaaaaa1", Path: "/wt/docs/page.html"},
 			wantMsg:  "shown docs/page.html in thread Usage week", wantWarn: []string{command.WarnConfirm}},
 		{name: "a removed call", uctx: inThread, args: map[string]string{"path": "/wt/docs/page.html"}, windows: 1,
-			contents: `<link rel="stylesheet" href="/cf/theme.css"><script src="/cf/v1/bridge.js"></script><script>cf.on("gh", draw)</script>`,
+			contents: `<link rel="stylesheet" href="/cf/v1/theme.css"><script src="/cf/v1/bridge.js"></script><script>cf.on("gh", draw)</script>`,
 			wantReq:  &v1.ShowThreadHtmlRequest{ThreadId: "s-aaaaaaaaaaa1", Path: "/wt/docs/page.html"},
 			wantMsg:  "shown docs/page.html in thread Usage week", wantWarn: []string{fmt.Sprintf(command.WarnRemovedCalls, "cf.on (cf.watch(name, args, fn) follows a resource)")}},
 		{name: "the address of the script from before", uctx: inThread, args: map[string]string{"path": "/wt/docs/page.html"}, windows: 1,
-			contents: `<link rel="stylesheet" href="/cf/theme.css"><script src="/cf/bridge.js"></script><script>cf.read("pr.dashboard").then(draw)</script>`,
+			contents: `<link rel="stylesheet" href="/cf/v1/theme.css"><script src="/cf/bridge.js"></script><script>cf.read("pr.dashboard").then(draw)</script>`,
 			wantReq:  &v1.ShowThreadHtmlRequest{ThreadId: "s-aaaaaaaaaaa1", Path: "/wt/docs/page.html"},
 			wantMsg:  "shown docs/page.html in thread Usage week", wantWarn: []string{command.WarnEarlierBridge}},
+		{name: "the addresses from before there was a version, which work", uctx: inThread, args: map[string]string{"path": "/wt/docs/page.html"}, windows: 1,
+			contents: `<link rel="stylesheet" href="/cf/theme.css"><link rel="stylesheet" href="/cf/ui.css"><script src="/cf/v1/bridge.js"></script>` +
+				`<script src="/cf/tailwind.js"></script><script src="/cf/jsx.js"></script><script type="text/tsx">import { Button } from "@cf/ui"; b = <i className="min-h-[420px]"/></script>`,
+			wantReq: &v1.ShowThreadHtmlRequest{ThreadId: "s-aaaaaaaaaaa1", Path: "/wt/docs/page.html"},
+			wantMsg: "shown docs/page.html in thread Usage week", wantWarn: []string{fmt.Sprintf(command.WarnUnversioned, "/cf/jsx.js, /cf/tailwind.js, /cf/theme.css, /cf/ui.css")}},
 		{name: "the address of a script that this Code Foundry does not have", uctx: inThread, args: map[string]string{"path": "/wt/docs/page.html"}, windows: 1,
-			contents: `<link rel="stylesheet" href="/cf/theme.css"><script src="/cf/v2/bridge.js"></script><script>cf.read("pr.dashboard").then(draw)</script>`,
+			contents: `<link rel="stylesheet" href="/cf/v1/theme.css"><script src="/cf/v2/bridge.js"></script><script>cf.read("pr.dashboard").then(draw)</script>`,
 			wantReq:  &v1.ShowThreadHtmlRequest{ThreadId: "s-aaaaaaaaaaa1", Path: "/wt/docs/page.html"},
 			wantMsg:  "shown docs/page.html in thread Usage week", wantWarn: []string{command.WarnNoBridge, fmt.Sprintf(command.WarnUnsupportedBridge, "/cf/v2/bridge.js")}},
 		{name: "a self-contained page from before, with two removed calls", uctx: inThread, args: map[string]string{"path": "/wt/docs/page.html"}, windows: 1,
@@ -170,23 +175,23 @@ func TestViewInline(t *testing.T) {
 			wantMsg:  "shown docs/page.html in thread Usage week", wantWarn: []string{command.WarnEarlierArtifact, fmt.Sprintf(command.WarnRemovedCalls,
 				"cfView.on (cfView.watch(name, args, fn) follows a resource), cfView.permissions (a trusted page may use everything, so ask for nothing; cfView.workInBackground() keeps it working behind another tab)")}},
 		{name: "cf.onTheme is another call", uctx: inThread, args: map[string]string{"path": "/wt/docs/page.html"}, windows: 1,
-			contents: `<link rel="stylesheet" href="/cf/theme.css"><script src="/cf/v1/bridge.js"></script>` + `<script>cf.onTheme(draw)</script>`,
+			contents: `<link rel="stylesheet" href="/cf/v1/theme.css"><script src="/cf/v1/bridge.js"></script>` + `<script>cf.onTheme(draw)</script>`,
 			wantReq:  &v1.ShowThreadHtmlRequest{ThreadId: "s-aaaaaaaaaaa1", Path: "/wt/docs/page.html"},
 			wantMsg:  "shown docs/page.html in thread Usage week"},
 		{name: "a method called confirm is not window.confirm", uctx: inThread, args: map[string]string{"path": "/wt/docs/page.html"}, windows: 1,
-			contents: `<link rel="stylesheet" href="/cf/theme.css"><script src="/cf/v1/bridge.js"></script>` + `<script>dialog.confirm(); const requestConfirm = 1; cf.watch("pr.dashboard", {}, draw)</script>`,
+			contents: `<link rel="stylesheet" href="/cf/v1/theme.css"><script src="/cf/v1/bridge.js"></script>` + `<script>dialog.confirm(); const requestConfirm = 1; cf.watch("pr.dashboard", {}, draw)</script>`,
 			wantReq:  &v1.ShowThreadHtmlRequest{ThreadId: "s-aaaaaaaaaaa1", Path: "/wt/docs/page.html"},
 			wantMsg:  "shown docs/page.html in thread Usage week"},
 		{name: "yes in cf.run's args", uctx: inThread, args: map[string]string{"path": "/wt/docs/page.html"}, windows: 1,
-			contents: `<link rel="stylesheet" href="/cf/theme.css"><script src="/cf/v1/bridge.js"></script>` + `<script>btn.onclick = () => cf.run("thread.archive", { id: t.id, yes: true })</script>`,
+			contents: `<link rel="stylesheet" href="/cf/v1/theme.css"><script src="/cf/v1/bridge.js"></script>` + `<script>btn.onclick = () => cf.run("thread.archive", { id: t.id, yes: true })</script>`,
 			wantReq:  &v1.ShowThreadHtmlRequest{ThreadId: "s-aaaaaaaaaaa1", Path: "/wt/docs/page.html"},
 			wantMsg:  "shown docs/page.html in thread Usage week", wantWarn: []string{command.WarnReservedArg}},
 		{name: "force in cf.run's args, quoted", uctx: inThread, args: map[string]string{"path": "/wt/docs/page.html"}, windows: 1,
-			contents: `<link rel="stylesheet" href="/cf/theme.css"><script src="/cf/v1/bridge.js"></script>` + `<script>btn.onclick = () => cf.run("project.cleanup", {"force": true})</script>`,
+			contents: `<link rel="stylesheet" href="/cf/v1/theme.css"><script src="/cf/v1/bridge.js"></script>` + `<script>btn.onclick = () => cf.run("project.cleanup", {"force": true})</script>`,
 			wantReq:  &v1.ShowThreadHtmlRequest{ThreadId: "s-aaaaaaaaaaa1", Path: "/wt/docs/page.html"},
 			wantMsg:  "shown docs/page.html in thread Usage week", wantWarn: []string{command.WarnReservedArg}},
 		{name: "an arg named like yes is fine", uctx: inThread, args: map[string]string{"path": "/wt/docs/page.html"}, windows: 1,
-			contents: `<link rel="stylesheet" href="/cf/theme.css"><script src="/cf/v1/bridge.js"></script>` + `<script>btn.onclick = () => cf.run("thread.new", { prompt: "yes: do it", "new-worktree": true })</script>`,
+			contents: `<link rel="stylesheet" href="/cf/v1/theme.css"><script src="/cf/v1/bridge.js"></script>` + `<script>btn.onclick = () => cf.run("thread.new", { prompt: "yes: do it", "new-worktree": true })</script>`,
 			wantReq:  &v1.ShowThreadHtmlRequest{ThreadId: "s-aaaaaaaaaaa1", Path: "/wt/docs/page.html"},
 			wantMsg:  "shown docs/page.html in thread Usage week"},
 		{name: "a page still live: no second card", uctx: inThread, args: map[string]string{"path": "/wt/docs/page.html"}, windows: 1, shown: true,
@@ -276,6 +281,63 @@ func TestViewInline(t *testing.T) {
 	reg, _ := panelRegistry(t, &commandtest.Thread{})
 	if _, err := reg.Invoke(context.Background(), command.Context{ActiveView: "projects"}, "view.inline", map[string]string{"path": "/wt/a.html"}); !errors.Is(err, command.ErrUnavailable) {
 		t.Errorf("in the app outside a thread: err = %v, want ErrUnavailable", err)
+	}
+}
+
+// A new self-contained page is refused before anything is shown, with what to write instead. One
+// from before is shown, and an ordinary page never asks which it is.
+func TestNewSelfContainedPageRefused(t *testing.T) {
+	const self = "<!-- cf:artifact v1 --><p>hi</p>"
+	for _, verb := range []string{"view.inline", "view.open.page"} {
+		for _, tt := range []struct {
+			name, contents string
+			takes          bool
+			err            error
+			refused        bool
+		}{
+			{"new", self, false, nil, true},
+			{"new, without the version", "<!-- cf:artifact --><p>hi</p>", false, nil, true},
+			{"from before", self, true, nil, false},
+			{"a path that the page store refuses is the verb's to judge", self, false, errors.New("no page"), false},
+			{"an ordinary page", "<p>hi</p>", false, nil, false},
+		} {
+			t.Run(verb+", "+tt.name, func(t *testing.T) {
+				th := &commandtest.Thread{Current: richThread()}
+				files := &commandtest.Files{Files: []string{"/wt/docs/page.html"}, Contents: map[string]string{"/wt/docs/page.html": tt.contents}}
+				var asked []string
+				reg, _ := panelRegistryWith(t, th, panelDeps{windows: 1, files: files, takesSelfContained: func(_ context.Context, path string) (bool, error) {
+					asked = append(asked, path)
+					return tt.takes, tt.err
+				}})
+				_, err := reg.Invoke(context.Background(), command.Context{ActiveThreadID: "s-aaaaaaaaaaa1"}, verb, map[string]string{"path": "/wt/docs/page.html"})
+				if want := strings.HasPrefix(tt.contents, "<!--"); len(asked) > 0 != want || want && asked[0] != "/wt/docs/page.html" {
+					t.Errorf("asked of %q", asked)
+				}
+				if !tt.refused {
+					if err != nil {
+						t.Fatal(err)
+					}
+					return
+				}
+				var arg *command.ArgError
+				if !errors.As(err, &arg) || arg.Arg != "path" {
+					t.Fatalf("err = %v, want a refusal of the path", err)
+				}
+				for _, says := range []string{"no new self-contained pages", "/cf/v1/bridge.js", "/cf/v1/theme.css", "/cf/v1/ui.css", "/cf/v1/jsx.js"} {
+					if !strings.Contains(err.Error(), says) {
+						t.Errorf("%q does not say %s", err, says)
+					}
+				}
+				for _, m := range th.Requests() {
+					if _, ok := m.(*v1.ShowThreadHtmlRequest); ok {
+						t.Error("shown all the same")
+					}
+				}
+				if ops := layoutOf(t, reg).Ops(); len(ops) != 0 {
+					t.Errorf("a tab opened: %v", ops)
+				}
+			})
+		}
 	}
 }
 

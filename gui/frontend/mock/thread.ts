@@ -1566,7 +1566,7 @@ export class MockThreadLogs {
       it({ case: "userMessage", value: { text: "Show me what pages can be made of.", attachments: [] } }, { at: ago(1) });
       for (const [name, title] of [
         ["tailwind", "Tailwind runtime"], ["broken", "Broken TSX"], ["mockup", "Streaks mockup"], ["roles", "Roles and utilities"], ["margin", "Margins"],
-        ["both", "ui.css and the runtime"], ["throw", "Render throws"], ["mismatch", "Mismatched tag"], ["pinned", "Light only"], ["board", "Thread board"],
+        ["both", "ui.css and the runtime"], ["throw", "Render throws"], ["mismatch", "Mismatched tag"], ["pinned", "Light only"], ["old", "Old addresses"], ["mixed", "Old and new addresses"], ["board", "Thread board"],
       ] as const) {
         it({ case: "html", value: { path: `docs/pagelib/${name}.html`, title, baseDir: cwd } }, { at: ago(0, 48) });
       }

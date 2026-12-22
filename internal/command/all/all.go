@@ -142,6 +142,8 @@ type Deps struct {
 	// Unimplemented. PageShown records a page view.open.page showed (ViewDeps.PageShown).
 	Pages     command.PageBackend
 	PageShown func(ctx context.Context, threadID, path string)
+	// TakesSelfContained says whether a page may be a self-contained one (ViewDeps.TakesSelfContained).
+	TakesSelfContained func(ctx context.Context, path string) (bool, error)
 	// PageCheck backs page.check (PageService.CheckPage); nil registers it failing with
 	// Unimplemented.
 	PageCheck command.PageChecker
@@ -233,7 +235,7 @@ func Register(r *command.Registry, d Deps) error {
 		command.RegisterView(r, command.ViewDeps{
 			Emitter: d.Emitter, Thread: d.Thread, Viewed: d.Presence.Viewed, Files: d.Files, FileEdits: d.FileEdits, Diffs: d.FileDiffs,
 			Projects: d.Project, PullRequests: d.PullRequests, Inline: d.Thread, Settings: d.Settings,
-			Workspaces: d.Workspace, Layout: d.Layout, PageShown: d.PageShown, PagesRoot: d.PagesRoot,
+			Workspaces: d.Workspace, Layout: d.Layout, PageShown: d.PageShown, TakesSelfContained: d.TakesSelfContained, PagesRoot: d.PagesRoot,
 		}),
 		command.RegisterPage(r, d.Pages),
 		command.RegisterPageCheck(r, d.PageCheck),

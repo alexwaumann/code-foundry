@@ -36,6 +36,28 @@ func (e *env) created(rel, text string) string {
 	return path
 }
 
+// earlier is a self-contained page that a thread's agent created before Code Foundry stopped taking
+// new ones: its record does not say that it is an ordinary one.
+func (e *env) earlier(rel, text string) string {
+	e.t.Helper()
+	path := e.created(rel, text)
+	real, err := e.s.Resolve(path)
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	e.s.storeMu.Lock()
+	defer e.s.storeMu.Unlock()
+	dir, key, doc, err := e.s.record(e.t.Context(), real)
+	if err != nil || !doc.Ordinary {
+		e.t.Fatalf("%+v, %v", doc, err)
+	}
+	doc.Ordinary = false
+	if err := e.s.saveArtifact(dir, key, doc); err != nil {
+		e.t.Fatal(err)
+	}
+	return path
+}
+
 func (e *env) document(path string) string {
 	e.t.Helper()
 	_, body, err := e.s.OpenArtifact(e.t.Context(), path, e.access(path).DocumentID)

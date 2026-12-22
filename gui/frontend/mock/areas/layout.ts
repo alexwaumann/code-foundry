@@ -1235,6 +1235,7 @@ function pageCheck(world: World, ctx: Ctx, thread: string, a: Args): Record<stri
   if (outsideHome && !inPagesRoot(world, params.path ?? "")) {
     invalid(`${path} is outside your home directory, and a page with the thread's bridge must be under it: move it to your pages directory ($CODE_FOUNDRY_PAGES) or elsewhere under home, or show it without the bridge with view.open.file`);
   }
+  world.pages.refuseSelfContained(world.thread(thread).worktreePath, path);
   params.page = "1";
   const title = diffText(a, "title", MAX_TITLE);
   if (title) params.title = title;

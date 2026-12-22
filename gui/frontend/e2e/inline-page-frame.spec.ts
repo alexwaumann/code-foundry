@@ -147,7 +147,7 @@ test("a theme reload hides the frame over the surface again, not white", async (
   expect(await whiteShare(page, card)).toBeLessThan(0.1);
 });
 
-const THEME = '<link rel="stylesheet" href="/cf/theme.css">';
+const THEME = '<link rel="stylesheet" href="/cf/v1/theme.css">';
 const RED = "rgb(120, 20, 20)";
 // What the canvas is painted with: the page's own background as a browser spreads it, else the app's surface.
 for (const [name, head, want] of [

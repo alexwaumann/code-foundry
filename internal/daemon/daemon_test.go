@@ -149,9 +149,9 @@ func TestLoopbackHandlerServesNoPageRoutes(t *testing.T) {
 		// The pages listener's paths are 404 on the API's, token or not.
 		{"preview without token", "/preview/abc/index.html", "", http.StatusNotFound},
 		{"preview with token", "/preview/abc/index.html", "Bearer secret", http.StatusNotFound},
-		{"theme stylesheet", "/cf/theme.css", "", http.StatusNotFound},
+		{"theme stylesheet", "/cf/v1/theme.css", "", http.StatusNotFound},
 		{"bridge script", bridge.Path, "Bearer secret", http.StatusNotFound},
-		{"page library", "/cf/ui.js", "Bearer secret", http.StatusNotFound},
+		{"page library", "/cf/v1/ui.js", "Bearer secret", http.StatusNotFound},
 		{"preview-ish path outside the prefix", "/previewx", "", http.StatusUnauthorized},
 		{"cf-ish path outside the prefix", "/cfx/theme.css", "", http.StatusUnauthorized},
 	}
@@ -193,7 +193,7 @@ func TestPagesHandlerGrantHost(t *testing.T) {
 		want             int
 	}{
 		{"the grant's file", g + ".localhost:4242", "/mine.html", http.StatusCreated},
-		{"the daemon's /cf/ where it has none", g + ".localhost:4242", "/cf/theme.css", http.StatusAccepted},
+		{"the daemon's /cf/ where it has none", g + ".localhost:4242", "/cf/v1/theme.css", http.StatusAccepted},
 		{"no preview route on a grant's host", g + ".localhost:4242", "/preview/abc/index.html", http.StatusNotFound},
 		{"nothing else", g + ".localhost:4242", "/x", http.StatusNotFound},
 		{"the preview route on a loopback name", "127.0.0.1:4242", "/preview/abc/index.html", http.StatusTeapot},
@@ -231,7 +231,7 @@ func TestPagesHandlerServesOnlyPageRoutes(t *testing.T) {
 		want             int
 	}{
 		{"preview", "/preview/abc/index.html", "", http.StatusTeapot},
-		{"theme", "/cf/theme.css", "", http.StatusAccepted},
+		{"theme", "/cf/v1/theme.css", "", http.StatusAccepted},
 		{"bridge, the more specific route", bridge.Path, "", http.StatusCreated},
 		{"rpc", "/codefoundry.v1.ThreadService/List", "", http.StatusNotFound},
 		{"rpc with a token", "/codefoundry.v1.CommandService/Invoke", "Bearer secret", http.StatusNotFound},
@@ -392,18 +392,26 @@ func TestPageLibraryRoutes(t *testing.T) {
 		want       int
 		ctype      string
 	}{
-		{"ui.js", "/cf/ui.js", pages, http.StatusOK, "text/javascript; charset=utf-8"},
-		{"react.js", "/cf/react.js", pages, http.StatusOK, "text/javascript; charset=utf-8"},
-		{"jsx.js", "/cf/jsx.js", pages, http.StatusOK, "text/javascript; charset=utf-8"},
-		{"tailwind.js", "/cf/tailwind.js", pages, http.StatusOK, "text/javascript; charset=utf-8"},
-		{"ui.css", "/cf/ui.css", pages, http.StatusOK, "text/css; charset=utf-8"},
-		{"theme still", "/cf/theme.css", pages, http.StatusOK, "text/css; charset=utf-8"},
+		{"ui.js", "/cf/v1/ui.js", pages, http.StatusOK, "text/javascript; charset=utf-8"},
+		{"react.js", "/cf/v1/react.js", pages, http.StatusOK, "text/javascript; charset=utf-8"},
+		{"jsx.js", "/cf/v1/jsx.js", pages, http.StatusOK, "text/javascript; charset=utf-8"},
+		{"tailwind.js", "/cf/v1/tailwind.js", pages, http.StatusOK, "text/javascript; charset=utf-8"},
+		{"ui.css", "/cf/v1/ui.css", pages, http.StatusOK, "text/css; charset=utf-8"},
+		{"theme still", "/cf/v1/theme.css", pages, http.StatusOK, "text/css; charset=utf-8"},
+		{"the font beside the stylesheet", "/cf/v1/fonts/jetbrains-mono-regular.woff2", pages, http.StatusOK, "font/woff2"},
+		{"from before there was a version", "/cf/ui.js", pages, http.StatusOK, "text/javascript; charset=utf-8"},
+		{"the loader from before", "/cf/jsx.js", pages, http.StatusOK, "text/javascript; charset=utf-8"},
+		{"the stylesheet from before", "/cf/ui.css", pages, http.StatusOK, "text/css; charset=utf-8"},
+		{"the theme from before", "/cf/theme.css", pages, http.StatusOK, "text/css; charset=utf-8"},
+		{"a version there is not", "/cf/v2/ui.js", pages, http.StatusNotFound, ""},
 		{"bridge still", bridge.Path, pages, http.StatusOK, "text/javascript; charset=utf-8"},
 		{"its address from before", bridge.OldPath, pages, http.StatusOK, "text/javascript; charset=utf-8"},
-		{"the export list is not served", "/cf/ui-exports.json", pages, http.StatusNotFound, ""},
+		{"the export list is not served", "/cf/v1/ui-exports.json", pages, http.StatusNotFound, ""},
+		{"nor at its address from before", "/cf/ui-exports.json", pages, http.StatusNotFound, ""},
 		{"unknown file", "/cf/vue.js", pages, http.StatusNotFound, ""},
-		{"ui.js on the API listener", "/cf/ui.js", api, http.StatusNotFound, ""},
-		{"jsx.js on the API listener", "/cf/jsx.js", api, http.StatusNotFound, ""},
+		{"ui.js on the API listener", "/cf/v1/ui.js", api, http.StatusNotFound, ""},
+		{"ui.js from before on the API listener", "/cf/ui.js", api, http.StatusNotFound, ""},
+		{"jsx.js on the API listener", "/cf/v1/jsx.js", api, http.StatusNotFound, ""},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {

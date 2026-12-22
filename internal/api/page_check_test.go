@@ -91,7 +91,7 @@ func TestCheckPage(t *testing.T) {
 func TestCheckPageOfAnEarlierContract(t *testing.T) {
 	e := newPageEnv(t)
 	path := filepath.Join(e.root, "made.html")
-	if err := os.WriteFile(path, []byte(`<script src="/cf/bridge.js"></script><script src="/cf/v2/bridge.js"></script><script>b.onclick = () => cf.on("gh", draw)</script>`), 0o600); err != nil {
+	if err := os.WriteFile(path, []byte(`<!-- cf:artifact v1 --><script src="/cf/bridge.js"></script><script src="/cf/v2/bridge.js"></script><script>b.onclick = () => cf.on("gh", draw)</script>`), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	b := shot.New(shot.WithTimeout(time.Second))
@@ -109,7 +109,7 @@ func TestCheckPageOfAnEarlierContract(t *testing.T) {
 	for _, p := range res.Msg.GetReport().GetProblems() {
 		got = append(got, strings.TrimSpace(p.GetKind()+" "+p.GetCode()+" "+p.GetCall()))
 	}
-	if want := []string{"script", "bridge unsupported /cf/v2/bridge.js", "bridge outdated /cf/bridge.js", "bridge outdated cf.on"}; !slices.Equal(got, want) {
+	if want := []string{"script", "bridge unsupported /cf/v2/bridge.js", "bridge outdated /cf/bridge.js", "bridge unsupported <!-- cf:artifact -->", "bridge outdated cf.on"}; !slices.Equal(got, want) {
 		t.Errorf("problems = %q, want %q", got, want)
 	}
 }

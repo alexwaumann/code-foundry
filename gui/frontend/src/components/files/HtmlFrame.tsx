@@ -82,7 +82,7 @@ export const LEFT_WAIT_MS = 400;
 /**
  * An HTML page in a sandboxed frame at a granted URL (usePreviewGrant). The File tab's
  * preview and a thread's inline page are this one frame (docs/notes/
- * html-preview-interactive.md, inline-html.md). A page that links `/cf/theme.css` paints in
+ * html-preview-interactive.md, inline-html.md). A page that links `/cf/v1/theme.css` paints in
  * the user's theme; the frame is also posted `{ type: "cf:theme", id, scheme, vars }` on
  * load and on every theme change (docs/notes/theme-css-route.md), to "*" as before the
  * bridge (a page holds nothing secret in it).
@@ -98,7 +98,7 @@ export const LEFT_WAIT_MS = 400;
  *   and reloads THEME_ACK_MS later unless an ack came meanwhile: a page that only links the
  *   stylesheet (fetched once, no-store) repaints, its state going with the reload.
  * - An untrusted page (an opaque frame, served as written) is reloaded only when its
- *   document said it uses the theme (`/cf/theme.css` or the bridge; the `theme` of its
+ *   document said it uses the theme (`/cf/v1/theme.css` or the bridge; the `theme` of its
  *   `cf:here`, frame.js): any other HTML file has nothing of the theme to repaint, and a reload
  *   would lose what the user did in it (docs/notes/page-frame-states.md). A trusted page is
  *   painted in the theme by the daemon, so it reloads as above.

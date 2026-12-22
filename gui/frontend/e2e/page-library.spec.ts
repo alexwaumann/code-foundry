@@ -3,7 +3,7 @@ import { CF, mockPost, openApp, resetMock, row, infoCardOff } from "./fixtures";
 
 /**
  * The page library (docs/notes/page-library.md): pages the model shows inline, built on the
- * daemon's /cf/react.js, /cf/ui.js, /cf/ui.css, /cf/icons.js, /cf/jsx.js and /cf/tailwind.js
+ * daemon's /cf/v1/react.js, /cf/v1/ui.js, /cf/v1/ui.css, /cf/v1/icons.js, /cf/v1/jsx.js and /cf/v1/tailwind.js
  * (served by the mock from internal/pagelib/dist). The scripted thread's "pagelib" state
  * (mock/thread.ts) shows mock/pagelib/*.html.
  */
@@ -45,7 +45,7 @@ async function wheelTo(page: Page, link: Locator): Promise<void> {
 async function openPages(page: Page): Promise<void> {
   await page.setViewportSize({ width: 1300, height: 1000 });
   await mockPost("thread?state=pagelib");
-  for (const name of ["board", "tailwind", "broken", "mockup", "roles", "margin", "both", "throw", "mismatch", "pinned"]) {
+  for (const name of ["board", "tailwind", "broken", "mockup", "roles", "margin", "both", "throw", "mismatch", "pinned", "old", "mixed"]) {
     await mockPost(`page?path=${encodeURIComponent(`${CF}/docs/pagelib/${name}.html`)}&artifact=generated-${name}`);
   }
   await openApp(page);
@@ -91,6 +91,29 @@ test("a React page with @cf/ui renders its Tabs, Table, Dialog and icons from th
   await page.emulateMedia({ colorScheme: null });
 });
 
+for (const file of ["old", "mixed"]) {
+  test(`a page with the addresses from before there was a version works, with one React (${file})`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: "dark" });
+    await openPages(page);
+    const shownPage = await shown(page, file);
+    // It calls the app.
+    await expect(shownPage.getByTestId("count")).toHaveText(/^\d+ open$/);
+    // React by the import map, by the old address and by the new one is one module, and so is @cf/ui.
+    await expect(shownPage.getByTestId("same")).toHaveText("react true, ui true");
+    // The components are styled, and hooks work across what imports them.
+    expect(await style(page, file, '[data-slot="card"]', "border-top-style")).toBe("solid");
+    await shownPage.getByRole("tab", { name: "Two" }).click();
+    await expect(shownPage.getByTestId("two")).toBeVisible();
+    // It follows the theme, without a reload.
+    const dark = await style(page, file, '[data-slot="card"]', "background-color");
+    await page.emulateMedia({ colorScheme: "light" });
+    await expect.poll(() => style(page, file, '[data-slot="card"]', "background-color")).not.toBe(dark);
+    expect(await style(page, file, "html", "color-scheme")).toBe("light");
+    await expect(shownPage.getByTestId("two")).toBeVisible();
+    await page.emulateMedia({ colorScheme: null });
+  });
+}
+
 test("a Tailwind-runtime page styles itself with the app's tokens, arbitrary values and its own @theme", async ({ page }) => {
   await openPages(page);
   const tw = doc(page, "tailwind");
@@ -118,7 +141,7 @@ test("a mockup with its own CSS and no theme.css renders its own look, React and
   await expect(mockup.getByTestId("flame")).toHaveAttribute("class", /lucide/);
   expect(await mockup.locator("html").evaluate((el) => getComputedStyle(el).backgroundColor)).toBe("rgb(251, 247, 240)");
   // No theme: the slots are not there, only the bridge's (which sizes the card).
-  expect(await mockup.locator("link[href*='/cf/theme.css']").count()).toBe(0);
+  expect(await mockup.locator("link[href*='/cf/v1/theme.css']").count()).toBe(0);
 });
 
 /** A card's page, scrolled into view and run (its frame loads only on screen). */

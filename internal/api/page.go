@@ -27,6 +27,7 @@ type PageStore interface {
 	ArtifactCredential(context.Context, page.ArtifactCredentialRequest) (page.CredentialStatus, error)
 	OpenArtifact(ctx context.Context, path, documentID string) (page.Access, []byte, error)
 	Allow(ctx context.Context, path string) (page.Access, error)
+	TakesSelfContained(ctx context.Context, path string) (bool, error)
 	Storage(ctx context.Context, path string) (map[string]string, error)
 	SetStorage(ctx context.Context, path, key string, value *string) (map[string]string, error)
 }

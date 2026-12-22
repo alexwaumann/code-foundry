@@ -294,7 +294,7 @@ func TestPathAndOriginBeforeTheUpgrade(t *testing.T) {
 		{"trailing slash", stream + "/", []string{origin}, http.StatusNotFound},
 		{"extra segment", stream + "/more", []string{origin}, http.StatusNotFound},
 		{"preview route", "/stream/preview/grant/index.html", []string{origin}, http.StatusNotFound},
-		{"page library", "/stream/cf/theme.css", []string{origin}, http.StatusNotFound},
+		{"page library", "/stream/cf/v1/theme.css", []string{origin}, http.StatusNotFound},
 		{"encoded slash", "/stream/codefoundry.v1.TerminalService%2FAttach", []string{origin}, http.StatusNotFound},
 		{"encoded letter", "/stream/codefoundry.v1.TerminalService/%41ttach", []string{origin}, http.StatusNotFound},
 		{"encoded query", stream + "%3Fa=b", []string{origin}, http.StatusNotFound},

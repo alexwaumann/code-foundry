@@ -124,7 +124,7 @@ function tailwindRuntime(): Plugin {
         "  ::placeholder { color: var(--cf-placeholder, color-mix(in oklab, currentColor 50%, transparent)); }\n}\n";
       const css = '@import "tailwindcss";\n' + appTheme(readFileSync(path.resolve(here, "src/index.css"), "utf8")) + base;
       const prelude = [
-        "/* Code Foundry's Tailwind runtime (/cf/tailwind.js, docs/notes/page-library.md): the app's @theme and",
+        "/* Code Foundry's Tailwind runtime (/cf/v1/tailwind.js, docs/notes/page-library.md): the app's @theme and",
         " * type roles as the first text/tailwindcss style, then @tailwindcss/browser " + (require("@tailwindcss/browser/package.json") as { version: string }).version + ". */",
         "(function(){if(document.querySelector(\"style[data-cf-theme]\"))return;var s=document.createElement(\"style\");",
         "s.setAttribute(\"type\",\"text/tailwindcss\");s.setAttribute(\"data-cf-theme\",\"\");s.textContent=" + JSON.stringify(css) + ";",

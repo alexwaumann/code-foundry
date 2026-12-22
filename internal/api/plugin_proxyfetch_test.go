@@ -127,7 +127,10 @@ func TestArtifactProxyFetch(t *testing.T) {
 		t.Fatal(err)
 	}
 	a := access(created)
-	fetch("a page a thread created", created, a.GetArtifactId(), a.GetDocumentId(), 0)
+	fetch("a new page, which is an ordinary one", created, a.GetArtifactId(), a.GetDocumentId(), refused)
+	copied := file("copied.html", marked+"from another Mac")
+	a = trust(copied, "trust")
+	fetch("a page the user trusted", copied, a.GetArtifactId(), a.GetDocumentId(), 0)
 
 	board := file("board.html", marked+"board")
 	first := trust(board, "trust")

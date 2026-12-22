@@ -1724,7 +1724,7 @@ type PageCheckReport struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The frame's document loaded and answered the app (a daemon-served page).
 	Loaded bool `protobuf:"varint,1,opt,name=loaded,proto3" json:"loaded,omitempty"`
-	// The page library's TSX loader (/cf/jsx.js): "" when the page has none, "ready" when
+	// The page library's TSX loader (/cf/v1/jsx.js): "" when the page has none, "ready" when
 	// every script ran, "error" when one did not, "running" when it had not finished.
 	Loader   string              `protobuf:"bytes,2,opt,name=loader,proto3" json:"loader,omitempty"`
 	Problems []*PageCheckProblem `protobuf:"bytes,3,rep,name=problems,proto3" json:"problems,omitempty"`
@@ -1877,7 +1877,7 @@ func (x *PageCheckReport) GetShotError() string {
 type PageCheckProblem struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// "script" (an uncaught error), "rejection" (an unhandled promise rejection), "loader"
-	// (/cf/jsx.js: a compile, import or evaluation error), "resource" (a script, stylesheet
+	// (/cf/v1/jsx.js: a compile, import or evaluation error), "resource" (a script, stylesheet
 	// or image that did not load), "bridge" (a cf.run, cf.invoke, cf.fetch, cf.storage, cf.read or cf.watch call
 	// the app refused or that failed, or a call that was removed), "unsupported" (alert, confirm, a download, ...).
 	Kind string `protobuf:"bytes,1,opt,name=kind,proto3" json:"kind,omitempty"`

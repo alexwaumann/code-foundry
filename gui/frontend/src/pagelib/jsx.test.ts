@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 /*
- * /cf/jsx.js's error box for an uncaught error. In a frame of an opaque origin (a page no
+ * /cf/v1/jsx.js's error box for an uncaught error. In a frame of an opaque origin (a page no
  * thread owns) WebKit hands the error event of an error React reports from /cf/ modules as
  * "Script error." with no error: the loader keeps what window.reportError was handed.
  */

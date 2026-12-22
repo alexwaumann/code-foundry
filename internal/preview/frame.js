@@ -390,7 +390,7 @@
   // "page.html:42:13" from a file URL and its line and column; "" without a file. The daemon
   // writes this script in just after <head>, so a line the browser gives in the document is
   // this script's own line count past the file's. A TSX module's blob URL is named by the
-  // page library's loader (/cf/jsx.js), which runs it.
+  // page library's loader (/cf/v1/jsx.js), which runs it.
   function at(file, line, col) {
     if (!file) return "";
     file = String(file);
@@ -430,7 +430,7 @@
     var r = e.reason;
     tellError("rejection", errorText(r), r && typeof r === "object" ? stackAt(r.stack) : "");
   });
-  // The page library's loader (/cf/jsx.js) says what it could not run and when it is done.
+  // The page library's loader (/cf/v1/jsx.js) says what it could not run and when it is done.
   window.addEventListener("cf:jsx", function (e) {
     var d = e.detail || {};
     if (typeof d.error === "string") tellError("loader", d.error, "");
@@ -629,7 +629,7 @@
   }
   // Whether the document uses the app's theme: its stylesheet, or the bridge, which hands it.
   function themed() {
-    return files.indexOf("/cf/theme.css") >= 0 || files.some(function (f) { return /^\/cf\/(v\d+\/)?bridge\.js$/.test(f); }) || !!(window.cf && window.cf.version);
+    return files.some(function (f) { return /^\/cf\/(v\d+\/)?(theme\.css|bridge\.js)$/.test(f); }) || !!(window.cf && window.cf.version);
   }
   var Observer = window.PerformanceObserver;
   if (typeof Observer === "function") {

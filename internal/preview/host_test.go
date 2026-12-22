@@ -94,7 +94,7 @@ func TestHandlerGrantHost(t *testing.T) {
 		{"a folder keeps the frame's nonce", grant, "/sub?cf-page=1&cf-nonce=0a1b", http.StatusMovedPermanently, "", "./sub/?cf-page=1&cf-nonce=0a1b"},
 		{"a folder with its slash", grant, "/sub/", 200, "<h1>sub</h1>", ""},
 		{"its own cf folder wins", grant, "/cf/own.css", 200, "own", ""},
-		{"the daemon's /cf/ for what it lacks", grant, "/cf/theme.css", http.StatusTeapot, "missing", ""},
+		{"the daemon's /cf/ for what it lacks", grant, "/cf/v1/theme.css", http.StatusTeapot, "missing", ""},
 		{"another grant's path is its own", grant, "/preview/" + other + "/secret.txt", http.StatusTeapot, "missing", ""},
 		{"above the grant", grant, "/../other/secret.txt", http.StatusTeapot, "missing", ""},
 		{"the other grant on its host", other, "/secret.txt", 200, "secret", ""},

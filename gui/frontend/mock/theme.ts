@@ -1,7 +1,7 @@
 /**
  * The frame stylesheet, as the daemon serves it (internal/theme/frame.go,
  * docs/notes/theme-css-route.md): UiService.PublishTheme keeps the last theme, and
- * GET /cf/theme.css and /cf/theme.json write it out, the GitHub defaults before anything
+ * GET /cf/v1/theme.css and /cf/v1/theme.json write it out, the GitHub defaults before anything
  * is published. Reads the daemon's committed frame.css and frame-defaults.json, so a page
  * in the mock's HTML preview paints as it would against the daemon.
  */
@@ -92,15 +92,17 @@ export function insertInHead(html: string, tag: string): string {
   return tag + html;
 }
 
-/** UiService.GetTheme and /cf/theme.json's body: the published theme, else GitHub Dark with published false. */
+/** UiService.GetTheme and /cf/v1/theme.json's body: the published theme, else GitHub Dark with published false. */
 export function mockThemeJson(): MockFrame & { published: boolean } {
   const f = published ?? defaults.dark;
   return { id: f.id, scheme: f.scheme, vars: f.vars, published: published !== null };
 }
 
-/** GET /cf/theme.css (?scheme=dark or light pins it, Live.PinnedCSS) or /cf/theme.json; undefined for any other path (a 404). */
-export function themeRoute(pathname: string, scheme: string | null = null): { type: string; body: string } | undefined {
-  if (pathname === "/cf/theme.css" && (scheme === "dark" || scheme === "light")) {
+/** GET /cf/v1/theme.css (?scheme=dark or light pins it, Live.PinnedCSS) or /cf/v1/theme.json; undefined for any other path (a 404). */
+export function themeRoute(address: string, scheme: string | null = null): { type: string; body: string } | undefined {
+  // The addresses from before there was a version in them serve the same.
+  const pathname = address.replace(/^\/cf\/theme\./, "/cf/v1/theme.");
+  if (pathname === "/cf/v1/theme.css" && (scheme === "dark" || scheme === "light")) {
     const head =
       published?.scheme === scheme
         ? `/* Code Foundry theme: ${published.id} (${published.scheme}), published by the GUI, pinned to ${scheme}. */\n` + root(published)
@@ -108,7 +110,7 @@ export function themeRoute(pathname: string, scheme: string | null = null): { ty
     const other = `@media not (prefers-color-scheme: ${scheme}) {\n  :where(html) {\n    --cf-page-canvas: initial;\n  }\n}\n`;
     return { type: "text/css; charset=utf-8", body: head + frameCss + other };
   }
-  if (pathname === "/cf/theme.css") {
+  if (pathname === "/cf/v1/theme.css") {
     const head = published
       ? `/* Code Foundry theme: ${published.id} (${published.scheme}), published by the GUI. */\n` + root(published)
       : "/* Code Foundry theme: nothing published yet; the defaults follow the system. */\n" +
@@ -118,7 +120,7 @@ export function themeRoute(pathname: string, scheme: string | null = null): { ty
         "}\n";
     return { type: "text/css; charset=utf-8", body: head + frameCss };
   }
-  if (pathname === "/cf/theme.json") {
+  if (pathname === "/cf/v1/theme.json") {
     // encoding/json writes a map's keys sorted.
     const j = mockThemeJson();
     const vars = Object.fromEntries(Object.entries(j.vars).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));

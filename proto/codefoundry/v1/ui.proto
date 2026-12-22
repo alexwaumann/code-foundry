@@ -11,13 +11,13 @@ service UiService {
   // WatchIntents is held open by the GUI. Intents are fan-out: every watcher gets each.
   rpc WatchIntents(WatchIntentsRequest) returns (stream UiIntent) {}
   // PublishTheme records the GUI's active theme and its resolved slots, so pages the model
-  // writes can paint in it: the loopback listener serves it as GET /cf/theme.css and
-  // /cf/theme.json (docs/notes/theme-css-route.md). The GUI calls it on connect and on
+  // writes can paint in it: the loopback listener serves it as GET /cf/v1/theme.css and
+  // /cf/v1/theme.json (docs/notes/theme-css-route.md). The GUI calls it on connect and on
   // every theme change. One per daemon, in memory: with several windows the last writer
   // wins (the theme is one per user). InvalidArgument for a bad id, scheme, name or value.
   rpc PublishTheme(PublishThemeRequest) returns (PublishThemeResponse) {}
   // GetTheme is the theme as last published, for a window that does not run the theme
-  // engine (the dictation overlay): the same answer as /cf/theme.json, on the API listener.
+  // engine (the dictation overlay): the same answer as /cf/v1/theme.json, on the API listener.
   // Before the first publish it is GitHub Dark with published false.
   rpc GetTheme(GetThemeRequest) returns (GetThemeResponse) {}
   // PublishThemeReport records the GUI's contrast report on the user's themes

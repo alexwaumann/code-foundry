@@ -2,7 +2,7 @@
 
 How a Code Foundry colour theme is written, what each colour does and how to check one. The
 app resolves every colour from a small base by rules (`gui/frontend/src/themes/slots.ts`);
-pages the model writes get the same colours from `/cf/theme.css`. Your own themes are files
+pages the model writes get the same colours from `/cf/v1/theme.css`. Your own themes are files
 in the themes directory, read by the same rules as the curated ones: the GUI and the daemon
 refuse the same files. Change them with the theme verbs (`code-foundry theme --help` lists
 them: `list`, `show`, `save`, `check`, `edit`, `duplicate`, `delete`, `restore`, `set-dark`,
@@ -110,9 +110,10 @@ the canvas or its own tint (at least 4.5:1 on all four), `--cf-<tone>-surface` t
 
 ### Live slots
 
-Every slot is published to pages (`/cf/theme.css`, `/cf/theme.json`, the `cf:theme`
-message), so an override of any of them reaches a page that uses it. These are the ones the
-app itself paints with, so an override shows in the app:
+Every slot is published to pages (`/cf/v1/theme.css`, `/cf/v1/theme.json`, the `cf:theme`
+message), so an override of any of them reaches a page that uses it. A page should use only
+the ones promised to it ([below](#names-a-page-can-rely-on)). These are the ones the app itself
+paints with, so an override shows in the app:
 
 - Surfaces: `--cf-canvas`, `--cf-surface`, `--cf-chrome`, `--cf-surface-raised`,
   `--cf-surface-overlay`, `--cf-surface-sunken`, `--cf-border`, `--cf-border-strong`,
@@ -136,7 +137,7 @@ app itself paints with, so an override shows in the app:
   `--cf-diff-deletion-surface`, `--cf-diff-modified`
 - Terminal and syntax: all 31
 
-Pages only (the app has no place for them yet; a page the model writes may use them):
+Pages only (the app itself has no place for them yet):
 
 - `--cf-info-foreground`, `--cf-highlight-foreground`, `--cf-update-foreground`,
   `--cf-sidebar-border`
@@ -159,3 +160,39 @@ text to 4.5:1 whatever `base.text` and the tones say, so dimming `base.text` pas
 changes nothing in the app. For less contrast ("my eyes hurt", "softer"), move `surface` and `canvas`
 toward the text (a lighter dark surface, a darker light one) and soften the accent and the
 terminal; the text follows to keep its floor. Pinning a text slot lower fails the check.
+
+## Names a page can rely on
+
+An HTML page that links `/cf/v1/theme.css`, and a plugin's page, can use these CSS variables.
+They are part of the public contract: none is renamed or removed under `/cf/v1/`.
+
+- **Surfaces**: `--cf-canvas`, `--cf-surface`, `--cf-surface-raised`, `--cf-surface-overlay`,
+  `--cf-surface-sunken`, `--cf-border`, `--cf-border-strong`, `--cf-divider`
+- **Text**: `--cf-text`, `--cf-text-muted`, `--cf-text-secondary`, `--cf-placeholder`,
+  `--cf-icon-muted`, `--cf-link`
+- **Controls**: `--cf-accent`, `--cf-accent-foreground`, `--cf-accent-surface`,
+  `--cf-accent-surface-foreground`, `--cf-focus`, `--cf-input`, `--cf-control`,
+  `--cf-control-hover`, `--cf-control-active`, `--cf-selection`
+- **Status**: `--cf-success`, `--cf-success-text`, `--cf-success-surface`,
+  `--cf-success-foreground`, `--cf-warning`, `--cf-warning-text`, `--cf-warning-surface`,
+  `--cf-warning-foreground`, `--cf-error`, `--cf-error-text`, `--cf-error-surface`,
+  `--cf-error-foreground`, `--cf-info`, `--cf-info-text`, `--cf-info-surface`,
+  `--cf-info-foreground`, `--cf-highlight`, `--cf-highlight-text`, `--cf-highlight-surface`,
+  `--cf-highlight-foreground`
+- **Code and quotes**: `--cf-code-background`, `--cf-code-foreground`, `--cf-quote-border`,
+  `--syn-fg`, `--syn-kw`, `--syn-fn`, `--syn-type`, `--syn-str`, `--syn-num`, `--syn-com`
+- **Diff**: `--cf-diff-addition`, `--cf-diff-addition-surface`, `--cf-diff-deletion`,
+  `--cf-diff-deletion-surface`, `--cf-diff-modified`
+- **Charts**: `--cf-chart-1`, `--cf-chart-2`, `--cf-chart-3`, `--cf-chart-4`, `--cf-chart-5`,
+  `--cf-chart-6`
+- **Fonts**: `--font-sans`, `--font-mono`
+- **Type roles**, as classes: `text-title`, `text-display`, `text-display-sm`,
+  `text-heading`, `text-subheading`, `text-overline`, `text-body`, `text-body-sm`, `text-label`,
+  `text-caption`, `text-caption-sm`, `text-link`, `text-code`
+
+Everything else in the stylesheet is internal and can change in any release: the other slots
+(chrome, sidebar, messages, update, scrim, terminal and shell colours), the component names
+such as `--card` and `--primary`, and the radii. They are still served, so a page that uses one
+keeps working for now. The classes of `/cf/v1/ui.css` are promised only as the look of `@cf/ui`'s
+components. A page can use the utilities among them, but one the app no longer needs can go;
+`view.inline` names each class of a page that the sheet does not have.

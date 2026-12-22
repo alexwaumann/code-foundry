@@ -2,7 +2,7 @@
 
 {{cf.provenance}}
 
-Plugin pages and trusted self-contained pages load scripts, modules, styles,
+Plugin pages load scripts, modules, styles,
 fonts, images and media over http and https, and may use `fetch`, `WebSocket` and
 `EventSource`, localhost included. A remote script can do all that your page can:
 name an exact version, or put the file under `ui/`, which also works offline. Use
@@ -40,7 +40,7 @@ render(r.data.json())
 Show the page first, fill it in when an answer arrives, and catch what a direct
 `fetch` rejects with. Once a page shows text or a picture, an uncaught rejection
 or error leaves it up. The app counts it as a page error, with the message: above
-a `plugin dev` page, under a self-contained one, and beside an installed plugin's
+a `plugin dev` page and beside an installed plugin's
 **Details**. The page goes to its error state if the failure leaves it empty, or if
 a script throws before anything is drawn. Write code as a module: WebKit reports
 an error in a classic script only as "Script error."

@@ -84,7 +84,7 @@ func (h *UI) WatchIntents(ctx context.Context, _ *connect.Request[v1.WatchIntent
 	}
 }
 
-// PublishTheme makes the GUI's active theme the one GET /cf/theme.css and /cf/theme.json
+// PublishTheme makes the GUI's active theme the one GET /cf/v1/theme.css and /cf/v1/theme.json
 // serve, and tells whoever WithThemePublished named. InvalidArgument when the id, scheme, a name or a value would not be safe in a
 // stylesheet (theme.Frame.Check).
 func (h *UI) PublishTheme(ctx context.Context, req *connect.Request[v1.PublishThemeRequest]) (*connect.Response[v1.PublishThemeResponse], error) {
@@ -99,7 +99,7 @@ func (h *UI) PublishTheme(ctx context.Context, req *connect.Request[v1.PublishTh
 	return connect.NewResponse(&v1.PublishThemeResponse{}), nil
 }
 
-// GetTheme answers with the theme /cf/theme.json serves.
+// GetTheme answers with the theme /cf/v1/theme.json serves.
 func (h *UI) GetTheme(context.Context, *connect.Request[v1.GetThemeRequest]) (*connect.Response[v1.GetThemeResponse], error) {
 	f := h.theme.JSON()
 	return connect.NewResponse(&v1.GetThemeResponse{Id: f.ID, Scheme: f.Scheme, Vars: f.Vars, Published: f.Published}), nil

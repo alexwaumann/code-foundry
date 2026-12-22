@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"fmt"
+	"path/filepath"
 	"reflect"
 	"regexp"
 	"strings"
@@ -56,8 +57,8 @@ type VisualResult struct {
 const (
 	// WarnNoThemeCSS is for an app page only (appPage): a mockup of another product paints
 	// itself (docs/notes/page-library.md).
-	WarnNoThemeCSS = "page does not link /cf/theme.css, so it will not follow the user's theme; add " +
-		`<link rel="stylesheet" href="/cf/theme.css"> and use --cf-* variables (--cf-surface, --cf-text, ` +
+	WarnNoThemeCSS = "page does not link " + theme.FrameCSSPath + ", so it will not follow the user's theme; add " +
+		`<link rel="stylesheet" href="/cf/v1/theme.css"> and use --cf-* variables (--cf-surface, --cf-text, ` +
 		"--cf-text-muted, --cf-accent, --cf-border, …), not fixed colors or prefers-color-scheme"
 	// WarnNoResize points at the bridge, not a hand-posted cf:resize: models that read the
 	// old wording wrote the pre-bridge workaround (docs/notes/page-library-fixes-b.md).
@@ -91,12 +92,12 @@ const (
 		"verb needs it (yes is refused)"
 	// The page library's (docs/notes/page-library.md).
 	WarnNoJSXLoader = "page has text/tsx, text/jsx or text/babel scripts, or imports react, @cf/ui or @cf/icons, " +
-		"but does not load /cf/jsx.js, so none of it runs; add " + `<script src="/cf/jsx.js"></script>` + " in <head>, " +
+		"but does not load /cf/v1/jsx.js, so none of it runs; add " + `<script src="/cf/v1/jsx.js"></script>` + " in <head>, " +
 		"before any module script, and put the code in <script type=\"text/tsx\">"
-	WarnNoUICSS = "page imports @cf/ui but does not link /cf/ui.css, so the components are unstyled; add " +
-		`<link rel="stylesheet" href="/cf/ui.css">` + " after /cf/theme.css"
-	WarnCDN = "page loads React, Babel or Tailwind from the internet: use the app's own, /cf/jsx.js (React, @cf/ui, " +
-		"@cf/icons, TSX) and /cf/tailwind.js, which work offline and match the app"
+	WarnNoUICSS = "page imports @cf/ui but does not link /cf/v1/ui.css, so the components are unstyled; add " +
+		`<link rel="stylesheet" href="/cf/v1/ui.css">` + " after /cf/v1/theme.css"
+	WarnCDN = "page loads React, Babel or Tailwind from the internet: use the app's own, /cf/v1/jsx.js (React, @cf/ui, " +
+		"@cf/icons, TSX) and /cf/v1/tailwind.js, which work offline and match the app"
 	// A self-contained page (pagestore.SelfContained) loads nothing from /cf/ and has the theme's
 	// variables, its size and the libraries' names without it, so what it may get wrong is its own.
 	WarnSelfContainedCalls = "page starts with <!-- cf:artifact v1 --> and uses cf.run, cf.on, cf.ready, cf.storage or cf.thread, which a " +
@@ -105,6 +106,12 @@ const (
 		"self-contained page: write the code as JavaScript in <script type=\"module\">, with createElement"
 	WarnSelfContainedUICSS = "page imports @cf/ui but does not link its stylesheet, so the components are unstyled; add " +
 		`<link rel="stylesheet" href="cf-sdk://v1/ui.css">`
+	// refusedArtifact is why a new self-contained page is not shown, and what to write instead.
+	refusedArtifact = "Code Foundry takes no new self-contained pages (those that exist still work). Leave out that first line and write an ordinary page: " +
+		loadBridge + " in <head> gives window.cf with the same read, watch, invoke and fetch; link " + theme.FrameCSSPath + " and then " + pagelib.UICSSPath +
+		" for the app's look, in place of cf-sdk://v1/ui.css; " + pagelib.JSXPath + " runs React and @cf/ui in <script type=\"text/tsx\"> (the code-foundry-pages skill has the skeletons)"
+	// WarnUnversioned takes the addresses without a version that the page names.
+	WarnUnversioned = "page names addresses from before there was a version in them: %s. They keep working, as v1; in a page you write, use the ones with it, such as " + pagelib.JSXPath
 	// WarnShownBefore takes the earlier card's item id.
 	WarnShownBefore = "this page was already shown in this thread (%s), and both links open the current file; after an edit, do not run view.inline for the same file"
 )
@@ -125,7 +132,7 @@ var (
 	jsxScript = regexp.MustCompile(`(?i)<script[^>]*\btype\s*=\s*["']?text/(tsx|jsx|babel)\b`)
 	libImport = regexp.MustCompile(`\bfrom\s*["'](react|react-dom|react-dom/client|@cf/ui|@cf/icons)["']`)
 	// uiImport is an import of @cf/ui (or its file); cdnLib a CDN's React, Babel or Tailwind.
-	uiImport = regexp.MustCompile(`["'](@cf/ui|/cf/ui\.js)["']`)
+	uiImport = regexp.MustCompile(`["'](@cf/ui|/cf/(?:v1/)?ui\.js)["']`)
 	cdnLib   = regexp.MustCompile(`(?i)src\s*=\s*["']https?://[^"']*(react|babel|tailwind)`)
 )
 
@@ -177,7 +184,7 @@ var pageListChecks []pageListCheck
 // tests: a page that names them only in a comment passes, or warns, which is fine for a
 // hint.
 var pageChecks = []pageCheck{
-	{WarnNoThemeCSS, func(p page) bool { return p.app && !p.self && !strings.Contains(p.text, theme.FrameCSSPath) }},
+	{WarnNoThemeCSS, func(p page) bool { return p.app && !p.self && !pagelib.Names(p.text, theme.FrameCSSPath) }},
 	// The bridge posts cf:resize itself; a page that uses cf.* without it gets
 	// WarnNoBridge instead, which fixes both (hand-written resize code is what the
 	// bridge replaced).
@@ -190,11 +197,11 @@ var pageChecks = []pageCheck{
 	{WarnEarlierArtifact, func(p page) bool { return p.earlierSelf }},
 	{WarnNoJSXLoader, func(p page) bool {
 		// A page with an import map of its own may import the libraries from plain modules.
-		return !p.self && !strings.Contains(p.text, pagelib.JSXPath) &&
+		return !p.self && !pagelib.Names(p.text, pagelib.JSXPath) &&
 			(jsxScript.MatchString(p.text) || libImport.MatchString(p.text) && !strings.Contains(p.text, `type="importmap"`))
 	}},
 	{WarnNoUICSS, func(p page) bool {
-		return uiImport.MatchString(p.text) && !p.self && !strings.Contains(p.text, pagelib.UICSSPath)
+		return uiImport.MatchString(p.text) && !p.self && !pagelib.Names(p.text, pagelib.UICSSPath)
 	}},
 	// Babel from the internet runs them there.
 	{WarnSelfContainedTSX, func(p page) bool { return p.self && jsxScript.MatchString(p.text) && !cdnLib.MatchString(p.text) }},
@@ -211,7 +218,7 @@ var pageChecks = []pageCheck{
 // stylesheet, or the theme's --cf-* variables. A page that loads the bridge only so its
 // card follows its height is not one by that alone.
 func appPage(text string) bool {
-	return bridgeCall.MatchString(text) || uiImport.MatchString(text) || strings.Contains(text, pagelib.UICSSPath) ||
+	return bridgeCall.MatchString(text) || uiImport.MatchString(text) || pagelib.Names(text, pagelib.UICSSPath) ||
 		strings.Contains(text, "var(--cf-")
 }
 
@@ -339,14 +346,11 @@ func definitionOf(text, name string) string {
 // says what it misses or gets wrong (pageChecks). Nothing when the page cannot be read
 // (it was shown; the GUI says what is wrong).
 func (d ViewDeps) pageWarnings(ctx context.Context, base, path string) []string {
-	if d.Files == nil {
+	text, ok := d.pageText(ctx, base, path)
+	if !ok {
 		return nil
 	}
-	res, err := d.Files.ReadFile(ctx, connect.NewRequest(&v1.ReadFileRequest{BaseDir: base, Path: path, MaxBytes: pageReadMax}))
-	if err != nil || res.Msg.GetNotFound() || res.Msg.GetIsDir() {
-		return nil
-	}
-	p := pageOf(string(res.Msg.GetContents()))
+	p := pageOf(text)
 	var out []string
 	for _, c := range pageChecks {
 		if c.warn(p) {
@@ -359,6 +363,40 @@ func (d ViewDeps) pageWarnings(ctx context.Context, base, path string) []string 
 		}
 	}
 	return out
+}
+
+// pageText is the page at path as Files reads it, at most pageReadMax of it.
+func (d ViewDeps) pageText(ctx context.Context, base, path string) (text string, ok bool) {
+	if d.Files == nil {
+		return "", false
+	}
+	res, err := d.Files.ReadFile(ctx, connect.NewRequest(&v1.ReadFileRequest{BaseDir: base, Path: path, MaxBytes: pageReadMax}))
+	if err != nil || res.Msg.GetNotFound() || res.Msg.GetIsDir() {
+		return "", false
+	}
+	return string(res.Msg.GetContents()), true
+}
+
+// refuseSelfContained is the refusal of a new self-contained page, nil for any other. What cannot
+// be read or is no page is left to the verb, which says what is wrong with it.
+func (d ViewDeps) refuseSelfContained(ctx context.Context, base, path string) error {
+	if d.TakesSelfContained == nil {
+		return nil
+	}
+	text, ok := d.pageText(ctx, base, path)
+	if !ok {
+		return nil
+	}
+	if self, _ := pagestore.SelfContained(text); !self {
+		return nil
+	}
+	if !filepath.IsAbs(path) {
+		path = filepath.Join(base, path)
+	}
+	if takes, err := d.TakesSelfContained(ctx, path); err != nil || takes {
+		return nil //nolint:nilerr // The verb refuses such a path in its own words.
+	}
+	return InvalidArg("path", "%s starts with <!-- cf:artifact -->: %s", path, refusedArtifact)
 }
 
 // inlineCommand is view.inline.
@@ -395,14 +433,17 @@ func (d ViewDeps) runInline(ctx context.Context, uctx Context, a Args) (Result, 
 	if id == "" {
 		return Result{}, InvalidArg("thread", "needs a thread to show it in (--thread, or run it inside a thread)")
 	}
-	name := id
+	name, base := id, ""
 	if d.Thread != nil {
 		res, err := d.Thread.Get(ctx, connect.NewRequest(&v1.GetThreadRequest{Id: id}))
 		if err != nil {
 			return Result{}, err
 		}
 		id = cmp.Or(res.Msg.GetThread().GetId(), id)
-		name = cmp.Or(res.Msg.GetThread().GetName(), id)
+		name, base = cmp.Or(res.Msg.GetThread().GetName(), id), res.Msg.GetThread().GetWorktreePath()
+	}
+	if err := d.refuseSelfContained(ctx, base, a.Path("path")); err != nil {
+		return Result{}, err
 	}
 	res, err := d.Inline.ShowHtml(ctx, connect.NewRequest(&v1.ShowThreadHtmlRequest{ThreadId: id, Path: a.Path("path"), Title: a.String("title"), Icon: a.String("icon"), Description: a.String("description"), Thumbnail: a.String("thumbnail"),
 		Again: a.Bool("again"), Panel: a.Bool("panel")}))

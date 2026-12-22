@@ -5,7 +5,7 @@
  * hears into a PageCheck, which decides when the page has settled and builds the report the
  * host hands the daemon (PageCheckReport in page.proto).
  *
- * Settled: a document of the page answered, the TSX loader (/cf/jsx.js) is not running, no
+ * Settled: a document of the page answered, the TSX loader (/cf/v1/jsx.js) is not running, no
  * bridge call is in flight, and nothing happened for CHECK_QUIET_MS. Then the frame is
  * pinged once more for the document's height, and if that brought nothing new the report
  * goes. Past the settle bound it goes anyway, saying it did not settle. Pure but for the

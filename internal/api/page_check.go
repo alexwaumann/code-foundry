@@ -71,14 +71,14 @@ func (h *Page) CheckPage(ctx context.Context, req *connect.Request[v1.CheckPageR
 		return nil, checkError(err)
 	}
 	if res.PageReport != nil {
-		res.PageReport.Problems = append(res.PageReport.Problems, otherContract(a.Path)...)
+		res.PageReport.Problems = append(res.PageReport.Problems, h.otherContract(ctx, a.Path)...)
 	}
 	return connect.NewResponse(&v1.CheckPageResponse{Report: res.PageReport, Png: res.PNG, Width: width, ThreadId: thread, Path: a.Path}), nil
 }
 
 // otherContract is what the page's own file has of another contract than this Code Foundry's,
 // for which the render shows no sign: the calls behind a click did not run in it.
-func otherContract(path string) []*v1.PageCheckProblem {
+func (h *Page) otherContract(ctx context.Context, path string) []*v1.PageCheckProblem {
 	f, err := os.Open(path)
 	if err != nil {
 		return nil
@@ -88,7 +88,8 @@ func otherContract(path string) []*v1.PageCheckProblem {
 	if err != nil {
 		return nil
 	}
-	return command.OtherContract(string(text))
+	takes, err := h.store.TakesSelfContained(ctx, path)
+	return command.OtherContract(string(text), takes || err != nil)
 }
 
 // checkSettle is a check's settle bound: PageCheckSettle for 0, else ms within (0, PageCheckSettleMax].

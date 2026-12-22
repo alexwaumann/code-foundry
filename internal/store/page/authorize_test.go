@@ -9,7 +9,7 @@ import (
 func TestArtifactUse(t *testing.T) {
 	e := newEnv(t)
 	ctx := t.Context()
-	path := e.created("board.html", sdkPage)
+	path := e.earlier("board.html", sdkPage)
 	a := e.access(path)
 	doc := ArtifactDocument{Path: a.Path, ArtifactID: a.ArtifactID, DocumentID: a.DocumentID}
 	refused := func(d ArtifactDocument) {
@@ -135,7 +135,7 @@ func TestUntrustedPageWithAnOwner(t *testing.T) {
 // A view is held until its window lets go, its trust ends, or the window holds it again.
 func TestHoldArtifact(t *testing.T) {
 	e := newEnv(t)
-	path := e.created("board.html", sdkPage)
+	path := e.earlier("board.html", sdkPage)
 	a := e.access(path)
 	doc := ArtifactDocument{Path: a.Path, ArtifactID: a.ArtifactID, DocumentID: a.DocumentID}
 	hold := func(view string) (context.Context, func()) {
