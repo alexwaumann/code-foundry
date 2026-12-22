@@ -43,7 +43,7 @@ func TestPluginRecord(t *testing.T) {
 			t.Errorf("record = %+v", one)
 		}
 		update := following(t, m, "plugin.get", `{"name":"demo"}`, "updateVersion", "state")
-		equal(t, "at first", update(), `{"state":"running","updateVersion":""}`)
+		equal(t, "at first", update(), `{"state":"running"}`)
 		demo.LastError = "was slow again"
 		store.Put(demo)
 		equal(t, "another field", update(), "")
@@ -52,7 +52,7 @@ func TestPluginRecord(t *testing.T) {
 		store.Remove("demo")
 		equal(t, "removed", update(), `not-found: no plugin "demo"`)
 		store.Put(demo)
-		equal(t, "installed again", update(), `{"state":"running","updateVersion":""}`)
+		equal(t, "installed again", update(), `{"state":"running"}`)
 	})
 }
 

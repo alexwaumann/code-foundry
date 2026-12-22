@@ -335,7 +335,7 @@ var threads = []Action{
 		Changes: "thread.transcript"},
 	{Name: "file.export", Args: Args{"path": "out.csv", "text": "a", "thread": "$thread"}, Before: steps{folder("file", "lib/out.csv")},
 		Changes: "file.stat thread.checkouts"},
-	{Name: "tab.rename", Args: Args{"tab": "$tab", "name": "Third"}, Before: steps{with("thread.open", Args{"id": "$thread"}, ids{"tab": "tabId"})},
+	{Name: "tab.rename", Args: Args{"tab": "$tab", "name": "Third"}, Before: steps{with("thread.open", Args{"id": "$thread"}, nil), with("tab.list", Args{"thread": "$thread"}, ids{"tab": "items.id"})},
 		Changes: "thread.get thread.list"},
 	{Name: "tab.auto-name", Args: Args{"tab": "$tab"},
 		Changes: "thread.get thread.list"},

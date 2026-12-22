@@ -1540,7 +1540,7 @@
         {
           "name": "id",
           "type": "string",
-          "doc": "The operation's id, as git.operations gives it. The app counts anew when it restarts."
+          "doc": "The operation's id, as git.operations gives it."
         }
       ],
       "paths": [
@@ -1566,7 +1566,7 @@
         {
           "name": "id",
           "type": "string",
-          "doc": "The operation's id, as git.operations gives it. The app counts anew when it restarts."
+          "doc": "The operation's id, as git.operations gives it."
         }
       ],
       "paths": [
@@ -3990,7 +3990,7 @@
         "selected",
         "pair",
         "from",
-        "createdBy",
+        "createdByThreadId",
         "source",
         "base",
         "base.canvas",
@@ -4034,7 +4034,7 @@
         "themes.selected",
         "themes.pair",
         "themes.from",
-        "themes.createdBy",
+        "themes.createdByThreadId",
         "themes.source",
         "themes.base",
         "themes.base.canvas",
@@ -4318,7 +4318,7 @@
         "statusChangedAt",
         "archivedAt",
         "snoozedUntil",
-        "createdBy",
+        "createdByThreadId",
         "createdByName",
         "brief",
         "parentId",
@@ -4385,7 +4385,7 @@
         "error",
         "pluginEnvStale",
         "pluginEnvChange",
-        "owner",
+        "plugin",
         "residentName"
       ]
     },
@@ -4494,7 +4494,7 @@
         "compaction.before",
         "compaction.after",
         "note",
-        "note.createdBy",
+        "note.createdByThreadId",
         "note.sent",
         "note.sent.toThreadId",
         "note.sent.toName",
@@ -4700,7 +4700,7 @@
         "items.statusChangedAt",
         "items.archivedAt",
         "items.snoozedUntil",
-        "items.createdBy",
+        "items.createdByThreadId",
         "items.createdByName",
         "items.brief",
         "items.parentId",
@@ -4767,7 +4767,7 @@
         "items.error",
         "items.pluginEnvStale",
         "items.pluginEnvChange",
-        "items.owner",
+        "items.plugin",
         "items.residentName",
         "more",
         "total",
@@ -4964,7 +4964,7 @@
         "items.id",
         "items.name",
         "items.removedAt",
-        "items.createdBy",
+        "items.createdByThreadId",
         "items.labels",
         "items.projectId",
         "items.report",
@@ -5286,7 +5286,7 @@
         "items.compaction.before",
         "items.compaction.after",
         "items.note",
-        "items.note.createdBy",
+        "items.note.createdByThreadId",
         "items.note.sent",
         "items.note.sent.toThreadId",
         "items.note.sent.toName",
@@ -5472,8 +5472,8 @@
     "git.compare": "git.compare (read only): The files that differ between two sides of a checkout, with their counts. Either side is the merge base, the files on disk, the index, or any branch, tag or commit. The contents come from git.file.\n  project: string. The project's id, as project.list gives it.\n  worktree: string. The checkout's path, as git.worktrees gives it.\n  [base]: {kind, [ref]}. The old side. {kind: \"merge-base\"} if left out.\n  [head]: {kind, [ref]}. The new side. {kind: \"working-tree\"} if left out. Without both the comparison is everything the branch changed, committed or not.\n  [paths]: list of string. Only these files and folders, relative to the checkout. They are names, not patterns. One that file.read refuses is invalid.\n  [after]: string. next of the page before, with the same other arguments. If the comparison has another result by now, the error is changed: start again without it.",
     "git.file": "git.file (read only): One side of one file of a checkout: up to 1 MiB of its contents. A side without the file is a result with exists false, not an error.\n  project: string. The project's id, as project.list gives it.\n  worktree: string. The checkout's path, as git.worktrees gives it.\n  source: {kind, [ref]}. The side to read. For a comparison that is its base or head argument. To pin a commit, give {kind: \"ref\", ref: commit}.\n  path: string. Relative to the checkout. Never inside .git, and a file on disk never outside the checkout, also not through a symlink. What file.read refuses is invalid, on every side.\n  [etag]: string. Only read the side as it was at this etag, baseEtag or headEtag of git.compare. If the side has another one by now, the error is changed: compare again.",
     "git.log": "git.log (read only): The commits that one side of a checkout has and the other does not, newest first, 500 at a time. With the sides of a git.compare they are the commits of that comparison.\n  project: string. The project's id, as project.list gives it.\n  worktree: string. The checkout's path, as git.worktrees gives it.\n  [base]: {kind, [ref]}. The side whose commits are left out. {kind: \"merge-base\"} if left out. {kind: \"empty\"} leaves out none, so that the result is the whole history of head.\n  [head]: {kind, [ref]}. The side whose commits are listed. {kind: \"working-tree\"} if left out. The files on disk and the index both stand for HEAD, as a base too: what is not committed is no commit and is not listed.\n  [after]: string. next of the page before, with the same other arguments. If a side is at another commit by now, the error is changed: start again without it.",
-    "git.operation.get": "git.operation.get (read and watch): One of them. Watch it to hear how it ended. It is not-found after enough others have ended.\n  id: string. The operation's id, as git.operations gives it. The app counts anew when it restarts.",
-    "git.operation.output": "git.operation.output (read and watch): The commands that one of them ran and what they printed, while it runs too. What a command prints comes when it ends.\n  id: string. The operation's id, as git.operations gives it. The app counts anew when it restarts.",
+    "git.operation.get": "git.operation.get (read and watch): One of them. Watch it to hear how it ended. It is not-found after enough others have ended.\n  id: string. The operation's id, as git.operations gives it.",
+    "git.operation.output": "git.operation.output (read and watch): The commands that one of them ran and what they printed, while it runs too. What a command prints comes when it ends.\n  id: string. The operation's id, as git.operations gives it.",
     "git.operations": "git.operations (read and watch): The fetches, pulls, pushes and pull requests that the app is busy with, and the last one that ended in each checkout. Not what somebody does with Git elsewhere, and not the app's own fetches in between. Since the app started.\n  [project]: string. Only those of one project, by its id as project.list gives it.\n  [worktree]: string. Only those in one checkout, by its path as git.worktrees gives it.",
     "git.refs": "git.refs (read and watch): A project's default branch and its branches, local ones and those of the remotes as of the app's last fetch: what the app's own picker for a side of a diff lists. Tags are not in it, and neither are commits, but a side may name them. While no branch moves, a watch starts no Git command.\n  project: string. The project's id, as project.list gives it.\n  [after]: string. next of the page before. If the branches are others by now, the error is changed: start again without it.",
     "git.worktree": "git.worktree (read and watch): One checkout, as git.worktrees has it. A watch of it is woken by its own changes and not by those of the project's other checkouts. Reading starts no Git command.\n  project: string. The project's id, as project.list gives it.\n  worktree: string. The checkout's path, as git.worktrees gives it.",

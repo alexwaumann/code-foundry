@@ -842,9 +842,12 @@ type InvokeCommandResponse struct {
 	ExitCode int32 `protobuf:"varint,3,opt,name=exit_code,json=exitCode,proto3" json:"exit_code,omitempty"`
 	// Notes about the result the CLI prints to stderr, one "warning: " line each, so
 	// stdout stays the result (settings.get warns when settings.toml does not parse).
-	Warnings      []string `protobuf:"bytes,4,rep,name=warnings,proto3" json:"warnings,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Warnings []string `protobuf:"bytes,4,rep,name=warnings,proto3" json:"warnings,omitempty"`
+	// The layout's revision with the change of a command that made one, 0 for any other. The
+	// app's window waits for it before it moves the keyboard; it is in no public answer.
+	LayoutRevision int64 `protobuf:"varint,5,opt,name=layout_revision,json=layoutRevision,proto3" json:"layout_revision,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *InvokeCommandResponse) Reset() {
@@ -903,6 +906,13 @@ func (x *InvokeCommandResponse) GetWarnings() []string {
 		return x.Warnings
 	}
 	return nil
+}
+
+func (x *InvokeCommandResponse) GetLayoutRevision() int64 {
+	if x != nil {
+		return x.LayoutRevision
+	}
+	return 0
 }
 
 // ConfirmationRequired is the error detail of an Invoke that needs confirmation.
@@ -1148,13 +1158,14 @@ const file_codefoundry_v1_command_proto_rawDesc = "" +
 	"\x03yes\x18\x05 \x01(\bR\x03yes\x1a7\n" +
 	"\tArgsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\x8b\x01\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xb4\x01\n" +
 	"\x15InvokeCommandResponse\x12\x18\n" +
 	"\amessage\x18\x01 \x01(\tR\amessage\x12\x1f\n" +
 	"\vresult_json\x18\x02 \x01(\tR\n" +
 	"resultJson\x12\x1b\n" +
 	"\texit_code\x18\x03 \x01(\x05R\bexitCode\x12\x1a\n" +
-	"\bwarnings\x18\x04 \x03(\tR\bwarnings\"\xd6\x03\n" +
+	"\bwarnings\x18\x04 \x03(\tR\bwarnings\x12'\n" +
+	"\x0flayout_revision\x18\x05 \x01(\x03R\x0elayoutRevision\"\xd6\x03\n" +
 	"\x14ConfirmationRequired\x12\x18\n" +
 	"\acommand\x18\x01 \x01(\tR\acommand\x12\x18\n" +
 	"\amessage\x18\x02 \x01(\tR\amessage\x12\x14\n" +

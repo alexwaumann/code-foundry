@@ -71,8 +71,8 @@ func (PluginUpdateNeed) Values() []string {
 type PluginDetails struct {
 	Name            string               `json:"name"`
 	DisplayName     string               `json:"displayName"`
-	Version         string               `json:"version"`
-	Description     string               `json:"description"`
+	Version         string               `json:"version,omitempty"`
+	Description     string               `json:"description,omitempty"`
 	State           PluginState          `json:"state" doc:"crashed is tried again at nextRestartAt. failed is not. incompatible was made for another Code Foundry, whether it is enabled or not: see needsUpdate."`
 	NeedsUpdate     PluginUpdateNeed     `json:"needsUpdate,omitempty" doc:"With incompatible: plugin if it was made for an older Code Foundry, app if it needs a newer one."`
 	Enabled         bool                 `json:"enabled"`
@@ -86,7 +86,7 @@ type PluginDetails struct {
 	Restarts        int32                `json:"restarts" doc:"How often it crashed since the user last turned it on."`
 	Pid             int32                `json:"pid,omitempty" doc:"Of its process, while it has one."`
 	UpdateAvailable bool                 `json:"updateAvailable"`
-	UpdateVersion   string               `json:"updateVersion"`
+	UpdateVersion   string               `json:"updateVersion,omitempty"`
 	UpdateRegistry  string               `json:"updateRegistry,omitempty"`
 	HeldUpdate      *PluginHostNeed      `json:"heldUpdate,omitempty" doc:"A newer version that this Code Foundry is too old for."`
 	Commands        []PluginCommand      `json:"commands"`
@@ -94,7 +94,7 @@ type PluginDetails struct {
 	Wakes           []PluginWake         `json:"wakes" doc:"The events that a thread can wait for."`
 	Skills          []PluginSkill        `json:"skills" doc:"The skills that it teaches every thread while it is enabled."`
 	Install         *PluginInstallSource `json:"install,omitempty" doc:"Where it came from. Left out if somebody put it in the folder."`
-	Dir             string               `json:"dir"`
+	Dir             string               `json:"dir,omitempty" doc:"Its folder. Left out for one that comes with the app and has none."`
 	LogPath         string               `json:"logPath"`
 	Dev             bool                 `json:"dev,omitempty" doc:"It is a link to a folder that somebody works in."`
 	DevPath         string               `json:"devPath,omitempty"`
@@ -227,7 +227,7 @@ func (PluginDevBuildState) Values() []string {
 
 // PluginDevBuild is the build of a plugin that somebody works on.
 type PluginDevBuild struct {
-	Command  string              `json:"command"`
+	Command  string              `json:"command,omitempty" doc:"Left out for one whose pages the app builds itself."`
 	State    PluginDevBuildState `json:"state,omitempty" doc:"Left out when it is not built yet."`
 	ExitCode *int32              `json:"exitCode,omitempty" doc:"Of the last build that ended, at endedAt: 0 when it went well, -1 if it did not start or took too long. Left out before one ended."`
 	EndedAt  time.Time           `json:"endedAt,omitzero"`
@@ -314,7 +314,7 @@ type PluginInstall struct {
 	Name      string             `json:"name,omitempty" doc:"The plugin, once that is known."`
 	Version   string             `json:"version,omitempty"`
 	Phase     PluginInstallPhase `json:"phase" doc:"done and failed ended it."`
-	Message   string             `json:"message" doc:"The phase in words, or why it failed."`
+	Message   string             `json:"message,omitempty" doc:"The phase in words, or why it failed."`
 	Bytes     float64            `json:"bytes,omitempty" doc:"How much is downloaded, if that is known."`
 	UpdatedAt time.Time          `json:"updatedAt,omitzero"`
 }
@@ -337,7 +337,7 @@ type PluginCatalog struct {
 type PluginOffer struct {
 	Name            string           `json:"name" doc:"plugin.get has the installed one of this name."`
 	DisplayName     string           `json:"displayName"`
-	Description     string           `json:"description"`
+	Description     string           `json:"description,omitempty"`
 	Repo            string           `json:"repo,omitempty" doc:"owner/name on GitHub."`
 	Version         string           `json:"version"`
 	Protocol        int32            `json:"protocol"`

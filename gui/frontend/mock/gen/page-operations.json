@@ -331,7 +331,7 @@
       "result": "ThreadMCPStatus"
     },
     "thread.open": {
-      "result": "ThreadOpenResult"
+      "result": "NavigationResult"
     },
     "thread.pending": {
       "result": "PendingRequests"
@@ -697,11 +697,13 @@
         },
         {
           "name": "width",
-          "type": "number"
+          "type": "number",
+          "optional": true
         },
         {
           "name": "height",
-          "type": "number"
+          "type": "number",
+          "optional": true
         },
         {
           "name": "addedAt",
@@ -1904,7 +1906,8 @@
         },
         {
           "name": "instruction",
-          "type": "string"
+          "type": "string",
+          "optional": true
         },
         {
           "name": "at",
@@ -4481,11 +4484,13 @@
         },
         {
           "name": "version",
-          "type": "string"
+          "type": "string",
+          "optional": true
         },
         {
           "name": "description",
-          "type": "string"
+          "type": "string",
+          "optional": true
         },
         {
           "name": "state",
@@ -4548,7 +4553,8 @@
         },
         {
           "name": "updateVersion",
-          "type": "string"
+          "type": "string",
+          "optional": true
         },
         {
           "name": "updateRegistry",
@@ -4585,7 +4591,8 @@
         },
         {
           "name": "dir",
-          "type": "string"
+          "type": "string",
+          "optional": true
         },
         {
           "name": "logPath",
@@ -4633,7 +4640,8 @@
       "fields": [
         {
           "name": "command",
-          "type": "string"
+          "type": "string",
+          "optional": true
         },
         {
           "name": "state",
@@ -4755,7 +4763,8 @@
         },
         {
           "name": "message",
-          "type": "string"
+          "type": "string",
+          "optional": true
         },
         {
           "name": "bytes",
@@ -4949,7 +4958,8 @@
         },
         {
           "name": "description",
-          "type": "string"
+          "type": "string",
+          "optional": true
         },
         {
           "name": "repo",
@@ -5501,7 +5511,8 @@
         },
         {
           "name": "title",
-          "type": "string"
+          "type": "string",
+          "optional": true
         },
         {
           "name": "state",
@@ -5638,7 +5649,8 @@
       "fields": [
         {
           "name": "branch",
-          "type": "string"
+          "type": "string",
+          "optional": true
         },
         {
           "name": "sha",
@@ -5881,7 +5893,8 @@
         },
         {
           "name": "branch",
-          "type": "string"
+          "type": "string",
+          "optional": true
         },
         {
           "name": "sha",
@@ -6134,7 +6147,7 @@
           "optional": true
         },
         {
-          "name": "createdBy",
+          "name": "createdByThreadId",
           "type": "string",
           "optional": true
         },
@@ -7531,7 +7544,7 @@
           "optional": true
         },
         {
-          "name": "createdBy",
+          "name": "createdByThreadId",
           "type": "string",
           "optional": true
         },
@@ -8296,43 +8309,6 @@
         }
       ]
     },
-    "ThreadOpenResult": {
-      "fields": [
-        {
-          "name": "existing",
-          "type": "boolean"
-        },
-        {
-          "name": "focused",
-          "type": "boolean"
-        },
-        {
-          "name": "revision",
-          "type": "number"
-        },
-        {
-          "name": "changed",
-          "type": "boolean"
-        },
-        {
-          "name": "spaceId",
-          "type": "string"
-        },
-        {
-          "name": "paneId",
-          "type": "string"
-        },
-        {
-          "name": "tabId",
-          "type": "string"
-        },
-        {
-          "name": "collapsed",
-          "type": "boolean",
-          "optional": true
-        }
-      ]
-    },
     "ThreadQuestion": {
       "fields": [
         {
@@ -8375,8 +8351,9 @@
         },
         {
           "name": "data",
-          "type": "string",
-          "optional": true
+          "type": "json",
+          "optional": true,
+          "empty": true
         },
         {
           "name": "at",
@@ -8909,7 +8886,7 @@
           "optional": true
         },
         {
-          "name": "createdBy",
+          "name": "createdByThreadId",
           "type": "string",
           "optional": true
         },
@@ -9057,7 +9034,7 @@
           "optional": true
         },
         {
-          "name": "owner",
+          "name": "plugin",
           "type": "string",
           "optional": true
         },
@@ -9320,7 +9297,7 @@
     "TranscriptNote": {
       "fields": [
         {
-          "name": "createdBy",
+          "name": "createdByThreadId",
           "type": "string",
           "optional": true
         },
@@ -9457,7 +9434,8 @@
       "fields": [
         {
           "name": "id",
-          "type": "string"
+          "type": "string",
+          "optional": true
         },
         {
           "name": "name",
@@ -9612,11 +9590,13 @@
         },
         {
           "name": "latestVersion",
-          "type": "string"
+          "type": "string",
+          "optional": true
         },
         {
           "name": "targetVersion",
-          "type": "string"
+          "type": "string",
+          "optional": true
         },
         {
           "name": "channel",
@@ -9628,11 +9608,13 @@
         },
         {
           "name": "disabledReason",
-          "type": "string"
+          "type": "string",
+          "optional": true
         },
         {
           "name": "releaseRepo",
-          "type": "string"
+          "type": "string",
+          "optional": true
         },
         {
           "name": "refreshing",
@@ -9650,15 +9632,18 @@
         },
         {
           "name": "notesUrl",
-          "type": "string"
+          "type": "string",
+          "optional": true
         },
         {
           "name": "progress",
-          "type": "string"
+          "type": "string",
+          "optional": true
         },
         {
           "name": "failureReason",
-          "type": "string"
+          "type": "string",
+          "optional": true
         }
       ]
     },
@@ -9680,7 +9665,8 @@
         },
         {
           "name": "day",
-          "type": "string"
+          "type": "string",
+          "optional": true
         },
         {
           "name": "requests",
@@ -10000,7 +9986,8 @@
         },
         {
           "name": "reason",
-          "type": "string"
+          "type": "string",
+          "optional": true
         }
       ]
     },

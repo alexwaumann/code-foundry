@@ -16,6 +16,7 @@ import { layoutChange, layoutRpcError, panes, type MockLayout, type Node, type O
 interface Out {
   message: string;
   resultJson: string;
+  layoutRevision?: bigint;
 }
 
 interface Entry {
@@ -121,7 +122,7 @@ function verbs(world: LayoutVerbsWorld): Entry[] {
       throw layoutRpcError(err) as Error;
     }
     // LayoutResult: rev and changed, then layout.Result's fields embedded, in the struct's order.
-    return { message: msg(out), resultJson: goJson(layoutChange(out)) };
+    return { message: msg(out), resultJson: goJson(layoutChange(out)), layoutRevision: BigInt(out.rev) };
   };
   // The thread verbs' own words (internal/command commands_thread_open.go, commands_thread_info.go,
   // commands_composer_drafts.go): Context.FromUser, wantsFocus, implicit, and layoutResult's
@@ -189,10 +190,9 @@ function verbs(world: LayoutVerbsWorld): Entry[] {
           if (n > 0) msg += `; ${plural(n, "linked tab")} came back`;
           return msg;
         });
-        // pageapi.ThreadOpenResult, which the page operation of the name gives too.
-        const r = JSON.parse(out.resultJson) as { revision: number; changed: boolean; spaceId?: string; paneId?: string; tabId?: string; existing?: boolean; collapsed?: boolean };
-        const opened = { existing: !!r.existing, focused: focus, revision: r.revision, changed: r.changed, spaceId: r.spaceId ?? "", paneId: r.paneId ?? "", tabId: r.tabId ?? "", ...(r.collapsed && { collapsed: true }) };
-        return { ...said(c, out), resultJson: JSON.stringify(opened) };
+        // pageapi.NavigationResult, which the page operation of the name gives too.
+        const { existing = false } = JSON.parse(out.resultJson) as { existing?: boolean };
+        return { ...said(c, out), resultJson: JSON.stringify({ existing, focused: focus }) };
       },
     },
     {

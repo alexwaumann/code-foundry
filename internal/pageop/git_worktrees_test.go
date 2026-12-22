@@ -33,7 +33,7 @@ func TestGitWorktreesResults(t *testing.T) {
 		open  = `{"state":"current","remotes":[],"worktrees":[`
 		main  = `{"path":"/p","main":true,"managed":false,"branch":"main","head":"` + sha + `",`
 		clean = `"status":{"staged":0,"modified":0,"untracked":0,"conflicted":0`
-		kept  = `,"cleanup":{"removable":false,"reason":""},"setup":[]`
+		kept  = `,"cleanup":{"removable":false},"setup":[]`
 	)
 	for _, tc := range []struct {
 		name string

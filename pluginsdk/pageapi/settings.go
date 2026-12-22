@@ -29,7 +29,7 @@ type SettingValues struct {
 // SettingValue is one setting as it applies.
 type SettingValue struct {
 	Key    string `json:"key"`
-	Value  string `json:"value" doc:"As text: a number in decimal, a switch as true or false. Empty if hidden."`
+	Value  string `json:"value" doc:"As text: a number in decimal, a switch as true or false. It can be \"\", and always is when hidden."`
 	Hidden bool   `json:"hidden,omitempty" doc:"It holds a password, a token or a key, which no read gives. set says whether there is one."`
 	Set    bool   `json:"set,omitempty" doc:"Only with hidden: it has a value."`
 }
@@ -92,7 +92,7 @@ type SettingField struct {
 	Description     string          `json:"description,omitempty"`
 	Group           string          `json:"group" doc:"The id of its group."`
 	Type            SettingType     `json:"type"`
-	DefaultValue    string          `json:"defaultValue"`
+	DefaultValue    string          `json:"defaultValue" doc:"As value of settings.get. It can be \"\"."`
 	Options         []SettingOption `json:"options" doc:"The values of an enum. The empty one means no preference."`
 	Min             int32           `json:"min,omitempty" doc:"The least a number may be."`
 	Max             int32           `json:"max,omitempty" doc:"The most. 0, with min 0, is no limit."`
@@ -111,7 +111,7 @@ type SettingField struct {
 
 // SettingOption is a value that a setting can have, or could.
 type SettingOption struct {
-	Value       string `json:"value"`
+	Value       string `json:"value" doc:"Can be \"\"."`
 	Label       string `json:"label,omitempty" doc:"Its name in the app, if that is not the value."`
 	Description string `json:"description,omitempty"`
 	Example     string `json:"example,omitempty"`
@@ -127,8 +127,8 @@ type Backdrops struct {
 type Backdrop struct {
 	Name    string    `json:"name" doc:"Its file's name, made from the contents. backdrop.read takes it."`
 	Size    int       `json:"size" doc:"In bytes."`
-	Width   int32     `json:"width" doc:"In pixels. 0 if the file does not say."`
-	Height  int32     `json:"height"`
+	Width   int32     `json:"width,omitempty" doc:"In pixels. Left out if the file does not say, and so is height."`
+	Height  int32     `json:"height,omitempty"`
 	AddedAt time.Time `json:"addedAt,omitzero"`
 }
 

@@ -32,7 +32,7 @@ export function Review({ target, head, onProblem }) {
         onProblem("");
         const { signal } = asking.current = new AbortController();
         const answer = await dialogs.open({
-            id: "review", kind: "compose", title: "Review", subject: `${target.repo} #${target.number}`, description: pr.title.slice(0, 500) || "Pull request", confirm: "Submit comment", markdown: true,
+            id: "review", kind: "compose", title: "Review", subject: `${target.repo} #${target.number}`, description: pr.title?.slice(0, 500) ?? "Pull request", confirm: "Submit comment", markdown: true,
             draftContext: `@${login} · ${head}`, placeholder: "Leave a comment",
             choices: [
                 { id: "comment", label: "Comment", confirm: "Submit comment", placeholder: "Leave a comment" },

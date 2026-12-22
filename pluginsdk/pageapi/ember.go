@@ -293,7 +293,7 @@ type EmberFollowUp struct {
 	RequestID   string               `json:"requestId"`
 	Title       string               `json:"title"`
 	Project     string               `json:"project,omitempty" doc:"The name of the project that it is about."`
-	Instruction string               `json:"instruction"`
+	Instruction string               `json:"instruction,omitempty"`
 	At          time.Time            `json:"at,omitzero"`
 	State       EmberFollowUpState   `json:"state" doc:"attention: it waits for the user to answer question."`
 	Revision    int                  `json:"revision" doc:"Goes up with every change of state."`

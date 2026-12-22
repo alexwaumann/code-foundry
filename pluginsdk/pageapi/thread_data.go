@@ -269,7 +269,7 @@ func (CompactionTrigger) Values() []string { return []string{"manual", "auto"} }
 
 // TranscriptNote is what a note has beside its text.
 type TranscriptNote struct {
-	CreatedBy string             `json:"createdBy,omitempty" doc:"The thread that made this one. Only in the note that says so."`
+	CreatedBy string             `json:"createdByThreadId,omitempty" doc:"The thread that made this one. Only in the note that says so."`
 	Sent      *ThreadMessageSent `json:"sent,omitempty" doc:"The note is about a message to another thread."`
 }
 
@@ -299,7 +299,7 @@ type TranscriptHTML struct {
 
 // TranscriptTheme is a color theme that a thread made.
 type TranscriptTheme struct {
-	ID              string `json:"id"`
+	ID              string `json:"id,omitempty"`
 	Name            string `json:"name,omitempty"`
 	Applied         bool   `json:"applied,omitempty" doc:"The app shows it since."`
 	Previous        string `json:"previous,omitempty" doc:"The id of the theme that the app showed before."`
@@ -424,7 +424,7 @@ type UsageBucket struct {
 	Model               string  `json:"model"`
 	Tier                string  `json:"tier,omitempty" doc:"long: requests long enough to have another price."`
 	Speed               string  `json:"speed,omitempty" doc:"fast, or left out for the usual one."`
-	Day                 string  `json:"day" doc:"YYYY-MM-DD in UTC, or unknown."`
+	Day                 string  `json:"day,omitempty" doc:"YYYY-MM-DD in UTC. Left out for use that Claude Code wrote no time for."`
 	Requests            int     `json:"requests"`
 	Input               int     `json:"input" doc:"Tokens that were neither read from the cache nor written to it."`
 	Output              int     `json:"output"`
@@ -751,7 +751,7 @@ type RemovedThread struct {
 	ID        string        `json:"id"`
 	Name      string        `json:"name,omitempty"`
 	RemovedAt time.Time     `json:"removedAt,omitzero"`
-	CreatedBy string        `json:"createdBy,omitempty"`
+	CreatedBy string        `json:"createdByThreadId,omitempty"`
 	Labels    []string      `json:"labels"`
 	ProjectID string        `json:"projectId,omitempty"`
 	Report    *ThreadReport `json:"report,omitempty"`

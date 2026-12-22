@@ -71,3 +71,24 @@ func TestEncode(t *testing.T) {
 		})
 	}
 }
+
+// Only a text whose doc says so may be "" (in the tests that ask for it).
+func TestEncodeRefusesUnset(t *testing.T) {
+	RefuseUnset = true
+	defer func() { RefuseUnset = false }()
+	for want, v := range map[string]any{
+		`{}`: struct {
+			Name string `json:"name,omitempty"`
+		}{},
+		`{"text":""}`: struct {
+			Text string `json:"text" doc:"What was written. It can be \"\"."`
+		}{},
+		"": struct {
+			Name string `json:"name" doc:"Empty when it has none."`
+		}{},
+	} {
+		if got, err := Encode(v, "result"); string(got) != want || (err != nil) != (want == "") {
+			t.Errorf("Encode = %s, %v; want %q", got, err, want)
+		}
+	}
+}

@@ -114,7 +114,7 @@ func (l layout) threadCommands() []Command {
 	return []Command{
 		{
 			Name: "thread.open", Title: "Open Thread", Category: layoutCategory,
-			JSON: reflect.TypeFor[pageapi.ThreadOpenResult](),
+			JSON: reflect.TypeFor[pageapi.NavigationResult](),
 			Description: "Open a thread's tab, or focus it when it is open: in the thread's space, in the focused pane when it has a thread " +
 				"open, else in the nearest pane that has one, else in the focused pane (setting layout.smart_placement) (--pane: " +
 				"that pane, at --index from 0; --split with --edge: a new pane on that edge of a pane; --outer: a new pane on " +
@@ -217,10 +217,7 @@ func (l layout) threadCommands() []Command {
 					msg += fmt.Sprintf("; %s came back", plural(n, "linked tab"))
 				}
 				res := layoutResult(uctx, c, msg)
-				res.JSON = pageapi.ThreadOpenResult{
-					Existing: c.Result.Existing, Focused: focus, Revision: int(c.Rev), Changed: c.Changed,
-					SpaceID: c.Result.Space, PaneID: c.Result.Pane, TabID: c.Result.Tab, Collapsed: c.Result.Collapsed,
-				}
+				res.JSON = pageapi.NavigationResult{Existing: c.Result.Existing, Focused: focus}
 				return res, nil
 			},
 		},

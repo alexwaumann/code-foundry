@@ -99,6 +99,9 @@ func checkValue(t reflect.Type, v any, at string, every bool) error {
 		}
 		return nil
 	}
+	if t == reflect.TypeFor[json.RawMessage]() {
+		return nil // any JSON
+	}
 	switch t.Kind() {
 	case reflect.Bool:
 		if _, ok := v.(bool); !ok {

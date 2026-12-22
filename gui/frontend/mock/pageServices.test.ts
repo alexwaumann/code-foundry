@@ -77,12 +77,12 @@ it("follows the Git operations and keeps the last of each checkout", async () =>
   const list = await watch("git.operations", {});
   const submit = (kind: GitOpKind, path: string) => world.gitops.submit(kind, "It", { path, projectId: "repo-cf", branch: "b" }, () => ({ summary: "fine", output: "$ git\n" }), () => ({ summary: "no remote", output: "" }));
   world.gitops.failNext.add(GitOpKind.PUSH);
-  void submit(GitOpKind.FETCH, "/a");
+  const fetched = submit(GitOpKind.FETCH, "/a");
   void submit(GitOpKind.PUSH, "/a");
   void submit(GitOpKind.REVEAL, "/a");
   expect((await list.since()).at(-1)).toMatchObject({ items: [{ kind: "fetch", state: "running" }, { kind: "push", state: "queued" }] });
   const ended = (await list.since(3000)).at(-1);
   expect(ended).toMatchObject({ items: [{ kind: "push", state: "failed", summary: "no remote" }] });
   expect(ended).toHaveProperty("items.length", 1);
-  expect(await read("git.operation.output", { id: "op-1" })).toEqual({ text: "$ git\n" });
+  expect(await read("git.operation.output", { id: (await fetched).id })).toEqual({ text: "$ git\n" });
 });

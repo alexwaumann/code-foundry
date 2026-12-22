@@ -107,6 +107,7 @@ function shaped(type: string, value: unknown, at: string): unknown {
     throw new Error(`${at}: ${JSON.stringify(value)} is not a ${type}`);
   }
   if (type === "time") return wireTime(String(value));
+  if (type === "json") return value ?? null;
   const zero = type === "number" ? 0 : type === "boolean" ? false : "";
   if (value !== undefined && typeof value !== typeof zero) throw new Error(`${at}: ${JSON.stringify(value)} is not a ${type}`);
   return value ?? zero;

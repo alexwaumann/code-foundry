@@ -23,7 +23,13 @@ export const nameValues = (v: unknown) => Object.entries((v ?? {}) as Record<str
 
 export function report(m: Json) {
   if (!m.reportStatus) return undefined;
-  return { status: m.reportStatus, summary: m.reportSummary, data: m.reportData, at: m.reportAt, stale: m.reportStale };
+  return { status: m.reportStatus, summary: m.reportSummary, data: reportData(text(m.reportData)), at: m.reportAt, stale: m.reportStale };
+}
+
+/** What a thread reported beside its summary, as JSON: a text that does not parse is one (publicrecord.ReportData). */
+function reportData(stored: string): unknown {
+  if (!stored) return undefined;
+  try { return JSON.parse(stored) as unknown; } catch { return stored; }
 }
 
 /** The sum of a thread's buckets (threadTokens). */
@@ -45,6 +51,7 @@ export function threadSummary(thread: unknown): Json {
     report: report(t), usageTotal: tokens(list(t.usage)),
     autoSavedAfterSeconds: Math.floor(Number.parseFloat(text(t.autoSavedAfter) || "0")),
     snoozeEvent: snoozeEvent && { ...snoozeEvent, target: waitTarget(snoozeEvent.kind === "plugin" ? "plugin" : "pr", snoozeEvent.target), args: nameValues(snoozeEvent.args), snoozedAt: snoozeEvent.since },
+    createdByThreadId: t.createdBy, plugin: text(t.owner).replace(/^plugin:/, ""),
     background: Object.values(background).some((v) => (Array.isArray(v) ? v.length : v)) ? background : undefined,
   };
 }
@@ -83,7 +90,7 @@ export function subscriptionRecord(sub: MessageInitShape<typeof ThreadSubscripti
 /** A removed thread as thread.removed reads it (publicrecord.Removed). */
 export function removedRecord(r: MessageInitShape<typeof RemovedThreadSchema>): Json {
   const m = message(RemovedThreadSchema, r);
-  return { ...m, labels: strings(m.labels), report: report(m) };
+  return { ...m, createdByThreadId: m.createdBy, labels: strings(m.labels), report: report(m) };
 }
 
 // The sizes of a page of a conversation (thread_transcript.go).
@@ -163,7 +170,7 @@ export function transcriptItem(init: MessageInitShape<typeof ThreadItemSchema>, 
       break;
     case "note": {
       const sent = p.sent as Json | undefined;
-      out.note = { createdBy: p.createdBy, sent: sent && { ...sent, ordinal: number(sent.ordinal) } };
+      out.note = { createdByThreadId: p.createdBy, sent: sent && { ...sent, ordinal: number(sent.ordinal) } };
       break;
     }
     case "html":

@@ -42,7 +42,7 @@ type ReportedThread struct {
 	Name      string                `json:"name,omitempty"`
 	Status    pageapi.ThreadStatus  `json:"status,omitempty" doc:"What it is doing. Left out for a removed thread."`
 	Report    *pageapi.ThreadReport `json:"report,omitempty" doc:"How its task went, as thread.get has it. Left out until it reports or its turn ends."`
-	CreatedBy string                `json:"createdBy,omitempty" doc:"The thread that made it. Left out for one that the user started."`
+	CreatedBy string                `json:"createdByThreadId,omitempty" doc:"The thread that made it. Left out for one that the user started."`
 	Labels    []string              `json:"labels"`
 	RemovedAt time.Time             `json:"removedAt,omitzero" doc:"When it was removed: with all, a thread removed in the last day."`
 	CostUSD   float64               `json:"costUsd" doc:"What it cost at Claude API rates, until it was removed for a removed one."`
@@ -177,7 +177,8 @@ func formatThreadReports(reports []ReportedThread, f *v1.ThreadFilter, full bool
 	var sb strings.Builder
 	tw := tabwriter.NewWriter(&sb, 0, 4, 2, ' ', 0)
 	for _, r := range reports {
-		st, summary, data, stale := r.reportStatus(), "", "", false
+		st, summary, stale := r.reportStatus(), "", false
+		var data json.RawMessage
 		if r.Report != nil {
 			summary, data, stale = oneLineText(r.Report.Summary), r.Report.Data, r.Report.Stale
 		}
@@ -200,7 +201,7 @@ func formatThreadReports(reports []ReportedThread, f *v1.ThreadFilter, full bool
 			}
 			st = "removed"
 		}
-		if data != "" && !full {
+		if data != nil && !full {
 			summary = strings.TrimSpace(summary + " (data)")
 		}
 		if stale {
@@ -220,9 +221,9 @@ func formatThreadReports(reports []ReportedThread, f *v1.ThreadFilter, full bool
 	var out []string
 	for i, line := range lines {
 		out = append(out, strings.TrimRight(line, " "))
-		if data := reportDataJSON(reports[i]); full && len(data) > 0 {
+		if r := reports[i].Report; full && r != nil && r.Data != nil {
 			var buf bytes.Buffer
-			if json.Indent(&buf, data, "    ", "  ") == nil {
+			if json.Indent(&buf, r.Data, "    ", "  ") == nil {
 				out = append(out, "    "+buf.String())
 			}
 		}
@@ -231,19 +232,6 @@ func formatThreadReports(reports []ReportedThread, f *v1.ThreadFilter, full bool
 		out = append(out, subtreeTotal(len(reports), cost))
 	}
 	return strings.Join(out, "\n")
-}
-
-// reportDataJSON is r's report's data as JSON: the object as it is, a JSON string should it
-// not parse, nil without one.
-func reportDataJSON(r ReportedThread) json.RawMessage {
-	if r.Report == nil || r.Report.Data == "" {
-		return nil
-	}
-	if json.Valid([]byte(r.Report.Data)) {
-		return json.RawMessage(r.Report.Data)
-	}
-	s, _ := json.Marshal(r.Report.Data) // a string always marshals
-	return s
 }
 
 // depth is r's Depth, 0 without one.

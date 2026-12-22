@@ -21,7 +21,7 @@ export const file_codefoundry_v1_gitops: GenFile = /*@__PURE__*/
  */
 export type GitOp = Message<"codefoundry.v1.GitOp"> & {
   /**
-   * Unique for the daemon's lifetime ("op-17").
+   * Unique, also across restarts of the daemon ("op-3f9a01c2-17").
    *
    * @generated from field: string id = 1;
    */

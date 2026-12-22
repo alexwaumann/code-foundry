@@ -18,7 +18,8 @@ func newExecutor(t *testing.T, j *Journal, workers int) *Executor {
 // A body that takes another branch than the request's, and a Finished hook that runs
 // before the result is handed over, with the lane already free.
 func TestSubmit(t *testing.T) {
-	e := newExecutor(t, NewJournal(bus.New(), nil), 1)
+	j := NewJournal(bus.New(), nil)
+	e := newExecutor(t, j, 1)
 	var hooked Op
 	op, err := e.Submit(t.Context(), Request{
 		Op: Op{Kind: KindFetch, Title: "Fetch a", WorktreePath: "/a", ProjectID: "p", Branch: "old"}, Lane: "/a",
@@ -40,7 +41,7 @@ func TestSubmit(t *testing.T) {
 	if err != nil || op != hooked {
 		t.Fatalf("op = %+v, err %v, hook got %+v", op, err, hooked)
 	}
-	if op.ID != "op-1" || !op.OK() || op.Branch != "new" || op.Summary != "done" || op.Output != "in /a\n" || op.URL != "https://x.test" || op.ProjectID != "p" {
+	if op.ID != j.ID(1) || !op.OK() || op.Branch != "new" || op.Summary != "done" || op.Output != "in /a\n" || op.URL != "https://x.test" || op.ProjectID != "p" {
 		t.Errorf("op = %+v", op)
 	}
 }
@@ -57,7 +58,7 @@ func TestClosedExecutor(t *testing.T) {
 	if closed.Busy("/a") || len(j.Snapshot().Ops) != 0 {
 		t.Errorf("a refused request left something behind: %+v", j.Snapshot().Ops)
 	}
-	if op, err := open.Submit(t.Context(), Request{Op: Op{Kind: KindReveal}, Body: body}); err != nil || op.ID != "op-1" {
+	if op, err := open.Submit(t.Context(), Request{Op: Op{Kind: KindReveal}, Body: body}); err != nil || op.ID != j.ID(1) {
 		t.Errorf("op = %+v, err %v", op, err)
 	}
 }
@@ -127,5 +128,13 @@ func TestCloseWhileSettling(t *testing.T) {
 		if op := <-ops; op.OK() != (op.Title == "settling") {
 			t.Errorf("op = %+v", op)
 		}
+	}
+}
+
+// An ID names the same operation for good: another run of the app never gives it again.
+func TestIDsOfAnotherRun(t *testing.T) {
+	first, second := NewJournal(bus.New(), nil), NewJournal(bus.New(), nil)
+	if first.ID(1) == second.ID(1) || first.ID(1) == first.ID(2) {
+		t.Errorf("IDs %s, %s and %s", first.ID(1), first.ID(2), second.ID(1))
 	}
 }

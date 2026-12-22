@@ -26,7 +26,7 @@ type GitOperationsResult struct {
 
 // GitOperationTarget names one operation.
 type GitOperationTarget struct {
-	ID string `json:"id" doc:"The operation's id, as git.operations gives it. The app counts anew when it restarts."`
+	ID string `json:"id" doc:"The operation's id, as git.operations gives it."`
 }
 
 // GitOp is one operation and, once it ended, how that went.
@@ -69,5 +69,5 @@ func (GitOpState) Values() []string {
 
 // GitOperationLog is git.operation.output's result.
 type GitOperationLog struct {
-	Text string `json:"text" doc:"Each command after a $, then what it printed. The last 64 KiB."`
+	Text string `json:"text" doc:"Each command after a $, then what it printed. The last 64 KiB. It can be \"\"."`
 }

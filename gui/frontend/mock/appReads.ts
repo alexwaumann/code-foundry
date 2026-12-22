@@ -119,7 +119,7 @@ type Theme = ReturnType<World["themes"]["files"]>[number];
 function themeRecord(world: World, { file, user, path, history }: Theme) {
   const selected = world.settings.value(file.scheme === "dark" ? "appearance.theme_dark" : "appearance.theme_light");
   return {
-    ...file, user, selected: file.id === selected, version: versionOf(file),
+    ...file, createdByThreadId: file.createdBy, user, selected: file.id === selected, version: versionOf(file),
     overrides: Object.entries(file.overrides ?? {}).sort(([a], [b]) => (a < b ? -1 : 1)).map(([slot, color]) => ({ slot, color })),
     ...(user && { path, history }),
   };

@@ -46,8 +46,12 @@ func (p threadUsage) Read(_ context.Context, a pageapi.ThreadUsageArgs) (out pag
 	buckets, cost, unpriced := p.Threads.priced(used)
 	out.CostUSD, out.Unpriced = cost, unpriced
 	for _, b := range buckets {
+		day := b.GetDay()
+		if day == thread.UnknownDay {
+			day = ""
+		}
 		out.Buckets = append(out.Buckets, pageapi.UsageBucket{
-			Model: b.GetModel(), Tier: b.GetTier(), Speed: b.GetSpeed(), Day: b.GetDay(), Requests: int(b.GetRequests()),
+			Model: b.GetModel(), Tier: b.GetTier(), Speed: b.GetSpeed(), Day: day, Requests: int(b.GetRequests()),
 			Input: int(b.GetInput()), Output: int(b.GetOutput()), CacheRead: int(b.GetCacheRead()), CacheWrite5m: int(b.GetCacheWrite_5M()), CacheWrite1h: int(b.GetCacheWrite_1H()),
 			CostUSD: b.GetCostUsd(), Unpriced: b.GetUnpriced(), InputCostUSD: b.GetInputCostUsd(), OutputCostUSD: b.GetOutputCostUsd(), CacheReadCostUSD: b.GetCacheReadCostUsd(),
 			CacheWrite5mCostUSD: b.GetCacheWrite_5MCostUsd(), CacheWrite1hCostUSD: b.GetCacheWrite_1HCostUsd(), CacheSavingsUSD: b.GetCacheSavingsUsd(),

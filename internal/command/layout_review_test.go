@@ -30,9 +30,12 @@ func TestThreadOpenArchivedOpensInTheCurrentSpace(t *testing.T) {
 		{Id: "s-live00000002"},
 	}
 	f.must(t, fromApp, "space.switch", map[string]string{"space": "Two"})
-	res := f.must(t, fromApp, "thread.open", map[string]string{"id": "s-arch00000001"}).JSON.(pageapi.ThreadOpenResult)
-	if st := f.state(); res.SpaceID != "sp-two" || st.CurrentSpace != "sp-two" || st.SpaceOf("s-arch00000001") != "sp-two" {
-		t.Fatalf("archived thread opened in %s, current %s, lives in %s; want all sp-two", res.SpaceID, st.CurrentSpace, st.SpaceOf("s-arch00000001"))
+	res := f.must(t, fromApp, "thread.open", map[string]string{"id": "s-arch00000001"})
+	if res.JSON != (pageapi.NavigationResult{Focused: true}) || res.LayoutRevision != int64(f.store.Snapshot().Rev) {
+		t.Errorf("thread.open answered %+v at revision %d; want a new tab, focused, at %d", res.JSON, res.LayoutRevision, f.store.Snapshot().Rev)
+	}
+	if st := f.state(); st.CurrentSpace != "sp-two" || st.SpaceOf("s-arch00000001") != "sp-two" {
+		t.Fatalf("archived thread opened in %s, lives in %s; want both sp-two", st.CurrentSpace, st.SpaceOf("s-arch00000001"))
 	}
 	f.must(t, fromApp, "thread.open", map[string]string{"id": "s-live00000002"})
 	if st := f.state(); st.SpaceOf("s-live00000002") != "sp-main" || st.CurrentSpace != "sp-main" {
@@ -79,7 +82,7 @@ func TestThreadOpenAtADropPlace(t *testing.T) {
 				args[k] = v
 			}
 			rev := f.store.Snapshot().Rev
-			res, err := f.run(t, fromApp, "thread.open", args)
+			_, err := f.run(t, fromApp, "thread.open", args)
 			if tt.err != "" {
 				if !errors.Is(err, command.ErrInvalidArgs) || !strings.Contains(err.Error(), tt.err) {
 					t.Fatalf("err %v; want an invalid argument naming %q", err, tt.err)
@@ -92,7 +95,7 @@ func TestThreadOpenAtADropPlace(t *testing.T) {
 			if got := f.store.Snapshot().Rev; got != rev+1 {
 				t.Errorf("%d commits; want one", got-rev)
 			}
-			tab := res.JSON.(pageapi.ThreadOpenResult).TabID
+			tab := f.must(t, fromApp, "tab.list", map[string]string{"thread": "s-new000000003"}).JSON.(command.TabList).Items[0].ID
 			if f.focus() != "sp-main/"+paneOfTab(f.state(), tab)+"/"+tab {
 				t.Errorf("focus %s; want the new tab %s", f.focus(), tab)
 			}

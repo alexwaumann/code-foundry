@@ -175,6 +175,9 @@ message InvokeCommandResponse {
   // Notes about the result the CLI prints to stderr, one "warning: " line each, so
   // stdout stays the result (settings.get warns when settings.toml does not parse).
   repeated string warnings = 4;
+  // The layout's revision with the change of a command that made one, 0 for any other. The
+  // app's window waits for it before it moves the keyboard; it is in no public answer.
+  int64 layout_revision = 5;
 }
 
 // ConfirmationRequired is the error detail of an Invoke that needs confirmation.
