@@ -5,7 +5,8 @@ import type { FollowUpRow } from "./emberFollowUpJournal";
 import { reviewIndex } from "./emberReviewDecision";
 import { focusedRequest } from "./threadDraft";
 
-type Result = { type: "result"; key: string; taskId: string };
+/** A family's card under the reply that delivered it; `itemId` is that reply's text item. */
+type Result = { type: "result"; key: string; taskId: string; itemId: string };
 /** The slim lines under the reply that started work: one per task family, each saying whether its card is in the chat yet. */
 export type LiveRow = { type: "live"; key: string; tasks: { id: string; card: boolean }[] };
 type Text = Extract<EmberRow, { type: "text" }>;
@@ -64,6 +65,8 @@ export function finishedTimes(tasks: readonly EmberTaskView[]): Map<string, numb
 interface Placement {
   start: string;
   delivered?: string;
+  /** The text item of the delivering reply that names it. */
+  by?: string;
 }
 
 /**
@@ -142,14 +145,17 @@ export function buildEmberConversation(
       const p = place.get(taskId) ?? { start: reply };
       place.set(taskId, p);
       const at = finished.get(taskId);
-      if (p.delivered === undefined && at !== undefined && (created.get(row.id) ?? 0) >= at) p.delivered = reply;
+      if (p.delivered === undefined && at !== undefined && (created.get(row.id) ?? 0) >= at) {
+        p.delivered = reply;
+        p.by = row.id;
+      }
     }
   }
   // Each turn's live line and cards, in the order their families were placed.
   const lives = new Map<string, LiveRow>();
   const cards = new Map<string, Result[]>();
   for (const [taskId, p] of place) {
-    if (p.delivered !== undefined) cards.set(p.delivered, [...(cards.get(p.delivered) ?? []), { type: "result", key: resultRowKey(taskId), taskId }]);
+    if (p.delivered !== undefined) cards.set(p.delivered, [...(cards.get(p.delivered) ?? []), { type: "result", key: resultRowKey(taskId), taskId, itemId: p.by ?? "" }]);
     if (p.delivered === p.start) continue;
     const live = lives.get(p.start) ?? { type: "live", key: liveRowKey(p.start), tasks: [] };
     live.tasks.push({ id: taskId, card: p.delivered !== undefined });

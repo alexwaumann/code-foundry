@@ -112,6 +112,32 @@
 .cf-thread .cf-ember-entry .copy-answer {
   top: 4px;
 }
+/* Reply beside Ember's bubble, after its Copy; both shown while the message is hovered or has the keyboard. */
+.cf-ember-line {
+  display: flex;
+  align-items: flex-start;
+  min-width: 0;
+}
+.cf-thread .cf-ember-line > .a-md {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.cf-thread .cf-ember-line > .a-md:has(table, pre, .cf-code-view, svg.recharts-surface, img) {
+  flex: 1 1 0;
+}
+.cf-thread .cf-ember-entry .cf-ember-acts {
+  flex: none;
+  margin: 4px 0 0 34px;
+  padding: 0;
+}
+.cf-thread .cf-ember-line > .a-md:not(:has(> .copy-answer)) + .cf-ember-acts {
+  margin-left: 6px;
+}
+.cf-thread .cf-ember-entry:hover .cf-ember-acts .ib,
+.cf-thread .cf-ember-entry:hover .copy-answer,
+.cf-thread .cf-ember-acts .ib:focus-visible {
+  opacity: 1;
+}
 .cf-ember-under {
   margin-top: 4px;
 }

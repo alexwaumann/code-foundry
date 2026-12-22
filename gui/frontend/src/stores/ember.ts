@@ -25,7 +25,9 @@ import {
   type HeaderDot,
   type Words,
 } from "@/lib/ember";
+import type { CitationBody } from "@/lib/citation";
 import { celebrationBag, watchFinish, type Celebration } from "@/lib/emberFinish";
+import { quotedRequest } from "@/lib/emberReply";
 import { useSettingsStore } from "./settings";
 import { waitingFollowUps } from "@/lib/emberFollowUps";
 import { isAttention, useThreadsStore, type ThreadsData } from "./threads";
@@ -166,6 +168,16 @@ export function useIsEmberThread(threadId: string): boolean {
 
 export function useEmberTasks(): readonly EmberTaskView[] {
   return useEmberStore((s) => s.board?.tasks ?? NO_TASKS);
+}
+
+/**
+ * The request a message to Ember continues, from the task or request it quotes (lib/emberReply
+ * quotedRequest), read at send; null when it quotes none or this is not Ember's thread.
+ */
+export function getQuotedRequest(threadId: string, cites: readonly Pick<CitationBody, "threadId" | "text">[]): string | null {
+  const board = useEmberStore.getState().board;
+  if (!board || !("status" in board) || board.status.threadId !== threadId || !cites.length) return null;
+  return quotedRequest(threadId, cites, board.requests ?? [], new Map(board.tasks.map((t) => [t.id, t.parentId])));
 }
 
 /** How many tasks are doing, whatever their workers do (the pinned row's "Worker idle"). */

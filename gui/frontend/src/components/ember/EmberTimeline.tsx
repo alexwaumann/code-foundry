@@ -25,6 +25,7 @@ import { EmberJournalReceipt } from "./EmberJournalReceipt";
 import { EmberLive } from "./EmberLive";
 import { EmberResult } from "./EmberResult";
 import { EmberReviewHost } from "./EmberReview";
+import { ReplyToMessage } from "./EmberReply";
 import { EmberReviews } from "./EmberReviewActions";
 import { jumpToRequestItem } from "./requestJump";
 import "./ember-journal.css";
@@ -174,7 +175,12 @@ function JournalMessage({ row }: { row: Message }) {
       <div className="cf-ember-entry text-body" data-speaker={reply ? "ember" : "you"} data-request={row.request || undefined}
         data-start={layout?.start || undefined} data-tail={layout?.tail || undefined}>
         <span className="sr-only" data-testid="ember-speaker">{reply ? "Ember" : "You"}{at !== null && <>, <time dateTime={new Date(at).toISOString()}>{sentTime(at)}</time></>}</span>
-        {reply && row.links ? <LinkedReply row={row} /> : <TimelineRowView row={row} />}
+        {reply ? (
+          <div className="cf-ember-line">
+            {row.links ? <LinkedReply row={row} /> : <TimelineRowView row={row} />}
+            <span className="cf-ember-acts u-meta"><ReplyToMessage threadId={threadId} itemId={row.id} text="" /></span>
+          </div>
+        ) : <TimelineRowView row={row} />}
         {row.focusId && <div className="cf-ember-under flex min-w-0"><FocusLink id={row.focusId} /></div>}
       </div>
     </>
@@ -203,7 +209,7 @@ function renderRow(row: ConversationRow) {
     case "followUp":
       return <EmberJournalReceipt row={row} />;
     case "result":
-      return <EmberResult taskId={row.taskId} rowKey={row.key} />;
+      return <EmberResult taskId={row.taskId} rowKey={row.key} itemId={row.itemId} />;
     case "live":
       return <EmberLive row={row} />;
     case "text":

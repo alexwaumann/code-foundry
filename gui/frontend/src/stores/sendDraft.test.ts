@@ -13,6 +13,9 @@ vi.mock("./context", () => ({ getUiContext: (target: { id: string }) => ({ activ
 const { sendThreadDraft, threadDraftKey } = await import("./threadActions");
 const { addAttachments, getDraft, putCitation, stageCitation, updateDraft, useComposeStore } = await import("./compose");
 const { getCommentText, getEditing, getOpenComment, openComment, useCiteStore } = await import("./cite");
+const { useEmberStore } = await import("./ember");
+const { EmberWorld } = await import("@/test/emberBoard");
+const { workQuote, messageQuote } = await import("@/lib/emberReply");
 
 const key = threadDraftKey("s-2");
 
@@ -70,8 +73,6 @@ describe("Ember Focus sends", () => {
   });
 
   it("keeps a refused draft, reuses its staged file and sends its chips and quote only to the originating thread", async () => {
-    const emberRequest = { threadId: "s-2", id: "r-b", title: "Main request" };
-    updateDraft(key, { emberRequest });
     updateDraft(other, { text: "another request" });
     const [image] = addAttachments(focused, [new File(["one"], "one.png", { type: "image/png" })]);
     const quote = { id: "c1", threadId: "s-2", itemId: "i1", text: "hello", start: 0, end: 5, prefix: "", suffix: "", comment: "why?" };
@@ -88,7 +89,7 @@ describe("Ember Focus sends", () => {
       "composer-text": `Compare ${chipToken("0", "one.png")} with ${citeLink(quote)}`, attachments: staged,
     }, { activeThreadId: "s-2" });
     expect(useComposeStore.getState().drafts[focused]).toBeUndefined();
-    expect(getDraft(key)).toMatchObject({ text: "hello while down", emberRequest });
+    expect(getDraft(key)).toMatchObject({ text: "hello while down" });
     expect(getDraft(other).text).toBe("another request");
   });
 
@@ -114,21 +115,35 @@ describe("Ember Focus sends", () => {
   });
 });
 
+describe("a Reply to a task or request", () => {
+  const quote = (body: Omit<Citation, "id">, id = "c1") => {
+    putCitation(key, { ...body, id });
+    updateDraft(key, { text: `${citeToken(id)} Which one first?` });
+  };
+  const board = () => {
+    const b = new EmberWorld().board();
+    useEmberStore.setState({ board: { ...b, status: { ...b.status, threadId: "s-2" }, requests: [{ id: "r-1", itemId: "u1", title: "Release notes", taskIds: ["t-1a2b3c4d"], followupIds: [], decisionIds: [], createdAtMs: 1, updatedAtMs: 1 }] } });
+  };
+
+  it.each<[string, () => Omit<Citation, "id">, string]>([
+    ["a quoted task joins its request", () => workQuote("s-2", "a-1", { kind: "task", id: "t-1a2b3c4d", title: "Add release notes for 0.20" }), "Continue request [r-1]\n"],
+    ["a quoted request joins it", () => workQuote("s-2", "u1", { kind: "request", id: "r-1", title: "Release notes" }), "Continue request [r-1]\n"],
+    ["a quoted message is only a quote", () => messageQuote("s-2", "a-1", "The notes are up.") ?? workQuote("s-2", "", { kind: "task", id: "x", title: "x" }), ""],
+  ])("%s; the bubble shows only the composer", async (_, body, marker) => {
+    board();
+    const c = body();
+    quote(c);
+    commands.invokeConfirmed.mockResolvedValueOnce({});
+    expect(await sendThreadDraft("s-2")).toBe(true);
+    const args = (commands.invokeConfirmed.mock.calls[0] as [string, Record<string, string>])[1];
+    expect(args.text).toBe(`${marker}${citeLink(c)} Which one first?`);
+    if (marker) expect(args["composer-text"]).toBe(`${citeLink(c)} Which one first?`);
+    useEmberStore.setState({ board: null });
+  });
+});
+
 // What the composer shows for each failure is api/stream.test.ts's (sendErrorMessage).
 describe("sendThreadDraft", () => {
-  it("keeps a request reference through refusal and uses it once, leaving the text editable", async () => {
-    const emberRequest = { threadId: "s-2", id: "r-a", title: "Release notes" };
-    updateDraft(key, { emberRequest });
-    commands.invokeConfirmed.mockResolvedValueOnce(null).mockResolvedValueOnce({ message: "", resultJson: "" });
-    expect(await sendThreadDraft("s-2")).toBe(false);
-    expect(getDraft(key)).toMatchObject({ text: "hello while down", emberRequest });
-    expect(await sendThreadDraft("s-2")).toBe(true);
-    expect(commands.invokeConfirmed).toHaveBeenLastCalledWith("thread.send", {
-      id: "s-2", text: "Continue request [r-a]\nhello while down", "composer-text": "Re · Release notes\nhello while down",
-    }, { activeThreadId: "s-2" });
-    expect(getDraft(key).emberRequest).toBeUndefined();
-  });
-
   it("a send that never reached the daemon (WebKit's failed fetch) keeps the message and says why", async () => {
     commands.invokeConfirmed.mockRejectedValueOnce(ConnectError.from(new TypeError("Load failed")));
     expect(await sendThreadDraft("s-2")).toBe(false);
