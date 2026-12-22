@@ -1,14 +1,14 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import { ArrowDown, ChevronDown, CircleCheck, CirclePause, Clock3, SlidersHorizontal, X } from "lucide-react";
+import { SlidersHorizontal } from "lucide-react";
 import { isPageAttended, onPageStateChange } from "@/api/stream";
 import { Button } from "@/components/ui/button";
 import { Tip } from "@/components/ui/tooltip";
-import type { TimelineBridge } from "@/components/thread/timelineBridge";
 import { EMBER_INTERRUPTIONS, interruptions } from "@/lib/emberAttention";
 import { checkpointKey, replyCount, sinceVisit, visit, type EmberVisit } from "@/lib/emberVisit";
-import { cn } from "@/lib/utils";
+import { sentTime } from "@/lib/format";
 import { useEmberStore } from "@/stores/ember";
-import { openEmberBoard, openEmberSettings } from "@/stores/emberPanel";
+import { openEmberSettings } from "@/stores/emberPanel";
+import { clearEmberSince, endEmberSince, setEmberSince } from "@/stores/emberSince";
 import { isRecord } from "@/stores/persisted";
 import { useSettingValue } from "@/stores/settings";
 import { structOf, useThreadStore, useThreadSynced } from "@/stores/thread";
@@ -22,7 +22,7 @@ function readVisit(id: string): EmberVisit | null {
         if (typeof mark !== "string") return null;
         tasks[key] = mark;
       }
-      return { end: value.end, tasks };
+      return { end: value.end, tasks, ...(typeof value.at === "number" && { at: value.at }) };
     }
   } catch {
     // Storage is optional.
@@ -43,7 +43,7 @@ function rememberVisit(id: string): void {
     }
   }
   try {
-    localStorage.setItem(checkpointKey(id), JSON.stringify(visit(board.tasks, end)));
+    localStorage.setItem(checkpointKey(id), JSON.stringify(visit(board.tasks, end, Date.now())));
   } catch {
     // No checkpoint if the window has no storage.
   }
@@ -63,73 +63,53 @@ function recap(id: string) {
   return { before, tasks: board.tasks, replies: replyCount(items) };
 }
 
-type VisitProps = { threadId: string; bridge: TimelineBridge };
+type VisitProps = { threadId: string };
 
-/** One snapshot per visit. Ordinary live updates keep using the cards in the conversation. */
-function VisitSummary({ threadId, bridge }: VisitProps) {
-  const [snapshot, setSnapshot] = useState(() => recap(threadId));
+/**
+ * One snapshot per visit: what changed since the user left becomes the "New since" line in
+ * the conversation (EmberTimeline), and the visit is remembered when they leave. The line
+ * goes once they send a message (EmberPane) or leave.
+ */
+function VisitTracker({ threadId }: VisitProps) {
+  // Read once per visit, while rendering: React's second run of the effects in development keeps it.
+  const [snapshot] = useState(() => recap(threadId));
   const mode = interruptions(useSettingValue(EMBER_INTERRUPTIONS));
   const changes = useMemo(() => snapshot && sinceVisit(snapshot.before, snapshot.tasks, snapshot.replies, mode), [snapshot, mode]);
-  const [expanded, setExpanded] = useState(false);
+  const work = changes?.work;
+  useEffect(() => {
+    if (!snapshot || work === undefined) {
+      clearEmberSince(threadId);
+      return;
+    }
+    const { end, at } = snapshot.before;
+    const seen = end ? useThreadStore.getState().logs[threadId]?.byId[end]?.createdAtMs : undefined;
+    setEmberSince(threadId, { after: end, at: at ?? seen ?? null, work });
+  }, [threadId, snapshot, work]);
   useEffect(() => {
     const leave = () => { rememberVisit(threadId); };
     window.addEventListener("pagehide", leave);
     return () => {
       window.removeEventListener("pagehide", leave);
       leave();
+      endEmberSince(threadId);
     };
   }, [threadId]);
-  if (!changes) return null;
-  const dismiss = () => { setSnapshot(null); };
+  return null;
+}
+
+/** "New since 9:16 AM · 1 blocked · 1 finished", a line above what is new; Adjust Ember’s updates at its end. */
+export function EmberSinceLine({ at, work }: { at: number | null; work: string }) {
   return (
-    <div className="shrink-0 border-b border-cf-divider bg-cf-surface-raised/50 px-3 py-1" data-testid="ember-recap">
-      <div className="flex items-center gap-1">
-        <button
-          type="button"
-          aria-expanded={expanded}
-          className="flex min-w-0 flex-1 items-center gap-2 rounded-md px-1 py-1 text-left text-caption text-cf-text-muted hover:bg-cf-control-hover"
-          onClick={() => { setExpanded(!expanded); }}
-        >
-          <Clock3 aria-hidden className="size-3.5 shrink-0" />
-          <span className="shrink-0 font-medium text-cf-text">Since you left</span>
-          <span className="truncate">{changes.summary}</span>
-          <ChevronDown aria-hidden className={cn("ml-auto size-3.5 shrink-0", expanded && "rotate-180")} />
-        </button>
-        <Tip label="Adjust Ember’s updates">
-          <Button type="button" variant="ghost" size="icon-xs" aria-label="Adjust Ember’s updates" onClick={openEmberSettings}><SlidersHorizontal /></Button>
-        </Tip>
-        <Tip label="Dismiss update">
-          <Button type="button" variant="ghost" size="icon-xs" aria-label="Dismiss update" onClick={dismiss}><X /></Button>
-        </Tip>
-      </div>
-      {expanded && (
-        <div className="max-h-32 overflow-y-auto pb-1 text-caption">
-          {changes.replies > 0 && (
-            <Button variant="ghost" size="xs" onClick={() => { bridge.jump(); dismiss(); }}>
-              <ArrowDown aria-hidden />Go to latest reply
-            </Button>
-          )}
-          {changes.changed.map(({ task, subtasks }) => (
-            <button
-              key={task.id}
-              type="button"
-              className="flex w-full items-center gap-2 rounded-md px-1 py-1.5 text-left hover:bg-cf-control-hover"
-              onClick={() => { if (openEmberBoard(task.id)) dismiss(); }}
-            >
-              {task.state === "done" ? <CircleCheck aria-hidden className="size-3.5 shrink-0 text-cf-success-text" /> :
-                task.state === "blocked" ? <CirclePause aria-hidden className="size-3.5 shrink-0 text-cf-warning-text" /> : <span className="w-3.5 shrink-0" />}
-              <span className="min-w-0">
-                <span className="flex items-baseline gap-2">
-                  <span className="truncate font-medium text-cf-text">{task.title}</span>
-                  {subtasks > 0 && <span className="shrink-0 text-cf-text-muted">{subtasks} {subtasks === 1 ? "subtask" : "subtasks"} finished</span>}
-                </span>
-                {task.outcome && <span className="line-clamp-2 text-cf-text-muted">{task.outcome}</span>}
-              </span>
-              <span className="ml-auto shrink-0 text-cf-text-muted">{{ done: "Finished", cancelled: "Cancelled", doing: "In progress", todo: "Queued", blocked: "Blocked" }[task.state]}</span>
-            </button>
-          ))}
-        </div>
-      )}
+    <div className="flex min-w-0 items-center gap-2.5 pt-4 pb-1 text-caption-sm text-cf-text-muted" role="separator" data-testid="ember-since"
+      aria-label={["New since " + (at === null ? "you left" : sentTime(at)), work].filter(Boolean).join(" · ")}>
+      {/* The leading rule gives way first in a narrow pane, so the words keep their room. */}
+      <span className="h-px min-w-0 flex-1 bg-cf-divider" aria-hidden />
+      <span className="shrink-0 font-medium text-cf-accent">{at === null ? "New since you left" : "New since " + sentTime(at)}</span>
+      {work && <Tip label={work} whenTruncated><span className="min-w-0 truncate">{work}</span></Tip>}
+      <span className="h-px min-w-2 flex-1 bg-cf-divider" aria-hidden />
+      <Tip label="Adjust Ember’s updates">
+        <Button type="button" variant="ghost" size="icon-xs" className="-my-1 shrink-0" aria-label="Adjust Ember’s updates" onClick={openEmberSettings}><SlidersHorizontal /></Button>
+      </Tip>
     </div>
   );
 }
@@ -139,5 +119,5 @@ export function EmberRecap(props: VisitProps) {
   const attended = useSyncExternalStore(onPageStateChange, isPageAttended);
   const synced = useThreadSynced(props.threadId);
   const ready = useEmberStore((s) => s.board?.status.threadId === props.threadId);
-  return attended && synced && ready ? <VisitSummary key={props.threadId} {...props} /> : null;
+  return attended && synced && ready ? <VisitTracker key={props.threadId} {...props} /> : null;
 }

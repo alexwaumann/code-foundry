@@ -71,6 +71,7 @@ const { seedWorld } = await import("@/test/projectsWorld");
 const { useEmberStore } = await import("@/stores/ember");
 const { request } = await import("@/test/threadWorld");
 const { EMBER_THREAD, EmberWorld, putEmberThread, setEmberEnabled } = await import("@/test/emberBoard");
+const { endEmberSince, setEmberSince } = await import("@/stores/emberSince");
 const { closeThreadFind, openThreadFind, openThreadFindItem, useThreadFindStore } = await import("@/stores/threadFind");
 
 /**
@@ -161,6 +162,26 @@ describe("EmberTimeline", () => {
     expect(texts()[0]).toBe(before[0]);
     expect(texts()[1]).toBe(before[1]);
     expect(rowTypes()).toEqual(["user", "text", "text"]);
+  });
+
+  it("the New since line: above the first message after the last turn end seen, at the end when only the board changed, gone with the visit", () => {
+    setLog([user("u1", "Write the notes."), text("a1", "Started."), end("e1"), user("u2", "How is it?"), text("a2", "Still drafting."), end("e2")]);
+    show();
+    try {
+      act(() => { setEmberSince(EMBER_THREAD, { after: "e1", at: Date.UTC(2026, 11, 22, 9, 16), work: "1 blocked · 1 finished" }); });
+      expect(rowTypes()).toEqual(["user", "text", "since", "user", "text"]);
+      const line = screen.getByTestId("ember-since");
+      expect(line.getAttribute("role")).toBe("separator");
+      expect(line.textContent).toContain("1 blocked · 1 finished");
+      expect(within(line).getByRole("button", { name: "Adjust Ember’s updates" })).toBeTruthy();
+      act(() => { setEmberSince(EMBER_THREAD, { after: "e2", at: null, work: "1 finished" }); });
+      expect(rowTypes()).toEqual(["user", "text", "user", "text", "since"]);
+      expect(screen.getByTestId("ember-since").textContent).toContain("New since you left");
+      act(() => { endEmberSince(EMBER_THREAD); });
+      expect(rowTypes()).toEqual(["user", "text", "user", "text"]);
+    } finally {
+      act(() => { endEmberSince(EMBER_THREAD); });
+    }
   });
 
   it("keeps a wake's prose while showing its source and quiet wake history only in Activity", () => {
