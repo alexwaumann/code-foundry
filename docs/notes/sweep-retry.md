@@ -57,5 +57,5 @@ and with merges landing every few minutes the next sweep was often abandoned as 
   that token is checked on the first abandoned sweep after this lands; see the pull
   request.
 - The release job itself runs on macOS and can be abandoned the same way. It is not
-  retried here: `release.sh` is safe to re-run by hand, and the next green sweep
-  publishes a tip that includes everything.
+  retried here: the local sweep starts it again (`docs/notes/local-sweep.md`, "A release
+  that no runner took").

@@ -40,6 +40,8 @@ minutes. A tick does this:
    `gh workflow run release.yml -f channel=tip -f commit=<sha>`. The build stays on
    GitHub's clean machine. If the green sweep ends a red stretch, the sweep tells the
    coordinator.
+6. **See to the release.** Every tick after that looks at the release's run until it has
+   ended, and starts it again if GitHub had no runner for it (below).
 
 While the Mac sleeps or is off, nothing runs. launchd starts the missed tick on wake, and
 that tick sweeps main's newest commit, so all the merges made meanwhile are covered at once.
@@ -47,18 +49,53 @@ that tick sweeps main's newest commit, so all the merges made meanwhile are cove
 `gh`'s own login posts the statuses and the issues, and `t3` talks to the local T3 Code
 server. No script, plist or log holds a secret.
 
+## A release that no runner took
+
+GitHub sometimes has no macOS runner: the release job waits 15 minutes and is cancelled
+without having run a step ("The job was not acquired by Runner of type hosted even after
+multiple attempts"). Two of the six release runs of 2026-12-21 were lost that way, and with no
+later merge main's newest green commit stayed without a tip. So the sweep keeps the
+newest green commit's release in its state (`cmd/sweep/release.go`), and a tick does this:
+
+- **While the run goes on:** one `gh api` call.
+- **No runner took it** (the run is red and no red job ran a step, the test
+  `docs/notes/sweep-retry.md` settled on): it is started again 30 minutes after it ended,
+  then after 1 hour, then after 2, and then given up: four starts in under five hours.
+  Nothing is called between a lost run and the next start. A start that `gh` could not make
+  counts and waits the same way. If another release is running or queued, the start waits
+  for it, ten minutes at a time: GitHub keeps one pending job in the workflow's concurrency
+  group, and one more could cancel a promotion.
+- **It failed in its own steps,** timed out or was cancelled: it is not started again. The
+  failed run on GitHub, the sweep's log and `make sweep-status` show it.
+- **A newer green sweep** replaces it: that commit's release covers everything. A red sweep
+  does not; the newest green commit is still worth a tip.
+
+One commit gets one release. The lost run is re-run (`gh run rerun`) rather than a second
+one dispatched, GitHub refuses to re-run a run that is going, and before every start the
+sweep looks for a `v*` tag on the commit. It is the whole run, not `--failed`, so that
+`pick` decides again whether the commit may still be tagged. A start is saved before it is
+made: if its answer is lost, the next tick looks for a run created since, and starts nothing.
+
+`make sweep-status` has a `release` line with how it stands, the next look and the run.
+After it is given up or has failed, `gh run rerun <run>` starts it once more by hand; the
+sweep does not watch that one. It also finishes a release that failed between its tag and
+its assets, which the sweep, seeing the tag, never starts.
+
+A state file from before this has no release in it. The first tick finds the run that its
+last green sweep started, and sees to that one.
+
 ## Where things are
 
 | What | Where |
 |---|---|
 | The agent | `~/Library/LaunchAgents/dev.code-foundry.sweep.code-foundry-main.plist` |
 | The executable | `~/Library/Application Support/code-foundry/sweep/bin/code-foundry-sweep` |
-| State (last sweep, last green, the coordinator) | `~/Library/Application Support/code-foundry/sweep/code-foundry-main/state.json` |
+| State (last sweep, last green, its release, the coordinator) | `~/Library/Application Support/code-foundry/sweep/code-foundry-main/state.json` |
 | The coordinator's thread id | `coordinator` in the same folder |
 | The clone | `~/Library/Caches/code-foundry/sweep/code-foundry-main` |
 | Sweep logs (the newest 40), and launchd's own output | `~/Library/Logs/code-foundry/sweep/code-foundry-main/` (`<UTC time>-<sha>.log`, `launchd.log`) |
 
-`make sweep-status` prints the last sweep, its log, what failed and the coordinator. To
+`make sweep-status` prints the last sweep, its log, what failed, the release and the coordinator. To
 read a sweep's log, open the newest file in the logs folder, or the path that the issue,
 the status or `make sweep-status` gives.
 

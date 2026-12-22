@@ -23,6 +23,8 @@ type state struct {
 	Told string `json:"told,omitempty"`
 	// Coordinator is the one thread the sweep messages, made once.
 	Coordinator *thread `json:"coordinator,omitempty"`
+	// Release is the tip release of the newest commit swept green.
+	Release *release `json:"release,omitempty"`
 }
 
 type result struct {

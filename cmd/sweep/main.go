@@ -7,9 +7,11 @@
 //	                 the result as a commit status. On red, open or comment on the one
 //	                 main-red issue; on green, close it and start the tip release. Either
 //	                 way, tell the coordinator thread in T3 Code of every red sweep and of
-//	                 the green one that ends a red stretch.
+//	                 the green one that ends a red stretch. Every tick also looks at the
+//	                 newest green commit's tip release until it has ended, and starts it
+//	                 again, a few times at most, when GitHub had no runner for it.
 //	sweep run        the same, now, even when the newest commit was swept already.
-//	sweep status     the paths, the last sweep and the coordinator.
+//	sweep status     the paths, the last sweep, the tip release and the coordinator.
 //	sweep install    write the launchd agent for this configuration, load it, and make
 //	                 the coordinator if there is none.
 //	sweep uninstall  unload and remove the agent.
