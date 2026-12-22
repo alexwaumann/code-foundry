@@ -18,6 +18,7 @@ To update one: load `/cf/v1/bridge.js` (a self-contained page: first line
 | --- | --- |
 | `await cf.run(verb, args)` resolved `{text, json, exitCode}` and rejected with `e.code`, `e.message` | `{ok: true, data, message}`: `data` was `json`, `message` was `text`. `{ok: false, code, error}` in place of a rejection, also for a verb that ends with an error (`failed`, its `--json` as `data`) |
 | `cf.run("pr.merge", {"repo-slug", "head-sha", …})` and the other actions (`verbs.md`) | `cf.invoke("pr.merge", {repo, number, method, headSha})`: the action's names, in camelCase |
+| `cf.run("thread.new")`'s thread; a bare list from `thread.items`, `thread.reports`, `space.list`, `tab.list` or `data.list` | `{thread, reused}`; `{items}` |
 | `cf.fetch` resolved `{status, ok, …}` and rejected with no answer | `{ok: true, data: {status, statusText, url, headers, text(), json()}}` for every answer: `ok` is that there was one, and the HTTP status is in `data` (`status`) (a 404 is `ok: true`). No answer: `{ok: false, code, error}` |
 | `result.asked`, `result.exitCode`, `result.reason`, `result.revoked` | Gone: `code` says why a call failed (`errors-and-limits.md`); `declined` is the user's no, `cancelled` the page's own, `timeout` no answer |
 | `cf.on(source, fn)`, `cf.off`, `cf.sources`; `cfView.on`, `useEvent` | `cf.watch(name, args, fn)` (`cfView.watch`, `useResource`): the table below |

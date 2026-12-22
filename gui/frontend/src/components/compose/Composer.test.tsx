@@ -128,7 +128,7 @@ describe("the first-run welcome (docs/notes/welcome-composer.md)", () => {
 
   it("prefilled, not sent; Enter sends it as a No project thread's first message (welcome-composer.spec.ts)", async () => {
     resetDaemon();
-    daemon.handlers.set("thread.new", () => ({ message: "", resultJson: JSON.stringify({ id: "s-new-1" }) }));
+    daemon.handlers.set("thread.new", () => ({ message: "", resultJson: JSON.stringify({ thread: { id: "s-new-1" }, reused: false }) }));
     noProjects();
     useUiStore.setState({ selection: HOME });
     await mountHome();

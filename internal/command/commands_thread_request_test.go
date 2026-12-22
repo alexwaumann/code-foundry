@@ -8,7 +8,6 @@ import (
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/command"
-	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // thread.new --key sends the key; a reused thread prints so, focuses nothing and
@@ -34,7 +33,7 @@ func TestThreadNewRequestID(t *testing.T) {
 		if res.Message != wantMsg || len(e.Intents()) != wantIntents {
 			t.Errorf("reused %v: message %q, %d intents", reused, res.Message, len(e.Intents()))
 		}
-		if s, ok := res.JSON.(pageapi.ThreadSummary); !ok || s.ID != "s1" {
+		if made, ok := res.JSON.(command.ThreadCreated); !ok || made.Thread.ID != "s1" || made.Reused != reused {
 			t.Errorf("JSON = %v", res.JSON)
 		}
 	}

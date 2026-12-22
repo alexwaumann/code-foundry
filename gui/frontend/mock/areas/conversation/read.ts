@@ -70,7 +70,7 @@ export function readCommands(world: World): CommandEntry[] {
           world.thread(id);
           const snap = world.logs.snapshotValue(id);
           // ListItems' snapshot carries no subscriptions (only WatchThread's does).
-          return plainResult(formatThreadItems(id, snap.items, a.full === "true"), snap.items.map((it) => transcriptItem(it, a.full === "true")));
+          return plainResult(formatThreadItems(id, snap.items, a.full === "true"), { items: snap.items.map((it) => transcriptItem(it, a.full === "true")) });
         }),
     }),
     verb("thread.read", {

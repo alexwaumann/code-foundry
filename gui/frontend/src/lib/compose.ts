@@ -551,12 +551,13 @@ export function threadArgs(place: ThreadPlace, d: PromptArgsInput, attachments: 
   return args;
 }
 
-/** The thread id in thread.new's result JSON (the created Thread), or null. */
+/** The id of the thread that thread.new ({ thread }) or thread.new-like (the thread) answered with, or null. */
 export function createdThreadId(resultJson: string): string | null {
   if (!resultJson) return null;
   try {
-    const v = JSON.parse(resultJson) as unknown;
-    if (v && typeof v === "object" && "id" in v && typeof v.id === "string" && v.id) return v.id;
+    const v = JSON.parse(resultJson) as { id?: unknown; thread?: { id?: unknown } } | null;
+    const id = v?.thread?.id ?? v?.id;
+    if (typeof id === "string" && id) return id;
   } catch {
     // Not JSON: the daemon's focus intent still selects the thread.
   }

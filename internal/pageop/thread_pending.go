@@ -5,7 +5,6 @@ import (
 	"slices"
 	"strings"
 
-	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/publicrecord"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
@@ -46,9 +45,7 @@ func (p threadPending) Read(ctx context.Context, a pageapi.ThreadPendingArgs) (o
 			return out, storeError(err)
 		}
 		for _, it := range items {
-			out.Requests = append(out.Requests, pageapi.PendingRequest{
-				ThreadID: t.ID, ThreadName: t.Name, ItemID: it.ID, CreatedAt: it.CreatedAt, Summary: it.Summary(), ThreadRequest: threadRequest(p.Threads.messages.Item(it), false),
-			})
+			out.Requests = append(out.Requests, publicrecord.Pending(t.ID, t.Name, it.Summary(), p.Threads.messages.Item(it)))
 		}
 	}
 	slices.SortStableFunc(out.Requests, func(a, b pageapi.PendingRequest) int { return a.CreatedAt.Compare(b.CreatedAt) })
@@ -57,9 +54,4 @@ func (p threadPending) Read(ctx context.Context, a pageapi.ThreadPendingArgs) (o
 
 func (p threadPending) Changes(a pageapi.ThreadPendingArgs) []plugin.Change {
 	return []plugin.Change{calm(p.onThreadLog(a.ID, thread.PendingChanged{}), p.onThread(a.ID))}
-}
-
-// threadRequest is what it asks of the user, all of it or at the sizes of a list.
-func threadRequest(it *v1.ThreadItem, whole bool) pageapi.ThreadRequest {
-	return publicrecord.Request(it, whole)
 }

@@ -178,8 +178,8 @@ made the first time, which is a success, not an error.
     const out = document.getElementById("done");
     results.forEach((r, i) => {
       const li = document.createElement("li");
-      // data is the thread (its --json); a repeated key gives the same one.
-      if (r.ok) li.textContent = `Started: ${r.data?.name || lines[i]}`;
+      // data is {thread, reused} (its --json); a repeated key gives the same thread.
+      if (r.ok) li.textContent = `Started: ${r.data?.thread.name || lines[i]}`;
       else { li.textContent = `${lines[i]}: ${r.error}`; li.className = "bad"; }
       out.append(li);
     });

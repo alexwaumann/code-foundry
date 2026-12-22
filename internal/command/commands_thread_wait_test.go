@@ -12,7 +12,6 @@ import (
 
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
-	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 func TestThreadWait(t *testing.T) {
@@ -27,7 +26,7 @@ func TestThreadWait(t *testing.T) {
 		RequestID: "r1", ToolName: "Bash", Description: "touch x", InputJSON: "{\n  \"command\": \"touch x\"\n}", State: thread.RequestPending}}
 	asks := thread.Item{ID: "q-r2", Kind: thread.KindQuestion, Request: &thread.Request{
 		RequestID: "r2", ToolName: "AskUserQuestion", InputJSON: question, State: thread.RequestPending}}
-	const allowR1 = "pending permission r1: Bash {\"command\":\"touch x\"}; answer with: code-foundry thread respond --id s1 allow (or deny --message \"why\")"
+	const allowR1 = "pending permission r1: Bash {\"command\":\"touch x\"}; answer with: code-foundry thread respond --id s1 --request r1 allow (or deny --message \"why\")"
 	user := func(id string) thread.Item { return thread.Item{ID: id, Kind: thread.KindUserMessage, Text: "go"} }
 	said := func(id, text string) thread.Item {
 		return thread.Item{ID: id, Kind: thread.KindAssistantText, Text: text}
@@ -81,7 +80,7 @@ func TestThreadWait(t *testing.T) {
 			name: "a question says no words: it is not idle", start: with(thread.StateConnected, thread.StatusNeedsAttention, "question: Which color?"),
 			items: []thread.Item{user("u1"), said("a1", "Let me ask."), asks}, args: map[string]string{"id": "s1"},
 			wantMsg: "thread s1 fix: needs attention (question: Which color?)\n" +
-				`pending question r2: Which color? (options: Red | Blue); answer with: code-foundry thread respond --id s1 --answer "<label>"`,
+				`pending question r2: Which color? (options: Red | Blue); answer with: code-foundry thread respond --id s1 --request r2 --answer "<label>"`,
 		},
 		{
 			name: "a stopped idle thread is idle", start: with(thread.StateDisconnected, thread.StatusIdle, "at prompt"),
@@ -101,7 +100,7 @@ func TestThreadWait(t *testing.T) {
 			name: "settled at a question names it", start: working, items: []thread.Item{asks}, args: map[string]string{"id": "s1", "until": "settled"},
 			later: []thread.Thread{with(thread.StateConnected, thread.StatusNeedsAttention, "question: Which color?")},
 			wantMsg: "thread s1 fix: needs attention (question: Which color?)\n" +
-				`pending question r2: Which color? (options: Red | Blue); answer with: code-foundry thread respond --id s1 --answer "<label>"`,
+				`pending question r2: Which color? (options: Red | Blue); answer with: code-foundry thread respond --id s1 --request r2 --answer "<label>"`,
 		},
 		{
 			name: "two pending requests take --request", start: with(thread.StateConnected, thread.StatusNeedsAttention, "permission: Bash touch x"),
@@ -142,7 +141,7 @@ func TestThreadWait(t *testing.T) {
 			name: "attention", start: working, items: []thread.Item{asks}, args: map[string]string{"id": "s1", "until": "attention"},
 			later: []thread.Thread{with(thread.StateConnected, thread.StatusNeedsAttention, "question: Which color?")},
 			wantMsg: "thread s1 fix: needs attention (question: Which color?)\n" +
-				`pending question r2: Which color? (options: Red | Blue); answer with: code-foundry thread respond --id s1 --answer "<label>"`,
+				`pending question r2: Which color? (options: Red | Blue); answer with: code-foundry thread respond --id s1 --request r2 --answer "<label>"`,
 		},
 		{
 			name: "error", start: working, args: map[string]string{"id": "s1", "until": "error"},
@@ -239,8 +238,13 @@ func TestThreadWait(t *testing.T) {
 			if a.res.Message != tt.wantMsg {
 				t.Errorf("message = %q, want %q", a.res.Message, tt.wantMsg)
 			}
-			if s, ok := a.res.JSON.(pageapi.ThreadSummary); !ok || s.ID != "s1" {
-				t.Errorf("JSON = %#v, want the thread", a.res.JSON)
+			w, ok := a.res.JSON.(command.ThreadWaited)
+			if !ok || w.Thread.ID != "s1" || w.Ended != command.WaitReached || w.Pending == nil {
+				t.Errorf("JSON = %#v, want the thread and how the wait ended", a.res.JSON)
+			}
+			// The text and the JSON name the same requests.
+			if n := strings.Count(a.res.Message, "\npending "); n != len(w.Pending) {
+				t.Errorf("the text has %d pending requests, the JSON %+v", n, w.Pending)
 			}
 		})
 	}
@@ -308,11 +312,11 @@ func TestThreadWaitAfterMessage(t *testing.T) {
 				t.Fatalf("answer %q, %v", a.res.Message, a.err)
 			}
 			got := a.res.JSON
-			if sent, ok := got.(command.ThreadSent); ok && sent.Thread != nil {
-				got = *sent.Thread
+			if sent, ok := got.(command.ThreadSent); ok && sent.Item != nil && sent.ThreadWaited != nil {
+				got = *sent.ThreadWaited
 			}
-			if s, ok := got.(pageapi.ThreadSummary); !ok || s.ID != "s1" {
-				t.Errorf("JSON = %#v, want the thread", a.res.JSON)
+			if w, ok := got.(command.ThreadWaited); !ok || w.Thread.ID != "s1" || w.Ended != command.WaitReached || w.Asked != nil {
+				t.Errorf("JSON = %#v, want the thread and how the wait ended", a.res.JSON)
 			}
 		})
 	}

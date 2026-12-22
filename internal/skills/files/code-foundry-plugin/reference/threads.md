@@ -64,7 +64,8 @@ What a status means to the user, as the sidebar has it:
 One that a thread passed up for another has `passedUp`.
 
 To answer, run the command `thread.respond` with the request's `threadId` as `id` and its
-`requestId` as `request`, from a click: `cf.run` in an HTML page, `Host.Invoke` in a backend.
+`requestId` as `request`, and `decision` (`allow`, `allow-session`, `deny`) or a question's `answer`:
+nothing is assumed. From a click: `cf.run` in an HTML page, `Host.Invoke` in a backend.
 Without one, open the thread for the user ("thread.open").
 
 ## A conversation

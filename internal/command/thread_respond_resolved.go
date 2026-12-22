@@ -37,15 +37,17 @@ func itemRequest(it *v1.ThreadItem) *v1.ThreadRequestItem {
 // respondedBefore answers thread.respond for it, a request already resolved. The same
 // answer again succeeds ("already allowed") with what is still pending; another answer,
 // or any answer to a cancelled request, is the command's own failure (exit 1) naming
-// what it was. it is resolved (requestResolved).
-func respondedBefore(snap *v1.ThreadItemsSnapshot, it *v1.ThreadItem, decision v1.ThreadDecision, answer string) (Result, error) {
+// what it was. it is resolved (requestResolved); name is the thread's.
+func respondedBefore(snap *v1.ThreadItemsSnapshot, name string, it *v1.ThreadItem, decision v1.ThreadDecision, answer string) (Result, error) {
 	r := itemRequest(it)
 	what := requestWhat(it)
 	cannot := func(was string) (Result, error) {
 		return Result{}, Failed(fmt.Errorf("request %s (%s) was already %s; it cannot be changed", r.GetRequestId(), what, was))
 	}
 	done := func(line string) (Result, error) {
-		return Result{Message: line + "; " + stillPending(snap.GetPending(), r.GetRequestId()), JSON: publicrecord.Item(it, true)}, nil
+		return Result{Message: line + "; " + stillPending(snap.GetPending(), r.GetRequestId()), JSON: ThreadResponded{
+			Item: publicrecord.Item(it, true), Pending: pendingRecords(snap, name, r.GetRequestId()),
+		}}, nil
 	}
 	deny := decision == v1.ThreadDecision_THREAD_DECISION_DENY
 	switch r.GetState() {

@@ -13,6 +13,11 @@ import (
 // events a thread subscribes to with `thread subscribe --plugin <plugin>/<source>`,
 // with their args and the line that subscribes.
 
+// WakeSourceList is plugin.wakes' --json.
+type WakeSourceList struct {
+	Items []WakeSource `json:"items"`
+}
+
 // WakeSource is one wake source in plugin.wakes --json: the plugin's event, as plugin.list has
 // it, with the plugin it is of.
 type WakeSource struct {
@@ -35,7 +40,7 @@ func pluginWakesCmd(r *Registry) Command {
 			"its scope and the line that subscribes.",
 		Category:     "Plugin",
 		NoKeybinding: true,
-		JSON:         reflect.TypeFor[[]WakeSource](),
+		JSON:         reflect.TypeFor[WakeSourceList](),
 		Args:         []ArgSpec{{Name: "name", Type: String, Positional: true, Description: "Only this plugin's (default: every plugin's)"}},
 		Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
 			list, err := readOperation[pageapi.Plugins](ctx, r, "plugin.list", nil)
@@ -58,11 +63,11 @@ func pluginWakesCmd(r *Registry) Command {
 			case !found:
 				return Result{}, InvalidArg("name", "no plugin %q (code-foundry plugin list)", name)
 			case len(out) == 0 && name != "":
-				return Result{Message: "plugin " + name + " declares no wake sources", JSON: out}, nil
+				return Result{Message: "plugin " + name + " declares no wake sources", JSON: WakeSourceList{Items: out}}, nil
 			case len(out) == 0:
-				return Result{Message: "no plugin declares wake sources", JSON: out}, nil
+				return Result{Message: "no plugin declares wake sources", JSON: WakeSourceList{Items: out}}, nil
 			}
-			return Result{Message: formatWakeSources(out), JSON: out}, nil
+			return Result{Message: formatWakeSources(out), JSON: WakeSourceList{Items: out}}, nil
 		},
 	}
 }

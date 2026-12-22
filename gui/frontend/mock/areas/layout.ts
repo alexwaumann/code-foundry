@@ -440,7 +440,7 @@ function readCommands(world: World): CommandEntry[] {
           return { id: sp.id, name: sp.name, current: sp.id === st.current_space, default: sp.id === st.default_space, panes: ps.length, tabs: ps.reduce((n, p) => n + (p.tabs?.length ?? 0), 0) };
         });
         const lines = rows.map((r, i) => `${r.current ? "*" : " "} ${String(i + 1)}. ${r.id}  ${r.name}  ${plural(r.panes, "pane")}, ${plural(r.tabs, "tab")}`);
-        return out(lines.join("\n"), JSON.stringify(rows));
+        return out(lines.join("\n"), JSON.stringify({ items: rows }));
       },
     }),
     verb("tab.list", {
@@ -458,8 +458,8 @@ function readCommands(world: World): CommandEntry[] {
             }
           }
         }
-        if (rows.length === 0) return out("no tabs", "[]");
-        return out(lines.join("\n"), JSON.stringify(rows));
+        if (rows.length === 0) return out("no tabs", JSON.stringify({ items: [] }));
+        return out(lines.join("\n"), JSON.stringify({ items: rows }));
       },
     }),
     verb("layout.threads-open-as.preview", {

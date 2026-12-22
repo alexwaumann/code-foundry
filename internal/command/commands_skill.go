@@ -169,7 +169,7 @@ func RegisterSkill(r *Registry, d SkillDeps) error {
 		},
 		Command{
 			Name:  "skill.update",
-			JSON:  reflect.TypeFor[[]SkillChange](),
+			JSON:  reflect.TypeFor[SkillChangeList](),
 			Title: "Update Skills",
 			Description: "Update a plugin (claude plugin update) or a skill (copied again from its marketplace when that has a newer " +
 				"commit; a disabled skill updates where it is), or every plugin and skill with an update; --check only lists them. " +
@@ -194,14 +194,14 @@ func RegisterSkill(r *Registry, d SkillDeps) error {
 						}
 						offers = append(offers, c)
 					}
-					return Result{Message: formatSkillUpdates(installedViews(ups)), JSON: offers}, nil
+					return Result{Message: formatSkillUpdates(installedViews(ups)), JSON: SkillChangeList{Items: offers}}, nil
 				}
 				chs, err := d.Skills.Update(ctx, a.String("name"), kindOf(a))
 				if err != nil {
 					return Result{}, skillErr(err)
 				}
 				if len(chs) == 0 {
-					return Result{Message: "every plugin and skill is up to date", JSON: []SkillChange{}}, nil
+					return Result{Message: "every plugin and skill is up to date", JSON: SkillChangeList{Items: []SkillChange{}}}, nil
 				}
 				lines := make([]string, len(chs))
 				for i, ch := range chs {
@@ -211,7 +211,7 @@ func RegisterSkill(r *Registry, d SkillDeps) error {
 				for i, ch := range chs {
 					out[i] = skillChange(ch)
 				}
-				return Result{Message: strings.Join(lines, "\n"), JSON: out}, nil
+				return Result{Message: strings.Join(lines, "\n"), JSON: SkillChangeList{Items: out}}, nil
 			},
 		},
 		Command{
@@ -452,6 +452,11 @@ type SkillRegistryView struct {
 	ReadAt  *time.Time `json:"readAt,omitempty"`
 	Error   string     `json:"error,omitempty"`
 	Issues  []string   `json:"issues,omitempty"`
+}
+
+// SkillChangeList is skill.update's --json.
+type SkillChangeList struct {
+	Items []SkillChange `json:"items" doc:"Each that was updated, or with check that has an update."`
 }
 
 // SkillChange is the --json of skill.install, skill.enable, skill.disable, skill.uninstall and

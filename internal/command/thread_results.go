@@ -6,6 +6,60 @@ import (
 
 // The --json of the thread commands that answer with more than the thread's record.
 
+// ThreadCreated is thread.new's --json.
+type ThreadCreated struct {
+	Thread pageapi.ThreadSummary `json:"thread"`
+	Reused bool                  `json:"reused" doc:"The thread was made earlier with the same key, and nothing new started."`
+}
+
+// WaitEnd is why a wait for a thread ended without an error.
+type WaitEnd string
+
+const (
+	// WaitReached: what the wait was for came true.
+	WaitReached WaitEnd = "reached"
+	// WaitAsked: a thread that the caller created asked it something first.
+	WaitAsked WaitEnd = "asked"
+)
+
+// Values are the ways a wait ends.
+func (WaitEnd) Values() []string { return []string{string(WaitReached), string(WaitAsked)} }
+
+// ThreadWaited is thread.wait's --json.
+type ThreadWaited struct {
+	Thread      pageapi.ThreadSummary    `json:"thread" doc:"The thread as it was when the wait ended."`
+	Ended       WaitEnd                  `json:"ended" doc:"Why the wait ended. When a worker asked, what it was for has not come true: answer, then wait again."`
+	Asked       *AskedByWorker           `json:"asked,omitempty" doc:"The question that ended the wait."`
+	Pending     []pageapi.PendingRequest `json:"pending" doc:"What the thread waits for you to answer with thread.respond, as thread.pending gives it, the oldest first."`
+	LastMessage string                   `json:"lastMessage,omitempty" doc:"What the thread said last, when it is idle. It is cut at 16 Ki characters."`
+}
+
+// AskedByWorker is a thread.ask of a thread that the caller created.
+type AskedByWorker struct {
+	ThreadID   string `json:"threadId" doc:"The thread that asked. It goes on working."`
+	ThreadName string `json:"threadName,omitempty"`
+	Question   string `json:"question"`
+	Assuming   string `json:"assuming" doc:"What it goes on assuming until it is told otherwise."`
+}
+
+// ThreadSent is thread.send's --json: the message and, with wait, how the wait ended in the
+// same fields as thread.wait's.
+type ThreadSent struct {
+	Item *pageapi.TranscriptItem `json:"item,omitempty" doc:"The message, as thread.item gives it. Left out only when the daemon restarted during the wait."`
+	*ThreadWaited
+}
+
+// ThreadResponded is thread.respond's --json.
+type ThreadResponded struct {
+	Item    pageapi.TranscriptItem   `json:"item" doc:"The request with its answer, as thread.item gives it."`
+	Pending []pageapi.PendingRequest `json:"pending" doc:"What the thread still waits for you to answer, as thread.pending gives it, the oldest first."`
+}
+
+// ThreadItemList is thread.items' --json.
+type ThreadItemList struct {
+	Items []pageapi.TranscriptItem `json:"items" doc:"The whole conversation, oldest first."`
+}
+
 // ThreadRestarted is thread.restart's --json.
 type ThreadRestarted struct {
 	Thread    pageapi.ThreadSummary `json:"thread"`

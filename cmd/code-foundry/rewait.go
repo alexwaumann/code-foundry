@@ -43,7 +43,8 @@ const rewaitDefaultFor = 10 * time.Minute
 
 // rewait retries a wait the daemon dropped by going away, once, for the time left of
 // its --for: thread.wait as it was, and the wait half of thread.send --wait as a
-// thread.wait (the message was sent; sending again would repeat it). Connect brings the
+// thread.wait (the message was sent; sending again would repeat it), whose --json is thread.send's
+// without the item. Connect brings the
 // daemon back (starting it when none runs). Anything else, or no time left, keeps err.
 func (cl *cli) rewait(ctx context.Context, cmd *v1.Command, uctx *v1.UiContext, vals map[string]string, start time.Time, err error) (*v1.InvokeCommandResponse, error) {
 	name := cmd.GetName()

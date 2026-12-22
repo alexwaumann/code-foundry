@@ -278,7 +278,7 @@ func RegisterPlugin(r *Registry, b PluginBackend) error {
 		},
 		Command{
 			Name:         "plugin.secrets.list",
-			JSON:         reflect.TypeFor[[]PluginSecret](),
+			JSON:         reflect.TypeFor[PluginSecretList](),
 			NoPalette:    true,
 			ReadOnly:     true,
 			Title:        "List Plugin Secrets",
@@ -296,7 +296,7 @@ func RegisterPlugin(r *Registry, b PluginBackend) error {
 					secrets = append(secrets, PluginSecret{Key: s.GetKey(), UpdatedAt: s.GetUpdatedAt().AsTime()})
 				}
 				if len(secrets) == 0 {
-					return Result{Message: "plugin " + a.String("name") + " has no secrets", JSON: secrets}, nil
+					return Result{Message: "plugin " + a.String("name") + " has no secrets", JSON: PluginSecretList{Items: secrets}}, nil
 				}
 				var sb strings.Builder
 				tw := tabwriter.NewWriter(&sb, 0, 4, 2, ' ', 0)
@@ -305,7 +305,7 @@ func RegisterPlugin(r *Registry, b PluginBackend) error {
 					_, _ = fmt.Fprintf(tw, "%s\t%s\n", s.GetKey(), s.GetUpdatedAt().AsTime().Local().Format("2006-01-02 15:04"))
 				}
 				_ = tw.Flush()
-				return Result{Message: strings.TrimRight(sb.String(), "\n"), JSON: secrets}, nil
+				return Result{Message: strings.TrimRight(sb.String(), "\n"), JSON: PluginSecretList{Items: secrets}}, nil
 			},
 		},
 		Command{
@@ -337,6 +337,11 @@ func RegisterPlugin(r *Registry, b PluginBackend) error {
 type DevPlugin struct {
 	Plugin           pageapi.PluginDetails `json:"plugin"`
 	RemovedThreadIDs []string              `json:"removedThreadIds" doc:"The threads of the plugin it replaced (--force), which were removed."`
+}
+
+// PluginSecretList is plugin.secrets.list's --json.
+type PluginSecretList struct {
+	Items []PluginSecret `json:"items"`
 }
 
 // PluginSecret is one of a plugin's secrets, without its value.

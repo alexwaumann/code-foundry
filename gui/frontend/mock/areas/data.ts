@@ -64,7 +64,7 @@ export const commands: AreaCommands = (world) => [
       const all = DATA.resources.filter((r) => !resource || r.name === resource);
       return Promise.resolve({
         message: listText(resource, withPaths),
-        resultJson: JSON.stringify(withPaths ? all : all.map((r) => ({ ...r, paths: [] }))),
+        resultJson: JSON.stringify({ items: withPaths ? all : all.map((r) => ({ ...r, paths: [] })) }),
       });
     },
   }),

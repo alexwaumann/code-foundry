@@ -50,7 +50,7 @@ beforeEach(async () => {
   resetLayout();
   setShellMode("shell");
   useComposeStore.setState({ drafts: {} });
-  daemon.handlers.set("thread.new", () => ({ message: "", resultJson: JSON.stringify({ id: "s-new" }) }));
+  daemon.handlers.set("thread.new", () => ({ message: "", resultJson: JSON.stringify({ thread: { id: "s-new" }, reused: false }) }));
   daemon.handlers.set("thread.new-like", () => ({ message: "", resultJson: JSON.stringify({ id: "s-new" }) }));
   await seedLayout(twoDrafts("p-a"));
 });

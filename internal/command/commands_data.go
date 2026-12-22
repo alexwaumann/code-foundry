@@ -60,7 +60,7 @@ func RegisterData(r *Registry, b DataBackend) error {
 	}
 	return r.RegisterAll(
 		Command{
-			Name: "data.list", Title: "List Data", Category: "Data", ReadOnly: true, NoPalette: true, NoKeybinding: true, JSON: reflect.TypeFor[[]DataResource](),
+			Name: "data.list", Title: "List Data", Category: "Data", ReadOnly: true, NoPalette: true, NoKeybinding: true, JSON: reflect.TypeFor[DataResourceList](),
 			Description: "List the app's data that data read and data watch give: each resource with its arguments (an optional one in brackets) " +
 				"and whether it can be watched. With a resource's name, say what each argument is; with --paths also the fields that --select can name.",
 			Args: []ArgSpec{
@@ -80,7 +80,7 @@ func RegisterData(r *Registry, b DataBackend) error {
 				for i, op := range ops {
 					out[i] = describeResource(op, a.Bool("paths"))
 				}
-				return Result{Message: formatResources(out, a.String("resource") != ""), JSON: out}, nil
+				return Result{Message: formatResources(out, a.String("resource") != ""), JSON: DataResourceList{Items: out}}, nil
 			},
 		},
 		Command{
@@ -137,6 +137,11 @@ type DataWatchLine struct {
 	Data  ResourceValue     `json:"data,omitempty" doc:"The resource's value. Beside an error it is the last one, unless it is gone."`
 	Error string            `json:"error,omitempty" doc:"Why the watch cannot read it now. The watch goes on."`
 	Code  pageapi.ErrorCode `json:"code,omitempty"`
+}
+
+// DataResourceList is data.list's --json.
+type DataResourceList struct {
+	Items []DataResource `json:"items"`
 }
 
 // DataResource is one entry of data.list.

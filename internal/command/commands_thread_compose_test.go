@@ -49,7 +49,7 @@ func TestThreadNewFromAComposer(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	id := res.JSON.(pageapi.ThreadSummary).ID
+	id := res.JSON.(command.ThreadCreated).Thread.ID
 	st := store.Snapshot().State
 	_, p, tb := st.FindTab(compose)
 	if tb != nil {
@@ -155,7 +155,7 @@ func TestThreadNewWhoseComposerClosedMeanwhile(t *testing.T) {
 	if len(res.Warnings) != 0 {
 		t.Errorf("warnings: %v", res.Warnings)
 	}
-	id := res.JSON.(pageapi.ThreadSummary).ID
+	id := res.JSON.(command.ThreadCreated).Thread.ID
 	if n := len(b.Requests()); n != 1 {
 		t.Fatalf("threads made: %d", n)
 	}

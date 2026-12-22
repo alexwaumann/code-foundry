@@ -371,7 +371,7 @@ func (l layout) readCommands() []Command {
 		},
 		{
 			Name: "space.list", Title: "List Spaces", Category: layoutCategory,
-			JSON:        reflect.TypeFor[[]SpaceSummary](),
+			JSON:        reflect.TypeFor[SpaceList](),
 			Description: "List the spaces in order, with their ids, the current one marked, and how many panes and tabs each has.",
 			ReadOnly:    true, NoPalette: true, NoKeybinding: true,
 			Run: func(_ context.Context, _ Context, _ Args) (Result, error) {
@@ -395,12 +395,12 @@ func (l layout) readCommands() []Command {
 					}
 					fmt.Fprintf(&b, "%s %d. %s  %s  %s, %s\n", mark, i+1, sp.ID, sp.Name, plural(r.Panes, "pane"), plural(r.Tabs, "tab"))
 				}
-				return Result{Message: strings.TrimRight(b.String(), "\n"), JSON: rows}, nil
+				return Result{Message: strings.TrimRight(b.String(), "\n"), JSON: SpaceList{Items: rows}}, nil
 			},
 		},
 		{
 			Name: "tab.list", Title: "List Tabs", Category: layoutCategory,
-			JSON:        reflect.TypeFor[[]TabSummary](),
+			JSON:        reflect.TypeFor[TabList](),
 			Description: "List the open tabs in layout order with their space, pane, kind and thread.",
 			Args: []ArgSpec{
 				spaceArg("Only this space"),
@@ -430,9 +430,9 @@ func (l layout) readCommands() []Command {
 					}
 				}
 				if len(rows) == 0 {
-					return Result{Message: "no tabs", JSON: rows}, nil
+					return Result{Message: "no tabs", JSON: TabList{Items: rows}}, nil
 				}
-				return Result{Message: strings.TrimRight(b.String(), "\n"), JSON: rows}, nil
+				return Result{Message: strings.TrimRight(b.String(), "\n"), JSON: TabList{Items: rows}}, nil
 			},
 		},
 	}
@@ -506,6 +506,16 @@ type LayoutThread struct {
 	// QuickOpen: its quick terminal is open.
 	QuickOpen bool `json:"quickOpen,omitempty" doc:"Its quick terminal is open."`
 	Snoozed   bool `json:"snoozed,omitempty"`
+}
+
+// SpaceList is space.list's --json.
+type SpaceList struct {
+	Items []SpaceSummary `json:"items" doc:"Every space, in the order of the top bar."`
+}
+
+// TabList is tab.list's --json.
+type TabList struct {
+	Items []TabSummary `json:"items" doc:"In layout order: by space, pane and place in the strip."`
 }
 
 // SpaceSummary is a space as space.list has it.

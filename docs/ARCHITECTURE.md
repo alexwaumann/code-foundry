@@ -2434,8 +2434,10 @@ its word table, with the reason beside it, so that the next name like it is judg
   the next call takes as `after`, so one function can go through any of them. A list that is read
   both ways, as a conversation is from its end back and from an item on, has `before` and `after`
   in place of `more` and `next`: each is there when there are more at its end, and the call takes
-  it under the same name. One that is always whole is an array. One blob that was cut by its size
-  says `truncated`.
+  it under the same name. One blob that was cut by its size says `truncated`.
+* **A result is never a bare list** (`list-bare`): it is an object with the list as `items`, since
+  an array can gain nothing, not even that there is more of it. A field that is a list, always
+  whole, is an array.
 * **A type is named for what it is** (`PullRequest`), not for the call that gives it, because the next
   call gives it too.
 * **Same name, same thing.** A command and a page operation that share a name take the same arguments

@@ -68,8 +68,9 @@ func TestPluginWakes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var out []command.WakeSource
-	if err := json.Unmarshal([]byte(js), &out); err != nil || len(out) != 2 || out[0].Target != "gh/checks-done" ||
+	var sources command.WakeSourceList
+	err = json.Unmarshal([]byte(js), &sources)
+	if out := sources.Items; err != nil || len(out) != 2 || out[0].Target != "gh/checks-done" ||
 		out[0].Args[0].Context != "pr" || out[1].Enabled || out[1].State != "disabled" {
 		t.Errorf("json = %s (%v)", js, err)
 	}

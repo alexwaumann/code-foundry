@@ -434,7 +434,7 @@ export const commands: AreaCommands = (world) => {
     verb("plugin.secrets.list", {
       run: (_ctx, a) => {
         const secrets = plugins.listSecrets(a.name ?? "");
-        const json = secrets.map((s) => ({ key: s.key, updatedAt: timestampDate(s.updatedAt).toISOString() }));
+        const json = { items: secrets.map((s) => ({ key: s.key, updatedAt: timestampDate(s.updatedAt).toISOString() })) };
         if (secrets.length === 0) return out(`plugin ${a.name ?? ""} has no secrets`, json);
         const table = tabulate(["KEY\tSET", ...secrets.map((s) => `${s.key}\t${localMinute(timestampDate(s.updatedAt))}`)]);
         return out(table, json);
@@ -459,8 +459,8 @@ export const commands: AreaCommands = (world) => {
         const mine = name ? list.filter((p) => p.name === name) : list;
         if (name && mine.length === 0) throw new CommandError("invalid", `no plugin ${JSON.stringify(name)} (code-foundry plugin list)`);
         const sources = mine.flatMap((p) => wakeSourceJson(p));
-        if (sources.length === 0) return out(name ? `plugin ${name} declares no wake sources` : "no plugin declares wake sources", sources);
-        return out(formatWakeSources(sources), sources);
+        if (sources.length === 0) return out(name ? `plugin ${name} declares no wake sources` : "no plugin declares wake sources", { items: sources });
+        return out(formatWakeSources(sources), { items: sources });
       },
     }),
     verb("plugin.menu", {
@@ -566,11 +566,11 @@ export const commands: AreaCommands = (world) => {
         const waiting = list
           .filter((p) => p.state === "incompatible" && !p.dev && (!a.name || p.name === a.name) && !updates.some((u) => u.name === p.name))
           .map((p) => `${p.error ?? ""}${p.needsUpdate === "plugin" ? "; no version for this one is available yet" : ""}`);
-        return out(formatUpdates(updates, waiting, check), updates.map((u) => ({
+        return out(formatUpdates(updates, waiting, check), { items: updates.map((u) => ({
           name: u.name ?? "", currentVersion: u.currentVersion ?? "", version: u.version ?? "", registry: u.registry ?? "", updated: u.updated ?? false,
           ...(u.error ? { error: u.error } : {}), ...(u.installedFrom ? { installedFrom: u.installedFrom } : {}),
           ...(u.hostVersion ? { needsHost: { version: u.version ?? "", ...(u.needsHost ? { minHostVersion: u.needsHost } : {}), hostVersion: u.hostVersion } } : {}),
-        })));
+        })) });
       },
     }),
     verb("plugin.uninstall", {

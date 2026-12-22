@@ -620,7 +620,7 @@ describe("the workspace's Instructions and skills", () => {
   it("Write instructions starts a thread in the workspace's folder; while it is on its first turn a press only shows it; idle, a press steers it", async () => {
     const { mono } = twoWorkspaces();
     updateWorkspace(mono, (w) => ({ ...w, instructions: "" }));
-    daemon.handlers.set("thread.new", () => ({ message: "", resultJson: JSON.stringify({ id: "s-new" }) }));
+    daemon.handlers.set("thread.new", () => ({ message: "", resultJson: JSON.stringify({ thread: { id: "s-new" }, reused: false }) }));
     renderPage(mono);
     await settle();
     const m = body(mono);

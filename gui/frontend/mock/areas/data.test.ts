@@ -23,7 +23,7 @@ const failure = (p: Promise<unknown>) => p.then(
 it("lists the resources a caller without a page can read, and what each takes", async () => {
   const world = new World();
   const all = await run(world, "data.list", {});
-  expect((all.data as { name: string }[]).map((r) => r.name)).not.toContain("file.url");
+  expect((all.data as { items: { name: string }[] }).items.map((r) => r.name)).not.toContain("file.url");
   expect(all.message).toMatch(/^NAME +WATCH +ARGUMENTS +WHAT\n/);
   const one = await run(world, "data.list", { resource: "git.worktrees", paths: "true" });
   expect(one.message).toMatch(/^git\.worktrees \(read and watch\): [^]*\nfields:\n[^]*\n {2}worktrees\.branch\n/);

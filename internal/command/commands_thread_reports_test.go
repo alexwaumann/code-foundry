@@ -71,7 +71,8 @@ func TestThreadReports(t *testing.T) {
 			wantFilter: &v1.ThreadFilter{}, wantIDs: []string{"s-000000000002"}, wantMsg: "s-000000000002  blocked  Docs  needs a token"},
 		{name: "limit", args: map[string]string{"limit": "2"}, threads: children,
 			wantFilter: &v1.ThreadFilter{}, wantIDs: []string{"s-867564981c98", "s-000000000002"},
-			wantMsg: "s-867564981c98  done     Fix the login  Fixed the redirect (data)\ns-000000000002  blocked  Docs           needs a token"},
+			wantMsg: "s-867564981c98  done     Fix the login  Fixed the redirect (data)\ns-000000000002  blocked  Docs           needs a token\n" +
+				"(the 2 most recently active of 3; a larger --limit lists more)"},
 		// all keeps the other filters: ThreadFilter.all would drop them.
 		{name: "all and labels", args: map[string]string{"all": "true", "label": "bug, auth", "created-by": "user"},
 			wantFilter: &v1.ThreadFilter{IncludeArchived: true, IncludeRemoved: true, CreatedBy: "user", Labels: []string{"bug", "auth"}}, wantMsg: "no threads", wantIDs: []string{}},
@@ -127,12 +128,15 @@ func TestThreadReports(t *testing.T) {
 			if res.Message != tt.wantMsg {
 				t.Errorf("output =\n%s\nwant\n%s", res.Message, tt.wantMsg)
 			}
-			reports, ok := res.JSON.([]command.ReportedThread)
+			list, ok := res.JSON.(command.ReportedThreadList)
 			if !ok {
 				t.Fatalf("JSON = %T", res.JSON)
 			}
+			if cut := tt.name == "limit"; list.More != cut || cut && list.Total != 3 {
+				t.Errorf("more %v, total %d", list.More, list.Total)
+			}
 			var ids, stale []string
-			for _, r := range reports {
+			for _, r := range list.Items {
 				ids = append(ids, r.ID)
 				if r.Report != nil && r.Report.Stale {
 					stale = append(stale, r.ID)
@@ -175,9 +179,9 @@ func TestThreadReportsJSON(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := `[{"id":"s-1","name":"a","status":"attention","report":{"status":"done","summary":"ok","data":"{\"n\": 1}","at":"2026-10-18T09:30:00Z"},` +
+	want := `{"items":[{"id":"s-1","name":"a","status":"attention","report":{"status":"done","summary":"ok","data":"{\"n\": 1}","at":"2026-10-18T09:30:00Z"},` +
 		`"createdBy":"s-0","labels":["x"],"costUsd":0},` +
-		`{"id":"s-2","status":"busy","labels":[],"costUsd":0}]`
+		`{"id":"s-2","status":"busy","labels":[],"costUsd":0}],"more":false,"total":2}`
 	if js != want {
 		t.Errorf("JSON =\n%s\nwant\n%s", js, want)
 	}
