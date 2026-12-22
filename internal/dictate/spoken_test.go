@@ -1,6 +1,14 @@
 package dictate
 
-import "testing"
+import (
+	"context"
+	"testing"
+)
+
+// written is said as spoken writes it, with no model and nothing before it.
+func written(spoken Spoken, said string) string {
+	return Pipeline{Spoken: spoken}.Apply(context.Background(), said, "")
+}
 
 func TestSpokenSymbols(t *testing.T) {
 	tests := []struct{ in, want string }{
@@ -32,7 +40,7 @@ func TestSpokenSymbols(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.in, func(t *testing.T) {
-			if got := (Pipeline{Spoken{Symbols: true}}).Apply(tt.in); got != tt.want {
+			if got := written(Spoken{Symbols: true}, tt.in); got != tt.want {
 				t.Errorf("got %q, want %q", got, tt.want)
 			}
 		})
@@ -44,7 +52,7 @@ func TestSpokenFormatting(t *testing.T) {
 		{"Hello. New line. Next", "Hello.\nNext"},
 		{"One. New paragraph. Two.", "One.\n\nTwo."},
 		{"one, line break, two", "one\ntwo"},
-		{"a NEW LINE new line b", "a\n\nb"},
+		{"first NEW LINE new line second", "first\n\nsecond"},
 		{"New line.", "\n"},
 		{"New paragraph.", "\n\n"},
 		{"The end, new line.", "The end\n"},
@@ -65,6 +73,13 @@ func TestSpokenFormatting(t *testing.T) {
 		{"an unquote alone", "an unquote alone"},
 		{"quotes and quoted text unquoted", "quotes and quoted text unquoted"},
 
+		// Talked about, not dictated.
+		{"It starts a new line.", "It starts a new line."},
+		{"some new line of argument", "some new line of argument"},
+		{"keep the new line break", "keep the new line break"},
+		{"it is inside an open quote", "it is inside an open quote"},
+		{"The new paragraph costs more.", "The new paragraph costs more."},
+
 		{"The newline character", "The newline character"},
 		{"a new liner", "a new liner"},
 		{"renew line items", "renew line items"},
@@ -79,7 +94,7 @@ func TestSpokenFormatting(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.in, func(t *testing.T) {
-			if got := (Pipeline{Spoken{Formatting: true}}).Apply(tt.in); got != tt.want {
+			if got := written(Spoken{Formatting: true}, tt.in); got != tt.want {
 				t.Errorf("got %q, want %q", got, tt.want)
 			}
 		})
@@ -100,13 +115,13 @@ func TestSpokenChoice(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := (Pipeline{tt.spoken}).Apply(in); got != tt.want {
+			if got := written(tt.spoken, in); got != tt.want {
 				t.Errorf("got %q, want %q", got, tt.want)
 			}
 		})
 	}
 	// A symbol at a line's end keeps its break, with no space between them.
-	if got := (Pipeline{Spoken{Symbols: true, Formatting: true}}).Apply("one comma new line two"); got != "one,\ntwo" {
+	if got := written(Spoken{Symbols: true, Formatting: true}, "one comma new line two"); got != "one,\ntwo" {
 		t.Errorf("got %q", got)
 	}
 }

@@ -1,44 +1,91 @@
 package dictate
 
+import (
+	"context"
+	"time"
+)
+
 // This file is the order in which a phrase's text is worked on after Whisper; each step has a
 // file of its own (docs/notes/dictation-spoken-text.md). The English word lists and most of
-// the rules are ported from Hex (spoken_formatting.rs and spoken_symbols.rs; MIT, see gui/frontend/public/HEX-LICENSE.md).
+// the rules are ported from Hex (spoken_formatting.rs, spoken_symbols.rs, filler_words.rs,
+// repeats.rs and cleanup/v2/itn/code.rs; MIT, see gui/frontend/public/HEX-LICENSE.md).
 
 // Spoken says which steps the settings ask for.
 type Spoken struct {
-	// Formatting is dictation.spoken_formatting: "new line" is a line break.
+	// CleanUp is dictation.clean_up: no "um" and no "the the", and spoken code is code.
+	CleanUp bool
+	// Formatting is dictation.spoken_formatting: "new line" is a line break and "question
+	// mark" is one.
 	Formatting bool
 	// Symbols is dictation.spoken_symbols: "my underscore variable" is my_variable.
 	Symbols bool
 }
 
+// CleanUpModel is the clean-up model: it returns phrase as it should be written. ok is false
+// when it has no answer (not downloaded, failed, too slow) and the text goes on without it. It
+// must return once ctx is done.
+type CleanUpModel func(ctx context.Context, phrase string) (cleaned string, ok bool)
+
+// CleanUpWait bounds the clean-up model's time on one phrase.
+const CleanUpWait = time.Second
+
 // Pipeline is what happens to a phrase between Whisper and whoever reads it. The engine is not
 // told, so the prompt it primes Whisper with stays what was really said.
 type Pipeline struct {
 	Spoken
+	// Model may be nil.
+	Model CleanUpModel
 }
 
-// textSteps run in this order, each on what the one before it left. Formatting goes first: a
-// symbol's rules know a line break that is already there.
+// textSteps run in this order, each on what the one before it left:
+//
+//  1. formatting: its commands are words the user means as commands, so they are gone before a
+//     step that would read them as prose, and a line break or a quotation mark ends whatever a
+//     later step is reading.
+//  2. fillers: an "um" would stand between the words the later steps look for.
+//  3. vocabulary (not here yet): a misheard term gets its spelling, for the model to keep.
+//  4. model: reads whole words, so it comes before a step that joins them.
+//  5. code: the spoken code that needs no model. It finds what the model left, or did not see.
+//  6. symbols: every "slash" and "comma" still a word, so it is last.
 var textSteps = []textStep{
-	{"formatting", func(p Pipeline) bool { return p.Formatting }, applyFormatting},
-	{"symbols", func(p Pipeline) bool { return p.Symbols }, applySymbols},
+	{"formatting", func(p Pipeline) bool { return p.Formatting }, rule(func(text string) string { return applyMarks(applyFormatting(text)) })},
+	{"fillers", func(p Pipeline) bool { return p.CleanUp }, rule(func(text string) string { return applyStutters(applyFillers(text)) })},
+	{"model", func(p Pipeline) bool { return p.CleanUp && p.Model != nil }, applyModel},
+	{"code", func(p Pipeline) bool { return p.CleanUp }, rule(applyCode)},
+	{"symbols", func(p Pipeline) bool { return p.Symbols }, rule(applySymbols)},
 }
 
 type textStep struct {
 	name  string
 	on    func(Pipeline) bool
-	apply func(text string) string
+	apply func(ctx context.Context, p Pipeline, text string) string
+}
+
+func rule(apply func(string) string) func(context.Context, Pipeline, string) string {
+	return func(_ context.Context, _ Pipeline, text string) string { return apply(text) }
+}
+
+func applyModel(ctx context.Context, p Pipeline, text string) string {
+	ctx, cancel := context.WithTimeout(ctx, CleanUpWait)
+	defer cancel()
+	if cleaned, ok := p.Model(ctx, text); ok {
+		return cleaned
+	}
+	return text
 }
 
 // Apply is said as it should be written, "" when nothing of it should be. A phrase is the only
-// text a step sees, so "quote" and its "unquote" must fall in the same one.
-func (p Pipeline) Apply(said string) string {
+// text a step sees, so "quote" and its "unquote" must fall in the same one. before is what the
+// session's phrase before it was written as.
+func (p Pipeline) Apply(ctx context.Context, said, before string) string {
 	text := said
 	for _, s := range textSteps {
 		if text != "" && s.on(p) {
-			text = s.apply(text)
+			text = s.apply(ctx, p, text)
 		}
+	}
+	if p.Formatting {
+		text = dropRepeatedMark(text, before)
 	}
 	return text
 }

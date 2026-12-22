@@ -53,13 +53,33 @@ func applyFormatting(transcript string) string {
 	return string(out)
 }
 
+// beforeNamedCommand are the words after which a command is talked about, not given: "it starts
+// a new line". A quote can end on any of them, so "close quote" is always given.
+var beforeNamedCommand = wordSet(`a an the this that these those another any some every each no new blank empty trailing`)
+
 func commandAt(text []rune, i int) (end int, c command, ok bool) {
 	for _, s := range spokenCommands {
 		if end := wordsEnd(text, i, s.words); end >= 0 {
+			if s.command != commandCloseQuote && beforeNamedCommand[wordBefore(text, i)] {
+				continue
+			}
 			return end, s.command, true
 		}
 	}
 	return 0, 0, false
+}
+
+// wordBefore is the word that only spaces part from i, in lower case, or "".
+func wordBefore(text []rune, i int) string {
+	end := i
+	for end > 0 && isSpace(text[end-1]) {
+		end--
+	}
+	start := end
+	for start > 0 && isWordRune(text[start-1]) {
+		start--
+	}
+	return strings.ToLower(string(text[start:end]))
 }
 
 // unquoteAfter is where the first whole-word "unquote" after from starts when some words

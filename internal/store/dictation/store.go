@@ -174,7 +174,7 @@ type Prefs struct {
 	// Microphone is dictation.microphone, AvoidBluetooth dictation.avoid_bluetooth.
 	Microphone     string
 	AvoidBluetooth bool
-	// Spoken is dictation.spoken_symbols and dictation.spoken_formatting.
+	// Spoken is dictation.clean_up, dictation.spoken_formatting and dictation.spoken_symbols.
 	// Every phrase goes through dictate.Pipeline here, so a composer and a paste get the same
 	// text.
 	Spoken dictate.Spoken
@@ -263,6 +263,8 @@ type Options struct {
 	Client *http.Client
 	// Gh fetches a GitHub release source (default ExecGh{} with gh from PATH).
 	Gh GhRunner
+	// CleanUp is the clean-up model, a step of dictate.Pipeline. Nil: the rules alone.
+	CleanUp dictate.CleanUpModel
 	// Clock defaults to the real one.
 	Clock Clock
 	// Hardware defaults to ReadHardware.
@@ -304,6 +306,8 @@ type session struct {
 	silence    Timer
 	silenceGen int
 	lastLevel  time.Time
+	// written is the last phrase as it was emitted.
+	written string
 }
 
 // Store is the dictation store. Create with New, stop with Close.
@@ -760,6 +764,7 @@ func (s *Store) handle(gen int, ev Event) {
 		}
 	case dictate.EventPhrase:
 		if sess := s.session; phrase.Text != "" && sess != nil && sess.id == phrase.SessionID {
+			sess.written = phrase.Text
 			s.emit(phrase)
 		}
 	case dictate.EventUnloaded:
@@ -782,8 +787,8 @@ func (s *Store) handle(gen int, ev Event) {
 }
 
 // write is the event for a phrase of the open session, its text through the pipeline; the
-// text is empty when nothing is to be written. It takes mu only to read, since a step
-// may take a while and nothing else should wait for it. Phrases keep their order: one
+// text is empty when nothing is to be written. It takes mu only to read, since the clean-up
+// model may take a while and nothing else should wait for it. Phrases keep their order: one
 // engine's events are handled one at a time.
 func (s *Store) write(gen int, ev Event) SessionEvent {
 	var p dictate.PhraseEvent
@@ -796,9 +801,9 @@ func (s *Store) write(gen int, ev Event) SessionEvent {
 		s.mu.Unlock()
 		return SessionEvent{}
 	}
-	pipeline := dictate.Pipeline{Spoken: s.prefs.Spoken}
+	pipeline, before := dictate.Pipeline{Spoken: s.prefs.Spoken, Model: s.opts.CleanUp}, sess.written
 	s.mu.Unlock()
-	text := pipeline.Apply(p.Text)
+	text := pipeline.Apply(s.ctx, p.Text, before)
 	s.log.Debug("dictation phrase", "chars", len(p.Text), "written", len(text), "infer_ms", p.InferMS)
 	return SessionEvent{SessionID: p.Session, Kind: SessionPhrase, Text: text}
 }

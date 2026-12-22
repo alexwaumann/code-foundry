@@ -398,7 +398,7 @@ func TestMissingEngineFailsAtOnce(t *testing.T) {
 	}
 }
 
-// Every phrase goes through the spoken commands in the store, whoever reads the session.
+// Every phrase goes through the pipeline in the store, whoever reads the session.
 func TestSessionPhrasesSpoken(t *testing.T) {
 	const said = "one comma two new line"
 	for _, tc := range []struct {
@@ -428,6 +428,62 @@ func TestSessionPhrasesSpoken(t *testing.T) {
 				t.Errorf("events %q, want %q", got, want)
 			}
 		})
+	}
+}
+
+// A phrase of fillers is no phrase, and a mark after a pause is not written twice.
+func TestSessionPhrasesWithNothingToWrite(t *testing.T) {
+	h := newHarness(t, setup{enabled: true, model: true, opts: func(o *dictation.Options) {
+		o.Prefs = func() dictation.Prefs {
+			return dictation.Prefs{Spoken: dictate.Spoken{CleanUp: true, Formatting: true}}
+		}
+	}})
+	h.waitState(dictation.Ready)
+	id, err := h.store.Start(context.Background(), "c1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, said := range []string{"Um.", "Is it done?", "Uh, um...", "Question mark.", "We shipped it"} {
+		h.launcher.Last().Speak(said)
+	}
+	if err := h.store.Stop(context.Background(), id, true); err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"Is it done?", "We shipped it", "ended:stopped"}
+	if got := phrasesAndEnd(h.sessionEvents(id)); !slices.Equal(got, want) {
+		t.Errorf("events %q, want %q", got, want)
+	}
+}
+
+// The clean-up model answers outside the store's lock, and its phrase lands before the
+// session's end.
+func TestSessionPhraseWaitsForCleanUpModel(t *testing.T) {
+	asked, answer := make(chan string, 1), make(chan struct{})
+	h := newHarness(t, setup{enabled: true, model: true, opts: func(o *dictation.Options) {
+		o.Prefs = func() dictation.Prefs { return dictation.Prefs{Spoken: dictate.Spoken{CleanUp: true}} }
+		o.CleanUp = func(_ context.Context, phrase string) (string, bool) {
+			asked <- phrase
+			<-answer
+			return "On Thursday.", true
+		}
+	}})
+	h.waitState(dictation.Ready)
+	id, err := h.store.Start(context.Background(), "c1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.launcher.Last().Speak("On Tuesday, um, no, Thursday.")
+	if got := <-asked; got != "On Tuesday, no, Thursday." {
+		t.Errorf("the model was asked for %q", got)
+	}
+	h.store.ComposerTarget(true, false) // takes the lock
+	close(answer)
+	if err := h.store.Stop(context.Background(), id, true); err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"On Thursday.", "ended:stopped"}
+	if got := phrasesAndEnd(h.sessionEvents(id)); !slices.Equal(got, want) {
+		t.Errorf("events %q, want %q", got, want)
 	}
 }
 
