@@ -32,6 +32,11 @@ var silenceHallucinations = []string{
 	"no speech",
 	"inaudible",
 	"the end",
+	// In other languages, from noise with a list of names in the prompt.
+	"terima kasih",
+	"jangan lupa",
+	"konec",
+	"koniec",
 }
 
 var creditMarkers = []string{
@@ -42,6 +47,7 @@ var creditMarkers = []string{
 	"transcribed by",
 	"transcription by",
 	"translated by",
+	"sous-titrage",
 	"amara.org",
 	"www.mooji.org",
 	"thank you for watching!",

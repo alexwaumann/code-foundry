@@ -14,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file codefoundry/v1/dictation.proto.
  */
 export const file_codefoundry_v1_dictation: GenFile = /*@__PURE__*/
-  fileDesc("Ch5jb2RlZm91bmRyeS92MS9kaWN0YXRpb24ucHJvdG8SDmNvZGVmb3VuZHJ5LnYxIhcKFVdhdGNoRGljdGF0aW9uUmVxdWVzdCLcBQoRRGljdGF0aW9uU25hcHNob3QSDwoHZW5hYmxlZBgBIAEoCBItCgVzdGF0ZRgCIAEoDjIeLmNvZGVmb3VuZHJ5LnYxLkRpY3RhdGlvblN0YXRlEi0KBW1vZGVsGAMgASgLMh4uY29kZWZvdW5kcnkudjEuRGljdGF0aW9uTW9kZWwSMwoIaGFyZHdhcmUYBCABKAsyIS5jb2RlZm91bmRyeS52MS5EaWN0YXRpb25IYXJkd2FyZRIxCgdzZXNzaW9uGAUgASgLMiAuY29kZWZvdW5kcnkudjEuRGljdGF0aW9uU2Vzc2lvbhINCgVlcnJvchgGIAEoCRISCgptaWNfZGVuaWVkGAcgASgIEjIKCWhlYXJ0YmVhdBgIIAEoCzIfLmNvZGVmb3VuZHJ5LnYxLlN0cmVhbUhlYXJ0YmVhdBIQCghhbnl3aGVyZRgJIAEoCBIQCghob2xkX2tleRgKIAEoCRIOCgZzb3VuZHMYCyABKAgSFAoMc291bmRfdm9sdW1lGAwgASgFEhcKD2NvbXBvc2VyX3RhcmdldBgNIAEoCBI9Cg1hY2Nlc3NpYmlsaXR5GA4gASgLMiYuY29kZWZvdW5kcnkudjEuRGljdGF0aW9uQWNjZXNzaWJpbGl0eRITCgtvdGhlcl9hdWRpbxgPIAEoCRISCgptaWNyb3Bob25lGBAgASgJEhcKD2F2b2lkX2JsdWV0b290aBgRIAEoCBIvCgZpbnB1dHMYEiABKAsyHy5jb2RlZm91bmRyeS52MS5EaWN0YXRpb25JbnB1dHMSFAoMZmllbGRfdGFyZ2V0GBQgASgIEhIKCmhhbmRzX2ZyZWUYFSABKAgSQAoPbWljcm9waG9uZV9waWNrGBMgASgLMicuY29kZWZvdW5kcnkudjEuRGljdGF0aW9uTWljcm9waG9uZVBpY2sSGAoQcGFzdGVfbGFzdF9jaG9yZBgWIAEoCSI+Cg5EaWN0YXRpb25JbnB1dBILCgN1aWQYASABKAkSDAoEbmFtZRgCIAEoCRIRCgl0cmFuc3BvcnQYAyABKAkihAEKD0RpY3RhdGlvbklucHV0cxIvCgdkZXZpY2VzGAEgAygLMh4uY29kZWZvdW5kcnkudjEuRGljdGF0aW9uSW5wdXQSEwoLZGVmYXVsdF91aWQYAiABKAkSEgoKbGlkX2Nsb3NlZBgDIAEoCBIXCg9taWNyb3Bob25lX25hbWUYBCABKAkiTAoXRGljdGF0aW9uTWljcm9waG9uZVBpY2sSDQoFc3RhdGUYASABKAkSDAoEbmFtZRgCIAEoCRIUCgxkZWZhdWx0X25hbWUYAyABKAkiZAoWRGljdGF0aW9uQWNjZXNzaWJpbGl0eRIPCgdncmFudGVkGAEgASgIEhIKCnRhcF9zaWxlbnQYAiABKAgSEQoJbGlzdF9uYW1lGAMgASgJEhIKCmV4ZWN1dGFibGUYBCABKAkiewoORGljdGF0aW9uTW9kZWwSDAoEbmFtZRgBIAEoCRISCgpzaXplX2J5dGVzGAIgASgDEhIKCmRvd25sb2FkZWQYAyABKAgSMwoIZG93bmxvYWQYBCABKAsyIS5jb2RlZm91bmRyeS52MS5EaWN0YXRpb25Eb3dubG9hZCJaChFEaWN0YXRpb25Eb3dubG9hZBIWCg5yZWNlaXZlZF9ieXRlcxgBIAEoAxITCgt0b3RhbF9ieXRlcxgCIAEoAxIYChBieXRlc19wZXJfc2Vjb25kGAMgASgDIkoKEURpY3RhdGlvbkhhcmR3YXJlEgwKBGNoaXAYASABKAkSFAoMbWVtb3J5X2J5dGVzGAIgASgDEhEKCW0xX2ZhbWlseRgDIAEoCCJzChBEaWN0YXRpb25TZXNzaW9uEgoKAmlkGAEgASgJEhEKCWNsaWVudF9pZBgCIAEoCRIuCgpzdGFydGVkX2F0GAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIQCghzdG9wcGluZxgEIAEoCCIfCh1Eb3dubG9hZERpY3RhdGlvbk1vZGVsUmVxdWVzdCJVCh5Eb3dubG9hZERpY3RhdGlvbk1vZGVsUmVzcG9uc2USMwoIc25hcHNob3QYASABKAsyIS5jb2RlZm91bmRyeS52MS5EaWN0YXRpb25TbmFwc2hvdCIgCh5DYW5jZWxEaWN0YXRpb25Eb3dubG9hZFJlcXVlc3QiVgofQ2FuY2VsRGljdGF0aW9uRG93bmxvYWRSZXNwb25zZRIzCghzbmFwc2hvdBgBIAEoCzIhLmNvZGVmb3VuZHJ5LnYxLkRpY3RhdGlvblNuYXBzaG90Ih0KG1JlbW92ZURpY3RhdGlvbk1vZGVsUmVxdWVzdCJTChxSZW1vdmVEaWN0YXRpb25Nb2RlbFJlc3BvbnNlEjMKCHNuYXBzaG90GAEgASgLMiEuY29kZWZvdW5kcnkudjEuRGljdGF0aW9uU25hcHNob3QiKgoVU3RhcnREaWN0YXRpb25SZXF1ZXN0EhEKCWNsaWVudF9pZBgBIAEoCSIsChZTdGFydERpY3RhdGlvblJlc3BvbnNlEhIKCnNlc3Npb25faWQYASABKAkiRwoUU3RvcERpY3RhdGlvblJlcXVlc3QSEgoKc2Vzc2lvbl9pZBgBIAEoCRINCgVmbHVzaBgCIAEoCBIMCgR0YWlsGAMgASgIIhcKFVN0b3BEaWN0YXRpb25SZXNwb25zZSItChdEaWN0YXRpb25TZXNzaW9uUmVxdWVzdBISCgpzZXNzaW9uX2lkGAEgASgJIusBChVEaWN0YXRpb25TZXNzaW9uRXZlbnQSLwoFbGV2ZWwYASABKAsyHi5jb2RlZm91bmRyeS52MS5EaWN0YXRpb25MZXZlbEgAEjEKBnBocmFzZRgCIAEoCzIfLmNvZGVmb3VuZHJ5LnYxLkRpY3RhdGlvblBocmFzZUgAEi8KBWVuZGVkGAMgASgLMh4uY29kZWZvdW5kcnkudjEuRGljdGF0aW9uRW5kZWRIABI0CgloZWFydGJlYXQYBCABKAsyHy5jb2RlZm91bmRyeS52MS5TdHJlYW1IZWFydGJlYXRIAEIHCgVldmVudCIdCg5EaWN0YXRpb25MZXZlbBILCgNybXMYASABKAIiHwoPRGljdGF0aW9uUGhyYXNlEgwKBHRleHQYASABKAkiRAoORGljdGF0aW9uRW5kZWQSMgoGcmVhc29uGAEgASgOMiIuY29kZWZvdW5kcnkudjEuRGljdGF0aW9uRW5kUmVhc29uIkMKE0RpY3RhdGlvbkF1ZGlvRnJhbWUSEgoKc2Vzc2lvbl9pZBgBIAEoCRILCgNwY20YAiABKAwSCwoDcm1zGAMgASgCIhgKFkRpY3RhdGlvbkF1ZGlvUmVzcG9uc2UiKwoZRGljdGF0aW9uTWljRGVuaWVkUmVxdWVzdBIOCgZkZW5pZWQYASABKAgiHAoaRGljdGF0aW9uTWljRGVuaWVkUmVzcG9uc2UiXgodRGljdGF0aW9uQWNjZXNzaWJpbGl0eVJlcXVlc3QSPQoNYWNjZXNzaWJpbGl0eRgBIAEoCzImLmNvZGVmb3VuZHJ5LnYxLkRpY3RhdGlvbkFjY2Vzc2liaWxpdHkiIAoeRGljdGF0aW9uQWNjZXNzaWJpbGl0eVJlc3BvbnNlIkkKFkRpY3RhdGlvbklucHV0c1JlcXVlc3QSLwoGaW5wdXRzGAEgASgLMh8uY29kZWZvdW5kcnkudjEuRGljdGF0aW9uSW5wdXRzIhkKF0RpY3RhdGlvbklucHV0c1Jlc3BvbnNlIkIKHkRpY3RhdGlvbkNvbXBvc2VyVGFyZ2V0UmVxdWVzdBIRCglhdmFpbGFibGUYASABKAgSDQoFZmllbGQYAiABKAgiIQofRGljdGF0aW9uQ29tcG9zZXJUYXJnZXRSZXNwb25zZSqeAgoORGljdGF0aW9uU3RhdGUSHwobRElDVEFUSU9OX1NUQVRFX1VOU1BFQ0lGSUVEEAASHAoYRElDVEFUSU9OX1NUQVRFX0RJU0FCTEVEEAESHAoYRElDVEFUSU9OX1NUQVRFX05PX01PREVMEAISHwobRElDVEFUSU9OX1NUQVRFX0RPV05MT0FESU5HEAMSGwoXRElDVEFUSU9OX1NUQVRFX0xPQURJTkcQBBIZChVESUNUQVRJT05fU1RBVEVfUkVBRFkQBRIcChhESUNUQVRJT05fU1RBVEVfVU5MT0FERUQQBhIdChlESUNUQVRJT05fU1RBVEVfTElTVEVOSU5HEAcSGQoVRElDVEFUSU9OX1NUQVRFX0VSUk9SEAgq5QEKEkRpY3RhdGlvbkVuZFJlYXNvbhIkCiBESUNUQVRJT05fRU5EX1JFQVNPTl9VTlNQRUNJRklFRBAAEiAKHERJQ1RBVElPTl9FTkRfUkVBU09OX1NUT1BQRUQQARIgChxESUNUQVRJT05fRU5EX1JFQVNPTl9TSUxFTkNFEAISIQodRElDVEFUSU9OX0VORF9SRUFTT05fRElTQUJMRUQQAxIeChpESUNUQVRJT05fRU5EX1JFQVNPTl9FUlJPUhAEEiIKHkRJQ1RBVElPTl9FTkRfUkVBU09OX0RJU0NBUkRFRBAFMssJChBEaWN0YXRpb25TZXJ2aWNlElUKBVdhdGNoEiUuY29kZWZvdW5kcnkudjEuV2F0Y2hEaWN0YXRpb25SZXF1ZXN0GiEuY29kZWZvdW5kcnkudjEuRGljdGF0aW9uU25hcHNob3QiADABEmsKCERvd25sb2FkEi0uY29kZWZvdW5kcnkudjEuRG93bmxvYWREaWN0YXRpb25Nb2RlbFJlcXVlc3QaLi5jb2RlZm91bmRyeS52MS5Eb3dubG9hZERpY3RhdGlvbk1vZGVsUmVzcG9uc2UiABJzCg5DYW5jZWxEb3dubG9hZBIuLmNvZGVmb3VuZHJ5LnYxLkNhbmNlbERpY3RhdGlvbkRvd25sb2FkUmVxdWVzdBovLmNvZGVmb3VuZHJ5LnYxLkNhbmNlbERpY3RhdGlvbkRvd25sb2FkUmVzcG9uc2UiABJqCgtSZW1vdmVNb2RlbBIrLmNvZGVmb3VuZHJ5LnYxLlJlbW92ZURpY3RhdGlvbk1vZGVsUmVxdWVzdBosLmNvZGVmb3VuZHJ5LnYxLlJlbW92ZURpY3RhdGlvbk1vZGVsUmVzcG9uc2UiABJYCgVTdGFydBIlLmNvZGVmb3VuZHJ5LnYxLlN0YXJ0RGljdGF0aW9uUmVxdWVzdBomLmNvZGVmb3VuZHJ5LnYxLlN0YXJ0RGljdGF0aW9uUmVzcG9uc2UiABJVCgRTdG9wEiQuY29kZWZvdW5kcnkudjEuU3RvcERpY3RhdGlvblJlcXVlc3QaJS5jb2RlZm91bmRyeS52MS5TdG9wRGljdGF0aW9uUmVzcG9uc2UiABJdCgdTZXNzaW9uEicuY29kZWZvdW5kcnkudjEuRGljdGF0aW9uU2Vzc2lvblJlcXVlc3QaJS5jb2RlZm91bmRyeS52MS5EaWN0YXRpb25TZXNzaW9uRXZlbnQiADABElgKBUF1ZGlvEiMuY29kZWZvdW5kcnkudjEuRGljdGF0aW9uQXVkaW9GcmFtZRomLmNvZGVmb3VuZHJ5LnYxLkRpY3RhdGlvbkF1ZGlvUmVzcG9uc2UiACgBEmQKCU1pY0RlbmllZBIpLmNvZGVmb3VuZHJ5LnYxLkRpY3RhdGlvbk1pY0RlbmllZFJlcXVlc3QaKi5jb2RlZm91bmRyeS52MS5EaWN0YXRpb25NaWNEZW5pZWRSZXNwb25zZSIAEnAKDUFjY2Vzc2liaWxpdHkSLS5jb2RlZm91bmRyeS52MS5EaWN0YXRpb25BY2Nlc3NpYmlsaXR5UmVxdWVzdBouLmNvZGVmb3VuZHJ5LnYxLkRpY3RhdGlvbkFjY2Vzc2liaWxpdHlSZXNwb25zZSIAElsKBklucHV0cxImLmNvZGVmb3VuZHJ5LnYxLkRpY3RhdGlvbklucHV0c1JlcXVlc3QaJy5jb2RlZm91bmRyeS52MS5EaWN0YXRpb25JbnB1dHNSZXNwb25zZSIAEnMKDkNvbXBvc2VyVGFyZ2V0Ei4uY29kZWZvdW5kcnkudjEuRGljdGF0aW9uQ29tcG9zZXJUYXJnZXRSZXF1ZXN0Gi8uY29kZWZvdW5kcnkudjEuRGljdGF0aW9uQ29tcG9zZXJUYXJnZXRSZXNwb25zZSIAQsYBChJjb20uY29kZWZvdW5kcnkudjFCDkRpY3RhdGlvblByb3RvUAFaR2dpdGh1Yi5jb20vYWxleHdhdW1hbm4vY29kZS1mb3VuZHJ5L2dlbi9nby9jb2RlZm91bmRyeS92MTtjb2RlZm91bmRyeXYxogIDQ1hYqgIOQ29kZWZvdW5kcnkuVjHKAg5Db2RlZm91bmRyeVxWMeICGkNvZGVmb3VuZHJ5XFYxXEdQQk1ldGFkYXRh6gIPQ29kZWZvdW5kcnk6OlYxYgZwcm90bzM", [file_codefoundry_v1_heartbeat, file_google_protobuf_timestamp]);
+  fileDesc("Ch5jb2RlZm91bmRyeS92MS9kaWN0YXRpb24ucHJvdG8SDmNvZGVmb3VuZHJ5LnYxIhcKFVdhdGNoRGljdGF0aW9uUmVxdWVzdCLcBQoRRGljdGF0aW9uU25hcHNob3QSDwoHZW5hYmxlZBgBIAEoCBItCgVzdGF0ZRgCIAEoDjIeLmNvZGVmb3VuZHJ5LnYxLkRpY3RhdGlvblN0YXRlEi0KBW1vZGVsGAMgASgLMh4uY29kZWZvdW5kcnkudjEuRGljdGF0aW9uTW9kZWwSMwoIaGFyZHdhcmUYBCABKAsyIS5jb2RlZm91bmRyeS52MS5EaWN0YXRpb25IYXJkd2FyZRIxCgdzZXNzaW9uGAUgASgLMiAuY29kZWZvdW5kcnkudjEuRGljdGF0aW9uU2Vzc2lvbhINCgVlcnJvchgGIAEoCRISCgptaWNfZGVuaWVkGAcgASgIEjIKCWhlYXJ0YmVhdBgIIAEoCzIfLmNvZGVmb3VuZHJ5LnYxLlN0cmVhbUhlYXJ0YmVhdBIQCghhbnl3aGVyZRgJIAEoCBIQCghob2xkX2tleRgKIAEoCRIOCgZzb3VuZHMYCyABKAgSFAoMc291bmRfdm9sdW1lGAwgASgFEhcKD2NvbXBvc2VyX3RhcmdldBgNIAEoCBI9Cg1hY2Nlc3NpYmlsaXR5GA4gASgLMiYuY29kZWZvdW5kcnkudjEuRGljdGF0aW9uQWNjZXNzaWJpbGl0eRITCgtvdGhlcl9hdWRpbxgPIAEoCRISCgptaWNyb3Bob25lGBAgASgJEhcKD2F2b2lkX2JsdWV0b290aBgRIAEoCBIvCgZpbnB1dHMYEiABKAsyHy5jb2RlZm91bmRyeS52MS5EaWN0YXRpb25JbnB1dHMSFAoMZmllbGRfdGFyZ2V0GBQgASgIEhIKCmhhbmRzX2ZyZWUYFSABKAgSQAoPbWljcm9waG9uZV9waWNrGBMgASgLMicuY29kZWZvdW5kcnkudjEuRGljdGF0aW9uTWljcm9waG9uZVBpY2sSGAoQcGFzdGVfbGFzdF9jaG9yZBgWIAEoCSI+Cg5EaWN0YXRpb25JbnB1dBILCgN1aWQYASABKAkSDAoEbmFtZRgCIAEoCRIRCgl0cmFuc3BvcnQYAyABKAkihAEKD0RpY3RhdGlvbklucHV0cxIvCgdkZXZpY2VzGAEgAygLMh4uY29kZWZvdW5kcnkudjEuRGljdGF0aW9uSW5wdXQSEwoLZGVmYXVsdF91aWQYAiABKAkSEgoKbGlkX2Nsb3NlZBgDIAEoCBIXCg9taWNyb3Bob25lX25hbWUYBCABKAkiTAoXRGljdGF0aW9uTWljcm9waG9uZVBpY2sSDQoFc3RhdGUYASABKAkSDAoEbmFtZRgCIAEoCRIUCgxkZWZhdWx0X25hbWUYAyABKAkiZAoWRGljdGF0aW9uQWNjZXNzaWJpbGl0eRIPCgdncmFudGVkGAEgASgIEhIKCnRhcF9zaWxlbnQYAiABKAgSEQoJbGlzdF9uYW1lGAMgASgJEhIKCmV4ZWN1dGFibGUYBCABKAkiewoORGljdGF0aW9uTW9kZWwSDAoEbmFtZRgBIAEoCRISCgpzaXplX2J5dGVzGAIgASgDEhIKCmRvd25sb2FkZWQYAyABKAgSMwoIZG93bmxvYWQYBCABKAsyIS5jb2RlZm91bmRyeS52MS5EaWN0YXRpb25Eb3dubG9hZCJaChFEaWN0YXRpb25Eb3dubG9hZBIWCg5yZWNlaXZlZF9ieXRlcxgBIAEoAxITCgt0b3RhbF9ieXRlcxgCIAEoAxIYChBieXRlc19wZXJfc2Vjb25kGAMgASgDIkoKEURpY3RhdGlvbkhhcmR3YXJlEgwKBGNoaXAYASABKAkSFAoMbWVtb3J5X2J5dGVzGAIgASgDEhEKCW0xX2ZhbWlseRgDIAEoCCJzChBEaWN0YXRpb25TZXNzaW9uEgoKAmlkGAEgASgJEhEKCWNsaWVudF9pZBgCIAEoCRIuCgpzdGFydGVkX2F0GAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIQCghzdG9wcGluZxgEIAEoCCIfCh1Eb3dubG9hZERpY3RhdGlvbk1vZGVsUmVxdWVzdCJVCh5Eb3dubG9hZERpY3RhdGlvbk1vZGVsUmVzcG9uc2USMwoIc25hcHNob3QYASABKAsyIS5jb2RlZm91bmRyeS52MS5EaWN0YXRpb25TbmFwc2hvdCIgCh5DYW5jZWxEaWN0YXRpb25Eb3dubG9hZFJlcXVlc3QiVgofQ2FuY2VsRGljdGF0aW9uRG93bmxvYWRSZXNwb25zZRIzCghzbmFwc2hvdBgBIAEoCzIhLmNvZGVmb3VuZHJ5LnYxLkRpY3RhdGlvblNuYXBzaG90Ih0KG1JlbW92ZURpY3RhdGlvbk1vZGVsUmVxdWVzdCJTChxSZW1vdmVEaWN0YXRpb25Nb2RlbFJlc3BvbnNlEjMKCHNuYXBzaG90GAEgASgLMiEuY29kZWZvdW5kcnkudjEuRGljdGF0aW9uU25hcHNob3QiUQoVU3RhcnREaWN0YXRpb25SZXF1ZXN0EhEKCWNsaWVudF9pZBgBIAEoCRIRCgl0aHJlYWRfaWQYAiABKAkSEgoKcHJvamVjdF9pZBgDIAEoCSIsChZTdGFydERpY3RhdGlvblJlc3BvbnNlEhIKCnNlc3Npb25faWQYASABKAkiRwoUU3RvcERpY3RhdGlvblJlcXVlc3QSEgoKc2Vzc2lvbl9pZBgBIAEoCRINCgVmbHVzaBgCIAEoCBIMCgR0YWlsGAMgASgIIhcKFVN0b3BEaWN0YXRpb25SZXNwb25zZSItChdEaWN0YXRpb25TZXNzaW9uUmVxdWVzdBISCgpzZXNzaW9uX2lkGAEgASgJIusBChVEaWN0YXRpb25TZXNzaW9uRXZlbnQSLwoFbGV2ZWwYASABKAsyHi5jb2RlZm91bmRyeS52MS5EaWN0YXRpb25MZXZlbEgAEjEKBnBocmFzZRgCIAEoCzIfLmNvZGVmb3VuZHJ5LnYxLkRpY3RhdGlvblBocmFzZUgAEi8KBWVuZGVkGAMgASgLMh4uY29kZWZvdW5kcnkudjEuRGljdGF0aW9uRW5kZWRIABI0CgloZWFydGJlYXQYBCABKAsyHy5jb2RlZm91bmRyeS52MS5TdHJlYW1IZWFydGJlYXRIAEIHCgVldmVudCIdCg5EaWN0YXRpb25MZXZlbBILCgNybXMYASABKAIiHwoPRGljdGF0aW9uUGhyYXNlEgwKBHRleHQYASABKAkiRAoORGljdGF0aW9uRW5kZWQSMgoGcmVhc29uGAEgASgOMiIuY29kZWZvdW5kcnkudjEuRGljdGF0aW9uRW5kUmVhc29uIkMKE0RpY3RhdGlvbkF1ZGlvRnJhbWUSEgoKc2Vzc2lvbl9pZBgBIAEoCRILCgNwY20YAiABKAwSCwoDcm1zGAMgASgCIhgKFkRpY3RhdGlvbkF1ZGlvUmVzcG9uc2UiKwoZRGljdGF0aW9uTWljRGVuaWVkUmVxdWVzdBIOCgZkZW5pZWQYASABKAgiHAoaRGljdGF0aW9uTWljRGVuaWVkUmVzcG9uc2UiXgodRGljdGF0aW9uQWNjZXNzaWJpbGl0eVJlcXVlc3QSPQoNYWNjZXNzaWJpbGl0eRgBIAEoCzImLmNvZGVmb3VuZHJ5LnYxLkRpY3RhdGlvbkFjY2Vzc2liaWxpdHkiIAoeRGljdGF0aW9uQWNjZXNzaWJpbGl0eVJlc3BvbnNlIkkKFkRpY3RhdGlvbklucHV0c1JlcXVlc3QSLwoGaW5wdXRzGAEgASgLMh8uY29kZWZvdW5kcnkudjEuRGljdGF0aW9uSW5wdXRzIhkKF0RpY3RhdGlvbklucHV0c1Jlc3BvbnNlIkIKHkRpY3RhdGlvbkNvbXBvc2VyVGFyZ2V0UmVxdWVzdBIRCglhdmFpbGFibGUYASABKAgSDQoFZmllbGQYAiABKAgiIQofRGljdGF0aW9uQ29tcG9zZXJUYXJnZXRSZXNwb25zZSJECg1EaWN0YXRpb25UZXJtEhAKCHNwZWxsaW5nGAEgASgJEhAKCG1pc2hlYXJkGAIgAygJEg8KB2xlYXJuZWQYAyABKAgiIQofV2F0Y2hEaWN0YXRpb25Wb2NhYnVsYXJ5UmVxdWVzdCJ3ChNEaWN0YXRpb25Wb2NhYnVsYXJ5EiwKBXRlcm1zGAEgAygLMh0uY29kZWZvdW5kcnkudjEuRGljdGF0aW9uVGVybRIyCgloZWFydGJlYXQYAiABKAsyHy5jb2RlZm91bmRyeS52MS5TdHJlYW1IZWFydGJlYXQiRgoXQWRkRGljdGF0aW9uVGVybVJlcXVlc3QSKwoEdGVybRgBIAEoCzIdLmNvZGVmb3VuZHJ5LnYxLkRpY3RhdGlvblRlcm0iGgoYQWRkRGljdGF0aW9uVGVybVJlc3BvbnNlInAKGEVkaXREaWN0YXRpb25UZXJtUmVxdWVzdBIQCghzcGVsbGluZxgBIAEoCRIrCgR0ZXJtGAIgASgLMh0uY29kZWZvdW5kcnkudjEuRGljdGF0aW9uVGVybRIVCg1rZWVwX21pc2hlYXJkGAMgASgIIhsKGUVkaXREaWN0YXRpb25UZXJtUmVzcG9uc2UiLgoaUmVtb3ZlRGljdGF0aW9uVGVybVJlcXVlc3QSEAoIc3BlbGxpbmcYASABKAkiHQobUmVtb3ZlRGljdGF0aW9uVGVybVJlc3BvbnNlKp4CCg5EaWN0YXRpb25TdGF0ZRIfChtESUNUQVRJT05fU1RBVEVfVU5TUEVDSUZJRUQQABIcChhESUNUQVRJT05fU1RBVEVfRElTQUJMRUQQARIcChhESUNUQVRJT05fU1RBVEVfTk9fTU9ERUwQAhIfChtESUNUQVRJT05fU1RBVEVfRE9XTkxPQURJTkcQAxIbChdESUNUQVRJT05fU1RBVEVfTE9BRElORxAEEhkKFURJQ1RBVElPTl9TVEFURV9SRUFEWRAFEhwKGERJQ1RBVElPTl9TVEFURV9VTkxPQURFRBAGEh0KGURJQ1RBVElPTl9TVEFURV9MSVNURU5JTkcQBxIZChVESUNUQVRJT05fU1RBVEVfRVJST1IQCCrlAQoSRGljdGF0aW9uRW5kUmVhc29uEiQKIERJQ1RBVElPTl9FTkRfUkVBU09OX1VOU1BFQ0lGSUVEEAASIAocRElDVEFUSU9OX0VORF9SRUFTT05fU1RPUFBFRBABEiAKHERJQ1RBVElPTl9FTkRfUkVBU09OX1NJTEVOQ0UQAhIhCh1ESUNUQVRJT05fRU5EX1JFQVNPTl9ESVNBQkxFRBADEh4KGkRJQ1RBVElPTl9FTkRfUkVBU09OX0VSUk9SEAQSIgoeRElDVEFUSU9OX0VORF9SRUFTT05fRElTQ0FSREVEEAUy5AwKEERpY3RhdGlvblNlcnZpY2USVQoFV2F0Y2gSJS5jb2RlZm91bmRyeS52MS5XYXRjaERpY3RhdGlvblJlcXVlc3QaIS5jb2RlZm91bmRyeS52MS5EaWN0YXRpb25TbmFwc2hvdCIAMAESawoIRG93bmxvYWQSLS5jb2RlZm91bmRyeS52MS5Eb3dubG9hZERpY3RhdGlvbk1vZGVsUmVxdWVzdBouLmNvZGVmb3VuZHJ5LnYxLkRvd25sb2FkRGljdGF0aW9uTW9kZWxSZXNwb25zZSIAEnMKDkNhbmNlbERvd25sb2FkEi4uY29kZWZvdW5kcnkudjEuQ2FuY2VsRGljdGF0aW9uRG93bmxvYWRSZXF1ZXN0Gi8uY29kZWZvdW5kcnkudjEuQ2FuY2VsRGljdGF0aW9uRG93bmxvYWRSZXNwb25zZSIAEmoKC1JlbW92ZU1vZGVsEisuY29kZWZvdW5kcnkudjEuUmVtb3ZlRGljdGF0aW9uTW9kZWxSZXF1ZXN0GiwuY29kZWZvdW5kcnkudjEuUmVtb3ZlRGljdGF0aW9uTW9kZWxSZXNwb25zZSIAElgKBVN0YXJ0EiUuY29kZWZvdW5kcnkudjEuU3RhcnREaWN0YXRpb25SZXF1ZXN0GiYuY29kZWZvdW5kcnkudjEuU3RhcnREaWN0YXRpb25SZXNwb25zZSIAElUKBFN0b3ASJC5jb2RlZm91bmRyeS52MS5TdG9wRGljdGF0aW9uUmVxdWVzdBolLmNvZGVmb3VuZHJ5LnYxLlN0b3BEaWN0YXRpb25SZXNwb25zZSIAEl0KB1Nlc3Npb24SJy5jb2RlZm91bmRyeS52MS5EaWN0YXRpb25TZXNzaW9uUmVxdWVzdBolLmNvZGVmb3VuZHJ5LnYxLkRpY3RhdGlvblNlc3Npb25FdmVudCIAMAESWAoFQXVkaW8SIy5jb2RlZm91bmRyeS52MS5EaWN0YXRpb25BdWRpb0ZyYW1lGiYuY29kZWZvdW5kcnkudjEuRGljdGF0aW9uQXVkaW9SZXNwb25zZSIAKAESZAoJTWljRGVuaWVkEikuY29kZWZvdW5kcnkudjEuRGljdGF0aW9uTWljRGVuaWVkUmVxdWVzdBoqLmNvZGVmb3VuZHJ5LnYxLkRpY3RhdGlvbk1pY0RlbmllZFJlc3BvbnNlIgAScAoNQWNjZXNzaWJpbGl0eRItLmNvZGVmb3VuZHJ5LnYxLkRpY3RhdGlvbkFjY2Vzc2liaWxpdHlSZXF1ZXN0Gi4uY29kZWZvdW5kcnkudjEuRGljdGF0aW9uQWNjZXNzaWJpbGl0eVJlc3BvbnNlIgASWwoGSW5wdXRzEiYuY29kZWZvdW5kcnkudjEuRGljdGF0aW9uSW5wdXRzUmVxdWVzdBonLmNvZGVmb3VuZHJ5LnYxLkRpY3RhdGlvbklucHV0c1Jlc3BvbnNlIgAScwoOQ29tcG9zZXJUYXJnZXQSLi5jb2RlZm91bmRyeS52MS5EaWN0YXRpb25Db21wb3NlclRhcmdldFJlcXVlc3QaLy5jb2RlZm91bmRyeS52MS5EaWN0YXRpb25Db21wb3NlclRhcmdldFJlc3BvbnNlIgASawoPV2F0Y2hWb2NhYnVsYXJ5Ei8uY29kZWZvdW5kcnkudjEuV2F0Y2hEaWN0YXRpb25Wb2NhYnVsYXJ5UmVxdWVzdBojLmNvZGVmb3VuZHJ5LnYxLkRpY3RhdGlvblZvY2FidWxhcnkiADABEl4KB0FkZFRlcm0SJy5jb2RlZm91bmRyeS52MS5BZGREaWN0YXRpb25UZXJtUmVxdWVzdBooLmNvZGVmb3VuZHJ5LnYxLkFkZERpY3RhdGlvblRlcm1SZXNwb25zZSIAEmEKCEVkaXRUZXJtEiguY29kZWZvdW5kcnkudjEuRWRpdERpY3RhdGlvblRlcm1SZXF1ZXN0GikuY29kZWZvdW5kcnkudjEuRWRpdERpY3RhdGlvblRlcm1SZXNwb25zZSIAEmcKClJlbW92ZVRlcm0SKi5jb2RlZm91bmRyeS52MS5SZW1vdmVEaWN0YXRpb25UZXJtUmVxdWVzdBorLmNvZGVmb3VuZHJ5LnYxLlJlbW92ZURpY3RhdGlvblRlcm1SZXNwb25zZSIAQsYBChJjb20uY29kZWZvdW5kcnkudjFCDkRpY3RhdGlvblByb3RvUAFaR2dpdGh1Yi5jb20vYWxleHdhdW1hbm4vY29kZS1mb3VuZHJ5L2dlbi9nby9jb2RlZm91bmRyeS92MTtjb2RlZm91bmRyeXYxogIDQ1hYqgIOQ29kZWZvdW5kcnkuVjHKAg5Db2RlZm91bmRyeVxWMeICGkNvZGVmb3VuZHJ5XFYxXEdQQk1ldGFkYXRh6gIPQ29kZWZvdW5kcnk6OlYxYgZwcm90bzM", [file_codefoundry_v1_heartbeat, file_google_protobuf_timestamp]);
 
 /**
  * @generated from message codefoundry.v1.WatchDictationRequest
@@ -593,6 +593,20 @@ export type StartDictationRequest = Message<"codefoundry.v1.StartDictationReques
    * @generated from field: string client_id = 1;
    */
   clientId: string;
+
+  /**
+   * Where the words go, for dictation.project_names: the thread whose composer it is, or the
+   * project of a composer that has no thread yet. Without either it is the project worked in
+   * last.
+   *
+   * @generated from field: string thread_id = 2;
+   */
+  threadId: string;
+
+  /**
+   * @generated from field: string project_id = 3;
+   */
+  projectId: string;
 };
 
 /**
@@ -962,6 +976,191 @@ export const DictationComposerTargetResponseSchema: GenMessage<DictationComposer
   messageDesc(file_codefoundry_v1_dictation, 34);
 
 /**
+ * DictationTerm is an entry of the user's word list.
+ *
+ * @generated from message codefoundry.v1.DictationTerm
+ */
+export type DictationTerm = Message<"codefoundry.v1.DictationTerm"> & {
+  /**
+   * How the user writes it, 64 characters at most.
+   *
+   * @generated from field: string spelling = 1;
+   */
+  spelling: string;
+
+  /**
+   * What is written as spelling wherever it stands as whole words, whatever its case. A space in
+   * it is also a hyphen. 16 at most.
+   *
+   * @generated from field: repeated string misheard = 2;
+   */
+  misheard: string[];
+
+  /**
+   * It came from a correction. What the user adds or edits by hand is not learned.
+   *
+   * @generated from field: bool learned = 3;
+   */
+  learned: boolean;
+};
+
+/**
+ * Describes the message codefoundry.v1.DictationTerm.
+ * Use `create(DictationTermSchema)` to create a new message.
+ */
+export const DictationTermSchema: GenMessage<DictationTerm> = /*@__PURE__*/
+  messageDesc(file_codefoundry_v1_dictation, 35);
+
+/**
+ * @generated from message codefoundry.v1.WatchDictationVocabularyRequest
+ */
+export type WatchDictationVocabularyRequest = Message<"codefoundry.v1.WatchDictationVocabularyRequest"> & {
+};
+
+/**
+ * Describes the message codefoundry.v1.WatchDictationVocabularyRequest.
+ * Use `create(WatchDictationVocabularyRequestSchema)` to create a new message.
+ */
+export const WatchDictationVocabularyRequestSchema: GenMessage<WatchDictationVocabularyRequest> = /*@__PURE__*/
+  messageDesc(file_codefoundry_v1_dictation, 36);
+
+/**
+ * DictationVocabulary is the whole word list.
+ *
+ * @generated from message codefoundry.v1.DictationVocabulary
+ */
+export type DictationVocabulary = Message<"codefoundry.v1.DictationVocabulary"> & {
+  /**
+   * The newest first. 500 at most.
+   *
+   * @generated from field: repeated codefoundry.v1.DictationTerm terms = 1;
+   */
+  terms: DictationTerm[];
+
+  /**
+   * Set on a heartbeat, which carries nothing else.
+   *
+   * @generated from field: codefoundry.v1.StreamHeartbeat heartbeat = 2;
+   */
+  heartbeat?: StreamHeartbeat | undefined;
+};
+
+/**
+ * Describes the message codefoundry.v1.DictationVocabulary.
+ * Use `create(DictationVocabularySchema)` to create a new message.
+ */
+export const DictationVocabularySchema: GenMessage<DictationVocabulary> = /*@__PURE__*/
+  messageDesc(file_codefoundry_v1_dictation, 37);
+
+/**
+ * @generated from message codefoundry.v1.AddDictationTermRequest
+ */
+export type AddDictationTermRequest = Message<"codefoundry.v1.AddDictationTermRequest"> & {
+  /**
+   * @generated from field: codefoundry.v1.DictationTerm term = 1;
+   */
+  term?: DictationTerm | undefined;
+};
+
+/**
+ * Describes the message codefoundry.v1.AddDictationTermRequest.
+ * Use `create(AddDictationTermRequestSchema)` to create a new message.
+ */
+export const AddDictationTermRequestSchema: GenMessage<AddDictationTermRequest> = /*@__PURE__*/
+  messageDesc(file_codefoundry_v1_dictation, 38);
+
+/**
+ * @generated from message codefoundry.v1.AddDictationTermResponse
+ */
+export type AddDictationTermResponse = Message<"codefoundry.v1.AddDictationTermResponse"> & {
+};
+
+/**
+ * Describes the message codefoundry.v1.AddDictationTermResponse.
+ * Use `create(AddDictationTermResponseSchema)` to create a new message.
+ */
+export const AddDictationTermResponseSchema: GenMessage<AddDictationTermResponse> = /*@__PURE__*/
+  messageDesc(file_codefoundry_v1_dictation, 39);
+
+/**
+ * @generated from message codefoundry.v1.EditDictationTermRequest
+ */
+export type EditDictationTermRequest = Message<"codefoundry.v1.EditDictationTermRequest"> & {
+  /**
+   * The term to change, as it is spelled now (its case does not count).
+   *
+   * @generated from field: string spelling = 1;
+   */
+  spelling: string;
+
+  /**
+   * What it becomes. Without a spelling it keeps the one it has.
+   *
+   * @generated from field: codefoundry.v1.DictationTerm term = 2;
+   */
+  term?: DictationTerm | undefined;
+
+  /**
+   * Its misheard forms stay; term has none.
+   *
+   * @generated from field: bool keep_misheard = 3;
+   */
+  keepMisheard: boolean;
+};
+
+/**
+ * Describes the message codefoundry.v1.EditDictationTermRequest.
+ * Use `create(EditDictationTermRequestSchema)` to create a new message.
+ */
+export const EditDictationTermRequestSchema: GenMessage<EditDictationTermRequest> = /*@__PURE__*/
+  messageDesc(file_codefoundry_v1_dictation, 40);
+
+/**
+ * @generated from message codefoundry.v1.EditDictationTermResponse
+ */
+export type EditDictationTermResponse = Message<"codefoundry.v1.EditDictationTermResponse"> & {
+};
+
+/**
+ * Describes the message codefoundry.v1.EditDictationTermResponse.
+ * Use `create(EditDictationTermResponseSchema)` to create a new message.
+ */
+export const EditDictationTermResponseSchema: GenMessage<EditDictationTermResponse> = /*@__PURE__*/
+  messageDesc(file_codefoundry_v1_dictation, 41);
+
+/**
+ * @generated from message codefoundry.v1.RemoveDictationTermRequest
+ */
+export type RemoveDictationTermRequest = Message<"codefoundry.v1.RemoveDictationTermRequest"> & {
+  /**
+   * Its case does not count.
+   *
+   * @generated from field: string spelling = 1;
+   */
+  spelling: string;
+};
+
+/**
+ * Describes the message codefoundry.v1.RemoveDictationTermRequest.
+ * Use `create(RemoveDictationTermRequestSchema)` to create a new message.
+ */
+export const RemoveDictationTermRequestSchema: GenMessage<RemoveDictationTermRequest> = /*@__PURE__*/
+  messageDesc(file_codefoundry_v1_dictation, 42);
+
+/**
+ * @generated from message codefoundry.v1.RemoveDictationTermResponse
+ */
+export type RemoveDictationTermResponse = Message<"codefoundry.v1.RemoveDictationTermResponse"> & {
+};
+
+/**
+ * Describes the message codefoundry.v1.RemoveDictationTermResponse.
+ * Use `create(RemoveDictationTermResponseSchema)` to create a new message.
+ */
+export const RemoveDictationTermResponseSchema: GenMessage<RemoveDictationTermResponse> = /*@__PURE__*/
+  messageDesc(file_codefoundry_v1_dictation, 43);
+
+/**
  * DictationState is dictation's state as the settings page and composers show it.
  *
  * @generated from enum codefoundry.v1.DictationState
@@ -1252,6 +1451,51 @@ export const DictationService: GenService<{
     methodKind: "unary";
     input: typeof DictationComposerTargetRequestSchema;
     output: typeof DictationComposerTargetResponseSchema;
+  },
+  /**
+   * WatchVocabulary sends the user's word list now, then again on every change, and a
+   * heartbeat after 5 s of silence. It is for the settings page alone, PermissionDenied for anyone
+   * but the app's window: the list is in no snapshot, public read or log
+   * (docs/notes/dictation-vocabulary.md).
+   *
+   * @generated from rpc codefoundry.v1.DictationService.WatchVocabulary
+   */
+  watchVocabulary: {
+    methodKind: "server_streaming";
+    input: typeof WatchDictationVocabularyRequestSchema;
+    output: typeof DictationVocabularySchema;
+  },
+  /**
+   * AddTerm adds a term. For one the list has already, however its capitals were written, it
+   * adds the misheard forms. InvalidArgument for what cannot be a term; FailedPrecondition when
+   * another term is spelled or misheard like that, or the list is full. No error names a word.
+   *
+   * @generated from rpc codefoundry.v1.DictationService.AddTerm
+   */
+  addTerm: {
+    methodKind: "unary";
+    input: typeof AddDictationTermRequestSchema;
+    output: typeof AddDictationTermResponseSchema;
+  },
+  /**
+   * EditTerm puts a term in another's place. As AddTerm, and NotFound without that term.
+   *
+   * @generated from rpc codefoundry.v1.DictationService.EditTerm
+   */
+  editTerm: {
+    methodKind: "unary";
+    input: typeof EditDictationTermRequestSchema;
+    output: typeof EditDictationTermResponseSchema;
+  },
+  /**
+   * RemoveTerm takes a term off the list. NotFound when it is not on it.
+   *
+   * @generated from rpc codefoundry.v1.DictationService.RemoveTerm
+   */
+  removeTerm: {
+    methodKind: "unary";
+    input: typeof RemoveDictationTermRequestSchema;
+    output: typeof RemoveDictationTermResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_codefoundry_v1_dictation, 0);

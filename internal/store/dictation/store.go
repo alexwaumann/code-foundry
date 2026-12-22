@@ -183,6 +183,8 @@ type Prefs struct {
 	Spoken dictate.Spoken
 	// PasteLastChord is the effective keybinding of dictation.paste-last, "" for none.
 	PasteLastChord string
+	// ProjectNames is dictation.project_names: Options.Names primes a session.
+	ProjectNames bool
 }
 
 // Accessibility is what the host reported macOS allows the hold key.
@@ -271,6 +273,11 @@ type Options struct {
 	// CleanUpModel is downloaded beside Model for the pipeline's model step. With no name
 	// there is none, and the rules clean up alone.
 	CleanUpModel Archive
+	// Vocabulary is the file of the user's word list; "" keeps it in memory.
+	Vocabulary string
+	// Names looks up words of the names in the project a session's words go to, the best first
+	// (dictate.CandidateNames). May be nil.
+	Names func(ctx context.Context, at Place) []string
 	// Clock defaults to the real one.
 	Clock Clock
 	// Hardware defaults to ReadHardware.
@@ -355,6 +362,7 @@ type Store struct {
 	access    *Accessibility
 	inputs    *Inputs
 	cleanUp   cleanUp
+	vocab     vocabulary
 	// changed is closed and replaced on every publish (Start waits on it).
 	changed chan struct{}
 }
@@ -396,6 +404,7 @@ func New(opts Options) *Store {
 	s.prefs = opts.Prefs()
 	s.onDisk = s.modelOnDisk()
 	s.cleanUp.onDisk = s.cleanUpOnDisk()
+	s.loadVocabularyLocked()
 	s.publishLocked()
 	s.mu.Unlock()
 	s.wg.Go(s.loop)
@@ -811,7 +820,7 @@ func (s *Store) write(gen int, ev Event) SessionEvent {
 		s.mu.Unlock()
 		return SessionEvent{}
 	}
-	pipeline, before := dictate.Pipeline{Spoken: s.prefs.Spoken, Model: s.cleanUpModelLocked()}, sess.written
+	pipeline, before := dictate.Pipeline{Spoken: s.prefs.Spoken, Vocabulary: s.vocab.ready, Model: s.cleanUpModelLocked()}, sess.written
 	s.mu.Unlock()
 	text := pipeline.Apply(s.ctx, p.Text, before)
 	s.log.Debug("dictation phrase", "chars", len(p.Text), "written", len(text), "infer_ms", p.InferMS)
@@ -863,8 +872,8 @@ func (s *Store) clearFailureLocked() {
 
 // Start opens a session for clientID and returns its id, loading the model first when
 // it was unloaded (bounded by ctx). The same client starting again gets its open
-// session; another client gets ErrBusy.
-func (s *Store) Start(ctx context.Context, clientID string) (string, error) {
+// session; another client gets ErrBusy. at is where the words go.
+func (s *Store) Start(ctx context.Context, clientID string, at Place) (string, error) {
 	ctx, cancel := context.WithTimeout(ctx, loadTimeout)
 	defer cancel()
 	s.mu.Lock()
@@ -905,11 +914,11 @@ func (s *Store) Start(ctx context.Context, clientID string) (string, error) {
 	}
 	sess := &session{id: newSessionID(), clientID: clientID, started: s.clock.Now()}
 	s.session = sess
-	eng := s.eng
+	eng, begin := s.eng, dictate.BeginParams{Session: sess.id, Vocabulary: s.vocab.ready.Terms()}
 	s.mu.Unlock()
 
 	bctx, bcancel := context.WithTimeout(ctx, callTimeout)
-	err := eng.Call(bctx, dictate.MethodBegin, dictate.BeginParams{Session: sess.id}, nil)
+	err := eng.Call(bctx, dictate.MethodBegin, begin, nil)
 	bcancel()
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -922,6 +931,9 @@ func (s *Store) Start(ctx context.Context, clientID string) (string, error) {
 		return "", fmt.Errorf("start dictation: %w", err)
 	}
 	sess.begun = true
+	if s.prefs.ProjectNames && s.opts.Names != nil && s.ctx.Err() == nil {
+		s.wg.Go(func() { s.sendNames(eng, sess.id, at) })
+	}
 	s.armSilenceLocked(sess, FirstAudioWait)
 	s.log.Info("dictation started", "session", sess.id, "client", clientID)
 	s.publishLocked()

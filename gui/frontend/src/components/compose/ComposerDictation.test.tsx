@@ -65,6 +65,8 @@ describe("dictation in a New thread tab's empty composer", () => {
     await listen();
     const client = useDictationStore.getState().active?.clientId;
     expect(client).toBeTruthy();
+    // It has no thread yet: "Use project names" gets the project it will be in.
+    expect(fakeDictation.places).toEqual([{ projectId: "repo-cf" }]);
     act(() => {
       fakeDictation.phrase("Add a toggle.");
     });

@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { Fragment, useState, type ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
 import type { SettingFieldView, SettingsSchemaView } from "@/api/settings";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
@@ -7,7 +7,7 @@ import { useFieldUnused } from "./fieldUnused";
 import { hiddenWhileOff, useHiddenFields } from "./hiddenFields";
 import { fieldRows, rowBorder, type SectionFields } from "./model";
 import { sectionBodies } from "./sectionBodies";
-import { sectionLinks } from "./sectionLinks";
+import { rowsBefore, sectionLinks } from "./sectionLinks";
 import { SettingRow, SettingRowPair } from "./SettingRow";
 
 /**
@@ -109,7 +109,13 @@ export function SettingsSection({ schema, pageId, section, bare = false }: { sch
         const prev = rows[i - 1];
         // A field that leaves with its parent (Dictation's) is not indented: it is never there to dim.
         const underParent = first.dependsOn !== "" && !hiddenWhileOff(first.key) && prev?.length === 1 && prev[0]?.key === first.dependsOn;
-        return <FieldRow key={first.key} field={first} parent={parent} underParent={underParent} quiet={quiet} className={underParent ? undefined : rowBorder(i)} />;
+        const Before = rowsBefore[first.key];
+        return (
+          <Fragment key={first.key}>
+            {Before && <Before className={rowBorder(i)} />}
+            <FieldRow field={first} parent={parent} underParent={underParent} quiet={quiet} className={underParent ? undefined : rowBorder(Before ? 1 : i)} />
+          </Fragment>
+        );
       })}
       {Link && <Link className={rowBorder(rows.length)} />}
     </SectionCard>

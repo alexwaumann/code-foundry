@@ -30,12 +30,13 @@ func (p phrase) fillerAt(i int) bool {
 }
 
 // applyFillers takes the fillers out, each with the comma or ellipsis that came with it, and
-// hands a sentence's capital on to the next word. Nothing is left of a phrase of fillers.
-func applyFillers(text string) string {
+// hands a sentence's capital on to the next word. Nothing is left of a phrase of fillers. One of
+// terms, written as the user writes it, is no filler.
+func applyFillers(text string, terms *Vocabulary) string {
 	p := parsePhrase(text)
 	removed := false
 	for i := 0; i < len(p.words); {
-		if !p.fillerAt(i) {
+		if !p.fillerAt(i) || terms.Has(p.words[i]) {
 			i++
 			continue
 		}

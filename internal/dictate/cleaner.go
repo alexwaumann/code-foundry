@@ -17,8 +17,9 @@ type Cleaner interface {
 	Load(dir string) error
 	// Unload frees it. A no-op when nothing is loaded.
 	Unload()
-	// CleanUp is text cleaned up. It returns once ctx is done. Its error says nothing of text.
-	CleanUp(ctx context.Context, text string) (string, error)
+	// CleanUp is text cleaned up, with the words of terms kept. It returns once ctx is done. Its
+	// error says nothing of text.
+	CleanUp(ctx context.Context, text string, terms []string) (string, error)
 }
 
 var errNoCleaner = errors.New("the clean-up model is not loaded")
@@ -136,7 +137,7 @@ func (c *cleaning) answer(ctx context.Context, m Message, loaded bool) (CleanUpR
 	ctx, cancel := context.WithTimeout(ctx, CleanUpWait)
 	defer cancel()
 	start := time.Now()
-	text, err := c.model.CleanUp(ctx, p.Text)
+	text, err := c.model.CleanUp(ctx, p.Text, p.Terms)
 	c.log.Debug("dictate: cleaned up", "chars", len(p.Text), "written", len(text), "us", time.Since(start).Microseconds(), "err", err)
 	return CleanUpResult{Text: text}, err
 }

@@ -299,6 +299,24 @@ func (e *Engine) Transcribe(samples []float32, prompt string) (string, error) {
 	return text, err
 }
 
+// Knows reports whether the model has a token of its own for word, as it has for common ones.
+func (e *Engine) Knows(word string) bool {
+	const most = 64 // whisper.cpp logs a word with more tokens than fit
+	if len(word) >= most {
+		return false
+	}
+	cword := C.CString(" " + word)
+	defer C.free(unsafe.Pointer(cword))
+	known := false
+	e.do(func() {
+		if e.ctx != nil {
+			var tokens [most]C.whisper_token
+			known = C.whisper_tokenize(e.ctx, cword, &tokens[0], most) == 1
+		}
+	})
+	return known
+}
+
 // RSS is the process's physical footprint.
 func (e *Engine) RSS() uint64 {
 	var n uint64

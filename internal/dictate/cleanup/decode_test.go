@@ -372,3 +372,27 @@ func TestRepunctuateAndRecase(t *testing.T) {
 		}
 	}
 }
+
+// A term is written as it was heard, whatever the model takes it for.
+func TestTermsAreNotRewritten(t *testing.T) {
+	c := testConfig(t, nil)
+	for name, tc := range map[string]struct {
+		line, want, plain string
+		terms             []string
+	}{
+		"a number":               {"ask n:Ten about it", "ask Ten about it", "ask 10 about it", []string{"Ten"}},
+		"in a longer number":     {"n:twenty +seven files", "twenty seven files", "27 files", []string{"Seven"}},
+		"a capital":              {"^worktree is slow", "worktree is slow", "Worktree is slow", []string{"worktree"}},
+		"a number beside a term": {"n:ten Wails apps", "10 Wails apps", "10 Wails apps", []string{"Wails"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			line, scores := scored(tc.line)
+			for want, terms := range map[string]Terms{tc.want: NewTerms(tc.terms), tc.plain: {}} {
+				got, _, err := decodeLine(cut(line), scores, c, Whisper, terms)
+				if err != nil || got != want {
+					t.Errorf("with %d terms: %q, %v; want %q", len(terms.words), got, err, want)
+				}
+			}
+		})
+	}
+}

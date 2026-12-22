@@ -10,7 +10,7 @@
  * ("stopped"), after the flush phrase when one is set; Start answers at once unless
  * `holdStart` made it wait.
  */
-import type { DictationEndView, DictationSessionEventView, DictationView } from "@/api/dictation";
+import type { DictationEndView, DictationPlace, DictationSessionEventView, DictationTermView, DictationView } from "@/api/dictation";
 import type { Heartbeat } from "@/api/stream";
 
 /** A pushable stream: what a test pushes, the iterator yields; it ends on end() or the signal. */
@@ -84,6 +84,8 @@ interface Session {
 }
 
 const watchers = new Set<Channel<DictationView>>();
+const termWatchers = new Set<Channel<DictationTermView[]>>();
+let terms: DictationTermView[] = [];
 const sessions = new Map<string, Session>();
 let latest: DictationView | null = null;
 let nextId = 1;
@@ -108,18 +110,25 @@ function end(reason: DictationEndView = "stopped", sessionId = lastSession()): v
 }
 
 const calls: string[] = [];
+const places: DictationPlace[] = [];
 const composerReports: boolean[] = [];
 const fieldReports: boolean[] = [];
 
 interface FakeDictation {
   /** "start <client>", "stop <session> <flush>" (and " tail" for a release), in order. */
   readonly calls: readonly string[];
+  /** Where each Start's words go. */
+  readonly places: readonly DictationPlace[];
   /** What the store reported with reportComposerTarget, in order. */
   readonly composerReports: readonly boolean[];
   /** The `field` of each of those reports. */
   readonly fieldReports: readonly boolean[];
   /** Sends a snapshot to every open Watch; one opened later starts with it. */
   publish(s: DictationView): void;
+  /** The word list, sent to every open WatchVocabulary; one opened later starts with it. */
+  publishTerms(t: DictationTermView[]): void;
+  /** Whether a WatchVocabulary is open. */
+  readonly termsWatched: boolean;
   /** The phrase Stop with flush sends before the session ends. */
   setFlushPhrase(text: string): void;
   /** Start waits until the returned release is called (the model loading). */
@@ -135,11 +144,19 @@ interface FakeDictation {
 
 export const fakeDictation: FakeDictation = {
   calls,
+  places,
   composerReports,
   fieldReports,
   publish(s) {
     latest = s;
     for (const w of watchers) w.push(s);
+  },
+  publishTerms(t) {
+    terms = t;
+    for (const w of termWatchers) w.push(t);
+  },
+  get termsWatched() {
+    return [...termWatchers].some((w) => !w.ended);
   },
   setFlushPhrase(text) {
     flushPhrase = text;
@@ -165,6 +182,9 @@ export const fakeDictation: FakeDictation = {
   reset() {
     for (const w of watchers) w.end();
     watchers.clear();
+    for (const w of termWatchers) w.end();
+    termWatchers.clear();
+    terms = [];
     for (const s of sessions.values()) s.events.end();
     sessions.clear();
     latest = null;
@@ -173,6 +193,7 @@ export const fakeDictation: FakeDictation = {
     tailsHeld = false;
     startGate = null;
     calls.length = 0;
+    places.length = 0;
     composerReports.length = 0;
     fieldReports.length = 0;
   },
@@ -184,6 +205,13 @@ export const fakeDictationApi = {
     const ch = new Channel<DictationView>();
     watchers.add(ch);
     if (latest) ch.push(latest);
+    return ch.iterate(signal);
+  },
+
+  watchDictationVocabulary(signal: AbortSignal): AsyncGenerator<DictationTermView[] | Heartbeat> {
+    const ch = new Channel<DictationTermView[]>();
+    termWatchers.add(ch);
+    ch.push(terms);
     return ch.iterate(signal);
   },
 
@@ -203,8 +231,9 @@ export const fakeDictationApi = {
     return Promise.resolve();
   },
 
-  async startDictation(clientId: string): Promise<string> {
+  async startDictation(clientId: string, at: DictationPlace = {}): Promise<string> {
     calls.push(`start ${clientId}`);
+    places.push(at);
     if (startGate) await startGate;
     // As the daemon does: the same client starting again gets its open session back.
     for (const s of sessions.values()) if (s.clientId === clientId) return s.id;

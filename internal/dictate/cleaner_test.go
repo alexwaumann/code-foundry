@@ -44,7 +44,7 @@ func (f *fakeCleaner) Load(dir string) error {
 
 func (f *fakeCleaner) Unload() { f.note("unload") }
 
-func (f *fakeCleaner) CleanUp(ctx context.Context, text string) (string, error) {
+func (f *fakeCleaner) CleanUp(ctx context.Context, text string, _ []string) (string, error) {
 	if f.stuck {
 		<-ctx.Done()
 		return "", ctx.Err()

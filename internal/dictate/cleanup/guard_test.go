@@ -66,6 +66,9 @@ func TestGuard(t *testing.T) {
 		"it, it really":                       {"Drop -rit, it really works well", "Drop it, it really works well", nil},
 		"it, it at the start":                 {"-rIt, it really works well", "it really works well", nil},
 		"because it, it":                      {"because -rit, it works well", "because it works well", nil},
+		"a term that repeats itself":          {"play -rDuran Duran again", "play Duran Duran again", []string{"Duran Duran"}},
+		"a term said twice":                   {"run -rkubectl kubectl now", "run kubectl now", []string{"kubectl"}},
+		"a term like a filler":                {"ask -fEr about it", "ask Er about it", []string{"Er"}},
 		"in that, that":                       {"In -rthat, that case we wait", "In that case we wait", nil},
 		"that, that we":                       {"I think -rthat, that we should wait", "I think that we should wait", nil},
 	} {

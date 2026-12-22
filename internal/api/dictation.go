@@ -22,7 +22,7 @@ type DictationStore interface {
 	Download() (dictation.Snapshot, error)
 	CancelDownload() dictation.Snapshot
 	RemoveModel() (dictation.Snapshot, error)
-	Start(ctx context.Context, clientID string) (string, error)
+	Start(ctx context.Context, clientID string, at dictation.Place) (string, error)
 	Stop(ctx context.Context, sessionID string, flush bool) error
 	Release(ctx context.Context, sessionID string) error
 	Audio(sessionID string, pcm []byte, rms float32) bool
@@ -31,6 +31,7 @@ type DictationStore interface {
 	ReportAccessibility(a dictation.Accessibility)
 	ReportInputs(in dictation.Inputs)
 	ComposerTarget(available, field bool)
+	DictationVocabulary
 }
 
 var _ DictationStore = (*dictation.Store)(nil)
@@ -132,7 +133,7 @@ func (h *Dictation) Start(ctx context.Context, req *connect.Request[v1.StartDict
 	if req.Msg.GetClientId() == "" {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("client_id is required"))
 	}
-	id, err := h.store.Start(ctx, req.Msg.GetClientId())
+	id, err := h.store.Start(ctx, req.Msg.GetClientId(), dictation.Place{ThreadID: req.Msg.GetThreadId(), ProjectID: req.Msg.GetProjectId()})
 	if err != nil {
 		return nil, dictationError(err)
 	}

@@ -68,6 +68,19 @@ service DictationService {
   // choice dictation.toggle makes); it shows as composer_target on Watch, so the host can
   // route a press of the hold key without asking the window.
   rpc ComposerTarget(DictationComposerTargetRequest) returns (DictationComposerTargetResponse) {}
+  // WatchVocabulary sends the user's word list now, then again on every change, and a
+  // heartbeat after 5 s of silence. It is for the settings page alone, PermissionDenied for anyone
+  // but the app's window: the list is in no snapshot, public read or log
+  // (docs/notes/dictation-vocabulary.md).
+  rpc WatchVocabulary(WatchDictationVocabularyRequest) returns (stream DictationVocabulary) {}
+  // AddTerm adds a term. For one the list has already, however its capitals were written, it
+  // adds the misheard forms. InvalidArgument for what cannot be a term; FailedPrecondition when
+  // another term is spelled or misheard like that, or the list is full. No error names a word.
+  rpc AddTerm(AddDictationTermRequest) returns (AddDictationTermResponse) {}
+  // EditTerm puts a term in another's place. As AddTerm, and NotFound without that term.
+  rpc EditTerm(EditDictationTermRequest) returns (EditDictationTermResponse) {}
+  // RemoveTerm takes a term off the list. NotFound when it is not on it.
+  rpc RemoveTerm(RemoveDictationTermRequest) returns (RemoveDictationTermResponse) {}
 }
 
 // DictationState is dictation's state as the settings page and composers show it.
@@ -251,6 +264,11 @@ message StartDictationRequest {
   // Who is dictating: an id the GUI makes per composer, "cli", or "system" for dictation
   // outside the app (the host shows its on-screen overlay for that one only).
   string client_id = 1;
+  // Where the words go, for dictation.project_names: the thread whose composer it is, or the
+  // project of a composer that has no thread yet. Without either it is the project worked in
+  // last.
+  string thread_id = 2;
+  string project_id = 3;
 }
 
 message StartDictationResponse {
@@ -354,3 +372,48 @@ message DictationComposerTargetRequest {
 }
 
 message DictationComposerTargetResponse {}
+
+// DictationTerm is an entry of the user's word list.
+message DictationTerm {
+  // How the user writes it, 64 characters at most.
+  string spelling = 1;
+  // What is written as spelling wherever it stands as whole words, whatever its case. A space in
+  // it is also a hyphen. 16 at most.
+  repeated string misheard = 2;
+  // It came from a correction. What the user adds or edits by hand is not learned.
+  bool learned = 3;
+}
+
+message WatchDictationVocabularyRequest {}
+
+// DictationVocabulary is the whole word list.
+message DictationVocabulary {
+  // The newest first. 500 at most.
+  repeated DictationTerm terms = 1;
+  // Set on a heartbeat, which carries nothing else.
+  StreamHeartbeat heartbeat = 2;
+}
+
+message AddDictationTermRequest {
+  DictationTerm term = 1;
+}
+
+message AddDictationTermResponse {}
+
+message EditDictationTermRequest {
+  // The term to change, as it is spelled now (its case does not count).
+  string spelling = 1;
+  // What it becomes. Without a spelling it keeps the one it has.
+  DictationTerm term = 2;
+  // Its misheard forms stay; term has none.
+  bool keep_misheard = 3;
+}
+
+message EditDictationTermResponse {}
+
+message RemoveDictationTermRequest {
+  // Its case does not count.
+  string spelling = 1;
+}
+
+message RemoveDictationTermResponse {}

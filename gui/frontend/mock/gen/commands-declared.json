@@ -288,6 +288,41 @@
         "whyUnavailable"
       ]
     },
+    "dictation.vocabulary.add": {
+      "computed": [
+        "when",
+        "whyUnavailable"
+      ],
+      "args": {
+        "learned": {
+          "internal": "window"
+        }
+      }
+    },
+    "dictation.vocabulary.edit": {
+      "noKeybinding": true,
+      "computed": [
+        "when",
+        "whyUnavailable"
+      ],
+      "args": {
+        "term": {
+          "required": true
+        }
+      }
+    },
+    "dictation.vocabulary.remove": {
+      "noKeybinding": true,
+      "computed": [
+        "when",
+        "whyUnavailable"
+      ],
+      "args": {
+        "term": {
+          "required": true
+        }
+      }
+    },
     "editor.list": {
       "noKeybinding": true
     },

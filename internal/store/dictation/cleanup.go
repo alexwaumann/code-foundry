@@ -160,9 +160,9 @@ func (s *Store) cleanUpModelLocked() dictate.CleanUpModel {
 	if eng == nil || s.cleanUp.eng != eng || s.cleanUp.dir == "" {
 		return nil
 	}
-	return func(ctx context.Context, phrase string) (string, bool) {
+	return func(ctx context.Context, phrase string, terms []string) (string, bool) {
 		var res dictate.CleanUpResult
-		if err := eng.Call(ctx, dictate.MethodCleanUp, dictate.CleanUpParams{Text: phrase}, &res); err != nil {
+		if err := eng.Call(ctx, dictate.MethodCleanUp, dictate.CleanUpParams{Text: phrase, Terms: terms}, &res); err != nil {
 			s.log.Info("dictation phrase not cleaned up", "chars", len(phrase), "err", err)
 			return "", false
 		}

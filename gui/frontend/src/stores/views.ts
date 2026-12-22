@@ -26,6 +26,7 @@ import { presentPageFind } from "./pageFind";
 import { presentTerminalFind } from "@/stores/terminalFind";
 import { presentThreadFind } from "./threadFind";
 import { presentDictationHold, presentDictationToggle } from "./dictation";
+import { setAddingTerm } from "./dictationVocabulary";
 import { openAddProject } from "./addProject";
 import { openMovePicker } from "./movePicker";
 import { isActingWindow } from "./windowFocus";
@@ -244,6 +245,14 @@ export function showView(name: string, params?: Readonly<Record<string, string>>
     case "dictation.hold":
       // The host's hold key, with Code Foundry in front and a composer to take it.
       return presentDictationHold(params?.phase);
+    case "dictation.vocabulary.add":
+      // dictation.vocabulary.add without a term: the add form, in one window (as thread.move).
+      void isActingWindow().then((acts) => {
+        if (!acts) return;
+        setAddingTerm(true);
+        openSettingsPage("dictation");
+      });
+      return true;
     case "dictation.allow":
       // For the host, which follows the intents too: a grant is asked for by the process that needs it.
       return true;

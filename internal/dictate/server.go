@@ -11,9 +11,6 @@ import (
 	"time"
 )
 
-// PromptTail is how much of the previous phrase primes the next one.
-const PromptTail = 200
-
 // minWhisperSamples pads phrases shorter than a second with silence: whisper.cpp skips
 // input under 100 ms and is unreliable on very short clips.
 const minWhisperSamples = SampleRate
@@ -34,6 +31,9 @@ type Backend interface {
 	VAD(samples []float32) ([]float32, error)
 	// Transcribe runs whisper once over a phrase, primed with prompt.
 	Transcribe(samples []float32, prompt string) (string, error)
+	// Knows reports whether the model has a token of its own for word, as it has for the
+	// words it has read often.
+	Knows(word string) bool
 	// RSS is the process's memory footprint in bytes.
 	RSS() uint64
 }
@@ -62,11 +62,13 @@ type Server struct {
 	state     string
 	session   string
 	pending   []float32 // audio short of a whole VAD window
-	prompt    string    // the previous phrase's tail
+	primer    *primer   // what the session's phrases are primed with
 	unloadDue bool      // a memory-pressure warning arrived while listening
 	// tail is the session's release tail, while it runs: the audio goes there instead of the
 	// segmenter, and its end request is still to be answered.
 	tail *releaseTail
+	// english is the Mac's list of English words, read for the first names that come.
+	english wordList
 	// cleaning is the clean-up model's side; nil without one.
 	cleaning *cleaning
 }
@@ -225,6 +227,15 @@ func (s *Server) handle(m Message) (exit bool) {
 		s.audio(p)
 		return false
 	}
+	if m.Method == MethodNames && m.IsNotification() {
+		var p NamesParams
+		if err := json.Unmarshal(m.Params, &p); err != nil {
+			s.emit(EventError, ErrorEvent{Message: "names: bad params"})
+		} else if p.Session != "" && p.Session == s.session {
+			s.primer.setNames(s.pickNames(p.Names))
+		}
+		return false
+	}
 	if m.IsNotification() {
 		s.emit(EventError, ErrorEvent{Message: fmt.Sprintf("%s is a request: it needs an id", m.Method)})
 		return false
@@ -359,9 +370,29 @@ func (s *Server) begin(p BeginParams) error {
 	s.seg.Reset()
 	s.backend.ResetVAD()
 	s.pending = s.pending[:0]
-	s.prompt = ""
+	s.primer = newPrimer(p.Vocabulary)
 	s.setState(StateListening)
 	return nil
+}
+
+// pickNames is what of the candidates primes Whisper. Without the word list none does, since
+// nothing would tell a name from an ordinary word.
+func (s *Server) pickNames(candidates []string) []string {
+	if s.english == nil {
+		s.english = readWordList(wordListFile)
+	}
+	if len(s.english) == 0 {
+		return nil
+	}
+	known := map[string]bool{}
+	return pickNames(candidates, lexicon{english: s.english.has, known: func(w string) bool {
+		is, asked := known[w]
+		if !asked {
+			is = s.backend.Knows(w) || s.backend.Knows(capitalized(w))
+			known[w] = is
+		}
+		return is
+	}})
 }
 
 func (s *Server) end(p EndParams) {
@@ -427,7 +458,7 @@ func (s *Server) closeSession(flush bool) {
 	}
 	s.seg.Reset()
 	s.pending = s.pending[:0]
-	s.prompt = ""
+	s.primer = nil
 	s.session = ""
 	s.setState(s.idleState())
 	if tail != nil {
@@ -496,19 +527,25 @@ func (s *Server) transcribe(ph Phrase) {
 	}
 	s.setState(StateTranscribing)
 	start := time.Now()
-	raw, err := s.backend.Transcribe(audio, s.prompt)
+	raw, err := s.backend.Transcribe(audio, s.primer.prompt())
+	text := CleanPhrase(raw)
+	again := err == nil && s.primer.echoes(raw, text)
+	if again {
+		var plain string
+		plain, err = s.backend.Transcribe(audio, "")
+		text = unlessEchoed(text, CleanPhrase(plain))
+	}
 	infer := time.Since(start).Milliseconds()
 	s.setState(StateListening)
 	if err != nil {
 		s.emit(EventError, ErrorEvent{Message: fmt.Sprintf("transcribe: %v", err)})
 		return
 	}
-	text := CleanPhrase(raw)
-	s.log.Debug("dictate: phrase", "raw", raw, "text", text, "infer_ms", infer, "audio_ms", ph.EndMS-ph.StartMS)
+	s.log.Debug("dictate: phrase", "raw", raw, "text", text, "again", again, "infer_ms", infer, "audio_ms", ph.EndMS-ph.StartMS)
 	if text == "" {
 		return
 	}
-	s.prompt = promptTail(text, PromptTail)
+	s.primer.heard(text)
 	s.emit(EventPhrase, PhraseEvent{Session: s.session, Text: text, StartMS: ph.StartMS, EndMS: ph.EndMS, InferMS: infer})
 }
 

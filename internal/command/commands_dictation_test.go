@@ -92,6 +92,16 @@ func TestDictationCommands(t *testing.T) {
 		{"download", dictationSnapshot(v1.DictationState_DICTATION_STATE_DISABLED, func(s *v1.DictationSnapshot) { s.Model.Downloaded = false }),
 			"dictation.download", nil, nil, &v1.DownloadDictationModelRequest{}, "downloading ggml-large-v3-turbo-q8_0.bin (874 MB); dictation turns on"},
 		{"start refused", listening, "dictation.start", nil, errors.New("another composer is dictating"), &v1.StartDictationRequest{ClientId: "cli"}, ""},
+		{"add a term", listening, "dictation.vocabulary.add", map[string]string{"term": " Kim Nguyen ", "misheard": "kim win\nkim when"}, nil,
+			&v1.AddDictationTermRequest{Term: &v1.DictationTerm{Spelling: "Kim Nguyen", Misheard: []string{"kim win", "kim when"}}}, "added to the dictation vocabulary"},
+		{"change a spelling", listening, "dictation.vocabulary.edit", map[string]string{"term": "wails", "spelling": "Wails 3"}, nil,
+			&v1.EditDictationTermRequest{Spelling: "wails", Term: &v1.DictationTerm{Spelling: "Wails 3"}, KeepMisheard: true}, "changed in"},
+		{"change what it is misheard as", listening, "dictation.vocabulary.edit", map[string]string{"term": "wails", "misheard": "wales"}, nil,
+			&v1.EditDictationTermRequest{Spelling: "wails", Term: &v1.DictationTerm{Misheard: []string{"wales"}}}, "changed in"},
+		{"no misheard form any more", listening, "dictation.vocabulary.edit", map[string]string{"term": "wails", "misheard": ""}, nil,
+			&v1.EditDictationTermRequest{Spelling: "wails", Term: &v1.DictationTerm{}}, "changed in"},
+		{"remove a term", listening, "dictation.vocabulary.remove", map[string]string{"term": "wails"}, nil,
+			&v1.RemoveDictationTermRequest{Spelling: "wails"}, "removed from"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			b := &commandtest.Dictation{Err: tc.err, Snapshot: tc.snap, SessionID: "dict-9"}
@@ -297,6 +307,48 @@ func TestDictationRecentCommands(t *testing.T) {
 					t.Errorf("result %+v", res)
 				}
 			})
+		}
+	}
+}
+
+// Without a term the verb shows the form, to who may put it on the screen.
+func TestDictationTermForm(t *testing.T) {
+	ready := dictationSnapshot(v1.DictationState_DICTATION_STATE_READY, nil)
+	for _, tc := range []struct {
+		name    string
+		uctx    command.Context
+		snap    *v1.DictationSnapshot
+		windows int
+		args    map[string]string
+		wantErr error
+	}{
+		{name: "the window", uctx: command.Context{Window: true, ActiveView: "thread"}, snap: ready, windows: 1},
+		{name: "a terminal", snap: ready, windows: 1},
+		{name: "a thread's agent", uctx: command.Context{ActiveThreadID: "s-1", Origin: command.OriginCLI}, snap: ready, windows: 1, wantErr: command.ErrInvalidArgs},
+		{name: "no window", snap: ready, wantErr: command.ErrUnavailable},
+		{name: "a form of nothing", snap: ready, windows: 1, args: map[string]string{"misheard": "whales"}, wantErr: command.ErrInvalidArgs},
+		{name: "dictation is off", snap: dictationSnapshot(v1.DictationState_DICTATION_STATE_DISABLED, nil), windows: 1, wantErr: command.ErrUnavailable},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			e := &commandtest.Emitter{Delivered: tc.windows, OpenWindows: tc.windows}
+			b := &commandtest.Dictation{}
+			_, err := newDictationRegistry(t, b, tc.snap, e).Invoke(context.Background(), tc.uctx, "dictation.vocabulary.add", tc.args)
+			if !errors.Is(err, tc.wantErr) {
+				t.Fatalf("error %v, want %v", err, tc.wantErr)
+			}
+			var shown []string
+			for _, in := range e.Intents() {
+				shown = append(shown, in.GetShowView().GetName())
+			}
+			if want := tc.wantErr == nil; (len(shown) == 1 && shown[0] == command.ViewDictationTerm) != want || len(b.Requests()) > 0 {
+				t.Errorf("shown %v, asked %v", shown, b.Requests())
+			}
+		})
+	}
+	reg := newDictationRegistry(t, &commandtest.Dictation{}, ready, &commandtest.Emitter{})
+	for _, args := range []map[string]string{{"term": "wails"}, {"term": "wails", "spelling": " "}} {
+		if _, err := reg.Invoke(context.Background(), command.Context{}, "dictation.vocabulary.edit", args); !errors.Is(err, command.ErrInvalidArgs) {
+			t.Errorf("edit %v: %v", args, err)
 		}
 	}
 }

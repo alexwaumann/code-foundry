@@ -28,6 +28,9 @@ type Engine struct {
 	phrases  []string
 	failLoad error
 	loadGate chan struct{}
+	begun    dictate.BeginParams
+	names    []dictate.NamesParams
+	kept     []string
 	// cleanDir is the clean-up model's folder as told, cleanUp what answers for it.
 	cleanDir string
 	cleanUp  func(ctx context.Context, text string) (string, error)
@@ -89,7 +92,7 @@ func (e *Engine) Call(ctx context.Context, method string, params, result any) er
 		_ = json.Unmarshal(raw, &p)
 		e.mu.Lock()
 		defer e.mu.Unlock()
-		e.session = p.Session
+		e.session, e.begun = p.Session, p
 	case dictate.MethodEnd:
 		var p dictate.EndParams
 		_ = json.Unmarshal(raw, &p)
@@ -135,6 +138,7 @@ func (e *Engine) Call(ctx context.Context, method string, params, result any) er
 		_ = json.Unmarshal(raw, &p)
 		e.mu.Lock()
 		dir, clean := e.cleanDir, e.cleanUp
+		e.kept = p.Terms
 		e.mu.Unlock()
 		if dir == "" || clean == nil {
 			return errors.New("the clean-up model is not loaded")
@@ -173,6 +177,9 @@ func (e *Engine) Notify(method string, params any) error {
 			e.frames++
 			e.bytes += len(p.PCM)
 		}
+	}
+	if p, ok := params.(dictate.NamesParams); ok && method == dictate.MethodNames {
+		e.names = append(e.names, p)
 	}
 	return nil
 }
@@ -251,6 +258,27 @@ func (e *Engine) SetCleanUp(f func(ctx context.Context, text string) (string, er
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	e.cleanUp = f
+}
+
+// Begun is what the last session was opened with.
+func (e *Engine) Begun() dictate.BeginParams {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return e.begun
+}
+
+// Names are the names notifications so far.
+func (e *Engine) Names() []dictate.NamesParams {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return slices.Clone(e.names)
+}
+
+// Kept are the terms the clean-up model was last told to keep.
+func (e *Engine) Kept() []string {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return e.kept
 }
 
 // CleanUpDir is where the engine was told the clean-up model is ("" for none).

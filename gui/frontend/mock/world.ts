@@ -78,6 +78,7 @@ import { scriptDelivered } from "./emberChat";
 import { EmberTaskState } from "../src/gen/codefoundry/v1/ember_pb";
 import { MockEmberVersions } from "./emberVersions";
 import { MockDictation } from "./dictation";
+import { MockVocabulary } from "./dictationVocabulary";
 import { MockSearches } from "./agentSearch";
 import { LEAD as WORKER_LEAD, WORKERS, leadWorks, passedUp, scriptLead, scriptRound, scriptRunningStep, scriptStep, workerPlans, type WorkerCardState } from "./workerCard";
 import { A as PEER_A, B as PEER_B, C as PEER_C, W as PEER_W, scriptReceiver, scriptSender, stepReceiver, stepSender, type PeerLinesState } from "./peerLines";
@@ -1129,6 +1130,11 @@ export class World {
     setting: (key) => this.settings.value(key),
     emit: (name, params) => this.emitTo({ intent: { case: "showView", value: { name, params } } }),
   });
+  readonly vocabulary = new MockVocabulary({
+    enabled: () => this.settings.value("dictation.enabled") === "true",
+    emit: (name) => this.emitTo({ intent: { case: "showView", value: { name } } }),
+    status: () => this.operationResult("dictation.status"),
+  });
   /**
    * Ember's status and task board (mock/ember.ts; EmberService). Enabled is ember.enabled;
    * turning it on adds the resident thread and the board's worker threads.
@@ -1643,6 +1649,7 @@ export class World {
     this.actions.reset();
     this.update.reset();
     this.dictation.reset();
+    this.vocabulary.reset();
     this.searches.reset();
     this.emberSettings = this.emberSettingsKey();
     this.ember.reset();
@@ -6431,6 +6438,7 @@ export class World {
       verb("theme.pick", { run: (ctx, args) => this.emitTo({ intent: { case: "showView", value: { name: args.slot ? `themes.${args.slot}` : "themes" } } }).cliResult(ctx) }),
       ...this.update.commands(this),
       ...this.dictation.commands(this),
+      ...this.vocabulary.commands(),
       ...this.searches.commands(this),
     ];
   }

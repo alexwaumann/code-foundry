@@ -49,11 +49,11 @@ func (c *Cleaner) Unload() {
 	c.model, c.tagger = nil, nil
 }
 
-// CleanUp is text cleaned up.
-func (c *Cleaner) CleanUp(ctx context.Context, text string) (string, error) {
+// CleanUp is text cleaned up, with the words of terms kept.
+func (c *Cleaner) CleanUp(ctx context.Context, text string, terms []string) (string, error) {
 	if c.tagger == nil {
 		return "", errClosed
 	}
-	out, _, err := c.tagger.Clean(ctx, text, cleanup.Whisper, cleanup.Terms{})
+	out, _, err := c.tagger.Clean(ctx, text, cleanup.Whisper, cleanup.NewTerms(terms))
 	return out, err
 }

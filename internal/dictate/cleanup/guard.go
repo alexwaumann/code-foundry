@@ -7,26 +7,38 @@ import (
 	unicodenorm "golang.org/x/text/unicode/norm"
 )
 
-// Terms are words that are never taken for a filler or a slip: names and vocabulary. Only a
-// correction that puts another such word in its place, or a repeat, removes one. The zero
-// value protects nothing.
-type Terms struct{ words set }
+// Terms are words that are never taken for a filler, a slip or a number, and are written as they
+// were heard: names and vocabulary. Only a correction that puts another such word in its place, or
+// a repeat, removes one. The zero value protects nothing.
+type Terms struct {
+	words set
+	// doubled are those that a term says twice itself ("Duran Duran"): said twice is no repeat.
+	doubled set
+}
 
 // NewTerms protects terms as the person writes them. A term of several words protects each
 // of them; a single letter protects nothing.
 func NewTerms(terms []string) Terms {
-	t := Terms{words: set{}}
+	t := Terms{words: set{}, doubled: set{}}
 	for _, term := range terms {
+		before := ""
 		for _, w := range strings.Fields(term) {
-			if b := bare(w); len([]rune(b)) >= 2 {
+			b := bare(w)
+			if len([]rune(b)) >= 2 {
 				t.words[b] = struct{}{}
+				if b == before {
+					t.doubled[b] = struct{}{}
+				}
 			}
+			before = b
 		}
 	}
 	return t
 }
 
 func (t Terms) has(word string) bool { return len(t.words) > 0 && t.words.has(bare(word)) }
+
+func (t Terms) hasAny(words []string) bool { return slices.ContainsFunc(words, t.has) }
 
 // bare is a word as terms are compared: composed and in lower case, without punctuation
 // before it (but "$" and "#") or after it (but "%").
@@ -340,7 +352,7 @@ func enforce(words []string, actions []action, paired []bool, terms Terms) int {
 		veto := finalActually(words, actions, start, end) || clauseBoundary(words, start, end)
 		for i := start; i < end && !veto; i++ {
 			veto = quotative(words, i) || verbLike(words, i) || laLa(words, i) || uhOh(words, i) ||
-				!repeated[i-start] && guarded(words[i], terms) &&
+				(!repeated[i-start] || len(terms.doubled) > 0 && terms.doubled.has(bare(words[i]))) && guarded(words[i], terms) &&
 					(!wholeSlip || !paired[i] || !replaces(words, start, end, i, terms))
 		}
 		if veto {
