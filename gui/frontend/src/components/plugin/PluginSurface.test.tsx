@@ -2,7 +2,7 @@ import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from "@/component
 import { PluginTabItems } from "./PluginTabItems";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { Code, ConnectError } from "@connectrpc/connect";
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { PageCallFailureSchema } from "@/gen/codefoundry/v1/plugin_pb";
 import type { CommandView } from "@/api/command";
 import { documentFetch } from "@/api/documentFetch";
@@ -360,6 +360,11 @@ describe("custom plugin pages", () => {
   function receive(id: string, data: object, present = false, origin = "null") {
     const packet = { type: "message", origin, json: JSON.stringify({ instance: INSTANCE, ...data }) };
     act(() => {
+      // WebKit has opened the document before its page can say anything. Without this the app
+      // gives the document up 4 s after the mount, in the middle of a test that takes longer.
+      if ("type" in data && data.type === "cf:view:ready") {
+        window.dispatchEvent(new CustomEvent("cf-page-view", { detail: { id, packet: { type: "ready" } } }));
+      }
       window.dispatchEvent(new CustomEvent("cf-page-view", { detail: { id, packet, present, press: present ? ++presses : 0 } }));
     });
   }
@@ -542,12 +547,20 @@ describe("custom plugin pages", () => {
     const doc = mount();
     receive(doc, { type: "cf:view:ready" });
     await waitFor(() => { expect(lastPost()?.data).toMatchObject({ type: "cf:view:snapshot" }); });
+    // What one click allows ends 2 s after an action, and a page that answers no ping is given up
+    // after 9 s: neither is what this is about.
+    const now = performance.now();
+    const clock = vi.spyOn(performance, "now").mockReturnValue(now);
+    onTestFinished(() => { clock.mockRestore(); });
+    // By the call, since the app's ping can come after any answer.
+    const answer = (id: number) => messages.map(m => m.data as { type: string; id: number; result: unknown } | undefined)
+      .find(data => data?.type === "cf:view:response" && data.id === id)?.result;
     const dialog = { type: "cf:view:dialog", version: 2, command: "pin",
       args: { spec: { kind: "confirm", title: "Pin this thread?", confirm: "Pin" }, initial: {} } };
     receive(doc, { ...dialog, id: 1 });
-    expect(lastPost()?.data).toMatchObject({ id: 1, result: { ok: false } });
+    expect(answer(1)).toMatchObject({ ok: false });
     receive(doc, { ...dialog, id: 2, version: 1 }, true);
-    expect(lastPost()?.data).toMatchObject({ id: 2, result: { ok: false } });
+    expect(answer(2)).toMatchObject({ ok: false });
     receive(doc, { ...dialog, id: 3 }, true);
     const prompt = await screen.findByTestId("plugin-window-dialog");
     expect(prompt.textContent).toContain("Pin this thread?");
@@ -557,7 +570,7 @@ describe("custom plugin pages", () => {
     expect(confirm.hasAttribute("disabled")).toBe(true);
     await waitFor(() => { expect(confirm.hasAttribute("disabled")).toBe(false); });
     fireEvent.click(confirm);
-    await waitFor(() => { expect(lastPost()?.data).toMatchObject({ id: 3, result: { ok: true } }); });
+    await waitFor(() => { expect(answer(3)).toMatchObject({ ok: true }); });
     const api = vi.mocked(callFrontend);
     api.mockReset().mockResolvedValue({ ok: true, asked: false, exitCode: 0, message: "done", data: null });
     const invoke = { type: "cf:view:invoke", version: 2, command: "thread.pin", args: { pinned: true } };
@@ -572,10 +585,10 @@ describe("custom plugin pages", () => {
     // The user's no ends what the click allowed, the page's own cancel does not.
     receive(doc, { ...dialog, id: 7 });
     fireEvent.click(within(await screen.findByTestId("plugin-window-dialog")).getByRole("button", { name: "Cancel" }));
-    await waitFor(() => { expect(lastPost()?.data).toMatchObject({ id: 7, result: { code: "declined" } }); });
+    await waitFor(() => { expect(answer(7)).toMatchObject({ code: "declined" }); });
     await tick();
     receive(doc, { ...invoke, id: 8 });
-    expect(lastPost()?.data).toMatchObject({ id: 8, result: { code: "gesture" } });
+    expect(answer(8)).toMatchObject({ code: "gesture" });
     expect(api).toHaveBeenCalledTimes(2);
   });
 
