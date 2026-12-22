@@ -457,3 +457,29 @@ from a parent's layout effect, which comes before any passive effect.
 
 Verified with a probe that held the thread for 5 ms after `findByTestId` resolved, before React's
 next task: before, 20 of 20 runs failed; after, 0 of 20. The new test fails on the old code.
+
+## TestDevWatchBuildFails/timeout (internal/store/plugin), 2026-12-22
+
+Sweep: `watch: build failed: timed out after 300ms` from the rig's setup (sweep of 0b09ea749).
+
+Cause: the case gave every build 300 ms of wall clock, the rig's own `true` build included, and a
+`$SHELL -lc` on a loaded machine took longer. The case's own build raced it too: `echo slow` had to
+be logged before the timer fired.
+
+Fix: the build's timer is a seam (`devWatchState.buildTimer`, as `ticker` is), and the rig's never
+fires unless the test sends on it. The timeout case sends once the log has `build slow`.
+
+Verified with a shell that sleeps 500 ms before it starts: before, the case failed as in the sweep;
+after, it passed.
+
+## diffFind.test.ts (gui/frontend/src/pagelib/code), 2026-12-22
+
+Sweep: p.txt's lines missing from the find's texts (sweep of 0b09ea749).
+
+Cause: the test took `DiffModels.update`'s entries, but `update` reads at once only what fits in
+50 ms of `performance.now()`; the rest waits for `read()`. Under load the last file was not read.
+
+Fix: the test calls `read()` and takes `get()`, so every file is read whatever the clock does.
+
+Verified with a `performance.now` that steps 30 ms a call: before, all three cases failed; after, all
+passed.
