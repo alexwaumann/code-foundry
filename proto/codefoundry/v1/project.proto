@@ -629,6 +629,10 @@ message CompareFile {
   bool binary = 6;
   // A submodule on either side; the counts then mean nothing.
   bool submodule = 7;
+  // Git's modes ("100644", "100755" for an executable file, "120000" for a symlink) when the
+  // two sides have different ones. Empty when they do not, or when the file is on one side.
+  string base_mode = 8;
+  string head_mode = 9;
 }
 
 message CompareWorktreeResponse {

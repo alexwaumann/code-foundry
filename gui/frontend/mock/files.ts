@@ -60,6 +60,9 @@ export interface ChangedFile {
   uncommitted?: boolean;
   added?: number;
   deleted?: number;
+  /** Both, when they differ. */
+  baseMode?: string;
+  headMode?: string;
 }
 
 /** A worktree's detail as far as diffs need it. */
@@ -1185,7 +1188,7 @@ export class MockFiles {
     let files = generated(this.firstCompareFiles, (i) => `.first/file-${String(i).padStart(4, "0")}.ts`)
       .concat((detail.files ?? [])
       .filter((f) => (committedOnly ? !f.uncommitted : uncommittedOnly ? f.uncommitted : true))
-      .map((f) => ({ path: f.path, oldPath: f.oldPath ?? "", status: f.status, added: f.added ?? 0, deleted: f.deleted ?? 0, binary: f.binary ?? false })))
+      .map((f) => ({ path: f.path, oldPath: f.oldPath ?? "", status: f.status, added: f.added ?? 0, deleted: f.deleted ?? 0, binary: f.binary ?? false, ...(f.baseMode && { baseMode: f.baseMode, headMode: f.headMode }) })))
       .concat(generated(this.extraCompareFiles, (i) => `generated/file-${String(i).padStart(4, "0")}.ts`));
     const unmatchedPaths: string[] = [];
     if (asked.length > 0) {

@@ -1,7 +1,7 @@
 import { useContext } from "react";
 import { splitPath } from "@/lib/path";
 import { Cut } from "./Cut";
-import { noteOf, problemOf, RowsContext, WORDS } from "./fileRow";
+import { noteOf, problemOf, RowsContext, wordsOf } from "./fileRow";
 
 function Path({ path, old }: { path: string; old: string | undefined }) {
   const [dir, name] = splitPath(path);
@@ -34,7 +34,7 @@ export function DiffFileRow({ id }: { id: string }) {
   const canFold = note === null || (!drawn && !file.binary && file.error === undefined);
   const toggle = () => { if (canFold) rows.fold(entry); };
   const { added, deleted } = drawn ?? { added: file.added ?? 0, deleted: file.deleted ?? 0 };
-  const word = [file.submodule && "submodule", !file.binary && file.status && WORDS[file.status]].filter(Boolean).join(", ");
+  const word = wordsOf(entry);
   const lines = drawn?.rows ?? added + deleted;
   return (
     <div className={`flex h-9 min-w-0 items-center gap-2 border-b border-cf-divider bg-cf-surface px-2 shadow-[0_-1px_0_var(--cf-divider)] text-body-sm ${canFold ? "cursor-pointer" : ""}`} onClick={toggle} data-diff-file={file.path} data-folded={folded}>

@@ -5,7 +5,7 @@ import { Diff, type DiffFile, type DiffSelection } from "@cf/view";
 import { IconButton } from "./buttons.js";
 import { Folder } from "./fileList.js";
 import { Quote } from "./quote.js";
-import { besideContents, firstChange, splitPath } from "./rows.js";
+import { besideContents, firstChange, modeChange, splitPath } from "./rows.js";
 import { Notice, State } from "./states.js";
 
 export interface Look { split: boolean; wrap: boolean; setSplit: (split: boolean) => void; setWrap: (wrap: boolean) => void }
@@ -42,13 +42,16 @@ export function FileView({ file, path, fullPath, compared, look, gone, same, not
   const failed = file?.error !== undefined && !read;
   const drawn = file && !file.binary && !failed && !isSame(file);
 
+  const moved = file?.oldPath && file.status !== "modified";
+  // Where nothing else changed, the body says it.
+  const mode = file && !failed && (file.binary || (read && (drawn || moved))) && modeChange(file);
   const why = file && (besideContents(file) ?? same);
 
   function body() {
     if (!file) return <State icon={GitCompare} title="No changes" detail={gone} />;
     if (file.binary) return <State icon={FileX} title="Binary file" detail={file.status === "added" || file.status === "untracked" ? "Added" : file.status === "deleted" ? "Deleted" : "Changed"} />;
     if (failed) return <State icon={TriangleAlert} title="Cannot read the diff" detail={file.error!}><Button variant="outline" size="sm" onClick={file.load}>Retry</Button></State>;
-    if (!drawn) return file.oldPath && file.status !== "modified"
+    if (!drawn) return moved
       ? <State icon={GitCompare} title={file.status === "copied" ? "Copied" : "Renamed"} detail={`From ${file.oldPath}; the contents are the same.`} />
       : <State icon={GitCompare} title="No changes in the contents" {...(why && { detail: why })} />;
     return <Diff className="diff" name={`${compared}: ${path}`} files={[file]} header={false} split={look.split} wrap={look.wrap}
@@ -66,6 +69,7 @@ export function FileView({ file, path, fullPath, compared, look, gone, same, not
     </header>
     {notice && <Notice>{notice}</Notice>}
     {read && file.error !== undefined && <Notice>Refresh failed: {file.error}</Notice>}
+    {mode && <Notice>{mode}</Notice>}
     {drawn && file.truncated && <Notice>Over 1 MiB: the diff covers the first MiB of each side</Notice>}
     {body()}
     {drawn && selected && <Quote key={`${selected.side}:${selected.start}:${selected.end}`} selected={selected} compared={compared} />}

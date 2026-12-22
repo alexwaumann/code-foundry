@@ -20,7 +20,7 @@ export function* patchFiles(text: string): Generator<undefined, DiffFile[]> {
   const files: DiffFile[] = [];
   for (const section of sectionsOf(text)) {
     const file = fileOf(section.text, section.git, "");
-    if (file) files.push({ path: file.path, ...(file.prevPath && { oldPath: file.prevPath }), status: file.status, added: file.added, deleted: file.deleted, binary: file.binary, patch: section.text });
+    if (file) files.push({ path: file.path, ...(file.prevPath && { oldPath: file.prevPath }), status: file.status, ...(file.mode && { baseMode: file.mode.from, headMode: file.mode.to }), added: file.added, deleted: file.deleted, binary: file.binary, patch: section.text });
     yield;
   }
   return files;

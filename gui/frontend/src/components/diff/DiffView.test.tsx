@@ -635,7 +635,22 @@ describe("the file's states", () => {
     list([file("run.sh", { added: 0, deleted: 0 })]);
     api.sides.set("run.sh", { old: side({ text: "same\n" }), new: side({ text: "same\n" }), status: "" });
     await show();
-    expect(screen.getByTestId("diff-none").textContent).toContain("Something else about the file changed, such as its permissions.");
+    expect(screen.getByTestId("diff-none").textContent).toContain("Something else about the file changed.");
+  });
+
+  const same = { old: side({ text: "same\n" }), new: side({ text: "same\n" }) };
+  it.each<[string, Partial<CompareFileView>, Partial<CompareFileSidesView>, body: string, notice: boolean]>([
+    ["alone: the body says it", { added: 0, deleted: 0 }, { ...same, status: "" }, "diff-none", false],
+    ["with an edit", {}, { old: side({ text: "a\n" }), new: side({ text: "b\n" }), status: "M" }, "code-diff", true],
+    ["with a rename", { status: "R", oldPath: "old.sh", added: 0, deleted: 0 }, { ...same, status: "R" }, "diff-renamed", true],
+    ["of a binary file", { binary: true, added: 0, deleted: 0 }, { old: side({ binary: true }), new: side({ binary: true }), status: "" }, "diff-binary", true],
+  ])("a changed mode is said once, %s", async (_name, row, sides, body, notice) => {
+    list([file("run.sh", { mode: { from: "100644", to: "100755" }, ...row })]);
+    api.sides.set("run.sh", sides);
+    await show();
+    expect(screen.getByTestId(body)).toBeTruthy();
+    expect(screen.getAllByText("Its mode changed from 100644 to 100755.")).toHaveLength(1);
+    expect(screen.queryByTestId("diff-mode") !== null).toBe(notice);
   });
 
   it("a deleted file has nothing to open; a truncated one says so", async () => {

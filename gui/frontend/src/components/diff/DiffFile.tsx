@@ -15,7 +15,7 @@ import { openFileInPanel } from "@/stores/filePanel";
 import { useCodeViewStore } from "@/stores/codeView";
 import { sourceParam } from "@/surfaces/diffTarget";
 import { compareFileCache } from "./diffCaches";
-import { sameSides, type FileRow } from "./files";
+import { modeChange, sameSides, type FileRow } from "./files";
 import { useIndexChanges, useStatusChanges } from "./useStatusChanges";
 
 /** The sides' diff, its first change and its length. `comparing`: they have one, and it is not ready. */
@@ -44,7 +44,7 @@ function Body({ d, error, reload, parsed, comparing, row, listed, compared }: { 
   if (d.old.binary || d.new.binary) return <FileEmptyState icon={FileX} heading="Binary file" detail={d.status === "A" ? "Added" : d.status === "D" ? "Deleted" : "Changed"} testId="diff-binary" />;
   if (d.status === "R" && parsed?.lines === 0) return <FileEmptyState icon={GitCompare} heading="Renamed" detail={`From ${row.oldPath}; the contents are the same.`} testId="diff-renamed" />;
   if ((!parsed || !d.status || parsed.lines === 0) && !listed) return <FileEmptyState icon={GitCompare} heading="No changes" detail={`${row.path} is no longer in this comparison.`} testId="diff-unlisted" />;
-  if (!parsed || !d.status || parsed.lines === 0) return <FileEmptyState icon={GitCompare} heading="No changes in the contents" detail={onlyBeside(d, row) ? "Something else about the file changed, such as its permissions." : `${compared}.`} testId="diff-none" />;
+  if (!parsed || !d.status || parsed.lines === 0) return <FileEmptyState icon={GitCompare} heading="No changes in the contents" detail={(!d.status && modeChange(row)) || (onlyBeside(d, row) ? "Something else about the file changed." : `${compared}.`)} testId="diff-none" />;
   return <DiffCode input={parsed} lines={parsed.lines} />;
 }
 
@@ -128,6 +128,8 @@ export function DiffFile({ target, row, listed, compared, onRefresh, live = true
   const style = useCodeViewStore((s) => s.diffStyle);
   const place = useMemo<FilePlace>(() => ({ project: projectId, dir: worktree, file: abs }), [projectId, worktree, abs]);
   const line = parsed?.first ?? undefined;
+  // Where nothing else changed, the body says it.
+  const mode = d && !d.error && (d.status || d.old.binary || d.new.binary) && modeChange(row);
   const actions = (
     <>
       {parsed && <WrapToggle />}
@@ -157,6 +159,7 @@ export function DiffFile({ target, row, listed, compared, onRefresh, live = true
     <div className="flex min-h-0 min-w-0 flex-1 flex-col" data-testid="diff-file" data-path={row.path} data-style={style} data-loading={read.loading || undefined}>
       <FileHeader icon={FileDiff} name={row.name} dir={row.dir} fullPath={row.oldPath ? `${abs}\nrenamed from ${row.oldPath}` : abs} actions={actions} />
       {d && read.error && <NoticeBar testId="file-refresh-error">Refresh failed: {read.error}</NoticeBar>}
+      {mode && <NoticeBar testId="diff-mode">{mode}</NoticeBar>}
       {d && (d.old.truncated || d.new.truncated) && <NoticeBar testId="diff-truncated">Over 1 MiB: the diff covers the first MiB of each side</NoticeBar>}
       {d && !listed && parsed && parsed.lines > 0 && <NoticeBar testId="diff-unlisted-notice">Not in this comparison's file list</NoticeBar>}
       <Body d={d} error={read.error} reload={reload} parsed={parsed} comparing={comparing} row={row} listed={listed} compared={compared} />

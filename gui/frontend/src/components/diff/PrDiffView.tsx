@@ -19,7 +19,7 @@ import type { FileDiffContentsLoader } from "@pierre/diffs";
 import { StyleSwitch } from "./CompareBar";
 import { DiffCode } from "./DiffFile";
 import { FileList, type ListedView } from "./FileList";
-import { pickRow, type FileRow } from "./files";
+import { modeChange, pickRow, type FileRow } from "./files";
 import { prFileOf, prFileRows, prListedView } from "./prDiff";
 
 /** From this width the tab has a file list column beside the diff; narrower, only the files control. Its real width, not the window's. */
@@ -95,8 +95,6 @@ function Bar({ base, head, files, review }: { base: string; head: string; files:
   );
 }
 
-const modeChange = ({ prevMode, mode }: PrDiffFile["fileDiff"]) => (prevMode && mode && prevMode !== mode ? `Its mode changed from ${prevMode} to ${mode}.` : undefined);
-
 /** One file of the diff: the Diff tab's header and code, from the patch, its hunks expanded by reading the head commit's copy. */
 function PrFile({ file, row, loader, url, onRefresh }: { file: PrDiffFile | undefined; row: FileRow; loader: FileDiffContentsLoader; url: string; onRefresh: () => void }) {
   const input = useMemo(() => (file ? { fileDiff: file.fileDiff, loadDiffFiles: loader } : null), [file, loader]);
@@ -116,15 +114,21 @@ function PrFile({ file, row, loader, url, onRefresh }: { file: PrDiffFile | unde
       <HeaderAction icon={RefreshCw} label="Refresh" testId="pr-diff-refresh" onClick={onRefresh} />
     </>
   );
+  const mode = modeChange(row);
+  let notice = mode;
   let body: ReactNode;
   if (!file) body = <FileEmptyState icon={GitCompare} heading="No changes" detail={`${row.path} is no longer in this pull request's diff.`} testId="pr-diff-unlisted" />;
   else if (file.binary) body = <FileEmptyState icon={FileX} heading="Binary file" detail={file.status === "A" ? "Added" : file.status === "D" ? "Deleted" : "Changed"} testId="pr-diff-binary" />;
   else if (file.lines === 0 && file.prevPath) body = <FileEmptyState icon={GitCompare} heading="Renamed" detail={`From ${file.prevPath}; the contents are the same.`} testId="pr-diff-renamed" />;
-  else if (!code) body = <FileEmptyState icon={GitCompare} heading="No changes in the contents" detail={modeChange(file.fileDiff)} testId="pr-diff-none" />;
+  else if (!code) {
+    body = <FileEmptyState icon={GitCompare} heading="No changes in the contents" detail={mode} testId="pr-diff-none" />;
+    notice = undefined;
+  }
   else body = <DiffCode input={code} lines={file.lines} />;
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col" data-testid="pr-diff-file" data-path={row.path}>
       <FileHeader icon={FileDiff} name={row.name} dir={row.dir} fullPath={row.oldPath ? `${row.path}\nrenamed from ${row.oldPath}` : row.path} whenTruncated={!row.oldPath} actions={actions} />
+      {notice && <NoticeBar testId="pr-diff-mode">{notice}</NoticeBar>}
       {body}
     </div>
   );

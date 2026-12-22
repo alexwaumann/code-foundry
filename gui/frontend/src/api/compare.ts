@@ -18,6 +18,12 @@ export interface ResolvedSourceView {
   sha: string;
 }
 
+/** Git's modes of a file that has another one on each side: "100644", "100755" for an executable file, "120000" for a symlink. */
+export interface ModeChange {
+  from: string;
+  to: string;
+}
+
 /** One file of a comparison, base to head. */
 export interface CompareFileView {
   path: string;
@@ -29,6 +35,8 @@ export interface CompareFileView {
   deleted: number;
   binary: boolean;
   submodule: boolean;
+  /** Only when it changed. */
+  mode?: ModeChange;
 }
 
 /** ProjectService.CompareWorktree as the Diff tab shows it. */
@@ -138,7 +146,7 @@ function toSide(v: FileVersion | undefined, includeBinary: boolean): CompareSide
 
 export function toCompareView(r: CompareWorktreeResponse, base: CompareSource, head: CompareSource): CompareView {
   return {
-    files: r.files.map((f) => ({ path: f.path, oldPath: f.oldPath, status: f.status, added: f.added, deleted: f.deleted, binary: f.binary, submodule: f.submodule })),
+    files: r.files.map((f) => ({ path: f.path, oldPath: f.oldPath, status: f.status, added: f.added, deleted: f.deleted, binary: f.binary, submodule: f.submodule, ...(f.baseMode && f.headMode && { mode: { from: f.baseMode, to: f.headMode } }) })),
     truncated: r.truncated,
     totalFiles: r.totalFiles,
     totalAdded: r.totalAdded,

@@ -24,7 +24,7 @@ func TestCompareWorktreeMaps(t *testing.T) {
 	}
 	id := projecttest.ID("/code/proj")
 	fake.SetCompare(project.WorktreeCompare{
-		Files:      []project.CompareChange{{Path: "b", OldPath: "a", Status: "R", Added: 2, Deleted: 1, Binary: true, Submodule: true}},
+		Files:      []project.CompareChange{{Path: "b", OldPath: "a", Status: "R", Added: 2, Deleted: 1, Binary: true, Submodule: true, BaseMode: "100644", HeadMode: "100755"}},
 		Truncated:  true,
 		TotalFiles: 3, TotalAdded: 4, TotalDeleted: 5,
 		Base:    project.ResolvedSource{Kind: project.SourceMergeBase, Label: "origin/main", SHA: "aaa"},
@@ -38,7 +38,7 @@ func TestCompareWorktreeMaps(t *testing.T) {
 	}
 	m := res.Msg
 	f := m.GetFiles()[0]
-	if f.GetPath() != "b" || f.GetOldPath() != "a" || f.GetStatus() != "R" || f.GetAdded() != 2 || f.GetDeleted() != 1 || !f.GetBinary() || !f.GetSubmodule() {
+	if f.GetPath() != "b" || f.GetOldPath() != "a" || f.GetStatus() != "R" || f.GetAdded() != 2 || f.GetDeleted() != 1 || !f.GetBinary() || !f.GetSubmodule() || f.GetBaseMode() != "100644" || f.GetHeadMode() != "100755" {
 		t.Errorf("file = %v", f)
 	}
 	if !m.GetTruncated() || m.GetTotalFiles() != 3 || m.GetTotalAdded() != 4 || m.GetTotalDeleted() != 5 || m.GetSkippedNames() != 6 {

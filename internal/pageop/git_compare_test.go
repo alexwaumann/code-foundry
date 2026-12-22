@@ -88,7 +88,7 @@ func TestGitCompareResult(t *testing.T) {
 			TotalFiles: 3, TotalAdded: 4, TotalDeleted: 1, SkippedNames: 2, UnmatchedPaths: []string{"z"},
 			Base: project.ResolvedSource{Kind: project.SourceMergeBase, SHA: base}, BaseRef: "origin/main", MergeBase: base,
 			Files: []project.CompareChange{
-				{Path: "b", OldPath: "a", Status: "R", Added: 1, Deleted: 1, BaseRevision: "1", HeadRevision: "2"},
+				{Path: "b", OldPath: "a", Status: "R", Added: 1, Deleted: 1, BaseMode: "100644", HeadMode: "100755", BaseRevision: "1", HeadRevision: "2"},
 				{Path: "lib", Status: "A", Submodule: true, HeadRevision: "3"},
 				{Path: "new", Status: "?", Added: 3, Binary: true, HeadRevision: "4"},
 			},
@@ -96,7 +96,7 @@ func TestGitCompareResult(t *testing.T) {
 	}
 	res := m.ReadArtifactResource(t.Context(), "git.compare", with(""))
 	want := `{"base":{"kind":"merge-base","ref":"origin/main","commit":"` + base + `"},"head":{"kind":"working-tree"},"items":[` +
-		`{"path":"b","oldPath":"a","status":"renamed","added":1,"deleted":1,"binary":false,"submodule":false,"baseEtag":"1","headEtag":"2"},` +
+		`{"path":"b","oldPath":"a","status":"renamed","added":1,"deleted":1,"binary":false,"submodule":false,"baseMode":"100644","headMode":"100755","baseEtag":"1","headEtag":"2"},` +
 		`{"path":"lib","status":"added","added":0,"deleted":0,"binary":false,"submodule":true,"baseEtag":"none","headEtag":"3"},` +
 		`{"path":"new","status":"untracked","added":3,"deleted":0,"binary":true,"submodule":false,"baseEtag":"none","headEtag":"4"}],"more":false,` +
 		`"totals":{"files":3,"added":4,"deleted":1},"skippedNames":2,"refusedFiles":0,"unmatchedPaths":["z"]}`
@@ -621,6 +621,14 @@ func TestGitChangesFollowsACheckout(t *testing.T) {
 	if got := disk("a.txt", next["a.txt"]); !strings.Contains(got, `"text":"FOUR\n"`) {
 		t.Errorf("the file of the next list: %s", got)
 	}
+	// Its mode alone: a file already listed gets the same status and counts.
+	if err := os.Chmod(filepath.Join(r.repo, "a.txt"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.store.Refresh(t.Context(), r.id); err != nil {
+		t.Fatal(err)
+	}
+	until("after chmod", func(f map[string]pageapi.ComparedFile) bool { return f["a.txt"].HeadMode == "100755" })
 	r.git(t, "add", "a.txt")
 	if err := r.store.Refresh(t.Context(), r.id); err != nil {
 		t.Fatal(err)

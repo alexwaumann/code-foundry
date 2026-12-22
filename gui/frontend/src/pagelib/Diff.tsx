@@ -43,6 +43,9 @@ export interface DiffFile {
   /** Where it was, if it was renamed or copied. */
   oldPath?: string;
   status?: FileChange;
+  /** Git's modes of the two sides, if they differ: "100644" and "100755" for a file that became executable. */
+  baseMode?: string;
+  headMode?: string;
   /** Lines, shown until the diff itself is there to count. */
   added?: number;
   deleted?: number;

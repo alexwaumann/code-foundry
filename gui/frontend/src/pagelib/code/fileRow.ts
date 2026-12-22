@@ -1,12 +1,20 @@
 /** What the row above each file of a diff says, and how it hears of it. */
 import { createContext, type ReactNode } from "react";
 import type { DiffFile } from "../Diff";
-import type { DiffEntry } from "./diffModels";
+import { modeOf, type DiffEntry } from "./diffModels";
 
 /** The row above each file: as tall as DiffBody tells the library. */
 export const ROW_HEIGHT = 36;
 
-export const WORDS: Partial<Record<NonNullable<DiffFile["status"]>, string>> = { added: "added", untracked: "new", deleted: "deleted", renamed: "renamed", copied: "copied", "type-changed": "type changed", conflicted: "conflict" };
+const WORDS: Partial<Record<NonNullable<DiffFile["status"]>, string>> = { added: "added", untracked: "new", deleted: "deleted", renamed: "renamed", copied: "copied", "type-changed": "type changed", conflicted: "conflict" };
+
+/** What a file's row says after its path: how it changed, and its mode unless that is said in place of its lines. */
+export function wordsOf(entry: DiffEntry): string {
+  const { file, drawn } = entry;
+  // Who gives a file as its part of a patch need not give what that says already.
+  const mode = modeOf(file) ?? modeOf({ baseMode: drawn?.diff.prevMode, headMode: drawn?.diff.mode });
+  return [file.submodule && "submodule", !file.binary && file.status && WORDS[file.status], mode && noteOf(entry) !== `Mode ${mode}` && `mode ${mode}`].filter(Boolean).join(", ");
+}
 
 /** What a file has to say in place of its lines. Null: its lines. */
 export function noteOf({ file, drawn }: DiffEntry): string | null {

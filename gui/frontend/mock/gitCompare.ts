@@ -114,7 +114,7 @@ export function gitCompare(world: World, a: ReadTypes["git.compare"][0]): GitCom
   const sum = (key: "added" | "deleted") => refused.reduce((n, f) => n + f[key], 0);
   const all = c.files.filter((f) => !refused.includes(f)).sort((x, y) => Number(y.status === "U") - Number(x.status === "U") || (x.path < y.path ? -1 : 1)).map((f) => ({
     path: f.path, ...(f.oldPath && { oldPath: f.oldPath }), status: CHANGES[f.status] ?? "modified",
-    added: f.added, deleted: f.deleted, binary: f.binary, submodule: f.submodule,
+    added: f.added, deleted: f.deleted, binary: f.binary, submodule: f.submodule, ...(f.baseMode && { baseMode: f.baseMode, headMode: f.headMode }),
     baseEtag: etag(version(files, a, base, f.oldPath || f.path)), headEtag: etag(version(files, a, head, f.path)),
   }));
   const whole = {

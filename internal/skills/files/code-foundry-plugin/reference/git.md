@@ -245,6 +245,10 @@ side of that file changes, so an edit elsewhere leaves what you show valid. Use 
 cache key. A file that was being written during the comparison has an etag that "git.file"
 refuses. Compare again, as for any `changed`.
 
+A file whose mode changed has `baseMode` and `headMode`: `100644` to `100755` became executable.
+Its text can be the same on both sides, with 0 lines `added` and `deleted`. `Diff` says it on
+the file's row.
+
 A list ends a page at 2000 files and has `more: true` and `next` if there are more. `totals` counts all pages. Files
 that cannot be listed because their name is not UTF-8 are counted in `skippedNames`.
 

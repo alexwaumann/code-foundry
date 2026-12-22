@@ -92,7 +92,7 @@ func (h gitReads) CompareWorktree(ctx context.Context, req *connect.Request[v1.C
 func compareToProto(c project.WorktreeCompare) *v1.CompareWorktreeResponse {
 	files := make([]*v1.CompareFile, len(c.Files))
 	for i, f := range c.Files {
-		files[i] = &v1.CompareFile{Path: f.Path, OldPath: f.OldPath, Status: f.Status, Added: int32(f.Added), Deleted: int32(f.Deleted), Binary: f.Binary, Submodule: f.Submodule}
+		files[i] = &v1.CompareFile{Path: f.Path, OldPath: f.OldPath, Status: f.Status, Added: int32(f.Added), Deleted: int32(f.Deleted), Binary: f.Binary, Submodule: f.Submodule, BaseMode: f.BaseMode, HeadMode: f.HeadMode}
 	}
 	return &v1.CompareWorktreeResponse{
 		Files: files, Truncated: c.Truncated,

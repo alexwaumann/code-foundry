@@ -136,6 +136,14 @@ describe("a pull request's diff tab", () => {
     answer = (n, head) => Promise.resolve(diffFor(n, head, "diff --git a/run.sh b/run.sh\nold mode 100644\nnew mode 100755\n"));
     await openDiff();
     expect(screen.getByTestId("pr-diff-none").textContent).toContain("Its mode changed from 100644 to 100755.");
+    expect(screen.queryByTestId("pr-diff-mode")).toBeNull();
+  });
+
+  it("says of an edited file that its mode changed too", async () => {
+    answer = (n, head) => Promise.resolve(diffFor(n, head, "diff --git a/run.sh b/run.sh\nold mode 100644\nnew mode 100755\nindex 1..2\n--- a/run.sh\n+++ b/run.sh\n@@ -1 +1 @@\n-a\n+b\n"));
+    await openDiff();
+    expect(screen.getByTestId("pr-diff-mode").textContent).toBe("Its mode changed from 100644 to 100755.");
+    expect(screen.getByTestId("file-diff-stub")).toBeTruthy();
   });
 
   it("the bar's Review is the pull request's: small, at the right end, opening the same review dialog, whose submit reviews that pull request", async () => {
