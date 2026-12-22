@@ -174,11 +174,18 @@ type devWatchState struct {
 	// of each tick once it is handled (a build included).
 	ticker func(d time.Duration) (<-chan time.Time, func())
 	ticked chan struct{}
+	// buildTimer starts the timer that ends a build at DevBuildTimeout (tests fire their own).
+	buildTimer func(d time.Duration) (<-chan time.Time, func())
 }
 
 func realTicker(d time.Duration) (<-chan time.Time, func()) {
 	t := time.NewTicker(d)
 	return t.C, t.Stop
+}
+
+func realTimer(d time.Duration) (<-chan time.Time, func()) {
+	t := time.NewTimer(d)
+	return t.C, func() { t.Stop() }
 }
 
 // devWatchConfig is what a watcher reads from its entry. build is the command it runs, ""

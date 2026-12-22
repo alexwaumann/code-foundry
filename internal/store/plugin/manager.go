@@ -324,6 +324,7 @@ func New(opts Options) (*Manager, error) {
 	m.bundles = loadBundles(opts.Bundled, opts.Log)
 	m.avail.interval = availabilityInterval
 	m.devw.ticker = realTicker
+	m.devw.buildTimer = realTimer
 	m.surf = newSurfaceHub(m)
 	m.rebuildLocked()
 	go m.surf.run(bus.Subscribe[Event](opts.Bus, 256))
