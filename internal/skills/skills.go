@@ -95,6 +95,7 @@ type reference struct {
 var references = []reference{
 	{Entry + "/reference/commands.md", commandIndex},
 	{Help + "/reference/settings.md", settingsReference},
+	{Help + "/reference/keybindings.md", keybindingsReference},
 	{Help + "/reference/getting-started.md", func(w io.Writer, src Sources) {
 		_, _ = w.Write(underTitle(docs.GettingStarted, src.Provenance()))
 	}},
@@ -248,13 +249,37 @@ func commandIndex(w io.Writer, src Sources) {
 	guide.WriteIndex(w, src.Commands)
 }
 
-// settingsReference renders every setting of src.
+// settingsReference renders every setting of src but the keybindings.
 func settingsReference(w io.Writer, src Sources) {
 	header(w, "Settings", "settings schema", src)
 	fmt.Fprint(w, `
 Read a value with `+"`code-foundry settings get --keys <key>`"+`, change it with `+"`code-foundry settings set <key> <value>`"+`
 (validated against the type below), return it to the default with `+"`code-foundry settings reset <key>`"+`.
 Never edit the settings file by hand. The Settings page (⌘,) shows the same settings.
+The keybindings are settings too: `+"`keybindings.md`"+`, beside this file.
 `)
-	guide.WriteSettings(w, src.SettingGroups, src.Settings)
+	_, rest := splitKeybindings(src.Settings)
+	guide.WriteSettings(w, src.SettingGroups, rest)
+}
+
+// keybindingsReference renders the keybindings of src, a third of the settings by size.
+func keybindingsReference(w io.Writer, src Sources) {
+	header(w, "Keybindings", "settings schema", src)
+	fmt.Fprint(w, `
+Each is a setting: change it with `+"`code-foundry settings set <key> <chord>`"+` (`+"`none`"+` to unbind), return it to
+the default with `+"`code-foundry settings reset <key>`"+`.
+`)
+	keys, _ := splitKeybindings(src.Settings)
+	guide.WriteSettings(w, src.SettingGroups, keys)
+}
+
+func splitKeybindings(fields []*v1.SettingField) (keys, rest []*v1.SettingField) {
+	for _, f := range fields {
+		if f.GetType() == v1.SettingType_SETTING_TYPE_KEYBINDING {
+			keys = append(keys, f)
+		} else {
+			rest = append(rest, f)
+		}
+	}
+	return keys, rest
 }

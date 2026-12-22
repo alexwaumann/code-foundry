@@ -20,7 +20,9 @@ the command). Daemon and CLI; no GUI change.
     code-foundry-help/
       SKILL.md                     static; user- and model-invocable (no invocation keys)
       reference/getting-started.md docs/GETTING-STARTED.md
-      reference/settings.md        rendered: every setting, one entry each
+      reference/settings.md        rendered: every setting but the keybindings, one entry each
+      reference/keybindings.md     rendered: every keybinding, a file of its own since 2026-12-22,
+                                   when the two together passed what a reference may be (32 KB)
       reference/commands.md        rendered: Project, Settings (in full), Thread, Pull Request, Action
 ```
 
@@ -73,7 +75,7 @@ Decided while building (flagged for review):
   description still says "(default: settings threads.default_model)". The CLI guide
   (rendered per call) keeps them.
 * **Keybinding settings get one short line each** (`keybindings.<command>`, the
-  command's title, its default chord) in settings.md; the command's description is in
+  command's title, its default chord) in keybindings.md; the command's description is in
   the commands references. Every other setting gets its title, description, type with
   enum values and labels or int bounds and unit, default, and "Applies after a daemon
   restart" when it does. settings.md is 14 KB, 195 lines.
