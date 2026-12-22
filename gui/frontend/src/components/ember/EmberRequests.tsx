@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Tip } from "@/components/ui/tooltip";
+import { liveRowKey, resultRowKey } from "@/lib/emberConversation";
 import { ownMessage, requestIndex } from "@/lib/emberRequests";
 import { threadDraftKey } from "@/lib/threadDraft";
 import { focusCiteTarget } from "@/stores/cite";
@@ -61,11 +62,16 @@ function RequestHistory({ threadId, close }: { threadId: string; close: (compose
   const [missing, setMissing] = useState("");
   const terms = query.toLocaleLowerCase().trim().split(/\s+/);
   const matches = index.filter(({ search }) => terms.every((word) => search.includes(word)));
-  function jump(id: string) {
-    void jumpToRequestItem(threadId, id).then((shown) => {
-      if (shown) close(false);
-      else setMissing(id);
-    });
+  function jump(id: string, ...fallbacks: string[]) {
+    void (async () => {
+      for (const key of [id, ...fallbacks]) {
+        if (await jumpToRequestItem(threadId, key)) {
+          close(false);
+          return;
+        }
+      }
+      setMissing(id);
+    })();
   }
   return (
     <>
@@ -97,7 +103,7 @@ function RequestHistory({ threadId, close }: { threadId: string; close: (compose
               {open && <>
                 {work.map((task) => (
                   <button type="button" key={task.id} className="mt-2 block w-full cursor-pointer rounded-md border border-cf-divider px-2.5 py-2 text-left hover:bg-cf-control-hover"
-                    onClick={() => { jump(`ember-result:${task.id}`); }}>
+                    onClick={() => { jump(resultRowKey(task.id), liveRowKey(r.itemId)); }}>
                     <span className="flex items-start gap-2 text-label">
                       <span className="min-w-0 flex-1 wrap-anywhere">{task.title}</span>
                       <span className="text-caption text-cf-text-muted">{states[task.state]}</span>

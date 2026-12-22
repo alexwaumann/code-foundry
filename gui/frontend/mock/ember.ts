@@ -147,6 +147,8 @@ export function emberWorkers(): EmberWorkerFixture[] {
 
 function seedTasks(): MockTask[] {
   const today = earlierToday();
+  // When the chat closes it (mock/emberChat.ts, ago(121, 12)): the reply right after delivers its card.
+  const flakyDone = new Date(Math.min(today.getTime(), Date.now() - 121 * 60_000 + 12_000));
   const t = (o: Partial<MockTask> & Pick<MockTask, "id" | "title" | "state" | "position">, min: number): MockTask => ({
     detail: "", parentId: "", threadId: "", outcome: "", branch: "", createdAt: ago(min), updatedAt: ago(min), doneAt: null, ...o,
   });
@@ -156,7 +158,7 @@ function seedTasks(): MockTask[] {
     t({ id: "t-2b3c4d5e", title: "List the PRs merged since v0.19.1", state: EmberTaskState.DONE, parentId: "t-1a2b3c4d", outcome: "42 PRs in docs/release-notes/prs.txt", branch: "cf/release-notes-prs", position: 2, updatedAt: ago(20), doneAt: ago(20) }, 29),
     t({ id: "t-5e6f7a8b", title: "Link each note to its PR", state: EmberTaskState.TODO, parentId: "t-1a2b3c4d", position: 2 }, 28),
     t({ id: "t-9c0d1e2f", title: "Bump wails to v3.1", state: EmberTaskState.BLOCKED, threadId: "s-ember-wails", outcome: "wails v3.1 needs Go 1.27; the toolchain here is 1.26", position: 3, updatedAt: ago(40) }, 90),
-    t({ id: "t-3a4b5c6d", title: "Fix the flaky TestSendSpawnFailure", state: EmberTaskState.DONE, threadId: "s-ember-flaky", outcome: "Raised the spawn timeout to 5s under -race; PR #251 merged", branch: "cf/spawn-timeout-race", position: 4, updatedAt: today, doneAt: today }, 200),
+    t({ id: "t-3a4b5c6d", title: "Fix the flaky TestSendSpawnFailure", state: EmberTaskState.DONE, threadId: "s-ember-flaky", outcome: "Raised the spawn timeout to 5s under -race; PR #251 merged", branch: "cf/spawn-timeout-race", position: 4, updatedAt: flakyDone, doneAt: flakyDone }, 200),
     t({ id: "t-7e8f9a0b", title: "Rename the agents panel to Runs", state: EmberTaskState.CANCELLED, outcome: "Alex kept the name", position: 5, updatedAt: today }, 240),
     t({ id: "t-4c5d6e7f", title: "Validate notes API input", state: EmberTaskState.DOING, threadId: "s-ember-lead", position: 6, updatedAt: ago(20) }, 20),
   ];

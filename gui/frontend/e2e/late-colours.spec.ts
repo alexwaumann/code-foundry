@@ -149,7 +149,7 @@ test("lines picked for a comment, and the comment, stay", async ({ page }) => {
   await openApp(page);
   await page.getByTestId("sidebar-ember").click();
   const chat = page.getByTestId("ember-pane");
-  await chat.getByRole("button", { name: "Go to result for Add release notes for 0.20" }).last().click();
+  await chat.getByRole("region", { name: "Add release notes for 0.20" }).scrollIntoViewIfNeeded();
   await chat.getByRole("region", { name: "Add release notes for 0.20" }).getByRole("button", { name: "Open preview" }).click();
   const panel = chat.getByRole("complementary", { name: "Preview" });
   await page.evaluate(`__cfModule("/src/stores/commands.ts").then(m => m.runCommandForResult("ember.task.done", { id:"t-1a2b3c4d", outcome:"Done." }, {quiet:true}))`);

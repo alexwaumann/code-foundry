@@ -143,6 +143,8 @@ export class MockEmberVersions {
       disk.seedComparison(root + "/docs/release-notes/preview.png", before, previewImage(index + 1));
       this.world.ember.updateTask(id, { state: EmberTaskState.DONE, outcome: index ? "Grouped the notes by feature and added links to the pull requests." : "Drafted the release notes for 0.20." });
     }
+    // Ember's reply on the finished notes delivers their card (lib/emberConversation).
+    this.world.deliverEmberTask(id, "The release notes are up, grouped by feature with a link to each pull request.");
   }
 }
 

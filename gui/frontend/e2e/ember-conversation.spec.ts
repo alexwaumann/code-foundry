@@ -1,18 +1,25 @@
 import { expect, test } from "@playwright/test";
 import { mockPost, openApp, resetMock } from "./fixtures";
 
-test("a later reference scrolls to the original result; its disclosure opens in place on a narrow pane", async ({ page }) => {
+test("a started task's live line scrolls to the card its delivering reply brought; its disclosure opens in place on a narrow pane", async ({ page }) => {
   await resetMock();
-  await mockPost("ember?enabled=true");
+  await mockPost("ember?enabled=true&versions=2");
   await page.setViewportSize({ width: 740, height: 810 });
   await openApp(page);
   await page.getByTestId("sidebar-ember").click();
   const chat = page.getByTestId("ember-pane");
-  const link = chat.getByRole("button", { name: "Go to result for Add release notes for 0.20" }).last();
   const card = chat.getByRole("region", { name: "Add release notes for 0.20" });
-  await expect(link).toBeInViewport();
+  await expect(card).toBeInViewport();
+  const line = chat.getByTestId("ember-live-line").filter({ hasText: "Add release notes for 0.20" });
+  const timeline = chat.getByTestId("thread-timeline");
+  await timeline.hover();
+  await expect(async () => {
+    await page.mouse.wheel(0, -300);
+    await expect(line).toBeInViewport({ timeout: 300 });
+  }).toPass();
   await expect(card).not.toBeInViewport();
-  await link.press("Enter");
+  await expect(line).toHaveAccessibleName("Add release notes for 0.20, Done, go to result");
+  await line.press("Enter");
   await expect(card).toBeInViewport({ ratio: 1 });
   const toggle = card.getByRole("button", { name: "1 thread" });
   const top = await toggle.evaluate((el) => el.getBoundingClientRect().top);
@@ -26,6 +33,8 @@ test("a later reference scrolls to the original result; its disclosure opens in 
   // without closing the thread list or losing its place.
   const args = { id: "t-1a2b3c4d", outcome: Array.from({ length: 10 }, (_, i) => `Release note ${String(i + 1)}`).join("\n") };
   await page.evaluate(`__cfModule("/src/stores/commands.ts").then(m => m.runCommandForResult("ember.task.done", ${JSON.stringify(args)}, {quiet:true}))`);
+  // Closed again: Ember's next reply naming it brings the card there.
+  await mockPost("ember/deliver?task=t-1a2b3c4d");
   const more = card.getByRole("button", { name: "Show more" });
   await expect(more).toBeVisible();
   const folded = await card.evaluate((el) => el.clientHeight);
@@ -44,7 +53,7 @@ test("the saved capture opens Preview and Activity preserves the focused editor 
   await openApp(page);
   await page.getByTestId("sidebar-ember").click();
   const chat = page.getByTestId("ember-pane");
-  await chat.getByRole("button", { name: "Go to result for Add release notes for 0.20" }).last().click();
+  await chat.getByRole("region", { name: "Add release notes for 0.20" }).scrollIntoViewIfNeeded();
   const image = chat.getByRole("img", { name: /Preview v2/ });
   await expect.poll(() => image.evaluate((img) => (img as HTMLImageElement).naturalHeight)).toBeGreaterThan(0);
   await image.click();

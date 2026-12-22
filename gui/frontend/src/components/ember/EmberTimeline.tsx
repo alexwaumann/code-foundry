@@ -1,6 +1,6 @@
 import { memo, useCallback, useLayoutEffect, useMemo } from "react";
 import { useShallow } from "zustand/react/shallow";
-import { ArrowUp, CircleAlert, Focus, GitBranch, Layers2, RotateCcw, SquareKanban } from "lucide-react";
+import { ArrowDown, ArrowUp, CircleAlert, Focus, GitBranch, Layers2, RotateCcw, SquareKanban } from "lucide-react";
 import { ThreadMarkdown } from "@/components/thread/Code";
 import { TextMarkdownContext, useThreadCtx } from "@/components/thread/context";
 import { TimelineRowView } from "@/components/thread/rows";
@@ -10,7 +10,7 @@ import type { TimelineBridge } from "@/components/thread/timelineBridge";
 import { Tip } from "@/components/ui/tooltip";
 import { useNow } from "@/lib/clock";
 import { buildEmberRows, clockTime, restartCuts, splitTaskLinks, type RestartRow } from "@/lib/ember";
-import { buildEmberConversation, conversationItem, type ConversationRow, type EmberConversation, type ResultLinks } from "@/lib/emberConversation";
+import { buildEmberConversation, conversationItem, finishedTimes, type ConversationRow, type EmberConversation, type ResultLinks } from "@/lib/emberConversation";
 import { withFollowUps } from "@/lib/emberFollowUpJournal";
 import { sentTime } from "@/lib/format";
 import { decodeTimelineKey, type TimelineRow } from "@/lib/threadTimeline";
@@ -21,6 +21,7 @@ import { openEmberBoard } from "@/stores/emberPanel";
 import { useThreadItem, useThreadStore, useTimelineKeys } from "@/stores/thread";
 import { useThreadsStore } from "@/stores/threads";
 import { EmberJournalReceipt } from "./EmberJournalReceipt";
+import { EmberLive } from "./EmberLive";
 import { EmberResult } from "./EmberResult";
 import { EmberReviewHost } from "./EmberReview";
 import { EmberReviews } from "./EmberReviewActions";
@@ -79,8 +80,12 @@ function useEmberConversation(threadId: string, working: boolean): EmberConversa
       return new Map(requests?.flatMap((r) => r.taskIds.map((id) => [id, r.itemId] as const)));
     }),
   );
-  return useMemo(() => withFollowUps(buildEmberConversation(timeline, items, parents, anchors), items, followUps ?? [], proposals ?? []),
-    [timeline, items, parents, anchors, followUps, proposals]);
+  // When each family last finished or was blocked: the next reply naming it delivers its card.
+  const finished = useEmberStore(
+    useShallow(({ board }) => finishedTimes(board && "status" in board && board.status.threadId === threadId ? board.tasks : [])),
+  );
+  return useMemo(() => withFollowUps(buildEmberConversation(timeline, items, parents, anchors, finished), items, followUps ?? [], proposals ?? []),
+    [timeline, items, parents, anchors, finished, followUps, proposals]);
 }
 
 /** A first guess of a row's height before it is measured (Timeline.tsx's estimate, for the rows Ember has). */
@@ -103,6 +108,8 @@ function estimate(r: ConversationRow | undefined): number {
       return 132;
     case "restart":
       return 28;
+    case "live":
+      return 12 + 28 * r.tasks.length;
     default:
       return 26;
   }
@@ -173,6 +180,8 @@ function renderRow(row: ConversationRow) {
       return <EmberJournalReceipt row={row} />;
     case "result":
       return <EmberResult taskId={row.taskId} rowKey={row.key} />;
+    case "live":
+      return <EmberLive row={row} />;
     case "text":
       return <JournalMessage row={row} />;
     case "user":
@@ -265,7 +274,7 @@ function LinkedReply({ row }: { row: Extract<ConversationRow, { type: "text" }> 
   );
 }
 
-/** A repeated reference returns to its original result. Unknown links still open the board. */
+/** A link the reply's own line or card draws is hidden; another goes to that line or card. Unknown links still open the board. */
 export function EmberMarkdown({ text, links }: { text: string; links?: ResultLinks | undefined }) {
   const { threadId } = useThreadCtx();
   const parts = useMemo(() => splitTaskLinks(text), [text]);
@@ -279,12 +288,12 @@ export function EmberMarkdown({ text, links }: { text: string; links?: ResultLin
         key={i}
         type="button"
         className="my-1 flex max-w-full cursor-pointer items-center gap-1 rounded-md text-caption-sm hover:text-cf-text focus-visible:ring-2 focus-visible:ring-cf-focus/50"
-        aria-label={`Go to result for ${p.title}`}
+        aria-label={link.key.startsWith("ember-result:") ? `Go to result for ${p.title}` : `Go to ${p.title}`}
         onClick={() => {
           getTimeline(threadId)?.showRow(link.key, "start");
         }}
       >
-        <ArrowUp className="size-3.5 shrink-0" aria-hidden />
+        {link.below ? <ArrowDown className="size-3.5 shrink-0" aria-hidden /> : <ArrowUp className="size-3.5 shrink-0" aria-hidden />}
         <Tip label={p.title} whenTruncated>
           <span className="truncate">{p.title}</span>
         </Tip>

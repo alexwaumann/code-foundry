@@ -186,7 +186,7 @@ describe("EmberTimeline", () => {
     expect(rowTypes()).toEqual(["user", "text", "text"]);
   });
 
-  it("keeps one result at the original request through a later question, a wake, and a board arriving late", () => {
+  it("starts work as live lines under its reply, and its card arrives with the reply that delivers it and stays there", () => {
     const world = new EmberWorld();
     setLog([
       user("u1", "Write the notes.", { attachments: ["/tmp/notes.png"] }),
@@ -195,9 +195,6 @@ describe("EmberTimeline", () => {
       user("u2", "How is the draft?"),
       text("a2", "Still drafting.\n\n[Notes](cf-task://t-1a2b3c4d)"),
       end("e2"),
-      wakeFrom("w", "Notes"),
-      text("a3", "The first piece is done.\n\n[First piece](cf-task://t-2b3c4d5e)"),
-      end("e3"),
     ]);
     show();
     expect(screen.queryByTestId("ember-result")).toBeNull();
@@ -205,42 +202,52 @@ describe("EmberTimeline", () => {
     act(() => {
       world.publish();
     });
-    expect(rowTypes()).toEqual(["user", "text", "result", "result", "user", "text", "text"]);
-    const results = () => screen.getAllByTestId("ember-result");
-    expect(results().map((r) => r.dataset.task)).toEqual(["t-1a2b3c4d", "t-9c0d1e2f"]);
-    expect(screen.getAllByRole("button", { name: /Go to result/ })).toHaveLength(2);
-    expect(replies().map((r) => r.dataset.citeItem)).toEqual(["a1", "a2", "a3"]);
+    // Wails was blocked before the reply that named it: that reply delivers it, and starts the notes.
+    expect(rowTypes()).toEqual(["user", "text", "live", "result", "user", "text"]);
+    const lines = () => screen.getAllByTestId("ember-live-line");
+    expect(lines().map((l) => l.dataset.task)).toEqual(["t-1a2b3c4d"]);
+    expect(lines()[0]?.textContent).toContain("Drafting the notes");
+    expect(screen.getByTestId("ember-result").dataset.task).toBe("t-9c0d1e2f");
+    expect(screen.getByRole("button", { name: "Go to Notes" })).toBeTruthy();
     expect(replies()[0]?.querySelector("strong")?.textContent).toBe("both");
     expect(replies()[0]?.textContent).toContain("I’ll check back.");
-    const card = screen.getByRole("region", { name: "Add release notes for 0.20" });
-    expect(card.textContent).toContain("1 of 2 done");
-    expect(results()[1]?.textContent).toContain("Blocked");
-    expect(results()[1]?.textContent).toContain("needs Go 1.27");
-    const button = within(card).getByRole("button", { name: "1 thread" });
-    fireEvent.click(button);
-    expect(card.textContent).toContain("Link each note to its PR");
     act(() => {
-      world.task("t-5e6f7a8b", { state: "done" });
       world.task("t-1a2b3c4d", { state: "done", title: "Release notes", outcome: "Published", branch: "cf/notes" });
     });
-    expect(results()[0]).toBe(card);
-    expect(button.getAttribute("aria-expanded")).toBe("true");
-    expect(within(card).getByRole("status").textContent).toBe("Completed");
-    for (const word of ["Release notes", "Published", "cf/notes", "2 of 2 done"]) expect(card.textContent).toContain(word);
-    expect(results()).toHaveLength(2);
+    // Finished, but no reply has named it since: the line says so and opens the Board.
+    expect(lines()[0]?.textContent).toContain("Done");
+    expect(screen.getAllByTestId("ember-result")).toHaveLength(1);
+    const later = Date.now() + 1_000;
+    const delivered = { ...text("a3", "The release notes are up.\n\n[Notes](cf-task://t-1a2b3c4d)"), createdAtMs: later };
+    const mention = { ...text("a4", "As before:\n\n[Notes](cf-task://t-1a2b3c4d)"), createdAtMs: later + 1 };
+    setLog([...useThreadStore.getState().logs[EMBER_THREAD]?.order.map((id) => useThreadStore.getState().logs[EMBER_THREAD]?.byId[id] as ThreadItemView) ?? [],
+      wakeFrom("w", "Notes"), delivered, end("e3"), user("u3", "Thanks"), mention, end("e4")]);
+    expect(rowTypes()).toEqual(["user", "text", "live", "result", "user", "text", "text", "result", "user", "text"]);
+    const card = screen.getByRole("region", { name: "Release notes" });
+    for (const word of ["Published", "cf/notes", "1 of 2 done"]) expect(card.textContent).toContain(word);
+    expect(lines()[0]?.getAttribute("aria-label")).toBe("Release notes, Done, go to result");
+    expect(screen.getAllByRole("button", { name: /^Go to (result for )?Notes$/ }).map((b) => b.getAttribute("aria-label"))).toEqual(["Go to result for Notes", "Go to result for Notes"]);
   });
 
-  it("a team member asking for input updates the original card and opens the actual thread", () => {
+  it("a team member asking for input updates the live line and the card, and opens the actual thread", () => {
     const world = new EmberWorld();
     world.publish();
     setLog([user("u", "Validate input."), text("a", "Under way.\n\n[Notes](cf-task://t-4c5d6e7f)"), end("e")]);
     show();
-    const card = screen.getByTestId("ember-result");
-    const status = within(card).getByRole("status");
-    expect(status.textContent).toBe("In progress");
+    const line = screen.getByTestId("ember-live-line");
+    expect(line.dataset.tone).toBe("working");
     act(() => {
       world.status("s-ember-team-put", "attention", "question: Return 404 or 422?");
     });
+    expect(line.dataset.tone).toBe("needs");
+    expect(line.textContent).toContain("Needs you");
+    act(() => {
+      world.task("t-4c5d6e7f", { state: "blocked", outcome: "Waiting on an answer" });
+    });
+    setLog([user("u", "Validate input."), text("a", "Under way.\n\n[Notes](cf-task://t-4c5d6e7f)"), end("e"),
+      wakeFrom("w", "Notes"), { ...text("b", "It needs you.\n\n[Notes](cf-task://t-4c5d6e7f)"), createdAtMs: Date.now() + 1_000 }, end("e2")]);
+    const card = screen.getByTestId("ember-result");
+    const status = within(card).getByRole("status");
     expect(status.textContent).toBe("Needs input");
     expect(status.className).toContain("text-cf-warning-text");
     fireEvent.click(within(card).getByRole("button", { name: "4 threads" }));
@@ -248,11 +255,6 @@ describe("EmberTimeline", () => {
     expect(put.textContent).toContain("Needs input");
     fireEvent.click(put);
     expect(useUiStore.getState().selection).toEqual({ kind: "thread", id: "s-ember-team-put" });
-    act(() => {
-      world.status("s-ember-team-put", "busy", "working");
-    });
-    expect(status.textContent).toBe("In progress");
-    expect(put.textContent).not.toContain("Needs input");
   });
 
   it("keeps draft-only links out of the results and leaves a standalone wake at its own reply", () => {
@@ -268,12 +270,10 @@ describe("EmberTimeline", () => {
       end("e2"),
     ]);
     show();
-    const card = screen.getByTestId("ember-result");
-    expect(card.dataset.task).toBe("t-4c5d6e7f");
-    expect(rowTypes()).toEqual(["user", "text", "text", "text", "result"]);
+    expect(screen.queryByTestId("ember-result")).toBeNull();
+    expect(rowTypes()).toEqual(["user", "text", "text", "text", "live"]);
+    expect(screen.getByTestId("ember-live-line").dataset.task).toBe("t-4c5d6e7f");
     expect(screen.getAllByTestId("ember-task-link").map((el) => el.dataset.task)).toEqual(["t-9c0d1e2f", "t-00000000"]);
-    fireEvent.click(screen.getByRole("button", { name: "Activity" }));
-    expect(screen.getByTestId("ember-result")).toBe(card);
   });
 
   it("keeps Focus destinations on both messages and the queued and unsent recovery controls", () => {
